@@ -1,0 +1,10 @@
+{
+  "id": "pull-0mvri2qgp-i2kb",
+  "intentId": "intent-0mvr4zvnq-k1q1",
+  "number": 37,
+  "url": "https://github.com/davidbasilefilho/holyagent/pull/37",
+  "branch": "feat/plugin-only-install",
+  "base": "fix/state-off-main",
+  "created": true,
+  "recordedAt": "2026-10-28T02:33:29.977Z"
+}
