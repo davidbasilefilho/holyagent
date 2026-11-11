@@ -61,7 +61,7 @@
     "Latest user instruction supersedes the current-session benchmark prerequisite: I don't care about benchmarks now, just make it work with a decent enough codex integration. benchmarks will be useful in 0.3.4 only",
     "For 0.3.3 complete a reliable Codex integration and genuinely exercise its supported reviewer path. Benchmark research/model ranking/quality-versus-output-token comparisons are deferred to 0.3.4 and no longer block model/effort selection now. Choose a sensible supported reviewer configuration (Luna medium if the authenticated backend supports the exact schema), prove bounded harmless request/response behavior, and preserve fail-closed validation and actual approval boundaries. Do not claim unsupported backend capability or cross-session approval inheritance."
   ],
-  "revision": 18,
+  "revision": 19,
   "state": "Open",
   "createdAt": "2026-11-11T14:05:41.778Z"
 }
