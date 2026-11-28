@@ -41,6 +41,29 @@ test("the public preview is read-only and uses its own home rather than ambient 
     await expect(lstat(old)).rejects.toMatchObject({ code: "ENOENT" })
   }))
 
+test("the preview identifies a fresh session and quotes its dedicated profile path", () =>
+  fixture(async (scratch) => {
+    const home = join(await realpath(scratch), "profile's settings $HOME")
+    const result = await Effect.runPromise(plan(home))
+    const windows = process.platform === "win32"
+    const line = result.lines.find((value) =>
+      value.startsWith("~ Start Codex with this CODEX_HOME"),
+    )
+    expect(line).toContain("Setup does not start or change a session.")
+    expect(line).toContain(
+      windows
+        ? `PowerShell command: $env:CODEX_HOME = '${home.replace("profile's", "profile''s")}'; codex`
+        : `Shell command: CODEX_HOME='${home.replace("profile's", "profile'\\''s")}' codex`,
+    )
+    expect(result.lines).toContain(
+      "~ Startup: direct-only (native subagents disabled for this profile)",
+    )
+    expect(result.lines.some((value) => value.includes("in this local profile (verified)"))).toBe(
+      false,
+    )
+    await expect(lstat(home)).rejects.toMatchObject({ code: "ENOENT" })
+  }))
+
 test("a conflicting native setup or an opt-out is a preflight failure with no writes", () =>
   fixture(async (scratch) => {
     const home = join(scratch, "profile")
@@ -149,6 +172,9 @@ test.skipIf(native === undefined)(
         ),
       )
       expect(installed.lines.join("\n")).toContain(`install holyagent@holyagent-local ${first}`)
+      expect(installed.lines).toContain(
+        `= Codex plugin: enabled at ${first} in this local profile (verified)`,
+      )
       expect(
         progress
           .filter(({ activity }) => activity === undefined)
@@ -160,11 +186,17 @@ test.skipIf(native === undefined)(
         [4, 4, "Codex plugin"],
       ])
       expect(progress.at(-1)?.activity).toBe(`Checking enabled version ${first}`)
-      expect((await apply(first)).lines.join("\n")).toContain(`${first} already present`)
+      const reapplied = await apply(first)
+      expect(reapplied.lines).toContain(
+        `= Codex plugin: enabled at ${first} in this local profile (verified)`,
+      )
+      expect(reapplied.lines.join("\n")).not.toContain(`install holyagent@holyagent-local ${first}`)
       expect((await apply(next)).lines.join("\n")).toContain(
         `install holyagent@holyagent-local ${next}`,
       )
-      expect((await apply(next)).lines.join("\n")).toContain(`${next} already present`)
+      expect((await apply(next)).lines).toContain(
+        `= Codex plugin: enabled at ${next} in this local profile (verified)`,
+      )
       expect(Bun.TOML.parse(await Bun.file(config).text())).toMatchObject({
         approval_policy: "on-request",
         model: "gpt-6.2-sol",

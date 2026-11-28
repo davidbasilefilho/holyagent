@@ -13,6 +13,7 @@ import { packageRunner, type PackageRunner } from "../../../core/src/setup/packa
 import { userConfigFile } from "../config/load.ts"
 import {
   BROWSE_EXTENSION_STORE,
+  type BrowsePairing,
   type BrowseProfile,
   type BrowseState,
   browserDirectories,
@@ -227,6 +228,28 @@ export const pairBrowseOnTerminal: BrowsePair = (command, args, options) => {
   }).pipe(Effect.orElseSucceed(() => 127))
 }
 
+// Browse v0.1.5 stores an opaque key, redemption time, and separate connection time.
+// Neither the key nor the browser-reported label proves a local profile folder identity.
+const freshConnection = (
+  before: BrowsePairing,
+  after: BrowsePairing,
+  started: number,
+  finished: number,
+) => {
+  if (after.state !== "paired") return undefined
+  const priorKeys = new Set(before.state === "paired" ? before.browsers.map(({ key }) => key) : [])
+  const newBrowsers = after.browsers.filter(({ key }) => !priorKeys.has(key))
+  if (newBrowsers.length !== 1) return undefined
+  const entry = newBrowsers[0]
+  return entry?.pairedAt !== undefined &&
+    entry.lastSeen !== undefined &&
+    started <= entry.pairedAt &&
+    entry.pairedAt <= entry.lastSeen &&
+    entry.lastSeen <= finished
+    ? { ...entry, lastSeen: entry.lastSeen }
+    : undefined
+}
+
 /** Verify the exact runner package, then pair only when reviewed and necessary. */
 export const configureBrowse = Effect.fn("configureBrowse")(
   function* (
@@ -269,6 +292,7 @@ export const configureBrowse = Effect.fn("configureBrowse")(
     const versionLine = present(`${NAME}: verified CLI ${PACKAGE} with ${runner}`)
     const prior = yield* readBrowsePairing(env)
     const targetLines: Array<string> = []
+    let pairStarted: number | undefined
     if (plan.targets !== undefined) {
       const ready = plan.targets.filter(({ next }) => next === "pair")
       if (prior.state === "paired" && ready.length > 0)
@@ -282,6 +306,7 @@ export const configureBrowse = Effect.fn("configureBrowse")(
           continue
         }
         yield* notify(`${NAME}: ${target.target}. Enter this one-time code in that profile only.`)
+        const started = Date.now()
         const exit = yield* pair(runner, pairCommand.slice(1), {
           cwd,
           env: { ...env, ...browseEnv },
@@ -296,25 +321,21 @@ export const configureBrowse = Effect.fn("configureBrowse")(
             ],
           }
         const after = yield* readBrowsePairing(env)
-        const old =
-          previous.state === "paired"
-            ? new Set(previous.browsers.map(({ key }) => key))
-            : new Set<string>()
-        if (
-          after.state !== "paired" ||
-          !after.browsers.some(({ key, lastSeen }) => !old.has(key) && lastSeen !== undefined)
-        )
+        const connection = freshConnection(previous, after, started, Date.now())
+        if (connection === undefined)
           return {
             ok: false,
             lines: [
               versionLine,
               ...targetLines,
-              `! ${NAME}: ${target.target}: no new connected profile was confirmed. Existing pairings were kept.`,
+              `! ${NAME}: ${target.target}: no single fresh Browse connection was confirmed. Existing pairings were kept.`,
             ],
           }
         previous = after
         targetLines.push(
-          present(`${NAME}: a new connection was confirmed during the ${target.target} handoff`),
+          present(
+            `${NAME}: ${target.target}: a new connection was seen at ${new Date(connection.lastSeen).toISOString()}. Browse did not verify the local profile identity.`,
+          ),
         )
       }
       if (ready.length === 0 && prior.state === "unpaired")
@@ -330,6 +351,7 @@ export const configureBrowse = Effect.fn("configureBrowse")(
             ),
           ],
         }
+      pairStarted = Date.now()
       const exit = yield* pair(runner, pairCommand.slice(1), { cwd, env: { ...env, ...browseEnv } })
       if (exit !== 0)
         return {
@@ -341,14 +363,27 @@ export const configureBrowse = Effect.fn("configureBrowse")(
         }
     }
     const pairing = yield* readBrowsePairing(env)
+    if (pairing.state !== "paired")
+      return {
+        ok: false,
+        lines: [
+          versionLine,
+          ...targetLines,
+          `! ${NAME}: the CLI exited without a stored pairing; no update was recorded.`,
+        ],
+      }
     if (
-      pairing.state !== "paired" ||
-      (prior.state === "unpaired" &&
-        !pairing.browsers.some(({ lastSeen }) => lastSeen !== undefined))
+      pairStarted !== undefined &&
+      freshConnection(prior, pairing, pairStarted, Date.now()) === undefined
     )
-      return failure(
-        "the pinned CLI exited but no browser pairing was found; no update was recorded",
-      )
+      return {
+        ok: false,
+        lines: [
+          versionLine,
+          ...targetLines,
+          `! ${NAME}: the CLI exited with stored pairing records, but no single fresh connection was confirmed. The records were kept.`,
+        ],
+      }
     const file = receiptFile(env)
     const { text } = plan.receipt
     const record = { version: BROWSE_VERSION }

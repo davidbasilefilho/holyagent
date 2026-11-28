@@ -55,6 +55,18 @@ const installCodex =
   "If Codex is already installed, put it on PATH. For a new installation, use the official stable release with `npm install -g @openai/codex@latest`, then rerun setup."
 const updateCodex =
   "Check the official release with `npm view @openai/codex@latest version --registry=https://registry.npmjs.org/`. Update through your existing installation channel only if the release is stable and newer than your installed copy."
+const startCodex = (home: string) => {
+  const prompt = "Start Codex with this CODEX_HOME set before launch."
+  const note = " Setup does not start or change a session."
+  // A copied command must still mean the same path after terminal sanitization.
+  if (/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\u2018\u2019]/u.test(home))
+    return `${prompt} Set CODEX_HOME to the reported Codex home in your shell, then run codex.${note}`
+  const windows = process.platform === "win32"
+  const command = windows
+    ? `$env:CODEX_HOME = '${home.replaceAll("'", "''")}'; codex`
+    : `CODEX_HOME='${home.replaceAll("'", "'\\''")}' codex`
+  return `${prompt}${note} ${windows ? "PowerShell" : "Shell"} command: ${command}`
+}
 const codexVersion = /^codex-cli (\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?)\s*$/m
 // An audited behavioral result for the experimental native delegation mode, not an installation
 // requirement. Plugin API capability alone cannot establish enforcement of the native depth limit.
@@ -593,7 +605,7 @@ export const setupCodex = Effect.fn("setupCodex")(function* (env: Env, options: 
     return yield* fail("The Codex profile changed after review. Open setup and review it again.")
   const lines = [
     `~ Codex home: ${home}`,
-    `~ Startup: ${options.catalog === undefined ? "direct-only" : "adaptive, native V1 root-only (depth one)"}`,
+    `~ Startup: ${options.catalog === undefined ? "direct-only (native subagents disabled for this profile)" : "adaptive, native V1 root-only (depth one)"}`,
     ...(options.dryRun && Option.isNone(native)
       ? [`~ Codex CLI: not on PATH. ${installCodex}`]
       : []),
@@ -609,13 +621,15 @@ export const setupCodex = Effect.fn("setupCodex")(function* (env: Env, options: 
       : []),
     ...(install
       ? [`+ Codex plugin: install ${CODEX_PLUGIN} ${version}`]
-      : [`= Codex plugin: ${version} already present in the local cache`]),
+      : options.dryRun
+        ? [`= Codex plugin: ${version} already present in the local cache`]
+        : []),
     ...(record(settings.skills).include_instructions === false
       ? [
           "~ Codex skills: this profile disables automatic skill listings. HolyAgent workflow will not be listed in the prompt under this setting.",
         ]
       : []),
-    "~ Start Codex with this CODEX_HOME set before launch; setup does not change a running session.",
+    `~ ${startCodex(home)}`,
   ]
   const managedConflicts: ReadonlyArray<ManagedSetupConflict> = assets
     .filter(({ conflict }) => conflict)
@@ -755,6 +769,7 @@ export const setupCodex = Effect.fn("setupCodex")(function* (env: Env, options: 
           )
         )
           return yield* fail(`Codex did not report ${CODEX_PLUGIN} enabled at ${version}`)
+        lines.push(`= Codex plugin: enabled at ${version} in this local profile (verified)`)
       }),
     },
   ]

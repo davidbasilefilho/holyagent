@@ -11796,13 +11796,21 @@ var init_files2 = __esm(() => {
   init_files();
 });
 
-var subjects = (lines, mark) => {
+var browserSubject = (detail, mark) => {
+  if (mark !== "~ " && mark !== "! " || !/^(?:OpenCode Browse|ChatGPT browser extension): /i.test(detail))
+    return;
+  if (detail.startsWith("OpenCode Browse: could not run "))
+    return /^OpenCode Browse: could not run [^\r\n]*? \(exit -?\d+\)/.exec(detail)?.[0];
+  return detail;
+}, subjects = (lines, mark) => {
   const counts = new Map;
   for (const line of lines) {
     if (!line.startsWith(mark))
       continue;
-    const [label = ""] = line.slice(mark.length).split(": ", 1);
-    const [subject = ""] = label.split(/ (?:\/|[a-z]:[\\/]|\\\\)/i, 1);
+    const detail = line.slice(mark.length);
+    const [label = ""] = detail.split(": ", 1);
+    const [short = ""] = label.split(/ (?:\/|[a-z]:[\\/]|\\\\)/i, 1);
+    const subject = browserSubject(detail, mark) ?? short;
     if (subject === "")
       continue;
     counts.set(subject, (counts.get(subject) ?? 0) + 1);
@@ -11813,14 +11821,14 @@ var subjects = (lines, mark) => {
     return ok ? "Dry run finished; nothing was written." : "Dry run found failures.";
   return ok ? "Setup finished." : "Setup finished with failures.";
 }, setupNotice = (line) => {
-  if (/^= (?:pi package|Pi model providers|Codex plugin): /i.test(line))
+  if (/^= (?:pi package(?: source)?|pi setup build|pi installed build|Pi model providers|Codex plugin|ChatGPT browser extension|OpenCode Browse): /i.test(line))
     return "status";
   if (!line.startsWith("~ "))
     return;
   const detail = line.slice(2);
   if (/^(?:scope|form|setup harness|Codex home|Startup): /i.test(detail))
     return "status";
-  if (/^(?:Start Codex with this CODEX_HOME\b|If you meant native Codex\b|Restart (?:T3 Code|Pi|Codex)\b|OpenCode Browse: close this screen to )/i.test(detail))
+  if (/^(?:Start Codex with this CODEX_HOME\b|If you meant native Codex\b|Restart (?:T3 Code|Pi|Codex)\b|OpenCode Browse: close this screen to |ChatGPT browser extension: pending\b)/i.test(detail))
     return "next";
   return "warning";
 }, summarizeResult = (result, dryRun) => {
@@ -11829,7 +11837,7 @@ var subjects = (lines, mark) => {
     ...subjects(result.lines.filter((line) => /: (?:removed|would remove|turned off|would turn off)\b/.test(line)), "- ")
   ];
   const linesOf = (kind) => result.lines.filter((line) => setupNotice(line) === kind);
-  const status = linesOf("status").map((line) => line.slice(2));
+  const status = [...new Set(linesOf("status").map((line) => line.slice(2)))];
   const failures = subjects(result.lines, "! ");
   const warnings = subjects(linesOf("warning"), "~ ");
   const next = linesOf("next").map((line) => line.slice(2));
@@ -18559,7 +18567,16 @@ var BROWSE_VERSION, BROWSE_COMMAND, browseRunnerCommand = (runner, operation) =>
     return home;
   const data = firstNonEmpty2(env["XDG_DATA_HOME"]);
   return join16(data !== undefined && isAbsolute8(data) ? data : join16(homeDirectory2(env), ".local", "share"), "browse");
-}, browsePairingFile = (env) => join16(browseDataDirectory(env), "browser-tokens.json"), Open, Pairing, PairingFile, readBrowsePairing = (env) => gen2(function* () {
+}, browsePairingFile = (env) => join16(browseDataDirectory(env), "browser-tokens.json"), Open, Pairing, PairingFile, validPairingTimes = ({
+  pairedAt,
+  lastSeen
+}) => {
+  const valid = (value) => value !== undefined && Number.isSafeInteger(value) && value >= 0 && value <= 8640000000000000;
+  return {
+    ...valid(pairedAt) ? { pairedAt } : {},
+    ...valid(lastSeen) ? { lastSeen } : {}
+  };
+}, readBrowsePairing = (env) => gen2(function* () {
   const text = yield* readJsonText(browsePairingFile(env));
   if (text === undefined || text.trim() === "")
     return { state: "unpaired" };
@@ -18571,14 +18588,14 @@ var BROWSE_VERSION, BROWSE_COMMAND, browseRunnerCommand = (runner, operation) =>
     return entry._tag === "None" ? [] : [
       {
         key,
+        ...validPairingTimes(entry.value),
         ...entry.value.id === undefined ? {} : { id: entry.value.id },
-        ...entry.value.name === undefined ? {} : { name: entry.value.name },
-        ...entry.value.lastSeen === undefined ? {} : { lastSeen: entry.value.lastSeen }
+        ...entry.value.name === undefined ? {} : { name: entry.value.name }
       }
     ];
   });
   return browsers.length === 0 ? { state: "unpaired" } : { state: "paired", browsers };
-}), seen2 = (browser) => browser.lastSeen === undefined ? "not connected yet" : `last seen ${new Date(browser.lastSeen).toISOString()}`, describePairing = (pairing) => pairing.state === "unpaired" ? "no browser is paired with browse (the extension is not installed or not paired; browse cannot tell which)" : `${pairing.browsers.length === 1 ? "1 browser" : `${pairing.browsers.length} browsers`} paired with browse (the extension is installed): ${pairing.browsers.map((browser) => `${browser.name ?? browser.id ?? browser.key}, ${seen2(browser)}`).join("; ")}`, BROWSE_EXTENSION_IDS, browserDirectories = (env, platform = process.platform) => {
+}), seen2 = (browser) => browser.lastSeen === undefined ? "not connected yet" : `last seen ${new Date(browser.lastSeen).toISOString()}`, describePairing = (pairing) => pairing.state === "unpaired" ? "no browser is paired with browse (the extension is not installed or not paired; browse cannot tell which)" : `${pairing.browsers.length === 1 ? "1 browser" : `${pairing.browsers.length} browsers`} paired with browse (stored; current profile not verified): ${pairing.browsers.map((browser) => `${browser.name ?? browser.id ?? browser.key}, ${seen2(browser)}`).join("; ")}`, BROWSE_EXTENSION_IDS, browserDirectories = (env, platform = process.platform) => {
   const home = homeDirectory2(env);
   if (platform === "darwin") {
     const support = join16(home, "Library", "Application Support");
@@ -19844,19 +19861,26 @@ var init_pi_settings = __esm(() => {
   });
 });
 
-var TOOLS, SEARCH_TOOLS, INSTALL_COMMANDS, installAdvice, stopsWithout = (tool) => `\`holyagent ${tool}\` (the agents' search) fails`, locateTool = (tool, cwd, which) => gen2(function* () {
+import { posix as posix4, win32 as win325 } from "path";
+var TOOLS, SEARCH_TOOLS, INSTALL_COMMANDS, installAdvice, stopsWithout = (tool) => `\`holyagent-cli ${tool}\` (the agents' search) cannot run`, miseTools, wingetPackages, discoveryEnv, versionNumber2, Inventory2, Bins2, verifyMiseBin, lookupMiseTool, lookupSearchTool, locateTool = (tool, cwd, which) => gen2(function* () {
   for (const command of SEARCH_TOOLS[tool].commands) {
     const found = yield* which(command, { strict: { cwd } });
     if (isSome2(found))
       return found;
   }
   return none2();
-}), doctorToolLine = (tool, found) => isSome2(found) ? pass(tool, found.value) : hint(`${tool}: ${SEARCH_TOOLS[tool].commands.join(" or ")} not found on PATH, so ${stopsWithout(tool)}; ${installAdvice}`), setupToolLine = (tool, found) => isSome2(found) ? present(`${tool}: found at ${found.value}`) : hint(`${tool}: not installed, so ${stopsWithout(tool)}; ${installAdvice}`), searchToolLines = (cwd, format) => gen2(function* () {
-  const shell = yield* Shell;
-  return yield* forEach2(TOOLS, (tool) => locateTool(tool, cwd, shell.which).pipe(map5((found) => format(tool, found))));
-});
+}), searchToolAdvice = (tool, kind, platform = process.platform) => {
+  const usePath = platform === "win32" ? `a native ${tool}.exe` : `the ${tool} executable`;
+  if (kind === "path-rejected")
+    return `a PATH entry is not usable from this checkout; put ${usePath} in a trusted absolute directory outside the checkout`;
+  if (kind === "mise-unverified")
+    return `could not verify mise's installed ${miseTools[tool]} executable; put a verified installation on PATH or check mise's installed tools`;
+  return platform === "win32" ? `if installed, put ${usePath} on PATH; otherwise run \`winget install --exact --id ${wingetPackages[tool]} --scope user\`; open a new terminal and rerun setup` : installAdvice;
+}, notFound2 = (tool, platform, kind) => kind === "missing" ? `${SEARCH_TOOLS[tool].commands.join(" or ")} not found on PATH or in the installed mise inventory, so ${stopsWithout(tool)}; ${searchToolAdvice(tool, kind, platform)}` : `${searchToolAdvice(tool, kind, platform)}; ${stopsWithout(tool)}`, doctorToolLine = (tool, found, platform) => ("path" in found) ? pass(tool, `${found.path}${found.kind === "mise" ? " (reusing mise)" : ""}`) : hint(`${tool}: ${notFound2(tool, platform, found.kind)}`), setupToolLine = (tool, found, platform) => ("path" in found) ? present(`${tool}: ${found.kind === "mise" ? "reusing mise at" : "found at"} ${found.path}`) : hint(`${tool}: ${notFound2(tool, platform, found.kind)}`), searchToolLines = (env, cwd, format, platform = process.platform) => forEach2(TOOLS, (tool) => lookupSearchTool(env, cwd, tool, platform).pipe(map5((found) => format(tool, found, platform))), { concurrency: 2 });
 var init_search_tools = __esm(() => {
   init_dist();
+  init_filesystem();
+  init_environment2();
   init_shell();
   TOOLS = ["rg", "fd"];
   SEARCH_TOOLS = {
@@ -19871,10 +19895,122 @@ var init_search_tools = __esm(() => {
     ["Windows", "winget install BurntSushi.ripgrep.MSVC", "winget install sharkdp.fd"]
   ];
   installAdvice = `install ripgrep and fd with your package manager (${INSTALL_COMMANDS.map(([platform, ...commands]) => `${platform}: ${commands.map((command) => `\`${command}\``).join(" and ")}`).join("; ")}), then open a new terminal so PATH picks them up`;
+  miseTools = { rg: "aqua:BurntSushi/ripgrep", fd: "aqua:sharkdp/fd" };
+  wingetPackages = { rg: "BurntSushi.ripgrep.MSVC", fd: "sharkdp.fd" };
+  discoveryEnv = {
+    MISE_OFFLINE: "1",
+    MISE_AUTO_INSTALL: "0",
+    MISE_NOT_FOUND_AUTO_INSTALL: "0"
+  };
+  versionNumber2 = /^\d{1,8}\.\d{1,8}\.\d{1,8}$/;
+  Inventory2 = fromJsonString2(ArraySchema(Struct({
+    version: String6,
+    install_path: String6,
+    installed: Boolean3,
+    active: Boolean3,
+    requested_version: optional2(String6),
+    source: optional2(Record(String6, String6)),
+    sources: optional2(ArraySchema(Record(String6, String6))),
+    symlinked_to: optional2(String6),
+    broken: optional2(Boolean3),
+    scheduled_for_pruning: optional2(Boolean3),
+    prune_after: optional2(String6)
+  })));
+  Bins2 = fromJsonString2(ArraySchema(Struct({ name: String6, path: String6, symlink: Boolean3 })));
+  verifyMiseBin = fn2("verifyMiseSearchBin")(function* (env, cwd, platform, installation, binary, name) {
+    const fs = yield* fileSystem;
+    const shell = yield* Shell;
+    const windows = platform === "win32";
+    const api = windows ? win325 : posix4;
+    const normal = (path) => comparableToolPath(api, api.normalize(path));
+    const absolute = (path) => !/\p{Cc}/u.test(path) && (windows ? /^[a-z]:[\\/]/i.test(normal(path)) : api.isAbsolute(path));
+    const inside = (root, child) => {
+      const path = api.relative(normal(root), normal(child));
+      return path !== ".." && !path.startsWith(`..${api.sep}`) && !api.isAbsolute(path);
+    };
+    const isNamed = (path) => windows ? api.basename(path).toLowerCase() === `${name}.exe` : api.basename(path) === name;
+    if (!absolute(installation) || !absolute(binary) || !inside(installation, binary) || api.relative(normal(installation), normal(binary)) === "" || !isNamed(binary))
+      return;
+    const excluded = toolPathExclusions(api, cwd, { includeCheckout: true, home: homeDirectory2(env) }, fs);
+    if (excluded === undefined || excluded.some((path) => inside(path, binary)))
+      return;
+    const checked = yield* try_2(() => ({
+      installation: fs.realpathSync(installation),
+      binary: fs.realpathSync(binary)
+    })).pipe(option2);
+    if (isNone2(checked))
+      return;
+    const resolved = checked.value;
+    if (!absolute(resolved.installation) || !absolute(resolved.binary) || !inside(resolved.installation, resolved.binary) || !isNamed(resolved.binary) || excluded.some((path) => inside(path, resolved.installation) || inside(path, resolved.binary)))
+      return;
+    const found = yield* shell.which(name, { directory: api.dirname(resolved.binary) });
+    return isSome2(found) && api.relative(normal(found.value), normal(resolved.binary)) === "" ? resolved.binary : undefined;
+  });
+  lookupMiseTool = fn2("lookupMiseSearchTool")(function* (env, cwd, platform, tool) {
+    const shell = yield* Shell;
+    const mise = yield* shell.which("mise", { strict: { cwd, platform, excludeCheckout: true } });
+    if (isNone2(mise))
+      return { kind: "missing" };
+    const options = { cwd: homeDirectory2(env), env: discoveryEnv };
+    const identity = miseTools[tool];
+    const inventory = yield* shell.run(mise.value, ["--no-config", "ls", "--installed", "--json", identity], options).pipe(timeoutOption2("3 seconds"));
+    if (isNone2(inventory) || inventory.value.exitCode !== 0 || inventory.value.stdout.length > 256000)
+      return { kind: "mise-unverified" };
+    const records = decodeUnknownOption2(Inventory2)(inventory.value.stdout, {
+      onExcessProperty: "error"
+    });
+    if (isNone2(records))
+      return { kind: "mise-unverified" };
+    if (records.value.length === 0)
+      return { kind: inventory.value.stderr.trim() === "" ? "missing" : "mise-unverified" };
+    for (const record of records.value.slice(-4).toReversed()) {
+      if (!record.installed || record.broken || !versionNumber2.test(record.version))
+        continue;
+      const output = yield* shell.run(mise.value, ["--no-config", "bin-paths", "--json", `${identity}@${record.version}`], options).pipe(timeoutOption2("3 seconds"));
+      if (isNone2(output) || output.value.exitCode !== 0 || output.value.stdout.length > 64000)
+        continue;
+      const bins = decodeUnknownOption2(Bins2)(output.value.stdout, {
+        onExcessProperty: "error"
+      });
+      if (isNone2(bins))
+        continue;
+      for (const bin of bins.value.slice(0, 16)) {
+        const name = platform === "win32" ? bin.name.toLowerCase().replace(/\.exe$/, "") : bin.name;
+        if (!SEARCH_TOOLS[tool].commands.includes(name))
+          continue;
+        const found = yield* verifyMiseBin(env, cwd, platform, record.install_path, bin.path, name);
+        if (found !== undefined)
+          return { kind: "mise", path: found };
+      }
+    }
+    return { kind: "mise-unverified" };
+  });
+  lookupSearchTool = fn2("lookupSearchTool")(function* (env, cwd, tool, platform = process.platform) {
+    const shell = yield* Shell;
+    const path = yield* locateTool(tool, cwd, (name, options) => shell.which(name, { ...options, strict: { cwd, platform, excludeCheckout: true } }));
+    if (isSome2(path))
+      return { kind: "path", path: path.value };
+    const mise = yield* lookupMiseTool(env, cwd, platform, tool);
+    if (mise.kind !== "missing")
+      return mise;
+    for (const name of SEARCH_TOOLS[tool].commands)
+      if (isSome2(yield* shell.which(name)))
+        return { kind: "path-rejected" };
+    return mise;
+  });
 });
 
 import { join as join22 } from "path";
-var portable = (value) => value.replaceAll("\\", "/").replace(/\/+$/, ""), isBunxPackageRoot = (root) => /(?:^|\/)(?:bunx-\d+-holyagent|\.bunx-\d+\/holyagent)(?:@[^/]+)?\/node_modules\/holyagent$/i.test(portable(root)), isNpmExecPackageRoot = (root) => /\/_npx\/[^/]+\/node_modules\/holyagent$/i.test(portable(root)), packageRunner = (root, env) => {
+var portable = (value) => value.replaceAll("\\", "/").replace(/\/+$/, ""), bunxRootPattern, isBunxPackageRoot = (root) => bunxRootPattern.test(portable(root)), bunxReleaseChannel = (env, roots) => {
+  if (env.npm_command !== "exec" || !/(?:^|\/)bunx?(?:\.exe)?$/i.test(portable(env.npm_execpath ?? "")))
+    return;
+  const requests = roots.flatMap((root) => {
+    const match = bunxRootPattern.exec(portable(root));
+    return match === null ? [] : [match[1]];
+  });
+  const [selector] = requests;
+  return (selector === "dev" || selector === "latest") && requests.every((request) => request === selector) ? selector : undefined;
+}, isNpmExecPackageRoot = (root) => /\/_npx\/[^/]+\/node_modules\/holyagent$/i.test(portable(root)), packageRunner = (root, env) => {
   const path = portable(root);
   if (isBunxPackageRoot(root))
     return "bunx";
@@ -19894,6 +20030,7 @@ var portable = (value) => value.replaceAll("\\", "/").replace(/\/+$/, ""), isBun
 };
 var init_package_runner = __esm(() => {
   init_environment2();
+  bunxRootPattern = /(?:^|\/)(?:bunx-\d+-holyagent|\.bunx-\d+\/holyagent)(?:@([^/]+))?\/node_modules\/holyagent$/i;
 });
 
 var reportOne = (env, capability, features, options, platform) => gen2(function* () {
@@ -20059,7 +20196,7 @@ var init_progress = __esm(() => {
 });
 
 import { constants as constants6 } from "fs";
-import { posix as posix4, win32 as win325 } from "path";
+import { posix as posix5, win32 as win326 } from "path";
 var STUDIO = "https://developer.android.com/studio", DEVICES = "https://developer.android.com/studio/run/managing-avds", ACCELERATION = "https://developer.android.com/studio/run/emulator-acceleration", XCODE = "https://developer.apple.com/xcode/resources/", RUNTIMES = "https://developer.apple.com/documentation/xcode/downloading-and-installing-additional-xcode-components", RuntimeList, report = (lines, ready) => ({
   ready,
   lines
@@ -20086,7 +20223,7 @@ var init_device_toolchains = __esm(() => {
     const arch = options.arch ?? process.arch;
     const windows = platform === "win32";
     const mac = platform === "darwin";
-    const path = windows ? win325 : posix4;
+    const path = windows ? win326 : posix5;
     const androidSupported = windows || platform === "linux" ? arch === "x64" : mac && (arch === "arm64" || arch === "x64");
     const appleSupported = mac && (arch === "arm64" || arch === "x64");
     if (!androidSupported && !appleSupported)
@@ -20393,7 +20530,7 @@ var MANAGED_NAMES, staleManagedNames = (listed, wanted, managed = MANAGED_NAMES)
   if (source === "~" || /^~[/\\]/.test(source))
     return resolve13(homeDirectory2(env), source.slice(2));
   return resolve13(dirname11(file), source);
-}, sourcePackageRoot = (path) => basename7(path) === "holyagent.js" && basename7(dirname11(path)) === "extensions" ? dirname11(dirname11(path)) : path, localHolyagentPackageAt = (path) => readJsonObject(join24(sourcePackageRoot(path), "package.json")).pipe(map5((manifest) => manifest.name === "holyagent"), orElseSucceed2(() => false)), matchesRegistration = (target, source, physical) => target.physical === undefined ? source === target.source : physical !== undefined && relative5(target.physical, physical) === "", exactHolyagentPin, registration, entrySource = (entry) => isJsonObject2(entry) ? entry.source : entry, PiRegistrationReview, registrationEntry = (settings, source) => {
+}, sourcePackageRoot = (path) => basename7(path) === "holyagent.js" && basename7(dirname11(path)) === "extensions" ? dirname11(dirname11(path)) : path, localHolyagentPackageAt = (path) => readJsonObject(join24(sourcePackageRoot(path), "package.json")).pipe(map5((manifest) => manifest.name === "holyagent"), orElseSucceed2(() => false)), matchesRegistration = (target, source, physical) => target.physical === undefined ? source === target.source : physical !== undefined && relative5(target.physical, physical) === "", exactHolyagentPin, registration, channelReport, entrySource = (entry) => isJsonObject2(entry) ? entry.source : entry, PiRegistrationReview, registrationEntry = (settings, source) => {
   if (!Array.isArray(settings.packages))
     return;
   const matching = settings.packages.filter((entry) => entrySource(entry) === source);
@@ -20444,8 +20581,11 @@ var init_pi_install = __esm(() => {
   exactHolyagentPin = /^npm:holyagent@(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-(?:0|[1-9]\d*|\d*[A-Za-z-][\dA-Za-z-]*)(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][\dA-Za-z-]*))*)?(?:\+[\dA-Za-z-]+(?:\.[\dA-Za-z-]+)*)?$/;
   registration = fn2("planPiPackageRegistration")(function* (env, path, settings, replace) {
     const { root, physical, version } = yield* installedPackage(path);
-    const cached = [root, physical].some((path) => isBunxPackageRoot(path) || isNpmExecPackageRoot(path));
-    const target = cached ? { source: `npm:holyagent@${version}` } : { source: root, physical };
+    const roots = [root, physical];
+    const cached = roots.some((path) => isBunxPackageRoot(path) || isNpmExecPackageRoot(path));
+    const channel = bunxReleaseChannel(env, roots);
+    const target = cached ? { source: `npm:holyagent@${channel ?? version}` } : { source: root, physical };
+    const running = { source: target.source, channel, version };
     let listedIn;
     let matches = 0;
     const conflicts = [];
@@ -20468,9 +20608,19 @@ var init_pi_install = __esm(() => {
         return yield* new SetupFailure({
           message: `HolyAgent is already configured as ${JSON.stringify(conflict.prior)} in ${conflict.file}; ${replace && (listedIn !== undefined || conflicts.length > 1) && !repair ? "the duplicate registrations cannot be repaired safely. Keep only the intended HolyAgent source in the applicable Pi settings before reopening setup" : "review the existing registration in interactive setup at its scope before replacing it"}`
         });
-      return { target, prior: conflict.prior, repair };
+      return { target, prior: conflict.prior, repair, running };
     }
-    return listedIn === undefined ? { target } : { listedIn };
+    return listedIn === undefined ? { target, running } : { listedIn, running };
+  });
+  channelReport = fn2("piReleaseChannelReport")(function* (file, source, setupVersion) {
+    const installed = yield* readJsonObject(join24(dirname11(file), "npm", "node_modules", "holyagent", "package.json")).pipe(option2);
+    const manifest = getOrUndefined(installed);
+    const version = manifest?.name === "holyagent" && typeof manifest.version === "string" && exactHolyagentPin.test(`npm:holyagent@${manifest.version}`) ? manifest.version : undefined;
+    return [
+      present(`pi package source: ${source} in ${file}`),
+      present(`pi setup build: ${setupVersion}`),
+      version === undefined ? skipped("pi installed build: not verified in Pi's managed package directory") : present(`pi installed build: ${version}`)
+    ];
   });
   PiRegistrationReview = Reference("holyagent/setup/PiRegistrationReview", { defaultValue: () => {
     return;
@@ -20578,10 +20728,13 @@ var init_pi_install = __esm(() => {
     const review = yield* PiRegistrationReview;
     let repair;
     let replacement;
+    let movingSource;
     if (options.installedPackageRoot !== undefined) {
       const match = yield* registration(env, options.installedPackageRoot, [{ file, sources: listed }, ...elsewhere], options.replacePiRegistration === true);
+      if (match.running.channel !== undefined)
+        movingSource = match.running;
       if (match.target === undefined)
-        lines.unshift(present(`pi package: installed HolyAgent already listed in ${match.listedIn}`));
+        lines.unshift(...movingSource === undefined ? [present(`pi package: installed HolyAgent already listed in ${match.listedIn}`)] : yield* channelReport(match.listedIn, movingSource.source, movingSource.version));
       else {
         if (match.prior !== undefined) {
           const { target, prior } = match;
@@ -20600,7 +20753,13 @@ var init_pi_install = __esm(() => {
             entry,
             ...pending === undefined ? [] : [target.physical, pending.packages]
           ])).digest("hex");
-          if (entry === undefined || !options.dryRun && (pending !== undefined || review !== undefined) && review?.expected !== fingerprint)
+          const pinToChannel = movingSource !== undefined && exactHolyagentPin.test(prior);
+          if (!options.dryRun && pinToChannel && review?.expected === undefined)
+            return yield* new SetupFailure({
+              message: `${file}: the origin of the exact Pi pin ${prior} is not recorded; review and approve this exact source replacement before switching to ${source}`
+            });
+          const requiresReview = pending !== undefined || review !== undefined || pinToChannel;
+          if (entry === undefined || !options.dryRun && requiresReview && review?.expected !== fingerprint)
             return yield* new SetupFailure({
               message: `${file}: the Pi registration changed after review; review it again`
             });
@@ -20665,6 +20824,14 @@ var init_pi_install = __esm(() => {
       const install = run(args);
       if (commit === undefined) {
         const result = yield* install;
+        if (result.exitCode === 0 && movingSource?.source === source) {
+          const readback = yield* piSettingsSources(file).pipe(orElseSucceed2(() => []));
+          if (readback.filter((entry) => entry === source).length !== 1) {
+            lines.push(`! pi package: Pi did not persist one ${source} entry in ${file}; check the registered source before running setup again`);
+            continue;
+          }
+          lines.push(...yield* channelReport(file, source, movingSource.version));
+        }
         lines.push(result.exitCode === 0 ? added(`pi ${source}: installed with ${command}`) : failed2(command, result));
         continue;
       }
@@ -20712,6 +20879,8 @@ var init_pi_install = __esm(() => {
           `! pi package: ${retirement.failure.message}`
         ];
       lines.push(backupHint, added(`pi ${source}: installed with ${command}`));
+      if (movingSource?.source === source)
+        lines.push(...yield* channelReport(file, source, movingSource.version));
     }
     for (const name of removals) {
       const args = withScope(["remove", `npm:${name}`]);
@@ -20729,7 +20898,28 @@ var init_pi_install = __esm(() => {
 });
 
 import { join as join25 } from "path";
-var T3_STORAGE_CLEANUP, T3_WRITING_INSTRUCTIONS, T3_BRANCH_INSTRUCTIONS, label2 = "t3 settings", needsNotice = (entry) => entry.status === "kept" && !(entry.path === "branchNamingMode" && (entry.value === "semantic" || entry.value === "static")), restoreSettings = (path, previous, unchangedSince) => previous === undefined ? removeFileIfUnchanged(path, unchangedSince) : unchangedSince === undefined ? succeed6(false) : writeSettings(path, previous, unchangedSince).pipe(as2(true), orElseSucceed2(() => false)), writeSettings = (path, value, unchangedSince) => writeJsonObjectIfUnchanged(path, value, unchangedSince).pipe(flatMap2((wrote) => wrote ? void_3 : fail5(new SetupFailure({
+var T3_STORAGE_CLEANUP, T3_WRITING_INSTRUCTIONS, T3_BRANCH_INSTRUCTIONS, label2 = "t3 settings", needsNotice = (entry) => entry.status === "kept" && !(entry.path === "branchNamingMode" && (entry.value === "semantic" || entry.value === "static")), ModelChoice, validModelChoice = (value) => {
+  if (value === null)
+    return true;
+  if (!isJsonObject2(value))
+    return false;
+  const id = value["instanceId"] === undefined ? value["provider"] : value["instanceId"];
+  return is2(ModelChoice)({
+    instanceId: typeof id === "string" ? id.trim() : id,
+    model: value["model"],
+    ...value["options"] === undefined ? {} : { options: value["options"] }
+  });
+}, invalidRetainedPreference = (entry) => {
+  if (entry.path === "defaultModelSelection")
+    return !validModelChoice(entry.value);
+  if (entry.path === "defaultThreadEnvMode")
+    return entry.value !== null && entry.value !== "local" && entry.value !== "worktree";
+  if (entry.path === "branchNamingMode")
+    return entry.value !== "custom" && entry.value !== "semantic" && entry.value !== "static";
+  if (typeof entry.wanted === "number" && entry.path.startsWith("storageCleanup."))
+    return entry.value !== null && !Number.isInteger(entry.value);
+  return typeof entry.value !== typeof entry.wanted;
+}, restoreSettings = (path, previous, unchangedSince) => previous === undefined ? removeFileIfUnchanged(path, unchangedSince) : unchangedSince === undefined ? succeed6(false) : writeSettings(path, previous, unchangedSince).pipe(as2(true), orElseSucceed2(() => false)), writeSettings = (path, value, unchangedSince) => writeJsonObjectIfUnchanged(path, value, unchangedSince).pipe(flatMap2((wrote) => wrote ? void_3 : fail5(new SetupFailure({
   message: `${path} changed while setup was working on it, so nothing was written. Close T3 Code and run setup again`
 })))), checkT3Prerequisites = (env, piUsed) => gen2(function* () {
   const home = t3Home(env);
@@ -20737,7 +20927,7 @@ var T3_STORAGE_CLEANUP, T3_WRITING_INSTRUCTIONS, T3_BRANCH_INSTRUCTIONS, label2 
     ...(yield* isDirectory2(home)) ? [] : [`t3: open T3 Code once to initialize ${home}, then run holyagent setup pi`],
     ...piUsed ? [] : ["pi: install the Pi backend from https://pi.dev and put pi on PATH"]
   ];
-}), t3Home = (env) => firstNonEmpty2(env["T3CODE_HOME"]) ?? join25(homeDirectory2(env), ".t3"), t3SettingsFile = (env) => join25(t3Home(env), "userdata", "settings.json"), devicePreparationRefusal, isDirectory2 = (path) => fileSystem.pipe(flatMap2((fs) => tryPromise2(() => fs.stat(path))), map5((info) => info.isDirectory()), orElseSucceed2(() => false)), deviceHost, BALANCED, startupModelRefusal = (existing, recorded) => {
+}), t3Home = (env) => firstNonEmpty2(env["T3CODE_HOME"]) ?? join25(homeDirectory2(env), ".t3"), t3SettingsFile = (env) => join25(t3Home(env), "userdata", "settings.json"), devicePreparationRefusal, isDirectory2 = (path) => fileSystem.pipe(flatMap2((fs) => tryPromise2(() => fs.stat(path))), map5((info) => info.isDirectory()), orElseSucceed2(() => false)), initializedT3Home, deviceHost, BALANCED, startupModelRefusal = (existing, recorded) => {
   const instances = existing["providerInstances"];
   if (instances !== undefined && !isJsonObject2(instances))
     return "providerInstances is not an object";
@@ -20890,13 +21080,13 @@ var T3_STORAGE_CLEANUP, T3_WRITING_INSTRUCTIONS, T3_BRANCH_INSTRUCTIONS, label2 
 }, decide, writeVerified, names = (paths) => paths.map((entry) => entry.path).join(", "), installT3Settings, previewT3Settings, undoT3Settings, checkT3Settings = (env, cwd, options = {}) => gen2(function* () {
   if (!(yield* piInUse(env)))
     return [];
-  const decided = yield* decide(env, cwd, options);
-  if (decided === undefined || "line" in decided)
-    return options.required === true ? [
-      fail9(label2, "Cannot configure the Pi provider; check pi.enable and pi.t3.scope, then run holyagent setup")
-    ] : [];
-  const { file, units: wanted } = decided.target;
   return yield* gen2(function* () {
+    const decided = yield* decide(env, cwd, options);
+    if (decided === undefined || "line" in decided)
+      return options.required === true ? [
+        fail9(label2, "Cannot configure the Pi provider; check pi.enable and pi.t3.scope, then run holyagent setup")
+      ] : [];
+    const { file, units: wanted } = decided.target;
     const { value } = yield* readJsonObjectSnapshot(file);
     if (options.required === true) {
       const instances = value["providerInstances"];
@@ -20921,6 +21111,7 @@ var init_t3_settings = __esm(() => {
   init_dist();
   init_provider();
   init_filesystem();
+  init_files();
   init_environment2();
   init_errors8();
   init_json_file();
@@ -20934,6 +21125,17 @@ var init_t3_settings = __esm(() => {
   };
   T3_WRITING_INSTRUCTIONS = "Write as the author, in the first person or a neutral voice, about what the change does and why. " + "Keep AI agents, assistants, sessions and tools out of commit messages and pull request text, and " + "add no attribution trailers (no Co-authored-by or Generated-by lines).";
   T3_BRANCH_INSTRUCTIONS = "Name each branch by the repository's own branch naming convention, as its AGENTS.md, CONTRIBUTING " + "guide or existing branch names show it. When the repository states none, use a short, lowercase, " + "hyphenated name under the `t3/` prefix.";
+  ModelChoice = NullOr(Struct({
+    instanceId: String6.check(isPattern2(/^[A-Za-z][A-Za-z0-9_-]{0,63}$/)),
+    model: String6.check(isPattern2(/\S/)),
+    options: optionalKey2(NullOr(Union2([
+      ArraySchema(Struct({
+        id: String6.check(isPattern2(/\S/)),
+        value: Union2([String6.check(isPattern2(/\S/)), Boolean3])
+      })),
+      Record(String6, Unknown2)
+    ])))
+  }));
   devicePreparationRefusal = fn2("t3DevicePreparationRefusal")(function* (env) {
     const snapshot = yield* readJsonObjectSnapshot(t3SettingsFile(env));
     for (const key of ["enableDeviceSupport", "enableAgentDeviceAccess"]) {
@@ -20941,6 +21143,22 @@ var init_t3_settings = __esm(() => {
         return `T3 Code's ${key} setting is not enabled; kept it unchanged`;
     }
     return;
+  });
+  initializedT3Home = fn2("initializedT3Home")(function* (path) {
+    const fs = yield* fileSystem;
+    const status = yield* tryPromise2({
+      try: () => fs.stat(path),
+      catch: (cause) => cause
+    }).pipe(catch_2((cause) => hasCode(cause, "ENOENT") ? succeed6(undefined) : fail5(new SetupFailure({
+      message: `Could not read T3 Code home ${path}; check the path and permissions, then rerun holyagent setup pi`
+    }))));
+    if (status === undefined)
+      return false;
+    if (!status.isDirectory())
+      return yield* new SetupFailure({
+        message: `T3 Code home ${path} is not a directory; check T3CODE_HOME, then rerun holyagent setup pi`
+      });
+    return true;
   });
   deviceHost = fn2("t3DeviceHost")(function* (env, platform) {
     const home = homeDirectory2(env);
@@ -20974,17 +21192,18 @@ var init_t3_settings = __esm(() => {
     if (config === undefined || !config.pi.enable)
       return;
     const home = t3Home(env);
-    if (!(yield* isDirectory2(home)))
+    if (!(yield* initializedT3Home(home)))
       return {
-        line: skipped(`${label2}: T3 Code is not installed (no ${home}); nothing written`)
+        line: skipped(`${label2}: T3 Code home not initialized at ${home}; open T3 Code once or point T3CODE_HOME to its existing data directory, then rerun holyagent setup pi; nothing written`)
       };
     if (config.pi.t3.scope === "project")
       return {
         line: skipped(`${label2}: pi.t3.scope is "project", whose per-project overrides setup does not write yet; nothing written`)
       };
-    const host = config.pi.t3.deviceAccess ? options.deviceReadiness === undefined ? yield* deviceHost(env, options.platform ?? process.platform) : options.deviceReadiness ?? undefined : undefined;
+    const platform = options.platform ?? process.platform;
+    const host = config.pi.t3.deviceAccess ? options.deviceReadiness === undefined ? yield* deviceHost(env, platform) : options.deviceReadiness ?? undefined : undefined;
     const wantsDevices = (options.deviceAccess ?? true) && config.pi.t3.deviceAccess;
-    const deviceNote = wantsDevices && host === undefined ? options.deviceReadiness === null ? "device access left out: simulator readiness was not verified" : "device access left out: no Xcode or Android SDK found" : undefined;
+    const deviceNote = wantsDevices && host === undefined ? options.deviceReadiness === null ? "device access left out: simulator readiness was not verified; resolve the Device Simulator readiness check and rerun holyagent setup pi" : `device access left out: no Xcode or Android SDK found; ${platform === "darwin" ? "set up Xcode or an Android SDK" : "install the Android SDK or set ANDROID_HOME to its installed directory"} and rerun holyagent setup pi to enable it` : undefined;
     return {
       target: {
         file: t3SettingsFile(env),
@@ -21025,6 +21244,16 @@ var init_t3_settings = __esm(() => {
     const added = entries.filter((entry) => entry.status === "added");
     const present = entries.filter((entry) => entry.status === "present");
     const kept = entries.filter(needsNotice);
+    const invalid = kept.filter(invalidRetainedPreference);
+    const provider = startupModelRefusal(before.value, []);
+    const notices = [
+      ...invalid.length === 0 ? [] : [
+        `unrecognized settings: ${names(invalid)}; review them in T3 Code Settings before retrying`
+      ],
+      ...provider === undefined ? [] : [
+        `${provider}; to use Pi, review T3 Code Settings \u2192 Providers and rerun holyagent setup pi`
+      ]
+    ];
     if (added.length > 0 && !options.dryRun) {
       const written = new Set(added.map((entry) => entry.path));
       yield* readRecorded(env, file);
@@ -21038,14 +21267,16 @@ var init_t3_settings = __esm(() => {
         `${options.dryRun ? "would add" : "added"} ${added.map((entry) => `${entry.path} ${show3(entry.value)}`).join(", ")}`
       ],
       ...present.length === 0 ? [] : [`already set: ${names(present)}`],
-      ...kept.map((entry) => `kept ${entry.path} ${show3(entry.value)} (HolyAgent sets ${show3(entry.wanted)}; yours wins)`),
+      ...kept.filter((entry) => !invalidRetainedPreference(entry)).map((entry) => `kept ${entry.path} ${show3(entry.value)} (HolyAgent sets ${show3(entry.wanted)}; yours wins)`),
       ...own.length === 0 ? [] : [`already written: ${own.join(", ")}`],
       ...left.length === 0 ? [] : [`left out: ${left.join(", ")}`],
-      ...deviceNote === undefined ? [] : [deviceNote]
+      ...added.length === 0 ? notices : []
     ];
-    const mark = added.length > 0 ? "+" : kept.length > 0 ? "~" : "=";
+    const mark = added.length > 0 ? "+" : notices.length > 0 ? "~" : "=";
     return [
-      `${mark} ${label2} ${file}: ${parts.join("; ")}${added.length > 0 && options.dryRun ? " (dry run, nothing written)" : ""}`
+      `${mark} ${label2} ${file}: ${parts.join("; ")}${added.length > 0 && options.dryRun ? " (dry run, nothing written)" : ""}`,
+      ...added.length === 0 ? [] : notices.map((notice) => hint(`${label2} ${file}: ${notice}`)),
+      ...deviceNote === undefined ? [] : [hint(`T3 Code Device Simulator: ${deviceNote}`)]
     ];
   });
   previewT3Settings = fn2("previewT3Settings")(function* (env, cwd, options) {
@@ -21294,7 +21525,7 @@ var init_steps = __esm(() => {
           skipped("capabilities: Pi is not in use, so the capability choices were not applied")
         ])
       ],
-      ...usesStandaloneSearch(env, piUsed, surface) ? [phase("Search-tool checks", searchToolLines(piOptions.cwd, setupToolLine))] : [],
+      ...usesStandaloneSearch(env, piUsed, surface) ? [phase("Search-tool checks", searchToolLines(env, piOptions.cwd, setupToolLine))] : [],
       ...piOnly ? [] : [
         phase("Claude Code settings", onSettings((file) => mergeUserSettings({
           env,
@@ -21364,7 +21595,7 @@ var init_doctor = __esm(() => {
     const cloud = inCloudSession(env);
     const surface = piExecutionSurface(env, options.t3Workflow === true ? "t3" : options.piSurface);
     const piUsed = !cloud && (yield* piInUse(env));
-    const search = usesStandaloneSearch(env, piUsed, surface) ? searchToolLines(cwd, doctorToolLine) : succeed6([]);
+    const search = usesStandaloneSearch(env, piUsed, surface) ? searchToolLines(env, cwd, doctorToolLine) : succeed6([]);
     const pi = cloud ? [] : [
       ...yield* piChecks(env, cwd, scope, form, surface),
       ...yield* checkPiToolSettings(env, cwd, scope, form.form),
@@ -22920,8 +23151,16 @@ import {
   writeFile as writeFile7
 } from "fs/promises";
 import { tmpdir as tmpdir3 } from "os";
-import { basename as basename8, dirname as dirname13, isAbsolute as isAbsolute13, join as join30, posix as posix5, resolve as resolve14, win32 as win326 } from "path";
-var Receipt, MarketplaceResult, PluginResult, PluginList, receiptFile, digest = (content) => Bun.CryptoHasher.hash("sha256", content, "hex"), fail10 = (detail) => new StartupStageError({ detail }), installCodex = "If Codex is already installed, put it on PATH. For a new installation, use the official stable release with `npm install -g @openai/codex@latest`, then rerun setup.", updateCodex = "Check the official release with `npm view @openai/codex@latest version --registry=https://registry.npmjs.org/`. Update through your existing installation channel only if the release is stable and newer than your installed copy.", codexVersion, verifiedRootOnlyRelease = "0.172.0", nativeQueries, defaultCodexHome = (env) => resolve14(env["HOLYAGENT_HOME"] || join30(homeDirectory2(env), ".holyagent"), "codex"), io2 = (path, perform) => tryPromise2({ try: perform, catch: (cause) => fail10(`${path}: ${String(cause)}`) }), statOptional = (path) => tryPromise2({ try: () => lstat9(path), catch: (cause) => cause }).pipe(catch_2((cause) => typeof cause === "object" && cause !== null && ("code" in cause) && cause.code === "ENOENT" ? succeed6(undefined) : fail5(fail10(`${path}: ${String(cause)}`)))), canonicalProfile, inside2, read2, checkPluginTree, record4 = (value) => typeof value === "object" && value !== null && !Array.isArray(value) ? Object.fromEntries(Object.entries(value)) : {}, parseToml = (content) => try_2({
+import { basename as basename8, dirname as dirname13, isAbsolute as isAbsolute13, join as join30, posix as posix6, resolve as resolve14, win32 as win327 } from "path";
+var Receipt, MarketplaceResult, PluginResult, PluginList, receiptFile, digest = (content) => Bun.CryptoHasher.hash("sha256", content, "hex"), fail10 = (detail) => new StartupStageError({ detail }), installCodex = "If Codex is already installed, put it on PATH. For a new installation, use the official stable release with `npm install -g @openai/codex@latest`, then rerun setup.", updateCodex = "Check the official release with `npm view @openai/codex@latest version --registry=https://registry.npmjs.org/`. Update through your existing installation channel only if the release is stable and newer than your installed copy.", startCodex = (home) => {
+  const prompt = "Start Codex with this CODEX_HOME set before launch.";
+  const note = " Setup does not start or change a session.";
+  if (/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\u2018\u2019]/u.test(home))
+    return `${prompt} Set CODEX_HOME to the reported Codex home in your shell, then run codex.${note}`;
+  const windows = process.platform === "win32";
+  const command = windows ? `$env:CODEX_HOME = '${home.replaceAll("'", "''")}'; codex` : `CODEX_HOME='${home.replaceAll("'", "'\\''")}' codex`;
+  return `${prompt}${note} ${windows ? "PowerShell" : "Shell"} command: ${command}`;
+}, codexVersion, verifiedRootOnlyRelease = "0.172.0", nativeQueries, defaultCodexHome = (env) => resolve14(env["HOLYAGENT_HOME"] || join30(homeDirectory2(env), ".holyagent"), "codex"), io2 = (path, perform) => tryPromise2({ try: perform, catch: (cause) => fail10(`${path}: ${String(cause)}`) }), statOptional = (path) => tryPromise2({ try: () => lstat9(path), catch: (cause) => cause }).pipe(catch_2((cause) => typeof cause === "object" && cause !== null && ("code" in cause) && cause.code === "ENOENT" ? succeed6(undefined) : fail5(fail10(`${path}: ${String(cause)}`)))), canonicalProfile, inside2, read2, checkPluginTree, record4 = (value) => typeof value === "object" && value !== null && !Array.isArray(value) ? Object.fromEntries(Object.entries(value)) : {}, parseToml = (content) => try_2({
   try: () => record4(Bun.TOML.parse(content)),
   catch: () => fail10("Invalid Codex config.toml; left it unchanged")
 }), same2 = (a, b) => JSON.stringify(a) === JSON.stringify(b), localMarketplacePath = (path, platform) => {
@@ -22930,7 +23169,7 @@ var Receipt, MarketplaceResult, PluginResult, PluginList, receiptFile, digest = 
   if (path.split(platform === "win32" ? /[\\/]/ : "/").some((part) => part === "." || part === ".."))
     return;
   if (platform !== "win32")
-    return posix5.isAbsolute(path) ? posix5.normalize(path) : undefined;
+    return posix6.isAbsolute(path) ? posix6.normalize(path) : undefined;
   const extended = path.startsWith("\\\\?\\");
   if (extended && (path.includes("/") || path.slice(4).includes("\\\\")))
     return;
@@ -22939,7 +23178,7 @@ var Receipt, MarketplaceResult, PluginResult, PluginList, receiptFile, digest = 
     return;
   if (drivePath.slice(3).split("\\").some((part) => /[<>:"|?*]|[. ]$/u.test(part)))
     return;
-  return win326.normalize(drivePath);
+  return win327.normalize(drivePath);
 }, sameCodexMarketplacePath = (first, second, platform = process.platform) => {
   const a = localMarketplacePath(first, platform);
   const b = localMarketplacePath(second, platform);
@@ -23277,17 +23516,17 @@ var init_setup2 = __esm(() => {
       return yield* fail10("The Codex profile changed after review. Open setup and review it again.");
     const lines = [
       `~ Codex home: ${home}`,
-      `~ Startup: ${options.catalog === undefined ? "direct-only" : "adaptive, native V1 root-only (depth one)"}`,
+      `~ Startup: ${options.catalog === undefined ? "direct-only (native subagents disabled for this profile)" : "adaptive, native V1 root-only (depth one)"}`,
       ...options.dryRun && isNone2(native) ? [`~ Codex CLI: not on PATH. ${installCodex}`] : [],
       ...beforeConfig === undefined ? ["+ Codex config: create a dedicated startup profile"] : ["= Codex config: keeping existing settings"],
       ...assets.filter(({ before, content }) => before !== content).map(({ path }) => `+ Codex asset: ${path}`),
       ...link.kind === "add" ? ["+ Codex plugin: register the local marketplace"] : [],
       ...link.kind === "relink" ? ["+ Codex plugin: relink the verified HolyAgent marketplace"] : [],
-      ...install ? [`+ Codex plugin: install ${CODEX_PLUGIN} ${version}`] : [`= Codex plugin: ${version} already present in the local cache`],
+      ...install ? [`+ Codex plugin: install ${CODEX_PLUGIN} ${version}`] : options.dryRun ? [`= Codex plugin: ${version} already present in the local cache`] : [],
       ...record4(settings.skills).include_instructions === false ? [
         "~ Codex skills: this profile disables automatic skill listings. HolyAgent workflow will not be listed in the prompt under this setting."
       ] : [],
-      "~ Start Codex with this CODEX_HOME set before launch; setup does not change a running session."
+      `~ ${startCodex(home)}`
     ];
     const managedConflicts = assets.filter(({ conflict }) => conflict).map(({ path }) => ({
       file: join30(home, path),
@@ -23394,6 +23633,7 @@ var init_setup2 = __esm(() => {
           const list = yield* decodeUnknownEffect2(fromJsonString2(PluginList))(yield* run(["plugin", "list", "--marketplace", CODEX_MARKETPLACE, "--json"])).pipe(mapError2(() => fail10("Codex did not report enabled plugins for this profile")));
           if (!list.installed.some((item) => item.pluginId === CODEX_PLUGIN && item.enabled && item.version === version))
             return yield* fail10(`Codex did not report ${CODEX_PLUGIN} enabled at ${version}`);
+          lines.push(`= Codex plugin: enabled at ${version} in this local profile (verified)`);
         })
       }
     ];
@@ -32737,14 +32977,86 @@ var init_migrate2 = __esm(() => {
   ];
 });
 
+import { Buffer as Buffer2 } from "buffer";
+import { win32 as win328 } from "path";
+var protocolExecutables, probe, encodedProbe, systemPath, localExe, timeout2 = 6000, maxOutput, noControls = (value) => Array.from(value).every((character) => {
+  const code = character.charCodeAt(0);
+  return code >= 32 && code !== 127;
+}), variable = (env, name) => env[name] ?? Object.entries(env).find(([key]) => key.toLowerCase() === name.toLowerCase())?.[1], windowsDefaultExecutables;
+var init_browser_default_windows = __esm(() => {
+  init_dist();
+  init_environment2();
+  init_shell();
+  protocolExecutables = fromJsonString2(Struct({ http: String6, https: String6 }));
+  probe = String.raw`
+$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
+[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+$env:PSModulePath = [IO.Path]::Combine($PSHOME, 'Modules')
+Microsoft.PowerShell.Utility\Add-Type -TypeDefinition @'
+using System.Runtime.InteropServices;
+using System.Text;
+
+public static class HolyAgentProtocolAssociation {
+    private const uint NotTruncate = 0x20;
+    private const uint NoFixups = 0x100;
+    private const uint IsProtocol = 0x1000;
+    private const uint Executable = 2;
+
+    [DllImport("shlwapi.dll", EntryPoint = "AssocQueryStringW", ExactSpelling = true,
+        CharSet = CharSet.Unicode)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    private static extern int Query(uint flags, uint value, string association, string verb,
+        [Out] StringBuilder output, ref uint size);
+
+    public static string ExecutableFor(string protocol) {
+        uint size = 4096;
+        var output = new StringBuilder((int)size);
+        return Query(IsProtocol | NoFixups | NotTruncate, Executable, protocol, null,
+            output, ref size) == 0 && output.Length != 0 ? output.ToString() : null;
+    }
+}
+'@
+@{
+    http = [HolyAgentProtocolAssociation]::ExecutableFor('http')
+    https = [HolyAgentProtocolAssociation]::ExecutableFor('https')
+} | Microsoft.PowerShell.Utility\ConvertTo-Json -Compress
+`;
+  encodedProbe = Buffer2.from(probe, "utf16le").toString("base64");
+  systemPath = /^[a-z]:[/\\][^<>:"|?*]+$/i;
+  localExe = /^(?:\\\\\?\\)?[a-z]:[/\\][^<>:"|?*]+\.exe$/i;
+  maxOutput = 64 * 1024;
+  windowsDefaultExecutables = fn2("windowsDefaultExecutables")(function* (env, _cwd) {
+    const system = firstNonEmpty2(variable(env, "SystemRoot"), variable(env, "WINDIR"));
+    if (system === undefined || !systemPath.test(system) || !noControls(system) || win328.normalize(system) !== system.replaceAll("/", "\\"))
+      return;
+    const root = win328.normalize(system);
+    const powershell = win328.join(root, "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
+    const shell = yield* Shell;
+    const result = yield* shell.run(powershell, ["-NoLogo", "-NoProfile", "-NonInteractive", "-EncodedCommand", encodedProbe], {
+      cwd: root,
+      stdin: "closed"
+    }).pipe(timeoutOption2(timeout2));
+    if (isNone2(result) || result.value.exitCode !== 0 || result.value.stdout.length > maxOutput)
+      return;
+    const parsed = yield* decodeUnknownEffect2(protocolExecutables)(result.value.stdout, {
+      onExcessProperty: "error"
+    }).pipe(option2);
+    if (isNone2(parsed))
+      return;
+    const { http, https } = parsed.value;
+    return localExe.test(http) && noControls(http) && localExe.test(https) && noControls(https) ? { http, https } : undefined;
+  });
+});
+
 import { constants as constants7 } from "fs";
-import { posix as posix6, win32 as win327 } from "path";
+import { posix as posix7, win32 as win329 } from "path";
 var isChromiumBrowser = (browser) => browser.family === "chromium", BROWSERS, envOf = (env, name, windows) => env[name] ?? (windows ? Object.entries(env).find(([key]) => key.toLowerCase() === name.toLowerCase())?.[1] : undefined), localPath = (value, windows) => {
   if (Array.from(value).some((char) => (char.codePointAt(0) ?? 0) < 32))
     return;
   if (windows)
-    return /^[a-z]:[/\\]/i.test(value) && !value.includes('"') ? win327.normalize(value) : undefined;
-  return value.startsWith("/") ? posix6.normalize(value) : undefined;
+    return /^[a-z]:[/\\]/i.test(value) && !value.includes('"') ? win329.normalize(value) : undefined;
+  return value.startsWith("/") ? posix7.normalize(value) : undefined;
 }, checkFile = (path, executable, windows) => gen2(function* () {
   const fs = yield* fileSystem;
   const metadata = yield* tryPromise2(() => fs.stat(path));
@@ -32758,8 +33070,8 @@ var isChromiumBrowser = (browser) => browser.family === "chromium", BROWSERS, en
   const home = envOf(env, windows ? "USERPROFILE" : "HOME", windows) ?? homeDirectory2(env);
   if (browser.id === "firefox") {
     if (windows)
-      return localPath(win327.join(envOf(env, "APPDATA", true) ?? win327.join(home, "AppData", "Roaming"), "Mozilla", "Firefox"), true);
-    return localPath(posix6.join(home, platform === "darwin" ? "Library/Application Support/Firefox" : ".mozilla/firefox"), false);
+      return localPath(win329.join(envOf(env, "APPDATA", true) ?? win329.join(home, "AppData", "Roaming"), "Mozilla", "Firefox"), true);
+    return localPath(posix7.join(home, platform === "darwin" ? "Library/Application Support/Firefox" : ".mozilla/firefox"), false);
   }
   const profileEnv = windows ? {
     ...env,
@@ -32782,20 +33094,20 @@ var isChromiumBrowser = (browser) => browser.family === "chromium", BROWSERS, en
   if (platform === "win32") {
     const user = envOf(env, "USERPROFILE", true) ?? home;
     const programRoots = [
-      envOf(env, "LOCALAPPDATA", true) ?? win327.join(user, "AppData", "Local"),
+      envOf(env, "LOCALAPPDATA", true) ?? win329.join(user, "AppData", "Local"),
       ...["ProgramW6432", "ProgramFiles", "ProgramFiles(x86)"].map((name) => envOf(env, name, true))
     ];
-    return programRoots.flatMap((root) => root !== undefined && localPath(root, true) !== undefined ? (browser.winInstall ?? []).map((rest) => win327.join(root, rest)) : []);
+    return programRoots.flatMap((root) => root !== undefined && localPath(root, true) !== undefined ? (browser.winInstall ?? []).map((rest) => win329.join(root, rest)) : []);
   }
   if (platform === "darwin" && browser.app !== undefined) {
     const app = browser.app;
-    return ["/Applications", posix6.join(home, "Applications")].filter(posix6.isAbsolute).map((root) => posix6.join(root, `${app}.app`, "Contents/MacOS", browser.macExe ?? app));
+    return ["/Applications", posix7.join(home, "Applications")].filter(posix7.isAbsolute).map((root) => posix7.join(root, `${app}.app`, "Contents/MacOS", browser.macExe ?? app));
   }
   if (platform === "linux")
-    return ["/usr/bin", "/usr/local/bin"].flatMap((root) => (browser.commands ?? []).map((command) => posix6.join(root, command)));
+    return ["/usr/bin", "/usr/local/bin"].flatMap((root) => (browser.commands ?? []).map((command) => posix7.join(root, command)));
   return [];
 }, uniqueWinNames = (browser) => (browser.winExe ?? []).filter((exe) => exe.toLowerCase() !== "launcher.exe" && BROWSERS.filter((candidate) => candidate.winExe?.includes(exe)).length === 1), pathsOnPath = (browser, env, windows) => {
-  const pathApi = windows ? win327 : posix6;
+  const pathApi = windows ? win329 : posix7;
   const names = windows ? uniqueWinNames(browser) : browser.commands ?? [];
   return (envOf(env, "PATH", windows) ?? "").split(pathApi.delimiter).flatMap((entry) => {
     const root = localPath(entry, windows);
@@ -32820,14 +33132,39 @@ var isChromiumBrowser = (browser) => browser.family === "chromium", BROWSERS, en
 }, registryReader, localNames = (directory) => gen2(function* () {
   const fs = yield* fileSystem;
   return yield* try_2(() => fs.readdirSync(directory)).pipe(orElseSucceed2(() => []));
-}), identityKey = (name) => name.toLowerCase().replaceAll(/[^a-z\d]+/g, "-").replace(/^-|-$/g, "").slice(0, 80), registeredBrowser, windowsRegistrations, linuxRegistrations, macRegistrations, discoverBrowsers, HTTPS_CHOICE = "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\Shell\\Associations\\UrlAssociations\\https\\UserChoice", LINUX_BROWSER_IDS, MAC_DEFAULT = `/** Read the LaunchServices handler without opening the URL. */
+}), identityKey = (name) => name.toLowerCase().replaceAll(/[^a-z\d]+/g, "-").replace(/^-|-$/g, "").slice(0, 80), registeredBrowser, windowsRegistrations, linuxDesktopRoots = (env) => {
+  const userData = localPath(env.XDG_DATA_HOME ?? "", false) ?? posix7.join(homeDirectory2(env), ".local/share");
+  const systemData = (env.XDG_DATA_DIRS || "/usr/local/share:/usr/share").split(":");
+  return [...new Set([userData, ...systemData])].flatMap((root) => {
+    const local = localPath(root, false);
+    return local === undefined ? [] : [posix7.join(local, "applications")];
+  });
+}, desktopEntry = (value) => /^[\w.-]{1,120}\.desktop$/.test(value), linuxDesktopRegistration, linuxRegistrations, macRegistrations, discoverBrowsers, WEB_SCHEMES, MAC_DEFAULT = `
 ObjC.import("AppKit");
-var app = $.NSWorkspace.sharedWorkspace.URLForApplicationToOpenURL($.NSURL.URLWithString("https://example.invalid/"));
-if (app) ObjC.unwrap(app.path);`, systemDefaultBrowser, checkBrowserExecutable;
+ObjC.import("Foundation");
+function handler(scheme) {
+  var url = $.NSURL.URLWithString(scheme + "://example.invalid/");
+  var app = $.NSWorkspace.sharedWorkspace.URLForApplicationToOpenURL(url);
+  if (!app || app.isNil()) return null;
+  var bundle = $.NSBundle.bundleWithURL(app);
+  if (!bundle || bundle.isNil()) return null;
+  return { path: ObjC.unwrap(app.path), id: ObjC.unwrap(bundle.bundleIdentifier) };
+}
+JSON.stringify({ http: handler("http"), https: handler("https") });
+`, MacHandler, MacDefault, canonicalPath = (path) => fileSystem.pipe(flatMap2((fs) => tryPromise2(() => fs.realpath(path))), orElseSucceed2(() => {
+  return;
+})), matchingBrowser, windowsIdentity = (path) => localPath(path.replace(/^\\\\\?\\(?=[a-z]:[\\/])/i, ""), true)?.toLowerCase(), posixIdentity = (path) => localPath(path, false), macBundle = ({ executable }) => {
+  if (executable === undefined || posix7.basename(posix7.dirname(executable)) !== "MacOS")
+    return;
+  const contents = posix7.dirname(posix7.dirname(executable));
+  const app = posix7.dirname(contents);
+  return posix7.basename(contents) === "Contents" && app.endsWith(".app") ? app : undefined;
+}, linuxDefaultExecutables, systemDefaultBrowser, checkBrowserExecutable;
 var init_browser_discovery = __esm(() => {
   init_dist();
   init_filesystem();
   init_browse();
+  init_browser_default_windows();
   init_environment2();
   init_shell();
   BROWSERS = [
@@ -32953,7 +33290,7 @@ var init_browser_discovery = __esm(() => {
     const local = root === undefined ? undefined : localPath(root, true);
     if (local === undefined)
       return;
-    const reg = win327.join(local, "System32", "reg.exe");
+    const reg = win329.join(local, "System32", "reg.exe");
     if (!(yield* checkFile(reg, true, true)))
       return;
     const shell = yield* Shell;
@@ -32961,7 +33298,7 @@ var init_browser_discovery = __esm(() => {
   });
   registeredBrowser = fn2("registeredBrowser")(function* (key, name, executable, source, platform) {
     const windows = platform === "win32";
-    const path = windows ? win327 : posix6;
+    const path = windows ? win329 : posix7;
     const folder = path.dirname(executable);
     const isFile = (file) => checkFile(file, false, windows);
     const isLibrary = (base) => isFile(path.join(folder, base));
@@ -33019,7 +33356,7 @@ var init_browser_discovery = __esm(() => {
           const name = /^\s*\(Default\)\s+REG_SZ\s+([^\p{Cc}]{1,100})$/imu.exec(display)?.[1]?.trim() || client;
           return yield* registeredBrowser(client, name, path, "registry", "win32");
         }
-        return browser.winExe?.some((exe) => exe.toLowerCase() === win327.basename(path).toLowerCase()) ? { id: browser.id, path } : undefined;
+        return browser.winExe?.some((exe) => exe.toLowerCase() === win329.basename(path).toLowerCase()) ? { id: browser.id, path } : undefined;
       }), { concurrency: 4 });
       for (const entry of verified) {
         if (entry === undefined)
@@ -33035,54 +33372,49 @@ var init_browser_discovery = __esm(() => {
     const appNames = ["chrome.exe", "firefox.exe", "helium.exe"].filter((exe) => missing.some(({ winExe }) => winExe?.includes(exe)));
     const appResults = yield* forEach2(roots.flatMap(({ hive, view }) => appNames.map((exe) => ({ hive, view, exe }))), ({ hive, view, exe }) => query(`${hive}\\${AppPaths}\\${exe}`, view, true).pipe(map5((stdout) => ({ exe, path: registryExecutable(stdout, env) }))), { concurrency: 4 });
     for (const { exe, path } of appResults) {
-      if (path === undefined || win327.basename(path).toLowerCase() !== exe || !(yield* checkFile(path, true, true)))
+      if (path === undefined || win329.basename(path).toLowerCase() !== exe || !(yield* checkFile(path, true, true)))
         continue;
-      const browser = missing.find((candidate) => uniqueWinNames(candidate).includes(exe) || candidate.winInstall?.some((suffix) => path.toLowerCase().endsWith(`\\${win327.normalize(suffix).toLowerCase()}`)));
+      const browser = missing.find((candidate) => uniqueWinNames(candidate).includes(exe) || candidate.winInstall?.some((suffix) => path.toLowerCase().endsWith(`\\${win329.normalize(suffix).toLowerCase()}`)));
       if (browser !== undefined && !registered.has(browser.id))
         registered.set(browser.id, path);
     }
     return { registered, extra };
   });
-  linuxRegistrations = fn2("linuxRegistrations")(function* (env) {
-    const home = homeDirectory2(env);
-    const roots = [
-      ...new Set([
-        env.XDG_DATA_HOME ?? posix6.join(home, ".local/share"),
-        ...(env.XDG_DATA_DIRS ?? "/usr/local/share:/usr/share").split(":")
-      ])
-    ].flatMap((root) => {
-      const local = localPath(root, false);
-      return local === undefined ? [] : [posix6.join(local, "applications")];
-    });
+  linuxDesktopRegistration = fn2("linuxDesktopRegistration")(function* (env, file) {
     const fs = yield* fileSystem;
     const shell = yield* Shell;
+    const metadata = yield* tryPromise2(() => fs.stat(file)).pipe(option2);
+    if (metadata._tag === "None")
+      return { present: false };
+    if (!metadata.value.isFile() || metadata.value.size > 64 * 1024)
+      return { present: true };
+    const source = yield* tryPromise2(() => fs.readFile(file, "utf8")).pipe(orElseSucceed2(() => ""));
+    const group = source.split(/^\[Desktop Entry\]\s*$/m)[1]?.split(/^\[/m)[0] ?? "";
+    const values = (field) => group.split(/\r?\n/).find((line) => line.startsWith(`${field}=`))?.slice(field.length + 1).split(";") ?? [];
+    if (!/^Type=Application\s*$/m.test(group) || /^Hidden=true\s*$/im.test(group) || !values("Categories").includes("WebBrowser") && !values("MimeType").some((mimeType) => mimeType === "x-scheme-handler/http" || mimeType === "x-scheme-handler/https"))
+      return { present: true };
+    const name = /^Name=([^\p{Cc}]{1,100})$/mu.exec(group)?.[1]?.trim();
+    const match = /^Exec=(?:"([^"\r\n]+)"|([^\s"=]+))/m.exec(group);
+    const binary = match?.[1] ?? match?.[2];
+    if (!name || binary === undefined)
+      return { present: true };
+    const path = localPath(binary, false);
+    const located = path === undefined && /^[\w.-]+$/.test(binary) ? yield* shell.which(binary, { strict: { cwd: homeDirectory2(env) } }) : undefined;
+    const executable = path ?? (located?._tag === "Some" ? located.value : undefined);
+    if (executable === undefined || ["env", "flatpak", "snap", "sh", "bash", "zsh"].includes(posix7.basename(executable)) || !(yield* checkFile(executable, true, false)))
+      return { present: true };
+    return { present: true, executable, name };
+  });
+  linuxRegistrations = fn2("linuxRegistrations")(function* (env) {
     const seen = new Set;
     const extra = [];
-    for (const root of roots) {
-      for (const entry of (yield* localNames(root)).filter((file) => /^[\w.-]{1,120}\.desktop$/.test(file)).slice(0, 500)) {
+    for (const root of linuxDesktopRoots(env)) {
+      for (const entry of (yield* localNames(root)).filter(desktopEntry).slice(0, 500)) {
         if (seen.has(entry))
           continue;
         seen.add(entry);
-        const file = posix6.join(root, entry);
-        const metadata = yield* tryPromise2(() => fs.stat(file)).pipe(option2);
-        if (metadata._tag === "None" || !metadata.value.isFile() || metadata.value.size > 64 * 1024)
-          continue;
-        const source = yield* tryPromise2(() => fs.readFile(file, "utf8")).pipe(orElseSucceed2(() => ""));
-        const group = source.split(/^\[Desktop Entry\]\s*$/m)[1]?.split(/^\[/m)[0] ?? "";
-        const values = (field) => group.split(/\r?\n/).find((line) => line.startsWith(`${field}=`))?.slice(field.length + 1).split(";") ?? [];
-        if (!/^Type=Application\s*$/m.test(group) || /^Hidden=true\s*$/im.test(group) || !values("Categories").includes("WebBrowser") && !values("MimeType").includes("x-scheme-handler/https"))
-          continue;
-        const name = /^Name=([^\p{Cc}]{1,100})$/mu.exec(group)?.[1]?.trim();
-        const match = /^Exec=(?:"([^"\r\n]+)"|([^\s"=]+))/m.exec(group);
-        const binary = match?.[1] ?? match?.[2];
-        if (!name || binary === undefined)
-          continue;
-        const path = localPath(binary, false);
-        const located = path === undefined && /^[\w.-]+$/.test(binary) ? yield* shell.which(binary, { strict: { cwd: home } }) : undefined;
-        const executable = path ?? (located?._tag === "Some" ? located.value : undefined);
-        if (executable === undefined || !(yield* checkFile(executable, true, false)))
-          continue;
-        if (["env", "flatpak", "snap", "sh", "bash", "zsh"].includes(posix6.basename(executable)))
+        const { executable, name } = yield* linuxDesktopRegistration(env, posix7.join(root, entry));
+        if (executable === undefined || name === undefined)
           continue;
         extra.push({
           ...yield* registeredBrowser(entry.slice(0, -8), name, executable, "desktop-entry", "linux"),
@@ -33095,22 +33427,22 @@ var init_browser_discovery = __esm(() => {
   macRegistrations = fn2("macRegistrations")(function* (env) {
     const home = homeDirectory2(env);
     const extra = [];
-    for (const root of ["/Applications", posix6.join(home, "Applications")].filter(posix6.isAbsolute)) {
+    for (const root of ["/Applications", posix7.join(home, "Applications")].filter(posix7.isAbsolute)) {
       const bundles = (yield* localNames(root)).filter((name) => /^[^/\p{Cc}]{1,120}\.app$/u.test(name)).slice(0, 160);
       for (const bundle of bundles) {
         const name = bundle.slice(0, -4);
         if (identityKey(name) === "" || BROWSERS.some(({ app }) => app === name))
           continue;
-        const contents = posix6.join(root, bundle, "Contents");
-        const resources = posix6.join(contents, "Resources");
-        const macos = posix6.join(contents, "MacOS");
+        const contents = posix7.join(root, bundle, "Contents");
+        const resources = posix7.join(contents, "Resources");
+        const macos = posix7.join(contents, "MacOS");
         const executables = (yield* localNames(macos)).filter((entry) => /^[^/\p{Cc}]{1,120}$/u.test(entry));
-        const executable = posix6.join(macos, executables.find((entry) => entry.toLowerCase() === name.toLowerCase()) ?? name);
+        const executable = posix7.join(macos, executables.find((entry) => entry.toLowerCase() === name.toLowerCase()) ?? name);
         if (!(yield* checkFile(executable, true, false)))
           continue;
-        const gecko = (yield* checkFile(posix6.join(macos, "XUL"), false, false)) && (yield* checkFile(posix6.join(resources, "browser", "omni.ja"), false, false));
-        const frameworks = posix6.join(contents, "Frameworks");
-        const engine = gecko ? undefined : yield* findFirst2((yield* localNames(frameworks)).filter((entry) => /^[^/\p{Cc}]{1,120} Framework\.framework$/u.test(entry) && entry !== "Electron Framework.framework"), (entry) => checkFile(posix6.join(frameworks, entry, "Versions/Current/Helpers/chrome_crashpad_handler"), false, false));
+        const gecko = (yield* checkFile(posix7.join(macos, "XUL"), false, false)) && (yield* checkFile(posix7.join(resources, "browser", "omni.ja"), false, false));
+        const frameworks = posix7.join(contents, "Frameworks");
+        const engine = gecko ? undefined : yield* findFirst2((yield* localNames(frameworks)).filter((entry) => /^[^/\p{Cc}]{1,120} Framework\.framework$/u.test(entry) && entry !== "Electron Framework.framework"), (entry) => checkFile(posix7.join(frameworks, entry, "Versions/Current/Helpers/chrome_crashpad_handler"), false, false));
         if (gecko || engine?._tag === "Some")
           extra.push({
             id: `app-${identityKey(name)}`,
@@ -33126,7 +33458,7 @@ var init_browser_discovery = __esm(() => {
   });
   discoverBrowsers = fn2("discoverBrowsers")(function* (env, platform = process.platform) {
     const windows = platform === "win32";
-    const path = windows ? win327 : posix6;
+    const path = windows ? win329 : posix7;
     if (!windows && platform !== "linux" && platform !== "darwin")
       return [];
     const registry = windows ? yield* windowsRegistrations(env) : undefined;
@@ -33158,78 +33490,119 @@ var init_browser_discovery = __esm(() => {
     }
     return found;
   });
-  LINUX_BROWSER_IDS = new Map([
-    ["google-chrome.desktop", "chrome"],
-    ["com.google.Chrome.desktop", "chrome"],
-    ["google-chrome-beta.desktop", "chrome-beta"],
-    ["google-chrome-unstable.desktop", "chrome-unstable"],
-    ["chromium.desktop", "chromium"],
-    ["chromium-browser.desktop", "chromium"],
-    ["org.chromium.Chromium.desktop", "chromium"],
-    ["microsoft-edge.desktop", "edge"],
-    ["microsoft-edge-stable.desktop", "edge"],
-    ["brave-browser.desktop", "brave"],
-    ["com.brave.Browser.desktop", "brave"],
-    ["opera.desktop", "opera"],
-    ["vivaldi-stable.desktop", "vivaldi"],
-    ["helium.desktop", "helium"],
-    ["net.imput.helium.desktop", "helium"]
-  ]);
+  WEB_SCHEMES = ["http", "https"];
+  MacHandler = Struct({ path: String6, id: String6 });
+  MacDefault = fromJsonString2(Struct({ http: MacHandler, https: MacHandler }));
+  matchingBrowser = fn2("matchingBrowser")(function* (target, candidates, identity, normalize) {
+    const key = normalize(target);
+    if (key === undefined)
+      return;
+    const exact = candidates.filter((candidate) => {
+      const path = identity(candidate);
+      return path !== undefined && normalize(path) === key;
+    });
+    if (exact.length > 0)
+      return exact.length === 1 ? exact[0]?.id : undefined;
+    const real = yield* canonicalPath(target);
+    const realKey = real === undefined ? undefined : normalize(real);
+    if (realKey === undefined)
+      return;
+    const matches = yield* filter3(candidates, (candidate) => gen2(function* () {
+      const path = identity(candidate);
+      if (path === undefined || normalize(path) === undefined)
+        return false;
+      const resolved = yield* canonicalPath(path);
+      return resolved !== undefined && normalize(resolved) === realKey;
+    }));
+    return matches.length === 1 ? matches[0]?.id : undefined;
+  });
+  linuxDefaultExecutables = fn2("linuxDefaultExecutables")(function* (env, cwd) {
+    if (!env.DISPLAY && !env.WAYLAND_DISPLAY)
+      return;
+    const shell = yield* Shell;
+    const strict = { cwd, excludeCheckout: true };
+    const settings = yield* shell.which("xdg-settings", { strict });
+    const mime = yield* shell.which("xdg-mime", { strict });
+    const home = homeDirectory2(env);
+    const session = [
+      "DISPLAY",
+      "WAYLAND_DISPLAY",
+      "XAUTHORITY",
+      "DBUS_SESSION_BUS_ADDRESS",
+      "DESKTOP_SESSION",
+      "XDG_CURRENT_DESKTOP",
+      "XDG_SESSION_DESKTOP",
+      "XDG_SESSION_TYPE",
+      "XDG_RUNTIME_DIR",
+      "XDG_CONFIG_HOME",
+      "XDG_CONFIG_DIRS",
+      "XDG_DATA_HOME",
+      "XDG_DATA_DIRS",
+      "KDE_FULL_SESSION",
+      "KDE_SESSION_VERSION",
+      "GNOME_DESKTOP_SESSION_ID"
+    ].flatMap((key) => env[key] === undefined ? [] : [`${key}=${env[key]}`]);
+    const query = (tool, args) => shell.run("/usr/bin/env", [
+      "-i",
+      "PATH=/usr/bin:/bin:/usr/local/bin:/run/current-system/sw/bin",
+      `HOME=${home}`,
+      ...session,
+      tool,
+      ...args
+    ], { cwd: home, stdin: "closed" }).pipe(timeoutOption2(4000), map5((value) => value._tag === "Some" ? value.value : undefined));
+    const result = yield* forEach2(WEB_SCHEMES, (scheme) => gen2(function* () {
+      const specific = settings._tag === "Some" ? yield* query(settings.value, ["get", "default-url-scheme-handler", scheme]) : undefined;
+      const result = specific?.exitCode === 0 || mime._tag === "None" ? specific : yield* query(mime.value, ["query", "default", `x-scheme-handler/${scheme}`]);
+      const desktop = result?.exitCode === 0 ? result.stdout.trim() : "";
+      if (!desktopEntry(desktop))
+        return;
+      for (const root of linuxDesktopRoots(env)) {
+        const registration = yield* linuxDesktopRegistration(env, posix7.join(root, desktop));
+        if (registration.present)
+          return registration.executable;
+      }
+      return;
+    }), { concurrency: 2 });
+    const [http, https] = result;
+    return http === undefined || https === undefined ? undefined : { http, https };
+  });
   systemDefaultBrowser = fn2("systemDefaultBrowser")(function* (env, cwd, detected, platform = process.platform) {
     const candidates = detected.filter((browser) => browser.executable !== undefined && isChromiumBrowser(browser));
     if (candidates.length === 0)
       return;
-    if (platform === "win32") {
-      const read = yield* registryReader(env);
-      if (read === undefined)
+    if (platform === "darwin") {
+      if (!(yield* checkFile("/usr/bin/osascript", true, false)))
         return;
-      const choice = yield* read(HTTPS_CHOICE, ["/v", "ProgId"]);
-      const progId = /^\s*ProgId\s+REG_SZ\s+([\w.-]{1,128})\s*$/im.exec(choice)?.[1];
-      if (progId === undefined)
+      const shell = yield* Shell;
+      const query = yield* shell.run("/usr/bin/osascript", ["-l", "JavaScript", "-e", MAC_DEFAULT], {
+        cwd,
+        stdin: "closed"
+      }).pipe(timeoutOption2(4000));
+      if (query._tag === "None")
         return;
-      const command = yield* read(`HKEY_CLASSES_ROOT\\${progId}\\shell\\open\\command`, ["/ve"]);
-      const path = registryExecutable(command, env)?.toLowerCase();
-      return path === undefined ? undefined : candidates.find(({ executable }) => executable?.toLowerCase() === path)?.id;
+      const result = query.value;
+      if (result.exitCode !== 0 || result.stdout.length > 16384)
+        return;
+      const handlers = yield* decodeUnknownEffect2(MacDefault)(result.stdout, {
+        onExcessProperty: "error"
+      }).pipe(option2);
+      if (handlers._tag === "None")
+        return;
+      const { http, https } = handlers.value;
+      if (http.id !== https.id || !/^[\w.-]{1,256}$/.test(http.id) || !http.path.endsWith(".app") || !https.path.endsWith(".app"))
+        return;
+      const left = yield* matchingBrowser(http.path, candidates, macBundle, posixIdentity);
+      const right = yield* matchingBrowser(https.path, candidates, macBundle, posixIdentity);
+      return left === right ? left : undefined;
     }
-    const shell = yield* Shell;
-    if (platform === "linux") {
-      const command = yield* shell.which("xdg-settings", { strict: { cwd } });
-      if (command._tag === "None")
-        return;
-      const result = yield* shell.run(command.value, ["get", "default-web-browser"], { cwd });
-      if (result.exitCode !== 0)
-        return;
-      const entry = result.stdout.trim();
-      const registered = detected.find((candidate) => candidate.desktopEntry === entry);
-      const id = registered?.id ?? LINUX_BROWSER_IDS.get(entry);
-      const direct = candidates.find((candidate) => candidate.id === id);
-      if (direct !== undefined)
-        return direct.id;
-      const executable = registered?.executable;
-      if (executable === undefined || registered?.family !== "unknown")
-        return;
-      const fs = yield* fileSystem;
-      const canonical = (path) => tryPromise2(() => fs.realpath(path)).pipe(orElseSucceed2(() => {
-        return;
-      }));
-      const target = yield* canonical(executable);
-      if (target === undefined)
-        return;
-      const aliases = yield* filter3(candidates, ({ executable: other }) => other === undefined ? succeed6(false) : canonical(other).pipe(map5((path) => path === target)));
-      return aliases.length === 1 ? aliases[0]?.id : undefined;
-    }
-    if (platform === "darwin" && (yield* checkFile("/usr/bin/osascript", true, false))) {
-      const result = yield* shell.run("/usr/bin/osascript", ["-l", "JavaScript", "-e", MAC_DEFAULT], {
-        cwd
-      });
-      if (result.exitCode !== 0)
-        return;
-      const app = localPath(result.stdout.trim(), false);
-      if (app === undefined || !app.endsWith(".app"))
-        return;
-      return candidates.find(({ executable }) => executable?.startsWith(`${app}/Contents/MacOS/`))?.id;
-    }
-    return;
+    const handlers = platform === "win32" ? yield* windowsDefaultExecutables(env, cwd) : platform === "linux" ? yield* linuxDefaultExecutables(env, cwd) : undefined;
+    if (handlers === undefined)
+      return;
+    const normalize = platform === "win32" ? windowsIdentity : posixIdentity;
+    const executable = (candidate) => candidate.executable;
+    const left = yield* matchingBrowser(handlers.http, candidates, executable, normalize);
+    const right = yield* matchingBrowser(handlers.https, candidates, executable, normalize);
+    return left === right ? left : undefined;
   });
   checkBrowserExecutable = fn2("checkBrowserExecutable")(function* (env, absolutePath, platform = process.platform) {
     const windows = platform === "win32";
@@ -33254,7 +33627,7 @@ var init_cmd2 = __esm(() => {
 });
 
 import { get as get2 } from "http";
-import { posix as posix7, win32 as win328 } from "path";
+import { posix as posix8, win32 as win3210 } from "path";
 var DEFAULT_PORT = 19988, validPort = (value) => typeof value === "number" && Number.isInteger(value) && value > 0 && value <= 65535, RelayVersion, browseRelaySafe = (port) => callback2((resume) => {
   const request = get2({ host: "127.0.0.1", port, path: "/version", agent: false }, (reply) => {
     if (reply.statusCode !== 200) {
@@ -33292,7 +33665,7 @@ var init_browse_local_relay = __esm(() => {
   checkLocalBrowseRelay = fn2("checkBrowseDesktopRelay")(function* (env, probe, platform = process.platform) {
     const refuse = (message) => new SetupFailure({ message });
     const windows = platform === "win32";
-    const path = windows ? win328 : posix7;
+    const path = windows ? win3210 : posix8;
     const absolute = (candidate) => {
       if (!path.isAbsolute(candidate))
         return false;
@@ -34273,9 +34646,9 @@ var TUI_PACKAGES = {
 
 import { lstat as lstat12, mkdir as mkdir12, mkdtemp as mkdtemp7, readdir as readdir6, rename as rename8, rm as rm12, stat as stat7, writeFile as writeFile9 } from "fs/promises";
 import { userInfo as userInfo2 } from "os";
-import { basename as basename10, dirname as dirname15, join as join34, posix as posix8, win32 as win329 } from "path";
+import { basename as basename10, dirname as dirname15, join as join34, posix as posix9, win32 as win3211 } from "path";
 import { pathToFileURL } from "url";
-var TuiUnavailable, pathModule = (platform) => platform === "win32" ? win329 : posix8, cacheHome = (env, platform = process.platform) => {
+var TuiUnavailable, pathModule = (platform) => platform === "win32" ? win3211 : posix9, cacheHome = (env, platform = process.platform) => {
   const home = homeDirectory2(env);
   const { join } = pathModule(platform);
   if (platform === "win32")
@@ -34475,6 +34848,15 @@ var NAME = "OpenCode Browse", PACKAGE, Receipt2, receiptFile2 = (env) => join35(
     try: () => $2`${command} ${args}`.cwd(options.cwd).env(definedEnv2({ ...options.env, [bunBin.key]: bunBin.value })).nothrow().then(({ exitCode }) => exitCode),
     catch: () => 127
   }).pipe(orElseSucceed2(() => 127));
+}, freshConnection = (before, after, started, finished) => {
+  if (after.state !== "paired")
+    return;
+  const priorKeys = new Set(before.state === "paired" ? before.browsers.map(({ key }) => key) : []);
+  const newBrowsers = after.browsers.filter(({ key }) => !priorKeys.has(key));
+  if (newBrowsers.length !== 1)
+    return;
+  const entry = newBrowsers[0];
+  return entry?.pairedAt !== undefined && entry.lastSeen !== undefined && started <= entry.pairedAt && entry.pairedAt <= entry.lastSeen && entry.lastSeen <= finished ? { ...entry, lastSeen: entry.lastSeen } : undefined;
 }, configureBrowse;
 var init_browse_setup = __esm(() => {
   init_dist();
@@ -34553,6 +34935,7 @@ var init_browse_setup = __esm(() => {
     const versionLine = present(`${NAME}: verified CLI ${PACKAGE} with ${runner}`);
     const prior = yield* readBrowsePairing(env);
     const targetLines = [];
+    let pairStarted;
     if (plan.targets !== undefined) {
       const ready = plan.targets.filter(({ next }) => next === "pair");
       if (prior.state === "paired" && ready.length > 0)
@@ -34564,6 +34947,7 @@ var init_browse_setup = __esm(() => {
           continue;
         }
         yield* notify(`${NAME}: ${target.target}. Enter this one-time code in that profile only.`);
+        const started = Date.now();
         const exit = yield* pair(runner, pairCommand.slice(1), {
           cwd,
           env: { ...env, ...browseEnv }
@@ -34578,18 +34962,18 @@ var init_browse_setup = __esm(() => {
             ]
           };
         const after = yield* readBrowsePairing(env);
-        const old = previous.state === "paired" ? new Set(previous.browsers.map(({ key }) => key)) : new Set;
-        if (after.state !== "paired" || !after.browsers.some(({ key, lastSeen }) => !old.has(key) && lastSeen !== undefined))
+        const connection = freshConnection(previous, after, started, Date.now());
+        if (connection === undefined)
           return {
             ok: false,
             lines: [
               versionLine,
               ...targetLines,
-              `! ${NAME}: ${target.target}: no new connected profile was confirmed. Existing pairings were kept.`
+              `! ${NAME}: ${target.target}: no single fresh Browse connection was confirmed. Existing pairings were kept.`
             ]
           };
         previous = after;
-        targetLines.push(present(`${NAME}: a new connection was confirmed during the ${target.target} handoff`));
+        targetLines.push(present(`${NAME}: ${target.target}: a new connection was seen at ${new Date(connection.lastSeen).toISOString()}. Browse did not verify the local profile identity.`));
       }
       if (ready.length === 0 && prior.state === "unpaired")
         return { ok: true, lines: [versionLine, ...targetLines] };
@@ -34602,6 +34986,7 @@ var init_browse_setup = __esm(() => {
             hint(`${NAME}: pairing is not complete; ${plan.guidance ?? "add or enable the extension"}, then rerun setup to pair`)
           ]
         };
+      pairStarted = Date.now();
       const exit = yield* pair(runner, pairCommand.slice(1), { cwd, env: { ...env, ...browseEnv } });
       if (exit !== 0)
         return {
@@ -34613,8 +34998,24 @@ var init_browse_setup = __esm(() => {
         };
     }
     const pairing = yield* readBrowsePairing(env);
-    if (pairing.state !== "paired" || prior.state === "unpaired" && !pairing.browsers.some(({ lastSeen }) => lastSeen !== undefined))
-      return failure("the pinned CLI exited but no browser pairing was found; no update was recorded");
+    if (pairing.state !== "paired")
+      return {
+        ok: false,
+        lines: [
+          versionLine,
+          ...targetLines,
+          `! ${NAME}: the CLI exited without a stored pairing; no update was recorded.`
+        ]
+      };
+    if (pairStarted !== undefined && freshConnection(prior, pairing, pairStarted, Date.now()) === undefined)
+      return {
+        ok: false,
+        lines: [
+          versionLine,
+          ...targetLines,
+          `! ${NAME}: the CLI exited with stored pairing records, but no single fresh connection was confirmed. The records were kept.`
+        ]
+      };
     const file = receiptFile2(env);
     const { text } = plan.receipt;
     const record = { version: BROWSE_VERSION };
@@ -34658,7 +35059,7 @@ var init_browser_preferences = __esm(() => {
 
 import { realpath as realpath9, stat as stat8 } from "fs/promises";
 import { release as release3 } from "os";
-import { isAbsolute as isAbsolute15, win32 as win3210 } from "path";
+import { isAbsolute as isAbsolute15, win32 as win3212 } from "path";
 var NAME2 = "OpenCode Browse", WAIT_SECONDS = 180, INSTALL_WAIT_MS = 120000, PROFILE_CHECK_MS = 2000, BrowserId, isBrowserId, isKnownExtension, failure = (message) => new SetupFailure({ message }), failed5 = (detail) => ({ ok: false, lines: [`! ${NAME2}: ${detail}`] }), pending = (detail) => ({ ok: true, lines: [hint(`${NAME2}: ${detail}`)] }), terminalBrowseUnavailable = (env, mode, platform = process.platform, kernel = release3()) => {
   if (mode.dryRun)
     return "dry run does not open a browser or start pairing";
@@ -34685,7 +35086,7 @@ var NAME2 = "OpenCode Browse", WAIT_SECONDS = 180, INSTALL_WAIT_MS = 120000, PRO
   if (batch?.ok === false)
     return 127;
   const windowsRoot = Object.entries(env).find(([name, value]) => /^(systemroot|windir)$/i.test(name) && value !== undefined)?.[1];
-  const application = batch?.ok !== true ? resolved : windowsRoot !== undefined && /^[a-z]:[/\\]/i.test(windowsRoot) ? win3210.join(windowsRoot, "System32", "cmd.exe") : undefined;
+  const application = batch?.ok !== true ? resolved : windowsRoot !== undefined && /^[a-z]:[/\\]/i.test(windowsRoot) ? win3212.join(windowsRoot, "System32", "cmd.exe") : undefined;
   if (application === undefined)
     return 127;
   const child = yield* acquireRelease2(try_2({
@@ -34820,7 +35221,7 @@ var init_browse_handoff = __esm(() => {
         return yield* failure("the browser or selected profile changed; run setup again");
     });
     const profile = label3(expected);
-    const kept = `existing pairings were kept. Setup did not verify a connection for ${profile}.`;
+    const kept = `existing pairings were kept. Setup did not verify a connection for ${profile}. Check the Browse extension Options in that profile and run browse pair only if it is not connected.`;
     const open = (url) => host.open(expected.executable, expected.profile === undefined ? [url] : [`--profile-directory=${expected.profile}`, url], {
       cwd: homeDirectory2(env),
       env
@@ -34911,10 +35312,11 @@ var init_schema2 = __esm(() => {
   init_schema();
 });
 
-import { posix as posix9, win32 as win3211 } from "path";
-var CODEX_BROWSER_GUIDE = "https://learn.chatgpt.com/docs/chrome-extension", desktopPlatforms, decodePlatform, windowsDesktop, windowsDrivePath, powershell = (env) => {
+import { constants as constants8 } from "fs";
+import { posix as posix10, win32 as win3213 } from "path";
+var chromeStoreId = "hehggadaopoacecdllhhajmbjkdcmajg", edgeStoreId = "odlomjlbamekndcpllcnffbgeohgkmjh", CODEX_CHROME_STORE, CODEX_EDGE_STORE, desktopPlatforms, decodePlatform, windowsDesktop, windowsDrivePath, powershell = (env) => {
   const root = firstNonEmpty2(env["SystemRoot"], env["SYSTEMROOT"], env["WINDIR"]);
-  return root !== undefined && windowsDrivePath.test(root) ? win3211.join(root, "System32", "WindowsPowerShell", "v1.0", "powershell.exe") : undefined;
+  return root !== undefined && windowsDrivePath.test(root) ? win3213.join(root, "System32", "WindowsPowerShell", "v1.0", "powershell.exe") : undefined;
 }, powershellArgs = (command) => ["-NoLogo", "-NoProfile", "-NonInteractive", "-Command", command], versionText, versionOf = (output) => getOrUndefined(versionText(output.trim())), desktopEvidence = (platform, version) => ({
   platform,
   name: "ChatGPT desktop app",
@@ -34925,14 +35327,26 @@ var CODEX_BROWSER_GUIDE = "https://learn.chatgpt.com/docs/chrome-extension", des
   if (platform === "linux" && firstNonEmpty2(env["WSL_DISTRO_NAME"], env["WSL_INTEROP"]) !== undefined)
     return "Use the native desktop outside WSL to connect your browser.";
   return hasDisplay(env, platform) ? undefined : "No local desktop display was detected.";
-}, browserPath = (executable, platform) => executable !== undefined && !/[\p{Cc}"]/u.test(executable) && (platform === "win32" ? windowsDrivePath.test(executable) && executable.toLowerCase().endsWith(".exe") : posix9.isAbsolute(executable)), steps, detectCodexBrowserHandoff, detachedGuide = 'test -x "$1" || exit 126; "$1" "$2" </dev/null >/dev/null 2>&1 &', windowsGuide, openCodexBrowserHandoff;
+}, browserPath = (executable, platform) => executable !== undefined && !/[\p{Cc}"]/u.test(executable) && (platform === "win32" ? windowsDrivePath.test(executable) && executable.toLowerCase().endsWith(".exe") : posix10.isAbsolute(executable)), profileName, decodeProfileName, UnusedMetadata, ProfileIndex, absoluteProfileRoot = (root, platform) => !/[\p{Cc}"]/u.test(root) && (platform === "win32" ? windowsDrivePath.test(root) : posix10.isAbsolute(root)), existingProfile, readProfiles, storeFor = (id) => id === "edge" ? CODEX_EDGE_STORE : CODEX_CHROME_STORE, openObject = (fields) => StructWithRest(Struct(fields), [UnusedMetadata]), decodeExtensionSettings, decodeExtensionRegistration, decodeExtensionManifest, versionDirectory, readMetadata, detectLocalExtension, steps, detectCodexBrowserHandoff, openExistingBrowser = (command, args, options) => gen2(function* () {
+  const fs = yield* fileSystem;
+  const stats = yield* tryPromise2(() => fs.stat(command)).pipe(option2);
+  if (isNone2(stats) || !stats.value.isFile())
+    return yield* new SetupFailure({ message: "the selected browser executable was not found" });
+  yield* liveBrowseDesktop.open(command, args, options);
+}), openCodexBrowserHandoff;
 var init_codex_browser_handoff = __esm(() => {
   init_dist();
+  init_filesystem();
   init_browser_discovery();
   init_identity2();
+  init_browse_handoff();
   init_environment3();
+  init_errors9();
   init_form2();
+  init_report3();
   init_shell2();
+  CODEX_CHROME_STORE = `https://chromewebstore.google.com/detail/chatgpt/${chromeStoreId}`;
+  CODEX_EDGE_STORE = `https://microsoftedge.microsoft.com/addons/detail/chatgpt/${edgeStoreId}`;
   desktopPlatforms = ["darwin", "win32", "linux"];
   decodePlatform = decodeUnknownOption2(Literals(desktopPlatforms));
   windowsDesktop = "Get-AppxPackage -Name 'OpenAI.Codex' -ErrorAction Stop | " + "Where-Object PackageFamilyName -CEQ 'OpenAI.Codex_2p2nqsd0c76g0' | " + "Select-Object -First 1 | ForEach-Object { $_.Version.ToString() }";
@@ -34951,9 +35365,9 @@ var init_codex_browser_handoff = __esm(() => {
       return result.exitCode === 0 && version !== undefined ? desktopEvidence(platform, version) : undefined;
     }
     if (platform === "darwin") {
-      for (const directory of ["/Applications", posix9.join(home, "Applications")]) {
+      for (const directory of ["/Applications", posix10.join(home, "Applications")]) {
         for (const app of ["ChatGPT.app", "Codex.app"]) {
-          const plist = posix9.join(directory, app, "Contents", "Info.plist");
+          const plist = posix10.join(directory, app, "Contents", "Info.plist");
           const read = (key) => shell.run("/usr/bin/plutil", ["-extract", key, "raw", "-o", "-", plist], input);
           const id = yield* read("CFBundleIdentifier");
           if (id.exitCode !== 0 || id.stdout.trim() !== "com.openai.codex")
@@ -34977,10 +35391,108 @@ var init_codex_browser_handoff = __esm(() => {
         return desktopEvidence(platform, versionOf(result.stdout.slice(installed.length)));
     }
   });
+  profileName = String6.check(isPattern2(/^(Default|Profile [0-9]{1,6})$/));
+  decodeProfileName = decodeUnknownOption2(profileName);
+  UnusedMetadata = Record(String6, Unknown2);
+  ProfileIndex = fromJsonString2(StructWithRest(Struct({
+    profile: StructWithRest(Struct({
+      info_cache: Record(String6, Unknown2)
+    }), [UnusedMetadata])
+  }), [UnusedMetadata]));
+  existingProfile = fn2("existingCodexBrowserProfile")(function* (root, directory, platform) {
+    if (!absoluteProfileRoot(root, platform) || isNone2(decodeProfileName(directory)))
+      return false;
+    const path = platform === "win32" ? win3213 : posix10;
+    const fs = yield* fileSystem;
+    const folder = path.join(root, directory);
+    const rootStats = yield* tryPromise2(() => fs.lstat(root)).pipe(option2);
+    const profileStats = yield* tryPromise2(() => fs.lstat(folder)).pipe(option2);
+    return isSome2(rootStats) && rootStats.value.isDirectory() && isSome2(profileStats) && profileStats.value.isDirectory();
+  });
+  readProfiles = fn2("readCodexBrowserProfiles")(function* (root, platform) {
+    if (root === undefined || !absoluteProfileRoot(root, platform))
+      return [];
+    const path = platform === "win32" ? win3213 : posix10;
+    const fs = yield* fileSystem;
+    const rootStats = yield* tryPromise2(() => fs.lstat(root)).pipe(option2);
+    if (isNone2(rootStats) || !rootStats.value.isDirectory())
+      return [];
+    const text = yield* readMetadata(path.join(root, "Local State"), 2 * 1024 * 1024);
+    const decoded = decodeUnknownOption2(ProfileIndex)(text, { onExcessProperty: "error" });
+    const paths = isSome2(decoded) ? Object.keys(decoded.value.profile.info_cache) : [];
+    return yield* filter3(paths.filter((name) => isSome2(decodeProfileName(name))).toSorted((left, right) => left.localeCompare(right, "en", { numeric: true })).slice(0, 32), (name) => existingProfile(root, name, platform));
+  });
+  decodeExtensionSettings = decodeUnknownOption2(fromJsonString2(openObject({ extensions: openObject({ settings: UnusedMetadata }) })));
+  decodeExtensionRegistration = decodeUnknownOption2(openObject({
+    path: String6,
+    location: Literals([1, 2, 3, 6, 7, 9]),
+    disable_reasons: optional2(Union2([Int, ArraySchema(Int)])),
+    manifest: optional2(openObject({ version: String6 }))
+  }));
+  decodeExtensionManifest = decodeUnknownOption2(fromJsonString2(openObject({ manifest_version: Literals([2, 3]), version: String6 })));
+  versionDirectory = /^(\d{1,5}(?:\.\d{1,5}){0,3})_[0-9]{1,6}$/;
+  readMetadata = fn2("readCodexBrowserMetadata")(function* (path, maxBytes) {
+    const fs = yield* fileSystem;
+    const entry = yield* tryPromise2(() => fs.lstat(path));
+    if (!entry.isFile() || entry.size > maxBytes)
+      return;
+    return yield* acquireUseRelease2(tryPromise2(() => fs.open(path, constants8.O_RDONLY | (constants8.O_NOFOLLOW ?? 0) | (constants8.O_NONBLOCK ?? 0))), (handle) => gen2(function* () {
+      const opened = yield* tryPromise2(() => handle.stat());
+      if (!opened.isFile() || opened.dev !== entry.dev || opened.ino !== entry.ino || opened.size > maxBytes)
+        return;
+      const bytes = Buffer.alloc(opened.size + 1);
+      let read = 0;
+      while (read < bytes.length) {
+        const { bytesRead } = yield* tryPromise2(() => handle.read(bytes, read, bytes.length - read, read));
+        if (bytesRead === 0)
+          break;
+        read += bytesRead;
+      }
+      return read === opened.size ? bytes.toString("utf8", 0, read) : undefined;
+    }), (handle) => ignore2(tryPromise2(() => handle.close())));
+  }, orElseSucceed2(() => {
+    return;
+  }));
+  detectLocalExtension = fn2("detectLocalCodexBrowserExtension")(function* (profile, store, platform) {
+    const path = platform === "win32" ? win3213 : posix10;
+    const profileFolder = path.join(profile.root, profile.directory);
+    const id = store === CODEX_EDGE_STORE ? edgeStoreId : chromeStoreId;
+    let registration;
+    for (const filename of ["Secure Preferences", "Preferences"]) {
+      const text = yield* readMetadata(path.join(profileFolder, filename), 8 * 1024 * 1024);
+      const settings = getOrUndefined(decodeExtensionSettings(text))?.extensions.settings;
+      if (settings !== undefined && Object.hasOwn(settings, id)) {
+        registration = settings[id];
+        break;
+      }
+    }
+    const entry = getOrUndefined(decodeExtensionRegistration(registration));
+    if (entry === undefined)
+      return;
+    const segments = (platform === "win32" ? entry.path.replaceAll("\\", "/") : entry.path).split("/");
+    const versionFolder = segments[1];
+    const version = versionFolder === undefined ? undefined : versionDirectory.exec(versionFolder)?.[1];
+    if (segments.length !== 2 || segments[0] !== id || versionFolder === undefined || version === undefined || entry.manifest !== undefined && entry.manifest.version !== version)
+      return;
+    const fs = yield* fileSystem;
+    let folder = profileFolder;
+    for (const directory of ["Extensions", id, versionFolder]) {
+      folder = path.join(folder, directory);
+      const stats = yield* tryPromise2(() => fs.lstat(folder)).pipe(option2);
+      if (isNone2(stats) || !stats.value.isDirectory())
+        return;
+    }
+    const manifestText = yield* readMetadata(path.join(folder, "manifest.json"), 1024 * 1024);
+    const manifest = getOrUndefined(decodeExtensionManifest(manifestText));
+    if (manifest?.version !== version)
+      return;
+    const reasons = entry.disable_reasons;
+    return { disabled: typeof reasons === "number" ? reasons !== 0 : (reasons?.length ?? 0) > 0 };
+  });
   steps = [
-    "Update the ChatGPT desktop app. Find your browser in Settings > Computer Use, under More browsers if needed.",
-    "Follow any plugin prompt. Use Install to open the extension store and review the permission prompts there.",
-    "Check for Manage in Computer Use. In a new Work or Codex chat, @-mention the browser using the profile where you installed the extension."
+    "Add the official ChatGPT extension in the selected profile and review the browser's native permission prompt.",
+    "In ChatGPT desktop, use Settings > Computer Use, expand More browsers if needed, and follow any plugin prompt.",
+    "Confirm Manage in Computer Use and @-mention that browser and profile in a new Work or Codex chat."
   ];
   detectCodexBrowserHandoff = fn2("detectCodexBrowserHandoff")(function* (env, browsers, options) {
     const platform = getOrUndefined(decodePlatform(options.platform ?? process.platform));
@@ -34999,10 +35511,25 @@ var init_codex_browser_handoff = __esm(() => {
         reason: "No supported local ChatGPT desktop installation was detected."
       };
     const choices = [];
+    const seen = new Set;
     for (const browser of browsers) {
-      if (!isChromiumBrowser(browser) || !browserPath(browser.executable, platform) || choices.some(({ id }) => id === browser.id))
+      if (!isChromiumBrowser(browser) || !browserPath(browser.executable, platform) || seen.has(browser.id))
         continue;
-      choices.push({ id: browser.id, name: browser.name, executable: browser.executable });
+      seen.add(browser.id);
+      const target = { executable: browser.executable, store: storeFor(browser.id) };
+      const root = platform === "linux" && firstNonEmpty2(env["CHROME_USER_DATA_DIR"], env["CHROME_CONFIG_HOME"]) !== undefined ? undefined : browser.profileDirectory;
+      const profiles = yield* readProfiles(root, platform);
+      if (root === undefined || profiles.length === 0) {
+        choices.push({ ...target, id: browser.id, name: browser.name });
+        continue;
+      }
+      for (const directory of profiles)
+        choices.push({
+          ...target,
+          id: profiles.length === 1 ? browser.id : `${browser.id}:${directory}`,
+          name: `${browser.name} (${directory})`,
+          profile: { root, directory }
+        });
     }
     if (choices.length === 0)
       return {
@@ -35014,39 +35541,51 @@ var init_codex_browser_handoff = __esm(() => {
       status: "candidate",
       desktop,
       browsers: choices,
-      url: CODEX_BROWSER_GUIDE,
-      detail: "This console can open the guide, not confirm a connection. Check browser availability in ChatGPT desktop. Support depends on rollout and your workspace settings.",
+      detail: "Setup can open the extension store, not install or confirm a connection. Check browser availability in ChatGPT desktop. Support depends on rollout and your workspace settings.",
       steps
     };
   });
-  windowsGuide = `Start-Process -FilePath $env:HOLYAGENT_SETUP_BROWSER_EXE -ArgumentList '${CODEX_BROWSER_GUIDE}' -ErrorAction Stop`;
   openCodexBrowserHandoff = fn2("openCodexBrowserHandoff")(function* (env, offer, selected, options) {
     if (selected === undefined)
       return { ok: true, lines: [] };
     const platform = options.platform ?? process.platform;
     if (offer.status !== "candidate" || offer.desktop.platform !== platform || nonlocal(env, platform) !== undefined)
-      return { ok: false, lines: ["! browser extension: the local desktop handoff is unavailable"] };
+      return {
+        ok: false,
+        lines: ["! ChatGPT browser extension: the local desktop handoff is unavailable"]
+      };
     const target = offer.browsers.find((browser) => browser.id === selected);
     if (target === undefined || !browserPath(target.executable, platform))
-      return { ok: false, lines: ["! browser extension: choose a detected browser"] };
-    const shell = yield* Shell;
-    const cwd = homeDirectory2(env);
-    const command = platform === "win32" ? powershell(env) : "/bin/sh";
-    if (command === undefined)
-      return { ok: false, lines: [`! browser extension: open ${CODEX_BROWSER_GUIDE} manually`] };
-    const result = platform === "win32" ? yield* shell.run(command, powershellArgs(windowsGuide), {
-      cwd,
-      env: { HOLYAGENT_SETUP_BROWSER_EXE: target.executable }
-    }) : yield* shell.run(command, ["-c", detachedGuide, "holyagent-browser", target.executable, CODEX_BROWSER_GUIDE], { cwd });
-    return result.exitCode === 0 ? {
+      return { ok: false, lines: ["! ChatGPT browser extension: choose a detected browser"] };
+    const { profile } = target;
+    const store = target.store === CODEX_EDGE_STORE ? CODEX_EDGE_STORE : CODEX_CHROME_STORE;
+    const manual = `Open the official store in ${target.name} manually: ${store}`;
+    if (profile !== undefined && !(yield* existingProfile(profile.root, profile.directory, platform)))
+      return {
+        ok: false,
+        lines: [
+          `! ChatGPT browser extension: ${target.name} profile is no longer available. ${manual}`
+        ]
+      };
+    const installed = profile === undefined ? undefined : yield* detectLocalExtension(profile, store, platform);
+    if (installed !== undefined)
+      return {
+        ok: true,
+        lines: [
+          present(`ChatGPT browser extension: installation detected in ${target.name}.${installed.disabled ? " The profile reports it disabled." : ""}`),
+          hint(`ChatGPT browser extension: pending connection in ${target.name}. ${installed.disabled ? "Review the extension in that browser profile's extension manager. " : ""}Confirm Manage in ChatGPT desktop Settings > Computer Use, then @-mention that browser and profile in a new Work or Codex chat.`)
+        ]
+      };
+    const result = yield* (options.open ?? openExistingBrowser)(target.executable, [...profile === undefined ? [] : [`--profile-directory=${profile.directory}`], store], { cwd: homeDirectory2(env), env }).pipe(option2);
+    return isSome2(result) ? {
       ok: true,
       lines: [
-        `= browser extension: requested the setup guide in ${target.name}. Finish in ChatGPT desktop.`
+        hint(`ChatGPT browser extension: pending in ${target.name}. ${profile === undefined ? "Verify or switch to the intended browser profile first. " : "Verify the shown profile. "}Choose Add and review the browser's permission prompt, then confirm Manage in ChatGPT desktop Settings > Computer Use. Installation and connection are not verified.`)
       ]
     } : {
       ok: false,
       lines: [
-        `! browser extension: could not open the setup guide (exit ${result.exitCode}). Open ${CODEX_BROWSER_GUIDE} manually.`
+        `! ChatGPT browser extension: could not open the store in ${target.name}. ${manual}`
       ]
     };
   });
@@ -35160,7 +35699,7 @@ var DEFAULT_CHOICES, tuiFallbackReason = (options) => {
       hint(applyStarted ? "setup stopped after apply began; check your settings before retrying" : "setup changed no settings; fix the installation or rerun with --no-tui")
     ]
   }
-}), decodeOutcome, BROWSE_HANDOFF = "OpenCode Browse: close this screen to ", CODEX_BROWSER_HANDOFF = "ChatGPT browser extension: close this screen to open ", runInteractive, oneLine5 = (cause) => (cause instanceof Error ? cause.message : String(cause)).trim().split(`
+}), decodeOutcome, BROWSE_HANDOFF = "OpenCode Browse: close this screen to ", CODEX_BROWSER_HANDOFF = "ChatGPT browser extension: close this screen to check ", runInteractive, oneLine5 = (cause) => (cause instanceof Error ? cause.message : String(cause)).trim().split(`
 `)[0] ?? "";
 var init_session = __esm(() => {
   init_dist();
@@ -35219,7 +35758,10 @@ var init_session = __esm(() => {
     const initialSwitches = features === undefined ? {} : features;
     const piAvailable = piUsed && config?.pi.enable === true;
     const browse = options.browse !== undefined && piAvailable && config.pi.features.mcp === true && options.form.form === "normal" && offers.some(({ feature }) => feature === "browserUse") ? yield* planBrowse(options.env, options.browse.packageRoot) : undefined;
-    const desktopOptions = { cwd: options.cwd };
+    const desktopOptions = {
+      cwd: options.cwd,
+      ...options.codexBrowserOpen === undefined ? {} : { open: options.codexBrowserOpen }
+    };
     const detectDesktop = combined?.codexHome !== undefined && options.form.form === "normal";
     const detected = browse === undefined && !detectDesktop ? [] : yield* discoverBrowsers(options.env);
     const explicit = options.browse?.executable;
@@ -35279,7 +35821,7 @@ var init_session = __esm(() => {
             return {
               target,
               next: "manual",
-              guidance: `keep existing pairings. Check browse pair --list, then run ${browse.command ?? "the official browse pair command"} only for a profile not yet paired`
+              guidance: `connection not verified for this profile. Keep existing pairings. Check the Browse extension Options in this exact profile and browse pair --list; run ${browse.command ?? "the official browse pair command"} only if this profile is not paired`
             };
           return { target, next: "pair" };
         }
@@ -35435,7 +35977,7 @@ var init_session = __esm(() => {
             lines: [
               ...report.lines,
               ...target !== "codex" || handoff === undefined ? [] : [
-                hint(`ChatGPT browser extension: ${options.dryRun ? "would open" : "open"} OpenAI's setup guide in ${handoff.name} after closing. No extension or approval is applied by setup.`)
+                hint(`ChatGPT browser extension: ${options.dryRun ? "would check" : "check"} ${handoff.name} after closing. Open the official store there if needed. Adding the extension and accepting permissions stay in the chosen browser.`)
               ]
             ]
           }))));
@@ -35563,7 +36105,7 @@ var init_session = __esm(() => {
             return succeed6(report);
           return writeBrowserPreference(preference, browserChanges).pipe(map5(() => ({
             ...report,
-            lines: [...report.lines, hint("Browser selection saved")]
+            lines: [...report.lines, added("Browser selection saved")]
           })), catchTag2("SetupFailure", () => succeed6({
             ok: false,
             lines: [
@@ -35577,11 +36119,16 @@ var init_session = __esm(() => {
           const lines = [
             ...report.lines,
             ...handoff === undefined || !report.ok ? [] : [
-              hint(options.dryRun ? `ChatGPT browser extension: would open OpenAI's guide in ${handoff.name}` : `${CODEX_BROWSER_HANDOFF}OpenAI's guide in ${handoff.name}`)
+              hint(options.dryRun ? `ChatGPT browser extension: would check ${handoff.name} and open the official store if needed` : `${CODEX_BROWSER_HANDOFF}${handoff.name} and open the official store if needed.`)
             ]
           ];
-          if (plan === undefined || plan.action === undefined)
+          if (plan === undefined)
             return { ok: report.ok, lines };
+          if (plan.action === undefined)
+            return {
+              ok: report.ok,
+              lines: [...lines, ...browseReview(plan, false, options.dryRun)]
+            };
           if (report.ok && wantsBrowse && !options.dryRun)
             stagedBrowse = plan;
           return {
@@ -35837,7 +36384,10 @@ var CacheTtlFlag, SwitchFlag, ScopeFlag, FormFlag, coreContext2 = (cwd, env) => 
         ...surface === "public" && target === undefined ? {
           combined: {
             codexHome: stringFlag(args, "codex-home") ?? defaultCodexHome(env),
-            run: (harness, choices, chosen, dryRun, skipSharedPrerequisites, replacePiRegistration, checkReviewedPlan) => harness === "codex" ? reviewedCodex(dryRun, checkReviewedPlan) : apply(choices, chosen, [hint(`setup harness: ${harness}`)], {
+            run: (harness, choices, chosen, dryRun, skipSharedPrerequisites, replacePiRegistration, checkReviewedPlan) => harness === "codex" ? reviewedCodex(dryRun, checkReviewedPlan).pipe(map5((report) => ({
+              ...report,
+              lines: [hint("Setup harness: Codex"), ...report.lines]
+            }))) : apply(choices, chosen, [hint(`Setup harness: ${harness === "pi" ? "Pi" : "Claude Code"}`)], {
               target: harness,
               dryRun,
               skipSharedPrerequisites,
@@ -35963,8 +36513,8 @@ var init_setup3 = __esm(() => {
       "If Codex is missing, install the official stable release with npm install -g @openai/codex@latest, then rerun setup. If it is installed but incompatible, update through your existing installer only when its stable release is newer.",
       "This command configures only Codex. It does not require Pi, T3 Code or Claude Code.",
       "Direct work is the default. Pass the original Codex 0.172.0 catalog with --root-only-catalog to opt into adaptive native V1 delegation at depth one.",
-      "In a local terminal with a detected ChatGPT desktop app, Codex setup offers a separate optional handoff to the official browser extension guide.",
-      "--dry-run never installs or writes. --form headless and --non-interactive keep line-based setup without opening the desktop guide."
+      "In a local terminal with a detected ChatGPT desktop app, Codex setup offers a separate optional handoff to the official browser extension store.",
+      "--dry-run never installs or writes. --form headless and --non-interactive keep line-based setup without opening the extension store."
     ],
     flags: {
       "codex-home": "string",
@@ -36184,10 +36734,10 @@ var ToolMissing, visibleBytes = (bytes, previous, final) => {
       message: `${options.tool} cannot run a user-supplied subprocess through holyagent-cli`,
       hint: `Pass search arguments to holyagent-cli ${options.tool}.`
     });
-  const found = yield* locateTool(options.tool, options.cwd, (command, whichOptions) => sync2(() => findCommand(options.env, command, whichOptions)));
-  if (isNone2(found))
-    return yield* new ToolMissing({ tool: options.tool });
-  const path = found.value;
+  const found = yield* lookupSearchTool(options.env, options.cwd, options.tool).pipe(provide4(Shell.live(options.env)));
+  if (!("path" in found))
+    return yield* new ToolMissing({ tool: options.tool, reason: found.kind });
+  const path = found.path;
   const env = { ...definedEnv2(options.env), NO_COLOR: "1", FORCE_COLOR: "0", CLICOLOR_FORCE: "0" };
   if (options.agent) {
     const args = options.tool === "rg" ? ["--no-config", ...options.args] : options.args;
@@ -36213,7 +36763,7 @@ var ToolMissing, visibleBytes = (bytes, previous, final) => {
   summary,
   notes: [
     `arguments and exit codes follow ${tool}; terminal control bytes in output are displayed as escapes`,
-    "the program is the one on PATH (fd also as fdfind, its name on Debian and Ubuntu); when it is not installed, holyagent itself fails with ToolMissing, exits 4 and prints an `error:` line on stderr with the install commands"
+    "uses a trusted executable on PATH (fd also as fdfind), or a verified installed mise executable; if neither is usable, holyagent fails with ToolMissing, exits 4 and reports how to fix it"
   ],
   flags: {},
   stateless: true,
@@ -36238,7 +36788,7 @@ var init_tools2 = __esm(() => {
   ToolMissing = class ToolMissing extends TaggedError2("ToolMissing") {
     get message() {
       const { title, commands } = SEARCH_TOOLS[this.tool];
-      return `${title} (${commands.join(" or ")}) is not on PATH; ${installAdvice}`;
+      return `${title} (${commands.join(" or ")}) is not usable; ${searchToolAdvice(this.tool, this.reason)}`;
     }
   };
   FD_EXEC = /^-[HIusigFalLp0q1hV]*[xX]/;
@@ -36419,7 +36969,7 @@ var init_public_maintenance = __esm(() => {
   ];
 });
 
-import { constants as constants8, fstatSync } from "fs";
+import { constants as constants9, fstatSync } from "fs";
 import { open as open8, stat as stat9 } from "fs/promises";
 import { resolve as resolve16 } from "path";
 var renderRecord = (output) => output instanceof WithTrailer ? `${encodeRecord(output.fields)}
@@ -36504,7 +37054,7 @@ ${plainText(output.text)}
   if (!file.isFile() || (yield* aliasesStdin(file)))
     return yield* fail();
   return yield* acquireUseRelease2(tryPromise2({
-    try: () => open8(path, constants8.O_RDONLY | constants8.O_NONBLOCK),
+    try: () => open8(path, constants9.O_RDONLY | constants9.O_NONBLOCK),
     catch: fail
   }), (handle) => gen2(function* () {
     const opened = yield* tryPromise2({ try: () => handle.stat(), catch: fail });

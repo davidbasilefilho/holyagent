@@ -5,6 +5,7 @@ import { Effect, Schema } from "effect"
 
 import { fileSystem } from "../ports/filesystem.ts"
 import { browserDirectories } from "./browse.ts"
+import { windowsDefaultExecutables } from "./browser-default-windows.ts"
 import { type Env, homeDirectory } from "./environment.ts"
 import { Shell } from "./shell.ts"
 
@@ -484,62 +485,75 @@ const windowsRegistrations = Effect.fn("windowsRegistrations")(function* (env: E
   return { registered, extra }
 })
 
-const linuxRegistrations = Effect.fn("linuxRegistrations")(function* (env: Env) {
-  const home = homeDirectory(env)
-  const roots = [
-    ...new Set([
-      env.XDG_DATA_HOME ?? posix.join(home, ".local/share"),
-      ...(env.XDG_DATA_DIRS ?? "/usr/local/share:/usr/share").split(":"),
-    ]),
-  ].flatMap((root) => {
+const linuxDesktopRoots = (env: Env) => {
+  const userData =
+    localPath(env.XDG_DATA_HOME ?? "", false) ?? posix.join(homeDirectory(env), ".local/share")
+  const systemData = (env.XDG_DATA_DIRS || "/usr/local/share:/usr/share").split(":")
+  return [...new Set([userData, ...systemData])].flatMap((root) => {
     const local = localPath(root, false)
     return local === undefined ? [] : [posix.join(local, "applications")]
   })
+}
+
+const desktopEntry = (value: string) => /^[\w.-]{1,120}\.desktop$/.test(value)
+
+const linuxDesktopRegistration = Effect.fn("linuxDesktopRegistration")(function* (
+  env: Env,
+  file: string,
+) {
   const fs = yield* fileSystem
   const shell = yield* Shell
+  const metadata = yield* Effect.tryPromise(() => fs.stat(file)).pipe(Effect.option)
+  // An invalid file can still shadow the same desktop ID in a lower-priority data root.
+  if (metadata._tag === "None") return { present: false }
+  if (!metadata.value.isFile() || metadata.value.size > 64 * 1024) return { present: true }
+  const source = yield* Effect.tryPromise(() => fs.readFile(file, "utf8")).pipe(
+    Effect.orElseSucceed(() => ""),
+  )
+  const group = source.split(/^\[Desktop Entry\]\s*$/m)[1]?.split(/^\[/m)[0] ?? ""
+  const values = (field: "Categories" | "MimeType") =>
+    group
+      .split(/\r?\n/)
+      .find((line) => line.startsWith(`${field}=`))
+      ?.slice(field.length + 1)
+      .split(";") ?? []
+  if (
+    !/^Type=Application\s*$/m.test(group) ||
+    /^Hidden=true\s*$/im.test(group) ||
+    (!values("Categories").includes("WebBrowser") &&
+      !values("MimeType").some(
+        (mimeType) => mimeType === "x-scheme-handler/http" || mimeType === "x-scheme-handler/https",
+      ))
+  )
+    return { present: true }
+  const name = /^Name=([^\p{Cc}]{1,100})$/mu.exec(group)?.[1]?.trim()
+  const match = /^Exec=(?:"([^"\r\n]+)"|([^\s"=]+))/m.exec(group)
+  const binary = match?.[1] ?? match?.[2]
+  if (!name || binary === undefined) return { present: true }
+  const path = localPath(binary, false)
+  const located =
+    path === undefined && /^[\w.-]+$/.test(binary)
+      ? yield* shell.which(binary, { strict: { cwd: homeDirectory(env) } })
+      : undefined
+  const executable = path ?? (located?._tag === "Some" ? located.value : undefined)
+  if (
+    executable === undefined ||
+    ["env", "flatpak", "snap", "sh", "bash", "zsh"].includes(posix.basename(executable)) ||
+    !(yield* checkFile(executable, true, false))
+  )
+    return { present: true }
+  return { present: true, executable, name }
+})
+
+const linuxRegistrations = Effect.fn("linuxRegistrations")(function* (env: Env) {
   const seen = new Set<string>()
   const extra: DetectedBrowser[] = []
-  for (const root of roots) {
-    for (const entry of (yield* localNames(root))
-      .filter((file) => /^[\w.-]{1,120}\.desktop$/.test(file))
-      .slice(0, 500)) {
+  for (const root of linuxDesktopRoots(env)) {
+    for (const entry of (yield* localNames(root)).filter(desktopEntry).slice(0, 500)) {
       if (seen.has(entry)) continue
       seen.add(entry)
-      const file = posix.join(root, entry)
-      const metadata = yield* Effect.tryPromise(() => fs.stat(file)).pipe(Effect.option)
-      if (metadata._tag === "None" || !metadata.value.isFile() || metadata.value.size > 64 * 1024)
-        continue
-      const source = yield* Effect.tryPromise(() => fs.readFile(file, "utf8")).pipe(
-        Effect.orElseSucceed(() => ""),
-      )
-      const group = source.split(/^\[Desktop Entry\]\s*$/m)[1]?.split(/^\[/m)[0] ?? ""
-      const values = (field: "Categories" | "MimeType") =>
-        group
-          .split(/\r?\n/)
-          .find((line) => line.startsWith(`${field}=`))
-          ?.slice(field.length + 1)
-          .split(";") ?? []
-      if (
-        !/^Type=Application\s*$/m.test(group) ||
-        /^Hidden=true\s*$/im.test(group) ||
-        (!values("Categories").includes("WebBrowser") &&
-          !values("MimeType").includes("x-scheme-handler/https"))
-      )
-        continue
-      const name = /^Name=([^\p{Cc}]{1,100})$/mu.exec(group)?.[1]?.trim()
-      const match = /^Exec=(?:"([^"\r\n]+)"|([^\s"=]+))/m.exec(group)
-      const binary = match?.[1] ?? match?.[2]
-      if (!name || binary === undefined) continue
-      const path = localPath(binary, false)
-      const located =
-        path === undefined && /^[\w.-]+$/.test(binary)
-          ? yield* shell.which(binary, { strict: { cwd: home } })
-          : undefined
-      const executable = path ?? (located?._tag === "Some" ? located.value : undefined)
-      if (executable === undefined || !(yield* checkFile(executable, true, false))) continue
-      // An env/flatpak/shell command is a wrapper, not enough evidence to identify the install.
-      if (["env", "flatpak", "snap", "sh", "bash", "zsh"].includes(posix.basename(executable)))
-        continue
+      const { executable, name } = yield* linuxDesktopRegistration(env, posix.join(root, entry))
+      if (executable === undefined || name === undefined) continue
       extra.push({
         ...(yield* registeredBrowser(
           entry.slice(0, -8),
@@ -662,90 +676,198 @@ export const discoverBrowsers = Effect.fn("discoverBrowsers")(function* (
   return found
 })
 
-const HTTPS_CHOICE =
-  "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\Shell\\Associations\\UrlAssociations\\https\\UserChoice"
-const LINUX_BROWSER_IDS = new Map([
-  ["google-chrome.desktop", "chrome"],
-  ["com.google.Chrome.desktop", "chrome"],
-  ["google-chrome-beta.desktop", "chrome-beta"],
-  ["google-chrome-unstable.desktop", "chrome-unstable"],
-  ["chromium.desktop", "chromium"],
-  ["chromium-browser.desktop", "chromium"],
-  ["org.chromium.Chromium.desktop", "chromium"],
-  ["microsoft-edge.desktop", "edge"],
-  ["microsoft-edge-stable.desktop", "edge"],
-  ["brave-browser.desktop", "brave"],
-  ["com.brave.Browser.desktop", "brave"],
-  ["opera.desktop", "opera"],
-  ["vivaldi-stable.desktop", "vivaldi"],
-  ["helium.desktop", "helium"],
-  ["net.imput.helium.desktop", "helium"],
-])
-const MAC_DEFAULT =
-  '/** Read the LaunchServices handler without opening the URL. */\nObjC.import("AppKit");\nvar app = $.NSWorkspace.sharedWorkspace.URLForApplicationToOpenURL($.NSURL.URLWithString("https://example.invalid/"));\nif (app) ObjC.unwrap(app.path);'
+const WEB_SCHEMES = ["http", "https"] as const
 
-/** Match the OS default only to a detected Chromium executable. Never launch or change it. */
+// Query Launch Services without opening a URL. NSWorkspace resolves the actual bundle location
+// even when multiple copies of the same bundle ID are installed.
+const MAC_DEFAULT = `
+ObjC.import("AppKit");
+ObjC.import("Foundation");
+function handler(scheme) {
+  var url = $.NSURL.URLWithString(scheme + "://example.invalid/");
+  var app = $.NSWorkspace.sharedWorkspace.URLForApplicationToOpenURL(url);
+  if (!app || app.isNil()) return null;
+  var bundle = $.NSBundle.bundleWithURL(app);
+  if (!bundle || bundle.isNil()) return null;
+  return { path: ObjC.unwrap(app.path), id: ObjC.unwrap(bundle.bundleIdentifier) };
+}
+JSON.stringify({ http: handler("http"), https: handler("https") });
+`
+const MacHandler = Schema.Struct({ path: Schema.String, id: Schema.String })
+const MacDefault = Schema.fromJsonString(Schema.Struct({ http: MacHandler, https: MacHandler }))
+
+const canonicalPath = (path: string) =>
+  fileSystem.pipe(
+    Effect.flatMap((fs) => Effect.tryPromise(() => fs.realpath(path))),
+    Effect.orElseSucceed(() => undefined),
+  )
+
+const matchingBrowser = Effect.fn("matchingBrowser")(function* (
+  target: string,
+  candidates: ReadonlyArray<DetectedBrowser>,
+  identity: (candidate: DetectedBrowser) => string | undefined,
+  normalize: (path: string) => string | undefined,
+) {
+  const key = normalize(target)
+  if (key === undefined) return undefined
+  const exact = candidates.filter((candidate) => {
+    const path = identity(candidate)
+    return path !== undefined && normalize(path) === key
+  })
+  if (exact.length > 0) return exact.length === 1 ? exact[0]?.id : undefined
+  const real = yield* canonicalPath(target)
+  const realKey = real === undefined ? undefined : normalize(real)
+  if (realKey === undefined) return undefined
+  const matches = yield* Effect.filter(candidates, (candidate) =>
+    Effect.gen(function* () {
+      const path = identity(candidate)
+      if (path === undefined || normalize(path) === undefined) return false
+      const resolved = yield* canonicalPath(path)
+      return resolved !== undefined && normalize(resolved) === realKey
+    }),
+  )
+  return matches.length === 1 ? matches[0]?.id : undefined
+})
+
+const windowsIdentity = (path: string) =>
+  localPath(path.replace(/^\\\\\?\\(?=[a-z]:[\\/])/i, ""), true)?.toLowerCase()
+const posixIdentity = (path: string) => localPath(path, false)
+
+const macBundle = ({ executable }: DetectedBrowser) => {
+  if (executable === undefined || posix.basename(posix.dirname(executable)) !== "MacOS")
+    return undefined
+  const contents = posix.dirname(posix.dirname(executable))
+  const app = posix.dirname(contents)
+  return posix.basename(contents) === "Contents" && app.endsWith(".app") ? app : undefined
+}
+
+const linuxDefaultExecutables = Effect.fn("linuxDefaultExecutables")(function* (
+  env: Env,
+  cwd: string,
+) {
+  // XDG tools are desktop-session queries. In WSLg, resolve Linux handlers only; a headless
+  // Linux/WSL process cannot claim a default from a different desktop session.
+  if (!env.DISPLAY && !env.WAYLAND_DISPLAY) return undefined
+  const shell = yield* Shell
+  const strict = { cwd, excludeCheckout: true }
+  const settings = yield* shell.which("xdg-settings", { strict })
+  const mime = yield* shell.which("xdg-mime", { strict })
+  const home = homeDirectory(env)
+  const session = [
+    "DISPLAY",
+    "WAYLAND_DISPLAY",
+    "XAUTHORITY",
+    "DBUS_SESSION_BUS_ADDRESS",
+    "DESKTOP_SESSION",
+    "XDG_CURRENT_DESKTOP",
+    "XDG_SESSION_DESKTOP",
+    "XDG_SESSION_TYPE",
+    "XDG_RUNTIME_DIR",
+    "XDG_CONFIG_HOME",
+    "XDG_CONFIG_DIRS",
+    "XDG_DATA_HOME",
+    "XDG_DATA_DIRS",
+    "KDE_FULL_SESSION",
+    "KDE_SESSION_VERSION",
+    "GNOME_DESKTOP_SESSION_ID",
+  ].flatMap((key) => (env[key] === undefined ? [] : [`${key}=${env[key]}`]))
+  // The XDG helpers may run other programs. Bound their environment as well as locating the
+  // top-level tool outside the checkout. No shell startup file or repository PATH reaches them.
+  const query = (tool: string, args: ReadonlyArray<string>) =>
+    shell
+      .run(
+        "/usr/bin/env",
+        [
+          "-i",
+          "PATH=/usr/bin:/bin:/usr/local/bin:/run/current-system/sw/bin",
+          `HOME=${home}`,
+          ...session,
+          tool,
+          ...args,
+        ],
+        { cwd: home, stdin: "closed" },
+      )
+      .pipe(
+        Effect.timeoutOption(4_000),
+        Effect.map((value) => (value._tag === "Some" ? value.value : undefined)),
+      )
+  const result = yield* Effect.forEach(
+    WEB_SCHEMES,
+    (scheme) =>
+      Effect.gen(function* () {
+        const specific =
+          settings._tag === "Some"
+            ? yield* query(settings.value, ["get", "default-url-scheme-handler", scheme])
+            : undefined
+        const result =
+          specific?.exitCode === 0 || mime._tag === "None"
+            ? specific
+            : yield* query(mime.value, ["query", "default", `x-scheme-handler/${scheme}`])
+        const desktop = result?.exitCode === 0 ? result.stdout.trim() : ""
+        if (!desktopEntry(desktop)) return undefined
+        for (const root of linuxDesktopRoots(env)) {
+          const registration = yield* linuxDesktopRegistration(env, posix.join(root, desktop))
+          if (registration.present) return registration.executable
+        }
+        return undefined
+      }),
+    { concurrency: 2 },
+  )
+  const [http, https] = result
+  return http === undefined || https === undefined ? undefined : { http, https }
+})
+
+/** Match agreeing OS web handlers to one installed Chromium. Never launch or change a handler. */
 export const systemDefaultBrowser = Effect.fn("systemDefaultBrowser")(function* (
   env: Env,
   cwd: string,
   detected: ReadonlyArray<DetectedBrowser>,
   platform: string = process.platform,
 ): Effect.fn.Return<string | undefined, never, Shell> {
-  // A stale profile can still appear in the menu. It cannot establish an installed OS default.
   const candidates = detected.filter(
     (browser) => browser.executable !== undefined && isChromiumBrowser(browser),
   )
   if (candidates.length === 0) return undefined
-  if (platform === "win32") {
-    const read = yield* registryReader(env)
-    if (read === undefined) return undefined
-    const choice = yield* read(HTTPS_CHOICE, ["/v", "ProgId"])
-    const progId = /^\s*ProgId\s+REG_SZ\s+([\w.-]{1,128})\s*$/im.exec(choice)?.[1]
-    if (progId === undefined) return undefined
-    const command = yield* read(`HKEY_CLASSES_ROOT\\${progId}\\shell\\open\\command`, ["/ve"])
-    const path = registryExecutable(command, env)?.toLowerCase()
-    return path === undefined
-      ? undefined
-      : candidates.find(({ executable }) => executable?.toLowerCase() === path)?.id
-  }
-  const shell = yield* Shell
-  if (platform === "linux") {
-    const command = yield* shell.which("xdg-settings", { strict: { cwd } })
-    if (command._tag === "None") return undefined
-    const result = yield* shell.run(command.value, ["get", "default-web-browser"], { cwd })
-    if (result.exitCode !== 0) return undefined
-    const entry = result.stdout.trim()
-    const registered = detected.find((candidate) => candidate.desktopEntry === entry)
-    const id = registered?.id ?? LINUX_BROWSER_IDS.get(entry)
-    const direct = candidates.find((candidate) => candidate.id === id)
-    if (direct !== undefined) return direct.id
-
-    // A distribution may use two symbolic launchers for one Chromium installation. A desktop
-    // alias need not have the engine's resources beside it, but its name alone proves nothing.
-    const executable = registered?.executable
-    if (executable === undefined || registered?.family !== "unknown") return undefined
-    const fs = yield* fileSystem
-    const canonical = (path: string) =>
-      Effect.tryPromise(() => fs.realpath(path)).pipe(Effect.orElseSucceed(() => undefined))
-    const target = yield* canonical(executable)
-    if (target === undefined) return undefined
-    const aliases = yield* Effect.filter(candidates, ({ executable: other }) =>
-      other === undefined
-        ? Effect.succeed(false)
-        : canonical(other).pipe(Effect.map((path) => path === target)),
+  if (platform === "darwin") {
+    if (!(yield* checkFile("/usr/bin/osascript", true, false))) return undefined
+    const shell = yield* Shell
+    const query = yield* shell
+      .run("/usr/bin/osascript", ["-l", "JavaScript", "-e", MAC_DEFAULT], {
+        cwd,
+        stdin: "closed",
+      })
+      .pipe(Effect.timeoutOption(4_000))
+    if (query._tag === "None") return undefined
+    const result = query.value
+    if (result.exitCode !== 0 || result.stdout.length > 16_384) return undefined
+    const handlers = yield* Schema.decodeUnknownEffect(MacDefault)(result.stdout, {
+      onExcessProperty: "error",
+    }).pipe(Effect.option)
+    if (handlers._tag === "None") return undefined
+    const { http, https } = handlers.value
+    if (
+      http.id !== https.id ||
+      !/^[\w.-]{1,256}$/.test(http.id) ||
+      !http.path.endsWith(".app") ||
+      !https.path.endsWith(".app")
     )
-    return aliases.length === 1 ? aliases[0]?.id : undefined
+      return undefined
+    const left = yield* matchingBrowser(http.path, candidates, macBundle, posixIdentity)
+    const right = yield* matchingBrowser(https.path, candidates, macBundle, posixIdentity)
+    return left === right ? left : undefined
   }
-  if (platform === "darwin" && (yield* checkFile("/usr/bin/osascript", true, false))) {
-    const result = yield* shell.run("/usr/bin/osascript", ["-l", "JavaScript", "-e", MAC_DEFAULT], {
-      cwd,
-    })
-    if (result.exitCode !== 0) return undefined
-    const app = localPath(result.stdout.trim(), false)
-    if (app === undefined || !app.endsWith(".app")) return undefined
-    return candidates.find(({ executable }) => executable?.startsWith(`${app}/Contents/MacOS/`))?.id
-  }
-  return undefined
+  const handlers =
+    platform === "win32"
+      ? yield* windowsDefaultExecutables(env, cwd)
+      : platform === "linux"
+        ? yield* linuxDefaultExecutables(env, cwd)
+        : undefined
+  if (handlers === undefined) return undefined
+  const normalize = platform === "win32" ? windowsIdentity : posixIdentity
+  const executable = (candidate: DetectedBrowser) => candidate.executable
+  const left = yield* matchingBrowser(handlers.http, candidates, executable, normalize)
+  const right = yield* matchingBrowser(handlers.https, candidates, executable, normalize)
+  return left === right ? left : undefined
 })
 
 /**

@@ -19,7 +19,7 @@ export interface Choices {
   readonly browseProfile?: number
   /** Browser installation ids selected in the Browser Use settings page. */
   readonly browseBrowserIds?: ReadonlyArray<string>
-  /** Explicitly chosen desktop browser for opening the official ChatGPT extension guide. */
+  /** Explicitly chosen desktop browser and profile for opening the official ChatGPT extension store. */
   readonly codexBrowserHandoff?: string
   /** Keep the conflicting files by skipping only their affected harnesses. */
   readonly keepManagedConflicts?: boolean

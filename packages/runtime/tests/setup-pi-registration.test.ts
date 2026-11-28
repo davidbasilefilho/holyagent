@@ -8,6 +8,8 @@ import { Effect } from "effect"
 import release from "../../../package.json" with { type: "json" }
 import { piPackages } from "../../core/src/config/packages.ts"
 import { FileSystem, nodeFileSystem } from "../../core/src/ports/filesystem.ts"
+import type { Env } from "../../core/src/setup/environment.ts"
+import { bunxReleaseChannel } from "../../core/src/setup/package-runner.ts"
 import { installPiPackages, PiRegistrationReview } from "../../core/src/setup/pi-install.ts"
 import { loadPiConfig } from "../src/setup/pi-check.ts"
 import type { Scope } from "../src/setup/scope.ts"
@@ -27,7 +29,7 @@ const installedManifest = {
   pi: { extensions: ["./extensions"] },
 }
 
-const fixture = (respond?: Parameters<typeof fakeShell>[0]["respond"]) => {
+const fixture = (respond?: Parameters<typeof fakeShell>[0]["respond"], launcherEnv: Env = {}) => {
   const cwd = join(directory, "projects", "checkout")
   const installedPackageRoot = join(
     directory,
@@ -41,7 +43,12 @@ const fixture = (respond?: Parameters<typeof fakeShell>[0]["respond"]) => {
     "holyagent",
   )
   const agent = join(directory, ".pi", "agent")
-  const env = { HOLYAGENT_HOME: directory, USERPROFILE: directory, PI_CODING_AGENT_DIR: agent }
+  const env = {
+    ...launcherEnv,
+    HOLYAGENT_HOME: directory,
+    USERPROFILE: directory,
+    PI_CODING_AGENT_DIR: agent,
+  }
   const global = join(agent, "settings.json")
   const project = join(cwd, ".pi", "settings.json")
   const shell = fakeShell({ commands: ["pi"], ...(respond === undefined ? {} : { respond }) })
@@ -647,3 +654,152 @@ test.each(["between review and apply", "before atomic replace"])(
     expect(p.shell.calls).toEqual([])
   },
 )
+
+const bunxEnv = { npm_command: "exec", npm_execpath: "C:\\Users\\Fixture\\bun.exe" }
+const prerelease = `${release.version}-dev.2026-11-28.23-01-35.geaf6a76`
+const cachedPackage = async (request: string, version: string) => {
+  const root = join(directory, ".bunx-1000", `holyagent@${request}`, "node_modules", "holyagent")
+  await writeJson(join(root, "package.json"), { ...installedManifest, version })
+  await mkdir(join(root, "extensions"), { recursive: true })
+  await writeFile(join(root, "extensions", "holyagent.js"), "export default () => {}")
+  return root
+}
+
+test("the exact Bunx invocation marker and cache selector agree before a channel can be used", () => {
+  const win = "C:\\scratch\\bunx-1275120565-holyagent@dev\\node_modules\\holyagent"
+  const unix = "/cache/.bunx-1000/holyagent@latest/node_modules/holyagent"
+  expect(bunxReleaseChannel(bunxEnv, [win, win])).toBe("dev")
+  expect(bunxReleaseChannel({ ...bunxEnv, npm_execpath: "/usr/bin/bun" }, [unix])).toBe("latest")
+  expect(bunxReleaseChannel(bunxEnv, [win, unix])).toBeUndefined()
+  expect(bunxReleaseChannel({}, [unix])).toBeUndefined()
+  expect(bunxReleaseChannel({ ...bunxEnv, npm_execpath: "/usr/bin/npm" }, [unix])).toBeUndefined()
+  expect(
+    bunxReleaseChannel(bunxEnv, [
+      "/cache/.bunx-1000/holyagent@dev+ignore-scripts/node_modules/holyagent",
+    ]),
+  ).toBeUndefined()
+  expect(
+    bunxReleaseChannel(bunxEnv, [
+      `/cache/.bunx-1000/holyagent@${prerelease}/node_modules/holyagent`,
+    ]),
+  ).toBeUndefined()
+})
+
+test.each([
+  ["dev", prerelease],
+  ["latest", release.version],
+] as const)(
+  "Bunx @%s persists the moving source and reports the resolved builds (%s)",
+  async (tag, setupVersion) => {
+    const root = await cachedPackage(tag, setupVersion)
+    const source = `npm:holyagent@${tag}`
+    // A channel may move between Bunx resolving its launcher and Pi installing the update.
+    const installedVersion = "0.4.2"
+    const f = fixture((line) => {
+      if (line !== `pi install ${source}`) return undefined
+      const settings = JSON.parse(readFileSync(f.global, "utf8"))
+      writeFileSync(
+        f.global,
+        JSON.stringify({ ...settings, packages: [...settings.packages, source] }),
+      )
+      return { exitCode: 0 }
+    }, bunxEnv)
+    await f.seed(f.global, ["npm:unrelated@1.0.0"])
+    await writeJson(join(f.agent, "npm", "node_modules", "holyagent", "package.json"), {
+      ...installedManifest,
+      version: installedVersion,
+    })
+    const before = await readFile(f.global, "utf8")
+    expect((await f.run("user", true, root)).join("\n")).toContain(
+      `would install with pi install ${source}`,
+    )
+    expect(await readFile(f.global, "utf8")).toBe(before)
+    expect(f.shell.calls).toEqual([])
+
+    const applied = await f.run("user", false, root)
+    expect(applied).toContain(`= pi package source: ${source} in ${f.global}`)
+    expect(applied).toContain(`= pi setup build: ${setupVersion}`)
+    expect(applied).toContain(`= pi installed build: ${installedVersion}`)
+    expect(await Bun.file(f.global).json()).toMatchObject({
+      packages: expect.arrayContaining(["npm:unrelated@1.0.0", source]),
+    })
+    const saved = await readFile(f.global, "utf8")
+    expect((await f.run("user", false, root)).toSorted()).toEqual(
+      applied.filter((line) => !line.includes("installed with pi install")).toSorted(),
+    )
+    expect(await readFile(f.global, "utf8")).toBe(saved)
+    expect(f.shell.lines()).toEqual([`pi install ${source}`])
+  },
+)
+
+test("an explicit Bunx prerelease builds an exact Pi source, not a guessed channel", async () => {
+  const f = fixture(undefined, bunxEnv)
+  const root = await cachedPackage(prerelease, prerelease)
+  await f.seed(f.global)
+  expect((await f.run("user", true, root)).join("\n")).toContain(
+    `would install with pi install npm:holyagent@${prerelease}`,
+  )
+  expect(f.shell.calls).toEqual([])
+})
+
+test("a matching old exact build stays pinned unless the operator approves the channel replacement", async () => {
+  const old = { source: `npm:holyagent@${prerelease}`, extensions: ["extensions/*"] }
+  const next = "npm:holyagent@dev"
+  const f = fixture((line) => {
+    if (line !== `pi install ${next}`) return undefined
+    const settings = JSON.parse(readFileSync(f.global, "utf8"))
+    writeFileSync(
+      f.global,
+      JSON.stringify({
+        ...settings,
+        packages: settings.packages.map((entry: unknown) =>
+          typeof entry === "object" &&
+          entry !== null &&
+          "source" in entry &&
+          entry.source === old.source
+            ? { ...entry, source: next }
+            : entry,
+        ),
+      }),
+    )
+    return { exitCode: 0 }
+  }, bunxEnv)
+  await f.seed(f.global, [old, "npm:unrelated@1.0.0"])
+  const root = await cachedPackage("dev", prerelease)
+  const before = await readFile(f.global, "utf8")
+  await expect(f.run("user", false, root)).rejects.toThrow("interactive setup")
+  await expect(f.run("user", false, root, true)).rejects.toThrow(
+    "approve this exact source replacement",
+  )
+  expect(f.shell.calls).toEqual([])
+  expect(await readFile(f.global, "utf8")).toBe(before)
+
+  let expected = ""
+  await f.run("user", true, root, true, {
+    preview: ({ prior, source, fingerprint }) => {
+      expect(prior).toBe(old.source)
+      expect(source).toBe(next)
+      expected = fingerprint
+    },
+  })
+  await f.run("user", false, root, true, { expected })
+  expect(f.shell.lines()).toEqual([`pi install ${next}`])
+  expect(await Bun.file(f.global).json()).toMatchObject({
+    packages: expect.arrayContaining([{ ...old, source: next }, "npm:unrelated@1.0.0"]),
+  })
+  const backups = (await readdir(dirname(f.global))).filter((file) => file.endsWith(".bak"))
+  expect(backups).toHaveLength(1)
+  expect(await Bun.file(join(dirname(f.global), backups[0]!)).json()).toEqual({
+    source: next,
+    entry: old,
+  })
+})
+
+test("a success exit does not claim a channel Pi did not persist", async () => {
+  const f = fixture(() => ({ exitCode: 0 }), bunxEnv)
+  const root = await cachedPackage("dev", prerelease)
+  await f.seed(f.global)
+  const output = (await f.run("user", false, root)).join("\n")
+  expect(output).toContain("! pi package: Pi did not persist one npm:holyagent@dev entry")
+  expect(output).not.toContain("= pi package source:")
+})

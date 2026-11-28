@@ -67,9 +67,9 @@ const profiles = async () => {
   return chrome.name
 }
 
-const paired = () =>
+const paired = (pairedAt = Date.now()) =>
   json(browsePairingFile(env()), {
-    local: { token: TOKEN, name: "Chrome fixture", lastSeen: Date.now() },
+    local: { token: TOKEN, name: "Chrome fixture", pairedAt, lastSeen: Date.now() },
   })
 const fixtureShell = (version = BROWSE_VERSION, exitCode = 0) =>
   fakeShell({
@@ -93,12 +93,22 @@ const installedChromium = async () => {
   }
 }
 
+const desktopRegistration = async (id: string, executable: string) => {
+  const directory = join(home, "system-data", "applications")
+  await mkdir(directory, { recursive: true })
+  await writeFile(
+    join(directory, id),
+    `[Desktop Entry]\nType=Application\nName=Fixture Browser\nCategories=WebBrowser;\nExec="${join(home, "bin", executable)}" %U\n`,
+  )
+}
+
 const choiceSession = async (options: {
   readonly select?: boolean
   readonly profile?: number
   readonly browserIds?: ReadonlyArray<string>
   readonly useInitial?: boolean
   readonly defaultDesktop?: string
+  readonly defaultHttpsDesktop?: string
   readonly beforeApply?: () => Promise<void>
   readonly browserUseEnabled?: boolean
   readonly scope?: "user" | "project"
@@ -108,6 +118,7 @@ const choiceSession = async (options: {
   readonly headless?: boolean
   readonly pairExit?: number
   readonly pairWrites?: boolean
+  readonly pairedAt?: number
   readonly pairExits?: readonly number[]
   readonly combined?: boolean
   readonly profileOnly?: boolean
@@ -120,12 +131,13 @@ const choiceSession = async (options: {
           commands: ["pi", "xdg-settings"],
           respond: (line) => ({
             stdout: line.includes("xdg-settings get")
-              ? `${options.defaultDesktop}\n`
+              ? `${line.endsWith(" https") ? (options.defaultHttpsDesktop ?? options.defaultDesktop) : options.defaultDesktop}\n`
               : `${BROWSE_VERSION}\n`,
           }),
         })
   const bin = join(home, "bin")
   const calls: Array<string> = []
+  const started: Array<number> = []
   const notices: Array<string> = []
   let review: ReadonlyArray<string> | undefined
   let displayed = false
@@ -136,16 +148,22 @@ const choiceSession = async (options: {
     Effect.gen(function* () {
       if (!closed) return yield* Effect.die("pairing started before terminal restored")
       const exit = options.pairExits?.[calls.length] ?? options.pairExit ?? 0
+      started.push(Date.now())
       if (options.pairWrites !== false && exit === 0)
         yield* Effect.promise(() =>
           (options.browserIds?.length ?? 0) < 2
-            ? paired()
+            ? paired(options.pairedAt)
             : json(
                 browsePairingFile(env()),
                 Object.fromEntries(
                   Array.from({ length: calls.length + 1 }, (_, index) => [
                     `profile-${index}`,
-                    { token: TOKEN, name: `Browser fixture ${index}`, lastSeen: Date.now() },
+                    {
+                      token: TOKEN,
+                      name: `Browser fixture ${index}`,
+                      pairedAt: started[index],
+                      lastSeen: Date.now(),
+                    },
                   ]),
                 ),
               ),
@@ -217,7 +235,7 @@ const choiceSession = async (options: {
 
 describe("public setup's OpenCode Browse choice", () => {
   test.skipIf(process.platform !== "linux")(
-    "named Codex desktop setup opens the official browser guide only after reviewed apply and terminal restore",
+    "named Codex opens the official store if needed only after reviewed apply and terminal restore",
     async () => {
       const bin = join(home, "bin")
       await mkdir(bin)
@@ -229,11 +247,11 @@ describe("public setup's OpenCode Browse choice", () => {
         respond: (command) => {
           if (command.startsWith("/usr/bin/dpkg-query "))
             return { stdout: "installed 26.1109.1905-1" }
-          if (command.startsWith("/bin/sh ")) expect(closed).toBe(true)
           return undefined
         },
       })
       const calls: Array<[string, boolean]> = []
+      const opened: Array<[string, readonly string[]]> = []
       const result = await Effect.runPromise(
         runInteractive({
           env: { HOME: home, PATH: bin, DISPLAY: ":0" },
@@ -255,6 +273,11 @@ describe("public setup's OpenCode Browse choice", () => {
                 return { ok: true, lines: ["= test profile"] }
               }),
           },
+          codexBrowserOpen: (executable, args) =>
+            Effect.sync(() => {
+              expect(closed).toBe(true)
+              opened.push([executable, args])
+            }),
           notify: () => Effect.void,
           apply: () => Effect.die("named Codex must not run another harness"),
           load: () =>
@@ -268,7 +291,9 @@ describe("public setup's OpenCode Browse choice", () => {
                 })
                 const choices = { ...input.initial, codexBrowserHandoff: "helium" }
                 const review = await input.review(choices)
-                expect(review.harnesses?.[0]?.lines.join("\n")).toContain("OpenAI's setup guide")
+                expect(review.harnesses?.[0]?.lines.join("\n")).toContain(
+                  "check Helium after closing",
+                )
                 const applied = await input.apply(choices, new AbortController().signal)
                 expect(shell.calls.map(({ command }) => command)).toEqual(["/usr/bin/dpkg-query"])
                 closed = true
@@ -281,11 +306,19 @@ describe("public setup's OpenCode Browse choice", () => {
         ["codex", true],
         ["codex", false],
       ])
-      expect(shell.calls.at(-1)?.args.slice(-2)).toEqual([
-        helium,
-        "https://learn.chatgpt.com/docs/chrome-extension",
+      expect(opened).toEqual([
+        [
+          helium,
+          ["https://chromewebstore.google.com/detail/chatgpt/hehggadaopoacecdllhhajmbjkdcmajg"],
+        ],
       ])
-      expect(result).toMatchObject({ kind: "applied", report: { ok: true } })
+      expect(result).toMatchObject({
+        kind: "applied",
+        report: {
+          ok: true,
+          lines: expect.arrayContaining([expect.stringContaining("pending in Helium")]),
+        },
+      })
     },
   )
 
@@ -382,7 +415,40 @@ describe("public setup's OpenCode Browse choice", () => {
       )
       const repeated = await choiceSession({ browserIds })
       expect(repeated.calls).toEqual([])
-      expect(repeated.review?.join("\n")).toContain("keep existing pairings")
+      expect(repeated.review?.join("\n")).toContain("connection not verified for this profile")
+    },
+  )
+
+  test.skipIf(process.platform !== "linux")(
+    "an old global pairing is not evidence for either selected profile, even when the CLI pin is verified",
+    async () => {
+      const helium = browserDirectories(env()).find(({ name }) => name === "Helium")
+      const edge = browserDirectories(env()).find(({ name }) => name === "Microsoft Edge")
+      if (helium === undefined || edge === undefined) throw new Error("missing fixture profiles")
+      await mkdir(join(home, "bin"), { recursive: true })
+      await writeFile(join(home, "bin", "helium"), "#!/bin/sh\nexit 1\n", { mode: 0o700 })
+      await json(join(helium.directory, "Default", "Preferences"), {
+        extensions: { settings: { [BROWSE_EXTENSION_IDS[0] ?? ""]: {} } },
+      })
+      await json(join(edge.directory, "Default", "Preferences"), {})
+      const lastSeen = Date.now() - 2 * 86_400_000
+      await json(browsePairingFile(env()), {
+        global: { token: TOKEN, name: "Chrome on this computer", pairedAt: lastSeen, lastSeen },
+      })
+      await json(receipt(), { version: BROWSE_VERSION })
+      const result = await choiceSession({ browserIds: ["helium", "edge"], combined: true })
+      expect(result.calls).toEqual([])
+      expect(result.versions).toEqual([])
+      expect(result.result).toMatchObject({
+        kind: "applied",
+        report: {
+          ok: true,
+          lines: expect.arrayContaining([
+            expect.stringContaining("Helium, Default: connection not verified for this profile"),
+            expect.stringContaining("Microsoft Edge, Default: add the official Browse extension"),
+          ]),
+        },
+      })
     },
   )
 
@@ -407,10 +473,16 @@ describe("public setup's OpenCode Browse choice", () => {
     await profiles()
     const unverified = await choiceSession({ select: true, pairWrites: false })
     expect(unverified.result).toMatchObject({ kind: "applied", report: { ok: false } })
-    expect(JSON.stringify(unverified.result)).toContain("no new connected profile was confirmed")
+    expect(JSON.stringify(unverified.result)).toContain(
+      "no single fresh Browse connection was confirmed",
+    )
     const timedOut = await choiceSession({ select: true, pairExit: 1, pairWrites: false })
+
     expect(timedOut.result).toMatchObject({ kind: "applied", report: { ok: false } })
     expect(JSON.stringify(timedOut.result)).toContain("pairing was not confirmed (exit 1)")
+    const stale = await choiceSession({ select: true, pairedAt: Date.now() - 86_400_000 })
+    expect(stale.result).toMatchObject({ kind: "applied", report: { ok: false } })
+    expect(JSON.stringify(stale.result)).toContain("no single fresh Browse connection")
     expect(await Bun.file(receipt()).exists()).toBe(false)
   })
 
@@ -561,7 +633,7 @@ describe("public setup's OpenCode Browse choice", () => {
     await click("Install in Helium")
     expect(text()).toContain("Install in Helium (selected)")
     expect(text()).not.toContain("Install in Aurora Browser (selected)")
-    expect(text()).toContain("does not install")
+    expect(text()).toMatch(/opens the official\s+store if needed/)
     await screen.keys("escape", "end", "enter")
     expect(screen.reviews[0]).toMatchObject({ codexBrowserHandoff: "helium" })
     expect(screen.applies).toEqual([])
@@ -592,13 +664,16 @@ describe("public setup's OpenCode Browse choice", () => {
       for (const name of ["google-chrome", "microsoft-edge", "firefox"])
         await writeFile(join(bin, name), "#!/bin/sh\nexit 1\n", { mode: 0o700 })
 
+      await desktopRegistration("microsoft-edge.desktop", "microsoft-edge")
+      await desktopRegistration("google-chrome.desktop", "google-chrome")
+      await desktopRegistration("firefox.desktop", "firefox")
       const first = await choiceSession({
         useInitial: true,
         defaultDesktop: "microsoft-edge.desktop",
         cancel: true,
       })
       expect(first.initialBrowserIds).toEqual(["edge"])
-      expect(first.defaultQueries).toHaveLength(1)
+      expect(first.defaultQueries).toHaveLength(2)
       expect(await Bun.file(selectionFile()).exists()).toBe(false)
       const notDetected = await choiceSession({
         useInitial: true,
@@ -612,6 +687,13 @@ describe("public setup's OpenCode Browse choice", () => {
         cancel: true,
       })
       expect(incompatible.initialBrowserIds).toEqual([])
+      const split = await choiceSession({
+        useInitial: true,
+        defaultDesktop: "microsoft-edge.desktop",
+        defaultHttpsDesktop: "google-chrome.desktop",
+        cancel: true,
+      })
+      expect(split.initialBrowserIds).toEqual([])
       await choiceSession({
         useInitial: true,
         defaultDesktop: "brave-browser.desktop",

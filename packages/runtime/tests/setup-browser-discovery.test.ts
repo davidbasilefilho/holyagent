@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
-import { writeFile } from "node:fs/promises"
+import { mkdir, writeFile } from "node:fs/promises"
 import { join, win32 } from "node:path"
 
 import { Effect, Layer } from "effect"
@@ -12,6 +12,7 @@ import {
   isChromiumBrowser,
   systemDefaultBrowser,
 } from "../../core/src/setup/browser-discovery.ts"
+import { Shell } from "../../core/src/setup/shell.ts"
 import { fakeShell, scratch } from "./setup-fixture.ts"
 
 const WIN = {
@@ -289,21 +290,13 @@ describe("read-only discovery of installed browsers", () => {
     expect(shell.calls).toEqual([])
   })
 
-  test("Windows default resolves only by exact installed compatible executable, never launches its command", async () => {
-    await touch(REG)
-    await touch(CHROME)
-    await touch(HELIUM)
-    await touch(FIREFOX)
-    const detect = async (registered: string) => {
+  test("Windows requires both effective handlers to identify one compatible installed browser", async () => {
+    const edge = `${WIN.LOCALAPPDATA}\\Microsoft\\Edge\\Application\\msedge.exe`
+    for (const path of [CHROME, HELIUM, edge, FIREFOX]) await touch(path)
+    const detect = async (http: string | null, https = http) => {
       const shell = fakeShell({
         commands: [],
-        respond: (line) => {
-          if (line.includes("\\https\\UserChoice /v ProgId"))
-            return { stdout: "    ProgId    REG_SZ    Fixture.URL\r\n" }
-          if (line.includes("HKEY_CLASSES_ROOT\\Fixture.URL\\shell\\open\\command"))
-            return { stdout: `    (Default)    REG_SZ    "${registered}" "%1"\r\n` }
-          return { exitCode: 1 }
-        },
+        respond: () => ({ stdout: JSON.stringify({ http, https }) }),
       })
       const found = await lookup(shell)
       const chosen = await Effect.runPromise(
@@ -312,15 +305,87 @@ describe("read-only discovery of installed browsers", () => {
           Effect.provide(filesystem()),
         ),
       )
-      expect(shell.calls.every(({ command, args }) => command === REG && args[0] === "query")).toBe(
-        true,
+      expect(shell.calls).toHaveLength(1)
+      expect(shell.calls[0]?.command).toBe(
+        `${WIN.SystemRoot}\\System32\\WindowsPowerShell\\v1.0\\powershell.exe`,
       )
+      expect(found.map(({ id }) => id)).toContain("edge")
       return chosen
     }
-    expect(await detect(CHROME.toLowerCase())).toBe("chrome")
-    expect(await detect(HELIUM)).toBe("helium")
+    expect(await detect(HELIUM, HELIUM.toLowerCase())).toBe("helium")
+    expect(await detect(HELIUM, `\\\\?\\${HELIUM}`)).toBe("helium")
+    expect(await detect(CHROME)).toBe("chrome")
+    expect(await detect(HELIUM, edge)).toBeUndefined()
     expect(await detect(FIREFOX)).toBeUndefined()
+    expect(await detect(null, HELIUM)).toBeUndefined()
     expect(await detect("C:\\fixture\\missing\\chrome.exe")).toBeUndefined()
+  })
+
+  test("Linux queries the desktop per scheme, then XDG MIME if that query is unavailable", async () => {
+    const env = { HOME: "/fixture", PATH: "/fixture/bin", WAYLAND_DISPLAY: "wayland-0" }
+    const apps = "/fixture/.local/share/applications"
+    const system = "/usr/local/share/applications"
+    const helium = "/fixture/bin/helium"
+    const edge = "/fixture/bin/microsoft-edge"
+    const firefox = "/fixture/bin/firefox"
+    for (const file of [helium, edge, firefox]) await touch(file)
+    const registration = (executable: string) =>
+      `[Desktop Entry]\nType=Application\nName=Fixture Browser\nCategories=WebBrowser;\nExec="${executable}" %U\n`
+    await touch(`${apps}/vendor-helium.desktop`, registration(helium))
+    await touch(`${apps}/microsoft-edge.desktop`, registration(edge))
+    await touch(`${apps}/firefox.desktop`, registration(firefox))
+    // The lower priority copy must not undo the desktop's per-user ID override.
+    await touch(`${system}/vendor-helium.desktop`, registration(edge))
+    const found = await Effect.runPromise(
+      discoverBrowsers(env, "linux").pipe(
+        Effect.provide(fakeShell({ commands: [] }).layer),
+        Effect.provide(filesystem()),
+      ),
+    )
+    const query = async ({
+      http = "vendor-helium.desktop",
+      https = "vendor-helium.desktop",
+      fallback = false,
+      headless = false,
+    } = {}) => {
+      const shell = fakeShell({
+        commands: ["xdg-settings", "xdg-mime"],
+        respond: (line) =>
+          !fallback && line.includes("xdg-settings")
+            ? { stdout: line.endsWith(" https") ? https : http }
+            : line.includes("xdg-mime")
+              ? { stdout: line.endsWith("/https") ? https : http }
+              : { exitCode: 1 },
+      })
+      const chosen = await Effect.runPromise(
+        systemDefaultBrowser(
+          headless ? { ...env, WAYLAND_DISPLAY: undefined, WSL_DISTRO_NAME: "Ubuntu" } : env,
+          "/fixture",
+          found,
+          "linux",
+        ).pipe(Effect.provide(shell.layer), Effect.provide(filesystem())),
+      )
+      expect(shell.calls).toHaveLength(headless ? 0 : fallback ? 4 : 2)
+      for (const call of shell.calls) {
+        expect(call.command).toBe("/usr/bin/env")
+        expect(call.args.slice(0, 2)).toEqual([
+          "-i",
+          "PATH=/usr/bin:/bin:/usr/local/bin:/run/current-system/sw/bin",
+        ])
+        expect(call.args).toContain("WAYLAND_DISPLAY=wayland-0")
+        expect(call.args).not.toContain("PATH=/fixture/bin")
+      }
+      expect(shell.lines()).not.toContain(expect.stringContaining("default-web-browser"))
+      return chosen
+    }
+    expect(await query()).toBe("helium")
+    expect(await query({ fallback: true })).toBe("helium")
+    expect(await query({ https: "microsoft-edge.desktop" })).toBeUndefined()
+    expect(await query({ https: "firefox.desktop" })).toBeUndefined()
+    expect(await query({ https: "" })).toBeUndefined()
+    expect(await query({ https: "vendor-helium.desktop\nmicrosoft-edge.desktop" })).toBeUndefined()
+    expect(await query({ https: "unknown.desktop" })).toBeUndefined()
+    expect(await query({ headless: true })).toBeUndefined()
   })
 
   test("App Paths cannot misattribute a generic chrome.exe or a removed browser to Chrome", async () => {
@@ -408,10 +473,16 @@ describe("read-only discovery of installed browsers", () => {
       { id: "app-aurora-browser", family: "chromium", browseCompatibility: "unverified" },
     ])
     expect(shell.calls).toEqual([])
-    const query = async (name: string) => {
+    const query = async (name: string, httpsName = name, httpsId = httpsName) => {
+      const handler = (bundle: string, identity: string) => ({
+        path: `/Applications/${bundle}.app`,
+        id: `test.${identity.replaceAll(" ", "-").toLowerCase()}`,
+      })
       const shell = fakeShell({
         commands: [],
-        respond: () => ({ stdout: `/Applications/${name}.app\n` }),
+        respond: () => ({
+          stdout: JSON.stringify({ http: handler(name, name), https: handler(httpsName, httpsId) }),
+        }),
       })
       const selected = await Effect.runPromise(
         systemDefaultBrowser(env, "/fixture", found, "darwin").pipe(
@@ -428,6 +499,9 @@ describe("read-only discovery of installed browsers", () => {
     }
     expect(await query("Google Chrome")).toBe("chrome")
     expect(await query("Aurora Browser")).toBe("app-aurora-browser")
+    expect(await query("Aurora Browser", "Google Chrome")).toBeUndefined()
+    expect(await query("Aurora Browser", "Desktop Client", "Aurora Browser")).toBeUndefined()
+    expect(await query("Safari")).toBeUndefined()
   })
 
   test("portable manual choice checks one absolute executable and cannot claim Browse support", async () => {
@@ -462,4 +536,56 @@ describe("read-only discovery of installed browsers", () => {
       expect(await check(file)).toBeUndefined()
     expect(reads.filter((file) => file.startsWith("\\\\"))).toEqual([])
   })
+})
+
+test.skipIf(
+  process.platform !== "linux" ||
+    Bun.which("xdg-settings") === null ||
+    Bun.which("xdg-mime") === null,
+)("native XDG tools read an isolated protocol default without launching it", async () => {
+  const data = join(home, "data")
+  const config = join(home, "config")
+  const exe = join(home, "helium")
+  const marker = join(home, "launched")
+  const env = {
+    HOME: home,
+    PATH: "/usr/bin:/bin",
+    DISPLAY: ":91",
+    XDG_CURRENT_DESKTOP: "X-Generic",
+    XDG_CONFIG_HOME: config,
+    XDG_CONFIG_DIRS: config,
+    XDG_DATA_HOME: data,
+    XDG_DATA_DIRS: data,
+  }
+  await mkdir(config)
+  await mkdir(join(data, "applications"), { recursive: true })
+  await writeFile(exe, `#!/bin/sh\ntouch "${marker}"\n`, { mode: 0o700 })
+  await writeFile(
+    join(data, "applications", "fixture-helium.desktop"),
+    `[Desktop Entry]\nType=Application\nName=Helium\nExec="${exe}" %U\nMimeType=x-scheme-handler/http;x-scheme-handler/https;\n`,
+  )
+  await writeFile(
+    join(config, "mimeapps.list"),
+    "[Default Applications]\nx-scheme-handler/http=fixture-helium.desktop;\nx-scheme-handler/https=fixture-helium.desktop;\n",
+  )
+  expect(
+    await Effect.runPromise(
+      systemDefaultBrowser(
+        env,
+        home,
+        [
+          {
+            id: "helium",
+            name: "Helium",
+            family: "chromium",
+            browseCompatibility: "supported",
+            source: "known-path",
+            executable: exe,
+          },
+        ],
+        "linux",
+      ).pipe(Effect.provide(Shell.live(env))),
+    ),
+  ).toBe("helium")
+  expect(await Bun.file(marker).exists()).toBe(false)
 })

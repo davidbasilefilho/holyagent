@@ -60,6 +60,8 @@ const mock = (options: {
       run: (command, args, runOptions) =>
         Effect.sync((): ShellResult => {
           calls.push({ command, args, cwd: runOptions.cwd, env: runOptions.env })
+          if (args.includes("ls") && args.at(-1)?.startsWith("aqua:") === true)
+            return { exitCode: 0, stdout: "[]", stderr: "" }
           if (args.includes("ls"))
             return {
               exitCode: options.inventoryCode ?? 0,
@@ -203,7 +205,16 @@ test("a real run, dry run and doctor --fix report the same already-installed mis
     expect(report.lines).toContain(
       `ok   ctx7: ${BIN} (installed with mise, not on PATH; add its directory to PATH)`,
     )
-    expect(fixture.calls.map(({ args }) => args)).toEqual([list, bins, list, bins, list, bins])
+    const args = fixture.calls.map(({ args }) => args)
+    expect(args.filter((item) => item.at(-1)?.startsWith("npm:ctx7"))).toEqual([
+      list,
+      bins,
+      list,
+      bins,
+      list,
+      bins,
+    ])
+    expect(args.filter((item) => item.at(-1)?.startsWith("aqua:"))).toHaveLength(2)
   } finally {
     await remove()
   }

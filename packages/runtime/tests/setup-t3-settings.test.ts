@@ -279,6 +279,47 @@ describe("holyagent setup, T3 Code settings", () => {
     expect(t3Lines(await runDoctor()).join("\n")).not.toContain("defaultModelSelection")
   })
 
+  test("a valid model and cleanup preference are reused as settings, not warnings", async () => {
+    await machine()
+    await install({ dryRun: false, platform: "win32" })
+    const persisted = (await read(settingsFile())) as Record<string, unknown>
+    const own = {
+      ...persisted,
+      defaultModelSelection: { instanceId: "pi", model: "kimi-coding/k3.1-pro" },
+      storageCleanup: { ...CLEANUP.storageCleanup, logsAfterDays: 8 },
+    }
+    await write(settingsFile(), own)
+    const before = await readText(settingsFile())
+    const lines = await install({
+      dryRun: false,
+      platform: "win32",
+      providers: { providers: ["openai-codex"] },
+    })
+    expect(lines).toHaveLength(1)
+    expect(lines[0]).toStartWith("= t3 settings ")
+    expect(lines[0]).toContain("kept defaultModelSelection")
+    expect(lines[0]).toContain("kept storageCleanup.logsAfterDays 8")
+    expect(await readText(settingsFile())).toBe(before)
+  })
+
+  test("malformed model choices are kept with an actionable warning, not printed or rewritten", async () => {
+    await machine()
+    await install({ dryRun: false })
+    const previous = (await read(settingsFile())) as Record<string, unknown>
+    await write(settingsFile(), {
+      ...previous,
+      defaultModelSelection: { model: false, extra: "private-fixture" },
+    })
+    const before = await readText(settingsFile())
+    const lines = await install({ dryRun: false })
+    expect(lines[0]).toStartWith("~ t3 settings ")
+    expect(lines[0]).toContain(
+      "unrecognized settings: defaultModelSelection; review them in T3 Code Settings",
+    )
+    expect(lines[0]).not.toContain("private-fixture")
+    expect(await readText(settingsFile())).toBe(before)
+  })
+
   test("does not pick a Pi model when T3's Pi instance was explicitly disabled", async () => {
     await machine()
     await write(settingsFile(), { providerInstances: { pi: { driver: "pi", enabled: false } } })
@@ -423,7 +464,10 @@ describe("T3 settings, device access", () => {
     expect(written).not.toHaveProperty("enableDeviceSupport")
     expect(written).not.toHaveProperty("enableAgentDeviceAccess")
     expect(written).toMatchObject(PROVIDER)
-    expect(t3Lines(report)[0]).toContain("device access left out: no Xcode or Android SDK found")
+    expect(report.lines.join("\n")).toContain(
+      "~ T3 Code Device Simulator: device access left out: no Xcode or Android SDK found",
+    )
+    expect(report.lines.join("\n")).toContain("rerun holyagent setup pi to enable it")
   })
 
   test("screenless preparation does not enable a simulator from an empty SDK directory", async () => {
@@ -457,7 +501,7 @@ describe("T3 settings, device access", () => {
       devicePreparation: "apply",
       shell,
     })
-    expect(t3Lines(preview)[0]).toContain("simulator readiness was not verified")
+    expect(preview.lines.join("\n")).toContain("simulator readiness was not verified")
     expect(await exists(settingsFile())).toBe(false)
     expect(
       shell.lines().some((line) => /(?:sdkmanager|xcodebuild|simctl|emulator).*install/.test(line)),
@@ -504,7 +548,7 @@ describe("T3 settings, device access", () => {
     expect(await read(settingsFile())).not.toHaveProperty("enableAgentDeviceAccess")
     expect(await read(settingsFile())).not.toHaveProperty("enableDeviceSupport")
     expect(await read(settingsFile())).toMatchObject(WORKTREES)
-    expect(t3Lines(report)[0]).not.toContain("device access left out")
+    expect(report.lines.join("\n")).not.toContain("device access left out")
   })
 
   test("is not written when the option is off, SDK or not", async () => {
@@ -551,9 +595,18 @@ describe("T3 settings, worktrees and the config", () => {
     const report = await runSetup()
     expect(report.ok).toBe(true)
     expect(t3Lines(report)).toEqual([
-      `- t3 settings: T3 Code is not installed (no ${t3Home}); nothing written`,
+      `- t3 settings: T3 Code home not initialized at ${t3Home}; open T3 Code once or point T3CODE_HOME to its existing data directory, then rerun holyagent setup pi; nothing written`,
     ])
     expect(await exists(t3Home)).toBe(false)
+  })
+
+  test("an explicitly configured T3 home that is a file reports a failure and is not overwritten", async () => {
+    await machine({ t3: false })
+    await writeFile(t3Home, "not a directory")
+    const failure = await installFailure({ dryRun: false, platform: "win32" })
+    expect(failure.message).toContain(`T3 Code home ${t3Home} is not a directory`)
+    expect(failure.message).toContain("check T3CODE_HOME")
+    expect(await readText(t3Home)).toBe("not a directory")
   })
 
   test("the home folder defaults to ~/.t3 and T3CODE_HOME moves it", () => {
