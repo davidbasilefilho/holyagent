@@ -6,7 +6,6 @@ import { Effect } from "effect"
 import { hasCode } from "../../../../core/src/state/files.ts"
 import { type Env, homeDirectory } from "../environment.ts"
 import { SetupFailure } from "../errors.ts"
-import { added, hint, type Report } from "../report.ts"
 import { type CodexAsset, CODEX_ASSET_VERSION, codexSkillFiles } from "./assets.ts"
 import { defaultCodexHome } from "./setup.ts"
 
@@ -158,6 +157,15 @@ const destination = Effect.fn("codexCloudArchiveDestination")(function* (
   return target
 })
 
+/** A local export receipt, not a Cloud installation or activation receipt. */
+export interface CodexCloudExport {
+  readonly status: "preview" | "exported"
+  readonly path: string
+  readonly version: string
+  readonly cloudActivation: "unverified"
+  readonly nextSteps: ReadonlyArray<string>
+}
+
 /** Builds a private workspace import archive locally and reports the steps still owned by the host. */
 export const exportCodexCloud = Effect.fn("exportCodexCloud")(function* (
   env: Env,
@@ -165,7 +173,7 @@ export const exportCodexCloud = Effect.fn("exportCodexCloud")(function* (
   output: string,
   dryRun: boolean,
   version = CODEX_ASSET_VERSION,
-): Effect.fn.Return<Report, SetupFailure> {
+): Effect.fn.Return<CodexCloudExport, SetupFailure> {
   const path = yield* destination(env, cwd, output)
   const files = portableFiles(version)
   const size = files.reduce((total, { content }) => total + Buffer.byteLength(content), 0)
@@ -182,22 +190,14 @@ export const exportCodexCloud = Effect.fn("exportCodexCloud")(function* (
             ),
     })
   return {
-    ok: true,
-    lines: [
-      added(
-        dryRun
-          ? `Would export the HolyAgent plugin ZIP to ${path}`
-          : `Exported the HolyAgent plugin ZIP to ${path}`,
-      ),
-      hint(
-        "Workspace availability was not checked. An eligible workspace administrator can upload the ZIP in Admin console → Plugins → Add → Upload plugin, subject to the workspace's permissions.",
-      ),
-      hint(
-        "If HolyAgent is available to your account and the Cloud task offers plugin selection, select it in Sources → Use plugins when starting a new task.",
-      ),
-      hint(
-        "Cloud activation is unverified. Check that the new task can see the HolyAgent skills. This export does not change a Cloud environment or a running task.",
-      ),
+    status: dryRun ? "preview" : "exported",
+    path,
+    version,
+    cloudActivation: "unverified",
+    nextSteps: [
+      "Workspace availability was not checked. An eligible workspace administrator can upload the ZIP in Admin console → Plugins → Add → Upload plugin, subject to the workspace's permissions.",
+      "If HolyAgent is available to your account and the Cloud task offers plugin selection, select it in Sources → Use plugins when starting a new task.",
+      "Check that the new task can see the HolyAgent skills. This export does not change a Cloud environment or a running task.",
     ],
   }
 })

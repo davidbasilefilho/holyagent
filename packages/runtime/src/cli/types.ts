@@ -78,7 +78,7 @@ export interface Host {
   readonly t3Workflow?: boolean
   /** The installed package supplied by the public launcher for Pi registration. */
   readonly installedPackageRoot?: string
-  /** Manifest beside the packaged public or agent entry, read only for the version command. */
+  /** Manifest beside the packaged public or agent entry. */
   readonly packageManifest?: URL
   /** Loads the setup interface for `setup`; the real loader when absent. A seam for tests. */
   readonly setupTui?: SetupTuiLoader
@@ -121,6 +121,8 @@ export interface Call {
   readonly t3Workflow: boolean
   /** The installed package supplied by the public launcher, when available. */
   readonly installedPackageRoot: string | undefined
+  /** The manifest of the executing package; see {@link Host.packageManifest}. */
+  readonly packageManifest: URL | undefined
   /** Loads the setup interface; see {@link Host.setupTui}. */
   readonly setupTui: SetupTuiLoader | undefined
   /**

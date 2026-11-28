@@ -40,6 +40,8 @@ test("the packed npm package installs distinct human and structured agent CLIs",
       HOME: directory,
       USERPROFILE: directory,
       HOLYAGENT_HOST: "pi",
+      HOLYAGENT_HOME: join(directory, "holyagent-home"),
+      CODEX_HOME: join(directory, "codex-profile"),
       FORCE_COLOR: "3",
       CLICOLOR_FORCE: "1",
       TERM: "xterm-256color",
@@ -120,7 +122,7 @@ test("the packed npm package installs distinct human and structured agent CLIs",
     const help = await agentCli("--help")
     expect(toon(help)).toMatchObject({ usage: expect.any(String), commands: expect.any(Array) })
     expect(help.stdout).toContain("intent create")
-    expect(help.stdout).not.toMatch(/^\s*(usage: )?setup(?:\s|$)/m)
+    expect(help.stdout).toContain("setup codex cloud --output")
     for (const args of [[], ["-h"], ["help"]]) expect(await agentCli(...args)).toEqual(help)
     const agentVersion = await agentCli("--version")
     expect(toon(agentVersion)).toEqual({ version })
@@ -136,8 +138,43 @@ test("the packed npm package installs distinct human and structured agent CLIs",
     const missing = await agentCli("intent", "create")
     expect(toon(missing, 2)).toMatchObject({ error: { code: 2, message: expect.any(String) } })
     expect(missing.stdout).toContain("--objective")
+    const cloud = ["setup", "codex", "cloud"]
+    const cloudOutput = ["--output", "candidate.zip"]
     const agentSetup = await agentCli("setup")
-    expect(toon(agentSetup, 2)).toMatchObject({ error: { code: 2 } })
+    expect(toon(agentSetup)).toMatchObject({
+      commands: [{ usage: expect.stringContaining("setup codex cloud --output") }],
+    })
+    const publicCodexHelp = await publicCli("setup", "codex", "--help")
+    expect(publicCodexHelp.code).toBe(0)
+    expect(publicCodexHelp.stdout).not.toContain("setup codex cloud")
+    expect(publicHelp.stdout).not.toContain("setup codex cloud")
+    expect((await publicCli(...cloud, ...cloudOutput)).code).toBe(2)
+    expect((await publicCli("install", ...cloud.slice(1), ...cloudOutput)).code).toBe(2)
+    expect(await Bun.file(join(directory, "candidate.zip")).exists()).toBe(false)
+
+    const cloudPreview = await agentCli(...cloud, ...cloudOutput, "--dry-run")
+    expect(toon(cloudPreview)).toMatchObject({
+      status: "preview",
+      version,
+      cloudActivation: "unverified",
+    })
+    const cloudZip = join(directory, "candidate.zip")
+    expect(await Bun.file(cloudZip).exists()).toBe(false)
+    expect(toon(await agentCli(...cloud, ...cloudOutput))).toMatchObject({
+      status: "exported",
+      version,
+      cloudActivation: "unverified",
+    })
+    const archiveBytes = Buffer.from(await Bun.file(cloudZip).arrayBuffer())
+    expect(archiveBytes.readUInt32LE(0)).toBe(0x04034b50)
+    expect(archiveBytes.includes(`"version": "${version}"`)).toBe(true)
+    expect(archiveBytes.includes("skills/holyagent-workflow/SKILL.md")).toBe(true)
+    expect(archiveBytes.includes("skills/hillclimb-iteration/SKILL.md")).toBe(true)
+    expect(toon(await agentCli(...cloud, ...cloudOutput), 4)).toMatchObject({
+      error: { tag: "CodexCloudExportFailure", code: 4 },
+    })
+    expect(Buffer.from(await Bun.file(cloudZip).arrayBuffer())).toEqual(archiveBytes)
+    await expect(stat(env.CODEX_HOME)).rejects.toMatchObject({ code: "ENOENT" })
     expect(
       toon(await agentCli("intent", "create", "--input", '{"objective":"old payload"}'), 2),
     ).toMatchObject({ error: { code: 2 } })
@@ -191,6 +228,10 @@ test("the packed npm package installs distinct human and structured agent CLIs",
       await tty(["--version"], agentVersion)
       await tty(["intent", "create"], missing)
       await tty(["setup"], agentSetup)
+      await tty(
+        [...cloud, "--output", "tty-preview.zip", "--dry-run"],
+        await agentCli(...cloud, "--output", "tty-preview.zip", "--dry-run"),
+      )
     }
 
     // Record written by the bundled CLI in the published 0.3.3 tarball.

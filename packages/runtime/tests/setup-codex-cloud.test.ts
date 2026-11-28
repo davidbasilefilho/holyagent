@@ -1,11 +1,13 @@
 import { afterEach, beforeEach, expect, test } from "bun:test"
-import { mkdir, readdir, symlink } from "node:fs/promises"
+import { mkdir, readdir, realpath, symlink } from "node:fs/promises"
 import { join } from "node:path"
+import { pathToFileURL } from "node:url"
 
 import { Effect } from "effect"
 
 import { run } from "../src/cli/program.ts"
 import { codexSkillFiles } from "../src/setup/codex/assets.ts"
+import { decodeRecord } from "../src/toon.ts"
 import { scratch } from "./setup-fixture.ts"
 
 let fixture: Awaited<ReturnType<typeof scratch>>
@@ -25,14 +27,14 @@ beforeEach(async () => {
 })
 afterEach(() => fixture.remove())
 
-const exportWith = (
+const invoke = (
   args: ReadonlyArray<string>,
-  surface: "public" | "agent" = "public",
+  surface: "public" | "agent" | "host" = "agent",
   codexHome = profile,
 ) =>
   Effect.runPromise(
     run(
-      ["setup", "codex", "cloud", ...args],
+      args,
       {
         cwd: fixture.directory,
         env: {
@@ -45,11 +47,20 @@ const exportWith = (
         terminal: { stdin: true, stdout: true },
         t3Workflow: true,
         setupTui: () => Effect.die("Cloud export must not load the TUI"),
-        installedPackageRoot: pkg,
+        packageManifest: pathToFileURL(join(pkg, "package.json")),
       },
       surface,
     ),
   )
+
+const exportWith = (args: ReadonlyArray<string>, codexHome = profile) =>
+  invoke(["setup", "codex", "cloud", ...args], "agent", codexHome)
+
+const toonOutput = ({ stdout, stderr }: Awaited<ReturnType<typeof invoke>>) => {
+  expect(stderr).toBe("")
+  expect(stdout).not.toContain("\u001b")
+  return decodeRecord(stdout)
+}
 
 const contents = (zip: Buffer): ReadonlyMap<string, string> => {
   const end = zip.length - 22
@@ -74,18 +85,58 @@ const contents = (zip: Buffer): ReadonlyMap<string, string> => {
   return files
 }
 
-test("public Cloud help and preview leave the profile and destination untouched", async () => {
-  const help = await exportWith(["--help"])
-  expect(help.code).toBe(0)
-  expect(help.stdout).toContain("setup codex cloud --output <path.zip>")
-  const noPath = await exportWith([])
-  expect(noPath.code).toBe(2)
-  expect(noPath.stderr).toContain("Missing --output")
+test("only the agent exposes the Cloud exporter and typed help", async () => {
+  for (const args of [
+    ["--help"],
+    ["setup", "-h"],
+    ["setup", "codex", "--help"],
+    ["help", "setup", "codex", "cloud"],
+    ["setup", "codex", "cloud", "-h"],
+  ]) {
+    const help = await invoke(args)
+    expect(help.code).toBe(0)
+    expect(toonOutput(help)).toMatchObject({
+      commands: expect.arrayContaining([
+        expect.objectContaining({ usage: "setup codex cloud --output <path.zip> [--dry-run]" }),
+      ]),
+    })
+    const publicHelp = await invoke(args, "public")
+    expect(publicHelp.code).toBe(0)
+    expect(publicHelp.stdout).not.toContain("setup codex cloud")
+    expect(publicHelp.stdout).not.toContain("skills ZIP")
+  }
+  const hostHelp = await invoke(["--help"], "host")
+  expect(hostHelp.stdout).not.toContain("setup codex cloud")
+
+  for (const verb of ["setup", "install"]) {
+    const old = await invoke([verb, "codex", "cloud", "--output", "public.zip"], "public")
+    expect(old.code).toBe(2)
+    expect(old.stdout).toBe("")
+  }
+  expect(await Bun.file(join(fixture.directory, "public.zip")).exists()).toBe(false)
+  expect(await readdir(profile)).toEqual(["config.toml"])
+})
+
+test("internal argument failures and dry-run use TOON without touching the profile or writing a ZIP", async () => {
+  for (const [args, message] of [
+    [[], "Missing --output"],
+    [["--output", "preview.zip", "--typo"], "typo"],
+    [["--output", "preview.zip", "extra"], "Expected 0 argument"],
+  ] as const) {
+    const result = await exportWith(args)
+    expect(result.code).toBe(2)
+    expect(toonOutput(result)).toMatchObject({
+      error: { tag: "Usage", code: 2, message: expect.stringContaining(message) },
+    })
+  }
   const preview = await exportWith(["--output", "preview.zip", "--dry-run"])
   expect(preview.code).toBe(0)
-  expect(preview.stdout).toContain("Would export the HolyAgent plugin ZIP")
-  expect(preview.stdout).toContain("Workspace availability was not checked")
-  expect(preview.stdout).toContain("Cloud activation is unverified")
+  expect(toonOutput(preview)).toMatchObject({
+    status: "preview",
+    path: join(await realpath(fixture.directory), "preview.zip"),
+    version: "0.4.0-dev.test",
+    cloudActivation: "unverified",
+  })
   expect(await Bun.file(join(fixture.directory, "preview.zip")).exists()).toBe(false)
   expect(await readdir(profile)).toEqual(["config.toml"])
   expect(await Bun.file(join(profile, "config.toml")).text()).toBe("# Unchanged\n")
@@ -94,11 +145,16 @@ test("public Cloud help and preview leave the profile and destination untouched"
 test("the ZIP is a deterministic portable plugin with bundled skills and no local configuration", async () => {
   const exported = await exportWith(["--output", "holyagent.zip"])
   expect(exported.code).toBe(0)
-  expect(exported.stderr).toBe("")
-  expect(exported.stdout).toContain("Exported the HolyAgent plugin ZIP")
-  expect(exported.stdout).toContain("Admin console")
-  expect(exported.stdout).toContain("Sources")
-  expect(exported.stdout).toContain("Cloud activation is unverified")
+  expect(toonOutput(exported)).toMatchObject({
+    status: "exported",
+    path: join(await realpath(fixture.directory), "holyagent.zip"),
+    version: "0.4.0-dev.test",
+    cloudActivation: "unverified",
+    nextSteps: expect.arrayContaining([
+      expect.stringContaining("Admin console"),
+      expect.stringContaining("Sources"),
+    ]),
+  })
   const archive = Buffer.from(
     await Bun.file(join(fixture.directory, "holyagent.zip")).arrayBuffer(),
   )
@@ -128,8 +184,10 @@ test("invalid or occupied destinations and managed homes are preserved", async (
     ["--output", join(profile, "forbidden.zip")],
   ]) {
     const result = await exportWith(args)
-    expect(result.code).toBe(1)
-    expect(result.stdout).toContain("! Codex Cloud export")
+    expect(result.code).toBe(4)
+    expect(toonOutput(result)).toMatchObject({
+      error: { tag: "CodexCloudExportFailure", code: 4 },
+    })
   }
   expect(await Bun.file(existing).text()).toBe("keep these bytes")
   expect(await readdir(profile)).toEqual(["config.toml"])
@@ -141,10 +199,10 @@ test.skipIf(process.platform === "win32")(
   async () => {
     const existing = join(profile, "config.toml")
     await symlink(existing, join(fixture.directory, "symlink.zip"))
-    expect((await exportWith(["--output", "symlink.zip"])).code).toBe(1)
+    expect((await exportWith(["--output", "symlink.zip"])).code).toBe(4)
     expect(await Bun.file(existing).text()).toBe("# Unchanged\n")
     await symlink(profile, join(fixture.directory, "alias"), "dir")
-    expect((await exportWith(["--output", "alias/export.zip"])).code).toBe(1)
+    expect((await exportWith(["--output", "alias/export.zip"])).code).toBe(4)
     expect(await readdir(profile)).toEqual(["config.toml"])
   },
 )
@@ -159,23 +217,23 @@ test("refuses a not-yet-created Codex home under an aliased parent", async () =>
     ["--output", join(physical, "future.zip")],
     ["--output", join(physical, "future.zip"), "--dry-run"],
   ]) {
-    const result = await exportWith(args, "public", reserved)
-    expect(result.code).toBe(1)
-    expect(result.stdout).toContain("outside Codex profile directories")
+    const result = await exportWith(args, reserved)
+    expect(result.code).toBe(4)
+    expect(toonOutput(result)).toMatchObject({
+      error: { message: expect.stringContaining("outside Codex profile directories") },
+    })
   }
   expect(await readdir(physical)).toEqual([])
-  expect((await exportWith(["--output", "allowed.zip"], "public", reserved)).code).toBe(0)
+  expect((await exportWith(["--output", "allowed.zip"], reserved)).code).toBe(0)
 })
 
-test("concurrent exports cannot overwrite and the agent surface does not expose the command", async () => {
+test("concurrent exports cannot overwrite", async () => {
   const results = await Promise.all([
     exportWith(["--output", "race.zip"]),
     exportWith(["--output", "race.zip"]),
   ])
-  expect(results.map(({ code }) => code).sort((a, b) => a - b)).toEqual([0, 1])
+  expect(results.map(({ code }) => code).sort((a, b) => a - b)).toEqual([0, 4])
   expect(
     contents(Buffer.from(await Bun.file(join(fixture.directory, "race.zip")).arrayBuffer())).size,
   ).toBe(3)
-  expect((await exportWith(["--output", "not-for-agents.zip"], "agent")).code).toBe(2)
-  expect(await Bun.file(join(fixture.directory, "not-for-agents.zip")).exists()).toBe(false)
 })

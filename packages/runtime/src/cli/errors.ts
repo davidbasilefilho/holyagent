@@ -131,6 +131,8 @@ const HINTS: Readonly<Record<string, string>> = {
     "Check the message: install uv (uvx) and a Chromium as `holyagent doctor` says, then restart the session; run `holyagent doctor` to see what the headless browser-use form needs.",
   StateModeRefused:
     "Leave the mode as it is and work with it. To change it deliberately, move the records by hand first: the command never moves or deletes them.",
+  CodexCloudExportFailure:
+    "Check the output path and run `holyagent-cli setup codex cloud --help`.",
   StateLocked: "Another process holds the state lock; retry in a moment.",
   Unauthorized: "Use the operation only through a host that grants the required authority.",
   StateIo:
