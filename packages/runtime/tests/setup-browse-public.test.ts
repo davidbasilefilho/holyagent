@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 import { mkdir, readFile, rm, symlink, writeFile } from "node:fs/promises"
-import { dirname, join } from "node:path"
+import { dirname, join, sep } from "node:path"
 
-import { Effect } from "effect"
+import { Effect, Layer } from "effect"
 
+import { FileSystem, nodeFileSystem } from "../../core/src/ports/filesystem.ts"
 import { type BrowsePair, configureBrowse, planBrowse } from "../src/setup/browse-setup.ts"
 import {
   BROWSE_EXTENSION_IDS,
@@ -136,6 +137,18 @@ const choiceSession = async (options: {
           }),
         })
   const bin = join(home, "bin")
+  // Host browsers must not shadow the same browser ID in the fixture's PATH.
+  const filesystem = Layer.succeed(
+    FileSystem,
+    FileSystem.of({
+      ...nodeFileSystem,
+      stat: (async (path: string) => {
+        if (!path.startsWith(home + sep))
+          throw Object.assign(new Error("outside browser fixture"), { code: "ENOENT" })
+        return nodeFileSystem.stat(path)
+      }) as typeof nodeFileSystem.stat,
+    }),
+  )
   const calls: Array<string> = []
   const started: Array<number> = []
   const notices: Array<string> = []
@@ -218,7 +231,7 @@ const choiceSession = async (options: {
       apply,
       previewPi: apply,
       ...(options.combined === true ? { combined: { run: apply } } : {}),
-    }).pipe(Effect.provide(shell.layer)),
+    }).pipe(Effect.provide(Layer.merge(shell.layer, filesystem))),
   )
   return {
     result,
