@@ -4,7 +4,6 @@ import { resolve } from "node:path"
 
 import { Cause, Effect, Schema } from "effect"
 
-import { version as bundledVersion } from "../../../../package.json" with { type: "json" }
 import { type AgentHost, type HostWords, wordsFor } from "../domain/host.ts"
 import { PI_PROJECT_FLAG, projectOf } from "../hooks/pi-project.ts"
 import { renderSetupResult, SetupResult } from "../setup/tui/result-file.ts"
@@ -18,6 +17,7 @@ import { encodeRecord } from "../toon.ts"
 import { vcsLive } from "../vcs/live.ts"
 import { adaptAgentInput, agentInputHelp } from "./agent-input.ts"
 import { INPUT_FLAG, parseArgs, stringFlag } from "./args.ts"
+import { CODEX_CLOUD_EXPORT } from "./codex-cloud.ts"
 import { COMMANDS } from "./commands.ts"
 import { agentHostOf, loadConfig } from "./config.ts"
 import { decodeInputValueBy, decodeJsonInputBy, readInputBy, readReport } from "./context.ts"
@@ -33,6 +33,7 @@ import {
   Verbatim,
   WithTrailer,
 } from "./types.ts"
+import { cliVersion } from "./version.ts"
 
 /** What one run prints and the exit code it ends with. */
 export interface Result {
@@ -46,19 +47,6 @@ export interface Result {
 }
 
 export { encodeRecord } from "../toon.ts"
-
-const PackageIdentity = Schema.Struct({ name: Schema.Literal("holyagent"), version: Schema.String })
-
-const cliVersion = (manifest: URL | undefined) =>
-  manifest === undefined
-    ? Effect.succeed(bundledVersion)
-    : Effect.tryPromise((): Promise<unknown> => Bun.file(manifest).json()).pipe(
-        Effect.flatMap(Schema.decodeUnknownEffect(PackageIdentity)),
-        Effect.map(({ version }) =>
-          Bun.semver.satisfies(version, version) ? version : bundledVersion,
-        ),
-        Effect.orElseSucceed(() => bundledVersion),
-      )
 
 /** Renders a structured command result and its optional plain-text trailer. */
 export const renderRecord = (output: unknown): string =>
@@ -97,10 +85,13 @@ const publicCommands: ReadonlyArray<Command> = [
   },
   ...PUBLIC_MAINTENANCE_COMMANDS,
 ]
-const agentCommands = COMMANDS.filter(
-  ({ path: [group] }) =>
-    group !== "setup" && group !== "doctor" && group !== "hook" && group !== "browser-server",
-)
+const agentCommands = [
+  ...COMMANDS.filter(
+    ({ path: [group] }) =>
+      group !== "setup" && group !== "doctor" && group !== "hook" && group !== "browser-server",
+  ),
+  CODEX_CLOUD_EXPORT,
+]
 const commandsFor = (surface: CliSurface) =>
   surface === "agent" ? agentCommands : surface === "public" ? publicCommands : COMMANDS
 
@@ -292,6 +283,7 @@ const callFor = (
       terminal: surface === "agent" ? undefined : host.terminal,
       t3Workflow: surface === "public" || (host.t3Workflow ?? false),
       installedPackageRoot: surface === "public" ? host.installedPackageRoot : undefined,
+      packageManifest: host.packageManifest,
       setupTui: host.setupTui,
       input: (schema) => inputBy(() => schema),
       inputBy,
@@ -390,13 +382,20 @@ const execute = (given: ReadonlyArray<string>, initialHost: Host, surface: CliSu
     const command = commands.find((candidate) =>
       candidate.path.every((word, index) => argv[index] === word),
     )
+    if (command === undefined && surface === "agent") {
+      const prefix = isHelp(argv.at(-1)) ? argv.slice(0, -1) : argv
+      const children = commands.filter(
+        ({ path }) =>
+          path.length > prefix.length && prefix.every((word, index) => word === path[index]),
+      )
+      if (children.length > 0) {
+        const agent = yield* hostForText(host.env)
+        return showHelp(listed(children, agent), agent, surface, prefix)
+      }
+    }
     if (command === undefined) {
       const group = commands.filter((candidate) => candidate.path[0] === first)
-      if (
-        group.length > 0 &&
-        (argv.length === 1 ||
-          (surface === "agent" ? argv.length === 2 && isHelp(argv[1]) : requestsHelp(argv)))
-      ) {
+      if (group.length > 0 && surface !== "agent" && (argv.length === 1 || requestsHelp(argv))) {
         const agent = yield* hostForText(host.env)
         return showHelp(listed(group, agent), agent, surface, [first])
       }
@@ -441,7 +440,7 @@ const execute = (given: ReadonlyArray<string>, initialHost: Host, surface: CliSu
     )
       return yield* new Usage({
         message: `Expected ${command.positionals} argument(s), got ${count}`,
-        hint: `Usage: holyagent ${usage}`,
+        hint: `Usage: ${surface === "agent" ? "holyagent-cli" : "holyagent"} ${usage}`,
       })
     const emitted: Array<string> = []
     const capture = (text: string) => Effect.sync(() => void emitted.push(text))

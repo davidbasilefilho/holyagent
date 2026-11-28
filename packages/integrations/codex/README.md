@@ -25,14 +25,7 @@ Ordinary setup checks the plugin API without pinning the installed CLI. Those ch
 
 ## Managed Codex Cloud
 
-Export a skills-only plugin for the managed service. This is separate from preparing a local `CODEX_HOME`. Use an existing output directory and a new filename.
-
-```sh
-bunx holyagent@dev setup codex cloud --output ./holyagent-cloud.zip --dry-run
-bunx holyagent@dev setup codex cloud --output ./holyagent-cloud.zip
-```
-
-Preview writes nothing. The export contains a portable `plugin.json` and the `holyagent-workflow`, `hillclimb-iteration` and `instruction-writing` skills. It does not contain launcher code, local model profiles, roles, credentials or permission settings. No account or workspace settings change. The exporter cannot tell which plugins your Cloud account permits. [Plugin package format](https://developers.openai.com/plugins/build/plugins#plugin-structure)
+Use the [agent CLI export](../../../docs/agent-cli-output.md#prepare-a-plugin-for-managed-codex-cloud) to prepare a portable skills ZIP. The public `holyagent setup codex` command prepares a local `CODEX_HOME` only. Exporting a ZIP does not check workspace availability, register a plugin or change a running task.
 
 If the plugin is not already available, the documented web ZIP upload is an admin action. An eligible workspace owner or admin can use **Admin Console → Plugins → Add → Upload plugin** when separately authorized. If the workspace offers limited access, choose only the approved people or groups. Do not switch to a workspace-wide install to get around a missing option. A local marketplace in Codex CLI or ChatGPT desktop is not proof that the plugin is available in Cloud. [Plugin availability and administration](https://help.openai.com/en/articles/20001256-plugins-in-chatgpt) · [GitHub marketplace import](https://help.openai.com/en/articles/20001504-importing-and-syncing-plugin-marketplaces-from-github)
 
