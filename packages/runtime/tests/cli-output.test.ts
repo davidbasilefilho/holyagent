@@ -83,7 +83,7 @@ test("the agent program emits one TOON document for help, version, errors and a 
   const help = await cli("-h")
   expect(help).toEqual(await cli("--help"))
   expect(decode(help.stdout)).toMatchObject({ usage: "holyagent-cli <command> [flags]" })
-  for (const group of [["intent"], ["assignment", "dispatch"], ["rg"], ["fd"]]) {
+  for (const group of [["intent"], ["assignment", "dispatch"], ["rg"], ["fd"], ["setup"]]) {
     const short = await cli(...group, "-h")
     expect(short).toEqual(await cli(...group, "--help"))
     expect(decode(short.stdout)).toMatchObject({ usage: `holyagent-cli ${group.join(" ")} --help` })
@@ -96,7 +96,8 @@ test("the agent program emits one TOON document for help, version, errors and a 
     version: expect.stringMatching(/^\d+\.\d+\.\d+$/),
   })
   for (const argv of [
-    ["setup", "-h"],
+    ["setup", "pi", "-h"],
+    ["setup", "claude", "-h"],
     ["update", "-h"],
     ["hook", "session-start"],
     ["intent", "create"],
