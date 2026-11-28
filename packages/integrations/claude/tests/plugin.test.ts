@@ -1502,14 +1502,13 @@ describe("agents", () => {
     const skill = generated.find((file) =>
       file.path.endsWith("guidance/claude-5.5/instruction-writing/SKILL.md"),
     )
-    expect(skill?.content).toContain(rule)
-    expect(skill?.content).toContain(
-      "The repository's own convention for context files comes first",
-    )
-    expect(skill?.content).toContain("only when the user asks")
+    expect(skill?.content).toContain("tree listings, versions, PR status")
+    expect(skill?.content).toContain("Respect explicit project conventions")
+    expect(skill?.content).toContain("keep existing user files unless an authorized edit")
+    expect(skill?.content).toContain("Use `AGENTS.md` as the canonical file")
     const requirements = REQUIREMENTS
     expect(requirements).toContain("arXiv 2602.11988")
-    expect(requirements).toContain("Inference: that paths in context files go stale")
+    expect(requirements).toContain("no general success improvement and a higher inference cost")
   })
 
   test("the mergeability table names exactly the dimensions the runtime stores", () => {

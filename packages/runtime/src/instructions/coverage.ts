@@ -251,7 +251,7 @@ const EXISTING_COVERAGE = {
     "R-SECTIONS": { section: "skills/instruction-writing/SKILL.md", phrase: "in its own file" },
     "R-CONTEXT": {
       section: "skills/instruction-writing/SKILL.md",
-      phrase: "leave out content that changes or that the agent can discover from the repository",
+      phrase: "Include only necessary, durable and non-obvious constraints",
     },
     "R-S-DATA": {
       section: "specialist/conduct.md",
@@ -833,7 +833,7 @@ const EXISTING_COVERAGE = {
     },
     "R-CONTEXT": {
       section: "skills/instruction-writing/SKILL.md",
-      phrase: "leave out content that changes or that the agent can discover from the repository",
+      phrase: "Include only necessary, durable and non-obvious constraints",
     },
   },
   "gpt-6": {
@@ -1252,7 +1252,7 @@ const EXISTING_COVERAGE = {
     },
     "R-CONTEXT": {
       section: "skills/instruction-writing/SKILL.md",
-      phrase: "leave out content that changes or that the agent can discover from the repository",
+      phrase: "Include only necessary, durable and non-obvious constraints",
     },
   },
 } satisfies Readonly<Record<Exclude<Family, "gpt-6.2">, Readonly<Record<string, Coverage>>>>
