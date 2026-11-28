@@ -2,6 +2,7 @@ import { version } from "../../../../../package.json" with { type: "json" }
 import { type RoleTask, ROUTES } from "../../../../core/src/domain/route.ts"
 import recoverWork from "../../instructions/gpt-6.2/root/recover-work.md" with { type: "text" }
 import hillclimb from "../../instructions/gpt-6.2/skills/hillclimb-iteration/SKILL.md" with { type: "text" }
+import instructionWriting from "../../instructions/gpt-6.2/skills/instruction-writing/SKILL.md" with { type: "text" }
 import workflow from "./skills/holyagent-workflow/SKILL.md" with { type: "text" }
 
 /** The package version used by Codex's plugin cache. */
@@ -42,6 +43,7 @@ const plugin = "plugins/holyagent"
 export const codexSkillFiles: ReadonlyArray<CodexAsset> = [
   { path: "skills/holyagent-workflow/SKILL.md", content: workflow },
   { path: "skills/hillclimb-iteration/SKILL.md", content: hillclimb },
+  { path: "skills/instruction-writing/SKILL.md", content: instructionWriting },
 ]
 
 /** Files of a local marketplace containing the native HolyAgent plugin. */

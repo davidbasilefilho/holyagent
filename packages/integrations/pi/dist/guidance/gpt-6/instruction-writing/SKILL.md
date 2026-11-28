@@ -38,7 +38,12 @@ The tag after each rule names its source: P1 OpenAI's GPT-6 prompting best pract
 - Disclose progressively: a minimal router at the root, and supporting documents loaded on demand. (P2 "Better skills")
 - Leave out "always test" lines, which earlier models needed and this one does not, and say how much to verify: the checks the change needs, broadened only when a failure or an open concern asks for it. (P2 "Up-to-date AGENTS.md"; P1 "Testing and verification")
 - Say when to delegate and how much: the model delegates less often than desired, so name the work that goes to a subagent. (P1 "Subagent delegation")
-- When you write or edit a context file (AGENTS.md, CLAUDE.md or similar), leave out content that changes or that the agent can discover from the repository (code and documentation paths, directory listings, codebase overviews) and include only instructions the code, README and docs do not already give (conventions, non-functional requirements, commands and tools to use). Make a pointer to a document contextual, never "read X, Y and Z before every edit", and authorize the safe routine workflows. The repository's own convention for context files comes first; change an existing file that departs from this only when the user asks. (Gloaguen et al., arXiv 2602.11988; P2 "Up-to-date AGENTS.md")
+
+## Repository instructions
+
+- Keep the startup file as small as the project allows. Include only necessary, durable and non-obvious constraints, such as an exact verification command or an invariant with a check. Leave out content that changes or that the agent can discover from the repository, including tree listings, versions, PR status and settings already expressed in code.
+- Keep task-specific detail in documentation or a skill. Point to it with the condition that makes it relevant. Do not require an agent to read unrelated files or explore the whole repository.
+- Use `AGENTS.md` as the canonical file for new projects that need one. Do not generate `CLAUDE.md`, a symlink or a shim. Respect explicit project conventions and keep existing user files unless an authorized edit calls for changing them. If Claude does not load `AGENTS.md`, check its [native project instruction mode and file precedence](https://code.claude.com/docs/en/memory#agentsmd) before suggesting a change.
 
 ## Tools and data
 

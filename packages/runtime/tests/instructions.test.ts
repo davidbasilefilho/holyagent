@@ -166,6 +166,18 @@ describe.each(FAMILIES)("instruction sources of family %s", (family) => {
     }
   })
 
+  test("publishes one on-demand instruction-writing skill with canonical AGENTS.md guidance", async () => {
+    const skills = await Effect.runPromise(skillFiles(family, () => "test source"))
+    const shipped = skills.filter(({ path }) => path === "instruction-writing/SKILL.md")
+    expect(shipped).toHaveLength(1)
+    expect(shipped[0]?.content).toContain("Use `AGENTS.md` as the canonical file")
+    expect(shipped[0]?.content).toContain("Do not generate `CLAUDE.md`, a symlink or a shim")
+    expect(shipped[0]?.content).toContain("keep existing user files")
+    expect(shipped[0]?.content).toContain("exact verification command or an invariant with a check")
+    expect(shipped[0]?.content).toContain("tree listings, versions, PR status")
+    expect(shipped[0]?.content).toContain("Point to it with the condition that makes it relevant")
+  })
+
   test("assembles iteration guidance for the shared harness skill pipeline", async () => {
     const skills = await Effect.runPromise(skillFiles(family, () => "test source"))
     expect(read(join(FAMILY, "root/delegating.md"))).toContain("load `performance-iteration`")
