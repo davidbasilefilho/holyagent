@@ -1,0 +1,32 @@
+{
+  "id": "assignment-0mx1xs9g6-zf3f",
+  "intentId": "intent-0mx1xs853-cad7",
+  "intentRevision": 1,
+  "roleTask": "Reviewer.audit",
+  "slug": "verify-exact-private-plugin-discovery",
+  "objective": "Verify exact private plugin discovery and a bounded use in published Default Cloud",
+  "state": "Ready",
+  "scope": [],
+  "constraints": [
+    "Owner: release owner for authenticated launcher, independent verifier for evidence. Blocked on a supported personal or workspace import/registration and fresh managed inventory; no nested agent."
+  ],
+  "criteria": [
+    {
+      "text": "Native inventory or load trace identifies exact plugin version and origin for all three skills before manual file reads",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Prove one small use with no changes outside authorized scope, apart from separately checking the installed CLI",
+      "blocking": true,
+      "dimension": "regressions"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [],
+  "dependencies": [
+    "assignment-0mx1xs8x3-4hu1"
+  ],
+  "independentFrom": [],
+  "createdAt": "2026-11-29T14:30:39.319Z"
+}
