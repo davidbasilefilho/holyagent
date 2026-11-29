@@ -33,6 +33,8 @@ const fixture = (
     readonly redirectedLocal?: string
     readonly redirectedShell?: string
     readonly missingSystemAnchor?: boolean
+    readonly aliases?: Readonly<Record<string, string>>
+    readonly junction?: string
   } = {},
 ) => {
   const calls: Array<Parameters<(typeof Shell.Service)["run"]>> = []
@@ -56,15 +58,17 @@ const fixture = (
     FileSystem.of({
       ...nodeFileSystem,
       lstatSync: ((path: string) => {
+        if (path.endsWith(".git")) throw missing()
         if (path.endsWith(".exe")) return { isFile: () => true, isSymbolicLink: () => false }
-        throw missing()
-      }) as typeof nodeFileSystem.lstatSync,
+        return { isDirectory: () => true, isSymbolicLink: () => path === options.junction }
+      }) as unknown as typeof nodeFileSystem.lstatSync,
       realpathSync: ((path: string) =>
-        path === local
+        options.aliases?.[path] ??
+        (path === local
           ? (options.redirectedLocal ?? path)
           : path.endsWith(".exe")
             ? (options.redirectedShell ?? path)
-            : path) as typeof nodeFileSystem.realpathSync,
+            : path)) as typeof nodeFileSystem.realpathSync,
     }),
   )
   const run = (
@@ -141,12 +145,55 @@ test("rejects unsafe destinations, pseudo-local archive paths and remote hosts b
   expect(example.calls).toEqual([])
   for (const options of [
     { redirectedLocal: "C:\\somewhere" },
+    { redirectedLocal: win32.join(profile, "AppData", "Redirected") },
     { redirectedShell: "C:\\someone\\other.exe" },
+    { junction: win32.join(profile, "AppData") },
   ]) {
     const redirected = fixture(options)
     expect((await redirected.run()).status).toBe("unavailable")
     expect(redirected.calls).toEqual([])
   }
+})
+
+test("uses canonical profile and LocalAppData for verified DOS short-name aliases", async () => {
+  const short = "C:\\Users\\RUNNER~1"
+  const shares = win32.join(short, "AppData", "Local")
+  const selected = win32.join(shares, "Android", "Sdk")
+  const aliases = Object.fromEntries(
+    ["", "AppData", "AppData\\Local"].map((path) => [
+      win32.join(short, path),
+      win32.join(profile, path),
+    ]),
+  )
+  for (const USERPROFILE of [short, profile]) {
+    const example = fixture({ aliases })
+    expect(await example.run({ sdk: selected }, { USERPROFILE, LOCALAPPDATA: shares })).toEqual({
+      status: "preview",
+      path: win32.join(selected, "cmdline-tools", "latest"),
+    })
+    expect(example.calls[0]?.[2].env).toMatchObject({ HA_PROFILE: profile, HA_LOCAL: local })
+  }
+  const rejected = fixture({ aliases, junction: short })
+  expect(
+    await rejected.run({ sdk: selected }, { USERPROFILE: short, LOCALAPPDATA: shares }),
+  ).toEqual({
+    status: "unavailable",
+    reason: "the default SDK path is redirected or not a plain local directory",
+  })
+  expect(rejected.calls).toEqual([])
+})
+
+test.each([
+  ["target-redirected", "redirected or not a plain local directory"],
+  ["target-containment", "outside the verified Windows user profile"],
+  ["target-acl", "owner or access permissions could not be verified"],
+  ["target-pin", "could not be locked against replacement"],
+  ["target-create", "private directory for the default SDK could not be created"],
+])("gives a safe specific diagnostic for native %s", async (stdout, about) => {
+  expect(await fixture({ stdout }).run()).toMatchObject({
+    status: "unavailable",
+    reason: expect.stringContaining(about),
+  })
 })
 
 test("fails closed on a malformed native response and never echoes raw stderr", async () => {

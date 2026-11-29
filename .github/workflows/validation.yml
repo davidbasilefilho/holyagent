@@ -199,6 +199,14 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
+      # The hosted image's real SDK Manager can demonstrate refusal without user input. This
+      # observation is separate from the hermetic package/consent tests below and the full suite.
+      - name: Observe SDK Manager EOF on a fresh Windows SDK
+        if: github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'dev'
+        continue-on-error: true
+        timeout-minutes: 3
+        run: bun --no-env-file scripts/validate-windows-android-license.ts
+
       # Run native-only setup, permissions and path regressions first for actionable feedback.
       - name: Verify Windows setup and journal regressions
         run: >
@@ -210,14 +218,6 @@ jobs:
           packages/runtime/tests/setup-tui-cli.test.ts
           packages/runtime/tests/setup-device-toolchains.test.ts
           --test-name-pattern "public local setup previews a fresh Device Simulator host|an Android SDK ZIP needs explicit local user device consent|Windows license review is a human handoff|public Windows setup imports official-layout ZIP|native ZIP preview is read-only|Windows rejects a journal|migration identity keeps|detached cleanup preserves|terminal sweep authority|missing custom terminal guard|explicit malformed or denied terminal authority|the root routes to the chosen family"
-
-      # The hosted image's real SDK Manager can demonstrate refusal without user input. This
-      # observation is separate from the hermetic package/consent tests above and the full suite.
-      - name: Observe SDK Manager EOF on a fresh Windows SDK
-        if: github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'dev'
-        continue-on-error: true
-        timeout-minutes: 3
-        run: bun --no-env-file scripts/validate-windows-android-license.ts
 
       - name: Test
         run: mise run test

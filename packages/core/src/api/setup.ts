@@ -47,6 +47,7 @@ export const schemas = {
     worktrees: Schema.optionalKey(Schema.Boolean),
     deviceAccess: Schema.optionalKey(Schema.Boolean),
     devicePreparation: Schema.optionalKey(Schema.Literals(["preview", "inspect", "apply"])),
+    androidSdkArchive: Schema.optionalKey(Schema.String),
     desktopBrowseHandoff: Schema.optionalKey(Schema.Boolean),
     capabilities: Schema.optionalKey(Choices),
     form: Schema.optionalKey(Form),

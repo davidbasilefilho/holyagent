@@ -127,10 +127,13 @@ try {
     file(java, "bin\\java.exe"),
     file(tools, "lib\\sdkmanager-classpath.jar"),
   ])
+  const properties = await readFile(metadata, "utf8")
+  const revision = /^Pkg\.Revision\s*=\s*(\d+(?:\.\d+){0,3})\s*$/m.exec(properties)?.[1]
   if (
-    !/^Pkg\.Desc\s*=\s*Android SDK Command-line Tools\s*$/im.test(await readFile(metadata, "utf8"))
+    revision === undefined ||
+    !/^Pkg\.Desc\s*=\s*Android SDK Command-line Tools\s*$/im.test(properties)
   )
-    fail("The runner's SDK Manager does not identify itself as Android SDK Command-line Tools.")
+    fail("The runner's SDK Manager does not identify a Command-line Tools revision.")
 
   const scratch = await mkdtemp(win32.join(runnerTemp, "holyagent-sdk-license-"))
   try {
@@ -196,7 +199,7 @@ try {
     )
       fail(`The vendor license review prompt was not observed (exit ${result.code}).`)
     console.log(
-      `SDK Manager --licenses displayed the unaccepted-license review prompt, exited at EOF (${result.code}), and left no license records or packages in the scratch SDK.`,
+      `SDK Manager revision ${revision} --licenses displayed the unaccepted-license review prompt, exited at EOF (${result.code}), and left no license records or packages in the scratch SDK.`,
     )
   } finally {
     await rm(scratch, { recursive: true, force: true })

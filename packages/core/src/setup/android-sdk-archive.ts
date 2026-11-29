@@ -2,7 +2,7 @@ import { win32 } from "node:path"
 
 import { Context, Effect, Option } from "effect"
 
-import { fileSystem } from "../ports/filesystem.ts"
+import { fileSystem, type nodeFileSystem } from "../ports/filesystem.ts"
 import type { Env } from "./environment.ts"
 import { localGraphicalHostUnavailable } from "./form.ts"
 import { comparableToolPath, Shell, toolPathExclusions } from "./shell.ts"
@@ -118,24 +118,36 @@ function NewUserDirectory([string] $p) {
   UserOwnedDirectory $p
 }
 function CheckTarget([bool] $create) {
+  $script:code = 'target-redirected'
   PathChain $local $false
+  $profile = $env:HA_PROFILE
+  $script:code = 'target-containment'
+  if (!$local.StartsWith($profile + '\', [StringComparison]::OrdinalIgnoreCase)) { throw 'non-local profile' }
   $profilePart = $local
   while ($true) {
+    $script:code = 'target-acl'
     UserOwnedDirectory $profilePart
-    if ($profilePart -eq $env:HA_PROFILE) { break }
+    if ($profilePart -eq $profile) { break }
+    $script:code = 'target-containment'
     $profilePart = [IO.Path]::GetDirectoryName($profilePart)
     if ([string]::IsNullOrEmpty($profilePart)) { throw 'non-local profile' }
   }
   foreach ($p in @($android, $sdk, $parent)) {
+    $script:code = 'target-redirected'
     if ($null -eq (Attr $p)) {
       if (!$create) { return }
+      $script:code = 'target-create'
       NewUserDirectory $p
     }
     Plain $p $true
+    $script:code = 'target-acl'
     UserOwnedDirectory $p
     if ($create) {
+      $script:code = 'target-pin'
       $pins.Add((NativePin $p $true))
+      $script:code = 'target-redirected'
       Plain $p $true
+      $script:code = 'target-acl'
       UserOwnedDirectory $p
     }
   }
@@ -222,10 +234,10 @@ try {
     if (!$entries.ContainsKey($expected) -or $null -eq $entries[$expected] -or
         $entries[$expected].Length -le 0) { throw 'missing command-line tools' }
   }
-  $code = 'target-unverified'
   CheckTarget $false
   if ($env:HA_MODE -eq 'preview') { [Console]::WriteLine('preview'); exit 0 }
   # Pin each existing destination ancestor before opening/creating the next.
+  $code = 'target-pin'
   PathChain $local $true
   CheckTarget $true
   $code = 'extraction-failed'
@@ -272,7 +284,12 @@ try {
 `
 
 const encodedScript = () => Buffer.from(importScript, "utf16le").toString("base64")
-const normalized = (path: string) => comparableToolPath(win32, path)
+const normalized = (path: string) => {
+  const normalizedPath = comparableToolPath(win32, path)
+  return normalizedPath === win32.parse(normalizedPath).root
+    ? normalizedPath
+    : normalizedPath.replace(/\\$/, "")
+}
 const localPath = (path: string) =>
   /^[A-Za-z]:[\\/][^:]*$/u.test(path) &&
   !/["<>|?*\p{Cc}]/u.test(path) &&
@@ -286,13 +303,44 @@ const inside = (root: string, path: string) => {
 }
 const same = (left: string, right: string) =>
   win32.relative(normalized(left), normalized(right)) === ""
+const dosAlias = /^[^\\/:. ]{1,6}~[1-9][0-9]*(?:\.[^\\/:. ]{1,3})?$/i
+
+// Resolve each spelling inside its already-verified physical parent. Windows short names may
+// legitimately differ from realpath, but junctions and redirects cannot grant containment.
+const canonicalDirectory = (
+  fs: Pick<typeof nodeFileSystem, "lstatSync" | "realpathSync">,
+  input: string,
+): string | undefined => {
+  const path = normalized(input)
+  const root = win32.parse(path).root
+  let lexical = root
+  let physical = root
+  for (const part of path.slice(root.length).split("\\").filter(Boolean)) {
+    lexical = win32.join(lexical, part)
+    const stat = fs.lstatSync(lexical)
+    if (!stat.isDirectory() || stat.isSymbolicLink()) return undefined
+    const real = normalized(fs.realpathSync(lexical))
+    if (
+      !localPath(real) ||
+      !same(win32.dirname(real), physical) ||
+      (!same(real, win32.join(physical, part)) && !dosAlias.test(part))
+    )
+      return undefined
+    physical = real
+  }
+  return physical
+}
 const envValue = (env: Env, name: string) =>
   env[name] ?? env[Object.keys(env).find((key) => key.toUpperCase() === name) ?? name]
 
 const failures: Readonly<Record<string, string>> = {
   "archive-unverified": `the selected ZIP did not match Google's pinned Windows download ${WINDOWS_ANDROID_SDK_ARCHIVE}`,
   "archive-layout": "the ZIP's contents did not match the expected Command-line Tools layout",
-  "target-unverified": "the default SDK location is redirected, shared, or not verified",
+  "target-redirected": "the default SDK path is redirected or not a plain local directory",
+  "target-containment": "the default SDK path is outside the verified Windows user profile",
+  "target-acl": "the default SDK directory owner or access permissions could not be verified",
+  "target-pin": "the default SDK directory could not be locked against replacement",
+  "target-create": "a private directory for the default SDK could not be created",
   "target-exists": "the existing cmdline-tools/latest was kept unchanged",
   "native-guard-unavailable": "Windows could not establish the native import guard",
   "extraction-failed": "the ZIP could not be safely staged",
@@ -315,12 +363,10 @@ export const importWindowsAndroidSdkArchive = Effect.fn("importWindowsAndroidSdk
     const local = envValue(env, "LOCALAPPDATA") ?? win32.join(profile, "AppData", "Local")
     if (
       !localPath(local) ||
-      same(local, profile) ||
-      !inside(profile, local) ||
       !localPath(options.sdk) ||
       !same(options.sdk, win32.join(local, "Android", "Sdk"))
     )
-      return unavailable(failures["target-unverified"]!)
+      return unavailable(failures["target-containment"]!)
     if (!localPath(options.archive) || win32.extname(options.archive).toLowerCase() !== ".zip")
       return unavailable(
         "select an absolute local path to the original Windows Command-line Tools ZIP",
@@ -334,19 +380,21 @@ export const importWindowsAndroidSdkArchive = Effect.fn("importWindowsAndroidSdk
     const executable = win32.join(psHome, "powershell.exe")
     const target = win32.join(options.sdk, "cmdline-tools", "latest")
     const verified = yield* Effect.try(() => {
+      const physicalProfile = canonicalDirectory(fs, profile)
+      const physicalLocal = canonicalDirectory(fs, local)
+      if (physicalProfile === undefined || physicalLocal === undefined)
+        return { reason: failures["target-redirected"]! }
+      if (same(physicalLocal, physicalProfile) || !inside(physicalProfile, physicalLocal))
+        return { reason: failures["target-containment"]! }
       const roots = toolPathExclusions(
         win32,
         options.cwd,
-        { includeCheckout: true, home: profile },
+        { includeCheckout: true, home: physicalProfile },
         fs,
       )
-      if (roots === undefined) return false
-      const physicalProfile = fs.realpathSync(profile)
-      const physicalLocal = fs.realpathSync(local)
-      if (same(physicalLocal, physicalProfile) || !inside(physicalProfile, physicalLocal))
-        return false
       const physicalTarget = win32.join(physicalLocal, "Android", "Sdk", "cmdline-tools", "latest")
-      return (
+      if (
+        roots !== undefined &&
         roots.every(
           (root) =>
             !inside(root, target) && !inside(root, physicalTarget) && !inside(root, executable),
@@ -355,9 +403,14 @@ export const importWindowsAndroidSdkArchive = Effect.fn("importWindowsAndroidSdk
         fs.lstatSync(executable).isFile() &&
         !fs.lstatSync(executable).isSymbolicLink()
       )
-    }).pipe(Effect.orElseSucceed(() => false))
-    if (!verified)
-      return unavailable("the local Windows SDK or native PowerShell path could not be verified")
+        return { physicalProfile, physicalLocal }
+      return { reason: "the local Windows SDK or native PowerShell path could not be verified" }
+    }).pipe(
+      Effect.orElseSucceed(() => ({
+        reason: "the local Windows SDK or native PowerShell path could not be verified",
+      })),
+    )
+    if ("reason" in verified) return unavailable(verified.reason)
     const shell = yield* Shell
     const pin = Option.getOrElse(yield* Effect.serviceOption(AndroidSdkArchivePin), () => official)
     const result = yield* shell
@@ -373,8 +426,8 @@ export const importWindowsAndroidSdkArchive = Effect.fn("importWindowsAndroidSdk
             WINDIR: normalized(system),
             PATH: system32,
             PSModulePath: win32.join(psHome, "Modules"),
-            HA_PROFILE: normalized(profile),
-            HA_LOCAL: normalized(local),
+            HA_PROFILE: verified.physicalProfile,
+            HA_LOCAL: verified.physicalLocal,
             HA_ARCHIVE: normalized(options.archive),
             HA_MODE: options.mode,
             HA_BYTES: String(pin.bytes),

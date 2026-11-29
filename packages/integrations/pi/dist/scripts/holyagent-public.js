@@ -18275,24 +18275,36 @@ function NewUserDirectory([string] $p) {
   UserOwnedDirectory $p
 }
 function CheckTarget([bool] $create) {
+  $script:code = 'target-redirected'
   PathChain $local $false
+  $profile = $env:HA_PROFILE
+  $script:code = 'target-containment'
+  if (!$local.StartsWith($profile + '\', [StringComparison]::OrdinalIgnoreCase)) { throw 'non-local profile' }
   $profilePart = $local
   while ($true) {
+    $script:code = 'target-acl'
     UserOwnedDirectory $profilePart
-    if ($profilePart -eq $env:HA_PROFILE) { break }
+    if ($profilePart -eq $profile) { break }
+    $script:code = 'target-containment'
     $profilePart = [IO.Path]::GetDirectoryName($profilePart)
     if ([string]::IsNullOrEmpty($profilePart)) { throw 'non-local profile' }
   }
   foreach ($p in @($android, $sdk, $parent)) {
+    $script:code = 'target-redirected'
     if ($null -eq (Attr $p)) {
       if (!$create) { return }
+      $script:code = 'target-create'
       NewUserDirectory $p
     }
     Plain $p $true
+    $script:code = 'target-acl'
     UserOwnedDirectory $p
     if ($create) {
+      $script:code = 'target-pin'
       $pins.Add((NativePin $p $true))
+      $script:code = 'target-redirected'
       Plain $p $true
+      $script:code = 'target-acl'
       UserOwnedDirectory $p
     }
   }
@@ -18379,10 +18391,10 @@ try {
     if (!$entries.ContainsKey($expected) -or $null -eq $entries[$expected] -or
         $entries[$expected].Length -le 0) { throw 'missing command-line tools' }
   }
-  $code = 'target-unverified'
   CheckTarget $false
   if ($env:HA_MODE -eq 'preview') { [Console]::WriteLine('preview'); exit 0 }
   # Pin each existing destination ancestor before opening/creating the next.
+  $code = 'target-pin'
   PathChain $local $true
   CheckTarget $true
   $code = 'extraction-failed'
@@ -18428,18 +18440,43 @@ try {
 }
 `;
 var encodedScript = () => Buffer.from(importScript, "utf16le").toString("base64");
-var normalized2 = (path) => comparableToolPath(win327, path);
+var normalized2 = (path) => {
+  const normalizedPath = comparableToolPath(win327, path);
+  return normalizedPath === win327.parse(normalizedPath).root ? normalizedPath : normalizedPath.replace(/\\$/, "");
+};
 var localPath = (path) => /^[A-Za-z]:[\\/][^:]*$/u.test(path) && !/["<>|?*\p{Cc}]/u.test(path) && path.slice(3).split(/[\\/]/).every((segment) => !/[. ]$/.test(segment));
 var inside = (root, path) => {
   const relative = win327.relative(normalized2(root), normalized2(path));
   return relative !== ".." && !relative.startsWith("..\\") && !win327.isAbsolute(relative);
 };
 var same2 = (left, right) => win327.relative(normalized2(left), normalized2(right)) === "";
+var dosAlias = /^[^\\/:. ]{1,6}~[1-9][0-9]*(?:\.[^\\/:. ]{1,3})?$/i;
+var canonicalDirectory = (fs, input) => {
+  const path = normalized2(input);
+  const root = win327.parse(path).root;
+  let lexical = root;
+  let physical = root;
+  for (const part of path.slice(root.length).split("\\").filter(Boolean)) {
+    lexical = win327.join(lexical, part);
+    const stat = fs.lstatSync(lexical);
+    if (!stat.isDirectory() || stat.isSymbolicLink())
+      return;
+    const real = normalized2(fs.realpathSync(lexical));
+    if (!localPath(real) || !same2(win327.dirname(real), physical) || !same2(real, win327.join(physical, part)) && !dosAlias.test(part))
+      return;
+    physical = real;
+  }
+  return physical;
+};
 var envValue = (env, name) => env[name] ?? env[Object.keys(env).find((key) => key.toUpperCase() === name) ?? name];
 var failures = {
   "archive-unverified": `the selected ZIP did not match Google's pinned Windows download ${WINDOWS_ANDROID_SDK_ARCHIVE}`,
   "archive-layout": "the ZIP's contents did not match the expected Command-line Tools layout",
-  "target-unverified": "the default SDK location is redirected, shared, or not verified",
+  "target-redirected": "the default SDK path is redirected or not a plain local directory",
+  "target-containment": "the default SDK path is outside the verified Windows user profile",
+  "target-acl": "the default SDK directory owner or access permissions could not be verified",
+  "target-pin": "the default SDK directory could not be locked against replacement",
+  "target-create": "a private directory for the default SDK could not be created",
   "target-exists": "the existing cmdline-tools/latest was kept unchanged",
   "native-guard-unavailable": "Windows could not establish the native import guard",
   "extraction-failed": "the ZIP could not be safely staged",
@@ -18453,8 +18490,8 @@ var importWindowsAndroidSdkArchive = fn2("importWindowsAndroidSdkArchive")(funct
   if (profile === undefined || !localPath(profile) || same2(profile, win327.parse(profile).root))
     return unavailable("the current Windows user profile could not be verified");
   const local = envValue(env, "LOCALAPPDATA") ?? win327.join(profile, "AppData", "Local");
-  if (!localPath(local) || same2(local, profile) || !inside(profile, local) || !localPath(options.sdk) || !same2(options.sdk, win327.join(local, "Android", "Sdk")))
-    return unavailable(failures["target-unverified"]);
+  if (!localPath(local) || !localPath(options.sdk) || !same2(options.sdk, win327.join(local, "Android", "Sdk")))
+    return unavailable(failures["target-containment"]);
   if (!localPath(options.archive) || win327.extname(options.archive).toLowerCase() !== ".zip")
     return unavailable("select an absolute local path to the original Windows Command-line Tools ZIP");
   const fs = yield* fileSystem;
@@ -18466,18 +18503,22 @@ var importWindowsAndroidSdkArchive = fn2("importWindowsAndroidSdkArchive")(funct
   const executable = win327.join(psHome, "powershell.exe");
   const target = win327.join(options.sdk, "cmdline-tools", "latest");
   const verified = yield* try_2(() => {
-    const roots = toolPathExclusions(win327, options.cwd, { includeCheckout: true, home: profile }, fs);
-    if (roots === undefined)
-      return false;
-    const physicalProfile = fs.realpathSync(profile);
-    const physicalLocal = fs.realpathSync(local);
+    const physicalProfile = canonicalDirectory(fs, profile);
+    const physicalLocal = canonicalDirectory(fs, local);
+    if (physicalProfile === undefined || physicalLocal === undefined)
+      return { reason: failures["target-redirected"] };
     if (same2(physicalLocal, physicalProfile) || !inside(physicalProfile, physicalLocal))
-      return false;
+      return { reason: failures["target-containment"] };
+    const roots = toolPathExclusions(win327, options.cwd, { includeCheckout: true, home: physicalProfile }, fs);
     const physicalTarget = win327.join(physicalLocal, "Android", "Sdk", "cmdline-tools", "latest");
-    return roots.every((root) => !inside(root, target) && !inside(root, physicalTarget) && !inside(root, executable)) && same2(fs.realpathSync(executable), executable) && fs.lstatSync(executable).isFile() && !fs.lstatSync(executable).isSymbolicLink();
-  }).pipe(orElseSucceed2(() => false));
-  if (!verified)
-    return unavailable("the local Windows SDK or native PowerShell path could not be verified");
+    if (roots !== undefined && roots.every((root) => !inside(root, target) && !inside(root, physicalTarget) && !inside(root, executable)) && same2(fs.realpathSync(executable), executable) && fs.lstatSync(executable).isFile() && !fs.lstatSync(executable).isSymbolicLink())
+      return { physicalProfile, physicalLocal };
+    return { reason: "the local Windows SDK or native PowerShell path could not be verified" };
+  }).pipe(orElseSucceed2(() => ({
+    reason: "the local Windows SDK or native PowerShell path could not be verified"
+  })));
+  if ("reason" in verified)
+    return unavailable(verified.reason);
   const shell = yield* Shell;
   const pin = getOrElse(yield* serviceOption2(AndroidSdkArchivePin), () => official);
   const result = yield* shell.run(executable, ["-NoLogo", "-NoProfile", "-NonInteractive", "-EncodedCommand", encodedScript()], {
@@ -18489,8 +18530,8 @@ var importWindowsAndroidSdkArchive = fn2("importWindowsAndroidSdkArchive")(funct
       WINDIR: normalized2(system),
       PATH: system32,
       PSModulePath: win327.join(psHome, "Modules"),
-      HA_PROFILE: normalized2(profile),
-      HA_LOCAL: normalized2(local),
+      HA_PROFILE: verified.physicalProfile,
+      HA_LOCAL: verified.physicalLocal,
       HA_ARCHIVE: normalized2(options.archive),
       HA_MODE: options.mode,
       HA_BYTES: String(pin.bytes),
@@ -20114,6 +20155,7 @@ var schemas4 = {
     worktrees: optionalKey2(Boolean3),
     deviceAccess: optionalKey2(Boolean3),
     devicePreparation: optionalKey2(Literals(["preview", "inspect", "apply"])),
+    androidSdkArchive: optionalKey2(String5),
     desktopBrowseHandoff: optionalKey2(Boolean3),
     capabilities: optionalKey2(Choices),
     form: optionalKey2(Form)
