@@ -33490,11 +33490,13 @@ var reviewOf = (preview, choices, capabilities = [], publicDeviceSetup) => {
     capabilities,
     choices: [
       ...pi === undefined ? [] : [lineOf({ ...pi, name: "Pi provider" })],
-      ...publicDeviceSetup === true ? [{
-        mark: choices.deviceAccess ? "~" : "-",
-        name: "T3 Device Simulator",
-        detail: choices.deviceAccess ? "check prerequisites and install permitted missing SDK packages; enable settings only if simulator readiness is verified" : "not selected; keep current simulator settings and do not download"
-      }] : publicDeviceSetup === false || preview.device === undefined ? [] : [
+      ...publicDeviceSetup === true ? [
+        {
+          mark: choices.deviceAccess ? "~" : "-",
+          name: "T3 Device Simulator",
+          detail: choices.deviceAccess ? "check prerequisites and install permitted missing SDK packages; enable settings only if simulator readiness is verified" : "not selected; keep current simulator settings and do not download"
+        }
+      ] : publicDeviceSetup === false || preview.device === undefined ? [] : [
         choiceLine("T3 Device Simulator", choices.deviceAccess ? unit("deviceAccess") : undefined)
       ],
       ...preview.worktreesAllowed ? [
@@ -33943,7 +33945,14 @@ var runInteractive = fn2("runInteractive")(function* (options) {
   }).pipe(flatMap2(decodeOutcome), flatMap2((outcome) => gen2(function* () {
     if (outcome._tag === "Applied") {
       const applied = outcome.applied;
-      const finishedBrowse = applied.ok && stagedBrowse !== undefined ? yield* options.notify(plain(stagedBrowse.targets !== undefined && stagedBrowse.next === "pair" ? "OpenCode Browse: verifying the pinned CLI, then offering one code for the first eligible reviewed profile." : stagedBrowse.next === "pair" ? `OpenCode Browse: verifying the pinned CLI, then pairing ${stagedBrowse.target ?? "your browser"}.` : "OpenCode Browse: verifying the pinned CLI.")).pipe(andThen2(configureBrowse(options.env, stagedBrowse, options.browse?.pair ?? ((command, args, processOptions) => checkLocalBrowseRelay(processOptions.env, browseRelaySafe).pipe(andThen2(liveBrowseDesktop.pair(command, args, processOptions)))), options.notify))) : { ok: true, lines: [] };
+      const finishedBrowse = applied.ok && stagedBrowse !== undefined ? yield* options.notify(plain(stagedBrowse.targets !== undefined && stagedBrowse.next === "pair" ? "OpenCode Browse: verifying the pinned CLI, then offering one code for the first eligible reviewed profile." : stagedBrowse.next === "pair" ? `OpenCode Browse: verifying the pinned CLI, then pairing ${stagedBrowse.target ?? "your browser"}.` : "OpenCode Browse: verifying the pinned CLI.")).pipe(andThen2(configureBrowse(options.env, stagedBrowse, options.browse?.pair ?? ((command, args, processOptions) => gen2(function* () {
+        yield* checkLocalBrowseRelay(processOptions.env, browseRelaySafe);
+        if ((yield* readBrowsePairing(processOptions.env)).state !== "unpaired")
+          return yield* new SetupFailure({
+            message: "stored pairings changed during the local relay check; no code was requested"
+          });
+        return yield* liveBrowseDesktop.pair(command, args, processOptions);
+      })), options.notify))) : { ok: true, lines: [] };
       const finishedHandoff = applied.ok && codexHandoff !== undefined && stagedHandoff !== undefined ? yield* openCodexBrowserHandoff(options.env, codexHandoff, stagedHandoff.id, desktopOptions) : { ok: true, lines: [] };
       return {
         kind: options.t3Workflow === true ? "applied" : "done",

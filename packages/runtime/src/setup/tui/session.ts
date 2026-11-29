@@ -31,7 +31,7 @@ import {
   configureBrowse,
   planBrowse,
 } from "../browse-setup.ts"
-import { BROWSE_EXTENSION_STORE } from "../browse.ts"
+import { BROWSE_EXTENSION_STORE, readBrowsePairing } from "../browse.ts"
 import { readBrowserPreference, writeBrowserPreference } from "../browser-preferences.ts"
 import {
   type CodexBrowserChoice,
@@ -1104,9 +1104,17 @@ export const runInteractive = Effect.fn("runInteractive")(function* (options: In
                         stagedBrowse,
                         options.browse?.pair ??
                           ((command, args, processOptions) =>
-                            checkLocalBrowseRelay(processOptions.env, browseRelaySafe).pipe(
-                              Effect.andThen(liveBrowseDesktop.pair(command, args, processOptions)),
-                            )),
+                            Effect.gen(function* () {
+                              yield* checkLocalBrowseRelay(processOptions.env, browseRelaySafe)
+                              if (
+                                (yield* readBrowsePairing(processOptions.env)).state !== "unpaired"
+                              )
+                                return yield* new SetupFailure({
+                                  message:
+                                    "stored pairings changed during the local relay check; no code was requested",
+                                })
+                              return yield* liveBrowseDesktop.pair(command, args, processOptions)
+                            })),
                         options.notify,
                       ),
                     ),
