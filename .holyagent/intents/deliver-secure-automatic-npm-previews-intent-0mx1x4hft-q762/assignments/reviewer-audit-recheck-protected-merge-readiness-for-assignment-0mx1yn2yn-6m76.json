@@ -1,0 +1,38 @@
+{
+  "id": "assignment-0mx1yn2yn-6m76",
+  "intentId": "intent-0mx1x4hft-q762",
+  "intentRevision": 1,
+  "roleTask": "Reviewer.audit",
+  "slug": "recheck-protected-merge-readiness-for",
+  "objective": "Recheck protected merge readiness for exact preview head and base",
+  "state": "Ready",
+  "scope": [
+    "PR #188 to dev only. Review GitHub validation and protected-merge gates, not npm activation."
+  ],
+  "constraints": [
+    "Owner: root tracks official checks and authority. Independent scoped source review complete for 05cf697; review any material new head before integration. Protected merge requires separately confirmed authorization."
+  ],
+  "criteria": [
+    {
+      "text": "Confirm the latest full successful official Actions run and attempt for the exact current PR 188 head and protected dev base, including all required checks and exact receipt.",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "Confirm head and protected base did not move, no conflict or material review remains, and authority explicitly covers this protected merge. Perform no preview enablement, registry writes or main integration.",
+      "blocking": true,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [
+    "https://github.com/davidbasilefilho/holyagent/pull/188",
+    "https://github.com/davidbasilefilho/holyagent/actions/runs/46275090084/job/141384504801"
+  ],
+  "ownershipPaths": [],
+  "dependencies": [
+    "assignment-0mx1x5rr9-eaph"
+  ],
+  "independentFrom": [],
+  "followUpOf": "assignment-0mx1x5rr9-eaph",
+  "createdAt": "2026-11-29T14:54:37.247Z"
+}
