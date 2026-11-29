@@ -1,0 +1,15 @@
+{
+  "id": "intent-0mx2ck4qm-4257",
+  "slug": "prepare-a-fresh-user-scope-android-sdk",
+  "objective": "Prepare a fresh user-scope Android SDK when T3 simulator is explicitly selected",
+  "requirements": [
+    "Separate follow-up to PR #193. Its current T3 setup can use a verified installed SDK but returns before package tooling discovery when the authoritative SDK path is absent. Do not conflate component installation with initial SDK preparation or block the browser correction.",
+    "Use an official, reproducibly verified per-user tool. Disclose downloads and obtain explicit consent. Respect existing SDK env and repository settings. No machine changes, UAC, PATH rewrite by default, automatic acceptance of licenses, remote/CI/headless writes or testing on a personal host.",
+    "Evidence (2026-11-29): Google documents a no-elevation user installer and direct Android CLI for Windows. The local install.cmd writes HKCU Environment Path, so prefer the direct portable x64 EXE in verified user storage. The pinned Google 1.1.16919734 binary matched WinGet manifest SHA-256 A236AA879F63EE7F2E4267047B2FCDC2FA09CD56024803E3844DF67FF1789636 in scratch; no execution. The CLI documents --sdk for a chosen directory and sdk install for platform-tools and emulator, but its reference does not establish first-run unlicensed terminal behavior. The legacy Windows command-line SDK zip itself is presented behind the Android SDK agreement.",
+    "Sources: https://developer.android.com/tools/agents/android-cli/download#windows ; https://developer.android.com/tools/agents/android-cli/commands/sdk_install ; https://developer.android.com/studio#command-tools ; https://developer.android.com/tools/sdkmanager#licenses ; https://github.com/microsoft/winget-pkgs/blob/master/manifests/g/Google/AndroidCLI/1.1.16919734/Google.AndroidCLI.installer.yaml .",
+    "Next gate: a disposable native Windows x64 user profile with no SDK or accepted licenses. Prove verified portable installation without PATH writes/elevation, official interactive consent or an explicit pending handoff, refusal and cancellation with no acceptance records, resume after the user accepts, correct explicit SDK ownership, bounded retry/cleanup, no changes to pre-existing toolchains, and AVD/acceleration readiness separately. No bootstrap behavior or live host result is shipped or implied by #193."
+  ],
+  "revision": 1,
+  "state": "Open",
+  "createdAt": "2026-11-29T21:24:14.206Z"
+}
