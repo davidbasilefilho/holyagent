@@ -1,0 +1,34 @@
+{
+  "id": "assignment-0mx1xs8x3-4hu1",
+  "intentId": "intent-0mx1xs853-cad7",
+  "intentRevision": 1,
+  "roleTask": "Worker.implementation",
+  "slug": "implement-reproducible-private-cloud",
+  "objective": "Implement reproducible private Cloud snapshot preparation and local verification",
+  "state": "Ready",
+  "scope": [],
+  "constraints": [
+    "Owner: root. No task launch, account or environment writes. Preserve unrelated files and credentials."
+  ],
+  "criteria": [
+    {
+      "text": "Exact existing archive is reused without changes, unsafe or unequal targets are preserved and refused",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The packaged CLI is tested and local receipt is explicitly not native activation",
+      "blocking": true,
+      "dimension": "tests"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "packages/runtime/src/setup/codex/cloud.ts",
+    "packages/runtime/src/cli/codex-cloud.ts",
+    "docs/install/codex-cloud.md"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-11-29T14:30:38.631Z"
+}
