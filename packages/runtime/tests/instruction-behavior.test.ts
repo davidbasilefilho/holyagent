@@ -57,9 +57,13 @@ test("comparison and steering guidance reaches each root and the standalone Code
     const guidance = sections[1]?.split(/^## /m)[0] ?? ""
     expect(guidance, surface).toMatch(/question.*assertion/i)
     expect(guidance, surface).toMatch(/participant.*organizer/i)
-    expect(guidance, surface).toMatch(/comparison.*does not authorize/i)
-    expect(guidance, surface).toMatch(/evidence.*per option/i)
-    expect(guidance, surface).toMatch(/this turn/i)
+    const comparison =
+      guidance.split("\n").find((line) => /comparison.*does not authorize/i.test(line)) ?? ""
+    expect(comparison, surface).toMatch(/evidence.*per option/i)
+    expect(comparison, surface).toMatch(/this turn/i)
+    expect(comparison, surface).toMatch(/(?:cannot|could not) (?:be verified|verify).*why/i)
+    expect(comparison, surface).toMatch(/(?:status|state) (?:report|recap).*promise/i)
+    expect(comparison, surface).toMatch(/leave the (?:state|settings)|state unchanged|no changes/i)
     expect(guidance, surface).toMatch(/missing.*keep.*current state/i)
     expect(guidance, surface).toMatch(/condition.*exception/i)
     expect(guidance, surface).toMatch(/each.*before changing/i)
