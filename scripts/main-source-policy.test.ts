@@ -47,24 +47,29 @@ test.skipIf(process.platform !== "linux")(
     const directory = await mkdtemp(join(tmpdir(), "holyagent-main-source-"))
     try {
       const path = join(directory, "event.json")
-      const pr = (head: unknown, baseRef = "main") => ({
+      const pr = (head: unknown, baseRef = "main", number = 1) => ({
         repository: { full_name: repository },
         pull_request: {
+          number,
           state: "open",
           head,
           base: { ref: baseRef, repo: { full_name: repository } },
         },
       })
-      const correct = { ref: "dev", repo: { full_name: repository } }
+      const correct = { ref: "dev", repo: { full_name: repository }, sha: "a".repeat(40) }
       const cases = [
         { name: "protected source", payload: pr(correct), code: 0 },
         {
-          name: "fork named dev",
-          payload: pr({ ...correct, repo: { full_name: "fork/holyagent" } }),
+          name: "fork named dev at the allowed SHA",
+          payload: pr({ ...correct, repo: { full_name: "fork/holyagent" } }, "main", 2),
           code: 1,
         },
         { name: "missing source", payload: pr({ ...correct, repo: null }), code: 1 },
-        { name: "work branch", payload: pr({ ...correct, ref: "work/update" }), code: 1 },
+        {
+          name: "work branch at the allowed SHA",
+          payload: pr({ ...correct, ref: "work/update" }, "main", 3),
+          code: 1,
+        },
         { name: "wrong ref case", payload: pr({ ...correct, ref: "DEV" }), code: 1 },
         { name: "wrong target", payload: pr(correct, "dev"), code: 1 },
         { name: "no PR", payload: {}, code: 1 },
