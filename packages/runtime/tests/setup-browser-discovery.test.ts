@@ -542,50 +542,55 @@ test.skipIf(
   process.platform !== "linux" ||
     Bun.which("xdg-settings") === null ||
     Bun.which("xdg-mime") === null,
-)("native XDG tools read an isolated protocol default without launching it", async () => {
-  const data = join(home, "data")
-  const config = join(home, "config")
-  const exe = join(home, "helium")
-  const marker = join(home, "launched")
-  const env = {
-    HOME: home,
-    PATH: "/usr/bin:/bin",
-    DISPLAY: ":91",
-    XDG_CURRENT_DESKTOP: "X-Generic",
-    XDG_CONFIG_HOME: config,
-    XDG_CONFIG_DIRS: config,
-    XDG_DATA_HOME: data,
-    XDG_DATA_DIRS: data,
-  }
-  await mkdir(config)
-  await mkdir(join(data, "applications"), { recursive: true })
-  await writeFile(exe, `#!/bin/sh\ntouch "${marker}"\n`, { mode: 0o700 })
-  await writeFile(
-    join(data, "applications", "fixture-helium.desktop"),
-    `[Desktop Entry]\nType=Application\nName=Helium\nExec="${exe}" %U\nMimeType=x-scheme-handler/http;x-scheme-handler/https;\n`,
-  )
-  await writeFile(
-    join(config, "mimeapps.list"),
-    "[Default Applications]\nx-scheme-handler/http=fixture-helium.desktop;\nx-scheme-handler/https=fixture-helium.desktop;\n",
-  )
-  expect(
-    await Effect.runPromise(
-      systemDefaultBrowser(
-        env,
-        home,
-        [
-          {
-            id: "helium",
-            name: "Helium",
-            family: "chromium",
-            browseCompatibility: "supported",
-            source: "known-path",
-            executable: exe,
-          },
-        ],
-        "linux",
-      ).pipe(Effect.provide(Shell.live(env))),
-    ),
-  ).toBe("helium")
-  expect(await Bun.file(marker).exists()).toBe(false)
-})
+)(
+  "native XDG prefers Omarchy's Helium handlers to the BROWSER wrapper without launch",
+  async () => {
+    const data = join(home, "data")
+    const config = join(home, "config")
+    const exe = join(home, "helium")
+    const marker = join(home, "launched")
+    const env = {
+      HOME: home,
+      PATH: `${home}:/usr/bin:/bin`,
+      BROWSER: "omarchy-launch-browser",
+      DISPLAY: ":91",
+      XDG_CURRENT_DESKTOP: "X-Generic",
+      XDG_CONFIG_HOME: config,
+      XDG_CONFIG_DIRS: config,
+      XDG_DATA_HOME: data,
+      XDG_DATA_DIRS: data,
+    }
+    await mkdir(config)
+    await mkdir(join(data, "applications"), { recursive: true })
+    await writeFile(exe, `#!/bin/sh\ntouch "${marker}"\n`, { mode: 0o700 })
+    await writeFile(join(home, env.BROWSER), `#!/bin/sh\ntouch "${marker}"\n`, { mode: 0o700 })
+    await writeFile(
+      join(data, "applications", "helium.desktop"),
+      `[Desktop Entry]\nType=Application\nName=Helium\nExec="${exe}" %U\nMimeType=x-scheme-handler/http;x-scheme-handler/https;\n`,
+    )
+    await writeFile(
+      join(config, "mimeapps.list"),
+      "[Default Applications]\nx-scheme-handler/http=helium.desktop;\nx-scheme-handler/https=helium.desktop;\n",
+    )
+    expect(
+      await Effect.runPromise(
+        systemDefaultBrowser(
+          env,
+          home,
+          [
+            {
+              id: "helium",
+              name: "Helium",
+              family: "chromium",
+              browseCompatibility: "supported",
+              source: "known-path",
+              executable: exe,
+            },
+          ],
+          "linux",
+        ).pipe(Effect.provide(Shell.live(env))),
+      ),
+    ).toBe("helium")
+    expect(await Bun.file(marker).exists()).toBe(false)
+  },
+)
