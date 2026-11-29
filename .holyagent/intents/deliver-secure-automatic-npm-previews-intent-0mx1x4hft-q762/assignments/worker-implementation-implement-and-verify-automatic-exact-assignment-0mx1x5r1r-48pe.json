@@ -1,0 +1,37 @@
+{
+  "id": "assignment-0mx1x5r1r-48pe",
+  "intentId": "intent-0mx1x4hft-q762",
+  "intentRevision": 1,
+  "roleTask": "Worker.implementation",
+  "slug": "implement-and-verify-automatic-exact",
+  "objective": "Implement and verify automatic exact-attempt npm preview eligibility",
+  "state": "Ready",
+  "scope": [
+    "Trusted workflow, read-only evidence collector, deterministic publisher and tests for work PR to dev"
+  ],
+  "constraints": [
+    "Owners: root owns workflow and tests; implementation specialist owns scripts. No publisher enable, OIDC config, registry mutation or stable promotion."
+  ],
+  "criteria": [
+    {
+      "text": "Exact current official CI and event receipt are verified without human review and fail closed on identity or evidence drift",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "No execution of candidate code with publication authority and no dev or latest tag changes",
+      "blocking": true,
+      "dimension": "regressions"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    ".github/workflows/validation.yml",
+    ".github/workflows/npm-preview.yml",
+    "scripts/npm-preview.ts",
+    "docs/npm-publishing.md"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-11-29T14:13:09.040Z"
+}
