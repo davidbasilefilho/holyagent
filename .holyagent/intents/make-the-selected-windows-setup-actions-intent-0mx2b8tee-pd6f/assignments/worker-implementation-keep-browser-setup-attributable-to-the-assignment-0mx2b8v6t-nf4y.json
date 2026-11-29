@@ -1,0 +1,31 @@
+{
+  "id": "assignment-0mx2b8v6t-nf4y",
+  "intentId": "intent-0mx2b8tee-pd6f",
+  "intentRevision": 1,
+  "roleTask": "Worker.implementation",
+  "slug": "keep-browser-setup-attributable-to-the",
+  "objective": "Keep browser setup attributable to the selected local profile",
+  "state": "Ready",
+  "scope": [
+    "Safe local Browse pairing and the explicitly selected official ChatGPT store handoff."
+  ],
+  "constraints": [
+    "Never disclose secrets or automate browser consent or code redemption. Do not infer local identity from stored Browse Chrome labels."
+  ],
+  "criteria": [
+    {
+      "text": "Exercise Windows Helium selection, missing extension, prior pairing, positive pair path, canceled or unavailable handoff and no false success.",
+      "blocking": true,
+      "dimension": "tests"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "packages/runtime/src/setup/browse-setup.ts",
+    "packages/runtime/src/setup/browse-handoff.ts",
+    "packages/runtime/src/setup/codex-browser-handoff.ts"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-11-29T20:47:28.997Z"
+}
