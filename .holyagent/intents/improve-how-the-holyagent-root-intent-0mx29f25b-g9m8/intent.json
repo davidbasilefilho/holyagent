@@ -1,0 +1,14 @@
+{
+  "id": "intent-0mx29f25b-g9m8",
+  "slug": "improve-how-the-holyagent-root",
+  "objective": "Improve how the HolyAgent root understands and answers requests",
+  "requirements": [
+    "Use protected dev 13a6111a and build on #186 without weakening comparison, item-by-item conditions, scoped stops or prior authorization.",
+    "Handle direct and mid-work questions, distinguish polite action requests from mention or verification, keep separate authorization, and report observed results and material verification limits plainly.",
+    "Use only synthetic cases and compare the same baseline and candidate checks. Never claim prompt delivery measures model behavior. No model, native environment or account changes, releases, main or other projects.",
+    "Status (2026-11-29): active on a separate PR branch. Independent baseline audit has identified ambiguities in named actions, direct follow-up responses and evidence limits."
+  ],
+  "revision": 1,
+  "state": "Open",
+  "createdAt": "2026-11-29T19:56:18.719Z"
+}
