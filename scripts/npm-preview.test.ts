@@ -1,4 +1,7 @@
 import { describe, expect, test } from "bun:test"
+import { mkdtemp, rm } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 
 import { Effect } from "effect"
 
@@ -172,6 +175,57 @@ describe("controlled exact-Git preview packaging", () => {
       entries.slice(0, -1),
     ])
       expect(() => previewTree(content)).toThrow()
+  })
+
+  test("changes to the workflow or its tool configuration cannot qualify for a preview", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "holyagent-preview-controls-"))
+    const git = (...args: string[]) => {
+      const result = Bun.spawnSync(
+        [
+          "git",
+          "-C",
+          directory,
+          "-c",
+          "user.name=Fixture",
+          "-c",
+          "user.email=fixture@example.invalid",
+          "-c",
+          "commit.gpgsign=false",
+          ...args,
+        ],
+        { stderr: "pipe", stdout: "pipe" },
+      )
+      expect(result.exitCode, result.stderr.toString()).toBe(0)
+      return result.stdout.toString().trim()
+    }
+    try {
+      git("init", "--quiet", "--template=")
+      git("commit", "--quiet", "--allow-empty", "-m", "test: base")
+      const base = git("rev-parse", "HEAD")
+      for (const path of [
+        ".github/workflows/validation.yml",
+        ".mise.toml",
+        "mise.local.toml",
+        ".config/mise/conf.d/ci.toml",
+        ".tool-versions",
+        "packages/runtime/scripts/codex-repository-skills.ts",
+      ]) {
+        await Bun.write(join(directory, path), "# Fixture control change\n", { createPath: true })
+        git("add", "--", path)
+        git("commit", "--quiet", "-m", "test: modified control")
+        const sha = git("rev-parse", "HEAD")
+        expect(await Effect.runPromise(comparePreviewControls(directory, base, sha)), path).toEqual(
+          {
+            source: base,
+            sha,
+            unchanged: false,
+          },
+        )
+        git("checkout", "--quiet", "--detach", base)
+      }
+    } finally {
+      await rm(directory, { recursive: true, force: true })
+    }
   })
   test("packs readable, deterministic exact Git tree files and does not use the working tree", async () => {
     const git = Bun.spawnSync(["git", "show", "-s", "--format=%H%n%cI", "HEAD"])

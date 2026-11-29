@@ -54,7 +54,14 @@ const controls = [
   ".npmrc",
   "bunfig.toml",
   ".bunfig.toml",
-  "mise.toml",
+  // Include automatically discovered project configuration, not just the checked-in default.
+  ":(glob)mise*.toml",
+  ":(glob).mise*.toml",
+  "mise",
+  ".mise",
+  ".config/mise",
+  ":(glob).config/mise*.toml",
+  ".tool-versions",
   "hk.pkl",
   "tsconfig.json",
   ".oxfmtrc.json",
@@ -64,6 +71,7 @@ const controls = [
   "package.json",
   ":(glob)**/package.json",
   ":(glob)packages/integrations/**/build.ts",
+  "packages/runtime/scripts/codex-repository-skills.ts",
 ]
 
 /** Reject a candidate's own CI, package, dependency, build or release-control changes. */
