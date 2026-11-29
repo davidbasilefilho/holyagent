@@ -1,0 +1,34 @@
+{
+  "id": "assignment-0mx1wumez-pyes",
+  "intentId": "intent-0mwurg38t-q82f",
+  "intentRevision": 2,
+  "roleTask": "Reviewer.audit",
+  "slug": "review-the-comparison-and-stable-source",
+  "objective": "Review the comparison and stable-source work PRs at their exact heads",
+  "state": "Running",
+  "scope": [
+    "Source and scope review only; live behavior, CI, trusted GitHub enforcement and stable release remain separate gates."
+  ],
+  "constraints": [
+    "Owner: independent reviewer. No runtime launch, state or release writes."
+  ],
+  "criteria": [
+    {
+      "text": "Review both exact heads and document material issues or a scoped result",
+      "blocking": true,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [
+    "Exact-head review evidence"
+  ],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "haiku",
+    "effort": "high",
+    "startedAt": "2026-11-29T14:04:29.820Z"
+  },
+  "createdAt": "2026-11-29T14:04:29.820Z"
+}
