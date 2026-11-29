@@ -11,15 +11,16 @@ import { ROUTES } from "../../../core/src/domain/route.ts"
 import {
   CODEX_MARKETPLACE,
   CODEX_PLUGIN,
+  CODEX_STARTUP_GUIDANCE,
   codexMarketplaceFiles,
   codexRoleFiles,
 } from "../src/assets.ts"
 import { CODEX_STARTUP_MARKETPLACE, codexStartupConfig, stageCodexStartup } from "../src/startup.ts"
 
-test("the local marketplace contains both native skills in the release-versioned plugin", async () => {
+test("the local marketplace ships the existing guidance as native skills, not startup rules", async () => {
   const files = new Map(codexMarketplaceFiles().map(({ path, content }) => [path, content]))
   const plugin = "plugins/holyagent"
-  expect(files.size).toBe(4)
+  expect(files.size).toBe(5)
   expect(JSON.parse(files.get(".agents/plugins/marketplace.json") ?? "")).toMatchObject({
     name: CODEX_MARKETPLACE,
     plugins: [{ name: "holyagent", source: { source: "local", path: `./${plugin}` } }],
@@ -39,6 +40,12 @@ test("the local marketplace contains both native skills in the release-versioned
       "packages/runtime/src/instructions/gpt-6.2/skills/hillclimb-iteration/SKILL.md",
     ).text(),
   )
+  expect(files.get(`${plugin}/skills/instruction-writing/SKILL.md`)).toBe(
+    await Bun.file(
+      "packages/runtime/src/instructions/gpt-6.2/skills/instruction-writing/SKILL.md",
+    ).text(),
+  )
+  expect(CODEX_STARTUP_GUIDANCE).not.toContain("Use `AGENTS.md` as the canonical file")
 })
 
 test("the native role files project the shared catalog and preserve host settings", () => {
@@ -167,6 +174,8 @@ test.skipIf(codex === undefined)(
       )
       expect(prompt).toContain("holyagent:holyagent-workflow")
       expect(prompt).toContain("holyagent:hillclimb-iteration")
+      expect(prompt).toContain("holyagent:instruction-writing")
+      expect(prompt).not.toContain("Use `AGENTS.md` as the canonical file")
       expect(prompt).not.toContain("spawn_agent")
       const features = await run("features", "list")
       expect(features).toMatch(/^default_mode_request_user_input[ \t]+[^\r\n]+[ \t]+true$/m)

@@ -7,11 +7,36 @@ export type PackageRunner = "bunx" | "npm" | "mise" | "unknown"
 
 const portable = (value: string) => value.replaceAll("\\", "/").replace(/\/+$/, "")
 
+const bunxRootPattern =
+  /(?:^|\/)(?:bunx-\d+-holyagent|\.bunx-\d+\/holyagent)(?:@([^/]+))?\/node_modules\/holyagent$/i
+
 /** Bunx places its resolved package in a temporary directory named after the package request. */
-export const isBunxPackageRoot = (root: string): boolean =>
-  /(?:^|\/)(?:bunx-\d+-holyagent|\.bunx-\d+\/holyagent)(?:@[^/]+)?\/node_modules\/holyagent$/i.test(
-    portable(root),
+export const isBunxPackageRoot = (root: string): boolean => bunxRootPattern.test(portable(root))
+
+/**
+ * Reads an unambiguous channel from the live Bunx request, not the manifest of the artifact. Bunx
+ * has no public selector argument in the child. Its npm exec environment corroborates the request
+ * directory. Unknown cache forms, suffix collisions and disagreeing aliases stay pinned.
+ */
+export const bunxReleaseChannel = (
+  env: Env,
+  roots: ReadonlyArray<string>,
+): "dev" | "latest" | undefined => {
+  if (
+    env.npm_command !== "exec" ||
+    !/(?:^|\/)bunx?(?:\.exe)?$/i.test(portable(env.npm_execpath ?? ""))
   )
+    return undefined
+  const requests = roots.flatMap((root) => {
+    const match = bunxRootPattern.exec(portable(root))
+    return match === null ? [] : [match[1]]
+  })
+  const [selector] = requests
+  return (selector === "dev" || selector === "latest") &&
+    requests.every((request) => request === selector)
+    ? selector
+    : undefined
+}
 
 /** Npm exec runs a package from its transient npx cache. */
 export const isNpmExecPackageRoot = (root: string): boolean =>

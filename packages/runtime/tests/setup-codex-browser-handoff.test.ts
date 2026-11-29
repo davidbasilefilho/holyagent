@@ -1,18 +1,23 @@
 import { describe, expect, test } from "bun:test"
 import { existsSync } from "node:fs"
-import { readFile, writeFile } from "node:fs/promises"
-import { join } from "node:path"
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises"
+import { join, win32 } from "node:path"
 
-import { Effect } from "effect"
+import { Effect, Layer } from "effect"
 
+import { FileSystem, nodeFileSystem } from "../../core/src/ports/filesystem.ts"
 import {
-  CODEX_BROWSER_GUIDE,
+  CODEX_CHROME_STORE,
+  CODEX_EDGE_STORE,
   type CodexBrowserHandoffOptions,
+  type CodexBrowserOpen,
   detectCodexBrowserHandoff,
   openCodexBrowserHandoff,
 } from "../src/setup/codex-browser-handoff.ts"
 import type { Env } from "../src/setup/environment.ts"
-import { shellLive } from "../src/setup/shell.ts"
+import { SetupFailure } from "../src/setup/errors.ts"
+import type { Shell } from "../src/setup/shell.ts"
+import { renderSetupResult, saveSetupResult } from "../src/setup/tui/result-file.ts"
 import { fakeShell, scratch } from "./setup-fixture.ts"
 
 const linux = { platform: "linux", cwd: "/fixture/project" } as const
@@ -39,6 +44,16 @@ const linuxDesktop = () =>
       line.startsWith("/usr/bin/dpkg-query ") ? { stdout: "installed 26.1109.1905-1" } : undefined,
   })
 
+const simulatedBrowser = (fail = false) => {
+  const calls: Array<{ command: string; args: ReadonlyArray<string>; cwd: string }> = []
+  const open: CodexBrowserOpen = (command, args, { cwd }) =>
+    Effect.suspend(() => {
+      calls.push({ command, args, cwd })
+      return fail ? Effect.fail(new SetupFailure({ message: "synthetic failure" })) : Effect.void
+    })
+  return { open, calls }
+}
+
 const detect = (
   shell: ReturnType<typeof fakeShell>,
   browsers: Parameters<typeof detectCodexBrowserHandoff>[1] = [chrome],
@@ -50,7 +65,7 @@ const detect = (
   )
 
 describe("official Codex desktop browser extension handoff", () => {
-  test("Linux opens the official guide in a detected Chromium without confirming extension availability", async () => {
+  test("Linux offers the official install pages without confirming extension availability", async () => {
     const shell = linuxDesktop()
     const result = await detect(shell, [
       edge,
@@ -62,11 +77,10 @@ describe("official Codex desktop browser extension handoff", () => {
       status: "candidate",
       desktop: { platform: "linux", name: "ChatGPT desktop app", version: "26.1109.1905-1" },
       browsers: [
-        { id: "edge", executable: edge.executable },
-        { id: "chromium", executable: "/usr/bin/chromium" },
-        { id: "chrome", executable: chrome.executable },
+        { id: "edge", executable: edge.executable, store: CODEX_EDGE_STORE },
+        { id: "chromium", executable: "/usr/bin/chromium", store: CODEX_CHROME_STORE },
+        { id: "chrome", executable: chrome.executable, store: CODEX_CHROME_STORE },
       ],
-      url: "https://learn.chatgpt.com/docs/chrome-extension",
       detail: expect.stringContaining("workspace settings"),
     })
     if (result.status !== "candidate") throw new Error("desktop with Chrome should be a candidate")
@@ -74,7 +88,7 @@ describe("official Codex desktop browser extension handoff", () => {
     for (const step of [
       "Settings > Computer Use",
       "plugin",
-      "Install",
+      "Add the official ChatGPT extension",
       "Manage",
       "@-mention",
       "profile",
@@ -96,7 +110,7 @@ describe("official Codex desktop browser extension handoff", () => {
     })
   })
 
-  test("Windows Helium and another Chromium derivative open the guide using their exact targets", async () => {
+  test("Windows opens Helium and Edge in their own executables and official stores", async () => {
     const shell = fakeShell({
       commands: [],
       respond: (line) =>
@@ -142,19 +156,260 @@ describe("official Codex desktop browser extension handoff", () => {
     })
     expect(JSON.stringify(offer)).not.toMatch(/Firefox|Internet Explorer|unavailableBrowsers/)
     expect(shell.calls).toHaveLength(1)
-    for (const id of ["helium", "registered-aurora", "firefox", "iexplore"] as const) {
+    const browser = simulatedBrowser()
+    for (const id of ["helium", "edge", "registered-aurora", "firefox", "iexplore"] as const) {
       const result = await Effect.runPromise(
-        openCodexBrowserHandoff(windowsEnv, offer, id, windows).pipe(Effect.provide(shell.layer)),
+        openCodexBrowserHandoff(windowsEnv, offer, id, { ...windows, open: browser.open }),
       )
-      expect(result.ok).toBe(id === "helium" || id === "registered-aurora")
-      if (result.ok) expect(result.lines.join("\\n")).toContain("Finish in ChatGPT desktop")
+      expect(result.ok).toBe(id === "helium" || id === "edge" || id === "registered-aurora")
+      if (result.ok) {
+        expect(result.lines.join("\n")).toContain("pending")
+        expect(result.lines.join("\n")).toContain(
+          "Verify or switch to the intended browser profile",
+        )
+      }
     }
-    expect(shell.calls.slice(1).map(({ env }) => env)).toEqual([
-      { HOLYAGENT_SETUP_BROWSER_EXE: detected[2]?.executable },
-      { HOLYAGENT_SETUP_BROWSER_EXE: detected[3]?.executable },
+    expect(browser.calls).toEqual([
+      { command: detected[2].executable, args: [CODEX_CHROME_STORE], cwd: windowsEnv.USERPROFILE },
+      { command: detected[1].executable, args: [CODEX_EDGE_STORE], cwd: windowsEnv.USERPROFILE },
+      { command: detected[3].executable, args: [CODEX_CHROME_STORE], cwd: windowsEnv.USERPROFILE },
     ])
-    expect(shell.calls.slice(1).every(({ line }) => line.includes(CODEX_BROWSER_GUIDE))).toBe(true)
+    expect(shell.calls).toHaveLength(1)
   })
+
+  test("Windows separates reviewed Helium profiles and fails rather than substitute a missing profile", async () => {
+    const fixture = await scratch("holyagent-codex-windows-profile-")
+    try {
+      const root = "C:\\Users\\fixture\\AppData\\Local\\imput\\Helium\\User Data"
+      const executable = "C:\\Program Files\\Helium\\chrome.exe"
+      const local = (path: string) => {
+        const relative = win32.relative(root, path)
+        if (win32.isAbsolute(relative) || relative.startsWith(".."))
+          throw new Error("outside the fixture")
+        return join(fixture.directory, ...relative.split("\\"))
+      }
+      const fs = Layer.succeed(FileSystem, {
+        ...nodeFileSystem,
+        lstat: ((path: string) => nodeFileSystem.lstat(local(path))) as typeof nodeFileSystem.lstat,
+        open: (path, flags, mode) => nodeFileSystem.open(local(path.toString()), flags, mode),
+      })
+      for (const name of ["Default", "Profile 2"]) await mkdir(join(fixture.directory, name))
+      await Bun.write(
+        join(fixture.directory, "Local State"),
+        JSON.stringify({
+          ignored: 1,
+          profile: {
+            last_used: "Default",
+            info_cache: {
+              Default: { name: "Private profile label" },
+              "Profile 2": {},
+              "Profile 5": {},
+              "../outside": {},
+            },
+          },
+        }),
+      )
+      const shell = fakeShell({
+        commands: [],
+        respond: (line) =>
+          line.includes("Get-AppxPackage") ? { stdout: "26.1109.1905.0" } : { exitCode: 0 },
+      })
+      const offer = await Effect.runPromise(
+        detectCodexBrowserHandoff(
+          windowsEnv,
+          [
+            {
+              id: "helium",
+              name: "Helium",
+              family: "chromium",
+              executable,
+              profileDirectory: root,
+            },
+          ],
+          windows,
+        ).pipe(Effect.provide(shell.layer), Effect.provide(fs)),
+      )
+      if (offer.status !== "candidate") throw new Error("expected existing browser")
+      expect(offer.browsers.map(({ id, name }) => [id, name])).toEqual([
+        ["helium:Default", "Helium (Default)"],
+        ["helium:Profile 2", "Helium (Profile 2)"],
+      ])
+      expect(JSON.stringify(offer)).not.toContain("Private profile label")
+      const browser = simulatedBrowser()
+      const open = (selection: string) =>
+        Effect.runPromise(
+          openCodexBrowserHandoff(windowsEnv, offer, selection, {
+            ...windows,
+            open: browser.open,
+          }).pipe(Effect.provide(fs)),
+        )
+      const pending = await open("helium:Profile 2")
+      expect(pending.lines.join("\n")).toContain("pending in Helium (Profile 2)")
+      expect(browser.calls).toEqual([
+        {
+          command: executable,
+          args: ["--profile-directory=Profile 2", CODEX_CHROME_STORE],
+          cwd: windowsEnv.USERPROFILE,
+        },
+      ])
+      await rm(join(fixture.directory, "Profile 2"), { recursive: true })
+      const rejected = await open("helium:Profile 2")
+      expect(rejected).toMatchObject({
+        ok: false,
+        lines: [expect.stringContaining("Helium (Profile 2) profile is no longer available")],
+      })
+      expect(browser.calls).toHaveLength(1)
+    } finally {
+      await fixture.remove()
+    }
+  })
+
+  test.each([
+    ["helium", "Helium", "hehggadaopoacecdllhhajmbjkdcmajg", "Secure Preferences", []],
+    ["edge", "Microsoft Edge", "odlomjlbamekndcpllcnffbgeohgkmjh", "Preferences", [1]],
+  ] as const)(
+    "recognizes a packed %s installation only in the reviewed profile without opening a store",
+    async (browserId, name, extensionId, filename, disableReasons) => {
+      const fixture = await scratch("holyagent-codex-extension-state-")
+      try {
+        const root = "C:\\Users\\fixture\\Browser\\User Data"
+        const toFixture = (location: string) => {
+          const relative = win32.relative(root, location)
+          if (win32.isAbsolute(relative) || relative.startsWith(".."))
+            throw new Error("outside the synthetic profile root")
+          return join(fixture.directory, ...relative.split("\\"))
+        }
+        const reads: Array<string> = []
+        const fs = Layer.succeed(FileSystem, {
+          ...nodeFileSystem,
+          lstat: ((path: string) =>
+            nodeFileSystem.lstat(toFixture(path))) as typeof nodeFileSystem.lstat,
+          open: (path, flags, mode) => {
+            reads.push(path.toString())
+            return nodeFileSystem.open(toFixture(path.toString()), flags, mode)
+          },
+        })
+        await mkdir(join(fixture.directory, "Default"))
+        await Bun.write(
+          join(fixture.directory, "Local State"),
+          JSON.stringify({ profile: { info_cache: { Default: {}, "Profile 2": {} } } }),
+        )
+        const versionFolder = "1.2.3_0"
+        const profile = join(fixture.directory, "Profile 2")
+        const extension = join(profile, "Extensions", extensionId, versionFolder)
+        const prefs = join(profile, filename)
+        const manifest = join(extension, "manifest.json")
+        const preference = (
+          overrides: Readonly<Record<string, unknown>> = {},
+          id: string = extensionId,
+        ) =>
+          JSON.stringify({
+            extensions: {
+              settings: {
+                [id]: {
+                  path: `${extensionId}\\${versionFolder}`,
+                  location: 1,
+                  manifest: { version: "1.2.3" },
+                  disable_reasons: disableReasons,
+                  ...overrides,
+                },
+              },
+            },
+            unrelated: { value: "Never report unrelated preferences" },
+          })
+        await mkdir(extension, { recursive: true })
+        const manifestText = JSON.stringify({ manifest_version: 3, version: "1.2.3" })
+        const prefText = preference()
+        await writeFile(manifest, manifestText)
+        await writeFile(prefs, prefText)
+        const shell = fakeShell({
+          commands: [],
+          respond: (line) =>
+            line.includes("Get-AppxPackage") ? { stdout: "26.1109.1905.0" } : { exitCode: 0 },
+        })
+        const run = <A>(effect: Effect.Effect<A, never, Shell>) =>
+          Effect.runPromise(effect.pipe(Effect.provide(shell.layer), Effect.provide(fs)))
+        const offer = await run(
+          detectCodexBrowserHandoff(
+            windowsEnv,
+            [
+              {
+                id: browserId,
+                name,
+                family: "chromium",
+                executable: "C:\\Browser\\chrome.exe",
+                profileDirectory: root,
+              },
+            ],
+            windows,
+          ),
+        )
+        const browser = simulatedBrowser()
+        const handoff = (directory: string) =>
+          run(
+            openCodexBrowserHandoff(windowsEnv, offer, `${browserId}:${directory}`, {
+              ...windows,
+              open: browser.open,
+            }),
+          )
+        const result = await handoff("Profile 2")
+        expect(result).toEqual({
+          ok: true,
+          lines: [
+            `= ChatGPT browser extension: installation detected in ${name} (Profile 2).${disableReasons.length === 0 ? "" : " The profile reports it disabled."}`,
+            expect.stringContaining(`pending connection in ${name} (Profile 2).`),
+          ],
+        })
+        expect(result.lines.join("\n")).toContain("Confirm Manage in ChatGPT desktop")
+        expect(browser.calls).toEqual([])
+        expect(reads).toEqual([
+          win32.join(root, "Local State"),
+          win32.join(root, "Profile 2", filename),
+          win32.join(root, "Profile 2", "Extensions", extensionId, versionFolder, "manifest.json"),
+        ])
+        expect(await readFile(prefs, "utf8")).toBe(prefText)
+        expect(await readFile(manifest, "utf8")).toBe(manifestText)
+        const saved = await Effect.runPromise(
+          saveSetupResult(result, false, {
+            HOME: fixture.directory,
+            USERPROFILE: fixture.directory,
+            XDG_CONFIG_HOME: join(fixture.directory, "config"),
+            APPDATA: join(fixture.directory, "config"),
+          }),
+        )
+        if (saved.reportFile === undefined) throw new Error("expected a durable report")
+        const report = await Bun.file(saved.reportFile).text()
+        for (const text of [renderSetupResult(saved), report]) {
+          expect(text).toContain(`installation detected in ${name} (Profile 2)`)
+          expect(text).toContain(`pending connection in ${name} (Profile 2)`)
+          expect(text).not.toContain("Never report unrelated preferences")
+        }
+
+        // If evidence is incomplete, a checked handoff may still offer consent; it does not
+        // borrow another profile's state or treat downloaded files as an installed extension.
+        const fromAnotherProfile = await handoff("Default")
+        expect(fromAnotherProfile.lines.join("\n")).toContain(`pending in ${name} (Default)`)
+        expect(browser.calls.at(-1)?.args).toContain("--profile-directory=Default")
+        for (const missingEvidence of [
+          preference({}, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"),
+          preference({ path: `..\\${extensionId}\\${versionFolder}` }),
+          preference({ location: 4 }),
+          preference({ manifest: { version: "1.2.4" } }),
+        ]) {
+          await writeFile(prefs, missingEvidence)
+          const pending = await handoff("Profile 2")
+          expect(pending.lines.join("\n")).toContain(
+            "Installation and connection are not verified.",
+          )
+        }
+        await writeFile(prefs, prefText)
+        await rm(manifest)
+        expect((await handoff("Profile 2")).lines.join("\n")).not.toContain("installation detected")
+      } finally {
+        await fixture.remove()
+      }
+    },
+  )
 
   test("the CLI or a bare command named chatgpt is insufficient evidence", async () => {
     const cliOnly = fakeShell({ commands: ["codex"] })
@@ -234,15 +489,23 @@ describe("official Codex desktop browser extension handoff", () => {
     expect(shell.calls).toHaveLength(1)
     expect(shell.calls[0]?.line).toContain("OpenAI.Codex_2p2nqsd0c76g0")
     expect(shell.calls[0]?.line).not.toContain("-AllUsers")
+    const browser = simulatedBrowser(true)
     const result = await Effect.runPromise(
-      openCodexBrowserHandoff(windowsEnv, offer, "edge", windows).pipe(Effect.provide(shell.layer)),
+      openCodexBrowserHandoff(windowsEnv, offer, "edge", {
+        ...windows,
+        open: browser.open,
+      }),
     )
     expect(result).toMatchObject({ ok: false })
-    const launch = shell.calls[1]
-    expect(launch?.command).toBe("C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe")
-    expect(launch?.line).toContain(CODEX_BROWSER_GUIDE)
-    expect(launch?.line).not.toContain("C:\\Installed Apps")
-    expect(launch?.env).toEqual({ HOLYAGENT_SETUP_BROWSER_EXE: "C:\\Installed Apps\\edge.exe" })
+    expect(browser.calls).toEqual([
+      {
+        command: "C:\\Installed Apps\\edge.exe",
+        args: [CODEX_EDGE_STORE],
+        cwd: windowsEnv.USERPROFILE,
+      },
+    ])
+    expect(result.lines.join("\n")).toContain("could not open the store in edge")
+    expect(result.lines.join("\n")).toContain(CODEX_EDGE_STORE)
   })
 
   test("distinguishes ChatGPT Classic on macOS from the app with the Codex bundle identity", async () => {
@@ -266,14 +529,21 @@ describe("official Codex desktop browser extension handoff", () => {
     expect(shell.calls[2]?.line).toContain("/Codex.app/Contents/Info.plist")
   })
 
-  test("only an explicit offered selection opens the fixed official guide", async () => {
+  test("only an explicit offered selection can open a fixed official store", async () => {
     const shell = linuxDesktop()
     const offer = await detect(shell)
     if (offer.status !== "candidate") throw new Error("candidate was not detected")
-    const changedGuide = { ...offer, url: "https://unrelated.invalid/" } as unknown as typeof offer
+    const changedStore = {
+      ...offer,
+      browsers: offer.browsers.map((choice) => ({
+        ...choice,
+        store: "https://unrelated.invalid/",
+      })),
+    } as unknown as typeof offer
+    const browser = simulatedBrowser()
     const open = (choice: "chrome" | "edge" | undefined, env: Env = linuxEnv) =>
       Effect.runPromise(
-        openCodexBrowserHandoff(env, changedGuide, choice, linux).pipe(Effect.provide(shell.layer)),
+        openCodexBrowserHandoff(env, changedStore, choice, { ...linux, open: browser.open }),
       )
     expect(await open(undefined)).toEqual({ ok: true, lines: [] })
     expect((await open("edge")).ok).toBe(false)
@@ -281,34 +551,71 @@ describe("official Codex desktop browser extension handoff", () => {
     expect(shell.calls).toHaveLength(1)
     const result = await open("chrome")
     expect(result.ok).toBe(true)
-    expect(result.lines.join("\n")).toContain("requested the setup guide")
-    const launch = shell.calls[1]
-    expect(launch?.command).toBe("/bin/sh")
-    expect(launch?.args.slice(-2)).toEqual([chrome.executable, CODEX_BROWSER_GUIDE])
-    expect(launch?.cwd).toBe(linuxEnv.HOME)
-    expect(shell.calls).toHaveLength(2)
+    expect(result.lines.join("\n")).toContain("pending in Google Chrome")
+    expect(browser.calls).toEqual([
+      {
+        command: chrome.executable,
+        args: [CODEX_CHROME_STORE],
+        cwd: linuxEnv.HOME,
+      },
+    ])
   })
 
   test.skipIf(process.platform === "win32")(
-    "the POSIX Shell gives an opener at a path with spaces exactly the official URL argument",
+    "the direct opener targets the exact profile and store without inheriting credentials and reports launch failures",
     async () => {
       const fixture = await scratch("holyagent-codex-handoff-")
       try {
         const executable = join(fixture.directory, "fixture browser.sh")
         const log = join(fixture.directory, "arguments")
-        const env = { HOME: fixture.directory, DISPLAY: ":0", FIXTURE_LOG: log }
+        const env = { HOME: fixture.directory, DISPLAY: ":0", FIXTURE_API_TOKEN: "synthetic only" }
+        const profileDirectory = join(fixture.directory, "Chromium data")
+        await mkdir(join(profileDirectory, "Profile 2"), { recursive: true })
+        await Bun.write(
+          join(profileDirectory, "Local State"),
+          JSON.stringify({ profile: { info_cache: { "Profile 2": {} } } }),
+        )
         await writeFile(
           executable,
-          '#!/bin/sh\nprintf "%s\\n" "$#" "$1" > "$FIXTURE_LOG.tmp"\n/bin/mv "$FIXTURE_LOG.tmp" "$FIXTURE_LOG"\n',
+          '#!/bin/sh\n[ -z "${FIXTURE_API_TOKEN:-}" ] || exit 88\nprintf "%s\\n" "$#" "$@" > "${0%/*}/arguments"\n',
           { mode: 0o700 },
         )
-        const offer = await detect(linuxDesktop(), [{ ...chrome, executable }], env)
-        const result = await Effect.runPromise(
-          openCodexBrowserHandoff(env, offer, "chrome", linux).pipe(Effect.provide(shellLive(env))),
+        const offer = await detect(
+          linuxDesktop(),
+          [{ ...chrome, executable, profileDirectory }],
+          env,
         )
+        const launch = () => Effect.runPromise(openCodexBrowserHandoff(env, offer, "chrome", linux))
+        const result = await launch()
         expect(result.ok).toBe(true)
         for (let attempt = 0; attempt < 40 && !existsSync(log); attempt += 1) await Bun.sleep(10)
-        expect(await readFile(log, "utf8")).toBe(`1\n${CODEX_BROWSER_GUIDE}\n`)
+        expect(await readFile(log, "utf8")).toBe(
+          `2\n--profile-directory=Profile 2\n${CODEX_CHROME_STORE}\n`,
+        )
+        const saved = await Effect.runPromise(saveSetupResult(result, false, env))
+        if (saved.reportFile === undefined) throw new Error("expected a durable report")
+        const summary = renderSetupResult(saved)
+        const report = await Bun.file(saved.reportFile).text()
+        for (const output of [summary, report]) {
+          expect(output).toContain("pending in Google Chrome (Profile 2)")
+          expect(output).toContain("Installation and connection are not verified")
+        }
+        await rm(executable)
+        expect((await launch()).ok).toBe(false)
+        await mkdir(executable)
+        expect((await launch()).ok).toBe(false)
+        await rm(executable, { recursive: true })
+        await writeFile(executable, "#!/bin/sh\nexit 57\n", { mode: 0o700 })
+        const failure = await Effect.runPromise(saveSetupResult(await launch(), false, env))
+        if (failure.reportFile === undefined) throw new Error("expected a durable failure report")
+        expect(failure.code).toBe(1)
+        for (const output of [
+          renderSetupResult(failure),
+          await Bun.file(failure.reportFile).text(),
+        ]) {
+          expect(output).toContain("could not open the store in Google Chrome (Profile 2)")
+          expect(output).not.toContain("pending in Google Chrome")
+        }
       } finally {
         await fixture.remove()
       }

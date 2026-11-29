@@ -31,12 +31,13 @@ const invoke = (
   args: ReadonlyArray<string>,
   surface: "public" | "agent" | "host" = "agent",
   codexHome = profile,
+  cwd = fixture.directory,
 ) =>
   Effect.runPromise(
     run(
       args,
       {
-        cwd: fixture.directory,
+        cwd,
         env: {
           HOME: fixture.directory,
           USERPROFILE: fixture.directory,
@@ -53,8 +54,8 @@ const invoke = (
     ),
   )
 
-const exportWith = (args: ReadonlyArray<string>, codexHome = profile) =>
-  invoke(["setup", "codex", "cloud", ...args], "agent", codexHome)
+const exportWith = (args: ReadonlyArray<string>, codexHome = profile, cwd = fixture.directory) =>
+  invoke(["setup", "codex", "cloud", ...args], "agent", codexHome, cwd)
 
 const toonOutput = ({ stdout, stderr }: Awaited<ReturnType<typeof invoke>>) => {
   expect(stderr).toBe("")
@@ -166,11 +167,23 @@ test("the ZIP is a deterministic portable plugin with bundled skills and no loca
     version: "0.4.0-dev.test",
   })
   for (const { path, content } of codexSkillFiles) expect(files.get(path)).toBe(content)
+  expect(files.get("skills/instruction-writing/SKILL.md")).toContain(
+    "Use `AGENTS.md` as the canonical file",
+  )
   expect((await exportWith(["--output", join(fixture.directory, "second.zip")])).code).toBe(0)
   expect(Buffer.from(await Bun.file(join(fixture.directory, "second.zip")).arrayBuffer())).toEqual(
     archive,
   )
   expect(await readdir(profile)).toEqual(["config.toml"])
+  const existing = join(fixture.directory, "existing-project")
+  await mkdir(existing)
+  for (const name of ["AGENTS.md", "CLAUDE.md", "CLAUDE.local.md"])
+    await Bun.write(join(existing, name), `# User-owned ${name}\n`)
+  expect((await exportWith(["--output", "existing.zip"], profile, existing)).code).toBe(0)
+  for (const name of ["AGENTS.md", "CLAUDE.md", "CLAUDE.local.md"]) {
+    expect(await Bun.file(join(fixture.directory, name)).exists()).toBe(false)
+    expect(await Bun.file(join(existing, name)).text()).toBe(`# User-owned ${name}\n`)
+  }
 })
 
 test("invalid or occupied destinations and managed homes are preserved", async () => {
@@ -235,5 +248,5 @@ test("concurrent exports cannot overwrite", async () => {
   expect(results.map(({ code }) => code).sort((a, b) => a - b)).toEqual([0, 4])
   expect(
     contents(Buffer.from(await Bun.file(join(fixture.directory, "race.zip")).arrayBuffer())).size,
-  ).toBe(3)
+  ).toBe(1 + codexSkillFiles.length)
 })

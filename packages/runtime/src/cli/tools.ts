@@ -1,20 +1,26 @@
 import { spawn } from "@holyagent/core/state/process.ts"
-import { Data, Effect, Option } from "effect"
+import { Data, Effect } from "effect"
 
 import { definedEnv } from "../setup/environment.ts"
-import { installAdvice, locateTool, SEARCH_TOOLS, type Tool } from "../setup/search-tools.ts"
-import { findCommand } from "../setup/shell.ts"
+import {
+  lookupSearchTool,
+  searchToolAdvice,
+  SEARCH_TOOLS,
+  type Tool,
+} from "../setup/search-tools.ts"
+import { Shell } from "../setup/shell.ts"
 import { Usage } from "./errors.ts"
 import { type Command, Verbatim } from "./types.ts"
 
 /** A search program is not installed: none of its executables is on PATH. */
 export class ToolMissing extends Data.TaggedError("ToolMissing")<{
   readonly tool: Tool
+  readonly reason: "missing" | "path-rejected" | "mise-unverified"
 }> {
   /** The description shown to the user, with the install commands per platform. */
   override get message() {
     const { title, commands } = SEARCH_TOOLS[this.tool]
-    return `${title} (${commands.join(" or ")}) is not on PATH; ${installAdvice}`
+    return `${title} (${commands.join(" or ")}) is not usable; ${searchToolAdvice(this.tool, this.reason)}`
   }
 }
 
@@ -106,11 +112,12 @@ const runTool = (options: {
         message: `${options.tool} cannot run a user-supplied subprocess through holyagent-cli`,
         hint: `Pass search arguments to holyagent-cli ${options.tool}.`,
       })
-    const found = yield* locateTool(options.tool, options.cwd, (command, whichOptions) =>
-      Effect.sync(() => findCommand(options.env, command, whichOptions)),
+    const found = yield* lookupSearchTool(options.env, options.cwd, options.tool).pipe(
+      Effect.provide(Shell.live(options.env)),
     )
-    if (Option.isNone(found)) return yield* new ToolMissing({ tool: options.tool })
-    const path = found.value
+    if (!("path" in found))
+      return yield* new ToolMissing({ tool: options.tool, reason: found.kind })
+    const path = found.path
     const env = { ...definedEnv(options.env), NO_COLOR: "1", FORCE_COLOR: "0", CLICOLOR_FORCE: "0" }
     if (options.agent) {
       // Ignore a user rg config that could inject a preprocessor. The subprocess adapter closes
@@ -145,7 +152,7 @@ const toolCommand = (tool: Tool, summary: string): Command => ({
   summary,
   notes: [
     `arguments and exit codes follow ${tool}; terminal control bytes in output are displayed as escapes`,
-    "the program is the one on PATH (fd also as fdfind, its name on Debian and Ubuntu); when it is not installed, holyagent itself fails with ToolMissing, exits 4 and prints an `error:` line on stderr with the install commands",
+    "uses a trusted executable on PATH (fd also as fdfind), or a verified installed mise executable; if neither is usable, holyagent fails with ToolMissing, exits 4 and reports how to fix it",
   ],
   flags: {},
   stateless: true,

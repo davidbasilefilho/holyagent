@@ -526,6 +526,7 @@ export interface Context {
 }
 
 const KEY_GAP = "   "
+const BROWSER_USE_ACTION = "Configure >"
 
 const segment = (text: string, tone?: Tone): Segment =>
   tone === undefined ? { text } : { text, tone }
@@ -556,14 +557,14 @@ const hintLines = (text: string, width: number): ReadonlyArray<Line> =>
   wrap(text, width).map((part) => [segment(part, "hint")])
 
 const hintOf = (row: RowId, offer: Offer): string => {
-  if (row === BROWSER_USE) return "Open browser-use settings."
+  if (row === BROWSER_USE) return "Choose browsers and manage browser-use in its own menu."
   if (row === "enablePi") return "Include Pi and T3 Code in the combined review."
   if (row === "enableCodex")
     return "Prepare the native plugin and startup settings in a dedicated Codex home."
   if (row === "codexInAppBrowser")
     return "See where to use the built-in desktop browser without changing any settings."
   if (row === "codexBrowserExtension")
-    return "Choose whether to open the official guide for your existing browser profile."
+    return "Choose a browser and profile for the official extension store."
   if (row === "enableClaude")
     return "Include the existing Claude Code plugin in the combined review."
   if (providerOf(row, offer) !== undefined)
@@ -599,7 +600,7 @@ const checkbox = (row: RowId, choices: Choices, offer: Offer): { box: string; wo
   if (row === "codexBrowserExtension")
     return choices.codexBrowserHandoff === undefined
       ? { box: "[ ]", word: "Skip" }
-      : { box: "[x]", word: "Open guide" }
+      : { box: "[x]", word: "Open store" }
   const provider = providerOf(row, offer)
   if (provider !== undefined) {
     if (!choices.piProviders?.providers.includes(provider)) return { box: "[ ]", word: "disabled" }
@@ -620,14 +621,14 @@ const chooseLines = (state: State, context: Context): ReadonlyArray<Line> => {
   const { rows, offer, width, look } = context
   const g = glyphs(look)
   const values = rows.map((row) => {
-    if (row === BROWSER_USE) return ""
+    if (row === BROWSER_USE) return BROWSER_USE_ACTION
     const { box, word } = checkbox(row, state.choices, offer)
     return `${box} ${word}`
   })
   const labels = rows.map((row) => labelOf(row, offer))
   // Reserve the longest state even when all visible choices are enabled. On narrow terminals
   // changing one choice must not move every state column.
-  const valueWidth = cells("[ ] disabled")
+  const valueWidth = Math.max(cells("[ ] disabled"), cells(BROWSER_USE_ACTION))
   const labelWidth = Math.min(
     Math.max(0, ...labels.map(cells)),
     Math.max(4, width - 2 - 2 - valueWidth),
@@ -640,7 +641,10 @@ const chooseLines = (state: State, context: Context): ReadonlyArray<Line> => {
       ? [segment(`${g.focus} ${label}  ${value}`, "focus")]
       : [
           segment(`  ${label}  `, "argument"),
-          segment(value, value.startsWith("[ ]") ? "disabled" : "enabled"),
+          segment(
+            value,
+            row === BROWSER_USE ? "option" : value.startsWith("[ ]") ? "disabled" : "enabled",
+          ),
         ]
     return line.map((part) => ({ ...part, click: { row } }))
   }
@@ -802,7 +806,7 @@ const settingsLines = (state: State, context: Context): ReadonlyArray<Line> => {
       )
     : browserExtension
       ? hintLines(
-          "After review and Apply, setup opens OpenAI’s guide in the chosen browser. Confirm availability and any connection in ChatGPT desktop. This does not install the extension, connect a profile or grant access.",
+          "After Apply and close, setup checks the selected local profile and opens the official store if needed. Verify the profile before adding. Review permissions there and confirm Manage in ChatGPT desktop.",
           width,
         )
       : []

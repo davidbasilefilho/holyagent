@@ -9,7 +9,8 @@ import {
   featureSwitches,
   reviewOf,
 } from "../src/setup/tui/session.ts"
-import { mount, type Mounted, PREVIEW } from "./setup-tui-harness.ts"
+import { cells } from "../src/setup/tui/text.ts"
+import { mount, type Mounted, PREVIEW, spanListing } from "./setup-tui-harness.ts"
 
 let open: Mounted | undefined
 const shown = async (options: Parameters<typeof mount>[0]) => {
@@ -34,12 +35,72 @@ describe("the setup interface, capability rows", () => {
     expect(rows.map((row) => row.replace(/^[❯ ] /, "").split(/\s{2,}/)[0])).toEqual(
       CAPABILITIES.map((capability) => capability.name),
     )
-    expect(rows.find((row) => row.includes("browser-use"))?.trim()).toBe("browser-use")
+    expect(rows.find((row) => row.includes("browser-use"))?.trim()).toMatch(
+      /^browser-use {2,}Configure >$/,
+    )
     expect(
       rows
         .filter((row) => !row.includes("browser-use"))
         .every((row) => row.endsWith("[x] enabled")),
     ).toBe(true)
+  })
+
+  test.each([
+    { width: 84, env: { TERM: "xterm-256color" }, focus: "❯" },
+    { width: 38, env: { TERM: "vt100", LC_ALL: "C", NO_COLOR: "1" }, focus: ">" },
+  ])("Configure opens the browser-use menu on a $width-column terminal", async (fixture) => {
+    const initial = ["helium", "brave"]
+    const screen = await shown({
+      width: fixture.width,
+      height: 25,
+      env: fixture.env,
+      combined: true,
+      t3: false,
+      capabilities: OFFERS.filter(({ feature }) => feature === "browserUse" || feature === "todo"),
+      browserIds: initial,
+      browse: {
+        state: "Fixture",
+        profiles: [],
+        browsers: [
+          { id: "edge", name: "Microsoft Edge" },
+          { id: "brave", name: "Brave" },
+          { id: "helium", name: "Helium" },
+        ],
+      },
+    })
+    const row = () => screen.lines().find((line) => line.includes("Configure >"))
+    const click = async (label: string) => {
+      const lines = screen.lines()
+      const y = lines.findIndex((line) => line.includes(label))
+      expect(y).toBeGreaterThanOrEqual(0)
+      const line = lines[y] ?? ""
+      await screen.click(cells(line.slice(0, line.indexOf(label))), y)
+    }
+    const assertSubmenu = () => {
+      expect(screen.lines()).toContain("BROWSER USE")
+      expect(screen.lines()).toContain(`${fixture.focus} Disable browser-use`)
+      expect(screen.lines().join("\n")).toMatch(/\[ \] Microsoft Edge/)
+      expect(screen.lines().join("\n")).toMatch(/\[x\] Brave/)
+      expect(screen.lines().join("\n")).toMatch(/\[x\] Helium/)
+    }
+    expect(row()).toMatch(/^  browser-use {2,}Configure >$/)
+    expect(screen.lines()).not.toContain("BROWSERS")
+    if (fixture.width === 84) expect(spanListing(screen)).toContain('#7dcfff "Configure >"')
+
+    await click("Configure >")
+    assertSubmenu()
+    await screen.keys("escape")
+    expect(row()).toStartWith(`${fixture.focus} browser-use`)
+    await screen.keys("enter")
+    assertSubmenu()
+    await click("Back")
+    expect(row()).toStartWith(`${fixture.focus} browser-use`)
+    await screen.keys("end", "enter")
+    expect(screen.reviews[0]).toMatchObject({
+      capabilities: { browserUse: true, todo: true },
+      browseBrowserIds: initial,
+    })
+    expect(screen.applies).toEqual([])
   })
 
   test("Enter toggles the focused capability, and the review and apply get the switches", async () => {

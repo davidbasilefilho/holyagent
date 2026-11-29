@@ -75,7 +75,7 @@ const FULL = () => ({ packages: [SOURCE, ...DEFAULT_SOURCES] })
 const BASE_OK = "ok   pi base packages: 1 packages listed at their pins"
 const FORM_OK = "ok   pi form: normal"
 /** The pairing line of a home with the fixture browser paired. */
-const BROWSE_PAIRING_OK = `ok   pi capability browser-use pairing: 1 browser paired with browse (the extension is installed): Chrome, last seen ${BROWSE_LAST_SEEN_TEXT}`
+const BROWSE_PAIRING_OK = `ok   pi capability browser-use pairing: 1 browser paired with browse (stored; current profile not verified): Chrome, last seen ${BROWSE_LAST_SEEN_TEXT}`
 /** The line of each capability in the default config when its package is listed (the normal form). */
 const CAPABILITY_LINES_OK = [
   "ok   pi capability subagents: normal form, root, 1 package listed at its pin",

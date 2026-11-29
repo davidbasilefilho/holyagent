@@ -31,6 +31,16 @@ The original players would not load in this environment. The evidence below sepa
 
 The standalone [visual-iteration reference](https://github.com/fl-sean03/skills/blob/ad4c30701d29c5ca650afbd6894fe43ff19270f5/skills/visual-iteration/SKILL.md) independently uses rendered evidence, equivalent viewing sizes, distinct before/after captures and rechecking previously passing criteria. HolyAgent keeps those practices in its visual guidance. It does not inherit the external skill's fixed iteration thresholds or renderer recipes.
 
+## Repository startup instructions
+
+The existing `instruction-writing` skill is the on-demand guide for authoring or reviewing agent instructions. Pi and Claude keep their family guidance, and the Codex marketplace and Cloud ZIP carry the same GPT-6.2 skill that Pi uses. The startup prompt does not repeat its rules.
+
+Use a canonical `AGENTS.md` for a new repository that needs startup instructions. Keep only durable constraints the agent cannot infer, such as the verification command or an invariant enforced by review. Put contextual detail in documentation loaded when relevant. Omit tree descriptions, release or PR status, and settings already exposed by code. Do not generate a `CLAUDE.md`, symlink or shim, or remove existing user files automatically.
+
+In the evaluated SWE-bench and CTXbench settings, repository context files did not generally improve task success and the authors reported over 20% higher inference cost on average. Keep necessary non-standard constraints, not a generated tour. This is evidence for keeping startup input small, not a measured improvement for HolyAgent. [Gloaguen et al., arXiv 2602.11988](https://arxiv.org/html/2602.11988v3)
+
+Claude Code can read `AGENTS.md` natively in supported sessions starting with v2.1.277. In the default mode, a project `CLAUDE.md`, `.claude/CLAUDE.md` or `CLAUDE.local.md` in the working directory or an ancestor takes precedence over direct `AGENTS.md` loading. If an existing file or a managed setting affects loading, check the host's settings and inventory rather than rewriting the user's files. [Claude Code project instructions](https://code.claude.com/docs/en/memory#agentsmd)
+
 ## Efficiency evidence
 
 Product measures answer whether the change works for users: fewer partial writes, a successful recovery, a clearer flow, or lower latency under the same workload. Agent-loop measures answer how much work it took to produce an equivalent verified result. Compare completed tasks with equivalent inputs and quality gates. Preserve each initial and final revision and record the host, model, effort and workload. Use end-to-end elapsed time, latency to useful progress and, when there are enough comparable samples, p50 and p95. Separate task counts, user-visible turns, model calls and other internal operations. Record actual waits and retries only where the corresponding events are visible.

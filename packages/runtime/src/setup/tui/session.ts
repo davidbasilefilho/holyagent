@@ -33,6 +33,7 @@ import { BROWSE_EXTENSION_STORE } from "../browse.ts"
 import { readBrowserPreference, writeBrowserPreference } from "../browser-preferences.ts"
 import {
   type CodexBrowserChoice,
+  type CodexBrowserOpen,
   detectCodexBrowserHandoff,
   openCodexBrowserHandoff,
 } from "../codex-browser-handoff.ts"
@@ -40,7 +41,7 @@ import type { Env } from "../environment.ts"
 import { SetupFailure } from "../errors.ts"
 import { describeForm, type FormChoice, inCi } from "../form.ts"
 import { type CapabilityChoices, loadPiConfigSource, piInUse } from "../pi-check.ts"
-import { hint, type Report } from "../report.ts"
+import { added, hint, type Report } from "../report.ts"
 import type { Scope } from "../scope.ts"
 import type { Shell } from "../shell.ts"
 import { previewT3Settings, type T3Preview, type T3UnitPreview } from "../t3-settings.ts"
@@ -287,6 +288,8 @@ export interface InteractiveOptions {
     readonly executable?: string
     readonly pair?: BrowsePair
   }
+  /** Overrides the file-aware desktop browser boundary for a simulated Codex handoff. */
+  readonly codexBrowserOpen?: CodexBrowserOpen
   /** The form in force, which decides what each capability row says it installs. */
   readonly form: FormChoice
   /** Overrides the packaged or private renderer loader, for tests. */
@@ -351,7 +354,7 @@ const stopped = (reason: string, applyStarted = false): Interactive => ({
 
 const decodeOutcome = Schema.decodeUnknownEffect(TuiOutcomeSchema, { onExcessProperty: "error" })
 const BROWSE_HANDOFF = "OpenCode Browse: close this screen to "
-const CODEX_BROWSER_HANDOFF = "ChatGPT browser extension: close this screen to open "
+const CODEX_BROWSER_HANDOFF = "ChatGPT browser extension: close this screen to check "
 
 /**
  * Offers the capability switches and the T3 choices in the interface when Pi is in use (and setup
@@ -406,7 +409,10 @@ export const runInteractive = Effect.fn("runInteractive")(function* (options: In
     offers.some(({ feature }) => feature === "browserUse")
       ? yield* planBrowse(options.env, options.browse.packageRoot)
       : undefined
-  const desktopOptions = { cwd: options.cwd }
+  const desktopOptions = {
+    cwd: options.cwd,
+    ...(options.codexBrowserOpen === undefined ? {} : { open: options.codexBrowserOpen }),
+  }
   const detectDesktop = combined?.codexHome !== undefined && options.form.form === "normal"
   const detected =
     browse === undefined && !detectDesktop ? [] : yield* discoverBrowsers(options.env)
@@ -522,7 +528,7 @@ export const runInteractive = Effect.fn("runInteractive")(function* (options: In
           return {
             target,
             next: "manual",
-            guidance: `keep existing pairings. Check browse pair --list, then run ${browse.command ?? "the official browse pair command"} only for a profile not yet paired`,
+            guidance: `connection not verified for this profile. Keep existing pairings. Check the Browse extension Options in this exact profile and browse pair --list; run ${browse.command ?? "the official browse pair command"} only if this profile is not paired`,
           }
         return { target, next: "pair" }
       }
@@ -750,7 +756,7 @@ export const runInteractive = Effect.fn("runInteractive")(function* (options: In
                       ? []
                       : [
                           hint(
-                            `ChatGPT browser extension: ${options.dryRun ? "would open" : "open"} OpenAI's setup guide in ${handoff.name} after closing. No extension or approval is applied by setup.`,
+                            `ChatGPT browser extension: ${options.dryRun ? "would check" : "check"} ${handoff.name} after closing. Open the official store there if needed. Adding the extension and accepting permissions stay in the chosen browser.`,
                           ),
                         ]),
                   ],
@@ -971,7 +977,7 @@ export const runInteractive = Effect.fn("runInteractive")(function* (options: In
             return writeBrowserPreference(preference, browserChanges).pipe(
               Effect.map(() => ({
                 ...report,
-                lines: [...report.lines, hint("Browser selection saved")],
+                lines: [...report.lines, added("Browser selection saved")],
               })),
               Effect.catchTag("SetupFailure", () =>
                 Effect.succeed({
@@ -993,12 +999,17 @@ export const runInteractive = Effect.fn("runInteractive")(function* (options: In
                 : [
                     hint(
                       options.dryRun
-                        ? `ChatGPT browser extension: would open OpenAI's guide in ${handoff.name}`
-                        : `${CODEX_BROWSER_HANDOFF}OpenAI's guide in ${handoff.name}`,
+                        ? `ChatGPT browser extension: would check ${handoff.name} and open the official store if needed`
+                        : `${CODEX_BROWSER_HANDOFF}${handoff.name} and open the official store if needed.`,
                     ),
                   ]),
             ]
-            if (plan === undefined || plan.action === undefined) return { ok: report.ok, lines }
+            if (plan === undefined) return { ok: report.ok, lines }
+            if (plan.action === undefined)
+              return {
+                ok: report.ok,
+                lines: [...lines, ...browseReview(plan, false, options.dryRun)],
+              }
             if (report.ok && wantsBrowse && !options.dryRun) stagedBrowse = plan
             return {
               ok: report.ok,

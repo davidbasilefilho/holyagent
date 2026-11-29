@@ -168,8 +168,8 @@ const codexCommand: Command = {
     "If Codex is missing, install the official stable release with npm install -g @openai/codex@latest, then rerun setup. If it is installed but incompatible, update through your existing installer only when its stable release is newer.",
     "This command configures only Codex. It does not require Pi, T3 Code or Claude Code.",
     "Direct work is the default. Pass the original Codex 0.172.0 catalog with --root-only-catalog to opt into adaptive native V1 delegation at depth one.",
-    "In a local terminal with a detected ChatGPT desktop app, Codex setup offers a separate optional handoff to the official browser extension guide.",
-    "--dry-run never installs or writes. --form headless and --non-interactive keep line-based setup without opening the desktop guide.",
+    "In a local terminal with a detected ChatGPT desktop app, Codex setup offers a separate optional handoff to the official browser extension store.",
+    "--dry-run never installs or writes. --form headless and --non-interactive keep line-based setup without opening the extension store.",
   ],
   flags: {
     "codex-home": "string",
@@ -521,13 +521,23 @@ const setupCommand = (target?: SetupTarget, usage = SETUP_USAGE): Command => {
                     checkReviewedPlan,
                   ) =>
                     harness === "codex"
-                      ? reviewedCodex(dryRun, checkReviewedPlan)
-                      : apply(choices, chosen, [hint(`setup harness: ${harness}`)], {
-                          target: harness,
-                          dryRun,
-                          skipSharedPrerequisites,
-                          replacePiRegistration,
-                        }),
+                      ? reviewedCodex(dryRun, checkReviewedPlan).pipe(
+                          Effect.map((report) => ({
+                            ...report,
+                            lines: [hint("Setup harness: Codex"), ...report.lines],
+                          })),
+                        )
+                      : apply(
+                          choices,
+                          chosen,
+                          [hint(`Setup harness: ${harness === "pi" ? "Pi" : "Claude Code"}`)],
+                          {
+                            target: harness,
+                            dryRun,
+                            skipSharedPrerequisites,
+                            replacePiRegistration,
+                          },
+                        ),
                 },
               }
             : {}),

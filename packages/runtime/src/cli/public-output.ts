@@ -44,7 +44,10 @@ export const publicOutput = (
       noTui: plainPublicOutput(argv),
       choiceFlag: false,
     }) === undefined
-  return (text, kind, targetIsTty, layout) => {
+  return (value, kind, targetIsTty, layout) => {
+    // Public progress is a stream of notices, not chunks of the next output. Keep the
+    // boundary when setup restores the terminal and then prints its final report.
+    const text = kind === "progress" && value !== "" && !value.endsWith("\n") ? `${value}\n` : value
     if (!enabled || !targetIsTty || text === "") return Effect.succeed(text)
     if (layout?.publicHelp !== undefined) {
       const input = { ...layout.publicHelp, env, width: Math.min(columns || 80, 120) }
