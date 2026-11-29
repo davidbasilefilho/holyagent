@@ -1,8 +1,9 @@
 import { join } from "node:path"
 
 import { type Context, setup as coreSetup } from "@holyagent/core"
-import { Effect, Schema } from "effect"
+import { Effect, Option, Schema } from "effect"
 
+import { AndroidCliArtifact } from "../../../core/src/setup/android-bootstrap.ts"
 import { CAPABILITIES } from "../config/capabilities.ts"
 import type { PiProviderSelection } from "../config/schema.ts"
 import { DEFAULT_CONFIG } from "../domain/directive.ts"
@@ -403,6 +404,9 @@ const setupCommand = (target?: SetupTarget, usage = SETUP_USAGE): Command => {
             message: "--undo takes no capability flag and no --form",
             hint: `Usage: holyagent ${usage}`,
           })
+        // The renderer calls review and apply outside this fiber. Carry the provisioned transport
+        // across that boundary instead of silently falling back to the live downloader.
+        const androidArtifact = yield* Effect.serviceOption(AndroidCliArtifact)
         const apply = (
           choices: {
             readonly worktrees?: boolean | undefined
@@ -448,36 +452,42 @@ const setupCommand = (target?: SetupTarget, usage = SETUP_USAGE): Command => {
                 selectedTarget === "claude",
                 booleanFlag(args, "non-interactive"),
               )
-            const report = yield* coreSetup.setup(coreContext(cwd, env), {
-              scope: resolved.scope,
-              ...(selectedTarget === undefined ? { t3Workflow } : { target: selectedTarget }),
-              ...(selectedTarget === "claude" || installedPackageRoot === undefined
-                ? {}
-                : { installedPackageRoot }),
-              ...(selectedTarget !== "claude" && selected?.replacePiRegistration === true
-                ? { replacePiRegistration: true }
-                : {}),
-              undo: booleanFlag(args, "undo"),
-              subagentCacheTtl,
-              dryRun: selected?.dryRun ?? booleanFlag(args, "dry-run"),
-              skipCtx7:
-                selected?.skipSharedPrerequisites === true || booleanFlag(args, "skip-ctx7"),
-              ...(searchPreparation ? { searchPreparation } : {}),
-              ...(choices.worktrees === undefined ? {} : { worktrees: choices.worktrees }),
-              ...(devicePreparation !== undefined
-                ? { deviceAccess: true, devicePreparation }
-                : choices.deviceAccess === undefined
+            const report = yield* coreSetup
+              .setup(coreContext(cwd, env), {
+                scope: resolved.scope,
+                ...(selectedTarget === undefined ? { t3Workflow } : { target: selectedTarget }),
+                ...(selectedTarget === "claude" || installedPackageRoot === undefined
                   ? {}
-                  : { deviceAccess: choices.deviceAccess }),
-              ...(openBrowse && browseUnavailable === undefined && selected === undefined
-                ? { desktopBrowseHandoff: true }
-                : {}),
-              capabilities: selectedTarget === "claude" ? {} : chosen,
-              ...(selectedTarget === "claude" || choices.piProviders === undefined
-                ? {}
-                : { piProviders: choices.piProviders }),
-              form,
-            })
+                  : { installedPackageRoot }),
+                ...(selectedTarget !== "claude" && selected?.replacePiRegistration === true
+                  ? { replacePiRegistration: true }
+                  : {}),
+                undo: booleanFlag(args, "undo"),
+                subagentCacheTtl,
+                dryRun: selected?.dryRun ?? booleanFlag(args, "dry-run"),
+                skipCtx7:
+                  selected?.skipSharedPrerequisites === true || booleanFlag(args, "skip-ctx7"),
+                ...(searchPreparation ? { searchPreparation } : {}),
+                ...(choices.worktrees === undefined ? {} : { worktrees: choices.worktrees }),
+                ...(devicePreparation !== undefined
+                  ? { deviceAccess: true, devicePreparation }
+                  : choices.deviceAccess === undefined
+                    ? {}
+                    : { deviceAccess: choices.deviceAccess }),
+                ...(openBrowse && browseUnavailable === undefined && selected === undefined
+                  ? { desktopBrowseHandoff: true }
+                  : {}),
+                capabilities: selectedTarget === "claude" ? {} : chosen,
+                ...(selectedTarget === "claude" || choices.piProviders === undefined
+                  ? {}
+                  : { piProviders: choices.piProviders }),
+                form,
+              })
+              .pipe((effect) =>
+                Option.isSome(androidArtifact)
+                  ? Effect.provideService(effect, AndroidCliArtifact, androidArtifact.value)
+                  : effect,
+              )
             return {
               ...report,
               lines: [

@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test"
+import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test"
 import { mkdir, readdir } from "node:fs/promises"
 import { delimiter, dirname, join } from "node:path"
 
@@ -766,7 +766,7 @@ describe("setup with the interface", () => {
         }),
       )
       let seen: TuiInput | undefined
-      const shown = interface_(async (input) => {
+      const drive = async (input: TuiInput) => {
         seen = input
         const notSelected: Choices = {
           ...input.initial,
@@ -806,20 +806,45 @@ describe("setup with the interface", () => {
           )
         }
         return { _tag: "Applied", applied }
-      })
-      const result = await cli(["pi", "--form", "normal"], {
-        env: {
-          DISPLAY: ":0",
-          PI_CODING_AGENT_DIR: pi,
-          ...(windows ? { USERPROFILE: home, LOCALAPPDATA: localAppData, ANDROID_HOME: "" } : {}),
+      }
+      let failure: unknown
+      const shown = interface_((input) =>
+        drive(input).catch((error) => {
+          failure = error
+          throw error
+        }),
+      )
+      // This fixture must never reach the production URL, even if the renderer loses the fake
+      // transport again. Surface the original assertion instead of masking it as exit 1.
+      const liveFetch = globalThis.fetch
+      const interceptedFetch: typeof fetch = Object.assign(
+        (request: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) => {
+          const url = request instanceof Request ? request.url : String(request)
+          if (url.startsWith("https://dl.google.com/android/cli/"))
+            return Promise.reject(new Error("unexpected real Android CLI request"))
+          return liveFetch(request, init)
         },
-        terminal: TERMINAL,
-        setupTui: shown.loader,
-        publicEntry: true,
-        runPiProbe: true,
-        androidArtifact,
-      })
-      expect(result.code).toBe(0)
+        { preconnect: liveFetch.preconnect },
+      )
+      const networkGuard = spyOn(globalThis, "fetch").mockImplementation(interceptedFetch)
+      try {
+        const result = await cli(["pi", "--form", "normal"], {
+          env: {
+            DISPLAY: ":0",
+            PI_CODING_AGENT_DIR: pi,
+            ...(windows ? { USERPROFILE: home, LOCALAPPDATA: localAppData, ANDROID_HOME: "" } : {}),
+          },
+          terminal: TERMINAL,
+          setupTui: shown.loader,
+          publicEntry: true,
+          runPiProbe: true,
+          androidArtifact,
+        })
+        if (failure !== undefined) throw failure
+        expect(result.code, `${result.stdout}\n${result.stderr}`).toBe(0)
+      } finally {
+        networkGuard.mockRestore()
+      }
       expect(seen?.offer.deviceSetup).toBe(true)
       expect(seen?.offer.device).toBeUndefined()
       expect(seen?.initial.deviceAccess).toBe(false)

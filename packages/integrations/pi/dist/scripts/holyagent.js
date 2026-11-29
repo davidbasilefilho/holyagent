@@ -36791,6 +36791,7 @@ var CacheTtlFlag, SwitchFlag, ScopeFlag, FormFlag, allowSearchToolPreparation = 
           message: "--undo takes no capability flag and no --form",
           hint: `Usage: holyagent ${usage}`
         });
+      const androidArtifact = yield* serviceOption2(AndroidCliArtifact);
       const apply = (choices, chosen, notes = [], selected) => gen2(function* () {
         const selectedTarget = selected?.target ?? target;
         const prepareDevices = surface === "public" && (selectedTarget === "pi" || selectedTarget === undefined && t3Workflow) && resolved.scope === "user" && choices.deviceAccess !== false && !booleanFlag(args, "undo");
@@ -36812,7 +36813,7 @@ var CacheTtlFlag, SwitchFlag, ScopeFlag, FormFlag, allowSearchToolPreparation = 
           capabilities: selectedTarget === "claude" ? {} : chosen,
           ...selectedTarget === "claude" || choices.piProviders === undefined ? {} : { piProviders: choices.piProviders },
           form
-        });
+        }).pipe((effect) => isSome2(androidArtifact) ? provideService2(effect, AndroidCliArtifact, androidArtifact.value) : effect);
         return {
           ...report,
           lines: [
@@ -36954,6 +36955,7 @@ var CacheTtlFlag, SwitchFlag, ScopeFlag, FormFlag, allowSearchToolPreparation = 
 var init_setup3 = __esm(() => {
   init_src();
   init_dist();
+  init_android_bootstrap();
   init_capabilities3();
   init_directive2();
   init_browse_handoff();
