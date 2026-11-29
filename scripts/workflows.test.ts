@@ -352,8 +352,9 @@ describe("publish.yml", () => {
     const called = parse(".github/workflows/validation.yml") as {
       jobs: Record<string, { permissions?: Record<string, string> }>
     }
-    expect(publish.jobs["validation"]?.permissions).toEqual(
-      called.jobs["branch-model"]?.permissions,
+    expect(called.jobs["branch-model"]?.permissions).toEqual({ contents: "read" })
+    expect(publish.jobs["validation"]?.permissions).toMatchObject(
+      called.jobs["branch-model"]?.permissions ?? {},
     )
     expect(publish.jobs["validation"]?.permissions).toEqual({ contents: "read", actions: "read" })
   })
@@ -382,6 +383,9 @@ describe("validation.yml", () => {
 
   test("runs on pull requests and when called, with the jobs the rulesets require", () => {
     expect(Object.keys(validation.on).sort()).toEqual(["pull_request", "workflow_call"])
+    expect(validation.on["pull_request"]).toEqual({
+      types: ["opened", "synchronize", "reopened", "edited"],
+    })
     expect(Object.keys(validation.jobs).sort()).toEqual([
       "branch-model",
       "check",
@@ -399,103 +403,104 @@ describe("validation.yml", () => {
     )
   })
 
-  test("branch-model and version fail a pull request from another repository before checkout", () => {
-    for (const id of ["branch-model", "version"]) {
+  test("branch-model and version guard their source before checkout", () => {
+    for (const [id, name] of [
+      ["branch-model", "Require a head in this repository"],
+      ["version", "Require a dev head in this repository"],
+    ] as const) {
       const steps = validation.jobs[id]?.steps ?? []
-      const guard = steps.findIndex((step) => step.name === "Require a head in this repository")
-      const checkout = steps.findIndex((step) => step.uses?.startsWith("actions/checkout@"))
-      expect(guard).toBe(0)
-      expect(guard).toBeLessThan(checkout)
-      expect(steps[guard]?.env).toEqual({
-        HEAD_REPOSITORY: "${{ github.event.pull_request.head.repo.full_name }}",
-      })
-      expect(steps[guard]?.run).toContain('"${HEAD_REPOSITORY,,}" != "${GITHUB_REPOSITORY,,}"')
+      expect(steps[0]?.name).toBe(name)
+      expect(steps[0]?.env?.["HEAD_REPOSITORY"]).toBe(
+        "${{ github.event.pull_request.head.repo.full_name }}",
+      )
+      expect(steps[0]?.run).toContain('"${HEAD_REPOSITORY,,}" != "${GITHUB_REPOSITORY,,}"')
+      expect(steps[0]?.uses).toBeUndefined()
     }
   })
 
-  test("version passes the event head ref as a quoted environment variable", () => {
-    const step = validation.jobs["version"]?.steps?.find(
-      (item) => item.name === "Check the version",
-    )
-    expect(step?.env).toEqual({ HEAD_REF: "${{ github.head_ref }}" })
-    expect(step?.run).toBe('bun scripts/pr-checks.ts version main . "$HEAD_REF"')
-  })
-
-  test("exact promotions use the protected dev checker in the existing branch-model job", () => {
+  test("branch-model verifies main's protected source without checking out PR code", () => {
     const job = validation.jobs["branch-model"]
     const steps = job?.steps ?? []
-    const original = steps.find((step) => step.name === "Check out")
-    const resolve = steps.find(
-      (step) => step.name === "Resolve the protected development policy SHA",
-    )
-    const policy = steps.find((step) => step.name === "Check out protected development policy")
-    const verifier = steps.find((step) => step.name === "Check exact promotion evidence")
-    expect(job?.permissions).toEqual({ contents: "read", actions: "read" })
-    expect(original?.if).toContain("!startsWith(github.head_ref, 'release/0.4.0/promote/')")
-    expect(resolve?.if).toBe(policy?.if)
-    expect(resolve?.env).toMatchObject({ HEAD_REF: "${{ github.head_ref }}" })
-    expect(resolve?.run).toContain('gh api "repos/$GITHUB_REPOSITORY/branches/dev"')
-    expect(resolve?.run).toContain("select(.protected == true) | .commit.sha")
-    expect(resolve?.run).toContain('[[ "$actual_sha" == "$expected_sha" ]]')
-    expect(steps.indexOf(resolve!)).toBeLessThan(steps.indexOf(policy!))
-    expect(policy?.if).toBe(verifier?.if)
-    expect(policy?.with).toEqual({
-      ref: "${{ steps.promotion-policy.outputs.sha }}",
-      "persist-credentials": false,
-    })
-    expect(verifier?.env).toMatchObject({
-      BASE_SHA: "${{ github.event.pull_request.base.sha }}",
+    const live = steps[1]
+    expect(job?.permissions).toEqual({ contents: "read" })
+    expect(live?.name).toBe("Require the current protected dev source for main")
+    expect(live?.if).toBe("github.base_ref == 'main'")
+    expect(live?.env).toEqual({
+      GH_TOKEN: "${{ github.token }}",
+      HEAD_REF: "${{ github.event.pull_request.head.ref }}",
       HEAD_SHA: "${{ github.event.pull_request.head.sha }}",
     })
-    expect(verifier?.run).toBe(
-      'bun scripts/exact-promotion.ts "$GITHUB_REPOSITORY" "$HEAD_REF" "$BASE_SHA" "$HEAD_SHA"',
+    expect(live?.uses).toBeUndefined()
+    for (const step of steps.slice(2)) expect(step.if).toBe("github.base_ref != 'main'")
+  })
+
+  test("version compares the exact PR base and head independently of source discovery", () => {
+    const steps = validation.jobs["version"]?.steps ?? []
+    for (const [name, ref] of [
+      ["Check out the head", "${{ github.event.pull_request.head.sha }}"],
+      ["Check out main", "${{ github.event.pull_request.base.sha }}"],
+    ]) {
+      const step = steps.find((item) => item.name === name)
+      expect(step?.with).toMatchObject({ ref, "persist-credentials": false })
+    }
+    expect(steps.find((step) => step.name === "Check the version")?.run).toBe(
+      "bun scripts/pr-checks.ts version main .",
     )
   })
 
-  test.skipIf(process.platform === "win32")(
-    "resolves policy only for the exact protected dev SHA",
+  test.skipIf(process.platform !== "linux")(
+    "the main source script rejects same-SHA aliases, forks and unverified live dev",
     () => {
-      const script = validation.jobs["branch-model"]?.steps?.find(
-        (step) => step.name === "Resolve the protected development policy SHA",
-      )?.run
-      if (!script) throw new Error("missing workflow policy resolution")
-      const temp = mkdtempSync(join(tmpdir(), "promotion-policy-"))
-      const a = "a".repeat(40)
-      const b = "b".repeat(40)
-      const c = "c".repeat(40)
-      const head = `release/0.4.0/promote/${a}/${b}/${c}`
-      try {
-        const cases = [
-          [head, b, true],
-          [head, c, false],
-          [head, "", false],
-          ["not-a-promotion", b, false],
-        ] as const
-        for (const [i, [headRef, selectedSha, matched]] of cases.entries()) {
-          const output = join(temp, `output-${i}`)
-          const run = Bun.spawnSync(
-            ["/bin/bash", "-uec", `gh() { printf '%s\\n' "$FIXTURE_SHA"; }\n${script}`],
-            {
-              env: {
-                HEAD_REF: headRef,
-                FIXTURE_SHA: selectedSha,
-                GITHUB_REPOSITORY: "owner/repo",
-                GITHUB_OUTPUT: output,
-              },
-              stdout: "pipe",
-              stderr: "pipe",
+      const scripts = validation.jobs["branch-model"]?.steps?.slice(0, 2).map(({ run }) => run)
+      if (scripts?.length !== 2 || scripts.some((script) => !script))
+        throw new Error("missing main source checks")
+      const repository = "owner/repo"
+      const head = "a".repeat(40)
+      const dev = { name: "dev", protected: true, commit: { sha: head } }
+      const cases = [
+        { name: "current protected dev", pass: true, lookup: true },
+        { name: "same SHA work branch", ref: "feature/x" },
+        { name: "same SHA fork named dev", repository: "fork/repo" },
+        { name: "missing head repository", repository: "" },
+        { name: "case-sensitive ref", ref: "DEV" },
+        { name: "retired promotion route", ref: "release/0.4.0/promote/a/b/c" },
+        { name: "retired publication repair", ref: "release/0.3.4/fix/publication-repair" },
+        { name: "retired integration branch", ref: "release/0.3.4/integration" },
+        { name: "missing SHA", sha: "" },
+        { name: "malformed SHA", sha: "a" },
+        { name: "moved dev", state: { ...dev, commit: { sha: "b".repeat(40) } }, lookup: true },
+        { name: "unprotected dev", state: { ...dev, protected: false }, lookup: true },
+        { name: "protection is not a boolean", state: { ...dev, protected: "true" }, lookup: true },
+        { name: "missing dev", state: {}, lookup: true },
+        { name: "wrong live ref", state: { ...dev, name: "other" }, lookup: true },
+        { name: "API failure", unavailable: true, lookup: true },
+      ] as const
+      const gh = `gh() {
+        printf '%s\\n' 'looked up dev' >&2
+        [[ "$#" == 6 && "$1" == api && "$2" == --hostname && "$3" == github.com &&
+          "$4" == "repos/$GITHUB_REPOSITORY/branches/dev" && "$5" == --jq ]] || return 2
+        [[ "$FIXTURE_UNAVAILABLE" == 0 ]] || return 1
+        printf '%s' "$FIXTURE_BRANCH" | jq -r "$6"
+      }`
+      for (const item of cases) {
+        const result = Bun.spawnSync(
+          ["/bin/bash", "-ue", "-o", "pipefail", "-c", [gh, ...scripts].join("\n")],
+          {
+            env: {
+              PATH: process.env["PATH"],
+              GITHUB_REPOSITORY: repository,
+              HEAD_REPOSITORY: "repository" in item ? item.repository : repository,
+              HEAD_REF: "ref" in item ? item.ref : "dev",
+              HEAD_SHA: "sha" in item ? item.sha : head,
+              FIXTURE_BRANCH: JSON.stringify("state" in item ? item.state : dev),
+              FIXTURE_UNAVAILABLE: "unavailable" in item ? "1" : "0",
             },
-          )
-          if (matched) {
-            expect(run.exitCode).toBe(0)
-            expect(readFileSync(output, "utf8")).toBe(`sha=${b}\n`)
-          } else {
-            expect(run.exitCode).not.toBe(0)
-            expect(() => readFileSync(output)).toThrow("ENOENT")
-          }
-        }
-      } finally {
-        rmSync(temp, { recursive: true, force: true })
+            stdout: "pipe",
+            stderr: "pipe",
+          },
+        )
+        expect(result.exitCode, item.name).toBe("pass" in item ? 0 : 1)
+        expect(result.stderr.toString().includes("looked up dev"), item.name).toBe("lookup" in item)
       }
     },
   )
