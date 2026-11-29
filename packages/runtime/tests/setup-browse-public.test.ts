@@ -120,7 +120,6 @@ const choiceSession = async (options: {
   readonly pairExit?: number
   readonly pairWrites?: boolean
   readonly pairedAt?: number
-  readonly pairExits?: readonly number[]
   readonly combined?: boolean
   readonly profileOnly?: boolean
 }) => {
@@ -160,7 +159,7 @@ const choiceSession = async (options: {
   const pair: BrowsePair = (command, args, { cwd, env: childEnv }) =>
     Effect.gen(function* () {
       if (!closed) return yield* Effect.die("pairing started before terminal restored")
-      const exit = options.pairExits?.[calls.length] ?? options.pairExit ?? 0
+      const exit = options.pairExit ?? 0
       started.push(Date.now())
       if (options.pairWrites !== false && exit === 0)
         yield* Effect.promise(() =>
@@ -247,6 +246,38 @@ const choiceSession = async (options: {
 }
 
 describe("public setup's OpenCode Browse choice", () => {
+  test.skipIf(process.platform !== "win32")(
+    "selected Helium Default pairs only when opening a new pairing cannot replace an existing record",
+    async () => {
+      const browser = browserDirectories(env(), "win32").find(({ name }) => name === "Helium")
+      if (browser === undefined) throw new Error("missing synthetic Helium browser")
+      const executable = join(env().LOCALAPPDATA, "imput", "Helium", "Application", "chrome.exe")
+      await mkdir(dirname(executable), { recursive: true })
+      await writeFile(executable, "synthetic executable; never run")
+      await json(join(browser.directory, "Local State"), {
+        profile: { info_cache: { Default: {} } },
+      })
+      await json(join(browser.directory, "Default", "Preferences"), {
+        extensions: { settings: { [BROWSE_EXTENSION_IDS[0]!]: {} } },
+      })
+      await paired(1)
+      const before = await readFile(browsePairingFile(env()), "utf8")
+      const pending = await choiceSession({ select: true, browserIds: ["helium"], combined: true })
+      expect(pending.offeredBrowserIds).toContain("helium")
+      expect(pending.calls).toEqual([])
+      expect(JSON.stringify(pending.result)).toContain("Helium, Default: pending")
+      expect(JSON.stringify(pending.result)).toContain("connection not verified for this profile")
+      expect(await readFile(browsePairingFile(env()), "utf8")).toBe(before)
+
+      await rm(browsePairingFile(env()))
+      await rm(receipt(), { force: true })
+      const fresh = await choiceSession({ select: true, browserIds: ["helium"], combined: true })
+      expect(fresh.calls).toEqual([`bunx --package ${PIN} browse pair`])
+      expect(JSON.stringify(fresh.result)).toContain("a new connection was seen")
+      expect(JSON.stringify(fresh.result)).toContain("did not verify the local profile identity")
+    },
+  )
+
   test.skipIf(process.platform !== "linux")(
     "named Codex opens the official store if needed only after reviewed apply and terminal restore",
     async () => {
@@ -398,39 +429,34 @@ describe("public setup's OpenCode Browse choice", () => {
     },
   )
 
-  test.each([0, 1])(
-    "ready selected browsers each get a labeled official handoff; second exit %i keeps the first",
-    async (secondExit) => {
-      const chrome = await profiles()
-      const edge = browserDirectories(env()).find(({ name }) => name === "Microsoft Edge")
-      if (edge === undefined) throw new Error("Microsoft Edge fixture root missing")
-      await json(join(edge.directory, "Default", "Preferences"), {
-        extensions: { settings: { [BROWSE_EXTENSION_IDS[0] ?? ""]: {} } },
-      })
-      const browserIds = ["chrome", "edge"]
-      const run = await choiceSession({ browserIds, pairExits: [0, secondExit] })
-      expect(run.review?.join("\n")).toContain(`${chrome}, Profile 1: enter its own one-time code`)
-      expect(run.review?.join("\n")).toContain(
-        "Microsoft Edge, Default: enter its own one-time code",
-      )
-      expect(run.notices.filter((line) => line.includes("Enter this one-time code"))).toEqual([
-        `OpenCode Browse: ${chrome}, Profile 1. Enter this one-time code in that profile only.`,
-        "OpenCode Browse: Microsoft Edge, Default. Enter this one-time code in that profile only.",
-      ])
-      expect(run.calls).toEqual(
-        Array.from({ length: 2 }, () => `bunx --package ${PIN} browse pair`),
-      )
-      expect(run.versions).toEqual([`bunx --package ${PIN} browse --version`])
-      expect(run.result).toMatchObject({ kind: "applied", report: { ok: secondExit === 0 } })
-      const stored = await Bun.file(browsePairingFile(env())).json()
-      expect(Object.keys(stored)).toEqual(
-        secondExit === 0 ? ["profile-0", "profile-1"] : ["profile-0"],
-      )
-      const repeated = await choiceSession({ browserIds })
-      expect(repeated.calls).toEqual([])
-      expect(repeated.review?.join("\n")).toContain("connection not verified for this profile")
-    },
-  )
+  test("only the first selected profile gets a code; subsequent profiles are pending", async () => {
+    const chrome = await profiles()
+    const edge = browserDirectories(env()).find(({ name }) => name === "Microsoft Edge")
+    if (edge === undefined) throw new Error("Microsoft Edge fixture root missing")
+    await json(join(edge.directory, "Default", "Preferences"), {
+      extensions: { settings: { [BROWSE_EXTENSION_IDS[0] ?? ""]: {} } },
+    })
+    const browserIds = ["chrome", "edge"]
+    const run = await choiceSession({ browserIds })
+    expect(run.review?.join("\n")).toContain(`${chrome}, Profile 1: enter its own one-time code`)
+    expect(run.review?.join("\n")).toContain(
+      "Microsoft Edge, Default: left pending to protect existing pairings",
+    )
+    expect(run.notices.filter((line) => line.includes("Enter this one-time code"))).toEqual([
+      `OpenCode Browse: ${chrome}, Profile 1. Enter this one-time code in that profile only.`,
+    ])
+    expect(run.calls).toEqual([`bunx --package ${PIN} browse pair`])
+    expect(run.versions).toEqual([`bunx --package ${PIN} browse --version`])
+    expect(run.result).toMatchObject({ kind: "applied", report: { ok: true } })
+    expect(JSON.stringify(run.result)).toContain("No second code was requested")
+    const file = browsePairingFile(env())
+    const stored = await readFile(file, "utf8")
+    expect(Object.keys(JSON.parse(stored))).toEqual(["profile-0"])
+    const repeated = await choiceSession({ browserIds })
+    expect(repeated.calls).toEqual([])
+    expect(repeated.review?.join("\n")).toContain("connection not verified for this profile")
+    expect(await readFile(file, "utf8")).toBe(stored)
+  })
 
   test.skipIf(process.platform !== "linux")(
     "an old global pairing is not evidence for either selected profile, even when the CLI pin is verified",
@@ -457,7 +483,9 @@ describe("public setup's OpenCode Browse choice", () => {
         report: {
           ok: true,
           lines: expect.arrayContaining([
-            expect.stringContaining("Helium, Default: connection not verified for this profile"),
+            expect.stringContaining(
+              "Helium, Default: pending: connection not verified for this profile",
+            ),
             expect.stringContaining("Microsoft Edge, Default: add the official Browse extension"),
           ]),
         },
@@ -638,14 +666,14 @@ describe("public setup's OpenCode Browse choice", () => {
     }
     expect(text()).toContain("Codex In-App Browser")
     await click("ChatGPT browser extension")
-    expect(text()).toContain("Install in Helium")
-    expect(text()).toContain("Install in Aurora Browser")
+    expect(text()).toContain("Open store in Helium")
+    expect(text()).toContain("Open store in Aurora Browser")
     expect(text()).not.toMatch(/Firefox|Internet Explorer|not supported|compatibility unverified/i)
-    await click("Install in Aurora Browser")
-    expect(text()).toContain("Install in Aurora Browser (selected)")
-    await click("Install in Helium")
-    expect(text()).toContain("Install in Helium (selected)")
-    expect(text()).not.toContain("Install in Aurora Browser (selected)")
+    await click("Open store in Aurora Browser")
+    expect(text()).toContain("Open store in Aurora Browser (selected)")
+    await click("Open store in Helium")
+    expect(text()).toContain("Open store in Helium (selected)")
+    expect(text()).not.toContain("Open store in Aurora Browser (selected)")
     expect(text()).toMatch(/opens the official\s+store if needed/)
     await screen.keys("escape", "end", "enter")
     expect(screen.reviews[0]).toMatchObject({ codexBrowserHandoff: "helium" })

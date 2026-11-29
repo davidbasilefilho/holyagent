@@ -542,6 +542,41 @@ test.skipIf(!shouldRunLinux)(
 )
 
 test.skipIf(!shouldRunLinux)(
+  "old pairing does not prevent opening the store for a selected profile missing the extension",
+  async () => {
+    await program(executable())
+    await pairing()
+    const original = await readFile(browsePairingFile(env()), "utf8")
+    const s = desktop()
+    const plan = await Effect.runPromise(
+      planTerminalBrowse(env(), directory, "chrome").pipe(Effect.provide(s.layer)),
+    )
+    expect(plan.next).toBe("extension")
+    const opened: Array<readonly string[]> = []
+    const report = await Effect.runPromise(
+      runTerminalBrowse(
+        env(),
+        directory,
+        root,
+        "chrome",
+        plan,
+        () => Effect.die("must not wait for installation when pairing is blocked"),
+        {
+          open: (_command, args) => Effect.sync(() => void opened.push(args)),
+          pair: () => Effect.die("must not mint a code with an existing pairing"),
+          probeRelay: () => Effect.die("opening a store does not use the relay"),
+        },
+      ).pipe(Effect.provide(s.layer)),
+    )
+    expect(report.ok).toBe(true)
+    expect(report.lines.join()).toContain("Installation is pending")
+    expect(report.lines.join()).toContain("did not verify a connection")
+    expect(opened).toEqual([["--profile-directory=Default", BROWSE_EXTENSION_STORE]])
+    expect(await readFile(browsePairingFile(env()), "utf8")).toBe(original)
+  },
+)
+
+test.skipIf(!shouldRunLinux)(
   "the pairing runner has no terminal stdin and is cancelled with its process scope",
   async () => {
     const runner = executable("bunx")

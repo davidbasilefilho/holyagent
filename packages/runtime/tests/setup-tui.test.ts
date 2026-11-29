@@ -168,7 +168,7 @@ describe("the setup interface, review and apply", () => {
     await screen.keys("escape")
     await clickText(screen, "ChatGPT browser extension")
     expect(screen.lines().join("\n")).toContain("[x] Skip")
-    await clickText(screen, "Install in Microsoft Edge (Profile 2)")
+    await clickText(screen, "Open store in Microsoft Edge (Profile 2)")
     await screen.keys("escape")
     expect(screen.lines().find(ROW("ChatGPT browser extension"))).toContain("[x] Open store")
     expect(screen.applies).toHaveLength(0)

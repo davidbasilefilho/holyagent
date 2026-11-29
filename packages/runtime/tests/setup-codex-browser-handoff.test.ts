@@ -164,8 +164,13 @@ describe("official Codex desktop browser extension handoff", () => {
       expect(result.ok).toBe(id === "helium" || id === "edge" || id === "registered-aurora")
       if (result.ok) {
         expect(result.lines.join("\n")).toContain("pending")
+        expect(result.lines.join("\n")).toContain("Requested the official store")
+        expect(result.lines.join("\n")).toContain("Installation and connection are not verified")
         expect(result.lines.join("\n")).toContain(
           "Verify or switch to the intended browser profile",
+        )
+        expect(result.lines.join("\n").includes("desktop support is unverified")).toBe(
+          id !== "edge",
         )
       }
     }
@@ -245,6 +250,7 @@ describe("official Codex desktop browser extension handoff", () => {
         )
       const pending = await open("helium:Profile 2")
       expect(pending.lines.join("\n")).toContain("pending in Helium (Profile 2)")
+      expect(pending.lines.join("\n")).toContain("desktop support is unverified")
       expect(browser.calls).toEqual([
         {
           command: executable,
@@ -358,6 +364,9 @@ describe("official Codex desktop browser extension handoff", () => {
           lines: [
             `= ChatGPT browser extension: installation detected in ${name} (Profile 2).${disableReasons.length === 0 ? "" : " The profile reports it disabled."}`,
             expect.stringContaining(`pending connection in ${name} (Profile 2).`),
+            ...(browserId === "helium"
+              ? [expect.stringContaining("desktop support is unverified")]
+              : []),
           ],
         })
         expect(result.lines.join("\n")).toContain("Confirm Manage in ChatGPT desktop")

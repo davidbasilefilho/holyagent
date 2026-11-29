@@ -3994,7 +3994,7 @@ var rowsOf = (offer, state) => {
   return [
     ...selected === undefined ? [] : ["enablePi"],
     ...(offer.providers ?? []).map((provider) => `provider:${provider}`),
-    ...offer.t3 && offer.device !== undefined ? ["deviceAccess"] : [],
+    ...offer.t3 && (offer.device !== undefined || offer.deviceSetup === true) ? ["deviceAccess"] : [],
     ...offer.t3 && offer.worktrees ? ["worktrees"] : [],
     ...offer.capabilities.map((capability) => `${CAPABILITY_ROW}${capability.feature}`)
   ];
@@ -4308,7 +4308,7 @@ var hintOf = (row, offer) => {
   if (providerOf(row, offer) !== undefined)
     return "Enable each provider you want HolyAgent to use. This does not choose a default model.";
   if (row === "deviceAccess")
-    return `Lets agents use the iOS simulator or an Android emulator. Found: ${offer.device ?? "no device host"}.`;
+    return offer.deviceSetup === true ? `Prepare the simulator and verify readiness before enabling device access. ${offer.device === undefined ? "No installed SDK or Xcode was found." : `Found ${offer.device}, not yet verified.`} Select to allow missing permitted packages to be downloaded. Setup does not accept licenses or change system settings.` : `Lets agents use the iOS simulator or an Android emulator. Found: ${offer.device ?? "no device host"}.`;
   if (row === "worktrees")
     return "New T3 Code threads start in their own git worktree instead of the local checkout.";
   const capability = capabilityOf(row, offer);
@@ -4418,7 +4418,7 @@ var settingsLines = (state, context) => {
       const id = option.slice("extension:".length);
       const candidate = extensionBrowsers(offer).find((entry) => entry.id === id);
       const name = candidate?.name ?? "";
-      return `Install in ${name}${state.choices.codexBrowserHandoff === id ? " (selected)" : ""}`;
+      return `Open store in ${name}${state.choices.codexBrowserHandoff === id ? " (selected)" : ""}`;
     }
     if (option === "capability")
       return enabled ? "Disable browser-use" : "Enable browser-use";

@@ -7,6 +7,7 @@ import {
   isChromiumBrowser,
   systemDefaultBrowser,
 } from "../../../../core/src/setup/browser-discovery.ts"
+import { deviceToolchainSupported } from "../../../../core/src/setup/device-toolchains.ts"
 import {
   type PiRegistrationConflict,
   PiRegistrationReview,
@@ -20,13 +21,14 @@ import {
 } from "../../config/capabilities.ts"
 import { type Config, PiProvider } from "../../config/schema.ts"
 import { inCloudSession } from "../../vcs/identity.ts"
+import { liveBrowseDesktop } from "../browse-handoff.ts"
+import { browseRelaySafe, checkLocalBrowseRelay } from "../browse-local-relay.ts"
 import {
   type BrowsePair,
   type BrowsePlan,
   type BrowseTarget,
   browseReview,
   configureBrowse,
-  pairBrowseOnTerminal,
   planBrowse,
 } from "../browse-setup.ts"
 import { BROWSE_EXTENSION_STORE } from "../browse.ts"
@@ -39,7 +41,7 @@ import {
 } from "../codex-browser-handoff.ts"
 import type { Env } from "../environment.ts"
 import { SetupFailure } from "../errors.ts"
-import { describeForm, type FormChoice, inCi } from "../form.ts"
+import { describeForm, type FormChoice, inCi, localGraphicalHostUnavailable } from "../form.ts"
 import { type CapabilityChoices, loadPiConfigSource, piInUse } from "../pi-check.ts"
 import { added, hint, type Report } from "../report.ts"
 import type { Scope } from "../scope.ts"
@@ -240,6 +242,7 @@ export const reviewOf = (
   preview: T3Preview | undefined,
   choices: Choices,
   capabilities: ReadonlyArray<ReviewLine> = [],
+  publicDeviceSetup?: boolean,
 ): Review => {
   if (preview === undefined) return { file: undefined, capabilities, choices: [], always: [] }
   const unit = (choice: T3UnitPreview["choice"]) => preview.units.find((u) => u.choice === choice)
@@ -249,14 +252,24 @@ export const reviewOf = (
     capabilities,
     choices: [
       ...(pi === undefined ? [] : [lineOf({ ...pi, name: "Pi provider" })]),
-      ...(preview.device === undefined
-        ? []
-        : [
-            choiceLine(
-              "T3 Device Simulator",
-              choices.deviceAccess ? unit("deviceAccess") : undefined,
-            ),
-          ]),
+      ...(publicDeviceSetup === true
+        ? [
+            {
+              mark: choices.deviceAccess ? ("~" as const) : ("-" as const),
+              name: "T3 Device Simulator",
+              detail: choices.deviceAccess
+                ? "check prerequisites and install permitted missing SDK packages; enable settings only if simulator readiness is verified"
+                : "not selected; keep current simulator settings and do not download",
+            },
+          ]
+        : publicDeviceSetup === false || preview.device === undefined
+          ? []
+          : [
+              choiceLine(
+                "T3 Device Simulator",
+                choices.deviceAccess ? unit("deviceAccess") : undefined,
+              ),
+            ]),
       ...(preview.worktreesAllowed
         ? [
             choiceLine(
@@ -282,6 +295,8 @@ export interface InteractiveOptions {
   readonly choiceFlag: boolean
   /** Public setup loads the packaged renderer and stops if it fails. */
   readonly t3Workflow?: boolean
+  /** Public Pi setup offers device preparation as an explicit choice. */
+  readonly prepareDevices?: true
   /** Available only on public Pi setup; uses the runner that installed the public CLI. */
   readonly browse?: {
     readonly packageRoot: string | undefined
@@ -383,6 +398,23 @@ export const runInteractive = Effect.fn("runInteractive")(function* (options: In
       )
   const config = source?.config
   const preview = yield* t3Offer(options.env, options.cwd, { ...options, piUsed, config })
+  const deviceSetup =
+    options.prepareDevices === true
+      ? preview?.deviceSetupAllowed === true &&
+        options.form.form === "normal" &&
+        deviceToolchainSupported(process.platform, process.arch) &&
+        localGraphicalHostUnavailable(options.env) === undefined
+      : undefined
+  const deviceReviewLines = (choices: Choices): ReadonlyArray<string> =>
+    deviceSetup !== true
+      ? []
+      : [
+          hint(
+            choices.deviceAccess
+              ? `T3 Device Simulator: ${options.dryRun ? "would install" : "install"} permitted missing SDK packages and enable settings only after verifying readiness`
+              : "T3 Device Simulator: not selected; keep current simulator settings and do not download",
+          ),
+        ]
   const features =
     config === undefined || !config.pi.enable ? undefined : featureSwitches(config.pi.features)
   const offers =
@@ -528,7 +560,7 @@ export const runInteractive = Effect.fn("runInteractive")(function* (options: In
           return {
             target,
             next: "manual",
-            guidance: `connection not verified for this profile. Keep existing pairings. Check the Browse extension Options in this exact profile and browse pair --list; run ${browse.command ?? "the official browse pair command"} only if this profile is not paired`,
+            guidance: `pending: connection not verified for this profile. Browse cannot target a profile or prevent replacing its existing pairing on redemption. Keep existing pairings. Check Options in this exact profile and browse pair --list; run ${browse.command ?? "the official browse pair command"} only if this profile is not already paired`,
           }
         return { target, next: "pair" }
       }
@@ -626,6 +658,11 @@ export const runInteractive = Effect.fn("runInteractive")(function* (options: In
     env: options.env,
     offer: {
       ...offerOf(preview, offers, options.form),
+      ...(deviceSetup === true
+        ? { deviceSetup: true }
+        : deviceSetup === false
+          ? { device: undefined }
+          : {}),
       ...(browse === undefined
         ? {}
         : {
@@ -670,6 +707,7 @@ export const runInteractive = Effect.fn("runInteractive")(function* (options: In
     },
     initial: {
       ...DEFAULT_CHOICES,
+      ...(options.prepareDevices === true ? { deviceAccess: false } : {}),
       capabilities: initialSwitches,
       ...(initialBrowsers === undefined ? {} : { browseBrowserIds: initialBrowsers }),
       ...(browse?.action === undefined || initialSwitches["browserUse"] !== true
@@ -751,6 +789,7 @@ export const runInteractive = Effect.fn("runInteractive")(function* (options: In
                   name: label(target),
                   ok: report.ok,
                   lines: [
+                    ...(target === "pi" ? deviceReviewLines(choices) : []),
                     ...report.lines,
                     ...(target !== "codex" || handoff === undefined
                       ? []
@@ -824,7 +863,7 @@ export const runInteractive = Effect.fn("runInteractive")(function* (options: In
                     lines:
                       choices.keepManagedConflicts === true && registration !== undefined
                         ? [skippedConflicts("pi")]
-                        : report.lines,
+                        : [...deviceReviewLines(choices), ...report.lines],
                   },
                 ],
               } satisfies Review
@@ -844,6 +883,7 @@ export const runInteractive = Effect.fn("runInteractive")(function* (options: In
               next === undefined || "line" in next ? undefined : next,
               choices,
               capabilityReview(initialSwitches, choices.capabilities, options.form),
+              deviceSetup,
             ),
             ...browserReview,
           }
@@ -1051,7 +1091,7 @@ export const runInteractive = Effect.fn("runInteractive")(function* (options: In
                   .notify(
                     plain(
                       stagedBrowse.targets !== undefined && stagedBrowse.next === "pair"
-                        ? "OpenCode Browse: verifying the pinned CLI, then pairing the reviewed profiles one at a time."
+                        ? "OpenCode Browse: verifying the pinned CLI, then offering one code for the first eligible reviewed profile."
                         : stagedBrowse.next === "pair"
                           ? `OpenCode Browse: verifying the pinned CLI, then pairing ${stagedBrowse.target ?? "your browser"}.`
                           : "OpenCode Browse: verifying the pinned CLI.",
@@ -1062,7 +1102,11 @@ export const runInteractive = Effect.fn("runInteractive")(function* (options: In
                       configureBrowse(
                         options.env,
                         stagedBrowse,
-                        options.browse?.pair ?? pairBrowseOnTerminal,
+                        options.browse?.pair ??
+                          ((command, args, processOptions) =>
+                            checkLocalBrowseRelay(processOptions.env, browseRelaySafe).pipe(
+                              Effect.andThen(liveBrowseDesktop.pair(command, args, processOptions)),
+                            )),
                         options.notify,
                       ),
                     ),

@@ -4,10 +4,12 @@ import { join, win32 } from "node:path"
 import { Effect, Layer, Option } from "effect"
 
 import { FileSystem, nodeFileSystem } from "../../core/src/ports/filesystem.ts"
+import { allowSearchToolPreparation } from "../src/cli/setup.ts"
 import { doctor } from "../src/setup/doctor.ts"
 import {
   INSTALL_COMMANDS,
   lookupSearchTool,
+  prepareSearchToolLines,
   searchToolLines,
   setupToolLine,
 } from "../src/setup/search-tools.ts"
@@ -170,9 +172,19 @@ describe("holyagent setup, rg and fd", () => {
 })
 
 describe("Windows standalone search resolution", () => {
-  const env = { USERPROFILE: "C:\\Users\\Fixture", PATH: "C:\\trusted" }
+  const env = {
+    USERPROFILE: "C:\\Users\\Fixture",
+    TEMP: "C:\\Users\\Fixture\\AppData\\Local\\Temp",
+    PATH: "C:\\trusted",
+  }
   const cwd = "C:\\projects\\checkout"
   const mise = "C:\\trusted\\mise.exe"
+  const appData = win32.join(env.USERPROFILE, "AppData", "Local")
+  const miseDir = win32.join(appData, "mise", "bin")
+  const offPathMise = win32.join(miseDir, "mise.exe")
+  const wingetRoot = win32.join(appData, "Microsoft", "WinGet")
+  const portableLink = win32.join(wingetRoot, "Links", "rg.exe")
+  const portableBin = win32.join(wingetRoot, "Packages", "rg", "rg.exe")
   const install = win32.join(
     env.USERPROFILE,
     "mise",
@@ -187,31 +199,54 @@ describe("Windows standalone search resolution", () => {
       readonly onPath?: string
       readonly rejected?: boolean
       readonly noMise?: boolean
+      readonly localMise?: boolean
+      readonly portable?: string
+      readonly env?: Record<string, string>
+      readonly redirectedTemp?: boolean
+      readonly install?: "success" | "failure" | "unverified"
       readonly badInventory?: boolean
       readonly resolved?: string
     } = {},
   ) => {
     const calls: ReadonlyArray<string>[] = []
+    const effectiveEnv = { ...env, ...options.env }
+    const misePath = options.localMise ? offPathMise : mise
+    let rgInstalled = options.install === undefined
     const shell = Layer.succeed(
       Shell,
       Shell.of({
         which: (command, whichOptions) =>
           Effect.succeed(
-            command === "mise" && options.noMise !== true
-              ? Option.some(mise)
-              : command === "rg" && whichOptions?.directory === install
-                ? Option.some(native)
-                : command === "rg" && options.onPath !== undefined
-                  ? Option.some(options.onPath)
-                  : command === "rg" && options.rejected && whichOptions?.strict === undefined
-                    ? Option.some(win32.join(cwd, "rg.cmd"))
-                    : Option.none(),
+            command === "mise" &&
+              options.noMise !== true &&
+              (!options.localMise || whichOptions?.directory === miseDir)
+              ? Option.some(misePath)
+              : command === "rg" &&
+                  options.portable !== undefined &&
+                  whichOptions?.directory === win32.dirname(options.portable)
+                ? Option.some(options.portable)
+                : command === "rg" && whichOptions?.directory === install
+                  ? Option.some(native)
+                  : command === "rg" && options.onPath !== undefined
+                    ? Option.some(options.onPath)
+                    : command === "rg" && options.rejected && whichOptions?.strict === undefined
+                      ? Option.some(win32.join(cwd, "rg.cmd"))
+                      : Option.none(),
           ),
         run: (command, args, runOptions) =>
           Effect.sync(() => {
             calls.push(args)
-            expect(command).toBe(mise)
+            expect(command).toBe(misePath)
             expect(runOptions.cwd).toBe(env.USERPROFILE)
+            if (args.includes("install")) {
+              expect(runOptions.env).not.toHaveProperty("PATH")
+              expect(runOptions.env).not.toHaveProperty("MISE_OFFLINE")
+              if (options.env?.gh_token !== undefined)
+                expect(runOptions.env?.gh_token).toBeUndefined()
+              if (args.at(-1)?.includes("ripgrep") && options.install === "success")
+                rgInstalled = true
+              return { exitCode: options.install === "failure" ? 5 : 0, stdout: "", stderr: "" }
+            }
             expect(runOptions.env).toEqual({
               MISE_OFFLINE: "1",
               MISE_AUTO_INSTALL: "0",
@@ -223,9 +258,16 @@ describe("Windows standalone search resolution", () => {
               stdout: options.badInventory
                 ? "not JSON"
                 : args.includes("ls")
-                  ? JSON.stringify([
-                      { version: "16.0.0", install_path: install, installed: true, active: false },
-                    ])
+                  ? rgInstalled && args.at(-1)?.includes("ripgrep")
+                    ? JSON.stringify([
+                        {
+                          version: "16.0.0",
+                          install_path: install,
+                          installed: true,
+                          active: false,
+                        },
+                      ])
+                    : "[]"
                   : JSON.stringify([{ name: "rg.exe", path: bin, symlink: true }]),
             }
           }),
@@ -238,19 +280,38 @@ describe("Windows standalone search resolution", () => {
         lstatSync: (() => {
           throw Object.assign(new Error("missing"), { code: "ENOENT" })
         }) as typeof nodeFileSystem.lstatSync,
-        realpathSync: ((path: string) =>
-          path === bin ? (options.resolved ?? native) : path) as typeof nodeFileSystem.realpathSync,
+        realpathSync: ((path: string) => {
+          if (path.startsWith("/"))
+            throw Object.assign(new Error("not a native fixture path"), { code: "ENOENT" })
+          return path === portableLink
+            ? (options.portable ?? path)
+            : path === bin
+              ? (options.resolved ?? native)
+              : options.redirectedTemp && path.startsWith(env.TEMP)
+                ? "C:\\shared"
+                : path
+        }) as typeof nodeFileSystem.realpathSync,
       }),
     )
     return {
       calls,
       run: (tool: "rg" | "fd" = "rg") =>
         Effect.runPromise(
-          lookupSearchTool(env, cwd, tool, "win32").pipe(Effect.provide(shell), Effect.provide(fs)),
+          lookupSearchTool(effectiveEnv, cwd, tool, "win32").pipe(
+            Effect.provide(shell),
+            Effect.provide(fs),
+          ),
         ),
       lines: () =>
         Effect.runPromise(
-          searchToolLines(env, cwd, setupToolLine, "win32").pipe(
+          searchToolLines(effectiveEnv, cwd, setupToolLine, "win32").pipe(
+            Effect.provide(shell),
+            Effect.provide(fs),
+          ),
+        ),
+      prepare: (mode: "check" | "preview" | "apply", platform: NodeJS.Platform = "win32") =>
+        Effect.runPromise(
+          prepareSearchToolLines(effectiveEnv, cwd, mode, platform).pipe(
             Effect.provide(shell),
             Effect.provide(fs),
           ),
@@ -272,6 +333,74 @@ describe("Windows standalone search resolution", () => {
       ["--no-config", "ls", "--installed", "--json", "aqua:BurntSushi/ripgrep"],
       ["--no-config", "bin-paths", "--json", "aqua:BurntSushi/ripgrep@16.0.0"],
     ])
+  })
+
+  test("finds a portable WinGet link off PATH, but rejects a link escaping the user installation root", async () => {
+    const linked = fixture({ noMise: true, portable: portableBin })
+    expect(await linked.run()).toEqual({ kind: "windows", path: portableBin })
+    expect(linked.calls).toEqual([])
+    const escaped = fixture({ noMise: true, portable: "C:\\elsewhere\\rg.exe" })
+    expect(await escaped.run()).toEqual({ kind: "missing" })
+  })
+
+  test("reuses installed tools through mise's user bin even in a stale terminal", async () => {
+    const example = fixture({ localMise: true, env: { HOME: "/c/Users/Fixture" } })
+    expect(await example.run()).toEqual({ kind: "mise", path: native })
+  })
+
+  test("previews without installing, then uses existing mise and verifies each missing tool independently", async () => {
+    const example = fixture({ localMise: true, install: "success", env: { gh_token: "fixture" } })
+    const preview = await example.prepare("preview")
+    expect(preview[0]).toContain("would install aqua:BurntSushi/ripgrep")
+    expect(example.calls.some((args) => args.includes("install"))).toBe(false)
+    const [rg, fd] = await example.prepare("apply")
+    expect(rg).toContain(`available at ${native} after mise setup`)
+    expect(fd).toContain("did not produce a verifiable executable")
+    expect(example.calls.filter((args) => args.includes("install"))).toEqual([
+      ["--no-config", "--no-env", "--no-hooks", "install", "aqua:BurntSushi/ripgrep@latest"],
+      ["--no-config", "--no-env", "--no-hooks", "install", "aqua:sharkdp/fd@latest"],
+    ])
+  })
+
+  test("never replaces an existing binary, bypasses offline/custom locations, or calls WinGet after a failed install", async () => {
+    const existing = fixture({ onPath: "C:\\trusted\\rg.exe", install: "success" })
+    expect((await existing.prepare("apply"))[0]).toContain("found at C:\\trusted\\rg.exe")
+    expect(existing.calls.some((args) => args.at(-1) === "aqua:BurntSushi/ripgrep@latest")).toBe(
+      false,
+    )
+    for (const configuration of [{ MISE_OFFLINE: "true" }, { mise_data_dir: "C:\\shared" }]) {
+      const guarded = fixture({ localMise: true, install: "failure", env: configuration })
+      expect((await guarded.prepare("apply"))[0]).toContain("automatic setup")
+      expect(guarded.calls.some((args) => args.includes("install"))).toBe(false)
+    }
+    const redirected = fixture({ install: "failure", redirectedTemp: true })
+    expect((await redirected.prepare("apply"))[0]).toContain(
+      "default user locations are not confirmed",
+    )
+    expect(redirected.calls.some((args) => args.includes("install"))).toBe(false)
+    const failed = fixture({ install: "failure" })
+    expect((await failed.prepare("apply"))[0]).toContain("mise setup exited with code 5")
+    const unsupported = fixture({ install: "failure" })
+    await unsupported.prepare("check")
+    await unsupported.prepare("apply", "linux")
+    expect(unsupported.calls.some((args) => args.includes("install"))).toBe(false)
+  })
+
+  test("local public Claude selection is required even if an unattended or remote call forces normal", async () => {
+    const tty = { stdin: true, stdout: true }
+    expect(allowSearchToolPreparation(env, "public", tty, true, false, "win32")).toBe(true)
+    expect(allowSearchToolPreparation(env, "agent", tty, true, false, "win32")).toBe(false)
+    expect(allowSearchToolPreparation(env, "public", undefined, true, false, "win32")).toBe(false)
+    expect(allowSearchToolPreparation(env, "public", tty, false, false, "win32")).toBe(false)
+    expect(allowSearchToolPreparation(env, "public", tty, true, true, "win32")).toBe(false)
+    for (const remote of [{ CI: "true" }, { SSH_TTY: "fixture" }, { SESSIONNAME: "Services" }]) {
+      expect(
+        allowSearchToolPreparation({ ...env, ...remote }, "public", tty, true, false, "win32"),
+      ).toBe(false)
+      const example = fixture({ env: remote, install: "failure" })
+      await example.prepare("apply")
+      expect(example.calls.some((args) => args.includes("install"))).toBe(false)
+    }
   })
 
   test("a repository-local path or an unverified mise target is not launched", async () => {

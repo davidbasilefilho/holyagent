@@ -354,7 +354,7 @@ export const runTerminalBrowse = Effect.fn("runTerminalBrowse")(function* (
         return yield* failure("the browser or selected profile changed; run setup again")
     })
   const profile = label(expected)
-  const kept = `existing pairings were kept. Setup did not verify a connection for ${profile}. Check the Browse extension Options in that profile and run browse pair only if it is not connected.`
+  const kept = `existing pairings were kept. Setup did not verify a connection for ${profile}. Browse cannot target a profile or prevent replacing a pairing when that profile redeems a code. Check Options in this exact profile and run browse pair only if it is not already paired.`
   const open = (url: string) =>
     host.open(
       expected.executable,
@@ -370,9 +370,19 @@ export const runTerminalBrowse = Effect.fn("runTerminalBrowse")(function* (
       return pending(
         `extension is disabled in ${profile}. Enable it in the browser and rerun setup.`,
       )
-    if (expected.next !== "store") yield* checkLocalRelay
-    if (!wait.reopenPaired && (yield* readBrowsePairing(env)).state === "paired")
+    const initialPairing = yield* readBrowsePairing(env)
+    if (initialPairing.state === "paired") {
+      if (expected.next === "store" || expected.next === "extension") {
+        yield* open(BROWSE_EXTENSION_STORE)
+        return pending(`opened the official store in ${profile}. Installation is pending; ${kept}`)
+      }
+      if (wait.reopenPaired && isKnownExtension(expected.extensionId)) {
+        yield* open(`chrome-extension://${expected.extensionId}/settings.html`)
+        return pending(`opened extension Options in ${profile}; ${kept}`)
+      }
       return pending(kept)
+    }
+    if (expected.next !== "store") yield* checkLocalRelay
     if (expected.next === "store") {
       yield* open(BROWSE_EXTENSION_STORE)
       return pending(
@@ -403,11 +413,7 @@ export const runTerminalBrowse = Effect.fn("runTerminalBrowse")(function* (
     const options = `chrome-extension://${ready.extensionId}/settings.html`
     yield* checkLocalRelay
     const pairing = yield* readBrowsePairing(env)
-    if (pairing.state === "paired") {
-      if (!wait.reopenPaired) return pending(kept)
-      yield* open(options)
-      return pending(`opened extension Options in ${profile}; ${kept}`)
-    }
+    if (pairing.state === "paired") return pending(kept)
     const plan = yield* planBrowse(env, packageRoot)
     if (plan.action === undefined || plan.next !== "pair")
       return yield* failure(`automatic pairing is not available. ${plan.state}`)
@@ -419,6 +425,10 @@ export const runTerminalBrowse = Effect.fn("runTerminalBrowse")(function* (
         if ((yield* readBrowsePairing(env)).state !== "unpaired")
           return yield* failure("pairing state changed; existing pairings were kept")
         yield* open(options)
+        if ((yield* readBrowsePairing(env)).state !== "unpaired")
+          return yield* failure(
+            "pairing state changed after opening Options; no code was requested",
+          )
         return yield* host.pair(command, args, processOptions)
       }).pipe(
         Effect.provideService(Shell, shell),

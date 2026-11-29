@@ -4,6 +4,7 @@ import { delimiter, dirname, join } from "node:path"
 
 import { Effect } from "effect"
 
+import { deviceToolchainSupported } from "../../core/src/setup/device-toolchains.ts"
 import { StdinMissing } from "../src/cli/errors.ts"
 import { run } from "../src/cli/program.ts"
 import type { SetupTuiLoader } from "../src/cli/types.ts"
@@ -727,6 +728,91 @@ describe("setup with the interface", () => {
     })
     await cli([], { terminal: TERMINAL, setupTui: shown.loader })
     expect(seen?.offer.device).toBeUndefined()
+  })
+
+  test.skipIf(!deviceToolchainSupported(process.platform, process.arch))(
+    "public local setup offers and reviews Device Simulator on a fresh host without downloading or pretending to enable it",
+    async () => {
+      await machine({ sdk: false })
+      const pi = join(home, "pi")
+      const config = await Effect.runPromise(defaultConfig)
+      await Bun.write(
+        join(pi, "settings.json"),
+        JSON.stringify({
+          packages: piPackages(config, undefined, "normal"),
+        }),
+      )
+      let seen: TuiInput | undefined
+      const shown = interface_(async (input) => {
+        seen = input
+        const notSelected: Choices = {
+          ...input.initial,
+          piProviders: { providers: ["openai-codex"] },
+          browseSetup: false,
+        }
+        const skipped = await input.review(notSelected)
+        expect(skipped.harnesses?.flatMap(({ lines }) => lines).join("\n")).toContain(
+          "not selected; keep current simulator settings and do not download",
+        )
+        const selected: Choices = { ...notSelected, deviceAccess: true }
+        const review = await input.review(selected)
+        expect(review.harnesses?.flatMap(({ lines }) => lines).join("\n")).toContain(
+          `Android: no existing SDK verified at ${androidSdk}`,
+        )
+        expect(await Bun.file(t3File()).exists()).toBe(false)
+        const applied = await input.apply(selected, new AbortController().signal)
+        expect(applied.lines.join("\n")).toContain(
+          `Android: no existing SDK verified at ${androidSdk}`,
+        )
+        return { _tag: "Applied", applied }
+      })
+      const result = await cli(["pi", "--form", "normal"], {
+        env: { DISPLAY: ":0", PI_CODING_AGENT_DIR: pi },
+        terminal: TERMINAL,
+        setupTui: shown.loader,
+        publicEntry: true,
+        runPiProbe: true,
+      })
+      expect(result.code).toBe(0)
+      expect(seen?.offer.deviceSetup).toBe(true)
+      expect(seen?.offer.device).toBeUndefined()
+      expect(seen?.initial.deviceAccess).toBe(false)
+      expect(await Bun.file(t3File()).exists()).toBe(true)
+      const written = await t3Settings()
+      expect(written["enableDeviceSupport"]).toBeUndefined()
+      expect(written["enableAgentDeviceAccess"]).toBeUndefined()
+    },
+  )
+
+  test("explicit public setup honors T3's previous opt-out before checking the SDK", async () => {
+    await machine()
+    await mkdir(dirname(t3File()), { recursive: true })
+    await Bun.write(t3File(), JSON.stringify({ enableAgentDeviceAccess: false }))
+    const pi = join(home, "pi")
+    const config = await Effect.runPromise(defaultConfig)
+    await Bun.write(
+      join(home, ".holyagent", "config.json"),
+      JSON.stringify({
+        pi: { providers: ["openai-codex"] },
+      }),
+    )
+    await Bun.write(
+      join(pi, "settings.json"),
+      JSON.stringify({
+        packages: piPackages(config, undefined, "normal"),
+      }),
+    )
+    const result = await cli(["pi", "--no-tui", "--device-access", "on", "--form", "normal"], {
+      env: { DISPLAY: ":0", PI_CODING_AGENT_DIR: pi },
+      terminal: TERMINAL,
+      publicEntry: true,
+      runPiProbe: true,
+    })
+    expect(result.code).toBe(0)
+    expect(result.stdout).toContain("T3 Code's enableAgentDeviceAccess setting is not enabled")
+    const written = await t3Settings()
+    expect(written["enableAgentDeviceAccess"]).toBe(false)
+    expect(written["enableDeviceSupport"]).toBeUndefined()
   })
 
   test("cancelling writes nothing, says so and exits 1", async () => {

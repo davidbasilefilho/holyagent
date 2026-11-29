@@ -16504,13 +16504,20 @@ var Inventory2 = fromJsonString2(ArraySchema(Struct({
   prune_after: optional2(String5)
 })));
 var Bins2 = fromJsonString2(ArraySchema(Struct({ name: String5, path: String5, symlink: Boolean3 })));
-var verifyMiseBin = fn2("verifyMiseSearchBin")(function* (env, cwd, platform, installation, binary, name) {
+var localWindowsPath = (path) => !/\p{Cc}/u.test(path) && /^[a-z]:[\\/]/i.test(path);
+var windowsEnv = (env, name) => firstNonEmpty2(env[name], Object.entries(env).find(([key]) => key.toUpperCase() === name)?.[1]);
+var searchHome = (env, platform) => (platform === "win32" ? windowsEnv(env, "USERPROFILE") : undefined) ?? homeDirectory2(env);
+var insideWindows = (root, path) => {
+  const relative = win325.relative(comparableToolPath(win325, root), comparableToolPath(win325, path));
+  return relative !== ".." && !relative.startsWith("..\\") && !win325.isAbsolute(relative);
+};
+var verifyInstalledBin = fn2("verifyInstalledSearchBin")(function* (env, cwd, platform, installation, binary, name) {
   const fs = yield* fileSystem;
   const shell = yield* Shell;
   const windows = platform === "win32";
   const api = windows ? win325 : posix4;
   const normal = (path) => comparableToolPath(api, api.normalize(path));
-  const absolute = (path) => !/\p{Cc}/u.test(path) && (windows ? /^[a-z]:[\\/]/i.test(normal(path)) : api.isAbsolute(path));
+  const absolute = (path) => !/\p{Cc}/u.test(path) && (windows ? localWindowsPath(normal(path)) : api.isAbsolute(path));
   const inside = (root, child) => {
     const path = api.relative(normal(root), normal(child));
     return path !== ".." && !path.startsWith(`..${api.sep}`) && !api.isAbsolute(path);
@@ -16518,7 +16525,7 @@ var verifyMiseBin = fn2("verifyMiseSearchBin")(function* (env, cwd, platform, in
   const isNamed = (path) => windows ? api.basename(path).toLowerCase() === `${name}.exe` : api.basename(path) === name;
   if (!absolute(installation) || !absolute(binary) || !inside(installation, binary) || api.relative(normal(installation), normal(binary)) === "" || !isNamed(binary))
     return;
-  const excluded = toolPathExclusions(api, cwd, { includeCheckout: true, home: homeDirectory2(env) }, fs);
+  const excluded = toolPathExclusions(api, cwd, { includeCheckout: true, home: searchHome(env, platform) }, fs);
   if (excluded === undefined || excluded.some((path) => inside(path, binary)))
     return;
   const checked = yield* try_2(() => ({
@@ -16533,14 +16540,41 @@ var verifyMiseBin = fn2("verifyMiseSearchBin")(function* (env, cwd, platform, in
   const found = yield* shell.which(name, { directory: api.dirname(resolved.binary) });
   return isSome2(found) && api.relative(normal(found.value), normal(resolved.binary)) === "" ? resolved.binary : undefined;
 });
+var windowsSearchBin = fn2("windowsSearchBin")(function* (env, cwd, name) {
+  const profile = windowsEnv(env, "USERPROFILE");
+  const appData = windowsEnv(env, "LOCALAPPDATA") ?? (profile !== undefined && localWindowsPath(profile) ? win325.join(profile, "AppData", "Local") : undefined);
+  if (appData !== undefined && localWindowsPath(appData)) {
+    const winget = win325.join(appData, "Microsoft", "WinGet");
+    const linked = yield* verifyInstalledBin(env, cwd, "win32", winget, win325.join(winget, "Links", `${name}.exe`), name);
+    if (linked !== undefined || name !== "mise")
+      return linked;
+    const mise = win325.join(appData, "mise");
+    const installed = yield* verifyInstalledBin(env, cwd, "win32", mise, win325.join(mise, "bin", "mise.exe"), name);
+    if (installed !== undefined)
+      return installed;
+  }
+  if (name !== "mise" || profile === undefined || !localWindowsPath(profile))
+    return;
+  const local = win325.join(profile, ".local");
+  return yield* verifyInstalledBin(env, cwd, "win32", local, win325.join(local, "bin", "mise.exe"), "mise");
+});
+var findMise = fn2("findSearchMise")(function* (env, cwd, platform) {
+  const shell = yield* Shell;
+  const onPath = yield* shell.which("mise", { strict: { cwd, platform, excludeCheckout: true } });
+  if (isSome2(onPath))
+    return onPath.value;
+  if (platform === "win32")
+    return yield* windowsSearchBin(env, cwd, "mise");
+  return;
+});
 var lookupMiseTool = fn2("lookupMiseSearchTool")(function* (env, cwd, platform, tool) {
   const shell = yield* Shell;
-  const mise = yield* shell.which("mise", { strict: { cwd, platform, excludeCheckout: true } });
-  if (isNone2(mise))
+  const mise = yield* findMise(env, cwd, platform);
+  if (mise === undefined)
     return { kind: "missing" };
-  const options = { cwd: homeDirectory2(env), env: discoveryEnv };
+  const options = { cwd: searchHome(env, platform), env: discoveryEnv };
   const identity = miseTools[tool];
-  const inventory = yield* shell.run(mise.value, ["--no-config", "ls", "--installed", "--json", identity], options).pipe(timeoutOption2("3 seconds"));
+  const inventory = yield* shell.run(mise, ["--no-config", "ls", "--installed", "--json", identity], options).pipe(timeoutOption2("3 seconds"));
   if (isNone2(inventory) || inventory.value.exitCode !== 0 || inventory.value.stdout.length > 256000)
     return { kind: "mise-unverified" };
   const records = decodeUnknownOption2(Inventory2)(inventory.value.stdout, {
@@ -16553,7 +16587,7 @@ var lookupMiseTool = fn2("lookupMiseSearchTool")(function* (env, cwd, platform, 
   for (const record of records.value.slice(-4).toReversed()) {
     if (!record.installed || record.broken || !versionNumber2.test(record.version))
       continue;
-    const output = yield* shell.run(mise.value, ["--no-config", "bin-paths", "--json", `${identity}@${record.version}`], options).pipe(timeoutOption2("3 seconds"));
+    const output = yield* shell.run(mise, ["--no-config", "bin-paths", "--json", `${identity}@${record.version}`], options).pipe(timeoutOption2("3 seconds"));
     if (isNone2(output) || output.value.exitCode !== 0 || output.value.stdout.length > 64000)
       continue;
     const bins = decodeUnknownOption2(Bins2)(output.value.stdout, {
@@ -16565,7 +16599,7 @@ var lookupMiseTool = fn2("lookupMiseSearchTool")(function* (env, cwd, platform, 
       const name = platform === "win32" ? bin.name.toLowerCase().replace(/\.exe$/, "") : bin.name;
       if (!SEARCH_TOOLS[tool].commands.includes(name))
         continue;
-      const found = yield* verifyMiseBin(env, cwd, platform, record.install_path, bin.path, name);
+      const found = yield* verifyInstalledBin(env, cwd, platform, record.install_path, bin.path, name);
       if (found !== undefined)
         return { kind: "mise", path: found };
     }
@@ -16577,6 +16611,11 @@ var lookupSearchTool = fn2("lookupSearchTool")(function* (env, cwd, tool, platfo
   const path = yield* locateTool(tool, cwd, (name, options) => shell.which(name, { ...options, strict: { cwd, platform, excludeCheckout: true } }));
   if (isSome2(path))
     return { kind: "path", path: path.value };
+  if (platform === "win32") {
+    const found = yield* windowsSearchBin(env, cwd, tool);
+    if (found !== undefined)
+      return { kind: "windows", path: found };
+  }
   const mise = yield* lookupMiseTool(env, cwd, platform, tool);
   if (mise.kind !== "missing")
     return mise;
@@ -16599,12 +16638,101 @@ var searchToolAdvice = (tool, kind, platform = process.platform) => {
     return `a PATH entry is not usable from this checkout; put ${usePath} in a trusted absolute directory outside the checkout`;
   if (kind === "mise-unverified")
     return `could not verify mise's installed ${miseTools[tool]} executable; put a verified installation on PATH or check mise's installed tools`;
-  return platform === "win32" ? `if installed, put ${usePath} on PATH; otherwise run \`winget install --exact --id ${wingetPackages[tool]} --scope user\`; open a new terminal and rerun setup` : installAdvice;
+  return platform === "win32" ? `if installed, put ${usePath} on PATH; otherwise review the user-scope portable install \`winget install --exact --id ${wingetPackages[tool]} --scope user --installer-type portable --source winget\` (do not approve elevation); open a new terminal and rerun setup` : installAdvice;
 };
-var notFound2 = (tool, platform, kind) => kind === "missing" ? `${SEARCH_TOOLS[tool].commands.join(" or ")} not found on PATH or in the installed mise inventory, so ${stopsWithout(tool)}; ${searchToolAdvice(tool, kind, platform)}` : `${searchToolAdvice(tool, kind, platform)}; ${stopsWithout(tool)}`;
+var notFound2 = (tool, platform, kind) => kind === "missing" ? `${SEARCH_TOOLS[tool].commands.join(" or ")} not found on PATH${platform === "win32" ? ", in the user's WinGet links," : ""} or in the installed mise inventory, so ${stopsWithout(tool)}; ${searchToolAdvice(tool, kind, platform)}` : `${searchToolAdvice(tool, kind, platform)}; ${stopsWithout(tool)}`;
 var doctorToolLine = (tool, found, platform) => ("path" in found) ? pass(tool, `${found.path}${found.kind === "mise" ? " (reusing mise)" : ""}`) : hint(`${tool}: ${notFound2(tool, platform, found.kind)}`);
 var setupToolLine = (tool, found, platform) => ("path" in found) ? present(`${tool}: ${found.kind === "mise" ? "reusing mise at" : "found at"} ${found.path}`) : hint(`${tool}: ${notFound2(tool, platform, found.kind)}`);
 var searchToolLines = (env, cwd, format, platform = process.platform) => forEach2(TOOLS, (tool) => lookupSearchTool(env, cwd, tool, platform).pipe(map4((found) => format(tool, found, platform))), { concurrency: 2 });
+var customMiseLocation = /^(?:MISE_.*(?:_DIRS?|_ROOT|_PATHS?|_FILE)|XDG_[A-Z_]+_HOME)$/i;
+var offline = /^(?:1|true|yes|on)$/i;
+var tokens = /^(?:(?:MISE_)?GITHUB_(?:API_)?TOKEN|GH_TOKEN)$/i;
+var localMiseDefaults = fn2("localMiseDefaults")(function* (env, cwd) {
+  const profile = windowsEnv(env, "USERPROFILE");
+  const temp = windowsEnv(env, "TEMP") ?? windowsEnv(env, "TMP");
+  if (profile === undefined || !localWindowsPath(profile) || win325.dirname(profile) === profile || temp === undefined || Object.entries(env).some(([key, value]) => customMiseLocation.test(key) && firstNonEmpty2(value) !== undefined))
+    return;
+  const fs = yield* fileSystem;
+  const appData = windowsEnv(env, "LOCALAPPDATA") ?? win325.join(profile, "AppData", "Local");
+  const home = windowsEnv(env, "HOME") ?? profile;
+  const paths = [
+    win325.join(appData, "mise", "installs"),
+    win325.join(appData, "mise", "i"),
+    win325.join(appData, "mise", "downloads"),
+    win325.join(appData, "mise", "shims"),
+    win325.join(home, ".local", "state", "mise"),
+    win325.join(temp, "mise"),
+    win325.join(temp, "mise-tmp"),
+    appData,
+    home,
+    temp,
+    windowsEnv(env, "TMP") ?? temp
+  ];
+  const result = yield* try_2(() => {
+    const physical = fs.realpathSync(profile);
+    const excluded = toolPathExclusions(win325, cwd, { home: profile, includeCheckout: true }, fs);
+    if (excluded === undefined || excluded.some((path) => insideWindows(path, physical)))
+      return false;
+    return paths.every((path) => {
+      if (!localWindowsPath(path) || !insideWindows(profile, path))
+        return false;
+      let parent = path;
+      while (true) {
+        try {
+          const resolved = fs.realpathSync(parent);
+          return insideWindows(physical, resolved) && !excluded.some((root) => insideWindows(root, resolved));
+        } catch (error) {
+          if (!(error instanceof Error && ("code" in error) && error.code === "ENOENT"))
+            throw error;
+          try {
+            if (fs.lstatSync(parent).isSymbolicLink())
+              return false;
+          } catch (statError) {
+            if (!(statError instanceof Error && ("code" in statError) && statError.code === "ENOENT"))
+              throw statError;
+          }
+          const outer = win325.dirname(parent);
+          if (outer === parent)
+            return false;
+          parent = outer;
+        }
+      }
+    });
+  }).pipe(option2);
+  return isSome2(result) && result.value ? profile : undefined;
+});
+var prepareWindowsSearchTool = fn2("prepareWindowsSearchTool")(function* (env, cwd, tool, mode) {
+  const original = yield* lookupSearchTool(env, cwd, tool, "win32");
+  if (original.kind !== "missing")
+    return setupToolLine(tool, original, "win32");
+  const fallback = setupToolLine(tool, original, "win32");
+  if (offline.test(windowsEnv(env, "MISE_OFFLINE") ?? ""))
+    return `${fallback}; automatic setup respects MISE_OFFLINE`;
+  const mise = yield* findMise(env, cwd, "win32");
+  if (mise === undefined || !localWindowsPath(mise))
+    return fallback;
+  const profile = yield* localMiseDefaults(env, cwd);
+  if (profile === undefined)
+    return `${fallback}; automatic setup skipped because mise's default user locations are not confirmed`;
+  const identity = miseTools[tool];
+  if (mode === "preview")
+    return added(`${tool}: would install ${identity} with the existing mise; no PATH changes`);
+  const shell = yield* Shell;
+  const result = yield* shell.run(mise, ["--no-config", "--no-env", "--no-hooks", "install", `${identity}@latest`], {
+    cwd: profile,
+    env: {
+      ...Object.fromEntries(Object.keys(env).filter((key) => tokens.test(key)).map((key) => [key, undefined])),
+      MISE_AUTO_INSTALL: "0",
+      MISE_NOT_FOUND_AUTO_INSTALL: "0"
+    }
+  }).pipe(timeoutOption2("90 seconds"));
+  const found = yield* lookupSearchTool(env, cwd, tool, "win32");
+  if ("path" in found)
+    return added(`${tool}: available at ${found.path} after mise setup`);
+  const failure = isNone2(result) ? "did not finish in time" : result.value.exitCode === 0 ? "did not produce a verifiable executable" : `exited with code ${result.value.exitCode}`;
+  return hint(`${tool}: mise setup ${failure}; ${notFound2(tool, "win32", found.kind)}`);
+});
+var prepareSearchToolLines = (env, cwd, mode, platform = process.platform) => platform !== "win32" || mode === "check" || localGraphicalHostUnavailable(env, platform) !== undefined ? searchToolLines(env, cwd, setupToolLine, platform) : forEach2(TOOLS, (tool) => prepareWindowsSearchTool(env, cwd, tool, mode));
 
 import { join as join21 } from "node:path";
 var portable = (value) => value.replaceAll("\\", "/").replace(/\/+$/, "");
@@ -16785,6 +16913,8 @@ var withSetupPhase = (phase, run) => flatMap2(SetupProgress, (report) => report 
 var reportSetupActivity = (activity) => flatMap2(SetupActivity, (report) => sync2(() => report?.(activity)));
 
 var STUDIO = "https://developer.android.com/studio";
+var ANDROID_CLI = "https://developer.android.com/tools/agents/android-cli/download";
+var SDK_TOOLS = "https://developer.android.com/tools/sdkmanager";
 var DEVICES = "https://developer.android.com/studio/run/managing-avds";
 var ACCELERATION = "https://developer.android.com/studio/run/emulator-acceleration";
 var XCODE = "https://developer.apple.com/xcode/resources/";
@@ -16802,6 +16932,12 @@ var inside = (path, parent, full) => {
   return relative !== ".." && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);
 };
 var request = ["platform-tools", "emulator"];
+var deviceToolchainSupported = (platform, arch) => platform === "darwin" ? arch === "arm64" || arch === "x64" : (platform === "linux" || platform === "win32") && arch === "x64";
+var androidSdkLocation = (env, platform) => {
+  const path = platform === "win32" ? win326 : posix5;
+  const home = homeDirectory2(env);
+  return firstNonEmpty2(env["ANDROID_HOME"], env["ANDROID_SDK_ROOT"]) ?? (platform === "darwin" ? path.join(home, "Library", "Android", "sdk") : platform === "win32" ? path.join(firstNonEmpty2(env["LOCALAPPDATA"]) ?? path.join(home, "AppData", "Local"), "Android", "Sdk") : path.join(home, "Android", "Sdk"));
+};
 var deviceToolchains = fn2("deviceToolchains")(function* (env, options) {
   const { mode } = options;
   const platform = options.platform ?? process.platform;
@@ -16809,9 +16945,9 @@ var deviceToolchains = fn2("deviceToolchains")(function* (env, options) {
   const windows = platform === "win32";
   const mac = platform === "darwin";
   const path = windows ? win326 : posix5;
-  const androidSupported = windows || platform === "linux" ? arch === "x64" : mac && (arch === "arm64" || arch === "x64");
-  const appleSupported = mac && (arch === "arm64" || arch === "x64");
-  if (!androidSupported && !appleSupported)
+  const supported = deviceToolchainSupported(platform, arch);
+  const appleSupported = mac && supported;
+  if (!supported)
     return report([
       hint(`device simulator: no supported toolchain for ${platform}-${arch}; check ${STUDIO}`)
     ]);
@@ -16910,15 +17046,11 @@ var deviceToolchains = fn2("deviceToolchains")(function* (env, options) {
       }
     }
   }
-  if (!androidSupported)
-    return resultWith();
-  const defaultSdk = mac ? path.join(home, "Library", "Android", "sdk") : windows ? path.join(firstNonEmpty2(env["LOCALAPPDATA"]) ?? path.join(home, "AppData", "Local"), "Android", "Sdk") : path.join(home, "Android", "Sdk");
-  const configured = firstNonEmpty2(env["ANDROID_HOME"], env["ANDROID_SDK_ROOT"]);
-  const selected = configured ?? defaultSdk;
+  const selected = androidSdkLocation(env, platform);
   const root = yield* verifiedPath(selected);
   if (root === undefined || !(yield* isDirectory(root)))
     return resultWith([
-      failure(`Android: no existing SDK verified at ${selected}; use the Android Studio setup wizard or install the official command-line tools and set ANDROID_HOME (${STUDIO})`)
+      failure(`Android: no existing SDK verified at ${selected}; use the Android Studio setup wizard (${STUDIO}) or install Google's SDK Command-line Tools (${SDK_TOOLS}) and set ANDROID_HOME to that SDK. Setup will not change the selected SDK or accept its licenses.`)
     ]);
   const executable = (name) => windows ? `${name}.exe` : name;
   const adb = path.join(root, "platform-tools", executable("adb"));
@@ -16973,7 +17105,7 @@ var deviceToolchains = fn2("deviceToolchains")(function* (env, options) {
         }
       }
       if (mode === "preview") {
-        lines.push(officialCli !== undefined || sdkmanager !== undefined ? added(`Android: would request missing SDK packages ${missing.join(", ")} with the installed Google tool; package licenses and runtime are checked on apply`) : failure(`Android: install Google's Android CLI or SDK Command-line Tools to add ${missing.join(", ")} (${STUDIO})`));
+        lines.push(officialCli !== undefined || sdkmanager !== undefined ? added(`Android: would request missing SDK packages ${missing.join(", ")} with the installed Google tool; package licenses and runtime are checked on apply`) : failure(`Android: install Google's Android CLI (${ANDROID_CLI}) or SDK Command-line Tools (${SDK_TOOLS}) to add ${missing.join(", ")}`));
       } else {
         const verified = officialCli === undefined ? none2() : yield* run(officialCli, ["--no-metrics", "-h"]);
         let installing = false;
@@ -17023,7 +17155,7 @@ var deviceToolchains = fn2("deviceToolchains")(function* (env, options) {
             }
           }
         } else {
-          lines.push(failure(`Android: install Google's Android CLI or SDK Command-line Tools to add ${missing.join(", ")} (${STUDIO})`));
+          lines.push(failure(`Android: install Google's Android CLI (${ANDROID_CLI}) or SDK Command-line Tools (${SDK_TOOLS}) to add ${missing.join(", ")}`));
         }
         if (installing && isNone2(result))
           lines.push(failure("Android: the SDK package manager timed out; finish in Android Studio's SDK Manager or rerun once the network is available"));
@@ -17048,13 +17180,17 @@ var deviceToolchains = fn2("deviceToolchains")(function* (env, options) {
       present(`Android: SDK tools at ${root}; no AVD or acceleration probe in preview`)
     ]);
   const avds = yield* run(emulator, ["-list-avds"], androidEnv);
+  if (isNone2(avds) || avds.value.exitCode !== 0)
+    return resultWith([
+      failure(`Android: Emulator could not list Android Virtual Devices for ${root}; check the selected SDK and Android Studio's Device Manager (${DEVICES})`)
+    ]);
   const avdRoots = [
     firstNonEmpty2(env["ANDROID_AVD_HOME"]),
     ...["ANDROID_EMULATOR_HOME", "ANDROID_USER_HOME"].flatMap((key) => env[key] === undefined ? [] : [path.join(env[key], "avd")]),
     path.join(home, ".android", "avd")
   ].filter((entry) => entry !== undefined);
   let avdReady = false;
-  const names = isSome2(avds) && avds.value.exitCode === 0 ? avds.value.stdout.split(/\r?\n/).map((line) => line.trim()).filter((line) => /^[\w][\w.-]*$/.test(line)) : [];
+  const names = avds.value.stdout.split(/\r?\n/).map((line) => line.trim()).filter((line) => /^[\w][\w.-]*$/.test(line));
   for (const name of names) {
     for (const directory of avdRoots) {
       const pointerFile = path.join(directory, `${name}.ini`);
@@ -17531,13 +17667,18 @@ var checkT3Prerequisites = (env, piUsed) => gen2(function* () {
 });
 var t3Home = (env) => firstNonEmpty2(env["T3CODE_HOME"]) ?? join24(homeDirectory2(env), ".t3");
 var t3SettingsFile = (env) => join24(t3Home(env), "userdata", "settings.json");
-var devicePreparationRefusal = fn2("t3DevicePreparationRefusal")(function* (env) {
-  const snapshot = yield* readJsonObjectSnapshot(t3SettingsFile(env));
+var refusedDeviceSettings = (settings) => {
   for (const key of ["enableDeviceSupport", "enableAgentDeviceAccess"]) {
-    if (snapshot.value?.[key] !== undefined && snapshot.value[key] !== true)
+    if (settings[key] !== undefined && settings[key] !== true)
       return `T3 Code's ${key} setting is not enabled; kept it unchanged`;
   }
   return;
+};
+var devicePreparationRefusal = fn2("t3DevicePreparationRefusal")(function* (env) {
+  if (!(yield* initializedT3Home(t3Home(env))))
+    return "open T3 Code once before preparing its Device Simulator";
+  const snapshot = yield* readJsonObjectSnapshot(t3SettingsFile(env));
+  return refusedDeviceSettings(snapshot.value);
 });
 var isDirectory2 = (path) => fileSystem.pipe(flatMap2((fs) => tryPromise2(() => fs.stat(path))), map4((info) => info.isDirectory()), orElseSucceed2(() => false));
 var initializedT3Home = fn2("initializedT3Home")(function* (path) {
@@ -17557,23 +17698,14 @@ var initializedT3Home = fn2("initializedT3Home")(function* (path) {
   return true;
 });
 var deviceHost = fn2("t3DeviceHost")(function* (env, platform) {
-  const home = homeDirectory2(env);
   if (platform === "darwin") {
     const developer = firstNonEmpty2(env["DEVELOPER_DIR"]) ?? "/Applications/Xcode.app/Contents/Developer";
     const simulator = join24(developer, "Platforms", "iPhoneSimulator.platform");
     if (yield* isDirectory2(simulator))
       return `Xcode (${developer})`;
   }
-  const sdkFolders = [
-    firstNonEmpty2(env["ANDROID_HOME"]),
-    firstNonEmpty2(env["ANDROID_SDK_ROOT"]),
-    platform === "darwin" ? join24(home, "Library", "Android", "sdk") : platform === "win32" ? join24(firstNonEmpty2(env["LOCALAPPDATA"]) ?? join24(home, "AppData", "Local"), "Android", "Sdk") : join24(home, "Android", "Sdk")
-  ];
-  for (const folder of sdkFolders) {
-    if (folder !== undefined && (yield* isDirectory2(folder)))
-      return `the Android SDK (${folder})`;
-  }
-  return;
+  const folder = androidSdkLocation(env, platform);
+  return (yield* isDirectory2(folder)) ? `the Android SDK (${folder})` : undefined;
 });
 var BALANCED = {
   pauseWhenHostLocked: true,
@@ -17760,6 +17892,7 @@ var decide = fn2("t3SettingsDecide")(function* (env, cwd, options) {
       units: units(wantsDevices && host !== undefined, (options.worktrees ?? true) && config.pi.t3.worktrees, rootModelSettings(config)),
       deviceNote,
       device: host,
+      devicesAllowed: config.pi.t3.deviceAccess,
       worktreesAllowed: config.pi.t3.worktrees
     }
   };
@@ -17836,7 +17969,7 @@ var previewT3Settings = fn2("previewT3Settings")(function* (env, cwd, options) {
     return;
   if ("line" in decided)
     return { line: decided.line };
-  const { file, units: wanted, device, worktreesAllowed } = decided.target;
+  const { file, units: wanted, device, devicesAllowed, worktreesAllowed } = decided.target;
   const before = yield* readJsonObjectSnapshot(file);
   const recorded = yield* readRecorded(env, file).pipe(orElseSucceed2(() => []));
   const units = wanted.map((unit) => {
@@ -17854,7 +17987,13 @@ var previewT3Settings = fn2("previewT3Settings")(function* (env, cwd, options) {
       kept: entries.filter(needsNotice).map((entry) => `${entry.path} ${show3(entry.value)}`)
     };
   });
-  return { file, device, worktreesAllowed, units };
+  return {
+    file,
+    device,
+    deviceSetupAllowed: devicesAllowed && refusedDeviceSettings(before.value) === undefined,
+    worktreesAllowed,
+    units
+  };
 });
 var undoT3Settings = fn2("undoT3Settings")(function* (env, options) {
   const file = t3SettingsFile(env);
@@ -18013,7 +18152,7 @@ var setup = fn2("setup")(function* (env, options) {
     }
   }
   let piSteps = true;
-  let deviceReadiness;
+  let deviceReadiness = options.devicePreparation === undefined ? undefined : null;
   const whenPiSaved = () => piSteps;
   const phase = (label, run, runIf = () => true) => ({ label, run, runIf });
   const report = (lines) => ({ lines });
@@ -18057,7 +18196,6 @@ var setup = fn2("setup")(function* (env, options) {
               return [
                 hint("Device Simulator: skipped by the existing Pi or T3 Code settings")
               ];
-            deviceReadiness = null;
             const t3 = yield* result2(devicePreparationRefusal(env));
             if (t3._tag === "Failure")
               return [
@@ -18087,7 +18225,9 @@ var setup = fn2("setup")(function* (env, options) {
         skipped("capabilities: Pi is not in use, so the capability choices were not applied")
       ])
     ],
-    ...usesStandaloneSearch(env, piUsed, surface) ? [phase("Search-tool checks", searchToolLines(env, piOptions.cwd, setupToolLine))] : [],
+    ...usesStandaloneSearch(env, piUsed, surface) ? [
+      phase("Search-tool checks", prepareSearchToolLines(env, piOptions.cwd, options.searchPreparation === true && options.target === "claude" && scope === "user" && !cloud && form.form === "normal" ? options.dryRun ? "preview" : "apply" : "check"))
+    ] : [],
     ...piOnly ? [] : [
       phase("Claude Code settings", onSettings((file) => mergeUserSettings({
         env,
@@ -18223,11 +18363,12 @@ var schemas4 = {
     piProviders: optionalKey2(Struct({ providers: ArraySchema(PiProvider) })),
     dryRun: Boolean3,
     skipCtx7: Boolean3,
+    searchPreparation: optionalKey2(Boolean3),
     scope: optionalKey2(Literals(SCOPES)),
     undo: optionalKey2(Boolean3),
     worktrees: optionalKey2(Boolean3),
     deviceAccess: optionalKey2(Boolean3),
-    devicePreparation: optionalKey2(Literals(["preview", "apply"])),
+    devicePreparation: optionalKey2(Literals(["preview", "inspect", "apply"])),
     desktopBrowseHandoff: optionalKey2(Boolean3),
     capabilities: optionalKey2(Choices),
     form: optionalKey2(Form)
