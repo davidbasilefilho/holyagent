@@ -18967,7 +18967,7 @@ var deviceToolchains = fn2("deviceToolchains")(function* (env, options) {
             lines.push(added(`Android: installed ${missing.join(", ")} into ${root}`));
           else {
             const output = result.value.stdout + result.value.stderr;
-            lines.push(/licen[cs]e/i.test(output) ? failure("Android: review the required package licenses yourself in Android Studio's SDK Manager or with sdkmanager --licenses") : /java|jdk|classfile/i.test(output) ? failure("Android: SDK package manager could not use Java; set JAVA_HOME to a compatible JDK") : failure("Android: SDK packages were not verified after installation; check SDK Manager, disk space, network and permissions"));
+            lines.push(/licen[cs]e/i.test(output) ? failure("Android: review the required package licenses yourself in Android Studio's SDK Manager or with sdkmanager --licenses") : /java|jdk|classfile/i.test(output) ? failure("Android: SDK package manager could not use Java; set JAVA_HOME to a compatible JDK") : failure(`Android: SDK packages were not verified after installation (package manager exit ${result.value.exitCode}); check SDK Manager, disk space, network and permissions`));
           }
         }
       }

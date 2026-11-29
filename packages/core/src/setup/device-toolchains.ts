@@ -612,7 +612,7 @@ export const deviceToolchains = Effect.fn("deviceToolchains")(function* (
                       "Android: SDK package manager could not use Java; set JAVA_HOME to a compatible JDK",
                     )
                   : failure(
-                      "Android: SDK packages were not verified after installation; check SDK Manager, disk space, network and permissions",
+                      `Android: SDK packages were not verified after installation (package manager exit ${result.value.exitCode}); check SDK Manager, disk space, network and permissions`,
                     ),
             )
           }

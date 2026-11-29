@@ -833,11 +833,21 @@ describe("setup with the interface", () => {
       const licenses = join(sdk, "licenses", "android-sdk-license")
       const java = join(home, "test-jdk")
       await Bun.write(join(java, "bin", "java.exe"), "synthetic JDK path for the test batch file")
+      const invoked = join(sdk, "simulated-manager-invoked")
       const script = [
         "@echo off",
         "setlocal",
-        'if /i not "%~2"=="--install" exit /b 88',
         'set "SDK=%~dp0..\\..\\.."',
+        'echo invoked>"%SDK%\\simulated-manager-invoked"',
+        'set "INSTALL="',
+        ":next",
+        'if "%~1"=="" goto run',
+        'if /i "%~1"=="--licenses" exit /b 87',
+        'if /i "%~1"=="--install" set "INSTALL=1"',
+        "shift",
+        "goto next",
+        ":run",
+        "if not defined INSTALL exit /b 88",
         'mkdir "%SDK%\\platform-tools"',
         'mkdir "%SDK%\\emulator"',
         'echo fixture>"%SDK%\\platform-tools\\adb.exe"',
@@ -897,21 +907,24 @@ describe("setup with the interface", () => {
       expect(imported.code, imported.stdout + imported.stderr).toBe(0)
       expect(imported.stdout).toContain("verified and installed Google's command-line tools")
       expect(imported.stdout).toContain("--licenses")
+      expect(await Bun.file(invoked).exists()).toBe(false)
       expect(await Bun.file(marker).exists()).toBe(false)
       expect(await Bun.file(licenses).exists()).toBe(false)
 
       const pending = await cli(args, options)
       expect(pending.stdout).toContain("review and answer Google's prompts yourself")
+      expect(await Bun.file(invoked).exists()).toBe(false)
       expect(await Bun.file(marker).exists()).toBe(false)
 
       // Synthetic simulator tools only. This is not a Google license or an actual SDK install.
       await Bun.write(licenses, `${"0".repeat(40)}\n`)
       const resumed = await cli(args, options)
       expect(resumed.code, resumed.stdout + resumed.stderr).toBe(0)
+      expect(await Bun.file(invoked).exists(), resumed.stdout).toBe(true)
+      expect(await Bun.file(marker).exists(), resumed.stdout).toBe(true)
       expect(resumed.stdout).toContain(
         "Platform-Tools, Emulator and current Command-line Tools verified",
       )
-      expect(await Bun.file(marker).exists()).toBe(true)
       expect(await t3Settings()).not.toHaveProperty("enableAgentDeviceAccess")
     },
     45000,
