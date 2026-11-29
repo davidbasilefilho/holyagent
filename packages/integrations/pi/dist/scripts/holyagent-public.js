@@ -18242,20 +18242,41 @@ function PathChain([string] $path, [bool] $pin) {
   }
 }
 function UserOwnedDirectory([string] $p) {
+  $previous = $script:code
+  $script:code = 'target-acl-read'
   $acl = [IO.Directory]::GetAccessControl($p)
   $type = [Security.Principal.SecurityIdentifier]
   $allowed = @($sid.Value, 'S-1-5-18', 'S-1-5-32-544')
-  if ($allowed -notcontains $acl.GetOwner($type).Value) { throw 'unexpected owner' }
-  $raw = [Security.AccessControl.RawSecurityDescriptor]::new($acl.GetSecurityDescriptorBinaryForm(), 0)
-  if ($null -eq $raw.DiscretionaryAcl) { throw 'missing DACL' }
-  for ($i = 0; $i -lt $raw.DiscretionaryAcl.Count; $i++) {
-    $ace = $raw.DiscretionaryAcl.get_Item($i)
-    if ($ace -isnot [Security.AccessControl.CommonAce]) { throw 'unexpected ACE' }
-    if ($ace.AceQualifier -eq [Security.AccessControl.AceQualifier]::AccessAllowed -and
-        ($ace.AceFlags -band [Security.AccessControl.AceFlags]::InheritOnly) -eq 0 -and
-        ($ace.AccessMask -band 0x500d0156) -ne 0 -and
-        $allowed -notcontains $ace.SecurityIdentifier.Value) { throw 'shared writable directory' }
+  $script:code = 'target-acl-owner-read'
+  $owner = $acl.GetOwner($type)
+  if ($null -eq $owner -or $allowed -notcontains $owner.Value) {
+    $script:code = 'target-acl-owner'
+    throw 'unexpected owner'
   }
+  $script:code = 'target-acl-descriptor'
+  $bytes = $acl.GetSecurityDescriptorBinaryForm()
+  $raw = [Security.AccessControl.RawSecurityDescriptor]::new([byte[]]$bytes, 0)
+  $dacl = $raw.DiscretionaryAcl
+  if ($null -eq $dacl) { $script:code = 'target-acl-null-dacl'; throw 'missing DACL' }
+  for ($i = 0; $i -lt $dacl.Count; $i++) {
+    $script:code = 'target-acl-ace-read'
+    $ace = $dacl.get_Item($i)
+    if ($ace -isnot [Security.AccessControl.CommonAce]) {
+      $script:code = 'target-acl-unsupported-ace'
+      throw 'unexpected ACE'
+    }
+    $qualifier = [int]$ace.AceQualifier
+    $flags = [int]$ace.AceFlags
+    $allow = [int][Security.AccessControl.AceQualifier]::AccessAllowed
+    $inheritOnly = [int][Security.AccessControl.AceFlags]::InheritOnly
+    if ($qualifier -eq $allow -and ($flags -band $inheritOnly) -eq 0 -and
+        ($ace.AccessMask -band 0x500d0156) -ne 0 -and
+        $allowed -notcontains $ace.SecurityIdentifier.Value) {
+      $script:code = 'target-acl-untrusted-write'
+      throw 'shared writable directory'
+    }
+  }
+  $script:code = $previous
 }
 function NewUserDirectory([string] $p) {
   $acl = [Security.AccessControl.DirectorySecurity]::new()
@@ -18439,7 +18460,9 @@ try {
   foreach ($handle in $pins) { $handle.Dispose() }
 }
 `;
-var encodedScript = () => Buffer.from(importScript, "utf16le").toString("base64");
+var encodedScript = () => Buffer.from(importScript.split(`
+`).map((line) => line.trim()).filter((line) => line !== "" && !line.startsWith("#")).join(`
+`), "utf16le").toString("base64");
 var normalized2 = (path) => {
   const normalizedPath = comparableToolPath(win327, path);
   return normalizedPath === win327.parse(normalizedPath).root ? normalizedPath : normalizedPath.replace(/\\$/, "");
@@ -18475,6 +18498,14 @@ var failures = {
   "target-redirected": "the default SDK path is redirected or not a plain local directory",
   "target-containment": "the default SDK path is outside the verified Windows user profile",
   "target-acl": "the default SDK directory owner or access permissions could not be verified",
+  "target-acl-read": "Windows could not read the SDK directory access permissions",
+  "target-acl-owner-read": "Windows could not read the SDK directory owner",
+  "target-acl-owner": "the SDK directory does not have a trusted owner",
+  "target-acl-descriptor": "Windows could not decode the SDK directory security descriptor",
+  "target-acl-null-dacl": "the SDK directory has no discretionary access control list",
+  "target-acl-ace-read": "Windows could not read an SDK directory access rule",
+  "target-acl-unsupported-ace": "the SDK directory has an unsupported access rule",
+  "target-acl-untrusted-write": "the SDK directory grants write access to an untrusted identity",
   "target-pin": "the default SDK directory could not be locked against replacement",
   "target-create": "a private directory for the default SDK could not be created",
   "target-exists": "the existing cmdline-tools/latest was kept unchanged",

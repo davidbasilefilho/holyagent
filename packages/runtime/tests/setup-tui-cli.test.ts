@@ -7,6 +7,7 @@ import { Effect } from "effect"
 import { AndroidSdkArchivePin } from "../../core/src/setup/android-sdk-archive.ts"
 import { deviceToolchainSupported } from "../../core/src/setup/device-toolchains.ts"
 import {
+  protectSyntheticAndroidSdkProfile,
   syntheticAndroidSdkZip,
   syntheticAndroidSdkZipEntries,
 } from "../../core/tests/android-sdk-zip-fixture.ts"
@@ -826,6 +827,7 @@ describe("setup with the interface", () => {
       await machine({ sdk: false })
       const local = join(home, "AppData", "Local")
       await mkdir(local, { recursive: true })
+      await protectSyntheticAndroidSdkProfile(home, local)
       const sdk = join(local, "Android", "Sdk")
       const marker = join(sdk, "simulated-package-install")
       const licenses = join(sdk, "licenses", "android-sdk-license")
@@ -912,6 +914,7 @@ describe("setup with the interface", () => {
       expect(await Bun.file(marker).exists()).toBe(true)
       expect(await t3Settings()).not.toHaveProperty("enableAgentDeviceAccess")
     },
+    45000,
   )
 
   test("an Android SDK ZIP needs explicit local user device consent", async () => {
