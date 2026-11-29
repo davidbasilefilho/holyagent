@@ -19,16 +19,14 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # Enforces the release-branch model in AGENTS.md. The refs go through env so a branch name is
-  # never interpolated into the script. A pull request from a fork fails: its branch names are its
-  # own to choose, so they prove nothing about the model.
+  # Checks the release branch model. This PR workflow is defense in depth, not an independent
+  # GitHub ruleset binding the identity of the source branch.
   branch-model:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: read
-      actions: read
     steps:
       # First, before anything from the head is checked out or run: a fork controls its own files.
       # An empty name (a deleted fork) fails too.
@@ -41,73 +39,61 @@ jobs:
             exit 1
           fi
 
-      # The head commit, not the merge commit: its package.json is the version the head carries.
+      # Compare the source ref and exact commit to the live protected dev branch before checkout.
+      - name: Require the current protected dev source for main
+        if: github.base_ref == 'main'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [[ "$HEAD_REF" != dev || ! "$HEAD_SHA" =~ ^[a-f0-9]{40}$ ]]; then
+            echo '::error::Only the current protected dev branch may target main.'
+            exit 1
+          fi
+          if ! current=$(gh api --hostname github.com "repos/$GITHUB_REPOSITORY/branches/dev" \
+            --jq 'select(.name == "dev" and .protected == true) | .commit.sha') ||
+            [[ "$current" != "$HEAD_SHA" ]]; then
+            echo '::error::The protected dev head moved or could not be verified.'
+            exit 1
+          fi
+
       - name: Check out
-        if: ${{ github.base_ref != 'main' || !startsWith(github.head_ref, 'release/0.4.0/promote/') }}
+        if: github.base_ref != 'main'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
 
-      # Resolve from GitHub before loading any candidate-controlled tooling or configuration.
-      - name: Resolve the protected development policy SHA
-        if: github.base_ref == 'main' && startsWith(github.head_ref, 'release/0.4.0/promote/')
-        id: promotion-policy
-        env:
-          GH_TOKEN: ${{ github.token }}
-          HEAD_REF: ${{ github.head_ref }}
-        run: |
-          pattern='^release/0\.4\.0/promote/[a-f0-9]{40}/([a-f0-9]{40})/[a-f0-9]{40}$'
-          [[ "$HEAD_REF" =~ $pattern ]] || { echo 'Expected an exact promotion ref'; exit 1; }
-          expected_sha="${BASH_REMATCH[1]}"
-          actual_sha=$(gh api "repos/$GITHUB_REPOSITORY/branches/dev" --jq 'select(.protected == true) | .commit.sha')
-          [[ "$actual_sha" == "$expected_sha" ]] || { echo 'Protected dev moved or is unavailable'; exit 1; }
-          printf 'sha=%s\n' "$expected_sha" >> "$GITHUB_OUTPUT"
-
-      # An exact promotion reads evidence with the checker from protected dev, never from its PR head.
-      - name: Check out protected development policy
-        if: github.base_ref == 'main' && startsWith(github.head_ref, 'release/0.4.0/promote/')
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ steps.promotion-policy.outputs.sha }}
-          persist-credentials: false
-
       - name: Set up tools
+        if: github.base_ref != 'main'
         uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
 
       - name: Install dependencies
+        if: github.base_ref != 'main'
         run: bun install --frozen-lockfile --ignore-scripts
 
       - name: Check the branch model
-        if: ${{ github.base_ref != 'main' || !startsWith(github.head_ref, 'release/0.4.0/promote/') }}
+        if: github.base_ref != 'main'
         env:
           BASE_REF: ${{ github.base_ref }}
           HEAD_REF: ${{ github.head_ref }}
         run: bun scripts/pr-checks.ts branch-model "$BASE_REF" "$HEAD_REF"
 
-      - name: Check exact promotion evidence
-        if: github.base_ref == 'main' && startsWith(github.head_ref, 'release/0.4.0/promote/')
-        env:
-          GH_TOKEN: ${{ github.token }}
-          HEAD_REF: ${{ github.head_ref }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: bun scripts/exact-promotion.ts "$GITHUB_REPOSITORY" "$HEAD_REF" "$BASE_SHA" "$HEAD_SHA"
-
-  # A same-version publication repair requires confirmation from the public npm registry.
+  # Keep the version check separate from branch-model. A release must be newer than main.
   version:
     if: github.event_name == 'pull_request' && github.base_ref == 'main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      # First, before anything from the head is checked out or run: a fork controls its own files.
-      # An empty name (a deleted fork) fails too.
-      - name: Require a head in this repository
+      - name: Require a dev head in this repository
         env:
           HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
         run: |
-          if [ -z "$HEAD_REPOSITORY" ] || [ "${HEAD_REPOSITORY,,}" != "${GITHUB_REPOSITORY,,}" ]; then
-            echo "::error::The head repository \"$HEAD_REPOSITORY\" is not $GITHUB_REPOSITORY; open the pull request from a branch of this repository."
+          if [[ "$HEAD_REF" != dev || "${HEAD_REPOSITORY,,}" != "${GITHUB_REPOSITORY,,}" ]]; then
+            echo '::error::Only dev from this repository may target main.'
             exit 1
           fi
 
@@ -120,7 +106,7 @@ jobs:
       - name: Check out main
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: main
+          ref: ${{ github.event.pull_request.base.sha }}
           path: main
           persist-credentials: false
 
@@ -131,9 +117,7 @@ jobs:
         run: bun install --frozen-lockfile --ignore-scripts
 
       - name: Check the version
-        env:
-          HEAD_REF: ${{ github.head_ref }}
-        run: bun scripts/pr-checks.ts version main . "$HEAD_REF"
+        run: bun scripts/pr-checks.ts version main .
 
   check:
     runs-on: ubuntu-latest
@@ -156,19 +140,20 @@ jobs:
       - name: Verify
         run: mise run verify
 
-      - name: Check the generated plugin is current
+      - name: Check the generated integrations and skills are current
         run: |
           mise run build
-          # Porcelain output lists modified, deleted and untracked files; these are the paths
-          # packages/integrations/claude/build.ts and packages/integrations/pi/build.ts generate
-          # (their GENERATED_PATHS).
+          # Porcelain output lists modified, deleted and untracked build outputs.
           status="$(git status --porcelain --ignored -- \
+            .agents/skills/holyagent-workflow \
+            .agents/skills/hillclimb-iteration \
+            .agents/skills/instruction-writing \
             .claude-plugin/marketplace.json \
             packages/integrations/claude/dist \
             packages/integrations/pi/dist)"
           if [ -n "$status" ]; then
             echo "$status"
-            echo "::error::The generated plugin or Pi package is stale. Run 'mise run build' and commit the files it writes."
+            echo "::error::Generated integrations or skills are stale. Run 'mise run build' and commit the files it writes."
             exit 1
           fi
 

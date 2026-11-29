@@ -42,8 +42,12 @@ description = "Run the test suite"
 run = "bun test"
 
 [tasks.build]
-description = "Generate the Claude plugin and the Pi package from the instructions, the route table and the runtime"
-run = ["bun packages/integrations/claude/build.ts", "bun packages/integrations/pi/build.ts"]
+description = "Generate integrations and repository Codex skills from the instruction and runtime sources"
+run = [
+  "bun packages/integrations/claude/build.ts",
+  "bun packages/integrations/pi/build.ts",
+  "bun packages/runtime/scripts/codex-repository-skills.ts",
+]
 
 [tasks."instructions:scaffold"]
 description = "Copy the instructions' requirements tree into every supported model family as empty files; adds missing paths and never overwrites"
