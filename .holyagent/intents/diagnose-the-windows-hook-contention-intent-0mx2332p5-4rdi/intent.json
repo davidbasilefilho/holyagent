@@ -1,0 +1,15 @@
+{
+  "id": "intent-0mx2332p5-4rdi",
+  "slug": "diagnose-the-windows-hook-contention",
+  "objective": "Diagnose the Windows hook contention failure blocking npm dev",
+  "requirements": [
+    "Isolate the Windows Validation failure in protected Publish 46272510023 job 141381507525. One of three intent create children exited 4 at hook-locks.test.ts line 163; this is a shared state exit code, not a typed diagnosis. #189 successful with the exact same fixture and Bun version is not a fix.",
+    "Preserve real CLI and hook entry points, existing budgets and assertions, all intent and assignment state invariants, and a clean synthetic state worktree. Report each operation, specific CLI tag when present, stdout, stderr, elapsed time and observed timed lock deletion and hold.",
+    "Repeat the fixture on native Windows through validation only, and fix only causes established by evidence. If not reproduced, keep only the verified diagnostic change.",
+    "A separate work PR to dev is allowed. Never rerun protected Publish or modify protected refs, npm, the plugin catalog, the environment or other repositories.",
+    "Status (2026-11-29): active diagnostic work isolated from protected dev 3d6365ab. No competing active PR touches this fixture. Native Windows repeat, evidence-based diagnosis, and exact-head review pending."
+  ],
+  "revision": 1,
+  "state": "Open",
+  "createdAt": "2026-11-29T16:59:01.865Z"
+}
