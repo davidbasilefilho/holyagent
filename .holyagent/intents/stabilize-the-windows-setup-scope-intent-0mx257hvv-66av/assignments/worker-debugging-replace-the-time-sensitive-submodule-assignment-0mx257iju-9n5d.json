@@ -1,0 +1,41 @@
+{
+  "id": "assignment-0mx257iju-9n5d",
+  "intentId": "intent-0mx257hvv-66av",
+  "intentRevision": 1,
+  "roleTask": "Worker.debugging",
+  "slug": "replace-the-time-sensitive-submodule",
+  "objective": "Replace the time-sensitive submodule clone with a bounded real Git fixture",
+  "state": "Ready",
+  "scope": [
+    "Only the setup-scope fixture and independent source plus validation evidence."
+  ],
+  "constraints": [
+    "Owner: root. No production runtime behavior, branch protections, publishing or other repository changes."
+  ],
+  "criteria": [
+    {
+      "text": "Assert an actual committed Git link to the nested checkout and exact user scope without mocks or skips.",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "Eliminate the clone and finish bounded fixture Git setup before scratch teardown.",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Repeat focused native Windows tests and run full validation on a combined snapshot with PR 190.",
+      "blocking": true,
+      "dimension": "tests"
+    }
+  ],
+  "evidence": [
+    "https://github.com/davidbasilefilho/holyagent/actions/runs/46287725928/job/141424087837"
+  ],
+  "ownershipPaths": [
+    "packages/runtime/tests/setup-scope.test.ts"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-11-29T17:58:28.266Z"
+}
