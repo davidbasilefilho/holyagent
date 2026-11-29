@@ -8,7 +8,7 @@
     "Keep candidate CI without publication permission. Publish only from the protected trusted workflow using exact deterministic bounded Git blobs without checkout or execution of candidate code, with registry integrity and namespace restrictions.",
     "Revalidate immediately before operations and after readback; preserve latest-open ordering, force-push, closure, draft, uniquely owned staging and no stale fallback. Never change dev or latest. Test race, integrity and isolation.",
     "npm-preview environment currently exists for dev/main with no tags; preview Trusted Publisher and enable variable are absent. Preserve infrastructure as is. Default branch workflow, activation, and live OIDC checks are separately gated.",
-    "Status (2026-11-29): implementation in progress, owner root and scoped specialist; draft source branch fix/automatic-npm-previews based on bb635cc. No production path or registry write exercised."
+    "Status (2026-11-29): implementation produced work PR #188 to dev at 299e276b43209d2ab4b4252620f698f4593bd981. Focused 50 tests passed (470 assertions), full typecheck and lint passed. GitHub emitted the exact immutable official event receipt in attempt 1, job 141374054855, workflow run 46271743322. Independent source review and the complete CI run are distinct from the live publisher gate. Assignment implementation is not accepted as activated. Blocked: live preview publication needs separately authorized publisher configuration and enable flag plus the workflow on the protected default branch for automatic schedule. No tag or registry changed."
   ],
   "revision": 1,
   "state": "Open",
