@@ -7,6 +7,7 @@ import { join, posix, win32 } from "node:path"
 import { Effect, Layer, Option } from "effect"
 
 import { FileSystem, nodeFileSystem } from "../../core/src/ports/filesystem.ts"
+import { AndroidCliArtifact } from "../../core/src/setup/android-bootstrap.ts"
 import {
   androidSdkLocation,
   deviceToolchains,
@@ -22,6 +23,7 @@ type Options = {
   readonly platform?: "linux" | "win32" | "darwin"
   readonly arch?: string
   readonly pathAndroid?: string
+  readonly portableFixture?: { readonly file: string; readonly payload: string }
   readonly respond?: (binary: string, args: ReadonlyArray<string>) => ShellResult | undefined
 }
 
@@ -37,6 +39,16 @@ const fixture = (options: Options = {}) => {
       : windows
         ? path.join(home, "AppData", "Local", "Android", "Sdk")
         : path.join(home, "Android", "Sdk")
+  const portable = path.join(
+    home,
+    "AppData",
+    "Local",
+    "HolyAgent",
+    "AndroidCLI",
+    "1.1.16919734",
+    "android.exe",
+  )
+  const portableFixture = options.portableFixture
   const javaHome = path.join(home, "test-jdk")
   const executable = (name: string) => (windows ? `${name}.exe` : name)
   const adb = path.join(root, "platform-tools", executable("adb"))
@@ -99,6 +111,12 @@ const fixture = (options: Options = {}) => {
     FileSystem,
     FileSystem.of({
       ...nodeFileSystem,
+      open: (file, flags, mode) =>
+        nodeFileSystem.open(
+          portableFixture !== undefined && String(file) === portable ? portableFixture.file : file,
+          flags,
+          mode,
+        ),
       lstatSync: ((file: string) => status(file)) as typeof nodeFileSystem.lstatSync,
       realpathSync: ((file: string) => {
         status(file)
@@ -195,10 +213,19 @@ const fixture = (options: Options = {}) => {
           ...env,
         },
         { mode, platform, cwd: project, arch: options.arch ?? "x64" },
-      ).pipe(Effect.provide(Layer.merge(shell, fs))),
+      ).pipe(Effect.provide(Layer.merge(shell, fs)), (effect) =>
+        portableFixture === undefined
+          ? effect
+          : Effect.provideService(effect, AndroidCliArtifact, {
+              bytes: portableFixture.payload.length,
+              digest: Bun.CryptoHasher.hash("sha256", portableFixture.payload, "hex"),
+              fetch: () => Promise.reject(new Error("unexpected Android download")),
+            }),
+      ),
     )
   return {
     home,
+    portable,
     root,
     adb,
     emulator,
@@ -366,24 +393,26 @@ test.each(["D:\\Project\\tools\\android.exe", "C:\\Users\\Test Person\\Tools\\an
   },
 )
 
-test("a staged Windows Android CLI is never promoted to an executable on a later setup", async () => {
-  const local = fixture({ platform: "win32" })
-  local.license()
-  local.write(
-    win32.join(
-      local.home,
-      "AppData",
-      "Local",
-      "HolyAgent",
-      "AndroidCLI",
-      "1.1.16919734",
-      "android.exe",
-    ),
-  )
-  const result = await local.run("apply")
-  expect(result.ready).toBeUndefined()
-  expect(result.lines.join("\n")).toContain("install Google's Android CLI")
-  expect(local.calls).toEqual([])
+test("even a checksum-valid staged Windows Android CLI is never executed on a later setup", async () => {
+  const folder = await mkdtemp(join(tmpdir(), "holyagent-device-cache-"))
+  try {
+    const payload = "synthetic checksum-valid Android cache fixture"
+    const file = join(folder, "prepared")
+    await writeFile(file, payload)
+    const local = fixture({ platform: "win32", portableFixture: { file, payload } })
+    local.write(local.portable, payload)
+    expect((await local.run("preview")).lines.join("\n")).toContain("verified portable tool")
+    expect(local.calls).toEqual([])
+
+    // The user accepted the SDK license separately, but never installed a package manager.
+    local.license()
+    const result = await local.run("apply")
+    expect(result.ready).toBeUndefined()
+    expect(result.lines.join("\n")).toContain("install Google's Android CLI")
+    expect(local.calls).toEqual([])
+  } finally {
+    await rm(folder, { recursive: true, force: true })
+  }
 })
 
 test("Windows keeps the explicit SDK location even if a different installed SDK is ready", async () => {
