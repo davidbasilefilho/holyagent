@@ -1,0 +1,14 @@
+{
+  "id": "intent-0mx257hvv-66av",
+  "slug": "stabilize-the-windows-setup-scope",
+  "objective": "Stabilize the Windows setup scope submodule fixture",
+  "requirements": [
+    "Treat PR 190 run 46287725928 Windows job 141424087837 as a separate fixture failure. Hook contention passed. The exit-4 cause from protected Publish remains unknown.",
+    "Preserve a committed 160000 Git link pointing to a real nested checkout with the enabled plugin settings, exact user-scope result, and unchanged local settings. Bound the Git commands and do not release scratch while a setup child is still running.",
+    "Validate the independent fix and the combination with exact PR 190 using Windows-focused repeats and full validation only. No merge, publication, main, environment, credentials or unrelated projects.",
+    "Status (2026-11-29): active fixture scope isolated from protected dev 3d6365ab. Original Windows log verifies timeout, concurrent teardown EBUSY and later clone error, in that order."
+  ],
+  "revision": 1,
+  "state": "Open",
+  "createdAt": "2026-11-29T17:58:27.403Z"
+}
