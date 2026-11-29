@@ -27,6 +27,11 @@ checkout and accepts no candidate input. This binds the attempt to the event eve
 associated pull request data reflects later ref changes. A run without the receipt, including an
 older run from before this implementation, cannot qualify.
 
+Select the latest official run for this PR, not merely for a shared branch and SHA. A newer run
+known to belong to another PR does not suppress this channel. A newer run whose association is
+missing or ambiguous blocks an older success. When the protected base advances, wait for a new
+validation event with that base rather than reusing a receipt from the old one.
+
 Re-evaluate from full evidence before every write and check fresh registry readback after it. Only touch the `pr` and `pr-<number>` namespace and its staging tags. An existing tag outside the managed version/PR convention blocks planning. Closing or marking a PR draft clears its owned tag. Pushing new bytes drops the old tag until the new head is validated and verified. Reopening reuses verified identical bytes only if the live evidence still permits them. A rerun never restores a stale snapshot, and a failed publish does not move a tag toward pending or mismatched bytes. Failed or partial observation stops all operations, including cleanup. No PR preview operation changes `latest` or `dev`.
 
 An exact, validated candidate first publishes immutable bytes under a temporary `pr-staged-<number>-<sha>` registry tag and verifies integrity without moving a discovery tag. The temporary tag may be visible in registry metadata. Promotion is a separate operation based on fresh evidence. The publisher then removes its verified staging tag. The reconcile job obtains candidate Git objects from public PR refs, pins the fetched object to the freshly observed head, and never checks out a candidate. It invokes npm only on its verified archive with lifecycle scripts disabled, outside the checkout and without repository, user, or global npm configuration. It supplies no npm token and passes no GitHub API credential to npm.

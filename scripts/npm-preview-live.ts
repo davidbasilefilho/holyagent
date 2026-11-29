@@ -173,6 +173,22 @@ export const readPreviewEvidence = (
               r.repository.id === repoId &&
               r.head_repository?.id === repoId,
           )
+          .filter((r) => {
+            const [other] = r.pull_requests
+            // A source branch can have different PRs with the same SHA. Ignore only a run
+            // positively identified as another PR. Empty or ambiguous evidence stays in the
+            // ordering so a newer unverifiable run cannot revive an older success.
+            return !(
+              r.pull_requests.length === 1 &&
+              other !== undefined &&
+              other.number > 0 &&
+              other.number !== p.number &&
+              other.head.sha === p.head.sha &&
+              other.head.ref === p.head.ref &&
+              other.head.repo?.id === repoId &&
+              other.base.repo?.id === repoId
+            )
+          })
           .toSorted((a, b) => b.created_at.localeCompare(a.created_at) || b.id - a.id)[0]
         let state: "pending" | "success" | "failure" = "pending"
         const [associated] = run?.pull_requests ?? []

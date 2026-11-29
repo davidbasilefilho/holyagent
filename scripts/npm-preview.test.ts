@@ -214,6 +214,7 @@ test("live read binds the exact HEAD and workflow attempt, but a newer fork stil
   let receipt: "exact" | "missing" | "retargeted" | "duplicate" | "old-head" = "exact"
   let testResult = "success"
   let runRepository = 1432373627
+  let newerAssociation: "none" | "other" | "missing" | "multiple" = "none"
   let packageLookups = 0
   const repository = { id: 1432373627 }
   const base = { ref: "dev", sha: source, repo: repository }
@@ -260,26 +261,37 @@ test("live read binds the exact HEAD and workflow attempt, but a newer fork stil
       return json({ sha: source, committer: { date: utc } })
     if (path.endsWith(`/git/commits/${head}`))
       return json({ sha: head, committer: { date: "2099-01-01T00:00:00Z" } })
-    if (path.endsWith("/actions/workflows/validation.yml/runs"))
-      return json({
-        total_count: 1,
-        workflow_runs: [
-          {
-            id: 51,
-            run_attempt: runAttempt,
-            path: ".github/workflows/validation.yml",
-            event: "pull_request",
-            head_branch: sameRepoHead.ref,
-            head_sha: source,
-            repository: { id: runRepository },
-            head_repository: repository,
-            status: "completed",
-            conclusion: "success",
-            created_at: now,
-            pull_requests: [{ number: 1, head: sameRepoHead, base }],
-          },
-        ],
-      })
+    if (path.endsWith("/actions/workflows/validation.yml/runs")) {
+      const target = { number: 1, head: sameRepoHead, base }
+      const other = { number: 99, head: sameRepoHead, base: { ...base, ref: "main" } }
+      const original = {
+        id: 51,
+        run_attempt: runAttempt,
+        path: ".github/workflows/validation.yml",
+        event: "pull_request",
+        head_branch: sameRepoHead.ref,
+        head_sha: source,
+        repository: { id: runRepository },
+        head_repository: repository,
+        status: "completed",
+        conclusion: "success",
+        created_at: now,
+        pull_requests: [target],
+      }
+      const workflow_runs = [original]
+      if (newerAssociation !== "none")
+        workflow_runs.push({
+          ...original,
+          id: 52,
+          pull_requests:
+            newerAssociation === "missing"
+              ? []
+              : newerAssociation === "multiple"
+                ? [target, other]
+                : [other],
+        })
+      return json({ total_count: workflow_runs.length, workflow_runs })
+    }
     if (path.includes("/actions/runs/")) {
       attempt = path
       const receiptName = `preview-evidence repo=${repository.id} pr=1 base=${receipt === "retargeted" ? `main:${prior}` : `dev:${source}`} head=${repository.id}:${receipt === "old-head" ? prior : source}`
@@ -336,6 +348,26 @@ test("live read binds the exact HEAD and workflow attempt, but a newer fork stil
     detail: expect.stringContaining("attempt changed"),
   })
   runAttempt = 2
+  newerAssociation = "other"
+  const withOtherPR = await Effect.runPromise(readPreviewPlan(process.cwd(), "test-token", request))
+  expect(withOtherPR.changes).toContainEqual({
+    op: "add",
+    tag: "pr-1",
+    version: packed.version,
+  })
+  expect(attempt).toEndWith("/actions/runs/51/attempts/2/jobs")
+  for (const unknown of ["missing", "multiple"] as const) {
+    newerAssociation = unknown
+    const ambiguous = await Effect.runPromise(readPreviewPlan(process.cwd(), "test-token", request))
+    expect(ambiguous.candidates.find((candidate) => candidate.number === 1)?.status, unknown).toBe(
+      "waiting-validation",
+    )
+    expect(
+      ambiguous.changes.some(({ op }) => op === "add"),
+      unknown,
+    ).toBe(false)
+  }
+  newerAssociation = "none"
   const reads = packageLookups
   for (const invalid of ["missing", "retargeted", "duplicate", "old-head"] as const) {
     receipt = invalid
