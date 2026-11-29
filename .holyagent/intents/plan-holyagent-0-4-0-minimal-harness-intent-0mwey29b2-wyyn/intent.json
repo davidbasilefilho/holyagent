@@ -20,6 +20,7 @@
     "Status and open items (2026-11-13 18:00 UTC): Reopened after user authorized automatic0.4.0 implementation immediately following verified0.3.4 publication. Waiting prerequisite: main remains44c79ab2 version0.3.3 and npm latest0.3.3-bootstrap.0; no0.3.4 exists. Planned scope remains simple bunx setup pi|claude|codex; Codex context/caching/cloud optimization; proportional orchestration/direct simple tasks; optional gh-pr-stack with fewerPRs; shared changes across supported harnesses; normal100/fast20 profiles including Terra/Sonnet roots. No0.4.0 implementation launched yet."
   ],
   "revision": 5,
-  "state": "Open",
+  "state": "Closed",
+  "closeReason": "Planning is complete and independently accepted; implementation proceeds under the existing issue #140 Intent intent-0mwurg38t-q82f. Earlier planning gates and records remain historical evidence, not release approval.",
   "createdAt": "2026-11-13T12:19:43.646Z"
 }
