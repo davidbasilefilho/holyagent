@@ -1,0 +1,16 @@
+{
+  "id": "intent-0mx1xs853-cad7",
+  "slug": "make-the-published-default-cloud",
+  "objective": "Make the published Default Cloud environment usable with native HolyAgent",
+  "requirements": [
+    "Highest priority. Preserve the published private environment and other repository and account settings. No credentials, public registration, nested host, or fake activation.",
+    "Separate the environment snapshot and CLI, Start skill readiness, repository skills, and Personal or workspace plugin registration and Codex loading. Confirm exact version and observable source in a fresh managed task before reading manually.",
+    "Automate version-pinned, idempotent preparation with safe archive equality and a local receipt. Do not overwrite a different archive, silently change Codex settings, or claim publication configures the plugin.",
+    "The supported owner/admin step must be explicit when the target catalog/launcher is not accessible. Test private Personal availability first where offered. Do not widen the audience. Document the real runtime verification and one bounded check.",
+    "Status (2026-11-29): working branch fix/managed-cloud-readiness based on protected dev 3d6365ab. Executor skill inventory empty. Cloud environment is provisioned, but the available management interface lacks published scripts and plugin registration. Official Plugins page in the cloud browser was signed out; no credential or settings access. Owner checking the Codex launcher separately. Local readiness implementation in progress.",
+    "Preserve existing 0.4.0 and preview work. Do not activate previews or promote stable as part of this priority."
+  ],
+  "revision": 1,
+  "state": "Open",
+  "createdAt": "2026-11-29T14:30:37.623Z"
+}
