@@ -51,12 +51,11 @@ const controls = [
   ".github",
   ".gitattributes",
   ".gitmodules",
-  ".npmrc",
+  ":(glob,icase)**/.npmrc",
   ":(glob,icase)**/bunfig.toml",
   ":(glob,icase)**/.bunfig.toml",
-  ...[".env", ".env.local", ".env.development", ".env.production", ".env.test"].map(
-    (name) => `:(glob,icase)**/${name}`,
-  ),
+  ":(glob,icase)**/.env",
+  ":(glob,icase)**/.env.*",
   // Include automatically discovered project configuration, not just the checked-in default.
   ":(glob,icase)mise*.toml",
   ":(glob,icase).mise*.toml",

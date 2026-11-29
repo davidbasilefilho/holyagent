@@ -213,6 +213,8 @@ describe("controlled exact-Git preview packaging", () => {
         ".tool-versions",
         ".env",
         "packages/runtime/.env.test",
+        "packages/runtime/.env.test.local",
+        "packages/runtime/.npmrc",
         "packages/runtime/scripts/codex-repository-skills.ts",
       ]) {
         await Bun.write(join(directory, path), "# Fixture control change\n", { createPath: true })
