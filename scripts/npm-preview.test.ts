@@ -29,10 +29,8 @@ const candidate = (number: number, sha: string, committerUtc: string) => ({
   open: true,
   draft: false,
   sameRepository: true,
-  author: "writer",
   baseVersion: "0.4.0",
   controls: { source: policy, sha, unchanged: true },
-  reviews: [{ reviewer: "Maintainer", sha, state: "APPROVED" }],
   validation: { sha, state: "success" },
   artifact: { sha, expectedIntegrity: integrity, registryIntegrity: integrity },
 })
@@ -45,7 +43,6 @@ const snapshot = (
 ) => ({
   repository: "davidbasilefilho/holyagent",
   source: { checkout: policy, sha: policy, protected: true },
-  trustedReviewers: ["maintainer"],
   complete: true,
   candidates,
   tags,
@@ -71,7 +68,6 @@ describe("preview channel evidence", () => {
       { ...first(), sameRepository: false },
       { ...first(), base: "unprotected/topic" },
       { ...first(), draft: true },
-      { ...first(), reviews: [] },
       { ...first(), controls: { source: policy, sha: head, unchanged: false } },
       { ...first(), controls: { source: prior, sha: head, unchanged: true } },
       { ...first(), controls: { source: policy, sha: prior, unchanged: true } },
@@ -86,29 +82,11 @@ describe("preview channel evidence", () => {
       expect(result.changes).toEqual([{ op: "remove", tag: "pr", previous: older }])
     }
   })
-  test("requires the independent exact-head effective review", async () => {
-    for (const reviews of [
-      [{ reviewer: "writer", sha: head, state: "APPROVED" }],
-      [{ reviewer: "someone", sha: head, state: "APPROVED" }],
-      [{ reviewer: "maintainer", sha: prior, state: "APPROVED" }],
-      [...first().reviews, { reviewer: "maintainer", sha: head, state: "DISMISSED" }],
-      [...first().reviews, { reviewer: "maintainer", sha: head, state: "CHANGES_REQUESTED" }],
-    ]) {
-      const result = await plan({
-        ...snapshot([{ ...first(), reviews }]),
-        trustedReviewers: ["maintainer", "writer"],
-      })
-      expect(result.candidates[0]?.status).toBe("ineligible")
-    }
-    const result = await plan(
-      snapshot([
-        {
-          ...first(),
-          reviews: [...first().reviews, { reviewer: "Maintainer", sha: head, state: "COMMENTED" }],
-        },
-      ]),
-    )
-    expect(result.candidates[0]?.status).toBe("ready")
+  test("validates a same-repository PR without a reviewer and rejects caller-supplied review metadata", async () => {
+    expect((await plan(snapshot([first()]))).candidates[0]?.status).toBe("ready")
+    expect(
+      (await block({ ...snapshot([first()]), trustedReviewers: ["maintainer"] })).detail,
+    ).toContain("Malformed")
   })
   test("closes, reopens, and removes stale or superseded tags without republishing immutable bytes", async () => {
     const tags = { pr: preview, "pr-3": preview, unrelated: "stable", latest: "0.3.4" }
@@ -223,7 +201,7 @@ describe("controlled exact-Git preview packaging", () => {
   }, 20000)
 })
 
-test("live read binds a reviewed HEAD and workflow attempt, but a newer fork still wins the global ranking", async () => {
+test("live read binds the exact HEAD and workflow attempt, but a newer fork still wins the global ranking", async () => {
   const git = Bun.spawnSync(["git", "show", "-s", "--format=%H%n%cI", "HEAD"])
   const [source = "", date = ""] = git.stdout.toString().trim().split(/\r?\n/)
   const utc = new Date(date).toISOString().replace(".000Z", "Z")
@@ -233,7 +211,13 @@ test("live read binds a reviewed HEAD and workflow attempt, but a newer fork sti
   let listReads = 0
   let attempt = ""
   let runAttempt = 2
-  let reviewState = "APPROVED"
+  let receipt: "exact" | "missing" | "retargeted" | "duplicate" | "old-head" = "exact"
+  let testResult = "success"
+  let runRepository = 1432373627
+  let packageLookups = 0
+  const repository = { id: 1432373627 }
+  const base = { ref: "dev", sha: source, repo: repository }
+  const sameRepoHead = { ref: "same-repo/pr", sha: source, repo: repository }
   let confirm: PreviewConfirmation | undefined
   const request = (url: string, init: RequestInit) => {
     const path = new URL(url).pathname
@@ -243,6 +227,7 @@ test("live read binds a reviewed HEAD and workflow attempt, but a newer fork sti
     if (new URL(url).origin === "https://registry.npmjs.org") {
       expect(headers.has("authorization")).toBe(false)
       if (path.endsWith("/dist-tags")) return json({ latest: "0.3.4", pr: packed.version })
+      packageLookups++
       expect(path).toBe(`/holyagent/${packed.version}`)
       return json({
         name: "holyagent",
@@ -259,11 +244,10 @@ test("live read binds a reviewed HEAD and workflow attempt, but a newer fork sti
       const row = {
         state: "open",
         draft: false,
-        user: { login: "writer" },
-        base: { ref: "dev", sha: source, repo: { id: 10 } },
+        base,
       }
       const rows = [
-        { ...row, number: 1, head: { ref: "approved/pr", sha: source, repo: { id: 10 } } },
+        { ...row, number: 1, head: sameRepoHead },
         {
           ...row,
           number: 2,
@@ -276,8 +260,6 @@ test("live read binds a reviewed HEAD and workflow attempt, but a newer fork sti
       return json({ sha: source, committer: { date: utc } })
     if (path.endsWith(`/git/commits/${head}`))
       return json({ sha: head, committer: { date: "2099-01-01T00:00:00Z" } })
-    if (path.endsWith("/pulls/1/reviews"))
-      return json([{ user: { login: "maintainer" }, commit_id: source, state: reviewState }])
     if (path.endsWith("/actions/workflows/validation.yml/runs"))
       return json({
         total_count: 1,
@@ -287,40 +269,45 @@ test("live read binds a reviewed HEAD and workflow attempt, but a newer fork sti
             run_attempt: runAttempt,
             path: ".github/workflows/validation.yml",
             event: "pull_request",
-            head_branch: "approved/pr",
+            head_branch: sameRepoHead.ref,
             head_sha: source,
+            repository: { id: runRepository },
+            head_repository: repository,
             status: "completed",
             conclusion: "success",
             created_at: now,
-            pull_requests: [{ number: 1, head: { sha: source }, base: { sha: source } }],
+            pull_requests: [{ number: 1, head: sameRepoHead, base }],
           },
         ],
       })
     if (path.includes("/actions/runs/")) {
       attempt = path
+      const receiptName = `preview-evidence repo=${repository.id} pr=1 base=${receipt === "retargeted" ? `main:${prior}` : `dev:${source}`} head=${repository.id}:${receipt === "old-head" ? prior : source}`
+      const names = [
+        "branch-model",
+        "check",
+        "windows",
+        "installers",
+        "macos",
+        ...(receipt === "missing" ? [] : [receiptName]),
+        ...(receipt === "duplicate" ? [receiptName + "-other"] : []),
+      ]
       return json({
-        total_count: 4,
-        jobs: ["branch-model", "check", "windows", "installers"].map((name) => ({
+        total_count: names.length,
+        jobs: names.map((name) => ({
           name,
           head_sha: source,
           status: "completed",
-          conclusion: "success",
+          conclusion: name === "check" ? testResult : "success",
         })),
       })
     }
     throw new Error(`Unexpected request: ${path}`)
   }
   const raw = await Effect.runPromise(
-    readPreviewEvidence(
-      process.cwd(),
-      ["maintainer"],
-      "test-token",
-      request,
-      undefined,
-      (verify) => {
-        confirm = verify
-      },
-    ),
+    readPreviewEvidence(process.cwd(), "test-token", request, undefined, (verify) => {
+      confirm = verify
+    }),
   )
   expect(raw.candidates.find((pull) => pull.number === 1)).toMatchObject({
     sha: source,
@@ -338,7 +325,7 @@ test("live read binds a reviewed HEAD and workflow attempt, but a newer fork sti
     { op: "add", tag: "pr-1", version: packed.version },
   ])
   expect(attempt).toEndWith("/actions/runs/51/attempts/2/jobs")
-  expect(auth.some((url) => url.endsWith("/pulls/2/reviews"))).toBe(false)
+  expect(auth.some((url) => url.endsWith("/reviews"))).toBe(false)
   if (!confirm) throw new Error("Missing write confirmation")
   await Effect.runPromise(confirm(1, source, false))
   await expect(Effect.runPromise(confirm(1, source, true))).rejects.toMatchObject({
@@ -348,16 +335,35 @@ test("live read binds a reviewed HEAD and workflow attempt, but a newer fork sti
   await expect(Effect.runPromise(confirm(1, source, false))).rejects.toMatchObject({
     detail: expect.stringContaining("attempt changed"),
   })
-  reviewState = "DISMISSED"
+  runAttempt = 2
+  const reads = packageLookups
+  for (const invalid of ["missing", "retargeted", "duplicate", "old-head"] as const) {
+    receipt = invalid
+    const reject = await Effect.runPromise(readPreviewPlan(process.cwd(), "test-token", request))
+    expect(reject.candidates.find((candidate) => candidate.number === 1)?.status, invalid).toBe(
+      "waiting-validation",
+    )
+    expect(
+      reject.changes.some(({ op }) => op === "add"),
+      invalid,
+    ).toBe(false)
+  }
+  receipt = "exact"
+  testResult = "skipped"
   await expect(Effect.runPromise(confirm(1, source, false))).rejects.toMatchObject({
-    detail: expect.stringContaining("no longer has independent approval"),
+    detail: expect.stringContaining("attempt changed"),
   })
-  reviewState = "APPROVED"
+  const skipped = await Effect.runPromise(readPreviewPlan(process.cwd(), "test-token", request))
+  expect(skipped.changes.some(({ op }) => op === "add")).toBe(false)
+  testResult = "success"
+  runRepository = 2
+  const foreign = await Effect.runPromise(readPreviewPlan(process.cwd(), "test-token", request))
+  expect(foreign.changes.some(({ op }) => op === "add")).toBe(false)
+  expect(packageLookups).toBe(reads)
+  runRepository = repository.id
   moved = true
   listReads = 0
   expect(
-    await Effect.runPromise(
-      Effect.flip(readPreviewPlan(process.cwd(), ["maintainer"], "test-token", request)),
-    ),
+    await Effect.runPromise(Effect.flip(readPreviewPlan(process.cwd(), "test-token", request))),
   ).toMatchObject({ detail: "Protected dev or the open PR set moved during the evidence read" })
 }, 20000)

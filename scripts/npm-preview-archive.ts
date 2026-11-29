@@ -192,19 +192,16 @@ const readBlobs = (data: Buffer, entries: readonly PreviewTreeEntry[]) => {
       data[limit] !== 10 ||
       data[end] !== 10
     )
-      throw refused("The Git blob batch did not match the approved tree")
+      throw refused("The Git blob batch did not match the expected tree")
     const blob = data.subarray(limit + 1, end)
     offset = end + 1
     return blob
   })
-  if (offset !== data.length) throw refused("Unexpected data followed the approved Git blobs")
+  if (offset !== data.length) throw refused("Unexpected data followed the expected Git blobs")
   return contents
 }
 
-/**
- * Export the exact already reviewed SHA into an npm tarball without checking it out or executing
- * it.
- */
+/** Export the exact candidate SHA into an npm tarball without checking it out or executing it. */
 export const packPreview = (
   root: string,
   number: number,
@@ -241,7 +238,7 @@ export const packPreview = (
       const pieces: Buffer[] = []
       for (const [index, file] of entries.entries()) {
         const source = contents[index]
-        if (source === undefined) throw refused("Missing approved preview blob")
+        if (source === undefined) throw refused("Missing expected preview blob")
         const data =
           file.path === "package.json"
             ? replaceManifest(source, rootManifest.version, version)

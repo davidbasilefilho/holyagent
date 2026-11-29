@@ -20,7 +20,6 @@ const fixture = () => {
     repository: "davidbasilefilho/holyagent",
     source: { sha: source, checkout: source, protected: true },
     complete: true,
-    trustedReviewers: ["owner"],
     tags: { latest: "0.3.4", dev: "0.4.0-dev.1" },
     candidates: [
       {
@@ -31,11 +30,9 @@ const fixture = () => {
         head: "fix/setup",
         sha: head,
         sameRepository: true,
-        author: "contributor",
         committerUtc: time,
         baseVersion: "0.4.0",
         controls: { source, sha: head, unchanged: true },
-        reviews: [{ reviewer: "owner", sha: head, state: "APPROVED" }],
         validation: { sha: head, state: "success" },
         artifact: { sha: head, expectedIntegrity: integrity, registryIntegrity: null },
       },
@@ -121,7 +118,7 @@ test("a stale force-push or modified archive never reaches a writer", async () =
   }
   const altered = { ...x.io, pack: () => Effect.succeed({ version, archive: new Uint8Array([0]) }) }
   await expect(Effect.runPromise(executePreview(stage, altered))).rejects.toMatchObject({
-    detail: expect.stringContaining("not the reviewed"),
+    detail: expect.stringContaining("not the validated"),
   })
   await expect(Effect.runPromise(executePreview(stage, race))).rejects.toMatchObject({
     detail: expect.stringContaining("moved while staging"),

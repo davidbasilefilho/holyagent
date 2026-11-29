@@ -27,7 +27,7 @@ const run = <A>(message: string, work: () => Promise<A>) =>
   Effect.tryPromise({ try: work, catch: () => denied(message) })
 
 const object = (root: string, number: number, head: string) =>
-  run(`Could not obtain the exact approved object for PR ${number}`, async () => {
+  run(`Could not obtain the exact candidate object for PR ${number}`, async () => {
     if (!Number.isSafeInteger(number) || number < 1 || !/^[a-f0-9]{40}$/.test(head))
       throw denied("Invalid PR reference")
     const has = await $`git --no-replace-objects cat-file -e ${`${head}^{commit}`}`
@@ -124,13 +124,12 @@ export const previewTagArgs = (change: PreviewChange): readonly string[] | undef
     : undefined
 }
 
-const live = (root: string, npm: string, temp: string, reviewers: string[], token: string) =>
+const live = (root: string, npm: string, temp: string, token: string) =>
   Effect.gen(function* () {
     let confirm: PreviewConfirmation | undefined
     const raw = () =>
       readPreviewEvidence(
         root,
-        reviewers,
         token,
         fetch,
         (number, head) => object(root, number, head),
@@ -229,12 +228,11 @@ if (import.meta.main)
         !env.ACTIONS_ID_TOKEN_REQUEST_TOKEN
       )
         return yield* denied("The preview publisher requires the protected, provisioned workflow")
-      const reviewers = (env.PREVIEW_REVIEWERS ?? "").split(/[\s,]+/).filter(Boolean)
       return yield* Effect.acquireUseRelease(
         run("Could not create a private staging directory", () =>
           mkdtemp(join(dir, "holyagent-preview-")),
         ),
-        (temp) => live(process.cwd(), npm, temp, reviewers, token),
+        (temp) => live(process.cwd(), npm, temp, token),
         (temp) =>
           run("Could not clean the staging directory", () =>
             rm(temp, { recursive: true, force: true }),

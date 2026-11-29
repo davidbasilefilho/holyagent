@@ -79,8 +79,7 @@ jobs:
           npm_cli="$dir/package/bin/npm-cli.js"
           test "$(node "$npm_cli" --version)" = '11.21.0'
           printf 'PREVIEW_NPM_CLI=%s\n' "$npm_cli" >> "$GITHUB_ENV"
-      - name: Reconcile exact reviewed PR heads
+      - name: Reconcile exact CI-verified PR heads
         env:
           GH_TOKEN: ${{ github.token }}
-          PREVIEW_REVIEWERS: ${{ vars.NPM_PREVIEW_REVIEWERS }}
         run: bun scripts/npm-preview-publisher.ts

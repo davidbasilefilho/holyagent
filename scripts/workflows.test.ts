@@ -174,6 +174,7 @@ test("npm preview authority is opt-in and runs protected code without PR event o
   expect(job.needs).toBe("source")
   expect(jobs.source?.if).toContain("vars.NPM_PREVIEW_ENABLED == 'true'")
   expect(jobs.source?.if).toContain("github.ref_protected")
+  expect(jobs.source?.if).toContain("github.event_name == 'schedule'")
   expect(jobs.source?.permissions?.["id-token"]).toBeUndefined()
   expect(job.steps[0]?.run).toContain(".protected == true")
   expect(job.steps[0]?.run).toContain('test "$actual" = "$EXPECTED_SHA"')
@@ -184,7 +185,7 @@ test("npm preview authority is opt-in and runs protected code without PR event o
   const source = read(file)
   expect(source).toContain("--frozen-lockfile --ignore-scripts")
   expect(source).not.toMatch(
-    /pull_request_target|workflow_run|download-artifact|NPM_TOKEN|secrets\./,
+    /pull_request_target|workflow_run|download-artifact|NPM_TOKEN|PREVIEW_REVIEWERS|secrets\./,
   )
 })
 
@@ -367,6 +368,7 @@ describe("validation.yml", () => {
       string,
       {
         if?: string
+        name?: string
         permissions?: Record<string, string>
         steps?: Array<{
           name?: string
@@ -387,8 +389,28 @@ describe("validation.yml", () => {
       "check",
       "installers",
       "macos",
+      "preview-evidence",
       "version",
       "windows",
+    ])
+  })
+
+  test("the exact preview event receipt uses only GitHub metadata and has no publication authority", () => {
+    const job = validation.jobs["preview-evidence"]
+    expect(job?.if).toBe(
+      "github.event_name == 'pull_request' && " +
+        "github.event.pull_request.head.repo.id == github.event.pull_request.base.repo.id && " +
+        "(github.base_ref == 'dev' || github.base_ref == 'main')",
+    )
+    expect(job?.name).toBe(
+      "preview-evidence repo=${{ github.repository_id }} " +
+        "pr=${{ github.event.pull_request.number }} " +
+        "base=${{ github.base_ref }}:${{ github.event.pull_request.base.sha }} " +
+        "head=${{ github.event.pull_request.head.repo.id }}:${{ github.event.pull_request.head.sha }}",
+    )
+    expect(job?.permissions).toEqual({})
+    expect(job?.steps).toEqual([
+      { name: "Record the event snapshot without executing the candidate", run: "true" },
     ])
   })
 

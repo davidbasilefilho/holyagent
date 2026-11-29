@@ -8,7 +8,7 @@ import {
   verifyPreviewTransition,
 } from "./npm-preview.ts"
 
-/** The exact protected source and one operation reviewed by a preview operator. */
+/** The exact protected source and one operation derived from fresh validation. */
 export type PreviewOperation =
   | {
       readonly op: "stage"
@@ -45,8 +45,8 @@ const sameTags = (
     (key) => left[key] === right[key],
   )
 
-/** Execute one reviewed operation. Staging immutable bytes never promotes a user-facing tag. */
-export const executePreview = Effect.fn("executeOneReviewedPreview")(function* (
+/** Execute one validated operation. Staging immutable bytes never promotes a user-facing tag. */
+export const executePreview = Effect.fn("executeOneValidatedPreview")(function* (
   operation: PreviewOperation,
   io: PreviewExecution,
 ) {
@@ -77,7 +77,7 @@ export const executePreview = Effect.fn("executeOneReviewedPreview")(function* (
     identity.expectedIntegrity === undefined ||
     (exact.status !== "waiting-artifact" && exact.status !== "ready")
   )
-    return yield* deny("The exact PR head is not approved and validated for staging")
+    return yield* deny("The exact PR head is not exactly validated for staging")
   if (exact.status === "ready") return "already-staged" as const
 
   const archive = yield* io.pack(operation.number, operation.head, evidence.committerUtc)
@@ -85,7 +85,7 @@ export const executePreview = Effect.fn("executeOneReviewedPreview")(function* (
     archive.version !== exact.version ||
     signature(archive.archive) !== identity.expectedIntegrity
   )
-    return yield* deny("The staged archive is not the reviewed immutable package")
+    return yield* deny("The staged archive is not the validated immutable package")
 
   const before = yield* io.evidence()
   const fresh = yield* planPreview(before)
