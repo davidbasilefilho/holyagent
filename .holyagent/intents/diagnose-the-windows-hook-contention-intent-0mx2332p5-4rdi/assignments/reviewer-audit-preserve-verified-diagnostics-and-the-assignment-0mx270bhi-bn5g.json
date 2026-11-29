@@ -1,0 +1,37 @@
+{
+  "id": "assignment-0mx270bhi-bn5g",
+  "intentId": "intent-0mx2332p5-4rdi",
+  "intentRevision": 1,
+  "roleTask": "Reviewer.audit",
+  "slug": "preserve-verified-diagnostics-and-the",
+  "objective": "Preserve verified diagnostics and the exact PR 190 check evidence",
+  "state": "Ready",
+  "scope": [
+    "PR 190 to dev only. Source and validation verified at ccd79a40 and f16033bf. This is a handoff for potential future integration, not a merge instruction."
+  ],
+  "constraints": [
+    "Owner: root recorded CI and source verification. Original debugging Assignment remains Ready without a native specialist registry entry. No authorized merge, publication or main change."
+  ],
+  "criteria": [
+    {
+      "text": "Keep the PR open unless explicitly authorized to merge, preserve the byte-identical diagnostic fixture and do not start publication.",
+      "blocking": true,
+      "dimension": "scope"
+    },
+    {
+      "text": "Before any later authorized integration, recheck the live exact PR head, current protected dev base, required GitHub Actions checks and material review status.",
+      "blocking": true,
+      "dimension": "tests"
+    }
+  ],
+  "evidence": [
+    "https://github.com/davidbasilefilho/holyagent/pull/190",
+    "https://github.com/davidbasilefilho/holyagent/actions/runs/46295174410",
+    "https://github.com/davidbasilefilho/holyagent/actions/runs/46295174410/job/141447400606"
+  ],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "followUpOf": "assignment-0mx2333r0-w3mm",
+  "createdAt": "2026-11-29T18:48:51.750Z"
+}
