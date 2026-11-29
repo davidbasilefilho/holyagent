@@ -855,6 +855,10 @@ describe("setup with the interface", () => {
       const archive = join(home, "reviewed-android-tools.zip")
       await Bun.write(archive, zip)
       const pi = join(home, "pi")
+      await Bun.write(
+        join(home, ".holyagent", "config.json"),
+        JSON.stringify({ pi: { providers: ["openai-codex"] } }),
+      )
       const config = await Effect.runPromise(defaultConfig)
       await Bun.write(
         join(pi, "settings.json"),

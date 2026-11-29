@@ -558,9 +558,7 @@ export const deviceToolchains = Effect.fn("deviceToolchains")(function* (
               CLASSPATH: undefined,
             }
             if (windows) {
-              const sys = yield* Effect.try(() => windowsSystem32(fs)).pipe(
-                Effect.orElseSucceed(() => undefined),
-              )
+              const sys = yield* windowsSystem32()
               const cmd = sys === undefined ? undefined : path.join(sys, "cmd.exe")
               const invocation = cmdExeArguments(sdkmanager, args)
               if (

@@ -13,6 +13,7 @@ import {
 } from "../src/setup/android-sdk-archive.ts"
 import type { Env } from "../src/setup/environment.ts"
 import { Shell } from "../src/setup/shell.ts"
+import { WindowsSystemDirectory } from "../src/setup/windows-system.ts"
 import {
   syntheticAndroidSdkZip as zip,
   syntheticAndroidSdkZipEntries as stock,
@@ -59,15 +60,11 @@ const fixture = (
         throw missing()
       }) as typeof nodeFileSystem.lstatSync,
       realpathSync: ((path: string) =>
-        path === String.raw`\\?\GLOBALROOT\SystemRoot\System32`
-          ? options.missingSystemAnchor
-            ? "unverified"
-            : "C:\\Windows\\System32"
-          : path === local
-            ? (options.redirectedLocal ?? path)
-            : path.endsWith(".exe")
-              ? (options.redirectedShell ?? path)
-              : path) as typeof nodeFileSystem.realpathSync,
+        path === local
+          ? (options.redirectedLocal ?? path)
+          : path.endsWith(".exe")
+            ? (options.redirectedShell ?? path)
+            : path) as typeof nodeFileSystem.realpathSync,
     }),
   )
   const run = (
@@ -85,7 +82,14 @@ const fixture = (
           ...extraEnv,
         },
         { cwd, sdk, archive, mode: "preview", platform: "win32", ...changes },
-      ).pipe(Effect.provide(shell), Effect.provide(fs)),
+      ).pipe(
+        Effect.provide(shell),
+        Effect.provide(fs),
+        Effect.provideService(
+          WindowsSystemDirectory,
+          options.missingSystemAnchor ? "unverified" : "C:\\Windows\\System32",
+        ),
+      ),
     )
   return { calls, run }
 }

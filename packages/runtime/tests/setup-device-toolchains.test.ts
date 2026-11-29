@@ -12,6 +12,7 @@ import {
   deviceToolchains,
   type DeviceToolchainOptions,
 } from "../../core/src/setup/device-toolchains.ts"
+import { WindowsSystemDirectory } from "../../core/src/setup/windows-system.ts"
 import type { Env } from "../src/setup/environment.ts"
 import { comparableToolPath, Shell, type ShellResult, shellLive } from "../src/setup/shell.ts"
 
@@ -101,7 +102,6 @@ const fixture = (options: Options = {}) => {
       ...nodeFileSystem,
       lstatSync: ((file: string) => status(file)) as typeof nodeFileSystem.lstatSync,
       realpathSync: ((file: string) => {
-        if (file === String.raw`\\?\GLOBALROOT\SystemRoot\System32`) return "C:\\Windows\\System32"
         status(file)
         return path.normalize(file)
       }) as typeof nodeFileSystem.realpathSync,
@@ -202,7 +202,10 @@ const fixture = (options: Options = {}) => {
           arch: options.arch ?? "x64",
           ...(androidSdkArchive === undefined ? {} : { androidSdkArchive }),
         },
-      ).pipe(Effect.provide(Layer.merge(shell, fs))),
+      ).pipe(
+        Effect.provide(Layer.merge(shell, fs)),
+        Effect.provideService(WindowsSystemDirectory, "C:\\Windows\\System32"),
+      ),
     )
   return {
     home,

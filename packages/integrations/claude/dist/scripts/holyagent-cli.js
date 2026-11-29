@@ -16176,10 +16176,33 @@ import { posix as posix6, win32 as win329 } from "path";
 import { win32 as win327 } from "path";
 
 import { win32 as win326 } from "path";
-var windowsSystem32 = (fs) => {
-  const root = comparableToolPath(win326, fs.realpathSync(String.raw`\\?\GLOBALROOT\SystemRoot\System32`));
+class WindowsSystemDirectory extends Service()("holyagent/setup/WindowsSystemDirectory") {
+}
+var nativeSystemDirectory = fn2("nativeWindowsSystemDirectory")(function* () {
+  if (process.platform !== "win32" || process.arch !== "x64")
+    return;
+  const ffi = yield* tryPromise2(() => import("bun:ffi")).pipe(option2);
+  if (isNone2(ffi))
+    return;
+  const { dlopen, FFIType, ptr } = ffi.value;
+  return yield* acquireUseRelease2(try_2(() => dlopen("kernel32.dll", {
+    GetSystemDirectoryW: { args: [FFIType.ptr, FFIType.u32], returns: FFIType.u32 }
+  })), ({ symbols }) => try_2(() => {
+    const path = new Uint16Array(512);
+    const length = symbols.GetSystemDirectoryW(ptr(path), path.length);
+    return length > 0 && length < path.length ? String.fromCharCode(...path.subarray(0, length)) : undefined;
+  }), (library) => sync2(() => library.close())).pipe(orElseSucceed2(() => {
+    return;
+  }));
+});
+var windowsSystem32 = fn2("windowsSystem32")(function* () {
+  const injected = yield* serviceOption2(WindowsSystemDirectory);
+  const path = isSome2(injected) ? injected.value : yield* nativeSystemDirectory();
+  if (path === undefined)
+    return;
+  const root = comparableToolPath(win326, path);
   return /^[a-z]:\\[^:]+\\system32$/i.test(root) && !/["<>|?*\p{Cc}]/u.test(root) ? root : undefined;
-};
+});
 
 var WINDOWS_ANDROID_SDK_ARCHIVE = "commandlinetools-win-15859902_latest.zip";
 var official = {
@@ -16450,9 +16473,7 @@ var importWindowsAndroidSdkArchive = fn2("importWindowsAndroidSdkArchive")(funct
   if (!localPath(options.archive) || win327.extname(options.archive).toLowerCase() !== ".zip")
     return unavailable("select an absolute local path to the original Windows Command-line Tools ZIP");
   const fs = yield* fileSystem;
-  const system32 = yield* try_2(() => windowsSystem32(fs)).pipe(orElseSucceed2(() => {
-    return;
-  }));
+  const system32 = yield* windowsSystem32();
   if (system32 === undefined)
     return unavailable("the native Windows system directory could not be verified");
   const system = win327.dirname(system32);
@@ -16862,9 +16883,7 @@ var deviceToolchains = fn2("deviceToolchains")(function* (env, options) {
               CLASSPATH: undefined
             };
             if (windows) {
-              const sys = yield* try_2(() => windowsSystem32(fs)).pipe(orElseSucceed2(() => {
-                return;
-              }));
+              const sys = yield* windowsSystem32();
               const cmd = sys === undefined ? undefined : path.join(sys, "cmd.exe");
               const invocation = cmdExeArguments(sdkmanager, args);
               if (cmd !== undefined && sys !== undefined && invocation.ok && (yield* program(cmd))) {

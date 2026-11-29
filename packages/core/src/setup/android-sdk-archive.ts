@@ -326,9 +326,7 @@ export const importWindowsAndroidSdkArchive = Effect.fn("importWindowsAndroidSdk
         "select an absolute local path to the original Windows Command-line Tools ZIP",
       )
     const fs = yield* fileSystem
-    const system32 = yield* Effect.try(() => windowsSystem32(fs)).pipe(
-      Effect.orElseSucceed(() => undefined),
-    )
+    const system32 = yield* windowsSystem32()
     if (system32 === undefined)
       return unavailable("the native Windows system directory could not be verified")
     const system = win32.dirname(system32)
