@@ -46,8 +46,6 @@ export interface CodexBrowserChoice {
   readonly executable: string
   /** The fixed store listing selected for this browser, not installation evidence. */
   readonly store: typeof CODEX_CHROME_STORE | typeof CODEX_EDGE_STORE
-  /** Setup can open the listing, but the browser is not in OpenAI's documented support list. */
-  readonly storeOnly?: true
   /** The profile folder when setup could verify an existing local profile. */
   readonly profile?: { readonly root: string; readonly directory: string }
 }
@@ -252,8 +250,6 @@ const readProfiles = Effect.fn("readCodexBrowserProfiles")(function* (
 
 const storeFor = (id: string): CodexBrowserChoice["store"] =>
   id === "edge" ? CODEX_EDGE_STORE : CODEX_CHROME_STORE
-// https://learn.chatgpt.com/docs/chrome-extension
-const documentedBrowsers = new Set(["chrome", "edge", "brave", "opera", "vivaldi"])
 
 const openObject = <const Fields extends Schema.Struct.Fields>(fields: Fields) =>
   Schema.StructWithRest(Schema.Struct(fields), [UnusedMetadata])
@@ -405,7 +401,6 @@ export const detectCodexBrowserHandoff = Effect.fn("detectCodexBrowserHandoff")(
     const target = {
       executable: browser.executable,
       store: storeFor(browser.id),
-      ...(documentedBrowsers.has(browser.id) ? {} : { storeOnly: true as const }),
     }
     // Chromium can be configured to use a different data root. Do not force our detected root
     // or guess which profile a custom installation is using.
@@ -438,7 +433,7 @@ export const detectCodexBrowserHandoff = Effect.fn("detectCodexBrowserHandoff")(
     desktop,
     browsers: choices,
     detail:
-      "Setup can open the extension store, not install or confirm a connection. Check browser availability in ChatGPT desktop. Support depends on rollout and your workspace settings.",
+      "Setup can open the extension store in the selected browser, not install the extension or confirm a connection.",
     steps,
   }
 })
@@ -476,13 +471,6 @@ export const openCodexBrowserHandoff = Effect.fn("openCodexBrowserHandoff")(func
   if (target === undefined || !browserPath(target.executable, platform))
     return { ok: false, lines: ["! ChatGPT browser extension: choose a detected browser"] }
   const { profile } = target
-  const support = target.storeOnly
-    ? [
-        hint(
-          "ChatGPT browser extension: this browser is not in OpenAI's documented list. The store can open, but desktop support is unverified.",
-        ),
-      ]
-    : []
   const store = target.store === CODEX_EDGE_STORE ? CODEX_EDGE_STORE : CODEX_CHROME_STORE
   const manual = `Open the official store in ${target.name} manually: ${store}`
   if (profile !== undefined && !(yield* existingProfile(profile.root, profile.directory, platform)))
@@ -504,7 +492,6 @@ export const openCodexBrowserHandoff = Effect.fn("openCodexBrowserHandoff")(func
         hint(
           `ChatGPT browser extension: pending connection in ${target.name}. ${installed.disabled ? "Review the extension in that browser profile's extension manager. " : ""}Confirm Manage in ChatGPT desktop Settings > Computer Use, then @-mention that browser and profile in a new Work or Codex chat.`,
         ),
-        ...support,
       ],
     }
   const result = yield* (options.open ?? openExistingBrowser)(
@@ -519,7 +506,6 @@ export const openCodexBrowserHandoff = Effect.fn("openCodexBrowserHandoff")(func
           hint(
             `ChatGPT browser extension: pending in ${target.name}. Requested the official store in the selected browser. ${profile === undefined ? "Verify or switch to the intended browser profile first. " : "Verify the shown profile. "}Choose Add and review the browser's permission prompt, then confirm Manage in ChatGPT desktop Settings > Computer Use. Installation and connection are not verified.`,
           ),
-          ...support,
         ],
       }
     : {

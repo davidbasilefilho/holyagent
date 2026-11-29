@@ -33219,7 +33219,6 @@ var readProfiles = fn2("readCodexBrowserProfiles")(function* (root, platform) {
   return yield* filter3(paths.filter((name) => isSome2(decodeProfileName(name))).toSorted((left, right) => left.localeCompare(right, "en", { numeric: true })).slice(0, 32), (name) => existingProfile(root, name, platform));
 });
 var storeFor = (id) => id === "edge" ? CODEX_EDGE_STORE : CODEX_CHROME_STORE;
-var documentedBrowsers = new Set(["chrome", "edge", "brave", "opera", "vivaldi"]);
 var openObject = (fields) => StructWithRest(Struct(fields), [UnusedMetadata]);
 var decodeExtensionSettings = decodeUnknownOption2(fromJsonString2(openObject({ extensions: openObject({ settings: UnusedMetadata }) })));
 var decodeExtensionRegistration = decodeUnknownOption2(openObject({
@@ -33317,8 +33316,7 @@ var detectCodexBrowserHandoff = fn2("detectCodexBrowserHandoff")(function* (env,
     seen.add(browser.id);
     const target = {
       executable: browser.executable,
-      store: storeFor(browser.id),
-      ...documentedBrowsers.has(browser.id) ? {} : { storeOnly: true }
+      store: storeFor(browser.id)
     };
     const root = platform === "linux" && firstNonEmpty2(env["CHROME_USER_DATA_DIR"], env["CHROME_CONFIG_HOME"]) !== undefined ? undefined : browser.profileDirectory;
     const profiles = yield* readProfiles(root, platform);
@@ -33344,7 +33342,7 @@ var detectCodexBrowserHandoff = fn2("detectCodexBrowserHandoff")(function* (env,
     status: "candidate",
     desktop,
     browsers: choices,
-    detail: "Setup can open the extension store, not install or confirm a connection. Check browser availability in ChatGPT desktop. Support depends on rollout and your workspace settings.",
+    detail: "Setup can open the extension store in the selected browser, not install the extension or confirm a connection.",
     steps
   };
 });
@@ -33368,9 +33366,6 @@ var openCodexBrowserHandoff = fn2("openCodexBrowserHandoff")(function* (env, off
   if (target === undefined || !browserPath(target.executable, platform))
     return { ok: false, lines: ["! ChatGPT browser extension: choose a detected browser"] };
   const { profile } = target;
-  const support = target.storeOnly ? [
-    hint("ChatGPT browser extension: this browser is not in OpenAI's documented list. The store can open, but desktop support is unverified.")
-  ] : [];
   const store = target.store === CODEX_EDGE_STORE ? CODEX_EDGE_STORE : CODEX_CHROME_STORE;
   const manual = `Open the official store in ${target.name} manually: ${store}`;
   if (profile !== undefined && !(yield* existingProfile(profile.root, profile.directory, platform)))
@@ -33386,16 +33381,14 @@ var openCodexBrowserHandoff = fn2("openCodexBrowserHandoff")(function* (env, off
       ok: true,
       lines: [
         present(`ChatGPT browser extension: installation detected in ${target.name}.${installed.disabled ? " The profile reports it disabled." : ""}`),
-        hint(`ChatGPT browser extension: pending connection in ${target.name}. ${installed.disabled ? "Review the extension in that browser profile's extension manager. " : ""}Confirm Manage in ChatGPT desktop Settings > Computer Use, then @-mention that browser and profile in a new Work or Codex chat.`),
-        ...support
+        hint(`ChatGPT browser extension: pending connection in ${target.name}. ${installed.disabled ? "Review the extension in that browser profile's extension manager. " : ""}Confirm Manage in ChatGPT desktop Settings > Computer Use, then @-mention that browser and profile in a new Work or Codex chat.`)
       ]
     };
   const result = yield* (options.open ?? openExistingBrowser)(target.executable, [...profile === undefined ? [] : [`--profile-directory=${profile.directory}`], store], { cwd: homeDirectory2(env), env }).pipe(option2);
   return isSome2(result) ? {
     ok: true,
     lines: [
-      hint(`ChatGPT browser extension: pending in ${target.name}. Requested the official store in the selected browser. ${profile === undefined ? "Verify or switch to the intended browser profile first. " : "Verify the shown profile. "}Choose Add and review the browser's permission prompt, then confirm Manage in ChatGPT desktop Settings > Computer Use. Installation and connection are not verified.`),
-      ...support
+      hint(`ChatGPT browser extension: pending in ${target.name}. Requested the official store in the selected browser. ${profile === undefined ? "Verify or switch to the intended browser profile first. " : "Verify the shown profile. "}Choose Add and review the browser's permission prompt, then confirm Manage in ChatGPT desktop Settings > Computer Use. Installation and connection are not verified.`)
     ]
   } : {
     ok: false,

@@ -35493,7 +35493,7 @@ var chromeStoreId = "hehggadaopoacecdllhhajmbjkdcmajg", edgeStoreId = "odlomjlba
   if (platform === "linux" && firstNonEmpty2(env["WSL_DISTRO_NAME"], env["WSL_INTEROP"]) !== undefined)
     return "Use the native desktop outside WSL to connect your browser.";
   return hasDisplay(env, platform) ? undefined : "No local desktop display was detected.";
-}, browserPath = (executable, platform) => executable !== undefined && !/[\p{Cc}"]/u.test(executable) && (platform === "win32" ? windowsDrivePath.test(executable) && executable.toLowerCase().endsWith(".exe") : posix10.isAbsolute(executable)), profileName, decodeProfileName, UnusedMetadata, ProfileIndex, absoluteProfileRoot = (root, platform) => !/[\p{Cc}"]/u.test(root) && (platform === "win32" ? windowsDrivePath.test(root) : posix10.isAbsolute(root)), existingProfile, readProfiles, storeFor = (id) => id === "edge" ? CODEX_EDGE_STORE : CODEX_CHROME_STORE, documentedBrowsers, openObject = (fields) => StructWithRest(Struct(fields), [UnusedMetadata]), decodeExtensionSettings, decodeExtensionRegistration, decodeExtensionManifest, versionDirectory, readMetadata, detectLocalExtension, steps, detectCodexBrowserHandoff, openExistingBrowser = (command, args, options) => gen2(function* () {
+}, browserPath = (executable, platform) => executable !== undefined && !/[\p{Cc}"]/u.test(executable) && (platform === "win32" ? windowsDrivePath.test(executable) && executable.toLowerCase().endsWith(".exe") : posix10.isAbsolute(executable)), profileName, decodeProfileName, UnusedMetadata, ProfileIndex, absoluteProfileRoot = (root, platform) => !/[\p{Cc}"]/u.test(root) && (platform === "win32" ? windowsDrivePath.test(root) : posix10.isAbsolute(root)), existingProfile, readProfiles, storeFor = (id) => id === "edge" ? CODEX_EDGE_STORE : CODEX_CHROME_STORE, openObject = (fields) => StructWithRest(Struct(fields), [UnusedMetadata]), decodeExtensionSettings, decodeExtensionRegistration, decodeExtensionManifest, versionDirectory, readMetadata, detectLocalExtension, steps, detectCodexBrowserHandoff, openExistingBrowser = (command, args, options) => gen2(function* () {
   const fs = yield* fileSystem;
   const stats = yield* tryPromise2(() => fs.stat(command)).pipe(option2);
   if (isNone2(stats) || !stats.value.isFile())
@@ -35588,7 +35588,6 @@ var init_codex_browser_handoff = __esm(() => {
     const paths = isSome2(decoded) ? Object.keys(decoded.value.profile.info_cache) : [];
     return yield* filter3(paths.filter((name) => isSome2(decodeProfileName(name))).toSorted((left, right) => left.localeCompare(right, "en", { numeric: true })).slice(0, 32), (name) => existingProfile(root, name, platform));
   });
-  documentedBrowsers = new Set(["chrome", "edge", "brave", "opera", "vivaldi"]);
   decodeExtensionSettings = decodeUnknownOption2(fromJsonString2(openObject({ extensions: openObject({ settings: UnusedMetadata }) })));
   decodeExtensionRegistration = decodeUnknownOption2(openObject({
     path: String6,
@@ -35685,8 +35684,7 @@ var init_codex_browser_handoff = __esm(() => {
       seen.add(browser.id);
       const target = {
         executable: browser.executable,
-        store: storeFor(browser.id),
-        ...documentedBrowsers.has(browser.id) ? {} : { storeOnly: true }
+        store: storeFor(browser.id)
       };
       const root = platform === "linux" && firstNonEmpty2(env["CHROME_USER_DATA_DIR"], env["CHROME_CONFIG_HOME"]) !== undefined ? undefined : browser.profileDirectory;
       const profiles = yield* readProfiles(root, platform);
@@ -35712,7 +35710,7 @@ var init_codex_browser_handoff = __esm(() => {
       status: "candidate",
       desktop,
       browsers: choices,
-      detail: "Setup can open the extension store, not install or confirm a connection. Check browser availability in ChatGPT desktop. Support depends on rollout and your workspace settings.",
+      detail: "Setup can open the extension store in the selected browser, not install the extension or confirm a connection.",
       steps
     };
   });
@@ -35729,9 +35727,6 @@ var init_codex_browser_handoff = __esm(() => {
     if (target === undefined || !browserPath(target.executable, platform))
       return { ok: false, lines: ["! ChatGPT browser extension: choose a detected browser"] };
     const { profile } = target;
-    const support = target.storeOnly ? [
-      hint("ChatGPT browser extension: this browser is not in OpenAI's documented list. The store can open, but desktop support is unverified.")
-    ] : [];
     const store = target.store === CODEX_EDGE_STORE ? CODEX_EDGE_STORE : CODEX_CHROME_STORE;
     const manual = `Open the official store in ${target.name} manually: ${store}`;
     if (profile !== undefined && !(yield* existingProfile(profile.root, profile.directory, platform)))
@@ -35747,16 +35742,14 @@ var init_codex_browser_handoff = __esm(() => {
         ok: true,
         lines: [
           present(`ChatGPT browser extension: installation detected in ${target.name}.${installed.disabled ? " The profile reports it disabled." : ""}`),
-          hint(`ChatGPT browser extension: pending connection in ${target.name}. ${installed.disabled ? "Review the extension in that browser profile's extension manager. " : ""}Confirm Manage in ChatGPT desktop Settings > Computer Use, then @-mention that browser and profile in a new Work or Codex chat.`),
-          ...support
+          hint(`ChatGPT browser extension: pending connection in ${target.name}. ${installed.disabled ? "Review the extension in that browser profile's extension manager. " : ""}Confirm Manage in ChatGPT desktop Settings > Computer Use, then @-mention that browser and profile in a new Work or Codex chat.`)
         ]
       };
     const result = yield* (options.open ?? openExistingBrowser)(target.executable, [...profile === undefined ? [] : [`--profile-directory=${profile.directory}`], store], { cwd: homeDirectory2(env), env }).pipe(option2);
     return isSome2(result) ? {
       ok: true,
       lines: [
-        hint(`ChatGPT browser extension: pending in ${target.name}. Requested the official store in the selected browser. ${profile === undefined ? "Verify or switch to the intended browser profile first. " : "Verify the shown profile. "}Choose Add and review the browser's permission prompt, then confirm Manage in ChatGPT desktop Settings > Computer Use. Installation and connection are not verified.`),
-        ...support
+        hint(`ChatGPT browser extension: pending in ${target.name}. Requested the official store in the selected browser. ${profile === undefined ? "Verify or switch to the intended browser profile first. " : "Verify the shown profile. "}Choose Add and review the browser's permission prompt, then confirm Manage in ChatGPT desktop Settings > Computer Use. Installation and connection are not verified.`)
       ]
     } : {
       ok: false,
