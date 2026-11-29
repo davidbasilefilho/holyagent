@@ -1,0 +1,29 @@
+{
+  "id": "assignment-0mx1x5sgy-0yng",
+  "intentId": "intent-0mx1x4hft-q762",
+  "intentRevision": 1,
+  "roleTask": "Reviewer.audit",
+  "slug": "validate-preview-activation",
+  "objective": "Validate preview activation prerequisites before any authorized live run",
+  "state": "Ready",
+  "scope": [
+    "Default-branch capture, environment restrictions, separate npm trusted publisher, and real-service verification"
+  ],
+  "constraints": [
+    "Owner: release maintainer. Blocked on separately authorized GitHub/npm activation after tests and exact-head review."
+  ],
+  "criteria": [
+    {
+      "text": "Verified automatic preview publication from the protected workflow without touching dev or latest",
+      "blocking": true,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [],
+  "dependencies": [
+    "assignment-0mx1x5r1r-48pe"
+  ],
+  "independentFrom": [],
+  "createdAt": "2026-11-29T14:13:10.882Z"
+}
