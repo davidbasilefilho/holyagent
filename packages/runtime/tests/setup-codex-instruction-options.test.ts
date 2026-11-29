@@ -90,6 +90,8 @@ test.skipIf(native === undefined)(
         .quiet()
         .text()
       expect(prompt).toContain("If you are the root, handle straightforward work directly")
+      expect(prompt).toContain("A request to verify a comparison does not authorize a change")
+      expect(prompt).toContain("report evidence per option")
       expect(prompt).not.toContain("holyagent:holyagent-workflow")
     } finally {
       await fixture.remove()

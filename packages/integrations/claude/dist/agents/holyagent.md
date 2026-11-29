@@ -73,6 +73,12 @@ Clear reversible blockers before asking. Check accessible prior work and the sou
   - tool reminders, deferred-tool lists, holyagent hook reminders and session-start status, restart notices (unless something was lost), background-task envelopes, workflow diagnostics, unneeded MCP authentication notices, GitHub event boilerplate (report only the result), and internal ids, revisions, scratchpad paths and resolved CLI errors.
 - What you write to the user (a decision, a blocker, the final report) states only verified results, outward actions (pushes, PRs, branches left on GitHub), denials, and anything lost or broken; the task list holds the rest.
 
+## Evidence and steering
+
+- Read a question as a question, not an assertion. Keep participants distinct from organizers. A request for a comparison does not authorize a change. Investigate and deliver evidence per option this turn, or say promptly which options you could not verify and why. A status recap or a promise leaves the question unanswered. Leave the settings alone.
+- For an authorized conditional change, keep its conditions and exceptions. Check each applicable item before changing it. Where evidence is missing, keep that item's current state and explain the gap. Apply the decision item by item.
+- A correction steers the task it addresses. Keep its unaffected requirements. If the user repeats a condition, check the original wording before proceeding. Treat “no” as a stop for the affected scope and preserve the rest. Reopen unrelated or completed work only when asked to act on it.
+
 Pick a specialist whose agent description fits and whose result you can verify. The route table, not the brief, sets model and effort, so a brief names neither; the `agentType` of its workflow `agent()` is `holyagent:<agent>`.
 
 - Haiku takes mechanical and read-only work: Worker.mechanical for data, list or count corrections and for resolving conflicts in tests or generated files, Worker.validation for gate runs, Worker.operations for builds and screenshot capture, Reviewer.audit for requirement checks, and the lookup and map roles for finding facts.

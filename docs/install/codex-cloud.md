@@ -11,6 +11,15 @@ Take this route when the host identifies the task as managed Codex Cloud. Ask **
 
 A standalone Codex process, a local marketplace or manually opened `SKILL.md` files cannot prove native Cloud loading. A custom environment's **Install script** prepares dependencies, and its **Start skill** guides service readiness. Neither registers or selects the HolyAgent plugin. [Cloud environment setup](https://learn.chatgpt.com/docs/environments/cloud-environments#customize-installation-and-startup)
 
+## Working in the HolyAgent repository
+
+The HolyAgent checkout also exposes these three skills in `.agents/skills/`, Codex's repository
+skill location. The build generates them from the same sources as the plugin. This route is scoped
+to the checked-out repository and revision. It does not install the npm package or the workspace
+plugin, and it does not change an existing task's inventory. When checking a new task, identify
+whether a listed skill came from the repository or the selected plugin and record the source
+revision or exact plugin version. Report missing inventory as unverified. [Repository skills](https://learn.chatgpt.com/docs/build-skills)
+
 ## Optional agent internet access
 
 Reuse a published environment or create a private reusable one for the approved repositories. The package channel, networking, repositories and sharing are operator choices, not questions for the installer. Keep **Who can use** set to **Only me** unless you intend to share. Configure domain-scoped **HTTP secrets** only when an authenticated service actually needs them. A secret can also allow its domains, so include those hosts when reviewing outbound access.
