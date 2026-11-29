@@ -1,0 +1,32 @@
+{
+  "id": "assignment-0mx1wobmu-ksys",
+  "intentId": "intent-0mwurg38t-q82f",
+  "intentRevision": 2,
+  "roleTask": "Reviewer.audit",
+  "slug": "review-the-authorized-exact-dev-to-main",
+  "objective": "Review the authorized exact dev-to-main promotion candidate",
+  "state": "Ready",
+  "scope": [
+    "Protected main PR and stable baseline state for issue #140; no promotion or publication without authorization."
+  ],
+  "constraints": [
+    "Owner: independent release reviewer; root owns VCS. Blocked until all prerequisite evidence is accepted; no branch protection bypass."
+  ],
+  "criteria": [
+    {
+      "text": "The open PR head is exactly protected dev, the intended main is current, and required official CI and material independent review apply to the exact head",
+      "blocking": true,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [
+    "Exact promotion PR and current official check receipts"
+  ],
+  "ownershipPaths": [],
+  "dependencies": [
+    "assignment-0mx1woaa3-dcfb",
+    "assignment-0mx1woaxc-9ek4"
+  ],
+  "independentFrom": [],
+  "createdAt": "2026-11-29T13:59:35.910Z"
+}
