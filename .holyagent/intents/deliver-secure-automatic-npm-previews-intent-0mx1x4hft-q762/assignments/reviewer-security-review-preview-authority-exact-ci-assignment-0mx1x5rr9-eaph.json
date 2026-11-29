@@ -1,0 +1,34 @@
+{
+  "id": "assignment-0mx1x5rr9-eaph",
+  "intentId": "intent-0mx1x4hft-q762",
+  "intentRevision": 1,
+  "roleTask": "Reviewer.security",
+  "slug": "review-preview-authority-exact-ci",
+  "objective": "Review preview authority, exact CI identity, and force-push recovery",
+  "state": "Ready",
+  "scope": [
+    "Source review and fixture evidence at exact PR head; no production write"
+  ],
+  "constraints": [
+    "Owner: independent source reviewer. This is review of the publisher design, not a per-PR eligibility gate."
+  ],
+  "criteria": [
+    {
+      "text": "Preview publisher runs only protected controls and uses no PR candidate code with publishing authority",
+      "blocking": true,
+      "dimension": "scope"
+    },
+    {
+      "text": "Exact attempt and PR receipt, races, immutable integrity, and channel isolation are demonstrated without production mutation",
+      "blocking": true,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [],
+  "dependencies": [
+    "assignment-0mx1x5r1r-48pe"
+  ],
+  "independentFrom": [],
+  "createdAt": "2026-11-29T14:13:09.958Z"
+}
