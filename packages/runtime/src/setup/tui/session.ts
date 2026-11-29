@@ -258,7 +258,7 @@ export const reviewOf = (
               mark: choices.deviceAccess ? ("~" as const) : ("-" as const),
               name: "T3 Device Simulator",
               detail: choices.deviceAccess
-                ? "check prerequisites, allow permitted SDK downloads (on fresh Windows x64, Google Android CLI, 3.2 MB), and enable settings only if prerequisites are verified"
+                ? "check prerequisites and install licensed SDK packages; show the official ZIP and license steps on a fresh Windows host"
                 : "not selected; keep current simulator settings and do not download",
             },
           ]
@@ -411,7 +411,7 @@ export const runInteractive = Effect.fn("runInteractive")(function* (options: In
       : [
           hint(
             choices.deviceAccess
-              ? `T3 Device Simulator: ${options.dryRun ? "would allow" : "allow"} permitted SDK downloads (on fresh Windows x64, Google Android CLI, 3.2 MB) and enable settings only after checking local prerequisites`
+              ? `T3 Device Simulator: ${options.dryRun ? "would check" : "check"} SDK prerequisites and install only licensed packages; show how to resume after Google's license review if needed`
               : "T3 Device Simulator: not selected; keep current simulator settings and do not download",
           ),
         ]

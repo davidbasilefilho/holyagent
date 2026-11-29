@@ -1,11 +1,15 @@
-import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test"
+import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 import { mkdir, readdir } from "node:fs/promises"
 import { delimiter, dirname, join } from "node:path"
 
 import { Effect } from "effect"
 
-import { AndroidCliArtifact } from "../../core/src/setup/android-bootstrap.ts"
+import { AndroidSdkArchivePin } from "../../core/src/setup/android-sdk-archive.ts"
 import { deviceToolchainSupported } from "../../core/src/setup/device-toolchains.ts"
+import {
+  syntheticAndroidSdkZip,
+  syntheticAndroidSdkZipEntries,
+} from "../../core/tests/android-sdk-zip-fixture.ts"
 import { StdinMissing } from "../src/cli/errors.ts"
 import { run } from "../src/cli/program.ts"
 import type { SetupTuiLoader } from "../src/cli/types.ts"
@@ -76,7 +80,7 @@ const cli = (
     publicEntry?: boolean
     /** Opt into the native Windows shell only for fixtures that actually apply the Pi setup. */
     runPiProbe?: boolean
-    androidArtifact?: Parameters<typeof AndroidCliArtifact.of>[0]
+    androidSdkArchivePin?: Parameters<typeof AndroidSdkArchivePin.of>[0]
   } = {},
 ) =>
   Effect.runPromise(
@@ -98,9 +102,9 @@ const cli = (
       },
       options.publicEntry === true ? "public" : "host",
     ).pipe((effect) =>
-      options.androidArtifact === undefined
+      options.androidSdkArchivePin === undefined
         ? effect
-        : Effect.provideService(effect, AndroidCliArtifact, options.androidArtifact),
+        : Effect.provideService(effect, AndroidSdkArchivePin, options.androidSdkArchivePin),
     ),
   )
 
@@ -737,7 +741,7 @@ describe("setup with the interface", () => {
   })
 
   test.skipIf(!deviceToolchainSupported(process.platform, process.arch))(
-    "public local setup previews a fresh Device Simulator host and never enables it from portable preparation alone",
+    "public local setup previews a fresh Device Simulator host and gives a resumable SDK handoff",
     async () => {
       await machine({ sdk: false })
       const windows = process.platform === "win32"
@@ -746,24 +750,11 @@ describe("setup with the interface", () => {
         await mkdir(localAppData, { recursive: true })
         androidSdk = join(localAppData, "Android", "Sdk")
       }
-      const sample = "synthetic pinned Windows Android CLI"
-      let downloads = 0
-      const androidArtifact = AndroidCliArtifact.of({
-        bytes: sample.length,
-        digest: Bun.CryptoHasher.hash("sha256", sample, "hex"),
-        fetch: () => {
-          downloads += 1
-          return Promise.resolve(new Response(sample))
-        },
-      })
-      const portable = join(localAppData, "HolyAgent", "AndroidCLI", "1.1.16919734", "android.exe")
       const pi = join(home, "pi")
       const config = await Effect.runPromise(defaultConfig)
       await Bun.write(
         join(pi, "settings.json"),
-        JSON.stringify({
-          packages: piPackages(config, undefined, "normal"),
-        }),
+        JSON.stringify({ packages: piPackages(config, undefined, "normal") }),
       )
       let seen: TuiInput | undefined
       const drive = async (input: TuiInput) => {
@@ -779,30 +770,22 @@ describe("setup with the interface", () => {
         )
         const selected: Choices = { ...notSelected, deviceAccess: true }
         const review = await input.review(selected)
-        expect(review.harnesses?.flatMap(({ lines }) => lines).join("\n")).toContain(
+        const preview = review.harnesses?.flatMap(({ lines }) => lines).join("\n")
+        expect(preview).toContain(`Android: no existing SDK verified at ${androidSdk}`)
+        if (windows) expect(preview).toContain("--android-sdk-tools-zip")
+        expect(await Bun.file(t3File()).exists()).toBe(false)
+
+        const applied = await input.apply(selected, new AbortController().signal)
+        expect(applied.lines.join("\n")).toContain(
           `Android: no existing SDK verified at ${androidSdk}`,
         )
-        expect(await Bun.file(t3File()).exists()).toBe(false)
-        expect(downloads).toBe(0)
         if (windows) {
-          expect(review.harnesses?.flatMap(({ lines }) => lines).join("\n")).toContain(
-            "Google's pinned portable CLI (3.2 MB)",
+          expect(applied.lines.join("\n")).toContain(
+            "download the official command-line tools ZIP yourself",
           )
-          expect(await Bun.file(portable).exists()).toBe(false)
-        }
-        const applied = await input.apply(selected, new AbortController().signal)
-        if (windows) {
-          expect(downloads).toBe(1)
-          expect(await Bun.file(portable).text()).toBe(sample)
-          expect(applied.lines.join("\n")).toContain("SDK packages and licenses are still pending")
-          expect(applied.lines.join("\n")).toContain("Setup did not start the staged CLI")
+          expect(applied.lines.join("\n")).toContain("gives you Google's license command")
           expect(await Bun.file(join(androidSdk, "licenses", "android-sdk-license")).exists()).toBe(
             false,
-          )
-        } else {
-          expect(downloads).toBe(0)
-          expect(applied.lines.join("\n")).toContain(
-            `Android: no existing SDK verified at ${androidSdk}`,
           )
         }
         return { _tag: "Applied", applied }
@@ -814,37 +797,19 @@ describe("setup with the interface", () => {
           throw error
         }),
       )
-      // This fixture must never reach the production URL, even if the renderer loses the fake
-      // transport again. Surface the original assertion instead of masking it as exit 1.
-      const liveFetch = globalThis.fetch
-      const interceptedFetch: typeof fetch = Object.assign(
-        (request: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) => {
-          const url = request instanceof Request ? request.url : String(request)
-          if (url.startsWith("https://dl.google.com/android/cli/"))
-            return Promise.reject(new Error("unexpected real Android CLI request"))
-          return liveFetch(request, init)
+      const result = await cli(["pi", "--form", "normal"], {
+        env: {
+          DISPLAY: ":0",
+          PI_CODING_AGENT_DIR: pi,
+          ...(windows ? { USERPROFILE: home, LOCALAPPDATA: localAppData, ANDROID_HOME: "" } : {}),
         },
-        { preconnect: liveFetch.preconnect },
-      )
-      const networkGuard = spyOn(globalThis, "fetch").mockImplementation(interceptedFetch)
-      try {
-        const result = await cli(["pi", "--form", "normal"], {
-          env: {
-            DISPLAY: ":0",
-            PI_CODING_AGENT_DIR: pi,
-            ...(windows ? { USERPROFILE: home, LOCALAPPDATA: localAppData, ANDROID_HOME: "" } : {}),
-          },
-          terminal: TERMINAL,
-          setupTui: shown.loader,
-          publicEntry: true,
-          runPiProbe: true,
-          androidArtifact,
-        })
-        if (failure !== undefined) throw failure
-        expect(result.code, `${result.stdout}\n${result.stderr}`).toBe(0)
-      } finally {
-        networkGuard.mockRestore()
-      }
+        terminal: TERMINAL,
+        setupTui: shown.loader,
+        publicEntry: true,
+        runPiProbe: true,
+      })
+      if (failure !== undefined) throw failure
+      expect(result.code, `${result.stdout}\n${result.stderr}`).toBe(0)
       expect(seen?.offer.deviceSetup).toBe(true)
       expect(seen?.offer.device).toBeUndefined()
       expect(seen?.initial.deviceAccess).toBe(false)
@@ -854,6 +819,121 @@ describe("setup with the interface", () => {
       expect(written["enableAgentDeviceAccess"]).toBeUndefined()
     },
   )
+
+  test.skipIf(process.platform !== "win32" || process.arch !== "x64")(
+    "public Windows setup imports official-layout ZIP and resumes SDK packages only after the license handoff",
+    async () => {
+      await machine({ sdk: false })
+      const local = join(home, "AppData", "Local")
+      await mkdir(local, { recursive: true })
+      const sdk = join(local, "Android", "Sdk")
+      const marker = join(sdk, "simulated-package-install")
+      const licenses = join(sdk, "licenses", "android-sdk-license")
+      const java = join(home, "test-jdk")
+      await Bun.write(join(java, "bin", "java.exe"), "synthetic JDK path for the test batch file")
+      const script = [
+        "@echo off",
+        "setlocal",
+        'if /i not "%~2"=="--install" exit /b 88',
+        'set "SDK=%~dp0..\\..\\.."',
+        'mkdir "%SDK%\\platform-tools"',
+        'mkdir "%SDK%\\emulator"',
+        'echo fixture>"%SDK%\\platform-tools\\adb.exe"',
+        'echo fixture>"%SDK%\\emulator\\emulator.exe"',
+        'echo installed>"%SDK%\\simulated-package-install"',
+        "exit /b 0",
+      ].join("\r\n")
+      const zip = syntheticAndroidSdkZip(
+        syntheticAndroidSdkZipEntries.map((entry) =>
+          entry[0] === "cmdline-tools/bin/sdkmanager.bat"
+            ? [entry[0], script]
+            : entry[0] === "cmdline-tools/source.properties"
+              ? [entry[0], "Pkg.Desc=Android SDK Command-line Tools\nPkg.Revision=20.0\n"]
+              : entry,
+        ),
+      )
+      const archive = join(home, "reviewed-android-tools.zip")
+      await Bun.write(archive, zip)
+      const pi = join(home, "pi")
+      const config = await Effect.runPromise(defaultConfig)
+      await Bun.write(
+        join(pi, "settings.json"),
+        JSON.stringify({ packages: piPackages(config, undefined, "normal") }),
+      )
+      const options = {
+        env: {
+          USERPROFILE: home,
+          LOCALAPPDATA: local,
+          ANDROID_HOME: "",
+          JAVA_HOME: java,
+          PI_CODING_AGENT_DIR: pi,
+        },
+        terminal: TERMINAL,
+        runPiProbe: true,
+        publicEntry: true,
+        androidSdkArchivePin: AndroidSdkArchivePin.of({
+          bytes: zip.length,
+          sha256: Bun.CryptoHasher.hash("sha256", zip, "hex"),
+        }),
+      }
+      const args = ["pi", "--device-access", "on"]
+      const reviewed = await cli(
+        [...args, "--android-sdk-tools-zip", archive, "--dry-run"],
+        options,
+      )
+      expect(reviewed.code, reviewed.stdout + reviewed.stderr).toBe(0)
+      expect(reviewed.stdout).toContain("would verify Google's archive")
+      expect(
+        await Bun.file(join(sdk, "cmdline-tools", "latest", "source.properties")).exists(),
+      ).toBe(false)
+
+      const imported = await cli([...args, "--android-sdk-tools-zip", archive], options)
+      expect(imported.code, imported.stdout + imported.stderr).toBe(0)
+      expect(imported.stdout).toContain("verified and installed Google's command-line tools")
+      expect(imported.stdout).toContain("--licenses")
+      expect(await Bun.file(marker).exists()).toBe(false)
+      expect(await Bun.file(licenses).exists()).toBe(false)
+
+      const pending = await cli(args, options)
+      expect(pending.stdout).toContain("review and answer Google's prompts yourself")
+      expect(await Bun.file(marker).exists()).toBe(false)
+
+      // Synthetic simulator tools only. This is not a Google license or an actual SDK install.
+      await Bun.write(licenses, `${"0".repeat(40)}\n`)
+      const resumed = await cli(args, options)
+      expect(resumed.code, resumed.stdout + resumed.stderr).toBe(0)
+      expect(resumed.stdout).toContain(
+        "Platform-Tools, Emulator and current Command-line Tools verified",
+      )
+      expect(await Bun.file(marker).exists()).toBe(true)
+      expect(await t3Settings()).not.toHaveProperty("enableAgentDeviceAccess")
+    },
+  )
+
+  test("an Android SDK ZIP needs explicit local user device consent", async () => {
+    const result = await cli(["pi", "--android-sdk-tools-zip", "C:\\placeholder.zip"], {
+      terminal: TERMINAL,
+      publicEntry: true,
+    })
+    expect(result.code).not.toBe(0)
+    expect(result.stderr).toContain(
+      "--android-sdk-tools-zip requires local interactive Windows x64 user setup and --device-access on",
+    )
+    expect(await t3Settings()).toEqual({})
+    const unattended = await cli(
+      [
+        "pi",
+        "--android-sdk-tools-zip",
+        "C:\\placeholder.zip",
+        "--device-access",
+        "on",
+        "--non-interactive",
+      ],
+      { terminal: TERMINAL, publicEntry: true },
+    )
+    expect(unattended.code).not.toBe(0)
+    expect(await t3Settings()).toEqual({})
+  })
 
   test("explicit public setup honors T3's previous opt-out before checking the SDK", async () => {
     await machine()

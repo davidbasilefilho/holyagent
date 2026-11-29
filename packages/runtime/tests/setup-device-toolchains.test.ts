@@ -7,7 +7,6 @@ import { join, posix, win32 } from "node:path"
 import { Effect, Layer, Option } from "effect"
 
 import { FileSystem, nodeFileSystem } from "../../core/src/ports/filesystem.ts"
-import { AndroidCliArtifact } from "../../core/src/setup/android-bootstrap.ts"
 import {
   androidSdkLocation,
   deviceToolchains,
@@ -23,7 +22,6 @@ type Options = {
   readonly platform?: "linux" | "win32" | "darwin"
   readonly arch?: string
   readonly pathAndroid?: string
-  readonly portableFixture?: { readonly file: string; readonly payload: string }
   readonly respond?: (binary: string, args: ReadonlyArray<string>) => ShellResult | undefined
 }
 
@@ -39,16 +37,6 @@ const fixture = (options: Options = {}) => {
       : windows
         ? path.join(home, "AppData", "Local", "Android", "Sdk")
         : path.join(home, "Android", "Sdk")
-  const portable = path.join(
-    home,
-    "AppData",
-    "Local",
-    "HolyAgent",
-    "AndroidCLI",
-    "1.1.16919734",
-    "android.exe",
-  )
-  const portableFixture = options.portableFixture
   const javaHome = path.join(home, "test-jdk")
   const executable = (name: string) => (windows ? `${name}.exe` : name)
   const adb = path.join(root, "platform-tools", executable("adb"))
@@ -111,14 +99,9 @@ const fixture = (options: Options = {}) => {
     FileSystem,
     FileSystem.of({
       ...nodeFileSystem,
-      open: (file, flags, mode) =>
-        nodeFileSystem.open(
-          portableFixture !== undefined && String(file) === portable ? portableFixture.file : file,
-          flags,
-          mode,
-        ),
       lstatSync: ((file: string) => status(file)) as typeof nodeFileSystem.lstatSync,
       realpathSync: ((file: string) => {
+        if (file === String.raw`\\?\GLOBALROOT\SystemRoot\System32`) return "C:\\Windows\\System32"
         status(file)
         return path.normalize(file)
       }) as typeof nodeFileSystem.realpathSync,
@@ -203,7 +186,7 @@ const fixture = (options: Options = {}) => {
         }),
     }),
   )
-  const run = (mode: DeviceToolchainOptions["mode"], env: Env = {}) =>
+  const run = (mode: DeviceToolchainOptions["mode"], env: Env = {}, androidSdkArchive?: string) =>
     Effect.runPromise(
       deviceToolchains(
         {
@@ -212,20 +195,17 @@ const fixture = (options: Options = {}) => {
           JAVA_HOME: javaHome,
           ...env,
         },
-        { mode, platform, cwd: project, arch: options.arch ?? "x64" },
-      ).pipe(Effect.provide(Layer.merge(shell, fs)), (effect) =>
-        portableFixture === undefined
-          ? effect
-          : Effect.provideService(effect, AndroidCliArtifact, {
-              bytes: portableFixture.payload.length,
-              digest: Bun.CryptoHasher.hash("sha256", portableFixture.payload, "hex"),
-              fetch: () => Promise.reject(new Error("unexpected Android download")),
-            }),
-      ),
+        {
+          mode,
+          platform,
+          cwd: project,
+          arch: options.arch ?? "x64",
+          ...(androidSdkArchive === undefined ? {} : { androidSdkArchive }),
+        },
+      ).pipe(Effect.provide(Layer.merge(shell, fs))),
     )
   return {
     home,
-    portable,
     root,
     adb,
     emulator,
@@ -351,33 +331,52 @@ test("Windows drives the verified SDK's batch launcher with literal, fixed argum
   })
 })
 
-test("Windows invokes the known per-user Android CLI only on apply", async () => {
+test("Windows license review is a human handoff and setup resumes SDK installation without needing an AVD", async () => {
   const local = fixture({
     platform: "win32",
-    respond: (tool, args) => {
-      if (tool === local.cli && args.includes("install")) {
-        local.prepared()
+    respond: (program, args) => {
+      if (program === "C:\\Windows\\System32\\cmd.exe" && args.includes("--install")) {
+        local.write(local.adb)
+        local.write(local.emulator)
+        local.write(local.avdmanager)
         return ok()
       }
     },
   })
-  local.license()
+  local.sdkmanager()
   local.write(local.cli)
-  expect((await local.run("preview")).lines.join(" ")).toContain(
-    "would request missing SDK packages platform-tools, emulator",
-  )
-  expect((await local.run("inspect")).ready).toBeUndefined()
+  const pending = await local.run("apply")
+  const handoff = pending.lines.join("\n")
+  expect(handoff).toContain("review and answer Google's prompts yourself")
+  expect(handoff).toContain(`& '${local.tool}' '--sdk_root=${local.root}' --licenses`)
+  expect(handoff).toContain("rerun holyagent setup pi --device-access on")
   expect(local.calls).toEqual([])
-  const result = await local.run("apply")
-  expect(result.ready).toContain("configured AVD")
-  expect(local.calls.slice(0, 2)).toEqual([
-    expect.objectContaining({ program: local.cli, args: ["--no-metrics", "-h"], stdin: "closed" }),
-    expect.objectContaining({
-      program: local.cli,
-      args: ["--no-metrics", `--sdk=${local.root}`, "sdk", "install", "platform-tools", "emulator"],
-      stdin: "closed",
-    }),
-  ])
+
+  local.license() // Synthetic marker models a human's acceptance outside HolyAgent.
+  const resumed = await local.run("apply")
+  expect(resumed.lines.join("\n")).toContain(
+    "Platform-Tools, Emulator and current Command-line Tools verified",
+  )
+  expect(resumed.lines.join("\n")).toContain("no Android Virtual Device verified")
+  expect(resumed.ready).toBeUndefined()
+  expect(local.calls.filter(({ args }) => args.includes("--install"))).toHaveLength(1)
+  expect(local.calls[0]?.program).toBe(local.cmd)
+  expect(local.calls[0]?.stdin).toBe("closed")
+  expect(local.calls[0]?.args).toContain(`--sdk_root=${local.root}`)
+  expect(local.calls[0]?.args.slice(-3)).toEqual(["--install", "platform-tools", "emulator"])
+  expect(local.calls.some(({ args }) => args.includes("--licenses"))).toBe(false)
+  await local.run("apply")
+  expect(local.calls.filter(({ args }) => args.includes("--install"))).toHaveLength(1)
+})
+
+test("an explicit Windows SDK ZIP stays import-only even when licensed tools already exist", async () => {
+  const local = fixture({ platform: "win32" })
+  local.sdkmanager()
+  local.license()
+  const result = await local.run("apply", {}, "C:\\Downloads\\not-needed.zip")
+  expect(result.lines.join("\n")).toContain("the ZIP was not used")
+  expect(local.calls).toEqual([])
+  expect(result.ready).toBeUndefined()
 })
 
 test.each(["D:\\Project\\tools\\android.exe", "C:\\Users\\Test Person\\Tools\\android.exe"])(
@@ -388,31 +387,30 @@ test.each(["D:\\Project\\tools\\android.exe", "C:\\Users\\Test Person\\Tools\\an
     local.write(pathAndroid)
     const result = await local.run("apply")
     expect(result.ready).toBeUndefined()
-    expect(result.lines.join(" ")).toContain("install Google's Android CLI")
+    expect(result.lines.join(" ")).toContain("install Google's SDK Command-line Tools")
     expect(local.calls).toEqual([])
   },
 )
 
-test("even a checksum-valid staged Windows Android CLI is never executed on a later setup", async () => {
-  const folder = await mkdtemp(join(tmpdir(), "holyagent-device-cache-"))
-  try {
-    const payload = "synthetic checksum-valid Android cache fixture"
-    const file = join(folder, "prepared")
-    await writeFile(file, payload)
-    const local = fixture({ platform: "win32", portableFixture: { file, payload } })
-    local.write(local.portable, payload)
-    expect((await local.run("preview")).lines.join("\n")).toContain("verified portable tool")
-    expect(local.calls).toEqual([])
-
-    // The user accepted the SDK license separately, but never installed a package manager.
-    local.license()
-    const result = await local.run("apply")
-    expect(result.ready).toBeUndefined()
-    expect(result.lines.join("\n")).toContain("install Google's Android CLI")
-    expect(local.calls).toEqual([])
-  } finally {
-    await rm(folder, { recursive: true, force: true })
-  }
+test("Windows ignores the installed Android launcher and the obsolete portable cache even after license review", async () => {
+  const local = fixture({ platform: "win32" })
+  local.license()
+  local.write(local.cli)
+  local.write(
+    win32.join(
+      local.home,
+      "AppData",
+      "Local",
+      "HolyAgent",
+      "AndroidCLI",
+      "1.1.16919734",
+      "android.exe",
+    ),
+  )
+  const result = await local.run("apply")
+  expect(result.ready).toBeUndefined()
+  expect(result.lines.join("\n")).toContain("install Google's SDK Command-line Tools")
+  expect(local.calls).toEqual([])
 })
 
 test("Windows keeps the explicit SDK location even if a different installed SDK is ready", async () => {

@@ -10892,9 +10892,6 @@ var init_filesystem = __esm(() => {
     get chmod() {
       return promises.chmod;
     },
-    get link() {
-      return promises.link;
-    },
     get lstat() {
       return promises.lstat;
     },
@@ -12221,11 +12218,11 @@ var init_links = __esm(() => {
   });
 });
 
-import { link as link3, lstat as lstat3, mkdir as mkdir4, open as open2, rename as rename3, rm as rm3, stat as stat2 } from "fs/promises";
+import { link as link2, lstat as lstat3, mkdir as mkdir4, open as open2, rename as rename3, rm as rm3, stat as stat2 } from "fs/promises";
 import { dirname as dirname3 } from "path";
 var LockOwner, UNREADABLE_STALE_MS = 30000, readOwner = (file) => readJson(LockOwner, file).pipe(orElseSucceed2(() => {
   return;
-})), processAlive = (pid) => try_2({ try: () => process.kill(pid, 0), catch: (cause) => cause }).pipe(as2(true), catch_2((cause) => succeed6(!hasCode(cause, "ESRCH")))), inTheWay = (file) => tryPromise2({ try: () => lstat3(file), catch: (cause) => cause }).pipe(as2(true), catch_2((cause) => succeed6(!hasCode(cause, "ENOENT")))), putBack = (taken, file) => io(file, () => link3(taken, file)).pipe(catch_2((error) => hasCode(error.cause, "EEXIST") ? void_3 : inTheWay(file).pipe(flatMap2((present) => present ? void_3 : io(file, () => rename3(taken, file))))), ignore2), breakIfStale = (file, authorize) => gen2(function* () {
+})), processAlive = (pid) => try_2({ try: () => process.kill(pid, 0), catch: (cause) => cause }).pipe(as2(true), catch_2((cause) => succeed6(!hasCode(cause, "ESRCH")))), inTheWay = (file) => tryPromise2({ try: () => lstat3(file), catch: (cause) => cause }).pipe(as2(true), catch_2((cause) => succeed6(!hasCode(cause, "ENOENT")))), putBack = (taken, file) => io(file, () => link2(taken, file)).pipe(catch_2((error) => hasCode(error.cause, "EEXIST") ? void_3 : inTheWay(file).pipe(flatMap2((present) => present ? void_3 : io(file, () => rename3(taken, file))))), ignore2), breakIfStale = (file, authorize) => gen2(function* () {
   const owner = yield* readOwner(file);
   const stale = owner ? !(yield* processAlive(owner.pid)) : (yield* currentTimeMillis2) - (yield* io(file, () => stat2(file)).pipe(map5((item) => item.mtimeMs), orElseSucceed2(() => 0))) > UNREADABLE_STALE_MS;
   if (!stale)
@@ -12340,7 +12337,7 @@ var sameMigrationIdentity = (left, right) => left.ino !== 0n && left.dev === rig
 import { execFile } from "child_process";
 import { createHash as createHash2 } from "crypto";
 import { constants } from "fs";
-import { link as link4, lstat as lstat4, mkdir as mkdir5, open as open3, readdir as readdir2, realpath as realpath2, rename as rename4, rm as rm4 } from "fs/promises";
+import { link as link3, lstat as lstat4, mkdir as mkdir5, open as open3, readdir as readdir2, realpath as realpath2, rename as rename4, rm as rm4 } from "fs/promises";
 import { basename, dirname as dirname4, isAbsolute as isAbsolute2, join as join5, resolve as resolve4 } from "path";
 import { promisify } from "util";
 var MigrationJournalFile, MigrationJournalSource, MigrationJournalPhase, MigrationJournal, MigrationJournalError, MAX_BYTES, OID, FINGERPRINT, PHASES, decode2, invalid3 = (location, reason) => new MigrationJournalError({ path: location.path, reason }), canonicalAbsolute = (path) => isAbsolute2(path) && resolve4(path) === path, isMissing = (cause) => typeof cause === "object" && cause !== null && ("code" in cause) && cause.code === "ENOENT", validate2 = (location, value) => {
@@ -12617,7 +12614,7 @@ exit 0
     await handle.close();
     handle = undefined;
     if (create) {
-      await link4(temporary, location.path);
+      await link3(temporary, location.path);
       await rm4(temporary);
     } else
       await rename4(temporary, location.path);
@@ -12725,7 +12722,7 @@ var init_migration_journal = __esm(() => {
 
 import { createHash as createHash3, randomUUID } from "crypto";
 import { constants as constants2 } from "fs";
-import { link as link5, lstat as lstat5, mkdir as mkdir6, open as open4, realpath as realpath3, rename as rename5, rm as rm5, unlink } from "fs/promises";
+import { link as link4, lstat as lstat5, mkdir as mkdir6, open as open4, realpath as realpath3, rename as rename5, rm as rm5, unlink } from "fs/promises";
 import { dirname as dirname5, isAbsolute as isAbsolute3, join as join6, resolve as resolve5 } from "path";
 var MigrationFilesError, fail6 = (path, reason) => new MigrationFilesError({ path, reason }), oid, blob = (bytes, id) => createHash3(id.length === 40 ? "sha1" : "sha256").update(`blob ${bytes.length}\x00`).update(bytes).digest("hex"), operation2 = (path, run) => tryPromise2({
   try: run,
@@ -12886,7 +12883,7 @@ var MigrationFilesError, fail6 = (path, reason) => new MigrationFilesError({ pat
       }
       yield* operation2(path, () => {
         terminal(path, options.authorize, options.terminalAuthorize);
-        return existing === undefined ? link5(temporary, path) : rename5(temporary, path);
+        return existing === undefined ? link4(temporary, path) : rename5(temporary, path);
       }).pipe(uninterruptible2);
     }), (preparation) => sync2(() => {
       preparation.catch(() => {}).then(async () => {
@@ -20317,203 +20314,336 @@ var init_capabilities2 = __esm(() => {
   });
 });
 
-var SetupProgress, SetupActivity, withSetupPhase = (phase, run) => flatMap2(SetupProgress, (report) => report === undefined ? run : sync2(() => report(phase)).pipe(andThen2(provideService2(run, SetupActivity, (activity) => report({ ...phase, activity }))))), reportSetupActivity = (activity) => flatMap2(SetupActivity, (report) => sync2(() => report?.(activity)));
-var init_progress = __esm(() => {
-  init_dist();
-  SetupProgress = Reference("holyagent/setup/SetupProgress", { defaultValue: () => {
-    return;
-  } });
-  SetupActivity = Reference("holyagent/setup/SetupActivity", { defaultValue: () => {
-    return;
-  } });
+import { win32 as win326 } from "path";
+var windowsSystem32 = (fs) => {
+  const root = comparableToolPath(win326, fs.realpathSync(String.raw`\\?\GLOBALROOT\SystemRoot\System32`));
+  return /^[a-z]:\\[^:]+\\system32$/i.test(root) && !/["<>|?*\p{Cc}]/u.test(root) ? root : undefined;
+};
+var init_windows_system = __esm(() => {
+  init_shell();
 });
 
-import { win32 as win326 } from "path";
-var version2 = "1.1.16919734", url, bytes = 3177624, digest = "a236aa879f63ee7f2e4267047b2fcdc2fa09cd56024803e3844df67ff1789636", BootstrapFailure, AndroidCliArtifact, pinned, failure = (message) => new BootstrapFailure({ message }), fsCall = (operation, message) => tryPromise2({ try: operation, catch: () => failure(message) }), normalize2 = (path) => comparableToolPath(win326, path), localDosPath = (path) => /^[a-z]:[\\/]/i.test(path) && !/["<>|?*\p{Cc}]/u.test(path), samePath2 = (left, right) => win326.relative(normalize2(left), normalize2(right)) === "", dosAlias, within2 = (parent, path) => {
-  const relative = win326.relative(normalize2(parent), normalize2(path));
-  return relative !== ".." && !relative.startsWith("..\\") && !win326.isAbsolute(relative);
-}, absent = (cause) => typeof cause === "object" && cause !== null && ("code" in cause) && cause.code === "ENOENT", entry = (fs, path) => tryPromise2({
-  try: () => fs.lstat(path),
-  catch: (cause) => ({ cause })
-}).pipe(catch_2(({ cause }) => absent(cause) ? succeed6(undefined) : fail5(failure("could not inspect the user cache path")))), canonicalDirectory = (fs, input) => gen2(function* () {
-  const path = normalize2(input);
-  const root = win326.parse(path).root;
-  let lexical = root;
-  let physical = root;
-  for (const component of path.slice(root.length).split("\\").filter(Boolean)) {
-    lexical = win326.join(lexical, component);
-    const stat = yield* entry(fs, lexical);
-    if (stat === undefined || !stat.isDirectory() || stat.isSymbolicLink())
-      return yield* failure("no verified unredirected LocalAppData directory for Android preparation");
-    const real = normalize2(yield* fsCall(() => fs.realpath(lexical), "could not verify the local Windows user directory"));
-    if (!localDosPath(real) || !samePath2(win326.dirname(real), physical) || !samePath2(real, win326.join(physical, component)) && !dosAlias.test(component))
-      return yield* failure("the Android CLI cache is not a local, unredirected user directory");
-    physical = real;
-  }
-  return physical;
-}), directory = (fs, path, create) => gen2(function* () {
-  let stat = yield* entry(fs, path);
-  if (create && stat === undefined) {
-    yield* tryPromise2(() => fs.mkdir(path)).pipe(ignore2);
-    stat = yield* entry(fs, path);
-  }
-  if (stat === undefined)
-    return false;
-  const real = yield* fsCall(() => fs.realpath(path), "could not verify the user cache path");
-  if (!stat.isDirectory() || stat.isSymbolicLink() || !samePath2(real, path))
-    return yield* failure("the Android CLI cache is not a local, unredirected user directory");
-  return true;
-}), verifiedBytes = (data, artifact) => data.byteLength === artifact.bytes && Bun.CryptoHasher.hash("sha256", data, "hex") === artifact.digest, existing = (fs, path, artifact) => gen2(function* () {
-  const stat = yield* entry(fs, path);
-  if (stat === undefined)
-    return false;
-  const real = yield* fsCall(() => fs.realpath(path), "could not verify the cached Android CLI");
-  if (!stat.isFile() || stat.isSymbolicLink() || stat.size !== artifact.bytes || !samePath2(real, path))
-    return yield* failure("the existing Android CLI cache entry is unverified and was kept");
-  const valid = yield* acquireUseRelease2(fsCall(() => fs.open(path, "r"), "could not open the cached Android CLI"), (handle) => gen2(function* () {
-    const data = new Uint8Array(artifact.bytes);
-    const opened = yield* fsCall(() => handle.stat(), "could not inspect the cached Android CLI");
-    if (!opened.isFile() || opened.size !== artifact.bytes)
-      return false;
-    const read = yield* fsCall(() => handle.read(data, 0, artifact.bytes, 0), "could not read the cached Android CLI");
-    return read.bytesRead === artifact.bytes && verifiedBytes(data, artifact);
-  }), (handle) => tryPromise2(() => handle.close()).pipe(ignore2));
-  if (!valid)
-    return yield* failure("the existing Android CLI cache entry failed checksum verification and was kept");
-  return true;
-}), download, stageWindowsAndroidCli;
-var init_android_bootstrap = __esm(() => {
+import { win32 as win327 } from "path";
+var WINDOWS_ANDROID_SDK_ARCHIVE = "commandlinetools-win-15859902_latest.zip", official, AndroidSdkArchivePin, unavailable = (reason) => ({ status: "unavailable", reason }), importScript, encodedScript = () => Buffer.from(importScript, "utf16le").toString("base64"), normalized2 = (path) => comparableToolPath(win327, path), localPath = (path) => /^[A-Za-z]:[\\/][^:]*$/u.test(path) && !/["<>|?*\p{Cc}]/u.test(path) && path.slice(3).split(/[\\/]/).every((segment) => !/[. ]$/.test(segment)), inside = (root, path) => {
+  const relative = win327.relative(normalized2(root), normalized2(path));
+  return relative !== ".." && !relative.startsWith("..\\") && !win327.isAbsolute(relative);
+}, same2 = (left, right) => win327.relative(normalized2(left), normalized2(right)) === "", envValue = (env, name) => env[name] ?? env[Object.keys(env).find((key) => key.toUpperCase() === name) ?? name], failures, importWindowsAndroidSdkArchive;
+var init_android_sdk_archive = __esm(() => {
   init_dist();
   init_filesystem();
-  init_environment2();
-  init_progress();
+  init_form();
   init_shell();
-  url = `https://dl.google.com/android/cli/${version2}/windows_x86_64/android.exe`;
-  BootstrapFailure = class BootstrapFailure extends TaggedError2("BootstrapFailure") {
+  init_windows_system();
+  official = {
+    bytes: 155655386,
+    sha256: "90ae805d20434428bffcb699c290860f19bb5f66a67e6b330067e3de801fb04a"
   };
-  AndroidCliArtifact = class AndroidCliArtifact extends Service()("holyagent/setup/AndroidCliArtifact") {
+  AndroidSdkArchivePin = class AndroidSdkArchivePin extends Service()("holyagent/setup/AndroidSdkArchivePin") {
   };
-  pinned = { bytes, digest, fetch: (link, options) => fetch(link, options) };
-  dosAlias = /^[^\\/:. ]{1,6}~[1-9][0-9]*(?:\.[^\\/:. ]{1,3})?$/i;
-  download = fn2("downloadAndroidCli")(function* (artifact) {
-    const response = yield* tryPromise2({
-      try: (signal) => artifact.fetch(url, {
-        signal: AbortSignal.any([signal, AbortSignal.timeout(30000)]),
-        redirect: "error",
-        credentials: "omit",
-        headers: { "Accept-Encoding": "identity" }
-      }),
-      catch: () => failure("the pinned Google Android CLI download failed")
-    });
-    const body = response.body;
-    if (response.status !== 200 || body === null || response.headers.has("Content-Length") && response.headers.get("Content-Length") !== String(artifact.bytes)) {
-      if (body !== null)
-        body.cancel().catch(() => {
-          return;
-        });
-      return yield* failure("Google did not return the expected Android CLI artifact");
+  importScript = String.raw`
+$ErrorActionPreference = 'Stop'
+$code = 'archive-unverified'
+$stage = $null
+$pins = [Collections.Generic.List[IDisposable]]::new()
+$zip = $null
+$inputFile = $null
+function Attr([string] $p) {
+  try { return [IO.File]::GetAttributes($p) }
+  catch {
+    $e = $_.Exception
+    while ($null -ne $e.InnerException) { $e = $e.InnerException }
+    if ($e -is [IO.FileNotFoundException] -or $e -is [IO.DirectoryNotFoundException]) { return $null }
+    throw
+  }
+}
+function Plain([string] $p, [bool] $wantDirectory) {
+  $a = Attr $p
+  if ($null -eq $a -or ($a -band [IO.FileAttributes]::ReparsePoint) -or
+      [bool]($a -band [IO.FileAttributes]::Directory) -ne $wantDirectory) { throw 'unsafe path' }
+}
+function NativePin([string] $p, [bool] $directory) {
+  # FILE_FLAG_OPEN_REPARSE_POINT. Directories additionally need FILE_FLAG_BACKUP_SEMANTICS.
+  $access = if ($directory) { [uint32]0x81 } else { [uint32]2147483648 }
+  $flags = if ($directory) { [uint32]0x02200000 } else { [uint32]0x00200000 }
+  # Directory handles forbid rename/delete. The actual input also denies writes.
+  $share = if ($directory) { [uint32]3 } else { [uint32]1 }
+  $h = $createFile.Invoke($null, [object[]]@($p, $access, $share, [IntPtr]::Zero, [uint32]3, $flags, [IntPtr]::Zero))
+  if ($h.ToInt64() -eq -1) { throw 'could not lock path' }
+  return [Microsoft.Win32.SafeHandles.SafeFileHandle]::new($h, $true)
+}
+function PathChain([string] $path, [bool] $pin) {
+  $root = [IO.Path]::GetPathRoot($path)
+  if ([IO.DriveInfo]::new($root).DriveType -ne [IO.DriveType]::Fixed) { throw 'non-local drive' }
+  $p = $root
+  Plain $p $true
+  foreach ($part in $path.Substring($root.Length).Split('\')) {
+    if ($part.Length -eq 0) { continue }
+    $p = [IO.Path]::Combine($p, $part)
+    Plain $p $true
+    if ($pin) { $pins.Add((NativePin $p $true)); Plain $p $true }
+  }
+}
+function UserOwnedDirectory([string] $p) {
+  $acl = [IO.Directory]::GetAccessControl($p)
+  $type = [Security.Principal.SecurityIdentifier]
+  $allowed = @($sid.Value, 'S-1-5-18', 'S-1-5-32-544')
+  if ($allowed -notcontains $acl.GetOwner($type).Value) { throw 'unexpected owner' }
+  $raw = [Security.AccessControl.RawSecurityDescriptor]::new($acl.GetSecurityDescriptorBinaryForm(), 0)
+  if ($null -eq $raw.DiscretionaryAcl) { throw 'missing DACL' }
+  for ($i = 0; $i -lt $raw.DiscretionaryAcl.Count; $i++) {
+    $ace = $raw.DiscretionaryAcl.get_Item($i)
+    if ($ace -isnot [Security.AccessControl.CommonAce]) { throw 'unexpected ACE' }
+    if ($ace.AceQualifier -eq [Security.AccessControl.AceQualifier]::AccessAllowed -and
+        ($ace.AceFlags -band [Security.AccessControl.AceFlags]::InheritOnly) -eq 0 -and
+        ($ace.AccessMask -band 0x500d0156) -ne 0 -and
+        $allowed -notcontains $ace.SecurityIdentifier.Value) { throw 'shared writable directory' }
+  }
+}
+function NewUserDirectory([string] $p) {
+  $acl = [Security.AccessControl.DirectorySecurity]::new()
+  $acl.SetAccessRuleProtection($true, $false)
+  $acl.SetOwner($sid)
+  foreach ($allowedSid in @($sid.Value, 'S-1-5-18', 'S-1-5-32-544')) {
+    $rule = [Security.AccessControl.FileSystemAccessRule]::new(
+      [Security.Principal.SecurityIdentifier]::new($allowedSid),
+      [Security.AccessControl.FileSystemRights]::FullControl,
+      [Security.AccessControl.InheritanceFlags]'ContainerInherit, ObjectInherit',
+      [Security.AccessControl.PropagationFlags]::None,
+      [Security.AccessControl.AccessControlType]::Allow)
+    $acl.AddAccessRule($rule)
+  }
+  [void][IO.Directory]::CreateDirectory($p, $acl)
+  Plain $p $true
+  UserOwnedDirectory $p
+}
+function CheckTarget([bool] $create) {
+  PathChain $local $false
+  $profilePart = $local
+  while ($true) {
+    UserOwnedDirectory $profilePart
+    if ($profilePart -eq $env:HA_PROFILE) { break }
+    $profilePart = [IO.Path]::GetDirectoryName($profilePart)
+    if ([string]::IsNullOrEmpty($profilePart)) { throw 'non-local profile' }
+  }
+  foreach ($p in @($android, $sdk, $parent)) {
+    if ($null -eq (Attr $p)) {
+      if (!$create) { return }
+      NewUserDirectory $p
     }
-    const reader = body.getReader();
-    return yield* gen2(function* () {
-      const data = new Uint8Array(artifact.bytes);
-      let offset = 0;
-      for (;; ) {
-        const part = yield* tryPromise2({
-          try: () => reader.read(),
-          catch: () => failure("the Android CLI download was interrupted")
-        });
-        if (part.done)
-          break;
-        if (offset + part.value.byteLength > artifact.bytes)
-          return yield* failure("the Android CLI download exceeded its pinned size");
-        data.set(part.value, offset);
-        offset += part.value.byteLength;
-      }
-      if (offset !== artifact.bytes || !verifiedBytes(data, artifact))
-        return yield* failure("the Android CLI download failed size or SHA-256 verification");
-      return data;
-    }).pipe(ensuring2(sync2(() => {
-      reader.cancel().catch(() => {
-        return;
-      });
-    })));
-  });
-  stageWindowsAndroidCli = fn2("stageWindowsAndroidCli")(function* (env, options) {
+    Plain $p $true
+    UserOwnedDirectory $p
+    if ($create) {
+      $pins.Add((NativePin $p $true))
+      Plain $p $true
+      UserOwnedDirectory $p
+    }
+  }
+  if ($null -ne (Attr $target)) { $script:code = 'target-exists'; throw 'target exists' }
+}
+try {
+  $code = 'native-guard-unavailable'
+  # In-memory P/Invoke instead of Add-Type compiling files in a user-controlled TEMP directory.
+  $assembly = [AppDomain]::CurrentDomain.DefineDynamicAssembly(
+    [Reflection.AssemblyName]::new('HolyAgentAndroidArchive'), [Reflection.Emit.AssemblyBuilderAccess]::Run)
+  $module = $assembly.DefineDynamicModule('Guard')
+  $type = $module.DefineType('HolyAgentArchiveGuard', [Reflection.TypeAttributes]'Public, Abstract, Sealed')
+  $method = $type.DefinePInvokeMethod('OpenFile', 'kernel32.dll', 'CreateFileW',
+    [Reflection.MethodAttributes]'Public, Static, PinvokeImpl',
+    [Reflection.CallingConventions]::Standard, [IntPtr],
+    [Type[]]@([string], [uint32], [uint32], [IntPtr], [uint32], [uint32], [IntPtr]),
+    [Runtime.InteropServices.CallingConvention]::Winapi, [Runtime.InteropServices.CharSet]::Unicode)
+  $method.SetImplementationFlags($method.GetMethodImplementationFlags() -bor [Reflection.MethodImplAttributes]::PreserveSig)
+  $createFile = $type.CreateType().GetMethod('OpenFile')
+  $code = 'archive-unverified'
+  $path = $env:HA_ARCHIVE
+  $local = $env:HA_LOCAL
+  $android = [IO.Path]::Combine($local, 'Android')
+  $sdk = [IO.Path]::Combine($android, 'Sdk')
+  $parent = [IO.Path]::Combine($sdk, 'cmdline-tools')
+  $target = [IO.Path]::Combine($parent, 'latest')
+  $sid = [Security.Principal.WindowsIdentity]::GetCurrent().User
+  PathChain ([IO.Path]::GetDirectoryName($path)) $true
+  Plain $path $false
+  $inputHandle = NativePin $path $false
+  $pins.Add($inputHandle)
+  Plain $path $false
+  $inputFile = [IO.FileStream]::new($inputHandle, [IO.FileAccess]::Read)
+  if ($inputFile.Length -ne [long]$env:HA_BYTES) { throw 'size mismatch' }
+  $sha = [Security.Cryptography.SHA256]::Create()
+  try { $hash = [BitConverter]::ToString($sha.ComputeHash($inputFile)).Replace('-', '').ToLowerInvariant() }
+  finally { $sha.Dispose() }
+  if ($hash -cne $env:HA_SHA) { throw 'checksum mismatch' }
+  $inputFile.Position = 0
+  [void][Reflection.Assembly]::Load('System.IO.Compression, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089')
+  $zip = [IO.Compression.ZipArchive]::new($inputFile, [IO.Compression.ZipArchiveMode]::Read, $true)
+  $entries = [Collections.Generic.Dictionary[string,IO.Compression.ZipArchiveEntry]]::new([StringComparer]::OrdinalIgnoreCase)
+  $rootEntry = $false
+  $total = [long]0
+  $code = 'archive-layout'
+  if ($zip.Entries.Count -gt 12000) { throw 'too many entries' }
+  foreach ($e in $zip.Entries) {
+    $name = $e.FullName
+    if (!$name.StartsWith('cmdline-tools/', [StringComparison]::Ordinal) -or $name.Contains('//') -or
+        ($e.ExternalAttributes -band 0x400) -or
+        (($e.ExternalAttributes -shr 16) -band 0xf000) -notin @(0, 0x4000, 0x8000)) { throw 'unsupported entry' }
+    $relative = $name.Substring(14)
+    $dir = $relative.EndsWith('/')
+    $relative = $relative.TrimEnd('/')
+    if ($relative.Length -eq 0) {
+      if ($rootEntry -or $name -cne 'cmdline-tools/') { throw 'invalid root entry' }
+      $rootEntry = $true
+      continue
+    }
+    if ($relative.Length -gt 220) { throw 'path too long' }
+    foreach ($part in $relative.Split('/')) {
+      if ($part -notmatch '^[A-Za-z0-9_+-][A-Za-z0-9_.+-]*$' -or $part.EndsWith('.') -or
+          $part -match '^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(\.|$)') { throw 'unsafe path entry' }
+    }
+    if ($entries.ContainsKey($relative)) { throw 'duplicate entry' }
+    if ($dir) {
+      if ($e.Length -ne 0) { throw 'bad directory size' }
+      $entries.Add($relative, $null)
+    } else {
+      $total += $e.Length
+      if ($e.Length -lt 0 -or $total -gt 400000000) { throw 'uncompressed size limit' }
+      $entries.Add($relative, $e)
+    }
+  }
+  foreach ($relative in $entries.Keys) {
+    $lastSlash = $relative.LastIndexOf('/')
+    while ($lastSlash -ge 0) {
+      $ancestor = $relative.Substring(0, $lastSlash)
+      if ($entries.ContainsKey($ancestor) -and $null -ne $entries[$ancestor]) { throw 'file ancestor' }
+      $lastSlash = $ancestor.LastIndexOf('/')
+    }
+  }
+  foreach ($expected in @('source.properties', 'bin/avdmanager.bat', 'bin/sdkmanager.bat', 'lib/sdkmanager-classpath.jar')) {
+    if (!$entries.ContainsKey($expected) -or $null -eq $entries[$expected] -or
+        $entries[$expected].Length -le 0) { throw 'missing command-line tools' }
+  }
+  $code = 'target-unverified'
+  CheckTarget $false
+  if ($env:HA_MODE -eq 'preview') { [Console]::WriteLine('preview'); exit 0 }
+  # Pin each existing destination ancestor before opening/creating the next.
+  PathChain $local $true
+  CheckTarget $true
+  $code = 'extraction-failed'
+  $stage = [IO.Path]::Combine($parent, '.holyagent-import-' + [Guid]::NewGuid().ToString('N'))
+  NewUserDirectory $stage
+  $buffer = [byte[]]::new(65536)
+  foreach ($relative in $entries.Keys) {
+    $item = $entries[$relative]
+    if ($null -eq $item) { continue }
+    $out = [IO.Path]::Combine($stage, $relative.Replace('/', '\'))
+    [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($out))
+    $reader = $item.Open()
+    try {
+      $writer = [IO.FileStream]::new($out, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write, [IO.FileShare]::None)
+      try {
+        $written = [long]0
+        while (($read = $reader.Read($buffer, 0, $buffer.Length)) -gt 0) {
+          $written += $read
+          if ($written -gt $item.Length) { throw 'entry expanded beyond its length' }
+          $writer.Write($buffer, 0, $read)
+        }
+        if ($written -ne $item.Length) { throw 'entry size mismatch' }
+      } finally { $writer.Dispose() }
+    } finally { $reader.Dispose() }
+  }
+  Plain $stage $true
+  UserOwnedDirectory $stage
+  $code = 'target-exists'
+  if ($null -ne (Attr $target)) { throw 'target exists' }
+  $code = 'publish-failed'
+  [IO.Directory]::Move($stage, $target)
+  $stage = $null
+  [Console]::WriteLine('imported')
+} catch {
+  [Console]::WriteLine($code)
+} finally {
+  if ($null -ne $stage) {
+    try { Plain $stage $true; UserOwnedDirectory $stage; [IO.Directory]::Delete($stage, $true) } catch {}
+  }
+  if ($null -ne $zip) { $zip.Dispose() }
+  if ($null -ne $inputFile) { $inputFile.Dispose() }
+  foreach ($handle in $pins) { $handle.Dispose() }
+}
+`;
+  failures = {
+    "archive-unverified": `the selected ZIP did not match Google's pinned Windows download ${WINDOWS_ANDROID_SDK_ARCHIVE}`,
+    "archive-layout": "the ZIP's contents did not match the expected Command-line Tools layout",
+    "target-unverified": "the default SDK location is redirected, shared, or not verified",
+    "target-exists": "the existing cmdline-tools/latest was kept unchanged",
+    "native-guard-unavailable": "Windows could not establish the native import guard",
+    "extraction-failed": "the ZIP could not be safely staged",
+    "publish-failed": "the verified Command-line Tools could not be installed without replacing an existing directory"
+  };
+  importWindowsAndroidSdkArchive = fn2("importWindowsAndroidSdkArchive")(function* (env, options) {
+    const platform = options.platform ?? process.platform;
+    if (platform !== "win32" || localGraphicalHostUnavailable(env, platform) !== undefined)
+      return unavailable("the Windows SDK ZIP import requires local Windows setup");
+    const profile = envValue(env, "USERPROFILE");
+    if (profile === undefined || !localPath(profile) || same2(profile, win327.parse(profile).root))
+      return unavailable("the current Windows user profile could not be verified");
+    const local = envValue(env, "LOCALAPPDATA") ?? win327.join(profile, "AppData", "Local");
+    if (!localPath(local) || same2(local, profile) || !inside(profile, local) || !localPath(options.sdk) || !same2(options.sdk, win327.join(local, "Android", "Sdk")))
+      return unavailable(failures["target-unverified"]);
+    if (!localPath(options.archive) || win327.extname(options.archive).toLowerCase() !== ".zip")
+      return unavailable("select an absolute local path to the original Windows Command-line Tools ZIP");
     const fs = yield* fileSystem;
-    const artifact = getOrElse(yield* serviceOption2(AndroidCliArtifact), () => pinned);
-    const plan = gen2(function* () {
-      const profile = firstNonEmpty2(env.USERPROFILE);
-      if (profile === undefined || !localDosPath(profile) || samePath2(profile, win326.parse(normalize2(profile)).root))
-        return yield* failure("no verified local Windows user profile for portable Android preparation");
-      const localInput = firstNonEmpty2(env.LOCALAPPDATA) ?? win326.join(profile, "AppData", "Local");
-      if (!localDosPath(localInput) || !samePath2(options.sdk, win326.join(localInput, "Android", "Sdk")) || firstNonEmpty2(env.ANDROID_HOME, env.ANDROID_SDK_ROOT) !== undefined)
-        return yield* failure("the selected SDK is not the default local user SDK; its location was kept");
-      const physicalProfile = yield* canonicalDirectory(fs, profile);
-      const local = yield* canonicalDirectory(fs, localInput);
-      if (samePath2(physicalProfile, local) || !within2(physicalProfile, local))
-        return yield* failure("LocalAppData resolves outside the current user's profile");
-      const packageDir = win326.join(local, "HolyAgent", "AndroidCLI", version2);
-      const lexicalPackageDir = win326.join(localInput, "HolyAgent", "AndroidCLI", version2);
-      const excluded = toolPathExclusions(win326, options.cwd, { includeCheckout: true, home: profile }, fs);
-      if (excluded === undefined || excluded.some((path) => within2(path, lexicalPackageDir) || within2(path, packageDir)))
-        return yield* failure("the local user cache overlaps unverified checkout paths");
-      const sdk = win326.join(local, "Android", "Sdk");
-      const path = win326.join(packageDir, "android.exe");
-      const chain = [
-        win326.join(local, "HolyAgent"),
-        win326.join(local, "HolyAgent", "AndroidCLI"),
-        packageDir
-      ];
-      const safeChain = (create) => gen2(function* () {
-        if (!(yield* directory(fs, local, false)))
-          return false;
-        for (const item of chain)
-          if (!(yield* directory(fs, item, create)))
-            return false;
-        return true;
-      });
-      if ((yield* safeChain(false)) && (yield* existing(fs, path, artifact)))
-        return { status: "cached", path };
-      if ((yield* entry(fs, sdk)) !== undefined)
-        return yield* failure("the selected SDK path is no longer absent; it was kept");
-      if (options.mode === "preview")
-        return { status: "preview", path };
-      yield* reportSetupActivity("Downloading Google's pinned portable Android CLI (3.2 MB)");
-      const data = yield* download(artifact).pipe(timeoutOrElse2({
-        duration: 30000,
-        orElse: () => fail5(failure("the Android CLI download timed out"))
-      }));
-      if ((yield* entry(fs, sdk)) !== undefined)
-        return yield* failure("the SDK appeared during download; it was kept and nothing was published to the CLI cache");
-      if (!(yield* safeChain(true)))
-        return yield* failure("could not create the verified Android CLI cache");
-      if (yield* existing(fs, path, artifact))
-        return { status: "cached", path };
-      const temp = win326.join(packageDir, `.incoming-${crypto.randomUUID()}`);
-      return yield* acquireUseRelease2(fsCall(() => fs.open(temp, "wx", 384), "could not create the Android CLI staging file"), (handle) => gen2(function* () {
-        yield* fsCall(() => handle.writeFile(data), "could not stage the verified Android CLI");
-        yield* fsCall(() => handle.close(), "could not close the Android CLI staging file");
-        if (!(yield* safeChain(false)))
-          return yield* failure("the Android CLI cache moved during setup");
-        if (!(yield* existing(fs, temp, artifact)))
-          return yield* failure("the staged Android CLI could not be reverified");
-        const linked = yield* tryPromise2(() => fs.link(temp, path)).pipe(option2);
-        if (!(yield* existing(fs, path, artifact)))
-          return yield* failure("could not publish the verified Android CLI without overwriting");
-        return { status: isSome2(linked) ? "staged" : "cached", path };
-      }), (handle) => gen2(function* () {
-        yield* tryPromise2(() => handle.close()).pipe(ignore2);
-        if (yield* safeChain(false).pipe(orElseSucceed2(() => false)))
-          yield* tryPromise2(() => fs.rm(temp, { force: true })).pipe(ignore2);
-      }));
-    });
-    return yield* plan.pipe(catch_2((error) => succeed6({ status: "unavailable", reason: error.message })));
+    const system32 = yield* try_2(() => windowsSystem32(fs)).pipe(orElseSucceed2(() => {
+      return;
+    }));
+    if (system32 === undefined)
+      return unavailable("the native Windows system directory could not be verified");
+    const system = win327.dirname(system32);
+    const psHome = win327.join(system32, "WindowsPowerShell", "v1.0");
+    const executable = win327.join(psHome, "powershell.exe");
+    const target = win327.join(options.sdk, "cmdline-tools", "latest");
+    const verified = yield* try_2(() => {
+      const roots = toolPathExclusions(win327, options.cwd, { includeCheckout: true, home: profile }, fs);
+      if (roots === undefined)
+        return false;
+      const physicalProfile = fs.realpathSync(profile);
+      const physicalLocal = fs.realpathSync(local);
+      if (same2(physicalLocal, physicalProfile) || !inside(physicalProfile, physicalLocal))
+        return false;
+      const physicalTarget = win327.join(physicalLocal, "Android", "Sdk", "cmdline-tools", "latest");
+      return roots.every((root) => !inside(root, target) && !inside(root, physicalTarget) && !inside(root, executable)) && same2(fs.realpathSync(executable), executable) && fs.lstatSync(executable).isFile() && !fs.lstatSync(executable).isSymbolicLink();
+    }).pipe(orElseSucceed2(() => false));
+    if (!verified)
+      return unavailable("the local Windows SDK or native PowerShell path could not be verified");
+    const shell = yield* Shell;
+    const pin = getOrElse(yield* serviceOption2(AndroidSdkArchivePin), () => official);
+    const result = yield* shell.run(executable, ["-NoLogo", "-NoProfile", "-NonInteractive", "-EncodedCommand", encodedScript()], {
+      cwd: system32,
+      replaceEnv: true,
+      stdin: "closed",
+      env: {
+        SystemRoot: normalized2(system),
+        WINDIR: normalized2(system),
+        PATH: system32,
+        PSModulePath: win327.join(psHome, "Modules"),
+        HA_PROFILE: normalized2(profile),
+        HA_LOCAL: normalized2(local),
+        HA_ARCHIVE: normalized2(options.archive),
+        HA_MODE: options.mode,
+        HA_BYTES: String(pin.bytes),
+        HA_SHA: pin.sha256
+      }
+    }).pipe(timeoutOption2("2 minutes"));
+    if (isNone2(result))
+      return unavailable("the local ZIP import timed out; rerun setup to verify the selected SDK");
+    const status = result.value.stdout.trim();
+    if (result.value.exitCode === 0 && status === (options.mode === "preview" ? "preview" : "imported"))
+      return { status, path: target };
+    return unavailable(Object.hasOwn(failures, status) ? failures[status] : "the local ZIP could not be verified or imported");
   });
 });
 
 import { constants as constants6 } from "fs";
-import { posix as posix5, win32 as win327 } from "path";
-var unavailable = (reason) => ({
+import { posix as posix5, win32 as win328 } from "path";
+var unavailable2 = (reason) => ({
   ready: false,
   lines: [
     hint(`Android emulator video: ${reason}. This check covers only the setup process. Use a trusted FFmpeg build with libx264 on the local T3 environment server's PATH or set SERVE_EMU_FFMPEG there. After a change, restart the T3 environment server and reopen the emulator in Device; setup did not inspect the server environment or verify streaming.`)
@@ -20531,9 +20661,9 @@ var init_android_video = __esm(() => {
   probeAndroidVideo = fn2("probeAndroidVideo")(function* (env, options) {
     const platform = options.platform ?? process.platform;
     if (platform !== "win32" && platform !== "linux" && platform !== "darwin")
-      return unavailable("FFmpeg verification is unavailable on this platform");
+      return unavailable2("FFmpeg verification is unavailable on this platform");
     const windows = platform === "win32";
-    const api = windows ? win327 : posix5;
+    const api = windows ? win328 : posix5;
     const envValue = (name) => firstNonEmpty2(env[name], windows ? env[Object.keys(env).find((key) => key.toUpperCase() === name) ?? name] : undefined);
     const override = envValue("SERVE_EMU_FFMPEG")?.trim() ?? "";
     const source = override === "" ? "PATH" : "SERVE_EMU_FFMPEG";
@@ -20543,7 +20673,7 @@ var init_android_video = __esm(() => {
     const shell = yield* Shell;
     const excluded = toolPathExclusions(api, options.cwd, { includeCheckout: true, home }, fs);
     if (excluded === undefined)
-      return unavailable("checkout and home paths could not be verified");
+      return unavailable2("checkout and home paths could not be verified");
     const normalize = (path) => comparableToolPath(api, api.normalize(path));
     const trusted = (path) => !/\p{Cc}/u.test(path) && (windows ? /^[a-z]:[\\/][^:]*$/i.test(normalize(path)) && api.extname(path).toLowerCase() === ".exe" : api.isAbsolute(path)) && excluded.every((root) => {
       const relative = api.relative(normalize(root), normalize(path));
@@ -20553,19 +20683,19 @@ var init_android_video = __esm(() => {
     let candidate = requested;
     if (!absolute) {
       if (!commandName.test(requested))
-        return unavailable("SERVE_EMU_FFMPEG is not an absolute local executable path or a single command name");
+        return unavailable2("SERVE_EMU_FFMPEG is not an absolute local executable path or a single command name");
       const searched = yield* shell.which(requested);
       if (isNone2(searched))
-        return unavailable(`FFmpeg was not found via ${source}`);
+        return unavailable2(`FFmpeg was not found via ${source}`);
       const strict = yield* shell.which(requested, {
         strict: { cwd: options.cwd, platform, excludeCheckout: true }
       });
       if (isNone2(strict) || normalize(searched.value) !== normalize(strict.value))
-        return unavailable(`the first FFmpeg executable selected by ${source} is outside trusted lookup`);
+        return unavailable2(`the first FFmpeg executable selected by ${source} is outside trusted lookup`);
       candidate = searched.value;
     }
     if (!trusted(candidate))
-      return unavailable(`the executable selected by ${source} is not a trusted local executable`);
+      return unavailable2(`the executable selected by ${source} is not a trusted local executable`);
     const verified = yield* try_2(() => {
       const binary = fs.realpathSync(candidate);
       if (!trusted(binary) || !fs.statSync(binary).isFile())
@@ -20575,7 +20705,7 @@ var init_android_video = __esm(() => {
     }).pipe(option2);
     const binary = getOrUndefined(verified);
     if (binary === undefined)
-      return unavailable(`the executable selected by ${source} could not be verified`);
+      return unavailable2(`the executable selected by ${source} could not be verified`);
     const childEnv = windows ? Object.fromEntries(Object.keys(env).filter((key) => /^(?:systemroot|windir)$/i.test(key)).map((key) => [key, env[key]])) : {};
     const encoders = yield* shell.run(binary, encoderArgs, {
       cwd: api.dirname(binary),
@@ -20584,13 +20714,13 @@ var init_android_video = __esm(() => {
       stdin: "closed"
     }).pipe(timeoutOption2("5 seconds"));
     if (isNone2(encoders))
-      return unavailable("the FFmpeg encoder check timed out");
+      return unavailable2("the FFmpeg encoder check timed out");
     const { exitCode, stdout, stderr } = encoders.value;
     if (exitCode !== 0 || stdout.length + stderr.length > outputLimit)
-      return unavailable("FFmpeg could not report its encoders");
+      return unavailable2("FFmpeg could not report its encoders");
     if (!libx264.test(`${stdout}
 ${stderr}`))
-      return unavailable("FFmpeg did not report the libx264 video encoder");
+      return unavailable2("FFmpeg did not report the libx264 video encoder");
     return {
       ready: true,
       lines: [
@@ -20601,16 +20731,27 @@ ${stderr}`))
   });
 });
 
+var SetupProgress, SetupActivity, withSetupPhase = (phase, run) => flatMap2(SetupProgress, (report) => report === undefined ? run : sync2(() => report(phase)).pipe(andThen2(provideService2(run, SetupActivity, (activity) => report({ ...phase, activity }))))), reportSetupActivity = (activity) => flatMap2(SetupActivity, (report) => sync2(() => report?.(activity)));
+var init_progress = __esm(() => {
+  init_dist();
+  SetupProgress = Reference("holyagent/setup/SetupProgress", { defaultValue: () => {
+    return;
+  } });
+  SetupActivity = Reference("holyagent/setup/SetupActivity", { defaultValue: () => {
+    return;
+  } });
+});
+
 import { constants as constants7 } from "fs";
-import { posix as posix6, win32 as win328 } from "path";
-var STUDIO = "https://developer.android.com/studio", ANDROID_CLI = "https://developer.android.com/tools/agents/android-cli/download", SDK_TOOLS = "https://developer.android.com/tools/sdkmanager", DEVICES = "https://developer.android.com/studio/run/managing-avds", ACCELERATION = "https://developer.android.com/studio/run/emulator-acceleration", XCODE = "https://developer.apple.com/xcode/resources/", RUNTIMES = "https://developer.apple.com/documentation/xcode/downloading-and-installing-additional-xcode-components", RuntimeList, report = (lines, ready) => ({
+import { posix as posix6, win32 as win329 } from "path";
+var STUDIO = "https://developer.android.com/studio", ANDROID_CLI = "https://developer.android.com/tools/agents/android-cli/download", SDK_TOOLS = "https://developer.android.com/tools/sdkmanager", TOOLS_DOWNLOAD = "https://developer.android.com/studio#command-tools", DEVICES = "https://developer.android.com/studio/run/managing-avds", ACCELERATION = "https://developer.android.com/studio/run/emulator-acceleration", XCODE = "https://developer.apple.com/xcode/resources/", RUNTIMES = "https://developer.apple.com/documentation/xcode/downloading-and-installing-additional-xcode-components", RuntimeList, report = (lines, ready) => ({
   ready,
   lines
-}), inside = (path, parent, full) => {
+}), inside2 = (path, parent, full) => {
   const relative = path.relative(comparableToolPath(path, parent), comparableToolPath(path, full));
   return relative !== ".." && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);
-}, request, deviceToolchainSupported = (platform, arch) => platform === "darwin" ? arch === "arm64" || arch === "x64" : (platform === "linux" || platform === "win32") && arch === "x64", androidSdkLocation = (env, platform) => {
-  const path = platform === "win32" ? win328 : posix6;
+}, request, windowsArchiveHandoff = () => hint(`For the default Windows user SDK, review Google's terms and download the official command-line tools ZIP yourself (${TOOLS_DOWNLOAD}, ${WINDOWS_ANDROID_SDK_ARCHIVE}). Then run holyagent setup pi --device-access on --android-sdk-tools-zip "<absolute-zip-path>". Setup verifies and installs those tools and gives you Google's license command.`), psLiteral = (text) => `'${text.replaceAll("'", "''")}'`, licenseCommand = (root, sdkmanager) => `& ${psLiteral(sdkmanager)} ${psLiteral(`--sdk_root=${root}`)} --licenses`, licenseHandoff = (root, manager) => hint(`Android SDK licenses: review and answer Google's prompts yourself in PowerShell (with a compatible JDK): \`${licenseCommand(root, manager)}\`. Then rerun holyagent setup pi --device-access on to install missing packages. HolyAgent never supplies answers.`), deviceToolchainSupported = (platform, arch) => platform === "darwin" ? arch === "arm64" || arch === "x64" : (platform === "linux" || platform === "win32") && arch === "x64", androidSdkLocation = (env, platform) => {
+  const path = platform === "win32" ? win329 : posix6;
   const home = homeDirectory2(env);
   return firstNonEmpty2(env["ANDROID_HOME"], env["ANDROID_SDK_ROOT"]) ?? (platform === "darwin" ? path.join(home, "Library", "Android", "sdk") : platform === "win32" ? path.join(firstNonEmpty2(env["LOCALAPPDATA"]) ?? path.join(home, "AppData", "Local"), "Android", "Sdk") : path.join(home, "Android", "Sdk"));
 }, deviceToolchains;
@@ -20618,12 +20759,13 @@ var init_device_toolchains = __esm(() => {
   init_dist();
   init_cmd();
   init_filesystem();
-  init_android_bootstrap();
+  init_android_sdk_archive();
   init_android_video();
   init_environment2();
   init_form();
   init_progress();
   init_shell();
+  init_windows_system();
   RuntimeList = fromJsonString2(Struct({
     runtimes: ArraySchema(Record(String6, Unknown2)),
     devices: Record(String6, ArraySchema(Record(String6, Unknown2)))
@@ -20635,7 +20777,7 @@ var init_device_toolchains = __esm(() => {
     const arch = options.arch ?? process.arch;
     const windows = platform === "win32";
     const mac = platform === "darwin";
-    const path = windows ? win328 : posix6;
+    const path = windows ? win329 : posix6;
     const supported = deviceToolchainSupported(platform, arch);
     const appleSupported = mac && supported;
     if (!supported)
@@ -20656,8 +20798,8 @@ var init_device_toolchains = __esm(() => {
         hint("Device Simulator: could not verify checkout and home paths; no toolchain commands were started")
       ]);
     const absolute = (candidate) => path.isAbsolute(comparableToolPath(path, candidate)) && !/\p{Cc}/u.test(candidate) && (!windows || /^[a-z]:[\\/]/i.test(comparableToolPath(path, candidate)));
-    const trusted = (candidate) => absolute(candidate) && excluded.every((root) => !inside(path, root, candidate));
-    const verifiedPath = (candidate, root) => trusted(candidate) ? try_2(() => fs.realpathSync(candidate)).pipe(map5((resolved) => trusted(resolved) && (root === undefined || inside(path, root, resolved)) ? resolved : undefined), orElseSucceed2(() => {
+    const trusted = (candidate) => absolute(candidate) && excluded.every((root) => !inside2(path, root, candidate));
+    const verifiedPath = (candidate, root) => trusted(candidate) ? try_2(() => fs.realpathSync(candidate)).pipe(map5((resolved) => trusted(resolved) && (root === undefined || inside2(path, root, resolved)) ? resolved : undefined), orElseSucceed2(() => {
       return;
     })) : succeed6(undefined);
     const secure = (candidate, root) => map5(verifiedPath(candidate, root), (resolved) => resolved !== undefined);
@@ -20739,23 +20881,39 @@ var init_device_toolchains = __esm(() => {
     }
     const selected = androidSdkLocation(env, platform);
     const root = yield* verifiedPath(selected);
-    if (root === undefined || !(yield* isDirectory(root))) {
-      const base = failure(`Android: no existing SDK verified at ${selected}; use the Android Studio setup wizard (${STUDIO}) or install Google's SDK Command-line Tools (${SDK_TOOLS}) and set ANDROID_HOME to that SDK. Setup will not change the selected SDK or accept its licenses.`);
-      if (!windows || mode === "inspect" || !trusted(selected))
-        return resultWith([base]);
-      const staged = yield* stageWindowsAndroidCli(env, { cwd, sdk: selected, mode });
-      if (staged.status === "unavailable") {
-        return resultWith([base, failure(`Android CLI: ${staged.reason}`)]);
-      }
-      if (staged.status === "preview") {
+    const oldManager = win329.join(selected, "cmdline-tools", "latest", "bin", "sdkmanager.bat");
+    if (windows && mode !== "inspect" && options.androidSdkArchive !== undefined) {
+      if (!trusted(selected))
+        return resultWith(["! Android SDK tools cannot be imported into an unverified SDK path"]);
+      if (root === undefined || !(yield* program(oldManager, root))) {
+        const imported = yield* importWindowsAndroidSdkArchive(env, {
+          cwd,
+          sdk: selected,
+          archive: options.androidSdkArchive,
+          mode
+        });
+        if (imported.status === "unavailable")
+          return resultWith([
+            `! Android SDK command-line tools were not imported: ${imported.reason}`
+          ]);
+        if (imported.status === "preview")
+          return resultWith([
+            hint(`Android SDK: would verify Google's archive and install the command-line tools at ${imported.path}. No package or license change in preview.`)
+          ]);
         return resultWith([
-          base,
-          hint("Android CLI: selected setup would download Google's pinned portable CLI (3.2 MB), verify it and stage it for this user without running it")
+          added(`Android SDK: verified and installed Google's command-line tools at ${imported.path}`),
+          licenseHandoff(selected, oldManager)
         ]);
       }
       return resultWith([
-        staged.status === "staged" ? added(`Android CLI: downloaded and verified at ${staged.path}`) : present(`Android CLI: verified portable tool at ${staged.path}`),
-        failure(`Android: SDK packages and licenses are still pending at ${selected}. Use the official Android SDK Manager to review licenses yourself, then rerun setup. Setup did not start the staged CLI, accept licenses, or change PATH.`)
+        present("Android SDK: kept the existing latest command-line tools; the ZIP was not used"),
+        licenseHandoff(selected, oldManager)
+      ]);
+    }
+    if (root === undefined || !(yield* isDirectory(root))) {
+      return resultWith([
+        failure(`Android: no existing SDK verified at ${selected}; use the Android Studio setup wizard (${STUDIO}) or install Google's SDK Command-line Tools (${SDK_TOOLS}) and set ANDROID_HOME to that SDK. Setup will not change the selected SDK or accept its licenses.`),
+        ...windows && mode !== "inspect" ? [windowsArchiveHandoff()] : []
       ]);
     }
     const executable = (name) => windows ? `${name}.exe` : name;
@@ -20773,6 +20931,25 @@ var init_device_toolchains = __esm(() => {
       lines.push(failure(`Android: kept existing but unverified SDK packages ${existing.join(", ")}; inspect or repair them in Android Studio's SDK Manager`));
     const androidEnv = { ANDROID_HOME: root, ANDROID_SDK_ROOT: root, REPO_OS_OVERRIDE: undefined };
     if (missing.length > 0 && mode !== "inspect") {
+      const toolRoot = path.join(root, "cmdline-tools");
+      const versions = yield* try_2(() => fs.readdirSync(toolRoot)).pipe(orElseSucceed2(() => []));
+      const candidates = [
+        "latest",
+        ...versions.filter((entry) => /^\d+(?:\.\d+)*$/.test(entry)).sort((a, b) => b.localeCompare(a, "en", { numeric: true }))
+      ];
+      let sdkmanager;
+      for (const version of candidates) {
+        const folder = path.join(toolRoot, version);
+        const script = path.join(folder, "bin", windows ? "sdkmanager.bat" : "sdkmanager");
+        if (!(yield* program(script, root)))
+          continue;
+        const metadata = yield* textFile(path.join(folder, "source.properties"), root);
+        const classpath = path.join(folder, "lib", "sdkmanager-classpath.jar");
+        if (/^Pkg\.Desc\s*=\s*Android SDK Command-line Tools\s*$/im.test(metadata) && /^Pkg\.Revision\s*=\s*\d/m.test(metadata) && (yield* secure(classpath, root)) && (yield* regular(classpath))) {
+          sdkmanager = script;
+          break;
+        }
+      }
       const licensed = yield* textFile(path.join(root, "licenses", "android-sdk-license"), root);
       const writable = yield* try_2(() => fs.accessSync(root, constants7.W_OK)).pipe(as2(true), orElseSucceed2(() => false));
       const userPrefs = firstNonEmpty2(env["ANDROID_USER_HOME"]);
@@ -20783,35 +20960,18 @@ var init_device_toolchains = __esm(() => {
         ...legacyPrefs === undefined ? [] : [path.join(legacyPrefs, ".android")]
       ]);
       if (!/^[0-9a-f]{40}\r?$/im.test(licensed)) {
-        lines.push(failure("Android: review and accept any required package licenses yourself in Android Studio's SDK Manager or with sdkmanager --licenses"));
+        lines.push(windows && sdkmanager !== undefined ? licenseHandoff(root, sdkmanager) : failure("Android: review and accept any required package licenses yourself in Android Studio's SDK Manager or with sdkmanager --licenses"));
+        if (windows && sdkmanager === undefined)
+          lines.push(windowsArchiveHandoff());
       } else if (!writable) {
         lines.push(failure("Android: this SDK is not writable; choose a user-writable SDK or ask its administrator to install the missing packages"));
       } else if (!(yield* forEach2(prefs, standardRepositories)).every(Boolean)) {
         lines.push(failure("Android: SDK repository settings are customized or unreadable; review them and install the missing packages in Android Studio's SDK Manager"));
       } else {
-        const localAndroid = windows ? path.join(home, "AppData", "AndroidCLI", "android.exe") : path.join(home, ".local", "bin", "android");
-        const officialCli = (yield* absent(path.join(home, ".androidrc"))) && (yield* program(localAndroid, path.dirname(localAndroid))) ? localAndroid : undefined;
-        const toolRoot = path.join(root, "cmdline-tools");
-        const versions = yield* try_2(() => fs.readdirSync(toolRoot)).pipe(orElseSucceed2(() => []));
-        const candidates = [
-          "latest",
-          ...versions.filter((entry) => /^\d+(?:\.\d+)*$/.test(entry)).sort((a, b) => b.localeCompare(a, "en", { numeric: true }))
-        ];
-        let sdkmanager;
-        for (const version of candidates) {
-          const folder = path.join(toolRoot, version);
-          const script = path.join(folder, "bin", windows ? "sdkmanager.bat" : "sdkmanager");
-          if (!(yield* program(script, root)))
-            continue;
-          const metadata = yield* textFile(path.join(folder, "source.properties"), root);
-          const classpath = path.join(folder, "lib", "sdkmanager-classpath.jar");
-          if (/^Pkg\.Desc\s*=\s*Android SDK Command-line Tools\s*$/im.test(metadata) && /^Pkg\.Revision\s*=\s*\d/m.test(metadata) && (yield* secure(classpath, root)) && (yield* regular(classpath))) {
-            sdkmanager = script;
-            break;
-          }
-        }
+        const localAndroid = path.join(home, ".local", "bin", "android");
+        const officialCli = !windows && (yield* absent(path.join(home, ".androidrc"))) && (yield* program(localAndroid, path.dirname(localAndroid))) ? localAndroid : undefined;
         if (mode === "preview") {
-          lines.push(officialCli !== undefined || sdkmanager !== undefined ? added(`Android: would request missing SDK packages ${missing.join(", ")} with the installed Google tool; package licenses and runtime are checked on apply`) : failure(`Android: install Google's Android CLI (${ANDROID_CLI}) or SDK Command-line Tools (${SDK_TOOLS}) to add ${missing.join(", ")}`));
+          lines.push(officialCli !== undefined || sdkmanager !== undefined ? added(`Android: would request missing SDK packages ${missing.join(", ")} with the installed Google tool; package licenses and runtime are checked on apply`) : failure(`Android: install Google's ${windows ? "" : `Android CLI (${ANDROID_CLI}) or `}SDK Command-line Tools (${SDK_TOOLS}) to add ${missing.join(", ")}`));
         } else {
           const verified = officialCli === undefined ? none2() : yield* run(officialCli, ["--no-metrics", "-h"]);
           let installing = false;
@@ -20850,10 +21010,19 @@ var init_device_toolchains = __esm(() => {
                 CLASSPATH: undefined
               };
               if (windows) {
-                const cmd = path.join(firstNonEmpty2(env["SystemRoot"], env["WINDIR"]) ?? "C:\\Windows", "System32", "cmd.exe");
+                const sys = yield* try_2(() => windowsSystem32(fs)).pipe(orElseSucceed2(() => {
+                  return;
+                }));
+                const cmd = sys === undefined ? undefined : path.join(sys, "cmd.exe");
                 const invocation = cmdExeArguments(sdkmanager, args);
-                if (invocation.ok && (yield* program(cmd))) {
-                  result = yield* install(cmd, invocation.args, javaEnv);
+                if (cmd !== undefined && sys !== undefined && invocation.ok && (yield* program(cmd))) {
+                  const system = path.dirname(sys);
+                  result = yield* install(cmd, invocation.args, {
+                    ...javaEnv,
+                    SystemRoot: system,
+                    WINDIR: system,
+                    ComSpec: cmd
+                  });
                 } else
                   lines.push(failure("Android: the sdkmanager batch command could not be started safely; use Android Studio's SDK Manager"));
               } else {
@@ -20861,7 +21030,7 @@ var init_device_toolchains = __esm(() => {
               }
             }
           } else {
-            lines.push(failure(`Android: install Google's Android CLI (${ANDROID_CLI}) or SDK Command-line Tools (${SDK_TOOLS}) to add ${missing.join(", ")}`));
+            lines.push(failure(`Android: install Google's ${windows ? "" : `Android CLI (${ANDROID_CLI}) or `}SDK Command-line Tools (${SDK_TOOLS}) to add ${missing.join(", ")}`));
           }
           if (installing && isNone2(result))
             lines.push(failure("Android: the SDK package manager timed out; finish in Android Studio's SDK Manager or rerun once the network is available"));
@@ -20891,6 +21060,7 @@ var init_device_toolchains = __esm(() => {
         present(`Android: Platform-Tools and Emulator verified at ${root}`),
         failure(`Android: T3 also needs Android SDK Command-line Tools (latest); no verified avdmanager at ${avdmanager}. Install Command-line Tools (latest) in Google's SDK Manager (${SDK_TOOLS}).`)
       ]);
+    lines.push(present(`Android SDK: Platform-Tools, Emulator and current Command-line Tools verified at ${root}; checking AVD readiness separately`));
     const avds = yield* run(emulator, ["-list-avds"], androidEnv);
     if (isNone2(avds) || avds.value.exitCode !== 0)
       return resultWith([
@@ -21947,7 +22117,8 @@ var init_steps = __esm(() => {
               const mode = options.dryRun || form.form !== "normal" ? "preview" : options.devicePreparation ?? "preview";
               const prepared = yield* deviceToolchains(env, {
                 mode,
-                cwd: piOptions.cwd
+                cwd: piOptions.cwd,
+                ...options.androidSdkArchive === undefined ? {} : { androidSdkArchive: options.androidSdkArchive }
               });
               deviceReadiness = prepared.ready ?? null;
               return prepared.lines;
@@ -23617,8 +23788,8 @@ import {
   writeFile as writeFile7
 } from "fs/promises";
 import { tmpdir as tmpdir3 } from "os";
-import { basename as basename8, dirname as dirname13, isAbsolute as isAbsolute13, join as join30, posix as posix7, resolve as resolve14, win32 as win329 } from "path";
-var Receipt, MarketplaceResult, PluginResult, PluginList, receiptFile, digest2 = (content) => Bun.CryptoHasher.hash("sha256", content, "hex"), fail10 = (detail) => new StartupStageError({ detail }), installCodex = "If Codex is already installed, put it on PATH. For a new installation, use the official stable release with `npm install -g @openai/codex@latest`, then rerun setup.", updateCodex = "Check the official release with `npm view @openai/codex@latest version --registry=https://registry.npmjs.org/`. Update through your existing installation channel only if the release is stable and newer than your installed copy.", startCodex = (home) => {
+import { basename as basename8, dirname as dirname13, isAbsolute as isAbsolute13, join as join30, posix as posix7, resolve as resolve14, win32 as win3210 } from "path";
+var Receipt, MarketplaceResult, PluginResult, PluginList, receiptFile, digest = (content) => Bun.CryptoHasher.hash("sha256", content, "hex"), fail10 = (detail) => new StartupStageError({ detail }), installCodex = "If Codex is already installed, put it on PATH. For a new installation, use the official stable release with `npm install -g @openai/codex@latest`, then rerun setup.", updateCodex = "Check the official release with `npm view @openai/codex@latest version --registry=https://registry.npmjs.org/`. Update through your existing installation channel only if the release is stable and newer than your installed copy.", startCodex = (home) => {
   const prompt = "Start Codex with this CODEX_HOME set before launch.";
   const note = " Setup does not start or change a session.";
   if (/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\u2018\u2019]/u.test(home))
@@ -23626,10 +23797,10 @@ var Receipt, MarketplaceResult, PluginResult, PluginList, receiptFile, digest2 =
   const windows = process.platform === "win32";
   const command = windows ? `$env:CODEX_HOME = '${home.replaceAll("'", "''")}'; codex` : `CODEX_HOME='${home.replaceAll("'", "'\\''")}' codex`;
   return `${prompt}${note} ${windows ? "PowerShell" : "Shell"} command: ${command}`;
-}, codexVersion, verifiedRootOnlyRelease = "0.172.0", nativeQueries, defaultCodexHome = (env) => resolve14(env["HOLYAGENT_HOME"] || join30(homeDirectory2(env), ".holyagent"), "codex"), io2 = (path, perform) => tryPromise2({ try: perform, catch: (cause) => fail10(`${path}: ${String(cause)}`) }), statOptional = (path) => tryPromise2({ try: () => lstat9(path), catch: (cause) => cause }).pipe(catch_2((cause) => typeof cause === "object" && cause !== null && ("code" in cause) && cause.code === "ENOENT" ? succeed6(undefined) : fail5(fail10(`${path}: ${String(cause)}`)))), canonicalProfile, inside2, read2, checkPluginTree, record4 = (value) => typeof value === "object" && value !== null && !Array.isArray(value) ? Object.fromEntries(Object.entries(value)) : {}, parseToml = (content) => try_2({
+}, codexVersion, verifiedRootOnlyRelease = "0.172.0", nativeQueries, defaultCodexHome = (env) => resolve14(env["HOLYAGENT_HOME"] || join30(homeDirectory2(env), ".holyagent"), "codex"), io2 = (path, perform) => tryPromise2({ try: perform, catch: (cause) => fail10(`${path}: ${String(cause)}`) }), statOptional = (path) => tryPromise2({ try: () => lstat9(path), catch: (cause) => cause }).pipe(catch_2((cause) => typeof cause === "object" && cause !== null && ("code" in cause) && cause.code === "ENOENT" ? succeed6(undefined) : fail5(fail10(`${path}: ${String(cause)}`)))), canonicalProfile, inside3, read2, checkPluginTree, record4 = (value) => typeof value === "object" && value !== null && !Array.isArray(value) ? Object.fromEntries(Object.entries(value)) : {}, parseToml = (content) => try_2({
   try: () => record4(Bun.TOML.parse(content)),
   catch: () => fail10("Invalid Codex config.toml; left it unchanged")
-}), same2 = (a, b) => JSON.stringify(a) === JSON.stringify(b), localMarketplacePath = (path, platform) => {
+}), same3 = (a, b) => JSON.stringify(a) === JSON.stringify(b), localMarketplacePath = (path, platform) => {
   if (/[\p{Cc}]/u.test(path))
     return;
   if (path.split(platform === "win32" ? /[\\/]/ : "/").some((part) => part === "." || part === ".."))
@@ -23644,7 +23815,7 @@ var Receipt, MarketplaceResult, PluginResult, PluginList, receiptFile, digest2 =
     return;
   if (drivePath.slice(3).split("\\").some((part) => /[<>:"|?*]|[. ]$/u.test(part)))
     return;
-  return win329.normalize(drivePath);
+  return win3210.normalize(drivePath);
 }, sameCodexMarketplacePath = (first, second, platform = process.platform) => {
   const a = localMarketplacePath(first, platform);
   const b = localMarketplacePath(second, platform);
@@ -23707,7 +23878,7 @@ var init_setup2 = __esm(() => {
     }
     return join30(yield* io2(ancestor, () => realpath7(ancestor)), ...suffix);
   });
-  inside2 = fn2("codexSetupPath")(function* (home, relativePath) {
+  inside3 = fn2("codexSetupPath")(function* (home, relativePath) {
     let path = home;
     const root = yield* statOptional(home);
     if (root !== undefined && !root.isDirectory())
@@ -23724,7 +23895,7 @@ var init_setup2 = __esm(() => {
     return path;
   });
   read2 = fn2("codexSetupRead")(function* (home, entry) {
-    const file = yield* inside2(home, entry);
+    const file = yield* inside3(home, entry);
     const stat = yield* statOptional(file);
     if (stat === undefined)
       return;
@@ -23739,7 +23910,7 @@ var init_setup2 = __esm(() => {
       for (let parent = dirname13(path);parent !== root; parent = dirname13(parent))
         directories.add(parent);
     for (const directory of directories) {
-      const absolute = yield* inside2(home, directory);
+      const absolute = yield* inside3(home, directory);
       const stat = yield* statOptional(absolute);
       if (stat === undefined && !complete)
         continue;
@@ -23772,7 +23943,7 @@ var init_setup2 = __esm(() => {
     const expected = join30(oldHome, CODEX_STARTUP_MARKETPLACE);
     if (!sameCodexMarketplacePath(expected, market))
       return;
-    const prior = yield* resolvedLocalPath(yield* inside2(oldHome, CODEX_STARTUP_MARKETPLACE));
+    const prior = yield* resolvedLocalPath(yield* inside3(oldHome, CODEX_STARTUP_MARKETPLACE));
     if (prior === undefined || !(yield* sameResolvedMarketplace(market, prior)))
       return;
     const snapshot = yield* read2(oldHome, receiptFile);
@@ -23790,10 +23961,10 @@ var init_setup2 = __esm(() => {
     yield* checkPluginTree(oldHome, pluginRoot, installed.slice(1), false);
     for (const { path } of installed) {
       const file = yield* read2(oldHome, path);
-      if (file === undefined || !Object.hasOwn(receipt.files, path) || digest2(file) !== receipt.files[path])
+      if (file === undefined || !Object.hasOwn(receipt.files, path) || digest(file) !== receipt.files[path])
         return;
     }
-    return digest2(snapshot);
+    return digest(snapshot);
   });
   marketplaceLink = fn2("planCodexMarketplaceLink")(function* (registered, target) {
     if (Object.keys(registered).length === 0)
@@ -23843,7 +24014,7 @@ var init_setup2 = __esm(() => {
         [CODEX_MARKETPLACE]: { ...record4(marketplaces[CODEX_MARKETPLACE]), source: target }
       }
     };
-    if (!same2(yield* parseToml(next), expected))
+    if (!same3(yield* parseToml(next), expected))
       return yield* unsupported;
     return next;
   });
@@ -23856,13 +24027,13 @@ var init_setup2 = __esm(() => {
     const foundV2 = record4(currentFeatures.multi_agent_v2);
     const wantedV2 = record4(wantedFeatures.multi_agent_v2);
     const v2Matches = wantedFeatures.multi_agent_v2 === false ? currentFeatures.multi_agent_v2 === false : foundV2.enabled === wantedV2.enabled && foundV2.disable_native_tools === wantedV2.disable_native_tools;
-    if (currentAgents.enabled !== wantedAgents.enabled || currentAgents.max_depth !== wantedAgents.max_depth || !v2Matches || !same2(current.model_catalog_json, wanted.model_catalog_json) || wantedAgents.enabled === true && !same2(record4(currentFeatures.code_mode).direct_only_tool_namespaces, record4(wantedFeatures.code_mode).direct_only_tool_namespaces))
+    if (currentAgents.enabled !== wantedAgents.enabled || currentAgents.max_depth !== wantedAgents.max_depth || !v2Matches || !same3(current.model_catalog_json, wanted.model_catalog_json) || wantedAgents.enabled === true && !same3(record4(currentFeatures.code_mode).direct_only_tool_namespaces, record4(wantedFeatures.code_mode).direct_only_tool_namespaces))
       return yield* fail10("Existing Codex delegation settings do not match this mode. Use a separate --codex-home, or keep its original --root-only-catalog. Nothing was written.");
   });
   store2 = fn2("writeOwnedCodexSetupFile")(function* (home, relativePath, expected, content) {
     if (expected === content)
       return;
-    const path = yield* inside2(home, relativePath);
+    const path = yield* inside3(home, relativePath);
     yield* io2(path, () => mkdir9(dirname13(path), { recursive: true }));
     if ((yield* read2(home, relativePath)) !== expected)
       return yield* fail10(`Profile changed during setup: ${path}`);
@@ -23945,7 +24116,7 @@ var init_setup2 = __esm(() => {
     const assets = yield* forEach2(desired.filter(({ path }) => path !== "config.toml"), (asset) => gen2(function* () {
       const before = yield* read2(home, asset.path);
       const previousDigest = receipt.files[asset.path];
-      const edited = before !== undefined && before !== asset.content && digest2(before) !== previousDigest && before !== legacy.find(({ path }) => path === asset.path)?.content;
+      const edited = before !== undefined && before !== asset.content && digest(before) !== previousDigest && before !== legacy.find(({ path }) => path === asset.path)?.content;
       const conflict = edited && previousDigest !== undefined && /^[a-f0-9]{64}$/.test(previousDigest) && ownedInstruction(asset, before);
       if (edited && !(conflict && (options.dryRun ? options.managedInstructions === "review" : options.managedInstructions === "replace" && options.expectedPlan !== undefined)))
         return yield* fail10(`Kept modified or unowned Codex setup file: ${join30(home, asset.path)}`);
@@ -23956,7 +24127,7 @@ var init_setup2 = __esm(() => {
     yield* checkPluginTree(home, sourceRoot, pluginAssets, false);
     const nextReceipt = `${JSON.stringify({
       version: 1,
-      files: Object.fromEntries(assets.map(({ path, content }) => [path, digest2(content)]))
+      files: Object.fromEntries(assets.map(({ path, content }) => [path, digest(content)]))
     }, null, 2)}
 `;
     const cache = join30("plugins", "cache", CODEX_MARKETPLACE, "holyagent", version);
@@ -23964,11 +24135,11 @@ var init_setup2 = __esm(() => {
       path: join30(cache, path.slice(sourceRoot.length + 1)),
       content
     }));
-    const cached = yield* statOptional(yield* inside2(home, cache));
+    const cached = yield* statOptional(yield* inside3(home, cache));
     if (cached !== undefined)
       yield* checkPluginTree(home, cache, expectedCache, true);
     const install = plugin.enabled !== true || cached === undefined;
-    const fingerprint = digest2(JSON.stringify([
+    const fingerprint = digest(JSON.stringify([
       home,
       version,
       beforeConfig,
@@ -24034,7 +24205,7 @@ var init_setup2 = __esm(() => {
       {
         label: "Codex profile files",
         run: gen2(function* () {
-          if ((yield* canonicalProfile(options.home)) !== home || (yield* read2(home, "config.toml")) !== beforeConfig || (yield* read2(home, "AGENTS.override.md")) !== beforeOverride || (yield* read2(home, receiptFile)) !== beforeReceipt || !same2(yield* marketplaceLink(registered, market), link))
+          if ((yield* canonicalProfile(options.home)) !== home || (yield* read2(home, "config.toml")) !== beforeConfig || (yield* read2(home, "AGENTS.override.md")) !== beforeOverride || (yield* read2(home, receiptFile)) !== beforeReceipt || !same3(yield* marketplaceLink(registered, market), link))
             return yield* fail10(`Profile changed during setup: ${join30(home, "config.toml")}`);
           if (options.expectedPlan !== undefined) {
             for (const asset of assets)
@@ -24071,7 +24242,7 @@ var init_setup2 = __esm(() => {
           label: "Codex marketplace",
           run: gen2(function* () {
             if (relinkedConfig !== undefined) {
-              if (!same2(yield* marketplaceLink(registered, market), link))
+              if (!same3(yield* marketplaceLink(registered, market), link))
                 return yield* fail10("The previous HolyAgent marketplace changed. Review setup again.");
               yield* gen2(function* () {
                 yield* store2(home, "config.toml", beforeConfig, relinkedConfig);
@@ -24168,7 +24339,7 @@ var failed3 = (message) => new SetupFailure({ message }), portableFiles = (versi
   end.writeUInt32LE(central.length, 12);
   end.writeUInt32LE(offset, 16);
   return Buffer.concat([...body, central, end]);
-}, inside3 = (root, path) => {
+}, inside4 = (root, path) => {
   const rest = relative7(root, path);
   return rest !== ".." && !rest.startsWith(`..${sep8}`) && !isAbsolute14(rest);
 }, isOrdinaryZip = (path) => !/\p{Cc}/u.test(path) && !/[/\\]$/.test(path) && extname(path).toLowerCase() === ".zip" && (process.platform !== "win32" || !/^[/\\]{2}/.test(path) && !/^\w:(?![/\\])/.test(path) && !/[:<>|?*"]/.test(path.replace(/^[a-z]:/i, "")) && !/^(?:con|prn|aux|nul|com[1-9\u00B9\u00B2\u00B3]|lpt[1-9\u00B9\u00B2\u00B3])(?:\.|$)/iu.test(basename9(path))), existsAt = (path, failure) => tryPromise2({ try: () => lstat10(path).then(() => true), catch: (cause) => cause }).pipe(catch_2((cause) => hasCode(cause, "ENOENT") ? succeed6(false) : fail5(failed3(failure)))), canonicalHome, destination, exportCodexCloud;
@@ -24225,10 +24396,10 @@ var init_cloud = __esm(() => {
       ...env["CODEX_HOME"] ? [resolve15(cwd, env["CODEX_HOME"])] : []
     ];
     for (const home of homes) {
-      if (inside3(home, requested))
+      if (inside4(home, requested))
         return yield* failed3("Choose an output path outside Codex profile directories.");
       const canonical = yield* canonicalHome(home);
-      if (inside3(canonical, target))
+      if (inside4(canonical, target))
         return yield* failed3("Choose an output path outside Codex profile directories.");
     }
     const exists = yield* existsAt(target, "The output path could not be inspected.");
@@ -26511,7 +26682,7 @@ var astralIdentifierCodes, astralIdentifierStartCodes, nonASCIIidentifierChars =
   if (p.options.ranges) {
     this.range = [p.start, p.end];
   }
-}, pp, INVALID_TEMPLATE_ESCAPE_ERROR, version3 = "8.19.0";
+}, pp, INVALID_TEMPLATE_ESCAPE_ERROR, version2 = "8.19.0";
 var init_acorn = __esm(() => {
   astralIdentifierCodes = [509, 0, 227, 0, 150, 4, 294, 9, 1368, 2, 2, 1, 6, 3, 41, 2, 5, 0, 166, 1, 574, 3, 9, 9, 7, 9, 32, 4, 318, 1, 31, 4, 33, 15, 71, 10, 50, 3, 123, 2, 54, 14, 32, 10, 3, 1, 11, 3, 46, 10, 8, 0, 46, 9, 7, 2, 37, 13, 2, 9, 6, 1, 45, 0, 13, 2, 49, 13, 9, 3, 2, 11, 83, 11, 7, 0, 3, 0, 158, 11, 6, 9, 7, 3, 56, 1, 2, 6, 3, 1, 3, 2, 10, 0, 11, 1, 3, 6, 4, 4, 68, 8, 2, 0, 3, 0, 2, 3, 2, 4, 2, 0, 15, 1, 83, 17, 10, 9, 5, 0, 82, 19, 13, 9, 214, 6, 3, 8, 28, 1, 83, 16, 16, 9, 82, 12, 9, 9, 7, 19, 58, 14, 5, 9, 243, 14, 166, 9, 71, 5, 2, 1, 3, 3, 2, 0, 2, 1, 13, 9, 120, 6, 3, 6, 4, 0, 29, 9, 41, 6, 2, 3, 9, 0, 10, 10, 47, 15, 199, 7, 137, 9, 54, 7, 2, 7, 17, 9, 57, 21, 2, 13, 123, 5, 4, 0, 2, 1, 2, 6, 2, 0, 9, 9, 49, 4, 2, 1, 2, 4, 9, 9, 55, 9, 7, 0, 259, 3, 10, 1, 2, 0, 49, 6, 4, 4, 14, 10, 5350, 0, 7, 14, 11465, 27, 2343, 9, 87, 9, 39, 4, 60, 6, 26, 9, 535, 9, 470, 0, 2, 54, 8, 3, 82, 0, 12, 1, 19628, 1, 4178, 9, 519, 45, 3, 22, 481, 1, 61, 4, 4, 5, 9, 7, 3, 6, 31, 3, 149, 2, 12, 2, 9, 1, 3, 0, 33, 1, 1357, 49, 513, 54, 5, 49, 9, 0, 15, 0, 23, 4, 2, 14, 1361, 6, 2, 16, 3, 6, 2, 1, 2, 4, 101, 0, 161, 6, 10, 9, 357, 0, 62, 13, 499, 13, 245, 1, 2, 9, 233, 0, 3, 0, 8, 1, 6, 0, 475, 6, 110, 6, 6, 9, 4759, 9, 787719, 239];
   astralIdentifierStartCodes = [0, 11, 2, 25, 2, 18, 2, 1, 2, 14, 3, 13, 35, 122, 70, 52, 268, 28, 4, 48, 48, 31, 14, 29, 6, 37, 11, 29, 3, 35, 5, 7, 2, 4, 43, 157, 19, 35, 5, 35, 5, 39, 9, 51, 13, 10, 2, 14, 2, 6, 2, 1, 2, 10, 2, 14, 2, 6, 2, 1, 4, 51, 13, 310, 10, 21, 11, 7, 25, 5, 2, 41, 2, 13, 65, 5, 3, 0, 2, 43, 2, 1, 4, 0, 3, 22, 11, 22, 10, 30, 66, 18, 2, 1, 11, 21, 11, 25, 7, 25, 39, 55, 7, 1, 65, 0, 16, 3, 2, 2, 2, 28, 43, 28, 4, 28, 36, 7, 2, 27, 28, 53, 11, 21, 11, 18, 14, 17, 111, 72, 56, 50, 14, 50, 14, 35, 39, 27, 10, 22, 251, 41, 7, 1, 17, 5, 18, 21, 18, 28, 11, 0, 9, 21, 43, 17, 47, 20, 28, 22, 13, 52, 58, 1, 3, 0, 14, 44, 33, 24, 27, 35, 30, 0, 3, 0, 9, 34, 4, 0, 13, 47, 15, 3, 22, 0, 2, 0, 36, 17, 2, 24, 20, 1, 64, 6, 2, 0, 2, 3, 2, 14, 2, 9, 8, 46, 39, 7, 3, 1, 3, 21, 2, 6, 2, 1, 2, 4, 4, 0, 19, 0, 13, 4, 31, 9, 2, 0, 3, 0, 2, 37, 2, 0, 26, 0, 2, 0, 45, 52, 19, 3, 21, 2, 31, 47, 21, 1, 2, 0, 185, 46, 42, 3, 37, 47, 21, 0, 60, 42, 14, 0, 72, 26, 38, 6, 186, 43, 117, 63, 32, 7, 3, 0, 3, 7, 2, 1, 2, 23, 16, 0, 2, 0, 95, 7, 3, 38, 17, 0, 2, 0, 29, 0, 11, 39, 8, 0, 22, 0, 12, 45, 20, 0, 19, 72, 18, 0, 182, 32, 32, 8, 2, 36, 18, 0, 50, 29, 113, 6, 2, 1, 2, 37, 22, 0, 26, 5, 2, 1, 2, 31, 15, 0, 24, 43, 22, 0, 239, 18, 16, 0, 2, 12, 2, 33, 125, 0, 80, 921, 103, 111, 6, 206, 13, 310, 2314, 96, 16, 1071, 18, 5, 26, 3994, 6, 582, 6842, 29, 1763, 568, 8, 30, 18, 78, 18, 29, 19, 47, 17, 3, 32, 20, 6, 18, 433, 44, 212, 63, 33, 24, 3, 24, 45, 74, 6, 0, 67, 12, 65, 1, 2, 0, 15, 4, 10, 7386, 37, 33, 96, 114, 14, 913, 15, 50, 7710, 3, 2, 6, 2, 1, 2, 296, 10, 0, 30, 2, 3, 0, 15, 4, 8, 395, 2309, 106, 6, 12, 4, 8, 8, 9, 5991, 84, 2, 70, 2, 1, 3, 0, 3, 1, 3, 3, 2, 11, 2, 0, 2, 6, 2, 64, 2, 3, 3, 7, 2, 6, 2, 27, 2, 3, 2, 4, 2, 0, 4, 6, 2, 340, 2, 24, 2, 24, 2, 30, 2, 24, 2, 30, 2, 24, 2, 30, 2, 24, 2, 30, 2, 24, 2, 7, 1845, 129, 15, 6, 55, 50, 49, 61, 147, 44, 11, 6, 17, 0, 322, 29, 19, 43, 485, 27, 229, 29, 3, 0, 208, 30, 2, 2, 2, 1, 2, 6, 3, 4, 10, 1, 225, 6, 2, 3, 2, 1, 2, 14, 2, 196, 60, 67, 8, 0, 1205, 3, 2, 26, 2, 1, 2, 0, 3, 0, 2, 9, 2, 3, 2, 0, 2, 0, 7, 0, 5, 0, 2, 0, 2, 0, 2, 2, 2, 1, 2, 0, 3, 0, 2, 0, 2, 0, 2, 0, 2, 0, 2, 1, 2, 0, 3, 3, 2, 6, 2, 3, 2, 3, 2, 0, 2, 9, 2, 16, 6, 2, 2, 4, 2, 16, 4421, 42719, 33, 4382, 2, 5773, 3, 7472, 16, 621, 2467, 541, 1507, 4938, 6, 8489, 39815, 11327];
@@ -31397,7 +31568,7 @@ var init_acorn = __esm(() => {
   };
   Parser.acorn = {
     Parser,
-    version: version3,
+    version: version2,
     defaultOptions,
     Position,
     SourceLocation,
@@ -33444,7 +33615,7 @@ var init_migrate2 = __esm(() => {
 });
 
 import { Buffer as Buffer2 } from "buffer";
-import { win32 as win3210 } from "path";
+import { win32 as win3211 } from "path";
 var protocolExecutables, probe, encodedProbe, systemPath, localExe, timeout2 = 20000, maxOutput, noControls = (value) => Array.from(value).every((character) => {
   const code = character.charCodeAt(0);
   return code >= 32 && code !== 127;
@@ -33494,10 +33665,10 @@ public static class HolyAgentProtocolAssociation {
   maxOutput = 64 * 1024;
   windowsDefaultExecutables = fn2("windowsDefaultExecutables")(function* (env, _cwd) {
     const system = firstNonEmpty2(variable(env, "SystemRoot"), variable(env, "WINDIR"));
-    if (system === undefined || !systemPath.test(system) || !noControls(system) || win3210.normalize(system) !== system.replaceAll("/", "\\"))
+    if (system === undefined || !systemPath.test(system) || !noControls(system) || win3211.normalize(system) !== system.replaceAll("/", "\\"))
       return;
-    const root = win3210.normalize(system);
-    const powershell = win3210.join(root, "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
+    const root = win3211.normalize(system);
+    const powershell = win3211.join(root, "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
     const shell = yield* Shell;
     const result = yield* shell.run(powershell, ["-NoLogo", "-NoProfile", "-NonInteractive", "-EncodedCommand", encodedProbe], {
       cwd: root,
@@ -33516,12 +33687,12 @@ public static class HolyAgentProtocolAssociation {
 });
 
 import { constants as constants8 } from "fs";
-import { posix as posix8, win32 as win3211 } from "path";
-var isChromiumBrowser = (browser) => browser.family === "chromium", BROWSERS, envOf = (env, name, windows) => env[name] ?? (windows ? Object.entries(env).find(([key]) => key.toLowerCase() === name.toLowerCase())?.[1] : undefined), localPath = (value, windows) => {
+import { posix as posix8, win32 as win3212 } from "path";
+var isChromiumBrowser = (browser) => browser.family === "chromium", BROWSERS, envOf = (env, name, windows) => env[name] ?? (windows ? Object.entries(env).find(([key]) => key.toLowerCase() === name.toLowerCase())?.[1] : undefined), localPath2 = (value, windows) => {
   if (Array.from(value).some((char) => (char.codePointAt(0) ?? 0) < 32))
     return;
   if (windows)
-    return /^[a-z]:[/\\]/i.test(value) && !value.includes('"') ? win3211.normalize(value) : undefined;
+    return /^[a-z]:[/\\]/i.test(value) && !value.includes('"') ? win3212.normalize(value) : undefined;
   return value.startsWith("/") ? posix8.normalize(value) : undefined;
 }, checkFile = (path, executable, windows) => gen2(function* () {
   const fs = yield* fileSystem;
@@ -33536,8 +33707,8 @@ var isChromiumBrowser = (browser) => browser.family === "chromium", BROWSERS, en
   const home = envOf(env, windows ? "USERPROFILE" : "HOME", windows) ?? homeDirectory2(env);
   if (browser.id === "firefox") {
     if (windows)
-      return localPath(win3211.join(envOf(env, "APPDATA", true) ?? win3211.join(home, "AppData", "Roaming"), "Mozilla", "Firefox"), true);
-    return localPath(posix8.join(home, platform === "darwin" ? "Library/Application Support/Firefox" : ".mozilla/firefox"), false);
+      return localPath2(win3212.join(envOf(env, "APPDATA", true) ?? win3212.join(home, "AppData", "Roaming"), "Mozilla", "Firefox"), true);
+    return localPath2(posix8.join(home, platform === "darwin" ? "Library/Application Support/Firefox" : ".mozilla/firefox"), false);
   }
   const profileEnv = windows ? {
     ...env,
@@ -33546,7 +33717,7 @@ var isChromiumBrowser = (browser) => browser.family === "chromium", BROWSERS, en
     APPDATA: envOf(env, "APPDATA", true)
   } : env;
   const directory = browserDirectories(profileEnv, platform).find(({ name }) => name === browser.name)?.directory;
-  return directory === undefined ? undefined : localPath(!windows && process.platform === "win32" ? directory.replaceAll("\\", "/") : directory, windows);
+  return directory === undefined ? undefined : localPath2(!windows && process.platform === "win32" ? directory.replaceAll("\\", "/") : directory, windows);
 }, compatibility = (browser, platform, profileDirectory) => browser.family === "gecko" ? "unsupported" : browser.id === "helium" && platform === "win32" || profileDirectory === undefined ? "unverified" : "supported", evidence = (browser, source, platform, profileDirectory, executable) => ({
   id: browser.id,
   name: browser.name,
@@ -33560,10 +33731,10 @@ var isChromiumBrowser = (browser) => browser.family === "chromium", BROWSERS, en
   if (platform === "win32") {
     const user = envOf(env, "USERPROFILE", true) ?? home;
     const programRoots = [
-      envOf(env, "LOCALAPPDATA", true) ?? win3211.join(user, "AppData", "Local"),
+      envOf(env, "LOCALAPPDATA", true) ?? win3212.join(user, "AppData", "Local"),
       ...["ProgramW6432", "ProgramFiles", "ProgramFiles(x86)"].map((name) => envOf(env, name, true))
     ];
-    return programRoots.flatMap((root) => root !== undefined && localPath(root, true) !== undefined ? (browser.winInstall ?? []).map((rest) => win3211.join(root, rest)) : []);
+    return programRoots.flatMap((root) => root !== undefined && localPath2(root, true) !== undefined ? (browser.winInstall ?? []).map((rest) => win3212.join(root, rest)) : []);
   }
   if (platform === "darwin" && browser.app !== undefined) {
     const app = browser.app;
@@ -33573,10 +33744,10 @@ var isChromiumBrowser = (browser) => browser.family === "chromium", BROWSERS, en
     return ["/usr/bin", "/usr/local/bin"].flatMap((root) => (browser.commands ?? []).map((command) => posix8.join(root, command)));
   return [];
 }, uniqueWinNames = (browser) => (browser.winExe ?? []).filter((exe) => exe.toLowerCase() !== "launcher.exe" && BROWSERS.filter((candidate) => candidate.winExe?.includes(exe)).length === 1), pathsOnPath = (browser, env, windows) => {
-  const pathApi = windows ? win3211 : posix8;
+  const pathApi = windows ? win3212 : posix8;
   const names = windows ? uniqueWinNames(browser) : browser.commands ?? [];
   return (envOf(env, "PATH", windows) ?? "").split(pathApi.delimiter).flatMap((entry) => {
-    const root = localPath(entry, windows);
+    const root = localPath2(entry, windows);
     return root === undefined ? [] : names.map((exe) => pathApi.join(root, exe));
   });
 }, Clients = "SOFTWARE\\Clients\\StartMenuInternet", AppPaths = "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths", hives, RegistryValue, registryExecutable = (stdout, env) => {
@@ -33592,17 +33763,17 @@ var isChromiumBrowser = (browser) => browser.family === "chromium", BROWSERS, en
     const parsed = /^(?:"([^"]+\.exe)"|([^"\r\n]+?\.exe))(?:\s|$)/i.exec(command);
     const exe = parsed?.[1] ?? parsed?.[2];
     if (exe !== undefined)
-      return localPath(exe, true);
+      return localPath2(exe, true);
   }
   return;
 }, registryReader, localNames = (directory) => gen2(function* () {
   const fs = yield* fileSystem;
   return yield* try_2(() => fs.readdirSync(directory)).pipe(orElseSucceed2(() => []));
 }), identityKey = (name) => name.toLowerCase().replaceAll(/[^a-z\d]+/g, "-").replace(/^-|-$/g, "").slice(0, 80), registeredBrowser, windowsRegistrations, linuxDesktopRoots = (env) => {
-  const userData = localPath(env.XDG_DATA_HOME ?? "", false) ?? posix8.join(homeDirectory2(env), ".local/share");
+  const userData = localPath2(env.XDG_DATA_HOME ?? "", false) ?? posix8.join(homeDirectory2(env), ".local/share");
   const systemData = (env.XDG_DATA_DIRS || "/usr/local/share:/usr/share").split(":");
   return [...new Set([userData, ...systemData])].flatMap((root) => {
-    const local = localPath(root, false);
+    const local = localPath2(root, false);
     return local === undefined ? [] : [posix8.join(local, "applications")];
   });
 }, desktopEntry = (value) => /^[\w.-]{1,120}\.desktop$/.test(value), linuxDesktopRegistration, linuxRegistrations, macRegistrations, discoverBrowsers, WEB_SCHEMES, MAC_DEFAULT = `
@@ -33619,7 +33790,7 @@ function handler(scheme) {
 JSON.stringify({ http: handler("http"), https: handler("https") });
 `, MacHandler, MacDefault, canonicalPath = (path) => fileSystem.pipe(flatMap2((fs) => tryPromise2(() => fs.realpath(path))), orElseSucceed2(() => {
   return;
-})), matchingBrowser, windowsIdentity = (path) => localPath(path.replace(/^\\\\\?\\(?=[a-z]:[\\/])/i, ""), true)?.toLowerCase(), posixIdentity = (path) => localPath(path, false), macBundle = ({ executable }) => {
+})), matchingBrowser, windowsIdentity = (path) => localPath2(path.replace(/^\\\\\?\\(?=[a-z]:[\\/])/i, ""), true)?.toLowerCase(), posixIdentity = (path) => localPath2(path, false), macBundle = ({ executable }) => {
   if (executable === undefined || posix8.basename(posix8.dirname(executable)) !== "MacOS")
     return;
   const contents = posix8.dirname(posix8.dirname(executable));
@@ -33753,10 +33924,10 @@ var init_browser_discovery = __esm(() => {
   RegistryValue = String6.check(isPattern2(/^\s*.+?\s+REG_(?:EXPAND_)?SZ\s+.+$/i));
   registryReader = fn2("registryReader")(function* (env) {
     const root = envOf(env, "SystemRoot", true) ?? envOf(env, "WINDIR", true);
-    const local = root === undefined ? undefined : localPath(root, true);
+    const local = root === undefined ? undefined : localPath2(root, true);
     if (local === undefined)
       return;
-    const reg = win3211.join(local, "System32", "reg.exe");
+    const reg = win3212.join(local, "System32", "reg.exe");
     if (!(yield* checkFile(reg, true, true)))
       return;
     const shell = yield* Shell;
@@ -33764,7 +33935,7 @@ var init_browser_discovery = __esm(() => {
   });
   registeredBrowser = fn2("registeredBrowser")(function* (key, name, executable, source, platform) {
     const windows = platform === "win32";
-    const path = windows ? win3211 : posix8;
+    const path = windows ? win3212 : posix8;
     const folder = path.dirname(executable);
     const isFile = (file) => checkFile(file, false, windows);
     const isLibrary = (base) => isFile(path.join(folder, base));
@@ -33822,7 +33993,7 @@ var init_browser_discovery = __esm(() => {
           const name = /^\s*\(Default\)\s+REG_SZ\s+([^\p{Cc}]{1,100})$/imu.exec(display)?.[1]?.trim() || client;
           return yield* registeredBrowser(client, name, path, "registry", "win32");
         }
-        return browser.winExe?.some((exe) => exe.toLowerCase() === win3211.basename(path).toLowerCase()) ? { id: browser.id, path } : undefined;
+        return browser.winExe?.some((exe) => exe.toLowerCase() === win3212.basename(path).toLowerCase()) ? { id: browser.id, path } : undefined;
       }), { concurrency: 4 });
       for (const entry of verified) {
         if (entry === undefined)
@@ -33838,9 +34009,9 @@ var init_browser_discovery = __esm(() => {
     const appNames = ["chrome.exe", "firefox.exe", "helium.exe"].filter((exe) => missing.some(({ winExe }) => winExe?.includes(exe)));
     const appResults = yield* forEach2(roots.flatMap(({ hive, view }) => appNames.map((exe) => ({ hive, view, exe }))), ({ hive, view, exe }) => query(`${hive}\\${AppPaths}\\${exe}`, view, true).pipe(map5((stdout) => ({ exe, path: registryExecutable(stdout, env) }))), { concurrency: 4 });
     for (const { exe, path } of appResults) {
-      if (path === undefined || win3211.basename(path).toLowerCase() !== exe || !(yield* checkFile(path, true, true)))
+      if (path === undefined || win3212.basename(path).toLowerCase() !== exe || !(yield* checkFile(path, true, true)))
         continue;
-      const browser = missing.find((candidate) => uniqueWinNames(candidate).includes(exe) || candidate.winInstall?.some((suffix) => path.toLowerCase().endsWith(`\\${win3211.normalize(suffix).toLowerCase()}`)));
+      const browser = missing.find((candidate) => uniqueWinNames(candidate).includes(exe) || candidate.winInstall?.some((suffix) => path.toLowerCase().endsWith(`\\${win3212.normalize(suffix).toLowerCase()}`)));
       if (browser !== undefined && !registered.has(browser.id))
         registered.set(browser.id, path);
     }
@@ -33864,7 +34035,7 @@ var init_browser_discovery = __esm(() => {
     const binary = match?.[1] ?? match?.[2];
     if (!name || binary === undefined)
       return { present: true };
-    const path = localPath(binary, false);
+    const path = localPath2(binary, false);
     const located = path === undefined && /^[\w.-]+$/.test(binary) ? yield* shell.which(binary, { strict: { cwd: homeDirectory2(env) } }) : undefined;
     const executable = path ?? (located?._tag === "Some" ? located.value : undefined);
     if (executable === undefined || ["env", "flatpak", "snap", "sh", "bash", "zsh"].includes(posix8.basename(executable)) || !(yield* checkFile(executable, true, false)))
@@ -33924,7 +34095,7 @@ var init_browser_discovery = __esm(() => {
   });
   discoverBrowsers = fn2("discoverBrowsers")(function* (env, platform = process.platform) {
     const windows = platform === "win32";
-    const path = windows ? win3211 : posix8;
+    const path = windows ? win3212 : posix8;
     if (!windows && platform !== "linux" && platform !== "darwin")
       return [];
     const registry = windows ? yield* windowsRegistrations(env) : undefined;
@@ -34072,7 +34243,7 @@ var init_browser_discovery = __esm(() => {
   });
   checkBrowserExecutable = fn2("checkBrowserExecutable")(function* (env, absolutePath, platform = process.platform) {
     const windows = platform === "win32";
-    const clean = localPath(absolutePath, windows);
+    const clean = localPath2(absolutePath, windows);
     if (clean === undefined || windows && !clean.toLowerCase().endsWith(".exe") || !(yield* checkFile(clean, true, windows)))
       return;
     const key = windows ? clean.toLowerCase() : clean;
@@ -34093,7 +34264,7 @@ var init_cmd2 = __esm(() => {
 });
 
 import { get as get2 } from "http";
-import { posix as posix9, win32 as win3212 } from "path";
+import { posix as posix9, win32 as win3213 } from "path";
 var DEFAULT_PORT = 19988, validPort = (value) => typeof value === "number" && Number.isInteger(value) && value > 0 && value <= 65535, RelayVersion, browseRelaySafe = (port) => callback2((resume) => {
   const request = get2({ host: "127.0.0.1", port, path: "/version", agent: false }, (reply) => {
     if (reply.statusCode !== 200) {
@@ -34131,7 +34302,7 @@ var init_browse_local_relay = __esm(() => {
   checkLocalBrowseRelay = fn2("checkBrowseDesktopRelay")(function* (env, probe, platform = process.platform) {
     const refuse = (message) => new SetupFailure({ message });
     const windows = platform === "win32";
-    const path = windows ? win3212 : posix9;
+    const path = windows ? win3213 : posix9;
     const absolute = (candidate) => {
       if (!path.isAbsolute(candidate))
         return false;
@@ -35112,9 +35283,9 @@ var TUI_PACKAGES = {
 
 import { lstat as lstat12, mkdir as mkdir12, mkdtemp as mkdtemp7, readdir as readdir6, rename as rename8, rm as rm12, stat as stat7, writeFile as writeFile9 } from "fs/promises";
 import { userInfo as userInfo2 } from "os";
-import { basename as basename10, dirname as dirname15, join as join34, posix as posix10, win32 as win3213 } from "path";
+import { basename as basename10, dirname as dirname15, join as join34, posix as posix10, win32 as win3214 } from "path";
 import { pathToFileURL } from "url";
-var TuiUnavailable, pathModule = (platform) => platform === "win32" ? win3213 : posix10, cacheHome = (env, platform = process.platform) => {
+var TuiUnavailable, pathModule = (platform) => platform === "win32" ? win3214 : posix10, cacheHome = (env, platform = process.platform) => {
   const home = homeDirectory2(env);
   const { join } = pathModule(platform);
   if (platform === "win32")
@@ -35134,7 +35305,7 @@ var TuiUnavailable, pathModule = (platform) => platform === "win32" ? win3213 : 
   const lines = text.split(`
 `).map((line) => plain(line).trim()).filter((line) => line !== "");
   return lines.find((line) => /^error/i.test(line)) ?? lines.at(-1) ?? "";
-}, unavailable2 = (what, cause) => new TuiUnavailable({
+}, unavailable3 = (what, cause) => new TuiUnavailable({
   reason: plain(`${what}: ${oneLine4(cause instanceof Error ? cause.message : String(cause))}`)
 }), bunInstall = (directory, packages, lock = TUI_LOCK) => gen2(function* () {
   const manifest = `${JSON.stringify({ name: TUI_MANIFEST_NAME, private: true, dependencies: packages }, undefined, 2)}
@@ -35145,7 +35316,7 @@ var TuiUnavailable, pathModule = (platform) => platform === "win32" ? win3213 : 
   ])
     yield* tryPromise2({
       try: () => Bun.write(join34(directory, file), text, { createPath: true }),
-      catch: (cause) => unavailable2(`cannot write ${join34(directory, file)}`, cause)
+      catch: (cause) => unavailable3(`cannot write ${join34(directory, file)}`, cause)
     });
   const shell = yield* Shell;
   const result = yield* shell.run("bun", [
@@ -35161,7 +35332,7 @@ var TuiUnavailable, pathModule = (platform) => platform === "win32" ? win3213 : 
     });
 }), importFile = (path) => tryPromise2({
   try: () => import(pathToFileURL(path).href),
-  catch: (cause) => unavailable2(`cannot import ${path}`, cause)
+  catch: (cause) => unavailable3(`cannot import ${path}`, cause)
 }), installedVersion = (directory, name) => tryPromise2(() => Bun.file(join34(directory, "node_modules", name, "package.json")).json()).pipe(map5((manifest) => typeof manifest === "object" && manifest !== null && ("version" in manifest) ? manifest.version : undefined), orElseSucceed2(() => {
   return;
 })), hasPackages = (directory, packages) => forEach2(Object.entries(packages), ([name, version]) => installedVersion(directory, name).pipe(map5((found) => found === version))).pipe(map5((all) => all.every(Boolean))), installed = (directory, packages, lock) => tryPromise2(() => Bun.file(join34(directory, INSTALLED_MARKER)).text()).pipe(orElseSucceed2(() => {
@@ -35169,7 +35340,7 @@ var TuiUnavailable, pathModule = (platform) => platform === "win32" ? win3213 : 
 }), flatMap2((marker) => marker === markerText(packages, lock) ? hasPackages(directory, packages) : succeed6(false))), isSetupTuiModule = (value) => typeof value === "object" && value !== null && ("runSetupTui" in value) && typeof value.runSetupTui === "function", importPackagedTui = (bundle) => gen2(function* () {
   const preload = yield* try_2({
     try: () => Bun.resolveSync("@opentui/solid/preload", dirname15(bundle)),
-    catch: (cause) => unavailable2("cannot resolve the installed OpenTUI Solid preload", cause)
+    catch: (cause) => unavailable3("cannot resolve the installed OpenTUI Solid preload", cause)
   });
   yield* importFile(preload);
   return yield* importFile(bundle);
@@ -35178,13 +35349,13 @@ var TuiUnavailable, pathModule = (platform) => platform === "win32" ? win3213 : 
   if (!isSetupTuiModule(loaded))
     return yield* new TuiUnavailable({ reason: `${bundle} does not export runSetupTui` });
   return loaded;
-}), fileSystem2 = (what, run) => tryPromise2({ try: run, catch: (cause) => unavailable2(what, cause) }), STICKY = 512, errorCode = (error) => typeof error === "object" && error !== null && ("code" in error) ? error.code : undefined, privateFolder = (folder, uid, create, home) => gen2(function* () {
+}), fileSystem2 = (what, run) => tryPromise2({ try: run, catch: (cause) => unavailable3(what, cause) }), STICKY = 512, errorCode = (error) => typeof error === "object" && error !== null && ("code" in error) ? error.code : undefined, privateFolder = (folder, uid, create, home) => gen2(function* () {
   if (create)
     yield* fileSystem2(`cannot create ${folder}`, () => mkdir12(folder, { recursive: true, mode: 448 }));
   const found = yield* tryPromise2({
     try: () => lstat12(folder),
     catch: (cause) => cause
-  }).pipe(catch_2((cause) => errorCode(cause) === "ENOENT" && !create ? succeed6(undefined) : fail5(unavailable2(`cannot check ${folder}`, cause))));
+  }).pipe(catch_2((cause) => errorCode(cause) === "ENOENT" && !create ? succeed6(undefined) : fail5(unavailable3(`cannot check ${folder}`, cause))));
   if (found === undefined || uid === undefined)
     return;
   const refuse = (why) => new TuiUnavailable({
@@ -35253,7 +35424,7 @@ var TuiUnavailable, pathModule = (platform) => platform === "win32" ? win3213 : 
   const uid = options.uid ?? process.getuid?.();
   const text = yield* tryPromise2({
     try: () => Bun.file(source).text(),
-    catch: (cause) => unavailable2(`the interface bundle ${source} is missing`, cause)
+    catch: (cause) => unavailable3(`the interface bundle ${source} is missing`, cause)
   });
   if (options.directory === undefined)
     yield* privateFolder(cacheHome(env, process.platform), uid, false, privateGroup(options.gid ?? process.getgid?.(), options.userName, options.groupFile ?? "/etc/group"));
@@ -35528,8 +35699,8 @@ var init_browser_preferences = __esm(() => {
 
 import { realpath as realpath9, stat as stat8 } from "fs/promises";
 import { release as release3 } from "os";
-import { isAbsolute as isAbsolute15, win32 as win3214 } from "path";
-var NAME2 = "OpenCode Browse", WAIT_SECONDS = 180, INSTALL_WAIT_MS = 120000, PROFILE_CHECK_MS = 2000, BrowserId, isBrowserId, isKnownExtension, failure2 = (message) => new SetupFailure({ message }), failed5 = (detail) => ({ ok: false, lines: [`! ${NAME2}: ${detail}`] }), pending = (detail) => ({ ok: true, lines: [hint(`${NAME2}: ${detail}`)] }), terminalBrowseUnavailable = (env, mode, platform = process.platform, kernel = release3()) => {
+import { isAbsolute as isAbsolute15, win32 as win3215 } from "path";
+var NAME2 = "OpenCode Browse", WAIT_SECONDS = 180, INSTALL_WAIT_MS = 120000, PROFILE_CHECK_MS = 2000, BrowserId, isBrowserId, isKnownExtension, failure = (message) => new SetupFailure({ message }), failed5 = (detail) => ({ ok: false, lines: [`! ${NAME2}: ${detail}`] }), pending = (detail) => ({ ok: true, lines: [hint(`${NAME2}: ${detail}`)] }), terminalBrowseUnavailable = (env, mode, platform = process.platform, kernel = release3()) => {
   if (mode.dryRun)
     return "dry run does not open a browser or start pairing";
   if (mode.nonInteractive)
@@ -35555,7 +35726,7 @@ var NAME2 = "OpenCode Browse", WAIT_SECONDS = 180, INSTALL_WAIT_MS = 120000, PRO
   if (batch?.ok === false)
     return 127;
   const windowsRoot = Object.entries(env).find(([name, value]) => /^(systemroot|windir)$/i.test(name) && value !== undefined)?.[1];
-  const application = batch?.ok !== true ? resolved : windowsRoot !== undefined && /^[a-z]:[/\\]/i.test(windowsRoot) ? win3214.join(windowsRoot, "System32", "cmd.exe") : undefined;
+  const application = batch?.ok !== true ? resolved : windowsRoot !== undefined && /^[a-z]:[/\\]/i.test(windowsRoot) ? win3215.join(windowsRoot, "System32", "cmd.exe") : undefined;
   if (application === undefined)
     return 127;
   const child = yield* acquireRelease2(try_2({
@@ -35568,7 +35739,7 @@ var NAME2 = "OpenCode Browse", WAIT_SECONDS = 180, INSTALL_WAIT_MS = 120000, PRO
       stderr: "inherit",
       detached: true
     }),
-    catch: () => failure2("could not start the pinned Browse pairing command")
+    catch: () => failure("could not start the pinned Browse pairing command")
   }), (child) => child.exitCode === null ? stopGroup(child) : void_3);
   return yield* raceFirst2(promise2(() => child.exited).pipe(timeoutOption2((WAIT_SECONDS + 30) * 1000), map5(getOrElse(() => 124))), signal);
 })).pipe(orElseSucceed2(() => 127)), liveBrowseDesktop, label3 = (plan) => plan.profile === undefined ? plan.name : `${plan.name}, ${plan.profile}`, waitForInstall = (env, target, host, wait) => scoped2(gen2(function* () {
@@ -35602,31 +35773,31 @@ var init_browse_handoff = __esm(() => {
   isKnownExtension = is2(Literals(BROWSE_EXTENSION_IDS));
   planTerminalBrowse = fn2("planTerminalBrowse")(function* (env, cwd, requested, platform = process.platform, pinnedProfile) {
     if (requested !== undefined && !isBrowserId(requested))
-      return yield* failure2("use a detected browser id with --browse-browser, for example chrome");
+      return yield* failure("use a detected browser id with --browse-browser, for example chrome");
     const detected = yield* discoverBrowsers(env, platform);
     const compatible = detected.filter((browser) => browser.executable !== undefined && isChromiumBrowser(browser));
     const choices = compatible.map(({ id }) => id).join(", ") || "none detected";
     const saved = requested === undefined ? (yield* readBrowserPreference(env)).browsers : undefined;
     if (requested === undefined && saved !== undefined && saved.length !== 1)
-      return yield* failure2(`saved browser selection is not a single browser; use --browse-browser (choices: ${choices})`);
+      return yield* failure(`saved browser selection is not a single browser; use --browse-browser (choices: ${choices})`);
     const id = requested ?? (saved === undefined ? yield* systemDefaultBrowser(env, cwd, compatible, platform) : saved[0]);
     if (id === undefined)
-      return yield* failure2(`no compatible system default; use --browse-browser (choices: ${choices})`);
+      return yield* failure(`no compatible system default; use --browse-browser (choices: ${choices})`);
     const browser = compatible.find((item) => item.id === id);
     if (browser?.executable === undefined)
-      return yield* failure2(`browser "${id}" has no compatible detected executable (choices: ${choices})`);
+      return yield* failure(`browser "${id}" has no compatible detected executable (choices: ${choices})`);
     const { executable } = browser;
     const inspect = (path) => tryPromise2({
       try: () => stat8(path),
-      catch: () => failure2("the detected browser executable changed or is unavailable")
+      catch: () => failure("the detected browser executable changed or is unavailable")
     });
     const actual = yield* tryPromise2({
       try: () => realpath9(executable),
-      catch: () => failure2("the detected browser executable changed or is unavailable")
+      catch: () => failure("the detected browser executable changed or is unavailable")
     });
     const file = yield* inspect(actual);
     if (!file.isFile())
-      return yield* failure2("the detected browser is not an executable file");
+      return yield* failure("the detected browser is not an executable file");
     const executableIdentity = JSON.stringify([
       actual,
       file.dev,
@@ -35638,19 +35809,19 @@ var init_browse_handoff = __esm(() => {
     const target = { id, name: browser.name, executable, executableIdentity };
     if (browser.profileDirectory === undefined) {
       if (pinnedProfile !== undefined)
-        return yield* failure2("the selected browser profile changed");
+        return yield* failure("the selected browser profile changed");
       return { ...target, next: "store" };
     }
     const profiles = yield* browserProfiles(env, browser.name, platform);
     const enabled = profiles.filter(({ extension }) => extension === "enabled");
     const profile = pinnedProfile !== undefined ? profiles.find(({ profile: name }) => name === pinnedProfile) : enabled.length === 1 ? enabled[0] : profiles.length === 1 ? profiles[0] : undefined;
     if (pinnedProfile === undefined && profile === undefined && profiles.length > 1)
-      return yield* failure2(`${browser.name} has multiple possible profiles. Open the extension's Options in the intended profile and pair manually.`);
+      return yield* failure(`${browser.name} has multiple possible profiles. Open the extension's Options in the intended profile and pair manually.`);
     const profileName = profile?.profile ?? pinnedProfile ?? "Default";
     if (!safeProfile(profileName) || profileName === "")
-      return yield* failure2("the detected profile cannot be opened safely; open it manually");
+      return yield* failure("the detected profile cannot be opened safely; open it manually");
     if (profile?.extension === "enabled" && !isKnownExtension(profile.extensionId))
-      return yield* failure2("the detected extension cannot be opened safely; use its Options manually");
+      return yield* failure("the detected extension cannot be opened safely; use its Options manually");
     return {
       ...target,
       profile: profileName,
@@ -35670,12 +35841,12 @@ var init_browse_handoff = __esm(() => {
           stderr: "ignore",
           detached: true
         }),
-        catch: () => failure2("could not start the selected browser")
+        catch: () => failure("could not start the selected browser")
       });
       child.unref();
       const early = yield* promise2(() => child.exited).pipe(timeoutOption2(250));
       if (isSome2(early) && early.value !== 0)
-        return yield* failure2("the selected browser quit before opening Browse");
+        return yield* failure("the selected browser quit before opening Browse");
     }),
     pair: livePair,
     probeRelay: browseRelaySafe,
@@ -35687,7 +35858,7 @@ var init_browse_handoff = __esm(() => {
     const check = (snapshot, pin) => gen2(function* () {
       const current = yield* planTerminalBrowse(env, cwd, requested, process.platform, pin ? snapshot.profile : undefined);
       if (JSON.stringify(current) !== JSON.stringify(snapshot))
-        return yield* failure2("the browser or selected profile changed; run setup again");
+        return yield* failure("the browser or selected profile changed; run setup again");
     });
     const profile = label3(expected);
     const kept = `existing pairings were kept. Setup did not verify a connection for ${profile}. Browse cannot target a profile or prevent replacing a pairing when that profile redeems a code. Check Options in this exact profile and run browse pair only if it is not already paired.`;
@@ -35735,7 +35906,7 @@ var init_browse_handoff = __esm(() => {
         return pending(`installation and pairing are pending in ${profile}. Setup did not confirm the extension. Add it in that profile, then rerun setup.`);
       yield* check(ready, true);
       if (!isKnownExtension(ready.extensionId))
-        return yield* failure2("unsupported extension");
+        return yield* failure("unsupported extension");
       const options = `chrome-extension://${ready.extensionId}/settings.html`;
       yield* checkLocalRelay;
       const pairing = yield* readBrowsePairing(env);
@@ -35743,16 +35914,16 @@ var init_browse_handoff = __esm(() => {
         return pending(kept);
       const plan = yield* planBrowse(env, packageRoot);
       if (plan.action === undefined || plan.next !== "pair")
-        return yield* failure2(`automatic pairing is not available. ${plan.state}`);
+        return yield* failure(`automatic pairing is not available. ${plan.state}`);
       let handoffFailure;
       const pair = (command, args, processOptions) => gen2(function* () {
         yield* check(ready, true);
         yield* checkLocalRelay;
         if ((yield* readBrowsePairing(env)).state !== "unpaired")
-          return yield* failure2("pairing state changed; existing pairings were kept");
+          return yield* failure("pairing state changed; existing pairings were kept");
         yield* open(options);
         if ((yield* readBrowsePairing(env)).state !== "unpaired")
-          return yield* failure2("pairing state changed after opening Options; no code was requested");
+          return yield* failure("pairing state changed after opening Options; no code was requested");
         return yield* host.pair(command, args, processOptions);
       }).pipe(provideService2(Shell, shell), catchTag2("SetupFailure", ({ message }) => {
         handoffFailure = message;
@@ -35790,10 +35961,10 @@ var init_schema2 = __esm(() => {
 });
 
 import { constants as constants9 } from "fs";
-import { posix as posix11, win32 as win3215 } from "path";
+import { posix as posix11, win32 as win3216 } from "path";
 var chromeStoreId = "hehggadaopoacecdllhhajmbjkdcmajg", edgeStoreId = "odlomjlbamekndcpllcnffbgeohgkmjh", CODEX_CHROME_STORE, CODEX_EDGE_STORE, desktopPlatforms, decodePlatform, windowsDesktop, windowsDrivePath, powershell = (env) => {
   const root = firstNonEmpty2(env["SystemRoot"], env["SYSTEMROOT"], env["WINDIR"]);
-  return root !== undefined && windowsDrivePath.test(root) ? win3215.join(root, "System32", "WindowsPowerShell", "v1.0", "powershell.exe") : undefined;
+  return root !== undefined && windowsDrivePath.test(root) ? win3216.join(root, "System32", "WindowsPowerShell", "v1.0", "powershell.exe") : undefined;
 }, powershellArgs = (command) => ["-NoLogo", "-NoProfile", "-NonInteractive", "-Command", command], versionText, versionOf = (output) => getOrUndefined(versionText(output.trim())), desktopEvidence = (platform, version) => ({
   platform,
   name: "ChatGPT desktop app",
@@ -35879,7 +36050,7 @@ var init_codex_browser_handoff = __esm(() => {
   existingProfile = fn2("existingCodexBrowserProfile")(function* (root, directory, platform) {
     if (!absoluteProfileRoot(root, platform) || isNone2(decodeProfileName(directory)))
       return false;
-    const path = platform === "win32" ? win3215 : posix11;
+    const path = platform === "win32" ? win3216 : posix11;
     const fs = yield* fileSystem;
     const folder = path.join(root, directory);
     const rootStats = yield* tryPromise2(() => fs.lstat(root)).pipe(option2);
@@ -35889,7 +36060,7 @@ var init_codex_browser_handoff = __esm(() => {
   readProfiles = fn2("readCodexBrowserProfiles")(function* (root, platform) {
     if (root === undefined || !absoluteProfileRoot(root, platform))
       return [];
-    const path = platform === "win32" ? win3215 : posix11;
+    const path = platform === "win32" ? win3216 : posix11;
     const fs = yield* fileSystem;
     const rootStats = yield* tryPromise2(() => fs.lstat(root)).pipe(option2);
     if (isNone2(rootStats) || !rootStats.value.isDirectory())
@@ -35931,7 +36102,7 @@ var init_codex_browser_handoff = __esm(() => {
     return;
   }));
   detectLocalExtension = fn2("detectLocalCodexBrowserExtension")(function* (profile, store, platform) {
-    const path = platform === "win32" ? win3215 : posix11;
+    const path = platform === "win32" ? win3216 : posix11;
     const profileFolder = path.join(profile.root, profile.directory);
     const id = store === CODEX_EDGE_STORE ? edgeStoreId : chromeStoreId;
     let registration;
@@ -36162,7 +36333,7 @@ var DEFAULT_CHOICES, tuiFallbackReason = (options) => {
         {
           mark: choices.deviceAccess ? "~" : "-",
           name: "T3 Device Simulator",
-          detail: choices.deviceAccess ? "check prerequisites, allow permitted SDK downloads (on fresh Windows x64, Google Android CLI, 3.2 MB), and enable settings only if prerequisites are verified" : "not selected; keep current simulator settings and do not download"
+          detail: choices.deviceAccess ? "check prerequisites and install licensed SDK packages; show the official ZIP and license steps on a fresh Windows host" : "not selected; keep current simulator settings and do not download"
         }
       ] : publicDeviceSetup === false || preview.device === undefined ? [] : [
         choiceLine("T3 Device Simulator", choices.deviceAccess ? unit("deviceAccess") : undefined)
@@ -36240,7 +36411,7 @@ var init_session = __esm(() => {
     const preview = yield* t3Offer(options.env, options.cwd, { ...options, piUsed, config });
     const deviceSetup = options.prepareDevices === true ? preview?.deviceSetupAllowed === true && options.form.form === "normal" && deviceToolchainSupported(process.platform, process.arch) && localGraphicalHostUnavailable(options.env) === undefined : undefined;
     const deviceReviewLines = (choices) => deviceSetup !== true ? [] : [
-      hint(choices.deviceAccess ? `T3 Device Simulator: ${options.dryRun ? "would allow" : "allow"} permitted SDK downloads (on fresh Windows x64, Google Android CLI, 3.2 MB) and enable settings only after checking local prerequisites` : "T3 Device Simulator: not selected; keep current simulator settings and do not download")
+      hint(choices.deviceAccess ? `T3 Device Simulator: ${options.dryRun ? "would check" : "check"} SDK prerequisites and install only licensed packages; show how to resume after Google's license review if needed` : "T3 Device Simulator: not selected; keep current simulator settings and do not download")
     ];
     const features = config === undefined || !config.pi.enable ? undefined : featureSwitches(config.pi.features);
     const offers = features === undefined ? [] : capabilityOffers(options.form).filter((offer) => options.t3Workflow !== true || options.form.form === "normal" && offer.unavailable === undefined && (offer.feature === "browserUse" || offer.feature === "computerUse"));
@@ -36812,7 +36983,12 @@ var CacheTtlFlag, SwitchFlag, ScopeFlag, FormFlag, allowSearchToolPreparation = 
           message: "--undo takes no capability flag and no --form",
           hint: `Usage: holyagent ${usage}`
         });
-      const androidArtifact = yield* serviceOption2(AndroidCliArtifact);
+      const androidSdkArchive = stringFlag(args, "android-sdk-tools-zip");
+      if (androidSdkArchive !== undefined && (androidSdkArchive.trim() === "" || surface !== "public" || target !== "pi" || process.platform !== "win32" || process.arch !== "x64" || resolved.scope !== "user" || flagged.deviceAccess !== true || terminal?.stdin !== true || !terminal.stdout || form.form !== "normal" || localGraphicalHostUnavailable(env) !== undefined || booleanFlag(args, "undo") || booleanFlag(args, "non-interactive")))
+        return yield* new Usage({
+          message: "--android-sdk-tools-zip requires local interactive Windows x64 user setup and --device-access on",
+          hint: `Usage: holyagent ${usage}`
+        });
       const apply = (choices, chosen, notes = [], selected) => gen2(function* () {
         const selectedTarget = selected?.target ?? target;
         const prepareDevices = surface === "public" && (selectedTarget === "pi" || selectedTarget === undefined && t3Workflow) && resolved.scope === "user" && choices.deviceAccess !== false && !booleanFlag(args, "undo");
@@ -36830,11 +37006,12 @@ var CacheTtlFlag, SwitchFlag, ScopeFlag, FormFlag, allowSearchToolPreparation = 
           ...searchPreparation ? { searchPreparation } : {},
           ...choices.worktrees === undefined ? {} : { worktrees: choices.worktrees },
           ...devicePreparation !== undefined ? { deviceAccess: true, devicePreparation } : choices.deviceAccess === undefined ? {} : { deviceAccess: choices.deviceAccess },
+          ...androidSdkArchive === undefined ? {} : { androidSdkArchive },
           ...openBrowse && browseUnavailable === undefined && selected === undefined ? { desktopBrowseHandoff: true } : {},
           capabilities: selectedTarget === "claude" ? {} : chosen,
           ...selectedTarget === "claude" || choices.piProviders === undefined ? {} : { piProviders: choices.piProviders },
           form
-        }).pipe((effect) => isSome2(androidArtifact) ? provideService2(effect, AndroidCliArtifact, androidArtifact.value) : effect);
+        });
         return {
           ...report,
           lines: [
@@ -36955,7 +37132,12 @@ var CacheTtlFlag, SwitchFlag, ScopeFlag, FormFlag, allowSearchToolPreparation = 
       ...flags,
       "non-interactive": "boolean",
       "browser-executable": "string",
-      ...target === "pi" ? { "open-browse": "boolean", "no-open-browse": "boolean", "browse-browser": "string" } : {},
+      ...target === "pi" ? {
+        "open-browse": "boolean",
+        "no-open-browse": "boolean",
+        "browse-browser": "string",
+        "android-sdk-tools-zip": "string"
+      } : {},
       ...target === undefined ? { "codex-home": "string", "root-only-catalog": "string" } : {}
     },
     notes: [
@@ -36968,7 +37150,7 @@ var CacheTtlFlag, SwitchFlag, ScopeFlag, FormFlag, allowSearchToolPreparation = 
       ...target === "pi" ? [
         "In a local graphical terminal, --no-tui --browser-use on opens Browse after Pi setup. Use --browse-browser <id> to choose. Without a saved choice, only a verified system default is considered. Setup waits briefly for you to install the extension, then starts pairing. Use --no-open-browse to skip this handoff and keep Browser Use enabled.",
         "The older --open-browse flag is optional. It can reopen the extension Options without replacing an existing pairing.",
-        "Select T3 Device Simulator in local setup, or use --no-tui --device-access on, to authorize preparation. On fresh Windows x64, the explicit choice allows staging Google's verified portable Android CLI (3.2 MB) without running it. Installed official tools can add licensed SDK packages. SDK packages, AVD, acceleration and ffmpeg/libx264 are checked separately; licenses and system changes stay with you. No installer runs without opt-in, in preview, or in strict unattended mode."
+        "Select T3 Device Simulator in local setup, or use --device-access on, to authorize preparation. On fresh Windows x64, review Google's download terms yourself, then supply the original command-line tools ZIP with --android-sdk-tools-zip <absolute-file>. Setup verifies the pinned ZIP and imports the SDK Manager; it does not answer its license prompts. Rerun --device-access on after your license review to install missing packages. SDK packages, AVD, acceleration and ffmpeg/libx264 are checked separately. Nothing installs in preview or strict unattended mode."
       ] : []
     ]
   };
@@ -36976,7 +37158,6 @@ var CacheTtlFlag, SwitchFlag, ScopeFlag, FormFlag, allowSearchToolPreparation = 
 var init_setup3 = __esm(() => {
   init_src();
   init_dist();
-  init_android_bootstrap();
   init_capabilities3();
   init_directive2();
   init_browse_handoff();
@@ -37003,7 +37184,7 @@ var init_setup3 = __esm(() => {
     const scope = yield* choiceFlag(ScopeFlag, "scope", flag, usage);
     return { scope, source: "flag" };
   });
-  PI_USAGE = SETUP_USAGE.replace(" [--subagent-cache-ttl 1h|5m]", "").replace("[--no-tui]", "[--no-tui|--non-interactive] [--no-open-browse|--browse-browser <id>]");
+  PI_USAGE = SETUP_USAGE.replace(" [--subagent-cache-ttl 1h|5m]", "").replace("[--no-tui]", "[--no-tui|--non-interactive] [--no-open-browse|--browse-browser <id>] [--android-sdk-tools-zip <absolute-file>]");
   PublicManifest = Struct({ name: Literal2("holyagent"), version: String6 });
   codexCommand = {
     path: ["setup", "codex"],
@@ -37356,7 +37537,7 @@ var init_json_file2 = __esm(() => {
 });
 
 import { isAbsolute as isAbsolute16, join as join38, relative as relative8 } from "path";
-var RELEASE, VERSION_RESPONSE, REGISTRY = "https://registry.npmjs.org/", USAGE2 = "update [--version <0.x.y>] [--dry-run]", failure3 = (message, result) => {
+var RELEASE, VERSION_RESPONSE, REGISTRY = "https://registry.npmjs.org/", USAGE2 = "update [--version <0.x.y>] [--dry-run]", failure2 = (message, result) => {
   const details = result?.stderr.trim() || result?.stdout.trim();
   return new Verbatim("", details ? `${message}
 ${details}
@@ -37378,9 +37559,9 @@ var init_public_maintenance = __esm(() => {
     const target = requested === undefined ? undefined : yield* choiceFlag(RELEASE, "version", requested, USAGE2);
     const shell = yield* Shell;
     if (isNone2(yield* shell.which("npm")))
-      return failure3("npm was not found. Install Node.js and reopen your terminal.");
+      return failure2("npm was not found. Install Node.js and reopen your terminal.");
     if (isNone2(yield* shell.which("pi")))
-      return failure3("Pi was not found. Install the Pi backend from the HolyAgent quickstart.");
+      return failure2("Pi was not found. Install the Pi backend from the HolyAgent quickstart.");
     const cwd = homeDirectory2(env);
     const [settings] = piSettingsFiles(env, cwd);
     const sources = yield* piSettingsSources(settings);
@@ -37399,28 +37580,28 @@ var init_public_maintenance = __esm(() => {
         continue;
       }
       if (isHolyagentSource(source) || local !== undefined && (yield* localHolyagentPackageAt(local)))
-        return failure3("Pi is loading HolyAgent from Git or a local path. Remove that source before switching to npm with the HolyAgent quickstart.");
+        return failure2("Pi is loading HolyAgent from Git or a local path. Remove that source before switching to npm with the HolyAgent quickstart.");
     }
     if (managed > 1 || managed === 1 && npmRegistered)
-      return failure3("Pi has multiple HolyAgent registrations. Keep the intended source and retry.");
+      return failure2("Pi has multiple HolyAgent registrations. Keep the intended source and retry.");
     const registeredRoot = managed === 1 ? installedPackageRoot : undefined;
     if (registeredRoot !== undefined) {
       const root = yield* shell.run("npm", ["root", "--global"], { cwd });
       if (root.exitCode !== 0)
-        return failure3("Could not verify npm's global installation path.", root);
+        return failure2("Could not verify npm's global installation path.", root);
       const location = root.stdout.trim();
       if (!isAbsolute16(location) || relative8(registeredRoot, join38(location, "holyagent")) !== "")
-        return failure3("Pi is loading the installed HolyAgent from a different location than npm's global path. Update it with the package manager that installed it.");
+        return failure2("Pi is loading the installed HolyAgent from a different location than npm's global path. Update it with the package manager that installed it.");
     }
     const selected = yield* shell.run("npm", ["view", `holyagent@${target ?? "latest"}`, "version", "--json", "--registry", REGISTRY], { cwd });
     if (selected.exitCode !== 0)
-      return failure3("Could not resolve the HolyAgent release on npm.", selected);
+      return failure2("Could not resolve the HolyAgent release on npm.", selected);
     const decoded = yield* decodeUnknownEffect2(VERSION_RESPONSE)(selected.stdout).pipe(option2);
     if (isNone2(decoded) || target !== undefined && decoded.value !== target)
-      return failure3("npm did not return the requested stable HolyAgent version.");
+      return failure2("npm did not return the requested stable HolyAgent version.");
     const version2 = decoded.value;
     if (Bun.semver.order(version2, version) < 0)
-      return failure3(`HolyAgent ${version2} is older than the running version ${version}.`);
+      return failure2(`HolyAgent ${version2} is older than the running version ${version}.`);
     if (dryRun)
       return new Verbatim(`Would install HolyAgent ${version2} in Pi and on the npm global PATH.
 `, "", 0);
@@ -37435,7 +37616,7 @@ var init_public_maintenance = __esm(() => {
         }
       });
       if (pi.exitCode !== 0)
-        return failure3("The Pi backend update failed. The global commands were left in place.", pi);
+        return failure2("The Pi backend update failed. The global commands were left in place.", pi);
     }
     const npm = yield* shell.run("npm", [
       "install",
@@ -37449,9 +37630,9 @@ var init_public_maintenance = __esm(() => {
     if (registeredRoot !== undefined) {
       const manifest = yield* readJsonObject(join38(registeredRoot, "package.json")).pipe(option2);
       if (npm.exitCode !== 0 || isNone2(manifest) || manifest.value.name !== "holyagent" || manifest.value.version !== version2)
-        return failure3(`Could not verify HolyAgent ${version2} at the registered npm path. Reinstall that release in the same npm global prefix and check holyagent --version.`, npm);
+        return failure2(`Could not verify HolyAgent ${version2} at the registered npm path. Reinstall that release in the same npm global prefix and check holyagent --version.`, npm);
     } else if (npm.exitCode !== 0)
-      return failure3(`Pi has HolyAgent ${version2}. The global command update failed. Retry with holyagent update --version ${version2}.`, npm);
+      return failure2(`Pi has HolyAgent ${version2}. The global command update failed. Retry with holyagent update --version ${version2}.`, npm);
     return new Verbatim(`Installed HolyAgent ${version2} in Pi and on the npm global PATH. Restart T3 Code to load it.
 `, "", 0);
   });

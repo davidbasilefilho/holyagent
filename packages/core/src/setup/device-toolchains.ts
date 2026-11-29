@@ -5,13 +5,17 @@ import { Effect, Option, Schema } from "effect"
 
 import { cmdExeArguments } from "../pi/bash/cmd.ts"
 import { fileSystem } from "../ports/filesystem.ts"
-import { stageWindowsAndroidCli } from "./android-bootstrap.ts"
+import {
+  importWindowsAndroidSdkArchive,
+  WINDOWS_ANDROID_SDK_ARCHIVE,
+} from "./android-sdk-archive.ts"
 import { probeAndroidVideo } from "./android-video.ts"
 import { type Env, firstNonEmpty, homeDirectory } from "./environment.ts"
 import { localGraphicalHostUnavailable } from "./form.ts"
 import { reportSetupActivity } from "./progress.ts"
 import { added, hint, present } from "./report.ts"
 import { comparableToolPath, Shell, toolPathExclusions } from "./shell.ts"
+import { windowsSystem32 } from "./windows-system.ts"
 
 /** The caller chooses preview before consent, inspect for doctor, or apply for opted-in setup. */
 export interface DeviceToolchainOptions {
@@ -19,6 +23,8 @@ export interface DeviceToolchainOptions {
   readonly cwd?: string
   readonly platform?: string
   readonly arch?: string
+  /** A Windows command-line tools archive explicitly downloaded and supplied by the user. */
+  readonly androidSdkArchive?: string
 }
 
 /** An actionable report, with readiness only when an available simulator has been verified. */
@@ -30,6 +36,7 @@ export interface DeviceToolchainReport {
 const STUDIO = "https://developer.android.com/studio"
 const ANDROID_CLI = "https://developer.android.com/tools/agents/android-cli/download"
 const SDK_TOOLS = "https://developer.android.com/tools/sdkmanager"
+const TOOLS_DOWNLOAD = "https://developer.android.com/studio#command-tools"
 const DEVICES = "https://developer.android.com/studio/run/managing-avds"
 const ACCELERATION = "https://developer.android.com/studio/run/emulator-acceleration"
 const XCODE = "https://developer.apple.com/xcode/resources/"
@@ -56,6 +63,18 @@ const inside = (path: typeof posix, parent: string, full: string): boolean => {
 }
 
 const request = ["platform-tools", "emulator"] as const
+
+const windowsArchiveHandoff = () =>
+  hint(
+    `For the default Windows user SDK, review Google's terms and download the official command-line tools ZIP yourself (${TOOLS_DOWNLOAD}, ${WINDOWS_ANDROID_SDK_ARCHIVE}). Then run holyagent setup pi --device-access on --android-sdk-tools-zip "<absolute-zip-path>". Setup verifies and installs those tools and gives you Google's license command.`,
+  )
+const psLiteral = (text: string) => `'${text.replaceAll("'", "''")}'`
+const licenseCommand = (root: string, sdkmanager: string) =>
+  `& ${psLiteral(sdkmanager)} ${psLiteral(`--sdk_root=${root}`)} --licenses`
+const licenseHandoff = (root: string, manager: string) =>
+  hint(
+    `Android SDK licenses: review and answer Google's prompts yourself in PowerShell (with a compatible JDK): \`${licenseCommand(root, manager)}\`. Then rerun holyagent setup pi --device-access on to install missing packages. HolyAgent never supplies answers.`,
+  )
 
 /** Whether the current host has a supported Android Emulator or iOS Simulator toolchain. */
 export const deviceToolchainSupported = (platform: string, arch: string): boolean =>
@@ -319,30 +338,45 @@ export const deviceToolchains = Effect.fn("deviceToolchains")(function* (
   // An explicit SDK location is authoritative even when it is invalid.
   const selected = androidSdkLocation(env, platform)
   const root = yield* verifiedPath(selected)
-  if (root === undefined || !(yield* isDirectory(root))) {
-    const base = failure(
-      `Android: no existing SDK verified at ${selected}; use the Android Studio setup wizard (${STUDIO}) or install Google's SDK Command-line Tools (${SDK_TOOLS}) and set ANDROID_HOME to that SDK. Setup will not change the selected SDK or accept its licenses.`,
-    )
-    if (!windows || mode === "inspect" || !trusted(selected)) return resultWith([base])
-    const staged = yield* stageWindowsAndroidCli(env, { cwd, sdk: selected, mode })
-    if (staged.status === "unavailable") {
-      return resultWith([base, failure(`Android CLI: ${staged.reason}`)])
-    }
-    if (staged.status === "preview") {
+  const oldManager = win32.join(selected, "cmdline-tools", "latest", "bin", "sdkmanager.bat")
+  if (windows && mode !== "inspect" && options.androidSdkArchive !== undefined) {
+    if (!trusted(selected))
+      return resultWith(["! Android SDK tools cannot be imported into an unverified SDK path"])
+    if (root === undefined || !(yield* program(oldManager, root))) {
+      const imported = yield* importWindowsAndroidSdkArchive(env, {
+        cwd,
+        sdk: selected,
+        archive: options.androidSdkArchive,
+        mode,
+      })
+      if (imported.status === "unavailable")
+        return resultWith([
+          `! Android SDK command-line tools were not imported: ${imported.reason}`,
+        ])
+      if (imported.status === "preview")
+        return resultWith([
+          hint(
+            `Android SDK: would verify Google's archive and install the command-line tools at ${imported.path}. No package or license change in preview.`,
+          ),
+        ])
       return resultWith([
-        base,
-        hint(
-          "Android CLI: selected setup would download Google's pinned portable CLI (3.2 MB), verify it and stage it for this user without running it",
+        added(
+          `Android SDK: verified and installed Google's command-line tools at ${imported.path}`,
         ),
+        licenseHandoff(selected, oldManager),
       ])
     }
     return resultWith([
-      staged.status === "staged"
-        ? added(`Android CLI: downloaded and verified at ${staged.path}`)
-        : present(`Android CLI: verified portable tool at ${staged.path}`),
+      present("Android SDK: kept the existing latest command-line tools; the ZIP was not used"),
+      licenseHandoff(selected, oldManager),
+    ])
+  }
+  if (root === undefined || !(yield* isDirectory(root))) {
+    return resultWith([
       failure(
-        `Android: SDK packages and licenses are still pending at ${selected}. Use the official Android SDK Manager to review licenses yourself, then rerun setup. Setup did not start the staged CLI, accept licenses, or change PATH.`,
+        `Android: no existing SDK verified at ${selected}; use the Android Studio setup wizard (${STUDIO}) or install Google's SDK Command-line Tools (${SDK_TOOLS}) and set ANDROID_HOME to that SDK. Setup will not change the selected SDK or accept its licenses.`,
       ),
+      ...(windows && mode !== "inspect" ? [windowsArchiveHandoff()] : []),
     ])
   }
   const executable = (name: string) => (windows ? `${name}.exe` : name)
@@ -364,6 +398,33 @@ export const deviceToolchains = Effect.fn("deviceToolchains")(function* (
   const androidEnv = { ANDROID_HOME: root, ANDROID_SDK_ROOT: root, REPO_OS_OVERRIDE: undefined }
 
   if (missing.length > 0 && mode !== "inspect") {
+    const toolRoot = path.join(root, "cmdline-tools")
+    const versions = yield* Effect.try(() => fs.readdirSync(toolRoot)).pipe(
+      Effect.orElseSucceed((): ReadonlyArray<string> => []),
+    )
+    const candidates = [
+      "latest",
+      ...versions
+        .filter((entry) => /^\d+(?:\.\d+)*$/.test(entry))
+        .sort((a, b) => b.localeCompare(a, "en", { numeric: true })),
+    ]
+    let sdkmanager: string | undefined
+    for (const version of candidates) {
+      const folder = path.join(toolRoot, version)
+      const script = path.join(folder, "bin", windows ? "sdkmanager.bat" : "sdkmanager")
+      if (!(yield* program(script, root))) continue
+      const metadata = yield* textFile(path.join(folder, "source.properties"), root)
+      const classpath = path.join(folder, "lib", "sdkmanager-classpath.jar")
+      if (
+        /^Pkg\.Desc\s*=\s*Android SDK Command-line Tools\s*$/im.test(metadata) &&
+        /^Pkg\.Revision\s*=\s*\d/m.test(metadata) &&
+        (yield* secure(classpath, root)) &&
+        (yield* regular(classpath))
+      ) {
+        sdkmanager = script
+        break
+      }
+    }
     const licensed = yield* textFile(path.join(root, "licenses", "android-sdk-license"), root)
     const writable = yield* Effect.try(() => fs.accessSync(root, constants.W_OK)).pipe(
       Effect.as(true),
@@ -378,10 +439,13 @@ export const deviceToolchains = Effect.fn("deviceToolchains")(function* (
     ])
     if (!/^[0-9a-f]{40}\r?$/im.test(licensed)) {
       lines.push(
-        failure(
-          "Android: review and accept any required package licenses yourself in Android Studio's SDK Manager or with sdkmanager --licenses",
-        ),
+        windows && sdkmanager !== undefined
+          ? licenseHandoff(root, sdkmanager)
+          : failure(
+              "Android: review and accept any required package licenses yourself in Android Studio's SDK Manager or with sdkmanager --licenses",
+            ),
       )
+      if (windows && sdkmanager === undefined) lines.push(windowsArchiveHandoff())
     } else if (!writable) {
       lines.push(
         failure(
@@ -395,43 +459,15 @@ export const deviceToolchains = Effect.fn("deviceToolchains")(function* (
         ),
       )
     } else {
-      const localAndroid = windows
-        ? path.join(home, "AppData", "AndroidCLI", "android.exe")
-        : path.join(home, ".local", "bin", "android")
-      // The versioned HolyAgent download cache is deliberately not an execution source. The
-      // first-run handoff must not promote a staged binary to a trusted installed tool.
+      const localAndroid = path.join(home, ".local", "bin", "android")
+      // The Windows Android CLI is a launcher for a second payload and does not document a
+      // human-only license gate. On Windows resume only through the documented SDK Manager.
       const officialCli =
+        !windows &&
         (yield* absent(path.join(home, ".androidrc"))) &&
         (yield* program(localAndroid, path.dirname(localAndroid)))
           ? localAndroid
           : undefined
-      const toolRoot = path.join(root, "cmdline-tools")
-      const versions = yield* Effect.try(() => fs.readdirSync(toolRoot)).pipe(
-        Effect.orElseSucceed((): ReadonlyArray<string> => []),
-      )
-      const candidates = [
-        "latest",
-        ...versions
-          .filter((entry) => /^\d+(?:\.\d+)*$/.test(entry))
-          .sort((a, b) => b.localeCompare(a, "en", { numeric: true })),
-      ]
-      let sdkmanager: string | undefined
-      for (const version of candidates) {
-        const folder = path.join(toolRoot, version)
-        const script = path.join(folder, "bin", windows ? "sdkmanager.bat" : "sdkmanager")
-        if (!(yield* program(script, root))) continue
-        const metadata = yield* textFile(path.join(folder, "source.properties"), root)
-        const classpath = path.join(folder, "lib", "sdkmanager-classpath.jar")
-        if (
-          /^Pkg\.Desc\s*=\s*Android SDK Command-line Tools\s*$/im.test(metadata) &&
-          /^Pkg\.Revision\s*=\s*\d/m.test(metadata) &&
-          (yield* secure(classpath, root)) &&
-          (yield* regular(classpath))
-        ) {
-          sdkmanager = script
-          break
-        }
-      }
       if (mode === "preview") {
         lines.push(
           officialCli !== undefined || sdkmanager !== undefined
@@ -439,7 +475,7 @@ export const deviceToolchains = Effect.fn("deviceToolchains")(function* (
                 `Android: would request missing SDK packages ${missing.join(", ")} with the installed Google tool; package licenses and runtime are checked on apply`,
               )
             : failure(
-                `Android: install Google's Android CLI (${ANDROID_CLI}) or SDK Command-line Tools (${SDK_TOOLS}) to add ${missing.join(", ")}`,
+                `Android: install Google's ${windows ? "" : `Android CLI (${ANDROID_CLI}) or `}SDK Command-line Tools (${SDK_TOOLS}) to add ${missing.join(", ")}`,
               ),
         )
       } else {
@@ -522,14 +558,24 @@ export const deviceToolchains = Effect.fn("deviceToolchains")(function* (
               CLASSPATH: undefined,
             }
             if (windows) {
-              const cmd = path.join(
-                firstNonEmpty(env["SystemRoot"], env["WINDIR"]) ?? "C:\\Windows",
-                "System32",
-                "cmd.exe",
+              const sys = yield* Effect.try(() => windowsSystem32(fs)).pipe(
+                Effect.orElseSucceed(() => undefined),
               )
+              const cmd = sys === undefined ? undefined : path.join(sys, "cmd.exe")
               const invocation = cmdExeArguments(sdkmanager, args)
-              if (invocation.ok && (yield* program(cmd))) {
-                result = yield* install(cmd, invocation.args, javaEnv)
+              if (
+                cmd !== undefined &&
+                sys !== undefined &&
+                invocation.ok &&
+                (yield* program(cmd))
+              ) {
+                const system = path.dirname(sys)
+                result = yield* install(cmd, invocation.args, {
+                  ...javaEnv,
+                  SystemRoot: system,
+                  WINDIR: system,
+                  ComSpec: cmd,
+                })
               } else
                 lines.push(
                   failure(
@@ -543,7 +589,7 @@ export const deviceToolchains = Effect.fn("deviceToolchains")(function* (
         } else {
           lines.push(
             failure(
-              `Android: install Google's Android CLI (${ANDROID_CLI}) or SDK Command-line Tools (${SDK_TOOLS}) to add ${missing.join(", ")}`,
+              `Android: install Google's ${windows ? "" : `Android CLI (${ANDROID_CLI}) or `}SDK Command-line Tools (${SDK_TOOLS}) to add ${missing.join(", ")}`,
             ),
           )
         }
@@ -602,6 +648,11 @@ export const deviceToolchains = Effect.fn("deviceToolchains")(function* (
         `Android: T3 also needs Android SDK Command-line Tools (latest); no verified avdmanager at ${avdmanager}. Install Command-line Tools (latest) in Google's SDK Manager (${SDK_TOOLS}).`,
       ),
     ])
+  lines.push(
+    present(
+      `Android SDK: Platform-Tools, Emulator and current Command-line Tools verified at ${root}; checking AVD readiness separately`,
+    ),
+  )
   const avds = yield* run(emulator, ["-list-avds"], androidEnv)
   if (Option.isNone(avds) || avds.value.exitCode !== 0)
     return resultWith([

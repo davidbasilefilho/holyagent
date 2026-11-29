@@ -118,6 +118,8 @@ export interface SetupOptions {
   readonly deviceAccess?: boolean
   /** Device readiness mode. Only explicit apply mode can invoke the installed SDK manager. */
   readonly devicePreparation?: "preview" | "inspect" | "apply"
+  /** Windows SDK tools archive explicitly supplied to device setup. */
+  readonly androidSdkArchive?: string
   /** The public entry separately performs and reports the requested desktop Browse handoff. */
   readonly desktopBrowseHandoff?: boolean
   /**
@@ -373,6 +375,9 @@ export const setup = Effect.fn("setup")(function* (env: Env, options: SetupOptio
                           const prepared = yield* deviceToolchains(env, {
                             mode,
                             cwd: piOptions.cwd,
+                            ...(options.androidSdkArchive === undefined
+                              ? {}
+                              : { androidSdkArchive: options.androidSdkArchive }),
                           })
                           deviceReadiness = prepared.ready ?? null
                           return prepared.lines
