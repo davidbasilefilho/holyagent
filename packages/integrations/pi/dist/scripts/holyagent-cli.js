@@ -30663,7 +30663,7 @@ public static class HolyAgentProtocolAssociation {
 var encodedProbe = Buffer2.from(probe, "utf16le").toString("base64");
 var systemPath = /^[a-z]:[/\\][^<>:"|?*]+$/i;
 var localExe = /^(?:\\\\\?\\)?[a-z]:[/\\][^<>:"|?*]+\.exe$/i;
-var timeout2 = 6000;
+var timeout2 = 20000;
 var maxOutput = 64 * 1024;
 var noControls = (value) => Array.from(value).every((character) => {
   const code = character.charCodeAt(0);

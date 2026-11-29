@@ -32979,7 +32979,7 @@ var init_migrate2 = __esm(() => {
 
 import { Buffer as Buffer2 } from "buffer";
 import { win32 as win328 } from "path";
-var protocolExecutables, probe, encodedProbe, systemPath, localExe, timeout2 = 6000, maxOutput, noControls = (value) => Array.from(value).every((character) => {
+var protocolExecutables, probe, encodedProbe, systemPath, localExe, timeout2 = 20000, maxOutput, noControls = (value) => Array.from(value).every((character) => {
   const code = character.charCodeAt(0);
   return code >= 32 && code !== 127;
 }), variable = (env, name) => env[name] ?? Object.entries(env).find(([key]) => key.toLowerCase() === name.toLowerCase())?.[1], windowsDefaultExecutables;

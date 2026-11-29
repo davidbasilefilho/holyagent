@@ -51,7 +51,9 @@ public static class HolyAgentProtocolAssociation {
 const encodedProbe = Buffer.from(probe, "utf16le").toString("base64")
 const systemPath = /^[a-z]:[/\\][^<>:"|?*]+$/i
 const localExe = /^(?:\\\\\?\\)?[a-z]:[/\\][^<>:"|?*]+\.exe$/i
-const timeout = 6_000
+// Cold Windows PowerShell can spend over six seconds starting and compiling this
+// read-only probe. Bound it without discarding valid associations on a slow host.
+const timeout = 20_000
 const maxOutput = 64 * 1024
 
 const noControls = (value: string) =>

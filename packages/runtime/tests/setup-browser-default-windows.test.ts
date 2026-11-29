@@ -117,7 +117,7 @@ test("a stalled Windows probe is interrupted and leaves the choice unresolved", 
         Effect.provide(stalled),
         Effect.forkChild,
       )
-      yield* TestClock.adjust("6 seconds")
+      yield* TestClock.adjust("20 seconds")
       return yield* Fiber.join(fiber)
     }).pipe(Effect.provide(TestClock.layer())),
   )
@@ -160,5 +160,5 @@ test.skipIf(process.platform !== "win32")(
       ),
     ).toBe(true)
   },
-  9_000,
+  27_000,
 )
