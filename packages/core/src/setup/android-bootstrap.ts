@@ -42,6 +42,9 @@ const fsCall = <A>(operation: () => Promise<A>, message: string) =>
   Effect.tryPromise({ try: operation, catch: () => failure(message) })
 const normalize = (path: string) => comparableToolPath(win32, path)
 const localDosPath = (path: string) => /^[a-z]:[\\/]/i.test(path) && !/["<>|?*\p{Cc}]/u.test(path)
+const samePath = (left: string, right: string) =>
+  win32.relative(normalize(left), normalize(right)) === ""
+const dosAlias = /^[^\\/:. ]{1,6}~[1-9][0-9]*(?:\.[^\\/:. ]{1,3})?$/i
 const within = (parent: string, path: string) => {
   const relative = win32.relative(normalize(parent), normalize(path))
   return relative !== ".." && !relative.startsWith("..\\") && !win32.isAbsolute(relative)
@@ -61,6 +64,39 @@ const entry = (fs: Fs, path: string) =>
     ),
   )
 
+// Windows may spell a real profile directory with short DOS names. Resolve one component at a
+// time, allowing that spelling only within its already verified physical parent. A junction or
+// symbolic link is not a short name, even when it ultimately points inside the profile.
+const canonicalDirectory = (fs: Fs, input: string) =>
+  Effect.gen(function* () {
+    const path = normalize(input)
+    const root = win32.parse(path).root
+    let lexical = root
+    let physical = root
+    for (const component of path.slice(root.length).split("\\").filter(Boolean)) {
+      lexical = win32.join(lexical, component)
+      const stat = yield* entry(fs, lexical)
+      if (stat === undefined || !stat.isDirectory() || stat.isSymbolicLink())
+        return yield* failure(
+          "no verified unredirected LocalAppData directory for Android preparation",
+        )
+      const real = normalize(
+        yield* fsCall(
+          () => fs.realpath(lexical),
+          "could not verify the local Windows user directory",
+        ),
+      )
+      if (
+        !localDosPath(real) ||
+        !samePath(win32.dirname(real), physical) ||
+        (!samePath(real, win32.join(physical, component)) && !dosAlias.test(component))
+      )
+        return yield* failure("the Android CLI cache is not a local, unredirected user directory")
+      physical = real
+    }
+    return physical
+  })
+
 const directory = (fs: Fs, path: string, create: boolean) =>
   Effect.gen(function* () {
     let stat = yield* entry(fs, path)
@@ -71,7 +107,7 @@ const directory = (fs: Fs, path: string, create: boolean) =>
     }
     if (stat === undefined) return false
     const real = yield* fsCall(() => fs.realpath(path), "could not verify the user cache path")
-    if (!stat.isDirectory() || stat.isSymbolicLink() || normalize(real) !== normalize(path))
+    if (!stat.isDirectory() || stat.isSymbolicLink() || !samePath(real, path))
       return yield* failure("the Android CLI cache is not a local, unredirected user directory")
     return true
   })
@@ -89,7 +125,7 @@ const existing = (fs: Fs, path: string, artifact: Artifact) =>
       !stat.isFile() ||
       stat.isSymbolicLink() ||
       stat.size !== artifact.bytes ||
-      normalize(real) !== normalize(path)
+      !samePath(real, path)
     )
       return yield* failure("the existing Android CLI cache entry is unverified and was kept")
     const valid = yield* Effect.acquireUseRelease(
@@ -182,28 +218,34 @@ export const stageWindowsAndroidCli = Effect.fn("stageWindowsAndroidCli")(functi
       return yield* failure(
         "no verified local Windows user profile for portable Android preparation",
       )
-    const local = firstNonEmpty(env.LOCALAPPDATA) ?? win32.join(profile, "AppData", "Local")
+    const localInput = firstNonEmpty(env.LOCALAPPDATA) ?? win32.join(profile, "AppData", "Local")
     if (
-      !localDosPath(local) ||
-      !within(profile, local) ||
-      normalize(local) === normalize(profile) ||
-      normalize(options.sdk) !== normalize(win32.join(local, "Android", "Sdk")) ||
+      !localDosPath(localInput) ||
+      !within(profile, localInput) ||
+      samePath(localInput, profile) ||
+      !samePath(options.sdk, win32.join(localInput, "Android", "Sdk")) ||
       firstNonEmpty(env.ANDROID_HOME, env.ANDROID_SDK_ROOT) !== undefined
     )
       return yield* failure(
         "the selected SDK is not the default local user SDK; its location was kept",
       )
+    const physicalProfile = yield* canonicalDirectory(fs, profile)
+    const local = yield* canonicalDirectory(fs, localInput)
+    if (samePath(physicalProfile, local) || !within(physicalProfile, local))
+      return yield* failure("LocalAppData resolves outside the current user's profile")
     const excluded = toolPathExclusions(
       win32,
       options.cwd,
       { includeCheckout: true, home: profile },
       fs,
     )
-    if (excluded === undefined || excluded.some((path) => within(path, local)))
+    if (
+      excluded === undefined ||
+      excluded.some((path) => within(path, localInput) || within(path, local))
+    )
       return yield* failure("the local user cache overlaps unverified checkout paths")
-    if (!(yield* directory(fs, profile, false)) || !(yield* directory(fs, local, false)))
-      return yield* failure("no verified LocalAppData directory for portable Android preparation")
 
+    const sdk = win32.join(local, "Android", "Sdk")
     const packageDir = win32.join(local, "HolyAgent", "AndroidCLI", version)
     const path = win32.join(packageDir, "android.exe")
     const chain = [
@@ -219,7 +261,7 @@ export const stageWindowsAndroidCli = Effect.fn("stageWindowsAndroidCli")(functi
       })
     if ((yield* safeChain(false)) && (yield* existing(fs, path, artifact)))
       return { status: "cached", path } as const
-    if ((yield* entry(fs, options.sdk)) !== undefined)
+    if ((yield* entry(fs, sdk)) !== undefined)
       return yield* failure("the selected SDK path is no longer absent; it was kept")
     if (options.mode === "preview") return { status: "preview", path } as const
 
@@ -230,7 +272,7 @@ export const stageWindowsAndroidCli = Effect.fn("stageWindowsAndroidCli")(functi
         orElse: () => Effect.fail(failure("the Android CLI download timed out")),
       }),
     )
-    if ((yield* entry(fs, options.sdk)) !== undefined)
+    if ((yield* entry(fs, sdk)) !== undefined)
       return yield* failure(
         "the SDK appeared during download; it was kept and nothing was published to the CLI cache",
       )

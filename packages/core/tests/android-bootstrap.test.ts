@@ -10,6 +10,7 @@ import { AndroidCliArtifact, stageWindowsAndroidCli } from "../src/setup/android
 import type { Env } from "../src/setup/environment.ts"
 
 const profile = "C:\\Users\\Fixture"
+const shortProfile = "C:\\Users\\FIXTUR~1"
 const appData = win32.join(profile, "AppData", "Local")
 const sdk = win32.join(appData, "Android", "Sdk")
 const cwd = "C:\\checkout"
@@ -20,7 +21,11 @@ const digest = Bun.CryptoHasher.hash("sha256", payload, "hex")
 
 async function fixture(
   run: (testMachine: {
-    readonly stage: (mode: "preview" | "apply", env?: Env) => ReturnType<typeof result>
+    readonly stage: (
+      mode: "preview" | "apply",
+      env?: Env,
+      target?: string,
+    ) => ReturnType<typeof result>
     readonly toDisk: (path: string) => string
     readonly seen: ReadonlyArray<{ readonly url: string; readonly init: RequestInit }>
     readonly redirect: (path: string) => void
@@ -31,7 +36,13 @@ async function fixture(
     ),
 ) {
   const disk = await mkdtemp(join(tmpdir(), "holyagent-android-portable-"))
-  const toDisk = (path: string) => join(disk, win32.normalize(path).slice(3).split("\\").join("/"))
+  const physical = (path: string) => {
+    const canonical = win32.normalize(path)
+    return canonical === shortProfile || canonical.startsWith(`${shortProfile}\\`)
+      ? `${profile}${canonical.slice(shortProfile.length)}`
+      : canonical
+  }
+  const toDisk = (path: string) => join(disk, physical(path).slice(3).split("\\").join("/"))
   const redirects = new Set<string>()
   try {
     await mkdir(toDisk(appData), { recursive: true })
@@ -44,19 +55,19 @@ async function fixture(
         nodeFileSystem.lstatSync(toDisk(path))) as typeof nodeFileSystem.lstatSync,
       realpath: (async (path: string) => {
         await lstat(toDisk(path))
-        return redirects.has(path) ? "D:\\elsewhere" : path
+        return redirects.has(path) ? "D:\\elsewhere" : physical(path)
       }) as typeof nodeFileSystem.realpath,
       realpathSync: ((path: string) => {
         nodeFileSystem.lstatSync(toDisk(path))
-        return redirects.has(path) ? "D:\\elsewhere" : path
+        return redirects.has(path) ? "D:\\elsewhere" : physical(path)
       }) as typeof nodeFileSystem.realpathSync,
       mkdir: ((path: string) => mkdir(toDisk(path))) as typeof nodeFileSystem.mkdir,
       link: (source, target) => nodeFileSystem.link(toDisk(String(source)), toDisk(String(target))),
       open: (path, flags, mode) => nodeFileSystem.open(toDisk(String(path)), flags, mode),
       rm: (path, options) => rm(toDisk(String(path)), options),
     })
-    const stage = (mode: "preview" | "apply", env: Env = {}) =>
-      result(mode, env, fs, (url, init) => {
+    const stage = (mode: "preview" | "apply", env: Env = {}, target = sdk) =>
+      result(mode, env, fs, target, (url, init) => {
         seen.push({ url, init })
         return reply(toDisk)
       })
@@ -77,12 +88,13 @@ const result = (
   mode: "preview" | "apply",
   env: Env,
   fs: typeof nodeFileSystem,
+  target: string,
   fetch: Parameters<typeof AndroidCliArtifact.of>[0]["fetch"],
 ) =>
   Effect.runPromise(
     stageWindowsAndroidCli(
       { USERPROFILE: profile, LOCALAPPDATA: appData, ...env },
-      { cwd, sdk, mode },
+      { cwd, sdk: target, mode },
     ).pipe(
       Effect.provideService(FileSystem, fs),
       Effect.provideService(AndroidCliArtifact, { bytes: payload.length, digest, fetch }),
@@ -105,6 +117,24 @@ test("Android CLI preview is read-only and opted-in staging is bounded, pinned a
     expect(await stage("apply")).toEqual({ status: "cached", path: cached })
     expect(seen).toHaveLength(1)
     await expect(lstat(toDisk(sdk))).rejects.toMatchObject({ code: "ENOENT" })
+  })
+})
+
+test("a local DOS short profile alias resolves within the same physical directory without following a redirect", async () => {
+  await fixture(async ({ stage, seen, toDisk, redirect }) => {
+    const shortLocal = win32.join(shortProfile, "AppData", "Local")
+    const env = { USERPROFILE: shortProfile, LOCALAPPDATA: shortLocal }
+    const shortSdk = win32.join(shortLocal, "Android", "Sdk")
+    expect(await stage("preview", env, shortSdk)).toEqual({ status: "preview", path: cached })
+    expect(seen).toHaveLength(0)
+
+    redirect(win32.join(shortProfile, "AppData"))
+    expect(await stage("apply", env, shortSdk)).toMatchObject({
+      status: "unavailable",
+      reason: expect.stringContaining("unredirected"),
+    })
+    expect(seen).toHaveLength(0)
+    expect(await readdir(toDisk(appData))).toEqual([])
   })
 })
 

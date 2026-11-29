@@ -18184,6 +18184,8 @@ var failure = (message) => new BootstrapFailure({ message });
 var fsCall = (operation, message) => tryPromise2({ try: operation, catch: () => failure(message) });
 var normalize = (path) => comparableToolPath(win326, path);
 var localDosPath = (path) => /^[a-z]:[\\/]/i.test(path) && !/["<>|?*\p{Cc}]/u.test(path);
+var samePath2 = (left, right) => win326.relative(normalize(left), normalize(right)) === "";
+var dosAlias = /^[^\\/:. ]{1,6}~[1-9][0-9]*(?:\.[^\\/:. ]{1,3})?$/i;
 var within2 = (parent, path) => {
   const relative = win326.relative(normalize(parent), normalize(path));
   return relative !== ".." && !relative.startsWith("..\\") && !win326.isAbsolute(relative);
@@ -18193,6 +18195,23 @@ var entry = (fs, path) => tryPromise2({
   try: () => fs.lstat(path),
   catch: (cause) => ({ cause })
 }).pipe(catch_2(({ cause }) => absent(cause) ? succeed6(undefined) : fail5(failure("could not inspect the user cache path"))));
+var canonicalDirectory = (fs, input) => gen2(function* () {
+  const path = normalize(input);
+  const root = win326.parse(path).root;
+  let lexical = root;
+  let physical = root;
+  for (const component of path.slice(root.length).split("\\").filter(Boolean)) {
+    lexical = win326.join(lexical, component);
+    const stat = yield* entry(fs, lexical);
+    if (stat === undefined || !stat.isDirectory() || stat.isSymbolicLink())
+      return yield* failure("no verified unredirected LocalAppData directory for Android preparation");
+    const real = normalize(yield* fsCall(() => fs.realpath(lexical), "could not verify the local Windows user directory"));
+    if (!localDosPath(real) || !samePath2(win326.dirname(real), physical) || !samePath2(real, win326.join(physical, component)) && !dosAlias.test(component))
+      return yield* failure("the Android CLI cache is not a local, unredirected user directory");
+    physical = real;
+  }
+  return physical;
+});
 var directory = (fs, path, create) => gen2(function* () {
   let stat = yield* entry(fs, path);
   if (create && stat === undefined) {
@@ -18202,7 +18221,7 @@ var directory = (fs, path, create) => gen2(function* () {
   if (stat === undefined)
     return false;
   const real = yield* fsCall(() => fs.realpath(path), "could not verify the user cache path");
-  if (!stat.isDirectory() || stat.isSymbolicLink() || normalize(real) !== normalize(path))
+  if (!stat.isDirectory() || stat.isSymbolicLink() || !samePath2(real, path))
     return yield* failure("the Android CLI cache is not a local, unredirected user directory");
   return true;
 });
@@ -18212,7 +18231,7 @@ var existing = (fs, path, artifact) => gen2(function* () {
   if (stat === undefined)
     return false;
   const real = yield* fsCall(() => fs.realpath(path), "could not verify the cached Android CLI");
-  if (!stat.isFile() || stat.isSymbolicLink() || stat.size !== artifact.bytes || normalize(real) !== normalize(path))
+  if (!stat.isFile() || stat.isSymbolicLink() || stat.size !== artifact.bytes || !samePath2(real, path))
     return yield* failure("the existing Android CLI cache entry is unverified and was kept");
   const valid = yield* acquireUseRelease2(fsCall(() => fs.open(path, "r"), "could not open the cached Android CLI"), (handle) => gen2(function* () {
     const data = new Uint8Array(artifact.bytes);
@@ -18276,14 +18295,17 @@ var stageWindowsAndroidCli = fn2("stageWindowsAndroidCli")(function* (env, optio
     const profile = firstNonEmpty2(env.USERPROFILE);
     if (profile === undefined || !localDosPath(profile))
       return yield* failure("no verified local Windows user profile for portable Android preparation");
-    const local = firstNonEmpty2(env.LOCALAPPDATA) ?? win326.join(profile, "AppData", "Local");
-    if (!localDosPath(local) || !within2(profile, local) || normalize(local) === normalize(profile) || normalize(options.sdk) !== normalize(win326.join(local, "Android", "Sdk")) || firstNonEmpty2(env.ANDROID_HOME, env.ANDROID_SDK_ROOT) !== undefined)
+    const localInput = firstNonEmpty2(env.LOCALAPPDATA) ?? win326.join(profile, "AppData", "Local");
+    if (!localDosPath(localInput) || !within2(profile, localInput) || samePath2(localInput, profile) || !samePath2(options.sdk, win326.join(localInput, "Android", "Sdk")) || firstNonEmpty2(env.ANDROID_HOME, env.ANDROID_SDK_ROOT) !== undefined)
       return yield* failure("the selected SDK is not the default local user SDK; its location was kept");
+    const physicalProfile = yield* canonicalDirectory(fs, profile);
+    const local = yield* canonicalDirectory(fs, localInput);
+    if (samePath2(physicalProfile, local) || !within2(physicalProfile, local))
+      return yield* failure("LocalAppData resolves outside the current user's profile");
     const excluded = toolPathExclusions(win326, options.cwd, { includeCheckout: true, home: profile }, fs);
-    if (excluded === undefined || excluded.some((path) => within2(path, local)))
+    if (excluded === undefined || excluded.some((path) => within2(path, localInput) || within2(path, local)))
       return yield* failure("the local user cache overlaps unverified checkout paths");
-    if (!(yield* directory(fs, profile, false)) || !(yield* directory(fs, local, false)))
-      return yield* failure("no verified LocalAppData directory for portable Android preparation");
+    const sdk = win326.join(local, "Android", "Sdk");
     const packageDir = win326.join(local, "HolyAgent", "AndroidCLI", version2);
     const path = win326.join(packageDir, "android.exe");
     const chain = [
@@ -18301,7 +18323,7 @@ var stageWindowsAndroidCli = fn2("stageWindowsAndroidCli")(function* (env, optio
     });
     if ((yield* safeChain(false)) && (yield* existing(fs, path, artifact)))
       return { status: "cached", path };
-    if ((yield* entry(fs, options.sdk)) !== undefined)
+    if ((yield* entry(fs, sdk)) !== undefined)
       return yield* failure("the selected SDK path is no longer absent; it was kept");
     if (options.mode === "preview")
       return { status: "preview", path };
@@ -18310,7 +18332,7 @@ var stageWindowsAndroidCli = fn2("stageWindowsAndroidCli")(function* (env, optio
       duration: 30000,
       orElse: () => fail5(failure("the Android CLI download timed out"))
     }));
-    if ((yield* entry(fs, options.sdk)) !== undefined)
+    if ((yield* entry(fs, sdk)) !== undefined)
       return yield* failure("the SDK appeared during download; it was kept and nothing was published to the CLI cache");
     if (!(yield* safeChain(true)))
       return yield* failure("could not create the verified Android CLI cache");
