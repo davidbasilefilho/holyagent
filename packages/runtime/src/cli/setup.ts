@@ -14,7 +14,7 @@ import {
 import { defaultCodexHome, setupCodex } from "../setup/codex/setup.ts"
 import type { Env } from "../setup/environment.ts"
 import { SetupFailure } from "../setup/errors.ts"
-import { chooseForm, FORM_CHOICES } from "../setup/form.ts"
+import { chooseForm, FORM_CHOICES, localGraphicalHostUnavailable } from "../setup/form.ts"
 import {
   type CapabilityChoices,
   isHolyagentSource,
@@ -36,15 +36,33 @@ import { CACHE_TTLS } from "../setup/settings.ts"
 import { Shell, shellLive } from "../setup/shell.ts"
 import type { SetupTarget } from "../setup/steps.ts"
 import { saveSetupResult } from "../setup/tui/result-file.ts"
-import { runInteractive } from "../setup/tui/session.ts"
+import { runInteractive, type Terminal } from "../setup/tui/session.ts"
 import { booleanFlag, choiceFlag, stringFlag } from "./args.ts"
 import { Usage } from "./errors.ts"
-import { type Command, Verbatim } from "./types.ts"
+import { type CliSurface, type Command, Verbatim } from "./types.ts"
 
 const CacheTtlFlag = Schema.Literals(CACHE_TTLS)
 const SwitchFlag = Schema.Literals(["on", "off"])
 const ScopeFlag = Schema.Literals(SCOPES)
 const FormFlag = Schema.Literals(FORM_CHOICES)
+
+/** Only an explicit Claude selection in a local public Windows terminal can prepare search tools. */
+export const allowSearchToolPreparation = (
+  env: Env,
+  surface: CliSurface,
+  terminal: Terminal | undefined,
+  selected: boolean,
+  unattended: boolean,
+  platform = process.platform,
+): boolean =>
+  platform === "win32" &&
+  surface === "public" &&
+  selected &&
+  !unattended &&
+  terminal?.stdin === true &&
+  terminal.stdout &&
+  localGraphicalHostUnavailable(env, platform) === undefined
+
 const coreContext = (cwd: string, env: Context["env"]): Context => ({
   cwd,
   env,
@@ -289,10 +307,10 @@ const setupCommand = (target?: SetupTarget, usage = SETUP_USAGE): Command => {
       "a failed step is reported and the rest still run; in the internal Claude entry in a claude.ai cloud session (CLAUDE_CODE_REMOTE=true) ctx7 is skipped and the settings are still merged",
       `capabilities: ${CAPABILITY_NAMES}; each is one switch of pi.features with the packages, tool settings and doctor check that follow from it (docs/pi/configuration.md); \`--<capability> on|off\` turns one on or off by writing pi.features.<key> to the HolyAgent config of the scope (the user's config.json for user, the project's .holyagent/config.json for project and local), only for a value that differs from what the config decides, and the Pi step then installs or removes its packages in the same run; a capability flag applies directly, without the screen, and is refused with --undo`,
       "--form headless|normal picks the form every capability is applied in; without it setup detects the machine (CI set, a claude.ai cloud session, or no DISPLAY or WAYLAND_DISPLAY on Linux means headless, else normal) and prints a `~ form:` line; the headless form does not offer the desktop capability; the normal form uses the official Cua Driver on PATH and does not install a Pi desktop package",
-      "the T3 Code part of setup (the Pi provider, device access, new threads in worktrees and the keys it always applies) has two choices, new threads in worktrees and agent device access, each on unless you turn it off; the Pi provider is always on while pi.enable is true; device access is offered only where Xcode's iOS simulator or an Android SDK is found",
+      "the T3 Code part of setup (the Pi provider, device access, new threads in worktrees and the keys it always applies) has two choices, new threads in worktrees and agent device access; the Pi provider is always on while pi.enable is true; public local setup offers simulator preparation even when prerequisites are missing, without selecting it for you",
       "in a terminal, when Pi is in use and the config loads with pi.enable on (or the T3 part has work: scope user, T3 Code installed), setup shows an interactive screen with a row for each capability and, with T3 work, the two T3 choices, a review of what will change and the keys it always applies, and applies on confirm; up/down or j/k move, Enter changes the focused option, Review choices opens the plan, and Esc or Ctrl-C cancels without writing; the installed public CLI loads the renderer from its own package",
       "in graphical Pi setup, open browser-use to enable or disable it and mark compatible detected browsers. If nothing was saved, only a compatible detected system default is selected. Apply saves the selection. Setup runs the pinned Browse CLI with the HolyAgent package runner after review and closing the screen. Pairing requires entering the one-time code in the selected browser profile. Dry-run and non-interactive setup do not run Browse",
-      "--worktrees on|off and --device-access on|off make a choice without the screen and apply directly, leaving the other choice on, and so does a capability flag; --no-tui keeps the screen out and applies both choices on; the line-based setup runs too, with one `~ t3 tui:` line saying why, when stdin or stdout is not a terminal, CI is set, TERM is dumb, or a flag above was given; if the selected public renderer fails, setup stops without applying defaults",
+      "--worktrees on|off and --device-access on|off make a choice without the screen and apply directly, leaving the other choice on, and so does a capability flag; --no-tui keeps the screen out and does not authorize simulator downloads on its own; the line-based setup runs too, with one `~ t3 tui:` line saying why, when stdin or stdout is not a terminal, CI is set, TERM is dumb, or a flag above was given; if the selected public renderer fails, setup stops without applying defaults",
     ],
     flags: {
       scope: "string",
@@ -402,23 +420,34 @@ const setupCommand = (target?: SetupTarget, usage = SETUP_USAGE): Command => {
         ) =>
           Effect.gen(function* () {
             const selectedTarget = selected?.target ?? target
-            const devicePreparation =
-              selected === undefined &&
+            const prepareDevices =
               surface === "public" &&
-              selectedTarget === "pi" &&
+              (selectedTarget === "pi" || (selectedTarget === undefined && t3Workflow)) &&
               resolved.scope === "user" &&
-              booleanFlag(args, "no-tui") &&
-              choices.deviceAccess === true &&
+              choices.deviceAccess !== false &&
               !booleanFlag(args, "undo")
-                ? terminalBrowseUnavailable(env, {
-                    terminal,
-                    form,
-                    dryRun: booleanFlag(args, "dry-run"),
-                    nonInteractive: booleanFlag(args, "non-interactive"),
-                  }) === undefined
+            const devicePreparation = !prepareDevices
+              ? undefined
+              : (selected?.dryRun ?? booleanFlag(args, "dry-run")) ||
+                  booleanFlag(args, "non-interactive") ||
+                  form.form !== "normal" ||
+                  localGraphicalHostUnavailable(env) !== undefined
+                ? "preview"
+                : choices.deviceAccess === true &&
+                    (selected !== undefined || flagged.deviceAccess === true)
                   ? "apply"
-                  : "preview"
-                : undefined
+                  : "inspect"
+            const searchPreparation =
+              resolved.scope === "user" &&
+              form.form === "normal" &&
+              !booleanFlag(args, "undo") &&
+              allowSearchToolPreparation(
+                env,
+                surface,
+                terminal,
+                selectedTarget === "claude",
+                booleanFlag(args, "non-interactive"),
+              )
             const report = yield* coreSetup.setup(coreContext(cwd, env), {
               scope: resolved.scope,
               ...(selectedTarget === undefined ? { t3Workflow } : { target: selectedTarget }),
@@ -433,9 +462,13 @@ const setupCommand = (target?: SetupTarget, usage = SETUP_USAGE): Command => {
               dryRun: selected?.dryRun ?? booleanFlag(args, "dry-run"),
               skipCtx7:
                 selected?.skipSharedPrerequisites === true || booleanFlag(args, "skip-ctx7"),
+              ...(searchPreparation ? { searchPreparation } : {}),
               ...(choices.worktrees === undefined ? {} : { worktrees: choices.worktrees }),
-              ...(choices.deviceAccess === undefined ? {} : { deviceAccess: choices.deviceAccess }),
-              ...(devicePreparation === undefined ? {} : { devicePreparation }),
+              ...(devicePreparation !== undefined
+                ? { deviceAccess: true, devicePreparation }
+                : choices.deviceAccess === undefined
+                  ? {}
+                  : { deviceAccess: choices.deviceAccess }),
               ...(openBrowse && browseUnavailable === undefined && selected === undefined
                 ? { desktopBrowseHandoff: true }
                 : {}),
@@ -471,6 +504,9 @@ const setupCommand = (target?: SetupTarget, usage = SETUP_USAGE): Command => {
           dryRun: booleanFlag(args, "dry-run"),
           terminal,
           t3Workflow: t3Workflow || target === "pi",
+          ...(surface === "public" && (target === "pi" || target === undefined)
+            ? { prepareDevices: true }
+            : {}),
           noTui: booleanFlag(args, "no-tui") || booleanFlag(args, "non-interactive"),
           choiceFlag:
             flagged.worktrees !== undefined ||
@@ -717,7 +753,7 @@ const publicPiSetup = (target?: "pi"): Command => {
         ? [
             "In a local graphical terminal, --no-tui --browser-use on opens Browse after Pi setup. Use --browse-browser <id> to choose. Without a saved choice, only a verified system default is considered. Setup waits briefly for you to install the extension, then starts pairing. Use --no-open-browse to skip this handoff and keep Browser Use enabled.",
             "The older --open-browse flag is optional. It can reopen the extension Options without replacing an existing pairing.",
-            "Local user setup with --no-tui --device-access on prepares T3 Device Simulator tools. It can use installed official Android tooling without stdin. Android SDK, emulator, and full Xcode readiness are reported separately. Missing licenses, first launch, or App Store actions are left to you. No installer runs in preview or strict unattended mode.",
+            "Select T3 Device Simulator in local setup, or use --no-tui --device-access on, to authorize preparation. Installed official Android tools can add missing packages without stdin. Existing SDKs, AVDs and hardware acceleration are verified separately; missing licenses or system changes are left to you. No installer runs without opt-in, in preview, or in strict unattended mode.",
           ]
         : []),
     ],

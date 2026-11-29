@@ -81,7 +81,7 @@ describe("official Codex desktop browser extension handoff", () => {
         { id: "chromium", executable: "/usr/bin/chromium", store: CODEX_CHROME_STORE },
         { id: "chrome", executable: chrome.executable, store: CODEX_CHROME_STORE },
       ],
-      detail: expect.stringContaining("workspace settings"),
+      detail: expect.stringContaining("not install the extension or confirm a connection"),
     })
     if (result.status !== "candidate") throw new Error("desktop with Chrome should be a candidate")
     const flow = result.steps.join("\n")
@@ -97,7 +97,7 @@ describe("official Codex desktop browser extension handoff", () => {
     expect(shell.calls.map(({ command }) => command)).toEqual(["/usr/bin/dpkg-query"])
   })
 
-  test("desktop presence remains visible when only an unsupported or profile-only browser is found", async () => {
+  test("desktop presence remains visible when only a non-Chromium browser or an unverified executable is found", async () => {
     const result = await detect(linuxDesktop(), [
       { id: "firefox", name: "Firefox", family: "gecko", executable: "/usr/bin/firefox" },
       { id: "chrome", name: "Google Chrome", family: "chromium" },
@@ -154,7 +154,9 @@ describe("official Codex desktop browser extension handoff", () => {
       status: "candidate",
       browsers: detected.slice(0, 4).map(({ id, name, executable }) => ({ id, name, executable })),
     })
-    expect(JSON.stringify(offer)).not.toMatch(/Firefox|Internet Explorer|unavailableBrowsers/)
+    expect(JSON.stringify(offer)).not.toMatch(
+      /Firefox|Internet Explorer|unavailableBrowsers|storeOnly|support depends/i,
+    )
     expect(shell.calls).toHaveLength(1)
     const browser = simulatedBrowser()
     for (const id of ["helium", "edge", "registered-aurora", "firefox", "iexplore"] as const) {
@@ -164,8 +166,13 @@ describe("official Codex desktop browser extension handoff", () => {
       expect(result.ok).toBe(id === "helium" || id === "edge" || id === "registered-aurora")
       if (result.ok) {
         expect(result.lines.join("\n")).toContain("pending")
+        expect(result.lines.join("\n")).toContain("Requested the official store")
+        expect(result.lines.join("\n")).toContain("Installation and connection are not verified")
         expect(result.lines.join("\n")).toContain(
           "Verify or switch to the intended browser profile",
+        )
+        expect(result.lines.join("\n")).not.toMatch(
+          /documented list|support is unverified|unsupported/i,
         )
       }
     }
@@ -245,6 +252,8 @@ describe("official Codex desktop browser extension handoff", () => {
         )
       const pending = await open("helium:Profile 2")
       expect(pending.lines.join("\n")).toContain("pending in Helium (Profile 2)")
+      expect(pending.lines.join("\n")).toContain("Installation and connection are not verified")
+      expect(pending.lines).toHaveLength(1)
       expect(browser.calls).toEqual([
         {
           command: executable,
@@ -383,6 +392,7 @@ describe("official Codex desktop browser extension handoff", () => {
           expect(text).toContain(`installation detected in ${name} (Profile 2)`)
           expect(text).toContain(`pending connection in ${name} (Profile 2)`)
           expect(text).not.toContain("Never report unrelated preferences")
+          expect(text).not.toMatch(/documented list|support is unverified|unsupported/i)
         }
 
         // If evidence is incomplete, a checked handoff may still offer consent; it does not

@@ -166,7 +166,9 @@ export const rowsOf = (offer: Offer, state?: State): ReadonlyArray<RowId> => {
   return [
     ...(selected === undefined ? [] : (["enablePi"] as const)),
     ...(offer.providers ?? []).map((provider): RowId => `provider:${provider}`),
-    ...(offer.t3 && offer.device !== undefined ? (["deviceAccess"] as const) : []),
+    ...(offer.t3 && (offer.device !== undefined || offer.deviceSetup === true)
+      ? (["deviceAccess"] as const)
+      : []),
     ...(offer.t3 && offer.worktrees ? (["worktrees"] as const) : []),
     ...offer.capabilities.map((capability): RowId => `${CAPABILITY_ROW}${capability.feature}`),
   ]
@@ -570,7 +572,9 @@ const hintOf = (row: RowId, offer: Offer): string => {
   if (providerOf(row, offer) !== undefined)
     return "Enable each provider you want HolyAgent to use. This does not choose a default model."
   if (row === "deviceAccess")
-    return `Lets agents use the iOS simulator or an Android emulator. Found: ${offer.device ?? "no device host"}.`
+    return offer.deviceSetup === true
+      ? `Prepare the simulator and verify readiness before enabling device access. ${offer.device === undefined ? "No installed SDK or Xcode was found." : `Found ${offer.device}, not yet verified.`} Select to allow missing permitted packages to be downloaded. Setup does not accept licenses or change system settings.`
+      : `Lets agents use the iOS simulator or an Android emulator. Found: ${offer.device ?? "no device host"}.`
   if (row === "worktrees")
     return "New T3 Code threads start in their own git worktree instead of the local checkout."
   const capability = capabilityOf(row, offer)
@@ -737,7 +741,7 @@ const settingsLines = (state: State, context: Context): ReadonlyArray<Line> => {
       const id = option.slice("extension:".length)
       const candidate = extensionBrowsers(offer).find((entry) => entry.id === id)
       const name = candidate?.name ?? ""
-      return `Install in ${name}${state.choices.codexBrowserHandoff === id ? " (selected)" : ""}`
+      return `Open store in ${name}${state.choices.codexBrowserHandoff === id ? " (selected)" : ""}`
     }
     if (option === "capability") return enabled ? "Disable browser-use" : "Enable browser-use"
     if (option.startsWith("browser:")) {

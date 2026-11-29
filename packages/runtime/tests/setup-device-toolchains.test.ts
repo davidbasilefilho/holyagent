@@ -8,6 +8,7 @@ import { Effect, Layer, Option } from "effect"
 
 import { FileSystem, nodeFileSystem } from "../../core/src/ports/filesystem.ts"
 import {
+  androidSdkLocation,
   deviceToolchains,
   type DeviceToolchainOptions,
 } from "../../core/src/setup/device-toolchains.ts"
@@ -20,6 +21,7 @@ const bad = (stderr = ""): ShellResult => ({ exitCode: 1, stdout: "", stderr })
 type Options = {
   readonly platform?: "linux" | "win32" | "darwin"
   readonly arch?: string
+  readonly pathAndroid?: string
   readonly respond?: (binary: string, args: ReadonlyArray<string>) => ShellResult | undefined
 }
 
@@ -137,7 +139,8 @@ const fixture = (options: Options = {}) => {
   const shell = Layer.succeed(
     Shell,
     Shell.of({
-      which: () => Effect.succeed(Option.none()),
+      which: (name) =>
+        Effect.succeed(Option.fromNullishOr(name === "android" ? options.pathAndroid : undefined)),
       run: (program, args, runOptions) =>
         Effect.sync(() => {
           calls.push({
@@ -295,6 +298,66 @@ test("Windows drives the verified SDK's batch launcher with literal, fixed argum
     cwd: local.home,
     env: { REPO_OS_OVERRIDE: undefined, JAVA_TOOL_OPTIONS: undefined },
   })
+})
+
+test("Windows invokes the known per-user Android CLI only on apply", async () => {
+  const local = fixture({
+    platform: "win32",
+    respond: (tool, args) => {
+      if (tool === local.cli && args.includes("install")) {
+        local.prepared()
+        return ok()
+      }
+    },
+  })
+  local.license()
+  local.write(local.cli)
+  expect((await local.run("preview")).lines.join(" ")).toContain(
+    "would request missing SDK packages platform-tools, emulator",
+  )
+  expect((await local.run("inspect")).ready).toBeUndefined()
+  expect(local.calls).toEqual([])
+  const result = await local.run("apply")
+  expect(result.ready).toContain("configured AVD")
+  expect(local.calls.slice(0, 2)).toEqual([
+    expect.objectContaining({ program: local.cli, args: ["--no-metrics", "-h"], stdin: "closed" }),
+    expect.objectContaining({
+      program: local.cli,
+      args: ["--no-metrics", `--sdk=${local.root}`, "sdk", "install", "platform-tools", "emulator"],
+      stdin: "closed",
+    }),
+  ])
+})
+
+test.each(["D:\\Project\\tools\\android.exe", "C:\\Users\\Test Person\\Tools\\android.exe"])(
+  "Windows does not use arbitrary executables from PATH as Android CLI (%s)",
+  async (pathAndroid) => {
+    const local = fixture({ platform: "win32", pathAndroid })
+    local.license()
+    local.write(pathAndroid)
+    const result = await local.run("apply")
+    expect(result.ready).toBeUndefined()
+    expect(result.lines.join(" ")).toContain("install Google's Android CLI")
+    expect(local.calls).toEqual([])
+  },
+)
+
+test("Windows keeps the explicit SDK location even if a different installed SDK is ready", async () => {
+  const local = fixture({ platform: "win32" })
+  local.license()
+  local.sdkmanager()
+  local.prepared()
+  const configured = "C:\\Users\\Test Person\\Broken SDK"
+  expect(
+    androidSdkLocation({ ANDROID_HOME: configured, ANDROID_SDK_ROOT: local.root }, "win32"),
+  ).toBe(configured)
+  const result = await local.run("apply", {
+    ANDROID_HOME: configured,
+    ANDROID_SDK_ROOT: local.root,
+  })
+  expect(result.ready).toBeUndefined()
+  expect(result.lines.join(" ")).toContain(`no existing SDK verified at ${configured}`)
+  expect(local.calls).toEqual([])
 })
 
 test("license and SDK permissions prevent starts; a Java prerequisite is actionable", async () => {
