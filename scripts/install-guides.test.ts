@@ -34,26 +34,37 @@ test("the installation router resolves the environment before questions and has 
   expect(choices).toContain("never bare `holyagent setup`")
 })
 
-test("the managed guide forbids questions and local setup, and uses the exported ZIP as evidence", async () => {
+test("the managed guide keeps filesystem, private registration, and native load evidence separate", async () => {
   const cloud = await read(guides.cloud)
   const exporter = section(
     await read("docs/agent-cli-output.md"),
     "Prepare a plugin for managed Codex Cloud",
   )
-  expect(cloud).toContain("Ask **zero questions**, even if native questions are available")
-  expect(cloud).toContain("Do not run local Codex, Pi or Claude setup")
-  expect(cloud).not.toMatch(/\bholyagent setup\b|\?/)
-  for (const stage of [
-    "Export",
-    "Workspace availability",
-    "Native selection and loading",
-    "Runtime support",
-  ])
-    expect(cloud).toContain(`**${stage}.**`)
-  expect(cloud).toContain("report native loading as unverified")
-  expect(cloud).toContain("Do not promise a per-task refresh")
-  expect(exporter).toContain("`skills/<name>/SKILL.md` entries in the exported ZIP")
-  expect(exporter).not.toMatch(/\b(?:two|three|both) (?:loaded |bundled )?skills\b/)
+  expect(cloud).toMatch(/Do not ask which harness\s+to use or run local Codex, Pi or Claude setup/)
+  expect(cloud).not.toMatch(/^\s*holyagent setup\b/m)
+
+  const snapshot = section(cloud, "Prepare the published environment")
+  expect(snapshot).toContain("**Install script**")
+  expect(snapshot).toContain("**Start skill**")
+  expect(snapshot).toContain("diskArchive: verified-identical")
+  expect(snapshot).toContain("it is not a native plugin check")
+
+  const privateCatalog = section(cloud, "Find the private plugin through the target account")
+  expect(privateCatalog).toContain("Plugins → Personal")
+  expect(privateCatalog).toContain("Admin console → Plugins → Add → Upload plugin")
+  expect(privateCatalog).toContain("does not prove that the Cloud launcher")
+
+  const native = section(cloud, "Verify native use in the published task")
+  expect(native).toContain("**without** adding it")
+  expect(native).toContain("Sources → Use plugins")
+  expect(native).toContain("Before manually opening any skill file")
+  expect(native).toContain("native skill inventory or load")
+  expect(native).toContain("report it as unverified")
+  expect(section(cloud, "Working in the HolyAgent repository")).toContain(
+    "Repository entries do not prove native loading",
+  )
+  expect(exporter).toContain("SHA-256 and expected")
+  expect(exporter).toContain("cloudActivation: unverified")
 })
 
 test("each outside route only previews its explicit setup target", async () => {

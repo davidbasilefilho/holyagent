@@ -1,8 +1,9 @@
 # Managed Codex Cloud
 
-Take this route when the host identifies the task as managed Codex Cloud. Do not run local Codex,
-Pi or Claude setup, edit project `AGENTS.md`, or modify workspace access to make a missing
-integration appear. Keep installation, native loading and runtime use as separate checks.
+Take this route when the host identifies the task as managed Codex Cloud. Do not ask which harness
+to use or run local Codex, Pi or Claude setup. Do not edit project `AGENTS.md` or modify workspace
+access to make a missing integration appear. Keep installation, native loading and runtime use as
+separate checks.
 
 ## Prepare the published environment
 
