@@ -1,0 +1,14 @@
+{
+  "id": "intent-0mx2b8tee-pd6f",
+  "slug": "make-the-selected-windows-setup-actions",
+  "objective": "Make the selected Windows setup actions complete or report their actual prerequisites",
+  "requirements": [
+    "Use the sanitized g13a6111 setup symptoms only. Preserve selected harnesses, saved preferences, local scope and network and consent boundaries. Do not access a real user device, existing accounts, credentials, or other projects.",
+    "Handle selected T3 Android tooling, rg and fd discovery/provisioning, and selected Browse/ChatGPT profile handoffs independently. Do not use UAC, accept licenses or permissions, verify a profile from another pairing, or claim a browser installation from a store open.",
+    "Use isolated Windows fixtures and representative integrated setup verification. PR to dev only, with no merge or publication, model changes or Cloud activation.",
+    "Status (2026-11-29): independent owners are implementing Android, search tools, and browser handoff in the same work branch with disjoint source responsibility. The upstream Browse 0.1.5 pair command cannot target a profile and may replace an existing pairing on redemption."
+  ],
+  "revision": 1,
+  "state": "Open",
+  "createdAt": "2026-11-29T20:47:26.678Z"
+}
