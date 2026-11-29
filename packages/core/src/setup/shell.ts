@@ -293,7 +293,13 @@ export class Shell extends Context.Service<
     readonly run: (
       command: string,
       args: ReadonlyArray<string>,
-      options: { readonly cwd: string; readonly env?: Env; readonly stdin?: "closed" },
+      options: {
+        readonly cwd: string
+        readonly env?: Env
+        /** Give this subprocess only the supplied environment, without adding Bun's bin. */
+        readonly replaceEnv?: true
+        readonly stdin?: "closed"
+      },
     ) => Effect.Effect<ShellResult>
   }
 >()("holyagent/Shell") {
@@ -310,7 +316,11 @@ export class Shell extends Context.Service<
       Shell.of({
         which: (command, options) => Effect.sync(() => findCommand(env, command, options)),
         run: (command, args, options) => {
-          const runEnv = definedEnv({ ...env, ...options.env, [bunBin.key]: bunBin.value })
+          const runEnv = definedEnv(
+            options.replaceEnv === true
+              ? (options.env ?? {})
+              : { ...env, ...options.env, [bunBin.key]: bunBin.value },
+          )
           const found =
             process.platform === "win32" ? which(command, { PATH: runEnv[bunBin.key] ?? "" }) : null
           const batch =
@@ -320,7 +330,11 @@ export class Shell extends Context.Service<
           return spawn(
             batch?.ok === true ? "cmd.exe" : command,
             batch?.ok === true ? batch.args : args,
-            { cwd: options.cwd, env: runEnv },
+            {
+              cwd: options.cwd,
+              env: runEnv,
+              ...(options.replaceEnv === true ? { singleProcess: true as const } : {}),
+            },
           ).pipe(
             Effect.map((result) => ({
               exitCode: result.code,

@@ -4,6 +4,7 @@ import { delimiter, dirname, join } from "node:path"
 
 import { Effect } from "effect"
 
+import { AndroidCliArtifact } from "../../core/src/setup/android-bootstrap.ts"
 import { deviceToolchainSupported } from "../../core/src/setup/device-toolchains.ts"
 import { StdinMissing } from "../src/cli/errors.ts"
 import { run } from "../src/cli/program.ts"
@@ -75,6 +76,7 @@ const cli = (
     publicEntry?: boolean
     /** Opt into the native Windows shell only for fixtures that actually apply the Pi setup. */
     runPiProbe?: boolean
+    androidArtifact?: Parameters<typeof AndroidCliArtifact.of>[0]
   } = {},
 ) =>
   Effect.runPromise(
@@ -95,6 +97,10 @@ const cli = (
         ...(options.setupTui === undefined ? {} : { setupTui: options.setupTui }),
       },
       options.publicEntry === true ? "public" : "host",
+    ).pipe((effect) =>
+      options.androidArtifact === undefined
+        ? effect
+        : Effect.provideService(effect, AndroidCliArtifact, options.androidArtifact),
     ),
   )
 
@@ -731,9 +737,26 @@ describe("setup with the interface", () => {
   })
 
   test.skipIf(!deviceToolchainSupported(process.platform, process.arch))(
-    "public local setup offers and reviews Device Simulator on a fresh host without downloading or pretending to enable it",
+    "public local setup previews a fresh Device Simulator host and never enables it from portable preparation alone",
     async () => {
       await machine({ sdk: false })
+      const windows = process.platform === "win32"
+      const localAppData = join(home, "AppData", "Local")
+      if (windows) {
+        await mkdir(localAppData, { recursive: true })
+        androidSdk = join(localAppData, "Android", "Sdk")
+      }
+      const sample = "synthetic pinned Windows Android CLI"
+      let downloads = 0
+      const androidArtifact = AndroidCliArtifact.of({
+        bytes: sample.length,
+        digest: Bun.CryptoHasher.hash("sha256", sample, "hex"),
+        fetch: () => {
+          downloads += 1
+          return Promise.resolve(new Response(sample))
+        },
+      })
+      const portable = join(localAppData, "HolyAgent", "AndroidCLI", "1.1.16919734", "android.exe")
       const pi = join(home, "pi")
       const config = await Effect.runPromise(defaultConfig)
       await Bun.write(
@@ -760,18 +783,41 @@ describe("setup with the interface", () => {
           `Android: no existing SDK verified at ${androidSdk}`,
         )
         expect(await Bun.file(t3File()).exists()).toBe(false)
+        expect(downloads).toBe(0)
+        if (windows) {
+          expect(review.harnesses?.flatMap(({ lines }) => lines).join("\n")).toContain(
+            "Google's pinned portable CLI (3.2 MB)",
+          )
+          expect(await Bun.file(portable).exists()).toBe(false)
+        }
         const applied = await input.apply(selected, new AbortController().signal)
-        expect(applied.lines.join("\n")).toContain(
-          `Android: no existing SDK verified at ${androidSdk}`,
-        )
+        if (windows) {
+          expect(downloads).toBe(1)
+          expect(await Bun.file(portable).text()).toBe(sample)
+          expect(applied.lines.join("\n")).toContain("SDK packages and licenses are still pending")
+          expect(applied.lines.join("\n")).toContain("Setup did not start the staged CLI")
+          expect(await Bun.file(join(androidSdk, "licenses", "android-sdk-license")).exists()).toBe(
+            false,
+          )
+        } else {
+          expect(downloads).toBe(0)
+          expect(applied.lines.join("\n")).toContain(
+            `Android: no existing SDK verified at ${androidSdk}`,
+          )
+        }
         return { _tag: "Applied", applied }
       })
       const result = await cli(["pi", "--form", "normal"], {
-        env: { DISPLAY: ":0", PI_CODING_AGENT_DIR: pi },
+        env: {
+          DISPLAY: ":0",
+          PI_CODING_AGENT_DIR: pi,
+          ...(windows ? { USERPROFILE: home, LOCALAPPDATA: localAppData, ANDROID_HOME: "" } : {}),
+        },
         terminal: TERMINAL,
         setupTui: shown.loader,
         publicEntry: true,
         runPiProbe: true,
+        androidArtifact,
       })
       expect(result.code).toBe(0)
       expect(seen?.offer.deviceSetup).toBe(true)

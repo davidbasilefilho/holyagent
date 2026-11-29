@@ -8,6 +8,9 @@ export const nodeFileSystem = {
   get chmod() {
     return promises.chmod
   },
+  get link() {
+    return promises.link
+  },
   get lstat() {
     return promises.lstat
   },

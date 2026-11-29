@@ -5,6 +5,8 @@ import { Effect, Option, Schema } from "effect"
 
 import { cmdExeArguments } from "../pi/bash/cmd.ts"
 import { fileSystem } from "../ports/filesystem.ts"
+import { stageWindowsAndroidCli } from "./android-bootstrap.ts"
+import { probeAndroidVideo } from "./android-video.ts"
 import { type Env, firstNonEmpty, homeDirectory } from "./environment.ts"
 import { localGraphicalHostUnavailable } from "./form.ts"
 import { reportSetupActivity } from "./progress.ts"
@@ -317,12 +319,32 @@ export const deviceToolchains = Effect.fn("deviceToolchains")(function* (
   // An explicit SDK location is authoritative even when it is invalid.
   const selected = androidSdkLocation(env, platform)
   const root = yield* verifiedPath(selected)
-  if (root === undefined || !(yield* isDirectory(root)))
+  if (root === undefined || !(yield* isDirectory(root))) {
+    const base = failure(
+      `Android: no existing SDK verified at ${selected}; use the Android Studio setup wizard (${STUDIO}) or install Google's SDK Command-line Tools (${SDK_TOOLS}) and set ANDROID_HOME to that SDK. Setup will not change the selected SDK or accept its licenses.`,
+    )
+    if (!windows || mode === "inspect" || !trusted(selected)) return resultWith([base])
+    const staged = yield* stageWindowsAndroidCli(env, { cwd, sdk: selected, mode })
+    if (staged.status === "unavailable") {
+      return resultWith([base, failure(`Android CLI: ${staged.reason}`)])
+    }
+    if (staged.status === "preview") {
+      return resultWith([
+        base,
+        hint(
+          "Android CLI: selected setup would download Google's pinned portable CLI (3.2 MB), verify it and stage it for this user without running it",
+        ),
+      ])
+    }
     return resultWith([
+      staged.status === "staged"
+        ? added(`Android CLI: downloaded and verified at ${staged.path}`)
+        : present(`Android CLI: verified portable tool at ${staged.path}`),
       failure(
-        `Android: no existing SDK verified at ${selected}; use the Android Studio setup wizard (${STUDIO}) or install Google's SDK Command-line Tools (${SDK_TOOLS}) and set ANDROID_HOME to that SDK. Setup will not change the selected SDK or accept its licenses.`,
+        `Android: SDK packages and licenses are still pending at ${selected}. Use the official Android SDK Manager to review licenses yourself, then rerun setup. Setup did not start the staged CLI, accept licenses, or change PATH.`,
       ),
     ])
+  }
   const executable = (name: string) => (windows ? `${name}.exe` : name)
   const adb = path.join(root, "platform-tools", executable("adb"))
   const emulator = path.join(root, "emulator", executable("emulator"))
@@ -376,6 +398,8 @@ export const deviceToolchains = Effect.fn("deviceToolchains")(function* (
       const localAndroid = windows
         ? path.join(home, "AppData", "AndroidCLI", "android.exe")
         : path.join(home, ".local", "bin", "android")
+      // The versioned HolyAgent download cache is deliberately not an execution source. The
+      // first-run handoff must not promote a staged binary to a trusted installed tool.
       const officialCli =
         (yield* absent(path.join(home, ".androidrc"))) &&
         (yield* program(localAndroid, path.dirname(localAndroid)))
@@ -562,6 +586,22 @@ export const deviceToolchains = Effect.fn("deviceToolchains")(function* (
     return resultWith([
       present(`Android: SDK tools at ${root}; no AVD or acceleration probe in preview`),
     ])
+  // T3's device hub requires the latest-layout avdmanager for its AVD discovery, even when
+  // an existing AVD can already be listed by the emulator.
+  const avdmanager = path.join(
+    root,
+    "cmdline-tools",
+    "latest",
+    "bin",
+    windows ? "avdmanager.bat" : "avdmanager",
+  )
+  if (!(yield* program(avdmanager, root)))
+    return resultWith([
+      present(`Android: Platform-Tools and Emulator verified at ${root}`),
+      failure(
+        `Android: T3 also needs Android SDK Command-line Tools (latest); no verified avdmanager at ${avdmanager}. Install Command-line Tools (latest) in Google's SDK Manager (${SDK_TOOLS}).`,
+      ),
+    ])
   const avds = yield* run(emulator, ["-list-avds"], androidEnv)
   if (Option.isNone(avds) || avds.value.exitCode !== 0)
     return resultWith([
@@ -618,6 +658,14 @@ export const deviceToolchains = Effect.fn("deviceToolchains")(function* (
         `Android: AVD configured, but hardware acceleration not verified; check ${windows ? "WHPX" : mac ? "Hypervisor.Framework" : "KVM and its permissions"} (${ACCELERATION})`,
       ),
     ])
-  const ready = `the Android SDK (${root}) with a configured AVD and hardware acceleration`
-  return resultWith([present(`device simulator: ${ready}`)], ready)
+  const video = yield* probeAndroidVideo(env, { cwd, platform })
+  if (!video.ready)
+    return resultWith([
+      present(
+        `Android: SDK at ${root}, configured AVD and hardware acceleration verified; live video prerequisites pending`,
+      ),
+      ...video.lines,
+    ])
+  const ready = `the Android SDK (${root}) with a configured AVD, hardware acceleration and libx264 in the setup process environment`
+  return resultWith([...video.lines, present(`device simulator: ${ready}`)], ready)
 })

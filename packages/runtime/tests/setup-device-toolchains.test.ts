@@ -51,6 +51,14 @@ const fixture = (options: Options = {}) => {
   const cli = windows
     ? path.join(home, "AppData", "AndroidCLI", "android.exe")
     : path.join(home, ".local", "bin", "android")
+  const ffmpeg = path.join(home, "tools", executable("ffmpeg"))
+  const avdmanager = path.join(
+    root,
+    "cmdline-tools",
+    "latest",
+    "bin",
+    windows ? "avdmanager.bat" : "avdmanager",
+  )
   const cmd = "C:\\Windows\\System32\\cmd.exe"
   const avds = path.join(home, ".android", "avd")
   const pixel = path.join(avds, "Pixel.avd")
@@ -83,6 +91,7 @@ const fixture = (options: Options = {}) => {
     return {
       isDirectory: () => file === null,
       isFile: () => file !== null,
+      isSymbolicLink: () => false,
       size: file?.length ?? 0,
     } as Stats
   }
@@ -95,6 +104,7 @@ const fixture = (options: Options = {}) => {
         status(file)
         return path.normalize(file)
       }) as typeof nodeFileSystem.realpathSync,
+      statSync: ((file: string) => status(file)) as typeof nodeFileSystem.statSync,
       stat: (async (file: string) => status(file)) as typeof nodeFileSystem.stat,
       lstat: (async (file: string) => status(file)) as typeof nodeFileSystem.lstat,
       realpath: (async (file: string) => {
@@ -118,6 +128,8 @@ const fixture = (options: Options = {}) => {
     }),
   )
   const prepared = () => {
+    write(ffmpeg)
+    write(avdmanager)
     write(adb)
     write(emulator)
     write(path.join(avds, "Pixel.ini"), `path=${pixel}\n`)
@@ -140,7 +152,15 @@ const fixture = (options: Options = {}) => {
     Shell,
     Shell.of({
       which: (name) =>
-        Effect.succeed(Option.fromNullishOr(name === "android" ? options.pathAndroid : undefined)),
+        Effect.succeed(
+          Option.fromNullishOr(
+            name === "android"
+              ? options.pathAndroid
+              : name === "ffmpeg" && files.has(ffmpeg)
+                ? ffmpeg
+                : undefined,
+          ),
+        ),
       run: (program, args, runOptions) =>
         Effect.sync(() => {
           calls.push({
@@ -158,7 +178,9 @@ const fixture = (options: Options = {}) => {
                 ? ok("accel:\n0\nusable\naccel\n")
                 : program === cli && args.includes("-h")
                   ? ok("Android CLI")
-                  : bad("unexpected command"))
+                  : program === ffmpeg && args.includes("-encoders")
+                    ? ok(" V....D libx264 libx264 H.264 / AVC")
+                    : bad("unexpected command"))
           )
         }),
     }),
@@ -180,6 +202,7 @@ const fixture = (options: Options = {}) => {
     root,
     adb,
     emulator,
+    avdmanager,
     tool,
     cli,
     cmd,
@@ -233,7 +256,7 @@ test("new Android CLI installs only missing packages without switching SDK or up
   local.write(local.adb)
   local.write(local.cli)
   const first = await local.run("apply")
-  expect(first.ready).toContain("configured AVD and hardware acceleration")
+  expect(first.ready).toContain("hardware acceleration and libx264")
   expect(first.lines.join(" ")).toContain("installed emulator")
   expect(local.calls[1]).toMatchObject({
     program: local.cli,
@@ -245,6 +268,7 @@ test("new Android CLI installs only missing packages without switching SDK or up
   const second = await local.run("apply")
   expect(second.ready).toBe(first.ready)
   expect(local.calls.filter(({ args }) => args.includes("install"))).toHaveLength(1)
+  expect(local.calls.filter(({ args }) => args.includes("-encoders"))).toHaveLength(2)
 })
 
 test("the public CLI adapter gives toolchain subprocesses EOF and preserves literal arguments", async () => {
@@ -341,6 +365,26 @@ test.each(["D:\\Project\\tools\\android.exe", "C:\\Users\\Test Person\\Tools\\an
     expect(local.calls).toEqual([])
   },
 )
+
+test("a staged Windows Android CLI is never promoted to an executable on a later setup", async () => {
+  const local = fixture({ platform: "win32" })
+  local.license()
+  local.write(
+    win32.join(
+      local.home,
+      "AppData",
+      "Local",
+      "HolyAgent",
+      "AndroidCLI",
+      "1.1.16919734",
+      "android.exe",
+    ),
+  )
+  const result = await local.run("apply")
+  expect(result.ready).toBeUndefined()
+  expect(result.lines.join("\n")).toContain("install Google's Android CLI")
+  expect(local.calls).toEqual([])
+})
 
 test("Windows keeps the explicit SDK location even if a different installed SDK is ready", async () => {
   const local = fixture({ platform: "win32" })
@@ -517,6 +561,37 @@ test.skipIf(!["linux", "win32"].includes(process.platform) || process.arch !== "
     }
   },
 )
+
+test("T3 does not treat installed platform tools and a legacy avdmanager as simulator readiness", async () => {
+  const local = fixture({ platform: "win32" })
+  local.prepared()
+  local.files.delete(local.avdmanager)
+  local.write(win32.join(local.root, "tools", "bin", "avdmanager.bat"))
+  const result = await local.run("inspect")
+  expect(result.ready).toBeUndefined()
+  expect(result.lines.join("\n")).toContain("T3 also needs Android SDK Command-line Tools (latest)")
+  expect(local.calls).toEqual([])
+})
+
+test("Android SDK and acceleration never imply video readiness without libx264", async () => {
+  const local = fixture({
+    platform: "win32",
+    respond: (_, args) =>
+      args.includes("-encoders") ? ok(" V....D libx264rgb H.264 RGB") : undefined,
+  })
+  local.prepared()
+  const result = await local.run("inspect")
+  expect(result.ready).toBeUndefined()
+  const text = result.lines.join("\n")
+  expect(text).toContain("configured AVD and hardware acceleration verified")
+  expect(text).toContain("FFmpeg did not report the libx264 video encoder")
+  expect(text).toContain("restart the T3 environment server")
+  expect(local.calls.map(({ args }) => args)).toEqual([
+    ["-list-avds"],
+    ["-accel-check"],
+    ["-hide_banner", "-encoders"],
+  ])
+})
 
 test("a named but incomplete AVD and a numeric acceleration failure are not ready", async () => {
   const local = fixture({

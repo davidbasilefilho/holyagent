@@ -753,7 +753,7 @@ const publicPiSetup = (target?: "pi"): Command => {
         ? [
             "In a local graphical terminal, --no-tui --browser-use on opens Browse after Pi setup. Use --browse-browser <id> to choose. Without a saved choice, only a verified system default is considered. Setup waits briefly for you to install the extension, then starts pairing. Use --no-open-browse to skip this handoff and keep Browser Use enabled.",
             "The older --open-browse flag is optional. It can reopen the extension Options without replacing an existing pairing.",
-            "Select T3 Device Simulator in local setup, or use --no-tui --device-access on, to authorize preparation. Installed official Android tools can add missing packages without stdin. Existing SDKs, AVDs and hardware acceleration are verified separately; missing licenses or system changes are left to you. No installer runs without opt-in, in preview, or in strict unattended mode.",
+            "Select T3 Device Simulator in local setup, or use --no-tui --device-access on, to authorize preparation. On fresh Windows x64, the explicit choice allows staging Google's verified portable Android CLI (3.2 MB) without running it. Installed official tools can add licensed SDK packages. SDK packages, AVD, acceleration and ffmpeg/libx264 are checked separately; licenses and system changes stay with you. No installer runs without opt-in, in preview, or in strict unattended mode.",
           ]
         : []),
     ],
