@@ -146,6 +146,7 @@ export const ROOT_SECTIONS: ReadonlyArray<string> = [
   ...ROOT_CORE_FILES,
   "recover-work.md",
   "user-messages.md",
+  "evidence-and-steering.md",
   "routing.md",
   "context.md",
   "workflows.md",

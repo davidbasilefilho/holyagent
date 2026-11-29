@@ -22875,6 +22875,14 @@ var init_errors9 = __esm(() => {
   init_errors8();
 });
 
+var evidence_and_steering_default = `## Evidence and steering
+
+- Distinguish questions from assertions and participants from organizers. A request to verify a comparison does not authorize a change. Investigate this turn and report evidence per option, including what you cannot verify and why. A status report or a promise to investigate is not the comparison. Keep the state unchanged for a question.
+- Keep the conditions and exceptions on an authorized change. Verify the criterion for each applicable item before changing it. If evidence is missing, keep that item's current state and explain the gap. Act only on the items whose evidence satisfies the condition.
+- Treat corrections as steering for the affected task and preserve its other requirements. When the user repeats a condition, review the original wording before proceeding. Treat \u201Cno\u201D as a stop in the affected scope. Continue authorized independent work. A reference to finished or unrelated work does not reopen it.
+`;
+var init_evidence_and_steering = () => {};
+
 var recover_work_default = `## Recover existing work
 
 Resolve reversible blockers before asking. Check accessible prior deliveries and the authoritative source when a summary is incomplete. Recover the original rather than remaking it. Verify it at the authorized destination before reporting success. If it is unavailable, preserve independent progress and say what is missing. Keep access, approval and sandbox boundaries.
@@ -22948,7 +22956,7 @@ var init_SKILL2 = () => {};
 
 var SKILL_default3 = `---
 name: holyagent-workflow
-description: Use when work has independent parts, shared files or a material risk that needs separate verification. Scope the work and judge the result against concrete evidence.
+description: Use when a request needs comparison, conditional action, correction, or work with independent parts, shared files or material risk. Preserve scope and judge results against concrete evidence.
 ---
 
 # HolyAgent workflow
@@ -22960,6 +22968,8 @@ For substantial work, give each specialist a complete Assignment with the outcom
 When a decision belongs to the user, use the host's native question tool if it is available. Use a synchronous question when the answer blocks the next action, or an asynchronous question when independent work can continue. If the required question tool is missing, report the limitation. Keep questions separate from approvals. Use the native wait tool when only specialist work remains. For V1 on the supported 0.172.0 runtime, pass \`timeout_ms: 1200000\` when the tool schema allows it. Treat an activity notification as progress, not a finished result.
 
 When new input changes a task, update only the affected scope. Steer through the host's supported control when it changes what the worker does. Stop work whose authorization was withdrawn. Preserve valid results and continue independent work while a decision is pending.
+
+When direction, scope, status or evidence changes, update the affected persisted Intent and Assignments through the available state controls. Record the transition and evidence without rewriting history or closing work whose gate is still open. If those controls are unavailable, say what remains unrecorded.
 
 Use the repository's gates. Verify each material claim at its real entry point when it matters. For a performance claim compare the accepted baseline and candidate under comparable conditions. Review trust-boundary changes independently and leave enforcement with the native host. A change with a regression, a missing required check or an unresolved review is not merge-ready. Recheck the exact head and applicable protections before any authorized merge. Report verified results and what remains blocked.
 `;
@@ -23013,6 +23023,7 @@ var CODEX_ASSET_VERSION, CODEX_MARKETPLACE = "holyagent-local", CODEX_PLUGIN, CO
 var init_assets = __esm(() => {
   init_package();
   init_route();
+  init_evidence_and_steering();
   init_recover_work();
   init_SKILL();
   init_SKILL2();
@@ -23026,9 +23037,17 @@ If you are a specialist, stay in your assigned scope, verify your result, and re
 If you are the root, handle straightforward work directly. For independent work or material risk, load the HolyAgent workflow skill before choosing whether to delegate or ask for independent review. Use only the native tools the host actually exposes. If delegation is unavailable, continue authorized direct work and leave required independent checks open.
 
 ${recover_work_default.trim()}
+
+${evidence_and_steering_default.trim()}
 `;
   codexSkillFiles = [
-    { path: "skills/holyagent-workflow/SKILL.md", content: SKILL_default3 },
+    {
+      path: "skills/holyagent-workflow/SKILL.md",
+      content: `${SKILL_default3.trimEnd()}
+
+${evidence_and_steering_default.trim()}
+`
+    },
     { path: "skills/hillclimb-iteration/SKILL.md", content: SKILL_default },
     { path: "skills/instruction-writing/SKILL.md", content: SKILL_default2 }
   ];

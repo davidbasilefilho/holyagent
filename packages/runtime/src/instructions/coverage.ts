@@ -1257,8 +1257,22 @@ const EXISTING_COVERAGE = {
   },
 } satisfies Readonly<Record<Exclude<Family, "gpt-6.2">, Readonly<Record<string, Coverage>>>>
 
-/** Requirement anchors for each family; GPT-6.2 overrides only wording it changed. */
+const EVIDENCE_AND_STEERING = {
+  "R-VERIFY-REQUEST": { section: "root/evidence-and-steering.md", phrase: "evidence per option" },
+  "R-CONDITIONAL-ACTION": {
+    section: "root/evidence-and-steering.md",
+    phrase: "before changing it",
+  },
+  "R-REQUEST-STEERING": {
+    section: "root/evidence-and-steering.md",
+    phrase: "original wording",
+  },
+} as const satisfies Record<string, Coverage>
+
+/** Requirement anchors for each family; GPT-6.2 reuses unchanged anchors from GPT-6. */
 export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<string, Coverage>>>> = {
-  ...EXISTING_COVERAGE,
-  "gpt-6.2": EXISTING_COVERAGE["gpt-6"],
+  "claude-5.5": { ...EXISTING_COVERAGE["claude-5.5"], ...EVIDENCE_AND_STEERING },
+  "gpt-6": { ...EXISTING_COVERAGE["gpt-6"], ...EVIDENCE_AND_STEERING },
+  "gpt-6.2": { ...EXISTING_COVERAGE["gpt-6"], ...EVIDENCE_AND_STEERING },
+  "kimi-k3.1": { ...EXISTING_COVERAGE["kimi-k3.1"], ...EVIDENCE_AND_STEERING },
 }
