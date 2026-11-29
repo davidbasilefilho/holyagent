@@ -13,6 +13,7 @@ import type { Report } from "../src/setup/report.ts"
 import { installedScope, type Scope, scopeNotices } from "../src/setup/scope.ts"
 import { setup } from "../src/setup/steps.ts"
 import { fakeShell, scratch, withoutSearchTools } from "./setup-fixture.ts"
+import { GIT_ENV } from "./vcs-fixtures.ts"
 
 let home: string
 let remove: () => Promise<void>
@@ -762,28 +763,63 @@ describe("the default scope is user unless the local settings enable the plugin"
   })
 
   test("a .claude committed as a submodule never infers local", async () => {
-    const target = await initRepo()
-    const identity = ["-c", "user.name=t", "-c", "user.email=t@example.com"]
-    const inner = join(home, "inner")
-    await mkdir(inner, { recursive: true })
-    await $`git init -q ${inner}`.quiet()
-    await write(join(inner, "settings.local.json"), enabled)
-    await $`git -C ${inner} add .`.quiet()
-    await $`git -C ${inner} ${identity} commit -q -m inner`.quiet()
-    await $`git -C ${repo()} -c protocol.file.allow=always submodule add -q ${inner} .claude`.quiet()
-    // The superproject has no entry for the file itself, only the gitlink.
-    expect(await $`git -C ${repo()} ls-files --cached -- .claude/settings.local.json`.text()).toBe(
-      "",
+    const top = await realpath(repo())
+    const inner = join(top, ".claude")
+    const file = join(inner, "settings.local.json")
+    await write(file, enabled)
+    // Use a real nested repository in place, without a submodule clone or transport process.
+    // Git must finish (or be killed and reaped) before afterEach can remove the scratch tree.
+    const setupDeadline = performance.now() + 12_000
+    const git = (cwd: string, ...args: string[]) => {
+      const timeout = Math.ceil(setupDeadline - performance.now())
+      if (timeout <= 0) throw new Error(`submodule fixture budget expired before git ${args[0]}`)
+      const result = Bun.spawnSync(
+        [
+          "git",
+          "-c",
+          "user.name=t",
+          "-c",
+          "user.email=t@example.com",
+          "-c",
+          "commit.gpgsign=false",
+          "-c",
+          `core.hooksPath=${join(home, "no-hooks")}`,
+          "-c",
+          "maintenance.auto=false",
+          ...args,
+        ],
+        { cwd, env: { ...process.env, ...GIT_ENV }, timeout, killSignal: "SIGKILL" },
+      )
+      if (!result.success)
+        throw new Error(
+          `submodule fixture git ${args.join(" ")} failed (${result.exitCode}): ${result.stderr.toString()}`,
+        )
+      return result.stdout.toString().trim()
+    }
+    git(top, "init", "-q")
+    git(inner, "init", "-q")
+    git(inner, "add", "--", "settings.local.json")
+    git(inner, "commit", "-qm", "inner")
+    const innerHead = git(inner, "rev-parse", "HEAD")
+    await writeFile(
+      join(top, ".gitmodules"),
+      '[submodule ".claude"]\n\tpath = .claude\n\turl = ./fixture-origin\n',
     )
+    git(top, "add", "--no-warn-embedded-repo", "--", ".gitmodules", ".claude")
+    git(top, "commit", "-qm", "outer")
+    expect(git(top, "ls-tree", "HEAD", "--", ".claude")).toBe(`160000 commit ${innerHead}\t.claude`)
+    expect(git(top, "ls-files", "--cached", "--", ".claude/settings.local.json")).toBe("")
+
     const result = await cli(["setup", "--skip-ctx7"], nested())
     expect(result.code).toBe(0)
     const lines = result.stdout.split("\n")
     expect(lines[0]).toBe(DEFAULT)
     expect(lines[1]).toBe(
-      `~ scope: ${target.local} enables HolyAgent but git tracks .claude itself, so it is not taken for your own uncommitted file; using user; --scope local targets it`,
+      `~ scope: ${file} enables HolyAgent but git tracks .claude itself, so it is not taken for your own uncommitted file; using user; --scope local targets it`,
     )
-    expect(await readJson(target.user)).toMatchObject({ includeGitInstructions: false })
-  })
+    expect(await readJson(userFile())).toMatchObject({ includeGitInstructions: false })
+    expect(await readJson(file)).toEqual(enabled)
+  }, 30_000)
 
   test("a .claude inside another git repository never infers local", async () => {
     const target = await initRepo()
