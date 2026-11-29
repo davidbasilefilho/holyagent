@@ -1,0 +1,16 @@
+{
+  "id": "intent-0mx1x4hft-q762",
+  "slug": "deliver-secure-automatic-npm-previews",
+  "objective": "Deliver secure automatic npm previews for a solo maintainer",
+  "requirements": [
+    "Supersedes the earlier manual-only proposal. Publish eligible previews automatically to pr and pr-<number> without per-PR clicks or second reviewer. CI approval is not independent review. This does not authorize main, latest or activation.",
+    "Require a same-repository current exact eligible head, current protected base, unchanged trusted control files and a successful official validation run and exact current attempt bound to event repository, PR and source/base tuple. Reject forks, unverifiable signals, stale refs and missing evidence.",
+    "Keep candidate CI without publication permission. Publish only from the protected trusted workflow using exact deterministic bounded Git blobs without checkout or execution of candidate code, with registry integrity and namespace restrictions.",
+    "Revalidate immediately before operations and after readback; preserve latest-open ordering, force-push, closure, draft, uniquely owned staging and no stale fallback. Never change dev or latest. Test race, integrity and isolation.",
+    "npm-preview environment currently exists for dev/main with no tags; preview Trusted Publisher and enable variable are absent. Preserve infrastructure as is. Default branch workflow, activation, and live OIDC checks are separately gated.",
+    "Status (2026-11-29): implementation in progress, owner root and scoped specialist; draft source branch fix/automatic-npm-previews based on bb635cc. No production path or registry write exercised."
+  ],
+  "revision": 1,
+  "state": "Open",
+  "createdAt": "2026-11-29T14:12:09.930Z"
+}
