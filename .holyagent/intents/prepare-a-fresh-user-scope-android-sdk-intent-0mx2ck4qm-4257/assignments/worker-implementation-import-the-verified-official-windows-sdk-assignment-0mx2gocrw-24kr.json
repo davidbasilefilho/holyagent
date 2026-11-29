@@ -1,0 +1,41 @@
+{
+  "id": "assignment-0mx2gocrw-24kr",
+  "intentId": "intent-0mx2ck4qm-4257",
+  "intentRevision": 1,
+  "roleTask": "Worker.implementation",
+  "slug": "import-the-verified-official-windows-sdk",
+  "objective": "Import the verified official Windows SDK Manager and resume actual package preparation after a human license handoff",
+  "state": "Ready",
+  "scope": [
+    "Same Intent and PR #194; replace the inert launcher, retain independent T3 video prerequisite checks and native AVD gate."
+  ],
+  "constraints": [
+    "Original ZIP chosen locally by the user after reviewing Google terms. No automatic consent, seeded production license, UAC, global PATH, launcher execution, personal host, payment or publication."
+  ],
+  "criteria": [
+    {
+      "text": "Verify and import the exact Google ZIP into default user scope without overwriting, running vendor tools or creating licenses on the import pass",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Offer a precise official human license command, then install only missing packages with closed stdin and verify them separately from AVD or video",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Exercise the real public entry on hosted Windows with a synthetic archive and license state; test the official SDK Manager at EOF without acceptance if runner prerequisites allow; retain an open gate for fresh real consent and resume",
+      "blocking": true,
+      "dimension": "tests"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "packages/core/src/setup/android-sdk-archive.ts",
+    "packages/core/src/setup/device-toolchains.ts"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "followUpOf": "assignment-0mx2clomk-jr4p",
+  "createdAt": "2026-11-29T23:19:29.708Z"
+}
