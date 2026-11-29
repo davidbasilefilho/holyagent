@@ -1,0 +1,42 @@
+{
+  "id": "assignment-0mx29f34c-lb1u",
+  "intentId": "intent-0mx29f25b-g9m8",
+  "intentRevision": 1,
+  "roleTask": "Worker.implementation",
+  "slug": "clarify-root-communication-and-verify",
+  "objective": "Clarify root communication and verify instructions through the supported entry points",
+  "state": "Ready",
+  "scope": [
+    "Root instruction sources, generated artifacts and synthetic communication acceptance coverage in HolyAgent only."
+  ],
+  "constraints": [
+    "Owner: root. Review requirements against dev baseline and the Codex startup and portable plugin distribution surfaces. Do not run a nested agent or use account configuration or credentials."
+  ],
+  "criteria": [
+    {
+      "text": "Preserve authorization and autonomy while making direct questions, scoped corrections, and verified versus unverified evidence unambiguous.",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Reproduce instruction delivery baseline versus candidate, retain #186 controls and exercise the real Cloud package export without implying managed activation.",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "Use synthetic cases only and do not change release, hosting or account controls.",
+      "blocking": true,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [
+    "https://github.com/davidbasilefilho/holyagent/pull/186"
+  ],
+  "ownershipPaths": [
+    "packages/runtime/src/instructions",
+    "packages/runtime/tests/instruction-behavior.test.ts"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-11-29T19:56:19.981Z"
+}
