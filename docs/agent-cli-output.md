@@ -31,6 +31,6 @@ holyagent-cli setup codex cloud --output ./holyagent-cloud.zip --dry-run
 holyagent-cli setup codex cloud --output ./holyagent-cloud.zip
 ```
 
-The dry run writes nothing. Both invocations return TOON with the export status, path, package version and next steps. The ZIP contains the portable plugin manifest and the `holyagent-workflow`, `hillclimb-iteration` and `instruction-writing` skills. It contains no local profiles, credentials, launchers or permission settings. [Plugin package format](https://developers.openai.com/plugins/build/plugins#plugin-structure)
+The dry run writes nothing. Both invocations return TOON with the export status, path, package version and next steps. The ZIP contains the portable plugin manifest and bundled skills. Use the `skills/<name>/SKILL.md` entries in the exported ZIP as the inventory for that package version. It contains no local profiles, credentials, launchers or permission settings. [Plugin package format](https://developers.openai.com/plugins/build/plugins#plugin-structure)
 
-The export reports `cloudActivation: unverified`. Use the [managed Cloud startup steps](../packages/integrations/codex/README.md#managed-codex-cloud) for authorized import, native selection at task launch and verification of the two loaded skills. Exporting locally and loading the plugin in a separate Codex CLI process cannot verify a managed session.
+The export reports `cloudActivation: unverified`. Follow the [managed Cloud startup steps](install/codex-cloud.md) for authorized import, native selection at task launch and verification of the exact skill inventory. Exporting locally and loading the plugin in a separate Codex CLI process cannot verify a managed session.

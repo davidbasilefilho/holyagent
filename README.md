@@ -10,6 +10,31 @@ Describe what you want. For coordinated work, the root records an Intent, gives 
 
 Install and open T3 Code, then follow the [T3 Code quickstart](docs/usage.md#install) to install the backend, run `holyagent setup` and open your first thread. See [migration](docs/usage.md#migrate-to-t3-code) if you used standalone Claude Code or Pi.
 
+For agent-led setup, copy this into your agent:
+
+```text
+Install HolyAgent by following INSTALL.md in this checkout, or https://github.com/davidbasilefilho/holyagent/blob/dev/INSTALL.md if you do not have the checkout. Detect the environment first and follow only the matching route. Report what you verified and what remains.
+```
+
+<details>
+<summary>Managed Codex Cloud</summary>
+
+**Quick start**
+
+1. Use a published Cloud environment. If HolyAgent isn't already available, export the skills ZIP with the internal CLI and have an authorized workspace admin import it where supported.
+2. In an eligible new managed task, select HolyAgent in **Sources → Use plugins**, if the picker is available.
+3. Verify the exact ZIP's skills in the task's native inventory. Export or import alone does not prove loading or runtime support.
+
+**Alternative / configurable setup**
+
+Reuse a published environment or create a private reusable one for the approved repositories. Choose the package channel intentionally, keep **Who can use** private unless you mean to share, and use domain-scoped **HTTP secrets** only for services that need authentication.
+
+For more autonomy in a suitably scoped environment, we recommend **Networks → Public internet access → Enable all public internet access** when policy permits. It broadens access to dependencies, docs and tools, with greater exposure to untrusted content, compromised packages and outbound leakage. Full access disables **Enable package manager domains** and **Additional allowed domains**. Keep full access off and use those narrower controls if you can bound the destinations. Save, publish or republish, then start a new task to verify access.
+
+These are operator choices, not questions for the agent. The [managed Codex Cloud guide](docs/install/codex-cloud.md#optional-agent-internet-access) covers scoped credentials, republishing and runtime checks. Agents take this route without asking questions.
+
+</details>
+
 ## Why HolyAgent?
 
 - **It fits the work you have.** From a one-line fix to a stacked multi-PR delivery, through bug hunts, codebase questions, reviews, refactors, UI work and solo or coursework repositories ([docs/usage.md](docs/usage.md#what-it-fits)).
