@@ -214,15 +214,17 @@ export const stageWindowsAndroidCli = Effect.fn("stageWindowsAndroidCli")(functi
   const artifact = Option.getOrElse(yield* Effect.serviceOption(AndroidCliArtifact), () => pinned)
   const plan = Effect.gen(function* () {
     const profile = firstNonEmpty(env.USERPROFILE)
-    if (profile === undefined || !localDosPath(profile))
+    if (
+      profile === undefined ||
+      !localDosPath(profile) ||
+      samePath(profile, win32.parse(normalize(profile)).root)
+    )
       return yield* failure(
         "no verified local Windows user profile for portable Android preparation",
       )
     const localInput = firstNonEmpty(env.LOCALAPPDATA) ?? win32.join(profile, "AppData", "Local")
     if (
       !localDosPath(localInput) ||
-      !within(profile, localInput) ||
-      samePath(localInput, profile) ||
       !samePath(options.sdk, win32.join(localInput, "Android", "Sdk")) ||
       firstNonEmpty(env.ANDROID_HOME, env.ANDROID_SDK_ROOT) !== undefined
     )
@@ -233,6 +235,8 @@ export const stageWindowsAndroidCli = Effect.fn("stageWindowsAndroidCli")(functi
     const local = yield* canonicalDirectory(fs, localInput)
     if (samePath(physicalProfile, local) || !within(physicalProfile, local))
       return yield* failure("LocalAppData resolves outside the current user's profile")
+    const packageDir = win32.join(local, "HolyAgent", "AndroidCLI", version)
+    const lexicalPackageDir = win32.join(localInput, "HolyAgent", "AndroidCLI", version)
     const excluded = toolPathExclusions(
       win32,
       options.cwd,
@@ -241,12 +245,11 @@ export const stageWindowsAndroidCli = Effect.fn("stageWindowsAndroidCli")(functi
     )
     if (
       excluded === undefined ||
-      excluded.some((path) => within(path, localInput) || within(path, local))
+      excluded.some((path) => within(path, lexicalPackageDir) || within(path, packageDir))
     )
       return yield* failure("the local user cache overlaps unverified checkout paths")
 
     const sdk = win32.join(local, "Android", "Sdk")
-    const packageDir = win32.join(local, "HolyAgent", "AndroidCLI", version)
     const path = win32.join(packageDir, "android.exe")
     const chain = [
       win32.join(local, "HolyAgent"),

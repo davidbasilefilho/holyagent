@@ -18296,20 +18296,21 @@ var stageWindowsAndroidCli = fn2("stageWindowsAndroidCli")(function* (env, optio
   const artifact = getOrElse(yield* serviceOption2(AndroidCliArtifact), () => pinned);
   const plan = gen2(function* () {
     const profile = firstNonEmpty2(env.USERPROFILE);
-    if (profile === undefined || !localDosPath(profile))
+    if (profile === undefined || !localDosPath(profile) || samePath2(profile, win326.parse(normalize(profile)).root))
       return yield* failure("no verified local Windows user profile for portable Android preparation");
     const localInput = firstNonEmpty2(env.LOCALAPPDATA) ?? win326.join(profile, "AppData", "Local");
-    if (!localDosPath(localInput) || !within2(profile, localInput) || samePath2(localInput, profile) || !samePath2(options.sdk, win326.join(localInput, "Android", "Sdk")) || firstNonEmpty2(env.ANDROID_HOME, env.ANDROID_SDK_ROOT) !== undefined)
+    if (!localDosPath(localInput) || !samePath2(options.sdk, win326.join(localInput, "Android", "Sdk")) || firstNonEmpty2(env.ANDROID_HOME, env.ANDROID_SDK_ROOT) !== undefined)
       return yield* failure("the selected SDK is not the default local user SDK; its location was kept");
     const physicalProfile = yield* canonicalDirectory(fs, profile);
     const local = yield* canonicalDirectory(fs, localInput);
     if (samePath2(physicalProfile, local) || !within2(physicalProfile, local))
       return yield* failure("LocalAppData resolves outside the current user's profile");
+    const packageDir = win326.join(local, "HolyAgent", "AndroidCLI", version2);
+    const lexicalPackageDir = win326.join(localInput, "HolyAgent", "AndroidCLI", version2);
     const excluded = toolPathExclusions(win326, options.cwd, { includeCheckout: true, home: profile }, fs);
-    if (excluded === undefined || excluded.some((path) => within2(path, localInput) || within2(path, local)))
+    if (excluded === undefined || excluded.some((path) => within2(path, lexicalPackageDir) || within2(path, packageDir)))
       return yield* failure("the local user cache overlaps unverified checkout paths");
     const sdk = win326.join(local, "Android", "Sdk");
-    const packageDir = win326.join(local, "HolyAgent", "AndroidCLI", version2);
     const path = win326.join(packageDir, "android.exe");
     const chain = [
       win326.join(local, "HolyAgent"),

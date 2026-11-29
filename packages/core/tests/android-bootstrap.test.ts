@@ -25,6 +25,7 @@ async function fixture(
       mode: "preview" | "apply",
       env?: Env,
       target?: string,
+      workingDirectory?: string,
     ) => ReturnType<typeof result>
     readonly toDisk: (path: string) => string
     readonly seen: ReadonlyArray<{ readonly url: string; readonly init: RequestInit }>
@@ -66,8 +67,13 @@ async function fixture(
       open: (path, flags, mode) => nodeFileSystem.open(toDisk(String(path)), flags, mode),
       rm: (path, options) => rm(toDisk(String(path)), options),
     })
-    const stage = (mode: "preview" | "apply", env: Env = {}, target = sdk) =>
-      result(mode, env, fs, target, (url, init) => {
+    const stage = (
+      mode: "preview" | "apply",
+      env: Env = {},
+      target = sdk,
+      workingDirectory = cwd,
+    ) =>
+      result(mode, env, fs, target, workingDirectory, (url, init) => {
         seen.push({ url, init })
         return reply(toDisk)
       })
@@ -89,12 +95,13 @@ const result = (
   env: Env,
   fs: typeof nodeFileSystem,
   target: string,
+  workingDirectory: string,
   fetch: Parameters<typeof AndroidCliArtifact.of>[0]["fetch"],
 ) =>
   Effect.runPromise(
     stageWindowsAndroidCli(
       { USERPROFILE: profile, LOCALAPPDATA: appData, ...env },
-      { cwd, sdk: target, mode },
+      { cwd: workingDirectory, sdk: target, mode },
     ).pipe(
       Effect.provideService(FileSystem, fs),
       Effect.provideService(AndroidCliArtifact, { bytes: payload.length, digest, fetch }),
@@ -126,6 +133,10 @@ test("a local DOS short profile alias resolves within the same physical director
     const env = { USERPROFILE: shortProfile, LOCALAPPDATA: shortLocal }
     const shortSdk = win32.join(shortLocal, "Android", "Sdk")
     expect(await stage("preview", env, shortSdk)).toEqual({ status: "preview", path: cached })
+    expect(await stage("preview", { USERPROFILE: shortProfile })).toEqual({
+      status: "preview",
+      path: cached,
+    })
     expect(seen).toHaveLength(0)
 
     redirect(win32.join(shortProfile, "AppData"))
@@ -135,6 +146,20 @@ test("a local DOS short profile alias resolves within the same physical director
     })
     expect(seen).toHaveLength(0)
     expect(await readdir(toDisk(appData))).toEqual([])
+  })
+})
+
+test("a checkout within LocalAppData cannot receive the staged executable", async () => {
+  await fixture(async ({ stage, seen, toDisk }) => {
+    const checkout = win32.join(appData, "HolyAgent")
+    await mkdir(toDisk(win32.join(checkout, ".git")), { recursive: true })
+    await writeFile(toDisk(win32.join(checkout, ".git", "HEAD")), "ref: refs/heads/dev")
+    expect(await stage("apply", {}, sdk, checkout)).toMatchObject({
+      status: "unavailable",
+      reason: expect.stringContaining("overlaps"),
+    })
+    expect(seen).toHaveLength(0)
+    expect(await readdir(toDisk(checkout))).toEqual([".git"])
   })
 })
 
