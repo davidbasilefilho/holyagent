@@ -1,0 +1,38 @@
+{
+  "id": "assignment-0mx1yn4wn-8yi6",
+  "intentId": "intent-0mx1xs853-cad7",
+  "intentRevision": 1,
+  "roleTask": "Reviewer.audit",
+  "slug": "recheck-protected-merge-readiness-for",
+  "objective": "Recheck protected merge readiness for exact Cloud preparation head",
+  "state": "Ready",
+  "scope": [
+    "PR #189 only. Separate packaged CLI and GitHub verification from plugin catalog and native activation."
+  ],
+  "constraints": [
+    "Owner: root tracks official checks and authority. Do not touch the maintainer device, request selection, publish the Cloud environment, or install a plugin. Protected merge needs separately confirmed authorization."
+  ],
+  "criteria": [
+    {
+      "text": "Confirm Windows and all other required checks on the exact reviewed SHA and recheck the current base and integration state.",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "Keep the native catalog inventory and controlled cold-start comparison as a distinct pending gate, and require authority for a protected merge.",
+      "blocking": true,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [
+    "https://github.com/davidbasilefilho/holyagent/pull/189",
+    "https://github.com/davidbasilefilho/holyagent/actions/runs/46274047830"
+  ],
+  "ownershipPaths": [],
+  "dependencies": [
+    "assignment-0mx1xs8x3-4hu1"
+  ],
+  "independentFrom": [],
+  "followUpOf": "assignment-0mx1xs8x3-4hu1",
+  "createdAt": "2026-11-29T14:54:39.768Z"
+}
