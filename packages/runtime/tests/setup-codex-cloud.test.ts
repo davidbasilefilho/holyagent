@@ -167,6 +167,10 @@ test("the ZIP is a deterministic portable plugin with bundled skills and no loca
     version: "0.4.0-dev.test",
   })
   for (const { path, content } of codexSkillFiles) expect(files.get(path)).toBe(content)
+  const workflow = files.get("skills/holyagent-workflow/SKILL.md")
+  expect(workflow).toContain("A mention, suggestion or capability question is not approval")
+  expect(workflow).toContain("Answer a direct status or explanation question in that turn")
+  expect(workflow).toContain("separate what was verified from what was not verified")
   expect(files.get("skills/instruction-writing/SKILL.md")).toContain(
     "Use `AGENTS.md` as the canonical file",
   )

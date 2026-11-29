@@ -119,11 +119,11 @@ const EXISTING_COVERAGE = {
       section: "root/stack-plan.md",
       phrase: "gets a review of that head before any push",
     },
-    "R-NAMED": { section: "root/user-messages.md", phrase: "names an action" },
+    "R-NAMED": { section: "root/user-messages.md", phrase: "Mention is not authorization" },
     "R-IDEAS": { section: "root/user-messages.md", phrase: "asks for ideas, options or a plan" },
     "R-FLAG": {
       section: "root/user-messages.md",
-      phrase: "in your acknowledgment of that message and continue as asked",
+      phrase: "Continue as requested if feasible and authorized",
     },
     "R-DECIDE": {
       section: "root/task-list.md",
@@ -632,12 +632,11 @@ const EXISTING_COVERAGE = {
     },
     "R-ACK": { section: "root/user-messages.md", phrase: "Acknowledge every user message" },
     "R-NUDGE": { section: "root/user-messages.md", phrase: "one short line at most" },
-    "R-NAMED": { section: "root/user-messages.md", phrase: "names an action" },
+    "R-NAMED": { section: "root/user-messages.md", phrase: "Mention is not authorization" },
     "R-IDEAS": { section: "root/user-messages.md", phrase: "asks for ideas, options or a plan" },
     "R-FLAG": {
       section: "root/user-messages.md",
-      phrase:
-        "put one sentence saying so in your acknowledgment of that message and continue as asked",
+      phrase: "Continue as requested if feasible and authorized",
     },
     "R-VCS": {
       section: "root/version-control.md",
@@ -1051,12 +1050,11 @@ const EXISTING_COVERAGE = {
     },
     "R-ACK": { section: "root/user-messages.md", phrase: "Acknowledge every user message" },
     "R-NUDGE": { section: "root/user-messages.md", phrase: "one short line at most" },
-    "R-NAMED": { section: "root/user-messages.md", phrase: "names an action" },
+    "R-NAMED": { section: "root/user-messages.md", phrase: "Mention is not authorization" },
     "R-IDEAS": { section: "root/user-messages.md", phrase: "asks for ideas, options or a plan" },
     "R-FLAG": {
       section: "root/user-messages.md",
-      phrase:
-        "put one sentence saying so in your acknowledgment of that message and continue as asked",
+      phrase: "Continue as requested if feasible and authorized",
     },
     "R-VCS": {
       section: "root/version-control.md",
@@ -1258,6 +1256,22 @@ const EXISTING_COVERAGE = {
 } satisfies Readonly<Record<Exclude<Family, "gpt-6.2">, Readonly<Record<string, Coverage>>>>
 
 const EVIDENCE_AND_STEERING = {
+  "R-INTERPRET-REQUEST": {
+    section: "root/evidence-and-steering.md",
+    phrase: "A mention, suggestion or capability question is not approval",
+  },
+  "R-DIRECT-EVIDENCE": {
+    section: "root/evidence-and-steering.md",
+    phrase: "separate what was verified from what was not verified",
+  },
+  "R-CORRECTION-TARGET": {
+    section: "root/evidence-and-steering.md",
+    phrase: "leave the disputed scope unchanged",
+  },
+  "R-BLOCKED-PREMISE": {
+    section: "root/evidence-and-steering.md",
+    phrase: "Do not silently substitute a different action",
+  },
   "R-VERIFY-REQUEST": { section: "root/evidence-and-steering.md", phrase: "evidence per option" },
   "R-CONDITIONAL-ACTION": {
     section: "root/evidence-and-steering.md",

@@ -19,7 +19,7 @@ These common questions fail the test, so act instead, each settled by the source
 - whether or how to merge (follow the authorization and readiness rules in Version control);
 - whether to delete branches (kept unless the user asks);
 - permission to push the reviewed branches and open their PRs (the stack plan);
-- permission for an action the user named (User messages);
+- permission already given for the requested action (User messages);
 - confirmation of a plan the user did not ask for;
 - whether to continue or to wait (do the next step).
 

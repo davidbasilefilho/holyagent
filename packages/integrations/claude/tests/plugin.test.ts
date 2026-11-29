@@ -428,11 +428,11 @@ describe("agents", () => {
     const content = agent("holyagent")?.content ?? ""
     for (const rule of [
       "Acknowledge every user message",
-      "names an action",
+      "Mention is not authorization",
       "use AskUserQuestion when available",
       "Never work around an unresolved denial through another tool, script, or link",
       "After an explicit user denial, stop that line of work",
-      "A brief acknowledgment is always allowed",
+      "A direct answer or corrected result counts",
       "update_plan",
     ])
       expect({ rule, count: content.split(rule).length - 1 }).toEqual({ rule, count: 1 })
@@ -667,7 +667,11 @@ describe("agents", () => {
 
   test("the session reminder states each rule once and none that the core root rules hold", () => {
     const reminder = read(CLAUDE, "session-reminder.md")
-    for (const rule of ["task-list tool if it is deferred", "mid-turn", "names an action"])
+    for (const rule of [
+      "task-list tool if it is deferred",
+      "mid-turn",
+      "Mention is not authorization",
+    ])
       expect({ rule, count: reminder.split(rule).length - 1 }).toEqual({ rule, count: 1 })
     for (const rule of [
       "AskUserQuestion",
@@ -1423,7 +1427,7 @@ describe("agents", () => {
         .filter(({ copies }) => copies > 0)
         .toSorted((a, b) => (a.file < b.file ? -1 : 1))
     // Each gap: the source file that owns the phrase and every generated file that may hold it.
-    // The root states its own mistaken-request rule in its own words under the same phrase.
+    // The root has its own mistaken-request rule, checked separately below.
     const gaps: ReadonlyArray<readonly [string, string, string, ReadonlyArray<string>]> = [
       [
         "G1",
@@ -1447,7 +1451,7 @@ describe("agents", () => {
         "G4",
         `${CLAUDE}/specialist/scope.md`,
         "seems mistaken or a better approach exists",
-        ["agents/holyagent.md", ...specialists],
+        specialists,
       ],
     ]
     for (const [gap, path, phrase, files] of gaps) {
@@ -1462,7 +1466,7 @@ describe("agents", () => {
   test("the root states its own mistaken-request and no-filler rules once, each mapped to a requirement", () => {
     const root = agent("holyagent")?.content ?? ""
     const once = (text: string, phrase: string) => text.split(phrase).length - 1
-    expect(once(root, "in your acknowledgment of that message and continue as asked")).toBe(1)
+    expect(once(root, "Continue as requested if feasible and authorized")).toBe(1)
     expect(once(root, "free of filler, redundant summaries and boilerplate")).toBe(1)
     const requirements = REQUIREMENTS
     expect(requirements).toContain("- R-FLAG:")
