@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test } from "bun:test"
-import { mkdir, readdir, realpath, symlink } from "node:fs/promises"
+import { link, mkdir, readdir, realpath, stat, symlink } from "node:fs/promises"
 import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 
@@ -98,7 +98,9 @@ test("only the agent exposes the Cloud exporter and typed help", async () => {
     expect(help.code).toBe(0)
     expect(toonOutput(help)).toMatchObject({
       commands: expect.arrayContaining([
-        expect.objectContaining({ usage: "setup codex cloud --output <path.zip> [--dry-run]" }),
+        expect.objectContaining({
+          usage: "setup codex cloud --output <path.zip> [--dry-run] [--reuse-identical]",
+        }),
       ]),
     })
     const publicHelp = await invoke(args, "public")
@@ -134,6 +136,7 @@ test("internal argument failures and dry-run use TOON without touching the profi
   expect(preview.code).toBe(0)
   expect(toonOutput(preview)).toMatchObject({
     status: "preview",
+    diskArchive: "absent",
     path: join(await realpath(fixture.directory), "preview.zip"),
     version: "0.4.0-dev.test",
     cloudActivation: "unverified",
@@ -207,12 +210,74 @@ test("invalid or occupied destinations and managed homes are preserved", async (
   expect(await Bun.file(join(fixture.directory, "missing", "next.zip")).exists()).toBe(false)
 })
 
+test("snapshot preparation can verify and reuse only the exact archive without rewriting", async () => {
+  const path = join(fixture.directory, "snapshot.zip")
+  const args = ["--output", path, "--reuse-identical"]
+  const exported = await exportWith(args)
+  expect(exported.code).toBe(0)
+  const bytes = Buffer.from(await Bun.file(path).arrayBuffer())
+  const before = await stat(path)
+  const receipt = {
+    path: join(await realpath(fixture.directory), "snapshot.zip"),
+    version: "0.4.0-dev.test",
+    cloudActivation: "unverified",
+    sha256: Bun.CryptoHasher.hash("sha256", bytes, "hex"),
+    skills: ["holyagent-workflow", "hillclimb-iteration", "instruction-writing"],
+  }
+  expect(toonOutput(exported)).toMatchObject({
+    ...receipt,
+    status: "exported",
+    diskArchive: "written",
+  })
+  const repeated = await exportWith(args)
+  expect(repeated.code).toBe(0)
+  expect(toonOutput(repeated)).toMatchObject({
+    ...receipt,
+    status: "reused",
+    diskArchive: "verified-identical",
+  })
+  const preview = await exportWith([...args, "--dry-run"])
+  expect(preview.code).toBe(0)
+  expect(toonOutput(preview)).toMatchObject({
+    ...receipt,
+    status: "preview",
+    diskArchive: "verified-identical",
+  })
+  expect((await stat(path)).mtimeMs).toBe(before.mtimeMs)
+
+  await Bun.write(path, Buffer.alloc(bytes.length, 0x61))
+  const wrong = await exportWith(args)
+  expect(wrong.code).toBe(4)
+  expect(toonOutput(wrong)).toMatchObject({
+    error: { message: expect.stringContaining("does not match") },
+  })
+  expect(Buffer.from(await Bun.file(path).arrayBuffer())).toEqual(Buffer.alloc(bytes.length, 0x61))
+  expect((await exportWith([...args, "--dry-run"])).code).toBe(4)
+  expect(await readdir(profile)).toEqual(["config.toml"])
+})
+
+test("reuse rejects directories and a hard-link alias", async () => {
+  const regular = join(fixture.directory, "exported.zip")
+  expect((await exportWith(["--output", regular])).code).toBe(0)
+  const alias = join(fixture.directory, "hard-link.zip")
+  await link(regular, alias)
+  const directory = join(fixture.directory, "directory.zip")
+  await mkdir(directory)
+  for (const path of [alias, directory]) {
+    const result = await exportWith(["--output", path, "--reuse-identical"])
+    expect(result.code).toBe(4)
+  }
+  expect((await stat(regular)).nlink).toBe(2)
+  expect(await readdir(directory)).toEqual([])
+})
+
 test.skipIf(process.platform === "win32")(
   "refuses a symlink destination and a parent alias to a profile",
   async () => {
     const existing = join(profile, "config.toml")
     await symlink(existing, join(fixture.directory, "symlink.zip"))
     expect((await exportWith(["--output", "symlink.zip"])).code).toBe(4)
+    expect((await exportWith(["--output", "symlink.zip", "--reuse-identical"])).code).toBe(4)
     expect(await Bun.file(existing).text()).toBe("# Unchanged\n")
     await symlink(profile, join(fixture.directory, "alias"), "dir")
     expect((await exportWith(["--output", "alias/export.zip"])).code).toBe(4)

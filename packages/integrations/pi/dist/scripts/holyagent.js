@@ -23671,7 +23671,8 @@ var init_setup2 = __esm(() => {
   });
 });
 
-import { lstat as lstat10, realpath as realpath8, stat as stat5, writeFile as writeFile8 } from "fs/promises";
+import { constants as constants7 } from "fs";
+import { lstat as lstat10, open as open7, realpath as realpath8, stat as stat5, writeFile as writeFile8 } from "fs/promises";
 import { basename as basename9, dirname as dirname14, extname, isAbsolute as isAbsolute14, join as join31, relative as relative7, resolve as resolve15, sep as sep8 } from "path";
 var failed3 = (message) => new SetupFailure({ message }), portableFiles = (version) => [
   {
@@ -23724,7 +23725,7 @@ var failed3 = (message) => new SetupFailure({ message }), portableFiles = (versi
 }, inside3 = (root, path) => {
   const rest = relative7(root, path);
   return rest !== ".." && !rest.startsWith(`..${sep8}`) && !isAbsolute14(rest);
-}, isOrdinaryZip = (path) => !/\p{Cc}/u.test(path) && !/[/\\]$/.test(path) && extname(path).toLowerCase() === ".zip" && (process.platform !== "win32" || !/^[/\\]{2}/.test(path) && !/^\w:(?![/\\])/.test(path) && !/[:<>|?*"]/.test(path.replace(/^[a-z]:/i, "")) && !/^(?:con|prn|aux|nul|com[1-9\u00B9\u00B2\u00B3]|lpt[1-9\u00B9\u00B2\u00B3])(?:\.|$)/iu.test(basename9(path))), existsAt = (path, failure) => tryPromise2({ try: () => lstat10(path).then(() => true), catch: (cause) => cause }).pipe(catch_2((cause) => hasCode(cause, "ENOENT") ? succeed6(false) : fail5(failed3(failure)))), canonicalHome, destination, exportCodexCloud;
+}, isOrdinaryZip = (path) => !/\p{Cc}/u.test(path) && !/[/\\]$/.test(path) && extname(path).toLowerCase() === ".zip" && (process.platform !== "win32" || !/^[/\\]{2}/.test(path) && !/^\w:(?![/\\])/.test(path) && !/[:<>|?*"]/.test(path.replace(/^[a-z]:/i, "")) && !/^(?:con|prn|aux|nul|com[1-9\u00B9\u00B2\u00B3]|lpt[1-9\u00B9\u00B2\u00B3])(?:\.|$)/iu.test(basename9(path))), existsAt = (path, failure) => tryPromise2({ try: () => lstat10(path).then(() => true), catch: (cause) => cause }).pipe(catch_2((cause) => hasCode(cause, "ENOENT") ? succeed6(false) : fail5(failed3(failure)))), canonicalHome, destination, verifyExisting, exportCodexCloud;
 var init_cloud = __esm(() => {
   init_dist();
   init_files();
@@ -23784,31 +23785,62 @@ var init_cloud = __esm(() => {
       if (inside3(canonical, target))
         return yield* failed3("Choose an output path outside Codex profile directories.");
     }
-    const exists = yield* existsAt(target, "The output path could not be inspected.");
-    if (exists)
-      return yield* failed3("The output path already exists. Choose a new .zip file.");
     return target;
   });
-  exportCodexCloud = fn2("exportCodexCloud")(function* (env, cwd, output, dryRun, version = CODEX_ASSET_VERSION) {
+  verifyExisting = fn2("verifyExistingCodexCloudArchive")(function* (path, expected) {
+    const conflict = failed3("The existing output is not a standalone regular archive or does not match the bundled ZIP. It was not changed.");
+    const inspect = (read) => tryPromise2({ try: read, catch: () => conflict });
+    const entry = yield* inspect(() => lstat10(path));
+    const sameFile = (opened) => opened.isFile() && opened.nlink === 1 && opened.size === expected.length && opened.dev === entry.dev && opened.ino === entry.ino && opened.mtimeMs === entry.mtimeMs && opened.ctimeMs === entry.ctimeMs;
+    if (!sameFile(entry))
+      return yield* conflict;
+    yield* acquireUseRelease2(inspect(() => open7(path, constants7.O_RDONLY | (constants7.O_NOFOLLOW ?? 0) | (constants7.O_NONBLOCK ?? 0))), (file) => gen2(function* () {
+      if (!sameFile(yield* inspect(() => file.stat())))
+        return yield* conflict;
+      const buffer = Buffer.alloc(expected.length + 1);
+      let read = 0;
+      while (read < buffer.length) {
+        const { bytesRead } = yield* inspect(() => file.read(buffer, read, buffer.length - read, read));
+        if (bytesRead === 0)
+          break;
+        read += bytesRead;
+      }
+      if (read !== expected.length || !expected.equals(buffer.subarray(0, read)))
+        return yield* conflict;
+      if (!sameFile(yield* inspect(() => lstat10(path))))
+        return yield* conflict;
+    }), (file) => ignore2(inspect(() => file.close())));
+  });
+  exportCodexCloud = fn2("exportCodexCloud")(function* (env, cwd, output, dryRun, version = CODEX_ASSET_VERSION, reuseIdentical = false) {
     const path = yield* destination(env, cwd, output);
     const files = portableFiles(version);
     const size = files.reduce((total, { content }) => total + Buffer.byteLength(content), 0);
     if (size > MAX_ARCHIVE_CONTENT)
       return yield* failed3("The bundled plugin exceeds the export limit.");
-    if (!dryRun)
+    const archive = zip2(files);
+    const exists = yield* existsAt(path, "The output path could not be inspected.");
+    if (exists) {
+      if (!reuseIdentical)
+        return yield* failed3("The output path already exists. Choose a new .zip file.");
+      yield* verifyExisting(path, archive);
+    } else if (!dryRun)
       yield* tryPromise2({
-        try: () => writeFile8(path, zip2(files), { flag: "wx", mode: 384 }),
+        try: () => writeFile8(path, archive, { flag: "wx", mode: 384 }),
         catch: (cause) => hasCode(cause, "EEXIST") ? failed3("The output path already exists. Choose a new .zip file.") : failed3(`Could not write the plugin ZIP at ${path}. If a partial file was created, choose a new output path.`)
       });
     return {
-      status: dryRun ? "preview" : "exported",
+      status: dryRun ? "preview" : exists ? "reused" : "exported",
+      diskArchive: exists ? "verified-identical" : dryRun ? "absent" : "written",
       path,
       version,
+      sha256: Bun.CryptoHasher.hash("sha256", archive, "hex"),
+      skills: codexSkillFiles.map(({ path: skillPath }) => skillPath.split("/")[1] ?? skillPath),
       cloudActivation: "unverified",
       nextSteps: [
-        "Workspace availability was not checked. An eligible workspace administrator can upload the ZIP in Admin console \u2192 Plugins \u2192 Add \u2192 Upload plugin, subject to the workspace's permissions.",
-        "If HolyAgent is available to your account and the Cloud task offers plugin selection, select it in Sources \u2192 Use plugins when starting a new task.",
-        "Check that the new task can see the HolyAgent skills. This export does not change a Cloud environment or a running task."
+        "Publishing an environment can preserve this ZIP and the installed CLI, not register a plugin. The Start skill is a service-readiness check.",
+        "Check the Personal and Installed tabs on the target account. Only use an exact private HolyAgent release. If absent, an eligible workspace administrator can import the ZIP in Admin console \u2192 Plugins \u2192 Add \u2192 Upload plugin where available.",
+        "An Installed workspace policy is not a loading receipt. In a fresh task on the published environment, check the native inventory for this version and source before opening any skill file. If missing and the launcher offers Sources \u2192 Use plugins, select HolyAgent and check a new task again.",
+        "If the target account or surface offers no eligible import, selection, or inventory, report what is blocked. A repository skill or archive proves neither workspace registration nor managed loading."
       ]
     };
   });
@@ -23821,7 +23853,7 @@ var init_version = __esm(() => {
   PackageIdentity = Struct({ name: Literal2("holyagent"), version: String6 });
 });
 
-var USAGE = "setup codex cloud --output <path.zip> [--dry-run]", CodexCloudExportFailure, CODEX_CLOUD_EXPORT;
+var USAGE = "setup codex cloud --output <path.zip> [--dry-run] [--reuse-identical]", CodexCloudExportFailure, CODEX_CLOUD_EXPORT;
 var init_codex_cloud = __esm(() => {
   init_dist();
   init_cloud();
@@ -23833,18 +23865,19 @@ var init_codex_cloud = __esm(() => {
     path: ["setup", "codex", "cloud"],
     usage: USAGE,
     summary: "Export a HolyAgent skills ZIP for managed Codex Cloud",
-    output: "One TOON document with export status, path, version, Cloud activation and next steps.",
+    output: "One TOON document with disk archive status, version, digest, skill inventory and next steps.",
     notes: [
-      "--output is a new local ZIP path. Relative paths use the selected project directory. The parent directory must exist. Existing paths are kept.",
-      "--dry-run plans the export without writing files. Neither mode connects to a workspace or changes a Codex profile."
+      "--output is a local ZIP path with an existing parent. Relative paths use the selected project directory. Existing paths are never replaced.",
+      "--reuse-identical accepts only a regular unaliased ZIP whose bytes match this installed version.",
+      "--dry-run never writes. With --reuse-identical it can verify a previously prepared ZIP. No mode registers or loads a plugin."
     ],
-    flags: { output: "string", "dry-run": "boolean" },
+    flags: { output: "string", "dry-run": "boolean", "reuse-identical": "boolean" },
     stateless: true,
     positionals: 0,
     run: ({ args, env, cwd, packageManifest }) => gen2(function* () {
       const output = yield* requiredFlag(args, "output", USAGE);
       const version = yield* cliVersion(packageManifest);
-      return yield* exportCodexCloud(env, cwd, output, booleanFlag(args, "dry-run"), version).pipe(mapError2(({ message }) => new CodexCloudExportFailure({ message })));
+      return yield* exportCodexCloud(env, cwd, output, booleanFlag(args, "dry-run"), version, booleanFlag(args, "reuse-identical")).pipe(mapError2(({ message }) => new CodexCloudExportFailure({ message })));
     })
   };
 });
@@ -25173,7 +25206,7 @@ var init_check2 = __esm(() => {
   init_check();
 });
 
-import { lstat as lstat11, mkdir as mkdir11, open as open7 } from "fs/promises";
+import { lstat as lstat11, mkdir as mkdir11, open as open8 } from "fs/promises";
 import { tmpdir as tmpdir5, userInfo } from "os";
 import { join as join33 } from "path";
 var SAFE_SESSION, isSessionId = (id) => id !== undefined && SAFE_SESSION.test(id) && !/^\.+$/.test(id), markers = () => join33(tmpdir5(), `holyagent-sessions-${(process.getuid?.() ?? userInfo().username).toString().replace(/[^\w.-]/g, "_")}`), markerOf = (sessionId) => join33(markers(), sessionId), ensureMarkers = () => {
@@ -25183,7 +25216,7 @@ var SAFE_SESSION, isSessionId = (id) => id !== undefined && SAFE_SESSION.test(id
     path: folder,
     cause: new Error("not a private directory owned by the current user")
   })));
-}, create4 = (sessionId) => ensureMarkers().pipe(andThen2(io(markerOf(sessionId), () => open7(markerOf(sessionId), "wx").then((file) => file.close()))), as2(true), catchIf2((error) => error.path === markerOf(sessionId) && hasCode(error.cause, "EEXIST"), () => succeed6(false))), markRulesDelivered = (sessionId) => create4(sessionId).pipe(asVoid2), claimRulesDelivery;
+}, create4 = (sessionId) => ensureMarkers().pipe(andThen2(io(markerOf(sessionId), () => open8(markerOf(sessionId), "wx").then((file) => file.close()))), as2(true), catchIf2((error) => error.path === markerOf(sessionId) && hasCode(error.cause, "EEXIST"), () => succeed6(false))), markRulesDelivered = (sessionId) => create4(sessionId).pipe(asVoid2), claimRulesDelivery;
 var init_delivery = __esm(() => {
   init_dist();
   init_errors5();
@@ -33068,7 +33101,7 @@ public static class HolyAgentProtocolAssociation {
   });
 });
 
-import { constants as constants7 } from "fs";
+import { constants as constants8 } from "fs";
 import { posix as posix7, win32 as win329 } from "path";
 var isChromiumBrowser = (browser) => browser.family === "chromium", BROWSERS, envOf = (env, name, windows) => env[name] ?? (windows ? Object.entries(env).find(([key]) => key.toLowerCase() === name.toLowerCase())?.[1] : undefined), localPath = (value, windows) => {
   if (Array.from(value).some((char) => (char.codePointAt(0) ?? 0) < 32))
@@ -33082,7 +33115,7 @@ var isChromiumBrowser = (browser) => browser.family === "chromium", BROWSERS, en
   if (!metadata.isFile() || executable && metadata.size === 0)
     return false;
   if (executable && !windows)
-    yield* try_2(() => fs.accessSync(path, constants7.X_OK));
+    yield* try_2(() => fs.accessSync(path, constants8.X_OK));
   return true;
 }).pipe(orElseSucceed2(() => false)), oneFile = (paths, windows) => findFirst2([...new Set(paths)], (path) => checkFile(path, true, windows)), profileRoot = (browser, env, platform) => {
   const windows = platform === "win32";
@@ -35331,7 +35364,7 @@ var init_schema2 = __esm(() => {
   init_schema();
 });
 
-import { constants as constants8 } from "fs";
+import { constants as constants9 } from "fs";
 import { posix as posix10, win32 as win3213 } from "path";
 var chromeStoreId = "hehggadaopoacecdllhhajmbjkdcmajg", edgeStoreId = "odlomjlbamekndcpllcnffbgeohgkmjh", CODEX_CHROME_STORE, CODEX_EDGE_STORE, desktopPlatforms, decodePlatform, windowsDesktop, windowsDrivePath, powershell = (env) => {
   const root = firstNonEmpty2(env["SystemRoot"], env["SYSTEMROOT"], env["WINDIR"]);
@@ -35455,7 +35488,7 @@ var init_codex_browser_handoff = __esm(() => {
     const entry = yield* tryPromise2(() => fs.lstat(path));
     if (!entry.isFile() || entry.size > maxBytes)
       return;
-    return yield* acquireUseRelease2(tryPromise2(() => fs.open(path, constants8.O_RDONLY | (constants8.O_NOFOLLOW ?? 0) | (constants8.O_NONBLOCK ?? 0))), (handle) => gen2(function* () {
+    return yield* acquireUseRelease2(tryPromise2(() => fs.open(path, constants9.O_RDONLY | (constants9.O_NOFOLLOW ?? 0) | (constants9.O_NONBLOCK ?? 0))), (handle) => gen2(function* () {
       const opened = yield* tryPromise2(() => handle.stat());
       if (!opened.isFile() || opened.dev !== entry.dev || opened.ino !== entry.ino || opened.size > maxBytes)
         return;
@@ -36988,8 +37021,8 @@ var init_public_maintenance = __esm(() => {
   ];
 });
 
-import { constants as constants9, fstatSync } from "fs";
-import { open as open8, stat as stat9 } from "fs/promises";
+import { constants as constants10, fstatSync } from "fs";
+import { open as open9, stat as stat9 } from "fs/promises";
 import { resolve as resolve16 } from "path";
 var renderRecord = (output) => output instanceof WithTrailer ? `${encodeRecord(output.fields)}
 ${plainText(output.label)}:
@@ -37073,7 +37106,7 @@ ${plainText(output.text)}
   if (!file.isFile() || (yield* aliasesStdin(file)))
     return yield* fail();
   return yield* acquireUseRelease2(tryPromise2({
-    try: () => open8(path, constants9.O_RDONLY | constants9.O_NONBLOCK),
+    try: () => open9(path, constants10.O_RDONLY | constants10.O_NONBLOCK),
     catch: fail
   }), (handle) => gen2(function* () {
     const opened = yield* tryPromise2({ try: () => handle.stat(), catch: fail });

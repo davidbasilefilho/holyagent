@@ -20213,8 +20213,8 @@ var loadConfig2 = (env, root) => gen2(function* () {
   const host = yield* agentHostOf(env);
   return yield* executionConfig({ cwd: root, env, host, authorize: () => true }, root).pipe(mapError2((error) => new Usage({ message: error.message, hint: "Check HolyAgent execution settings." })));
 });
-import { constants as constants9, fstatSync } from "fs";
-import { open as open8, stat as stat9 } from "fs/promises";
+import { constants as constants10, fstatSync } from "fs";
+import { open as open9, stat as stat9 } from "fs/promises";
 import { resolve as resolve16 } from "path";
 
 var PI_PROJECT_FLAG = "--project";
@@ -20633,7 +20633,8 @@ var adaptAgentInput = (path, argv) => {
   return reportInput(command, argv, help.usage);
 };
 
-import { lstat as lstat10, realpath as realpath8, stat as stat5, writeFile as writeFile8 } from "fs/promises";
+import { constants as constants7 } from "fs";
+import { lstat as lstat10, open as open7, realpath as realpath8, stat as stat5, writeFile as writeFile8 } from "fs/promises";
 import { basename as basename9, dirname as dirname14, extname, isAbsolute as isAbsolute14, join as join31, relative as relative7, resolve as resolve15, sep as sep8 } from "path";
 var evidence_and_steering_default = `## Evidence and steering
 
@@ -21544,31 +21545,62 @@ var destination = fn2("codexCloudArchiveDestination")(function* (env, cwd, outpu
     if (inside3(canonical, target))
       return yield* failed3("Choose an output path outside Codex profile directories.");
   }
-  const exists = yield* existsAt(target, "The output path could not be inspected.");
-  if (exists)
-    return yield* failed3("The output path already exists. Choose a new .zip file.");
   return target;
 });
-var exportCodexCloud = fn2("exportCodexCloud")(function* (env, cwd, output, dryRun, version = CODEX_ASSET_VERSION) {
+var verifyExisting = fn2("verifyExistingCodexCloudArchive")(function* (path, expected) {
+  const conflict = failed3("The existing output is not a standalone regular archive or does not match the bundled ZIP. It was not changed.");
+  const inspect = (read) => tryPromise2({ try: read, catch: () => conflict });
+  const entry = yield* inspect(() => lstat10(path));
+  const sameFile = (opened) => opened.isFile() && opened.nlink === 1 && opened.size === expected.length && opened.dev === entry.dev && opened.ino === entry.ino && opened.mtimeMs === entry.mtimeMs && opened.ctimeMs === entry.ctimeMs;
+  if (!sameFile(entry))
+    return yield* conflict;
+  yield* acquireUseRelease2(inspect(() => open7(path, constants7.O_RDONLY | (constants7.O_NOFOLLOW ?? 0) | (constants7.O_NONBLOCK ?? 0))), (file) => gen2(function* () {
+    if (!sameFile(yield* inspect(() => file.stat())))
+      return yield* conflict;
+    const buffer = Buffer.alloc(expected.length + 1);
+    let read = 0;
+    while (read < buffer.length) {
+      const { bytesRead } = yield* inspect(() => file.read(buffer, read, buffer.length - read, read));
+      if (bytesRead === 0)
+        break;
+      read += bytesRead;
+    }
+    if (read !== expected.length || !expected.equals(buffer.subarray(0, read)))
+      return yield* conflict;
+    if (!sameFile(yield* inspect(() => lstat10(path))))
+      return yield* conflict;
+  }), (file) => ignore2(inspect(() => file.close())));
+});
+var exportCodexCloud = fn2("exportCodexCloud")(function* (env, cwd, output, dryRun, version = CODEX_ASSET_VERSION, reuseIdentical = false) {
   const path = yield* destination(env, cwd, output);
   const files = portableFiles(version);
   const size = files.reduce((total, { content }) => total + Buffer.byteLength(content), 0);
   if (size > MAX_ARCHIVE_CONTENT)
     return yield* failed3("The bundled plugin exceeds the export limit.");
-  if (!dryRun)
+  const archive = zip2(files);
+  const exists = yield* existsAt(path, "The output path could not be inspected.");
+  if (exists) {
+    if (!reuseIdentical)
+      return yield* failed3("The output path already exists. Choose a new .zip file.");
+    yield* verifyExisting(path, archive);
+  } else if (!dryRun)
     yield* tryPromise2({
-      try: () => writeFile8(path, zip2(files), { flag: "wx", mode: 384 }),
+      try: () => writeFile8(path, archive, { flag: "wx", mode: 384 }),
       catch: (cause) => hasCode(cause, "EEXIST") ? failed3("The output path already exists. Choose a new .zip file.") : failed3(`Could not write the plugin ZIP at ${path}. If a partial file was created, choose a new output path.`)
     });
   return {
-    status: dryRun ? "preview" : "exported",
+    status: dryRun ? "preview" : exists ? "reused" : "exported",
+    diskArchive: exists ? "verified-identical" : dryRun ? "absent" : "written",
     path,
     version,
+    sha256: Bun.CryptoHasher.hash("sha256", archive, "hex"),
+    skills: codexSkillFiles.map(({ path: skillPath }) => skillPath.split("/")[1] ?? skillPath),
     cloudActivation: "unverified",
     nextSteps: [
-      "Workspace availability was not checked. An eligible workspace administrator can upload the ZIP in Admin console \u2192 Plugins \u2192 Add \u2192 Upload plugin, subject to the workspace's permissions.",
-      "If HolyAgent is available to your account and the Cloud task offers plugin selection, select it in Sources \u2192 Use plugins when starting a new task.",
-      "Check that the new task can see the HolyAgent skills. This export does not change a Cloud environment or a running task."
+      "Publishing an environment can preserve this ZIP and the installed CLI, not register a plugin. The Start skill is a service-readiness check.",
+      "Check the Personal and Installed tabs on the target account. Only use an exact private HolyAgent release. If absent, an eligible workspace administrator can import the ZIP in Admin console \u2192 Plugins \u2192 Add \u2192 Upload plugin where available.",
+      "An Installed workspace policy is not a loading receipt. In a fresh task on the published environment, check the native inventory for this version and source before opening any skill file. If missing and the launcher offers Sources \u2192 Use plugins, select HolyAgent and check a new task again.",
+      "If the target account or surface offers no eligible import, selection, or inventory, report what is blocked. A repository skill or archive proves neither workspace registration nor managed loading."
     ]
   };
 });
@@ -21576,7 +21608,7 @@ var exportCodexCloud = fn2("exportCodexCloud")(function* (env, cwd, output, dryR
 var PackageIdentity = Struct({ name: Literal2("holyagent"), version: String5 });
 var cliVersion = (manifest) => manifest === undefined ? succeed6(version) : tryPromise2(() => Bun.file(manifest).json()).pipe(flatMap2(decodeUnknownEffect2(PackageIdentity)), map4(({ version: version2 }) => Bun.semver.satisfies(version2, version2) ? version2 : version), orElseSucceed2(() => version));
 
-var USAGE = "setup codex cloud --output <path.zip> [--dry-run]";
+var USAGE = "setup codex cloud --output <path.zip> [--dry-run] [--reuse-identical]";
 
 class CodexCloudExportFailure extends TaggedError2("CodexCloudExportFailure") {
 }
@@ -21584,18 +21616,19 @@ var CODEX_CLOUD_EXPORT = {
   path: ["setup", "codex", "cloud"],
   usage: USAGE,
   summary: "Export a HolyAgent skills ZIP for managed Codex Cloud",
-  output: "One TOON document with export status, path, version, Cloud activation and next steps.",
+  output: "One TOON document with disk archive status, version, digest, skill inventory and next steps.",
   notes: [
-    "--output is a new local ZIP path. Relative paths use the selected project directory. The parent directory must exist. Existing paths are kept.",
-    "--dry-run plans the export without writing files. Neither mode connects to a workspace or changes a Codex profile."
+    "--output is a local ZIP path with an existing parent. Relative paths use the selected project directory. Existing paths are never replaced.",
+    "--reuse-identical accepts only a regular unaliased ZIP whose bytes match this installed version.",
+    "--dry-run never writes. With --reuse-identical it can verify a previously prepared ZIP. No mode registers or loads a plugin."
   ],
-  flags: { output: "string", "dry-run": "boolean" },
+  flags: { output: "string", "dry-run": "boolean", "reuse-identical": "boolean" },
   stateless: true,
   positionals: 0,
   run: ({ args, env, cwd, packageManifest }) => gen2(function* () {
     const output = yield* requiredFlag(args, "output", USAGE);
     const version = yield* cliVersion(packageManifest);
-    return yield* exportCodexCloud(env, cwd, output, booleanFlag(args, "dry-run"), version).pipe(mapError2(({ message }) => new CodexCloudExportFailure({ message })));
+    return yield* exportCodexCloud(env, cwd, output, booleanFlag(args, "dry-run"), version, booleanFlag(args, "reuse-identical")).pipe(mapError2(({ message }) => new CodexCloudExportFailure({ message })));
   })
 };
 var present3 = (record) => Object.fromEntries(Object.entries(record).filter(([, value]) => value !== undefined && !(Array.isArray(value) && value.length === 0)));
@@ -22773,7 +22806,7 @@ var setupNotice2 = (env, cwd) => {
     return lacking.length === 0 ? undefined : `holyagent: setup is incomplete (missing ${lacking.join(", ")}). Offer the user to run /holyagent:setup, which installs and configures; do not run it unasked.`;
   }));
 };
-import { lstat as lstat11, mkdir as mkdir11, open as open7 } from "fs/promises";
+import { lstat as lstat11, mkdir as mkdir11, open as open8 } from "fs/promises";
 import { tmpdir as tmpdir5, userInfo } from "os";
 import { join as join33 } from "path";
 var SAFE_SESSION = /^[\w.-]{1,80}$/;
@@ -22788,7 +22821,7 @@ var ensureMarkers = () => {
     cause: new Error("not a private directory owned by the current user")
   })));
 };
-var create4 = (sessionId) => ensureMarkers().pipe(andThen2(io(markerOf(sessionId), () => open7(markerOf(sessionId), "wx").then((file) => file.close()))), as2(true), catchIf2((error) => error.path === markerOf(sessionId) && hasCode(error.cause, "EEXIST"), () => succeed6(false)));
+var create4 = (sessionId) => ensureMarkers().pipe(andThen2(io(markerOf(sessionId), () => open8(markerOf(sessionId), "wx").then((file) => file.close()))), as2(true), catchIf2((error) => error.path === markerOf(sessionId) && hasCode(error.cause, "EEXIST"), () => succeed6(false)));
 var markRulesDelivered = (sessionId) => create4(sessionId).pipe(asVoid2);
 var claimRulesDelivery = create4;
 var SEPARATORS = new Set([";", "&", "|", `
@@ -30637,7 +30670,7 @@ import { realpath as realpath9, stat as stat8 } from "fs/promises";
 import { release as release3 } from "os";
 import { isAbsolute as isAbsolute15, win32 as win3212 } from "path";
 
-import { constants as constants7 } from "fs";
+import { constants as constants8 } from "fs";
 import { posix as posix7, win32 as win329 } from "path";
 
 import { Buffer as Buffer2 } from "buffer";
@@ -30840,7 +30873,7 @@ var checkFile = (path, executable, windows) => gen2(function* () {
   if (!metadata.isFile() || executable && metadata.size === 0)
     return false;
   if (executable && !windows)
-    yield* try_2(() => fs.accessSync(path, constants7.X_OK));
+    yield* try_2(() => fs.accessSync(path, constants8.X_OK));
   return true;
 }).pipe(orElseSucceed2(() => false));
 var oneFile = (paths, windows) => findFirst2([...new Set(paths)], (path) => checkFile(path, true, windows));
@@ -32954,7 +32987,7 @@ var runTerminalBrowse = fn2("runTerminalBrowse")(function* (env, cwd, packageRoo
   }).pipe(timeoutOption2((WAIT_SECONDS + 55) * 1000 + (expected.next === "extension" ? wait.timeoutMs ?? INSTALL_WAIT_MS : 0)), map4(getOrElse(() => failed5("handoff timed out; pairing was not confirmed"))), catchTag2("SetupFailure", ({ message }) => succeed6(failed5(message))));
   return report;
 });
-import { constants as constants8 } from "fs";
+import { constants as constants9 } from "fs";
 import { posix as posix10, win32 as win3213 } from "path";
 var chromeStoreId = "hehggadaopoacecdllhhajmbjkdcmajg";
 var edgeStoreId = "odlomjlbamekndcpllcnffbgeohgkmjh";
@@ -33071,7 +33104,7 @@ var readMetadata = fn2("readCodexBrowserMetadata")(function* (path, maxBytes) {
   const entry = yield* tryPromise2(() => fs.lstat(path));
   if (!entry.isFile() || entry.size > maxBytes)
     return;
-  return yield* acquireUseRelease2(tryPromise2(() => fs.open(path, constants8.O_RDONLY | (constants8.O_NOFOLLOW ?? 0) | (constants8.O_NONBLOCK ?? 0))), (handle) => gen2(function* () {
+  return yield* acquireUseRelease2(tryPromise2(() => fs.open(path, constants9.O_RDONLY | (constants9.O_NOFOLLOW ?? 0) | (constants9.O_NONBLOCK ?? 0))), (handle) => gen2(function* () {
     const opened = yield* tryPromise2(() => handle.stat());
     if (!opened.isFile() || opened.dev !== entry.dev || opened.ino !== entry.ino || opened.size > maxBytes)
       return;
@@ -34654,7 +34687,7 @@ var readAgentReport = (path) => gen2(function* () {
   if (!file.isFile() || (yield* aliasesStdin(file)))
     return yield* fail();
   return yield* acquireUseRelease2(tryPromise2({
-    try: () => open8(path, constants9.O_RDONLY | constants9.O_NONBLOCK),
+    try: () => open9(path, constants10.O_RDONLY | constants10.O_NONBLOCK),
     catch: fail
   }), (handle) => gen2(function* () {
     const opened = yield* tryPromise2({ try: () => handle.stat(), catch: fail });

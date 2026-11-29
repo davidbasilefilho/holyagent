@@ -177,6 +177,13 @@ test("the packed npm package installs distinct human and structured agent CLIs",
     expect(archiveBytes.includes("report evidence per option")).toBe(true)
     expect(archiveBytes.includes("update the affected persisted Intent and Assignments")).toBe(true)
     expect(archiveBytes.includes("without rewriting history")).toBe(true)
+    expect(toon(await agentCli(...cloud, ...cloudOutput, "--reuse-identical"))).toMatchObject({
+      status: "reused",
+      diskArchive: "verified-identical",
+      version,
+      sha256: Bun.CryptoHasher.hash("sha256", archiveBytes, "hex"),
+      cloudActivation: "unverified",
+    })
     expect(toon(await agentCli(...cloud, ...cloudOutput), 4)).toMatchObject({
       error: { tag: "CodexCloudExportFailure", code: 4 },
     })

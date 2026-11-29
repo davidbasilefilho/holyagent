@@ -1,4 +1,5 @@
-import { lstat, realpath, stat, writeFile } from "node:fs/promises"
+import { constants } from "node:fs"
+import { lstat, open, realpath, stat, writeFile } from "node:fs/promises"
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from "node:path"
 
 import { Effect } from "effect"
@@ -152,16 +153,60 @@ const destination = Effect.fn("codexCloudArchiveDestination")(function* (
     if (inside(canonical, target))
       return yield* failed("Choose an output path outside Codex profile directories.")
   }
-  const exists = yield* existsAt(target, "The output path could not be inspected.")
-  if (exists) return yield* failed("The output path already exists. Choose a new .zip file.")
   return target
+})
+
+const verifyExisting = Effect.fn("verifyExistingCodexCloudArchive")(function* (
+  path: string,
+  expected: Buffer,
+) {
+  const conflict = failed(
+    "The existing output is not a standalone regular archive or does not match the bundled ZIP. It was not changed.",
+  )
+  const inspect = <A>(read: () => Promise<A>) =>
+    Effect.tryPromise({ try: read, catch: () => conflict })
+  const entry = yield* inspect(() => lstat(path))
+  const sameFile = (opened: typeof entry) =>
+    opened.isFile() &&
+    opened.nlink === 1 &&
+    opened.size === expected.length &&
+    opened.dev === entry.dev &&
+    opened.ino === entry.ino &&
+    opened.mtimeMs === entry.mtimeMs &&
+    opened.ctimeMs === entry.ctimeMs
+  if (!sameFile(entry)) return yield* conflict
+  yield* Effect.acquireUseRelease(
+    inspect(() =>
+      open(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0)),
+    ),
+    (file) =>
+      Effect.gen(function* () {
+        if (!sameFile(yield* inspect(() => file.stat()))) return yield* conflict
+        const buffer = Buffer.alloc(expected.length + 1)
+        let read = 0
+        while (read < buffer.length) {
+          const { bytesRead } = yield* inspect(() =>
+            file.read(buffer, read, buffer.length - read, read),
+          )
+          if (bytesRead === 0) break
+          read += bytesRead
+        }
+        if (read !== expected.length || !expected.equals(buffer.subarray(0, read)))
+          return yield* conflict
+        if (!sameFile(yield* inspect(() => lstat(path)))) return yield* conflict
+      }),
+    (file) => Effect.ignore(inspect(() => file.close())),
+  )
 })
 
 /** A local export receipt, not a Cloud installation or activation receipt. */
 export interface CodexCloudExport {
-  readonly status: "preview" | "exported"
+  readonly status: "preview" | "exported" | "reused"
+  readonly diskArchive: "absent" | "written" | "verified-identical"
   readonly path: string
   readonly version: string
+  readonly sha256: string
+  readonly skills: ReadonlyArray<string>
   readonly cloudActivation: "unverified"
   readonly nextSteps: ReadonlyArray<string>
 }
@@ -173,15 +218,22 @@ export const exportCodexCloud = Effect.fn("exportCodexCloud")(function* (
   output: string,
   dryRun: boolean,
   version = CODEX_ASSET_VERSION,
+  reuseIdentical = false,
 ): Effect.fn.Return<CodexCloudExport, SetupFailure> {
   const path = yield* destination(env, cwd, output)
   const files = portableFiles(version)
   const size = files.reduce((total, { content }) => total + Buffer.byteLength(content), 0)
   if (size > MAX_ARCHIVE_CONTENT)
     return yield* failed("The bundled plugin exceeds the export limit.")
-  if (!dryRun)
+  const archive = zip(files)
+  const exists = yield* existsAt(path, "The output path could not be inspected.")
+  if (exists) {
+    if (!reuseIdentical)
+      return yield* failed("The output path already exists. Choose a new .zip file.")
+    yield* verifyExisting(path, archive)
+  } else if (!dryRun)
     yield* Effect.tryPromise({
-      try: () => writeFile(path, zip(files), { flag: "wx", mode: 0o600 }),
+      try: () => writeFile(path, archive, { flag: "wx", mode: 0o600 }),
       catch: (cause) =>
         hasCode(cause, "EEXIST")
           ? failed("The output path already exists. Choose a new .zip file.")
@@ -190,14 +242,18 @@ export const exportCodexCloud = Effect.fn("exportCodexCloud")(function* (
             ),
     })
   return {
-    status: dryRun ? "preview" : "exported",
+    status: dryRun ? "preview" : exists ? "reused" : "exported",
+    diskArchive: exists ? "verified-identical" : dryRun ? "absent" : "written",
     path,
     version,
+    sha256: Bun.CryptoHasher.hash("sha256", archive, "hex"),
+    skills: codexSkillFiles.map(({ path: skillPath }) => skillPath.split("/")[1] ?? skillPath),
     cloudActivation: "unverified",
     nextSteps: [
-      "Workspace availability was not checked. An eligible workspace administrator can upload the ZIP in Admin console → Plugins → Add → Upload plugin, subject to the workspace's permissions.",
-      "If HolyAgent is available to your account and the Cloud task offers plugin selection, select it in Sources → Use plugins when starting a new task.",
-      "Check that the new task can see the HolyAgent skills. This export does not change a Cloud environment or a running task.",
+      "Publishing an environment can preserve this ZIP and the installed CLI, not register a plugin. The Start skill is a service-readiness check.",
+      "Check the Personal and Installed tabs on the target account. Only use an exact private HolyAgent release. If absent, an eligible workspace administrator can import the ZIP in Admin console → Plugins → Add → Upload plugin where available.",
+      "An Installed workspace policy is not a loading receipt. In a fresh task on the published environment, check the native inventory for this version and source before opening any skill file. If missing and the launcher offers Sources → Use plugins, select HolyAgent and check a new task again.",
+      "If the target account or surface offers no eligible import, selection, or inventory, report what is blocked. A repository skill or archive proves neither workspace registration nor managed loading.",
     ],
   }
 })
