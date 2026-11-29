@@ -411,7 +411,7 @@ export const setup = Effect.fn("setup")(function* (env: Env, options: SetupOptio
             ]),
           ]),
     ...(usesStandaloneSearch(env, piUsed, surface)
-      ? [phase("Search-tool checks", searchToolLines(piOptions.cwd, setupToolLine))]
+      ? [phase("Search-tool checks", searchToolLines(env, piOptions.cwd, setupToolLine))]
       : []),
     ...(piOnly
       ? []

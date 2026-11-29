@@ -3,8 +3,10 @@ import { copyFile, mkdir, readdir, writeFile } from "node:fs/promises"
 import { delimiter, dirname, join } from "node:path"
 
 import { decode } from "@toon-format/toon"
+import { Effect } from "effect"
 
 import { version } from "../../../package.json" with { type: "json" }
+import { publicOutput } from "../src/cli/public-output.ts"
 import { summarizeResult } from "../src/setup/tui/result.ts"
 import { scratch } from "./setup-fixture.ts"
 
@@ -324,4 +326,83 @@ test("typical Pi and Codex outcomes keep configuration and next actions out of w
     lines: [start, "Check the failures in the full report before running setup again."],
   })
   expect(codex.some(({ title }) => title === "Warnings")).toBe(false)
+})
+
+test("post-screen Browse progress cannot run into the final setup result", async () => {
+  const activity = "OpenCode Browse: verifying the pinned CLI."
+  const outcome = "Setup finished.\n"
+  for (const targetIsTty of [false, true]) {
+    const present = publicOutput([], env, { stdin: true, stdout: true }, 110)
+    const notice = (text: string) => Effect.runPromise(present(text, "progress", targetIsTty))
+    const result = await Effect.runPromise(present(outcome, "stdout", targetIsTty))
+    expect(Bun.stripANSI((await notice(activity)) + result)).toBe(`${activity}\n${outcome}`)
+    expect(Bun.stripANSI(await notice(`${activity}\n`))).toBe(`${activity}\n`)
+    expect(await notice("")).toBe("")
+  }
+})
+
+test("combined setup shows one shared scope, names all harnesses, and keeps warnings visible", () => {
+  const summary = summarizeResult(
+    {
+      ok: true,
+      lines: [
+        "~ Setup harness: Pi",
+        "~ scope: user (default)",
+        "~ T3 settings: T3 Code has not saved its settings yet.",
+        "~ Setup harness: Claude Code",
+        "~ scope: user (default)",
+        "~ Setup harness: Codex",
+        "~ Startup: direct-only (native subagents disabled for this profile)",
+        "= Codex plugin: enabled at 0.4.0 in this local profile (verified)",
+        "+ Browser selection saved",
+        "= OpenCode Browse: verified CLI @opencode/browse@0.1.5 with bunx",
+        "~ OpenCode Browse: Helium, Default: connection not verified for this profile; add the extension.",
+        "~ OpenCode Browse: Edge, Profile 1: connection not verified for this profile; enable it.",
+        "~ ChatGPT browser extension: pending Add to browser in Helium.",
+      ],
+    },
+    false,
+  )
+  expect(summary).toContainEqual({
+    title: "Status",
+    lines: [
+      "Setup harness: Pi",
+      "scope: user (default)",
+      "Setup harness: Claude Code",
+      "Setup harness: Codex",
+      "Startup: direct-only (native subagents disabled for this profile)",
+      "Codex plugin: enabled at 0.4.0 in this local profile (verified)",
+      "OpenCode Browse: verified CLI @opencode/browse@0.1.5 with bunx",
+    ],
+  })
+  expect(summary).toContainEqual({ title: "Changes", lines: ["Browser selection saved"] })
+  expect(summary).toContainEqual({
+    title: "Warnings",
+    lines: [
+      "T3 settings",
+      "OpenCode Browse: Helium, Default: connection not verified for this profile; add the extension.",
+      "OpenCode Browse: Edge, Profile 1: connection not verified for this profile; enable it.",
+    ],
+  })
+  expect(summary).toContainEqual({
+    title: "Next steps",
+    lines: [
+      "ChatGPT browser extension: pending Add to browser in Helium.",
+      "Check the warnings in the full report.",
+    ],
+  })
+})
+
+test("failed browser handoffs name the affected profile and preserve the actionable failure", () => {
+  const browse = "OpenCode Browse: Helium, Default: pairing was not confirmed."
+  const chatgpt = "ChatGPT browser extension: Edge profile no longer available. Choose it again."
+  const runner = "OpenCode Browse: could not run @opencode/browse@0.1.5 with bunx (exit 1)"
+  const summary = summarizeResult(
+    {
+      ok: false,
+      lines: [`! ${browse}`, `! ${chatgpt}`, `! ${runner}: opaque subprocess stderr fixture`],
+    },
+    false,
+  )
+  expect(summary).toContainEqual({ title: "Failures", lines: [browse, chatgpt, runner] })
 })

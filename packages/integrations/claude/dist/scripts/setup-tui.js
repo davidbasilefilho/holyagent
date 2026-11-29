@@ -3352,13 +3352,22 @@ import { RGBA } from "@opentui/core";
 import { useKeyboard, useTerminalDimensions } from "@opentui/solid";
 import { createMemo, createSignal, For, onCleanup, Show } from "solid-js";
 
+var browserSubject = (detail, mark) => {
+  if (mark !== "~ " && mark !== "! " || !/^(?:OpenCode Browse|ChatGPT browser extension): /i.test(detail))
+    return;
+  if (detail.startsWith("OpenCode Browse: could not run "))
+    return /^OpenCode Browse: could not run [^\r\n]*? \(exit -?\d+\)/.exec(detail)?.[0];
+  return detail;
+};
 var subjects = (lines, mark) => {
   const counts = new Map;
   for (const line of lines) {
     if (!line.startsWith(mark))
       continue;
-    const [label = ""] = line.slice(mark.length).split(": ", 1);
-    const [subject = ""] = label.split(/ (?:\/|[a-z]:[\\/]|\\\\)/i, 1);
+    const detail = line.slice(mark.length);
+    const [label = ""] = detail.split(": ", 1);
+    const [short = ""] = label.split(/ (?:\/|[a-z]:[\\/]|\\\\)/i, 1);
+    const subject = browserSubject(detail, mark) ?? short;
     if (subject === "")
       continue;
     counts.set(subject, (counts.get(subject) ?? 0) + 1);
@@ -3371,14 +3380,14 @@ var resultHeadline = (ok, dryRun) => {
   return ok ? "Setup finished." : "Setup finished with failures.";
 };
 var setupNotice = (line) => {
-  if (/^= (?:pi package|Pi model providers|Codex plugin): /i.test(line))
+  if (/^= (?:pi package(?: source)?|pi setup build|pi installed build|Pi model providers|Codex plugin|ChatGPT browser extension|OpenCode Browse): /i.test(line))
     return "status";
   if (!line.startsWith("~ "))
     return;
   const detail = line.slice(2);
   if (/^(?:scope|form|setup harness|Codex home|Startup): /i.test(detail))
     return "status";
-  if (/^(?:Start Codex with this CODEX_HOME\b|If you meant native Codex\b|Restart (?:T3 Code|Pi|Codex)\b|OpenCode Browse: close this screen to )/i.test(detail))
+  if (/^(?:Start Codex with this CODEX_HOME\b|If you meant native Codex\b|Restart (?:T3 Code|Pi|Codex)\b|OpenCode Browse: close this screen to |ChatGPT browser extension: pending\b)/i.test(detail))
     return "next";
   return "warning";
 };
@@ -3388,7 +3397,7 @@ var summarizeResult = (result, dryRun) => {
     ...subjects(result.lines.filter((line) => /: (?:removed|would remove|turned off|would turn off)\b/.test(line)), "- ")
   ];
   const linesOf = (kind) => result.lines.filter((line) => setupNotice(line) === kind);
-  const status = linesOf("status").map((line) => line.slice(2));
+  const status = [...new Set(linesOf("status").map((line) => line.slice(2)))];
   const failures = subjects(result.lines, "! ");
   const warnings = subjects(linesOf("warning"), "~ ");
   const next = linesOf("next").map((line) => line.slice(2));
@@ -4268,6 +4277,7 @@ var finished = (state, applied) => ({
   applied
 });
 var KEY_GAP = "   ";
+var BROWSER_USE_ACTION = "Configure >";
 var segment = (text, tone) => tone === undefined ? { text } : { text, tone };
 var title = (look) => [segment(`HolyAgent  ${glyphs(look).dot}  setup`, "heading")];
 var keyLines = (items, width) => wrapItems(items, width, KEY_GAP).map((text) => [segment(text, "option")]);
@@ -4284,7 +4294,7 @@ var blank = [];
 var hintLines = (text, width) => wrap(text, width).map((part) => [segment(part, "hint")]);
 var hintOf = (row, offer) => {
   if (row === BROWSER_USE)
-    return "Open browser-use settings.";
+    return "Choose browsers and manage browser-use in its own menu.";
   if (row === "enablePi")
     return "Include Pi and T3 Code in the combined review.";
   if (row === "enableCodex")
@@ -4292,7 +4302,7 @@ var hintOf = (row, offer) => {
   if (row === "codexInAppBrowser")
     return "See where to use the built-in desktop browser without changing any settings.";
   if (row === "codexBrowserExtension")
-    return "Choose whether to open the official guide for your existing browser profile.";
+    return "Choose a browser and profile for the official extension store.";
   if (row === "enableClaude")
     return "Include the existing Claude Code plugin in the combined review.";
   if (providerOf(row, offer) !== undefined)
@@ -4311,7 +4321,7 @@ var checkbox = (row, choices, offer) => {
   if (row === "codexInAppBrowser")
     return { box: "", word: "Built-in" };
   if (row === "codexBrowserExtension")
-    return choices.codexBrowserHandoff === undefined ? { box: "[ ]", word: "Skip" } : { box: "[x]", word: "Open guide" };
+    return choices.codexBrowserHandoff === undefined ? { box: "[ ]", word: "Skip" } : { box: "[x]", word: "Open store" };
   const provider = providerOf(row, offer);
   if (provider !== undefined) {
     if (!choices.piProviders?.providers.includes(provider))
@@ -4326,12 +4336,12 @@ var chooseLines = (state, context) => {
   const g = glyphs(look);
   const values = rows.map((row) => {
     if (row === BROWSER_USE)
-      return "";
+      return BROWSER_USE_ACTION;
     const { box, word } = checkbox(row, state.choices, offer);
     return `${box} ${word}`;
   });
   const labels = rows.map((row) => labelOf(row, offer));
-  const valueWidth = cells("[ ] disabled");
+  const valueWidth = Math.max(cells("[ ] disabled"), cells(BROWSER_USE_ACTION));
   const labelWidth = Math.min(Math.max(0, ...labels.map(cells)), Math.max(4, width - 2 - 2 - valueWidth));
   const rowLine = (row, index) => {
     const focused = index === state.focus;
@@ -4339,7 +4349,7 @@ var chooseLines = (state, context) => {
     const value = values[index] ?? "";
     const line = focused ? [segment(`${g.focus} ${label}  ${value}`, "focus")] : [
       segment(`  ${label}  `, "argument"),
-      segment(value, value.startsWith("[ ]") ? "disabled" : "enabled")
+      segment(value, row === BROWSER_USE ? "option" : value.startsWith("[ ]") ? "disabled" : "enabled")
     ];
     return line.map((part) => ({ ...part, click: { row } }));
   };
@@ -4450,7 +4460,7 @@ var settingsLines = (state, context) => {
       ...options.slice(-1).flatMap(optionLines)
     ] : options.flatMap(optionLines)
   ];
-  const hint = nativeBrowser ? hintLines("Use @Browser in the ChatGPT desktop app. The built-in browser has its own profile, and setup does not change its permissions.", width) : browserExtension ? hintLines("After review and Apply, setup opens OpenAI\u2019s guide in the chosen browser. Confirm availability and any connection in ChatGPT desktop. This does not install the extension, connect a profile or grant access.", width) : [];
+  const hint = nativeBrowser ? hintLines("Use @Browser in the ChatGPT desktop app. The built-in browser has its own profile, and setup does not change its permissions.", width) : browserExtension ? hintLines("After Apply and close, setup checks the selected local profile and opens the official store if needed. Verify the profile before adding. Review permissions there and confirm Manage in ChatGPT desktop.", width) : [];
   const room = Math.max(0, context.height - controls.length - 2);
   return [...controls, ...room === 0 ? [] : [blank, ...hint.slice(0, room)]];
 };

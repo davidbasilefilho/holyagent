@@ -18,7 +18,7 @@ import {
   readJsonObjectSnapshot,
   writeJsonObjectIfUnchanged,
 } from "./json-file.ts"
-import { isBunxPackageRoot, isNpmExecPackageRoot } from "./package-runner.ts"
+import { bunxReleaseChannel, isBunxPackageRoot, isNpmExecPackageRoot } from "./package-runner.ts"
 import {
   type CapabilityChoices,
   isHolyagentSource,
@@ -154,12 +154,13 @@ const registration = Effect.fn("planPiPackageRegistration")(function* (
   replace: boolean,
 ) {
   const { root, physical, version } = yield* installedPackage(path)
-  const cached = [root, physical].some(
-    (path) => isBunxPackageRoot(path) || isNpmExecPackageRoot(path),
-  )
+  const roots = [root, physical]
+  const cached = roots.some((path) => isBunxPackageRoot(path) || isNpmExecPackageRoot(path))
+  const channel = bunxReleaseChannel(env, roots)
   const target: RegistrationSource = cached
-    ? { source: `npm:holyagent@${version}` }
+    ? { source: `npm:holyagent@${channel ?? version}` }
     : { source: root, physical }
+  const running = { source: target.source, channel, version }
   let listedIn: string | undefined
   let matches = 0
   const conflicts: Array<{ readonly file: string; readonly prior: string }> = []
@@ -201,9 +202,33 @@ const registration = Effect.fn("planPiPackageRegistration")(function* (
             : "review the existing registration in interactive setup at its scope before replacing it"
         }`,
       })
-    return { target, prior: conflict.prior, repair }
+    return { target, prior: conflict.prior, repair, running }
   }
-  return listedIn === undefined ? { target } : { listedIn }
+  return listedIn === undefined ? { target, running } : { listedIn, running }
+})
+
+const channelReport = Effect.fn("piReleaseChannelReport")(function* (
+  file: string,
+  source: string,
+  setupVersion: string,
+) {
+  const installed = yield* readJsonObject(
+    join(dirname(file), "npm", "node_modules", "holyagent", "package.json"),
+  ).pipe(Effect.option)
+  const manifest = Option.getOrUndefined(installed)
+  const version =
+    manifest?.name === "holyagent" &&
+    typeof manifest.version === "string" &&
+    exactHolyagentPin.test(`npm:holyagent@${manifest.version}`)
+      ? manifest.version
+      : undefined
+  return [
+    present(`pi package source: ${source} in ${file}`),
+    present(`pi setup build: ${setupVersion}`),
+    version === undefined
+      ? skipped("pi installed build: not verified in Pi's managed package directory")
+      : present(`pi installed build: ${version}`),
+  ]
 })
 
 const entrySource = (entry: unknown): unknown => (isJsonObject(entry) ? entry.source : entry)
@@ -498,6 +523,7 @@ export const installPiPackages = Effect.fn("installPiPackages")(function* (
   let replacement:
     | { readonly target: RegistrationSource; readonly prior: string; readonly entry: unknown }
     | undefined
+  let movingSource: { readonly source: string; readonly version: string } | undefined
   if (options.installedPackageRoot !== undefined) {
     const match = yield* registration(
       env,
@@ -505,8 +531,13 @@ export const installPiPackages = Effect.fn("installPiPackages")(function* (
       [{ file, sources: listed }, ...elsewhere],
       options.replacePiRegistration === true,
     )
+    if (match.running.channel !== undefined) movingSource = match.running
     if (match.target === undefined)
-      lines.unshift(present(`pi package: installed HolyAgent already listed in ${match.listedIn}`))
+      lines.unshift(
+        ...(movingSource === undefined
+          ? [present(`pi package: installed HolyAgent already listed in ${match.listedIn}`)]
+          : yield* channelReport(match.listedIn, movingSource.source, movingSource.version)),
+      )
     else {
       if (match.prior !== undefined) {
         const { target, prior } = match
@@ -535,11 +566,17 @@ export const installPiPackages = Effect.fn("installPiPackages")(function* (
             ]),
           )
           .digest("hex")
+        // Old settings contain no record of why an exact pin was written. Moving that pin to a
+        // channel needs the operator's approval of this exact replacement, even if its build matches.
+        const pinToChannel = movingSource !== undefined && exactHolyagentPin.test(prior)
+        if (!options.dryRun && pinToChannel && review?.expected === undefined)
+          return yield* new SetupFailure({
+            message: `${file}: the origin of the exact Pi pin ${prior} is not recorded; review and approve this exact source replacement before switching to ${source}`,
+          })
+        const requiresReview = pending !== undefined || review !== undefined || pinToChannel
         if (
           entry === undefined ||
-          (!options.dryRun &&
-            (pending !== undefined || review !== undefined) &&
-            review?.expected !== fingerprint)
+          (!options.dryRun && requiresReview && review?.expected !== fingerprint)
         )
           return yield* new SetupFailure({
             message: `${file}: the Pi registration changed after review; review it again`,
@@ -639,6 +676,18 @@ export const installPiPackages = Effect.fn("installPiPackages")(function* (
     const install = run(args)
     if (commit === undefined) {
       const result = yield* install
+      if (result.exitCode === 0 && movingSource?.source === source) {
+        const readback = yield* piSettingsSources(file).pipe(
+          Effect.orElseSucceed((): ReadonlyArray<string> => []),
+        )
+        if (readback.filter((entry) => entry === source).length !== 1) {
+          lines.push(
+            `! pi package: Pi did not persist one ${source} entry in ${file}; check the registered source before running setup again`,
+          )
+          continue
+        }
+        lines.push(...(yield* channelReport(file, source, movingSource.version)))
+      }
       lines.push(
         result.exitCode === 0
           ? added(`pi ${source}: installed with ${command}`)
@@ -715,6 +764,8 @@ export const installPiPackages = Effect.fn("installPiPackages")(function* (
         `! pi package: ${retirement.failure.message}`,
       ]
     lines.push(backupHint, added(`pi ${source}: installed with ${command}`))
+    if (movingSource?.source === source)
+      lines.push(...(yield* channelReport(file, source, movingSource.version)))
   }
   for (const name of removals) {
     const args = withScope(["remove", `npm:${name}`])

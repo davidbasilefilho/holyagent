@@ -15096,6 +15096,16 @@ var Pairing = StructWithRest(Struct({
   name: optionalKey2(String5)
 }), [Open]);
 var PairingFile = fromJsonString2(Record(String5, Unknown2));
+var validPairingTimes = ({
+  pairedAt,
+  lastSeen
+}) => {
+  const valid = (value) => value !== undefined && Number.isSafeInteger(value) && value >= 0 && value <= 8640000000000000;
+  return {
+    ...valid(pairedAt) ? { pairedAt } : {},
+    ...valid(lastSeen) ? { lastSeen } : {}
+  };
+};
 var readBrowsePairing = (env) => gen2(function* () {
   const text = yield* readJsonText(browsePairingFile(env));
   if (text === undefined || text.trim() === "")
@@ -15108,16 +15118,16 @@ var readBrowsePairing = (env) => gen2(function* () {
     return entry._tag === "None" ? [] : [
       {
         key,
+        ...validPairingTimes(entry.value),
         ...entry.value.id === undefined ? {} : { id: entry.value.id },
-        ...entry.value.name === undefined ? {} : { name: entry.value.name },
-        ...entry.value.lastSeen === undefined ? {} : { lastSeen: entry.value.lastSeen }
+        ...entry.value.name === undefined ? {} : { name: entry.value.name }
       }
     ];
   });
   return browsers.length === 0 ? { state: "unpaired" } : { state: "paired", browsers };
 });
 var seen2 = (browser) => browser.lastSeen === undefined ? "not connected yet" : `last seen ${new Date(browser.lastSeen).toISOString()}`;
-var describePairing = (pairing) => pairing.state === "unpaired" ? "no browser is paired with browse (the extension is not installed or not paired; browse cannot tell which)" : `${pairing.browsers.length === 1 ? "1 browser" : `${pairing.browsers.length} browsers`} paired with browse (the extension is installed): ${pairing.browsers.map((browser) => `${browser.name ?? browser.id ?? browser.key}, ${seen2(browser)}`).join("; ")}`;
+var describePairing = (pairing) => pairing.state === "unpaired" ? "no browser is paired with browse (the extension is not installed or not paired; browse cannot tell which)" : `${pairing.browsers.length === 1 ? "1 browser" : `${pairing.browsers.length} browsers`} paired with browse (stored; current profile not verified): ${pairing.browsers.map((browser) => `${browser.name ?? browser.id ?? browser.key}, ${seen2(browser)}`).join("; ")}`;
 var BROWSE_EXTENSION_IDS = [
   "mfnicocicmmlkpjnaffgihfjhdgjkdjg",
   "afeafocngkodbmaipcngoamamfmekgfo"
@@ -16457,6 +16467,7 @@ var checkPiToolSettings = (env, cwd, scope, form) => gen2(function* () {
   return lines;
 });
 
+import { posix as posix4, win32 as win325 } from "node:path";
 var TOOLS = ["rg", "fd"];
 var SEARCH_TOOLS = {
   rg: { title: "ripgrep", commands: ["rg"] },
@@ -16470,7 +16481,110 @@ var INSTALL_COMMANDS = [
   ["Windows", "winget install BurntSushi.ripgrep.MSVC", "winget install sharkdp.fd"]
 ];
 var installAdvice = `install ripgrep and fd with your package manager (${INSTALL_COMMANDS.map(([platform, ...commands]) => `${platform}: ${commands.map((command) => `\`${command}\``).join(" and ")}`).join("; ")}), then open a new terminal so PATH picks them up`;
-var stopsWithout = (tool) => `\`holyagent ${tool}\` (the agents' search) fails`;
+var stopsWithout = (tool) => `\`holyagent-cli ${tool}\` (the agents' search) cannot run`;
+var miseTools = { rg: "aqua:BurntSushi/ripgrep", fd: "aqua:sharkdp/fd" };
+var wingetPackages = { rg: "BurntSushi.ripgrep.MSVC", fd: "sharkdp.fd" };
+var discoveryEnv = {
+  MISE_OFFLINE: "1",
+  MISE_AUTO_INSTALL: "0",
+  MISE_NOT_FOUND_AUTO_INSTALL: "0"
+};
+var versionNumber2 = /^\d{1,8}\.\d{1,8}\.\d{1,8}$/;
+var Inventory2 = fromJsonString2(ArraySchema(Struct({
+  version: String5,
+  install_path: String5,
+  installed: Boolean3,
+  active: Boolean3,
+  requested_version: optional2(String5),
+  source: optional2(Record(String5, String5)),
+  sources: optional2(ArraySchema(Record(String5, String5))),
+  symlinked_to: optional2(String5),
+  broken: optional2(Boolean3),
+  scheduled_for_pruning: optional2(Boolean3),
+  prune_after: optional2(String5)
+})));
+var Bins2 = fromJsonString2(ArraySchema(Struct({ name: String5, path: String5, symlink: Boolean3 })));
+var verifyMiseBin = fn2("verifyMiseSearchBin")(function* (env, cwd, platform, installation, binary, name) {
+  const fs = yield* fileSystem;
+  const shell = yield* Shell;
+  const windows = platform === "win32";
+  const api = windows ? win325 : posix4;
+  const normal = (path) => comparableToolPath(api, api.normalize(path));
+  const absolute = (path) => !/\p{Cc}/u.test(path) && (windows ? /^[a-z]:[\\/]/i.test(normal(path)) : api.isAbsolute(path));
+  const inside = (root, child) => {
+    const path = api.relative(normal(root), normal(child));
+    return path !== ".." && !path.startsWith(`..${api.sep}`) && !api.isAbsolute(path);
+  };
+  const isNamed = (path) => windows ? api.basename(path).toLowerCase() === `${name}.exe` : api.basename(path) === name;
+  if (!absolute(installation) || !absolute(binary) || !inside(installation, binary) || api.relative(normal(installation), normal(binary)) === "" || !isNamed(binary))
+    return;
+  const excluded = toolPathExclusions(api, cwd, { includeCheckout: true, home: homeDirectory2(env) }, fs);
+  if (excluded === undefined || excluded.some((path) => inside(path, binary)))
+    return;
+  const checked = yield* try_2(() => ({
+    installation: fs.realpathSync(installation),
+    binary: fs.realpathSync(binary)
+  })).pipe(option2);
+  if (isNone2(checked))
+    return;
+  const resolved = checked.value;
+  if (!absolute(resolved.installation) || !absolute(resolved.binary) || !inside(resolved.installation, resolved.binary) || !isNamed(resolved.binary) || excluded.some((path) => inside(path, resolved.installation) || inside(path, resolved.binary)))
+    return;
+  const found = yield* shell.which(name, { directory: api.dirname(resolved.binary) });
+  return isSome2(found) && api.relative(normal(found.value), normal(resolved.binary)) === "" ? resolved.binary : undefined;
+});
+var lookupMiseTool = fn2("lookupMiseSearchTool")(function* (env, cwd, platform, tool) {
+  const shell = yield* Shell;
+  const mise = yield* shell.which("mise", { strict: { cwd, platform, excludeCheckout: true } });
+  if (isNone2(mise))
+    return { kind: "missing" };
+  const options = { cwd: homeDirectory2(env), env: discoveryEnv };
+  const identity = miseTools[tool];
+  const inventory = yield* shell.run(mise.value, ["--no-config", "ls", "--installed", "--json", identity], options).pipe(timeoutOption2("3 seconds"));
+  if (isNone2(inventory) || inventory.value.exitCode !== 0 || inventory.value.stdout.length > 256000)
+    return { kind: "mise-unverified" };
+  const records = decodeUnknownOption2(Inventory2)(inventory.value.stdout, {
+    onExcessProperty: "error"
+  });
+  if (isNone2(records))
+    return { kind: "mise-unverified" };
+  if (records.value.length === 0)
+    return { kind: inventory.value.stderr.trim() === "" ? "missing" : "mise-unverified" };
+  for (const record of records.value.slice(-4).toReversed()) {
+    if (!record.installed || record.broken || !versionNumber2.test(record.version))
+      continue;
+    const output = yield* shell.run(mise.value, ["--no-config", "bin-paths", "--json", `${identity}@${record.version}`], options).pipe(timeoutOption2("3 seconds"));
+    if (isNone2(output) || output.value.exitCode !== 0 || output.value.stdout.length > 64000)
+      continue;
+    const bins = decodeUnknownOption2(Bins2)(output.value.stdout, {
+      onExcessProperty: "error"
+    });
+    if (isNone2(bins))
+      continue;
+    for (const bin of bins.value.slice(0, 16)) {
+      const name = platform === "win32" ? bin.name.toLowerCase().replace(/\.exe$/, "") : bin.name;
+      if (!SEARCH_TOOLS[tool].commands.includes(name))
+        continue;
+      const found = yield* verifyMiseBin(env, cwd, platform, record.install_path, bin.path, name);
+      if (found !== undefined)
+        return { kind: "mise", path: found };
+    }
+  }
+  return { kind: "mise-unverified" };
+});
+var lookupSearchTool = fn2("lookupSearchTool")(function* (env, cwd, tool, platform = process.platform) {
+  const shell = yield* Shell;
+  const path = yield* locateTool(tool, cwd, (name, options) => shell.which(name, { ...options, strict: { cwd, platform, excludeCheckout: true } }));
+  if (isSome2(path))
+    return { kind: "path", path: path.value };
+  const mise = yield* lookupMiseTool(env, cwd, platform, tool);
+  if (mise.kind !== "missing")
+    return mise;
+  for (const name of SEARCH_TOOLS[tool].commands)
+    if (isSome2(yield* shell.which(name)))
+      return { kind: "path-rejected" };
+  return mise;
+});
 var locateTool = (tool, cwd, which) => gen2(function* () {
   for (const command of SEARCH_TOOLS[tool].commands) {
     const found = yield* which(command, { strict: { cwd } });
@@ -16479,16 +16593,33 @@ var locateTool = (tool, cwd, which) => gen2(function* () {
   }
   return none2();
 });
-var doctorToolLine = (tool, found) => isSome2(found) ? pass(tool, found.value) : hint(`${tool}: ${SEARCH_TOOLS[tool].commands.join(" or ")} not found on PATH, so ${stopsWithout(tool)}; ${installAdvice}`);
-var setupToolLine = (tool, found) => isSome2(found) ? present(`${tool}: found at ${found.value}`) : hint(`${tool}: not installed, so ${stopsWithout(tool)}; ${installAdvice}`);
-var searchToolLines = (cwd, format) => gen2(function* () {
-  const shell = yield* Shell;
-  return yield* forEach2(TOOLS, (tool) => locateTool(tool, cwd, shell.which).pipe(map4((found) => format(tool, found))));
-});
+var searchToolAdvice = (tool, kind, platform = process.platform) => {
+  const usePath = platform === "win32" ? `a native ${tool}.exe` : `the ${tool} executable`;
+  if (kind === "path-rejected")
+    return `a PATH entry is not usable from this checkout; put ${usePath} in a trusted absolute directory outside the checkout`;
+  if (kind === "mise-unverified")
+    return `could not verify mise's installed ${miseTools[tool]} executable; put a verified installation on PATH or check mise's installed tools`;
+  return platform === "win32" ? `if installed, put ${usePath} on PATH; otherwise run \`winget install --exact --id ${wingetPackages[tool]} --scope user\`; open a new terminal and rerun setup` : installAdvice;
+};
+var notFound2 = (tool, platform, kind) => kind === "missing" ? `${SEARCH_TOOLS[tool].commands.join(" or ")} not found on PATH or in the installed mise inventory, so ${stopsWithout(tool)}; ${searchToolAdvice(tool, kind, platform)}` : `${searchToolAdvice(tool, kind, platform)}; ${stopsWithout(tool)}`;
+var doctorToolLine = (tool, found, platform) => ("path" in found) ? pass(tool, `${found.path}${found.kind === "mise" ? " (reusing mise)" : ""}`) : hint(`${tool}: ${notFound2(tool, platform, found.kind)}`);
+var setupToolLine = (tool, found, platform) => ("path" in found) ? present(`${tool}: ${found.kind === "mise" ? "reusing mise at" : "found at"} ${found.path}`) : hint(`${tool}: ${notFound2(tool, platform, found.kind)}`);
+var searchToolLines = (env, cwd, format, platform = process.platform) => forEach2(TOOLS, (tool) => lookupSearchTool(env, cwd, tool, platform).pipe(map4((found) => format(tool, found, platform))), { concurrency: 2 });
 
 import { join as join21 } from "node:path";
 var portable = (value) => value.replaceAll("\\", "/").replace(/\/+$/, "");
-var isBunxPackageRoot = (root) => /(?:^|\/)(?:bunx-\d+-holyagent|\.bunx-\d+\/holyagent)(?:@[^/]+)?\/node_modules\/holyagent$/i.test(portable(root));
+var bunxRootPattern = /(?:^|\/)(?:bunx-\d+-holyagent|\.bunx-\d+\/holyagent)(?:@([^/]+))?\/node_modules\/holyagent$/i;
+var isBunxPackageRoot = (root) => bunxRootPattern.test(portable(root));
+var bunxReleaseChannel = (env, roots) => {
+  if (env.npm_command !== "exec" || !/(?:^|\/)bunx?(?:\.exe)?$/i.test(portable(env.npm_execpath ?? "")))
+    return;
+  const requests = roots.flatMap((root) => {
+    const match = bunxRootPattern.exec(portable(root));
+    return match === null ? [] : [match[1]];
+  });
+  const [selector] = requests;
+  return (selector === "dev" || selector === "latest") && requests.every((request) => request === selector) ? selector : undefined;
+};
 var isNpmExecPackageRoot = (root) => /\/_npx\/[^/]+\/node_modules\/holyagent$/i.test(portable(root));
 var packageRunner = (root, env) => {
   const path = portable(root);
@@ -16642,7 +16773,7 @@ var applyCapabilityChoices = fn2("applyCapabilityChoices")(function* (env, optio
 });
 
 import { constants as constants5 } from "node:fs";
-import { posix as posix4, win32 as win325 } from "node:path";
+import { posix as posix5, win32 as win326 } from "node:path";
 
 var SetupProgress = Reference("holyagent/setup/SetupProgress", { defaultValue: () => {
   return;
@@ -16677,7 +16808,7 @@ var deviceToolchains = fn2("deviceToolchains")(function* (env, options) {
   const arch = options.arch ?? process.arch;
   const windows = platform === "win32";
   const mac = platform === "darwin";
-  const path = windows ? win325 : posix4;
+  const path = windows ? win326 : posix5;
   const androidSupported = windows || platform === "linux" ? arch === "x64" : mac && (arch === "arm64" || arch === "x64");
   const appleSupported = mac && (arch === "arm64" || arch === "x64");
   if (!androidSupported && !appleSupported)
@@ -17013,8 +17144,11 @@ var matchesRegistration = (target, source, physical) => target.physical === unde
 var exactHolyagentPin = /^npm:holyagent@(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-(?:0|[1-9]\d*|\d*[A-Za-z-][\dA-Za-z-]*)(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][\dA-Za-z-]*))*)?(?:\+[\dA-Za-z-]+(?:\.[\dA-Za-z-]+)*)?$/;
 var registration = fn2("planPiPackageRegistration")(function* (env, path, settings, replace) {
   const { root, physical, version } = yield* installedPackage(path);
-  const cached = [root, physical].some((path) => isBunxPackageRoot(path) || isNpmExecPackageRoot(path));
-  const target = cached ? { source: `npm:holyagent@${version}` } : { source: root, physical };
+  const roots = [root, physical];
+  const cached = roots.some((path) => isBunxPackageRoot(path) || isNpmExecPackageRoot(path));
+  const channel = bunxReleaseChannel(env, roots);
+  const target = cached ? { source: `npm:holyagent@${channel ?? version}` } : { source: root, physical };
+  const running = { source: target.source, channel, version };
   let listedIn;
   let matches = 0;
   const conflicts = [];
@@ -17037,9 +17171,19 @@ var registration = fn2("planPiPackageRegistration")(function* (env, path, settin
       return yield* new SetupFailure({
         message: `HolyAgent is already configured as ${JSON.stringify(conflict.prior)} in ${conflict.file}; ${replace && (listedIn !== undefined || conflicts.length > 1) && !repair ? "the duplicate registrations cannot be repaired safely. Keep only the intended HolyAgent source in the applicable Pi settings before reopening setup" : "review the existing registration in interactive setup at its scope before replacing it"}`
       });
-    return { target, prior: conflict.prior, repair };
+    return { target, prior: conflict.prior, repair, running };
   }
-  return listedIn === undefined ? { target } : { listedIn };
+  return listedIn === undefined ? { target, running } : { listedIn, running };
+});
+var channelReport = fn2("piReleaseChannelReport")(function* (file, source, setupVersion) {
+  const installed = yield* readJsonObject(join23(dirname10(file), "npm", "node_modules", "holyagent", "package.json")).pipe(option2);
+  const manifest = getOrUndefined(installed);
+  const version = manifest?.name === "holyagent" && typeof manifest.version === "string" && exactHolyagentPin.test(`npm:holyagent@${manifest.version}`) ? manifest.version : undefined;
+  return [
+    present(`pi package source: ${source} in ${file}`),
+    present(`pi setup build: ${setupVersion}`),
+    version === undefined ? skipped("pi installed build: not verified in Pi's managed package directory") : present(`pi installed build: ${version}`)
+  ];
 });
 var entrySource = (entry) => isJsonObject(entry) ? entry.source : entry;
 var PiRegistrationReview = Reference("holyagent/setup/PiRegistrationReview", { defaultValue: () => {
@@ -17162,10 +17306,13 @@ var installPiPackages = fn2("installPiPackages")(function* (env, options) {
   const review = yield* PiRegistrationReview;
   let repair;
   let replacement;
+  let movingSource;
   if (options.installedPackageRoot !== undefined) {
     const match = yield* registration(env, options.installedPackageRoot, [{ file, sources: listed }, ...elsewhere], options.replacePiRegistration === true);
+    if (match.running.channel !== undefined)
+      movingSource = match.running;
     if (match.target === undefined)
-      lines.unshift(present(`pi package: installed HolyAgent already listed in ${match.listedIn}`));
+      lines.unshift(...movingSource === undefined ? [present(`pi package: installed HolyAgent already listed in ${match.listedIn}`)] : yield* channelReport(match.listedIn, movingSource.source, movingSource.version));
     else {
       if (match.prior !== undefined) {
         const { target, prior } = match;
@@ -17184,7 +17331,13 @@ var installPiPackages = fn2("installPiPackages")(function* (env, options) {
           entry,
           ...pending === undefined ? [] : [target.physical, pending.packages]
         ])).digest("hex");
-        if (entry === undefined || !options.dryRun && (pending !== undefined || review !== undefined) && review?.expected !== fingerprint)
+        const pinToChannel = movingSource !== undefined && exactHolyagentPin.test(prior);
+        if (!options.dryRun && pinToChannel && review?.expected === undefined)
+          return yield* new SetupFailure({
+            message: `${file}: the origin of the exact Pi pin ${prior} is not recorded; review and approve this exact source replacement before switching to ${source}`
+          });
+        const requiresReview = pending !== undefined || review !== undefined || pinToChannel;
+        if (entry === undefined || !options.dryRun && requiresReview && review?.expected !== fingerprint)
           return yield* new SetupFailure({
             message: `${file}: the Pi registration changed after review; review it again`
           });
@@ -17249,6 +17402,14 @@ var installPiPackages = fn2("installPiPackages")(function* (env, options) {
     const install = run(args);
     if (commit === undefined) {
       const result = yield* install;
+      if (result.exitCode === 0 && movingSource?.source === source) {
+        const readback = yield* piSettingsSources(file).pipe(orElseSucceed2(() => []));
+        if (readback.filter((entry) => entry === source).length !== 1) {
+          lines.push(`! pi package: Pi did not persist one ${source} entry in ${file}; check the registered source before running setup again`);
+          continue;
+        }
+        lines.push(...yield* channelReport(file, source, movingSource.version));
+      }
       lines.push(result.exitCode === 0 ? added(`pi ${source}: installed with ${command}`) : failed2(command, result));
       continue;
     }
@@ -17296,6 +17457,8 @@ var installPiPackages = fn2("installPiPackages")(function* (env, options) {
         `! pi package: ${retirement.failure.message}`
       ];
     lines.push(backupHint, added(`pi ${source}: installed with ${command}`));
+    if (movingSource?.source === source)
+      lines.push(...yield* channelReport(file, source, movingSource.version));
   }
   for (const name of removals) {
     const args = withScope(["remove", `npm:${name}`]);
@@ -17321,6 +17484,40 @@ var T3_WRITING_INSTRUCTIONS = "Write as the author, in the first person or a neu
 var T3_BRANCH_INSTRUCTIONS = "Name each branch by the repository's own branch naming convention, as its AGENTS.md, CONTRIBUTING " + "guide or existing branch names show it. When the repository states none, use a short, lowercase, " + "hyphenated name under the `t3/` prefix.";
 var label2 = "t3 settings";
 var needsNotice = (entry) => entry.status === "kept" && !(entry.path === "branchNamingMode" && (entry.value === "semantic" || entry.value === "static"));
+var ModelChoice = NullOr(Struct({
+  instanceId: String5.check(isPattern2(/^[A-Za-z][A-Za-z0-9_-]{0,63}$/)),
+  model: String5.check(isPattern2(/\S/)),
+  options: optionalKey2(NullOr(Union2([
+    ArraySchema(Struct({
+      id: String5.check(isPattern2(/\S/)),
+      value: Union2([String5.check(isPattern2(/\S/)), Boolean3])
+    })),
+    Record(String5, Unknown2)
+  ])))
+}));
+var validModelChoice = (value) => {
+  if (value === null)
+    return true;
+  if (!isJsonObject(value))
+    return false;
+  const id = value["instanceId"] === undefined ? value["provider"] : value["instanceId"];
+  return is2(ModelChoice)({
+    instanceId: typeof id === "string" ? id.trim() : id,
+    model: value["model"],
+    ...value["options"] === undefined ? {} : { options: value["options"] }
+  });
+};
+var invalidRetainedPreference = (entry) => {
+  if (entry.path === "defaultModelSelection")
+    return !validModelChoice(entry.value);
+  if (entry.path === "defaultThreadEnvMode")
+    return entry.value !== null && entry.value !== "local" && entry.value !== "worktree";
+  if (entry.path === "branchNamingMode")
+    return entry.value !== "custom" && entry.value !== "semantic" && entry.value !== "static";
+  if (typeof entry.wanted === "number" && entry.path.startsWith("storageCleanup."))
+    return entry.value !== null && !Number.isInteger(entry.value);
+  return typeof entry.value !== typeof entry.wanted;
+};
 var restoreSettings = (path, previous, unchangedSince) => previous === undefined ? removeFileIfUnchanged(path, unchangedSince) : unchangedSince === undefined ? succeed6(false) : writeSettings(path, previous, unchangedSince).pipe(as2(true), orElseSucceed2(() => false));
 var writeSettings = (path, value, unchangedSince) => writeJsonObjectIfUnchanged(path, value, unchangedSince).pipe(flatMap2((wrote) => wrote ? void_3 : fail5(new SetupFailure({
   message: `${path} changed while setup was working on it, so nothing was written. Close T3 Code and run setup again`
@@ -17343,6 +17540,22 @@ var devicePreparationRefusal = fn2("t3DevicePreparationRefusal")(function* (env)
   return;
 });
 var isDirectory2 = (path) => fileSystem.pipe(flatMap2((fs) => tryPromise2(() => fs.stat(path))), map4((info) => info.isDirectory()), orElseSucceed2(() => false));
+var initializedT3Home = fn2("initializedT3Home")(function* (path) {
+  const fs = yield* fileSystem;
+  const status = yield* tryPromise2({
+    try: () => fs.stat(path),
+    catch: (cause) => cause
+  }).pipe(catch_2((cause) => hasCode(cause, "ENOENT") ? succeed6(undefined) : fail5(new SetupFailure({
+    message: `Could not read T3 Code home ${path}; check the path and permissions, then rerun holyagent setup pi`
+  }))));
+  if (status === undefined)
+    return false;
+  if (!status.isDirectory())
+    return yield* new SetupFailure({
+      message: `T3 Code home ${path} is not a directory; check T3CODE_HOME, then rerun holyagent setup pi`
+    });
+  return true;
+});
 var deviceHost = fn2("t3DeviceHost")(function* (env, platform) {
   const home = homeDirectory2(env);
   if (platform === "darwin") {
@@ -17529,17 +17742,18 @@ var decide = fn2("t3SettingsDecide")(function* (env, cwd, options) {
   if (config === undefined || !config.pi.enable)
     return;
   const home = t3Home(env);
-  if (!(yield* isDirectory2(home)))
+  if (!(yield* initializedT3Home(home)))
     return {
-      line: skipped(`${label2}: T3 Code is not installed (no ${home}); nothing written`)
+      line: skipped(`${label2}: T3 Code home not initialized at ${home}; open T3 Code once or point T3CODE_HOME to its existing data directory, then rerun holyagent setup pi; nothing written`)
     };
   if (config.pi.t3.scope === "project")
     return {
       line: skipped(`${label2}: pi.t3.scope is "project", whose per-project overrides setup does not write yet; nothing written`)
     };
-  const host = config.pi.t3.deviceAccess ? options.deviceReadiness === undefined ? yield* deviceHost(env, options.platform ?? process.platform) : options.deviceReadiness ?? undefined : undefined;
+  const platform = options.platform ?? process.platform;
+  const host = config.pi.t3.deviceAccess ? options.deviceReadiness === undefined ? yield* deviceHost(env, platform) : options.deviceReadiness ?? undefined : undefined;
   const wantsDevices = (options.deviceAccess ?? true) && config.pi.t3.deviceAccess;
-  const deviceNote = wantsDevices && host === undefined ? options.deviceReadiness === null ? "device access left out: simulator readiness was not verified" : "device access left out: no Xcode or Android SDK found" : undefined;
+  const deviceNote = wantsDevices && host === undefined ? options.deviceReadiness === null ? "device access left out: simulator readiness was not verified; resolve the Device Simulator readiness check and rerun holyagent setup pi" : `device access left out: no Xcode or Android SDK found; ${platform === "darwin" ? "set up Xcode or an Android SDK" : "install the Android SDK or set ANDROID_HOME to its installed directory"} and rerun holyagent setup pi to enable it` : undefined;
   return {
     target: {
       file: t3SettingsFile(env),
@@ -17581,6 +17795,16 @@ var installT3Settings = fn2("installT3Settings")(function* (env, cwd, options) {
   const added = entries.filter((entry) => entry.status === "added");
   const present = entries.filter((entry) => entry.status === "present");
   const kept = entries.filter(needsNotice);
+  const invalid = kept.filter(invalidRetainedPreference);
+  const provider = startupModelRefusal(before.value, []);
+  const notices = [
+    ...invalid.length === 0 ? [] : [
+      `unrecognized settings: ${names(invalid)}; review them in T3 Code Settings before retrying`
+    ],
+    ...provider === undefined ? [] : [
+      `${provider}; to use Pi, review T3 Code Settings → Providers and rerun holyagent setup pi`
+    ]
+  ];
   if (added.length > 0 && !options.dryRun) {
     const written = new Set(added.map((entry) => entry.path));
     yield* readRecorded(env, file);
@@ -17594,14 +17818,16 @@ var installT3Settings = fn2("installT3Settings")(function* (env, cwd, options) {
       `${options.dryRun ? "would add" : "added"} ${added.map((entry) => `${entry.path} ${show3(entry.value)}`).join(", ")}`
     ],
     ...present.length === 0 ? [] : [`already set: ${names(present)}`],
-    ...kept.map((entry) => `kept ${entry.path} ${show3(entry.value)} (HolyAgent sets ${show3(entry.wanted)}; yours wins)`),
+    ...kept.filter((entry) => !invalidRetainedPreference(entry)).map((entry) => `kept ${entry.path} ${show3(entry.value)} (HolyAgent sets ${show3(entry.wanted)}; yours wins)`),
     ...own.length === 0 ? [] : [`already written: ${own.join(", ")}`],
     ...left.length === 0 ? [] : [`left out: ${left.join(", ")}`],
-    ...deviceNote === undefined ? [] : [deviceNote]
+    ...added.length === 0 ? notices : []
   ];
-  const mark = added.length > 0 ? "+" : kept.length > 0 ? "~" : "=";
+  const mark = added.length > 0 ? "+" : notices.length > 0 ? "~" : "=";
   return [
-    `${mark} ${label2} ${file}: ${parts.join("; ")}${added.length > 0 && options.dryRun ? " (dry run, nothing written)" : ""}`
+    `${mark} ${label2} ${file}: ${parts.join("; ")}${added.length > 0 && options.dryRun ? " (dry run, nothing written)" : ""}`,
+    ...added.length === 0 ? [] : notices.map((notice) => hint(`${label2} ${file}: ${notice}`)),
+    ...deviceNote === undefined ? [] : [hint(`T3 Code Device Simulator: ${deviceNote}`)]
   ];
 });
 var previewT3Settings = fn2("previewT3Settings")(function* (env, cwd, options) {
@@ -17664,13 +17890,13 @@ var undoT3Settings = fn2("undoT3Settings")(function* (env, options) {
 var checkT3Settings = (env, cwd, options = {}) => gen2(function* () {
   if (!(yield* piInUse(env)))
     return [];
-  const decided = yield* decide(env, cwd, options);
-  if (decided === undefined || "line" in decided)
-    return options.required === true ? [
-      fail9(label2, "Cannot configure the Pi provider; check pi.enable and pi.t3.scope, then run holyagent setup")
-    ] : [];
-  const { file, units: wanted } = decided.target;
   return yield* gen2(function* () {
+    const decided = yield* decide(env, cwd, options);
+    if (decided === undefined || "line" in decided)
+      return options.required === true ? [
+        fail9(label2, "Cannot configure the Pi provider; check pi.enable and pi.t3.scope, then run holyagent setup")
+      ] : [];
+    const { file, units: wanted } = decided.target;
     const { value } = yield* readJsonObjectSnapshot(file);
     if (options.required === true) {
       const instances = value["providerInstances"];
@@ -17861,7 +18087,7 @@ var setup = fn2("setup")(function* (env, options) {
         skipped("capabilities: Pi is not in use, so the capability choices were not applied")
       ])
     ],
-    ...usesStandaloneSearch(env, piUsed, surface) ? [phase("Search-tool checks", searchToolLines(piOptions.cwd, setupToolLine))] : [],
+    ...usesStandaloneSearch(env, piUsed, surface) ? [phase("Search-tool checks", searchToolLines(env, piOptions.cwd, setupToolLine))] : [],
     ...piOnly ? [] : [
       phase("Claude Code settings", onSettings((file) => mergeUserSettings({
         env,
@@ -17920,7 +18146,7 @@ var doctor = fn2("doctor")(function* (env, options) {
   const cloud = inCloudSession(env);
   const surface = piExecutionSurface(env, options.t3Workflow === true ? "t3" : options.piSurface);
   const piUsed = !cloud && (yield* piInUse(env));
-  const search = usesStandaloneSearch(env, piUsed, surface) ? searchToolLines(cwd, doctorToolLine) : succeed6([]);
+  const search = usesStandaloneSearch(env, piUsed, surface) ? searchToolLines(env, cwd, doctorToolLine) : succeed6([]);
   const pi = cloud ? [] : [
     ...yield* piChecks(env, cwd, scope, form, surface),
     ...yield* checkPiToolSettings(env, cwd, scope, form.form),
@@ -29561,7 +29787,7 @@ var applyPatch = (text, cwd, fs) => gen2(function* () {
 });
 import { lstatSync as lstatSync2, realpathSync as realpathSync3 } from "node:fs";
 import { homedir as homedir3 } from "node:os";
-import { posix as posix5, win32 as win326 } from "node:path";
+import { posix as posix6, win32 as win327 } from "node:path";
 import { fileURLToPath as fileURLToPath2 } from "node:url";
 var REVIEW_MODEL = "gpt-6-luna";
 var REVIEW_TIMEOUT_MS = 90000;
@@ -29953,7 +30179,7 @@ var PROTECTED_FOLDERS = [
   ".agents"
 ];
 var currentHost = () => ({ platform: process.platform, home: homedir3() });
-var pathsOf2 = (host) => host.platform === "win32" ? win326 : posix5;
+var pathsOf2 = (host) => host.platform === "win32" ? win327 : posix6;
 var UNICODE_SPACES = /[  -   　]/g;
 var SHELL_DRIVE_PATH = /^\/(?:mnt\/|cygdrive\/)?([a-z])(?:\/(.*))?$/i;
 var shellDrivePath = (path) => {

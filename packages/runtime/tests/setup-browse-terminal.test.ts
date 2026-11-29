@@ -103,9 +103,7 @@ const desktop = (respond?: (line: string) => void, defaultId = "google-chrome.de
     respond: (line) => {
       respond?.(line)
       return {
-        stdout: line.startsWith("/fake/bin/xdg-settings")
-          ? defaultId + "\n"
-          : BROWSE_VERSION + "\n",
+        stdout: line.includes("/fake/bin/xdg-settings ") ? defaultId + "\n" : BROWSE_VERSION + "\n",
       }
     },
   })
@@ -134,7 +132,7 @@ const extension = (id: string, reasons: ReadonlyArray<number> = []) => ({
 })
 const pairing = () =>
   json(browsePairingFile(env()), {
-    fixture: { token: "T".repeat(43), lastSeen: Date.now() },
+    fixture: { token: "T".repeat(43), pairedAt: Date.now(), lastSeen: Date.now() },
   })
 
 const fixtureCapabilities = () => ({
@@ -311,6 +309,10 @@ test.skipIf(!shouldRunLinux)(
     const s = desktop()
     await program(executable())
     await program(executable("brave"))
+    await program(
+      join(directory, "applications", "google-chrome.desktop"),
+      `[Desktop Entry]\nType=Application\nName=Chrome\nCategories=WebBrowser;\nExec="${executable()}" %U\n`,
+    )
     const plan = (requested?: string) =>
       Effect.runPromise(
         planTerminalBrowse(env(), directory, requested).pipe(Effect.provide(s.layer)),
@@ -324,7 +326,7 @@ test.skipIf(!shouldRunLinux)(
       await expect(plan()).rejects.toBeInstanceOf(SetupFailure)
     }
     expect((await plan("chrome")).id).toBe("chrome")
-    expect(s.calls.length).toBe(1)
+    expect(s.calls.length).toBe(2)
     await expect(plan("firefox")).rejects.toMatchObject({
       message: expect.stringContaining("compatible"),
     })
@@ -840,6 +842,6 @@ test.skipIf(!shouldRunLinux)(
       ok: true,
       lines: [expect.stringContaining("did not verify a connection")],
     })
-    expect(shell.lines().every((line) => line.startsWith("/fake/bin/xdg-settings "))).toBe(true)
+    expect(shell.lines().every((line) => line.includes("/fake/bin/xdg-settings "))).toBe(true)
   },
 )

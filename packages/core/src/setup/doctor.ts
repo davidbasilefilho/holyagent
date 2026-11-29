@@ -116,7 +116,7 @@ export const doctor = Effect.fn("doctor")(function* (
   const surface = piExecutionSurface(env, options.t3Workflow === true ? "t3" : options.piSurface)
   const piUsed = !cloud && (yield* piInUse(env))
   const search = usesStandaloneSearch(env, piUsed, surface)
-    ? searchToolLines(cwd, doctorToolLine)
+    ? searchToolLines(env, cwd, doctorToolLine)
     : Effect.succeed<ReadonlyArray<string>>([])
   const pi = cloud
     ? []

@@ -354,7 +354,7 @@ export const runTerminalBrowse = Effect.fn("runTerminalBrowse")(function* (
         return yield* failure("the browser or selected profile changed; run setup again")
     })
   const profile = label(expected)
-  const kept = `existing pairings were kept. Setup did not verify a connection for ${profile}.`
+  const kept = `existing pairings were kept. Setup did not verify a connection for ${profile}. Check the Browse extension Options in that profile and run browse pair only if it is not connected.`
   const open = (url: string) =>
     host.open(
       expected.executable,

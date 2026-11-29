@@ -179,13 +179,13 @@ describe("reading the browsers paired with browse", () => {
     expect(found).toEqual({
       state: "paired",
       browsers: [
-        { key: "Default" },
+        { key: "Default", pairedAt: 1 },
         { key: "Profile 1", id: "edge-desk", name: "Edge", lastSeen: 1_700_000_000_000 },
       ],
     })
     expect(JSON.stringify(found)).not.toContain(TOKEN)
     expect(describePairing(found)).toBe(
-      `2 browsers paired with browse (the extension is installed): Default, not connected yet; Edge, last seen ${BROWSE_LAST_SEEN_TEXT}`,
+      `2 browsers paired with browse (stored; current profile not verified): Default, not connected yet; Edge, last seen ${BROWSE_LAST_SEEN_TEXT}`,
     )
   })
 
@@ -277,7 +277,7 @@ describe("doctor's line on browse's pairing", () => {
   test("a paired browser is an ok line naming it", async () => {
     await writeBrowsePairing(home)
     expect(await check("normal")).toEqual([
-      `ok   pi capability browser-use pairing: 1 browser paired with browse (the extension is installed): Chrome, last seen ${BROWSE_LAST_SEEN_TEXT}`,
+      `ok   pi capability browser-use pairing: 1 browser paired with browse (stored; current profile not verified): Chrome, last seen ${BROWSE_LAST_SEEN_TEXT}`,
     ])
   })
 
@@ -355,7 +355,7 @@ describe("holyagent doctor on browse", () => {
     const result = await run("normal", { DISPLAY: ":0" })
     expect(lines(result)).toEqual([
       "ok   pi capability browser-use: normal form, specialists, nothing to install",
-      `ok   pi capability browser-use pairing: 1 browser paired with browse (the extension is installed): Chrome, last seen ${BROWSE_LAST_SEEN_TEXT}`,
+      `ok   pi capability browser-use pairing: 1 browser paired with browse (stored; current profile not verified): Chrome, last seen ${BROWSE_LAST_SEEN_TEXT}`,
     ])
   })
 
@@ -491,7 +491,7 @@ describe("holyagent setup on browse", () => {
     await writeBrowsePairing(home)
     expect(await report("normal")).toEqual([
       `= browser-use: normal form; the extension registers \`${server}\` for screen specialists and writes no file for it`,
-      `= browser-use: 1 browser paired with browse (the extension is installed): Chrome, last seen ${BROWSE_LAST_SEEN_TEXT}`,
+      `= browser-use: 1 browser paired with browse (stored; current profile not verified): Chrome, last seen ${BROWSE_LAST_SEEN_TEXT}`,
     ])
   })
 
