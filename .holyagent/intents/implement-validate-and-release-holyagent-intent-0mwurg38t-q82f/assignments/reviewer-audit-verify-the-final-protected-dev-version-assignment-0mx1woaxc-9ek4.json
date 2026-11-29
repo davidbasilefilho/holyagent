@@ -1,0 +1,31 @@
+{
+  "id": "assignment-0mx1woaxc-9ek4",
+  "intentId": "intent-0mwurg38t-q82f",
+  "intentRevision": 2,
+  "roleTask": "Reviewer.audit",
+  "slug": "verify-the-final-protected-dev-version",
+  "objective": "Verify the final protected dev version and release owner approval",
+  "state": "Ready",
+  "scope": [
+    "Protected-dev CI, npm immutable exact version and dev tag, clean installation, and explicit authorization after the release owner runs the dev test."
+  ],
+  "constraints": [
+    "Owner: release owner does the live test and authorizes; release reviewer records the evidence. Blocked until eligible dev SHA and owner approval exist; no publication in this Assignment."
+  ],
+  "criteria": [
+    {
+      "text": "The release owner tested the exact protected-dev npm version and explicitly authorized stable promotion",
+      "blocking": true,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [
+    "Exact SHA, dev workflow and npm version"
+  ],
+  "ownershipPaths": [],
+  "dependencies": [
+    "assignment-0mx1wo6jo-lkkx"
+  ],
+  "independentFrom": [],
+  "createdAt": "2026-11-29T13:59:34.993Z"
+}
