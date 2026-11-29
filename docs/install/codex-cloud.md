@@ -32,12 +32,13 @@ if [ ! -x "$prefix/bin/holyagent-cli" ]; then
     --registry=https://registry.npmjs.org "holyagent@$version"
 fi
 test "$("$prefix/bin/holyagent" --version)" = "$version"
+test "$("$prefix/bin/holyagent-cli" --version)" = "version: $version"
 "$prefix/bin/holyagent-cli" setup codex cloud \
   --output "$prefix/holyagent-cloud.zip" --reuse-identical
 ```
 
 Save the exact version, ZIP SHA-256 and skill names from the local receipt. The same version and
-directory can be prepared again. The exporter reuses identical bytes and refuses differing
+private directory can be prepared again. The exporter reuses identical bytes and refuses differing
 contents or an aliased destination rather than replacing it. This step stays local and never
 registers a plugin.
 

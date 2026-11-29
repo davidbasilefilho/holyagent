@@ -21530,7 +21530,30 @@ var destination = fn2("codexCloudArchiveDestination")(function* (env, cwd, outpu
     if (inside3(canonical, target))
       return yield* failed3("Choose an output path outside Codex profile directories.");
   }
-  return target;
+  return { directory, metadata, target };
+});
+var withArchiveDirectory = (planned, use) => gen2(function* () {
+  const { directory, metadata, target } = planned;
+  const changed = failed3("The output directory changed or could not be bound safely.");
+  const inspect = (read) => tryPromise2({ try: read, catch: () => changed });
+  const sameDirectory = (actual) => actual.isDirectory() && actual.dev === metadata.dev && actual.ino === metadata.ino;
+  const verifyPath = gen2(function* () {
+    if ((yield* inspect(() => realpath8(directory))) !== directory)
+      return yield* changed;
+    if (!sameDirectory(yield* inspect(() => stat5(directory))))
+      return yield* changed;
+  });
+  yield* verifyPath;
+  const result = process.platform !== "linux" ? yield* use(target) : yield* acquireUseRelease2(inspect(() => open7(directory, constants7.O_RDONLY | constants7.O_DIRECTORY | constants7.O_NOFOLLOW)), (parent) => gen2(function* () {
+    if (!sameDirectory(yield* inspect(() => parent.stat())))
+      return yield* changed;
+    const anchor = join31("/proc/self/fd", String(parent.fd));
+    if ((yield* inspect(() => realpath8(anchor))) !== directory)
+      return yield* changed;
+    return yield* use(join31(anchor, basename9(target)));
+  }), (parent) => ignore2(inspect(() => parent.close())));
+  yield* verifyPath;
+  return result;
 });
 var verifyExisting = fn2("verifyExistingCodexCloudArchive")(function* (path, expected) {
   const conflict = failed3("The existing output is not a standalone regular archive or does not match the bundled ZIP. It was not changed.");
@@ -21557,26 +21580,29 @@ var verifyExisting = fn2("verifyExistingCodexCloudArchive")(function* (path, exp
   }), (file) => ignore2(inspect(() => file.close())));
 });
 var exportCodexCloud = fn2("exportCodexCloud")(function* (env, cwd, output, dryRun, version = CODEX_ASSET_VERSION, reuseIdentical = false) {
-  const path = yield* destination(env, cwd, output);
+  const planned = yield* destination(env, cwd, output);
   const files = portableFiles(version);
   const size = files.reduce((total, { content }) => total + Buffer.byteLength(content), 0);
   if (size > MAX_ARCHIVE_CONTENT)
     return yield* failed3("The bundled plugin exceeds the export limit.");
   const archive = zip2(files);
-  const exists = yield* existsAt(path, "The output path could not be inspected.");
-  if (exists) {
-    if (!reuseIdentical)
-      return yield* failed3("The output path already exists. Choose a new .zip file.");
-    yield* verifyExisting(path, archive);
-  } else if (!dryRun)
-    yield* tryPromise2({
-      try: () => writeFile8(path, archive, { flag: "wx", mode: 384 }),
-      catch: (cause) => hasCode(cause, "EEXIST") ? failed3("The output path already exists. Choose a new .zip file.") : failed3(`Could not write the plugin ZIP at ${path}. If a partial file was created, choose a new output path.`)
-    });
+  const exists = yield* withArchiveDirectory(planned, (path) => gen2(function* () {
+    const present = yield* existsAt(path, "The output path could not be inspected.");
+    if (present) {
+      if (!reuseIdentical)
+        return yield* failed3("The output path already exists. Choose a new .zip file.");
+      yield* verifyExisting(path, archive);
+    } else if (!dryRun)
+      yield* tryPromise2({
+        try: () => writeFile8(path, archive, { flag: "wx", mode: 384 }),
+        catch: (cause) => hasCode(cause, "EEXIST") ? failed3("The output path already exists. Choose a new .zip file.") : failed3(`Could not write the plugin ZIP at ${planned.target}. If a partial file was created, choose a new output path.`)
+      });
+    return present;
+  }));
   return {
     status: dryRun ? "preview" : exists ? "reused" : "exported",
     diskArchive: exists ? "verified-identical" : dryRun ? "absent" : "written",
-    path,
+    path: planned.target,
     version,
     sha256: Bun.CryptoHasher.hash("sha256", archive, "hex"),
     skills: codexSkillFiles.map(({ path: skillPath }) => skillPath.split("/")[1] ?? skillPath),
