@@ -205,13 +205,18 @@ describe("controlled exact-Git preview packaging", () => {
       for (const path of [
         ".github/workflows/validation.yml",
         ".mise.toml",
+        ".Mise.toml",
         "mise.local.toml",
+        "mise.lock",
+        "mise.production.lock",
         ".config/mise/conf.d/ci.toml",
         ".tool-versions",
+        ".env",
+        "packages/runtime/.env.test",
         "packages/runtime/scripts/codex-repository-skills.ts",
       ]) {
         await Bun.write(join(directory, path), "# Fixture control change\n", { createPath: true })
-        git("add", "--", path)
+        git("add", "-f", "--", path)
         git("commit", "--quiet", "-m", "test: modified control")
         const sha = git("rev-parse", "HEAD")
         expect(await Effect.runPromise(comparePreviewControls(directory, base, sha)), path).toEqual(

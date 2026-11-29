@@ -28,9 +28,10 @@ associated pull request data reflects later ref changes. A run without the recei
 older run from before this implementation, cannot qualify.
 
 The publisher compares trusted control files before trusting any PR-run result, including changes
-to the validation workflow and automatically loaded mise configuration. A green result from a
-changed control file never authorizes that PR's own preview. Candidate CI can exercise changes to
-the product and its tests. A preview is not independent review of that code.
+to the validation workflow, mise configuration and lockfiles, and automatically loaded Bun
+configuration and environment files. A green result from a changed control file never authorizes
+that PR's own preview. Candidate CI can exercise changes to the product and its tests. A preview
+is not independent review of that code.
 
 Select the latest official run for this PR, not merely for a shared branch and SHA. A newer run
 known to belong to another PR does not suppress this channel. A newer run whose association is
