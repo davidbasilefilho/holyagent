@@ -5,7 +5,7 @@
   "roleTask": "Worker.implementation",
   "slug": "import-the-verified-official-windows-sdk",
   "objective": "Import the verified official Windows SDK Manager and resume actual package preparation after a human license handoff",
-  "state": "Ready",
+  "state": "Cancelled",
   "scope": [
     "Same Intent and PR #194; replace the inert launcher, retain independent T3 video prerequisite checks and native AVD gate."
   ],
@@ -37,5 +37,6 @@
   "dependencies": [],
   "independentFrom": [],
   "followUpOf": "assignment-0mx2clomk-jr4p",
+  "result": "stopped: Administrative retirement during state reconciliation. The shipped scope is not accepted yet. The implementation candidate is #194; assignment-0mx3hsndx-y1so owns the unperformed host acceptance. No specialist was launched or accepted from this record.\n",
   "createdAt": "2026-11-29T23:19:29.708Z"
 }
