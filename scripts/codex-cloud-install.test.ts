@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { mkdtemp, mkdir, readdir, rm, symlink, writeFile } from "node:fs/promises"
+import { mkdtemp, mkdir, readdir, readlink, rm, symlink, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { delimiter, dirname, join } from "node:path"
 
@@ -196,6 +196,88 @@ const fixture = async (configuration: {
     cleanup: () => rm(scratch, { recursive: true, force: true }),
   }
 }
+
+test.skipIf(process.platform !== "linux")(
+  "links a stable user bin only on explicit opt-in, then selects later releases without editing PATH",
+  async () => {
+    const f = await fixture({ reply: "1.2.3", bunInstall: true })
+    try {
+      const userBin = join(f.scratch, ".local", "bin")
+      const selection = join(f.root, "task-release")
+      const options = { HOLYAGENT_CLOUD_LINK_TASK_BIN: "1", HOME: f.scratch }
+      const stage = { cwd: f.scratch, prepend: [userBin] }
+      const initialPath = [userBin, "/usr/bin", "/bin"].join(delimiter)
+      const bare = () =>
+        Bun.spawnSync(
+          ["/bin/sh", "-c", "command -v holyagent-cli && exec holyagent-cli --version"],
+          {
+            env: { PATH: initialPath, HOME: f.scratch },
+            cwd: f.scratch,
+            stderr: "ignore",
+          },
+        )
+      expect(f.run("latest", true, stage).code).toBe(0)
+      expect(bare().exitCode).not.toBe(0)
+      const opted = f.run("latest", true, stage, options)
+      expect(opted.code, opted.stderr).toBe(0)
+      expect(await readlink(selection)).toBe(join(f.root, "1.2.3"))
+      expect(bare().stdout.toString().trim().split("\n")).toEqual([
+        join(userBin, "holyagent-cli"),
+        "version: 1.2.3",
+      ])
+      const original = await Bun.file(join(userBin, "holyagent-cli")).text()
+      await f.set({ reply: "1.2.4" })
+      const next = f.run("latest", true, stage, options)
+      expect(next.code, next.stderr).toBe(0)
+      expect(await readlink(selection)).toBe(join(f.root, "1.2.4"))
+      expect(await Bun.file(join(userBin, "holyagent-cli")).text()).toBe(original)
+      expect(bare().stdout.toString()).toContain("version: 1.2.4")
+      expect(f.run("latest", true, stage, options).code).toBe(0)
+      expect((await readdir(userBin)).sort()).toEqual(["holyagent", "holyagent-cli"])
+    } finally {
+      await f.cleanup()
+    }
+  },
+)
+
+test.skipIf(process.platform !== "linux")(
+  "does not rewrite a conflicting user launcher or execute a shadowed command",
+  async () => {
+    const f = await fixture({ reply: "1.2.3", bunInstall: true })
+    try {
+      const userBin = join(f.scratch, ".local", "bin")
+      const shadow = join(f.scratch, "shadow")
+      const options = { HOLYAGENT_CLOUD_LINK_TASK_BIN: "1", HOME: f.scratch }
+      await mkdir(userBin, { recursive: true })
+      await mkdir(shadow)
+      const shadowed = join(shadow, "holyagent")
+      const touched = join(f.scratch, "ran")
+      await writeFile(shadowed, `#!/bin/sh\ntouch '${touched}'\n`, { mode: 0o755 })
+      expect(f.run("latest", true, undefined, options).stderr).toContain("must already be on PATH")
+      const result = f.run("latest", true, { cwd: f.scratch, prepend: [shadow, userBin] }, options)
+      expect(result.stderr).toContain("PATH already resolves holyagent elsewhere")
+      expect(await Bun.file(touched).exists()).toBe(false)
+      const previous = join(userBin, "holyagent-cli")
+      await writeFile(previous, "# leave my launcher alone\n")
+      const conflict = f.run("latest", true, { cwd: f.scratch, prepend: [userBin] }, options)
+      expect(conflict.stderr).toContain("unmanaged holyagent-cli launcher")
+      expect(await Bun.file(previous).text()).toBe("# leave my launcher alone\n")
+      expect(await readdir(userBin)).toEqual(["holyagent-cli"])
+      await rm(previous)
+      const lowerPriority = f.run(
+        "latest",
+        true,
+        { cwd: f.scratch, prepend: [userBin, shadow] },
+        options,
+      )
+      expect(lowerPriority.code, lowerPriority.stderr).toBe(0)
+      expect(await Bun.file(touched).exists()).toBe(false)
+      expect(await Bun.file(shadowed).text()).toContain("touch")
+    } finally {
+      await f.cleanup()
+    }
+  },
+)
 
 test.skipIf(process.platform !== "linux")(
   "skips temporary and checkout-controlled ctx7 launchers including aliases",

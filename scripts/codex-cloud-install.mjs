@@ -7,9 +7,11 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  readlinkSync,
   realpathSync,
   renameSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs"
 import { delimiter, dirname, isAbsolute, join, normalize, relative, resolve, sep } from "node:path"
@@ -215,6 +217,15 @@ function localLauncher({ pkg, manifest }, name, bin) {
     fail(`The ${name} launcher did not resolve to the exact local package.`)
 }
 
+const reportsVersion = (out, name, version) =>
+  [
+    version,
+    `v${version}`,
+    `version: ${version}`,
+    `${name} ${version}`,
+    `${name} v${version}`,
+  ].includes(out)
+
 function verify(prefix, manager, version, env, cwd) {
   const pkg = localPackage(prefix, manager, "holyagent", version)
   for (const [name, bin] of Object.entries(launchers(prefix))) {
@@ -229,13 +240,7 @@ function verify(prefix, manager, version, env, cwd) {
       `${name} --version on the staged PATH`,
     )
     if (byName !== out) fail(`${name} did not resolve by name in the staged process.`)
-    if (
-      out !== version &&
-      out !== `v${version}` &&
-      out !== `version: ${version}` &&
-      out !== `${name} ${version}` &&
-      out !== `${name} v${version}`
-    )
+    if (!reportsVersion(out, name, version))
       fail(`${name} --version did not report the exact resolved version.`)
   }
 }
@@ -600,6 +605,138 @@ function configureProfile(result, target) {
 }
 
 const quote = (path) => `'${path.replaceAll("'", "'\\''")}'`
+
+function requestedTaskBin(env) {
+  if (env.HOLYAGENT_CLOUD_LINK_TASK_BIN === undefined) return undefined
+  if (env.HOLYAGENT_CLOUD_LINK_TASK_BIN !== "1")
+    fail("Omit HOLYAGENT_CLOUD_LINK_TASK_BIN or set it to 1 after verifying the task's user bin.")
+  if (!env.HOME || !isAbsolute(env.HOME) || /[\p{Cc}\p{Cf}]/u.test(env.HOME))
+    fail("Linking the task CLI requires an absolute HOME from the environment.")
+  const directory = join(env.HOME, ".local", "bin")
+  const path = env.PATH ?? ""
+  const entries = path.split(delimiter)
+  if (!entries.includes(directory))
+    fail("The selected HOME/.local/bin must already be on PATH. No PATH settings were changed.")
+  if (entries.some((entry) => !isAbsolute(entry)))
+    fail("The task PATH contains a relative entry that can shadow a stable launcher.")
+  const checkouts = checkoutRoots(realpathSync(process.cwd()))
+  const bun = onPath(path, "bun", checkouts)
+  if (!bun || checkoutRoots(dirname(directory)).length !== 0)
+    fail("Linking the task CLI requires trusted Bun and a user bin outside repository checkouts.")
+  return { directory, path, bun }
+}
+
+function linkTaskBin(result, target) {
+  const directory = retentionRoot(target.directory)
+  const root = dirname(result.prefix)
+  const current = join(root, "task-release")
+  const lock = join(directory, ".holyagent-cloud-link.lock")
+  const wrapper = (name) =>
+    `#!/bin/sh\n# HolyAgent Cloud verified user launcher\nPATH=${quote(dirname(process.execPath))}:${quote(dirname(target.bun))}:"$PATH"\nexport PATH\nexec ${quote(join(current, "bin", name))} "$@"\n`
+  const matching = (file, content) => {
+    const info = status(file)
+    return (
+      info?.isFile() &&
+      info.size === Buffer.byteLength(content) &&
+      readFileSync(file, "utf8") === content
+    )
+  }
+  const testEnv = { HOME: dirname(dirname(directory)), PATH: target.path }
+  const entries = target.path.split(delimiter)
+  const precedingPath = entries.slice(0, entries.indexOf(directory) + 1).join(delimiter)
+  // Resolve the first command without executing it. A skipped untrusted entry in a
+  // prerequisite search could otherwise still shadow the launcher on the actual PATH.
+  const resolveByName = (name, path = target.path) => {
+    const result = spawnSync("/bin/sh", ["-c", 'command -v "$1"', "sh", name], {
+      env: { ...testEnv, PATH: path },
+      cwd: lock,
+      timeout: 5000,
+      encoding: "utf8",
+      maxBuffer: 4096,
+      stdio: ["ignore", "pipe", "ignore"],
+    })
+    if (result.error || (result.status !== 0 && result.status !== 127))
+      fail(`Could not check the task PATH for ${name}.`)
+    return result.status === 0 ? result.stdout.trim() : undefined
+  }
+  const switchPointer = (from, to) => {
+    const scratch = mkdtempSync(join(root, ".task-link-"))
+    try {
+      const next = join(scratch, "selected")
+      symlinkSync(to, next)
+      if (!status(current)?.isSymbolicLink() || readlinkSync(current) !== from)
+        fail("The task release pointer changed during selection.")
+      renameSync(next, current)
+    } finally {
+      rmSync(scratch, { recursive: true, force: true })
+    }
+  }
+  mkdirSync(lock, { mode: 0o700 })
+  const created = []
+  let previous
+  let selected = false
+  try {
+    for (const name of launcherNames) {
+      const file = join(directory, name)
+      if (status(file) !== undefined && !matching(file, wrapper(name)))
+        fail(`The user bin already contains an unmanaged ${name} launcher. It was left unchanged.`)
+      const found = resolveByName(name, precedingPath)
+      if (found !== undefined && found !== file)
+        fail(
+          `The task PATH already resolves ${name} elsewhere. Existing launchers were left unchanged.`,
+        )
+    }
+    const existing = status(current)
+    if (existing !== undefined) {
+      if (!existing.isSymbolicLink()) fail("The existing task release pointer is not managed.")
+      previous = readlinkSync(current)
+      const release = previous.split(sep).at(-1)
+      if (
+        dirname(previous) !== root ||
+        !versionMatches(release, release) ||
+        !plainDirectory(previous) ||
+        !launcherNames.every((name) => matching(join(directory, name), wrapper(name)))
+      )
+        fail("The existing task release pointer does not match a managed installation.")
+      const prior = boundedJson(join(previous, receiptName), 8192)
+      if (
+        prior?.snapshotMarker !== snapshotMarker ||
+        prior.globalPrefix !== previous ||
+        prior.version !== release
+      )
+        fail("The existing task release pointer has no matching installation receipt.")
+    }
+    for (const name of launcherNames) {
+      const file = join(directory, name)
+      if (status(file) === undefined) {
+        writeFileSync(file, wrapper(name), { flag: "wx", mode: 0o755 })
+        created.push({ file, name })
+      }
+    }
+    if (previous === undefined) symlinkSync(result.prefix, current)
+    else if (previous !== result.prefix) switchPointer(previous, result.prefix)
+    selected = true
+    for (const name of launcherNames) {
+      if (resolveByName(name) !== join(directory, name))
+        fail(`The staged task PATH does not resolve the managed ${name} launcher.`)
+      const out = command(name, ["--version"], testEnv, lock, 20_000, `${name} on the task PATH`)
+      if (!reportsVersion(out, name, result.version))
+        fail(`The managed ${name} launcher did not report the exact release.`)
+    }
+    console.log(
+      `Prepared user launchers in ${directory}. Recheck by name on a fresh task's initial PATH.`,
+    )
+  } catch (error) {
+    if (selected && status(current)?.isSymbolicLink() && readlinkSync(current) === result.prefix) {
+      if (previous === undefined) rmSync(current)
+      else if (previous !== result.prefix) switchPointer(result.prefix, previous)
+    }
+    for (const { file, name } of created) if (matching(file, wrapper(name))) rmSync(file)
+    throw error
+  } finally {
+    rmSync(lock, { recursive: true, force: true })
+  }
+}
 if (
   process.argv.length === 1 ||
   process.argv[1] === "-" ||
@@ -607,6 +744,7 @@ if (
 ) {
   try {
     const target = requestedProfile(process.env)
+    const taskBin = requestedTaskBin(process.env)
     const result = installCloud()
     console.log(
       `HolyAgent ${result.reused ? "reused" : "installed"} and verified at ${result.version}.`,
@@ -626,6 +764,7 @@ if (
     console.log(`  ${quote(result.context7.launcher)} --version`)
     if (target !== undefined) configureProfile(result, target)
     else console.log("Native plugin installation, loading and activation were not verified.")
+    if (taskBin !== undefined) linkTaskBin(result, taskBin)
   } catch (error) {
     const detail =
       error.code !== undefined || error instanceof SyntaxError
