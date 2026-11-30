@@ -334,7 +334,7 @@ test("fresh Codex setup previews without mutations, then registers and checks on
   }
 })
 
-test.each(["0.180.1", "1.3.0"])(
+test.each(["0.172.0-alpha.2", "0.180.1", "1.3.0"])(
   "Codex %s can install when all required native commands and flags are available",
   async (version) => {
     const fixture = await scratch("holyagent-codex-compatible-version-")
@@ -382,7 +382,7 @@ test.each(capabilityFailures)(
     const fixture = await scratch("holyagent-codex-missing-capability-")
     try {
       const p = await profile(await realpath(fixture.directory), "existing profile", {
-        version: "1.3.0",
+        version: "0.172.0-alpha.2",
         overrides,
       })
       const saved = codexStartupConfig() + "\n" + extraSettings
@@ -405,7 +405,7 @@ test.each(capabilityFailures)(
       )
       expect(error.detail).not.toContain("npm install -g")
       if (_scenario !== "an invalid CLI version banner")
-        expect(error.detail).toContain("Detected Codex 1.3.0.")
+        expect(error.detail).toContain("Detected Codex 0.172.0-alpha.2.")
       expect(p.shell.calls.length).toBeGreaterThan(0)
       for (const call of p.shell.calls) expect(preflightLines).toContain(call.line)
       for (const call of p.shell.calls.filter(({ args }) => args.includes("--help"))) {

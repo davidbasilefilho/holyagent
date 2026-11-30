@@ -10,18 +10,17 @@ import {
   realpathSync,
   renameSync,
   rmSync,
-  rmdirSync,
   writeFileSync,
 } from "node:fs"
 import { delimiter, dirname, isAbsolute, join, normalize, relative, resolve, sep } from "node:path"
 import { pathToFileURL } from "node:url"
 
 const registry = "https://registry.npmjs.org/"
-const defaultPrefix = "/workspace/.holyagent-cloud/releases"
+const defaultPrefix = "/workspace/.holyagent-cloud/global/releases"
 const exactVersion =
   /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-([\da-z-]+(?:\.[\da-z-]+)*))?(?:\+[\da-z-]+(?:\.[\da-z-]+)*)?$/i
 const receiptName = "install-receipt.json"
-const snapshotMarker = "holyagent-codex-cloud-install/v1"
+const snapshotMarker = "holyagent-codex-cloud-install/v2"
 
 const fail = (detail) => {
   throw new Error(detail)
@@ -188,16 +187,19 @@ const command = (
 }
 
 const launcherNames = ["holyagent", "holyagent-cli"]
+const binDirectory = (prefix) => join(prefix, "bin")
 const launchers = (prefix) =>
-  Object.fromEntries(
-    launcherNames.map((name) => [name, join(prefix, "node_modules", ".bin", name)]),
-  )
+  Object.fromEntries(launcherNames.map((name) => [name, join(binDirectory(prefix), name)]))
 
-function localPackage(prefix, name, version) {
-  const modules = join(prefix, "node_modules")
+function localPackage(prefix, manager, name, version) {
+  const parents = manager === "bun" ? ["install", "global"] : ["lib"]
+  const modules = join(prefix, ...parents, "node_modules")
   const pkg = join(modules, name)
-  if (![prefix, modules, pkg, join(modules, ".bin")].every(plainDirectory))
-    fail("The installation is not a verified local package tree. No existing release was replaced.")
+  const ancestors = parents.map((_, index) => join(prefix, ...parents.slice(0, index + 1)))
+  if (![prefix, ...ancestors, modules, pkg, binDirectory(prefix)].every(plainDirectory))
+    fail(
+      "The installation is not a verified global package tree. No existing release was replaced.",
+    )
   const manifest = boundedJson(join(pkg, "package.json"), 1024 * 1024)
   if (manifest?.name !== name || manifest.version !== version)
     fail(`The installed ${name} package does not match the resolved version.`)
@@ -213,11 +215,20 @@ function localLauncher({ pkg, manifest }, name, bin) {
     fail(`The ${name} launcher did not resolve to the exact local package.`)
 }
 
-function verify(prefix, version, env, cwd) {
-  const pkg = localPackage(prefix, "holyagent", version)
+function verify(prefix, manager, version, env, cwd) {
+  const pkg = localPackage(prefix, manager, "holyagent", version)
   for (const [name, bin] of Object.entries(launchers(prefix))) {
     localLauncher(pkg, name, bin)
     const out = command(bin, ["--version"], env, cwd, 20_000, `${name} --version`)
+    const byName = command(
+      name,
+      ["--version"],
+      { ...env, PATH: [binDirectory(prefix), env.PATH].join(delimiter) },
+      cwd,
+      20_000,
+      `${name} --version on the staged PATH`,
+    )
+    if (byName !== out) fail(`${name} did not resolve by name in the staged process.`)
     if (
       out !== version &&
       out !== `v${version}` &&
@@ -229,7 +240,7 @@ function verify(prefix, version, env, cwd) {
   }
 }
 
-const context7Bin = (prefix) => join(prefix, "node_modules", ".bin", "ctx7")
+const context7Bin = (prefix) => join(binDirectory(prefix), "ctx7")
 const context7Receipt = (version, launcher, origin) => ({
   version,
   launcher,
@@ -239,11 +250,11 @@ const context7Receipt = (version, launcher, origin) => ({
 const context7Recovery =
   "Context7 anonymous documentation is blocked. Check public Context7 access, availability and anonymous quota, then rerun. No new ready receipt was written."
 
-function verifyContext7(prefix, selected, env, cwd, smoke) {
+function verifyContext7(prefix, manager, selected, env, cwd, smoke) {
   const { version: expected, origin } = selected
   const launcher = origin === "installed" ? context7Bin(prefix) : selected.launcher
   if (origin === "installed")
-    localLauncher(localPackage(prefix, "ctx7", expected), "ctx7", launcher)
+    localLauncher(localPackage(prefix, manager, "ctx7", expected), "ctx7", launcher)
   const reported = command(
     launcher,
     ["--version"],
@@ -293,12 +304,15 @@ function verifyContext7(prefix, selected, env, cwd, smoke) {
   return context7Receipt(reported, launcher, origin)
 }
 
-const receiptFor = (selection, version, prefix, context7) => ({
-  schemaVersion: 1,
+const receiptFor = (selection, version, prefix, manager, context7) => ({
+  schemaVersion: 2,
   snapshotMarker,
   package: "holyagent",
   selected: selection,
   version,
+  manager,
+  globalPrefix: prefix,
+  binDirectory: binDirectory(prefix),
   launchers: launchers(prefix),
   context7,
   nativeActivation: "unverified",
@@ -310,7 +324,9 @@ const verifyReceipt = (prefix, version, pathContext7) => {
     fail(
       "The exact release directory already exists without a matching ready receipt. It was left unchanged.",
     )
-  const ctx = saved.context7
+  const { context7: ctx, manager } = saved
+  if (manager !== "bun" && manager !== "npm")
+    fail("The exact release directory does not identify a verified global manager.")
   if (
     !ctx ||
     !versionMatches(ctx.version, ctx.version) ||
@@ -328,11 +344,12 @@ const verifyReceipt = (prefix, version, pathContext7) => {
     saved.selected,
     version,
     prefix,
+    manager,
     context7Receipt(ctx.version, launcher, ctx.origin),
   )
   if (JSON.stringify(saved) !== JSON.stringify(wanted))
     fail("The exact release directory has a different ready receipt. It was left unchanged.")
-  return wanted.context7
+  return wanted
 }
 
 /** Install and verify the selected public npm package without changing native Cloud settings. */
@@ -348,9 +365,9 @@ export function installCloud(env = process.env) {
   const npm = onPath(env.PATH ?? "", "npm", checkouts)
   const bun = onPath(env.PATH ?? "", "bun", checkouts)
   const pathContext7 = onPath(env.PATH ?? "", "ctx7", checkouts)
-  if (!npm || !bun)
+  if (!bun)
     fail(
-      "Node, npm and Bun must already be available. Put npm and Bun on PATH before running this script.",
+      "Bun is required to run HolyAgent even when npm is the package manager. No package was installed.",
     )
   const root = retentionRoot(env.HOLYAGENT_CLOUD_PREFIX ?? defaultPrefix)
   const work = mkdtempSync(join(root, ".install-"))
@@ -363,11 +380,19 @@ export function installCloud(env = process.env) {
     const global = join(work, "global.npmrc")
     writeFileSync(user, "", { flag: "wx", mode: 0o600 })
     writeFileSync(global, "", { flag: "wx", mode: 0o600 })
+    // Bun may also look at a per-project .npmrc and user bunfig. Run only in scratch.
+    const bunConfig = join(work, "bunfig.toml")
+    writeFileSync(bunConfig, "", { flag: "wx", mode: 0o600 })
+    const bunFlags = ["--no-env-file", `--config=${bunConfig}`]
     const safeEnv = {
       ...publicTransport(env),
-      PATH: [dirname(process.execPath), dirname(bun), dirname(npm), "/usr/bin", "/bin"].join(
-        delimiter,
-      ),
+      PATH: [
+        dirname(bun),
+        dirname(process.execPath),
+        ...(npm ? [dirname(npm)] : []),
+        "/usr/bin",
+        "/bin",
+      ].join(delimiter),
       HOME: home,
       TMPDIR: work,
       CI: "1",
@@ -394,26 +419,32 @@ export function installCloud(env = process.env) {
       "--ignore-scripts",
       "--prefer-online",
     ]
-    command(npm, ["--version", ...npmFlags], safeEnv, cwd, 20_000, "npm")
-    command(bun, ["--version"], safeEnv, cwd, 20_000, "Bun")
-    // Ask npm only once about a moving tag, then pin the install independently of the tag.
-    const requested = selection === "latest" || selection === "dev"
-    let version = selection
-    if (requested) {
-      const answer = command(
-        npm,
-        ["view", `holyagent@${selection}`, "version", "--json", ...npmFlags],
+    command(bun, ["--version"], safeEnv, cwd, 20_000, "Bun runtime")
+    const metadata = (spec) => {
+      const label = "Public npm registry version lookup"
+      const npmLookup = () =>
+        command(npm, ["view", spec, "version", "--json", ...npmFlags], safeEnv, cwd, 55_000, label)
+      let answer
+      if (npm) {
+        try {
+          answer = npmLookup()
+        } catch {
+          // Only fallback for lookup availability, never for an invalid or unexpected version.
+        }
+      }
+      answer ??= command(
+        bun,
+        [...bunFlags, "info", spec, "version", "--json", `--registry=${registry}`],
         safeEnv,
         cwd,
         55_000,
-        "Public npm version lookup",
+        label,
       )
-      try {
-        version = JSON.parse(answer)
-      } catch {
-        fail("Public npm did not return one exact version for the selected channel.")
-      }
+      return JSON.parse(answer)
     }
+    // Resolve a moving tag once and pin both package managers to its verified exact version.
+    const requested = selection === "latest" || selection === "dev"
+    const version = requested ? metadata(`holyagent@${selection}`) : selection
     if (!versionMatches(selection, version))
       fail(
         "Public npm did not return one exact version on the selected channel. No fallback was used.",
@@ -423,98 +454,95 @@ export function installCloud(env = process.env) {
     if (status(prefix) !== undefined) {
       if (!plainDirectory(prefix))
         fail("The exact release path already exists and is not a plain directory.")
-      const priorContext7 = verifyReceipt(prefix, version, pathContext7)
-      verify(prefix, version, safeEnv, cwd)
-      const context7 = verifyContext7(prefix, priorContext7, context7Env, cwd, true)
-      return {
-        reused: true,
-        selection,
-        version,
-        prefix,
-        receipt,
-        launchers: launchers(prefix),
-        context7,
-      }
+      const saved = verifyReceipt(prefix, version, pathContext7)
+      verify(prefix, saved.manager, version, safeEnv, cwd)
+      const context7 = verifyContext7(prefix, saved.manager, saved.context7, context7Env, cwd, true)
+      return { reused: true, ...saved, selection, prefix, receipt, context7 }
     }
     const packages = [`holyagent@${version}`]
     let selectedContext7
     if (pathContext7) {
       selectedContext7 = { origin: "on-path", launcher: pathContext7 }
     } else {
-      const result = command(
-        npm,
-        ["view", "ctx7@latest", "version", "--json", ...npmFlags],
-        safeEnv,
-        cwd,
-        55_000,
-        "Public npm Context7 version lookup",
-      )
-      const pinned = JSON.parse(result)
+      const pinned = metadata("ctx7@latest")
       if (!versionMatches("latest", pinned))
         fail("Public npm did not return one exact stable Context7 version. No fallback was used.")
       packages.push(`ctx7@${pinned}`)
       selectedContext7 = { version: pinned, origin: "installed" }
     }
-    const stage = join(work, "release")
-    mkdirSync(stage, { mode: 0o755 })
-    command(
-      npm,
-      [
-        "install",
-        ...packages,
-        `--prefix=${stage}`,
-        "--no-global",
-        "--no-save",
-        "--no-package-lock",
-        ...npmFlags,
-      ],
-      safeEnv,
-      cwd,
-      180_000,
-      "Public npm exact package install",
-    )
-    verify(stage, version, safeEnv, cwd)
-    const stagedContext7 = verifyContext7(stage, selectedContext7, context7Env, cwd, true)
-    // Exclusive mkdir reserves the version without replacing even an empty existing directory.
-    // Publish readiness only after the absolute, final-prefix launchers pass verification.
-    mkdirSync(prefix, { mode: 0o755 })
-    const identity = lstatSync(prefix)
-    let moved = false
-    let context7
-    try {
-      renameSync(join(stage, "node_modules"), join(prefix, "node_modules"))
-      moved = true
-      verify(prefix, version, safeEnv, cwd)
-      context7 = verifyContext7(prefix, stagedContext7, context7Env, cwd, false)
-      const pending = join(work, receiptName)
-      writeFileSync(
-        pending,
-        `${JSON.stringify(receiptFor(selection, version, prefix, context7), null, 2)}\n`,
-        { flag: "wx", mode: 0o644 },
-      )
-      // The ready receipt is last. This directory is new and owned by this invocation.
-      renameSync(pending, receipt)
-    } catch (error) {
-      const found = status(prefix)
-      if (found?.isDirectory() && found.dev === identity.dev && found.ino === identity.ino) {
-        if (moved) rmSync(join(prefix, "node_modules"), { recursive: true, force: true })
-        try {
-          rmdirSync(prefix)
-        } catch {
-          /* Leave any otherwise unexpected entries alone. */
+    // Reserve the final locations exclusively. Global bin links need not survive relocation.
+    // The prefix stays unready until all checks pass and the ready receipt is atomically written.
+    const install = (manager) => {
+      mkdirSync(prefix, { mode: 0o755 })
+      const identity = lstatSync(prefix)
+      let installed = false
+      try {
+        if (manager === "bun") {
+          command(
+            bun,
+            [
+              ...bunFlags,
+              "add",
+              "--global",
+              "--exact",
+              "--ignore-scripts",
+              `--registry=${registry}`,
+              ...packages,
+            ],
+            { ...safeEnv, BUN_INSTALL: prefix, BUN_INSTALL_CACHE_DIR: join(work, "bun-cache") },
+            cwd,
+            180_000,
+            "Bun global exact package install",
+          )
+        } else {
+          command(
+            npm,
+            ["install", ...packages, "--global", `--prefix=${prefix}`, ...npmFlags],
+            safeEnv,
+            cwd,
+            180_000,
+            "npm global exact package install",
+          )
         }
+        // Bun may return zero without producing a usable installation.
+        localLauncher(
+          localPackage(prefix, manager, "holyagent", version),
+          "holyagent",
+          launchers(prefix).holyagent,
+        )
+        localLauncher(
+          localPackage(prefix, manager, "holyagent", version),
+          "holyagent-cli",
+          launchers(prefix)["holyagent-cli"],
+        )
+        if (selectedContext7.origin === "installed")
+          localLauncher(
+            localPackage(prefix, manager, "ctx7", selectedContext7.version),
+            "ctx7",
+            context7Bin(prefix),
+          )
+        installed = true
+        verify(prefix, manager, version, safeEnv, cwd)
+        const context7 = verifyContext7(prefix, manager, selectedContext7, context7Env, cwd, true)
+        const record = receiptFor(selection, version, prefix, manager, context7)
+        const pending = join(work, receiptName)
+        writeFileSync(pending, `${JSON.stringify(record, null, 2)}\n`, { flag: "wx", mode: 0o644 })
+        renameSync(pending, receipt)
+        return { reused: false, ...record, selection, prefix, receipt }
+      } catch (error) {
+        const found = status(prefix)
+        const owned =
+          found?.isDirectory() && found.dev === identity.dev && found.ino === identity.ino
+        if (owned) rmSync(prefix, { recursive: true, force: true })
+        // An already installed package or anonymous-service failure is not a manager failure.
+        if (manager === "bun" && npm && owned && !installed) return undefined
+        throw error
       }
-      throw error
     }
-    return {
-      reused: false,
-      selection,
-      version,
-      prefix,
-      receipt,
-      launchers: launchers(prefix),
-      context7,
-    }
+    const preferred = install("bun")
+    if (preferred !== undefined) return preferred
+    const fallback = install("npm")
+    return { ...fallback, managerFallback: true }
   } finally {
     rmSync(work, { recursive: true, force: true })
   }
@@ -532,11 +560,22 @@ if (
       `HolyAgent ${result.reused ? "reused" : "installed"} and verified at ${result.version}.`,
     )
     console.log(`Selection: ${result.selection}`)
+    console.log(
+      `Global manager: ${result.manager}${result.managerFallback ? " (Bun global failed)" : ""}`,
+    )
     console.log(`Prefix: ${result.prefix}`)
+    console.log(`Global bin directory: ${result.binDirectory}`)
     console.log(`Receipt: ${result.receipt}`)
     console.log(`Snapshot marker: ${snapshotMarker}`)
     console.log(`In a new task, run both commands and expect ${result.version}:`)
     for (const path of Object.values(result.launchers)) console.log(`  ${quote(path)} --version`)
+    console.log("Also check holyagent and holyagent-cli by name on the new task's unchanged PATH.")
+    console.log(
+      `For explicit profile setup in the Install script after verifying the startup binding:`,
+    )
+    console.log(
+      `  PATH=${quote(result.binDirectory)}:"$PATH" ${quote(result.launchers["holyagent-cli"])} setup codex cloud --apply`,
+    )
     console.log(`Context7 ${result.context7.version} anonymous public library + docs verified.`)
     console.log(`  ${quote(result.context7.launcher)} --version`)
     console.log("Native plugin installation, loading and activation were not verified.")

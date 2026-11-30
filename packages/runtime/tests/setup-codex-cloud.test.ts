@@ -99,7 +99,9 @@ test("only the agent exposes the Cloud exporter and typed help", async () => {
     expect(help.code).toBe(0)
     expect(toonOutput(help)).toMatchObject({
       commands: expect.arrayContaining([
-        expect.objectContaining({ usage: "setup codex cloud --output <path.zip> [--dry-run]" }),
+        expect.objectContaining({
+          usage: "setup codex cloud [--instructions | --apply | --output <path.zip>] [--dry-run]",
+        }),
       ]),
     })
     const publicHelp = await invoke(args, "public")
@@ -121,7 +123,9 @@ test("only the agent exposes the Cloud exporter and typed help", async () => {
 
 test("internal argument failures and dry-run use TOON without touching the profile or writing a ZIP", async () => {
   for (const [args, message] of [
-    [[], "Missing --output"],
+    [["--apply", "--output", "file.zip"], "Choose one Cloud mode"],
+    [["--instructions", "--apply"], "Choose one Cloud mode"],
+    [["--dry-run"], "--dry-run requires"],
     [["--output", "preview.zip", "--typo"], "typo"],
     [["--output", "preview.zip", "extra"], "Expected 0 argument"],
   ] as const) {
@@ -261,4 +265,38 @@ test("concurrent exports cannot overwrite", async () => {
   expect(
     contents(Buffer.from(await Bun.file(join(fixture.directory, "race.zip")).arrayBuffer())).size,
   ).toBe(1 + codexSkillFiles.length)
+})
+
+test("instructions are read-only, and Cloud apply previews the exact environment profile", async () => {
+  for (const flags of [[], ["--instructions"]]) {
+    const instructions = await exportWith(flags)
+    expect(instructions.code).toBe(0)
+    expect(toonOutput(instructions)).toMatchObject({
+      status: "instructions",
+      version: "0.4.0-dev.test",
+      cloudActivation: "unverified",
+      steps: expect.arrayContaining([expect.stringContaining("Bun first and npm as a fallback")]),
+    })
+  }
+  for (const invalid of ["", "relative-home"]) {
+    const missing = await exportWith(["--apply"], invalid)
+    expect(missing.code).toBe(2)
+    expect(toonOutput(missing)).toMatchObject({
+      error: { tag: "Usage", message: expect.stringContaining("absolute CODEX_HOME") },
+    })
+  }
+  const preview = await exportWith(["--apply", "--dry-run"])
+  expect(preview.code).toBe(0)
+  expect(preview.stdout).not.toContain("npm install -g @openai/codex")
+  expect(toonOutput(preview)).toMatchObject({
+    status: "preview",
+    codexHome: profile,
+    cloudActivation: "unverified",
+    steps: expect.arrayContaining([
+      expect.stringContaining("keeping existing settings"),
+      expect.stringContaining("agents/"),
+    ]),
+  })
+  expect(await readdir(profile)).toEqual(["config.toml"])
+  expect(await Bun.file(join(profile, "config.toml")).text()).toBe("# Unchanged\n")
 })

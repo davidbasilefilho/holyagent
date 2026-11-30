@@ -24,7 +24,9 @@ HolyCodex v0.16.12 is the precedent for shipping separate executables and valida
 
 ## Prepare a plugin for managed Codex Cloud
 
-Use the internal entry to export a portable skills ZIP from the installed package. Choose a new filename in an existing directory, outside Codex profile directories.
+Use `holyagent-cli setup codex cloud` or `--instructions` for read-only preparation steps. With the verified Cloud startup profile already supplied in `CODEX_HOME`, use `--apply` for non-interactive native profile setup or `--apply --dry-run` to preview. A successful apply returns `profile-configured`, not managed runtime activation. See the [managed Cloud guide](install/codex-cloud.md).
+
+Use explicit `--output` to export a portable skills ZIP from the installed package instead. Choose a new filename in an existing directory, outside Codex profile directories.
 
 ```sh
 holyagent-cli setup codex cloud --output ./holyagent-cloud.zip --dry-run

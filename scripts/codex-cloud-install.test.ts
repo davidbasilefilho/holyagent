@@ -24,22 +24,24 @@ else if (args[0] === "docs") {
 const fakeNpm = String.raw`#!/usr/bin/env node
 const fs = require("node:fs")
 const path = require("node:path")
-const args = process.argv.slice(2)
+const bun = path.basename(process.argv[1]) === "bun"
+const args = process.argv.slice(2).filter((arg) => arg !== "--no-env-file" && !arg.startsWith("--config="))
 const fixture = JSON.parse(fs.readFileSync(path.join(__dirname, "fixture.json"), "utf8"))
-fs.appendFileSync(path.join(__dirname, "commands.jsonl"), JSON.stringify({args, cwd: process.cwd(), env: process.env}) + "\n")
-if (args[0] === "--version") console.log("11.0.0")
-else if (args[0] === "view") console.log(JSON.stringify(args[1] === "ctx7@latest" ? fixture.contextReply : fixture.reply))
-else if (args[0] === "install") {
-  if (fixture.failedInstall) {
+fs.appendFileSync(path.join(__dirname, bun ? "bun.jsonl" : "commands.jsonl"), JSON.stringify({args, cwd: process.cwd(), env: process.env}) + "\n")
+if (args[0] === "--version") console.log(bun ? "1.4.5" : "11.0.0")
+else if ((args[0] === "view" || args[0] === "info")) console.log(JSON.stringify(args[1] === "ctx7@latest" ? fixture.contextReply : fixture.reply))
+else if (args[0] === "install" || args[0] === "add") {
+  if (fixture.failedInstall || (bun && !fixture.bunInstall)) {
     console.error("private synthetic failure details")
     process.exit(19)
   }
-  const prefix = args.find((arg) => arg.startsWith("--prefix=")).slice(9)
-  const modules = path.join(prefix, "node_modules")
+  if (!args.includes("--global") || !args.includes("--ignore-scripts")) process.exit(94)
+  const prefix = bun ? process.env.BUN_INSTALL : args.find((arg) => arg.startsWith("--prefix=")).slice(9)
+  const modules = bun ? path.join(prefix, "install", "global", "node_modules") : path.join(prefix, "lib", "node_modules")
   const pkg = path.join(modules, "holyagent")
-  const bin = path.join(modules, ".bin")
+  const bin = path.join(prefix, "bin")
   const names = ["holyagent", "holyagent-cli"]
-  const version = args[1].slice("holyagent@".length)
+  const version = args.find((arg) => arg.startsWith("holyagent@")).slice("holyagent@".length)
   fs.mkdirSync(path.join(pkg, "scripts"), {recursive: true})
   fs.mkdirSync(bin)
   fs.writeFileSync(path.join(pkg, "package.json"), JSON.stringify({
@@ -72,6 +74,8 @@ else if (args[0] === "install") {
 const fixture = async (configuration: {
   readonly reply: unknown
   readonly wrongAgent?: boolean
+  readonly bunInstall?: boolean
+  readonly noNpm?: boolean
   readonly failedInstall?: boolean
   readonly externalContext?: boolean
   readonly contextReply?: unknown
@@ -98,8 +102,8 @@ const fixture = async (configuration: {
     )
   await mkdir(bin)
   await set()
-  await writeFile(join(bin, "npm"), fakeNpm, { mode: 0o755 })
-  await writeFile(join(bin, "bun"), "#!/usr/bin/env node\nconsole.log('1.4.5')\n", { mode: 0o755 })
+  if (!configuration.noNpm) await writeFile(join(bin, "npm"), fakeNpm, { mode: 0o755 })
+  await writeFile(join(bin, "bun"), fakeNpm, { mode: 0o755 })
   const externalContext = join(bin, "ctx7")
   const executable = configuration.externalContext ? externalContext : join(bin, "ctx7-fixture")
   await writeFile(
@@ -119,7 +123,13 @@ const fixture = async (configuration: {
     const result = Bun.spawnSync(args, {
       cwd: invocation?.cwd ?? scratch,
       env: {
-        PATH: withBun ? [...(invocation?.prepend ?? []), bin, dirname(node)].join(delimiter) : "",
+        PATH: withBun
+          ? [
+              ...(invocation?.prepend ?? []),
+              bin,
+              ...(configuration.noNpm ? [] : [dirname(node)]),
+            ].join(delimiter)
+          : "",
         HOLYAGENT_CLOUD_PREFIX: root,
         NPM_CONFIG_REGISTRY: "https://example.invalid/",
         NPM_TOKEN: "synthetic-not-for-the-child",
@@ -163,6 +173,11 @@ const fixture = async (configuration: {
     set,
     externalContext,
     commands: () => calls(join(bin, "commands.jsonl")),
+    bun: () => calls(join(bin, "bun.jsonl")),
+    runByName: (prefix: string) =>
+      Bun.spawnSync(["/bin/sh", "-c", "exec holyagent-cli --version"], {
+        env: { PATH: [prefix, dirname(node)].join(delimiter) },
+      }),
     context: () => calls(contextLog),
     cleanup: () => rm(scratch, { recursive: true, force: true }),
   }
@@ -192,7 +207,6 @@ test.skipIf(process.platform !== "linux")(
         "--version",
         "library",
         "docs",
-        "--version",
       ])
     } finally {
       await f.cleanup()
@@ -209,11 +223,15 @@ test.skipIf(process.platform !== "linux")(
       expect(result.code, result.stderr).toBe(0)
       const prefix = join(f.root, "1.2.3")
       const receipt = join(prefix, "install-receipt.json")
-      const publicCli = join(prefix, "node_modules/.bin/holyagent")
-      const agentCli = join(prefix, "node_modules/.bin/holyagent-cli")
+      const publicCli = join(prefix, "bin/holyagent")
+      const agentCli = join(prefix, "bin/holyagent-cli")
       expect(result.stdout).toContain("installed and verified at 1.2.3")
+      expect(result.stdout).toContain("Global manager: npm (Bun global failed)")
+      const nameCheck = f.runByName(join(prefix, "bin"))
+      expect(nameCheck.exitCode).toBe(0)
+      expect(nameCheck.stdout.toString()).toContain("version: 1.2.3")
       expect(result.stdout).toContain(`Receipt: ${receipt}`)
-      expect(result.stdout).toContain("Snapshot marker: holyagent-codex-cloud-install/v1")
+      expect(result.stdout).toContain("Snapshot marker: holyagent-codex-cloud-install/v2")
       expect(result.stdout).toContain(`'${publicCli}' --version`)
       expect(result.stdout).toContain(`'${agentCli}' --version`)
       expect(result.stdout).toContain(
@@ -224,25 +242,28 @@ test.skipIf(process.platform !== "linux")(
       )
       const original = await Bun.file(receipt).text()
       expect(JSON.parse(original)).toEqual({
-        schemaVersion: 1,
-        snapshotMarker: "holyagent-codex-cloud-install/v1",
+        schemaVersion: 2,
+        snapshotMarker: "holyagent-codex-cloud-install/v2",
         package: "holyagent",
         selected: "latest",
         version: "1.2.3",
+        manager: "npm",
+        globalPrefix: prefix,
+        binDirectory: join(prefix, "bin"),
         launchers: { holyagent: publicCli, "holyagent-cli": agentCli },
         nativeActivation: "unverified",
         context7: {
           version: contextVersion,
-          launcher: join(prefix, "node_modules/.bin/ctx7"),
+          launcher: join(prefix, "bin/ctx7"),
           origin: "installed",
           anonymousDocs: "verified",
         },
       })
       const calls = await f.commands()
-      expect(calls.map(({ args }) => args[0])).toEqual(["--version", "view", "view", "install"])
-      expect(calls[1]?.args.slice(0, 4)).toEqual(["view", "holyagent@latest", "version", "--json"])
-      expect(calls[2]?.args.slice(0, 4)).toEqual(["view", "ctx7@latest", "version", "--json"])
-      expect(calls[3]?.args.slice(1, 3)).toEqual(["holyagent@1.2.3", `ctx7@${contextVersion}`])
+      expect(calls.map(({ args }) => args[0])).toEqual(["view", "view", "install"])
+      expect(calls[0]?.args.slice(0, 4)).toEqual(["view", "holyagent@latest", "version", "--json"])
+      expect(calls[1]?.args.slice(0, 4)).toEqual(["view", "ctx7@latest", "version", "--json"])
+      expect(calls[2]?.args.slice(1, 3)).toEqual(["holyagent@1.2.3", `ctx7@${contextVersion}`])
       for (const item of calls) {
         expect(item.args).toContain("--registry=https://registry.npmjs.org/")
         expect(item.args).toContain("--ignore-scripts")
@@ -258,7 +279,6 @@ test.skipIf(process.platform !== "linux")(
         "--version",
         "library",
         "docs",
-        "--version",
       ])
       const reused = f.run("1.2.3")
       expect(reused.stdout).toContain("reused and verified at 1.2.3")
@@ -268,7 +288,6 @@ test.skipIf(process.platform !== "linux")(
         "--version",
         "library",
         "docs",
-        "--version",
         "--version",
         "library",
         "docs",
@@ -289,8 +308,8 @@ test.skipIf(process.platform !== "linux")(
       const result = f.run("dev")
       expect(result.code, result.stderr).toBe(0)
       const calls = await f.commands()
-      expect(calls[1]?.args[1]).toBe("holyagent@dev")
-      expect(calls[3]?.args[1]).toBe("holyagent@1.2.3-dev.2026-01-01.gabc")
+      expect(calls[0]?.args[1]).toBe("holyagent@dev")
+      expect(calls[2]?.args[1]).toBe("holyagent@1.2.3-dev.2026-01-01.gabc")
     } finally {
       await f.cleanup()
     }
@@ -313,7 +332,9 @@ test.skipIf(process.platform !== "linux")(
       try {
         expect(f.run(selection).code).not.toBe(0)
         expect((await f.commands()).filter(({ args }) => args[0] === "install")).toHaveLength(0)
-        expect(f.run(undefined, false).stderr).toContain("npm and Bun must already be available")
+        expect(f.run(undefined, false).stderr).toContain(
+          "Bun is required to run HolyAgent even when npm is the package manager",
+        )
       } finally {
         await f.cleanup()
       }
@@ -361,7 +382,6 @@ test.skipIf(process.platform !== "linux")(
         ["--version"],
         ["library", "react", "useState React 19 API", "--json"],
         ["docs", "/reactjs/react.dev", "React useState initial state", "--json"],
-        ["--version"],
       ])
       for (const call of calls) {
         expect(call.env.CONTEXT7_API_KEY).toBeUndefined()
@@ -467,11 +487,41 @@ test.skipIf(process.platform !== "linux")(
       expect(await Bun.file(join(prefix, "keep.txt")).text()).toBe("unowned")
       await rm(prefix, { recursive: true })
       expect(f.run().code).toBe(0)
-      const launcher = join(prefix, "node_modules/.bin/holyagent")
+      const launcher = join(prefix, "bin/holyagent")
       await rm(launcher)
       await symlink("/bin/false", launcher)
       expect(f.run().stderr).toContain("did not resolve to the exact local package")
       expect((await f.commands()).filter(({ args }) => args[0] === "install")).toHaveLength(1)
+    } finally {
+      await f.cleanup()
+    }
+  },
+)
+
+test.skipIf(process.platform !== "linux")(
+  "prefers Bun global, verifies a new PATH process, and works with no npm",
+  async () => {
+    const f = await fixture({ reply: "1.2.3-dev.1", bunInstall: true, noNpm: true })
+    try {
+      const result = f.run("dev")
+      expect(result.code, result.stderr).toBe(0)
+      expect(result.stdout).toContain("Global manager: bun")
+      expect(await f.commands()).toEqual([])
+      const manager = await f.bun()
+      expect(manager.map(({ args }) => args[0])).toEqual(["--version", "info", "info", "add"])
+      const prefix = join(f.root, "1.2.3-dev.1")
+      expect(manager.at(-1)?.env.BUN_INSTALL).toBe(prefix)
+      expect(manager.at(-1)?.env.NPM_TOKEN).toBeUndefined()
+      expect(manager.at(-1)?.args).toContain("holyagent@1.2.3-dev.1")
+      expect(
+        await Bun.file(
+          join(prefix, "install", "global", "node_modules", "holyagent", "package.json"),
+        ).exists(),
+      ).toBe(true)
+      expect(f.runByName(join(prefix, "bin")).stdout.toString()).toContain("1.2.3-dev.1")
+      expect(f.runByName(join(prefix, "missing")).exitCode).toBe(127)
+      expect(f.run("dev").stdout).toContain("reused and verified")
+      expect((await f.bun()).filter(({ args }) => args[0] === "add")).toHaveLength(1)
     } finally {
       await f.cleanup()
     }

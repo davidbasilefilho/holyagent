@@ -8748,6 +8748,7 @@ var HINTS = {
   BrowserLaunchFailed: "Check the message: install uv (uvx) and a Chromium as `holyagent doctor` says, then restart the session; run `holyagent doctor` to see what the headless browser-use form needs.",
   StateModeRefused: "Leave the mode as it is and work with it. To change it deliberately, move the records by hand first: the command never moves or deletes them.",
   CodexCloudExportFailure: "Check the output path and run `holyagent-cli setup codex cloud --help`.",
+  CodexCloudProfileFailure: "Keep the selected startup profile and review the native Codex setup diagnostic. Setup does not install or update the managed CLI.",
   StateLocked: "Another process holds the state lock; retry in a moment.",
   Unauthorized: "Use the operation only through a host that grants the required authority.",
   StateIo: "Check the path, permissions and Git state named in the error. Resolve any branch name conflict and retry.",
@@ -21449,6 +21450,8 @@ var adaptAgentInput = (path, argv) => {
   return reportInput(command, argv, help.usage);
 };
 
+import { isAbsolute as isAbsolute16 } from "path";
+
 import { lstat as lstat10, realpath as realpath8, stat as stat5, writeFile as writeFile7 } from "fs/promises";
 import { basename as basename8, dirname as dirname14, extname, isAbsolute as isAbsolute12, join as join30, relative as relative8, resolve as resolve15, sep as sep8 } from "path";
 var captures_default = `You have no shell. What you judge from depends on the target, and the target record in your criteria tells you the platform, the variants and the sizes the evidence must cover:
@@ -22646,29 +22649,4968 @@ var exportCodexCloud = fn2("exportCodexCloud")(function* (env, cwd, output, dryR
   };
 });
 
+import { join as join37 } from "path";
+import { realpath as realpath9, stat as stat7 } from "fs/promises";
+import { release as release3 } from "os";
+import { isAbsolute as isAbsolute13, win32 as win3213 } from "path";
+
+import { constants as constants8 } from "fs";
+import { posix as posix9, win32 as win3210 } from "path";
+
+import { Buffer as Buffer2 } from "buffer";
+import { win32 as win329 } from "path";
+var protocolExecutables = fromJsonString2(Struct({ http: String5, https: String5 }));
+var probe = String.raw`
+$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
+[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+$env:PSModulePath = [IO.Path]::Combine($PSHOME, 'Modules')
+Microsoft.PowerShell.Utility\Add-Type -TypeDefinition @'
+using System.Runtime.InteropServices;
+using System.Text;
+
+public static class HolyAgentProtocolAssociation {
+    private const uint NotTruncate = 0x20;
+    private const uint NoFixups = 0x100;
+    private const uint IsProtocol = 0x1000;
+    private const uint Executable = 2;
+
+    [DllImport("shlwapi.dll", EntryPoint = "AssocQueryStringW", ExactSpelling = true,
+        CharSet = CharSet.Unicode)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    private static extern int Query(uint flags, uint value, string association, string verb,
+        [Out] StringBuilder output, ref uint size);
+
+    public static string ExecutableFor(string protocol) {
+        uint size = 4096;
+        var output = new StringBuilder((int)size);
+        return Query(IsProtocol | NoFixups | NotTruncate, Executable, protocol, null,
+            output, ref size) == 0 && output.Length != 0 ? output.ToString() : null;
+    }
+}
+'@
+@{
+    http = [HolyAgentProtocolAssociation]::ExecutableFor('http')
+    https = [HolyAgentProtocolAssociation]::ExecutableFor('https')
+} | Microsoft.PowerShell.Utility\ConvertTo-Json -Compress
+`;
+var encodedProbe = Buffer2.from(probe, "utf16le").toString("base64");
+var systemPath = /^[a-z]:[/\\][^<>:"|?*]+$/i;
+var localExe = /^(?:\\\\\?\\)?[a-z]:[/\\][^<>:"|?*]+\.exe$/i;
+var timeout2 = 20000;
+var maxOutput = 64 * 1024;
+var noControls = (value) => Array.from(value).every((character) => {
+  const code = character.charCodeAt(0);
+  return code >= 32 && code !== 127;
+});
+var variable = (env, name) => env[name] ?? Object.entries(env).find(([key]) => key.toLowerCase() === name.toLowerCase())?.[1];
+var windowsDefaultExecutables = fn2("windowsDefaultExecutables")(function* (env, _cwd) {
+  const system = firstNonEmpty2(variable(env, "SystemRoot"), variable(env, "WINDIR"));
+  if (system === undefined || !systemPath.test(system) || !noControls(system) || win329.normalize(system) !== system.replaceAll("/", "\\"))
+    return;
+  const root = win329.normalize(system);
+  const powershell = win329.join(root, "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
+  const shell = yield* Shell;
+  const result = yield* shell.run(powershell, ["-NoLogo", "-NoProfile", "-NonInteractive", "-EncodedCommand", encodedProbe], {
+    cwd: root,
+    stdin: "closed"
+  }).pipe(timeoutOption2(timeout2));
+  if (isNone2(result) || result.value.exitCode !== 0 || result.value.stdout.length > maxOutput)
+    return;
+  const parsed = yield* decodeUnknownEffect2(protocolExecutables)(result.value.stdout, {
+    onExcessProperty: "error"
+  }).pipe(option2);
+  if (isNone2(parsed))
+    return;
+  const { http, https } = parsed.value;
+  return localExe.test(http) && noControls(http) && localExe.test(https) && noControls(https) ? { http, https } : undefined;
+});
+
+var isChromiumBrowser = (browser) => browser.family === "chromium";
+var BROWSERS = [
+  {
+    id: "chrome",
+    name: "Google Chrome",
+    clients: ["Google Chrome", "Chrome"],
+    winExe: ["chrome.exe"],
+    winInstall: ["Google/Chrome/Application/chrome.exe"],
+    app: "Google Chrome",
+    commands: ["google-chrome", "google-chrome-stable"]
+  },
+  {
+    id: "chrome-beta",
+    name: "Google Chrome Beta",
+    clients: ["Google Chrome Beta", "Chrome Beta"],
+    winExe: ["chrome.exe"],
+    winInstall: ["Google/Chrome Beta/Application/chrome.exe"],
+    app: "Google Chrome Beta",
+    commands: ["google-chrome-beta"]
+  },
+  {
+    id: "chrome-canary",
+    name: "Google Chrome Canary",
+    clients: ["Google Chrome Canary", "Chrome Canary"],
+    winExe: ["chrome.exe"],
+    winInstall: ["Google/Chrome SxS/Application/chrome.exe"],
+    app: "Google Chrome Canary"
+  },
+  { id: "chrome-unstable", name: "Google Chrome Unstable", commands: ["google-chrome-unstable"] },
+  {
+    id: "chromium",
+    name: "Chromium",
+    clients: ["Chromium"],
+    winExe: ["chromium.exe", "chrome.exe"],
+    winInstall: ["Chromium/Application/chrome.exe"],
+    app: "Chromium",
+    commands: ["chromium", "chromium-browser"]
+  },
+  {
+    id: "edge",
+    name: "Microsoft Edge",
+    clients: ["Microsoft Edge", "MSEdge"],
+    winExe: ["msedge.exe"],
+    winInstall: ["Microsoft/Edge/Application/msedge.exe"],
+    app: "Microsoft Edge",
+    commands: ["microsoft-edge", "microsoft-edge-stable"]
+  },
+  {
+    id: "brave",
+    name: "Brave",
+    clients: ["Brave", "Brave Browser", "BraveSoftware.Brave-Browser"],
+    winExe: ["brave.exe"],
+    winInstall: ["BraveSoftware/Brave-Browser/Application/brave.exe"],
+    app: "Brave Browser",
+    commands: ["brave", "brave-browser"]
+  },
+  {
+    id: "opera",
+    name: "Opera",
+    clients: ["Opera", "OperaStable"],
+    winExe: ["opera.exe", "launcher.exe"],
+    winInstall: [
+      "Programs/Opera/opera.exe",
+      "Programs/Opera/launcher.exe",
+      "Opera/opera.exe",
+      "Opera/launcher.exe"
+    ],
+    app: "Opera",
+    commands: ["opera"]
+  },
+  {
+    id: "vivaldi",
+    name: "Vivaldi",
+    clients: ["Vivaldi"],
+    winExe: ["vivaldi.exe"],
+    winInstall: ["Vivaldi/Application/vivaldi.exe"],
+    app: "Vivaldi",
+    commands: ["vivaldi", "vivaldi-stable"]
+  },
+  {
+    id: "helium",
+    name: "Helium",
+    clients: ["Helium"],
+    winExe: ["helium.exe", "chrome.exe"],
+    winInstall: ["imput/Helium/Application/chrome.exe"],
+    app: "Helium",
+    commands: ["helium", "helium-browser"]
+  },
+  { id: "arc", name: "Arc", clients: ["Arc"], winExe: ["Arc.exe"], app: "Arc" },
+  {
+    id: "firefox",
+    name: "Firefox",
+    family: "gecko",
+    clients: ["Firefox", "FirefoxURL"],
+    winExe: ["firefox.exe"],
+    winInstall: ["Mozilla Firefox/firefox.exe", "Programs/Mozilla Firefox/firefox.exe"],
+    app: "Firefox",
+    macExe: "firefox",
+    commands: ["firefox", "firefox-esr"]
+  },
+  {
+    id: "librewolf",
+    name: "LibreWolf",
+    family: "gecko",
+    clients: ["LibreWolf"],
+    winExe: ["librewolf.exe"],
+    commands: ["librewolf"]
+  },
+  {
+    id: "waterfox",
+    name: "Waterfox",
+    family: "gecko",
+    clients: ["Waterfox"],
+    winExe: ["waterfox.exe"],
+    commands: ["waterfox"]
+  }
+];
+var envOf = (env, name, windows) => env[name] ?? (windows ? Object.entries(env).find(([key]) => key.toLowerCase() === name.toLowerCase())?.[1] : undefined);
+var localPath = (value, windows) => {
+  if (Array.from(value).some((char) => (char.codePointAt(0) ?? 0) < 32))
+    return;
+  if (windows)
+    return /^[a-z]:[/\\]/i.test(value) && !value.includes('"') ? win3210.normalize(value) : undefined;
+  return value.startsWith("/") ? posix9.normalize(value) : undefined;
+};
+var checkFile = (path, executable, windows) => gen2(function* () {
+  const fs = yield* fileSystem;
+  const metadata = yield* tryPromise2(() => fs.stat(path));
+  if (!metadata.isFile() || executable && metadata.size === 0)
+    return false;
+  if (executable && !windows)
+    yield* try_2(() => fs.accessSync(path, constants8.X_OK));
+  return true;
+}).pipe(orElseSucceed2(() => false));
+var oneFile = (paths, windows) => findFirst2([...new Set(paths)], (path) => checkFile(path, true, windows));
+var profileRoot = (browser, env, platform) => {
+  const windows = platform === "win32";
+  const home = envOf(env, windows ? "USERPROFILE" : "HOME", windows) ?? homeDirectory2(env);
+  if (browser.id === "firefox") {
+    if (windows)
+      return localPath(win3210.join(envOf(env, "APPDATA", true) ?? win3210.join(home, "AppData", "Roaming"), "Mozilla", "Firefox"), true);
+    return localPath(posix9.join(home, platform === "darwin" ? "Library/Application Support/Firefox" : ".mozilla/firefox"), false);
+  }
+  const profileEnv = windows ? {
+    ...env,
+    HOME: home,
+    LOCALAPPDATA: envOf(env, "LOCALAPPDATA", true),
+    APPDATA: envOf(env, "APPDATA", true)
+  } : env;
+  const directory = browserDirectories(profileEnv, platform).find(({ name }) => name === browser.name)?.directory;
+  return directory === undefined ? undefined : localPath(!windows && process.platform === "win32" ? directory.replaceAll("\\", "/") : directory, windows);
+};
+var compatibility = (browser, platform, profileDirectory) => browser.family === "gecko" ? "unsupported" : browser.id === "helium" && platform === "win32" || profileDirectory === undefined ? "unverified" : "supported";
+var evidence = (browser, source, platform, profileDirectory, executable) => ({
+  id: browser.id,
+  name: browser.name,
+  family: browser.family ?? "chromium",
+  source,
+  browseCompatibility: compatibility(browser, platform, profileDirectory),
+  ...profileDirectory === undefined ? {} : { profileDirectory },
+  ...executable === undefined ? {} : { executable }
+});
+var knownPaths = (browser, env, platform) => {
+  const home = homeDirectory2(env);
+  if (platform === "win32") {
+    const user = envOf(env, "USERPROFILE", true) ?? home;
+    const programRoots = [
+      envOf(env, "LOCALAPPDATA", true) ?? win3210.join(user, "AppData", "Local"),
+      ...["ProgramW6432", "ProgramFiles", "ProgramFiles(x86)"].map((name) => envOf(env, name, true))
+    ];
+    return programRoots.flatMap((root) => root !== undefined && localPath(root, true) !== undefined ? (browser.winInstall ?? []).map((rest) => win3210.join(root, rest)) : []);
+  }
+  if (platform === "darwin" && browser.app !== undefined) {
+    const app = browser.app;
+    return ["/Applications", posix9.join(home, "Applications")].filter(posix9.isAbsolute).map((root) => posix9.join(root, `${app}.app`, "Contents/MacOS", browser.macExe ?? app));
+  }
+  if (platform === "linux")
+    return ["/usr/bin", "/usr/local/bin"].flatMap((root) => (browser.commands ?? []).map((command) => posix9.join(root, command)));
+  return [];
+};
+var uniqueWinNames = (browser) => (browser.winExe ?? []).filter((exe) => exe.toLowerCase() !== "launcher.exe" && BROWSERS.filter((candidate) => candidate.winExe?.includes(exe)).length === 1);
+var pathsOnPath = (browser, env, windows) => {
+  const pathApi = windows ? win3210 : posix9;
+  const names = windows ? uniqueWinNames(browser) : browser.commands ?? [];
+  return (envOf(env, "PATH", windows) ?? "").split(pathApi.delimiter).flatMap((entry) => {
+    const root = localPath(entry, windows);
+    return root === undefined ? [] : names.map((exe) => pathApi.join(root, exe));
+  });
+};
+var Clients = "SOFTWARE\\Clients\\StartMenuInternet";
+var AppPaths = "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths";
+var hives = ["HKEY_CURRENT_USER", "HKEY_LOCAL_MACHINE"];
+var RegistryValue = String5.check(isPattern2(/^\s*.+?\s+REG_(?:EXPAND_)?SZ\s+.+$/i));
+var registryExecutable = (stdout, env) => {
+  for (const line of stdout.split(/\r?\n/)) {
+    if (!is2(RegistryValue)(line))
+      continue;
+    const match = /\sREG_(EXPAND_)?SZ\s+(.+)$/i.exec(line);
+    let command = match?.[2]?.trim();
+    if (command === undefined)
+      continue;
+    if (match?.[1] !== undefined)
+      command = command.replaceAll(/%([^%]+)%/g, (raw, name) => envOf(env, name, true) ?? raw);
+    const parsed = /^(?:"([^"]+\.exe)"|([^"\r\n]+?\.exe))(?:\s|$)/i.exec(command);
+    const exe = parsed?.[1] ?? parsed?.[2];
+    if (exe !== undefined)
+      return localPath(exe, true);
+  }
+  return;
+};
+var registryReader = fn2("registryReader")(function* (env) {
+  const root = envOf(env, "SystemRoot", true) ?? envOf(env, "WINDIR", true);
+  const local = root === undefined ? undefined : localPath(root, true);
+  if (local === undefined)
+    return;
+  const reg = win3210.join(local, "System32", "reg.exe");
+  if (!(yield* checkFile(reg, true, true)))
+    return;
+  const shell = yield* Shell;
+  return (key, args) => shell.run(reg, ["query", key, ...args], { cwd: local }).pipe(map4(({ exitCode, stdout }) => exitCode === 0 ? stdout : ""));
+});
+var localNames = (directory) => gen2(function* () {
+  const fs = yield* fileSystem;
+  return yield* try_2(() => fs.readdirSync(directory)).pipe(orElseSucceed2(() => []));
+});
+var identityKey = (name) => name.toLowerCase().replaceAll(/[^a-z\d]+/g, "-").replace(/^-|-$/g, "").slice(0, 80);
+var registeredBrowser = fn2("registeredBrowser")(function* (key, name, executable, source, platform) {
+  const windows = platform === "win32";
+  const path = windows ? win3210 : posix9;
+  const folder = path.dirname(executable);
+  const isFile = (file) => checkFile(file, false, windows);
+  const isLibrary = (base) => isFile(path.join(folder, base));
+  const gecko = yield* isLibrary(windows ? "xul.dll" : "libxul.so");
+  const chromium = gecko ? false : yield* gen2(function* () {
+    if (windows) {
+      if (yield* isLibrary("chrome.dll"))
+        return true;
+      const versions = (yield* localNames(folder)).filter((entry) => /^\d+(?:\.\d+){2,4}$/.test(entry)).slice(0, 12);
+      const version = yield* findFirst2(versions, (entry) => isFile(path.join(folder, entry, "chrome.dll")));
+      if (version._tag === "Some")
+        return true;
+    }
+    return (yield* isLibrary("resources.pak")) && ((yield* isLibrary("chrome_100_percent.pak")) || (yield* isLibrary("chrome-sandbox")));
+  });
+  return {
+    id: `${source === "registry" ? "registered" : "desktop"}-${identityKey(key)}`,
+    name,
+    executable,
+    source,
+    family: gecko ? "gecko" : chromium ? "chromium" : "unknown",
+    browseCompatibility: gecko ? "unsupported" : "unverified"
+  };
+});
+var windowsRegistrations = fn2("windowsRegistrations")(function* (env) {
+  const read = yield* registryReader(env);
+  const registered = new Map;
+  const extra = [];
+  if (read === undefined)
+    return { registered, extra };
+  const views = ["/reg:64", "/reg:32"];
+  const query = (key, view, value) => read(key, [...value ? ["/ve"] : [], view]);
+  const roots = hives.flatMap((hive) => views.map((view) => ({ hive, view })));
+  const all = yield* forEach2(roots, ({ hive, view }) => query(`${hive}\\${Clients}`, view, false).pipe(map4((text) => ({ hive, view, text }))), { concurrency: 4 });
+  for (const { hive, view, text } of all) {
+    const prefix = `${hive}\\${Clients}\\`;
+    const children = text.split(/\r?\n/).map((line) => line.trim()).filter((line) => line.toLowerCase().startsWith(prefix.toLowerCase())).map((line) => line.slice(prefix.length)).filter((child) => /^[\w .-]{1,80}$/.test(child) && identityKey(child) !== "").slice(0, 48);
+    const chosen = children.flatMap((client) => {
+      const name = client.toLowerCase();
+      const browser = BROWSERS.find(({ clients }) => clients?.some((entry) => {
+        const registeredName = entry.toLowerCase();
+        if (name === registeredName)
+          return true;
+        return name.startsWith(registeredName + "-") && /^[a-f\d]{6,}$/i.test(name.slice(registeredName.length + 1));
+      }));
+      return browser !== undefined && registered.has(browser.id) ? [] : [{ client, browser }];
+    });
+    const verified = yield* forEach2(chosen, ({ client, browser }) => gen2(function* () {
+      const output = yield* query(`${prefix}${client}\\shell\\open\\command`, view, true);
+      const path = registryExecutable(output, env);
+      if (path === undefined || !(yield* checkFile(path, true, true)))
+        return;
+      if (browser === undefined) {
+        const display = yield* query(`${prefix}${client}`, view, true);
+        const name = /^\s*\(Default\)\s+REG_SZ\s+([^\p{Cc}]{1,100})$/imu.exec(display)?.[1]?.trim() || client;
+        return yield* registeredBrowser(client, name, path, "registry", "win32");
+      }
+      return browser.winExe?.some((exe) => exe.toLowerCase() === win3210.basename(path).toLowerCase()) ? { id: browser.id, path } : undefined;
+    }), { concurrency: 4 });
+    for (const entry of verified) {
+      if (entry === undefined)
+        continue;
+      if ("path" in entry) {
+        if (!registered.has(entry.id))
+          registered.set(entry.id, entry.path);
+      } else if (!extra.some((browser) => browser.id === entry.id))
+        extra.push(entry);
+    }
+  }
+  const missing = BROWSERS.filter((browser) => !registered.has(browser.id));
+  const appNames = ["chrome.exe", "firefox.exe", "helium.exe"].filter((exe) => missing.some(({ winExe }) => winExe?.includes(exe)));
+  const appResults = yield* forEach2(roots.flatMap(({ hive, view }) => appNames.map((exe) => ({ hive, view, exe }))), ({ hive, view, exe }) => query(`${hive}\\${AppPaths}\\${exe}`, view, true).pipe(map4((stdout) => ({ exe, path: registryExecutable(stdout, env) }))), { concurrency: 4 });
+  for (const { exe, path } of appResults) {
+    if (path === undefined || win3210.basename(path).toLowerCase() !== exe || !(yield* checkFile(path, true, true)))
+      continue;
+    const browser = missing.find((candidate) => uniqueWinNames(candidate).includes(exe) || candidate.winInstall?.some((suffix) => path.toLowerCase().endsWith(`\\${win3210.normalize(suffix).toLowerCase()}`)));
+    if (browser !== undefined && !registered.has(browser.id))
+      registered.set(browser.id, path);
+  }
+  return { registered, extra };
+});
+var linuxDesktopRoots = (env) => {
+  const userData = localPath(env.XDG_DATA_HOME ?? "", false) ?? posix9.join(homeDirectory2(env), ".local/share");
+  const systemData = (env.XDG_DATA_DIRS || "/usr/local/share:/usr/share").split(":");
+  return [...new Set([userData, ...systemData])].flatMap((root) => {
+    const local = localPath(root, false);
+    return local === undefined ? [] : [posix9.join(local, "applications")];
+  });
+};
+var desktopEntry = (value) => /^[\w.-]{1,120}\.desktop$/.test(value);
+var linuxDesktopRegistration = fn2("linuxDesktopRegistration")(function* (env, file) {
+  const fs = yield* fileSystem;
+  const shell = yield* Shell;
+  const metadata = yield* tryPromise2(() => fs.stat(file)).pipe(option2);
+  if (metadata._tag === "None")
+    return { present: false };
+  if (!metadata.value.isFile() || metadata.value.size > 64 * 1024)
+    return { present: true };
+  const source = yield* tryPromise2(() => fs.readFile(file, "utf8")).pipe(orElseSucceed2(() => ""));
+  const group = source.split(/^\[Desktop Entry\]\s*$/m)[1]?.split(/^\[/m)[0] ?? "";
+  const values = (field) => group.split(/\r?\n/).find((line) => line.startsWith(`${field}=`))?.slice(field.length + 1).split(";") ?? [];
+  if (!/^Type=Application\s*$/m.test(group) || /^Hidden=true\s*$/im.test(group) || !values("Categories").includes("WebBrowser") && !values("MimeType").some((mimeType) => mimeType === "x-scheme-handler/http" || mimeType === "x-scheme-handler/https"))
+    return { present: true };
+  const name = /^Name=([^\p{Cc}]{1,100})$/mu.exec(group)?.[1]?.trim();
+  const match = /^Exec=(?:"([^"\r\n]+)"|([^\s"=]+))/m.exec(group);
+  const binary = match?.[1] ?? match?.[2];
+  if (!name || binary === undefined)
+    return { present: true };
+  const path = localPath(binary, false);
+  const located = path === undefined && /^[\w.-]+$/.test(binary) ? yield* shell.which(binary, { strict: { cwd: homeDirectory2(env) } }) : undefined;
+  const executable = path ?? (located?._tag === "Some" ? located.value : undefined);
+  if (executable === undefined || ["env", "flatpak", "snap", "sh", "bash", "zsh"].includes(posix9.basename(executable)) || !(yield* checkFile(executable, true, false)))
+    return { present: true };
+  return { present: true, executable, name };
+});
+var linuxRegistrations = fn2("linuxRegistrations")(function* (env) {
+  const seen = new Set;
+  const extra = [];
+  for (const root of linuxDesktopRoots(env)) {
+    for (const entry of (yield* localNames(root)).filter(desktopEntry).slice(0, 500)) {
+      if (seen.has(entry))
+        continue;
+      seen.add(entry);
+      const { executable, name } = yield* linuxDesktopRegistration(env, posix9.join(root, entry));
+      if (executable === undefined || name === undefined)
+        continue;
+      extra.push({
+        ...yield* registeredBrowser(entry.slice(0, -8), name, executable, "desktop-entry", "linux"),
+        desktopEntry: entry
+      });
+    }
+  }
+  return extra;
+});
+var macRegistrations = fn2("macRegistrations")(function* (env) {
+  const home = homeDirectory2(env);
+  const extra = [];
+  for (const root of ["/Applications", posix9.join(home, "Applications")].filter(posix9.isAbsolute)) {
+    const bundles = (yield* localNames(root)).filter((name) => /^[^/\p{Cc}]{1,120}\.app$/u.test(name)).slice(0, 160);
+    for (const bundle of bundles) {
+      const name = bundle.slice(0, -4);
+      if (identityKey(name) === "" || BROWSERS.some(({ app }) => app === name))
+        continue;
+      const contents = posix9.join(root, bundle, "Contents");
+      const resources = posix9.join(contents, "Resources");
+      const macos = posix9.join(contents, "MacOS");
+      const executables = (yield* localNames(macos)).filter((entry) => /^[^/\p{Cc}]{1,120}$/u.test(entry));
+      const executable = posix9.join(macos, executables.find((entry) => entry.toLowerCase() === name.toLowerCase()) ?? name);
+      if (!(yield* checkFile(executable, true, false)))
+        continue;
+      const gecko = (yield* checkFile(posix9.join(macos, "XUL"), false, false)) && (yield* checkFile(posix9.join(resources, "browser", "omni.ja"), false, false));
+      const frameworks = posix9.join(contents, "Frameworks");
+      const engine = gecko ? undefined : yield* findFirst2((yield* localNames(frameworks)).filter((entry) => /^[^/\p{Cc}]{1,120} Framework\.framework$/u.test(entry) && entry !== "Electron Framework.framework"), (entry) => checkFile(posix9.join(frameworks, entry, "Versions/Current/Helpers/chrome_crashpad_handler"), false, false));
+      if (gecko || engine?._tag === "Some")
+        extra.push({
+          id: `app-${identityKey(name)}`,
+          name,
+          executable,
+          source: "known-path",
+          family: gecko ? "gecko" : "chromium",
+          browseCompatibility: gecko ? "unsupported" : "unverified"
+        });
+    }
+  }
+  return extra;
+});
+var discoverBrowsers = fn2("discoverBrowsers")(function* (env, platform = process.platform) {
+  const windows = platform === "win32";
+  const path = windows ? win3210 : posix9;
+  if (!windows && platform !== "linux" && platform !== "darwin")
+    return [];
+  const registry = windows ? yield* windowsRegistrations(env) : undefined;
+  const browsers = yield* forEach2(BROWSERS, (browser) => gen2(function* () {
+    const profileDirectory = profileRoot(browser, env, platform);
+    const registered = registry?.registered.get(browser.id);
+    if (registered !== undefined)
+      return evidence(browser, "registry", platform, profileDirectory, registered);
+    const known = yield* oneFile(knownPaths(browser, env, platform), windows);
+    if (known._tag === "Some")
+      return evidence(browser, "known-path", platform, profileDirectory, known.value);
+    const resolved = yield* oneFile(pathsOnPath(browser, env, windows), windows);
+    if (resolved._tag === "Some")
+      return evidence(browser, "path", platform, profileDirectory, resolved.value);
+    if (profileDirectory === undefined)
+      return;
+    const markers = browser.family === "gecko" ? ["profiles.ini"] : ["Local State", "Default/Preferences"];
+    for (const marker of markers)
+      if (yield* checkFile(path.join(profileDirectory, marker), false, windows))
+        return evidence(browser, "profile", platform, profileDirectory);
+    return;
+  }), { concurrency: 4 });
+  const extra = registry?.extra ?? (platform === "linux" ? yield* linuxRegistrations(env) : yield* macRegistrations(env));
+  const found = browsers.filter((browser) => browser !== undefined);
+  const identity = (file) => windows ? file?.toLowerCase() : file;
+  for (const browser of extra) {
+    if (!found.some((entry) => entry.id === browser.id || identity(entry.executable) === identity(browser.executable)))
+      found.push(browser);
+  }
+  return found;
+});
+var WEB_SCHEMES = ["http", "https"];
+var MAC_DEFAULT = `
+ObjC.import("AppKit");
+ObjC.import("Foundation");
+function handler(scheme) {
+  var url = $.NSURL.URLWithString(scheme + "://example.invalid/");
+  var app = $.NSWorkspace.sharedWorkspace.URLForApplicationToOpenURL(url);
+  if (!app || app.isNil()) return null;
+  var bundle = $.NSBundle.bundleWithURL(app);
+  if (!bundle || bundle.isNil()) return null;
+  return { path: ObjC.unwrap(app.path), id: ObjC.unwrap(bundle.bundleIdentifier) };
+}
+JSON.stringify({ http: handler("http"), https: handler("https") });
+`;
+var MacHandler = Struct({ path: String5, id: String5 });
+var MacDefault = fromJsonString2(Struct({ http: MacHandler, https: MacHandler }));
+var canonicalPath = (path) => fileSystem.pipe(flatMap2((fs) => tryPromise2(() => fs.realpath(path))), orElseSucceed2(() => {
+  return;
+}));
+var matchingBrowser = fn2("matchingBrowser")(function* (target, candidates, identity, normalize) {
+  const key = normalize(target);
+  if (key === undefined)
+    return;
+  const exact = candidates.filter((candidate) => {
+    const path = identity(candidate);
+    return path !== undefined && normalize(path) === key;
+  });
+  if (exact.length > 0)
+    return exact.length === 1 ? exact[0]?.id : undefined;
+  const real = yield* canonicalPath(target);
+  const realKey = real === undefined ? undefined : normalize(real);
+  if (realKey === undefined)
+    return;
+  const matches = yield* filter3(candidates, (candidate) => gen2(function* () {
+    const path = identity(candidate);
+    if (path === undefined || normalize(path) === undefined)
+      return false;
+    const resolved = yield* canonicalPath(path);
+    return resolved !== undefined && normalize(resolved) === realKey;
+  }));
+  return matches.length === 1 ? matches[0]?.id : undefined;
+});
+var windowsIdentity = (path) => localPath(path.replace(/^\\\\\?\\(?=[a-z]:[\\/])/i, ""), true)?.toLowerCase();
+var posixIdentity = (path) => localPath(path, false);
+var macBundle = ({ executable }) => {
+  if (executable === undefined || posix9.basename(posix9.dirname(executable)) !== "MacOS")
+    return;
+  const contents = posix9.dirname(posix9.dirname(executable));
+  const app = posix9.dirname(contents);
+  return posix9.basename(contents) === "Contents" && app.endsWith(".app") ? app : undefined;
+};
+var linuxDefaultExecutables = fn2("linuxDefaultExecutables")(function* (env, cwd) {
+  if (!env.DISPLAY && !env.WAYLAND_DISPLAY)
+    return;
+  const shell = yield* Shell;
+  const strict = { cwd, excludeCheckout: true };
+  const settings = yield* shell.which("xdg-settings", { strict });
+  const mime = yield* shell.which("xdg-mime", { strict });
+  const home = homeDirectory2(env);
+  const session = [
+    "DISPLAY",
+    "WAYLAND_DISPLAY",
+    "XAUTHORITY",
+    "DBUS_SESSION_BUS_ADDRESS",
+    "DESKTOP_SESSION",
+    "XDG_CURRENT_DESKTOP",
+    "XDG_SESSION_DESKTOP",
+    "XDG_SESSION_TYPE",
+    "XDG_RUNTIME_DIR",
+    "XDG_CONFIG_HOME",
+    "XDG_CONFIG_DIRS",
+    "XDG_DATA_HOME",
+    "XDG_DATA_DIRS",
+    "KDE_FULL_SESSION",
+    "KDE_SESSION_VERSION",
+    "GNOME_DESKTOP_SESSION_ID"
+  ].flatMap((key) => env[key] === undefined ? [] : [`${key}=${env[key]}`]);
+  const query = (tool, args) => shell.run("/usr/bin/env", [
+    "-i",
+    "PATH=/usr/bin:/bin:/usr/local/bin:/run/current-system/sw/bin",
+    `HOME=${home}`,
+    ...session,
+    tool,
+    ...args
+  ], { cwd: home, stdin: "closed" }).pipe(timeoutOption2(4000), map4((value) => value._tag === "Some" ? value.value : undefined));
+  const result = yield* forEach2(WEB_SCHEMES, (scheme) => gen2(function* () {
+    const specific = settings._tag === "Some" ? yield* query(settings.value, ["get", "default-url-scheme-handler", scheme]) : undefined;
+    const result = specific?.exitCode === 0 || mime._tag === "None" ? specific : yield* query(mime.value, ["query", "default", `x-scheme-handler/${scheme}`]);
+    const desktop = result?.exitCode === 0 ? result.stdout.trim() : "";
+    if (!desktopEntry(desktop))
+      return;
+    for (const root of linuxDesktopRoots(env)) {
+      const registration = yield* linuxDesktopRegistration(env, posix9.join(root, desktop));
+      if (registration.present)
+        return registration.executable;
+    }
+    return;
+  }), { concurrency: 2 });
+  const [http, https] = result;
+  return http === undefined || https === undefined ? undefined : { http, https };
+});
+var systemDefaultBrowser = fn2("systemDefaultBrowser")(function* (env, cwd, detected, platform = process.platform) {
+  const candidates = detected.filter((browser) => browser.executable !== undefined && isChromiumBrowser(browser));
+  if (candidates.length === 0)
+    return;
+  if (platform === "darwin") {
+    if (!(yield* checkFile("/usr/bin/osascript", true, false)))
+      return;
+    const shell = yield* Shell;
+    const query = yield* shell.run("/usr/bin/osascript", ["-l", "JavaScript", "-e", MAC_DEFAULT], {
+      cwd,
+      stdin: "closed"
+    }).pipe(timeoutOption2(4000));
+    if (query._tag === "None")
+      return;
+    const result = query.value;
+    if (result.exitCode !== 0 || result.stdout.length > 16384)
+      return;
+    const handlers = yield* decodeUnknownEffect2(MacDefault)(result.stdout, {
+      onExcessProperty: "error"
+    }).pipe(option2);
+    if (handlers._tag === "None")
+      return;
+    const { http, https } = handlers.value;
+    if (http.id !== https.id || !/^[\w.-]{1,256}$/.test(http.id) || !http.path.endsWith(".app") || !https.path.endsWith(".app"))
+      return;
+    const left = yield* matchingBrowser(http.path, candidates, macBundle, posixIdentity);
+    const right = yield* matchingBrowser(https.path, candidates, macBundle, posixIdentity);
+    return left === right ? left : undefined;
+  }
+  const handlers = platform === "win32" ? yield* windowsDefaultExecutables(env, cwd) : platform === "linux" ? yield* linuxDefaultExecutables(env, cwd) : undefined;
+  if (handlers === undefined)
+    return;
+  const normalize = platform === "win32" ? windowsIdentity : posixIdentity;
+  const executable = (candidate) => candidate.executable;
+  const left = yield* matchingBrowser(handlers.http, candidates, executable, normalize);
+  const right = yield* matchingBrowser(handlers.https, candidates, executable, normalize);
+  return left === right ? left : undefined;
+});
+var checkBrowserExecutable = fn2("checkBrowserExecutable")(function* (env, absolutePath, platform = process.platform) {
+  const windows = platform === "win32";
+  const clean = localPath(absolutePath, windows);
+  if (clean === undefined || windows && !clean.toLowerCase().endsWith(".exe") || !(yield* checkFile(clean, true, windows)))
+    return;
+  const key = windows ? clean.toLowerCase() : clean;
+  const browser = BROWSERS.find((candidate) => [...knownPaths(candidate, env, platform), ...pathsOnPath(candidate, env, windows)].some((path) => (windows ? path.toLowerCase() : path) === key));
+  return browser === undefined ? {
+    id: "manual",
+    name: "Manually selected browser",
+    family: "unknown",
+    executable: clean,
+    source: "manual",
+    browseCompatibility: "unverified"
+  } : evidence(browser, "manual", platform, profileRoot(browser, env, platform), clean);
+});
+import { mkdir as mkdir10, mkdtemp as mkdtemp5, rm as rm11 } from "fs/promises";
+import { tmpdir as tmpdir4 } from "os";
+import { join as join31 } from "path";
+class BrowserLaunchFailed extends TaggedError2("BrowserLaunchFailed") {
+  get message() {
+    return this.reason;
+  }
+}
+var READY_TIMEOUT_MS = 20000;
+var POLL_MS = 100;
+var STOP_GRACE_MS = 3000;
+var FOLDERS2 = { profile: "profile", config: "browser-use", harness: "harness" };
+var chromiumArguments = (profile, sandbox) => [
+  "--headless=new",
+  "--remote-debugging-port=0",
+  "--remote-debugging-address=127.0.0.1",
+  `--user-data-dir=${profile}`,
+  "--no-first-run",
+  "--no-default-browser-check",
+  "--disable-dev-shm-usage",
+  ...sandbox ? [] : ["--no-sandbox"],
+  "about:blank"
+];
+var SERVER_ENVIRONMENT_ALLOWLIST = [
+  "PATH",
+  "HOME",
+  "USER",
+  "LOGNAME",
+  "SHELL",
+  "TMPDIR",
+  "TMP",
+  "TEMP",
+  "LANG",
+  "TZ",
+  "TERM",
+  "HTTP_PROXY",
+  "HTTPS_PROXY",
+  "NO_PROXY",
+  "ALL_PROXY",
+  "SSL_CERT_FILE",
+  "SSL_CERT_DIR",
+  "REQUESTS_CA_BUNDLE",
+  "UV_CACHE_DIR",
+  "UV_NATIVE_TLS",
+  "UV_PYTHON_INSTALL_DIR",
+  "XDG_CACHE_HOME",
+  "XDG_DATA_HOME",
+  "SYSTEMROOT",
+  "SYSTEMDRIVE",
+  "WINDIR",
+  "COMSPEC",
+  "PATHEXT",
+  "USERPROFILE",
+  "APPDATA",
+  "LOCALAPPDATA",
+  "PROGRAMDATA",
+  "PROGRAMFILES"
+];
+var ALLOWED_NAMES = new Set(SERVER_ENVIRONMENT_ALLOWLIST);
+var reachesServer = (name) => {
+  const upper = name.toUpperCase();
+  return ALLOWED_NAMES.has(upper) || upper.startsWith("LC_");
+};
+var serverEnvironment = (inherited, port, folders) => ({
+  ...Object.fromEntries(Object.entries(definedEnv2(inherited)).filter(([name]) => reachesServer(name))),
+  BU_CDP_URL: `http://127.0.0.1:${port}`,
+  BU_NAME: `holyagent-${port}`,
+  ANONYMIZED_TELEMETRY: "0",
+  BROWSER_USE_CONFIG_DIR: folders.config,
+  BH_HOME: folders.harness,
+  BROWSER_HARNESS_HOME: folders.harness
+});
+var parseDevToolsActivePort = (text) => {
+  const [line, rest] = text.split(`
+`);
+  if (line === undefined || rest === undefined)
+    return;
+  const port = Number(line.trim());
+  return Number.isInteger(port) && port > 0 && port <= 65535 ? port : undefined;
+};
+var failed4 = (reason) => new BrowserLaunchFailed({ reason });
+var awaitDevTools = (host, chromium, profile, timeoutMs, pollMs) => {
+  const again = (poll) => sleep2(pollMs).pipe(andThen2(poll));
+  const poll = suspend2(() => host.devToolsPort(profile).pipe(flatMap2((port) => port === undefined ? again(poll) : host.answers(`http://127.0.0.1:${port}/json/version`).pipe(flatMap2((ok) => ok ? succeed6(port) : again(poll))))));
+  const answered = poll.pipe(timeoutOption2(timeoutMs), flatMap2((result) => isSome2(result) ? succeed6(result.value) : fail5(failed4(`the DevTools endpoint did not answer within ${timeoutMs} ms: Chromium never wrote DevToolsActivePort in the profile directory ${profile} or never answered on the port it reported (a Chromium wrapper that ignores --user-data-dir writes it elsewhere)`))));
+  const exitedFirst = chromium.exited.pipe(flatMap2((code) => fail5(failed4(`Chromium exited with code ${code} before its DevTools endpoint answered`))));
+  return raceFirst2(answered, exitedFirst);
+};
+var launch = (host, options) => scoped2(gen2(function* () {
+  const { chromium: executable } = options;
+  if (executable === undefined)
+    return yield* failed4(`no Chromium was found; ${options.chromiumFix}`);
+  const base = yield* acquireRelease2(host.temporaryDirectory("holyagent-browser-"), (path) => host.removeDirectory(path));
+  const folders = {
+    profile: join31(base, FOLDERS2.profile),
+    config: join31(base, FOLDERS2.config),
+    harness: join31(base, FOLDERS2.harness)
+  };
+  for (const folder of Object.values(folders))
+    yield* host.makeDirectory(folder);
+  const inherited = definedEnv2(options.env);
+  const chromium = yield* acquireRelease2(host.spawn({
+    command: executable,
+    args: chromiumArguments(folders.profile, !host.root),
+    env: inherited,
+    stdio: "ignore"
+  }), (running) => running.stop);
+  const port = yield* awaitDevTools(host, chromium, folders.profile, options.readyTimeoutMs ?? READY_TIMEOUT_MS, options.pollMs ?? POLL_MS);
+  const server = yield* acquireRelease2(host.spawn({
+    command: options.server.command,
+    args: options.server.args,
+    env: serverEnvironment(inherited, port, folders),
+    stdio: "inherit"
+  }), (running) => running.stop);
+  const browserLost = chromium.exited.pipe(flatMap2((code) => fail5(failed4(`Chromium exited with code ${code} while the server was running`))));
+  return yield* raceFirst2(server.exited, browserLost);
+}));
+var runBrowserServer = (host, options) => scoped2(gen2(function* () {
+  const received = yield* host.signals;
+  return yield* raceFirst2(launch(host, options), received);
+}));
+var SIGNALS = [
+  ["SIGINT", 130],
+  ["SIGTERM", 143],
+  ["SIGHUP", 129]
+];
+var reason = (cause) => cause instanceof Error ? cause.message : String(cause);
+var terminateGroup = (child) => try_2(() => {
+  if (Number.isInteger(child.pid) && child.pid > 1)
+    process.kill(-child.pid, "SIGTERM");
+}).pipe(ignore2);
+var stopGroup = (child, platform = process.platform) => gen2(function* () {
+  const exit = promise2(() => child.exited).pipe(timeoutOption2(STOP_GRACE_MS));
+  if (platform === "win32") {
+    if (child.exitCode === null)
+      yield* killGroup(child, platform);
+    yield* exit;
+    return;
+  }
+  yield* terminateGroup(child);
+  yield* exit;
+  yield* killGroup(child, platform);
+});
+var liveHost = {
+  spawn: (spec) => try_2({
+    try: () => {
+      const child = Bun.spawn({
+        cmd: [spec.command, ...spec.args],
+        env: { ...spec.env },
+        stdin: spec.stdio === "inherit" ? "inherit" : "ignore",
+        stdout: spec.stdio === "inherit" ? "inherit" : "ignore",
+        stderr: spec.stdio === "inherit" ? "inherit" : "ignore",
+        detached: true
+      });
+      return {
+        exited: promise2(() => child.exited),
+        stop: stopGroup(child)
+      };
+    },
+    catch: (cause) => failed4(`cannot start ${spec.command}: ${reason(cause)}`)
+  }),
+  devToolsPort: (profile) => tryPromise2(() => Bun.file(join31(profile, "DevToolsActivePort")).text()).pipe(map4(parseDevToolsActivePort), orElseSucceed2(() => {
+    return;
+  })),
+  answers: (url) => tryPromise2(() => fetch(url, { signal: AbortSignal.timeout(1000) })).pipe(map4((response) => response.ok), orElseSucceed2(() => false)),
+  temporaryDirectory: (prefix) => tryPromise2({
+    try: () => mkdtemp5(join31(tmpdir4(), prefix)),
+    catch: (cause) => failed4(`cannot create a temporary directory: ${reason(cause)}`)
+  }),
+  makeDirectory: (path) => tryPromise2({
+    try: () => mkdir10(path, { recursive: true }),
+    catch: (cause) => failed4(`cannot create ${path}: ${reason(cause)}`)
+  }).pipe(asVoid2),
+  removeDirectory: (path) => tryPromise2(() => rm11(path, { recursive: true, force: true, maxRetries: 5 })).pipe(ignore2),
+  signals: acquireRelease2(sync2(() => {
+    const received = makeUnsafe2();
+    const handlers = SIGNALS.map(([name, code]) => {
+      const handler = () => void doneUnsafe(received, succeed6(code));
+      process.on(name, handler);
+      return [name, handler];
+    });
+    return { received, handlers };
+  }), ({ handlers }) => sync2(() => {
+    for (const [name, handler] of handlers)
+      process.off(name, handler);
+  })).pipe(map4(({ received }) => _await(received))),
+  root: process.getuid?.() === 0
+};
+
+import { get as get2 } from "http";
+import { posix as posix10, win32 as win3211 } from "path";
+var DEFAULT_PORT = 19988;
+var validPort = (value) => typeof value === "number" && Number.isInteger(value) && value > 0 && value <= 65535;
+var RelayVersion = fromJsonString2(Struct({ version: String5, runtime: optionalKey2(String5) }));
+var browseRelaySafe = (port) => callback2((resume) => {
+  const request = get2({ host: "127.0.0.1", port, path: "/version", agent: false }, (reply) => {
+    if (reply.statusCode !== 200) {
+      reply.destroy();
+      resume(succeed6(false));
+      return;
+    }
+    let body = "";
+    reply.setEncoding("utf8");
+    reply.on("data", (part) => {
+      body += part;
+      if (body.length > 16384) {
+        reply.destroy();
+        resume(succeed6(false));
+      }
+    });
+    reply.once("error", () => resume(succeed6(false)));
+    reply.once("end", () => {
+      const decoded = decodeUnknownOption2(RelayVersion)(body);
+      resume(succeed6(isSome2(decoded) && decoded.value.runtime === "rust"));
+    });
+  });
+  request.once("error", (error) => resume(succeed6(error.code === "ECONNREFUSED")));
+  return sync2(() => {
+    request.destroy();
+  });
+}).pipe(timeoutOption2(800), map4(getOrElse(() => false)));
+var checkLocalBrowseRelay = fn2("checkBrowseDesktopRelay")(function* (env, probe, platform = process.platform) {
+  const refuse = (message) => new SetupFailure({ message });
+  const windows = platform === "win32";
+  const path = windows ? win3211 : posix10;
+  const absolute = (candidate) => {
+    if (!path.isAbsolute(candidate))
+      return false;
+    if (!windows || /^[a-z]:[\\/]/i.test(candidate))
+      return true;
+    if (candidate.startsWith("\\\\?\\"))
+      return /^(?:[a-z]:\\|unc\\[^\\]+\\[^\\]+(?:\\|$))/i.test(candidate.slice(4));
+    return /^[\\/]{2}[^\\/?.][^\\/]*[\\/][^\\/]+(?:[\\/]|$)/.test(candidate);
+  };
+  const custom = firstNonEmpty2(env.OPENCODE_BROWSER_HOME);
+  if (custom !== undefined && !absolute(custom))
+    return yield* refuse("OPENCODE_BROWSER_HOME must be fully qualified for automatic pairing");
+  const home = env.HOME ?? env.USERPROFILE;
+  const xdgDirectories = [env.XDG_CONFIG_HOME, env.XDG_STATE_HOME, env.XDG_DATA_HOME];
+  if (custom === undefined && windows && xdgDirectories.some((dir) => dir !== undefined && path.isAbsolute(dir) && !absolute(dir)))
+    return yield* refuse("Browse cannot verify a Windows XDG path without a complete drive or UNC share");
+  const root = (xdg, folder) => custom ?? (xdg !== undefined && absolute(xdg) ? path.join(xdg, "browse") : home !== undefined && absolute(home) ? path.join(home, folder, "browse") : undefined);
+  const config = root(env.XDG_CONFIG_HOME, ".config");
+  const state = root(env.XDG_STATE_HOME, ".local/state");
+  const data = root(env.XDG_DATA_HOME, ".local/share");
+  if (config === undefined || state === undefined || data === undefined)
+    return yield* refuse("the Browse relay folders could not be verified; use Browse's own pairing instructions");
+  const { value } = yield* readJsonObjectSnapshot(path.join(config, "config.json"));
+  const hostname = value.hostname;
+  if (hostname !== undefined && (typeof hostname !== "string" || !["127.0.0.1", "::1", "[::1]", "localhost"].includes(hostname.trim().toLowerCase())))
+    return yield* refuse("the existing Browse relay is configured for remote access. Use Browse's own instructions instead of this local handoff");
+  const rawPort = env.OPENCODE_BROWSER_PORT?.trim() ?? "";
+  const pinned = /^\+?\d+$/.test(rawPort) ? Number(rawPort) : NaN;
+  const port = validPort(pinned) ? pinned : DEFAULT_PORT;
+  const fs = yield* fileSystem;
+  const legacyPaths = [
+    path.join(data, "site-secrets"),
+    path.join(data, "secrets"),
+    path.join(data, "relays", String(port), "sessions.json")
+  ];
+  for (const entry of legacyPaths) {
+    const missing = yield* tryPromise2(() => fs.lstat(entry)).pipe(match4({
+      onSuccess: () => false,
+      onFailure: ({ cause }) => cause instanceof Error && ("code" in cause) && cause.code === "ENOENT"
+    }));
+    if (!missing)
+      return yield* refuse("Browse has legacy data or an unreadable data folder; use Browse's own instructions so setup does not change it");
+  }
+  const ports = new Set([port]);
+  if (!validPort(pinned)) {
+    const { value: receipt } = yield* readJsonObjectSnapshot(path.join(state, "relays", String(port), "relay.json"));
+    if (receipt.configuredPort === port && validPort(receipt.port))
+      ports.add(receipt.port);
+  }
+  for (const endpoint of ports) {
+    if (!(yield* probe(endpoint)))
+      return yield* refuse("an existing listener could not be verified as a native Browse relay; use Browse's own instructions so setup does not replace it");
+  }
+});
+
+import { dirname as dirname16, join as join33 } from "path";
+var {$ } = globalThis.Bun;
+var shellLive = (env) => {
+  const bunBin = pathWithBunBin({ ...env }, { home: homeDirectory2(env), bunInstall: env.BUN_INSTALL });
+  return succeed5(Shell, Shell.of({
+    which: (command, options) => sync2(() => findCommand(env, command, options, Bun.which)),
+    run: (command, args, options) => options.stdin === "closed" ? flatMap2(Shell, (native) => native.run(command, args, options)).pipe(provide3(Shell.live(env))) : tryPromise2({
+      try: () => $`${command} ${args}`.cwd(options.cwd).env(shellRunEnvironment(env, options.env, bunBin, options.searchPath)).quiet().nothrow().then((result) => ({
+        exitCode: result.exitCode,
+        stdout: result.stdout.toString(),
+        stderr: result.stderr.toString()
+      })),
+      catch: (error) => String(error)
+    }).pipe(catch_2((message) => succeed6({ exitCode: 127, stdout: "", stderr: message })))
+  }));
+};
+
+import { lstat as lstat11, mkdir as mkdir11, mkdtemp as mkdtemp6, readdir as readdir5, rename as rename7, rm as rm12, stat as stat6, writeFile as writeFile8 } from "fs/promises";
+import { userInfo } from "os";
+import { basename as basename9, dirname as dirname15, join as join32, posix as posix11, win32 as win3212 } from "path";
+import { pathToFileURL } from "url";
+
+var TUI_BUNDLE = "setup-tui.js";
+
+var TUI_MANIFEST_NAME = "holyagent-setup-tui";
+var Dependencies = optional2(Record(String5, String5));
+var Entry = TupleWithRest(Tuple([
+  String5,
+  String5,
+  Struct({
+    dependencies: Dependencies,
+    optionalDependencies: Dependencies,
+    peerDependencies: Dependencies
+  })
+]), [Unknown2]);
+var Lock = Struct({
+  lockfileVersion: Number5,
+  configVersion: optional2(Number5),
+  packages: Record(String5, Unknown2)
+});
+
+var TUI_PACKAGES = {
+  "@opentui/core": "0.9.9",
+  "@opentui/solid": "0.9.9",
+  "solid-js": "1.9.20"
+};
+var TUI_LOCK = `{
+  "lockfileVersion": 2,
+  "configVersion": 1,
+  "workspaces": {
+    "": {
+      "name": "holyagent-setup-tui",
+      "dependencies": {
+        "@opentui/core": "0.9.9",
+        "@opentui/solid": "0.9.9",
+        "solid-js": "1.9.20"
+      }
+    }
+  },
+  "packages": {
+    "@babel/code-frame": [
+      "@babel/code-frame@7.29.7",
+      "",
+      {
+        "dependencies": {
+          "@babel/helper-validator-identifier": "^7.29.7",
+          "js-tokens": "^4.0.0",
+          "picocolors": "^1.1.1"
+        }
+      },
+      "sha512-Aup7aUOfpbAUg2ROOJN6Iw5f9DMBlzu0mIkm/malLQFN/YQgO48wCj0Kxa3sEHJvPVFg7siR+qRInwXd2qhQKw=="
+    ],
+    "@babel/compat-data": [
+      "@babel/compat-data@7.29.7",
+      "",
+      {},
+      "sha512-locTkQyKvwIEgBzVrn8693ebc97F2U8ZHjbXwDXJ5Fn2TCpNwTlKcaKLkdHop5c/icOFE7qt7Q9JC5hnKNa6Gg=="
+    ],
+    "@babel/core": [
+      "@babel/core@7.29.7",
+      "",
+      {
+        "dependencies": {
+          "@babel/code-frame": "^7.29.7",
+          "@babel/generator": "^7.29.7",
+          "@babel/helper-compilation-targets": "^7.29.7",
+          "@babel/helper-module-transforms": "^7.29.7",
+          "@babel/helpers": "^7.29.7",
+          "@babel/parser": "^7.29.7",
+          "@babel/template": "^7.29.7",
+          "@babel/traverse": "^7.29.7",
+          "@babel/types": "^7.29.7",
+          "@jridgewell/remapping": "^2.3.5",
+          "convert-source-map": "^2.0.0",
+          "debug": "^4.1.0",
+          "gensync": "^1.0.0-beta.2",
+          "json5": "^2.2.3",
+          "semver": "^6.3.1"
+        }
+      },
+      "sha512-RgHBCvtjbOK2gXSNBNIkNoEc9qoVEtau3hj8gEqKQuL3HZAibKarWFEI3Lfm6EYKkLalOh8eSrj9b+ch9H/VBA=="
+    ],
+    "@babel/generator": [
+      "@babel/generator@7.29.15",
+      "",
+      {
+        "dependencies": {
+          "@babel/parser": "^7.29.15",
+          "@babel/types": "^7.29.15",
+          "@jridgewell/gen-mapping": "^0.3.12",
+          "@jridgewell/trace-mapping": "^0.3.28",
+          "jsesc": "^3.0.2"
+        }
+      },
+      "sha512-gNWJUX0FlevflramOkaInywOMhU1lkln38gAC7TFZv2tsWbLYbN/2WZFGcq8zbX0Z55e4vGa27IB/NaeZoauWQ=="
+    ],
+    "@babel/helper-annotate-as-pure": [
+      "@babel/helper-annotate-as-pure@7.29.7",
+      "",
+      {
+        "dependencies": {
+          "@babel/types": "^7.29.7"
+        }
+      },
+      "sha512-OoK6239jHPuSQOoS0kfTVKn0b/rVTk0seKq4Gd2UMLtmOVLjDC0ki3e+c90Trqv2gMfvJFqkiljrr568+qddiw=="
+    ],
+    "@babel/helper-compilation-targets": [
+      "@babel/helper-compilation-targets@7.29.13",
+      "",
+      {
+        "dependencies": {
+          "@babel/compat-data": "^7.29.7",
+          "@babel/helper-validator-option": "^7.29.7",
+          "browserslist": "^4.24.0",
+          "lru-cache": "^5.1.1",
+          "semver": "^6.3.1"
+        }
+      },
+      "sha512-8WxJ4/Vmes3ghacj8VOJy3NW8eyHiFY/4thU/LSBuBE470+igjR/j1ZTNn8fV5VdNrLx6iXUwig526UdOvfP0w=="
+    ],
+    "@babel/helper-create-class-features-plugin": [
+      "@babel/helper-create-class-features-plugin@7.29.13",
+      "",
+      {
+        "dependencies": {
+          "@babel/helper-annotate-as-pure": "^7.29.7",
+          "@babel/helper-member-expression-to-functions": "^7.29.7",
+          "@babel/helper-optimise-call-expression": "^7.29.7",
+          "@babel/helper-replace-supers": "^7.29.7",
+          "@babel/helper-skip-transparent-expression-wrappers": "^7.29.13",
+          "@babel/traverse": "^7.29.13",
+          "semver": "^6.3.1"
+        },
+        "peerDependencies": {
+          "@babel/core": "^7.0.0"
+        }
+      },
+      "sha512-fo8/Fr44/DMV71FQjk/HA0Npmu3bo5DFoWTCW1dhUR8Vx3NFfAVeEy0TbcBpt4e+hd2QhdmWgmspHo/9iWj8RA=="
+    ],
+    "@babel/helper-globals": [
+      "@babel/helper-globals@7.29.7",
+      "",
+      {},
+      "sha512-3nQVUAtvkKH9zahfWgw96Jc/uFOmjACE1kQz82E2lqWmHBgjzbNlsC22nuQTfahmWeQtTq5nQ/4Nnd2A1wj4zA=="
+    ],
+    "@babel/helper-member-expression-to-functions": [
+      "@babel/helper-member-expression-to-functions@7.29.14",
+      "",
+      {
+        "dependencies": {
+          "@babel/helper-skip-transparent-expression-wrappers": "^7.29.13",
+          "@babel/traverse": "^7.29.14",
+          "@babel/types": "^7.29.14"
+        }
+      },
+      "sha512-FuTSn8mXKAP+aHXnbkCYQsQAdlEIJptEutwc2NaPd28hyVqsjRDmBnI2EPJX6HCodKIqOHfayQHqtxQCkqwthA=="
+    ],
+    "@babel/helper-module-imports": [
+      "@babel/helper-module-imports@7.29.7",
+      "",
+      {
+        "dependencies": {
+          "@babel/traverse": "^7.29.7",
+          "@babel/types": "^7.29.7"
+        }
+      },
+      "sha512-ejHwrQQYcm9xnTivShn2IDOlIzInN34AXskvq9QicvCtEzq1Vzclu/tKF8Jq1Cg8JG2GL6/EmjgsCT7lXepE3g=="
+    ],
+    "@babel/helper-module-transforms": [
+      "@babel/helper-module-transforms@7.29.14",
+      "",
+      {
+        "dependencies": {
+          "@babel/helper-module-imports": "^7.29.7",
+          "@babel/helper-validator-identifier": "^7.29.7",
+          "@babel/traverse": "^7.29.14"
+        },
+        "peerDependencies": {
+          "@babel/core": "^7.0.0"
+        }
+      },
+      "sha512-2XDvQVd9JESaOgGc4jT2/jquTAO7ppA5noTZQqH+MmZ89yjCzScLwtCPbWtkPZylL+TLWR49IwWmk+QkRR4GsA=="
+    ],
+    "@babel/helper-optimise-call-expression": [
+      "@babel/helper-optimise-call-expression@7.29.7",
+      "",
+      {
+        "dependencies": {
+          "@babel/types": "^7.29.7"
+        }
+      },
+      "sha512-+kmGVjcT9RGYzoDwdwEqEvGgKe3BYq+O1iGzjFubaNgZHwYHP6lsF2Yghf4kEuv9BV7tYDZ913aBW9am6YKong=="
+    ],
+    "@babel/helper-plugin-utils": [
+      "@babel/helper-plugin-utils@7.29.7",
+      "",
+      {},
+      "sha512-G7sHYigPY17oO5SYWnfD/0MTBwVR781S/JI643e/JhUYgVgWE/61SoW3NH9KWUKyKq5LVh3npif99Wkt6j86Jw=="
+    ],
+    "@babel/helper-replace-supers": [
+      "@babel/helper-replace-supers@7.29.7",
+      "",
+      {
+        "dependencies": {
+          "@babel/helper-member-expression-to-functions": "^7.29.7",
+          "@babel/helper-optimise-call-expression": "^7.29.7",
+          "@babel/traverse": "^7.29.7"
+        },
+        "peerDependencies": {
+          "@babel/core": "^7.0.0"
+        }
+      },
+      "sha512-atfGXWSeCiF4DnKZIfmJfQRkSw9b9gNNXR1kqKjbhG4pGYCOnkp8OcTB8E3NXjBu8NpheSnOeNKz8KT7UNFTmQ=="
+    ],
+    "@babel/helper-skip-transparent-expression-wrappers": [
+      "@babel/helper-skip-transparent-expression-wrappers@7.29.13",
+      "",
+      {
+        "dependencies": {
+          "@babel/traverse": "^7.29.13",
+          "@babel/types": "^7.29.11"
+        }
+      },
+      "sha512-Abm4rKIH0tmCayJLwcoeOkdzpYUphTbO52fHhyEBHn7S0R+ni4epNLI/8nq1L0DN2Bl0u5qmgWm2Og/z4fBb+Q=="
+    ],
+    "@babel/helper-string-parser": [
+      "@babel/helper-string-parser@7.29.15",
+      "",
+      {},
+      "sha512-C2FuapQ2Kh1OnVHAoLi5rD3GBJ8COb9Q609T6HEpLqaBAo560PDP5OxBE5dCI/h951MBO/+bCUYU5SZ+8ZlV+w=="
+    ],
+    "@babel/helper-validator-identifier": [
+      "@babel/helper-validator-identifier@7.29.7",
+      "",
+      {},
+      "sha512-qehxGkRj55h/ff8EMaJ+cYhyaKlHIxqYDn682wQD7RNp9UujOQsHog2uS0r2vzr4pW+sXf90NeeayjcNaX3fFg=="
+    ],
+    "@babel/helper-validator-option": [
+      "@babel/helper-validator-option@7.29.7",
+      "",
+      {},
+      "sha512-N9ZErrD+yW5geCDtBqnOoxmR8+tNKiGuxKlDpuJxfsqpa2dFcexaziGAE/qoHLiDDreVNMupxGmSoNlyvsA3gw=="
+    ],
+    "@babel/helpers": [
+      "@babel/helpers@7.29.15",
+      "",
+      {
+        "dependencies": {
+          "@babel/template": "^7.29.7",
+          "@babel/types": "^7.29.15"
+        }
+      },
+      "sha512-l+ezV2czw3t2d2ELq+3CwPL4WLKK5O8IywBXb9/gpmbCOVZFmRYJPmHVqSCv2k+8iKbE30Zf54siOoIZ52XOxA=="
+    ],
+    "@babel/parser": [
+      "@babel/parser@7.29.15",
+      "",
+      {
+        "dependencies": {
+          "@babel/types": "^7.29.15"
+        },
+        "bin": "./bin/babel-parser.js"
+      },
+      "sha512-RpKWyisHoP81twtSCgmE02iU0RnPcq1DN5bBEbpUePrjA9Q3wXhufnCJrrayPpoZieqFh3zyZQqwtSK0gGccRA=="
+    ],
+    "@babel/plugin-syntax-jsx": [
+      "@babel/plugin-syntax-jsx@7.29.7",
+      "",
+      {
+        "dependencies": {
+          "@babel/helper-plugin-utils": "^7.29.7"
+        },
+        "peerDependencies": {
+          "@babel/core": "^7.0.0-0"
+        }
+      },
+      "sha512-TSu8+mHCoEaaCDEZ0I3+6mvTBYR4PCxQwf2z9/r5Tbztv6NaLR3B9thGTTxX2WGuGHJqRiAbKPeGTJ5XWXVg6A=="
+    ],
+    "@babel/plugin-syntax-typescript": [
+      "@babel/plugin-syntax-typescript@7.29.7",
+      "",
+      {
+        "dependencies": {
+          "@babel/helper-plugin-utils": "^7.29.7"
+        },
+        "peerDependencies": {
+          "@babel/core": "^7.0.0-0"
+        }
+      },
+      "sha512-ngr+82Sh0xMz25TPCZi+nC2iTzjfCdWS2ONXTp/PtSCHCgaCNBpdMqgvJ2ccdLlClVZ7sisIgB914j/JFe+RZA=="
+    ],
+    "@babel/plugin-transform-modules-commonjs": [
+      "@babel/plugin-transform-modules-commonjs@7.29.14",
+      "",
+      {
+        "dependencies": {
+          "@babel/helper-module-transforms": "^7.29.14",
+          "@babel/helper-plugin-utils": "^7.29.7"
+        },
+        "peerDependencies": {
+          "@babel/core": "^7.0.0-0"
+        }
+      },
+      "sha512-mbv2yy5dqP6e3DbusCx+5AypXkFbyJD/JhG4/XhA+BIADOw5o7W+X0ewSp/h3w7gRL3oR5yny2/K8ljiydj4uA=="
+    ],
+    "@babel/plugin-transform-typescript": [
+      "@babel/plugin-transform-typescript@7.29.15",
+      "",
+      {
+        "dependencies": {
+          "@babel/helper-annotate-as-pure": "^7.29.7",
+          "@babel/helper-create-class-features-plugin": "^7.29.13",
+          "@babel/helper-plugin-utils": "^7.29.7",
+          "@babel/helper-skip-transparent-expression-wrappers": "^7.29.13",
+          "@babel/plugin-syntax-typescript": "^7.29.7"
+        },
+        "peerDependencies": {
+          "@babel/core": "^7.0.0-0"
+        }
+      },
+      "sha512-FFuMssbHj8DFMDsTH8xrgKBiE1eXuDvO9jLqav7/vsIe6YdoyPQbWCgLNzQxkcIkOv5itBD17TvZkHGIjUMzLg=="
+    ],
+    "@babel/preset-typescript": [
+      "@babel/preset-typescript@7.27.1",
+      "",
+      {
+        "dependencies": {
+          "@babel/helper-plugin-utils": "^7.27.1",
+          "@babel/helper-validator-option": "^7.27.1",
+          "@babel/plugin-syntax-jsx": "^7.27.1",
+          "@babel/plugin-transform-modules-commonjs": "^7.27.1",
+          "@babel/plugin-transform-typescript": "^7.27.1"
+        },
+        "peerDependencies": {
+          "@babel/core": "^7.0.0-0"
+        }
+      },
+      "sha512-l7WfQfX0WK4M0v2RudjuQK4u99BS6yLHYEmdtVPP7lKV013zr9DygFuWNlnbvQ9LR+LS0Egz/XAvGx5U9MX0fQ=="
+    ],
+    "@babel/template": [
+      "@babel/template@7.29.7",
+      "",
+      {
+        "dependencies": {
+          "@babel/code-frame": "^7.29.7",
+          "@babel/parser": "^7.29.7",
+          "@babel/types": "^7.29.7"
+        }
+      },
+      "sha512-puq+Gf35oI24FeN11LkoUQFqv9uwNeWpxXZi/Ji3rRIoKAzKnxRaZ+Gkj0vKS9ZCiTESfng1N9LyOyXvo+m+Gg=="
+    ],
+    "@babel/traverse": [
+      "@babel/traverse@7.29.15",
+      "",
+      {
+        "dependencies": {
+          "@babel/code-frame": "^7.29.7",
+          "@babel/generator": "^7.29.15",
+          "@babel/helper-globals": "^7.29.7",
+          "@babel/parser": "^7.29.15",
+          "@babel/template": "^7.29.7",
+          "@babel/types": "^7.29.15",
+          "debug": "^4.3.1"
+        }
+      },
+      "sha512-ZfawBo2i8vvt+BTt37dWDKBPjUfm/H+bw+ltwsCRhW7gPtyNVwUXuNo54eO2Xo+P4VXpalPFfFISbBTRKC8SOQ=="
+    ],
+    "@babel/types": [
+      "@babel/types@7.29.15",
+      "",
+      {
+        "dependencies": {
+          "@babel/helper-string-parser": "^7.29.15",
+          "@babel/helper-validator-identifier": "^7.29.7"
+        }
+      },
+      "sha512-/XKpKDakL//LZ66bq1XsZOswuqeI5MZqPLDu18o3XdkU1fNJ7bdPtzgnc4ZNS+bBGHV0FJG8jjb8SwcC3nNVQQ=="
+    ],
+    "@jridgewell/gen-mapping": [
+      "@jridgewell/gen-mapping@0.3.13",
+      "",
+      {
+        "dependencies": {
+          "@jridgewell/sourcemap-codec": "^1.5.0",
+          "@jridgewell/trace-mapping": "^0.3.24"
+        }
+      },
+      "sha512-2kkt/7niJ6MgEPxF0bYdQ6etZaA+fQvDcLKckhy1yIQOzaoKjBBjSj63/aLVjYE3qhRt5dvM+uUyfCg6UKCBbA=="
+    ],
+    "@jridgewell/remapping": [
+      "@jridgewell/remapping@2.3.5",
+      "",
+      {
+        "dependencies": {
+          "@jridgewell/gen-mapping": "^0.3.5",
+          "@jridgewell/trace-mapping": "^0.3.24"
+        }
+      },
+      "sha512-LI9u/+laYG4Ds1TDKSJW2YPrIlcVYOwi2fUC6xB43lueCjgxV4lffOCZCtYFiH6TNOX+tQKXx97T4IKHbhyHEQ=="
+    ],
+    "@jridgewell/resolve-uri": [
+      "@jridgewell/resolve-uri@3.1.3",
+      "",
+      {},
+      "sha512-lhTtjtoEArWBjismtfS761S9Hlyn+nIZqOZVYoZ1Xn82PMNMVnk+jj/NhC4fAXGTs7ydONcJiR5vyQBTMDu27g=="
+    ],
+    "@jridgewell/sourcemap-codec": [
+      "@jridgewell/sourcemap-codec@1.6.0",
+      "",
+      {},
+      "sha512-T7jf+5zgsZHwNJ4lvQ7/aezbyk0nNX+zJVWpmHA7VYsEx7a7qr5Rg5IbtJFqkgze5Y2sruq1RUY8Q837Od7iFw=="
+    ],
+    "@jridgewell/trace-mapping": [
+      "@jridgewell/trace-mapping@0.3.31",
+      "",
+      {
+        "dependencies": {
+          "@jridgewell/resolve-uri": "^3.1.0",
+          "@jridgewell/sourcemap-codec": "^1.4.14"
+        }
+      },
+      "sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw=="
+    ],
+    "@opentui/core": [
+      "@opentui/core@0.9.9",
+      "",
+      {
+        "dependencies": {
+          "bun-ffi-structs": "0.3.1",
+          "diff": "9.0.0",
+          "string-width": "7.2.0"
+        },
+        "optionalDependencies": {
+          "@opentui/core-darwin-arm64": "0.9.9",
+          "@opentui/core-darwin-x64": "0.9.9",
+          "@opentui/core-linux-arm64": "0.9.9",
+          "@opentui/core-linux-arm64-musl": "0.9.9",
+          "@opentui/core-linux-x64": "0.9.9",
+          "@opentui/core-linux-x64-musl": "0.9.9",
+          "@opentui/core-win32-arm64": "0.9.9",
+          "@opentui/core-win32-x64": "0.9.9"
+        },
+        "peerDependencies": {
+          "web-tree-sitter": "0.25.10"
+        }
+      },
+      "sha512-Dq4pFkTvM6QkQw8lcplnRF1JFbW5vSSYmymUA/nIVKOoqSUV/cxV3ns3KkOGwzR/JpeGxGrzc4wXEuY5RYrTzQ=="
+    ],
+    "@opentui/core-darwin-arm64": [
+      "@opentui/core-darwin-arm64@0.9.9",
+      "",
+      {
+        "os": "darwin",
+        "cpu": "arm64"
+      },
+      "sha512-KmDAKo9GnvJ8HNw8C9YSUdeA8jO1xjp7YxObPhhfdxfpWCwHOrM2W91pmgW14p52vOdvhCBMZvgX/1mHFAXYbQ=="
+    ],
+    "@opentui/core-darwin-x64": [
+      "@opentui/core-darwin-x64@0.9.9",
+      "",
+      {
+        "os": "darwin",
+        "cpu": "x64"
+      },
+      "sha512-3fz8z5kZwawz/PvewzDVDkyVYMrLqIDA/Eat1jwVkzFrqCVqh903P7Qr6Wpf/Ahg5La/qqqZMxRRYjc40qEW+A=="
+    ],
+    "@opentui/core-linux-arm64": [
+      "@opentui/core-linux-arm64@0.9.9",
+      "",
+      {
+        "os": "linux",
+        "cpu": "arm64"
+      },
+      "sha512-nHLjJH04gqsE2WW6P0yNuzlxddeBYTwDpyDfscico9YBtOj21stfpEf7G5PIGhfeMCSmsY3D1B52ebrISq0YgA=="
+    ],
+    "@opentui/core-linux-arm64-musl": [
+      "@opentui/core-linux-arm64-musl@0.9.9",
+      "",
+      {
+        "os": "linux",
+        "cpu": "arm64",
+        "libc": "musl"
+      },
+      "sha512-FdbKKXfXk6Y5z46wojVNnHyPuEns8Dn7/ONhYTgBi0Z/dBVc/aRWRYzXHIn7x3ZBLpA0fNU01wTAW3SxgOmBmQ=="
+    ],
+    "@opentui/core-linux-x64": [
+      "@opentui/core-linux-x64@0.9.9",
+      "",
+      {
+        "os": "linux",
+        "cpu": "x64"
+      },
+      "sha512-7W0ffV5ci202+6IkY3oh5Y67QWj/CjVJY0LkSaGu56/rLtRWL6RIl0/V9S5NSu2EcwqAyTp8C+EIhBdOoDwhCA=="
+    ],
+    "@opentui/core-linux-x64-musl": [
+      "@opentui/core-linux-x64-musl@0.9.9",
+      "",
+      {
+        "os": "linux",
+        "cpu": "x64",
+        "libc": "musl"
+      },
+      "sha512-LvFHYVK/oWTsjaMj7UknAWMmRlhfpo85vW+RALHd2Y/t0PnRCHlEr2uRWPAlrymqIxU4tqei6BIodQLozc0HLg=="
+    ],
+    "@opentui/core-win32-arm64": [
+      "@opentui/core-win32-arm64@0.9.9",
+      "",
+      {
+        "os": "win32",
+        "cpu": "arm64"
+      },
+      "sha512-EiLfLFuNV4z1iXzx0fCDKGuweME4qkQOZgtLQmKak7IXicng02w3hbgkeWZrtPvuuZWB3WkqnNa0j6OD7UbpJQ=="
+    ],
+    "@opentui/core-win32-x64": [
+      "@opentui/core-win32-x64@0.9.9",
+      "",
+      {
+        "os": "win32",
+        "cpu": "x64"
+      },
+      "sha512-WhLVmvPr5V+K0LN7ss0Ss0LxgYHyM0SKAaOtWP9oJSt4LnyFnRd3Hy6OQh67dANlCmr/sSkRN8OqQ0thmWuFyA=="
+    ],
+    "@opentui/solid": [
+      "@opentui/solid@0.9.9",
+      "",
+      {
+        "dependencies": {
+          "@babel/core": "7.29.7",
+          "@babel/preset-typescript": "7.27.1",
+          "@opentui/core": "0.9.9",
+          "babel-preset-solid": "1.9.16",
+          "entities": "7.0.1",
+          "s-js": "^0.4.9"
+        },
+        "peerDependencies": {
+          "solid-js": "^1.9.12"
+        }
+      },
+      "sha512-8bDc7vZThFMK4QX2LtHz+sHiZAdwwIn6c/0Pm4iFKoUSkCtuHg6YcXK5c7ZZdReXXMPbfh5Km9MI8iL0LW2ddg=="
+    ],
+    "ansi-regex": [
+      "ansi-regex@6.6.0",
+      "",
+      {},
+      "sha512-XZ5apbzreCbXSKwPjJstu8R0zOi247w3XYwWxtwBXgpZrCyc1Ka7p9/xY0A9/diMewmHbEKz+FIraWaEWjlN5g=="
+    ],
+    "babel-plugin-jsx-dom-expressions": [
+      "babel-plugin-jsx-dom-expressions@0.40.14",
+      "",
+      {
+        "dependencies": {
+          "@babel/helper-module-imports": "7.18.6",
+          "@babel/plugin-syntax-jsx": "^7.18.6",
+          "@babel/types": "^7.20.7",
+          "html-entities": "2.3.3",
+          "parse5": "^7.1.2"
+        },
+        "peerDependencies": {
+          "@babel/core": "^7.20.12"
+        }
+      },
+      "sha512-5RDcd9lN4eVJyvIrkV7xwuGT+EYVTnWmqO9A8alGRVVLY95aA/U0cNGWv3ThWeI+/ufe2MMS6lILyuWsHmFBgA=="
+    ],
+    "babel-preset-solid": [
+      "babel-preset-solid@1.9.16",
+      "",
+      {
+        "dependencies": {
+          "babel-plugin-jsx-dom-expressions": "^0.40.11"
+        },
+        "peerDependencies": {
+          "@babel/core": "^7.0.0",
+          "solid-js": "^1.9.16"
+        },
+        "optionalPeers": [
+          "solid-js"
+        ]
+      },
+      "sha512-+0h40Qk2oBfkQ4OGDBHIDtvq/XQiOnCfzjNHmMxriAr8MmdsaIbyJgqYglDs4d70sF8O08sSpx61TKdpUt3oRw=="
+    ],
+    "baseline-browser-mapping": [
+      "baseline-browser-mapping@2.11.39",
+      "",
+      {
+        "bin": {
+          "baseline-browser-mapping": "dist/cli.cjs"
+        }
+      },
+      "sha512-Q9buOYhr2ggrEZpImICecZTJHCCd8yXkRUokFlUEQ8uiD6oP82F4W4jWnhOHZYV+wlvrC51V7Wy0ULyWjil5Wg=="
+    ],
+    "browserslist": [
+      "browserslist@4.29.6",
+      "",
+      {
+        "dependencies": {
+          "baseline-browser-mapping": "^2.11.37",
+          "caniuse-lite": "^1.0.30001826",
+          "electron-to-chromium": "^1.5.486",
+          "node-releases": "^2.0.64",
+          "update-browserslist-db": "^1.4.0"
+        },
+        "bin": {
+          "browserslist": "cli.js"
+        }
+      },
+      "sha512-CmVVIQ3RVc5HxYEc9X84GvxK/C8C1wH8TlKAiO7uTxF8PDwt7r8t9Qk3J9NkMOVzX5O/HbLv3yzxZg9HPrnI9w=="
+    ],
+    "bun-ffi-structs": [
+      "bun-ffi-structs@0.3.1",
+      "",
+      {
+        "peerDependencies": {
+          "typescript": "^5"
+        }
+      },
+      "sha512-3gM7PpVWLyrwxWjcilSiGuhWanhZivvo6l0u573NziPH6f/gwk6McbaYgn7oJWov6pKGRTDbrg94W5DcJsKTtQ=="
+    ],
+    "caniuse-lite": [
+      "caniuse-lite@1.0.30001828",
+      "",
+      {},
+      "sha512-7MWeT+3DlrpuDybTWHl4Zb1Z80Z1fLLnOXuBjDXebzDVcqnEWUlV8JcbASg8B8BhcW8QT2UiR1KAtzYFIZHZYA=="
+    ],
+    "convert-source-map": [
+      "convert-source-map@2.0.0",
+      "",
+      {},
+      "sha512-Kvp459HrV2FEJ1CAsi1Ku+MY3kasH19TFykTz2xWmMeq6bk2NU3XXvfJ+Q61m0xktWwt+1HSYf3JZsTms3aRJg=="
+    ],
+    "csstype": [
+      "csstype@3.2.4",
+      "",
+      {},
+      "sha512-PoKaoPzQapnEoqUSnHx1u6W6ku8CVEgKsnpmmzU3m1nwkidpPBQ8V/Zq2+bWNrsOKoKLwTGdbx6xF7BXP1zLVQ=="
+    ],
+    "debug": [
+      "debug@4.4.3",
+      "",
+      {
+        "dependencies": {
+          "ms": "^2.1.3"
+        },
+        "peerDependencies": {
+          "supports-color": "*"
+        },
+        "optionalPeers": [
+          "supports-color"
+        ]
+      },
+      "sha512-RGwwWnwQvkVfavKVt22FGLw+xYSdzARwm0ru6DhTVA3umU5hZc28V3kO4stgYryrTlLpuvgI9GiijltAjNbcqA=="
+    ],
+    "diff": [
+      "diff@9.0.0",
+      "",
+      {},
+      "sha512-svtcdpS8CgJyqAjEQIXdb3OjhFVVYjzGAPO8WGCmRbrml64SPw/jJD4GoE98aR7r25A0XcgrK3F02yw9R/vhQw=="
+    ],
+    "electron-to-chromium": [
+      "electron-to-chromium@1.5.494",
+      "",
+      {},
+      "sha512-Tph7ohL4Xc0ft3DXElYEIVTmPI3H0MtPCTdgtz5AwWGZG6q+vMiT3IzJ3RJX/HJQ8pYzeimQyvi6SsBTOS0nyQ=="
+    ],
+    "emoji-regex": [
+      "emoji-regex@10.6.0",
+      "",
+      {},
+      "sha512-toUI84YS5YmxW219erniWD0CIVOo46xGKColeNQRgOzDorgBi1v4D71/OFzgD9GO2UGKIv1C3Sp8DAn0+j5w7A=="
+    ],
+    "entities": [
+      "entities@7.0.1",
+      "",
+      {},
+      "sha512-TWrgLOFUQTH994YUyl1yT4uyavY5nNB5muff+RtWaqNVCAK408b5ZnnbNAUEWLTCpum9w6arT70i1XdQ4UeOPA=="
+    ],
+    "escalade": [
+      "escalade@3.2.0",
+      "",
+      {},
+      "sha512-WUj2qlxaQtO4g6Pq5c29GTcWGDyd8itL8zTlipgECz3JesAiiOKotd8JU6otB3PACgG6xkJUyVhboMS+bje/jA=="
+    ],
+    "gensync": [
+      "gensync@1.0.0-beta.2",
+      "",
+      {},
+      "sha512-3hN7NaskYvMDLQY55gnW3NQ+mesEAepTqlg+VEbj7zzqEMBVNhzcGYYeqFo/TlYz6eQiFcp1HcsCZO+nGgS8zg=="
+    ],
+    "get-east-asian-width": [
+      "get-east-asian-width@1.6.0",
+      "",
+      {},
+      "sha512-QRbvDIbx6YklUe6RxeTeleMR0yv3cYH6PsPZHcnVn7xv7zO1BHN8r0XETu8n6Ye3Q+ahtSarc3WgtNWmehIBfA=="
+    ],
+    "js-tokens": [
+      "js-tokens@4.0.0",
+      "",
+      {},
+      "sha512-RdJUflcE3cUzKiMqQgsCu06FPu9UdIJO0beYbPhHN4k6apgJtifcoCtT9bcxOpYBtpD2kCM6Sbzg4CausW/PKQ=="
+    ],
+    "jsesc": [
+      "jsesc@3.1.0",
+      "",
+      {
+        "bin": {
+          "jsesc": "bin/jsesc"
+        }
+      },
+      "sha512-/sM3dO2FOzXjKQhJuo0Q173wf2KOo8t4I8vHy6lF9poUp7bKT0/NHE8fPX23PwfhnykfqnC2xRxOnVw5XuGIaA=="
+    ],
+    "json5": [
+      "json5@2.2.3",
+      "",
+      {
+        "bin": {
+          "json5": "lib/cli.js"
+        }
+      },
+      "sha512-XmOWe7eyHYH14cLdVPoyg+GOH3rYX++KpzrylJwSW98t3Nk+U8XOl8FWKOgwtzdb8lXGf6zYwDUzeHMWfxasyg=="
+    ],
+    "ms": [
+      "ms@2.1.3",
+      "",
+      {},
+      "sha512-6FlzubTLZG3J2a/NVCAleEhjzq5oxgHyaCU9yYXvcLsvoVaHJq/s5xXI6/XXP6tz7R9xAOtHnSO/tXtF3WRTlA=="
+    ],
+    "node-releases": [
+      "node-releases@2.0.66",
+      "",
+      {},
+      "sha512-uSMWN9/XtWzxaE0d9ZNHe00Hda6028AXH3WRjTsK71neiPCSeL5nGSD9MXTQX/6Qx0k7Op1AyyinmIUw9fBzrg=="
+    ],
+    "parse5": [
+      "parse5@7.3.0",
+      "",
+      {
+        "dependencies": {
+          "entities": "^6.0.0"
+        }
+      },
+      "sha512-IInvU7fabl34qmi9gY8XOVxhYyMyuH2xUNpb2q8/Y+7552KlejkRvqvD19nMoUW/uQGGbqNpA6Tufu5FL5BZgw=="
+    ],
+    "picocolors": [
+      "picocolors@1.1.1",
+      "",
+      {},
+      "sha512-xceH2snhtb5M9liqDsmEw56le376mTZkEX/jEb/RxNFyegNul7eNslCXP9FDj/Lcu0X8KEyMceP2ntpaHrDEVA=="
+    ],
+    "s-js": [
+      "s-js@0.4.9",
+      "",
+      {},
+      "sha512-RtpOm+cM6O0sHg6IA70wH+UC3FZcND+rccBZpBAHzlUgNO2Bm5BN+FnM8+OBxzXdwpKWFwX11JGF0MFRkhSoIQ=="
+    ],
+    "seroval": [
+      "seroval@1.6.12",
+      "",
+      {},
+      "sha512-CqbIVfk/7GL3ITwZI55lcPbpQbjHZ2DD5cUj4iH7E9YsCfHNJV1mx7yNp86Z84w5IpmkZZS/2s5vPOWmVWSdQg=="
+    ],
+    "seroval-plugins": [
+      "seroval-plugins@1.6.12",
+      "",
+      {
+        "peerDependencies": {
+          "seroval": "^1.0"
+        }
+      },
+      "sha512-+reiwp/lYxiyctSrdvX7OQ1YLrcbWYgBiZrhSFL+V43b0/DGRLNVSDyZINbQe+tWplPOI2fw2dPrdv6hcc09kQ=="
+    ],
+    "solid-js": [
+      "solid-js@1.9.20",
+      "",
+      {
+        "dependencies": {
+          "csstype": "^3.1.0",
+          "seroval": "~1.6.11",
+          "seroval-plugins": "~1.6.8"
+        }
+      },
+      "sha512-7zEbPxRU5/hHX8O/rYtQ34p/wq44w09gv0u4+myOW5Ode8unKhoG5FbcGlqRXKqqDuDW9yOJ1OXoHgUUl/1f3Q=="
+    ],
+    "string-width": [
+      "string-width@7.2.0",
+      "",
+      {
+        "dependencies": {
+          "emoji-regex": "^10.3.0",
+          "get-east-asian-width": "^1.0.0",
+          "strip-ansi": "^7.1.0"
+        }
+      },
+      "sha512-tsaTIkKW9b4N+AEj+SVA+WhJzV7/zMhcSu78mLKWSk7cXMOSHsBKFWUs0fWwq8QyK3MgJBQRX6Gbi4kYbdvGkQ=="
+    ],
+    "strip-ansi": [
+      "strip-ansi@7.2.0",
+      "",
+      {
+        "dependencies": {
+          "ansi-regex": "^6.2.2"
+        }
+      },
+      "sha512-yDPMNjp4WyfYBkHnjIRLfca1i6KMyGCtsVgoKe/z1+6vukgaENdgGBZt+ZmKPc4gavvEZ5OgHfHdrazhgNyG7w=="
+    ],
+    "typescript": [
+      "typescript@5.9.3",
+      "",
+      {
+        "bin": {
+          "tsc": "bin/tsc",
+          "tsserver": "bin/tsserver"
+        }
+      },
+      "sha512-jl1vZzPDinLr9eUt3J/t7V6FgNEw9QjvBPdysz9KfQDD41fQrC2Y4vKQdiaUpFT4bXlb1RHhLpp8wtm6M5TgSw=="
+    ],
+    "update-browserslist-db": [
+      "update-browserslist-db@1.4.0",
+      "",
+      {
+        "dependencies": {
+          "escalade": "^3.2.0",
+          "picocolors": "^1.1.1"
+        },
+        "peerDependencies": {
+          "browserslist": ">= 4.21.0"
+        },
+        "bin": {
+          "update-browserslist-db": "cli.js"
+        }
+      },
+      "sha512-WPJuOnjI9FWDct4fB+ej4Mz8opLaw5CDcZ2t44tFZ0vIQVYWzBhWR3mkixuUj/A7+vY4V9+ApOZ2YYLwdgq46w=="
+    ],
+    "web-tree-sitter": [
+      "web-tree-sitter@0.25.10",
+      "",
+      {
+        "peerDependencies": {
+          "@types/emscripten": "^1.40.0"
+        },
+        "optionalPeers": [
+          "@types/emscripten"
+        ]
+      },
+      "sha512-Y09sF44/13XvgVKgO2cNDw5rGk6s26MgoZPXLESvMXeefBf7i6/73eFurre0IsTW6E14Y0ArIzhUMmjoc7xyzA=="
+    ],
+    "yallist": [
+      "yallist@3.1.1",
+      "",
+      {},
+      "sha512-a4UGQaWPH59mOXUYnAG2ewncQS4i4F43Tv3JoAM+s2VDAmS9NsK8GpDMLrCHPksFT7h3K6TOoUNn2pb7RoXx4g=="
+    ],
+    "@babel/core/semver": [
+      "semver@6.3.2",
+      "",
+      {
+        "bin": {
+          "semver": "bin/semver.js"
+        }
+      },
+      "sha512-GYrCADwpu6yV5OAvchkQ27Z5wwMxWAEMg5NNWjyHh/5DboFFqbdbvYNIvZouQpxXyeMPoTOh0vdPYKlf0ZswdQ=="
+    ],
+    "@babel/helper-compilation-targets/lru-cache": [
+      "lru-cache@5.1.1",
+      "",
+      {
+        "dependencies": {
+          "yallist": "^3.0.2"
+        }
+      },
+      "sha512-KpNARQA3Iwv+jTA0utUVVbrh+Jlrr1Fv0e56GGzAFOXN7dk/FviaDW8LHmK52DlcH4WP2n6gI8vN1aesBFgo9w=="
+    ],
+    "@babel/helper-compilation-targets/semver": [
+      "semver@6.3.2",
+      "",
+      {
+        "bin": {
+          "semver": "bin/semver.js"
+        }
+      },
+      "sha512-GYrCADwpu6yV5OAvchkQ27Z5wwMxWAEMg5NNWjyHh/5DboFFqbdbvYNIvZouQpxXyeMPoTOh0vdPYKlf0ZswdQ=="
+    ],
+    "@babel/helper-create-class-features-plugin/semver": [
+      "semver@6.3.2",
+      "",
+      {
+        "bin": {
+          "semver": "bin/semver.js"
+        }
+      },
+      "sha512-GYrCADwpu6yV5OAvchkQ27Z5wwMxWAEMg5NNWjyHh/5DboFFqbdbvYNIvZouQpxXyeMPoTOh0vdPYKlf0ZswdQ=="
+    ],
+    "babel-plugin-jsx-dom-expressions/@babel/helper-module-imports": [
+      "@babel/helper-module-imports@7.18.6",
+      "",
+      {
+        "dependencies": {
+          "@babel/types": "^7.18.6"
+        }
+      },
+      "sha512-0NFvs3VkuSYbFi1x2Vd6tKrywq+z/cLeYC/RJNFrIX/30Bf5aiGYbtvGXolEktzJH8o5E5KJ3tT+nkxuuZFVlA=="
+    ],
+    "babel-plugin-jsx-dom-expressions/html-entities": [
+      "html-entities@2.3.3",
+      "",
+      {},
+      "sha512-DV5Ln36z34NNTDgnz0EWGBLZENelNAtkiFA4kyNOG2tDI6Mz1uSWiq1wAKdyjnJwyDiDO7Fa2SO1CTxPXL8VxA=="
+    ],
+    "parse5/entities": [
+      "entities@6.0.1",
+      "",
+      {},
+      "sha512-aN97NXWF6AWBTahfVOIrB/NShkzi5H7F9r1s9mD3cDj4Ko5f2qhhVoYMibXF7GlLveb/D2ioWay8lxI97Ven3g=="
+    ]
+  }
+}
+`;
+
+class TuiUnavailable extends TaggedError2("TuiUnavailable") {
+  get message() {
+    return this.reason;
+  }
+}
+var pathModule = (platform) => platform === "win32" ? win3212 : posix11;
+var cacheHome = (env, platform = process.platform) => {
+  const home = homeDirectory2(env);
+  const { join } = pathModule(platform);
+  if (platform === "win32")
+    return firstNonEmpty2(env["LOCALAPPDATA"]) ?? join(home, "AppData", "Local");
+  const xdg = firstNonEmpty2(env["XDG_CACHE_HOME"]);
+  return xdg !== undefined && (xdg.startsWith("/") || xdg.startsWith("\\")) ? xdg : join(home, ".cache");
+};
+var guardedFolders = (env, platform) => {
+  const { join } = pathModule(platform);
+  const holyagent = join(cacheHome(env, platform), "holyagent");
+  return [holyagent, join(holyagent, "setup-tui")];
+};
+var lockHash = (lock) => new Bun.CryptoHasher("sha256").update(lock).digest("hex").slice(0, 8);
+var tuiDirectory = (env, packages = TUI_PACKAGES, platform = process.platform, lock = TUI_LOCK) => pathModule(platform).join(guardedFolders(env, platform)[1] ?? "", [
+  ...Object.entries(packages).toSorted(([a], [b]) => a < b ? -1 : 1).map(([name, version]) => `${name.replace(/^@/, "").replace("/", "-")}-${version}`),
+  lockHash(lock)
+].join("_"));
+var INSTALLED_MARKER = ".holyagent-installed";
+var markerText = (packages, lock) => `${JSON.stringify({ packages, lock: lockHash(lock) })}
+`;
+var oneLine2 = (text) => plain(text.trim().split(`
+`)[0] ?? "").trim();
+var failureLine = (text) => {
+  const lines = text.split(`
+`).map((line) => plain(line).trim()).filter((line) => line !== "");
+  return lines.find((line) => /^error/i.test(line)) ?? lines.at(-1) ?? "";
+};
+var unavailable = (what, cause) => new TuiUnavailable({
+  reason: plain(`${what}: ${oneLine2(cause instanceof Error ? cause.message : String(cause))}`)
+});
+var bunInstall = (directory, packages, lock = TUI_LOCK) => gen2(function* () {
+  const manifest = `${JSON.stringify({ name: TUI_MANIFEST_NAME, private: true, dependencies: packages }, undefined, 2)}
+`;
+  for (const [file, text] of [
+    ["package.json", manifest],
+    ["bun.lock", lock]
+  ])
+    yield* tryPromise2({
+      try: () => Bun.write(join32(directory, file), text, { createPath: true }),
+      catch: (cause) => unavailable(`cannot write ${join32(directory, file)}`, cause)
+    });
+  const shell = yield* Shell;
+  const result = yield* shell.run("bun", [
+    "--no-env-file",
+    `--config=${EMPTY_BUNFIG}`,
+    "install",
+    "--frozen-lockfile",
+    "--ignore-scripts"
+  ], { cwd: directory });
+  if (result.exitCode !== 0)
+    return yield* new TuiUnavailable({
+      reason: `bun install failed (exit ${result.exitCode}): ${failureLine(result.stderr || result.stdout)}`
+    });
+});
+var importFile = (path) => tryPromise2({
+  try: () => import(pathToFileURL(path).href),
+  catch: (cause) => unavailable(`cannot import ${path}`, cause)
+});
+var installedVersion = (directory, name) => tryPromise2(() => Bun.file(join32(directory, "node_modules", name, "package.json")).json()).pipe(map4((manifest) => typeof manifest === "object" && manifest !== null && ("version" in manifest) ? manifest.version : undefined), orElseSucceed2(() => {
+  return;
+}));
+var hasPackages = (directory, packages) => forEach2(Object.entries(packages), ([name, version]) => installedVersion(directory, name).pipe(map4((found) => found === version))).pipe(map4((all) => all.every(Boolean)));
+var installed = (directory, packages, lock) => tryPromise2(() => Bun.file(join32(directory, INSTALLED_MARKER)).text()).pipe(orElseSucceed2(() => {
+  return;
+}), flatMap2((marker) => marker === markerText(packages, lock) ? hasPackages(directory, packages) : succeed6(false)));
+var isSetupTuiModule = (value) => typeof value === "object" && value !== null && ("runSetupTui" in value) && typeof value.runSetupTui === "function";
+var importPackagedTui = (bundle) => gen2(function* () {
+  const preload = yield* try_2({
+    try: () => Bun.resolveSync("@opentui/solid/preload", dirname15(bundle)),
+    catch: (cause) => unavailable("cannot resolve the installed OpenTUI Solid preload", cause)
+  });
+  yield* importFile(preload);
+  return yield* importFile(bundle);
+});
+var loadPackagedSetupTui = (bundle = join32(import.meta.dir, TUI_BUNDLE)) => gen2(function* () {
+  const loaded = yield* importPackagedTui(bundle);
+  if (!isSetupTuiModule(loaded))
+    return yield* new TuiUnavailable({ reason: `${bundle} does not export runSetupTui` });
+  return loaded;
+});
+var fileSystem2 = (what, run) => tryPromise2({ try: run, catch: (cause) => unavailable(what, cause) });
+var STICKY = 512;
+var errorCode = (error) => typeof error === "object" && error !== null && ("code" in error) ? error.code : undefined;
+var privateFolder = (folder, uid, create, home) => gen2(function* () {
+  if (create)
+    yield* fileSystem2(`cannot create ${folder}`, () => mkdir11(folder, { recursive: true, mode: 448 }));
+  const found = yield* tryPromise2({
+    try: () => lstat11(folder),
+    catch: (cause) => cause
+  }).pipe(catch_2((cause) => errorCode(cause) === "ENOENT" && !create ? succeed6(undefined) : fail5(unavailable(`cannot check ${folder}`, cause))));
+  if (found === undefined || uid === undefined)
+    return;
+  const refuse = (why) => new TuiUnavailable({
+    reason: home !== undefined ? `the cache home ${folder} ${why}; fix it, or point XDG_CACHE_HOME at a folder of yours` : `the cache folder ${folder} ${why}; run chmod 700 on it, or remove it`
+  });
+  const target = home !== undefined && found.isSymbolicLink() ? yield* tryPromise2(() => stat6(folder)).pipe(catch_2(() => fail5(refuse("is not a plain directory")))) : found;
+  if (target.isSymbolicLink() || !target.isDirectory())
+    return yield* refuse("is not a plain directory");
+  if (target.uid !== uid)
+    return yield* refuse("belongs to another user");
+  if ((target.mode & 18) === 0 || home !== undefined && (target.mode & STICKY) !== 0)
+    return;
+  if (home !== undefined && (target.mode & 2) === 0 && (yield* home(target.gid)))
+    return;
+  return yield* refuse("can be written by others");
+});
+var namesPrivateGroup = (groupFile, gid, userName) => {
+  const entries = groupFile.split(`
+`).map((line) => line.split(":")).filter((fields) => fields[2] === String(gid));
+  return entries.length > 0 && entries.every(([name, , , members = ""]) => name === userName && members.split(",").filter((member) => member !== "").every((member) => member === userName));
+};
+var privateGroup = (gid, userName, groupFile) => (homeGid) => gid === undefined || homeGid !== gid ? succeed6(false) : gen2(function* () {
+  const name = userName ?? (yield* try_2(() => userInfo().username));
+  const text = yield* tryPromise2(() => Bun.file(groupFile).text());
+  return namesPrivateGroup(text, gid, name);
+}).pipe(orElseSucceed2(() => false));
+var writeFresh = (target, text) => acquireUseRelease2(succeed6(`${target}.${crypto.randomUUID()}.tmp`), (temporary) => fileSystem2(`cannot write ${target}`, () => writeFile8(temporary, text, { flag: "wx", mode: 384 })).pipe(andThen2(fileSystem2(`cannot write ${target}`, () => rename7(temporary, target)))), (temporary) => promise2(() => rm12(temporary, { force: true })));
+var remove = (path) => promise2(() => rm12(path, { recursive: true, force: true }));
+var promote = (temporary, directory, packages, lock) => gen2(function* () {
+  for (let attempt = 0;attempt < 3; attempt += 1) {
+    const moved = yield* exit2(fileSystem2(`cannot move ${temporary}`, () => rename7(temporary, directory)));
+    if (moved._tag === "Success")
+      return;
+    if (yield* installed(directory, packages, lock))
+      return;
+    yield* remove(directory);
+  }
+  return yield* new TuiUnavailable({ reason: `cannot move the install into ${directory}` });
+});
+var STALE_AFTER_MS = 60 * 60 * 1000;
+var newestChange = (path) => gen2(function* () {
+  const modified = (entry) => tryPromise2(() => lstat11(entry)).pipe(map4((found) => found.mtimeMs), orElseSucceed2(() => 0));
+  const children = (folder) => tryPromise2(() => readdir5(folder)).pipe(map4((names) => names.map((name) => join32(folder, name))), orElseSucceed2(() => []));
+  const inside = [...yield* children(path), ...yield* children(join32(path, "node_modules"))];
+  const times = yield* forEach2([path, ...inside], modified, { concurrency: 16 });
+  return Math.max(...times);
+});
+var sweepStale = (directory, uid) => gen2(function* () {
+  const parent = dirname15(directory);
+  const prefix = `.${basename9(directory)}-`;
+  const cutoff = Date.now() - STALE_AFTER_MS;
+  const names = yield* tryPromise2(() => readdir5(parent));
+  yield* forEach2(names.filter((name) => name.startsWith(prefix)), (name) => gen2(function* () {
+    const path = join32(parent, name);
+    const found = yield* tryPromise2(() => lstat11(path));
+    if (found.isDirectory() && (uid === undefined || found.uid === uid) && (yield* newestChange(path)) < cutoff)
+      yield* remove(path);
+  }).pipe(ignore2));
+}).pipe(ignore2);
+var installAtomically = (directory, packages, lock, install, uid) => acquireUseRelease2(sweepStale(directory, uid).pipe(andThen2(fileSystem2(`cannot create a folder beside ${directory}`, () => mkdtemp6(join32(dirname15(directory), `.${basename9(directory)}-`))))), (temporary) => gen2(function* () {
+  yield* install(temporary, packages, lock);
+  if (!(yield* hasPackages(temporary, packages)))
+    return yield* new TuiUnavailable({
+      reason: `the install finished but ${directory} does not hold the expected package versions`
+    });
+  yield* writeFresh(join32(temporary, INSTALLED_MARKER), markerText(packages, lock));
+  yield* promote(temporary, directory, packages, lock);
+}), remove);
+var loadSetupTui = (env, options = {}) => gen2(function* () {
+  const packages = options.packages ?? TUI_PACKAGES;
+  const lock = options.lock ?? TUI_LOCK;
+  const directory = options.directory ?? tuiDirectory(env, packages, process.platform, lock);
+  const source = options.bundle ?? join32(import.meta.dir, TUI_BUNDLE);
+  const install = options.install ?? bunInstall;
+  const importModule = options.importModule ?? importFile;
+  const uid = options.uid ?? process.getuid?.();
+  const text = yield* tryPromise2({
+    try: () => Bun.file(source).text(),
+    catch: (cause) => unavailable(`the interface bundle ${source} is missing`, cause)
+  });
+  if (options.directory === undefined)
+    yield* privateFolder(cacheHome(env, process.platform), uid, false, privateGroup(options.gid ?? process.getgid?.(), options.userName, options.groupFile ?? "/etc/group"));
+  for (const folder of options.directory === undefined ? guardedFolders(env, process.platform) : [dirname15(directory)])
+    yield* privateFolder(folder, uid, true);
+  yield* privateFolder(directory, uid, false);
+  if (!(yield* installed(directory, packages, lock))) {
+    if (options.notify !== undefined)
+      yield* options.notify(`~ t3 tui: installing the setup interface into ${directory} (first run only)
+`);
+    yield* installAtomically(directory, packages, lock, install, uid);
+  }
+  const target = join32(directory, TUI_BUNDLE);
+  yield* writeFresh(target, text);
+  yield* importModule(join32(directory, "node_modules", "@opentui", "solid", "scripts", "preload.js"));
+  const loaded = yield* importModule(target);
+  if (!isSetupTuiModule(loaded))
+    return yield* new TuiUnavailable({ reason: `${target} does not export runSetupTui` });
+  return loaded;
+});
+
+var NAME = "OpenCode Browse";
+var PACKAGE = `${BROWSE_PACKAGE}@${BROWSE_VERSION}`;
+var Receipt = Struct({ version: String5.check(isPattern2(/^\d+\.\d+\.\d+$/)) });
+var receiptFile = (env) => join33(dirname16(userConfigFile(env)), "browse-setup.json");
+var browseEnv = { OPENCODE_BROWSER_AUTO_UPDATE: "off" };
+var planBrowse = fn2("planBrowse")(function* (env, packageRoot, platform = process.platform) {
+  const runner = packageRoot === undefined ? "unknown" : packageRunner(packageRoot, env);
+  const command = browseRunnerCommand(runner, "pair")?.join(" ");
+  return yield* gen2(function* () {
+    const pairing = yield* readBrowsePairing(env);
+    const profiles = (yield* findBrowseProfiles(env, platform)).map((profile) => ({ ...profile, profile: plain(profile.profile) })).sort((a, b) => Number(b.extension === "enabled") - Number(a.extension === "enabled"));
+    const installs = profiles.flatMap(({ browser, profile, extension }) => extension === "missing" ? [] : [{ browser, profile, enabled: extension === "enabled" }]);
+    const state = pairing.state === "paired" ? pairing : installs.length > 0 ? { state: "installed", installs } : { state: "missing", scanned: browserDirectories(env, platform).map(({ name }) => name) };
+    const status = describeBrowseState(state, runner);
+    const snapshot = yield* readJsonObjectSnapshot(receiptFile(env));
+    const receipt = snapshot.text === undefined ? undefined : is2(Receipt)(snapshot.value) ? snapshot.value : yield* new SetupFailure({ message: "Invalid HolyAgent Browse setup receipt" });
+    const next = state.state === "paired" ? "paired" : state.state === "installed" && state.installs.some(({ enabled }) => enabled) ? "pair" : "extension";
+    if (next === "paired" && receipt?.version === BROWSE_VERSION)
+      return {
+        state: `${status.text}; ${PACKAGE} was previously verified by setup`,
+        runner,
+        next: "none",
+        alreadyPaired: true,
+        profiles,
+        ...command === undefined ? {} : { command }
+      };
+    if (command === undefined)
+      return {
+        state: `${status.text}; the HolyAgent runner could not be identified`,
+        runner,
+        next: "none",
+        alreadyPaired: pairing.state === "paired",
+        profiles
+      };
+    const update = receipt !== undefined && receipt.version !== BROWSE_VERSION;
+    return {
+      state: update ? `${status.text}; previous managed CLI ${receipt.version}` : status.text,
+      action: update ? "Update" : "Configure",
+      command,
+      runner,
+      next,
+      alreadyPaired: pairing.state === "paired",
+      profiles,
+      receipt: { text: snapshot.text }
+    };
+  }).pipe(catchTag2("SetupFailure", (error) => succeed6({ state: error.message, runner, next: "none" })));
+});
+var browseProfileLabel = ({ browser, profile }) => `${browser}, ${profile}`;
+var targetNeeds = ({ target, guidance }) => `${NAME}: ${target}: ${guidance ?? "verify the browser and its extension manually"}`;
+var browseReview = (plan, selected, dryRun = false) => [
+  present(`${NAME}: ${plan.state}`),
+  ...(plan.profiles?.length ?? 0) === 0 ? [] : [
+    present(`${NAME}: detected profiles ${plan.profiles?.map(browseProfileLabel).join("; ") ?? ""}`)
+  ],
+  ...plan.action === undefined ? [] : !selected ? [skipped(`${NAME}: Skip Browser Use setup; no Browse command will run`)] : [
+    added(`${NAME}: ${plan.action} ${PACKAGE} with ${plan.runner}; keep existing pairing`),
+    ...plan.targets !== undefined ? [] : plan.next === "pair" ? [
+      hint(`${NAME}: setup ${dryRun ? "would run" : "runs"} ${plan.command ?? "the official pair command"} after you close the screen. Enter its code in the extension Options of ${plan.target ?? "your chosen browser profile"}`)
+    ] : plan.next === "extension" ? [
+      hint(`${NAME}: ${plan.guidance ?? "add or enable the extension before pairing"}, then rerun setup to pair`)
+    ] : []
+  ],
+  ...(plan.targets ?? []).map((target, index, targets) => target.next === "pair" ? hint(`${NAME}: ${target.target}: ${!selected || plan.action === undefined ? "no pairing command will run" : targets.findIndex(({ next }) => next === "pair") !== index ? "left pending to protect existing pairings" : dryRun ? "would ask for one one-time code" : "enter its own one-time code after closing this screen"}`) : hint(targetNeeds(target)))
+];
+var freshConnection = (before, after, started, finished) => {
+  if (after.state !== "paired")
+    return;
+  if (before.state !== "unpaired" || after.browsers.length !== 1)
+    return;
+  const entry = after.browsers[0];
+  return entry?.pairedAt !== undefined && entry.lastSeen !== undefined && started <= entry.pairedAt && entry.pairedAt <= entry.lastSeen && entry.lastSeen <= finished ? { ...entry, lastSeen: entry.lastSeen } : undefined;
+};
+var configureBrowse = fn2("configureBrowse")(function* (env, plan, pair, notify = () => void_3) {
+  const failure = (detail) => ({ ok: false, lines: [`! ${NAME}: ${detail}`] });
+  const version = browseRunnerCommand(plan.runner, "--version");
+  const pairCommand = browseRunnerCommand(plan.runner, "pair");
+  if (version === undefined || pairCommand === undefined || plan.receipt === undefined || plan.action === undefined || plan.next === "none")
+    return failure("no reviewed Browse setup action is available");
+  const [runner, ...versionArgs] = version;
+  if (runner === undefined)
+    return failure("no runner for the pinned Browse CLI");
+  const shell = yield* Shell;
+  const cwd = homeDirectory2(env);
+  const versionResult = yield* shell.run(runner, versionArgs, { cwd, env: browseEnv });
+  if (versionResult.exitCode !== 0) {
+    const detail = versionResult.stderr.split(/\r?\n/).map(plain).find((line) => /\b(?:error|failed|refusing)\b/i.test(line))?.trim().slice(0, 260);
+    return failure(`could not run ${PACKAGE} with ${runner} (exit ${versionResult.exitCode})${detail ? `: ${detail}` : ""}`);
+  }
+  if (versionResult.stdout.trim() !== BROWSE_VERSION)
+    return failure(`the ${runner} command did not resolve the exact CLI version ${BROWSE_VERSION}`);
+  const versionLine = present(`${NAME}: verified CLI ${PACKAGE} with ${runner}`);
+  const prior = yield* readBrowsePairing(env);
+  const targetLines = [];
+  let pairStarted;
+  if (plan.targets !== undefined) {
+    const ready = plan.targets.filter(({ next }) => next === "pair");
+    if (prior.state === "paired" && ready.length > 0)
+      return failure("a browser was paired since review. Existing pairings were kept; review again");
+    let requestedCode = false;
+    for (const target of plan.targets) {
+      if (target.next !== "pair") {
+        targetLines.push(hint(targetNeeds(target)));
+        continue;
+      }
+      if (requestedCode) {
+        targetLines.push(hint(`${NAME}: ${target.target}: pairing pending. No second code was requested to protect existing pairings. Check Options in the intended profile before pairing manually.`));
+        continue;
+      }
+      yield* notify(`${NAME}: ${target.target}. Enter this one-time code in that profile only.`);
+      const current = yield* readBrowsePairing(env);
+      if (current.state !== "unpaired")
+        return {
+          ok: false,
+          lines: [
+            versionLine,
+            ...targetLines,
+            `! ${NAME}: ${target.target}: the stored pairings changed; review setup again. No further code was requested.`
+          ]
+        };
+      const started = Date.now();
+      requestedCode = true;
+      const exit = yield* pair(runner, pairCommand.slice(1), {
+        cwd,
+        env: { ...env, ...browseEnv }
+      });
+      if (exit !== 0)
+        return {
+          ok: false,
+          lines: [
+            versionLine,
+            ...targetLines,
+            `! ${NAME}: ${target.target}: pairing was not confirmed (exit ${exit}). Check the selected profile before trying again.`
+          ]
+        };
+      const after = yield* readBrowsePairing(env);
+      const connection = freshConnection(prior, after, started, Date.now());
+      if (connection === undefined)
+        return {
+          ok: false,
+          lines: [
+            versionLine,
+            ...targetLines,
+            `! ${NAME}: ${target.target}: no single fresh Browse connection was confirmed. No further code was requested.`
+          ]
+        };
+      targetLines.push(present(`${NAME}: ${target.target}: a new connection was seen at ${new Date(connection.lastSeen).toISOString()}. Browse did not verify the local profile identity.`));
+    }
+    if (ready.length === 0 && prior.state === "unpaired")
+      return { ok: true, lines: [versionLine, ...targetLines] };
+  } else if (prior.state === "unpaired") {
+    if (plan.next !== "pair")
+      return {
+        ok: true,
+        lines: [
+          versionLine,
+          hint(`${NAME}: pairing is not complete; ${plan.guidance ?? "add or enable the extension"}, then rerun setup to pair`)
+        ]
+      };
+    pairStarted = Date.now();
+    const exit = yield* pair(runner, pairCommand.slice(1), { cwd, env: { ...env, ...browseEnv } });
+    if (exit !== 0)
+      return {
+        ok: false,
+        lines: [
+          versionLine,
+          `! ${NAME}: pairing was not confirmed (exit ${exit}); run setup again when ready to pair`
+        ]
+      };
+  }
+  const pairing = yield* readBrowsePairing(env);
+  if (pairing.state !== "paired")
+    return {
+      ok: false,
+      lines: [
+        versionLine,
+        ...targetLines,
+        `! ${NAME}: the CLI exited without a stored pairing; no update was recorded.`
+      ]
+    };
+  if (pairStarted !== undefined && freshConnection(prior, pairing, pairStarted, Date.now()) === undefined)
+    return {
+      ok: false,
+      lines: [
+        versionLine,
+        ...targetLines,
+        `! ${NAME}: the CLI exited with stored pairing records, but no single fresh connection was confirmed. The records were kept.`
+      ]
+    };
+  const file = receiptFile(env);
+  const { text } = plan.receipt;
+  const record = { version: BROWSE_VERSION };
+  const saved = text === undefined ? (yield* readJsonObjectSnapshot(file)).text === undefined && (yield* writeJsonObject(file, record, { mode: 384 }).pipe(as2(true))) : yield* writeJsonObjectIfUnchanged(file, record, text, { mode: 384 });
+  if (!saved)
+    return failure("the HolyAgent Browse receipt changed; review setup again");
+  return {
+    ok: true,
+    lines: [
+      versionLine,
+      ...targetLines,
+      present(`${NAME}: ${describeBrowseState(pairing, plan.runner).text}`)
+    ]
+  };
+}, catchTag2("SetupFailure", ({ message }) => succeed6({
+  ok: false,
+  lines: [`! ${NAME}: ${message}`]
+})));
+
+import { dirname as dirname17, join as join34 } from "path";
+var Selection = Struct({
+  browsers: ArraySchema(String5.check(isPattern2(/^[a-z][a-z0-9-]{0,99}$/)))
+});
+var readBrowserPreference = fn2("readBrowserPreference")(function* (env) {
+  const file = join34(dirname17(userConfigFile(env)), "browse-selection.json");
+  const { value, text } = yield* readJsonObjectSnapshot(file);
+  if (text === undefined)
+    return { file, text, browsers: undefined };
+  if (!is2(Selection)(value) || new Set(value.browsers).size !== value.browsers.length)
+    return yield* new SetupFailure({ message: "Invalid HolyAgent browser selection record" });
+  return { file, text, browsers: value.browsers };
+});
+var writeBrowserPreference = (preference, browsers) => writeJsonObjectIfUnchanged(preference.file, { browsers }, preference.text, { mode: 384 }).pipe(flatMap2((written) => written ? void_3 : fail5(new SetupFailure({ message: "Browser selection changed since it was read" }))));
+var NAME2 = "OpenCode Browse";
+var WAIT_SECONDS = 180;
+var INSTALL_WAIT_MS = 120000;
+var PROFILE_CHECK_MS = 2000;
+var BrowserId = String5.check(isPattern2(/^[a-z][a-z0-9-]{0,99}$/));
+var isBrowserId = is2(BrowserId);
+var isKnownExtension = is2(Literals(BROWSE_EXTENSION_IDS));
+var failure = (message) => new SetupFailure({ message });
+var failed5 = (detail) => ({ ok: false, lines: [`! ${NAME2}: ${detail}`] });
+var pending = (detail) => ({ ok: true, lines: [hint(`${NAME2}: ${detail}`)] });
+var terminalBrowseUnavailable = (env, mode, platform = process.platform, kernel = release3()) => {
+  if (mode.dryRun)
+    return "dry run does not open a browser or start pairing";
+  if (mode.nonInteractive)
+    return "--non-interactive never opens a browser or starts pairing";
+  if (mode.form.form !== "normal")
+    return "desktop Browse requires normal form";
+  if (!mode.terminal?.stdin || !mode.terminal.stdout || env.TERM?.toLowerCase() === "dumb")
+    return "desktop Browse requires an interactive terminal";
+  const host = localGraphicalHostUnavailable(env, platform, kernel);
+  if (host === "remote")
+    return "desktop Browse is not opened in CI, SSH, WSL or a cloud session";
+  if (host === "no-display")
+    return "desktop Browse requires a local graphical session";
+  return;
+};
+var safeProfile = (profile) => profile !== "." && profile !== ".." && !/[\p{Cc}/\\]/u.test(profile) && profile.trim() === profile;
+var browserProfiles = (env, browser, platform = process.platform) => findBrowseProfiles(env, platform, true).pipe(map4((profiles) => profiles.filter(({ browser: name }) => name === browser)));
+var planTerminalBrowse = fn2("planTerminalBrowse")(function* (env, cwd, requested, platform = process.platform, pinnedProfile) {
+  if (requested !== undefined && !isBrowserId(requested))
+    return yield* failure("use a detected browser id with --browse-browser, for example chrome");
+  const detected = yield* discoverBrowsers(env, platform);
+  const compatible = detected.filter((browser) => browser.executable !== undefined && isChromiumBrowser(browser));
+  const choices = compatible.map(({ id }) => id).join(", ") || "none detected";
+  const saved = requested === undefined ? (yield* readBrowserPreference(env)).browsers : undefined;
+  if (requested === undefined && saved !== undefined && saved.length !== 1)
+    return yield* failure(`saved browser selection is not a single browser; use --browse-browser (choices: ${choices})`);
+  const id = requested ?? (saved === undefined ? yield* systemDefaultBrowser(env, cwd, compatible, platform) : saved[0]);
+  if (id === undefined)
+    return yield* failure(`no compatible system default; use --browse-browser (choices: ${choices})`);
+  const browser = compatible.find((item) => item.id === id);
+  if (browser?.executable === undefined)
+    return yield* failure(`browser "${id}" has no compatible detected executable (choices: ${choices})`);
+  const { executable } = browser;
+  const inspect = (path) => tryPromise2({
+    try: () => stat7(path),
+    catch: () => failure("the detected browser executable changed or is unavailable")
+  });
+  const actual = yield* tryPromise2({
+    try: () => realpath9(executable),
+    catch: () => failure("the detected browser executable changed or is unavailable")
+  });
+  const file = yield* inspect(actual);
+  if (!file.isFile())
+    return yield* failure("the detected browser is not an executable file");
+  const executableIdentity = JSON.stringify([
+    actual,
+    file.dev,
+    file.ino,
+    file.size,
+    file.mtimeMs,
+    file.ctimeMs
+  ]);
+  const target = { id, name: browser.name, executable, executableIdentity };
+  if (browser.profileDirectory === undefined) {
+    if (pinnedProfile !== undefined)
+      return yield* failure("the selected browser profile changed");
+    return { ...target, next: "store" };
+  }
+  const profiles = yield* browserProfiles(env, browser.name, platform);
+  const enabled = profiles.filter(({ extension }) => extension === "enabled");
+  const profile = pinnedProfile !== undefined ? profiles.find(({ profile: name }) => name === pinnedProfile) : enabled.length === 1 ? enabled[0] : profiles.length === 1 ? profiles[0] : undefined;
+  if (pinnedProfile === undefined && profile === undefined && profiles.length > 1)
+    return yield* failure(`${browser.name} has multiple possible profiles. Open the extension's Options in the intended profile and pair manually.`);
+  const profileName = profile?.profile ?? pinnedProfile ?? "Default";
+  if (!safeProfile(profileName) || profileName === "")
+    return yield* failure("the detected profile cannot be opened safely; open it manually");
+  if (profile?.extension === "enabled" && !isKnownExtension(profile.extensionId))
+    return yield* failure("the detected extension cannot be opened safely; use its Options manually");
+  return {
+    ...target,
+    profile: profileName,
+    next: profile?.extension === "enabled" ? "pair" : profile?.extension === "disabled" ? "disabled" : "extension",
+    ...profile?.extensionId === undefined ? {} : { extensionId: profile.extensionId }
+  };
+});
+var browserEnvironment = (env) => definedEnv2(Object.fromEntries(Object.entries(env).filter(([name]) => /^(?:HOME|USERPROFILE|USER|USERNAME|LOGNAME|PATH|SHELL|SYSTEMROOT|WINDIR|PROGRAMFILES(?:\(X86\))?|PROGRAMDATA|LOCALAPPDATA|APPDATA|TMP(?:DIR)?|TEMP|LANG(?:UAGE)?|LC_.*|DISPLAY|WAYLAND_DISPLAY|XAUTHORITY|DBUS_SESSION_BUS_ADDRESS|XDG_.*|GTK_.*|QT_.*|SESSIONNAME)$/i.test(name))));
+var livePair = (command, args, { cwd, env }) => scoped2(gen2(function* () {
+  const signal = yield* liveHost.signals;
+  const path = pathWithBunBin(env, { home: homeDirectory2(env), bunInstall: env.BUN_INSTALL });
+  const resolved = getOrUndefined(findCommand(env, command, { includeBunBin: true }));
+  if (resolved === undefined || !isAbsolute13(resolved))
+    return 127;
+  const pairArgs = [...args, "--wait-seconds", String(WAIT_SECONDS)];
+  const batch = process.platform === "win32" && isBatchFile(resolved) ? cmdExeArguments(resolved, pairArgs) : undefined;
+  if (batch?.ok === false)
+    return 127;
+  const windowsRoot = Object.entries(env).find(([name, value]) => /^(systemroot|windir)$/i.test(name) && value !== undefined)?.[1];
+  const application = batch?.ok !== true ? resolved : windowsRoot !== undefined && /^[a-z]:[/\\]/i.test(windowsRoot) ? win3213.join(windowsRoot, "System32", "cmd.exe") : undefined;
+  if (application === undefined)
+    return 127;
+  const child = yield* acquireRelease2(try_2({
+    try: () => Bun.spawn({
+      cmd: [application, ...batch?.ok === true ? batch.args : pairArgs],
+      cwd,
+      env: definedEnv2({ ...env, [path.key]: path.value }),
+      stdin: "ignore",
+      stdout: "inherit",
+      stderr: "inherit",
+      detached: true
+    }),
+    catch: () => failure("could not start the pinned Browse pairing command")
+  }), (child) => child.exitCode === null ? stopGroup(child) : void_3);
+  return yield* raceFirst2(promise2(() => child.exited).pipe(timeoutOption2((WAIT_SECONDS + 30) * 1000), map4(getOrElse(() => 124))), signal);
+})).pipe(orElseSucceed2(() => 127));
+var liveBrowseDesktop = {
+  open: (command, args, { cwd, env }) => gen2(function* () {
+    const child = yield* try_2({
+      try: () => Bun.spawn({
+        cmd: [command, ...args],
+        cwd,
+        env: browserEnvironment(env),
+        stdin: "ignore",
+        stdout: "ignore",
+        stderr: "ignore",
+        detached: true
+      }),
+      catch: () => failure("could not start the selected browser")
+    });
+    child.unref();
+    const early = yield* promise2(() => child.exited).pipe(timeoutOption2(250));
+    if (isSome2(early) && early.value !== 0)
+      return yield* failure("the selected browser quit before opening Browse");
+  }),
+  pair: livePair,
+  probeRelay: browseRelaySafe,
+  signals: liveHost.signals
+};
+var label3 = (plan) => plan.profile === undefined ? plan.name : `${plan.name}, ${plan.profile}`;
+var waitForInstall = (env, target, host, wait) => scoped2(gen2(function* () {
+  const received = yield* host.signals ?? succeed6(never2);
+  const check = gen2(function* () {
+    while (true) {
+      const installed = (yield* browserProfiles(env, target.name)).find(({ profile, extension }) => profile === target.profile && extension === "enabled");
+      if (isKnownExtension(installed?.extensionId))
+        return installed.extensionId;
+      yield* sleep2(wait.intervalMs ?? PROFILE_CHECK_MS);
+    }
+  });
+  return yield* raceFirst2(check.pipe(timeoutOption2(wait.timeoutMs ?? INSTALL_WAIT_MS)), received.pipe(as2("cancelled")));
+}));
+var runTerminalBrowse = fn2("runTerminalBrowse")(function* (env, cwd, packageRoot, requested, expected, notify, host = liveBrowseDesktop, wait = {}) {
+  const shell = yield* Shell;
+  const checkLocalRelay = checkLocalBrowseRelay(env, host.probeRelay ?? (() => succeed6(true)));
+  const check = (snapshot, pin) => gen2(function* () {
+    const current = yield* planTerminalBrowse(env, cwd, requested, process.platform, pin ? snapshot.profile : undefined);
+    if (JSON.stringify(current) !== JSON.stringify(snapshot))
+      return yield* failure("the browser or selected profile changed; run setup again");
+  });
+  const profile = label3(expected);
+  const kept = `existing pairings were kept. Setup did not verify a connection for ${profile}. Browse cannot target a profile or prevent replacing a pairing when that profile redeems a code. Check Options in this exact profile and run browse pair only if it is not already paired.`;
+  const open = (url) => host.open(expected.executable, expected.profile === undefined ? [url] : [`--profile-directory=${expected.profile}`, url], {
+    cwd: homeDirectory2(env),
+    env
+  });
+  const report = yield* gen2(function* () {
+    yield* check(expected, false);
+    if (expected.next === "disabled")
+      return pending(`extension is disabled in ${profile}. Enable it in the browser and rerun setup.`);
+    const initialPairing = yield* readBrowsePairing(env);
+    if (initialPairing.state === "paired") {
+      if (expected.next === "store" || expected.next === "extension") {
+        yield* open(BROWSE_EXTENSION_STORE);
+        return pending(`opened the official store in ${profile}. Installation is pending; ${kept}`);
+      }
+      if (wait.reopenPaired && isKnownExtension(expected.extensionId)) {
+        yield* open(`chrome-extension://${expected.extensionId}/settings.html`);
+        return pending(`opened extension Options in ${profile}; ${kept}`);
+      }
+      return pending(kept);
+    }
+    if (expected.next !== "store")
+      yield* checkLocalRelay;
+    if (expected.next === "store") {
+      yield* open(BROWSE_EXTENSION_STORE);
+      return pending(`opened the official store in ${profile}. Choose the profile and complete extension installation and pairing manually. Setup did not verify a connection.`);
+    }
+    const ready = yield* gen2(function* () {
+      if (expected.next !== "extension")
+        return expected;
+      yield* open(BROWSE_EXTENSION_STORE);
+      yield* notify(`${NAME2}: add the official extension in ${profile}. Setup will wait for it, then pair. Ctrl+C stops waiting.`);
+      const installed = yield* waitForInstall(env, expected, host, wait);
+      if (installed === "cancelled")
+        return;
+      if (isNone2(installed))
+        return null;
+      return { ...expected, next: "pair", extensionId: installed.value };
+    });
+    if (ready === undefined)
+      return pending(`stopped waiting for installation in ${profile}. Pairing did not start. Rerun setup when ready.`);
+    if (ready === null)
+      return pending(`installation and pairing are pending in ${profile}. Setup did not confirm the extension. Add it in that profile, then rerun setup.`);
+    yield* check(ready, true);
+    if (!isKnownExtension(ready.extensionId))
+      return yield* failure("unsupported extension");
+    const options = `chrome-extension://${ready.extensionId}/settings.html`;
+    yield* checkLocalRelay;
+    const pairing = yield* readBrowsePairing(env);
+    if (pairing.state === "paired")
+      return pending(kept);
+    const plan = yield* planBrowse(env, packageRoot);
+    if (plan.action === undefined || plan.next !== "pair")
+      return yield* failure(`automatic pairing is not available. ${plan.state}`);
+    let handoffFailure;
+    const pair = (command, args, processOptions) => gen2(function* () {
+      yield* check(ready, true);
+      yield* checkLocalRelay;
+      if ((yield* readBrowsePairing(env)).state !== "unpaired")
+        return yield* failure("pairing state changed; existing pairings were kept");
+      yield* open(options);
+      if ((yield* readBrowsePairing(env)).state !== "unpaired")
+        return yield* failure("pairing state changed after opening Options; no code was requested");
+      return yield* host.pair(command, args, processOptions);
+    }).pipe(provideService2(Shell, shell), catchTag2("SetupFailure", ({ message }) => {
+      handoffFailure = message;
+      return succeed6(125);
+    }));
+    const result = yield* configureBrowse(env, { ...plan, targets: [{ next: "pair", target: profile }] }, pair, notify);
+    if (handoffFailure !== undefined)
+      return failed5(handoffFailure);
+    return result.ok ? {
+      ...result,
+      lines: [
+        ...result.lines,
+        hint(`${NAME2}: Browse confirms code redemption, not which local profile received it.`)
+      ]
+    } : result;
+  }).pipe(timeoutOption2((WAIT_SECONDS + 55) * 1000 + (expected.next === "extension" ? wait.timeoutMs ?? INSTALL_WAIT_MS : 0)), map4(getOrElse(() => failed5("handoff timed out; pairing was not confirmed"))), catchTag2("SetupFailure", ({ message }) => succeed6(failed5(message))));
+  return report;
+});
+
+import { randomUUID as randomUUID5 } from "crypto";
+import {
+  chmod as chmod2,
+  chown,
+  link as link5,
+  lstat as lstat12,
+  mkdir as mkdir12,
+  mkdtemp as mkdtemp8,
+  open as open7,
+  readdir as readdir6,
+  readFile as readFile6,
+  realpath as realpath10,
+  rename as rename8,
+  rm as rm13,
+  writeFile as writeFile9
+} from "fs/promises";
+import { tmpdir as tmpdir5 } from "os";
+import { basename as basename10, dirname as dirname18, isAbsolute as isAbsolute15, join as join36, posix as posix12, resolve as resolve16, win32 as win3214 } from "path";
+
+import { mkdtemp as mkdtemp7 } from "fs/promises";
+import { isAbsolute as isAbsolute14, join as join35 } from "path";
+var CODEX_STARTUP_MARKETPLACE = "holyagent/marketplace";
+var catalogName = "root-only-models.json";
+var verifiedCatalog = "d50b6749506d97e5f334dbabcb666eb1689f423cf3e88cfabdcf3c536b873068";
+var Catalog = fromJsonString2(Struct({ models: NonEmptyArray(Record(String5, Unknown2)) }));
+var legacyDirectCodexStartupConfig = [
+  `model = ${JSON.stringify(CODEX_MODEL)}`,
+  `model_reasoning_effort = ${JSON.stringify(CODEX_DEFAULT_EFFORT)}`,
+  "",
+  "[agents]",
+  "enabled = false",
+  "max_depth = 1",
+  "",
+  "[features]",
+  "multi_agent_v2 = false",
+  "default_mode_request_user_input = true",
+  "context_management = true",
+  ""
+].join(`
+`);
+var auditableCodexQuestionConfig = `[features]
+default_mode_request_user_input = true
+`;
+var codexStartupConfig = (rootOnlyCatalogPath) => rootOnlyCatalogPath === undefined ? "" : [
+  `model = ${JSON.stringify(CODEX_MODEL)}`,
+  `model_reasoning_effort = ${JSON.stringify(CODEX_DEFAULT_EFFORT)}`,
+  `model_catalog_json = ${JSON.stringify(rootOnlyCatalogPath)}`,
+  "",
+  "[agents]",
+  "enabled = true",
+  "max_depth = 1",
+  "",
+  "[features]",
+  "default_mode_request_user_input = true",
+  "context_management = true",
+  "",
+  "[features.multi_agent_v2]",
+  "enabled = false",
+  "disable_native_tools = true",
+  "",
+  "[features.code_mode]",
+  'direct_only_tool_namespaces = ["multi_agent_v1"]',
+  ""
+].join(`
+`);
+
+class StartupStageError extends TaggedError2("StartupStageError") {
+}
+var readRootOnlyCatalog = fn2("readRootOnlyCatalog")(function* (file) {
+  if (!isAbsolute14(file))
+    return yield* new StartupStageError({ detail: "Use an absolute path to the Codex catalog" });
+  const text = yield* tryPromise2({
+    try: () => Bun.file(file).text(),
+    catch: (cause) => new StartupStageError({ detail: String(cause) })
+  });
+  if (Bun.CryptoHasher.hash("sha256", text, "hex") !== verifiedCatalog)
+    return yield* new StartupStageError({ detail: "Expected the unmodified Codex 0.172.0 catalog" });
+  const original = yield* decodeUnknownEffect2(Catalog)(text, {
+    onExcessProperty: "error"
+  }).pipe(mapError2((cause) => new StartupStageError({ detail: String(cause) })));
+  return `${JSON.stringify({
+    models: original.models.map((model) => model["multi_agent_version"] === "v2" ? { ...model, multi_agent_version: "v1" } : model)
+  })}
+`;
+});
+var codexStartupFiles = fn2("codexStartupFiles")(function* (target, catalogFile, version = CODEX_ASSET_VERSION) {
+  const catalog = catalogFile === undefined ? undefined : yield* readRootOnlyCatalog(catalogFile);
+  return [
+    {
+      path: "config.toml",
+      content: codexStartupConfig(catalog === undefined ? undefined : join35(target, catalogName))
+    },
+    ...catalog === undefined ? [] : [{ path: catalogName, content: catalog }],
+    { path: "AGENTS.md", content: CODEX_STARTUP_GUIDANCE },
+    ...codexRoleFiles(),
+    ...codexMarketplaceFiles(version).map(({ path, content }) => ({
+      path: join35(CODEX_STARTUP_MARKETPLACE, path),
+      content
+    }))
+  ];
+});
+var stageCodexStartup = fn2("stageCodexStartup")(function* (parent, catalogFile) {
+  if (!isAbsolute14(parent))
+    return yield* new StartupStageError({ detail: "Use an absolute staging directory" });
+  if (catalogFile !== undefined)
+    yield* readRootOnlyCatalog(catalogFile);
+  const target = yield* tryPromise2({
+    try: () => mkdtemp7(join35(parent, "holyagent-codex-")),
+    catch: (cause) => new StartupStageError({ detail: String(cause) })
+  });
+  const files = yield* codexStartupFiles(target, catalogFile);
+  yield* forEach2(files, ({ path, content }) => tryPromise2({
+    try: () => Bun.write(join35(target, path), content),
+    catch: (cause) => new StartupStageError({ detail: `${path}: ${String(cause)}` })
+  }));
+  return target;
+});
+
+var Receipt2 = fromJsonString2(Struct({
+  version: Literal2(1),
+  files: Record(String5, String5),
+  preserveDelegation: optional2(Literal2(true))
+}));
+var MarketplaceResult = Struct({ marketplaceName: Literal2(CODEX_MARKETPLACE) });
+var PluginResult = Struct({
+  pluginId: Literal2(CODEX_PLUGIN),
+  version: String5
+});
+var PluginList = Struct({
+  installed: ArraySchema(Struct({
+    pluginId: String5,
+    version: String5,
+    enabled: Boolean3
+  }))
+});
+var receiptFile2 = join36("holyagent", "setup-v1.json");
+var delegationLock = join36("holyagent", ".delegation-migration.lock");
+var digest = (content) => Bun.CryptoHasher.hash("sha256", content, "hex");
+var legacySkillDigests = new Map(Object.entries({
+  "skills/holyagent-workflow/SKILL.md": "4b28cbd8e983e775912863308c7bad5312b1e8a7020515256ace6e3f21dd84a7",
+  "skills/hillclimb-iteration/SKILL.md": "a73179371cd89d1e91f5c71606dea457d1cc2da9d9979551fbfc98e929b6c36d",
+  "skills/instruction-writing/SKILL.md": "b57da710c2750a24b3ee3d458722b2aea4b6e3878b46d31d48355050d9688304"
+}).map(([path, hash]) => [join36(CODEX_STARTUP_MARKETPLACE, "plugins", "holyagent", path), hash]));
+var fail11 = (detail) => new StartupStageError({ detail });
+var installCodex = "If Codex is already installed, put it on PATH. For a new installation, use the official stable release with `npm install -g @openai/codex@latest`, then rerun setup.";
+var updateCodex = "Check the official release with `npm view @openai/codex@latest version --registry=https://registry.npmjs.org/`. Update through your existing installation channel only if the release is stable and newer than your installed copy.";
+var managedCodexUnavailable = "Use the platform-provided CLI. Do not install or update Codex inside a managed environment.";
+var startCodex = (home) => {
+  const prompt = "Restart Codex to use the settings in this profile.";
+  const note = " Setup does not start or change a session.";
+  if (/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\u2018\u2019]/u.test(home))
+    return `${prompt} Set CODEX_HOME to the reported Codex home in your shell if needed, then run codex.${note}`;
+  const windows = process.platform === "win32";
+  const command = windows ? `$env:CODEX_HOME = '${home.replaceAll("'", "''")}'; codex` : `CODEX_HOME='${home.replaceAll("'", "'\\''")}' codex`;
+  return `${prompt}${note} To select this profile explicitly, ${windows ? "PowerShell" : "Shell"} command: ${command}`;
+};
+var codexVersion = /^codex-cli (\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?)\s*$/m;
+var verifiedRootOnlyRelease = "0.172.0";
+var nativeQueries = [
+  { path: ["plugin", "marketplace", "add"], flags: ["json"] },
+  { path: ["plugin", "add"], flags: ["json"] },
+  { path: ["plugin", "list"], flags: ["json", "marketplace"] }
+];
+var defaultCodexHome = (env, cwd) => resolve16(cwd, firstNonEmpty2(nativeEnvValue(env, "CODEX_HOME")) ?? join36(nativeUserHome(env), ".codex"));
+var io2 = (path, perform) => tryPromise2({ try: perform, catch: (cause) => fail11(`${path}: ${String(cause)}`) });
+var statOptional = (path) => tryPromise2({ try: () => lstat12(path), catch: (cause) => cause }).pipe(catch_2((cause) => typeof cause === "object" && cause !== null && ("code" in cause) && cause.code === "ENOENT" ? succeed6(undefined) : fail5(fail11(`${path}: ${String(cause)}`))));
+var canonicalProfile = fn2("canonicalCodexSetupProfile")(function* (candidate) {
+  const target = resolve16(candidate);
+  const root = yield* statOptional(target);
+  if (root !== undefined && !root.isDirectory())
+    return yield* fail11(`Not a real profile directory: ${target}`);
+  let ancestor = target;
+  const suffix = [];
+  while ((yield* statOptional(ancestor)) === undefined) {
+    suffix.unshift(basename10(ancestor));
+    ancestor = dirname18(ancestor);
+  }
+  return join36(yield* io2(ancestor, () => realpath10(ancestor)), ...suffix);
+});
+var inside3 = fn2("codexSetupPath")(function* (home, relativePath) {
+  let path = home;
+  const root = yield* statOptional(home);
+  if (root !== undefined && !root.isDirectory())
+    return yield* fail11(`Not a real profile directory: ${home}`);
+  const pieces = relativePath.split(/[\\/]/);
+  if (pieces.some((piece) => piece === "" || piece === "." || piece === ".."))
+    return yield* fail11(`Invalid relative profile path: ${relativePath}`);
+  for (const [i, piece] of pieces.entries()) {
+    path = join36(path, piece);
+    const entry = yield* statOptional(path);
+    if (entry !== undefined && (entry.isSymbolicLink() || i < pieces.length - 1 && !entry.isDirectory()))
+      return yield* fail11(`Not a real profile path: ${path}`);
+  }
+  return path;
+});
+var read2 = fn2("codexSetupRead")(function* (home, entry) {
+  const file = yield* inside3(home, entry);
+  const stat = yield* statOptional(file);
+  if (stat === undefined)
+    return;
+  if (!stat.isFile())
+    return yield* fail11(`Not a regular profile file: ${file}`);
+  return yield* io2(file, () => readFile6(file, "utf8"));
+});
+var checkPluginTree = fn2("checkCodexPluginTree")(function* (home, root, expected, complete) {
+  const allowed = new Set(expected.map(({ path }) => path));
+  const directories = new Set([root]);
+  for (const { path } of expected)
+    for (let parent = dirname18(path);parent !== root; parent = dirname18(parent))
+      directories.add(parent);
+  for (const directory of directories) {
+    const absolute = yield* inside3(home, directory);
+    const stat = yield* statOptional(absolute);
+    if (stat === undefined && !complete)
+      continue;
+    if (stat === undefined || !stat.isDirectory())
+      return yield* fail11(`Missing or invalid Codex plugin directory: ${absolute}`);
+    const names = yield* io2(absolute, () => readdir6(absolute));
+    for (const name of names) {
+      const file = join36(directory, name);
+      if (!allowed.has(file) && !directories.has(file))
+        return yield* fail11(`Kept unowned entry in Codex plugin: ${join36(home, file)}`);
+    }
+  }
+  if (complete) {
+    for (const { path, content } of expected)
+      if ((yield* read2(home, path)) !== content)
+        return yield* fail11(`Kept modified Codex plugin cache: ${join36(home, path)}`);
+  }
+});
+var record4 = (value) => typeof value === "object" && value !== null && !Array.isArray(value) ? Object.fromEntries(Object.entries(value)) : {};
+var parseToml = (content) => try_2({
+  try: () => record4(Bun.TOML.parse(content)),
+  catch: () => fail11("Invalid Codex config.toml; left it unchanged")
+});
+var same2 = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+var localMarketplacePath = (path, platform) => {
+  if (/[\p{Cc}]/u.test(path))
+    return;
+  if (path.split(platform === "win32" ? /[\\/]/ : "/").some((part) => part === "." || part === ".."))
+    return;
+  if (platform !== "win32")
+    return posix12.isAbsolute(path) ? posix12.normalize(path) : undefined;
+  const extended = path.startsWith("\\\\?\\");
+  if (extended && (path.includes("/") || path.slice(4).includes("\\\\")))
+    return;
+  const drivePath = extended ? path.slice(4) : path.replaceAll("/", "\\");
+  if (!/^[a-z]:\\/i.test(drivePath))
+    return;
+  if (drivePath.slice(3).split("\\").some((part) => /[<>:"|?*]|[. ]$/u.test(part)))
+    return;
+  return win3214.normalize(drivePath);
+};
+var sameCodexMarketplacePath = (first, second, platform = process.platform) => {
+  const a = localMarketplacePath(first, platform);
+  const b = localMarketplacePath(second, platform);
+  if (a === undefined || b === undefined)
+    return false;
+  return platform === "win32" ? a.toLowerCase() === b.toLowerCase() : a === b;
+};
+var resolvedLocalPath = (path) => io2(path, () => realpath10(path)).pipe(map4((actual) => localMarketplacePath(actual, process.platform)), orElseSucceed2(() => {
+  return;
+}));
+var sameResolvedMarketplace = fn2("sameResolvedCodexMarketplace")(function* (left, right) {
+  if (left === right)
+    return true;
+  if (process.platform !== "win32" || !sameCodexMarketplacePath(left, right))
+    return false;
+  const a = yield* statOptional(left);
+  const b = yield* statOptional(right);
+  return a !== undefined && b !== undefined && a.isDirectory() && b.isDirectory() && a.ino > 0 && a.ino === b.ino && a.dev === b.dev;
+});
+var receiptFor = (content) => decodeUnknownEffect2(Receipt2, { onExcessProperty: "error" })(content).pipe(mapError2(() => fail11("Invalid HolyAgent Codex setup receipt; no files changed")));
+var priorMarketplaceProof = fn2("priorCodexMarketplaceProof")(function* (market) {
+  const oldHome = dirname18(dirname18(market));
+  const expected = join36(oldHome, CODEX_STARTUP_MARKETPLACE);
+  if (!sameCodexMarketplacePath(expected, market))
+    return;
+  const prior = yield* resolvedLocalPath(yield* inside3(oldHome, CODEX_STARTUP_MARKETPLACE));
+  if (prior === undefined || !(yield* sameResolvedMarketplace(market, prior)))
+    return;
+  const snapshot = yield* read2(oldHome, receiptFile2);
+  if (snapshot === undefined)
+    return;
+  const receipt = yield* receiptFor(snapshot);
+  const current = codexMarketplaceFiles().map(({ path, content }) => ({
+    path: join36(CODEX_STARTUP_MARKETPLACE, path),
+    content
+  }));
+  const legacy = current.filter(({ path }, index) => index < 2 || legacySkillDigests.has(path));
+  const recordedPaths = Object.keys(receipt.files).filter((path) => path.replaceAll("\\", "/").startsWith(`${CODEX_STARTUP_MARKETPLACE}/`));
+  const installed = [current, legacy].find((layout) => recordedPaths.length === layout.length && layout.every(({ path }) => Object.hasOwn(receipt.files, path)));
+  if (installed === undefined)
+    return;
+  const catalog = installed[0];
+  if (catalog === undefined || (yield* read2(oldHome, catalog.path)) !== catalog.content)
+    return;
+  const pluginRoot = join36(CODEX_STARTUP_MARKETPLACE, "plugins", "holyagent");
+  yield* checkPluginTree(oldHome, pluginRoot, installed.slice(1), false);
+  for (const { path } of installed) {
+    const file = yield* read2(oldHome, path);
+    if (file === undefined || !Object.hasOwn(receipt.files, path) || digest(file) !== receipt.files[path])
+      return;
+  }
+  return digest(snapshot);
+});
+var marketplaceConflict = (source) => {
+  const local = typeof source === "string" ? localMarketplacePath(source, process.platform) : undefined;
+  return fail11(`Codex already has a different marketplace named ${CODEX_MARKETPLACE}${local === undefined ? "" : ` at ${local}`}; kept it unchanged. Use a separate --codex-home, or restore the original HolyAgent marketplace and review again.`);
+};
+var marketplaceLink = fn2("planCodexMarketplaceLink")(function* (registered, target) {
+  if (Object.keys(registered).length === 0)
+    return { kind: "add" };
+  const source = registered.source;
+  if (registered.source_type !== "local" || typeof source !== "string")
+    return yield* marketplaceConflict(source);
+  const clean = localMarketplacePath(source, process.platform);
+  if (clean === undefined)
+    return yield* marketplaceConflict(source);
+  if (clean === localMarketplacePath(target, process.platform))
+    return { kind: "keep" };
+  const actual = yield* resolvedLocalPath(clean);
+  const destination = yield* resolvedLocalPath(target);
+  if (actual !== undefined && destination !== undefined && (yield* sameResolvedMarketplace(actual, destination)))
+    return { kind: "keep" };
+  if (actual === undefined)
+    return yield* marketplaceConflict(source);
+  const proof = yield* priorMarketplaceProof(actual).pipe(orElseSucceed2(() => {
+    return;
+  }));
+  if (proof === undefined)
+    return yield* marketplaceConflict(source);
+  return { kind: "relink", source, actual, proof };
+});
+var marketplaceHeader = /^[ \t]*\[[ \t]*(?:marketplaces|"marketplaces"|'marketplaces')[ \t]*\.[ \t]*(?:holyagent-local|"holyagent-local"|'holyagent-local')[ \t]*\][ \t]*(?:#[^\r\n]*)?\r?$/gm;
+var sourceLine = /^([ \t]*(?:source|"source"|'source')[ \t]*=[ \t]*)(?:"(?:[^"\\\r\n]|\\.)*"|'[^'\r\n]*')([ \t]*(?:#[^\r\n]*)?\r?)$/gm;
+var relinkMarketplaceConfig = fn2("relinkCodexMarketplaceConfig")(function* (text, settings, target) {
+  const headers = [...text.matchAll(marketplaceHeader)];
+  const header = headers.length === 1 ? headers[0] : undefined;
+  const unsupported = fail11(`Kept ${CODEX_MARKETPLACE} unchanged because the registered source cannot be safely updated in this config.toml format. Use a separate --codex-home.`);
+  if (header?.index === undefined)
+    return yield* unsupported;
+  const start = header.index + header[0].length;
+  const remaining = text.slice(start);
+  const nextHeader = remaining.search(/^[ \t]*\[/m);
+  const section = nextHeader === -1 ? remaining : remaining.slice(0, nextHeader);
+  if ([...section.matchAll(sourceLine)].length !== 1)
+    return yield* unsupported;
+  const replaced = section.replace(sourceLine, (_, prefix, tail) => `${prefix}${JSON.stringify(target)}${tail}`);
+  const next = text.slice(0, start) + replaced + remaining.slice(section.length);
+  const marketplaces = record4(settings.marketplaces);
+  const expected = {
+    ...settings,
+    marketplaces: {
+      ...marketplaces,
+      [CODEX_MARKETPLACE]: { ...record4(marketplaces[CODEX_MARKETPLACE]), source: target }
+    }
+  };
+  if (!same2(yield* parseToml(next), expected))
+    return yield* unsupported;
+  return next;
+});
+var developerLine = /^developer_instructions = "(?:[^"\\\r\n]|\\.)*"$/m;
+var ownedInstruction = (asset, before) => {
+  if (asset.path === "AGENTS.md")
+    return true;
+  if (asset.path === join36(CODEX_STARTUP_MARKETPLACE, "plugins", "holyagent", "skills", "holyagent-workflow", "SKILL.md"))
+    return true;
+  const line = asset.content.match(developerLine)?.[0];
+  return asset.path.startsWith("agents/holyagent-") && asset.path.endsWith(".toml") && line !== undefined && before.replace(developerLine, () => line) === asset.content;
+};
+var checkRootOnlyPolicy = fn2("checkCodexSetupPolicy")(function* (current, wanted) {
+  const currentAgents = record4(current.agents);
+  const wantedAgents = record4(wanted.agents);
+  const currentFeatures = record4(current.features);
+  const wantedFeatures = record4(wanted.features);
+  const foundV2 = record4(currentFeatures.multi_agent_v2);
+  const wantedV2 = record4(wantedFeatures.multi_agent_v2);
+  const v2Matches = foundV2.enabled === wantedV2.enabled && foundV2.disable_native_tools === wantedV2.disable_native_tools;
+  if (currentAgents.enabled !== wantedAgents.enabled || currentAgents.max_depth !== wantedAgents.max_depth || currentFeatures.multi_agent === false || currentFeatures.collab === false || !v2Matches || !same2(current.model_catalog_json, wanted.model_catalog_json) || wantedAgents.enabled === true && !same2(record4(currentFeatures.code_mode).direct_only_tool_namespaces, record4(wantedFeatures.code_mode).direct_only_tool_namespaces))
+    return yield* fail11("Existing Codex delegation settings do not match this mode. Use a separate --codex-home, or keep its original --root-only-catalog. Nothing was written.");
+});
+var explicitDelegationRestriction = (settings) => {
+  const agents = record4(settings.agents);
+  const features = record4(settings.features);
+  return agents.enabled === false || features.multi_agent === false || features.collab === false || record4(features.multi_agent_v2).disable_native_tools === true;
+};
+var managedDelegationEdit = fn2("planLegacyCodexDelegationMigration")(function* (before, settings) {
+  const features = record4(settings.features);
+  if (features.multi_agent === false || features.collab === false || typeof settings.model_catalog_json === "string" || typeof settings.profile === "string")
+    return;
+  for (const newline of [`
+`, `\r
+`]) {
+    const prefix = legacyDirectCodexStartupConfig.replaceAll(`
+`, newline);
+    if (!before.startsWith(prefix))
+      continue;
+    const patchedPrefix = prefix.replace(`enabled = false${newline}`, "").replace(`multi_agent_v2 = false${newline}`, "");
+    const next = patchedPrefix + before.slice(prefix.length);
+    const { enabled: _enabled, ...keptAgents } = record4(settings.agents);
+    const { multi_agent_v2: _v2, ...keptFeatures } = features;
+    if (same2(yield* parseToml(next), { ...settings, agents: keptAgents, features: keptFeatures }))
+      return next;
+  }
+});
+var replaceWindowsConfig = fn2("replaceWindowsCodexConfig")(function* (path, staged, backup, content, stillExpected, created) {
+  if (process.arch !== "x64" && process.arch !== "arm64")
+    return false;
+  const ffi = yield* tryPromise2(() => import("bun:ffi")).pipe(option2);
+  if (isNone2(ffi))
+    return false;
+  const { dlopen, FFIType, ptr } = ffi.value;
+  const utf16 = (entry) => Buffer.from(win3214.toNamespacedPath(entry) + "\x00", "utf16le");
+  const originalPath = utf16(path);
+  const stagePath = utf16(staged);
+  const backupPath = utf16(backup);
+  const guarded = gen2(function* () {
+    const { symbols: kernel } = yield* acquireRelease2(try_2(() => dlopen("kernel32.dll", {
+      CreateFileW: {
+        args: [
+          FFIType.ptr,
+          FFIType.u32,
+          FFIType.u32,
+          FFIType.ptr,
+          FFIType.u32,
+          FFIType.u32,
+          FFIType.ptr
+        ],
+        returns: FFIType.u64
+      },
+      WriteFile: {
+        args: [FFIType.u64, FFIType.ptr, FFIType.u32, FFIType.ptr, FFIType.ptr],
+        returns: FFIType.i32
+      },
+      ReadFile: {
+        args: [FFIType.u64, FFIType.ptr, FFIType.u32, FFIType.ptr, FFIType.ptr],
+        returns: FFIType.i32
+      },
+      FlushFileBuffers: { args: [FFIType.u64], returns: FFIType.i32 },
+      CloseHandle: { args: [FFIType.u64], returns: FFIType.i32 },
+      GetFileAttributesW: { args: [FFIType.ptr], returns: FFIType.u32 },
+      GetFileInformationByHandle: { args: [FFIType.u64, FFIType.ptr], returns: FFIType.i32 },
+      ReplaceFileW: {
+        args: [FFIType.ptr, FFIType.ptr, FFIType.ptr, FFIType.u32, FFIType.ptr, FFIType.ptr],
+        returns: FFIType.i32
+      }
+    })), (library) => sync2(() => library.close()));
+    const { symbols: security } = yield* acquireRelease2(try_2(() => dlopen("advapi32.dll", {
+      GetKernelObjectSecurity: {
+        args: [FFIType.u64, FFIType.u32, FFIType.ptr, FFIType.u32, FFIType.ptr],
+        returns: FFIType.i32
+      }
+    })), (library) => sync2(() => library.close()));
+    const information = 21;
+    const access = (query) => {
+      const length = new Uint32Array(1);
+      query(null, 0, ptr(length));
+      const size = length[0] ?? 0;
+      if (size < 20 || size > 128 * 1024)
+        return;
+      const descriptor = Buffer.alloc(size);
+      if (query(ptr(descriptor), size, ptr(length)) === 0)
+        return;
+      const control = descriptor.readUInt16LE(2);
+      const ownerAt = descriptor.readUInt32LE(4);
+      const daclAt = descriptor.readUInt32LE(16);
+      if ((control & 32772) !== 32772 || descriptor.readUInt32LE(12) !== 0 || ownerAt < 20 || ownerAt + 8 > size || daclAt < 20 || daclAt + 8 > size)
+        return;
+      const ownerEnd = ownerAt + 8 + 4 * (descriptor[ownerAt + 1] ?? 0);
+      const daclEnd = daclAt + descriptor.readUInt16LE(daclAt + 2);
+      if (ownerEnd > size || daclEnd < daclAt + 8 || daclEnd > size)
+        return;
+      return {
+        descriptor,
+        control,
+        owner: descriptor.subarray(ownerAt, ownerEnd),
+        dacl: descriptor.subarray(daclAt, daclEnd)
+      };
+    };
+    const handleAccess = (handle) => access((bytes, size, needed) => security.GetKernelObjectSecurity(handle, information, bytes, size, needed));
+    const validHandle = (handle) => handle !== 0n && handle !== 0xffffffffffffffffn;
+    const plain = (attributes) => (attributes & ~160) === 0;
+    const info = (handle) => {
+      const data = Buffer.alloc(52);
+      if (kernel.GetFileInformationByHandle(handle, ptr(data)) === 0 || !plain(data.readUInt32LE(0)) || data.readUInt32LE(40) !== 1)
+        return;
+      return Buffer.concat([data.subarray(28, 32), data.subarray(44, 52)]);
+    };
+    const readonlyGuard = (filename) => kernel.CreateFileW(ptr(filename), 2147614720, 1, null, 3, 2097152, null);
+    if (!plain(kernel.GetFileAttributesW(ptr(originalPath))))
+      return false;
+    let sourceOpen = true;
+    const sourceHandle = yield* acquireRelease2(try_2(() => readonlyGuard(originalPath)), (handle) => sync2(() => {
+      if (sourceOpen && validHandle(handle))
+        kernel.CloseHandle(handle);
+    }));
+    if (!validHandle(sourceHandle))
+      return false;
+    const originalId = yield* try_2(() => info(sourceHandle));
+    const original = yield* try_2(() => handleAccess(sourceHandle));
+    if (originalId === undefined || original === undefined || !(yield* stillExpected))
+      return false;
+    const normalizedAcl = (acl) => {
+      const copy = Buffer.from(acl);
+      let start = 8;
+      const count = copy.readUInt16LE(4);
+      for (let index = 0;index < count; index++) {
+        if (start + 4 > copy.length)
+          return;
+        const size = copy.readUInt16LE(start + 2);
+        if (size < 4 || start + size > copy.length)
+          return;
+        copy[start + 1] = (copy[start + 1] ?? 0) & ~16;
+        start += size;
+      }
+      return copy;
+    };
+    const originalAcl = normalizedAcl(original.dacl);
+    if (originalAcl === undefined)
+      return false;
+    const matchesOriginal = (other) => other !== undefined && other.owner.equals(original.owner) && normalizedAcl(other.dacl)?.equals(originalAcl) === true;
+    const stagedId = yield* acquireUseRelease2(try_2(() => {
+      original.descriptor.writeUInt16LE(original.control | 4096, 2);
+      const attributes = Buffer.alloc(24);
+      attributes.writeUInt32LE(24);
+      attributes.writeBigUInt64LE(BigInt(ptr(original.descriptor)), 8);
+      const handle = kernel.CreateFileW(ptr(stagePath), 1073872896, 0, ptr(attributes), 1, 128, null);
+      if (!validHandle(handle))
+        return;
+      created();
+      return handle;
+    }), (handle) => handle === undefined ? succeed6(undefined) : try_2(() => {
+      const stage = handleAccess(handle);
+      const identity = info(handle);
+      if (stage === undefined || identity === undefined || (stage.control & 4096) === 0 || !matchesOriginal(stage))
+        return;
+      const data = Buffer.from(content, "utf8");
+      const bytes = new Uint32Array(1);
+      if (kernel.WriteFile(handle, ptr(data), data.length, ptr(bytes), null) !== 0 && bytes[0] === data.length && kernel.FlushFileBuffers(handle) !== 0)
+        return identity;
+    }), (handle) => handle === undefined ? void_3 : sync2(() => {
+      kernel.CloseHandle(handle);
+    }));
+    if (stagedId === undefined || !(yield* stillExpected))
+      return false;
+    let stageOpen = true;
+    const stageGuard = yield* acquireRelease2(try_2(() => readonlyGuard(stagePath)), (handle) => sync2(() => {
+      if (stageOpen && validHandle(handle))
+        kernel.CloseHandle(handle);
+    }));
+    if (!validHandle(stageGuard))
+      return false;
+    return yield* try_2(() => {
+      if (info(sourceHandle)?.equals(originalId) !== true || info(stageGuard)?.equals(stagedId) !== true || !matchesOriginal(handleAccess(sourceHandle)) || !matchesOriginal(handleAccess(stageGuard)))
+        return false;
+      const planned = Buffer.from(content, "utf8");
+      const actual = Buffer.alloc(planned.length + 1);
+      const bytes = new Uint32Array(1);
+      if (kernel.ReadFile(stageGuard, ptr(actual), actual.length, ptr(bytes), null) === 0 || bytes[0] !== planned.length || !actual.subarray(0, planned.length).equals(planned))
+        return false;
+      stageOpen = kernel.CloseHandle(stageGuard) === 0;
+      sourceOpen = kernel.CloseHandle(sourceHandle) === 0;
+      if (stageOpen || sourceOpen || !plain(kernel.GetFileAttributesW(ptr(originalPath))) || !plain(kernel.GetFileAttributesW(ptr(stagePath))))
+        return false;
+      return kernel.ReplaceFileW(ptr(originalPath), ptr(stagePath), ptr(backupPath), 0, null, null) !== 0;
+    });
+  }).pipe(scoped2);
+  return yield* guarded.pipe(orElseSucceed2(() => false));
+});
+var migrateDelegation = fn2("migrateManagedCodexDelegation")(function* (home, before, content) {
+  const name = "config.toml";
+  const lockPath = yield* inside3(home, delegationLock);
+  const path = yield* inside3(home, name);
+  yield* acquireUseRelease2(io2(lockPath, () => open7(lockPath, "wx", 384)).pipe(mapError2(() => fail11("Could not lock this Codex profile's delegation migration; kept config.toml unchanged."))), () => gen2(function* () {
+    const original = yield* statOptional(path);
+    const windows = process.platform === "win32";
+    if (original === undefined || !original.isFile() || original.isSymbolicLink() || original.nlink !== 1 || !windows && (process.getuid?.() !== original.uid || (original.mode & 63) !== 0))
+      return yield* fail11("Could not verify private permissions for this Codex config; kept it unchanged.");
+    const next = `${path}.${randomUUID5()}.tmp`;
+    let created = false;
+    const sameFile = () => gen2(function* () {
+      if ((yield* read2(home, name)) !== before)
+        return false;
+      const now = yield* statOptional(yield* inside3(home, name));
+      return now?.isFile() === true && now.nlink === 1 && now.dev === original.dev && now.ino === original.ino && now.mode === original.mode && now.uid === original.uid && now.gid === original.gid && now.mtimeMs === original.mtimeMs;
+    });
+    if (!(yield* sameFile()))
+      return yield* fail11("Codex config changed; kept the newer settings.");
+    yield* gen2(function* () {
+      if (!windows) {
+        yield* acquireUseRelease2(io2(next, () => open7(next, "wx", 384)), (file) => gen2(function* () {
+          created = true;
+          yield* io2(next, () => file.writeFile(content));
+        }), (file) => io2(next, () => file.close()).pipe(ignore2));
+        const staged = yield* io2(next, () => lstat12(next));
+        if (staged.gid !== original.gid)
+          yield* io2(next, () => chown(next, original.uid, original.gid));
+        yield* io2(next, () => chmod2(next, original.mode & 511));
+      }
+      if (!(yield* sameFile()))
+        return yield* fail11("Codex config changed; kept the newer settings.");
+      if (!windows) {
+        yield* io2(path, () => rename8(next, path));
+        return;
+      }
+      const backup = `${path}.${randomUUID5()}.holyagent-backup`;
+      if (yield* replaceWindowsConfig(path, next, backup, content, sameFile(), () => {
+        created = true;
+      })) {
+        yield* io2(backup, () => rm13(backup, { force: true }));
+        return;
+      }
+      const retained = yield* statOptional(backup);
+      if (retained?.isFile() === true && !retained.isSymbolicLink()) {
+        if ((yield* statOptional(path)) === undefined && (yield* io2(backup, () => readFile6(backup, "utf8"))) === before)
+          yield* io2(path, () => link5(backup, path)).pipe(ignore2);
+        if ((yield* read2(home, name)) === before)
+          yield* io2(backup, () => rm13(backup, { force: true }));
+        else
+          return yield* fail11(`Windows could not preserve config.toml automatically. The previous file is retained at ${backup}.`);
+      }
+      return yield* fail11("Windows did not confirm replacement with the existing config access controls; review config.toml before retrying.");
+    }).pipe(ensuring2(suspend2(() => created ? io2(next, () => rm13(next, { force: true })).pipe(ignore2) : void_3)));
+  }).pipe(uninterruptible2), (lock) => gen2(function* () {
+    yield* io2(lockPath, () => lock.close()).pipe(ignore2);
+    yield* io2(lockPath, () => rm13(lockPath, { force: true })).pipe(ignore2);
+  }));
+});
+var store2 = fn2("writeOwnedCodexSetupFile")(function* (home, relativePath, expected, content) {
+  if (expected === content)
+    return;
+  const path = yield* inside3(home, relativePath);
+  yield* io2(path, () => mkdir12(dirname18(path), { recursive: true }));
+  if ((yield* read2(home, relativePath)) !== expected)
+    return yield* fail11(`Profile changed during setup: ${path}`);
+  if (expected === undefined) {
+    yield* io2(path, () => writeFile9(path, content, { flag: "wx", mode: 384 }));
+    return;
+  }
+  const next = `${path}.${randomUUID5()}.tmp`;
+  yield* io2(path, () => writeFile9(next, content, { flag: "wx", mode: 384 }));
+  yield* gen2(function* () {
+    if ((yield* read2(home, relativePath)) !== expected)
+      return yield* fail11(`Profile changed during setup: ${path}`);
+    yield* io2(path, () => rename8(next, path));
+  }).pipe(ensuring2(io2(next, () => rm13(next, { force: true })).pipe(ignore2)));
+});
+var checkNativeCodex = fn2("validateNativeCodexCapabilities")(function* (run, managedCloud = false) {
+  return yield* acquireUseRelease2(io2(tmpdir5(), () => mkdtemp8(join36(tmpdir5(), "holyagent-codex-probe-"))), (probe) => gen2(function* () {
+    const release = codexVersion.exec(yield* run(["--version"], probe))?.[1];
+    if (release === undefined)
+      return yield* fail11("`codex --version` did not identify the native CLI.");
+    yield* forEach2(nativeQueries, ({ path, flags }) => gen2(function* () {
+      const help = yield* run([...path, "--help"], probe);
+      const command = `codex ${path.join(" ")}`;
+      const usage = new RegExp(`^Usage: codex(?:\\.exe)? ${path.join(" ")}(?:\\s|$)`, "m");
+      if (!usage.test(help))
+        return yield* fail11(`${command} is not available.`);
+      for (const flag of flags)
+        if (!new RegExp(`(?:^|[ \\t,])--${flag}(?:[ \\t=,]|$)`, "m").test(help))
+          return yield* fail11(`${command} does not support --${flag}.`);
+    })).pipe(mapError2(({ detail }) => fail11(`Detected Codex ${release}. ${detail}`)));
+    return release;
+  }), (probe) => io2(probe, () => rm13(probe, { recursive: true, force: true })).pipe(ignore2)).pipe(mapError2((error) => fail11(`Incompatible native Codex CLI. ${error.detail} ${managedCloud ? managedCodexUnavailable : updateCodex}`)));
+});
+var setupCodex = fn2("setupCodex")(function* (env, options) {
+  if (!isAbsolute15(options.home))
+    return yield* fail11("--codex-home must be an absolute path");
+  const home = yield* canonicalProfile(options.home);
+  if (home === dirname18(home))
+    return yield* fail11("Choose a dedicated Codex profile, not a filesystem root");
+  const freshProfile = (yield* statOptional(home)) === undefined;
+  const version = options.version ?? CODEX_ASSET_VERSION;
+  if (!/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/.test(version))
+    return yield* fail11("Invalid HolyAgent plugin version");
+  const missingNative = options.managedCloud ? managedCodexUnavailable : installCodex;
+  const shell = yield* Shell;
+  const native = yield* shell.which("codex", { includeBunBin: true });
+  if (!options.dryRun && isNone2(native))
+    return yield* fail11(`Codex is not on PATH. Preview does not require it. ${missingNative}`);
+  const run = (args, profile = home) => shell.run("codex", args, {
+    cwd: homeDirectory2(env),
+    env: { CODEX_HOME: profile, NO_COLOR: "1" }
+  }).pipe(flatMap2((result) => result.exitCode === 0 ? succeed6(result.stdout) : fail5(fail11(`codex ${args.join(" ")} failed (exit ${result.exitCode}): ${result.stderr.trim().slice(0, 600)}`))));
+  const desired = yield* codexStartupFiles(home, options.catalog, version);
+  const legacy = codexMarketplaceFiles().map(({ path, content }) => ({
+    path: join36(CODEX_STARTUP_MARKETPLACE, path),
+    content
+  }));
+  const config = desired.find(({ path }) => path === "config.toml")?.content;
+  if (config === undefined)
+    return yield* fail11("Missing bundled Codex startup configuration");
+  const beforeConfig = yield* read2(home, "config.toml");
+  const beforeOverride = yield* read2(home, "AGENTS.override.md");
+  if (beforeOverride?.trim())
+    return yield* fail11("This profile has an AGENTS.override.md that would hide HolyAgent startup guidance. Kept it unchanged. Use another --codex-home.");
+  const settings = beforeConfig === undefined ? {} : yield* parseToml(beforeConfig);
+  if (record4(settings.features).plugins === false)
+    return yield* fail11("This profile disables Codex plugins ([features] plugins = false). No files changed.");
+  const rootOnlyPolicy = options.catalog === undefined ? undefined : yield* parseToml(config);
+  if (beforeConfig !== undefined && rootOnlyPolicy !== undefined)
+    yield* checkRootOnlyPolicy(settings, rootOnlyPolicy);
+  const market = join36(home, CODEX_STARTUP_MARKETPLACE);
+  const registration = record4(settings.marketplaces)[CODEX_MARKETPLACE];
+  const registered = record4(registration);
+  if (registration !== undefined && Object.keys(registered).length === 0)
+    return yield* marketplaceConflict(undefined);
+  const link = yield* marketplaceLink(registered, market);
+  const relinkedConfig = link.kind === "relink" && beforeConfig !== undefined ? yield* relinkMarketplaceConfig(beforeConfig, settings, market) : undefined;
+  const plugin = record4(record4(settings.plugins)[CODEX_PLUGIN]);
+  if (plugin.enabled === false)
+    return yield* fail11("The HolyAgent Codex plugin is disabled in this profile; left that choice unchanged");
+  const beforeReceipt = yield* read2(home, receiptFile2);
+  const receipt = beforeReceipt === undefined ? { files: {} } : yield* receiptFor(beforeReceipt);
+  const legacyEdit = beforeConfig === undefined || rootOnlyPolicy !== undefined ? undefined : yield* managedDelegationEdit(beforeConfig, settings);
+  let migration;
+  if (beforeConfig !== undefined && legacyEdit !== undefined && beforeReceipt !== undefined && !("preserveDelegation" in receipt) && link.kind === "keep" && plugin.enabled === true) {
+    const existingGuidance = yield* read2(home, "AGENTS.md");
+    if (existingGuidance !== undefined && Object.hasOwn(receipt.files, "AGENTS.md") && digest(existingGuidance) === receipt.files["AGENTS.md"] && (yield* priorMarketplaceProof(market)) === digest(beforeReceipt))
+      migration = { before: beforeConfig, after: legacyEdit };
+  }
+  const assets = yield* forEach2(desired.filter(({ path }) => path !== "config.toml"), (asset) => gen2(function* () {
+    const before = yield* read2(home, asset.path);
+    const previousDigest = receipt.files[asset.path];
+    const beforeDigest = before === undefined ? undefined : digest(before);
+    const edited = before !== undefined && before !== asset.content && beforeDigest !== previousDigest && beforeDigest !== legacySkillDigests.get(asset.path) && before !== legacy.find(({ path }) => path === asset.path)?.content;
+    const conflict = edited && previousDigest !== undefined && /^[a-f0-9]{64}$/.test(previousDigest) && ownedInstruction(asset, before);
+    if (edited && !(conflict && (options.dryRun ? options.managedInstructions === "review" : options.managedInstructions === "replace" && options.expectedPlan !== undefined)))
+      return yield* fail11(`Kept modified or unowned Codex setup file: ${join36(home, asset.path)}`);
+    return { ...asset, before, conflict };
+  }));
+  const sourceRoot = join36(CODEX_STARTUP_MARKETPLACE, "plugins", "holyagent");
+  const pluginAssets = assets.filter(({ path }) => path.startsWith(sourceRoot));
+  yield* checkPluginTree(home, sourceRoot, pluginAssets, false);
+  const receiptText = (preserveDelegation) => `${JSON.stringify({
+    version: 1,
+    files: Object.fromEntries(assets.map(({ path, content }) => [path, digest(content)])),
+    ...preserveDelegation ? { preserveDelegation: true } : {}
+  }, null, 2)}
+`;
+  const nextReceipt = receiptText(migration === undefined);
+  const cache = join36("plugins", "cache", CODEX_MARKETPLACE, "holyagent", version);
+  const expectedCache = pluginAssets.map(({ path, content }) => ({
+    path: join36(cache, path.slice(sourceRoot.length + 1)),
+    content
+  }));
+  const cached = yield* statOptional(yield* inside3(home, cache));
+  if (cached !== undefined)
+    yield* checkPluginTree(home, cache, expectedCache, true);
+  const install = plugin.enabled !== true || cached === undefined;
+  const fingerprint = digest(JSON.stringify([
+    home,
+    freshProfile,
+    version,
+    beforeConfig,
+    beforeOverride,
+    beforeReceipt,
+    link,
+    install,
+    migration?.after,
+    assets.map(({ path, before, content }) => [path, before, content])
+  ]));
+  if (options.expectedPlan !== undefined && options.expectedPlan !== fingerprint)
+    return yield* fail11("The Codex profile changed after review. Open setup and review it again.");
+  const lines = [
+    `~ Codex home: ${home}`,
+    `~ Startup: ${rootOnlyPolicy === undefined ? "native Codex delegation settings preserved (availability not verified)" : "configured for native V1 root-only (depth one); no live session checked"}`,
+    ...options.dryRun && isNone2(native) ? [`~ Codex CLI: not on PATH. ${missingNative}`] : [],
+    ...beforeConfig === undefined ? [
+      "+ Codex config: initialize the selected profile",
+      ...options.dryRun && freshProfile && rootOnlyPolicy === undefined ? [
+        "~ Codex config: the optional question input is enabled only for a fresh config on verified Codex 0.172.0."
+      ] : []
+    ] : ["= Codex config: keeping existing settings"],
+    ...migration !== undefined && options.dryRun ? [
+      "+ Codex delegation: would remove only the two legacy HolyAgent disable settings after verifying Codex 0.172.0"
+    ] : rootOnlyPolicy === undefined && migration === undefined && explicitDelegationRestriction(settings) ? [
+      "~ Codex delegation: kept existing restrictions in this profile. The plugin does not enable native delegation. Review the profile's settings if this is unexpected."
+    ] : rootOnlyPolicy === undefined && migration === undefined && record4(settings.features).multi_agent_v2 === false ? [
+      "~ Codex delegation: kept this profile's multi_agent_v2 setting. In Codex 0.172.0, that flag alone does not disable all native delegation."
+    ] : [],
+    ...assets.filter(({ before, content }) => before !== content).map(({ path }) => `+ Codex asset: ${path}`),
+    ...link.kind === "add" ? ["+ Codex plugin: register the local marketplace"] : [],
+    ...link.kind === "relink" ? ["+ Codex plugin: relink the verified HolyAgent marketplace"] : [],
+    ...install ? [`+ Codex plugin: install ${CODEX_PLUGIN} ${version}`] : options.dryRun ? [`= Codex plugin: ${version} already present in the local cache`] : [],
+    ...record4(settings.skills).include_instructions === false ? [
+      "~ Codex skills: this profile disables automatic skill listings. HolyAgent workflow will not be listed in the prompt under this setting."
+    ] : [],
+    options.managedCloud ? "~ Profile setup does not change a running managed session. Verify the configured profile and skills in a fresh managed task." : `~ ${startCodex(home)}`
+  ];
+  const managedConflicts = assets.filter(({ conflict }) => conflict).map(({ path }) => ({
+    file: join36(home, path),
+    detail: "Edited since setup. Replace with the bundled instructions and save a copy of the current file."
+  }));
+  if (options.dryRun)
+    return {
+      ok: true,
+      lines,
+      fingerprint,
+      ...managedConflicts.length > 0 ? { managedConflicts } : {}
+    };
+  const backups = [];
+  let relinked = false;
+  let nativeRelease;
+  const backupRoot = join36("holyagent", "setup-backups", randomUUID5());
+  const verifyActiveMarketplace = fn2("verifyActiveCodexMarketplace")(function* () {
+    const liveConfig = yield* read2(home, "config.toml");
+    if (liveConfig === undefined)
+      return yield* fail11("Codex config.toml disappeared during setup.");
+    const liveSettings = yield* parseToml(liveConfig);
+    const active = record4(record4(liveSettings.marketplaces)[CODEX_MARKETPLACE]);
+    if ((yield* marketplaceLink(active, market)).kind !== "keep")
+      return yield* fail11("The active Codex marketplace source changed during setup. Review it again.");
+    if (record4(liveSettings.features).plugins === false || record4(record4(liveSettings.plugins)[CODEX_PLUGIN]).enabled === false)
+      return yield* fail11("The HolyAgent plugin is now disabled. Setup kept that choice unchanged.");
+    if (rootOnlyPolicy !== undefined)
+      yield* checkRootOnlyPolicy(liveSettings, rootOnlyPolicy);
+    yield* checkPluginTree(home, sourceRoot, pluginAssets, true);
+  });
+  const steps = [
+    {
+      label: "Codex runtime",
+      run: gen2(function* () {
+        nativeRelease = yield* checkNativeCodex(run, options.managedCloud);
+        if (rootOnlyPolicy !== undefined && nativeRelease !== verifiedRootOnlyRelease)
+          return yield* fail11(`Codex ${nativeRelease} supports plugin setup, but native root-only delegation has not been verified on this build. Remove --root-only-catalog to keep this profile's native delegation settings. No profile files were changed.`);
+        lines.push(`= Codex CLI ${nativeRelease}: marketplace and plugin commands verified`);
+      })
+    },
+    {
+      label: "Codex profile files",
+      run: gen2(function* () {
+        if ((yield* canonicalProfile(options.home)) !== home || freshProfile && (yield* statOptional(home)) !== undefined || (yield* read2(home, "config.toml")) !== beforeConfig || (yield* read2(home, "AGENTS.override.md")) !== beforeOverride || (yield* read2(home, receiptFile2)) !== beforeReceipt || !same2(yield* marketplaceLink(registered, market), link))
+          return yield* fail11(`Profile changed during setup: ${join36(home, "config.toml")}`);
+        if (options.expectedPlan !== undefined) {
+          for (const asset of assets)
+            if ((yield* read2(home, asset.path)) !== asset.before)
+              return yield* fail11(`Profile changed during setup: ${join36(home, asset.path)}. Review it again.`);
+        }
+        yield* io2(home, () => mkdir12(home, { recursive: true, mode: 448 }));
+        if (beforeConfig === undefined) {
+          const questions = freshProfile && rootOnlyPolicy === undefined && nativeRelease === verifiedRootOnlyRelease;
+          yield* store2(home, "config.toml", undefined, questions ? auditableCodexQuestionConfig : config);
+          if (questions)
+            lines.push("+ Codex config: enabled question input for this new Codex 0.172.0 profile");
+        }
+        for (const asset of assets) {
+          const replace = store2(home, asset.path, asset.before, asset.content);
+          if (!asset.conflict || asset.before === undefined) {
+            yield* replace;
+            continue;
+          }
+          const backup = join36(backupRoot, asset.path);
+          yield* store2(home, backup, undefined, asset.before);
+          const backupFile = join36(home, backup);
+          backups.push(backupFile);
+          yield* replace.pipe(uninterruptible2, onError2(() => gen2(function* () {
+            if ((yield* read2(home, asset.path)) !== asset.before)
+              return;
+            yield* io2(backupFile, () => rm13(backupFile, { force: true }));
+            backups.pop();
+          }).pipe(ignore2)));
+          lines.push(`+ Codex instructions: backup saved in ${backupFile}`);
+        }
+        yield* checkPluginTree(home, sourceRoot, pluginAssets, true);
+        yield* store2(home, receiptFile2, beforeReceipt, nextReceipt);
+      })
+    },
+    ...link.kind === "add" || relinkedConfig !== undefined ? [
+      {
+        label: "Codex marketplace",
+        run: gen2(function* () {
+          if (relinkedConfig !== undefined) {
+            if (!same2(yield* marketplaceLink(registered, market), link))
+              return yield* fail11("The previous HolyAgent marketplace changed. Review setup again.");
+            yield* gen2(function* () {
+              yield* store2(home, "config.toml", beforeConfig, relinkedConfig);
+              relinked = true;
+            }).pipe(uninterruptible2);
+            return;
+          }
+          yield* decodeUnknownEffect2(fromJsonString2(MarketplaceResult))(yield* run(["plugin", "marketplace", "add", market, "--json"])).pipe(mapError2(() => fail11("Codex did not confirm the expected marketplace")));
+        })
+      }
+    ] : [],
+    {
+      label: "Codex plugin",
+      run: gen2(function* () {
+        if (install) {
+          yield* reportSetupActivity(`Installing ${CODEX_PLUGIN} ${version}`);
+          yield* verifyActiveMarketplace();
+          const result = yield* decodeUnknownEffect2(fromJsonString2(PluginResult))(yield* run(["plugin", "add", CODEX_PLUGIN, "--json"])).pipe(mapError2(() => fail11("Codex did not confirm the expected plugin")));
+          if (result.version !== version)
+            return yield* fail11(`Codex installed version ${result.version}, expected ${version}`);
+          yield* checkPluginTree(home, cache, expectedCache, true);
+        }
+        yield* reportSetupActivity(`Checking enabled version ${version}`);
+        yield* verifyActiveMarketplace();
+        const list = yield* decodeUnknownEffect2(fromJsonString2(PluginList))(yield* run(["plugin", "list", "--marketplace", CODEX_MARKETPLACE, "--json"])).pipe(mapError2(() => fail11("Codex did not report enabled plugins for this profile")));
+        if (!list.installed.some((item) => item.pluginId === CODEX_PLUGIN && item.enabled && item.version === version))
+          return yield* fail11(`Codex did not report ${CODEX_PLUGIN} enabled at ${version}`);
+        lines.push(`= Codex plugin: enabled at ${version} in this local profile (verified)`);
+      })
+    },
+    ...migration === undefined ? [] : [
+      {
+        label: "Codex delegation",
+        run: gen2(function* () {
+          if (nativeRelease !== verifiedRootOnlyRelease) {
+            lines.push(`~ Codex delegation: kept legacy settings in this profile. Automatic repair was verified only for Codex ${verifiedRootOnlyRelease}, not ${nativeRelease}.`);
+            return;
+          }
+          const marked = receiptText(true);
+          const changed = yield* result2(gen2(function* () {
+            yield* store2(home, receiptFile2, nextReceipt, marked);
+            yield* migrateDelegation(home, migration.before, migration.after).pipe(onError2(() => store2(home, receiptFile2, marked, nextReceipt).pipe(ignore2)));
+          }).pipe(uninterruptible2));
+          if (changed._tag === "Failure") {
+            lines.push(`~ Codex delegation: ${changed.failure.detail}`);
+            return;
+          }
+          lines.push("+ Codex delegation: removed the two legacy HolyAgent disable settings in this profile. Restart Codex to use native settings. Live delegation was not verified.");
+        })
+      }
+    ]
+  ];
+  yield* forEach2(steps, ({ label, run }, index) => withSetupPhase({ index: index + 1, total: steps.length, label }, run)).pipe(catchTag2("StartupStageError", (error) => gen2(function* () {
+    const detail = [error.detail];
+    if (relinked && beforeConfig !== undefined && relinkedConfig !== undefined) {
+      const rollback = yield* result2(store2(home, "config.toml", relinkedConfig, beforeConfig));
+      detail.push(rollback._tag === "Success" ? "Restored the previous marketplace source." : "The profile changed after relinking. Kept those changes and the original marketplace files. Review config.toml before retrying.");
+    }
+    if (backups.length > 0)
+      detail.push(`Backups: ${backups.join(", ")}`);
+    return yield* fail11(detail.join(`
+`));
+  })));
+  return { ok: true, lines, fingerprint };
+});
+import { constants as constants9 } from "fs";
+import { posix as posix13, win32 as win3215 } from "path";
+var chromeStoreId = "hehggadaopoacecdllhhajmbjkdcmajg";
+var edgeStoreId = "odlomjlbamekndcpllcnffbgeohgkmjh";
+var CODEX_CHROME_STORE = `https://chromewebstore.google.com/detail/chatgpt/${chromeStoreId}`;
+var CODEX_EDGE_STORE = `https://microsoftedge.microsoft.com/addons/detail/chatgpt/${edgeStoreId}`;
+var desktopPlatforms = ["darwin", "win32", "linux"];
+var decodePlatform = decodeUnknownOption2(Literals(desktopPlatforms));
+var windowsDesktop = "Get-AppxPackage -Name 'OpenAI.Codex' -ErrorAction Stop | " + "Where-Object PackageFamilyName -CEQ 'OpenAI.Codex_2p2nqsd0c76g0' | " + "Select-Object -First 1 | ForEach-Object { $_.Version.ToString() }";
+var windowsDrivePath = /^[a-z]:[\\/]/i;
+var powershell = (env) => {
+  const root = firstNonEmpty2(env["SystemRoot"], env["SYSTEMROOT"], env["WINDIR"]);
+  return root !== undefined && windowsDrivePath.test(root) ? win3215.join(root, "System32", "WindowsPowerShell", "v1.0", "powershell.exe") : undefined;
+};
+var powershellArgs = (command) => ["-NoLogo", "-NoProfile", "-NonInteractive", "-Command", command];
+var versionText = decodeUnknownOption2(String5.check(isPattern2(/^\d[\w.+:~-]{0,63}$/)));
+var versionOf = (output) => getOrUndefined(versionText(output.trim()));
+var desktopEvidence = (platform, version) => ({
+  platform,
+  name: "ChatGPT desktop app",
+  ...version === undefined ? {} : { version }
+});
+var detectDesktop = fn2("detectCodexDesktop")(function* (env, platform, cwd) {
+  const shell = yield* Shell;
+  const home = homeDirectory2(env);
+  const input = { cwd: home };
+  if (platform === "win32") {
+    const command = powershell(env);
+    if (command === undefined)
+      return;
+    const result = yield* shell.run(command, powershellArgs(windowsDesktop), input);
+    const version = versionOf(result.stdout);
+    return result.exitCode === 0 && version !== undefined ? desktopEvidence(platform, version) : undefined;
+  }
+  if (platform === "darwin") {
+    for (const directory of ["/Applications", posix13.join(home, "Applications")]) {
+      for (const app of ["ChatGPT.app", "Codex.app"]) {
+        const plist = posix13.join(directory, app, "Contents", "Info.plist");
+        const read = (key) => shell.run("/usr/bin/plutil", ["-extract", key, "raw", "-o", "-", plist], input);
+        const id = yield* read("CFBundleIdentifier");
+        if (id.exitCode !== 0 || id.stdout.trim() !== "com.openai.codex")
+          continue;
+        const version = yield* read("CFBundleShortVersionString");
+        return desktopEvidence(platform, version.exitCode === 0 ? versionOf(version.stdout) : undefined);
+      }
+    }
+    return;
+  }
+  const app = yield* shell.which("chatgpt", { strict: { cwd, platform } });
+  if (isNone2(app))
+    return;
+  for (const [command, args, installed] of [
+    ["/usr/bin/dpkg-query", ["-W", "-f=${db:Status-Status} ${Version}", "chatgpt"], "installed "],
+    ["/usr/bin/rpm", ["-q", "--qf", "chatgpt %{VERSION}-%{RELEASE}", "chatgpt"], "chatgpt "],
+    ["/usr/bin/pacman", ["-Q", "chatgpt"], "chatgpt "]
+  ]) {
+    const result = yield* shell.run(command, args, input);
+    if (result.exitCode === 0 && result.stdout.startsWith(installed))
+      return desktopEvidence(platform, versionOf(result.stdout.slice(installed.length)));
+  }
+});
+var nonlocal = (env, platform) => {
+  if (inCi(env) || inCloudSession(env) || firstNonEmpty2(env["CODEX_CAAS_SESSION_ID"], env["SSH_CONNECTION"], env["SSH_TTY"]) !== undefined)
+    return "The extension needs a local ChatGPT desktop session.";
+  if (platform === "linux" && firstNonEmpty2(env["WSL_DISTRO_NAME"], env["WSL_INTEROP"]) !== undefined)
+    return "Use the native desktop outside WSL to connect your browser.";
+  return hasDisplay(env, platform) ? undefined : "No local desktop display was detected.";
+};
+var browserPath = (executable, platform) => executable !== undefined && !/[\p{Cc}"]/u.test(executable) && (platform === "win32" ? windowsDrivePath.test(executable) && executable.toLowerCase().endsWith(".exe") : posix13.isAbsolute(executable));
+var profileName = String5.check(isPattern2(/^(Default|Profile [0-9]{1,6})$/));
+var decodeProfileName = decodeUnknownOption2(profileName);
+var UnusedMetadata = Record(String5, Unknown2);
+var ProfileIndex = fromJsonString2(StructWithRest(Struct({
+  profile: StructWithRest(Struct({
+    info_cache: Record(String5, Unknown2)
+  }), [UnusedMetadata])
+}), [UnusedMetadata]));
+var absoluteProfileRoot = (root, platform) => !/[\p{Cc}"]/u.test(root) && (platform === "win32" ? windowsDrivePath.test(root) : posix13.isAbsolute(root));
+var existingProfile = fn2("existingCodexBrowserProfile")(function* (root, directory, platform) {
+  if (!absoluteProfileRoot(root, platform) || isNone2(decodeProfileName(directory)))
+    return false;
+  const path = platform === "win32" ? win3215 : posix13;
+  const fs = yield* fileSystem;
+  const folder = path.join(root, directory);
+  const rootStats = yield* tryPromise2(() => fs.lstat(root)).pipe(option2);
+  const profileStats = yield* tryPromise2(() => fs.lstat(folder)).pipe(option2);
+  return isSome2(rootStats) && rootStats.value.isDirectory() && isSome2(profileStats) && profileStats.value.isDirectory();
+});
+var readProfiles = fn2("readCodexBrowserProfiles")(function* (root, platform) {
+  if (root === undefined || !absoluteProfileRoot(root, platform))
+    return [];
+  const path = platform === "win32" ? win3215 : posix13;
+  const fs = yield* fileSystem;
+  const rootStats = yield* tryPromise2(() => fs.lstat(root)).pipe(option2);
+  if (isNone2(rootStats) || !rootStats.value.isDirectory())
+    return [];
+  const text = yield* readMetadata(path.join(root, "Local State"), 2 * 1024 * 1024);
+  const decoded = decodeUnknownOption2(ProfileIndex)(text, { onExcessProperty: "error" });
+  const paths = isSome2(decoded) ? Object.keys(decoded.value.profile.info_cache) : [];
+  return yield* filter3(paths.filter((name) => isSome2(decodeProfileName(name))).toSorted((left, right) => left.localeCompare(right, "en", { numeric: true })).slice(0, 32), (name) => existingProfile(root, name, platform));
+});
+var storeFor = (id) => id === "edge" ? CODEX_EDGE_STORE : CODEX_CHROME_STORE;
+var openObject = (fields) => StructWithRest(Struct(fields), [UnusedMetadata]);
+var decodeExtensionSettings = decodeUnknownOption2(fromJsonString2(openObject({ extensions: openObject({ settings: UnusedMetadata }) })));
+var decodeExtensionRegistration = decodeUnknownOption2(openObject({
+  path: String5,
+  location: Literals([1, 2, 3, 6, 7, 9]),
+  disable_reasons: optional2(Union2([Int, ArraySchema(Int)])),
+  manifest: optional2(openObject({ version: String5 }))
+}));
+var decodeExtensionManifest = decodeUnknownOption2(fromJsonString2(openObject({ manifest_version: Literals([2, 3]), version: String5 })));
+var versionDirectory = /^(\d{1,5}(?:\.\d{1,5}){0,3})_[0-9]{1,6}$/;
+var readMetadata = fn2("readCodexBrowserMetadata")(function* (path, maxBytes) {
+  const fs = yield* fileSystem;
+  const entry = yield* tryPromise2(() => fs.lstat(path));
+  if (!entry.isFile() || entry.size > maxBytes)
+    return;
+  return yield* acquireUseRelease2(tryPromise2(() => fs.open(path, constants9.O_RDONLY | (constants9.O_NOFOLLOW ?? 0) | (constants9.O_NONBLOCK ?? 0))), (handle) => gen2(function* () {
+    const opened = yield* tryPromise2(() => handle.stat());
+    if (!opened.isFile() || opened.dev !== entry.dev || opened.ino !== entry.ino || opened.size > maxBytes)
+      return;
+    const bytes = Buffer.alloc(opened.size + 1);
+    let read = 0;
+    while (read < bytes.length) {
+      const { bytesRead } = yield* tryPromise2(() => handle.read(bytes, read, bytes.length - read, read));
+      if (bytesRead === 0)
+        break;
+      read += bytesRead;
+    }
+    return read === opened.size ? bytes.toString("utf8", 0, read) : undefined;
+  }), (handle) => ignore2(tryPromise2(() => handle.close())));
+}, orElseSucceed2(() => {
+  return;
+}));
+var detectLocalExtension = fn2("detectLocalCodexBrowserExtension")(function* (profile, store, platform) {
+  const path = platform === "win32" ? win3215 : posix13;
+  const profileFolder = path.join(profile.root, profile.directory);
+  const id = store === CODEX_EDGE_STORE ? edgeStoreId : chromeStoreId;
+  let registration;
+  for (const filename of ["Secure Preferences", "Preferences"]) {
+    const text = yield* readMetadata(path.join(profileFolder, filename), 8 * 1024 * 1024);
+    const settings = getOrUndefined(decodeExtensionSettings(text))?.extensions.settings;
+    if (settings !== undefined && Object.hasOwn(settings, id)) {
+      registration = settings[id];
+      break;
+    }
+  }
+  const entry = getOrUndefined(decodeExtensionRegistration(registration));
+  if (entry === undefined)
+    return;
+  const segments = (platform === "win32" ? entry.path.replaceAll("\\", "/") : entry.path).split("/");
+  const versionFolder = segments[1];
+  const version = versionFolder === undefined ? undefined : versionDirectory.exec(versionFolder)?.[1];
+  if (segments.length !== 2 || segments[0] !== id || versionFolder === undefined || version === undefined || entry.manifest !== undefined && entry.manifest.version !== version)
+    return;
+  const fs = yield* fileSystem;
+  let folder = profileFolder;
+  for (const directory of ["Extensions", id, versionFolder]) {
+    folder = path.join(folder, directory);
+    const stats = yield* tryPromise2(() => fs.lstat(folder)).pipe(option2);
+    if (isNone2(stats) || !stats.value.isDirectory())
+      return;
+  }
+  const manifestText = yield* readMetadata(path.join(folder, "manifest.json"), 1024 * 1024);
+  const manifest = getOrUndefined(decodeExtensionManifest(manifestText));
+  if (manifest?.version !== version)
+    return;
+  const reasons = entry.disable_reasons;
+  return { disabled: typeof reasons === "number" ? reasons !== 0 : (reasons?.length ?? 0) > 0 };
+});
+var steps2 = [
+  "Add the official ChatGPT extension in the selected profile and review the browser's native permission prompt.",
+  "In ChatGPT desktop, use Settings > Computer Use, expand More browsers if needed, and follow any plugin prompt.",
+  "Confirm Manage in Computer Use and @-mention that browser and profile in a new Work or Codex chat."
+];
+var detectCodexBrowserHandoff = fn2("detectCodexBrowserHandoff")(function* (env, browsers, options) {
+  const platform = getOrUndefined(decodePlatform(options.platform ?? process.platform));
+  if (platform === undefined)
+    return {
+      status: "unavailable",
+      reason: "The local desktop app was not verified on this platform."
+    };
+  const reason = nonlocal(env, platform);
+  if (reason !== undefined)
+    return { status: "unavailable", reason };
+  const desktop = yield* detectDesktop(env, platform, options.cwd);
+  if (desktop === undefined)
+    return {
+      status: "unavailable",
+      reason: "No supported local ChatGPT desktop installation was detected."
+    };
+  const choices = [];
+  const seen = new Set;
+  for (const browser of browsers) {
+    if (!isChromiumBrowser(browser) || !browserPath(browser.executable, platform) || seen.has(browser.id))
+      continue;
+    seen.add(browser.id);
+    const target = {
+      executable: browser.executable,
+      store: storeFor(browser.id)
+    };
+    const root = platform === "linux" && firstNonEmpty2(env["CHROME_USER_DATA_DIR"], env["CHROME_CONFIG_HOME"]) !== undefined ? undefined : browser.profileDirectory;
+    const profiles = yield* readProfiles(root, platform);
+    if (root === undefined || profiles.length === 0) {
+      choices.push({ ...target, id: browser.id, name: browser.name });
+      continue;
+    }
+    for (const directory of profiles)
+      choices.push({
+        ...target,
+        id: profiles.length === 1 ? browser.id : `${browser.id}:${directory}`,
+        name: `${browser.name} (${directory})`,
+        profile: { root, directory }
+      });
+  }
+  if (choices.length === 0)
+    return {
+      status: "unavailable",
+      desktop,
+      reason: "No installed Chromium browser with a local executable was detected."
+    };
+  return {
+    status: "candidate",
+    desktop,
+    browsers: choices,
+    detail: "Setup can open the extension store in the selected browser, not install the extension or confirm a connection.",
+    steps: steps2
+  };
+});
+var openExistingBrowser = (command, args, options) => gen2(function* () {
+  const fs = yield* fileSystem;
+  const stats = yield* tryPromise2(() => fs.stat(command)).pipe(option2);
+  if (isNone2(stats) || !stats.value.isFile())
+    return yield* new SetupFailure({ message: "the selected browser executable was not found" });
+  yield* liveBrowseDesktop.open(command, args, options);
+});
+var openCodexBrowserHandoff = fn2("openCodexBrowserHandoff")(function* (env, offer, selected, options) {
+  if (selected === undefined)
+    return { ok: true, lines: [] };
+  const platform = options.platform ?? process.platform;
+  if (offer.status !== "candidate" || offer.desktop.platform !== platform || nonlocal(env, platform) !== undefined)
+    return {
+      ok: false,
+      lines: ["! ChatGPT browser extension: the local desktop handoff is unavailable"]
+    };
+  const target = offer.browsers.find((browser) => browser.id === selected);
+  if (target === undefined || !browserPath(target.executable, platform))
+    return { ok: false, lines: ["! ChatGPT browser extension: choose a detected browser"] };
+  const { profile } = target;
+  const store = target.store === CODEX_EDGE_STORE ? CODEX_EDGE_STORE : CODEX_CHROME_STORE;
+  const manual = `Open the official store in ${target.name} manually: ${store}`;
+  if (profile !== undefined && !(yield* existingProfile(profile.root, profile.directory, platform)))
+    return {
+      ok: false,
+      lines: [
+        `! ChatGPT browser extension: ${target.name} profile is no longer available. ${manual}`
+      ]
+    };
+  const installed = profile === undefined ? undefined : yield* detectLocalExtension(profile, store, platform);
+  if (installed !== undefined)
+    return {
+      ok: true,
+      lines: [
+        present(`ChatGPT browser extension: installation detected in ${target.name}.${installed.disabled ? " The profile reports it disabled." : ""}`),
+        hint(`ChatGPT browser extension: pending connection in ${target.name}. ${installed.disabled ? "Review the extension in that browser profile's extension manager. " : ""}Confirm Manage in ChatGPT desktop Settings > Computer Use, then @-mention that browser and profile in a new Work or Codex chat.`)
+      ]
+    };
+  const result = yield* (options.open ?? openExistingBrowser)(target.executable, [...profile === undefined ? [] : [`--profile-directory=${profile.directory}`], store], { cwd: homeDirectory2(env), env }).pipe(option2);
+  return isSome2(result) ? {
+    ok: true,
+    lines: [
+      hint(`ChatGPT browser extension: pending in ${target.name}. Requested the official store in the selected browser. ${profile === undefined ? "Verify or switch to the intended browser profile first. " : "Verify the shown profile. "}Choose Add and review the browser's permission prompt, then confirm Manage in ChatGPT desktop Settings > Computer Use. Installation and connection are not verified.`)
+    ]
+  } : {
+    ok: false,
+    lines: [
+      `! ChatGPT browser extension: could not open the store in ${target.name}. ${manual}`
+    ]
+  };
+});
+
+var AppliedSchema = Struct({
+  ok: Boolean3,
+  lines: ArraySchema(String5)
+});
+var TuiOutcomeSchema = Union2([
+  Struct({ _tag: Literal2("Applied"), applied: AppliedSchema }),
+  Struct({ _tag: Literal2("Cancelled") }),
+  Struct({ _tag: Literal2("Interrupted") })
+]);
+
+var DEFAULT_CHOICES = { worktrees: true, deviceAccess: true, capabilities: {} };
+var tuiFallbackReason = (options) => {
+  const { env, terminal } = options;
+  if (options.noTui)
+    return "--no-tui was passed";
+  if (options.choiceFlag)
+    return "a choice flag was passed, so it applies directly";
+  if (terminal === undefined || !terminal.stdin || !terminal.stdout)
+    return "stdin or stdout is not a terminal";
+  if (inCi(env))
+    return "CI is set";
+  if (env["TERM"] === "dumb")
+    return "TERM is dumb";
+  return;
+};
+var t3Offer = fn2("t3Offer")(function* (env, cwd, options) {
+  if (options.undo || options.scope !== "user" || inCloudSession(env))
+    return;
+  if (!options.piUsed || options.config === undefined)
+    return;
+  const preview = yield* previewT3Settings(env, cwd, {
+    ...DEFAULT_CHOICES,
+    config: options.config
+  }).pipe(catchTag2("SetupFailure", () => succeed6(undefined)));
+  return preview === undefined || "line" in preview ? undefined : preview;
+});
+var capabilityOffers = (form, definitions = CAPABILITIES) => definitions.map((capability) => ({
+  feature: capability.feature,
+  name: capability.name,
+  description: capability.description,
+  unavailable: unavailableIn(capability, form.form)
+}));
+var offerOf = (preview, capabilities, form) => ({
+  t3: preview !== undefined,
+  device: preview?.device,
+  worktrees: preview?.worktreesAllowed ?? false,
+  capabilities,
+  form: describeForm(form)
+});
+var featureSwitches = (features, definitions = CAPABILITIES) => Object.fromEntries(definitions.map((capability) => [
+  capability.feature,
+  features[capability.feature] === true
+]));
+var changedSwitches = (initial, chosen) => Object.fromEntries(CAPABILITIES.flatMap((capability) => {
+  const value = chosen[capability.feature];
+  return value === undefined || value === initial[capability.feature] ? [] : [[capability.feature, value]];
+}));
+var capabilityReview = (initial, chosen, form, definitions = CAPABILITIES) => definitions.map((capability) => {
+  const was = initial[capability.feature] === true;
+  const now = chosen[capability.feature] === true;
+  const reason = unavailableIn(capability, form.form);
+  const packages = formContent(capability, form.form)?.packages ?? [];
+  const names = packages.length === 0 ? "no package" : packages.join(", ");
+  const name = capability.name;
+  if (reason !== undefined)
+    return {
+      mark: "~",
+      name,
+      detail: `${now ? "on" : "off"} in the config; not offered in the ${form.form} form (${reason})`
+    };
+  if (now === was)
+    return { mark: "=", name, detail: now ? `stays on (${names})` : "stays off" };
+  return now ? { mark: "+", name, detail: `turned on (${names})` } : { mark: "-", name, detail: `turned off (${names} removed)` };
+});
+var capitalized = (text) => text.charAt(0).toUpperCase() + text.slice(1);
+var lineOf = (unit) => {
+  const name = capitalized(unit.name);
+  if (unit.own === true)
+    return { mark: "=", name, detail: "already written by setup" };
+  if (unit.left !== undefined)
+    return { mark: "~", name, detail: `left out: ${unit.left}` };
+  const kept = unit.kept.length === 0 ? [] : [`kept ${unit.kept.join(", ")} (yours wins)`];
+  const added = unit.added.length <= 2 ? unit.added.join(", ") : `${unit.added.length} keys, starting with ${(unit.added[0] ?? "").split(" ")[0]}`;
+  if (unit.added.length > 0)
+    return { mark: "+", name, detail: [added, ...kept].join("; ") };
+  if (kept.length > 0)
+    return { mark: "~", name, detail: kept.join("; ") };
+  return { mark: "=", name, detail: "already set" };
+};
+var choiceLine = (name, unit) => unit === undefined ? { mark: "-", name, detail: "off; nothing written" } : lineOf({ ...unit, name });
+var reviewOf = (preview, choices, capabilities = [], publicDeviceSetup) => {
+  if (preview === undefined)
+    return { file: undefined, capabilities, choices: [], always: [] };
+  const unit = (choice) => preview.units.find((u) => u.choice === choice);
+  const pi = unit("pi");
+  return {
+    file: preview.file,
+    capabilities,
+    choices: [
+      ...pi === undefined ? [] : [lineOf({ ...pi, name: "Pi provider" })],
+      ...publicDeviceSetup === true ? [
+        {
+          mark: choices.deviceAccess ? "~" : "-",
+          name: "T3 Device Simulator",
+          detail: choices.deviceAccess ? "check prerequisites and install permitted missing SDK packages; enable settings only if simulator readiness is verified" : "not selected; keep current simulator settings and do not download"
+        }
+      ] : publicDeviceSetup === false || preview.device === undefined ? [] : [
+        choiceLine("T3 Device Simulator", choices.deviceAccess ? unit("deviceAccess") : undefined)
+      ],
+      ...preview.worktreesAllowed ? [
+        choiceLine("New threads in worktrees", choices.worktrees ? unit("worktrees") : undefined)
+      ] : []
+    ],
+    always: preview.units.filter((u) => u.choice === undefined).map(lineOf)
+  };
+};
+var fallback = (reason) => ({
+  kind: "line",
+  notes: [hint(`t3 tui: ${plain(reason)}; using the line-based setup`)]
+});
+var stopped = (reason, applyStarted = false) => ({
+  kind: "done",
+  report: {
+    ok: false,
+    lines: [
+      `! t3 tui: ${plain(reason)}`,
+      hint(applyStarted ? "setup stopped after apply began; check your settings before retrying" : "setup changed no settings; fix the installation or rerun with --no-tui")
+    ]
+  }
+});
+var decodeOutcome = decodeUnknownEffect2(TuiOutcomeSchema, { onExcessProperty: "error" });
+var BROWSE_HANDOFF = "OpenCode Browse: close this screen to ";
+var CODEX_BROWSER_HANDOFF = "ChatGPT browser extension: close this screen to check ";
+var runInteractive = fn2("runInteractive")(function* (options) {
+  const line = { kind: "line", notes: [] };
+  if (options.undo || inCloudSession(options.env))
+    return line;
+  const fallbackReason = tuiFallbackReason(options);
+  const combined = fallbackReason === undefined ? options.combined : undefined;
+  const onlyCodex = options.combined?.onlyCodex === true;
+  const piUsed = onlyCodex ? false : yield* piInUse(options.env, {
+    cwd: options.cwd,
+    ...options.t3Workflow === true ? { t3Settings: t3SettingsFile(options.env) } : {}
+  });
+  if (!piUsed && combined === undefined)
+    return line;
+  const source = onlyCodex ? undefined : yield* loadPiConfigSource(options.env, options.cwd, options.scope).pipe(orElseSucceed2(() => {
+    return;
+  }));
+  const config = source?.config;
+  const preview = yield* t3Offer(options.env, options.cwd, { ...options, piUsed, config });
+  const deviceSetup = options.prepareDevices === true ? preview?.deviceSetupAllowed === true && options.form.form === "normal" && deviceToolchainSupported(process.platform, process.arch) && localGraphicalHostUnavailable(options.env) === undefined : undefined;
+  const deviceReviewLines = (choices) => deviceSetup !== true ? [] : [
+    hint(choices.deviceAccess ? `T3 Device Simulator: ${options.dryRun ? "would install" : "install"} permitted missing SDK packages and enable settings only after verifying readiness` : "T3 Device Simulator: not selected; keep current simulator settings and do not download")
+  ];
+  const features = config === undefined || !config.pi.enable ? undefined : featureSwitches(config.pi.features);
+  const offers = features === undefined ? [] : capabilityOffers(options.form).filter((offer) => options.t3Workflow !== true || options.form.form === "normal" && offer.unavailable === undefined && (offer.feature === "browserUse" || offer.feature === "computerUse"));
+  if (preview === undefined && offers.length === 0 && combined === undefined)
+    return line;
+  if (fallbackReason !== undefined)
+    return preview === undefined ? line : fallback(fallbackReason);
+  const initialSwitches = features === undefined ? {} : features;
+  const piAvailable = piUsed && config?.pi.enable === true;
+  const browse = options.browse !== undefined && piAvailable && config.pi.features.mcp === true && options.form.form === "normal" && offers.some(({ feature }) => feature === "browserUse") ? yield* planBrowse(options.env, options.browse.packageRoot) : undefined;
+  const desktopOptions = {
+    cwd: options.cwd,
+    ...options.codexBrowserOpen === undefined ? {} : { open: options.codexBrowserOpen }
+  };
+  const detectDesktop = combined?.codexHome !== undefined && options.form.form === "normal";
+  const detected = browse === undefined && !detectDesktop ? [] : yield* discoverBrowsers(options.env);
+  const explicit = options.browse?.executable;
+  const manual = browse === undefined || explicit === undefined ? undefined : yield* checkBrowserExecutable(options.env, explicit);
+  const browsers = manual === undefined ? detected : [...detected.filter(({ id }) => id !== manual.id), manual];
+  const preference = browse === undefined ? undefined : yield* readBrowserPreference(options.env).pipe(catchTag2("SetupFailure", (error) => succeed6(error)));
+  const defaultBrowser = preference !== undefined && !(preference instanceof SetupFailure) && preference.browsers === undefined ? yield* systemDefaultBrowser(options.env, options.cwd, detected) : undefined;
+  const initialBrowsers = preference === undefined ? undefined : preference instanceof SetupFailure ? [] : preference.browsers ?? (defaultBrowser === undefined ? [] : [defaultBrowser]);
+  const codexHandoff = detectDesktop ? yield* detectCodexBrowserHandoff(options.env, detected, desktopOptions) : undefined;
+  const desktop = codexHandoff?.desktop;
+  if (onlyCodex && desktop === undefined)
+    return line;
+  const load = options.load ?? (options.t3Workflow ? () => loadPackagedSetupTui() : (env, notify) => loadSetupTui(env, { notify }));
+  const loaded = yield* load(options.env, options.notify).pipe(catchTag2("TuiUnavailable", (error) => succeed6(error)));
+  const fail = options.t3Workflow ? stopped : fallback;
+  if (loaded instanceof TuiUnavailable)
+    return fail(`unavailable (${loaded.reason})`);
+  const requestedHandoff = (choices) => choices.harnesses?.codex === true && codexHandoff?.status === "candidate" ? codexHandoff.browsers.find(({ id }) => id === choices.codexBrowserHandoff) : undefined;
+  const chromium = browsers.filter((browser) => browser.executable !== undefined && isChromiumBrowser(browser)).map((browser) => ({ ...browser, name: plain(browser.name) }));
+  const browserOptions = chromium.map(({ id, name }) => ({
+    id,
+    name
+  }));
+  const selectedBrowsers = (choices) => chromium.filter(({ id }) => choices.browseBrowserIds?.includes(id));
+  const browserSelectionToSave = (choices) => {
+    const chosen = choices.browseBrowserIds;
+    const enabled = choices.capabilities["browserUse"] === true;
+    const saved = preference !== undefined && !(preference instanceof SetupFailure) && preference.browsers !== undefined;
+    return options.scope === "user" && choices.harnesses?.pi !== false && (enabled || saved) && preference !== undefined && initialBrowsers !== undefined && chosen !== undefined && (enabled && !(preference instanceof SetupFailure) && !saved || chosen.length !== initialBrowsers.length || chosen.some((id) => !initialBrowsers.includes(id))) ? chosen : undefined;
+  };
+  const browseFor = (choices) => {
+    if (browse === undefined || choices.harnesses?.pi === false || choices.capabilities["browserUse"] !== true)
+      return;
+    const selected = selectedBrowsers(choices);
+    if (selected.length === 0)
+      return;
+    const requested = browse.profiles?.[choices.browseProfile ?? -1];
+    const targets = selected.map(({ name, profileDirectory }) => {
+      if (profileDirectory === undefined)
+        return {
+          target: name,
+          next: "manual",
+          guidance: `open the official Browse extension store (${BROWSE_EXTENSION_STORE}) in the intended profile and pair manually; setup could not verify a profile directory`
+        };
+      const profiles = (browse.profiles ?? []).filter(({ browser }) => browser === name);
+      const enabled = profiles.filter(({ extension }) => extension === "enabled");
+      const profile = requested?.browser === name ? requested : enabled.length === 1 ? enabled[0] : profiles.length === 1 ? profiles[0] : undefined;
+      if (profile === undefined && profiles.length > 1)
+        return {
+          target: name,
+          next: "manual",
+          guidance: "more than one profile is possible; open the Browse extension in the intended profile and pair manually"
+        };
+      const target = profile === undefined ? name : `${name}, ${profile.profile}`;
+      if (profile?.extension === "enabled") {
+        if (browse.alreadyPaired === true)
+          return {
+            target,
+            next: "manual",
+            guidance: `pending: connection not verified for this profile. Browse cannot target a profile or prevent replacing its existing pairing on redemption. Keep existing pairings. Check Options in this exact profile and browse pair --list; run ${browse.command ?? "the official browse pair command"} only if this profile is not already paired`
+          };
+        return { target, next: "pair" };
+      }
+      return {
+        target,
+        next: "extension",
+        guidance: profile?.extension === "disabled" ? "enable the existing Browse extension in this profile, then review setup again" : `add the official Browse extension from ${BROWSE_EXTENSION_STORE}, then review setup again`
+      };
+    });
+    if (!browse.alreadyPaired && targets.every(({ next }) => next === "manual")) {
+      const { action: _action, ...manual } = browse;
+      return { ...manual, next: "none", targets };
+    }
+    const ready = targets.find(({ next }) => next === "pair");
+    return {
+      ...browse,
+      targets,
+      ...ready === undefined ? {} : { next: "pair", target: ready.target }
+    };
+  };
+  const providerChoices = piAvailable && config !== undefined && (combined !== undefined || options.previewPi !== undefined) ? {
+    providers: source?.written.pi?.provider === undefined && source?.written.pi?.providers === undefined ? [
+      ...new Set(Object.values(source?.written.pi?.routes ?? {}).flatMap((route) => route.provider === undefined ? [] : [route.provider]))
+    ] : enabledPiProviders(config)
+  } : undefined;
+  const withProviderChanges = (choices) => {
+    const selection = choices.piProviders;
+    if (selection !== undefined && providerChoices !== undefined && selection.providers.length === providerChoices.providers.length && selection.providers.every((provider) => providerChoices.providers.includes(provider))) {
+      const { piProviders: _unchanged, ...rest } = choices;
+      return rest;
+    }
+    return choices;
+  };
+  const failedReport = (report) => new Error(report.lines.filter((entry) => entry.startsWith("!")).join(" ") || "preflight failed");
+  const selectionOf = (choices) => ["pi", "claude", "codex"].filter((target) => choices.harnesses?.[target] === true);
+  const needsProvider = (choices) => providerChoices !== undefined && (combined === undefined || selectionOf(choices).includes("pi")) && (choices.piProviders?.providers.length ?? 0) === 0;
+  const noProvider = () => new Error("Select at least one Pi model provider.");
+  const label = (target) => target === "pi" ? "Pi / T3 Code" : target === "claude" ? "Claude Code" : "Codex";
+  let applyStarted = false;
+  let reviewedChoices;
+  let reviewSequence = 0;
+  let reviewedPi;
+  let reviewedCodexConflict = false;
+  let stagedBrowse;
+  let stagedHandoff;
+  const previewRegistration = (run) => gen2(function* () {
+    let registration;
+    const report = yield* run.pipe(provideService2(PiRegistrationReview, {
+      preview: (conflict) => {
+        registration = conflict;
+      }
+    }));
+    return { report, registration };
+  });
+  const piConflict = ({ file, prior, source }) => ({
+    harness: label("pi"),
+    file: plain(file),
+    detail: plain(`Replace ${JSON.stringify(prior)} with ${JSON.stringify(source)} and save the previous package entry.`)
+  });
+  const skippedConflicts = (target) => hint(`setup harness: ${label(target)} setup skipped to keep the current files and settings.`);
+  const input = {
+    env: options.env,
+    offer: {
+      ...offerOf(preview, offers, options.form),
+      ...deviceSetup === true ? { deviceSetup: true } : deviceSetup === false ? { device: undefined } : {},
+      ...browse === undefined ? {} : {
+        browse: {
+          state: plain(explicit !== undefined && manual === undefined ? `${browse.state}. The supplied browser executable could not be verified.` : browse.state),
+          ...browse.action === undefined ? {} : { action: browse.action },
+          ...browse.profiles === undefined ? {} : { profiles: browse.profiles },
+          browsers: browserOptions
+        }
+      },
+      ...providerChoices === undefined ? {} : { providers: PiProvider.literals },
+      ...combined === undefined ? {} : {
+        harnesses: {
+          piAvailable,
+          scope: options.scope,
+          ...combined.codexHome === undefined ? {} : { codexHome: combined.codexHome },
+          ...onlyCodex ? { onlyCodex: true } : {},
+          ...desktop === undefined ? {} : {
+            codexDesktop: {
+              name: desktop.name,
+              ...desktop.version === undefined ? {} : { version: desktop.version },
+              ...codexHandoff?.status === "candidate" ? {
+                extensionBrowsers: codexHandoff.browsers.map(({ id, name }) => ({
+                  id,
+                  name: plain(name)
+                }))
+              } : {}
+            }
+          }
+        }
+      }
+    },
+    initial: {
+      ...DEFAULT_CHOICES,
+      ...options.prepareDevices === true ? { deviceAccess: false } : {},
+      capabilities: initialSwitches,
+      ...initialBrowsers === undefined ? {} : { browseBrowserIds: initialBrowsers },
+      ...browse?.action === undefined || initialSwitches["browserUse"] !== true ? {} : { browseSetup: true },
+      ...providerChoices === undefined ? {} : { piProviders: providerChoices },
+      ...combined === undefined ? {} : {
+        harnesses: {
+          pi: piAvailable,
+          claude: false,
+          ...combined.codexHome === undefined ? {} : { codex: onlyCodex }
+        }
+      }
+    },
+    dryRun: options.dryRun,
+    review: (choices) => runPromise2(gen2(function* () {
+      if (needsProvider(choices)) {
+        ++reviewSequence;
+        reviewedChoices = undefined;
+        return yield* fail5(noProvider());
+      }
+      const sequence = ++reviewSequence;
+      const plan = browseFor(choices);
+      const selection = selectedBrowsers(choices);
+      const selectedNotes = browse === undefined || choices.harnesses?.pi === false || choices.capabilities["browserUse"] !== true ? [] : [
+        hint(`Browser Use: ${selection.length === 0 ? "no browser selected" : selection.map(({ name }) => name).join(", ")}`),
+        ...plan === undefined ? [hint("OpenCode Browse: no compatible selected profile will be paired")] : []
+      ];
+      const browserReview = plan === undefined && selectedNotes.length === 0 ? {} : {
+        browse: [
+          ...selectedNotes,
+          ...plan === undefined ? [] : browseReview(plan, choices.browseSetup === true, options.dryRun)
+        ].map(plain)
+      };
+      if (combined !== undefined) {
+        reviewedChoices = undefined;
+        const targets = selectionOf(choices);
+        if (targets.length === 0)
+          return yield* fail5(new Error("Enable at least one available harness."));
+        if (targets.includes("pi") && !piAvailable)
+          return yield* fail5(new Error("Pi is not available for setup here."));
+        if (targets.includes("codex") && combined.codexHome === undefined)
+          return yield* fail5(new Error("Codex setup is not available here."));
+        const handoff = requestedHandoff(choices);
+        const changed = changedSwitches(initialSwitches, choices.capabilities);
+        const plans = yield* forEach2(targets, (target, index) => previewRegistration(combined.run(target, withProviderChanges(choices), changed, true, index > 0, true)).pipe(map4(({ report, registration }) => ({
+          target,
+          registration,
+          conflicts: [
+            ...registration === undefined ? [] : [piConflict(registration)],
+            ...(report.managedConflicts ?? []).map(({ file, detail }) => ({
+              harness: label(target),
+              file: plain(file),
+              detail: plain(detail)
+            }))
+          ],
+          name: label(target),
+          ok: report.ok,
+          lines: [
+            ...target === "pi" ? deviceReviewLines(choices) : [],
+            ...report.lines,
+            ...target !== "codex" || handoff === undefined ? [] : [
+              hint(`ChatGPT browser extension: ${options.dryRun ? "would check" : "check"} ${handoff.name} after closing. Open the official store there if needed. Adding the extension and accepting permissions stay in the chosen browser.`)
+            ]
+          ]
+        }))));
+        const error = plans.find((plan) => !plan.ok);
+        if (error !== undefined)
+          return yield* fail5(new Error(`${error.name}: ${error.lines.filter((entry) => entry.startsWith("!")).join(" ") || "preflight failed"}`));
+        const registration = plans.find(({ target }) => target === "pi")?.registration;
+        const conflicts = plans.flatMap((plan) => plan.conflicts);
+        if (sequence === reviewSequence) {
+          reviewedChoices = choices;
+          reviewedPi = registration;
+          reviewedCodexConflict = plans.some(({ target, conflicts }) => target === "codex" && conflicts.length > 0);
+        }
+        return {
+          file: undefined,
+          choices: [],
+          always: [],
+          conflicts,
+          ...choices.keepManagedConflicts === true && registration !== undefined ? {} : browserReview,
+          harnesses: plans.map(({ target, conflicts, name, lines }) => ({
+            name,
+            lines: choices.keepManagedConflicts === true && target !== "claude" && conflicts.length > 0 ? [skippedConflicts(target)] : lines
+          }))
+        };
+      }
+      const chosen = withProviderChanges(choices);
+      if (options.previewPi !== undefined) {
+        reviewedChoices = undefined;
+        const { report, registration } = yield* previewRegistration(options.previewPi(chosen, changedSwitches(initialSwitches, choices.capabilities)));
+        if (!report.ok)
+          return yield* fail5(failedReport(report));
+        if (sequence === reviewSequence) {
+          reviewedChoices = choices;
+          reviewedPi = registration;
+        }
+        if (registration !== undefined || chosen.piProviders !== undefined)
+          return {
+            file: undefined,
+            choices: [],
+            always: [],
+            conflicts: registration === undefined ? [] : [piConflict(registration)],
+            ...choices.keepManagedConflicts === true && registration !== undefined ? {} : browserReview,
+            harnesses: [
+              {
+                name: label("pi"),
+                lines: choices.keepManagedConflicts === true && registration !== undefined ? [skippedConflicts("pi")] : [...deviceReviewLines(choices), ...report.lines]
+              }
+            ]
+          };
+      }
+      const next = preview === undefined ? undefined : yield* previewT3Settings(options.env, options.cwd, {
+        ...choices,
+        ...config === undefined ? {} : { config }
+      });
+      if (preview !== undefined && (next === undefined || ("line" in next)))
+        return yield* fail5(new Error("the T3 settings step has nothing to do any more"));
+      if (sequence === reviewSequence)
+        reviewedChoices = choices;
+      return {
+        ...reviewOf(next === undefined || "line" in next ? undefined : next, choices, capabilityReview(initialSwitches, choices.capabilities, options.form), deviceSetup),
+        ...browserReview
+      };
+    })),
+    apply: (choices, signal, reportProgress) => {
+      if (needsProvider(choices))
+        return runPromise2(fail5(noProvider()));
+      const chosen = withProviderChanges(choices);
+      const browserChanges = browserSelectionToSave(choices);
+      if ((combined !== undefined || options.previewPi !== undefined || chosen.piProviders !== undefined || browserChanges !== undefined || choices.browseSetup === true && browseFor(choices)?.action !== undefined) && reviewedChoices !== choices)
+        return runPromise2(fail5(new Error("Review the current harness selection before applying.")));
+      const registration = reviewedChoices === choices ? reviewedPi : undefined;
+      const codexConflict = reviewedChoices === choices && reviewedCodexConflict;
+      const keepPi = registration !== undefined && choices.keepManagedConflicts === true;
+      const keepCodex = codexConflict && choices.keepManagedConflicts === true;
+      const replacement = keepPi ? undefined : registration;
+      const plan = keepPi ? undefined : browseFor(choices);
+      const wantsBrowse = plan?.action !== undefined && choices.browseSetup === true;
+      const handoff = keepCodex ? undefined : requestedHandoff(choices);
+      reviewedChoices = undefined;
+      reviewedPi = undefined;
+      reviewedCodexConflict = false;
+      applyStarted = true;
+      const changed = changedSwitches(initialSwitches, choices.capabilities);
+      const targets = selectionOf(choices).filter((target) => !(target === "pi" && keepPi) && !(target === "codex" && keepCodex));
+      const validate = gen2(function* () {
+        if (!keepPi && browserChanges !== undefined && preference instanceof SetupFailure)
+          return yield* fail5(new Error("The saved HolyAgent browser selection is invalid. It was not changed."));
+        if (!keepPi) {
+          const preview = combined === undefined ? options.previewPi?.(chosen, changed, true) : targets.includes("pi") ? combined.run("pi", chosen, changed, true, false, true, true) : undefined;
+          if (preview !== undefined) {
+            const current = yield* previewRegistration(preview);
+            if (!current.report.ok)
+              return yield* fail5(failedReport(current.report));
+            if (current.registration?.fingerprint !== replacement?.fingerprint)
+              return yield* fail5(new Error("The Pi package plan changed. Review it again before applying."));
+          }
+        }
+        if (combined !== undefined && targets.includes("codex") && (codexConflict || targets.length > 1)) {
+          const current = yield* combined.run("codex", chosen, changed, true, false, false, true);
+          if (!current.ok)
+            return yield* fail5(failedReport(current));
+        }
+      });
+      const authorizedPi = (run) => replacement === undefined ? run : run.pipe(provideService2(PiRegistrationReview, { expected: replacement.fingerprint }));
+      const observed = (run, harness) => reportProgress === undefined ? run : run.pipe(provideService2(SetupProgress, (phase) => reportProgress({
+        ...harness === undefined ? {} : { harness },
+        phase: phase.activity === undefined ? phase : { ...phase, activity: plain(phase.activity) }
+      })));
+      const applySingle = keepPi ? succeed6({ ok: true, lines: [skippedConflicts("pi")] }) : observed(authorizedPi(options.apply(chosen, changed, replacement !== undefined)));
+      return runPromise2(validate.pipe(andThen2(combined === undefined ? applySingle : forEach2(targets, (target, index) => {
+        const harness = { index: index + 1, total: targets.length, label: label(target) };
+        const replace = target === "pi" && replacement !== undefined;
+        const run = combined.run(target, chosen, changed, options.dryRun, index > 0, replace);
+        const perform = observed(replace ? authorizedPi(run) : run, harness);
+        return sync2(() => reportProgress?.({ harness })).pipe(andThen2(perform));
+      }).pipe(map4((reports) => ({
+        ok: reports.every(({ ok }) => ok),
+        lines: [
+          ...keepPi ? [skippedConflicts("pi")] : [],
+          ...keepCodex ? [skippedConflicts("codex")] : [],
+          ...reports.flatMap(({ lines }) => lines)
+        ]
+      })))), flatMap2((report) => {
+        if (!report.ok || options.dryRun || keepPi || browserChanges === undefined || preference === undefined || preference instanceof SetupFailure)
+          return succeed6(report);
+        return writeBrowserPreference(preference, browserChanges).pipe(map4(() => ({
+          ...report,
+          lines: [...report.lines, added("Browser selection saved")]
+        })), catchTag2("SetupFailure", () => succeed6({
+          ok: false,
+          lines: [
+            ...report.lines,
+            "! Browser selection could not be saved. Existing selection was not replaced."
+          ]
+        })));
+      }), map4((report) => {
+        if (report.ok && handoff !== undefined && !options.dryRun)
+          stagedHandoff = handoff;
+        const lines = [
+          ...report.lines,
+          ...handoff === undefined || !report.ok ? [] : [
+            hint(options.dryRun ? `ChatGPT browser extension: would check ${handoff.name} and open the official store if needed` : `${CODEX_BROWSER_HANDOFF}${handoff.name} and open the official store if needed.`)
+          ]
+        ];
+        if (plan === undefined)
+          return { ok: report.ok, lines };
+        if (plan.action === undefined)
+          return {
+            ok: report.ok,
+            lines: [...lines, ...browseReview(plan, false, options.dryRun)]
+          };
+        if (report.ok && wantsBrowse && !options.dryRun)
+          stagedBrowse = plan;
+        return {
+          ok: report.ok,
+          lines: [
+            ...lines,
+            ...options.dryRun ? browseReview(plan, wantsBrowse, true) : !wantsBrowse ? [hint("OpenCode Browse: setup skipped; no Browse command ran")] : report.ok ? [
+              hint(plan.next === "pair" ? `${BROWSE_HANDOFF}start the official pairing command` : `${BROWSE_HANDOFF}verify the pinned CLI`)
+            ] : []
+          ]
+        };
+      })), { signal });
+    }
+  };
+  return yield* tryPromise2({
+    try: () => loaded.runSetupTui(input),
+    catch: (cause) => cause
+  }).pipe(flatMap2(decodeOutcome), flatMap2((outcome) => gen2(function* () {
+    if (outcome._tag === "Applied") {
+      const applied = outcome.applied;
+      const finishedBrowse = applied.ok && stagedBrowse !== undefined ? yield* options.notify(plain(stagedBrowse.targets !== undefined && stagedBrowse.next === "pair" ? "OpenCode Browse: verifying the pinned CLI, then offering one code for the first eligible reviewed profile." : stagedBrowse.next === "pair" ? `OpenCode Browse: verifying the pinned CLI, then pairing ${stagedBrowse.target ?? "your browser"}.` : "OpenCode Browse: verifying the pinned CLI.")).pipe(andThen2(configureBrowse(options.env, stagedBrowse, options.browse?.pair ?? ((command, args, processOptions) => gen2(function* () {
+        yield* checkLocalBrowseRelay(processOptions.env, browseRelaySafe);
+        if ((yield* readBrowsePairing(processOptions.env)).state !== "unpaired")
+          return yield* new SetupFailure({
+            message: "stored pairings changed during the local relay check; no code was requested"
+          });
+        return yield* liveBrowseDesktop.pair(command, args, processOptions);
+      })), options.notify))) : { ok: true, lines: [] };
+      const finishedHandoff = applied.ok && codexHandoff !== undefined && stagedHandoff !== undefined ? yield* openCodexBrowserHandoff(options.env, codexHandoff, stagedHandoff.id, desktopOptions) : { ok: true, lines: [] };
+      return {
+        kind: options.t3Workflow === true ? "applied" : "done",
+        report: {
+          lines: [
+            ...applied.lines.filter((line) => !line.startsWith(hint(BROWSE_HANDOFF)) && !line.startsWith(hint(CODEX_BROWSER_HANDOFF))),
+            ...finishedBrowse.lines,
+            ...finishedHandoff.lines
+          ],
+          ok: applied.ok && finishedBrowse.ok && finishedHandoff.ok
+        }
+      };
+    }
+    return {
+      kind: "done",
+      report: outcome._tag === "Cancelled" ? { lines: [hint("setup cancelled; nothing was written")], ok: false } : {
+        lines: [
+          "! setup was interrupted while applying; run holyagent setup again to finish"
+        ],
+        ok: false
+      }
+    };
+  })), catch_2((cause) => {
+    const detail = oneLine3(cause);
+    if (applyStarted)
+      return succeed6(stopped(`failed (${detail})`, true));
+    return succeed6(fail(`failed to start (${detail})`));
+  }));
+});
+var oneLine3 = (cause) => (cause instanceof Error ? cause.message : String(cause)).trim().split(`
+`)[0] ?? "";
+
+class WithTrailer {
+  fields;
+  label;
+  text;
+  constructor(fields, label, text) {
+    this.fields = fields;
+    this.label = label;
+    this.text = text;
+  }
+}
+
+class Verbatim {
+  stdout;
+  stderr;
+  code;
+  constructor(stdout, stderr, code) {
+    this.stdout = stdout;
+    this.stderr = stderr;
+    this.code = code;
+  }
+}
+
+class Streamed {
+  code;
+  constructor(code) {
+    this.code = code;
+  }
+}
+
+var CacheTtlFlag = Literals(CACHE_TTLS);
+var SwitchFlag = Literals(["on", "off"]);
+var ScopeFlag = Literals(SCOPES);
+var FormFlag = Literals(FORM_CHOICES);
+var allowSearchToolPreparation = (env, surface, terminal, selected, unattended, platform = process.platform) => platform === "win32" && surface === "public" && selected && !unattended && terminal?.stdin === true && terminal.stdout && localGraphicalHostUnavailable(env, platform) === undefined;
+var coreContext = (cwd, env) => ({
+  cwd,
+  env,
+  host: "claude",
+  execution: DEFAULT_CONFIG,
+  authorize: () => true
+});
+var CAPABILITY_FLAGS = Object.fromEntries(CAPABILITIES.map((capability) => [capability.name, "string"]));
+var printed = (report) => new Verbatim(`${report.lines.join(`
+`)}
+`, "", report.ok ? 0 : 1);
+var resolveScope = fn2("resolveScope")(function* (flag, usage, cwd, t3Workflow) {
+  if (flag === undefined)
+    return t3Workflow ? { scope: "user", source: "default", notices: [] } : yield* installedScope(cwd);
+  const scope = yield* choiceFlag(ScopeFlag, "scope", flag, usage);
+  return { scope, source: "flag" };
+});
+var SETUP_USAGE = "setup [--scope user|project|local] [--undo] [--dry-run] [--subagent-cache-ttl 1h|5m] [--skip-ctx7] [--<capability> on|off] [--form headless|normal] [--worktrees on|off] [--device-access on|off] [--no-tui]";
+var CLAUDE_USAGE = "setup claude [--scope user|project|local] [--undo] [--dry-run] [--subagent-cache-ttl 1h|5m] [--skip-ctx7] [--no-tui|--non-interactive]";
+var PI_USAGE = SETUP_USAGE.replace(" [--subagent-cache-ttl 1h|5m]", "").replace("[--no-tui]", "[--no-tui|--non-interactive] [--no-open-browse|--browse-browser <id>]");
+var CODEX_USAGE = "setup codex [--codex-home <absolute-directory>] [--root-only-catalog <absolute-file>] [--form headless|normal] [--dry-run] [--non-interactive] [--skip-ctx7]";
+var PublicManifest = Struct({ name: Literal2("holyagent"), version: String5 });
+var installedVersion2 = (installedPackageRoot) => installedPackageRoot === undefined ? succeed6(undefined) : tryPromise2(() => Bun.file(join37(installedPackageRoot, "package.json")).json()).pipe(flatMap2(decodeUnknownEffect2(PublicManifest)), map4(({ version }) => Bun.semver.satisfies(version, version) ? version : undefined), orElseSucceed2(() => {
+  return;
+}));
+var codexPlan = (args, env, cwd, installedPackageRoot, dryRun, expectedPlan, managedInstructions, skipSharedPrerequisites = false, managedCloud = false) => gen2(function* () {
+  const catalog = stringFlag(args, "root-only-catalog");
+  const version = yield* installedVersion2(installedPackageRoot);
+  const report = yield* setupCodex(env, {
+    home: stringFlag(args, "codex-home") ?? defaultCodexHome(env, cwd),
+    dryRun,
+    managedCloud,
+    ...catalog === undefined ? {} : { catalog },
+    ...version === undefined ? {} : { version },
+    ...expectedPlan === undefined ? {} : { expectedPlan },
+    ...managedInstructions === undefined ? {} : { managedInstructions }
+  });
+  if (!report.ok || skipSharedPrerequisites)
+    return report;
+  if (booleanFlag(args, "skip-ctx7"))
+    return {
+      ...report,
+      lines: [
+        ...report.lines,
+        "~ ctx7: explicitly skipped; documentation readiness was not verified"
+      ]
+    };
+  if (dryRun)
+    return {
+      ...report,
+      lines: [
+        ...report.lines,
+        "~ ctx7: apply will reuse or install the required CLI and check anonymous documentation"
+      ]
+    };
+  const ctx7 = yield* asStep("ctx7", installCtx7(env, false, true, cwd));
+  return {
+    ...report,
+    lines: [...report.lines, ...ctx7],
+    ok: !ctx7.some((line) => line.startsWith("! "))
+  };
+}).pipe(provide3(shellLive(process.platform === "win32" ? Object.fromEntries(Object.entries(env).filter(([key]) => key.toUpperCase() !== "CODEX_HOME")) : env)), catch_2((error) => succeed6({ ok: false, lines: [`! Codex setup: ${error.detail}`] })));
+var reviewedCodexPlan = (args, env, cwd, installedPackageRoot) => {
+  let fingerprint;
+  let generation = 0;
+  return (dryRun, checkReviewedPlan = false, skipSharedPrerequisites = false) => gen2(function* () {
+    const review = dryRun && !checkReviewedPlan;
+    const current = review ? ++generation : generation;
+    if ((!dryRun || checkReviewedPlan) && fingerprint === undefined)
+      return { ok: false, lines: ["! Review the Codex setup plan before applying."] };
+    const plan = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, review ? undefined : fingerprint, dryRun ? "review" : "replace", skipSharedPrerequisites);
+    if (review && current === generation)
+      fingerprint = "fingerprint" in plan ? plan.fingerprint : undefined;
+    return plan;
+  });
+};
+var codexCommand = {
+  path: ["setup", "codex"],
+  usage: CODEX_USAGE,
+  summary: "Prepare the selected native Codex profile and install the HolyAgent plugin",
+  output: "The selected profile and the planned or applied setup steps for a new Codex session",
+  notes: [
+    "Profile selection is --codex-home (an absolute directory), then CODEX_HOME, then the native ~/.codex default.",
+    "Apply verifies the native marketplace and plugin commands in your installed Codex CLI. Preview does not require Codex. Setup never installs or updates Codex itself and never changes a running session.",
+    "If Codex is missing, install the official stable release with npm install -g @openai/codex@latest, then rerun setup. If it is installed but incompatible, update through your existing installer only when its stable release is newer.",
+    "This command configures only Codex. It does not require Pi, T3 Code or Claude Code.",
+    "Standard apply installs or reuses ctx7 and checks public documentation without signing in. --skip-ctx7 leaves that readiness unverified.",
+    "Ordinary setup uses Codex's native delegation settings and preserves explicit opt-outs. Pass the original Codex 0.172.0 catalog with --root-only-catalog to request audited V1 delegation at depth one.",
+    "In a local terminal with a detected ChatGPT desktop app, Codex setup offers a separate optional handoff to the official browser extension store.",
+    "--dry-run never installs or writes. --form headless and --non-interactive keep line-based setup without opening the extension store."
+  ],
+  flags: {
+    "codex-home": "string",
+    "root-only-catalog": "string",
+    form: "string",
+    "dry-run": "boolean",
+    "non-interactive": "boolean",
+    "skip-ctx7": "boolean",
+    "no-tui": "boolean"
+  },
+  stateless: true,
+  positionals: 0,
+  run: ({ args, env, cwd, installedPackageRoot, terminal, setupTui, emit }) => gen2(function* () {
+    const dryRun = booleanFlag(args, "dry-run");
+    const form = yield* formOf(args, env, CODEX_USAGE);
+    const direct = () => codexPlan(args, env, cwd, installedPackageRoot, dryRun).pipe(map4(printed));
+    if (dryRun || booleanFlag(args, "no-tui") || booleanFlag(args, "non-interactive") || form.form === "headless")
+      return yield* direct();
+    const plan = reviewedCodexPlan(args, env, cwd, installedPackageRoot);
+    const interactive = yield* runInteractive({
+      env,
+      cwd,
+      scope: "user",
+      terminal,
+      undo: false,
+      dryRun: false,
+      t3Workflow: true,
+      noTui: false,
+      choiceFlag: false,
+      form,
+      ...setupTui === undefined ? {} : { load: setupTui },
+      notify: emit,
+      apply: () => plan(false),
+      combined: {
+        codexHome: stringFlag(args, "codex-home") ?? defaultCodexHome(env, cwd),
+        onlyCodex: true,
+        run: (_target, _choices, _capabilities, preview, _skipShared, _replacePi, check) => plan(preview, check)
+      }
+    });
+    if (interactive.kind === "done")
+      return printed(interactive.report);
+    if (interactive.kind === "applied")
+      return yield* saveSetupResult(interactive.report, false, env);
+    return yield* direct();
+  }).pipe(provide3(shellLive(env)))
+};
+var CAPABILITY_NAMES = CAPABILITIES.map((capability) => capability.name).join(", ");
+var switchFlag = fn2("switchFlag")(function* (args, name, usage) {
+  const value = stringFlag(args, name);
+  if (value === undefined)
+    return;
+  return (yield* choiceFlag(SwitchFlag, name, value, usage)) === "on";
+});
+var capabilitySwitches = fn2("capabilitySwitches")(function* (args, usage) {
+  const entries = yield* forEach2(CAPABILITIES, (capability) => switchFlag(args, capability.name, usage).pipe(map4((value) => value === undefined ? [] : [[capability.feature, value]])));
+  const choices = Object.fromEntries(entries.flat());
+  return choices;
+});
+var formOf = fn2("formOf")(function* (args, env, usage) {
+  const flag = stringFlag(args, "form");
+  return chooseForm(env, flag === undefined ? undefined : yield* choiceFlag(FormFlag, "form", flag, usage));
+});
+var DOCTOR_USAGE = "doctor [--scope user|project|local] [--form headless|normal] [--fix]";
+var setupCommand = (target, usage = SETUP_USAGE) => {
+  return {
+    path: target === undefined ? ["setup"] : ["setup", target],
+    usage,
+    summary: target === "claude" ? "Configure the existing Claude plugin, preserving your settings" : "Configure HolyAgent for T3 Code, skipping every step already done",
+    output: "report lines: `+` added, `=` already in place, `-` skipped (with --undo: removed), `~` kept or needs you, `!` failed; exit 1 when any step failed",
+    notes: [
+      "Pi setup uses user scope by default and checks that T3 Code was opened at least once. It does not change Claude Code settings unless you also select Claude Code in bare interactive setup",
+      "installs or reuses the required ctx7 CLI and checks public documentation without signing in. Setup no longer installs external Context7 skills or rules; existing files are left in place",
+      "when Pi is in use (HOLYAGENT_HOST=pi, or pi on PATH; not in a cloud session), makes Pi's packages match the HolyAgent config: `pi install npm:<name>@<pin>` for each package the config enables that Pi's settings do not list at that pin, and `pi remove npm:<name>` for each feature package the settings list but the config turns off; scope user works on Pi's global settings, project and local on the project's .pi/settings.json with -l; nothing runs while pi.enable is off; re-run setup after changing pi.features or pi.web in the config",
+      "internal Claude entry only: merges these keys into the settings file of --scope without changing any value already set: attribution, includeGitInstructions, subagentPromptCacheTtl, modelSettings.claude-opus-5-5 (effortLevel high and autoCompactWindow 450000 for the root), extraKnownMarketplaces, enabledPlugins and permissions.deny for WebSearch and WebFetch",
+      "internal Claude entry only: --scope picks the file like Claude Code's scopes: user is CLAUDE_CONFIG_DIR/settings.json, else ~/.claude/settings.json; project is .claude/settings.json and local is .claude/settings.local.json, both in the git top-level of the current directory when that is the current directory or above it and holds a .git entry, else in the current directory (a `~` line says so, outside a repository too); project and local refuse a symlinked settings file or .claude folder with a `!` line; ctx7 is installed for the user whatever the scope",
+      "internal Claude entry only: without --scope the scope is user, for the Claude Code settings and the Pi packages alike, unless your own uncommitted .claude/settings.local.json sets holyagent@holyagent to true under enabledPlugins, in a git work tree where git does not track that file, which makes both local (a tracked file, or a folder that is not a trusted git work tree, keeps user and a `~ scope:` line names the file and says --scope local targets it); an explicit false there stops the search and keeps user; a committed .claude/settings.json that enables the plugin never changes the scope, and a `~ scope:` line names the file and says --scope project targets it; the output starts with a `~ scope:` line naming the scope and, when inferred, the file; a symlinked local or project file is not read (a `~ scope:` line says so for local); a local file that is not a JSON object fails with a `!` line naming it and nothing runs",
+      "internal Claude settings: setup records their keys, per settings file, in holyagent/setup-records.json under CLAUDE_CONFIG_DIR (else ~/.claude), outside the project",
+      "--undo removes from the --scope file only what that record says setup added, and only while the value still equals what setup wrote: a changed value, and a key with no record (set before setup or by an earlier version), is kept and reported with `~`, so remove it by hand; permissions.deny loses only the entries setup added, and parent objects left empty are dropped; removed keys print `-` lines (`= nothing to remove` when absent); the file's record is cleared; ctx7 and the Pi packages stay installed; honors --dry-run",
+      "a failed step is reported and the rest still run; in the internal Claude entry in a claude.ai cloud session (CLAUDE_CODE_REMOTE=true) ctx7 is skipped and readiness remains unverified while settings are merged",
+      `capabilities: ${CAPABILITY_NAMES}; each is one switch of pi.features with the packages, tool settings and doctor check that follow from it (docs/pi/configuration.md); \`--<capability> on|off\` turns one on or off by writing pi.features.<key> to the HolyAgent config of the scope (the user's config.json for user, the project's .holyagent/config.json for project and local), only for a value that differs from what the config decides, and the Pi step then installs or removes its packages in the same run; a capability flag applies directly, without the screen, and is refused with --undo`,
+      "--form headless|normal picks the form every capability is applied in; without it setup detects the machine (CI set, a claude.ai cloud session, or no DISPLAY or WAYLAND_DISPLAY on Linux means headless, else normal) and prints a `~ form:` line; the headless form does not offer the desktop capability; the normal form uses the official Cua Driver on PATH and does not install a Pi desktop package",
+      "the T3 Code part of setup (the Pi provider, device access, new threads in worktrees and the keys it always applies) has two choices, new threads in worktrees and agent device access; the Pi provider is always on while pi.enable is true; public local setup offers simulator preparation even when prerequisites are missing, without selecting it for you",
+      "in a terminal, when Pi is in use and the config loads with pi.enable on (or the T3 part has work: scope user, T3 Code installed), setup shows an interactive screen with a row for each capability and, with T3 work, the two T3 choices, a review of what will change and the keys it always applies, and applies on confirm; up/down or j/k move, Enter changes the focused option, Review choices opens the plan, and Esc or Ctrl-C cancels without writing; the installed public CLI loads the renderer from its own package",
+      "in graphical Pi setup, open browser-use to enable or disable it and mark compatible detected browsers. If nothing was saved, only a compatible detected system default is selected. Apply saves the selection. Setup runs the pinned Browse CLI with the HolyAgent package runner after review and closing the screen. Pairing requires entering the one-time code in the selected browser profile. Dry-run and non-interactive setup do not run Browse",
+      "--worktrees on|off and --device-access on|off make a choice without the screen and apply directly, leaving the other choice on, and so does a capability flag; --no-tui keeps the screen out and does not authorize simulator downloads on its own; the line-based setup runs too, with one `~ t3 tui:` line saying why, when stdin or stdout is not a terminal, CI is set, TERM is dumb, or a flag above was given; if the selected public renderer fails, setup stops without applying defaults"
+    ],
+    flags: {
+      scope: "string",
+      undo: "boolean",
+      "dry-run": "boolean",
+      "subagent-cache-ttl": "string",
+      "skip-ctx7": "boolean",
+      worktrees: "string",
+      "device-access": "string",
+      "no-tui": "boolean",
+      form: "string",
+      ...CAPABILITY_FLAGS
+    },
+    stateless: true,
+    positionals: 0,
+    run: ({
+      args,
+      env,
+      cwd,
+      emit,
+      terminal,
+      setupTui,
+      t3Workflow,
+      installedPackageRoot,
+      surface
+    }) => gen2(function* () {
+      const resolved = yield* resolveScope(stringFlag(args, "scope"), usage, cwd, target === "pi" || target === undefined && t3Workflow).pipe(catchTag2("SetupFailure", (error) => succeed6(error)));
+      if (resolved instanceof SetupFailure) {
+        return printed({ lines: [`! scope: ${resolved.message}`], ok: false });
+      }
+      const subagentCacheTtl = yield* choiceFlag(CacheTtlFlag, "subagent-cache-ttl", stringFlag(args, "subagent-cache-ttl") ?? "1h", usage);
+      const flagged = {
+        worktrees: yield* switchFlag(args, "worktrees", usage),
+        deviceAccess: yield* switchFlag(args, "device-access", usage)
+      };
+      const capabilities = yield* capabilitySwitches(args, usage);
+      const form = yield* formOf(args, env, usage);
+      const skipBrowse = booleanFlag(args, "no-open-browse");
+      const browseBrowser = stringFlag(args, "browse-browser");
+      if (skipBrowse && !booleanFlag(args, "no-tui"))
+        return yield* new Usage({
+          message: "--no-open-browse requires --no-tui",
+          hint: `Usage: holyagent ${usage}`
+        });
+      if (skipBrowse && (booleanFlag(args, "open-browse") || browseBrowser !== undefined))
+        return yield* new Usage({
+          message: "--no-open-browse cannot be combined with --open-browse or --browse-browser",
+          hint: `Usage: holyagent ${usage}`
+        });
+      const openBrowse = !skipBrowse && surface === "public" && target === "pi" && booleanFlag(args, "no-tui") && capabilities.browserUse === true;
+      if ((booleanFlag(args, "open-browse") || browseBrowser !== undefined) && !openBrowse)
+        return yield* new Usage({
+          message: "--browse-browser and --open-browse require --no-tui and --browser-use on",
+          hint: `Usage: holyagent ${usage}`
+        });
+      if (openBrowse && stringFlag(args, "browser-executable") !== undefined)
+        return yield* new Usage({
+          message: "Terminal Browse selects a detected browser by id, not --browser-executable",
+          hint: `Usage: holyagent ${usage}`
+        });
+      const browseUnavailable = openBrowse ? terminalBrowseUnavailable(env, {
+        terminal,
+        form,
+        dryRun: booleanFlag(args, "dry-run"),
+        nonInteractive: booleanFlag(args, "non-interactive")
+      }) : undefined;
+      if (booleanFlag(args, "undo") && (Object.keys(capabilities).length > 0 || stringFlag(args, "form") !== undefined))
+        return yield* new Usage({
+          message: "--undo takes no capability flag and no --form",
+          hint: `Usage: holyagent ${usage}`
+        });
+      const configuredPiProfile = () => resolveT3PiProfile(env, t3SettingsFile(env));
+      let reviewedPiProfile;
+      let piReviewGeneration = 0;
+      const apply = (choices, chosen, notes = [], selected) => gen2(function* () {
+        const selectedTarget = selected?.target ?? target;
+        const capture = selected?.reviewPiProfile === "capture";
+        const generation = capture ? ++piReviewGeneration : piReviewGeneration;
+        if (capture)
+          reviewedPiProfile = undefined;
+        const expectedT3PiProfile = capture ? (yield* configuredPiProfile())?.directory ?? "" : selected?.reviewPiProfile === "compare" ? reviewedPiProfile : undefined;
+        if (selected?.reviewPiProfile === "compare" && expectedT3PiProfile === undefined)
+          return { ok: false, lines: ["! Review the current T3 Pi profile before applying."] };
+        const prepareDevices = surface === "public" && (selectedTarget === "pi" || selectedTarget === undefined && t3Workflow) && resolved.scope === "user" && choices.deviceAccess !== false && !booleanFlag(args, "undo");
+        const devicePreparation = !prepareDevices ? undefined : (selected?.dryRun ?? booleanFlag(args, "dry-run")) || booleanFlag(args, "non-interactive") || form.form !== "normal" || localGraphicalHostUnavailable(env) !== undefined ? "preview" : choices.deviceAccess === true && (selected !== undefined || flagged.deviceAccess === true) ? "apply" : "inspect";
+        const searchPreparation = resolved.scope === "user" && form.form === "normal" && !booleanFlag(args, "undo") && allowSearchToolPreparation(env, surface, terminal, selectedTarget === "claude", booleanFlag(args, "non-interactive"));
+        const report = yield* setup2(coreContext(cwd, env), {
+          scope: resolved.scope,
+          ...selectedTarget === undefined ? { t3Workflow } : { target: selectedTarget },
+          ...selectedTarget === "claude" || installedPackageRoot === undefined ? {} : { installedPackageRoot },
+          ...selectedTarget !== "claude" && selected?.replacePiRegistration === true ? { replacePiRegistration: true } : {},
+          ...expectedT3PiProfile === undefined ? {} : { expectedT3PiProfile },
+          undo: booleanFlag(args, "undo"),
+          subagentCacheTtl,
+          dryRun: selected?.dryRun ?? booleanFlag(args, "dry-run"),
+          skipCtx7: selected?.skipSharedPrerequisites === true || booleanFlag(args, "skip-ctx7"),
+          verifyAnonymousCtx7: selected?.skipSharedPrerequisites !== true,
+          ...searchPreparation ? { searchPreparation } : {},
+          ...choices.worktrees === undefined ? {} : { worktrees: choices.worktrees },
+          ...devicePreparation !== undefined ? { deviceAccess: true, devicePreparation } : choices.deviceAccess === undefined ? {} : { deviceAccess: choices.deviceAccess },
+          ...openBrowse && browseUnavailable === undefined && selected === undefined ? { desktopBrowseHandoff: true } : {},
+          capabilities: selectedTarget === "claude" ? {} : chosen,
+          ...selectedTarget === "claude" || choices.piProviders === undefined ? {} : { piProviders: choices.piProviders },
+          form
+        });
+        if (capture && generation === piReviewGeneration && report.ok)
+          reviewedPiProfile = expectedT3PiProfile;
+        return {
+          ...report,
+          lines: [
+            hint(`scope: ${describeScope(resolved)}`),
+            ...scopeNotices(resolved).map((notice) => hint(`scope: ${notice}`)),
+            ...notes,
+            ...report.lines
+          ]
+        };
+      }).pipe(provide3(shellLive(env)), catch_2((error) => succeed6({ lines: [`! setup: ${error.message}`], ok: false })));
+      if (target === "claude")
+        return printed(yield* apply(flagged, capabilities));
+      const reviewedCodex = reviewedCodexPlan(args, env, cwd, installedPackageRoot);
+      const browserExecutable = stringFlag(args, "browser-executable");
+      const interactive = yield* runInteractive({
+        env,
+        cwd,
+        scope: resolved.scope,
+        undo: booleanFlag(args, "undo"),
+        dryRun: booleanFlag(args, "dry-run"),
+        terminal,
+        t3Workflow: t3Workflow || target === "pi",
+        ...surface === "public" && (target === "pi" || target === undefined) ? { prepareDevices: true } : {},
+        noTui: booleanFlag(args, "no-tui") || booleanFlag(args, "non-interactive"),
+        choiceFlag: flagged.worktrees !== undefined || flagged.deviceAccess !== undefined || Object.keys(capabilities).length > 0,
+        form,
+        ...surface === "public" ? {
+          browse: {
+            packageRoot: installedPackageRoot,
+            ...browserExecutable === undefined ? {} : { executable: browserExecutable }
+          }
+        } : {},
+        ...setupTui === undefined ? {} : { load: setupTui },
+        notify: emit,
+        apply: (choices, chosen, replacePiRegistration) => target === "pi" ? apply(choices, chosen, [], {
+          target: "pi",
+          dryRun: booleanFlag(args, "dry-run"),
+          skipSharedPrerequisites: false,
+          replacePiRegistration,
+          reviewPiProfile: "compare"
+        }) : apply(choices, chosen),
+        ...surface === "public" && target === "pi" ? {
+          previewPi: (choices, chosen, checkReviewedPlan) => apply(choices, chosen, [], {
+            target: "pi",
+            dryRun: true,
+            skipSharedPrerequisites: false,
+            replacePiRegistration: true,
+            reviewPiProfile: checkReviewedPlan === true ? "compare" : "capture"
+          })
+        } : {},
+        ...surface === "public" && target === undefined ? {
+          combined: {
+            codexHome: stringFlag(args, "codex-home") ?? defaultCodexHome(env, cwd),
+            run: (harness, choices, chosen, dryRun, skipSharedPrerequisites, replacePiRegistration, checkReviewedPlan) => harness === "codex" ? reviewedCodex(dryRun, checkReviewedPlan, skipSharedPrerequisites).pipe(map4((report) => ({
+              ...report,
+              lines: [hint("Setup harness: Codex"), ...report.lines]
+            }))) : apply(choices, chosen, [hint(`Setup harness: ${harness === "pi" ? "Pi" : "Claude Code"}`)], {
+              target: harness,
+              dryRun,
+              skipSharedPrerequisites,
+              replacePiRegistration,
+              ...harness === "pi" ? {
+                reviewPiProfile: dryRun && !checkReviewedPlan ? "capture" : "compare"
+              } : {}
+            })
+          }
+        } : {}
+      });
+      if (interactive.kind === "done")
+        return printed(interactive.report);
+      if (interactive.kind === "applied")
+        return surface === "public" ? yield* saveSetupResult(interactive.report, booleanFlag(args, "dry-run"), env) : printed(interactive.report);
+      if (surface === "public" && target === undefined && (stringFlag(args, "codex-home") !== undefined || stringFlag(args, "root-only-catalog") !== undefined))
+        return printed({
+          ok: false,
+          lines: [
+            "! Choose Codex in a terminal, or use holyagent setup codex for unattended provisioning."
+          ]
+        });
+      if (surface === "public" && !booleanFlag(args, "undo") && (target === "pi" || target === undefined && t3Workflow) && (yield* piInUse(env, { cwd, t3Settings: t3SettingsFile(env) }))) {
+        const config = yield* loadPiConfigSource(env, cwd, resolved.scope).pipe(orElseSucceed2(() => {
+          return;
+        }));
+        const pi = config?.written.pi;
+        if (config?.config.pi.enable === true && pi?.provider === undefined && pi?.providers === undefined && !Object.values(pi?.routes ?? {}).some((route) => route.provider !== undefined)) {
+          const selectedProfile = yield* configuredPiProfile().pipe(catchTag2("SetupFailure", (error) => succeed6(error)));
+          if (selectedProfile instanceof SetupFailure)
+            return printed({ ok: false, lines: [`! Pi profile: ${selectedProfile.message}`] });
+          const piEnv = withT3PiProfile(env, selectedProfile);
+          const checked = yield* result2(verifyPiAgentDirectory(piEnv, cwd));
+          if (checked._tag === "Failure")
+            return printed({ ok: false, lines: [`! Pi profile: ${checked.failure.message}`] });
+          const previous = yield* forEach2(piPresenceFiles(piEnv, cwd, resolved.scope), piSettingsSources).pipe(map4((sources) => sources.flat().some(isHolyagentSource)), catchTag2("SetupFailure", (error) => succeed6(error)));
+          if (previous instanceof SetupFailure || !previous)
+            return printed({
+              ok: false,
+              lines: [
+                ...interactive.notes,
+                previous instanceof SetupFailure ? `! pi packages: ${previous.message}` : "! Pi model providers: No providers are configured. Run interactive holyagent setup pi to enable one or set pi.providers in the HolyAgent config before unattended setup."
+              ]
+            });
+        }
+      }
+      const report = yield* apply(flagged, capabilities, [
+        ...interactive.notes,
+        ...browseUnavailable === undefined ? [] : [hint(`OpenCode Browse: ${browseUnavailable}`)]
+      ]);
+      if (!report.ok || !openBrowse || browseUnavailable !== undefined)
+        return printed(report);
+      const handoff = yield* gen2(function* () {
+        const config = yield* loadPiConfig(env, cwd, resolved.scope);
+        if (!(yield* piInUse(env, { cwd, t3Settings: t3SettingsFile(env) })) || !config.pi.enable || !config.pi.features.mcp || !config.pi.features.browserUse)
+          return yield* new SetupFailure({
+            message: "enable Pi, MCP and Browser Use before running the desktop handoff"
+          });
+        const plan = yield* planTerminalBrowse(env, cwd, browseBrowser);
+        return yield* runTerminalBrowse(env, cwd, installedPackageRoot, browseBrowser, plan, (line) => emit(`${line.trimEnd()}
+`), undefined, { reopenPaired: booleanFlag(args, "open-browse") });
+      }).pipe(catchTag2("SetupFailure", ({ message }) => succeed6({ ok: true, lines: [hint(`OpenCode Browse pending: ${message}`)] })), provide3(Shell.live(env)));
+      return printed({ ok: handoff.ok, lines: [...report.lines, ...handoff.lines] });
+    }).pipe(provide3(shellLive(env)))
+  };
+};
+var SETUP_COMMANDS = [
+  setupCommand(),
+  {
+    path: ["doctor"],
+    usage: DOCTOR_USAGE,
+    summary: "Check T3 Code readiness, Bun, the Pi backend and feature packages; exit 1 when a check fails",
+    output: "one line per check, `ok   <name>: \u2026` or `FAIL <name>: \u2026`; exit 1 when any check failed",
+    notes: [
+      "public T3 Code doctor uses user scope by default and does not check Claude Code settings; open T3 Code once and use the Pi provider",
+      "internal Claude entry only: --scope picks the settings file to check, as for setup; without it the scope is user unless your own uncommitted .claude/settings.local.json enables the plugin in a git work tree where git does not track it (then local), the output starts with an `ok   scope:` line naming the scope and, when inferred, the file, with the same `~ scope:` lines as setup; --fix then merges into that file",
+      "the Pi checks run when HOLYAGENT_HOST=pi or pi is on PATH and pi.enable is on; in the public workflow missing Pi fails, while the internal entry prints a `~ pi: not in use` hint; a missing Pi package line names its `pi install` command, and `holyagent setup` installs them",
+      "the Pi checks include `ok   pi form:` (headless or normal, detected from the machine as setup does, or named by --form) and one `pi capability <name>` line for each capability the config turns on: `ok` with its form and what applies, `FAIL` naming an unmet system need or a package not listed at its pin, or a `~` line when the form does not offer it (computer-use on a headless machine), which fails nothing; the provider and web kit packages are the `pi base packages` line",
+      "--fix runs the setup steps behind a failing check, prints their lines, then checks again; it never installs Bun, Pi, Node or Pi packages. The passive ctx7 check only shows CLI availability. A repair also checks anonymous documentation"
+    ],
+    flags: { scope: "string", fix: "boolean", form: "string" },
+    stateless: true,
+    positionals: 0,
+    run: ({ args, env, cwd, t3Workflow }) => gen2(function* () {
+      const resolved = yield* resolveScope(stringFlag(args, "scope"), DOCTOR_USAGE, cwd, t3Workflow).pipe(catchTag2("SetupFailure", (error) => succeed6(error)));
+      if (resolved instanceof SetupFailure) {
+        return printed({ lines: [fail9("scope", resolved.message)], ok: false });
+      }
+      const form = yield* formOf(args, env, DOCTOR_USAGE);
+      const report = yield* doctor2(coreContext(cwd, env), {
+        fix: booleanFlag(args, "fix"),
+        t3Workflow,
+        scope: resolved.scope,
+        form
+      });
+      return printed({
+        ...report,
+        lines: [
+          pass("scope", describeScope(resolved)),
+          ...scopeNotices(resolved).map((notice) => hint(`scope: ${notice}`)),
+          ...report.lines
+        ]
+      });
+    }).pipe(provide3(shellLive(env)))
+  }
+];
+var publicPiSetup = (target) => {
+  const command = setupCommand(target, target === undefined ? "setup [pi|claude|codex] [options]" : PI_USAGE.replace(/^setup\b/, "setup pi"));
+  const { "subagent-cache-ttl": _claudeOnly, ...flags } = command.flags;
+  return {
+    ...command,
+    summary: target === undefined ? "Configure HolyAgent (alias: install)" : command.summary,
+    flags: {
+      ...flags,
+      "non-interactive": "boolean",
+      "browser-executable": "string",
+      ...target === "pi" ? { "open-browse": "boolean", "no-open-browse": "boolean", "browse-browser": "string" } : {},
+      ...target === undefined ? { "codex-home": "string", "root-only-catalog": "string" } : {}
+    },
+    notes: [
+      ...target === undefined ? [
+        "In a terminal, bare setup opens one review for selected Pi, Claude Code, and native Codex harnesses. Unattended bare setup still targets Pi. See holyagent setup codex --help for the dedicated native startup profile."
+      ] : [],
+      ...command.notes?.filter((note) => !/internal Claude|claude\.ai cloud/.test(note)) ?? [],
+      "In graphical Pi setup, --browser-executable <absolute-path> adds a portable browser candidate without launching it. Only confirmed Browse-compatible profiles can be selected for automatic pairing.",
+      "--no-tui and --non-interactive use line-based setup. Neither reads stdin for answers. --non-interactive never opens a browser. Interactive setup remains the default in a terminal.",
+      ...target === "pi" ? [
+        "In a local graphical terminal, --no-tui --browser-use on opens Browse after Pi setup. Use --browse-browser <id> to choose. Without a saved choice, only a verified system default is considered. Setup waits briefly for you to install the extension, then starts pairing. Use --no-open-browse to skip this handoff and keep Browser Use enabled.",
+        "The older --open-browse flag is optional. It can reopen the extension Options without replacing an existing pairing.",
+        "Select T3 Device Simulator in local setup, or use --no-tui --device-access on, to authorize preparation. Installed official Android tools can add missing packages without stdin. Existing SDKs, AVDs and hardware acceleration are verified separately; missing licenses or system changes are left to you. No installer runs without opt-in, in preview, or in strict unattended mode."
+      ] : []
+    ]
+  };
+};
+var PUBLIC_SETUP_COMMANDS = [
+  codexCommand,
+  publicPiSetup("pi"),
+  {
+    ...setupCommand("claude", CLAUDE_USAGE),
+    summary: "Configure an existing Claude Code plugin installation",
+    flags: {
+      scope: "string",
+      undo: "boolean",
+      "dry-run": "boolean",
+      "subagent-cache-ttl": "string",
+      "skip-ctx7": "boolean",
+      "no-tui": "boolean",
+      "non-interactive": "boolean"
+    },
+    notes: [
+      "Install the Claude Code plugin separately. Setup adds missing settings and keeps existing values.",
+      "--scope defaults to local when untracked local settings enable the plugin, and user otherwise. --subagent-cache-ttl defaults to 1h. Standard setup reuses or installs ctx7 and checks anonymous documentation. --skip-ctx7 and the claude.ai cloud route leave that check unverified.",
+      "--undo removes only values recorded by setup that are still unchanged. --dry-run previews without writing. Both are off by default.",
+      "Claude Code setup runs without a TUI or stdin prompts. --non-interactive and --no-tui are accepted for scripts.",
+      "Manage native browser access with Claude Code's /chrome and macOS computer-use with /mcp. Setup never selects a browser, grants OS permissions, or registers OpenCode Browse for Claude Code."
+    ]
+  },
+  publicPiSetup()
+];
+
 var PackageIdentity = Struct({ name: Literal2("holyagent"), version: String5 });
 var cliVersion = (manifest) => manifest === undefined ? succeed6(version) : tryPromise2(() => Bun.file(manifest).json()).pipe(flatMap2(decodeUnknownEffect2(PackageIdentity)), map4(({ version: version2 }) => Bun.semver.satisfies(version2, version2) ? version2 : version), orElseSucceed2(() => version));
 
-var USAGE = "setup codex cloud --output <path.zip> [--dry-run]";
+var USAGE = "setup codex cloud [--instructions | --apply | --output <path.zip>] [--dry-run]";
+var guide = "https://github.com/davidbasilefilho/holyagent/blob/dev/docs/install/codex-cloud.md";
 
 class CodexCloudExportFailure extends TaggedError2("CodexCloudExportFailure") {
 }
-var CODEX_CLOUD_EXPORT = {
+
+class CodexCloudProfileFailure extends TaggedError2("CodexCloudProfileFailure") {
+}
+var CODEX_CLOUD_SETUP = {
   path: ["setup", "codex", "cloud"],
   usage: USAGE,
-  summary: "Export a HolyAgent skills ZIP for managed Codex Cloud",
-  output: "One TOON document with export status, path, version, Cloud activation and next steps.",
+  summary: "Prepare a Codex Cloud environment or configure its selected native profile",
+  output: "One TOON document. Profile setup never reports managed runtime activation.",
   notes: [
+    "With no flags or --instructions, show the environment preparation steps without writing files.",
+    "--apply runs non-interactive native Codex setup against the absolute CODEX_HOME selected by the environment. It does not install Codex, run the bootstrap again or launch an agent session.",
     "--output is a new local ZIP path. Relative paths use the selected project directory. The parent directory must exist. Existing paths are kept.",
-    "--dry-run plans the export without writing files. Neither mode connects to a workspace or changes a Codex profile."
+    "--dry-run with --apply or --output previews without writing files."
   ],
-  flags: { output: "string", "dry-run": "boolean" },
+  flags: { instructions: "boolean", apply: "boolean", output: "string", "dry-run": "boolean" },
   stateless: true,
   positionals: 0,
-  run: ({ args, env, cwd, packageManifest }) => gen2(function* () {
-    const output = yield* requiredFlag(args, "output", USAGE);
+  run: ({ args, env, cwd, packageManifest, installedPackageRoot }) => gen2(function* () {
+    const instructions = booleanFlag(args, "instructions");
+    const apply = booleanFlag(args, "apply");
+    const output = stringFlag(args, "output");
+    const dryRun = booleanFlag(args, "dry-run");
+    if (instructions && (apply || output !== undefined) || apply && output !== undefined || dryRun && !apply && output === undefined)
+      return yield* new Usage({
+        message: "Choose one Cloud mode. --dry-run requires --apply or --output.",
+        hint: `Usage: holyagent-cli ${USAGE}`
+      });
     const version = yield* cliVersion(packageManifest);
-    return yield* exportCodexCloud(env, cwd, output, booleanFlag(args, "dry-run"), version).pipe(mapError2(({ message }) => new CodexCloudExportFailure({ message })));
+    if (output !== undefined)
+      return yield* exportCodexCloud(env, cwd, output, dryRun, version).pipe(mapError2(({ message }) => new CodexCloudExportFailure({ message })));
+    if (!apply)
+      return {
+        status: "instructions",
+        version,
+        guide,
+        cloudActivation: "unverified",
+        steps: [
+          "Use the Install script in the existing personal Cloud environment. Keep the Start skill and other settings.",
+          "Install holyagent from the public npm registry with the selected channel, using Bun first and npm as a fallback.",
+          "When the environment supplies a CODEX_HOME used by managed startup, run holyagent-cli setup codex cloud --apply (or add --dry-run to preview).",
+          "Check the setup log, save and publish the snapshot. Verify the native profile and skills in a new managed task."
+        ]
+      };
+    const home = nativeEnvValue(env, "CODEX_HOME");
+    if (!home || !isAbsolute16(home))
+      return yield* new Usage({
+        message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
+        hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
+      });
+    const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, true, true);
+    if (!report.ok)
+      return yield* new CodexCloudProfileFailure({
+        message: report.lines.filter((line) => line.startsWith("! ")).join(`
+`)
+      });
+    return {
+      status: dryRun ? "preview" : "profile-configured",
+      version,
+      codexHome: home,
+      cloudActivation: "unverified",
+      steps: [
+        ...report.lines,
+        "~ Verify anonymous ctx7 in the global bootstrap and in the new task."
+      ]
+    };
   })
 };
 
@@ -22685,7 +27627,7 @@ var loadConfig2 = (env, root) => gen2(function* () {
   return yield* executionConfig({ cwd: root, env, host, authorize: () => true }, root).pipe(mapError2((error) => new Usage({ message: error.message, hint: "Check HolyAgent execution settings." })));
 });
 var present3 = (record) => Object.fromEntries(Object.entries(record).filter(([, value]) => value !== undefined && !(Array.isArray(value) && value.length === 0)));
-var oneLine2 = (text) => text.replace(/\s+/g, " ").trim();
+var oneLine4 = (text) => text.replace(/\s+/g, " ").trim();
 var intentView = (intent, links) => present3({
   id: intent.id,
   revision: intent.revision,
@@ -22732,16 +27674,17 @@ var assignmentRow = (assignment) => ({
   rev: assignment.intentRevision,
   accepted: assignment.acceptance !== undefined,
   agent: assignment.specialist?.agentId ?? null,
-  objective: oneLine2(assignment.objective)
+  objective: oneLine4(assignment.objective)
 });
 var intentRow = (intent, inUse) => ({
   id: intent.id,
   state: intent.state,
   revision: intent.revision,
   inUse,
-  objective: oneLine2(intent.objective)
+  objective: oneLine4(intent.objective)
 });
 var byId = (rows) => rows.toSorted((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+
 var valueOf = (args, name) => args.values[name]?.[0];
 var requiredValue = (args, name, usage) => {
   const value = valueOf(args, name);
@@ -22750,7 +27693,7 @@ var requiredValue = (args, name, usage) => {
     hint: `Usage: holyagent ${usage}`
   })) : succeed6(value);
 };
-var coreContext = (call) => agentHostOf(call.env).pipe(map4((host) => ({
+var coreContext2 = (call) => agentHostOf(call.env).pipe(map4((host) => ({
   cwd: call.cwd,
   env: call.env,
   host,
@@ -22785,7 +27728,7 @@ var VCS_COMMANDS = [
           message: messages.length === 0 ? "Missing -m <headline>" : "Name the paths to commit after --",
           hint: `Usage: holyagent ${COMMIT_USAGE}`
         });
-      const done = yield* commit2(yield* coreContext(call), call.root, call, {
+      const done = yield* commit2(yield* coreContext2(call), call.root, call, {
         messages,
         paths: args.positionals
       });
@@ -22811,7 +27754,7 @@ var VCS_COMMANDS = [
     positionals: 0,
     run: (call) => gen2(function* () {
       const args = yield* arguments_(call, IDENTITY_USAGE, { name: { kind: "one" }, email: { kind: "one" } }, 0);
-      const author = yield* identity2(yield* coreContext(call), {
+      const author = yield* identity2(yield* coreContext2(call), {
         name: yield* requiredValue(args, "name", IDENTITY_USAGE),
         email: yield* requiredValue(args, "email", IDENTITY_USAGE)
       });
@@ -22847,7 +27790,7 @@ var VCS_COMMANDS = [
       const base = valueOf(args, "base");
       const title = valueOf(args, "title");
       const bodyFile = valueOf(args, "body-file");
-      return yield* pr(yield* coreContext(call), call.root, call, {
+      return yield* pr(yield* coreContext2(call), call.root, call, {
         ...base === undefined ? {} : { base },
         ...title === undefined ? {} : { title },
         ...bodyFile === undefined ? {} : { bodyFile },
@@ -22856,21 +27799,6 @@ var VCS_COMMANDS = [
     }).pipe(provide3(call.vcs))
   }
 ];
-var {$ } = globalThis.Bun;
-var shellLive = (env) => {
-  const bunBin = pathWithBunBin({ ...env }, { home: homeDirectory2(env), bunInstall: env.BUN_INSTALL });
-  return succeed5(Shell, Shell.of({
-    which: (command, options) => sync2(() => findCommand(env, command, options, Bun.which)),
-    run: (command, args, options) => options.stdin === "closed" ? flatMap2(Shell, (native) => native.run(command, args, options)).pipe(provide3(Shell.live(env))) : tryPromise2({
-      try: () => $`${command} ${args}`.cwd(options.cwd).env(shellRunEnvironment(env, options.env, bunBin, options.searchPath)).quiet().nothrow().then((result) => ({
-        exitCode: result.exitCode,
-        stdout: result.stdout.toString(),
-        stderr: result.stderr.toString()
-      })),
-      catch: (error) => String(error)
-    }).pipe(catch_2((message) => succeed6({ exitCode: 127, stdout: "", stderr: message })))
-  }));
-};
 var DETAIL_CHARS = 400;
 
 class ProviderNotReady extends TaggedError2("ProviderNotReady") {
@@ -23054,14 +27982,14 @@ var FIRST_PASS = {
 var ARGUMENTS_DEFAULT = /\$\{@:-([^}]*)\}/g;
 var firstPassPrompt = (roleTask) => FIRST_PASS[roleTask]?.body.replace(ARGUMENTS_DEFAULT, (_match, fallback) => fallback);
 var present4 = (record) => Object.fromEntries(Object.entries(record).filter(([, value]) => value !== undefined && !(Array.isArray(value) && value.length === 0)));
-var oneLine3 = (text) => text.replace(/\s+/g, " ").trim();
+var oneLine5 = (text) => text.replace(/\s+/g, " ").trim();
 var byId2 = (rows) => rows.toSorted((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 var assignmentRow2 = (row) => ({
   id: row.id,
   role: row.roleTask,
   rev: row.intentRevision,
   agent: row.specialist?.agentId ?? null,
-  objective: oneLine3(row.objective)
+  objective: oneLine5(row.objective)
 });
 var statusFrom = (snapshot) => {
   const open = byId2(snapshot.project.intents.filter((intent) => intent.state === "Open"));
@@ -23077,7 +28005,7 @@ var statusFrom = (snapshot) => {
     intents: open.map(({ id, revision, objective }) => ({
       id,
       revision,
-      objective: oneLine3(objective),
+      objective: oneLine5(objective),
       ...id === inUse ? {} : {
         running: waiting(id).filter(isRunning).length,
         unaccepted: waiting(id).filter(isUnaccepted).length
@@ -23151,35 +28079,6 @@ var cloudCheckoutNotice = (call) => inCloudSession(call.env) ? gen2(function* ()
   const moved = current === undefined ? "is on a detached HEAD" : "moved off the branch it started on";
   return `The primary checkout of this cloud session ${moved}, so the session panel shows its diff against the assigned branch as a stray change and offers a PR for it. Return it with \`git switch ${branch}\`, and do work and review checkouts in a git worktree.`;
 }).pipe(provide3(call.vcs)) : succeed6(undefined);
-
-class WithTrailer {
-  fields;
-  label;
-  text;
-  constructor(fields, label, text) {
-    this.fields = fields;
-    this.label = label;
-    this.text = text;
-  }
-}
-
-class Verbatim {
-  stdout;
-  stderr;
-  code;
-  constructor(stdout, stderr, code) {
-    this.stdout = stdout;
-    this.stderr = stderr;
-    this.code = code;
-  }
-}
-
-class Streamed {
-  code;
-  constructor(code) {
-    this.code = code;
-  }
-}
 
 var coreCommand = (name) => (call) => gen2(function* () {
   const needsHost = [
@@ -23579,194 +28478,6 @@ var ASSIGNMENT_COMMANDS = [
     run: coreCommand("assignment list")
   }
 ];
-import { mkdir as mkdir10, mkdtemp as mkdtemp5, rm as rm11 } from "fs/promises";
-import { tmpdir as tmpdir4 } from "os";
-import { join as join31 } from "path";
-class BrowserLaunchFailed extends TaggedError2("BrowserLaunchFailed") {
-  get message() {
-    return this.reason;
-  }
-}
-var READY_TIMEOUT_MS = 20000;
-var POLL_MS = 100;
-var STOP_GRACE_MS = 3000;
-var FOLDERS2 = { profile: "profile", config: "browser-use", harness: "harness" };
-var chromiumArguments = (profile, sandbox) => [
-  "--headless=new",
-  "--remote-debugging-port=0",
-  "--remote-debugging-address=127.0.0.1",
-  `--user-data-dir=${profile}`,
-  "--no-first-run",
-  "--no-default-browser-check",
-  "--disable-dev-shm-usage",
-  ...sandbox ? [] : ["--no-sandbox"],
-  "about:blank"
-];
-var SERVER_ENVIRONMENT_ALLOWLIST = [
-  "PATH",
-  "HOME",
-  "USER",
-  "LOGNAME",
-  "SHELL",
-  "TMPDIR",
-  "TMP",
-  "TEMP",
-  "LANG",
-  "TZ",
-  "TERM",
-  "HTTP_PROXY",
-  "HTTPS_PROXY",
-  "NO_PROXY",
-  "ALL_PROXY",
-  "SSL_CERT_FILE",
-  "SSL_CERT_DIR",
-  "REQUESTS_CA_BUNDLE",
-  "UV_CACHE_DIR",
-  "UV_NATIVE_TLS",
-  "UV_PYTHON_INSTALL_DIR",
-  "XDG_CACHE_HOME",
-  "XDG_DATA_HOME",
-  "SYSTEMROOT",
-  "SYSTEMDRIVE",
-  "WINDIR",
-  "COMSPEC",
-  "PATHEXT",
-  "USERPROFILE",
-  "APPDATA",
-  "LOCALAPPDATA",
-  "PROGRAMDATA",
-  "PROGRAMFILES"
-];
-var ALLOWED_NAMES = new Set(SERVER_ENVIRONMENT_ALLOWLIST);
-var reachesServer = (name) => {
-  const upper = name.toUpperCase();
-  return ALLOWED_NAMES.has(upper) || upper.startsWith("LC_");
-};
-var serverEnvironment = (inherited, port, folders) => ({
-  ...Object.fromEntries(Object.entries(definedEnv2(inherited)).filter(([name]) => reachesServer(name))),
-  BU_CDP_URL: `http://127.0.0.1:${port}`,
-  BU_NAME: `holyagent-${port}`,
-  ANONYMIZED_TELEMETRY: "0",
-  BROWSER_USE_CONFIG_DIR: folders.config,
-  BH_HOME: folders.harness,
-  BROWSER_HARNESS_HOME: folders.harness
-});
-var parseDevToolsActivePort = (text) => {
-  const [line, rest] = text.split(`
-`);
-  if (line === undefined || rest === undefined)
-    return;
-  const port = Number(line.trim());
-  return Number.isInteger(port) && port > 0 && port <= 65535 ? port : undefined;
-};
-var failed4 = (reason) => new BrowserLaunchFailed({ reason });
-var awaitDevTools = (host, chromium, profile, timeoutMs, pollMs) => {
-  const again = (poll) => sleep2(pollMs).pipe(andThen2(poll));
-  const poll = suspend2(() => host.devToolsPort(profile).pipe(flatMap2((port) => port === undefined ? again(poll) : host.answers(`http://127.0.0.1:${port}/json/version`).pipe(flatMap2((ok) => ok ? succeed6(port) : again(poll))))));
-  const answered = poll.pipe(timeoutOption2(timeoutMs), flatMap2((result) => isSome2(result) ? succeed6(result.value) : fail5(failed4(`the DevTools endpoint did not answer within ${timeoutMs} ms: Chromium never wrote DevToolsActivePort in the profile directory ${profile} or never answered on the port it reported (a Chromium wrapper that ignores --user-data-dir writes it elsewhere)`))));
-  const exitedFirst = chromium.exited.pipe(flatMap2((code) => fail5(failed4(`Chromium exited with code ${code} before its DevTools endpoint answered`))));
-  return raceFirst2(answered, exitedFirst);
-};
-var launch = (host, options) => scoped2(gen2(function* () {
-  const { chromium: executable } = options;
-  if (executable === undefined)
-    return yield* failed4(`no Chromium was found; ${options.chromiumFix}`);
-  const base = yield* acquireRelease2(host.temporaryDirectory("holyagent-browser-"), (path) => host.removeDirectory(path));
-  const folders = {
-    profile: join31(base, FOLDERS2.profile),
-    config: join31(base, FOLDERS2.config),
-    harness: join31(base, FOLDERS2.harness)
-  };
-  for (const folder of Object.values(folders))
-    yield* host.makeDirectory(folder);
-  const inherited = definedEnv2(options.env);
-  const chromium = yield* acquireRelease2(host.spawn({
-    command: executable,
-    args: chromiumArguments(folders.profile, !host.root),
-    env: inherited,
-    stdio: "ignore"
-  }), (running) => running.stop);
-  const port = yield* awaitDevTools(host, chromium, folders.profile, options.readyTimeoutMs ?? READY_TIMEOUT_MS, options.pollMs ?? POLL_MS);
-  const server = yield* acquireRelease2(host.spawn({
-    command: options.server.command,
-    args: options.server.args,
-    env: serverEnvironment(inherited, port, folders),
-    stdio: "inherit"
-  }), (running) => running.stop);
-  const browserLost = chromium.exited.pipe(flatMap2((code) => fail5(failed4(`Chromium exited with code ${code} while the server was running`))));
-  return yield* raceFirst2(server.exited, browserLost);
-}));
-var runBrowserServer = (host, options) => scoped2(gen2(function* () {
-  const received = yield* host.signals;
-  return yield* raceFirst2(launch(host, options), received);
-}));
-var SIGNALS = [
-  ["SIGINT", 130],
-  ["SIGTERM", 143],
-  ["SIGHUP", 129]
-];
-var reason = (cause) => cause instanceof Error ? cause.message : String(cause);
-var terminateGroup = (child) => try_2(() => {
-  if (Number.isInteger(child.pid) && child.pid > 1)
-    process.kill(-child.pid, "SIGTERM");
-}).pipe(ignore2);
-var stopGroup = (child, platform = process.platform) => gen2(function* () {
-  const exit = promise2(() => child.exited).pipe(timeoutOption2(STOP_GRACE_MS));
-  if (platform === "win32") {
-    if (child.exitCode === null)
-      yield* killGroup(child, platform);
-    yield* exit;
-    return;
-  }
-  yield* terminateGroup(child);
-  yield* exit;
-  yield* killGroup(child, platform);
-});
-var liveHost = {
-  spawn: (spec) => try_2({
-    try: () => {
-      const child = Bun.spawn({
-        cmd: [spec.command, ...spec.args],
-        env: { ...spec.env },
-        stdin: spec.stdio === "inherit" ? "inherit" : "ignore",
-        stdout: spec.stdio === "inherit" ? "inherit" : "ignore",
-        stderr: spec.stdio === "inherit" ? "inherit" : "ignore",
-        detached: true
-      });
-      return {
-        exited: promise2(() => child.exited),
-        stop: stopGroup(child)
-      };
-    },
-    catch: (cause) => failed4(`cannot start ${spec.command}: ${reason(cause)}`)
-  }),
-  devToolsPort: (profile) => tryPromise2(() => Bun.file(join31(profile, "DevToolsActivePort")).text()).pipe(map4(parseDevToolsActivePort), orElseSucceed2(() => {
-    return;
-  })),
-  answers: (url) => tryPromise2(() => fetch(url, { signal: AbortSignal.timeout(1000) })).pipe(map4((response) => response.ok), orElseSucceed2(() => false)),
-  temporaryDirectory: (prefix) => tryPromise2({
-    try: () => mkdtemp5(join31(tmpdir4(), prefix)),
-    catch: (cause) => failed4(`cannot create a temporary directory: ${reason(cause)}`)
-  }),
-  makeDirectory: (path) => tryPromise2({
-    try: () => mkdir10(path, { recursive: true }),
-    catch: (cause) => failed4(`cannot create ${path}: ${reason(cause)}`)
-  }).pipe(asVoid2),
-  removeDirectory: (path) => tryPromise2(() => rm11(path, { recursive: true, force: true, maxRetries: 5 })).pipe(ignore2),
-  signals: acquireRelease2(sync2(() => {
-    const received = makeUnsafe2();
-    const handlers = SIGNALS.map(([name, code]) => {
-      const handler = () => void doneUnsafe(received, succeed6(code));
-      process.on(name, handler);
-      return [name, handler];
-    });
-    return { received, handlers };
-  }), ({ handlers }) => sync2(() => {
-    for (const [name, handler] of handlers)
-      process.off(name, handler);
-  })).pipe(map4(({ received }) => _await(received))),
-  root: process.getuid?.() === 0
-};
 var BROWSER_SERVER_COMMANDS = [
   {
     path: [BROWSER_SERVER_COMMAND],
@@ -23788,8 +28499,8 @@ var BROWSER_SERVER_COMMANDS = [
   }
 ];
 
-import { stat as stat6 } from "fs/promises";
-var hasStateFolder = (directory) => io(directory, () => stat6(directory)).pipe(as2(true), catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6(false)));
+import { stat as stat8 } from "fs/promises";
+var hasStateFolder = (directory) => io(directory, () => stat8(directory)).pipe(as2(true), catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6(false)));
 
 var delegating_default = `## Delegating
 
@@ -23860,22 +28571,22 @@ var setupNotice2 = (env, cwd) => {
     return lacking.length === 0 ? undefined : `holyagent: setup is incomplete (missing ${lacking.join(", ")}). Offer the user to run /holyagent:setup, which installs and configures; do not run it unasked.`;
   }));
 };
-import { lstat as lstat11, mkdir as mkdir11, open as open7 } from "fs/promises";
-import { tmpdir as tmpdir5, userInfo } from "os";
-import { join as join32 } from "path";
+import { lstat as lstat13, mkdir as mkdir13, open as open8 } from "fs/promises";
+import { tmpdir as tmpdir6, userInfo as userInfo2 } from "os";
+import { join as join38 } from "path";
 var SAFE_SESSION = /^[\w.-]{1,80}$/;
 var isSessionId = (id) => id !== undefined && SAFE_SESSION.test(id) && !/^\.+$/.test(id);
-var markers = () => join32(tmpdir5(), `holyagent-sessions-${(process.getuid?.() ?? userInfo().username).toString().replace(/[^\w.-]/g, "_")}`);
-var markerOf = (sessionId) => join32(markers(), sessionId);
+var markers = () => join38(tmpdir6(), `holyagent-sessions-${(process.getuid?.() ?? userInfo2().username).toString().replace(/[^\w.-]/g, "_")}`);
+var markerOf = (sessionId) => join38(markers(), sessionId);
 var ensureMarkers = () => {
   const folder = markers();
   const uid = process.getuid?.();
-  return io(folder, () => mkdir11(folder, { recursive: true, mode: 448 })).pipe(andThen2(io(folder, () => lstat11(folder))), filterOrFail2((found) => found.isDirectory() && (uid === undefined || found.uid === uid && (found.mode & 18) === 0), () => new StateIo({
+  return io(folder, () => mkdir13(folder, { recursive: true, mode: 448 })).pipe(andThen2(io(folder, () => lstat13(folder))), filterOrFail2((found) => found.isDirectory() && (uid === undefined || found.uid === uid && (found.mode & 18) === 0), () => new StateIo({
     path: folder,
     cause: new Error("not a private directory owned by the current user")
   })));
 };
-var create4 = (sessionId) => ensureMarkers().pipe(andThen2(io(markerOf(sessionId), () => open7(markerOf(sessionId), "wx").then((file) => file.close()))), as2(true), catchIf2((error) => error.path === markerOf(sessionId) && hasCode(error.cause, "EEXIST"), () => succeed6(false)));
+var create4 = (sessionId) => ensureMarkers().pipe(andThen2(io(markerOf(sessionId), () => open8(markerOf(sessionId), "wx").then((file) => file.close()))), as2(true), catchIf2((error) => error.path === markerOf(sessionId) && hasCode(error.cause, "EEXIST"), () => succeed6(false)));
 var markRulesDelivered = (sessionId) => create4(sessionId).pipe(asVoid2);
 var claimRulesDelivery = create4;
 var SEPARATORS = new Set([";", "&", "|", `
@@ -24049,7 +28760,7 @@ var resolveIntent2 = (snapshot) => {
   return chosen === undefined ? fail5(new NoActiveIntent({
     open: openIntents(snapshot).map(({ id, objective }) => ({
       id,
-      objective: oneLine2(objective)
+      objective: oneLine4(objective)
     }))
   })) : succeed6(chosen);
 };
@@ -31718,4660 +36429,6 @@ var MIGRATE_COMMANDS = [
   }
 ];
 
-import { join as join38 } from "path";
-
-import { realpath as realpath9, stat as stat8 } from "fs/promises";
-import { release as release3 } from "os";
-import { isAbsolute as isAbsolute13, win32 as win3213 } from "path";
-
-import { constants as constants8 } from "fs";
-import { posix as posix9, win32 as win3210 } from "path";
-
-import { Buffer as Buffer2 } from "buffer";
-import { win32 as win329 } from "path";
-var protocolExecutables = fromJsonString2(Struct({ http: String5, https: String5 }));
-var probe = String.raw`
-$ErrorActionPreference = 'Stop'
-$ProgressPreference = 'SilentlyContinue'
-[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
-$env:PSModulePath = [IO.Path]::Combine($PSHOME, 'Modules')
-Microsoft.PowerShell.Utility\Add-Type -TypeDefinition @'
-using System.Runtime.InteropServices;
-using System.Text;
-
-public static class HolyAgentProtocolAssociation {
-    private const uint NotTruncate = 0x20;
-    private const uint NoFixups = 0x100;
-    private const uint IsProtocol = 0x1000;
-    private const uint Executable = 2;
-
-    [DllImport("shlwapi.dll", EntryPoint = "AssocQueryStringW", ExactSpelling = true,
-        CharSet = CharSet.Unicode)]
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    private static extern int Query(uint flags, uint value, string association, string verb,
-        [Out] StringBuilder output, ref uint size);
-
-    public static string ExecutableFor(string protocol) {
-        uint size = 4096;
-        var output = new StringBuilder((int)size);
-        return Query(IsProtocol | NoFixups | NotTruncate, Executable, protocol, null,
-            output, ref size) == 0 && output.Length != 0 ? output.ToString() : null;
-    }
-}
-'@
-@{
-    http = [HolyAgentProtocolAssociation]::ExecutableFor('http')
-    https = [HolyAgentProtocolAssociation]::ExecutableFor('https')
-} | Microsoft.PowerShell.Utility\ConvertTo-Json -Compress
-`;
-var encodedProbe = Buffer2.from(probe, "utf16le").toString("base64");
-var systemPath = /^[a-z]:[/\\][^<>:"|?*]+$/i;
-var localExe = /^(?:\\\\\?\\)?[a-z]:[/\\][^<>:"|?*]+\.exe$/i;
-var timeout2 = 20000;
-var maxOutput = 64 * 1024;
-var noControls = (value) => Array.from(value).every((character) => {
-  const code = character.charCodeAt(0);
-  return code >= 32 && code !== 127;
-});
-var variable = (env, name) => env[name] ?? Object.entries(env).find(([key]) => key.toLowerCase() === name.toLowerCase())?.[1];
-var windowsDefaultExecutables = fn2("windowsDefaultExecutables")(function* (env, _cwd) {
-  const system = firstNonEmpty2(variable(env, "SystemRoot"), variable(env, "WINDIR"));
-  if (system === undefined || !systemPath.test(system) || !noControls(system) || win329.normalize(system) !== system.replaceAll("/", "\\"))
-    return;
-  const root = win329.normalize(system);
-  const powershell = win329.join(root, "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
-  const shell = yield* Shell;
-  const result = yield* shell.run(powershell, ["-NoLogo", "-NoProfile", "-NonInteractive", "-EncodedCommand", encodedProbe], {
-    cwd: root,
-    stdin: "closed"
-  }).pipe(timeoutOption2(timeout2));
-  if (isNone2(result) || result.value.exitCode !== 0 || result.value.stdout.length > maxOutput)
-    return;
-  const parsed = yield* decodeUnknownEffect2(protocolExecutables)(result.value.stdout, {
-    onExcessProperty: "error"
-  }).pipe(option2);
-  if (isNone2(parsed))
-    return;
-  const { http, https } = parsed.value;
-  return localExe.test(http) && noControls(http) && localExe.test(https) && noControls(https) ? { http, https } : undefined;
-});
-
-var isChromiumBrowser = (browser) => browser.family === "chromium";
-var BROWSERS = [
-  {
-    id: "chrome",
-    name: "Google Chrome",
-    clients: ["Google Chrome", "Chrome"],
-    winExe: ["chrome.exe"],
-    winInstall: ["Google/Chrome/Application/chrome.exe"],
-    app: "Google Chrome",
-    commands: ["google-chrome", "google-chrome-stable"]
-  },
-  {
-    id: "chrome-beta",
-    name: "Google Chrome Beta",
-    clients: ["Google Chrome Beta", "Chrome Beta"],
-    winExe: ["chrome.exe"],
-    winInstall: ["Google/Chrome Beta/Application/chrome.exe"],
-    app: "Google Chrome Beta",
-    commands: ["google-chrome-beta"]
-  },
-  {
-    id: "chrome-canary",
-    name: "Google Chrome Canary",
-    clients: ["Google Chrome Canary", "Chrome Canary"],
-    winExe: ["chrome.exe"],
-    winInstall: ["Google/Chrome SxS/Application/chrome.exe"],
-    app: "Google Chrome Canary"
-  },
-  { id: "chrome-unstable", name: "Google Chrome Unstable", commands: ["google-chrome-unstable"] },
-  {
-    id: "chromium",
-    name: "Chromium",
-    clients: ["Chromium"],
-    winExe: ["chromium.exe", "chrome.exe"],
-    winInstall: ["Chromium/Application/chrome.exe"],
-    app: "Chromium",
-    commands: ["chromium", "chromium-browser"]
-  },
-  {
-    id: "edge",
-    name: "Microsoft Edge",
-    clients: ["Microsoft Edge", "MSEdge"],
-    winExe: ["msedge.exe"],
-    winInstall: ["Microsoft/Edge/Application/msedge.exe"],
-    app: "Microsoft Edge",
-    commands: ["microsoft-edge", "microsoft-edge-stable"]
-  },
-  {
-    id: "brave",
-    name: "Brave",
-    clients: ["Brave", "Brave Browser", "BraveSoftware.Brave-Browser"],
-    winExe: ["brave.exe"],
-    winInstall: ["BraveSoftware/Brave-Browser/Application/brave.exe"],
-    app: "Brave Browser",
-    commands: ["brave", "brave-browser"]
-  },
-  {
-    id: "opera",
-    name: "Opera",
-    clients: ["Opera", "OperaStable"],
-    winExe: ["opera.exe", "launcher.exe"],
-    winInstall: [
-      "Programs/Opera/opera.exe",
-      "Programs/Opera/launcher.exe",
-      "Opera/opera.exe",
-      "Opera/launcher.exe"
-    ],
-    app: "Opera",
-    commands: ["opera"]
-  },
-  {
-    id: "vivaldi",
-    name: "Vivaldi",
-    clients: ["Vivaldi"],
-    winExe: ["vivaldi.exe"],
-    winInstall: ["Vivaldi/Application/vivaldi.exe"],
-    app: "Vivaldi",
-    commands: ["vivaldi", "vivaldi-stable"]
-  },
-  {
-    id: "helium",
-    name: "Helium",
-    clients: ["Helium"],
-    winExe: ["helium.exe", "chrome.exe"],
-    winInstall: ["imput/Helium/Application/chrome.exe"],
-    app: "Helium",
-    commands: ["helium", "helium-browser"]
-  },
-  { id: "arc", name: "Arc", clients: ["Arc"], winExe: ["Arc.exe"], app: "Arc" },
-  {
-    id: "firefox",
-    name: "Firefox",
-    family: "gecko",
-    clients: ["Firefox", "FirefoxURL"],
-    winExe: ["firefox.exe"],
-    winInstall: ["Mozilla Firefox/firefox.exe", "Programs/Mozilla Firefox/firefox.exe"],
-    app: "Firefox",
-    macExe: "firefox",
-    commands: ["firefox", "firefox-esr"]
-  },
-  {
-    id: "librewolf",
-    name: "LibreWolf",
-    family: "gecko",
-    clients: ["LibreWolf"],
-    winExe: ["librewolf.exe"],
-    commands: ["librewolf"]
-  },
-  {
-    id: "waterfox",
-    name: "Waterfox",
-    family: "gecko",
-    clients: ["Waterfox"],
-    winExe: ["waterfox.exe"],
-    commands: ["waterfox"]
-  }
-];
-var envOf = (env, name, windows) => env[name] ?? (windows ? Object.entries(env).find(([key]) => key.toLowerCase() === name.toLowerCase())?.[1] : undefined);
-var localPath = (value, windows) => {
-  if (Array.from(value).some((char) => (char.codePointAt(0) ?? 0) < 32))
-    return;
-  if (windows)
-    return /^[a-z]:[/\\]/i.test(value) && !value.includes('"') ? win3210.normalize(value) : undefined;
-  return value.startsWith("/") ? posix9.normalize(value) : undefined;
-};
-var checkFile = (path, executable, windows) => gen2(function* () {
-  const fs = yield* fileSystem;
-  const metadata = yield* tryPromise2(() => fs.stat(path));
-  if (!metadata.isFile() || executable && metadata.size === 0)
-    return false;
-  if (executable && !windows)
-    yield* try_2(() => fs.accessSync(path, constants8.X_OK));
-  return true;
-}).pipe(orElseSucceed2(() => false));
-var oneFile = (paths, windows) => findFirst2([...new Set(paths)], (path) => checkFile(path, true, windows));
-var profileRoot = (browser, env, platform) => {
-  const windows = platform === "win32";
-  const home = envOf(env, windows ? "USERPROFILE" : "HOME", windows) ?? homeDirectory2(env);
-  if (browser.id === "firefox") {
-    if (windows)
-      return localPath(win3210.join(envOf(env, "APPDATA", true) ?? win3210.join(home, "AppData", "Roaming"), "Mozilla", "Firefox"), true);
-    return localPath(posix9.join(home, platform === "darwin" ? "Library/Application Support/Firefox" : ".mozilla/firefox"), false);
-  }
-  const profileEnv = windows ? {
-    ...env,
-    HOME: home,
-    LOCALAPPDATA: envOf(env, "LOCALAPPDATA", true),
-    APPDATA: envOf(env, "APPDATA", true)
-  } : env;
-  const directory = browserDirectories(profileEnv, platform).find(({ name }) => name === browser.name)?.directory;
-  return directory === undefined ? undefined : localPath(!windows && process.platform === "win32" ? directory.replaceAll("\\", "/") : directory, windows);
-};
-var compatibility = (browser, platform, profileDirectory) => browser.family === "gecko" ? "unsupported" : browser.id === "helium" && platform === "win32" || profileDirectory === undefined ? "unverified" : "supported";
-var evidence = (browser, source, platform, profileDirectory, executable) => ({
-  id: browser.id,
-  name: browser.name,
-  family: browser.family ?? "chromium",
-  source,
-  browseCompatibility: compatibility(browser, platform, profileDirectory),
-  ...profileDirectory === undefined ? {} : { profileDirectory },
-  ...executable === undefined ? {} : { executable }
-});
-var knownPaths = (browser, env, platform) => {
-  const home = homeDirectory2(env);
-  if (platform === "win32") {
-    const user = envOf(env, "USERPROFILE", true) ?? home;
-    const programRoots = [
-      envOf(env, "LOCALAPPDATA", true) ?? win3210.join(user, "AppData", "Local"),
-      ...["ProgramW6432", "ProgramFiles", "ProgramFiles(x86)"].map((name) => envOf(env, name, true))
-    ];
-    return programRoots.flatMap((root) => root !== undefined && localPath(root, true) !== undefined ? (browser.winInstall ?? []).map((rest) => win3210.join(root, rest)) : []);
-  }
-  if (platform === "darwin" && browser.app !== undefined) {
-    const app = browser.app;
-    return ["/Applications", posix9.join(home, "Applications")].filter(posix9.isAbsolute).map((root) => posix9.join(root, `${app}.app`, "Contents/MacOS", browser.macExe ?? app));
-  }
-  if (platform === "linux")
-    return ["/usr/bin", "/usr/local/bin"].flatMap((root) => (browser.commands ?? []).map((command) => posix9.join(root, command)));
-  return [];
-};
-var uniqueWinNames = (browser) => (browser.winExe ?? []).filter((exe) => exe.toLowerCase() !== "launcher.exe" && BROWSERS.filter((candidate) => candidate.winExe?.includes(exe)).length === 1);
-var pathsOnPath = (browser, env, windows) => {
-  const pathApi = windows ? win3210 : posix9;
-  const names = windows ? uniqueWinNames(browser) : browser.commands ?? [];
-  return (envOf(env, "PATH", windows) ?? "").split(pathApi.delimiter).flatMap((entry) => {
-    const root = localPath(entry, windows);
-    return root === undefined ? [] : names.map((exe) => pathApi.join(root, exe));
-  });
-};
-var Clients = "SOFTWARE\\Clients\\StartMenuInternet";
-var AppPaths = "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths";
-var hives = ["HKEY_CURRENT_USER", "HKEY_LOCAL_MACHINE"];
-var RegistryValue = String5.check(isPattern2(/^\s*.+?\s+REG_(?:EXPAND_)?SZ\s+.+$/i));
-var registryExecutable = (stdout, env) => {
-  for (const line of stdout.split(/\r?\n/)) {
-    if (!is2(RegistryValue)(line))
-      continue;
-    const match = /\sREG_(EXPAND_)?SZ\s+(.+)$/i.exec(line);
-    let command = match?.[2]?.trim();
-    if (command === undefined)
-      continue;
-    if (match?.[1] !== undefined)
-      command = command.replaceAll(/%([^%]+)%/g, (raw, name) => envOf(env, name, true) ?? raw);
-    const parsed = /^(?:"([^"]+\.exe)"|([^"\r\n]+?\.exe))(?:\s|$)/i.exec(command);
-    const exe = parsed?.[1] ?? parsed?.[2];
-    if (exe !== undefined)
-      return localPath(exe, true);
-  }
-  return;
-};
-var registryReader = fn2("registryReader")(function* (env) {
-  const root = envOf(env, "SystemRoot", true) ?? envOf(env, "WINDIR", true);
-  const local = root === undefined ? undefined : localPath(root, true);
-  if (local === undefined)
-    return;
-  const reg = win3210.join(local, "System32", "reg.exe");
-  if (!(yield* checkFile(reg, true, true)))
-    return;
-  const shell = yield* Shell;
-  return (key, args) => shell.run(reg, ["query", key, ...args], { cwd: local }).pipe(map4(({ exitCode, stdout }) => exitCode === 0 ? stdout : ""));
-});
-var localNames = (directory) => gen2(function* () {
-  const fs = yield* fileSystem;
-  return yield* try_2(() => fs.readdirSync(directory)).pipe(orElseSucceed2(() => []));
-});
-var identityKey = (name) => name.toLowerCase().replaceAll(/[^a-z\d]+/g, "-").replace(/^-|-$/g, "").slice(0, 80);
-var registeredBrowser = fn2("registeredBrowser")(function* (key, name, executable, source, platform) {
-  const windows = platform === "win32";
-  const path = windows ? win3210 : posix9;
-  const folder = path.dirname(executable);
-  const isFile = (file) => checkFile(file, false, windows);
-  const isLibrary = (base) => isFile(path.join(folder, base));
-  const gecko = yield* isLibrary(windows ? "xul.dll" : "libxul.so");
-  const chromium = gecko ? false : yield* gen2(function* () {
-    if (windows) {
-      if (yield* isLibrary("chrome.dll"))
-        return true;
-      const versions = (yield* localNames(folder)).filter((entry) => /^\d+(?:\.\d+){2,4}$/.test(entry)).slice(0, 12);
-      const version = yield* findFirst2(versions, (entry) => isFile(path.join(folder, entry, "chrome.dll")));
-      if (version._tag === "Some")
-        return true;
-    }
-    return (yield* isLibrary("resources.pak")) && ((yield* isLibrary("chrome_100_percent.pak")) || (yield* isLibrary("chrome-sandbox")));
-  });
-  return {
-    id: `${source === "registry" ? "registered" : "desktop"}-${identityKey(key)}`,
-    name,
-    executable,
-    source,
-    family: gecko ? "gecko" : chromium ? "chromium" : "unknown",
-    browseCompatibility: gecko ? "unsupported" : "unverified"
-  };
-});
-var windowsRegistrations = fn2("windowsRegistrations")(function* (env) {
-  const read = yield* registryReader(env);
-  const registered = new Map;
-  const extra = [];
-  if (read === undefined)
-    return { registered, extra };
-  const views = ["/reg:64", "/reg:32"];
-  const query = (key, view, value) => read(key, [...value ? ["/ve"] : [], view]);
-  const roots = hives.flatMap((hive) => views.map((view) => ({ hive, view })));
-  const all = yield* forEach2(roots, ({ hive, view }) => query(`${hive}\\${Clients}`, view, false).pipe(map4((text) => ({ hive, view, text }))), { concurrency: 4 });
-  for (const { hive, view, text } of all) {
-    const prefix = `${hive}\\${Clients}\\`;
-    const children = text.split(/\r?\n/).map((line) => line.trim()).filter((line) => line.toLowerCase().startsWith(prefix.toLowerCase())).map((line) => line.slice(prefix.length)).filter((child) => /^[\w .-]{1,80}$/.test(child) && identityKey(child) !== "").slice(0, 48);
-    const chosen = children.flatMap((client) => {
-      const name = client.toLowerCase();
-      const browser = BROWSERS.find(({ clients }) => clients?.some((entry) => {
-        const registeredName = entry.toLowerCase();
-        if (name === registeredName)
-          return true;
-        return name.startsWith(registeredName + "-") && /^[a-f\d]{6,}$/i.test(name.slice(registeredName.length + 1));
-      }));
-      return browser !== undefined && registered.has(browser.id) ? [] : [{ client, browser }];
-    });
-    const verified = yield* forEach2(chosen, ({ client, browser }) => gen2(function* () {
-      const output = yield* query(`${prefix}${client}\\shell\\open\\command`, view, true);
-      const path = registryExecutable(output, env);
-      if (path === undefined || !(yield* checkFile(path, true, true)))
-        return;
-      if (browser === undefined) {
-        const display = yield* query(`${prefix}${client}`, view, true);
-        const name = /^\s*\(Default\)\s+REG_SZ\s+([^\p{Cc}]{1,100})$/imu.exec(display)?.[1]?.trim() || client;
-        return yield* registeredBrowser(client, name, path, "registry", "win32");
-      }
-      return browser.winExe?.some((exe) => exe.toLowerCase() === win3210.basename(path).toLowerCase()) ? { id: browser.id, path } : undefined;
-    }), { concurrency: 4 });
-    for (const entry of verified) {
-      if (entry === undefined)
-        continue;
-      if ("path" in entry) {
-        if (!registered.has(entry.id))
-          registered.set(entry.id, entry.path);
-      } else if (!extra.some((browser) => browser.id === entry.id))
-        extra.push(entry);
-    }
-  }
-  const missing = BROWSERS.filter((browser) => !registered.has(browser.id));
-  const appNames = ["chrome.exe", "firefox.exe", "helium.exe"].filter((exe) => missing.some(({ winExe }) => winExe?.includes(exe)));
-  const appResults = yield* forEach2(roots.flatMap(({ hive, view }) => appNames.map((exe) => ({ hive, view, exe }))), ({ hive, view, exe }) => query(`${hive}\\${AppPaths}\\${exe}`, view, true).pipe(map4((stdout) => ({ exe, path: registryExecutable(stdout, env) }))), { concurrency: 4 });
-  for (const { exe, path } of appResults) {
-    if (path === undefined || win3210.basename(path).toLowerCase() !== exe || !(yield* checkFile(path, true, true)))
-      continue;
-    const browser = missing.find((candidate) => uniqueWinNames(candidate).includes(exe) || candidate.winInstall?.some((suffix) => path.toLowerCase().endsWith(`\\${win3210.normalize(suffix).toLowerCase()}`)));
-    if (browser !== undefined && !registered.has(browser.id))
-      registered.set(browser.id, path);
-  }
-  return { registered, extra };
-});
-var linuxDesktopRoots = (env) => {
-  const userData = localPath(env.XDG_DATA_HOME ?? "", false) ?? posix9.join(homeDirectory2(env), ".local/share");
-  const systemData = (env.XDG_DATA_DIRS || "/usr/local/share:/usr/share").split(":");
-  return [...new Set([userData, ...systemData])].flatMap((root) => {
-    const local = localPath(root, false);
-    return local === undefined ? [] : [posix9.join(local, "applications")];
-  });
-};
-var desktopEntry = (value) => /^[\w.-]{1,120}\.desktop$/.test(value);
-var linuxDesktopRegistration = fn2("linuxDesktopRegistration")(function* (env, file) {
-  const fs = yield* fileSystem;
-  const shell = yield* Shell;
-  const metadata = yield* tryPromise2(() => fs.stat(file)).pipe(option2);
-  if (metadata._tag === "None")
-    return { present: false };
-  if (!metadata.value.isFile() || metadata.value.size > 64 * 1024)
-    return { present: true };
-  const source = yield* tryPromise2(() => fs.readFile(file, "utf8")).pipe(orElseSucceed2(() => ""));
-  const group = source.split(/^\[Desktop Entry\]\s*$/m)[1]?.split(/^\[/m)[0] ?? "";
-  const values = (field) => group.split(/\r?\n/).find((line) => line.startsWith(`${field}=`))?.slice(field.length + 1).split(";") ?? [];
-  if (!/^Type=Application\s*$/m.test(group) || /^Hidden=true\s*$/im.test(group) || !values("Categories").includes("WebBrowser") && !values("MimeType").some((mimeType) => mimeType === "x-scheme-handler/http" || mimeType === "x-scheme-handler/https"))
-    return { present: true };
-  const name = /^Name=([^\p{Cc}]{1,100})$/mu.exec(group)?.[1]?.trim();
-  const match = /^Exec=(?:"([^"\r\n]+)"|([^\s"=]+))/m.exec(group);
-  const binary = match?.[1] ?? match?.[2];
-  if (!name || binary === undefined)
-    return { present: true };
-  const path = localPath(binary, false);
-  const located = path === undefined && /^[\w.-]+$/.test(binary) ? yield* shell.which(binary, { strict: { cwd: homeDirectory2(env) } }) : undefined;
-  const executable = path ?? (located?._tag === "Some" ? located.value : undefined);
-  if (executable === undefined || ["env", "flatpak", "snap", "sh", "bash", "zsh"].includes(posix9.basename(executable)) || !(yield* checkFile(executable, true, false)))
-    return { present: true };
-  return { present: true, executable, name };
-});
-var linuxRegistrations = fn2("linuxRegistrations")(function* (env) {
-  const seen = new Set;
-  const extra = [];
-  for (const root of linuxDesktopRoots(env)) {
-    for (const entry of (yield* localNames(root)).filter(desktopEntry).slice(0, 500)) {
-      if (seen.has(entry))
-        continue;
-      seen.add(entry);
-      const { executable, name } = yield* linuxDesktopRegistration(env, posix9.join(root, entry));
-      if (executable === undefined || name === undefined)
-        continue;
-      extra.push({
-        ...yield* registeredBrowser(entry.slice(0, -8), name, executable, "desktop-entry", "linux"),
-        desktopEntry: entry
-      });
-    }
-  }
-  return extra;
-});
-var macRegistrations = fn2("macRegistrations")(function* (env) {
-  const home = homeDirectory2(env);
-  const extra = [];
-  for (const root of ["/Applications", posix9.join(home, "Applications")].filter(posix9.isAbsolute)) {
-    const bundles = (yield* localNames(root)).filter((name) => /^[^/\p{Cc}]{1,120}\.app$/u.test(name)).slice(0, 160);
-    for (const bundle of bundles) {
-      const name = bundle.slice(0, -4);
-      if (identityKey(name) === "" || BROWSERS.some(({ app }) => app === name))
-        continue;
-      const contents = posix9.join(root, bundle, "Contents");
-      const resources = posix9.join(contents, "Resources");
-      const macos = posix9.join(contents, "MacOS");
-      const executables = (yield* localNames(macos)).filter((entry) => /^[^/\p{Cc}]{1,120}$/u.test(entry));
-      const executable = posix9.join(macos, executables.find((entry) => entry.toLowerCase() === name.toLowerCase()) ?? name);
-      if (!(yield* checkFile(executable, true, false)))
-        continue;
-      const gecko = (yield* checkFile(posix9.join(macos, "XUL"), false, false)) && (yield* checkFile(posix9.join(resources, "browser", "omni.ja"), false, false));
-      const frameworks = posix9.join(contents, "Frameworks");
-      const engine = gecko ? undefined : yield* findFirst2((yield* localNames(frameworks)).filter((entry) => /^[^/\p{Cc}]{1,120} Framework\.framework$/u.test(entry) && entry !== "Electron Framework.framework"), (entry) => checkFile(posix9.join(frameworks, entry, "Versions/Current/Helpers/chrome_crashpad_handler"), false, false));
-      if (gecko || engine?._tag === "Some")
-        extra.push({
-          id: `app-${identityKey(name)}`,
-          name,
-          executable,
-          source: "known-path",
-          family: gecko ? "gecko" : "chromium",
-          browseCompatibility: gecko ? "unsupported" : "unverified"
-        });
-    }
-  }
-  return extra;
-});
-var discoverBrowsers = fn2("discoverBrowsers")(function* (env, platform = process.platform) {
-  const windows = platform === "win32";
-  const path = windows ? win3210 : posix9;
-  if (!windows && platform !== "linux" && platform !== "darwin")
-    return [];
-  const registry = windows ? yield* windowsRegistrations(env) : undefined;
-  const browsers = yield* forEach2(BROWSERS, (browser) => gen2(function* () {
-    const profileDirectory = profileRoot(browser, env, platform);
-    const registered = registry?.registered.get(browser.id);
-    if (registered !== undefined)
-      return evidence(browser, "registry", platform, profileDirectory, registered);
-    const known = yield* oneFile(knownPaths(browser, env, platform), windows);
-    if (known._tag === "Some")
-      return evidence(browser, "known-path", platform, profileDirectory, known.value);
-    const resolved = yield* oneFile(pathsOnPath(browser, env, windows), windows);
-    if (resolved._tag === "Some")
-      return evidence(browser, "path", platform, profileDirectory, resolved.value);
-    if (profileDirectory === undefined)
-      return;
-    const markers = browser.family === "gecko" ? ["profiles.ini"] : ["Local State", "Default/Preferences"];
-    for (const marker of markers)
-      if (yield* checkFile(path.join(profileDirectory, marker), false, windows))
-        return evidence(browser, "profile", platform, profileDirectory);
-    return;
-  }), { concurrency: 4 });
-  const extra = registry?.extra ?? (platform === "linux" ? yield* linuxRegistrations(env) : yield* macRegistrations(env));
-  const found = browsers.filter((browser) => browser !== undefined);
-  const identity = (file) => windows ? file?.toLowerCase() : file;
-  for (const browser of extra) {
-    if (!found.some((entry) => entry.id === browser.id || identity(entry.executable) === identity(browser.executable)))
-      found.push(browser);
-  }
-  return found;
-});
-var WEB_SCHEMES = ["http", "https"];
-var MAC_DEFAULT = `
-ObjC.import("AppKit");
-ObjC.import("Foundation");
-function handler(scheme) {
-  var url = $.NSURL.URLWithString(scheme + "://example.invalid/");
-  var app = $.NSWorkspace.sharedWorkspace.URLForApplicationToOpenURL(url);
-  if (!app || app.isNil()) return null;
-  var bundle = $.NSBundle.bundleWithURL(app);
-  if (!bundle || bundle.isNil()) return null;
-  return { path: ObjC.unwrap(app.path), id: ObjC.unwrap(bundle.bundleIdentifier) };
-}
-JSON.stringify({ http: handler("http"), https: handler("https") });
-`;
-var MacHandler = Struct({ path: String5, id: String5 });
-var MacDefault = fromJsonString2(Struct({ http: MacHandler, https: MacHandler }));
-var canonicalPath = (path) => fileSystem.pipe(flatMap2((fs) => tryPromise2(() => fs.realpath(path))), orElseSucceed2(() => {
-  return;
-}));
-var matchingBrowser = fn2("matchingBrowser")(function* (target, candidates, identity, normalize) {
-  const key = normalize(target);
-  if (key === undefined)
-    return;
-  const exact = candidates.filter((candidate) => {
-    const path = identity(candidate);
-    return path !== undefined && normalize(path) === key;
-  });
-  if (exact.length > 0)
-    return exact.length === 1 ? exact[0]?.id : undefined;
-  const real = yield* canonicalPath(target);
-  const realKey = real === undefined ? undefined : normalize(real);
-  if (realKey === undefined)
-    return;
-  const matches = yield* filter3(candidates, (candidate) => gen2(function* () {
-    const path = identity(candidate);
-    if (path === undefined || normalize(path) === undefined)
-      return false;
-    const resolved = yield* canonicalPath(path);
-    return resolved !== undefined && normalize(resolved) === realKey;
-  }));
-  return matches.length === 1 ? matches[0]?.id : undefined;
-});
-var windowsIdentity = (path) => localPath(path.replace(/^\\\\\?\\(?=[a-z]:[\\/])/i, ""), true)?.toLowerCase();
-var posixIdentity = (path) => localPath(path, false);
-var macBundle = ({ executable }) => {
-  if (executable === undefined || posix9.basename(posix9.dirname(executable)) !== "MacOS")
-    return;
-  const contents = posix9.dirname(posix9.dirname(executable));
-  const app = posix9.dirname(contents);
-  return posix9.basename(contents) === "Contents" && app.endsWith(".app") ? app : undefined;
-};
-var linuxDefaultExecutables = fn2("linuxDefaultExecutables")(function* (env, cwd) {
-  if (!env.DISPLAY && !env.WAYLAND_DISPLAY)
-    return;
-  const shell = yield* Shell;
-  const strict = { cwd, excludeCheckout: true };
-  const settings = yield* shell.which("xdg-settings", { strict });
-  const mime = yield* shell.which("xdg-mime", { strict });
-  const home = homeDirectory2(env);
-  const session = [
-    "DISPLAY",
-    "WAYLAND_DISPLAY",
-    "XAUTHORITY",
-    "DBUS_SESSION_BUS_ADDRESS",
-    "DESKTOP_SESSION",
-    "XDG_CURRENT_DESKTOP",
-    "XDG_SESSION_DESKTOP",
-    "XDG_SESSION_TYPE",
-    "XDG_RUNTIME_DIR",
-    "XDG_CONFIG_HOME",
-    "XDG_CONFIG_DIRS",
-    "XDG_DATA_HOME",
-    "XDG_DATA_DIRS",
-    "KDE_FULL_SESSION",
-    "KDE_SESSION_VERSION",
-    "GNOME_DESKTOP_SESSION_ID"
-  ].flatMap((key) => env[key] === undefined ? [] : [`${key}=${env[key]}`]);
-  const query = (tool, args) => shell.run("/usr/bin/env", [
-    "-i",
-    "PATH=/usr/bin:/bin:/usr/local/bin:/run/current-system/sw/bin",
-    `HOME=${home}`,
-    ...session,
-    tool,
-    ...args
-  ], { cwd: home, stdin: "closed" }).pipe(timeoutOption2(4000), map4((value) => value._tag === "Some" ? value.value : undefined));
-  const result = yield* forEach2(WEB_SCHEMES, (scheme) => gen2(function* () {
-    const specific = settings._tag === "Some" ? yield* query(settings.value, ["get", "default-url-scheme-handler", scheme]) : undefined;
-    const result = specific?.exitCode === 0 || mime._tag === "None" ? specific : yield* query(mime.value, ["query", "default", `x-scheme-handler/${scheme}`]);
-    const desktop = result?.exitCode === 0 ? result.stdout.trim() : "";
-    if (!desktopEntry(desktop))
-      return;
-    for (const root of linuxDesktopRoots(env)) {
-      const registration = yield* linuxDesktopRegistration(env, posix9.join(root, desktop));
-      if (registration.present)
-        return registration.executable;
-    }
-    return;
-  }), { concurrency: 2 });
-  const [http, https] = result;
-  return http === undefined || https === undefined ? undefined : { http, https };
-});
-var systemDefaultBrowser = fn2("systemDefaultBrowser")(function* (env, cwd, detected, platform = process.platform) {
-  const candidates = detected.filter((browser) => browser.executable !== undefined && isChromiumBrowser(browser));
-  if (candidates.length === 0)
-    return;
-  if (platform === "darwin") {
-    if (!(yield* checkFile("/usr/bin/osascript", true, false)))
-      return;
-    const shell = yield* Shell;
-    const query = yield* shell.run("/usr/bin/osascript", ["-l", "JavaScript", "-e", MAC_DEFAULT], {
-      cwd,
-      stdin: "closed"
-    }).pipe(timeoutOption2(4000));
-    if (query._tag === "None")
-      return;
-    const result = query.value;
-    if (result.exitCode !== 0 || result.stdout.length > 16384)
-      return;
-    const handlers = yield* decodeUnknownEffect2(MacDefault)(result.stdout, {
-      onExcessProperty: "error"
-    }).pipe(option2);
-    if (handlers._tag === "None")
-      return;
-    const { http, https } = handlers.value;
-    if (http.id !== https.id || !/^[\w.-]{1,256}$/.test(http.id) || !http.path.endsWith(".app") || !https.path.endsWith(".app"))
-      return;
-    const left = yield* matchingBrowser(http.path, candidates, macBundle, posixIdentity);
-    const right = yield* matchingBrowser(https.path, candidates, macBundle, posixIdentity);
-    return left === right ? left : undefined;
-  }
-  const handlers = platform === "win32" ? yield* windowsDefaultExecutables(env, cwd) : platform === "linux" ? yield* linuxDefaultExecutables(env, cwd) : undefined;
-  if (handlers === undefined)
-    return;
-  const normalize = platform === "win32" ? windowsIdentity : posixIdentity;
-  const executable = (candidate) => candidate.executable;
-  const left = yield* matchingBrowser(handlers.http, candidates, executable, normalize);
-  const right = yield* matchingBrowser(handlers.https, candidates, executable, normalize);
-  return left === right ? left : undefined;
-});
-var checkBrowserExecutable = fn2("checkBrowserExecutable")(function* (env, absolutePath, platform = process.platform) {
-  const windows = platform === "win32";
-  const clean = localPath(absolutePath, windows);
-  if (clean === undefined || windows && !clean.toLowerCase().endsWith(".exe") || !(yield* checkFile(clean, true, windows)))
-    return;
-  const key = windows ? clean.toLowerCase() : clean;
-  const browser = BROWSERS.find((candidate) => [...knownPaths(candidate, env, platform), ...pathsOnPath(candidate, env, windows)].some((path) => (windows ? path.toLowerCase() : path) === key));
-  return browser === undefined ? {
-    id: "manual",
-    name: "Manually selected browser",
-    family: "unknown",
-    executable: clean,
-    source: "manual",
-    browseCompatibility: "unverified"
-  } : evidence(browser, "manual", platform, profileRoot(browser, env, platform), clean);
-});
-import { get as get2 } from "http";
-import { posix as posix10, win32 as win3211 } from "path";
-var DEFAULT_PORT = 19988;
-var validPort = (value) => typeof value === "number" && Number.isInteger(value) && value > 0 && value <= 65535;
-var RelayVersion = fromJsonString2(Struct({ version: String5, runtime: optionalKey2(String5) }));
-var browseRelaySafe = (port) => callback2((resume) => {
-  const request = get2({ host: "127.0.0.1", port, path: "/version", agent: false }, (reply) => {
-    if (reply.statusCode !== 200) {
-      reply.destroy();
-      resume(succeed6(false));
-      return;
-    }
-    let body = "";
-    reply.setEncoding("utf8");
-    reply.on("data", (part) => {
-      body += part;
-      if (body.length > 16384) {
-        reply.destroy();
-        resume(succeed6(false));
-      }
-    });
-    reply.once("error", () => resume(succeed6(false)));
-    reply.once("end", () => {
-      const decoded = decodeUnknownOption2(RelayVersion)(body);
-      resume(succeed6(isSome2(decoded) && decoded.value.runtime === "rust"));
-    });
-  });
-  request.once("error", (error) => resume(succeed6(error.code === "ECONNREFUSED")));
-  return sync2(() => {
-    request.destroy();
-  });
-}).pipe(timeoutOption2(800), map4(getOrElse(() => false)));
-var checkLocalBrowseRelay = fn2("checkBrowseDesktopRelay")(function* (env, probe, platform = process.platform) {
-  const refuse = (message) => new SetupFailure({ message });
-  const windows = platform === "win32";
-  const path = windows ? win3211 : posix10;
-  const absolute = (candidate) => {
-    if (!path.isAbsolute(candidate))
-      return false;
-    if (!windows || /^[a-z]:[\\/]/i.test(candidate))
-      return true;
-    if (candidate.startsWith("\\\\?\\"))
-      return /^(?:[a-z]:\\|unc\\[^\\]+\\[^\\]+(?:\\|$))/i.test(candidate.slice(4));
-    return /^[\\/]{2}[^\\/?.][^\\/]*[\\/][^\\/]+(?:[\\/]|$)/.test(candidate);
-  };
-  const custom = firstNonEmpty2(env.OPENCODE_BROWSER_HOME);
-  if (custom !== undefined && !absolute(custom))
-    return yield* refuse("OPENCODE_BROWSER_HOME must be fully qualified for automatic pairing");
-  const home = env.HOME ?? env.USERPROFILE;
-  const xdgDirectories = [env.XDG_CONFIG_HOME, env.XDG_STATE_HOME, env.XDG_DATA_HOME];
-  if (custom === undefined && windows && xdgDirectories.some((dir) => dir !== undefined && path.isAbsolute(dir) && !absolute(dir)))
-    return yield* refuse("Browse cannot verify a Windows XDG path without a complete drive or UNC share");
-  const root = (xdg, folder) => custom ?? (xdg !== undefined && absolute(xdg) ? path.join(xdg, "browse") : home !== undefined && absolute(home) ? path.join(home, folder, "browse") : undefined);
-  const config = root(env.XDG_CONFIG_HOME, ".config");
-  const state = root(env.XDG_STATE_HOME, ".local/state");
-  const data = root(env.XDG_DATA_HOME, ".local/share");
-  if (config === undefined || state === undefined || data === undefined)
-    return yield* refuse("the Browse relay folders could not be verified; use Browse's own pairing instructions");
-  const { value } = yield* readJsonObjectSnapshot(path.join(config, "config.json"));
-  const hostname = value.hostname;
-  if (hostname !== undefined && (typeof hostname !== "string" || !["127.0.0.1", "::1", "[::1]", "localhost"].includes(hostname.trim().toLowerCase())))
-    return yield* refuse("the existing Browse relay is configured for remote access. Use Browse's own instructions instead of this local handoff");
-  const rawPort = env.OPENCODE_BROWSER_PORT?.trim() ?? "";
-  const pinned = /^\+?\d+$/.test(rawPort) ? Number(rawPort) : NaN;
-  const port = validPort(pinned) ? pinned : DEFAULT_PORT;
-  const fs = yield* fileSystem;
-  const legacyPaths = [
-    path.join(data, "site-secrets"),
-    path.join(data, "secrets"),
-    path.join(data, "relays", String(port), "sessions.json")
-  ];
-  for (const entry of legacyPaths) {
-    const missing = yield* tryPromise2(() => fs.lstat(entry)).pipe(match4({
-      onSuccess: () => false,
-      onFailure: ({ cause }) => cause instanceof Error && ("code" in cause) && cause.code === "ENOENT"
-    }));
-    if (!missing)
-      return yield* refuse("Browse has legacy data or an unreadable data folder; use Browse's own instructions so setup does not change it");
-  }
-  const ports = new Set([port]);
-  if (!validPort(pinned)) {
-    const { value: receipt } = yield* readJsonObjectSnapshot(path.join(state, "relays", String(port), "relay.json"));
-    if (receipt.configuredPort === port && validPort(receipt.port))
-      ports.add(receipt.port);
-  }
-  for (const endpoint of ports) {
-    if (!(yield* probe(endpoint)))
-      return yield* refuse("an existing listener could not be verified as a native Browse relay; use Browse's own instructions so setup does not replace it");
-  }
-});
-
-import { dirname as dirname16, join as join34 } from "path";
-import { lstat as lstat12, mkdir as mkdir12, mkdtemp as mkdtemp6, readdir as readdir5, rename as rename7, rm as rm12, stat as stat7, writeFile as writeFile8 } from "fs/promises";
-import { userInfo as userInfo2 } from "os";
-import { basename as basename9, dirname as dirname15, join as join33, posix as posix11, win32 as win3212 } from "path";
-import { pathToFileURL } from "url";
-
-var TUI_BUNDLE = "setup-tui.js";
-
-var TUI_MANIFEST_NAME = "holyagent-setup-tui";
-var Dependencies = optional2(Record(String5, String5));
-var Entry = TupleWithRest(Tuple([
-  String5,
-  String5,
-  Struct({
-    dependencies: Dependencies,
-    optionalDependencies: Dependencies,
-    peerDependencies: Dependencies
-  })
-]), [Unknown2]);
-var Lock = Struct({
-  lockfileVersion: Number5,
-  configVersion: optional2(Number5),
-  packages: Record(String5, Unknown2)
-});
-
-var TUI_PACKAGES = {
-  "@opentui/core": "0.9.9",
-  "@opentui/solid": "0.9.9",
-  "solid-js": "1.9.20"
-};
-var TUI_LOCK = `{
-  "lockfileVersion": 2,
-  "configVersion": 1,
-  "workspaces": {
-    "": {
-      "name": "holyagent-setup-tui",
-      "dependencies": {
-        "@opentui/core": "0.9.9",
-        "@opentui/solid": "0.9.9",
-        "solid-js": "1.9.20"
-      }
-    }
-  },
-  "packages": {
-    "@babel/code-frame": [
-      "@babel/code-frame@7.29.7",
-      "",
-      {
-        "dependencies": {
-          "@babel/helper-validator-identifier": "^7.29.7",
-          "js-tokens": "^4.0.0",
-          "picocolors": "^1.1.1"
-        }
-      },
-      "sha512-Aup7aUOfpbAUg2ROOJN6Iw5f9DMBlzu0mIkm/malLQFN/YQgO48wCj0Kxa3sEHJvPVFg7siR+qRInwXd2qhQKw=="
-    ],
-    "@babel/compat-data": [
-      "@babel/compat-data@7.29.7",
-      "",
-      {},
-      "sha512-locTkQyKvwIEgBzVrn8693ebc97F2U8ZHjbXwDXJ5Fn2TCpNwTlKcaKLkdHop5c/icOFE7qt7Q9JC5hnKNa6Gg=="
-    ],
-    "@babel/core": [
-      "@babel/core@7.29.7",
-      "",
-      {
-        "dependencies": {
-          "@babel/code-frame": "^7.29.7",
-          "@babel/generator": "^7.29.7",
-          "@babel/helper-compilation-targets": "^7.29.7",
-          "@babel/helper-module-transforms": "^7.29.7",
-          "@babel/helpers": "^7.29.7",
-          "@babel/parser": "^7.29.7",
-          "@babel/template": "^7.29.7",
-          "@babel/traverse": "^7.29.7",
-          "@babel/types": "^7.29.7",
-          "@jridgewell/remapping": "^2.3.5",
-          "convert-source-map": "^2.0.0",
-          "debug": "^4.1.0",
-          "gensync": "^1.0.0-beta.2",
-          "json5": "^2.2.3",
-          "semver": "^6.3.1"
-        }
-      },
-      "sha512-RgHBCvtjbOK2gXSNBNIkNoEc9qoVEtau3hj8gEqKQuL3HZAibKarWFEI3Lfm6EYKkLalOh8eSrj9b+ch9H/VBA=="
-    ],
-    "@babel/generator": [
-      "@babel/generator@7.29.15",
-      "",
-      {
-        "dependencies": {
-          "@babel/parser": "^7.29.15",
-          "@babel/types": "^7.29.15",
-          "@jridgewell/gen-mapping": "^0.3.12",
-          "@jridgewell/trace-mapping": "^0.3.28",
-          "jsesc": "^3.0.2"
-        }
-      },
-      "sha512-gNWJUX0FlevflramOkaInywOMhU1lkln38gAC7TFZv2tsWbLYbN/2WZFGcq8zbX0Z55e4vGa27IB/NaeZoauWQ=="
-    ],
-    "@babel/helper-annotate-as-pure": [
-      "@babel/helper-annotate-as-pure@7.29.7",
-      "",
-      {
-        "dependencies": {
-          "@babel/types": "^7.29.7"
-        }
-      },
-      "sha512-OoK6239jHPuSQOoS0kfTVKn0b/rVTk0seKq4Gd2UMLtmOVLjDC0ki3e+c90Trqv2gMfvJFqkiljrr568+qddiw=="
-    ],
-    "@babel/helper-compilation-targets": [
-      "@babel/helper-compilation-targets@7.29.13",
-      "",
-      {
-        "dependencies": {
-          "@babel/compat-data": "^7.29.7",
-          "@babel/helper-validator-option": "^7.29.7",
-          "browserslist": "^4.24.0",
-          "lru-cache": "^5.1.1",
-          "semver": "^6.3.1"
-        }
-      },
-      "sha512-8WxJ4/Vmes3ghacj8VOJy3NW8eyHiFY/4thU/LSBuBE470+igjR/j1ZTNn8fV5VdNrLx6iXUwig526UdOvfP0w=="
-    ],
-    "@babel/helper-create-class-features-plugin": [
-      "@babel/helper-create-class-features-plugin@7.29.13",
-      "",
-      {
-        "dependencies": {
-          "@babel/helper-annotate-as-pure": "^7.29.7",
-          "@babel/helper-member-expression-to-functions": "^7.29.7",
-          "@babel/helper-optimise-call-expression": "^7.29.7",
-          "@babel/helper-replace-supers": "^7.29.7",
-          "@babel/helper-skip-transparent-expression-wrappers": "^7.29.13",
-          "@babel/traverse": "^7.29.13",
-          "semver": "^6.3.1"
-        },
-        "peerDependencies": {
-          "@babel/core": "^7.0.0"
-        }
-      },
-      "sha512-fo8/Fr44/DMV71FQjk/HA0Npmu3bo5DFoWTCW1dhUR8Vx3NFfAVeEy0TbcBpt4e+hd2QhdmWgmspHo/9iWj8RA=="
-    ],
-    "@babel/helper-globals": [
-      "@babel/helper-globals@7.29.7",
-      "",
-      {},
-      "sha512-3nQVUAtvkKH9zahfWgw96Jc/uFOmjACE1kQz82E2lqWmHBgjzbNlsC22nuQTfahmWeQtTq5nQ/4Nnd2A1wj4zA=="
-    ],
-    "@babel/helper-member-expression-to-functions": [
-      "@babel/helper-member-expression-to-functions@7.29.14",
-      "",
-      {
-        "dependencies": {
-          "@babel/helper-skip-transparent-expression-wrappers": "^7.29.13",
-          "@babel/traverse": "^7.29.14",
-          "@babel/types": "^7.29.14"
-        }
-      },
-      "sha512-FuTSn8mXKAP+aHXnbkCYQsQAdlEIJptEutwc2NaPd28hyVqsjRDmBnI2EPJX6HCodKIqOHfayQHqtxQCkqwthA=="
-    ],
-    "@babel/helper-module-imports": [
-      "@babel/helper-module-imports@7.29.7",
-      "",
-      {
-        "dependencies": {
-          "@babel/traverse": "^7.29.7",
-          "@babel/types": "^7.29.7"
-        }
-      },
-      "sha512-ejHwrQQYcm9xnTivShn2IDOlIzInN34AXskvq9QicvCtEzq1Vzclu/tKF8Jq1Cg8JG2GL6/EmjgsCT7lXepE3g=="
-    ],
-    "@babel/helper-module-transforms": [
-      "@babel/helper-module-transforms@7.29.14",
-      "",
-      {
-        "dependencies": {
-          "@babel/helper-module-imports": "^7.29.7",
-          "@babel/helper-validator-identifier": "^7.29.7",
-          "@babel/traverse": "^7.29.14"
-        },
-        "peerDependencies": {
-          "@babel/core": "^7.0.0"
-        }
-      },
-      "sha512-2XDvQVd9JESaOgGc4jT2/jquTAO7ppA5noTZQqH+MmZ89yjCzScLwtCPbWtkPZylL+TLWR49IwWmk+QkRR4GsA=="
-    ],
-    "@babel/helper-optimise-call-expression": [
-      "@babel/helper-optimise-call-expression@7.29.7",
-      "",
-      {
-        "dependencies": {
-          "@babel/types": "^7.29.7"
-        }
-      },
-      "sha512-+kmGVjcT9RGYzoDwdwEqEvGgKe3BYq+O1iGzjFubaNgZHwYHP6lsF2Yghf4kEuv9BV7tYDZ913aBW9am6YKong=="
-    ],
-    "@babel/helper-plugin-utils": [
-      "@babel/helper-plugin-utils@7.29.7",
-      "",
-      {},
-      "sha512-G7sHYigPY17oO5SYWnfD/0MTBwVR781S/JI643e/JhUYgVgWE/61SoW3NH9KWUKyKq5LVh3npif99Wkt6j86Jw=="
-    ],
-    "@babel/helper-replace-supers": [
-      "@babel/helper-replace-supers@7.29.7",
-      "",
-      {
-        "dependencies": {
-          "@babel/helper-member-expression-to-functions": "^7.29.7",
-          "@babel/helper-optimise-call-expression": "^7.29.7",
-          "@babel/traverse": "^7.29.7"
-        },
-        "peerDependencies": {
-          "@babel/core": "^7.0.0"
-        }
-      },
-      "sha512-atfGXWSeCiF4DnKZIfmJfQRkSw9b9gNNXR1kqKjbhG4pGYCOnkp8OcTB8E3NXjBu8NpheSnOeNKz8KT7UNFTmQ=="
-    ],
-    "@babel/helper-skip-transparent-expression-wrappers": [
-      "@babel/helper-skip-transparent-expression-wrappers@7.29.13",
-      "",
-      {
-        "dependencies": {
-          "@babel/traverse": "^7.29.13",
-          "@babel/types": "^7.29.11"
-        }
-      },
-      "sha512-Abm4rKIH0tmCayJLwcoeOkdzpYUphTbO52fHhyEBHn7S0R+ni4epNLI/8nq1L0DN2Bl0u5qmgWm2Og/z4fBb+Q=="
-    ],
-    "@babel/helper-string-parser": [
-      "@babel/helper-string-parser@7.29.15",
-      "",
-      {},
-      "sha512-C2FuapQ2Kh1OnVHAoLi5rD3GBJ8COb9Q609T6HEpLqaBAo560PDP5OxBE5dCI/h951MBO/+bCUYU5SZ+8ZlV+w=="
-    ],
-    "@babel/helper-validator-identifier": [
-      "@babel/helper-validator-identifier@7.29.7",
-      "",
-      {},
-      "sha512-qehxGkRj55h/ff8EMaJ+cYhyaKlHIxqYDn682wQD7RNp9UujOQsHog2uS0r2vzr4pW+sXf90NeeayjcNaX3fFg=="
-    ],
-    "@babel/helper-validator-option": [
-      "@babel/helper-validator-option@7.29.7",
-      "",
-      {},
-      "sha512-N9ZErrD+yW5geCDtBqnOoxmR8+tNKiGuxKlDpuJxfsqpa2dFcexaziGAE/qoHLiDDreVNMupxGmSoNlyvsA3gw=="
-    ],
-    "@babel/helpers": [
-      "@babel/helpers@7.29.15",
-      "",
-      {
-        "dependencies": {
-          "@babel/template": "^7.29.7",
-          "@babel/types": "^7.29.15"
-        }
-      },
-      "sha512-l+ezV2czw3t2d2ELq+3CwPL4WLKK5O8IywBXb9/gpmbCOVZFmRYJPmHVqSCv2k+8iKbE30Zf54siOoIZ52XOxA=="
-    ],
-    "@babel/parser": [
-      "@babel/parser@7.29.15",
-      "",
-      {
-        "dependencies": {
-          "@babel/types": "^7.29.15"
-        },
-        "bin": "./bin/babel-parser.js"
-      },
-      "sha512-RpKWyisHoP81twtSCgmE02iU0RnPcq1DN5bBEbpUePrjA9Q3wXhufnCJrrayPpoZieqFh3zyZQqwtSK0gGccRA=="
-    ],
-    "@babel/plugin-syntax-jsx": [
-      "@babel/plugin-syntax-jsx@7.29.7",
-      "",
-      {
-        "dependencies": {
-          "@babel/helper-plugin-utils": "^7.29.7"
-        },
-        "peerDependencies": {
-          "@babel/core": "^7.0.0-0"
-        }
-      },
-      "sha512-TSu8+mHCoEaaCDEZ0I3+6mvTBYR4PCxQwf2z9/r5Tbztv6NaLR3B9thGTTxX2WGuGHJqRiAbKPeGTJ5XWXVg6A=="
-    ],
-    "@babel/plugin-syntax-typescript": [
-      "@babel/plugin-syntax-typescript@7.29.7",
-      "",
-      {
-        "dependencies": {
-          "@babel/helper-plugin-utils": "^7.29.7"
-        },
-        "peerDependencies": {
-          "@babel/core": "^7.0.0-0"
-        }
-      },
-      "sha512-ngr+82Sh0xMz25TPCZi+nC2iTzjfCdWS2ONXTp/PtSCHCgaCNBpdMqgvJ2ccdLlClVZ7sisIgB914j/JFe+RZA=="
-    ],
-    "@babel/plugin-transform-modules-commonjs": [
-      "@babel/plugin-transform-modules-commonjs@7.29.14",
-      "",
-      {
-        "dependencies": {
-          "@babel/helper-module-transforms": "^7.29.14",
-          "@babel/helper-plugin-utils": "^7.29.7"
-        },
-        "peerDependencies": {
-          "@babel/core": "^7.0.0-0"
-        }
-      },
-      "sha512-mbv2yy5dqP6e3DbusCx+5AypXkFbyJD/JhG4/XhA+BIADOw5o7W+X0ewSp/h3w7gRL3oR5yny2/K8ljiydj4uA=="
-    ],
-    "@babel/plugin-transform-typescript": [
-      "@babel/plugin-transform-typescript@7.29.15",
-      "",
-      {
-        "dependencies": {
-          "@babel/helper-annotate-as-pure": "^7.29.7",
-          "@babel/helper-create-class-features-plugin": "^7.29.13",
-          "@babel/helper-plugin-utils": "^7.29.7",
-          "@babel/helper-skip-transparent-expression-wrappers": "^7.29.13",
-          "@babel/plugin-syntax-typescript": "^7.29.7"
-        },
-        "peerDependencies": {
-          "@babel/core": "^7.0.0-0"
-        }
-      },
-      "sha512-FFuMssbHj8DFMDsTH8xrgKBiE1eXuDvO9jLqav7/vsIe6YdoyPQbWCgLNzQxkcIkOv5itBD17TvZkHGIjUMzLg=="
-    ],
-    "@babel/preset-typescript": [
-      "@babel/preset-typescript@7.27.1",
-      "",
-      {
-        "dependencies": {
-          "@babel/helper-plugin-utils": "^7.27.1",
-          "@babel/helper-validator-option": "^7.27.1",
-          "@babel/plugin-syntax-jsx": "^7.27.1",
-          "@babel/plugin-transform-modules-commonjs": "^7.27.1",
-          "@babel/plugin-transform-typescript": "^7.27.1"
-        },
-        "peerDependencies": {
-          "@babel/core": "^7.0.0-0"
-        }
-      },
-      "sha512-l7WfQfX0WK4M0v2RudjuQK4u99BS6yLHYEmdtVPP7lKV013zr9DygFuWNlnbvQ9LR+LS0Egz/XAvGx5U9MX0fQ=="
-    ],
-    "@babel/template": [
-      "@babel/template@7.29.7",
-      "",
-      {
-        "dependencies": {
-          "@babel/code-frame": "^7.29.7",
-          "@babel/parser": "^7.29.7",
-          "@babel/types": "^7.29.7"
-        }
-      },
-      "sha512-puq+Gf35oI24FeN11LkoUQFqv9uwNeWpxXZi/Ji3rRIoKAzKnxRaZ+Gkj0vKS9ZCiTESfng1N9LyOyXvo+m+Gg=="
-    ],
-    "@babel/traverse": [
-      "@babel/traverse@7.29.15",
-      "",
-      {
-        "dependencies": {
-          "@babel/code-frame": "^7.29.7",
-          "@babel/generator": "^7.29.15",
-          "@babel/helper-globals": "^7.29.7",
-          "@babel/parser": "^7.29.15",
-          "@babel/template": "^7.29.7",
-          "@babel/types": "^7.29.15",
-          "debug": "^4.3.1"
-        }
-      },
-      "sha512-ZfawBo2i8vvt+BTt37dWDKBPjUfm/H+bw+ltwsCRhW7gPtyNVwUXuNo54eO2Xo+P4VXpalPFfFISbBTRKC8SOQ=="
-    ],
-    "@babel/types": [
-      "@babel/types@7.29.15",
-      "",
-      {
-        "dependencies": {
-          "@babel/helper-string-parser": "^7.29.15",
-          "@babel/helper-validator-identifier": "^7.29.7"
-        }
-      },
-      "sha512-/XKpKDakL//LZ66bq1XsZOswuqeI5MZqPLDu18o3XdkU1fNJ7bdPtzgnc4ZNS+bBGHV0FJG8jjb8SwcC3nNVQQ=="
-    ],
-    "@jridgewell/gen-mapping": [
-      "@jridgewell/gen-mapping@0.3.13",
-      "",
-      {
-        "dependencies": {
-          "@jridgewell/sourcemap-codec": "^1.5.0",
-          "@jridgewell/trace-mapping": "^0.3.24"
-        }
-      },
-      "sha512-2kkt/7niJ6MgEPxF0bYdQ6etZaA+fQvDcLKckhy1yIQOzaoKjBBjSj63/aLVjYE3qhRt5dvM+uUyfCg6UKCBbA=="
-    ],
-    "@jridgewell/remapping": [
-      "@jridgewell/remapping@2.3.5",
-      "",
-      {
-        "dependencies": {
-          "@jridgewell/gen-mapping": "^0.3.5",
-          "@jridgewell/trace-mapping": "^0.3.24"
-        }
-      },
-      "sha512-LI9u/+laYG4Ds1TDKSJW2YPrIlcVYOwi2fUC6xB43lueCjgxV4lffOCZCtYFiH6TNOX+tQKXx97T4IKHbhyHEQ=="
-    ],
-    "@jridgewell/resolve-uri": [
-      "@jridgewell/resolve-uri@3.1.3",
-      "",
-      {},
-      "sha512-lhTtjtoEArWBjismtfS761S9Hlyn+nIZqOZVYoZ1Xn82PMNMVnk+jj/NhC4fAXGTs7ydONcJiR5vyQBTMDu27g=="
-    ],
-    "@jridgewell/sourcemap-codec": [
-      "@jridgewell/sourcemap-codec@1.6.0",
-      "",
-      {},
-      "sha512-T7jf+5zgsZHwNJ4lvQ7/aezbyk0nNX+zJVWpmHA7VYsEx7a7qr5Rg5IbtJFqkgze5Y2sruq1RUY8Q837Od7iFw=="
-    ],
-    "@jridgewell/trace-mapping": [
-      "@jridgewell/trace-mapping@0.3.31",
-      "",
-      {
-        "dependencies": {
-          "@jridgewell/resolve-uri": "^3.1.0",
-          "@jridgewell/sourcemap-codec": "^1.4.14"
-        }
-      },
-      "sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw=="
-    ],
-    "@opentui/core": [
-      "@opentui/core@0.9.9",
-      "",
-      {
-        "dependencies": {
-          "bun-ffi-structs": "0.3.1",
-          "diff": "9.0.0",
-          "string-width": "7.2.0"
-        },
-        "optionalDependencies": {
-          "@opentui/core-darwin-arm64": "0.9.9",
-          "@opentui/core-darwin-x64": "0.9.9",
-          "@opentui/core-linux-arm64": "0.9.9",
-          "@opentui/core-linux-arm64-musl": "0.9.9",
-          "@opentui/core-linux-x64": "0.9.9",
-          "@opentui/core-linux-x64-musl": "0.9.9",
-          "@opentui/core-win32-arm64": "0.9.9",
-          "@opentui/core-win32-x64": "0.9.9"
-        },
-        "peerDependencies": {
-          "web-tree-sitter": "0.25.10"
-        }
-      },
-      "sha512-Dq4pFkTvM6QkQw8lcplnRF1JFbW5vSSYmymUA/nIVKOoqSUV/cxV3ns3KkOGwzR/JpeGxGrzc4wXEuY5RYrTzQ=="
-    ],
-    "@opentui/core-darwin-arm64": [
-      "@opentui/core-darwin-arm64@0.9.9",
-      "",
-      {
-        "os": "darwin",
-        "cpu": "arm64"
-      },
-      "sha512-KmDAKo9GnvJ8HNw8C9YSUdeA8jO1xjp7YxObPhhfdxfpWCwHOrM2W91pmgW14p52vOdvhCBMZvgX/1mHFAXYbQ=="
-    ],
-    "@opentui/core-darwin-x64": [
-      "@opentui/core-darwin-x64@0.9.9",
-      "",
-      {
-        "os": "darwin",
-        "cpu": "x64"
-      },
-      "sha512-3fz8z5kZwawz/PvewzDVDkyVYMrLqIDA/Eat1jwVkzFrqCVqh903P7Qr6Wpf/Ahg5La/qqqZMxRRYjc40qEW+A=="
-    ],
-    "@opentui/core-linux-arm64": [
-      "@opentui/core-linux-arm64@0.9.9",
-      "",
-      {
-        "os": "linux",
-        "cpu": "arm64"
-      },
-      "sha512-nHLjJH04gqsE2WW6P0yNuzlxddeBYTwDpyDfscico9YBtOj21stfpEf7G5PIGhfeMCSmsY3D1B52ebrISq0YgA=="
-    ],
-    "@opentui/core-linux-arm64-musl": [
-      "@opentui/core-linux-arm64-musl@0.9.9",
-      "",
-      {
-        "os": "linux",
-        "cpu": "arm64",
-        "libc": "musl"
-      },
-      "sha512-FdbKKXfXk6Y5z46wojVNnHyPuEns8Dn7/ONhYTgBi0Z/dBVc/aRWRYzXHIn7x3ZBLpA0fNU01wTAW3SxgOmBmQ=="
-    ],
-    "@opentui/core-linux-x64": [
-      "@opentui/core-linux-x64@0.9.9",
-      "",
-      {
-        "os": "linux",
-        "cpu": "x64"
-      },
-      "sha512-7W0ffV5ci202+6IkY3oh5Y67QWj/CjVJY0LkSaGu56/rLtRWL6RIl0/V9S5NSu2EcwqAyTp8C+EIhBdOoDwhCA=="
-    ],
-    "@opentui/core-linux-x64-musl": [
-      "@opentui/core-linux-x64-musl@0.9.9",
-      "",
-      {
-        "os": "linux",
-        "cpu": "x64",
-        "libc": "musl"
-      },
-      "sha512-LvFHYVK/oWTsjaMj7UknAWMmRlhfpo85vW+RALHd2Y/t0PnRCHlEr2uRWPAlrymqIxU4tqei6BIodQLozc0HLg=="
-    ],
-    "@opentui/core-win32-arm64": [
-      "@opentui/core-win32-arm64@0.9.9",
-      "",
-      {
-        "os": "win32",
-        "cpu": "arm64"
-      },
-      "sha512-EiLfLFuNV4z1iXzx0fCDKGuweME4qkQOZgtLQmKak7IXicng02w3hbgkeWZrtPvuuZWB3WkqnNa0j6OD7UbpJQ=="
-    ],
-    "@opentui/core-win32-x64": [
-      "@opentui/core-win32-x64@0.9.9",
-      "",
-      {
-        "os": "win32",
-        "cpu": "x64"
-      },
-      "sha512-WhLVmvPr5V+K0LN7ss0Ss0LxgYHyM0SKAaOtWP9oJSt4LnyFnRd3Hy6OQh67dANlCmr/sSkRN8OqQ0thmWuFyA=="
-    ],
-    "@opentui/solid": [
-      "@opentui/solid@0.9.9",
-      "",
-      {
-        "dependencies": {
-          "@babel/core": "7.29.7",
-          "@babel/preset-typescript": "7.27.1",
-          "@opentui/core": "0.9.9",
-          "babel-preset-solid": "1.9.16",
-          "entities": "7.0.1",
-          "s-js": "^0.4.9"
-        },
-        "peerDependencies": {
-          "solid-js": "^1.9.12"
-        }
-      },
-      "sha512-8bDc7vZThFMK4QX2LtHz+sHiZAdwwIn6c/0Pm4iFKoUSkCtuHg6YcXK5c7ZZdReXXMPbfh5Km9MI8iL0LW2ddg=="
-    ],
-    "ansi-regex": [
-      "ansi-regex@6.6.0",
-      "",
-      {},
-      "sha512-XZ5apbzreCbXSKwPjJstu8R0zOi247w3XYwWxtwBXgpZrCyc1Ka7p9/xY0A9/diMewmHbEKz+FIraWaEWjlN5g=="
-    ],
-    "babel-plugin-jsx-dom-expressions": [
-      "babel-plugin-jsx-dom-expressions@0.40.14",
-      "",
-      {
-        "dependencies": {
-          "@babel/helper-module-imports": "7.18.6",
-          "@babel/plugin-syntax-jsx": "^7.18.6",
-          "@babel/types": "^7.20.7",
-          "html-entities": "2.3.3",
-          "parse5": "^7.1.2"
-        },
-        "peerDependencies": {
-          "@babel/core": "^7.20.12"
-        }
-      },
-      "sha512-5RDcd9lN4eVJyvIrkV7xwuGT+EYVTnWmqO9A8alGRVVLY95aA/U0cNGWv3ThWeI+/ufe2MMS6lILyuWsHmFBgA=="
-    ],
-    "babel-preset-solid": [
-      "babel-preset-solid@1.9.16",
-      "",
-      {
-        "dependencies": {
-          "babel-plugin-jsx-dom-expressions": "^0.40.11"
-        },
-        "peerDependencies": {
-          "@babel/core": "^7.0.0",
-          "solid-js": "^1.9.16"
-        },
-        "optionalPeers": [
-          "solid-js"
-        ]
-      },
-      "sha512-+0h40Qk2oBfkQ4OGDBHIDtvq/XQiOnCfzjNHmMxriAr8MmdsaIbyJgqYglDs4d70sF8O08sSpx61TKdpUt3oRw=="
-    ],
-    "baseline-browser-mapping": [
-      "baseline-browser-mapping@2.11.39",
-      "",
-      {
-        "bin": {
-          "baseline-browser-mapping": "dist/cli.cjs"
-        }
-      },
-      "sha512-Q9buOYhr2ggrEZpImICecZTJHCCd8yXkRUokFlUEQ8uiD6oP82F4W4jWnhOHZYV+wlvrC51V7Wy0ULyWjil5Wg=="
-    ],
-    "browserslist": [
-      "browserslist@4.29.6",
-      "",
-      {
-        "dependencies": {
-          "baseline-browser-mapping": "^2.11.37",
-          "caniuse-lite": "^1.0.30001826",
-          "electron-to-chromium": "^1.5.486",
-          "node-releases": "^2.0.64",
-          "update-browserslist-db": "^1.4.0"
-        },
-        "bin": {
-          "browserslist": "cli.js"
-        }
-      },
-      "sha512-CmVVIQ3RVc5HxYEc9X84GvxK/C8C1wH8TlKAiO7uTxF8PDwt7r8t9Qk3J9NkMOVzX5O/HbLv3yzxZg9HPrnI9w=="
-    ],
-    "bun-ffi-structs": [
-      "bun-ffi-structs@0.3.1",
-      "",
-      {
-        "peerDependencies": {
-          "typescript": "^5"
-        }
-      },
-      "sha512-3gM7PpVWLyrwxWjcilSiGuhWanhZivvo6l0u573NziPH6f/gwk6McbaYgn7oJWov6pKGRTDbrg94W5DcJsKTtQ=="
-    ],
-    "caniuse-lite": [
-      "caniuse-lite@1.0.30001828",
-      "",
-      {},
-      "sha512-7MWeT+3DlrpuDybTWHl4Zb1Z80Z1fLLnOXuBjDXebzDVcqnEWUlV8JcbASg8B8BhcW8QT2UiR1KAtzYFIZHZYA=="
-    ],
-    "convert-source-map": [
-      "convert-source-map@2.0.0",
-      "",
-      {},
-      "sha512-Kvp459HrV2FEJ1CAsi1Ku+MY3kasH19TFykTz2xWmMeq6bk2NU3XXvfJ+Q61m0xktWwt+1HSYf3JZsTms3aRJg=="
-    ],
-    "csstype": [
-      "csstype@3.2.4",
-      "",
-      {},
-      "sha512-PoKaoPzQapnEoqUSnHx1u6W6ku8CVEgKsnpmmzU3m1nwkidpPBQ8V/Zq2+bWNrsOKoKLwTGdbx6xF7BXP1zLVQ=="
-    ],
-    "debug": [
-      "debug@4.4.3",
-      "",
-      {
-        "dependencies": {
-          "ms": "^2.1.3"
-        },
-        "peerDependencies": {
-          "supports-color": "*"
-        },
-        "optionalPeers": [
-          "supports-color"
-        ]
-      },
-      "sha512-RGwwWnwQvkVfavKVt22FGLw+xYSdzARwm0ru6DhTVA3umU5hZc28V3kO4stgYryrTlLpuvgI9GiijltAjNbcqA=="
-    ],
-    "diff": [
-      "diff@9.0.0",
-      "",
-      {},
-      "sha512-svtcdpS8CgJyqAjEQIXdb3OjhFVVYjzGAPO8WGCmRbrml64SPw/jJD4GoE98aR7r25A0XcgrK3F02yw9R/vhQw=="
-    ],
-    "electron-to-chromium": [
-      "electron-to-chromium@1.5.494",
-      "",
-      {},
-      "sha512-Tph7ohL4Xc0ft3DXElYEIVTmPI3H0MtPCTdgtz5AwWGZG6q+vMiT3IzJ3RJX/HJQ8pYzeimQyvi6SsBTOS0nyQ=="
-    ],
-    "emoji-regex": [
-      "emoji-regex@10.6.0",
-      "",
-      {},
-      "sha512-toUI84YS5YmxW219erniWD0CIVOo46xGKColeNQRgOzDorgBi1v4D71/OFzgD9GO2UGKIv1C3Sp8DAn0+j5w7A=="
-    ],
-    "entities": [
-      "entities@7.0.1",
-      "",
-      {},
-      "sha512-TWrgLOFUQTH994YUyl1yT4uyavY5nNB5muff+RtWaqNVCAK408b5ZnnbNAUEWLTCpum9w6arT70i1XdQ4UeOPA=="
-    ],
-    "escalade": [
-      "escalade@3.2.0",
-      "",
-      {},
-      "sha512-WUj2qlxaQtO4g6Pq5c29GTcWGDyd8itL8zTlipgECz3JesAiiOKotd8JU6otB3PACgG6xkJUyVhboMS+bje/jA=="
-    ],
-    "gensync": [
-      "gensync@1.0.0-beta.2",
-      "",
-      {},
-      "sha512-3hN7NaskYvMDLQY55gnW3NQ+mesEAepTqlg+VEbj7zzqEMBVNhzcGYYeqFo/TlYz6eQiFcp1HcsCZO+nGgS8zg=="
-    ],
-    "get-east-asian-width": [
-      "get-east-asian-width@1.6.0",
-      "",
-      {},
-      "sha512-QRbvDIbx6YklUe6RxeTeleMR0yv3cYH6PsPZHcnVn7xv7zO1BHN8r0XETu8n6Ye3Q+ahtSarc3WgtNWmehIBfA=="
-    ],
-    "js-tokens": [
-      "js-tokens@4.0.0",
-      "",
-      {},
-      "sha512-RdJUflcE3cUzKiMqQgsCu06FPu9UdIJO0beYbPhHN4k6apgJtifcoCtT9bcxOpYBtpD2kCM6Sbzg4CausW/PKQ=="
-    ],
-    "jsesc": [
-      "jsesc@3.1.0",
-      "",
-      {
-        "bin": {
-          "jsesc": "bin/jsesc"
-        }
-      },
-      "sha512-/sM3dO2FOzXjKQhJuo0Q173wf2KOo8t4I8vHy6lF9poUp7bKT0/NHE8fPX23PwfhnykfqnC2xRxOnVw5XuGIaA=="
-    ],
-    "json5": [
-      "json5@2.2.3",
-      "",
-      {
-        "bin": {
-          "json5": "lib/cli.js"
-        }
-      },
-      "sha512-XmOWe7eyHYH14cLdVPoyg+GOH3rYX++KpzrylJwSW98t3Nk+U8XOl8FWKOgwtzdb8lXGf6zYwDUzeHMWfxasyg=="
-    ],
-    "ms": [
-      "ms@2.1.3",
-      "",
-      {},
-      "sha512-6FlzubTLZG3J2a/NVCAleEhjzq5oxgHyaCU9yYXvcLsvoVaHJq/s5xXI6/XXP6tz7R9xAOtHnSO/tXtF3WRTlA=="
-    ],
-    "node-releases": [
-      "node-releases@2.0.66",
-      "",
-      {},
-      "sha512-uSMWN9/XtWzxaE0d9ZNHe00Hda6028AXH3WRjTsK71neiPCSeL5nGSD9MXTQX/6Qx0k7Op1AyyinmIUw9fBzrg=="
-    ],
-    "parse5": [
-      "parse5@7.3.0",
-      "",
-      {
-        "dependencies": {
-          "entities": "^6.0.0"
-        }
-      },
-      "sha512-IInvU7fabl34qmi9gY8XOVxhYyMyuH2xUNpb2q8/Y+7552KlejkRvqvD19nMoUW/uQGGbqNpA6Tufu5FL5BZgw=="
-    ],
-    "picocolors": [
-      "picocolors@1.1.1",
-      "",
-      {},
-      "sha512-xceH2snhtb5M9liqDsmEw56le376mTZkEX/jEb/RxNFyegNul7eNslCXP9FDj/Lcu0X8KEyMceP2ntpaHrDEVA=="
-    ],
-    "s-js": [
-      "s-js@0.4.9",
-      "",
-      {},
-      "sha512-RtpOm+cM6O0sHg6IA70wH+UC3FZcND+rccBZpBAHzlUgNO2Bm5BN+FnM8+OBxzXdwpKWFwX11JGF0MFRkhSoIQ=="
-    ],
-    "seroval": [
-      "seroval@1.6.12",
-      "",
-      {},
-      "sha512-CqbIVfk/7GL3ITwZI55lcPbpQbjHZ2DD5cUj4iH7E9YsCfHNJV1mx7yNp86Z84w5IpmkZZS/2s5vPOWmVWSdQg=="
-    ],
-    "seroval-plugins": [
-      "seroval-plugins@1.6.12",
-      "",
-      {
-        "peerDependencies": {
-          "seroval": "^1.0"
-        }
-      },
-      "sha512-+reiwp/lYxiyctSrdvX7OQ1YLrcbWYgBiZrhSFL+V43b0/DGRLNVSDyZINbQe+tWplPOI2fw2dPrdv6hcc09kQ=="
-    ],
-    "solid-js": [
-      "solid-js@1.9.20",
-      "",
-      {
-        "dependencies": {
-          "csstype": "^3.1.0",
-          "seroval": "~1.6.11",
-          "seroval-plugins": "~1.6.8"
-        }
-      },
-      "sha512-7zEbPxRU5/hHX8O/rYtQ34p/wq44w09gv0u4+myOW5Ode8unKhoG5FbcGlqRXKqqDuDW9yOJ1OXoHgUUl/1f3Q=="
-    ],
-    "string-width": [
-      "string-width@7.2.0",
-      "",
-      {
-        "dependencies": {
-          "emoji-regex": "^10.3.0",
-          "get-east-asian-width": "^1.0.0",
-          "strip-ansi": "^7.1.0"
-        }
-      },
-      "sha512-tsaTIkKW9b4N+AEj+SVA+WhJzV7/zMhcSu78mLKWSk7cXMOSHsBKFWUs0fWwq8QyK3MgJBQRX6Gbi4kYbdvGkQ=="
-    ],
-    "strip-ansi": [
-      "strip-ansi@7.2.0",
-      "",
-      {
-        "dependencies": {
-          "ansi-regex": "^6.2.2"
-        }
-      },
-      "sha512-yDPMNjp4WyfYBkHnjIRLfca1i6KMyGCtsVgoKe/z1+6vukgaENdgGBZt+ZmKPc4gavvEZ5OgHfHdrazhgNyG7w=="
-    ],
-    "typescript": [
-      "typescript@5.9.3",
-      "",
-      {
-        "bin": {
-          "tsc": "bin/tsc",
-          "tsserver": "bin/tsserver"
-        }
-      },
-      "sha512-jl1vZzPDinLr9eUt3J/t7V6FgNEw9QjvBPdysz9KfQDD41fQrC2Y4vKQdiaUpFT4bXlb1RHhLpp8wtm6M5TgSw=="
-    ],
-    "update-browserslist-db": [
-      "update-browserslist-db@1.4.0",
-      "",
-      {
-        "dependencies": {
-          "escalade": "^3.2.0",
-          "picocolors": "^1.1.1"
-        },
-        "peerDependencies": {
-          "browserslist": ">= 4.21.0"
-        },
-        "bin": {
-          "update-browserslist-db": "cli.js"
-        }
-      },
-      "sha512-WPJuOnjI9FWDct4fB+ej4Mz8opLaw5CDcZ2t44tFZ0vIQVYWzBhWR3mkixuUj/A7+vY4V9+ApOZ2YYLwdgq46w=="
-    ],
-    "web-tree-sitter": [
-      "web-tree-sitter@0.25.10",
-      "",
-      {
-        "peerDependencies": {
-          "@types/emscripten": "^1.40.0"
-        },
-        "optionalPeers": [
-          "@types/emscripten"
-        ]
-      },
-      "sha512-Y09sF44/13XvgVKgO2cNDw5rGk6s26MgoZPXLESvMXeefBf7i6/73eFurre0IsTW6E14Y0ArIzhUMmjoc7xyzA=="
-    ],
-    "yallist": [
-      "yallist@3.1.1",
-      "",
-      {},
-      "sha512-a4UGQaWPH59mOXUYnAG2ewncQS4i4F43Tv3JoAM+s2VDAmS9NsK8GpDMLrCHPksFT7h3K6TOoUNn2pb7RoXx4g=="
-    ],
-    "@babel/core/semver": [
-      "semver@6.3.2",
-      "",
-      {
-        "bin": {
-          "semver": "bin/semver.js"
-        }
-      },
-      "sha512-GYrCADwpu6yV5OAvchkQ27Z5wwMxWAEMg5NNWjyHh/5DboFFqbdbvYNIvZouQpxXyeMPoTOh0vdPYKlf0ZswdQ=="
-    ],
-    "@babel/helper-compilation-targets/lru-cache": [
-      "lru-cache@5.1.1",
-      "",
-      {
-        "dependencies": {
-          "yallist": "^3.0.2"
-        }
-      },
-      "sha512-KpNARQA3Iwv+jTA0utUVVbrh+Jlrr1Fv0e56GGzAFOXN7dk/FviaDW8LHmK52DlcH4WP2n6gI8vN1aesBFgo9w=="
-    ],
-    "@babel/helper-compilation-targets/semver": [
-      "semver@6.3.2",
-      "",
-      {
-        "bin": {
-          "semver": "bin/semver.js"
-        }
-      },
-      "sha512-GYrCADwpu6yV5OAvchkQ27Z5wwMxWAEMg5NNWjyHh/5DboFFqbdbvYNIvZouQpxXyeMPoTOh0vdPYKlf0ZswdQ=="
-    ],
-    "@babel/helper-create-class-features-plugin/semver": [
-      "semver@6.3.2",
-      "",
-      {
-        "bin": {
-          "semver": "bin/semver.js"
-        }
-      },
-      "sha512-GYrCADwpu6yV5OAvchkQ27Z5wwMxWAEMg5NNWjyHh/5DboFFqbdbvYNIvZouQpxXyeMPoTOh0vdPYKlf0ZswdQ=="
-    ],
-    "babel-plugin-jsx-dom-expressions/@babel/helper-module-imports": [
-      "@babel/helper-module-imports@7.18.6",
-      "",
-      {
-        "dependencies": {
-          "@babel/types": "^7.18.6"
-        }
-      },
-      "sha512-0NFvs3VkuSYbFi1x2Vd6tKrywq+z/cLeYC/RJNFrIX/30Bf5aiGYbtvGXolEktzJH8o5E5KJ3tT+nkxuuZFVlA=="
-    ],
-    "babel-plugin-jsx-dom-expressions/html-entities": [
-      "html-entities@2.3.3",
-      "",
-      {},
-      "sha512-DV5Ln36z34NNTDgnz0EWGBLZENelNAtkiFA4kyNOG2tDI6Mz1uSWiq1wAKdyjnJwyDiDO7Fa2SO1CTxPXL8VxA=="
-    ],
-    "parse5/entities": [
-      "entities@6.0.1",
-      "",
-      {},
-      "sha512-aN97NXWF6AWBTahfVOIrB/NShkzi5H7F9r1s9mD3cDj4Ko5f2qhhVoYMibXF7GlLveb/D2ioWay8lxI97Ven3g=="
-    ]
-  }
-}
-`;
-
-class TuiUnavailable extends TaggedError2("TuiUnavailable") {
-  get message() {
-    return this.reason;
-  }
-}
-var pathModule = (platform) => platform === "win32" ? win3212 : posix11;
-var cacheHome = (env, platform = process.platform) => {
-  const home = homeDirectory2(env);
-  const { join } = pathModule(platform);
-  if (platform === "win32")
-    return firstNonEmpty2(env["LOCALAPPDATA"]) ?? join(home, "AppData", "Local");
-  const xdg = firstNonEmpty2(env["XDG_CACHE_HOME"]);
-  return xdg !== undefined && (xdg.startsWith("/") || xdg.startsWith("\\")) ? xdg : join(home, ".cache");
-};
-var guardedFolders = (env, platform) => {
-  const { join } = pathModule(platform);
-  const holyagent = join(cacheHome(env, platform), "holyagent");
-  return [holyagent, join(holyagent, "setup-tui")];
-};
-var lockHash = (lock) => new Bun.CryptoHasher("sha256").update(lock).digest("hex").slice(0, 8);
-var tuiDirectory = (env, packages = TUI_PACKAGES, platform = process.platform, lock = TUI_LOCK) => pathModule(platform).join(guardedFolders(env, platform)[1] ?? "", [
-  ...Object.entries(packages).toSorted(([a], [b]) => a < b ? -1 : 1).map(([name, version]) => `${name.replace(/^@/, "").replace("/", "-")}-${version}`),
-  lockHash(lock)
-].join("_"));
-var INSTALLED_MARKER = ".holyagent-installed";
-var markerText = (packages, lock) => `${JSON.stringify({ packages, lock: lockHash(lock) })}
-`;
-var oneLine4 = (text) => plain(text.trim().split(`
-`)[0] ?? "").trim();
-var failureLine = (text) => {
-  const lines = text.split(`
-`).map((line) => plain(line).trim()).filter((line) => line !== "");
-  return lines.find((line) => /^error/i.test(line)) ?? lines.at(-1) ?? "";
-};
-var unavailable = (what, cause) => new TuiUnavailable({
-  reason: plain(`${what}: ${oneLine4(cause instanceof Error ? cause.message : String(cause))}`)
-});
-var bunInstall = (directory, packages, lock = TUI_LOCK) => gen2(function* () {
-  const manifest = `${JSON.stringify({ name: TUI_MANIFEST_NAME, private: true, dependencies: packages }, undefined, 2)}
-`;
-  for (const [file, text] of [
-    ["package.json", manifest],
-    ["bun.lock", lock]
-  ])
-    yield* tryPromise2({
-      try: () => Bun.write(join33(directory, file), text, { createPath: true }),
-      catch: (cause) => unavailable(`cannot write ${join33(directory, file)}`, cause)
-    });
-  const shell = yield* Shell;
-  const result = yield* shell.run("bun", [
-    "--no-env-file",
-    `--config=${EMPTY_BUNFIG}`,
-    "install",
-    "--frozen-lockfile",
-    "--ignore-scripts"
-  ], { cwd: directory });
-  if (result.exitCode !== 0)
-    return yield* new TuiUnavailable({
-      reason: `bun install failed (exit ${result.exitCode}): ${failureLine(result.stderr || result.stdout)}`
-    });
-});
-var importFile = (path) => tryPromise2({
-  try: () => import(pathToFileURL(path).href),
-  catch: (cause) => unavailable(`cannot import ${path}`, cause)
-});
-var installedVersion = (directory, name) => tryPromise2(() => Bun.file(join33(directory, "node_modules", name, "package.json")).json()).pipe(map4((manifest) => typeof manifest === "object" && manifest !== null && ("version" in manifest) ? manifest.version : undefined), orElseSucceed2(() => {
-  return;
-}));
-var hasPackages = (directory, packages) => forEach2(Object.entries(packages), ([name, version]) => installedVersion(directory, name).pipe(map4((found) => found === version))).pipe(map4((all) => all.every(Boolean)));
-var installed = (directory, packages, lock) => tryPromise2(() => Bun.file(join33(directory, INSTALLED_MARKER)).text()).pipe(orElseSucceed2(() => {
-  return;
-}), flatMap2((marker) => marker === markerText(packages, lock) ? hasPackages(directory, packages) : succeed6(false)));
-var isSetupTuiModule = (value) => typeof value === "object" && value !== null && ("runSetupTui" in value) && typeof value.runSetupTui === "function";
-var importPackagedTui = (bundle) => gen2(function* () {
-  const preload = yield* try_2({
-    try: () => Bun.resolveSync("@opentui/solid/preload", dirname15(bundle)),
-    catch: (cause) => unavailable("cannot resolve the installed OpenTUI Solid preload", cause)
-  });
-  yield* importFile(preload);
-  return yield* importFile(bundle);
-});
-var loadPackagedSetupTui = (bundle = join33(import.meta.dir, TUI_BUNDLE)) => gen2(function* () {
-  const loaded = yield* importPackagedTui(bundle);
-  if (!isSetupTuiModule(loaded))
-    return yield* new TuiUnavailable({ reason: `${bundle} does not export runSetupTui` });
-  return loaded;
-});
-var fileSystem2 = (what, run) => tryPromise2({ try: run, catch: (cause) => unavailable(what, cause) });
-var STICKY = 512;
-var errorCode = (error) => typeof error === "object" && error !== null && ("code" in error) ? error.code : undefined;
-var privateFolder = (folder, uid, create, home) => gen2(function* () {
-  if (create)
-    yield* fileSystem2(`cannot create ${folder}`, () => mkdir12(folder, { recursive: true, mode: 448 }));
-  const found = yield* tryPromise2({
-    try: () => lstat12(folder),
-    catch: (cause) => cause
-  }).pipe(catch_2((cause) => errorCode(cause) === "ENOENT" && !create ? succeed6(undefined) : fail5(unavailable(`cannot check ${folder}`, cause))));
-  if (found === undefined || uid === undefined)
-    return;
-  const refuse = (why) => new TuiUnavailable({
-    reason: home !== undefined ? `the cache home ${folder} ${why}; fix it, or point XDG_CACHE_HOME at a folder of yours` : `the cache folder ${folder} ${why}; run chmod 700 on it, or remove it`
-  });
-  const target = home !== undefined && found.isSymbolicLink() ? yield* tryPromise2(() => stat7(folder)).pipe(catch_2(() => fail5(refuse("is not a plain directory")))) : found;
-  if (target.isSymbolicLink() || !target.isDirectory())
-    return yield* refuse("is not a plain directory");
-  if (target.uid !== uid)
-    return yield* refuse("belongs to another user");
-  if ((target.mode & 18) === 0 || home !== undefined && (target.mode & STICKY) !== 0)
-    return;
-  if (home !== undefined && (target.mode & 2) === 0 && (yield* home(target.gid)))
-    return;
-  return yield* refuse("can be written by others");
-});
-var namesPrivateGroup = (groupFile, gid, userName) => {
-  const entries = groupFile.split(`
-`).map((line) => line.split(":")).filter((fields) => fields[2] === String(gid));
-  return entries.length > 0 && entries.every(([name, , , members = ""]) => name === userName && members.split(",").filter((member) => member !== "").every((member) => member === userName));
-};
-var privateGroup = (gid, userName, groupFile) => (homeGid) => gid === undefined || homeGid !== gid ? succeed6(false) : gen2(function* () {
-  const name = userName ?? (yield* try_2(() => userInfo2().username));
-  const text = yield* tryPromise2(() => Bun.file(groupFile).text());
-  return namesPrivateGroup(text, gid, name);
-}).pipe(orElseSucceed2(() => false));
-var writeFresh = (target, text) => acquireUseRelease2(succeed6(`${target}.${crypto.randomUUID()}.tmp`), (temporary) => fileSystem2(`cannot write ${target}`, () => writeFile8(temporary, text, { flag: "wx", mode: 384 })).pipe(andThen2(fileSystem2(`cannot write ${target}`, () => rename7(temporary, target)))), (temporary) => promise2(() => rm12(temporary, { force: true })));
-var remove = (path) => promise2(() => rm12(path, { recursive: true, force: true }));
-var promote = (temporary, directory, packages, lock) => gen2(function* () {
-  for (let attempt = 0;attempt < 3; attempt += 1) {
-    const moved = yield* exit2(fileSystem2(`cannot move ${temporary}`, () => rename7(temporary, directory)));
-    if (moved._tag === "Success")
-      return;
-    if (yield* installed(directory, packages, lock))
-      return;
-    yield* remove(directory);
-  }
-  return yield* new TuiUnavailable({ reason: `cannot move the install into ${directory}` });
-});
-var STALE_AFTER_MS = 60 * 60 * 1000;
-var newestChange = (path) => gen2(function* () {
-  const modified = (entry) => tryPromise2(() => lstat12(entry)).pipe(map4((found) => found.mtimeMs), orElseSucceed2(() => 0));
-  const children = (folder) => tryPromise2(() => readdir5(folder)).pipe(map4((names) => names.map((name) => join33(folder, name))), orElseSucceed2(() => []));
-  const inside = [...yield* children(path), ...yield* children(join33(path, "node_modules"))];
-  const times = yield* forEach2([path, ...inside], modified, { concurrency: 16 });
-  return Math.max(...times);
-});
-var sweepStale = (directory, uid) => gen2(function* () {
-  const parent = dirname15(directory);
-  const prefix = `.${basename9(directory)}-`;
-  const cutoff = Date.now() - STALE_AFTER_MS;
-  const names = yield* tryPromise2(() => readdir5(parent));
-  yield* forEach2(names.filter((name) => name.startsWith(prefix)), (name) => gen2(function* () {
-    const path = join33(parent, name);
-    const found = yield* tryPromise2(() => lstat12(path));
-    if (found.isDirectory() && (uid === undefined || found.uid === uid) && (yield* newestChange(path)) < cutoff)
-      yield* remove(path);
-  }).pipe(ignore2));
-}).pipe(ignore2);
-var installAtomically = (directory, packages, lock, install, uid) => acquireUseRelease2(sweepStale(directory, uid).pipe(andThen2(fileSystem2(`cannot create a folder beside ${directory}`, () => mkdtemp6(join33(dirname15(directory), `.${basename9(directory)}-`))))), (temporary) => gen2(function* () {
-  yield* install(temporary, packages, lock);
-  if (!(yield* hasPackages(temporary, packages)))
-    return yield* new TuiUnavailable({
-      reason: `the install finished but ${directory} does not hold the expected package versions`
-    });
-  yield* writeFresh(join33(temporary, INSTALLED_MARKER), markerText(packages, lock));
-  yield* promote(temporary, directory, packages, lock);
-}), remove);
-var loadSetupTui = (env, options = {}) => gen2(function* () {
-  const packages = options.packages ?? TUI_PACKAGES;
-  const lock = options.lock ?? TUI_LOCK;
-  const directory = options.directory ?? tuiDirectory(env, packages, process.platform, lock);
-  const source = options.bundle ?? join33(import.meta.dir, TUI_BUNDLE);
-  const install = options.install ?? bunInstall;
-  const importModule = options.importModule ?? importFile;
-  const uid = options.uid ?? process.getuid?.();
-  const text = yield* tryPromise2({
-    try: () => Bun.file(source).text(),
-    catch: (cause) => unavailable(`the interface bundle ${source} is missing`, cause)
-  });
-  if (options.directory === undefined)
-    yield* privateFolder(cacheHome(env, process.platform), uid, false, privateGroup(options.gid ?? process.getgid?.(), options.userName, options.groupFile ?? "/etc/group"));
-  for (const folder of options.directory === undefined ? guardedFolders(env, process.platform) : [dirname15(directory)])
-    yield* privateFolder(folder, uid, true);
-  yield* privateFolder(directory, uid, false);
-  if (!(yield* installed(directory, packages, lock))) {
-    if (options.notify !== undefined)
-      yield* options.notify(`~ t3 tui: installing the setup interface into ${directory} (first run only)
-`);
-    yield* installAtomically(directory, packages, lock, install, uid);
-  }
-  const target = join33(directory, TUI_BUNDLE);
-  yield* writeFresh(target, text);
-  yield* importModule(join33(directory, "node_modules", "@opentui", "solid", "scripts", "preload.js"));
-  const loaded = yield* importModule(target);
-  if (!isSetupTuiModule(loaded))
-    return yield* new TuiUnavailable({ reason: `${target} does not export runSetupTui` });
-  return loaded;
-});
-
-var NAME = "OpenCode Browse";
-var PACKAGE = `${BROWSE_PACKAGE}@${BROWSE_VERSION}`;
-var Receipt = Struct({ version: String5.check(isPattern2(/^\d+\.\d+\.\d+$/)) });
-var receiptFile = (env) => join34(dirname16(userConfigFile(env)), "browse-setup.json");
-var browseEnv = { OPENCODE_BROWSER_AUTO_UPDATE: "off" };
-var planBrowse = fn2("planBrowse")(function* (env, packageRoot, platform = process.platform) {
-  const runner = packageRoot === undefined ? "unknown" : packageRunner(packageRoot, env);
-  const command = browseRunnerCommand(runner, "pair")?.join(" ");
-  return yield* gen2(function* () {
-    const pairing = yield* readBrowsePairing(env);
-    const profiles = (yield* findBrowseProfiles(env, platform)).map((profile) => ({ ...profile, profile: plain(profile.profile) })).sort((a, b) => Number(b.extension === "enabled") - Number(a.extension === "enabled"));
-    const installs = profiles.flatMap(({ browser, profile, extension }) => extension === "missing" ? [] : [{ browser, profile, enabled: extension === "enabled" }]);
-    const state = pairing.state === "paired" ? pairing : installs.length > 0 ? { state: "installed", installs } : { state: "missing", scanned: browserDirectories(env, platform).map(({ name }) => name) };
-    const status = describeBrowseState(state, runner);
-    const snapshot = yield* readJsonObjectSnapshot(receiptFile(env));
-    const receipt = snapshot.text === undefined ? undefined : is2(Receipt)(snapshot.value) ? snapshot.value : yield* new SetupFailure({ message: "Invalid HolyAgent Browse setup receipt" });
-    const next = state.state === "paired" ? "paired" : state.state === "installed" && state.installs.some(({ enabled }) => enabled) ? "pair" : "extension";
-    if (next === "paired" && receipt?.version === BROWSE_VERSION)
-      return {
-        state: `${status.text}; ${PACKAGE} was previously verified by setup`,
-        runner,
-        next: "none",
-        alreadyPaired: true,
-        profiles,
-        ...command === undefined ? {} : { command }
-      };
-    if (command === undefined)
-      return {
-        state: `${status.text}; the HolyAgent runner could not be identified`,
-        runner,
-        next: "none",
-        alreadyPaired: pairing.state === "paired",
-        profiles
-      };
-    const update = receipt !== undefined && receipt.version !== BROWSE_VERSION;
-    return {
-      state: update ? `${status.text}; previous managed CLI ${receipt.version}` : status.text,
-      action: update ? "Update" : "Configure",
-      command,
-      runner,
-      next,
-      alreadyPaired: pairing.state === "paired",
-      profiles,
-      receipt: { text: snapshot.text }
-    };
-  }).pipe(catchTag2("SetupFailure", (error) => succeed6({ state: error.message, runner, next: "none" })));
-});
-var browseProfileLabel = ({ browser, profile }) => `${browser}, ${profile}`;
-var targetNeeds = ({ target, guidance }) => `${NAME}: ${target}: ${guidance ?? "verify the browser and its extension manually"}`;
-var browseReview = (plan, selected, dryRun = false) => [
-  present(`${NAME}: ${plan.state}`),
-  ...(plan.profiles?.length ?? 0) === 0 ? [] : [
-    present(`${NAME}: detected profiles ${plan.profiles?.map(browseProfileLabel).join("; ") ?? ""}`)
-  ],
-  ...plan.action === undefined ? [] : !selected ? [skipped(`${NAME}: Skip Browser Use setup; no Browse command will run`)] : [
-    added(`${NAME}: ${plan.action} ${PACKAGE} with ${plan.runner}; keep existing pairing`),
-    ...plan.targets !== undefined ? [] : plan.next === "pair" ? [
-      hint(`${NAME}: setup ${dryRun ? "would run" : "runs"} ${plan.command ?? "the official pair command"} after you close the screen. Enter its code in the extension Options of ${plan.target ?? "your chosen browser profile"}`)
-    ] : plan.next === "extension" ? [
-      hint(`${NAME}: ${plan.guidance ?? "add or enable the extension before pairing"}, then rerun setup to pair`)
-    ] : []
-  ],
-  ...(plan.targets ?? []).map((target, index, targets) => target.next === "pair" ? hint(`${NAME}: ${target.target}: ${!selected || plan.action === undefined ? "no pairing command will run" : targets.findIndex(({ next }) => next === "pair") !== index ? "left pending to protect existing pairings" : dryRun ? "would ask for one one-time code" : "enter its own one-time code after closing this screen"}`) : hint(targetNeeds(target)))
-];
-var freshConnection = (before, after, started, finished) => {
-  if (after.state !== "paired")
-    return;
-  if (before.state !== "unpaired" || after.browsers.length !== 1)
-    return;
-  const entry = after.browsers[0];
-  return entry?.pairedAt !== undefined && entry.lastSeen !== undefined && started <= entry.pairedAt && entry.pairedAt <= entry.lastSeen && entry.lastSeen <= finished ? { ...entry, lastSeen: entry.lastSeen } : undefined;
-};
-var configureBrowse = fn2("configureBrowse")(function* (env, plan, pair, notify = () => void_3) {
-  const failure = (detail) => ({ ok: false, lines: [`! ${NAME}: ${detail}`] });
-  const version = browseRunnerCommand(plan.runner, "--version");
-  const pairCommand = browseRunnerCommand(plan.runner, "pair");
-  if (version === undefined || pairCommand === undefined || plan.receipt === undefined || plan.action === undefined || plan.next === "none")
-    return failure("no reviewed Browse setup action is available");
-  const [runner, ...versionArgs] = version;
-  if (runner === undefined)
-    return failure("no runner for the pinned Browse CLI");
-  const shell = yield* Shell;
-  const cwd = homeDirectory2(env);
-  const versionResult = yield* shell.run(runner, versionArgs, { cwd, env: browseEnv });
-  if (versionResult.exitCode !== 0) {
-    const detail = versionResult.stderr.split(/\r?\n/).map(plain).find((line) => /\b(?:error|failed|refusing)\b/i.test(line))?.trim().slice(0, 260);
-    return failure(`could not run ${PACKAGE} with ${runner} (exit ${versionResult.exitCode})${detail ? `: ${detail}` : ""}`);
-  }
-  if (versionResult.stdout.trim() !== BROWSE_VERSION)
-    return failure(`the ${runner} command did not resolve the exact CLI version ${BROWSE_VERSION}`);
-  const versionLine = present(`${NAME}: verified CLI ${PACKAGE} with ${runner}`);
-  const prior = yield* readBrowsePairing(env);
-  const targetLines = [];
-  let pairStarted;
-  if (plan.targets !== undefined) {
-    const ready = plan.targets.filter(({ next }) => next === "pair");
-    if (prior.state === "paired" && ready.length > 0)
-      return failure("a browser was paired since review. Existing pairings were kept; review again");
-    let requestedCode = false;
-    for (const target of plan.targets) {
-      if (target.next !== "pair") {
-        targetLines.push(hint(targetNeeds(target)));
-        continue;
-      }
-      if (requestedCode) {
-        targetLines.push(hint(`${NAME}: ${target.target}: pairing pending. No second code was requested to protect existing pairings. Check Options in the intended profile before pairing manually.`));
-        continue;
-      }
-      yield* notify(`${NAME}: ${target.target}. Enter this one-time code in that profile only.`);
-      const current = yield* readBrowsePairing(env);
-      if (current.state !== "unpaired")
-        return {
-          ok: false,
-          lines: [
-            versionLine,
-            ...targetLines,
-            `! ${NAME}: ${target.target}: the stored pairings changed; review setup again. No further code was requested.`
-          ]
-        };
-      const started = Date.now();
-      requestedCode = true;
-      const exit = yield* pair(runner, pairCommand.slice(1), {
-        cwd,
-        env: { ...env, ...browseEnv }
-      });
-      if (exit !== 0)
-        return {
-          ok: false,
-          lines: [
-            versionLine,
-            ...targetLines,
-            `! ${NAME}: ${target.target}: pairing was not confirmed (exit ${exit}). Check the selected profile before trying again.`
-          ]
-        };
-      const after = yield* readBrowsePairing(env);
-      const connection = freshConnection(prior, after, started, Date.now());
-      if (connection === undefined)
-        return {
-          ok: false,
-          lines: [
-            versionLine,
-            ...targetLines,
-            `! ${NAME}: ${target.target}: no single fresh Browse connection was confirmed. No further code was requested.`
-          ]
-        };
-      targetLines.push(present(`${NAME}: ${target.target}: a new connection was seen at ${new Date(connection.lastSeen).toISOString()}. Browse did not verify the local profile identity.`));
-    }
-    if (ready.length === 0 && prior.state === "unpaired")
-      return { ok: true, lines: [versionLine, ...targetLines] };
-  } else if (prior.state === "unpaired") {
-    if (plan.next !== "pair")
-      return {
-        ok: true,
-        lines: [
-          versionLine,
-          hint(`${NAME}: pairing is not complete; ${plan.guidance ?? "add or enable the extension"}, then rerun setup to pair`)
-        ]
-      };
-    pairStarted = Date.now();
-    const exit = yield* pair(runner, pairCommand.slice(1), { cwd, env: { ...env, ...browseEnv } });
-    if (exit !== 0)
-      return {
-        ok: false,
-        lines: [
-          versionLine,
-          `! ${NAME}: pairing was not confirmed (exit ${exit}); run setup again when ready to pair`
-        ]
-      };
-  }
-  const pairing = yield* readBrowsePairing(env);
-  if (pairing.state !== "paired")
-    return {
-      ok: false,
-      lines: [
-        versionLine,
-        ...targetLines,
-        `! ${NAME}: the CLI exited without a stored pairing; no update was recorded.`
-      ]
-    };
-  if (pairStarted !== undefined && freshConnection(prior, pairing, pairStarted, Date.now()) === undefined)
-    return {
-      ok: false,
-      lines: [
-        versionLine,
-        ...targetLines,
-        `! ${NAME}: the CLI exited with stored pairing records, but no single fresh connection was confirmed. The records were kept.`
-      ]
-    };
-  const file = receiptFile(env);
-  const { text } = plan.receipt;
-  const record = { version: BROWSE_VERSION };
-  const saved = text === undefined ? (yield* readJsonObjectSnapshot(file)).text === undefined && (yield* writeJsonObject(file, record, { mode: 384 }).pipe(as2(true))) : yield* writeJsonObjectIfUnchanged(file, record, text, { mode: 384 });
-  if (!saved)
-    return failure("the HolyAgent Browse receipt changed; review setup again");
-  return {
-    ok: true,
-    lines: [
-      versionLine,
-      ...targetLines,
-      present(`${NAME}: ${describeBrowseState(pairing, plan.runner).text}`)
-    ]
-  };
-}, catchTag2("SetupFailure", ({ message }) => succeed6({
-  ok: false,
-  lines: [`! ${NAME}: ${message}`]
-})));
-
-import { dirname as dirname17, join as join35 } from "path";
-var Selection = Struct({
-  browsers: ArraySchema(String5.check(isPattern2(/^[a-z][a-z0-9-]{0,99}$/)))
-});
-var readBrowserPreference = fn2("readBrowserPreference")(function* (env) {
-  const file = join35(dirname17(userConfigFile(env)), "browse-selection.json");
-  const { value, text } = yield* readJsonObjectSnapshot(file);
-  if (text === undefined)
-    return { file, text, browsers: undefined };
-  if (!is2(Selection)(value) || new Set(value.browsers).size !== value.browsers.length)
-    return yield* new SetupFailure({ message: "Invalid HolyAgent browser selection record" });
-  return { file, text, browsers: value.browsers };
-});
-var writeBrowserPreference = (preference, browsers) => writeJsonObjectIfUnchanged(preference.file, { browsers }, preference.text, { mode: 384 }).pipe(flatMap2((written) => written ? void_3 : fail5(new SetupFailure({ message: "Browser selection changed since it was read" }))));
-
-var NAME2 = "OpenCode Browse";
-var WAIT_SECONDS = 180;
-var INSTALL_WAIT_MS = 120000;
-var PROFILE_CHECK_MS = 2000;
-var BrowserId = String5.check(isPattern2(/^[a-z][a-z0-9-]{0,99}$/));
-var isBrowserId = is2(BrowserId);
-var isKnownExtension = is2(Literals(BROWSE_EXTENSION_IDS));
-var failure = (message) => new SetupFailure({ message });
-var failed5 = (detail) => ({ ok: false, lines: [`! ${NAME2}: ${detail}`] });
-var pending = (detail) => ({ ok: true, lines: [hint(`${NAME2}: ${detail}`)] });
-var terminalBrowseUnavailable = (env, mode, platform = process.platform, kernel = release3()) => {
-  if (mode.dryRun)
-    return "dry run does not open a browser or start pairing";
-  if (mode.nonInteractive)
-    return "--non-interactive never opens a browser or starts pairing";
-  if (mode.form.form !== "normal")
-    return "desktop Browse requires normal form";
-  if (!mode.terminal?.stdin || !mode.terminal.stdout || env.TERM?.toLowerCase() === "dumb")
-    return "desktop Browse requires an interactive terminal";
-  const host = localGraphicalHostUnavailable(env, platform, kernel);
-  if (host === "remote")
-    return "desktop Browse is not opened in CI, SSH, WSL or a cloud session";
-  if (host === "no-display")
-    return "desktop Browse requires a local graphical session";
-  return;
-};
-var safeProfile = (profile) => profile !== "." && profile !== ".." && !/[\p{Cc}/\\]/u.test(profile) && profile.trim() === profile;
-var browserProfiles = (env, browser, platform = process.platform) => findBrowseProfiles(env, platform, true).pipe(map4((profiles) => profiles.filter(({ browser: name }) => name === browser)));
-var planTerminalBrowse = fn2("planTerminalBrowse")(function* (env, cwd, requested, platform = process.platform, pinnedProfile) {
-  if (requested !== undefined && !isBrowserId(requested))
-    return yield* failure("use a detected browser id with --browse-browser, for example chrome");
-  const detected = yield* discoverBrowsers(env, platform);
-  const compatible = detected.filter((browser) => browser.executable !== undefined && isChromiumBrowser(browser));
-  const choices = compatible.map(({ id }) => id).join(", ") || "none detected";
-  const saved = requested === undefined ? (yield* readBrowserPreference(env)).browsers : undefined;
-  if (requested === undefined && saved !== undefined && saved.length !== 1)
-    return yield* failure(`saved browser selection is not a single browser; use --browse-browser (choices: ${choices})`);
-  const id = requested ?? (saved === undefined ? yield* systemDefaultBrowser(env, cwd, compatible, platform) : saved[0]);
-  if (id === undefined)
-    return yield* failure(`no compatible system default; use --browse-browser (choices: ${choices})`);
-  const browser = compatible.find((item) => item.id === id);
-  if (browser?.executable === undefined)
-    return yield* failure(`browser "${id}" has no compatible detected executable (choices: ${choices})`);
-  const { executable } = browser;
-  const inspect = (path) => tryPromise2({
-    try: () => stat8(path),
-    catch: () => failure("the detected browser executable changed or is unavailable")
-  });
-  const actual = yield* tryPromise2({
-    try: () => realpath9(executable),
-    catch: () => failure("the detected browser executable changed or is unavailable")
-  });
-  const file = yield* inspect(actual);
-  if (!file.isFile())
-    return yield* failure("the detected browser is not an executable file");
-  const executableIdentity = JSON.stringify([
-    actual,
-    file.dev,
-    file.ino,
-    file.size,
-    file.mtimeMs,
-    file.ctimeMs
-  ]);
-  const target = { id, name: browser.name, executable, executableIdentity };
-  if (browser.profileDirectory === undefined) {
-    if (pinnedProfile !== undefined)
-      return yield* failure("the selected browser profile changed");
-    return { ...target, next: "store" };
-  }
-  const profiles = yield* browserProfiles(env, browser.name, platform);
-  const enabled = profiles.filter(({ extension }) => extension === "enabled");
-  const profile = pinnedProfile !== undefined ? profiles.find(({ profile: name }) => name === pinnedProfile) : enabled.length === 1 ? enabled[0] : profiles.length === 1 ? profiles[0] : undefined;
-  if (pinnedProfile === undefined && profile === undefined && profiles.length > 1)
-    return yield* failure(`${browser.name} has multiple possible profiles. Open the extension's Options in the intended profile and pair manually.`);
-  const profileName = profile?.profile ?? pinnedProfile ?? "Default";
-  if (!safeProfile(profileName) || profileName === "")
-    return yield* failure("the detected profile cannot be opened safely; open it manually");
-  if (profile?.extension === "enabled" && !isKnownExtension(profile.extensionId))
-    return yield* failure("the detected extension cannot be opened safely; use its Options manually");
-  return {
-    ...target,
-    profile: profileName,
-    next: profile?.extension === "enabled" ? "pair" : profile?.extension === "disabled" ? "disabled" : "extension",
-    ...profile?.extensionId === undefined ? {} : { extensionId: profile.extensionId }
-  };
-});
-var browserEnvironment = (env) => definedEnv2(Object.fromEntries(Object.entries(env).filter(([name]) => /^(?:HOME|USERPROFILE|USER|USERNAME|LOGNAME|PATH|SHELL|SYSTEMROOT|WINDIR|PROGRAMFILES(?:\(X86\))?|PROGRAMDATA|LOCALAPPDATA|APPDATA|TMP(?:DIR)?|TEMP|LANG(?:UAGE)?|LC_.*|DISPLAY|WAYLAND_DISPLAY|XAUTHORITY|DBUS_SESSION_BUS_ADDRESS|XDG_.*|GTK_.*|QT_.*|SESSIONNAME)$/i.test(name))));
-var livePair = (command, args, { cwd, env }) => scoped2(gen2(function* () {
-  const signal = yield* liveHost.signals;
-  const path = pathWithBunBin(env, { home: homeDirectory2(env), bunInstall: env.BUN_INSTALL });
-  const resolved = getOrUndefined(findCommand(env, command, { includeBunBin: true }));
-  if (resolved === undefined || !isAbsolute13(resolved))
-    return 127;
-  const pairArgs = [...args, "--wait-seconds", String(WAIT_SECONDS)];
-  const batch = process.platform === "win32" && isBatchFile(resolved) ? cmdExeArguments(resolved, pairArgs) : undefined;
-  if (batch?.ok === false)
-    return 127;
-  const windowsRoot = Object.entries(env).find(([name, value]) => /^(systemroot|windir)$/i.test(name) && value !== undefined)?.[1];
-  const application = batch?.ok !== true ? resolved : windowsRoot !== undefined && /^[a-z]:[/\\]/i.test(windowsRoot) ? win3213.join(windowsRoot, "System32", "cmd.exe") : undefined;
-  if (application === undefined)
-    return 127;
-  const child = yield* acquireRelease2(try_2({
-    try: () => Bun.spawn({
-      cmd: [application, ...batch?.ok === true ? batch.args : pairArgs],
-      cwd,
-      env: definedEnv2({ ...env, [path.key]: path.value }),
-      stdin: "ignore",
-      stdout: "inherit",
-      stderr: "inherit",
-      detached: true
-    }),
-    catch: () => failure("could not start the pinned Browse pairing command")
-  }), (child) => child.exitCode === null ? stopGroup(child) : void_3);
-  return yield* raceFirst2(promise2(() => child.exited).pipe(timeoutOption2((WAIT_SECONDS + 30) * 1000), map4(getOrElse(() => 124))), signal);
-})).pipe(orElseSucceed2(() => 127));
-var liveBrowseDesktop = {
-  open: (command, args, { cwd, env }) => gen2(function* () {
-    const child = yield* try_2({
-      try: () => Bun.spawn({
-        cmd: [command, ...args],
-        cwd,
-        env: browserEnvironment(env),
-        stdin: "ignore",
-        stdout: "ignore",
-        stderr: "ignore",
-        detached: true
-      }),
-      catch: () => failure("could not start the selected browser")
-    });
-    child.unref();
-    const early = yield* promise2(() => child.exited).pipe(timeoutOption2(250));
-    if (isSome2(early) && early.value !== 0)
-      return yield* failure("the selected browser quit before opening Browse");
-  }),
-  pair: livePair,
-  probeRelay: browseRelaySafe,
-  signals: liveHost.signals
-};
-var label3 = (plan) => plan.profile === undefined ? plan.name : `${plan.name}, ${plan.profile}`;
-var waitForInstall = (env, target, host, wait) => scoped2(gen2(function* () {
-  const received = yield* host.signals ?? succeed6(never2);
-  const check = gen2(function* () {
-    while (true) {
-      const installed = (yield* browserProfiles(env, target.name)).find(({ profile, extension }) => profile === target.profile && extension === "enabled");
-      if (isKnownExtension(installed?.extensionId))
-        return installed.extensionId;
-      yield* sleep2(wait.intervalMs ?? PROFILE_CHECK_MS);
-    }
-  });
-  return yield* raceFirst2(check.pipe(timeoutOption2(wait.timeoutMs ?? INSTALL_WAIT_MS)), received.pipe(as2("cancelled")));
-}));
-var runTerminalBrowse = fn2("runTerminalBrowse")(function* (env, cwd, packageRoot, requested, expected, notify, host = liveBrowseDesktop, wait = {}) {
-  const shell = yield* Shell;
-  const checkLocalRelay = checkLocalBrowseRelay(env, host.probeRelay ?? (() => succeed6(true)));
-  const check = (snapshot, pin) => gen2(function* () {
-    const current = yield* planTerminalBrowse(env, cwd, requested, process.platform, pin ? snapshot.profile : undefined);
-    if (JSON.stringify(current) !== JSON.stringify(snapshot))
-      return yield* failure("the browser or selected profile changed; run setup again");
-  });
-  const profile = label3(expected);
-  const kept = `existing pairings were kept. Setup did not verify a connection for ${profile}. Browse cannot target a profile or prevent replacing a pairing when that profile redeems a code. Check Options in this exact profile and run browse pair only if it is not already paired.`;
-  const open = (url) => host.open(expected.executable, expected.profile === undefined ? [url] : [`--profile-directory=${expected.profile}`, url], {
-    cwd: homeDirectory2(env),
-    env
-  });
-  const report = yield* gen2(function* () {
-    yield* check(expected, false);
-    if (expected.next === "disabled")
-      return pending(`extension is disabled in ${profile}. Enable it in the browser and rerun setup.`);
-    const initialPairing = yield* readBrowsePairing(env);
-    if (initialPairing.state === "paired") {
-      if (expected.next === "store" || expected.next === "extension") {
-        yield* open(BROWSE_EXTENSION_STORE);
-        return pending(`opened the official store in ${profile}. Installation is pending; ${kept}`);
-      }
-      if (wait.reopenPaired && isKnownExtension(expected.extensionId)) {
-        yield* open(`chrome-extension://${expected.extensionId}/settings.html`);
-        return pending(`opened extension Options in ${profile}; ${kept}`);
-      }
-      return pending(kept);
-    }
-    if (expected.next !== "store")
-      yield* checkLocalRelay;
-    if (expected.next === "store") {
-      yield* open(BROWSE_EXTENSION_STORE);
-      return pending(`opened the official store in ${profile}. Choose the profile and complete extension installation and pairing manually. Setup did not verify a connection.`);
-    }
-    const ready = yield* gen2(function* () {
-      if (expected.next !== "extension")
-        return expected;
-      yield* open(BROWSE_EXTENSION_STORE);
-      yield* notify(`${NAME2}: add the official extension in ${profile}. Setup will wait for it, then pair. Ctrl+C stops waiting.`);
-      const installed = yield* waitForInstall(env, expected, host, wait);
-      if (installed === "cancelled")
-        return;
-      if (isNone2(installed))
-        return null;
-      return { ...expected, next: "pair", extensionId: installed.value };
-    });
-    if (ready === undefined)
-      return pending(`stopped waiting for installation in ${profile}. Pairing did not start. Rerun setup when ready.`);
-    if (ready === null)
-      return pending(`installation and pairing are pending in ${profile}. Setup did not confirm the extension. Add it in that profile, then rerun setup.`);
-    yield* check(ready, true);
-    if (!isKnownExtension(ready.extensionId))
-      return yield* failure("unsupported extension");
-    const options = `chrome-extension://${ready.extensionId}/settings.html`;
-    yield* checkLocalRelay;
-    const pairing = yield* readBrowsePairing(env);
-    if (pairing.state === "paired")
-      return pending(kept);
-    const plan = yield* planBrowse(env, packageRoot);
-    if (plan.action === undefined || plan.next !== "pair")
-      return yield* failure(`automatic pairing is not available. ${plan.state}`);
-    let handoffFailure;
-    const pair = (command, args, processOptions) => gen2(function* () {
-      yield* check(ready, true);
-      yield* checkLocalRelay;
-      if ((yield* readBrowsePairing(env)).state !== "unpaired")
-        return yield* failure("pairing state changed; existing pairings were kept");
-      yield* open(options);
-      if ((yield* readBrowsePairing(env)).state !== "unpaired")
-        return yield* failure("pairing state changed after opening Options; no code was requested");
-      return yield* host.pair(command, args, processOptions);
-    }).pipe(provideService2(Shell, shell), catchTag2("SetupFailure", ({ message }) => {
-      handoffFailure = message;
-      return succeed6(125);
-    }));
-    const result = yield* configureBrowse(env, { ...plan, targets: [{ next: "pair", target: profile }] }, pair, notify);
-    if (handoffFailure !== undefined)
-      return failed5(handoffFailure);
-    return result.ok ? {
-      ...result,
-      lines: [
-        ...result.lines,
-        hint(`${NAME2}: Browse confirms code redemption, not which local profile received it.`)
-      ]
-    } : result;
-  }).pipe(timeoutOption2((WAIT_SECONDS + 55) * 1000 + (expected.next === "extension" ? wait.timeoutMs ?? INSTALL_WAIT_MS : 0)), map4(getOrElse(() => failed5("handoff timed out; pairing was not confirmed"))), catchTag2("SetupFailure", ({ message }) => succeed6(failed5(message))));
-  return report;
-});
-
-import { randomUUID as randomUUID5 } from "crypto";
-import {
-  chmod as chmod2,
-  chown,
-  link as link5,
-  lstat as lstat13,
-  mkdir as mkdir13,
-  mkdtemp as mkdtemp8,
-  open as open8,
-  readdir as readdir6,
-  readFile as readFile6,
-  realpath as realpath10,
-  rename as rename8,
-  rm as rm13,
-  writeFile as writeFile9
-} from "fs/promises";
-import { tmpdir as tmpdir6 } from "os";
-import { basename as basename10, dirname as dirname18, isAbsolute as isAbsolute15, join as join37, posix as posix12, resolve as resolve16, win32 as win3214 } from "path";
-
-import { mkdtemp as mkdtemp7 } from "fs/promises";
-import { isAbsolute as isAbsolute14, join as join36 } from "path";
-var CODEX_STARTUP_MARKETPLACE = "holyagent/marketplace";
-var catalogName = "root-only-models.json";
-var verifiedCatalog = "d50b6749506d97e5f334dbabcb666eb1689f423cf3e88cfabdcf3c536b873068";
-var Catalog = fromJsonString2(Struct({ models: NonEmptyArray(Record(String5, Unknown2)) }));
-var legacyDirectCodexStartupConfig = [
-  `model = ${JSON.stringify(CODEX_MODEL)}`,
-  `model_reasoning_effort = ${JSON.stringify(CODEX_DEFAULT_EFFORT)}`,
-  "",
-  "[agents]",
-  "enabled = false",
-  "max_depth = 1",
-  "",
-  "[features]",
-  "multi_agent_v2 = false",
-  "default_mode_request_user_input = true",
-  "context_management = true",
-  ""
-].join(`
-`);
-var auditableCodexQuestionConfig = `[features]
-default_mode_request_user_input = true
-`;
-var codexStartupConfig = (rootOnlyCatalogPath) => rootOnlyCatalogPath === undefined ? "" : [
-  `model = ${JSON.stringify(CODEX_MODEL)}`,
-  `model_reasoning_effort = ${JSON.stringify(CODEX_DEFAULT_EFFORT)}`,
-  `model_catalog_json = ${JSON.stringify(rootOnlyCatalogPath)}`,
-  "",
-  "[agents]",
-  "enabled = true",
-  "max_depth = 1",
-  "",
-  "[features]",
-  "default_mode_request_user_input = true",
-  "context_management = true",
-  "",
-  "[features.multi_agent_v2]",
-  "enabled = false",
-  "disable_native_tools = true",
-  "",
-  "[features.code_mode]",
-  'direct_only_tool_namespaces = ["multi_agent_v1"]',
-  ""
-].join(`
-`);
-
-class StartupStageError extends TaggedError2("StartupStageError") {
-}
-var readRootOnlyCatalog = fn2("readRootOnlyCatalog")(function* (file) {
-  if (!isAbsolute14(file))
-    return yield* new StartupStageError({ detail: "Use an absolute path to the Codex catalog" });
-  const text = yield* tryPromise2({
-    try: () => Bun.file(file).text(),
-    catch: (cause) => new StartupStageError({ detail: String(cause) })
-  });
-  if (Bun.CryptoHasher.hash("sha256", text, "hex") !== verifiedCatalog)
-    return yield* new StartupStageError({ detail: "Expected the unmodified Codex 0.172.0 catalog" });
-  const original = yield* decodeUnknownEffect2(Catalog)(text, {
-    onExcessProperty: "error"
-  }).pipe(mapError2((cause) => new StartupStageError({ detail: String(cause) })));
-  return `${JSON.stringify({
-    models: original.models.map((model) => model["multi_agent_version"] === "v2" ? { ...model, multi_agent_version: "v1" } : model)
-  })}
-`;
-});
-var codexStartupFiles = fn2("codexStartupFiles")(function* (target, catalogFile, version = CODEX_ASSET_VERSION) {
-  const catalog = catalogFile === undefined ? undefined : yield* readRootOnlyCatalog(catalogFile);
-  return [
-    {
-      path: "config.toml",
-      content: codexStartupConfig(catalog === undefined ? undefined : join36(target, catalogName))
-    },
-    ...catalog === undefined ? [] : [{ path: catalogName, content: catalog }],
-    { path: "AGENTS.md", content: CODEX_STARTUP_GUIDANCE },
-    ...codexRoleFiles(),
-    ...codexMarketplaceFiles(version).map(({ path, content }) => ({
-      path: join36(CODEX_STARTUP_MARKETPLACE, path),
-      content
-    }))
-  ];
-});
-var stageCodexStartup = fn2("stageCodexStartup")(function* (parent, catalogFile) {
-  if (!isAbsolute14(parent))
-    return yield* new StartupStageError({ detail: "Use an absolute staging directory" });
-  if (catalogFile !== undefined)
-    yield* readRootOnlyCatalog(catalogFile);
-  const target = yield* tryPromise2({
-    try: () => mkdtemp7(join36(parent, "holyagent-codex-")),
-    catch: (cause) => new StartupStageError({ detail: String(cause) })
-  });
-  const files = yield* codexStartupFiles(target, catalogFile);
-  yield* forEach2(files, ({ path, content }) => tryPromise2({
-    try: () => Bun.write(join36(target, path), content),
-    catch: (cause) => new StartupStageError({ detail: `${path}: ${String(cause)}` })
-  }));
-  return target;
-});
-
-var Receipt2 = fromJsonString2(Struct({
-  version: Literal2(1),
-  files: Record(String5, String5),
-  preserveDelegation: optional2(Literal2(true))
-}));
-var MarketplaceResult = Struct({ marketplaceName: Literal2(CODEX_MARKETPLACE) });
-var PluginResult = Struct({
-  pluginId: Literal2(CODEX_PLUGIN),
-  version: String5
-});
-var PluginList = Struct({
-  installed: ArraySchema(Struct({
-    pluginId: String5,
-    version: String5,
-    enabled: Boolean3
-  }))
-});
-var receiptFile2 = join37("holyagent", "setup-v1.json");
-var delegationLock = join37("holyagent", ".delegation-migration.lock");
-var digest = (content) => Bun.CryptoHasher.hash("sha256", content, "hex");
-var legacySkillDigests = new Map(Object.entries({
-  "skills/holyagent-workflow/SKILL.md": "4b28cbd8e983e775912863308c7bad5312b1e8a7020515256ace6e3f21dd84a7",
-  "skills/hillclimb-iteration/SKILL.md": "a73179371cd89d1e91f5c71606dea457d1cc2da9d9979551fbfc98e929b6c36d",
-  "skills/instruction-writing/SKILL.md": "b57da710c2750a24b3ee3d458722b2aea4b6e3878b46d31d48355050d9688304"
-}).map(([path, hash]) => [join37(CODEX_STARTUP_MARKETPLACE, "plugins", "holyagent", path), hash]));
-var fail11 = (detail) => new StartupStageError({ detail });
-var installCodex = "If Codex is already installed, put it on PATH. For a new installation, use the official stable release with `npm install -g @openai/codex@latest`, then rerun setup.";
-var updateCodex = "Check the official release with `npm view @openai/codex@latest version --registry=https://registry.npmjs.org/`. Update through your existing installation channel only if the release is stable and newer than your installed copy.";
-var startCodex = (home) => {
-  const prompt = "Restart Codex to use the settings in this profile.";
-  const note = " Setup does not start or change a session.";
-  if (/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\u2018\u2019]/u.test(home))
-    return `${prompt} Set CODEX_HOME to the reported Codex home in your shell if needed, then run codex.${note}`;
-  const windows = process.platform === "win32";
-  const command = windows ? `$env:CODEX_HOME = '${home.replaceAll("'", "''")}'; codex` : `CODEX_HOME='${home.replaceAll("'", "'\\''")}' codex`;
-  return `${prompt}${note} To select this profile explicitly, ${windows ? "PowerShell" : "Shell"} command: ${command}`;
-};
-var codexVersion = /^codex-cli (\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?)\s*$/m;
-var verifiedRootOnlyRelease = "0.172.0";
-var nativeQueries = [
-  { path: ["plugin", "marketplace", "add"], flags: ["json"] },
-  { path: ["plugin", "add"], flags: ["json"] },
-  { path: ["plugin", "list"], flags: ["json", "marketplace"] }
-];
-var defaultCodexHome = (env, cwd) => resolve16(cwd, firstNonEmpty2(nativeEnvValue(env, "CODEX_HOME")) ?? join37(nativeUserHome(env), ".codex"));
-var io2 = (path, perform) => tryPromise2({ try: perform, catch: (cause) => fail11(`${path}: ${String(cause)}`) });
-var statOptional = (path) => tryPromise2({ try: () => lstat13(path), catch: (cause) => cause }).pipe(catch_2((cause) => typeof cause === "object" && cause !== null && ("code" in cause) && cause.code === "ENOENT" ? succeed6(undefined) : fail5(fail11(`${path}: ${String(cause)}`))));
-var canonicalProfile = fn2("canonicalCodexSetupProfile")(function* (candidate) {
-  const target = resolve16(candidate);
-  const root = yield* statOptional(target);
-  if (root !== undefined && !root.isDirectory())
-    return yield* fail11(`Not a real profile directory: ${target}`);
-  let ancestor = target;
-  const suffix = [];
-  while ((yield* statOptional(ancestor)) === undefined) {
-    suffix.unshift(basename10(ancestor));
-    ancestor = dirname18(ancestor);
-  }
-  return join37(yield* io2(ancestor, () => realpath10(ancestor)), ...suffix);
-});
-var inside3 = fn2("codexSetupPath")(function* (home, relativePath) {
-  let path = home;
-  const root = yield* statOptional(home);
-  if (root !== undefined && !root.isDirectory())
-    return yield* fail11(`Not a real profile directory: ${home}`);
-  const pieces = relativePath.split(/[\\/]/);
-  if (pieces.some((piece) => piece === "" || piece === "." || piece === ".."))
-    return yield* fail11(`Invalid relative profile path: ${relativePath}`);
-  for (const [i, piece] of pieces.entries()) {
-    path = join37(path, piece);
-    const entry = yield* statOptional(path);
-    if (entry !== undefined && (entry.isSymbolicLink() || i < pieces.length - 1 && !entry.isDirectory()))
-      return yield* fail11(`Not a real profile path: ${path}`);
-  }
-  return path;
-});
-var read2 = fn2("codexSetupRead")(function* (home, entry) {
-  const file = yield* inside3(home, entry);
-  const stat = yield* statOptional(file);
-  if (stat === undefined)
-    return;
-  if (!stat.isFile())
-    return yield* fail11(`Not a regular profile file: ${file}`);
-  return yield* io2(file, () => readFile6(file, "utf8"));
-});
-var checkPluginTree = fn2("checkCodexPluginTree")(function* (home, root, expected, complete) {
-  const allowed = new Set(expected.map(({ path }) => path));
-  const directories = new Set([root]);
-  for (const { path } of expected)
-    for (let parent = dirname18(path);parent !== root; parent = dirname18(parent))
-      directories.add(parent);
-  for (const directory of directories) {
-    const absolute = yield* inside3(home, directory);
-    const stat = yield* statOptional(absolute);
-    if (stat === undefined && !complete)
-      continue;
-    if (stat === undefined || !stat.isDirectory())
-      return yield* fail11(`Missing or invalid Codex plugin directory: ${absolute}`);
-    const names = yield* io2(absolute, () => readdir6(absolute));
-    for (const name of names) {
-      const file = join37(directory, name);
-      if (!allowed.has(file) && !directories.has(file))
-        return yield* fail11(`Kept unowned entry in Codex plugin: ${join37(home, file)}`);
-    }
-  }
-  if (complete) {
-    for (const { path, content } of expected)
-      if ((yield* read2(home, path)) !== content)
-        return yield* fail11(`Kept modified Codex plugin cache: ${join37(home, path)}`);
-  }
-});
-var record4 = (value) => typeof value === "object" && value !== null && !Array.isArray(value) ? Object.fromEntries(Object.entries(value)) : {};
-var parseToml = (content) => try_2({
-  try: () => record4(Bun.TOML.parse(content)),
-  catch: () => fail11("Invalid Codex config.toml; left it unchanged")
-});
-var same2 = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-var localMarketplacePath = (path, platform) => {
-  if (/[\p{Cc}]/u.test(path))
-    return;
-  if (path.split(platform === "win32" ? /[\\/]/ : "/").some((part) => part === "." || part === ".."))
-    return;
-  if (platform !== "win32")
-    return posix12.isAbsolute(path) ? posix12.normalize(path) : undefined;
-  const extended = path.startsWith("\\\\?\\");
-  if (extended && (path.includes("/") || path.slice(4).includes("\\\\")))
-    return;
-  const drivePath = extended ? path.slice(4) : path.replaceAll("/", "\\");
-  if (!/^[a-z]:\\/i.test(drivePath))
-    return;
-  if (drivePath.slice(3).split("\\").some((part) => /[<>:"|?*]|[. ]$/u.test(part)))
-    return;
-  return win3214.normalize(drivePath);
-};
-var sameCodexMarketplacePath = (first, second, platform = process.platform) => {
-  const a = localMarketplacePath(first, platform);
-  const b = localMarketplacePath(second, platform);
-  if (a === undefined || b === undefined)
-    return false;
-  return platform === "win32" ? a.toLowerCase() === b.toLowerCase() : a === b;
-};
-var resolvedLocalPath = (path) => io2(path, () => realpath10(path)).pipe(map4((actual) => localMarketplacePath(actual, process.platform)), orElseSucceed2(() => {
-  return;
-}));
-var sameResolvedMarketplace = fn2("sameResolvedCodexMarketplace")(function* (left, right) {
-  if (left === right)
-    return true;
-  if (process.platform !== "win32" || !sameCodexMarketplacePath(left, right))
-    return false;
-  const a = yield* statOptional(left);
-  const b = yield* statOptional(right);
-  return a !== undefined && b !== undefined && a.isDirectory() && b.isDirectory() && a.ino > 0 && a.ino === b.ino && a.dev === b.dev;
-});
-var receiptFor = (content) => decodeUnknownEffect2(Receipt2, { onExcessProperty: "error" })(content).pipe(mapError2(() => fail11("Invalid HolyAgent Codex setup receipt; no files changed")));
-var priorMarketplaceProof = fn2("priorCodexMarketplaceProof")(function* (market) {
-  const oldHome = dirname18(dirname18(market));
-  const expected = join37(oldHome, CODEX_STARTUP_MARKETPLACE);
-  if (!sameCodexMarketplacePath(expected, market))
-    return;
-  const prior = yield* resolvedLocalPath(yield* inside3(oldHome, CODEX_STARTUP_MARKETPLACE));
-  if (prior === undefined || !(yield* sameResolvedMarketplace(market, prior)))
-    return;
-  const snapshot = yield* read2(oldHome, receiptFile2);
-  if (snapshot === undefined)
-    return;
-  const receipt = yield* receiptFor(snapshot);
-  const current = codexMarketplaceFiles().map(({ path, content }) => ({
-    path: join37(CODEX_STARTUP_MARKETPLACE, path),
-    content
-  }));
-  const legacy = current.filter(({ path }, index) => index < 2 || legacySkillDigests.has(path));
-  const recordedPaths = Object.keys(receipt.files).filter((path) => path.replaceAll("\\", "/").startsWith(`${CODEX_STARTUP_MARKETPLACE}/`));
-  const installed = [current, legacy].find((layout) => recordedPaths.length === layout.length && layout.every(({ path }) => Object.hasOwn(receipt.files, path)));
-  if (installed === undefined)
-    return;
-  const catalog = installed[0];
-  if (catalog === undefined || (yield* read2(oldHome, catalog.path)) !== catalog.content)
-    return;
-  const pluginRoot = join37(CODEX_STARTUP_MARKETPLACE, "plugins", "holyagent");
-  yield* checkPluginTree(oldHome, pluginRoot, installed.slice(1), false);
-  for (const { path } of installed) {
-    const file = yield* read2(oldHome, path);
-    if (file === undefined || !Object.hasOwn(receipt.files, path) || digest(file) !== receipt.files[path])
-      return;
-  }
-  return digest(snapshot);
-});
-var marketplaceConflict = (source) => {
-  const local = typeof source === "string" ? localMarketplacePath(source, process.platform) : undefined;
-  return fail11(`Codex already has a different marketplace named ${CODEX_MARKETPLACE}${local === undefined ? "" : ` at ${local}`}; kept it unchanged. Use a separate --codex-home, or restore the original HolyAgent marketplace and review again.`);
-};
-var marketplaceLink = fn2("planCodexMarketplaceLink")(function* (registered, target) {
-  if (Object.keys(registered).length === 0)
-    return { kind: "add" };
-  const source = registered.source;
-  if (registered.source_type !== "local" || typeof source !== "string")
-    return yield* marketplaceConflict(source);
-  const clean = localMarketplacePath(source, process.platform);
-  if (clean === undefined)
-    return yield* marketplaceConflict(source);
-  if (clean === localMarketplacePath(target, process.platform))
-    return { kind: "keep" };
-  const actual = yield* resolvedLocalPath(clean);
-  const destination = yield* resolvedLocalPath(target);
-  if (actual !== undefined && destination !== undefined && (yield* sameResolvedMarketplace(actual, destination)))
-    return { kind: "keep" };
-  if (actual === undefined)
-    return yield* marketplaceConflict(source);
-  const proof = yield* priorMarketplaceProof(actual).pipe(orElseSucceed2(() => {
-    return;
-  }));
-  if (proof === undefined)
-    return yield* marketplaceConflict(source);
-  return { kind: "relink", source, actual, proof };
-});
-var marketplaceHeader = /^[ \t]*\[[ \t]*(?:marketplaces|"marketplaces"|'marketplaces')[ \t]*\.[ \t]*(?:holyagent-local|"holyagent-local"|'holyagent-local')[ \t]*\][ \t]*(?:#[^\r\n]*)?\r?$/gm;
-var sourceLine = /^([ \t]*(?:source|"source"|'source')[ \t]*=[ \t]*)(?:"(?:[^"\\\r\n]|\\.)*"|'[^'\r\n]*')([ \t]*(?:#[^\r\n]*)?\r?)$/gm;
-var relinkMarketplaceConfig = fn2("relinkCodexMarketplaceConfig")(function* (text, settings, target) {
-  const headers = [...text.matchAll(marketplaceHeader)];
-  const header = headers.length === 1 ? headers[0] : undefined;
-  const unsupported = fail11(`Kept ${CODEX_MARKETPLACE} unchanged because the registered source cannot be safely updated in this config.toml format. Use a separate --codex-home.`);
-  if (header?.index === undefined)
-    return yield* unsupported;
-  const start = header.index + header[0].length;
-  const remaining = text.slice(start);
-  const nextHeader = remaining.search(/^[ \t]*\[/m);
-  const section = nextHeader === -1 ? remaining : remaining.slice(0, nextHeader);
-  if ([...section.matchAll(sourceLine)].length !== 1)
-    return yield* unsupported;
-  const replaced = section.replace(sourceLine, (_, prefix, tail) => `${prefix}${JSON.stringify(target)}${tail}`);
-  const next = text.slice(0, start) + replaced + remaining.slice(section.length);
-  const marketplaces = record4(settings.marketplaces);
-  const expected = {
-    ...settings,
-    marketplaces: {
-      ...marketplaces,
-      [CODEX_MARKETPLACE]: { ...record4(marketplaces[CODEX_MARKETPLACE]), source: target }
-    }
-  };
-  if (!same2(yield* parseToml(next), expected))
-    return yield* unsupported;
-  return next;
-});
-var developerLine = /^developer_instructions = "(?:[^"\\\r\n]|\\.)*"$/m;
-var ownedInstruction = (asset, before) => {
-  if (asset.path === "AGENTS.md")
-    return true;
-  if (asset.path === join37(CODEX_STARTUP_MARKETPLACE, "plugins", "holyagent", "skills", "holyagent-workflow", "SKILL.md"))
-    return true;
-  const line = asset.content.match(developerLine)?.[0];
-  return asset.path.startsWith("agents/holyagent-") && asset.path.endsWith(".toml") && line !== undefined && before.replace(developerLine, () => line) === asset.content;
-};
-var checkRootOnlyPolicy = fn2("checkCodexSetupPolicy")(function* (current, wanted) {
-  const currentAgents = record4(current.agents);
-  const wantedAgents = record4(wanted.agents);
-  const currentFeatures = record4(current.features);
-  const wantedFeatures = record4(wanted.features);
-  const foundV2 = record4(currentFeatures.multi_agent_v2);
-  const wantedV2 = record4(wantedFeatures.multi_agent_v2);
-  const v2Matches = foundV2.enabled === wantedV2.enabled && foundV2.disable_native_tools === wantedV2.disable_native_tools;
-  if (currentAgents.enabled !== wantedAgents.enabled || currentAgents.max_depth !== wantedAgents.max_depth || currentFeatures.multi_agent === false || currentFeatures.collab === false || !v2Matches || !same2(current.model_catalog_json, wanted.model_catalog_json) || wantedAgents.enabled === true && !same2(record4(currentFeatures.code_mode).direct_only_tool_namespaces, record4(wantedFeatures.code_mode).direct_only_tool_namespaces))
-    return yield* fail11("Existing Codex delegation settings do not match this mode. Use a separate --codex-home, or keep its original --root-only-catalog. Nothing was written.");
-});
-var explicitDelegationRestriction = (settings) => {
-  const agents = record4(settings.agents);
-  const features = record4(settings.features);
-  return agents.enabled === false || features.multi_agent === false || features.collab === false || record4(features.multi_agent_v2).disable_native_tools === true;
-};
-var managedDelegationEdit = fn2("planLegacyCodexDelegationMigration")(function* (before, settings) {
-  const features = record4(settings.features);
-  if (features.multi_agent === false || features.collab === false || typeof settings.model_catalog_json === "string" || typeof settings.profile === "string")
-    return;
-  for (const newline of [`
-`, `\r
-`]) {
-    const prefix = legacyDirectCodexStartupConfig.replaceAll(`
-`, newline);
-    if (!before.startsWith(prefix))
-      continue;
-    const patchedPrefix = prefix.replace(`enabled = false${newline}`, "").replace(`multi_agent_v2 = false${newline}`, "");
-    const next = patchedPrefix + before.slice(prefix.length);
-    const { enabled: _enabled, ...keptAgents } = record4(settings.agents);
-    const { multi_agent_v2: _v2, ...keptFeatures } = features;
-    if (same2(yield* parseToml(next), { ...settings, agents: keptAgents, features: keptFeatures }))
-      return next;
-  }
-});
-var replaceWindowsConfig = fn2("replaceWindowsCodexConfig")(function* (path, staged, backup, content, stillExpected, created) {
-  if (process.arch !== "x64" && process.arch !== "arm64")
-    return false;
-  const ffi = yield* tryPromise2(() => import("bun:ffi")).pipe(option2);
-  if (isNone2(ffi))
-    return false;
-  const { dlopen, FFIType, ptr } = ffi.value;
-  const utf16 = (entry) => Buffer.from(win3214.toNamespacedPath(entry) + "\x00", "utf16le");
-  const originalPath = utf16(path);
-  const stagePath = utf16(staged);
-  const backupPath = utf16(backup);
-  const guarded = gen2(function* () {
-    const { symbols: kernel } = yield* acquireRelease2(try_2(() => dlopen("kernel32.dll", {
-      CreateFileW: {
-        args: [
-          FFIType.ptr,
-          FFIType.u32,
-          FFIType.u32,
-          FFIType.ptr,
-          FFIType.u32,
-          FFIType.u32,
-          FFIType.ptr
-        ],
-        returns: FFIType.u64
-      },
-      WriteFile: {
-        args: [FFIType.u64, FFIType.ptr, FFIType.u32, FFIType.ptr, FFIType.ptr],
-        returns: FFIType.i32
-      },
-      ReadFile: {
-        args: [FFIType.u64, FFIType.ptr, FFIType.u32, FFIType.ptr, FFIType.ptr],
-        returns: FFIType.i32
-      },
-      FlushFileBuffers: { args: [FFIType.u64], returns: FFIType.i32 },
-      CloseHandle: { args: [FFIType.u64], returns: FFIType.i32 },
-      GetFileAttributesW: { args: [FFIType.ptr], returns: FFIType.u32 },
-      GetFileInformationByHandle: { args: [FFIType.u64, FFIType.ptr], returns: FFIType.i32 },
-      ReplaceFileW: {
-        args: [FFIType.ptr, FFIType.ptr, FFIType.ptr, FFIType.u32, FFIType.ptr, FFIType.ptr],
-        returns: FFIType.i32
-      }
-    })), (library) => sync2(() => library.close()));
-    const { symbols: security } = yield* acquireRelease2(try_2(() => dlopen("advapi32.dll", {
-      GetKernelObjectSecurity: {
-        args: [FFIType.u64, FFIType.u32, FFIType.ptr, FFIType.u32, FFIType.ptr],
-        returns: FFIType.i32
-      }
-    })), (library) => sync2(() => library.close()));
-    const information = 21;
-    const access = (query) => {
-      const length = new Uint32Array(1);
-      query(null, 0, ptr(length));
-      const size = length[0] ?? 0;
-      if (size < 20 || size > 128 * 1024)
-        return;
-      const descriptor = Buffer.alloc(size);
-      if (query(ptr(descriptor), size, ptr(length)) === 0)
-        return;
-      const control = descriptor.readUInt16LE(2);
-      const ownerAt = descriptor.readUInt32LE(4);
-      const daclAt = descriptor.readUInt32LE(16);
-      if ((control & 32772) !== 32772 || descriptor.readUInt32LE(12) !== 0 || ownerAt < 20 || ownerAt + 8 > size || daclAt < 20 || daclAt + 8 > size)
-        return;
-      const ownerEnd = ownerAt + 8 + 4 * (descriptor[ownerAt + 1] ?? 0);
-      const daclEnd = daclAt + descriptor.readUInt16LE(daclAt + 2);
-      if (ownerEnd > size || daclEnd < daclAt + 8 || daclEnd > size)
-        return;
-      return {
-        descriptor,
-        control,
-        owner: descriptor.subarray(ownerAt, ownerEnd),
-        dacl: descriptor.subarray(daclAt, daclEnd)
-      };
-    };
-    const handleAccess = (handle) => access((bytes, size, needed) => security.GetKernelObjectSecurity(handle, information, bytes, size, needed));
-    const validHandle = (handle) => handle !== 0n && handle !== 0xffffffffffffffffn;
-    const plain = (attributes) => (attributes & ~160) === 0;
-    const info = (handle) => {
-      const data = Buffer.alloc(52);
-      if (kernel.GetFileInformationByHandle(handle, ptr(data)) === 0 || !plain(data.readUInt32LE(0)) || data.readUInt32LE(40) !== 1)
-        return;
-      return Buffer.concat([data.subarray(28, 32), data.subarray(44, 52)]);
-    };
-    const readonlyGuard = (filename) => kernel.CreateFileW(ptr(filename), 2147614720, 1, null, 3, 2097152, null);
-    if (!plain(kernel.GetFileAttributesW(ptr(originalPath))))
-      return false;
-    let sourceOpen = true;
-    const sourceHandle = yield* acquireRelease2(try_2(() => readonlyGuard(originalPath)), (handle) => sync2(() => {
-      if (sourceOpen && validHandle(handle))
-        kernel.CloseHandle(handle);
-    }));
-    if (!validHandle(sourceHandle))
-      return false;
-    const originalId = yield* try_2(() => info(sourceHandle));
-    const original = yield* try_2(() => handleAccess(sourceHandle));
-    if (originalId === undefined || original === undefined || !(yield* stillExpected))
-      return false;
-    const normalizedAcl = (acl) => {
-      const copy = Buffer.from(acl);
-      let start = 8;
-      const count = copy.readUInt16LE(4);
-      for (let index = 0;index < count; index++) {
-        if (start + 4 > copy.length)
-          return;
-        const size = copy.readUInt16LE(start + 2);
-        if (size < 4 || start + size > copy.length)
-          return;
-        copy[start + 1] = (copy[start + 1] ?? 0) & ~16;
-        start += size;
-      }
-      return copy;
-    };
-    const originalAcl = normalizedAcl(original.dacl);
-    if (originalAcl === undefined)
-      return false;
-    const matchesOriginal = (other) => other !== undefined && other.owner.equals(original.owner) && normalizedAcl(other.dacl)?.equals(originalAcl) === true;
-    const stagedId = yield* acquireUseRelease2(try_2(() => {
-      original.descriptor.writeUInt16LE(original.control | 4096, 2);
-      const attributes = Buffer.alloc(24);
-      attributes.writeUInt32LE(24);
-      attributes.writeBigUInt64LE(BigInt(ptr(original.descriptor)), 8);
-      const handle = kernel.CreateFileW(ptr(stagePath), 1073872896, 0, ptr(attributes), 1, 128, null);
-      if (!validHandle(handle))
-        return;
-      created();
-      return handle;
-    }), (handle) => handle === undefined ? succeed6(undefined) : try_2(() => {
-      const stage = handleAccess(handle);
-      const identity = info(handle);
-      if (stage === undefined || identity === undefined || (stage.control & 4096) === 0 || !matchesOriginal(stage))
-        return;
-      const data = Buffer.from(content, "utf8");
-      const bytes = new Uint32Array(1);
-      if (kernel.WriteFile(handle, ptr(data), data.length, ptr(bytes), null) !== 0 && bytes[0] === data.length && kernel.FlushFileBuffers(handle) !== 0)
-        return identity;
-    }), (handle) => handle === undefined ? void_3 : sync2(() => {
-      kernel.CloseHandle(handle);
-    }));
-    if (stagedId === undefined || !(yield* stillExpected))
-      return false;
-    let stageOpen = true;
-    const stageGuard = yield* acquireRelease2(try_2(() => readonlyGuard(stagePath)), (handle) => sync2(() => {
-      if (stageOpen && validHandle(handle))
-        kernel.CloseHandle(handle);
-    }));
-    if (!validHandle(stageGuard))
-      return false;
-    return yield* try_2(() => {
-      if (info(sourceHandle)?.equals(originalId) !== true || info(stageGuard)?.equals(stagedId) !== true || !matchesOriginal(handleAccess(sourceHandle)) || !matchesOriginal(handleAccess(stageGuard)))
-        return false;
-      const planned = Buffer.from(content, "utf8");
-      const actual = Buffer.alloc(planned.length + 1);
-      const bytes = new Uint32Array(1);
-      if (kernel.ReadFile(stageGuard, ptr(actual), actual.length, ptr(bytes), null) === 0 || bytes[0] !== planned.length || !actual.subarray(0, planned.length).equals(planned))
-        return false;
-      stageOpen = kernel.CloseHandle(stageGuard) === 0;
-      sourceOpen = kernel.CloseHandle(sourceHandle) === 0;
-      if (stageOpen || sourceOpen || !plain(kernel.GetFileAttributesW(ptr(originalPath))) || !plain(kernel.GetFileAttributesW(ptr(stagePath))))
-        return false;
-      return kernel.ReplaceFileW(ptr(originalPath), ptr(stagePath), ptr(backupPath), 0, null, null) !== 0;
-    });
-  }).pipe(scoped2);
-  return yield* guarded.pipe(orElseSucceed2(() => false));
-});
-var migrateDelegation = fn2("migrateManagedCodexDelegation")(function* (home, before, content) {
-  const name = "config.toml";
-  const lockPath = yield* inside3(home, delegationLock);
-  const path = yield* inside3(home, name);
-  yield* acquireUseRelease2(io2(lockPath, () => open8(lockPath, "wx", 384)).pipe(mapError2(() => fail11("Could not lock this Codex profile's delegation migration; kept config.toml unchanged."))), () => gen2(function* () {
-    const original = yield* statOptional(path);
-    const windows = process.platform === "win32";
-    if (original === undefined || !original.isFile() || original.isSymbolicLink() || original.nlink !== 1 || !windows && (process.getuid?.() !== original.uid || (original.mode & 63) !== 0))
-      return yield* fail11("Could not verify private permissions for this Codex config; kept it unchanged.");
-    const next = `${path}.${randomUUID5()}.tmp`;
-    let created = false;
-    const sameFile = () => gen2(function* () {
-      if ((yield* read2(home, name)) !== before)
-        return false;
-      const now = yield* statOptional(yield* inside3(home, name));
-      return now?.isFile() === true && now.nlink === 1 && now.dev === original.dev && now.ino === original.ino && now.mode === original.mode && now.uid === original.uid && now.gid === original.gid && now.mtimeMs === original.mtimeMs;
-    });
-    if (!(yield* sameFile()))
-      return yield* fail11("Codex config changed; kept the newer settings.");
-    yield* gen2(function* () {
-      if (!windows) {
-        yield* acquireUseRelease2(io2(next, () => open8(next, "wx", 384)), (file) => gen2(function* () {
-          created = true;
-          yield* io2(next, () => file.writeFile(content));
-        }), (file) => io2(next, () => file.close()).pipe(ignore2));
-        const staged = yield* io2(next, () => lstat13(next));
-        if (staged.gid !== original.gid)
-          yield* io2(next, () => chown(next, original.uid, original.gid));
-        yield* io2(next, () => chmod2(next, original.mode & 511));
-      }
-      if (!(yield* sameFile()))
-        return yield* fail11("Codex config changed; kept the newer settings.");
-      if (!windows) {
-        yield* io2(path, () => rename8(next, path));
-        return;
-      }
-      const backup = `${path}.${randomUUID5()}.holyagent-backup`;
-      if (yield* replaceWindowsConfig(path, next, backup, content, sameFile(), () => {
-        created = true;
-      })) {
-        yield* io2(backup, () => rm13(backup, { force: true }));
-        return;
-      }
-      const retained = yield* statOptional(backup);
-      if (retained?.isFile() === true && !retained.isSymbolicLink()) {
-        if ((yield* statOptional(path)) === undefined && (yield* io2(backup, () => readFile6(backup, "utf8"))) === before)
-          yield* io2(path, () => link5(backup, path)).pipe(ignore2);
-        if ((yield* read2(home, name)) === before)
-          yield* io2(backup, () => rm13(backup, { force: true }));
-        else
-          return yield* fail11(`Windows could not preserve config.toml automatically. The previous file is retained at ${backup}.`);
-      }
-      return yield* fail11("Windows did not confirm replacement with the existing config access controls; review config.toml before retrying.");
-    }).pipe(ensuring2(suspend2(() => created ? io2(next, () => rm13(next, { force: true })).pipe(ignore2) : void_3)));
-  }).pipe(uninterruptible2), (lock) => gen2(function* () {
-    yield* io2(lockPath, () => lock.close()).pipe(ignore2);
-    yield* io2(lockPath, () => rm13(lockPath, { force: true })).pipe(ignore2);
-  }));
-});
-var store2 = fn2("writeOwnedCodexSetupFile")(function* (home, relativePath, expected, content) {
-  if (expected === content)
-    return;
-  const path = yield* inside3(home, relativePath);
-  yield* io2(path, () => mkdir13(dirname18(path), { recursive: true }));
-  if ((yield* read2(home, relativePath)) !== expected)
-    return yield* fail11(`Profile changed during setup: ${path}`);
-  if (expected === undefined) {
-    yield* io2(path, () => writeFile9(path, content, { flag: "wx", mode: 384 }));
-    return;
-  }
-  const next = `${path}.${randomUUID5()}.tmp`;
-  yield* io2(path, () => writeFile9(next, content, { flag: "wx", mode: 384 }));
-  yield* gen2(function* () {
-    if ((yield* read2(home, relativePath)) !== expected)
-      return yield* fail11(`Profile changed during setup: ${path}`);
-    yield* io2(path, () => rename8(next, path));
-  }).pipe(ensuring2(io2(next, () => rm13(next, { force: true })).pipe(ignore2)));
-});
-var checkNativeCodex = fn2("validateNativeCodexCapabilities")(function* (run) {
-  return yield* acquireUseRelease2(io2(tmpdir6(), () => mkdtemp8(join37(tmpdir6(), "holyagent-codex-probe-"))), (probe) => gen2(function* () {
-    const release = codexVersion.exec(yield* run(["--version"], probe))?.[1];
-    if (release === undefined)
-      return yield* fail11("`codex --version` did not identify the native CLI.");
-    yield* forEach2(nativeQueries, ({ path, flags }) => gen2(function* () {
-      const help = yield* run([...path, "--help"], probe);
-      const command = `codex ${path.join(" ")}`;
-      const usage = new RegExp(`^Usage: codex(?:\\.exe)? ${path.join(" ")}(?:\\s|$)`, "m");
-      if (!usage.test(help))
-        return yield* fail11(`${command} is not available.`);
-      for (const flag of flags)
-        if (!new RegExp(`(?:^|[ \\t,])--${flag}(?:[ \\t=,]|$)`, "m").test(help))
-          return yield* fail11(`${command} does not support --${flag}.`);
-    })).pipe(mapError2(({ detail }) => fail11(`Detected Codex ${release}. ${detail}`)));
-    return release;
-  }), (probe) => io2(probe, () => rm13(probe, { recursive: true, force: true })).pipe(ignore2)).pipe(mapError2((error) => fail11(`Incompatible native Codex CLI. ${error.detail} ${updateCodex}`)));
-});
-var setupCodex = fn2("setupCodex")(function* (env, options) {
-  if (!isAbsolute15(options.home))
-    return yield* fail11("--codex-home must be an absolute path");
-  const home = yield* canonicalProfile(options.home);
-  if (home === dirname18(home))
-    return yield* fail11("Choose a dedicated Codex profile, not a filesystem root");
-  const freshProfile = (yield* statOptional(home)) === undefined;
-  const version = options.version ?? CODEX_ASSET_VERSION;
-  if (!/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/.test(version))
-    return yield* fail11("Invalid HolyAgent plugin version");
-  const shell = yield* Shell;
-  const native = yield* shell.which("codex", { includeBunBin: true });
-  if (!options.dryRun && isNone2(native))
-    return yield* fail11(`Codex is not on PATH. Preview does not require it. ${installCodex}`);
-  const run = (args, profile = home) => shell.run("codex", args, {
-    cwd: homeDirectory2(env),
-    env: { CODEX_HOME: profile, NO_COLOR: "1" }
-  }).pipe(flatMap2((result) => result.exitCode === 0 ? succeed6(result.stdout) : fail5(fail11(`codex ${args.join(" ")} failed (exit ${result.exitCode}): ${result.stderr.trim().slice(0, 600)}`))));
-  const desired = yield* codexStartupFiles(home, options.catalog, version);
-  const legacy = codexMarketplaceFiles().map(({ path, content }) => ({
-    path: join37(CODEX_STARTUP_MARKETPLACE, path),
-    content
-  }));
-  const config = desired.find(({ path }) => path === "config.toml")?.content;
-  if (config === undefined)
-    return yield* fail11("Missing bundled Codex startup configuration");
-  const beforeConfig = yield* read2(home, "config.toml");
-  const beforeOverride = yield* read2(home, "AGENTS.override.md");
-  if (beforeOverride?.trim())
-    return yield* fail11("This profile has an AGENTS.override.md that would hide HolyAgent startup guidance. Kept it unchanged. Use another --codex-home.");
-  const settings = beforeConfig === undefined ? {} : yield* parseToml(beforeConfig);
-  if (record4(settings.features).plugins === false)
-    return yield* fail11("This profile disables Codex plugins ([features] plugins = false). No files changed.");
-  const rootOnlyPolicy = options.catalog === undefined ? undefined : yield* parseToml(config);
-  if (beforeConfig !== undefined && rootOnlyPolicy !== undefined)
-    yield* checkRootOnlyPolicy(settings, rootOnlyPolicy);
-  const market = join37(home, CODEX_STARTUP_MARKETPLACE);
-  const registration = record4(settings.marketplaces)[CODEX_MARKETPLACE];
-  const registered = record4(registration);
-  if (registration !== undefined && Object.keys(registered).length === 0)
-    return yield* marketplaceConflict(undefined);
-  const link = yield* marketplaceLink(registered, market);
-  const relinkedConfig = link.kind === "relink" && beforeConfig !== undefined ? yield* relinkMarketplaceConfig(beforeConfig, settings, market) : undefined;
-  const plugin = record4(record4(settings.plugins)[CODEX_PLUGIN]);
-  if (plugin.enabled === false)
-    return yield* fail11("The HolyAgent Codex plugin is disabled in this profile; left that choice unchanged");
-  const beforeReceipt = yield* read2(home, receiptFile2);
-  const receipt = beforeReceipt === undefined ? { files: {} } : yield* receiptFor(beforeReceipt);
-  const legacyEdit = beforeConfig === undefined || rootOnlyPolicy !== undefined ? undefined : yield* managedDelegationEdit(beforeConfig, settings);
-  let migration;
-  if (beforeConfig !== undefined && legacyEdit !== undefined && beforeReceipt !== undefined && !("preserveDelegation" in receipt) && link.kind === "keep" && plugin.enabled === true) {
-    const existingGuidance = yield* read2(home, "AGENTS.md");
-    if (existingGuidance !== undefined && Object.hasOwn(receipt.files, "AGENTS.md") && digest(existingGuidance) === receipt.files["AGENTS.md"] && (yield* priorMarketplaceProof(market)) === digest(beforeReceipt))
-      migration = { before: beforeConfig, after: legacyEdit };
-  }
-  const assets = yield* forEach2(desired.filter(({ path }) => path !== "config.toml"), (asset) => gen2(function* () {
-    const before = yield* read2(home, asset.path);
-    const previousDigest = receipt.files[asset.path];
-    const beforeDigest = before === undefined ? undefined : digest(before);
-    const edited = before !== undefined && before !== asset.content && beforeDigest !== previousDigest && beforeDigest !== legacySkillDigests.get(asset.path) && before !== legacy.find(({ path }) => path === asset.path)?.content;
-    const conflict = edited && previousDigest !== undefined && /^[a-f0-9]{64}$/.test(previousDigest) && ownedInstruction(asset, before);
-    if (edited && !(conflict && (options.dryRun ? options.managedInstructions === "review" : options.managedInstructions === "replace" && options.expectedPlan !== undefined)))
-      return yield* fail11(`Kept modified or unowned Codex setup file: ${join37(home, asset.path)}`);
-    return { ...asset, before, conflict };
-  }));
-  const sourceRoot = join37(CODEX_STARTUP_MARKETPLACE, "plugins", "holyagent");
-  const pluginAssets = assets.filter(({ path }) => path.startsWith(sourceRoot));
-  yield* checkPluginTree(home, sourceRoot, pluginAssets, false);
-  const receiptText = (preserveDelegation) => `${JSON.stringify({
-    version: 1,
-    files: Object.fromEntries(assets.map(({ path, content }) => [path, digest(content)])),
-    ...preserveDelegation ? { preserveDelegation: true } : {}
-  }, null, 2)}
-`;
-  const nextReceipt = receiptText(migration === undefined);
-  const cache = join37("plugins", "cache", CODEX_MARKETPLACE, "holyagent", version);
-  const expectedCache = pluginAssets.map(({ path, content }) => ({
-    path: join37(cache, path.slice(sourceRoot.length + 1)),
-    content
-  }));
-  const cached = yield* statOptional(yield* inside3(home, cache));
-  if (cached !== undefined)
-    yield* checkPluginTree(home, cache, expectedCache, true);
-  const install = plugin.enabled !== true || cached === undefined;
-  const fingerprint = digest(JSON.stringify([
-    home,
-    freshProfile,
-    version,
-    beforeConfig,
-    beforeOverride,
-    beforeReceipt,
-    link,
-    install,
-    migration?.after,
-    assets.map(({ path, before, content }) => [path, before, content])
-  ]));
-  if (options.expectedPlan !== undefined && options.expectedPlan !== fingerprint)
-    return yield* fail11("The Codex profile changed after review. Open setup and review it again.");
-  const lines = [
-    `~ Codex home: ${home}`,
-    `~ Startup: ${rootOnlyPolicy === undefined ? "native Codex delegation settings preserved (availability not verified)" : "configured for native V1 root-only (depth one); no live session checked"}`,
-    ...options.dryRun && isNone2(native) ? [`~ Codex CLI: not on PATH. ${installCodex}`] : [],
-    ...beforeConfig === undefined ? [
-      "+ Codex config: initialize the selected profile",
-      ...options.dryRun && freshProfile && rootOnlyPolicy === undefined ? [
-        "~ Codex config: the optional question input is enabled only for a fresh config on verified Codex 0.172.0."
-      ] : []
-    ] : ["= Codex config: keeping existing settings"],
-    ...migration !== undefined && options.dryRun ? [
-      "+ Codex delegation: would remove only the two legacy HolyAgent disable settings after verifying Codex 0.172.0"
-    ] : rootOnlyPolicy === undefined && migration === undefined && explicitDelegationRestriction(settings) ? [
-      "~ Codex delegation: kept existing restrictions in this profile. The plugin does not enable native delegation. Review the profile's settings if this is unexpected."
-    ] : rootOnlyPolicy === undefined && migration === undefined && record4(settings.features).multi_agent_v2 === false ? [
-      "~ Codex delegation: kept this profile's multi_agent_v2 setting. In Codex 0.172.0, that flag alone does not disable all native delegation."
-    ] : [],
-    ...assets.filter(({ before, content }) => before !== content).map(({ path }) => `+ Codex asset: ${path}`),
-    ...link.kind === "add" ? ["+ Codex plugin: register the local marketplace"] : [],
-    ...link.kind === "relink" ? ["+ Codex plugin: relink the verified HolyAgent marketplace"] : [],
-    ...install ? [`+ Codex plugin: install ${CODEX_PLUGIN} ${version}`] : options.dryRun ? [`= Codex plugin: ${version} already present in the local cache`] : [],
-    ...record4(settings.skills).include_instructions === false ? [
-      "~ Codex skills: this profile disables automatic skill listings. HolyAgent workflow will not be listed in the prompt under this setting."
-    ] : [],
-    `~ ${startCodex(home)}`
-  ];
-  const managedConflicts = assets.filter(({ conflict }) => conflict).map(({ path }) => ({
-    file: join37(home, path),
-    detail: "Edited since setup. Replace with the bundled instructions and save a copy of the current file."
-  }));
-  if (options.dryRun)
-    return {
-      ok: true,
-      lines,
-      fingerprint,
-      ...managedConflicts.length > 0 ? { managedConflicts } : {}
-    };
-  const backups = [];
-  let relinked = false;
-  let nativeRelease;
-  const backupRoot = join37("holyagent", "setup-backups", randomUUID5());
-  const verifyActiveMarketplace = fn2("verifyActiveCodexMarketplace")(function* () {
-    const liveConfig = yield* read2(home, "config.toml");
-    if (liveConfig === undefined)
-      return yield* fail11("Codex config.toml disappeared during setup.");
-    const liveSettings = yield* parseToml(liveConfig);
-    const active = record4(record4(liveSettings.marketplaces)[CODEX_MARKETPLACE]);
-    if ((yield* marketplaceLink(active, market)).kind !== "keep")
-      return yield* fail11("The active Codex marketplace source changed during setup. Review it again.");
-    if (record4(liveSettings.features).plugins === false || record4(record4(liveSettings.plugins)[CODEX_PLUGIN]).enabled === false)
-      return yield* fail11("The HolyAgent plugin is now disabled. Setup kept that choice unchanged.");
-    if (rootOnlyPolicy !== undefined)
-      yield* checkRootOnlyPolicy(liveSettings, rootOnlyPolicy);
-    yield* checkPluginTree(home, sourceRoot, pluginAssets, true);
-  });
-  const steps = [
-    {
-      label: "Codex runtime",
-      run: gen2(function* () {
-        nativeRelease = yield* checkNativeCodex(run);
-        if (rootOnlyPolicy !== undefined && nativeRelease !== verifiedRootOnlyRelease)
-          return yield* fail11(`Codex ${nativeRelease} supports plugin setup, but native root-only delegation has not been verified on this build. Remove --root-only-catalog to keep this profile's native delegation settings. No profile files were changed.`);
-        lines.push(`= Codex CLI ${nativeRelease}: marketplace and plugin commands verified`);
-      })
-    },
-    {
-      label: "Codex profile files",
-      run: gen2(function* () {
-        if ((yield* canonicalProfile(options.home)) !== home || freshProfile && (yield* statOptional(home)) !== undefined || (yield* read2(home, "config.toml")) !== beforeConfig || (yield* read2(home, "AGENTS.override.md")) !== beforeOverride || (yield* read2(home, receiptFile2)) !== beforeReceipt || !same2(yield* marketplaceLink(registered, market), link))
-          return yield* fail11(`Profile changed during setup: ${join37(home, "config.toml")}`);
-        if (options.expectedPlan !== undefined) {
-          for (const asset of assets)
-            if ((yield* read2(home, asset.path)) !== asset.before)
-              return yield* fail11(`Profile changed during setup: ${join37(home, asset.path)}. Review it again.`);
-        }
-        yield* io2(home, () => mkdir13(home, { recursive: true, mode: 448 }));
-        if (beforeConfig === undefined) {
-          const questions = freshProfile && rootOnlyPolicy === undefined && nativeRelease === verifiedRootOnlyRelease;
-          yield* store2(home, "config.toml", undefined, questions ? auditableCodexQuestionConfig : config);
-          if (questions)
-            lines.push("+ Codex config: enabled question input for this new Codex 0.172.0 profile");
-        }
-        for (const asset of assets) {
-          const replace = store2(home, asset.path, asset.before, asset.content);
-          if (!asset.conflict || asset.before === undefined) {
-            yield* replace;
-            continue;
-          }
-          const backup = join37(backupRoot, asset.path);
-          yield* store2(home, backup, undefined, asset.before);
-          const backupFile = join37(home, backup);
-          backups.push(backupFile);
-          yield* replace.pipe(uninterruptible2, onError2(() => gen2(function* () {
-            if ((yield* read2(home, asset.path)) !== asset.before)
-              return;
-            yield* io2(backupFile, () => rm13(backupFile, { force: true }));
-            backups.pop();
-          }).pipe(ignore2)));
-          lines.push(`+ Codex instructions: backup saved in ${backupFile}`);
-        }
-        yield* checkPluginTree(home, sourceRoot, pluginAssets, true);
-        yield* store2(home, receiptFile2, beforeReceipt, nextReceipt);
-      })
-    },
-    ...link.kind === "add" || relinkedConfig !== undefined ? [
-      {
-        label: "Codex marketplace",
-        run: gen2(function* () {
-          if (relinkedConfig !== undefined) {
-            if (!same2(yield* marketplaceLink(registered, market), link))
-              return yield* fail11("The previous HolyAgent marketplace changed. Review setup again.");
-            yield* gen2(function* () {
-              yield* store2(home, "config.toml", beforeConfig, relinkedConfig);
-              relinked = true;
-            }).pipe(uninterruptible2);
-            return;
-          }
-          yield* decodeUnknownEffect2(fromJsonString2(MarketplaceResult))(yield* run(["plugin", "marketplace", "add", market, "--json"])).pipe(mapError2(() => fail11("Codex did not confirm the expected marketplace")));
-        })
-      }
-    ] : [],
-    {
-      label: "Codex plugin",
-      run: gen2(function* () {
-        if (install) {
-          yield* reportSetupActivity(`Installing ${CODEX_PLUGIN} ${version}`);
-          yield* verifyActiveMarketplace();
-          const result = yield* decodeUnknownEffect2(fromJsonString2(PluginResult))(yield* run(["plugin", "add", CODEX_PLUGIN, "--json"])).pipe(mapError2(() => fail11("Codex did not confirm the expected plugin")));
-          if (result.version !== version)
-            return yield* fail11(`Codex installed version ${result.version}, expected ${version}`);
-          yield* checkPluginTree(home, cache, expectedCache, true);
-        }
-        yield* reportSetupActivity(`Checking enabled version ${version}`);
-        yield* verifyActiveMarketplace();
-        const list = yield* decodeUnknownEffect2(fromJsonString2(PluginList))(yield* run(["plugin", "list", "--marketplace", CODEX_MARKETPLACE, "--json"])).pipe(mapError2(() => fail11("Codex did not report enabled plugins for this profile")));
-        if (!list.installed.some((item) => item.pluginId === CODEX_PLUGIN && item.enabled && item.version === version))
-          return yield* fail11(`Codex did not report ${CODEX_PLUGIN} enabled at ${version}`);
-        lines.push(`= Codex plugin: enabled at ${version} in this local profile (verified)`);
-      })
-    },
-    ...migration === undefined ? [] : [
-      {
-        label: "Codex delegation",
-        run: gen2(function* () {
-          if (nativeRelease !== verifiedRootOnlyRelease) {
-            lines.push(`~ Codex delegation: kept legacy settings in this profile. Automatic repair was verified only for Codex ${verifiedRootOnlyRelease}, not ${nativeRelease}.`);
-            return;
-          }
-          const marked = receiptText(true);
-          const changed = yield* result2(gen2(function* () {
-            yield* store2(home, receiptFile2, nextReceipt, marked);
-            yield* migrateDelegation(home, migration.before, migration.after).pipe(onError2(() => store2(home, receiptFile2, marked, nextReceipt).pipe(ignore2)));
-          }).pipe(uninterruptible2));
-          if (changed._tag === "Failure") {
-            lines.push(`~ Codex delegation: ${changed.failure.detail}`);
-            return;
-          }
-          lines.push("+ Codex delegation: removed the two legacy HolyAgent disable settings in this profile. Restart Codex to use native settings. Live delegation was not verified.");
-        })
-      }
-    ]
-  ];
-  yield* forEach2(steps, ({ label, run }, index) => withSetupPhase({ index: index + 1, total: steps.length, label }, run)).pipe(catchTag2("StartupStageError", (error) => gen2(function* () {
-    const detail = [error.detail];
-    if (relinked && beforeConfig !== undefined && relinkedConfig !== undefined) {
-      const rollback = yield* result2(store2(home, "config.toml", relinkedConfig, beforeConfig));
-      detail.push(rollback._tag === "Success" ? "Restored the previous marketplace source." : "The profile changed after relinking. Kept those changes and the original marketplace files. Review config.toml before retrying.");
-    }
-    if (backups.length > 0)
-      detail.push(`Backups: ${backups.join(", ")}`);
-    return yield* fail11(detail.join(`
-`));
-  })));
-  return { ok: true, lines, fingerprint };
-});
-import { constants as constants9 } from "fs";
-import { posix as posix13, win32 as win3215 } from "path";
-var chromeStoreId = "hehggadaopoacecdllhhajmbjkdcmajg";
-var edgeStoreId = "odlomjlbamekndcpllcnffbgeohgkmjh";
-var CODEX_CHROME_STORE = `https://chromewebstore.google.com/detail/chatgpt/${chromeStoreId}`;
-var CODEX_EDGE_STORE = `https://microsoftedge.microsoft.com/addons/detail/chatgpt/${edgeStoreId}`;
-var desktopPlatforms = ["darwin", "win32", "linux"];
-var decodePlatform = decodeUnknownOption2(Literals(desktopPlatforms));
-var windowsDesktop = "Get-AppxPackage -Name 'OpenAI.Codex' -ErrorAction Stop | " + "Where-Object PackageFamilyName -CEQ 'OpenAI.Codex_2p2nqsd0c76g0' | " + "Select-Object -First 1 | ForEach-Object { $_.Version.ToString() }";
-var windowsDrivePath = /^[a-z]:[\\/]/i;
-var powershell = (env) => {
-  const root = firstNonEmpty2(env["SystemRoot"], env["SYSTEMROOT"], env["WINDIR"]);
-  return root !== undefined && windowsDrivePath.test(root) ? win3215.join(root, "System32", "WindowsPowerShell", "v1.0", "powershell.exe") : undefined;
-};
-var powershellArgs = (command) => ["-NoLogo", "-NoProfile", "-NonInteractive", "-Command", command];
-var versionText = decodeUnknownOption2(String5.check(isPattern2(/^\d[\w.+:~-]{0,63}$/)));
-var versionOf = (output) => getOrUndefined(versionText(output.trim()));
-var desktopEvidence = (platform, version) => ({
-  platform,
-  name: "ChatGPT desktop app",
-  ...version === undefined ? {} : { version }
-});
-var detectDesktop = fn2("detectCodexDesktop")(function* (env, platform, cwd) {
-  const shell = yield* Shell;
-  const home = homeDirectory2(env);
-  const input = { cwd: home };
-  if (platform === "win32") {
-    const command = powershell(env);
-    if (command === undefined)
-      return;
-    const result = yield* shell.run(command, powershellArgs(windowsDesktop), input);
-    const version = versionOf(result.stdout);
-    return result.exitCode === 0 && version !== undefined ? desktopEvidence(platform, version) : undefined;
-  }
-  if (platform === "darwin") {
-    for (const directory of ["/Applications", posix13.join(home, "Applications")]) {
-      for (const app of ["ChatGPT.app", "Codex.app"]) {
-        const plist = posix13.join(directory, app, "Contents", "Info.plist");
-        const read = (key) => shell.run("/usr/bin/plutil", ["-extract", key, "raw", "-o", "-", plist], input);
-        const id = yield* read("CFBundleIdentifier");
-        if (id.exitCode !== 0 || id.stdout.trim() !== "com.openai.codex")
-          continue;
-        const version = yield* read("CFBundleShortVersionString");
-        return desktopEvidence(platform, version.exitCode === 0 ? versionOf(version.stdout) : undefined);
-      }
-    }
-    return;
-  }
-  const app = yield* shell.which("chatgpt", { strict: { cwd, platform } });
-  if (isNone2(app))
-    return;
-  for (const [command, args, installed] of [
-    ["/usr/bin/dpkg-query", ["-W", "-f=${db:Status-Status} ${Version}", "chatgpt"], "installed "],
-    ["/usr/bin/rpm", ["-q", "--qf", "chatgpt %{VERSION}-%{RELEASE}", "chatgpt"], "chatgpt "],
-    ["/usr/bin/pacman", ["-Q", "chatgpt"], "chatgpt "]
-  ]) {
-    const result = yield* shell.run(command, args, input);
-    if (result.exitCode === 0 && result.stdout.startsWith(installed))
-      return desktopEvidence(platform, versionOf(result.stdout.slice(installed.length)));
-  }
-});
-var nonlocal = (env, platform) => {
-  if (inCi(env) || inCloudSession(env) || firstNonEmpty2(env["CODEX_CAAS_SESSION_ID"], env["SSH_CONNECTION"], env["SSH_TTY"]) !== undefined)
-    return "The extension needs a local ChatGPT desktop session.";
-  if (platform === "linux" && firstNonEmpty2(env["WSL_DISTRO_NAME"], env["WSL_INTEROP"]) !== undefined)
-    return "Use the native desktop outside WSL to connect your browser.";
-  return hasDisplay(env, platform) ? undefined : "No local desktop display was detected.";
-};
-var browserPath = (executable, platform) => executable !== undefined && !/[\p{Cc}"]/u.test(executable) && (platform === "win32" ? windowsDrivePath.test(executable) && executable.toLowerCase().endsWith(".exe") : posix13.isAbsolute(executable));
-var profileName = String5.check(isPattern2(/^(Default|Profile [0-9]{1,6})$/));
-var decodeProfileName = decodeUnknownOption2(profileName);
-var UnusedMetadata = Record(String5, Unknown2);
-var ProfileIndex = fromJsonString2(StructWithRest(Struct({
-  profile: StructWithRest(Struct({
-    info_cache: Record(String5, Unknown2)
-  }), [UnusedMetadata])
-}), [UnusedMetadata]));
-var absoluteProfileRoot = (root, platform) => !/[\p{Cc}"]/u.test(root) && (platform === "win32" ? windowsDrivePath.test(root) : posix13.isAbsolute(root));
-var existingProfile = fn2("existingCodexBrowserProfile")(function* (root, directory, platform) {
-  if (!absoluteProfileRoot(root, platform) || isNone2(decodeProfileName(directory)))
-    return false;
-  const path = platform === "win32" ? win3215 : posix13;
-  const fs = yield* fileSystem;
-  const folder = path.join(root, directory);
-  const rootStats = yield* tryPromise2(() => fs.lstat(root)).pipe(option2);
-  const profileStats = yield* tryPromise2(() => fs.lstat(folder)).pipe(option2);
-  return isSome2(rootStats) && rootStats.value.isDirectory() && isSome2(profileStats) && profileStats.value.isDirectory();
-});
-var readProfiles = fn2("readCodexBrowserProfiles")(function* (root, platform) {
-  if (root === undefined || !absoluteProfileRoot(root, platform))
-    return [];
-  const path = platform === "win32" ? win3215 : posix13;
-  const fs = yield* fileSystem;
-  const rootStats = yield* tryPromise2(() => fs.lstat(root)).pipe(option2);
-  if (isNone2(rootStats) || !rootStats.value.isDirectory())
-    return [];
-  const text = yield* readMetadata(path.join(root, "Local State"), 2 * 1024 * 1024);
-  const decoded = decodeUnknownOption2(ProfileIndex)(text, { onExcessProperty: "error" });
-  const paths = isSome2(decoded) ? Object.keys(decoded.value.profile.info_cache) : [];
-  return yield* filter3(paths.filter((name) => isSome2(decodeProfileName(name))).toSorted((left, right) => left.localeCompare(right, "en", { numeric: true })).slice(0, 32), (name) => existingProfile(root, name, platform));
-});
-var storeFor = (id) => id === "edge" ? CODEX_EDGE_STORE : CODEX_CHROME_STORE;
-var openObject = (fields) => StructWithRest(Struct(fields), [UnusedMetadata]);
-var decodeExtensionSettings = decodeUnknownOption2(fromJsonString2(openObject({ extensions: openObject({ settings: UnusedMetadata }) })));
-var decodeExtensionRegistration = decodeUnknownOption2(openObject({
-  path: String5,
-  location: Literals([1, 2, 3, 6, 7, 9]),
-  disable_reasons: optional2(Union2([Int, ArraySchema(Int)])),
-  manifest: optional2(openObject({ version: String5 }))
-}));
-var decodeExtensionManifest = decodeUnknownOption2(fromJsonString2(openObject({ manifest_version: Literals([2, 3]), version: String5 })));
-var versionDirectory = /^(\d{1,5}(?:\.\d{1,5}){0,3})_[0-9]{1,6}$/;
-var readMetadata = fn2("readCodexBrowserMetadata")(function* (path, maxBytes) {
-  const fs = yield* fileSystem;
-  const entry = yield* tryPromise2(() => fs.lstat(path));
-  if (!entry.isFile() || entry.size > maxBytes)
-    return;
-  return yield* acquireUseRelease2(tryPromise2(() => fs.open(path, constants9.O_RDONLY | (constants9.O_NOFOLLOW ?? 0) | (constants9.O_NONBLOCK ?? 0))), (handle) => gen2(function* () {
-    const opened = yield* tryPromise2(() => handle.stat());
-    if (!opened.isFile() || opened.dev !== entry.dev || opened.ino !== entry.ino || opened.size > maxBytes)
-      return;
-    const bytes = Buffer.alloc(opened.size + 1);
-    let read = 0;
-    while (read < bytes.length) {
-      const { bytesRead } = yield* tryPromise2(() => handle.read(bytes, read, bytes.length - read, read));
-      if (bytesRead === 0)
-        break;
-      read += bytesRead;
-    }
-    return read === opened.size ? bytes.toString("utf8", 0, read) : undefined;
-  }), (handle) => ignore2(tryPromise2(() => handle.close())));
-}, orElseSucceed2(() => {
-  return;
-}));
-var detectLocalExtension = fn2("detectLocalCodexBrowserExtension")(function* (profile, store, platform) {
-  const path = platform === "win32" ? win3215 : posix13;
-  const profileFolder = path.join(profile.root, profile.directory);
-  const id = store === CODEX_EDGE_STORE ? edgeStoreId : chromeStoreId;
-  let registration;
-  for (const filename of ["Secure Preferences", "Preferences"]) {
-    const text = yield* readMetadata(path.join(profileFolder, filename), 8 * 1024 * 1024);
-    const settings = getOrUndefined(decodeExtensionSettings(text))?.extensions.settings;
-    if (settings !== undefined && Object.hasOwn(settings, id)) {
-      registration = settings[id];
-      break;
-    }
-  }
-  const entry = getOrUndefined(decodeExtensionRegistration(registration));
-  if (entry === undefined)
-    return;
-  const segments = (platform === "win32" ? entry.path.replaceAll("\\", "/") : entry.path).split("/");
-  const versionFolder = segments[1];
-  const version = versionFolder === undefined ? undefined : versionDirectory.exec(versionFolder)?.[1];
-  if (segments.length !== 2 || segments[0] !== id || versionFolder === undefined || version === undefined || entry.manifest !== undefined && entry.manifest.version !== version)
-    return;
-  const fs = yield* fileSystem;
-  let folder = profileFolder;
-  for (const directory of ["Extensions", id, versionFolder]) {
-    folder = path.join(folder, directory);
-    const stats = yield* tryPromise2(() => fs.lstat(folder)).pipe(option2);
-    if (isNone2(stats) || !stats.value.isDirectory())
-      return;
-  }
-  const manifestText = yield* readMetadata(path.join(folder, "manifest.json"), 1024 * 1024);
-  const manifest = getOrUndefined(decodeExtensionManifest(manifestText));
-  if (manifest?.version !== version)
-    return;
-  const reasons = entry.disable_reasons;
-  return { disabled: typeof reasons === "number" ? reasons !== 0 : (reasons?.length ?? 0) > 0 };
-});
-var steps2 = [
-  "Add the official ChatGPT extension in the selected profile and review the browser's native permission prompt.",
-  "In ChatGPT desktop, use Settings > Computer Use, expand More browsers if needed, and follow any plugin prompt.",
-  "Confirm Manage in Computer Use and @-mention that browser and profile in a new Work or Codex chat."
-];
-var detectCodexBrowserHandoff = fn2("detectCodexBrowserHandoff")(function* (env, browsers, options) {
-  const platform = getOrUndefined(decodePlatform(options.platform ?? process.platform));
-  if (platform === undefined)
-    return {
-      status: "unavailable",
-      reason: "The local desktop app was not verified on this platform."
-    };
-  const reason = nonlocal(env, platform);
-  if (reason !== undefined)
-    return { status: "unavailable", reason };
-  const desktop = yield* detectDesktop(env, platform, options.cwd);
-  if (desktop === undefined)
-    return {
-      status: "unavailable",
-      reason: "No supported local ChatGPT desktop installation was detected."
-    };
-  const choices = [];
-  const seen = new Set;
-  for (const browser of browsers) {
-    if (!isChromiumBrowser(browser) || !browserPath(browser.executable, platform) || seen.has(browser.id))
-      continue;
-    seen.add(browser.id);
-    const target = {
-      executable: browser.executable,
-      store: storeFor(browser.id)
-    };
-    const root = platform === "linux" && firstNonEmpty2(env["CHROME_USER_DATA_DIR"], env["CHROME_CONFIG_HOME"]) !== undefined ? undefined : browser.profileDirectory;
-    const profiles = yield* readProfiles(root, platform);
-    if (root === undefined || profiles.length === 0) {
-      choices.push({ ...target, id: browser.id, name: browser.name });
-      continue;
-    }
-    for (const directory of profiles)
-      choices.push({
-        ...target,
-        id: profiles.length === 1 ? browser.id : `${browser.id}:${directory}`,
-        name: `${browser.name} (${directory})`,
-        profile: { root, directory }
-      });
-  }
-  if (choices.length === 0)
-    return {
-      status: "unavailable",
-      desktop,
-      reason: "No installed Chromium browser with a local executable was detected."
-    };
-  return {
-    status: "candidate",
-    desktop,
-    browsers: choices,
-    detail: "Setup can open the extension store in the selected browser, not install the extension or confirm a connection.",
-    steps: steps2
-  };
-});
-var openExistingBrowser = (command, args, options) => gen2(function* () {
-  const fs = yield* fileSystem;
-  const stats = yield* tryPromise2(() => fs.stat(command)).pipe(option2);
-  if (isNone2(stats) || !stats.value.isFile())
-    return yield* new SetupFailure({ message: "the selected browser executable was not found" });
-  yield* liveBrowseDesktop.open(command, args, options);
-});
-var openCodexBrowserHandoff = fn2("openCodexBrowserHandoff")(function* (env, offer, selected, options) {
-  if (selected === undefined)
-    return { ok: true, lines: [] };
-  const platform = options.platform ?? process.platform;
-  if (offer.status !== "candidate" || offer.desktop.platform !== platform || nonlocal(env, platform) !== undefined)
-    return {
-      ok: false,
-      lines: ["! ChatGPT browser extension: the local desktop handoff is unavailable"]
-    };
-  const target = offer.browsers.find((browser) => browser.id === selected);
-  if (target === undefined || !browserPath(target.executable, platform))
-    return { ok: false, lines: ["! ChatGPT browser extension: choose a detected browser"] };
-  const { profile } = target;
-  const store = target.store === CODEX_EDGE_STORE ? CODEX_EDGE_STORE : CODEX_CHROME_STORE;
-  const manual = `Open the official store in ${target.name} manually: ${store}`;
-  if (profile !== undefined && !(yield* existingProfile(profile.root, profile.directory, platform)))
-    return {
-      ok: false,
-      lines: [
-        `! ChatGPT browser extension: ${target.name} profile is no longer available. ${manual}`
-      ]
-    };
-  const installed = profile === undefined ? undefined : yield* detectLocalExtension(profile, store, platform);
-  if (installed !== undefined)
-    return {
-      ok: true,
-      lines: [
-        present(`ChatGPT browser extension: installation detected in ${target.name}.${installed.disabled ? " The profile reports it disabled." : ""}`),
-        hint(`ChatGPT browser extension: pending connection in ${target.name}. ${installed.disabled ? "Review the extension in that browser profile's extension manager. " : ""}Confirm Manage in ChatGPT desktop Settings > Computer Use, then @-mention that browser and profile in a new Work or Codex chat.`)
-      ]
-    };
-  const result = yield* (options.open ?? openExistingBrowser)(target.executable, [...profile === undefined ? [] : [`--profile-directory=${profile.directory}`], store], { cwd: homeDirectory2(env), env }).pipe(option2);
-  return isSome2(result) ? {
-    ok: true,
-    lines: [
-      hint(`ChatGPT browser extension: pending in ${target.name}. Requested the official store in the selected browser. ${profile === undefined ? "Verify or switch to the intended browser profile first. " : "Verify the shown profile. "}Choose Add and review the browser's permission prompt, then confirm Manage in ChatGPT desktop Settings > Computer Use. Installation and connection are not verified.`)
-    ]
-  } : {
-    ok: false,
-    lines: [
-      `! ChatGPT browser extension: could not open the store in ${target.name}. ${manual}`
-    ]
-  };
-});
-
-var AppliedSchema = Struct({
-  ok: Boolean3,
-  lines: ArraySchema(String5)
-});
-var TuiOutcomeSchema = Union2([
-  Struct({ _tag: Literal2("Applied"), applied: AppliedSchema }),
-  Struct({ _tag: Literal2("Cancelled") }),
-  Struct({ _tag: Literal2("Interrupted") })
-]);
-
-var DEFAULT_CHOICES = { worktrees: true, deviceAccess: true, capabilities: {} };
-var tuiFallbackReason = (options) => {
-  const { env, terminal } = options;
-  if (options.noTui)
-    return "--no-tui was passed";
-  if (options.choiceFlag)
-    return "a choice flag was passed, so it applies directly";
-  if (terminal === undefined || !terminal.stdin || !terminal.stdout)
-    return "stdin or stdout is not a terminal";
-  if (inCi(env))
-    return "CI is set";
-  if (env["TERM"] === "dumb")
-    return "TERM is dumb";
-  return;
-};
-var t3Offer = fn2("t3Offer")(function* (env, cwd, options) {
-  if (options.undo || options.scope !== "user" || inCloudSession(env))
-    return;
-  if (!options.piUsed || options.config === undefined)
-    return;
-  const preview = yield* previewT3Settings(env, cwd, {
-    ...DEFAULT_CHOICES,
-    config: options.config
-  }).pipe(catchTag2("SetupFailure", () => succeed6(undefined)));
-  return preview === undefined || "line" in preview ? undefined : preview;
-});
-var capabilityOffers = (form, definitions = CAPABILITIES) => definitions.map((capability) => ({
-  feature: capability.feature,
-  name: capability.name,
-  description: capability.description,
-  unavailable: unavailableIn(capability, form.form)
-}));
-var offerOf = (preview, capabilities, form) => ({
-  t3: preview !== undefined,
-  device: preview?.device,
-  worktrees: preview?.worktreesAllowed ?? false,
-  capabilities,
-  form: describeForm(form)
-});
-var featureSwitches = (features, definitions = CAPABILITIES) => Object.fromEntries(definitions.map((capability) => [
-  capability.feature,
-  features[capability.feature] === true
-]));
-var changedSwitches = (initial, chosen) => Object.fromEntries(CAPABILITIES.flatMap((capability) => {
-  const value = chosen[capability.feature];
-  return value === undefined || value === initial[capability.feature] ? [] : [[capability.feature, value]];
-}));
-var capabilityReview = (initial, chosen, form, definitions = CAPABILITIES) => definitions.map((capability) => {
-  const was = initial[capability.feature] === true;
-  const now = chosen[capability.feature] === true;
-  const reason = unavailableIn(capability, form.form);
-  const packages = formContent(capability, form.form)?.packages ?? [];
-  const names = packages.length === 0 ? "no package" : packages.join(", ");
-  const name = capability.name;
-  if (reason !== undefined)
-    return {
-      mark: "~",
-      name,
-      detail: `${now ? "on" : "off"} in the config; not offered in the ${form.form} form (${reason})`
-    };
-  if (now === was)
-    return { mark: "=", name, detail: now ? `stays on (${names})` : "stays off" };
-  return now ? { mark: "+", name, detail: `turned on (${names})` } : { mark: "-", name, detail: `turned off (${names} removed)` };
-});
-var capitalized = (text) => text.charAt(0).toUpperCase() + text.slice(1);
-var lineOf = (unit) => {
-  const name = capitalized(unit.name);
-  if (unit.own === true)
-    return { mark: "=", name, detail: "already written by setup" };
-  if (unit.left !== undefined)
-    return { mark: "~", name, detail: `left out: ${unit.left}` };
-  const kept = unit.kept.length === 0 ? [] : [`kept ${unit.kept.join(", ")} (yours wins)`];
-  const added = unit.added.length <= 2 ? unit.added.join(", ") : `${unit.added.length} keys, starting with ${(unit.added[0] ?? "").split(" ")[0]}`;
-  if (unit.added.length > 0)
-    return { mark: "+", name, detail: [added, ...kept].join("; ") };
-  if (kept.length > 0)
-    return { mark: "~", name, detail: kept.join("; ") };
-  return { mark: "=", name, detail: "already set" };
-};
-var choiceLine = (name, unit) => unit === undefined ? { mark: "-", name, detail: "off; nothing written" } : lineOf({ ...unit, name });
-var reviewOf = (preview, choices, capabilities = [], publicDeviceSetup) => {
-  if (preview === undefined)
-    return { file: undefined, capabilities, choices: [], always: [] };
-  const unit = (choice) => preview.units.find((u) => u.choice === choice);
-  const pi = unit("pi");
-  return {
-    file: preview.file,
-    capabilities,
-    choices: [
-      ...pi === undefined ? [] : [lineOf({ ...pi, name: "Pi provider" })],
-      ...publicDeviceSetup === true ? [
-        {
-          mark: choices.deviceAccess ? "~" : "-",
-          name: "T3 Device Simulator",
-          detail: choices.deviceAccess ? "check prerequisites and install permitted missing SDK packages; enable settings only if simulator readiness is verified" : "not selected; keep current simulator settings and do not download"
-        }
-      ] : publicDeviceSetup === false || preview.device === undefined ? [] : [
-        choiceLine("T3 Device Simulator", choices.deviceAccess ? unit("deviceAccess") : undefined)
-      ],
-      ...preview.worktreesAllowed ? [
-        choiceLine("New threads in worktrees", choices.worktrees ? unit("worktrees") : undefined)
-      ] : []
-    ],
-    always: preview.units.filter((u) => u.choice === undefined).map(lineOf)
-  };
-};
-var fallback = (reason) => ({
-  kind: "line",
-  notes: [hint(`t3 tui: ${plain(reason)}; using the line-based setup`)]
-});
-var stopped = (reason, applyStarted = false) => ({
-  kind: "done",
-  report: {
-    ok: false,
-    lines: [
-      `! t3 tui: ${plain(reason)}`,
-      hint(applyStarted ? "setup stopped after apply began; check your settings before retrying" : "setup changed no settings; fix the installation or rerun with --no-tui")
-    ]
-  }
-});
-var decodeOutcome = decodeUnknownEffect2(TuiOutcomeSchema, { onExcessProperty: "error" });
-var BROWSE_HANDOFF = "OpenCode Browse: close this screen to ";
-var CODEX_BROWSER_HANDOFF = "ChatGPT browser extension: close this screen to check ";
-var runInteractive = fn2("runInteractive")(function* (options) {
-  const line = { kind: "line", notes: [] };
-  if (options.undo || inCloudSession(options.env))
-    return line;
-  const fallbackReason = tuiFallbackReason(options);
-  const combined = fallbackReason === undefined ? options.combined : undefined;
-  const onlyCodex = options.combined?.onlyCodex === true;
-  const piUsed = onlyCodex ? false : yield* piInUse(options.env, {
-    cwd: options.cwd,
-    ...options.t3Workflow === true ? { t3Settings: t3SettingsFile(options.env) } : {}
-  });
-  if (!piUsed && combined === undefined)
-    return line;
-  const source = onlyCodex ? undefined : yield* loadPiConfigSource(options.env, options.cwd, options.scope).pipe(orElseSucceed2(() => {
-    return;
-  }));
-  const config = source?.config;
-  const preview = yield* t3Offer(options.env, options.cwd, { ...options, piUsed, config });
-  const deviceSetup = options.prepareDevices === true ? preview?.deviceSetupAllowed === true && options.form.form === "normal" && deviceToolchainSupported(process.platform, process.arch) && localGraphicalHostUnavailable(options.env) === undefined : undefined;
-  const deviceReviewLines = (choices) => deviceSetup !== true ? [] : [
-    hint(choices.deviceAccess ? `T3 Device Simulator: ${options.dryRun ? "would install" : "install"} permitted missing SDK packages and enable settings only after verifying readiness` : "T3 Device Simulator: not selected; keep current simulator settings and do not download")
-  ];
-  const features = config === undefined || !config.pi.enable ? undefined : featureSwitches(config.pi.features);
-  const offers = features === undefined ? [] : capabilityOffers(options.form).filter((offer) => options.t3Workflow !== true || options.form.form === "normal" && offer.unavailable === undefined && (offer.feature === "browserUse" || offer.feature === "computerUse"));
-  if (preview === undefined && offers.length === 0 && combined === undefined)
-    return line;
-  if (fallbackReason !== undefined)
-    return preview === undefined ? line : fallback(fallbackReason);
-  const initialSwitches = features === undefined ? {} : features;
-  const piAvailable = piUsed && config?.pi.enable === true;
-  const browse = options.browse !== undefined && piAvailable && config.pi.features.mcp === true && options.form.form === "normal" && offers.some(({ feature }) => feature === "browserUse") ? yield* planBrowse(options.env, options.browse.packageRoot) : undefined;
-  const desktopOptions = {
-    cwd: options.cwd,
-    ...options.codexBrowserOpen === undefined ? {} : { open: options.codexBrowserOpen }
-  };
-  const detectDesktop = combined?.codexHome !== undefined && options.form.form === "normal";
-  const detected = browse === undefined && !detectDesktop ? [] : yield* discoverBrowsers(options.env);
-  const explicit = options.browse?.executable;
-  const manual = browse === undefined || explicit === undefined ? undefined : yield* checkBrowserExecutable(options.env, explicit);
-  const browsers = manual === undefined ? detected : [...detected.filter(({ id }) => id !== manual.id), manual];
-  const preference = browse === undefined ? undefined : yield* readBrowserPreference(options.env).pipe(catchTag2("SetupFailure", (error) => succeed6(error)));
-  const defaultBrowser = preference !== undefined && !(preference instanceof SetupFailure) && preference.browsers === undefined ? yield* systemDefaultBrowser(options.env, options.cwd, detected) : undefined;
-  const initialBrowsers = preference === undefined ? undefined : preference instanceof SetupFailure ? [] : preference.browsers ?? (defaultBrowser === undefined ? [] : [defaultBrowser]);
-  const codexHandoff = detectDesktop ? yield* detectCodexBrowserHandoff(options.env, detected, desktopOptions) : undefined;
-  const desktop = codexHandoff?.desktop;
-  if (onlyCodex && desktop === undefined)
-    return line;
-  const load = options.load ?? (options.t3Workflow ? () => loadPackagedSetupTui() : (env, notify) => loadSetupTui(env, { notify }));
-  const loaded = yield* load(options.env, options.notify).pipe(catchTag2("TuiUnavailable", (error) => succeed6(error)));
-  const fail = options.t3Workflow ? stopped : fallback;
-  if (loaded instanceof TuiUnavailable)
-    return fail(`unavailable (${loaded.reason})`);
-  const requestedHandoff = (choices) => choices.harnesses?.codex === true && codexHandoff?.status === "candidate" ? codexHandoff.browsers.find(({ id }) => id === choices.codexBrowserHandoff) : undefined;
-  const chromium = browsers.filter((browser) => browser.executable !== undefined && isChromiumBrowser(browser)).map((browser) => ({ ...browser, name: plain(browser.name) }));
-  const browserOptions = chromium.map(({ id, name }) => ({
-    id,
-    name
-  }));
-  const selectedBrowsers = (choices) => chromium.filter(({ id }) => choices.browseBrowserIds?.includes(id));
-  const browserSelectionToSave = (choices) => {
-    const chosen = choices.browseBrowserIds;
-    const enabled = choices.capabilities["browserUse"] === true;
-    const saved = preference !== undefined && !(preference instanceof SetupFailure) && preference.browsers !== undefined;
-    return options.scope === "user" && choices.harnesses?.pi !== false && (enabled || saved) && preference !== undefined && initialBrowsers !== undefined && chosen !== undefined && (enabled && !(preference instanceof SetupFailure) && !saved || chosen.length !== initialBrowsers.length || chosen.some((id) => !initialBrowsers.includes(id))) ? chosen : undefined;
-  };
-  const browseFor = (choices) => {
-    if (browse === undefined || choices.harnesses?.pi === false || choices.capabilities["browserUse"] !== true)
-      return;
-    const selected = selectedBrowsers(choices);
-    if (selected.length === 0)
-      return;
-    const requested = browse.profiles?.[choices.browseProfile ?? -1];
-    const targets = selected.map(({ name, profileDirectory }) => {
-      if (profileDirectory === undefined)
-        return {
-          target: name,
-          next: "manual",
-          guidance: `open the official Browse extension store (${BROWSE_EXTENSION_STORE}) in the intended profile and pair manually; setup could not verify a profile directory`
-        };
-      const profiles = (browse.profiles ?? []).filter(({ browser }) => browser === name);
-      const enabled = profiles.filter(({ extension }) => extension === "enabled");
-      const profile = requested?.browser === name ? requested : enabled.length === 1 ? enabled[0] : profiles.length === 1 ? profiles[0] : undefined;
-      if (profile === undefined && profiles.length > 1)
-        return {
-          target: name,
-          next: "manual",
-          guidance: "more than one profile is possible; open the Browse extension in the intended profile and pair manually"
-        };
-      const target = profile === undefined ? name : `${name}, ${profile.profile}`;
-      if (profile?.extension === "enabled") {
-        if (browse.alreadyPaired === true)
-          return {
-            target,
-            next: "manual",
-            guidance: `pending: connection not verified for this profile. Browse cannot target a profile or prevent replacing its existing pairing on redemption. Keep existing pairings. Check Options in this exact profile and browse pair --list; run ${browse.command ?? "the official browse pair command"} only if this profile is not already paired`
-          };
-        return { target, next: "pair" };
-      }
-      return {
-        target,
-        next: "extension",
-        guidance: profile?.extension === "disabled" ? "enable the existing Browse extension in this profile, then review setup again" : `add the official Browse extension from ${BROWSE_EXTENSION_STORE}, then review setup again`
-      };
-    });
-    if (!browse.alreadyPaired && targets.every(({ next }) => next === "manual")) {
-      const { action: _action, ...manual } = browse;
-      return { ...manual, next: "none", targets };
-    }
-    const ready = targets.find(({ next }) => next === "pair");
-    return {
-      ...browse,
-      targets,
-      ...ready === undefined ? {} : { next: "pair", target: ready.target }
-    };
-  };
-  const providerChoices = piAvailable && config !== undefined && (combined !== undefined || options.previewPi !== undefined) ? {
-    providers: source?.written.pi?.provider === undefined && source?.written.pi?.providers === undefined ? [
-      ...new Set(Object.values(source?.written.pi?.routes ?? {}).flatMap((route) => route.provider === undefined ? [] : [route.provider]))
-    ] : enabledPiProviders(config)
-  } : undefined;
-  const withProviderChanges = (choices) => {
-    const selection = choices.piProviders;
-    if (selection !== undefined && providerChoices !== undefined && selection.providers.length === providerChoices.providers.length && selection.providers.every((provider) => providerChoices.providers.includes(provider))) {
-      const { piProviders: _unchanged, ...rest } = choices;
-      return rest;
-    }
-    return choices;
-  };
-  const failedReport = (report) => new Error(report.lines.filter((entry) => entry.startsWith("!")).join(" ") || "preflight failed");
-  const selectionOf = (choices) => ["pi", "claude", "codex"].filter((target) => choices.harnesses?.[target] === true);
-  const needsProvider = (choices) => providerChoices !== undefined && (combined === undefined || selectionOf(choices).includes("pi")) && (choices.piProviders?.providers.length ?? 0) === 0;
-  const noProvider = () => new Error("Select at least one Pi model provider.");
-  const label = (target) => target === "pi" ? "Pi / T3 Code" : target === "claude" ? "Claude Code" : "Codex";
-  let applyStarted = false;
-  let reviewedChoices;
-  let reviewSequence = 0;
-  let reviewedPi;
-  let reviewedCodexConflict = false;
-  let stagedBrowse;
-  let stagedHandoff;
-  const previewRegistration = (run) => gen2(function* () {
-    let registration;
-    const report = yield* run.pipe(provideService2(PiRegistrationReview, {
-      preview: (conflict) => {
-        registration = conflict;
-      }
-    }));
-    return { report, registration };
-  });
-  const piConflict = ({ file, prior, source }) => ({
-    harness: label("pi"),
-    file: plain(file),
-    detail: plain(`Replace ${JSON.stringify(prior)} with ${JSON.stringify(source)} and save the previous package entry.`)
-  });
-  const skippedConflicts = (target) => hint(`setup harness: ${label(target)} setup skipped to keep the current files and settings.`);
-  const input = {
-    env: options.env,
-    offer: {
-      ...offerOf(preview, offers, options.form),
-      ...deviceSetup === true ? { deviceSetup: true } : deviceSetup === false ? { device: undefined } : {},
-      ...browse === undefined ? {} : {
-        browse: {
-          state: plain(explicit !== undefined && manual === undefined ? `${browse.state}. The supplied browser executable could not be verified.` : browse.state),
-          ...browse.action === undefined ? {} : { action: browse.action },
-          ...browse.profiles === undefined ? {} : { profiles: browse.profiles },
-          browsers: browserOptions
-        }
-      },
-      ...providerChoices === undefined ? {} : { providers: PiProvider.literals },
-      ...combined === undefined ? {} : {
-        harnesses: {
-          piAvailable,
-          scope: options.scope,
-          ...combined.codexHome === undefined ? {} : { codexHome: combined.codexHome },
-          ...onlyCodex ? { onlyCodex: true } : {},
-          ...desktop === undefined ? {} : {
-            codexDesktop: {
-              name: desktop.name,
-              ...desktop.version === undefined ? {} : { version: desktop.version },
-              ...codexHandoff?.status === "candidate" ? {
-                extensionBrowsers: codexHandoff.browsers.map(({ id, name }) => ({
-                  id,
-                  name: plain(name)
-                }))
-              } : {}
-            }
-          }
-        }
-      }
-    },
-    initial: {
-      ...DEFAULT_CHOICES,
-      ...options.prepareDevices === true ? { deviceAccess: false } : {},
-      capabilities: initialSwitches,
-      ...initialBrowsers === undefined ? {} : { browseBrowserIds: initialBrowsers },
-      ...browse?.action === undefined || initialSwitches["browserUse"] !== true ? {} : { browseSetup: true },
-      ...providerChoices === undefined ? {} : { piProviders: providerChoices },
-      ...combined === undefined ? {} : {
-        harnesses: {
-          pi: piAvailable,
-          claude: false,
-          ...combined.codexHome === undefined ? {} : { codex: onlyCodex }
-        }
-      }
-    },
-    dryRun: options.dryRun,
-    review: (choices) => runPromise2(gen2(function* () {
-      if (needsProvider(choices)) {
-        ++reviewSequence;
-        reviewedChoices = undefined;
-        return yield* fail5(noProvider());
-      }
-      const sequence = ++reviewSequence;
-      const plan = browseFor(choices);
-      const selection = selectedBrowsers(choices);
-      const selectedNotes = browse === undefined || choices.harnesses?.pi === false || choices.capabilities["browserUse"] !== true ? [] : [
-        hint(`Browser Use: ${selection.length === 0 ? "no browser selected" : selection.map(({ name }) => name).join(", ")}`),
-        ...plan === undefined ? [hint("OpenCode Browse: no compatible selected profile will be paired")] : []
-      ];
-      const browserReview = plan === undefined && selectedNotes.length === 0 ? {} : {
-        browse: [
-          ...selectedNotes,
-          ...plan === undefined ? [] : browseReview(plan, choices.browseSetup === true, options.dryRun)
-        ].map(plain)
-      };
-      if (combined !== undefined) {
-        reviewedChoices = undefined;
-        const targets = selectionOf(choices);
-        if (targets.length === 0)
-          return yield* fail5(new Error("Enable at least one available harness."));
-        if (targets.includes("pi") && !piAvailable)
-          return yield* fail5(new Error("Pi is not available for setup here."));
-        if (targets.includes("codex") && combined.codexHome === undefined)
-          return yield* fail5(new Error("Codex setup is not available here."));
-        const handoff = requestedHandoff(choices);
-        const changed = changedSwitches(initialSwitches, choices.capabilities);
-        const plans = yield* forEach2(targets, (target, index) => previewRegistration(combined.run(target, withProviderChanges(choices), changed, true, index > 0, true)).pipe(map4(({ report, registration }) => ({
-          target,
-          registration,
-          conflicts: [
-            ...registration === undefined ? [] : [piConflict(registration)],
-            ...(report.managedConflicts ?? []).map(({ file, detail }) => ({
-              harness: label(target),
-              file: plain(file),
-              detail: plain(detail)
-            }))
-          ],
-          name: label(target),
-          ok: report.ok,
-          lines: [
-            ...target === "pi" ? deviceReviewLines(choices) : [],
-            ...report.lines,
-            ...target !== "codex" || handoff === undefined ? [] : [
-              hint(`ChatGPT browser extension: ${options.dryRun ? "would check" : "check"} ${handoff.name} after closing. Open the official store there if needed. Adding the extension and accepting permissions stay in the chosen browser.`)
-            ]
-          ]
-        }))));
-        const error = plans.find((plan) => !plan.ok);
-        if (error !== undefined)
-          return yield* fail5(new Error(`${error.name}: ${error.lines.filter((entry) => entry.startsWith("!")).join(" ") || "preflight failed"}`));
-        const registration = plans.find(({ target }) => target === "pi")?.registration;
-        const conflicts = plans.flatMap((plan) => plan.conflicts);
-        if (sequence === reviewSequence) {
-          reviewedChoices = choices;
-          reviewedPi = registration;
-          reviewedCodexConflict = plans.some(({ target, conflicts }) => target === "codex" && conflicts.length > 0);
-        }
-        return {
-          file: undefined,
-          choices: [],
-          always: [],
-          conflicts,
-          ...choices.keepManagedConflicts === true && registration !== undefined ? {} : browserReview,
-          harnesses: plans.map(({ target, conflicts, name, lines }) => ({
-            name,
-            lines: choices.keepManagedConflicts === true && target !== "claude" && conflicts.length > 0 ? [skippedConflicts(target)] : lines
-          }))
-        };
-      }
-      const chosen = withProviderChanges(choices);
-      if (options.previewPi !== undefined) {
-        reviewedChoices = undefined;
-        const { report, registration } = yield* previewRegistration(options.previewPi(chosen, changedSwitches(initialSwitches, choices.capabilities)));
-        if (!report.ok)
-          return yield* fail5(failedReport(report));
-        if (sequence === reviewSequence) {
-          reviewedChoices = choices;
-          reviewedPi = registration;
-        }
-        if (registration !== undefined || chosen.piProviders !== undefined)
-          return {
-            file: undefined,
-            choices: [],
-            always: [],
-            conflicts: registration === undefined ? [] : [piConflict(registration)],
-            ...choices.keepManagedConflicts === true && registration !== undefined ? {} : browserReview,
-            harnesses: [
-              {
-                name: label("pi"),
-                lines: choices.keepManagedConflicts === true && registration !== undefined ? [skippedConflicts("pi")] : [...deviceReviewLines(choices), ...report.lines]
-              }
-            ]
-          };
-      }
-      const next = preview === undefined ? undefined : yield* previewT3Settings(options.env, options.cwd, {
-        ...choices,
-        ...config === undefined ? {} : { config }
-      });
-      if (preview !== undefined && (next === undefined || ("line" in next)))
-        return yield* fail5(new Error("the T3 settings step has nothing to do any more"));
-      if (sequence === reviewSequence)
-        reviewedChoices = choices;
-      return {
-        ...reviewOf(next === undefined || "line" in next ? undefined : next, choices, capabilityReview(initialSwitches, choices.capabilities, options.form), deviceSetup),
-        ...browserReview
-      };
-    })),
-    apply: (choices, signal, reportProgress) => {
-      if (needsProvider(choices))
-        return runPromise2(fail5(noProvider()));
-      const chosen = withProviderChanges(choices);
-      const browserChanges = browserSelectionToSave(choices);
-      if ((combined !== undefined || options.previewPi !== undefined || chosen.piProviders !== undefined || browserChanges !== undefined || choices.browseSetup === true && browseFor(choices)?.action !== undefined) && reviewedChoices !== choices)
-        return runPromise2(fail5(new Error("Review the current harness selection before applying.")));
-      const registration = reviewedChoices === choices ? reviewedPi : undefined;
-      const codexConflict = reviewedChoices === choices && reviewedCodexConflict;
-      const keepPi = registration !== undefined && choices.keepManagedConflicts === true;
-      const keepCodex = codexConflict && choices.keepManagedConflicts === true;
-      const replacement = keepPi ? undefined : registration;
-      const plan = keepPi ? undefined : browseFor(choices);
-      const wantsBrowse = plan?.action !== undefined && choices.browseSetup === true;
-      const handoff = keepCodex ? undefined : requestedHandoff(choices);
-      reviewedChoices = undefined;
-      reviewedPi = undefined;
-      reviewedCodexConflict = false;
-      applyStarted = true;
-      const changed = changedSwitches(initialSwitches, choices.capabilities);
-      const targets = selectionOf(choices).filter((target) => !(target === "pi" && keepPi) && !(target === "codex" && keepCodex));
-      const validate = gen2(function* () {
-        if (!keepPi && browserChanges !== undefined && preference instanceof SetupFailure)
-          return yield* fail5(new Error("The saved HolyAgent browser selection is invalid. It was not changed."));
-        if (!keepPi) {
-          const preview = combined === undefined ? options.previewPi?.(chosen, changed, true) : targets.includes("pi") ? combined.run("pi", chosen, changed, true, false, true, true) : undefined;
-          if (preview !== undefined) {
-            const current = yield* previewRegistration(preview);
-            if (!current.report.ok)
-              return yield* fail5(failedReport(current.report));
-            if (current.registration?.fingerprint !== replacement?.fingerprint)
-              return yield* fail5(new Error("The Pi package plan changed. Review it again before applying."));
-          }
-        }
-        if (combined !== undefined && targets.includes("codex") && (codexConflict || targets.length > 1)) {
-          const current = yield* combined.run("codex", chosen, changed, true, false, false, true);
-          if (!current.ok)
-            return yield* fail5(failedReport(current));
-        }
-      });
-      const authorizedPi = (run) => replacement === undefined ? run : run.pipe(provideService2(PiRegistrationReview, { expected: replacement.fingerprint }));
-      const observed = (run, harness) => reportProgress === undefined ? run : run.pipe(provideService2(SetupProgress, (phase) => reportProgress({
-        ...harness === undefined ? {} : { harness },
-        phase: phase.activity === undefined ? phase : { ...phase, activity: plain(phase.activity) }
-      })));
-      const applySingle = keepPi ? succeed6({ ok: true, lines: [skippedConflicts("pi")] }) : observed(authorizedPi(options.apply(chosen, changed, replacement !== undefined)));
-      return runPromise2(validate.pipe(andThen2(combined === undefined ? applySingle : forEach2(targets, (target, index) => {
-        const harness = { index: index + 1, total: targets.length, label: label(target) };
-        const replace = target === "pi" && replacement !== undefined;
-        const run = combined.run(target, chosen, changed, options.dryRun, index > 0, replace);
-        const perform = observed(replace ? authorizedPi(run) : run, harness);
-        return sync2(() => reportProgress?.({ harness })).pipe(andThen2(perform));
-      }).pipe(map4((reports) => ({
-        ok: reports.every(({ ok }) => ok),
-        lines: [
-          ...keepPi ? [skippedConflicts("pi")] : [],
-          ...keepCodex ? [skippedConflicts("codex")] : [],
-          ...reports.flatMap(({ lines }) => lines)
-        ]
-      })))), flatMap2((report) => {
-        if (!report.ok || options.dryRun || keepPi || browserChanges === undefined || preference === undefined || preference instanceof SetupFailure)
-          return succeed6(report);
-        return writeBrowserPreference(preference, browserChanges).pipe(map4(() => ({
-          ...report,
-          lines: [...report.lines, added("Browser selection saved")]
-        })), catchTag2("SetupFailure", () => succeed6({
-          ok: false,
-          lines: [
-            ...report.lines,
-            "! Browser selection could not be saved. Existing selection was not replaced."
-          ]
-        })));
-      }), map4((report) => {
-        if (report.ok && handoff !== undefined && !options.dryRun)
-          stagedHandoff = handoff;
-        const lines = [
-          ...report.lines,
-          ...handoff === undefined || !report.ok ? [] : [
-            hint(options.dryRun ? `ChatGPT browser extension: would check ${handoff.name} and open the official store if needed` : `${CODEX_BROWSER_HANDOFF}${handoff.name} and open the official store if needed.`)
-          ]
-        ];
-        if (plan === undefined)
-          return { ok: report.ok, lines };
-        if (plan.action === undefined)
-          return {
-            ok: report.ok,
-            lines: [...lines, ...browseReview(plan, false, options.dryRun)]
-          };
-        if (report.ok && wantsBrowse && !options.dryRun)
-          stagedBrowse = plan;
-        return {
-          ok: report.ok,
-          lines: [
-            ...lines,
-            ...options.dryRun ? browseReview(plan, wantsBrowse, true) : !wantsBrowse ? [hint("OpenCode Browse: setup skipped; no Browse command ran")] : report.ok ? [
-              hint(plan.next === "pair" ? `${BROWSE_HANDOFF}start the official pairing command` : `${BROWSE_HANDOFF}verify the pinned CLI`)
-            ] : []
-          ]
-        };
-      })), { signal });
-    }
-  };
-  return yield* tryPromise2({
-    try: () => loaded.runSetupTui(input),
-    catch: (cause) => cause
-  }).pipe(flatMap2(decodeOutcome), flatMap2((outcome) => gen2(function* () {
-    if (outcome._tag === "Applied") {
-      const applied = outcome.applied;
-      const finishedBrowse = applied.ok && stagedBrowse !== undefined ? yield* options.notify(plain(stagedBrowse.targets !== undefined && stagedBrowse.next === "pair" ? "OpenCode Browse: verifying the pinned CLI, then offering one code for the first eligible reviewed profile." : stagedBrowse.next === "pair" ? `OpenCode Browse: verifying the pinned CLI, then pairing ${stagedBrowse.target ?? "your browser"}.` : "OpenCode Browse: verifying the pinned CLI.")).pipe(andThen2(configureBrowse(options.env, stagedBrowse, options.browse?.pair ?? ((command, args, processOptions) => gen2(function* () {
-        yield* checkLocalBrowseRelay(processOptions.env, browseRelaySafe);
-        if ((yield* readBrowsePairing(processOptions.env)).state !== "unpaired")
-          return yield* new SetupFailure({
-            message: "stored pairings changed during the local relay check; no code was requested"
-          });
-        return yield* liveBrowseDesktop.pair(command, args, processOptions);
-      })), options.notify))) : { ok: true, lines: [] };
-      const finishedHandoff = applied.ok && codexHandoff !== undefined && stagedHandoff !== undefined ? yield* openCodexBrowserHandoff(options.env, codexHandoff, stagedHandoff.id, desktopOptions) : { ok: true, lines: [] };
-      return {
-        kind: options.t3Workflow === true ? "applied" : "done",
-        report: {
-          lines: [
-            ...applied.lines.filter((line) => !line.startsWith(hint(BROWSE_HANDOFF)) && !line.startsWith(hint(CODEX_BROWSER_HANDOFF))),
-            ...finishedBrowse.lines,
-            ...finishedHandoff.lines
-          ],
-          ok: applied.ok && finishedBrowse.ok && finishedHandoff.ok
-        }
-      };
-    }
-    return {
-      kind: "done",
-      report: outcome._tag === "Cancelled" ? { lines: [hint("setup cancelled; nothing was written")], ok: false } : {
-        lines: [
-          "! setup was interrupted while applying; run holyagent setup again to finish"
-        ],
-        ok: false
-      }
-    };
-  })), catch_2((cause) => {
-    const detail = oneLine5(cause);
-    if (applyStarted)
-      return succeed6(stopped(`failed (${detail})`, true));
-    return succeed6(fail(`failed to start (${detail})`));
-  }));
-});
-var oneLine5 = (cause) => (cause instanceof Error ? cause.message : String(cause)).trim().split(`
-`)[0] ?? "";
-
-var CacheTtlFlag = Literals(CACHE_TTLS);
-var SwitchFlag = Literals(["on", "off"]);
-var ScopeFlag = Literals(SCOPES);
-var FormFlag = Literals(FORM_CHOICES);
-var allowSearchToolPreparation = (env, surface, terminal, selected, unattended, platform = process.platform) => platform === "win32" && surface === "public" && selected && !unattended && terminal?.stdin === true && terminal.stdout && localGraphicalHostUnavailable(env, platform) === undefined;
-var coreContext2 = (cwd, env) => ({
-  cwd,
-  env,
-  host: "claude",
-  execution: DEFAULT_CONFIG,
-  authorize: () => true
-});
-var CAPABILITY_FLAGS = Object.fromEntries(CAPABILITIES.map((capability) => [capability.name, "string"]));
-var printed = (report) => new Verbatim(`${report.lines.join(`
-`)}
-`, "", report.ok ? 0 : 1);
-var resolveScope = fn2("resolveScope")(function* (flag, usage, cwd, t3Workflow) {
-  if (flag === undefined)
-    return t3Workflow ? { scope: "user", source: "default", notices: [] } : yield* installedScope(cwd);
-  const scope = yield* choiceFlag(ScopeFlag, "scope", flag, usage);
-  return { scope, source: "flag" };
-});
-var SETUP_USAGE = "setup [--scope user|project|local] [--undo] [--dry-run] [--subagent-cache-ttl 1h|5m] [--skip-ctx7] [--<capability> on|off] [--form headless|normal] [--worktrees on|off] [--device-access on|off] [--no-tui]";
-var CLAUDE_USAGE = "setup claude [--scope user|project|local] [--undo] [--dry-run] [--subagent-cache-ttl 1h|5m] [--skip-ctx7] [--no-tui|--non-interactive]";
-var PI_USAGE = SETUP_USAGE.replace(" [--subagent-cache-ttl 1h|5m]", "").replace("[--no-tui]", "[--no-tui|--non-interactive] [--no-open-browse|--browse-browser <id>]");
-var CODEX_USAGE = "setup codex [--codex-home <absolute-directory>] [--root-only-catalog <absolute-file>] [--form headless|normal] [--dry-run] [--non-interactive] [--skip-ctx7]";
-var PublicManifest = Struct({ name: Literal2("holyagent"), version: String5 });
-var installedVersion2 = (installedPackageRoot) => installedPackageRoot === undefined ? succeed6(undefined) : tryPromise2(() => Bun.file(join38(installedPackageRoot, "package.json")).json()).pipe(flatMap2(decodeUnknownEffect2(PublicManifest)), map4(({ version }) => Bun.semver.satisfies(version, version) ? version : undefined), orElseSucceed2(() => {
-  return;
-}));
-var codexPlan = (args, env, cwd, installedPackageRoot, dryRun, expectedPlan, managedInstructions, skipSharedPrerequisites = false) => gen2(function* () {
-  const catalog = stringFlag(args, "root-only-catalog");
-  const version = yield* installedVersion2(installedPackageRoot);
-  const report = yield* setupCodex(env, {
-    home: stringFlag(args, "codex-home") ?? defaultCodexHome(env, cwd),
-    dryRun,
-    ...catalog === undefined ? {} : { catalog },
-    ...version === undefined ? {} : { version },
-    ...expectedPlan === undefined ? {} : { expectedPlan },
-    ...managedInstructions === undefined ? {} : { managedInstructions }
-  });
-  if (!report.ok || skipSharedPrerequisites)
-    return report;
-  if (booleanFlag(args, "skip-ctx7"))
-    return {
-      ...report,
-      lines: [
-        ...report.lines,
-        "~ ctx7: explicitly skipped; documentation readiness was not verified"
-      ]
-    };
-  if (dryRun)
-    return {
-      ...report,
-      lines: [
-        ...report.lines,
-        "~ ctx7: apply will reuse or install the required CLI and check anonymous documentation"
-      ]
-    };
-  const ctx7 = yield* asStep("ctx7", installCtx7(env, false, true, cwd));
-  return {
-    ...report,
-    lines: [...report.lines, ...ctx7],
-    ok: !ctx7.some((line) => line.startsWith("! "))
-  };
-}).pipe(provide3(shellLive(process.platform === "win32" ? Object.fromEntries(Object.entries(env).filter(([key]) => key.toUpperCase() !== "CODEX_HOME")) : env)), catch_2((error) => succeed6({ ok: false, lines: [`! Codex setup: ${error.detail}`] })));
-var reviewedCodexPlan = (args, env, cwd, installedPackageRoot) => {
-  let fingerprint;
-  let generation = 0;
-  return (dryRun, checkReviewedPlan = false, skipSharedPrerequisites = false) => gen2(function* () {
-    const review = dryRun && !checkReviewedPlan;
-    const current = review ? ++generation : generation;
-    if ((!dryRun || checkReviewedPlan) && fingerprint === undefined)
-      return { ok: false, lines: ["! Review the Codex setup plan before applying."] };
-    const plan = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, review ? undefined : fingerprint, dryRun ? "review" : "replace", skipSharedPrerequisites);
-    if (review && current === generation)
-      fingerprint = "fingerprint" in plan ? plan.fingerprint : undefined;
-    return plan;
-  });
-};
-var codexCommand = {
-  path: ["setup", "codex"],
-  usage: CODEX_USAGE,
-  summary: "Prepare the selected native Codex profile and install the HolyAgent plugin",
-  output: "The selected profile and the planned or applied setup steps for a new Codex session",
-  notes: [
-    "Profile selection is --codex-home (an absolute directory), then CODEX_HOME, then the native ~/.codex default.",
-    "Apply verifies the native marketplace and plugin commands in your installed Codex CLI. Preview does not require Codex. Setup never installs or updates Codex itself and never changes a running session.",
-    "If Codex is missing, install the official stable release with npm install -g @openai/codex@latest, then rerun setup. If it is installed but incompatible, update through your existing installer only when its stable release is newer.",
-    "This command configures only Codex. It does not require Pi, T3 Code or Claude Code.",
-    "Standard apply installs or reuses ctx7 and checks public documentation without signing in. --skip-ctx7 leaves that readiness unverified.",
-    "Ordinary setup uses Codex's native delegation settings and preserves explicit opt-outs. Pass the original Codex 0.172.0 catalog with --root-only-catalog to request audited V1 delegation at depth one.",
-    "In a local terminal with a detected ChatGPT desktop app, Codex setup offers a separate optional handoff to the official browser extension store.",
-    "--dry-run never installs or writes. --form headless and --non-interactive keep line-based setup without opening the extension store."
-  ],
-  flags: {
-    "codex-home": "string",
-    "root-only-catalog": "string",
-    form: "string",
-    "dry-run": "boolean",
-    "non-interactive": "boolean",
-    "skip-ctx7": "boolean",
-    "no-tui": "boolean"
-  },
-  stateless: true,
-  positionals: 0,
-  run: ({ args, env, cwd, installedPackageRoot, terminal, setupTui, emit }) => gen2(function* () {
-    const dryRun = booleanFlag(args, "dry-run");
-    const form = yield* formOf(args, env, CODEX_USAGE);
-    const direct = () => codexPlan(args, env, cwd, installedPackageRoot, dryRun).pipe(map4(printed));
-    if (dryRun || booleanFlag(args, "no-tui") || booleanFlag(args, "non-interactive") || form.form === "headless")
-      return yield* direct();
-    const plan = reviewedCodexPlan(args, env, cwd, installedPackageRoot);
-    const interactive = yield* runInteractive({
-      env,
-      cwd,
-      scope: "user",
-      terminal,
-      undo: false,
-      dryRun: false,
-      t3Workflow: true,
-      noTui: false,
-      choiceFlag: false,
-      form,
-      ...setupTui === undefined ? {} : { load: setupTui },
-      notify: emit,
-      apply: () => plan(false),
-      combined: {
-        codexHome: stringFlag(args, "codex-home") ?? defaultCodexHome(env, cwd),
-        onlyCodex: true,
-        run: (_target, _choices, _capabilities, preview, _skipShared, _replacePi, check) => plan(preview, check)
-      }
-    });
-    if (interactive.kind === "done")
-      return printed(interactive.report);
-    if (interactive.kind === "applied")
-      return yield* saveSetupResult(interactive.report, false, env);
-    return yield* direct();
-  }).pipe(provide3(shellLive(env)))
-};
-var CAPABILITY_NAMES = CAPABILITIES.map((capability) => capability.name).join(", ");
-var switchFlag = fn2("switchFlag")(function* (args, name, usage) {
-  const value = stringFlag(args, name);
-  if (value === undefined)
-    return;
-  return (yield* choiceFlag(SwitchFlag, name, value, usage)) === "on";
-});
-var capabilitySwitches = fn2("capabilitySwitches")(function* (args, usage) {
-  const entries = yield* forEach2(CAPABILITIES, (capability) => switchFlag(args, capability.name, usage).pipe(map4((value) => value === undefined ? [] : [[capability.feature, value]])));
-  const choices = Object.fromEntries(entries.flat());
-  return choices;
-});
-var formOf = fn2("formOf")(function* (args, env, usage) {
-  const flag = stringFlag(args, "form");
-  return chooseForm(env, flag === undefined ? undefined : yield* choiceFlag(FormFlag, "form", flag, usage));
-});
-var DOCTOR_USAGE = "doctor [--scope user|project|local] [--form headless|normal] [--fix]";
-var setupCommand = (target, usage = SETUP_USAGE) => {
-  return {
-    path: target === undefined ? ["setup"] : ["setup", target],
-    usage,
-    summary: target === "claude" ? "Configure the existing Claude plugin, preserving your settings" : "Configure HolyAgent for T3 Code, skipping every step already done",
-    output: "report lines: `+` added, `=` already in place, `-` skipped (with --undo: removed), `~` kept or needs you, `!` failed; exit 1 when any step failed",
-    notes: [
-      "Pi setup uses user scope by default and checks that T3 Code was opened at least once. It does not change Claude Code settings unless you also select Claude Code in bare interactive setup",
-      "installs or reuses the required ctx7 CLI and checks public documentation without signing in. Setup no longer installs external Context7 skills or rules; existing files are left in place",
-      "when Pi is in use (HOLYAGENT_HOST=pi, or pi on PATH; not in a cloud session), makes Pi's packages match the HolyAgent config: `pi install npm:<name>@<pin>` for each package the config enables that Pi's settings do not list at that pin, and `pi remove npm:<name>` for each feature package the settings list but the config turns off; scope user works on Pi's global settings, project and local on the project's .pi/settings.json with -l; nothing runs while pi.enable is off; re-run setup after changing pi.features or pi.web in the config",
-      "internal Claude entry only: merges these keys into the settings file of --scope without changing any value already set: attribution, includeGitInstructions, subagentPromptCacheTtl, modelSettings.claude-opus-5-5 (effortLevel high and autoCompactWindow 450000 for the root), extraKnownMarketplaces, enabledPlugins and permissions.deny for WebSearch and WebFetch",
-      "internal Claude entry only: --scope picks the file like Claude Code's scopes: user is CLAUDE_CONFIG_DIR/settings.json, else ~/.claude/settings.json; project is .claude/settings.json and local is .claude/settings.local.json, both in the git top-level of the current directory when that is the current directory or above it and holds a .git entry, else in the current directory (a `~` line says so, outside a repository too); project and local refuse a symlinked settings file or .claude folder with a `!` line; ctx7 is installed for the user whatever the scope",
-      "internal Claude entry only: without --scope the scope is user, for the Claude Code settings and the Pi packages alike, unless your own uncommitted .claude/settings.local.json sets holyagent@holyagent to true under enabledPlugins, in a git work tree where git does not track that file, which makes both local (a tracked file, or a folder that is not a trusted git work tree, keeps user and a `~ scope:` line names the file and says --scope local targets it); an explicit false there stops the search and keeps user; a committed .claude/settings.json that enables the plugin never changes the scope, and a `~ scope:` line names the file and says --scope project targets it; the output starts with a `~ scope:` line naming the scope and, when inferred, the file; a symlinked local or project file is not read (a `~ scope:` line says so for local); a local file that is not a JSON object fails with a `!` line naming it and nothing runs",
-      "internal Claude settings: setup records their keys, per settings file, in holyagent/setup-records.json under CLAUDE_CONFIG_DIR (else ~/.claude), outside the project",
-      "--undo removes from the --scope file only what that record says setup added, and only while the value still equals what setup wrote: a changed value, and a key with no record (set before setup or by an earlier version), is kept and reported with `~`, so remove it by hand; permissions.deny loses only the entries setup added, and parent objects left empty are dropped; removed keys print `-` lines (`= nothing to remove` when absent); the file's record is cleared; ctx7 and the Pi packages stay installed; honors --dry-run",
-      "a failed step is reported and the rest still run; in the internal Claude entry in a claude.ai cloud session (CLAUDE_CODE_REMOTE=true) ctx7 is skipped and readiness remains unverified while settings are merged",
-      `capabilities: ${CAPABILITY_NAMES}; each is one switch of pi.features with the packages, tool settings and doctor check that follow from it (docs/pi/configuration.md); \`--<capability> on|off\` turns one on or off by writing pi.features.<key> to the HolyAgent config of the scope (the user's config.json for user, the project's .holyagent/config.json for project and local), only for a value that differs from what the config decides, and the Pi step then installs or removes its packages in the same run; a capability flag applies directly, without the screen, and is refused with --undo`,
-      "--form headless|normal picks the form every capability is applied in; without it setup detects the machine (CI set, a claude.ai cloud session, or no DISPLAY or WAYLAND_DISPLAY on Linux means headless, else normal) and prints a `~ form:` line; the headless form does not offer the desktop capability; the normal form uses the official Cua Driver on PATH and does not install a Pi desktop package",
-      "the T3 Code part of setup (the Pi provider, device access, new threads in worktrees and the keys it always applies) has two choices, new threads in worktrees and agent device access; the Pi provider is always on while pi.enable is true; public local setup offers simulator preparation even when prerequisites are missing, without selecting it for you",
-      "in a terminal, when Pi is in use and the config loads with pi.enable on (or the T3 part has work: scope user, T3 Code installed), setup shows an interactive screen with a row for each capability and, with T3 work, the two T3 choices, a review of what will change and the keys it always applies, and applies on confirm; up/down or j/k move, Enter changes the focused option, Review choices opens the plan, and Esc or Ctrl-C cancels without writing; the installed public CLI loads the renderer from its own package",
-      "in graphical Pi setup, open browser-use to enable or disable it and mark compatible detected browsers. If nothing was saved, only a compatible detected system default is selected. Apply saves the selection. Setup runs the pinned Browse CLI with the HolyAgent package runner after review and closing the screen. Pairing requires entering the one-time code in the selected browser profile. Dry-run and non-interactive setup do not run Browse",
-      "--worktrees on|off and --device-access on|off make a choice without the screen and apply directly, leaving the other choice on, and so does a capability flag; --no-tui keeps the screen out and does not authorize simulator downloads on its own; the line-based setup runs too, with one `~ t3 tui:` line saying why, when stdin or stdout is not a terminal, CI is set, TERM is dumb, or a flag above was given; if the selected public renderer fails, setup stops without applying defaults"
-    ],
-    flags: {
-      scope: "string",
-      undo: "boolean",
-      "dry-run": "boolean",
-      "subagent-cache-ttl": "string",
-      "skip-ctx7": "boolean",
-      worktrees: "string",
-      "device-access": "string",
-      "no-tui": "boolean",
-      form: "string",
-      ...CAPABILITY_FLAGS
-    },
-    stateless: true,
-    positionals: 0,
-    run: ({
-      args,
-      env,
-      cwd,
-      emit,
-      terminal,
-      setupTui,
-      t3Workflow,
-      installedPackageRoot,
-      surface
-    }) => gen2(function* () {
-      const resolved = yield* resolveScope(stringFlag(args, "scope"), usage, cwd, target === "pi" || target === undefined && t3Workflow).pipe(catchTag2("SetupFailure", (error) => succeed6(error)));
-      if (resolved instanceof SetupFailure) {
-        return printed({ lines: [`! scope: ${resolved.message}`], ok: false });
-      }
-      const subagentCacheTtl = yield* choiceFlag(CacheTtlFlag, "subagent-cache-ttl", stringFlag(args, "subagent-cache-ttl") ?? "1h", usage);
-      const flagged = {
-        worktrees: yield* switchFlag(args, "worktrees", usage),
-        deviceAccess: yield* switchFlag(args, "device-access", usage)
-      };
-      const capabilities = yield* capabilitySwitches(args, usage);
-      const form = yield* formOf(args, env, usage);
-      const skipBrowse = booleanFlag(args, "no-open-browse");
-      const browseBrowser = stringFlag(args, "browse-browser");
-      if (skipBrowse && !booleanFlag(args, "no-tui"))
-        return yield* new Usage({
-          message: "--no-open-browse requires --no-tui",
-          hint: `Usage: holyagent ${usage}`
-        });
-      if (skipBrowse && (booleanFlag(args, "open-browse") || browseBrowser !== undefined))
-        return yield* new Usage({
-          message: "--no-open-browse cannot be combined with --open-browse or --browse-browser",
-          hint: `Usage: holyagent ${usage}`
-        });
-      const openBrowse = !skipBrowse && surface === "public" && target === "pi" && booleanFlag(args, "no-tui") && capabilities.browserUse === true;
-      if ((booleanFlag(args, "open-browse") || browseBrowser !== undefined) && !openBrowse)
-        return yield* new Usage({
-          message: "--browse-browser and --open-browse require --no-tui and --browser-use on",
-          hint: `Usage: holyagent ${usage}`
-        });
-      if (openBrowse && stringFlag(args, "browser-executable") !== undefined)
-        return yield* new Usage({
-          message: "Terminal Browse selects a detected browser by id, not --browser-executable",
-          hint: `Usage: holyagent ${usage}`
-        });
-      const browseUnavailable = openBrowse ? terminalBrowseUnavailable(env, {
-        terminal,
-        form,
-        dryRun: booleanFlag(args, "dry-run"),
-        nonInteractive: booleanFlag(args, "non-interactive")
-      }) : undefined;
-      if (booleanFlag(args, "undo") && (Object.keys(capabilities).length > 0 || stringFlag(args, "form") !== undefined))
-        return yield* new Usage({
-          message: "--undo takes no capability flag and no --form",
-          hint: `Usage: holyagent ${usage}`
-        });
-      const configuredPiProfile = () => resolveT3PiProfile(env, t3SettingsFile(env));
-      let reviewedPiProfile;
-      let piReviewGeneration = 0;
-      const apply = (choices, chosen, notes = [], selected) => gen2(function* () {
-        const selectedTarget = selected?.target ?? target;
-        const capture = selected?.reviewPiProfile === "capture";
-        const generation = capture ? ++piReviewGeneration : piReviewGeneration;
-        if (capture)
-          reviewedPiProfile = undefined;
-        const expectedT3PiProfile = capture ? (yield* configuredPiProfile())?.directory ?? "" : selected?.reviewPiProfile === "compare" ? reviewedPiProfile : undefined;
-        if (selected?.reviewPiProfile === "compare" && expectedT3PiProfile === undefined)
-          return { ok: false, lines: ["! Review the current T3 Pi profile before applying."] };
-        const prepareDevices = surface === "public" && (selectedTarget === "pi" || selectedTarget === undefined && t3Workflow) && resolved.scope === "user" && choices.deviceAccess !== false && !booleanFlag(args, "undo");
-        const devicePreparation = !prepareDevices ? undefined : (selected?.dryRun ?? booleanFlag(args, "dry-run")) || booleanFlag(args, "non-interactive") || form.form !== "normal" || localGraphicalHostUnavailable(env) !== undefined ? "preview" : choices.deviceAccess === true && (selected !== undefined || flagged.deviceAccess === true) ? "apply" : "inspect";
-        const searchPreparation = resolved.scope === "user" && form.form === "normal" && !booleanFlag(args, "undo") && allowSearchToolPreparation(env, surface, terminal, selectedTarget === "claude", booleanFlag(args, "non-interactive"));
-        const report = yield* setup2(coreContext2(cwd, env), {
-          scope: resolved.scope,
-          ...selectedTarget === undefined ? { t3Workflow } : { target: selectedTarget },
-          ...selectedTarget === "claude" || installedPackageRoot === undefined ? {} : { installedPackageRoot },
-          ...selectedTarget !== "claude" && selected?.replacePiRegistration === true ? { replacePiRegistration: true } : {},
-          ...expectedT3PiProfile === undefined ? {} : { expectedT3PiProfile },
-          undo: booleanFlag(args, "undo"),
-          subagentCacheTtl,
-          dryRun: selected?.dryRun ?? booleanFlag(args, "dry-run"),
-          skipCtx7: selected?.skipSharedPrerequisites === true || booleanFlag(args, "skip-ctx7"),
-          verifyAnonymousCtx7: selected?.skipSharedPrerequisites !== true,
-          ...searchPreparation ? { searchPreparation } : {},
-          ...choices.worktrees === undefined ? {} : { worktrees: choices.worktrees },
-          ...devicePreparation !== undefined ? { deviceAccess: true, devicePreparation } : choices.deviceAccess === undefined ? {} : { deviceAccess: choices.deviceAccess },
-          ...openBrowse && browseUnavailable === undefined && selected === undefined ? { desktopBrowseHandoff: true } : {},
-          capabilities: selectedTarget === "claude" ? {} : chosen,
-          ...selectedTarget === "claude" || choices.piProviders === undefined ? {} : { piProviders: choices.piProviders },
-          form
-        });
-        if (capture && generation === piReviewGeneration && report.ok)
-          reviewedPiProfile = expectedT3PiProfile;
-        return {
-          ...report,
-          lines: [
-            hint(`scope: ${describeScope(resolved)}`),
-            ...scopeNotices(resolved).map((notice) => hint(`scope: ${notice}`)),
-            ...notes,
-            ...report.lines
-          ]
-        };
-      }).pipe(provide3(shellLive(env)), catch_2((error) => succeed6({ lines: [`! setup: ${error.message}`], ok: false })));
-      if (target === "claude")
-        return printed(yield* apply(flagged, capabilities));
-      const reviewedCodex = reviewedCodexPlan(args, env, cwd, installedPackageRoot);
-      const browserExecutable = stringFlag(args, "browser-executable");
-      const interactive = yield* runInteractive({
-        env,
-        cwd,
-        scope: resolved.scope,
-        undo: booleanFlag(args, "undo"),
-        dryRun: booleanFlag(args, "dry-run"),
-        terminal,
-        t3Workflow: t3Workflow || target === "pi",
-        ...surface === "public" && (target === "pi" || target === undefined) ? { prepareDevices: true } : {},
-        noTui: booleanFlag(args, "no-tui") || booleanFlag(args, "non-interactive"),
-        choiceFlag: flagged.worktrees !== undefined || flagged.deviceAccess !== undefined || Object.keys(capabilities).length > 0,
-        form,
-        ...surface === "public" ? {
-          browse: {
-            packageRoot: installedPackageRoot,
-            ...browserExecutable === undefined ? {} : { executable: browserExecutable }
-          }
-        } : {},
-        ...setupTui === undefined ? {} : { load: setupTui },
-        notify: emit,
-        apply: (choices, chosen, replacePiRegistration) => target === "pi" ? apply(choices, chosen, [], {
-          target: "pi",
-          dryRun: booleanFlag(args, "dry-run"),
-          skipSharedPrerequisites: false,
-          replacePiRegistration,
-          reviewPiProfile: "compare"
-        }) : apply(choices, chosen),
-        ...surface === "public" && target === "pi" ? {
-          previewPi: (choices, chosen, checkReviewedPlan) => apply(choices, chosen, [], {
-            target: "pi",
-            dryRun: true,
-            skipSharedPrerequisites: false,
-            replacePiRegistration: true,
-            reviewPiProfile: checkReviewedPlan === true ? "compare" : "capture"
-          })
-        } : {},
-        ...surface === "public" && target === undefined ? {
-          combined: {
-            codexHome: stringFlag(args, "codex-home") ?? defaultCodexHome(env, cwd),
-            run: (harness, choices, chosen, dryRun, skipSharedPrerequisites, replacePiRegistration, checkReviewedPlan) => harness === "codex" ? reviewedCodex(dryRun, checkReviewedPlan, skipSharedPrerequisites).pipe(map4((report) => ({
-              ...report,
-              lines: [hint("Setup harness: Codex"), ...report.lines]
-            }))) : apply(choices, chosen, [hint(`Setup harness: ${harness === "pi" ? "Pi" : "Claude Code"}`)], {
-              target: harness,
-              dryRun,
-              skipSharedPrerequisites,
-              replacePiRegistration,
-              ...harness === "pi" ? {
-                reviewPiProfile: dryRun && !checkReviewedPlan ? "capture" : "compare"
-              } : {}
-            })
-          }
-        } : {}
-      });
-      if (interactive.kind === "done")
-        return printed(interactive.report);
-      if (interactive.kind === "applied")
-        return surface === "public" ? yield* saveSetupResult(interactive.report, booleanFlag(args, "dry-run"), env) : printed(interactive.report);
-      if (surface === "public" && target === undefined && (stringFlag(args, "codex-home") !== undefined || stringFlag(args, "root-only-catalog") !== undefined))
-        return printed({
-          ok: false,
-          lines: [
-            "! Choose Codex in a terminal, or use holyagent setup codex for unattended provisioning."
-          ]
-        });
-      if (surface === "public" && !booleanFlag(args, "undo") && (target === "pi" || target === undefined && t3Workflow) && (yield* piInUse(env, { cwd, t3Settings: t3SettingsFile(env) }))) {
-        const config = yield* loadPiConfigSource(env, cwd, resolved.scope).pipe(orElseSucceed2(() => {
-          return;
-        }));
-        const pi = config?.written.pi;
-        if (config?.config.pi.enable === true && pi?.provider === undefined && pi?.providers === undefined && !Object.values(pi?.routes ?? {}).some((route) => route.provider !== undefined)) {
-          const selectedProfile = yield* configuredPiProfile().pipe(catchTag2("SetupFailure", (error) => succeed6(error)));
-          if (selectedProfile instanceof SetupFailure)
-            return printed({ ok: false, lines: [`! Pi profile: ${selectedProfile.message}`] });
-          const piEnv = withT3PiProfile(env, selectedProfile);
-          const checked = yield* result2(verifyPiAgentDirectory(piEnv, cwd));
-          if (checked._tag === "Failure")
-            return printed({ ok: false, lines: [`! Pi profile: ${checked.failure.message}`] });
-          const previous = yield* forEach2(piPresenceFiles(piEnv, cwd, resolved.scope), piSettingsSources).pipe(map4((sources) => sources.flat().some(isHolyagentSource)), catchTag2("SetupFailure", (error) => succeed6(error)));
-          if (previous instanceof SetupFailure || !previous)
-            return printed({
-              ok: false,
-              lines: [
-                ...interactive.notes,
-                previous instanceof SetupFailure ? `! pi packages: ${previous.message}` : "! Pi model providers: No providers are configured. Run interactive holyagent setup pi to enable one or set pi.providers in the HolyAgent config before unattended setup."
-              ]
-            });
-        }
-      }
-      const report = yield* apply(flagged, capabilities, [
-        ...interactive.notes,
-        ...browseUnavailable === undefined ? [] : [hint(`OpenCode Browse: ${browseUnavailable}`)]
-      ]);
-      if (!report.ok || !openBrowse || browseUnavailable !== undefined)
-        return printed(report);
-      const handoff = yield* gen2(function* () {
-        const config = yield* loadPiConfig(env, cwd, resolved.scope);
-        if (!(yield* piInUse(env, { cwd, t3Settings: t3SettingsFile(env) })) || !config.pi.enable || !config.pi.features.mcp || !config.pi.features.browserUse)
-          return yield* new SetupFailure({
-            message: "enable Pi, MCP and Browser Use before running the desktop handoff"
-          });
-        const plan = yield* planTerminalBrowse(env, cwd, browseBrowser);
-        return yield* runTerminalBrowse(env, cwd, installedPackageRoot, browseBrowser, plan, (line) => emit(`${line.trimEnd()}
-`), undefined, { reopenPaired: booleanFlag(args, "open-browse") });
-      }).pipe(catchTag2("SetupFailure", ({ message }) => succeed6({ ok: true, lines: [hint(`OpenCode Browse pending: ${message}`)] })), provide3(Shell.live(env)));
-      return printed({ ok: handoff.ok, lines: [...report.lines, ...handoff.lines] });
-    }).pipe(provide3(shellLive(env)))
-  };
-};
-var SETUP_COMMANDS = [
-  setupCommand(),
-  {
-    path: ["doctor"],
-    usage: DOCTOR_USAGE,
-    summary: "Check T3 Code readiness, Bun, the Pi backend and feature packages; exit 1 when a check fails",
-    output: "one line per check, `ok   <name>: \u2026` or `FAIL <name>: \u2026`; exit 1 when any check failed",
-    notes: [
-      "public T3 Code doctor uses user scope by default and does not check Claude Code settings; open T3 Code once and use the Pi provider",
-      "internal Claude entry only: --scope picks the settings file to check, as for setup; without it the scope is user unless your own uncommitted .claude/settings.local.json enables the plugin in a git work tree where git does not track it (then local), the output starts with an `ok   scope:` line naming the scope and, when inferred, the file, with the same `~ scope:` lines as setup; --fix then merges into that file",
-      "the Pi checks run when HOLYAGENT_HOST=pi or pi is on PATH and pi.enable is on; in the public workflow missing Pi fails, while the internal entry prints a `~ pi: not in use` hint; a missing Pi package line names its `pi install` command, and `holyagent setup` installs them",
-      "the Pi checks include `ok   pi form:` (headless or normal, detected from the machine as setup does, or named by --form) and one `pi capability <name>` line for each capability the config turns on: `ok` with its form and what applies, `FAIL` naming an unmet system need or a package not listed at its pin, or a `~` line when the form does not offer it (computer-use on a headless machine), which fails nothing; the provider and web kit packages are the `pi base packages` line",
-      "--fix runs the setup steps behind a failing check, prints their lines, then checks again; it never installs Bun, Pi, Node or Pi packages. The passive ctx7 check only shows CLI availability. A repair also checks anonymous documentation"
-    ],
-    flags: { scope: "string", fix: "boolean", form: "string" },
-    stateless: true,
-    positionals: 0,
-    run: ({ args, env, cwd, t3Workflow }) => gen2(function* () {
-      const resolved = yield* resolveScope(stringFlag(args, "scope"), DOCTOR_USAGE, cwd, t3Workflow).pipe(catchTag2("SetupFailure", (error) => succeed6(error)));
-      if (resolved instanceof SetupFailure) {
-        return printed({ lines: [fail9("scope", resolved.message)], ok: false });
-      }
-      const form = yield* formOf(args, env, DOCTOR_USAGE);
-      const report = yield* doctor2(coreContext2(cwd, env), {
-        fix: booleanFlag(args, "fix"),
-        t3Workflow,
-        scope: resolved.scope,
-        form
-      });
-      return printed({
-        ...report,
-        lines: [
-          pass("scope", describeScope(resolved)),
-          ...scopeNotices(resolved).map((notice) => hint(`scope: ${notice}`)),
-          ...report.lines
-        ]
-      });
-    }).pipe(provide3(shellLive(env)))
-  }
-];
-var publicPiSetup = (target) => {
-  const command = setupCommand(target, target === undefined ? "setup [pi|claude|codex] [options]" : PI_USAGE.replace(/^setup\b/, "setup pi"));
-  const { "subagent-cache-ttl": _claudeOnly, ...flags } = command.flags;
-  return {
-    ...command,
-    summary: target === undefined ? "Configure HolyAgent (alias: install)" : command.summary,
-    flags: {
-      ...flags,
-      "non-interactive": "boolean",
-      "browser-executable": "string",
-      ...target === "pi" ? { "open-browse": "boolean", "no-open-browse": "boolean", "browse-browser": "string" } : {},
-      ...target === undefined ? { "codex-home": "string", "root-only-catalog": "string" } : {}
-    },
-    notes: [
-      ...target === undefined ? [
-        "In a terminal, bare setup opens one review for selected Pi, Claude Code, and native Codex harnesses. Unattended bare setup still targets Pi. See holyagent setup codex --help for the dedicated native startup profile."
-      ] : [],
-      ...command.notes?.filter((note) => !/internal Claude|claude\.ai cloud/.test(note)) ?? [],
-      "In graphical Pi setup, --browser-executable <absolute-path> adds a portable browser candidate without launching it. Only confirmed Browse-compatible profiles can be selected for automatic pairing.",
-      "--no-tui and --non-interactive use line-based setup. Neither reads stdin for answers. --non-interactive never opens a browser. Interactive setup remains the default in a terminal.",
-      ...target === "pi" ? [
-        "In a local graphical terminal, --no-tui --browser-use on opens Browse after Pi setup. Use --browse-browser <id> to choose. Without a saved choice, only a verified system default is considered. Setup waits briefly for you to install the extension, then starts pairing. Use --no-open-browse to skip this handoff and keep Browser Use enabled.",
-        "The older --open-browse flag is optional. It can reopen the extension Options without replacing an existing pairing.",
-        "Select T3 Device Simulator in local setup, or use --no-tui --device-access on, to authorize preparation. Installed official Android tools can add missing packages without stdin. Existing SDKs, AVDs and hardware acceleration are verified separately; missing licenses or system changes are left to you. No installer runs without opt-in, in preview, or in strict unattended mode."
-      ] : []
-    ]
-  };
-};
-var PUBLIC_SETUP_COMMANDS = [
-  codexCommand,
-  publicPiSetup("pi"),
-  {
-    ...setupCommand("claude", CLAUDE_USAGE),
-    summary: "Configure an existing Claude Code plugin installation",
-    flags: {
-      scope: "string",
-      undo: "boolean",
-      "dry-run": "boolean",
-      "subagent-cache-ttl": "string",
-      "skip-ctx7": "boolean",
-      "no-tui": "boolean",
-      "non-interactive": "boolean"
-    },
-    notes: [
-      "Install the Claude Code plugin separately. Setup adds missing settings and keeps existing values.",
-      "--scope defaults to local when untracked local settings enable the plugin, and user otherwise. --subagent-cache-ttl defaults to 1h. Standard setup reuses or installs ctx7 and checks anonymous documentation. --skip-ctx7 and the claude.ai cloud route leave that check unverified.",
-      "--undo removes only values recorded by setup that are still unchanged. --dry-run previews without writing. Both are off by default.",
-      "Claude Code setup runs without a TUI or stdin prompts. --non-interactive and --no-tui are accepted for scripts.",
-      "Manage native browser access with Claude Code's /chrome and macOS computer-use with /mcp. Setup never selects a browser, grants OS permissions, or registers OpenCode Browse for Claude Code."
-    ]
-  },
-  publicPiSetup()
-];
-
 var STATE_COMMANDS = [
   {
     path: ["state", "mode"],
@@ -36552,7 +36609,7 @@ var readInputBy = (host, pick, inline) => gen2(function* () {
   return yield* decodeJsonInputBy(text, pick, source);
 });
 
-import { isAbsolute as isAbsolute16, join as join39, relative as relative9 } from "path";
+import { isAbsolute as isAbsolute17, join as join39, relative as relative9 } from "path";
 var RELEASE = String5.check(isPattern2(/^0\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/));
 var VERSION_RESPONSE = fromJsonString2(RELEASE);
 var REGISTRY = "https://registry.npmjs.org/";
@@ -36584,7 +36641,7 @@ var updateInstallation = fn2("updateInstallation")(function* (env, requested, dr
       continue;
     }
     const local = piLocalSourcePath(env, settings, source);
-    if (local !== undefined && installedPackageRoot !== undefined && isAbsolute16(installedPackageRoot) && relative9(installedPackageRoot, local) === "") {
+    if (local !== undefined && installedPackageRoot !== undefined && isAbsolute17(installedPackageRoot) && relative9(installedPackageRoot, local) === "") {
       managed++;
       continue;
     }
@@ -36599,7 +36656,7 @@ var updateInstallation = fn2("updateInstallation")(function* (env, requested, dr
     if (root.exitCode !== 0)
       return failure2("Could not verify npm's global installation path.", root);
     const location = root.stdout.trim();
-    if (!isAbsolute16(location) || relative9(registeredRoot, join39(location, "holyagent")) !== "")
+    if (!isAbsolute17(location) || relative9(registeredRoot, join39(location, "holyagent")) !== "")
       return failure2("Pi is loading the installed HolyAgent from a different location than npm's global path. Update it with the package manager that installed it.");
   }
   const selected = yield* shell.run("npm", ["view", `holyagent@${target ?? "latest"}`, "version", "--json", "--registry", REGISTRY], { cwd });
@@ -36694,7 +36751,7 @@ var publicCommands = [
 ];
 var agentCommands = [
   ...COMMANDS.filter(({ path: [group] }) => group !== "setup" && group !== "doctor" && group !== "hook" && group !== "browser-server"),
-  CODEX_CLOUD_EXPORT
+  CODEX_CLOUD_SETUP
 ];
 var commandsFor = (surface) => surface === "agent" ? agentCommands : surface === "public" ? publicCommands : COMMANDS;
 var listed = (commands, host) => commands.filter((command) => command.hosts === undefined || command.hosts.includes(host));

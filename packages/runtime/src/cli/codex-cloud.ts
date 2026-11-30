@@ -1,35 +1,105 @@
+import { isAbsolute } from "node:path"
+
 import { Data, Effect } from "effect"
 
+import { nativeEnvValue } from "../../../core/src/setup/environment.ts"
 import { exportCodexCloud } from "../setup/codex/cloud.ts"
-import { booleanFlag, requiredFlag } from "./args.ts"
+import { booleanFlag, stringFlag } from "./args.ts"
+import { Usage } from "./errors.ts"
+import { codexPlan } from "./setup.ts"
 import type { Command } from "./types.ts"
 import { cliVersion } from "./version.ts"
 
-const USAGE = "setup codex cloud --output <path.zip> [--dry-run]"
+const USAGE = "setup codex cloud [--instructions | --apply | --output <path.zip>] [--dry-run]"
+const guide = "https://github.com/davidbasilefilho/holyagent/blob/dev/docs/install/codex-cloud.md"
 
 class CodexCloudExportFailure extends Data.TaggedError("CodexCloudExportFailure")<{
   readonly message: string
 }> {}
 
-/** Agent-only preparation for a separate, native Codex Cloud startup. */
-export const CODEX_CLOUD_EXPORT: Command = {
+class CodexCloudProfileFailure extends Data.TaggedError("CodexCloudProfileFailure")<{
+  readonly message: string
+}> {}
+
+/** Instructions, explicit profile setup, or a portable skills archive for Codex Cloud. */
+export const CODEX_CLOUD_SETUP: Command = {
   path: ["setup", "codex", "cloud"],
   usage: USAGE,
-  summary: "Export a HolyAgent skills ZIP for managed Codex Cloud",
-  output: "One TOON document with export status, path, version, Cloud activation and next steps.",
+  summary: "Prepare a Codex Cloud environment or configure its selected native profile",
+  output: "One TOON document. Profile setup never reports managed runtime activation.",
   notes: [
+    "With no flags or --instructions, show the environment preparation steps without writing files.",
+    "--apply runs non-interactive native Codex setup against the absolute CODEX_HOME selected by the environment. It does not install Codex, run the bootstrap again or launch an agent session.",
     "--output is a new local ZIP path. Relative paths use the selected project directory. The parent directory must exist. Existing paths are kept.",
-    "--dry-run plans the export without writing files. Neither mode connects to a workspace or changes a Codex profile.",
+    "--dry-run with --apply or --output previews without writing files.",
   ],
-  flags: { output: "string", "dry-run": "boolean" },
+  flags: { instructions: "boolean", apply: "boolean", output: "string", "dry-run": "boolean" },
   stateless: true,
   positionals: 0,
-  run: ({ args, env, cwd, packageManifest }) =>
+  run: ({ args, env, cwd, packageManifest, installedPackageRoot }) =>
     Effect.gen(function* () {
-      const output = yield* requiredFlag(args, "output", USAGE)
-      const version = yield* cliVersion(packageManifest)
-      return yield* exportCodexCloud(env, cwd, output, booleanFlag(args, "dry-run"), version).pipe(
-        Effect.mapError(({ message }) => new CodexCloudExportFailure({ message })),
+      const instructions = booleanFlag(args, "instructions")
+      const apply = booleanFlag(args, "apply")
+      const output = stringFlag(args, "output")
+      const dryRun = booleanFlag(args, "dry-run")
+      if (
+        (instructions && (apply || output !== undefined)) ||
+        (apply && output !== undefined) ||
+        (dryRun && !apply && output === undefined)
       )
+        return yield* new Usage({
+          message: "Choose one Cloud mode. --dry-run requires --apply or --output.",
+          hint: `Usage: holyagent-cli ${USAGE}`,
+        })
+      const version = yield* cliVersion(packageManifest)
+      if (output !== undefined)
+        return yield* exportCodexCloud(env, cwd, output, dryRun, version).pipe(
+          Effect.mapError(({ message }) => new CodexCloudExportFailure({ message })),
+        )
+      if (!apply)
+        return {
+          status: "instructions",
+          version,
+          guide,
+          cloudActivation: "unverified",
+          steps: [
+            "Use the Install script in the existing personal Cloud environment. Keep the Start skill and other settings.",
+            "Install holyagent from the public npm registry with the selected channel, using Bun first and npm as a fallback.",
+            "When the environment supplies a CODEX_HOME used by managed startup, run holyagent-cli setup codex cloud --apply (or add --dry-run to preview).",
+            "Check the setup log, save and publish the snapshot. Verify the native profile and skills in a new managed task.",
+          ],
+        }
+      const home = nativeEnvValue(env, "CODEX_HOME")
+      if (!home || !isAbsolute(home))
+        return yield* new Usage({
+          message:
+            "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
+          hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home.",
+        })
+      const report = yield* codexPlan(
+        args,
+        env,
+        cwd,
+        installedPackageRoot,
+        dryRun,
+        undefined,
+        undefined,
+        true,
+        true,
+      )
+      if (!report.ok)
+        return yield* new CodexCloudProfileFailure({
+          message: report.lines.filter((line) => line.startsWith("! ")).join("\n"),
+        })
+      return {
+        status: dryRun ? "preview" : "profile-configured",
+        version,
+        codexHome: home,
+        cloudActivation: "unverified",
+        steps: [
+          ...report.lines,
+          "~ Verify anonymous ctx7 in the global bootstrap and in the new task.",
+        ],
+      }
     }),
 }

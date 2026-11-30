@@ -53,9 +53,10 @@ test("the managed guide separates snapshot proof, source capture, and native use
   expect(personal).toContain("HOLYAGENT_CLOUD_VERSION=latest node --input-type=module")
   expect(personal).toContain("`dev` only when deliberately testing")
   expect(personal).toContain("or set an exact approved version")
+  expect(personal).toContain("It prefers Bun global and falls back to npm global")
   expect(personal).toContain("successful installation log")
   expect(personal).toContain("`install-receipt.json`")
-  expect(personal).toContain("`holyagent-codex-cloud-install/v1` marker is inert data")
+  expect(personal).toContain("`holyagent-codex-cloud-install/v2` marker is inert data")
   expect(personal).toContain("**Default Cloud** rather than the generic **Default environment**")
   expect(personal).toContain("the required `ctx7` CLI")
   expect(personal).toContain("without login, an account or an API key")
@@ -81,7 +82,18 @@ test("the managed guide separates snapshot proof, source capture, and native use
   expect(native).toContain(
     "[personal environment editor on the web](#personal-account-prepare-the-existing-environment)",
   )
-  expect(native).toContain("No snapshot change or new task is needed")
+  const profile = section(cloud, "Provision the effective managed profile")
+  expect(profile).toContain("named `agents/*.toml` profiles separately from the skill plugin")
+  expect(profile).toContain("not necessarily the pre-launch runtime's effective profile")
+  expect(profile).toContain("without an account plugin")
+  expect(profile).toContain(
+    "supported way for the owner to bind a prepared profile to the managed launcher before startup",
+  )
+  expect(profile).toContain("holyagent-cli setup codex cloud --apply")
+  expect(profile).toContain("It requires `CODEX_HOME` rather than choosing a local default")
+  expect(profile).toContain("profile-configured")
+  expect(profile).toContain("cloudActivation: unverified")
+  expect(profile).toContain("No snapshot change or new task is needed")
   const verify = section(cloud, "Verify the new managed task")
   const firstCapture = verify.indexOf("**Native origin first.**")
   const delivery = verify.indexOf("**Snapshot delivery.**")
@@ -91,6 +103,8 @@ test("the managed guide separates snapshot proof, source capture, and native use
   expect(decision).toBeGreaterThan(delivery)
   expect(verify).toContain("Before shell commands or manually opening any `SKILL.md`")
   expect(verify).toContain("Match the expected `install-receipt.json` to the saved setup log")
+  expect(verify).toContain("Record absolute execution and name lookup separately")
+  expect(verify).toContain("not persistence or native activation")
   expect(verify).toContain("Do not reinstall in the new task")
   expect(verify).toContain("**Anonymous documentation.**")
   expect(verify).toContain('docs /reactjs/react.dev "React useState initial state" --json')
@@ -98,6 +112,8 @@ test("the managed guide separates snapshot proof, source capture, and native use
   expect(verify).toContain("report native loading as unverified")
   expect(verify).toContain("**Native use.**")
   expect(verify).toContain("Only after verified discovery, use the observed native")
+  expect(verify).toContain("invoke one HolyAgent subagent profile by its exact native name")
+  expect(verify).toContain("not a generic subagent instructed to imitate it")
   expect(verify).toContain("report evidence or Unknown for each, and change neither")
   expect(section(cloud, "Working in the HolyAgent repository")).toContain(
     "does not install the npm package, prove plugin loading or make HolyAgent available to other projects",

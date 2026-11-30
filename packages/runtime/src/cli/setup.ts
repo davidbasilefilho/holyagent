@@ -125,7 +125,8 @@ const installedVersion = (installedPackageRoot: string | undefined) =>
         Effect.orElseSucceed(() => undefined),
       )
 
-const codexPlan = (
+/** Share the native profile setup across local UI and the explicit managed Cloud command. */
+export const codexPlan = (
   args: Parameters<typeof stringFlag>[0],
   env: Env,
   cwd: string,
@@ -134,6 +135,7 @@ const codexPlan = (
   expectedPlan?: string,
   managedInstructions?: "review" | "replace",
   skipSharedPrerequisites = false,
+  managedCloud = false,
 ) =>
   Effect.gen(function* () {
     const catalog = stringFlag(args, "root-only-catalog")
@@ -141,6 +143,7 @@ const codexPlan = (
     const report = yield* setupCodex(env, {
       home: stringFlag(args, "codex-home") ?? defaultCodexHome(env, cwd),
       dryRun,
+      managedCloud,
       ...(catalog === undefined ? {} : { catalog }),
       ...(version === undefined ? {} : { version }),
       ...(expectedPlan === undefined ? {} : { expectedPlan }),

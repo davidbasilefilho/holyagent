@@ -122,7 +122,7 @@ test("the packed npm package installs distinct human and structured agent CLIs",
     const help = await agentCli("--help")
     expect(toon(help)).toMatchObject({ usage: expect.any(String), commands: expect.any(Array) })
     expect(help.stdout).toContain("intent create")
-    expect(help.stdout).toContain("setup codex cloud --output")
+    expect(help.stdout).toContain("setup codex cloud [")
     for (const args of [[], ["-h"], ["help"]]) expect(await agentCli(...args)).toEqual(help)
     const agentVersion = await agentCli("--version")
     expect(toon(agentVersion)).toEqual({ version })
@@ -142,7 +142,7 @@ test("the packed npm package installs distinct human and structured agent CLIs",
     const cloudOutput = ["--output", "candidate.zip"]
     const agentSetup = await agentCli("setup")
     expect(toon(agentSetup)).toMatchObject({
-      commands: [{ usage: expect.stringContaining("setup codex cloud --output") }],
+      commands: [{ usage: expect.stringContaining("setup codex cloud [") }],
     })
     const publicCodexHelp = await publicCli("setup", "codex", "--help")
     expect(publicCodexHelp.code).toBe(0)
@@ -151,6 +151,23 @@ test("the packed npm package installs distinct human and structured agent CLIs",
     expect((await publicCli(...cloud, ...cloudOutput)).code).toBe(2)
     expect((await publicCli("install", ...cloud.slice(1), ...cloudOutput)).code).toBe(2)
     expect(await Bun.file(join(directory, "candidate.zip")).exists()).toBe(false)
+
+    const nativeCloudHome = env.CODEX_HOME
+    expect(toon(await agentCli(...cloud))).toMatchObject({
+      status: "instructions",
+      version,
+      cloudActivation: "unverified",
+    })
+    expect(toon(await agentCli(...cloud, "--apply", "--dry-run"))).toMatchObject({
+      status: "preview",
+      version,
+      codexHome: nativeCloudHome,
+      cloudActivation: "unverified",
+      steps: expect.arrayContaining([
+        expect.stringContaining("agents/holyagent-explorer-map.toml"),
+      ]),
+    })
+    await expect(stat(nativeCloudHome)).rejects.toMatchObject({ code: "ENOENT" })
 
     const cloudPreview = await agentCli(...cloud, ...cloudOutput, "--dry-run")
     expect(toon(cloudPreview)).toMatchObject({

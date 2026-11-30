@@ -85,6 +85,8 @@ const installCodex =
   "If Codex is already installed, put it on PATH. For a new installation, use the official stable release with `npm install -g @openai/codex@latest`, then rerun setup."
 const updateCodex =
   "Check the official release with `npm view @openai/codex@latest version --registry=https://registry.npmjs.org/`. Update through your existing installation channel only if the release is stable and newer than your installed copy."
+const managedCodexUnavailable =
+  "Use the platform-provided CLI. Do not install or update Codex inside a managed environment."
 const startCodex = (home: string) => {
   const prompt = "Restart Codex to use the settings in this profile."
   const note = " Setup does not start or change a session."
@@ -121,6 +123,7 @@ export interface CodexSetupOptions {
   readonly catalog?: string
   readonly version?: string
   readonly expectedPlan?: string
+  readonly managedCloud?: boolean
   /** Internal TUI resolution for receipt-backed instruction edits. */
   readonly managedInstructions?: "review" | "replace"
 }
@@ -895,6 +898,7 @@ const store = Effect.fn("writeOwnedCodexSetupFile")(function* (
 
 const checkNativeCodex = Effect.fn("validateNativeCodexCapabilities")(function* (
   run: (args: ReadonlyArray<string>, profile?: string) => Effect.Effect<string, StartupStageError>,
+  managedCloud = false,
 ) {
   // Even harmless CLI probes can initialize helper files. Keep probes out of the target profile.
   return yield* Effect.acquireUseRelease(
@@ -920,7 +924,9 @@ const checkNativeCodex = Effect.fn("validateNativeCodexCapabilities")(function* 
     (probe) => io(probe, () => rm(probe, { recursive: true, force: true })).pipe(Effect.ignore),
   ).pipe(
     Effect.mapError((error) =>
-      fail(`Incompatible native Codex CLI. ${error.detail} ${updateCodex}`),
+      fail(
+        `Incompatible native Codex CLI. ${error.detail} ${managedCloud ? managedCodexUnavailable : updateCodex}`,
+      ),
     ),
   )
 })
@@ -935,10 +941,11 @@ export const setupCodex = Effect.fn("setupCodex")(function* (env: Env, options: 
   const version = options.version ?? CODEX_ASSET_VERSION
   if (!/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/.test(version))
     return yield* fail("Invalid HolyAgent plugin version")
+  const missingNative = options.managedCloud ? managedCodexUnavailable : installCodex
   const shell = yield* Shell
   const native = yield* shell.which("codex", { includeBunBin: true })
   if (!options.dryRun && Option.isNone(native))
-    return yield* fail(`Codex is not on PATH. Preview does not require it. ${installCodex}`)
+    return yield* fail(`Codex is not on PATH. Preview does not require it. ${missingNative}`)
   const run = (args: ReadonlyArray<string>, profile = home) =>
     shell
       .run("codex", args, {
@@ -1093,7 +1100,7 @@ export const setupCodex = Effect.fn("setupCodex")(function* (env: Env, options: 
     `~ Codex home: ${home}`,
     `~ Startup: ${rootOnlyPolicy === undefined ? "native Codex delegation settings preserved (availability not verified)" : "configured for native V1 root-only (depth one); no live session checked"}`,
     ...(options.dryRun && Option.isNone(native)
-      ? [`~ Codex CLI: not on PATH. ${installCodex}`]
+      ? [`~ Codex CLI: not on PATH. ${missingNative}`]
       : []),
     ...(beforeConfig === undefined
       ? [
@@ -1139,7 +1146,9 @@ export const setupCodex = Effect.fn("setupCodex")(function* (env: Env, options: 
           "~ Codex skills: this profile disables automatic skill listings. HolyAgent workflow will not be listed in the prompt under this setting.",
         ]
       : []),
-    `~ ${startCodex(home)}`,
+    options.managedCloud
+      ? "~ Profile setup does not change a running managed session. Verify the configured profile and skills in a fresh managed task."
+      : `~ ${startCodex(home)}`,
   ]
   const managedConflicts: ReadonlyArray<ManagedSetupConflict> = assets
     .filter(({ conflict }) => conflict)
@@ -1180,7 +1189,7 @@ export const setupCodex = Effect.fn("setupCodex")(function* (env: Env, options: 
     {
       label: "Codex runtime",
       run: Effect.gen(function* () {
-        nativeRelease = yield* checkNativeCodex(run)
+        nativeRelease = yield* checkNativeCodex(run, options.managedCloud)
         if (rootOnlyPolicy !== undefined && nativeRelease !== verifiedRootOnlyRelease)
           return yield* fail(
             `Codex ${nativeRelease} supports plugin setup, but native root-only delegation has not been verified on this build. Remove --root-only-catalog to keep this profile's native delegation settings. No profile files were changed.`,
