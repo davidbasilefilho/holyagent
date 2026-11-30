@@ -5,7 +5,7 @@
   "roleTask": "Reviewer.audit",
   "slug": "map-and-review-requirements-guidance",
   "objective": "Map and review requirements, guidance, specialist and review prompts across all model families",
-  "state": "Ready",
+  "state": "Cancelled",
   "scope": [
     "Shared requirements and root/worker/reviewer/guidance text, repository overlays, generated equivalents"
   ],
@@ -28,5 +28,6 @@
   "ownershipPaths": [],
   "dependencies": [],
   "independentFrom": [],
+  "result": "stopped: Administrative retirement during state reconciliation. Retire an obsolete revision-1 plan from dispatch. This does not establish delivery of its individual features; the current revision and linked focused intents carry current gates. No specialist was launched or accepted from this record.\n",
   "createdAt": "2026-11-26T14:53:54.222Z"
 }
