@@ -5,7 +5,7 @@
   "roleTask": "Worker.integration",
   "slug": "use-the-effective-root-route-for-the",
   "objective": "Use the effective root route for the native Pi and T3 startup model without changing specialist routing",
-  "state": "Ready",
+  "state": "Cancelled",
   "scope": [
     "Root startup model resolution and native default persistence, isolated tests and accurate docs"
   ],
@@ -37,5 +37,6 @@
   ],
   "dependencies": [],
   "independentFrom": [],
+  "result": "stopped: Administrative retirement during state reconciliation. Retire an obsolete revision-1 plan from dispatch. This does not establish delivery of its individual features; the current revision and linked focused intents carry current gates. No specialist was launched or accepted from this record.\n",
   "createdAt": "2026-11-26T14:38:49.756Z"
 }
