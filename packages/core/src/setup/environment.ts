@@ -57,7 +57,7 @@ export const claudeConfigDirectory = (env: Env, home: () => string = homedir): s
  */
 export const userFiles = (env: Env) => {
   const home = homeDirectory(env)
-  const claudeDir = claudeConfigDirectory(env, () => home)
+  const claudeDir = claudeConfigDirectory(env)
   return {
     claudeDir,
     /** The user settings, which Claude Code applies to every project. */

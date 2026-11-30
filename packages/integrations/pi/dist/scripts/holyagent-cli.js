@@ -13912,7 +13912,7 @@ var nativeUserHome = (env, fallback = homedir2) => (process.platform === "win32"
 var claudeConfigDirectory = (env, home = homedir2) => firstNonEmpty2(nativeEnvValue(env, "CLAUDE_CONFIG_DIR")) ?? join12(nativeUserHome(env, home), ".claude");
 var userFiles = (env) => {
   const home = homeDirectory2(env);
-  const claudeDir = claudeConfigDirectory(env, () => home);
+  const claudeDir = claudeConfigDirectory(env);
   return {
     claudeDir,
     settings: join12(claudeDir, "settings.json"),
@@ -20600,7 +20600,7 @@ var workflowAvailability = (options, root) => gen2(function* () {
     return options.workflowsAvailable;
   if (host === "pi" || env.CLAUDE_CODE_DISABLE_WORKFLOWS === "1")
     return false;
-  const claudeDir = firstNonEmpty(env.CLAUDE_CONFIG_DIR) ?? join27(homeDirectory(env), ".claude");
+  const claudeDir = claudeConfigDirectory(env);
   return !(yield* forEach2([
     join27(claudeDir, "settings.json"),
     join27(root, ".claude", "settings.json"),

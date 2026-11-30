@@ -190,7 +190,7 @@ test("receipt absence, role preferences, and a plugin opt-out never become repla
       detail: expect.stringContaining("Kept modified or unowned"),
     })
     expect(await Bun.file(root).text()).toBe("My own startup file\n")
-    await Bun.write(p.config, p.choices.replace("[features]", "[features]\nplugins = false"))
+    await Bun.write(p.config, `[features]\nplugins = false\n\n${p.choices}`)
     await expect(p.setup({ dryRun: true, managedInstructions: "review" })).rejects.toMatchObject({
       detail: expect.stringContaining("plugins = false"),
     })

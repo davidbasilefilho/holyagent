@@ -18065,7 +18065,7 @@ import { homedir as homedir2 } from "os";
 import { join as join13 } from "path";
 var firstNonEmpty2 = (...values) => values.find((value) => value !== undefined && value !== ""), nativeEnvValue = (env, key, platform = process.platform) => env[key] ?? (platform === "win32" ? Object.entries(env).find(([name]) => name.toUpperCase() === key.toUpperCase())?.[1] : undefined), definedEnv2 = (env, omit = new Set) => Object.fromEntries(Object.entries(env).filter((entry) => entry[1] !== undefined && !omit.has(entry[0]))), homeDirectory2 = (env, fallback = homedir2) => firstNonEmpty2(env.HOME, env.USERPROFILE) ?? fallback(), nativeUserHome = (env, fallback = homedir2) => (process.platform === "win32" ? firstNonEmpty2(nativeEnvValue(env, "USERPROFILE"), nativeEnvValue(env, "HOME")) : firstNonEmpty2(env.HOME)) ?? fallback(), claudeConfigDirectory = (env, home = homedir2) => firstNonEmpty2(nativeEnvValue(env, "CLAUDE_CONFIG_DIR")) ?? join13(nativeUserHome(env, home), ".claude"), userFiles = (env) => {
   const home = homeDirectory2(env);
-  const claudeDir = claudeConfigDirectory(env, () => home);
+  const claudeDir = claudeConfigDirectory(env);
   return {
     claudeDir,
     settings: join13(claudeDir, "settings.json"),
@@ -23047,7 +23047,7 @@ var setting = (raw) => raw?.trim() || undefined, WorkflowSettings, disables = (p
     return options.workflowsAvailable;
   if (host === "pi" || env.CLAUDE_CODE_DISABLE_WORKFLOWS === "1")
     return false;
-  const claudeDir = firstNonEmpty(env.CLAUDE_CONFIG_DIR) ?? join28(homeDirectory(env), ".claude");
+  const claudeDir = claudeConfigDirectory(env);
   return !(yield* forEach2([
     join28(claudeDir, "settings.json"),
     join28(root, ".claude", "settings.json"),
@@ -23090,11 +23090,11 @@ var setting = (raw) => raw?.trim() || undefined, WorkflowSettings, disables = (p
 });
 var init_construct = __esm(() => {
   init_dist();
-  init_environment();
   init_load();
   init_directive();
   init_errors();
   init_selection();
+  init_environment2();
   init_files();
   init_layout();
   init_tree();
