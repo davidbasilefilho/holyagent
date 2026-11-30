@@ -5,7 +5,7 @@
   "roleTask": "Worker.implementation",
   "slug": "implement-and-verify-automatic-exact",
   "objective": "Implement and verify automatic exact-attempt npm preview eligibility",
-  "state": "Ready",
+  "state": "Cancelled",
   "scope": [
     "Trusted workflow, read-only evidence collector, deterministic publisher and tests for work PR to dev"
   ],
@@ -33,5 +33,6 @@
   ],
   "dependencies": [],
   "independentFrom": [],
+  "result": "stopped: Administrative retirement during state reconciliation. The existing implementation is PR #188, a candidate rather than an accepted delivery. Start the exact-tuple review instead of a duplicate implementation. No specialist was launched or accepted from this record.\n",
   "createdAt": "2026-11-29T14:13:09.040Z"
 }
