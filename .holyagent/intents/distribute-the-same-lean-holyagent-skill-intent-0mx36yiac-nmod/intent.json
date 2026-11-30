@@ -5,7 +5,8 @@
   "requirements": [
     "No fixed total. Consolidate all hillclimb/performance work in hillclimb-iteration, with controlled baseline, variation, correctness, cold/warm where relevant, consumption/latency and exact result SHA.",
     "Move documentation to relevant roles, evidence/status to concise shared obligations and root adjudication, and visual criteria to platform guidance plus root and Reviewer.visual. Do not create extra skills for role-only rules.",
-    "One common catalog and family content, with the host-specific delivery and lazy guards preserved. Verify final Claude, Pi/T3, Codex local and Cloud packages or archives, separately from native discovery. No devices, environment updates or releases."
+    "One common catalog and family content, with the host-specific delivery and lazy guards preserved. Verify final Claude, Pi/T3, Codex local and Cloud packages or archives, separately from native discovery. No devices, environment updates or releases.",
+    "Context7 is mandatory in standard setup and documentation roles. Reuse the registered Mise install when available; otherwise use a trusted existing launcher or a fresh HolyAgent-owned tool prefix, without sharing the Bun global package manifest/config. Require a successful public library and documentation lookup without auth. An upstream refusal, rate limit or environment failure is not missing dependency or readiness. Document explicit skip and passive doctor behavior."
   ],
   "revision": 1,
   "state": "Open",
