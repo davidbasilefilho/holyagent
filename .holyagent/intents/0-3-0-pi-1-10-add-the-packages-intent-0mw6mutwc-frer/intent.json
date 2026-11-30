@@ -20,6 +20,7 @@
     "Decided: host modules are peerDependencies with range \"*\" as pi 1.5.0's package docs require; scripts/dependency-ranges.test.ts gains that exception for pi peer dependencies."
   ],
   "revision": 3,
-  "state": "Open",
+  "state": "Closed",
+  "closeReason": "Historical scoped work verified: #98 landed at release 0.3.0 tag 6126e2db292ea4aabf28748e6b94194d583b508b. The tag contains the real Pi package/build, generated distribution and build sync validation, and protected stable Publish 42644128984 succeeded.",
   "createdAt": "2026-11-07T16:43:51.900Z"
 }
