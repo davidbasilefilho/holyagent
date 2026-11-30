@@ -5,7 +5,7 @@
   "roleTask": "Worker.debugging",
   "slug": "replace-the-time-sensitive-submodule",
   "objective": "Replace the time-sensitive submodule clone with a bounded real Git fixture",
-  "state": "Ready",
+  "state": "Cancelled",
   "scope": [
     "Only the setup-scope fixture and independent source plus validation evidence."
   ],
@@ -37,5 +37,6 @@
   ],
   "dependencies": [],
   "independentFrom": [],
+  "result": "Retire only the redundant unlaunched fixture plan after verified repo delivery. Do not record a specialist result.",
   "createdAt": "2026-11-29T17:58:28.266Z"
 }
