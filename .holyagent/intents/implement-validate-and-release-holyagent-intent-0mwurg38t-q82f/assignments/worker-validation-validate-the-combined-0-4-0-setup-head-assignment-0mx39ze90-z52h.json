@@ -5,7 +5,7 @@
   "roleTask": "Worker.validation",
   "slug": "validate-the-combined-0-4-0-setup-head",
   "objective": "Validate the combined 0.4.0 setup head without merging or publishing",
-  "state": "Ready",
+  "state": "Cancelled",
   "scope": [],
   "constraints": [
     "Depends on the exact #195, #196 and #197 inputs recorded in this Intent and the separate managed Cloud preflight gate for any future native test."
@@ -28,5 +28,6 @@
   "ownershipPaths": [],
   "dependencies": [],
   "independentFrom": [],
+  "result": "stopped: Administrative retirement during state reconciliation. The exact combined head passed official Validation 46457628361. The outstanding exact-candidate review is assignment-0mx3hbtjo-ccln, not a duplicate validation Assignment. No specialist was launched or accepted from this record.\n",
   "createdAt": "2026-11-30T12:59:53.701Z"
 }
