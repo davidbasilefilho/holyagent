@@ -145,10 +145,9 @@ jobs:
           mise run build
           # Porcelain output lists modified, deleted and untracked build outputs.
           status="$(git status --porcelain --ignored -- \
-            .agents/skills/holyagent-workflow \
-            .agents/skills/hillclimb-iteration \
-            .agents/skills/instruction-writing \
+            .agents/skills \
             .claude-plugin/marketplace.json \
+            packages/runtime/src/setup/codex/catalog.generated.json \
             packages/integrations/claude/dist \
             packages/integrations/pi/dist)"
           if [ -n "$status" ]; then

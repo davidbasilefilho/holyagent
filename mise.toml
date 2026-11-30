@@ -44,9 +44,9 @@ run = "bun test"
 [tasks.build]
 description = "Generate integrations and repository Codex skills from the instruction and runtime sources"
 run = [
+  "bun packages/runtime/scripts/codex-repository-skills.ts",
   "bun packages/integrations/claude/build.ts",
   "bun packages/integrations/pi/build.ts",
-  "bun packages/runtime/scripts/codex-repository-skills.ts",
 ]
 
 [tasks."instructions:scaffold"]

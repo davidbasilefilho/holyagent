@@ -36,7 +36,7 @@ test("the installation router resolves the environment before questions and has 
   expect(choices).toContain("never bare `holyagent setup`")
 })
 
-test("the managed guide prepares a personal snapshot and verifies its receipt before native discovery", async () => {
+test("the managed guide separates snapshot proof, source capture, and native use", async () => {
   const cloud = await read(guides.cloud)
   const exporter = section(
     await read("docs/agent-cli-output.md"),
@@ -64,10 +64,21 @@ test("the managed guide prepares a personal snapshot and verifies its receipt be
   expect(personal).toContain("**Republish**")
   expect(personal).toContain("**new managed task**")
   expect(personal).toContain("moving npm tags do not update a published environment automatically")
+  const retest = section(cloud, "One controlled personal Cloud retest")
+  expect(retest).toContain("one fresh managed task only after a concrete change has been published")
+  expect(retest).toContain("matching prepared receipt")
+  expect(retest).toContain("different, already authorized repository")
+  expect(retest).toContain("does not provide the HolyAgent catalog")
+  expect(retest).toContain("or explicitly select the plugin for this automatic-discovery test")
+  expect(retest).toContain("Do not duplicate the previous run")
   const verify = section(cloud, "Verify the new managed task")
-  expect(verify.indexOf("**Prepared files first.**")).toBeLessThan(
-    verify.indexOf("**Native discovery.**"),
-  )
+  const firstCapture = verify.indexOf("**Native origin first.**")
+  const delivery = verify.indexOf("**Snapshot delivery.**")
+  const decision = verify.indexOf("**Native discovery.**")
+  expect(firstCapture).toBeGreaterThanOrEqual(0)
+  expect(delivery).toBeGreaterThan(firstCapture)
+  expect(decision).toBeGreaterThan(delivery)
+  expect(verify).toContain("Before shell commands or manually opening any `SKILL.md`")
   expect(verify).toContain("Match the expected `install-receipt.json` to the saved setup log")
   expect(verify).toContain("Do not reinstall in the new task")
   expect(verify).toContain("**Anonymous documentation.**")
@@ -75,6 +86,11 @@ test("the managed guide prepares a personal snapshot and verifies its receipt be
   expect(verify).toContain("do not ask for login or keys")
   expect(verify).toContain("report native loading as unverified")
   expect(verify).toContain("**Native use.**")
+  expect(verify).toContain("Only after verified discovery, use the observed native")
+  expect(verify).toContain("report evidence or Unknown for each, and change neither")
+  expect(section(cloud, "Working in the HolyAgent repository")).toContain(
+    "does not install the npm package, prove plugin loading or make HolyAgent available to other projects",
+  )
   const manual = section(cloud, "Optional manual plugin route")
   expect(manual).toContain("It is not required for the personal Install script")
   expect(manual).toContain("Admin Console")

@@ -66,13 +66,27 @@ test("Pi role prompts route only mapped family guidance and keep bodies out", as
         expect(prompt.includes(`/guidance/${family}/${entry.name}/SKILL.md`)).toBe(
           entry.roles.includes(route.roleTask),
         )
-      expect(prompt).not.toContain("# Library documentation lookup")
+      const needsDocumentation = [
+        "Librarian.lookup",
+        "Librarian.research",
+        "Worker.implementation",
+        "Worker.integration",
+        "Worker.debugging",
+      ].some((role) => role === route.roleTask)
+      expect(prompt.includes("Context7 CLI is a required standard dependency")).toBe(
+        needsDocumentation,
+      )
+      expect(prompt).not.toContain("# HolyAgent workflow")
+      expect(prompt).not.toContain("## Evidence arbitration")
     }
     const root = PI_ROOT_PROMPTS[family]
-    expect(root).toContain(`/guidance/${family}/visual-judging/SKILL.md`)
+    expect(root).toContain(`/guidance/${family}/holyagent-workflow/SKILL.md`)
     expect(root).toContain(`/guidance/${family}/hillclimb-iteration/SKILL.md`)
+    expect(root).toContain("Your final pass decides visual acceptance")
+    expect(root).toContain("## Evidence arbitration")
     expect(root).not.toContain("# Hillclimb iteration")
-    expect(root).not.toContain("# Library documentation lookup")
+    expect(root).not.toContain("# HolyAgent workflow")
+    expect(root).not.toContain("Context7 CLI is a required standard dependency")
   }
 })
 
@@ -121,8 +135,15 @@ test("npm's package whitelist ships all family guidance without advertising owne
     expect(paths.filter((path) => path.startsWith("guidance/"))).toEqual(expected)
     expect(paths.some((path) => path.startsWith("skills/"))).toBe(false)
     for (const family of ["gpt-6", "gpt-6.2", "kimi-k3.1"]) {
-      expect(paths).toContain(`guidance/${family}/documentation-lookup/SKILL.md`)
+      expect(paths).toContain(`guidance/${family}/holyagent-workflow/SKILL.md`)
       expect(paths).toContain(`guidance/${family}/hillclimb-iteration/SKILL.md`)
+      for (const removed of [
+        "documentation-lookup",
+        "evidence-judging",
+        "performance-iteration",
+        "visual-judging",
+      ])
+        expect(paths).not.toContain(`guidance/${family}/${removed}/SKILL.md`)
     }
   } finally {
     await rm(root, { recursive: true, force: true })

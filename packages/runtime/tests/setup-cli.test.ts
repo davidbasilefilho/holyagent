@@ -294,6 +294,9 @@ describe("public setup harnesses", () => {
     expect(result.code).toBe(0)
     expect(result.stderr).toBe("")
     expect(result.stdout).toContain("Setup does not start or change a session")
+    expect(result.stdout).toContain(
+      "apply will reuse or install the required CLI and check anonymous documentation",
+    )
     expect(result.stdout).not.toContain("\u001b")
     expect(result.stdout).not.toMatch(/install the Pi backend|open T3 Code once|Claude settings/)
     const apply = await publicCli(["setup", "codex", "--non-interactive", "--codex-home", profile])
@@ -437,7 +440,10 @@ describe("holyagent setup and doctor as commands", () => {
     const changes = second.stdout
       .split("\n")
       .filter((line) => /^[+!~-] /.test(line) && !/^~ (?:rg|fd): /.test(line))
-    expect(changes).toEqual(["~ scope: user (default)", "- ctx7: skipped by flag"])
+    expect(changes).toEqual([
+      "~ scope: user (default)",
+      "- ctx7: skipped by flag; anonymous documentation readiness was not verified",
+    ])
     expect(second.stdout).toEndWith("no changes\n")
   })
 
@@ -472,7 +478,9 @@ describe("holyagent setup and doctor as commands", () => {
     const failing = await cli(["doctor"], { CLAUDE_CODE_REMOTE: "true" })
     expect(failing.code).toBe(1)
     expect(failing.stdout).toContain("FAIL settings: ")
-    expect(failing.stdout).toContain("ok   ctx7: not installed in a claude.ai cloud session")
+    expect(failing.stdout).toContain(
+      "ctx7: skipped in a claude.ai cloud session; anonymous documentation readiness was not verified",
+    )
 
     const fixed = await cli(["doctor", "--fix"], { CLAUDE_CODE_REMOTE: "true" })
     expect(fixed.code).toBe(0)

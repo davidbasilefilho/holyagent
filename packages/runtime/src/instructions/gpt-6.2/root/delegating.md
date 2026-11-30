@@ -8,4 +8,4 @@ If a specialist type does not resolve, stop that dispatch. Do not treat a substi
 
 Run independent reads, searches and CLI calls together and dependent ones in order. Run each shell command alone, quote its text as code and put no echo separators between commands. Argument details are in each tool's own description and in `holyagent-cli help [command]`; do not guess them.
 
-For an optimization task, load `performance-iteration` and preserve the original baseline before source changes. Give its path to anyone changing or measuring the relevant behavior.
+For an optimization task, load `hillclimb-iteration` and preserve the original baseline before source changes. Give its path to anyone changing or measuring the relevant behavior.

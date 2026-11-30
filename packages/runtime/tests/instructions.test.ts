@@ -6,7 +6,7 @@ import { Effect } from "effect"
 
 import { ROUTES } from "../src/domain/route.ts"
 import { FAMILIES, type Family } from "../src/instructions/families.ts"
-import { skillFiles } from "../src/instructions/skills.ts"
+import { OWNED_GUIDANCE, skillFiles, stripCitations } from "../src/instructions/skills.ts"
 
 const INSTRUCTIONS = join(import.meta.dir, "../src/instructions")
 
@@ -139,22 +139,7 @@ describe.each(FAMILIES)("instruction sources of family %s", (family) => {
 
   test("give each skill a folder named after it and only the frontmatter keys claude.ai accepts", () => {
     const skills = readdirSync(join(FAMILY, "skills"))
-    expect(skills.toSorted()).toEqual([
-      "ci-watch",
-      "desktop-design",
-      "dev-server",
-      "documentation-lookup",
-      "evidence-judging",
-      "hillclimb-iteration",
-      "instruction-writing",
-      "mobile-design",
-      "performance-iteration",
-      "state-mode",
-      "tui-design",
-      "user-busy",
-      "visual-judging",
-      "web-design",
-    ])
+    expect(skills.toSorted()).toEqual(OWNED_GUIDANCE.map(({ name }) => name).toSorted())
     for (const skill of skills) {
       const text = read(join(FAMILY, "skills", skill, "SKILL.md"))
       const keys = frontmatterKeys(text)
@@ -180,32 +165,54 @@ describe.each(FAMILIES)("instruction sources of family %s", (family) => {
 
   test("assembles iteration guidance for the shared harness skill pipeline", async () => {
     const skills = await Effect.runPromise(skillFiles(family, () => "test source"))
-    expect(read(join(FAMILY, "root/delegating.md"))).toContain("load `performance-iteration`")
+    expect(read(join(FAMILY, "root/delegating.md"))).toContain("load `hillclimb-iteration`")
     expect(read(join(FAMILY, "root/delegating.md"))).toContain(
       "preserve the original baseline before source changes",
     )
     const routing = read(join(FAMILY, "root/skills.md"))
-    expect(routing).toContain("load it at visual task start")
+    expect(routing).toContain("Your final pass decides visual acceptance")
     expect(routing).toContain(
       "complete and accept baseline collection before dispatching any task source-writing Assignment",
     )
-    expect(routing).toContain("the baseline collector may be dispatched first")
-    const performance = skills.find((skill) => skill.path === "performance-iteration/SKILL.md")
-    expect(performance?.content).toContain("Measure the relevant workload before changing source")
-    expect(performance?.content).toContain("Compare the final revision with that baseline")
-    expect(performance?.content).toContain("Rerun an intermediate revision when behavior changes")
-    expect(performance?.content).not.toContain("each source commit")
-    const visual = skills.find((skill) => skill.path === "visual-judging/SKILL.md")
-    expect(visual?.content).toContain("before editing")
-    expect(visual?.content).toContain(
-      "Preserve the original revision, rendered evidence and conditions",
-    )
-    expect(visual?.content).toContain(
-      "Recheck intermediate revisions when they change the evidence or risk",
-    )
-    expect(visual?.content).toContain("bind acceptance to the tested revision")
+    expect(routing).toContain("may dispatch the baseline collector first")
+    const hillclimb = skills.find((skill) => skill.path === "hillclimb-iteration/SKILL.md")?.content
+    for (const check of [
+      "measure the representative workload before source changes",
+      "Compare the final revision with the original baseline under the same conditions",
+      "Include cold and warm runs when relevant",
+      "resource consumption and latency",
+      "Rerun an intermediate revision only when changed behavior, risk or noise warrants it",
+      "measured SHA",
+      "unavailable measurements as Unknown",
+      "Preserve the original revision, captures and conditions before editing",
+      "video when it clarifies motion",
+      "bind acceptance to the tested revision",
+    ])
+      expect(hillclimb?.toLowerCase()).toContain(check.toLowerCase())
+    expect(hillclimb).not.toContain("each source commit")
+    for (const retired of [
+      "documentation-lookup",
+      "evidence-judging",
+      "performance-iteration",
+      "visual-judging",
+    ])
+      expect(
+        skills.some(({ path }) => path === `${retired}/SKILL.md`),
+        retired,
+      ).toBe(false)
     const design = skills.find((skill) => skill.path === "web-design/SKILL.md")
     expect(design?.content).toContain("fluid component and route animation")
+  })
+
+  test("delivers the root-only workflow with the same comparison and steering evidence", async () => {
+    const skills = await Effect.runPromise(skillFiles(family, () => "test source"))
+    const workflow =
+      skills.find(({ path }) => path === "holyagent-workflow/SKILL.md")?.content ?? ""
+    const evidence = stripCitations(read(join(FAMILY, "root/evidence-and-steering.md"))).trim()
+    expect(workflow.match(/^## Evidence and steering$/gm)).toHaveLength(1)
+    expect(workflow).toContain(evidence)
+    expect(workflow).toMatch(/resolves? ownership conflicts/)
+    expect(workflow).not.toContain("timeout_ms: 1200000")
   })
 
   test("start the bundled CLI only in the form the family documents", () => {

@@ -1,10 +1,11 @@
 import { version } from "../../../../../package.json" with { type: "json" }
 import { type RoleTask, ROUTES } from "../../../../core/src/domain/route.ts"
+import visualCaptures from "../../instructions/gpt-6.2/roles/reviewer-visual/captures.md" with { type: "text" }
 import evidenceAndSteering from "../../instructions/gpt-6.2/root/evidence-and-steering.md" with { type: "text" }
 import recoverWork from "../../instructions/gpt-6.2/root/recover-work.md" with { type: "text" }
-import hillclimb from "../../instructions/gpt-6.2/skills/hillclimb-iteration/SKILL.md" with { type: "text" }
-import instructionWriting from "../../instructions/gpt-6.2/skills/instruction-writing/SKILL.md" with { type: "text" }
-import workflow from "./skills/holyagent-workflow/SKILL.md" with { type: "text" }
+import libraryDocumentation from "../../instructions/gpt-6.2/specialist/library-documentation.md" with { type: "text" }
+import { usesLibraryDocumentation } from "../../instructions/role-guidance.ts"
+import catalog from "./catalog.generated.json" with { type: "json" }
 
 /** The package version used by Codex's plugin cache. */
 export const CODEX_ASSET_VERSION = version
@@ -26,7 +27,7 @@ export const CODEX_STARTUP_GUIDANCE = `# HolyAgent
 
 If you are a specialist, stay in your assigned scope, verify your result, and report it to the root. Do not delegate.
 
-If you are the root, handle straightforward work directly. For independent work or material risk, load the HolyAgent workflow skill before choosing whether to delegate or ask for independent review. Use only the native tools the host actually exposes. If delegation is unavailable, continue authorized direct work and leave required independent checks open.
+If you are the root, handle straightforward work directly. For independent work, visual work or material risk, load the HolyAgent workflow skill before editing, delegating or asking for independent review. When delegating library research, use a documentation-capable role. Use only the native tools the host actually exposes. If delegation is unavailable, continue authorized direct work and leave required independent checks open.
 
 ${recoverWork.trim()}
 
@@ -42,15 +43,8 @@ export interface CodexAsset {
 const json = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`
 const plugin = "plugins/holyagent"
 
-/** The skills available in both the native marketplace and the portable Cloud export. */
-export const codexSkillFiles: ReadonlyArray<CodexAsset> = [
-  {
-    path: "skills/holyagent-workflow/SKILL.md",
-    content: `${workflow.trimEnd()}\n\n${evidenceAndSteering.trim()}\n`,
-  },
-  { path: "skills/hillclimb-iteration/SKILL.md", content: hillclimb },
-  { path: "skills/instruction-writing/SKILL.md", content: instructionWriting },
-]
+/** The shared GPT-6.2 skills and support files embedded for offline setup and export. */
+export const codexSkillFiles: ReadonlyArray<CodexAsset> = catalog
 
 /** Files of a local marketplace containing the native HolyAgent plugin. */
 export const codexMarketplaceFiles = (
@@ -104,6 +98,11 @@ const roleProfiles = {
   "Reviewer.artifact": ["medium", "Review the artifact against its audience and requirements."],
 } as const satisfies Record<RoleTask, readonly ["low" | "medium" | "high", string]>
 
+const nativeVisualReview = [
+  "Use only the available, authorized read-only capture and inspection tools. Do not edit the target or use another tool to bypass a restriction.",
+  visualCaptures.replace(/^You have no shell\.\s*/, "").trim(),
+].join("\n\n")
+
 /** Standalone role files for `agents/` under Codex home, separate from the plugin. */
 export const codexRoleFiles = (): ReadonlyArray<CodexAsset> =>
   ROUTES.map(({ roleTask, agent, mutability, independence }) => {
@@ -117,6 +116,11 @@ export const codexRoleFiles = (): ReadonlyArray<CodexAsset> =>
       independence === "IndependentReview"
         ? "Review independently of implementation. Cite concrete evidence for each material finding."
         : "Report what changed, the checks run and any unresolved blockers."
+    const guidance = [
+      `${purpose} ${scope} ${evidence} Keep Unknown or skipped checks distinct from Passed.`,
+      ...(usesLibraryDocumentation(roleTask) ? [libraryDocumentation.trim()] : []),
+      ...(roleTask === "Reviewer.visual" ? [nativeVisualReview] : []),
+    ].join("\n\n")
     return {
       path: `agents/${name}.toml`,
       content: [
@@ -124,7 +128,7 @@ export const codexRoleFiles = (): ReadonlyArray<CodexAsset> =>
         `description = ${JSON.stringify(purpose)}`,
         `model = ${JSON.stringify(CODEX_MODEL)}`,
         `model_reasoning_effort = ${JSON.stringify(effort)}`,
-        `developer_instructions = ${JSON.stringify(`${purpose} ${scope} ${evidence}`)}`,
+        `developer_instructions = ${JSON.stringify(guidance)}`,
         "",
       ].join("\n"),
     }
