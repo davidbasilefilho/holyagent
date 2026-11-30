@@ -207,6 +207,11 @@ jobs:
           packages/integrations/pi/tests/extension.test.ts
           --test-name-pattern "Windows rejects a journal|migration identity keeps|detached cleanup preserves|terminal sweep authority|missing custom terminal guard|explicit malformed or denied terminal authority|the root routes to the chosen family"
 
+      - name: Verify T3 settings no-clobber on Windows
+        env:
+          HOLYAGENT_DIAG_T3: "1"
+        run: bun test packages/runtime/tests/setup-t3-settings.test.ts --test-name-pattern "a file that did not exist is deleted only while it holds what the read-back saw"
+
       - name: Test
         run: mise run test
 

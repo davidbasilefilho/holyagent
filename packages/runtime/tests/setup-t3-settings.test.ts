@@ -717,17 +717,30 @@ describe("T3 settings, failures", () => {
   })
 
   test("a file that did not exist is deleted only while it holds what the read-back saw", async () => {
+    const started = performance.now()
+    const mark = (phase: string) => {
+      if (Bun.env.HOLYAGENT_DIAG_T3 === "1")
+        console.log(`T3 no-clobber: ${phase} at ${Math.round(performance.now() - started)} ms`)
+    }
+    mark("creating fixture")
     await machine()
+    mark("starting settings setup")
     const saved = JSON.stringify({ t3Saved: true })
     const failure = await installFailure({
       dryRun: false,
-      write: (file) => Effect.promise(() => Bun.write(file, '{"torn": ')),
+      write: (file) =>
+        Effect.promise(() => {
+          mark("writing torn file")
+          return Bun.write(file, '{"torn": ')
+        }),
       // T3 saves its own settings before the removal.
       restore: (file, previous, since) =>
-        Effect.promise(() => Bun.write(file, saved)).pipe(
-          Effect.andThen(restoreSettings(file, previous, since)),
-        ),
+        Effect.promise(() => {
+          mark("writing newer save before rollback")
+          return Bun.write(file, saved)
+        }).pipe(Effect.andThen(restoreSettings(file, previous, since))),
     })
+    mark("rollback completed")
     expect(failure.message).toContain(settingsFile())
     expect(failure.message).toContain("it changed again, so it was left as it is")
     expect(await readText(settingsFile())).toBe(saved)
