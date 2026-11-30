@@ -26,6 +26,7 @@ import {
   put,
   scratch,
   seed,
+  seededRepos,
   sh,
   toon,
   vcs,
@@ -60,6 +61,8 @@ afterEach(removeScratch, PROCESS_TIMEOUT_MS + 5_000)
 
 const OWNER = { name: "Octo", email: "42+octo@users.noreply.github.com" }
 const STATE = "holyagent/state"
+const seeded = seededRepos(OWNER, { "a.txt": "a\n" })
+afterAll(seeded.dispose)
 
 /** Runs a holyagent command line in a directory; the GitHub is a fake that answers pull requests. */
 const holy = (dir: string, argv: ReadonlyArray<string>, stdin?: unknown) =>
@@ -132,8 +135,7 @@ const diverged = async () => {
 
 describe("the state branch", () => {
   test("every command finds the same state from the main checkout and from a linked worktree on another branch", async () => {
-    const dir = await initRepo(OWNER)
-    await seed(dir, { "a.txt": "a\n" })
+    const dir = await seeded.create()
     const intent = await createIntent(dir, "Ship the parser")
 
     const tree = join(await scratch("holyagent-worktree-"), "tree")
@@ -161,8 +163,7 @@ describe("the state branch", () => {
   })
 
   test("each worktree of a clone keeps its own Intent in use, and one with no choice resolves the only open Intent", async () => {
-    const dir = await initRepo(OWNER)
-    await seed(dir, { "a.txt": "a\n" })
+    const dir = await seeded.create()
     const first = await createIntent(dir, "Ship the parser")
     const tree = join(await scratch("holyagent-worktree-"), "tree")
     await sh(dir, ["git", "worktree", "add", "-q", "-b", "feature", tree])
@@ -194,8 +195,7 @@ describe("the state branch", () => {
   })
 
   test("a worktree with no choice of its own uses the one shared choice an older version kept", async () => {
-    const dir = await initRepo(OWNER)
-    await seed(dir, { "a.txt": "a\n" })
+    const dir = await seeded.create()
     const first = await createIntent(dir, "Ship the parser")
     await createIntent(dir, "Ship the printer")
     const idle = join(await scratch("holyagent-worktree-"), "idle")
@@ -247,8 +247,7 @@ describe("the state branch", () => {
   })
 
   test("two commands that start at once make the state worktree once", async () => {
-    const dir = await initRepo(OWNER)
-    await seed(dir, { "a.txt": "a\n" })
+    const dir = await seeded.create()
 
     const results = await Promise.all(
       ["First", "Second"].map((objective) => holy(dir, ["intent", "create"], { objective })),
@@ -261,8 +260,7 @@ describe("the state branch", () => {
   })
 
   test("a project that keeps no state is left alone by the commands that only look", async () => {
-    const dir = await initRepo(OWNER)
-    await seed(dir, { "a.txt": "a\n" })
+    const dir = await seeded.create()
 
     const hook = await holy(dir, ["hook", "session-start"], { agent_type: "holyagent" })
     expect(hook.code).toBe(0)
@@ -339,8 +337,7 @@ describe("the state branch", () => {
   })
 
   test("writers in different worktrees may own the same path, and in one worktree they may not", async () => {
-    const dir = await initRepo(OWNER)
-    await seed(dir, { "a.txt": "a\n" })
+    const dir = await seeded.create()
     await createIntent(dir, "Ship the parser")
     const tree = join(await scratch("holyagent-worktree-"), "tree")
     await sh(dir, ["git", "worktree", "add", "-q", "-b", "feature", tree])
@@ -365,8 +362,7 @@ describe("the state branch", () => {
   })
 
   test("the work tree of a Running writer is kept in the clone's local files, not in the shared record", async () => {
-    const dir = await initRepo(OWNER)
-    await seed(dir, { "a.txt": "a\n" })
+    const dir = await seeded.create()
     await createIntent(dir, "Ship the parser")
     const id = await planAssignment(dir, "Build the parser", "src/parser.ts")
     await holy(dir, ["assignment", "dispatch"], { id })
@@ -394,8 +390,7 @@ describe("the state branch", () => {
   })
 
   test("plan offers a path that only another worktree's writer holds", async () => {
-    const dir = await initRepo(OWNER)
-    await seed(dir, { "a.txt": "a\n" })
+    const dir = await seeded.create()
     await createIntent(dir, "Ship the parser")
     const tree = join(await scratch("holyagent-worktree-"), "tree")
     await sh(dir, ["git", "worktree", "add", "-q", "-b", "feature", tree])
@@ -434,8 +429,7 @@ describe("the state branch", () => {
     )
 
   test("the brief and report files stay while the Intent is open and go when it is closed", async () => {
-    const dir = await initRepo(OWNER)
-    await seed(dir, { "a.txt": "a\n" })
+    const dir = await seeded.create()
     const first = await createIntent(dir, "Ship the parser")
     const mine = await dispatched(dir, "Build the parser", "src/parser.ts")
     await createIntent(dir, "Ship the printer")
@@ -467,8 +461,7 @@ describe("the state branch", () => {
   })
 
   test("a file that cannot be removed when the Intent closes is reported, not swallowed", async () => {
-    const dir = await initRepo(OWNER)
-    await seed(dir, { "a.txt": "a\n" })
+    const dir = await seeded.create()
     await createIntent(dir, "Ship the parser")
     const mine = await dispatched(dir, "Build the parser", "src/parser.ts")
     // A folder where the report file should be makes the removal fail.
@@ -497,8 +490,7 @@ describe("the state branch", () => {
 
 describe("a state commit", () => {
   test("takes the mode and branch it is given and does not read them from git config again", async () => {
-    const dir = await initRepo(OWNER)
-    await seed(dir, { "a.txt": "a\n" })
+    const dir = await seeded.create()
     await createIntent(dir, "Ship the parser")
     const directory = join(await stateTree(dir), ".holyagent")
     const intents = join(directory, "intents")
@@ -530,8 +522,7 @@ describe("the fetch of the remote state branch", () => {
    * arguments and the askpass variables) and then runs `behavior`, so nothing leaves the machine.
    */
   const overSsh = async (behavior: string) => {
-    const dir = await initRepo(OWNER)
-    await seed(dir, { "a.txt": "a\n" })
+    const dir = await seeded.create()
     // Even if ssh lookup fails, the fallback cannot reach an external host.
     await sh(dir, ["git", "remote", "add", "origin", "ssh://git@127.0.0.1:1/octo/project.git"])
     const bin = await scratch("holyagent-bin-")
@@ -659,8 +650,7 @@ describe("the fetch of the remote state branch", () => {
   })
 
   test("the credential helpers the user configured still answer an https remote", async () => {
-    const dir = await initRepo(OWNER)
-    await seed(dir, { "a.txt": "a\n" })
+    const dir = await seeded.create()
     const bin = await scratch("holyagent-bin-")
     const log = toPosix(join(bin, "helper.log"))
     const helper = toPosix(join(bin, "helper.sh"))
@@ -857,8 +847,7 @@ describe("a base branch that ignores the state folder", () => {
 
 describe("the first commit on a state branch that tracks nothing yet", () => {
   test("git is never asked to update a pathspec that matches no tracked file", async () => {
-    const dir = await initRepo(OWNER)
-    await seed(dir, { "a.txt": "a\n" })
+    const dir = await seeded.create()
     // A git that, like newer releases, rejects `add -u` for a pathspec that matches nothing tracked.
     const bin = await scratch("holyagent-git-")
     const real = Bun.which("git") ?? "git"
@@ -902,8 +891,7 @@ describe("staging the state files of a long history", () => {
   test.skipIf(process.platform === "win32")(
     "the command line of a state commit does not grow with the number of records",
     async () => {
-      const dir = await initRepo(OWNER)
-      await seed(dir, { "a.txt": "a\n" })
+      const dir = await seeded.create()
       await createIntent(dir, "Ship the parser")
       for (const name of ["a", "b", "c", "d", "e", "f"])
         await planAssignment(dir, `Build ${name}`, `src/${name}.ts`)
@@ -1155,8 +1143,7 @@ describe("moving the state found in a work tree", () => {
   }
 
   test("uncommitted state is moved into the state worktree once, and the work tree is left clean", async () => {
-    const dir = await initRepo(OWNER)
-    await seed(dir, { "a.txt": "a\n" })
+    const dir = await seeded.create()
     const { plain, id } = await legacyState("Ship the parser")
     await cp(join(plain, ".holyagent"), join(dir, ".holyagent"), { recursive: true })
 
@@ -1185,8 +1172,7 @@ describe("moving the state found in a work tree", () => {
   })
 
   test("a new state worktree takes in the uncommitted state of every work tree of the clone", async () => {
-    const dir = await initRepo(OWNER)
-    await seed(dir, { "a.txt": "a\n" })
+    const dir = await seeded.create()
     const { plain, id } = await legacyState("Ship the parser")
     await cp(join(plain, ".holyagent"), join(dir, ".holyagent"), { recursive: true })
     const tree = join(await scratch("holyagent-worktree-"), "tree")
@@ -1419,8 +1405,7 @@ describe("starting the state in a large tree", () => {
 
 describe("the config file of the project", () => {
   test("an untracked config.json stays in the work tree and is never moved into the state", async () => {
-    const dir = await initRepo(OWNER)
-    await seed(dir, { "a.txt": "a\n" })
+    const dir = await seeded.create()
     const config = '{"vcs":{"allowWords":["Claude Code"],"stateBranch":"team/state"}}\n'
     await put(dir, { ".holyagent/config.json": config })
 
@@ -1490,8 +1475,7 @@ describe("the config file of the project", () => {
   })
 
   test("two branch names that look alike get their own state worktrees", async () => {
-    const dir = await initRepo(OWNER)
-    await seed(dir, { "a.txt": "a\n" })
+    const dir = await seeded.create()
     await sh(dir, ["git", "config", "holyagent.stateBranch", "holyagent-state"])
     const first = await createIntent(dir, "First")
     const tree = await stateTree(dir, "holyagent-state")
@@ -1565,8 +1549,7 @@ describe("the base of a new state branch", () => {
 describe("a state worktree that is not what it should be", () => {
   /** A clone with a state worktree, and a linked worktree on `feature` to run commands from. */
   const withLinked = async () => {
-    const dir = await initRepo(OWNER)
-    await seed(dir, { "a.txt": "a\n" })
+    const dir = await seeded.create()
     await createIntent(dir, "Ship the parser")
     const tree = join(await scratch("holyagent-worktree-"), "tree")
     await sh(dir, ["git", "worktree", "add", "-q", "-b", "feature", tree])
