@@ -1,0 +1,32 @@
+{
+  "id": "assignment-0mx39ze90-z52h",
+  "intentId": "intent-0mwurg38t-q82f",
+  "intentRevision": 2,
+  "roleTask": "Worker.validation",
+  "slug": "validate-the-combined-0-4-0-setup-head",
+  "objective": "Validate the combined 0.4.0 setup head without merging or publishing",
+  "state": "Ready",
+  "scope": [],
+  "constraints": [
+    "Depends on the exact #195, #196 and #197 inputs recorded in this Intent and the separate managed Cloud preflight gate for any future native test."
+  ],
+  "criteria": [
+    {
+      "text": "Validate regenerated bundles and setup behavior together on exact combined head and repeat after dev advances",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "Do not merge, publish, test other repositories directly or claim native Cloud activation",
+      "blocking": true,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [
+    "Draft #198 combined head 015e77f94615f269f510b4756eb1ad5fc902eb7f and Validation 46423723495; clean rebuild and isolated real public CLI smoke. GitHub checks are pending and no native worker dispatch was recorded."
+  ],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-11-30T12:59:53.701Z"
+}
