@@ -5,7 +5,7 @@
   "roleTask": "Worker.integration",
   "slug": "discover-installed-browsers-including",
   "objective": "Discover installed browsers including Helium, Chromium variants and Gecko for the setup selection without conflating discovery and integration support",
-  "state": "Ready",
+  "state": "Cancelled",
   "scope": [
     "Node-safe Core browser discovery only, and one new focused fixture test"
   ],
@@ -31,5 +31,6 @@
   ],
   "dependencies": [],
   "independentFrom": [],
+  "result": "stopped: Administrative retirement during state reconciliation. Retire an obsolete revision-1 plan from dispatch. This does not establish delivery of its individual features; the current revision and linked focused intents carry current gates. No specialist was launched or accepted from this record.\n",
   "createdAt": "2026-11-26T14:32:28.744Z"
 }
