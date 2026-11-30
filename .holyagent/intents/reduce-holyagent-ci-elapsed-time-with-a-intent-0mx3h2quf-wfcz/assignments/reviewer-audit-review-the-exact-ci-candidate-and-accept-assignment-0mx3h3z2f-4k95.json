@@ -1,0 +1,35 @@
+{
+  "id": "assignment-0mx3h3z2f-4k95",
+  "intentId": "intent-0mx3h2quf-wfcz",
+  "intentRevision": 1,
+  "roleTask": "Reviewer.audit",
+  "slug": "review-the-exact-ci-candidate-and-accept",
+  "objective": "Review the exact CI candidate and accept or reject its measured gain",
+  "state": "Ready",
+  "scope": [],
+  "constraints": [],
+  "criteria": [
+    {
+      "text": "Review same-head comparable evidence and no change in cost or trust boundaries",
+      "blocking": true,
+      "dimension": "scope"
+    },
+    {
+      "text": "Verify unchanged coverage, failure observability and checks through the official PR workflow",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "Reject changes whose gain does not justify measured variance, cost or risk",
+      "blocking": true,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [
+    "assignment-0mx3h3yf8-r7qi"
+  ],
+  "createdAt": "2026-11-30T16:19:24.615Z"
+}
