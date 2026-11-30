@@ -1,0 +1,25 @@
+{
+  "id": "assignment-0mx36ylie-cxmi",
+  "intentId": "intent-0mx36yiac-nmod",
+  "intentRevision": 1,
+  "roleTask": "Worker.implementation",
+  "slug": "distribute-the-common-rendered-catalog",
+  "objective": "Distribute the common rendered catalog through Codex native, repository and Cloud outputs",
+  "state": "Ready",
+  "scope": [],
+  "constraints": [],
+  "criteria": [
+    {
+      "text": "Verify final native and Cloud names and resources, including safe upgrade of old installations",
+      "blocking": true,
+      "dimension": "tests"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "packages/runtime/src/setup/codex"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-11-30T11:35:17.606Z"
+}
