@@ -717,6 +717,8 @@ const seedLegacyConfig = async (
 const configAcl = (file: string, protect: boolean) => {
   const system = process.env["SystemRoot"] ?? process.env["SYSTEMROOT"]
   expect(system).toBeDefined()
+  const localProfile = dirname(file)
+  const powershell = join(system ?? "", "System32", "WindowsPowerShell", "v1.0")
   const script = [
     "$ErrorActionPreference = 'Stop'",
     "$path = $env:HOLYAGENT_TEST_CONFIG",
@@ -733,21 +735,37 @@ const configAcl = (file: string, protect: boolean) => {
   ].join("\n")
   const result = Bun.spawnSync(
     [
-      join(system ?? "", "System32", "WindowsPowerShell", "v1.0", "powershell.exe"),
+      join(powershell, "powershell.exe"),
       "-NoProfile",
       "-NoLogo",
       "-NonInteractive",
-      "-Command",
-      script,
+      "-EncodedCommand",
+      Buffer.from(script, "utf16le").toString("base64"),
     ],
     {
-      env: { SystemRoot: system ?? "", WINDIR: system ?? "", HOLYAGENT_TEST_CONFIG: file },
+      cwd: localProfile,
+      env: {
+        SystemRoot: system ?? "",
+        WINDIR: system ?? "",
+        PATH: `${join(system ?? "", "System32")};${powershell}`,
+        PSModulePath: join(powershell, "Modules"),
+        HOME: localProfile,
+        USERPROFILE: localProfile,
+        TEMP: localProfile,
+        TMP: localProfile,
+        HOLYAGENT_TEST_CONFIG: file,
+      },
+      stdin: "ignore",
       stdout: "pipe",
       stderr: "pipe",
-      timeout: 6000,
+      timeout: 15_000,
     },
   )
-  expect(result.exitCode, result.stderr.toString()).toBe(0)
+  const action = protect ? "protect fixture DACL" : "read migrated DACL and owner"
+  expect(
+    result.exitCode,
+    `${action}: ${result.exitCode === null ? "child did not exit within 15s" : result.stderr.toString()}`,
+  ).toBe(0)
   return result.stdout.toString().trim()
 }
 
@@ -783,7 +801,7 @@ test("only the positively owned profile migrates after an exact Codex 0.172.0 ch
   } finally {
     await fixture.remove()
   }
-}, 20_000)
+}, 45_000)
 
 test.each([
   { name: "new receipt", version: "0.172.0", owned: false, extra: "" },
