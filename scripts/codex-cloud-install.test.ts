@@ -1,0 +1,479 @@
+import { expect, test } from "bun:test"
+import { mkdtemp, mkdir, readdir, rm, symlink, writeFile } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { delimiter, dirname, join } from "node:path"
+
+const script = await Bun.file(new URL("./codex-cloud-install.mjs", import.meta.url)).arrayBuffer()
+const contextVersion = "0.13.1"
+const fakeContext7 = String.raw`#!/usr/bin/env node
+const fs = require("node:fs")
+const { config, log, version } = FIXTURE
+const fixture = JSON.parse(fs.readFileSync(config, "utf8"))
+const args = process.argv.slice(2)
+fs.appendFileSync(log, JSON.stringify({args, cwd: process.cwd(), env: process.env}) + "\n")
+if (args[0] === "--version") console.log(version)
+else if (args[0] === "library") console.log(JSON.stringify(fixture.libraries ?? [{id: "/reactjs/react.dev"}]))
+else if (args[0] === "docs") {
+  if (fixture.docsFailure) {
+    console.error("private fake upstream response")
+    process.exit(29)
+  }
+  console.log(JSON.stringify(fixture.docs ?? { codeSnippets: [{ codeList: [{ code: "useState(0)" }] }] }))
+} else process.exit(92)
+`
+const fakeNpm = String.raw`#!/usr/bin/env node
+const fs = require("node:fs")
+const path = require("node:path")
+const args = process.argv.slice(2)
+const fixture = JSON.parse(fs.readFileSync(path.join(__dirname, "fixture.json"), "utf8"))
+fs.appendFileSync(path.join(__dirname, "commands.jsonl"), JSON.stringify({args, cwd: process.cwd(), env: process.env}) + "\n")
+if (args[0] === "--version") console.log("11.0.0")
+else if (args[0] === "view") console.log(JSON.stringify(args[1] === "ctx7@latest" ? fixture.contextReply : fixture.reply))
+else if (args[0] === "install") {
+  if (fixture.failedInstall) {
+    console.error("private synthetic failure details")
+    process.exit(19)
+  }
+  const prefix = args.find((arg) => arg.startsWith("--prefix=")).slice(9)
+  const modules = path.join(prefix, "node_modules")
+  const pkg = path.join(modules, "holyagent")
+  const bin = path.join(modules, ".bin")
+  const names = ["holyagent", "holyagent-cli"]
+  const version = args[1].slice("holyagent@".length)
+  fs.mkdirSync(path.join(pkg, "scripts"), {recursive: true})
+  fs.mkdirSync(bin)
+  fs.writeFileSync(path.join(pkg, "package.json"), JSON.stringify({
+    name: "holyagent", version, bin: Object.fromEntries(names.map((name) => [name, "scripts/" + name + ".js"])),
+  }))
+  for (const name of names) {
+    const target = path.join(pkg, "scripts", name + ".js")
+    const report = name === "holyagent-cli"
+      ? fixture.wrongAgent ? "unverified" : "version: " + version
+      : version
+    fs.writeFileSync(target, "#!/usr/bin/env node\nconsole.log(" + JSON.stringify(report) + ")\n", {mode: 0o755})
+    fs.symlinkSync(path.relative(bin, target), path.join(bin, name))
+  }
+  const context = args.find((entry) => entry.startsWith("ctx7@"))
+  if (context) {
+    const contextPkg = path.join(modules, "ctx7")
+    const contextVersion = context.slice("ctx7@".length)
+    fs.mkdirSync(contextPkg)
+    fs.writeFileSync(path.join(contextPkg, "package.json"), JSON.stringify({
+      name: "ctx7", version: contextVersion, bin: { ctx7: "index.js" },
+    }))
+    const target = path.join(contextPkg, "index.js")
+    fs.copyFileSync(path.join(__dirname, "ctx7-fixture"), target)
+    fs.chmodSync(target, 0o755)
+    fs.symlinkSync(path.relative(bin, target), path.join(bin, "ctx7"))
+  }
+} else process.exit(91)
+`
+
+const fixture = async (configuration: {
+  readonly reply: unknown
+  readonly wrongAgent?: boolean
+  readonly failedInstall?: boolean
+  readonly externalContext?: boolean
+  readonly contextReply?: unknown
+  readonly libraries?: unknown
+  readonly docs?: unknown
+  readonly docsFailure?: boolean
+  readonly transport?: Readonly<Record<string, string>>
+}) => {
+  const node = Bun.which("node")
+  if (node === null) throw new Error("The installer fixture requires Node")
+  const scratch = await mkdtemp(join(tmpdir(), "holyagent-cloud-install-"))
+  const bin = join(scratch, "bin")
+  const root = join(scratch, "releases")
+  const config = join(bin, "fixture.json")
+  const contextLog = join(bin, "context-commands.jsonl")
+  const set = (other?: Partial<typeof configuration>) =>
+    writeFile(
+      config,
+      JSON.stringify({
+        contextReply: contextVersion,
+        ...configuration,
+        ...other,
+      }),
+    )
+  await mkdir(bin)
+  await set()
+  await writeFile(join(bin, "npm"), fakeNpm, { mode: 0o755 })
+  await writeFile(join(bin, "bun"), "#!/usr/bin/env node\nconsole.log('1.4.5')\n", { mode: 0o755 })
+  const externalContext = join(bin, "ctx7")
+  const executable = configuration.externalContext ? externalContext : join(bin, "ctx7-fixture")
+  await writeFile(
+    executable,
+    fakeContext7.replace(
+      "FIXTURE",
+      JSON.stringify({ config, log: contextLog, version: contextVersion }),
+    ),
+    { mode: 0o755 },
+  )
+  const run = (
+    selection?: string,
+    withBun = true,
+    invocation?: { readonly cwd: string; readonly prepend: ReadonlyArray<string> },
+  ) => {
+    const args = [node, "--input-type=module"]
+    const result = Bun.spawnSync(args, {
+      cwd: invocation?.cwd ?? scratch,
+      env: {
+        PATH: withBun ? [...(invocation?.prepend ?? []), bin, dirname(node)].join(delimiter) : "",
+        HOLYAGENT_CLOUD_PREFIX: root,
+        NPM_CONFIG_REGISTRY: "https://example.invalid/",
+        NPM_TOKEN: "synthetic-not-for-the-child",
+        CONTEXT7_API_KEY: "synthetic-not-for-the-child",
+        CONTEXT7_BASE_URL: "https://synthetic.invalid/",
+        XDG_CONFIG_HOME: join(scratch, "personal-context-config"),
+        XDG_STATE_HOME: join(scratch, "personal-context-state"),
+        ...configuration.transport,
+        ...(selection === undefined ? {} : { HOLYAGENT_CLOUD_VERSION: selection }),
+      },
+      stdin: new Uint8Array(script),
+      stdout: "pipe",
+      stderr: "pipe",
+    })
+    return {
+      code: result.exitCode,
+      stdout: result.stdout.toString(),
+      stderr: result.stderr.toString(),
+    }
+  }
+  const calls = async (filename: string) => {
+    const file = Bun.file(filename)
+    return (await file.exists())
+      ? (await file.text())
+          .trim()
+          .split("\n")
+          .map(
+            (line) =>
+              JSON.parse(line) as {
+                args: string[]
+                cwd: string
+                env: Record<string, string>
+              },
+          )
+      : []
+  }
+  return {
+    scratch,
+    root,
+    run,
+    set,
+    externalContext,
+    commands: () => calls(join(bin, "commands.jsonl")),
+    context: () => calls(contextLog),
+    cleanup: () => rm(scratch, { recursive: true, force: true }),
+  }
+}
+
+test.skipIf(process.platform !== "linux")(
+  "skips temporary and checkout-controlled ctx7 launchers including aliases",
+  async () => {
+    const f = await fixture({ reply: "1.2.3", externalContext: true })
+    try {
+      const checkout = join(f.scratch, "checkout")
+      const local = join(checkout, "bin")
+      const temporary = join(f.scratch, "bunx-1000", "node_modules", ".bin")
+      const alias = join(f.scratch, "aliases")
+      for (const dir of [local, temporary, alias]) await mkdir(dir, { recursive: true })
+      await writeFile(join(checkout, ".git"), "gitdir: fixture\n")
+      const blocked = join(local, "ctx7")
+      const unexpected = "#!/usr/bin/env node\nprocess.exit(93)\n"
+      await writeFile(blocked, unexpected, { mode: 0o755 })
+      await writeFile(join(temporary, "ctx7"), unexpected, { mode: 0o755 })
+      await symlink(blocked, join(alias, "ctx7"))
+      const result = f.run("latest", true, { cwd: f.scratch, prepend: [temporary, alias, local] })
+      expect(result.code, result.stderr).toBe(0)
+      const receipt = await Bun.file(join(f.root, "1.2.3", "install-receipt.json")).json()
+      expect(receipt.context7).toMatchObject({ launcher: f.externalContext, origin: "on-path" })
+      expect((await f.context()).map(({ args }) => args[0])).toEqual([
+        "--version",
+        "library",
+        "docs",
+        "--version",
+      ])
+    } finally {
+      await f.cleanup()
+    }
+  },
+)
+
+test.skipIf(process.platform !== "linux")(
+  "runs from Node stdin, pins a tag once, isolates npm and reuses without rewriting the receipt",
+  async () => {
+    const f = await fixture({ reply: "1.2.3" })
+    try {
+      const result = f.run()
+      expect(result.code, result.stderr).toBe(0)
+      const prefix = join(f.root, "1.2.3")
+      const receipt = join(prefix, "install-receipt.json")
+      const publicCli = join(prefix, "node_modules/.bin/holyagent")
+      const agentCli = join(prefix, "node_modules/.bin/holyagent-cli")
+      expect(result.stdout).toContain("installed and verified at 1.2.3")
+      expect(result.stdout).toContain(`Receipt: ${receipt}`)
+      expect(result.stdout).toContain("Snapshot marker: holyagent-codex-cloud-install/v1")
+      expect(result.stdout).toContain(`'${publicCli}' --version`)
+      expect(result.stdout).toContain(`'${agentCli}' --version`)
+      expect(result.stdout).toContain(
+        `Context7 ${contextVersion} anonymous public library + docs verified.`,
+      )
+      expect(result.stdout).toContain(
+        "Native plugin installation, loading and activation were not verified.",
+      )
+      const original = await Bun.file(receipt).text()
+      expect(JSON.parse(original)).toEqual({
+        schemaVersion: 1,
+        snapshotMarker: "holyagent-codex-cloud-install/v1",
+        package: "holyagent",
+        selected: "latest",
+        version: "1.2.3",
+        launchers: { holyagent: publicCli, "holyagent-cli": agentCli },
+        nativeActivation: "unverified",
+        context7: {
+          version: contextVersion,
+          launcher: join(prefix, "node_modules/.bin/ctx7"),
+          origin: "installed",
+          anonymousDocs: "verified",
+        },
+      })
+      const calls = await f.commands()
+      expect(calls.map(({ args }) => args[0])).toEqual(["--version", "view", "view", "install"])
+      expect(calls[1]?.args.slice(0, 4)).toEqual(["view", "holyagent@latest", "version", "--json"])
+      expect(calls[2]?.args.slice(0, 4)).toEqual(["view", "ctx7@latest", "version", "--json"])
+      expect(calls[3]?.args.slice(1, 3)).toEqual(["holyagent@1.2.3", `ctx7@${contextVersion}`])
+      for (const item of calls) {
+        expect(item.args).toContain("--registry=https://registry.npmjs.org/")
+        expect(item.args).toContain("--ignore-scripts")
+        expect(item.env.NPM_TOKEN).toBeUndefined()
+        expect(item.env.NPM_CONFIG_REGISTRY).toBeUndefined()
+        expect(item.env.HOME).toStartWith(f.root)
+        expect(item.cwd).toStartWith(f.root)
+      }
+      expect(
+        (await f.commands()).filter(({ args }) => args[1] === "holyagent@latest"),
+      ).toHaveLength(1)
+      expect((await f.context()).map(({ args }) => args[0])).toEqual([
+        "--version",
+        "library",
+        "docs",
+        "--version",
+      ])
+      const reused = f.run("1.2.3")
+      expect(reused.stdout).toContain("reused and verified at 1.2.3")
+      expect(reused.code, reused.stderr).toBe(0)
+      expect((await f.commands()).filter(({ args }) => args[0] === "install")).toHaveLength(1)
+      expect((await f.context()).map(({ args }) => args[0])).toEqual([
+        "--version",
+        "library",
+        "docs",
+        "--version",
+        "--version",
+        "library",
+        "docs",
+      ])
+      expect(await Bun.file(receipt).text()).toBe(original)
+      expect(await readdir(f.root)).toEqual(["1.2.3"])
+    } finally {
+      await f.cleanup()
+    }
+  },
+)
+
+test.skipIf(process.platform !== "linux")(
+  "dev uses only the dev prerelease, without requiring an exporter",
+  async () => {
+    const f = await fixture({ reply: "1.2.3-dev.2026-01-01.gabc" })
+    try {
+      const result = f.run("dev")
+      expect(result.code, result.stderr).toBe(0)
+      const calls = await f.commands()
+      expect(calls[1]?.args[1]).toBe("holyagent@dev")
+      expect(calls[3]?.args[1]).toBe("holyagent@1.2.3-dev.2026-01-01.gabc")
+    } finally {
+      await f.cleanup()
+    }
+  },
+)
+
+test.skipIf(process.platform !== "linux")(
+  "refuses nonexact, ambiguous, wrong-channel and missing-prerequisite requests",
+  async () => {
+    const bad = [
+      { selection: "latest", reply: ["1.2.3"] },
+      { selection: "latest", reply: "1.2.3-dev.1" },
+      { selection: "dev", reply: "1.2.3" },
+      { selection: "dev", reply: "1.2.3-pr.12" },
+      { selection: "next", reply: "1.2.3" },
+      { selection: "^1.2.3", reply: "1.2.3" },
+    ] as const
+    for (const { selection, reply } of bad) {
+      const f = await fixture({ reply })
+      try {
+        expect(f.run(selection).code).not.toBe(0)
+        expect((await f.commands()).filter(({ args }) => args[0] === "install")).toHaveLength(0)
+        expect(f.run(undefined, false).stderr).toContain("npm and Bun must already be available")
+      } finally {
+        await f.cleanup()
+      }
+    }
+  },
+)
+
+test.skipIf(process.platform !== "linux")(
+  "failed install and wrong binary version leave no ready receipt or release",
+  async () => {
+    for (const failure of [{ failedInstall: true }, { wrongAgent: true }]) {
+      const f = await fixture({ reply: "1.2.3", ...failure })
+      try {
+        const result = f.run()
+        expect(result.code).not.toBe(0)
+        expect(result.stdout).not.toContain("installed and verified")
+        expect(result.stderr).not.toContain("private synthetic failure details")
+        expect(await readdir(f.root)).toEqual([])
+      } finally {
+        await f.cleanup()
+      }
+    }
+  },
+)
+
+test.skipIf(process.platform !== "linux")(
+  "reuses available ctx7 only after anonymous public library and docs checks",
+  async () => {
+    const f = await fixture({ reply: "1.2.3", externalContext: true })
+    try {
+      const result = f.run()
+      expect(result.code, result.stderr).toBe(0)
+      const receipt = Bun.file(join(f.root, "1.2.3", "install-receipt.json"))
+      expect((await receipt.json()).context7).toEqual({
+        version: contextVersion,
+        launcher: f.externalContext,
+        origin: "on-path",
+        anonymousDocs: "verified",
+      })
+      expect(
+        (await f.commands()).flatMap(({ args }) => args).some((arg) => arg.startsWith("ctx7@")),
+      ).toBe(false)
+      const calls = await f.context()
+      expect(calls.map(({ args }) => args)).toEqual([
+        ["--version"],
+        ["library", "react", "useState React 19 API", "--json"],
+        ["docs", "/reactjs/react.dev", "React useState initial state", "--json"],
+        ["--version"],
+      ])
+      for (const call of calls) {
+        expect(call.env.CONTEXT7_API_KEY).toBeUndefined()
+        expect(call.env.CONTEXT7_BASE_URL).toBeUndefined()
+        expect(call.env.CTX7_TELEMETRY_DISABLED).toBe("1")
+        expect(call.env.HOME).toStartWith(f.root)
+        expect(call.env.USERPROFILE).toBe(call.env.HOME)
+        expect(call.env.XDG_CONFIG_HOME).toBe(join(call.env.HOME ?? "", ".config"))
+        expect(call.env.XDG_STATE_HOME).toBe(join(call.env.HOME ?? "", ".local", "state"))
+        expect(call.cwd).toStartWith(f.root)
+      }
+      expect(result.stdout).not.toContain("useState")
+      const originalReceipt = await receipt.text()
+      await f.set({ docsFailure: true })
+      const reuse = f.run("1.2.3")
+      expect(reuse.code).not.toBe(0)
+      expect(reuse.stdout).not.toContain("reused and verified")
+      expect(reuse.stderr).toContain("anonymous documentation is blocked")
+      expect(reuse.stderr).not.toContain("private fake upstream response")
+      expect(await receipt.text()).toBe(originalReceipt)
+      expect((await f.commands()).filter(({ args }) => args[0] === "install")).toHaveLength(1)
+      await rm(f.externalContext)
+      expect(f.run("1.2.3").stderr).toContain(
+        "previously verified Context7 launcher is not on PATH",
+      )
+    } finally {
+      await f.cleanup()
+    }
+  },
+)
+
+test.skipIf(process.platform !== "linux")(
+  "fails closed on anonymous errors, unrelated library IDs, or empty snippets",
+  async () => {
+    for (const sample of [
+      { docsFailure: true },
+      { docs: { error: "not anonymous", codeSnippets: [{ codeList: [{ code: "useState(0)" }] }] } },
+      { docs: { codeSnippets: [{ codeList: [{ code: "" }] }] } },
+      { libraries: [{ id: "--base-url=https://example.invalid/" }] },
+    ]) {
+      const f = await fixture({ reply: "1.2.3", ...sample })
+      try {
+        const result = f.run()
+        expect(result.code).not.toBe(0)
+        expect(result.stderr).toContain("anonymous documentation is blocked")
+        expect(result.stderr).not.toContain("private fake upstream response")
+        expect(result.stdout).not.toContain("Receipt:")
+        expect(await readdir(f.root)).toEqual([])
+        const executed = (await f.context()).map(({ args }) => args[0])
+        expect(executed).toEqual(
+          "libraries" in sample ? ["--version", "library"] : ["--version", "library", "docs"],
+        )
+      } finally {
+        await f.cleanup()
+      }
+    }
+  },
+)
+
+test.skipIf(process.platform !== "linux")(
+  "preserves anonymous routing without importing authenticated proxy or TLS settings",
+  async () => {
+    const f = await fixture({
+      reply: "1.2.3",
+      transport: {
+        HTTPS_PROXY: "http://approved.synthetic.invalid:8080/",
+        https_proxy: "http://user:synthetic-not-for-the-child@proxy.synthetic.invalid:8080",
+        HTTP_PROXY: "https://proxy.synthetic.invalid/path?credential=synthetic-not-for-the-child",
+        NO_PROXY: "localhost,.example.invalid,[::1]",
+        NODE_TLS_REJECT_UNAUTHORIZED: "0",
+        NODE_EXTRA_CA_CERTS: "/synthetic-unrelated-config",
+      },
+    })
+    try {
+      const result = f.run()
+      expect(result.code, result.stderr).toBe(0)
+      for (const { env } of [...(await f.commands()), ...(await f.context())]) {
+        expect(env.HTTPS_PROXY).toBe("http://approved.synthetic.invalid:8080")
+        expect(env.https_proxy).toBeUndefined()
+        expect(env.HTTP_PROXY).toBeUndefined()
+        expect(env.NO_PROXY).toBe("localhost,.example.invalid,[::1]")
+        expect(env.NODE_USE_ENV_PROXY).toBe("1")
+        expect(env.NODE_USE_SYSTEM_CA).toBe("1")
+        expect(env.NODE_TLS_REJECT_UNAUTHORIZED).toBeUndefined()
+        expect(env.NODE_EXTRA_CA_CERTS).toBeUndefined()
+      }
+      expect(result.stdout).not.toContain("proxy")
+    } finally {
+      await f.cleanup()
+    }
+  },
+)
+
+test.skipIf(process.platform !== "linux")(
+  "preserves existing directories and rejects an escaping launcher on reuse",
+  async () => {
+    const f = await fixture({ reply: "1.2.3" })
+    try {
+      const prefix = join(f.root, "1.2.3")
+      await mkdir(prefix, { recursive: true })
+      await writeFile(join(prefix, "keep.txt"), "unowned")
+      expect(f.run().stderr).toContain("left unchanged")
+      expect(await Bun.file(join(prefix, "keep.txt")).text()).toBe("unowned")
+      await rm(prefix, { recursive: true })
+      expect(f.run().code).toBe(0)
+      const launcher = join(prefix, "node_modules/.bin/holyagent")
+      await rm(launcher)
+      await symlink("/bin/false", launcher)
+      expect(f.run().stderr).toContain("did not resolve to the exact local package")
+      expect((await f.commands()).filter(({ args }) => args[0] === "install")).toHaveLength(1)
+    } finally {
+      await f.cleanup()
+    }
+  },
+)
