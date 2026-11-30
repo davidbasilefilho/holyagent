@@ -1,0 +1,14 @@
+{
+  "id": "intent-0mx35gb5t-a1ba",
+  "slug": "make-local-setup-follow-the-native-codex",
+  "objective": "Make local setup follow the native Codex, Pi and Claude Code profile and recover from an incompatible transient Pi launcher.",
+  "requirements": [
+    "Use explicit profile selection first, then native CODEX_HOME, then ~/.codex. Only use the former ~/.holyagent/codex destination when explicitly configured or deliberately isolated.",
+    "Reconcile proven legacy Codex delegation drift in the selected profile while preserving current opt-outs, unrelated settings, credentials and sandbox/approval controls. Do not claim an open session changed.",
+    "Preserve an explicit Pi launcher override; prefer a verified persistent install to an incompatible transient Bun launcher with actionable fallback diagnostics.",
+    "Verify the public unattended CLI with synthetic profiles on the work branch and open a PR into dev; do not use user machines, merge, promote stable, alter Cloud, or duplicate the Android SDK work."
+  ],
+  "revision": 1,
+  "state": "Open",
+  "createdAt": "2026-11-30T10:53:04.769Z"
+}
