@@ -213,6 +213,7 @@ test.skipIf(process.platform !== "linux")(
       const agentCli = join(prefix, "node_modules/.bin/holyagent-cli")
       expect(result.stdout).toContain("installed and verified at 1.2.3")
       expect(result.stdout).toContain(`Receipt: ${receipt}`)
+      expect(result.stdout).toContain("Snapshot marker: holyagent-codex-cloud-install/v1")
       expect(result.stdout).toContain(`'${publicCli}' --version`)
       expect(result.stdout).toContain(`'${agentCli}' --version`)
       expect(result.stdout).toContain(
@@ -224,6 +225,7 @@ test.skipIf(process.platform !== "linux")(
       const original = await Bun.file(receipt).text()
       expect(JSON.parse(original)).toEqual({
         schemaVersion: 1,
+        snapshotMarker: "holyagent-codex-cloud-install/v1",
         package: "holyagent",
         selected: "latest",
         version: "1.2.3",

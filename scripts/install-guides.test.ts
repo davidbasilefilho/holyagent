@@ -55,6 +55,8 @@ test("the managed guide prepares a personal snapshot and verifies its receipt be
   expect(personal).toContain("or set an exact approved version")
   expect(personal).toContain("successful installation log")
   expect(personal).toContain("`install-receipt.json`")
+  expect(personal).toContain("`holyagent-codex-cloud-install/v1` marker is inert data")
+  expect(personal).toContain("**Default Cloud** rather than the generic **Default environment**")
   expect(personal).toContain("the required `ctx7` CLI")
   expect(personal).toContain("without login, an account or an API key")
   expect(personal).toContain("leaves setup blocked")

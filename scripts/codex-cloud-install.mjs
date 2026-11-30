@@ -21,6 +21,7 @@ const defaultPrefix = "/workspace/.holyagent-cloud/releases"
 const exactVersion =
   /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-([\da-z-]+(?:\.[\da-z-]+)*))?(?:\+[\da-z-]+(?:\.[\da-z-]+)*)?$/i
 const receiptName = "install-receipt.json"
+const snapshotMarker = "holyagent-codex-cloud-install/v1"
 
 const fail = (detail) => {
   throw new Error(detail)
@@ -174,6 +175,13 @@ const command = (
   // No raw npm output, environment or process error is disclosed, especially on failure.
   if (result.error?.code === "ETIMEDOUT")
     fail(`${label} timed out. No release was selected as ready.`)
+  if (label.startsWith("ctx7 anonymous") && result.status !== 0) {
+    const diagnostic = result.stderr ?? ""
+    if (/\b429\b|rate limit/i.test(diagnostic))
+      fail(`${label} reached the public rate limit. No release was selected as ready.`)
+    if (/\b40[13]\b|unauthori[sz]ed|authentication required/i.test(diagnostic))
+      fail(`${label} was refused by the public service. No release was selected as ready.`)
+  }
   if (result.error || result.status !== 0)
     fail(`${label} failed${result.status === null ? "" : ` (exit ${result.status})`}. ${recovery}`)
   return result.stdout.trim()
@@ -287,6 +295,7 @@ function verifyContext7(prefix, selected, env, cwd, smoke) {
 
 const receiptFor = (selection, version, prefix, context7) => ({
   schemaVersion: 1,
+  snapshotMarker,
   package: "holyagent",
   selected: selection,
   version,
@@ -525,6 +534,7 @@ if (
     console.log(`Selection: ${result.selection}`)
     console.log(`Prefix: ${result.prefix}`)
     console.log(`Receipt: ${result.receipt}`)
+    console.log(`Snapshot marker: ${snapshotMarker}`)
     console.log(`In a new task, run both commands and expect ${result.version}:`)
     for (const path of Object.values(result.launchers)) console.log(`  ${quote(path)} --version`)
     console.log(`Context7 ${result.context7.version} anonymous public library + docs verified.`)
