@@ -5,7 +5,7 @@
   "roleTask": "Worker.implementation",
   "slug": "validate-and-only-after-the-license-gate",
   "objective": "Validate and, only after the license gate is proven, implement consented portable Android SDK preparation on clean Windows x64",
-  "state": "Ready",
+  "state": "Cancelled",
   "scope": [
     "Android bootstrap only; PR #193 browser follow-up is independent."
   ],
@@ -37,5 +37,6 @@
   ],
   "dependencies": [],
   "independentFrom": [],
+  "result": "stopped: Administrative retirement during state reconciliation. The official ZIP/SDK Manager candidate exists in #194. Use assignment-0mx3hsndx-y1so for the remaining real-host consent/resume and assignment-0mx3c92nb-evjr for the separate official Android CLI feasibility gate. No specialist was launched or accepted from this record.\n",
   "createdAt": "2026-11-29T21:25:26.637Z"
 }
