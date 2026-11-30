@@ -16,6 +16,7 @@
     "Decided (maintainer): CI replays recorded pi events for the pinned pi version (fixtures), re-recorded when deps:update moves pi; the pi tests run inside the existing check and windows jobs, so no ruleset change."
   ],
   "revision": 3,
-  "state": "Open",
+  "state": "Closed",
+  "closeReason": "Historical scoped work verified: exact release 0.3.0 tag 6126e2db contains Pi event contract tests and the shared validation jobs. Protected release Publish 42644128984 passed check, native Windows and installers before the stable release.",
   "createdAt": "2026-11-07T16:43:53.791Z"
 }
