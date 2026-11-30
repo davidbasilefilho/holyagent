@@ -284,10 +284,11 @@ const priorMarketplaceProof = Effect.fn("priorCodexMarketplaceProof")(function* 
     content,
   }))
   const legacy = current.filter(({ path }, index) => index < 2 || legacySkillDigests.has(path))
-  const recordedPaths = Object.keys(receipt.files).filter(
-    (path) =>
-      path.startsWith(`${CODEX_STARTUP_MARKETPLACE}/`) ||
-      path.startsWith(`${CODEX_STARTUP_MARKETPLACE}\\`),
+  // Receipts use native join() for every directory, including holyagent/marketplace itself.
+  // Normalize only for counting records, so alternate-spelled extras also cause refusal.
+  // The ownership check below still requires each exact native key and matching file bytes.
+  const recordedPaths = Object.keys(receipt.files).filter((path) =>
+    path.replaceAll("\\", "/").startsWith(`${CODEX_STARTUP_MARKETPLACE}/`),
   )
   const installed = [current, legacy].find(
     (layout) =>

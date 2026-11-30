@@ -214,6 +214,25 @@ test("an exact earlier marketplace layout can be relinked and is no longer owned
     expect(plan.lines.join("\n")).toContain("relink the verified HolyAgent marketplace")
     expect(await Bun.file(p.config).text()).toBe(original)
     expect(await files(old.home)).toEqual(before)
+    const originalReceipt = await Bun.file(receiptAt(old.home)).text()
+    const receipt = JSON.parse(originalReceipt) as { files: Record<string, string> }
+    const canonical = Object.keys(receipt.files).find((path) => path.endsWith("marketplace.json"))!
+    const alternate =
+      process.platform === "win32"
+        ? canonical.replaceAll("\\", "/")
+        : canonical.replaceAll("/", "\\")
+    expect(alternate).not.toBe(canonical)
+    await Bun.write(
+      receiptAt(old.home),
+      JSON.stringify({
+        ...receipt,
+        files: { ...receipt.files, [alternate]: receipt.files[canonical] },
+      }),
+    )
+    await expect(p.apply({ dryRun: true })).rejects.toMatchObject({
+      detail: expect.stringContaining("different marketplace named"),
+    })
+    await Bun.write(receiptAt(old.home), originalReceipt)
     const workflow = join(
       old.market,
       "plugins",

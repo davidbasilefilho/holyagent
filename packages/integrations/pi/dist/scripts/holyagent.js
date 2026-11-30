@@ -24622,7 +24622,7 @@ var init_setup2 = __esm(() => {
       content
     }));
     const legacy = current.filter(({ path }, index) => index < 2 || legacySkillDigests.has(path));
-    const recordedPaths = Object.keys(receipt.files).filter((path) => path.startsWith(`${CODEX_STARTUP_MARKETPLACE}/`) || path.startsWith(`${CODEX_STARTUP_MARKETPLACE}\\`));
+    const recordedPaths = Object.keys(receipt.files).filter((path) => path.replaceAll("\\", "/").startsWith(`${CODEX_STARTUP_MARKETPLACE}/`));
     const installed = [current, legacy].find((layout) => recordedPaths.length === layout.length && layout.every(({ path }) => Object.hasOwn(receipt.files, path)));
     if (installed === undefined)
       return;
