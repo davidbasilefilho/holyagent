@@ -5,7 +5,7 @@
   "roleTask": "Worker.implementation",
   "slug": "scope-skills-by-agent-kind-in-both",
   "objective": "Scope skills by agent kind in both integrations without unnecessary prompt expansion and replace legacy Context7 skill discovery with HolyAgent guidance.",
-  "state": "Ready",
+  "state": "Cancelled",
   "scope": [
     "Research native skill visibility in Claude Code and current Pi/pi-subagents; Pi can filter advertised skills at resource and prompt boundaries, Claude can declare selected skills in agent metadata or embed concise always-needed sections where native scoping is unavailable",
     "Classify root orchestration skills (state-mode, ci-watch, user-busy, evidence-judging, visual-judging), visual platform design skills, operations dev-server guidance, instruction-writing guidance, and Context7 lookup guidance by actual role needs",
@@ -52,5 +52,6 @@
   ],
   "dependencies": [],
   "independentFrom": [],
+  "result": "stopped: Administrative retirement during state reconciliation. The scoped guidance and Context7 policy have newer explicit decisions in intent-0mx36yiac-nmod and candidate #198. Earlier native host claims are not inferred. No specialist was launched or accepted from this record.\n",
   "createdAt": "2026-11-11T12:35:14.193Z"
 }
