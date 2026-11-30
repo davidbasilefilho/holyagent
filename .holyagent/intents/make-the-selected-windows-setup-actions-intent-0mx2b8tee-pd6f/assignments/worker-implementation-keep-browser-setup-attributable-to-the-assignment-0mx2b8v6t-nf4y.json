@@ -5,7 +5,7 @@
   "roleTask": "Worker.implementation",
   "slug": "keep-browser-setup-attributable-to-the",
   "objective": "Keep browser setup attributable to the selected local profile",
-  "state": "Ready",
+  "state": "Cancelled",
   "scope": [
     "Safe local Browse pairing and the explicitly selected official ChatGPT store handoff."
   ],
@@ -27,5 +27,6 @@
   ],
   "dependencies": [],
   "independentFrom": [],
+  "result": "stopped: Administrative retirement during state reconciliation. Selected-profile behavior landed in #193. No test ran on the user PC and no real connection is claimed. No specialist was launched or accepted from this record.\n",
   "createdAt": "2026-11-29T20:47:28.997Z"
 }
