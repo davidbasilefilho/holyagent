@@ -1,0 +1,29 @@
+{
+  "id": "assignment-0mx3j4f0n-exlv",
+  "intentId": "intent-0mx3j4ee5-mx60",
+  "intentRevision": 1,
+  "roleTask": "Worker.implementation",
+  "slug": "correct-readme-and-install-source",
+  "objective": "Correct README and INSTALL source selection and test same-revision links on a separate work branch",
+  "state": "Ready",
+  "scope": [],
+  "constraints": [
+    "Use direct state tracking if native HolyAgent is absent. Preserve the tested #198 SHA, existing install channel defaults and the CI experiment."
+  ],
+  "criteria": [
+    {
+      "text": "Verify stable resolution and version-pinned fallback, local docs, and exact candidate docs/helper paths, without a moving branch link or silent fallback.",
+      "blocking": true,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "README.md",
+    "INSTALL.md",
+    "scripts/install-guides.test.ts"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-11-30T17:15:44.519Z"
+}
