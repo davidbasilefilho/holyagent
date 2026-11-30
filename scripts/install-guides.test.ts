@@ -71,6 +71,17 @@ test("the managed guide separates snapshot proof, source capture, and native use
   expect(retest).toContain("does not provide the HolyAgent catalog")
   expect(retest).toContain("or explicitly select the plugin for this automatic-discovery test")
   expect(retest).toContain("Do not duplicate the previous run")
+  const native = section(cloud, "Native plugins on a personal account")
+  expect(native).toContain("not an account plugin installation")
+  expect(native).toContain("**Plugins → Personal**, when offered")
+  expect(native).toContain("**Sources → Use plugins**")
+  expect(native).toContain("does not establish that the launcher's managed discovery reads")
+  expect(native).toContain("Do not republish the environment to make an item appear")
+  expect(native).toContain("separate workspace-admin feature, not a personal environment setting")
+  expect(native).toContain(
+    "[personal environment editor on the web](#personal-account-prepare-the-existing-environment)",
+  )
+  expect(native).toContain("No snapshot change or new task is needed")
   const verify = section(cloud, "Verify the new managed task")
   const firstCapture = verify.indexOf("**Native origin first.**")
   const delivery = verify.indexOf("**Snapshot delivery.**")
