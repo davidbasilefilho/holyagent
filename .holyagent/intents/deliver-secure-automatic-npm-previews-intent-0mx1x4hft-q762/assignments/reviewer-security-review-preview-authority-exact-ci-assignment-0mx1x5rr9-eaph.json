@@ -5,7 +5,7 @@
   "roleTask": "Reviewer.security",
   "slug": "review-preview-authority-exact-ci",
   "objective": "Review preview authority, exact CI identity, and force-push recovery",
-  "state": "Ready",
+  "state": "Cancelled",
   "scope": [
     "Source review and fixture evidence at exact PR head; no production write"
   ],
@@ -30,5 +30,6 @@
     "assignment-0mx1x5r1r-48pe"
   ],
   "independentFrom": [],
+  "result": "stopped: Administrative retirement during state reconciliation. Replaced by assignment-0mx3hqj74-aqlj, focused on current protected base and candidate trust. No specialist was launched or accepted from this record.\n",
   "createdAt": "2026-11-29T14:13:09.958Z"
 }
