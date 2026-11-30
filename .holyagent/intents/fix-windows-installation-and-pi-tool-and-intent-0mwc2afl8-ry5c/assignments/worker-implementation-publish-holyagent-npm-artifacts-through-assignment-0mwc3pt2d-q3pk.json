@@ -5,7 +5,7 @@
   "roleTask": "Worker.implementation",
   "slug": "publish-holyagent-npm-artifacts-through",
   "objective": "Publish HolyAgent npm artifacts through CI trusted publishing, with deterministic CHKDSK-style development versions and at most one dev release per commit.",
-  "state": "Ready",
+  "state": "Cancelled",
   "scope": [
     "bun pm pack for packing the generated publishable Pi package, npm for actual OIDC trusted publishing; root package remains private",
     "Match CHKDSK examples v0.1.0-dev.2026-11-10.19-14-04.gcdcb19b: timestamp is the committer timestamp in UTC, not the CI clock; reruns and branches for one full commit SHA must not create a second dev release",
@@ -56,5 +56,6 @@
   ],
   "dependencies": [],
   "independentFrom": [],
+  "result": "stopped: Administrative retirement during state reconciliation. Stable 0.3.4 and current dev publication are already observed. Do not reuse this old plan as authorization to publish again. No specialist was launched or accepted from this record.\n",
   "createdAt": "2026-11-11T12:34:41.893Z"
 }
