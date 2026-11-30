@@ -1,0 +1,33 @@
+{
+  "id": "assignment-0mx3hqj74-aqlj",
+  "intentId": "intent-0mx1x4hft-q762",
+  "intentRevision": 1,
+  "roleTask": "Reviewer.security",
+  "slug": "reverify-npm-preview-trust-and-required",
+  "objective": "Reverify npm preview trust and required CI on the exact protected dev integration tuple",
+  "state": "Ready",
+  "scope": [],
+  "constraints": [
+    "No merge, publish, infrastructure activation or protection change. An open clean PR and an earlier passing attempt for another base are insufficient. Reviewer security scope is defensive."
+  ],
+  "criteria": [
+    {
+      "text": "Bind the latest exact eligible protected dev base, in-repo PR head, validation run, attempt and job to the reviewed artifact or trusted deterministic package. Independently verify candidate workflow changes cannot produce accepted evidence and no candidate code runs with publish authority.",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Confirm force-push, stale attempts, fork rejection, tag isolation and the aggregate alias rule against exact current source and checks. Keep protected merge authorization separate.",
+      "blocking": true,
+      "dimension": "regressions"
+    }
+  ],
+  "evidence": [
+    "PR #188 05cf697b281ae7127141921cf5f5da9824dc6629 and Validation 46275090084 attested base 3d6365ab, not protected dev 483f520 at reconciliation."
+  ],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "followUpOf": "assignment-0mx1x5rr9-eaph",
+  "createdAt": "2026-11-30T16:36:57.137Z"
+}
