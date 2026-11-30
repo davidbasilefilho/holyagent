@@ -22,6 +22,8 @@ test("the installation router resolves the environment before questions and has 
   expect(detection).toContain("take the Cloud route immediately")
   expect(detection).toContain("even if a native question tool is available")
   expect(detection).toContain("without asking questions or trying local setup")
+  expect(detection).toContain("Install script in the existing environment")
+  expect(detection).toContain("does not require a ZIP or workspace admin")
   expect(routes).toEqual([
     { path: guides.cloud, questions: "None" },
     { path: guides.pi, questions: "As needed outside Cloud" },
@@ -34,7 +36,7 @@ test("the installation router resolves the environment before questions and has 
   expect(choices).toContain("never bare `holyagent setup`")
 })
 
-test("the managed guide forbids questions and local setup, and uses the exported ZIP as evidence", async () => {
+test("the managed guide prepares a personal snapshot and verifies its receipt before native discovery", async () => {
   const cloud = await read(guides.cloud)
   const exporter = section(
     await read("docs/agent-cli-output.md"),
@@ -42,16 +44,39 @@ test("the managed guide forbids questions and local setup, and uses the exported
   )
   expect(cloud).toContain("Ask **zero questions**, even if native questions are available")
   expect(cloud).toContain("Do not run local Codex, Pi or Claude setup")
-  expect(cloud).not.toMatch(/\bholyagent setup\b|\?/)
-  for (const stage of [
-    "Export",
-    "Workspace availability",
-    "Native selection and loading",
-    "Runtime support",
-  ])
-    expect(cloud).toContain(`**${stage}.**`)
-  expect(cloud).toContain("report native loading as unverified")
-  expect(cloud).toContain("Do not promise a per-task refresh")
+  expect(cloud).not.toMatch(/\bholyagent setup\b|\bpython\b|\?/i)
+  const personal = section(cloud, "Personal account: prepare the existing environment")
+  expect(personal).toContain("no ZIP and no workspace admin")
+  expect(personal).not.toContain("Admin Console")
+  expect(personal).toContain("**Install script**")
+  expect(personal).toContain("**Start skill** as they are")
+  expect(personal).toContain("HOLYAGENT_CLOUD_VERSION=latest node --input-type=module")
+  expect(personal).toContain("`dev` only when deliberately testing")
+  expect(personal).toContain("or set an exact approved version")
+  expect(personal).toContain("successful installation log")
+  expect(personal).toContain("`install-receipt.json`")
+  expect(personal).toContain("the required `ctx7` CLI")
+  expect(personal).toContain("without login, an account or an API key")
+  expect(personal).toContain("leaves setup blocked")
+  expect(personal).toContain("**Save** the confirmed changes")
+  expect(personal).toContain("**Republish**")
+  expect(personal).toContain("**new managed task**")
+  expect(personal).toContain("moving npm tags do not update a published environment automatically")
+  const verify = section(cloud, "Verify the new managed task")
+  expect(verify.indexOf("**Prepared files first.**")).toBeLessThan(
+    verify.indexOf("**Native discovery.**"),
+  )
+  expect(verify).toContain("Match the expected `install-receipt.json` to the saved setup log")
+  expect(verify).toContain("Do not reinstall in the new task")
+  expect(verify).toContain("**Anonymous documentation.**")
+  expect(verify).toContain('docs /reactjs/react.dev "React useState initial state" --json')
+  expect(verify).toContain("do not ask for login or keys")
+  expect(verify).toContain("report native loading as unverified")
+  expect(verify).toContain("**Native use.**")
+  const manual = section(cloud, "Optional manual plugin route")
+  expect(manual).toContain("It is not required for the personal Install script")
+  expect(manual).toContain("Admin Console")
+  expect(cloud.indexOf(personal)).toBeLessThan(cloud.indexOf(manual))
   expect(exporter).toContain("`skills/<name>/SKILL.md` entries in the exported ZIP")
   expect(exporter).not.toMatch(/\b(?:two|three|both) (?:loaded |bundled )?skills\b/)
 })

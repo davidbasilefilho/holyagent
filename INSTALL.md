@@ -6,6 +6,8 @@ Before asking a question or running setup, identify the active harness and execu
 
 If this is managed Codex Cloud, take the Cloud route immediately. Ask **zero questions**, even if a native question tool is available. Do not ask which harness or whether to change configuration. Use only the managed Cloud integration. If the Cloud context is plausible but cannot be established safely, report what you could not verify without asking questions or trying local setup.
 
+For a personal account, lead with the [Install script in the existing environment](docs/install/codex-cloud.md#personal-account-prepare-the-existing-environment). Give the environment owner the steps to test, save, republish and verify a new task. Preserve the existing **Start skill** and other settings. The Install script does not require a ZIP or workspace admin and does not establish native loading. Report CLI preparation and native discovery separately.
+
 ## Choose one route
 
 | Environment or target                       | Guide                                              | Questions               |
