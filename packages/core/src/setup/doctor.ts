@@ -35,7 +35,9 @@ const checkBun = Effect.gen(function* () {
 const checkCtx7 = (env: Env, fix = FIX) =>
   Effect.gen(function* () {
     if (inCloudSession(env))
-      return pass("ctx7", "not installed in a claude.ai cloud session, by design")
+      return hint(
+        "ctx7: skipped in a claude.ai cloud session; anonymous documentation readiness was not verified",
+      )
     const found = yield* lookupCtx7(env)
     switch (found.kind) {
       case "path":
@@ -47,6 +49,8 @@ const checkCtx7 = (env: Env, fix = FIX) =>
           "ctx7",
           `${found.path} (installed with mise, not on PATH; add its directory to PATH)`,
         )
+      case "managed":
+        return pass("ctx7", `${found.path} (HolyAgent tool directory)`)
       case "unverified":
         return fail("ctx7", CTX7_MISE_UNVERIFIED)
       case "missing":
@@ -86,14 +90,13 @@ const checks = (env: Env, file: string, scope: Scope) =>
  * over it for `project` and `local`). A machine without Pi gets one informational line instead, and
  * a cloud session runs no Pi. When Pi is in use, a `~` line follows for each Pi tool settings file
  * that lacks keys setup writes ({@link checkPiToolSettings}), and at scope `user` one line on T3
- * Code's settings when T3 is installed ({@link checkT3Settings}). In a claude.ai cloud session
- * `ctx7` passes, since setup leaves it out there. With `fix`, the setup steps behind a failing
- * check run first, their lines come before the checks, and the checks then run again; Bun, Pi, Node
- * and the Pi packages are never installed, so the Pi lines are read once and name the command that
- * fixes them. When diagnosing standalone shell search, the last lines describe the user-installed
- * `rg` and `fd` ({@link searchToolLines}). Pi resolves its own search tools. A missing standalone
- * command produces a `~` warning and `--fix` installs neither. The report is ok when no check
- * fails.
+ * Code's settings when T3 is installed ({@link checkT3Settings}). In a claude.ai cloud session ctx7
+ * availability is not checked there. With `fix`, the setup steps behind a failing check run first,
+ * their lines come before the checks, and the checks then run again; Bun, Pi, Node and the Pi
+ * packages are never installed, so the Pi lines are read once and name the command that fixes them.
+ * When diagnosing standalone shell search, the last lines describe the user-installed `rg` and `fd`
+ * ({@link searchToolLines}). Pi resolves its own search tools. A missing standalone command
+ * produces a `~` warning and `--fix` installs neither. The report is ok when no check fails.
  */
 export const doctor = Effect.fn("doctor")(function* (
   env: Env,
@@ -133,7 +136,7 @@ export const doctor = Effect.fn("doctor")(function* (
     const ctx7 = yield* ctx7Check
     const fixes =
       options.fix && ctx7.startsWith("FAIL ") && blockers.length === 0
-        ? yield* asStep("ctx7", installCtx7(env, false))
+        ? yield* asStep("ctx7", installCtx7(env, false, true, cwd))
         : []
     const lines = [
       ...blockers.map((line) => `FAIL ${line}`),
@@ -142,7 +145,7 @@ export const doctor = Effect.fn("doctor")(function* (
       ...(fixes.length > 0 ? [yield* ctx7Check] : [ctx7]),
       ...pi,
     ]
-    return { lines, ok: lines.every((line) => !line.startsWith("FAIL ")) } satisfies Report
+    return { lines, ok: lines.every(doctorLineOk) } satisfies Report
   }
   const located = yield* settingsFile(env, scope, cwd).pipe(
     Effect.catchTag("SetupFailure", (error) => Effect.succeed(error)),
@@ -167,7 +170,7 @@ export const doctor = Effect.fn("doctor")(function* (
   const failing = (name: string) => before.some((line) => line.startsWith(`FAIL ${name}:`))
   const fixes =
     options.fix && !cloud
-      ? [...(failing("ctx7") ? yield* asStep("ctx7", installCtx7(env, false)) : [])]
+      ? [...(failing("ctx7") ? yield* asStep("ctx7", installCtx7(env, false, true, cwd)) : [])]
       : []
   const settingsFixes =
     options.fix && failing("settings")
@@ -182,5 +185,7 @@ export const doctor = Effect.fn("doctor")(function* (
     ...pi,
     ...(yield* search),
   ])
-  return { lines, ok: lines.every((line) => !line.startsWith("FAIL ")) } satisfies Report
+  return { lines, ok: lines.every(doctorLineOk) } satisfies Report
 })
+
+const doctorLineOk = (line: string) => !line.startsWith("FAIL ") && !line.startsWith("! ")

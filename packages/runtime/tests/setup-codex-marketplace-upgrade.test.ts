@@ -6,7 +6,12 @@ import { dirname, join } from "node:path"
 import { Effect } from "effect"
 
 import { SetupProgress, type SetupProgressUpdate } from "../../core/src/setup/progress.ts"
-import { CODEX_ASSET_VERSION, CODEX_MARKETPLACE, CODEX_PLUGIN } from "../src/setup/codex/assets.ts"
+import {
+  CODEX_ASSET_VERSION,
+  CODEX_MARKETPLACE,
+  CODEX_PLUGIN,
+  codexMarketplaceFiles,
+} from "../src/setup/codex/assets.ts"
 import {
   type CodexSetupOptions,
   sameCodexMarketplacePath,
@@ -110,7 +115,7 @@ const profile = async (
           mkdirSync(dirname(target), { recursive: true })
           writeFileSync(target, content)
         }
-        append(pluginSection)
+        if (!readFileSync(config, "utf8").includes(pluginSection)) append(pluginSection)
         return { stdout: JSON.stringify({ pluginId: CODEX_PLUGIN, version: CODEX_ASSET_VERSION }) }
       }
       if (line === ["codex", ...pluginList].join(" "))
@@ -147,6 +152,87 @@ const files = async (directory: string) => {
 }
 
 const settledCalls = [...preflight, pluginList]
+
+const earlierVersion = "0.4.0-dev.earlier"
+const earlierSkills = new Set(["holyagent-workflow", "hillclimb-iteration", "instruction-writing"])
+const seedThreeSkillMarketplace = async (home: string) => {
+  const owned: Record<string, string> = {}
+  const earlierCache = join("plugins", "cache", CODEX_MARKETPLACE, "holyagent", earlierVersion)
+  for (const { path, content } of codexMarketplaceFiles(earlierVersion)) {
+    const skill = /^plugins\/holyagent\/skills\/([^/]+)\/SKILL\.md$/.exec(path)?.[1]
+    const plugin = "plugins/holyagent/"
+    const isManifest = path === `${plugin}.codex-plugin/plugin.json`
+    if (path.startsWith(plugin) && !isManifest && !earlierSkills.has(skill ?? "")) continue
+    const prior = skill === undefined ? content : `# Earlier ${skill} fixture\n`
+    const target = join(CODEX_STARTUP_MARKETPLACE, path)
+    await Bun.write(join(home, target), prior)
+    owned[target] = Bun.CryptoHasher.hash("sha256", prior, "hex")
+    if (path.startsWith(plugin))
+      await Bun.write(join(home, earlierCache, path.slice(plugin.length)), prior)
+  }
+  expect(Object.keys(owned)).toHaveLength(5)
+  await Bun.write(receiptAt(home), JSON.stringify({ version: 1, files: owned }))
+  return join(home, earlierCache)
+}
+
+test("a receipt-backed three-skill source can be upgraded without touching its earlier cache", async () => {
+  const fixture = await scratch("holyagent-codex-earlier-source-")
+  try {
+    const root = await realpath(fixture.directory)
+    const p = await profile(root, "current profile")
+    const oldCache = await seedThreeSkillMarketplace(p.home)
+    const priorCache = await files(oldCache)
+    const original =
+      codexStartupConfig() +
+      "\n" +
+      extraSettings +
+      "\n" +
+      marketSection(p.market) +
+      "\n" +
+      pluginSection
+    await Bun.write(p.config, original)
+    expect(await p.apply()).toMatchObject({ ok: true })
+    expect(await Bun.file(p.config).text()).toBe(original)
+    expect(await files(oldCache)).toEqual(priorCache)
+    expect(Object.keys(await files(pluginCache(p.home))).length).toBeGreaterThan(4)
+  } finally {
+    await fixture.remove()
+  }
+})
+
+test("an exact earlier marketplace layout can be relinked and is no longer owned if any skill changes", async () => {
+  const fixture = await scratch("holyagent-codex-earlier-relink-")
+  try {
+    const root = await realpath(fixture.directory)
+    const old = await profile(root, "earlier profile")
+    await seedThreeSkillMarketplace(old.home)
+    const before = await files(old.home)
+    const p = await profile(root, "current profile")
+    const original = codexStartupConfig() + "\n" + extraSettings + "\n" + marketSection(old.market)
+    await Bun.write(p.config, original)
+    const plan = await p.apply({ dryRun: true })
+    expect(plan.lines.join("\n")).toContain("relink the verified HolyAgent marketplace")
+    expect(await Bun.file(p.config).text()).toBe(original)
+    expect(await files(old.home)).toEqual(before)
+    const workflow = join(
+      old.market,
+      "plugins",
+      "holyagent",
+      "skills",
+      "holyagent-workflow",
+      "SKILL.md",
+    )
+    await Bun.write(workflow, "An unverified edit\n")
+    await expect(p.apply({ expectedPlan: plan.fingerprint })).rejects.toMatchObject({
+      detail: expect.stringContaining("different marketplace named"),
+    })
+    expect(await Bun.file(p.config).text()).toBe(original)
+    expect(await Bun.file(workflow).text()).toBe("An unverified edit\n")
+    expect(p.shell.calls).toEqual([])
+  } finally {
+    await fixture.remove()
+  }
+})
 
 test("native Windows literal TOML path aliases resolve to the same local marketplace, not UNC or unrelated paths", () => {
   const normal = "C:\\Fixture User\\Codex Profile\\holyagent\\marketplace"

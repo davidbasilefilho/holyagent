@@ -28,19 +28,20 @@ describe("owned guidance routing", () => {
           expect(files.some((file) => file.path === `${entry.name}/SKILL.md`)).toBe(true)
       }
     }
-    expect(guidanceRouter("root", family, "/package")).toContain(
-      "before any visual-task writer, source edit or visual specialist dispatch",
-    )
+    const root = guidanceRouter("root", family, "/package")
+    expect(root).toContain(`/guidance/${family}/holyagent-workflow/SKILL.md`)
+    expect(root).not.toContain("# HolyAgent workflow")
     expect(guidanceRouter("root", family, "/package")).toContain(
       "Delegate library documentation lookup",
     )
-    for (const role of ["root", "Worker.operations", "Worker.validation"])
+    for (const role of ["root", "Worker.operations", "Worker.validation", "Worker.visual"])
       expect(guidanceRouter(role, family, "/package")).toContain(
-        `/guidance/${family}/performance-iteration/SKILL.md`,
+        `/guidance/${family}/hillclimb-iteration/SKILL.md`,
       )
-    expect(guidanceRouter("Worker.visual", family, "/package")).not.toContain(
-      `/guidance/${family}/performance-iteration/SKILL.md`,
-    )
+    for (const { roleTask } of ROUTES)
+      expect(guidanceRouter(roleTask, family, "/package")).not.toContain(
+        `/guidance/${family}/holyagent-workflow/SKILL.md`,
+      )
   })
 
   test("rejects an unmapped skill and a missing mapped skill", async () => {
@@ -52,4 +53,38 @@ describe("owned guidance routing", () => {
       validateOwnedGuidance(files.filter((file) => file.path !== "ci-watch/SKILL.md")),
     ).toThrow("is missing")
   })
+})
+
+test("only the native GPT-6.2 projection includes Codex runtime settings and hosted root sections", async () => {
+  const native = await Effect.runPromise(
+    skillFiles("gpt-6.2", () => "test source", undefined, { host: "codex" }),
+  )
+  const shared = await Effect.runPromise(skillFiles("gpt-6.2", () => "test source"))
+  expect(native.map(({ path }) => path)).toEqual(shared.map(({ path }) => path))
+  for (const { path, content } of native) {
+    const defaultContent = shared.find((file) => file.path === path)?.content ?? ""
+    if (path !== "holyagent-workflow/SKILL.md") {
+      expect(content).toBe(defaultContent)
+      continue
+    }
+    for (const section of [
+      "`timeout_ms: 1200000` when the tool schema allows it",
+      "## Evidence arbitration",
+      "## Visual work",
+      "## Shared render target",
+      "Your final pass decides visual acceptance",
+    ]) {
+      expect(content).toContain(section)
+      expect(defaultContent).not.toContain(section)
+    }
+    for (const rendered of [content, defaultContent]) {
+      expect(rendered).toContain(
+        "Treat an activity notification as progress, not a finished result.",
+      )
+      expect(rendered).toContain("Stop work whose authorization was withdrawn.")
+      expect(rendered).not.toMatch(/<!--|-->/)
+    }
+    expect(content).not.toContain("<!-- owned-guidance -->")
+    expect(content.match(/^## Evidence and steering$/gm)).toHaveLength(1)
+  }
 })

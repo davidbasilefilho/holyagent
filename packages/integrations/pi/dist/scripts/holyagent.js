@@ -18154,6 +18154,12 @@ var whichInDirectory = (fs, command, directory) => {
     if (api.dirname(dir) === dir)
       return roots;
   }
+}, isOutsideToolCheckouts = (api, paths) => {
+  try {
+    return paths.every((path) => checkoutAncestors(api, comparableToolPath(api, api.dirname(path)), nodeFileSystem).length === 0);
+  } catch {
+    return false;
+  }
 }, toolPathExclusions = (api, cwd, options = {}, fs = nodeFileSystem) => {
   if (!api.isAbsolute(cwd))
     return;
@@ -18201,7 +18207,8 @@ var whichInDirectory = (fs, command, directory) => {
       return false;
     if (strict.which === undefined) {
       try {
-        if (excludedPath(realpathSync2(found)))
+        const physical = realpathSync2(found);
+        if (excludedPath(physical) || strict.excludeIndependentCheckouts && !isOutsideToolCheckouts(api, [found, physical]))
           return false;
       } catch {
         return false;
@@ -18254,7 +18261,11 @@ var init_shell = __esm(() => {
 });
 
 import { posix as posix2, win32 as win322 } from "path";
-var Installed, Inventory, Bins, tool = "npm:ctx7", discoveryOptions, versionNumber, controls, lookupCtx7, CTX7_MISE_UNVERIFIED = "could not verify mise's npm:ctx7 installation; make an existing ctx7 available on PATH or check mise";
+var Installed, Inventory, Bins, tool = "npm:ctx7", discoveryOptions, versionNumber, controls, managedCtx7Prefix = (env, api = process.platform === "win32" ? win322 : posix2) => api.join(firstNonEmpty2(env.HOLYAGENT_HOME) ?? homeDirectory2(env), ".holyagent", "tools", "ctx7"), findManagedCtx7 = (env, platform = process.platform) => gen2(function* () {
+  const api = platform === "win32" ? win322 : posix2;
+  const shell = yield* Shell;
+  return yield* shell.which("ctx7", { directory: api.join(managedCtx7Prefix(env, api), "bin") });
+}), lookupCtx7, CTX7_MISE_UNVERIFIED = "could not verify mise's npm:ctx7 installation; make an existing ctx7 available on PATH or check mise";
 var init_context7 = __esm(() => {
   init_dist();
   init_environment2();
@@ -18289,18 +18300,22 @@ var init_context7 = __esm(() => {
     const inBun = yield* shell.which("ctx7", { includeBunBin: true });
     if (isSome2(inBun))
       return { kind: "bun", path: inBun.value };
-    const mise = yield* shell.which("mise", { strict: { cwd, platform, excludeCheckout: true } });
+    const configured = yield* findManagedCtx7(env, platform);
+    const fallback = (kind) => isSome2(configured) ? { kind: "managed", path: configured.value } : { kind };
+    const mise = yield* shell.which("mise", {
+      strict: { cwd, platform, excludeCheckout: true, excludeIndependentCheckouts: true }
+    });
     if (isNone2(mise))
-      return { kind: isSome2(yield* shell.which("mise")) ? "unverified" : "missing" };
+      return fallback(isSome2(yield* shell.which("mise")) ? "unverified" : "missing");
     const options = { cwd: homeDirectory2(env), env: discoveryOptions };
     const inventory = yield* shell.run(mise.value, ["--no-config", "ls", "--installed", "--json", tool], options);
     const records = decodeUnknownOption2(Inventory)(inventory.stdout, {
       onExcessProperty: "error"
     });
     if (inventory.exitCode !== 0 || isNone2(records))
-      return { kind: "unverified" };
+      return fallback("unverified");
     if (records.value.length === 0)
-      return { kind: inventory.stderr.trim() === "" ? "missing" : "unverified" };
+      return fallback(inventory.stderr.trim() === "" ? "missing" : "unverified");
     const api = platform === "win32" ? win322 : posix2;
     const absolute = (path) => api.isAbsolute(path) && !controls.test(path) && (platform !== "win32" || /^(?:[a-z]:[\\/]|\\\\[^?.])/i.test(path));
     const installed = records.value.filter((record) => record.installed && !record.broken && versionNumber.test(record.version) && absolute(record.install_path));
@@ -18323,7 +18338,7 @@ var init_context7 = __esm(() => {
           return { kind: "mise", path: found.value };
       }
     }
-    return { kind: "unverified" };
+    return fallback("unverified");
   });
 });
 
@@ -20308,6 +20323,233 @@ var init_capabilities2 = __esm(() => {
   });
 });
 
+import { execFile as execFile2 } from "child_process";
+import { lstat as lstat8, mkdir as mkdir8, mkdtemp as mkdtemp4, realpath as realpath7, rm as rm10 } from "fs/promises";
+import { tmpdir as tmpdir3 } from "os";
+import { delimiter as delimiter2, dirname as dirname11, isAbsolute as isAbsolute11, join as join24, posix as posix5, relative as relative5, win32 as win326 } from "path";
+import { promisify as promisify2 } from "util";
+var fail10 = (message) => new SetupFailure({ message }), knownLibrary = "/reactjs/react.dev", docsQuestion = "React useState initial state", props, Library, Libraries, InfoSnippet, Code, CodeSnippet, Docs, Context7ProbeTransport, exec, outputLimit, output = (stream) => tryPromise2(async () => {
+  const reader = stream.getReader();
+  const chunks = [];
+  let bytes = 0;
+  try {
+    for (;; ) {
+      const next = await reader.read();
+      if (next.done)
+        break;
+      bytes += next.value.length;
+      if (bytes > outputLimit)
+        throw new Error("ctx7 output exceeded its bound");
+      chunks.push(next.value);
+    }
+    return Buffer.concat(chunks, bytes).toString("utf8");
+  } finally {
+    reader.releaseLock();
+  }
+}), liveRun2 = ({ executable, args, cwd, env, timeoutMs = 7000 }) => {
+  const windows = process.platform === "win32";
+  const systemRoot = env["SystemRoot"] ?? "";
+  const systemTools = windows && /^[a-z]:[/\\]/i.test(systemRoot);
+  const batch = windows && isBatchFile(executable);
+  const cmd = batch ? cmdExeArguments(executable, args) : undefined;
+  const unavailable = { exitCode: 127, stdout: "", stderr: "" };
+  if (batch && (cmd?.ok !== true || !systemTools))
+    return succeed6(unavailable);
+  return acquireUseRelease2(try_2(() => Bun.spawn({
+    cmd: cmd?.ok === true ? [win326.join(systemRoot, "System32", "cmd.exe"), ...cmd.args] : [executable, ...args],
+    cwd,
+    env,
+    stdin: "ignore",
+    stdout: "pipe",
+    stderr: "pipe",
+    windowsHide: true
+  })), (child) => all2([promise2(() => child.exited), output(child.stdout), output(child.stderr)], {
+    concurrency: "unbounded"
+  }).pipe(timeoutOption2(timeoutMs), map5((result) => {
+    if (isNone2(result))
+      return { ...unavailable, stderr: "ctx7 operation timed out" };
+    const [exitCode, stdout, stderr] = result.value;
+    return { exitCode, stdout, stderr };
+  })), (child) => gen2(function* () {
+    if (child.exitCode !== null)
+      return;
+    if (systemTools && Number.isInteger(child.pid) && child.pid > 1) {
+      yield* tryPromise2(() => exec(win326.join(systemRoot, "System32", "taskkill.exe"), ["/pid", String(child.pid), "/T", "/F"], {
+        cwd,
+        env,
+        timeout: 1000,
+        maxBuffer: 4096,
+        killSignal: "SIGKILL",
+        windowsHide: true
+      })).pipe(ignore2);
+    }
+    if (child.exitCode === null)
+      yield* try_2(() => child.kill("SIGKILL")).pipe(ignore2);
+    yield* promise2(() => child.exited).pipe(timeoutOption2(500));
+  })).pipe(catch_2(() => succeed6(unavailable)));
+}, transportEnvironment = (env) => Object.fromEntries(["HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY", "http_proxy", "https_proxy", "no_proxy"].flatMap((key) => {
+  const value = firstNonEmpty2(env[key]);
+  if (value === undefined)
+    return [];
+  if (/^no_proxy$/i.test(key))
+    return [[key, value]];
+  const proxy = URL.parse(value);
+  return proxy !== null && /^https?:$/.test(proxy.protocol) && proxy.username === "" && proxy.password === "" && proxy.pathname === "/" && proxy.search === "" && proxy.hash === "" ? [
+    [key, value],
+    ["NODE_USE_ENV_PROXY", "1"]
+  ] : [];
+})), absolute = (path) => isAbsolute11(path) && !/\p{Cc}/u.test(path) && (process.platform !== "win32" || /^[a-z]:[/\\]/i.test(path)), system = (env) => firstNonEmpty2(env["SystemRoot"], env["SYSTEMROOT"], env["WINDIR"]), systemExecutables, smokeEnvironment = (env, directory, search) => {
+  const windowsRoot = system(env);
+  return {
+    ...transportEnvironment(env),
+    PATH: search,
+    HOME: directory,
+    USERPROFILE: directory,
+    XDG_CONFIG_HOME: directory,
+    XDG_STATE_HOME: directory,
+    XDG_DATA_HOME: directory,
+    XDG_CACHE_HOME: directory,
+    APPDATA: directory,
+    LOCALAPPDATA: directory,
+    TMP: directory,
+    TEMP: directory,
+    TMPDIR: directory,
+    CI: "1",
+    NODE_USE_SYSTEM_CA: "1",
+    CTX7_TELEMETRY_DISABLED: "1",
+    NO_COLOR: "1",
+    ...windowsRoot === undefined ? {} : { SystemRoot: windowsRoot, WINDIR: windowsRoot, NoDefaultCurrentDirectoryInExePath: "1" }
+  };
+}, inScratch = (work) => acquireUseRelease2(tryPromise2(() => mkdtemp4(join24(tmpdir3(), "holyagent-ctx7-"))).pipe(mapError2(() => fail10("could not isolate the ctx7 operation"))), work, (directory) => tryPromise2(() => rm10(directory, { recursive: true, force: true })).pipe(ignore2)), createManagedPrefix = async (prefix) => {
+  const tools = dirname11(prefix);
+  const state = dirname11(tools);
+  const root = dirname11(state);
+  const pathApi = process.platform === "win32" ? win326 : posix5;
+  const physical = await realpath7(root);
+  if (!isOutsideToolCheckouts(pathApi, [prefix, join24(physical, relative5(root, prefix))]))
+    throw new Error("outside the user-owned installation boundary");
+  for (const directory of [state, tools]) {
+    await mkdir8(directory, { mode: 448 }).catch((error) => {
+      if (!(error instanceof Error && ("code" in error) && error.code === "EEXIST"))
+        throw error;
+    });
+    if (!(await lstat8(directory)).isDirectory())
+      throw new Error("non-directory in tool prefix");
+  }
+  await mkdir8(prefix, { mode: 448 });
+}, installCtx7Anonymously, verifyCtx7Anonymous;
+var init_ctx7_anonymous = __esm(() => {
+  init_dist();
+  init_cmd();
+  init_context7();
+  init_environment2();
+  init_errors8();
+  init_shell();
+  props = Record(String6, Unknown2);
+  Library = StructWithRest(Struct({ id: String6 }), [props]);
+  Libraries = fromJsonString2(ArraySchema(Library));
+  InfoSnippet = StructWithRest(Struct({ content: String6 }), [props]);
+  Code = StructWithRest(Struct({ code: String6 }), [props]);
+  CodeSnippet = StructWithRest(Struct({ codeList: ArraySchema(Code) }), [props]);
+  Docs = fromJsonString2(StructWithRest(Struct({
+    codeSnippets: ArraySchema(CodeSnippet),
+    infoSnippets: ArraySchema(InfoSnippet)
+  }), [props]));
+  Context7ProbeTransport = class Context7ProbeTransport extends Service()("holyagent/Context7ProbeTransport") {
+  };
+  exec = promisify2(execFile2);
+  outputLimit = 512 * 1024;
+  systemExecutables = process.platform === "win32" ? [] : ["/usr/bin", "/bin"];
+  installCtx7Anonymously = fn2("installCtx7Anonymously")(function* (env, bunConfig) {
+    const prefix = managedCtx7Prefix(env);
+    if (!absolute(prefix))
+      return yield* fail10("the ctx7 install prefix is not an absolute path");
+    const transport = yield* serviceOption2(Context7ProbeTransport);
+    const run = isSome2(transport) ? transport.value.run : liveRun2;
+    if (isNone2(transport) && (typeof Bun === "undefined" || !absolute(process.execPath)))
+      return yield* fail10("the current Bun runtime is not available for ctx7 installation");
+    const install = inScratch((directory) => run({
+      executable: process.execPath,
+      args: [
+        "--no-env-file",
+        `--config=${bunConfig}`,
+        "add",
+        "-g",
+        "--ignore-scripts",
+        "--registry",
+        "https://registry.npmjs.org/",
+        "ctx7"
+      ],
+      cwd: directory,
+      env: {
+        ...smokeEnvironment(env, directory, [dirname11(process.execPath), ...systemExecutables].join(delimiter2)),
+        BUN_INSTALL: prefix
+      },
+      timeoutMs: 45000
+    }).pipe(flatMap2(({ exitCode }) => exitCode === 0 ? void_3 : fail5(fail10("public ctx7 installation failed; check registry access without adding credentials")))));
+    if (isSome2(transport))
+      return yield* install;
+    yield* tryPromise2(() => createManagedPrefix(prefix)).pipe(mapError2(() => fail10("could not create a fresh user-owned ctx7 install directory; check the setup destination")));
+    return yield* install.pipe(onError2(() => tryPromise2(() => rm10(prefix, { recursive: true, force: true })).pipe(ignore2)));
+  });
+  verifyCtx7Anonymous = fn2("verifyCtx7Anonymous")(function* (env, executable, cwd) {
+    const shell = yield* Shell;
+    const transport = yield* serviceOption2(Context7ProbeTransport);
+    const run = isSome2(transport) ? transport.value.run : liveRun2;
+    let command = executable;
+    let search = "";
+    if (isNone2(transport)) {
+      if (!absolute(command))
+        return yield* fail10("ctx7 is not at a verified absolute path");
+      const pathApi = process.platform === "win32" ? win326 : posix5;
+      const paths = [
+        command,
+        yield* tryPromise2(() => realpath7(command)).pipe(mapError2(() => fail10("could not verify the ctx7 launcher path")))
+      ];
+      const excluded = toolPathExclusions(pathApi, cwd, {
+        includeCheckout: true,
+        home: homeDirectory2(env)
+      });
+      if (excluded === undefined || !isOutsideToolCheckouts(pathApi, paths) || paths.some((candidate) => excluded.some((root) => {
+        const within = relative5(root, candidate);
+        return within === "" || within !== ".." && !within.startsWith(`..${process.platform === "win32" ? "\\" : "/"}`) && !isAbsolute11(within);
+      })))
+        return yield* fail10("ctx7 resolves inside the checkout; use a trusted installation");
+      const node = yield* shell.which("node", { strict: { cwd, excludeCheckout: true } });
+      if (isNone2(node) || !absolute(node.value))
+        return yield* fail10("a trusted Node.js installation is required for the ctx7 check");
+      const realNode = yield* tryPromise2(() => realpath7(node.value)).pipe(mapError2(() => fail10("could not verify the Node.js launcher path for ctx7")));
+      if (!isOutsideToolCheckouts(pathApi, [node.value, realNode]))
+        return yield* fail10("a trusted Node.js installation is required for the ctx7 check");
+      search = [dirname11(node.value), ...systemExecutables].join(delimiter2);
+      command = paths[0];
+    }
+    return yield* inScratch((directory) => gen2(function* () {
+      const verifiedEnv = smokeEnvironment(env, directory, search);
+      const invoke = (label, args) => run({ executable: command, args, cwd: directory, env: verifiedEnv }).pipe(flatMap2((result) => {
+        if (result.exitCode === 0)
+          return succeed6(result.stdout);
+        const diagnostic = result.stderr;
+        if (diagnostic === "ctx7 operation timed out")
+          return fail5(fail10(`anonymous ctx7 ${label} timed out`));
+        const reason = /\b429\b|rate limit/i.test(diagnostic) ? "the public rate limit was reached" : /\b40[13]\b|unauthori[sz]ed|authentication required/i.test(diagnostic) ? "anonymous access was refused by the public service" : "the launcher or public endpoint did not respond successfully";
+        return fail5(fail10(`anonymous ctx7 ${label} failed: ${reason}`));
+      }));
+      const version = (yield* invoke("version check", ["--version"])).trim();
+      if (!/^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)*$/.test(version))
+        return yield* fail10("ctx7 did not report a recognized CLI version");
+      const libraries = yield* decodeUnknownEffect2(Libraries)(yield* invoke("library lookup", ["library", "react", "useState React 19 API", "--json"])).pipe(mapError2(() => fail10("anonymous ctx7 lookup did not return library JSON")));
+      if (!libraries.some(({ id }) => id === knownLibrary))
+        return yield* fail10("anonymous ctx7 lookup did not resolve the expected public library");
+      const docs = yield* decodeUnknownEffect2(Docs)(yield* invoke("documentation query", ["docs", knownLibrary, docsQuestion, "--json"])).pipe(mapError2(() => fail10("anonymous ctx7 query did not return documentation JSON")));
+      const hasAnswer = (text) => /\buseState\b/.test(text);
+      if (docs["error"] || !(docs.infoSnippets.some(({ content }) => hasAnswer(content)) || docs.codeSnippets.some(({ codeList }) => codeList.some(({ code }) => hasAnswer(code)))))
+        return yield* fail10("anonymous ctx7 query returned no matching documentation");
+      return version;
+    }));
+  });
+});
+
 var SetupProgress, SetupActivity, withSetupPhase = (phase, run) => flatMap2(SetupProgress, (report) => report === undefined ? run : sync2(() => report(phase)).pipe(andThen2(provideService2(run, SetupActivity, (activity) => report({ ...phase, activity }))))), reportSetupActivity = (activity) => flatMap2(SetupActivity, (report) => sync2(() => report?.(activity)));
 var init_progress = __esm(() => {
   init_dist();
@@ -20320,7 +20562,7 @@ var init_progress = __esm(() => {
 });
 
 import { constants as constants6 } from "fs";
-import { posix as posix5, win32 as win326 } from "path";
+import { posix as posix6, win32 as win327 } from "path";
 var STUDIO = "https://developer.android.com/studio", ANDROID_CLI = "https://developer.android.com/tools/agents/android-cli/download", SDK_TOOLS = "https://developer.android.com/tools/sdkmanager", DEVICES = "https://developer.android.com/studio/run/managing-avds", ACCELERATION = "https://developer.android.com/studio/run/emulator-acceleration", XCODE = "https://developer.apple.com/xcode/resources/", RUNTIMES = "https://developer.apple.com/documentation/xcode/downloading-and-installing-additional-xcode-components", RuntimeList, report = (lines, ready) => ({
   ready,
   lines
@@ -20328,7 +20570,7 @@ var STUDIO = "https://developer.android.com/studio", ANDROID_CLI = "https://deve
   const relative = path.relative(comparableToolPath(path, parent), comparableToolPath(path, full));
   return relative !== ".." && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);
 }, request, deviceToolchainSupported = (platform, arch) => platform === "darwin" ? arch === "arm64" || arch === "x64" : (platform === "linux" || platform === "win32") && arch === "x64", androidSdkLocation = (env, platform) => {
-  const path = platform === "win32" ? win326 : posix5;
+  const path = platform === "win32" ? win327 : posix6;
   const home = homeDirectory2(env);
   return firstNonEmpty2(env["ANDROID_HOME"], env["ANDROID_SDK_ROOT"]) ?? (platform === "darwin" ? path.join(home, "Library", "Android", "sdk") : platform === "win32" ? path.join(firstNonEmpty2(env["LOCALAPPDATA"]) ?? path.join(home, "AppData", "Local"), "Android", "Sdk") : path.join(home, "Android", "Sdk"));
 }, deviceToolchains;
@@ -20351,7 +20593,7 @@ var init_device_toolchains = __esm(() => {
     const arch = options.arch ?? process.arch;
     const windows = platform === "win32";
     const mac = platform === "darwin";
-    const path = windows ? win326 : posix5;
+    const path = windows ? win327 : posix6;
     const supported = deviceToolchainSupported(platform, arch);
     const appleSupported = mac && supported;
     if (!supported)
@@ -20639,7 +20881,7 @@ var init_device_toolchains = __esm(() => {
 });
 
 import { createHash as createHash7, randomUUID as randomUUID4 } from "crypto";
-import { basename as basename7, dirname as dirname11, isAbsolute as isAbsolute11, join as join24, relative as relative5, resolve as resolve13 } from "path";
+import { basename as basename7, dirname as dirname12, isAbsolute as isAbsolute12, join as join25, relative as relative6, resolve as resolve13 } from "path";
 var MANAGED_NAMES, staleManagedNames = (listed, wanted, managed = MANAGED_NAMES) => {
   const wantedNames = new Set(wanted.map((source) => parseNpmSource(source)?.name));
   return [
@@ -20650,15 +20892,15 @@ var MANAGED_NAMES, staleManagedNames = (listed, wanted, managed = MANAGED_NAMES)
   ];
 }, realPath = (path) => fileSystem.pipe(flatMap2((fs) => tryPromise2(() => fs.realpath(path))), orElseSucceed2(() => {
   return;
-})), installedLayout = (path) => basename7(path) === "holyagent" && basename7(dirname11(path)) === "node_modules", installedPackage, piLocalSourcePath = (env, file, source) => {
-  if (isAbsolute11(source))
+})), installedLayout = (path) => basename7(path) === "holyagent" && basename7(dirname12(path)) === "node_modules", installedPackage, piLocalSourcePath = (env, file, source) => {
+  if (isAbsolute12(source))
     return resolve13(source);
   if (/^(?:[a-z][a-z0-9+.-]*:|[^/\\]+@[^/\\]+:)/i.test(source))
     return;
   if (source === "~" || /^~[/\\]/.test(source))
     return resolve13(homeDirectory2(env), source.slice(2));
-  return resolve13(dirname11(file), source);
-}, sourcePackageRoot = (path) => basename7(path) === "holyagent.js" && basename7(dirname11(path)) === "extensions" ? dirname11(dirname11(path)) : path, localHolyagentPackageAt = (path) => readJsonObject(join24(sourcePackageRoot(path), "package.json")).pipe(map5((manifest) => manifest.name === "holyagent"), orElseSucceed2(() => false)), matchesRegistration = (target, source, physical) => target.physical === undefined ? source === target.source : physical !== undefined && relative5(target.physical, physical) === "", exactHolyagentPin, registration, channelReport, entrySource = (entry) => isJsonObject2(entry) ? entry.source : entry, PiRegistrationReview, registrationEntry = (settings, source) => {
+  return resolve13(dirname12(file), source);
+}, sourcePackageRoot = (path) => basename7(path) === "holyagent.js" && basename7(dirname12(path)) === "extensions" ? dirname12(dirname12(path)) : path, localHolyagentPackageAt = (path) => readJsonObject(join25(sourcePackageRoot(path), "package.json")).pipe(map5((manifest) => manifest.name === "holyagent"), orElseSucceed2(() => false)), matchesRegistration = (target, source, physical) => target.physical === undefined ? source === target.source : physical !== undefined && relative6(target.physical, physical) === "", exactHolyagentPin, registration, channelReport, entrySource = (entry) => isJsonObject2(entry) ? entry.source : entry, PiRegistrationReview, registrationEntry = (settings, source) => {
   if (!Array.isArray(settings.packages))
     return;
   const matching = settings.packages.filter((entry) => entrySource(entry) === source);
@@ -20695,14 +20937,14 @@ var init_pi_install = __esm(() => {
     const invalid = new SetupFailure({
       message: `${JSON.stringify(path)} is not an installed HolyAgent ${package_default.version} package; install the CLI globally and run it again`
     });
-    if (!isAbsolute11(path) || !installedLayout(path))
+    if (!isAbsolute12(path) || !installedLayout(path))
       return yield* invalid;
     const root = resolve13(path);
     const physical = yield* realPath(root);
     if (physical === undefined || !installedLayout(physical))
       return yield* invalid;
-    const manifest = yield* readJsonObject(join24(root, "package.json"));
-    if (manifest.name !== "holyagent" || manifest.version !== package_default.version && !(typeof manifest.version === "string" && manifest.version.startsWith(`${package_default.version}-dev.`)) || manifest.private === true || !isJsonObject2(manifest.pi) || !Array.isArray(manifest.pi.extensions) || !manifest.pi.extensions.includes("./extensions") || !(yield* fileExists2(join24(root, "extensions", "holyagent.js"))))
+    const manifest = yield* readJsonObject(join25(root, "package.json"));
+    if (manifest.name !== "holyagent" || manifest.version !== package_default.version && !(typeof manifest.version === "string" && manifest.version.startsWith(`${package_default.version}-dev.`)) || manifest.private === true || !isJsonObject2(manifest.pi) || !Array.isArray(manifest.pi.extensions) || !manifest.pi.extensions.includes("./extensions") || !(yield* fileExists2(join25(root, "extensions", "holyagent.js"))))
       return yield* invalid;
     return { root, physical, version: String(manifest.version) };
   });
@@ -20741,7 +20983,7 @@ var init_pi_install = __esm(() => {
     return listedIn === undefined ? { target, running } : { listedIn, running };
   });
   channelReport = fn2("piReleaseChannelReport")(function* (file, source, setupVersion) {
-    const installed = yield* readJsonObject(join24(dirname11(file), "npm", "node_modules", "holyagent", "package.json")).pipe(option2);
+    const installed = yield* readJsonObject(join25(dirname12(file), "npm", "node_modules", "holyagent", "package.json")).pipe(option2);
     const manifest = getOrUndefined(installed);
     const version = manifest?.name === "holyagent" && typeof manifest.version === "string" && exactHolyagentPin.test(`npm:holyagent@${manifest.version}`) ? manifest.version : undefined;
     return [
@@ -21025,7 +21267,7 @@ var init_pi_install = __esm(() => {
   });
 });
 
-import { join as join25 } from "path";
+import { join as join26 } from "path";
 var T3_STORAGE_CLEANUP, T3_WRITING_INSTRUCTIONS, T3_BRANCH_INSTRUCTIONS, label2 = "t3 settings", needsNotice = (entry) => entry.status === "kept" && !(entry.path === "branchNamingMode" && (entry.value === "semantic" || entry.value === "static")), ModelChoice, validModelChoice = (value) => {
   if (value === null)
     return true;
@@ -21055,7 +21297,7 @@ var T3_STORAGE_CLEANUP, T3_WRITING_INSTRUCTIONS, T3_BRANCH_INSTRUCTIONS, label2 
     ...(yield* isDirectory2(home)) ? [] : [`t3: open T3 Code once to initialize ${home}, then run holyagent setup pi`],
     ...piUsed ? [] : ["pi: install the Pi backend from https://pi.dev and put pi on PATH"]
   ];
-}), t3Home = (env) => firstNonEmpty2(env["T3CODE_HOME"]) ?? join25(homeDirectory2(env), ".t3"), t3SettingsFile = (env) => join25(t3Home(env), "userdata", "settings.json"), refusedDeviceSettings = (settings) => {
+}), t3Home = (env) => firstNonEmpty2(env["T3CODE_HOME"]) ?? join26(homeDirectory2(env), ".t3"), t3SettingsFile = (env) => join26(t3Home(env), "userdata", "settings.json"), refusedDeviceSettings = (settings) => {
   for (const key of ["enableDeviceSupport", "enableAgentDeviceAccess"]) {
     if (settings[key] !== undefined && settings[key] !== true)
       return `T3 Code's ${key} setting is not enabled; kept it unchanged`;
@@ -21296,7 +21538,7 @@ var init_t3_settings = __esm(() => {
   deviceHost = fn2("t3DeviceHost")(function* (env, platform) {
     if (platform === "darwin") {
       const developer = firstNonEmpty2(env["DEVELOPER_DIR"]) ?? "/Applications/Xcode.app/Contents/Developer";
-      const simulator = join25(developer, "Platforms", "iPhoneSimulator.platform");
+      const simulator = join26(developer, "Platforms", "iPhoneSimulator.platform");
       if (yield* isDirectory2(simulator))
         return `Xcode (${developer})`;
     }
@@ -21477,6 +21719,7 @@ var init_steps = __esm(() => {
   init_browser_use();
   init_capabilities2();
   init_context7();
+  init_ctx7_anonymous();
   init_device_toolchains();
   init_environment2();
   init_form();
@@ -21490,23 +21733,45 @@ var init_steps = __esm(() => {
   init_settings4();
   init_shell();
   init_t3_settings();
-  installCtx7 = fn2("installCtx7")(function* (env, dryRun) {
-    const installed = yield* lookupCtx7(env);
+  installCtx7 = fn2("installCtx7")(function* (env, dryRun, anonymous = false, cwd = process.cwd()) {
+    const installed = yield* lookupCtx7(env, cwd);
+    const checked = (path) => anonymous && !dryRun ? verifyCtx7Anonymous(env, path, cwd).pipe(map5((version) => [
+      present(`ctx7 ${version}: anonymous public documentation verified`)
+    ])) : succeed6([]);
     if (installed.kind === "mise")
       return [
-        present(`ctx7: already installed with mise at ${installed.path} (not on PATH; add its directory to PATH)`)
+        present(`ctx7: already installed with mise at ${installed.path} (not on PATH; add its directory to PATH)`),
+        ...yield* checked(installed.path)
       ];
     if (installed.kind === "unverified")
       return [`! ctx7: ${CTX7_MISE_UNVERIFIED}`];
+    if (installed.kind === "managed")
+      return [
+        present(`ctx7: already installed in HolyAgent's tool directory at ${installed.path}`),
+        ...yield* checked(installed.path)
+      ];
     if (installed.kind === "path" || installed.kind === "bun")
-      return [present("ctx7: already installed")];
+      return [present("ctx7: already installed"), ...yield* checked(installed.path)];
     if (dryRun)
-      return [added("ctx7: would install with bun add -g ctx7")];
+      return [
+        added(anonymous ? "ctx7: would install in HolyAgent's tool directory and check anonymous documentation" : "ctx7: would install with bun add -g ctx7")
+      ];
     const shell = yield* Shell;
     yield* reportSetupActivity("Installing ctx7");
-    const result = yield* shell.run("bun", ["--no-env-file", `--config=${EMPTY_BUNFIG}`, "add", "-g", "ctx7"], { cwd: neutralDirectory(env) });
-    if (result.exitCode !== 0)
-      return [failed2("bun add -g ctx7", result)];
+    if (anonymous) {
+      yield* installCtx7Anonymously(env, EMPTY_BUNFIG);
+      const launcher = yield* findManagedCtx7(env);
+      if (isNone2(launcher))
+        return ["! ctx7: installed but the launcher could not be verified"];
+      return [
+        added(`ctx7: installed in HolyAgent's tool directory at ${launcher.value}`),
+        ...yield* checked(launcher.value)
+      ];
+    } else {
+      const result = yield* shell.run("bun", ["--no-env-file", `--config=${EMPTY_BUNFIG}`, "add", "-g", "ctx7"], { cwd: neutralDirectory(env) });
+      if (result.exitCode !== 0)
+        return [failed2("bun add -g ctx7", result)];
+    }
     const lines = [added("ctx7: installed with bun add -g ctx7")];
     const onPath = yield* shell.which("ctx7");
     const anywhere = yield* shell.which("ctx7", { includeBunBin: true });
@@ -21587,7 +21852,17 @@ var init_steps = __esm(() => {
     const phase = (label, run, runIf = () => true) => ({ label, run, runIf });
     const report = (lines) => ({ lines });
     const plan = [
-      ...options.skipCtx7 ? [report(() => [skipped("ctx7: skipped by flag")])] : cloud ? [report(() => [skipped(`ctx7: ${CLOUD_SKIP}`)])] : [phase("Context7", asStep("ctx7", installCtx7(env, options.dryRun)))],
+      ...options.skipCtx7 ? [
+        report(() => [
+          skipped(options.verifyAnonymousCtx7 ? "ctx7: skipped by flag; anonymous documentation readiness was not verified" : "ctx7: skipped by flag")
+        ])
+      ] : cloud ? [
+        report(() => [
+          skipped(`ctx7: ${CLOUD_SKIP}${options.verifyAnonymousCtx7 ? "; anonymous documentation readiness was not verified" : ""}`)
+        ])
+      ] : [
+        phase("Context7", asStep("ctx7", installCtx7(env, options.dryRun, options.verifyAnonymousCtx7, options.cwd)))
+      ],
       ...piUsed ? [
         report(() => [hint(`form: ${describeForm(form)}`)]),
         phase("Capability settings", asStep("capabilities", applyCapabilityChoices(env, {
@@ -21686,7 +21961,7 @@ var init_steps = __esm(() => {
 
 var FIX = "run /holyagent:setup, or `holyagent doctor --fix`", checkBun, checkCtx7 = (env, fix = FIX) => gen2(function* () {
   if (inCloudSession(env))
-    return pass("ctx7", "not installed in a claude.ai cloud session, by design");
+    return hint("ctx7: skipped in a claude.ai cloud session; anonymous documentation readiness was not verified");
   const found = yield* lookupCtx7(env);
   switch (found.kind) {
     case "path":
@@ -21695,12 +21970,14 @@ var FIX = "run /holyagent:setup, or `holyagent doctor --fix`", checkBun, checkCt
       return pass("ctx7", `${found.path} (not on PATH; add its directory to PATH)`);
     case "mise":
       return pass("ctx7", `${found.path} (installed with mise, not on PATH; add its directory to PATH)`);
+    case "managed":
+      return pass("ctx7", `${found.path} (HolyAgent tool directory)`);
     case "unverified":
       return fail9("ctx7", CTX7_MISE_UNVERIFIED);
     case "missing":
       return fail9("ctx7", `not found on PATH, in Bun's bin directory, or installed by mise; ${fix}`);
   }
-}), fixFor2 = (scope) => scope === "user" ? FIX : `run /holyagent:setup --scope ${scope}, or \`holyagent doctor --fix --scope ${scope}\``, checkSettings = (file, scope) => missingSettingKeys(file).pipe(map5((missing) => missing.length === 0 ? pass("settings", file) : fail9("settings", `${file} lacks ${missing.join(", ")}; ${fixFor2(scope)}`)), catchTag2("SetupFailure", (error) => succeed6(fail9("settings", error.message)))), checks = (env, file, scope) => all2([checkBun, checkCtx7(env), checkSettings(file, scope)]), doctor;
+}), fixFor2 = (scope) => scope === "user" ? FIX : `run /holyagent:setup --scope ${scope}, or \`holyagent doctor --fix --scope ${scope}\``, checkSettings = (file, scope) => missingSettingKeys(file).pipe(map5((missing) => missing.length === 0 ? pass("settings", file) : fail9("settings", `${file} lacks ${missing.join(", ")}; ${fixFor2(scope)}`)), catchTag2("SetupFailure", (error) => succeed6(fail9("settings", error.message)))), checks = (env, file, scope) => all2([checkBun, checkCtx7(env), checkSettings(file, scope)]), doctor, doctorLineOk = (line) => !line.startsWith("FAIL ") && !line.startsWith("! ");
 var init_doctor = __esm(() => {
   init_dist();
   init_identity();
@@ -21737,7 +22014,7 @@ var init_doctor = __esm(() => {
       const blockers = yield* checkT3Prerequisites(env, piUsed);
       const ctx7Check = checkCtx7(env, "run holyagent doctor --fix");
       const ctx7 = yield* ctx7Check;
-      const fixes = options.fix && ctx7.startsWith("FAIL ") && blockers.length === 0 ? yield* asStep("ctx7", installCtx7(env, false)) : [];
+      const fixes = options.fix && ctx7.startsWith("FAIL ") && blockers.length === 0 ? yield* asStep("ctx7", installCtx7(env, false, true, cwd)) : [];
       const lines = [
         ...blockers.map((line) => `FAIL ${line}`),
         yield* checkBun,
@@ -21745,7 +22022,7 @@ var init_doctor = __esm(() => {
         ...fixes.length > 0 ? [yield* ctx7Check] : [ctx7],
         ...pi
       ];
-      return { lines, ok: lines.every((line) => !line.startsWith("FAIL ")) };
+      return { lines, ok: lines.every(doctorLineOk) };
     }
     const located = yield* settingsFile(env, scope, cwd).pipe(catchTag2("SetupFailure", (error) => succeed6(error)));
     if (located instanceof SetupFailure) {
@@ -21763,7 +22040,7 @@ var init_doctor = __esm(() => {
     const noted = (lines) => notice === undefined ? lines : [hint(`${scope} settings: ${notice}`), ...lines];
     const before = yield* checks(env, file, scope);
     const failing = (name) => before.some((line) => line.startsWith(`FAIL ${name}:`));
-    const fixes = options.fix && !cloud ? [...failing("ctx7") ? yield* asStep("ctx7", installCtx7(env, false)) : []] : [];
+    const fixes = options.fix && !cloud ? [...failing("ctx7") ? yield* asStep("ctx7", installCtx7(env, false, true, cwd)) : []] : [];
     const settingsFixes = options.fix && failing("settings") ? yield* asStep(`${scope} settings`, mergeUserSettings({ env, file, subagentCacheTtl: "1h", dryRun: false })) : [];
     const ran = [...fixes, ...settingsFixes];
     const lines = noted([
@@ -21771,7 +22048,7 @@ var init_doctor = __esm(() => {
       ...pi,
       ...yield* search
     ]);
-    return { lines, ok: lines.every((line) => !line.startsWith("FAIL ")) };
+    return { lines, ok: lines.every(doctorLineOk) };
   });
 });
 
@@ -21829,6 +22106,7 @@ var init_setup = __esm(() => {
       piProviders: optionalKey2(Struct({ providers: ArraySchema(PiProvider) })),
       dryRun: Boolean3,
       skipCtx7: Boolean3,
+      verifyAnonymousCtx7: optionalKey2(Boolean3),
       searchPreparation: optionalKey2(Boolean3),
       scope: optionalKey2(Literals(SCOPES)),
       undo: optionalKey2(Boolean3),
@@ -22026,7 +22304,7 @@ var init_overview = __esm(() => {
   };
 });
 
-import { join as join26 } from "path";
+import { join as join27 } from "path";
 var LEGACY_FOLDERS, strict3, collapse = (message) => message.replace(/\s+/g, " ").trim(), strings, optionalStrings, HolyclaudeIntent, HolyclaudeAssignment, CodexIntentState, codexIntentFields, HolycodexIntent, _compatibility, legacyIntentFields, HolycodexIntentV0, CodexInvocation, HolycodexAssignment, parseText = (format, text) => try_2({
   try: () => format === "json" ? JSON.parse(text) : decode3(text, { strict: true }),
   catch: (cause) => `not valid ${format === "json" ? "JSON" : "TOON"}: ${String(cause)}`
@@ -22040,7 +22318,7 @@ var LEGACY_FOLDERS, strict3, collapse = (message) => message.replace(/\s+/g, " "
     folders.set(folder, [...folders.get(folder) ?? [], path.slice(slash + 1)]);
   }
   return folders;
-}, convertibleFolders = (source, files) => byFolder(source === "holyclaude" ? files.filter((path) => path.startsWith("intents/")).map((path) => path.slice(8)) : files.filter((path) => !path.startsWith("."))), legacyFoldersWithState = (root) => filter3(["holyclaude", "holycodex"], (source) => listFiles(join26(root, LEGACY_FOLDERS[source])).pipe(map5((files) => convertibleFolders(source, files).size > 0))).pipe(map5((sources) => sources.map((source) => LEGACY_FOLDERS[source]))), isoOf = (millis) => {
+}, convertibleFolders = (source, files) => byFolder(source === "holyclaude" ? files.filter((path) => path.startsWith("intents/")).map((path) => path.slice(8)) : files.filter((path) => !path.startsWith("."))), legacyFoldersWithState = (root) => filter3(["holyclaude", "holycodex"], (source) => listFiles(join27(root, LEGACY_FOLDERS[source])).pipe(map5((files) => convertibleFolders(source, files).size > 0))).pipe(map5((sources) => sources.map((source) => LEGACY_FOLDERS[source]))), isoOf = (millis) => {
   const date = new Date(millis);
   return Number.isNaN(date.getTime()) ? undefined : date.toISOString();
 }, EPOCH, idTime = (id) => {
@@ -22145,13 +22423,13 @@ var LEGACY_FOLDERS, strict3, collapse = (message) => message.replace(/\s+/g, " "
   return { value: assignment };
 }, gatherHolyclaude = (root, directory) => gen2(function* () {
   const folderName = LEGACY_FOLDERS.holyclaude;
-  const legacy = join26(root, folderName);
+  const legacy = join27(root, folderName);
   const intents = convertibleFolders("holyclaude", yield* listFiles(legacy));
   if (intents.size === 0)
     return;
   const state = collector("holyclaude");
   for (const [folder, inside] of intents) {
-    const base = join26(legacy, "intents", folder);
+    const base = join27(legacy, "intents", folder);
     const shown = (relative) => `${folderName}/intents/${folder}/${relative}`;
     if (!inside.includes("intent.json")) {
       unconvertible(state, shown("").slice(0, -1), "the folder has no intent.json");
@@ -22159,7 +22437,7 @@ var LEGACY_FOLDERS, strict3, collapse = (message) => message.replace(/\s+/g, " "
     }
     const assignmentFiles = inside.filter((path) => /^assignments\/[^/]+\.json$/.test(path));
     const notes = inside.filter((path) => path !== "intent.json" && !assignmentFiles.includes(path) && !path.endsWith(".tmp"));
-    const read = yield* readLegacy(() => HolyclaudeIntent, "json", join26(base, "intent.json"));
+    const read = yield* readLegacy(() => HolyclaudeIntent, "json", join27(base, "intent.json"));
     const intent = yield* intentRecord(directory, shown("intent.json"), "problem" in read ? read : holyclaudeIntent(read.value));
     if ("problem" in intent) {
       unconvertible(state, shown("intent.json"), intent.problem);
@@ -22170,10 +22448,10 @@ var LEGACY_FOLDERS, strict3, collapse = (message) => message.replace(/\s+/g, " "
     state.records.push(intent.value.record);
     const target = intentFolder(directory, intent.value.intent);
     for (const path of notes)
-      state.notes.push({ from: join26(base, path), to: join26(target, path) });
+      state.notes.push({ from: join27(base, path), to: join27(target, path) });
     const decoded = [];
     for (const path of assignmentFiles) {
-      const assignment = yield* readLegacy(() => HolyclaudeAssignment, "json", join26(base, path));
+      const assignment = yield* readLegacy(() => HolyclaudeAssignment, "json", join27(base, path));
       if ("problem" in assignment)
         unconvertible(state, shown(path), assignment.problem);
       else if (assignment.value.intent_id !== intent.value.intent.id)
@@ -22263,13 +22541,13 @@ var LEGACY_FOLDERS, strict3, collapse = (message) => message.replace(/\s+/g, " "
   return { value: assignment };
 }, TRANSACTION_FILE = ".holycodex-transaction.toon", gatherHolycodex = (root, directory) => gen2(function* () {
   const folderName = LEGACY_FOLDERS.holycodex;
-  const legacy = join26(root, folderName);
+  const legacy = join27(root, folderName);
   const folders = convertibleFolders("holycodex", yield* listFiles(legacy));
   if (folders.size === 0)
     return;
   const state = collector("holycodex");
   for (const [folder, inside] of folders) {
-    const base = join26(legacy, folder);
+    const base = join27(legacy, folder);
     const shown = (relative) => `${folderName}/${folder}/${relative}`;
     if (!inside.includes("intent.toon")) {
       unconvertible(state, `${folderName}/${folder}`, "the folder has no intent.toon");
@@ -22283,7 +22561,7 @@ var LEGACY_FOLDERS, strict3, collapse = (message) => message.replace(/\s+/g, " "
       });
     const assignmentFiles = inside.filter((path) => /^assignments\/[^/]+\.toon$/.test(path));
     const notes = inside.filter((path) => path !== "intent.toon" && path !== TRANSACTION_FILE && !assignmentFiles.includes(path) && !path.endsWith(".tmp"));
-    const read = yield* readLegacy((raw) => typeof raw === "object" && raw !== null && ("schema_version" in raw) && raw.schema_version === "holycodex-intent-0" ? HolycodexIntentV0 : HolycodexIntent, "toon", join26(base, "intent.toon"));
+    const read = yield* readLegacy((raw) => typeof raw === "object" && raw !== null && ("schema_version" in raw) && raw.schema_version === "holycodex-intent-0" ? HolycodexIntentV0 : HolycodexIntent, "toon", join27(base, "intent.toon"));
     const intent = yield* intentRecord(directory, shown("intent.toon"), "problem" in read ? read : holycodexIntent(read.value));
     if ("problem" in intent) {
       unconvertible(state, shown("intent.toon"), intent.problem);
@@ -22294,10 +22572,10 @@ var LEGACY_FOLDERS, strict3, collapse = (message) => message.replace(/\s+/g, " "
     state.records.push(intent.value.record);
     const target = intentFolder(directory, intent.value.intent);
     for (const path of notes)
-      state.notes.push({ from: join26(base, path), to: join26(target, path) });
+      state.notes.push({ from: join27(base, path), to: join27(target, path) });
     const decoded = [];
     for (const path of assignmentFiles) {
-      const assignment = yield* readLegacy(() => HolycodexAssignment, "toon", join26(base, path));
+      const assignment = yield* readLegacy(() => HolycodexAssignment, "toon", join27(base, path));
       if ("problem" in assignment)
         unconvertible(state, shown(path), assignment.problem);
       else if (mapId("intent", assignment.value.intent_id) !== intent.value.intent.id)
@@ -22497,9 +22775,9 @@ var init_legacy = __esm(() => {
   };
 });
 
-import { copyFile as copyFile2, lstat as lstat8, mkdir as mkdir8, readdir as readdir4 } from "fs/promises";
-import { dirname as dirname12, join as join27, relative as relative6 } from "path";
-var NothingToMigrate, MigrationRefused, MigrationUnverified, exists = (path) => io(path, () => lstat8(path)).pipe(as2(true), catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6(false))), countsOf = (gathered) => ({
+import { copyFile as copyFile2, lstat as lstat9, mkdir as mkdir9, readdir as readdir4 } from "fs/promises";
+import { dirname as dirname13, join as join28, relative as relative7 } from "path";
+var NothingToMigrate, MigrationRefused, MigrationUnverified, exists = (path) => io(path, () => lstat9(path)).pipe(as2(true), catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6(false))), countsOf = (gathered) => ({
   intents: gathered.records.filter((record) => record.kind === "intent").length,
   assignments: gathered.records.filter((record) => record.kind === "assignment").length,
   notes: gathered.notes.length
@@ -22511,7 +22789,7 @@ var NothingToMigrate, MigrationRefused, MigrationUnverified, exists = (path) => 
   ]);
   const seen = new Map;
   const problems = [];
-  const shown = (path) => relative6(root, path);
+  const shown = (path) => relative7(root, path);
   for (const record of found.flatMap((gathered) => gathered.records)) {
     const first = seen.get(record.id);
     seen.set(record.id, record.from);
@@ -22535,7 +22813,7 @@ var NothingToMigrate, MigrationRefused, MigrationUnverified, exists = (path) => 
       yield* commitFile(record.file.path, record.file.content);
   const notes = found.flatMap((gathered) => gathered.notes);
   for (const note of notes) {
-    yield* io(note.to, () => mkdir8(dirname12(note.to), { recursive: true }));
+    yield* io(note.to, () => mkdir9(dirname13(note.to), { recursive: true }));
     yield* io(note.to, () => copyFile2(note.from, note.to));
   }
   return { records, copied: notes.map((note) => note.to) };
@@ -22561,7 +22839,7 @@ var NothingToMigrate, MigrationRefused, MigrationUnverified, exists = (path) => 
   const names = yield* io(root, () => readdir4(root, { withFileTypes: true }).then((entries) => entries.filter((entry) => entry.isFile()).map((entry) => entry.name)));
   const hits = [];
   for (const name of names.toSorted()) {
-    const text = yield* readText(join27(root, name));
+    const text = yield* readText(join28(root, name));
     if (text !== undefined && folders.some((folder) => text.includes(folder)))
       hits.push(name);
   }
@@ -22632,7 +22910,7 @@ var init_migrate = __esm(() => {
   schema = Struct({ dryRun: optionalKey2(Boolean3) });
 });
 
-import { join as join28 } from "path";
+import { join as join29 } from "path";
 var setting = (raw) => raw?.trim() || undefined, WorkflowSettings, disables = (path) => readText(path).pipe(flatMap2((text) => text === undefined ? succeed6(false) : decodeUnknownEffect2(fromJsonString2(WorkflowSettings))(text).pipe(map5((value) => value.disableWorkflows === true || value.enableWorkflows === false))), orElseSucceed2(() => false)), screenForm = (env) => {
   const ci = setting(env.CI)?.toLowerCase();
   const inCi = ci !== undefined && !["0", "false", "no", "off"].includes(ci);
@@ -22651,11 +22929,11 @@ var setting = (raw) => raw?.trim() || undefined, WorkflowSettings, disables = (p
     return options.workflowsAvailable;
   if (host === "pi" || env.CLAUDE_CODE_DISABLE_WORKFLOWS === "1")
     return false;
-  const claudeDir = firstNonEmpty(env.CLAUDE_CONFIG_DIR) ?? join28(homeDirectory(env), ".claude");
+  const claudeDir = firstNonEmpty(env.CLAUDE_CONFIG_DIR) ?? join29(homeDirectory(env), ".claude");
   return !(yield* forEach2([
-    join28(claudeDir, "settings.json"),
-    join28(root, ".claude", "settings.json"),
-    join28(root, ".claude", "settings.local.json")
+    join29(claudeDir, "settings.json"),
+    join29(root, ".claude", "settings.json"),
+    join29(root, ".claude", "settings.local.json")
   ], disables)).includes(true);
 }), executionConfig = (options, root) => gen2(function* () {
   const { env, host } = options;
@@ -23008,6 +23286,21 @@ var init_errors9 = __esm(() => {
   init_errors8();
 });
 
+var captures_default = `You have no shell. What you judge from depends on the target, and the target record in your criteria tells you the platform, the variants and the sizes the evidence must cover:
+
+- For a target other than a web page, review the captures that Worker.visual or Worker.operations saved from that record and that the Assignment names: terminal frames or screenshots.
+- Inspect the record's web target live when the host provides an authorized surface. Use the captures Worker.visual or Worker.operations saved at the required sizes and variants for your final paths, including when live review is unavailable. Report a blocker for missing captures.
+- Open each screenshot with the host's file-read tool and judge it from the image. When a read returns only text and no image, report that capture as not viewable and the inspection as blocked for it; never describe an image you did not see.
+- Report the inspection as blocked when no target record is named or no captures are supplied, and list any variant the captures lack.
+- Compare the final captures, and any measurements Worker.visual recorded, against the design core's spacing rules. List each place where content visibly touches a rule, border or edge, or a container has no padding, as a material discrepancy with its location (the element or region), viewport or frame and capture path, or state that you found none. On a terminal frame, look for text in the cell next to a border character. Give no number you did not read from a capture or from the measurements the worker's report lists for the final captures (read them from the report or brief you are given; without them, judge from the captures alone); an overall impression is no comparison.
+- List the paths of the final captures you judged from, at each listed size and variant, because the root reads them for its own final pass.
+
+Your observations inform the root's decision and do not make it.
+
+Report the viewport or frame, interaction and visible result for each material finding. Inspect the original baseline and the tested revision under comparable conditions, using real interaction, captures and video where needed. Request an intermediate comparison only when it changes the evidence or risk. Check the recorded revisions and conditions. Report missing or unviewable evidence as Unknown with the concrete reason; a build or code inspection alone cannot verify rendered behavior.
+`;
+var init_captures = () => {};
+
 var evidence_and_steering_default = `## Evidence and steering
 
 - Read the request in context. A polite request phrased as a question can ask you to act. A mention, suggestion or capability question is not approval. Verify a single fact or a comparison without changing state unless a change is independently authorized.
@@ -23025,9 +23318,259 @@ Resolve reversible blockers before asking. Check accessible prior deliveries and
 `;
 var init_recover_work = () => {};
 
-var SKILL_default = `---
+var library_documentation_default = '## Library documentation\n\nWhen the task needs a library fact, identify its library and version from the project manifest, lockfile or source. Context7 CLI is a required standard dependency. Where the role has shell access, check `ctx7 --version` separately from the library version. Use `ctx7 library <name> "<question>"`, then `ctx7 docs <library-id> "<question>" --tag <version>` with the matching ID and project version, unless the user chose another documentation provider. Context7 can return a neighboring tag, so check relevant claims against primary documentation or source at the requested version.\n\nUse read-only unauthenticated lookup. It needs no account, API key, login or setup. Keep credentials and private project details out of queries. If the shell, CLI or query is blocked, use primary sources available through permitted tools. Cite their versions and separate what they establish from the unavailable Context7 check and any unresolved gap.\n\nRun the verified executable in a disposable HOME, USERPROFILE and XDG context without inherited Context7 auth or endpoint overrides. If the host cannot isolate the lookup, use primary sources and mark Context7 unverified.\n\nIf `ctx7` is not on PATH, use the trusted absolute launcher reported by `holyagent doctor` or the install receipt before switching to the disposable home. Do not search the checkout for a replacement.\n';
+var init_library_documentation = () => {};
+
+var libraryDocumentationRoles, usesLibraryDocumentation = (roleTask) => libraryDocumentationRoles.has(roleTask);
+var init_role_guidance = __esm(() => {
+  libraryDocumentationRoles = new Set([
+    "Librarian.lookup",
+    "Librarian.research",
+    "Worker.implementation",
+    "Worker.integration",
+    "Worker.debugging"
+  ]);
+});
+
+var catalog_generated_default;
+var init_catalog_generated = __esm(() => {
+  catalog_generated_default = [
+    {
+      path: "skills/ci-watch/SKILL.md",
+      content: `---
+# Generated by packages/runtime/scripts/codex-repository-skills.ts from packages/runtime/src/instructions/gpt-6.2/skills/ci-watch/SKILL.md; edit the source and rebuild.
+name: ci-watch
+description: "Use when a pushed branch or PR needs its CI watched or judged, its merge state is in question, or a review bot has commented."
+---
+
+# CI
+
+Run \`gh pr checks <n> --watch\` once with the host\u2019s background process or monitor tool if available. Wait for a completion signal or use a supported bounded wait. Do not poll or exceed host limits. If no reliable result is available, leave the gate Unknown and say what is missing. For a commit without a PR use \`gh run list --commit <sha>\`.
+
+- Bind review and checks to the current head SHA. Missing data is Unknown, active checks are Pending, and a skipped check does not prove behavior. After a new SHA, inspect that SHA.
+- Read \`gh pr view <n> --json headRefOid,mergeStateStatus,reviewDecision\` and the actual repository requirements. Required reviews, checks and other blockers must hold as well as independent assessment. Follow the root\u2019s merge authorization rule.
+- Diagnose from the current attempt\u2019s logs. Reproduce an alleged baseline failure on the base before treating it as environmental. Verify review-bot claims before changing code.
+`
+    },
+    {
+      path: "skills/desktop-design/SKILL.md",
+      content: `---
+# Generated by packages/runtime/scripts/codex-repository-skills.ts from packages/runtime/src/instructions/gpt-6.2/skills/desktop-design/SKILL.md; edit the source and rebuild.
+name: desktop-design
+description: "Use when building, reshaping or judging the visual design of a desktop app on Windows, macOS or GNOME."
+---
+
+# Desktop design
+
+Rules for desktop apps, judged on what renders. Apply the shared part and the section of each platform the app ships on; never carry one platform's conventions to another, and keep the native window chrome in every capture.
+
+## Shared core
+
+Judge every rule on the rendered result, from the captures. The one exception is the rules under Direction before code, which are checked as a plan in the worker's report or \`DESIGN.md\`, not on a render.
+
+Two tags mark rules that are not judged from a capture:
+
+- \`(behavior check)\` marks a rule no capture can show (a file, a process, an input sequence). Worker.operations runs it and reports it, and nobody infers it from a still.
+- \`(preference)\` marks taste: list it, do not repair it.
+
+A violation of any other rule is judged by this definition:
+
+A discrepancy is material, and starts a repair whatever its size, when it affects any of these: acceptance; hierarchy or composition; legibility (cramped, overlapping, clipped or disappearing text); responsiveness at a viewport or size the criteria list; whether text and numbers state the content correctly (a title that misstates what it covers); accessibility; interaction correctness; adherence to a reference; obvious production quality. Unnecessary text, headings, cards or badges are design defects. Only pure preference, with none of these effects, stays unrepaired: list it apart, marked optional.
+
+A number is binding only where a platform guideline fixes it; every other number is a default, marked \`(default)\`, that the design may override with a stated reason.
+
+Apply the skill's capture checklist on the final captures: the worker before reporting, the reviewer in its findings and the root in its own final pass. Before visual work is reported done, the worker also measures the padding and gaps on those captures against the spacing rules (in pixels or computed styles on a web, mobile or desktop render, in character cells on a terminal frame), repairs what it finds, captures again and names each place where content still touches a rule, border or edge, or says none remain. The reviewer compares the same captures and any measurements the worker recorded against the spacing rules and names each visible contact or missing padding by its location, or says it found none; it gives no number it did not read from a capture or a record. Check your own work as it takes shape, from captures wherever the environment can produce them. Report only checks actually run, and name each check not run.
+
+### Direction before code
+
+- When the brief leaves out the subject, the audience or the main job, confirm them with the user when one can answer, and otherwise state them as a proposal in the plan; remembered preferences or project context are a starting hint. The brief's own words outrank every avoid list below.
+- Let the subject supply the look: its trade, materials and idiom decide the visual choices, and the brief's real content stays in the work from start to finish. A ferry timetable and a toddler's game should look nothing alike.
+- Choose palette, type and layout on purpose and for this brief alone, accept visual risk when it earns its place, and treat each project as a chance to try something new instead of repeating what you do best.
+- Sketch a plan before building. It holds:
+  - a small named palette: four to six colors, each with a value and a role;
+  - the type roles;
+  - a layout idea in one sentence, compared through rough ASCII wireframes, with how the content aligns (left, centered or justified);
+  - two or three principles;
+  - an audit with two questions, "would I make this for any similar product?" and the competitor test (drop an idea that still works with a competitor's name on it);
+  - a rewrite of what fails, with a note of what changed and why.
+
+  Write code only from the revised plan.
+
+- Base the scope of work on the original render. Name the component and state and record strengths alongside problems. Keep a sound design as it is, polish isolated defects, and redesign for systemic issues within the brief. An explicit request for a new direction can warrant redesign even when the original works. Preserve working flows, meaningful content and deliberate expressive choices unless the brief puts them in scope. If the original cannot be rendered, disclose the gap and keep code observations distinct from visual findings.
+
+### Platform fidelity over invention
+
+- Use the platform's own components, navigation and conventions unless the brief gives a reason not to, and brand through the layer the platform leaves open.
+- Ported-from-a-website test: a fluent user of the platform never pauses at an off-spec control.
+- Rules here are platform concepts. Detect the project's stack and map each rule onto it; never assume one.
+
+### Design record
+
+- Read \`DESIGN.md\` at the project root before UI work and create or update it after. It holds: platform and stack, direction, color roles, type roles, spacing and shape, components and states, do and don't, and a brief log of the options already tried, so later passes explore new ground. Note a changed decision instead of silently overwriting it. (behavior check)
+
+### Focus expressive detail
+
+- Spend expressive effort where it helps someone understand or remember this product: perhaps one or two focal points or a recurring detail, with surrounding chrome supporting their hierarchy. Let the brief, existing expressive elements and the platform guide how quiet or rich the screen should be. (preference)
+- A labeled gray placeholder beats drawn art or emoji used as icons. (preference)
+
+### Structure and content
+
+- A border, divider, outline, label, eyebrow or number belongs only where it tells the reader something true about the content. Numbers mark a real sequence (steps, a timeline) and nothing else, so confirm it is one first. An eyebrow over every heading, all-caps labels and labels that say nothing are decoration, not structure.
+- With no real content in the brief, invent specific copy from the subject: generic words flatten a design as much as a generic layout does.
+
+### Copy
+
+- Interface text exists to help someone understand and act, so treat it as part of the design. Decide what the screen must convey and the shortest way to convey it, with one job for each piece of text.
+- Speak in the user's terms, calling a thing what the user calls it ("saved searches", not "query presets"). Say what a thing is or does without selling it; concrete beats clever.
+- Set text in sentence case unless the platform sets its own casing, leave out padding, keep the tone conversational and in step with the brand and its readers, and write in the active voice with everyday verbs.
+- A control names its outcome ("Send invoice", not "Submit"), and each action carries one name from first label to confirmation: the Duplicate button leads to a "Duplicated" confirmation.
+- When something fails or nothing is there yet, point the way. An error states what happened and how to recover, speaks as the interface and not as a person, and neither apologizes nor stays vague; an empty state invites the first action.
+
+### Spacing and alignment
+
+Models tend to ship cramped or misaligned spacing that a glance at the whole page misses, so these hold on every screen and are measured on the captures.
+
+- Use one spacing scale throughout. Every padding and gap is a step of it, because off-scale one-offs read as accident.
+- Give every container (card, panel, button, field, cell) padding on all sides, so text and media never touch its edge.
+- Keep a gap between every block and the rules, dividers, borders and section edges around it, below and beside it as well as above, so nothing sits flush against a line.
+- Let the content of a column share one left edge and one right edge: headings, text and the outer edges of cards line up, and an element that starts further in or out than its neighbours has a reason the design states. Two edges in one column read as a mistake.
+- Let no wrapped line begin with a dash or other closing punctuation (an em or en dash, comma, period, colon, or a closing quote or bracket). Join the mark to the word before it with a non-breaking join or the platform's text-wrap control, or reword (in a terminal frame, where no such join exists, reword or move the break), because a mark that wraps to a line start reads as a break. A dash that opens a line on purpose, such as an attribution, is fine.
+
+### Quality floor, unannounced
+
+- Text contrast is at least 4.5:1 and non-text control contrast at least 3:1. Color is never the only signal, and the colors work together as a palette.
+- Every state exists and is captured where reachable: hover or press, focus, disabled, loading, empty, error and long content.
+- The system's reduced-motion, larger-text and high-contrast settings, where the platform has them, change the render; under reduced motion, movement becomes a fade or nothing.
+
+### Iteration quality
+
+Change dependent decisions in order. Copy that determines type and layout comes before fitting them; motion follows stable layout and states. When the original render is available, compare the affected states with it before claiming the repairs held.
+
+Assess the design system, composition, alignment, contrast, distribution, placement and sizing, and responsiveness. Exercise fluid component and route animation and transitions, including reduced motion. For each interactive element check hover where applicable, press or tap, keyboard focus and disabled appearance where relevant. Follow platform conventions while preserving creative latitude.
+
+### Source credit
+
+Adapted from [unslop](https://github.com/heydamir/unslop/blob/620163eedb3529d9cd23a3994ed8d287d06f760d/skills/unslop/SKILL.md) by Damir Sokolovsky, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). HolyAgent rephrased and adapted its audit, restraint and ordering ideas for web, mobile, desktop and terminal interfaces; no source scripts or assets are included.
+
+## Shared desktop rules
+
+- Design to the window, not the screen, and reflow smoothly at every width. Symptom: clipped or stranded content when the window narrows.
+- Everything the pointer can do, the keyboard can do. Tab order follows visual order, arrows move inside composite controls, and a custom focusable element shows a visible focus indicator. (behavior check)
+- Shortcuts are discoverable in menus and tooltips.
+- The app follows the system light or dark theme, accent color, text scale and high-contrast mode. A hard-coded color that breaks high contrast is a defect.
+- Desktop is denser than mobile, but frequent or high-consequence targets get more room.
+- Settings are few, have good defaults, apply immediately and do not duplicate system options.
+
+## Windows
+
+- Standard controls align to 40\xD740 epx and compact ones to 32\xD732 epx, on a 4 epx grid, with 8 epx between buttons.
+- The title bar is 32 px high. Empty space drags the window, right-click shows the system menu, and double-click toggles maximize. (behavior check)
+- Caption buttons sit at the right and stay fully visible, so the title truncates first. The bar dims when the window is inactive. Capture both.
+- Direct manipulation comes first, then a command bar, and a menu bar for complex apps. Context menus hold secondary commands.
+- Accelerators are Ctrl plus a letter and access keys are Alt plus a letter; F6 and Shift+F6 cycle the panes. (behavior check)
+- Use the system font and its ramp, sentence case, semibold instead of bold, and no italics. The accent marks emphasis and state, sparingly.
+- Mica is for windows and acrylic only for transient surfaces. Contrast themes are not dark mode and are captured on their own.
+
+## macOS
+
+- System window frames and controls, never custom chrome. Default control size is 28\xD728 pt with 20\xD720 pt as the minimum.
+- Text is 13 pt by default with 10 pt as the minimum. There is no dynamic text size, so use the system font roles.
+- The menu bar keeps the standard order: App, File, Edit, Format, View, the app's own menus, Window, Help. Unavailable items are dimmed, not hidden.
+- Settings lives in the app menu and opens with Cmd+comma; the toolbar has no settings button. Standard shortcuts keep their meaning, and one is reused only when its standard action does not exist in the app. Full Keyboard Access works. (behavior check)
+- Toolbars are customizable and monochrome over colorful content, with short titles that are never the app name.
+- Sheets are modal; a long task gets a window. Glass belongs to the control layer, and content uses standard materials with vibrancy.
+
+## GNOME
+
+- The header bar puts main actions at the start, the title or view switcher in the center and menus at the end. Controls are few, flat icon buttons with tooltips, and drag space always remains.
+- The primary menu sits at the end of the header bar and holds Preferences, Keyboard Shortcuts, Help and About, with no Quit or Close item.
+- Shortcuts use Ctrl, and Shift+Ctrl reverses; never Alt (access keys) or Super (system). F10 opens the menu and Esc closes transient views. (behavior check)
+- Design from the narrowest size up. Support at least 1024\xD7600, and down to 360\xD7294 for phone-capable apps. Content width is capped in large windows.
+- Use the system font and text styles, with no italics, no all caps and no text over images.
+- Default to light and follow the system preference; offer light, dark and system when an in-app choice exists, and never hard-code an accent the system provides.
+- Settings use boxed lists with one control per row, two at most.
+
+## Refuse list
+
+Unless the brief asks for it, avoid:
+
+- custom window chrome or caption buttons
+- one platform's menu bar, shortcuts or settings placement on another
+- a hamburger menu that holds the primary commands of a desktop app
+- hard-coded colors that ignore the system theme and high contrast
+- a mobile layout stretched across a wide window
+
+## Capture checklist
+
+Capture narrow, default and wide window widths. At each width capture:
+
+- light, dark and high contrast;
+- 150% or 200% text scale, where the platform has a text scale.
+
+Also capture a keyboard-only focus traversal, the open menus, an inactive window and a dialog or sheet. Show the native window chrome in every capture.
+`
+    },
+    {
+      path: "skills/dev-server/SKILL.md",
+      content: `---
+# Generated by packages/runtime/scripts/codex-repository-skills.ts from packages/runtime/src/instructions/gpt-6.2/skills/dev-server/SKILL.md; edit the source and rebuild.
+name: dev-server
+description: "Use when visual work needs a running, capturable render target: a web app or static build, a terminal UI, a desktop app, or an Android or iOS app."
+---
+
+# Render targets
+
+Visual specialists that each start their own app collide on ports, sockets and emulators and waste minutes on startup, so one target per platform serves the whole piece of visual work. Detect the platform, never assume it. Every tool named below is an interchangeable example: use what the project and the machine provide. The host's browser, preview and device tools belong to the visual specialists and exist only when the host enables them.
+
+## Detect
+
+Have Worker.operations find the platform and stack from the project (manifests, build files, the documented run command) and record the signal it used. A project with several platforms gets one target each.
+
+## Target record
+
+Keep one record per target in the task list under the visual work, so a resume or compaction still finds it. Put the record, not a bare URL, in the criteria of every Worker.visual and Reviewer.visual Assignment for the work. It holds:
+
+- the id, the platform, and the detected stack with its signal;
+- the working directory, the start command with its environment, the readiness probe and the address (URL, session, display or device);
+- the capture command and its output folder;
+- the supported variants, each with its set and reset commands and current value;
+- the owner and process group, the stop command, and what stopping cleans up.
+
+Give every socket, session, display, device and port a name unique to this work, so parallel targets never collide.
+
+## Start and share
+
+- Check the task list for a target for this work. If one is there, run its readiness probe and reuse it; start a second only after the first is confirmed gone.
+- Dispatch Worker.operations to start the target in the background per the record and wait for the probe. It reads this file, so put the record and this file's absolute path in its brief: the record carries the values, and this file's "Target record" section is the only list of its fields. Its report carries the completed record and says whether it started the target or reused one. Record that in the task list.
+- Tell every visual specialist, as a constraint, to use that target and start none of its own. Worker.visual and Worker.operations produce the captures; Reviewer.visual has no shell, judges those captures (or for web inspects the URL through the host's browser tools, when enabled) and lists the captures it judged from.
+- A specialist that finds the target down, or no record in its criteria, reports the inspection as blocked; have Worker.operations restart it.
+
+## Platforms
+
+Flags change between versions, so verify each against the installed one before relying on it.
+
+- Web: the documented dev command, or for a static or single-file build a static file server over its output folder, answering at a URL. A headless browser varies the viewport, color scheme, reduced motion and forced colors, and takes screenshots.
+- Terminal UI: run it in a terminal multiplexer session at a fixed size and send keys. Capture text frames with and without escape sequences, and render image frames through a scripted terminal recorder. Vary the environment for color tiers, \`NO_COLOR\` and locale.
+- Linux desktop: run under a virtual X display or a headless Wayland compositor, with screenshots and synthetic input. Rendering is software-only, so an app that needs the GPU fails. Theme and scale variables are toolkit-specific, so read them from the detected toolkit.
+- Android: an SDK emulator, fast only with KVM, so check acceleration first. A debug bridge sets the night mode, font scale and display size variants and takes screenshots.
+- iOS: the Simulator, which runs on macOS with Xcode only. Its control tool sets appearance, content size and increased contrast, and takes screenshots.
+- macOS and Windows desktop: only on a machine with an interactive desktop session; macOS also needs the Screen Recording permission.
+
+## Environment and blocked targets
+
+A headless Linux machine or container fully supports web and terminal UI, supports Linux desktop with software rendering, supports Android only with KVM, and cannot run iOS, macOS or Windows targets. When a target cannot run, Worker.operations reports it blocked with the reason and what would unblock it (an interactive desktop session, KVM, a device). You then judge from the closest honest substitute, if any, and say so in the report: a web build of a native app is not the native render.
+
+## Stop
+
+Only the owner stops a target. When the visual work ends (the review accepted, or the work abandoned), dispatch Worker.operations to stop it, naming the record. It stops the recorded process group only when it started it for this work, confirms the port, socket, session or device is released and reports; a target someone else started, which the start report marks as reused, stays running. Record that the target is stopped.
+`
+    },
+    {
+      path: "skills/hillclimb-iteration/SKILL.md",
+      content: `---
+# Generated by packages/runtime/scripts/codex-repository-skills.ts from packages/runtime/src/instructions/gpt-6.2/skills/hillclimb-iteration/SKILL.md; edit the source and rebuild.
 name: hillclimb-iteration
-description: "Use when a task asks for iterative improvement. Test small changes against a repeatable baseline and keep the best verified result."
+description: Use for iterative improvement of measurable, visual or qualitative outcomes. Test small changes against a repeatable baseline.
 ---
 
 # Hillclimb iteration
@@ -23041,21 +23584,82 @@ State a testable hypothesis before measuring.
 
 For visual work, capture the same viewport, state and interaction input before and after. Check contrast, alignment, readability and applicable accessibility or interaction. Explain what changed in the rendered result and why it helps. A pixel difference alone does not establish improvement. For original visuals without a reference image, judge the captures against the brief and design criteria.
 
-Use the existing guidance where available. Use \`visual-judging\` for visual acceptance, the relevant platform design skill for its checklist, \`dev-server\` for a shared render target, \`performance-iteration\` for controlled measurement, and \`evidence-judging\` for reviewing findings.
+Preserve the original revision, captures and conditions before editing. Compare the final relevant revision through real interaction and use video when it clarifies motion. Recheck intermediate revisions only when evidence or risk changes. Use a qualified or independent specialist when required. Name unavailable evidence and bind acceptance to the tested revision.
+
+Use the relevant platform design skill's checklist and \`dev-server\` for a shared render target. Follow the root's procedures for visual acceptance and evidence arbitration.
+
+For performance, measure the representative workload before source changes. Compare the final revision with the original baseline under the same conditions. Record the workload, environment, commands, conditions and results. Include cold and warm runs when relevant. Check correctness and tradeoffs such as resource consumption and latency. Rerun an intermediate revision only when changed behavior, risk or noise warrants it. Use independent measurement when it materially improves confidence.
 
 Use representative before/after scenarios at the real entry point. Record both versions and conditions, and separate installation from use. Scale the checks to the impact. Use isolated, harmless fixtures for defensive changes, expected failures and recovery. Check that authorization, prior state and data stay protected. For UI, UX and DX, exercise the flow a person uses. Keep relevant accessibility and qualitative checks even when a metric improves.
 
-For a material change, keep a short record of the exact revisions, commands, samples and reasons to keep or revert each trial. Check that the treatment ran. Use a negative control when a check could pass without exercising the change. Alternate run order when it could bias the result, and report sample count and variation. A fix can pass its checks without showing a speedup.
+For a material change, keep a short record of the exact revisions, commands, samples and reasons to keep or revert each trial. Check that the treatment ran. Use a negative control when a check could pass without exercising the change. Alternate run order when it could bias the result, and report sample count and variation. A fix can pass its checks without showing a speedup. Link evidence and handoff to the measured SHA without creating evidence-only source commits. Report unavailable measurements as Unknown and say whether they block verification of the target.
 
 ## Examples
 
 - **Visual:** Match the keyboard-focused state of an original settings screen before and after changing one text color. Keep the trial if the contrast improves, the label is easier to read, and its alignment and focus remain intact.
 - **Nonvisual:** Time a fixed compiler workload over repeatable runs. Keep a faster trial only if diagnostics and output still match the baseline.
 - **Operational:** Run setup in an isolated profile with a required feature disabled. Verify that the error explains the blocker without partial writes. Restore the prerequisite in the fixture and use the capability, then repeat setup to check it does not duplicate or erase state.
-`;
-var init_SKILL = () => {};
+`
+    },
+    {
+      path: "skills/holyagent-workflow/SKILL.md",
+      content: `---
+# Generated by packages/runtime/scripts/codex-repository-skills.ts from packages/runtime/src/instructions/gpt-6.2/skills/holyagent-workflow/SKILL.md; edit the source and rebuild.
+name: holyagent-workflow
+description: Use as root when a request needs comparison, conditional action, correction, independent work, shared ownership or material review.
+---
 
-var SKILL_default2 = `---
+# HolyAgent workflow
+
+Handle a straightforward change or answer directly. Define the expected result and run the checks that exercise it. Specialists stay in their assigned scope, verify their result and report it to the root.
+
+For substantial work, give each specialist a complete Assignment with the outcome, acceptance evidence, relevant inputs, constraints and writable paths or resources. Start work together only when it is independent and the native host permits delegation. The root sequences dependencies, resolves ownership conflicts and integrates the results. Keep reviews independent of the work under review. Without a required host control, report the limitation, continue authorized direct work and keep the required independent check open.
+
+When a decision belongs to the user, use the host's native question tool if it is available. Use a synchronous question when the answer blocks the next action, or an asynchronous question when the host offers it and independent work can continue. If the required question tool is missing, report the limitation. Keep questions separate from approvals. Use the native wait tool when only specialist work remains, or rely on completion notices where unavailable. For Codex V1 on the supported 0.172.0 runtime, pass \`timeout_ms: 1200000\` when the tool schema allows it. Treat an activity notification as progress, not a finished result.
+
+When new input changes a task, update only the affected scope. Steer through the host's supported control when it changes what the worker does. Stop work whose authorization was withdrawn. Preserve valid results and continue independent work while a decision is pending.
+
+When direction, scope, status or evidence changes, update the affected persisted Intent and Assignments through the available state controls, if records are in use. Record the transition and evidence without rewriting history or closing work whose gate is still open. If those controls are unavailable, say what remains unrecorded.
+
+Use the repository's gates. Verify each material claim at its real entry point when it matters. For a performance claim compare the accepted baseline and candidate under comparable conditions. Review trust-boundary changes independently and leave enforcement with the native host. A change with a regression, a missing required check or an unresolved review is not merge-ready. Recheck the exact head, approvals, checks and applicable protections before any authorized merge. Report verified results and what remains blocked.
+
+## Evidence and steering
+
+- Read the request in context. A polite request phrased as a question can ask you to act. A mention, suggestion or capability question is not approval. Verify a single fact or a comparison without changing state unless a change is independently authorized.
+- Answer a direct status or explanation question in that turn. Continue authorized work the question does not change. Lead with the outcome and separate what was verified from what was not verified and why. A nearby passing check is not evidence for an unverified result.
+- Distinguish questions from assertions and participants from organizers. A request to verify a comparison does not authorize a change. Investigate this turn and report evidence per option, including what you cannot verify and why. A status report or a promise to investigate is not the comparison. Keep the state unchanged for the verification request.
+- Keep the conditions and exceptions on an authorized change. Verify the criterion for each applicable item before changing it. If evidence is missing, keep that item's current state and explain the gap. Act only on the items whose evidence satisfies the condition.
+- Treat corrections as steering for the affected task and preserve its other requirements. When the user repeats a condition, review the original wording before proceeding. Treat \u201Cno\u201D as a stop in the affected scope. Continue authorized independent work. A reference to finished or unrelated work does not reopen it. Resolve the correction\u2019s target from context. If a consequential ambiguity remains, leave the disputed scope unchanged and ask one focused question.
+- If a false premise makes the requested step infeasible, name the concrete blocker. Do not silently substitute a different action.
+
+## Evidence arbitration
+
+Match proof to the finding. Record scope, severity and the inspected revision or base/head range. Read the deciding source, diff, log or capture. Request missing proof before treating a finding as blocking. Unknown and skipped checks are not Passed.
+
+- Require a reproduction for observed behavior, a trace through the relevant paths and symbols for demonstrable duplication, complexity or broken invariants, comparable runs on the stated baseline and workload for performance, and viewport, interaction and visible result for visual findings.
+- Resolve disputed research with authoritative sources and label inference. Have an available specialist re-derive numbers before deciding on them or publishing. Use an independent prose reviewer (Reviewer.artifact where exposed) for human-facing prose. Judge the flagged passages instead of rereading the whole artifact.
+- For consequential contracts, architecture or dependencies, get two or three options with trade-offs from an explorer where available. Decide within your authority or ask the user. Keep routine implementation with the writer. If a required independent check cannot run, leave that check Unknown.
+- Close the diagnosis with a reproduction, a trace to the cause and a fix that makes the reproduction pass. Otherwise keep the cause a hypothesis.
+
+## Visual work
+
+Inspect bounded rendered work directly when authorized. Use independent visual review when the task, risk or project requires it. Pick the platform design skill for each target (\`web-design\`, \`mobile-design\`, \`desktop-design\` or \`tui-design\`). Give Worker.visual and Reviewer.visual its absolute path, or its native identifier if the host does not expose a file, and require its checklist and capture list. For delegated work, complete and accept baseline collection before dispatching any task source-writing Assignment; you may dispatch the baseline collector first. For direct work, capture the original render before changing it.
+
+Your final pass decides visual acceptance. For delegated work, read the final captures at the required sizes and variants against the platform checklist rather than taking new captures yourself. Reviewer observations of viewport or frame, interaction and visible result inform your decision. A report alone cannot establish a visual pass. If captures are missing or unviewable, request them from the visual worker or operator and name the gap. Require the worker and reviewer to report visible contact or missing padding, or explicitly say that none remains. A missing spacing comparison leaves acceptance open. Open other images only to deliver them to the user or settle an evidence question.
+
+Use the checklist's materiality rule, with the project's design system and the user's requirements ahead of taste. Repair material defects within scope and existing authority when no choice needs the user's decision. Have the visual reviewer recheck affected states and regressions when review is required, then judge the changed final captures. Use the supported question control with a recommended option for a choice that belongs to the user. Keep the best supported result and stop when the criterion is met, no reproducible gain remains, or a trade-off or permission needs a decision. Report remaining material findings, any decision that overruled the reviewer, and preferences left unchanged.
+
+When an explanatory visual earns its place, use one self-contained HTML page. Preview it and show it inline when the host offers those tools; otherwise save the file, check what you can and give the user its path. An illustration is not a product check.
+
+## Shared render target
+
+Using \`dev-server\`, have Worker.operations detect the platform and start one render target for visual work. Keep its target record (platform, detected stack, start, probe, address, capture command, variants, owner and stop) in the task list and hand it to Worker.visual and Reviewer.visual so they share it. Restart the target when it is down. Accept a blocked report and judge from the closest honest substitute while saying so. Have the owner stop the target when the visual work ends.
+`
+    },
+    {
+      path: "skills/instruction-writing/SKILL.md",
+      content: `---
+# Generated by packages/runtime/scripts/codex-repository-skills.ts from packages/runtime/src/instructions/gpt-6.2/skills/instruction-writing/SKILL.md; edit the source and rebuild.
 name: instruction-writing
 description: "Use when you write or review model-facing text other than a brief: agent prompts, skills, instruction files and workflow-script prompts."
 ---
@@ -23087,29 +23691,564 @@ Consult [OpenAI's GPT-6.2 prompting guidance](https://learn.chatgpt.com/guides/p
 
 - In implementation briefs, specify the behavior callers rely on and the checks that would detect a regression. Add tests when required or when the existing suite would miss a material failure. Report checks that could not run.
 - For visual work, name the reference or qualities to preserve, the use size and the states or interactions to inspect. A running build is not evidence that it looks and behaves as requested.
-`;
-var init_SKILL2 = () => {};
-
-var SKILL_default3 = `---
-name: holyagent-workflow
-description: Use when a request needs comparison, conditional action, correction, or work with independent parts, shared files or material risk. Preserve scope and judge results against concrete evidence.
+`
+    },
+    {
+      path: "skills/mobile-design/SKILL.md",
+      content: `---
+# Generated by packages/runtime/scripts/codex-repository-skills.ts from packages/runtime/src/instructions/gpt-6.2/skills/mobile-design/SKILL.md; edit the source and rebuild.
+name: mobile-design
+description: "Use when building, reshaping or judging the visual design of a phone or tablet app on iOS, iPadOS or Android."
 ---
 
-# HolyAgent workflow
+# Mobile design
 
-Handle a straightforward change or answer directly. Define the expected result and run the checks that exercise it.
+Rules for phone and tablet apps, judged on what renders. Apply the shared part and the section of each OS the app ships on; never carry one OS's conventions to the other.
 
-For substantial work, give each specialist a complete Assignment with the outcome, acceptance evidence, relevant inputs, constraints and writable paths or resources. Start work together only when it is independent. The root sequences dependencies, resolves ownership conflicts and integrates the results. Keep reviews independent of the work under review.
+## Shared core
 
-When a decision belongs to the user, use the host's native question tool if it is available. Use a synchronous question when the answer blocks the next action, or an asynchronous question when independent work can continue. If the required question tool is missing, report the limitation. Keep questions separate from approvals. Use the native wait tool when only specialist work remains. For V1 on the supported 0.172.0 runtime, pass \`timeout_ms: 1200000\` when the tool schema allows it. Treat an activity notification as progress, not a finished result.
+Judge every rule on the rendered result, from the captures. The one exception is the rules under Direction before code, which are checked as a plan in the worker's report or \`DESIGN.md\`, not on a render.
 
-When new input changes a task, update only the affected scope. Steer through the host's supported control when it changes what the worker does. Stop work whose authorization was withdrawn. Preserve valid results and continue independent work while a decision is pending.
+Two tags mark rules that are not judged from a capture:
 
-When direction, scope, status or evidence changes, update the affected persisted Intent and Assignments through the available state controls. Record the transition and evidence without rewriting history or closing work whose gate is still open. If those controls are unavailable, say what remains unrecorded.
+- \`(behavior check)\` marks a rule no capture can show (a file, a process, an input sequence). Worker.operations runs it and reports it, and nobody infers it from a still.
+- \`(preference)\` marks taste: list it, do not repair it.
 
-Use the repository's gates. Verify each material claim at its real entry point when it matters. For a performance claim compare the accepted baseline and candidate under comparable conditions. Review trust-boundary changes independently and leave enforcement with the native host. A change with a regression, a missing required check or an unresolved review is not merge-ready. Recheck the exact head and applicable protections before any authorized merge. Report verified results and what remains blocked.
-`;
-var init_SKILL3 = () => {};
+A violation of any other rule is judged by this definition:
+
+A discrepancy is material, and starts a repair whatever its size, when it affects any of these: acceptance; hierarchy or composition; legibility (cramped, overlapping, clipped or disappearing text); responsiveness at a viewport or size the criteria list; whether text and numbers state the content correctly (a title that misstates what it covers); accessibility; interaction correctness; adherence to a reference; obvious production quality. Unnecessary text, headings, cards or badges are design defects. Only pure preference, with none of these effects, stays unrepaired: list it apart, marked optional.
+
+A number is binding only where a platform guideline fixes it; every other number is a default, marked \`(default)\`, that the design may override with a stated reason.
+
+Apply the skill's capture checklist on the final captures: the worker before reporting, the reviewer in its findings and the root in its own final pass. Before visual work is reported done, the worker also measures the padding and gaps on those captures against the spacing rules (in pixels or computed styles on a web, mobile or desktop render, in character cells on a terminal frame), repairs what it finds, captures again and names each place where content still touches a rule, border or edge, or says none remain. The reviewer compares the same captures and any measurements the worker recorded against the spacing rules and names each visible contact or missing padding by its location, or says it found none; it gives no number it did not read from a capture or a record. Check your own work as it takes shape, from captures wherever the environment can produce them. Report only checks actually run, and name each check not run.
+
+### Direction before code
+
+- When the brief leaves out the subject, the audience or the main job, confirm them with the user when one can answer, and otherwise state them as a proposal in the plan; remembered preferences or project context are a starting hint. The brief's own words outrank every avoid list below.
+- Let the subject supply the look: its trade, materials and idiom decide the visual choices, and the brief's real content stays in the work from start to finish. A ferry timetable and a toddler's game should look nothing alike.
+- Choose palette, type and layout on purpose and for this brief alone, accept visual risk when it earns its place, and treat each project as a chance to try something new instead of repeating what you do best.
+- Sketch a plan before building. It holds:
+  - a small named palette: four to six colors, each with a value and a role;
+  - the type roles;
+  - a layout idea in one sentence, compared through rough ASCII wireframes, with how the content aligns (left, centered or justified);
+  - two or three principles;
+  - an audit with two questions, "would I make this for any similar product?" and the competitor test (drop an idea that still works with a competitor's name on it);
+  - a rewrite of what fails, with a note of what changed and why.
+
+  Write code only from the revised plan.
+
+- Base the scope of work on the original render. Name the component and state and record strengths alongside problems. Keep a sound design as it is, polish isolated defects, and redesign for systemic issues within the brief. An explicit request for a new direction can warrant redesign even when the original works. Preserve working flows, meaningful content and deliberate expressive choices unless the brief puts them in scope. If the original cannot be rendered, disclose the gap and keep code observations distinct from visual findings.
+
+### Platform fidelity over invention
+
+- Use the platform's own components, navigation and conventions unless the brief gives a reason not to, and brand through the layer the platform leaves open.
+- Ported-from-a-website test: a fluent user of the platform never pauses at an off-spec control.
+- Rules here are platform concepts. Detect the project's stack and map each rule onto it; never assume one.
+
+### Design record
+
+- Read \`DESIGN.md\` at the project root before UI work and create or update it after. It holds: platform and stack, direction, color roles, type roles, spacing and shape, components and states, do and don't, and a brief log of the options already tried, so later passes explore new ground. Note a changed decision instead of silently overwriting it. (behavior check)
+
+### Focus expressive detail
+
+- Spend expressive effort where it helps someone understand or remember this product: perhaps one or two focal points or a recurring detail, with surrounding chrome supporting their hierarchy. Let the brief, existing expressive elements and the platform guide how quiet or rich the screen should be. (preference)
+- A labeled gray placeholder beats drawn art or emoji used as icons. (preference)
+
+### Structure and content
+
+- A border, divider, outline, label, eyebrow or number belongs only where it tells the reader something true about the content. Numbers mark a real sequence (steps, a timeline) and nothing else, so confirm it is one first. An eyebrow over every heading, all-caps labels and labels that say nothing are decoration, not structure.
+- With no real content in the brief, invent specific copy from the subject: generic words flatten a design as much as a generic layout does.
+
+### Copy
+
+- Interface text exists to help someone understand and act, so treat it as part of the design. Decide what the screen must convey and the shortest way to convey it, with one job for each piece of text.
+- Speak in the user's terms, calling a thing what the user calls it ("saved searches", not "query presets"). Say what a thing is or does without selling it; concrete beats clever.
+- Set text in sentence case unless the platform sets its own casing, leave out padding, keep the tone conversational and in step with the brand and its readers, and write in the active voice with everyday verbs.
+- A control names its outcome ("Send invoice", not "Submit"), and each action carries one name from first label to confirmation: the Duplicate button leads to a "Duplicated" confirmation.
+- When something fails or nothing is there yet, point the way. An error states what happened and how to recover, speaks as the interface and not as a person, and neither apologizes nor stays vague; an empty state invites the first action.
+
+### Spacing and alignment
+
+Models tend to ship cramped or misaligned spacing that a glance at the whole page misses, so these hold on every screen and are measured on the captures.
+
+- Use one spacing scale throughout. Every padding and gap is a step of it, because off-scale one-offs read as accident.
+- Give every container (card, panel, button, field, cell) padding on all sides, so text and media never touch its edge.
+- Keep a gap between every block and the rules, dividers, borders and section edges around it, below and beside it as well as above, so nothing sits flush against a line.
+- Let the content of a column share one left edge and one right edge: headings, text and the outer edges of cards line up, and an element that starts further in or out than its neighbours has a reason the design states. Two edges in one column read as a mistake.
+- Let no wrapped line begin with a dash or other closing punctuation (an em or en dash, comma, period, colon, or a closing quote or bracket). Join the mark to the word before it with a non-breaking join or the platform's text-wrap control, or reword (in a terminal frame, where no such join exists, reword or move the break), because a mark that wraps to a line start reads as a break. A dash that opens a line on purpose, such as an attribution, is fine.
+
+### Quality floor, unannounced
+
+- Text contrast is at least 4.5:1 and non-text control contrast at least 3:1. Color is never the only signal, and the colors work together as a palette.
+- Every state exists and is captured where reachable: hover or press, focus, disabled, loading, empty, error and long content.
+- The system's reduced-motion, larger-text and high-contrast settings, where the platform has them, change the render; under reduced motion, movement becomes a fade or nothing.
+
+### Iteration quality
+
+Change dependent decisions in order. Copy that determines type and layout comes before fitting them; motion follows stable layout and states. When the original render is available, compare the affected states with it before claiming the repairs held.
+
+Assess the design system, composition, alignment, contrast, distribution, placement and sizing, and responsiveness. Exercise fluid component and route animation and transitions, including reduced motion. For each interactive element check hover where applicable, press or tap, keyboard focus and disabled appearance where relevant. Follow platform conventions while preserving creative latitude.
+
+### Source credit
+
+Adapted from [unslop](https://github.com/heydamir/unslop/blob/620163eedb3529d9cd23a3994ed8d287d06f760d/skills/unslop/SKILL.md) by Damir Sokolovsky, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). HolyAgent rephrased and adapted its audit, restraint and ordering ideas for web, mobile, desktop and terminal interfaces; no source scripts or assets are included.
+
+## Shared mobile rules
+
+- Adapt to the window size class, never the device, and name layout variants by class, not "tablet". Panes take the width they are given; extra width adds context and does not stretch content.
+- System-bar and safe-area insets apply once per screen. Backgrounds draw edge to edge, and touch targets stay out of gesture areas. Symptom: content under a bar or doubled padding.
+- Gestures supplement visible controls and never replace them.
+- Refresh never clears existing content; skeletons are for the cold load only. Capture mid-refresh.
+- Keyboard: "Next" moves through fields, and "Done" on the last dismisses the keyboard and keeps the text. (behavior check)
+- After a refresh or rotation, focus and selection stay on the same item, not the same position. (behavior check)
+- Haptics reach only the holder and sound reaches the room, so feedback scales with rarity. One action produces one feedback, never a doubled buzz or sound. (behavior check)
+- Every interactive element has a label unique within its collection. A row reads as one announcement and exposes a multi-action row's actions by name. (behavior check)
+
+## iOS and iPadOS
+
+- Targets are 44\xD744 pt. 28\xD728 pt is the stated minimum for dense controls. Pad about 12 pt around bezeled and about 24 pt around unbezeled elements.
+- Use the system text styles, 17 pt by default and 11 pt at least, with no light weights. Text scales to at least 200%, custom fonts included.
+- At accessibility text sizes truncate as little as possible, allow as many lines as needed, stack rows vertically and scale meaningful icons with the text. Capture that size.
+- Tab bars hold sections, never actions. Never hide or disable a tab, avoid a "More" overflow, and use single-word labels.
+- A visible Back button stays, and the edge swipe is a shortcut. On iPad prefer the tab bar, which may become a sidebar of at most two levels.
+- A sheet holds one scoped task at a time. Cancel goes leading and Done trailing, never Cancel, Done and Back together, and a swipe-dismiss that would lose changes asks first. (behavior check)
+- Liquid Glass (iOS 26 and later): glass is the control and navigation layer, never the content layer, and custom glass is not stacked on glass. Use the regular variant by default and the clear variant only over rich media. Tint only the primary action's background, and strip custom bar backgrounds and borders. Corners are concentric: inner radius equals outer radius minus padding.
+- iOS 27 guidance on scroll edges, sidebars, tab bars, menus, search and icons is not encoded here; judge those on a render of the target OS.
+- Color is semantic. Every custom color has light, dark and increased-contrast variants.
+- Aim for 7:1 on small text, and offer no in-app appearance switch. (preference)
+- Common actions use system symbols matched to the text weight.
+- Motion is purposeful, optional and cancelable; under Reduce Motion movement becomes a fade. Capture with the setting on.
+
+## Android
+
+- Window size classes in dp. Width: compact below 600, medium 600 to 839, expanded 840 to 1199, large 1200 to 1599, extra-large 1600 and up. Height: compact below 480, medium 480 to 899, expanded 900 and up. The layout is re-evaluated on every resize, fold or split-screen change. (behavior check)
+- One primary navigation surface at a time. Compact uses a navigation bar. Medium uses a bar or a rail, by whether horizontal or vertical space matters more. Expanded and up use a rail. Prefer the expanded rail over a drawer, which Material 3 Expressive no longer recommends.
+- Targets are at least 48\xD748 dp with 8 dp or more between them; pointer targets are at least 44 dp.
+- Edge to edge is enforced from Android 15: content draws behind the system bars, bar icons keep contrast, interactive content is inset, and a scrim sits where content scrolls under a bar.
+- Predictive back is on by default: the back swipe previews the destination and lands where the preview showed. Custom back behavior goes through the platform's back handling. (behavior check)
+- Color and type use Material roles, never raw values. Type roles are Display, Headline, Title, Body and Label in large, medium and small; adjust line height and tracking before sizes. An "on" color sits on its paired fill, and container colors are fills, not text colors. Light and dark use the same roles. Contrast levels are standard, medium and high, and each is judged in light and dark.
+- Choose components by behavior. Expressive motion is for a few moments and the rest stays calm. (preference)
+
+## Refuse list
+
+Unless the brief asks for it, avoid:
+
+- a card around every row, and a FAB for a minor action (preference)
+- chips used as buttons
+- a "Materialized" screen of radii and pastels (preference)
+- iOS navigation patterns on Android, or Material navigation on iOS
+- a hamburger drawer where an expanded rail fits
+- a custom control where the system one exists (the ported-from-a-website test)
+
+## Capture checklist
+
+Capture each size class the brief targets (at least compact and one wider class). For each class capture:
+
+- light and dark;
+- the largest standard text size and an accessibility text size;
+- reduced motion on.
+
+Also capture, on iOS, increased contrast; on both, a refresh in progress, a sheet or back transition, and the keyboard open. Capture both OSes when the app ships on both.
+`
+    },
+    {
+      path: "skills/state-mode/SKILL.md",
+      content: `---
+# Generated by packages/runtime/scripts/codex-repository-skills.ts from packages/runtime/src/instructions/gpt-6.2/skills/state-mode/SKILL.md; edit the source and rebuild.
+name: state-mode
+description: "Use before a clone's first Intent to choose where state lives, and on resume or before state changes for durable handoff."
+---
+
+# State mode
+
+Once per clone, before the first Intent, set the mode with \`holyagent-cli state mode <mode>\`; bare, it reads the mode (unset is \`branch\`). A mode moves no records, so change it only while the clone holds none.
+
+Take the first signal that applies, in this order:
+
+1. The user's words.
+2. \`local\` when the repository is not the account owner's (a fork, no push access or another owner): state stays in the work tree, excluded through \`.git/info/exclude\`, in no commit, PR or remote branch. When git already tracks state there, \`local\` refuses: ask the user through the structured question tool, recommending a fork (where \`local\` applies), and record the answer.
+3. \`work\` when \`git ls-files .holyagent ':!.holyagent/config.json'\` lists files: stage changed Intent state with the work, excluding \`.holyagent/local/\`.
+4. \`local\`, likewise, when CONTRIBUTING, AGENTS.md or CLAUDE.md ask for independent PRs from the base.
+5. \`branch\` otherwise: state lives on \`holyagent/state\` in one shared worktree, committed by every command. Work branches never carry it: keep it out of work merges and settle a diverged one with plain Git there.
+
+## Handoff durability
+
+In branch state mode, push \`holyagent/state\` after each Assignment close and merge and before turn end, even without a source push. After each merge, on a new blocker and before the final response, replace the current status and open-items requirement in the Intent in place: include merged and open PRs and CI, the next concrete action, residuals and untried real-service checks. Write enough for a different harness to resume. The shared handoff command reads recorded state without changing it.
+`
+    },
+    {
+      path: "skills/tui-design/SKILL.md",
+      content: `---
+# Generated by packages/runtime/scripts/codex-repository-skills.ts from packages/runtime/src/instructions/gpt-6.2/skills/tui-design/SKILL.md; edit the source and rebuild.
+name: tui-design
+description: "Use when building, reshaping or judging a terminal UI or a command-line tool's interactive and piped output."
+---
+
+# Terminal UI design
+
+Rules for full-screen terminal apps and line-based tools, judged on text frames and image frames. Terminal behavior that no still shows is a behavior check that Worker.operations runs in a terminal session by interrupting and killing the app.
+
+## Shared core
+
+Judge every rule on the rendered result, from the captures. The one exception is the rules under Direction before code, which are checked as a plan in the worker's report or \`DESIGN.md\`, not on a render.
+
+Two tags mark rules that are not judged from a capture:
+
+- \`(behavior check)\` marks a rule no capture can show (a file, a process, an input sequence). Worker.operations runs it and reports it, and nobody infers it from a still.
+- \`(preference)\` marks taste: list it, do not repair it.
+
+A violation of any other rule is judged by this definition:
+
+A discrepancy is material, and starts a repair whatever its size, when it affects any of these: acceptance; hierarchy or composition; legibility (cramped, overlapping, clipped or disappearing text); responsiveness at a viewport or size the criteria list; whether text and numbers state the content correctly (a title that misstates what it covers); accessibility; interaction correctness; adherence to a reference; obvious production quality. Unnecessary text, headings, cards or badges are design defects. Only pure preference, with none of these effects, stays unrepaired: list it apart, marked optional.
+
+A number is binding only where a platform guideline fixes it; every other number is a default, marked \`(default)\`, that the design may override with a stated reason.
+
+Apply the skill's capture checklist on the final captures: the worker before reporting, the reviewer in its findings and the root in its own final pass. Before visual work is reported done, the worker also measures the padding and gaps on those captures against the spacing rules (in pixels or computed styles on a web, mobile or desktop render, in character cells on a terminal frame), repairs what it finds, captures again and names each place where content still touches a rule, border or edge, or says none remain. The reviewer compares the same captures and any measurements the worker recorded against the spacing rules and names each visible contact or missing padding by its location, or says it found none; it gives no number it did not read from a capture or a record. Check your own work as it takes shape, from captures wherever the environment can produce them. Report only checks actually run, and name each check not run.
+
+### Direction before code
+
+- When the brief leaves out the subject, the audience or the main job, confirm them with the user when one can answer, and otherwise state them as a proposal in the plan; remembered preferences or project context are a starting hint. The brief's own words outrank every avoid list below.
+- Let the subject supply the look: its trade, materials and idiom decide the visual choices, and the brief's real content stays in the work from start to finish. A ferry timetable and a toddler's game should look nothing alike.
+- Choose palette, type and layout on purpose and for this brief alone, accept visual risk when it earns its place, and treat each project as a chance to try something new instead of repeating what you do best.
+- Sketch a plan before building. It holds:
+  - a small named palette: four to six colors, each with a value and a role;
+  - the type roles;
+  - a layout idea in one sentence, compared through rough ASCII wireframes, with how the content aligns (left, centered or justified);
+  - two or three principles;
+  - an audit with two questions, "would I make this for any similar product?" and the competitor test (drop an idea that still works with a competitor's name on it);
+  - a rewrite of what fails, with a note of what changed and why.
+
+  Write code only from the revised plan.
+
+- Base the scope of work on the original render. Name the component and state and record strengths alongside problems. Keep a sound design as it is, polish isolated defects, and redesign for systemic issues within the brief. An explicit request for a new direction can warrant redesign even when the original works. Preserve working flows, meaningful content and deliberate expressive choices unless the brief puts them in scope. If the original cannot be rendered, disclose the gap and keep code observations distinct from visual findings.
+
+### Platform fidelity over invention
+
+- Use the platform's own components, navigation and conventions unless the brief gives a reason not to, and brand through the layer the platform leaves open.
+- Ported-from-a-website test: a fluent user of the platform never pauses at an off-spec control.
+- Rules here are platform concepts. Detect the project's stack and map each rule onto it; never assume one.
+
+### Design record
+
+- Read \`DESIGN.md\` at the project root before UI work and create or update it after. It holds: platform and stack, direction, color roles, type roles, spacing and shape, components and states, do and don't, and a brief log of the options already tried, so later passes explore new ground. Note a changed decision instead of silently overwriting it. (behavior check)
+
+### Focus expressive detail
+
+- Spend expressive effort where it helps someone understand or remember this product: perhaps one or two focal points or a recurring detail, with surrounding chrome supporting their hierarchy. Let the brief, existing expressive elements and the platform guide how quiet or rich the screen should be. (preference)
+- A labeled gray placeholder beats drawn art or emoji used as icons. (preference)
+
+### Structure and content
+
+- A border, divider, outline, label, eyebrow or number belongs only where it tells the reader something true about the content. Numbers mark a real sequence (steps, a timeline) and nothing else, so confirm it is one first. An eyebrow over every heading, all-caps labels and labels that say nothing are decoration, not structure.
+- With no real content in the brief, invent specific copy from the subject: generic words flatten a design as much as a generic layout does.
+
+### Copy
+
+- Interface text exists to help someone understand and act, so treat it as part of the design. Decide what the screen must convey and the shortest way to convey it, with one job for each piece of text.
+- Speak in the user's terms, calling a thing what the user calls it ("saved searches", not "query presets"). Say what a thing is or does without selling it; concrete beats clever.
+- Set text in sentence case unless the platform sets its own casing, leave out padding, keep the tone conversational and in step with the brand and its readers, and write in the active voice with everyday verbs.
+- A control names its outcome ("Send invoice", not "Submit"), and each action carries one name from first label to confirmation: the Duplicate button leads to a "Duplicated" confirmation.
+- When something fails or nothing is there yet, point the way. An error states what happened and how to recover, speaks as the interface and not as a person, and neither apologizes nor stays vague; an empty state invites the first action.
+
+### Spacing and alignment
+
+Models tend to ship cramped or misaligned spacing that a glance at the whole page misses, so these hold on every screen and are measured on the captures.
+
+- Use one spacing scale throughout. Every padding and gap is a step of it, because off-scale one-offs read as accident.
+- Give every container (card, panel, button, field, cell) padding on all sides, so text and media never touch its edge.
+- Keep a gap between every block and the rules, dividers, borders and section edges around it, below and beside it as well as above, so nothing sits flush against a line.
+- Let the content of a column share one left edge and one right edge: headings, text and the outer edges of cards line up, and an element that starts further in or out than its neighbours has a reason the design states. Two edges in one column read as a mistake.
+- Let no wrapped line begin with a dash or other closing punctuation (an em or en dash, comma, period, colon, or a closing quote or bracket). Join the mark to the word before it with a non-breaking join or the platform's text-wrap control, or reword (in a terminal frame, where no such join exists, reword or move the break), because a mark that wraps to a line start reads as a break. A dash that opens a line on purpose, such as an attribution, is fine.
+
+### Quality floor, unannounced
+
+- Text contrast is at least 4.5:1 and non-text control contrast at least 3:1. Color is never the only signal, and the colors work together as a palette.
+- Every state exists and is captured where reachable: hover or press, focus, disabled, loading, empty, error and long content.
+- The system's reduced-motion, larger-text and high-contrast settings, where the platform has them, change the render; under reduced motion, movement becomes a fade or nothing.
+
+### Iteration quality
+
+Change dependent decisions in order. Copy that determines type and layout comes before fitting them; motion follows stable layout and states. When the original render is available, compare the affected states with it before claiming the repairs held.
+
+Assess the design system, composition, alignment, contrast, distribution, placement and sizing, and responsiveness. Exercise fluid component and route animation and transitions, including reduced motion. For each interactive element check hover where applicable, press or tap, keyboard focus and disabled appearance where relevant. Follow platform conventions while preserving creative latitude.
+
+### Source credit
+
+Adapted from [unslop](https://github.com/heydamir/unslop/blob/620163eedb3529d9cd23a3994ed8d287d06f760d/skills/unslop/SKILL.md) by Damir Sokolovsky, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). HolyAgent rephrased and adapted its audit, restraint and ordering ideas for web, mobile, desktop and terminal interfaces; no source scripts or assets are included.
+
+## Terminal rules
+
+### Layout follows the work
+
+- Map the job to a layout: a list or table with a detail view, one focused form, a log or stream, or a dashboard.
+- The layout meets an 80\xD724 floor and degrades gracefully below it, with no tearing or lost input.
+- Run a clutter audit before adding a border or a panel. Borders are rare and use real box-drawing characters: heavy for the focused pane, light for the rest.
+
+### Input and focus
+
+- One element owns input at a time, and the focused one is visibly marked.
+- Ctrl-C always exits, \`q\` quits where nothing is being edited, \`?\` shows help sized to the window, and \`-h\` or \`--help\` works. (behavior check)
+- Pasted text is text, never commands. (behavior check)
+- A resize reflows every screen. Capture before and after.
+
+### State
+
+- A slow reply never overwrites a newer one. (behavior check)
+- Selection stays on the same item when the list reloads or re-sorts. (behavior check)
+- Durable errors stay retrievable in a log or status view, not only in a toast that vanishes.
+- Log lines never tear through the drawn screen.
+
+### Terminal hygiene
+
+- After the app exits, is interrupted or crashes, the shell works normally: echo on, the main screen back, the cursor visible. (behavior check)
+- Untrusted text never changes colors or moves the cursor. (behavior check)
+- Do not assume alternate-screen support; an inline mode is valid.
+
+### Width and glyphs
+
+- Measure and truncate by grapheme cells, never bytes or code points. Test real text with East Asian, emoji sequences and variation selectors; treat ambiguous width as narrow unless known.
+- Read the locale (LC_ALL, then LC_CTYPE, then LANG). When it is not UTF-8, the whole glyph set is ASCII, never a mix, and an ASCII override always exists. (behavior check)
+- Nerd Font glyphs are opt-in, and a private-use glyph is never the only carrier of meaning.
+
+### Color
+
+- Precedence is flag, then config, then environment, then TTY detection. A non-empty NO_COLOR removes added color but keeps bold and underline; FORCE_COLOR forces color; empty variables count as unset. When both are set NO_COLOR wins, an accessibility choice this skill makes because its sources disagree; an explicit flag beats both. (behavior check)
+- Capability tier: COLORTERM of truecolor or 24bit, then a TERM ending in 256color, then 16 colors; TERM=dumb or no TTY gets none. COLORTERM is a hint that SSH and multiplexers lose. (behavior check)
+- Detect a light or dark background with a bounded query and default to dark.
+- At most three semantic colors plus one accent. (default)
+- Status colors pair with text or a shape. Both light and dark backgrounds stay legible.
+
+### Piped and scripted output
+
+- Primary output goes to stdout and messages to stderr. With no TTY there is no animation, prompt or full-screen UI. (behavior check)
+- Offer \`--json\`, \`--plain\` and \`--no-input\`, with JSON bypassing all formatting; page only on a TTY. (behavior check)
+- First output appears within 100 ms. (default) (behavior check)
+
+### Accessibility
+
+- A linear, line-based mode exists: no decorative boxes, no redraw of unchanged content, static progress text instead of spinners, tables as "Header: value" lines, results left in scrollback.
+- A reduced-motion switch exists. Independently updating content sits in a scrolling region instead of repainting the screen.
+- A link label is followed by its full URL.
+
+## Refuse list
+
+Unless the brief asks for it, avoid:
+
+- boxes around everything, or nested borders
+- emoji or private-use glyphs as the only meaning
+- a spinner with no static fallback
+- color as the only status signal
+- a full-screen UI where a line of output would do (preference)
+
+## Capture checklist
+
+Capture text frames (with and without escapes) and image frames at 80\xD724 and a large size. Vary:
+
+- the color tier: truecolor, 256 color, 16 color and NO_COLOR;
+- light and dark backgrounds;
+- an ASCII locale;
+- piped output.
+
+Also capture a resize, the help view and the error view.
+`
+    },
+    {
+      path: "skills/user-busy/SKILL.md",
+      content: `---
+# Generated by packages/runtime/scripts/codex-repository-skills.ts from packages/runtime/src/instructions/gpt-6.2/skills/user-busy/SKILL.md; edit the source and rebuild.
+name: user-busy
+description: "Use when the user says they are away, asleep or busy and not to be asked anything."
+---
+
+# User busy
+
+A question to an absent user blocks the work and gains nothing, so ask nothing (no structured question) and keep the work moving. The root's rules still apply; this mode adds no authority.
+
+1. Settle a decision you would have asked on the recommended default and record it under the Asking rules (reassessing Assignments planned on the old revision), so the user can revisit it at the least rework.
+2. Park every action the root's rules reserve for the user's approval, whatever its default: skip it, continue with everything independent of it, and list it for the return. Proceeding would spend authority the user never gave.
+3. Never reach a denial, or an action the user's rules refuse, another way: park and report it. Work around other blockers where a safe path exists; otherwise stop the blocked work, list it and continue the rest.
+4. Put each default, parked action and blocker in the task list as it happens; the final report gathers them: defaults with the alternative, parked actions and blockers.
+
+The mode lasts until the user writes a message that is not a reply to a notification; a short "ok" counts as back. Then ask the parked questions through the structured question tool, per the Asking rules.
+`
+    },
+    {
+      path: "skills/web-design/SKILL.md",
+      content: `---
+# Generated by packages/runtime/scripts/codex-repository-skills.ts from packages/runtime/src/instructions/gpt-6.2/skills/web-design/SKILL.md; edit the source and rebuild.
+name: web-design
+description: "Use when building, reshaping or judging the visual design of a web page or web app."
+---
+
+# Web design
+
+Rules for pages and web apps, judged on what renders: the visual direction, the systems, the semantics and the capture floor.
+
+## Shared core
+
+Judge every rule on the rendered result, from the captures. The one exception is the rules under Direction before code, which are checked as a plan in the worker's report or \`DESIGN.md\`, not on a render.
+
+Two tags mark rules that are not judged from a capture:
+
+- \`(behavior check)\` marks a rule no capture can show (a file, a process, an input sequence). Worker.operations runs it and reports it, and nobody infers it from a still.
+- \`(preference)\` marks taste: list it, do not repair it.
+
+A violation of any other rule is judged by this definition:
+
+A discrepancy is material, and starts a repair whatever its size, when it affects any of these: acceptance; hierarchy or composition; legibility (cramped, overlapping, clipped or disappearing text); responsiveness at a viewport or size the criteria list; whether text and numbers state the content correctly (a title that misstates what it covers); accessibility; interaction correctness; adherence to a reference; obvious production quality. Unnecessary text, headings, cards or badges are design defects. Only pure preference, with none of these effects, stays unrepaired: list it apart, marked optional.
+
+A number is binding only where a platform guideline fixes it; every other number is a default, marked \`(default)\`, that the design may override with a stated reason.
+
+Apply the skill's capture checklist on the final captures: the worker before reporting, the reviewer in its findings and the root in its own final pass. Before visual work is reported done, the worker also measures the padding and gaps on those captures against the spacing rules (in pixels or computed styles on a web, mobile or desktop render, in character cells on a terminal frame), repairs what it finds, captures again and names each place where content still touches a rule, border or edge, or says none remain. The reviewer compares the same captures and any measurements the worker recorded against the spacing rules and names each visible contact or missing padding by its location, or says it found none; it gives no number it did not read from a capture or a record. Check your own work as it takes shape, from captures wherever the environment can produce them. Report only checks actually run, and name each check not run.
+
+### Direction before code
+
+- When the brief leaves out the subject, the audience or the main job, confirm them with the user when one can answer, and otherwise state them as a proposal in the plan; remembered preferences or project context are a starting hint. The brief's own words outrank every avoid list below.
+- Let the subject supply the look: its trade, materials and idiom decide the visual choices, and the brief's real content stays in the work from start to finish. A ferry timetable and a toddler's game should look nothing alike.
+- Choose palette, type and layout on purpose and for this brief alone, accept visual risk when it earns its place, and treat each project as a chance to try something new instead of repeating what you do best.
+- Sketch a plan before building. It holds:
+  - a small named palette: four to six colors, each with a value and a role;
+  - the type roles;
+  - a layout idea in one sentence, compared through rough ASCII wireframes, with how the content aligns (left, centered or justified);
+  - two or three principles;
+  - an audit with two questions, "would I make this for any similar product?" and the competitor test (drop an idea that still works with a competitor's name on it);
+  - a rewrite of what fails, with a note of what changed and why.
+
+  Write code only from the revised plan.
+
+- Base the scope of work on the original render. Name the component and state and record strengths alongside problems. Keep a sound design as it is, polish isolated defects, and redesign for systemic issues within the brief. An explicit request for a new direction can warrant redesign even when the original works. Preserve working flows, meaningful content and deliberate expressive choices unless the brief puts them in scope. If the original cannot be rendered, disclose the gap and keep code observations distinct from visual findings.
+
+### Platform fidelity over invention
+
+- Use the platform's own components, navigation and conventions unless the brief gives a reason not to, and brand through the layer the platform leaves open.
+- Ported-from-a-website test: a fluent user of the platform never pauses at an off-spec control.
+- Rules here are platform concepts. Detect the project's stack and map each rule onto it; never assume one.
+
+### Design record
+
+- Read \`DESIGN.md\` at the project root before UI work and create or update it after. It holds: platform and stack, direction, color roles, type roles, spacing and shape, components and states, do and don't, and a brief log of the options already tried, so later passes explore new ground. Note a changed decision instead of silently overwriting it. (behavior check)
+
+### Focus expressive detail
+
+- Spend expressive effort where it helps someone understand or remember this product: perhaps one or two focal points or a recurring detail, with surrounding chrome supporting their hierarchy. Let the brief, existing expressive elements and the platform guide how quiet or rich the screen should be. (preference)
+- A labeled gray placeholder beats drawn art or emoji used as icons. (preference)
+
+### Structure and content
+
+- A border, divider, outline, label, eyebrow or number belongs only where it tells the reader something true about the content. Numbers mark a real sequence (steps, a timeline) and nothing else, so confirm it is one first. An eyebrow over every heading, all-caps labels and labels that say nothing are decoration, not structure.
+- With no real content in the brief, invent specific copy from the subject: generic words flatten a design as much as a generic layout does.
+
+### Copy
+
+- Interface text exists to help someone understand and act, so treat it as part of the design. Decide what the screen must convey and the shortest way to convey it, with one job for each piece of text.
+- Speak in the user's terms, calling a thing what the user calls it ("saved searches", not "query presets"). Say what a thing is or does without selling it; concrete beats clever.
+- Set text in sentence case unless the platform sets its own casing, leave out padding, keep the tone conversational and in step with the brand and its readers, and write in the active voice with everyday verbs.
+- A control names its outcome ("Send invoice", not "Submit"), and each action carries one name from first label to confirmation: the Duplicate button leads to a "Duplicated" confirmation.
+- When something fails or nothing is there yet, point the way. An error states what happened and how to recover, speaks as the interface and not as a person, and neither apologizes nor stays vague; an empty state invites the first action.
+
+### Spacing and alignment
+
+Models tend to ship cramped or misaligned spacing that a glance at the whole page misses, so these hold on every screen and are measured on the captures.
+
+- Use one spacing scale throughout. Every padding and gap is a step of it, because off-scale one-offs read as accident.
+- Give every container (card, panel, button, field, cell) padding on all sides, so text and media never touch its edge.
+- Keep a gap between every block and the rules, dividers, borders and section edges around it, below and beside it as well as above, so nothing sits flush against a line.
+- Let the content of a column share one left edge and one right edge: headings, text and the outer edges of cards line up, and an element that starts further in or out than its neighbours has a reason the design states. Two edges in one column read as a mistake.
+- Let no wrapped line begin with a dash or other closing punctuation (an em or en dash, comma, period, colon, or a closing quote or bracket). Join the mark to the word before it with a non-breaking join or the platform's text-wrap control, or reword (in a terminal frame, where no such join exists, reword or move the break), because a mark that wraps to a line start reads as a break. A dash that opens a line on purpose, such as an attribution, is fine.
+
+### Quality floor, unannounced
+
+- Text contrast is at least 4.5:1 and non-text control contrast at least 3:1. Color is never the only signal, and the colors work together as a palette.
+- Every state exists and is captured where reachable: hover or press, focus, disabled, loading, empty, error and long content.
+- The system's reduced-motion, larger-text and high-contrast settings, where the platform has them, change the render; under reduced motion, movement becomes a fade or nothing.
+
+### Iteration quality
+
+Change dependent decisions in order. Copy that determines type and layout comes before fitting them; motion follows stable layout and states. When the original render is available, compare the affected states with it before claiming the repairs held.
+
+Assess the design system, composition, alignment, contrast, distribution, placement and sizing, and responsiveness. Exercise fluid component and route animation and transitions, including reduced motion. For each interactive element check hover where applicable, press or tap, keyboard focus and disabled appearance where relevant. Follow platform conventions while preserving creative latitude.
+
+### Source credit
+
+Adapted from [unslop](https://github.com/heydamir/unslop/blob/620163eedb3529d9cd23a3994ed8d287d06f760d/skills/unslop/SKILL.md) by Damir Sokolovsky, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). HolyAgent rephrased and adapted its audit, restraint and ordering ideas for web, mobile, desktop and terminal interfaces; no source scripts or assets are included.
+
+## Web rules
+
+- Name the mode in the plan. An expressive page (marketing, editorial) is judged on point of view and composition; a task-oriented product UI is judged on familiarity and speed of use. (preference)
+- A product UI earns familiarity: one type family, motion of about 150 to 250 ms only as feedback to an action, no page-load choreography, and a modal only as a last resort. (default)
+
+### Hero and typography
+
+- Fill the hero with what is most distinctive about the subject, then pick the form that shows it best: a headline, an image, motion, a live demo or an interaction. The stock hero (one big figure over a small caption, a row of supporting stats, a gradient accent) needs a reason to be chosen.
+- Typography is where a page gets its character. One family may carry both display and body when it suits the brief; two work if they differ plainly. Pick faces for this brief and not the ones you reach for every time, and build a clear scale on the conventions of The Elements of Typographic Style, with weights, widths and spacing set on purpose. (preference)
+- Treat headline and display type as a design element in its own right and not a transparent carrier for the words.
+
+### Systems, not values
+
+- Space, type size, shadow and opacity come from small scales. For space, for example 4, 8, 12, 16, 24, 32, 48, 64 and 96, with no adjacent steps closer than about 25%. Symptom: near-identical gaps or one-off sizes in the capture. (default)
+- More space surrounds a group than sits inside it, so groups read at a glance.
+- Two font weights. Hierarchy comes from weight and color before size, with at most three text colors. (default)
+- The layout holds its hierarchy in grayscale before color is added. (preference)
+- Body text measure is 65 to 75 characters, and a line never spans a wide screen. A serif body face tolerates a somewhat longer measure but wants extra leading compared with a sans. (default)
+- Set section spacing in one place and keep selector specificity flat, so a class rule and an element rule never override each other's padding or margin. Symptom: uneven or doubled gaps between sections.
+- The layout holds from phone width to desktop with no horizontal scroll or clipped content.
+
+### Actions and hierarchy
+
+- One primary action per view, visibly dominant over the rest.
+- A destructive action is not a big red button by default; the strong styling sits inside its confirmation. Capture the confirmation step.
+- Destructive actions are confirmed or undoable. (behavior check)
+
+### Semantics and input
+
+- Buttons act and links navigate. A control that navigates is a link and one that acts is a button. (behavior check)
+- Icon-only buttons have an accessible label, and a tooltip on hover and focus where a pointer exists.
+- Focus is visible on every interactive element in a keyboard traversal. An outline is never removed without a visible replacement.
+- Forms accept paste, use the input type and autofill hint that fit each field, and never block the user. (behavior check)
+- After a failed submit, each error sits inline beside its field and focus moves to the first one. Capture that frame.
+
+### Content edge cases
+
+- Truncation, long words, an empty state and very long content render without overflow, overlap or a broken layout.
+- State that should survive a reload or a share lives in the URL: reload and open the copied URL fresh, and the same view returns. (behavior check)
+
+### Motion
+
+- Spend unprompted motion on one moment, such as a single load sequence or reveal, and do not scatter it: entrance animations on every section and hover effects on every card are the stock look. Feedback motion earns its place by making the change visible.
+- Only transform and opacity animate, never a blanket "all properties" transition. (behavior check)
+- Animations can be interrupted.
+
+### Themed browser surfaces
+
+- Selection color, caret, scrollbars and focus rings are styled as part of the design in both themes.
+
+## Refuse list
+
+The brief's own words win over this list. Unless the brief asks for it, and without filling a choice the brief leaves open with one of these defaults, avoid:
+
+- identical icon-card grids and hero metric tiles
+- a card-kit page: look-alike rounded panels, one corner radius whatever an element's rank, the same faint shadow on every panel, and gradients as ornament
+- picking out one word or phrase of a headline with italics, bold or another color
+- gradient text and side-stripe borders
+- glass as decoration (preference)
+- emoji as icons
+- a newspaper front page (hairline rules, square corners, dense multi-column text) for a subject that is not editorial (preference)
+- default-kit trimmings that show up regardless of subject: a trailing arrow on links and buttons, monospace captions on small data, off-black fills used in place of true black, labels shaped as a capitalized word, a dash and a fragment, and metadata strung together with dots
+- a warm paper-cream ground with a high-contrast serif and a terracotta accent, which has become a generated-page signature, or a near-black ground with one lone neon or red-orange accent (preference)
+
+## Capture checklist
+
+Capture at phone, tablet and desktop widths. At each width capture:
+
+- light and dark;
+- reduced motion on;
+- 200% text zoom.
+
+Also capture a keyboard-only focus traversal, each state of the key control, the confirmation of a destructive action and a failed form submit.
+`
+    }
+  ];
+});
 
 var CODEX_ASSET_VERSION, CODEX_MARKETPLACE = "holyagent-local", CODEX_PLUGIN, CODEX_MODEL = "gpt-6.2-sol", CODEX_DEFAULT_EFFORT = "medium", CODEX_STARTUP_GUIDANCE, json = (value) => `${JSON.stringify(value, null, 2)}
 `, plugin = "plugins/holyagent", codexSkillFiles, codexMarketplaceFiles = (assetVersion = CODEX_ASSET_VERSION) => [
@@ -23138,11 +24277,18 @@ var CODEX_ASSET_VERSION, CODEX_MARKETPLACE = "holyagent-local", CODEX_PLUGIN, CO
     })
   },
   ...codexSkillFiles.map(({ path, content }) => ({ path: `${plugin}/${path}`, content }))
-], roleProfiles, codexRoleFiles = () => ROUTES.map(({ roleTask, agent, mutability, independence }) => {
+], roleProfiles, nativeVisualReview, codexRoleFiles = () => ROUTES.map(({ roleTask, agent, mutability, independence }) => {
   const [effort, purpose] = roleProfiles[roleTask];
   const name = `holyagent-${agent}`;
   const scope = mutability === "ReadOnly" ? "Inspect and report without editing project files." : "Make changes within the paths or resources assigned to you.";
   const evidence = independence === "IndependentReview" ? "Review independently of implementation. Cite concrete evidence for each material finding." : "Report what changed, the checks run and any unresolved blockers.";
+  const guidance = [
+    `${purpose} ${scope} ${evidence} Keep Unknown or skipped checks distinct from Passed.`,
+    ...usesLibraryDocumentation(roleTask) ? [library_documentation_default.trim()] : [],
+    ...roleTask === "Reviewer.visual" ? [nativeVisualReview] : []
+  ].join(`
+
+`);
   return {
     path: `agents/${name}.toml`,
     content: [
@@ -23150,7 +24296,7 @@ var CODEX_ASSET_VERSION, CODEX_MARKETPLACE = "holyagent-local", CODEX_PLUGIN, CO
       `description = ${JSON.stringify(purpose)}`,
       `model = ${JSON.stringify(CODEX_MODEL)}`,
       `model_reasoning_effort = ${JSON.stringify(effort)}`,
-      `developer_instructions = ${JSON.stringify(`${purpose} ${scope} ${evidence}`)}`,
+      `developer_instructions = ${JSON.stringify(guidance)}`,
       ""
     ].join(`
 `)
@@ -23159,34 +24305,25 @@ var CODEX_ASSET_VERSION, CODEX_MARKETPLACE = "holyagent-local", CODEX_PLUGIN, CO
 var init_assets = __esm(() => {
   init_package();
   init_route();
+  init_captures();
   init_evidence_and_steering();
   init_recover_work();
-  init_SKILL();
-  init_SKILL2();
-  init_SKILL3();
+  init_library_documentation();
+  init_role_guidance();
+  init_catalog_generated();
   CODEX_ASSET_VERSION = version;
   CODEX_PLUGIN = `holyagent@${CODEX_MARKETPLACE}`;
   CODEX_STARTUP_GUIDANCE = `# HolyAgent
 
 If you are a specialist, stay in your assigned scope, verify your result, and report it to the root. Do not delegate.
 
-If you are the root, handle straightforward work directly. For independent work or material risk, load the HolyAgent workflow skill before choosing whether to delegate or ask for independent review. Use only the native tools the host actually exposes. If delegation is unavailable, continue authorized direct work and leave required independent checks open.
+If you are the root, handle straightforward work directly. For independent work, visual work or material risk, load the HolyAgent workflow skill before editing, delegating or asking for independent review. When delegating library research, use a documentation-capable role. Use only the native tools the host actually exposes. If delegation is unavailable, continue authorized direct work and leave required independent checks open.
 
 ${recover_work_default.trim()}
 
 ${evidence_and_steering_default.trim()}
 `;
-  codexSkillFiles = [
-    {
-      path: "skills/holyagent-workflow/SKILL.md",
-      content: `${SKILL_default3.trimEnd()}
-
-${evidence_and_steering_default.trim()}
-`
-    },
-    { path: "skills/hillclimb-iteration/SKILL.md", content: SKILL_default },
-    { path: "skills/instruction-writing/SKILL.md", content: SKILL_default2 }
-  ];
+  codexSkillFiles = catalog_generated_default;
   roleProfiles = {
     "Explorer.map": ["low", "Map the requested code paths and point to the files that own them."],
     "Explorer.lookup": ["low", "Find a specific fact in the codebase and cite its source."],
@@ -23207,10 +24344,16 @@ ${evidence_and_steering_default.trim()}
     "Reviewer.security": ["high", "Review security boundaries and substantiate material findings."],
     "Reviewer.artifact": ["medium", "Review the artifact against its audience and requirements."]
   };
+  nativeVisualReview = [
+    "Use only the available, authorized read-only capture and inspection tools. Do not edit the target or use another tool to bypass a restriction.",
+    captures_default.replace(/^You have no shell\.\s*/, "").trim()
+  ].join(`
+
+`);
 });
 
-import { mkdtemp as mkdtemp4 } from "fs/promises";
-import { isAbsolute as isAbsolute12, join as join29 } from "path";
+import { mkdtemp as mkdtemp5 } from "fs/promises";
+import { isAbsolute as isAbsolute13, join as join30 } from "path";
 var CODEX_STARTUP_MARKETPLACE = "holyagent/marketplace", catalogName = "root-only-models.json", verifiedCatalog = "d50b6749506d97e5f334dbabcb666eb1689f423cf3e88cfabdcf3c536b873068", Catalog, codexStartupConfig = (rootOnlyCatalogPath) => [
   `model = ${JSON.stringify(CODEX_MODEL)}`,
   `model_reasoning_effort = ${JSON.stringify(CODEX_DEFAULT_EFFORT)}`,
@@ -23243,7 +24386,7 @@ var init_startup = __esm(() => {
   StartupStageError = class StartupStageError extends TaggedError2("StartupStageError") {
   };
   readRootOnlyCatalog = fn2("readRootOnlyCatalog")(function* (file) {
-    if (!isAbsolute12(file))
+    if (!isAbsolute13(file))
       return yield* new StartupStageError({ detail: "Use an absolute path to the Codex catalog" });
     const text = yield* tryPromise2({
       try: () => Bun.file(file).text(),
@@ -23264,29 +24407,29 @@ var init_startup = __esm(() => {
     return [
       {
         path: "config.toml",
-        content: codexStartupConfig(catalog === undefined ? undefined : join29(target, catalogName))
+        content: codexStartupConfig(catalog === undefined ? undefined : join30(target, catalogName))
       },
       ...catalog === undefined ? [] : [{ path: catalogName, content: catalog }],
       { path: "AGENTS.md", content: CODEX_STARTUP_GUIDANCE },
       ...codexRoleFiles(),
       ...codexMarketplaceFiles(version).map(({ path, content }) => ({
-        path: join29(CODEX_STARTUP_MARKETPLACE, path),
+        path: join30(CODEX_STARTUP_MARKETPLACE, path),
         content
       }))
     ];
   });
   stageCodexStartup = fn2("stageCodexStartup")(function* (parent, catalogFile) {
-    if (!isAbsolute12(parent))
+    if (!isAbsolute13(parent))
       return yield* new StartupStageError({ detail: "Use an absolute staging directory" });
     if (catalogFile !== undefined)
       yield* readRootOnlyCatalog(catalogFile);
     const target = yield* tryPromise2({
-      try: () => mkdtemp4(join29(parent, "holyagent-codex-")),
+      try: () => mkdtemp5(join30(parent, "holyagent-codex-")),
       catch: (cause) => new StartupStageError({ detail: String(cause) })
     });
     const files = yield* codexStartupFiles(target, catalogFile);
     yield* forEach2(files, ({ path, content }) => tryPromise2({
-      try: () => Bun.write(join29(target, path), content),
+      try: () => Bun.write(join30(target, path), content),
       catch: (cause) => new StartupStageError({ detail: `${path}: ${String(cause)}` })
     }));
     return target;
@@ -23295,19 +24438,19 @@ var init_startup = __esm(() => {
 
 import { randomUUID as randomUUID5 } from "crypto";
 import {
-  lstat as lstat9,
-  mkdir as mkdir9,
-  mkdtemp as mkdtemp5,
+  lstat as lstat10,
+  mkdir as mkdir10,
+  mkdtemp as mkdtemp6,
   readdir as readdir5,
   readFile as readFile6,
-  realpath as realpath7,
+  realpath as realpath8,
   rename as rename7,
-  rm as rm10,
+  rm as rm11,
   writeFile as writeFile7
 } from "fs/promises";
-import { tmpdir as tmpdir3 } from "os";
-import { basename as basename8, dirname as dirname13, isAbsolute as isAbsolute13, join as join30, posix as posix6, resolve as resolve14, win32 as win327 } from "path";
-var Receipt, MarketplaceResult, PluginResult, PluginList, receiptFile, digest = (content) => Bun.CryptoHasher.hash("sha256", content, "hex"), fail10 = (detail) => new StartupStageError({ detail }), installCodex = "If Codex is already installed, put it on PATH. For a new installation, use the official stable release with `npm install -g @openai/codex@latest`, then rerun setup.", updateCodex = "Check the official release with `npm view @openai/codex@latest version --registry=https://registry.npmjs.org/`. Update through your existing installation channel only if the release is stable and newer than your installed copy.", startCodex = (home) => {
+import { tmpdir as tmpdir4 } from "os";
+import { basename as basename8, dirname as dirname14, isAbsolute as isAbsolute14, join as join31, posix as posix7, resolve as resolve14, win32 as win328 } from "path";
+var Receipt, MarketplaceResult, PluginResult, PluginList, receiptFile, digest = (content) => Bun.CryptoHasher.hash("sha256", content, "hex"), legacySkillDigests, fail11 = (detail) => new StartupStageError({ detail }), installCodex = "If Codex is already installed, put it on PATH. For a new installation, use the official stable release with `npm install -g @openai/codex@latest`, then rerun setup.", updateCodex = "Check the official release with `npm view @openai/codex@latest version --registry=https://registry.npmjs.org/`. Update through your existing installation channel only if the release is stable and newer than your installed copy.", startCodex = (home) => {
   const prompt = "Start Codex with this CODEX_HOME set before launch.";
   const note = " Setup does not start or change a session.";
   if (/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\u2018\u2019]/u.test(home))
@@ -23315,16 +24458,16 @@ var Receipt, MarketplaceResult, PluginResult, PluginList, receiptFile, digest = 
   const windows = process.platform === "win32";
   const command = windows ? `$env:CODEX_HOME = '${home.replaceAll("'", "''")}'; codex` : `CODEX_HOME='${home.replaceAll("'", "'\\''")}' codex`;
   return `${prompt}${note} ${windows ? "PowerShell" : "Shell"} command: ${command}`;
-}, codexVersion, verifiedRootOnlyRelease = "0.172.0", nativeQueries, defaultCodexHome = (env) => resolve14(env["HOLYAGENT_HOME"] || join30(homeDirectory2(env), ".holyagent"), "codex"), io2 = (path, perform) => tryPromise2({ try: perform, catch: (cause) => fail10(`${path}: ${String(cause)}`) }), statOptional = (path) => tryPromise2({ try: () => lstat9(path), catch: (cause) => cause }).pipe(catch_2((cause) => typeof cause === "object" && cause !== null && ("code" in cause) && cause.code === "ENOENT" ? succeed6(undefined) : fail5(fail10(`${path}: ${String(cause)}`)))), canonicalProfile, inside2, read2, checkPluginTree, record4 = (value) => typeof value === "object" && value !== null && !Array.isArray(value) ? Object.fromEntries(Object.entries(value)) : {}, parseToml = (content) => try_2({
+}, codexVersion, verifiedRootOnlyRelease = "0.172.0", nativeQueries, defaultCodexHome = (env) => resolve14(env["HOLYAGENT_HOME"] || join31(homeDirectory2(env), ".holyagent"), "codex"), io2 = (path, perform) => tryPromise2({ try: perform, catch: (cause) => fail11(`${path}: ${String(cause)}`) }), statOptional = (path) => tryPromise2({ try: () => lstat10(path), catch: (cause) => cause }).pipe(catch_2((cause) => typeof cause === "object" && cause !== null && ("code" in cause) && cause.code === "ENOENT" ? succeed6(undefined) : fail5(fail11(`${path}: ${String(cause)}`)))), canonicalProfile, inside2, read2, checkPluginTree, record4 = (value) => typeof value === "object" && value !== null && !Array.isArray(value) ? Object.fromEntries(Object.entries(value)) : {}, parseToml = (content) => try_2({
   try: () => record4(Bun.TOML.parse(content)),
-  catch: () => fail10("Invalid Codex config.toml; left it unchanged")
+  catch: () => fail11("Invalid Codex config.toml; left it unchanged")
 }), same2 = (a, b) => JSON.stringify(a) === JSON.stringify(b), localMarketplacePath = (path, platform) => {
   if (/[\p{Cc}]/u.test(path))
     return;
   if (path.split(platform === "win32" ? /[\\/]/ : "/").some((part) => part === "." || part === ".."))
     return;
   if (platform !== "win32")
-    return posix6.isAbsolute(path) ? posix6.normalize(path) : undefined;
+    return posix7.isAbsolute(path) ? posix7.normalize(path) : undefined;
   const extended = path.startsWith("\\\\?\\");
   if (extended && (path.includes("/") || path.slice(4).includes("\\\\")))
     return;
@@ -23333,22 +24476,22 @@ var Receipt, MarketplaceResult, PluginResult, PluginList, receiptFile, digest = 
     return;
   if (drivePath.slice(3).split("\\").some((part) => /[<>:"|?*]|[. ]$/u.test(part)))
     return;
-  return win327.normalize(drivePath);
+  return win328.normalize(drivePath);
 }, sameCodexMarketplacePath = (first, second, platform = process.platform) => {
   const a = localMarketplacePath(first, platform);
   const b = localMarketplacePath(second, platform);
   if (a === undefined || b === undefined)
     return false;
   return platform === "win32" ? a.toLowerCase() === b.toLowerCase() : a === b;
-}, resolvedLocalPath = (path) => io2(path, () => realpath7(path)).pipe(map5((actual) => localMarketplacePath(actual, process.platform)), orElseSucceed2(() => {
+}, resolvedLocalPath = (path) => io2(path, () => realpath8(path)).pipe(map5((actual) => localMarketplacePath(actual, process.platform)), orElseSucceed2(() => {
   return;
-})), sameResolvedMarketplace, receiptFor = (content) => decodeUnknownEffect2(Receipt, { onExcessProperty: "error" })(content).pipe(mapError2(() => fail10("Invalid HolyAgent Codex setup receipt; no files changed"))), priorMarketplaceProof, marketplaceConflict = (source) => {
+})), sameResolvedMarketplace, receiptFor = (content) => decodeUnknownEffect2(Receipt, { onExcessProperty: "error" })(content).pipe(mapError2(() => fail11("Invalid HolyAgent Codex setup receipt; no files changed"))), priorMarketplaceProof, marketplaceConflict = (source) => {
   const local = typeof source === "string" ? localMarketplacePath(source, process.platform) : undefined;
-  return fail10(`Codex already has a different marketplace named ${CODEX_MARKETPLACE}${local === undefined ? "" : ` at ${local}`}; kept it unchanged. Use a separate --codex-home, or restore the original HolyAgent marketplace and review again.`);
+  return fail11(`Codex already has a different marketplace named ${CODEX_MARKETPLACE}${local === undefined ? "" : ` at ${local}`}; kept it unchanged. Use a separate --codex-home, or restore the original HolyAgent marketplace and review again.`);
 }, marketplaceLink, marketplaceHeader, sourceLine, relinkMarketplaceConfig, developerLine, ownedInstruction = (asset, before) => {
   if (asset.path === "AGENTS.md")
     return true;
-  if (asset.path === join30(CODEX_STARTUP_MARKETPLACE, "plugins", "holyagent", "skills", "holyagent-workflow", "SKILL.md"))
+  if (asset.path === join31(CODEX_STARTUP_MARKETPLACE, "plugins", "holyagent", "skills", "holyagent-workflow", "SKILL.md"))
     return true;
   const line = asset.content.match(developerLine)?.[0];
   return asset.path.startsWith("agents/holyagent-") && asset.path.endsWith(".toml") && line !== undefined && before.replace(developerLine, () => line) === asset.content;
@@ -23376,7 +24519,12 @@ var init_setup2 = __esm(() => {
       enabled: Boolean3
     }))
   });
-  receiptFile = join30("holyagent", "setup-v1.json");
+  receiptFile = join31("holyagent", "setup-v1.json");
+  legacySkillDigests = new Map(Object.entries({
+    "skills/holyagent-workflow/SKILL.md": "4b28cbd8e983e775912863308c7bad5312b1e8a7020515256ace6e3f21dd84a7",
+    "skills/hillclimb-iteration/SKILL.md": "a73179371cd89d1e91f5c71606dea457d1cc2da9d9979551fbfc98e929b6c36d",
+    "skills/instruction-writing/SKILL.md": "b57da710c2750a24b3ee3d458722b2aea4b6e3878b46d31d48355050d9688304"
+  }).map(([path, hash]) => [join31(CODEX_STARTUP_MARKETPLACE, "plugins", "holyagent", path), hash]));
   codexVersion = /^codex-cli (\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?)\s*$/m;
   nativeQueries = [
     { path: ["plugin", "marketplace", "add"], flags: ["json"] },
@@ -23387,28 +24535,28 @@ var init_setup2 = __esm(() => {
     const target = resolve14(candidate);
     const root = yield* statOptional(target);
     if (root !== undefined && !root.isDirectory())
-      return yield* fail10(`Not a real profile directory: ${target}`);
+      return yield* fail11(`Not a real profile directory: ${target}`);
     let ancestor = target;
     const suffix = [];
     while ((yield* statOptional(ancestor)) === undefined) {
       suffix.unshift(basename8(ancestor));
-      ancestor = dirname13(ancestor);
+      ancestor = dirname14(ancestor);
     }
-    return join30(yield* io2(ancestor, () => realpath7(ancestor)), ...suffix);
+    return join31(yield* io2(ancestor, () => realpath8(ancestor)), ...suffix);
   });
   inside2 = fn2("codexSetupPath")(function* (home, relativePath) {
     let path = home;
     const root = yield* statOptional(home);
     if (root !== undefined && !root.isDirectory())
-      return yield* fail10(`Not a real profile directory: ${home}`);
+      return yield* fail11(`Not a real profile directory: ${home}`);
     const pieces = relativePath.split(/[\\/]/);
     if (pieces.some((piece) => piece === "" || piece === "." || piece === ".."))
-      return yield* fail10(`Invalid relative profile path: ${relativePath}`);
+      return yield* fail11(`Invalid relative profile path: ${relativePath}`);
     for (const [i, piece] of pieces.entries()) {
-      path = join30(path, piece);
+      path = join31(path, piece);
       const entry = yield* statOptional(path);
       if (entry !== undefined && (entry.isSymbolicLink() || i < pieces.length - 1 && !entry.isDirectory()))
-        return yield* fail10(`Not a real profile path: ${path}`);
+        return yield* fail11(`Not a real profile path: ${path}`);
     }
     return path;
   });
@@ -23418,14 +24566,14 @@ var init_setup2 = __esm(() => {
     if (stat === undefined)
       return;
     if (!stat.isFile())
-      return yield* fail10(`Not a regular profile file: ${file}`);
+      return yield* fail11(`Not a regular profile file: ${file}`);
     return yield* io2(file, () => readFile6(file, "utf8"));
   });
   checkPluginTree = fn2("checkCodexPluginTree")(function* (home, root, expected, complete) {
     const allowed = new Set(expected.map(({ path }) => path));
     const directories = new Set([root]);
     for (const { path } of expected)
-      for (let parent = dirname13(path);parent !== root; parent = dirname13(parent))
+      for (let parent = dirname14(path);parent !== root; parent = dirname14(parent))
         directories.add(parent);
     for (const directory of directories) {
       const absolute = yield* inside2(home, directory);
@@ -23433,18 +24581,18 @@ var init_setup2 = __esm(() => {
       if (stat === undefined && !complete)
         continue;
       if (stat === undefined || !stat.isDirectory())
-        return yield* fail10(`Missing or invalid Codex plugin directory: ${absolute}`);
+        return yield* fail11(`Missing or invalid Codex plugin directory: ${absolute}`);
       const names = yield* io2(absolute, () => readdir5(absolute));
       for (const name of names) {
-        const file = join30(directory, name);
+        const file = join31(directory, name);
         if (!allowed.has(file) && !directories.has(file))
-          return yield* fail10(`Kept unowned entry in Codex plugin: ${join30(home, file)}`);
+          return yield* fail11(`Kept unowned entry in Codex plugin: ${join31(home, file)}`);
       }
     }
     if (complete) {
       for (const { path, content } of expected)
         if ((yield* read2(home, path)) !== content)
-          return yield* fail10(`Kept modified Codex plugin cache: ${join30(home, path)}`);
+          return yield* fail11(`Kept modified Codex plugin cache: ${join31(home, path)}`);
     }
   });
   sameResolvedMarketplace = fn2("sameResolvedCodexMarketplace")(function* (left, right) {
@@ -23457,8 +24605,8 @@ var init_setup2 = __esm(() => {
     return a !== undefined && b !== undefined && a.isDirectory() && b.isDirectory() && a.ino > 0 && a.ino === b.ino && a.dev === b.dev;
   });
   priorMarketplaceProof = fn2("priorCodexMarketplaceProof")(function* (market) {
-    const oldHome = dirname13(dirname13(market));
-    const expected = join30(oldHome, CODEX_STARTUP_MARKETPLACE);
+    const oldHome = dirname14(dirname14(market));
+    const expected = join31(oldHome, CODEX_STARTUP_MARKETPLACE);
     if (!sameCodexMarketplacePath(expected, market))
       return;
     const prior = yield* resolvedLocalPath(yield* inside2(oldHome, CODEX_STARTUP_MARKETPLACE));
@@ -23468,14 +24616,19 @@ var init_setup2 = __esm(() => {
     if (snapshot === undefined)
       return;
     const receipt = yield* receiptFor(snapshot);
-    const installed = codexMarketplaceFiles().map(({ path, content }) => ({
-      path: join30(CODEX_STARTUP_MARKETPLACE, path),
+    const current = codexMarketplaceFiles().map(({ path, content }) => ({
+      path: join31(CODEX_STARTUP_MARKETPLACE, path),
       content
     }));
+    const legacy = current.filter(({ path }, index) => index < 2 || legacySkillDigests.has(path));
+    const recordedPaths = Object.keys(receipt.files).filter((path) => path.startsWith(`${CODEX_STARTUP_MARKETPLACE}/`) || path.startsWith(`${CODEX_STARTUP_MARKETPLACE}\\`));
+    const installed = [current, legacy].find((layout) => recordedPaths.length === layout.length && layout.every(({ path }) => Object.hasOwn(receipt.files, path)));
+    if (installed === undefined)
+      return;
     const catalog = installed[0];
     if (catalog === undefined || (yield* read2(oldHome, catalog.path)) !== catalog.content)
       return;
-    const pluginRoot = join30(CODEX_STARTUP_MARKETPLACE, "plugins", "holyagent");
+    const pluginRoot = join31(CODEX_STARTUP_MARKETPLACE, "plugins", "holyagent");
     yield* checkPluginTree(oldHome, pluginRoot, installed.slice(1), false);
     for (const { path } of installed) {
       const file = yield* read2(oldHome, path);
@@ -23513,7 +24666,7 @@ var init_setup2 = __esm(() => {
   relinkMarketplaceConfig = fn2("relinkCodexMarketplaceConfig")(function* (text, settings, target) {
     const headers = [...text.matchAll(marketplaceHeader)];
     const header = headers.length === 1 ? headers[0] : undefined;
-    const unsupported = fail10(`Kept ${CODEX_MARKETPLACE} unchanged because the registered source cannot be safely updated in this config.toml format. Use a separate --codex-home.`);
+    const unsupported = fail11(`Kept ${CODEX_MARKETPLACE} unchanged because the registered source cannot be safely updated in this config.toml format. Use a separate --codex-home.`);
     if (header?.index === undefined)
       return yield* unsupported;
     const start = header.index + header[0].length;
@@ -23546,15 +24699,15 @@ var init_setup2 = __esm(() => {
     const wantedV2 = record4(wantedFeatures.multi_agent_v2);
     const v2Matches = wantedFeatures.multi_agent_v2 === false ? currentFeatures.multi_agent_v2 === false : foundV2.enabled === wantedV2.enabled && foundV2.disable_native_tools === wantedV2.disable_native_tools;
     if (currentAgents.enabled !== wantedAgents.enabled || currentAgents.max_depth !== wantedAgents.max_depth || !v2Matches || !same2(current.model_catalog_json, wanted.model_catalog_json) || wantedAgents.enabled === true && !same2(record4(currentFeatures.code_mode).direct_only_tool_namespaces, record4(wantedFeatures.code_mode).direct_only_tool_namespaces))
-      return yield* fail10("Existing Codex delegation settings do not match this mode. Use a separate --codex-home, or keep its original --root-only-catalog. Nothing was written.");
+      return yield* fail11("Existing Codex delegation settings do not match this mode. Use a separate --codex-home, or keep its original --root-only-catalog. Nothing was written.");
   });
   store2 = fn2("writeOwnedCodexSetupFile")(function* (home, relativePath, expected, content) {
     if (expected === content)
       return;
     const path = yield* inside2(home, relativePath);
-    yield* io2(path, () => mkdir9(dirname13(path), { recursive: true }));
+    yield* io2(path, () => mkdir10(dirname14(path), { recursive: true }));
     if ((yield* read2(home, relativePath)) !== expected)
-      return yield* fail10(`Profile changed during setup: ${path}`);
+      return yield* fail11(`Profile changed during setup: ${path}`);
     if (expected === undefined) {
       yield* io2(path, () => writeFile7(path, content, { flag: "wx", mode: 384 }));
       return;
@@ -23563,63 +24716,63 @@ var init_setup2 = __esm(() => {
     yield* io2(path, () => writeFile7(next, content, { flag: "wx", mode: 384 }));
     yield* gen2(function* () {
       if ((yield* read2(home, relativePath)) !== expected)
-        return yield* fail10(`Profile changed during setup: ${path}`);
+        return yield* fail11(`Profile changed during setup: ${path}`);
       yield* io2(path, () => rename7(next, path));
-    }).pipe(ensuring2(io2(next, () => rm10(next, { force: true })).pipe(ignore2)));
+    }).pipe(ensuring2(io2(next, () => rm11(next, { force: true })).pipe(ignore2)));
   });
   checkNativeCodex = fn2("validateNativeCodexCapabilities")(function* (run) {
-    return yield* acquireUseRelease2(io2(tmpdir3(), () => mkdtemp5(join30(tmpdir3(), "holyagent-codex-probe-"))), (probe) => gen2(function* () {
+    return yield* acquireUseRelease2(io2(tmpdir4(), () => mkdtemp6(join31(tmpdir4(), "holyagent-codex-probe-"))), (probe) => gen2(function* () {
       const release = codexVersion.exec(yield* run(["--version"], probe))?.[1];
       if (release === undefined)
-        return yield* fail10("`codex --version` did not identify the native CLI.");
+        return yield* fail11("`codex --version` did not identify the native CLI.");
       yield* forEach2(nativeQueries, ({ path, flags }) => gen2(function* () {
         const help = yield* run([...path, "--help"], probe);
         const command = `codex ${path.join(" ")}`;
         const usage = new RegExp(`^Usage: codex(?:\\.exe)? ${path.join(" ")}(?:\\s|$)`, "m");
         if (!usage.test(help))
-          return yield* fail10(`${command} is not available.`);
+          return yield* fail11(`${command} is not available.`);
         for (const flag of flags)
           if (!new RegExp(`(?:^|[ \\t,])--${flag}(?:[ \\t=,]|$)`, "m").test(help))
-            return yield* fail10(`${command} does not support --${flag}.`);
-      })).pipe(mapError2(({ detail }) => fail10(`Detected Codex ${release}. ${detail}`)));
+            return yield* fail11(`${command} does not support --${flag}.`);
+      })).pipe(mapError2(({ detail }) => fail11(`Detected Codex ${release}. ${detail}`)));
       return release;
-    }), (probe) => io2(probe, () => rm10(probe, { recursive: true, force: true })).pipe(ignore2)).pipe(mapError2((error) => fail10(`Incompatible native Codex CLI. ${error.detail} ${updateCodex}`)));
+    }), (probe) => io2(probe, () => rm11(probe, { recursive: true, force: true })).pipe(ignore2)).pipe(mapError2((error) => fail11(`Incompatible native Codex CLI. ${error.detail} ${updateCodex}`)));
   });
   setupCodex = fn2("setupCodex")(function* (env, options) {
-    if (!isAbsolute13(options.home))
-      return yield* fail10("--codex-home must be an absolute path");
+    if (!isAbsolute14(options.home))
+      return yield* fail11("--codex-home must be an absolute path");
     const home = yield* canonicalProfile(options.home);
-    if (home === dirname13(home))
-      return yield* fail10("Choose a dedicated Codex profile, not a filesystem root");
+    if (home === dirname14(home))
+      return yield* fail11("Choose a dedicated Codex profile, not a filesystem root");
     const version = options.version ?? CODEX_ASSET_VERSION;
     if (!/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/.test(version))
-      return yield* fail10("Invalid HolyAgent plugin version");
+      return yield* fail11("Invalid HolyAgent plugin version");
     const shell = yield* Shell;
     const native = yield* shell.which("codex", { includeBunBin: true });
     if (!options.dryRun && isNone2(native))
-      return yield* fail10(`Codex is not on PATH. Preview does not require it. ${installCodex}`);
+      return yield* fail11(`Codex is not on PATH. Preview does not require it. ${installCodex}`);
     const run = (args, profile = home) => shell.run("codex", args, {
       cwd: homeDirectory2(env),
       env: { CODEX_HOME: profile, NO_COLOR: "1" }
-    }).pipe(flatMap2((result) => result.exitCode === 0 ? succeed6(result.stdout) : fail5(fail10(`codex ${args.join(" ")} failed (exit ${result.exitCode}): ${result.stderr.trim().slice(0, 600)}`))));
+    }).pipe(flatMap2((result) => result.exitCode === 0 ? succeed6(result.stdout) : fail5(fail11(`codex ${args.join(" ")} failed (exit ${result.exitCode}): ${result.stderr.trim().slice(0, 600)}`))));
     const desired = yield* codexStartupFiles(home, options.catalog, version);
     const legacy = codexMarketplaceFiles().map(({ path, content }) => ({
-      path: join30(CODEX_STARTUP_MARKETPLACE, path),
+      path: join31(CODEX_STARTUP_MARKETPLACE, path),
       content
     }));
     const config = desired.find(({ path }) => path === "config.toml")?.content;
     if (config === undefined)
-      return yield* fail10("Missing bundled Codex startup configuration");
+      return yield* fail11("Missing bundled Codex startup configuration");
     const beforeConfig = yield* read2(home, "config.toml");
     const beforeOverride = yield* read2(home, "AGENTS.override.md");
     if (beforeOverride?.trim())
-      return yield* fail10("This profile has an AGENTS.override.md that would hide HolyAgent startup guidance. Kept it unchanged. Use another --codex-home.");
+      return yield* fail11("This profile has an AGENTS.override.md that would hide HolyAgent startup guidance. Kept it unchanged. Use another --codex-home.");
     const settings = beforeConfig === undefined ? {} : yield* parseToml(beforeConfig);
     if (record4(settings.features).plugins === false)
-      return yield* fail10("This profile disables Codex plugins ([features] plugins = false). No files changed.");
+      return yield* fail11("This profile disables Codex plugins ([features] plugins = false). No files changed.");
     if (beforeConfig !== undefined)
       yield* checkPolicy(settings, yield* parseToml(config));
-    const market = join30(home, CODEX_STARTUP_MARKETPLACE);
+    const market = join31(home, CODEX_STARTUP_MARKETPLACE);
     const registration = record4(settings.marketplaces)[CODEX_MARKETPLACE];
     const registered = record4(registration);
     if (registration !== undefined && Object.keys(registered).length === 0)
@@ -23628,19 +24781,20 @@ var init_setup2 = __esm(() => {
     const relinkedConfig = link.kind === "relink" && beforeConfig !== undefined ? yield* relinkMarketplaceConfig(beforeConfig, settings, market) : undefined;
     const plugin = record4(record4(settings.plugins)[CODEX_PLUGIN]);
     if (plugin.enabled === false)
-      return yield* fail10("The HolyAgent Codex plugin is disabled in this profile; left that choice unchanged");
+      return yield* fail11("The HolyAgent Codex plugin is disabled in this profile; left that choice unchanged");
     const beforeReceipt = yield* read2(home, receiptFile);
     const receipt = beforeReceipt === undefined ? { files: {} } : yield* receiptFor(beforeReceipt);
     const assets = yield* forEach2(desired.filter(({ path }) => path !== "config.toml"), (asset) => gen2(function* () {
       const before = yield* read2(home, asset.path);
       const previousDigest = receipt.files[asset.path];
-      const edited = before !== undefined && before !== asset.content && digest(before) !== previousDigest && before !== legacy.find(({ path }) => path === asset.path)?.content;
+      const beforeDigest = before === undefined ? undefined : digest(before);
+      const edited = before !== undefined && before !== asset.content && beforeDigest !== previousDigest && beforeDigest !== legacySkillDigests.get(asset.path) && before !== legacy.find(({ path }) => path === asset.path)?.content;
       const conflict = edited && previousDigest !== undefined && /^[a-f0-9]{64}$/.test(previousDigest) && ownedInstruction(asset, before);
       if (edited && !(conflict && (options.dryRun ? options.managedInstructions === "review" : options.managedInstructions === "replace" && options.expectedPlan !== undefined)))
-        return yield* fail10(`Kept modified or unowned Codex setup file: ${join30(home, asset.path)}`);
+        return yield* fail11(`Kept modified or unowned Codex setup file: ${join31(home, asset.path)}`);
       return { ...asset, before, conflict };
     }));
-    const sourceRoot = join30(CODEX_STARTUP_MARKETPLACE, "plugins", "holyagent");
+    const sourceRoot = join31(CODEX_STARTUP_MARKETPLACE, "plugins", "holyagent");
     const pluginAssets = assets.filter(({ path }) => path.startsWith(sourceRoot));
     yield* checkPluginTree(home, sourceRoot, pluginAssets, false);
     const nextReceipt = `${JSON.stringify({
@@ -23648,9 +24802,9 @@ var init_setup2 = __esm(() => {
       files: Object.fromEntries(assets.map(({ path, content }) => [path, digest(content)]))
     }, null, 2)}
 `;
-    const cache = join30("plugins", "cache", CODEX_MARKETPLACE, "holyagent", version);
+    const cache = join31("plugins", "cache", CODEX_MARKETPLACE, "holyagent", version);
     const expectedCache = pluginAssets.map(({ path, content }) => ({
-      path: join30(cache, path.slice(sourceRoot.length + 1)),
+      path: join31(cache, path.slice(sourceRoot.length + 1)),
       content
     }));
     const cached = yield* statOptional(yield* inside2(home, cache));
@@ -23668,7 +24822,7 @@ var init_setup2 = __esm(() => {
       assets.map(({ path, before, content }) => [path, before, content])
     ]));
     if (options.expectedPlan !== undefined && options.expectedPlan !== fingerprint)
-      return yield* fail10("The Codex profile changed after review. Open setup and review it again.");
+      return yield* fail11("The Codex profile changed after review. Open setup and review it again.");
     const lines = [
       `~ Codex home: ${home}`,
       `~ Startup: ${options.catalog === undefined ? "direct-only (native subagents disabled for this profile)" : "adaptive, native V1 root-only (depth one)"}`,
@@ -23684,7 +24838,7 @@ var init_setup2 = __esm(() => {
       `~ ${startCodex(home)}`
     ];
     const managedConflicts = assets.filter(({ conflict }) => conflict).map(({ path }) => ({
-      file: join30(home, path),
+      file: join31(home, path),
       detail: "Edited since setup. Replace with the bundled instructions and save a copy of the current file."
     }));
     if (options.dryRun)
@@ -23696,17 +24850,17 @@ var init_setup2 = __esm(() => {
       };
     const backups = [];
     let relinked = false;
-    const backupRoot = join30("holyagent", "setup-backups", randomUUID5());
+    const backupRoot = join31("holyagent", "setup-backups", randomUUID5());
     const verifyActiveMarketplace = fn2("verifyActiveCodexMarketplace")(function* () {
       const liveConfig = yield* read2(home, "config.toml");
       if (liveConfig === undefined)
-        return yield* fail10("Codex config.toml disappeared during setup.");
+        return yield* fail11("Codex config.toml disappeared during setup.");
       const liveSettings = yield* parseToml(liveConfig);
       const active = record4(record4(liveSettings.marketplaces)[CODEX_MARKETPLACE]);
       if ((yield* marketplaceLink(active, market)).kind !== "keep")
-        return yield* fail10("The active Codex marketplace source changed during setup. Review it again.");
+        return yield* fail11("The active Codex marketplace source changed during setup. Review it again.");
       if (record4(liveSettings.features).plugins === false || record4(record4(liveSettings.plugins)[CODEX_PLUGIN]).enabled === false)
-        return yield* fail10("The HolyAgent plugin is now disabled. Setup kept that choice unchanged.");
+        return yield* fail11("The HolyAgent plugin is now disabled. Setup kept that choice unchanged.");
       yield* checkPolicy(liveSettings, yield* parseToml(config));
       yield* checkPluginTree(home, sourceRoot, pluginAssets, true);
     });
@@ -23716,7 +24870,7 @@ var init_setup2 = __esm(() => {
         run: gen2(function* () {
           const version = yield* checkNativeCodex(run);
           if (options.catalog !== undefined && version !== verifiedRootOnlyRelease)
-            return yield* fail10(`Codex ${version} supports plugin setup, but native root-only delegation has not been verified on this build. Remove --root-only-catalog and use a separate direct-only profile. No profile files were changed.`);
+            return yield* fail11(`Codex ${version} supports plugin setup, but native root-only delegation has not been verified on this build. Remove --root-only-catalog and use a separate direct-only profile. No profile files were changed.`);
           lines.push(`= Codex CLI ${version}: marketplace and plugin commands verified`);
         })
       },
@@ -23724,13 +24878,13 @@ var init_setup2 = __esm(() => {
         label: "Codex profile files",
         run: gen2(function* () {
           if ((yield* canonicalProfile(options.home)) !== home || (yield* read2(home, "config.toml")) !== beforeConfig || (yield* read2(home, "AGENTS.override.md")) !== beforeOverride || (yield* read2(home, receiptFile)) !== beforeReceipt || !same2(yield* marketplaceLink(registered, market), link))
-            return yield* fail10(`Profile changed during setup: ${join30(home, "config.toml")}`);
+            return yield* fail11(`Profile changed during setup: ${join31(home, "config.toml")}`);
           if (options.expectedPlan !== undefined) {
             for (const asset of assets)
               if ((yield* read2(home, asset.path)) !== asset.before)
-                return yield* fail10(`Profile changed during setup: ${join30(home, asset.path)}. Review it again.`);
+                return yield* fail11(`Profile changed during setup: ${join31(home, asset.path)}. Review it again.`);
           }
-          yield* io2(home, () => mkdir9(home, { recursive: true, mode: 448 }));
+          yield* io2(home, () => mkdir10(home, { recursive: true, mode: 448 }));
           if (beforeConfig === undefined)
             yield* store2(home, "config.toml", undefined, config);
           for (const asset of assets) {
@@ -23739,14 +24893,14 @@ var init_setup2 = __esm(() => {
               yield* replace;
               continue;
             }
-            const backup = join30(backupRoot, asset.path);
+            const backup = join31(backupRoot, asset.path);
             yield* store2(home, backup, undefined, asset.before);
-            const backupFile = join30(home, backup);
+            const backupFile = join31(home, backup);
             backups.push(backupFile);
             yield* replace.pipe(uninterruptible2, onError2(() => gen2(function* () {
               if ((yield* read2(home, asset.path)) !== asset.before)
                 return;
-              yield* io2(backupFile, () => rm10(backupFile, { force: true }));
+              yield* io2(backupFile, () => rm11(backupFile, { force: true }));
               backups.pop();
             }).pipe(ignore2)));
             lines.push(`+ Codex instructions: backup saved in ${backupFile}`);
@@ -23761,14 +24915,14 @@ var init_setup2 = __esm(() => {
           run: gen2(function* () {
             if (relinkedConfig !== undefined) {
               if (!same2(yield* marketplaceLink(registered, market), link))
-                return yield* fail10("The previous HolyAgent marketplace changed. Review setup again.");
+                return yield* fail11("The previous HolyAgent marketplace changed. Review setup again.");
               yield* gen2(function* () {
                 yield* store2(home, "config.toml", beforeConfig, relinkedConfig);
                 relinked = true;
               }).pipe(uninterruptible2);
               return;
             }
-            yield* decodeUnknownEffect2(fromJsonString2(MarketplaceResult))(yield* run(["plugin", "marketplace", "add", market, "--json"])).pipe(mapError2(() => fail10("Codex did not confirm the expected marketplace")));
+            yield* decodeUnknownEffect2(fromJsonString2(MarketplaceResult))(yield* run(["plugin", "marketplace", "add", market, "--json"])).pipe(mapError2(() => fail11("Codex did not confirm the expected marketplace")));
           })
         }
       ] : [],
@@ -23778,16 +24932,16 @@ var init_setup2 = __esm(() => {
           if (install) {
             yield* reportSetupActivity(`Installing ${CODEX_PLUGIN} ${version}`);
             yield* verifyActiveMarketplace();
-            const result = yield* decodeUnknownEffect2(fromJsonString2(PluginResult))(yield* run(["plugin", "add", CODEX_PLUGIN, "--json"])).pipe(mapError2(() => fail10("Codex did not confirm the expected plugin")));
+            const result = yield* decodeUnknownEffect2(fromJsonString2(PluginResult))(yield* run(["plugin", "add", CODEX_PLUGIN, "--json"])).pipe(mapError2(() => fail11("Codex did not confirm the expected plugin")));
             if (result.version !== version)
-              return yield* fail10(`Codex installed version ${result.version}, expected ${version}`);
+              return yield* fail11(`Codex installed version ${result.version}, expected ${version}`);
             yield* checkPluginTree(home, cache, expectedCache, true);
           }
           yield* reportSetupActivity(`Checking enabled version ${version}`);
           yield* verifyActiveMarketplace();
-          const list = yield* decodeUnknownEffect2(fromJsonString2(PluginList))(yield* run(["plugin", "list", "--marketplace", CODEX_MARKETPLACE, "--json"])).pipe(mapError2(() => fail10("Codex did not report enabled plugins for this profile")));
+          const list = yield* decodeUnknownEffect2(fromJsonString2(PluginList))(yield* run(["plugin", "list", "--marketplace", CODEX_MARKETPLACE, "--json"])).pipe(mapError2(() => fail11("Codex did not report enabled plugins for this profile")));
           if (!list.installed.some((item) => item.pluginId === CODEX_PLUGIN && item.enabled && item.version === version))
-            return yield* fail10(`Codex did not report ${CODEX_PLUGIN} enabled at ${version}`);
+            return yield* fail11(`Codex did not report ${CODEX_PLUGIN} enabled at ${version}`);
           lines.push(`= Codex plugin: enabled at ${version} in this local profile (verified)`);
         })
       }
@@ -23800,15 +24954,15 @@ var init_setup2 = __esm(() => {
       }
       if (backups.length > 0)
         detail.push(`Backups: ${backups.join(", ")}`);
-      return yield* fail10(detail.join(`
+      return yield* fail11(detail.join(`
 `));
     })));
     return { ok: true, lines, fingerprint };
   });
 });
 
-import { lstat as lstat10, realpath as realpath8, stat as stat5, writeFile as writeFile8 } from "fs/promises";
-import { basename as basename9, dirname as dirname14, extname, isAbsolute as isAbsolute14, join as join31, relative as relative7, resolve as resolve15, sep as sep8 } from "path";
+import { lstat as lstat11, realpath as realpath9, stat as stat5, writeFile as writeFile8 } from "fs/promises";
+import { basename as basename9, dirname as dirname15, extname, isAbsolute as isAbsolute15, join as join32, relative as relative8, resolve as resolve15, sep as sep8 } from "path";
 var failed3 = (message) => new SetupFailure({ message }), portableFiles = (version) => [
   {
     path: "plugin.json",
@@ -23858,9 +25012,9 @@ var failed3 = (message) => new SetupFailure({ message }), portableFiles = (versi
   end.writeUInt32LE(offset, 16);
   return Buffer.concat([...body, central, end]);
 }, inside3 = (root, path) => {
-  const rest = relative7(root, path);
-  return rest !== ".." && !rest.startsWith(`..${sep8}`) && !isAbsolute14(rest);
-}, isOrdinaryZip = (path) => !/\p{Cc}/u.test(path) && !/[/\\]$/.test(path) && extname(path).toLowerCase() === ".zip" && (process.platform !== "win32" || !/^[/\\]{2}/.test(path) && !/^\w:(?![/\\])/.test(path) && !/[:<>|?*"]/.test(path.replace(/^[a-z]:/i, "")) && !/^(?:con|prn|aux|nul|com[1-9\u00B9\u00B2\u00B3]|lpt[1-9\u00B9\u00B2\u00B3])(?:\.|$)/iu.test(basename9(path))), existsAt = (path, failure) => tryPromise2({ try: () => lstat10(path).then(() => true), catch: (cause) => cause }).pipe(catch_2((cause) => hasCode(cause, "ENOENT") ? succeed6(false) : fail5(failed3(failure)))), canonicalHome, destination, exportCodexCloud;
+  const rest = relative8(root, path);
+  return rest !== ".." && !rest.startsWith(`..${sep8}`) && !isAbsolute15(rest);
+}, isOrdinaryZip = (path) => !/\p{Cc}/u.test(path) && !/[/\\]$/.test(path) && extname(path).toLowerCase() === ".zip" && (process.platform !== "win32" || !/^[/\\]{2}/.test(path) && !/^\w:(?![/\\])/.test(path) && !/[:<>|?*"]/.test(path.replace(/^[a-z]:/i, "")) && !/^(?:con|prn|aux|nul|com[1-9\u00B9\u00B2\u00B3]|lpt[1-9\u00B9\u00B2\u00B3])(?:\.|$)/iu.test(basename9(path))), existsAt = (path, failure) => tryPromise2({ try: () => lstat11(path).then(() => true), catch: (cause) => cause }).pipe(catch_2((cause) => hasCode(cause, "ENOENT") ? succeed6(false) : fail5(failed3(failure)))), canonicalHome, destination, exportCodexCloud;
 var init_cloud = __esm(() => {
   init_dist();
   init_files();
@@ -23875,14 +25029,14 @@ var init_cloud = __esm(() => {
     const missing = [];
     while (true) {
       const canonical = yield* tryPromise2({
-        try: () => realpath8(ancestor),
+        try: () => realpath9(ancestor),
         catch: (cause) => cause
       }).pipe(catch_2((cause) => hasCode(cause, "ENOENT") ? succeed6(undefined) : fail5(failed3(failure))));
       if (canonical !== undefined)
-        return join31(canonical, ...missing);
+        return join32(canonical, ...missing);
       if (yield* existsAt(ancestor, failure))
         return yield* failed3(failure);
-      const parent = dirname14(ancestor);
+      const parent = dirname15(ancestor);
       if (parent === ancestor)
         return yield* failed3(failure);
       missing.unshift(basename9(ancestor));
@@ -23896,7 +25050,7 @@ var init_cloud = __esm(() => {
     if (!isOrdinaryZip(requested))
       return yield* failed3("Choose a local directory for the plugin ZIP.");
     const directory = yield* tryPromise2({
-      try: () => realpath8(dirname14(requested)),
+      try: () => realpath9(dirname15(requested)),
       catch: () => failed3("The output directory must already exist.")
     });
     const metadata = yield* tryPromise2({
@@ -23907,9 +25061,9 @@ var init_cloud = __esm(() => {
       return yield* failed3("The output parent must be a directory.");
     if (process.platform === "win32" && directory.startsWith("\\\\"))
       return yield* failed3("Choose a local directory for the plugin ZIP.");
-    const target = join31(directory, basename9(requested));
+    const target = join32(directory, basename9(requested));
     const homes = [
-      join31(homeDirectory2(env), ".codex"),
+      join32(homeDirectory2(env), ".codex"),
       defaultCodexHome(env),
       ...env["CODEX_HOME"] ? [resolve15(cwd, env["CODEX_HOME"])] : []
     ];
@@ -24993,9 +26147,9 @@ var init_capabilities3 = __esm(() => {
   init_capabilities();
 });
 
-import { mkdir as mkdir10, mkdtemp as mkdtemp6, rm as rm11 } from "fs/promises";
-import { tmpdir as tmpdir4 } from "os";
-import { join as join32 } from "path";
+import { mkdir as mkdir11, mkdtemp as mkdtemp7, rm as rm12 } from "fs/promises";
+import { tmpdir as tmpdir5 } from "os";
+import { join as join33 } from "path";
 var BrowserLaunchFailed, READY_TIMEOUT_MS = 20000, POLL_MS = 100, STOP_GRACE_MS = 3000, FOLDERS2, chromiumArguments = (profile, sandbox) => [
   "--headless=new",
   "--remote-debugging-port=0",
@@ -25036,9 +26190,9 @@ var BrowserLaunchFailed, READY_TIMEOUT_MS = 20000, POLL_MS = 100, STOP_GRACE_MS 
     return yield* failed4(`no Chromium was found; ${options.chromiumFix}`);
   const base = yield* acquireRelease2(host.temporaryDirectory("holyagent-browser-"), (path) => host.removeDirectory(path));
   const folders = {
-    profile: join32(base, FOLDERS2.profile),
-    config: join32(base, FOLDERS2.config),
-    harness: join32(base, FOLDERS2.harness)
+    profile: join33(base, FOLDERS2.profile),
+    config: join33(base, FOLDERS2.config),
+    harness: join33(base, FOLDERS2.harness)
   };
   for (const folder of Object.values(folders))
     yield* host.makeDirectory(folder);
@@ -25145,19 +26299,19 @@ var init_browser_launch = __esm(() => {
       },
       catch: (cause) => failed4(`cannot start ${spec.command}: ${reason(cause)}`)
     }),
-    devToolsPort: (profile) => tryPromise2(() => Bun.file(join32(profile, "DevToolsActivePort")).text()).pipe(map5(parseDevToolsActivePort), orElseSucceed2(() => {
+    devToolsPort: (profile) => tryPromise2(() => Bun.file(join33(profile, "DevToolsActivePort")).text()).pipe(map5(parseDevToolsActivePort), orElseSucceed2(() => {
       return;
     })),
     answers: (url) => tryPromise2(() => fetch(url, { signal: AbortSignal.timeout(1000) })).pipe(map5((response) => response.ok), orElseSucceed2(() => false)),
     temporaryDirectory: (prefix) => tryPromise2({
-      try: () => mkdtemp6(join32(tmpdir4(), prefix)),
+      try: () => mkdtemp7(join33(tmpdir5(), prefix)),
       catch: (cause) => failed4(`cannot create a temporary directory: ${reason(cause)}`)
     }),
     makeDirectory: (path) => tryPromise2({
-      try: () => mkdir10(path, { recursive: true }),
+      try: () => mkdir11(path, { recursive: true }),
       catch: (cause) => failed4(`cannot create ${path}: ${reason(cause)}`)
     }).pipe(asVoid2),
-    removeDirectory: (path) => tryPromise2(() => rm11(path, { recursive: true, force: true, maxRetries: 5 })).pipe(ignore2),
+    removeDirectory: (path) => tryPromise2(() => rm12(path, { recursive: true, force: true, maxRetries: 5 })).pipe(ignore2),
     signals: acquireRelease2(sync2(() => {
       const received = makeUnsafe2();
       const handlers = SIGNALS.map(([name, code]) => {
@@ -25219,7 +26373,7 @@ Handle small, low-risk work directly within host and repository rules. Delegate 
 
 If a role is unavailable, stop that dispatch. Do not transfer its authority or claim its review. Proceed with authorized direct or independent work. Report any required review still blocked.
 
-For optimization, load \`performance-iteration\` and preserve the original baseline before source changes. Share its path with writers and reviewers.
+For optimization, load \`hillclimb-iteration\` and preserve the original baseline before source changes. Share its path with the writers, reviewers and measurement specialists who need it.
 `;
 var init_delegating = () => {};
 
@@ -25309,13 +26463,13 @@ var init_check2 = __esm(() => {
   init_check();
 });
 
-import { lstat as lstat11, mkdir as mkdir11, open as open7 } from "fs/promises";
-import { tmpdir as tmpdir5, userInfo } from "os";
-import { join as join33 } from "path";
-var SAFE_SESSION, isSessionId = (id) => id !== undefined && SAFE_SESSION.test(id) && !/^\.+$/.test(id), markers = () => join33(tmpdir5(), `holyagent-sessions-${(process.getuid?.() ?? userInfo().username).toString().replace(/[^\w.-]/g, "_")}`), markerOf = (sessionId) => join33(markers(), sessionId), ensureMarkers = () => {
+import { lstat as lstat12, mkdir as mkdir12, open as open7 } from "fs/promises";
+import { tmpdir as tmpdir6, userInfo } from "os";
+import { join as join34 } from "path";
+var SAFE_SESSION, isSessionId = (id) => id !== undefined && SAFE_SESSION.test(id) && !/^\.+$/.test(id), markers = () => join34(tmpdir6(), `holyagent-sessions-${(process.getuid?.() ?? userInfo().username).toString().replace(/[^\w.-]/g, "_")}`), markerOf = (sessionId) => join34(markers(), sessionId), ensureMarkers = () => {
   const folder = markers();
   const uid = process.getuid?.();
-  return io(folder, () => mkdir11(folder, { recursive: true, mode: 448 })).pipe(andThen2(io(folder, () => lstat11(folder))), filterOrFail2((found) => found.isDirectory() && (uid === undefined || found.uid === uid && (found.mode & 18) === 0), () => new StateIo({
+  return io(folder, () => mkdir12(folder, { recursive: true, mode: 448 })).pipe(andThen2(io(folder, () => lstat12(folder))), filterOrFail2((found) => found.isDirectory() && (uid === undefined || found.uid === uid && (found.mode & 18) === 0), () => new StateIo({
     path: folder,
     cause: new Error("not a private directory owned by the current user")
   })));
@@ -32877,8 +34031,8 @@ var init_workflow_check = __esm(() => {
   META_DECLARATION = /(^|[\r\n])[ \t]*export[ \t\r\n]+const[ \t\r\n]+meta[ \t\r\n]*=/g;
 });
 
-var Payload, NOTHING, output = (hookSpecificOutput) => new Verbatim(`${JSON.stringify({ hookSpecificOutput })}
-`, "", 0), decision = (permissionDecision, permissionDecisionReason) => output({ hookEventName: "PreToolUse", permissionDecision, permissionDecisionReason }), hook = (name, summary, run, stateless) => ({
+var Payload, NOTHING, output2 = (hookSpecificOutput) => new Verbatim(`${JSON.stringify({ hookSpecificOutput })}
+`, "", 0), decision = (permissionDecision, permissionDecisionReason) => output2({ hookEventName: "PreToolUse", permissionDecision, permissionDecisionReason }), hook = (name, summary, run, stateless) => ({
   path: ["hook", name],
   usage: `hook ${name}`,
   summary,
@@ -32893,7 +34047,7 @@ var Payload, NOTHING, output = (hookSpecificOutput) => new Verbatim(`${JSON.stri
 }), ROOT_AGENTS, RESUMED, requirementsOf = (directory) => readOpenState(directory).pipe(flatMap2(resolveIntent2), map5(({ id, revision, requirements }) => ({ id, revision, requirements })), catchTag2("NoActiveIntent", () => succeed6(undefined))), SAFE_ID, launchedAgent = (response) => {
   const agentId = typeof response === "object" && response !== null && "agentId" in response ? response.agentId : undefined;
   return typeof agentId === "string" && SAFE_ID.test(agentId) ? agentId : undefined;
-}, HAND_BACK, postToolUse = (additionalContext) => output({ hookEventName: "PostToolUse", additionalContext }), SPECIALIST_RULES, HISTORY_RULES, VCS_REMINDER, PLATFORM_BRANCH_REMINDER = "This commit, push or PR concerns a `claude/*` branch, which the platform assigns unless the user named it as the work branch: its name carries no meaning, so commit and push only on your own conventional branch, and push the assigned one only after your own push is refused and the user says so.", isPlatformBranch = (name) => name?.startsWith("claude/") === true, isSpecialist = (type) => type !== undefined && type.startsWith("holyagent:") && !ROOT_AGENTS.has(type), MENTIONS_VCS_WRITE, fileSetting = (key) => gitMaybe(["config", "--show-origin", "--get", key]).pipe(map5((line) => {
+}, HAND_BACK, postToolUse = (additionalContext) => output2({ hookEventName: "PostToolUse", additionalContext }), SPECIALIST_RULES, HISTORY_RULES, VCS_REMINDER, PLATFORM_BRANCH_REMINDER = "This commit, push or PR concerns a `claude/*` branch, which the platform assigns unless the user named it as the work branch: its name carries no meaning, so commit and push only on your own conventional branch, and push the assigned one only after your own push is refused and the user says so.", isPlatformBranch = (name) => name?.startsWith("claude/") === true, isSpecialist = (type) => type !== undefined && type.startsWith("holyagent:") && !ROOT_AGENTS.has(type), MENTIONS_VCS_WRITE, fileSetting = (key) => gitMaybe(["config", "--show-origin", "--get", key]).pipe(map5((line) => {
   if (line === undefined)
     return;
   const [origin = "", ...value] = line.split("\t");
@@ -32973,23 +34127,23 @@ var init_hook = __esm(() => {
           const found = yield* legacyFoldersWithState(call.root);
           if (found.length === 0) {
             if (core === undefined)
-              return notice === undefined ? NOTHING : output({ hookEventName: "SessionStart", additionalContext: notice });
-            return output({
+              return notice === undefined ? NOTHING : output2({ hookEventName: "SessionStart", additionalContext: notice });
+            return output2({
               hookEventName: "SessionStart",
               additionalContext: bareContext(core, cloud, notice)
             });
           }
-          return output({
+          return output2({
             hookEventName: "SessionStart",
             additionalContext: legacyContext(found, core, cloud, notice)
           });
         }
         const { status, reconcile } = RESUMED.has(payload.source) ? yield* resumeOf(call.directory) : { status: yield* statusOf(call.directory), reconcile: undefined };
-        return output({
+        return output2({
           hookEventName: "SessionStart",
           additionalContext: sessionContext(status, core, reconcile, RESUMED.has(payload.source) ? yield* requirementsOf(call.directory) : undefined, cloud, notice)
         });
-      }).pipe(core === undefined ? (effect) => effect : catch_2((error) => succeed6(output({
+      }).pipe(core === undefined ? (effect) => effect : catch_2((error) => succeed6(output2({
         hookEventName: "SessionStart",
         additionalContext: [
           bareContext(core, cloud),
@@ -33005,7 +34159,7 @@ var init_hook = __esm(() => {
       if (core === undefined || event !== "UserPromptSubmit" && event !== "PreToolUse" || !isMainThread(payload) || !isSessionId(payload.session_id))
         return succeed6(NOTHING);
       const cloud = inCloudSession(call.env) ? CLOUD_IDENTITY : undefined;
-      return claimRulesDelivery(payload.session_id).pipe(map5((first) => first ? output({ hookEventName: event, additionalContext: bareContext(core, cloud) }) : NOTHING), catch_2(() => succeed6(NOTHING)));
+      return claimRulesDelivery(payload.session_id).pipe(map5((first) => first ? output2({ hookEventName: event, additionalContext: bareContext(core, cloud) }) : NOTHING), catch_2(() => succeed6(NOTHING)));
     }, true),
     hook("agent-launch", "PostToolUse for Agent: when the prompt came from assignment dispatch, record the launched agent (assignment record <id> --agent <agentId>) and say so; on failure ask the root to record it; nothing for any other launch", (payload, call) => {
       const prompt = payload.tool_name === "Agent" ? payload.tool_input?.prompt : undefined;
@@ -33031,7 +34185,7 @@ var init_hook = __esm(() => {
         return succeed6(postToolUse(`holyagent: could not record the launch of ${id} (${tag}). ${next}`));
       }));
     }, true),
-    hook("subagent-start", "SubagentStart: add the version-control rules of the specialist text to the context of a holyagent specialist at its start; nothing for the root or any other agent", (payload) => succeed6(isSpecialist(payload.agent_type) ? output({ hookEventName: "SubagentStart", additionalContext: SPECIALIST_RULES }) : NOTHING), true),
+    hook("subagent-start", "SubagentStart: add the version-control rules of the specialist text to the context of a holyagent specialist at its start; nothing for the root or any other agent", (payload) => succeed6(isSpecialist(payload.agent_type) ? output2({ hookEventName: "SubagentStart", additionalContext: SPECIALIST_RULES }) : NOTHING), true),
     hook("vcs-reminder", "PreToolUse for Bash: for a command that mentions git and then commit or push, or `vcs commit` or `vcs pr`, add a one-line reminder of the version-control rules as context, with a sentence about the platform's branches when the branch of the session folder (a `cd` or `git -C` in the command is not followed), or a target of a `git push` the command spells out, is `claude/*`; never a permission decision, and nothing for any other command", (payload, call) => {
       const command = payload.tool_name === "Bash" ? payload.tool_input?.command : undefined;
       if (typeof command !== "string" || !MENTIONS_VCS_WRITE.test(command))
@@ -33045,7 +34199,7 @@ var init_hook = __esm(() => {
         "HEAD"
       ]).pipe(provide4(call.vcs), catchCause2(() => succeed6(undefined)), map5((branch) => {
         const platform = isPlatformBranch(branch) || pushTargets(command).some(isPlatformBranch);
-        return output({
+        return output2({
           hookEventName: "PreToolUse",
           additionalContext: platform ? `${VCS_REMINDER} ${PLATFORM_BRANCH_REMINDER}` : VCS_REMINDER
         });
@@ -33133,7 +34287,7 @@ var init_migrate2 = __esm(() => {
 });
 
 import { Buffer as Buffer2 } from "buffer";
-import { win32 as win328 } from "path";
+import { win32 as win329 } from "path";
 var protocolExecutables, probe, encodedProbe, systemPath, localExe, timeout2 = 20000, maxOutput, noControls = (value) => Array.from(value).every((character) => {
   const code = character.charCodeAt(0);
   return code >= 32 && code !== 127;
@@ -33183,10 +34337,10 @@ public static class HolyAgentProtocolAssociation {
   maxOutput = 64 * 1024;
   windowsDefaultExecutables = fn2("windowsDefaultExecutables")(function* (env, _cwd) {
     const system = firstNonEmpty2(variable(env, "SystemRoot"), variable(env, "WINDIR"));
-    if (system === undefined || !systemPath.test(system) || !noControls(system) || win328.normalize(system) !== system.replaceAll("/", "\\"))
+    if (system === undefined || !systemPath.test(system) || !noControls(system) || win329.normalize(system) !== system.replaceAll("/", "\\"))
       return;
-    const root = win328.normalize(system);
-    const powershell = win328.join(root, "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
+    const root = win329.normalize(system);
+    const powershell = win329.join(root, "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
     const shell = yield* Shell;
     const result = yield* shell.run(powershell, ["-NoLogo", "-NoProfile", "-NonInteractive", "-EncodedCommand", encodedProbe], {
       cwd: root,
@@ -33205,13 +34359,13 @@ public static class HolyAgentProtocolAssociation {
 });
 
 import { constants as constants7 } from "fs";
-import { posix as posix7, win32 as win329 } from "path";
+import { posix as posix8, win32 as win3210 } from "path";
 var isChromiumBrowser = (browser) => browser.family === "chromium", BROWSERS, envOf = (env, name, windows) => env[name] ?? (windows ? Object.entries(env).find(([key]) => key.toLowerCase() === name.toLowerCase())?.[1] : undefined), localPath = (value, windows) => {
   if (Array.from(value).some((char) => (char.codePointAt(0) ?? 0) < 32))
     return;
   if (windows)
-    return /^[a-z]:[/\\]/i.test(value) && !value.includes('"') ? win329.normalize(value) : undefined;
-  return value.startsWith("/") ? posix7.normalize(value) : undefined;
+    return /^[a-z]:[/\\]/i.test(value) && !value.includes('"') ? win3210.normalize(value) : undefined;
+  return value.startsWith("/") ? posix8.normalize(value) : undefined;
 }, checkFile = (path, executable, windows) => gen2(function* () {
   const fs = yield* fileSystem;
   const metadata = yield* tryPromise2(() => fs.stat(path));
@@ -33225,8 +34379,8 @@ var isChromiumBrowser = (browser) => browser.family === "chromium", BROWSERS, en
   const home = envOf(env, windows ? "USERPROFILE" : "HOME", windows) ?? homeDirectory2(env);
   if (browser.id === "firefox") {
     if (windows)
-      return localPath(win329.join(envOf(env, "APPDATA", true) ?? win329.join(home, "AppData", "Roaming"), "Mozilla", "Firefox"), true);
-    return localPath(posix7.join(home, platform === "darwin" ? "Library/Application Support/Firefox" : ".mozilla/firefox"), false);
+      return localPath(win3210.join(envOf(env, "APPDATA", true) ?? win3210.join(home, "AppData", "Roaming"), "Mozilla", "Firefox"), true);
+    return localPath(posix8.join(home, platform === "darwin" ? "Library/Application Support/Firefox" : ".mozilla/firefox"), false);
   }
   const profileEnv = windows ? {
     ...env,
@@ -33249,20 +34403,20 @@ var isChromiumBrowser = (browser) => browser.family === "chromium", BROWSERS, en
   if (platform === "win32") {
     const user = envOf(env, "USERPROFILE", true) ?? home;
     const programRoots = [
-      envOf(env, "LOCALAPPDATA", true) ?? win329.join(user, "AppData", "Local"),
+      envOf(env, "LOCALAPPDATA", true) ?? win3210.join(user, "AppData", "Local"),
       ...["ProgramW6432", "ProgramFiles", "ProgramFiles(x86)"].map((name) => envOf(env, name, true))
     ];
-    return programRoots.flatMap((root) => root !== undefined && localPath(root, true) !== undefined ? (browser.winInstall ?? []).map((rest) => win329.join(root, rest)) : []);
+    return programRoots.flatMap((root) => root !== undefined && localPath(root, true) !== undefined ? (browser.winInstall ?? []).map((rest) => win3210.join(root, rest)) : []);
   }
   if (platform === "darwin" && browser.app !== undefined) {
     const app = browser.app;
-    return ["/Applications", posix7.join(home, "Applications")].filter(posix7.isAbsolute).map((root) => posix7.join(root, `${app}.app`, "Contents/MacOS", browser.macExe ?? app));
+    return ["/Applications", posix8.join(home, "Applications")].filter(posix8.isAbsolute).map((root) => posix8.join(root, `${app}.app`, "Contents/MacOS", browser.macExe ?? app));
   }
   if (platform === "linux")
-    return ["/usr/bin", "/usr/local/bin"].flatMap((root) => (browser.commands ?? []).map((command) => posix7.join(root, command)));
+    return ["/usr/bin", "/usr/local/bin"].flatMap((root) => (browser.commands ?? []).map((command) => posix8.join(root, command)));
   return [];
 }, uniqueWinNames = (browser) => (browser.winExe ?? []).filter((exe) => exe.toLowerCase() !== "launcher.exe" && BROWSERS.filter((candidate) => candidate.winExe?.includes(exe)).length === 1), pathsOnPath = (browser, env, windows) => {
-  const pathApi = windows ? win329 : posix7;
+  const pathApi = windows ? win3210 : posix8;
   const names = windows ? uniqueWinNames(browser) : browser.commands ?? [];
   return (envOf(env, "PATH", windows) ?? "").split(pathApi.delimiter).flatMap((entry) => {
     const root = localPath(entry, windows);
@@ -33288,11 +34442,11 @@ var isChromiumBrowser = (browser) => browser.family === "chromium", BROWSERS, en
   const fs = yield* fileSystem;
   return yield* try_2(() => fs.readdirSync(directory)).pipe(orElseSucceed2(() => []));
 }), identityKey = (name) => name.toLowerCase().replaceAll(/[^a-z\d]+/g, "-").replace(/^-|-$/g, "").slice(0, 80), registeredBrowser, windowsRegistrations, linuxDesktopRoots = (env) => {
-  const userData = localPath(env.XDG_DATA_HOME ?? "", false) ?? posix7.join(homeDirectory2(env), ".local/share");
+  const userData = localPath(env.XDG_DATA_HOME ?? "", false) ?? posix8.join(homeDirectory2(env), ".local/share");
   const systemData = (env.XDG_DATA_DIRS || "/usr/local/share:/usr/share").split(":");
   return [...new Set([userData, ...systemData])].flatMap((root) => {
     const local = localPath(root, false);
-    return local === undefined ? [] : [posix7.join(local, "applications")];
+    return local === undefined ? [] : [posix8.join(local, "applications")];
   });
 }, desktopEntry = (value) => /^[\w.-]{1,120}\.desktop$/.test(value), linuxDesktopRegistration, linuxRegistrations, macRegistrations, discoverBrowsers, WEB_SCHEMES, MAC_DEFAULT = `
 ObjC.import("AppKit");
@@ -33309,11 +34463,11 @@ JSON.stringify({ http: handler("http"), https: handler("https") });
 `, MacHandler, MacDefault, canonicalPath = (path) => fileSystem.pipe(flatMap2((fs) => tryPromise2(() => fs.realpath(path))), orElseSucceed2(() => {
   return;
 })), matchingBrowser, windowsIdentity = (path) => localPath(path.replace(/^\\\\\?\\(?=[a-z]:[\\/])/i, ""), true)?.toLowerCase(), posixIdentity = (path) => localPath(path, false), macBundle = ({ executable }) => {
-  if (executable === undefined || posix7.basename(posix7.dirname(executable)) !== "MacOS")
+  if (executable === undefined || posix8.basename(posix8.dirname(executable)) !== "MacOS")
     return;
-  const contents = posix7.dirname(posix7.dirname(executable));
-  const app = posix7.dirname(contents);
-  return posix7.basename(contents) === "Contents" && app.endsWith(".app") ? app : undefined;
+  const contents = posix8.dirname(posix8.dirname(executable));
+  const app = posix8.dirname(contents);
+  return posix8.basename(contents) === "Contents" && app.endsWith(".app") ? app : undefined;
 }, linuxDefaultExecutables, systemDefaultBrowser, checkBrowserExecutable;
 var init_browser_discovery = __esm(() => {
   init_dist();
@@ -33445,7 +34599,7 @@ var init_browser_discovery = __esm(() => {
     const local = root === undefined ? undefined : localPath(root, true);
     if (local === undefined)
       return;
-    const reg = win329.join(local, "System32", "reg.exe");
+    const reg = win3210.join(local, "System32", "reg.exe");
     if (!(yield* checkFile(reg, true, true)))
       return;
     const shell = yield* Shell;
@@ -33453,7 +34607,7 @@ var init_browser_discovery = __esm(() => {
   });
   registeredBrowser = fn2("registeredBrowser")(function* (key, name, executable, source, platform) {
     const windows = platform === "win32";
-    const path = windows ? win329 : posix7;
+    const path = windows ? win3210 : posix8;
     const folder = path.dirname(executable);
     const isFile = (file) => checkFile(file, false, windows);
     const isLibrary = (base) => isFile(path.join(folder, base));
@@ -33511,7 +34665,7 @@ var init_browser_discovery = __esm(() => {
           const name = /^\s*\(Default\)\s+REG_SZ\s+([^\p{Cc}]{1,100})$/imu.exec(display)?.[1]?.trim() || client;
           return yield* registeredBrowser(client, name, path, "registry", "win32");
         }
-        return browser.winExe?.some((exe) => exe.toLowerCase() === win329.basename(path).toLowerCase()) ? { id: browser.id, path } : undefined;
+        return browser.winExe?.some((exe) => exe.toLowerCase() === win3210.basename(path).toLowerCase()) ? { id: browser.id, path } : undefined;
       }), { concurrency: 4 });
       for (const entry of verified) {
         if (entry === undefined)
@@ -33527,9 +34681,9 @@ var init_browser_discovery = __esm(() => {
     const appNames = ["chrome.exe", "firefox.exe", "helium.exe"].filter((exe) => missing.some(({ winExe }) => winExe?.includes(exe)));
     const appResults = yield* forEach2(roots.flatMap(({ hive, view }) => appNames.map((exe) => ({ hive, view, exe }))), ({ hive, view, exe }) => query(`${hive}\\${AppPaths}\\${exe}`, view, true).pipe(map5((stdout) => ({ exe, path: registryExecutable(stdout, env) }))), { concurrency: 4 });
     for (const { exe, path } of appResults) {
-      if (path === undefined || win329.basename(path).toLowerCase() !== exe || !(yield* checkFile(path, true, true)))
+      if (path === undefined || win3210.basename(path).toLowerCase() !== exe || !(yield* checkFile(path, true, true)))
         continue;
-      const browser = missing.find((candidate) => uniqueWinNames(candidate).includes(exe) || candidate.winInstall?.some((suffix) => path.toLowerCase().endsWith(`\\${win329.normalize(suffix).toLowerCase()}`)));
+      const browser = missing.find((candidate) => uniqueWinNames(candidate).includes(exe) || candidate.winInstall?.some((suffix) => path.toLowerCase().endsWith(`\\${win3210.normalize(suffix).toLowerCase()}`)));
       if (browser !== undefined && !registered.has(browser.id))
         registered.set(browser.id, path);
     }
@@ -33556,7 +34710,7 @@ var init_browser_discovery = __esm(() => {
     const path = localPath(binary, false);
     const located = path === undefined && /^[\w.-]+$/.test(binary) ? yield* shell.which(binary, { strict: { cwd: homeDirectory2(env) } }) : undefined;
     const executable = path ?? (located?._tag === "Some" ? located.value : undefined);
-    if (executable === undefined || ["env", "flatpak", "snap", "sh", "bash", "zsh"].includes(posix7.basename(executable)) || !(yield* checkFile(executable, true, false)))
+    if (executable === undefined || ["env", "flatpak", "snap", "sh", "bash", "zsh"].includes(posix8.basename(executable)) || !(yield* checkFile(executable, true, false)))
       return { present: true };
     return { present: true, executable, name };
   });
@@ -33568,7 +34722,7 @@ var init_browser_discovery = __esm(() => {
         if (seen.has(entry))
           continue;
         seen.add(entry);
-        const { executable, name } = yield* linuxDesktopRegistration(env, posix7.join(root, entry));
+        const { executable, name } = yield* linuxDesktopRegistration(env, posix8.join(root, entry));
         if (executable === undefined || name === undefined)
           continue;
         extra.push({
@@ -33582,22 +34736,22 @@ var init_browser_discovery = __esm(() => {
   macRegistrations = fn2("macRegistrations")(function* (env) {
     const home = homeDirectory2(env);
     const extra = [];
-    for (const root of ["/Applications", posix7.join(home, "Applications")].filter(posix7.isAbsolute)) {
+    for (const root of ["/Applications", posix8.join(home, "Applications")].filter(posix8.isAbsolute)) {
       const bundles = (yield* localNames(root)).filter((name) => /^[^/\p{Cc}]{1,120}\.app$/u.test(name)).slice(0, 160);
       for (const bundle of bundles) {
         const name = bundle.slice(0, -4);
         if (identityKey(name) === "" || BROWSERS.some(({ app }) => app === name))
           continue;
-        const contents = posix7.join(root, bundle, "Contents");
-        const resources = posix7.join(contents, "Resources");
-        const macos = posix7.join(contents, "MacOS");
+        const contents = posix8.join(root, bundle, "Contents");
+        const resources = posix8.join(contents, "Resources");
+        const macos = posix8.join(contents, "MacOS");
         const executables = (yield* localNames(macos)).filter((entry) => /^[^/\p{Cc}]{1,120}$/u.test(entry));
-        const executable = posix7.join(macos, executables.find((entry) => entry.toLowerCase() === name.toLowerCase()) ?? name);
+        const executable = posix8.join(macos, executables.find((entry) => entry.toLowerCase() === name.toLowerCase()) ?? name);
         if (!(yield* checkFile(executable, true, false)))
           continue;
-        const gecko = (yield* checkFile(posix7.join(macos, "XUL"), false, false)) && (yield* checkFile(posix7.join(resources, "browser", "omni.ja"), false, false));
-        const frameworks = posix7.join(contents, "Frameworks");
-        const engine = gecko ? undefined : yield* findFirst2((yield* localNames(frameworks)).filter((entry) => /^[^/\p{Cc}]{1,120} Framework\.framework$/u.test(entry) && entry !== "Electron Framework.framework"), (entry) => checkFile(posix7.join(frameworks, entry, "Versions/Current/Helpers/chrome_crashpad_handler"), false, false));
+        const gecko = (yield* checkFile(posix8.join(macos, "XUL"), false, false)) && (yield* checkFile(posix8.join(resources, "browser", "omni.ja"), false, false));
+        const frameworks = posix8.join(contents, "Frameworks");
+        const engine = gecko ? undefined : yield* findFirst2((yield* localNames(frameworks)).filter((entry) => /^[^/\p{Cc}]{1,120} Framework\.framework$/u.test(entry) && entry !== "Electron Framework.framework"), (entry) => checkFile(posix8.join(frameworks, entry, "Versions/Current/Helpers/chrome_crashpad_handler"), false, false));
         if (gecko || engine?._tag === "Some")
           extra.push({
             id: `app-${identityKey(name)}`,
@@ -33613,7 +34767,7 @@ var init_browser_discovery = __esm(() => {
   });
   discoverBrowsers = fn2("discoverBrowsers")(function* (env, platform = process.platform) {
     const windows = platform === "win32";
-    const path = windows ? win329 : posix7;
+    const path = windows ? win3210 : posix8;
     if (!windows && platform !== "linux" && platform !== "darwin")
       return [];
     const registry = windows ? yield* windowsRegistrations(env) : undefined;
@@ -33712,7 +34866,7 @@ var init_browser_discovery = __esm(() => {
       if (!desktopEntry(desktop))
         return;
       for (const root of linuxDesktopRoots(env)) {
-        const registration = yield* linuxDesktopRegistration(env, posix7.join(root, desktop));
+        const registration = yield* linuxDesktopRegistration(env, posix8.join(root, desktop));
         if (registration.present)
           return registration.executable;
       }
@@ -33782,7 +34936,7 @@ var init_cmd2 = __esm(() => {
 });
 
 import { get as get2 } from "http";
-import { posix as posix8, win32 as win3210 } from "path";
+import { posix as posix9, win32 as win3211 } from "path";
 var DEFAULT_PORT = 19988, validPort = (value) => typeof value === "number" && Number.isInteger(value) && value > 0 && value <= 65535, RelayVersion, browseRelaySafe = (port) => callback2((resume) => {
   const request = get2({ host: "127.0.0.1", port, path: "/version", agent: false }, (reply) => {
     if (reply.statusCode !== 200) {
@@ -33820,7 +34974,7 @@ var init_browse_local_relay = __esm(() => {
   checkLocalBrowseRelay = fn2("checkBrowseDesktopRelay")(function* (env, probe, platform = process.platform) {
     const refuse = (message) => new SetupFailure({ message });
     const windows = platform === "win32";
-    const path = windows ? win3210 : posix8;
+    const path = windows ? win3211 : posix9;
     const absolute = (candidate) => {
       if (!path.isAbsolute(candidate))
         return false;
@@ -34799,11 +35953,11 @@ var TUI_PACKAGES = {
 }
 `;
 
-import { lstat as lstat12, mkdir as mkdir12, mkdtemp as mkdtemp7, readdir as readdir6, rename as rename8, rm as rm12, stat as stat7, writeFile as writeFile9 } from "fs/promises";
+import { lstat as lstat13, mkdir as mkdir13, mkdtemp as mkdtemp8, readdir as readdir6, rename as rename8, rm as rm13, stat as stat7, writeFile as writeFile9 } from "fs/promises";
 import { userInfo as userInfo2 } from "os";
-import { basename as basename10, dirname as dirname15, join as join34, posix as posix9, win32 as win3211 } from "path";
+import { basename as basename10, dirname as dirname16, join as join35, posix as posix10, win32 as win3212 } from "path";
 import { pathToFileURL } from "url";
-var TuiUnavailable, pathModule = (platform) => platform === "win32" ? win3211 : posix9, cacheHome = (env, platform = process.platform) => {
+var TuiUnavailable, pathModule = (platform) => platform === "win32" ? win3212 : posix10, cacheHome = (env, platform = process.platform) => {
   const home = homeDirectory2(env);
   const { join } = pathModule(platform);
   if (platform === "win32")
@@ -34833,8 +35987,8 @@ var TuiUnavailable, pathModule = (platform) => platform === "win32" ? win3211 : 
     ["bun.lock", lock]
   ])
     yield* tryPromise2({
-      try: () => Bun.write(join34(directory, file), text, { createPath: true }),
-      catch: (cause) => unavailable(`cannot write ${join34(directory, file)}`, cause)
+      try: () => Bun.write(join35(directory, file), text, { createPath: true }),
+      catch: (cause) => unavailable(`cannot write ${join35(directory, file)}`, cause)
     });
   const shell = yield* Shell;
   const result = yield* shell.run("bun", [
@@ -34851,27 +36005,27 @@ var TuiUnavailable, pathModule = (platform) => platform === "win32" ? win3211 : 
 }), importFile = (path) => tryPromise2({
   try: () => import(pathToFileURL(path).href),
   catch: (cause) => unavailable(`cannot import ${path}`, cause)
-}), installedVersion = (directory, name) => tryPromise2(() => Bun.file(join34(directory, "node_modules", name, "package.json")).json()).pipe(map5((manifest) => typeof manifest === "object" && manifest !== null && ("version" in manifest) ? manifest.version : undefined), orElseSucceed2(() => {
+}), installedVersion = (directory, name) => tryPromise2(() => Bun.file(join35(directory, "node_modules", name, "package.json")).json()).pipe(map5((manifest) => typeof manifest === "object" && manifest !== null && ("version" in manifest) ? manifest.version : undefined), orElseSucceed2(() => {
   return;
-})), hasPackages = (directory, packages) => forEach2(Object.entries(packages), ([name, version]) => installedVersion(directory, name).pipe(map5((found) => found === version))).pipe(map5((all) => all.every(Boolean))), installed = (directory, packages, lock) => tryPromise2(() => Bun.file(join34(directory, INSTALLED_MARKER)).text()).pipe(orElseSucceed2(() => {
+})), hasPackages = (directory, packages) => forEach2(Object.entries(packages), ([name, version]) => installedVersion(directory, name).pipe(map5((found) => found === version))).pipe(map5((all) => all.every(Boolean))), installed = (directory, packages, lock) => tryPromise2(() => Bun.file(join35(directory, INSTALLED_MARKER)).text()).pipe(orElseSucceed2(() => {
   return;
 }), flatMap2((marker) => marker === markerText(packages, lock) ? hasPackages(directory, packages) : succeed6(false))), isSetupTuiModule = (value) => typeof value === "object" && value !== null && ("runSetupTui" in value) && typeof value.runSetupTui === "function", importPackagedTui = (bundle) => gen2(function* () {
   const preload = yield* try_2({
-    try: () => Bun.resolveSync("@opentui/solid/preload", dirname15(bundle)),
+    try: () => Bun.resolveSync("@opentui/solid/preload", dirname16(bundle)),
     catch: (cause) => unavailable("cannot resolve the installed OpenTUI Solid preload", cause)
   });
   yield* importFile(preload);
   return yield* importFile(bundle);
-}), loadPackagedSetupTui = (bundle = join34(import.meta.dir, TUI_BUNDLE)) => gen2(function* () {
+}), loadPackagedSetupTui = (bundle = join35(import.meta.dir, TUI_BUNDLE)) => gen2(function* () {
   const loaded = yield* importPackagedTui(bundle);
   if (!isSetupTuiModule(loaded))
     return yield* new TuiUnavailable({ reason: `${bundle} does not export runSetupTui` });
   return loaded;
 }), fileSystem2 = (what, run) => tryPromise2({ try: run, catch: (cause) => unavailable(what, cause) }), STICKY = 512, errorCode = (error) => typeof error === "object" && error !== null && ("code" in error) ? error.code : undefined, privateFolder = (folder, uid, create, home) => gen2(function* () {
   if (create)
-    yield* fileSystem2(`cannot create ${folder}`, () => mkdir12(folder, { recursive: true, mode: 448 }));
+    yield* fileSystem2(`cannot create ${folder}`, () => mkdir13(folder, { recursive: true, mode: 448 }));
   const found = yield* tryPromise2({
-    try: () => lstat12(folder),
+    try: () => lstat13(folder),
     catch: (cause) => cause
   }).pipe(catch_2((cause) => errorCode(cause) === "ENOENT" && !create ? succeed6(undefined) : fail5(unavailable(`cannot check ${folder}`, cause))));
   if (found === undefined || uid === undefined)
@@ -34897,7 +36051,7 @@ var TuiUnavailable, pathModule = (platform) => platform === "win32" ? win3211 : 
   const name = userName ?? (yield* try_2(() => userInfo2().username));
   const text = yield* tryPromise2(() => Bun.file(groupFile).text());
   return namesPrivateGroup(text, gid, name);
-}).pipe(orElseSucceed2(() => false)), writeFresh = (target, text) => acquireUseRelease2(succeed6(`${target}.${crypto.randomUUID()}.tmp`), (temporary) => fileSystem2(`cannot write ${target}`, () => writeFile9(temporary, text, { flag: "wx", mode: 384 })).pipe(andThen2(fileSystem2(`cannot write ${target}`, () => rename8(temporary, target)))), (temporary) => promise2(() => rm12(temporary, { force: true }))), remove = (path) => promise2(() => rm12(path, { recursive: true, force: true })), promote = (temporary, directory, packages, lock) => gen2(function* () {
+}).pipe(orElseSucceed2(() => false)), writeFresh = (target, text) => acquireUseRelease2(succeed6(`${target}.${crypto.randomUUID()}.tmp`), (temporary) => fileSystem2(`cannot write ${target}`, () => writeFile9(temporary, text, { flag: "wx", mode: 384 })).pipe(andThen2(fileSystem2(`cannot write ${target}`, () => rename8(temporary, target)))), (temporary) => promise2(() => rm13(temporary, { force: true }))), remove = (path) => promise2(() => rm13(path, { recursive: true, force: true })), promote = (temporary, directory, packages, lock) => gen2(function* () {
   for (let attempt = 0;attempt < 3; attempt += 1) {
     const moved = yield* exit2(fileSystem2(`cannot move ${temporary}`, () => rename8(temporary, directory)));
     if (moved._tag === "Success")
@@ -34908,35 +36062,35 @@ var TuiUnavailable, pathModule = (platform) => platform === "win32" ? win3211 : 
   }
   return yield* new TuiUnavailable({ reason: `cannot move the install into ${directory}` });
 }), STALE_AFTER_MS, newestChange = (path) => gen2(function* () {
-  const modified = (entry) => tryPromise2(() => lstat12(entry)).pipe(map5((found) => found.mtimeMs), orElseSucceed2(() => 0));
-  const children = (folder) => tryPromise2(() => readdir6(folder)).pipe(map5((names) => names.map((name) => join34(folder, name))), orElseSucceed2(() => []));
-  const inside = [...yield* children(path), ...yield* children(join34(path, "node_modules"))];
+  const modified = (entry) => tryPromise2(() => lstat13(entry)).pipe(map5((found) => found.mtimeMs), orElseSucceed2(() => 0));
+  const children = (folder) => tryPromise2(() => readdir6(folder)).pipe(map5((names) => names.map((name) => join35(folder, name))), orElseSucceed2(() => []));
+  const inside = [...yield* children(path), ...yield* children(join35(path, "node_modules"))];
   const times = yield* forEach2([path, ...inside], modified, { concurrency: 16 });
   return Math.max(...times);
 }), sweepStale = (directory, uid) => gen2(function* () {
-  const parent = dirname15(directory);
+  const parent = dirname16(directory);
   const prefix = `.${basename10(directory)}-`;
   const cutoff = Date.now() - STALE_AFTER_MS;
   const names = yield* tryPromise2(() => readdir6(parent));
   yield* forEach2(names.filter((name) => name.startsWith(prefix)), (name) => gen2(function* () {
-    const path = join34(parent, name);
-    const found = yield* tryPromise2(() => lstat12(path));
+    const path = join35(parent, name);
+    const found = yield* tryPromise2(() => lstat13(path));
     if (found.isDirectory() && (uid === undefined || found.uid === uid) && (yield* newestChange(path)) < cutoff)
       yield* remove(path);
   }).pipe(ignore2));
-}).pipe(ignore2), installAtomically = (directory, packages, lock, install, uid) => acquireUseRelease2(sweepStale(directory, uid).pipe(andThen2(fileSystem2(`cannot create a folder beside ${directory}`, () => mkdtemp7(join34(dirname15(directory), `.${basename10(directory)}-`))))), (temporary) => gen2(function* () {
+}).pipe(ignore2), installAtomically = (directory, packages, lock, install, uid) => acquireUseRelease2(sweepStale(directory, uid).pipe(andThen2(fileSystem2(`cannot create a folder beside ${directory}`, () => mkdtemp8(join35(dirname16(directory), `.${basename10(directory)}-`))))), (temporary) => gen2(function* () {
   yield* install(temporary, packages, lock);
   if (!(yield* hasPackages(temporary, packages)))
     return yield* new TuiUnavailable({
       reason: `the install finished but ${directory} does not hold the expected package versions`
     });
-  yield* writeFresh(join34(temporary, INSTALLED_MARKER), markerText(packages, lock));
+  yield* writeFresh(join35(temporary, INSTALLED_MARKER), markerText(packages, lock));
   yield* promote(temporary, directory, packages, lock);
 }), remove), loadSetupTui = (env, options = {}) => gen2(function* () {
   const packages = options.packages ?? TUI_PACKAGES;
   const lock = options.lock ?? TUI_LOCK;
   const directory = options.directory ?? tuiDirectory(env, packages, process.platform, lock);
-  const source = options.bundle ?? join34(import.meta.dir, TUI_BUNDLE);
+  const source = options.bundle ?? join35(import.meta.dir, TUI_BUNDLE);
   const install = options.install ?? bunInstall;
   const importModule = options.importModule ?? importFile;
   const uid = options.uid ?? process.getuid?.();
@@ -34946,7 +36100,7 @@ var TuiUnavailable, pathModule = (platform) => platform === "win32" ? win3211 : 
   });
   if (options.directory === undefined)
     yield* privateFolder(cacheHome(env, process.platform), uid, false, privateGroup(options.gid ?? process.getgid?.(), options.userName, options.groupFile ?? "/etc/group"));
-  for (const folder of options.directory === undefined ? guardedFolders(env, process.platform) : [dirname15(directory)])
+  for (const folder of options.directory === undefined ? guardedFolders(env, process.platform) : [dirname16(directory)])
     yield* privateFolder(folder, uid, true);
   yield* privateFolder(directory, uid, false);
   if (!(yield* installed(directory, packages, lock))) {
@@ -34955,9 +36109,9 @@ var TuiUnavailable, pathModule = (platform) => platform === "win32" ? win3211 : 
 `);
     yield* installAtomically(directory, packages, lock, install, uid);
   }
-  const target = join34(directory, TUI_BUNDLE);
+  const target = join35(directory, TUI_BUNDLE);
   yield* writeFresh(target, text);
-  yield* importModule(join34(directory, "node_modules", "@opentui", "solid", "scripts", "preload.js"));
+  yield* importModule(join35(directory, "node_modules", "@opentui", "solid", "scripts", "preload.js"));
   const loaded = yield* importModule(target);
   if (!isSetupTuiModule(loaded))
     return yield* new TuiUnavailable({ reason: `${target} does not export runSetupTui` });
@@ -34978,8 +36132,8 @@ var init_load3 = __esm(() => {
   STALE_AFTER_MS = 60 * 60 * 1000;
 });
 
-import { dirname as dirname16, join as join35 } from "path";
-var NAME = "OpenCode Browse", PACKAGE, Receipt2, receiptFile2 = (env) => join35(dirname16(userConfigFile(env)), "browse-setup.json"), browseEnv, planBrowse, browseProfileLabel = ({ browser, profile }) => `${browser}, ${profile}`, targetNeeds = ({ target, guidance }) => `${NAME}: ${target}: ${guidance ?? "verify the browser and its extension manually"}`, browseReview = (plan, selected, dryRun = false) => [
+import { dirname as dirname17, join as join36 } from "path";
+var NAME = "OpenCode Browse", PACKAGE, Receipt2, receiptFile2 = (env) => join36(dirname17(userConfigFile(env)), "browse-setup.json"), browseEnv, planBrowse, browseProfileLabel = ({ browser, profile }) => `${browser}, ${profile}`, targetNeeds = ({ target, guidance }) => `${NAME}: ${target}: ${guidance ?? "verify the browser and its extension manually"}`, browseReview = (plan, selected, dryRun = false) => [
   present(`${NAME}: ${plan.state}`),
   ...(plan.profiles?.length ?? 0) === 0 ? [] : [
     present(`${NAME}: detected profiles ${plan.profiles?.map(browseProfileLabel).join("; ") ?? ""}`)
@@ -35194,7 +36348,7 @@ var init_browse_setup = __esm(() => {
   })));
 });
 
-import { dirname as dirname17, join as join36 } from "path";
+import { dirname as dirname18, join as join37 } from "path";
 var Selection, readBrowserPreference, writeBrowserPreference = (preference, browsers) => writeJsonObjectIfUnchanged(preference.file, { browsers }, preference.text, { mode: 384 }).pipe(flatMap2((written) => written ? void_3 : fail5(new SetupFailure({ message: "Browser selection changed since it was read" }))));
 var init_browser_preferences = __esm(() => {
   init_dist();
@@ -35205,7 +36359,7 @@ var init_browser_preferences = __esm(() => {
     browsers: ArraySchema(String6.check(isPattern2(/^[a-z][a-z0-9-]{0,99}$/)))
   });
   readBrowserPreference = fn2("readBrowserPreference")(function* (env) {
-    const file = join36(dirname17(userConfigFile(env)), "browse-selection.json");
+    const file = join37(dirname18(userConfigFile(env)), "browse-selection.json");
     const { value, text } = yield* readJsonObjectSnapshot(file);
     if (text === undefined)
       return { file, text, browsers: undefined };
@@ -35215,9 +36369,9 @@ var init_browser_preferences = __esm(() => {
   });
 });
 
-import { realpath as realpath9, stat as stat8 } from "fs/promises";
+import { realpath as realpath10, stat as stat8 } from "fs/promises";
 import { release as release3 } from "os";
-import { isAbsolute as isAbsolute15, win32 as win3212 } from "path";
+import { isAbsolute as isAbsolute16, win32 as win3213 } from "path";
 var NAME2 = "OpenCode Browse", WAIT_SECONDS = 180, INSTALL_WAIT_MS = 120000, PROFILE_CHECK_MS = 2000, BrowserId, isBrowserId, isKnownExtension, failure = (message) => new SetupFailure({ message }), failed5 = (detail) => ({ ok: false, lines: [`! ${NAME2}: ${detail}`] }), pending = (detail) => ({ ok: true, lines: [hint(`${NAME2}: ${detail}`)] }), terminalBrowseUnavailable = (env, mode, platform = process.platform, kernel = release3()) => {
   if (mode.dryRun)
     return "dry run does not open a browser or start pairing";
@@ -35237,14 +36391,14 @@ var NAME2 = "OpenCode Browse", WAIT_SECONDS = 180, INSTALL_WAIT_MS = 120000, PRO
   const signal = yield* liveHost.signals;
   const path = pathWithBunBin(env, { home: homeDirectory2(env), bunInstall: env.BUN_INSTALL });
   const resolved = getOrUndefined(findCommand(env, command, { includeBunBin: true }));
-  if (resolved === undefined || !isAbsolute15(resolved))
+  if (resolved === undefined || !isAbsolute16(resolved))
     return 127;
   const pairArgs = [...args, "--wait-seconds", String(WAIT_SECONDS)];
   const batch = process.platform === "win32" && isBatchFile(resolved) ? cmdExeArguments(resolved, pairArgs) : undefined;
   if (batch?.ok === false)
     return 127;
   const windowsRoot = Object.entries(env).find(([name, value]) => /^(systemroot|windir)$/i.test(name) && value !== undefined)?.[1];
-  const application = batch?.ok !== true ? resolved : windowsRoot !== undefined && /^[a-z]:[/\\]/i.test(windowsRoot) ? win3212.join(windowsRoot, "System32", "cmd.exe") : undefined;
+  const application = batch?.ok !== true ? resolved : windowsRoot !== undefined && /^[a-z]:[/\\]/i.test(windowsRoot) ? win3213.join(windowsRoot, "System32", "cmd.exe") : undefined;
   if (application === undefined)
     return 127;
   const child = yield* acquireRelease2(try_2({
@@ -35310,7 +36464,7 @@ var init_browse_handoff = __esm(() => {
       catch: () => failure("the detected browser executable changed or is unavailable")
     });
     const actual = yield* tryPromise2({
-      try: () => realpath9(executable),
+      try: () => realpath10(executable),
       catch: () => failure("the detected browser executable changed or is unavailable")
     });
     const file = yield* inspect(actual);
@@ -35474,15 +36628,19 @@ var init_settings6 = __esm(() => {
   init_settings4();
 });
 
+var init_steps2 = __esm(() => {
+  init_steps();
+});
+
 var init_schema2 = __esm(() => {
   init_schema();
 });
 
 import { constants as constants8 } from "fs";
-import { posix as posix10, win32 as win3213 } from "path";
+import { posix as posix11, win32 as win3214 } from "path";
 var chromeStoreId = "hehggadaopoacecdllhhajmbjkdcmajg", edgeStoreId = "odlomjlbamekndcpllcnffbgeohgkmjh", CODEX_CHROME_STORE, CODEX_EDGE_STORE, desktopPlatforms, decodePlatform, windowsDesktop, windowsDrivePath, powershell = (env) => {
   const root = firstNonEmpty2(env["SystemRoot"], env["SYSTEMROOT"], env["WINDIR"]);
-  return root !== undefined && windowsDrivePath.test(root) ? win3213.join(root, "System32", "WindowsPowerShell", "v1.0", "powershell.exe") : undefined;
+  return root !== undefined && windowsDrivePath.test(root) ? win3214.join(root, "System32", "WindowsPowerShell", "v1.0", "powershell.exe") : undefined;
 }, powershellArgs = (command) => ["-NoLogo", "-NoProfile", "-NonInteractive", "-Command", command], versionText, versionOf = (output) => getOrUndefined(versionText(output.trim())), desktopEvidence = (platform, version) => ({
   platform,
   name: "ChatGPT desktop app",
@@ -35493,7 +36651,7 @@ var chromeStoreId = "hehggadaopoacecdllhhajmbjkdcmajg", edgeStoreId = "odlomjlba
   if (platform === "linux" && firstNonEmpty2(env["WSL_DISTRO_NAME"], env["WSL_INTEROP"]) !== undefined)
     return "Use the native desktop outside WSL to connect your browser.";
   return hasDisplay(env, platform) ? undefined : "No local desktop display was detected.";
-}, browserPath = (executable, platform) => executable !== undefined && !/[\p{Cc}"]/u.test(executable) && (platform === "win32" ? windowsDrivePath.test(executable) && executable.toLowerCase().endsWith(".exe") : posix10.isAbsolute(executable)), profileName, decodeProfileName, UnusedMetadata, ProfileIndex, absoluteProfileRoot = (root, platform) => !/[\p{Cc}"]/u.test(root) && (platform === "win32" ? windowsDrivePath.test(root) : posix10.isAbsolute(root)), existingProfile, readProfiles, storeFor = (id) => id === "edge" ? CODEX_EDGE_STORE : CODEX_CHROME_STORE, openObject = (fields) => StructWithRest(Struct(fields), [UnusedMetadata]), decodeExtensionSettings, decodeExtensionRegistration, decodeExtensionManifest, versionDirectory, readMetadata, detectLocalExtension, steps, detectCodexBrowserHandoff, openExistingBrowser = (command, args, options) => gen2(function* () {
+}, browserPath = (executable, platform) => executable !== undefined && !/[\p{Cc}"]/u.test(executable) && (platform === "win32" ? windowsDrivePath.test(executable) && executable.toLowerCase().endsWith(".exe") : posix11.isAbsolute(executable)), profileName, decodeProfileName, UnusedMetadata, ProfileIndex, absoluteProfileRoot = (root, platform) => !/[\p{Cc}"]/u.test(root) && (platform === "win32" ? windowsDrivePath.test(root) : posix11.isAbsolute(root)), existingProfile, readProfiles, storeFor = (id) => id === "edge" ? CODEX_EDGE_STORE : CODEX_CHROME_STORE, openObject = (fields) => StructWithRest(Struct(fields), [UnusedMetadata]), decodeExtensionSettings, decodeExtensionRegistration, decodeExtensionManifest, versionDirectory, readMetadata, detectLocalExtension, steps2, detectCodexBrowserHandoff, openExistingBrowser = (command, args, options) => gen2(function* () {
   const fs = yield* fileSystem;
   const stats = yield* tryPromise2(() => fs.stat(command)).pipe(option2);
   if (isNone2(stats) || !stats.value.isFile())
@@ -35531,9 +36689,9 @@ var init_codex_browser_handoff = __esm(() => {
       return result.exitCode === 0 && version !== undefined ? desktopEvidence(platform, version) : undefined;
     }
     if (platform === "darwin") {
-      for (const directory of ["/Applications", posix10.join(home, "Applications")]) {
+      for (const directory of ["/Applications", posix11.join(home, "Applications")]) {
         for (const app of ["ChatGPT.app", "Codex.app"]) {
-          const plist = posix10.join(directory, app, "Contents", "Info.plist");
+          const plist = posix11.join(directory, app, "Contents", "Info.plist");
           const read = (key) => shell.run("/usr/bin/plutil", ["-extract", key, "raw", "-o", "-", plist], input);
           const id = yield* read("CFBundleIdentifier");
           if (id.exitCode !== 0 || id.stdout.trim() !== "com.openai.codex")
@@ -35568,7 +36726,7 @@ var init_codex_browser_handoff = __esm(() => {
   existingProfile = fn2("existingCodexBrowserProfile")(function* (root, directory, platform) {
     if (!absoluteProfileRoot(root, platform) || isNone2(decodeProfileName(directory)))
       return false;
-    const path = platform === "win32" ? win3213 : posix10;
+    const path = platform === "win32" ? win3214 : posix11;
     const fs = yield* fileSystem;
     const folder = path.join(root, directory);
     const rootStats = yield* tryPromise2(() => fs.lstat(root)).pipe(option2);
@@ -35578,7 +36736,7 @@ var init_codex_browser_handoff = __esm(() => {
   readProfiles = fn2("readCodexBrowserProfiles")(function* (root, platform) {
     if (root === undefined || !absoluteProfileRoot(root, platform))
       return [];
-    const path = platform === "win32" ? win3213 : posix10;
+    const path = platform === "win32" ? win3214 : posix11;
     const fs = yield* fileSystem;
     const rootStats = yield* tryPromise2(() => fs.lstat(root)).pipe(option2);
     if (isNone2(rootStats) || !rootStats.value.isDirectory())
@@ -35620,7 +36778,7 @@ var init_codex_browser_handoff = __esm(() => {
     return;
   }));
   detectLocalExtension = fn2("detectLocalCodexBrowserExtension")(function* (profile, store, platform) {
-    const path = platform === "win32" ? win3213 : posix10;
+    const path = platform === "win32" ? win3214 : posix11;
     const profileFolder = path.join(profile.root, profile.directory);
     const id = store === CODEX_EDGE_STORE ? edgeStoreId : chromeStoreId;
     let registration;
@@ -35655,7 +36813,7 @@ var init_codex_browser_handoff = __esm(() => {
     const reasons = entry.disable_reasons;
     return { disabled: typeof reasons === "number" ? reasons !== 0 : (reasons?.length ?? 0) > 0 };
   });
-  steps = [
+  steps2 = [
     "Add the official ChatGPT extension in the selected profile and review the browser's native permission prompt.",
     "In ChatGPT desktop, use Settings > Computer Use, expand More browsers if needed, and follow any plugin prompt.",
     "Confirm Manage in Computer Use and @-mention that browser and profile in a new Work or Codex chat."
@@ -35711,7 +36869,7 @@ var init_codex_browser_handoff = __esm(() => {
       desktop,
       browsers: choices,
       detail: "Setup can open the extension store in the selected browser, not install the extension or confirm a connection.",
-      steps
+      steps: steps2
     };
   });
   openCodexBrowserHandoff = fn2("openCodexBrowserHandoff")(function* (env, offer, selected, options) {
@@ -36373,7 +37531,7 @@ var init_session = __esm(() => {
   });
 });
 
-import { join as join37 } from "path";
+import { join as join38 } from "path";
 var CacheTtlFlag, SwitchFlag, ScopeFlag, FormFlag, allowSearchToolPreparation = (env, surface, terminal, selected, unattended, platform = process.platform) => platform === "win32" && surface === "public" && selected && !unattended && terminal?.stdin === true && terminal.stdout && localGraphicalHostUnavailable(env, platform) === undefined, coreContext2 = (cwd, env) => ({
   cwd,
   env,
@@ -36382,12 +37540,12 @@ var CacheTtlFlag, SwitchFlag, ScopeFlag, FormFlag, allowSearchToolPreparation = 
   authorize: () => true
 }), CAPABILITY_FLAGS, printed = (report) => new Verbatim(`${report.lines.join(`
 `)}
-`, "", report.ok ? 0 : 1), resolveScope, SETUP_USAGE = "setup [--scope user|project|local] [--undo] [--dry-run] [--subagent-cache-ttl 1h|5m] [--skip-ctx7] [--<capability> on|off] [--form headless|normal] [--worktrees on|off] [--device-access on|off] [--no-tui]", CLAUDE_USAGE = "setup claude [--scope user|project|local] [--undo] [--dry-run] [--subagent-cache-ttl 1h|5m] [--skip-ctx7] [--no-tui|--non-interactive]", PI_USAGE, CODEX_USAGE = "setup codex [--codex-home <absolute-directory>] [--root-only-catalog <absolute-file>] [--form headless|normal] [--dry-run] [--non-interactive]", PublicManifest, installedVersion2 = (installedPackageRoot) => installedPackageRoot === undefined ? succeed6(undefined) : tryPromise2(() => Bun.file(join37(installedPackageRoot, "package.json")).json()).pipe(flatMap2(decodeUnknownEffect2(PublicManifest)), map5(({ version }) => Bun.semver.satisfies(version, version) ? version : undefined), orElseSucceed2(() => {
+`, "", report.ok ? 0 : 1), resolveScope, SETUP_USAGE = "setup [--scope user|project|local] [--undo] [--dry-run] [--subagent-cache-ttl 1h|5m] [--skip-ctx7] [--<capability> on|off] [--form headless|normal] [--worktrees on|off] [--device-access on|off] [--no-tui]", CLAUDE_USAGE = "setup claude [--scope user|project|local] [--undo] [--dry-run] [--subagent-cache-ttl 1h|5m] [--skip-ctx7] [--no-tui|--non-interactive]", PI_USAGE, CODEX_USAGE = "setup codex [--codex-home <absolute-directory>] [--root-only-catalog <absolute-file>] [--form headless|normal] [--dry-run] [--non-interactive] [--skip-ctx7]", PublicManifest, installedVersion2 = (installedPackageRoot) => installedPackageRoot === undefined ? succeed6(undefined) : tryPromise2(() => Bun.file(join38(installedPackageRoot, "package.json")).json()).pipe(flatMap2(decodeUnknownEffect2(PublicManifest)), map5(({ version }) => Bun.semver.satisfies(version, version) ? version : undefined), orElseSucceed2(() => {
   return;
-})), codexPlan = (args, env, installedPackageRoot, dryRun, expectedPlan, managedInstructions) => gen2(function* () {
+})), codexPlan = (args, env, installedPackageRoot, dryRun, expectedPlan, managedInstructions, skipSharedPrerequisites = false) => gen2(function* () {
   const catalog = stringFlag(args, "root-only-catalog");
   const version = yield* installedVersion2(installedPackageRoot);
-  return yield* setupCodex(env, {
+  const report = yield* setupCodex(env, {
     home: stringFlag(args, "codex-home") ?? defaultCodexHome(env),
     dryRun,
     ...catalog === undefined ? {} : { catalog },
@@ -36395,15 +37553,39 @@ var CacheTtlFlag, SwitchFlag, ScopeFlag, FormFlag, allowSearchToolPreparation = 
     ...expectedPlan === undefined ? {} : { expectedPlan },
     ...managedInstructions === undefined ? {} : { managedInstructions }
   });
+  if (!report.ok || skipSharedPrerequisites)
+    return report;
+  if (booleanFlag(args, "skip-ctx7"))
+    return {
+      ...report,
+      lines: [
+        ...report.lines,
+        "~ ctx7: explicitly skipped; documentation readiness was not verified"
+      ]
+    };
+  if (dryRun)
+    return {
+      ...report,
+      lines: [
+        ...report.lines,
+        "~ ctx7: apply will reuse or install the required CLI and check anonymous documentation"
+      ]
+    };
+  const ctx7 = yield* asStep("ctx7", installCtx7(env, false, true));
+  return {
+    ...report,
+    lines: [...report.lines, ...ctx7],
+    ok: !ctx7.some((line) => line.startsWith("! "))
+  };
 }).pipe(provide4(shellLive(env)), catch_2((error) => succeed6({ ok: false, lines: [`! Codex setup: ${error.detail}`] }))), reviewedCodexPlan = (args, env, installedPackageRoot) => {
   let fingerprint;
   let generation = 0;
-  return (dryRun, checkReviewedPlan = false) => gen2(function* () {
+  return (dryRun, checkReviewedPlan = false, skipSharedPrerequisites = false) => gen2(function* () {
     const review = dryRun && !checkReviewedPlan;
     const current = review ? ++generation : generation;
     if ((!dryRun || checkReviewedPlan) && fingerprint === undefined)
       return { ok: false, lines: ["! Review the Codex setup plan before applying."] };
-    const plan = yield* codexPlan(args, env, installedPackageRoot, dryRun, review ? undefined : fingerprint, dryRun ? "review" : "replace");
+    const plan = yield* codexPlan(args, env, installedPackageRoot, dryRun, review ? undefined : fingerprint, dryRun ? "review" : "replace", skipSharedPrerequisites);
     if (review && current === generation)
       fingerprint = "fingerprint" in plan ? plan.fingerprint : undefined;
     return plan;
@@ -36416,14 +37598,14 @@ var CacheTtlFlag, SwitchFlag, ScopeFlag, FormFlag, allowSearchToolPreparation = 
     output: "report lines: `+` added, `=` already in place, `-` skipped (with --undo: removed), `~` kept or needs you, `!` failed; exit 1 when any step failed",
     notes: [
       "Pi setup uses user scope by default and checks that T3 Code was opened at least once. It does not change Claude Code settings unless you also select Claude Code in bare interactive setup",
-      "installs the ctx7 CLI; authentication is managed separately by Context7. Setup no longer installs external Context7 skills or rules; existing files are left in place",
+      "installs or reuses the required ctx7 CLI and checks public documentation without signing in. Setup no longer installs external Context7 skills or rules; existing files are left in place",
       "when Pi is in use (HOLYAGENT_HOST=pi, or pi on PATH; not in a cloud session), makes Pi's packages match the HolyAgent config: `pi install npm:<name>@<pin>` for each package the config enables that Pi's settings do not list at that pin, and `pi remove npm:<name>` for each feature package the settings list but the config turns off; scope user works on Pi's global settings, project and local on the project's .pi/settings.json with -l; nothing runs while pi.enable is off; re-run setup after changing pi.features or pi.web in the config",
       "internal Claude entry only: merges these keys into the settings file of --scope without changing any value already set: attribution, includeGitInstructions, subagentPromptCacheTtl, modelSettings.claude-opus-5-5 (effortLevel high and autoCompactWindow 450000 for the root), extraKnownMarketplaces, enabledPlugins and permissions.deny for WebSearch and WebFetch",
       "internal Claude entry only: --scope picks the file like Claude Code's scopes: user is CLAUDE_CONFIG_DIR/settings.json, else ~/.claude/settings.json; project is .claude/settings.json and local is .claude/settings.local.json, both in the git top-level of the current directory when that is the current directory or above it and holds a .git entry, else in the current directory (a `~` line says so, outside a repository too); project and local refuse a symlinked settings file or .claude folder with a `!` line; ctx7 is installed for the user whatever the scope",
       "internal Claude entry only: without --scope the scope is user, for the Claude Code settings and the Pi packages alike, unless your own uncommitted .claude/settings.local.json sets holyagent@holyagent to true under enabledPlugins, in a git work tree where git does not track that file, which makes both local (a tracked file, or a folder that is not a trusted git work tree, keeps user and a `~ scope:` line names the file and says --scope local targets it); an explicit false there stops the search and keeps user; a committed .claude/settings.json that enables the plugin never changes the scope, and a `~ scope:` line names the file and says --scope project targets it; the output starts with a `~ scope:` line naming the scope and, when inferred, the file; a symlinked local or project file is not read (a `~ scope:` line says so for local); a local file that is not a JSON object fails with a `!` line naming it and nothing runs",
       "internal Claude settings: setup records their keys, per settings file, in holyagent/setup-records.json under CLAUDE_CONFIG_DIR (else ~/.claude), outside the project",
       "--undo removes from the --scope file only what that record says setup added, and only while the value still equals what setup wrote: a changed value, and a key with no record (set before setup or by an earlier version), is kept and reported with `~`, so remove it by hand; permissions.deny loses only the entries setup added, and parent objects left empty are dropped; removed keys print `-` lines (`= nothing to remove` when absent); the file's record is cleared; ctx7 and the Pi packages stay installed; honors --dry-run",
-      "a failed step is reported and the rest still run; in the internal Claude entry in a claude.ai cloud session (CLAUDE_CODE_REMOTE=true) ctx7 is skipped and the settings are still merged",
+      "a failed step is reported and the rest still run; in the internal Claude entry in a claude.ai cloud session (CLAUDE_CODE_REMOTE=true) ctx7 is skipped and readiness remains unverified while settings are merged",
       `capabilities: ${CAPABILITY_NAMES}; each is one switch of pi.features with the packages, tool settings and doctor check that follow from it (docs/pi/configuration.md); \`--<capability> on|off\` turns one on or off by writing pi.features.<key> to the HolyAgent config of the scope (the user's config.json for user, the project's .holyagent/config.json for project and local), only for a value that differs from what the config decides, and the Pi step then installs or removes its packages in the same run; a capability flag applies directly, without the screen, and is refused with --undo`,
       "--form headless|normal picks the form every capability is applied in; without it setup detects the machine (CI set, a claude.ai cloud session, or no DISPLAY or WAYLAND_DISPLAY on Linux means headless, else normal) and prints a `~ form:` line; the headless form does not offer the desktop capability; the normal form uses the official Cua Driver on PATH and does not install a Pi desktop package",
       "the T3 Code part of setup (the Pi provider, device access, new threads in worktrees and the keys it always applies) has two choices, new threads in worktrees and agent device access; the Pi provider is always on while pi.enable is true; public local setup offers simulator preparation even when prerequisites are missing, without selecting it for you",
@@ -36515,6 +37697,7 @@ var CacheTtlFlag, SwitchFlag, ScopeFlag, FormFlag, allowSearchToolPreparation = 
           subagentCacheTtl,
           dryRun: selected?.dryRun ?? booleanFlag(args, "dry-run"),
           skipCtx7: selected?.skipSharedPrerequisites === true || booleanFlag(args, "skip-ctx7"),
+          verifyAnonymousCtx7: selected?.skipSharedPrerequisites !== true,
           ...searchPreparation ? { searchPreparation } : {},
           ...choices.worktrees === undefined ? {} : { worktrees: choices.worktrees },
           ...devicePreparation !== undefined ? { deviceAccess: true, devicePreparation } : choices.deviceAccess === undefined ? {} : { deviceAccess: choices.deviceAccess },
@@ -36574,7 +37757,7 @@ var CacheTtlFlag, SwitchFlag, ScopeFlag, FormFlag, allowSearchToolPreparation = 
         ...surface === "public" && target === undefined ? {
           combined: {
             codexHome: stringFlag(args, "codex-home") ?? defaultCodexHome(env),
-            run: (harness, choices, chosen, dryRun, skipSharedPrerequisites, replacePiRegistration, checkReviewedPlan) => harness === "codex" ? reviewedCodex(dryRun, checkReviewedPlan).pipe(map5((report) => ({
+            run: (harness, choices, chosen, dryRun, skipSharedPrerequisites, replacePiRegistration, checkReviewedPlan) => harness === "codex" ? reviewedCodex(dryRun, checkReviewedPlan, skipSharedPrerequisites).pipe(map5((report) => ({
               ...report,
               lines: [hint("Setup harness: Codex"), ...report.lines]
             }))) : apply(choices, chosen, [hint(`Setup harness: ${harness === "pi" ? "Pi" : "Claude Code"}`)], {
@@ -36675,6 +37858,7 @@ var init_setup3 = __esm(() => {
   init_scope2();
   init_settings6();
   init_shell2();
+  init_steps2();
   init_result_file();
   init_session();
   init_args();
@@ -36702,6 +37886,7 @@ var init_setup3 = __esm(() => {
       "Apply verifies the native marketplace and plugin commands in your installed Codex CLI. Preview does not require Codex. Setup never installs or updates Codex itself and never changes a running session.",
       "If Codex is missing, install the official stable release with npm install -g @openai/codex@latest, then rerun setup. If it is installed but incompatible, update through your existing installer only when its stable release is newer.",
       "This command configures only Codex. It does not require Pi, T3 Code or Claude Code.",
+      "Standard apply installs or reuses ctx7 and checks public documentation without signing in. --skip-ctx7 leaves that readiness unverified.",
       "Direct work is the default. Pass the original Codex 0.172.0 catalog with --root-only-catalog to opt into adaptive native V1 delegation at depth one.",
       "In a local terminal with a detected ChatGPT desktop app, Codex setup offers a separate optional handoff to the official browser extension store.",
       "--dry-run never installs or writes. --form headless and --non-interactive keep line-based setup without opening the extension store."
@@ -36712,6 +37897,7 @@ var init_setup3 = __esm(() => {
       form: "string",
       "dry-run": "boolean",
       "non-interactive": "boolean",
+      "skip-ctx7": "boolean",
       "no-tui": "boolean"
     },
     stateless: true,
@@ -36778,7 +37964,7 @@ var init_setup3 = __esm(() => {
         "internal Claude entry only: --scope picks the settings file to check, as for setup; without it the scope is user unless your own uncommitted .claude/settings.local.json enables the plugin in a git work tree where git does not track it (then local), the output starts with an `ok   scope:` line naming the scope and, when inferred, the file, with the same `~ scope:` lines as setup; --fix then merges into that file",
         "the Pi checks run when HOLYAGENT_HOST=pi or pi is on PATH and pi.enable is on; in the public workflow missing Pi fails, while the internal entry prints a `~ pi: not in use` hint; a missing Pi package line names its `pi install` command, and `holyagent setup` installs them",
         "the Pi checks include `ok   pi form:` (headless or normal, detected from the machine as setup does, or named by --form) and one `pi capability <name>` line for each capability the config turns on: `ok` with its form and what applies, `FAIL` naming an unmet system need or a package not listed at its pin, or a `~` line when the form does not offer it (computer-use on a headless machine), which fails nothing; the provider and web kit packages are the `pi base packages` line",
-        "--fix runs the setup steps behind a failing check, prints their lines, then checks again; it never installs Bun, Pi, Node or Pi packages. The ctx7 check verifies CLI availability, not authentication"
+        "--fix runs the setup steps behind a failing check, prints their lines, then checks again; it never installs Bun, Pi, Node or Pi packages. The passive ctx7 check only shows CLI availability. A repair also checks anonymous documentation"
       ],
       flags: { scope: "string", fix: "boolean", form: "string" },
       stateless: true,
@@ -36823,7 +38009,7 @@ var init_setup3 = __esm(() => {
       },
       notes: [
         "Install the Claude Code plugin separately. Setup adds missing settings and keeps existing values.",
-        "--scope defaults to local when untracked local settings enable the plugin, and user otherwise. --subagent-cache-ttl defaults to 1h. Context7 is installed if needed unless you pass --skip-ctx7 or setup runs on claude.ai.",
+        "--scope defaults to local when untracked local settings enable the plugin, and user otherwise. --subagent-cache-ttl defaults to 1h. Standard setup reuses or installs ctx7 and checks anonymous documentation. --skip-ctx7 and the claude.ai cloud route leave that check unverified.",
         "--undo removes only values recorded by setup that are still unchanged. --dry-run previews without writing. Both are off by default.",
         "Claude Code setup runs without a TUI or stdin prompts. --non-interactive and --no-tui are accepted for scripts.",
         "Manage native browser access with Claude Code's /chrome and macOS computer-use with /mcp. Setup never selects a browser, grants OS permissions, or registers OpenCode Browse for Claude Code."
@@ -37042,7 +38228,7 @@ var init_json_file2 = __esm(() => {
   init_json_file();
 });
 
-import { isAbsolute as isAbsolute16, join as join38, relative as relative8 } from "path";
+import { isAbsolute as isAbsolute17, join as join39, relative as relative9 } from "path";
 var RELEASE, VERSION_RESPONSE, REGISTRY = "https://registry.npmjs.org/", USAGE2 = "update [--version <0.x.y>] [--dry-run]", failure2 = (message, result) => {
   const details = result?.stderr.trim() || result?.stdout.trim();
   return new Verbatim("", details ? `${message}
@@ -37081,7 +38267,7 @@ var init_public_maintenance = __esm(() => {
         continue;
       }
       const local = piLocalSourcePath(env, settings, source);
-      if (local !== undefined && installedPackageRoot !== undefined && isAbsolute16(installedPackageRoot) && relative8(installedPackageRoot, local) === "") {
+      if (local !== undefined && installedPackageRoot !== undefined && isAbsolute17(installedPackageRoot) && relative9(installedPackageRoot, local) === "") {
         managed++;
         continue;
       }
@@ -37096,7 +38282,7 @@ var init_public_maintenance = __esm(() => {
       if (root.exitCode !== 0)
         return failure2("Could not verify npm's global installation path.", root);
       const location = root.stdout.trim();
-      if (!isAbsolute16(location) || relative8(registeredRoot, join38(location, "holyagent")) !== "")
+      if (!isAbsolute17(location) || relative9(registeredRoot, join39(location, "holyagent")) !== "")
         return failure2("Pi is loading the installed HolyAgent from a different location than npm's global path. Update it with the package manager that installed it.");
     }
     const selected = yield* shell.run("npm", ["view", `holyagent@${target ?? "latest"}`, "version", "--json", "--registry", REGISTRY], { cwd });
@@ -37134,7 +38320,7 @@ var init_public_maintenance = __esm(() => {
       source
     ], { cwd });
     if (registeredRoot !== undefined) {
-      const manifest = yield* readJsonObject(join38(registeredRoot, "package.json")).pipe(option2);
+      const manifest = yield* readJsonObject(join39(registeredRoot, "package.json")).pipe(option2);
       if (npm.exitCode !== 0 || isNone2(manifest) || manifest.value.name !== "holyagent" || manifest.value.version !== version2)
         return failure2(`Could not verify HolyAgent ${version2} at the registered npm path. Reinstall that release in the same npm global prefix and check holyagent --version.`, npm);
     } else if (npm.exitCode !== 0)

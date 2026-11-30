@@ -50,6 +50,18 @@ const PluginList = Schema.Struct({
 })
 const receiptFile = join("holyagent", "setup-v1.json")
 const digest = (content: string) => Bun.CryptoHasher.hash("sha256", content, "hex")
+// The last shipped three-skill payload, not the source of any current skill. These pins let an
+// unreceipted profile adopt only byte-identical earlier assets, without carrying a second catalog.
+const legacySkillDigests = new Map(
+  Object.entries({
+    "skills/holyagent-workflow/SKILL.md":
+      "4b28cbd8e983e775912863308c7bad5312b1e8a7020515256ace6e3f21dd84a7",
+    "skills/hillclimb-iteration/SKILL.md":
+      "a73179371cd89d1e91f5c71606dea457d1cc2da9d9979551fbfc98e929b6c36d",
+    "skills/instruction-writing/SKILL.md":
+      "b57da710c2750a24b3ee3d458722b2aea4b6e3878b46d31d48355050d9688304",
+  }).map(([path, hash]) => [join(CODEX_STARTUP_MARKETPLACE, "plugins", "holyagent", path), hash]),
+)
 const fail = (detail: string) => new StartupStageError({ detail })
 const installCodex =
   "If Codex is already installed, put it on PATH. For a new installation, use the official stable release with `npm install -g @openai/codex@latest`, then rerun setup."
@@ -267,10 +279,22 @@ const priorMarketplaceProof = Effect.fn("priorCodexMarketplaceProof")(function* 
   const snapshot = yield* read(oldHome, receiptFile)
   if (snapshot === undefined) return
   const receipt = yield* receiptFor(snapshot)
-  const installed = codexMarketplaceFiles().map(({ path, content }) => ({
+  const current = codexMarketplaceFiles().map(({ path, content }) => ({
     path: join(CODEX_STARTUP_MARKETPLACE, path),
     content,
   }))
+  const legacy = current.filter(({ path }, index) => index < 2 || legacySkillDigests.has(path))
+  const recordedPaths = Object.keys(receipt.files).filter(
+    (path) =>
+      path.startsWith(`${CODEX_STARTUP_MARKETPLACE}/`) ||
+      path.startsWith(`${CODEX_STARTUP_MARKETPLACE}\\`),
+  )
+  const installed = [current, legacy].find(
+    (layout) =>
+      recordedPaths.length === layout.length &&
+      layout.every(({ path }) => Object.hasOwn(receipt.files, path)),
+  )
+  if (installed === undefined) return
   const catalog = installed[0]
   if (catalog === undefined || (yield* read(oldHome, catalog.path)) !== catalog.content) return
   const pluginRoot = join(CODEX_STARTUP_MARKETPLACE, "plugins", "holyagent")
@@ -547,10 +571,12 @@ export const setupCodex = Effect.fn("setupCodex")(function* (env: Env, options: 
       Effect.gen(function* () {
         const before = yield* read(home, asset.path)
         const previousDigest = receipt.files[asset.path]
+        const beforeDigest = before === undefined ? undefined : digest(before)
         const edited =
           before !== undefined &&
           before !== asset.content &&
-          digest(before) !== previousDigest &&
+          beforeDigest !== previousDigest &&
+          beforeDigest !== legacySkillDigests.get(asset.path) &&
           before !== legacy.find(({ path }) => path === asset.path)?.content
         const conflict =
           edited &&

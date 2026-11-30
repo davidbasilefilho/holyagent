@@ -41,6 +41,7 @@ export const schemas = {
     piProviders: Schema.optionalKey(Schema.Struct({ providers: Schema.Array(PiProvider) })),
     dryRun: Schema.Boolean,
     skipCtx7: Schema.Boolean,
+    verifyAnonymousCtx7: Schema.optionalKey(Schema.Boolean),
     searchPreparation: Schema.optionalKey(Schema.Boolean),
     scope: Schema.optionalKey(Schema.Literals(SCOPES)),
     undo: Schema.optionalKey(Schema.Boolean),

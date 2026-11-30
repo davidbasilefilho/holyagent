@@ -1,6 +1,6 @@
 ---
 name: hillclimb-iteration
-description: "Use when a task asks for iterative improvement. Test small changes against a repeatable baseline and keep the best verified result."
+description: Use for iterative improvement of measurable, visual or qualitative outcomes. Test small changes against a repeatable baseline.
 ---
 
 # Hillclimb iteration
@@ -14,11 +14,15 @@ State a testable hypothesis before measuring.
 
 For visual work, capture the same viewport, state and interaction input before and after. Check contrast, alignment, readability and applicable accessibility or interaction. Explain what changed in the rendered result and why it helps. A pixel difference alone does not establish improvement. For original visuals without a reference image, judge the captures against the brief and design criteria.
 
-Use the existing guidance where available. Use `visual-judging` for visual acceptance, the relevant platform design skill for its checklist, `dev-server` for a shared render target, `performance-iteration` for controlled measurement, and `evidence-judging` for reviewing findings.
+Preserve the original revision, captures and conditions before editing. Compare the final relevant revision through real interaction and use video when it clarifies motion. Recheck intermediate revisions only when evidence or risk changes. Use a qualified or independent specialist when required. Name unavailable evidence and bind acceptance to the tested revision. <!-- C1/A1 6: use the render and actual interaction -->
+
+Use the relevant platform design skill's checklist and `dev-server` for a shared render target. Follow the root's procedures for visual acceptance and evidence arbitration.
+
+For performance, measure the representative workload before source changes. Compare the final revision with the original baseline under the same conditions. Record the workload, environment, commands, conditions and results. Include cold and warm runs when relevant. Check correctness and tradeoffs such as resource consumption and latency. Rerun an intermediate revision only when changed behavior, risk or noise warrants it. Use independent measurement when it materially improves confidence. <!-- C1/A1 1, 3 and 4: set the acceptance bar, use independent work and check the actual result -->
 
 Use representative before/after scenarios at the real entry point. Record both versions and conditions, and separate installation from use. Scale the checks to the impact. Use isolated, harmless fixtures for defensive changes, expected failures and recovery. Check that authorization, prior state and data stay protected. For UI, UX and DX, exercise the flow a person uses. Keep relevant accessibility and qualitative checks even when a metric improves.
 
-For a material change, keep a short record of the exact revisions, commands, samples and reasons to keep or revert each trial. Check that the treatment ran. Use a negative control when a check could pass without exercising the change. Alternate run order when it could bias the result, and report sample count and variation. A fix can pass its checks without showing a speedup.
+For a material change, keep a short record of the exact revisions, commands, samples and reasons to keep or revert each trial. Check that the treatment ran. Use a negative control when a check could pass without exercising the change. Alternate run order when it could bias the result, and report sample count and variation. A fix can pass its checks without showing a speedup. Link evidence and handoff to the measured SHA without creating evidence-only source commits. Report unavailable measurements as Unknown and say whether they block verification of the target.
 
 ## Examples
 

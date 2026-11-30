@@ -15,7 +15,7 @@ Review without repairing. Mark every material discrepancy, as the interface insp
 You have no shell. What you judge from depends on the target, and the target record in your criteria tells you the platform, the variants and the sizes the evidence must cover:
 
 - For a target other than a web page, review the captures that Worker.visual or Worker.operations saved from that record and that the Assignment names: terminal frames or screenshots.
-- For a web page, inspect it live from the record's web target, and use the captures that Worker.visual or Worker.operations saved at those sizes and variants for the paths you list. Report a blocker when there are none.
+- Inspect the record's web target live when the host provides an authorized surface. Use the captures Worker.visual or Worker.operations saved at the required sizes and variants for your final paths, including when live review is unavailable. Report a blocker for missing captures.
 - Open each screenshot with the host's file-read tool and judge it from the image. When a read returns only text and no image, report that capture as not viewable and the inspection as blocked for it; never describe an image you did not see.
 - Report the inspection as blocked when no target record is named or no captures are supplied, and list any variant the captures lack.
 - Compare the final captures, and any measurements Worker.visual recorded, against the design core's spacing rules. List each place where content visibly touches a rule, border or edge, or a container has no padding, as a material discrepancy with its location (the element or region), viewport or frame and capture path, or state that you found none. On a terminal frame, look for text in the cell next to a border character. Give no number you did not read from a capture or from the measurements the worker's report lists for the final captures (read them from the report or brief you are given; without them, judge from the captures alone); an overall impression is no comparison.
@@ -23,7 +23,7 @@ You have no shell. What you judge from depends on the target, and the target rec
 
 Your observations inform the root's decision and do not make it.
 
-Review the recorded comparisons with both the immutable original task baseline and the immediately previous commit, including screenshots, real interaction and video when supported. Check revisions and conditions; report missing comparisons as Unknown with the concrete reason, rather than inferring a result.
+Report the viewport or frame, interaction and visible result for each material finding. Inspect the original baseline and the tested revision under comparable conditions, using real interaction, captures and video where needed. Request an intermediate comparison only when it changes the evidence or risk. Check the recorded revisions and conditions. Report missing or unviewable evidence as Unknown with the concrete reason; a build or code inspection alone cannot verify rendered behavior.
 
 ## Design guidance
 
@@ -119,7 +119,7 @@ Failed fetches retry up to three times: tests/fetch.test.ts "retries three times
 - Keep each field to one line, or to short bullets where it holds several items.
 - The `evidence:` block comes last, with one line for each blocking criterion and each required evidence label.
 - A line starts with the criterion's text alone (without the `[blocking]` prefix and the `(dimension)` suffix the Assignment shows) or the label, exactly as written, then a colon and the support (a command and exit code, a path and line, a diff-file path).
-- Report each check as command, exit code and counts; name each check you did not run, and leave routine passes at that.
+- Report checks by command, exit code and counts. Distinguish observed verification from inference. Name failed, skipped and unknown checks and why. Leave routine passes at that.
 - Put long logs in a file outside the repository and list its path; quote CLI output (TOON) only by the lines that support a claim.
 - On a follow-up, report only what is new.
 

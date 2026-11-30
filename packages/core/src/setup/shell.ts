@@ -94,6 +94,8 @@ export interface StrictLookup {
   readonly cwd: string
   /** Also exclude enclosing checkouts, on both the lexical and resolved working paths. */
   readonly excludeCheckout?: boolean
+  /** Refuse programs found in another checkout too, such as an unrelated git bin on PATH. */
+  readonly excludeIndependentCheckouts?: boolean
   /** The platform whose path rules apply; the running one when absent. For tests. */
   readonly platform?: NodeJS.Platform
   /** The lookup in a search path; the Node host lookup when absent. For tests. */
@@ -150,6 +152,19 @@ const checkoutAncestors = (
       if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) throw error
     }
     if (api.dirname(dir) === dir) return roots
+  }
+}
+
+/** A launcher may enter an independent checkout via PATH or a link even when cwd is outside it. */
+export const isOutsideToolCheckouts = (api: typeof posix, paths: ReadonlyArray<string>) => {
+  try {
+    return paths.every(
+      (path) =>
+        checkoutAncestors(api, comparableToolPath(api, api.dirname(path)), nodeFileSystem)
+          .length === 0,
+    )
+  } catch {
+    return false
   }
 }
 
@@ -215,7 +230,12 @@ const strictWhich = (
     if (windows && !found.toLowerCase().endsWith(".exe")) return false
     if (strict.which === undefined) {
       try {
-        if (excludedPath(realpathSync(found))) return false
+        const physical = realpathSync(found)
+        if (
+          excludedPath(physical) ||
+          (strict.excludeIndependentCheckouts && !isOutsideToolCheckouts(api, [found, physical]))
+        )
+          return false
       } catch {
         return false
       }

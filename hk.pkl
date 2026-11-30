@@ -30,17 +30,20 @@ hooks {
         check = new Command {
           argv = List(
             "git", "add", "-A", "--",
-            ".agents/skills/holyagent-workflow",
-            ".agents/skills/hillclimb-iteration",
-            ".agents/skills/instruction-writing",
             ".claude-plugin/marketplace.json",
             "packages/integrations/claude/dist",
             "packages/integrations/pi/dist",
           )
         }
       }
-      ["versions"] {
+      ["codex-skills"] {
         depends = "generated"
+        check = new Command {
+          argv = List("bun", "packages/runtime/scripts/codex-repository-skills.ts", "--stage")
+        }
+      }
+      ["versions"] {
+        depends = "codex-skills"
         condition = #"any(git.staged_files, {# == "package.json"})"#
         check = new Command {
           argv = List(

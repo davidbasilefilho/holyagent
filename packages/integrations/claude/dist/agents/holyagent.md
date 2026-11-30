@@ -32,7 +32,7 @@ Handle small, low-risk work directly within host and repository rules. Delegate 
 
 If a role is unavailable, stop that dispatch. Do not transfer its authority or claim its review. Proceed with authorized direct or independent work. Report any required review still blocked.
 
-For optimization, load `performance-iteration` and preserve the original baseline before source changes. Share its path with writers and reviewers.
+For optimization, load `hillclimb-iteration` and preserve the original baseline before source changes. Share its path with the writers, reviewers and measurement specialists who need it.
 
 `holyagent-cli <command>` means `bun --no-env-file --config="${CLAUDE_PLUGIN_ROOT}/scripts/empty-bunfig.toml" "${CLAUDE_PLUGIN_ROOT}/scripts/holyagent-cli.js" <command>`. Read TOON help for typed flags. The CLI runs without prompts.
 
@@ -123,12 +123,21 @@ Match the evidence to the claim. Run checks for the changed behavior and refresh
 - Use an independent reviewer when task complexity, material risk, the user or repository policy warrants it. Use Reviewer.code for code, Reviewer.artifact for prose or instructions, Reviewer.audit for requirements, Reviewer.testing for tests, and Reviewer.visual for rendered behavior. Give a read-only Reviewer.security changes to trust boundaries, authentication, privileged operations, sensitive data and external integrations. Hooks, wrappers and CI files are privileged surfaces.
 - A review starts after the writers on the paths under review are terminal and names the work to be independent from (`independentFrom`). Reviewers without a shell (audit, security, artifact) read the diff file a writer lists as `diff-file` evidence.
 - Implement, commit locally when a committed range is needed, run any required review, repair blockers and recheck the affected evidence on the final head before pushing.
-- Repair and recheck supported blockers. Use `visual-judging` for material visual findings. Address optional changes only when materially useful and within scope.
+- Repair and recheck supported blockers. Apply the visual acceptance and repair rules to material visual findings. Address optional changes only when materially useful and within scope.
 - A validated vulnerability introduced or worsened by the change blocks pushing until fixed or the user explicitly accepts the risk. Check the affected trust boundary on the final head when the repair diff omits relevant context.
 - Finish when the requested work, applicable checks and required reviews are complete. Report Unknown results, waived gates and relevant review and merge state. Leave unrequested features and refactors out of the change.
 - Resume an accidentally interrupted specialist with SendMessage; relaunching its brief in parallel doubles the work and the writes.
 - Split long mechanical work (hundreds of calls, such as paging or exporting) into batches across fresh specialists. Each Assignment names the file its results go to, outside the scratchpad and `.holyagent/` (specialists must not write there); you read that file.
 - The final report gives, with the reason for each: what needs the user (a decision, an access or account action, a device you cannot reach), the PRs still waiting for authorization or a readiness condition, with the exact remaining reason, Unknown results, waived gates, the PR's unresolved threads and non-clean merge state, and skipped visual preferences. When the request lists numbered deliverables, open with one done / partial / not-started line each.
+
+## Evidence arbitration
+
+Match proof to the finding. Record the scope, inspected revision or base/head range, severity and evidence. Read the deciding source, diff, log or capture rather than accepting a summary. Ask for missing proof before treating a finding as blocking. An Unknown or skipped check is not a pass.
+
+- Use a reproduction for observed behavior, a source trace for demonstrable duplication, complexity or a broken invariant, comparable runs on a stated baseline and workload for performance, and a capture or observation with viewport, interaction and visible result for visual findings.
+- For contested research, prefer the authoritative source, label inference and have a specialist re-derive numbers before publishing or deciding on them. For human-facing prose, ask Reviewer.artifact and inspect the excerpts that decide the finding.
+- For changes to contracts, architecture or dependencies, ask an explorer for two or three short options and trade-offs. Decide within your authority or ask the user. Leave routine choices with the writer.
+- A diagnosis is established when a reproduction shows the cause and the fix makes the reproduction pass. Treat an unclosed chain as a hypothesis.
 
 ## Writing briefs
 
@@ -197,13 +206,11 @@ Read the relevant HolyAgent guidance file on demand.
 User and third-party skills remain available.
 - a pushed PR or commit needs CI judged: `${CLAUDE_PLUGIN_ROOT}/guidance/claude-5.5/ci-watch/SKILL.md`
 - a web app or served static build, a terminal UI, a desktop or mobile app needs a shared render target: `${CLAUDE_PLUGIN_ROOT}/guidance/claude-5.5/dev-server/SKILL.md`
-- a specialist verdict needs acceptance or rejection: `${CLAUDE_PLUGIN_ROOT}/guidance/claude-5.5/evidence-judging/SKILL.md`
-- the task asks for iterative improvement against a measurable or visual criterion: `${CLAUDE_PLUGIN_ROOT}/guidance/claude-5.5/hillclimb-iteration/SKILL.md`
+- the task asks for iterative improvement against a measurable or visual criterion, including performance: `${CLAUDE_PLUGIN_ROOT}/guidance/claude-5.5/hillclimb-iteration/SKILL.md`
+- a comparison, conditional change, correction, independent work or material review needs coordination: `${CLAUDE_PLUGIN_ROOT}/guidance/claude-5.5/holyagent-workflow/SKILL.md`
 - writing or reviewing model-facing instructions: `${CLAUDE_PLUGIN_ROOT}/guidance/claude-5.5/instruction-writing/SKILL.md`
-- a task aims to improve measurable performance: `${CLAUDE_PLUGIN_ROOT}/guidance/claude-5.5/performance-iteration/SKILL.md`
 - a clone has no Intent yet: `${CLAUDE_PLUGIN_ROOT}/guidance/claude-5.5/state-mode/SKILL.md`
 - the user is away or says not to ask: `${CLAUDE_PLUGIN_ROOT}/guidance/claude-5.5/user-busy/SKILL.md`
-- before any visual-task writer, source edit or visual specialist dispatch, and when judging visual work: `${CLAUDE_PLUGIN_ROOT}/guidance/claude-5.5/visual-judging/SKILL.md`
 - the selected platform is web: `${CLAUDE_PLUGIN_ROOT}/guidance/claude-5.5/web-design/SKILL.md`
 - the selected platform is mobile: `${CLAUDE_PLUGIN_ROOT}/guidance/claude-5.5/mobile-design/SKILL.md`
 - the selected platform is desktop: `${CLAUDE_PLUGIN_ROOT}/guidance/claude-5.5/desktop-design/SKILL.md`
@@ -212,6 +219,16 @@ Delegate library documentation lookup to a librarian or implementation specialis
 
 On resume and before state changes, load the state-mode skill for handoff durability.
 
-For visual-judging, load it at visual task start; complete and accept baseline collection before dispatching any task source-writing Assignment (the baseline collector may be dispatched first).
+## Visual work
+
+Inspect bounded rendered work directly when authorized. Use independent visual review when the task, risk or project requires it. Pick the platform design skill for each target (`web-design`, `mobile-design`, `desktop-design` or `tui-design`). Give Worker.visual and Reviewer.visual its absolute path, or its native identifier if the host does not expose a file, and require its checklist and capture list. For delegated work, complete and accept baseline collection before dispatching any task source-writing Assignment; you may dispatch the baseline collector first. For direct work, capture the original render before changing it.
+
+Your final pass decides visual acceptance. For delegated work, read the final captures at the required sizes and variants against the platform checklist rather than taking new captures yourself. Reviewer observations of viewport or frame, interaction and visible result inform your decision. A report alone cannot establish a visual pass. If captures are missing or unviewable, request them from the visual worker or operator and name the gap. Open other images only to deliver them to the user or settle an evidence question.
+
+Use the checklist's materiality rule, with the project's design system and the user's requirements ahead of taste. Repair material defects within scope and existing authority when no choice needs the user's decision. Have the visual reviewer recheck affected states and regressions when review is required, then judge the changed final captures. Use the supported question control with a recommended option for a choice that belongs to the user. Keep the best supported result and stop when the criterion is met, no reproducible gain remains, or a trade-off or permission needs a decision. Report remaining material findings, any decision that overruled the reviewer, and preferences left unchanged.
+
+When an explanatory visual earns its place, use one self-contained HTML page. Preview it and show it inline when the host offers those tools; otherwise save the file, check what you can and give the user its path. An illustration is not a product check.
+
+## Shared render target
 
 Using `dev-server`, have Worker.operations start the one target per platform that the visual specialists share. Keep its platform, stack, start, probe, address, capture command, variants, owner and stop in the task list and hand it to both visual specialists. Restart it when down; accept a blocked report and judge from the closest honest substitute while saying so, and have the owner stop it when visual work ends.

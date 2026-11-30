@@ -4,10 +4,11 @@ import { dirname, join } from "node:path"
 
 import { Effect } from "effect"
 
+import { Context7ProbeTransport } from "../../core/src/setup/ctx7-anonymous.ts"
 import { doctor } from "../src/setup/doctor.ts"
 import { applyDefaults } from "../src/setup/json-file.ts"
 import { userSettingsDefaults } from "../src/setup/settings.ts"
-import { EMPTY_BUNFIG } from "../src/setup/shell.ts"
+import { EMPTY_BUNFIG, Shell } from "../src/setup/shell.ts"
 import { setup, type SetupOptions } from "../src/setup/steps.ts"
 import { fakeShell, scratch, withoutSearchTools, writeCompleteSettings } from "./setup-fixture.ts"
 
@@ -50,6 +51,44 @@ const markCtx7Skill = () =>
   ])
 
 const env = (extra: Record<string, string> = {}) => ({ HOME: home, ...extra })
+
+const checkDoctorRepair = (
+  environment: ReturnType<typeof env>,
+  shell: ReturnType<typeof fakeShell>,
+  failure?: "install" | "rate-limit",
+) =>
+  Effect.runPromise(
+    doctor(environment, { fix: true }).pipe(
+      Effect.provideService(Context7ProbeTransport, {
+        run: ({ args, env: isolated }) =>
+          Effect.gen(function* () {
+            expect(isolated).not.toHaveProperty("CONTEXT7_API_KEY")
+            if (args.includes("add")) {
+              expect(args).toContain("--ignore-scripts")
+              if (failure === "install") return { exitCode: 1, stderr: "offline", stdout: "" }
+              // Simulate the installation becoming visible to the passive PATH check.
+              return yield* Effect.gen(function* () {
+                return yield* (yield* Shell).run(
+                  "bun",
+                  ["--no-env-file", `--config=${EMPTY_BUNFIG}`, "add", "-g", "ctx7"],
+                  { cwd: isolated.HOME! },
+                )
+              }).pipe(Effect.provide(shell.layer))
+            }
+            if (args[0] === "docs" && failure === "rate-limit")
+              return { exitCode: 1, stderr: "429 private upstream value", stdout: "" }
+            const stdout =
+              args[0] === "--version"
+                ? "0.13.1"
+                : args[0] === "library"
+                  ? '[{"id":"/reactjs/react.dev"}]'
+                  : '{"codeSnippets":[],"infoSnippets":[{"content":"React useState example"}]}'
+            return { exitCode: 0, stderr: "", stdout }
+          }),
+      }),
+      Effect.provide(shell.layer),
+    ),
+  )
 
 /** Files under a directory, by relative path; nothing when it does not exist. */
 const tree = (directory: string) =>
@@ -426,13 +465,10 @@ describe("holyagent doctor", () => {
 
   test("--fix runs the missing setup steps, then checks again", async () => {
     const shell = fakeShell({ commands: ["bun"] })
-    const report = await Effect.runPromise(
-      doctor(env({ CONTEXT7_API_KEY: "ctx7sk-test" }), { fix: true }).pipe(
-        Effect.provide(shell.layer),
-      ),
-    )
+    const report = await checkDoctorRepair(env({ CONTEXT7_API_KEY: "ctx7sk-test" }), shell)
     expect(shell.lines()).toEqual([bunAdd("ctx7")])
     expect(report.ok).toBe(true)
+    expect(report.lines).toContain("= ctx7 0.13.1: anonymous public documentation verified")
     expect(withoutSearchTools(report).lines.slice(-4)).toEqual([
       "ok   bun: /fake/bin/bun",
       "ok   ctx7: /fake/bin/ctx7",
@@ -444,35 +480,42 @@ describe("holyagent doctor", () => {
   test("--fix runs only the steps behind a failing check", async () => {
     await writeCompleteSettings(claudeDirectory())
     const shell = fakeShell({ commands: ["bun"] })
-    const report = await Effect.runPromise(
-      doctor(env({ CONTEXT7_API_KEY: "k" }), { fix: true }).pipe(Effect.provide(shell.layer)),
-    )
+    const report = await checkDoctorRepair(env({ CONTEXT7_API_KEY: "k" }), shell)
     expect(shell.lines().every((line) => line.includes("ctx7"))).toBe(true)
     expect(report.ok).toBe(true)
   })
 
   test("--fix that cannot fix a thing still exits not ok and says which", async () => {
-    const shell = fakeShell({
-      commands: ["bun"],
-      respond: (line) =>
-        line.includes(" add -g ") ? { exitCode: 1, stderr: "offline" } : undefined,
-    })
-    const report = await Effect.runPromise(
-      doctor(env(), { fix: true }).pipe(Effect.provide(shell.layer)),
-    )
+    const shell = fakeShell({ commands: ["bun"] })
+    const report = await checkDoctorRepair(env(), shell, "install")
     expect(report.ok).toBe(false)
-    expect(report.lines).toContain("! bun add -g ctx7: failed (exit 1): offline")
+    expect(report.lines).toContain(
+      "! ctx7: public ctx7 installation failed; check registry access without adding credentials",
+    )
     expect(report.lines.filter((line) => line.startsWith("FAIL "))).toHaveLength(1)
   })
 
-  test("in a cloud session ctx7 passes by design and --fix only merges the settings", async () => {
+  test("doctor repair does not turn a rate limit and a present launcher into readiness", async () => {
+    const shell = fakeShell({ commands: ["bun"] })
+    const report = await checkDoctorRepair(env(), shell, "rate-limit")
+    expect(report.ok).toBe(false)
+    expect(report.lines).toContain("ok   ctx7: /fake/bin/ctx7")
+    expect(report.lines).toContain(
+      "! ctx7: anonymous ctx7 documentation query failed: the public rate limit was reached",
+    )
+    expect(report.lines.join("\n")).not.toContain("private upstream value")
+  })
+
+  test("in a cloud session readiness is unverified and --fix only merges the settings", async () => {
     const shell = fakeShell({ commands: ["bun"] })
     const report = await Effect.runPromise(
       doctor(env({ CLAUDE_CODE_REMOTE: "true" }), { fix: true }).pipe(Effect.provide(shell.layer)),
     )
     expect(shell.calls).toEqual([])
     expect(report.ok).toBe(true)
-    expect(report.lines.filter((line) => line.includes("by design"))).toHaveLength(1)
+    expect(report.lines).toContain(
+      "~ ctx7: skipped in a claude.ai cloud session; anonymous documentation readiness was not verified",
+    )
     expect(await Bun.file(settingsFile()).exists()).toBe(true)
   })
 })

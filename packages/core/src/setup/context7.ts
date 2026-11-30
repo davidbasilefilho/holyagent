@@ -2,7 +2,7 @@ import { posix, win32 } from "node:path"
 
 import { Effect, Option, Schema } from "effect"
 
-import { type Env, homeDirectory } from "./environment.ts"
+import { type Env, firstNonEmpty, homeDirectory } from "./environment.ts"
 import { Shell } from "./shell.ts"
 
 const Installed = Schema.Struct({
@@ -35,8 +35,23 @@ const versionNumber = /^\d+\.\d+\.\d+(?:[-+][\dA-Za-z.-]+)*$/
 const controls = /\p{Cc}/u
 
 type Lookup =
-  | { readonly kind: "path" | "bun" | "mise"; readonly path: string }
+  | { readonly kind: "path" | "bun" | "mise" | "managed"; readonly path: string }
   | { readonly kind: "missing" | "unverified" }
+
+/** Standard setup never adds ctx7 to the user's unrelated global package graph. */
+export const managedCtx7Prefix = (
+  env: Env,
+  api: typeof posix = process.platform === "win32" ? win32 : posix,
+) =>
+  api.join(firstNonEmpty(env.HOLYAGENT_HOME) ?? homeDirectory(env), ".holyagent", "tools", "ctx7")
+
+/** Resolve the managed install without consulting a project or changing PATH. */
+export const findManagedCtx7 = (env: Env, platform = process.platform) =>
+  Effect.gen(function* () {
+    const api = platform === "win32" ? win32 : posix
+    const shell = yield* Shell
+    return yield* shell.which("ctx7", { directory: api.join(managedCtx7Prefix(env, api), "bin") })
+  })
 
 /** Locate an existing Context7 CLI without running it or activating a shell. */
 export const lookupCtx7 = Effect.fn("lookupCtx7")(function* (
@@ -49,11 +64,16 @@ export const lookupCtx7 = Effect.fn("lookupCtx7")(function* (
   if (Option.isSome(onPath)) return { kind: "path", path: onPath.value }
   const inBun = yield* shell.which("ctx7", { includeBunBin: true })
   if (Option.isSome(inBun)) return { kind: "bun", path: inBun.value }
+  const configured = yield* findManagedCtx7(env, platform)
+  const fallback = (kind: "missing" | "unverified"): Lookup =>
+    Option.isSome(configured) ? { kind: "managed", path: configured.value } : { kind }
 
   // Only a trusted installed mise executable, in the user's home with no mise config loaded.
-  const mise = yield* shell.which("mise", { strict: { cwd, platform, excludeCheckout: true } })
+  const mise = yield* shell.which("mise", {
+    strict: { cwd, platform, excludeCheckout: true, excludeIndependentCheckouts: true },
+  })
   if (Option.isNone(mise))
-    return { kind: Option.isSome(yield* shell.which("mise")) ? "unverified" : "missing" }
+    return fallback(Option.isSome(yield* shell.which("mise")) ? "unverified" : "missing")
   const options = { cwd: homeDirectory(env), env: discoveryOptions }
   const inventory = yield* shell.run(
     mise.value,
@@ -63,9 +83,9 @@ export const lookupCtx7 = Effect.fn("lookupCtx7")(function* (
   const records = Schema.decodeUnknownOption(Inventory)(inventory.stdout, {
     onExcessProperty: "error",
   })
-  if (inventory.exitCode !== 0 || Option.isNone(records)) return { kind: "unverified" }
+  if (inventory.exitCode !== 0 || Option.isNone(records)) return fallback("unverified")
   if (records.value.length === 0)
-    return { kind: inventory.stderr.trim() === "" ? "missing" : "unverified" }
+    return fallback(inventory.stderr.trim() === "" ? "missing" : "unverified")
 
   const api = platform === "win32" ? win32 : posix
   const absolute = (path: string) =>
@@ -105,7 +125,7 @@ export const lookupCtx7 = Effect.fn("lookupCtx7")(function* (
         return { kind: "mise", path: found.value }
     }
   }
-  return { kind: "unverified" }
+  return fallback("unverified")
 })
 
 /** Explain why setup did not install a duplicate when the mise lookup could not be verified. */
