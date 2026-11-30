@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
-import { readdir, realpath, rm, symlink } from "node:fs/promises"
+import { chmod, lstat, readdir, realpath, rm, symlink } from "node:fs/promises"
 import { dirname, join } from "node:path"
 
 import { Effect } from "effect"
@@ -13,9 +13,11 @@ import {
   setupCodex,
 } from "../src/setup/codex/setup.ts"
 import {
+  auditableCodexQuestionConfig,
   CODEX_STARTUP_MARKETPLACE,
   codexStartupConfig,
   codexStartupFiles,
+  legacyDirectCodexStartupConfig,
   StartupStageError,
 } from "../src/setup/codex/startup.ts"
 import { Shell, type ShellResult } from "../src/setup/shell.ts"
@@ -211,6 +213,11 @@ test("fresh Codex setup previews without mutations, then registers and checks on
     ).toBe(true)
     expect(await Bun.file(receiptAt(p.home)).exists()).toBe(true)
     expect(await Bun.file(manifestAt(p.market)).exists()).toBe(true)
+    const config = Bun.TOML.parse(await Bun.file(p.config).text())
+    expect(config).toMatchObject({ features: { default_mode_request_user_input: true } })
+    expect(config).not.toHaveProperty("features.context_management")
+    expect(config).not.toHaveProperty("agents")
+    expect(config).not.toHaveProperty("model")
     const first = await files(p.home)
     p.shell.calls.length = 0
     expect(await p.apply()).toMatchObject({ ok: true })
@@ -228,6 +235,7 @@ test.each(["0.180.1", "1.3.0"])(
     try {
       const p = await profile(await realpath(fixture.directory), "fresh profile", { version })
       expect(await p.apply()).toMatchObject({ ok: true })
+      expect(Bun.TOML.parse(await Bun.file(p.config).text())).not.toHaveProperty("features")
       expect(p.shell.calls.map(({ args }) => args)).toEqual([
         ...preflight,
         ["plugin", "marketplace", "add", p.market, "--json"],
@@ -683,6 +691,186 @@ test.each([
 )
 
 const rootOnlyCatalog = Bun.env.HOLYAGENT_TEST_CODEX_ROOT_ONLY_CATALOG
+
+const seedLegacyConfig = async (
+  p: Awaited<ReturnType<typeof profile>>,
+  afterFeatures = "",
+  owned = true,
+) => {
+  await p.apply()
+  const native = await Bun.file(p.config).text()
+  const registration = native.startsWith(auditableCodexQuestionConfig)
+    ? native.slice(auditableCodexQuestionConfig.length)
+    : native
+  const before = legacyDirectCodexStartupConfig + afterFeatures + registration
+  await Bun.write(p.config, before)
+  if (owned) {
+    // Old receipts had no delegation provenance marker.
+    const old = await Bun.file(receiptAt(p.home)).json()
+    delete old.preserveDelegation
+    await Bun.write(receiptAt(p.home), JSON.stringify(old))
+  }
+  p.shell.calls.length = 0
+  return before
+}
+
+const configAcl = (file: string, protect: boolean) => {
+  const system = process.env["SystemRoot"] ?? process.env["SYSTEMROOT"]
+  expect(system).toBeDefined()
+  const script = [
+    "$ErrorActionPreference = 'Stop'",
+    "$path = $env:HOLYAGENT_TEST_CONFIG",
+    "$acl = Get-Acl -LiteralPath $path",
+    ...(protect
+      ? [
+          "$acl.SetAccessRuleProtection($true, $true)",
+          "Set-Acl -LiteralPath $path -AclObject $acl",
+          "$acl = Get-Acl -LiteralPath $path",
+          "if (-not $acl.AreAccessRulesProtected) { throw 'Could not protect fixture DACL' }",
+        ]
+      : []),
+    "$acl.GetSecurityDescriptorSddlForm([System.Security.AccessControl.AccessControlSections]'Access, Owner')",
+  ].join("\n")
+  const result = Bun.spawnSync(
+    [
+      join(system ?? "", "System32", "WindowsPowerShell", "v1.0", "powershell.exe"),
+      "-NoProfile",
+      "-NoLogo",
+      "-NonInteractive",
+      "-Command",
+      script,
+    ],
+    {
+      env: { SystemRoot: system ?? "", WINDIR: system ?? "", HOLYAGENT_TEST_CONFIG: file },
+      stdout: "pipe",
+      stderr: "pipe",
+      timeout: 6000,
+    },
+  )
+  expect(result.exitCode, result.stderr.toString()).toBe(0)
+  return result.stdout.toString().trim()
+}
+
+test("only the positively owned profile migrates after an exact Codex 0.172.0 check", async () => {
+  const fixture = await scratch("holyagent-codex-legacy-delegation-")
+  try {
+    const root = await realpath(fixture.directory)
+    const p = await profile(root, "selected profile")
+    const unrelated = await profile(root, "unselected profile")
+    const otherBefore = await seedLegacyConfig(unrelated)
+    const before = await seedLegacyConfig(p, ["\n[windows]", 'sandbox = "elevated"', ""].join("\n"))
+    const permissions =
+      process.platform === "win32" ? configAcl(p.config, true) : (await lstat(p.config)).mode
+    const syntheticAuth = join(p.home, "auth.json")
+    await Bun.write(syntheticAuth, '{"synthetic":"unchanged"}\n')
+    const preview = await p.apply({ dryRun: true })
+    expect(preview.lines.join("\n")).toContain("after verifying Codex 0.172.0")
+    expect(await Bun.file(p.config).text()).toBe(before)
+    expect(p.shell.calls).toEqual([])
+    const result = await p.apply({ expectedPlan: preview.fingerprint })
+    expect(result.lines.join("\n")).toContain("removed the two legacy HolyAgent disable settings")
+    expect(result.lines.join("\n")).toContain("Live delegation was not verified.")
+    expect(await Bun.file(p.config).text()).toBe(
+      before.replace("enabled = false\n", "").replace("multi_agent_v2 = false\n", ""),
+    )
+    expect(
+      process.platform === "win32" ? configAcl(p.config, false) : (await lstat(p.config)).mode,
+    ).toBe(permissions)
+    expect(await Bun.file(unrelated.config).text()).toBe(otherBefore)
+    expect(await Bun.file(syntheticAuth).text()).toBe('{"synthetic":"unchanged"}\n')
+    expect((await p.apply()).lines.join("\n")).not.toContain("removed the two legacy")
+    expect((await Bun.file(receiptAt(p.home)).json()).preserveDelegation).toBe(true)
+  } finally {
+    await fixture.remove()
+  }
+}, 20_000)
+
+test.each([
+  { name: "new receipt", version: "0.172.0", owned: false, extra: "" },
+  { name: "different CLI", version: "0.180.1", owned: true, extra: "" },
+  { name: "modern explicit off", version: "0.172.0", owned: true, extra: "multi_agent = false\n" },
+  { name: "legacy alias off", version: "0.172.0", owned: true, extra: "collab = false\n" },
+])("keeps the original delegation config for $name", async ({ name, version, owned, extra }) => {
+  const fixture = await scratch("holyagent-codex-kept-delegation-")
+  try {
+    const p = await profile(await realpath(fixture.directory), name, { version })
+    const before = await seedLegacyConfig(p, extra, owned)
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const result = await p.apply()
+      expect(result.lines.join("\n")).toContain("Codex delegation: kept")
+      expect(await Bun.file(p.config).text()).toBe(before)
+    }
+  } finally {
+    await fixture.remove()
+  }
+})
+
+test("does not migrate a busy profile and retries only after the existing lock is removed", async () => {
+  const fixture = await scratch("holyagent-codex-busy-delegation-")
+  try {
+    const p = await profile(await realpath(fixture.directory), "busy")
+    const before = await seedLegacyConfig(p)
+    const lock = join(p.home, "holyagent", ".delegation-migration.lock")
+    await Bun.write(lock, "existing lock\n")
+    const busy = await p.apply()
+    expect(busy.lines.join("\n")).toContain("Could not lock this Codex profile")
+    expect(await Bun.file(p.config).text()).toBe(before)
+    expect(await Bun.file(lock).text()).toBe("existing lock\n")
+    await rm(lock)
+    expect((await p.apply()).lines.join("\n")).toContain("removed the two legacy")
+  } finally {
+    await fixture.remove()
+  }
+})
+
+test.skipIf(process.platform === "win32")(
+  "does not migrate a non-private POSIX config or change its permissions",
+  async () => {
+    const fixture = await scratch("holyagent-codex-shared-delegation-")
+    try {
+      const p = await profile(await realpath(fixture.directory), "non-private")
+      const before = await seedLegacyConfig(p)
+      await chmod(p.config, 0o640)
+      expect((await p.apply()).lines.join("\n")).toContain("Could not verify private permissions")
+      expect(await Bun.file(p.config).text()).toBe(before)
+      expect((await lstat(p.config)).mode & 0o777).toBe(0o640)
+    } finally {
+      await fixture.remove()
+    }
+  },
+)
+
+test("a standalone V2 false is kept without claiming it disables all delegation", async () => {
+  const fixture = await scratch("holyagent-codex-kept-v2-")
+  try {
+    const p = await profile(await realpath(fixture.directory), "existing V2 preference")
+    const before = "[features]\nmulti_agent_v2 = false\n"
+    await Bun.write(p.config, before)
+    const preview = await p.apply({ dryRun: true })
+    expect(preview.lines.join("\n")).toContain(
+      "that flag alone does not disable all native delegation",
+    )
+    expect(await Bun.file(p.config).text()).toBe(before)
+    expect(p.shell.calls).toEqual([])
+  } finally {
+    await fixture.remove()
+  }
+})
+
+test("initial setup does not adopt an unowned legacy-looking off policy as its own", async () => {
+  const fixture = await scratch("holyagent-codex-unowned-legacy-")
+  try {
+    const p = await profile(await realpath(fixture.directory), "existing explicit opt-out")
+    await Bun.write(p.config, legacyDirectCodexStartupConfig)
+    expect((await p.apply()).lines.join("\n")).toContain("kept existing restrictions")
+    const saved = await Bun.file(p.config).text()
+    expect(saved.startsWith(legacyDirectCodexStartupConfig)).toBe(true)
+    expect((await p.apply()).lines.join("\n")).toContain("kept existing restrictions")
+    expect(await Bun.file(p.config).text()).toBe(saved)
+  } finally {
+    await fixture.remove()
+  }
+})
 
 test.skipIf(rootOnlyCatalog === undefined)(
   "explicit root-only mode accepts the reviewed runtime, but rejects a merely capability-compatible version",

@@ -83,6 +83,21 @@ export const pathWithBunBin = (
   return { key, value: `${env[key] ?? ""}${options.delimiter ?? delimiter}${bunBin}`, bunBin }
 }
 
+/** Prepare a child environment, giving the verified search path precedence over all PATH aliases. */
+export const shellRunEnvironment = (
+  env: Env,
+  child: Env | undefined,
+  path: { readonly key: string; readonly value: string },
+  searchPath: string | undefined,
+) => {
+  const merged = { ...env, ...child }
+  const omit =
+    searchPath !== undefined && process.platform === "win32"
+      ? new Set(Object.keys(merged).filter((name) => name.toUpperCase() === "PATH"))
+      : undefined
+  return { ...definedEnv(merged, omit), [path.key]: searchPath ?? path.value }
+}
+
 /**
  * How a lookup trusts PATH for a program that runs with arguments the model controls: only absolute
  * entries count, so a relative or empty entry (`.`, `bin`, `::`) cannot make a repository's own
@@ -293,7 +308,16 @@ export class Shell extends Context.Service<
     readonly run: (
       command: string,
       args: ReadonlyArray<string>,
-      options: { readonly cwd: string; readonly env?: Env; readonly stdin?: "closed" },
+      options: {
+        readonly cwd: string
+        readonly env?: Env
+        readonly stdin?: "closed"
+        /**
+         * Exact dependency PATH for a verified launcher. Do not re-add the original PATH or Bun
+         * bin.
+         */
+        readonly searchPath?: string
+      },
     ) => Effect.Effect<ShellResult>
   }
 >()("holyagent/Shell") {
@@ -310,7 +334,7 @@ export class Shell extends Context.Service<
       Shell.of({
         which: (command, options) => Effect.sync(() => findCommand(env, command, options)),
         run: (command, args, options) => {
-          const runEnv = definedEnv({ ...env, ...options.env, [bunBin.key]: bunBin.value })
+          const runEnv = shellRunEnvironment(env, options.env, bunBin, options.searchPath)
           const found =
             process.platform === "win32" ? which(command, { PATH: runEnv[bunBin.key] ?? "" }) : null
           const batch =

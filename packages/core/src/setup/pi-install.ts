@@ -30,7 +30,7 @@ import {
   piSettingsFiles,
   piSettingsSources,
 } from "./pi-check.ts"
-import { runVerifiedPi } from "./pi-host.ts"
+import { runVerifiedPi, type VerifiedPiLauncher } from "./pi-host.ts"
 import { reportSetupActivity } from "./progress.ts"
 import { added, failed, hint, present, skipped } from "./report.ts"
 import { refuseLinks, type Scope } from "./scope.ts"
@@ -413,7 +413,7 @@ const retireRegistration = Effect.fn("retirePiRegistration")(function* (
 /** What the Pi step of `holyagent setup` was asked to do. */
 export interface PiInstallOptions {
   /** The exact executable vetted by the public setup preflight. */
-  readonly verifiedPi?: string
+  readonly verifiedPi?: VerifiedPiLauncher
   /** Public apply must not fall back to a different executable if configuration changes. */
   readonly requireVerifiedPi?: boolean
   /**
@@ -659,7 +659,7 @@ export const installPiPackages = Effect.fn("installPiPackages")(function* (
   const cwd = projectLevel ? options.cwd : homeDirectory(env)
   const withScope = (args: ReadonlyArray<string>) => (projectLevel ? [...args, "-l"] : args)
   const run = (args: ReadonlyArray<string>) => {
-    const runOptions = { cwd, env: { PI_CODING_AGENT_DIR: piAgentDirectory(env) } }
+    const runOptions = { cwd, env: { PI_CODING_AGENT_DIR: piAgentDirectory(env, options.cwd) } }
     return options.verifiedPi === undefined
       ? shell.run("pi", args, runOptions)
       : runVerifiedPi(shell, env, options.verifiedPi, args, runOptions)

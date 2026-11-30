@@ -46,7 +46,12 @@ import { type CapabilityChoices, loadPiConfigSource, piInUse } from "../pi-check
 import { added, hint, type Report } from "../report.ts"
 import type { Scope } from "../scope.ts"
 import type { Shell } from "../shell.ts"
-import { previewT3Settings, type T3Preview, type T3UnitPreview } from "../t3-settings.ts"
+import {
+  previewT3Settings,
+  type T3Preview,
+  t3SettingsFile,
+  type T3UnitPreview,
+} from "../t3-settings.ts"
 import { loadPackagedSetupTui, loadSetupTui, plain, TuiUnavailable } from "./load.ts"
 import {
   type Applied,
@@ -324,7 +329,11 @@ export interface InteractiveOptions {
     replacePiRegistration: boolean,
   ) => Effect.Effect<Report>
   /** The explicit public Pi command uses this for preflight of changed providers. */
-  readonly previewPi?: (choices: Choices, capabilities: CapabilityChoices) => Effect.Effect<Report>
+  readonly previewPi?: (
+    choices: Choices,
+    capabilities: CapabilityChoices,
+    checkReviewedPlan?: boolean,
+  ) => Effect.Effect<Report>
   /** Read-only preview and confirmed application of the public harness selections. */
   readonly combined?: {
     readonly codexHome?: string
@@ -387,7 +396,12 @@ export const runInteractive = Effect.fn("runInteractive")(function* (options: In
   const fallbackReason = tuiFallbackReason(options)
   const combined = fallbackReason === undefined ? options.combined : undefined
   const onlyCodex = options.combined?.onlyCodex === true
-  const piUsed = onlyCodex ? false : yield* piInUse(options.env)
+  const piUsed = onlyCodex
+    ? false
+    : yield* piInUse(options.env, {
+        cwd: options.cwd,
+        ...(options.t3Workflow === true ? { t3Settings: t3SettingsFile(options.env) } : {}),
+      })
   if (!piUsed && combined === undefined) return line
   // Loaded once for the run: a config that cannot be read is reported by the line-based Pi steps,
   // which then run.
@@ -928,9 +942,9 @@ export const runInteractive = Effect.fn("runInteractive")(function* (options: In
         if (!keepPi) {
           const preview =
             combined === undefined
-              ? options.previewPi?.(chosen, changed)
+              ? options.previewPi?.(chosen, changed, true)
               : targets.includes("pi")
-                ? combined.run("pi", chosen, changed, true, false, true)
+                ? combined.run("pi", chosen, changed, true, false, true, true)
                 : undefined
           if (preview !== undefined) {
             const current = yield* previewRegistration(preview)

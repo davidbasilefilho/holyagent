@@ -4298,7 +4298,7 @@ var hintOf = (row, offer) => {
   if (row === "enablePi")
     return "Include Pi and T3 Code in the combined review.";
   if (row === "enableCodex")
-    return "Prepare the native plugin and startup settings in a dedicated Codex home.";
+    return "Prepare the native plugin and startup settings in the selected Codex profile.";
   if (row === "codexInAppBrowser")
     return "See where to use the built-in desktop browser without changing any settings.";
   if (row === "codexBrowserExtension")

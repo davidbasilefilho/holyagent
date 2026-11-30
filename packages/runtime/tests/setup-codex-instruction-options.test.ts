@@ -20,7 +20,7 @@ test.each([true, false])(
     try {
       const home = fixture.directory
       const config = join(home, "config.toml")
-      const original = `${codexStartupConfig()}plugins = false\n`
+      const original = `${codexStartupConfig()}[features]\nplugins = false\n`
       await Bun.write(config, original)
       const shell = fakeShell({ commands: ["codex"] })
       const result = await Effect.runPromise(

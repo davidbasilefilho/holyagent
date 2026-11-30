@@ -3,6 +3,7 @@ import { join } from "node:path"
 import { type Context, setup as coreSetup } from "@holyagent/core"
 import { Effect, Schema } from "effect"
 
+import { resolveT3PiProfile, withT3PiProfile } from "../../../core/src/setup/pi-host.ts"
 import { CAPABILITIES } from "../config/capabilities.ts"
 import type { PiProviderSelection } from "../config/schema.ts"
 import { DEFAULT_CONFIG } from "../domain/directive.ts"
@@ -23,6 +24,7 @@ import {
   piInUse,
   piPresenceFiles,
   piSettingsSources,
+  verifyPiAgentDirectory,
 } from "../setup/pi-check.ts"
 import { fail, hint, pass, type Report } from "../setup/report.ts"
 import {
@@ -35,6 +37,7 @@ import {
 import { CACHE_TTLS } from "../setup/settings.ts"
 import { Shell, shellLive } from "../setup/shell.ts"
 import type { SetupTarget } from "../setup/steps.ts"
+import { t3SettingsFile } from "../setup/t3-settings.ts"
 import { saveSetupResult } from "../setup/tui/result-file.ts"
 import { runInteractive, type Terminal } from "../setup/tui/session.ts"
 import { booleanFlag, choiceFlag, stringFlag } from "./args.ts"
@@ -125,6 +128,7 @@ const installedVersion = (installedPackageRoot: string | undefined) =>
 const codexPlan = (
   args: Parameters<typeof stringFlag>[0],
   env: Env,
+  cwd: string,
   installedPackageRoot: string | undefined,
   dryRun: boolean,
   expectedPlan?: string,
@@ -134,7 +138,7 @@ const codexPlan = (
     const catalog = stringFlag(args, "root-only-catalog")
     const version = yield* installedVersion(installedPackageRoot)
     return yield* setupCodex(env, {
-      home: stringFlag(args, "codex-home") ?? defaultCodexHome(env),
+      home: stringFlag(args, "codex-home") ?? defaultCodexHome(env, cwd),
       dryRun,
       ...(catalog === undefined ? {} : { catalog }),
       ...(version === undefined ? {} : { version }),
@@ -142,7 +146,17 @@ const codexPlan = (
       ...(managedInstructions === undefined ? {} : { managedInstructions }),
     })
   }).pipe(
-    Effect.provide(shellLive(env)),
+    // Each native probe/apply call supplies its absolute CODEX_HOME explicitly. Remove aliases
+    // before merging the child environment so a differently cased Windows key cannot compete.
+    Effect.provide(
+      shellLive(
+        process.platform === "win32"
+          ? Object.fromEntries(
+              Object.entries(env).filter(([key]) => key.toUpperCase() !== "CODEX_HOME"),
+            )
+          : env,
+      ),
+    ),
     Effect.catch((error) =>
       Effect.succeed({ ok: false, lines: [`! Codex setup: ${error.detail}`] }),
     ),
@@ -151,6 +165,7 @@ const codexPlan = (
 const reviewedCodexPlan = (
   args: Parameters<typeof stringFlag>[0],
   env: Env,
+  cwd: string,
   installedPackageRoot: string | undefined,
 ) => {
   let fingerprint: string | undefined
@@ -164,6 +179,7 @@ const reviewedCodexPlan = (
       const plan = yield* codexPlan(
         args,
         env,
+        cwd,
         installedPackageRoot,
         dryRun,
         review ? undefined : fingerprint,
@@ -178,14 +194,14 @@ const reviewedCodexPlan = (
 const codexCommand: Command = {
   path: ["setup", "codex"],
   usage: CODEX_USAGE,
-  summary: "Prepare a dedicated native Codex profile and install the HolyAgent plugin",
-  output: "The planned or applied setup steps and the CODEX_HOME to provide before startup",
+  summary: "Prepare the selected native Codex profile and install the HolyAgent plugin",
+  output: "The selected profile and the planned or applied setup steps for a new Codex session",
   notes: [
-    "--codex-home defaults to the codex directory under HOLYAGENT_HOME or ~/.holyagent. An explicit directory must be absolute.",
+    "Profile selection is --codex-home (an absolute directory), then CODEX_HOME, then the native ~/.codex default.",
     "Apply verifies the native marketplace and plugin commands in your installed Codex CLI. Preview does not require Codex. Setup never installs or updates Codex itself and never changes a running session.",
     "If Codex is missing, install the official stable release with npm install -g @openai/codex@latest, then rerun setup. If it is installed but incompatible, update through your existing installer only when its stable release is newer.",
     "This command configures only Codex. It does not require Pi, T3 Code or Claude Code.",
-    "Direct work is the default. Pass the original Codex 0.172.0 catalog with --root-only-catalog to opt into adaptive native V1 delegation at depth one.",
+    "Ordinary setup uses Codex's native delegation settings and preserves explicit opt-outs. Pass the original Codex 0.172.0 catalog with --root-only-catalog to request audited V1 delegation at depth one.",
     "In a local terminal with a detected ChatGPT desktop app, Codex setup offers a separate optional handoff to the official browser extension store.",
     "--dry-run never installs or writes. --form headless and --non-interactive keep line-based setup without opening the extension store.",
   ],
@@ -204,7 +220,7 @@ const codexCommand: Command = {
       const dryRun = booleanFlag(args, "dry-run")
       const form = yield* formOf(args, env, CODEX_USAGE)
       const direct = () =>
-        codexPlan(args, env, installedPackageRoot, dryRun).pipe(Effect.map(printed))
+        codexPlan(args, env, cwd, installedPackageRoot, dryRun).pipe(Effect.map(printed))
       if (
         dryRun ||
         booleanFlag(args, "no-tui") ||
@@ -212,7 +228,7 @@ const codexCommand: Command = {
         form.form === "headless"
       )
         return yield* direct()
-      const plan = reviewedCodexPlan(args, env, installedPackageRoot)
+      const plan = reviewedCodexPlan(args, env, cwd, installedPackageRoot)
       const interactive = yield* runInteractive({
         env,
         cwd,
@@ -228,7 +244,7 @@ const codexCommand: Command = {
         notify: emit,
         apply: () => plan(false),
         combined: {
-          codexHome: stringFlag(args, "codex-home") ?? defaultCodexHome(env),
+          codexHome: stringFlag(args, "codex-home") ?? defaultCodexHome(env, cwd),
           onlyCodex: true,
           run: (_target, _choices, _capabilities, preview, _skipShared, _replacePi, check) =>
             plan(preview, check),
@@ -403,6 +419,9 @@ const setupCommand = (target?: SetupTarget, usage = SETUP_USAGE): Command => {
             message: "--undo takes no capability flag and no --form",
             hint: `Usage: holyagent ${usage}`,
           })
+        const configuredPiProfile = () => resolveT3PiProfile(env, t3SettingsFile(env))
+        let reviewedPiProfile: string | undefined
+        let piReviewGeneration = 0
         const apply = (
           choices: {
             readonly worktrees?: boolean | undefined
@@ -416,10 +435,21 @@ const setupCommand = (target?: SetupTarget, usage = SETUP_USAGE): Command => {
             readonly dryRun: boolean
             readonly skipSharedPrerequisites: boolean
             readonly replacePiRegistration?: boolean
+            readonly reviewPiProfile?: "capture" | "compare"
           },
         ) =>
           Effect.gen(function* () {
             const selectedTarget = selected?.target ?? target
+            const capture = selected?.reviewPiProfile === "capture"
+            const generation = capture ? ++piReviewGeneration : piReviewGeneration
+            if (capture) reviewedPiProfile = undefined
+            const expectedT3PiProfile = capture
+              ? ((yield* configuredPiProfile())?.directory ?? "")
+              : selected?.reviewPiProfile === "compare"
+                ? reviewedPiProfile
+                : undefined
+            if (selected?.reviewPiProfile === "compare" && expectedT3PiProfile === undefined)
+              return { ok: false, lines: ["! Review the current T3 Pi profile before applying."] }
             const prepareDevices =
               surface === "public" &&
               (selectedTarget === "pi" || (selectedTarget === undefined && t3Workflow)) &&
@@ -457,6 +487,7 @@ const setupCommand = (target?: SetupTarget, usage = SETUP_USAGE): Command => {
               ...(selectedTarget !== "claude" && selected?.replacePiRegistration === true
                 ? { replacePiRegistration: true }
                 : {}),
+              ...(expectedT3PiProfile === undefined ? {} : { expectedT3PiProfile }),
               undo: booleanFlag(args, "undo"),
               subagentCacheTtl,
               dryRun: selected?.dryRun ?? booleanFlag(args, "dry-run"),
@@ -478,6 +509,8 @@ const setupCommand = (target?: SetupTarget, usage = SETUP_USAGE): Command => {
                 : { piProviders: choices.piProviders }),
               form,
             })
+            if (capture && generation === piReviewGeneration && report.ok)
+              reviewedPiProfile = expectedT3PiProfile
             return {
               ...report,
               lines: [
@@ -494,7 +527,7 @@ const setupCommand = (target?: SetupTarget, usage = SETUP_USAGE): Command => {
             ),
           )
         if (target === "claude") return printed(yield* apply(flagged, capabilities))
-        const reviewedCodex = reviewedCodexPlan(args, env, installedPackageRoot)
+        const reviewedCodex = reviewedCodexPlan(args, env, cwd, installedPackageRoot)
         const browserExecutable = stringFlag(args, "browser-executable")
         const interactive = yield* runInteractive({
           env,
@@ -530,23 +563,25 @@ const setupCommand = (target?: SetupTarget, usage = SETUP_USAGE): Command => {
                   dryRun: booleanFlag(args, "dry-run"),
                   skipSharedPrerequisites: false,
                   replacePiRegistration,
+                  reviewPiProfile: "compare",
                 })
               : apply(choices, chosen),
           ...(surface === "public" && target === "pi"
             ? {
-                previewPi: (choices, chosen) =>
+                previewPi: (choices, chosen, checkReviewedPlan) =>
                   apply(choices, chosen, [], {
                     target: "pi",
                     dryRun: true,
                     skipSharedPrerequisites: false,
                     replacePiRegistration: true,
+                    reviewPiProfile: checkReviewedPlan === true ? "compare" : "capture",
                   }),
               }
             : {}),
           ...(surface === "public" && target === undefined
             ? {
                 combined: {
-                  codexHome: stringFlag(args, "codex-home") ?? defaultCodexHome(env),
+                  codexHome: stringFlag(args, "codex-home") ?? defaultCodexHome(env, cwd),
                   run: (
                     harness,
                     choices,
@@ -572,6 +607,12 @@ const setupCommand = (target?: SetupTarget, usage = SETUP_USAGE): Command => {
                             dryRun,
                             skipSharedPrerequisites,
                             replacePiRegistration,
+                            ...(harness === "pi"
+                              ? {
+                                  reviewPiProfile:
+                                    dryRun && !checkReviewedPlan ? "capture" : "compare",
+                                }
+                              : {}),
                           },
                         ),
                 },
@@ -599,7 +640,7 @@ const setupCommand = (target?: SetupTarget, usage = SETUP_USAGE): Command => {
           surface === "public" &&
           !booleanFlag(args, "undo") &&
           (target === "pi" || (target === undefined && t3Workflow)) &&
-          (yield* piInUse(env))
+          (yield* piInUse(env, { cwd, t3Settings: t3SettingsFile(env) }))
         ) {
           const config = yield* loadPiConfigSource(env, cwd, resolved.scope).pipe(
             Effect.orElseSucceed(() => undefined),
@@ -611,8 +652,17 @@ const setupCommand = (target?: SetupTarget, usage = SETUP_USAGE): Command => {
             pi?.providers === undefined &&
             !Object.values(pi?.routes ?? {}).some((route) => route.provider !== undefined)
           ) {
+            const selectedProfile = yield* configuredPiProfile().pipe(
+              Effect.catchTag("SetupFailure", (error) => Effect.succeed(error)),
+            )
+            if (selectedProfile instanceof SetupFailure)
+              return printed({ ok: false, lines: [`! Pi profile: ${selectedProfile.message}`] })
+            const piEnv = withT3PiProfile(env, selectedProfile)
+            const checked = yield* Effect.result(verifyPiAgentDirectory(piEnv, cwd))
+            if (checked._tag === "Failure")
+              return printed({ ok: false, lines: [`! Pi profile: ${checked.failure.message}`] })
             const previous = yield* Effect.forEach(
-              piPresenceFiles(env, cwd, resolved.scope),
+              piPresenceFiles(piEnv, cwd, resolved.scope),
               piSettingsSources,
             ).pipe(
               Effect.map((sources) => sources.flat().some(isHolyagentSource)),
@@ -640,7 +690,7 @@ const setupCommand = (target?: SetupTarget, usage = SETUP_USAGE): Command => {
         const handoff = yield* Effect.gen(function* () {
           const config = yield* loadPiConfig(env, cwd, resolved.scope)
           if (
-            !(yield* piInUse(env)) ||
+            !(yield* piInUse(env, { cwd, t3Settings: t3SettingsFile(env) })) ||
             !config.pi.enable ||
             !config.pi.features.mcp ||
             !config.pi.features.browserUse

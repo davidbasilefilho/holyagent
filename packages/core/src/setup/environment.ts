@@ -8,6 +8,13 @@ export type Env = Readonly<Record<string, string | undefined>>
 export const firstNonEmpty = (...values: ReadonlyArray<string | undefined>) =>
   values.find((value) => value !== undefined && value !== "")
 
+/** Find a native environment value as the OS does, including Windows' case aliases. */
+export const nativeEnvValue = (env: Env, key: string, platform = process.platform) =>
+  env[key] ??
+  (platform === "win32"
+    ? Object.entries(env).find(([name]) => name.toUpperCase() === key.toUpperCase())?.[1]
+    : undefined)
+
 /**
  * The environment without its unset entries, the form a child process takes. Names in `omit` are
  * dropped too.
@@ -29,12 +36,19 @@ export const definedEnv = (
 export const homeDirectory = (env: Env, fallback: () => string = homedir): string =>
   firstNonEmpty(env.HOME, env.USERPROFILE) ?? fallback()
 
+/** A local native harness uses the Windows profile home ahead of a shell's HOME. */
+export const nativeUserHome = (env: Env, fallback: () => string = homedir): string =>
+  (process.platform === "win32"
+    ? firstNonEmpty(nativeEnvValue(env, "USERPROFILE"), nativeEnvValue(env, "HOME"))
+    : firstNonEmpty(env.HOME)) ?? fallback()
+
 /**
  * The folder of the user's Claude Code settings: `CLAUDE_CONFIG_DIR` when set, else `.claude` in
- * the home directory (`HOME`, else `USERPROFILE` as on Windows, else the operating system's).
+ * the native home directory (`USERPROFILE` on Windows, otherwise `HOME`).
  */
 export const claudeConfigDirectory = (env: Env, home: () => string = homedir): string =>
-  firstNonEmpty(env.CLAUDE_CONFIG_DIR) ?? join(homeDirectory(env, home), ".claude")
+  firstNonEmpty(nativeEnvValue(env, "CLAUDE_CONFIG_DIR")) ??
+  join(nativeUserHome(env, home), ".claude")
 
 /**
  * Where the current user's Claude Code and Context7 files live. The Claude Code folder is
