@@ -1476,7 +1476,7 @@ var init_Order = __esm(() => {
   mapInput = /* @__PURE__ */ dual(2, (self, f) => make2((b1, b2) => self(f(b1), f(b2))));
 });
 
-var none2 = () => none, some2, isNone2, isSome2, getOrElse, fromNullishOr = (a) => a == null ? none2() : some2(a), getOrUndefined, toArray = (self) => isNone2(self) ? [] : [self.value], filter;
+var none2 = () => none, some2, isNone2, isSome2, getOrElse, orElse, fromNullishOr = (a) => a == null ? none2() : some2(a), getOrUndefined, toArray = (self) => isNone2(self) ? [] : [self.value], filter;
 var init_Option = __esm(() => {
   init_Function();
   init_option();
@@ -1484,6 +1484,7 @@ var init_Option = __esm(() => {
   isNone2 = isNone;
   isSome2 = isSome;
   getOrElse = /* @__PURE__ */ dual(2, (self, onNone) => isNone2(self) ? onNone() : self.value);
+  orElse = /* @__PURE__ */ dual(2, (self, that) => isNone2(self) ? that() : self);
   getOrUndefined = /* @__PURE__ */ getOrElse(constUndefined);
   filter = /* @__PURE__ */ dual(2, (self, predicate) => isNone2(self) ? none2() : predicate(self.value) ? some2(self.value) : none2());
 });
@@ -18261,10 +18262,10 @@ var init_shell = __esm(() => {
 });
 
 import { posix as posix2, win32 as win322 } from "path";
-var Installed, Inventory, Bins, tool = "npm:ctx7", discoveryOptions, versionNumber, controls, managedCtx7Prefix = (env, api = process.platform === "win32" ? win322 : posix2) => api.join(firstNonEmpty2(env.HOLYAGENT_HOME) ?? homeDirectory2(env), ".holyagent", "tools", "ctx7"), findManagedCtx7 = (env, platform = process.platform) => gen2(function* () {
+var Installed, Inventory, Bins, tool = "npm:ctx7", discoveryOptions, versionNumber, controls, managedCtx7Prefix = (env, api = process.platform === "win32" ? win322 : posix2) => api.join(firstNonEmpty2(env.HOLYAGENT_HOME) ?? homeDirectory2(env), ".holyagent", "tools", "ctx7"), managedCtx7Bin = (env, api = process.platform === "win32" ? win322 : posix2) => api.join(managedCtx7Prefix(env, api), "bin"), findManagedCtx7 = (env, platform = process.platform) => gen2(function* () {
   const api = platform === "win32" ? win322 : posix2;
   const shell = yield* Shell;
-  return yield* shell.which("ctx7", { directory: api.join(managedCtx7Prefix(env, api), "bin") });
+  return yield* shell.which("ctx7", { directory: managedCtx7Bin(env, api) });
 }), lookupCtx7, CTX7_MISE_UNVERIFIED = "could not verify mise's npm:ctx7 installation; make an existing ctx7 available on PATH or check mise";
 var init_context7 = __esm(() => {
   init_dist();
@@ -26434,7 +26435,8 @@ var init_state_changes = () => {};
 var setupNotice2 = (env, cwd) => {
   if (inCloudSession(env))
     return succeed6(undefined);
-  const missing = isNone2(findCommand(env, "ctx7", { includeBunBin: true })) ? ["ctx7"] : [];
+  const ctx7 = orElse(findCommand(env, "ctx7", { includeBunBin: true }), () => findCommand(env, "ctx7", { directory: managedCtx7Bin(env) }));
+  const missing = isNone2(ctx7) ? ["ctx7"] : [];
   const lacking = (file) => missingSettingKeys(file).pipe(map5((keys) => keys), orElseSucceed2(() => {
     return;
   }));
@@ -26453,6 +26455,7 @@ var setupNotice2 = (env, cwd) => {
 var init_check = __esm(() => {
   init_dist();
   init_identity();
+  init_context7();
   init_environment2();
   init_scope();
   init_settings4();

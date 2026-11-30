@@ -1423,6 +1423,7 @@ var some2 = some;
 var isNone2 = isNone;
 var isSome2 = isSome;
 var getOrElse = /* @__PURE__ */ dual(2, (self, onNone) => isNone2(self) ? onNone() : self.value);
+var orElse = /* @__PURE__ */ dual(2, (self, that) => isNone2(self) ? that() : self);
 var fromNullishOr = (a) => a == null ? none2() : some2(a);
 var getOrUndefined = /* @__PURE__ */ getOrElse(constUndefined);
 var toArray = (self) => isNone2(self) ? [] : [self.value];
@@ -16115,10 +16116,11 @@ var discoveryOptions = {
 var versionNumber = /^\d+\.\d+\.\d+(?:[-+][\dA-Za-z.-]+)*$/;
 var controls = /\p{Cc}/u;
 var managedCtx7Prefix = (env, api = process.platform === "win32" ? win322 : posix2) => api.join(firstNonEmpty2(env.HOLYAGENT_HOME) ?? homeDirectory2(env), ".holyagent", "tools", "ctx7");
+var managedCtx7Bin = (env, api = process.platform === "win32" ? win322 : posix2) => api.join(managedCtx7Prefix(env, api), "bin");
 var findManagedCtx7 = (env, platform = process.platform) => gen2(function* () {
   const api = platform === "win32" ? win322 : posix2;
   const shell = yield* Shell;
-  return yield* shell.which("ctx7", { directory: api.join(managedCtx7Prefix(env, api), "bin") });
+  return yield* shell.which("ctx7", { directory: managedCtx7Bin(env, api) });
 });
 var lookupCtx7 = fn2("lookupCtx7")(function* (env, cwd = process.cwd(), platform = process.platform) {
   const shell = yield* Shell;
@@ -24051,7 +24053,8 @@ var state_changes_default = "## Leave state changes to the root\n\nLeave to the 
 var setupNotice2 = (env, cwd) => {
   if (inCloudSession(env))
     return succeed6(undefined);
-  const missing = isNone2(findCommand(env, "ctx7", { includeBunBin: true })) ? ["ctx7"] : [];
+  const ctx7 = orElse(findCommand(env, "ctx7", { includeBunBin: true }), () => findCommand(env, "ctx7", { directory: managedCtx7Bin(env) }));
+  const missing = isNone2(ctx7) ? ["ctx7"] : [];
   const lacking = (file) => missingSettingKeys(file).pipe(map4((keys) => keys), orElseSucceed2(() => {
     return;
   }));

@@ -45,12 +45,18 @@ export const managedCtx7Prefix = (
 ) =>
   api.join(firstNonEmpty(env.HOLYAGENT_HOME) ?? homeDirectory(env), ".holyagent", "tools", "ctx7")
 
+/** The passive SessionStart check and the installer use the same managed launcher directory. */
+export const managedCtx7Bin = (
+  env: Env,
+  api: typeof posix = process.platform === "win32" ? win32 : posix,
+) => api.join(managedCtx7Prefix(env, api), "bin")
+
 /** Resolve the managed install without consulting a project or changing PATH. */
 export const findManagedCtx7 = (env: Env, platform = process.platform) =>
   Effect.gen(function* () {
     const api = platform === "win32" ? win32 : posix
     const shell = yield* Shell
-    return yield* shell.which("ctx7", { directory: api.join(managedCtx7Prefix(env, api), "bin") })
+    return yield* shell.which("ctx7", { directory: managedCtx7Bin(env, api) })
   })
 
 /** Locate an existing Context7 CLI without running it or activating a shell. */
