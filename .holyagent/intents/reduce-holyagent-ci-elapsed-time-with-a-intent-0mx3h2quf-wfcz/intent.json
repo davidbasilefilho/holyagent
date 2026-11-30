@@ -1,0 +1,14 @@
+{
+  "id": "intent-0mx3h2quf-wfcz",
+  "slug": "reduce-holyagent-ci-elapsed-time-with-a",
+  "objective": "Reduce HolyAgent CI elapsed time with a measured hillclimb",
+  "requirements": [
+    "Separate work branch and PR to dev. Do not modify PR #198 for latency or slow its validation. Start experiments only after native managed HolyAgent activation and the actual hillclimb workflow are verified. Current inventory offered 65 cloud skills and zero HolyAgent/hillclimb entries. Read-only baseline collection and canonical local CLI records are preparation, not a native workflow run.",
+    "Snapshot baseline by exact run and head. Requested Validation runs 46427891585, 46435508412, 46443160250, 46447732589 and 46457628361. Record queue versus wall time, critical path, per-job and step duration, test times, explicit cache evidence, image differences and runner minutes per OS. Compare successful dev runs 46313488618 and 46306373525 separately from failed dev 46297401242. npm preview skipped on these dev pushes; do not treat skip latency as preview execution.",
+    "Do not reduce tests or coverage, platform matrix, protected branches, trusted publication or review/security gates. Do not switch to paid runners, increase concurrency cost blindly, or trigger release/publish. Preserve failure observability and cleanup.",
+    "Measure multiple comparable runs with same suites, platforms, runners and cache classes. Report median and range for elapsed and suite time plus runner-minute deltas. Start with Windows as a hypothesis based on measured critical path, not as proof of the cause. Prefer small reversible experiments; retain only a repeated material gain above noise with no coverage/security or cost regression. Stop when gain does not outweigh risk and cost."
+  ],
+  "revision": 1,
+  "state": "Open",
+  "createdAt": "2026-11-30T16:18:27.304Z"
+}
