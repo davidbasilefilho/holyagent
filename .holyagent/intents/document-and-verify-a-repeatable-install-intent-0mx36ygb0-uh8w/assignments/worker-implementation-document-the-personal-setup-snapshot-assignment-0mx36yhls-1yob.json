@@ -1,0 +1,26 @@
+{
+  "id": "assignment-0mx36yhls-1yob",
+  "intentId": "intent-0mx36ygb0-uh8w",
+  "intentRevision": 1,
+  "roleTask": "Worker.implementation",
+  "slug": "document-the-personal-setup-snapshot",
+  "objective": "Document the personal setup, snapshot test and native evidence gate",
+  "state": "Ready",
+  "scope": [],
+  "constraints": [],
+  "criteria": [
+    {
+      "text": "Protect route, no-questions behavior, explicit channels and verification order with install-guide tests",
+      "blocking": true,
+      "dimension": "tests"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "INSTALL.md",
+    "docs/install/codex-cloud.md"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-11-30T11:35:12.545Z"
+}
