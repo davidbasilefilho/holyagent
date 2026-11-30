@@ -5,7 +5,7 @@
   "roleTask": "Worker.implementation",
   "slug": "create-native-codex-plugin-assets-and",
   "objective": "Create native Codex plugin assets and separately loadable specialist profiles",
-  "state": "Running",
+  "state": "Cancelled",
   "scope": [],
   "constraints": [],
   "criteria": [
@@ -24,7 +24,9 @@
   "specialist": {
     "model": "sonnet",
     "effort": "high",
-    "startedAt": "2026-11-24T14:13:48.280Z"
+    "startedAt": "2026-11-24T14:13:48.280Z",
+    "finishedAt": "2026-11-30T16:33:31.900Z"
   },
+  "result": "stopped: Administrative retirement during the state audit. This record is for obsolete release Intent revision 1. No specialist launch id or worktree was recorded, and no report was accepted or recovered for this Assignment. Retire the placeholder, not any independently verified artifact. The active revision 2 and its proven implementation and verification records remain separate.\n",
   "createdAt": "2026-11-24T14:13:48.280Z"
 }
