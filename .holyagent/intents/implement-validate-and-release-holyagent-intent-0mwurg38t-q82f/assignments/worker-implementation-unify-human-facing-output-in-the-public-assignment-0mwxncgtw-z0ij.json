@@ -5,7 +5,7 @@
   "roleTask": "Worker.implementation",
   "slug": "unify-human-facing-output-in-the-public",
   "objective": "Unify human-facing output in the public CLI using the existing OpenTUI/Solid presentation in interactive terminals only",
-  "state": "Ready",
+  "state": "Cancelled",
   "scope": [
     "public CLI, public setup presentation, and corresponding tests"
   ],
@@ -37,5 +37,6 @@
   ],
   "dependencies": [],
   "independentFrom": [],
+  "result": "stopped: Administrative retirement during state reconciliation. Retire an obsolete revision-1 plan from dispatch. This does not establish delivery of its individual features; the current revision and linked focused intents carry current gates. No specialist was launched or accepted from this record.\n",
   "createdAt": "2026-11-26T14:27:21.525Z"
 }
