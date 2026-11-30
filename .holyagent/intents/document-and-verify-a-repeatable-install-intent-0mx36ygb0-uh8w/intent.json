@@ -1,0 +1,13 @@
+{
+  "id": "intent-0mx36ygb0-uh8w",
+  "slug": "document-and-verify-a-repeatable-install",
+  "objective": "Document and verify a repeatable Install script for an existing personal Codex Cloud environment.",
+  "requirements": [
+    "Ask no questions from the agent. Use only self-contained JavaScript under a shell wrapper and approved latest/dev or exact npm version. No mandatory ZIP, admin access, environment edits or releases.",
+    "Require successful setup log and a matching persisted receipt in the new task before checking native discovery. Distinguish the snapshot from moving tags and keep Start skill, credentials and unrelated settings unchanged.",
+    "Observed managed task after republish did not find the expected receipt; an alternate off-PATH launcher does not pass the snapshot gate or decide native discoverability."
+  ],
+  "revision": 1,
+  "state": "Open",
+  "createdAt": "2026-11-30T11:35:10.860Z"
+}
