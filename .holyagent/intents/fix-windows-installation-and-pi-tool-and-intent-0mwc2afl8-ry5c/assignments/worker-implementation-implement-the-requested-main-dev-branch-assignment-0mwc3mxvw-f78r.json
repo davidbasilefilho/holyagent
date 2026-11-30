@@ -5,7 +5,7 @@
   "roleTask": "Worker.implementation",
   "slug": "implement-the-requested-main-dev-branch",
   "objective": "Implement the requested main/dev branch and PR model as this repository workflow and HolyAgent default, with mergeability taking precedence.",
-  "state": "Ready",
+  "state": "Cancelled",
   "scope": [
     "Replace release/<version>/integration as the active integration base with dev; work PRs target dev; once release ready open dev to main",
     "Update branch-model checks and tests, CI trigger rules, contribution documentation, root stack-plan requirements and all three model families with coverage",
@@ -50,5 +50,6 @@
   ],
   "dependencies": [],
   "independentFrom": [],
+  "result": "stopped: Administrative retirement during state reconciliation. The current branch workflow is the protected branch to dev to main policy. Do not dispatch an old plan predicated on direct-to-main tooling recovery. No specialist was launched or accepted from this record.\n",
   "createdAt": "2026-11-11T12:32:28.172Z"
 }
