@@ -7,6 +7,7 @@ test("the agent prompt selects local docs or resolves and pins a published relea
   const prompt = (await read("README.md")).match(/```text\n([\s\S]*?)\n```/)?.[1] ?? ""
   expect(prompt).toContain("use its local INSTALL.md")
   expect(prompt).toContain("npm view holyagent@latest version")
+  expect(prompt).toContain("https://registry.npmjs.org/-/package/holyagent/dist-tags")
   expect(prompt).toContain("/blob/holyagent-VERSION/INSTALL.md")
   expect(prompt).toContain("docs/usage.md#install from the same tag")
   expect(prompt).toContain("Install holyagent@VERSION")
