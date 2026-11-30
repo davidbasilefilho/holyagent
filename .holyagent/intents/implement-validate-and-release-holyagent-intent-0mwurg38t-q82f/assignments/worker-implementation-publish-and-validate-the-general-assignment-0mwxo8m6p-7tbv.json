@@ -5,7 +5,7 @@
   "roleTask": "Worker.implementation",
   "slug": "publish-and-validate-the-general",
   "objective": "Publish and validate the general hillclimb-iteration HolyAgent skill without duplicating specialist skills",
-  "state": "Ready",
+  "state": "Cancelled",
   "scope": [
     "Repository instruction requirements and family variants, skill discovery tests, isolated examples"
   ],
@@ -35,5 +35,6 @@
   ],
   "dependencies": [],
   "independentFrom": [],
+  "result": "stopped: Administrative retirement during state reconciliation. Retire an obsolete revision-1 plan from dispatch. This does not establish delivery of its individual features; the current revision and linked focused intents carry current gates. No specialist was launched or accepted from this record.\n",
   "createdAt": "2026-11-26T14:52:21.457Z"
 }
