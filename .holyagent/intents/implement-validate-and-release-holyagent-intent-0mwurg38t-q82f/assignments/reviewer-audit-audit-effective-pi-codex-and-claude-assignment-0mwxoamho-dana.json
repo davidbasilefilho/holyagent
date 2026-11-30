@@ -5,7 +5,7 @@
   "roleTask": "Reviewer.audit",
   "slug": "audit-effective-pi-codex-and-claude",
   "objective": "Audit effective PI Codex and Claude prompt loading and native precedence",
-  "state": "Ready",
+  "state": "Cancelled",
   "scope": [
     "Live artifact loading, adapters, plugin hooks, tool availability, host-native boundaries"
   ],
@@ -28,5 +28,6 @@
   "ownershipPaths": [],
   "dependencies": [],
   "independentFrom": [],
+  "result": "stopped: Administrative retirement during state reconciliation. Retire an obsolete revision-1 plan from dispatch. This does not establish delivery of its individual features; the current revision and linked focused intents carry current gates. No specialist was launched or accepted from this record.\n",
   "createdAt": "2026-11-26T14:53:55.165Z"
 }
