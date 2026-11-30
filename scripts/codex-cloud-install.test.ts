@@ -4,6 +4,7 @@ import { tmpdir } from "node:os"
 import { delimiter, dirname, join } from "node:path"
 
 const script = await Bun.file(new URL("./codex-cloud-install.mjs", import.meta.url)).arrayBuffer()
+const installerModule = new URL("./codex-cloud-install.mjs", import.meta.url).href
 const contextVersion = "0.13.1"
 const fakeContext7 = String.raw`#!/usr/bin/env node
 const fs = require("node:fs")
@@ -41,7 +42,10 @@ else if (args[0] === "install" || args[0] === "add") {
   const pkg = path.join(modules, "holyagent")
   const bin = path.join(prefix, "bin")
   const names = ["holyagent", "holyagent-cli"]
-  const version = args.find((arg) => arg.startsWith("holyagent@")).slice("holyagent@".length)
+  const candidate = args.find((arg) => arg.endsWith("/candidate.tgz"))
+  const version = candidate
+    ? JSON.parse(fs.readFileSync(candidate, "utf8")).version
+    : args.find((arg) => arg.startsWith("holyagent@")).slice("holyagent@".length)
   fs.mkdirSync(path.join(pkg, "scripts"), {recursive: true})
   fs.mkdirSync(bin)
   fs.writeFileSync(path.join(pkg, "package.json"), JSON.stringify({
@@ -130,6 +134,12 @@ const fixture = async (configuration: {
     withBun = true,
     invocation?: { readonly cwd: string; readonly prepend: ReadonlyArray<string> },
     profileEnv?: Readonly<Record<string, string>>,
+    candidate?: {
+      readonly revision: string
+      readonly version: string
+      readonly sha256: string
+      readonly path: string
+    },
   ) => {
     const args = [node, "--input-type=module"]
     const result = Bun.spawnSync(args, {
@@ -153,7 +163,14 @@ const fixture = async (configuration: {
         ...profileEnv,
         ...(selection === undefined ? {} : { HOLYAGENT_CLOUD_VERSION: selection }),
       },
-      stdin: new Uint8Array(script),
+      stdin:
+        candidate === undefined
+          ? new Uint8Array(script)
+          : new TextEncoder()
+              .encode(`import { prepareCloud } from ${JSON.stringify(installerModule)}
+try { prepareCloud(process.env, ${JSON.stringify(candidate)}) }
+catch (error) { console.error(error.message); process.exitCode = 1 }
+`),
       stdout: "pipe",
       stderr: "pipe",
     })
@@ -196,6 +213,56 @@ const fixture = async (configuration: {
     cleanup: () => rm(scratch, { recursive: true, force: true }),
   }
 }
+
+test.skipIf(process.platform !== "linux")(
+  "candidate prep uses a digest-pinned local tarball and records its revision without querying HolyAgent tags",
+  async () => {
+    const fixtureRoot = await fixture({ reply: "9.2.3", bunInstall: true })
+    try {
+      const version = "0.4.0"
+      const revision = "a".repeat(40)
+      const path = join(fixtureRoot.scratch, "test-candidate.tgz")
+      const contents = JSON.stringify({ version, fixture: "first" })
+      await writeFile(path, contents)
+      const sha256 = new Bun.CryptoHasher("sha256").update(contents).digest("hex")
+      const candidate = { path, revision, version, sha256 }
+      const stage = (value = candidate, selection?: string) =>
+        fixtureRoot.run(selection, true, undefined, undefined, value)
+
+      expect(stage({ ...candidate, sha256: "0".repeat(64) }).stderr).toContain("digest changed")
+      expect(stage(candidate, "dev").stderr).toContain("not a registry version override")
+      expect(await fixtureRoot.bun()).toEqual([])
+      const prepared = stage()
+      expect(prepared.code, prepared.stderr).toBe(0)
+      expect(prepared.stdout).toContain(`Candidate commit: ${revision}`)
+      const receipt = join(
+        fixtureRoot.root,
+        "candidates",
+        revision,
+        version,
+        "install-receipt.json",
+      )
+      expect(await Bun.file(receipt).json()).toMatchObject({
+        candidate: { revision, sha256 },
+        version,
+        nativeActivation: "unverified",
+      })
+      const calls = [...(await fixtureRoot.commands()), ...(await fixtureRoot.bun())]
+      expect(calls.some(({ args }) => args.some((arg) => arg.startsWith("holyagent@")))).toBe(false)
+      expect(calls.some(({ args }) => args.some((arg) => arg.endsWith("/candidate.tgz")))).toBe(
+        true,
+      )
+      expect(stage().stdout).toContain("reused and verified")
+      const changed = JSON.stringify({ version, fixture: "different" })
+      await writeFile(path, changed)
+      const revised = new Bun.CryptoHasher("sha256").update(changed).digest("hex")
+      expect(stage({ ...candidate, sha256: revised }).stderr).toContain("different ready receipt")
+      expect(await Bun.file(receipt).json()).toMatchObject({ candidate: { revision, sha256 } })
+    } finally {
+      await fixtureRoot.cleanup()
+    }
+  },
+)
 
 test.skipIf(process.platform !== "linux")(
   "links a stable user bin only on explicit opt-in, then selects later releases without editing PATH",

@@ -1,5 +1,6 @@
 // Paste this entire file into a quoted node --input-type=module heredoc in the Install script.
 import { spawnSync } from "node:child_process"
+import { createHash } from "node:crypto"
 import { constants } from "node:fs"
 import {
   accessSync,
@@ -14,8 +15,18 @@ import {
   symlinkSync,
   writeFileSync,
 } from "node:fs"
-import { delimiter, dirname, isAbsolute, join, normalize, relative, resolve, sep } from "node:path"
-import { pathToFileURL } from "node:url"
+import {
+  basename,
+  delimiter,
+  dirname,
+  isAbsolute,
+  join,
+  normalize,
+  relative,
+  resolve,
+  sep,
+} from "node:path"
+import { fileURLToPath, pathToFileURL } from "node:url"
 
 const registry = "https://registry.npmjs.org/"
 const defaultPrefix = "/workspace/.holyagent-cloud/global/releases"
@@ -309,7 +320,7 @@ function verifyContext7(prefix, manager, selected, env, cwd, smoke) {
   return context7Receipt(reported, launcher, origin)
 }
 
-const receiptFor = (selection, version, prefix, manager, context7) => ({
+const receiptFor = (selection, version, prefix, manager, context7, candidate) => ({
   schemaVersion: 2,
   snapshotMarker,
   package: "holyagent",
@@ -320,10 +331,11 @@ const receiptFor = (selection, version, prefix, manager, context7) => ({
   binDirectory: binDirectory(prefix),
   launchers: launchers(prefix),
   context7,
+  ...(candidate === undefined ? {} : { candidate }),
   nativeActivation: "unverified",
 })
 
-const verifyReceipt = (prefix, version, pathContext7) => {
+const verifyReceipt = (prefix, version, pathContext7, candidate) => {
   const saved = boundedJson(join(prefix, receiptName), 8192)
   if (saved === undefined || !versionMatches(saved?.selected, version))
     fail(
@@ -351,6 +363,7 @@ const verifyReceipt = (prefix, version, pathContext7) => {
     prefix,
     manager,
     context7Receipt(ctx.version, launcher, ctx.origin),
+    candidate,
   )
   if (JSON.stringify(saved) !== JSON.stringify(wanted))
     fail("The exact release directory has a different ready receipt. It was left unchanged.")
@@ -358,12 +371,14 @@ const verifyReceipt = (prefix, version, pathContext7) => {
 }
 
 /** Install and verify the selected public npm package without changing native Cloud settings. */
-export function installCloud(env = process.env) {
+export function installCloud(env = process.env, localCandidate) {
   if (process.platform !== "linux") fail("This Install script requires a Linux Codex Cloud host.")
   const [nodeMajor, nodeMinor] = process.versions.node.split(".").map(Number)
   if (nodeMajor < 22 || (nodeMajor === 22 && nodeMinor < 13))
     fail("Node.js 22.13 or newer is required for Context7.")
-  const selection = env.HOLYAGENT_CLOUD_VERSION ?? "latest"
+  if (localCandidate !== undefined && env.HOLYAGENT_CLOUD_VERSION !== undefined)
+    fail("A candidate uses its own exact release, not a registry version override.")
+  const selection = localCandidate?.version ?? env.HOLYAGENT_CLOUD_VERSION ?? "latest"
   if (!versionMatches(selection, selection) && selection !== "latest" && selection !== "dev")
     fail("Set HOLYAGENT_CLOUD_VERSION to latest, dev, or one exact npm version.")
   const checkouts = checkoutRoots(realpathSync(process.cwd()))
@@ -374,7 +389,36 @@ export function installCloud(env = process.env) {
     fail(
       "Bun is required to run HolyAgent even when npm is the package manager. No package was installed.",
     )
-  const root = retentionRoot(env.HOLYAGENT_CLOUD_PREFIX ?? defaultPrefix)
+  let candidate
+  let archive
+  if (localCandidate !== undefined) {
+    const { revision, sha256, path } = localCandidate
+    if (!/^[a-f\d]{40}$/.test(revision) || !/^[a-f\d]{64}$/.test(sha256))
+      fail("An exact candidate commit and tarball digest are required.")
+    if (!versionMatches(selection, selection))
+      fail("A candidate requires an exact package version.")
+    const info = status(path)
+    if (
+      !isAbsolute(path) ||
+      !info?.isFile() ||
+      info.size > 100 * 1024 * 1024 ||
+      realpathSync(path) !== path
+    )
+      fail("The candidate tarball is not a regular, bounded local file.")
+    archive = readFileSync(path)
+    if (createHash("sha256").update(archive).digest("hex") !== sha256)
+      fail("The candidate tarball digest changed. No package was installed.")
+    candidate = { revision, sha256 }
+  }
+  const root = retentionRoot(
+    candidate === undefined
+      ? (env.HOLYAGENT_CLOUD_PREFIX ?? defaultPrefix)
+      : join(
+          retentionRoot(env.HOLYAGENT_CLOUD_PREFIX ?? dirname(defaultPrefix)),
+          "candidates",
+          candidate.revision,
+        ),
+  )
   const work = mkdtempSync(join(root, ".install-"))
   try {
     const cwd = join(work, "work")
@@ -459,12 +503,14 @@ export function installCloud(env = process.env) {
     if (status(prefix) !== undefined) {
       if (!plainDirectory(prefix))
         fail("The exact release path already exists and is not a plain directory.")
-      const saved = verifyReceipt(prefix, version, pathContext7)
+      const saved = verifyReceipt(prefix, version, pathContext7, candidate)
       verify(prefix, saved.manager, version, safeEnv, cwd)
       const context7 = verifyContext7(prefix, saved.manager, saved.context7, context7Env, cwd, true)
       return { reused: true, ...saved, selection, prefix, receipt, context7 }
     }
-    const packages = [`holyagent@${version}`]
+    const candidatePath = join(work, "candidate.tgz")
+    if (archive !== undefined) writeFileSync(candidatePath, archive, { flag: "wx", mode: 0o600 })
+    const packages = [archive === undefined ? `holyagent@${version}` : candidatePath]
     let selectedContext7
     if (pathContext7) {
       selectedContext7 = { origin: "on-path", launcher: pathContext7 }
@@ -529,7 +575,7 @@ export function installCloud(env = process.env) {
         installed = true
         verify(prefix, manager, version, safeEnv, cwd)
         const context7 = verifyContext7(prefix, manager, selectedContext7, context7Env, cwd, true)
-        const record = receiptFor(selection, version, prefix, manager, context7)
+        const record = receiptFor(selection, version, prefix, manager, context7, candidate)
         const pending = join(work, receiptName)
         writeFileSync(pending, `${JSON.stringify(record, null, 2)}\n`, { flag: "wx", mode: 0o644 })
         renameSync(pending, receipt)
@@ -737,34 +783,48 @@ function linkTaskBin(result, target) {
     rmSync(lock, { recursive: true, force: true })
   }
 }
+/** Locate an existing setup tool without using repository-controlled PATH entries. */
+export const trustedCloudTool = (env, name) =>
+  onPath(env.PATH ?? "", name, checkoutRoots(realpathSync(process.cwd())))
+
+/** Report installation, explicit profile setup and user PATH binding separately. */
+export function prepareCloud(env = process.env, candidate) {
+  const target = requestedProfile(env)
+  const taskBin = requestedTaskBin(env)
+  const result = installCloud(env, candidate)
+  console.log(
+    `HolyAgent ${result.reused ? "reused" : "installed"} and verified at ${result.version}.`,
+  )
+  console.log(`Selection: ${result.selection}`)
+  if (result.candidate !== undefined) {
+    console.log(`Candidate commit: ${result.candidate.revision}`)
+    console.log(`Candidate npm tarball SHA-256: ${result.candidate.sha256}`)
+  }
+  console.log(
+    `Global manager: ${result.manager}${result.managerFallback ? " (Bun global failed)" : ""}`,
+  )
+  console.log(`Prefix: ${result.prefix}`)
+  console.log(`Global bin directory: ${result.binDirectory}`)
+  console.log(`Receipt: ${result.receipt}`)
+  console.log(`Snapshot marker: ${snapshotMarker}`)
+  console.log(`In a new task, run both commands and expect ${result.version}:`)
+  for (const path of Object.values(result.launchers)) console.log(`  ${quote(path)} --version`)
+  console.log("Also check holyagent and holyagent-cli by name on the new task's unchanged PATH.")
+  console.log(`Context7 ${result.context7.version} anonymous public library + docs verified.`)
+  console.log(`  ${quote(result.context7.launcher)} --version`)
+  if (target !== undefined) configureProfile(result, target)
+  else console.log("Native plugin installation, loading and activation were not verified.")
+  if (taskBin !== undefined) linkTaskBin(result, taskBin)
+  return result
+}
+
 if (
-  process.argv.length === 1 ||
-  process.argv[1] === "-" ||
+  ((process.argv.length === 1 || process.argv[1] === "-") &&
+    /^\[eval\d*\]$/.test(basename(fileURLToPath(import.meta.url)))) ||
   (process.argv[1] !== undefined && pathToFileURL(process.argv[1]).href === import.meta.url)
 ) {
   try {
-    const target = requestedProfile(process.env)
-    const taskBin = requestedTaskBin(process.env)
-    const result = installCloud()
-    console.log(
-      `HolyAgent ${result.reused ? "reused" : "installed"} and verified at ${result.version}.`,
-    )
-    console.log(`Selection: ${result.selection}`)
-    console.log(
-      `Global manager: ${result.manager}${result.managerFallback ? " (Bun global failed)" : ""}`,
-    )
-    console.log(`Prefix: ${result.prefix}`)
-    console.log(`Global bin directory: ${result.binDirectory}`)
-    console.log(`Receipt: ${result.receipt}`)
-    console.log(`Snapshot marker: ${snapshotMarker}`)
-    console.log(`In a new task, run both commands and expect ${result.version}:`)
-    for (const path of Object.values(result.launchers)) console.log(`  ${quote(path)} --version`)
-    console.log("Also check holyagent and holyagent-cli by name on the new task's unchanged PATH.")
-    console.log(`Context7 ${result.context7.version} anonymous public library + docs verified.`)
-    console.log(`  ${quote(result.context7.launcher)} --version`)
-    if (target !== undefined) configureProfile(result, target)
-    else console.log("Native plugin installation, loading and activation were not verified.")
-    if (taskBin !== undefined) linkTaskBin(result, taskBin)
+    prepareCloud()
   } catch (error) {
     const detail =
       error.code !== undefined || error instanceof SyntaxError
