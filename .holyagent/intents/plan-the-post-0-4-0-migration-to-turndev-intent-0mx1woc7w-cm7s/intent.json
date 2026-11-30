@@ -9,7 +9,8 @@
     "Design separate, least-privilege OIDC trust and protected CI for the scoped package. Keep #176 preview isolation, immutable upload and exact-head proof. Dry-run package contents and supported install routes without registry writes before asking for cutover authorization.",
     "Plan docs and adoption: update quickstarts and automation examples, publish an explicit change guide and install matrix, stage the rollout by channel, and establish compatibility and adoption evidence before any unscoped deprecation.",
     "Plan rollback: stop promotion, keep last good immutable versions pinned, restore eligible dist-tags only through their protected workflow when authorized, retain or revert the compatibility bridge and docs, and verify recovery without deleting or overwriting versions.",
-    "Status: planned and unstarted; 0.4.0 stable release and explicit migration authorization are prerequisites. Release owner approves package scope, cutover, deprecation and any rollback. No migration effect has run."
+    "Status: planned and unstarted; 0.4.0 stable release and explicit migration authorization are prerequisites. Release owner approves package scope, cutover, deprecation and any rollback. No migration effect has run.",
+    "Reconciled 2026-11-30: stable remains 0.3.4 and 0.4.0 is still on dev. Keep the scoped npm migration a separate unstarted intent behind stable 0.4.0 and explicit authorization. Preserve compatible installation/automation, dist-tags and bridge/deprecation, CI/OIDC, docs, adoption and rollback as gates; it is not a 0.4.0 dependency and no package or publisher was created."
   ],
   "revision": 1,
   "state": "Open",
