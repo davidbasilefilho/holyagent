@@ -1,0 +1,13 @@
+{
+  "id": "intent-0mx36yiac-nmod",
+  "slug": "distribute-the-same-lean-holyagent-skill",
+  "objective": "Distribute the same lean HolyAgent skill catalog in every integration without losing capabilities.",
+  "requirements": [
+    "No fixed total. Consolidate all hillclimb/performance work in hillclimb-iteration, with controlled baseline, variation, correctness, cold/warm where relevant, consumption/latency and exact result SHA.",
+    "Move documentation to relevant roles, evidence/status to concise shared obligations and root adjudication, and visual criteria to platform guidance plus root and Reviewer.visual. Do not create extra skills for role-only rules.",
+    "One common catalog and family content, with the host-specific delivery and lazy guards preserved. Verify final Claude, Pi/T3, Codex local and Cloud packages or archives, separately from native discovery. No devices, environment updates or releases."
+  ],
+  "revision": 1,
+  "state": "Open",
+  "createdAt": "2026-11-30T11:35:13.429Z"
+}
