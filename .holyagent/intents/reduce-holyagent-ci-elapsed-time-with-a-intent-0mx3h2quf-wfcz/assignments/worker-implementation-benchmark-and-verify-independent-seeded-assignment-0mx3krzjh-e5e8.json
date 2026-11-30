@@ -1,0 +1,36 @@
+{
+  "id": "assignment-0mx3krzjh-e5e8",
+  "intentId": "intent-0mx3h2quf-wfcz",
+  "intentRevision": 1,
+  "roleTask": "Worker.implementation",
+  "slug": "benchmark-and-verify-independent-seeded",
+  "objective": "Benchmark and verify independent seeded repository fixtures in serial Windows state tests",
+  "state": "Ready",
+  "scope": [],
+  "constraints": [
+    "Keep real Git repository, normal test behavior and lock and state isolation. No targeted test exclusion, parallel suite, runtime change, workflow check rename, paid runner or publication."
+  ],
+  "criteria": [
+    {
+      "text": "The same discovery and case outcomes hold with independent fixture refs, index, config, objects and contents.",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "Three paired serial samples show a stable focused improvement and ordinary official Windows, Linux and macOS Validation is green on the exact candidate.",
+      "blocking": true,
+      "dimension": "tests"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "packages/runtime/tests/vcs-fixtures.ts",
+    "packages/runtime/tests/vcs-fixtures.test.ts",
+    "packages/runtime/tests/state-branch.test.ts",
+    "packages/runtime/tests/state-mode.test.ts"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "followUpOf": "assignment-0mx3h3yf8-r7qi",
+  "createdAt": "2026-11-30T18:02:03.821Z"
+}
