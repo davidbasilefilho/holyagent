@@ -5,7 +5,7 @@
   "roleTask": "Explorer.map",
   "slug": "audit-public-cli-setup-the-archived",
   "objective": "Audit public CLI setup, the archived setup TUI, and current native integration layout",
-  "state": "Running",
+  "state": "Cancelled",
   "scope": [],
   "constraints": [],
   "criteria": [
@@ -22,7 +22,9 @@
   "specialist": {
     "model": "haiku",
     "effort": "medium",
-    "startedAt": "2026-11-24T13:59:21.969Z"
+    "startedAt": "2026-11-24T13:59:21.969Z",
+    "finishedAt": "2026-11-30T16:33:28.373Z"
   },
+  "result": "stopped: Administrative retirement during the state audit. This record is for obsolete release Intent revision 1. No specialist launch id or worktree was recorded, and no report was accepted or recovered for this Assignment. Retire the placeholder, not any independently verified artifact. The active revision 2 and its proven implementation and verification records remain separate.\n",
   "createdAt": "2026-11-24T13:59:21.969Z"
 }
