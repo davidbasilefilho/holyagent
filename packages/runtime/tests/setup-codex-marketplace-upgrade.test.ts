@@ -1,3 +1,4 @@
+import { dlopen, FFIType, type Pointer, ptr, read, toArrayBuffer } from "bun:ffi"
 import { expect, test } from "bun:test"
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { chmod, lstat, readdir, realpath, rm, symlink } from "node:fs/promises"
@@ -714,59 +715,103 @@ const seedLegacyConfig = async (
   return before
 }
 
+// Use the named Win32 security APIs to create and inspect a real protected ACL on the
+// scratch config, independently of setup's handle/ReplaceFileW path and without a shell.
 const configAcl = (file: string, protect: boolean) => {
-  const system = process.env["SystemRoot"] ?? process.env["SYSTEMROOT"]
-  expect(system).toBeDefined()
-  const localProfile = dirname(file)
-  const powershell = join(system ?? "", "System32", "WindowsPowerShell", "v1.0")
-  const script = [
-    "$ErrorActionPreference = 'Stop'",
-    "$path = $env:HOLYAGENT_TEST_CONFIG",
-    "$acl = Get-Acl -LiteralPath $path",
-    ...(protect
-      ? [
-          "$acl.SetAccessRuleProtection($true, $true)",
-          "Set-Acl -LiteralPath $path -AclObject $acl",
-          "$acl = Get-Acl -LiteralPath $path",
-          "if (-not $acl.AreAccessRulesProtected) { throw 'Could not protect fixture DACL' }",
-        ]
-      : []),
-    "$acl.GetSecurityDescriptorSddlForm([System.Security.AccessControl.AccessControlSections]'Access, Owner')",
-  ].join("\n")
-  const result = Bun.spawnSync(
-    [
-      join(powershell, "powershell.exe"),
-      "-NoProfile",
-      "-NoLogo",
-      "-NonInteractive",
-      "-EncodedCommand",
-      Buffer.from(script, "utf16le").toString("base64"),
-    ],
-    {
-      cwd: localProfile,
-      env: {
-        SystemRoot: system ?? "",
-        WINDIR: system ?? "",
-        PATH: `${join(system ?? "", "System32")};${powershell}`,
-        PSModulePath: join(powershell, "Modules"),
-        HOME: localProfile,
-        USERPROFILE: localProfile,
-        TEMP: localProfile,
-        TMP: localProfile,
-        HOLYAGENT_TEST_CONFIG: file,
+  const p = FFIType.ptr
+  const u = FFIType.u32
+  const memory = dlopen("kernel32.dll", { LocalFree: { args: [p], returns: p } })
+  try {
+    const acl = dlopen("advapi32.dll", {
+      GetNamedSecurityInfoW: { args: [p, u, u, p, p, p, p, p], returns: u },
+      SetNamedSecurityInfoW: { args: [p, u, u, p, p, p, p], returns: u },
+      ConvertSecurityDescriptorToStringSecurityDescriptorW: {
+        args: [p, u, u, p, p],
+        returns: FFIType.i32,
       },
-      stdin: "ignore",
-      stdout: "pipe",
-      stderr: "pipe",
-      timeout: 15_000,
-    },
-  )
-  const action = protect ? "protect fixture DACL" : "read migrated DACL and owner"
-  expect(
-    result.exitCode,
-    `${action}: ${result.exitCode === null ? "child did not exit within 15s" : result.stderr.toString()}`,
-  ).toBe(0)
-  return result.stdout.toString().trim()
+    })
+    try {
+      const name = Buffer.from(file + "\0", "utf16le")
+      const fileObject = 1
+      const ownerAndDacl = 0x0000_0005
+      const protectedDacl = 0x8000_0004
+      // These cells contain only pointers written by the documented Win32 out parameters.
+      const outputPointer = (cell: BigUint64Array) => read.ptr(ptr(cell)) as Pointer | null
+      const withDescriptor = <T>(use: (descriptor: Pointer, dacl: Pointer | null) => T) => {
+        const descriptorOut = new BigUint64Array(1)
+        const daclOut = new BigUint64Array(1)
+        expect(
+          acl.symbols.GetNamedSecurityInfoW(
+            ptr(name),
+            fileObject,
+            ownerAndDacl,
+            null,
+            null,
+            ptr(daclOut),
+            null,
+            ptr(descriptorOut),
+          ),
+          "read fixture security descriptor",
+        ).toBe(0)
+        const descriptor = outputPointer(descriptorOut)
+        if (!descriptor) throw new Error("missing fixture security descriptor")
+        try {
+          return use(descriptor, outputPointer(daclOut))
+        } finally {
+          memory.symbols.LocalFree(descriptor)
+        }
+      }
+      if (protect) {
+        withDescriptor((_descriptor, dacl) => {
+          if (!dacl) throw new Error("fixture has no DACL to protect")
+          expect(
+            acl.symbols.SetNamedSecurityInfoW(
+              ptr(name),
+              fileObject,
+              protectedDacl,
+              null,
+              null,
+              dacl,
+              null,
+            ),
+            "protect fixture DACL without changing the owner",
+          ).toBe(0)
+        })
+      }
+      return withDescriptor((descriptor) => {
+        const sddlOut = new BigUint64Array(1)
+        const length = new Uint32Array(1)
+        expect(
+          acl.symbols.ConvertSecurityDescriptorToStringSecurityDescriptorW(
+            descriptor,
+            1,
+            ownerAndDacl,
+            ptr(sddlOut),
+            ptr(length),
+          ),
+          "read the fixture owner and DACL",
+        ).not.toBe(0)
+        const sddl = outputPointer(sddlOut)
+        if (!sddl) throw new Error("missing fixture owner and DACL text")
+        try {
+          const characters = length[0] ?? 0
+          if (characters < 2 || characters > 64 * 1024)
+            throw new Error("unexpected fixture DACL length")
+          const snapshot = Buffer.from(toArrayBuffer(sddl, 0, 2 * characters))
+            .toString("utf16le")
+            .replace(/\0$/, "")
+          expect(snapshot).toMatch(/^O:[^:]+D:P/)
+          return snapshot
+        } finally {
+          memory.symbols.LocalFree(sddl)
+        }
+      })
+    } finally {
+      acl.close()
+    }
+  } finally {
+    memory.close()
+  }
 }
 
 test("only the positively owned profile migrates after an exact Codex 0.172.0 check", async () => {
@@ -801,7 +846,7 @@ test("only the positively owned profile migrates after an exact Codex 0.172.0 ch
   } finally {
     await fixture.remove()
   }
-}, 45_000)
+}, 15_000)
 
 test.each([
   { name: "new receipt", version: "0.172.0", owned: false, extra: "" },
