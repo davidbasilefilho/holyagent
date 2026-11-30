@@ -1,0 +1,13 @@
+{
+  "id": "intent-0mx3j4ee5-mx60",
+  "slug": "keep-the-holyagent-installation-prompt",
+  "objective": "Keep the HolyAgent installation prompt and internal references on the selected release or candidate revision",
+  "requirements": [
+    "Keep work isolated from immutable candidate 3b86fd2cb2b475c43bf27e0db723885799c99cf3 and the Windows CI experiment. No publication, channel default change, production edits or merge. Open a separate work PR to dev only after checks.",
+    "In the HolyAgent checkout use local INSTALL.md, guides and helper scripts at the same revision. With no checkout resolve an explicitly chosen published version or the stable npm latest once, use its matching verified GitHub release/tag documentation and install that exact version. The existing 0.3.4 release has no INSTALL.md, so use its same-tag usage quickstart only for a supported route and report unsupported targets. Never fall forward to a branch.",
+    "A Codex Cloud candidate must pin docs and helpers to one full reviewed SHA, and use its verified unpublished package procedure where it exists, with no fallback to dev/latest. Confirm exact links and commands for stable and exact candidate separately; do not run or alter the cloud editor."
+  ],
+  "revision": 1,
+  "state": "Open",
+  "createdAt": "2026-11-30T17:15:43.709Z"
+}
