@@ -5,7 +5,7 @@
   "roleTask": "Reviewer.audit",
   "slug": "review-the-exact-ci-candidate-and-accept",
   "objective": "Review the exact CI candidate and accept or reject its measured gain",
-  "state": "Ready",
+  "state": "Cancelled",
   "scope": [],
   "constraints": [],
   "criteria": [
@@ -31,5 +31,6 @@
   "independentFrom": [
     "assignment-0mx3h3yf8-r7qi"
   ],
+  "result": "stopped: Administrative retirement during state reconciliation. No eligible CI optimization candidate remains to review. The root rejected the measured variants for changed test outcomes and recorded the evidence separately. Independent native review was not performed. No specialist was launched or accepted from this record.\n",
   "createdAt": "2026-11-30T16:19:24.615Z"
 }
