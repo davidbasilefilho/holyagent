@@ -157,10 +157,14 @@ test("the ZIP is a deterministic portable plugin with bundled skills and no loca
     version: "0.4.0-dev.test",
     cloudActivation: "unverified",
     nextSteps: expect.arrayContaining([
-      expect.stringContaining("Admin console"),
-      expect.stringContaining("Sources"),
+      expect.stringContaining("local archive"),
+      expect.stringContaining("Install script of the existing personal environment"),
+      expect.stringContaining("does not install anything or verify native loading"),
     ]),
   })
+  expect(exported.stdout).not.toMatch(
+    /admin console|workspace.admin|upload plugin|use plugins|authorized import/i,
+  )
   const archive = Buffer.from(
     await Bun.file(join(fixture.directory, "holyagent.zip")).arrayBuffer(),
   )

@@ -19,19 +19,11 @@ Install HolyAgent by following INSTALL.md in this checkout, or https://github.co
 <details>
 <summary>Managed Codex Cloud</summary>
 
-**Quick start**
+1. Add HolyAgent to the **Install script** of your existing personal Cloud environment. Follow the [managed Codex Cloud guide](docs/install/codex-cloud.md#personal-account-prepare-the-existing-environment) to choose a package channel and check the preparation log and receipt.
+2. Save and publish or republish the prepared environment. Keep its existing sharing, access and **Start skill** settings.
+3. Verify the CLI, native skill discovery and a named HolyAgent role in a new managed task using that environment. Installing the package or writing a profile does not prove the task loaded it.
 
-1. Use a published Cloud environment. If HolyAgent isn't already available, export the skills ZIP with the internal CLI and have an authorized workspace admin import it where supported.
-2. In an eligible new managed task, select HolyAgent in **Sources → Use plugins**, if the picker is available.
-3. Verify the exact ZIP's skills in the task's native inventory. Export or import alone does not prove loading or runtime support.
-
-**Alternative / configurable setup**
-
-Reuse a published environment or create a private reusable one for the approved repositories. Choose the package channel intentionally, keep **Who can use** private unless you mean to share, and use domain-scoped **HTTP secrets** only for services that need authentication.
-
-For more autonomy in a suitably scoped environment, we recommend **Networks → Public internet access → Enable all public internet access** when policy permits. It broadens access to dependencies, docs and tools, with greater exposure to untrusted content, compromised packages and outbound leakage. Full access disables **Enable package manager domains** and **Additional allowed domains**. Keep full access off and use those narrower controls if you can bound the destinations. Save, publish or republish, then start a new task to verify access.
-
-These are operator choices, not questions for the agent. The [managed Codex Cloud guide](docs/install/codex-cloud.md#optional-agent-internet-access) covers scoped credentials, republishing and runtime checks. Agents take this route without asking questions.
+Agents follow this route without asking questions.
 
 </details>
 

@@ -22660,9 +22660,9 @@ var exportCodexCloud = fn2("exportCodexCloud")(function* (env, cwd, output, dryR
     version,
     cloudActivation: "unverified",
     nextSteps: [
-      "Workspace availability was not checked. An eligible workspace administrator can upload the ZIP in Admin console \u2192 Plugins \u2192 Add \u2192 Upload plugin, subject to the workspace's permissions.",
-      "If HolyAgent is available to your account and the Cloud task offers plugin selection, select it in Sources \u2192 Use plugins when starting a new task.",
-      "Check that the new task can see the HolyAgent skills. This export does not change a Cloud environment or a running task."
+      "Inspect the portable manifest and skill entries in the local archive.",
+      "For managed Cloud setup, use the Install script of the existing personal environment. Run holyagent-cli setup codex cloud --instructions for that procedure.",
+      "Export does not install anything or verify native loading in a managed task."
     ]
   };
 });

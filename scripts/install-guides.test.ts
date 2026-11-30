@@ -11,6 +11,9 @@ const guides = {
 } as const
 const section = (markdown: string, heading: string) =>
   markdown.split(`\n## ${heading}\n`)[1]?.split("\n## ")[0] ?? ""
+const agentCliDoc = "docs/agent-cli-output.md"
+const codexReadme = "packages/integrations/codex/README.md"
+const cloudInstallAnchor = `${guides.cloud}#personal-account-prepare-the-existing-environment`
 
 test("the installation router resolves the environment before questions and has one Cloud-only route", () => {
   const detection = section(install, "Detect the environment first")
@@ -23,7 +26,7 @@ test("the installation router resolves the environment before questions and has 
   expect(detection).toContain("even if a native question tool is available")
   expect(detection).toContain("without asking questions or trying local setup")
   expect(detection).toContain("Install script in the existing environment")
-  expect(detection).toContain("does not require a ZIP or workspace admin")
+  expect(detection).toContain(cloudInstallAnchor)
   expect(routes).toEqual([
     { path: guides.cloud, questions: "None" },
     { path: guides.pi, questions: "As needed outside Cloud" },
@@ -38,16 +41,10 @@ test("the installation router resolves the environment before questions and has 
 
 test("the managed guide separates snapshot proof, source capture, and native use", async () => {
   const cloud = await read(guides.cloud)
-  const exporter = section(
-    await read("docs/agent-cli-output.md"),
-    "Prepare a plugin for managed Codex Cloud",
-  )
   expect(cloud).toContain("Ask **zero questions**, even if native questions are available")
   expect(cloud).toContain("Do not run local Codex, Pi or Claude setup")
   expect(cloud).not.toMatch(/\bholyagent setup\b|\bpython\b|\?/i)
   const personal = section(cloud, "Personal account: prepare the existing environment")
-  expect(personal).toContain("no ZIP and no workspace admin")
-  expect(personal).not.toContain("Admin Console")
   expect(personal).toContain("**Install script**")
   expect(personal).toContain("**Start skill** as they are")
   expect(personal).toContain("HOLYAGENT_CLOUD_VERSION=latest node --input-type=module")
@@ -70,24 +67,14 @@ test("the managed guide separates snapshot proof, source capture, and native use
   expect(retest).toContain("matching prepared receipt")
   expect(retest).toContain("different, already authorized repository")
   expect(retest).toContain("does not provide the HolyAgent catalog")
-  expect(retest).toContain("or explicitly select the plugin for this automatic-discovery test")
+  expect(retest).toContain("Confirm discovery from the prepared environment itself")
   expect(retest).toContain("Do not duplicate the previous run")
-  const native = section(cloud, "Native plugins on a personal account")
-  expect(native).toContain("not an account plugin installation")
-  expect(native).toContain("**Plugins → Personal**, when offered")
-  expect(native).toContain("**Sources → Use plugins**")
-  expect(native).toContain("does not establish that the launcher's managed discovery reads")
-  expect(native).toContain("Do not republish the environment to make an item appear")
-  expect(native).toContain("separate workspace-admin feature, not a personal environment setting")
-  expect(native).toContain(
-    "[personal environment editor on the web](#personal-account-prepare-the-existing-environment)",
-  )
   const profile = section(cloud, "Provision the effective managed profile")
   expect(profile).toContain("named `agents/*.toml` profiles separately from the skill plugin")
   expect(profile).toContain("not necessarily the pre-launch runtime's effective profile")
-  expect(profile).toContain("without an account plugin")
+  expect(profile).toContain("does not establish that the managed launcher reads the Install script")
   expect(profile).toContain(
-    "supported way for the owner to bind a prepared profile to the managed launcher before startup",
+    "supported way for the owner to bind the prepared profile to the managed launcher before startup",
   )
   expect(profile).toContain("HOLYAGENT_CLOUD_CONFIGURE_CODEX=1")
   expect(profile).toContain("without a version-specific command or another bootstrap")
@@ -120,11 +107,34 @@ test("the managed guide separates snapshot proof, source capture, and native use
   expect(section(cloud, "Working in the HolyAgent repository")).toContain(
     "does not install the npm package, prove plugin loading or make HolyAgent available to other projects",
   )
-  const manual = section(cloud, "Optional manual plugin route")
-  expect(manual).toContain("It is not required for the personal Install script")
-  expect(manual).toContain("Admin Console")
-  expect(cloud.indexOf(personal)).toBeLessThan(cloud.indexOf(manual))
+})
+
+test("Cloud installation points only to the personal Install script and keeps the archive separate", async () => {
+  const routeDocs = [
+    "README.md",
+    "INSTALL.md",
+    guides.cloud,
+    agentCliDoc,
+    codexReadme,
+    "docs/owned-guidance.md",
+  ]
+  for (const path of routeDocs) {
+    const content = await read(path)
+    expect(content, path).toContain("Install script")
+    expect(content, path).not.toMatch(
+      /admin console|workspace[ -]+admin|\bbusiness\b|upload plugin|(?:import|upload)[^.!?\n]*\bzip\b|authorized import|use plugins|plugins\s*→\s*personal|marketplace-from-github/i,
+    )
+    if (path !== agentCliDoc)
+      expect(content, path).not.toMatch(/\bzip\b|setup codex cloud --output/i)
+  }
+  const cli = await read(agentCliDoc)
+  expect(section(cli, "Managed Codex Cloud setup")).not.toMatch(/--output|\bzip\b/i)
+  const exporter = section(cli, "Export a local skills archive")
   expect(exporter).toContain("`skills/<name>/SKILL.md` entries in the exported ZIP")
+  expect(exporter).toContain(
+    "only writes a local archive and does not install or activate anything",
+  )
+  expect(exporter).toContain(cloudInstallAnchor.replace(/^docs\//, ""))
   expect(exporter).not.toMatch(/\b(?:two|three|both) (?:loaded |bundled )?skills\b/)
 })
 
@@ -141,16 +151,16 @@ test("each outside route only previews its explicit setup target", async () => {
   }
 })
 
-test("the README leaves the Cloud details collapsed and offers two paths", async () => {
+test("the README leaves the personal Cloud setup collapsed", async () => {
   const instructions = section(await read("README.md"), "How do I install it?")
   const prompt = instructions.match(/```text\n([^`]+)\n```/)?.[1] ?? ""
   expect(prompt).toContain("INSTALL.md")
   expect(prompt).toContain("Detect the environment first")
   expect(instructions).toContain("<details>\n<summary>Managed Codex Cloud</summary>")
   expect(instructions).not.toContain("<details open")
-  expect(instructions).toContain("**Quick start**")
-  expect(instructions).toContain("**Alternative / configurable setup**")
-  expect(instructions).toContain(`${guides.cloud}#optional-agent-internet-access`)
+  expect(instructions).toContain(cloudInstallAnchor)
+  expect(instructions).toContain("a named HolyAgent role in a new managed task")
+  expect(instructions).not.toContain("Alternative / configurable setup")
 })
 
 const anchor = (heading: string) =>
@@ -161,17 +171,18 @@ const anchor = (heading: string) =>
     .replace(/\s+/g, "-")
 
 test("installation links point to existing files and headings", async () => {
+  const cli = await read(agentCliDoc)
   const sources = [
     ["INSTALL.md", install],
     ["README.md", section(await read("README.md"), "How do I install it?")],
     [
-      "docs/agent-cli-output.md",
-      section(await read("docs/agent-cli-output.md"), "Prepare a plugin for managed Codex Cloud"),
+      agentCliDoc,
+      ["Managed Codex Cloud setup", "Export a local skills archive"]
+        .map((heading) => section(cli, heading))
+        .join("\n"),
     ],
-    [
-      "packages/integrations/codex/README.md",
-      section(await read("packages/integrations/codex/README.md"), "Managed Codex Cloud"),
-    ],
+    [codexReadme, section(await read(codexReadme), "Managed Codex Cloud")],
+    ["docs/owned-guidance.md", await read("docs/owned-guidance.md")],
     ...(await Promise.all(
       Object.values(guides).map(async (path) => [path, await read(path)] as const),
     )),
