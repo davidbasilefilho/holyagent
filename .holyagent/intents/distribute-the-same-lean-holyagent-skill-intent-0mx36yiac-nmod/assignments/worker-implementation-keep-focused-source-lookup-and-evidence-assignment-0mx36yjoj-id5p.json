@@ -1,0 +1,25 @@
+{
+  "id": "assignment-0mx36yjoj-id5p",
+  "intentId": "intent-0mx36yiac-nmod",
+  "intentRevision": 1,
+  "roleTask": "Worker.implementation",
+  "slug": "keep-focused-source-lookup-and-evidence",
+  "objective": "Keep focused source lookup and evidence obligations in role and root instructions",
+  "state": "Ready",
+  "scope": [],
+  "constraints": [],
+  "criteria": [
+    {
+      "text": "Preserve optional version-aware tools, primary sources, truthful reporting and root-only adjudication",
+      "blocking": true,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "packages/runtime/src/instructions/requirements"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-11-30T11:35:15.235Z"
+}
