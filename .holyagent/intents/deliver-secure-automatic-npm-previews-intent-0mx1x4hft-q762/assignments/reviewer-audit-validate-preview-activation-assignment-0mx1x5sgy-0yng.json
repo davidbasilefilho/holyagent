@@ -5,7 +5,7 @@
   "roleTask": "Reviewer.audit",
   "slug": "validate-preview-activation",
   "objective": "Validate preview activation prerequisites before any authorized live run",
-  "state": "Ready",
+  "state": "Cancelled",
   "scope": [
     "Default-branch capture, environment restrictions, separate npm trusted publisher, and real-service verification"
   ],
@@ -25,5 +25,6 @@
     "assignment-0mx1x5r1r-48pe"
   ],
   "independentFrom": [],
+  "result": "stopped: Administrative retirement during state reconciliation. Replaced by assignment-0mx3hqjsx-nkzq and its new exact-current-tuple dependency. No specialist was launched or accepted from this record.\n",
   "createdAt": "2026-11-29T14:13:10.882Z"
 }
