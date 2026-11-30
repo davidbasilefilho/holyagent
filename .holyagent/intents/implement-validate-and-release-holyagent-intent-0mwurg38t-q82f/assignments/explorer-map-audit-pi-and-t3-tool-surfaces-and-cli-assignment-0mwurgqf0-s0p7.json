@@ -5,7 +5,7 @@
   "roleTask": "Explorer.map",
   "slug": "audit-pi-and-t3-tool-surfaces-and-cli",
   "objective": "Audit Pi and T3 tool surfaces and CLI package installation before changes",
-  "state": "Running",
+  "state": "Cancelled",
   "scope": [],
   "constraints": [],
   "criteria": [
@@ -22,7 +22,9 @@
   "specialist": {
     "model": "haiku",
     "effort": "medium",
-    "startedAt": "2026-11-24T13:59:20.508Z"
+    "startedAt": "2026-11-24T13:59:20.508Z",
+    "finishedAt": "2026-11-30T16:30:20.122Z"
   },
+  "result": "stopped: Administrative retirement during the state audit. This record is for obsolete release Intent revision 1. No specialist launch id or worktree was recorded, and no report was accepted or recovered for this Assignment. Retire the placeholder, not any independently verified artifact. The active revision 2 and its proven implementation and verification records remain separate.\n",
   "createdAt": "2026-11-24T13:59:20.508Z"
 }
