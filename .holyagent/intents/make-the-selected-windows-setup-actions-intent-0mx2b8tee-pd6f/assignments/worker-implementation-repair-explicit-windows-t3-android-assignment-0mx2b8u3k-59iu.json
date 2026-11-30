@@ -5,7 +5,7 @@
   "roleTask": "Worker.implementation",
   "slug": "repair-explicit-windows-t3-android",
   "objective": "Repair explicit Windows T3 Android provisioning and readiness",
-  "state": "Ready",
+  "state": "Cancelled",
   "scope": [
     "Only selected T3 device setup, its integration and tests."
   ],
@@ -26,5 +26,6 @@
   ],
   "dependencies": [],
   "independentFrom": [],
+  "result": "stopped: Administrative retirement during state reconciliation. #193 shipped selected existing-SDK provisioning. Clean SDK import/resume and real AVD/video stay in intent-0mx2ck4qm-4257 and #194. No specialist was launched or accepted from this record.\n",
   "createdAt": "2026-11-29T20:47:27.585Z"
 }
