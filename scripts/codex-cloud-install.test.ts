@@ -52,7 +52,16 @@ else if (args[0] === "install" || args[0] === "add") {
     const report = name === "holyagent-cli"
       ? fixture.wrongAgent ? "unverified" : "version: " + version
       : version
-    fs.writeFileSync(target, "#!/usr/bin/env node\nconsole.log(" + JSON.stringify(report) + ")\n", {mode: 0o755})
+    const fixtureDir = JSON.stringify(__dirname)
+    const apply =
+      'const fs = require("node:fs"), path = require("node:path");' +
+      'if (process.argv.slice(2).join(" ") === "setup codex cloud --apply") {' +
+      'fs.appendFileSync(path.join(' + fixtureDir + ', "profiles.jsonl"), JSON.stringify({' +
+      'args: process.argv.slice(2), cwd: process.cwd(), env: process.env, version: ' + JSON.stringify(version) + '}) + "\\n");' +
+      'console.log("status: profile-configured\\ncloudActivation: unverified"); process.exit(0); }'
+    fs.writeFileSync(target, "#!/usr/bin/env node\n" +
+      (name === "holyagent-cli" && fixture.supportsApply ? apply : "") +
+      "console.log(" + JSON.stringify(report) + ")\n", {mode: 0o755})
     fs.symlinkSync(path.relative(bin, target), path.join(bin, name))
   }
   const context = args.find((entry) => entry.startsWith("ctx7@"))
@@ -76,6 +85,7 @@ const fixture = async (configuration: {
   readonly wrongAgent?: boolean
   readonly bunInstall?: boolean
   readonly noNpm?: boolean
+  readonly supportsApply?: boolean
   readonly failedInstall?: boolean
   readonly externalContext?: boolean
   readonly contextReply?: unknown
@@ -104,6 +114,7 @@ const fixture = async (configuration: {
   await set()
   if (!configuration.noNpm) await writeFile(join(bin, "npm"), fakeNpm, { mode: 0o755 })
   await writeFile(join(bin, "bun"), fakeNpm, { mode: 0o755 })
+  await writeFile(join(bin, "codex"), "#!/bin/sh\nexit 95\n", { mode: 0o755 })
   const externalContext = join(bin, "ctx7")
   const executable = configuration.externalContext ? externalContext : join(bin, "ctx7-fixture")
   await writeFile(
@@ -118,6 +129,7 @@ const fixture = async (configuration: {
     selection?: string,
     withBun = true,
     invocation?: { readonly cwd: string; readonly prepend: ReadonlyArray<string> },
+    profileEnv?: Readonly<Record<string, string>>,
   ) => {
     const args = [node, "--input-type=module"]
     const result = Bun.spawnSync(args, {
@@ -138,6 +150,7 @@ const fixture = async (configuration: {
         XDG_CONFIG_HOME: join(scratch, "personal-context-config"),
         XDG_STATE_HOME: join(scratch, "personal-context-state"),
         ...configuration.transport,
+        ...profileEnv,
         ...(selection === undefined ? {} : { HOLYAGENT_CLOUD_VERSION: selection }),
       },
       stdin: new Uint8Array(script),
@@ -174,6 +187,7 @@ const fixture = async (configuration: {
     externalContext,
     commands: () => calls(join(bin, "commands.jsonl")),
     bun: () => calls(join(bin, "bun.jsonl")),
+    profiles: () => calls(join(bin, "profiles.jsonl")),
     runByName: (prefix: string) =>
       Bun.spawnSync(["/bin/sh", "-c", "exec holyagent-cli --version"], {
         env: { PATH: [prefix, dirname(node)].join(delimiter) },
@@ -522,6 +536,60 @@ test.skipIf(process.platform !== "linux")(
       expect(f.runByName(join(prefix, "missing")).exitCode).toBe(127)
       expect(f.run("dev").stdout).toContain("reused and verified")
       expect((await f.bun()).filter(({ args }) => args[0] === "add")).toHaveLength(1)
+    } finally {
+      await f.cleanup()
+    }
+  },
+)
+
+test.skipIf(process.platform !== "linux")(
+  "updates the explicit profile using the exact current global package, without applying by default",
+  async () => {
+    const f = await fixture({ reply: "1.2.3", bunInstall: true, supportsApply: true })
+    try {
+      const profile = join(f.scratch, "managed-profile")
+      const optIn = { HOLYAGENT_CLOUD_CONFIGURE_CODEX: "1", CODEX_HOME: profile, HOME: f.scratch }
+      expect(
+        f.run("latest", true, undefined, { ...optIn, CODEX_HOME: "relative" }).stderr,
+      ).toContain("requires absolute CODEX_HOME")
+      expect(await f.bun()).toEqual([])
+      expect(f.run().code).toBe(0)
+      expect(await f.profiles()).toEqual([])
+      const applied = f.run("latest", true, undefined, optIn)
+      expect(applied.code, applied.stderr).toBe(0)
+      expect(applied.stdout).toContain("Managed activation is unverified")
+      await f.set({ reply: "1.2.4" })
+      expect(f.run("latest", true, undefined, optIn).code).toBe(0)
+      const calls = await f.profiles()
+      expect(calls).toHaveLength(2)
+      for (const [index, call] of calls.entries()) {
+        expect(call.args).toEqual(["setup", "codex", "cloud", "--apply"])
+        expect(call.cwd).toBe(f.scratch)
+        expect(call.env.CODEX_HOME).toBe(profile)
+        expect(call.env.PATH).toContain(join(f.root, index === 0 ? "1.2.3" : "1.2.4", "bin"))
+        expect(call.env.NPM_TOKEN).toBeUndefined()
+        expect(call.env.CONTEXT7_API_KEY).toBeUndefined()
+      }
+    } finally {
+      await f.cleanup()
+    }
+  },
+)
+
+test.skipIf(process.platform !== "linux")(
+  "the profile gate is separate and an older CLI cannot claim apply from its package receipt",
+  async () => {
+    const f = await fixture({ reply: "1.2.3", bunInstall: true })
+    try {
+      const result = f.run("latest", true, undefined, {
+        HOLYAGENT_CLOUD_CONFIGURE_CODEX: "1",
+        CODEX_HOME: join(f.scratch, "managed-profile"),
+        HOME: f.scratch,
+      })
+      expect(result.code).not.toBe(0)
+      expect(result.stderr).toContain("did not confirm native profile setup")
+      expect(result.stdout).not.toContain("Codex profile configured")
+      expect(await Bun.file(join(f.root, "1.2.3", "install-receipt.json")).exists()).toBe(true)
     } finally {
       await f.cleanup()
     }

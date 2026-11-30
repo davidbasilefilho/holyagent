@@ -89,6 +89,8 @@ test("the managed guide separates snapshot proof, source capture, and native use
   expect(profile).toContain(
     "supported way for the owner to bind a prepared profile to the managed launcher before startup",
   )
+  expect(profile).toContain("HOLYAGENT_CLOUD_CONFIGURE_CODEX=1")
+  expect(profile).toContain("without a version-specific command or another bootstrap")
   expect(profile).toContain("holyagent-cli setup codex cloud --apply")
   expect(profile).toContain("It requires `CODEX_HOME` rather than choosing a local default")
   expect(profile).toContain("profile-configured")

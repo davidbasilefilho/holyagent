@@ -548,6 +548,57 @@ export function installCloud(env = process.env) {
   }
 }
 
+function requestedProfile(env) {
+  if (env.HOLYAGENT_CLOUD_CONFIGURE_CODEX === undefined) return undefined
+  if (env.HOLYAGENT_CLOUD_CONFIGURE_CODEX !== "1")
+    fail("Omit HOLYAGENT_CLOUD_CONFIGURE_CODEX or set it to 1 for the verified startup binding.")
+  const { CODEX_HOME: profile, HOME: userHome } = env
+  if (
+    ![profile, userHome].every((path) => path && isAbsolute(path) && !/[\p{Cc}\p{Cf}]/u.test(path))
+  )
+    fail("Explicit Cloud profile setup requires absolute CODEX_HOME and HOME from the environment.")
+  const checkouts = checkoutRoots(realpathSync(process.cwd()))
+  if (checkoutRoots(dirname(resolve(profile))).length > 0)
+    fail("Use the managed startup profile outside repository checkouts.")
+  const bun = onPath(env.PATH ?? "", "bun", checkouts)
+  const codex = onPath(env.PATH ?? "", "codex", checkouts)
+  if (!bun || !codex)
+    fail(
+      "Explicit Cloud profile setup requires the installed Bun runtime and platform Codex on PATH.",
+    )
+  return { profile, userHome, bun, codex }
+}
+
+function configureProfile(result, target) {
+  const out = command(
+    result.launchers["holyagent-cli"],
+    ["setup", "codex", "cloud", "--apply"],
+    {
+      PATH: [
+        dirname(target.codex),
+        dirname(target.bun),
+        dirname(process.execPath),
+        result.binDirectory,
+        "/usr/bin",
+        "/bin",
+      ].join(delimiter),
+      HOME: target.userHome,
+      CODEX_HOME: target.profile,
+      CI: "1",
+      NO_COLOR: "1",
+    },
+    target.userHome,
+    120_000,
+    "Codex Cloud profile setup",
+    "The package receipt covers installation only. Check that its CLI supports --apply and use the same profile's --apply --dry-run to inspect the plan. Do not install another Codex.",
+  )
+  if (!/^status: profile-configured$/m.test(out) || !/^cloudActivation: unverified$/m.test(out))
+    fail(
+      "The installed CLI did not confirm native profile setup. Check the installed Cloud command's --help.",
+    )
+  console.log(`Codex profile configured at ${target.profile}. Managed activation is unverified.`)
+}
+
 const quote = (path) => `'${path.replaceAll("'", "'\\''")}'`
 if (
   process.argv.length === 1 ||
@@ -555,6 +606,7 @@ if (
   (process.argv[1] !== undefined && pathToFileURL(process.argv[1]).href === import.meta.url)
 ) {
   try {
+    const target = requestedProfile(process.env)
     const result = installCloud()
     console.log(
       `HolyAgent ${result.reused ? "reused" : "installed"} and verified at ${result.version}.`,
@@ -570,15 +622,10 @@ if (
     console.log(`In a new task, run both commands and expect ${result.version}:`)
     for (const path of Object.values(result.launchers)) console.log(`  ${quote(path)} --version`)
     console.log("Also check holyagent and holyagent-cli by name on the new task's unchanged PATH.")
-    console.log(
-      `For explicit profile setup in the Install script after verifying the startup binding:`,
-    )
-    console.log(
-      `  PATH=${quote(result.binDirectory)}:"$PATH" ${quote(result.launchers["holyagent-cli"])} setup codex cloud --apply`,
-    )
     console.log(`Context7 ${result.context7.version} anonymous public library + docs verified.`)
     console.log(`  ${quote(result.context7.launcher)} --version`)
-    console.log("Native plugin installation, loading and activation were not verified.")
+    if (target !== undefined) configureProfile(result, target)
+    else console.log("Native plugin installation, loading and activation were not verified.")
   } catch (error) {
     const detail =
       error.code !== undefined || error instanceof SyntaxError
