@@ -5,7 +5,7 @@
   "roleTask": "Worker.validation",
   "slug": "evaluate-adaptive-agent-loop-efficiency",
   "objective": "Evaluate adaptive agent-loop efficiency externally without injecting throttles or claiming unmeasured usage",
-  "state": "Ready",
+  "state": "Cancelled",
   "scope": [
     "One minimal offline evaluator and tests/docs only if needed, real native data boundaries, contrasting work-fixture evidence"
   ],
@@ -31,5 +31,6 @@
   ],
   "dependencies": [],
   "independentFrom": [],
+  "result": "stopped: Administrative retirement during state reconciliation. Retire an obsolete revision-1 plan from dispatch. This does not establish delivery of its individual features; the current revision and linked focused intents carry current gates. No specialist was launched or accepted from this record.\n",
   "createdAt": "2026-11-26T15:04:50.960Z"
 }
