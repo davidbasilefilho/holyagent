@@ -1,0 +1,35 @@
+{
+  "id": "assignment-0mx4ysbe5-09i6",
+  "intentId": "intent-0mx4ykt26-4bnr",
+  "intentRevision": 2,
+  "roleTask": "Worker.implementation",
+  "slug": "verify-one-babysit-skill-hillclimb",
+  "objective": "Verify one babysit skill, hillclimb rename and published skill descriptions",
+  "state": "Ready",
+  "scope": [],
+  "constraints": [],
+  "criteria": [
+    {
+      "text": "Exact revision delivery instructions include checks, reviews and authorized outputs",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Owned skill migration preserves edited and unowned files",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "Generated descriptions have semantic review and output parity, plus exact-head CI",
+      "blocking": true,
+      "dimension": "tests"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "packages/runtime"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-12-01T17:21:59.981Z"
+}
