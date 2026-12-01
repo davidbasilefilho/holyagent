@@ -1,0 +1,12 @@
+{
+  "id": "intent-0mx4vdgn8-m2zs",
+  "slug": "use-human-readable-help-status-and",
+  "objective": "Use human-readable help, status and errors in the public HolyAgent CLI",
+  "requirements": [
+    "Use the historical public HolyCodex help structure as precedent. No TOON in default human output. Keep existing flags, requested structured data, streams and exit codes, and the internal holyagent-cli protocol.",
+    "Verify packed setup -h, success and error both through a TTY and with captured stdout in separate PR to dev. Do not include Cloud or run setup on a personal host."
+  ],
+  "revision": 1,
+  "state": "Open",
+  "createdAt": "2026-12-01T15:46:28.100Z"
+}
