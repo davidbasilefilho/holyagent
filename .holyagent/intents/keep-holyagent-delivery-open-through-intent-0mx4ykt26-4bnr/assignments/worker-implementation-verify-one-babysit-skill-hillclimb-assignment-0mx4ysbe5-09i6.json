@@ -5,7 +5,7 @@
   "roleTask": "Worker.implementation",
   "slug": "verify-one-babysit-skill-hillclimb",
   "objective": "Verify one babysit skill, hillclimb rename and published skill descriptions",
-  "state": "Ready",
+  "state": "Cancelled",
   "scope": [],
   "constraints": [],
   "criteria": [
@@ -31,5 +31,6 @@
   ],
   "dependencies": [],
   "independentFrom": [],
+  "result": "stopped: Administrative retirement during state reconciliation. The artifact/CI criterion was satisfied through recorded direct work and separate read-only review on #202; no pending dispatch is needed for that scope. Behavior in a new native session is not accepted or claimed. No specialist was launched or accepted from this record.\n",
   "createdAt": "2026-12-01T17:21:59.981Z"
 }
