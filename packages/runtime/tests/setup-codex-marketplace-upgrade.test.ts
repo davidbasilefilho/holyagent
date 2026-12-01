@@ -931,11 +931,11 @@ test("only the positively owned profile migrates after an exact Codex 0.172.0 ch
       process.platform === "win32" ? configAcl(p.config, true) : (await lstat(p.config)).mode
     const syntheticAuth = join(p.home, "auth.json")
     await Bun.write(syntheticAuth, '{"synthetic":"unchanged"}\n')
-    const preview = await p.apply({ dryRun: true })
+    const preview = await p.apply({ dryRun: true, force: true })
     expect(preview.lines.join("\n")).toContain("after verifying Codex 0.172.0")
     expect(await Bun.file(p.config).text()).toBe(before)
     expect(p.shell.calls).toEqual([])
-    const result = await p.apply({ expectedPlan: preview.fingerprint })
+    const result = await p.apply({ expectedPlan: preview.fingerprint, force: true })
     expect(result.lines.join("\n")).toContain("removed the two legacy HolyAgent disable settings")
     expect(result.lines.join("\n")).toContain("Live delegation was not verified.")
     expect(await Bun.file(p.config).text()).toBe(
@@ -980,12 +980,15 @@ test("does not migrate a busy profile and retries only after the existing lock i
     const before = await seedLegacyConfig(p)
     const lock = join(p.home, "holyagent", ".delegation-migration.lock")
     await Bun.write(lock, "existing lock\n")
-    const busy = await p.apply()
-    expect(busy.lines.join("\n")).toContain("Could not lock this Codex profile")
+    const receipt = await Bun.file(receiptAt(p.home)).text()
+    await expect(p.apply({ force: true })).rejects.toMatchObject({
+      detail: expect.stringContaining("Could not lock this Codex profile"),
+    })
+    expect(await Bun.file(receiptAt(p.home)).text()).toBe(receipt)
     expect(await Bun.file(p.config).text()).toBe(before)
     expect(await Bun.file(lock).text()).toBe("existing lock\n")
     await rm(lock)
-    expect((await p.apply()).lines.join("\n")).toContain("removed the two legacy")
+    expect((await p.apply({ force: true })).lines.join("\n")).toContain("removed the two legacy")
   } finally {
     await fixture.remove()
   }
@@ -999,7 +1002,9 @@ test.skipIf(process.platform === "win32")(
       const p = await profile(await realpath(fixture.directory), "non-private")
       const before = await seedLegacyConfig(p)
       await chmod(p.config, 0o640)
-      expect((await p.apply()).lines.join("\n")).toContain("Could not verify private permissions")
+      await expect(p.apply({ force: true })).rejects.toMatchObject({
+        detail: expect.stringContaining("Could not verify private permissions"),
+      })
       expect(await Bun.file(p.config).text()).toBe(before)
       expect((await lstat(p.config)).mode & 0o777).toBe(0o640)
     } finally {

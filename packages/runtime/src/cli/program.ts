@@ -431,7 +431,7 @@ const execute = (given: ReadonlyArray<string>, initialHost: Host, surface: CliSu
     const args =
       command.raw === true
         ? { positionals: rest, flags: {} }
-        : yield* parseArgs(rest, command.flags, usage)
+        : yield* parseArgs(rest, command.flags, usage, command.shortFlags)
     const count = args.positionals.length
     if (
       command.raw !== true &&

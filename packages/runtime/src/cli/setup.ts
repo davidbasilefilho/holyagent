@@ -40,6 +40,7 @@ import { asStep, installCtx7, type SetupTarget } from "../setup/steps.ts"
 import { t3SettingsFile } from "../setup/t3-settings.ts"
 import { saveSetupResult } from "../setup/tui/result-file.ts"
 import { runInteractive, type Terminal } from "../setup/tui/session.ts"
+import type { Choices } from "../setup/tui/types.ts"
 import { booleanFlag, choiceFlag, stringFlag } from "./args.ts"
 import { Usage } from "./errors.ts"
 import { type CliSurface, type Command, Verbatim } from "./types.ts"
@@ -112,7 +113,7 @@ const PI_USAGE = SETUP_USAGE.replace(" [--subagent-cache-ttl 1h|5m]", "").replac
 )
 
 const CODEX_USAGE =
-  "setup codex [--codex-home <absolute-directory>] [--root-only-catalog <absolute-file>] [--form headless|normal] [--dry-run] [--non-interactive] [--skip-ctx7]"
+  "setup codex [--codex-home <absolute-directory>] [--root-only-catalog <absolute-file>] [--force|-f] [--form headless|normal] [--dry-run] [--non-interactive] [--skip-ctx7]"
 const PublicManifest = Schema.Struct({ name: Schema.Literal("holyagent"), version: Schema.String })
 const installedVersion = (installedPackageRoot: string | undefined) =>
   installedPackageRoot === undefined
@@ -134,14 +135,22 @@ export const codexPlan = (
   dryRun: boolean,
   expectedPlan?: string,
   managedInstructions?: "review" | "replace",
+  delegation?: Choices["codexDelegation"],
+  rootInstructions?: Choices["codexRootInstructions"],
   skipSharedPrerequisites = false,
   managedCloud = false,
 ) =>
   Effect.gen(function* () {
-    const catalog = stringFlag(args, "root-only-catalog")
+    const catalog = delegation === "preserve" ? undefined : stringFlag(args, "root-only-catalog")
+    const current = defaultCodexHome(env, cwd)
+    const home = stringFlag(args, "codex-home") ?? current
     const version = yield* installedVersion(installedPackageRoot)
     const report = yield* setupCodex(env, {
-      home: stringFlag(args, "codex-home") ?? defaultCodexHome(env, cwd),
+      home,
+      alternateProfile: home !== current,
+      ...(rootInstructions === "replace" ? { replaceRootInstructions: true as const } : {}),
+      ...(delegation === "repair" ? { repairDelegation: true as const } : {}),
+      ...(booleanFlag(args, "force") ? { force: true as const } : {}),
       dryRun,
       managedCloud,
       ...(catalog === undefined ? {} : { catalog }),
@@ -149,27 +158,37 @@ export const codexPlan = (
       ...(expectedPlan === undefined ? {} : { expectedPlan }),
       ...(managedInstructions === undefined ? {} : { managedInstructions }),
     })
-    if (!report.ok || skipSharedPrerequisites) return report
+    const reviewed =
+      delegation === "preserve" && stringFlag(args, "root-only-catalog") !== undefined
+        ? {
+            ...report,
+            lines: [
+              "~ Kept the existing delegation policy instead of applying the requested root-only policy.",
+              ...report.lines,
+            ],
+          }
+        : report
+    if (!reviewed.ok || skipSharedPrerequisites) return reviewed
     if (booleanFlag(args, "skip-ctx7"))
       return {
-        ...report,
+        ...reviewed,
         lines: [
-          ...report.lines,
+          ...reviewed.lines,
           "~ ctx7: explicitly skipped; documentation readiness was not verified",
         ],
       }
     if (dryRun)
       return {
-        ...report,
+        ...reviewed,
         lines: [
-          ...report.lines,
+          ...reviewed.lines,
           "~ ctx7: apply will reuse or install the required CLI and check anonymous documentation",
         ],
       }
     const ctx7 = yield* asStep("ctx7", installCtx7(env, false, true, cwd))
     return {
-      ...report,
-      lines: [...report.lines, ...ctx7],
+      ...reviewed,
+      lines: [...reviewed.lines, ...ctx7],
       ok: !ctx7.some((line) => line.startsWith("! ")),
     }
   }).pipe(
@@ -197,7 +216,12 @@ const reviewedCodexPlan = (
 ) => {
   let fingerprint: string | undefined
   let generation = 0
-  return (dryRun: boolean, checkReviewedPlan = false, skipSharedPrerequisites = false) =>
+  return (
+    dryRun: boolean,
+    checkReviewedPlan = false,
+    choices?: Choices,
+    skipSharedPrerequisites = false,
+  ) =>
     Effect.gen(function* () {
       const review = dryRun && !checkReviewedPlan
       const current = review ? ++generation : generation
@@ -211,6 +235,8 @@ const reviewedCodexPlan = (
         dryRun,
         review ? undefined : fingerprint,
         dryRun ? "review" : "replace",
+        choices?.codexDelegation,
+        choices?.codexRootInstructions,
         skipSharedPrerequisites,
       )
       if (review && current === generation)
@@ -232,17 +258,20 @@ const codexCommand: Command = {
     "Standard apply installs or reuses ctx7 and checks public documentation without signing in. --skip-ctx7 leaves that readiness unverified.",
     "Ordinary setup uses Codex's native delegation settings and preserves explicit opt-outs. Pass the original Codex 0.172.0 catalog with --root-only-catalog to request audited V1 delegation at depth one.",
     "In a local terminal with a detected ChatGPT desktop app, Codex setup offers a separate optional handoff to the official browser extension store.",
+    "--force (-f) opts into replacing conflicting AGENTS.md with a backup and repairing verified legacy HolyAgent delegation keys. Other profile settings are kept.",
     "--dry-run never installs or writes. --form headless and --non-interactive keep line-based setup without opening the extension store.",
   ],
   flags: {
     "codex-home": "string",
     "root-only-catalog": "string",
+    force: "boolean",
     form: "string",
     "dry-run": "boolean",
     "non-interactive": "boolean",
     "skip-ctx7": "boolean",
     "no-tui": "boolean",
   },
+  shortFlags: { force: "f" },
   stateless: true,
   positionals: 0,
   run: ({ args, env, cwd, installedPackageRoot, terminal, setupTui, emit }) =>
@@ -255,7 +284,7 @@ const codexCommand: Command = {
         dryRun ||
         booleanFlag(args, "no-tui") ||
         booleanFlag(args, "non-interactive") ||
-        form.form === "headless"
+        (form.form === "headless" && form.source === "flag")
       )
         return yield* direct()
       const plan = reviewedCodexPlan(args, env, cwd, installedPackageRoot)
@@ -276,8 +305,8 @@ const codexCommand: Command = {
         combined: {
           codexHome: stringFlag(args, "codex-home") ?? defaultCodexHome(env, cwd),
           onlyCodex: true,
-          run: (_target, _choices, _capabilities, preview, _skipShared, _replacePi, check) =>
-            plan(preview, check),
+          run: (_target, choices, _capabilities, preview, _skipShared, _replacePi, check) =>
+            plan(preview, check, choices),
         },
       })
       if (interactive.kind === "done") return printed(interactive.report)
@@ -623,7 +652,12 @@ const setupCommand = (target?: SetupTarget, usage = SETUP_USAGE): Command => {
                     checkReviewedPlan,
                   ) =>
                     harness === "codex"
-                      ? reviewedCodex(dryRun, checkReviewedPlan, skipSharedPrerequisites).pipe(
+                      ? reviewedCodex(
+                          dryRun,
+                          checkReviewedPlan,
+                          choices,
+                          skipSharedPrerequisites,
+                        ).pipe(
                           Effect.map((report) => ({
                             ...report,
                             lines: [hint("Setup harness: Codex"), ...report.lines],
@@ -659,7 +693,8 @@ const setupCommand = (target?: SetupTarget, usage = SETUP_USAGE): Command => {
           surface === "public" &&
           target === undefined &&
           (stringFlag(args, "codex-home") !== undefined ||
-            stringFlag(args, "root-only-catalog") !== undefined)
+            stringFlag(args, "root-only-catalog") !== undefined ||
+            booleanFlag(args, "force"))
         )
           return printed({
             ok: false,
@@ -812,6 +847,7 @@ const publicPiSetup = (target?: "pi"): Command => {
   return {
     ...command,
     summary: target === undefined ? "Configure HolyAgent (alias: install)" : command.summary,
+    ...(target === undefined ? { shortFlags: { force: "f" } } : {}),
     flags: {
       ...flags,
       "non-interactive": "boolean",
@@ -819,7 +855,9 @@ const publicPiSetup = (target?: "pi"): Command => {
       ...(target === "pi"
         ? { "open-browse": "boolean", "no-open-browse": "boolean", "browse-browser": "string" }
         : {}),
-      ...(target === undefined ? { "codex-home": "string", "root-only-catalog": "string" } : {}),
+      ...(target === undefined
+        ? { "codex-home": "string", "root-only-catalog": "string", force: "boolean" }
+        : {}),
     },
     notes: [
       ...(target === undefined

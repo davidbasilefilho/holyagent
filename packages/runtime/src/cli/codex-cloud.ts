@@ -84,6 +84,8 @@ export const CODEX_CLOUD_SETUP: Command = {
         dryRun,
         undefined,
         undefined,
+        undefined,
+        undefined,
         true,
         true,
       )
