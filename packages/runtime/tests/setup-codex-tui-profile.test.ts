@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test } from "bun:test"
-import { mkdir, readdir, writeFile } from "node:fs/promises"
-import { delimiter, dirname, join } from "node:path"
+import { mkdir, readdir, realpath, writeFile } from "node:fs/promises"
+import { delimiter, dirname, join, relative } from "node:path"
 
 import { Effect } from "effect"
 
@@ -12,7 +12,7 @@ import {
 } from "../src/setup/codex/startup.ts"
 import { initialState, pressControl, reviewActions, reviewed } from "../src/setup/tui/model.ts"
 import type { SetupTuiModule, TuiInput, TuiOutcome } from "../src/setup/tui/types.ts"
-import { programName, scratch } from "./setup-fixture.ts"
+import { scratch } from "./setup-fixture.ts"
 
 let fixture: Awaited<ReturnType<typeof scratch>>
 let env: Record<string, string | undefined>
@@ -35,6 +35,7 @@ beforeEach(async () => {
     PATH: [bin(), dirname(process.execPath)].join(delimiter),
     SystemRoot: process.env["SystemRoot"],
     WINDIR: process.env["WINDIR"],
+    PATHEXT: process.platform === "win32" ? ".COM;.EXE;.BAT;.CMD" : undefined,
     TERM: "xterm",
   }
   await mkdir(env.HOME!, { recursive: true })
@@ -68,7 +69,7 @@ beforeEach(async () => {
   `,
   )
   await writeFile(
-    join(bin(), programName("codex")),
+    join(bin(), process.platform === "win32" ? "codex.cmd" : "codex"),
     process.platform === "win32"
       ? `@echo off\r\n"${process.execPath}" "${stub}" %*\r\nexit /b %errorlevel%\r\n`
       : `#!/bin/sh\nexec "${process.execPath}" "${stub}" "$@"\n`,
@@ -103,8 +104,17 @@ const child = async (args: readonly string[]) => {
   return { code, stdout, stderr }
 }
 
-const tui = (args: readonly string[], drive: (input: TuiInput) => Promise<TuiOutcome>) =>
-  Effect.runPromise(
+const tui = async (args: readonly string[], drive: (input: TuiInput) => Promise<TuiOutcome>) => {
+  let fixtureFailure: { cause: unknown } | undefined
+  const runSetupTui = async (input: TuiInput) => {
+    try {
+      return await drive(input)
+    } catch (cause) {
+      fixtureFailure = { cause }
+      throw cause
+    }
+  }
+  const output = await Effect.runPromise(
     run(
       args,
       {
@@ -112,11 +122,14 @@ const tui = (args: readonly string[], drive: (input: TuiInput) => Promise<TuiOut
         env,
         stdin: Effect.die("the setup cannot consume redirected stdin"),
         terminal: { stdin: true, stdout: true },
-        setupTui: () => Effect.succeed({ runSetupTui: drive } as unknown as SetupTuiModule),
+        setupTui: () => Effect.succeed({ runSetupTui } as unknown as SetupTuiModule),
       },
       "public",
     ),
   )
+  if (fixtureFailure !== undefined) throw fixtureFailure.cause
+  return output
+}
 
 test.each(["native", "environment", "explicit"] as const)(
   "the bare public TUI reviews and applies the %s Codex profile only",
@@ -136,12 +149,13 @@ test.each(["native", "environment", "explicit"] as const)(
           : nativeHome()
     const unselected = [nativeHome(), alternative(), explicit()].filter((name) => name !== selected)
     for (const other of unselected) await Bun.write(join(other, "config.toml"), "# unrelated\n")
+    const canonical = join(await realpath(fixture.directory), relative(fixture.directory, selected))
     const output = await tui(args, async (input) => {
       expect(input.offer.harnesses?.codexHome).toBe(selected)
       const choices = { ...input.initial, harnesses: { pi: false, claude: false, codex: true } }
       const review = await input.review(choices)
       const planned = review.harnesses?.[0]?.lines.join("\n") ?? ""
-      expect(planned).toContain(selected)
+      expect(planned).toContain(canonical)
       expect(planned.includes("To select this profile explicitly")).toBe(selection === "explicit")
       expect(await Bun.file(join(selected, "config.toml")).exists()).toBe(false)
       return { _tag: "Applied", applied: await input.apply(choices, new AbortController().signal) }
@@ -161,12 +175,15 @@ test("default-profile TUI lists delegation and foreign root instructions, cancel
   const instructions = join(home, "AGENTS.md")
   await Bun.write(config, originalConfig)
   await Bun.write(instructions, marker)
+  // Setup reports the canonical profile. On macOS, TMPDIR itself may use a symlinked ancestor.
+  const configPath = await realpath(config)
+  const instructionsPath = await realpath(instructions)
   const cancelled = await tui(["setup", "codex"], async (input) => {
     const review = await input.review(input.initial)
     expect(review.conflicts?.map(({ file }) => file).toSorted()).toEqual(
-      [config, instructions].toSorted(),
+      [configPath, instructionsPath].toSorted(),
     )
-    expect(review.conflicts?.find(({ file }) => file === config)?.detail).toContain(
+    expect(review.conflicts?.find(({ file }) => file === configPath)?.detail).toContain(
       "features.multi_agent_v2 = false",
     )
     const state = reviewed({ ...initialState(input.initial, true), screen: "review" }, review)
