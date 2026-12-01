@@ -69,6 +69,10 @@ const PluginList = Schema.Struct({
 const receiptFile = join("holyagent", "setup-v1.json")
 const delegationLock = join("holyagent", ".delegation-migration.lock")
 const digest = (content: string) => Bun.CryptoHasher.hash("sha256", content, "hex")
+const retiredSkillDigests = {
+  "ci-watch": "3962c6e010a50dbe8f9744512a0de13178f8f685ff5ab4d1163e240723870473",
+  "hillclimb-iteration": "a73179371cd89d1e91f5c71606dea457d1cc2da9d9979551fbfc98e929b6c36d",
+} as const
 const fail = (detail: string) => new StartupStageError({ detail })
 const installCodex =
   "If Codex is already installed, put it on PATH. For a new installation, use the official stable release with `npm install -g @openai/codex@latest`, then rerun setup."
@@ -298,20 +302,36 @@ const priorMarketplaceProof = Effect.fn("priorCodexMarketplaceProof")(function* 
   const snapshot = yield* read(oldHome, receiptFile)
   if (snapshot === undefined) return
   const receipt = yield* receiptFor(snapshot)
-  const installed = codexMarketplaceFiles().map(({ path, content }) => ({
+  const current = codexMarketplaceFiles().map(({ path, content }) => ({
     path: join(CODEX_STARTUP_MARKETPLACE, path),
     content,
   }))
+  const pluginRoot = join(CODEX_STARTUP_MARKETPLACE, "plugins", "holyagent")
+  const priorHillclimb = join(pluginRoot, "skills", "hillclimb-iteration", "SKILL.md")
+  const legacy = [
+    ...current.filter(({ path }) => !["babysit", "hillclimb"].includes(basename(dirname(path)))),
+    { path: priorHillclimb, content: "" },
+  ]
+  const recorded = Object.keys(receipt.files).filter((path) =>
+    path.replaceAll("\\", "/").startsWith(`${CODEX_STARTUP_MARKETPLACE}/`),
+  )
+  const installed = [current, legacy].find(
+    (layout) =>
+      recorded.length === layout.length &&
+      layout.every(({ path }) => Object.hasOwn(receipt.files, path)),
+  )
+  if (installed === undefined) return
   const catalog = installed[0]
   if (catalog === undefined || (yield* read(oldHome, catalog.path)) !== catalog.content) return
-  const pluginRoot = join(CODEX_STARTUP_MARKETPLACE, "plugins", "holyagent")
   yield* checkPluginTree(oldHome, pluginRoot, installed.slice(1), false)
   for (const { path } of installed) {
     const file = yield* read(oldHome, path)
     if (
       file === undefined ||
       !Object.hasOwn(receipt.files, path) ||
-      digest(file) !== receipt.files[path]
+      digest(file) !== receipt.files[path] ||
+      (path === priorHillclimb &&
+        receipt.files[path] !== retiredSkillDigests["hillclimb-iteration"])
     )
       return
   }
@@ -1165,10 +1185,7 @@ export const setupCodex = Effect.fn("setupCodex")(function* (env: Env, options: 
   const sourceRoot = join(CODEX_STARTUP_MARKETPLACE, "plugins", "holyagent")
   const pluginAssets = assets.filter(({ path }) => path.startsWith(sourceRoot))
   const retired: CodexAsset[] = []
-  for (const [name, shippedDigest] of [
-    ["ci-watch", "3962c6e010a50dbe8f9744512a0de13178f8f685ff5ab4d1163e240723870473"],
-    ["hillclimb-iteration", "a73179371cd89d1e91f5c71606dea457d1cc2da9d9979551fbfc98e929b6c36d"],
-  ] as const) {
+  for (const [name, shippedDigest] of Object.entries(retiredSkillDigests)) {
     const path = join(sourceRoot, "skills", name, "SKILL.md")
     const content = yield* read(home, path)
     if (content === undefined) continue
@@ -1399,15 +1416,18 @@ export const setupCodex = Effect.fn("setupCodex")(function* (env: Env, options: 
         if (retired.length > 0) yield* checkPluginTree(home, sourceRoot, beforePlugin, false)
         for (const asset of retired) {
           const legacyPath = yield* inside(home, asset.path)
-          const backup = yield* inside(home, join(backupRoot, asset.path))
+          const backupRelative = join(backupRoot, asset.path)
+          const backup = yield* inside(home, backupRelative)
           yield* io(backup, () => mkdir(dirname(backup), { recursive: true, mode: 0o700 }))
           if ((yield* read(home, asset.path)) !== asset.content)
             return yield* fail("The legacy skill changed. Review it before migrating.")
           yield* Effect.gen(function* () {
             yield* io(legacyPath, () => rename(legacyPath, backup))
-            const removed = yield* io(legacyPath, () => rmdir(dirname(legacyPath))).pipe(
-              Effect.result,
-            )
+            const removed = yield* Effect.gen(function* () {
+              if ((yield* read(home, backupRelative)) !== asset.content)
+                return yield* fail("The legacy skill was edited during migration.")
+              yield* io(legacyPath, () => rmdir(dirname(legacyPath)))
+            }).pipe(Effect.result)
             if (removed._tag === "Failure") {
               // Never replace a newly created file or remove anything added to the directory.
               const restored = yield* io(legacyPath, () => linkFile(backup, legacyPath)).pipe(

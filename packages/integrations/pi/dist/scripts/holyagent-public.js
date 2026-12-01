@@ -33156,6 +33156,10 @@ var PluginList = Struct({
 var receiptFile2 = join36("holyagent", "setup-v1.json");
 var delegationLock = join36("holyagent", ".delegation-migration.lock");
 var digest = (content) => Bun.CryptoHasher.hash("sha256", content, "hex");
+var retiredSkillDigests = {
+  "ci-watch": "3962c6e010a50dbe8f9744512a0de13178f8f685ff5ab4d1163e240723870473",
+  "hillclimb-iteration": "a73179371cd89d1e91f5c71606dea457d1cc2da9d9979551fbfc98e929b6c36d"
+};
 var fail10 = (detail) => new StartupStageError({ detail });
 var installCodex = "If Codex is already installed, put it on PATH. For a new installation, use the official stable release with `npm install -g @openai/codex@latest`, then rerun setup.";
 var updateCodex = "Check the official release with `npm view @openai/codex@latest version --registry=https://registry.npmjs.org/`. Update through your existing installation channel only if the release is stable and newer than your installed copy.";
@@ -33299,18 +33303,27 @@ var priorMarketplaceProof = fn2("priorCodexMarketplaceProof")(function* (market)
   if (snapshot === undefined)
     return;
   const receipt = yield* receiptFor(snapshot);
-  const installed = codexMarketplaceFiles().map(({ path, content }) => ({
+  const current = codexMarketplaceFiles().map(({ path, content }) => ({
     path: join36(CODEX_STARTUP_MARKETPLACE, path),
     content
   }));
+  const pluginRoot = join36(CODEX_STARTUP_MARKETPLACE, "plugins", "holyagent");
+  const priorHillclimb = join36(pluginRoot, "skills", "hillclimb-iteration", "SKILL.md");
+  const legacy = [
+    ...current.filter(({ path }) => !["babysit", "hillclimb"].includes(basename10(dirname17(path)))),
+    { path: priorHillclimb, content: "" }
+  ];
+  const recorded = Object.keys(receipt.files).filter((path) => path.replaceAll("\\", "/").startsWith(`${CODEX_STARTUP_MARKETPLACE}/`));
+  const installed = [current, legacy].find((layout) => recorded.length === layout.length && layout.every(({ path }) => Object.hasOwn(receipt.files, path)));
+  if (installed === undefined)
+    return;
   const catalog = installed[0];
   if (catalog === undefined || (yield* read2(oldHome, catalog.path)) !== catalog.content)
     return;
-  const pluginRoot = join36(CODEX_STARTUP_MARKETPLACE, "plugins", "holyagent");
   yield* checkPluginTree(oldHome, pluginRoot, installed.slice(1), false);
   for (const { path } of installed) {
     const file = yield* read2(oldHome, path);
-    if (file === undefined || !Object.hasOwn(receipt.files, path) || digest(file) !== receipt.files[path])
+    if (file === undefined || !Object.hasOwn(receipt.files, path) || digest(file) !== receipt.files[path] || path === priorHillclimb && receipt.files[path] !== retiredSkillDigests["hillclimb-iteration"])
       return;
   }
   return digest(snapshot);
@@ -33850,10 +33863,7 @@ var setupCodex = fn2("setupCodex")(function* (env, options) {
   const sourceRoot = join36(CODEX_STARTUP_MARKETPLACE, "plugins", "holyagent");
   const pluginAssets = assets.filter(({ path }) => path.startsWith(sourceRoot));
   const retired = [];
-  for (const [name, shippedDigest] of [
-    ["ci-watch", "3962c6e010a50dbe8f9744512a0de13178f8f685ff5ab4d1163e240723870473"],
-    ["hillclimb-iteration", "a73179371cd89d1e91f5c71606dea457d1cc2da9d9979551fbfc98e929b6c36d"]
-  ]) {
+  for (const [name, shippedDigest] of Object.entries(retiredSkillDigests)) {
     const path = join36(sourceRoot, "skills", name, "SKILL.md");
     const content = yield* read2(home, path);
     if (content === undefined)
@@ -34006,13 +34016,18 @@ var setupCodex = fn2("setupCodex")(function* (env, options) {
           yield* checkPluginTree(home, sourceRoot, beforePlugin, false);
         for (const asset of retired) {
           const legacyPath = yield* inside3(home, asset.path);
-          const backup = yield* inside3(home, join36(backupRoot, asset.path));
+          const backupRelative = join36(backupRoot, asset.path);
+          const backup = yield* inside3(home, backupRelative);
           yield* io2(backup, () => mkdir12(dirname17(backup), { recursive: true, mode: 448 }));
           if ((yield* read2(home, asset.path)) !== asset.content)
             return yield* fail10("The legacy skill changed. Review it before migrating.");
           yield* gen2(function* () {
             yield* io2(legacyPath, () => rename8(legacyPath, backup));
-            const removed = yield* io2(legacyPath, () => rmdir2(dirname17(legacyPath))).pipe(result2);
+            const removed = yield* gen2(function* () {
+              if ((yield* read2(home, backupRelative)) !== asset.content)
+                return yield* fail10("The legacy skill was edited during migration.");
+              yield* io2(legacyPath, () => rmdir2(dirname17(legacyPath)));
+            }).pipe(result2);
             if (removed._tag === "Failure") {
               const restored = yield* io2(legacyPath, () => linkFile(backup, legacyPath)).pipe(result2);
               if (restored._tag === "Success")
@@ -35704,6 +35719,56 @@ var readInputBy = (host, pick, inline) => gen2(function* () {
   return yield* decodeJsonInputBy(text, pick, source);
 });
 
+var switches = {
+  force: "Resolve reviewed Codex integration conflicts in the selected profile.",
+  scope: "Choose user, project or local settings.",
+  undo: "Remove only unchanged settings recorded by setup.",
+  "dry-run": "Preview changes without writing.",
+  form: "Choose headless or normal setup.",
+  "non-interactive": "Run without prompts or browser handoff.",
+  "no-tui": "Use line-based setup.",
+  worktrees: "Enable or disable new threads in worktrees (on|off).",
+  "device-access": "Enable or disable device setup (on|off).",
+  "skip-ctx7": "Skip Context7 preparation.",
+  "codex-home": "Choose an explicit absolute Codex profile.",
+  "root-only-catalog": "Select the reviewed native root-only catalog.",
+  "browser-executable": "Add a portable browser executable to the graphical chooser.",
+  "browse-browser": "Choose the verified OpenCode Browse profile by id.",
+  "open-browse": "Open the Browse handoff after an eligible Pi setup.",
+  "no-open-browse": "Skip the Browse handoff.",
+  "subagent-cache-ttl": "Choose the subagent cache window (1h|5m)."
+};
+var commandUsage = (command) => command.path[0] === "setup" ? command.path.length === 1 ? "setup [pi|claude|codex] [options]" : `${command.path.join(" ")} [options]` : command.usage;
+var publicCommandHelp = (command) => {
+  const group = command.path[0];
+  const basic = command.path.length === 1 && group === "setup";
+  const flags = group === "setup" ? Object.entries(command.flags).filter(([name]) => Object.hasOwn(switches, name)) : Object.entries(command.flags);
+  const options = flags.map(([name, kind]) => {
+    const label = name === "force" ? "-f, --force" : `--${name}${kind === "string" ? " <value>" : ""}`;
+    return `  ${label.padEnd(30)}${switches[name] ?? ""}`.trimEnd();
+  });
+  const extraSetup = group === "setup" && command.path[1] !== "codex" && command.path[1] !== "claude";
+  const examples = basic ? ["holyagent setup", "holyagent setup codex --dry-run", "holyagent setup pi --help"] : group === "setup" ? [`holyagent ${command.path.join(" ")} --dry-run`] : [];
+  return [
+    command.summary,
+    "",
+    "Usage:",
+    `  holyagent ${commandUsage(command)}`,
+    "",
+    "Options:",
+    "  -h, --help                    Show this help.",
+    ...options,
+    ...extraSetup ? ["  --<capability> on|off         Change a named Pi capability."] : [],
+    ...examples.length ? ["", "Examples:", ...examples.map((example) => `  ${example}`)] : [],
+    ...group === "setup" ? basic ? [
+      "",
+      "The interactive screen lets you choose T3 Code/Pi, Claude Code or Codex and review changes.",
+      "Unattended bare setup targets Pi."
+    ] : [] : (command.notes?.length ?? 0) > 0 ? ["", "Details:", ...command.notes ?? []] : []
+  ].join(`
+`);
+};
+
 import { isAbsolute as isAbsolute15, join as join38, relative as relative8 } from "path";
 var RELEASE = String5.check(isPattern2(/^0\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/));
 var VERSION_RESPONSE = fromJsonString2(RELEASE);
@@ -35902,10 +35967,29 @@ var showHelp = (commands, agent, surface, path = []) => {
       } : {}
     });
   }
-  const output = path.length === 0 ? topHelp(commands, words, surface) : commands.map((command) => help(command, words)).join(`
+  const output = path.length === 0 ? topHelp(commands, words, surface) : commands.map((command) => surface === "public" ? publicCommandHelp(forWords(command, words)) : help(command, words)).join(`
 `);
   return { stdout: `${output}
 `, stderr: "", code: 0 };
+};
+var publicStatus = (value) => {
+  if (Array.isArray(value))
+    return value.map((entry) => "- " + publicStatus(entry)).join(`
+`);
+  if (value === null || value === undefined)
+    return "";
+  if (typeof value === "string")
+    return plainText(value);
+  if (typeof value === "number" || typeof value === "boolean" || typeof value === "bigint")
+    return String(value);
+  if (typeof value !== "object")
+    return "";
+  return Object.entries(value).filter(([, entry]) => entry !== undefined).map(([key, entry]) => {
+    const label = key.replaceAll(/[-_]|(?=[A-Z])/g, " ").trim();
+    const text = publicStatus(entry);
+    return `${plainText(label.charAt(0).toUpperCase() + label.slice(1))}: ${text}`;
+  }).join(`
+`);
 };
 var agentReportError = (path) => new Usage({
   message: `Could not read a nonempty regular report file at ${path}`,
@@ -36119,7 +36203,8 @@ var execute = (given, initialHost, surface) => gen2(function* () {
     };
   if (output instanceof Streamed)
     return { stdout: emitted.join(""), stderr: "", code: output.code };
-  const stdout = renderRecord(output);
+  const stdout = surface === "public" ? publicStatus(output) + `
+` : renderRecord(output);
   return { stdout, stderr: "", code: 0 };
 });
 var agentHint = (tag, hint) => {

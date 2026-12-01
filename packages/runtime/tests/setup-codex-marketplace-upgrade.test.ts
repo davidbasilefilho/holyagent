@@ -390,49 +390,70 @@ test.skipIf(process.platform !== "win32")(
   },
 )
 
-test("a verified prior HolyAgent marketplace is relinked without changing its profile or unrelated settings", async () => {
-  const fixture = await scratch("holyagent-codex-move-marketplace-")
-  try {
-    const root = await realpath(fixture.directory)
-    const old = await profile(root, "previous profile")
-    await old.apply()
-    await Bun.write(join(old.home, "kept.txt"), "previous profile only\n")
-    const prior = await files(old.home)
-    const p = await profile(root, "current profile")
-    const oldLink = marketSection(old.market).replace(
-      "\nsource_type",
-      " # preserve source-line comment\nsource_type",
-    )
-    const before = codexStartupConfig() + "\n" + extraSettings + "\n" + oldLink
-    await Bun.write(p.config, before)
-    const { fingerprint, lines } = await p.apply({ dryRun: true })
-    expect(lines.some((line) => line.includes("relink the verified HolyAgent marketplace"))).toBe(
-      true,
-    )
-    expect(await Bun.file(p.config).text()).toBe(before)
-    expect(await Bun.file(receiptAt(p.home)).exists()).toBe(false)
-    expect(p.shell.calls).toEqual([])
-    expect(await p.apply({ expectedPlan: fingerprint })).toMatchObject({ ok: true })
-    const after = await Bun.file(p.config).text()
-    expect(after).toBe(
-      before.replace(JSON.stringify(old.market), JSON.stringify(p.market)) + "\n" + pluginSection,
-    )
-    expect(await files(old.home)).toEqual(prior)
-    expect(await Bun.file(manifestAt(p.market)).exists()).toBe(true)
-    expect(p.shell.calls.map(({ args }) => args)).toEqual([
-      ...preflight,
-      ["plugin", "add", CODEX_PLUGIN, "--json"],
-      pluginList,
-    ])
-    const settled = await files(p.home)
-    p.shell.calls.length = 0
-    expect(await p.apply()).toMatchObject({ ok: true })
-    expect(p.shell.calls.map(({ args }) => args)).toEqual(settledCalls)
-    expect(await files(p.home)).toEqual(settled)
-  } finally {
-    await fixture.remove()
-  }
-})
+test.each(["current", "three-skill"])(
+  "a verified %s HolyAgent marketplace is relinked without changing its profile or unrelated settings",
+  async (catalog) => {
+    const fixture = await scratch("holyagent-codex-move-marketplace-")
+    try {
+      const root = await realpath(fixture.directory)
+      const old = await profile(root, "previous profile")
+      await old.apply()
+      if (catalog === "three-skill") {
+        const receipt = (await Bun.file(receiptAt(old.home)).json()) as {
+          files: Record<string, string>
+        }
+        const source = join(CODEX_STARTUP_MARKETPLACE, "plugins", "holyagent", "skills")
+        for (const name of ["babysit", "hillclimb"]) {
+          const directory = join(source, name)
+          await rm(join(old.home, directory), { recursive: true })
+          delete receipt.files[join(directory, "SKILL.md")]
+        }
+        const former = join(source, "hillclimb-iteration", "SKILL.md")
+        const prior = (
+          await Bun.file(new URL("./fixtures/retired-codex-hillclimb.md", import.meta.url)).text()
+        ).replaceAll("\r\n", "\n")
+        await Bun.write(join(old.home, former), prior)
+        receipt.files[former] = Bun.CryptoHasher.hash("sha256", prior, "hex")
+        await Bun.write(receiptAt(old.home), JSON.stringify(receipt))
+      }
+      await Bun.write(join(old.home, "kept.txt"), "previous profile only\n")
+      const prior = await files(old.home)
+      const p = await profile(root, "current profile")
+      const oldLink = marketSection(old.market).replace(
+        "\nsource_type",
+        " # preserve source-line comment\nsource_type",
+      )
+      const before = codexStartupConfig() + "\n" + extraSettings + "\n" + oldLink
+      await Bun.write(p.config, before)
+      const { fingerprint, lines } = await p.apply({ dryRun: true })
+      expect(lines.some((line) => line.includes("relink the verified HolyAgent marketplace"))).toBe(
+        true,
+      )
+      expect(await Bun.file(p.config).text()).toBe(before)
+      expect(await Bun.file(receiptAt(p.home)).exists()).toBe(false)
+      expect(p.shell.calls).toEqual([])
+      expect(await p.apply({ expectedPlan: fingerprint })).toMatchObject({ ok: true })
+      const after = await Bun.file(p.config).text()
+      expect(after).toBe(
+        before.replace(JSON.stringify(old.market), JSON.stringify(p.market)) + "\n" + pluginSection,
+      )
+      expect(await files(old.home)).toEqual(prior)
+      expect(await Bun.file(manifestAt(p.market)).exists()).toBe(true)
+      expect(p.shell.calls.map(({ args }) => args)).toEqual([
+        ...preflight,
+        ["plugin", "add", CODEX_PLUGIN, "--json"],
+        pluginList,
+      ])
+      const settled = await files(p.home)
+      p.shell.calls.length = 0
+      expect(await p.apply()).toMatchObject({ ok: true })
+      expect(p.shell.calls.map(({ args }) => args)).toEqual(settledCalls)
+      expect(await files(p.home)).toEqual(settled)
+    } finally {
+      await fixture.remove()
+    }
+  },
+)
 
 test.each(["local", "git"])(
   "a third-party %s same-name marketplace stays unchanged, with actionable guidance",
