@@ -105,15 +105,19 @@ test("only confirmed Codex instruction conflicts get a backup and other settings
     ])
     for (const [file, before] of originals) await Bun.write(join(p.home, file), before)
     await expect(p.setup({ dryRun: false })).rejects.toMatchObject({
-      detail: expect.stringContaining("Kept modified or unowned"),
+      detail: expect.stringContaining("unchanged"),
     })
     await expect(p.setup({ dryRun: true })).rejects.toMatchObject({
-      detail: expect.stringContaining("Kept modified or unowned"),
+      detail: expect.stringContaining("unchanged"),
     })
     await expect(p.setup({ dryRun: false, managedInstructions: "replace" })).rejects.toMatchObject({
-      detail: expect.stringContaining("Kept modified or unowned"),
+      detail: expect.stringContaining("Review the existing Codex AGENTS.md"),
     })
-    const preview = await p.setup({ dryRun: true, managedInstructions: "review" })
+    const preview = await p.setup({
+      dryRun: true,
+      managedInstructions: "review",
+      replaceRootInstructions: true,
+    })
     if (!("fingerprint" in preview)) throw new Error("Expected a review fingerprint")
     expect(preview.managedConflicts?.map(({ file }) => file).toSorted()).toEqual(
       [...originals.keys()].map((file) => join(p.home, file)).toSorted(),
@@ -125,6 +129,7 @@ test("only confirmed Codex instruction conflicts get a backup and other settings
       dryRun: false,
       managedInstructions: "replace",
       expectedPlan: preview.fingerprint,
+      replaceRootInstructions: true,
     })
     expect(result).toMatchObject({ ok: true })
     const [backup] = await readdir(p.backupRoot)
@@ -186,11 +191,12 @@ test("receipt absence, role preferences, and a plugin opt-out never become repla
     await Bun.write(receipt, JSON.stringify(data))
     const root = join(p.home, "AGENTS.md")
     await Bun.write(root, "My own startup file\n")
-    await expect(p.setup({ dryRun: true, managedInstructions: "review" })).rejects.toMatchObject({
-      detail: expect.stringContaining("Kept modified or unowned"),
-    })
+    const preview = await p.setup({ dryRun: true, managedInstructions: "review" })
+    expect(preview.managedConflicts).toContainEqual(
+      expect.objectContaining({ file: root, rootInstructions: true }),
+    )
     expect(await Bun.file(root).text()).toBe("My own startup file\n")
-    await Bun.write(p.config, p.choices.replace("[features]", "[features]\nplugins = false"))
+    await Bun.write(p.config, `[features]\nplugins = false\n\n${p.choices}`)
     await expect(p.setup({ dryRun: true, managedInstructions: "review" })).rejects.toMatchObject({
       detail: expect.stringContaining("plugins = false"),
     })

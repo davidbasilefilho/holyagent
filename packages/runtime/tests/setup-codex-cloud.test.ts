@@ -193,12 +193,15 @@ test("the ZIP is a deterministic portable plugin with bundled skills and no loca
 test("invalid or occupied destinations and managed homes are preserved", async () => {
   const existing = join(fixture.directory, "keep.zip")
   await Bun.write(existing, "keep these bytes")
+  const formerSetupHome = join(fixture.directory, "unused", "codex")
+  await mkdir(formerSetupHome, { recursive: true })
   for (const args of [
     ["--output", existing],
     ["--output", existing, "--dry-run"],
     ["--output", "not-an-archive.txt"],
     ["--output", "missing/next.zip"],
     ["--output", join(profile, "forbidden.zip")],
+    ["--output", join(formerSetupHome, "forbidden.zip")],
   ]) {
     const result = await exportWith(args)
     expect(result.code).toBe(4)

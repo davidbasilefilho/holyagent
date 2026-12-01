@@ -19,7 +19,7 @@ Mise installs stable Bun for dependency installation, builds and tests. The froz
 
 An existing compatible harness stays in place. For a missing one, use the vendor's stable distribution. To update an incompatible installation, use its original manager and check that the stable release is newer before replacing anything. HolyAgent's release and test fixtures can name exact versions for reproducibility. Those versions do not require replacing a working local binary.
 
-Native Codex setup checks the marketplace and plugin operations it uses. The optional root-only delegation path requires separate, version-specific validation of the native depth limit. When that validation is unavailable, use direct mode. See [the Codex setup guide](../packages/integrations/codex/README.md).
+Native Codex setup checks the marketplace and plugin operations it uses. The optional root-only delegation path requires separate, version-specific validation of the native depth limit. Ordinary setup leaves delegation to Codex's effective settings. See [the Codex setup guide](../packages/integrations/codex/README.md).
 
 ## Claude Code version
 

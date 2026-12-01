@@ -7,7 +7,7 @@ import { rootModelSettings } from "../pi/provider.ts"
 import { fileSystem } from "../ports/filesystem.ts"
 import { hasCode } from "../state/files.ts"
 import { androidSdkLocation } from "./device-toolchains.ts"
-import { type Env, firstNonEmpty, homeDirectory } from "./environment.ts"
+import { type Env, firstNonEmpty, nativeEnvValue, nativeUserHome } from "./environment.ts"
 import { SetupFailure } from "./errors.ts"
 import {
   applyDefaults,
@@ -227,7 +227,7 @@ export const checkT3Prerequisites = (env: Env, piUsed: boolean) =>
 
 /** T3 Code's home: `T3CODE_HOME`, else `.t3` in the home directory. */
 export const t3Home = (env: Env) =>
-  firstNonEmpty(env["T3CODE_HOME"]) ?? join(homeDirectory(env), ".t3")
+  firstNonEmpty(nativeEnvValue(env, "T3CODE_HOME")) ?? join(nativeUserHome(env), ".t3")
 
 /** The file T3 Code's server settings live in: `userdata/settings.json` under its home. */
 export const t3SettingsFile = (env: Env) => join(t3Home(env), "userdata", "settings.json")
@@ -894,7 +894,7 @@ export const checkT3Settings = (
   } = {},
 ) =>
   Effect.gen(function* () {
-    if (!(yield* piInUse(env))) return []
+    if (!(yield* piInUse(env, { cwd, t3Settings: t3SettingsFile(env) }))) return []
     return yield* Effect.gen(function* () {
       const decided = yield* decide(env, cwd, options)
       if (decided === undefined || "line" in decided)
