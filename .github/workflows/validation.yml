@@ -146,7 +146,8 @@ jobs:
           # Porcelain output lists modified, deleted and untracked build outputs.
           status="$(git status --porcelain --ignored -- \
             .agents/skills/holyagent-workflow \
-            .agents/skills/hillclimb-iteration \
+            .agents/skills/hillclimb \
+            .agents/skills/babysit \
             .agents/skills/instruction-writing \
             .claude-plugin/marketplace.json \
             packages/integrations/claude/dist \

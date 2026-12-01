@@ -31,7 +31,8 @@ hooks {
           argv = List(
             "git", "add", "-A", "--",
             ".agents/skills/holyagent-workflow",
-            ".agents/skills/hillclimb-iteration",
+            ".agents/skills/hillclimb",
+            ".agents/skills/babysit",
             ".agents/skills/instruction-writing",
             ".claude-plugin/marketplace.json",
             "packages/integrations/claude/dist",

@@ -140,12 +140,11 @@ describe.each(FAMILIES)("instruction sources of family %s", (family) => {
   test("give each skill a folder named after it and only the frontmatter keys claude.ai accepts", () => {
     const skills = readdirSync(join(FAMILY, "skills"))
     expect(skills.toSorted()).toEqual([
-      "ci-watch",
       "desktop-design",
       "dev-server",
       "documentation-lookup",
       "evidence-judging",
-      "hillclimb-iteration",
+      "hillclimb",
       "instruction-writing",
       "mobile-design",
       "performance-iteration",

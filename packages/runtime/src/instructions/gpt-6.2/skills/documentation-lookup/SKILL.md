@@ -1,6 +1,6 @@
 ---
 name: documentation-lookup
-description: Use when a task needs library documentation; resolve the relevant library and version, retrieve focused references, and report sources and gaps.
+description: "@catalog"
 ---
 
 # Library documentation lookup

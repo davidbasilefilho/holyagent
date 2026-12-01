@@ -1,0 +1,102 @@
+import { expect, test } from "bun:test"
+
+import { Effect } from "effect"
+
+import { FAMILIES } from "../src/instructions/families.ts"
+import { SKILL_DESCRIPTIONS } from "../src/instructions/skill-catalog.ts"
+import {
+  BABYSIT_SKILL,
+  guidanceRouter,
+  OWNED_GUIDANCE,
+  skillFiles,
+} from "../src/instructions/skills.ts"
+import { CODEX_STARTUP_GUIDANCE, codexSkillFiles } from "../src/setup/codex/assets.ts"
+
+const read = (path: string) => Bun.file(new URL("../../../" + path, import.meta.url)).text()
+const codex = (name: string) =>
+  codexSkillFiles.find(({ path }) => path === `skills/${name}/SKILL.md`)?.content ?? ""
+const retired = /^(ci-watch|hillclimb-iteration|babysit-(ci|pr))\//
+const description = (text: string): unknown =>
+  JSON.parse(/^description: (.+)$/m.exec(text)?.[1] ?? "null")
+
+test("the generated catalog has one babysit and identical descriptions for each shipped skill", async () => {
+  const routed = OWNED_GUIDANCE.map(({ name }) => name).toSorted()
+  expect(Object.keys(SKILL_DESCRIPTIONS).toSorted()).toEqual(
+    [...routed, "holyagent-workflow"].toSorted(),
+  )
+  for (const family of FAMILIES) {
+    const root = await read(`packages/runtime/src/instructions/${family}/root/version-control.md`)
+    expect(root).toContain("After every relevant push or merge")
+    expect(root).toContain("without waiting for another request")
+    expect(root).toContain("Record owner, execution state, blockers and material evidence")
+    expect(guidanceRouter("root", family, "/fixture")).toContain(
+      `/guidance/${family}/${BABYSIT_SKILL.path}`,
+    )
+    const files = (
+      await Effect.runPromise(skillFiles(family, () => "synthetic source label"))
+    ).filter(({ path }) => path.endsWith("/SKILL.md"))
+    const emitted = files.map(({ path }) => path.split("/")[0] ?? "").toSorted()
+    expect(emitted).toEqual(routed)
+    expect(files.some(({ path }) => retired.test(path))).toBe(false)
+    for (const { path, content } of files) {
+      const name = path.split("/")[0]!
+      const host = family === "claude-5.5" ? "claude" : "pi"
+      const shipped = await read(`packages/integrations/${host}/dist/guidance/${family}/${path}`)
+      expect(description(shipped)).toBe(SKILL_DESCRIPTIONS[name])
+      expect(description(content)).toBe(SKILL_DESCRIPTIONS[name])
+      if (name === "babysit")
+        expect(shipped.replace(/^# [^\n]*\n/m, "")).toBe(BABYSIT_SKILL.content)
+    }
+  }
+  const exposed = codexSkillFiles.map(({ path }) => path.slice("skills/".length))
+  expect(exposed.filter((path) => path.startsWith("babysit"))).toEqual([BABYSIT_SKILL.path])
+  expect(exposed.some((path) => retired.test(path))).toBe(false)
+  for (const { path, content } of codexSkillFiles) {
+    expect(await read(`.agents/${path}`)).toBe(content)
+    expect(description(content)).toBe(SKILL_DESCRIPTIONS[path.split("/")[1]!])
+  }
+  const discovery = description(BABYSIT_SKILL.content) as string
+  expect(discovery).toContain("pushing commits that trigger CI")
+  expect(discovery).toContain("opening or updating a pull request")
+  expect(discovery).toContain("Follow CI and reviews")
+  expect(discovery).toContain("expected outputs after an authorized merge")
+  expect(CODEX_STARTUP_GUIDANCE).toContain("After every relevant push or merge")
+  expect(codex("holyagent-workflow")).toContain(
+    "Confirm the expected post-merge outputs before closing delivery",
+  )
+})
+
+test("synthetic PR with four releases stays open after merge and green CI until every authorized release is verified", () => {
+  const scenario = {
+    head: "head-a",
+    merge: "squash-b",
+    publishes: ["server", "desktop", "web", "assets"],
+  }
+  expect(scenario.head).not.toBe(scenario.merge)
+  expect(scenario.publishes).toHaveLength(4)
+  const babysit = codex("babysit")
+  expect(babysit).toContain("unresolved threads and mergeability")
+  expect(babysit).toContain("Revalidate affected checks and reviews when the head or base changes")
+  expect(babysit).toContain("Merge only within existing authorization")
+  expect(babysit).toContain("Use that exact merge or squash SHA for post-merge CI")
+  expect(babysit).toContain("A confirmed merge is a transition, not completion")
+  expect(babysit).toContain("Do not use the old PR head for post-merge verification")
+  expect(babysit).toContain("A green build is not publication")
+  expect(babysit).toContain(
+    "Keep tracking until every expected item is verified or has a named blocker",
+  )
+})
+
+test("standalone push and unauthorized merge finish in scope without publication assumptions", () => {
+  const babysit = codex("babysit")
+  expect(babysit).toContain("Record repository, ref, exact SHA")
+  expect(babysit).toContain(
+    "For a standalone push, follow its commit without assuming a PR or publication",
+  )
+  expect(babysit).toContain("Do not create a PR or wait for a merge just to finish monitoring")
+  expect(babysit).toContain(
+    "If merge is not authorized, finish the in-scope head checks and reviews, then leave the PR open",
+  )
+  expect(babysit).toContain("use only authorized durable monitoring actually available")
+  expect(babysit).toContain("say monitoring did not continue")
+})
