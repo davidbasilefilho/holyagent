@@ -5,7 +5,7 @@
   "roleTask": "Worker.implementation",
   "slug": "format-public-command-output-without",
   "objective": "Format public command output without changing agent or script protocols",
-  "state": "Ready",
+  "state": "Cancelled",
   "scope": [],
   "constraints": [],
   "criteria": [
@@ -22,5 +22,6 @@
   ],
   "dependencies": [],
   "independentFrom": [],
+  "result": "stopped: Administrative retirement during state reconciliation. Direct work is recorded in the live Intent and in #201 / Validation 46684895115. Integration remains pending. No specialist was launched or accepted from this record.\n",
   "createdAt": "2026-12-01T15:46:29.118Z"
 }
