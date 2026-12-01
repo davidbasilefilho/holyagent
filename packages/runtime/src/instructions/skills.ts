@@ -214,6 +214,8 @@ export const skillFiles = (
   Effect.gen(function* () {
     const folder = folderOf(family, root)
     const directory = instructionsDirectory(family)
+    // A separately supplied source tree stays independent of the installation's owned catalog.
+    const ownedCatalog = root === INSTRUCTIONS_ROOT
     const read = (path: string) =>
       Effect.tryPromise({
         try: () => Bun.file(join(folder, path)).text(),
@@ -237,15 +239,17 @@ export const skillFiles = (
           core,
           source,
         )
+        const prose = stripCitations(body)
         return {
           path,
           content: noteInFrontmatter(
-            withCatalogDescription(path.split("/")[0] ?? "", stripCitations(body)),
+            ownedCatalog ? withCatalogDescription(path.split("/")[0] ?? "", prose) : prose,
             note(source),
           ),
         }
       }),
     )
+    if (!ownedCatalog) return familyFiles
     return [
       ...familyFiles,
       {
