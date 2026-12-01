@@ -235,7 +235,7 @@ const EXISTING_COVERAGE = {
       phrase: "set the mode with `holyagent-cli state mode <mode>`",
     },
     "R-CI": {
-      carriedBy: "packages/runtime/src/instructions/delivery/babysit.md",
+      carriedBy: "packages/runtime/src/instructions/babysit.md",
       phrase: "Record repository, ref, exact SHA",
     },
     "R-NOASK": {
@@ -819,7 +819,7 @@ const EXISTING_COVERAGE = {
       phrase: "set the mode with `holyagent-cli state mode <mode>`",
     },
     "R-CI": {
-      carriedBy: "packages/runtime/src/instructions/delivery/babysit.md",
+      carriedBy: "packages/runtime/src/instructions/babysit.md",
       phrase: "Record repository, ref, exact SHA",
     },
     "R-GUIDE": {
@@ -1237,7 +1237,7 @@ const EXISTING_COVERAGE = {
       phrase: "set the mode with `holyagent-cli state mode <mode>`",
     },
     "R-CI": {
-      carriedBy: "packages/runtime/src/instructions/delivery/babysit.md",
+      carriedBy: "packages/runtime/src/instructions/babysit.md",
       phrase: "Record repository, ref, exact SHA",
     },
     "R-GUIDE": {
@@ -1289,7 +1289,7 @@ const DELIVERY_COVERAGE = {
     phrase: "describe both the concrete situation that calls for it and what it does there",
   },
   "R-PR-DELIVERY": {
-    carriedBy: "packages/runtime/src/instructions/delivery/babysit.md",
+    carriedBy: "packages/runtime/src/instructions/babysit.md",
     phrase: "Use that exact merge or squash SHA for post-merge CI",
   },
   "R-DELIVERY-STATE": {

@@ -2,7 +2,7 @@ import { join } from "node:path"
 
 import { Effect } from "effect"
 
-import babysit from "./delivery/babysit.md" with { type: "text" }
+import babysit from "./babysit.md" with { type: "text" }
 import { type Family, folderOf, INSTRUCTIONS_ROOT } from "./families.ts"
 import { InstructionsError, listTree } from "./requirements.ts"
 import { withCatalogDescription } from "./skill-catalog.ts"
@@ -250,10 +250,7 @@ export const skillFiles = (
       ...familyFiles,
       {
         path: BABYSIT_SKILL.path,
-        content: noteInFrontmatter(
-          BABYSIT_SKILL.content,
-          note(`${INSTRUCTIONS_PATH}/delivery/babysit.md`),
-        ),
+        content: noteInFrontmatter(BABYSIT_SKILL.content, note(`${INSTRUCTIONS_PATH}/babysit.md`)),
       },
     ].toSorted((a, b) => a.path.localeCompare(b.path))
   })
