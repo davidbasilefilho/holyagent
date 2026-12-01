@@ -36,6 +36,9 @@ beforeEach(async () => {
     SystemRoot: process.env["SystemRoot"],
     WINDIR: process.env["WINDIR"],
     PATHEXT: process.platform === "win32" ? ".COM;.EXE;.BAT;.CMD" : undefined,
+    // An interactive terminal can run local profile setup without a local browser/desktop
+    // handoff. Keep these tests independent of registry and PowerShell probes on the runner.
+    SSH_CONNECTION: "127.0.0.1 60000 127.0.0.1 22",
     TERM: "xterm",
   }
   await mkdir(env.HOME!, { recursive: true })
@@ -152,6 +155,7 @@ test.each(["native", "environment", "explicit"] as const)(
     const canonical = join(await realpath(fixture.directory), relative(fixture.directory, selected))
     const output = await tui(args, async (input) => {
       expect(input.offer.harnesses?.codexHome).toBe(selected)
+      expect(input.offer.harnesses?.codexDesktop).toBeUndefined()
       const choices = { ...input.initial, harnesses: { pi: false, claude: false, codex: true } }
       const review = await input.review(choices)
       const planned = review.harnesses?.[0]?.lines.join("\n") ?? ""

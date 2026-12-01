@@ -459,7 +459,12 @@ export const runInteractive = Effect.fn("runInteractive")(function* (options: In
     cwd: options.cwd,
     ...(options.codexBrowserOpen === undefined ? {} : { open: options.codexBrowserOpen }),
   }
-  const detectDesktop = combined?.codexHome !== undefined && options.form.form === "normal"
+  // The optional extension handoff cannot use a desktop from SSH or another nonlocal session.
+  // Avoid probing that host's browser registry before presenting a terminal-only Codex plan.
+  const detectDesktop =
+    combined?.codexHome !== undefined &&
+    options.form.form === "normal" &&
+    localGraphicalHostUnavailable(options.env) === undefined
   const detected =
     browse === undefined && !detectDesktop ? [] : yield* discoverBrowsers(options.env)
   const explicit = options.browse?.executable

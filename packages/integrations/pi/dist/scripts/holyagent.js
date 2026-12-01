@@ -36818,7 +36818,7 @@ var init_session = __esm(() => {
       cwd: options.cwd,
       ...options.codexBrowserOpen === undefined ? {} : { open: options.codexBrowserOpen }
     };
-    const detectDesktop = combined?.codexHome !== undefined && options.form.form === "normal";
+    const detectDesktop = combined?.codexHome !== undefined && options.form.form === "normal" && localGraphicalHostUnavailable(options.env) === undefined;
     const detected = browse === undefined && !detectDesktop ? [] : yield* discoverBrowsers(options.env);
     const explicit = options.browse?.executable;
     const manual = browse === undefined || explicit === undefined ? undefined : yield* checkBrowserExecutable(options.env, explicit);
