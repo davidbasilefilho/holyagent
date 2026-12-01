@@ -1,11 +1,13 @@
 ---
 name: holyagent-workflow
-description: Use as root when a comparison, conditional change, correction, independent work or material review needs a bounded plan and observable evidence.
+description: "@catalog"
 ---
 
 # HolyAgent workflow
 
 The root owns coordination and acceptance. A specialist stays on its Assignment and reports to the root. Handle a bounded request directly with a clear result and a check for that result. <!-- K1, K3, K9 -->
+
+Use `babysit` after a relevant push, when opening or updating a pull request, and after a merge. Confirm the expected post-merge outputs before closing delivery.
 
 <!-- evidence-and-steering -->
 

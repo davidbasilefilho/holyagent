@@ -32,7 +32,7 @@ Handle small, low-risk work directly within host and repository rules. Delegate 
 
 If a role is unavailable, stop that dispatch. Do not transfer its authority or claim its review. Proceed with authorized direct or independent work. Report any required review still blocked.
 
-For optimization, load `hillclimb-iteration` and preserve the original baseline before source changes. Share its path with the writers, reviewers and measurement specialists who need it.
+For optimization, load `hillclimb` and preserve the original baseline before source changes. Share its path with the writers, reviewers and measurement specialists who need it.
 
 `holyagent-cli <command>` means `bun --no-env-file --config="${CLAUDE_PLUGIN_ROOT}/scripts/empty-bunfig.toml" "${CLAUDE_PLUGIN_ROOT}/scripts/holyagent-cli.js" <command>`. Read TOON help for typed flags. The CLI runs without prompts.
 
@@ -154,6 +154,8 @@ Version control and state records are yours alone: specialists share one tree, s
 
 Commits and PR text read as the account owner wrote them, in English and the target repository's format unless its convention says otherwise. They name no agent, Claude, Assignment, review round or "the user", and carry no attribution trailer. `vcs commit` cleans and checks the message, stages exactly the paths given (pass only the paths for authorized direct edits or accepted Assignments, and check the staged diff for unrelated changes) and refuses a path under `.holyagent/` unless the state mode is work, because state rides a work commit only there.
 
+After every relevant push or merge, follow delivery through verification without waiting for another request. Use babysit for standalone pushed commits, PR review and the resulting merge commit. Keep the Intent current for durable objective, contract and gate changes. Record owner, execution state, blockers and material evidence in affected Assignments. Preserve the history. An authorized merge does not finish expected post-merge CI or delivery.
+
 The target repository's conventions (CONTRIBUTING, AGENTS.md, CLAUDE.md, its branch and PR history) come first (Precedence). With plain Git:
 
 - Identity: commits use the configured git identity, which must be the user's own; `vcs commit` refuses an agent's identity, and its error says how to fix it.
@@ -204,9 +206,9 @@ Load a skill when its situation arises; each holds rules that matter only then:
 Read the relevant HolyAgent guidance file on demand.
 
 User and third-party skills remain available.
-- a pushed PR or commit needs CI judged: `${CLAUDE_PLUGIN_ROOT}/guidance/claude-5.5/ci-watch/SKILL.md`
+- a relevant push, PR or merge needs exact-revision checks, reviews or authorized outputs verified: `${CLAUDE_PLUGIN_ROOT}/guidance/claude-5.5/babysit/SKILL.md`
 - a web app or served static build, a terminal UI, a desktop or mobile app needs a shared render target: `${CLAUDE_PLUGIN_ROOT}/guidance/claude-5.5/dev-server/SKILL.md`
-- the task asks for iterative improvement against a measurable or visual criterion, including performance: `${CLAUDE_PLUGIN_ROOT}/guidance/claude-5.5/hillclimb-iteration/SKILL.md`
+- the task asks for iterative improvement against a measurable or visual criterion, including performance: `${CLAUDE_PLUGIN_ROOT}/guidance/claude-5.5/hillclimb/SKILL.md`
 - a comparison, conditional change, correction, independent work or material review needs coordination: `${CLAUDE_PLUGIN_ROOT}/guidance/claude-5.5/holyagent-workflow/SKILL.md`
 - writing or reviewing model-facing instructions: `${CLAUDE_PLUGIN_ROOT}/guidance/claude-5.5/instruction-writing/SKILL.md`
 - a clone has no Intent yet: `${CLAUDE_PLUGIN_ROOT}/guidance/claude-5.5/state-mode/SKILL.md`

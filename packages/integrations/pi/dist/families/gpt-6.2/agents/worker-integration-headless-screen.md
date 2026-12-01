@@ -168,7 +168,7 @@ Every other finding is optional, as is anything already on the base.
 
 User and third-party skills remain available.
 Read the relevant guidance when its situation applies.
-- the task asks for iterative improvement against a measurable or visual criterion, including performance: `${HOLYAGENT_PI_ROOT}/guidance/gpt-6.2/hillclimb-iteration/SKILL.md`
+- the task asks for iterative improvement against a measurable or visual criterion, including performance: `${HOLYAGENT_PI_ROOT}/guidance/gpt-6.2/hillclimb/SKILL.md`
 
 ## Headless screen
 

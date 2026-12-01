@@ -1,11 +1,13 @@
 ---
 name: holyagent-workflow
-description: Guides the root through comparisons, conditional changes, corrections, independent work and material reviews. Keeps user scope and evidence tied to each decision.
+description: "@catalog"
 ---
 
 # HolyAgent workflow
 
 Use this workflow as the root. As a specialist, continue only your assigned work and report its evidence. Handle a bounded task directly. Define the expected result and run the check that exercises it. <!-- G1, G25, G40, G60 -->
+
+Use `babysit` after a relevant push, when opening or updating a pull request, and after a merge. Confirm the expected post-merge outputs before closing delivery.
 
 <!-- evidence-and-steering -->
 

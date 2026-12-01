@@ -112,4 +112,4 @@ Failed fetches retry up to three times: tests/fetch.test.ts "retries three times
 
 User and third-party skills remain available.
 Read the relevant guidance when its situation applies.
-- the task asks for iterative improvement against a measurable or visual criterion, including performance: `${HOLYAGENT_PI_ROOT}/guidance/gpt-6/hillclimb-iteration/SKILL.md`
+- the task asks for iterative improvement against a measurable or visual criterion, including performance: `${HOLYAGENT_PI_ROOT}/guidance/gpt-6/hillclimb/SKILL.md`

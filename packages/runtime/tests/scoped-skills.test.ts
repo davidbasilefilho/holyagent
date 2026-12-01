@@ -36,7 +36,7 @@ describe("owned guidance routing", () => {
     )
     for (const role of ["root", "Worker.operations", "Worker.validation", "Worker.visual"])
       expect(guidanceRouter(role, family, "/package")).toContain(
-        `/guidance/${family}/hillclimb-iteration/SKILL.md`,
+        `/guidance/${family}/hillclimb/SKILL.md`,
       )
     for (const { roleTask } of ROUTES)
       expect(guidanceRouter(roleTask, family, "/package")).not.toContain(
@@ -50,7 +50,7 @@ describe("owned guidance routing", () => {
       validateOwnedGuidance([...files, { path: "performance/SKILL.md", content: "" }]),
     ).toThrow("no routing map entry")
     expect(() =>
-      validateOwnedGuidance(files.filter((file) => file.path !== "ci-watch/SKILL.md")),
+      validateOwnedGuidance(files.filter((file) => file.path !== "babysit/SKILL.md")),
     ).toThrow("is missing")
   })
 })

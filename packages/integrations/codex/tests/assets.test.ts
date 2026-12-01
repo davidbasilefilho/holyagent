@@ -199,7 +199,7 @@ test.skipIf(codex === undefined)(
         JSON.parse(await run("debug", "prompt-input", "Check the scope")),
       )
       expect(prompt).toContain("holyagent:holyagent-workflow")
-      expect(prompt).toContain("holyagent:hillclimb-iteration")
+      expect(prompt).toContain("holyagent:hillclimb")
       expect(prompt).toContain("holyagent:instruction-writing")
       expect(prompt).not.toContain("Use `AGENTS.md` as the canonical file")
       const features = await run("features", "list")

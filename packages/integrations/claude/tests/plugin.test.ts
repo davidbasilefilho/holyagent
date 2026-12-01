@@ -588,11 +588,13 @@ describe("agents", () => {
       "the PRs still waiting for authorization or a readiness condition, with the exact remaining reason",
     ])
       expect({ part, found: content.includes(part) }).toEqual({ part, found: true })
-    const ciWatch = generated.find((file) =>
-      file.path.endsWith("guidance/claude-5.5/ci-watch/SKILL.md"),
+    const babysit = generated.find((file) =>
+      file.path.endsWith("guidance/claude-5.5/babysit/SKILL.md"),
     )?.content
-    expect(ciWatch).toContain("Required reviews, checks and other blockers must hold")
-    expect(ciWatch).not.toContain("merging still needs the user's approval")
+    expect(babysit).toContain(
+      "once the current head and all applicable reviews and gates are ready",
+    )
+    expect(babysit).not.toContain("merging still needs the user's approval")
     const requirements = REQUIREMENTS
     for (const id of ["R-NOASK", "R-MERGEWAIT"])
       expect({ id, found: requirements.includes(`- ${id}:`) }).toEqual({ id, found: true })
@@ -1157,13 +1159,15 @@ describe("agents", () => {
       }).toEqual({ agent: route.agent, points: false })
   })
 
-  test("the dev-server skill is generated, opens with the situation, and covers the target record, every platform, blocked targets and owner-only stop", () => {
+  test("the dev-server skill explains its render-target trigger and covers platforms, blockers and owner-only stop", () => {
     const skill = generated.find((file) =>
       file.path.endsWith("guidance/claude-5.5/dev-server/SKILL.md"),
     )?.content
     expect(skill).toBeDefined()
     expect(field(skill ?? "", "name")).toBe("dev-server")
-    expect(field(skill ?? "", "description")).toStartWith("Use when ")
+    expect(field(skill ?? "", "description")).toContain(
+      "capturable render target when visual work needs",
+    )
     for (const part of [
       "Worker.operations",
       "## Detect",
@@ -1300,11 +1304,14 @@ describe("agents", () => {
         "When only specialist work remains",
         "Keep the reviewer independent of the implementation",
       ],
-      "ci-watch": [
-        "Run `gh pr checks <n> --watch` once with Monitor",
-        "Wait for a completion signal or use a supported bounded wait",
-        "a skipped check does not prove behavior",
-        "Verify review-bot claims before changing code",
+      babysit: [
+        "Record repository, ref, exact SHA",
+        "Use a supported watcher or a completion notification with bounded waits",
+        "a skipped check proves nothing",
+        "A green build is not publication",
+        "required approvals and reviews, external findings, unresolved threads and mergeability",
+        "Revalidate affected checks and reviews when the head or base changes",
+        "Use that exact merge or squash SHA for post-merge CI",
       ],
       "instruction-writing": [
         "US English",

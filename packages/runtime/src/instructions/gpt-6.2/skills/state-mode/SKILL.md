@@ -1,6 +1,6 @@
 ---
 name: state-mode
-description: "Use before a clone's first Intent to choose where state lives, and on resume or before state changes for durable handoff."
+description: "@catalog"
 ---
 
 # State mode

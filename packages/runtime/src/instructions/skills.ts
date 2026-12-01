@@ -2,8 +2,10 @@ import { join } from "node:path"
 
 import { Effect } from "effect"
 
+import babysit from "./babysit.md" with { type: "text" }
 import { type Family, folderOf, INSTRUCTIONS_ROOT } from "./families.ts"
 import { InstructionsError, listTree } from "./requirements.ts"
+import { withCatalogDescription } from "./skill-catalog.ts"
 
 /** The instruction sources of every family, relative to the repository root. */
 export const INSTRUCTIONS_PATH = "packages/runtime/src/instructions"
@@ -195,6 +197,12 @@ export interface SkillFile {
   readonly content: string
 }
 
+/** Shared delivery skill for every family guide and the native Codex marketplace. */
+export const BABYSIT_SKILL: SkillFile = {
+  path: "babysit/SKILL.md",
+  content: withCatalogDescription("babysit", babysit),
+}
+
 /**
  * The files below a family's `skills/` folder, in path order, ready to write below a harness's
  * private guidance folder. Each `SKILL.md` gets the materiality definition and, for a design skill,
@@ -214,6 +222,8 @@ export const skillFiles = (
   Effect.gen(function* () {
     const folder = folderOf(family, root)
     const directory = instructionsDirectory(family)
+    // A separately supplied source tree stays independent of the installation's owned catalog.
+    const ownedCatalog = root === INSTRUCTIONS_ROOT
     const read = (path: string) =>
       Effect.tryPromise({
         try: () => Bun.file(join(folder, path)).text(),
@@ -253,7 +263,7 @@ export const skillFiles = (
       return `${composed.replace(CODEX_WAIT_NOTE, " $1").trimEnd()}\n\n${arbitration.trim()}\n\n${visualSections.map((part) => part.trim()).join("\n\n")}\n`
     })
     const { files } = yield* listTree(join(folder, SKILLS_PATH), { plain: true })
-    return yield* Effect.forEach(files, (path) =>
+    const familyFiles = yield* Effect.forEach(files, (path) =>
       Effect.gen(function* () {
         const source = `${directory}/${SKILLS_PATH}/${path}`
         const text = yield* read(`${SKILLS_PATH}/${path}`)
@@ -265,9 +275,24 @@ export const skillFiles = (
           core,
           source,
         )
-        return { path, content: noteInFrontmatter(stripCitations(body), note(source)) }
+        const prose = stripCitations(body)
+        return {
+          path,
+          content: noteInFrontmatter(
+            ownedCatalog ? withCatalogDescription(path.split("/")[0] ?? "", prose) : prose,
+            note(source),
+          ),
+        }
       }),
     )
+    if (!ownedCatalog) return familyFiles
+    return [
+      ...familyFiles,
+      {
+        path: BABYSIT_SKILL.path,
+        content: noteInFrontmatter(BABYSIT_SKILL.content, note(`${INSTRUCTIONS_PATH}/babysit.md`)),
+      },
+    ].toSorted((a, b) => a.path.localeCompare(b.path))
   })
 
 /** Situations and roles for each owned guidance body. Root is the main thread. */
@@ -276,14 +301,18 @@ export const OWNED_GUIDANCE: ReadonlyArray<{
   readonly when: string
   readonly roles: ReadonlyArray<string>
 }> = [
-  { name: "ci-watch", when: "a pushed PR or commit needs CI judged", roles: ["root"] },
+  {
+    name: "babysit",
+    when: "a relevant push, PR or merge needs exact-revision checks, reviews or authorized outputs verified",
+    roles: ["root"],
+  },
   {
     name: "dev-server",
     when: "a web app or served static build, a terminal UI, a desktop or mobile app needs a shared render target",
     roles: ["root", "Worker.operations"],
   },
   {
-    name: "hillclimb-iteration",
+    name: "hillclimb",
     when: "the task asks for iterative improvement against a measurable or visual criterion, including performance",
     roles: [
       "root",

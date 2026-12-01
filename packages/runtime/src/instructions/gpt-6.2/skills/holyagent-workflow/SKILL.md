@@ -1,6 +1,6 @@
 ---
 name: holyagent-workflow
-description: Use as root when a request needs comparison, conditional action, correction, independent work, shared ownership or material review.
+description: "@catalog"
 ---
 
 # HolyAgent workflow
@@ -16,5 +16,7 @@ When new input changes a task, update only the affected scope. Steer through the
 When direction, scope, status or evidence changes, update the affected persisted Intent and Assignments through the available state controls, if records are in use. Record the transition and evidence without rewriting history or closing work whose gate is still open. If those controls are unavailable, say what remains unrecorded.
 
 Use the repository's gates. Verify each material claim at its real entry point when it matters. For a performance claim compare the accepted baseline and candidate under comparable conditions. Review trust-boundary changes independently and leave enforcement with the native host. A change with a regression, a missing required check or an unresolved review is not merge-ready. Recheck the exact head, approvals, checks and applicable protections before any authorized merge. Report verified results and what remains blocked. <!-- C1/A1 1, 4 and 5: check against the project and report clearly -->
+
+Use `babysit` after a relevant push, when opening or updating a pull request, and after a merge. Confirm the expected post-merge outputs before closing delivery.
 
 <!-- evidence-and-steering -->

@@ -139,7 +139,11 @@ describe.each(FAMILIES)("instruction sources of family %s", (family) => {
 
   test("give each skill a folder named after it and only the frontmatter keys claude.ai accepts", () => {
     const skills = readdirSync(join(FAMILY, "skills"))
-    expect(skills.toSorted()).toEqual(OWNED_GUIDANCE.map(({ name }) => name).toSorted())
+    expect(skills.toSorted()).toEqual(
+      OWNED_GUIDANCE.filter(({ name }) => name !== "babysit")
+        .map(({ name }) => name)
+        .toSorted(),
+    )
     for (const skill of skills) {
       const text = read(join(FAMILY, "skills", skill, "SKILL.md"))
       const keys = frontmatterKeys(text)
@@ -165,7 +169,7 @@ describe.each(FAMILIES)("instruction sources of family %s", (family) => {
 
   test("assembles iteration guidance for the shared harness skill pipeline", async () => {
     const skills = await Effect.runPromise(skillFiles(family, () => "test source"))
-    expect(read(join(FAMILY, "root/delegating.md"))).toContain("load `hillclimb-iteration`")
+    expect(read(join(FAMILY, "root/delegating.md"))).toContain("load `hillclimb`")
     expect(read(join(FAMILY, "root/delegating.md"))).toContain(
       "preserve the original baseline before source changes",
     )
@@ -175,7 +179,7 @@ describe.each(FAMILIES)("instruction sources of family %s", (family) => {
       "complete and accept baseline collection before dispatching any task source-writing Assignment",
     )
     expect(routing).toContain("may dispatch the baseline collector first")
-    const hillclimb = skills.find((skill) => skill.path === "hillclimb-iteration/SKILL.md")?.content
+    const hillclimb = skills.find((skill) => skill.path === "hillclimb/SKILL.md")?.content
     for (const check of [
       "measure the representative workload before source changes",
       "Compare the final revision with the original baseline under the same conditions",

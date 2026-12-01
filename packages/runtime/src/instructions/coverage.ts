@@ -50,27 +50,27 @@ const EXISTING_COVERAGE = {
         "complete and accept baseline collection before dispatching any task source-writing Assignment",
     },
     "R-HILLCLIMB-BASELINE": {
-      section: "skills/hillclimb-iteration/SKILL.md",
+      section: "skills/hillclimb/SKILL.md",
       phrase: "smallest reproducible baseline",
     },
     "R-HILLCLIMB-TRIAL": {
-      section: "skills/hillclimb-iteration/SKILL.md",
+      section: "skills/hillclimb/SKILL.md",
       phrase: "smallest reversible change",
     },
     "R-HILLCLIMB-STOP": {
-      section: "skills/hillclimb-iteration/SKILL.md",
+      section: "skills/hillclimb/SKILL.md",
       phrase: "no meaningful gain",
     },
     "R-HILLCLIMB-VISUAL": {
-      section: "skills/hillclimb-iteration/SKILL.md",
+      section: "skills/hillclimb/SKILL.md",
       phrase: "A pixel difference alone does not establish improvement",
     },
     "R-HILLCLIMB-SCENARIOS": {
-      section: "skills/hillclimb-iteration/SKILL.md",
+      section: "skills/hillclimb/SKILL.md",
       phrase: "separate installation from use",
     },
     "R-HILLCLIMB-EVIDENCE": {
-      section: "skills/hillclimb-iteration/SKILL.md",
+      section: "skills/hillclimb/SKILL.md",
       phrase: "Check that the treatment ran",
     },
     "R-GPT-PROSE": {
@@ -205,8 +205,8 @@ const EXISTING_COVERAGE = {
       phrase: "set the mode with `holyagent-cli state mode <mode>`",
     },
     "R-CI": {
-      section: "skills/ci-watch/SKILL.md",
-      phrase: "Run `gh pr checks <n> --watch` once",
+      carriedBy: "packages/runtime/src/instructions/babysit.md",
+      phrase: "Use a supported watcher or a completion notification with bounded waits",
     },
     "R-NOASK": {
       section: "root/asking.md",
@@ -418,27 +418,27 @@ const EXISTING_COVERAGE = {
         "complete and accept baseline collection before dispatching any task source-writing Assignment",
     },
     "R-HILLCLIMB-BASELINE": {
-      section: "skills/hillclimb-iteration/SKILL.md",
+      section: "skills/hillclimb/SKILL.md",
       phrase: "smallest reproducible baseline",
     },
     "R-HILLCLIMB-TRIAL": {
-      section: "skills/hillclimb-iteration/SKILL.md",
+      section: "skills/hillclimb/SKILL.md",
       phrase: "smallest reversible change",
     },
     "R-HILLCLIMB-STOP": {
-      section: "skills/hillclimb-iteration/SKILL.md",
+      section: "skills/hillclimb/SKILL.md",
       phrase: "no meaningful gain",
     },
     "R-HILLCLIMB-VISUAL": {
-      section: "skills/hillclimb-iteration/SKILL.md",
+      section: "skills/hillclimb/SKILL.md",
       phrase: "A pixel difference alone does not establish improvement",
     },
     "R-HILLCLIMB-SCENARIOS": {
-      section: "skills/hillclimb-iteration/SKILL.md",
+      section: "skills/hillclimb/SKILL.md",
       phrase: "separate installation from use",
     },
     "R-HILLCLIMB-EVIDENCE": {
-      section: "skills/hillclimb-iteration/SKILL.md",
+      section: "skills/hillclimb/SKILL.md",
       phrase: "Check that the treatment ran",
     },
     "R-GPT-PROSE": {
@@ -759,8 +759,8 @@ const EXISTING_COVERAGE = {
       phrase: "set the mode with `holyagent-cli state mode <mode>`",
     },
     "R-CI": {
-      section: "skills/ci-watch/SKILL.md",
-      phrase: "Run `gh pr checks <n> --watch` once",
+      carriedBy: "packages/runtime/src/instructions/babysit.md",
+      phrase: "Use a supported watcher or a completion notification with bounded waits",
     },
     "R-GUIDE": {
       section: "skills/instruction-writing/SKILL.md",
@@ -806,27 +806,27 @@ const EXISTING_COVERAGE = {
         "complete and accept baseline collection before dispatching any task source-writing Assignment",
     },
     "R-HILLCLIMB-BASELINE": {
-      section: "skills/hillclimb-iteration/SKILL.md",
+      section: "skills/hillclimb/SKILL.md",
       phrase: "smallest reproducible baseline",
     },
     "R-HILLCLIMB-TRIAL": {
-      section: "skills/hillclimb-iteration/SKILL.md",
+      section: "skills/hillclimb/SKILL.md",
       phrase: "smallest reversible change",
     },
     "R-HILLCLIMB-STOP": {
-      section: "skills/hillclimb-iteration/SKILL.md",
+      section: "skills/hillclimb/SKILL.md",
       phrase: "no meaningful gain",
     },
     "R-HILLCLIMB-VISUAL": {
-      section: "skills/hillclimb-iteration/SKILL.md",
+      section: "skills/hillclimb/SKILL.md",
       phrase: "A pixel difference alone does not establish improvement",
     },
     "R-HILLCLIMB-SCENARIOS": {
-      section: "skills/hillclimb-iteration/SKILL.md",
+      section: "skills/hillclimb/SKILL.md",
       phrase: "separate installation from use",
     },
     "R-HILLCLIMB-EVIDENCE": {
-      section: "skills/hillclimb-iteration/SKILL.md",
+      section: "skills/hillclimb/SKILL.md",
       phrase: "Check that the treatment ran",
     },
     "R-GPT-PROSE": {
@@ -1147,8 +1147,8 @@ const EXISTING_COVERAGE = {
       phrase: "set the mode with `holyagent-cli state mode <mode>`",
     },
     "R-CI": {
-      section: "skills/ci-watch/SKILL.md",
-      phrase: "Run `gh pr checks <n> --watch` once",
+      carriedBy: "packages/runtime/src/instructions/babysit.md",
+      phrase: "Use a supported watcher or a completion notification with bounded waits",
     },
     "R-GUIDE": {
       section: "skills/instruction-writing/SKILL.md",
@@ -1194,15 +1194,18 @@ const EVIDENCE_AND_STEERING = {
 } as const satisfies Record<string, Coverage>
 
 const WORKFLOW = "skills/holyagent-workflow/SKILL.md"
-const HILLCLIMB = "skills/hillclimb-iteration/SKILL.md"
+const HILLCLIMB = "skills/hillclimb/SKILL.md"
 
 const CONSOLIDATED = {
-  "R-OWNED-WORKFLOW-ROUTE": { section: WORKFLOW, phrase: "material review" },
+  "R-OWNED-WORKFLOW-ROUTE": {
+    carriedBy: "packages/runtime/src/instructions/skill-catalog.ts",
+    phrase: "comparison, steering, multiple owners, or material risk",
+  },
   "R-OWNED-WORKFLOW-HOST": { section: WORKFLOW, phrase: "separate from approvals" },
   "R-OWNED-WORKFLOW-RECORD": { section: WORKFLOW, phrase: "direction, scope" },
   "R-PERFORMANCE-ROUTE": {
     section: "root/delegating.md",
-    phrase: "load `hillclimb-iteration` and preserve the original baseline before source changes",
+    phrase: "load `hillclimb` and preserve the original baseline before source changes",
   },
   "R-PERFORMANCE": { section: HILLCLIMB, phrase: "Include cold and warm runs when relevant" },
   "R-PERFORMANCE-ORDER": {
@@ -1222,10 +1225,45 @@ const CONSOLIDATED = {
   },
 } as const satisfies Record<string, Coverage>
 
+const DELIVERY_COVERAGE = {
+  "R-SKILL-DESCRIPTION": {
+    section: "skills/instruction-writing/SKILL.md",
+    phrase: "describe both the concrete situation that calls for it and what it does there",
+  },
+  "R-PR-DELIVERY": {
+    carriedBy: "packages/runtime/src/instructions/babysit.md",
+    phrase: "Use that exact merge or squash SHA for post-merge CI",
+  },
+  "R-DELIVERY-STATE": {
+    section: "root/version-control.md",
+    phrase: "Record owner, execution state, blockers and material evidence in affected Assignments",
+  },
+} as const satisfies Record<string, Coverage>
+
 /** Requirement anchors for each family; GPT-6.2 reuses unchanged anchors from GPT-6. */
 export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<string, Coverage>>>> = {
-  "claude-5.5": { ...EXISTING_COVERAGE["claude-5.5"], ...EVIDENCE_AND_STEERING, ...CONSOLIDATED },
-  "gpt-6": { ...EXISTING_COVERAGE["gpt-6"], ...EVIDENCE_AND_STEERING, ...CONSOLIDATED },
-  "gpt-6.2": { ...EXISTING_COVERAGE["gpt-6"], ...EVIDENCE_AND_STEERING, ...CONSOLIDATED },
-  "kimi-k3.1": { ...EXISTING_COVERAGE["kimi-k3.1"], ...EVIDENCE_AND_STEERING, ...CONSOLIDATED },
+  "claude-5.5": {
+    ...EXISTING_COVERAGE["claude-5.5"],
+    ...EVIDENCE_AND_STEERING,
+    ...CONSOLIDATED,
+    ...DELIVERY_COVERAGE,
+  },
+  "gpt-6": {
+    ...EXISTING_COVERAGE["gpt-6"],
+    ...EVIDENCE_AND_STEERING,
+    ...CONSOLIDATED,
+    ...DELIVERY_COVERAGE,
+  },
+  "gpt-6.2": {
+    ...EXISTING_COVERAGE["gpt-6"],
+    ...EVIDENCE_AND_STEERING,
+    ...CONSOLIDATED,
+    ...DELIVERY_COVERAGE,
+  },
+  "kimi-k3.1": {
+    ...EXISTING_COVERAGE["kimi-k3.1"],
+    ...EVIDENCE_AND_STEERING,
+    ...CONSOLIDATED,
+    ...DELIVERY_COVERAGE,
+  },
 }

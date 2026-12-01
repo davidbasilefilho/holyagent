@@ -186,7 +186,11 @@ test("the packed npm package installs distinct human and structured agent CLIs",
     expect(archiveBytes.readUInt32LE(0)).toBe(0x04034b50)
     expect(archiveBytes.includes(`"version": "${version}"`)).toBe(true)
     expect(archiveBytes.includes("skills/holyagent-workflow/SKILL.md")).toBe(true)
-    expect(archiveBytes.includes("skills/hillclimb-iteration/SKILL.md")).toBe(true)
+    expect(archiveBytes.includes("skills/hillclimb/SKILL.md")).toBe(true)
+    expect(archiveBytes.includes("skills/babysit/SKILL.md")).toBe(true)
+    expect(archiveBytes.toString()).not.toMatch(
+      /skills\/(babysit-(ci|pr)|ci-watch|hillclimb-iteration)\//,
+    )
     expect(archiveBytes.includes("skills/instruction-writing/SKILL.md")).toBe(true)
     expect(
       archiveBytes.includes("A request to verify a comparison does not authorize a change."),

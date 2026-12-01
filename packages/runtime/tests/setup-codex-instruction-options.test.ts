@@ -118,11 +118,7 @@ test.skipIf(native === undefined)(
       )
       expect(result.ok).toBe(true)
       expect(nativeDiscovery(await prompt(home))).toMatchObject({
-        skills: expect.arrayContaining([
-          "holyagent-workflow",
-          "instruction-writing",
-          "hillclimb-iteration",
-        ]),
+        skills: expect.arrayContaining(["holyagent-workflow", "instruction-writing", "hillclimb"]),
         hasNamedRole: true,
       })
       expect(await readdir(project)).toEqual([])

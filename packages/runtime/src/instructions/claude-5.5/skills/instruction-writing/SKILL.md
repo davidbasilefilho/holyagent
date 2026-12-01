@@ -1,11 +1,11 @@
 ---
 name: instruction-writing
-description: "Use when you write or review model-facing text other than a brief: agent prompts, skills, instruction files and workflow-script prompts. Holds the rules drawn from Anthropic's prompting guidance for Claude models, each tagged with its source page."
+description: "@catalog"
 ---
 
 # Writing instructions
 
-The tag after each rule names its page: S55 Sonnet 5.5, O55 Opus 5.5, H55 Haiku 5.5, S5 Sonnet 5, O5 Opus 5, BP prompting best practices. A rule marked "by inference" comes from a page written for an earlier model. A rule tagged with an author comes from the cited study.
+The tag after each rule names its page of prompting guidance: S55 Sonnet 5.5, O55 Opus 5.5, H55 Haiku 5.5, S5 Sonnet 5, O5 Opus 5, BP prompting best practices. A rule marked "by inference" comes from a page written for an earlier model. A rule tagged with an author comes from the cited study.
 
 - Write model-facing text in US English, terse and direct.
 - Write each model's instruction set from the `requirements/` tree, the model-agnostic behavior requirements, and the family's `guide.md`, and cover every id; change a behavior in the requirements first, then in the sets.
@@ -25,3 +25,5 @@ The tag after each rule names its page: S55 Sonnet 5.5, O55 Opus 5.5, H55 Haiku 
 - Keep the startup file as small as the project allows. Include only necessary, durable and non-obvious constraints, such as an exact verification command or an invariant with a check. Leave out content that changes or that the agent can discover from the repository, including tree listings, versions, PR status and settings already expressed in code.
 - Keep task-specific detail in documentation or a skill. Point to it with the condition that makes it relevant. Do not require an agent to read unrelated files or explore the whole repository.
 - Use `AGENTS.md` as the canonical file for new projects that need one. Do not generate `CLAUDE.md`, a symlink or a shim. Respect explicit project conventions and keep existing user files unless an authorized edit calls for changing them. If Claude does not load `AGENTS.md`, check its [native project instruction mode and file precedence](https://code.claude.com/docs/en/memory#agentsmd) before suggesting a change.
+
+For a published skill, describe both the concrete situation that calls for it and what it does there. Add a short distinction when it prevents selecting the wrong skill. Keep detailed procedure in the body. Do not require a stock opening or count trigger words. Review the generated description against the real body and every integration that ships the skill.

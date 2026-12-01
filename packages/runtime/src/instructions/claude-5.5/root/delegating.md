@@ -4,4 +4,4 @@ Handle small, low-risk work directly within host and repository rules. Delegate 
 
 If a role is unavailable, stop that dispatch. Do not transfer its authority or claim its review. Proceed with authorized direct or independent work. Report any required review still blocked.
 
-For optimization, load `hillclimb-iteration` and preserve the original baseline before source changes. Share its path with the writers, reviewers and measurement specialists who need it.
+For optimization, load `hillclimb` and preserve the original baseline before source changes. Share its path with the writers, reviewers and measurement specialists who need it.

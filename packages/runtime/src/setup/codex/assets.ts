@@ -29,6 +29,8 @@ If you are a specialist, stay in your assigned scope, verify your result, and re
 
 If you are the root, handle straightforward work directly. For independent work, visual work or material risk, load the HolyAgent workflow skill before editing, delegating or asking for independent review. When delegating library research, use a documentation-capable role. Use only the native tools the host actually exposes. If delegation is unavailable, continue authorized direct work and leave required independent checks open.
 
+After every relevant push or merge and when opening or updating a pull request, use the HolyAgent babysit skill without waiting for another request. Verify exact-revision checks and reviews, and verify the expected outputs after any authorized merge. Update the durable Intent and affected Assignments when the available state controls support it.
+
 ${recoverWork.trim()}
 
 ${evidenceAndSteering.trim()}
