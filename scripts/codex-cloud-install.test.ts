@@ -6,6 +6,12 @@ import { delimiter, dirname, join } from "node:path"
 const script = await Bun.file(new URL("./codex-cloud-install.mjs", import.meta.url)).arrayBuffer()
 const installerModule = new URL("./codex-cloud-install.mjs", import.meta.url).href
 const contextVersion = "0.13.1"
+const evidence = (stdout: string) =>
+  stdout.split("\n").flatMap((line) => {
+    const prefix = "HolyAgent evidence "
+    if (!line.startsWith(prefix)) return []
+    return [JSON.parse(line.slice(prefix.length)) as Record<string, unknown>]
+  })
 const fakeContext7 = String.raw`#!/usr/bin/env node
 const fs = require("node:fs")
 const { config, log, version } = FIXTURE
@@ -13,7 +19,13 @@ const fixture = JSON.parse(fs.readFileSync(config, "utf8"))
 const args = process.argv.slice(2)
 fs.appendFileSync(log, JSON.stringify({args, cwd: process.cwd(), env: process.env}) + "\n")
 if (args[0] === "--version") console.log(version)
-else if (args[0] === "library") console.log(JSON.stringify(fixture.libraries ?? [{id: "/reactjs/react.dev"}]))
+else if (args[0] === "library") {
+  if (fixture.libraryFailure) {
+    console.error(fixture.libraryFailure)
+    process.exit(1)
+  }
+  console.log(JSON.stringify(fixture.libraries ?? [{id: "/reactjs/react.dev"}]))
+}
 else if (args[0] === "docs") {
   if (fixture.docsFailure) {
     console.error("private fake upstream response")
@@ -94,6 +106,7 @@ const fixture = async (configuration: {
   readonly externalContext?: boolean
   readonly contextReply?: unknown
   readonly libraries?: unknown
+  readonly libraryFailure?: string
   readonly docs?: unknown
   readonly docsFailure?: boolean
   readonly transport?: Readonly<Record<string, string>>
@@ -707,6 +720,21 @@ test.skipIf(process.platform !== "linux")(
       const applied = f.run("latest", true, undefined, optIn)
       expect(applied.code, applied.stderr).toBe(0)
       expect(applied.stdout).toContain("Managed activation is unverified")
+      const events = evidence(applied.stdout)
+      const profileId = events[0]?.profileId
+      expect(profileId).toMatch(/^[a-f\d]{64}$/)
+      expect(events.map(({ phase, state }) => [phase, state])).toEqual([
+        ["profile-resolution", "selected"],
+        ["context7-anonymous", "started"],
+        ["context7-anonymous", "verified"],
+        ["context7-anonymous", "started"],
+        ["context7-anonymous", "verified"],
+        ["install-receipt", "verified"],
+        ["profile-apply", "started"],
+        ["profile-apply", "configured"],
+      ])
+      expect(events.at(-1)).toMatchObject({ profileId, cloudActivation: "unverified" })
+      expect(applied.stdout).not.toContain(profile)
       await f.set({ reply: "1.2.4" })
       expect(f.run("latest", true, undefined, optIn).code).toBe(0)
       const calls = await f.profiles()
@@ -738,7 +766,92 @@ test.skipIf(process.platform !== "linux")(
       expect(result.code).not.toBe(0)
       expect(result.stderr).toContain("did not confirm native profile setup")
       expect(result.stdout).not.toContain("Codex profile configured")
+      expect(evidence(result.stdout).at(-1)).toMatchObject({
+        phase: "profile-apply",
+        state: "unverified",
+      })
       expect(await Bun.file(join(f.root, "1.2.3", "install-receipt.json")).exists()).toBe(true)
+    } finally {
+      await f.cleanup()
+    }
+  },
+)
+
+test.skipIf(process.platform !== "linux")(
+  "retains a comparable profile identity when anonymous Context7 stops the install before apply",
+  async () => {
+    const privateMarker = "do-not-log-this-synthetic-value"
+    const f = await fixture({
+      reply: "1.2.3",
+      bunInstall: true,
+      supportsApply: true,
+      libraryFailure: `CONNECT tunnel failed, response 403 ${privateMarker}`,
+    })
+    try {
+      const real = join(f.scratch, "physical")
+      const alias = join(f.scratch, "alias")
+      await mkdir(real)
+      await symlink(real, alias)
+      const profile = join(alias, privateMarker)
+      const result = f.run("latest", true, undefined, {
+        HOLYAGENT_CLOUD_CONFIGURE_CODEX: "1",
+        CODEX_HOME: profile,
+        HOME: f.scratch,
+      })
+      expect(result.code).toBe(1)
+      expect(result.stdout + result.stderr).not.toContain(privateMarker)
+      expect(result.stdout + result.stderr).not.toContain("CONNECT tunnel failed")
+      expect(result.stdout).not.toContain("Receipt:")
+      expect(result.stderr).toContain("anonymous library lookup failed (exit 1)")
+      const events = evidence(result.stdout)
+      const profileId = events[0]?.profileId
+      expect(profileId).toMatch(/^[a-f\d]{64}$/)
+      expect(events.map(({ phase, state }) => [phase, state])).toEqual([
+        ["profile-resolution", "selected"],
+        ["context7-anonymous", "started"],
+        ["context7-anonymous", "failed"],
+        ["install-receipt", "not-verified"],
+        ["profile-apply", "not-run"],
+      ])
+      expect(events[2]).toMatchObject({
+        check: "library",
+        version: contextVersion,
+        expectedHost: "context7.com",
+        endpoint: "/api/v2/libs/search",
+        reason: "proxy-tunnel-reported",
+        exit: 1,
+      })
+      expect(events.at(-1)).toMatchObject({ profileId, reason: "installation-not-verified" })
+      expect(await f.profiles()).toEqual([])
+      expect(await readdir(f.root)).toEqual([])
+      const node = Bun.which("node")!
+      const installer = new URL(installerModule).pathname
+      const identify = (path: string) => {
+        const readOnly = Bun.spawnSync([node, installer, "--profile-id", path], {
+          cwd: f.scratch,
+          env: { PATH: "" },
+          stdout: "pipe",
+          stderr: "pipe",
+        })
+        expect(readOnly.exitCode, readOnly.stderr.toString()).toBe(0)
+        expect(readOnly.stdout.toString()).not.toContain(privateMarker)
+        return evidence(readOnly.stdout.toString())[0]
+      }
+      expect(identify(join(real, privateMarker))).toMatchObject({
+        phase: "provided-profile",
+        profileId,
+      })
+      expect(identify(join(real, "other"))?.profileId).not.toBe(profileId)
+      expect(await readdir(real)).toEqual([])
+
+      const noOptIn = f.run("latest", true, undefined, { CODEX_HOME: profile, HOME: f.scratch })
+      expect(evidence(noOptIn.stdout)[0]).toMatchObject({
+        phase: "profile-resolution",
+        state: "not-requested",
+        installProfile: "observed",
+        observedProfileId: profileId,
+      })
+      expect(await f.profiles()).toEqual([])
     } finally {
       await f.cleanup()
     }

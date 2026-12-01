@@ -34,6 +34,12 @@ const exactVersion =
   /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-([\da-z-]+(?:\.[\da-z-]+)*))?(?:\+[\da-z-]+(?:\.[\da-z-]+)*)?$/i
 const receiptName = "install-receipt.json"
 const snapshotMarker = "holyagent-codex-cloud-install/v2"
+const evidenceProtocol = "holyagent-codex-cloud-evidence/v1"
+
+const evidence = (phase, state, fields = {}) =>
+  console.log(
+    `HolyAgent evidence ${JSON.stringify({ protocol: evidenceProtocol, phase, state, ...fields })}`,
+  )
 
 const fail = (detail) => {
   throw new Error(detail)
@@ -56,6 +62,34 @@ const boundedJson = (path, limit) => {
   if (!info?.isFile() || info.size > limit) return undefined
   return JSON.parse(readFileSync(path, "utf8"))
 }
+
+// Match native setup's canonical directory identity without creating a profile or listing files.
+// Resolve existing ancestors even on a fresh profile, so /alias/new and /real/new compare alike.
+function canonicalProfile(path) {
+  if (typeof path !== "string" || !isAbsolute(path) || /[\p{Cc}\p{Cf}]/u.test(path))
+    fail("A profile identifier requires an absolute, single-line directory path.")
+  const destination = resolve(path)
+  const entry = status(destination)
+  if (destination === dirname(destination) || (entry !== undefined && !entry.isDirectory()))
+    fail("A profile identifier requires a non-root profile directory, not a file or symlink.")
+  let ancestor = destination
+  const suffix = []
+  while (status(ancestor) === undefined) {
+    suffix.unshift(basename(ancestor))
+    ancestor = dirname(ancestor)
+  }
+  const canonical = join(realpathSync(ancestor), ...suffix)
+  if (checkoutRoots(canonical).length > 0)
+    fail("Use the managed startup profile outside repository checkouts.")
+  return canonical
+}
+
+/** Identify a supplied canonical profile path for comparison without exposing the path. */
+export const cloudProfileId = (path) =>
+  createHash("sha256")
+    .update("holyagent-codex-profile/v1\0")
+    .update(canonicalProfile(path))
+    .digest("hex")
 
 const versionMatches = (selection, version) => {
   const exact =
@@ -166,6 +200,14 @@ function publicTransport(env) {
   }
 }
 
+class InstallCommandFailure extends Error {
+  constructor(message, kind, exit) {
+    super(message)
+    this.kind = kind
+    this.exit = exit
+  }
+}
+
 const command = (
   program,
   args,
@@ -186,16 +228,26 @@ const command = (
   })
   // No raw npm output, environment or process error is disclosed, especially on failure.
   if (result.error?.code === "ETIMEDOUT")
-    fail(`${label} timed out. No release was selected as ready.`)
-  if (label.startsWith("ctx7 anonymous") && result.status !== 0) {
-    const diagnostic = result.stderr ?? ""
-    if (/\b429\b|rate limit/i.test(diagnostic))
-      fail(`${label} reached the public rate limit. No release was selected as ready.`)
-    if (/\b40[13]\b|unauthori[sz]ed|authentication required/i.test(diagnostic))
-      fail(`${label} was refused by the public service. No release was selected as ready.`)
+    throw new InstallCommandFailure(`${label} timed out. ${recovery}`, "timeout", result.status)
+  if (result.error || result.status !== 0) {
+    const stderr = result.stderr ?? ""
+    // These classifications describe CLI text, not a captured HTTP response. A CONNECT failure
+    // must not be attributed to the public application endpoint.
+    const reported = label.startsWith("ctx7 anonymous")
+      ? /\bCONNECT tunnel failed\b|\bproxy tunnel\b/i.test(stderr)
+        ? "proxy-tunnel-reported"
+        : /\b429\b|rate limit/i.test(stderr)
+          ? "rate-limit-reported"
+          : /\b40[13]\b|unauthori[sz]ed|authentication required/i.test(stderr)
+            ? "refusal-reported"
+            : undefined
+      : undefined
+    throw new InstallCommandFailure(
+      `${label} failed${result.status === null ? "" : ` (exit ${result.status})`}. ${recovery}`,
+      reported ?? (result.error ? "process-error" : "command-failed"),
+      result.status,
+    )
   }
-  if (result.error || result.status !== 0)
-    fail(`${label} failed${result.status === null ? "" : ` (exit ${result.status})`}. ${recovery}`)
   return result.stdout.trim()
 }
 
@@ -266,7 +318,7 @@ const context7Receipt = (version, launcher, origin) => ({
 const context7Recovery =
   "Context7 anonymous documentation is blocked. Check public Context7 access, availability and anonymous quota, then rerun. No new ready receipt was written."
 
-function verifyContext7(prefix, manager, selected, env, cwd, smoke) {
+function verifyContext7(prefix, manager, selected, env, cwd, annotate) {
   const { version: expected, origin } = selected
   const launcher = origin === "installed" ? context7Bin(prefix) : selected.launcher
   if (origin === "installed")
@@ -284,39 +336,47 @@ function verifyContext7(prefix, manager, selected, env, cwd, smoke) {
     fail(
       "ctx7 --version did not report the expected exact version. No new ready receipt was written.",
     )
-  if (smoke) {
-    const request = (args, label) => {
+  const request = (args, endpoint, accept) => {
+    const fields = { version: reported, check: args[0], expectedHost: "context7.com", endpoint }
+    annotate("context7-anonymous", "started", fields)
+    try {
+      const label = `ctx7 anonymous ${args[0]} lookup`
       const json = command(launcher, [...args, "--json"], env, cwd, 40_000, label, context7Recovery)
-      try {
-        return JSON.parse(json)
-      } catch {
-        fail(context7Recovery)
-      }
-    }
-    // Use just a known public React library ID; search results cannot select
-    // another service, executable, path, or command-line option.
-    const id = "/reactjs/react.dev"
-    const libraries = request(
-      ["library", "react", "useState React 19 API"],
-      "ctx7 anonymous library lookup",
-    )
-    if (!Array.isArray(libraries) || !libraries.some((candidate) => candidate?.id === id))
+      if (!accept(JSON.parse(json))) fail(context7Recovery)
+    } catch (error) {
+      annotate("context7-anonymous", "failed", {
+        ...fields,
+        reason: error instanceof InstallCommandFailure ? error.kind : "invalid-response",
+        ...(error instanceof InstallCommandFailure && Number.isInteger(error.exit)
+          ? { exit: error.exit }
+          : {}),
+      })
+      if (error instanceof InstallCommandFailure) throw error
       fail(context7Recovery)
-    const docs = request(["docs", id, "React useState initial state"], "ctx7 anonymous docs lookup")
-    const hasAnswer = (content) => typeof content === "string" && /\buseState\b/.test(content)
-    const snippets = (list) => (Array.isArray(list) ? list : [])
-    if (
-      !docs ||
-      docs.error ||
-      !(
-        snippets(docs.infoSnippets).some((entry) => hasAnswer(entry?.content)) ||
+    }
+    annotate("context7-anonymous", "verified", fields)
+  }
+  // Use just a known public React library ID; search results cannot select
+  // another service, executable, path, or command-line option.
+  const id = "/reactjs/react.dev"
+  request(
+    ["library", "react", "useState React 19 API"],
+    "/api/v2/libs/search",
+    (libraries) => Array.isArray(libraries) && libraries.some((candidate) => candidate?.id === id),
+  )
+  const hasAnswer = (content) => typeof content === "string" && /\buseState\b/.test(content)
+  const snippets = (list) => (Array.isArray(list) ? list : [])
+  request(
+    ["docs", id, "React useState initial state"],
+    "/api/v2/context",
+    (docs) =>
+      docs &&
+      !docs.error &&
+      (snippets(docs.infoSnippets).some((entry) => hasAnswer(entry?.content)) ||
         snippets(docs.codeSnippets).some((entry) =>
           snippets(entry?.codeList).some((code) => hasAnswer(code?.code)),
-        )
-      )
-    )
-      fail(context7Recovery)
-  }
+        )),
+  )
   return context7Receipt(reported, launcher, origin)
 }
 
@@ -371,7 +431,7 @@ const verifyReceipt = (prefix, version, pathContext7, candidate) => {
 }
 
 /** Install and verify the selected public npm package without changing native Cloud settings. */
-export function installCloud(env = process.env, localCandidate) {
+export function installCloud(env = process.env, localCandidate, annotate = () => {}) {
   if (process.platform !== "linux") fail("This Install script requires a Linux Codex Cloud host.")
   const [nodeMajor, nodeMinor] = process.versions.node.split(".").map(Number)
   if (nodeMajor < 22 || (nodeMajor === 22 && nodeMinor < 13))
@@ -505,7 +565,14 @@ export function installCloud(env = process.env, localCandidate) {
         fail("The exact release path already exists and is not a plain directory.")
       const saved = verifyReceipt(prefix, version, pathContext7, candidate)
       verify(prefix, saved.manager, version, safeEnv, cwd)
-      const context7 = verifyContext7(prefix, saved.manager, saved.context7, context7Env, cwd, true)
+      const context7 = verifyContext7(
+        prefix,
+        saved.manager,
+        saved.context7,
+        context7Env,
+        cwd,
+        annotate,
+      )
       return { reused: true, ...saved, selection, prefix, receipt, context7 }
     }
     const candidatePath = join(work, "candidate.tgz")
@@ -574,7 +641,14 @@ export function installCloud(env = process.env, localCandidate) {
           )
         installed = true
         verify(prefix, manager, version, safeEnv, cwd)
-        const context7 = verifyContext7(prefix, manager, selectedContext7, context7Env, cwd, true)
+        const context7 = verifyContext7(
+          prefix,
+          manager,
+          selectedContext7,
+          context7Env,
+          cwd,
+          annotate,
+        )
         const record = receiptFor(selection, version, prefix, manager, context7, candidate)
         const pending = join(work, receiptName)
         writeFileSync(pending, `${JSON.stringify(record, null, 2)}\n`, { flag: "wx", mode: 0o644 })
@@ -617,10 +691,19 @@ function requestedProfile(env) {
     fail(
       "Explicit Cloud profile setup requires the installed Bun runtime and platform Codex on PATH.",
     )
-  return { profile, userHome, bun, codex }
+  const resolvedProfile = canonicalProfile(profile)
+  return {
+    profile: resolvedProfile,
+    profileId: cloudProfileId(resolvedProfile),
+    userHome,
+    bun,
+    codex,
+  }
 }
 
 function configureProfile(result, target) {
+  if (cloudProfileId(target.profile) !== target.profileId)
+    fail("The selected profile changed before apply. No profile setup was attempted.")
   const out = command(
     result.launchers["holyagent-cli"],
     ["setup", "codex", "cloud", "--apply"],
@@ -647,7 +730,9 @@ function configureProfile(result, target) {
     fail(
       "The installed CLI did not confirm native profile setup. Check the installed Cloud command's --help.",
     )
-  console.log(`Codex profile configured at ${target.profile}. Managed activation is unverified.`)
+  if (cloudProfileId(target.profile) !== target.profileId)
+    fail("The selected profile changed during apply. Inspect the original target before retrying.")
+  console.log("Codex profile configured. Managed activation is unverified.")
 }
 
 const quote = (path) => `'${path.replaceAll("'", "'\\''")}'`
@@ -789,9 +874,47 @@ export const trustedCloudTool = (env, name) =>
 
 /** Report installation, explicit profile setup and user PATH binding separately. */
 export function prepareCloud(env = process.env, candidate) {
-  const target = requestedProfile(env)
-  const taskBin = requestedTaskBin(env)
-  const result = installCloud(env, candidate)
+  let target
+  let taskBin
+  try {
+    target = requestedProfile(env)
+    if (target !== undefined) {
+      evidence("profile-resolution", "selected", {
+        profileId: target.profileId,
+        source: "CODEX_HOME",
+      })
+    } else {
+      let observedProfileId
+      try {
+        if (env.CODEX_HOME) observedProfileId = cloudProfileId(env.CODEX_HOME)
+      } catch {
+        // Read-only diagnostics must not make a normal, non-opted-in installation fail.
+      }
+      evidence("profile-resolution", "not-requested", {
+        installProfile: observedProfileId ? "observed" : env.CODEX_HOME ? "unavailable" : "absent",
+        ...(observedProfileId ? { observedProfileId } : {}),
+      })
+      evidence("profile-apply", "not-run", { reason: "not-requested" })
+    }
+  } catch (error) {
+    evidence("profile-resolution", "refused")
+    evidence("profile-apply", "not-run", { reason: "profile-preflight-failed" })
+    throw error
+  }
+  let result
+  try {
+    taskBin = requestedTaskBin(env)
+    result = installCloud(env, candidate, evidence)
+  } catch (error) {
+    evidence("install-receipt", "not-verified")
+    if (target !== undefined)
+      evidence("profile-apply", "not-run", {
+        profileId: target.profileId,
+        reason: "installation-not-verified",
+      })
+    throw error
+  }
+  evidence("install-receipt", "verified", { version: result.version, reused: result.reused })
   console.log(
     `HolyAgent ${result.reused ? "reused" : "installed"} and verified at ${result.version}.`,
   )
@@ -812,8 +935,22 @@ export function prepareCloud(env = process.env, candidate) {
   console.log("Also check holyagent and holyagent-cli by name on the new task's unchanged PATH.")
   console.log(`Context7 ${result.context7.version} anonymous public library + docs verified.`)
   console.log(`  ${quote(result.context7.launcher)} --version`)
-  if (target !== undefined) configureProfile(result, target)
-  else console.log("Native plugin installation, loading and activation were not verified.")
+  if (target !== undefined) {
+    evidence("profile-apply", "started", { profileId: target.profileId })
+    try {
+      configureProfile(result, target)
+    } catch (error) {
+      evidence("profile-apply", "unverified", {
+        profileId: target.profileId,
+        ...(error instanceof InstallCommandFailure ? { reason: error.kind } : {}),
+      })
+      throw error
+    }
+    evidence("profile-apply", "configured", {
+      profileId: target.profileId,
+      cloudActivation: "unverified",
+    })
+  } else console.log("Native plugin installation, loading and activation were not verified.")
   if (taskBin !== undefined) linkTaskBin(result, taskBin)
   return result
 }
@@ -824,7 +961,14 @@ if (
   (process.argv[1] !== undefined && pathToFileURL(process.argv[1]).href === import.meta.url)
 ) {
   try {
-    prepareCloud()
+    const args = process.argv.slice(2)
+    if (args.length === 0) prepareCloud()
+    else if (args.length === 2 && args[0] === "--profile-id")
+      evidence("provided-profile", "identified", { profileId: cloudProfileId(args[1]) })
+    else
+      fail(
+        "Run the Install script without arguments, or use --profile-id <absolute-directory> for read-only comparison.",
+      )
   } catch (error) {
     const detail =
       error.code !== undefined || error instanceof SyntaxError
