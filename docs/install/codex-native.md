@@ -2,12 +2,16 @@
 
 Use this route only for a native Codex process you can start with the selected profile. A managed Codex Cloud task uses the [managed Cloud guide](codex-cloud.md) instead. The OpenAI Codex model inside Pi is not the native Codex harness.
 
-Follow the [native startup guide](../../packages/integrations/codex/README.md) for compatible CLI prerequisites, absolute `--codex-home` paths and platform-specific launch details. If the user has not named a profile, preview the default separate profile without asking another question:
+In a terminal, use `holyagent setup` and select Codex, or open `holyagent setup codex`. The review uses the same selected profile for preview and apply. An explicit absolute `--codex-home` takes precedence over the inherited `CODEX_HOME`; when neither is set, setup uses the native user profile `~/.codex` (under the Windows user profile on Windows). It never selects `~/.holyagent/codex` by default.
+
+Follow the [native startup guide](../../packages/integrations/codex/README.md) for compatible CLI prerequisites, absolute `--codex-home` paths and platform-specific launch details. If the user has not named a profile, preview the native choice (`CODEX_HOME` if set, otherwise `~/.codex`):
 
 ```sh
 holyagent setup codex --non-interactive --dry-run
 ```
 
-If authorized, apply the same command without `--dry-run`. Pass `--codex-home` on both commands if the user chose a different profile. This route does not configure Pi, T3 Code or Claude Code. Preserve the user's existing profile and settings unless the approved plan says otherwise. Do not change credentials, sandbox or approvals.
+The interactive review lists existing root instructions separately from delegation settings. Keep user text by default and add one marked HolyAgent block when it can be maintained safely. Explicit replacement saves the original `AGENTS.md` and preserves later external edits. Existing delegation is kept unless you explicitly choose a repair of the two verified legacy HolyAgent disable keys. An unverified or unrelated restriction is never changed.
 
-Start a new native Codex process with the resulting `CODEX_HOME` set before launch. Verify the plugin and startup guidance in that process. Report direct-only versus adaptive operation separately, using only the capabilities verified for that profile. Registration cannot activate an already running session.
+For scripts, ambiguous existing root instructions fail without writes. `--force` (or `-f`) on `holyagent setup codex` explicitly selects replacement of a conflicting `AGENTS.md` with a recovery backup and authorizes the narrowly scoped legacy delegation repair when verified. It never bypasses validation or changes sandbox, approval or credentials. Combine with `--dry-run` to see the proposed changes without writing. If authorized, apply the same command without `--dry-run`. Pass `--codex-home` on both commands if the user chose a different profile. This route does not configure Pi, T3 Code or Claude Code. Preserve the user's existing profile and settings unless the approved plan says otherwise. Do not change credentials, sandbox or approvals.
+
+Start a new native Codex process using that profile. Set `CODEX_HOME` before launch if you selected a separate profile. Verify the plugin, startup guidance and effective delegation separately in the new process. Registration cannot activate an already running session.

@@ -420,9 +420,10 @@ describe("holyagent doctor, Pi checks", () => {
     await write(globalSettings(), { packages: [] })
     const report = await check(shellWith(), { env: { PI_CODING_AGENT_DIR: agent } })
     expect(piLines(report)[2]).toBe(`ok   pi package: listed in ${join(agent, "settings.json")}`)
-    expect(piAgentDirectory({ HOME: "/h", PI_CODING_AGENT_DIR: "~/pi" })).toBe(join("/h", "pi"))
-    expect(piAgentDirectory({ HOME: "/h", PI_CODING_AGENT_DIR: "" })).toBe(
-      join("/h", ".pi", "agent"),
+    const native = { HOME: home, USERPROFILE: home }
+    expect(piAgentDirectory({ ...native, PI_CODING_AGENT_DIR: "~/pi" })).toBe(join(home, "pi"))
+    expect(piAgentDirectory({ ...native, PI_CODING_AGENT_DIR: "" })).toBe(
+      join(home, ".pi", "agent"),
     )
   })
 

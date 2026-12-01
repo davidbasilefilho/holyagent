@@ -201,6 +201,7 @@ export const fakeShell = (options: {
   const probe = Layer.succeed(
     PiProbeTransport,
     PiProbeTransport.of({
+      fixturePath: () => (available.has("pi") ? "/fake/bin/pi" : undefined),
       run: (request) =>
         Effect.sync(() => {
           const { args, cwd, env } = request

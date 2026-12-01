@@ -138,10 +138,10 @@ const locate = (env: Env, cwd: string, scope: Scope, logical: string): string | 
     return join(base, "billion-context", "billion-context.json")
   }
   if (logical === PI_FFF_FILE)
-    return project ? undefined : join(piAgentDirectory(env), "pi-fff.json")
+    return project ? undefined : join(piAgentDirectory(env, cwd), "pi-fff.json")
   if (logical.startsWith(AGENT_PREFIX)) {
     const name = logical.slice(AGENT_PREFIX.length)
-    return project ? join(cwd, ".pi", name) : join(piAgentDirectory(env), name)
+    return project ? join(cwd, ".pi", name) : join(piAgentDirectory(env, cwd), name)
   }
   if (logical.startsWith(PI_PREFIX)) {
     const name = logical.slice(PI_PREFIX.length)
@@ -593,9 +593,16 @@ const fixFor = (scope: Scope) =>
  * is on in the config of the scope, the same conditions as the Pi checks. A key the user set to
  * another value is not missing. Reads files only.
  */
-export const checkPiToolSettings = (env: Env, cwd: string, scope: Scope, form?: CapabilityForm) =>
+export const checkPiToolSettings = (
+  env: Env,
+  cwd: string,
+  scope: Scope,
+  form?: CapabilityForm,
+  t3Settings?: string,
+) =>
   Effect.gen(function* () {
-    if (!(yield* piInUse(env))) return []
+    if (!(yield* piInUse(env, { cwd, ...(t3Settings === undefined ? {} : { t3Settings }) })))
+      return []
     const plan = yield* planAt(env, cwd, scope, form)
     if (plan === undefined) return []
     const lines: Array<string> = []

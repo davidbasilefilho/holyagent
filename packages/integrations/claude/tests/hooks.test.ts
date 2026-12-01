@@ -76,7 +76,7 @@ const cli = async (
   const result =
     await $`${process.execPath} --no-env-file ${bundle} ${args} < ${new Response(stdin)}`
       .cwd(cwd)
-      .env({ ...pathEnv([BUN_FOLDER]), HOME: home, ...env })
+      .env({ ...pathEnv([BUN_FOLDER]), HOME: home, USERPROFILE: home, ...env })
       .quiet()
       .nothrow()
   return {
@@ -2335,6 +2335,7 @@ describe("the built wrapper", () => {
     ...pathEnv([BUN_FOLDER]),
     ...systemEnv(),
     HOME: home,
+    USERPROFILE: home,
   })
 
   const call = async (name: string, payload: unknown, env: Record<string, string>) => {

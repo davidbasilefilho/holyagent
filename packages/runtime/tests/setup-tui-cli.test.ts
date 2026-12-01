@@ -121,6 +121,47 @@ const interface_ = (
 }
 
 describe("setup flags for the T3 choices", () => {
+  test("public Pi apply does not follow a T3 profile changed after the review", async () => {
+    await machine()
+    const first = join(home, "reviewed-pi")
+    const later = join(home, "later-pi")
+    const settingsWith = (profile: string) =>
+      JSON.stringify({
+        providerInstances: {
+          pi: {
+            driver: "pi",
+            enabled: true,
+            environment: [{ name: "PI_CODING_AGENT_DIR", value: profile }],
+          },
+        },
+      })
+    await Bun.write(
+      join(home, ".holyagent", "config.json"),
+      JSON.stringify({ pi: { providers: ["kimi-coding-global"] } }),
+    )
+    await Bun.write(t3File(), settingsWith(first))
+    const shown = interface_(async (input) => {
+      const choices = input.initial
+      await input.review(choices)
+      await Bun.write(t3File(), settingsWith(later))
+      await expect(input.apply(choices, new AbortController().signal)).rejects.toThrow(
+        /profile changed after review/i,
+      )
+      return { _tag: "Cancelled" }
+    })
+    const result = await cli(["pi", "--form", "headless"], {
+      publicEntry: true,
+      terminal: TERMINAL,
+      setupTui: shown.loader,
+    })
+    expect(result.code, result.stdout + result.stderr).toBe(1)
+    expect(result.stdout).toContain("cancelled")
+    expect(shown.loaded()).toBe(1)
+    expect(await Bun.file(t3File()).text()).toBe(settingsWith(later))
+    for (const profile of [first, later])
+      expect(await Bun.file(join(profile, "settings.json")).exists()).toBe(false)
+  })
+
   test.each([
     ["headless", []],
     ["normal", ["computerUse", "browserUse"]],

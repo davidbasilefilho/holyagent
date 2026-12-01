@@ -4,6 +4,7 @@ import { join } from "node:path"
 
 import { Effect, Layer, Option } from "effect"
 
+import { PiProbeTransport } from "../../core/src/setup/pi-host.ts"
 import { PiRegistrationReview } from "../../core/src/setup/pi-install.ts"
 import { chooseForm } from "../src/setup/form.ts"
 import { Shell } from "../src/setup/shell.ts"
@@ -30,14 +31,17 @@ const TERMINAL = { stdin: true, stdout: true }
 /** A shell where `pi` is on PATH, counting how often the run asks for it. */
 const piOnPath = () => {
   const probes = { pi: 0 }
-  const layer = Layer.succeed(
-    Shell,
-    Shell.of({
-      which: (command) => {
-        if (command === "pi") probes.pi += 1
-        return Effect.succeed(command === "pi" ? Option.some("/fake/bin/pi") : Option.none())
-      },
+  const layer = Layer.merge(
+    Layer.succeed(Shell, {
+      which: () => Effect.succeed(Option.none()),
       run: () => Effect.die("setup must not run a command in this test"),
+    }),
+    Layer.succeed(PiProbeTransport, {
+      fixturePath: () => {
+        probes.pi += 1
+        return "/fake/bin/pi"
+      },
+      run: () => Effect.die("setup must not launch Pi in this test"),
     }),
   )
   return { probes, layer }
