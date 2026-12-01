@@ -6,7 +6,8 @@
     "One canonical babysit skill automatically follows every relevant push and PR, exact-head CI and independent reviews, an authorized merge, and expected outputs on the resulting exact SHA. Standalone and unauthorized-merge routes conclude within scope.",
     "Separate durable Intent contract and gates from Assignment ownership, status and evidence. Use supported durable monitoring only when present, or record the blocker.",
     "Rename hillclimb and retire only verified owned legacy skills without deleting user files. Each published skill description tells what it does and when to use it, with identical descriptions across integrations that ship it.",
-    "Synthetic post-merge scenario verifies the instruction contract for multiple releases and a standalone push. Model behavior, managed activation and dev integration are separate gates. No main or stable publication."
+    "Synthetic post-merge scenario verifies the instruction contract for multiple releases and a standalone push. Model behavior, managed activation and dev integration are separate gates. No main or stable publication.",
+    "#202 is open against dev. Exact head 7ace7952a7988b877928f9367b319b4a80f62b10 implements the single babysit skill, hillclimb rename, canonical discovery descriptions, and receipt-protected retirement with backups. Locally 138 pass, one optional native skip in integration-focused coverage plus 8 final focused tests. Official Validation 46703677060 and independent review are required before integration. Tests verify the instruction contract and generated artifacts, not behavior in a managed model."
   ],
   "revision": 2,
   "state": "Open",
