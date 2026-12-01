@@ -37061,7 +37061,8 @@ var switches, commandUsage = (command) => command.path[0] === "setup" ? command.
     ...examples.length ? ["", "Examples:", ...examples.map((example) => `  ${example}`)] : [],
     ...group === "setup" ? basic ? [
       "",
-      "In a terminal, choose integrations in one review. Unattended bare setup targets Pi."
+      "The interactive screen lets you choose T3 Code/Pi, Claude Code or Codex and review changes.",
+      "Unattended bare setup targets Pi."
     ] : [] : (command.notes?.length ?? 0) > 0 ? ["", "Details:", ...command.notes ?? []] : []
   ].join(`
 `);
