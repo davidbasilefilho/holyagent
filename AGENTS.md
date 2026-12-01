@@ -14,7 +14,7 @@ Repository-specific rules live in this file. The active harness's project-instru
 - Use the Bun Shell `$` from "bun" wherever a process would be spawned.
 - Add only tools that do something Bun and the configured toolchain do not already do. Bun covers the runtime, dependency installation and tests; Oxlint with tsrs checks types and lints, and Oxfmt formats.
 - Write JSDoc on every exported or public function, type, type alias and interface.
-- Start a skill description with the situation, then what the skill does, so a model can tell when to load it.
+- For each published skill, review what its description says the skill does and the concrete situations where the model should load it. Distinguish neighboring skills when useful, with no required opening formula. Edit the canonical description and compare the generated integrations.
 
 ## Done
 

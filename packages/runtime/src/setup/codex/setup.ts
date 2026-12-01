@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto"
 import {
   chmod,
   chown,
-  link,
+  link as linkFile,
   lstat,
   mkdir,
   mkdtemp,
@@ -12,6 +12,7 @@ import {
   realpath,
   rename,
   rm,
+  rmdir,
   writeFile,
 } from "node:fs/promises"
 import { tmpdir } from "node:os"
@@ -875,7 +876,7 @@ const replaceProfileText = Effect.fn("replaceExistingCodexProfileText")(function
               (yield* statOptional(path)) === undefined &&
               (yield* io(backup, () => readFile(backup, "utf8"))) === before
             )
-              yield* io(path, () => link(backup, path)).pipe(Effect.ignore)
+              yield* io(path, () => linkFile(backup, path)).pipe(Effect.ignore)
             if ((yield* read(home, name)) === before)
               yield* io(backup, () => rm(backup, { force: true }))
             else
@@ -1163,7 +1164,20 @@ export const setupCodex = Effect.fn("setupCodex")(function* (env: Env, options: 
   )
   const sourceRoot = join(CODEX_STARTUP_MARKETPLACE, "plugins", "holyagent")
   const pluginAssets = assets.filter(({ path }) => path.startsWith(sourceRoot))
-  yield* checkPluginTree(home, sourceRoot, pluginAssets, false)
+  const retired: CodexAsset[] = []
+  for (const [name, shippedDigest] of [
+    ["ci-watch", "3962c6e010a50dbe8f9744512a0de13178f8f685ff5ab4d1163e240723870473"],
+    ["hillclimb-iteration", "a73179371cd89d1e91f5c71606dea457d1cc2da9d9979551fbfc98e929b6c36d"],
+  ] as const) {
+    const path = join(sourceRoot, "skills", name, "SKILL.md")
+    const content = yield* read(home, path)
+    if (content === undefined) continue
+    if (digest(content) !== shippedDigest || receipt.files[path] !== shippedDigest)
+      return yield* fail(`Kept edited or unowned legacy skill ${name}. Review it before migrating.`)
+    retired.push({ path, content })
+  }
+  const beforePlugin = [...pluginAssets, ...retired]
+  yield* checkPluginTree(home, sourceRoot, beforePlugin, false)
   const receiptText = (preserveDelegation: boolean) =>
     `${JSON.stringify(
       {
@@ -1204,6 +1218,7 @@ export const setupCodex = Effect.fn("setupCodex")(function* (env: Env, options: 
       options.force,
       options.replaceRootInstructions,
       migration?.after,
+      retired,
       assets.map(({ path, before, content }) => [path, before, content]),
     ]),
   )
@@ -1211,6 +1226,9 @@ export const setupCodex = Effect.fn("setupCodex")(function* (env: Env, options: 
     return yield* fail("The Codex profile changed after review. Open setup and review it again.")
   const lines = [
     `~ Codex home: ${home}`,
+    ...(options.dryRun && retired.length > 0
+      ? ["+ Codex skills: would move unchanged, receipt-backed legacy skills to recovery backups"]
+      : []),
     `~ Startup: ${rootOnlyPolicy === undefined ? "native Codex delegation settings preserved (availability not verified)" : "configured for native V1 root-only (depth one); no live session checked"}`,
     ...(options.dryRun && Option.isNone(native)
       ? [`~ Codex CLI: not on PATH. ${installCodex}`]
@@ -1378,6 +1396,33 @@ export const setupCodex = Effect.fn("setupCodex")(function* (env: Env, options: 
               return yield* fail(
                 `Profile changed during setup: ${join(home, asset.path)}. Review it again.`,
               )
+        if (retired.length > 0) yield* checkPluginTree(home, sourceRoot, beforePlugin, false)
+        for (const asset of retired) {
+          const legacyPath = yield* inside(home, asset.path)
+          const backup = yield* inside(home, join(backupRoot, asset.path))
+          yield* io(backup, () => mkdir(dirname(backup), { recursive: true, mode: 0o700 }))
+          if ((yield* read(home, asset.path)) !== asset.content)
+            return yield* fail("The legacy skill changed. Review it before migrating.")
+          yield* Effect.gen(function* () {
+            yield* io(legacyPath, () => rename(legacyPath, backup))
+            const removed = yield* io(legacyPath, () => rmdir(dirname(legacyPath))).pipe(
+              Effect.result,
+            )
+            if (removed._tag === "Failure") {
+              // Never replace a newly created file or remove anything added to the directory.
+              const restored = yield* io(legacyPath, () => linkFile(backup, legacyPath)).pipe(
+                Effect.result,
+              )
+              if (restored._tag === "Success")
+                yield* io(backup, () => rm(backup)).pipe(Effect.ignore)
+              return yield* fail(
+                `The legacy skill directory changed. Review it and recovery backup ${backup}.`,
+              )
+            }
+          }).pipe(Effect.uninterruptible)
+          backups.push(backup)
+          lines.push(`+ Codex legacy skill: backup saved in ${backup}`)
+        }
         yield* io(home, () => mkdir(home, { recursive: true, mode: 0o700 }))
         if (beforeConfig === undefined) {
           const questions =

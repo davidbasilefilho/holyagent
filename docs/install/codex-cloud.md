@@ -13,7 +13,7 @@ A standalone Codex process, a local marketplace or manually opened `SKILL.md` fi
 
 ## Working in the HolyAgent repository
 
-The HolyAgent checkout also exposes these three skills in `.agents/skills/`, Codex's repository
+The HolyAgent checkout also exposes its Codex skills in `.agents/skills/`, Codex's repository
 skill location. The build generates them from the same sources as the plugin. This route is scoped
 to the checked-out repository and revision. It does not install the npm package or the workspace
 plugin, and it does not change an existing task's inventory. When checking a new task, identify
