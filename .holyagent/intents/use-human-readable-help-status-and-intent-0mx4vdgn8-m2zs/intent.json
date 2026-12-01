@@ -4,7 +4,8 @@
   "objective": "Use human-readable help, status and errors in the public HolyAgent CLI",
   "requirements": [
     "Use the historical public HolyCodex help structure as precedent. No TOON in default human output. Keep existing flags, requested structured data, streams and exit codes, and the internal holyagent-cli protocol.",
-    "Verify packed setup -h, success and error both through a TTY and with captured stdout in separate PR to dev. Do not include Cloud or run setup on a personal host."
+    "Verify packed setup -h, success and error both through a TTY and with captured stdout in separate PR to dev. Do not include Cloud or run setup on a personal host.",
+    "Public output checkpoint: separate #201 targets dev at 6744347d67af32edd48246abcd6e107312945683. Validation 46682889095 found two existing public-entry contracts missing from concise setup help. Both practical details were restored without note blocks and 22 focused entrypoint assertions passed locally as test cases with Bun 1.4.5, including installed package, PTY and redirected output, and structured search with rg and fd. Validation 46684895115 is the exact-head full gate. Internal agent protocol unchanged and nothing published."
   ],
   "revision": 1,
   "state": "Open",
