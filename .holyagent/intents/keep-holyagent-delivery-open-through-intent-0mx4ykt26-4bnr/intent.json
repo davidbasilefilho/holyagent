@@ -1,0 +1,14 @@
+{
+  "id": "intent-0mx4ykt26-4bnr",
+  "slug": "keep-holyagent-delivery-open-through",
+  "objective": "Keep HolyAgent delivery open through exact CI, review and authorized outputs",
+  "requirements": [
+    "Every relevant push or merge automatically invokes babysit-ci or babysit-pr with exact repository, ref and SHA; PR review and authorized merge hand off the resulting SHA for remaining CI and expected outputs.",
+    "Separate durable Intent contract and gates from Assignment ownership, status and evidence. Use supported durable monitoring only when present, or record the blocker.",
+    "Rename hillclimb in every active catalog. Ship one source per delivery skill across integrations, and retire only verified owned legacy installations without deleting user skills.",
+    "Synthetic PR delivery regression includes multiple post-merge releases, and a standalone push. Review and official CI on exact candidate are required before dev integration. No main, release, or other-repository changes."
+  ],
+  "revision": 1,
+  "state": "Open",
+  "createdAt": "2026-12-01T17:16:09.630Z"
+}
