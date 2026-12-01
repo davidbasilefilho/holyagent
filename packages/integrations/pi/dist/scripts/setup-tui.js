@@ -4014,11 +4014,20 @@ var initialState = (choices, onlyCodex = false) => ({
 var reviewActions = (state) => {
   if (state.review === undefined)
     return ["back", "cancel"];
-  if ((state.review.conflicts?.length ?? 0) === 0)
-    return ["apply", "back", "cancel"];
+  const conflicts = state.review.conflicts ?? [];
+  if (conflicts.some(({ delegation }) => delegation === "preserve-required"))
+    return ["keep-delegation", "back", "cancel"];
   return [
     "apply",
-    state.choices.keepManagedConflicts === true ? "replace-conflicts" : "keep-conflicts",
+    ...conflicts.some(({ delegation }) => delegation === "repairable") ? [
+      state.choices.codexDelegation === "repair" ? "keep-delegation" : "repair-delegation"
+    ] : [],
+    ...conflicts.some(({ rootInstructions }) => rootInstructions === true) ? [
+      state.choices.codexRootInstructions === "replace" ? "keep-root" : "replace-root"
+    ] : [],
+    ...conflicts.some(({ delegation, rootInstructions }) => delegation === undefined && rootInstructions !== true) ? [
+      state.choices.keepManagedConflicts === true ? "replace-conflicts" : "keep-conflicts"
+    ] : [],
     "back",
     "cancel"
   ];
@@ -4201,6 +4210,36 @@ var press = (state, rows, key, scroll = { page: 1, max: 0 }, offer) => {
       const action = actions[state.action];
       if (action === "apply")
         return { state: { ...state, screen: "applying" }, command: "apply" };
+      if (action === "replace-root" || action === "keep-root")
+        return {
+          state: {
+            ...state,
+            action: 0,
+            scroll: 0,
+            review: undefined,
+            failure: undefined,
+            choices: {
+              ...state.choices,
+              codexRootInstructions: action === "replace-root" ? "replace" : "preserve"
+            }
+          },
+          command: "review"
+        };
+      if (action === "repair-delegation" || action === "keep-delegation")
+        return {
+          state: {
+            ...state,
+            action: 0,
+            scroll: 0,
+            review: undefined,
+            failure: undefined,
+            choices: {
+              ...state.choices,
+              codexDelegation: action === "repair-delegation" ? "repair" : "preserve"
+            }
+          },
+          command: "review"
+        };
       if (action === "keep-conflicts" || action === "replace-conflicts")
         return {
           state: {
@@ -4530,7 +4569,12 @@ var reviewLayout = (state, context) => {
   const g = glyphs(look);
   const heading_ = heading(context.dryRun ? "Review (dry run: would change, nothing is written)" : "Review", width);
   const actionLines = () => reviewActions(state).map((action, index) => {
-    const text = action === "apply" ? context.dryRun ? "Apply (dry run)" : (state.review?.conflicts?.length ?? 0) > 0 ? state.choices.keepManagedConflicts === true ? "Apply and keep current files" : "Apply and replace conflicts" : state.review?.replacePiRegistration === true ? "Apply and replace Pi package" : "Apply" : {
+    const conflicts = state.review?.conflicts ?? [];
+    const text = action === "apply" ? context.dryRun ? "Apply (dry run)" : conflicts.some(({ delegation, rootInstructions }) => delegation === undefined && rootInstructions !== true) ? state.choices.keepManagedConflicts === true ? "Apply and keep current files" : "Apply and replace conflicts" : state.review?.replacePiRegistration === true ? "Apply and replace Pi package" : conflicts.some(({ delegation }) => delegation !== undefined) ? state.choices.codexDelegation === "repair" ? "Apply managed delegation repair" : "Apply and keep current delegation" : conflicts.some(({ rootInstructions }) => rootInstructions === true) ? state.choices.codexRootInstructions === "replace" ? "Apply and back up AGENTS.md" : "Apply and keep AGENTS.md text" : "Apply" : {
+      "keep-delegation": "Keep current delegation",
+      "keep-root": "Keep existing AGENTS.md text",
+      "replace-root": "Review replacing AGENTS.md with backup",
+      "repair-delegation": "Review managed delegation repair",
       "keep-conflicts": "Keep current files",
       "replace-conflicts": "Replace conflicts",
       back: "Back",
