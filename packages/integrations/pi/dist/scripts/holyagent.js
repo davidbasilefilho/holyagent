@@ -37968,6 +37968,57 @@ var init_context2 = __esm(() => {
   LITERAL_RUN = /(?:"[^"]*" \| ){4,}"[^"]*"/g;
 });
 
+var switches, commandUsage = (command) => command.path[0] === "setup" ? command.path.length === 1 ? "setup [pi|claude|codex] [options]" : `${command.path.join(" ")} [options]` : command.usage, publicCommandHelp = (command) => {
+  const group = command.path[0];
+  const basic = command.path.length === 1 && group === "setup";
+  const flags = group === "setup" ? Object.entries(command.flags).filter(([name]) => Object.hasOwn(switches, name)) : Object.entries(command.flags);
+  const options = flags.map(([name, kind]) => {
+    const label = name === "force" ? "-f, --force" : `--${name}${kind === "string" ? " <value>" : ""}`;
+    return `  ${label.padEnd(30)}${switches[name] ?? ""}`.trimEnd();
+  });
+  const extraSetup = group === "setup" && command.path[1] !== "codex" && command.path[1] !== "claude";
+  const examples = basic ? ["holyagent setup", "holyagent setup codex --dry-run", "holyagent setup pi --help"] : group === "setup" ? [`holyagent ${command.path.join(" ")} --dry-run`] : [];
+  return [
+    command.summary,
+    "",
+    "Usage:",
+    `  holyagent ${commandUsage(command)}`,
+    "",
+    "Options:",
+    "  -h, --help                    Show this help.",
+    ...options,
+    ...extraSetup ? ["  --<capability> on|off         Change a named Pi capability."] : [],
+    ...examples.length ? ["", "Examples:", ...examples.map((example) => `  ${example}`)] : [],
+    ...group === "setup" ? basic ? [
+      "",
+      "The interactive screen lets you choose T3 Code/Pi, Claude Code or Codex and review changes.",
+      "Unattended bare setup targets Pi."
+    ] : [] : (command.notes?.length ?? 0) > 0 ? ["", "Details:", ...command.notes ?? []] : []
+  ].join(`
+`);
+};
+var init_public_help = __esm(() => {
+  switches = {
+    force: "Resolve reviewed Codex integration conflicts in the selected profile.",
+    scope: "Choose user, project or local settings.",
+    undo: "Remove only unchanged settings recorded by setup.",
+    "dry-run": "Preview changes without writing.",
+    form: "Choose headless or normal setup.",
+    "non-interactive": "Run without prompts or browser handoff.",
+    "no-tui": "Use line-based setup.",
+    worktrees: "Enable or disable new threads in worktrees (on|off).",
+    "device-access": "Enable or disable device setup (on|off).",
+    "skip-ctx7": "Skip Context7 preparation.",
+    "codex-home": "Choose an explicit absolute Codex profile.",
+    "root-only-catalog": "Select the reviewed native root-only catalog.",
+    "browser-executable": "Add a portable browser executable to the graphical chooser.",
+    "browse-browser": "Choose the verified OpenCode Browse profile by id.",
+    "open-browse": "Open the Browse handoff after an eligible Pi setup.",
+    "no-open-browse": "Skip the Browse handoff.",
+    "subagent-cache-ttl": "Choose the subagent cache window (1h|5m)."
+  };
+});
+
 var init_json_file2 = __esm(() => {
   init_json_file();
 });
@@ -38159,10 +38210,28 @@ ${plainText(output.text)}
       } : {}
     });
   }
-  const output = path.length === 0 ? topHelp(commands, words, surface) : commands.map((command) => help(command, words)).join(`
+  const output = path.length === 0 ? topHelp(commands, words, surface) : commands.map((command) => surface === "public" ? publicCommandHelp(forWords(command, words)) : help(command, words)).join(`
 `);
   return { stdout: `${output}
 `, stderr: "", code: 0 };
+}, publicStatus = (value) => {
+  if (Array.isArray(value))
+    return value.map((entry) => "- " + publicStatus(entry)).join(`
+`);
+  if (value === null || value === undefined)
+    return "";
+  if (typeof value === "string")
+    return plainText(value);
+  if (typeof value === "number" || typeof value === "boolean" || typeof value === "bigint")
+    return String(value);
+  if (typeof value !== "object")
+    return "";
+  return Object.entries(value).filter(([, entry]) => entry !== undefined).map(([key, entry]) => {
+    const label = key.replaceAll(/[-_]|(?=[A-Z])/g, " ").trim();
+    const text = publicStatus(entry);
+    return `${plainText(label.charAt(0).toUpperCase() + label.slice(1))}: ${text}`;
+  }).join(`
+`);
 }, agentReportError = (path) => new Usage({
   message: `Could not read a nonempty regular report file at ${path}`,
   hint: "Pass a readable file with --report-file."
@@ -38364,7 +38433,8 @@ ${plainText(output.text)}
     };
   if (output instanceof Streamed)
     return { stdout: emitted.join(""), stderr: "", code: output.code };
-  const stdout = renderRecord(output);
+  const stdout = surface === "public" ? publicStatus(output) + `
+` : renderRecord(output);
   return { stdout, stderr: "", code: 0 };
 }), agentHint = (tag, hint) => {
   if (tag === "StdinMissing")
@@ -38404,6 +38474,7 @@ var init_program = __esm(() => {
   init_config();
   init_context2();
   init_errors4();
+  init_public_help();
   init_public_maintenance();
   init_setup3();
   init_version();

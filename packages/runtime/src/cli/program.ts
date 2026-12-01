@@ -22,6 +22,7 @@ import { COMMANDS } from "./commands.ts"
 import { agentHostOf, loadConfig } from "./config.ts"
 import { decodeInputValueBy, decodeJsonInputBy, readInputBy, readReport } from "./context.ts"
 import { describeFailure, plainText, StdinMissing, Usage } from "./errors.ts"
+import { publicCommandHelp } from "./public-help.ts"
 import { PUBLIC_MAINTENANCE_COMMANDS } from "./public-maintenance.ts"
 import { PUBLIC_SETUP_COMMANDS, SETUP_COMMANDS } from "./setup.ts"
 import {
@@ -187,8 +188,33 @@ const showHelp = (
   const output =
     path.length === 0
       ? topHelp(commands, words, surface)
-      : commands.map((command) => help(command, words)).join("\n")
+      : commands
+          .map((command) =>
+            surface === "public"
+              ? publicCommandHelp(forWords(command, words))
+              : help(command, words),
+          )
+          .join("\n")
   return { stdout: `${output}\n`, stderr: "", code: 0 }
+}
+
+// Public commands normally return formatted reports. Keep future structured results human too;
+// the agent and private host protocols still go through their own encoders.
+const publicStatus = (value: unknown): string => {
+  if (Array.isArray(value)) return value.map((entry) => "- " + publicStatus(entry)).join("\n")
+  if (value === null || value === undefined) return ""
+  if (typeof value === "string") return plainText(value)
+  if (typeof value === "number" || typeof value === "boolean" || typeof value === "bigint")
+    return String(value)
+  if (typeof value !== "object") return ""
+  return Object.entries(value)
+    .filter(([, entry]) => entry !== undefined)
+    .map(([key, entry]) => {
+      const label = key.replaceAll(/[-_]|(?=[A-Z])/g, " ").trim()
+      const text = publicStatus(entry)
+      return `${plainText(label.charAt(0).toUpperCase() + label.slice(1))}: ${text}`
+    })
+    .join("\n")
 }
 
 const agentReportError = (path: string) =>
@@ -491,7 +517,7 @@ const execute = (given: ReadonlyArray<string>, initialHost: Host, surface: CliSu
       }
     if (output instanceof Streamed)
       return { stdout: emitted.join(""), stderr: "", code: output.code }
-    const stdout = renderRecord(output)
+    const stdout = surface === "public" ? publicStatus(output) + "\n" : renderRecord(output)
     return { stdout, stderr: "", code: 0 }
   })
 
