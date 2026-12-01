@@ -28764,7 +28764,7 @@ description: "@catalog"
 
 # Babysit delivery
 
-Start after every relevant push or merge without waiting for another request. Record repository, ref, exact SHA, expected checks and authorized outputs. Choose the matching path. Get the expected outputs from the request and repository workflow, not from assumptions.
+Start after pushing commits that trigger CI, opening or updating a pull request, or merging one. Do not wait for another request. Record repository, ref, exact SHA, expected checks and authorized outputs. Choose the matching path. Get the expected outputs from the request and repository workflow, not from assumptions.
 
 ## Exact-revision CI and outputs
 
