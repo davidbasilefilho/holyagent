@@ -169,12 +169,17 @@ test.each(["native", "environment", "explicit"] as const)(
   25_000,
 )
 
-test("default-profile TUI lists delegation and foreign root instructions, cancels, revalidates and merges one block", async () => {
+const conflictedProfile = async () => {
   const home = nativeHome()
   const config = join(home, "config.toml")
   const instructions = join(home, "AGENTS.md")
   await Bun.write(config, originalConfig)
   await Bun.write(instructions, marker)
+  return { config, instructions }
+}
+
+test("default-profile TUI lists both conflicts and cancels without writing", async () => {
+  const { config, instructions } = await conflictedProfile()
   // Setup reports the canonical profile. On macOS, TMPDIR itself may use a symlinked ancestor.
   const configPath = await realpath(config)
   const instructionsPath = await realpath(instructions)
@@ -195,28 +200,43 @@ test("default-profile TUI lists delegation and foreign root instructions, cancel
   expect(cancelled.stdout).toContain("setup cancelled; nothing was written")
   expect(await Bun.file(config).text()).toBe(originalConfig)
   expect(await Bun.file(instructions).text()).toBe(marker)
-  await tui(["setup", "codex"], async (input) => {
+}, 30_000)
+
+test("default-profile TUI rejects an edit after review before writing", async () => {
+  const { config, instructions } = await conflictedProfile()
+  const edited = originalConfig + "# new edit\n"
+  const result = await tui(["setup", "codex"], async (input) => {
     await input.review(input.initial)
-    await Bun.write(config, originalConfig + "# new edit\n")
+    await Bun.write(config, edited)
     await expect(input.apply(input.initial, new AbortController().signal)).rejects.toThrow(
       /changed after review/,
     )
     return { _tag: "Cancelled" }
   })
-  for (let i = 0; i < 2; i++) {
-    const output = await tui(["setup", "codex"], async (input) => {
+  expect(result.stdout).toContain("setup cancelled; nothing was written")
+  expect(await Bun.file(config).text()).toBe(edited)
+  expect(await Bun.file(instructions).text()).toBe(marker)
+}, 30_000)
+
+test("default-profile TUI keeps user instructions and installs one idempotent managed block", async () => {
+  const { config, instructions } = await conflictedProfile()
+  // Keep both review/apply iterations in the same TUI session. Browser discovery on Windows
+  // queries native registries before each launch and is unrelated to these profile assertions.
+  const output = await tui(["setup", "codex"], async (input) => {
+    const apply = async () => {
       await input.review(input.initial)
-      return {
-        _tag: "Applied",
-        applied: await input.apply(input.initial, new AbortController().signal),
-      }
-    })
-    expect(output.code, output.stdout + output.stderr).toBe(0)
-    const text = await Bun.file(instructions).text()
-    expect(text.startsWith(marker)).toBe(true)
-    expect(text.match(/holyagent:managed-root:start/g)).toHaveLength(1)
-    expect((await Bun.file(config).text()).startsWith(originalConfig + "# new edit\n")).toBe(true)
-  }
+      const applied = await input.apply(input.initial, new AbortController().signal)
+      expect(applied.ok, applied.lines.join("\n")).toBe(true)
+      const text = await Bun.file(instructions).text()
+      expect(text.startsWith(marker)).toBe(true)
+      expect(text.match(/holyagent:managed-root:start/g)).toHaveLength(1)
+      expect((await Bun.file(config).text()).startsWith(originalConfig)).toBe(true)
+      return applied
+    }
+    await apply()
+    return { _tag: "Applied", applied: await apply() }
+  })
+  expect(output.code, output.stdout + output.stderr).toBe(0)
 }, 30_000)
 
 test.each(["--force", "-f"] as const)(
