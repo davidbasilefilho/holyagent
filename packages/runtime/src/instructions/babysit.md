@@ -16,6 +16,15 @@ For a standalone push, follow its commit without assuming a PR or publication. F
 - Verify each expected output where it is delivered. A green build is not publication. If a release or package was expected, verify its exact version, revision and availability through the authoritative release or registry surface. Keep tracking until every expected item is verified or has a named blocker.
 - With no PR, finish when that commit's applicable checks and expected outputs are verified or blocked. Do not create a PR or wait for a merge just to finish monitoring.
 
+## Read evidence before asking
+
+- Inspect check runs and annotations for the exact revision and read failed job logs. For a PR, read the PR conversation, reviews and review threads, including bot comments. Use authorized tools. A restricted external dashboard is not evidence that the PR or check annotations are inaccessible.
+- Take the reported finding type, file path, line anchor and reported revision from the accessible source when present. Attribute the report and say what you could verify independently. Do not retrieve or copy secret values to explain a finding. Do not ask the user to relay information already available to you.
+- If access is denied, name the blocked source and the specific missing fact. If a source has not been checked, check it before calling it blocked. Continue independent authorized work. Ask only for a needed decision or authorization, or for essential information no authorized source can supply. Never bypass access or replace required approval.
+
+- Visible comment: “Fixture policy finding at `sample/config.txt#L17` on `fixture-head`.” Even if the dashboard is restricted, use the comment's metadata without a question and leave independent confirmation separate.
+- Access denied: The authorized connector gets 403 for the needed evidence, and no accessible source provides a location. Keep the location Unknown, continue independent checks and ask for authorized access or the minimum non-sensitive metadata only if that missing fact is essential.
+
 ## Pull requests and merge
 
 Bind the PR to its repository, source, base and exact head SHA. Read branch protections, required approvals and reviews, external findings, unresolved threads and mergeability. Verify reviewer claims against the exact revision, preserve review independence, fix material in-scope findings and record the evidence. Revalidate affected checks and reviews when the head or base changes. Do not reuse a green check or review from a different revision.
