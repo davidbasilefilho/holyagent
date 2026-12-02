@@ -4,11 +4,11 @@ HolyAgent gives your coding agent a workflow for direct fixes and larger deliver
 
 Describe what you want. For coordinated work, the root records an Intent, gives specialists scoped Assignments, and checks the result against evidence before accepting it.
 
-[T3 Code](https://github.com/pingdotgg/t3code) is the only supported interface. HolyAgent runs through its Pi provider; Pi is the backend, not a separate supported interface.
+[T3 Code](https://github.com/pingdotgg/t3code) is the supported interface for local development. HolyAgent runs through T3 Code’s Pi provider; Pi is the backend, not a separate supported interface. Claude Code Cloud and [Codex Cloud](docs/install/codex-cloud.md) are also supported.
 
 ## How do I install it?
 
-Install and open T3 Code, then follow the [T3 Code quickstart](docs/usage.md#install) to install the backend, run `holyagent setup` and open your first thread. See [migration](docs/usage.md#migrate-to-t3-code) if you used standalone Claude Code or Pi.
+For local development, install and open T3 Code, then follow the [T3 Code quickstart](docs/usage.md#install) to install the backend, run `holyagent setup` and open your first thread. See [migration](docs/usage.md#migrate-to-t3-code) if you are moving from standalone Claude Code or Pi.
 
 For agent-led setup, copy this into your agent:
 
@@ -60,7 +60,7 @@ bunx --no-install mise run verify   # type-check, lint, format check and tests
 
 ## Special thanks
 
-- [HolyClaude](docs/decisions.md), the predecessor plugin whose one long session was audited to shape HolyAgent's decisions.
+- [HolyClaude](docs/decisions.md), [HolyCodex](https://github.com/davidbasilefilho/holycodex) and [HolyPi](https://github.com/davidbasilefilho/holypi), the projects that helped shape HolyAgent. A long HolyClaude session was audited to inform its design.
 - [t3dotgg/tstack](https://github.com/t3dotgg/tstack), for the inspiration.
 - Anthropic's [frontend-design](docs/attributions.md#design-skill-sources) skill, an inspiration for the design skills.
 - [Context7](https://context7.com), [Effect](https://effect.website), [Bun](https://bun.sh), [mise](https://mise.jdx.dev), [hk](https://hk.jdx.dev), [TOON](https://toonformat.dev), [acorn](https://github.com/acornjs/acorn), [ripgrep](https://github.com/BurntSushi/ripgrep) and [fd](https://github.com/sharkdp/fd), the software HolyAgent builds with or needs.

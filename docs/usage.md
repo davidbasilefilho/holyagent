@@ -16,7 +16,7 @@ The root checks small, low-risk requests directly. It uses Assignments for work 
 
 ## Install
 
-T3 Code is the supported user-facing interface for the Pi integration. Pi's command line below installs and configures the backend; start your HolyAgent work in T3 Code, not in a standalone Pi session. Native Codex has a separate setup and startup path described below.
+T3 Code is the supported user-facing interface for the Pi integration. Pi's command line below installs and configures the backend; start your HolyAgent work in T3 Code, not in a standalone Pi session. Claude Code Cloud and [managed Codex Cloud](install/codex-cloud.md) are also supported. Native Codex has a separate setup and startup path described below.
 
 1. Install and open [T3 Code](https://github.com/pingdotgg/t3code) once so it creates its settings directory. Install [Bun](https://bun.sh), Node.js 22.19 or newer, Git and an authenticated GitHub CLI (`gh`). On Windows install Git for Windows with Git Bash. See [requirements](requirements.md).
 2. Keep a compatible Pi on `PATH`. If it is missing, use the [official Pi installer](https://docs.pi.dev/latest/quickstart) or run `npm install -g --ignore-scripts @earendil-works/pi-coding-agent@latest`. Use your original installation method to update an incompatible Pi, and compare versions first so you do not downgrade. Install the HolyAgent package at user scope. Replace `<version>` with the published version you want. Use the [0.3.4 quickstart](https://github.com/davidbasilefilho/holyagent/blob/holyagent-0.3.4/docs/usage.md#install) for that release. [npm versions](https://www.npmjs.com/package/holyagent?activeTab=versions) · [GitHub releases](https://github.com/davidbasilefilho/holyagent/releases)
@@ -64,7 +64,7 @@ The result shows changes, warnings and next steps. Use **Full details** or press
 
 ## Legacy Claude integration reference
 
-The Claude-specific sections below describe historical behavior and the retained development integration. Its `/holyagent:setup` command uses the plugin's bundled runtime. Follow the [T3 Code quickstart](#install) for the supported installation.
+The Claude-specific sections below describe historical behavior and the retained development integration. Its `/holyagent:setup` command uses the plugin's bundled runtime. For local development, follow the [T3 Code quickstart](#install).
 
 ## User settings
 
@@ -148,7 +148,7 @@ The session-start hint already checks the user, project and local settings ([Fir
 
 ## Pi
 
-HolyAgent also runs on the Pi coding agent, as a Pi package with the same root, the 18 specialists and the skills ([components.md](components.md), [pi/README.md](pi/README.md)). Pi runs on Node.js; the package's CLI runs on Bun, so both must be installed. **T3 Code is the only supported interface for HolyAgent**: it runs your own Pi through `pi --mode rpc`, and HolyAgent uses its browser, dialogs, pickers and worktrees ([pi/t3-code.md](pi/t3-code.md)).
+HolyAgent also runs on the Pi coding agent, as a Pi package with the same root, the 18 specialists and the skills ([components.md](components.md), [pi/README.md](pi/README.md)). Pi runs on Node.js; the package's CLI runs on Bun, so both must be installed. **T3 Code is the supported local development interface**: it runs your own Pi through `pi --mode rpc`, and HolyAgent uses its browser, dialogs, pickers and worktrees ([pi/t3-code.md](pi/t3-code.md)).
 
 Follow [Install](#install) for user-scope setup. For project-local backend settings and their trust requirements, see [Pi installation](pi/installation.md#global-and-project-local-installs).
 
@@ -315,4 +315,4 @@ T3 Code drives Claude Code through the Claude Agent SDK. From its source (read 2
 - It exposes tools under `mcp__t3-code__`: `html_render` and `html_preview` for visual replies, `preview_*` and `t3_preview_*` for the integrated browser and `device_*` for simulators. Every agent inherits them; the root uses `html_render` and `html_preview`, and the visual specialists use the browser and device tools named in their interface inspection rules. Tool names differ across T3 versions.
 - Its "Auto-compact after" setting maps to Claude Code's top-level `autoCompactWindow`, which HolyAgent never sets; the Opus 5.5 entry of `modelSettings` takes precedence over it for the root in the same file.
 
-This section is about the Claude plugin under T3 Code. T3 Code is the only supported interface, where it runs Pi through `pi --mode rpc`; what that does, including which T3 tools are kept and which are deactivated, is in [pi/t3-code.md](pi/t3-code.md), and the setup screen is in [Pi](#the-t3-code-setup-screen).
+This section is about the Claude plugin under T3 Code. T3 Code is the supported interface for local development, where it runs Pi through `pi --mode rpc`; what that does, including which T3 tools are kept and which are deactivated, is in [pi/t3-code.md](pi/t3-code.md), and the setup screen is in [Pi](#the-t3-code-setup-screen).
