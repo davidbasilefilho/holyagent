@@ -109,6 +109,14 @@ test.each([
     "disconfirmed premise without unapproved substitution",
     [/false premise.*concrete blocker/i, /do not silently substitute/i],
   ],
+  [
+    "CI and PR evidence is retrieved before asking",
+    [
+      /before asking.*babysit.*checks.*PR conversation/i,
+      /denied access.*not yet checked/i,
+      /ask only for.*decision.*authorization.*fact/i,
+    ],
+  ],
 ] as const)("root communication guidance reaches every entry point: %s", async (_case, checks) => {
   const startup = await Effect.runPromise(
     codexStartupFiles(join(import.meta.dir, "unused-profile")),
