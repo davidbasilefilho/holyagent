@@ -14,3 +14,9 @@ new downloads or self-updates. HolyAgent's dependency updater remains the author
 
 Keep checkout-specific skills here. `.agents/skills` is a relative symlink to this directory.
 HolyAgent’s packaged skills live in the integrations, not in this directory.
+
+Git checks out this link normally on macOS and Linux filesystems that support symlinks.
+On Windows, enable Developer Mode (or use an account allowed to create symbolic links) and
+clone with `git clone -c core.symlinks=true <url>`. With `core.symlinks=false`, Git writes the
+target as a text file, not a directory; `.claude/skills` remains the canonical directory.
+See [Git's core.symlinks documentation](https://git-scm.com/docs/git-config#Documentation/git-config.txt-coresymlinks).

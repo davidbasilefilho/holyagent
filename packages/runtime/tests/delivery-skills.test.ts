@@ -53,7 +53,9 @@ test("the generated catalog has one babysit and identical descriptions for each 
   expect(exposed.some((path) => retired.test(path))).toBe(false)
   for (const { path, content } of codexSkillFiles) {
     expect(description(content)).toBe(SKILL_DESCRIPTIONS[path.split("/")[1]!])
-    expect(await Bun.file(new URL(`../../../.claude/${path}`, import.meta.url)).exists()).toBe(false)
+    expect(await Bun.file(new URL(`../../../.claude/${path}`, import.meta.url)).exists()).toBe(
+      false,
+    )
   }
   const discovery = description(BABYSIT_SKILL.content) as string
   expect(discovery).toContain("pushing commits that trigger CI")
