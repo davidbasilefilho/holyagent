@@ -24,7 +24,7 @@ Ordinary setup checks the plugin API without pinning the installed CLI. Those ch
 
 ## Managed Codex Cloud
 
-**Untested; pull requests welcome.** The maintainer has not tested managed Codex Cloud and will not: testing the Codex Cloud setup is not worth losing his mind over. Earlier builds worked in local (native) Codex, which stays supported; only the Cloud route is untested.
+**Untested; pull requests welcome.** The maintainer has not tested managed Codex Cloud and will not: testing the Codex Cloud setup is not worth losing his mind over. Earlier builds worked in local (native) Codex, which stays supported; only the Cloud route is untested. An agent following the Cloud route proceeds and reports that the route is untested.
 
 Use the [Install script in your existing personal environment](../../../docs/install/codex-cloud.md#personal-account-prepare-the-existing-environment). Verify native discovery and use separately in a new managed task. The local `CODEX_HOME` setup above does not configure Cloud.
 

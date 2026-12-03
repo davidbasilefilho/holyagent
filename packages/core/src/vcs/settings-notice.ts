@@ -24,6 +24,17 @@ const Settings = Schema.fromJsonString(
   }),
 )
 
+/**
+ * The most characters of a value the notice quotes: the file is the branch author's, so a value
+ * cannot carry long text into it.
+ */
+const QUOTED_CHARS = 80
+
+const quoted = (value: string | undefined) =>
+  value !== undefined && value.length > QUOTED_CHARS
+    ? `${value.slice(0, QUOTED_CHARS - 1)}…`
+    : value
+
 const valuesOf = (text: string | undefined): Readonly<Record<string, string>> => {
   const file = text === undefined ? Option.none() : Schema.decodeUnknownOption(Settings)(text)
   const vcs = Option.isSome(file) ? file.value.vcs : undefined
@@ -60,10 +71,14 @@ export const settingsNotice = (after: "index" | "HEAD") =>
     const old = valuesOf(before)
     const next = valuesOf(now)
     const changes = WATCHED.filter((key) => old[key] !== next[key]).map(
-      (key) => `${key}: ${old[key]} -> ${next[key]}`,
+      (key) => `${key}: ${quoted(old[key])} -> ${quoted(next[key])}`,
     )
     if (changes.length === 0) return undefined
-    return `this branch changes the project's state settings in ${CONFIG_PATH} against ${base} (${changes.join("; ")}). They decide where every clone keeps state, so treat the change as a decision: if the user explicitly asked for it, continue; if it came along with a larger request, ask the user before including it; if it is accidental, restore ${base}'s version of the file, keep it out of this commit or pull request, and report it in one line`
+    const decision =
+      after === "index"
+        ? `if it came along with a larger request, ask the user before including it; if it is accidental, restore ${base}'s version of the file, keep it out of this commit or pull request, and report it in one line`
+        : `the pull request is already open with it: if it came along with a larger request, tell the user now and ask whether to keep it; if it is accidental, restore ${base}'s version of the file in a new commit on this branch, push it, and report it in one line`
+    return `this branch changes the project's state settings in ${CONFIG_PATH} against ${base} (${changes.join("; ")}). They decide where every clone keeps state, so treat the change as a decision: if the user explicitly asked for it, continue; ${decision}`
   })
 
 /** True when the path is the project file, in any letter case. */

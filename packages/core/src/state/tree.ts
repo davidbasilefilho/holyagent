@@ -51,6 +51,7 @@ import { definedEnv, looksLikeAgent } from "./portable.ts"
 import { spawn } from "./process.ts"
 import { scanFiles } from "./scan.ts"
 import {
+  orNone,
   originEntry,
   type ResolvedSettings,
   resolveSettings,
@@ -172,10 +173,11 @@ const NOT_A_REPOSITORY = /not a git repository|command not found/i
 
 /**
  * Both state settings, resolved by layer (see {@link resolveSettings}): the clone's git config, the
- * user's entry for the project, then the project file on `origin/HEAD`.
+ * user's entry for the project, then the project file on `origin/HEAD`. `lenient` reads a project
+ * file that cannot be used as naming nothing.
  */
-const stateSettings = (top: string, env: Environment) =>
-  resolveSettings((args) => git(top, env, args))
+const stateSettings = (top: string, env: Environment, lenient: boolean = false) =>
+  resolveSettings((args) => git(top, env, args), lenient)
 
 /**
  * The mode the project uses: the resolved one, else `local`. A project that chose none keeps its
@@ -322,8 +324,34 @@ const isDirectory = (path: string) =>
   )
 
 /**
+ * True when the branch exists, locally or as its remote copy, and holds no state records: a work
+ * branch, which state must never be committed on. Records are anything of `.holyagent/` besides the
+ * project's config, so a state branch made but not yet written to is not told from a work branch.
+ */
+const isWorkBranch = (top: string, env: Environment, branch: string) =>
+  Effect.gen(function* () {
+    for (const ref of [`refs/heads/${branch}`, `refs/remotes/origin/${branch}`]) {
+      const listed = yield* git(top, env, [
+        "ls-tree",
+        "-z",
+        "--name-only",
+        ref,
+        "--",
+        `${STATE_DIRECTORY}/`,
+      ])
+      if (listed.code !== 0) continue
+      return !listed.stdout
+        .split("\0")
+        .some((path) => path !== "" && path !== `${STATE_DIRECTORY}/${CONFIG_FILE}`)
+    }
+    return false
+  })
+
+/**
  * The name of the state branch: the resolved setting, else {@link DEFAULT_STATE_BRANCH}, checked as
- * a branch name: a name another person wrote in the project file is not trusted to be one.
+ * a branch name: a name another person wrote in the project file is not trusted to be one, and a
+ * configured name of an existing branch that holds no state records is refused, so that state never
+ * lands on a work branch.
  */
 const stateBranch = (top: string, env: Environment, read?: ResolvedSettings) =>
   Effect.gen(function* () {
@@ -338,6 +366,11 @@ const stateBranch = (top: string, env: Environment, read?: ResolvedSettings) =>
       return yield* new StateIo({
         path: top,
         cause: `"${branch}" is not a branch name; set ${STATE_BRANCH_KEY} in git config (or the stateBranch setting of the project) to one`,
+      })
+    if (branch !== DEFAULT_STATE_BRANCH && (yield* isWorkBranch(top, env, branch)))
+      return yield* new StateIo({
+        path: top,
+        cause: `"${branch}" is an existing branch that holds no state records, so state would land on a work branch; set ${STATE_BRANCH_KEY} in git config (or the stateBranch setting of the project) to a name no branch has`,
       })
     return branch
   })
@@ -1928,17 +1961,20 @@ export const setStateMode = (
     return yield* withFileLock(
       join(common, "holyagent", "worktree.lock"),
       Effect.gen(function* () {
-        const settings = yield* stateSettings(top, env)
+        // A write to the clone's own settings outranks a project file that cannot be used, so that
+        // file counts as naming nothing and the write can put the settings right.
+        const settings = yield* stateSettings(top, env, scope === "clone")
         const previous = yield* stateModeOf(top, env, settings)
         const chosen = settings.mode !== undefined
         const written = yield* target(top, env, scope, "stateMode")
         // The clone's own setting outranks the user's entry, which then changes nothing in effect.
         const effective = scope === "user" && settings.modeSource === "clone" ? previous : mode
         if (previous === "branch" && effective !== "branch") {
-          const branch = yield* stateBranch(top, env, settings)
+          const branch = yield* orNone(stateBranch(top, env, settings), scope === "clone")
           if (
-            (yield* refExists(top, env, `refs/heads/${branch}`)) ||
-            (yield* refExists(top, env, `refs/remotes/origin/${branch}`))
+            branch !== undefined &&
+            ((yield* refExists(top, env, `refs/heads/${branch}`)) ||
+              (yield* refExists(top, env, `refs/remotes/origin/${branch}`)))
           )
             return yield* new StateModeRefused({
               reason: `this clone already has the ${branch} branch, and its records are not moved into the work tree`,
@@ -2020,13 +2056,20 @@ export const setStateBranch = (
       !(yield* gitSucceeds(top, env, ["check-ref-format", `refs/heads/${branch}`]))
     )
       return yield* new StateModeRefused({ reason: `"${name}" is not a branch name` })
+    if (branch !== DEFAULT_STATE_BRANCH && (yield* isWorkBranch(top, env, branch)))
+      return yield* new StateModeRefused({
+        reason: `"${branch}" is an existing branch that holds no state records, so state would land on a work branch`,
+      })
     return yield* withFileLock(
       join(common, "holyagent", "worktree.lock"),
       Effect.gen(function* () {
-        const settings = yield* stateSettings(top, env)
-        const previous = yield* stateBranch(top, env, settings)
+        const settings = yield* stateSettings(top, env, scope === "clone")
+        // A name in effect that cannot be used (see stateBranch) holds no records of the project.
+        const current = yield* orNone(stateBranch(top, env, settings), scope === "clone")
+        const previous = current ?? DEFAULT_STATE_BRANCH
         const written = yield* target(top, env, scope, "stateBranch")
         if (
+          current !== undefined &&
           previous !== branch &&
           (yield* stateModeOf(top, env, settings)) === "branch" &&
           ((yield* refExists(top, env, `refs/heads/${previous}`)) ||

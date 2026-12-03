@@ -46,6 +46,16 @@ const settingNotes = (
   projectFile: `for everyone, set "${setting}": "${value}" under "vcs" in .holyagent/config.json on the default branch through a PR`,
 })
 
+/**
+ * What a state setting write prints when the settings cannot be read back: a write to this clone's
+ * git config stands even while a project file that cannot be used blocks the read, so the reason
+ * replaces the view; a write to the user's entry reports the failure.
+ */
+const readBack =
+  (scope: "user" | "clone") =>
+  <E extends { readonly message: string }>(error: E) =>
+    scope === "clone" ? Effect.succeed({ unresolved: error.message }) : Effect.fail(error)
+
 /** Adapts parsed CLI values to shared core operations and renders the existing views. */
 export const coreCommand = (name: string) => (call: Call) =>
   Effect.gen(function* () {
@@ -357,7 +367,7 @@ export const coreCommand = (name: string) => (call: Call) =>
         )
         const changed = yield* stateMode(context, { mode, scope })
         return present({
-          ...(yield* stateMode(context, {})),
+          ...(yield* stateMode(context, {}).pipe(Effect.catchTag("StateIo", readBack(scope)))),
           ...("previous" in changed
             ? { previous: changed.previous, ...settingNotes(changed, scope, "stateMode", mode) }
             : {}),
@@ -369,7 +379,7 @@ export const coreCommand = (name: string) => (call: Call) =>
         if (given === undefined) return present({ ...(yield* stateBranch(context, {})) })
         const changed = yield* stateBranch(context, { branch: given, scope })
         return present({
-          ...(yield* stateBranch(context, {})),
+          ...(yield* stateBranch(context, {}).pipe(Effect.catchTag("StateIo", readBack(scope)))),
           ...("previous" in changed
             ? { previous: changed.previous, ...settingNotes(changed, scope, "stateBranch", given) }
             : {}),

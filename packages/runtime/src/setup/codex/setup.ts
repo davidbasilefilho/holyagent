@@ -368,16 +368,20 @@ const priorMarketplaceProof = Effect.fn("priorCodexMarketplaceProof")(function* 
   const catalog = installed[0]
   if (catalog === undefined || (yield* read(oldHome, catalog.path)) !== catalog.content) return
   yield* checkPluginTree(oldHome, pluginRoot, installed.slice(1), false)
+  // A retired skill is owned only while its recorded digest is one it shipped under.
+  const retiredAt = new Map<string, keyof typeof retiredSkillDigests>([
+    [priorHillclimb, "hillclimb-iteration"],
+    [retiredWorkflow.path, "holyagent-workflow"],
+  ])
   for (const { path } of installed) {
     const file = yield* read(oldHome, path)
+    const retired = retiredAt.get(path)
     if (
       file === undefined ||
       !Object.hasOwn(receipt.files, path) ||
       digest(file) !== receipt.files[path] ||
-      (path === priorHillclimb &&
-        !retiredSkillDigests["hillclimb-iteration"].some(
-          (shipped) => receipt.files[path] === shipped,
-        ))
+      (retired !== undefined &&
+        !retiredSkillDigests[retired].some((shipped) => receipt.files[path] === shipped))
     )
       return
   }

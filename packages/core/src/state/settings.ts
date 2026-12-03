@@ -99,21 +99,37 @@ const userEntries = <E, R>(run: GitRun<E, R>) =>
     Effect.map((ran) => (ran.code === 0 ? entries(ran.stdout) : new Map<string, string>())),
   )
 
-/** The two settings the project file names on the default branch; absent or unreadable is none. */
-const projectValues = <E, R>(run: GitRun<E, R>) =>
+/**
+ * The effect, or with `lenient` its failure read as no value: what a write to this clone's own
+ * settings, which outrank the layers it skips over, does not depend on.
+ */
+export const orNone = <A, E, R>(
+  effect: Effect.Effect<A, E, R>,
+  lenient: boolean,
+): Effect.Effect<A | undefined, E, R> =>
+  lenient ? effect.pipe(Effect.orElseSucceed(() => undefined)) : effect
+
+/**
+ * The two settings the project file names on the default branch; absent is none, and unreadable is
+ * an error unless `lenient`, which reads it as none.
+ */
+const projectValues = <E, R>(run: GitRun<E, R>, lenient: boolean) =>
   run(["show", PROJECT_FILE]).pipe(
     Effect.flatMap((ran) =>
       ran.code !== 0
         ? Effect.succeed(undefined)
-        : Schema.decodeUnknownEffect(ProjectFile)(ran.stdout).pipe(
-            Effect.map((file) => file.vcs ?? {}),
-            Effect.mapError(
-              (error) =>
-                new StateIo({
-                  path: PROJECT_FILE_NAME,
-                  cause: `it cannot be read for the state settings (${error.message}); fix it on the default branch`,
-                }),
+        : orNone(
+            Schema.decodeUnknownEffect(ProjectFile)(ran.stdout).pipe(
+              Effect.map((file) => file.vcs ?? {}),
+              Effect.mapError(
+                (error) =>
+                  new StateIo({
+                    path: PROJECT_FILE_NAME,
+                    cause: `it cannot be read for the state settings (${error.message}); fix it on the default branch`,
+                  }),
+              ),
             ),
+            lenient,
           ),
     ),
   )
@@ -129,11 +145,14 @@ const trimmed = (value: string | undefined) => {
  * git config under the project's entry (`holyagent.<host>/<owner>/<repo>.stateMode`), then the
  * project file `.holyagent/config.json` as the default branch holds it on `origin/HEAD`, never the
  * checkout's copy, so a branch cannot change where state goes for the others. Nothing is
- * discovered: a project with no layer has not chosen. The user and project layers are read, in one
- * round, only when the clone leaves a setting that matters open (the branch name matters only in
- * `branch` mode).
+ * discovered: a project with no layer has not chosen. The user layer is read only when the clone
+ * leaves a setting that matters open (the branch name matters only in `branch` mode), and the
+ * project file only when the clone and user layers leave one of the two open, so a project whose
+ * user entry decides both never reads it. With `lenient`, a project file that cannot be used (not
+ * valid, or naming no valid mode) counts as naming nothing: a write to this clone's own settings,
+ * which outrank it, must still work to put the settings right.
  */
-export const resolveSettings = <E, R>(run: GitRun<E, R>) =>
+export const resolveSettings = <E, R>(run: GitRun<E, R>, lenient: boolean = false) =>
   Effect.gen(function* () {
     const local = entries(
       (yield* run(["config", "--local", "-z", "--get-regexp", "^holyagent\\.state(mode|branch)$"]))
@@ -144,28 +163,32 @@ export const resolveSettings = <E, R>(run: GitRun<E, R>) =>
     let branch = trimmed(local.get(STATE_BRANCH_KEY.toLowerCase()))
     let branchSource: SettingSource = branch === undefined ? "unset" : "clone"
     if (mode === undefined || (mode === "branch" && branch === undefined)) {
-      const [entry, user, project] = yield* Effect.all(
-        [originEntry(run), userEntries(run), projectValues(run)],
-        { concurrency: "unbounded" },
-      )
+      const [entry, user] = yield* Effect.all([originEntry(run), userEntries(run)], {
+        concurrency: "unbounded",
+      })
       const own = (setting: "stateMode" | "stateBranch") =>
         entry === undefined ? undefined : user.get(userKey(entry, setting).toLowerCase())
       if (mode === undefined) {
-        const fromUser = yield* parseStateMode(
+        mode = yield* parseStateMode(
           own("stateMode"),
           `${entry === undefined ? "" : userKey(entry, "stateMode")} in the global git config`,
         )
-        const fromProject = yield* parseStateMode(project?.stateMode, PROJECT_FILE_NAME)
-        mode = fromUser ?? fromProject
-        modeSource =
-          fromUser !== undefined ? "user" : fromProject !== undefined ? "project" : "unset"
+        if (mode !== undefined) modeSource = "user"
       }
       if (branch === undefined) {
-        const fromUser = trimmed(own("stateBranch"))
-        const fromProject = trimmed(project?.stateBranch)
-        branch = fromUser ?? fromProject
-        branchSource =
-          fromUser !== undefined ? "user" : fromProject !== undefined ? "project" : "unset"
+        branch = trimmed(own("stateBranch"))
+        if (branch !== undefined) branchSource = "user"
+      }
+      if (mode === undefined || branch === undefined) {
+        const project = yield* projectValues(run, lenient)
+        if (mode === undefined) {
+          mode = yield* orNone(parseStateMode(project?.stateMode, PROJECT_FILE_NAME), lenient)
+          if (mode !== undefined) modeSource = "project"
+        }
+        if (branch === undefined) {
+          branch = trimmed(project?.stateBranch)
+          if (branch !== undefined) branchSource = "project"
+        }
       }
     }
     return { mode, modeSource, branch, branchSource } satisfies ResolvedSettings

@@ -10,7 +10,7 @@
 
 Before asking a question or running setup, identify the active harness and execution environment from the host's task metadata or UI and the user's stated context. A `codex` binary, a Linux container or a checkout is not evidence that this is a managed Codex Cloud task. Do not inspect credentials or dump environment variables to identify the host.
 
-**Untested; pull requests welcome.** The maintainer has not tested managed Codex Cloud and will not: testing the Codex Cloud setup is not worth losing his mind over. Earlier builds worked in local (native) Codex, which stays supported; only the Cloud route is untested.
+**Untested; pull requests welcome.** The maintainer has not tested managed Codex Cloud and will not: testing the Codex Cloud setup is not worth losing his mind over. Earlier builds worked in local (native) Codex, which stays supported; only the Cloud route is untested. An agent following the Cloud route proceeds and reports that the route is untested.
 
 If this is managed Codex Cloud, take the Cloud route immediately. Ask **zero questions**, even if a native question tool is available. Do not ask which harness or whether to change configuration. Use only the managed Cloud integration. If the Cloud context is plausible but cannot be established safely, report what you could not verify without asking questions or trying local setup.
 

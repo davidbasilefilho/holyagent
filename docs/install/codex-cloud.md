@@ -1,6 +1,6 @@
 # Managed Codex Cloud
 
-> **Untested; pull requests welcome.** The maintainer has not tested managed Codex Cloud and will not: testing the Codex Cloud setup is not worth losing his mind over. Earlier builds worked in local (native) Codex, which stays supported; only the Cloud route is untested.
+> **Untested; pull requests welcome.** The maintainer has not tested managed Codex Cloud and will not: testing the Codex Cloud setup is not worth losing his mind over. Earlier builds worked in local (native) Codex, which stays supported; only the Cloud route is untested. An agent following the Cloud route proceeds and reports that the route is untested.
 
 Take this route when the host identifies the task as managed Codex Cloud. Ask **zero questions**, even if native questions are available. Do not run local Codex, Pi or Claude setup, start another task on the user's behalf, or edit project `AGENTS.md`. Give the owner the instructions below. Keep installation, native discovery and runtime use as separate results.
 

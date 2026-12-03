@@ -12505,34 +12505,50 @@ var originEntry = (run) => run(["remote", "get-url", "origin"]).pipe(map4((ran) 
   return entry === "" ? undefined : entry;
 }));
 var userEntries = (run) => run(["config", "--global", "-z", "--get-regexp", "^holyagent\\..+\\.state(mode|branch)$"]).pipe(map4((ran) => ran.code === 0 ? entries2(ran.stdout) : new Map));
-var projectValues = (run) => run(["show", PROJECT_FILE]).pipe(flatMap2((ran) => ran.code !== 0 ? succeed6(undefined) : decodeUnknownEffect2(ProjectFile)(ran.stdout).pipe(map4((file) => file.vcs ?? {}), mapError2((error) => new StateIo({
+var orNone = (effect, lenient) => lenient ? effect.pipe(orElseSucceed2(() => {
+  return;
+})) : effect;
+var projectValues = (run, lenient) => run(["show", PROJECT_FILE]).pipe(flatMap2((ran) => ran.code !== 0 ? succeed6(undefined) : orNone(decodeUnknownEffect2(ProjectFile)(ran.stdout).pipe(map4((file) => file.vcs ?? {}), mapError2((error) => new StateIo({
   path: PROJECT_FILE_NAME,
   cause: `it cannot be read for the state settings (${error.message}); fix it on the default branch`
-})))));
+}))), lenient)));
 var trimmed = (value) => {
   const text = value?.trim() ?? "";
   return text === "" ? undefined : text;
 };
-var resolveSettings = (run) => gen2(function* () {
+var resolveSettings = (run, lenient = false) => gen2(function* () {
   const local = entries2((yield* run(["config", "--local", "-z", "--get-regexp", "^holyagent\\.state(mode|branch)$"])).stdout);
   let mode = yield* parseStateMode(local.get(STATE_MODE_KEY.toLowerCase()));
   let modeSource = mode === undefined ? "unset" : "clone";
   let branch = trimmed(local.get(STATE_BRANCH_KEY.toLowerCase()));
   let branchSource = branch === undefined ? "unset" : "clone";
   if (mode === undefined || mode === "branch" && branch === undefined) {
-    const [entry, user, project] = yield* all2([originEntry(run), userEntries(run), projectValues(run)], { concurrency: "unbounded" });
+    const [entry, user] = yield* all2([originEntry(run), userEntries(run)], {
+      concurrency: "unbounded"
+    });
     const own = (setting) => entry === undefined ? undefined : user.get(userKey(entry, setting).toLowerCase());
     if (mode === undefined) {
-      const fromUser = yield* parseStateMode(own("stateMode"), `${entry === undefined ? "" : userKey(entry, "stateMode")} in the global git config`);
-      const fromProject = yield* parseStateMode(project?.stateMode, PROJECT_FILE_NAME);
-      mode = fromUser ?? fromProject;
-      modeSource = fromUser !== undefined ? "user" : fromProject !== undefined ? "project" : "unset";
+      mode = yield* parseStateMode(own("stateMode"), `${entry === undefined ? "" : userKey(entry, "stateMode")} in the global git config`);
+      if (mode !== undefined)
+        modeSource = "user";
     }
     if (branch === undefined) {
-      const fromUser = trimmed(own("stateBranch"));
-      const fromProject = trimmed(project?.stateBranch);
-      branch = fromUser ?? fromProject;
-      branchSource = fromUser !== undefined ? "user" : fromProject !== undefined ? "project" : "unset";
+      branch = trimmed(own("stateBranch"));
+      if (branch !== undefined)
+        branchSource = "user";
+    }
+    if (mode === undefined || branch === undefined) {
+      const project = yield* projectValues(run, lenient);
+      if (mode === undefined) {
+        mode = yield* orNone(parseStateMode(project?.stateMode, PROJECT_FILE_NAME), lenient);
+        if (mode !== undefined)
+          modeSource = "project";
+      }
+      if (branch === undefined) {
+        branch = trimmed(project?.stateBranch);
+        if (branch !== undefined)
+          branchSource = "project";
+      }
     }
   }
   return { mode, modeSource, branch, branchSource };
@@ -12571,7 +12587,7 @@ var gitText = (cwd, env, args, input) => git2(cwd, env, args, input).pipe(flatMa
 var gitSucceeds = (cwd, env, args) => git2(cwd, env, args).pipe(map4((ran) => ran.code === 0));
 var BOOKKEEPING = ["-c", "core.hooksPath=/dev/null", "-c", "commit.gpgsign=false"];
 var NOT_A_REPOSITORY = /not a git repository|command not found/i;
-var stateSettings = (top, env) => resolveSettings((args) => git2(top, env, args));
+var stateSettings = (top, env, lenient = false) => resolveSettings((args) => git2(top, env, args), lenient);
 var stateModeOf = (top, env, read) => gen2(function* () {
   return (read ?? (yield* stateSettings(top, env))).mode ?? "local";
 });
@@ -12617,6 +12633,22 @@ var ensureExcluded = (top, common, env, patience, authorize) => editExclude(top,
 var excludeState = (top, common, env) => editExclude(top, common, env, (lines) => succeed6(withEntry(lines)));
 var unexcludeState = (top, common, env) => editExclude(top, common, env, (lines) => succeed6(withoutMarked(lines)));
 var isDirectory = (path) => io(path, () => stat3(path)).pipe(map4((info) => info.isDirectory()), catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6(false)));
+var isWorkBranch = (top, env, branch) => gen2(function* () {
+  for (const ref of [`refs/heads/${branch}`, `refs/remotes/origin/${branch}`]) {
+    const listed = yield* git2(top, env, [
+      "ls-tree",
+      "-z",
+      "--name-only",
+      ref,
+      "--",
+      `${STATE_DIRECTORY}/`
+    ]);
+    if (listed.code !== 0)
+      continue;
+    return !listed.stdout.split("\x00").some((path) => path !== "" && path !== `${STATE_DIRECTORY}/${CONFIG_FILE}`);
+  }
+  return false;
+});
 var stateBranch = (top, env, read) => gen2(function* () {
   const configured = (read ?? (yield* stateSettings(top, env))).branch;
   const branch = configured ?? DEFAULT_STATE_BRANCH;
@@ -12625,6 +12657,11 @@ var stateBranch = (top, env, read) => gen2(function* () {
     return yield* new StateIo({
       path: top,
       cause: `"${branch}" is not a branch name; set ${STATE_BRANCH_KEY} in git config (or the stateBranch setting of the project) to one`
+    });
+  if (branch !== DEFAULT_STATE_BRANCH && (yield* isWorkBranch(top, env, branch)))
+    return yield* new StateIo({
+      path: top,
+      cause: `"${branch}" is an existing branch that holds no state records, so state would land on a work branch; set ${STATE_BRANCH_KEY} in git config (or the stateBranch setting of the project) to a name no branch has`
     });
   return branch;
 });
@@ -13471,14 +13508,14 @@ var valueRestore = (top, env, flag, key) => git2(top, env, ["config", flag, "--g
 var setStateMode = (cwd, env, mode, scope = "user") => gen2(function* () {
   const { top, common } = yield* requireRepository(cwd, env);
   return yield* withFileLock(join9(common, "holyagent", "worktree.lock"), gen2(function* () {
-    const settings = yield* stateSettings(top, env);
+    const settings = yield* stateSettings(top, env, scope === "clone");
     const previous = yield* stateModeOf(top, env, settings);
     const chosen = settings.mode !== undefined;
     const written = yield* target(top, env, scope, "stateMode");
     const effective = scope === "user" && settings.modeSource === "clone" ? previous : mode;
     if (previous === "branch" && effective !== "branch") {
-      const branch = yield* stateBranch(top, env, settings);
-      if ((yield* refExists(top, env, `refs/heads/${branch}`)) || (yield* refExists(top, env, `refs/remotes/origin/${branch}`)))
+      const branch = yield* orNone(stateBranch(top, env, settings), scope === "clone");
+      if (branch !== undefined && ((yield* refExists(top, env, `refs/heads/${branch}`)) || (yield* refExists(top, env, `refs/remotes/origin/${branch}`))))
         return yield* new StateModeRefused({
           reason: `this clone already has the ${branch} branch, and its records are not moved into the work tree`
         });
@@ -13511,11 +13548,16 @@ var setStateBranch = (cwd, env, name, scope = "user") => gen2(function* () {
   const branch = name.trim();
   if (branch === "" || branch.startsWith("-") || !(yield* gitSucceeds(top, env, ["check-ref-format", `refs/heads/${branch}`])))
     return yield* new StateModeRefused({ reason: `"${name}" is not a branch name` });
+  if (branch !== DEFAULT_STATE_BRANCH && (yield* isWorkBranch(top, env, branch)))
+    return yield* new StateModeRefused({
+      reason: `"${branch}" is an existing branch that holds no state records, so state would land on a work branch`
+    });
   return yield* withFileLock(join9(common, "holyagent", "worktree.lock"), gen2(function* () {
-    const settings = yield* stateSettings(top, env);
-    const previous = yield* stateBranch(top, env, settings);
+    const settings = yield* stateSettings(top, env, scope === "clone");
+    const current = yield* orNone(stateBranch(top, env, settings), scope === "clone");
+    const previous = current ?? DEFAULT_STATE_BRANCH;
     const written = yield* target(top, env, scope, "stateBranch");
-    if (previous !== branch && (yield* stateModeOf(top, env, settings)) === "branch" && ((yield* refExists(top, env, `refs/heads/${previous}`)) || (yield* refExists(top, env, `refs/remotes/origin/${previous}`))))
+    if (current !== undefined && previous !== branch && (yield* stateModeOf(top, env, settings)) === "branch" && ((yield* refExists(top, env, `refs/heads/${previous}`)) || (yield* refExists(top, env, `refs/remotes/origin/${previous}`))))
       return yield* new StateModeRefused({
         reason: `this project already keeps its records on the ${previous} branch, and they are not moved to ${branch}`
       });
@@ -20143,6 +20185,8 @@ var handoff = (context, input) => gen2(function* () {
 });
 var stateMode2 = (context, input) => gen2(function* () {
   const request = yield* decode3(schemas5.stateMode, input);
+  if (request.mode !== undefined && request.scope === "clone")
+    return yield* requireCapability(context, "stateMode.write").pipe(andThen2(setStateMode(context.cwd, context.env, request.mode, "clone")));
   return yield* withState(context, request.mode === undefined ? "stateMode.read" : "stateMode.write", "peek", () => gen2(function* () {
     if (request.mode === undefined)
       return yield* readStateMode(context.cwd, context.env);
@@ -20151,6 +20195,8 @@ var stateMode2 = (context, input) => gen2(function* () {
 });
 var stateBranch2 = (context, input) => gen2(function* () {
   const request = yield* decode3(schemas5.stateBranch, input);
+  if (request.branch !== undefined && request.scope === "clone")
+    return yield* requireCapability(context, "stateBranch.write").pipe(andThen2(setStateBranch(context.cwd, context.env, request.branch, "clone")));
   return yield* withState(context, request.branch === undefined ? "stateBranch.read" : "stateBranch.write", "peek", () => gen2(function* () {
     if (request.branch === undefined)
       return yield* readStateBranch(context.cwd, context.env);

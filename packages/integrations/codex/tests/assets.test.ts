@@ -64,6 +64,7 @@ test("the local marketplace ships the family skills as native skills, not startu
   expect(CODEX_STARTUP_NOTE).toContain("## Evidence arbitration")
   expect(CODEX_STARTUP_NOTE).toContain("timeout_ms: 1200000")
   expect(CODEX_STARTUP_NOTE).toContain("keep each review independent of the work it reviews")
+  expect(CODEX_STARTUP_NOTE).toContain("stop work whose authorization was withdrawn")
   expect(CODEX_STARTUP_NOTE).not.toContain("holyagent-workflow")
   expect(CODEX_STARTUP_NOTE).not.toContain("## Visual work")
 })

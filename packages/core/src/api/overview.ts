@@ -16,7 +16,7 @@ import {
   setStateBranch,
   setStateMode,
 } from "../state/tree.ts"
-import { type Context, decode, resolveIntent, withState } from "./context.ts"
+import { type Context, decode, requireCapability, resolveIntent, withState } from "./context.ts"
 
 /** Where a state setting is written: the user's entry for the project (default) or this clone. */
 const SettingScope = Schema.Literals(["user", "clone"])
@@ -142,11 +142,16 @@ export const handoff = (context: Context, input: typeof schemas.handoff.Encoded)
 
 /**
  * Reads or changes the state mode after checking its distinct host capability. A change goes to the
- * user's entry for the project unless the scope is `clone`.
+ * user's entry for the project unless the scope is `clone`; that one writes this clone's git config
+ * alone, so it does not resolve the state, which a project file that cannot be used would refuse.
  */
 export const stateMode = (context: Context, input: typeof schemas.stateMode.Encoded) =>
   Effect.gen(function* () {
     const request = yield* decode(schemas.stateMode, input)
+    if (request.mode !== undefined && request.scope === "clone")
+      return yield* requireCapability(context, "stateMode.write").pipe(
+        Effect.andThen(setStateMode(context.cwd, context.env, request.mode, "clone")),
+      )
     return yield* withState(
       context,
       request.mode === undefined ? "stateMode.read" : "stateMode.write",
@@ -161,11 +166,16 @@ export const stateMode = (context: Context, input: typeof schemas.stateMode.Enco
 
 /**
  * Reads or changes the name of the state branch after checking its distinct host capability. A
- * change goes to the user's entry for the project unless the scope is `clone`.
+ * change goes to the user's entry for the project unless the scope is `clone`, which, as for the
+ * state mode, does not resolve the state.
  */
 export const stateBranch = (context: Context, input: typeof schemas.stateBranch.Encoded) =>
   Effect.gen(function* () {
     const request = yield* decode(schemas.stateBranch, input)
+    if (request.branch !== undefined && request.scope === "clone")
+      return yield* requireCapability(context, "stateBranch.write").pipe(
+        Effect.andThen(setStateBranch(context.cwd, context.env, request.branch, "clone")),
+      )
     return yield* withState(
       context,
       request.branch === undefined ? "stateBranch.read" : "stateBranch.write",

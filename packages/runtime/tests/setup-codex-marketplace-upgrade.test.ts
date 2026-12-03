@@ -276,6 +276,39 @@ test("an exact earlier marketplace layout can be relinked and is no longer owned
   }
 })
 
+test("an earlier layout whose retired workflow skill matches its receipt but no shipped digest is not owned", async () => {
+  const fixture = await scratch("holyagent-codex-retired-workflow-")
+  try {
+    const root = await realpath(fixture.directory)
+    const old = await profile(root, "earlier profile")
+    await seedThreeSkillMarketplace(old.home)
+    const p = await profile(root, "current profile")
+    const original = codexStartupConfig() + "\n" + extraSettings + "\n" + marketSection(old.market)
+    await Bun.write(p.config, original)
+    expect((await p.apply({ dryRun: true })).lines.join("\n")).toContain(
+      "relink the verified HolyAgent marketplace",
+    )
+    // The receipt is rewritten to the edited file, so only the shipped digests can tell it apart.
+    const edited = "A workflow skill nobody shipped\n"
+    await Bun.write(
+      join(old.market, "plugins", "holyagent", "skills", "holyagent-workflow", "SKILL.md"),
+      edited,
+    )
+    const receipt = JSON.parse(await Bun.file(receiptAt(old.home)).text()) as {
+      files: Record<string, string>
+    }
+    const entry = Object.keys(receipt.files).find((path) => path.includes("holyagent-workflow"))!
+    receipt.files[entry] = Bun.CryptoHasher.hash("sha256", edited, "hex")
+    await Bun.write(receiptAt(old.home), JSON.stringify(receipt))
+    await expect(p.apply({ dryRun: true })).rejects.toMatchObject({
+      detail: expect.stringContaining("different marketplace named"),
+    })
+    expect(await Bun.file(p.config).text()).toBe(original)
+  } finally {
+    await fixture.remove()
+  }
+})
+
 test("native Windows literal TOML path aliases resolve to the same local marketplace, not UNC or unrelated paths", () => {
   const normal = "C:\\Fixture User\\Codex Profile\\holyagent\\marketplace"
   const native = "\\\\?\\C:\\Fixture User\\Codex Profile\\holyagent\\marketplace"
