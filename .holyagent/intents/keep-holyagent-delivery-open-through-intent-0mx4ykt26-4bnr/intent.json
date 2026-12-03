@@ -19,6 +19,7 @@
     "#203 publication readback: its own Publish https://github.com/davidbasilefilho/holyagent/actions/runs/46873720090 failed. The immutable npm version 0.4.0-dev.2026-12-02.11-41-38.g81875e1 and the GitHub prerelease https://github.com/davidbasilefilho/holyagent/releases/tag/holyagent-0.4.0-dev.2026-12-02.11-41-38.g81875e1 nevertheless both exist. The tag resolves to the dev squash, npm integrity and all three shipped CLI bundles match, and the release asset digest matches the npm tarball (SHA-256 580d75a8a673b39ea70c9cc34fa81cec0c1df24045f8433af4a38f72d59bc91a). This version is no longer the moving npm dev tag. The observed artifacts do not turn the failed workflow green or establish live model behavior."
   ],
   "revision": 2,
-  "state": "Open",
+  "state": "Closed",
+  "closeReason": "Delivered by merged PR #202 into dev.",
   "createdAt": "2026-12-01T17:16:09.630Z"
 }
