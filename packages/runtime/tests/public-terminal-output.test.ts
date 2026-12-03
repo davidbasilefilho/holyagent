@@ -137,7 +137,9 @@ test.skipIf(!posix)(
       const plain = await piped(command)
       const terminal = await pty(command)
       expect(terminal.code).toBe(plain.code)
-      expect(Bun.stripANSI(terminal.output)).toBe(plain.stdout + plain.stderr)
+      // Each line is compared JSON-encoded, so a control or invisible character shows in the diff.
+      const encoded = (text: string) => text.split("\n").map((line) => JSON.stringify(line))
+      expect(encoded(Bun.stripANSI(terminal.output))).toEqual(encoded(plain.stdout + plain.stderr))
     }
   },
   15_000,
