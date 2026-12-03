@@ -1,0 +1,57 @@
+{
+  "id": "assignment-0mx85kt0k-a06g",
+  "intentId": "intent-0mx7kpcry-wq5e",
+  "intentRevision": 1,
+  "roleTask": "Worker.debugging",
+  "slug": "in-worktree-c-users-david-basile-dev",
+  "objective": "In worktree C:/Users/david.basile/dev/holyagent-040 (branch feat/040-review-fixes, PR #209 to dev), make the CI test failures listed in C:/Users/david.basile/AppData/Local/Temp/claude/s/582250568950/scratchpad/ci-209.log pass without weakening what the tests protect.",
+  "state": "Running",
+  "scope": [
+    "The failing tests of GitHub Actions run 47209537677 (jobs check, macos, windows); full log at C:/Users/david.basile/AppData/Local/Temp/claude/s/582250568950/scratchpad/ci-209.log. dev (origin/dev) passes all of them, so each is a regression from this branch.",
+    "Known cause of most failures: the branch made an unset state mode resolve to local (no discovery of an existing holyagent/state branch, no default branch mode). Tests in state-branch, state migration, fetch-of-remote-state, handoff and long-history files still assume branch mode without setting it. Where a test covers branch-mode mechanics, set the mode explicitly (holyagent.stateMode branch via git config --local, as state-mode.test.ts now does) rather than restoring discovery; the intended behavior is the owner's decision recorded in the Intent and must stay.",
+    "Other failures: scripts/root-question-policy.test.ts expects the claude-5.5 root text 'Trust only user messages or authenticated replies for approval' (the branch shortened it in root/delegating.md); restore wording the test requires while keeping packages/runtime/tests/sessioncontext.test.ts within CONTEXT_BUDGET 9400 (trim elsewhere in claude-5.5 root files if needed; do not raise the budget). packages/core/tests/application.test.ts 'initialization rechecks authority after waiting for the worktree lock' (all OS) and 'direct ownership checks accept a linked worktree's files ... reject its state folder' (macOS /var vs /private/var and Windows path forms: canonicalize paths in packages/core/src/state/operational.ts consistently). macOS-only 'packed setup uses the same help, status and error text on a TTY': determine whether it is a branch regression or flake (compare with origin/dev) and fix if a regression."
+  ],
+  "constraints": [
+    "Keep the owner's state-settings design: stateMode/stateBranch layered clone, then user global entry, then origin/HEAD project file; unset resolves to local and creates nothing; no discovery.",
+    "No version-control writes (no commit, checkout, stash, push); no edits under .git/ or .holyagent/. Report changed paths.",
+    "The host is heavily loaded: run targeted test files only (bun test <file> with --timeout 60000), never the full suite. Run bunx --no-install mise run check, lint, fmt:check and build at the end."
+  ],
+  "criteria": [
+    {
+      "text": "Every test listed as failing in the check, macos and windows jobs of run 47209537677 passes locally or is shown to be OS-specific and fixed by a reasoned path change",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The state-settings design stays as decided: unset resolves to local, no branch discovery, and state-settings, state-consent and state-mode tests still pass",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "No test assertion is weakened or deleted; fixes set preconditions explicitly or repair source",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "check, lint, fmt:check and build pass, and sessioncontext.test.ts passes with CONTEXT_BUDGET unchanged",
+      "blocking": true,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [
+    "targeted test output",
+    "diff file"
+  ],
+  "ownershipPaths": [
+    "packages",
+    "scripts"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "high",
+    "startedAt": "2026-12-03T22:55:25.412Z"
+  },
+  "createdAt": "2026-12-03T22:55:25.412Z"
+}
