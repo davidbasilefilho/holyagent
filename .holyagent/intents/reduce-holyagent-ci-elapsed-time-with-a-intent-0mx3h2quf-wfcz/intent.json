@@ -28,6 +28,7 @@
     "Reconciled 2026-12-03: #200 remains open and unmerged at e3c61ce94323aa8a20e885299ee22966d9fe030e. The recorded Validation https://github.com/davidbasilefilho/holyagent/actions/runs/46482568246 and measured 9.36% median paired gain still refer to the historical exact head and focused two-file Windows fixture comparison, not end-to-end CI or the current base. A local clean virtual merge against remote dev f972c66db84f7218b7174f4ca87b4b48323fd58d produced tree 56b64db7d5090dcc6f34caa67185ff22f747c9df; no new hosted run, timings or approval. The #204 Validation change checks repository skill isolation; its Oxc config change extends ignore paths to the three moved vendored skills and is not a toolchain migration or latency result."
   ],
   "revision": 1,
-  "state": "Open",
+  "state": "Closed",
+  "closeReason": "#200 merged into dev on its own merits; the CI hillclimb trial was rejected earlier.",
   "createdAt": "2026-11-30T16:18:27.304Z"
 }
