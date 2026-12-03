@@ -9516,6 +9516,14 @@ var selectRoute = (dataset, candidates, comparison, policy) => {
   };
 };
 
+var StateMode = Literals(["branch", "work", "local"]);
+var STATE_MODE_KEY = "holyagent.stateMode";
+var STATE_BRANCH_KEY = "holyagent.stateBranch";
+var parseStateMode = (value, where = `${STATE_MODE_KEY} in git config`) => value === undefined || value.trim() === "" ? succeed6(undefined) : decodeUnknownEffect2(StateMode)(value.trim()).pipe(mapError2(() => new StateIo({
+  path: STATE_MODE_KEY,
+  cause: `"${value.trim()}" is not a state mode; set ${where} to branch, work or local`
+})));
+
 var BILLION_CONTEXT_GUARDRAILS_OFF = {
   BILI_GUARDRAIL_BASH_TIMEOUT: "0",
   BILI_GUARDRAIL_MAX_OUTPUT_BYTES: "0",
@@ -9943,6 +9951,7 @@ var defaulted = (schema, value) => schema.pipe(withDecodingDefaultKey(succeed6(v
 var VcsSettings = Struct({
   api: optionalKey2(Boolean3),
   allowWords: optionalKey2(ArraySchema(String5)),
+  stateMode: optionalKey2(StateMode),
   stateBranch: optionalKey2(String5)
 });
 var PiProvider = Literals(["kimi-coding-global", "openai-codex"]);
@@ -10194,6 +10203,12 @@ class IntentHasOpenWork extends TaggedError2("IntentHasOpenWork") {
 class InvalidTransition extends TaggedError2("InvalidTransition") {
   get message() {
     return `Cannot ${this.action} ${this.id} while it is ${this.state}`;
+  }
+}
+
+class DirectStartRefused extends TaggedError2("DirectStartRefused") {
+  get message() {
+    return `${this.id} cannot be started as direct work: ${this.reason}`;
   }
 }
 
@@ -10810,6 +10825,11 @@ var dispatch = (project, registry, assignmentId, now, config, workTree) => gen2(
 var startDirect = (project, assignmentId, now, workTree) => gen2(function* () {
   yield* decodeInput(Timestamp, now);
   const assignment = yield* findAssignment(project, assignmentId);
+  if (assignment.roleTask.startsWith("Reviewer.") || assignment.independentFrom.length > 0)
+    return yield* new DirectStartRefused({
+      id: assignment.id,
+      reason: assignment.roleTask.startsWith("Reviewer.") ? `${assignment.roleTask} is a review, which an independent specialist gives` : "it names independentFrom, which an independent specialist must judge"
+    });
   const block = dispatchBlock(project, assignment, new Set, workTree);
   if (block !== undefined)
     return yield* block;
@@ -11184,10 +11204,11 @@ var comparable = (path) => resolve3(path).split(sep2).join("/").toLowerCase();
 var contains = (parent, child) => child === parent || child.startsWith(parent.endsWith("/") ? parent : `${parent}/`);
 var overlaps = (a, b) => contains(a, b) || contains(b, a);
 var worksIn = (root, target) => contains(root, target) && !target.slice(root.length).split("/").some((part) => part === ".git" || part === ".holyagent");
-var validateOperationalResources = (resources, worktrees) => gen2(function* () {
+var validateOperationalResources = (resources, worktrees, gitDirectory) => gen2(function* () {
   if (resources.length === 0)
     return;
   const roots = yield* forEach2(worktrees, (root) => canonical(root));
+  const git = gitDirectory === undefined ? undefined : [gitDirectory, yield* canonical(gitDirectory)];
   for (const resource of resources) {
     const { target } = resource;
     if (!isAbsolute2(target) || target.split(/[\\/]/).some((part) => part === "." || part === ".."))
@@ -11195,6 +11216,10 @@ var validateOperationalResources = (resources, worktrees) => gen2(function* () {
         message: `Operational target must be an absolute path without . or .. segments: ${target}`
       });
     const resolved = yield* canonical(target);
+    if (git !== undefined && (contains(comparable(git[0] ?? ""), comparable(target)) || contains(comparable(git[1] ?? ""), comparable(resolved))))
+      return yield* new InvalidDraft({
+        message: `Operational target is inside the git directory, which holds git's files and the state worktree: ${target}`
+      });
     const workLocation = worktrees.some((root, index) => worksIn(comparable(root), comparable(target)) && worksIn(comparable(roots[index] ?? root), comparable(resolved)));
     if (!workLocation && worktrees.some((root, index) => overlaps(comparable(root), comparable(target)) || overlaps(comparable(roots[index] ?? root), comparable(resolved))))
       return yield* new InvalidDraft({
@@ -12396,13 +12421,6 @@ var runMigrationTransaction = (options) => gen2(function* () {
   }
 });
 
-var StateMode = Literals(["branch", "work", "local"]);
-var STATE_MODE_KEY = "holyagent.stateMode";
-var parseStateMode = (value) => value === undefined || value.trim() === "" ? succeed6(undefined) : decodeUnknownEffect2(StateMode)(value.trim()).pipe(mapError2(() => new StateIo({
-  path: STATE_MODE_KEY,
-  cause: `"${value.trim()}" is not a state mode; set ${STATE_MODE_KEY} in git config to branch, work or local`
-})));
-
 var definedEnv = (env, omit = new Set) => Object.fromEntries(Object.entries(env).filter((entry) => entry[1] !== undefined && !omit.has(entry[0])));
 var looksLikeAgent = ({
   name,
@@ -12452,8 +12470,73 @@ var scanMatching = async (directory, pattern) => {
   return (await visit("", 0)).toSorted();
 };
 
+var PROJECT_FILE = `refs/remotes/origin/HEAD:${STATE_DIRECTORY}/${CONFIG_FILE}`;
+var PROJECT_FILE_NAME = `${STATE_DIRECTORY}/${CONFIG_FILE} on origin/HEAD`;
+var ProjectFile = fromJsonString2(Struct({
+  vcs: optionalKey2(Struct({
+    stateMode: optionalKey2(String5),
+    stateBranch: optionalKey2(String5)
+  }))
+}));
+var entries2 = (stdout) => {
+  const found = new Map;
+  for (const item of stdout.split("\x00")) {
+    if (item === "")
+      continue;
+    const at = item.indexOf(`
+`);
+    found.set((at < 0 ? item : item.slice(0, at)).toLowerCase(), at < 0 ? "" : item.slice(at + 1));
+  }
+  return found;
+};
+var projectEntry = (url) => {
+  const text = url.trim().replace(/\\/g, "/");
+  const scheme = /^[a-z][a-z0-9+.-]*:\/\/(?:[^/@]*@)?([^/:]*)(?::\d*)?(\/.*)?$/i.exec(text);
+  const scp = /^(?:[^/@:]+@)?([^/:]+):(?!\/\/)(.*)$/.exec(text);
+  const drive = /^[a-z]:\//i.test(text);
+  const joined = scheme !== null ? `${scheme[1] ?? ""}/${scheme[2] ?? ""}` : scp !== null && !drive ? `${scp[1] ?? ""}/${scp[2] ?? ""}` : text;
+  return joined.replace(/\/+/g, "/").replace(/^\/+|\/+$/g, "").replace(/\.git$/i, "").toLowerCase();
+};
+var userKey = (entry, setting) => `holyagent.${entry}.${setting}`;
+var originEntry = (run) => run(["remote", "get-url", "origin"]).pipe(map4((ran) => {
+  const entry = ran.code === 0 ? projectEntry(ran.stdout) : "";
+  return entry === "" ? undefined : entry;
+}));
+var userEntries = (run) => run(["config", "--global", "-z", "--get-regexp", "^holyagent\\..+\\.state(mode|branch)$"]).pipe(map4((ran) => ran.code === 0 ? entries2(ran.stdout) : new Map));
+var projectValues = (run) => run(["show", PROJECT_FILE]).pipe(flatMap2((ran) => ran.code !== 0 ? succeed6(undefined) : decodeUnknownEffect2(ProjectFile)(ran.stdout).pipe(map4((file) => file.vcs ?? {}), mapError2((error) => new StateIo({
+  path: PROJECT_FILE_NAME,
+  cause: `it cannot be read for the state settings (${error.message}); fix it on the default branch`
+})))));
+var trimmed = (value) => {
+  const text = value?.trim() ?? "";
+  return text === "" ? undefined : text;
+};
+var resolveSettings = (run) => gen2(function* () {
+  const local = entries2((yield* run(["config", "--local", "-z", "--get-regexp", "^holyagent\\.state(mode|branch)$"])).stdout);
+  let mode = yield* parseStateMode(local.get(STATE_MODE_KEY.toLowerCase()));
+  let modeSource = mode === undefined ? "unset" : "clone";
+  let branch = trimmed(local.get(STATE_BRANCH_KEY.toLowerCase()));
+  let branchSource = branch === undefined ? "unset" : "clone";
+  if (mode === undefined || mode === "branch" && branch === undefined) {
+    const [entry, user, project] = yield* all2([originEntry(run), userEntries(run), projectValues(run)], { concurrency: "unbounded" });
+    const own = (setting) => entry === undefined ? undefined : user.get(userKey(entry, setting).toLowerCase());
+    if (mode === undefined) {
+      const fromUser = yield* parseStateMode(own("stateMode"), `${entry === undefined ? "" : userKey(entry, "stateMode")} in the global git config`);
+      const fromProject = yield* parseStateMode(project?.stateMode, PROJECT_FILE_NAME);
+      mode = fromUser ?? fromProject;
+      modeSource = fromUser !== undefined ? "user" : fromProject !== undefined ? "project" : "unset";
+    }
+    if (branch === undefined) {
+      const fromUser = trimmed(own("stateBranch"));
+      const fromProject = trimmed(project?.stateBranch);
+      branch = fromUser ?? fromProject;
+      branchSource = fromUser !== undefined ? "user" : fromProject !== undefined ? "project" : "unset";
+    }
+  }
+  return { mode, modeSource, branch, branchSource };
+});
+
 var DEFAULT_STATE_BRANCH = "holyagent/state";
-var BRANCH_KEY = "holyagent.stateBranch";
 var REPOSITORY_VARIABLES = new Set([
   "GIT_DIR",
   "GIT_WORK_TREE",
@@ -12486,7 +12569,10 @@ var gitText = (cwd, env, args, input) => git2(cwd, env, args, input).pipe(flatMa
 var gitSucceeds = (cwd, env, args) => git2(cwd, env, args).pipe(map4((ran) => ran.code === 0));
 var BOOKKEEPING = ["-c", "core.hooksPath=/dev/null", "-c", "commit.gpgsign=false"];
 var NOT_A_REPOSITORY = /not a git repository|command not found/i;
-var stateModeOf = (top, env, read) => (read !== undefined ? succeed6(read.mode) : git2(top, env, ["config", "--get", STATE_MODE_KEY]).pipe(map4((ran) => ran.code === 0 ? ran.stdout : undefined))).pipe(flatMap2(parseStateMode), flatMap2((mode) => mode !== undefined ? succeed6(mode) : stateBranch(top, env, read).pipe(flatMap2((branch) => hasBranchRef(top, env, branch)), map4((has) => has ? "branch" : "local"))));
+var stateSettings = (top, env) => resolveSettings((args) => git2(top, env, args));
+var stateModeOf = (top, env, read) => gen2(function* () {
+  return (read ?? (yield* stateSettings(top, env))).mode ?? "local";
+});
 var EXCLUDE_LINE = `/${STATE_DIRECTORY}/`;
 var EXCLUDE_MARK = "# added by holyagent (state mode local)";
 var gitPattern = (line) => line.replace(/\r$/, "").replace(/ +$/, "");
@@ -12530,30 +12616,16 @@ var excludeState = (top, common, env) => editExclude(top, common, env, (lines) =
 var unexcludeState = (top, common, env) => editExclude(top, common, env, (lines) => succeed6(withoutMarked(lines)));
 var isDirectory = (path) => io(path, () => stat3(path)).pipe(map4((info) => info.isDirectory()), catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6(false)));
 var stateBranch = (top, env, read) => gen2(function* () {
-  const configured = read !== undefined ? read.branch : yield* git2(top, env, ["config", "--get", BRANCH_KEY]).pipe(map4((ran) => ran.code === 0 ? ran.stdout : undefined));
-  const fromGit = configured?.trim() ?? "";
-  const branch = fromGit !== "" ? fromGit : DEFAULT_STATE_BRANCH;
+  const configured = (read ?? (yield* stateSettings(top, env))).branch;
+  const branch = configured ?? DEFAULT_STATE_BRANCH;
   const valid = !branch.startsWith("-") && (branch === DEFAULT_STATE_BRANCH || (yield* gitSucceeds(top, env, ["check-ref-format", `refs/heads/${branch}`])));
   if (!valid)
     return yield* new StateIo({
       path: top,
-      cause: `"${branch}" is not a branch name; set ${BRANCH_KEY} in git config to one`
+      cause: `"${branch}" is not a branch name; set ${STATE_BRANCH_KEY} in git config (or the stateBranch setting of the project) to one`
     });
   return branch;
 });
-var stateSettings = (top, env) => git2(top, env, ["config", "--get-regexp", "^holyagent\\.state(mode|branch)$"]).pipe(map4((ran) => {
-  let mode;
-  let branch;
-  if (ran.code === 0)
-    for (const line of ran.stdout.split(/\r?\n/)) {
-      const [key = "", ...value] = line.split(" ");
-      if (key.toLowerCase() === STATE_MODE_KEY.toLowerCase())
-        mode = value.join(" ");
-      else if (key.toLowerCase() === BRANCH_KEY.toLowerCase())
-        branch = value.join(" ");
-    }
-  return { mode, branch };
-}));
 var listWorktrees = (cwd, env) => gitText(cwd, env, ["worktree", "list", "--porcelain", "-z"]).pipe(map4((text) => text.split("\x00\x00").map((block) => block.split("\x00")).map((lines) => {
   const field = (name) => lines.find((line) => line.startsWith(`${name} `))?.slice(name.length + 1);
   return {
@@ -12568,6 +12640,7 @@ var operationalWorktrees = (cwd, env) => git2(cwd, env, ["worktree", "list", "--
   const roots = result.stdout.split("\x00").filter((field) => field.startsWith("worktree ")).map((field) => fromGitPath(field.slice(9)));
   return roots.length ? succeed6(roots) : fail5(new StateIo({ path: cwd, cause: "git listed no worktrees" }));
 }));
+var operationalGitDirectory = (cwd, env) => git2(cwd, env, ["rev-parse", "--path-format=absolute", "--git-common-dir"]).pipe(map4((ran) => ran.code === 0 ? fromGitPath(ran.stdout.trim()) : undefined));
 var checkedOut = (listed, branch) => gen2(function* () {
   for (const entry of listed)
     if (entry.branch === `refs/heads/${branch}` && !entry.prunable && (yield* isDirectory(entry.path)))
@@ -12577,15 +12650,6 @@ var checkedOut = (listed, branch) => gen2(function* () {
 var refExists = (cwd, env, ref) => gitSucceeds(cwd, env, ["show-ref", "--verify", "--quiet", ref]);
 var hasBranchRef = (cwd, env, branch) => gen2(function* () {
   return (yield* refExists(cwd, env, `refs/heads/${branch}`)) || (yield* refExists(cwd, env, `refs/remotes/origin/${branch}`));
-});
-var adoptRemoteState = (top, env, authorize) => gen2(function* () {
-  const configured = yield* git2(top, env, ["config", "--get", STATE_MODE_KEY]);
-  if (configured.code === 0 && configured.stdout.trim() !== "")
-    return;
-  const branch = yield* stateBranch(top, env);
-  if (yield* hasBranchRef(top, env, branch))
-    return;
-  yield* fetchRemoteBranch(top, env, branch, undefined, authorize);
 });
 var NEUTRAL_IDENTITY = {
   GIT_AUTHOR_NAME: "holyagent",
@@ -13061,13 +13125,12 @@ var commitState = (directory, env, message, copied = [], resolved, begin = void_
   ]).pipe(map4(([a, b]) => a === b));
   if (!own)
     return false;
-  const known = resolved ?? {
-    mode: yield* stateModeOf(worktree, env)
-  };
+  const settings = resolved === undefined ? yield* stateSettings(worktree, env) : undefined;
+  const known = resolved ?? { mode: yield* stateModeOf(worktree, env, settings) };
   if (known.mode !== "branch")
     return false;
   const current = yield* git2(worktree, env, ["symbolic-ref", "--short", "-q", "HEAD"]);
-  const branch = "branch" in known ? known.branch : yield* stateBranch(worktree, env);
+  const branch = "branch" in known ? known.branch : yield* stateBranch(worktree, env, settings);
   if (current.code !== 0 || current.stdout.trim() !== branch)
     return false;
   yield* stageState(worktree, env, copied, begin);
@@ -13177,8 +13240,6 @@ function resolveState(cwd, env, ensure, online = true, patience, authorize = voi
     if (repository === undefined)
       return { root: cwd, directory: stateDirectory(cwd) };
     const { top, common } = repository;
-    if (ensure === "create" && online)
-      yield* adoptRemoteState(top, env, authorize);
     const settings = yield* stateSettings(top, env);
     const mode = yield* stateModeOf(top, env, settings);
     if (mode !== "branch") {
@@ -13310,10 +13371,13 @@ function resolveState(cwd, env, ensure, online = true, patience, authorize = voi
 }
 var requireHandoffState = (cwd, env, directory) => gen2(function* () {
   const repository = yield* locate(cwd, env);
-  if (repository === undefined || (yield* stateModeOf(repository.top, env)) !== "branch")
+  if (repository === undefined)
+    return;
+  const settings = yield* stateSettings(repository.top, env);
+  if ((yield* stateModeOf(repository.top, env, settings)) !== "branch")
     return;
   const { top, common } = repository;
-  const branch = yield* stateBranch(top, env);
+  const branch = yield* stateBranch(top, env, settings);
   const listed = yield* listWorktrees(top, env);
   const stateWorktree = yield* checkedOut(listed, branch);
   if (stateWorktree === undefined && ((yield* refExists(top, env, `refs/heads/${branch}`)) || (yield* refExists(top, env, `refs/remotes/origin/${branch}`))))
@@ -13369,45 +13433,93 @@ var requireRepository = (cwd, env) => locate(cwd, env).pipe(flatMap2((repository
 })) : succeed6(repository)));
 var readStateMode = (cwd, env) => gen2(function* () {
   const { top } = yield* requireRepository(cwd, env);
-  const configured = yield* gitSucceeds(top, env, ["config", "--get", STATE_MODE_KEY]);
-  const mode = yield* stateModeOf(top, env);
+  const settings = yield* stateSettings(top, env);
+  const mode = yield* stateModeOf(top, env, settings);
   const { directory } = yield* resolveState(cwd, env, "peek");
-  return { mode, configured, directory };
+  return {
+    mode,
+    configured: settings.mode !== undefined,
+    source: settings.modeSource,
+    directory
+  };
 });
-var modeRestore = (top, env, previous) => gitSucceeds(top, env, ["config", "--local", "--get", STATE_MODE_KEY]).pipe(map4((configured) => configured ? gitText(top, env, ["config", "--local", STATE_MODE_KEY, previous]) : gitText(top, env, ["config", "--local", "--unset", STATE_MODE_KEY])));
-var setStateMode = (cwd, env, mode) => gen2(function* () {
+var readStateBranch = (cwd, env) => gen2(function* () {
+  const { top } = yield* requireRepository(cwd, env);
+  const settings = yield* stateSettings(top, env);
+  return {
+    branch: yield* stateBranch(top, env, settings),
+    source: settings.branchSource,
+    mode: yield* stateModeOf(top, env, settings)
+  };
+});
+var target = (top, env, scope, setting) => gen2(function* () {
+  if (scope === "clone")
+    return {
+      flag: "--local",
+      key: setting === "stateMode" ? STATE_MODE_KEY : STATE_BRANCH_KEY
+    };
+  const entry = yield* originEntry((args) => git2(top, env, args));
+  if (entry === undefined)
+    return yield* new StateModeRefused({
+      reason: "this clone has no origin remote, so there is no project to keep a user-wide setting for; use --clone for this clone only"
+    });
+  return { flag: "--global", key: userKey(entry, setting) };
+});
+var valueRestore = (top, env, flag, key) => git2(top, env, ["config", flag, "--get", key]).pipe(map4((ran) => ran.code === 0 ? gitText(top, env, ["config", flag, key, ran.stdout.trim()]) : gitText(top, env, ["config", flag, "--unset", key])));
+var setStateMode = (cwd, env, mode, scope = "user") => gen2(function* () {
   const { top, common } = yield* requireRepository(cwd, env);
   return yield* withFileLock(join9(common, "holyagent", "worktree.lock"), gen2(function* () {
-    const previous = yield* stateModeOf(top, env);
-    const chosen = yield* gitSucceeds(top, env, ["config", "--get", STATE_MODE_KEY]);
-    if (previous === "branch" && mode !== "branch") {
-      const branch = yield* stateBranch(top, env);
+    const settings = yield* stateSettings(top, env);
+    const previous = yield* stateModeOf(top, env, settings);
+    const chosen = settings.mode !== undefined;
+    const written = yield* target(top, env, scope, "stateMode");
+    const effective = scope === "user" && settings.modeSource === "clone" ? previous : mode;
+    if (previous === "branch" && effective !== "branch") {
+      const branch = yield* stateBranch(top, env, settings);
       if ((yield* refExists(top, env, `refs/heads/${branch}`)) || (yield* refExists(top, env, `refs/remotes/origin/${branch}`)))
         return yield* new StateModeRefused({
           reason: `this clone already has the ${branch} branch, and its records are not moved into the work tree`
         });
     }
-    if (previous !== "branch" && mode === "branch" && chosen && (yield* holdsRecords(top, yield* listWorktrees(top, env))))
+    if (previous !== "branch" && effective === "branch" && chosen && (yield* holdsRecords(top, yield* listWorktrees(top, env))))
       return yield* new StateModeRefused({
         reason: `${STATE_DIRECTORY}/ of a work tree already holds records, and they are not moved onto the state branch`
       });
-    if (mode === "local" && (yield* gitText(top, env, ["ls-files", "--", ...TRACKED_STATE_PATHSPEC])) !== "")
+    if (effective === "local" && (yield* gitText(top, env, ["ls-files", "--", ...TRACKED_STATE_PATHSPEC])) !== "")
       return yield* new StateModeRefused({
         reason: `the repository tracks state in ${STATE_DIRECTORY}/, which an exclude entry cannot hide; use local only after the tracked state is removed from git, work only in a repository its owner controls (it commits the state with the work), or ask the owner; see docs/usage.md`
       });
-    if (mode === "local")
+    if (effective === "local")
       yield* excludeState(top, common, env);
-    const restoreMode = mode === "local" ? undefined : yield* modeRestore(top, env, previous);
-    yield* gitText(top, env, ["config", "--local", STATE_MODE_KEY, mode]).pipe(tapError2(() => mode === "local" && (previous !== "local" || !chosen) ? unexcludeState(top, common, env).pipe(ignore2) : void_3));
+    const restoreMode = effective === "local" ? undefined : yield* valueRestore(top, env, written.flag, written.key);
+    yield* gitText(top, env, ["config", written.flag, written.key, mode]).pipe(tapError2(() => effective === "local" && (previous !== "local" || !chosen) ? unexcludeState(top, common, env).pipe(ignore2) : void_3));
     if (restoreMode !== undefined)
       yield* unexcludeState(top, common, env).pipe(catch_2((error) => restoreMode.pipe(matchEffect3({
         onSuccess: () => fail5(error),
         onFailure: (restoreError) => fail5(new StateIo({
           path: top,
-          cause: `${error.message}; the mode could not be put back to ${previous} either (${restoreError.message}); set git config ${STATE_MODE_KEY} by hand`
+          cause: `${error.message}; the mode could not be put back to ${previous} either (${restoreError.message}); set git config ${written.key} by hand`
         }))
       }))));
-    return { previous, mode };
+    return { previous, mode: effective, scope, overridden: effective !== mode };
+  }), WORKTREE_PATIENCE);
+});
+var setStateBranch = (cwd, env, name, scope = "user") => gen2(function* () {
+  const { top, common } = yield* requireRepository(cwd, env);
+  const branch = name.trim();
+  if (branch === "" || branch.startsWith("-") || !(yield* gitSucceeds(top, env, ["check-ref-format", `refs/heads/${branch}`])))
+    return yield* new StateModeRefused({ reason: `"${name}" is not a branch name` });
+  return yield* withFileLock(join9(common, "holyagent", "worktree.lock"), gen2(function* () {
+    const settings = yield* stateSettings(top, env);
+    const previous = yield* stateBranch(top, env, settings);
+    const written = yield* target(top, env, scope, "stateBranch");
+    if (previous !== branch && (yield* stateModeOf(top, env, settings)) === "branch" && ((yield* refExists(top, env, `refs/heads/${previous}`)) || (yield* refExists(top, env, `refs/remotes/origin/${previous}`))))
+      return yield* new StateModeRefused({
+        reason: `this project already keeps its records on the ${previous} branch, and they are not moved to ${branch}`
+      });
+    yield* gitText(top, env, ["config", written.flag, written.key, branch]);
+    const overridden = scope === "user" && settings.branchSource === "clone";
+    return { previous, branch: overridden ? previous : branch, scope, overridden };
   }), WORKTREE_PATIENCE);
 });
 
@@ -14322,7 +14434,10 @@ var complete = (snapshot, input) => gen2(function* () {
   const intent = intentId === undefined ? yield* resolveIntent(snapshot) : yield* findIntent(snapshot.project, intentId);
   return { ...rest, intentId: intent.id, intentRevision: intentRevision ?? intent.revision };
 });
-var validateResources = (context, root, assignment) => assignment.operationalResources?.length ? operationalWorktrees(root, context.env).pipe(flatMap2((roots) => validateOperationalResources(assignment.operationalResources ?? [], roots))) : void_3;
+var validateResources = (context, root, assignment) => assignment.operationalResources?.length ? all2([
+  operationalWorktrees(root, context.env),
+  operationalGitDirectory(root, context.env)
+]).pipe(flatMap2(([roots, gitDirectory]) => validateOperationalResources(assignment.operationalResources ?? [], roots, gitDirectory))) : void_3;
 var create2 = (context, input) => gen2(function* () {
   const request = yield* decode3(schemas.create, input);
   const id = yield* newId("assignment");
@@ -14695,6 +14810,22 @@ var parseIdent = (line) => {
   return match === null ? undefined : { name: match[1] ?? "", email: match[2] ?? "" };
 };
 
+var CONFIG_PATH = `${STATE_DIRECTORY}/${CONFIG_FILE}`;
+var DEFAULT_BRANCH = "refs/remotes/origin/HEAD";
+var Settings = fromJsonString2(Struct({
+  vcs: optionalKey2(Struct({
+    stateMode: optionalKey2(Unknown2),
+    stateBranch: optionalKey2(Unknown2)
+  }))
+}));
+var projectFileDiffers = gitMaybe([
+  "diff",
+  "--name-only",
+  `${DEFAULT_BRANCH}...HEAD`,
+  "--",
+  CONFIG_PATH
+]).pipe(map4((names) => names !== undefined && names !== ""));
+
 var requireOwnIdentity = gen2(function* () {
   const identity = {
     name: (yield* gitMaybe(["config", "user.name"])) ?? "",
@@ -14713,9 +14844,9 @@ var requireOwnAuthor = gen2(function* () {
 });
 var stagedPaths = git3(["diff", "--cached", "--name-only", "--no-renames", "-z"]).pipe(map4((names) => names.split("\x00").filter((path) => path !== "")));
 var ignoresCase = gitMaybe(["config", "--type=bool", "--get", "core.ignorecase"]).pipe(map4((value) => value === "true"));
-var stateMode = gitMaybe(["config", "--get", STATE_MODE_KEY]).pipe(flatMap2(parseStateMode), map4((mode) => mode ?? "branch"), mapError2((error) => new Usage({
+var stateMode = resolveSettings((args) => Git.use((service) => service.run(args))).pipe(map4(({ mode }) => mode ?? "local"), mapError2((error) => new Usage({
   message: error.message,
-  hint: `Set git config ${STATE_MODE_KEY} to branch, work or local, or unset it.`
+  hint: `Set git config ${STATE_MODE_KEY} (and ${STATE_BRANCH_KEY}) to a valid value, or unset it.`
 })));
 var changedState = gen2(function* () {
   const args = [
@@ -19099,12 +19230,20 @@ var recommend = (project, registry, now, config, workTree) => {
   } : { action: "subagent", assignmentIds, reason: directive.reason };
 };
 
+var SettingScope = Literals(["user", "clone"]);
 var schemas5 = {
   plan: Struct({}),
   status: Struct({}),
   reconcile: Struct({}),
   handoff: Struct({ intent: optionalKey2(IntentId) }),
-  stateMode: Struct({ mode: optionalKey2(StateMode) })
+  stateMode: Struct({
+    mode: optionalKey2(StateMode),
+    scope: optionalKey2(SettingScope)
+  }),
+  stateBranch: Struct({
+    branch: optionalKey2(String5),
+    scope: optionalKey2(SettingScope)
+  })
 };
 var plan = (context, input) => gen2(function* () {
   yield* decode3(schemas5.plan, input);
@@ -19160,7 +19299,15 @@ var stateMode2 = (context, input) => gen2(function* () {
   return yield* withState(context, request.mode === undefined ? "stateMode.read" : "stateMode.write", "peek", () => gen2(function* () {
     if (request.mode === undefined)
       return yield* readStateMode(context.cwd, context.env);
-    return yield* setStateMode(context.cwd, context.env, request.mode);
+    return yield* setStateMode(context.cwd, context.env, request.mode, request.scope);
+  }));
+});
+var stateBranch2 = (context, input) => gen2(function* () {
+  const request = yield* decode3(schemas5.stateBranch, input);
+  return yield* withState(context, request.branch === undefined ? "stateBranch.read" : "stateBranch.write", "peek", () => gen2(function* () {
+    if (request.branch === undefined)
+      return yield* readStateBranch(context.cwd, context.env);
+    return yield* setStateBranch(context.cwd, context.env, request.branch, request.scope);
   }));
 });
 import { copyFile as copyFile2, lstat as lstat7, mkdir as mkdir7, readdir as readdir5 } from "node:fs/promises";
@@ -28838,7 +28985,7 @@ var workflowRefusal = (script, specialists = CLAUDE_SPECIALISTS, host = "claude"
 }).pipe(catch_2((reason) => succeed6(reason)));
 var session_cloud_identity_default = "This session runs on claude.ai. Its git committer is the platform's Claude, and the signature that makes branch commits Verified belongs to that committer, so leave the committer alone. Commits still need the user as author, set once per clone from the GitHub connector: call `get_me` (`mcp__github__get_me`), then run `holyagent-cli vcs identity --name '<name>' --email \"<id>+<login>@users.noreply.github.com\"` with the name, id and login it returns (the login when the name is empty). Single-quote the name and write each single quote inside it as `'\\''`: a name with `$`, a backtick or a double quote breaks double quotes. The command writes `author.name` and `author.email` to the clone's local git config, never to a file of the repository. `holyagent-cli vcs commit` refuses a commit whose author is missing or is the agent's. The no-attribution rule covers the author and the commit text; the Claude committer is the one exception.\n";
 
-var session_reminder_default = `Rules most often missed that the core root rules leave out, restated at every session start:
+var session_reminder_default = `Rules the core leaves out:
 
 - Load the task-list tool if it is deferred (Claude Code's TaskCreate/TaskUpdate, the desktop app's update_plan) before the first dispatch.
 - Acknowledge a user message that arrives mid-turn too, briefly.
@@ -29466,7 +29613,7 @@ What you write to the user (a decision, a blocker, the final report) states requ
 
 var version_control_default = `## Version control
 
-Version control and state records are yours alone: specialists share one tree, so an unplanned commit, checkout or state edit can affect other Assignments. Use plain Git for commits and \`holyagent-cli vcs pr\` for pull requests. If a specialist report or \`git status\` shows an unexpected write, inspect it before proceeding.
+Version control and state records are yours alone: specialists share one tree, so an unplanned commit, checkout or state edit can affect other Assignments. Use plain Git for commits and \`holyagent-cli vcs pr\` for pull requests. If a specialist report or \`git status\` shows an unexpected write, inspect it before proceeding. A \`vcs\` warning about project settings is a decision to make, not noise.
 
 ### Commit and PR text
 
@@ -29786,7 +29933,7 @@ For human-facing prose, write directly and specifically, prefer active voice, va
 What you write to the user (a decision, a blocker, the final report) states requested answers, verified results and material verification limits, outward actions (pushes, PRs, branches left on GitHub), denials, and anything lost or broken; the task list holds the rest. Link a file by its absolute path. <!-- O13 -->
 `;
 
-var version_control_default2 = '## Version control\n\nVersion control and state records are yours alone: specialists share one tree, so a stray commit, checkout or state edit corrupts the others\' work. Use `git commit` for commits and `holyagent-cli vcs pr` for pull requests. Nothing blocks a raw git or gh write or an edit under `.git/` or `.holyagent/`; a report or `git status` that shows one is a defect to inspect and repair.\n\n### Commit and PR text\n\nCommits and PR text read as the account owner wrote them, in English and the target repository\'s format unless its convention says otherwise. They name no agent, model or tool, Assignment, review round or "the user", and carry no attribution trailer, `Co-Authored-By`, session or "generated with" line. The history describes the change, not the process that made it, and the owner is accountable for it.\n\nStage only the exact paths for authorized direct edits or accepted Assignments and check the staged diff for unrelated changes. In work state mode also stage relevant changed Intent files, excluding ignored `.holyagent/local/`. In branch and local state modes, leave `.holyagent/` out of work commits.\n\nThe target repository\'s conventions (CONTRIBUTING, AGENTS.md, CLAUDE.md, its branch and PR history) come first (Precedence): its language, headline format (for example Conventional Commits), body style and PR template. Without a convention, write an imperative headline under about 72 characters and a short body saying why when the headline does not.\n\n### With plain Git\n\n- Identity: commits use the configured git identity, which must be the user\'s own, and the author is never an agent. Check the resolved author with `git var GIT_AUTHOR_IDENT` before committing.\n- Branches: start from the intended base, or the named predecessor only for a required stack with `git switch -c <name> <start>` outside a cloud session (inside one, the next bullet), named as the stack plan sets, and use a git worktree for parallel branches. `git remote -v` and `gh repo view` supply only the remote and the default branch, so the base (see the identity rules) comes from the conventions or the user first. Work on a branch of your own as the identity rules say, and never work around a refused push.\n- In a cloud session leave the primary checkout on the assigned branch at its start commit, with no commits and no other checkout there: create each branch, work and check out commits for review in a git worktree (`git worktree add -b <name> <path> <start>`), since the session panel shows the primary checkout\'s diff.\n- Commits and merges: each commit on a branch is atomic (one logical change that builds and passes the gates on its own, generated files included) and a Conventional Commit, so review and bisect stay readable. PRs merge by squash by default, with the PR title as the Conventional summary, so the base keeps one commit per PR. Branch protection, merge settings and conventions decide first (Precedence), because the PR must be mergeable.\n- Push: `git push -u origin <branch>…` at the push step of the order in Assignments and acceptance (a user instruction to the contrary outranks it); when branch mode has state for this work, push `holyagent/state` in the same step so the records reach the remote with the work. The force-push and protected-branch rules in the identity rules apply, and a rewrite of published history goes to the user.\n- Before a commit: read `git status` and `git diff` of the paths so the commit contains only the intended change, and check them for secrets (`.env`, keys, tokens), which stay out of history for good; if one is there, ask the user.\n- Git config: leave it unchanged; if the configured author is missing or belongs to an agent, report the blocker.\n- Non-interactive: run git without `-i` or an editor (`-m`, `GIT_EDITOR=true`), because nobody is there to answer a prompt. Treat the command text as code and quote it.\n- A failed hook means the commit did not happen: fix the cause, re-stage and retry the commit; `--amend` would rewrite the previous commit instead.\n\n### Merging\n\nCall a PR merge-ready only after independent review and applicable gates pass for its current head, with no unresolved blocker in the repository’s merge requirements. Merge only within authorization already given or newly granted. Recheck head, approvals and checks before merging. Otherwise leave it unmerged and report what is missing. Choose the repository method first, then the user’s choice, then HolyAgent’s squash default. For an authorized stack, recheck each actual base.\n\n### Branch deletion\n\nDelete a branch, local or remote, merged or not, only when the user asks. Branches are the user\'s to remove: they keep history and references after a merge, and deleting is destructive. Keep every branch otherwise. After a merge, leave the merged branches alone: do not pass `--delete-branch` (or the API equivalent) when merging, leave a repository\'s own auto-delete-on-merge setting as it is, and do not propose deleting them, offer deletion as a question option, or list kept branches as remaining work or cleanup in a report.\n\n### Follow delivery\n\nAfter every relevant push or merge, follow delivery through verification without waiting for another request. Use babysit for standalone pushed commits, PR review and the resulting merge commit. Keep the Intent current for durable objective, contract and gate changes. Record owner, execution state, blockers and material evidence in affected Assignments. Preserve the history. An authorized merge does not finish expected post-merge CI or delivery.\n';
+var version_control_default2 = '## Version control\n\nVersion control and state records are yours alone: specialists share one tree, so a stray commit, checkout or state edit corrupts the others\' work. Use `git commit` for commits and `holyagent-cli vcs pr` for pull requests. Nothing blocks a raw git or gh write or an edit under `.git/` or `.holyagent/`; a report or `git status` that shows one is a defect to inspect and repair. A `vcs` warning about project settings is a decision to make, not noise.\n\n### Commit and PR text\n\nCommits and PR text read as the account owner wrote them, in English and the target repository\'s format unless its convention says otherwise. They name no agent, model or tool, Assignment, review round or "the user", and carry no attribution trailer, `Co-Authored-By`, session or "generated with" line. The history describes the change, not the process that made it, and the owner is accountable for it.\n\nStage only the exact paths for authorized direct edits or accepted Assignments and check the staged diff for unrelated changes. In work state mode also stage relevant changed Intent files, excluding ignored `.holyagent/local/`. In branch and local state modes, leave `.holyagent/` out of work commits.\n\nThe target repository\'s conventions (CONTRIBUTING, AGENTS.md, CLAUDE.md, its branch and PR history) come first (Precedence): its language, headline format (for example Conventional Commits), body style and PR template. Without a convention, write an imperative headline under about 72 characters and a short body saying why when the headline does not.\n\n### With plain Git\n\n- Identity: commits use the configured git identity, which must be the user\'s own, and the author is never an agent. Check the resolved author with `git var GIT_AUTHOR_IDENT` before committing.\n- Branches: start from the intended base, or the named predecessor only for a required stack with `git switch -c <name> <start>` outside a cloud session (inside one, the next bullet), named as the stack plan sets, and use a git worktree for parallel branches. `git remote -v` and `gh repo view` supply only the remote and the default branch, so the base (see the identity rules) comes from the conventions or the user first. Work on a branch of your own as the identity rules say, and never work around a refused push.\n- In a cloud session leave the primary checkout on the assigned branch at its start commit, with no commits and no other checkout there: create each branch, work and check out commits for review in a git worktree (`git worktree add -b <name> <path> <start>`), since the session panel shows the primary checkout\'s diff.\n- Commits and merges: each commit on a branch is atomic (one logical change that builds and passes the gates on its own, generated files included) and a Conventional Commit, so review and bisect stay readable. PRs merge by squash by default, with the PR title as the Conventional summary, so the base keeps one commit per PR. Branch protection, merge settings and conventions decide first (Precedence), because the PR must be mergeable.\n- Push: `git push -u origin <branch>…` at the push step of the order in Assignments and acceptance (a user instruction to the contrary outranks it); when branch mode has state for this work, push `holyagent/state` in the same step so the records reach the remote with the work. The force-push and protected-branch rules in the identity rules apply, and a rewrite of published history goes to the user.\n- Before a commit: read `git status` and `git diff` of the paths so the commit contains only the intended change, and check them for secrets (`.env`, keys, tokens), which stay out of history for good; if one is there, ask the user.\n- Git config: leave it unchanged; if the configured author is missing or belongs to an agent, report the blocker.\n- Non-interactive: run git without `-i` or an editor (`-m`, `GIT_EDITOR=true`), because nobody is there to answer a prompt. Treat the command text as code and quote it.\n- A failed hook means the commit did not happen: fix the cause, re-stage and retry the commit; `--amend` would rewrite the previous commit instead.\n\n### Merging\n\nCall a PR merge-ready only after independent review and applicable gates pass for its current head, with no unresolved blocker in the repository’s merge requirements. Merge only within authorization already given or newly granted. Recheck head, approvals and checks before merging. Otherwise leave it unmerged and report what is missing. Choose the repository method first, then the user’s choice, then HolyAgent’s squash default. For an authorized stack, recheck each actual base.\n\n### Branch deletion\n\nDelete a branch, local or remote, merged or not, only when the user asks. Branches are the user\'s to remove: they keep history and references after a merge, and deleting is destructive. Keep every branch otherwise. After a merge, leave the merged branches alone: do not pass `--delete-branch` (or the API equivalent) when merging, leave a repository\'s own auto-delete-on-merge setting as it is, and do not propose deleting them, offer deletion as a question option, or list kept branches as remaining work or cleanup in a report.\n\n### Follow delivery\n\nAfter every relevant push or merge, follow delivery through verification without waiting for another request. Use babysit for standalone pushed commits, PR review and the resulting merge commit. Keep the Intent current for durable objective, contract and gate changes. Record owner, execution state, blockers and material evidence in affected Assignments. Preserve the history. An authorized merge does not finish expected post-merge CI or delivery.\n';
 
 var workflows_default2 = '## Workflows\n\nUse a workflow when it helps coordinate multiple Assignments and the requested routes support it. Use `assignment create`, then `plan`, then write the script inline. The script is plain JavaScript:\n\n- It opens with a literal `export const meta = { name, description }`: no variables, calls or interpolation.\n- It calls `agent()` once per Assignment with the `prompt` value from `assignment dispatch` and `{ agentType, model, effort, label: "<Assignment id>" }`, the `agentType`, model and effort as printed. Model and effort are identical within a phase. It passes no `schema`, so the call returns the specialist\'s own report.\n- It runs the Assignments through `pipeline()`, which has no barrier; use `parallel()` only where a stage needs every earlier result. A review stage follows the writers it reviews, as `plan` pairs them.\n- It uses nothing that could hang or exhaust memory.\n- It returns only `{ done: [ids] }`, the Assignments whose agent returned a report; the reports stay out of the workflow result and your context.\n\n```js\nexport const meta = { name: "ready-work", description: "Run the ready Assignments" }\nconst entries = [\n  {\n    id: "<id>",\n    model: "<model>",\n    effort: "<effort>",\n    prompt: "<dispatch prompt>",\n  },\n]\nconst done = []\nawait pipeline(entries, async (e) => {\n  const report = await agent(e.prompt, {\n    agentType: "worker-implementation",\n    model: e.model,\n    effort: e.effort,\n    label: e.id,\n  })\n  if (report) done.push(e.id)\n})\nreturn { done }\n```\n\nAfter launch, record each entry as `assignment record <id> --agent <run-id>/<id>` with the host prefix from `holyagent-cli help assignment`. The completion notice identifies the journal; `assignment reports <journal>` writes reports by label. Close each Assignment with `--report-file`. Once the run completes, an Assignment it does not list returned no result and has no running agent; close it errored without further confirmation because workflow agents cannot be resumed.\n\nStart a single specialist directly. When the workflow tool is unavailable or a route requires direct launches, start the ready writers with the host\'s agent tool and launch each dependent review after its writers finish. Resume a warm specialist when `plan` names one in `continues`.\n\nThe example\'s literal agent type is for a worker-implementation Assignment; write the actual specialist as a literal in each call. In Pi use `agent` and `subagent_workflow` when offered, else their original names. After ready root work, use `wait_for_agents` if offered for top-level agents or submitted input. Workflow completion has no public wait event: return to host notifications. When wait is unavailable, use host notifications.\n';
 
@@ -30062,7 +30209,7 @@ Answer first. <!-- K7: keep every reply to a few sentences or bullets. -->
 What you write to the user (a decision, a blocker, the final report) states requested answers, verified results and material verification limits, outward actions (pushes, PRs, branches left on GitHub), denials, and anything lost or broken; the task list holds the rest.
 `;
 
-var version_control_default3 = '## Version control\n\nVersion control and state records are yours alone: specialists share one tree, so a stray commit, checkout or state edit corrupts the others\' work. Use `git commit` for commits and `holyagent-cli vcs pr` for pull requests. Nothing blocks a raw git or gh write or an edit under `.git/` or `.holyagent/`; a report or `git status` that shows one is a defect to inspect and repair.\n\n### Commit and PR text\n\nCommits and PR text read as the account owner wrote them, in English and the target repository\'s format unless its convention says otherwise. They name no agent, model or tool (Kimi, pi, Claude), Assignment, review round or "the user", and carry no attribution trailer, `Co-Authored-By`, session or "generated with" line. The history describes the change, not the process that made it, and the owner is accountable for it.\n\nStage only the exact paths for authorized direct edits or accepted Assignments and check the staged diff for unrelated changes. In work state mode also stage relevant changed Intent files, excluding ignored `.holyagent/local/`. In branch and local state modes, leave `.holyagent/` out of work commits.\n\nThe target repository\'s conventions (CONTRIBUTING, AGENTS.md, CLAUDE.md, its branch and PR history) come first (Precedence): its language, headline format (for example Conventional Commits), body style and PR template. Without a convention, write an imperative headline under about 72 characters and a short body saying why when the headline does not.\n\n### With plain Git\n\n- Identity: commits use the configured git identity, which must be the user\'s own, and the author is never an agent. Check the resolved author with `git var GIT_AUTHOR_IDENT` before committing.\n- Branches: start from the intended base, or the named predecessor only for a required stack with `git switch -c <name> <start>` outside a cloud session (inside one, the next bullet), named as the stack plan sets, and use a git worktree for parallel branches. `git remote -v` and `gh repo view` supply only the remote and the default branch, so the base (see the identity rules) comes from the conventions or the user first. Work on a branch of your own as the identity rules say, and never work around a refused push.\n- In a cloud session leave the primary checkout on the assigned branch at its start commit, with no commits and no other checkout there: create each branch, work and check out commits for review in a git worktree (`git worktree add -b <name> <path> <start>`), since the session panel shows the primary checkout\'s diff.\n- Commits and merges: each commit on a branch is atomic (one logical change that builds and passes the gates on its own, generated files included) and a Conventional Commit, so review and bisect stay readable. PRs merge by squash by default, with the PR title as the Conventional summary, so the base keeps one commit per PR. Branch protection, merge settings and conventions decide first (Precedence), because the PR must be mergeable.\n- Push: `git push -u origin <branch>…` at the push step of the order in Assignments and acceptance (a user instruction to the contrary outranks it); when branch mode has state for this work, push `holyagent/state` in the same step so the records reach the remote with the work. The force-push and protected-branch rules in the identity rules apply, and a rewrite of published history goes to the user.\n- Before a commit: read `git status` and `git diff` of the paths so the commit contains only the intended change, and check them for secrets (`.env`, keys, tokens), which stay out of history for good; if one is there, ask the user.\n- Git config: leave it unchanged; if the configured author is missing or belongs to an agent, report the blocker.\n- Non-interactive: run git without `-i` or an editor (`-m`, `GIT_EDITOR=true`), because nobody is there to answer a prompt.\n- A failed hook means the commit did not happen: fix the cause, re-stage and retry the commit; `--amend` would rewrite the previous commit instead.\n\n### Merging\n\nCall a PR merge-ready only after independent review and applicable gates pass for its current head, with no unresolved blocker in the repository’s merge requirements. Merge only within authorization already given or newly granted. Recheck head, approvals and checks before merging. Otherwise leave it unmerged and report what is missing. Choose the repository method first, then the user’s choice, then HolyAgent’s squash default. For an authorized stack, recheck each actual base.\n\n### Branch deletion\n\nDelete a branch, local or remote, merged or not, only when the user asks. Branches are the user\'s to remove: they keep history and references after a merge, and deleting is destructive. Keep every branch otherwise. After a merge, leave the merged branches alone: do not pass `--delete-branch` (or the API equivalent) when merging, leave a repository\'s own auto-delete-on-merge setting as it is, and do not propose deleting them, offer deletion as an `ask_user_question` option, or list kept branches as remaining work or cleanup in a report.\n\n### Follow delivery\n\nAfter every relevant push or merge, follow delivery through verification without waiting for another request. Use babysit for standalone pushed commits, PR review and the resulting merge commit. Keep the Intent current for durable objective, contract and gate changes. Record owner, execution state, blockers and material evidence in affected Assignments. Preserve the history. An authorized merge does not finish expected post-merge CI or delivery.\n';
+var version_control_default3 = '## Version control\n\nVersion control and state records are yours alone: specialists share one tree, so a stray commit, checkout or state edit corrupts the others\' work. Use `git commit` for commits and `holyagent-cli vcs pr` for pull requests. Nothing blocks a raw git or gh write or an edit under `.git/` or `.holyagent/`; a report or `git status` that shows one is a defect to inspect and repair. A `vcs` warning about project settings is a decision to make, not noise.\n\n### Commit and PR text\n\nCommits and PR text read as the account owner wrote them, in English and the target repository\'s format unless its convention says otherwise. They name no agent, model or tool (Kimi, pi, Claude), Assignment, review round or "the user", and carry no attribution trailer, `Co-Authored-By`, session or "generated with" line. The history describes the change, not the process that made it, and the owner is accountable for it.\n\nStage only the exact paths for authorized direct edits or accepted Assignments and check the staged diff for unrelated changes. In work state mode also stage relevant changed Intent files, excluding ignored `.holyagent/local/`. In branch and local state modes, leave `.holyagent/` out of work commits.\n\nThe target repository\'s conventions (CONTRIBUTING, AGENTS.md, CLAUDE.md, its branch and PR history) come first (Precedence): its language, headline format (for example Conventional Commits), body style and PR template. Without a convention, write an imperative headline under about 72 characters and a short body saying why when the headline does not.\n\n### With plain Git\n\n- Identity: commits use the configured git identity, which must be the user\'s own, and the author is never an agent. Check the resolved author with `git var GIT_AUTHOR_IDENT` before committing.\n- Branches: start from the intended base, or the named predecessor only for a required stack with `git switch -c <name> <start>` outside a cloud session (inside one, the next bullet), named as the stack plan sets, and use a git worktree for parallel branches. `git remote -v` and `gh repo view` supply only the remote and the default branch, so the base (see the identity rules) comes from the conventions or the user first. Work on a branch of your own as the identity rules say, and never work around a refused push.\n- In a cloud session leave the primary checkout on the assigned branch at its start commit, with no commits and no other checkout there: create each branch, work and check out commits for review in a git worktree (`git worktree add -b <name> <path> <start>`), since the session panel shows the primary checkout\'s diff.\n- Commits and merges: each commit on a branch is atomic (one logical change that builds and passes the gates on its own, generated files included) and a Conventional Commit, so review and bisect stay readable. PRs merge by squash by default, with the PR title as the Conventional summary, so the base keeps one commit per PR. Branch protection, merge settings and conventions decide first (Precedence), because the PR must be mergeable.\n- Push: `git push -u origin <branch>…` at the push step of the order in Assignments and acceptance (a user instruction to the contrary outranks it); when branch mode has state for this work, push `holyagent/state` in the same step so the records reach the remote with the work. The force-push and protected-branch rules in the identity rules apply, and a rewrite of published history goes to the user.\n- Before a commit: read `git status` and `git diff` of the paths so the commit contains only the intended change, and check them for secrets (`.env`, keys, tokens), which stay out of history for good; if one is there, ask the user.\n- Git config: leave it unchanged; if the configured author is missing or belongs to an agent, report the blocker.\n- Non-interactive: run git without `-i` or an editor (`-m`, `GIT_EDITOR=true`), because nobody is there to answer a prompt.\n- A failed hook means the commit did not happen: fix the cause, re-stage and retry the commit; `--amend` would rewrite the previous commit instead.\n\n### Merging\n\nCall a PR merge-ready only after independent review and applicable gates pass for its current head, with no unresolved blocker in the repository’s merge requirements. Merge only within authorization already given or newly granted. Recheck head, approvals and checks before merging. Otherwise leave it unmerged and report what is missing. Choose the repository method first, then the user’s choice, then HolyAgent’s squash default. For an authorized stack, recheck each actual base.\n\n### Branch deletion\n\nDelete a branch, local or remote, merged or not, only when the user asks. Branches are the user\'s to remove: they keep history and references after a merge, and deleting is destructive. Keep every branch otherwise. After a merge, leave the merged branches alone: do not pass `--delete-branch` (or the API equivalent) when merging, leave a repository\'s own auto-delete-on-merge setting as it is, and do not propose deleting them, offer deletion as an `ask_user_question` option, or list kept branches as remaining work or cleanup in a report.\n\n### Follow delivery\n\nAfter every relevant push or merge, follow delivery through verification without waiting for another request. Use babysit for standalone pushed commits, PR review and the resulting merge commit. Keep the Intent current for durable objective, contract and gate changes. Record owner, execution state, blockers and material evidence in affected Assignments. Preserve the history. An authorized merge does not finish expected post-merge CI or delivery.\n';
 
 var workflows_default3 = '## Workflows\n\nUse a workflow when it helps coordinate multiple Assignments and the requested routes support it. Use `assignment create`, then `plan`, then write the script inline. The script is plain JavaScript:\n\n- It opens with a literal `export const meta = { name, description }`: no variables, calls or interpolation.\n- It calls `agent()` once per Assignment with the `prompt` value from `assignment dispatch` and `{ agentType, model, effort, label: "<Assignment id>" }`, the `agentType`, model and effort as printed. Model and effort are identical within a phase. It passes no `schema`, so the call returns the specialist\'s own report.\n- It runs the Assignments through `pipeline()`, which has no barrier; use `parallel()` only where a stage needs every earlier result. A review stage follows the writers it reviews, as `plan` pairs them.\n- It uses nothing that could hang or exhaust memory.\n- It returns only `{ done: [ids] }`; `assignment reports` reads the completed Pi workflow journal and writes each report to a file.\n\n<!-- K6: one short example of the script shape; the placeholders are filled from the printed dispatch. -->\n\n```js\nexport const meta = { name: "ready-work", description: "Run the ready Assignments" }\nconst entries = [\n  {\n    id: "<id>",\n    model: "<model>",\n    effort: "<effort>",\n    prompt: "<dispatch prompt>",\n  },\n]\nconst done = []\nawait pipeline(entries, async (e) => {\n  const report = await agent(e.prompt, {\n    agentType: "worker-implementation",\n    model: e.model,\n    effort: e.effort,\n    label: e.id,\n  })\n  if (report) done.push(e.id)\n})\nreturn { done }\n```\n\nRight after launch, take the run id from the `SubagentWorkflow` result and record each entry with `assignment record <id> --agent pi-workflow:<run-id>/<id>`. The completion notice identifies the journal; `assignment reports <journal>` writes reports by label. Close each Assignment with `--report-file`. Once the run completes, an Assignment it does not list returned no result and has no running agent; close it errored without further confirmation because workflow agents cannot be resumed.\n\nStart a single specialist directly. When the workflow tool is unavailable or a route requires direct launches, start the ready writers with the host\'s agent tool and launch each dependent review after its writers finish. Resume a warm specialist when `plan` names one in `continues`.\n\nThe example\'s literal type is for worker-implementation; put the dispatched specialist\'s name as a literal in each call. Use `agent` and `subagent_workflow` when offered, else their original names. After ready root work, use `wait_for_agents` if available for top-level agents or submitted input. Workflow completion has no public wait event: return to host notifications. When wait is unavailable, use host notifications.\n';
 
@@ -32120,6 +32267,7 @@ var CAPABILITIES2 = {
   handoff: supported(schemas5.handoff, handoff),
   migrate: supported(schema, migrate),
   "state mode": supported(schemas5.stateMode, stateMode2),
+  "state branch": supported(schemas5.stateBranch, stateBranch2),
   setup: {
     kind: "unsupported",
     reason: "Interactive setup and installation changes require terminal and approval contracts."
@@ -32164,10 +32312,11 @@ var executeNative = (context, command, input) => {
   const capability = CAPABILITIES2[command];
   if (capability?.kind !== "supported")
     return new NativeDenied({ command, reason: capability?.reason ?? "Unknown operation" });
-  if (command === "state mode" && typeof input === "object" && input !== null && "mode" in input)
+  const changes = command === "state mode" ? "mode" : command === "state branch" ? "branch" : "";
+  if (changes !== "" && typeof input === "object" && input !== null && changes in input)
     return new NativeDenied({
       command,
-      reason: "Changing Git state mode requires an approval contract unavailable to this native host; use the CLI."
+      reason: `Changing the Git state ${changes} requires an approval contract unavailable to this native host; use the CLI.`
     });
   return capability.run(context, input);
 };

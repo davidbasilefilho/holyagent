@@ -298,6 +298,8 @@ describe("the state branch", () => {
     await sh(second, ["git", "clone", "-q", remote, "."])
     await sh(second, ["git", "config", "user.name", OWNER.name])
     await sh(second, ["git", "config", "user.email", OWNER.email])
+    // The mode is a setting of this clone: a state branch the remote has is never discovered.
+    await sh(second, ["git", "config", "holyagent.stateMode", "branch"])
     expect(await sh(second, ["git", "branch", "--list", STATE])).toBe("")
 
     const listed = toon(await holy(second, ["intent", "list"])) as {
@@ -328,6 +330,7 @@ describe("the state branch", () => {
     await sh(second, ["git", "clone", "-q", remote, "."])
     await sh(second, ["git", "config", "user.name", OWNER.name])
     await sh(second, ["git", "config", "user.email", OWNER.email])
+    await sh(second, ["git", "config", "holyagent.stateMode", "branch"])
     await sh(second, ["git", "update-ref", "-d", `refs/remotes/origin/${STATE}`])
     expect(await sh(second, ["git", "branch", "--all", "--list", `*${STATE}`])).toBe("")
 

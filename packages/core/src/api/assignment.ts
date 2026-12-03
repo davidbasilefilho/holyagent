@@ -30,7 +30,7 @@ import { stateDirectory } from "../state/layout.ts"
 import { workTreeKey } from "../state/local.ts"
 import { validateOperationalResources } from "../state/operational.ts"
 import type { Snapshot } from "../state/store.ts"
-import { operationalWorktrees } from "../state/tree.ts"
+import { operationalGitDirectory, operationalWorktrees } from "../state/tree.ts"
 import { artifactFile } from "./artifacts.ts"
 import { type Context, decode, requireCapability, resolveIntent, withState } from "./context.ts"
 import { JsonReport, renderJsonReport } from "./jsonreport.ts"
@@ -101,9 +101,12 @@ const validateResources = (
   assignment: Pick<Assignment, "operationalResources">,
 ) =>
   assignment.operationalResources?.length
-    ? operationalWorktrees(root, context.env).pipe(
-        Effect.flatMap((roots) =>
-          validateOperationalResources(assignment.operationalResources ?? [], roots),
+    ? Effect.all([
+        operationalWorktrees(root, context.env),
+        operationalGitDirectory(root, context.env),
+      ]).pipe(
+        Effect.flatMap(([roots, gitDirectory]) =>
+          validateOperationalResources(assignment.operationalResources ?? [], roots, gitDirectory),
         ),
       )
     : Effect.void

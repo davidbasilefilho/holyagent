@@ -6,6 +6,7 @@ import {
   migrate,
   plan,
   reconcile,
+  stateBranch,
   stateMode,
   status,
 } from "@holyagent/core"
@@ -28,6 +29,22 @@ import { reconcileRows, statusFrom } from "./status-views.ts"
 import { cloudCheckoutNotice } from "./status.ts"
 import { type Call, WithTrailer } from "./types.ts"
 import { assignmentRow, assignmentView, byId, intentRow, intentView, present } from "./views.ts"
+
+/**
+ * What a state setting write printed besides the new value: where it went, whether a clone setting
+ * outranks it, and how to make it the project's default for everyone.
+ */
+const settingNotes = (
+  changed: { readonly overridden: boolean },
+  scope: "user" | "clone",
+  setting: "stateMode" | "stateBranch",
+  value: string,
+) => ({
+  written:
+    scope === "clone" ? "this clone's git config" : "your global git config, for this project",
+  ...(changed.overridden ? { overridden: "this clone's own setting outranks it" } : {}),
+  projectFile: `for everyone, set "${setting}": "${value}" under "vcs" in .holyagent/config.json on the default branch through a PR`,
+})
 
 /** Adapts parsed CLI values to shared core operations and renders the existing views. */
 export const coreCommand = (name: string) => (call: Call) =>
@@ -327,6 +344,7 @@ export const coreCommand = (name: string) => (call: Call) =>
       }
       case "state mode": {
         const given = call.args.positionals[0]
+        const scope = booleanFlag(call.args, "clone") ? "clone" : "user"
         if (given === undefined) return present({ ...(yield* stateMode(context, {})) })
         const mode = yield* Schema.decodeUnknownEffect(StateMode)(given).pipe(
           Effect.mapError(
@@ -337,10 +355,24 @@ export const coreCommand = (name: string) => (call: Call) =>
               }),
           ),
         )
-        const changed = yield* stateMode(context, { mode })
+        const changed = yield* stateMode(context, { mode, scope })
         return present({
           ...(yield* stateMode(context, {})),
-          ...("previous" in changed ? { previous: changed.previous } : {}),
+          ...("previous" in changed
+            ? { previous: changed.previous, ...settingNotes(changed, scope, "stateMode", mode) }
+            : {}),
+        })
+      }
+      case "state branch": {
+        const given = call.args.positionals[0]
+        const scope = booleanFlag(call.args, "clone") ? "clone" : "user"
+        if (given === undefined) return present({ ...(yield* stateBranch(context, {})) })
+        const changed = yield* stateBranch(context, { branch: given, scope })
+        return present({
+          ...(yield* stateBranch(context, {})),
+          ...("previous" in changed
+            ? { previous: changed.previous, ...settingNotes(changed, scope, "stateBranch", given) }
+            : {}),
         })
       }
       case "migrate": {

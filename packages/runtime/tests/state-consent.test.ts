@@ -55,35 +55,35 @@ describe("the state branch is made only with the user's consent", () => {
     expect((await sh(dir, ["git", "status", "--porcelain"])).trim()).toBe("")
   })
 
-  test("a clone with no mode set uses the state branch it already has locally", async () => {
+  test("a clone with no mode set ignores a state branch it already has: nothing is discovered", async () => {
     const dir = await initRepo(OWNER)
     await seed(dir, { "a.txt": "a\n" })
     await sh(dir, ["git", "branch", STATE, "main"])
 
     expect(toon(await holy(dir, ["state", "mode"]))).toMatchObject({
-      mode: "branch",
+      mode: "local",
       configured: false,
+      source: "unset",
     })
     await createIntent(dir)
 
-    expect(await stateFolder(dir)).toEqual([])
-    expect((await sh(dir, ["git", "worktree", "list"])).trim().split("\n")).toHaveLength(2)
-    expect((await sh(dir, ["git", "rev-parse", STATE])).trim()).not.toBe(
+    expect(await stateFolder(dir)).toContain("intents")
+    expect((await sh(dir, ["git", "worktree", "list"])).trim().split("\n")).toHaveLength(1)
+    expect((await sh(dir, ["git", "rev-parse", STATE])).trim()).toBe(
       (await sh(dir, ["git", "rev-parse", "main"])).trim(),
     )
   })
 
-  test("a clone with no mode set uses the state branch the remote has, fetched on the first Intent", async () => {
+  test("a clone with no mode set does not fetch the state branch the remote has", async () => {
     const first = await cloneWithRemote()
     await sh(first.dir, ["git", "config", "holyagent.stateMode", "branch"])
-    const earlier = await createIntent(first.dir, "Ship the parser")
+    await createIntent(first.dir, "Ship the parser")
     await sh(first.dir, ["git", "push", "-q", "origin", STATE])
 
     const second = await scratch("holyagent-clone-")
     await sh(second, ["git", "clone", "-q", first.remote, "."])
     await sh(second, ["git", "config", "user.name", OWNER.name])
     await sh(second, ["git", "config", "user.email", OWNER.email])
-    // A clone that has never fetched the branch: neither it nor a remote-tracking ref exists.
     await sh(second, ["git", "update-ref", "-d", `refs/remotes/origin/${STATE}`])
 
     const added = await createIntent(second, "Ship the printer")
@@ -91,12 +91,12 @@ describe("the state branch is made only with the user's consent", () => {
       intents: Array<{ id: string }>
     }
 
-    expect(listed.intents.map((row) => row.id).toSorted()).toEqual([added, earlier].toSorted())
+    expect(listed.intents.map((row) => row.id)).toEqual([added])
     expect(toon(await holy(second, ["state", "mode"]))).toMatchObject({
-      mode: "branch",
+      mode: "local",
       configured: false,
     })
-    expect(await stateFolder(second)).toEqual([])
+    expect(await sh(second, ["git", "branch", "--all", "--list", `*${STATE}`])).toBe("")
   })
 
   test("an explicit opt-in makes the state branch and moves the records already kept locally", async () => {
@@ -105,7 +105,7 @@ describe("the state branch is made only with the user's consent", () => {
     const intent = await createIntent(dir)
     expect(await sh(dir, ["git", "branch", "--list", STATE])).toBe("")
 
-    expect(toon(await holy(dir, ["state", "mode", "branch"]))).toMatchObject({
+    expect(toon(await holy(dir, ["state", "mode", "branch", "--clone"]))).toMatchObject({
       mode: "branch",
       configured: true,
     })
@@ -119,7 +119,7 @@ describe("the state branch is made only with the user's consent", () => {
   test("an explicit opt-in before the first Intent makes the state branch with it", async () => {
     const dir = await initRepo(OWNER)
     await seed(dir, { "a.txt": "a\n" })
-    toon(await holy(dir, ["state", "mode", "branch"]))
+    toon(await holy(dir, ["state", "mode", "branch", "--clone"]))
     expect(await sh(dir, ["git", "branch", "--list", STATE])).toBe("")
 
     await createIntent(dir)

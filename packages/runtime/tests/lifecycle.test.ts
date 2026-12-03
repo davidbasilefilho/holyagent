@@ -401,6 +401,26 @@ describe("direct work", () => {
     expect(result).not.toHaveProperty("registry")
   })
 
+  test("refuses a Reviewer and an Assignment that names independentFrom, which a specialist judges", () => {
+    const review = assignment({
+      id: "assignment-r",
+      roleTask: "Reviewer.code",
+      ownershipPaths: [],
+    })
+    expect(refused(begin([review], "assignment-r"))).toMatchObject({
+      _tag: "DirectStartRefused",
+      id: "assignment-r",
+    })
+    const writer = assignment({ id: "assignment-w", ownershipPaths: ["src/w.ts"] })
+    const independent = assignment({
+      id: "assignment-i",
+      ownershipPaths: ["src/i.ts"],
+      independentFrom: ["assignment-w"],
+    })
+    expect(refused(begin([writer, independent], "assignment-i"))._tag).toBe("DirectStartRefused")
+    expect(ok(begin([writer, independent], "assignment-w")).assignment.state).toBe("Running")
+  })
+
   test("applies the dispatch rules: state, ownership against Running writers and dependencies", () => {
     expect(refused(begin([running()]))._tag).toBe("InvalidTransition")
     const other = running({ id: "assignment-b", ownershipPaths: ["src"] })

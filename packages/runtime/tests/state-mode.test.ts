@@ -16,8 +16,15 @@ afterEach(cleanup)
 
 const OWNER = { name: "Octo", email: "42+octo@users.noreply.github.com" }
 
+// These tests are about what a mode does and which changes are refused, so they set it in the clone's
+// git config (`--clone`); the user-wide entry and the other layers are in state-settings.test.ts.
 const holy = (dir: string, argv: ReadonlyArray<string>, stdin?: unknown) =>
-  vcs(dir, argv, fakeGitHub().layer, stdin)
+  vcs(
+    dir,
+    argv[0] === "state" && argv[1] === "mode" && argv.length === 3 ? [...argv, "--clone"] : argv,
+    fakeGitHub().layer,
+    stdin,
+  )
 
 const createIntent = async (dir: string) =>
   String(toon(await holy(dir, ["intent", "create"], { objective: "Ship the parser" })).id)

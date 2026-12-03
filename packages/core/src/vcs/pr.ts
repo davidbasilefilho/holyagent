@@ -13,6 +13,7 @@ import { apiPath, decodeAnswer, GitHub } from "./github.ts"
 import { checkedText } from "./message.ts"
 import type { VcsState } from "./record.ts"
 import { recordPull } from "./record.ts"
+import { projectFileDiffers, settingsNotice } from "./settings-notice.ts"
 
 const Created = Schema.Struct({
   number: Schema.Int,
@@ -109,6 +110,8 @@ export interface PullRequested {
   readonly intent?: string
   /** Why the pull request could not be recorded on the Intent; it exists on GitHub regardless. */
   readonly unrecorded?: string
+  /** What the root must decide: the branch changes the project's state settings. */
+  readonly notice?: string
 }
 
 /**
@@ -145,6 +148,10 @@ export const pullRequest = (request: PullRequestRequest) =>
     // Only a new pull request needs the local branch; an update leaves the head alone and learns it
     // from the answer, so it works from any branch or a detached HEAD.
     const head = request.update === undefined ? yield* currentBranch : undefined
+    // The new pull request carries the branch as it is, so that is where a change of the project's
+    // state settings is told; an update leaves the head alone and has no branch here to look at.
+    const notice =
+      head !== undefined && (yield* projectFileDiffers) ? yield* settingsNotice("HEAD") : undefined
     const answer = yield* GitHub.use((github) =>
       head !== undefined
         ? github.rest({
@@ -171,5 +178,6 @@ export const pullRequest = (request: PullRequestRequest) =>
       url: pull.html_url,
       created: request.update === undefined,
       ...recorded,
+      ...(notice === undefined ? {} : { notice }),
     } satisfies PullRequested
   })

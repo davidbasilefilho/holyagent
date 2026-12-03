@@ -46,26 +46,30 @@ import {
   readMigrationJournal,
 } from "./migration-journal.ts"
 import { MigrationRunnerConflict, runMigrationTransaction } from "./migration-runner.ts"
-import { parseStateMode, STATE_MODE_KEY, type StateMode } from "./mode.ts"
+import { STATE_BRANCH_KEY, STATE_MODE_KEY, type StateMode } from "./mode.ts"
 import { definedEnv, looksLikeAgent } from "./portable.ts"
 import { spawn } from "./process.ts"
 import { scanFiles } from "./scan.ts"
+import {
+  originEntry,
+  type ResolvedSettings,
+  resolveSettings,
+  type SettingSource,
+  userKey,
+} from "./settings.ts"
 
 // In the `branch` mode the Intent state lives on one branch of its own, checked out in one
 // linked worktree that every worktree of the clone shares. Work branches never carry `.holyagent/`,
 // and the state branch carries nothing else, so merging either into the other, or into a branch
 // stacked on it, cannot conflict. Every state transition is committed on the state branch,
 // locally: pushing is the root's, with plain git. The `work` and `local` modes (git config
-// `holyagent.stateMode`, see mode.ts) keep the state in the `.holyagent/` of the work tree instead,
-// for a project whose PRs do not stack: `work` commits it with the work, `local` keeps it out of git.
-// A clone that chose no mode is in `local` until it already has the state branch, so the branch is
-// made and pushed only by an explicit `branch` choice.
+// `holyagent.stateMode`, see settings.ts for the layers) keep the state in the `.holyagent/` of the
+// work tree instead, for a project whose PRs do not stack: `work` commits it with the work, `local`
+// keeps it out of git. A project that chose no mode is in `local` and nothing is discovered, so the
+// branch is made and pushed only by an explicit `branch` choice.
 
 /** The branch that holds the Intent state unless git config names another. */
 export const DEFAULT_STATE_BRANCH = "holyagent/state"
-
-/** The git config key that names the state branch. */
-const BRANCH_KEY = "holyagent.stateBranch"
 
 /**
  * How far a command may go to find the state: `create` makes the state worktree (and the branch)
@@ -167,27 +171,21 @@ const BOOKKEEPING = ["-c", "core.hooksPath=/dev/null", "-c", "commit.gpgsign=fal
 const NOT_A_REPOSITORY = /not a git repository|command not found/i
 
 /**
- * The mode of the clone: git config `holyagent.stateMode`. A clone that chose none uses `branch`
- * only when it already has the state branch, locally or as its remote copy, and is `local`
- * otherwise: making and pushing `holyagent/state` is the user's choice, never a default.
+ * Both state settings, resolved by layer (see {@link resolveSettings}): the clone's git config, the
+ * user's entry for the project, then the project file on `origin/HEAD`.
  */
-const stateModeOf = (top: string, env: Environment, read?: StateSettings) =>
-  (read !== undefined
-    ? Effect.succeed(read.mode)
-    : git(top, env, ["config", "--get", STATE_MODE_KEY]).pipe(
-        Effect.map((ran) => (ran.code === 0 ? ran.stdout : undefined)),
-      )
-  ).pipe(
-    Effect.flatMap(parseStateMode),
-    Effect.flatMap((mode): Effect.Effect<StateMode, StateIo> =>
-      mode !== undefined
-        ? Effect.succeed(mode)
-        : stateBranch(top, env, read).pipe(
-            Effect.flatMap((branch) => hasBranchRef(top, env, branch)),
-            Effect.map((has) => (has ? "branch" : "local")),
-          ),
-    ),
-  )
+const stateSettings = (top: string, env: Environment) =>
+  resolveSettings((args) => git(top, env, args))
+
+/**
+ * The mode the project uses: the resolved one, else `local`. A project that chose none keeps its
+ * state in the work tree, excluded from git, and nothing is made: the state branch is the user's
+ * choice (`holyagent-cli state mode branch`), never a default or a discovery.
+ */
+const stateModeOf = (top: string, env: Environment, read?: ResolvedSettings) =>
+  Effect.gen(function* () {
+    return ((read ?? (yield* stateSettings(top, env))).mode ?? "local") satisfies StateMode
+  })
 
 /** The line in `.git/info/exclude` that keeps the state folder out of git in `local` mode. */
 const EXCLUDE_LINE = `/${STATE_DIRECTORY}/`
@@ -324,20 +322,13 @@ const isDirectory = (path: string) =>
   )
 
 /**
- * The name of the state branch: git config `holyagent.stateBranch`, else
- * {@link DEFAULT_STATE_BRANCH}. Only git config names it: the files of the repository are content
- * another person may have written, and a branch they name would be one the commands commit on.
+ * The name of the state branch: the resolved setting, else {@link DEFAULT_STATE_BRANCH}, checked as
+ * a branch name: a name another person wrote in the project file is not trusted to be one.
  */
-const stateBranch = (top: string, env: Environment, read?: StateSettings) =>
+const stateBranch = (top: string, env: Environment, read?: ResolvedSettings) =>
   Effect.gen(function* () {
-    const configured =
-      read !== undefined
-        ? read.branch
-        : yield* git(top, env, ["config", "--get", BRANCH_KEY]).pipe(
-            Effect.map((ran) => (ran.code === 0 ? ran.stdout : undefined)),
-          )
-    const fromGit = configured?.trim() ?? ""
-    const branch = fromGit !== "" ? fromGit : DEFAULT_STATE_BRANCH
+    const configured = (read ?? (yield* stateSettings(top, env))).branch
+    const branch = configured ?? DEFAULT_STATE_BRANCH
     // The default name is known to be valid, which saves a git call on nearly every command.
     const valid =
       !branch.startsWith("-") &&
@@ -346,35 +337,10 @@ const stateBranch = (top: string, env: Environment, read?: StateSettings) =>
     if (!valid)
       return yield* new StateIo({
         path: top,
-        cause: `"${branch}" is not a branch name; set ${BRANCH_KEY} in git config to one`,
+        cause: `"${branch}" is not a branch name; set ${STATE_BRANCH_KEY} in git config (or the stateBranch setting of the project) to one`,
       })
     return branch
   })
-
-/** The raw text of the two git config keys that place the state, `undefined` for one that is unset. */
-interface StateSettings {
-  readonly mode: string | undefined
-  readonly branch: string | undefined
-}
-
-/**
- * Both keys in one git call, where the two `config --get` calls they replace were two. Git lists
- * every definition in the order it reads them, so the last one of a key is the one `--get` gives.
- */
-const stateSettings = (top: string, env: Environment) =>
-  git(top, env, ["config", "--get-regexp", "^holyagent\\.state(mode|branch)$"]).pipe(
-    Effect.map((ran): StateSettings => {
-      let mode: string | undefined
-      let branch: string | undefined
-      if (ran.code === 0)
-        for (const line of ran.stdout.split(/\r?\n/)) {
-          const [key = "", ...value] = line.split(" ")
-          if (key.toLowerCase() === STATE_MODE_KEY.toLowerCase()) mode = value.join(" ")
-          else if (key.toLowerCase() === BRANCH_KEY.toLowerCase()) branch = value.join(" ")
-        }
-      return { mode, branch }
-    }),
-  )
 
 interface Listed {
   readonly path: string
@@ -419,6 +385,15 @@ export const operationalWorktrees = (cwd: string, env: Environment) =>
     }),
   )
 
+/**
+ * The git directory the worktrees of the repository share (the one with the state worktree under
+ * `holyagent/`), or undefined outside a repository: no work location is inside it.
+ */
+export const operationalGitDirectory = (cwd: string, env: Environment) =>
+  git(cwd, env, ["rev-parse", "--path-format=absolute", "--git-common-dir"]).pipe(
+    Effect.map((ran) => (ran.code === 0 ? fromGitPath(ran.stdout.trim()) : undefined)),
+  )
+
 /** The listed worktree that has the branch checked out, when its folder is still there. */
 const checkedOut = (listed: ReadonlyArray<Listed>, branch: string) =>
   Effect.gen(function* () {
@@ -442,20 +417,6 @@ const hasBranchRef = (cwd: string, env: Environment, branch: string) =>
       (yield* refExists(cwd, env, `refs/heads/${branch}`)) ||
       (yield* refExists(cwd, env, `refs/remotes/origin/${branch}`))
     )
-  })
-
-/**
- * For a clone that chose no mode and has no state branch, fetches the branch from `origin` in case
- * the remote already keeps state: the clone then uses it (see {@link stateModeOf}). Without a copy
- * there, nothing is made and the state stays local. It runs once, when the first Intent is made.
- */
-const adoptRemoteState = <E>(top: string, env: Environment, authorize: Effect.Effect<void, E>) =>
-  Effect.gen(function* () {
-    const configured = yield* git(top, env, ["config", "--get", STATE_MODE_KEY])
-    if (configured.code === 0 && configured.stdout.trim() !== "") return
-    const branch = yield* stateBranch(top, env)
-    if (yield* hasBranchRef(top, env, branch)) return
-    yield* fetchRemoteBranch(top, env, branch, undefined, authorize)
   })
 
 const NEUTRAL_IDENTITY = {
@@ -1395,14 +1356,13 @@ export const commitState = <E = never>(
       io(worktree, () => realpath(fromGitPath(top.stdout.trim()))),
     ]).pipe(Effect.map(([a, b]) => a === b))
     if (!own) return false
-    const known = resolved ?? {
-      mode: yield* stateModeOf(worktree, env),
-    }
+    const settings = resolved === undefined ? yield* stateSettings(worktree, env) : undefined
+    const known = resolved ?? { mode: yield* stateModeOf(worktree, env, settings) }
     if (known.mode !== "branch") return false
     // Only a worktree on the state branch takes the commit, wherever it is: the one under the git
     // directory can have been switched, and a commit there would land on the wrong branch.
     const current = yield* git(worktree, env, ["symbolic-ref", "--short", "-q", "HEAD"])
-    const branch = "branch" in known ? known.branch : yield* stateBranch(worktree, env)
+    const branch = "branch" in known ? known.branch : yield* stateBranch(worktree, env, settings)
     if (current.code !== 0 || current.stdout.trim() !== branch) return false
     yield* stageState(worktree, env, copied, begin)
     if (yield* gitSucceeds(worktree, env, ["diff", "--cached", "--quiet", "--", STATE_DIRECTORY]))
@@ -1565,7 +1525,6 @@ export function resolveState<E = never>(
     if (repository === undefined)
       return { root: cwd, directory: stateDirectory(cwd) } satisfies StateTree
     const { top, common } = repository
-    if (ensure === "create" && online) yield* adoptRemoteState(top, env, authorize)
     const settings = yield* stateSettings(top, env)
     const mode = yield* stateModeOf(top, env, settings)
     if (mode !== "branch") {
@@ -1765,9 +1724,11 @@ export function resolveState<E = never>(
 export const requireHandoffState = (cwd: string, env: Environment, directory: string) =>
   Effect.gen(function* () {
     const repository = yield* locate(cwd, env)
-    if (repository === undefined || (yield* stateModeOf(repository.top, env)) !== "branch") return
+    if (repository === undefined) return
+    const settings = yield* stateSettings(repository.top, env)
+    if ((yield* stateModeOf(repository.top, env, settings)) !== "branch") return
     const { top, common } = repository
-    const branch = yield* stateBranch(top, env)
+    const branch = yield* stateBranch(top, env, settings)
     const listed = yield* listWorktrees(top, env)
     const stateWorktree = yield* checkedOut(listed, branch)
     if (
@@ -1838,17 +1799,29 @@ export const requireHandoffState = (cwd: string, env: Environment, directory: st
     }
   })
 
-/** The state mode of a clone and where its state lives. */
+/** The state mode of a project and where its state lives. */
 export interface StateModeView {
   readonly mode: StateMode
-  /**
-   * True when git config names the mode, false when it follows from whether the state branch
-   * exists.
-   */
+  /** True when a layer names the mode, false when none does and `local` is the fallback. */
   readonly configured: boolean
+  /** The layer that names the mode: this clone, the user's entry for the project, the project file. */
+  readonly source: SettingSource
   /** The `.holyagent` folder the commands use in this mode. */
   readonly directory: string
 }
+
+/** The state branch of a project, and whether it is in use. */
+export interface StateBranchView {
+  /** The name in effect: the setting, else {@link DEFAULT_STATE_BRANCH}. */
+  readonly branch: string
+  /** The layer that names it; `unset` is the default name. */
+  readonly source: SettingSource
+  /** The mode in effect: the branch name matters only in `branch`. */
+  readonly mode: StateMode
+}
+
+/** Where a setting is written: the user's global git config entry for the project, or this clone. */
+export type SettingScope = "user" | "clone"
 
 const requireRepository = (cwd: string, env: Environment) =>
   locate(cwd, env).pipe(
@@ -1865,50 +1838,104 @@ const requireRepository = (cwd: string, env: Environment) =>
     ),
   )
 
-/** Reads the state mode of the clone `cwd` is in and the state folder it gives. */
+/** Reads the state mode of the project `cwd` is in and the state folder it gives. */
 export const readStateMode = (cwd: string, env: Environment) =>
   Effect.gen(function* () {
     const { top } = yield* requireRepository(cwd, env)
-    const configured = yield* gitSucceeds(top, env, ["config", "--get", STATE_MODE_KEY])
-    const mode = yield* stateModeOf(top, env)
+    const settings = yield* stateSettings(top, env)
+    const mode = yield* stateModeOf(top, env, settings)
     const { directory } = yield* resolveState(cwd, env, "peek")
-    return { mode, configured, directory } satisfies StateModeView
+    return {
+      mode,
+      configured: settings.mode !== undefined,
+      source: settings.modeSource,
+      directory,
+    } satisfies StateModeView
+  })
+
+/** Reads the state branch of the project `cwd` is in. */
+export const readStateBranch = (cwd: string, env: Environment) =>
+  Effect.gen(function* () {
+    const { top } = yield* requireRepository(cwd, env)
+    const settings = yield* stateSettings(top, env)
+    return {
+      branch: yield* stateBranch(top, env, settings),
+      source: settings.branchSource,
+      mode: yield* stateModeOf(top, env, settings),
+    } satisfies StateBranchView
   })
 
 /**
- * The command that puts the clone's mode back to what it is now: the previous value when the clone
- * has its own, else no value at all, so a clone that chose none stays unconfigured.
+ * Where a setting is written: the key and the git config scope. The user-wide key is the project's
+ * entry (`holyagent.<host>/<owner>/<repo>.<setting>`) in the global git config, which needs an
+ * origin to name the project.
  */
-const modeRestore = (top: string, env: Environment, previous: StateMode) =>
-  gitSucceeds(top, env, ["config", "--local", "--get", STATE_MODE_KEY]).pipe(
-    Effect.map((configured) =>
-      configured
-        ? gitText(top, env, ["config", "--local", STATE_MODE_KEY, previous])
-        : gitText(top, env, ["config", "--local", "--unset", STATE_MODE_KEY]),
+const target = (
+  top: string,
+  env: Environment,
+  scope: SettingScope,
+  setting: "stateMode" | "stateBranch",
+) =>
+  Effect.gen(function* () {
+    if (scope === "clone")
+      return {
+        flag: "--local",
+        key: setting === "stateMode" ? STATE_MODE_KEY : STATE_BRANCH_KEY,
+      } as const
+    const entry = yield* originEntry((args) => git(top, env, args))
+    if (entry === undefined)
+      return yield* new StateModeRefused({
+        reason:
+          "this clone has no origin remote, so there is no project to keep a user-wide setting for; use --clone for this clone only",
+      })
+    return { flag: "--global", key: userKey(entry, setting) } as const
+  })
+
+/**
+ * The command that puts a git config key back to what the scope holds now: its own value, else no
+ * value at all, so a setting that was unset stays unset.
+ */
+const valueRestore = (top: string, env: Environment, flag: "--local" | "--global", key: string) =>
+  git(top, env, ["config", flag, "--get", key]).pipe(
+    Effect.map((ran) =>
+      ran.code === 0
+        ? gitText(top, env, ["config", flag, key, ran.stdout.trim()])
+        : gitText(top, env, ["config", flag, "--unset", key]),
     ),
   )
 
 /**
- * Sets the state mode in the clone's git config, holding the worktree lock that creating the state
- * branch also holds, so a branch is not made between the checks and the write. The records are
- * never moved or deleted: a change away from `branch` is refused once the state branch exists, and
- * one onto it from `work` or `local` while any work tree's `.holyagent/` holds records, since the
- * new mode would not look where the records are (a clone that chose none opts in with them, and the
- * state worktree takes them in); `local` is refused while git tracks state in `.holyagent/` (its
- * config file is settings), which an exclude entry cannot hide. Setting `local` adds the exclude
- * entry before the mode, so the records are never exposed to git, and any other mode removes it
- * after.
+ * Sets the state mode in the user's entry for the project or in the clone's git config, holding the
+ * worktree lock that creating the state branch also holds, so a branch is not made between the
+ * checks and the write. The records are never moved or deleted: a change away from `branch` is
+ * refused once the state branch exists, and one onto it from `work` or `local` while any work
+ * tree's `.holyagent/` holds records, since the new mode would not look where the records are (a
+ * project that chose none opts in with them, and the state worktree takes them in); `local` is
+ * refused while git tracks state in `.holyagent/` (its config file is settings), which an exclude
+ * entry cannot hide. The checks apply to the mode that results: a clone's own setting outranks the
+ * user's entry, so a write to the entry can leave the mode as it is. Setting `local` adds the
+ * exclude entry before the mode, so the records are never exposed to git, and any other mode
+ * removes it after.
  */
-export const setStateMode = (cwd: string, env: Environment, mode: StateMode) =>
+export const setStateMode = (
+  cwd: string,
+  env: Environment,
+  mode: StateMode,
+  scope: SettingScope = "user",
+) =>
   Effect.gen(function* () {
     const { top, common } = yield* requireRepository(cwd, env)
     return yield* withFileLock(
       join(common, "holyagent", "worktree.lock"),
       Effect.gen(function* () {
-        const previous = yield* stateModeOf(top, env)
-        const chosen = yield* gitSucceeds(top, env, ["config", "--get", STATE_MODE_KEY])
-        if (previous === "branch" && mode !== "branch") {
-          const branch = yield* stateBranch(top, env)
+        const settings = yield* stateSettings(top, env)
+        const previous = yield* stateModeOf(top, env, settings)
+        const chosen = settings.mode !== undefined
+        const written = yield* target(top, env, scope, "stateMode")
+        // The clone's own setting outranks the user's entry, which then changes nothing in effect.
+        const effective = scope === "user" && settings.modeSource === "clone" ? previous : mode
+        if (previous === "branch" && effective !== "branch") {
+          const branch = yield* stateBranch(top, env, settings)
           if (
             (yield* refExists(top, env, `refs/heads/${branch}`)) ||
             (yield* refExists(top, env, `refs/remotes/origin/${branch}`))
@@ -1917,11 +1944,11 @@ export const setStateMode = (cwd: string, env: Environment, mode: StateMode) =>
               reason: `this clone already has the ${branch} branch, and its records are not moved into the work tree`,
             })
         }
-        // A clone that chose no mode opts in with records in its work tree: they are the ones the
+        // A project that chose no mode opts in with records in its work tree: they are the ones the
         // state worktree takes in when it is made, as for a clone from before the state branch.
         if (
           previous !== "branch" &&
-          mode === "branch" &&
+          effective === "branch" &&
           chosen &&
           (yield* holdsRecords(top, yield* listWorktrees(top, env)))
         )
@@ -1929,19 +1956,22 @@ export const setStateMode = (cwd: string, env: Environment, mode: StateMode) =>
             reason: `${STATE_DIRECTORY}/ of a work tree already holds records, and they are not moved onto the state branch`,
           })
         if (
-          mode === "local" &&
+          effective === "local" &&
           (yield* gitText(top, env, ["ls-files", "--", ...TRACKED_STATE_PATHSPEC])) !== ""
         )
           return yield* new StateModeRefused({
             reason: `the repository tracks state in ${STATE_DIRECTORY}/, which an exclude entry cannot hide; use local only after the tracked state is removed from git, work only in a repository its owner controls (it commits the state with the work), or ask the owner; see docs/usage.md`,
           })
-        if (mode === "local") yield* excludeState(top, common, env)
+        if (effective === "local") yield* excludeState(top, common, env)
         // Leaving local removes the entry after the mode write, so a failure there must put the
         // mode back; the way back is read before the write, and only where it can be needed.
-        const restoreMode = mode === "local" ? undefined : yield* modeRestore(top, env, previous)
-        yield* gitText(top, env, ["config", "--local", STATE_MODE_KEY, mode]).pipe(
+        const restoreMode =
+          effective === "local"
+            ? undefined
+            : yield* valueRestore(top, env, written.flag, written.key)
+        yield* gitText(top, env, ["config", written.flag, written.key, mode]).pipe(
           Effect.tapError(() =>
-            mode === "local" && (previous !== "local" || !chosen)
+            effective === "local" && (previous !== "local" || !chosen)
               ? unexcludeState(top, common, env).pipe(Effect.ignore)
               : Effect.void,
           ),
@@ -1956,14 +1986,58 @@ export const setStateMode = (cwd: string, env: Environment, mode: StateMode) =>
                     Effect.fail(
                       new StateIo({
                         path: top,
-                        cause: `${error.message}; the mode could not be put back to ${previous} either (${restoreError.message}); set git config ${STATE_MODE_KEY} by hand`,
+                        cause: `${error.message}; the mode could not be put back to ${previous} either (${restoreError.message}); set git config ${written.key} by hand`,
                       }),
                     ),
                 }),
               ),
             ),
           )
-        return { previous, mode }
+        return { previous, mode: effective, scope, overridden: effective !== mode }
+      }),
+      WORKTREE_PATIENCE,
+    )
+  })
+
+/**
+ * Sets the name of the state branch in the user's entry for the project or in the clone's git
+ * config. The name is checked as a branch name, and a change is refused while the project keeps its
+ * records on the branch it has now (that branch exists and the mode is `branch`), since they are
+ * not moved to the new one. The name matters only in `branch` mode and can be set before it.
+ */
+export const setStateBranch = (
+  cwd: string,
+  env: Environment,
+  name: string,
+  scope: SettingScope = "user",
+) =>
+  Effect.gen(function* () {
+    const { top, common } = yield* requireRepository(cwd, env)
+    const branch = name.trim()
+    if (
+      branch === "" ||
+      branch.startsWith("-") ||
+      !(yield* gitSucceeds(top, env, ["check-ref-format", `refs/heads/${branch}`]))
+    )
+      return yield* new StateModeRefused({ reason: `"${name}" is not a branch name` })
+    return yield* withFileLock(
+      join(common, "holyagent", "worktree.lock"),
+      Effect.gen(function* () {
+        const settings = yield* stateSettings(top, env)
+        const previous = yield* stateBranch(top, env, settings)
+        const written = yield* target(top, env, scope, "stateBranch")
+        if (
+          previous !== branch &&
+          (yield* stateModeOf(top, env, settings)) === "branch" &&
+          ((yield* refExists(top, env, `refs/heads/${previous}`)) ||
+            (yield* refExists(top, env, `refs/remotes/origin/${previous}`)))
+        )
+          return yield* new StateModeRefused({
+            reason: `this project already keeps its records on the ${previous} branch, and they are not moved to ${branch}`,
+          })
+        yield* gitText(top, env, ["config", written.flag, written.key, branch])
+        const overridden = scope === "user" && settings.branchSource === "clone"
+        return { previous, branch: overridden ? previous : branch, scope, overridden }
       }),
       WORKTREE_PATIENCE,
     )

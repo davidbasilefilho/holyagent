@@ -38,6 +38,8 @@ export type Capability =
   | "state.initialize"
   | "stateMode.read"
   | "stateMode.write"
+  | "stateBranch.read"
+  | "stateBranch.write"
   | "vcs.commit"
   | "vcs.identity"
   | "vcs.pr"

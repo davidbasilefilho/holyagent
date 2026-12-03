@@ -150,6 +150,36 @@ describe("registered linked worktree", () => {
   }, 60_000)
 })
 
+describe("the state worktree of a branch-mode project", () => {
+  test("is not a work location: creation in it is refused", async () => {
+    await $`git init -q -b main`.cwd(root).quiet()
+    await $`git -c user.name=Fixture -c user.email=fixture@example.com -c core.hooksPath=/dev/null -c commit.gpgsign=false commit -q --allow-empty -m seed`
+      .cwd(root)
+      .quiet()
+    await $`git config --local holyagent.stateMode branch`.cwd(root).quiet()
+    const cli = (argv: ReadonlyArray<string>, input?: unknown) =>
+      Effect.runPromise(
+        run(argv, {
+          cwd: root,
+          env: { HOME: home },
+          stdin:
+            input === undefined
+              ? Effect.fail(new StdinMissing({ reason: "none" }))
+              : Effect.succeed(JSON.stringify(input)),
+        }),
+      )
+    expect((await cli(["intent", "create"], { objective: "State worktree" })).code).toBe(0)
+    const listing = await $`git worktree list --porcelain`.cwd(root).quiet().text()
+    const state = /^worktree (.*[\\/]holyagent[\\/].*)$/m.exec(listing)?.[1]?.trim()
+    expect(state).toBeDefined()
+
+    const rejected = await cli(["assignment", "create"], linkedDraft(join(state ?? "", "file")))
+
+    expect(rejected.code).not.toBe(0)
+    expect(rejected.stderr).toContain("inside the git directory")
+  }, 60_000)
+})
+
 describe("operational path validation", () => {
   test("allows an external missing target and the files of a worktree, and rejects its parents, state and traversal", async () => {
     expect((await validate(join(home, "agent", "future")))._tag).toBe("Success")
@@ -160,6 +190,22 @@ describe("operational path validation", () => {
     expect((await validate(join(root, ".git", "config")))._tag).toBe("Failure")
     expect((await validate(join(root, ".holyagent", "x")))._tag).toBe("Failure")
     expect((await validate(`${home}/../repo/file`))._tag).toBe("Failure")
+  })
+
+  test("rejects a target inside the git directory, the state worktree under it included, and allows a worktree's root", async () => {
+    const gitDirectory = join(root, ".git")
+    const state = join(gitDirectory, "holyagent", "state-1234567890")
+    const check = (target: string) =>
+      Effect.runPromiseExit(
+        validateOperationalResources(resource(target), [root, state], gitDirectory),
+      )
+
+    // To the worktree list alone, the files of the state worktree are a work location.
+    expect((await validate(join(state, "file"), [root, state]))._tag).toBe("Success")
+    expect((await check(join(state, "file")))._tag).toBe("Failure")
+    expect((await check(join(gitDirectory, "config")))._tag).toBe("Failure")
+    expect((await check(root))._tag).toBe("Success")
+    expect((await check(join(root, "src", "file")))._tag).toBe("Success")
   })
 
   test.skipIf(process.platform === "win32")(

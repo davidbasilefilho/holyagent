@@ -3,7 +3,7 @@ import { Effect, Schema } from "effect"
 import { AcceptanceInput, acceptOn } from "./acceptance.ts"
 import { type Assignment, Outcome, settle } from "./assignment.ts"
 import { type Directive, directiveFor, type ExecutionConfig } from "./directive.ts"
-import { InvalidTransition, SpecialistNotRecorded } from "./errors.ts"
+import { DirectStartRefused, InvalidTransition, SpecialistNotRecorded } from "./errors.ts"
 import { AgentId } from "./ids.ts"
 import { decodeInput } from "./input.ts"
 import { Text, Timestamp } from "./primitives.ts"
@@ -78,8 +78,9 @@ export const dispatch = (
  * Starts an Assignment the root does itself, under the same rules as {@link dispatch} (the Intent's
  * revision, dependencies, and ownership against Running writers) but with no specialist: Ready
  * becomes Running as direct work, which needs no launch and no registry entry, so no warm agent is
- * bound or reused. It closes and is accepted with evidence as delegated work is. A refusal changes
- * nothing.
+ * bound or reused. It closes and is accepted with evidence as delegated work is. A Reviewer, or an
+ * Assignment that names independentFrom, is refused: its value is a judgment made apart from the
+ * work, and the root that did or arranged the work cannot give it. A refusal changes nothing.
  */
 export const startDirect = (
   project: Project,
@@ -90,6 +91,13 @@ export const startDirect = (
   Effect.gen(function* () {
     yield* decodeInput(Timestamp, now)
     const assignment = yield* findAssignment(project, assignmentId)
+    if (assignment.roleTask.startsWith("Reviewer.") || assignment.independentFrom.length > 0)
+      return yield* new DirectStartRefused({
+        id: assignment.id,
+        reason: assignment.roleTask.startsWith("Reviewer.")
+          ? `${assignment.roleTask} is a review, which an independent specialist gives`
+          : "it names independentFrom, which an independent specialist must judge",
+      })
     const block = dispatchBlock(project, assignment, new Set(), workTree)
     if (block !== undefined) return yield* block
     const { model, effort } = routeFor(assignment.roleTask)

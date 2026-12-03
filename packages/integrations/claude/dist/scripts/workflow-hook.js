@@ -5715,6 +5715,12 @@ class InvalidTransition extends TaggedError2("InvalidTransition") {
   }
 }
 
+class DirectStartRefused extends TaggedError2("DirectStartRefused") {
+  get message() {
+    return `${this.id} cannot be started as direct work: ${this.reason}`;
+  }
+}
+
 class OwnershipConflict extends TaggedError2("OwnershipConflict") {
   get message() {
     return `${this.id} cannot start: ${this.runningId} is Running and owns an overlapping path (${this.path})`;
@@ -6111,6 +6117,7 @@ var REFUSED_ERRORS = new Set([
   "IntentClosed",
   "IntentHasOpenWork",
   "InvalidTransition",
+  "DirectStartRefused",
   "OwnershipConflict",
   "DependencyNotAccepted",
   "InsufficientAcceptance",
@@ -6135,6 +6142,7 @@ var HINTS = {
   IntentClosed: "Reopen it with `holyagent intent reopen <id>`, or use an open Intent.",
   IntentHasOpenWork: "Settle those Assignments, or close again with `--drop <reason>` to cancel the Ready and Running ones.",
   InvalidTransition: "Check the state with `holyagent assignment show <id>` and use the command that fits it.",
+  DirectStartRefused: "Dispatch it to a specialist with `holyagent assignment dispatch <id>`; direct work is for the root's own writing.",
   OwnershipConflict: "Wait for the Running writer to close, or narrow the ownership paths.",
   DependencyNotAccepted: "Close and accept the dependency first (`holyagent assignment accept <id>`), then dispatch.",
   SpecialistMismatch: "Record the agent that was actually launched, or dispatch again.",
@@ -6144,7 +6152,7 @@ var HINTS = {
   MigrationUnverified: "The records were written but do not load back: delete the files this run wrote (git status lists them), fix the cause the message names and run `holyagent-cli migrate --dry-run` again.",
   ToolMissing: "Install the program with the command the message gives for your platform; until then search with the system grep or find and report the missing program.",
   BrowserLaunchFailed: "Check the message: install uv (uvx) and a Chromium as `holyagent doctor` says, then restart the session; run `holyagent doctor` to see what the headless browser-use form needs.",
-  StateModeRefused: "Leave the mode as it is and work with it. To change it deliberately, move the records by hand first: the command never moves or deletes them.",
+  StateModeRefused: "Leave the setting as it is and work with it. To change a mode deliberately, move the records by hand first: the command never moves or deletes them. A user-wide write needs an origin; without one, add --clone.",
   CodexCloudExportFailure: "Check the output path and run `holyagent-cli setup codex cloud --help`.",
   StateLocked: "Another process holds the state lock; retry in a moment.",
   Unauthorized: "Use the operation only through a host that grants the required authority.",

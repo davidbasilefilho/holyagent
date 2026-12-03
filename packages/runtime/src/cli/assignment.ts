@@ -19,7 +19,7 @@ const DRAFT_NOTES: ReadonlyArray<string> = [
   "evidence labels are answered by the specialist by name; keep them few and observable (checks-run, changed-paths, diff-file)",
   "screen: true when the Assignment needs to see or drive a screen (a desktop app, a real browser, the page shown in T3); its specialist then gets the computer-use, browser-use and T3 preview tools, and under the Codex provider runs on GPT-6.1 Terra at medium or higher effort. Pi host only; the dispatch prints the agent to launch, whose name ends in -screen",
   'ownershipPaths: relative portable paths, or "." for the whole work tree, that must not overlap a Running writer\'s in the same work tree; dependencies must be accepted at the live revision; a review names the work it must be independent from in independentFrom; a repair or follow-up sets followUpOf',
-  "a writer needs ownershipPaths or operationalResources; an operational target is an absolute local path outside known worktrees or inside the files of one (a linked worktree of the repository, never its .git or .holyagent), and an operational writer waits for every Running writer in the shared state",
+  "a writer needs ownershipPaths or operationalResources; an operational target is an absolute local path outside known worktrees, or a worktree's root or files (a linked worktree of the repository; the root itself is allowed, never .git, which holds the state worktree, or .holyagent), and an operational writer waits for every Running writer in the shared state",
 ]
 
 const dispatchOutput = (words: HostWords) => ({

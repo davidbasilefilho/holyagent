@@ -59,7 +59,8 @@ export const VCS_COMMANDS: ReadonlyArray<Command> = [
     summary:
       "Commit the named paths with the configured Git identity and record the commit on the active Intent",
     notes: [
-      "state mode (holyagent state mode): in branch, the default, Intent state is committed on the state branch as it changes and a path under .holyagent/ is refused; in local it is in no commit and such a path is refused; in work the changed state files (not config.json unless named) are staged with the named paths",
+      "state mode (holyagent state mode; with none chosen it is local): in branch, Intent state is committed on the state branch as it changes and a path under .holyagent/ is refused; in local it is in no commit and such a path is refused; in work the changed state files (not config.json unless named) are staged with the named paths; .holyagent/config.json, the project's settings, may be named in every mode",
+      "a notice field appears when the commit carries a change of stateMode or stateBranch in .holyagent/config.json against the default branch; it says how to decide",
       "the message is cleaned of agent attribution and refused when it talks about the user or the agent; an identity that is exactly the agent's own (the email noreply@anthropic.com, or the name Claude or Claude Code) is refused; in a claude.ai cloud session (CLAUDE_CODE_REMOTE=true) it is the author that is checked, and the committer is left as the platform set it",
       "Git runs the repository's commit-msg hook when configured",
     ],
@@ -89,6 +90,7 @@ export const VCS_COMMANDS: ReadonlyArray<Command> = [
           branch: done.branch,
           commit: short(done.commit),
           files: done.files,
+          ...("notice" in done ? { notice: done.notice } : {}),
           ...("intent" in done
             ? { intent: done.intent }
             : "unrecorded" in done
@@ -130,7 +132,10 @@ export const VCS_COMMANDS: ReadonlyArray<Command> = [
     usage: PR_USAGE,
     summary:
       "Create a pull request from the current branch, or update one, through the REST API, and record it on the Intent in use",
-    notes: ["the title and body get the same message check as a commit"],
+    notes: [
+      "the title and body get the same message check as a commit",
+      "a notice field appears when the new pull request's branch changes stateMode or stateBranch in .holyagent/config.json against the default branch; it says how to decide",
+    ],
     flags: {},
     raw: true,
     positionals: 0,

@@ -26,11 +26,12 @@ Rules for the file:
 
 Common settings, outside the sections:
 
-| Key               | Type            | Default | Meaning                                                                                                                |
-| ----------------- | --------------- | ------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `vcs.allowWords`  | list of strings | none    | Phrases of the commit and PR message check that the project's domain uses legitimately                                 |
-| `vcs.api`         | boolean         | none    | No longer used; accepted so an older file still reads                                                                  |
-| `vcs.stateBranch` | string          | none    | No longer used (only git config `holyagent.stateBranch` names the state branch); accepted so an older file still reads |
+| Key               | Type                        | Default | Meaning                                                                                                                                                            |
+| ----------------- | --------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `vcs.allowWords`  | list of strings             | none    | Phrases of the commit and PR message check that the project's domain uses legitimately                                                                             |
+| `vcs.api`         | boolean                     | none    | No longer used; accepted so an older file still reads                                                                                                              |
+| `vcs.stateMode`   | `branch`, `work` or `local` | none    | Where the project keeps its state; read only from the default branch on `origin/HEAD`, under the clone's and the user's own settings (see [usage.md](../usage.md)) |
+| `vcs.stateBranch` | string                      | none    | The state branch name, used only in `branch` mode (default `holyagent/state`); resolved like `vcs.stateMode`                                                       |
 
 The `claude` section has no key; `"claude": {}` is valid and any key in it is refused.
 

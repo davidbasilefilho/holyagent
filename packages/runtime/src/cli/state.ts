@@ -5,19 +5,36 @@ import type { Command } from "./types.ts"
 export const STATE_COMMANDS: ReadonlyArray<Command> = [
   {
     path: ["state", "mode"],
-    usage: "state mode [branch|work|local]",
+    usage: "state mode [branch|work|local] [--clone]",
     summary:
-      "Show where this clone keeps Intent, Assignment and state records, or set it: branch (the holyagent/state branch, for projects whose PRs stack; created only by this choice), work (the work tree's .holyagent/, committed with the work) or local (the same folder, kept out of git)",
+      "Show where the project keeps Intent, Assignment and state records, or set it: branch (the holyagent/state branch, for projects whose PRs stack; created only by this choice), work (the work tree's .holyagent/, committed with the work) or local (the same folder, kept out of git)",
     notes: [
-      "the mode is stored in this clone's git config (holyagent.stateMode), never in a file of the repository; unset means local until the holyagent/state branch exists locally or on origin, then branch; run `state mode branch` to opt in to creating it",
+      "layers, first that names a mode wins: this clone's git config (holyagent.stateMode), your global git config under this project's entry (holyagent.<host>/<owner>/<repo>.stateMode), then vcs.stateMode in .holyagent/config.json as origin/HEAD holds it, never the checkout's copy; nothing is discovered, and when none names a mode the state stays local and nothing is created, so ask the user once which to use",
+      "a set writes your global git config for this project by default and this clone's with --clone; the output says how to set the project file, which is a change to the default branch through a PR",
       "branch: every transition is committed on the state branch in one shared worktree, and the root pushes that branch; work: `vcs commit` stages the changed .holyagent/ files with the work; local: .holyagent/ is added to .git/info/exclude (not .gitignore), so no commit and no PR carries it",
       "set the mode before the first Intent of a project. Records are never moved or deleted: changing away from branch is refused once the state branch exists, changing onto it is refused while the work tree's .holyagent/ holds records, and local is refused while git tracks .holyagent/ (use work). work and local switch freely",
     ],
-    flags: {},
+    flags: { clone: "boolean" },
     stateless: true,
     positionals: 1,
     optional: true,
     core: true,
     run: coreCommand("state mode"),
+  },
+  {
+    path: ["state", "branch"],
+    usage: "state branch [name] [--clone]",
+    summary:
+      "Show the name of the state branch (default holyagent/state; used only in branch mode), or set it",
+    notes: [
+      "the name is stored like the mode: by default in your global git config under this project's entry (the normalized origin URL), with --clone in this clone's git config, and for everyone in .holyagent/config.json (vcs.stateBranch) on the default branch; the layers resolve in that order of precedence, clone first",
+      "a change is refused while the project keeps its records on the current state branch: they are not moved",
+    ],
+    flags: { clone: "boolean" },
+    stateless: true,
+    positionals: 1,
+    optional: true,
+    core: true,
+    run: coreCommand("state branch"),
   },
 ]

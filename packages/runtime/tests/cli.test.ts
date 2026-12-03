@@ -227,6 +227,18 @@ describe("lifecycle", () => {
     expect(data(await cli(["reconcile"]))).toEqual({ running: [] })
   })
 
+  test("direct start is refused for a review, which a specialist must give, and the hint says to dispatch it", async () => {
+    await createIntent()
+    const id = String(data(await cli(["assignment", "create"], reviewer("Reviewer.code"))).id)
+
+    const refused = await cli(["assignment", "start", id])
+
+    expect(refused.code).toBe(3)
+    expect(refused.stderr).toContain("DirectStartRefused")
+    expect(refused.stderr).toContain("assignment dispatch")
+    expect(data(await cli(["assignment", "show", id, "--full"]))).toMatchObject({ state: "Ready" })
+  })
+
   test("direct work is created, started, closed and accepted with no agent", async () => {
     await createIntent()
     const id = String(

@@ -53,18 +53,22 @@ const worksIn = (root: string, target: string) =>
 
 /**
  * Validates local targets against the known worktrees of the repository; this does not grant file
- * permissions. A target inside a worktree's files, as written and as it resolves, is that work
- * location and is allowed, since an operational writer already waits for every Running writer; one
- * that contains a worktree, reaches or leaves one through a link, or lies in `.git` or `.holyagent`
- * is refused.
+ * permissions. A target that is a worktree's root itself or lies in its files, as written and as it
+ * resolves, is that work location and is allowed, since an operational writer already waits for
+ * every Running writer. One that contains a worktree without being its root, reaches or leaves one
+ * through a link, lies in `.holyagent`, or lies in the git directory `gitDirectory` (`.git`, which
+ * holds the state worktree under `holyagent/` and git's own files) is refused.
  */
 export const validateOperationalResources = (
   resources: ReadonlyArray<OperationalResource>,
   worktrees: ReadonlyArray<string>,
+  gitDirectory?: string,
 ) =>
   Effect.gen(function* () {
     if (resources.length === 0) return
     const roots = yield* Effect.forEach(worktrees, (root) => canonical(root))
+    const git =
+      gitDirectory === undefined ? undefined : [gitDirectory, yield* canonical(gitDirectory)]
     for (const resource of resources) {
       const { target } = resource
       if (
@@ -75,6 +79,14 @@ export const validateOperationalResources = (
           message: `Operational target must be an absolute path without . or .. segments: ${target}`,
         })
       const resolved = yield* canonical(target)
+      if (
+        git !== undefined &&
+        (contains(comparable(git[0] ?? ""), comparable(target)) ||
+          contains(comparable(git[1] ?? ""), comparable(resolved)))
+      )
+        return yield* new InvalidDraft({
+          message: `Operational target is inside the git directory, which holds git's files and the state worktree: ${target}`,
+        })
       const workLocation = worktrees.some(
         (root, index) =>
           worksIn(comparable(root), comparable(target)) &&
