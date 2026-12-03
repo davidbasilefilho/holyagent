@@ -7,6 +7,7 @@
     "Part of intent-0mx7kpcry-wq5e (0.4.0 review); weigh efficiency (cost, cache, latency), precision and review, security, performance and adaptation without inefficient ceremony."
   ],
   "revision": 1,
-  "state": "Open",
+  "state": "Closed",
+  "closeReason": "Issue #132 closed as not planned with the reason that Claude Code stays officially supported.",
   "createdAt": "2026-12-03T13:47:40.556Z"
 }
