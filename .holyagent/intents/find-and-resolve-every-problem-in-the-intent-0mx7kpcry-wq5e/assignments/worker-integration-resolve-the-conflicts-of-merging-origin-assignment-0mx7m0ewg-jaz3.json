@@ -1,0 +1,54 @@
+{
+  "id": "assignment-0mx7m0ewg-jaz3",
+  "intentId": "intent-0mx7kpcry-wq5e",
+  "intentRevision": 1,
+  "roleTask": "Worker.integration",
+  "slug": "resolve-the-conflicts-of-merging-origin",
+  "objective": "Resolve the conflicts of merging origin/dev into branch test/setup-integration-040 (PR #198) in worktree C:/Users/david.basile/dev/holyagent-test-setup-integration-040.",
+  "state": "Running",
+  "scope": [],
+  "constraints": [
+    "Work only inside the worktree named in the objective, not in the main checkout. A merge of origin/dev is already in progress there. Resolve conflicts and stage files only; make no commit, checkout, rebase, push or edits under .git/ or .holyagent/: the root owns version control.",
+    "Generated plugin files under packages/integrations/*/dist must be rebuilt with 'bunx --no-install mise run build', never hand-merged. Run 'bun install --frozen-lockfile' first in the worktree.",
+    "Keep both sides' intent: dev's changes plus the branch's feature. Do not add behavior beyond what either side has."
+  ],
+  "criteria": [
+    {
+      "text": "Every conflicted path is resolved with both sides' intended changes preserved and no conflict markers remain",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "'bunx --no-install mise run verify' passes in the worktree after resolution",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "Changes are limited to resolving the merge; no unrelated edits",
+      "blocking": true,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [
+    "conflict resolution notes per file",
+    "verify output"
+  ],
+  "ownershipPaths": [
+    "packages",
+    "scripts",
+    "docs",
+    ".agents",
+    ".claude",
+    ".github",
+    "mise.toml",
+    "bun.lock"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "medium",
+    "startedAt": "2026-12-03T13:47:41.298Z"
+  },
+  "createdAt": "2026-12-03T13:47:41.298Z"
+}
