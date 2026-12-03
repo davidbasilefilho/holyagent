@@ -1,0 +1,51 @@
+{
+  "id": "assignment-0mx7todz2-is5p",
+  "intentId": "intent-0mx7lyl8j-5i0u",
+  "intentRevision": 2,
+  "roleTask": "Worker.integration",
+  "slug": "in-worktree-c-users-david-basile-dev",
+  "objective": "In worktree C:/Users/david.basile/dev/holyagent-040 (branch feat/040-review-fixes), resolve the conflicts of the in-progress cherry-pick of perf/hook-latency (commit 2c8a7fbb) onto the combined 0.4.0 branch, and stage the result.",
+  "state": "Running",
+  "scope": [
+    "Conflicted sources: docs/hooks.md, packages/core/src/state/tree.ts, packages/integrations/claude/tests/hooks.test.ts, packages/runtime/src/cli/hook.ts; dist files conflict too and must be rebuilt."
+  ],
+  "constraints": [
+    "The perf commit removes the vcs-reminder hook (owner's decision): drop the reminder code and its tests even where the branch's cloud-branch-names commit edited the reminder text; the branch-naming fix stays in the core instructions (claude-5.5/root/identity.md). Keep the branch's state-consent changes in tree.ts (unset mode resolves local unless the branch exists, adoptRemoteState) together with the perf commit's reduced git calls and lock-free launch notes.",
+    "Stage only; make no commit, cherry-pick --continue, checkout, push, or edits under .git/ or .holyagent/: the root owns version control. Rebuild dist with 'bunx --no-install mise run build'; never hand-merge dist.",
+    "The machine is a loaded Windows host: run check, lint, fmt:check, build and targeted tests only (hooks, hook-locks, plugin, state-consent, state-mode, sessioncontext, cli); never the full suite; leave no background process running.",
+    "Owner's binding words: 'eficiência (custo/cache e latência), precisão/revisão, segurança, performance e adaptação, sem cerimônia ineficiente'."
+  ],
+  "criteria": [
+    {
+      "text": "Every conflict is resolved keeping both commits' intended behavior (hook removal and latency changes; state consent; cloud naming in the core text) and no conflict markers remain",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "check, lint, fmt:check and build pass, and the targeted test files listed pass",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "Only the cherry-pick's conflict resolution and regenerated files are changed",
+      "blocking": true,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [
+    "per-file resolution notes",
+    "check and targeted test output"
+  ],
+  "ownershipPaths": [
+    "packages",
+    "docs"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "medium",
+    "startedAt": "2026-12-03T17:22:17.150Z"
+  },
+  "createdAt": "2026-12-03T17:22:17.150Z"
+}
