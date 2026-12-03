@@ -1,5 +1,5 @@
 import { expect } from "bun:test"
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
+import { cp, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
@@ -51,16 +51,17 @@ export const cleanup = async () => {
   await Promise.all(made.splice(0).map((dir) => rm(dir, { recursive: true, force: true })))
 }
 
-/** A repository on `main` with a committer identity; returns its directory. */
-export const initRepo = async (
-  identity: { name: string; email: string } = { name: "Octo Cat", email: "octo@example.com" },
-) => {
-  const dir = await scratch()
+const initIn = async (dir: string, identity: { name: string; email: string }) => {
   await sh(dir, ["git", "init", "-q", "-b", "main", "."])
   await sh(dir, ["git", "config", "user.name", identity.name])
   await sh(dir, ["git", "config", "user.email", identity.email])
   return dir
 }
+
+/** A repository on `main` with a committer identity; returns its directory. */
+export const initRepo = async (
+  identity: { name: string; email: string } = { name: "Octo Cat", email: "octo@example.com" },
+) => initIn(await scratch(), identity)
 
 /** Writes files (path to content) below a directory. */
 export const put = async (dir: string, files: Record<string, string>) => {
@@ -76,6 +77,40 @@ export const seed = async (dir: string, files: Record<string, string>) => {
   await sh(dir, ["git", "add", "-A"])
   await sh(dir, ["git", "commit", "-q", "-m", "seed"])
   return (await sh(dir, ["git", "rev-parse", "HEAD"])).trim()
+}
+
+/**
+ * Reuses only the inert starting repository for tests that want the same seed. Git builds the
+ * template once. Each test receives independent copies of the worktree and Git metadata (including
+ * objects, refs and index), never a linked checkout or hardlinks. Dispose the template in the
+ * calling suite's afterAll.
+ */
+export const seededRepos = (
+  identity: { name: string; email: string },
+  files: Record<string, string>,
+) => {
+  let template: Promise<string> | undefined
+  let root: string | undefined
+  const prepare = async () => {
+    root = await mkdtemp(join(tmpdir(), "holyagent-vcs-template-"))
+    await initIn(root, identity)
+    await seed(root, files)
+    return root
+  }
+  return {
+    create: async () => {
+      const source = await (template ??= prepare())
+      const dir = await scratch()
+      await cp(source, dir, { recursive: true, preserveTimestamps: true })
+      return dir
+    },
+    dispose: async () => {
+      await template?.catch(() => undefined)
+      if (root !== undefined) await rm(root, { recursive: true, force: true })
+      template = undefined
+      root = undefined
+    },
+  }
 }
 
 /** What a recorded call to the fake GitHub looked like. */
