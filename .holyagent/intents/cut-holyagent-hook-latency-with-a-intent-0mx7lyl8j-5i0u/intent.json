@@ -1,0 +1,12 @@
+{
+  "id": "intent-0mx7lyl8j-5i0u",
+  "slug": "cut-holyagent-hook-latency-with-a",
+  "objective": "Cut HolyAgent hook latency with a measured hillclimb.",
+  "requirements": [
+    "Load performance-iteration and keep the original baseline before source changes. Measure each Claude hook (SessionStart, UserPromptSubmit, PreToolUse Bash/Workflow/*, PostToolUse Agent) cold and warm plus a typical turn. Then reduce: merge the four Bash PreToolUse hooks, narrow the PreToolUse '*' matcher, shorten the CLI no-op path. Keep every guarantee the hooks give; keep only measured gains.",
+    "Part of intent-0mx7kpcry-wq5e (0.4.0 review); weigh efficiency (cost, cache, latency), precision and review, security, performance and adaptation without inefficient ceremony."
+  ],
+  "revision": 1,
+  "state": "Open",
+  "createdAt": "2026-12-03T13:46:16.195Z"
+}
