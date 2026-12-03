@@ -10,6 +10,7 @@
     "Reconciled 2026-11-30: #192 landed in dev at e8868a4f8242d56b4a258f3f4cdb0b145d3a3301 after exact Validation 46304145566. Guidance delivery and the deterministic baseline/candidate check are verified. The model-behavior comparison is not, and remains held in assignment-0mx29mxbv-g38o for native loading with comparable synthetic runs. This record does not change user preferences, authorization or model selection."
   ],
   "revision": 1,
-  "state": "Open",
+  "state": "Closed",
+  "closeReason": "Delivered by merged PR #192 into dev.",
   "createdAt": "2026-11-29T19:56:18.719Z"
 }
