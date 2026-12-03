@@ -3,12 +3,13 @@
   "slug": "review-and-rewrite-holyagent-s",
   "objective": "Review and rewrite HolyAgent's instructions around its focus and the 0.4.0 release, consistent across models, providers and harnesses.",
   "requirements": [
-    "Owner's words, binding: 'revisão/reescrita das instruções com o foco do holyagent e a versão 0.4.0 além da consistência entre modelos/provedores/harnesses'.",
-    "Cover the root and specialist instructions, shared rules, skills and session/hook text for every model family (Claude, GPT, Kimi and others present) and harness (Claude Code local and cloud, Pi, T3, Codex), using the requirements tree and the requirements and write-skills skills; same behavior everywhere, translated per family guide.",
-    "Starts after the skills migration (intent-0mx7juk1s-ud3f), direct-work Assignments (intent-0mx7kgxrr-txx2) and hook changes (intent-0mx7lyl8j-5i0u) land on dev, since they edit the same instructions.",
-    "Part of intent-0mx7kpcry-wq5e (0.4.0 review); weigh efficiency (cost, cache, latency), precision and review, security, performance and adaptation without inefficient ceremony."
+    "Owner's words, binding: 'revisão/reescrita das instruções com o foco do holyagent e a versão 0.4.0 além da consistência entre modelos/provedores/harnesses'; 'that shouldn't be a skill, it should be part of agents' instructions (don't know which)'; 'documentation-lookup does require ctx7 strictly right? the setup should install it and the skill should tell the agent to install it if not installed'.",
+    "Cover the root and specialist instructions, shared rules, skills and session/hook text for every model family and harness (Claude Code local and cloud, Pi, T3, Codex), using the requirements tree and the requirements and write-skills skills; same behavior everywhere, translated per family guide.",
+    "Fold the holyagent-workflow skill into the root's fixed instructions and remove the skill: its Evidence and steering section already duplicates the root prompt (keep one copy); its Coordinate and verify section is root-only; babysit stays a skill. Update the catalog, generated plugins and Codex assets.",
+    "ctx7 is a strict dependency: the specialists' Library documentation section tells an agent with shell access to run 'holyagent doctor --fix' (the pinned, verified install path) when ctx7 is missing, then continue; never an ad hoc install. Setup installs ctx7 in Claude Code cloud sessions too, instead of skipping it.",
+    "Starts after the consolidated 0.4.0 fixes PR merges, since it edits the same instructions. Part of intent-0mx7kpcry-wq5e; weigh efficiency (cost, cache, latency), precision and review, security, performance and adaptation without inefficient ceremony."
   ],
-  "revision": 1,
+  "revision": 2,
   "state": "Open",
   "createdAt": "2026-12-03T14:22:10.856Z"
 }
