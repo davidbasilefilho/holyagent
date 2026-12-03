@@ -1,0 +1,35 @@
+{
+  "id": "assignment-0mx7m1sun-f99j",
+  "intentId": "intent-0mx7kpcry-wq5e",
+  "intentRevision": 1,
+  "roleTask": "Explorer.map",
+  "slug": "for-each-listed-intent-report-from-the",
+  "objective": "For each listed Intent, report from the state files its objective, requirements, Assignments with states, unaccepted or blocked work, linked PRs or branches, and a one-line 'remaining work' summary, so the root can plan.",
+  "state": "Running",
+  "scope": [
+    "Intent folders under C:/Users/david.basile/dev/holyagent/.git/holyagent/holyagent-state-c9bdc9d6fc/.holyagent/intents for: intent-0mx6ypz2t-74ji intent-0mx7juk1s-ud3f intent-0mx7loh4s-p6zo intent-0mx1xs853-cad7 intent-0mx36ygb0-uh8w intent-0mx7lomk4-i4x3 intent-0mx7los2n-98bj intent-0mx7loyle-tx30 intent-0mx7kgxrr-txx2 intent-0mx7lp2yb-a8bx intent-0mx36yiac-nmod intent-0mx3h2quf-wfcz intent-0mx3j4ee5-mx60 intent-0mx1x4hft-q762 intent-0mx2ck4qm-4257 intent-0mx7kpcry-wq5e"
+  ],
+  "constraints": [
+    "Read-only. Open PRs now: #205 docs/supported-interfaces-and-credits, #200 perf/windows-fixture-prep, #199 docs/install-docs-revision, #198 test/setup-integration-040, #197 feat/shared-skill-catalog (conflicting), #196 docs/personal-codex-cloud-install (conflicting), #194 fix/t3-android-sdk-bootstrap, #188 fix/automatic-npm-previews; #206 merged, #189 closed as superseded by #198. Map each Intent to these PRs where evidence links them.",
+    "Keep the report compact: at most ~12 lines per Intent."
+  ],
+  "criteria": [
+    {
+      "text": "Every listed Intent has objective, Assignment states, linked PRs and remaining work, each backed by a state file path",
+      "blocking": true,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [
+    "per-intent summary"
+  ],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "haiku",
+    "effort": "medium",
+    "startedAt": "2026-12-03T13:48:46.031Z"
+  },
+  "createdAt": "2026-12-03T13:48:46.031Z"
+}
