@@ -262,13 +262,13 @@ describe("hooks", () => {
   const { hooks } = JSON.parse(read("packages/integrations/claude/dist/hooks/hooks.json")) as {
     hooks: Record<string, Array<{ matcher?: string; hooks: Array<Record<string, unknown>> }>>
   }
-  const command = (name: string, extra: Record<string, unknown> = {}) => ({
+  const command = (name: string, extra: Record<string, unknown> = {}, script = "holyagent.js") => ({
     type: "command",
     command: "bun",
     args: [
       "--no-env-file",
       "--config=${CLAUDE_PLUGIN_ROOT}/scripts/empty-bunfig.toml",
-      "${CLAUDE_PLUGIN_ROOT}/scripts/holyagent.js",
+      `\${CLAUDE_PLUGIN_ROOT}/scripts/${script}`,
       "hook",
       name,
     ],
@@ -276,7 +276,7 @@ describe("hooks", () => {
     ...extra,
   })
 
-  test("are exactly the session, rules, reminder, workflow and launch hooks, in exec form that runs bun on the bundle, with no shell", () => {
+  test("are exactly the session, rules, workflow and launch hooks, in exec form that runs bun on the bundle, with no shell", () => {
     expect(hooks).toEqual({
       SessionStart: [
         { matcher: "startup|resume|clear|compact", hooks: [command("session-start")] },
@@ -284,16 +284,10 @@ describe("hooks", () => {
       UserPromptSubmit: [{ hooks: [command("root-rules")] }],
       PreToolUse: [
         {
-          matcher: "Bash",
-          hooks: [
-            command("vcs-reminder", { if: "Bash(*git*commit*)" }),
-            command("vcs-reminder", { if: "Bash(*git*push*)" }),
-            command("vcs-reminder", { if: "Bash(*vcs commit*)" }),
-            command("vcs-reminder", { if: "Bash(*vcs pr*)" }),
-          ],
+          matcher: "Workflow",
+          hooks: [command("workflow", { onFailure: "block" }, "workflow-hook.js")],
         },
-        { matcher: "Workflow", hooks: [command("workflow", { onFailure: "block" })] },
-        { hooks: [command("root-rules")] },
+        { hooks: [command("root-rules", {}, "cloud-gate.js")] },
       ],
       PostToolUse: [{ matcher: "Agent", hooks: [command("agent-launch")] }],
     })
@@ -306,7 +300,7 @@ describe("hooks", () => {
       expect(hook).not.toHaveProperty("onFailure")
   })
 
-  test("the rules hook runs for every prompt and every tool and never blocks", () => {
+  test("the rules hook runs for every prompt and, through the cloud gate, every tool, and never blocks", () => {
     const rules = [...(hooks.UserPromptSubmit ?? []), ...(hooks.PreToolUse ?? [])].filter((group) =>
       group.hooks.some((hook) => (hook.args as Array<string>).at(-1) === "root-rules"),
     )
@@ -318,49 +312,20 @@ describe("hooks", () => {
       expect(hook).not.toHaveProperty("onFailure")
   })
 
-  test("no hook that carries version-control rules can block, and no hook is a Bash guard", () => {
-    const carriers = (hooks.PreToolUse ?? [])
-      .filter((group) => group.matcher !== "Workflow")
-      .flatMap((group) => group.hooks)
-      .filter((hook) => (hook.args as Array<string>).at(-1) !== "root-rules")
-    expect(carriers).toHaveLength(4)
-    for (const hook of carriers) expect(hook).not.toHaveProperty("onFailure")
+  test("no hook is a Bash guard or a version-control reminder: the rules are instruction text", () => {
     expect(JSON.stringify(hooks)).not.toContain("redirect")
+    expect(JSON.stringify(hooks)).not.toContain("vcs-reminder")
+    expect(JSON.stringify(hooks)).not.toContain('"Bash"')
+    // Only the workflow hook can block.
+    const blocking = Object.values(hooks)
+      .flat()
+      .flatMap((group) => group.hooks)
+      .filter((hook) => "onFailure" in hook)
+    expect(blocking.map((hook) => (hook.args as Array<string>).at(-1))).toEqual(["workflow"])
   })
 
   test("does not resend a specialist's state rules at SubagentStart", () => {
     expect(hooks.SubagentStart).toBeUndefined()
-  })
-
-  test("the reminder rules start on git with commit or push anywhere after it, and on vcs with commit or pr after it, and on nothing else", () => {
-    const glob = (rule: string) => {
-      const inner = rule.slice("Bash(".length, -1)
-      return new RegExp(`^${inner.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*")}$`)
-    }
-    const rules = (hooks.PreToolUse?.[0]?.hooks ?? []).map((hook) => glob(String(hook.if)))
-    expect(rules).toHaveLength(4)
-    for (const text of [
-      "git commit -m x",
-      "git -C d commit",
-      "sudo git push",
-      "env X=1 git commit -m x",
-      "bash -c 'git push origin main'",
-      "timeout 5 git push",
-      "holyagent-cli vcs commit -m x a",
-      "bun --no-env-file holyagent-cli.js vcs commit -m x a",
-      "holyagent-cli vcs pr --base main",
-    ])
-      expect(rules.some((rule) => rule.test(text))).toBe(true)
-    for (const text of [
-      "npm test",
-      "git status",
-      "bun check",
-      "ls -la",
-      "git log --oneline",
-      "holyagent-cli vcs status",
-      "holyagent-cli vcs identity",
-    ])
-      expect(rules.some((rule) => rule.test(text))).toBe(false)
   })
 })
 

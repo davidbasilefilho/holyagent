@@ -43,6 +43,10 @@ const SOURCES = `${PLUGIN_DIRECTORY}/src`
 // Private host entry for hooks and the retained plugin setup command.
 const CLI_SOURCE = "packages/runtime/src/cli/main.ts"
 const AGENT_CLI_SOURCE = "packages/runtime/src/cli/agent-main.ts"
+// The entry of the PreToolUse rules hook: it exits outside a cloud session before loading the CLI.
+const CLOUD_GATE_SOURCE = "packages/runtime/src/cli/cloud-gate.ts"
+// The entry of the PreToolUse workflow hook: the same answer as the CLI's, with only what it needs.
+const WORKFLOW_HOOK_SOURCE = "packages/runtime/src/cli/workflow-main.ts"
 
 /** The English words for the counts a specialist roster can have, indexed by the count. */
 const COUNT_WORDS: ReadonlyArray<string> = [
@@ -137,13 +141,17 @@ const SCRIPTS = "${CLAUDE_PLUGIN_ROOT}/scripts"
  * path with spaces stays one argument. The flags are those of the `sh` wrapper: no `.env` and an
  * empty config file, so the project's `.env` and `bunfig.toml` cannot change the CLI.
  */
-const hookCommand = (name: string, extra: Readonly<Record<string, unknown>> = {}) => ({
+const hookCommand = (
+  name: string,
+  extra: Readonly<Record<string, unknown>> = {},
+  script = "holyagent.js",
+) => ({
   type: "command",
   command: "bun",
   args: [
     "--no-env-file",
     `--config=${SCRIPTS}/empty-bunfig.toml`,
-    `${SCRIPTS}/holyagent.js`,
+    `${SCRIPTS}/${script}`,
     "hook",
     name,
   ],
@@ -152,33 +160,15 @@ const hookCommand = (name: string, extra: Readonly<Record<string, unknown>> = {}
 })
 
 /**
- * The rules that start the version-control reminder: a Bash command with `git` and then `commit`
- * (or `push`) anywhere in it. Probed by hand against Claude Code 2.1.310 (the tested version is the
- * one in `docs/requirements.md`), these match `git -C d commit`, `sudo git push`, `env X=1 git
- * commit`, `bash -c 'git push'`, `timeout 5 git push`, `xargs git commit` and the same inside `&&`
- * lists, subshells and substitutions, and they match no command without both words, so `npm test`
- * or `git status` spawn nothing. `holyagent vcs commit` and `vcs pr` commit and open pull requests
- * without `git` in the command line, so the words `vcs commit` and `vcs pr` start it too (not `vcs`
- * and `pr` far apart, which any command with `vcs` and a word that contains `pr` would match); the
- * hook then checks the words itself. The reminder is context only, so a command that hides the
- * words (a variable, a git alias, a script) just gets none.
- */
-const GIT_COMMIT = "Bash(*git*commit*)"
-const GIT_PUSH = "Bash(*git*push*)"
-const VCS_COMMIT = "Bash(*vcs commit*)"
-const VCS_PR = "Bash(*vcs pr*)"
-
-/**
- * The five hooks. The session hook adds the state of the project (and, after a resume or
- * compaction, the reconcile result). The rules hook, on the first prompt or tool call of a main
- * thread that did not get the rules at its start (the session hook's output can arrive late or
- * never), adds them once; it has no matcher, so it sees every tool. Specialists already receive the
- * version-control rules in their agent file. The PreToolUse reminder adds context to a Bash command
- * that mentions git commit or push or runs `vcs commit` or `vcs pr`; it does not block. The
- * workflow hook runs `onFailure: block`, because a failure there would let an unvetted workflow
- * through unexamined. The PostToolUse hook records the agent of a dispatched launch, runs only for
- * the Agent tool, and reports its own failures to the root as context, since it authorizes
- * nothing.
+ * The four hooks. The session hook adds the state of the project (and, after a resume or
+ * compaction, the reconcile result). The rules hook, on the first prompt of a main thread that did
+ * not get the rules at its start (the session hook's output can arrive late or never), adds them
+ * once; in a claude.ai cloud session, where the plugin's hooks can join after the first prompt, it
+ * also runs before every tool, through the gate that exits elsewhere without loading the CLI.
+ * Specialists already receive the version-control rules in their agent file. The workflow hook runs
+ * `onFailure: block`, because a failure there would let an unvetted workflow through unexamined.
+ * The PostToolUse hook records the agent of a dispatched launch, runs only for the Agent tool, and
+ * reports its own failures to the root as context, since it authorizes nothing.
  */
 const hooks = (): GeneratedFile => ({
   path: inPlugin("hooks/hooks.json"),
@@ -193,16 +183,10 @@ const hooks = (): GeneratedFile => ({
       UserPromptSubmit: [{ hooks: [hookCommand("root-rules")] }],
       PreToolUse: [
         {
-          matcher: "Bash",
-          hooks: [
-            hookCommand("vcs-reminder", { if: GIT_COMMIT }),
-            hookCommand("vcs-reminder", { if: GIT_PUSH }),
-            hookCommand("vcs-reminder", { if: VCS_COMMIT }),
-            hookCommand("vcs-reminder", { if: VCS_PR }),
-          ],
+          matcher: "Workflow",
+          hooks: [hookCommand("workflow", { onFailure: "block" }, "workflow-hook.js")],
         },
-        { matcher: "Workflow", hooks: [hookCommand("workflow", { onFailure: "block" })] },
-        { hooks: [hookCommand("root-rules")] },
+        { hooks: [hookCommand("root-rules", {}, "cloud-gate.js")] },
       ],
       PostToolUse: [{ matcher: "Agent", hooks: [hookCommand("agent-launch")] }],
     },
@@ -318,6 +302,8 @@ const scripts = async (): Promise<ReadonlyArray<GeneratedFile>> => {
     },
     { path: inPlugin("scripts/holyagent.js"), content: await bundle(CLI_SOURCE) },
     { path: inPlugin("scripts/holyagent-cli.js"), content: await bundle(AGENT_CLI_SOURCE) },
+    { path: inPlugin("scripts/cloud-gate.js"), content: await bundle(CLOUD_GATE_SOURCE) },
+    { path: inPlugin("scripts/workflow-hook.js"), content: await bundle(WORKFLOW_HOOK_SOURCE) },
     {
       path: inPlugin(`scripts/${TUI_BUNDLE}`),
       content: await Effect.runPromise(bundleSetupTui(REPOSITORY, generatedNote(TUI_SOURCE))),

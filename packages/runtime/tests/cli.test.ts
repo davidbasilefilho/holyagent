@@ -17,7 +17,6 @@ import { Effect } from "effect"
 
 import { parseArgs, readFlags } from "../src/cli/args.ts"
 import { StdinMissing } from "../src/cli/errors.ts"
-import { pushTargets } from "../src/cli/git-push.ts"
 import { run } from "../src/cli/program.ts"
 import { dispatchedAssignment } from "../src/cli/report.ts"
 import { workflowRefusal } from "../src/cli/workflow-check.ts"
@@ -1612,40 +1611,5 @@ describe("the runtime package", () => {
     const manifest = (await Bun.file(join(import.meta.dir, "..", "package.json")).json()) as object
 
     expect(manifest).not.toHaveProperty("bin")
-  })
-})
-
-describe("the push targets of a shell line", () => {
-  test.each<readonly [string, ReadonlyArray<string>]>([
-    ["git push origin claude/x", ["claude/x"]],
-    ["sudo git push origin claude/x", ["claude/x"]],
-    ["sudo -u user git push origin claude/x", ["claude/x"]],
-    ["sudo -u git git push origin claude/x", ["claude/x"]],
-    ["sudo --user=root git push origin claude/x", ["claude/x"]],
-    ["env -u HOME git push origin claude/x", ["claude/x"]],
-    ["timeout -s KILL 5 git push origin claude/x", ["claude/x"]],
-    ["nice -n 5 git push origin claude/x", ["claude/x"]],
-    ["xargs -I {} git push origin claude/x", ["claude/x"]],
-    ["git push origin claude/x > out.log", ["claude/x"]],
-    ["git push origin claude/x 2>push.log", ["claude/x"]],
-    ["git push origin feat > claude/out.log", ["feat"]],
-    ["git push origin feat >claude/out.log", ["feat"]],
-    ["git push origin feat >> claude/out.log 2>&1", ["feat"]],
-    ["git push origin feat 2> claude/err.log", ["feat"]],
-    ["git push origin feat < claude/in.txt", ["feat"]],
-    ["git push origin feat>claude/out.log", ["feat"]],
-    ["git push origin feat 2>&1 | tee claude/x", ["feat"]],
-    ["git push origin feat >& claude/out.log", ["feat"]],
-    ["git push origin feat>>claude/out.log", ["feat"]],
-    ["if true; then git push origin claude/x; fi", ["claude/x"]],
-    ["for b in a; do git push origin claude/x; done", ["claude/x"]],
-    ["while ! git push origin claude/x; do sleep 1; done", ["claude/x"]],
-    ["if x; then :; else git push origin claude/x; fi", ["claude/x"]],
-    ["{ git push origin claude/x; }", ["claude/x"]],
-    ["then sudo -u user git push origin claude/x", ["claude/x"]],
-    ["command -p git push origin claude/x", ["claude/x"]],
-    ["sudo -u user echo git push origin claude/x", []],
-  ])("%s", (line, targets) => {
-    expect(pushTargets(line)).toEqual(targets)
   })
 })

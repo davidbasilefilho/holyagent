@@ -98,7 +98,6 @@ export const CAPABILITIES: Readonly<Record<string, Capability>> = {
   "hook root-rules": hook,
   "hook agent-launch": hook,
   "hook subagent-start": hook,
-  "hook vcs-reminder": hook,
   "hook commit-msg": hook,
   "hook workflow": hook,
 }

@@ -270,7 +270,7 @@ describe("help under each host", () => {
     // They still answer a direct ask, and Claude's help lists all of them.
     expect((await cli(["hook", "workflow", "--help"], undefined, PI)).code).toBe(0)
     const claude = (await cli(["hook", "--help"])).stdout
-    for (const name of ["session-start", "root-rules", "agent-launch", "vcs-reminder", "workflow"])
+    for (const name of ["session-start", "root-rules", "agent-launch", "workflow"])
       expect(claude).toContain(`hook ${name}`)
   })
 

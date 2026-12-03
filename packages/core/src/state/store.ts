@@ -9,6 +9,7 @@ import { toPosix } from "../domain/paths.ts"
 import type { Change, Project } from "../domain/project.ts"
 import { CorruptRecord, StateIo } from "./errors.ts"
 import { commitFile, encodeJson, type File, hasCode, io, readJson } from "./files.ts"
+import { discardLaunchNotes, overlayLaunches, type Overlaid, pendingLaunches } from "./launches.ts"
 import { assignmentFile, branchFile, intentFile, intentFolder, pullFile } from "./layout.ts"
 import { encodeLocal, type Local, type LocalChange, readLocal } from "./local.ts"
 import { type Patience, STATE_PATIENCE, withStateLock } from "./lock.ts"
@@ -204,13 +205,33 @@ const nextWorkTrees = (current: Local["workTrees"], changed: ReadonlyArray<Assig
   return Object.fromEntries([...kept, ...added]) as Local["workTrees"]
 }
 
-const readSnapshot = (directory: string, load: typeof loadProject = loadProject) =>
+/**
+ * Reads the whole state and lays the launch notes of the hooks over it (see `launches.ts`), which
+ * `updateState` writes into the records while it holds the lock.
+ */
+const readOverlaid = (directory: string, load: typeof loadProject = loadProject) =>
   Effect.gen(function* () {
     const loaded = yield* load(directory)
     const links = yield* loadLinks(directory, loaded.intents)
     const local = yield* readLocal(directory)
-    return { ...local, project: withWorkTrees(loaded, local.workTrees), links } satisfies Snapshot
+    const overlaid = yield* overlayLaunches(
+      withWorkTrees(loaded, local.workTrees),
+      local.specialists,
+      yield* pendingLaunches(directory),
+    )
+    return {
+      snapshot: {
+        ...local,
+        specialists: overlaid.registry,
+        project: overlaid.project,
+        links,
+      } satisfies Snapshot,
+      overlaid,
+    }
   })
+
+const readSnapshot = (directory: string, load: typeof loadProject = loadProject) =>
+  readOverlaid(directory, load).pipe(Effect.map(({ snapshot }) => snapshot))
 
 const retryCorrupt = {
   schedule: Schedule.spaced("25 millis"),
@@ -313,6 +334,24 @@ const describe = (change: StateChange): string => {
 }
 
 /**
+ * The change to write: the transition's own, plus the Assignments the launch notes recorded and the
+ * registry they bound, which the transition (run on the snapshot with the notes laid over it)
+ * leaves out when it did not touch them.
+ */
+const withLaunches = (change: StateChange, snapshot: Snapshot, overlaid: Overlaid): StateChange => {
+  if (overlaid.recorded.length === 0) return change
+  const own = new Set((change.assignments ?? []).map((row) => row.id))
+  return {
+    ...change,
+    assignments: [
+      ...overlaid.recorded.filter((row) => !own.has(row.id)),
+      ...(change.assignments ?? []),
+    ],
+    registry: change.registry ?? snapshot.specialists,
+  }
+}
+
+/**
  * Applies a transition under the state lock: lock, read, run the transition on what was read, write
  * only the records and local files it changed, and commit the changed records on the state branch
  * (see {@link commitState}; nothing is committed outside the state worktree or when only local files
@@ -336,18 +375,21 @@ export const updateState = <A extends StateChange, E>(
   withStateLock(
     directory,
     Effect.gen(function* () {
-      const snapshot = yield* readSnapshot(directory)
+      const { snapshot, overlaid } = yield* readOverlaid(directory)
       const result = yield* transition(snapshot)
+      const written = withLaunches(result, snapshot, overlaid)
       yield* Effect.uninterruptible(
         Effect.gen(function* () {
-          yield* persist(directory, snapshot, result)
+          yield* persist(directory, snapshot, written)
           if (
-            result.intents !== undefined ||
-            result.assignments !== undefined ||
-            result.branches !== undefined ||
-            result.pulls !== undefined
+            written.intents !== undefined ||
+            written.assignments !== undefined ||
+            written.branches !== undefined ||
+            written.pulls !== undefined
           )
-            yield* commitState(directory, env, describe(result), [], resolved)
+            yield* commitState(directory, env, describe(written), [], resolved)
+          // Only now are the notes in the records, so a failure above keeps them for the next try.
+          yield* discardLaunchNotes(directory, overlaid.seen)
           if (after !== undefined) yield* after(result)
         }),
       )

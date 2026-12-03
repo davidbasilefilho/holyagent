@@ -1,25 +1,25 @@
 import { Effect, Schema } from "effect"
 
+import { InvalidTransition } from "../domain/errors.ts"
 import { hasStateFolder } from "../hooks/state-folder.ts"
 import { ROOT_CORE } from "../instructions/claude-5.5/root-core.ts"
-import historyRules from "../instructions/claude-5.5/shared/history-rules.md" with { type: "text" }
 import stateChanges from "../instructions/claude-5.5/specialist/state-changes.md" with { type: "text" }
 import { setupNotice } from "../setup/check.ts"
 import { claimRulesDelivery, isSessionId, markRulesDelivered } from "../state/delivery.ts"
 import { io } from "../state/files.ts"
+import { writeLaunchNote } from "../state/launches.ts"
 import { stateDirectory } from "../state/layout.ts"
 import { legacyFoldersWithState } from "../state/legacy.ts"
-import { deadlineIn, HOOK_WAIT_MS } from "../state/lock.ts"
-import { readOpenState, updateState } from "../state/store.ts"
+import { readOpenState } from "../state/store.ts"
 import { resolveState } from "../state/tree.ts"
 import { MessageRefused } from "../vcs/errors.ts"
 import { gitMaybe } from "../vcs/git.ts"
 import { inCloudSession } from "../vcs/identity.ts"
 import { cleanMessage, forbiddenPhrases } from "../vcs/message.ts"
 import { readSettings } from "../vcs/settings.ts"
-import { recordLaunch } from "./assignment.ts"
+import { launchTransition } from "./assignment.ts"
 import { AgentIdMissing, describeFailure, StateFolderMissing } from "./errors.ts"
-import { pushTargets } from "./git-push.ts"
+import { Payload } from "./hook-payload.ts"
 import { resolveIntent } from "./intent.ts"
 import { resumeOf, statusOf } from "./overview.ts"
 import { dispatchedAssignment } from "./report.ts"
@@ -33,32 +33,16 @@ import {
 } from "./sessioncontext.ts"
 import { cloudCheckoutNotice } from "./status.ts"
 import { type Call, type Command, Verbatim } from "./types.ts"
-import { workflowRefusal } from "./workflow-check.ts"
+import { workflowReply } from "./workflow-hook.ts"
 
 // The host reads a hook's stdout as JSON and treats exit 2 as a block, while any other failure
 // lets the call through unless the hook asks to block on failure. So every failure here is exit 1
 // with a line on stderr, and a hook that has nothing to say prints nothing and exits 0.
 
-/** What a hook reads from the host's payload; the other fields are of no use here. */
-const Payload = Schema.Struct({
-  tool_name: Schema.optionalKey(Schema.String),
-  tool_input: Schema.optionalKey(Schema.Record(Schema.String, Schema.Unknown)),
-  agent_type: Schema.optionalKey(Schema.String),
-  agent_id: Schema.optionalKey(Schema.String),
-  cwd: Schema.optionalKey(Schema.String),
-  session_id: Schema.optionalKey(Schema.String),
-  hook_event_name: Schema.optionalKey(Schema.String),
-  source: Schema.optionalKey(Schema.String),
-  tool_response: Schema.optionalKey(Schema.Unknown),
-})
-
 const NOTHING = new Verbatim("", "", 0)
 
 const output = (hookSpecificOutput: Readonly<Record<string, unknown>>) =>
   new Verbatim(`${JSON.stringify({ hookSpecificOutput })}\n`, "", 0)
-
-const decision = (permissionDecision: "allow" | "deny", permissionDecisionReason: string) =>
-  output({ hookEventName: "PreToolUse", permissionDecision, permissionDecisionReason })
 
 /**
  * Runs a hook: a failure becomes one stderr line and exit 1, a notice that authorizes nothing. A
@@ -149,47 +133,9 @@ const postToolUse = (additionalContext: string) =>
  */
 const SPECIALIST_RULES: string = stateChanges.trim()
 
-/**
- * The sentences on hooks, signing and history rewrites that the root prompt and the
- * {@link VCS_REMINDER} share, one source file, as one line.
- */
-const HISTORY_RULES: string = historyRules
-  .trim()
-  .split("\n")
-  .map((line) => line.replace(/^- /, ""))
-  .join(" ")
-
-/**
- * The one-line reminder a PreToolUse hook adds to a Bash command that mentions git commit or push,
- * or `holyagent-cli vcs commit` or `vcs pr`. Its first sentence is the short form of the root's
- * identity rules and of the specialist state-change rule; the rest is the {@link HISTORY_RULES} the
- * root prompt holds in the same words.
- */
-const VCS_REMINDER = `Version control is the root's: it commits with \`holyagent-cli vcs commit\`, never force-pushes and pushes to a protected branch only with the user's approval; a specialist makes no version-control writes. ${HISTORY_RULES}`
-
-/**
- * The sentence the reminder gains when a commit, push or PR concerns a branch the platform assigned
- * (a cloud session starts on a local `claude/<name>` that the platform created). The rule is the
- * root's identity rule on branches; this only points at it at the moment it matters. A user's
- * choice of such a branch as the work branch is the rule's exception, so the sentence says so.
- */
-export const PLATFORM_BRANCH_REMINDER =
-  "This commit, push or PR concerns a `claude/*` branch, which the platform assigns unless the user named it as the work branch: its name carries no meaning, so commit and push only on your own conventional branch, named by the repository's convention, never a random slug, and push the assigned one only after your own push is refused and the user says so."
-
-/** A branch the platform assigns to a cloud session. */
-const isPlatformBranch = (name: string | undefined): boolean => name?.startsWith("claude/") === true
-
 /** The agent types of the plugin's specialists: namespaced by the plugin, the root excepted. */
 const isSpecialist = (type: string | undefined): boolean =>
   type !== undefined && type.startsWith("holyagent:") && !ROOT_AGENTS.has(type)
-
-/**
- * The text the host's `if` rules of the hook (`Bash(*git*commit*)`, `Bash(*git*push*)`,
- * `Bash(*vcs*commit*)`, `Bash(*vcs*pr*)`) can match: `git` followed somewhere by `commit` or
- * `push`, or `vcs commit` or `vcs pr`, the commands of `holyagent-cli vcs`, which commit and open
- * PRs without the word `git` in the command line. A command without it gets no reminder.
- */
-const MENTIONS_VCS_WRITE = /git[\s\S]*(?:commit|push)|\bvcs\s+(?:commit|pr)\b/i
 
 /**
  * The value of a git setting from the repository's own files, not from a `-c` on the command line
@@ -215,9 +161,6 @@ const commentPrefix = Effect.gen(function* () {
   return configured === undefined || configured === "" || configured === "auto" ? "#" : configured
 })
 
-/** The Workflow inputs an inline run may carry; a script path, name or resume would run other code. */
-const INLINE_INPUTS: ReadonlySet<string> = new Set(["script", "args"])
-
 /**
  * The core of the root rules and the line that makes the main thread the root, with the CLI form of
  * the plugin filled in, for a main thread that is not the root; nothing for the root. The host
@@ -239,9 +182,6 @@ const rootCore = (payload: typeof Payload.Type, call: Call): string | undefined 
  */
 const isMainThread = (payload: typeof Payload.Type): boolean =>
   payload.agent_id === undefined && !isSpecialist(payload.agent_type)
-
-// Both version-control hooks only add context, so neither can deny, allow or block: they carry no
-// permission decision, and the plugin wires them without `onFailure: block`.
 
 /** The `hook` commands the plugin's hooks call. */
 export const HOOK_COMMANDS: ReadonlyArray<Command> = [
@@ -318,25 +258,25 @@ export const HOOK_COMMANDS: ReadonlyArray<Command> = [
   ),
   hook(
     "root-rules",
-    "UserPromptSubmit and PreToolUse: on the first event of a main thread that is not the root and has not been given the rules (its SessionStart output never came, or came late), add the core root rules with the takeover line as context, once per session; nothing for later events, the root, a subagent or a payload with no usable session id",
+    "UserPromptSubmit, and PreToolUse in a claude.ai cloud session (`CLAUDE_CODE_REMOTE=true`): on the first event of a main thread that is not the root and has not been given the rules (its SessionStart output never came, or came late), add the core root rules with the takeover line as context, once per session; nothing for later events, the root, a subagent, a PreToolUse outside a cloud session or a payload with no usable session id",
     (payload, call) => {
       const core = rootCore(payload, call)
       const event = payload.hook_event_name
+      const cloud = inCloudSession(call.env) ? CLOUD_IDENTITY : undefined
       if (
         core === undefined ||
-        (event !== "UserPromptSubmit" && event !== "PreToolUse") ||
+        !(event === "UserPromptSubmit" || (event === "PreToolUse" && cloud !== undefined)) ||
         !isMainThread(payload) ||
         !isSessionId(payload.session_id)
       )
         return Effect.succeed(NOTHING)
-      const cloud = inCloudSession(call.env) ? CLOUD_IDENTITY : undefined
       return claimRulesDelivery(payload.session_id).pipe(
         Effect.map((first) =>
           first
             ? output({ hookEventName: event, additionalContext: bareContext(core, cloud) })
             : NOTHING,
         ),
-        // This runs on every tool call, so a marker folder that cannot be used (another account's,
+        // This can run on every tool call, so a marker folder that cannot be used (another account's,
         // a link, read-only or full) must not fail each call: the late delivery is skipped quietly.
         Effect.catch(() => Effect.succeed(NOTHING)),
       )
@@ -354,26 +294,34 @@ export const HOOK_COMMANDS: ReadonlyArray<Command> = [
       // Recording is bookkeeping and authorizes nothing, so any failure only hands the step back.
       return Effect.gen(function* () {
         if (agentId === undefined) return yield* new AgentIdMissing()
-        // One deadline for every lock this hook takes, so the waits add up to less than the host's timeout.
-        const patience = yield* deadlineIn(HOOK_WAIT_MS)
-        const { directory, resolved } = yield* resolveState(
-          call.cwd,
-          call.env,
-          "ifPresent",
-          false,
-          patience,
-        )
+        // Peek: nothing is made and no lock is taken, since launches run in parallel and the host
+        // ends the hook after ten seconds. The state worktree exists, as `assignment dispatch` made it.
+        const { directory } = yield* resolveState(call.cwd, call.env, "peek", false)
         // The state folder is not made here: a project without one has no Assignment to record.
         if (!(yield* hasStateFolder(directory))) return yield* new StateFolderMissing()
         const type = payload.tool_input?.subagent_type
-        yield* recordLaunch(
-          (transition) => updateState(directory, transition, call.env, patience, resolved),
-          id,
-          agentId,
-          {
-            type: typeof type === "string" ? type : undefined,
-          },
+        // The checks of `assignment record` on a read of the state, then a note that every read
+        // lays over the Assignment and the next state transition writes into its record.
+        const { assignment } = yield* readOpenState(directory).pipe(
+          Effect.flatMap((snapshot) =>
+            launchTransition(snapshot, id, agentId, {
+              type: typeof type === "string" ? type : undefined,
+            }),
+          ),
         )
+        const { specialist } = assignment
+        if (specialist === undefined)
+          return yield* new InvalidTransition({
+            id: assignment.id,
+            state: assignment.state,
+            action: "record the launch of",
+          })
+        yield* writeLaunchNote(directory, {
+          assignmentId: assignment.id,
+          agentId,
+          model: specialist.model,
+          effort: specialist.effort,
+        })
         return postToolUse(`holyagent: recorded agent ${agentId} for ${id}.`)
       }).pipe(
         Effect.catch((error) => {
@@ -398,37 +346,6 @@ export const HOOK_COMMANDS: ReadonlyArray<Command> = [
           ? output({ hookEventName: "SubagentStart", additionalContext: SPECIALIST_RULES })
           : NOTHING,
       ),
-    true,
-  ),
-  hook(
-    "vcs-reminder",
-    "PreToolUse for Bash: for a command that mentions git and then commit or push, or `vcs commit` or `vcs pr`, add a one-line reminder of the version-control rules as context, with a sentence about the platform's branches when the branch of the session folder (a `cd` or `git -C` in the command is not followed), or a target of a `git push` the command spells out, is `claude/*`; never a permission decision, and nothing for any other command",
-    (payload, call) => {
-      const command = payload.tool_name === "Bash" ? payload.tool_input?.command : undefined
-      if (typeof command !== "string" || !MENTIONS_VCS_WRITE.test(command))
-        return Effect.succeed(NOTHING)
-      // A git that cannot answer (no repository, a broken config) leaves the plain reminder.
-      return gitMaybe([
-        "-C",
-        payload.cwd ?? call.cwd,
-        "symbolic-ref",
-        "--short",
-        "-q",
-        "HEAD",
-      ]).pipe(
-        Effect.provide(call.vcs),
-        Effect.catchCause(() => Effect.succeed(undefined)),
-        Effect.map((branch) => {
-          const platform = isPlatformBranch(branch) || pushTargets(command).some(isPlatformBranch)
-          return output({
-            hookEventName: "PreToolUse",
-            additionalContext: platform
-              ? `${VCS_REMINDER} ${PLATFORM_BRANCH_REMINDER}`
-              : VCS_REMINDER,
-          })
-        }),
-      )
-    },
     true,
   ),
   {
@@ -477,26 +394,10 @@ export const HOOK_COMMANDS: ReadonlyArray<Command> = [
   hook(
     "workflow",
     "PreToolUse for Workflow: allow an inline script whose every agent() call names one of this plugin's specialists by a string-literal agentType, with no script path, name or resume; say nothing otherwise",
-    (payload) => {
-      const input = payload.tool_input ?? {}
-      const script = input.script
-      if (
-        payload.tool_name !== "Workflow" ||
-        typeof script !== "string" ||
-        !Object.keys(input).every((key) => INLINE_INPUTS.has(key))
-      )
-        return Effect.succeed(NOTHING)
-      return workflowRefusal(script).pipe(
-        Effect.map((refusal) =>
-          refusal === undefined
-            ? decision(
-                "allow",
-                "Inline workflow script whose every agent() call is a holyagent specialist.",
-              )
-            : NOTHING,
-        ),
-      )
-    },
+    (payload) =>
+      workflowReply(payload).pipe(
+        Effect.map((stdout) => (stdout === "" ? NOTHING : new Verbatim(stdout, "", 0))),
+      ),
     true,
   ),
 ]

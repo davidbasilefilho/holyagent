@@ -171,13 +171,18 @@ const NOT_A_REPOSITORY = /not a git repository|command not found/i
  * only when it already has the state branch, locally or as its remote copy, and is `local`
  * otherwise: making and pushing `holyagent/state` is the user's choice, never a default.
  */
-const stateModeOf = (top: string, env: Environment) =>
-  git(top, env, ["config", "--get", STATE_MODE_KEY]).pipe(
-    Effect.flatMap((ran) => parseStateMode(ran.code === 0 ? ran.stdout : undefined)),
+const stateModeOf = (top: string, env: Environment, read?: StateSettings) =>
+  (read !== undefined
+    ? Effect.succeed(read.mode)
+    : git(top, env, ["config", "--get", STATE_MODE_KEY]).pipe(
+        Effect.map((ran) => (ran.code === 0 ? ran.stdout : undefined)),
+      )
+  ).pipe(
+    Effect.flatMap(parseStateMode),
     Effect.flatMap((mode): Effect.Effect<StateMode, StateIo> =>
       mode !== undefined
         ? Effect.succeed(mode)
-        : stateBranch(top, env).pipe(
+        : stateBranch(top, env, read).pipe(
             Effect.flatMap((branch) => hasBranchRef(top, env, branch)),
             Effect.map((has) => (has ? "branch" : "local")),
           ),
@@ -323,14 +328,21 @@ const isDirectory = (path: string) =>
  * {@link DEFAULT_STATE_BRANCH}. Only git config names it: the files of the repository are content
  * another person may have written, and a branch they name would be one the commands commit on.
  */
-const stateBranch = (top: string, env: Environment) =>
+const stateBranch = (top: string, env: Environment, read?: StateSettings) =>
   Effect.gen(function* () {
-    const configured = yield* git(top, env, ["config", "--get", BRANCH_KEY])
-    const fromGit = configured.code === 0 ? configured.stdout.trim() : ""
+    const configured =
+      read !== undefined
+        ? read.branch
+        : yield* git(top, env, ["config", "--get", BRANCH_KEY]).pipe(
+            Effect.map((ran) => (ran.code === 0 ? ran.stdout : undefined)),
+          )
+    const fromGit = configured?.trim() ?? ""
     const branch = fromGit !== "" ? fromGit : DEFAULT_STATE_BRANCH
+    // The default name is known to be valid, which saves a git call on nearly every command.
     const valid =
       !branch.startsWith("-") &&
-      (yield* gitSucceeds(top, env, ["check-ref-format", `refs/heads/${branch}`]))
+      (branch === DEFAULT_STATE_BRANCH ||
+        (yield* gitSucceeds(top, env, ["check-ref-format", `refs/heads/${branch}`])))
     if (!valid)
       return yield* new StateIo({
         path: top,
@@ -338,6 +350,31 @@ const stateBranch = (top: string, env: Environment) =>
       })
     return branch
   })
+
+/** The raw text of the two git config keys that place the state, `undefined` for one that is unset. */
+interface StateSettings {
+  readonly mode: string | undefined
+  readonly branch: string | undefined
+}
+
+/**
+ * Both keys in one git call, where the two `config --get` calls they replace were two. Git lists
+ * every definition in the order it reads them, so the last one of a key is the one `--get` gives.
+ */
+const stateSettings = (top: string, env: Environment) =>
+  git(top, env, ["config", "--get-regexp", "^holyagent\\.state(mode|branch)$"]).pipe(
+    Effect.map((ran): StateSettings => {
+      let mode: string | undefined
+      let branch: string | undefined
+      if (ran.code === 0)
+        for (const line of ran.stdout.split(/\r?\n/)) {
+          const [key = "", ...value] = line.split(" ")
+          if (key.toLowerCase() === STATE_MODE_KEY.toLowerCase()) mode = value.join(" ")
+          else if (key.toLowerCase() === BRANCH_KEY.toLowerCase()) branch = value.join(" ")
+        }
+      return { mode, branch }
+    }),
+  )
 
 interface Listed {
   readonly path: string
@@ -1385,8 +1422,30 @@ export const commitState = <E = never>(
     return true
   })
 
-/** The top-level folder and git directory of the repository `cwd` is in; undefined outside one. */
+/**
+ * The top-level folder and git directory of the repository `cwd` is in; undefined outside one. One
+ * git call answers both, as two lines; an answer of any other shape (a path with a line break in
+ * it) is asked for again one path at a time, where each answer is exactly one path.
+ */
 const locate = (cwd: string, env: Environment) =>
+  Effect.gen(function* () {
+    const both = yield* git(cwd, env, [
+      "rev-parse",
+      "--path-format=absolute",
+      "--show-toplevel",
+      "--git-common-dir",
+    ])
+    if (both.code !== 0) return yield* locateByParts(cwd, env)
+    const [top = "", common = "", rest, ...more] = both.stdout.split(
+      process.platform === "win32" ? /\r?\n/ : "\n",
+    )
+    if (rest !== "" || more.length > 0 || top === "" || common === "")
+      return yield* locateByParts(cwd, env)
+    return { top: fromGitPath(top), common: fromGitPath(common) }
+  })
+
+/** {@link locate} with one git call for each path, which is also how its failures are reported. */
+const locateByParts = (cwd: string, env: Environment) =>
   Effect.gen(function* () {
     const located = yield* git(cwd, env, ["rev-parse", "--path-format=absolute", "--show-toplevel"])
     if (located.code !== 0) {
@@ -1507,7 +1566,8 @@ export function resolveState<E = never>(
       return { root: cwd, directory: stateDirectory(cwd) } satisfies StateTree
     const { top, common } = repository
     if (ensure === "create" && online) yield* adoptRemoteState(top, env, authorize)
-    const mode = yield* stateModeOf(top, env)
+    const settings = yield* stateSettings(top, env)
+    const mode = yield* stateModeOf(top, env, settings)
     if (mode !== "branch") {
       if (mode === "local" && ensure !== "peek") {
         yield* authorize
@@ -1515,7 +1575,7 @@ export function resolveState<E = never>(
       }
       return { root: top, directory: stateDirectory(top), resolved: { mode } } satisfies StateTree
     }
-    const branch = yield* stateBranch(top, env)
+    const branch = yield* stateBranch(top, env, settings)
     if (ensure === "peek" && (yield* pendingReadMigration(common, branch)))
       return yield* new StateIo({
         path: migrationJournalPath(common),
@@ -1536,34 +1596,38 @@ export function resolveState<E = never>(
         path: found,
         cause: "the state worktree is not ready; wait for its checkout to finish and retry",
       })
-    const make =
-      ensure === "create" ||
-      (ensure === "ifPresent" &&
-        ((yield* pendingReadMigration(common, branch)) ||
-          (yield* keepsState(top, env, branch, listed))))
+    // Whether to make the worktree is asked (it reads git and the state folders) only when there is
+    // none to use, so the usual command, which finds it ready, never asks.
     const ensured: Ensured =
       found !== undefined && settled
         ? { kind: "ready", path: found, created: false }
-        : found === undefined && !make
-          ? { kind: "absent" }
-          : yield* authorize.pipe(
-              Effect.andThen(
-                ensureWorktree(
-                  top,
-                  common,
-                  env,
-                  branch,
-                  standard,
-                  {
-                    make,
-                    peek: ensure === "peek",
-                    online,
-                  },
-                  patience,
-                  authorize,
-                ),
-              ),
-            )
+        : yield* Effect.gen(function* () {
+            const make =
+              ensure === "create" ||
+              (ensure === "ifPresent" &&
+                ((yield* pendingReadMigration(common, branch)) ||
+                  (yield* keepsState(top, env, branch, listed))))
+            return found === undefined && !make
+              ? ({ kind: "absent" } satisfies Ensured)
+              : yield* authorize.pipe(
+                  Effect.andThen(
+                    ensureWorktree(
+                      top,
+                      common,
+                      env,
+                      branch,
+                      standard,
+                      {
+                        make,
+                        peek: ensure === "peek",
+                        online,
+                      },
+                      patience,
+                      authorize,
+                    ),
+                  ),
+                )
+          })
     if (ensured.kind === "deferred")
       return { root: top, directory: stateDirectory(top), resolved } satisfies StateTree
     if (ensured.kind === "absent") {

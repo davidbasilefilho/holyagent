@@ -4,6 +4,7 @@ import { CLAUDE_WORDS, type HostWords } from "../domain/host.ts"
 import { record } from "../domain/lifecycle.ts"
 import { findAssignment } from "../domain/project.ts"
 import { agentsFor, RoleTask, routeFor } from "../domain/route.ts"
+import type { Snapshot } from "../state/store.ts"
 import { coreCommand } from "./core.ts"
 import { AgentMismatch } from "./errors.ts"
 import type { Call, Command } from "./types.ts"
@@ -62,39 +63,48 @@ const withoutNamespace = (type: string | undefined): string | undefined =>
   type?.startsWith(`${PLUGIN_NAMESPACE}:`) === true ? type.slice(PLUGIN_NAMESPACE.length + 1) : type
 
 /**
- * Records the launch of a Running Assignment: binds the agent id, or with none returns the
- * Assignment to Ready because the launch failed. The `record` command and the launch hook both come
- * through here, so they cannot differ. With `launchedAs` (the hook's case) the agent type that was
- * launched must be the one the Assignment's route names.
+ * The transition that records the launch of a Running Assignment: binds the agent id, or with none
+ * returns the Assignment to Ready because the launch failed. The `record` command and the launch
+ * hook both come through here, so they cannot differ. With `launchedAs` (the hook's case) the agent
+ * type that was launched must be the one the Assignment's route names.
  */
+export const launchTransition = (
+  snapshot: Snapshot,
+  id: string,
+  agentId: string | undefined,
+  launchedAs?: { readonly type: string | undefined },
+) =>
+  Effect.gen(function* () {
+    const assignment = yield* findAssignment(snapshot.project, id)
+    const route = routeFor(assignment.roleTask)
+    const { model, effort } = route
+    // A screen Assignment may be launched as the agent file of either form; the one a machine
+    // uses is decided at dispatch, and a plain agent never carries the screen tools.
+    const agents = agentsFor(route, assignment.screen)
+    const launched = withoutNamespace(launchedAs?.type)
+    if (launchedAs !== undefined && (launched === undefined || !agents.includes(launched)))
+      return yield* new AgentMismatch({
+        expected: agents.join(" or "),
+        launched: launchedAs.type,
+      })
+    return yield* record(
+      snapshot.project,
+      snapshot.specialists,
+      id,
+      agentId === undefined ? { launched: false } : { launched: true, agentId, model, effort },
+    )
+  })
+
+/** Records the launch of a Running Assignment under the state lock (see {@link launchTransition}). */
 export const recordLaunch = (
   update: Call["update"],
   id: string,
   agentId: string | undefined,
   launchedAs?: { readonly type: string | undefined },
 ) =>
-  update((snapshot) =>
-    Effect.gen(function* () {
-      const assignment = yield* findAssignment(snapshot.project, id)
-      const route = routeFor(assignment.roleTask)
-      const { model, effort } = route
-      // A screen Assignment may be launched as the agent file of either form; the one a machine
-      // uses is decided at dispatch, and a plain agent never carries the screen tools.
-      const agents = agentsFor(route, assignment.screen)
-      const launched = withoutNamespace(launchedAs?.type)
-      if (launchedAs !== undefined && (launched === undefined || !agents.includes(launched)))
-        return yield* new AgentMismatch({
-          expected: agents.join(" or "),
-          launched: launchedAs.type,
-        })
-      return yield* record(
-        snapshot.project,
-        snapshot.specialists,
-        id,
-        agentId === undefined ? { launched: false } : { launched: true, agentId, model, effort },
-      )
-    }),
-  ).pipe(Effect.map(({ assignment }) => assignment))
+  update((snapshot) => launchTransition(snapshot, id, agentId, launchedAs)).pipe(
+    Effect.map(({ assignment }) => assignment),
+  )
 
 /** The `assignment` commands. */
 export const ASSIGNMENT_COMMANDS: ReadonlyArray<Command> = [
