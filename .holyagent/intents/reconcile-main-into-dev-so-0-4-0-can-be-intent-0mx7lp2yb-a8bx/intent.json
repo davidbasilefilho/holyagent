@@ -7,6 +7,7 @@
     "Part of intent-0mx7kpcry-wq5e (0.4.0 review); weigh efficiency (cost, cache, latency), precision and review, security, performance and adaptation without inefficient ceremony."
   ],
   "revision": 1,
-  "state": "Open",
+  "state": "Closed",
+  "closeReason": "#207 merged into dev with a merge commit (656a44ec): main is an ancestor of dev and dev merges into main cleanly; merge commits were enabled only for this merge and squash-only was restored on the repository and the dev ruleset.",
   "createdAt": "2026-12-03T13:38:52.596Z"
 }
