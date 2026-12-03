@@ -110,6 +110,11 @@ test("packed setup help, status and errors are human text when captured", async 
   expect(help.stdout).toContain("Examples:")
   expect(help.stdout).not.toContain("note:")
   expect(help.stdout).not.toContain("\x1b")
+  const claude = await piped([node, launcher, "setup", "claude", "-h"])
+  expect(claude).toMatchObject({ code: 0, stderr: "" })
+  expect(claude.stdout).toContain("Configure HolyAgent for Claude Code")
+  expect(claude.stdout).toContain("Install the HolyAgent plugin through Claude Code")
+  expect(claude.stdout).toContain("not the plugin or a running session")
   const status = await piped([node, launcher, "setup", "codex", "--dry-run"])
   expect(status).toMatchObject({ code: 0, stderr: "" })
   expect(status.stdout).toContain("Codex home:")
@@ -124,6 +129,7 @@ test.skipIf(!posix)(
   async () => {
     for (const args of [
       ["setup", "-h"],
+      ["setup", "claude", "-h"],
       ["setup", "codex", "--dry-run"],
       ["setup", "--non-interactive", "--no-such-flag"],
     ]) {

@@ -6,7 +6,7 @@ The research is based on Pi's official docs and source code and on the third-par
 
 ## Getting started
 
-Follow the [T3 Code quickstart](../usage.md#install) or [migration guide](../usage.md#migrate-to-t3-code). T3 Code is the only supported interface; it runs the Pi backend through `pi --mode rpc` ([t3-code.md](t3-code.md)). This section's other pages document backend settings and implementation details.
+Follow the [T3 Code quickstart](../usage.md#install) or [migration guide](../usage.md#migrate-to-t3-code). T3 Code is the supported interface for this backend; it runs the Pi backend through `pi --mode rpc` ([t3-code.md](t3-code.md)). This section's other pages document backend settings and implementation details.
 
 ## What ships now and what is planned
 

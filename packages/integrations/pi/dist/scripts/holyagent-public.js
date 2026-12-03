@@ -35208,7 +35208,7 @@ var setupCommand = (target, usage = SETUP_USAGE) => {
   return {
     path: target === undefined ? ["setup"] : ["setup", target],
     usage,
-    summary: target === "claude" ? "Configure the existing Claude plugin, preserving your settings" : "Configure HolyAgent for T3 Code, skipping every step already done",
+    summary: target === "claude" ? "Configure HolyAgent for Claude Code, preserving your settings" : "Configure HolyAgent for T3 Code, skipping every step already done",
     output: "report lines: `+` added, `=` already in place, `-` skipped (with --undo: removed), `~` kept or needs you, `!` failed; exit 1 when any step failed",
     notes: [
       "Pi setup uses user scope by default and checks that T3 Code was opened at least once. It does not change Claude Code settings unless you also select Claude Code in bare interactive setup",
@@ -35529,7 +35529,7 @@ var PUBLIC_SETUP_COMMANDS = [
   publicPiSetup("pi"),
   {
     ...setupCommand("claude", CLAUDE_USAGE),
-    summary: "Configure an existing Claude Code plugin installation",
+    summary: "Configure HolyAgent for Claude Code, preserving your settings",
     flags: {
       scope: "string",
       undo: "boolean",
@@ -35775,6 +35775,10 @@ var publicCommandHelp = (command) => {
       "",
       "The interactive screen lets you choose T3 Code/Pi, Claude Code or Codex and review changes.",
       "Unattended bare setup targets Pi."
+    ] : command.path[1] === "claude" ? [
+      "",
+      "Install the HolyAgent plugin through Claude Code before configuring its scope.",
+      "This command reviews or updates settings, not the plugin or a running session."
     ] : [] : (command.notes?.length ?? 0) > 0 ? ["", "Details:", ...command.notes ?? []] : []
   ].join(`
 `);
