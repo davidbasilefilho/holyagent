@@ -27,7 +27,12 @@ const DevHead = open({
   commit: open({ sha: Schema.String }),
 })
 const DevTag = open({ dev: Schema.optionalKey(Schema.String) })
-const readbackAttempts = 17
+/**
+ * Fifteen-second npm dev channel readbacks after an accepted publish. npm made staged versions
+ * public 2.5 to 5.5 minutes after the publish step began, so 17 attempts (4.25 minutes) failed two
+ * accepted publishes. 40 attempts wait about 10 minutes and fit the 15-minute job timeout.
+ */
+export const readbackAttempts = 40
 
 /** A publication cannot safely proceed. */
 export class PublishError extends Data.TaggedError("PublishError")<{ readonly detail: string }> {}
