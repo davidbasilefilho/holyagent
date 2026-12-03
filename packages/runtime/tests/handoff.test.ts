@@ -116,6 +116,8 @@ const branchModeHandoff = async () => {
     return result.stdout.toString()
   }
   git("init", "-b", "main")
+  // The repository chose the state branch: a clone with no mode set keeps its state in the work tree.
+  git("config", "--local", "holyagent.stateMode", "branch")
   // A detached automatic maintenance process can outlive the fixture commit and
   // remove its lock after the no-write snapshot is taken.
   git("config", "--local", "gc.auto", "0")
@@ -204,6 +206,7 @@ const markedIgnoredHandoff = async () => {
     return result.stdout.toString()
   }
   git("init", "-b", "main")
+  git("config", "--local", "holyagent.stateMode", "branch")
   await Bun.write(join(root, ".gitignore"), "/.holyagent/\n/shared/\n")
   const old = intent({ objective: "Historical objective" })
   const local = intentFile(join(root, ".holyagent"), old)
@@ -277,6 +280,7 @@ test("handoff does not create a lock for an unfinished standard state checkout",
     expect(result.exitCode).toBe(0)
   }
   git("init", "-b", "main")
+  git("config", "--local", "holyagent.stateMode", "branch")
   git(
     "-c",
     "user.name=Fixture",

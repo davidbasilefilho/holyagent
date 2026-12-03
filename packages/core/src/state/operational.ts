@@ -1,7 +1,7 @@
 import { lstat, realpath } from "node:fs/promises"
 import { basename, dirname, isAbsolute, join, resolve, sep } from "node:path"
 
-import { Effect } from "effect"
+import { Effect, Option } from "effect"
 
 import type { OperationalResource } from "../domain/assignment.ts"
 import { InvalidDraft } from "../domain/errors.ts"
@@ -52,6 +52,31 @@ const worksIn = (root: string, target: string) =>
     .some((part) => part === ".git" || part === ".holyagent")
 
 /**
+ * Whether `target`, which resolves to `resolved`, is a file of the worktree whose real root is
+ * `root`, written through a link that lies above that root (`/var` for `/private/var` on macOS, a
+ * short Windows name). Git lists a worktree by its real path, so such a spelling matches no root as
+ * written. The target is only respelled when what it writes below the root is what it resolves to
+ * and the folder it names as the root is that real folder, not a link to it.
+ */
+const respelled = (root: string, target: string, resolved: string) =>
+  Effect.gen(function* () {
+    const real = comparable(root)
+    const there = comparable(resolved)
+    if (!worksIn(real, there)) return false
+    const tail = there.slice(real.length).split("/").filter(Boolean)
+    const parts = resolve(target).split(sep)
+    const written = parts.slice(parts.length - tail.length)
+    if (
+      written.length !== tail.length ||
+      written.some((part, at) => part.toLowerCase() !== tail[at])
+    )
+      return false
+    const anchor = parts.slice(0, parts.length - tail.length).join(sep)
+    const info = yield* io(anchor, () => lstat(anchor))
+    return !info.isSymbolicLink() && comparable(yield* canonical(anchor)) === real
+  }).pipe(Effect.catch(() => Effect.succeed(false)))
+
+/**
  * Validates local targets against the known worktrees of the repository; this does not grant file
  * permissions. A target that is a worktree's root itself or lies in its files, as written and as it
  * resolves, is that work location and is allowed, since an operational writer already waits for
@@ -87,11 +112,13 @@ export const validateOperationalResources = (
         return yield* new InvalidDraft({
           message: `Operational target is inside the git directory, which holds git's files and the state worktree: ${target}`,
         })
-      const workLocation = worktrees.some(
-        (root, index) =>
-          worksIn(comparable(root), comparable(target)) &&
-          worksIn(comparable(roots[index] ?? root), comparable(resolved)),
-      )
+      const workLocation =
+        worktrees.some(
+          (root, index) =>
+            worksIn(comparable(root), comparable(target)) &&
+            worksIn(comparable(roots[index] ?? root), comparable(resolved)),
+        ) ||
+        Option.isSome(yield* Effect.findFirst(roots, (root) => respelled(root, target, resolved)))
       if (
         !workLocation &&
         worktrees.some(

@@ -147,6 +147,8 @@ describe("direct shared application operations", () => {
       }
       expect(spawnSync("git", ["-C", f.cwd, "rev-parse", "--show-toplevel"]).status).not.toBe(0)
       git("init", "-b", "main")
+      // The worktree lock belongs to the state branch: a clone with no mode set keeps its state locally.
+      git("config", "holyagent.stateMode", "branch")
       git("config", "user.name", "Fixture")
       git("config", "user.email", "fixture@example.test")
       git("commit", "--allow-empty", "-m", "fixture")

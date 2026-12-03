@@ -208,6 +208,17 @@ describe("operational path validation", () => {
     expect((await check(join(root, "src", "file")))._tag).toBe("Success")
   })
 
+  test("a link above a worktree's root, as /var is on macOS, only respells its files, and the state folders stay refused", async () => {
+    // Git lists a worktree by its real path, while a target may be written through such a link.
+    const above = join(home, "above")
+    await symlink(base, above, "junction")
+    expect((await validate(join(above, "repo", "src", "file")))._tag).toBe("Success")
+    expect((await validate(join(above, "repo")))._tag).toBe("Success")
+    expect((await validate(join(above, "repo", ".holyagent", "x")))._tag).toBe("Failure")
+    expect((await validate(join(above, "repo", ".git", "config")))._tag).toBe("Failure")
+    expect((await validate(join(above, "home", "agent")))._tag).toBe("Success")
+  })
+
   test.skipIf(process.platform === "win32")(
     "resolves symlinks and rejects dangling aliases",
     async () => {

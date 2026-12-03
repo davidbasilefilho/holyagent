@@ -61,14 +61,23 @@ afterEach(removeScratch, PROCESS_TIMEOUT_MS + 5_000)
 
 const OWNER = { name: "Octo", email: "42+octo@users.noreply.github.com" }
 const STATE = "holyagent/state"
-const seeded = seededRepos(OWNER, { "a.txt": "a\n" })
-afterAll(seeded.dispose)
+const template = seededRepos(OWNER, { "a.txt": "a\n" })
+afterAll(template.dispose)
 
 /** A repository that opted in to the state branch, which a clone with no mode set never makes. */
 const initRepo = async (identity?: { name: string; email: string }) => {
   const dir = await initPlainRepo(identity)
   await sh(dir, ["git", "config", "holyagent.stateMode", "branch"])
   return dir
+}
+
+/** A seeded repository that opted in to the state branch, as `initRepo` does. */
+const seeded = {
+  create: async () => {
+    const dir = await template.create()
+    await sh(dir, ["git", "config", "holyagent.stateMode", "branch"])
+    return dir
+  },
 }
 
 /** Runs a holyagent command line in a directory; the GitHub is a fake that answers pull requests. */

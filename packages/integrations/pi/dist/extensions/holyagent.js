@@ -3517,6 +3517,24 @@ var all = (arg, options) => {
     concurrency: options?.concurrency
   }), Object.fromEntries));
 };
+var findFirst = /* @__PURE__ */ dual((args) => isIterable(args[0]) && !isEffect(args[0]), (elements, predicate) => suspend(() => {
+  const iterator = elements[Symbol.iterator]();
+  const next = iterator.next();
+  if (!next.done) {
+    return findFirstLoop(iterator, 0, predicate, next.value);
+  }
+  return succeed3(none2());
+}));
+var findFirstLoop = (iterator, index, predicate, value) => flatMap(predicate(value, index), (keep) => {
+  if (keep) {
+    return succeed3(some2(value));
+  }
+  const next = iterator.next();
+  if (!next.done) {
+    return findFirstLoop(iterator, index + 1, predicate, next.value);
+  }
+  return succeed3(none2());
+});
 var whileLoop = /* @__PURE__ */ makePrimitive({
   op: "While",
   [contA](value, fiber) {
@@ -4370,6 +4388,7 @@ var buildFromOptions = (options) => {
 };
 
 var all2 = all;
+var findFirst2 = findFirst;
 var forEach2 = forEach;
 var promise2 = promise;
 var tryPromise2 = tryPromise;
@@ -11204,6 +11223,20 @@ var comparable = (path) => resolve3(path).split(sep2).join("/").toLowerCase();
 var contains = (parent, child) => child === parent || child.startsWith(parent.endsWith("/") ? parent : `${parent}/`);
 var overlaps = (a, b) => contains(a, b) || contains(b, a);
 var worksIn = (root, target) => contains(root, target) && !target.slice(root.length).split("/").some((part) => part === ".git" || part === ".holyagent");
+var respelled = (root, target, resolved) => gen2(function* () {
+  const real = comparable(root);
+  const there = comparable(resolved);
+  if (!worksIn(real, there))
+    return false;
+  const tail = there.slice(real.length).split("/").filter(Boolean);
+  const parts = resolve3(target).split(sep2);
+  const written = parts.slice(parts.length - tail.length);
+  if (written.length !== tail.length || written.some((part, at) => part.toLowerCase() !== tail[at]))
+    return false;
+  const anchor = parts.slice(0, parts.length - tail.length).join(sep2);
+  const info = yield* io(anchor, () => lstat2(anchor));
+  return !info.isSymbolicLink() && comparable(yield* canonical(anchor)) === real;
+}).pipe(catch_2(() => succeed6(false)));
 var validateOperationalResources = (resources, worktrees, gitDirectory) => gen2(function* () {
   if (resources.length === 0)
     return;
@@ -11220,7 +11253,7 @@ var validateOperationalResources = (resources, worktrees, gitDirectory) => gen2(
       return yield* new InvalidDraft({
         message: `Operational target is inside the git directory, which holds git's files and the state worktree: ${target}`
       });
-    const workLocation = worktrees.some((root, index) => worksIn(comparable(root), comparable(target)) && worksIn(comparable(roots[index] ?? root), comparable(resolved)));
+    const workLocation = worktrees.some((root, index) => worksIn(comparable(root), comparable(target)) && worksIn(comparable(roots[index] ?? root), comparable(resolved))) || isSome2(yield* findFirst2(roots, (root) => respelled(root, target, resolved)));
     if (!workLocation && worktrees.some((root, index) => overlaps(comparable(root), comparable(target)) || overlaps(comparable(roots[index] ?? root), comparable(resolved))))
       return yield* new InvalidDraft({
         message: `Operational target overlaps a repository worktree without being in its files: ${target}`
