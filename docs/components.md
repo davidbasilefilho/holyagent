@@ -46,7 +46,9 @@ When a program is missing, the command fails with `ToolMissing`, which names it 
 
 ## Context7 CLI
 
-`holyagent setup` reuses `ctx7` on PATH, in Bun's global bin directory, or installed as `npm:ctx7` in mise. If the mise installation is not on PATH, setup and doctor give its path without changing PATH. Setup uses `bun add -g ctx7` only when it finds no existing installation. If a mise installation cannot be verified, it reports that instead of installing another copy. Setup no longer runs Context7's external instruction installer. Existing skills, rules and credentials are left in place; inspect and manage any older installation yourself. Authentication is managed separately by Context7. `holyagent doctor` checks CLI availability, not authentication or service readiness.
+Context7's CLI is a required dependency for the standard local setup. `holyagent setup` reuses `ctx7` on PATH, in Bun's global bin directory, or in mise. If setup finds no existing installation, it installs the CLI with Bun. An unverified mise inventory does not authorize a duplicate install. For a verified installation outside PATH, setup names its path without changing PATH.
+
+Standard local apply verifies the CLI version, a public library lookup and a documentation response in a disposable profile without an account or API key. A denied or unreachable service leaves that check failed. Setup does not run `ctx7 setup`, sign in, install external instructions or modify existing credentials. A preview, an explicit `--skip-ctx7` or a host without authorized access cannot establish anonymous readiness. `holyagent doctor` checks availability only. [Context7 CLI](https://context7.com/docs/clients/cli)
 
 ## What `holyagent setup` and `holyagent doctor` do
 

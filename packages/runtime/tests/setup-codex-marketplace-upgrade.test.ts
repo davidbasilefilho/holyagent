@@ -2,12 +2,17 @@ import { dlopen, FFIType, type Pointer, ptr, read, toArrayBuffer } from "bun:ffi
 import { expect, test } from "bun:test"
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { chmod, lstat, readdir, realpath, rm, symlink } from "node:fs/promises"
-import { dirname, join } from "node:path"
+import { dirname, join, sep } from "node:path"
 
 import { Effect } from "effect"
 
 import { SetupProgress, type SetupProgressUpdate } from "../../core/src/setup/progress.ts"
-import { CODEX_ASSET_VERSION, CODEX_MARKETPLACE, CODEX_PLUGIN } from "../src/setup/codex/assets.ts"
+import {
+  CODEX_ASSET_VERSION,
+  CODEX_MARKETPLACE,
+  CODEX_PLUGIN,
+  codexMarketplaceFiles,
+} from "../src/setup/codex/assets.ts"
 import {
   type CodexSetupOptions,
   sameCodexMarketplacePath,
@@ -113,7 +118,7 @@ const profile = async (
           mkdirSync(dirname(target), { recursive: true })
           writeFileSync(target, content)
         }
-        append(pluginSection)
+        if (!readFileSync(config, "utf8").includes(pluginSection)) append(pluginSection)
         return { stdout: JSON.stringify({ pluginId: CODEX_PLUGIN, version: CODEX_ASSET_VERSION }) }
       }
       if (line === ["codex", ...pluginList].join(" "))
@@ -150,6 +155,116 @@ const files = async (directory: string) => {
 }
 
 const settledCalls = [...preflight, pluginList]
+
+const earlierVersion = "0.4.0-dev.earlier"
+const earlierSkills = new Set(["holyagent-workflow", "hillclimb-iteration", "instruction-writing"])
+const seedThreeSkillMarketplace = async (home: string) => {
+  const owned: Record<string, string> = {}
+  const earlierCache = join("plugins", "cache", CODEX_MARKETPLACE, "holyagent", earlierVersion)
+  const retiredHillclimb = (
+    await Bun.file(new URL("./fixtures/retired-codex-hillclimb.md", import.meta.url)).text()
+  ).replaceAll("\r\n", "\n")
+  const market = [
+    ...codexMarketplaceFiles(earlierVersion),
+    { path: "plugins/holyagent/skills/hillclimb-iteration/SKILL.md", content: retiredHillclimb },
+  ]
+  for (const { path, content } of market) {
+    const skill = /^plugins\/holyagent\/skills\/([^/]+)\/SKILL\.md$/.exec(path)?.[1]
+    const plugin = "plugins/holyagent/"
+    const isManifest = path === `${plugin}.codex-plugin/plugin.json`
+    if (path.startsWith(plugin) && !isManifest && !earlierSkills.has(skill ?? "")) continue
+    const prior =
+      skill === undefined || skill === "hillclimb-iteration"
+        ? content
+        : `# Earlier ${skill} fixture\n`
+    const target = join(CODEX_STARTUP_MARKETPLACE, path)
+    await Bun.write(join(home, target), prior)
+    owned[target] = Bun.CryptoHasher.hash("sha256", prior, "hex")
+    if (path.startsWith(plugin))
+      await Bun.write(join(home, earlierCache, path.slice(plugin.length)), prior)
+  }
+  expect(Object.keys(owned)).toHaveLength(5)
+  await Bun.write(receiptAt(home), JSON.stringify({ version: 1, files: owned }))
+  return join(home, earlierCache)
+}
+
+test("a receipt-backed three-skill source can be upgraded without touching its earlier cache", async () => {
+  const fixture = await scratch("holyagent-codex-earlier-source-")
+  try {
+    const root = await realpath(fixture.directory)
+    const p = await profile(root, "current profile")
+    const oldCache = await seedThreeSkillMarketplace(p.home)
+    const priorCache = await files(oldCache)
+    const original =
+      codexStartupConfig() +
+      "\n" +
+      extraSettings +
+      "\n" +
+      marketSection(p.market) +
+      "\n" +
+      pluginSection
+    await Bun.write(p.config, original)
+    expect(await p.apply()).toMatchObject({ ok: true })
+    expect(await Bun.file(p.config).text()).toBe(original)
+    expect(await files(oldCache)).toEqual(priorCache)
+    expect(Object.keys(await files(pluginCache(p.home))).length).toBeGreaterThan(4)
+  } finally {
+    await fixture.remove()
+  }
+})
+
+test("an exact earlier marketplace layout can be relinked and is no longer owned if any skill changes", async () => {
+  const fixture = await scratch("holyagent-codex-earlier-relink-")
+  try {
+    const root = await realpath(fixture.directory)
+    const old = await profile(root, "earlier profile")
+    await seedThreeSkillMarketplace(old.home)
+    const before = await files(old.home)
+    const p = await profile(root, "current profile")
+    const original = codexStartupConfig() + "\n" + extraSettings + "\n" + marketSection(old.market)
+    await Bun.write(p.config, original)
+    const plan = await p.apply({ dryRun: true })
+    expect(plan.lines.join("\n")).toContain("relink the verified HolyAgent marketplace")
+    expect(await Bun.file(p.config).text()).toBe(original)
+    expect(await files(old.home)).toEqual(before)
+    const originalReceipt = await Bun.file(receiptAt(old.home)).text()
+    const receipt = JSON.parse(originalReceipt) as { files: Record<string, string> }
+    const canonical = Object.keys(receipt.files).find((path) => path.endsWith("marketplace.json"))!
+    const alternate =
+      process.platform === "win32"
+        ? canonical.replaceAll("\\", "/")
+        : canonical.replaceAll("/", "\\")
+    expect(alternate).not.toBe(canonical)
+    await Bun.write(
+      receiptAt(old.home),
+      JSON.stringify({
+        ...receipt,
+        files: { ...receipt.files, [alternate]: receipt.files[canonical] },
+      }),
+    )
+    await expect(p.apply({ dryRun: true })).rejects.toMatchObject({
+      detail: expect.stringContaining("different marketplace named"),
+    })
+    await Bun.write(receiptAt(old.home), originalReceipt)
+    const workflow = join(
+      old.market,
+      "plugins",
+      "holyagent",
+      "skills",
+      "holyagent-workflow",
+      "SKILL.md",
+    )
+    await Bun.write(workflow, "An unverified edit\n")
+    await expect(p.apply({ expectedPlan: plan.fingerprint })).rejects.toMatchObject({
+      detail: expect.stringContaining("different marketplace named"),
+    })
+    expect(await Bun.file(p.config).text()).toBe(original)
+    expect(await Bun.file(workflow).text()).toBe("An unverified edit\n")
+    expect(p.shell.calls).toEqual([])
+  } finally {
+    await fixture.remove()
+  }
+})
 
 test("native Windows literal TOML path aliases resolve to the same local marketplace, not UNC or unrelated paths", () => {
   const normal = "C:\\Fixture User\\Codex Profile\\holyagent\\marketplace"
@@ -229,7 +344,7 @@ test("fresh Codex setup previews without mutations, then registers and checks on
   }
 })
 
-test.each(["0.180.1", "1.3.0"])(
+test.each(["0.172.0-alpha.2", "0.180.1", "1.3.0"])(
   "Codex %s can install when all required native commands and flags are available",
   async (version) => {
     const fixture = await scratch("holyagent-codex-compatible-version-")
@@ -277,7 +392,7 @@ test.each(capabilityFailures)(
     const fixture = await scratch("holyagent-codex-missing-capability-")
     try {
       const p = await profile(await realpath(fixture.directory), "existing profile", {
-        version: "1.3.0",
+        version: "0.172.0-alpha.2",
         overrides,
       })
       const saved = codexStartupConfig() + "\n" + extraSettings
@@ -300,7 +415,7 @@ test.each(capabilityFailures)(
       )
       expect(error.detail).not.toContain("npm install -g")
       if (_scenario !== "an invalid CLI version banner")
-        expect(error.detail).toContain("Detected Codex 1.3.0.")
+        expect(error.detail).toContain("Detected Codex 0.172.0-alpha.2.")
       expect(p.shell.calls.length).toBeGreaterThan(0)
       for (const call of p.shell.calls) expect(preflightLines).toContain(call.line)
       for (const call of p.shell.calls.filter(({ args }) => args.includes("--help"))) {
@@ -390,7 +505,7 @@ test.skipIf(process.platform !== "win32")(
   },
 )
 
-test.each(["current", "three-skill"])(
+test.each(["current", "three-skill", "previous-way"])(
   "a verified %s HolyAgent marketplace is relinked without changing its profile or unrelated settings",
   async (catalog) => {
     const fixture = await scratch("holyagent-codex-move-marketplace-")
@@ -398,22 +513,34 @@ test.each(["current", "three-skill"])(
       const root = await realpath(fixture.directory)
       const old = await profile(root, "previous profile")
       await old.apply()
-      if (catalog === "three-skill") {
+      if (catalog !== "current") {
         const receipt = (await Bun.file(receiptAt(old.home)).json()) as {
           files: Record<string, string>
         }
         const source = join(CODEX_STARTUP_MARKETPLACE, "plugins", "holyagent", "skills")
-        for (const name of ["babysit", "hillclimb"]) {
-          const directory = join(source, name)
-          await rm(join(old.home, directory), { recursive: true })
-          delete receipt.files[join(directory, "SKILL.md")]
+        const names =
+          catalog === "three-skill"
+            ? ["holyagent-workflow", "instruction-writing"]
+            : ["babysit", "hillclimb", "holyagent-workflow", "instruction-writing"]
+        const keep = new Set(names.map((name) => join(source, name, "SKILL.md")))
+        for (const path of Object.keys(receipt.files)) {
+          if (!path.startsWith(`${source}${sep}`) || keep.has(path)) continue
+          await rm(join(old.home, path))
+          delete receipt.files[path]
         }
-        const former = join(source, "hillclimb-iteration", "SKILL.md")
-        const prior = (
-          await Bun.file(new URL("./fixtures/retired-codex-hillclimb.md", import.meta.url)).text()
-        ).replaceAll("\r\n", "\n")
-        await Bun.write(join(old.home, former), prior)
-        receipt.files[former] = Bun.CryptoHasher.hash("sha256", prior, "hex")
+        // Remove only emptied synthetic skill folders; a support file is still checked above.
+        for (const name of await readdir(join(old.home, source))) {
+          const directory = join(old.home, source, name)
+          if ((await readdir(directory)).length === 0) await rm(directory, { recursive: true })
+        }
+        if (catalog === "three-skill") {
+          const former = join(source, "hillclimb-iteration", "SKILL.md")
+          const prior = (
+            await Bun.file(new URL("./fixtures/retired-codex-hillclimb.md", import.meta.url)).text()
+          ).replaceAll("\r\n", "\n")
+          await Bun.write(join(old.home, former), prior)
+          receipt.files[former] = Bun.CryptoHasher.hash("sha256", prior, "hex")
+        }
         await Bun.write(receiptAt(old.home), JSON.stringify(receipt))
       }
       await Bun.write(join(old.home, "kept.txt"), "previous profile only\n")

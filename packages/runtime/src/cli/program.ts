@@ -17,7 +17,7 @@ import { encodeRecord } from "../toon.ts"
 import { vcsLive } from "../vcs/live.ts"
 import { adaptAgentInput, agentInputHelp } from "./agent-input.ts"
 import { INPUT_FLAG, parseArgs, stringFlag } from "./args.ts"
-import { CODEX_CLOUD_EXPORT } from "./codex-cloud.ts"
+import { CODEX_CLOUD_SETUP } from "./codex-cloud.ts"
 import { COMMANDS } from "./commands.ts"
 import { agentHostOf, loadConfig } from "./config.ts"
 import { decodeInputValueBy, decodeJsonInputBy, readInputBy, readReport } from "./context.ts"
@@ -91,7 +91,7 @@ const agentCommands = [
     ({ path: [group] }) =>
       group !== "setup" && group !== "doctor" && group !== "hook" && group !== "browser-server",
   ),
-  CODEX_CLOUD_EXPORT,
+  CODEX_CLOUD_SETUP,
 ]
 const commandsFor = (surface: CliSurface) =>
   surface === "agent" ? agentCommands : surface === "public" ? publicCommands : COMMANDS

@@ -16,11 +16,15 @@ Continue while useful trials are authorized. Stop at the target, when plausible 
 
 For visual work, match the viewport, state and interaction input across captures. Inspect contrast, alignment, readability and relevant accessibility or interaction. Explain the material qualitative judgment. A pixel difference alone does not establish improvement. When the work is original and there is no reference image, judge against the brief and platform criteria.
 
-Use the related guidance when available. `visual-judging` handles acceptance, the relevant platform design skill supplies its checklist and `dev-server` gives the shared render target. Use `performance-iteration` for controlled measurement and `evidence-judging` for reviewing findings.
+Preserve the original revision, captures and conditions before editing. Compare the final relevant revision to that baseline through actual interaction, using video when it clarifies motion. Recheck intermediate revisions only when evidence or risk changes. Use a qualified or independent specialist when required. Name unavailable evidence and bind acceptance to the tested revision.
+
+Apply the relevant platform design skill's checklist. Use `dev-server` for a shared render target. Follow the root's procedures for visual acceptance and evidence arbitration. <!-- K1, K9 -->
+
+For a performance target, measure the representative workload before source changes. Compare the final revision with the original baseline under the same conditions. Record the workload, environment, commands, conditions and results. Include cold and warm runs when relevant. Check correctness and tradeoffs such as resource consumption and latency. Rerun an intermediate revision only when changed behavior, risk or noise warrants it. Delegate an independent measurement when it materially improves confidence. <!-- K2, K5 -->
 
 Choose scenarios proportionate to the risk and exercise the real entry point on the baseline and candidate. Record versions and conditions. Record the result and separate installation from use. For defensive and reliability changes, use isolated, harmless fixtures with expected success, failure and recovery. Check authorization, prior state and data. For UI, UX and DX, validate the task people actually perform, including appropriate accessibility.
 
-Record baseline and candidate revisions, commands, samples and why you kept or rejected each material trial. Check that the treatment ran. Use a negative control if a passing check might hide the missing effect. For order-sensitive comparisons, alternate baseline-first and candidate-first. Show sample counts and variation. A correct fix need not be faster.
+Record baseline and candidate revisions, commands, samples and why you kept or rejected each material trial. Check that the treatment ran. Use a negative control if a passing check might hide the missing effect. For order-sensitive comparisons, alternate baseline-first and candidate-first. Show sample counts and variation. A correct fix need not be faster. Link evidence and handoff to the measured SHA without creating evidence-only source commits. Report unavailable measurements as Unknown and say whether they block verification of the target.
 
 ## Examples
 

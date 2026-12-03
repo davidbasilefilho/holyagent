@@ -6,6 +6,7 @@ import {
   ROOT_CORE_FILES,
 } from "../../../runtime/src/instructions/claude-5.5/root-core.ts"
 import type { Family } from "../../../runtime/src/instructions/families.ts"
+import { usesLibraryDocumentation } from "../../../runtime/src/instructions/role-guidance.ts"
 import {
   embedMateriality,
   GUIDANCE_MARKER,
@@ -152,6 +153,7 @@ export const ROOT_SECTIONS: ReadonlyArray<string> = [
   "workflows.md",
   "search.md",
   "assignments.md",
+  "evidence-arbitration.md",
   "instruction-guidelines.md",
   "version-control.md",
   HISTORY_RULES_FILE,
@@ -206,6 +208,10 @@ export const CONDITIONAL_SECTIONS: ReadonlyArray<{
   readonly file: string
   readonly applies: (route: Route) => boolean
 }> = [
+  {
+    file: "library-documentation.md",
+    applies: (route) => usesLibraryDocumentation(route.roleTask),
+  },
   { file: WRITING_BAR_SECTION, applies: (route) => WRITING_BAR.has(route.roleTask) },
   { file: MERGE_READY_SECTION, applies: (route) => MERGE_READY.has(route.roleTask) },
   { file: CODE_QUALITY_SECTION, applies: (route) => CODE_QUALITY.has(route.roleTask) },

@@ -175,7 +175,7 @@ export interface CodexCloudExport {
   readonly nextSteps: ReadonlyArray<string>
 }
 
-/** Builds a private workspace import archive locally and reports the steps still owned by the host. */
+/** Builds a local skills archive without configuring or activating Codex Cloud. */
 export const exportCodexCloud = Effect.fn("exportCodexCloud")(function* (
   env: Env,
   cwd: string,
@@ -204,9 +204,9 @@ export const exportCodexCloud = Effect.fn("exportCodexCloud")(function* (
     version,
     cloudActivation: "unverified",
     nextSteps: [
-      "Workspace availability was not checked. An eligible workspace administrator can upload the ZIP in Admin console → Plugins → Add → Upload plugin, subject to the workspace's permissions.",
-      "If HolyAgent is available to your account and the Cloud task offers plugin selection, select it in Sources → Use plugins when starting a new task.",
-      "Check that the new task can see the HolyAgent skills. This export does not change a Cloud environment or a running task.",
+      "Inspect the portable manifest and skill entries in the local archive.",
+      "For managed Cloud setup, use the Install script of the existing personal environment. Run holyagent-cli setup codex cloud --instructions for that procedure.",
+      "Export does not install anything or verify native loading in a managed task.",
     ],
   }
 })

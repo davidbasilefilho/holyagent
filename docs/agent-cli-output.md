@@ -22,9 +22,13 @@ Every invocation writes one TOON document to stdout. This includes help, errors 
 
 HolyCodex v0.16.12 is the precedent for shipping separate executables and validating options before running an agent operation. HolyAgent applies that separation with typed flags, TOON results and its existing JSON state schemas. [HolyCodex bin manifest](https://github.com/davidbasilefilho/holycodex/blob/a56aa726c39347e610d1e2430ac49ab4ef62aad6/packages/cli/package.json#L9-L12), [HolyCodex option validation](https://github.com/davidbasilefilho/holycodex/blob/a56aa726c39347e610d1e2430ac49ab4ef62aad6/packages/agent/src/index.ts#L364)
 
-## Prepare a plugin for managed Codex Cloud
+## Managed Codex Cloud setup
 
-Use the internal entry to export a portable skills ZIP from the installed package. Choose a new filename in an existing directory, outside Codex profile directories.
+Use `holyagent-cli setup codex cloud` or `--instructions` for read-only preparation steps. With the verified Cloud startup profile already supplied in `CODEX_HOME`, use `--apply` for non-interactive native profile setup or `--apply --dry-run` to preview. A successful apply returns `profile-configured`, not managed runtime activation. See the [managed Cloud guide](install/codex-cloud.md).
+
+## Export a local skills archive
+
+Use explicit `--output` to export a portable skills ZIP from the installed package for inspection. Choose a new filename in an existing directory, outside Codex profile directories.
 
 ```sh
 holyagent-cli setup codex cloud --output ./holyagent-cloud.zip --dry-run
@@ -33,4 +37,4 @@ holyagent-cli setup codex cloud --output ./holyagent-cloud.zip
 
 The dry run writes nothing. Both invocations return TOON with the export status, path, package version and next steps. The ZIP contains the portable plugin manifest and bundled skills. Use the `skills/<name>/SKILL.md` entries in the exported ZIP as the inventory for that package version. It contains no local profiles, credentials, launchers or permission settings. [Plugin package format](https://developers.openai.com/plugins/build/plugins#plugin-structure)
 
-The export reports `cloudActivation: unverified`. Follow the [managed Cloud startup steps](install/codex-cloud.md) for authorized import, native selection at task launch and verification of the exact skill inventory. Exporting locally and loading the plugin in a separate Codex CLI process cannot verify a managed session.
+The export reports `cloudActivation: unverified`. It only writes a local archive and does not install or activate anything. For Cloud setup, use the [personal environment's Install script](install/codex-cloud.md#personal-account-prepare-the-existing-environment).

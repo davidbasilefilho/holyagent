@@ -60,22 +60,7 @@ const REQUIREMENTS = readdirSync(join(ROOT, "packages/runtime/src/instructions/r
   .join("\n")
 const AGENTS = join("packages", "integrations", "claude", "dist", "agents")
 /** Owned guidance in the generated plugin. */
-const SKILLS = [
-  "babysit",
-  "desktop-design",
-  "dev-server",
-  "documentation-lookup",
-  "evidence-judging",
-  "hillclimb",
-  "instruction-writing",
-  "mobile-design",
-  "performance-iteration",
-  "state-mode",
-  "tui-design",
-  "user-busy",
-  "visual-judging",
-  "web-design",
-]
+const SKILLS = OWNED_GUIDANCE.map(({ name }) => name).toSorted()
 
 /** The paths of every file below a path of the repository, relative to the repository. */
 const filesBelow = async (path: string): Promise<ReadonlyArray<string>> => {
@@ -1234,61 +1219,40 @@ describe("agents", () => {
         })
   })
 
-  test("the evidence-judging skill opens with the situation, gives each rule its reason, and the root points to it", () => {
-    const skill = generated.find((file) =>
-      file.path.endsWith("guidance/claude-5.5/evidence-judging/SKILL.md"),
-    )?.content
-    expect(skill).toBeDefined()
-    expect(field(skill ?? "", "name")).toBe("evidence-judging")
-    expect(field(skill ?? "", "description")).toContain(
-      "blocking review, conflicting research claim",
-    )
-    expect(field(skill ?? "", "description")).toContain(
-      "supported before accepting or rejecting it",
-    )
-    for (const part of [
-      "Choose the evidence by claim",
-      "a source trace with the relevant paths and symbols",
-      "comparable runs on a stated baseline and workload",
-      "with the viewport, interaction and visible result",
-      "Keep Unknown and skipped checks distinct from Passed",
-      "have a specialist re-derive any number before it is published or decided on",
-      "keep inference labeled as inference",
-      "Reviewer.artifact reviews it and you judge the excerpts it flags",
-      "your brief asks an explorer for two or three short options with their trade-offs",
-      "Routine choices stay with the writer",
-      "a reproduction, the cause it shows, and a fix that makes the reproduction pass",
-    ])
-      expect({ part, found: skill?.includes(part) }).toEqual({ part, found: true })
-    expect(
-      read("packages/integrations/claude/dist/guidance/claude-5.5/evidence-judging/SKILL.md"),
-    ).toBe(skill ?? "")
+  test("the root arbitrates specialist evidence without sending the arbitration body to specialists", () => {
     const root = agent("holyagent")?.content ?? ""
-    expect(root).toContain("a specialist verdict needs acceptance or rejection")
+    expect(root.match(/^## Evidence arbitration$/gm)).toHaveLength(1)
+    for (const phrase of [
+      "Match proof to the finding",
+      "scope, inspected revision or base/head range, severity and evidence",
+      "Unknown or skipped check is not a pass",
+      "comparable runs on a stated baseline and workload",
+      "viewport, interaction and visible result",
+      "prefer the authoritative source",
+      "re-derive numbers before",
+      "a reproduction shows the cause and the fix makes the reproduction pass",
+    ])
+      expect(root).toContain(phrase)
+    for (const route of ROUTES) {
+      const prompt = agent(route.agent)?.content ?? ""
+      expect(prompt).not.toContain("## Evidence arbitration")
+    }
+    expect(generated.some(({ path }) => path.endsWith("/evidence-judging/SKILL.md"))).toBe(false)
   })
 
-  test("the root loads visual-judging before the first visual dispatch and points to it for the repair-round rules", () => {
+  test("root visual guidance gates the first visual dispatch and requires acceptance of final captures", () => {
     const root = agent("holyagent")?.content ?? ""
     for (const part of [
-      "before any visual-task writer, source edit or visual specialist dispatch",
-      "Use `visual-judging` for material visual findings",
+      "complete and accept baseline collection before dispatching any task source-writing Assignment",
+      "Your final pass decides visual acceptance",
+      "A report alone cannot establish a visual pass",
+      "If captures are missing or unviewable, request them",
+      "`web-design`, `mobile-design`, `desktop-design` or `tui-design`",
+      "judge the changed final captures",
       "a web app or served static build, a terminal UI, a desktop or mobile app",
     ])
       expect({ part, found: root.includes(part) }).toEqual({ part, found: true })
-    const skill = generated.find((file) =>
-      file.path.endsWith("guidance/claude-5.5/visual-judging/SKILL.md"),
-    )
-    expect(field(skill?.content ?? "", "description")).toContain("Inspect rendered evidence")
-    expect(field(skill?.content ?? "", "description")).toContain("before visual review or repair")
-    for (const part of [
-      "Your own final pass, after any required independent visual review, decides acceptance",
-      "inform the decision and do not make it",
-      "`web-design`, `mobile-design`, `desktop-design` or `tui-design`",
-      "`guidance/<family>/<name>/SKILL.md` under the plugin folder",
-      "repeat your final pass on the captures that changed",
-      "a web page that Reviewer.visual inspected live and for which Worker.visual saved no captures, have Worker.visual or Worker.operations save the final captures at the listed sizes and variants, which Reviewer.visual then lists",
-    ])
-      expect({ part, found: skill?.content.includes(part) }).toEqual({ part, found: true })
+    expect(generated.some(({ path }) => path.endsWith("/visual-judging/SKILL.md"))).toBe(false)
     // The platform skill reaches both specialists by a literal path: the dispatch rules (the root
     // body and the session-start core alike) say a brief names a plugin file by its absolute path
     // and where the plugin folder is read from; the skill points to them and does not repeat why.
@@ -1298,7 +1262,6 @@ describe("agents", () => {
         "the directory above `scripts/`",
       ])
         expect({ part, found: text.includes(part) }).toEqual({ part, found: true })
-    expect(skill?.content).not.toContain("the directory above `scripts/`")
     for (const name of ["worker-visual", "reviewer-visual"]) {
       const text = agent(name)?.content ?? ""
       expect({ name, found: text.includes("read that file") }).toEqual({ name, found: true })
@@ -1307,7 +1270,7 @@ describe("agents", () => {
       "List the paths of the final captures you judged from",
     )
     expect(agent("reviewer-visual")?.content).toContain(
-      "For a web page you inspect live, list the paths of the final captures that Worker.visual or Worker.operations saved",
+      "final captures that Worker.visual or Worker.operations saved",
     )
     const pointers = agent("holyagent")?.content ?? ""
     for (const name of ["web-design", "mobile-design", "desktop-design", "tui-design"])
@@ -1334,16 +1297,14 @@ describe("agents", () => {
     expect(requirements).toContain("(Reviewer.artifact) goes to a sonnet route")
   })
 
-  test("the four moment-specific sections are root skills that open with the situation, and their text is out of the root prompt", () => {
+  test("task-specific guidance stays out of the root prompt until its situation applies", () => {
     const root = agent("holyagent")?.content ?? ""
     const extracted: Record<string, ReadonlyArray<string>> = {
-      "visual-judging": [
-        "A discrepancy is material, and starts a repair whatever its size",
-        "Read an image in the main thread only to show it to the user (a path is not delivery) or to settle a concrete doubt",
-        "include the evidence in the brief",
-        "when no reproducible gain remains",
-        "report remaining material blockers",
-        "`html_render`",
+      "holyagent-workflow": [
+        "Give each specialist a complete Assignment",
+        "A blocking decision waits for the answer",
+        "When only specialist work remains",
+        "Keep the reviewer independent of the implementation",
       ],
       babysit: [
         "Record repository, ref, exact SHA",
@@ -1377,6 +1338,7 @@ describe("agents", () => {
       )?.content
       expect({ name, generated: skill !== undefined }).toEqual({ name, generated: true })
       expect(field(skill ?? "", "name")).toBe(name)
+      expect(field(skill ?? "", "description")).toBeTruthy()
       expect(pointers).toContain(`/${name}/SKILL.md`)
       expect(root).toContain(`/${name}/SKILL.md`)
       for (const part of parts) {
@@ -1392,12 +1354,6 @@ describe("agents", () => {
     const briefs = read(`${CLAUDE}/root`, "instruction-guidelines.md")
     for (const part of ["Keep working until everything asked is done", "A real check before"])
       expect(briefs).toContain(part)
-    expect(
-      read("packages/integrations/claude/dist/guidance/claude-5.5/visual-judging/SKILL.md"),
-    ).toBe(
-      generated.find((file) => file.path.endsWith("guidance/claude-5.5/visual-judging/SKILL.md"))
-        ?.content ?? "",
-    )
   })
 
   test("every agent prompt, the root's and each specialist's, says 'Respond tersely.'", () => {
@@ -1621,10 +1577,21 @@ test("Claude role routers use private guidance and preserve normal host skill di
       expect(prompt.includes(`/guidance/claude-5.5/${entry.name}/SKILL.md`)).toBe(
         entry.roles.includes(route.roleTask),
       )
-    expect(prompt).not.toContain("# Library documentation lookup")
+    const needsDocumentation = [
+      "Librarian.lookup",
+      "Librarian.research",
+      "Worker.implementation",
+      "Worker.integration",
+      "Worker.debugging",
+    ].some((role) => role === route.roleTask)
+    expect(prompt.includes("Context7 CLI is a required standard dependency")).toBe(
+      needsDocumentation,
+    )
+    expect(prompt).not.toContain("# HolyAgent workflow")
   }
-  expect(root).toContain("/guidance/claude-5.5/visual-judging/SKILL.md")
-  expect(root).not.toContain("# Library documentation lookup")
+  expect(root).toContain("/guidance/claude-5.5/holyagent-workflow/SKILL.md")
+  expect(root).not.toContain("# HolyAgent workflow")
+  expect(root).not.toContain("Context7 CLI is a required standard dependency")
   expect(generated.some((file) => file.path.startsWith(`${DIST_DIRECTORY}/skills/`))).toBe(false)
   const plugin =
     generated.find((file) => file.path.endsWith(".claude-plugin/plugin.json"))?.content ?? "{}"
