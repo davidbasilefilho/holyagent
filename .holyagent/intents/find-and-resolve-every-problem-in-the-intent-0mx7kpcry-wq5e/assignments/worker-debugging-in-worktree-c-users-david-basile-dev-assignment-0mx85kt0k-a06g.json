@@ -5,7 +5,7 @@
   "roleTask": "Worker.debugging",
   "slug": "in-worktree-c-users-david-basile-dev",
   "objective": "In worktree C:/Users/david.basile/dev/holyagent-040 (branch feat/040-review-fixes, PR #209 to dev), make the CI test failures listed in C:/Users/david.basile/AppData/Local/Temp/claude/s/582250568950/scratchpad/ci-209.log pass without weakening what the tests protect.",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [
     "The failing tests of GitHub Actions run 47209537677 (jobs check, macos, windows); full log at C:/Users/david.basile/AppData/Local/Temp/claude/s/582250568950/scratchpad/ci-209.log. dev (origin/dev) passes all of them, so each is a regression from this branch.",
     "Known cause of most failures: the branch made an unset state mode resolve to local (no discovery of an existing holyagent/state branch, no default branch mode). Tests in state-branch, state migration, fetch-of-remote-state, handoff and long-history files still assume branch mode without setting it. Where a test covers branch-mode mechanics, set the mode explicitly (holyagent.stateMode branch via git config --local, as state-mode.test.ts now does) rather than restoring discovery; the intended behavior is the owner's decision recorded in the Intent and must stay.",
@@ -52,7 +52,41 @@
     "agentId": "a234eb03aafc4c022",
     "model": "sonnet",
     "effort": "high",
-    "startedAt": "2026-12-03T22:55:25.412Z"
+    "startedAt": "2026-12-03T22:55:25.412Z",
+    "finishedAt": "2026-12-03T23:26:28.139Z"
+  },
+  "result": "result: 31 of the 32 CI test failures are fixed and pass locally. The macOS-only `packed setup uses the same help, status and error text on a TTY` is unresolved; it could not be reproduced here, flake versus regression undecided.\nchanged: packages/runtime/tests/state-branch.test.ts, packages/runtime/tests/handoff.test.ts, packages/core/tests/application.test.ts, packages/runtime/src/instructions/claude-5.5/root/delegating.md, packages/core/src/state/operational.ts (new `respelled`), packages/runtime/tests/operational-ownership.test.ts (new regression test), regenerated dist.\nchecks: state-branch 61 pass / 0 fail; handoff, core application, operational-ownership, sessioncontext, root-question-policy, instructions, instruction-behavior, state-settings, state-consent, state-mode 200 pass / 0 fail; mise run check, lint, fmt:check, build exit 0. Full suite not run.\nblockers: none\nquestions: none\nnotes: macOS TTY test passed on Linux check and on a recent dev macOS run; rerun on CI. The operational path fix is verified locally only with a Windows junction test. public-help.ts pads options to 30 while `--omit-git-instructions <value>` is 31 characters (out of scope).\nevidence:\nEvery test listed as failing in the check, macos and windows jobs of run 47209537677 passes locally or is shown to be OS-specific and fixed by a reasoned path change: all pass locally except the macOS-only TTY test (skipped on Windows, not reproducible). The linked-worktree ownership failure is fixed by `respelled` in packages/core/src/state/operational.ts, with a regression test in packages/runtime/tests/operational-ownership.test.ts that failed before the fix.\nThe state-settings design stays as decided: unset resolves to local, no branch discovery, and state-settings, state-consent and state-mode tests still pass: tests set stateMode branch explicitly; no source file of the settings design changed; those three files pass.\nNo test assertion is weakened or deleted; fixes set preconditions explicitly or repair source: test edits only add `git config holyagent.stateMode branch` or a new test; source changes are in operational.ts and delegating.md.\ncheck, lint, fmt:check and build pass, and sessioncontext.test.ts passes with CONTEXT_BUDGET unchanged: all exit 0; sessioncontext.test.ts passes; CONTEXT_BUDGET is 9400.\ntargeted test output: counts above.\ndiff file: C:/Users/david.basile/AppData/Local/Temp/claude/s/582250568950/scratchpad/ci-209-fix.diff\n",
+  "acceptance": {
+    "revision": 1,
+    "rationale": "31 of 32 fixed with explicit preconditions and a sound path respelling; the macOS TTY test is judged on CI rerun",
+    "criteria": [
+      {
+        "criterion": "Every test listed as failing in the check, macos and windows jobs of run 47209537677 passes locally or is shown to be OS-specific and fixed by a reasoned path change",
+        "support": "all pass locally except the macOS-only TTY test (skipped on Windows, not reproducible). The linked-worktree ownership failure is fixed by `respelled` in packages/core/src/state/operational.ts, with a regression test in packages/runtime/tests/operational-ownership.test.ts that failed before the fix."
+      },
+      {
+        "criterion": "The state-settings design stays as decided: unset resolves to local, no branch discovery, and state-settings, state-consent and state-mode tests still pass",
+        "support": "tests set stateMode branch explicitly; no source file of the settings design changed; those three files pass."
+      },
+      {
+        "criterion": "No test assertion is weakened or deleted; fixes set preconditions explicitly or repair source",
+        "support": "test edits only add `git config holyagent.stateMode branch` or a new test; source changes are in operational.ts and delegating.md."
+      },
+      {
+        "criterion": "check, lint, fmt:check and build pass, and sessioncontext.test.ts passes with CONTEXT_BUDGET unchanged",
+        "support": "all exit 0; sessioncontext.test.ts passes; CONTEXT_BUDGET is 9400."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "targeted test output",
+        "support": "counts above."
+      },
+      {
+        "label": "diff file",
+        "support": "C:/Users/david.basile/AppData/Local/Temp/claude/s/582250568950/scratchpad/ci-209-fix.diff"
+      }
+    ]
   },
   "createdAt": "2026-12-03T22:55:25.412Z"
 }
