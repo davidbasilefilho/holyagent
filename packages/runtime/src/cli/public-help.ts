@@ -65,7 +65,13 @@ export const publicCommandHelp = (command: Command): string => {
             "The interactive screen lets you choose T3 Code/Pi, Claude Code or Codex and review changes.",
             "Unattended bare setup targets Pi.",
           ]
-        : []
+        : command.path[1] === "claude"
+          ? [
+              "",
+              "Install the HolyAgent plugin through Claude Code before configuring its scope.",
+              "This command reviews or updates settings, not the plugin or a running session.",
+            ]
+          : []
       : (command.notes?.length ?? 0) > 0
         ? ["", "Details:", ...(command.notes ?? [])]
         : []),

@@ -1,14 +1,14 @@
 ---
-description: One-time setup for HolyAgent - install ctx7 and merge the recommended settings into your user, project or local settings, or back them out
+description: Review, apply or undo recommended settings for the HolyAgent plugin in the selected Claude Code scope
 argument-hint: "[--scope user|project|local] [--undo] [--dry-run] [--subagent-cache-ttl 1h|5m] [--skip-ctx7]"
 allowed-tools: Bash(bun --no-env-file --config=*empty-bunfig.toml* *holyagent.js* setup*)
 ---
 
-Run HolyAgent's setup, show its report and tell the user whether to restart. Steps:
+Run HolyAgent's settings setup from the plugin already loaded in this session. It does not install or update the plugin. Show its report and tell the user whether to start a new session.
 
 1. Run the plugin's own CLI, quoting both paths: `bun --no-env-file --config="${CLAUDE_PLUGIN_ROOT}/scripts/empty-bunfig.toml" "${CLAUDE_PLUGIN_ROOT}/scripts/holyagent.js" setup $ARGUMENTS`. Run nothing else: it installs the ctx7 CLI when it is missing and merges the recommended keys into the settings file of `--scope` (the user settings unless set) without changing a value that is already set. With `--undo` it installs nothing and removes from that file only the values setup recorded adding.
 2. Show the report exactly as the command printed it. Its lines start with `+` for added, `=` for already in place (with `--undo`, nothing to remove), `-` for skipped (with `--undo`, removed), `~` for kept or for something the user has to do, and `!` for a failed step; a failed step does not stop the others, and the command exits 1 when any step failed.
-3. Tell the user to **restart Claude Code** only after a real run (no `--dry-run` in the arguments) whose report has a `+` line (with `--undo`, a `- ... removed` line), because Claude Code reads its settings and skills at launch. A `--dry-run` also prints those lines but changes nothing, so then say that nothing was changed and nothing needs a restart, and that running the setup without `--dry-run` applies it. Otherwise say that nothing needs a restart.
+3. After a real run that added or removed settings, tell the user to restart local Claude Code or open a new Claude Code cloud session to verify what the selected host loads. A `--dry-run` previews changes and writes nothing. No restart is needed when nothing changed. Do not claim activation from the settings report.
 
 Notes:
 
