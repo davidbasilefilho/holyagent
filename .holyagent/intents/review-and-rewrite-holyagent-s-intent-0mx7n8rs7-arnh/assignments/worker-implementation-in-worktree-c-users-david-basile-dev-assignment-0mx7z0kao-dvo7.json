@@ -5,7 +5,7 @@
   "roleTask": "Worker.implementation",
   "slug": "in-worktree-c-users-david-basile-dev",
   "objective": "In worktree C:/Users/david.basile/dev/holyagent-040 (branch feat/040-review-fixes), carry out Intent intent-0mx7n8rs7-arnh revision 4 (read it with 'holyagent-cli intent show intent-0mx7n8rs7-arnh') and the Codex Cloud note of Intent intent-0mx1xs853-cad7 revision 4 (read it the same way).",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [
     "Roles restructure: roles/<role>/<specialist>/<section>.md (for example roles/explorer/lookup/method.md) in requirements and every family, with coverage.ts, generators, tests and docs updated; generated agent names stay the same (holyagent:explorer-lookup).",
     "Remove the holyagent-workflow skill entirely (requirements, every family, catalog, generated plugins, Codex assets, no repo copy). First compare it rule by rule with the rest of the instructions; move each beneficial rule not already stated elsewhere, through requirements, to where it fits, in that place's own text. babysit stays a skill.",
@@ -70,7 +70,53 @@
     "agentId": "a15c542d0bdc79eda",
     "model": "sonnet",
     "effort": "high",
-    "startedAt": "2026-12-03T19:51:43.296Z"
+    "startedAt": "2026-12-03T19:51:43.296Z",
+    "finishedAt": "2026-12-03T20:30:46.676Z"
+  },
+  "result": "result: All six criteria are met. Build, check, lint and fmt:check pass, and the targeted test files pass (379 pass, 9 skip, 0 fail across 23 files, plus 161 on the setup/ctx7 files and 1 on agent-cli-state). No commit, checkout or push; no background process. Full suite left to CI.\nchanged: roles moved to roles/<role>/<specialist>/ in requirements and four families (roleFolder() in families.ts, used by claude agents.ts; coverage.ts and codex assets.ts updated); holyagent-workflow deleted in requirements and families, skills.ts, skill-catalog.ts, coverage.ts, codex assets.ts and setup.ts, docs, retired fixture; ctx7 in core setup steps/doctor/check, cli setup, setup-skill.md, docs/components.md, library-documentation.md in all trees; audit edits to root asking/assignments/identity/skills/version-control/workflows, session-reminder, librarian methods, coverage.ts; Codex Cloud note in docs/install/codex-cloud.md, INSTALL.md, README.md, docs/usage.md, docs/requirements.md, packages/integrations/codex/README.md; tests updated. Diff: C:/Users/david.basile/AppData/Local/Temp/claude/s/582250568950/scratchpad/assignment-0mx7z0kao-dvo7.diff\nchecks: build 0 (51 Claude, 206 Pi, codex catalog regenerated); check 0; lint 0; fmt:check 0; bun test --timeout 120000 on 23 files 379 pass 9 skip 0 fail; setup/ctx7 161 pass 14 skip 0 fail; agent-cli-state 1 pass.\nblockers: none\nquestions: none\nnotes: Claude root core unchanged (6181 chars). Kimi/GPT identity.md grew ~120 chars for cloud branch naming; GPT cores 9325-9327 of 9400. Codex startup note now carries coordination/verification rules, wait note and evidence arbitration; Codex dev-server skill carries visual sections. Retired digests for the workflow skill in Codex setup; an edited copy now fails as unowned legacy skill. doctor now fails in cloud when ctx7 is missing; doctor --fix and setup install it there. README summary text kept for install-guides test. docs/instruction-audit.md history left alone.\nevidence:\nRoles live at roles/<role>/<specialist>/<section>.md in requirements and every family, and generated agent names are unchanged: all five trees have roles/{explorer,librarian,reviewer,worker}/<specialist>/ (18 specialists); instructions, requirements, plugin and Pi tests pass; agent names unchanged.\nholyagent-workflow is gone everywhere and each of its beneficial rules not stated elsewhere now lives in requirements and every family: rg finds only retirement logic, fixture, negative assertions, history and tests; 16-rule disposition below; new R-QUESTION-MODE, R-WAIT-PROGRESS, R-WAIT-CODEX; amended R-DELIVERY-STATE, R-ACCEPT, R-MERGEWAIT.\nThe Library documentation section directs 'holyagent doctor --fix' when ctx7 is missing, doctor --fix installs it, and setup installs ctx7 in Claude Code cloud sessions: R-DOCLOOKUP and four family files say so; library-documentation.test.ts, setup.test.ts and setup-cli.test.ts assert it.\nEvery behavior change on the branch has a requirement translated in every applicable family and mapped in coverage.ts, including the two known gaps: audit table below; R-BRANCH naming in all four identity.md; new R-LIBRARIAN-WEB, R-REMINDER, R-STANDALONE-SKILLS, R-SETUP-SKILL; requirements and plugin reach tests pass.\nCodex Cloud is marked untested with pull requests welcome, with the maintainer's reason and the note that local Codex worked, everywhere it was presented as supported: note in codex-cloud.md top, INSTALL.md, README details block, usage.md, requirements.md, codex README; install-guides test guards the phrases, 8 pass.\ncheck, lint, fmt:check and build pass, and the test files covering changed code pass: all exit 0; tests as under checks.\nrule-by-rule disposition of holyagent-workflow: rules 1-6, 12, 13, 15 already stated (removed); 7 -> R-QUESTION-MODE root/asking.md; 8 -> R-WAIT-PROGRESS root/workflows.md; 9 -> R-WAIT-CODEX Codex startup note; 10 -> R-DELIVERY-STATE; 11 -> R-ACCEPT; 14 -> R-MERGEWAIT protections; 16 -> Codex startup note and Codex dev-server skill.\nrequirements audit table: 63b079ba R-BRANCH (gap fixed); 966a5aac R-LIBRARIAN-WEB (gap fixed); 6de48dfa R-DELEGATE; f5ddccdf/481a133a R-STATE, R-HANDOFF; vcs warning R-VCS; e42d1305/9da6c5ed R-OWNEDROUTES; 2ec5a46e R-REMINDER; 9da6c5ed R-STANDALONE-SKILLS; setup R-SETUP-SKILL.\ntargeted test output: 379 pass, 9 skip, 0 fail across 23 files; setup 161 pass; agent-cli-state 1 pass.\n",
+  "acceptance": {
+    "revision": 4,
+    "rationale": "Restructure, workflow removal with rule disposition, ctx7 doctor rule, audit and Codex Cloud note verified in report and tests; gates pass",
+    "criteria": [
+      {
+        "criterion": "Roles live at roles/<role>/<specialist>/<section>.md in requirements and every family, and generated agent names are unchanged",
+        "support": "all five trees have roles/{explorer,librarian,reviewer,worker}/<specialist>/ (18 specialists); instructions, requirements, plugin and Pi tests pass; agent names unchanged."
+      },
+      {
+        "criterion": "holyagent-workflow is gone everywhere and each of its beneficial rules not stated elsewhere now lives in requirements and every family",
+        "support": "rg finds only retirement logic, fixture, negative assertions, history and tests; 16-rule disposition below; new R-QUESTION-MODE, R-WAIT-PROGRESS, R-WAIT-CODEX; amended R-DELIVERY-STATE, R-ACCEPT, R-MERGEWAIT."
+      },
+      {
+        "criterion": "The Library documentation section directs 'holyagent doctor --fix' when ctx7 is missing, doctor --fix installs it, and setup installs ctx7 in Claude Code cloud sessions",
+        "support": "R-DOCLOOKUP and four family files say so; library-documentation.test.ts, setup.test.ts and setup-cli.test.ts assert it."
+      },
+      {
+        "criterion": "Every behavior change on the branch has a requirement translated in every applicable family and mapped in coverage.ts, including the two known gaps",
+        "support": "audit table below; R-BRANCH naming in all four identity.md; new R-LIBRARIAN-WEB, R-REMINDER, R-STANDALONE-SKILLS, R-SETUP-SKILL; requirements and plugin reach tests pass."
+      },
+      {
+        "criterion": "Codex Cloud is marked untested with pull requests welcome, with the maintainer's reason and the note that local Codex worked, everywhere it was presented as supported",
+        "support": "note in codex-cloud.md top, INSTALL.md, README details block, usage.md, requirements.md, codex README; install-guides test guards the phrases, 8 pass."
+      },
+      {
+        "criterion": "check, lint, fmt:check and build pass, and the test files covering changed code pass",
+        "support": "all exit 0; tests as under checks."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "rule-by-rule disposition of holyagent-workflow",
+        "support": "rules 1-6, 12, 13, 15 already stated (removed); 7 -> R-QUESTION-MODE root/asking.md; 8 -> R-WAIT-PROGRESS root/workflows.md; 9 -> R-WAIT-CODEX Codex startup note; 10 -> R-DELIVERY-STATE; 11 -> R-ACCEPT; 14 -> R-MERGEWAIT protections; 16 -> Codex startup note and Codex dev-server skill."
+      },
+      {
+        "label": "requirements audit table",
+        "support": "63b079ba R-BRANCH (gap fixed); 966a5aac R-LIBRARIAN-WEB (gap fixed); 6de48dfa R-DELEGATE; f5ddccdf/481a133a R-STATE, R-HANDOFF; vcs warning R-VCS; e42d1305/9da6c5ed R-OWNEDROUTES; 2ec5a46e R-REMINDER; 9da6c5ed R-STANDALONE-SKILLS; setup R-SETUP-SKILL."
+      },
+      {
+        "label": "targeted test output",
+        "support": "379 pass, 9 skip, 0 fail across 23 files; setup 161 pass; agent-cli-state 1 pass."
+      }
+    ]
   },
   "createdAt": "2026-12-03T19:51:43.296Z"
 }
