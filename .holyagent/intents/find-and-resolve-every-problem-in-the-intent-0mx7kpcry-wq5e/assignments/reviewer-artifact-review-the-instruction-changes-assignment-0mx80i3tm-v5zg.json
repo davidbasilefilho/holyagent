@@ -5,7 +5,7 @@
   "roleTask": "Reviewer.artifact",
   "slug": "review-the-instruction-changes",
   "objective": "Review the instruction changes (requirements and the claude-5.5, gpt-6, gpt-6.2, kimi-k3.1 families, coverage.ts, the Codex startup note, docs) for consistency across families and harnesses, correct translation of each requirement, nothing beneficial lost from the removed holyagent-workflow skill, and the accuracy of the Codex Cloud untested note.",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [
     "Branch feat/040-review-fixes in worktree C:/Users/david.basile/dev/holyagent-040 against origin/dev. Instruction and docs diff: C:/Users/david.basile/AppData/Local/Temp/claude/s/582250568950/scratchpad/pr040-instr.diff (roles were moved from roles/<role>-<specialist>/ to roles/<role>/<specialist>/, so many entries are renames). The removed holyagent-workflow skill can be read with the Read tool from the diff's deleted lines."
   ],
@@ -32,7 +32,9 @@
     "agentId": "a247929a61b755e68",
     "model": "sonnet",
     "effort": "high",
-    "startedAt": "2026-12-03T20:33:21.370Z"
+    "startedAt": "2026-12-03T20:33:21.370Z",
+    "finishedAt": "2026-12-03T20:37:47.238Z"
   },
+  "result": "result: Blocking criterion is a gap. Two blocking findings (Claude drops \"instructions\" from the English-default rule; the Codex startup note loses worker steering). Other translations, the removed holyagent-workflow content and coverage.ts check out. Codex Cloud note accurate that Cloud is untested but overclaims \"worked\" for local Codex (non-blocking).\nchanged: none (read-only review)\nchecks: no shell; judged from the diff file and files in C:/Users/david.basile/dev/holyagent-040. Did not check dist, tests, or CLI existence of assignment start and state branch.\nblockers: none for the review itself.\nquestions: none\nnotes:\nBLOCKING 1: claude-5.5/root/identity.md:7 \"Write artifacts (PRs, commits, docs) in English by default\" dropped \", instructions\"; gpt-6/gpt-6.2/kimi identity.md keep \"instruction text\"; R-LANG requires it; coverage phrase does not catch it. Fix: restore \"instruction text\".\nBLOCKING 2: removed GPT-6.2 skill had \"Steer through the host's supported control when it changes what the worker does. Stop work whose authorization was withdrawn. Preserve valid results and continue independent work while a decision is pending.\" CODEX_STARTUP_NOTE (packages/runtime/src/setup/codex/assets.ts:27-40) lacks native-steering and stop-withdrawn-work. Fix: add one clause.\nNON-BLOCKING: Codex Cloud note \"Earlier builds worked in local (native) Codex\" vs instruction-audit evidence (0.172.0 isolated profiles, loopback); note does not tell an agent whether to proceed (INSTALL.md right above \"take the Cloud route immediately\"); sentence repeated four times, colloquial. Claude delegating.md lacks a verify-your-own-direct-work clause (R-DELEGATE; other families have it). Claude identity branch fallback lists only exp/, not release/. Claude version-control.md config.json parenthetical awkward. Codex note drops same-conditions baseline comparison. Native skills add descriptions to root context (recorded in decisions.md).\nevidence:\nEvery requirement is translated with the same behavior in each applicable family and nothing beneficial from holyagent-workflow is lost: gap; claude-5.5/root/identity.md:7 drops instruction text (R-LANG); assets.ts:27-40 lacks the steering and stop clause. Other translations consistent.\nInstruction text is short and direct, with no ceremony: met with non-blocking notes above.\n",
   "createdAt": "2026-12-03T20:33:21.370Z"
 }
