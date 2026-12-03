@@ -4,12 +4,14 @@
   "objective": "Move the Claude plugin from the legacy commands/ format to skills/*/SKILL.md",
   "requirements": [
     "Move the Claude plugin from the legacy commands/ format to skills/*/SKILL.md.",
-    "Owner's words, binding (2026-12-03): 'and the skills should all be native claude code skills in the claude integration'.",
-    "Every skill in the current catalog (after #198: babysit, dev-server, hillclimb, instruction-writing, state-mode, user-busy, web-design, mobile-design, desktop-design, tui-design; holyagent-workflow is folded into the root instructions by intent-0mx7n8rs7-arnh) ships as a native skill skills/<name>/SKILL.md in the Claude plugin, loaded through Claude Code's Skill tool; the Claude dist drops guidance/ and the root names skills by name, not by path. setup stays a native skill with model invocation disabled. Pi and Codex keep their own formats from the same source.",
-    "Standalone single-skill plugins (intent-0mx7lys45-1gol) are recomputed from the current catalog: only skills that need no root, CLI or state.",
-    "Done on feat/040-review-fixes when it is updated with dev, since #198 changed the catalog. Part of intent-0mx7kpcry-wq5e; weigh efficiency (cost, cache, latency), precision and review, security, performance and adaptation without inefficient ceremony."
+    "Owner's words, binding (2026-12-03): 'and the skills should all be native claude code skills in the claude integration' and 'no, all instructions should be in instructions/<family>, not guidance and should be copied/distributed correctly'.",
+    "Single source: packages/runtime/src/instructions/<family>/ (root, roles, shared, specialist, skills, design-core). Remove the 'guidance' concept: no dist/guidance/ folder in any harness, and rename code and docs that use it (OWNED_GUIDANCE, docs/owned-guidance.md and the modules that build or read guidance).",
+    "Distribution per harness in its native form: Claude Code ships the claude-5.5 family's skills as native skills/<name>/SKILL.md loaded through the Skill tool, the root naming skills by name; Pi and T3 ship each family's skills in Pi's native skills location, one variant per family selected by model; Codex ships its family's skills in the native plugin skills/<name>/SKILL.md. setup stays a native Claude skill with model invocation disabled.",
+    "A build check fails when any file of instructions/<family>/ that a harness uses is missing from, misplaced in, or left over in that harness's output.",
+    "Every catalog skill after #198 is covered (babysit, dev-server, hillclimb, instruction-writing, state-mode, user-busy and the four design skills; holyagent-workflow is folded into the root by intent-0mx7n8rs7-arnh). Standalone single-skill plugins (intent-0mx7lys45-1gol) are recomputed from the current catalog.",
+    "Done on feat/040-review-fixes when it is updated with dev. Part of intent-0mx7kpcry-wq5e; weigh efficiency (cost, cache, latency), precision and review, security, performance and adaptation without inefficient ceremony."
   ],
-  "revision": 2,
+  "revision": 3,
   "state": "Open",
   "createdAt": "2026-12-03T12:47:08.800Z"
 }
