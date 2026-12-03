@@ -1,0 +1,12 @@
+{
+  "id": "intent-0mx7m0ebw-rkmq",
+  "slug": "close-issue-132-as-not-planned",
+  "objective": "Close issue #132 as not planned.",
+  "requirements": [
+    "Claude Code stays officially supported (intent-0mx6ypz2t-74ji), so close issue #132 'make T3 Code the primary and only supported way to use HolyAgent' as not planned, with a short reason.",
+    "Part of intent-0mx7kpcry-wq5e (0.4.0 review); weigh efficiency (cost, cache, latency), precision and review, security, performance and adaptation without inefficient ceremony."
+  ],
+  "revision": 1,
+  "state": "Open",
+  "createdAt": "2026-12-03T13:47:40.556Z"
+}
