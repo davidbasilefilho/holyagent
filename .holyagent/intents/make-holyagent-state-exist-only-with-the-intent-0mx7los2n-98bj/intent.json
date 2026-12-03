@@ -3,10 +3,14 @@
   "slug": "make-holyagent-state-exist-only-with-the",
   "objective": "Make holyagent/state exist only with the user's permission and have every session respect whether it exists.",
   "requirements": [
-    "Use holyagent/state when it exists locally or remotely; when it does not, never create or push it silently: ask the user, or keep state local. Today an unset state mode defaults to branch and creates and pushes it.",
+    "holyagent/state exists only with the user's permission; sessions use it when it exists and never create it silently (delivered on feat/040-review-fixes: unset mode stays local unless the branch exists locally or on origin).",
+    "Owner decision 2026-12-03, binding words: 'this should be set user-wide, but project-based. but the default is holyagent/state, obviously putting no branch name means it doesn't have that set, and should ask the user to use the default or something else. if set to something else that signals the use of a state branch being disapproved that doesn't conflict with an actual branch name, maybe a separate setting.'",
+    "Settings stateBranch and stateMode are read from, in order: the clone's git config (holyagent.stateBranch, holyagent.stateMode); the user's global git config in a subsection keyed by the normalized origin URL (holyagent \"<host>/<owner>/<repo>\"); discovery on origin of the single branch whose tree holds only .holyagent/, adopted and saved; otherwise unset. Never a file in any branch.",
+    "Unset is unset: the root asks the user once whether to use holyagent/state, another name, or no state branch, and saves the answer user-wide for the project. Not using a state branch is stateMode local or work, a separate setting, never a reserved branch name.",
+    "holyagent-cli state branch <name> and state mode <mode> save to the user-wide project entry by default, with --clone for this clone only; docs explain both.",
     "Part of intent-0mx7kpcry-wq5e (0.4.0 review); weigh efficiency (cost, cache, latency), precision and review, security, performance and adaptation without inefficient ceremony."
   ],
-  "revision": 1,
+  "revision": 2,
   "state": "Open",
   "createdAt": "2026-12-03T13:38:38.495Z"
 }
