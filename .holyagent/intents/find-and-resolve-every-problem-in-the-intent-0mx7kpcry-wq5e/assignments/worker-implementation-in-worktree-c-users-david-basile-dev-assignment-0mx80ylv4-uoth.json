@@ -1,0 +1,61 @@
+{
+  "id": "assignment-0mx80ylv4-uoth",
+  "intentId": "intent-0mx7kpcry-wq5e",
+  "intentRevision": 1,
+  "roleTask": "Worker.implementation",
+  "slug": "in-worktree-c-users-david-basile-dev",
+  "objective": "In worktree C:/Users/david.basile/dev/holyagent-040 (branch feat/040-review-fixes), fix the review findings listed in scope, so the 0.4.0 PR can open.",
+  "state": "Running",
+  "scope": [
+    "Instruction fixes, through instructions/requirements first and every applicable family (use the repository's requirements skill): (1) blocking: claude-5.5/root/identity.md English-default line lost 'instruction text' (R-LANG); restore it. (2) blocking: CODEX_STARTUP_NOTE in packages/runtime/src/setup/codex/assets.ts lost the removed skill's rule 'Steer through the host's supported control when it changes what the worker does. Stop work whose authorization was withdrawn. Preserve valid results and continue independent work while a decision is pending.'; add it in short form. (3) claude-5.5/root/delegating.md lacks the R-DELEGATE clause to check the root's own direct work, which the other families have. (4) claude-5.5/root/identity.md branch fallback lists only exp/...; also name the release/<version>/<type>/<change> fallback for repositories with tags, or point to the stack plan. (5) claude-5.5/root/version-control.md: reword the config.json parenthetical as 'except config.json'.",
+    "Codex Cloud note (README.md, INSTALL.md, docs/install/codex-cloud.md, packages/integrations/codex/README.md, docs/usage.md): keep the owner's reason and his claim that earlier builds worked in local Codex as written (his words), and add that an agent following the Cloud route proceeds and reports that the route is untested.",
+    "State settings hardening: (6) refuse a stateBranch taken from the project file (or any layer) that names an existing branch that is not a state branch (holds no state records), so state never lands on a work branch; test it. (7) cap the stateMode and stateBranch values the settings-change notice quotes (for example 80 characters) so a branch's file cannot inject long text; test it. (8) let 'state mode --clone' and 'state branch --clone' writes succeed when the project file on origin/HEAD is invalid, and skip reading the project layer when the clone and user layers already decide both settings; test the --clone recovery. (9) document in docs/decisions.md that plain global holyagent.stateMode/stateBranch keys are ignored, since the user layer is the per-project entry. (10) reword the vcs pr settings notice for a PR that is already open.",
+    "(11) packages/runtime/src/setup/codex/setup.ts priorMarketplaceProof: the retired holyagent-workflow entry also requires a shipped-digest match (retiredSkillDigests), like hillclimb-iteration; test it."
+  ],
+  "constraints": [
+    "The Claude root core sits about 10 characters under CONTEXT_BUDGET (9400) and the GPT cores at 9325-9327: make room by tightening other core text in the same files, never by raising the budget or loosening fixtures or the coverage phrases.",
+    "The machine is a loaded Windows host: run check, lint, fmt:check, build and the test files covering changed code (--timeout 120000); never the full suite; leave no background process.",
+    "Make no commit, checkout, push, or edits under .git/ or .holyagent/: the root owns version control; report changed paths. Rebuild dist with 'bunx --no-install mise run build'; follow AGENTS.md. Owner's binding words: 'eficiência (custo/cache e latência), precisão/revisão, segurança, performance e adaptação, sem cerimônia ineficiente'."
+  ],
+  "criteria": [
+    {
+      "text": "Findings 1 to 11 are fixed as stated, with the instruction fixes in requirements and every applicable family",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Findings 6, 7, 8 and 11 each have a test that fails without the fix",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "check, lint, fmt:check and build pass, and the test files covering changed code pass, including sessioncontext, requirements, plugin and the Pi session-context budget tests",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "Changes stay within the listed findings",
+      "blocking": true,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [
+    "per-finding change",
+    "targeted test output"
+  ],
+  "ownershipPaths": [
+    "packages",
+    "docs",
+    "INSTALL.md",
+    "README.md"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "agentId": "a15c542d0bdc79eda",
+    "model": "sonnet",
+    "effort": "high",
+    "startedAt": "2026-12-03T20:46:11.248Z"
+  },
+  "createdAt": "2026-12-03T20:46:11.248Z"
+}
