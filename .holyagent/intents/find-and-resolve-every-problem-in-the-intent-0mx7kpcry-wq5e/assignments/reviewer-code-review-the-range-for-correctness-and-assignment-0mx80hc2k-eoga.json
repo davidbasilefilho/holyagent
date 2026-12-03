@@ -30,6 +30,7 @@
   "dependencies": [],
   "independentFrom": [],
   "specialist": {
+    "agentId": "a48ca7fd0952efe68",
     "model": "sonnet",
     "effort": "high",
     "startedAt": "2026-12-03T20:32:45.405Z"
