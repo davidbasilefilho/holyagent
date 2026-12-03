@@ -1,13 +1,18 @@
 import { randomUUID } from "node:crypto"
 import {
+  chmod,
+  chown,
+  link as linkFile,
   lstat,
   mkdir,
   mkdtemp,
+  open,
   readdir,
   readFile,
   realpath,
   rename,
   rm,
+  rmdir,
   writeFile,
 } from "node:fs/promises"
 import { tmpdir } from "node:os"
@@ -15,7 +20,13 @@ import { basename, dirname, isAbsolute, join, posix, resolve, win32 } from "node
 
 import { Effect, Option, Schema } from "effect"
 
-import { type Env, homeDirectory } from "../../../../core/src/setup/environment.ts"
+import {
+  type Env,
+  firstNonEmpty,
+  homeDirectory,
+  nativeEnvValue,
+  nativeUserHome,
+} from "../../../../core/src/setup/environment.ts"
 import { reportSetupActivity, withSetupPhase } from "../../../../core/src/setup/progress.ts"
 import type { ManagedSetupConflict } from "../../../../core/src/setup/report.ts"
 import { Shell } from "../../../../core/src/setup/shell.ts"
@@ -26,12 +37,19 @@ import {
   CODEX_PLUGIN,
   codexMarketplaceFiles,
 } from "./assets.ts"
-import { CODEX_STARTUP_MARKETPLACE, codexStartupFiles, StartupStageError } from "./startup.ts"
+import {
+  auditableCodexQuestionConfig,
+  CODEX_STARTUP_MARKETPLACE,
+  codexStartupFiles,
+  legacyDirectCodexStartupConfig,
+  StartupStageError,
+} from "./startup.ts"
 
 const Receipt = Schema.fromJsonString(
   Schema.Struct({
     version: Schema.Literal(1),
     files: Schema.Record(Schema.String, Schema.String),
+    preserveDelegation: Schema.optional(Schema.Literal(true)),
   }),
 )
 const MarketplaceResult = Schema.Struct({ marketplaceName: Schema.Literal(CODEX_MARKETPLACE) })
@@ -49,23 +67,29 @@ const PluginList = Schema.Struct({
   ),
 })
 const receiptFile = join("holyagent", "setup-v1.json")
+const delegationLock = join("holyagent", ".delegation-migration.lock")
 const digest = (content: string) => Bun.CryptoHasher.hash("sha256", content, "hex")
+const retiredSkillDigests = {
+  "ci-watch": "3962c6e010a50dbe8f9744512a0de13178f8f685ff5ab4d1163e240723870473",
+  "hillclimb-iteration": "a73179371cd89d1e91f5c71606dea457d1cc2da9d9979551fbfc98e929b6c36d",
+} as const
 const fail = (detail: string) => new StartupStageError({ detail })
 const installCodex =
   "If Codex is already installed, put it on PATH. For a new installation, use the official stable release with `npm install -g @openai/codex@latest`, then rerun setup."
 const updateCodex =
   "Check the official release with `npm view @openai/codex@latest version --registry=https://registry.npmjs.org/`. Update through your existing installation channel only if the release is stable and newer than your installed copy."
-const startCodex = (home: string) => {
-  const prompt = "Start Codex with this CODEX_HOME set before launch."
+const startCodex = (home: string, alternate: boolean) => {
+  const prompt = "Restart Codex to use the settings in this profile."
   const note = " Setup does not start or change a session."
+  if (!alternate) return prompt + note
   // A copied command must still mean the same path after terminal sanitization.
   if (/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\u2018\u2019]/u.test(home))
-    return `${prompt} Set CODEX_HOME to the reported Codex home in your shell, then run codex.${note}`
+    return `${prompt} Set CODEX_HOME to the reported Codex home in your shell if needed, then run codex.${note}`
   const windows = process.platform === "win32"
   const command = windows
     ? `$env:CODEX_HOME = '${home.replaceAll("'", "''")}'; codex`
     : `CODEX_HOME='${home.replaceAll("'", "'\\''")}' codex`
-  return `${prompt}${note} ${windows ? "PowerShell" : "Shell"} command: ${command}`
+  return `${prompt}${note} To select this profile explicitly, ${windows ? "PowerShell" : "Shell"} command: ${command}`
 }
 const codexVersion = /^codex-cli (\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?)\s*$/m
 // An audited behavioral result for the experimental native delegation mode, not an installation
@@ -77,9 +101,12 @@ const nativeQueries = [
   { path: ["plugin", "list"], flags: ["json", "marketplace"] },
 ] as const
 
-/** The dedicated Codex home used when setup is not given an explicit profile. */
-export const defaultCodexHome = (env: Env): string =>
-  resolve(env["HOLYAGENT_HOME"] || join(homeDirectory(env), ".holyagent"), "codex")
+/** Codex's startup profile when no explicit setup target is selected. */
+export const defaultCodexHome = (env: Env, cwd: string): string =>
+  resolve(
+    cwd,
+    firstNonEmpty(nativeEnvValue(env, "CODEX_HOME")) ?? join(nativeUserHome(env), ".codex"),
+  )
 
 /** Inputs for explicit or reviewed public Codex setup. */
 export interface CodexSetupOptions {
@@ -90,6 +117,14 @@ export interface CodexSetupOptions {
   readonly expectedPlan?: string
   /** Internal TUI resolution for receipt-backed instruction edits. */
   readonly managedInstructions?: "review" | "replace"
+  /** Explicit review choice for proven legacy keys only. */
+  readonly repairDelegation?: true
+  /** Explicit public opt-in to the same narrowly scoped repair without a TUI. */
+  readonly force?: true
+  /** Explicit TUI decision to replace a preexisting root instruction file. */
+  readonly replaceRootInstructions?: true
+  /** Print a launch override only for a different explicitly selected profile. */
+  readonly alternateProfile?: boolean
 }
 
 const io = <A>(path: string, perform: () => Promise<A>) =>
@@ -267,20 +302,36 @@ const priorMarketplaceProof = Effect.fn("priorCodexMarketplaceProof")(function* 
   const snapshot = yield* read(oldHome, receiptFile)
   if (snapshot === undefined) return
   const receipt = yield* receiptFor(snapshot)
-  const installed = codexMarketplaceFiles().map(({ path, content }) => ({
+  const current = codexMarketplaceFiles().map(({ path, content }) => ({
     path: join(CODEX_STARTUP_MARKETPLACE, path),
     content,
   }))
+  const pluginRoot = join(CODEX_STARTUP_MARKETPLACE, "plugins", "holyagent")
+  const priorHillclimb = join(pluginRoot, "skills", "hillclimb-iteration", "SKILL.md")
+  const legacy = [
+    ...current.filter(({ path }) => !["babysit", "hillclimb"].includes(basename(dirname(path)))),
+    { path: priorHillclimb, content: "" },
+  ]
+  const recorded = Object.keys(receipt.files).filter((path) =>
+    path.replaceAll("\\", "/").startsWith(`${CODEX_STARTUP_MARKETPLACE}/`),
+  )
+  const installed = [current, legacy].find(
+    (layout) =>
+      recorded.length === layout.length &&
+      layout.every(({ path }) => Object.hasOwn(receipt.files, path)),
+  )
+  if (installed === undefined) return
   const catalog = installed[0]
   if (catalog === undefined || (yield* read(oldHome, catalog.path)) !== catalog.content) return
-  const pluginRoot = join(CODEX_STARTUP_MARKETPLACE, "plugins", "holyagent")
   yield* checkPluginTree(oldHome, pluginRoot, installed.slice(1), false)
   for (const { path } of installed) {
     const file = yield* read(oldHome, path)
     if (
       file === undefined ||
       !Object.hasOwn(receipt.files, path) ||
-      digest(file) !== receipt.files[path]
+      digest(file) !== receipt.files[path] ||
+      (path === priorHillclimb &&
+        receipt.files[path] !== retiredSkillDigests["hillclimb-iteration"])
     )
       return
   }
@@ -360,6 +411,37 @@ const relinkMarketplaceConfig = Effect.fn("relinkCodexMarketplaceConfig")(functi
   return next
 })
 
+const rootBlockReceipt = "AGENTS.md#holyagent-block"
+const rootBlockStart = "<!-- holyagent:managed-root:start -->"
+const rootBlockEnd = "<!-- holyagent:managed-root:end -->"
+
+// Keep user bytes outside the marked block. An edited or malformed block is left alone.
+const keepRootInstructions = (before: string, content: string, oldDigest: string | undefined) => {
+  const newline = before.includes("\r\n") ? "\r\n" : "\n"
+  const block = [
+    rootBlockStart,
+    content.trimEnd().replaceAll(/\r?\n/g, newline),
+    rootBlockEnd,
+  ].join(newline)
+  const start = before.indexOf(rootBlockStart)
+  const end = before.indexOf(rootBlockEnd)
+  if (start < 0 && end < 0)
+    return {
+      text: before + (before.endsWith(newline) ? newline : newline + newline) + block + newline,
+      blockDigest: digest(block),
+    }
+  const stop = end + rootBlockEnd.length
+  if (
+    start < 0 ||
+    end <= start ||
+    before.lastIndexOf(rootBlockStart) !== start ||
+    before.lastIndexOf(rootBlockEnd) !== end ||
+    (oldDigest !== digest(before.slice(start, stop)) && before.slice(start, stop) !== block)
+  )
+    return { text: before }
+  return { text: before.slice(0, start) + block + before.slice(stop), blockDigest: digest(block) }
+}
+
 const developerLine = /^developer_instructions = "(?:[^"\\\r\n]|\\.)*"$/m
 
 const ownedInstruction = (asset: CodexAsset, before: string): boolean => {
@@ -385,35 +467,460 @@ const ownedInstruction = (asset: CodexAsset, before: string): boolean => {
   )
 }
 
-const checkPolicy = Effect.fn("checkCodexSetupPolicy")(function* (
+const rootOnlyDifferences = (
+  current: Readonly<Record<string, unknown>>,
+  wanted: Readonly<Record<string, unknown>>,
+) => {
+  const agents = record(current.agents)
+  const wantedAgents = record(wanted.agents)
+  const features = record(current.features)
+  const foundV2 = record(features.multi_agent_v2)
+  const wantedV2 = record(record(wanted.features).multi_agent_v2)
+  return [
+    ...(agents.enabled !== wantedAgents.enabled ? ["agents.enabled"] : []),
+    ...(agents.max_depth !== wantedAgents.max_depth ? ["agents.max_depth"] : []),
+    ...(features.multi_agent === false ? ["features.multi_agent"] : []),
+    ...(features.collab === false ? ["features.collab"] : []),
+    ...(foundV2.enabled !== wantedV2.enabled ? ["features.multi_agent_v2.enabled"] : []),
+    ...(foundV2.disable_native_tools !== wantedV2.disable_native_tools
+      ? ["features.multi_agent_v2.disable_native_tools"]
+      : []),
+    ...(!same(current.model_catalog_json, wanted.model_catalog_json) ? ["model_catalog_json"] : []),
+    ...(wantedAgents.enabled === true &&
+    !same(
+      record(features.code_mode).direct_only_tool_namespaces,
+      record(record(wanted.features).code_mode).direct_only_tool_namespaces,
+    )
+      ? ["features.code_mode.direct_only_tool_namespaces"]
+      : []),
+  ]
+}
+
+const checkRootOnlyPolicy = Effect.fn("checkCodexSetupPolicy")(function* (
   current: Readonly<Record<string, unknown>>,
   wanted: Readonly<Record<string, unknown>>,
 ) {
-  const currentAgents = record(current.agents)
-  const wantedAgents = record(wanted.agents)
-  const currentFeatures = record(current.features)
-  const wantedFeatures = record(wanted.features)
-  const foundV2 = record(currentFeatures.multi_agent_v2)
-  const wantedV2 = record(wantedFeatures.multi_agent_v2)
-  const v2Matches =
-    wantedFeatures.multi_agent_v2 === false
-      ? currentFeatures.multi_agent_v2 === false
-      : foundV2.enabled === wantedV2.enabled &&
-        foundV2.disable_native_tools === wantedV2.disable_native_tools
-  if (
-    currentAgents.enabled !== wantedAgents.enabled ||
-    currentAgents.max_depth !== wantedAgents.max_depth ||
-    !v2Matches ||
-    !same(current.model_catalog_json, wanted.model_catalog_json) ||
-    (wantedAgents.enabled === true &&
-      !same(
-        record(currentFeatures.code_mode).direct_only_tool_namespaces,
-        record(wantedFeatures.code_mode).direct_only_tool_namespaces,
-      ))
-  )
+  if (rootOnlyDifferences(current, wanted).length > 0)
     return yield* fail(
-      "Existing Codex delegation settings do not match this mode. Use a separate --codex-home, or keep its original --root-only-catalog. Nothing was written.",
+      "Existing Codex delegation settings do not match the requested root-only mode. Nothing was written. Review Codex setup in a terminal to keep the existing policy, or provide its original catalog.",
     )
+})
+
+// In rust-v0.172.0 model metadata can select V2 even with its feature flag false. Conversely,
+// explicitly enabling V2 can override agents.enabled=false. Neither is safe to infer from a single
+// flag. Only remove the two exact historical lines from positive, receipt-backed ownership.
+const explicitDelegationRestriction = (settings: Readonly<Record<string, unknown>>) => {
+  const agents = record(settings.agents)
+  const features = record(settings.features)
+  return (
+    agents.enabled === false ||
+    features.multi_agent === false ||
+    features.collab === false ||
+    record(features.multi_agent_v2).disable_native_tools === true
+  )
+}
+
+const managedDelegationEdit = Effect.fn("planLegacyCodexDelegationMigration")(function* (
+  before: string,
+  settings: Readonly<Record<string, unknown>>,
+) {
+  const features = record(settings.features)
+  // A separate choice can have different semantics from the generated hard opt-out. Do not
+  // remove the latter if that would make an independently stated preference less effective.
+  if (
+    features.multi_agent === false ||
+    features.collab === false ||
+    typeof settings.model_catalog_json === "string" ||
+    typeof settings.profile === "string"
+  )
+    return
+  for (const newline of ["\n", "\r\n"]) {
+    const prefix = legacyDirectCodexStartupConfig.replaceAll("\n", newline)
+    if (!before.startsWith(prefix)) continue
+    const patchedPrefix = prefix
+      .replace(`enabled = false${newline}`, "")
+      .replace(`multi_agent_v2 = false${newline}`, "")
+    const next = patchedPrefix + before.slice(prefix.length)
+    const { enabled: _enabled, ...keptAgents } = record(settings.agents)
+    const { multi_agent_v2: _v2, ...keptFeatures } = features
+    if (same(yield* parseToml(next), { ...settings, agents: keptAgents, features: keptFeatures }))
+      return next
+  }
+})
+
+const replaceWindowsConfig = Effect.fn("replaceWindowsCodexConfig")(function* (
+  path: string,
+  staged: string,
+  backup: string,
+  content: string,
+  stillExpected: Effect.Effect<boolean, StartupStageError>,
+  created: () => void,
+) {
+  if (process.arch !== "x64" && process.arch !== "arm64") return false
+  const ffi = yield* Effect.tryPromise(() => import("bun:ffi")).pipe(Effect.option)
+  if (Option.isNone(ffi)) return false
+  const { dlopen, FFIType, ptr } = ffi.value
+  const utf16 = (entry: string) => Buffer.from(win32.toNamespacedPath(entry) + "\0", "utf16le")
+  const originalPath = utf16(path)
+  const stagePath = utf16(staged)
+  const backupPath = utf16(backup)
+  const guarded = Effect.gen(function* () {
+    const { symbols: kernel } = yield* Effect.acquireRelease(
+      Effect.try(() =>
+        dlopen("kernel32.dll", {
+          CreateFileW: {
+            args: [
+              FFIType.ptr,
+              FFIType.u32,
+              FFIType.u32,
+              FFIType.ptr,
+              FFIType.u32,
+              FFIType.u32,
+              FFIType.ptr,
+            ],
+            returns: FFIType.u64,
+          },
+          WriteFile: {
+            args: [FFIType.u64, FFIType.ptr, FFIType.u32, FFIType.ptr, FFIType.ptr],
+            returns: FFIType.i32,
+          },
+          ReadFile: {
+            args: [FFIType.u64, FFIType.ptr, FFIType.u32, FFIType.ptr, FFIType.ptr],
+            returns: FFIType.i32,
+          },
+          FlushFileBuffers: { args: [FFIType.u64], returns: FFIType.i32 },
+          CloseHandle: { args: [FFIType.u64], returns: FFIType.i32 },
+          GetFileAttributesW: { args: [FFIType.ptr], returns: FFIType.u32 },
+          GetFileInformationByHandle: { args: [FFIType.u64, FFIType.ptr], returns: FFIType.i32 },
+          ReplaceFileW: {
+            args: [FFIType.ptr, FFIType.ptr, FFIType.ptr, FFIType.u32, FFIType.ptr, FFIType.ptr],
+            returns: FFIType.i32,
+          },
+        }),
+      ),
+      (library) => Effect.sync(() => library.close()),
+    )
+    const { symbols: security } = yield* Effect.acquireRelease(
+      Effect.try(() =>
+        dlopen("advapi32.dll", {
+          GetKernelObjectSecurity: {
+            args: [FFIType.u64, FFIType.u32, FFIType.ptr, FFIType.u32, FFIType.ptr],
+            returns: FFIType.i32,
+          },
+        }),
+      ),
+      (library) => Effect.sync(() => library.close()),
+    )
+    const information = 0x15 // OWNER_SECURITY_INFORMATION | DACL_SECURITY_INFORMATION | LABEL_SECURITY_INFORMATION
+    const access = (
+      query: (
+        buffer: ReturnType<typeof ptr> | null,
+        size: number,
+        needed: ReturnType<typeof ptr>,
+      ) => number,
+    ) => {
+      const length = new Uint32Array(1)
+      query(null, 0, ptr(length))
+      const size = length[0] ?? 0
+      if (size < 20 || size > 128 * 1024) return
+      const descriptor = Buffer.alloc(size)
+      if (query(ptr(descriptor), size, ptr(length)) === 0) return
+      const control = descriptor.readUInt16LE(2)
+      // Self-relative, with an owner and a non-null DACL. Leave specially labeled files alone.
+      const ownerAt = descriptor.readUInt32LE(4)
+      const daclAt = descriptor.readUInt32LE(16)
+      if (
+        (control & 0x8004) !== 0x8004 ||
+        descriptor.readUInt32LE(12) !== 0 ||
+        ownerAt < 20 ||
+        ownerAt + 8 > size ||
+        daclAt < 20 ||
+        daclAt + 8 > size
+      )
+        return
+      const ownerEnd = ownerAt + 8 + 4 * (descriptor[ownerAt + 1] ?? 0)
+      const daclEnd = daclAt + descriptor.readUInt16LE(daclAt + 2)
+      if (ownerEnd > size || daclEnd < daclAt + 8 || daclEnd > size) return
+      return {
+        descriptor,
+        control,
+        owner: descriptor.subarray(ownerAt, ownerEnd),
+        dacl: descriptor.subarray(daclAt, daclEnd),
+      }
+    }
+    const handleAccess = (handle: bigint) =>
+      access((bytes, size, needed) =>
+        security.GetKernelObjectSecurity(handle, information, bytes, size, needed),
+      )
+    const validHandle = (handle: bigint) => handle !== 0n && handle !== 0xffff_ffff_ffff_ffffn
+    // Only NORMAL/ARCHIVE plain source files are eligible. Copying an EFS file's DACL
+    // is insufficient, and offline/reparse/special sources are not safe to stage.
+    const plain = (attributes: number) => (attributes & ~0xa0) === 0
+    const info = (handle: bigint) => {
+      const data = Buffer.alloc(52) // BY_HANDLE_FILE_INFORMATION
+      if (
+        kernel.GetFileInformationByHandle(handle, ptr(data)) === 0 ||
+        !plain(data.readUInt32LE(0)) ||
+        data.readUInt32LE(40) !== 1
+      )
+        return
+      return Buffer.concat([data.subarray(28, 32), data.subarray(44, 52)])
+    }
+    // FILE_FLAG_OPEN_REPARSE_POINT; read share only, so neither writes nor deletes can race staging.
+    const readonlyGuard = (filename: Buffer) =>
+      kernel.CreateFileW(ptr(filename), 0x80020000, 1, null, 3, 0x00200000, null)
+    if (!plain(kernel.GetFileAttributesW(ptr(originalPath)))) return false
+    let sourceOpen = true
+    const sourceHandle = yield* Effect.acquireRelease(
+      Effect.try(() => readonlyGuard(originalPath)),
+      (handle) =>
+        Effect.sync(() => {
+          if (sourceOpen && validHandle(handle)) kernel.CloseHandle(handle)
+        }),
+    )
+    if (!validHandle(sourceHandle)) return false
+    const originalId = yield* Effect.try(() => info(sourceHandle))
+    const original = yield* Effect.try(() => handleAccess(sourceHandle))
+    if (originalId === undefined || original === undefined || !(yield* stillExpected)) return false
+    // Windows can clear an ACE's inherited provenance bit when protecting a copied DACL. The
+    // bit is not a permission; compare all other header and ordered ACE bytes exactly.
+    const normalizedAcl = (acl: Buffer) => {
+      const copy = Buffer.from(acl)
+      let start = 8
+      const count = copy.readUInt16LE(4)
+      for (let index = 0; index < count; index++) {
+        if (start + 4 > copy.length) return
+        const size = copy.readUInt16LE(start + 2)
+        if (size < 4 || start + size > copy.length) return
+        copy[start + 1] = (copy[start + 1] ?? 0) & ~0x10
+        start += size
+      }
+      return copy
+    }
+    const originalAcl = normalizedAcl(original.dacl)
+    if (originalAcl === undefined) return false
+    const matchesOriginal = (other: ReturnType<typeof access>) =>
+      other !== undefined &&
+      other.owner.equals(original.owner) &&
+      normalizedAcl(other.dacl)?.equals(originalAcl) === true
+    const stagedId = yield* Effect.acquireUseRelease(
+      Effect.try(() => {
+        // Apply the original access policy at creation. No plaintext is ever staged in a file
+        // with the parent directory's inherited permissions.
+        original.descriptor.writeUInt16LE(original.control | 0x1000, 2)
+        const attributes = Buffer.alloc(24)
+        attributes.writeUInt32LE(24)
+        attributes.writeBigUInt64LE(BigInt(ptr(original.descriptor)), 8)
+        const handle = kernel.CreateFileW(
+          ptr(stagePath),
+          0x40020000,
+          0,
+          ptr(attributes),
+          1,
+          0x80,
+          null,
+        )
+        if (!validHandle(handle)) return
+        created()
+        return handle
+      }),
+      (handle) =>
+        handle === undefined
+          ? Effect.succeed(undefined)
+          : Effect.try(() => {
+              const stage = handleAccess(handle)
+              const identity = info(handle)
+              if (
+                stage === undefined ||
+                identity === undefined ||
+                (stage.control & 0x1000) === 0 ||
+                !matchesOriginal(stage)
+              )
+                return
+              const data = Buffer.from(content, "utf8")
+              const bytes = new Uint32Array(1)
+              if (
+                kernel.WriteFile(handle, ptr(data), data.length, ptr(bytes), null) !== 0 &&
+                bytes[0] === data.length &&
+                kernel.FlushFileBuffers(handle) !== 0
+              )
+                return identity
+            }),
+      (handle) =>
+        handle === undefined
+          ? Effect.void
+          : Effect.sync(() => {
+              kernel.CloseHandle(handle)
+            }),
+    )
+    if (stagedId === undefined || !(yield* stillExpected)) return false
+    let stageOpen = true
+    const stageGuard = yield* Effect.acquireRelease(
+      Effect.try(() => readonlyGuard(stagePath)),
+      (handle) =>
+        Effect.sync(() => {
+          if (stageOpen && validHandle(handle)) kernel.CloseHandle(handle)
+        }),
+    )
+    if (!validHandle(stageGuard)) return false
+    return yield* Effect.try(() => {
+      if (
+        info(sourceHandle)?.equals(originalId) !== true ||
+        info(stageGuard)?.equals(stagedId) !== true ||
+        !matchesOriginal(handleAccess(sourceHandle)) ||
+        !matchesOriginal(handleAccess(stageGuard))
+      )
+        return false
+      const planned = Buffer.from(content, "utf8")
+      const actual = Buffer.alloc(planned.length + 1)
+      const bytes = new Uint32Array(1)
+      if (
+        kernel.ReadFile(stageGuard, ptr(actual), actual.length, ptr(bytes), null) === 0 ||
+        bytes[0] !== planned.length ||
+        !actual.subarray(0, planned.length).equals(planned)
+      )
+        return false
+      // ReplaceFileW requires DELETE access. Release our own pins only after checking both
+      // identities/attributes and transition synchronously to replacement with no await.
+      stageOpen = kernel.CloseHandle(stageGuard) === 0
+      sourceOpen = kernel.CloseHandle(sourceHandle) === 0
+      if (
+        stageOpen ||
+        sourceOpen ||
+        !plain(kernel.GetFileAttributesW(ptr(originalPath))) ||
+        !plain(kernel.GetFileAttributesW(ptr(stagePath)))
+      )
+        return false
+      return (
+        kernel.ReplaceFileW(ptr(originalPath), ptr(stagePath), ptr(backupPath), 0, null, null) !== 0
+      )
+    })
+  }).pipe(Effect.scoped)
+  return yield* guarded.pipe(Effect.orElseSucceed(() => false))
+})
+
+const replaceProfileText = Effect.fn("replaceExistingCodexProfileText")(function* (
+  home: string,
+  before: string,
+  content: string,
+  name: "config.toml" | "AGENTS.md" = "config.toml",
+  retainedBackup?: string,
+) {
+  const lockPath = yield* inside(home, delegationLock)
+  const path = yield* inside(home, name)
+  yield* io(lockPath, () => mkdir(dirname(lockPath), { recursive: true, mode: 0o700 }))
+  yield* Effect.acquireUseRelease(
+    io(lockPath, () => open(lockPath, "wx", 0o600)).pipe(
+      Effect.mapError(() =>
+        fail(
+          "Could not lock this Codex profile's delegation migration; kept config.toml unchanged.",
+        ),
+      ),
+    ),
+    () =>
+      Effect.gen(function* () {
+        const original = yield* statOptional(path)
+        const windows = process.platform === "win32"
+        if (
+          original === undefined ||
+          !original.isFile() ||
+          original.isSymbolicLink() ||
+          original.nlink !== 1 ||
+          (!windows &&
+            (process.getuid?.() !== original.uid ||
+              (name === "config.toml" && (original.mode & 0o077) !== 0)))
+        )
+          return yield* fail(
+            "Could not verify private permissions for this Codex config; kept it unchanged.",
+          )
+        const next = `${path}.${randomUUID()}.tmp`
+        let created = false
+        const sameFile = () =>
+          Effect.gen(function* () {
+            if ((yield* read(home, name)) !== before) return false
+            const now = yield* statOptional(yield* inside(home, name))
+            return (
+              now?.isFile() === true &&
+              now.nlink === 1 &&
+              now.dev === original.dev &&
+              now.ino === original.ino &&
+              now.mode === original.mode &&
+              now.uid === original.uid &&
+              now.gid === original.gid &&
+              now.mtimeMs === original.mtimeMs
+            )
+          })
+        if (!(yield* sameFile()))
+          return yield* fail("Codex config changed; kept the newer settings.")
+        yield* Effect.gen(function* () {
+          if (!windows) {
+            yield* Effect.acquireUseRelease(
+              io(next, () => open(next, "wx", 0o600)),
+              (file) =>
+                Effect.gen(function* () {
+                  created = true
+                  yield* io(next, () => file.writeFile(content))
+                }),
+              (file) => io(next, () => file.close()).pipe(Effect.ignore),
+            )
+            const staged = yield* io(next, () => lstat(next))
+            if (staged.gid !== original.gid)
+              yield* io(next, () => chown(next, original.uid, original.gid))
+            yield* io(next, () => chmod(next, original.mode & 0o777))
+          }
+          if (!(yield* sameFile()))
+            return yield* fail("Codex config changed; kept the newer settings.")
+          if (!windows) {
+            if (retainedBackup !== undefined)
+              yield* io(retainedBackup, () =>
+                writeFile(retainedBackup, before, { flag: "wx", mode: 0o600 }),
+              )
+            if (!(yield* sameFile()))
+              return yield* fail(`Codex ${name} changed; kept the newer version.`)
+            yield* io(path, () => rename(next, path))
+            return
+          }
+          // ReplaceFileW retains the original backup's access controls, including for user instructions.
+          const backup = retainedBackup ?? `${path}.${randomUUID()}.holyagent-backup`
+          if (
+            yield* replaceWindowsConfig(path, next, backup, content, sameFile(), () => {
+              created = true
+            })
+          ) {
+            if (retainedBackup === undefined) yield* io(backup, () => rm(backup, { force: true }))
+            return
+          }
+          const retained = yield* statOptional(backup)
+          if (retained?.isFile() === true && !retained.isSymbolicLink()) {
+            if (
+              (yield* statOptional(path)) === undefined &&
+              (yield* io(backup, () => readFile(backup, "utf8"))) === before
+            )
+              yield* io(path, () => linkFile(backup, path)).pipe(Effect.ignore)
+            if ((yield* read(home, name)) === before)
+              yield* io(backup, () => rm(backup, { force: true }))
+            else
+              return yield* fail(
+                `Windows could not preserve config.toml automatically. The previous file is retained at ${backup}.`,
+              )
+          }
+          return yield* fail(
+            "Windows did not confirm replacement with the existing config access controls; review config.toml before retrying.",
+          )
+        }).pipe(
+          Effect.ensuring(
+            Effect.suspend(() =>
+              created ? io(next, () => rm(next, { force: true })).pipe(Effect.ignore) : Effect.void,
+            ),
+          ),
+        )
+      }).pipe(Effect.uninterruptible),
+    (lock) =>
+      Effect.gen(function* () {
+        yield* io(lockPath, () => lock.close()).pipe(Effect.ignore)
+        yield* io(lockPath, () => rm(lockPath, { force: true })).pipe(Effect.ignore)
+      }),
+  )
 })
 
 const store = Effect.fn("writeOwnedCodexSetupFile")(function* (
@@ -472,12 +979,13 @@ const checkNativeCodex = Effect.fn("validateNativeCodexCapabilities")(function* 
   )
 })
 
-/** Provision a dedicated Codex home using the native marketplace and plugin commands. */
+/** Provision the selected Codex home using the native marketplace and plugin commands. */
 export const setupCodex = Effect.fn("setupCodex")(function* (env: Env, options: CodexSetupOptions) {
   if (!isAbsolute(options.home)) return yield* fail("--codex-home must be an absolute path")
   const home = yield* canonicalProfile(options.home)
   if (home === dirname(home))
     return yield* fail("Choose a dedicated Codex profile, not a filesystem root")
+  const freshProfile = (yield* statOptional(home)) === undefined
   const version = options.version ?? CODEX_ASSET_VERSION
   if (!/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/.test(version))
     return yield* fail("Invalid HolyAgent plugin version")
@@ -520,7 +1028,30 @@ export const setupCodex = Effect.fn("setupCodex")(function* (env: Env, options: 
     return yield* fail(
       "This profile disables Codex plugins ([features] plugins = false). No files changed.",
     )
-  if (beforeConfig !== undefined) yield* checkPolicy(settings, yield* parseToml(config))
+  const rootOnlyPolicy = options.catalog === undefined ? undefined : yield* parseToml(config)
+  if (beforeConfig !== undefined && rootOnlyPolicy !== undefined) {
+    const policy = yield* Effect.result(checkRootOnlyPolicy(settings, rootOnlyPolicy))
+    if (policy._tag === "Failure") {
+      if (!options.dryRun || options.managedInstructions !== "review") return yield* policy.failure
+      return {
+        ok: true,
+        fingerprint: digest(
+          JSON.stringify([home, beforeConfig, options.catalog, "unresolved-policy"]),
+        ),
+        lines: [
+          `~ Codex home: ${home}`,
+          "~ Choose to keep this profile’s delegation instead of applying the requested root-only policy.",
+        ],
+        managedConflicts: [
+          {
+            file: join(home, "config.toml"),
+            detail: `The requested root-only policy differs at: ${rootOnlyDifferences(settings, rootOnlyPolicy).join(", ")}. No settings can be replaced here.`,
+            delegation: "preserve-required" as const,
+          },
+        ],
+      }
+    }
+  }
   const market = join(home, CODEX_STARTUP_MARKETPLACE)
   const registration = record(settings.marketplaces)[CODEX_MARKETPLACE]
   const registered = record(registration)
@@ -541,17 +1072,91 @@ export const setupCodex = Effect.fn("setupCodex")(function* (env: Env, options: 
     beforeReceipt === undefined
       ? { files: {} as Readonly<Record<string, string>> }
       : yield* receiptFor(beforeReceipt)
+  const legacyEdit =
+    beforeConfig === undefined || rootOnlyPolicy !== undefined
+      ? undefined
+      : yield* managedDelegationEdit(beforeConfig, settings)
+  let repairable: { readonly before: string; readonly after: string } | undefined
+  if (
+    beforeConfig !== undefined &&
+    legacyEdit !== undefined &&
+    beforeReceipt !== undefined &&
+    !("preserveDelegation" in receipt) &&
+    link.kind === "keep" &&
+    plugin.enabled === true
+  ) {
+    const existingGuidance = yield* read(home, "AGENTS.md")
+    if (
+      existingGuidance !== undefined &&
+      Object.hasOwn(receipt.files, "AGENTS.md") &&
+      digest(existingGuidance) === receipt.files["AGENTS.md"] &&
+      (yield* priorMarketplaceProof(market)) === digest(beforeReceipt)
+    )
+      repairable = { before: beforeConfig, after: legacyEdit }
+  }
+  if (
+    options.repairDelegation === true &&
+    (repairable === undefined ||
+      (!options.dryRun && options.expectedPlan === undefined && options.force !== true))
+  )
+    return yield* fail("Review the current receipt-backed Codex delegation repair before applying.")
+  const migration =
+    options.repairDelegation === true || options.force === true ? repairable : undefined
+  const features = record(settings.features)
+  const restrictions = [
+    ...(record(settings.agents).enabled === false ? ["agents.enabled = false"] : []),
+    ...(features.multi_agent === false ? ["features.multi_agent = false"] : []),
+    ...(features.collab === false ? ["features.collab = false"] : []),
+    ...(features.multi_agent_v2 === false ? ["features.multi_agent_v2 = false"] : []),
+    ...(record(features.multi_agent_v2).disable_native_tools === true
+      ? ["features.multi_agent_v2.disable_native_tools = true"]
+      : []),
+  ]
   const assets = yield* Effect.forEach(
     desired.filter(({ path }) => path !== "config.toml"),
     (asset) =>
       Effect.gen(function* () {
         const before = yield* read(home, asset.path)
         const previousDigest = receipt.files[asset.path]
+        if (asset.path === "AGENTS.md" && before !== undefined && before.includes(rootBlockStart)) {
+          const kept = keepRootInstructions(before, asset.content, receipt.files[rootBlockReceipt])
+          if (kept.blockDigest !== undefined)
+            return {
+              ...asset,
+              content: kept.text,
+              before,
+              conflict: false,
+              rootConflict: false,
+              rootBlockDigest: kept.blockDigest,
+              rootAction: "append" as const,
+            }
+        }
         const edited =
           before !== undefined &&
           before !== asset.content &&
           digest(before) !== previousDigest &&
           before !== legacy.find(({ path }) => path === asset.path)?.content
+        if (asset.path === "AGENTS.md" && before !== undefined && edited) {
+          if (options.managedInstructions === undefined && options.force !== true)
+            return yield* fail(
+              "Existing Codex AGENTS.md needs review. Kept it unchanged. Open interactive setup or explicitly use --force.",
+            )
+          if (!options.dryRun && options.expectedPlan === undefined && options.force !== true)
+            return yield* fail("Review the existing Codex AGENTS.md before applying.")
+          const replace = options.force === true || options.replaceRootInstructions === true
+          const kept = replace
+            ? undefined
+            : keepRootInstructions(before, asset.content, receipt.files[rootBlockReceipt])
+          return {
+            ...asset,
+            content: kept?.text ?? asset.content,
+            before,
+            conflict: replace,
+            rootConflict: true,
+            rootBlockDigest: kept?.blockDigest,
+            rootAction: replace ? "replace" : kept?.blockDigest === undefined ? "leave" : "append",
+          }
+        }
         const conflict =
           edited &&
           previousDigest !== undefined &&
@@ -567,20 +1172,46 @@ export const setupCodex = Effect.fn("setupCodex")(function* (env: Env, options: 
           )
         )
           return yield* fail(`Kept modified or unowned Codex setup file: ${join(home, asset.path)}`)
-        return { ...asset, before, conflict }
+        return {
+          ...asset,
+          before,
+          conflict,
+          rootConflict: false,
+          rootBlockDigest: undefined,
+          rootAction: undefined,
+        }
       }),
   )
   const sourceRoot = join(CODEX_STARTUP_MARKETPLACE, "plugins", "holyagent")
   const pluginAssets = assets.filter(({ path }) => path.startsWith(sourceRoot))
-  yield* checkPluginTree(home, sourceRoot, pluginAssets, false)
-  const nextReceipt = `${JSON.stringify(
-    {
-      version: 1,
-      files: Object.fromEntries(assets.map(({ path, content }) => [path, digest(content)])),
-    },
-    null,
-    2,
-  )}\n`
+  const retired: CodexAsset[] = []
+  for (const [name, shippedDigest] of Object.entries(retiredSkillDigests)) {
+    const path = join(sourceRoot, "skills", name, "SKILL.md")
+    const content = yield* read(home, path)
+    if (content === undefined) continue
+    if (digest(content) !== shippedDigest || receipt.files[path] !== shippedDigest)
+      return yield* fail(`Kept edited or unowned legacy skill ${name}. Review it before migrating.`)
+    retired.push({ path, content })
+  }
+  const beforePlugin = [...pluginAssets, ...retired]
+  yield* checkPluginTree(home, sourceRoot, beforePlugin, false)
+  const receiptText = (preserveDelegation: boolean) =>
+    `${JSON.stringify(
+      {
+        version: 1,
+        files: Object.fromEntries(
+          assets.flatMap(({ path, content, rootBlockDigest }) => [
+            [path, digest(content)],
+            ...(rootBlockDigest === undefined ? [] : [[rootBlockReceipt, rootBlockDigest]]),
+          ]),
+        ),
+        ...(preserveDelegation ? { preserveDelegation: true } : {}),
+      },
+      null,
+      2,
+    )}\n`
+  // A new receipt must not make an originally unowned config eligible on the next run.
+  const nextReceipt = receiptText(repairable === undefined)
   const cache = join("plugins", "cache", CODEX_MARKETPLACE, "holyagent", version)
   const expectedCache = pluginAssets.map(({ path, content }) => ({
     path: join(cache, path.slice(sourceRoot.length + 1)),
@@ -592,12 +1223,19 @@ export const setupCodex = Effect.fn("setupCodex")(function* (env: Env, options: 
   const fingerprint = digest(
     JSON.stringify([
       home,
+      freshProfile,
       version,
       beforeConfig,
       beforeOverride,
       beforeReceipt,
       link,
       install,
+      options.catalog,
+      options.repairDelegation,
+      options.force,
+      options.replaceRootInstructions,
+      migration?.after,
+      retired,
       assets.map(({ path, before, content }) => [path, before, content]),
     ]),
   )
@@ -605,16 +1243,54 @@ export const setupCodex = Effect.fn("setupCodex")(function* (env: Env, options: 
     return yield* fail("The Codex profile changed after review. Open setup and review it again.")
   const lines = [
     `~ Codex home: ${home}`,
-    `~ Startup: ${options.catalog === undefined ? "direct-only (native subagents disabled for this profile)" : "adaptive, native V1 root-only (depth one)"}`,
+    ...(options.dryRun && retired.length > 0
+      ? ["+ Codex skills: would move unchanged, receipt-backed legacy skills to recovery backups"]
+      : []),
+    `~ Startup: ${rootOnlyPolicy === undefined ? "native Codex delegation settings preserved (availability not verified)" : "configured for native V1 root-only (depth one); no live session checked"}`,
     ...(options.dryRun && Option.isNone(native)
       ? [`~ Codex CLI: not on PATH. ${installCodex}`]
       : []),
     ...(beforeConfig === undefined
-      ? ["+ Codex config: create a dedicated startup profile"]
+      ? [
+          "+ Codex config: initialize the selected profile",
+          ...(options.dryRun && freshProfile && rootOnlyPolicy === undefined
+            ? [
+                "~ Codex config: the optional question input is enabled only for a fresh config on verified Codex 0.172.0.",
+              ]
+            : []),
+        ]
       : ["= Codex config: keeping existing settings"]),
+    ...(migration !== undefined && options.dryRun
+      ? [
+          "+ Codex delegation: would remove only legacy agents.enabled and features.multi_agent_v2 after verifying Codex 0.172.0",
+        ]
+      : rootOnlyPolicy === undefined &&
+          migration === undefined &&
+          explicitDelegationRestriction(settings)
+        ? [
+            "~ Codex delegation: kept existing restrictions in this profile. The plugin does not enable native delegation. Review the profile's settings if this is unexpected.",
+          ]
+        : rootOnlyPolicy === undefined &&
+            migration === undefined &&
+            record(settings.features).multi_agent_v2 === false
+          ? [
+              "~ Codex delegation: kept this profile's multi_agent_v2 setting. In Codex 0.172.0, that flag alone does not disable all native delegation.",
+            ]
+          : []),
     ...assets
       .filter(({ before, content }) => before !== content)
-      .map(({ path }) => `+ Codex asset: ${path}`),
+      .map(({ path, rootAction }) =>
+        rootAction === "replace"
+          ? "+ Codex AGENTS.md: replace the existing file and save a recovery backup"
+          : rootAction === "append"
+            ? "+ Codex AGENTS.md: keep user instructions and write one managed block"
+            : `+ Codex asset: ${path}`,
+      ),
+    ...(assets.some(({ rootAction }) => rootAction === "leave")
+      ? [
+          "~ Codex AGENTS.md: kept existing instructions unchanged; the old managed block could not be updated safely.",
+        ]
+      : []),
     ...(link.kind === "add" ? ["+ Codex plugin: register the local marketplace"] : []),
     ...(link.kind === "relink"
       ? ["+ Codex plugin: relink the verified HolyAgent marketplace"]
@@ -629,15 +1305,44 @@ export const setupCodex = Effect.fn("setupCodex")(function* (env: Env, options: 
           "~ Codex skills: this profile disables automatic skill listings. HolyAgent workflow will not be listed in the prompt under this setting.",
         ]
       : []),
-    `~ ${startCodex(home)}`,
+    `~ ${startCodex(home, options.alternateProfile ?? home !== defaultCodexHome(env, homeDirectory(env)))}`,
   ]
-  const managedConflicts: ReadonlyArray<ManagedSetupConflict> = assets
-    .filter(({ conflict }) => conflict)
-    .map(({ path }) => ({
-      file: join(home, path),
-      detail:
-        "Edited since setup. Replace with the bundled instructions and save a copy of the current file.",
-    }))
+  const managedConflicts: ReadonlyArray<ManagedSetupConflict> = [
+    ...assets
+      .filter(({ conflict, rootConflict }) => conflict && rootConflict !== true)
+      .map(({ path }) => ({
+        file: join(home, path),
+        detail:
+          "Edited since setup. Replace with the bundled instructions and save a copy of the current file.",
+      })),
+    ...(options.managedInstructions === "review" &&
+    options.force !== true &&
+    assets.some(({ rootConflict }) => rootConflict === true)
+      ? [
+          {
+            file: join(home, "AGENTS.md"),
+            detail:
+              "Existing root instructions. Keep the user text by default, or review an explicit replacement with a recovery backup.",
+            rootInstructions: true as const,
+          },
+        ]
+      : []),
+    ...(options.managedInstructions === "review" &&
+    options.force !== true &&
+    rootOnlyPolicy === undefined &&
+    restrictions.length > 0
+      ? [
+          {
+            file: join(home, "config.toml"),
+            detail:
+              repairable === undefined
+                ? `Current policy: ${restrictions.join(", ")}. Setup keeps these settings. No verified managed repair is available.`
+                : `Legacy HolyAgent policy: ${restrictions.join(", ")}. Keep it or explicitly review removing only the two managed keys.`,
+            delegation: repairable === undefined ? ("preserved" as const) : ("repairable" as const),
+          },
+        ]
+      : []),
+  ]
   if (options.dryRun)
     return {
       ok: true,
@@ -645,8 +1350,17 @@ export const setupCodex = Effect.fn("setupCodex")(function* (env: Env, options: 
       fingerprint,
       ...(managedConflicts.length > 0 ? { managedConflicts } : {}),
     }
+  if (
+    migration !== undefined &&
+    (yield* statOptional(yield* inside(home, delegationLock))) !== undefined
+  )
+    return yield* fail(
+      "Could not lock this Codex profile's delegation migration; kept config.toml unchanged.",
+    )
   const backups: string[] = []
+  let rootWrite: { before: string; after: string } | undefined
   let relinked = false
+  let nativeRelease: string | undefined
   const backupRoot = join("holyagent", "setup-backups", randomUUID())
   const verifyActiveMarketplace = Effect.fn("verifyActiveCodexMarketplace")(function* () {
     const liveConfig = yield* read(home, "config.toml")
@@ -662,19 +1376,23 @@ export const setupCodex = Effect.fn("setupCodex")(function* (env: Env, options: 
       record(record(liveSettings.plugins)[CODEX_PLUGIN]).enabled === false
     )
       return yield* fail("The HolyAgent plugin is now disabled. Setup kept that choice unchanged.")
-    yield* checkPolicy(liveSettings, yield* parseToml(config))
+    if (rootOnlyPolicy !== undefined) yield* checkRootOnlyPolicy(liveSettings, rootOnlyPolicy)
     yield* checkPluginTree(home, sourceRoot, pluginAssets, true)
   })
   const steps = [
     {
       label: "Codex runtime",
       run: Effect.gen(function* () {
-        const version = yield* checkNativeCodex(run)
-        if (options.catalog !== undefined && version !== verifiedRootOnlyRelease)
+        nativeRelease = yield* checkNativeCodex(run)
+        if (migration !== undefined && nativeRelease !== verifiedRootOnlyRelease)
           return yield* fail(
-            `Codex ${version} supports plugin setup, but native root-only delegation has not been verified on this build. Remove --root-only-catalog and use a separate direct-only profile. No profile files were changed.`,
+            `Config repair was verified only for Codex ${verifiedRootOnlyRelease}; no profile files were changed.`,
           )
-        lines.push(`= Codex CLI ${version}: marketplace and plugin commands verified`)
+        if (rootOnlyPolicy !== undefined && nativeRelease !== verifiedRootOnlyRelease)
+          return yield* fail(
+            `Codex ${nativeRelease} supports plugin setup, but native root-only delegation has not been verified on this build. Remove --root-only-catalog to keep this profile's native delegation settings. No profile files were changed.`,
+          )
+        lines.push(`= Codex CLI ${nativeRelease}: marketplace and plugin commands verified`)
       }),
     },
     {
@@ -682,6 +1400,7 @@ export const setupCodex = Effect.fn("setupCodex")(function* (env: Env, options: 
       run: Effect.gen(function* () {
         if (
           (yield* canonicalProfile(options.home)) !== home ||
+          (freshProfile && (yield* statOptional(home)) !== undefined) ||
           (yield* read(home, "config.toml")) !== beforeConfig ||
           (yield* read(home, "AGENTS.override.md")) !== beforeOverride ||
           (yield* read(home, receiptFile)) !== beforeReceipt ||
@@ -694,9 +1413,70 @@ export const setupCodex = Effect.fn("setupCodex")(function* (env: Env, options: 
               return yield* fail(
                 `Profile changed during setup: ${join(home, asset.path)}. Review it again.`,
               )
+        if (retired.length > 0) yield* checkPluginTree(home, sourceRoot, beforePlugin, false)
+        for (const asset of retired) {
+          const legacyPath = yield* inside(home, asset.path)
+          const backupRelative = join(backupRoot, asset.path)
+          const backup = yield* inside(home, backupRelative)
+          yield* io(backup, () => mkdir(dirname(backup), { recursive: true, mode: 0o700 }))
+          if ((yield* read(home, asset.path)) !== asset.content)
+            return yield* fail("The legacy skill changed. Review it before migrating.")
+          yield* Effect.gen(function* () {
+            yield* io(legacyPath, () => rename(legacyPath, backup))
+            const removed = yield* Effect.gen(function* () {
+              if ((yield* read(home, backupRelative)) !== asset.content)
+                return yield* fail("The legacy skill was edited during migration.")
+              yield* io(legacyPath, () => rmdir(dirname(legacyPath)))
+            }).pipe(Effect.result)
+            if (removed._tag === "Failure") {
+              // Never replace a newly created file or remove anything added to the directory.
+              const restored = yield* io(legacyPath, () => linkFile(backup, legacyPath)).pipe(
+                Effect.result,
+              )
+              if (restored._tag === "Success")
+                yield* io(backup, () => rm(backup)).pipe(Effect.ignore)
+              return yield* fail(
+                `The legacy skill directory changed. Review it and recovery backup ${backup}.`,
+              )
+            }
+          }).pipe(Effect.uninterruptible)
+          backups.push(backup)
+          lines.push(`+ Codex legacy skill: backup saved in ${backup}`)
+        }
         yield* io(home, () => mkdir(home, { recursive: true, mode: 0o700 }))
-        if (beforeConfig === undefined) yield* store(home, "config.toml", undefined, config)
+        if (beforeConfig === undefined) {
+          const questions =
+            freshProfile &&
+            rootOnlyPolicy === undefined &&
+            nativeRelease === verifiedRootOnlyRelease
+          yield* store(
+            home,
+            "config.toml",
+            undefined,
+            questions ? auditableCodexQuestionConfig : config,
+          )
+          if (questions)
+            lines.push("+ Codex config: enabled question input for this new Codex 0.172.0 profile")
+        }
         for (const asset of assets) {
+          if (
+            asset.path === "AGENTS.md" &&
+            asset.before !== undefined &&
+            asset.before !== asset.content
+          ) {
+            const backup = asset.conflict
+              ? yield* inside(home, join(backupRoot, asset.path))
+              : undefined
+            if (backup !== undefined)
+              yield* io(backup, () => mkdir(dirname(backup), { recursive: true, mode: 0o700 }))
+            yield* replaceProfileText(home, asset.before, asset.content, "AGENTS.md", backup)
+            rootWrite = { before: asset.before, after: asset.content }
+            if (backup !== undefined) {
+              backups.push(backup)
+              lines.push(`+ Codex instructions: backup saved in ${backup}`)
+            }
+            continue
+          }
           const replace = store(home, asset.path, asset.before, asset.content)
           if (!asset.conflict || asset.before === undefined) {
             yield* replace
@@ -772,6 +1552,30 @@ export const setupCodex = Effect.fn("setupCodex")(function* (env: Env, options: 
         lines.push(`= Codex plugin: enabled at ${version} in this local profile (verified)`)
       }),
     },
+    ...(migration === undefined
+      ? []
+      : [
+          {
+            label: "Codex delegation",
+            run: Effect.gen(function* () {
+              const marked = receiptText(true)
+              const changed = yield* Effect.result(
+                Effect.gen(function* () {
+                  yield* store(home, receiptFile, nextReceipt, marked)
+                  yield* replaceProfileText(home, migration.before, migration.after).pipe(
+                    Effect.onError(() =>
+                      store(home, receiptFile, marked, nextReceipt).pipe(Effect.ignore),
+                    ),
+                  )
+                }).pipe(Effect.uninterruptible),
+              )
+              if (changed._tag === "Failure") return yield* changed.failure
+              lines.push(
+                "+ Codex delegation: removed the two legacy HolyAgent disable settings in this profile. Restart Codex to use native settings. Live delegation was not verified.",
+              )
+            }),
+          },
+        ]),
   ]
   yield* Effect.forEach(steps, ({ label, run }, index) =>
     withSetupPhase({ index: index + 1, total: steps.length, label }, run),
@@ -788,6 +1592,19 @@ export const setupCodex = Effect.fn("setupCodex")(function* (env: Env, options: 
               ? "Restored the previous marketplace source."
               : "The profile changed after relinking. Kept those changes and the original marketplace files. Review config.toml before retrying.",
           )
+        }
+        if (rootWrite !== undefined) {
+          const restored = yield* Effect.result(
+            replaceProfileText(home, rootWrite.after, rootWrite.before, "AGENTS.md"),
+          )
+          if (restored._tag === "Success") {
+            if ((yield* read(home, receiptFile)) === nextReceipt) {
+              if (beforeReceipt !== undefined)
+                yield* store(home, receiptFile, nextReceipt, beforeReceipt).pipe(Effect.ignore)
+              // A new receipt that records the restored file is never treated as proof because its digest differs.
+            }
+            detail.push("Restored the previous AGENTS.md.")
+          } else detail.push("AGENTS.md changed during setup; kept the newer file.")
         }
         if (backups.length > 0) detail.push(`Backups: ${backups.join(", ")}`)
         return yield* fail(detail.join("\n"))

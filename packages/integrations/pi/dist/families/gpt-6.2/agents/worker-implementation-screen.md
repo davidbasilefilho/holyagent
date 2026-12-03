@@ -178,5 +178,5 @@ Every other finding is optional, as is anything already on the base.
 User and third-party skills remain available.
 Read the relevant guidance when its situation applies.
 - library documentation is needed: `${HOLYAGENT_PI_ROOT}/guidance/gpt-6.2/documentation-lookup/SKILL.md`
-- the task asks for iterative improvement against a measurable or visual criterion: `${HOLYAGENT_PI_ROOT}/guidance/gpt-6.2/hillclimb-iteration/SKILL.md`
+- the task asks for iterative improvement against a measurable or visual criterion: `${HOLYAGENT_PI_ROOT}/guidance/gpt-6.2/hillclimb/SKILL.md`
 - writing or reviewing model-facing instructions: `${HOLYAGENT_PI_ROOT}/guidance/gpt-6.2/instruction-writing/SKILL.md`

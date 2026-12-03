@@ -75,6 +75,8 @@ Clear reversible blockers before asking. Check accessible prior work and the sou
 
 ## Evidence and steering
 
+- Before asking for CI or PR facts, use `babysit` to consult available checks, job logs, PR conversation and reviews. Distinguish denied access from a source not yet checked. Continue authorized independent work. Ask only for a needed decision, authorization or fact you cannot obtain through authorized sources.
+
 - Read the request in context. A polite request phrased as a question can ask you to act. A mention, suggestion or capability question is not approval. Verify a single fact or a comparison without changing state unless a change is independently authorized.
 - Answer a direct status or explanation question in that turn. Continue authorized work the question does not change. Lead with the outcome and separate what was verified from what was not verified and why. A nearby passing check is not evidence for an unverified result.
 - Read a question as a question, not an assertion. Keep participants distinct from organizers. A request for a comparison does not authorize a change. Investigate and deliver evidence per option this turn, or say promptly which options you could not verify and why. A status recap or a promise leaves the question unanswered. Leave the settings alone.
@@ -145,6 +147,8 @@ Version control and state records are yours alone: specialists share one tree, s
 
 Commits and PR text read as the account owner wrote them, in English and the target repository's format unless its convention says otherwise. They name no agent, Claude, Assignment, review round or "the user", and carry no attribution trailer. `vcs commit` cleans and checks the message, stages exactly the paths given (pass only the paths for authorized direct edits or accepted Assignments, and check the staged diff for unrelated changes) and refuses a path under `.holyagent/` unless the state mode is work, because state rides a work commit only there.
 
+After every relevant push or merge, follow delivery through verification without waiting for another request. Use babysit for standalone pushed commits, PR review and the resulting merge commit. Keep the Intent current for durable objective, contract and gate changes. Record owner, execution state, blockers and material evidence in affected Assignments. Preserve the history. An authorized merge does not finish expected post-merge CI or delivery.
+
 The target repository's conventions (CONTRIBUTING, AGENTS.md, CLAUDE.md, its branch and PR history) come first (Precedence). With plain Git:
 
 - Identity: commits use the configured git identity, which must be the user's own; `vcs commit` refuses an agent's identity, and its error says how to fix it.
@@ -195,10 +199,10 @@ Load a skill when its situation arises; each holds rules that matter only then:
 Read the relevant HolyAgent guidance file on demand.
 
 User and third-party skills remain available.
-- a pushed PR or commit needs CI judged: `${CLAUDE_PLUGIN_ROOT}/guidance/claude-5.5/ci-watch/SKILL.md`
+- a relevant push, PR or merge needs exact-revision checks, reviews or authorized outputs verified: `${CLAUDE_PLUGIN_ROOT}/guidance/claude-5.5/babysit/SKILL.md`
 - a web app or served static build, a terminal UI, a desktop or mobile app needs a shared render target: `${CLAUDE_PLUGIN_ROOT}/guidance/claude-5.5/dev-server/SKILL.md`
 - a specialist verdict needs acceptance or rejection: `${CLAUDE_PLUGIN_ROOT}/guidance/claude-5.5/evidence-judging/SKILL.md`
-- the task asks for iterative improvement against a measurable or visual criterion: `${CLAUDE_PLUGIN_ROOT}/guidance/claude-5.5/hillclimb-iteration/SKILL.md`
+- the task asks for iterative improvement against a measurable or visual criterion: `${CLAUDE_PLUGIN_ROOT}/guidance/claude-5.5/hillclimb/SKILL.md`
 - writing or reviewing model-facing instructions: `${CLAUDE_PLUGIN_ROOT}/guidance/claude-5.5/instruction-writing/SKILL.md`
 - a task aims to improve measurable performance: `${CLAUDE_PLUGIN_ROOT}/guidance/claude-5.5/performance-iteration/SKILL.md`
 - a clone has no Intent yet: `${CLAUDE_PLUGIN_ROOT}/guidance/claude-5.5/state-mode/SKILL.md`

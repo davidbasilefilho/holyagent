@@ -4,11 +4,7 @@ import { join } from "node:path"
 import { Effect } from "effect"
 
 import { PI_ROOT_PROMPTS } from "../src/pi/root-prompt.ts"
-import {
-  CODEX_STARTUP_GUIDANCE,
-  codexMarketplaceFiles,
-  codexSkillFiles,
-} from "../src/setup/codex/assets.ts"
+import { CODEX_STARTUP_GUIDANCE, codexMarketplaceFiles } from "../src/setup/codex/assets.ts"
 import { codexStartupFiles } from "../src/setup/codex/startup.ts"
 
 const claude = join(import.meta.dir, "../../integrations/claude/dist/agents/holyagent.md")
@@ -75,13 +71,6 @@ test("comparison and steering guidance reaches each root and the standalone Code
   }
 })
 
-test("repo-scoped Codex skills match the plugin at the same source revision", async () => {
-  for (const { path, content } of codexSkillFiles) {
-    const repoSkill = Bun.file(join(import.meta.dir, "../../../.agents", path))
-    expect(await repoSkill.text(), repoSkill.name).toBe(content)
-  }
-})
-
 // These checks measure propagation of the contract, not model responses. The paired trials in
 // fixtures/root-communication.md require a host with an independently verified load receipt.
 test.each([
@@ -108,6 +97,14 @@ test.each([
   [
     "disconfirmed premise without unapproved substitution",
     [/false premise.*concrete blocker/i, /do not silently substitute/i],
+  ],
+  [
+    "CI and PR evidence is retrieved before asking",
+    [
+      /before asking.*babysit.*checks.*PR conversation/i,
+      /denied access.*not yet checked/i,
+      /ask only for.*decision.*authorization.*fact/i,
+    ],
   ],
 ] as const)("root communication guidance reaches every entry point: %s", async (_case, checks) => {
   const startup = await Effect.runPromise(

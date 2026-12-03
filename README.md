@@ -4,11 +4,11 @@ HolyAgent gives your coding agent a workflow for direct fixes and larger deliver
 
 Describe what you want. For coordinated work, the root records an Intent, gives specialists scoped Assignments, and checks the result against evidence before accepting it.
 
-[T3 Code](https://github.com/pingdotgg/t3code) is the only supported interface. HolyAgent runs through its Pi provider; Pi is the backend, not a separate supported interface.
+HolyAgent maintains official support for its integrations with Claude Code, T3 Code through Pi, and Codex. Each host loads the integration through its own mechanisms.
 
 ## How do I install it?
 
-Install and open T3 Code, then follow the [T3 Code quickstart](docs/usage.md#install) to install the backend, run `holyagent setup` and open your first thread. See [migration](docs/usage.md#migrate-to-t3-code) if you used standalone Claude Code or Pi.
+Choose the matching guide in [INSTALL.md](INSTALL.md), including [Claude Code locally or in the cloud](docs/install/claude-code.md), [T3 Code with Pi](docs/install/t3-pi.md), and [native Codex](docs/install/codex-native.md).
 
 For agent-led setup, copy this into your agent:
 

@@ -1,6 +1,6 @@
 ---
 name: performance-iteration
-description: "Use when a task targets performance to establish a measurable target and compare the final change with a controlled baseline."
+description: "@catalog"
 ---
 
 # Performance iteration

@@ -202,7 +202,7 @@ Stay on the page under test: navigate only to the pages the Assignment names, ev
 
 User and third-party skills remain available.
 Read the relevant guidance when its situation applies.
-- the task asks for iterative improvement against a measurable or visual criterion: `${HOLYAGENT_PI_ROOT}/guidance/gpt-6.2/hillclimb-iteration/SKILL.md`
+- the task asks for iterative improvement against a measurable or visual criterion: `${HOLYAGENT_PI_ROOT}/guidance/gpt-6.2/hillclimb/SKILL.md`
 - the selected platform is web: `${HOLYAGENT_PI_ROOT}/guidance/gpt-6.2/web-design/SKILL.md`
 - the selected platform is mobile: `${HOLYAGENT_PI_ROOT}/guidance/gpt-6.2/mobile-design/SKILL.md`
 - the selected platform is desktop: `${HOLYAGENT_PI_ROOT}/guidance/gpt-6.2/desktop-design/SKILL.md`

@@ -19,7 +19,7 @@ If this is managed Codex Cloud, take the Cloud route immediately. Ask **zero que
 | Managed Codex Cloud task                    | [Managed Codex Cloud](docs/install/codex-cloud.md) | None                    |
 | T3 Code with the Pi backend                 | [T3 Code and Pi](docs/install/t3-pi.md)            | As needed outside Cloud |
 | Native Codex process you can start yourself | [Native Codex](docs/install/codex-native.md)       | As needed outside Cloud |
-| Standalone Claude Code                      | [Claude Code](docs/install/claude-code.md)         | As needed outside Cloud |
+| Claude Code (local or Anthropic-hosted)     | [Claude Code](docs/install/claude-code.md)         | As needed for scope     |
 
 Outside managed Cloud, ask which harness to install for if the user has not already chosen one. Then ask whether setup may change its relevant configuration, unless the user already gave that instruction. Name the affected scope or profile and any required registration. Use the native question tool when available. Otherwise ask one question per reply and wait for the answer before asking another. Keep existing settings unless the user authorizes a change. If preserving them prevents registration or activation, report the missing step rather than writing defaults anyway.
 
