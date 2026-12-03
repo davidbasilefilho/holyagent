@@ -12,6 +12,7 @@
     "The prior implementation plans are retired rather than marked accepted. Their shipped scope is verified by #193 in protected dev. Any later user-host confirmation requires evidence from an eligible host and separate authorization; keep it distinct from the #194 Windows clean SDK and T3 runtime gates."
   ],
   "revision": 1,
-  "state": "Open",
+  "state": "Closed",
+  "closeReason": "Delivered by merged PR #193 into dev.",
   "createdAt": "2026-11-29T20:47:26.678Z"
 }
