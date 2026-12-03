@@ -419,8 +419,39 @@ describe("holyagent setup and doctor as commands", () => {
     const result = await cli(["setup", "--dry-run", "--skip-ctx7"])
     expect(result.code).toBe(0)
     expect(result.stderr).toBe("")
-    expect(result.stdout).toContain("+ includeGitInstructions: added false\n")
-    expect(result.stdout).toEndWith("dry run: would add 10, nothing written\n")
+    expect(result.stdout).toContain('+ subagentPromptCacheTtl: added "1h"\n')
+    expect(result.stdout).toEndWith("dry run: would add 7, nothing written\n")
+    expect(await Bun.file(settings()).exists()).toBe(false)
+  })
+
+  test("setup leaves the web tools, git instructions and Opus effort alone unless asked", async () => {
+    const plain = await cli(["setup", "--dry-run", "--skip-ctx7"])
+    for (const key of ["includeGitInstructions", "permissions.deny", "effortLevel"])
+      expect(plain.stdout).not.toContain(key)
+    const asked = await cli([
+      "setup",
+      "--dry-run",
+      "--skip-ctx7",
+      "--deny-native-web",
+      "on",
+      "--omit-git-instructions",
+      "on",
+      "--opus-high-effort",
+      "on",
+    ])
+    expect(asked.code).toBe(0)
+    expect(asked.stdout).toContain("+ includeGitInstructions: added false\n")
+    expect(asked.stdout).toContain('+ permissions.deny: added ["WebSearch","WebFetch"]\n')
+    expect(asked.stdout).toContain('+ modelSettings.claude-opus-5-5.effortLevel: added "high"\n')
+    expect(asked.stdout).toEndWith("dry run: would add 10, nothing written\n")
+    const off = await cli(["setup", "--dry-run", "--skip-ctx7", "--deny-native-web", "off"])
+    expect(off.stdout).toEndWith("dry run: would add 7, nothing written\n")
+  })
+
+  test("setup refuses an opt-in value other than on or off", async () => {
+    const result = await cli(["setup", "--skip-ctx7", "--deny-native-web", "yes"])
+    expect(result.code).not.toBe(0)
+    expect(result.stderr).toContain("deny-native-web")
     expect(await Bun.file(settings()).exists()).toBe(false)
   })
 
@@ -428,7 +459,7 @@ describe("holyagent setup and doctor as commands", () => {
     const flags = ["setup", "--skip-ctx7", "--subagent-cache-ttl", "5m"]
     const first = await cli(flags)
     expect(first.code).toBe(0)
-    expect(first.stdout).toEndWith("added 10\n")
+    expect(first.stdout).toEndWith("added 7\n")
     const written = (await Bun.file(settings()).json()) as { subagentPromptCacheTtl?: string }
     expect(written.subagentPromptCacheTtl).toBe("5m")
     const second = await cli(flags)

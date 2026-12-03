@@ -65,8 +65,8 @@ export const BUILTIN_TOOLS: ReadonlyArray<string> = [
 ]
 
 /**
- * Claude Code's own web tools, denied to every agent: web work goes through the Exa connector,
- * whose tools every agent inherits as MCP tools.
+ * Claude Code's own web tools, granted only to the Search specialists: web work is delegated to
+ * them, so the root and every other role keep the tools out of their context and prompt cache.
  */
 export const NATIVE_WEB_TOOLS: ReadonlyArray<string> = ["WebSearch", "WebFetch"]
 
@@ -102,14 +102,9 @@ const ROOT_BUILTINS = [
   "Bash",
 ]
 
-/**
- * The `disallowedTools` value of an agent that is granted `granted`: every built-in tool left over,
- * which always includes the native web tools.
- */
+/** The `disallowedTools` value of an agent that is granted `granted`: every built-in tool left over. */
 const denylist = (granted: ReadonlyArray<string>): string =>
-  BUILTIN_TOOLS.filter(
-    (tool) => NATIVE_WEB_TOOLS.includes(tool) || (tool !== MCP_LOADER && !granted.includes(tool)),
-  ).join(", ")
+  BUILTIN_TOOLS.filter((tool) => tool !== MCP_LOADER && !granted.includes(tool)).join(", ")
 
 /** Roles that write or review code and take the mergeability bar with them. */
 const MERGE_READY: ReadonlySet<string> = new Set([
@@ -263,11 +258,11 @@ const BUILTIN_REVIEW: ReadonlySet<string> = new Set(["Reviewer.code", "Reviewer.
 
 /**
  * The built-in tools of a specialist: reading for all, then what its capabilities call for. The
- * Search capability grants none, since the Exa connector's tools come as MCP tools. Reviewer.code
- * keeps Bash without a Shell capability, since it reads diffs with git. The roles of
- * {@link BUILTIN_REVIEW} get Skill, and a role with Bash gets Monitor for its long commands. A role
- * with Bash searches with `holyagent rg` and `holyagent fd`, or the system grep or find when those
- * programs are missing, and so gets neither Grep nor Glob; a role without it keeps both.
+ * Search capability grants the native web tools. Reviewer.code keeps Bash without a Shell
+ * capability, since it reads diffs with git. The roles of {@link BUILTIN_REVIEW} get Skill, and a
+ * role with Bash gets Monitor for its long commands. A role with Bash searches with `holyagent rg`
+ * and `holyagent fd`, or the system grep or find when those programs are missing, and so gets
+ * neither Grep nor Glob; a role without it keeps both.
  */
 const builtinsOf = (route: Route): ReadonlyArray<string> => {
   const shell = route.capabilities.includes("Shell") || route.roleTask === "Reviewer.code"
@@ -275,6 +270,7 @@ const builtinsOf = (route: Route): ReadonlyArray<string> => {
     "Read",
     ...(route.capabilities.includes("Write") ? WRITING : []),
     ...(shell ? ["Bash"] : []),
+    ...(route.capabilities.includes("Search") ? NATIVE_WEB_TOOLS : []),
     ...(BUILTIN_REVIEW.has(route.roleTask) ? ["Skill"] : []),
   ]
   const unique = [...new Set(granted)]

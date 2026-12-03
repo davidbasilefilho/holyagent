@@ -223,9 +223,12 @@ describe("manifests", () => {
     })
   })
 
-  test("nothing depends on another plugin: web work goes through the Exa connector", () => {
+  test("nothing depends on another plugin, and no generated file names Exa or Billion Context", () => {
     expect(manifest).not.toHaveProperty("dependencies")
     expect(marketplace).not.toHaveProperty("allowCrossMarketplaceDependenciesOn")
+    // The bundled scripts carry the runtime, whose Pi code keeps both; the instructions must not.
+    for (const file of generated.filter((entry) => !entry.path.endsWith(".js")))
+      expect(file.content).not.toMatch(/\bexa\b|(?:web_search|web_fetch)_exa|billion[- ]context/i)
   })
 
   test("the marketplace points at the built plugin and each standalone skill's plugin with the same version", () => {
@@ -853,13 +856,21 @@ describe("agents", () => {
     }
   })
 
-  test("no agent has a tools line, and every one inherits MCP tools while denying the native web tools", () => {
+  test("no agent has a tools line, and every one inherits MCP tools while only the librarians keep the native web tools", () => {
+    const searching = ROUTES.filter((route) => route.capabilities.includes("Search")).map(
+      (route) => `agents/${route.agent}.md`,
+    )
+    expect(searching.toSorted()).toEqual([
+      "agents/librarian-lookup.md",
+      "agents/librarian-research.md",
+    ])
     for (const file of generated.filter((f) => f.path.includes("/agents/"))) {
       const head = frontmatter(file.content)
       expect(head).not.toMatch(/^tools:/m)
       expect(head).not.toMatch(/Agent\(/)
       const denied = deniedTools(file.path)
-      for (const web of NATIVE_WEB_TOOLS) expect(denied).toContain(web)
+      const keeps = searching.some((path) => file.path.endsWith(path))
+      for (const web of NATIVE_WEB_TOOLS) expect(denied.includes(web)).toBe(!keeps)
       expect(denied.some((tool) => tool.startsWith("mcp__"))).toBe(false)
       for (const tool of denied) expect(BUILTIN_TOOLS).toContain(tool)
     }
@@ -891,8 +902,8 @@ describe("agents", () => {
       "explorer-map": reading,
       "explorer-lookup": reading,
       "explorer-trace": reading,
-      "librarian-lookup": reading,
-      "librarian-research": reading,
+      "librarian-lookup": [...reading, ...NATIVE_WEB_TOOLS],
+      "librarian-research": [...reading, ...NATIVE_WEB_TOOLS],
       "reviewer-artifact": reading,
       "reviewer-audit": reading,
       "reviewer-visual": reading,
@@ -925,12 +936,12 @@ describe("agents", () => {
       expect(BUILTIN_TOOLS).toContain(tool)
   })
 
-  test("the root runs on opus, and the librarians are still told to search with the Exa tools", () => {
+  test("the root runs on opus, and the librarians are told to search with the native web tools", () => {
     expect(field(agent("holyagent")?.content ?? "", "model")).toBe("opus")
     for (const name of ["librarian-lookup", "librarian-research"]) {
       const text = agent(name)?.content ?? ""
-      expect(text).toContain("`web_search_exa`")
-      expect(text).toContain("`web_fetch_exa`")
+      expect(text).toContain("`WebSearch`")
+      expect(text).toContain("`WebFetch`")
     }
   })
 

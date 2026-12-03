@@ -17580,26 +17580,40 @@ var MARKETPLACE = { name: "holyagent", repo: "davidbasilefilho/holyagent" };
 var PLUGIN_ID = `${MARKETPLACE.name}@${MARKETPLACE.name}`;
 var CACHE_TTLS = ["1h", "5m"];
 var ROOT_MODEL = "claude-opus-5-5";
-var userSettingsDefaults = (subagentCacheTtl) => [
-  { path: ["attribution", "commit"], value: "" },
-  { path: ["attribution", "pr"], value: "" },
-  { path: ["attribution", "sessionUrl"], value: false },
-  { path: ["includeGitInstructions"], value: false },
-  { path: ["subagentPromptCacheTtl"], value: subagentCacheTtl },
-  { path: ["modelSettings", ROOT_MODEL, "effortLevel"], value: "high" },
-  { path: ["modelSettings", ROOT_MODEL, "autoCompactWindow"], value: 450000 },
-  {
-    path: ["extraKnownMarketplaces", MARKETPLACE.name],
-    value: { source: { source: "github", repo: MARKETPLACE.repo } }
-  },
-  { path: ["enabledPlugins", PLUGIN_ID], value: true },
-  { path: ["permissions", "deny"], value: ["WebSearch", "WebFetch"] }
-];
-var defaultsFor = (existing, subagentCacheTtl) => {
+var EVERY_CHOICE = {
+  denyNativeWeb: true,
+  omitGitInstructions: true,
+  highRootEffort: true
+};
+var userSettingsDefaults = (subagentCacheTtl, choices = {}) => {
+  const optIn = (chosen, entry) => chosen === true ? [entry] : [];
+  return [
+    { path: ["attribution", "commit"], value: "" },
+    { path: ["attribution", "pr"], value: "" },
+    { path: ["attribution", "sessionUrl"], value: false },
+    ...optIn(choices.omitGitInstructions, { path: ["includeGitInstructions"], value: false }),
+    { path: ["subagentPromptCacheTtl"], value: subagentCacheTtl },
+    ...optIn(choices.highRootEffort, {
+      path: ["modelSettings", ROOT_MODEL, "effortLevel"],
+      value: "high"
+    }),
+    { path: ["modelSettings", ROOT_MODEL, "autoCompactWindow"], value: 450000 },
+    {
+      path: ["extraKnownMarketplaces", MARKETPLACE.name],
+      value: { source: { source: "github", repo: MARKETPLACE.repo } }
+    },
+    { path: ["enabledPlugins", PLUGIN_ID], value: true },
+    ...optIn(choices.denyNativeWeb, {
+      path: ["permissions", "deny"],
+      value: ["WebSearch", "WebFetch"]
+    })
+  ];
+};
+var defaultsFor = (existing, subagentCacheTtl, choices) => {
   const models = existing["modelSettings"];
   const entry = isJsonObject2(models) ? models[ROOT_MODEL] : undefined;
   const cleared = isJsonObject2(entry) && !("effortLevel" in entry);
-  return userSettingsDefaults(subagentCacheTtl).filter(({ path }) => !(cleared && path[2] === "effortLevel"));
+  return userSettingsDefaults(subagentCacheTtl, choices).filter(({ path }) => !(cleared && path[2] === "effortLevel"));
 };
 var describe2 = ({ path, status, value, wanted }) => {
   switch (status) {
@@ -17614,7 +17628,7 @@ var describe2 = ({ path, status, value, wanted }) => {
 var mergeUserSettings = fn2("mergeUserSettings")(function* (options) {
   const { file, env } = options;
   const existing = yield* readJsonObject(file);
-  const defaults = defaultsFor(existing, options.subagentCacheTtl);
+  const defaults = defaultsFor(existing, options.subagentCacheTtl, options.choices ?? {});
   const { merged, entries } = applyDefaults(existing, defaults);
   const names = new Set(entries.filter((entry) => entry.status === "added").map((entry) => entry.path));
   const added = names.size;
@@ -17689,7 +17703,7 @@ var undoUserSettings = fn2("undoUserSettings")(function* (options) {
   const recorded = yield* readRecorded(env, file);
   const plan = [
     ...recorded,
-    ...userSettingsDefaults("1h").filter(({ path }) => !recorded.some((item) => item.path.join(".") === path.join("."))).map(({ path }) => ({ path, value: undefined }))
+    ...userSettingsDefaults("1h", EVERY_CHOICE).filter(({ path }) => !recorded.some((item) => item.path.join(".") === path.join("."))).map(({ path }) => ({ path, value: undefined }))
   ];
   const removals = [];
   for (const { path, value } of plan) {
@@ -17713,7 +17727,7 @@ var undoUserSettings = fn2("undoUserSettings")(function* (options) {
 });
 var missingSettingKeys = fn2("missingSettingKeys")(function* (file) {
   const existing = yield* readJsonObject(file);
-  return applyDefaults(existing, defaultsFor(existing, "1h")).entries.filter((entry) => entry.status === "added").map((entry) => entry.path);
+  return applyDefaults(existing, defaultsFor(existing, "1h", {})).entries.filter((entry) => entry.status === "added").map((entry) => entry.path);
 });
 
 var T3_STORAGE_CLEANUP = {
@@ -19933,6 +19947,7 @@ var setup = fn2("setup")(function* (sourceEnv, options) {
         env,
         file,
         subagentCacheTtl: options.subagentCacheTtl,
+        ...options.claude === undefined ? {} : { choices: options.claude },
         dryRun: options.dryRun
       })))
     ]
@@ -20063,9 +20078,15 @@ var Choices = Struct({
   justBash: optionalKey2(Boolean3),
   fff: optionalKey2(Boolean3)
 });
+var ClaudeChoices = Struct({
+  denyNativeWeb: optionalKey2(Boolean3),
+  omitGitInstructions: optionalKey2(Boolean3),
+  highRootEffort: optionalKey2(Boolean3)
+});
 var schemas4 = {
   setup: Struct({
     subagentCacheTtl: Literals(CACHE_TTLS),
+    claude: optionalKey2(ClaudeChoices),
     t3Workflow: optionalKey2(Boolean3),
     target: optionalKey2(Literals(SETUP_TARGETS)),
     installedPackageRoot: optionalKey2(String5),
@@ -35223,9 +35244,10 @@ var resolveScope = fn2("resolveScope")(function* (flag, usage, cwd, t3Workflow) 
   const scope = yield* choiceFlag(ScopeFlag, "scope", flag, usage);
   return { scope, source: "flag" };
 });
-var SETUP_USAGE = "setup [--scope user|project|local] [--undo] [--dry-run] [--subagent-cache-ttl 1h|5m] [--skip-ctx7] [--<capability> on|off] [--form headless|normal] [--worktrees on|off] [--device-access on|off] [--no-tui]";
-var CLAUDE_USAGE = "setup claude [--scope user|project|local] [--undo] [--dry-run] [--subagent-cache-ttl 1h|5m] [--skip-ctx7] [--no-tui|--non-interactive]";
-var PI_USAGE = SETUP_USAGE.replace(" [--subagent-cache-ttl 1h|5m]", "").replace("[--no-tui]", "[--no-tui|--non-interactive] [--no-open-browse|--browse-browser <id>]");
+var CLAUDE_CHOICE_USAGE = " [--deny-native-web on|off] [--omit-git-instructions on|off] [--opus-high-effort on|off]";
+var SETUP_USAGE = "setup [--scope user|project|local] [--undo] [--dry-run] [--subagent-cache-ttl 1h|5m]" + CLAUDE_CHOICE_USAGE + " [--skip-ctx7] [--<capability> on|off] [--form headless|normal] [--worktrees on|off] [--device-access on|off] [--no-tui]";
+var CLAUDE_USAGE = "setup claude [--scope user|project|local] [--undo] [--dry-run] [--subagent-cache-ttl 1h|5m]" + CLAUDE_CHOICE_USAGE + " [--skip-ctx7] [--no-tui|--non-interactive]";
+var PI_USAGE = SETUP_USAGE.replace(" [--subagent-cache-ttl 1h|5m]", "").replace(CLAUDE_CHOICE_USAGE, "").replace("[--no-tui]", "[--no-tui|--non-interactive] [--no-open-browse|--browse-browser <id>]");
 var CODEX_USAGE = "setup codex [--codex-home <absolute-directory>] [--root-only-catalog <absolute-file>] [--force|-f] [--form headless|normal] [--dry-run] [--non-interactive]";
 var PublicManifest = Struct({ name: Literal2("holyagent"), version: String5 });
 var installedVersion2 = (installedPackageRoot) => installedPackageRoot === undefined ? succeed6(undefined) : tryPromise2(() => Bun.file(join37(installedPackageRoot, "package.json")).json()).pipe(flatMap2(decodeUnknownEffect2(PublicManifest)), map4(({ version }) => Bun.semver.satisfies(version, version) ? version : undefined), orElseSucceed2(() => {
@@ -35338,6 +35360,15 @@ var switchFlag = fn2("switchFlag")(function* (args, name, usage) {
     return;
   return (yield* choiceFlag(SwitchFlag, name, value, usage)) === "on";
 });
+var CLAUDE_CHOICE_FLAGS = {
+  "deny-native-web": "string",
+  "omit-git-instructions": "string",
+  "opus-high-effort": "string"
+};
+var optionalChoice = fn2("optionalChoice")(function* (args, name, key, usage) {
+  const value = yield* switchFlag(args, name, usage);
+  return value === undefined ? {} : { [key]: value };
+});
 var capabilitySwitches = fn2("capabilitySwitches")(function* (args, usage) {
   const entries = yield* forEach2(CAPABILITIES, (capability) => switchFlag(args, capability.name, usage).pipe(map4((value) => value === undefined ? [] : [[capability.feature, value]])));
   const choices = Object.fromEntries(entries.flat());
@@ -35358,7 +35389,8 @@ var setupCommand = (target, usage = SETUP_USAGE) => {
       "Pi setup uses user scope by default and checks that T3 Code was opened at least once. It does not change Claude Code settings unless you also select Claude Code in bare interactive setup",
       "installs the ctx7 CLI; authentication is managed separately by Context7. Setup no longer installs external Context7 skills or rules; existing files are left in place",
       "when Pi is in use (HOLYAGENT_HOST=pi, or pi on PATH; not in a cloud session), makes Pi's packages match the HolyAgent config: `pi install npm:<name>@<pin>` for each package the config enables that Pi's settings do not list at that pin, and `pi remove npm:<name>` for each feature package the settings list but the config turns off; scope user works on Pi's global settings, project and local on the project's .pi/settings.json with -l; nothing runs while pi.enable is off; re-run setup after changing pi.features or pi.web in the config",
-      "internal Claude entry only: merges these keys into the settings file of --scope without changing any value already set: attribution, includeGitInstructions, subagentPromptCacheTtl, modelSettings.claude-opus-5-5 (effortLevel high and autoCompactWindow 450000 for the root), extraKnownMarketplaces, enabledPlugins and permissions.deny for WebSearch and WebFetch",
+      "internal Claude entry only: merges these keys into the settings file of --scope without changing any value already set: attribution, subagentPromptCacheTtl, modelSettings.claude-opus-5-5 (autoCompactWindow 450000 for the root), extraKnownMarketplaces and enabledPlugins",
+      "internal Claude entry only: three settings that change Claude Code beyond HolyAgent are written only when you ask, each `on` with its own flag and never over a value already set: --deny-native-web on adds WebSearch and WebFetch to permissions.deny (this also stops the librarians, which search with those tools, so the only web path left is an MCP server you add); --omit-git-instructions on writes includeGitInstructions false (Claude Code's built-in commit and PR instructions are dropped, so HolyAgent's own version-control rules are the only ones in force); --opus-high-effort on writes effortLevel high for the Opus 5.5 root (a higher cost and latency than the model's default for every root turn)",
       "internal Claude entry only: --scope picks the file like Claude Code's scopes: user is CLAUDE_CONFIG_DIR/settings.json, else ~/.claude/settings.json; project is .claude/settings.json and local is .claude/settings.local.json, both in the git top-level of the current directory when that is the current directory or above it and holds a .git entry, else in the current directory (a `~` line says so, outside a repository too); project and local refuse a symlinked settings file or .claude folder with a `!` line; ctx7 is installed for the user whatever the scope",
       "internal Claude entry only: without --scope the scope is user, for the Claude Code settings and the Pi packages alike, unless your own uncommitted .claude/settings.local.json sets holyagent@holyagent to true under enabledPlugins, in a git work tree where git does not track that file, which makes both local (a tracked file, or a folder that is not a trusted git work tree, keeps user and a `~ scope:` line names the file and says --scope local targets it); an explicit false there stops the search and keeps user; a committed .claude/settings.json that enables the plugin never changes the scope, and a `~ scope:` line names the file and says --scope project targets it; the output starts with a `~ scope:` line naming the scope and, when inferred, the file; a symlinked local or project file is not read (a `~ scope:` line says so for local); a local file that is not a JSON object fails with a `!` line naming it and nothing runs",
       "internal Claude settings: setup records their keys, per settings file, in holyagent/setup-records.json under CLAUDE_CONFIG_DIR (else ~/.claude), outside the project",
@@ -35376,6 +35408,7 @@ var setupCommand = (target, usage = SETUP_USAGE) => {
       undo: "boolean",
       "dry-run": "boolean",
       "subagent-cache-ttl": "string",
+      ...CLAUDE_CHOICE_FLAGS,
       "skip-ctx7": "boolean",
       worktrees: "string",
       "device-access": "string",
@@ -35401,6 +35434,11 @@ var setupCommand = (target, usage = SETUP_USAGE) => {
         return printed({ lines: [`! scope: ${resolved.message}`], ok: false });
       }
       const subagentCacheTtl = yield* choiceFlag(CacheTtlFlag, "subagent-cache-ttl", stringFlag(args, "subagent-cache-ttl") ?? "1h", usage);
+      const claude = {
+        ...yield* optionalChoice(args, "deny-native-web", "denyNativeWeb", usage),
+        ...yield* optionalChoice(args, "omit-git-instructions", "omitGitInstructions", usage),
+        ...yield* optionalChoice(args, "opus-high-effort", "highRootEffort", usage)
+      };
       const flagged = {
         worktrees: yield* switchFlag(args, "worktrees", usage),
         deviceAccess: yield* switchFlag(args, "device-access", usage)
@@ -35464,6 +35502,7 @@ var setupCommand = (target, usage = SETUP_USAGE) => {
           ...expectedT3PiProfile === undefined ? {} : { expectedT3PiProfile },
           undo: booleanFlag(args, "undo"),
           subagentCacheTtl,
+          ...Object.keys(claude).length === 0 ? {} : { claude },
           dryRun: selected?.dryRun ?? booleanFlag(args, "dry-run"),
           skipCtx7: selected?.skipSharedPrerequisites === true || booleanFlag(args, "skip-ctx7"),
           ...searchPreparation ? { searchPreparation } : {},
@@ -35641,7 +35680,13 @@ var SETUP_COMMANDS = [
 ];
 var publicPiSetup = (target) => {
   const command = setupCommand(target, target === undefined ? "setup [pi|claude|codex] [options]" : PI_USAGE.replace(/^setup\b/, "setup pi"));
-  const { "subagent-cache-ttl": _claudeOnly, ...flags } = command.flags;
+  const {
+    "subagent-cache-ttl": _claudeOnly,
+    "deny-native-web": _denyWeb,
+    "omit-git-instructions": _omitGit,
+    "opus-high-effort": _highEffort,
+    ...flags
+  } = command.flags;
   return {
     ...command,
     summary: target === undefined ? "Configure HolyAgent (alias: install)" : command.summary,
@@ -35679,12 +35724,14 @@ var PUBLIC_SETUP_COMMANDS = [
       undo: "boolean",
       "dry-run": "boolean",
       "subagent-cache-ttl": "string",
+      ...CLAUDE_CHOICE_FLAGS,
       "skip-ctx7": "boolean",
       "no-tui": "boolean",
       "non-interactive": "boolean"
     },
     notes: [
       "Install the Claude Code plugin separately. Setup adds missing settings and keeps existing values.",
+      "Three settings are opt-in, because they change Claude Code beyond HolyAgent: --deny-native-web on (WebSearch and WebFetch in permissions.deny, which also stops the librarians), --omit-git-instructions on (includeGitInstructions false) and --opus-high-effort on (effortLevel high for the Opus 5.5 root, at a higher cost and latency). Each is written only where unset.",
       "--scope defaults to local when untracked local settings enable the plugin, and user otherwise. --subagent-cache-ttl defaults to 1h. Context7 is installed if needed unless you pass --skip-ctx7 or setup runs on claude.ai.",
       "--undo removes only values recorded by setup that are still unchanged. --dry-run previews without writing. Both are off by default.",
       "Claude Code setup runs without a TUI or stdin prompts. --non-interactive and --no-tui are accepted for scripts.",
@@ -35891,7 +35938,10 @@ var switches = {
   "browse-browser": "Choose the verified OpenCode Browse profile by id.",
   "open-browse": "Open the Browse handoff after an eligible Pi setup.",
   "no-open-browse": "Skip the Browse handoff.",
-  "subagent-cache-ttl": "Choose the subagent cache window (1h|5m)."
+  "subagent-cache-ttl": "Choose the subagent cache window (1h|5m).",
+  "deny-native-web": "Opt in to denying WebSearch and WebFetch in Claude Code (on|off).",
+  "omit-git-instructions": "Opt in to dropping Claude Code's git instructions (on|off).",
+  "opus-high-effort": "Opt in to high effort for the Opus 5.5 root (on|off)."
 };
 var commandUsage = (command) => command.path[0] === "setup" ? command.path.length === 1 ? "setup [pi|claude|codex] [options]" : `${command.path.join(" ")} [options]` : command.usage;
 var publicCommandHelp = (command) => {

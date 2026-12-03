@@ -32,7 +32,12 @@ import { reportSetupActivity, withSetupPhase } from "./progress.ts"
 import { added, failed, hint, present, type Report, skipped } from "./report.ts"
 import { type Scope, settingsFile } from "./scope.ts"
 import { prepareSearchToolLines } from "./search-tools.ts"
-import { type CacheTtl, mergeUserSettings, undoUserSettings } from "./settings.ts"
+import {
+  type CacheTtl,
+  type ClaudeChoices,
+  mergeUserSettings,
+  undoUserSettings,
+} from "./settings.ts"
 import { EMPTY_BUNFIG, Shell } from "./shell.ts"
 import {
   checkT3Prerequisites,
@@ -102,6 +107,8 @@ export type SetupTarget = (typeof SETUP_TARGETS)[number]
 /** What `holyagent setup` was asked to do. */
 export interface SetupOptions {
   readonly subagentCacheTtl: CacheTtl
+  /** The opt-in Claude Code settings to write (see {@link ClaudeChoices}); none when absent. */
+  readonly claude?: ClaudeChoices
   readonly dryRun: boolean
   readonly skipCtx7: boolean
   /** Only the public local Claude user setup entry may opt into missing search tool preparation. */
@@ -518,6 +525,7 @@ export const setup = Effect.fn("setup")(function* (sourceEnv: Env, options: Setu
                 env,
                 file,
                 subagentCacheTtl: options.subagentCacheTtl,
+                ...(options.claude === undefined ? {} : { choices: options.claude }),
                 dryRun: options.dryRun,
               }),
             ),

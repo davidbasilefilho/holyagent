@@ -66,7 +66,7 @@ A raw `git commit` still runs: the Claude Code rule that commits go through `hol
 
 ## Settings that `holyagent setup` writes
 
-`attribution.commit` and `attribution.pr` as empty strings, `attribution.sessionUrl` as `false` and `includeGitInstructions` as `false`, in your user settings (see [usage.md](usage.md#user-settings)). They stop Claude Code adding its trailer, its PR line and the session link, and remove its built-in commit and PR instructions from the context. They apply to commits made by Claude Code itself; `vcs commit` and the hook clean the text either way.
+`attribution.commit` and `attribution.pr` as empty strings and `attribution.sessionUrl` as `false`, in your user settings (see [usage.md](usage.md#user-settings)). They stop Claude Code adding its trailer, its PR line and the session link. With `--omit-git-instructions on`, setup also writes `includeGitInstructions` as `false`, which removes Claude Code's built-in commit and PR instructions from the context; it is off by default. They apply to commits made by Claude Code itself; `vcs commit` and the hook clean the text either way.
 
 ## What the plugin cannot remove
 

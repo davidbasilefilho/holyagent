@@ -16279,26 +16279,40 @@ var MARKETPLACE = { name: "holyagent", repo: "davidbasilefilho/holyagent" };
 var PLUGIN_ID = `${MARKETPLACE.name}@${MARKETPLACE.name}`;
 var CACHE_TTLS = ["1h", "5m"];
 var ROOT_MODEL = "claude-opus-5-5";
-var userSettingsDefaults = (subagentCacheTtl) => [
-  { path: ["attribution", "commit"], value: "" },
-  { path: ["attribution", "pr"], value: "" },
-  { path: ["attribution", "sessionUrl"], value: false },
-  { path: ["includeGitInstructions"], value: false },
-  { path: ["subagentPromptCacheTtl"], value: subagentCacheTtl },
-  { path: ["modelSettings", ROOT_MODEL, "effortLevel"], value: "high" },
-  { path: ["modelSettings", ROOT_MODEL, "autoCompactWindow"], value: 450000 },
-  {
-    path: ["extraKnownMarketplaces", MARKETPLACE.name],
-    value: { source: { source: "github", repo: MARKETPLACE.repo } }
-  },
-  { path: ["enabledPlugins", PLUGIN_ID], value: true },
-  { path: ["permissions", "deny"], value: ["WebSearch", "WebFetch"] }
-];
-var defaultsFor = (existing, subagentCacheTtl) => {
+var EVERY_CHOICE = {
+  denyNativeWeb: true,
+  omitGitInstructions: true,
+  highRootEffort: true
+};
+var userSettingsDefaults = (subagentCacheTtl, choices = {}) => {
+  const optIn = (chosen, entry) => chosen === true ? [entry] : [];
+  return [
+    { path: ["attribution", "commit"], value: "" },
+    { path: ["attribution", "pr"], value: "" },
+    { path: ["attribution", "sessionUrl"], value: false },
+    ...optIn(choices.omitGitInstructions, { path: ["includeGitInstructions"], value: false }),
+    { path: ["subagentPromptCacheTtl"], value: subagentCacheTtl },
+    ...optIn(choices.highRootEffort, {
+      path: ["modelSettings", ROOT_MODEL, "effortLevel"],
+      value: "high"
+    }),
+    { path: ["modelSettings", ROOT_MODEL, "autoCompactWindow"], value: 450000 },
+    {
+      path: ["extraKnownMarketplaces", MARKETPLACE.name],
+      value: { source: { source: "github", repo: MARKETPLACE.repo } }
+    },
+    { path: ["enabledPlugins", PLUGIN_ID], value: true },
+    ...optIn(choices.denyNativeWeb, {
+      path: ["permissions", "deny"],
+      value: ["WebSearch", "WebFetch"]
+    })
+  ];
+};
+var defaultsFor = (existing, subagentCacheTtl, choices) => {
   const models = existing["modelSettings"];
   const entry = isJsonObject(models) ? models[ROOT_MODEL] : undefined;
   const cleared = isJsonObject(entry) && !("effortLevel" in entry);
-  return userSettingsDefaults(subagentCacheTtl).filter(({ path }) => !(cleared && path[2] === "effortLevel"));
+  return userSettingsDefaults(subagentCacheTtl, choices).filter(({ path }) => !(cleared && path[2] === "effortLevel"));
 };
 var describe2 = ({ path, status, value, wanted }) => {
   switch (status) {
@@ -16313,7 +16327,7 @@ var describe2 = ({ path, status, value, wanted }) => {
 var mergeUserSettings = fn2("mergeUserSettings")(function* (options) {
   const { file, env } = options;
   const existing = yield* readJsonObject(file);
-  const defaults = defaultsFor(existing, options.subagentCacheTtl);
+  const defaults = defaultsFor(existing, options.subagentCacheTtl, options.choices ?? {});
   const { merged, entries } = applyDefaults(existing, defaults);
   const names = new Set(entries.filter((entry) => entry.status === "added").map((entry) => entry.path));
   const added = names.size;
@@ -16388,7 +16402,7 @@ var undoUserSettings = fn2("undoUserSettings")(function* (options) {
   const recorded = yield* readRecorded(env, file);
   const plan = [
     ...recorded,
-    ...userSettingsDefaults("1h").filter(({ path }) => !recorded.some((item) => item.path.join(".") === path.join("."))).map(({ path }) => ({ path, value: undefined }))
+    ...userSettingsDefaults("1h", EVERY_CHOICE).filter(({ path }) => !recorded.some((item) => item.path.join(".") === path.join("."))).map(({ path }) => ({ path, value: undefined }))
   ];
   const removals = [];
   for (const { path, value } of plan) {
@@ -16412,7 +16426,7 @@ var undoUserSettings = fn2("undoUserSettings")(function* (options) {
 });
 var missingSettingKeys = fn2("missingSettingKeys")(function* (file) {
   const existing = yield* readJsonObject(file);
-  return applyDefaults(existing, defaultsFor(existing, "1h")).entries.filter((entry) => entry.status === "added").map((entry) => entry.path);
+  return applyDefaults(existing, defaultsFor(existing, "1h", {})).entries.filter((entry) => entry.status === "added").map((entry) => entry.path);
 });
 
 var T3_STORAGE_CLEANUP = {
@@ -18700,6 +18714,7 @@ var setup = fn2("setup")(function* (sourceEnv, options) {
         env,
         file,
         subagentCacheTtl: options.subagentCacheTtl,
+        ...options.claude === undefined ? {} : { choices: options.claude },
         dryRun: options.dryRun
       })))
     ]
@@ -18830,9 +18845,15 @@ var Choices = Struct({
   justBash: optionalKey2(Boolean3),
   fff: optionalKey2(Boolean3)
 });
+var ClaudeChoices = Struct({
+  denyNativeWeb: optionalKey2(Boolean3),
+  omitGitInstructions: optionalKey2(Boolean3),
+  highRootEffort: optionalKey2(Boolean3)
+});
 var schemas4 = {
   setup: Struct({
     subagentCacheTtl: Literals(CACHE_TTLS),
+    claude: optionalKey2(ClaudeChoices),
     t3Workflow: optionalKey2(Boolean3),
     target: optionalKey2(Literals(SETUP_TARGETS)),
     installedPackageRoot: optionalKey2(String5),

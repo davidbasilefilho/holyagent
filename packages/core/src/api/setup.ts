@@ -30,10 +30,17 @@ const Choices = Schema.Struct({
   fff: Schema.optionalKey(Schema.Boolean),
 })
 
+const ClaudeChoices = Schema.Struct({
+  denyNativeWeb: Schema.optionalKey(Schema.Boolean),
+  omitGitInstructions: Schema.optionalKey(Schema.Boolean),
+  highRootEffort: Schema.optionalKey(Schema.Boolean),
+})
+
 /** Strict operation inputs; host environment and process access remain trusted services. */
 export const schemas = {
   setup: Schema.Struct({
     subagentCacheTtl: Schema.Literals(CACHE_TTLS),
+    claude: Schema.optionalKey(ClaudeChoices),
     t3Workflow: Schema.optionalKey(Schema.Boolean),
     target: Schema.optionalKey(Schema.Literals(SETUP_TARGETS)),
     installedPackageRoot: Schema.optionalKey(Schema.String),
