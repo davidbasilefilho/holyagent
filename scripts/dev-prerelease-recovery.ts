@@ -170,11 +170,20 @@ export const reconcileDevRelease = (expected: DevReleaseTarget, io: DevReleaseIO
     yield* io.confirmCurrentDev
   })
 
-const local = (command: Bun.$.ShellPromise, detail: string) =>
+/**
+ * Run one local command quietly. A failure keeps the tail of the command's output, because the
+ * GitHub write steps print the API rejection there and a bare message hides why a write failed.
+ */
+export const runLocal = (command: Bun.$.ShellPromise, detail: string) =>
   Effect.tryPromise({
     try: () => command.quiet().text(),
-    catch: () => new RecoveryError({ detail }),
+    catch: (cause) => {
+      if (!(cause instanceof $.ShellError)) return new RecoveryError({ detail })
+      const output = `${cause.stderr.toString()}\n${cause.stdout.toString()}`.trim()
+      return new RecoveryError({ detail: output ? `${detail}: ${output.slice(-500)}` : detail })
+    },
   })
+const local = runLocal
 
 const github = (token: string) => {
   const get = (path: string, missing = false) =>
