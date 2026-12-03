@@ -1,0 +1,56 @@
+{
+  "id": "assignment-0mx7mkt5y-pf08",
+  "intentId": "intent-0mx7lyl8j-5i0u",
+  "intentRevision": 1,
+  "roleTask": "Worker.implementation",
+  "slug": "in-worktree-c-users-david-basile-dev",
+  "objective": "In worktree C:/Users/david.basile/dev/holyagent-perf-hook-latency, cut HolyAgent Claude hook latency with a measured hillclimb: first measure the unmodified baseline (dev faff180b) of each hook (SessionStart, UserPromptSubmit, PreToolUse Bash/Workflow/*, PostToolUse Agent) cold and warm plus a typical turn, saving it to perf-results/baseline.md in the worktree (untracked, never committed); then merge the four Bash PreToolUse hooks, narrow the PreToolUse '*' matcher, shorten the CLI no-op path, keep only measured gains, and record each step in perf-results/iterations.md. Also note: parallel Agent launches made the PostToolUse Agent hook fail with StateLocked; reduce that lock contention if it is in the hook path.",
+  "state": "Running",
+  "scope": [],
+  "constraints": [
+    "Owner's binding words: 'lembre-se: eficiência (custo/cache e latência), precisão/revisão, segurança, performance e adaptação, sem cerimônia ineficiente'. Weigh cost, cache and latency, precision, security, performance and adaptation in every choice, and add no ceremony that buys nothing.",
+    "Work only inside the worktree named in the objective (a fresh branch from dev at faff180b). Run 'bun install --frozen-lockfile' there first and the gates as 'bunx --no-install mise run <task>'. Make no commit, checkout, push or edits under .git/ or .holyagent/: the root owns version control; report changed paths.",
+    "Rebuild generated plugin files with 'bunx --no-install mise run build' after source changes; never hand-edit dist files.",
+    "Follow AGENTS.md (Effect, Effect Schema at boundaries, Bun APIs, JSDoc on exports). Leave unrelated refactors out; name them in the report instead."
+  ],
+  "criteria": [
+    {
+      "text": "'bunx --no-install mise run verify' passes in the worktree",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "Each behavior change has a test that fails without it",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "Changes stay within the Intent's requirements",
+      "blocking": true,
+      "dimension": "scope"
+    },
+    {
+      "text": "Every guarantee the hooks gave before still holds (same context injected, same records made)",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Each kept change shows a measured median latency gain against the saved baseline with the method stated",
+      "blocking": true,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "packages",
+    "perf-results"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "high",
+    "startedAt": "2026-12-03T14:03:32.903Z"
+  },
+  "createdAt": "2026-12-03T14:03:32.903Z"
+}
