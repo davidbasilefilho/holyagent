@@ -23,6 +23,7 @@
     "The immutable #195 dev package 0.4.0-dev.2026-12-01.17-07-02.gafa27b0 was independently verified from npm against the exact squash bundles and registry integrity. The packaged public setup codex -f --dry-run proposed backing up a synthetic foreign AGENTS.md, and a recursive comparison confirmed zero profile changes. Protected Publish 46704294657 later recovered the prior GitHub prerelease at tag holyagent-0.4.0-dev.2026-12-01.17-07-02.gafa27b0 on afa27b0753b6664db05c2231dca0ad3ec453f04d; its asset SHA-256 is the npm tarball SHA-256. No republish. Use the newer separately verified immutable #201 version for combined local testing."
   ],
   "revision": 1,
-  "state": "Open",
+  "state": "Closed",
+  "closeReason": "Delivered by merged PR #195 into dev.",
   "createdAt": "2026-11-30T10:53:04.769Z"
 }
