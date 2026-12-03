@@ -6,6 +6,7 @@ import { pathToFileURL } from "node:url"
 import { Effect } from "effect"
 
 import { run } from "../src/cli/program.ts"
+import { OWNED_GUIDANCE } from "../src/instructions/skills.ts"
 import { codexSkillFiles } from "../src/setup/codex/assets.ts"
 import { decodeRecord } from "../src/toon.ts"
 import { scratch } from "./setup-fixture.ts"
@@ -98,7 +99,9 @@ test("only the agent exposes the Cloud exporter and typed help", async () => {
     expect(help.code).toBe(0)
     expect(toonOutput(help)).toMatchObject({
       commands: expect.arrayContaining([
-        expect.objectContaining({ usage: "setup codex cloud --output <path.zip> [--dry-run]" }),
+        expect.objectContaining({
+          usage: "setup codex cloud [--instructions | --apply | --output <path.zip>] [--dry-run]",
+        }),
       ]),
     })
     const publicHelp = await invoke(args, "public")
@@ -120,7 +123,9 @@ test("only the agent exposes the Cloud exporter and typed help", async () => {
 
 test("internal argument failures and dry-run use TOON without touching the profile or writing a ZIP", async () => {
   for (const [args, message] of [
-    [[], "Missing --output"],
+    [["--apply", "--output", "file.zip"], "Choose one Cloud mode"],
+    [["--instructions", "--apply"], "Choose one Cloud mode"],
+    [["--dry-run"], "--dry-run requires"],
     [["--output", "preview.zip", "--typo"], "typo"],
     [["--output", "preview.zip", "extra"], "Expected 0 argument"],
   ] as const) {
@@ -152,15 +157,23 @@ test("the ZIP is a deterministic portable plugin with bundled skills and no loca
     version: "0.4.0-dev.test",
     cloudActivation: "unverified",
     nextSteps: expect.arrayContaining([
-      expect.stringContaining("Admin console"),
-      expect.stringContaining("Sources"),
+      expect.stringContaining("local archive"),
+      expect.stringContaining("Install script of the existing personal environment"),
+      expect.stringContaining("does not install anything or verify native loading"),
     ]),
   })
+  expect(exported.stdout).not.toMatch(
+    /admin console|workspace.admin|upload plugin|use plugins|authorized import/i,
+  )
   const archive = Buffer.from(
     await Bun.file(join(fixture.directory, "holyagent.zip")).arrayBuffer(),
   )
   const files = contents(archive)
   expect([...files.keys()]).toEqual(["plugin.json", ...codexSkillFiles.map(({ path }) => path)])
+  const shipped = [...files.keys()].flatMap(
+    (path) => /^skills\/([^/]+)\/SKILL\.md$/.exec(path)?.[1] ?? [],
+  )
+  expect(shipped.sort()).toEqual(OWNED_GUIDANCE.map(({ name }) => name).sort())
   expect(JSON.parse(files.get("plugin.json") ?? "")).toMatchObject({
     $schema: "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
     name: "holyagent",
@@ -256,4 +269,38 @@ test("concurrent exports cannot overwrite", async () => {
   expect(
     contents(Buffer.from(await Bun.file(join(fixture.directory, "race.zip")).arrayBuffer())).size,
   ).toBe(1 + codexSkillFiles.length)
+})
+
+test("instructions are read-only, and Cloud apply previews the exact environment profile", async () => {
+  for (const flags of [[], ["--instructions"]]) {
+    const instructions = await exportWith(flags)
+    expect(instructions.code).toBe(0)
+    expect(toonOutput(instructions)).toMatchObject({
+      status: "instructions",
+      version: "0.4.0-dev.test",
+      cloudActivation: "unverified",
+      steps: expect.arrayContaining([expect.stringContaining("Bun first and npm as a fallback")]),
+    })
+  }
+  for (const invalid of ["", "relative-home"]) {
+    const missing = await exportWith(["--apply"], invalid)
+    expect(missing.code).toBe(2)
+    expect(toonOutput(missing)).toMatchObject({
+      error: { tag: "Usage", message: expect.stringContaining("absolute CODEX_HOME") },
+    })
+  }
+  const preview = await exportWith(["--apply", "--dry-run"])
+  expect(preview.code).toBe(0)
+  expect(preview.stdout).not.toContain("npm install -g @openai/codex")
+  expect(toonOutput(preview)).toMatchObject({
+    status: "preview",
+    codexHome: profile,
+    cloudActivation: "unverified",
+    steps: expect.arrayContaining([
+      expect.stringContaining("keeping existing settings"),
+      expect.stringContaining("agents/"),
+    ]),
+  })
+  expect(await readdir(profile)).toEqual(["config.toml"])
+  expect(await Bun.file(join(profile, "config.toml")).text()).toBe("# Unchanged\n")
 })

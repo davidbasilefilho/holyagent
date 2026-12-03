@@ -183,7 +183,7 @@ const conflictedProfile = async () => {
 }
 
 test("the packed public setup installs the evidence-first root rule and babysit cases", async () => {
-  const output = await child(["setup", "codex", "--non-interactive"])
+  const output = await child(["setup", "codex", "--non-interactive", "--skip-ctx7"])
   expect(output.code, output.stdout + output.stderr).toBe(0)
   const home = nativeHome()
   const startup = await Bun.file(join(home, "AGENTS.md")).text()
@@ -212,7 +212,7 @@ test("default-profile TUI lists both conflicts and cancels without writing", asy
   // Setup reports the canonical profile. On macOS, TMPDIR itself may use a symlinked ancestor.
   const configPath = await realpath(config)
   const instructionsPath = await realpath(instructions)
-  const cancelled = await tui(["setup", "codex"], async (input) => {
+  const cancelled = await tui(["setup", "codex", "--skip-ctx7"], async (input) => {
     const review = await input.review(input.initial)
     expect(review.conflicts?.map(({ file }) => file).toSorted()).toEqual(
       [configPath, instructionsPath].toSorted(),
@@ -234,7 +234,7 @@ test("default-profile TUI lists both conflicts and cancels without writing", asy
 test("default-profile TUI rejects an edit after review before writing", async () => {
   const { config, instructions } = await conflictedProfile()
   const edited = originalConfig + "# new edit\n"
-  const result = await tui(["setup", "codex"], async (input) => {
+  const result = await tui(["setup", "codex", "--skip-ctx7"], async (input) => {
     await input.review(input.initial)
     await Bun.write(config, edited)
     await expect(input.apply(input.initial, new AbortController().signal)).rejects.toThrow(
@@ -251,7 +251,7 @@ test("default-profile TUI keeps user instructions and installs one idempotent ma
   const { config, instructions } = await conflictedProfile()
   // Keep both review/apply iterations in the same TUI session. Browser discovery on Windows
   // queries native registries before each launch and is unrelated to these profile assertions.
-  const output = await tui(["setup", "codex"], async (input) => {
+  const output = await tui(["setup", "codex", "--skip-ctx7"], async (input) => {
     const apply = async () => {
       await input.review(input.initial)
       const applied = await input.apply(input.initial, new AbortController().signal)
@@ -278,7 +278,7 @@ test.each(["--force", "-f"] as const)(
     await Bun.write(file, marker)
     await Bun.write(config, originalConfig)
     await Bun.write(auth, '{"fixture":true}\n')
-    const base = ["setup", "codex", "--non-interactive"]
+    const base = ["setup", "codex", "--non-interactive", "--skip-ctx7"]
     const blocked = await child(base)
     expect(blocked.code).toBe(1)
     expect(blocked.stdout).toContain("Existing Codex AGENTS.md needs review")
@@ -305,14 +305,14 @@ test("a failed native plugin check restores explicitly replaced AGENTS.md", asyn
   await Bun.write(file, marker)
   await Bun.write(join(home, "config.toml"), originalConfig)
   env.HOLYAGENT_FIXTURE_CODEX_LIST_FAIL = "1"
-  const failed = await child(["setup", "codex", "--non-interactive", "--force"])
+  const failed = await child(["setup", "codex", "--non-interactive", "--skip-ctx7", "--force"])
   expect(failed.code).toBe(1)
   expect(failed.stdout).toContain("Restored the previous AGENTS.md")
   expect(await Bun.file(file).text()).toBe(marker)
 }, 25_000)
 
 const initLegacy = async () => {
-  const args = ["setup", "codex", "--non-interactive"]
+  const args = ["setup", "codex", "--non-interactive", "--skip-ctx7"]
   const initial = await child(args)
   expect(initial.code, initial.stdout + initial.stderr).toBe(0)
   const home = nativeHome()
@@ -333,7 +333,7 @@ const initLegacy = async () => {
 
 test("the public TUI requires a reviewed choice before clearing receipt-backed delegation keys", async () => {
   const { config, before } = await initLegacy()
-  const result = await tui(["setup", "codex"], async (input) => {
+  const result = await tui(["setup", "codex", "--skip-ctx7"], async (input) => {
     const review = await input.review(input.initial)
     const state = reviewed({ ...initialState(input.initial, true), screen: "review" }, review)
     expect(reviewActions(state)).toContain("repair-delegation")

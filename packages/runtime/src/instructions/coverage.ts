@@ -28,10 +28,6 @@ const EXISTING_COVERAGE = {
       section: "root/skills.md",
       phrase: "load the state-mode skill for handoff durability",
     },
-    "R-VISUAL-ITERATION": {
-      section: "skills/visual-judging/SKILL.md",
-      phrase: "Preserve the original revision, rendered evidence and conditions",
-    },
     "R-DESIGN-QUALITY": {
       section: "design-core/core.md",
       phrase: "fluid component and route animation",
@@ -48,20 +44,11 @@ const EXISTING_COVERAGE = {
       section: "design-core/core.md",
       phrase: "after layout and states are stable",
     },
-    "R-PERFORMANCE": {
-      section: "skills/performance-iteration/SKILL.md",
-      phrase: "Compare the final revision with that baseline",
-    },
-    "R-PERFORMANCE-ORDER": {
-      section: "skills/performance-iteration/SKILL.md",
-      phrase: "Preserve the original revision, conditions and results as the baseline",
-    },
     "R-SKILLS": {
       section: "root/skills.md",
       phrase:
         "complete and accept baseline collection before dispatching any task source-writing Assignment",
     },
-    "R-PERFORMANCE-ROUTE": { section: "root/delegating.md", phrase: "performance-iteration" },
     "R-HILLCLIMB-BASELINE": {
       section: "skills/hillclimb/SKILL.md",
       phrase: "smallest reproducible baseline",
@@ -85,10 +72,6 @@ const EXISTING_COVERAGE = {
     "R-HILLCLIMB-EVIDENCE": {
       section: "skills/hillclimb/SKILL.md",
       phrase: "Check that the treatment ran",
-    },
-    "R-HILLCLIMB-REUSE": {
-      section: "skills/hillclimb/SKILL.md",
-      phrase: "`performance-iteration` for controlled measurement",
     },
     "R-GPT-PROSE": {
       carriedBy: "scripts/stop-slop-policy.test.ts",
@@ -193,26 +176,13 @@ const EXISTING_COVERAGE = {
       phrase: "Address optional changes only when materially useful and within scope",
     },
     "R-SCREEN": { section: "root/assignments.md", phrase: "Pass `--screen` in the draft" },
-    "R-VISUAL": {
-      section: "skills/visual-judging/SKILL.md",
-      phrase:
-        "Your own final pass, after any required independent visual review, decides acceptance",
-    },
     "R-OWNEDROUTES": {
       section: "root/skills.md",
       phrase: "Read the relevant HolyAgent guidance file on demand",
     },
-    "R-DOCLOOKUP": {
-      section: "skills/documentation-lookup/SKILL.md",
-      phrase: "Verify the result against the primary source",
-    },
     "R-DEVSERVER": {
       section: "root/skills.md",
       phrase: "start the one target per platform that the visual specialists share",
-    },
-    "R-EVIDENCE": {
-      section: "skills/evidence-judging/SKILL.md",
-      phrase: "Choose the evidence by claim",
     },
     "R-VCS": {
       section: "root/version-control.md",
@@ -236,7 +206,7 @@ const EXISTING_COVERAGE = {
     },
     "R-CI": {
       carriedBy: "packages/runtime/src/instructions/babysit.md",
-      phrase: "Record repository, ref, exact SHA",
+      phrase: "Use a supported watcher or a completion notification with bounded waits",
     },
     "R-NOASK": {
       section: "root/asking.md",
@@ -426,10 +396,6 @@ const EXISTING_COVERAGE = {
       section: "root/skills.md",
       phrase: "load the state-mode skill for handoff durability",
     },
-    "R-VISUAL-ITERATION": {
-      section: "skills/visual-judging/SKILL.md",
-      phrase: "Preserve the original revision, rendered evidence and conditions",
-    },
     "R-DESIGN-QUALITY": {
       section: "design-core/core.md",
       phrase: "fluid component and route animation",
@@ -446,20 +412,11 @@ const EXISTING_COVERAGE = {
       section: "design-core/core.md",
       phrase: "stabilize layout and states before tuning motion",
     },
-    "R-PERFORMANCE": {
-      section: "skills/performance-iteration/SKILL.md",
-      phrase: "Compare the final revision with that baseline",
-    },
-    "R-PERFORMANCE-ORDER": {
-      section: "skills/performance-iteration/SKILL.md",
-      phrase: "Preserve the original revision, conditions and results as the baseline",
-    },
     "R-SKILLS": {
       section: "root/skills.md",
       phrase:
         "complete and accept baseline collection before dispatching any task source-writing Assignment",
     },
-    "R-PERFORMANCE-ROUTE": { section: "root/delegating.md", phrase: "performance-iteration" },
     "R-HILLCLIMB-BASELINE": {
       section: "skills/hillclimb/SKILL.md",
       phrase: "smallest reproducible baseline",
@@ -483,10 +440,6 @@ const EXISTING_COVERAGE = {
     "R-HILLCLIMB-EVIDENCE": {
       section: "skills/hillclimb/SKILL.md",
       phrase: "Check that the treatment ran",
-    },
-    "R-HILLCLIMB-REUSE": {
-      section: "skills/hillclimb/SKILL.md",
-      phrase: "`performance-iteration` for controlled measurement",
     },
     "R-GPT-PROSE": {
       carriedBy: "scripts/stop-slop-policy.test.ts",
@@ -597,10 +550,6 @@ const EXISTING_COVERAGE = {
     "R-OWNEDROUTES": {
       section: "root/skills.md",
       phrase: "Read the relevant HolyAgent guidance file on demand",
-    },
-    "R-DOCLOOKUP": {
-      section: "skills/documentation-lookup/SKILL.md",
-      phrase: "Verify the result against the primary source",
     },
     "R-DEVSERVER": {
       section: "root/skills.md",
@@ -805,22 +754,13 @@ const EXISTING_COVERAGE = {
       section: "roles/worker-visual/design.md",
       phrase: "read that file first, then build and inspect against its checklist and capture list",
     },
-    "R-VISUAL": {
-      section: "skills/visual-judging/SKILL.md",
-      phrase:
-        "Your own final pass, after any required independent visual review, decides acceptance",
-    },
-    "R-EVIDENCE": {
-      section: "skills/evidence-judging/SKILL.md",
-      phrase: "Choose the evidence by claim",
-    },
     "R-STATE": {
       section: "skills/state-mode/SKILL.md",
       phrase: "set the mode with `holyagent-cli state mode <mode>`",
     },
     "R-CI": {
       carriedBy: "packages/runtime/src/instructions/babysit.md",
-      phrase: "Record repository, ref, exact SHA",
+      phrase: "Use a supported watcher or a completion notification with bounded waits",
     },
     "R-GUIDE": {
       section: "skills/instruction-writing/SKILL.md",
@@ -844,10 +784,6 @@ const EXISTING_COVERAGE = {
       section: "root/skills.md",
       phrase: "load the state-mode skill for handoff durability",
     },
-    "R-VISUAL-ITERATION": {
-      section: "skills/visual-judging/SKILL.md",
-      phrase: "Preserve the original revision, rendered evidence and conditions",
-    },
     "R-DESIGN-QUALITY": {
       section: "design-core/core.md",
       phrase: "fluid component and route animation",
@@ -864,20 +800,11 @@ const EXISTING_COVERAGE = {
       section: "design-core/core.md",
       phrase: "motion follows stable layout and states",
     },
-    "R-PERFORMANCE": {
-      section: "skills/performance-iteration/SKILL.md",
-      phrase: "Compare the final revision with that baseline",
-    },
-    "R-PERFORMANCE-ORDER": {
-      section: "skills/performance-iteration/SKILL.md",
-      phrase: "Preserve the original revision, conditions and results as the baseline",
-    },
     "R-SKILLS": {
       section: "root/skills.md",
       phrase:
         "complete and accept baseline collection before dispatching any task source-writing Assignment",
     },
-    "R-PERFORMANCE-ROUTE": { section: "root/delegating.md", phrase: "performance-iteration" },
     "R-HILLCLIMB-BASELINE": {
       section: "skills/hillclimb/SKILL.md",
       phrase: "smallest reproducible baseline",
@@ -901,10 +828,6 @@ const EXISTING_COVERAGE = {
     "R-HILLCLIMB-EVIDENCE": {
       section: "skills/hillclimb/SKILL.md",
       phrase: "Check that the treatment ran",
-    },
-    "R-HILLCLIMB-REUSE": {
-      section: "skills/hillclimb/SKILL.md",
-      phrase: "`performance-iteration` for controlled measurement",
     },
     "R-GPT-PROSE": {
       section: "specialist/conduct.md",
@@ -1015,10 +938,6 @@ const EXISTING_COVERAGE = {
     "R-OWNEDROUTES": {
       section: "root/skills.md",
       phrase: "Read the relevant HolyAgent guidance file on demand",
-    },
-    "R-DOCLOOKUP": {
-      section: "skills/documentation-lookup/SKILL.md",
-      phrase: "Verify the result against the primary source",
     },
     "R-DEVSERVER": {
       section: "root/skills.md",
@@ -1223,22 +1142,13 @@ const EXISTING_COVERAGE = {
       section: "roles/worker-visual/design.md",
       phrase: "read that file first, then build and inspect against its checklist and capture list",
     },
-    "R-VISUAL": {
-      section: "skills/visual-judging/SKILL.md",
-      phrase:
-        "Your own final pass, after any required independent visual review, decides acceptance",
-    },
-    "R-EVIDENCE": {
-      section: "skills/evidence-judging/SKILL.md",
-      phrase: "Choose the evidence by claim",
-    },
     "R-STATE": {
       section: "skills/state-mode/SKILL.md",
       phrase: "set the mode with `holyagent-cli state mode <mode>`",
     },
     "R-CI": {
       carriedBy: "packages/runtime/src/instructions/babysit.md",
-      phrase: "Record repository, ref, exact SHA",
+      phrase: "Use a supported watcher or a completion notification with bounded waits",
     },
     "R-GUIDE": {
       section: "skills/instruction-writing/SKILL.md",
@@ -1283,6 +1193,38 @@ const EVIDENCE_AND_STEERING = {
   },
 } as const satisfies Record<string, Coverage>
 
+const WORKFLOW = "skills/holyagent-workflow/SKILL.md"
+const HILLCLIMB = "skills/hillclimb/SKILL.md"
+
+const CONSOLIDATED = {
+  "R-OWNED-WORKFLOW-ROUTE": {
+    carriedBy: "packages/runtime/src/instructions/skill-catalog.ts",
+    phrase: "comparison, steering, multiple owners, or material risk",
+  },
+  "R-OWNED-WORKFLOW-HOST": { section: WORKFLOW, phrase: "separate from approvals" },
+  "R-OWNED-WORKFLOW-RECORD": { section: WORKFLOW, phrase: "direction, scope" },
+  "R-PERFORMANCE-ROUTE": {
+    section: "root/delegating.md",
+    phrase: "load `hillclimb` and preserve the original baseline before source changes",
+  },
+  "R-PERFORMANCE": { section: HILLCLIMB, phrase: "Include cold and warm runs when relevant" },
+  "R-PERFORMANCE-ORDER": {
+    section: HILLCLIMB,
+    phrase: "Link evidence and handoff to the measured SHA",
+  },
+  "R-VISUAL-ITERATION": { section: HILLCLIMB, phrase: "bind acceptance to the tested revision" },
+  "R-HILLCLIMB-REUSE": {
+    section: HILLCLIMB,
+    phrase: "the root's procedures for visual acceptance and evidence arbitration",
+  },
+  "R-VISUAL": { section: "root/skills.md", phrase: "Your final pass decides visual acceptance" },
+  "R-EVIDENCE": { section: "root/evidence-arbitration.md", phrase: "Match proof to the finding" },
+  "R-DOCLOOKUP": {
+    section: "specialist/library-documentation.md",
+    phrase: "Context7 CLI is a required standard dependency",
+  },
+} as const satisfies Record<string, Coverage>
+
 const DELIVERY_COVERAGE = {
   "R-SKILL-DESCRIPTION": {
     section: "skills/instruction-writing/SKILL.md",
@@ -1303,13 +1245,25 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
   "claude-5.5": {
     ...EXISTING_COVERAGE["claude-5.5"],
     ...EVIDENCE_AND_STEERING,
+    ...CONSOLIDATED,
     ...DELIVERY_COVERAGE,
   },
-  "gpt-6": { ...EXISTING_COVERAGE["gpt-6"], ...EVIDENCE_AND_STEERING, ...DELIVERY_COVERAGE },
-  "gpt-6.2": { ...EXISTING_COVERAGE["gpt-6"], ...EVIDENCE_AND_STEERING, ...DELIVERY_COVERAGE },
+  "gpt-6": {
+    ...EXISTING_COVERAGE["gpt-6"],
+    ...EVIDENCE_AND_STEERING,
+    ...CONSOLIDATED,
+    ...DELIVERY_COVERAGE,
+  },
+  "gpt-6.2": {
+    ...EXISTING_COVERAGE["gpt-6"],
+    ...EVIDENCE_AND_STEERING,
+    ...CONSOLIDATED,
+    ...DELIVERY_COVERAGE,
+  },
   "kimi-k3.1": {
     ...EXISTING_COVERAGE["kimi-k3.1"],
     ...EVIDENCE_AND_STEERING,
+    ...CONSOLIDATED,
     ...DELIVERY_COVERAGE,
   },
 }

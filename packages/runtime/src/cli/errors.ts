@@ -133,6 +133,8 @@ const HINTS: Readonly<Record<string, string>> = {
     "Leave the mode as it is and work with it. To change it deliberately, move the records by hand first: the command never moves or deletes them.",
   CodexCloudExportFailure:
     "Check the output path and run `holyagent-cli setup codex cloud --help`.",
+  CodexCloudProfileFailure:
+    "Keep the selected startup profile and review the native Codex setup diagnostic. Setup does not install or update the managed CLI.",
   StateLocked: "Another process holds the state lock; retry in a moment.",
   Unauthorized: "Use the operation only through a host that grants the required authority.",
   StateIo:

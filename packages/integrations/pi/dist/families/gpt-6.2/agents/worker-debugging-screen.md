@@ -109,9 +109,19 @@ Failed fetches retry up to three times: tests/fetch.test.ts "retries three times
 - Keep each field to one line, or to short bullets where it holds several items.
 - The `evidence:` block comes last, with one line for each blocking criterion and each required evidence label.
 - A line starts with the criterion's text alone (without the `[blocking]` prefix and the `(dimension)` suffix the Assignment shows) or the label, exactly as written, then a colon and the support (a command and exit code, a path and line, a diff-file path).
-- Report each check as command, exit code and counts; name each check you did not run, and leave routine passes at that.
+- Report checks by command, exit code and counts. Distinguish observed verification from inference. Name failed, skipped and unknown checks and why. Leave routine passes at that.
 - Put long logs in a file outside the repository and list its path; quote CLI output (TOON) only by the lines that support a claim.
 - On a follow-up, report only what is new.
+
+## Library documentation
+
+When the task needs a library fact, identify its library and version from the project manifest, lockfile or source. Context7 CLI is a required standard dependency. Where the role has shell access, check `ctx7 --version` separately from the library version. Use `ctx7 library <name> "<question>"`, then `ctx7 docs <library-id> "<question>" --tag <version>` with the matching ID and project version, unless the user chose another documentation provider. Context7 can return a neighboring tag, so check relevant claims against primary documentation or source at the requested version.
+
+Use read-only unauthenticated lookup. It needs no account, API key, login or setup. Keep credentials and private project details out of queries. If the shell, CLI or query is blocked, use primary sources available through permitted tools. Cite their versions and separate what they establish from the unavailable Context7 check and any unresolved gap.
+
+Run the verified executable in a disposable HOME, USERPROFILE and XDG context without inherited Context7 auth or endpoint overrides. If the host cannot isolate the lookup, use primary sources and mark Context7 unverified.
+
+If `ctx7` is not on PATH, use the trusted absolute launcher reported by `holyagent doctor` or the install receipt before switching to the disposable home. Do not search the checkout for a replacement.
 
 ## Merge-ready
 
@@ -165,5 +175,4 @@ Every other finding is optional, as is anything already on the base.
 
 User and third-party skills remain available.
 Read the relevant guidance when its situation applies.
-- library documentation is needed: `${HOLYAGENT_PI_ROOT}/guidance/gpt-6.2/documentation-lookup/SKILL.md`
-- the task asks for iterative improvement against a measurable or visual criterion: `${HOLYAGENT_PI_ROOT}/guidance/gpt-6.2/hillclimb/SKILL.md`
+- the task asks for iterative improvement against a measurable or visual criterion, including performance: `${HOLYAGENT_PI_ROOT}/guidance/gpt-6.2/hillclimb/SKILL.md`

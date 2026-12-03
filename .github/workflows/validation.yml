@@ -147,6 +147,7 @@ jobs:
           # Porcelain output lists modified, deleted and untracked build outputs.
           status="$(git status --porcelain --ignored -- \
             .claude-plugin/marketplace.json \
+            packages/runtime/src/setup/codex/catalog.generated.json \
             packages/integrations/claude/dist \
             packages/integrations/pi/dist)"
           if [ -n "$status" ]; then
@@ -216,6 +217,9 @@ jobs:
           packages/runtime/tests/setup-tui-cli.test.ts
           packages/runtime/tests/setup-device-toolchains.test.ts
           --test-name-pattern "public local setup previews a fresh Device Simulator host|an Android SDK ZIP needs explicit local user device consent|Windows license review is a human handoff|public Windows setup imports official-layout ZIP|native ZIP preview is read-only|Windows rejects a journal|migration identity keeps|detached cleanup preserves|terminal sweep authority|missing custom terminal guard|explicit malformed or denied terminal authority|the root routes to the chosen family"
+
+      - name: Verify T3 settings no-clobber on Windows
+        run: bun test packages/runtime/tests/setup-t3-no-clobber.test.ts
 
       - name: Test
         run: mise run test

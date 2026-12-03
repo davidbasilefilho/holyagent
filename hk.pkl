@@ -36,8 +36,14 @@ hooks {
           )
         }
       }
-      ["versions"] {
+      ["codex-skills"] {
         depends = "generated"
+        check = new Command {
+          argv = List("bun", "packages/runtime/scripts/codex-repository-skills.ts", "--stage")
+        }
+      }
+      ["versions"] {
+        depends = "codex-skills"
         condition = #"any(git.staged_files, {# == "package.json"})"#
         check = new Command {
           argv = List(

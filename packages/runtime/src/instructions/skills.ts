@@ -123,6 +123,14 @@ export const DESIGN_SKILLS: ReadonlyArray<string> = [
 /** The folder of a family that holds its skills, relative to the family folder. */
 export const SKILLS_PATH = "skills"
 
+/** The workflow shares a family's evidence and steering section with the root prompt. */
+const WORKFLOW_PATH = "holyagent-workflow/SKILL.md"
+const EVIDENCE_AND_STEERING_PATH = "root/evidence-and-steering.md"
+const EVIDENCE_AND_STEERING_MARKER = "<!-- evidence-and-steering -->"
+const EVIDENCE_ARBITRATION_PATH = "root/evidence-arbitration.md"
+const ROOT_SKILLS_PATH = "root/skills.md"
+const CODEX_WAIT_NOTE = / <!-- codex-wait: ([^\r\n]+?) -->/g
+
 const sourceProblem = (source: string, problem: string) =>
   Effect.fail(new InstructionsError({ path: source, cause: problem }))
 
@@ -147,16 +155,13 @@ export const embedMateriality = (
   )
 }
 
-/**
- * A design skill's source with the marker line replaced by the shared design core. A source without
- * exactly one marker line fails, because the skill would ship without its core.
- */
-const withDesignCore = (text: string, core: string, source: string) => {
+/** Replace a required single marker with its shared section. Missing or duplicate markers fail. */
+const withSection = (text: string, marker: string, section: string, source: string) => {
   const lines = text.split("\n")
-  const at = lines.indexOf(DESIGN_CORE_MARKER)
-  if (at === -1 || lines.indexOf(DESIGN_CORE_MARKER, at + 1) !== -1)
-    return sourceProblem(source, `must hold the line ${DESIGN_CORE_MARKER} exactly once`)
-  return Effect.succeed([...lines.slice(0, at), core.trim(), ...lines.slice(at + 1)].join("\n"))
+  const at = lines.indexOf(marker)
+  if (at === -1 || lines.indexOf(marker, at + 1) !== -1)
+    return sourceProblem(source, `must hold the line ${marker} exactly once`)
+  return Effect.succeed([...lines.slice(0, at), section.trim(), ...lines.slice(at + 1)].join("\n"))
 }
 
 /**
@@ -170,7 +175,8 @@ export const skillBody = (
   core: string,
   source: string,
 ): Effect.Effect<string, InstructionsError> => {
-  if (DESIGN_SKILLS.includes(path.split("/")[0] ?? "")) return withDesignCore(text, core, source)
+  if (DESIGN_SKILLS.includes(path.split("/")[0] ?? ""))
+    return withSection(text, DESIGN_CORE_MARKER, core, source)
   if (text.split("\n").includes(DESIGN_CORE_MARKER))
     return sourceProblem(source, `holds ${DESIGN_CORE_MARKER} but is not listed in DESIGN_SKILLS`)
   return Effect.succeed(text)
@@ -200,16 +206,18 @@ export const BABYSIT_SKILL: SkillFile = {
 /**
  * The files below a family's `skills/` folder, in path order, ready to write below a harness's
  * private guidance folder. Each `SKILL.md` gets the materiality definition and, for a design skill,
- * the shared design core, then `note(source)` as a frontmatter comment, where `source` is the
- * file's path from the repository root, and the maintainers' notes of {@link stripCitations}
- * removed. Every other file is carried as it is, except dotfiles and symbolic links, which stay out
- * as they did when the skills were globbed. `root` is the folder of the family folders. Failing to
- * read a source, or a marker used wrongly, is an `InstructionsError`.
+ * the shared design core. The workflow embeds the root evidence section. A native Codex artifact
+ * gets the required platform controls and root-only arbitration and visual guidance on demand
+ * rather than in its startup. `note(source)` uses the file's path from the repository root and
+ * becomes a frontmatter comment after {@link stripCitations} drops maintainer notes. Other files are
+ * carried as they are, except dotfiles and symbolic links. `root` is the folder of the family
+ * folders. A failed read or an invalid marker is an `InstructionsError`.
  */
 export const skillFiles = (
   family: Family,
   note: (source: string) => string,
   root: string = INSTRUCTIONS_ROOT,
+  options: { readonly host?: "codex" } = {},
 ): Effect.Effect<ReadonlyArray<SkillFile>, InstructionsError> =>
   Effect.gen(function* () {
     const folder = folderOf(family, root)
@@ -227,15 +235,43 @@ export const skillFiles = (
       materiality,
       `${directory}/${DESIGN_CORE_PATH}`,
     )
+    const workflow = Effect.fnUntraced(function* (text: string, source: string) {
+      const composed = yield* withSection(
+        text,
+        EVIDENCE_AND_STEERING_MARKER,
+        yield* read(EVIDENCE_AND_STEERING_PATH),
+        source,
+      )
+      if (options.host !== "codex") return composed
+      const waitNotes = [...composed.matchAll(CODEX_WAIT_NOTE)]
+      if (family !== "gpt-6.2" || waitNotes.length !== 1)
+        return yield* sourceProblem(
+          source,
+          "expected the GPT-6.2 workflow with one Codex wait note",
+        )
+      const visualSections = (yield* read(ROOT_SKILLS_PATH))
+        .split(/(?=^## )/m)
+        .filter((section) => /^## (?:Visual work|Shared render target)\r?\n/.test(section))
+      const visual = visualSections.filter((part) => part.startsWith("## Visual work"))
+      const target = visualSections.filter((part) => part.startsWith("## Shared render target"))
+      if (visual.length !== 1 || target.length !== 1)
+        return yield* sourceProblem(
+          `${directory}/${ROOT_SKILLS_PATH}`,
+          "expected one Visual work section and one Shared render target section",
+        )
+      const arbitration = yield* read(EVIDENCE_ARBITRATION_PATH)
+      return `${composed.replace(CODEX_WAIT_NOTE, " $1").trimEnd()}\n\n${arbitration.trim()}\n\n${visualSections.map((part) => part.trim()).join("\n\n")}\n`
+    })
     const { files } = yield* listTree(join(folder, SKILLS_PATH), { plain: true })
     const familyFiles = yield* Effect.forEach(files, (path) =>
       Effect.gen(function* () {
         const source = `${directory}/${SKILLS_PATH}/${path}`
         const text = yield* read(`${SKILLS_PATH}/${path}`)
         if (!path.endsWith("SKILL.md")) return { path, content: text }
+        const composed = path === WORKFLOW_PATH ? yield* workflow(text, source) : text
         const body = yield* skillBody(
           path,
-          yield* embedMateriality(text, materiality, source),
+          yield* embedMateriality(composed, materiality, source),
           core,
           source,
         )
@@ -276,49 +312,30 @@ export const OWNED_GUIDANCE: ReadonlyArray<{
     roles: ["root", "Worker.operations"],
   },
   {
-    name: "documentation-lookup",
-    when: "library documentation is needed",
-    roles: [
-      "Librarian.lookup",
-      "Librarian.research",
-      "Worker.implementation",
-      "Worker.integration",
-      "Worker.debugging",
-    ],
-  },
-  {
-    name: "evidence-judging",
-    when: "a specialist verdict needs acceptance or rejection",
-    roles: ["root"],
-  },
-  {
     name: "hillclimb",
-    when: "the task asks for iterative improvement against a measurable or visual criterion",
+    when: "the task asks for iterative improvement against a measurable or visual criterion, including performance",
     roles: [
       "root",
       "Worker.implementation",
       "Worker.integration",
       "Worker.debugging",
+      "Worker.operations",
+      "Worker.validation",
       "Worker.visual",
     ],
+  },
+  {
+    name: "holyagent-workflow",
+    when: "a comparison, conditional change, correction, independent work or material review needs coordination",
+    roles: ["root"],
   },
   {
     name: "instruction-writing",
     when: "writing or reviewing model-facing instructions",
     roles: ["root", "Worker.implementation", "Reviewer.artifact"],
   },
-  {
-    name: "performance-iteration",
-    when: "a task aims to improve measurable performance",
-    roles: ["root", "Worker.operations", "Worker.validation"],
-  },
   { name: "state-mode", when: "a clone has no Intent yet", roles: ["root"] },
   { name: "user-busy", when: "the user is away or says not to ask", roles: ["root"] },
-  {
-    name: "visual-judging",
-    when: "before any visual-task writer, source edit or visual specialist dispatch, and when judging visual work",
-    roles: ["root"],
-  },
   {
     name: "web-design",
     when: "the selected platform is web",

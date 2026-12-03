@@ -72,7 +72,17 @@ evidence:
 <criterion or label>: <support>
 ```
 
-The `evidence:` block comes last, with one line for each blocking criterion and each required evidence label. A line starts with the criterion's text alone (without the `[blocking]` prefix and the `(dimension)` suffix the Assignment shows) or the label, exactly as written, then a colon and the support (a command and exit code, a path and line, a diff-file path). Name each check you did not run. Put long logs in a file outside the repository and list its path. On a follow-up, report only what is new.
+The `evidence:` block comes last, with one line for each blocking criterion and each required evidence label. A line starts with the criterion's text alone (without the `[blocking]` prefix and the `(dimension)` suffix the Assignment shows) or the label, exactly as written, then a colon and the support (a command and exit code, a path and line, a diff-file path). Distinguish observed verification from inference. Name failed, skipped and unknown checks and why. Put long logs in a file outside the repository and list its path. On a follow-up, report only what is new.
+
+## Library documentation
+
+When a library fact matters to the task, identify the library and version from the project manifest, lockfile or source. Context7 CLI is a required standard dependency. A role with authorized shell access checks `ctx7 --version` separately from the library version, then uses `ctx7 library <name> "<question>"` and `ctx7 docs <library-id> "<question>" --tag <version>` for the matching ID and project version. Honor an explicitly selected documentation provider. A nearby indexed tag does not establish the requested version.
+
+Cross-check the relevant claim against primary documentation, source or release notes. If the shell, CLI or query is blocked, use primary sources already available through permitted tools. Report the missing Context7 check separately from what those sources establish. Use read-only unauthenticated queries only and keep credentials and private project details out of them. Do not sign in, request an account or API key, or run Context7 setup. Cite sources and versions and name unresolved gaps.
+
+Run Context7 through a trusted host shell with disposable HOME, USERPROFILE and XDG paths and no inherited Context7 auth or endpoint overrides. If the host cannot isolate the command, use permitted primary sources and say that Context7 was not verified.
+
+If `ctx7` is not on PATH, use the trusted absolute launcher reported by `holyagent doctor` or the install receipt before switching to the disposable home. Do not search the checkout for a replacement.
 
 ## Writing bar for instruction text
 
@@ -120,6 +130,5 @@ Writers follow these rules. A reviewer reports duplication of logic or instructi
 
 User and third-party skills remain available.
 Read the relevant guidance when its situation applies.
-- library documentation is needed: `${CLAUDE_PLUGIN_ROOT}/guidance/claude-5.5/documentation-lookup/SKILL.md`
-- the task asks for iterative improvement against a measurable or visual criterion: `${CLAUDE_PLUGIN_ROOT}/guidance/claude-5.5/hillclimb/SKILL.md`
+- the task asks for iterative improvement against a measurable or visual criterion, including performance: `${CLAUDE_PLUGIN_ROOT}/guidance/claude-5.5/hillclimb/SKILL.md`
 - writing or reviewing model-facing instructions: `${CLAUDE_PLUGIN_ROOT}/guidance/claude-5.5/instruction-writing/SKILL.md`

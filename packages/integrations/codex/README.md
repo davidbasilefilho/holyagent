@@ -24,7 +24,7 @@ Ordinary setup checks the plugin API without pinning the installed CLI. Those ch
 
 ## Managed Codex Cloud
 
-Follow the [managed Codex Cloud guide](../../../docs/install/codex-cloud.md) for export, workspace availability, native startup and runtime verification. The local `CODEX_HOME` setup above does not configure Cloud.
+Use the [Install script in your existing personal environment](../../../docs/install/codex-cloud.md#personal-account-prepare-the-existing-environment). Verify native discovery and use separately in a new managed task. The local `CODEX_HOME` setup above does not configure Cloud.
 
 ## Select the profile in T3 Code
 

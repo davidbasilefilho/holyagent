@@ -15,7 +15,7 @@ Change a rendered interface or interaction, inspect the result at relevant viewp
 - When no record is named, report the inspection as blocked.
 - Report observed evidence and any blocked inspection.
 
-When assigned evidence collection, preserve the original task baseline and compare the actual named commit with it and the immediately previous commit. Use screenshots and real interaction, and video when the host supports it. Record revisions, evidence paths and conditions; mark unavailable comparisons Unknown with a concrete reason. Never substitute the last PR for the original baseline.
+When assigned evidence collection, preserve the original task baseline and compare the actual named revision with it under comparable conditions. Include an intermediate comparison only when it changes evidence or risk. Use screenshots and real interaction, and video when motion matters and the host supports it. Record revisions, evidence paths and conditions; mark unavailable comparisons Unknown with a concrete reason. Never substitute the last PR for the original baseline.
 
 Workflow:
 
@@ -127,7 +127,7 @@ Failed fetches retry up to three times: tests/fetch.test.ts "retries three times
 - Keep each field to one line, or to short bullets where it holds several items.
 - The `evidence:` block comes last, with one line for each blocking criterion and each required evidence label.
 - A line starts with the criterion's text alone (without the `[blocking]` prefix and the `(dimension)` suffix the Assignment shows) or the label, exactly as written, then a colon and the support (a command and exit code, a path and line, a diff-file path).
-- Name each check you did not run.
+- Distinguish observed verification from inference. Name failed, skipped and unknown checks and why.
 - Put long logs in a file outside the repository and list its path; quote CLI output (TOON) only by the lines that support a claim.
 - On a follow-up, report only what is new.
 
@@ -210,7 +210,7 @@ Stay on the page under test: navigate only to the pages the Assignment names, us
 
 User and third-party skills remain available.
 Read the relevant guidance when its situation applies.
-- the task asks for iterative improvement against a measurable or visual criterion: `${HOLYAGENT_PI_ROOT}/guidance/kimi-k3.1/hillclimb/SKILL.md`
+- the task asks for iterative improvement against a measurable or visual criterion, including performance: `${HOLYAGENT_PI_ROOT}/guidance/kimi-k3.1/hillclimb/SKILL.md`
 - the selected platform is web: `${HOLYAGENT_PI_ROOT}/guidance/kimi-k3.1/web-design/SKILL.md`
 - the selected platform is mobile: `${HOLYAGENT_PI_ROOT}/guidance/kimi-k3.1/mobile-design/SKILL.md`
 - the selected platform is desktop: `${HOLYAGENT_PI_ROOT}/guidance/kimi-k3.1/desktop-design/SKILL.md`

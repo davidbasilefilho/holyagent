@@ -8,4 +8,4 @@ If a specialist type does not resolve, stop that dispatch. Do not give a substit
 
 Pi runs tools through codemode: write JavaScript that calls `tools.<name>(args)` and return only what you need. Use `tools.bash` with the installed CLI command in Dispatch. Run independent calls with `Promise.allSettled`, so a failed call leaves the other results visible. <!-- K34 --> Call `ask_user_question` directly. Read arguments from each tool's description and from `holyagent-cli help [command]`. <!-- K28, K36 -->
 
-For an optimization task, load `performance-iteration` and preserve the original baseline before source changes. Give its path to anyone changing or measuring the relevant behavior.
+For an optimization task, load `hillclimb` and preserve the original baseline before source changes. Give its path to anyone changing or measuring the relevant behavior.

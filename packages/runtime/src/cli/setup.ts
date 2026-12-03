@@ -36,7 +36,7 @@ import {
 } from "../setup/scope.ts"
 import { CACHE_TTLS } from "../setup/settings.ts"
 import { Shell, shellLive } from "../setup/shell.ts"
-import type { SetupTarget } from "../setup/steps.ts"
+import { asStep, installCtx7, type SetupTarget } from "../setup/steps.ts"
 import { t3SettingsFile } from "../setup/t3-settings.ts"
 import { saveSetupResult } from "../setup/tui/result-file.ts"
 import { runInteractive, type Terminal } from "../setup/tui/session.ts"
@@ -113,7 +113,7 @@ const PI_USAGE = SETUP_USAGE.replace(" [--subagent-cache-ttl 1h|5m]", "").replac
 )
 
 const CODEX_USAGE =
-  "setup codex [--codex-home <absolute-directory>] [--root-only-catalog <absolute-file>] [--force|-f] [--form headless|normal] [--dry-run] [--non-interactive]"
+  "setup codex [--codex-home <absolute-directory>] [--root-only-catalog <absolute-file>] [--force|-f] [--form headless|normal] [--dry-run] [--non-interactive] [--skip-ctx7]"
 const PublicManifest = Schema.Struct({ name: Schema.Literal("holyagent"), version: Schema.String })
 const installedVersion = (installedPackageRoot: string | undefined) =>
   installedPackageRoot === undefined
@@ -126,7 +126,8 @@ const installedVersion = (installedPackageRoot: string | undefined) =>
         Effect.orElseSucceed(() => undefined),
       )
 
-const codexPlan = (
+/** Share the native profile setup across local UI and the explicit managed Cloud command. */
+export const codexPlan = (
   args: Parameters<typeof stringFlag>[0],
   env: Env,
   cwd: string,
@@ -136,6 +137,8 @@ const codexPlan = (
   managedInstructions?: "review" | "replace",
   delegation?: Choices["codexDelegation"],
   rootInstructions?: Choices["codexRootInstructions"],
+  skipSharedPrerequisites = false,
+  managedCloud = false,
 ) =>
   Effect.gen(function* () {
     const catalog = delegation === "preserve" ? undefined : stringFlag(args, "root-only-catalog")
@@ -149,20 +152,45 @@ const codexPlan = (
       ...(delegation === "repair" ? { repairDelegation: true as const } : {}),
       ...(booleanFlag(args, "force") ? { force: true as const } : {}),
       dryRun,
+      managedCloud,
       ...(catalog === undefined ? {} : { catalog }),
       ...(version === undefined ? {} : { version }),
       ...(expectedPlan === undefined ? {} : { expectedPlan }),
       ...(managedInstructions === undefined ? {} : { managedInstructions }),
     })
-    return delegation === "preserve" && stringFlag(args, "root-only-catalog") !== undefined
-      ? {
-          ...report,
-          lines: [
-            "~ Kept the existing delegation policy instead of applying the requested root-only policy.",
-            ...report.lines,
-          ],
-        }
-      : report
+    const reviewed =
+      delegation === "preserve" && stringFlag(args, "root-only-catalog") !== undefined
+        ? {
+            ...report,
+            lines: [
+              "~ Kept the existing delegation policy instead of applying the requested root-only policy.",
+              ...report.lines,
+            ],
+          }
+        : report
+    if (!reviewed.ok || skipSharedPrerequisites) return reviewed
+    if (booleanFlag(args, "skip-ctx7"))
+      return {
+        ...reviewed,
+        lines: [
+          ...reviewed.lines,
+          "~ ctx7: explicitly skipped; documentation readiness was not verified",
+        ],
+      }
+    if (dryRun)
+      return {
+        ...reviewed,
+        lines: [
+          ...reviewed.lines,
+          "~ ctx7: apply will reuse or install the required CLI and check anonymous documentation",
+        ],
+      }
+    const ctx7 = yield* asStep("ctx7", installCtx7(env, false, true, cwd))
+    return {
+      ...reviewed,
+      lines: [...reviewed.lines, ...ctx7],
+      ok: !ctx7.some((line) => line.startsWith("! ")),
+    }
   }).pipe(
     // Each native probe/apply call supplies its absolute CODEX_HOME explicitly. Remove aliases
     // before merging the child environment so a differently cased Windows key cannot compete.
@@ -188,7 +216,12 @@ const reviewedCodexPlan = (
 ) => {
   let fingerprint: string | undefined
   let generation = 0
-  return (dryRun: boolean, checkReviewedPlan = false, choices?: Choices) =>
+  return (
+    dryRun: boolean,
+    checkReviewedPlan = false,
+    choices?: Choices,
+    skipSharedPrerequisites = false,
+  ) =>
     Effect.gen(function* () {
       const review = dryRun && !checkReviewedPlan
       const current = review ? ++generation : generation
@@ -204,6 +237,7 @@ const reviewedCodexPlan = (
         dryRun ? "review" : "replace",
         choices?.codexDelegation,
         choices?.codexRootInstructions,
+        skipSharedPrerequisites,
       )
       if (review && current === generation)
         fingerprint = "fingerprint" in plan ? plan.fingerprint : undefined
@@ -221,6 +255,7 @@ const codexCommand: Command = {
     "Apply verifies the native marketplace and plugin commands in your installed Codex CLI. Preview does not require Codex. Setup never installs or updates Codex itself and never changes a running session.",
     "If Codex is missing, install the official stable release with npm install -g @openai/codex@latest, then rerun setup. If it is installed but incompatible, update through your existing installer only when its stable release is newer.",
     "This command configures only Codex. It does not require Pi, T3 Code or Claude Code.",
+    "Standard apply installs or reuses ctx7 and checks public documentation without signing in. --skip-ctx7 leaves that readiness unverified.",
     "Ordinary setup uses Codex's native delegation settings and preserves explicit opt-outs. Pass the original Codex 0.172.0 catalog with --root-only-catalog to request audited V1 delegation at depth one.",
     "In a local terminal with a detected ChatGPT desktop app, Codex setup offers a separate optional handoff to the official browser extension store.",
     "--force (-f) opts into replacing conflicting AGENTS.md with a backup and repairing verified legacy HolyAgent delegation keys. Other profile settings are kept.",
@@ -233,6 +268,7 @@ const codexCommand: Command = {
     form: "string",
     "dry-run": "boolean",
     "non-interactive": "boolean",
+    "skip-ctx7": "boolean",
     "no-tui": "boolean",
   },
   shortFlags: { force: "f" },
@@ -336,14 +372,14 @@ const setupCommand = (target?: SetupTarget, usage = SETUP_USAGE): Command => {
       "report lines: `+` added, `=` already in place, `-` skipped (with --undo: removed), `~` kept or needs you, `!` failed; exit 1 when any step failed",
     notes: [
       "Pi setup uses user scope by default and checks that T3 Code was opened at least once. It does not change Claude Code settings unless you also select Claude Code in bare interactive setup",
-      "installs the ctx7 CLI; authentication is managed separately by Context7. Setup no longer installs external Context7 skills or rules; existing files are left in place",
+      "installs or reuses the required ctx7 CLI and checks public documentation without signing in. Setup no longer installs external Context7 skills or rules; existing files are left in place",
       "when Pi is in use (HOLYAGENT_HOST=pi, or pi on PATH; not in a cloud session), makes Pi's packages match the HolyAgent config: `pi install npm:<name>@<pin>` for each package the config enables that Pi's settings do not list at that pin, and `pi remove npm:<name>` for each feature package the settings list but the config turns off; scope user works on Pi's global settings, project and local on the project's .pi/settings.json with -l; nothing runs while pi.enable is off; re-run setup after changing pi.features or pi.web in the config",
       "internal Claude entry only: merges these keys into the settings file of --scope without changing any value already set: attribution, includeGitInstructions, subagentPromptCacheTtl, modelSettings.claude-opus-5-5 (effortLevel high and autoCompactWindow 450000 for the root), extraKnownMarketplaces, enabledPlugins and permissions.deny for WebSearch and WebFetch",
       "internal Claude entry only: --scope picks the file like Claude Code's scopes: user is CLAUDE_CONFIG_DIR/settings.json, else ~/.claude/settings.json; project is .claude/settings.json and local is .claude/settings.local.json, both in the git top-level of the current directory when that is the current directory or above it and holds a .git entry, else in the current directory (a `~` line says so, outside a repository too); project and local refuse a symlinked settings file or .claude folder with a `!` line; ctx7 is installed for the user whatever the scope",
       "internal Claude entry only: without --scope the scope is user, for the Claude Code settings and the Pi packages alike, unless your own uncommitted .claude/settings.local.json sets holyagent@holyagent to true under enabledPlugins, in a git work tree where git does not track that file, which makes both local (a tracked file, or a folder that is not a trusted git work tree, keeps user and a `~ scope:` line names the file and says --scope local targets it); an explicit false there stops the search and keeps user; a committed .claude/settings.json that enables the plugin never changes the scope, and a `~ scope:` line names the file and says --scope project targets it; the output starts with a `~ scope:` line naming the scope and, when inferred, the file; a symlinked local or project file is not read (a `~ scope:` line says so for local); a local file that is not a JSON object fails with a `!` line naming it and nothing runs",
       "internal Claude settings: setup records their keys, per settings file, in holyagent/setup-records.json under CLAUDE_CONFIG_DIR (else ~/.claude), outside the project",
       "--undo removes from the --scope file only what that record says setup added, and only while the value still equals what setup wrote: a changed value, and a key with no record (set before setup or by an earlier version), is kept and reported with `~`, so remove it by hand; permissions.deny loses only the entries setup added, and parent objects left empty are dropped; removed keys print `-` lines (`= nothing to remove` when absent); the file's record is cleared; ctx7 and the Pi packages stay installed; honors --dry-run",
-      "a failed step is reported and the rest still run; in the internal Claude entry in a claude.ai cloud session (CLAUDE_CODE_REMOTE=true) ctx7 is skipped and the settings are still merged",
+      "a failed step is reported and the rest still run; in the internal Claude entry in a claude.ai cloud session (CLAUDE_CODE_REMOTE=true) ctx7 is skipped and readiness remains unverified while settings are merged",
       `capabilities: ${CAPABILITY_NAMES}; each is one switch of pi.features with the packages, tool settings and doctor check that follow from it (docs/pi/configuration.md); \`--<capability> on|off\` turns one on or off by writing pi.features.<key> to the HolyAgent config of the scope (the user's config.json for user, the project's .holyagent/config.json for project and local), only for a value that differs from what the config decides, and the Pi step then installs or removes its packages in the same run; a capability flag applies directly, without the screen, and is refused with --undo`,
       "--form headless|normal picks the form every capability is applied in; without it setup detects the machine (CI set, a claude.ai cloud session, or no DISPLAY or WAYLAND_DISPLAY on Linux means headless, else normal) and prints a `~ form:` line; the headless form does not offer the desktop capability; the normal form uses the official Cua Driver on PATH and does not install a Pi desktop package",
       "the T3 Code part of setup (the Pi provider, device access, new threads in worktrees and the keys it always applies) has two choices, new threads in worktrees and agent device access; the Pi provider is always on while pi.enable is true; public local setup offers simulator preparation even when prerequisites are missing, without selecting it for you",
@@ -538,6 +574,7 @@ const setupCommand = (target?: SetupTarget, usage = SETUP_USAGE): Command => {
               dryRun: selected?.dryRun ?? booleanFlag(args, "dry-run"),
               skipCtx7:
                 selected?.skipSharedPrerequisites === true || booleanFlag(args, "skip-ctx7"),
+              verifyAnonymousCtx7: selected?.skipSharedPrerequisites !== true,
               ...(searchPreparation ? { searchPreparation } : {}),
               ...(choices.worktrees === undefined ? {} : { worktrees: choices.worktrees }),
               ...(devicePreparation !== undefined
@@ -638,7 +675,12 @@ const setupCommand = (target?: SetupTarget, usage = SETUP_USAGE): Command => {
                     checkReviewedPlan,
                   ) =>
                     harness === "codex"
-                      ? reviewedCodex(dryRun, checkReviewedPlan, choices).pipe(
+                      ? reviewedCodex(
+                          dryRun,
+                          checkReviewedPlan,
+                          choices,
+                          skipSharedPrerequisites,
+                        ).pipe(
                           Effect.map((report) => ({
                             ...report,
                             lines: [hint("Setup harness: Codex"), ...report.lines],
@@ -782,7 +824,7 @@ export const SETUP_COMMANDS = [
       "internal Claude entry only: --scope picks the settings file to check, as for setup; without it the scope is user unless your own uncommitted .claude/settings.local.json enables the plugin in a git work tree where git does not track it (then local), the output starts with an `ok   scope:` line naming the scope and, when inferred, the file, with the same `~ scope:` lines as setup; --fix then merges into that file",
       "the Pi checks run when HOLYAGENT_HOST=pi or pi is on PATH and pi.enable is on; in the public workflow missing Pi fails, while the internal entry prints a `~ pi: not in use` hint; a missing Pi package line names its `pi install` command, and `holyagent setup` installs them",
       "the Pi checks include `ok   pi form:` (headless or normal, detected from the machine as setup does, or named by --form) and one `pi capability <name>` line for each capability the config turns on: `ok` with its form and what applies, `FAIL` naming an unmet system need or a package not listed at its pin, or a `~` line when the form does not offer it (computer-use on a headless machine), which fails nothing; the provider and web kit packages are the `pi base packages` line",
-      "--fix runs the setup steps behind a failing check, prints their lines, then checks again; it never installs Bun, Pi, Node or Pi packages. The ctx7 check verifies CLI availability, not authentication",
+      "--fix runs the setup steps behind a failing check, prints their lines, then checks again; it never installs Bun, Pi, Node or Pi packages. The passive ctx7 check only shows CLI availability. A repair also checks anonymous documentation",
     ],
     flags: { scope: "string", fix: "boolean", form: "string" },
     stateless: true,
@@ -883,7 +925,7 @@ export const PUBLIC_SETUP_COMMANDS: ReadonlyArray<Command> = [
     },
     notes: [
       "Install the Claude Code plugin separately. Setup adds missing settings and keeps existing values.",
-      "--scope defaults to local when untracked local settings enable the plugin, and user otherwise. --subagent-cache-ttl defaults to 1h. Context7 is installed if needed unless you pass --skip-ctx7 or setup runs on claude.ai.",
+      "--scope defaults to local when untracked local settings enable the plugin, and user otherwise. --subagent-cache-ttl defaults to 1h. Standard setup reuses or installs ctx7 and checks anonymous documentation. --skip-ctx7 and the claude.ai cloud route leave that check unverified.",
       "--undo removes only values recorded by setup that are still unchanged. --dry-run previews without writing. Both are off by default.",
       "Claude Code setup runs without a TUI or stdin prompts. --non-interactive and --no-tui are accepted for scripts.",
       "Manage native browser access with Claude Code's /chrome and macOS computer-use with /mcp. Setup never selects a browser, grants OS permissions, or registers OpenCode Browse for Claude Code.",
