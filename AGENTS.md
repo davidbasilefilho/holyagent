@@ -4,7 +4,7 @@ Repository-specific rules live in this file. The active harness's project-instru
 
 ## The session agent
 
-- The root owns the user request, scope, verification, and version control. Follow the HolyAgent guidance for the active harness. Claude Code uses `packages/integrations/claude/dist/agents/holyagent.md`. Pi uses the root prompt assembled by `packages/runtime/src/pi/root-prompt.ts` from the active family. Native Codex uses `packages/runtime/src/setup/codex/skills/holyagent-workflow/SKILL.md`. Handle small, low-risk work directly. Record substantive coordinated work as an Intent and use scoped Assignments when complexity, risk, independent work or review requires it.
+- The root owns the user request, scope, verification, and version control. Follow the HolyAgent guidance for the active harness. Claude Code uses `packages/integrations/claude/dist/agents/holyagent.md`. Pi uses the root prompt assembled by `packages/runtime/src/pi/root-prompt.ts` from the active family. Use the installed HolyAgent integration in Codex; repository skills are not a substitute for it. Handle small, low-risk work directly. Record substantive coordinated work as an Intent and use scoped Assignments when complexity, risk, independent work or review requires it.
 
 ## Code
 
@@ -14,7 +14,7 @@ Repository-specific rules live in this file. The active harness's project-instru
 - Use the Bun Shell `$` from "bun" wherever a process would be spawned.
 - Add only tools that do something Bun and the configured toolchain do not already do. Bun covers the runtime, dependency installation and tests; Oxlint with tsrs checks types and lints, and Oxfmt formats.
 - Write JSDoc on every exported or public function, type, type alias and interface.
-- Start a skill description with the situation, then what the skill does, so a model can tell when to load it.
+- For each published skill, review what its description says the skill does and the concrete situations where the model should load it. Distinguish neighboring skills when useful, with no required opening formula. Edit the canonical description and compare the generated integrations.
 
 ## Done
 
@@ -38,9 +38,9 @@ Repository-specific rules live in this file. The active harness's project-instru
 
 This repository's release convention includes CI checks; HolyAgent's instructions do not carry it.
 
-- Start each ordinary work branch from `dev` and open its PR directly against `dev`. Stack PRs only when the project or user explicitly requires it; then base each dependent PR on its named predecessor. Otherwise keep dependent pieces of one delivery as separate commits in one PR; normal release PRs promote `dev` to `main` with a version strictly newer than `main`. The first PR of a release carries its version bump as a separate commit made with `mise run bump:patch` (or `bump:minor`).
-- For the 0.3.4 transition, the protected `release/0.3.4/integration` branch may promote version 0.3.4 after reconciling the publication repair already on `main`. Its work PRs come from `release/0.3.4/` branches that carry the same version. The promotion requires the usual checks on `main`.
-- A deployment failure alone does not require a version bump. For a focused repair of an unpublished release, create `release/<version>/fix/publication-repair` from fresh `main` and squash its PR directly into `main`. The `version` check requires exact main/head version equality and confirmation that the exact npm version is absent. Never downgrade or overwrite an immutable published version. Retry an already published artifact only after verifying identical identity and provenance; product or source changes to a published artifact require a new version.
+- Start each ordinary work branch from `dev` and open its PR directly against `dev`. Stack PRs only when the project or user explicitly requires it; then base each dependent PR on its named predecessor. Otherwise keep dependent pieces of one delivery as separate commits in one PR. The first PR of a release carries its version bump as a separate commit made with `mise run bump:patch` (or `bump:minor`).
+- Only the same repository's protected `dev` branch may open a release PR into `main`. It must carry a version strictly newer than `main`. No historical promotion or publication-repair branch is an exception. If strict ancestry cannot pass, stop promotion until a reviewed history-preserving PR can reconcile `dev` without bypassing protection.
+- A publication failure alone does not require a new version. Diagnose and use the documented recovery for the exact artifact. Never downgrade or overwrite an immutable version. A source or artifact change after publication requires a new version through `dev`.
 - Protect `main` and `dev` (PRs only, no force push, no deletion) and `holyagent-*` tags (no update, no deletion). Required checks are the job ids `check`, `windows`, `installers` and `branch-model`, plus `version` on `main`. Renaming a job drops its check from protection until the ruleset names the new one.
 - Work branches run validation through their pull requests. Pushes to `main` and `dev` run validation before publication, which requires a protected branch. Development versions use the commit UTC time and short SHA. Tags never trigger publication.
 - Pin every external action to a full commit SHA with a `# vX.Y.Z` comment, and give `contents: write` only to the jobs that tag and release. A moving tag can change what runs with the repository's token; `scripts/workflows.test.ts` checks both rules.

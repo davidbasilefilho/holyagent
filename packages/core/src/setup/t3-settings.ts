@@ -1,11 +1,13 @@
 import { join } from "node:path"
 
-import { Effect, Equal } from "effect"
+import { Effect, Equal, Schema } from "effect"
 
 import type { Config, PiProviderSelection } from "../config/schema.ts"
 import { rootModelSettings } from "../pi/provider.ts"
 import { fileSystem } from "../ports/filesystem.ts"
-import { type Env, firstNonEmpty, homeDirectory } from "./environment.ts"
+import { hasCode } from "../state/files.ts"
+import { androidSdkLocation } from "./device-toolchains.ts"
+import { type Env, firstNonEmpty, nativeEnvValue, nativeUserHome } from "./environment.ts"
 import { SetupFailure } from "./errors.ts"
 import {
   applyDefaults,
@@ -92,6 +94,8 @@ export interface T3SettingsOptions {
   readonly worktrees?: boolean
   /** Whether agents may use devices (a later setup choice); `true` when absent. */
   readonly deviceAccess?: boolean
+  /** The verified simulator readiness. Null means checked but not ready. */
+  readonly deviceReadiness?: string | null
   /** The operating system, `process.platform` when absent; only Xcode detection reads it. */
   readonly platform?: string
   /**
@@ -128,6 +132,49 @@ const label = "t3 settings"
 const needsNotice = (entry: Entry): boolean =>
   entry.status === "kept" &&
   !(entry.path === "branchNamingMode" && (entry.value === "semantic" || entry.value === "static"))
+
+// Match T3 Code v0.1.12's nullable ModelSelection, including its legacy provider and option
+// aliases. This classifies a preserved setting, not whether the selected model can run.
+const ModelChoice = Schema.NullOr(
+  Schema.Struct({
+    instanceId: Schema.String.check(Schema.isPattern(/^[A-Za-z][A-Za-z0-9_-]{0,63}$/)),
+    model: Schema.String.check(Schema.isPattern(/\S/)),
+    options: Schema.optionalKey(
+      Schema.NullOr(
+        Schema.Union([
+          Schema.Array(
+            Schema.Struct({
+              id: Schema.String.check(Schema.isPattern(/\S/)),
+              value: Schema.Union([Schema.String.check(Schema.isPattern(/\S/)), Schema.Boolean]),
+            }),
+          ),
+          Schema.Record(Schema.String, Schema.Unknown),
+        ]),
+      ),
+    ),
+  }),
+)
+const validModelChoice = (value: unknown): boolean => {
+  if (value === null) return true
+  if (!isJsonObject(value)) return false
+  const id = value["instanceId"] === undefined ? value["provider"] : value["instanceId"]
+  return Schema.is(ModelChoice)({
+    instanceId: typeof id === "string" ? id.trim() : id,
+    model: value["model"],
+    ...(value["options"] === undefined ? {} : { options: value["options"] }),
+  })
+}
+
+const invalidRetainedPreference = (entry: Entry): boolean => {
+  if (entry.path === "defaultModelSelection") return !validModelChoice(entry.value)
+  if (entry.path === "defaultThreadEnvMode")
+    return entry.value !== null && entry.value !== "local" && entry.value !== "worktree"
+  if (entry.path === "branchNamingMode")
+    return entry.value !== "custom" && entry.value !== "semantic" && entry.value !== "static"
+  if (typeof entry.wanted === "number" && entry.path.startsWith("storageCleanup."))
+    return entry.value !== null && !Number.isInteger(entry.value)
+  return typeof entry.value !== typeof entry.wanted
+}
 
 /**
  * Puts T3's settings file back to `previous`, or removes it when there was none, only while it
@@ -180,10 +227,28 @@ export const checkT3Prerequisites = (env: Env, piUsed: boolean) =>
 
 /** T3 Code's home: `T3CODE_HOME`, else `.t3` in the home directory. */
 export const t3Home = (env: Env) =>
-  firstNonEmpty(env["T3CODE_HOME"]) ?? join(homeDirectory(env), ".t3")
+  firstNonEmpty(nativeEnvValue(env, "T3CODE_HOME")) ?? join(nativeUserHome(env), ".t3")
 
 /** The file T3 Code's server settings live in: `userdata/settings.json` under its home. */
 export const t3SettingsFile = (env: Env) => join(t3Home(env), "userdata", "settings.json")
+
+const refusedDeviceSettings = (settings: JsonObject): string | undefined => {
+  for (const key of ["enableDeviceSupport", "enableAgentDeviceAccess"]) {
+    if (settings[key] !== undefined && settings[key] !== true)
+      return `T3 Code's ${key} setting is not enabled; kept it unchanged`
+  }
+  return undefined
+}
+
+/** Check T3's explicit choices before touching an external device toolchain. */
+export const devicePreparationRefusal = Effect.fn("t3DevicePreparationRefusal")(function* (
+  env: Env,
+) {
+  if (!(yield* initializedT3Home(t3Home(env))))
+    return "open T3 Code once before preparing its Device Simulator"
+  const snapshot = yield* readJsonObjectSnapshot(t3SettingsFile(env))
+  return refusedDeviceSettings(snapshot.value)
+})
 
 const isDirectory = (path: string) =>
   fileSystem.pipe(
@@ -192,6 +257,30 @@ const isDirectory = (path: string) =>
     Effect.orElseSucceed(() => false),
   )
 
+const initializedT3Home = Effect.fn("initializedT3Home")(function* (path: string) {
+  const fs = yield* fileSystem
+  const status = yield* Effect.tryPromise({
+    try: () => fs.stat(path),
+    catch: (cause) => cause,
+  }).pipe(
+    Effect.catch((cause) =>
+      hasCode(cause, "ENOENT")
+        ? Effect.succeed(undefined)
+        : Effect.fail(
+            new SetupFailure({
+              message: `Could not read T3 Code home ${path}; check the path and permissions, then rerun holyagent setup pi`,
+            }),
+          ),
+    ),
+  )
+  if (status === undefined) return false
+  if (!status.isDirectory())
+    return yield* new SetupFailure({
+      message: `T3 Code home ${path} is not a directory; check T3CODE_HOME, then rerun holyagent setup pi`,
+    })
+  return true
+})
+
 /**
  * What lets agents use devices on this machine, or `undefined` when nothing does: Xcode's iOS
  * simulator platform on macOS (under `DEVELOPER_DIR`, else `/Applications/Xcode.app`), or an
@@ -199,30 +288,14 @@ const isDirectory = (path: string) =>
  * to). It reads folders only, runs no process.
  */
 export const deviceHost = Effect.fn("t3DeviceHost")(function* (env: Env, platform: string) {
-  const home = homeDirectory(env)
   if (platform === "darwin") {
     const developer =
       firstNonEmpty(env["DEVELOPER_DIR"]) ?? "/Applications/Xcode.app/Contents/Developer"
     const simulator = join(developer, "Platforms", "iPhoneSimulator.platform")
     if (yield* isDirectory(simulator)) return `Xcode (${developer})`
   }
-  const sdkFolders = [
-    firstNonEmpty(env["ANDROID_HOME"]),
-    firstNonEmpty(env["ANDROID_SDK_ROOT"]),
-    platform === "darwin"
-      ? join(home, "Library", "Android", "sdk")
-      : platform === "win32"
-        ? join(
-            firstNonEmpty(env["LOCALAPPDATA"]) ?? join(home, "AppData", "Local"),
-            "Android",
-            "Sdk",
-          )
-        : join(home, "Android", "Sdk"),
-  ]
-  for (const folder of sdkFolders) {
-    if (folder !== undefined && (yield* isDirectory(folder))) return `the Android SDK (${folder})`
-  }
-  return undefined
+  const folder = androidSdkLocation(env, platform)
+  return (yield* isDirectory(folder)) ? `the Android SDK (${folder})` : undefined
 })
 
 /** The balanced profile's values, which the background activity overrides are measured against. */
@@ -470,6 +543,8 @@ interface Target {
   readonly deviceNote: string | undefined
   /** What lets agents use devices here (see {@link deviceHost}), whatever the choice is. */
   readonly device: string | undefined
+  /** Whether Pi allows offering preparation for devices apart from SDK detection. */
+  readonly devicesAllowed: boolean
   /** Whether the config lets setup write the worktree choice at all. */
   readonly worktreesAllowed: boolean
 }
@@ -481,7 +556,7 @@ type Outcome = { readonly line: string } | { readonly target: Target }
  * Decides what the step does on a machine. It reads the HolyAgent config of the user alone (T3's
  * file is the user's, so a repository's `.holyagent/config.json` must not steer it): with
  * `pi.enable` off, or a config that cannot be loaded (the Pi checks report that), there is no line;
- * T3 Code is installed when its home folder exists. A `project` T3 scope is not built yet and
+ * T3 Code's home folder must exist before setup writes. A `project` T3 scope is not built yet and
  * writes nothing.
  */
 const decide = Effect.fn("t3SettingsDecide")(function* (
@@ -489,7 +564,7 @@ const decide = Effect.fn("t3SettingsDecide")(function* (
   cwd: string,
   options: Pick<
     T3SettingsOptions,
-    "worktrees" | "deviceAccess" | "platform" | "config" | "providers"
+    "worktrees" | "deviceAccess" | "deviceReadiness" | "platform" | "config" | "providers"
   >,
 ) {
   const config =
@@ -499,9 +574,11 @@ const decide = Effect.fn("t3SettingsDecide")(function* (
     ))
   if (config === undefined || !config.pi.enable) return undefined
   const home = t3Home(env)
-  if (!(yield* isDirectory(home)))
+  if (!(yield* initializedT3Home(home)))
     return {
-      line: skipped(`${label}: T3 Code is not installed (no ${home}); nothing written`),
+      line: skipped(
+        `${label}: T3 Code home not initialized at ${home}; open T3 Code once or point T3CODE_HOME to its existing data directory, then rerun holyagent setup pi; nothing written`,
+      ),
     } satisfies Outcome
   if (config.pi.t3.scope === "project")
     return {
@@ -509,13 +586,18 @@ const decide = Effect.fn("t3SettingsDecide")(function* (
         `${label}: pi.t3.scope is "project", whose per-project overrides setup does not write yet; nothing written`,
       ),
     } satisfies Outcome
+  const platform = options.platform ?? process.platform
   const host = config.pi.t3.deviceAccess
-    ? yield* deviceHost(env, options.platform ?? process.platform)
+    ? options.deviceReadiness === undefined
+      ? yield* deviceHost(env, platform)
+      : (options.deviceReadiness ?? undefined)
     : undefined
   const wantsDevices = (options.deviceAccess ?? true) && config.pi.t3.deviceAccess
   const deviceNote =
     wantsDevices && host === undefined
-      ? "device access left out: no Xcode or Android SDK found"
+      ? options.deviceReadiness === null
+        ? "device access left out: simulator readiness was not verified; resolve the Device Simulator readiness check and rerun holyagent setup pi"
+        : `device access left out: no Xcode or Android SDK found; ${platform === "darwin" ? "set up Xcode or an Android SDK" : "install the Android SDK or set ANDROID_HOME to its installed directory"} and rerun holyagent setup pi to enable it`
       : undefined
   return {
     target: {
@@ -527,6 +609,7 @@ const decide = Effect.fn("t3SettingsDecide")(function* (
       ),
       deviceNote,
       device: host,
+      devicesAllowed: config.pi.t3.deviceAccess,
       worktreesAllowed: config.pi.t3.worktrees,
     },
   } satisfies Outcome
@@ -616,6 +699,20 @@ export const installT3Settings = Effect.fn("installT3Settings")(function* (
   const added = entries.filter((entry) => entry.status === "added")
   const present = entries.filter((entry) => entry.status === "present")
   const kept = entries.filter(needsNotice)
+  const invalid = kept.filter(invalidRetainedPreference)
+  const provider = startupModelRefusal(before.value, [])
+  const notices = [
+    ...(invalid.length === 0
+      ? []
+      : [
+          `unrecognized settings: ${names(invalid)}; review them in T3 Code Settings before retrying`,
+        ]),
+    ...(provider === undefined
+      ? []
+      : [
+          `${provider}; to use Pi, review T3 Code Settings → Providers and rerun holyagent setup pi`,
+        ]),
+  ]
   if (added.length > 0 && !options.dryRun) {
     const written = new Set(added.map((entry) => entry.path))
     // Read the record first, so one that cannot be decoded stops the run before the file changes.
@@ -643,17 +740,21 @@ export const installT3Settings = Effect.fn("installT3Settings")(function* (
           `${options.dryRun ? "would add" : "added"} ${added.map((entry) => `${entry.path} ${show(entry.value)}`).join(", ")}`,
         ]),
     ...(present.length === 0 ? [] : [`already set: ${names(present)}`]),
-    ...kept.map(
-      (entry) =>
-        `kept ${entry.path} ${show(entry.value)} (HolyAgent sets ${show(entry.wanted)}; yours wins)`,
-    ),
+    ...kept
+      .filter((entry) => !invalidRetainedPreference(entry))
+      .map(
+        (entry) =>
+          `kept ${entry.path} ${show(entry.value)} (HolyAgent sets ${show(entry.wanted)}; yours wins)`,
+      ),
     ...(own.length === 0 ? [] : [`already written: ${own.join(", ")}`]),
     ...(left.length === 0 ? [] : [`left out: ${left.join(", ")}`]),
-    ...(deviceNote === undefined ? [] : [deviceNote]),
+    ...(added.length === 0 ? notices : []),
   ]
-  const mark = added.length > 0 ? "+" : kept.length > 0 ? "~" : "="
+  const mark = added.length > 0 ? "+" : notices.length > 0 ? "~" : "="
   return [
     `${mark} ${label} ${file}: ${parts.join("; ")}${added.length > 0 && options.dryRun ? " (dry run, nothing written)" : ""}`,
+    ...(added.length === 0 ? [] : notices.map((notice) => hint(`${label} ${file}: ${notice}`))),
+    ...(deviceNote === undefined ? [] : [hint(`T3 Code Device Simulator: ${deviceNote}`)]),
   ]
 })
 
@@ -678,8 +779,10 @@ export interface T3UnitPreview {
 export interface T3Preview {
   /** The T3 settings file. */
   readonly file: string
-  /** What lets agents use devices here, or `undefined`: the device choice is offered only with one. */
+  /** A detected SDK or Xcode folder, not verified simulator readiness. */
   readonly device: string | undefined
+  /** Whether Pi and the existing T3 preferences allow offering device preparation. */
+  readonly deviceSetupAllowed?: boolean
   /** Whether the config lets setup write the worktree choice: the choice is offered only then. */
   readonly worktreesAllowed: boolean
   /** One entry per unit the choices keep in. */
@@ -704,7 +807,7 @@ export const previewT3Settings = Effect.fn("previewT3Settings")(function* (
   const decided = yield* decide(env, cwd, options)
   if (decided === undefined) return undefined
   if ("line" in decided) return { line: decided.line }
-  const { file, units: wanted, device, worktreesAllowed } = decided.target
+  const { file, units: wanted, device, devicesAllowed, worktreesAllowed } = decided.target
   const before = yield* readJsonObjectSnapshot(file)
   const recorded = yield* readRecorded(env, file).pipe(Effect.orElseSucceed(() => []))
   const units = wanted.map((unit): T3UnitPreview => {
@@ -723,7 +826,13 @@ export const previewT3Settings = Effect.fn("previewT3Settings")(function* (
       kept: entries.filter(needsNotice).map((entry) => `${entry.path} ${show(entry.value)}`),
     }
   })
-  return { file, device, worktreesAllowed, units }
+  return {
+    file,
+    device,
+    deviceSetupAllowed: devicesAllowed && refusedDeviceSettings(before.value) === undefined,
+    worktreesAllowed,
+    units,
+  }
 })
 
 /**
@@ -785,19 +894,19 @@ export const checkT3Settings = (
   } = {},
 ) =>
   Effect.gen(function* () {
-    if (!(yield* piInUse(env))) return []
-    const decided = yield* decide(env, cwd, options)
-    if (decided === undefined || "line" in decided)
-      return options.required === true
-        ? [
-            fail(
-              label,
-              "Cannot configure the Pi provider; check pi.enable and pi.t3.scope, then run holyagent setup",
-            ),
-          ]
-        : []
-    const { file, units: wanted } = decided.target
+    if (!(yield* piInUse(env, { cwd, t3Settings: t3SettingsFile(env) }))) return []
     return yield* Effect.gen(function* () {
+      const decided = yield* decide(env, cwd, options)
+      if (decided === undefined || "line" in decided)
+        return options.required === true
+          ? [
+              fail(
+                label,
+                "Cannot configure the Pi provider; check pi.enable and pi.t3.scope, then run holyagent setup",
+              ),
+            ]
+          : []
+      const { file, units: wanted } = decided.target
       const { value } = yield* readJsonObjectSnapshot(file)
       if (options.required === true) {
         const instances = value["providerInstances"]

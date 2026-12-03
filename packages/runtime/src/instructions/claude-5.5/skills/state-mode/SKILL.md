@@ -1,6 +1,6 @@
 ---
 name: state-mode
-description: "Use before a clone's first Intent to choose where state lives, and on resume or before state changes for durable handoff. Holds the signals that pick the state mode (branch, work or local) and the command that records it."
+description: "@catalog"
 ---
 
 # State mode

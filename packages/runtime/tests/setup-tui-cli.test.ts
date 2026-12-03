@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 import { mkdir, readdir } from "node:fs/promises"
-import { dirname, join } from "node:path"
+import { delimiter, dirname, join } from "node:path"
 
 import { Effect } from "effect"
 
+import { deviceToolchainSupported } from "../../core/src/setup/device-toolchains.ts"
 import { StdinMissing } from "../src/cli/errors.ts"
 import { run } from "../src/cli/program.ts"
 import type { SetupTuiLoader } from "../src/cli/types.ts"
@@ -18,7 +19,7 @@ import type {
   SetupTuiModule,
   TuiInput,
 } from "../src/setup/tui/types.ts"
-import { scratch } from "./setup-fixture.ts"
+import { scratch, writePiProbeExecutable } from "./setup-fixture.ts"
 
 let home: string
 let t3Home: string
@@ -44,14 +45,19 @@ const DEFAULT_SWITCHES = Object.fromEntries(
 
 /** A machine with T3 Code, and an Android SDK unless `sdk` is false. */
 const machine = async (options: { sdk?: boolean; t3?: boolean } = {}) => {
-  if (options.t3 !== false) await mkdir(t3Home, { recursive: true })
+  if (options.t3 !== false) {
+    const bin = join(home, "bin")
+    await mkdir(bin, { recursive: true })
+    await writePiProbeExecutable(bin)
+    await mkdir(t3Home, { recursive: true })
+  }
   if (options.sdk !== false) await mkdir(androidSdk, { recursive: true })
 }
 
 const environment = (extra: Record<string, string> = {}) => ({
   HOME: home,
   CLAUDE_CONFIG_DIR: join(home, "claude"),
-  PATH: dirname(process.execPath),
+  PATH: [join(home, "bin"), dirname(process.execPath)].join(delimiter),
   HOLYAGENT_HOST: "pi",
   T3CODE_HOME: t3Home,
   ANDROID_HOME: androidSdk,
@@ -67,6 +73,8 @@ const cli = (
     terminal?: { stdin: boolean; stdout: boolean }
     setupTui?: SetupTuiLoader
     publicEntry?: boolean
+    /** Opt into the native Windows shell only for fixtures that actually apply the Pi setup. */
+    runPiProbe?: boolean
   } = {},
 ) =>
   Effect.runPromise(
@@ -76,7 +84,12 @@ const cli = (
         : ["setup", "--skip-ctx7", ...argv],
       {
         cwd: home,
-        env: environment(options.env),
+        env: environment({
+          ...(options.runPiProbe === true && process.env["SystemRoot"] !== undefined
+            ? { SystemRoot: process.env["SystemRoot"] }
+            : {}),
+          ...options.env,
+        }),
         stdin: Effect.fail(new StdinMissing({ reason: "no stdin in this test" })),
         ...(options.terminal === undefined ? {} : { terminal: options.terminal }),
         ...(options.setupTui === undefined ? {} : { setupTui: options.setupTui }),
@@ -108,6 +121,47 @@ const interface_ = (
 }
 
 describe("setup flags for the T3 choices", () => {
+  test("public Pi apply does not follow a T3 profile changed after the review", async () => {
+    await machine()
+    const first = join(home, "reviewed-pi")
+    const later = join(home, "later-pi")
+    const settingsWith = (profile: string) =>
+      JSON.stringify({
+        providerInstances: {
+          pi: {
+            driver: "pi",
+            enabled: true,
+            environment: [{ name: "PI_CODING_AGENT_DIR", value: profile }],
+          },
+        },
+      })
+    await Bun.write(
+      join(home, ".holyagent", "config.json"),
+      JSON.stringify({ pi: { providers: ["kimi-coding-global"] } }),
+    )
+    await Bun.write(t3File(), settingsWith(first))
+    const shown = interface_(async (input) => {
+      const choices = input.initial
+      await input.review(choices)
+      await Bun.write(t3File(), settingsWith(later))
+      await expect(input.apply(choices, new AbortController().signal)).rejects.toThrow(
+        /profile changed after review/i,
+      )
+      return { _tag: "Cancelled" }
+    })
+    const result = await cli(["pi", "--form", "headless"], {
+      publicEntry: true,
+      terminal: TERMINAL,
+      setupTui: shown.loader,
+    })
+    expect(result.code, result.stdout + result.stderr).toBe(1)
+    expect(result.stdout).toContain("cancelled")
+    expect(shown.loaded()).toBe(1)
+    expect(await Bun.file(t3File()).text()).toBe(settingsWith(later))
+    for (const profile of [first, later])
+      expect(await Bun.file(join(profile, "settings.json")).exists()).toBe(false)
+  })
+
   test.each([
     ["headless", []],
     ["normal", ["computerUse", "browserUse"]],
@@ -265,6 +319,7 @@ describe("the public setup renderer", () => {
       terminal: TERMINAL,
       setupTui: shown.loader,
       publicEntry: true,
+      runPiProbe: true,
     })
     expect(result.code).toBe(0)
     expect((await Bun.file(config).json()).pi).toEqual({
@@ -327,6 +382,7 @@ describe("the public setup renderer", () => {
       terminal: TERMINAL,
       setupTui: shown.loader,
       publicEntry: true,
+      runPiProbe: true,
     })
     expect(result.code).toBe(0)
     expect((await Bun.file(config).json()).pi).toEqual({
@@ -412,6 +468,7 @@ describe("the public setup renderer", () => {
       terminal: TERMINAL,
       setupTui: shown.loader,
       publicEntry: true,
+      runPiProbe: true,
     })
     const piHarness = { index: 1, total: 2, label: "Pi / T3 Code" }
     const claudeHarness = { index: 2, total: 2, label: "Claude Code" }
@@ -543,6 +600,7 @@ describe("the public setup renderer", () => {
       terminal: TERMINAL,
       setupTui: shown.loader,
       publicEntry: true,
+      runPiProbe: true,
     })
     expect(shown.loaded()).toBe(0)
     expect(result.code).toBe(0)
@@ -711,6 +769,91 @@ describe("setup with the interface", () => {
     })
     await cli([], { terminal: TERMINAL, setupTui: shown.loader })
     expect(seen?.offer.device).toBeUndefined()
+  })
+
+  test.skipIf(!deviceToolchainSupported(process.platform, process.arch))(
+    "public local setup offers and reviews Device Simulator on a fresh host without downloading or pretending to enable it",
+    async () => {
+      await machine({ sdk: false })
+      const pi = join(home, "pi")
+      const config = await Effect.runPromise(defaultConfig)
+      await Bun.write(
+        join(pi, "settings.json"),
+        JSON.stringify({
+          packages: piPackages(config, undefined, "normal"),
+        }),
+      )
+      let seen: TuiInput | undefined
+      const shown = interface_(async (input) => {
+        seen = input
+        const notSelected: Choices = {
+          ...input.initial,
+          piProviders: { providers: ["openai-codex"] },
+          browseSetup: false,
+        }
+        const skipped = await input.review(notSelected)
+        expect(skipped.harnesses?.flatMap(({ lines }) => lines).join("\n")).toContain(
+          "not selected; keep current simulator settings and do not download",
+        )
+        const selected: Choices = { ...notSelected, deviceAccess: true }
+        const review = await input.review(selected)
+        expect(review.harnesses?.flatMap(({ lines }) => lines).join("\n")).toContain(
+          `Android: no existing SDK verified at ${androidSdk}`,
+        )
+        expect(await Bun.file(t3File()).exists()).toBe(false)
+        const applied = await input.apply(selected, new AbortController().signal)
+        expect(applied.lines.join("\n")).toContain(
+          `Android: no existing SDK verified at ${androidSdk}`,
+        )
+        return { _tag: "Applied", applied }
+      })
+      const result = await cli(["pi", "--form", "normal"], {
+        env: { DISPLAY: ":0", PI_CODING_AGENT_DIR: pi },
+        terminal: TERMINAL,
+        setupTui: shown.loader,
+        publicEntry: true,
+        runPiProbe: true,
+      })
+      expect(result.code).toBe(0)
+      expect(seen?.offer.deviceSetup).toBe(true)
+      expect(seen?.offer.device).toBeUndefined()
+      expect(seen?.initial.deviceAccess).toBe(false)
+      expect(await Bun.file(t3File()).exists()).toBe(true)
+      const written = await t3Settings()
+      expect(written["enableDeviceSupport"]).toBeUndefined()
+      expect(written["enableAgentDeviceAccess"]).toBeUndefined()
+    },
+  )
+
+  test("explicit public setup honors T3's previous opt-out before checking the SDK", async () => {
+    await machine()
+    await mkdir(dirname(t3File()), { recursive: true })
+    await Bun.write(t3File(), JSON.stringify({ enableAgentDeviceAccess: false }))
+    const pi = join(home, "pi")
+    const config = await Effect.runPromise(defaultConfig)
+    await Bun.write(
+      join(home, ".holyagent", "config.json"),
+      JSON.stringify({
+        pi: { providers: ["openai-codex"] },
+      }),
+    )
+    await Bun.write(
+      join(pi, "settings.json"),
+      JSON.stringify({
+        packages: piPackages(config, undefined, "normal"),
+      }),
+    )
+    const result = await cli(["pi", "--no-tui", "--device-access", "on", "--form", "normal"], {
+      env: { DISPLAY: ":0", PI_CODING_AGENT_DIR: pi },
+      terminal: TERMINAL,
+      publicEntry: true,
+      runPiProbe: true,
+    })
+    expect(result.code).toBe(0)
+    expect(result.stdout).toContain("T3 Code's enableAgentDeviceAccess setting is not enabled")
+    const written = await t3Settings()
+    expect(written["enableAgentDeviceAccess"]).toBe(false)
+    expect(written["enableDeviceSupport"]).toBeUndefined()
   })
 
   test("cancelling writes nothing, says so and exits 1", async () => {

@@ -4,7 +4,10 @@ import { enabledPiProviders } from "../../../../core/src/pi/provider.ts"
 import {
   checkBrowserExecutable,
   discoverBrowsers,
+  isChromiumBrowser,
+  systemDefaultBrowser,
 } from "../../../../core/src/setup/browser-discovery.ts"
+import { deviceToolchainSupported } from "../../../../core/src/setup/device-toolchains.ts"
 import {
   type PiRegistrationConflict,
   PiRegistrationReview,
@@ -18,29 +21,37 @@ import {
 } from "../../config/capabilities.ts"
 import { type Config, PiProvider } from "../../config/schema.ts"
 import { inCloudSession } from "../../vcs/identity.ts"
+import { liveBrowseDesktop } from "../browse-handoff.ts"
+import { browseRelaySafe, checkLocalBrowseRelay } from "../browse-local-relay.ts"
 import {
   type BrowsePair,
   type BrowsePlan,
   type BrowseTarget,
-  browseForProfile,
   browseReview,
   configureBrowse,
-  pairBrowseOnTerminal,
   planBrowse,
 } from "../browse-setup.ts"
-import { BROWSE_EXTENSION_STORE } from "../browse.ts"
+import { BROWSE_EXTENSION_STORE, readBrowsePairing } from "../browse.ts"
+import { readBrowserPreference, writeBrowserPreference } from "../browser-preferences.ts"
 import {
   type CodexBrowserChoice,
+  type CodexBrowserOpen,
   detectCodexBrowserHandoff,
   openCodexBrowserHandoff,
 } from "../codex-browser-handoff.ts"
 import type { Env } from "../environment.ts"
-import { describeForm, type FormChoice, inCi } from "../form.ts"
+import { SetupFailure } from "../errors.ts"
+import { describeForm, type FormChoice, inCi, localGraphicalHostUnavailable } from "../form.ts"
 import { type CapabilityChoices, loadPiConfigSource, piInUse } from "../pi-check.ts"
-import { hint, type Report } from "../report.ts"
+import { added, hint, type ManagedSetupConflict, type Report } from "../report.ts"
 import type { Scope } from "../scope.ts"
 import type { Shell } from "../shell.ts"
-import { previewT3Settings, type T3Preview, type T3UnitPreview } from "../t3-settings.ts"
+import {
+  previewT3Settings,
+  type T3Preview,
+  t3SettingsFile,
+  type T3UnitPreview,
+} from "../t3-settings.ts"
 import { loadPackagedSetupTui, loadSetupTui, plain, TuiUnavailable } from "./load.ts"
 import {
   type Applied,
@@ -236,6 +247,7 @@ export const reviewOf = (
   preview: T3Preview | undefined,
   choices: Choices,
   capabilities: ReadonlyArray<ReviewLine> = [],
+  publicDeviceSetup?: boolean,
 ): Review => {
   if (preview === undefined) return { file: undefined, capabilities, choices: [], always: [] }
   const unit = (choice: T3UnitPreview["choice"]) => preview.units.find((u) => u.choice === choice)
@@ -245,14 +257,24 @@ export const reviewOf = (
     capabilities,
     choices: [
       ...(pi === undefined ? [] : [lineOf({ ...pi, name: "Pi provider" })]),
-      ...(preview.device === undefined
-        ? []
-        : [
-            choiceLine(
-              "T3 Device Simulator",
-              choices.deviceAccess ? unit("deviceAccess") : undefined,
-            ),
-          ]),
+      ...(publicDeviceSetup === true
+        ? [
+            {
+              mark: choices.deviceAccess ? ("~" as const) : ("-" as const),
+              name: "T3 Device Simulator",
+              detail: choices.deviceAccess
+                ? "check prerequisites and install permitted missing SDK packages; enable settings only if simulator readiness is verified"
+                : "not selected; keep current simulator settings and do not download",
+            },
+          ]
+        : publicDeviceSetup === false || preview.device === undefined
+          ? []
+          : [
+              choiceLine(
+                "T3 Device Simulator",
+                choices.deviceAccess ? unit("deviceAccess") : undefined,
+              ),
+            ]),
       ...(preview.worktreesAllowed
         ? [
             choiceLine(
@@ -278,12 +300,16 @@ export interface InteractiveOptions {
   readonly choiceFlag: boolean
   /** Public setup loads the packaged renderer and stops if it fails. */
   readonly t3Workflow?: boolean
+  /** Public Pi setup offers device preparation as an explicit choice. */
+  readonly prepareDevices?: true
   /** Available only on public Pi setup; uses the runner that installed the public CLI. */
   readonly browse?: {
     readonly packageRoot: string | undefined
     readonly executable?: string
     readonly pair?: BrowsePair
   }
+  /** Overrides the file-aware desktop browser boundary for a simulated Codex handoff. */
+  readonly codexBrowserOpen?: CodexBrowserOpen
   /** The form in force, which decides what each capability row says it installs. */
   readonly form: FormChoice
   /** Overrides the packaged or private renderer loader, for tests. */
@@ -303,7 +329,11 @@ export interface InteractiveOptions {
     replacePiRegistration: boolean,
   ) => Effect.Effect<Report>
   /** The explicit public Pi command uses this for preflight of changed providers. */
-  readonly previewPi?: (choices: Choices, capabilities: CapabilityChoices) => Effect.Effect<Report>
+  readonly previewPi?: (
+    choices: Choices,
+    capabilities: CapabilityChoices,
+    checkReviewedPlan?: boolean,
+  ) => Effect.Effect<Report>
   /** Read-only preview and confirmed application of the public harness selections. */
   readonly combined?: {
     readonly codexHome?: string
@@ -348,7 +378,7 @@ const stopped = (reason: string, applyStarted = false): Interactive => ({
 
 const decodeOutcome = Schema.decodeUnknownEffect(TuiOutcomeSchema, { onExcessProperty: "error" })
 const BROWSE_HANDOFF = "OpenCode Browse: close this screen to "
-const CODEX_BROWSER_HANDOFF = "ChatGPT browser extension: close this screen to open "
+const CODEX_BROWSER_HANDOFF = "ChatGPT browser extension: close this screen to check "
 
 /**
  * Offers the capability switches and the T3 choices in the interface when Pi is in use (and setup
@@ -366,7 +396,12 @@ export const runInteractive = Effect.fn("runInteractive")(function* (options: In
   const fallbackReason = tuiFallbackReason(options)
   const combined = fallbackReason === undefined ? options.combined : undefined
   const onlyCodex = options.combined?.onlyCodex === true
-  const piUsed = onlyCodex ? false : yield* piInUse(options.env)
+  const piUsed = onlyCodex
+    ? false
+    : yield* piInUse(options.env, {
+        cwd: options.cwd,
+        ...(options.t3Workflow === true ? { t3Settings: t3SettingsFile(options.env) } : {}),
+      })
   if (!piUsed && combined === undefined) return line
   // Loaded once for the run: a config that cannot be read is reported by the line-based Pi steps,
   // which then run.
@@ -377,6 +412,23 @@ export const runInteractive = Effect.fn("runInteractive")(function* (options: In
       )
   const config = source?.config
   const preview = yield* t3Offer(options.env, options.cwd, { ...options, piUsed, config })
+  const deviceSetup =
+    options.prepareDevices === true
+      ? preview?.deviceSetupAllowed === true &&
+        options.form.form === "normal" &&
+        deviceToolchainSupported(process.platform, process.arch) &&
+        localGraphicalHostUnavailable(options.env) === undefined
+      : undefined
+  const deviceReviewLines = (choices: Choices): ReadonlyArray<string> =>
+    deviceSetup !== true
+      ? []
+      : [
+          hint(
+            choices.deviceAccess
+              ? `T3 Device Simulator: ${options.dryRun ? "would install" : "install"} permitted missing SDK packages and enable settings only after verifying readiness`
+              : "T3 Device Simulator: not selected; keep current simulator settings and do not download",
+          ),
+        ]
   const features =
     config === undefined || !config.pi.enable ? undefined : featureSwitches(config.pi.features)
   const offers =
@@ -403,8 +455,16 @@ export const runInteractive = Effect.fn("runInteractive")(function* (options: In
     offers.some(({ feature }) => feature === "browserUse")
       ? yield* planBrowse(options.env, options.browse.packageRoot)
       : undefined
-  const desktopOptions = { cwd: options.cwd }
-  const detectDesktop = combined?.codexHome !== undefined && options.form.form === "normal"
+  const desktopOptions = {
+    cwd: options.cwd,
+    ...(options.codexBrowserOpen === undefined ? {} : { open: options.codexBrowserOpen }),
+  }
+  // The optional extension handoff cannot use a desktop from SSH or another nonlocal session.
+  // Avoid probing that host's browser registry before presenting a terminal-only Codex plan.
+  const detectDesktop =
+    combined?.codexHome !== undefined &&
+    options.form.form === "normal" &&
+    localGraphicalHostUnavailable(options.env) === undefined
   const detected =
     browse === undefined && !detectDesktop ? [] : yield* discoverBrowsers(options.env)
   const explicit = options.browse?.executable
@@ -414,11 +474,28 @@ export const runInteractive = Effect.fn("runInteractive")(function* (options: In
       : yield* checkBrowserExecutable(options.env, explicit)
   const browsers =
     manual === undefined ? detected : [...detected.filter(({ id }) => id !== manual.id), manual]
+  const preference =
+    browse === undefined
+      ? undefined
+      : yield* readBrowserPreference(options.env).pipe(
+          Effect.catchTag("SetupFailure", (error) => Effect.succeed(error)),
+        )
+  const defaultBrowser =
+    preference !== undefined &&
+    !(preference instanceof SetupFailure) &&
+    preference.browsers === undefined
+      ? yield* systemDefaultBrowser(options.env, options.cwd, detected)
+      : undefined
+  const initialBrowsers =
+    preference === undefined
+      ? undefined
+      : preference instanceof SetupFailure
+        ? []
+        : (preference.browsers ?? (defaultBrowser === undefined ? [] : [defaultBrowser]))
   const codexHandoff = detectDesktop
     ? yield* detectCodexBrowserHandoff(options.env, detected, desktopOptions)
     : undefined
   const desktop = codexHandoff?.desktop
-  if (onlyCodex && desktop === undefined) return line
   const load =
     options.load ??
     (options.t3Workflow
@@ -433,11 +510,34 @@ export const runInteractive = Effect.fn("runInteractive")(function* (options: In
     choices.harnesses?.codex === true && codexHandoff?.status === "candidate"
       ? codexHandoff.browsers.find(({ id }) => id === choices.codexBrowserHandoff)
       : undefined
-  const browserOptions: ReadonlyArray<BrowserOption> = browsers.map(
-    ({ id, name, browseCompatibility }) => ({ id, name, browseCompatibility }),
-  )
+  const chromium = browsers
+    .filter((browser) => browser.executable !== undefined && isChromiumBrowser(browser))
+    .map((browser) => ({ ...browser, name: plain(browser.name) }))
+  const browserOptions: ReadonlyArray<BrowserOption> = chromium.map(({ id, name }) => ({
+    id,
+    name,
+  }))
   const selectedBrowsers = (choices: Choices) =>
-    browserOptions.filter(({ id }) => choices.browseBrowserIds?.includes(id))
+    chromium.filter(({ id }) => choices.browseBrowserIds?.includes(id))
+  const browserSelectionToSave = (choices: Choices) => {
+    const chosen = choices.browseBrowserIds
+    const enabled = choices.capabilities["browserUse"] === true
+    const saved =
+      preference !== undefined &&
+      !(preference instanceof SetupFailure) &&
+      preference.browsers !== undefined
+    return options.scope === "user" &&
+      choices.harnesses?.pi !== false &&
+      (enabled || saved) &&
+      preference !== undefined &&
+      initialBrowsers !== undefined &&
+      chosen !== undefined &&
+      ((enabled && !(preference instanceof SetupFailure) && !saved) ||
+        chosen.length !== initialBrowsers.length ||
+        chosen.some((id) => !initialBrowsers.includes(id)))
+      ? chosen
+      : undefined
+  }
   const browseFor = (choices: Choices): BrowsePlan | undefined => {
     if (
       browse === undefined ||
@@ -445,29 +545,40 @@ export const runInteractive = Effect.fn("runInteractive")(function* (options: In
       choices.capabilities["browserUse"] !== true
     )
       return undefined
-    if (choices.browseBrowserIds === undefined)
-      return browseForProfile(browse, choices.browseProfile ?? 0)
     const selected = selectedBrowsers(choices)
     if (selected.length === 0) return undefined
     const requested = browse.profiles?.[choices.browseProfile ?? -1]
-    const targets = selected.map(({ name, browseCompatibility }): BrowseTarget => {
-      if (browseCompatibility !== "supported")
+    const targets = selected.map(({ name, profileDirectory }): BrowseTarget => {
+      if (profileDirectory === undefined)
         return {
           target: name,
           next: "manual",
-          guidance: "compatibility is unverified; nothing will be started",
+          guidance: `open the official Browse extension store (${BROWSE_EXTENSION_STORE}) in the intended profile and pair manually; setup could not verify a profile directory`,
         }
+      const profiles = (browse.profiles ?? []).filter(({ browser }) => browser === name)
+      const enabled = profiles.filter(({ extension }) => extension === "enabled")
       const profile =
         requested?.browser === name
           ? requested
-          : browse.profiles?.find(({ browser }) => browser === name)
+          : enabled.length === 1
+            ? enabled[0]
+            : profiles.length === 1
+              ? profiles[0]
+              : undefined
+      if (profile === undefined && profiles.length > 1)
+        return {
+          target: name,
+          next: "manual",
+          guidance:
+            "more than one profile is possible; open the Browse extension in the intended profile and pair manually",
+        }
       const target = profile === undefined ? name : `${name}, ${profile.profile}`
       if (profile?.extension === "enabled") {
         if (browse.alreadyPaired === true)
           return {
             target,
             next: "manual",
-            guidance: `keep existing pairings. Check browse pair --list, then run ${browse.command ?? "the official browse pair command"} only for a profile not yet paired`,
+            guidance: `pending: connection not verified for this profile. Browse cannot target a profile or prevent replacing its existing pairing on redemption. Keep existing pairings. Check Options in this exact profile and browse pair --list; run ${browse.command ?? "the official browse pair command"} only if this profile is not already paired`,
           }
         return { target, next: "pair" }
       }
@@ -480,6 +591,10 @@ export const runInteractive = Effect.fn("runInteractive")(function* (options: In
             : `add the official Browse extension from ${BROWSE_EXTENSION_STORE}, then review setup again`,
       }
     })
+    if (!browse.alreadyPaired && targets.every(({ next }) => next === "manual")) {
+      const { action: _action, ...manual } = browse
+      return { ...manual, next: "none", targets }
+    }
     const ready = targets.find(({ next }) => next === "pair")
     return {
       ...browse,
@@ -534,6 +649,8 @@ export const runInteractive = Effect.fn("runInteractive")(function* (options: In
   let reviewSequence = 0
   let reviewedPi: PiRegistrationConflict | undefined
   let reviewedCodexConflict = false
+  let reviewedCodexFilesConflict = false
+  let reviewedCodexDecisionPending = false
   let stagedBrowse: BrowsePlan | undefined
   let stagedHandoff: CodexBrowserChoice | undefined
   const previewRegistration = (run: Effect.Effect<Report>) =>
@@ -548,7 +665,11 @@ export const runInteractive = Effect.fn("runInteractive")(function* (options: In
       )
       return { report, registration }
     })
-  const piConflict = ({ file, prior, source }: PiRegistrationConflict) => ({
+  const piConflict = ({
+    file,
+    prior,
+    source,
+  }: PiRegistrationConflict): ManagedSetupConflict & { readonly harness: string } => ({
     harness: label("pi"),
     file: plain(file),
     detail: plain(
@@ -561,6 +682,11 @@ export const runInteractive = Effect.fn("runInteractive")(function* (options: In
     env: options.env,
     offer: {
       ...offerOf(preview, offers, options.form),
+      ...(deviceSetup === true
+        ? { deviceSetup: true }
+        : deviceSetup === false
+          ? { device: undefined }
+          : {}),
       ...(browse === undefined
         ? {}
         : {
@@ -594,7 +720,7 @@ export const runInteractive = Effect.fn("runInteractive")(function* (options: In
                         ? {
                             extensionBrowsers: codexHandoff.browsers.map(({ id, name }) => ({
                               id,
-                              name,
+                              name: plain(name),
                             })),
                           }
                         : {}),
@@ -605,7 +731,9 @@ export const runInteractive = Effect.fn("runInteractive")(function* (options: In
     },
     initial: {
       ...DEFAULT_CHOICES,
+      ...(options.prepareDevices === true ? { deviceAccess: false } : {}),
       capabilities: initialSwitches,
+      ...(initialBrowsers === undefined ? {} : { browseBrowserIds: initialBrowsers }),
       ...(browse?.action === undefined || initialSwitches["browserUse"] !== true
         ? {}
         : { browseSetup: true }),
@@ -629,16 +757,17 @@ export const runInteractive = Effect.fn("runInteractive")(function* (options: In
             reviewedChoices = undefined
             return yield* Effect.fail(noProvider())
           }
+          const sequence = ++reviewSequence
           const plan = browseFor(choices)
           const selection = selectedBrowsers(choices)
           const selectedNotes =
             browse === undefined ||
             choices.harnesses?.pi === false ||
-            choices.browseBrowserIds === undefined
+            choices.capabilities["browserUse"] !== true
               ? []
               : [
                   hint(
-                    `Browser Use: ${selection.length === 0 ? "no browser selected" : selection.map(({ name, browseCompatibility }) => (browseCompatibility === "supported" ? name : `${name} (compatibility unverified)`)).join(", ")}`,
+                    `Browser Use: ${selection.length === 0 ? "no browser selected" : selection.map(({ name }) => name).join(", ")}`,
                   ),
                   ...(plan === undefined
                     ? [hint("OpenCode Browse: no compatible selected profile will be paired")]
@@ -656,7 +785,6 @@ export const runInteractive = Effect.fn("runInteractive")(function* (options: In
                   ].map(plain),
                 }
           if (combined !== undefined) {
-            const sequence = ++reviewSequence
             reviewedChoices = undefined
             const targets = selectionOf(choices)
             if (targets.length === 0)
@@ -676,21 +804,26 @@ export const runInteractive = Effect.fn("runInteractive")(function* (options: In
                   registration,
                   conflicts: [
                     ...(registration === undefined ? [] : [piConflict(registration)]),
-                    ...(report.managedConflicts ?? []).map(({ file, detail }) => ({
-                      harness: label(target),
-                      file: plain(file),
-                      detail: plain(detail),
-                    })),
+                    ...(report.managedConflicts ?? []).map(
+                      ({ file, detail, delegation, rootInstructions }) => ({
+                        harness: label(target),
+                        file: plain(file),
+                        detail: plain(detail),
+                        ...(delegation === undefined ? {} : { delegation }),
+                        ...(rootInstructions === undefined ? {} : { rootInstructions }),
+                      }),
+                    ),
                   ],
                   name: label(target),
                   ok: report.ok,
                   lines: [
+                    ...(target === "pi" ? deviceReviewLines(choices) : []),
                     ...report.lines,
                     ...(target !== "codex" || handoff === undefined
                       ? []
                       : [
                           hint(
-                            `ChatGPT browser extension: ${options.dryRun ? "would open" : "open"} OpenAI's setup guide in ${handoff.name} after closing. No extension or approval is applied by setup.`,
+                            `ChatGPT browser extension: ${options.dryRun ? "would check" : "check"} ${handoff.name} after closing. Open the official store there if needed. Adding the extension and accepting permissions stay in the chosen browser.`,
                           ),
                         ]),
                   ],
@@ -712,6 +845,17 @@ export const runInteractive = Effect.fn("runInteractive")(function* (options: In
               reviewedCodexConflict = plans.some(
                 ({ target, conflicts }) => target === "codex" && conflicts.length > 0,
               )
+              reviewedCodexFilesConflict = plans.some(
+                ({ target, conflicts }) =>
+                  target === "codex" &&
+                  conflicts.some(
+                    ({ delegation, rootInstructions }) =>
+                      delegation === undefined && rootInstructions !== true,
+                  ),
+              )
+              reviewedCodexDecisionPending = conflicts.some(
+                ({ delegation }) => delegation === "preserve-required",
+              )
             }
             return {
               file: undefined,
@@ -726,7 +870,10 @@ export const runInteractive = Effect.fn("runInteractive")(function* (options: In
                 lines:
                   choices.keepManagedConflicts === true &&
                   target !== "claude" &&
-                  conflicts.length > 0
+                  conflicts.some(
+                    ({ delegation, rootInstructions }) =>
+                      delegation === undefined && rootInstructions !== true,
+                  )
                     ? [skippedConflicts(target)]
                     : lines,
               })),
@@ -734,7 +881,6 @@ export const runInteractive = Effect.fn("runInteractive")(function* (options: In
           }
           const chosen = withProviderChanges(choices)
           if (options.previewPi !== undefined) {
-            const sequence = ++reviewSequence
             reviewedChoices = undefined
             const { report, registration } = yield* previewRegistration(
               options.previewPi(chosen, changedSwitches(initialSwitches, choices.capabilities)),
@@ -759,7 +905,7 @@ export const runInteractive = Effect.fn("runInteractive")(function* (options: In
                     lines:
                       choices.keepManagedConflicts === true && registration !== undefined
                         ? [skippedConflicts("pi")]
-                        : report.lines,
+                        : [...deviceReviewLines(choices), ...report.lines],
                   },
                 ],
               } satisfies Review
@@ -773,23 +919,33 @@ export const runInteractive = Effect.fn("runInteractive")(function* (options: In
                 })
           if (preview !== undefined && (next === undefined || "line" in next))
             return yield* Effect.fail(new Error("the T3 settings step has nothing to do any more"))
+          if (sequence === reviewSequence) reviewedChoices = choices
           return {
             ...reviewOf(
               next === undefined || "line" in next ? undefined : next,
               choices,
               capabilityReview(initialSwitches, choices.capabilities, options.form),
+              deviceSetup,
             ),
             ...browserReview,
           }
         }),
       ),
     apply: (choices, signal, reportProgress) => {
+      if (reviewedCodexDecisionPending)
+        return Effect.runPromise(
+          Effect.fail(
+            new Error("Choose how to resolve the Codex delegation conflict before applying."),
+          ),
+        )
       if (needsProvider(choices)) return Effect.runPromise(Effect.fail(noProvider()))
       const chosen = withProviderChanges(choices)
+      const browserChanges = browserSelectionToSave(choices)
       if (
         (combined !== undefined ||
           options.previewPi !== undefined ||
           chosen.piProviders !== undefined ||
+          browserChanges !== undefined ||
           (choices.browseSetup === true && browseFor(choices)?.action !== undefined)) &&
         reviewedChoices !== choices
       )
@@ -799,7 +955,10 @@ export const runInteractive = Effect.fn("runInteractive")(function* (options: In
       const registration = reviewedChoices === choices ? reviewedPi : undefined
       const codexConflict = reviewedChoices === choices && reviewedCodexConflict
       const keepPi = registration !== undefined && choices.keepManagedConflicts === true
-      const keepCodex = codexConflict && choices.keepManagedConflicts === true
+      const keepCodex =
+        reviewedChoices === choices &&
+        reviewedCodexFilesConflict &&
+        choices.keepManagedConflicts === true
       const replacement = keepPi ? undefined : registration
       const plan = keepPi ? undefined : browseFor(choices)
       const wantsBrowse = plan?.action !== undefined && choices.browseSetup === true
@@ -807,18 +966,24 @@ export const runInteractive = Effect.fn("runInteractive")(function* (options: In
       reviewedChoices = undefined
       reviewedPi = undefined
       reviewedCodexConflict = false
+      reviewedCodexFilesConflict = false
+      reviewedCodexDecisionPending = false
       applyStarted = true
       const changed = changedSwitches(initialSwitches, choices.capabilities)
       const targets = selectionOf(choices).filter(
         (target) => !(target === "pi" && keepPi) && !(target === "codex" && keepCodex),
       )
       const validate = Effect.gen(function* () {
+        if (!keepPi && browserChanges !== undefined && preference instanceof SetupFailure)
+          return yield* Effect.fail(
+            new Error("The saved HolyAgent browser selection is invalid. It was not changed."),
+          )
         if (!keepPi) {
           const preview =
             combined === undefined
-              ? options.previewPi?.(chosen, changed)
+              ? options.previewPi?.(chosen, changed, true)
               : targets.includes("pi")
-                ? combined.run("pi", chosen, changed, true, false, true)
+                ? combined.run("pi", chosen, changed, true, false, true, true)
                 : undefined
           if (preview !== undefined) {
             const current = yield* previewRegistration(preview)
@@ -892,6 +1057,32 @@ export const runInteractive = Effect.fn("runInteractive")(function* (options: In
                   })),
                 ),
           ),
+          Effect.flatMap((report) => {
+            if (
+              !report.ok ||
+              options.dryRun ||
+              keepPi ||
+              browserChanges === undefined ||
+              preference === undefined ||
+              preference instanceof SetupFailure
+            )
+              return Effect.succeed(report)
+            return writeBrowserPreference(preference, browserChanges).pipe(
+              Effect.map(() => ({
+                ...report,
+                lines: [...report.lines, added("Browser selection saved")],
+              })),
+              Effect.catchTag("SetupFailure", () =>
+                Effect.succeed({
+                  ok: false,
+                  lines: [
+                    ...report.lines,
+                    "! Browser selection could not be saved. Existing selection was not replaced.",
+                  ],
+                }),
+              ),
+            )
+          }),
           Effect.map((report): Applied => {
             if (report.ok && handoff !== undefined && !options.dryRun) stagedHandoff = handoff
             const lines = [
@@ -901,12 +1092,17 @@ export const runInteractive = Effect.fn("runInteractive")(function* (options: In
                 : [
                     hint(
                       options.dryRun
-                        ? `ChatGPT browser extension: would open OpenAI's guide in ${handoff.name}`
-                        : `${CODEX_BROWSER_HANDOFF}OpenAI's guide in ${handoff.name}`,
+                        ? `ChatGPT browser extension: would check ${handoff.name} and open the official store if needed`
+                        : `${CODEX_BROWSER_HANDOFF}${handoff.name} and open the official store if needed.`,
                     ),
                   ]),
             ]
-            if (plan === undefined || plan.action === undefined) return { ok: report.ok, lines }
+            if (plan === undefined) return { ok: report.ok, lines }
+            if (plan.action === undefined)
+              return {
+                ok: report.ok,
+                lines: [...lines, ...browseReview(plan, false, options.dryRun)],
+              }
             if (report.ok && wantsBrowse && !options.dryRun) stagedBrowse = plan
             return {
               ok: report.ok,
@@ -948,7 +1144,7 @@ export const runInteractive = Effect.fn("runInteractive")(function* (options: In
                   .notify(
                     plain(
                       stagedBrowse.targets !== undefined && stagedBrowse.next === "pair"
-                        ? "OpenCode Browse: verifying the pinned CLI, then pairing the reviewed profiles one at a time."
+                        ? "OpenCode Browse: verifying the pinned CLI, then offering one code for the first eligible reviewed profile."
                         : stagedBrowse.next === "pair"
                           ? `OpenCode Browse: verifying the pinned CLI, then pairing ${stagedBrowse.target ?? "your browser"}.`
                           : "OpenCode Browse: verifying the pinned CLI.",
@@ -959,7 +1155,19 @@ export const runInteractive = Effect.fn("runInteractive")(function* (options: In
                       configureBrowse(
                         options.env,
                         stagedBrowse,
-                        options.browse?.pair ?? pairBrowseOnTerminal,
+                        options.browse?.pair ??
+                          ((command, args, processOptions) =>
+                            Effect.gen(function* () {
+                              yield* checkLocalBrowseRelay(processOptions.env, browseRelaySafe)
+                              if (
+                                (yield* readBrowsePairing(processOptions.env)).state !== "unpaired"
+                              )
+                                return yield* new SetupFailure({
+                                  message:
+                                    "stored pairings changed during the local relay check; no code was requested",
+                                })
+                              return yield* liveBrowseDesktop.pair(command, args, processOptions)
+                            })),
                         options.notify,
                       ),
                     ),

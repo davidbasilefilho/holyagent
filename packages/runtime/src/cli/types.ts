@@ -74,11 +74,11 @@ export interface Host {
    * neither is when absent, so a test or a pipe gets the line-based setup.
    */
   readonly terminal?: Terminal
-  /** The public CLI configures T3 Code instead of the retained Claude integration. */
+  /** Whether the host offers T3 Code setup alongside other supported targets. */
   readonly t3Workflow?: boolean
   /** The installed package supplied by the public launcher for Pi registration. */
   readonly installedPackageRoot?: string
-  /** Manifest beside the packaged public or agent entry, read only for the version command. */
+  /** Manifest beside the packaged public or agent entry. */
   readonly packageManifest?: URL
   /** Loads the setup interface for `setup`; the real loader when absent. A seam for tests. */
   readonly setupTui?: SetupTuiLoader
@@ -121,6 +121,8 @@ export interface Call {
   readonly t3Workflow: boolean
   /** The installed package supplied by the public launcher, when available. */
   readonly installedPackageRoot: string | undefined
+  /** The manifest of the executing package; see {@link Host.packageManifest}. */
+  readonly packageManifest: URL | undefined
   /** Loads the setup interface; see {@link Host.setupTui}. */
   readonly setupTui: SetupTuiLoader | undefined
   /**
@@ -162,6 +164,8 @@ export interface Command {
   /** The hosts whose help lists the command; every host when absent. It still runs under any. */
   readonly hosts?: ReadonlyArray<AgentHost>
   readonly flags: FlagSpec
+  /** Optional one-letter spelling for a declared flag. */
+  readonly shortFlags?: Readonly<Record<string, string>>
   /** True when the command needs neither the state root nor git, so no git runs before it. */
   readonly stateless?: true
   /**

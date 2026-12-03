@@ -4,13 +4,13 @@
 
 The maintainer's words: "also I want holyagent pi to be compatible with t3 code", in scope "In 0.3.0"; then "t3code shall be the primary interface for the pi integration, so we will deeply integrate with it. that means we can rely on its integrated browser, computer use, as well as enable anything beneficial we can from it globally or locally".
 
-The research read T3 Code's documentation and pull requests on 2026-11-07. Several T3 source files were read through mirrors rather than upstream `main`; those links are labelled "third-party", and so are the third-party packages. T3's Pi provider is Early Access, so details change: the T3 release must be checked before a detail is relied on ([To verify](#to-verify)). "Inference:" marks a conclusion drawn here, not a stated fact. The legacy Claude plugin integration is described in [usage.md](../usage.md#t3-code).
+The research read T3 Code's documentation and pull requests on 2026-11-07. Several T3 source files were read through mirrors rather than upstream `main`; those links are labelled "third-party", and so are the third-party packages. T3's Pi provider is Early Access, so details change: the T3 release must be checked before a detail is relied on ([To verify](#to-verify)). "Inference:" marks a conclusion drawn here, not a stated fact. For the maintained standalone Claude integration, see [Claude Code](../install/claude-code.md).
 
 ## The decisions
 
 | Area                  | Decision                                                                                                                                                                               | Detail                                                                    |
 | --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| Primary interface     | T3 Code is the only supported interface. HolyAgent relies on T3 features instead of rebuilding them.                                                                                   | [Primary interface](#the-primary-interface)                               |
+| Primary interface     | T3 Code is the supported interface for the Pi integration. HolyAgent relies on T3 features instead of rebuilding them.                                                                 | [Primary interface](#the-primary-interface)                               |
 | How T3 runs Pi        | `pi --mode rpc` on the user's own Pi 0.80.5 or newer, enabled in T3 Settings. The Pi 1.x the lockfile resolves satisfies the floor. HolyAgent sets no launch args for mode or session. | [How T3 runs Pi](#how-t3-runs-pi)                                         |
 | Dialogs and UI        | T3 renders Pi’s synchronous questions. The native todo panel and asynchronous Pi questions are not supported ([details](#dialogs-and-status-only)).                                    | [Dialogs and status](#dialogs-and-status-only)                            |
 | Approval              | HolyAgent threads run in T3's Full access mode. The docs say so, and HolyAgent's extension warns in Supervised and Auto-accept edits; setup writes no access mode.                     | [Full access](#full-access-is-required)                                   |
@@ -25,7 +25,7 @@ The research read T3 Code's documentation and pull requests on 2026-11-07. Sever
 
 ## The primary interface
 
-T3 Code is HolyAgent’s only supported interface. Start with the [quickstart](../usage.md#install) or [migration guide](../usage.md#migrate-to-t3-code). HolyAgent uses Pi as its backend and relies on T3 Code's browser, dialogs, pickers and worktrees.
+T3 Code is the supported interface for HolyAgent’s Pi backend. Start with the [quickstart](../usage.md#install) or [migration guide](../usage.md#migrate-to-t3-code). HolyAgent uses Pi as its backend and relies on T3 Code's browser, dialogs, pickers and worktrees.
 
 ## How T3 runs Pi
 
@@ -54,6 +54,8 @@ The T3 Code 0.1.12 web client was exercised locally with Pi 1.5.0 and the pinned
 - **Synchronous questions work.** `@juicesharp/rpiv-ask-user-question` uses the RPC dialog in T3. Reopening the client while the question was pending and submitting a choice returned that choice once to the same Pi turn. **Stop generation** dismissed a second pending question without submitting a choice. This stops the whole turn, not just the question.
 - **The todo tool works, but its list is not rendered.** `@juicesharp/rpiv-todo` created a task and returned it to Pi. Its `setWidget` panel did not appear in T3. The [Pi adapter capabilities](https://github.com/pingdotgg/t3code/blob/v0.1.12/packages/provider-pi/src/server/adapter.ts#L159-L164) do not advertise a todo list, and the [adapter's widget handler](https://github.com/pingdotgg/t3code/blob/v0.1.12/packages/provider-pi/src/server/adapter.ts#L1838-L1857) only handles the subagent widget.
 - **Pi does not have a native asynchronous question in this T3 release.** The adapter handles Pi’s `select`, `confirm`, `input` and `editor` as dialog requests. The subagent widget reports background work, not questions. A status message or a notification cannot collect an answer and is not a substitute.
+
+The official [T3 Code 0.1.13](https://github.com/pingdotgg/t3code/releases/tag/v0.1.13) server and [Pi 1.7.0](https://github.com/earendil-works/pi/releases/tag/v1.7.0) also passed local RPC runs with the published HolyAgent build `gd653c0d` and both question and todo extensions at `2.16.0`. On each of the OpenAI Codex and Kimi routes, a loopback provider drove a successful synchronous question and todo call. Neither run exposed a native asynchronous question or projected a task into T3's Tasks pane. These runs exercised real client and extension code, but did not sign in to either provider or test request conversion.
 
 ## Full access is required
 

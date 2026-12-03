@@ -13,6 +13,9 @@
     "/packages/integrations/claude/src/wrapper.sh",
     "/.holyagent/**",
     "/.agents/skills/**",
+    "/.claude/skills/bun-prefs/**",
+    "/.claude/skills/bun-stack-prefs/**",
+    "/.claude/skills/upgrade-deps/**",
     "/bun.lock"
   ]
 }

@@ -1,4 +1,4 @@
-import { join } from "node:path"
+import { join, resolve } from "node:path"
 
 import { Effect, Option, Schema } from "effect"
 
@@ -22,27 +22,32 @@ import { fileSystem } from "../ports/filesystem.ts"
 import { stateDirectory } from "../state/layout.ts"
 import { describeBrowseState, readBrowseState } from "./browse.ts"
 import { chromiumFixWith, findChromiumWith } from "./chromium.ts"
-import { type Env, firstNonEmpty, homeDirectory } from "./environment.ts"
+import {
+  type Env,
+  firstNonEmpty,
+  homeDirectory,
+  nativeEnvValue,
+  nativeUserHome,
+} from "./environment.ts"
 import { SetupFailure } from "./errors.ts"
 import { DEFAULT_FORM_CHOICE, describeForm, type FormChoice, hasDisplay } from "./form.ts"
 import { fileOperation } from "./json-file.ts"
+import { hasPiLauncher, probePiHost } from "./pi-host.ts"
+import { normalizePiProfilePath } from "./pi-profile.ts"
 import { fail, hint, pass } from "./report.ts"
 import type { Scope } from "./scope.ts"
 import { Shell } from "./shell.ts"
-
-/**
- * The Pi release HolyAgent is built and tested against: the `@earendil-works/pi-coding-agent`
- * release in `bun.lock`, which the documented install command names. A test keeps the two equal, so
- * a `mise run deps:update` that moves Pi fails it until this moves too.
- */
-export const PI_HOST_VERSION = "1.5.0"
+import { t3SettingsFile } from "./t3-settings.ts"
 
 /** The oldest Node.js release Pi runs on (the `engines` field of `@earendil-works/pi-coding-agent`). */
 export const PI_MINIMUM_NODE = "22.19.0"
 
-const PI_INSTALL = `npm install -g --ignore-scripts @earendil-works/pi-coding-agent@${PI_HOST_VERSION}`
+const PI_INSTALL = "npm install -g --ignore-scripts @earendil-works/pi-coding-agent@latest"
+const PI_LATEST =
+  "npm view @earendil-works/pi-coding-agent dist-tags.latest --registry=https://registry.npmjs.org"
 const NODE_FIX = `install Node.js ${PI_MINIMUM_NODE} or newer (https://nodejs.org)`
-const PI_FIX = `install Pi with \`${PI_INSTALL}\` (Node.js ${PI_MINIMUM_NODE} or newer), or with the official installer (https://pi.dev)`
+/** Shared manual guidance for setup and doctor; never overwrite an existing host. */
+export const PI_HOST_GUIDANCE = `use a compatible Pi on PATH. If Pi is missing, install with \`${PI_INSTALL}\` (Node.js ${PI_MINIMUM_NODE} or newer; https://pi.dev). For an existing install, run \`${PI_LATEST}\` and update through your original manager only if the compatible stable release is newer`
 const PACKAGE_COMMAND = `pi install npm:holyagent@${manifest.version}`
 
 /**
@@ -70,7 +75,6 @@ const compareReleases = (
   b: readonly [number, number, number],
 ): number => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]
 
-const PINNED_PI = releaseIn(PI_HOST_VERSION) ?? [0, 0, 0]
 const MINIMUM_NODE = releaseIn(PI_MINIMUM_NODE) ?? [0, 0, 0]
 
 /**
@@ -108,23 +112,16 @@ const checkVersioned = (
     return verdict.ok ? pass(name, verdict.detail) : fail(name, verdict.detail)
   })
 
-const checkPi = (env: Env) =>
-  checkVersioned(env, "pi", "pi", {
-    fix: PI_FIX,
-    judge: (release, shown, path) =>
-      compareReleases(release, PINNED_PI) < 0
-        ? {
-            ok: false,
-            detail: `${shown} at ${path} is older than ${PI_HOST_VERSION}, the release HolyAgent is built against; ${PI_FIX}`,
-          }
-        : {
-            ok: true,
-            detail:
-              compareReleases(release, PINNED_PI) === 0
-                ? `${shown} (${path})`
-                : `${shown} (${path}; newer than the ${PI_HOST_VERSION} HolyAgent is built against)`,
-          },
-  })
+const checkPi = (env: Env, cwd: string, surface: PiExecutionSurface | undefined) =>
+  probePiHost(env, { cwd, ...(surface === "t3" ? { t3Settings: t3SettingsFile(env) } : {}) }).pipe(
+    Effect.match({
+      onSuccess: ({ version, path, notes }) => [
+        pass("pi", `${version} (${path}; CLI and RPC compatible)`),
+        ...notes.map((note) => hint(`pi: ${note}`)),
+      ],
+      onFailure: ({ message }) => [fail("pi", `${message}; ${PI_HOST_GUIDANCE}`)],
+    }),
+  )
 
 const checkNode = (env: Env) =>
   checkVersioned(env, "node", "node", {
@@ -187,15 +184,30 @@ export const isHolyagentSource = (source: string): boolean => {
 }
 
 /**
- * Pi's agent folder: `PI_CODING_AGENT_DIR` (with a leading `~` as the home folder), else
- * `~/.pi/agent`.
+ * Pi's agent folder: `PI_CODING_AGENT_DIR` (with tilde expansion), else `~/.pi/agent`. Anchor
+ * relative overrides at the invocation, even for a Pi command later run away from it.
  */
-export const piAgentDirectory = (env: Env): string => {
-  const home = homeDirectory(env)
-  const set = firstNonEmpty(env["PI_CODING_AGENT_DIR"])
+export const piAgentDirectory = (env: Env, cwd = process.cwd()): string => {
+  const home = nativeUserHome(env)
+  const set = firstNonEmpty(nativeEnvValue(env, "PI_CODING_AGENT_DIR"))
   if (set === undefined) return join(home, ".pi", "agent")
-  return set === "~" ? home : /^~[/\\]/.test(set) ? join(home, set.slice(2)) : set
+  return resolve(cwd, normalizePiProfilePath(set, home))
 }
+
+/** Reject malformed explicit profile paths before a setup or doctor step can use another profile. */
+export const verifyPiAgentDirectory = (env: Env, cwd: string) =>
+  Effect.try({
+    try: () => {
+      const path = piAgentDirectory(env, cwd)
+      if (path.includes("\0")) throw new Error("Invalid path")
+      return path
+    },
+    catch: () =>
+      new SetupFailure({
+        message:
+          "PI_CODING_AGENT_DIR is not a valid local Pi profile path; no Pi settings were changed",
+      }),
+  })
 
 /**
  * The sources in the `packages` of one Pi settings file, an object entry by its `source`; a missing
@@ -228,7 +240,7 @@ export const piSettingsSources = (file: string) =>
 
 /** Pi's two settings files in the order doctor reads them: the global one, then the project's. */
 export const piSettingsFiles = (env: Env, cwd: string) =>
-  [join(piAgentDirectory(env), "settings.json"), join(cwd, ".pi", "settings.json")] as const
+  [join(piAgentDirectory(env, cwd), "settings.json"), join(cwd, ".pi", "settings.json")] as const
 
 /**
  * The Pi settings files whose packages count as present at a scope, global first. Scope `user`
@@ -270,10 +282,13 @@ export const listsAtPin = (listed: ReadonlyArray<string>, wanted: string): boole
  * `pi` command is on PATH. Setup and doctor do Pi work only then, so a Claude-only user never sees
  * a Pi failure.
  */
-export const piInUse = (env: Env) =>
+export const piInUse = (
+  env: Env,
+  options: { readonly cwd?: string; readonly t3Settings?: string } = {},
+) =>
   Effect.gen(function* () {
     if (firstNonEmpty(env["HOLYAGENT_HOST"]) === "pi") return true
-    return Option.isSome(yield* (yield* Shell).which("pi"))
+    return yield* hasPiLauncher(env, options)
   })
 
 /** A Pi session either runs under the T3 bridge or launches its standalone screen backend. */
@@ -614,21 +629,20 @@ const checkCapabilities = (
   })
 
 /**
- * The Pi checks of `holyagent doctor`, one line each: `pi` on PATH at the release HolyAgent is
- * built against ({@link PI_HOST_VERSION}) or newer, `node` on PATH at {@link PI_MINIMUM_NODE} or
- * newer, `pi package`, the HolyAgent package in the `packages` of Pi's global settings (Pi's agent
- * folder, `PI_CODING_AGENT_DIR` honored), the base packages (provider, web kit) those settings do
- * not list at their pins, then the form in force and one line for each enabled capability: its
- * system needs and its packages at their pins, or why its form does not offer it
- * ({@link checkCapability}). Headless browser requirements follow the selected Pi surface. The form
- * is the `choice` (detected or named by `--form`; `normal` when the caller passes none). Scope
- * `project` and `local` also count the project's `.pi/settings.json` ({@link piPresenceFiles});
- * scope `user` does not. Every failing line ends with the command that fixes it, and nothing is
- * installed or written. The config is the one `setup` reads at the same scope
- * ({@link loadPiConfig}). The checks run only while Pi is in use ({@link piInUse}) and `pi.enable`
- * is on in that config; when Pi is not in use there is one informational `~` line saying so, with
- * `pi.enable` off there are no lines, and a config that cannot be loaded gives one failing `pi
- * config` line.
+ * The Pi checks of `holyagent doctor`, one line each: a compatible `pi` on PATH verified by an
+ * isolated offline CLI/RPC probe, `node` on PATH at {@link PI_MINIMUM_NODE} or newer, `pi package`,
+ * the HolyAgent package in the `packages` of Pi's global settings (Pi's agent folder,
+ * `PI_CODING_AGENT_DIR` honored), the base packages (provider, web kit) those settings do not list
+ * at their pins, then the form in force and one line for each enabled capability: its system needs
+ * and its packages at their pins, or why its form does not offer it ({@link checkCapability}).
+ * Headless browser requirements follow the selected Pi surface. The form is the `choice` (detected
+ * or named by `--form`; `normal` when the caller passes none). Scope `project` and `local` also
+ * count the project's `.pi/settings.json` ({@link piPresenceFiles}); scope `user` does not. Failing
+ * lines provide a fix. No software is installed and no existing profile is written. The config is
+ * the one `setup` reads at the same scope ({@link loadPiConfig}). The checks run only while Pi is
+ * in use ({@link piInUse}) and `pi.enable` is on in that config; when Pi is not in use there is one
+ * informational `~` line saying so, with `pi.enable` off there are no lines, and a config that
+ * cannot be loaded gives one failing `pi config` line.
  */
 export const piChecks = (
   env: Env,
@@ -638,7 +652,12 @@ export const piChecks = (
   surface = piExecutionSurface(env),
 ): Effect.Effect<ReadonlyArray<string>, never, Shell> =>
   Effect.gen(function* () {
-    if (!(yield* piInUse(env)))
+    if (
+      !(yield* piInUse(env, {
+        cwd,
+        ...(surface === "t3" ? { t3Settings: t3SettingsFile(env) } : {}),
+      }))
+    )
       return [
         hint("pi: not in use (HOLYAGENT_HOST is not pi and pi is not on PATH); Pi checks skipped"),
       ]
@@ -652,12 +671,12 @@ export const piChecks = (
                 const files = piPresenceFiles(env, cwd, scope)
                 const listed = yield* listedSources(files)
                 const [pi, node, pkg] = yield* Effect.all([
-                  checkPi(env),
+                  checkPi(env, cwd, surface),
                   checkNode(env),
                   checkPackage(env, cwd, scope),
                 ])
                 return [
-                  pi,
+                  ...pi,
                   node,
                   pkg,
                   ...checkBasePackages(files, scope, config, listed),

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
-import { chmod, mkdtemp, realpath, rm } from "node:fs/promises"
+import { chmod, mkdir, mkdtemp, realpath, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { delimiter, dirname, join } from "node:path"
 
@@ -83,10 +83,14 @@ describe("a search program that is not installed", () => {
       expect(result.code).toBe(4)
       expect(result.stderr).toStartWith(`error: ToolMissing: `)
       expect(result.stderr).toContain(tool === "rg" ? "ripgrep (rg)" : "fd (fd or fdfind)")
-      for (const [platform, ...commands] of INSTALL_COMMANDS) {
-        expect(result.stderr).toContain(platform)
-        for (const command of commands) expect(result.stderr).toContain(command)
-      }
+      if (process.platform === "win32") {
+        const id = tool === "rg" ? "BurntSushi.ripgrep.MSVC" : "sharkdp.fd"
+        expect(result.stderr).toContain(`winget install --exact --id ${id} --scope user`)
+      } else
+        for (const [platform, ...commands] of INSTALL_COMMANDS) {
+          expect(result.stderr).toContain(platform)
+          for (const command of commands) expect(result.stderr).toContain(command)
+        }
       expect(result.stderr).toContain("hint: ")
       expect(result.stderr).toContain("grep")
     }
@@ -222,6 +226,42 @@ describe.skipIf(!posix)("the command line passes through to the program on PATH"
     expect((await cli(["rg", "x"])).code).toBe(4)
   })
 })
+
+test.skipIf(!posix)(
+  "the agent command executes the same verified mise binary setup can report",
+  async () => {
+    const install = join(bin, "installed")
+    await mkdir(install)
+    const rg = join(install, "rg")
+    await Bun.write(rg, '#!/bin/sh\nprintf \'fixture %s %s\\n\' "$1" "$2"\n')
+    await chmod(rg, 0o700)
+    const shellLiteral = (value: unknown) => `'${JSON.stringify(value).replaceAll("'", "'\\''")}'`
+    const inventory = shellLiteral([
+      { installed: true, active: false, version: "16.0.0", install_path: install },
+    ])
+    const binaries = shellLiteral([{ name: "rg", path: rg, symlink: false }])
+    const mise = join(bin, "mise")
+    await Bun.write(
+      mise,
+      `#!/bin/sh
+[ "$MISE_OFFLINE" = 1 ] && [ "$MISE_AUTO_INSTALL" = 0 ] && [ "$1" = --no-config ] || exit 2
+case "$2" in
+  ls) printf '%s\\n' ${inventory};;
+  bin-paths) printf '%s\\n' ${binaries};;
+  *) exit 3;;
+esac
+`,
+    )
+    await chmod(mise, 0o700)
+    const result = await cli(["rg", "needle"], bin, "agent")
+    expect(result.code).toBe(0)
+    expect(decode(result.stdout)).toMatchObject({
+      stdout: "fixture --no-config needle\n",
+      stderr: "",
+      exitCode: 0,
+    })
+  },
+)
 
 describe("the strict lookup of a search program", () => {
   const exe = (path: string) => (_command: string, _options: { readonly PATH: string }) => path

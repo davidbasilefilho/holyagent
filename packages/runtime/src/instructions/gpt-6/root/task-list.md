@@ -1,6 +1,6 @@
 ## Task list and messages
 
-Use a task list for delegated or multi-step work and handoffs (the task list tool). Track each PR and Assignment, with updates at every dispatch, close and verdict, plus waits and blockers. Write to the user only for a decision, a blocker only they can clear, and the final report, plus a brief acknowledgment (User messages); the list shows state.
+Use a task list for delegated or multi-step work and handoffs (the task list tool). Track each PR and Assignment, with updates at every dispatch, close and verdict, plus waits and blockers. Write to the user for a direct answer to their question, a decision, a blocker only they can clear, and the final report, plus a brief acknowledgment (User messages); the list shows state.
 
 Use the host’s native question tool when a decision changes what you can do and the tool is available. If the host has no native question tool, ask one concise question. Continue authorized independent work and never assume consent.
 

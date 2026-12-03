@@ -102,6 +102,7 @@ describe("the workflows", () => {
     expect(grants.sort()).toEqual([
       ".github/workflows/dev.yml#prerelease:contents",
       ".github/workflows/dev.yml#publish:id-token",
+      ".github/workflows/npm-preview.yml#reconcile:id-token",
       ".github/workflows/publish.yml#dev:contents",
       ".github/workflows/publish.yml#dev:id-token",
       ".github/workflows/publish.yml#stable:contents",
@@ -130,7 +131,7 @@ describe("the workflows", () => {
     ])
   })
 
-  test("only the stable and dev publishing jobs hold id-token: write", () => {
+  test("only the protected publishing jobs hold id-token: write", () => {
     const writers = files().flatMap((file) => {
       const document = parse(file)
       const jobs = (document["jobs"] ?? {}) as Record<
@@ -143,11 +144,48 @@ describe("the workflows", () => {
     })
     expect(writers.sort()).toEqual([
       ".github/workflows/dev.yml#publish",
+      ".github/workflows/npm-preview.yml#reconcile",
       ".github/workflows/publish.yml#dev",
       ".github/workflows/publish.yml#stable",
       ".github/workflows/stable.yml#publish",
     ])
   })
+})
+
+test("npm preview authority is opt-in and runs protected code without PR event or artifact inputs", () => {
+  const file = ".github/workflows/npm-preview.yml"
+  const workflow = parse(file)
+  const trigger = workflow["on"] as Record<string, unknown>
+  expect(Object.keys(trigger).sort()).toEqual(["push", "schedule", "workflow_dispatch"])
+  expect(trigger["push"]).toEqual({ branches: ["dev"] })
+  const jobs = workflow["jobs"] as Record<
+    string,
+    {
+      if: string
+      environment: string
+      needs?: string
+      permissions?: Record<string, unknown>
+      steps: Array<{ with?: Record<string, unknown>; run?: string }>
+    }
+  >
+  const job = jobs["reconcile"]!
+  expect(Object.keys(jobs)).toEqual(["source", "reconcile"])
+  expect(job.environment).toBe("npm-preview")
+  expect(job.needs).toBe("source")
+  expect(jobs.source?.if).toContain("vars.NPM_PREVIEW_ENABLED == 'true'")
+  expect(jobs.source?.if).toContain("github.ref_protected")
+  expect(jobs.source?.permissions?.["id-token"]).toBeUndefined()
+  expect(job.steps[0]?.run).toContain(".protected == true")
+  expect(job.steps[0]?.run).toContain('test "$actual" = "$EXPECTED_SHA"')
+  expect(job.steps[1]?.with).toEqual({
+    ref: "${{ needs.source.outputs.sha }}",
+    "persist-credentials": false,
+  })
+  const source = read(file)
+  expect(source).toContain("--frozen-lockfile --ignore-scripts")
+  expect(source).not.toMatch(
+    /pull_request_target|workflow_run|download-artifact|NPM_TOKEN|secrets\./,
+  )
 })
 
 describe("publication authority", () => {
@@ -167,6 +205,52 @@ describe("publication authority", () => {
       )
     },
   )
+
+  test("dev recovery can write only GitHub state from the protected push and never masks a failed publish", () => {
+    const dev = parse(".github/workflows/dev.yml") as {
+      on: Record<string, unknown>
+      jobs: Record<
+        string,
+        {
+          needs?: string
+          if?: string
+          environment?: string
+          permissions?: Record<string, unknown>
+          steps?: Array<{ name?: string; if?: string; env?: Record<string, unknown>; run?: string }>
+        }
+      >
+    }
+    expect(Object.keys(dev.on)).toEqual(["workflow_call"])
+    const release = dev.jobs["prerelease"]
+    expect(release?.if).toContain("!cancelled()")
+    expect(release?.if).toContain("github.event_name == 'push'")
+    expect(release?.if).toContain("github.ref == 'refs/heads/dev' && github.ref_protected")
+    expect(release?.needs).toBe("publish")
+    expect(release?.environment).toBeUndefined()
+    expect(release?.permissions).toEqual({ contents: "write", actions: "read" })
+    const previous = release?.steps?.find(
+      ({ name }) => name === "Reconcile the previous protected dev prerelease",
+    )
+    expect(previous?.env?.PREVIOUS_DEV).toBe("${{ github.event.before }}")
+    expect(previous?.run).toBe('bun scripts/dev-prerelease-recovery.ts previous "$PREVIOUS_DEV"')
+    const current = release?.steps?.find(
+      ({ name }) => name === "Reconcile the current protected dev prerelease",
+    )
+    const download = release?.steps?.find(({ name }) => name === "Download published package")
+    expect(download?.if).toBe("${{ !cancelled() && needs.publish.result == 'success' }}")
+    expect(current?.if).toBe(
+      "${{ !cancelled() && needs.publish.result == 'success' && steps.current-package.outcome == 'success' }}",
+    )
+    expect(
+      release?.steps?.some(
+        ({ if: condition, run }) =>
+          condition?.includes("needs.publish.result != 'success'") && run === "exit 1",
+      ),
+    ).toBe(true)
+    expect(release?.steps?.map(({ run }) => run).join("\n")).not.toMatch(
+      /npm (publish|dist-tag)|--clobber/,
+    )
+  })
 })
 
 describe("release lookup", () => {
@@ -238,7 +322,10 @@ describe("release readiness", () => {
 describe("publish.yml", () => {
   const publish = parse(".github/workflows/publish.yml") as {
     on: { push: Record<string, unknown> }
-    jobs: Record<string, { uses?: string; needs?: string; if?: string }>
+    jobs: Record<
+      string,
+      { uses?: string; needs?: string; if?: string; permissions?: Record<string, string> }
+    >
   }
 
   test("runs on main and dev pushes only, leaving work branches to pull-request validation", () => {
@@ -257,7 +344,19 @@ describe("publish.yml", () => {
       needs: "validation",
       if: "github.ref == 'refs/heads/dev' && github.ref_protected",
       uses: "./.github/workflows/dev.yml",
+      permissions: { contents: "write", actions: "read", "id-token": "write" },
     })
+  })
+
+  test("the reusable validation caller grants the read-only permissions its branch model requests", () => {
+    const called = parse(".github/workflows/validation.yml") as {
+      jobs: Record<string, { permissions?: Record<string, string> }>
+    }
+    expect(called.jobs["branch-model"]?.permissions).toEqual({ contents: "read" })
+    expect(publish.jobs["validation"]?.permissions).toMatchObject(
+      called.jobs["branch-model"]?.permissions ?? {},
+    )
+    expect(publish.jobs["validation"]?.permissions).toEqual({ contents: "read", actions: "read" })
   })
 })
 
@@ -269,13 +368,24 @@ describe("validation.yml", () => {
       string,
       {
         if?: string
-        steps?: Array<{ name?: string; uses?: string; run?: string; env?: Record<string, string> }>
+        permissions?: Record<string, string>
+        steps?: Array<{
+          name?: string
+          if?: string
+          uses?: string
+          run?: string
+          with?: Record<string, unknown>
+          env?: Record<string, string>
+        }>
       }
     >
   }
 
   test("runs on pull requests and when called, with the jobs the rulesets require", () => {
     expect(Object.keys(validation.on).sort()).toEqual(["pull_request", "workflow_call"])
+    expect(validation.on["pull_request"]).toEqual({
+      types: ["opened", "synchronize", "reopened", "edited"],
+    })
     expect(Object.keys(validation.jobs).sort()).toEqual([
       "branch-model",
       "check",
@@ -293,27 +403,107 @@ describe("validation.yml", () => {
     )
   })
 
-  test("branch-model and version fail a pull request from another repository before checkout", () => {
-    for (const id of ["branch-model", "version"]) {
+  test("branch-model and version guard their source before checkout", () => {
+    for (const [id, name] of [
+      ["branch-model", "Require a head in this repository"],
+      ["version", "Require a dev head in this repository"],
+    ] as const) {
       const steps = validation.jobs[id]?.steps ?? []
-      const guard = steps.findIndex((step) => step.name === "Require a head in this repository")
-      const checkout = steps.findIndex((step) => step.uses?.startsWith("actions/checkout@"))
-      expect(guard).toBe(0)
-      expect(guard).toBeLessThan(checkout)
-      expect(steps[guard]?.env).toEqual({
-        HEAD_REPOSITORY: "${{ github.event.pull_request.head.repo.full_name }}",
-      })
-      expect(steps[guard]?.run).toContain('"${HEAD_REPOSITORY,,}" != "${GITHUB_REPOSITORY,,}"')
+      expect(steps[0]?.name).toBe(name)
+      expect(steps[0]?.env?.["HEAD_REPOSITORY"]).toBe(
+        "${{ github.event.pull_request.head.repo.full_name }}",
+      )
+      expect(steps[0]?.run).toContain('"${HEAD_REPOSITORY,,}" != "${GITHUB_REPOSITORY,,}"')
+      expect(steps[0]?.uses).toBeUndefined()
     }
   })
 
-  test("version passes the event head ref as a quoted environment variable", () => {
-    const step = validation.jobs["version"]?.steps?.find(
-      (item) => item.name === "Check the version",
-    )
-    expect(step?.env).toEqual({ HEAD_REF: "${{ github.head_ref }}" })
-    expect(step?.run).toBe('bun scripts/pr-checks.ts version main . "$HEAD_REF"')
+  test("branch-model verifies main's protected source without checking out PR code", () => {
+    const job = validation.jobs["branch-model"]
+    const steps = job?.steps ?? []
+    const live = steps[1]
+    expect(job?.permissions).toEqual({ contents: "read" })
+    expect(live?.name).toBe("Require the current protected dev source for main")
+    expect(live?.if).toBe("github.base_ref == 'main'")
+    expect(live?.env).toEqual({
+      GH_TOKEN: "${{ github.token }}",
+      HEAD_REF: "${{ github.event.pull_request.head.ref }}",
+      HEAD_SHA: "${{ github.event.pull_request.head.sha }}",
+    })
+    expect(live?.uses).toBeUndefined()
+    for (const step of steps.slice(2)) expect(step.if).toBe("github.base_ref != 'main'")
   })
+
+  test("version compares the exact PR base and head independently of source discovery", () => {
+    const steps = validation.jobs["version"]?.steps ?? []
+    for (const [name, ref] of [
+      ["Check out the head", "${{ github.event.pull_request.head.sha }}"],
+      ["Check out main", "${{ github.event.pull_request.base.sha }}"],
+    ]) {
+      const step = steps.find((item) => item.name === name)
+      expect(step?.with).toMatchObject({ ref, "persist-credentials": false })
+    }
+    expect(steps.find((step) => step.name === "Check the version")?.run).toBe(
+      "bun scripts/pr-checks.ts version main .",
+    )
+  })
+
+  test.skipIf(process.platform !== "linux")(
+    "the main source script rejects same-SHA aliases, forks and unverified live dev",
+    () => {
+      const scripts = validation.jobs["branch-model"]?.steps?.slice(0, 2).map(({ run }) => run)
+      if (scripts?.length !== 2 || scripts.some((script) => !script))
+        throw new Error("missing main source checks")
+      const repository = "owner/repo"
+      const head = "a".repeat(40)
+      const dev = { name: "dev", protected: true, commit: { sha: head } }
+      const cases = [
+        { name: "current protected dev", pass: true, lookup: true },
+        { name: "same SHA work branch", ref: "feature/x" },
+        { name: "same SHA fork named dev", repository: "fork/repo" },
+        { name: "missing head repository", repository: "" },
+        { name: "case-sensitive ref", ref: "DEV" },
+        { name: "retired promotion route", ref: "release/0.4.0/promote/a/b/c" },
+        { name: "retired publication repair", ref: "release/0.3.4/fix/publication-repair" },
+        { name: "retired integration branch", ref: "release/0.3.4/integration" },
+        { name: "missing SHA", sha: "" },
+        { name: "malformed SHA", sha: "a" },
+        { name: "moved dev", state: { ...dev, commit: { sha: "b".repeat(40) } }, lookup: true },
+        { name: "unprotected dev", state: { ...dev, protected: false }, lookup: true },
+        { name: "protection is not a boolean", state: { ...dev, protected: "true" }, lookup: true },
+        { name: "missing dev", state: {}, lookup: true },
+        { name: "wrong live ref", state: { ...dev, name: "other" }, lookup: true },
+        { name: "API failure", unavailable: true, lookup: true },
+      ] as const
+      const gh = `gh() {
+        printf '%s\\n' 'looked up dev' >&2
+        [[ "$#" == 6 && "$1" == api && "$2" == --hostname && "$3" == github.com &&
+          "$4" == "repos/$GITHUB_REPOSITORY/branches/dev" && "$5" == --jq ]] || return 2
+        [[ "$FIXTURE_UNAVAILABLE" == 0 ]] || return 1
+        printf '%s' "$FIXTURE_BRANCH" | jq -r "$6"
+      }`
+      for (const item of cases) {
+        const result = Bun.spawnSync(
+          ["/bin/bash", "-ue", "-o", "pipefail", "-c", [gh, ...scripts].join("\n")],
+          {
+            env: {
+              PATH: process.env["PATH"],
+              GITHUB_REPOSITORY: repository,
+              HEAD_REPOSITORY: "repository" in item ? item.repository : repository,
+              HEAD_REF: "ref" in item ? item.ref : "dev",
+              HEAD_SHA: "sha" in item ? item.sha : head,
+              FIXTURE_BRANCH: JSON.stringify("state" in item ? item.state : dev),
+              FIXTURE_UNAVAILABLE: "unavailable" in item ? "1" : "0",
+            },
+            stdout: "pipe",
+            stderr: "pipe",
+          },
+        )
+        expect(result.exitCode, item.name).toBe("pass" in item ? 0 : 1)
+        expect(result.stderr.toString().includes("looked up dev"), item.name).toBe("lookup" in item)
+      }
+    },
+  )
 
   test("the vendor validator runs only in the isolated Linux CI step", () => {
     const steps = Object.entries(validation.jobs).flatMap(([job, value]) =>

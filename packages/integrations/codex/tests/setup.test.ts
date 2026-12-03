@@ -28,37 +28,56 @@ const failOnRun = Layer.succeed(Shell, {
 const plan = (home: string) =>
   setupCodex({ HOME: dirname(home) }, { home, dryRun: true }).pipe(Effect.provide(failOnRun))
 
-test("the public preview is read-only and uses its own home rather than ambient CODEX_HOME", () =>
+test("the public preview is read-only and honors ambient CODEX_HOME before the native default", () =>
   fixture(async (scratch) => {
-    const old = join(scratch, ".codex")
-    const scoped = defaultCodexHome({ HOME: scratch, CODEX_HOME: old })
+    const native = join(scratch, ".codex")
+    const scoped = defaultCodexHome({ HOME: scratch, CODEX_HOME: "custom" }, scratch)
     const result = await Effect.runPromise(plan(scoped))
-    expect(result.lines.join("\n")).toContain(
-      `~ Codex home: ${join(await realpath(scratch), ".holyagent", "codex")}`,
-    )
+    expect(result.lines).toContain(`~ Codex home: ${join(await realpath(scratch), "custom")}`)
+    expect(defaultCodexHome({ HOME: scratch, HOLYAGENT_HOME: scoped }, scratch)).toBe(native)
     expect(result.lines.join("\n")).toContain("register the local marketplace")
     await expect(lstat(scoped)).rejects.toMatchObject({ code: "ENOENT" })
-    await expect(lstat(old)).rejects.toMatchObject({ code: "ENOENT" })
+    await expect(lstat(native)).rejects.toMatchObject({ code: "ENOENT" })
   }))
 
-test("a conflicting native setup or an opt-out is a preflight failure with no writes", () =>
+test("the preview identifies a fresh session and quotes its dedicated profile path", () =>
+  fixture(async (scratch) => {
+    const home = join(await realpath(scratch), "profile's settings $HOME")
+    const result = await Effect.runPromise(plan(home))
+    const windows = process.platform === "win32"
+    const line = result.lines.find((value) => value.startsWith("~ Restart Codex"))
+    expect(line).toContain("Setup does not start or change a session.")
+    expect(line).toContain(
+      windows
+        ? `PowerShell command: $env:CODEX_HOME = '${home.replace("profile's", "profile''s")}'; codex`
+        : `Shell command: CODEX_HOME='${home.replace("profile's", "profile'\\''s")}' codex`,
+    )
+    expect(result.lines).toContain(
+      "~ Startup: native Codex delegation settings preserved (availability not verified)",
+    )
+    expect(result.lines.some((value) => value.includes("in this local profile (verified)"))).toBe(
+      false,
+    )
+    await expect(lstat(home)).rejects.toMatchObject({ code: "ENOENT" })
+  }))
+
+test("native setup preserves existing delegation and refuses a disabled plugin without writes", () =>
   fixture(async (scratch) => {
     const home = join(scratch, "profile")
     const config = join(home, "config.toml")
     await mkdir(home)
-    for (const [contents, detail] of [
-      ['model = "gpt-6.2-sol"\n[agents]\nenabled = true\n', "delegation settings"],
-      [
-        `${codexStartupConfig()}\n[plugins."holyagent@holyagent-local"]\nenabled = false\n`,
-        "disabled in this profile",
-      ],
-    ]) {
-      await Bun.write(config, contents ?? "")
-      const problem = await Effect.runPromise(Effect.flip(plan(home)))
-      expect(problem.detail).toContain(detail ?? "")
-      expect(await Bun.file(config).text()).toBe(contents ?? "")
-      await expect(lstat(join(home, "holyagent"))).rejects.toMatchObject({ code: "ENOENT" })
-    }
+    const existing = 'model = "gpt-6.2-sol"\n[agents]\nenabled = true\n'
+    await Bun.write(config, existing)
+    expect((await Effect.runPromise(plan(home))).lines.join("\n")).toContain(
+      "keeping existing settings",
+    )
+    expect(await Bun.file(config).text()).toBe(existing)
+    const disabled = `${codexStartupConfig()}\n[plugins."holyagent@holyagent-local"]\nenabled = false\n`
+    await Bun.write(config, disabled)
+    const problem = await Effect.runPromise(Effect.flip(plan(home)))
+    expect(problem.detail).toContain("disabled in this profile")
+    expect(await Bun.file(config).text()).toBe(disabled)
+    await expect(lstat(join(home, "holyagent"))).rejects.toMatchObject({ code: "ENOENT" })
   }))
 
 test("an existing instruction override and extra marketplace content are kept out of setup", () =>
@@ -149,6 +168,9 @@ test.skipIf(native === undefined)(
         ),
       )
       expect(installed.lines.join("\n")).toContain(`install holyagent@holyagent-local ${first}`)
+      expect(installed.lines).toContain(
+        `= Codex plugin: enabled at ${first} in this local profile (verified)`,
+      )
       expect(
         progress
           .filter(({ activity }) => activity === undefined)
@@ -160,20 +182,26 @@ test.skipIf(native === undefined)(
         [4, 4, "Codex plugin"],
       ])
       expect(progress.at(-1)?.activity).toBe(`Checking enabled version ${first}`)
-      expect((await apply(first)).lines.join("\n")).toContain(`${first} already present`)
+      const reapplied = await apply(first)
+      expect(reapplied.lines).toContain(
+        `= Codex plugin: enabled at ${first} in this local profile (verified)`,
+      )
+      expect(reapplied.lines.join("\n")).not.toContain(`install holyagent@holyagent-local ${first}`)
       expect((await apply(next)).lines.join("\n")).toContain(
         `install holyagent@holyagent-local ${next}`,
       )
-      expect((await apply(next)).lines.join("\n")).toContain(`${next} already present`)
-      expect(Bun.TOML.parse(await Bun.file(config).text())).toMatchObject({
+      expect((await apply(next)).lines).toContain(
+        `= Codex plugin: enabled at ${next} in this local profile (verified)`,
+      )
+      const settings = Bun.TOML.parse(await Bun.file(config).text())
+      expect(settings).toMatchObject({
         approval_policy: "on-request",
-        model: "gpt-6.2-sol",
-        agents: { enabled: false, max_depth: 1 },
       })
+      expect(settings).not.toHaveProperty("model")
+      expect(settings).not.toHaveProperty("agents")
       const prompt = await $`${native} debug prompt-input ${"Check the scope"}`.env(env).quiet()
       expect(prompt.text()).toContain("holyagent:holyagent-workflow")
       expect(prompt.text()).toContain("If you are a specialist, stay in your assigned scope")
-      expect(prompt.text()).not.toContain("spawn_agent")
       const role = join(home, "agents", "holyagent-reviewer-code.toml")
       await Bun.write(role, "# manual override\n")
       expect(await Effect.runPromise(Effect.flip(runSetup("0.4.0")))).toMatchObject({

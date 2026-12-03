@@ -42,7 +42,7 @@ description = "Run the test suite"
 run = "bun test"
 
 [tasks.build]
-description = "Generate the Claude plugin and the Pi package from the instructions, the route table and the runtime"
+description = "Generate integrations from the instruction and runtime sources"
 run = ["bun packages/integrations/claude/build.ts", "bun packages/integrations/pi/build.ts"]
 
 [tasks."instructions:scaffold"]

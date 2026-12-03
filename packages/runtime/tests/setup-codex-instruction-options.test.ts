@@ -20,7 +20,7 @@ test.each([true, false])(
     try {
       const home = fixture.directory
       const config = join(home, "config.toml")
-      const original = `${codexStartupConfig()}plugins = false\n`
+      const original = `${codexStartupConfig()}[features]\nplugins = false\n`
       await Bun.write(config, original)
       const shell = fakeShell({ commands: ["codex"] })
       const result = await Effect.runPromise(
@@ -90,6 +90,8 @@ test.skipIf(native === undefined)(
         .quiet()
         .text()
       expect(prompt).toContain("If you are the root, handle straightforward work directly")
+      expect(prompt).toContain("A request to verify a comparison does not authorize a change")
+      expect(prompt).toContain("report evidence per option")
       expect(prompt).not.toContain("holyagent:holyagent-workflow")
     } finally {
       await fixture.remove()

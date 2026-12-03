@@ -98,6 +98,8 @@ export interface PairedBrowser {
   readonly id?: string
   /** The name the browser connected under, once it has connected. */
   readonly name?: string
+  /** When the pairing token was recorded, in milliseconds since the epoch. */
+  readonly pairedAt?: number
   /** When the browser was last seen connected, in milliseconds since the epoch. */
   readonly lastSeen?: number
 }
@@ -107,15 +109,29 @@ export type BrowsePairing =
   | { readonly state: "paired"; readonly browsers: ReadonlyArray<PairedBrowser> }
   | { readonly state: "unpaired" }
 
+const validPairingTimes = ({
+  pairedAt,
+  lastSeen,
+}: {
+  readonly pairedAt?: number
+  readonly lastSeen?: number
+}): Pick<PairedBrowser, "pairedAt" | "lastSeen"> => {
+  const valid = (value: number | undefined): value is number =>
+    value !== undefined && Number.isSafeInteger(value) && value >= 0 && value <= 8.64e15
+  return {
+    ...(valid(pairedAt) ? { pairedAt } : {}),
+    ...(valid(lastSeen) ? { lastSeen } : {}),
+  }
+}
+
 /**
  * Reads which browsers are paired with browse from the file browse itself keeps (the list `browse
  * pair --list` prints), without starting browse or its relay and without the network. A pairing
- * exists only after the extension connected and redeemed a code, so a pairing means the extension
- * is installed and paired; no pairing means either that the extension is not installed or that it
- * is not paired, which browse cannot tell apart before a browser connects. Whether a paired browser
- * is open right now is the relay's to say (`browse status`) and is not read here. A missing file,
- * empty or not an object, and entries browse itself would drop, count as no pairing; a file that
- * cannot be read is a {@link SetupFailure}.
+ * records code redemption, not a proof that an extension is now installed in a specific local
+ * profile. The opaque key and browser-reported id and name cannot identify a local profile folder.
+ * Whether a paired browser is open right now is the relay's to say (`browse status`). A missing
+ * file, empty or not an object, and entries browse itself would drop, count as no pairing; a file
+ * that cannot be read is a {@link SetupFailure}.
  */
 export const readBrowsePairing = (env: Env): Effect.Effect<BrowsePairing, SetupFailure> =>
   Effect.gen(function* () {
@@ -131,9 +147,9 @@ export const readBrowsePairing = (env: Env): Effect.Effect<BrowsePairing, SetupF
         : [
             {
               key,
+              ...validPairingTimes(entry.value),
               ...(entry.value.id === undefined ? {} : { id: entry.value.id }),
               ...(entry.value.name === undefined ? {} : { name: entry.value.name }),
-              ...(entry.value.lastSeen === undefined ? {} : { lastSeen: entry.value.lastSeen }),
             } satisfies PairedBrowser,
           ]
     })
@@ -154,7 +170,7 @@ const seen = (browser: PairedBrowser): string =>
 export const describePairing = (pairing: BrowsePairing): string =>
   pairing.state === "unpaired"
     ? "no browser is paired with browse (the extension is not installed or not paired; browse cannot tell which)"
-    : `${pairing.browsers.length === 1 ? "1 browser" : `${pairing.browsers.length} browsers`} paired with browse (the extension is installed): ${pairing.browsers
+    : `${pairing.browsers.length === 1 ? "1 browser" : `${pairing.browsers.length} browsers`} paired with browse (stored; current profile not verified): ${pairing.browsers
         .map((browser) => `${browser.name ?? browser.id ?? browser.key}, ${seen(browser)}`)
         .join("; ")}`
 
@@ -283,6 +299,8 @@ export interface BrowseProfile {
   readonly browser: string
   readonly profile: string
   readonly extension: "enabled" | "disabled" | "missing"
+  /** The verified store or unpacked ID, returned only to callers that request it. */
+  readonly extensionId?: string
 }
 
 /**
@@ -294,6 +312,7 @@ export interface BrowseProfile {
 export const findBrowseProfiles = (
   env: Env,
   platform: string = process.platform,
+  includeExtensionId = false,
 ): Effect.Effect<ReadonlyArray<BrowseProfile>> =>
   Effect.forEach(browserDirectories(env, platform), ({ name, directory }) =>
     Effect.gen(function* () {
@@ -326,14 +345,17 @@ export const findBrowseProfiles = (
           )
           if (state === undefined && settings.every((value) => value === undefined)) return []
           const entry = settings.flatMap((entries = {}) =>
-            BROWSE_EXTENSION_IDS.flatMap((id) => (entries[id] === undefined ? [] : [entries[id]])),
+            BROWSE_EXTENSION_IDS.flatMap((id) =>
+              entries[id] === undefined ? [] : [{ id, value: entries[id] }],
+            ),
           )[0]
           return [
             {
               browser: name,
               profile,
               extension:
-                entry === undefined ? "missing" : isDisabled(entry) ? "disabled" : "enabled",
+                entry === undefined ? "missing" : isDisabled(entry.value) ? "disabled" : "enabled",
+              ...(includeExtensionId && entry !== undefined ? { extensionId: entry.id } : {}),
             } satisfies BrowseProfile,
           ]
         }),

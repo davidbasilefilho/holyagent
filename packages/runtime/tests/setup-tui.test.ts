@@ -56,7 +56,7 @@ describe("the setup interface, choose screen", () => {
           return column < 0 ? [] : [cells(line.slice(0, column))]
         })
       const initial = columns()
-      expect(initial).toHaveLength(6)
+      expect(initial).toHaveLength(5)
       expect(new Set(initial).size).toBe(1)
       await screen.keys("down", "down", "down", "down")
       const focus = screen.lines().find((line) => line.startsWith("❯"))
@@ -145,7 +145,7 @@ describe("the setup interface, review and apply", () => {
     expect(screen.applies).toEqual([reviewed])
   })
 
-  test("verified Codex desktop shows two distinct browser paths and the external guide is opt-in", async () => {
+  test("verified Codex desktop shows two distinct browser paths and the extension store is opt-in", async () => {
     const screen = await shown({
       width: 88,
       height: 22,
@@ -154,7 +154,10 @@ describe("the setup interface, review and apply", () => {
       codexDesktop: {
         name: "ChatGPT desktop app",
         version: "26.1120",
-        extensionBrowsers: [{ id: "edge", name: "Microsoft Edge" }],
+        extensionBrowsers: [
+          { id: "edge:Default", name: "Microsoft Edge (Default)" },
+          { id: "edge:Profile 2", name: "Microsoft Edge (Profile 2)" },
+        ],
       },
     })
     await screen.keys("left", "enter")
@@ -165,12 +168,12 @@ describe("the setup interface, review and apply", () => {
     await screen.keys("escape")
     await clickText(screen, "ChatGPT browser extension")
     expect(screen.lines().join("\n")).toContain("[x] Skip")
-    await clickText(screen, "Open official guide in Microsoft Edge")
+    await clickText(screen, "Open store in Microsoft Edge (Profile 2)")
     await screen.keys("escape")
-    expect(screen.lines().find(ROW("ChatGPT browser extension"))).toContain("[x] Open guide")
+    expect(screen.lines().find(ROW("ChatGPT browser extension"))).toContain("[x] Open store")
     expect(screen.applies).toHaveLength(0)
     await screen.keys("end", "enter")
-    expect(screen.reviews[0]?.codexBrowserHandoff).toBe("edge")
+    expect(screen.reviews[0]?.codexBrowserHandoff).toBe("edge:Profile 2")
     expect(screen.applies).toHaveLength(0)
   })
 

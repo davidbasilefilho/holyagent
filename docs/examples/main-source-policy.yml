@@ -1,0 +1,35 @@
+# Install only as a required workflow managed outside candidate branches. A named status is
+# not a substitute for the organization ruleset's workflow identity.
+name: Trusted HolyAgent main source
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  trusted-main-source:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Verify the pull request source
+        shell: bash
+        run: |
+          if [[ "${GITHUB_EVENT_NAME:-}" != "pull_request" ]]; then
+            echo 'Expected a GitHub pull request event.'
+            exit 1
+          fi
+          if ! jq -e '
+            .pull_request as $pr |
+            (.repository.full_name == "davidbasilefilho/holyagent") and
+            ($pr.state == "open") and
+            ($pr.base.repo.full_name == "davidbasilefilho/holyagent") and
+            ($pr.base.ref == "main") and
+            ($pr.head.repo.full_name == "davidbasilefilho/holyagent") and
+            ($pr.head.ref == "dev")
+          ' "${GITHUB_EVENT_PATH:?Missing GitHub event payload}" >/dev/null; then
+            echo 'Only davidbasilefilho/holyagent:dev may target main.'
+            exit 1
+          fi

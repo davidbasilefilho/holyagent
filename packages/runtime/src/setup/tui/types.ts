@@ -19,19 +19,22 @@ export interface Choices {
   readonly browseProfile?: number
   /** Browser installation ids selected in the Browser Use settings page. */
   readonly browseBrowserIds?: ReadonlyArray<string>
-  /** Explicitly chosen desktop browser for opening the official ChatGPT extension guide. */
+  /** Explicitly chosen desktop browser and profile for opening the official ChatGPT extension store. */
   readonly codexBrowserHandoff?: string
   /** Keep the conflicting files by skipping only their affected harnesses. */
   readonly keepManagedConflicts?: boolean
+  /** Explicit decision about the selected native profile, independent of managed files. */
+  readonly codexDelegation?: "preserve" | "repair"
+  /** Leave user text in place unless the reviewed choice explicitly replaces it. */
+  readonly codexRootInstructions?: "preserve" | "replace"
   /** Selected public harnesses in the combined setup. */
   readonly harnesses?: { readonly pi: boolean; readonly claude: boolean; readonly codex?: boolean }
 }
 
-/** A local browser candidate; discovering it does not prove Browse is installed or paired. */
+/** A detected Chromium candidate. Discovery does not prove either extension is installed or paired. */
 export interface BrowserOption {
   readonly id: string
   readonly name: string
-  readonly browseCompatibility: "supported" | "unverified" | "unsupported"
 }
 
 /** One capability row of the choose screen. */
@@ -49,14 +52,16 @@ export interface CapabilityOffer {
   readonly unavailable: string | undefined
 }
 
-/** What the machine allows, which decides the rows: the device row needs a host. */
+/** What the machine allows, which decides the rows. */
 export interface Offer {
   /** Whether the T3 review sections show. */
   readonly t3: boolean
   /** Pi provider ids from the integration schema. */
   readonly providers?: ReadonlyArray<PiProvider>
-  /** What lets agents use devices here (Xcode or an Android SDK), or `undefined`: no device row. */
+  /** A detected Xcode or Android SDK folder, not a readiness result. */
   readonly device: string | undefined
+  /** A local public setup can offer a simulator even when prerequisites are missing. */
+  readonly deviceSetup?: true
   /** Whether the worktree row is offered. */
   readonly worktrees: boolean
   /** The capability rows, in registry order; none when the config cannot be read or Pi is off. */
@@ -167,6 +172,20 @@ export interface TerminalOutput {
   readonly env: TuiInput["env"]
   readonly lines: ReadonlyArray<TerminalOutputLine>
 }
+
+/** Content shared by the plain public help and its static terminal layout. */
+export interface PublicHelp {
+  readonly commands: ReadonlyArray<{ readonly name: string; readonly summary: string }>
+}
+
+/** Terminal dimensions and options for one static help render. */
+export interface PublicHelpInput extends PublicHelp {
+  readonly env: TuiInput["env"]
+  readonly width: number
+}
+
+/** The static help renderer exported by the public bundle. */
+export type PublicHelpRenderer = (input: PublicHelpInput) => Promise<string>
 
 /** The inline formatter exported by the packaged renderer. */
 export type TerminalOutputRenderer = (input: TerminalOutput) => string

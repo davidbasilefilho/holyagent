@@ -14,14 +14,9 @@ import type {
 
 const CAPABILITY_ROW = "capability:"
 const BROWSER_USE = "capability:browserUse"
-type SettingsPage = "browser-use" | "browser-selection" | "codex-iab" | "codex-extension"
+type SettingsPage = "browser-use" | "codex-iab" | "codex-extension"
 type SettingsOption =
-  | "configure"
-  | "skip"
-  | "browsers"
-  | "profile"
   | "capability"
-  | "confirm"
   | "extension-skip"
   | "back"
   | `browser:${string}`
@@ -67,8 +62,6 @@ export interface State {
   readonly action: number
   /** The named configuration page, when one is open. The choose page keeps its row focus. */
   readonly settings?: SettingsPage
-  /** The in-progress multi-selection, committed only by the browser picker's Done action. */
-  readonly browserDraft?: ReadonlyArray<string>
   /** The first line shown of a review or result longer than the screen; `view` clamps it. */
   readonly scroll: number
   readonly choices: Choices
@@ -96,7 +89,16 @@ export interface Key {
 }
 
 /** An action of the review screen. */
-export type ReviewAction = "apply" | "keep-conflicts" | "replace-conflicts" | "back" | "cancel"
+export type ReviewAction =
+  | "apply"
+  | "keep-conflicts"
+  | "replace-conflicts"
+  | "repair-delegation"
+  | "keep-delegation"
+  | "replace-root"
+  | "keep-root"
+  | "back"
+  | "cancel"
 
 /** A visible control on the choose, review or result screen. */
 export type Control =
@@ -137,7 +139,7 @@ const providerOf = (row: RowId, offer: Offer) =>
   offer.providers?.find((provider) => row === `provider:${provider}`)
 
 const labelOf = (row: RowId, offer: Offer): string => {
-  if (row === BROWSER_USE && offer.browse !== undefined) return "Browser Use"
+  if (row === BROWSER_USE) return "browser-use"
   const provider = providerOf(row, offer)
   if (provider !== undefined) return providerName[provider]
   return row.startsWith(CAPABILITY_ROW)
@@ -173,7 +175,9 @@ export const rowsOf = (offer: Offer, state?: State): ReadonlyArray<RowId> => {
   return [
     ...(selected === undefined ? [] : (["enablePi"] as const)),
     ...(offer.providers ?? []).map((provider): RowId => `provider:${provider}`),
-    ...(offer.t3 && offer.device !== undefined ? (["deviceAccess"] as const) : []),
+    ...(offer.t3 && (offer.device !== undefined || offer.deviceSetup === true)
+      ? (["deviceAccess"] as const)
+      : []),
     ...(offer.t3 && offer.worktrees ? (["worktrees"] as const) : []),
     ...offer.capabilities.map((capability): RowId => `${CAPABILITY_ROW}${capability.feature}`),
   ]
@@ -196,10 +200,34 @@ export const initialState = (choices: Choices, onlyCodex = false): State => ({
 /** The actions the review screen offers: Apply only once the review was read. */
 export const reviewActions = (state: State): ReadonlyArray<ReviewAction> => {
   if (state.review === undefined) return ["back", "cancel"]
-  if ((state.review.conflicts?.length ?? 0) === 0) return ["apply", "back", "cancel"]
+  const conflicts = state.review.conflicts ?? []
+  if (conflicts.some(({ delegation }) => delegation === "preserve-required"))
+    return ["keep-delegation", "back", "cancel"]
   return [
     "apply",
-    state.choices.keepManagedConflicts === true ? "replace-conflicts" : "keep-conflicts",
+    ...(conflicts.some(({ delegation }) => delegation === "repairable")
+      ? [
+          state.choices.codexDelegation === "repair"
+            ? ("keep-delegation" as const)
+            : ("repair-delegation" as const),
+        ]
+      : []),
+    ...(conflicts.some(({ rootInstructions }) => rootInstructions === true)
+      ? [
+          state.choices.codexRootInstructions === "replace"
+            ? ("keep-root" as const)
+            : ("replace-root" as const),
+        ]
+      : []),
+    ...(conflicts.some(
+      ({ delegation, rootInstructions }) => delegation === undefined && rootInstructions !== true,
+    )
+      ? [
+          state.choices.keepManagedConflicts === true
+            ? ("replace-conflicts" as const)
+            : ("keep-conflicts" as const),
+        ]
+      : []),
     "back",
     "cancel",
   ]
@@ -244,19 +272,16 @@ const toggled = (choices: Choices, row: RowId): Choices => {
   }
   if (row === "deviceAccess") return { ...choices, deviceAccess: !choices.deviceAccess }
   if (row === "worktrees") return { ...choices, worktrees: !choices.worktrees }
-  if (!row.startsWith(CAPABILITY_ROW)) return choices
+  if (!row.startsWith(CAPABILITY_ROW) || row === BROWSER_USE) return choices
   const feature = row.slice(CAPABILITY_ROW.length)
   return {
     ...choices,
     capabilities: { ...choices.capabilities, [feature]: choices.capabilities[feature] !== true },
-    ...(feature === "browserUse" && choices.capabilities[feature] === true
-      ? { browseSetup: false }
-      : {}),
   }
 }
 
-const settingsFor = (row: RowId, offer: Offer | undefined): SettingsPage | undefined => {
-  if (row === BROWSER_USE && offer?.browse !== undefined) return "browser-use"
+const settingsFor = (row: RowId): SettingsPage | undefined => {
+  if (row === BROWSER_USE) return "browser-use"
   if (row === "codexInAppBrowser") return "codex-iab"
   if (row === "codexBrowserExtension") return "codex-extension"
   return undefined
@@ -267,49 +292,29 @@ const browserOptions = (offer: Offer | undefined): ReadonlyArray<BrowserOption> 
 const extensionBrowsers = (offer: Offer | undefined) =>
   offer?.harnesses?.codexDesktop?.extensionBrowsers ?? []
 
-const selectedProfiles = (choices: Choices, offer: Offer | undefined) => {
-  const ids = choices.browseBrowserIds
-  const profiles = (offer?.browse?.profiles ?? []).map((profile, index) => ({ ...profile, index }))
-  if (ids === undefined) return profiles
-  const names = browserOptions(offer)
-    .filter(({ id }) => ids.includes(id))
-    .map(({ name }) => name)
-  return profiles.filter(({ browser }) => names.includes(browser))
-}
+const browserEnabled = (choices: Choices) => choices.capabilities["browserUse"] === true
 
 const settingsOptions = (state: State, offer: Offer | undefined): ReadonlyArray<SettingsOption> =>
   state.settings === "codex-extension"
     ? [
-        "extension-skip",
+        ...(extensionBrowsers(offer).length === 0 ? [] : (["extension-skip"] as const)),
         ...extensionBrowsers(offer).map(({ id }): SettingsOption => `extension:${id}`),
         "back",
       ]
-    : state.settings === "browser-selection"
+    : state.settings === "browser-use"
       ? [
-          ...browserOptions(offer).map(({ id }): SettingsOption => `browser:${id}`),
-          "confirm",
+          "capability",
+          ...(browserEnabled(state.choices)
+            ? browserOptions(offer).map(({ id }): SettingsOption => `browser:${id}`)
+            : []),
           "back",
         ]
-      : state.settings === "browser-use"
-        ? [
-            ...(offer?.browse?.action === undefined ? [] : (["configure", "skip"] as const)),
-            ...(browserOptions(offer).length > 0 ? (["browsers"] as const) : []),
-            ...(selectedProfiles(state.choices, offer).length > 0 ? (["profile"] as const) : []),
-            "capability",
-            "back",
-          ]
-        : ["back"]
+      : ["back"]
 
-const settingsBack = (state: State, offer: Offer | undefined): State => {
-  if (state.settings === "browser-selection") {
-    const parent: State = { ...state, settings: "browser-use" }
-    return { ...parent, action: Math.max(0, settingsOptions(parent, offer).indexOf("browsers")) }
-  }
-  return { ...state, screen: "choose", action: 0 }
-}
+const settingsBack = (state: State): State => ({ ...state, screen: "choose", action: 0 })
 
 const selectSetting = (state: State, option: SettingsOption, offer: Offer | undefined): State => {
-  if (option === "back") return settingsBack(state, offer)
+  if (option === "back") return settingsBack(state)
   const choices = state.choices
   if (option === "extension-skip") {
     const { codexBrowserHandoff: _previous, ...kept } = choices
@@ -321,56 +326,30 @@ const selectSetting = (state: State, option: SettingsOption, offer: Offer | unde
       ? { ...state, choices: { ...choices, codexBrowserHandoff: id } }
       : state
   }
-  if (option === "browsers")
-    return {
-      ...state,
-      settings: "browser-selection",
-      action: 0,
-      browserDraft: choices.browseBrowserIds ?? [],
-    }
-  if (option === "confirm") {
-    const selected = { ...choices, browseBrowserIds: state.browserDraft ?? [] }
-    const profile =
-      selectedProfiles(selected, offer).find(({ index }) => index === choices.browseProfile) ??
-      selectedProfiles(selected, offer)[0]
-    return settingsBack(
-      {
-        ...state,
-        choices: {
-          ...selected,
-          ...(profile === undefined ? {} : { browseProfile: profile.index }),
-        },
-      },
-      offer,
-    )
-  }
   if (option.startsWith("browser:")) {
     const id = option.slice("browser:".length)
-    const candidate = browserOptions(offer).find((entry) => entry.id === id)
-    if (candidate === undefined || candidate.browseCompatibility === "unsupported") return state
-    const marked = state.browserDraft ?? []
-    return {
-      ...state,
-      browserDraft: marked.includes(id) ? marked.filter((entry) => entry !== id) : [...marked, id],
-    }
-  }
-  if (option === "configure")
+    if (!browserEnabled(choices) || !browserOptions(offer).some((entry) => entry.id === id))
+      return state
+    const marked = choices.browseBrowserIds ?? []
     return {
       ...state,
       choices: {
         ...choices,
-        capabilities: { ...choices.capabilities, browserUse: true },
-        browseSetup: true,
+        browseBrowserIds: marked.includes(id)
+          ? marked.filter((entry) => entry !== id)
+          : [...marked, id],
       },
     }
-  if (option === "skip") return { ...state, choices: { ...choices, browseSetup: false } }
-  if (option === "capability") return { ...state, choices: toggled(choices, BROWSER_USE) }
-  const profiles = selectedProfiles(choices, offer)
-  const index = profiles.findIndex(({ index }) => index === (choices.browseProfile ?? 0))
-  const profile = profiles[wrapped(index, 1, Math.max(1, profiles.length))]
+  }
+  if (option !== "capability") return state
+  const enabled = !browserEnabled(choices)
   return {
     ...state,
-    choices: profile === undefined ? choices : { ...choices, browseProfile: profile.index },
+    choices: {
+      ...choices,
+      capabilities: { ...choices.capabilities, browserUse: enabled },
+      browseSetup: enabled,
+    },
   }
 }
 
@@ -411,17 +390,13 @@ export const press = (
     if (isEnter(key) && !key.ctrl) {
       const row = rows[state.focus]
       if (row !== undefined) {
-        const settings = settingsFor(row, offer)
+        const settings = settingsFor(row)
         if (settings !== undefined) {
           const opened: State = { ...state, screen: "settings", settings, action: 0 }
           const preferred: SettingsOption =
-            settings === "codex-extension"
-              ? state.choices.codexBrowserHandoff === undefined
-                ? "extension-skip"
-                : `extension:${state.choices.codexBrowserHandoff}`
-              : state.choices.browseSetup === true
-                ? "configure"
-                : "skip"
+            state.choices.codexBrowserHandoff === undefined
+              ? "extension-skip"
+              : `extension:${state.choices.codexBrowserHandoff}`
           const focus = settingsOptions(opened, offer).indexOf(preferred)
           return { state: { ...opened, action: Math.max(0, focus) } }
         }
@@ -450,28 +425,15 @@ export const press = (
   if (state.screen === "settings") {
     if (key.ctrl && key.name === "c") return { state, command: "cancel" }
     if (key.name === "escape" || (!key.ctrl && key.name === "backspace"))
-      return { state: settingsBack(state, offer) }
+      return { state: settingsBack(state) }
     const options = settingsOptions(state, offer)
     const step = stepOf(key)
     if (step !== 0)
       return { state: { ...state, action: wrapped(state.action, step, options.length) } }
     if (!key.ctrl && key.name === "end")
       return {
-        state: {
-          ...state,
-          action: options.length - (state.settings === "browser-selection" ? 2 : 1),
-        },
+        state: { ...state, action: options.length - 1 },
       }
-    if (
-      state.settings === "browser-selection" &&
-      !key.ctrl &&
-      (key.name === "space" || key.name === " ")
-    ) {
-      const option = options[state.action]
-      return {
-        state: option?.startsWith("browser:") ? selectSetting(state, option, offer) : state,
-      }
-    }
     if (!key.ctrl && isEnter(key)) {
       const option = options[state.action]
       if (option !== undefined) return { state: selectSetting(state, option, offer) }
@@ -489,6 +451,36 @@ export const press = (
     if (isEnter(key)) {
       const action = actions[state.action]
       if (action === "apply") return { state: { ...state, screen: "applying" }, command: "apply" }
+      if (action === "replace-root" || action === "keep-root")
+        return {
+          state: {
+            ...state,
+            action: 0,
+            scroll: 0,
+            review: undefined,
+            failure: undefined,
+            choices: {
+              ...state.choices,
+              codexRootInstructions: action === "replace-root" ? "replace" : "preserve",
+            },
+          },
+          command: "review",
+        }
+      if (action === "repair-delegation" || action === "keep-delegation")
+        return {
+          state: {
+            ...state,
+            action: 0,
+            scroll: 0,
+            review: undefined,
+            failure: undefined,
+            choices: {
+              ...state.choices,
+              codexDelegation: action === "repair-delegation" ? "repair" : "preserve",
+            },
+          },
+          command: "review",
+        }
       if (action === "keep-conflicts" || action === "replace-conflicts")
         return {
           state: {
@@ -599,6 +591,7 @@ export interface Context {
 }
 
 const KEY_GAP = "   "
+const BROWSER_USE_ACTION = "Configure >"
 
 const segment = (text: string, tone?: Tone): Segment =>
   tone === undefined ? { text } : { text, tone }
@@ -629,21 +622,22 @@ const hintLines = (text: string, width: number): ReadonlyArray<Line> =>
   wrap(text, width).map((part) => [segment(part, "hint")])
 
 const hintOf = (row: RowId, offer: Offer): string => {
-  if (row === BROWSER_USE && offer.browse !== undefined)
-    return "Open settings to configure OpenCode Browse."
+  if (row === BROWSER_USE) return "Choose browsers and manage browser-use in its own menu."
   if (row === "enablePi") return "Include Pi and T3 Code in the combined review."
   if (row === "enableCodex")
-    return "Prepare the native plugin and startup settings in a dedicated Codex home."
+    return "Prepare the native plugin and startup settings in the selected Codex profile."
   if (row === "codexInAppBrowser")
     return "See where to use the built-in desktop browser without changing any settings."
   if (row === "codexBrowserExtension")
-    return "Choose whether to open the official guide for your existing browser profile."
+    return "Choose a browser and profile for the official extension store."
   if (row === "enableClaude")
     return "Include the existing Claude Code plugin in the combined review."
   if (providerOf(row, offer) !== undefined)
     return "Enable each provider you want HolyAgent to use. This does not choose a default model."
   if (row === "deviceAccess")
-    return `Lets agents use the iOS simulator or an Android emulator. Found: ${offer.device ?? "no device host"}.`
+    return offer.deviceSetup === true
+      ? `Prepare the simulator and verify readiness before enabling device access. ${offer.device === undefined ? "No installed SDK or Xcode was found." : `Found ${offer.device}, not yet verified.`} Select to allow missing permitted packages to be downloaded. Setup does not accept licenses or change system settings.`
+      : `Lets agents use the iOS simulator or an Android emulator. Found: ${offer.device ?? "no device host"}.`
   if (row === "worktrees")
     return "New T3 Code threads start in their own git worktree instead of the local checkout."
   const capability = capabilityOf(row, offer)
@@ -673,11 +667,7 @@ const checkbox = (row: RowId, choices: Choices, offer: Offer): { box: string; wo
   if (row === "codexBrowserExtension")
     return choices.codexBrowserHandoff === undefined
       ? { box: "[ ]", word: "Skip" }
-      : { box: "[x]", word: "Open guide" }
-  if (row === BROWSER_USE && offer.browse?.action !== undefined)
-    return choices.browseSetup === true
-      ? { box: "[x]", word: offer.browse.action }
-      : { box: "[ ]", word: "Skip" }
+      : { box: "[x]", word: "Open store" }
   const provider = providerOf(row, offer)
   if (provider !== undefined) {
     if (!choices.piProviders?.providers.includes(provider)) return { box: "[ ]", word: "disabled" }
@@ -698,13 +688,14 @@ const chooseLines = (state: State, context: Context): ReadonlyArray<Line> => {
   const { rows, offer, width, look } = context
   const g = glyphs(look)
   const values = rows.map((row) => {
+    if (row === BROWSER_USE) return BROWSER_USE_ACTION
     const { box, word } = checkbox(row, state.choices, offer)
     return `${box} ${word}`
   })
   const labels = rows.map((row) => labelOf(row, offer))
   // Reserve the longest state even when all visible choices are enabled. On narrow terminals
   // changing one choice must not move every state column.
-  const valueWidth = cells(offer.browse?.action === "Configure" ? "[x] Configure" : "[ ] disabled")
+  const valueWidth = Math.max(cells("[ ] disabled"), cells(BROWSER_USE_ACTION))
   const labelWidth = Math.min(
     Math.max(0, ...labels.map(cells)),
     Math.max(4, width - 2 - 2 - valueWidth),
@@ -717,7 +708,10 @@ const chooseLines = (state: State, context: Context): ReadonlyArray<Line> => {
       ? [segment(`${g.focus} ${label}  ${value}`, "focus")]
       : [
           segment(`  ${label}  `, "argument"),
-          segment(value, value.startsWith("[ ]") ? "disabled" : "enabled"),
+          segment(
+            value,
+            row === BROWSER_USE ? "option" : value.startsWith("[ ]") ? "disabled" : "enabled",
+          ),
         ]
     return line.map((part) => ({ ...part, click: { row } }))
   }
@@ -798,15 +792,10 @@ const chooseLines = (state: State, context: Context): ReadonlyArray<Line> => {
 const settingsLines = (state: State, context: Context): ReadonlyArray<Line> => {
   const { width, look, offer } = context
   const g = glyphs(look)
-  const profile = offer.browse?.profiles?.[state.choices.browseProfile ?? 0]
-  const picker = state.settings === "browser-selection"
+  const browserPage = state.settings === "browser-use"
   const nativeBrowser = state.settings === "codex-iab"
   const browserExtension = state.settings === "codex-extension"
-  const enabled = state.choices.capabilities["browserUse"] === true
-  const configure = state.choices.browseSetup === true && enabled
-  const candidates = browserOptions(offer)
-  const picked = state.choices.browseBrowserIds
-  const selected = candidates.filter(({ id }) => picked?.includes(id)).map(({ name }) => name)
+  const enabled = browserEnabled(state.choices)
   const box = (checked: boolean) => (checked ? "[x]" : "[ ]")
   const optionText = (option: SettingsOption): string => {
     if (option === "extension-skip")
@@ -814,42 +803,26 @@ const settingsLines = (state: State, context: Context): ReadonlyArray<Line> => {
     if (option.startsWith("extension:")) {
       const id = option.slice("extension:".length)
       const candidate = extensionBrowsers(offer).find((entry) => entry.id === id)
-      return `${box(state.choices.codexBrowserHandoff === id)} Open official guide in ${candidate?.name ?? ""}`
+      const name = candidate?.name ?? ""
+      return `Open store in ${name}${state.choices.codexBrowserHandoff === id ? " (selected)" : ""}`
     }
-    if (option === "configure") return `${box(configure)} ${offer.browse?.action ?? "Configure"}`
-    if (option === "skip") return `${box(!configure)} Skip`
-    if (option === "browsers")
-      return `Browsers: ${picked === undefined ? "Automatic profile" : selected.join(", ") || "None selected"}`
-    if (option === "profile")
-      return `Browser profile: ${profile === undefined ? "automatic" : `${profile.browser}, ${profile.profile}`}`
-    if (option === "capability") return `${box(enabled)} Allow Browser Use for visual specialists`
-    if (option === "confirm") return "Done"
+    if (option === "capability") return enabled ? "Disable browser-use" : "Enable browser-use"
     if (option.startsWith("browser:")) {
-      const candidate = candidates.find(({ id }) => id === option.slice("browser:".length))
-      if (candidate !== undefined) {
-        const availability =
-          candidate.browseCompatibility === "unsupported"
-            ? " — not supported by Browse"
-            : candidate.browseCompatibility === "unverified"
-              ? " — compatibility unverified"
-              : ""
-        return `${box(state.browserDraft?.includes(candidate.id) === true)} ${candidate.name}${availability}`
-      }
+      const candidate = browserOptions(offer).find(
+        ({ id }) => id === option.slice("browser:".length),
+      )
+      if (candidate !== undefined)
+        return `${box(state.choices.browseBrowserIds?.includes(candidate.id) === true)} ${candidate.name}`
     }
     return "Back"
   }
   const options = settingsOptions(state, offer).map((option, index) => ({ option, index }))
-  const shortcuts = keyLines(
-    [`${g.arrows} or j/k focus`, ...(picker ? ["Space mark"] : []), "Enter select", "Esc back"],
-    width,
-  )
+  const shortcuts = keyLines([`${g.arrows} or j/k focus`, "Enter select", "Esc back"], width)
   const capacity = Math.max(1, context.height - shortcuts.length - 9)
-  const start = Math.max(0, Math.min(candidates.length - capacity, state.action - capacity + 1))
-  const visible = picker
-    ? [...options.slice(0, -2).slice(start, start + capacity), ...options.slice(-2)]
-    : options
+  const candidates = browserPage || browserExtension ? options.slice(1, -1) : []
+  const start = Math.max(0, Math.min(candidates.length - capacity, state.action - capacity))
   const optionLines = ({ option, index }: (typeof options)[number]): ReadonlyArray<Line> =>
-    (picker
+    (option.startsWith("browser:") || option.startsWith("extension:")
       ? [clip(optionText(option), width - 2, g.ellipsis)]
       : wrap(optionText(option), width - 2)
     ).map((part, line): Line => [
@@ -863,37 +836,47 @@ const settingsLines = (state: State, context: Context): ReadonlyArray<Line> => {
     ...shortcuts,
     blank,
     ...heading(
-      picker
-        ? "Select browsers"
-        : nativeBrowser
-          ? "Codex In-App Browser"
-          : browserExtension
-            ? "ChatGPT browser extension"
-            : "Browser Use",
+      nativeBrowser
+        ? "Codex In-App Browser"
+        : browserExtension
+          ? "ChatGPT browser extension"
+          : "Browser Use",
       width,
     ),
-    ...visible.flatMap(optionLines),
+    ...(browserPage
+      ? [
+          ...options.slice(0, 1).flatMap(optionLines),
+          ...(enabled && offer.browse !== undefined
+            ? [
+                blank,
+                ...heading("Browsers", width),
+                ...candidates.slice(start, start + capacity).flatMap(optionLines),
+                ...(candidates.length === 0
+                  ? hintLines("No Chromium browsers detected.", width)
+                  : []),
+              ]
+            : []),
+          ...options.slice(-1).flatMap(optionLines),
+        ]
+      : browserExtension
+        ? [
+            ...options.slice(0, 1).flatMap(optionLines),
+            ...candidates.slice(start, start + capacity).flatMap(optionLines),
+            ...options.slice(-1).flatMap(optionLines),
+          ]
+        : options.flatMap(optionLines)),
   ]
-  const hint = picker
-    ? hintLines("Mark any number. Done keeps the selection. Back discards these edits.", width)
-    : nativeBrowser
+  const hint = nativeBrowser
+    ? hintLines(
+        "Use @Browser in the ChatGPT desktop app. The built-in browser has its own profile, and setup does not change its permissions.",
+        width,
+      )
+    : browserExtension
       ? hintLines(
-          "Use @Browser in the ChatGPT desktop app. The built-in browser has its own profile, and setup does not change its permissions.",
+          "After Apply and close, setup checks the selected local profile and opens the official store if needed. Verify the profile before adding. Review permissions there and confirm Manage in ChatGPT desktop.",
           width,
         )
-      : browserExtension
-        ? hintLines(
-            "Open OpenAI’s installation guide only after you review and apply. The extension connects your existing browser profile. Setup does not install it or grant access.",
-            width,
-          )
-        : [
-            ...hintLines(
-              "OpenCode Browse connects a selected Chromium-family browser profile. Each browser needs its own extension and pairing.",
-              width,
-            ),
-            ...(offer.browse === undefined ? [] : hintLines(offer.browse.state, width)),
-            ...hintLines("Nothing runs here. Review all choices before applying setup.", width),
-          ]
+      : []
   // Keep focusable controls visible before adding explanatory text in short terminals.
   const room = Math.max(0, context.height - controls.length - 2)
   return [...controls, ...(room === 0 ? [] : [blank, ...hint.slice(0, room)])]
@@ -1008,18 +991,34 @@ const reviewLayout = (state: State, context: Context): Layout => {
   )
   const actionLines = (): ReadonlyArray<Line> =>
     reviewActions(state).map((action, index): Line => {
+      const conflicts = state.review?.conflicts ?? []
       const text =
         action === "apply"
           ? context.dryRun
             ? "Apply (dry run)"
-            : (state.review?.conflicts?.length ?? 0) > 0
+            : conflicts.some(
+                  ({ delegation, rootInstructions }) =>
+                    delegation === undefined && rootInstructions !== true,
+                )
               ? state.choices.keepManagedConflicts === true
                 ? "Apply and keep current files"
                 : "Apply and replace conflicts"
               : state.review?.replacePiRegistration === true
                 ? "Apply and replace Pi package"
-                : "Apply"
+                : conflicts.some(({ delegation }) => delegation !== undefined)
+                  ? state.choices.codexDelegation === "repair"
+                    ? "Apply managed delegation repair"
+                    : "Apply and keep current delegation"
+                  : conflicts.some(({ rootInstructions }) => rootInstructions === true)
+                    ? state.choices.codexRootInstructions === "replace"
+                      ? "Apply and back up AGENTS.md"
+                      : "Apply and keep AGENTS.md text"
+                    : "Apply"
           : {
+              "keep-delegation": "Keep current delegation",
+              "keep-root": "Keep existing AGENTS.md text",
+              "replace-root": "Review replacing AGENTS.md with backup",
+              "repair-delegation": "Review managed delegation repair",
               "keep-conflicts": "Keep current files",
               "replace-conflicts": "Replace conflicts",
               back: "Back",

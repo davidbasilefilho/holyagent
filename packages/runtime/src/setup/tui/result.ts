@@ -6,12 +6,27 @@ export interface ResultSection {
   readonly lines: ReadonlyArray<string>
 }
 
+const browserSubject = (detail: string, mark: string): string | undefined => {
+  if (
+    (mark !== "~ " && mark !== "! ") ||
+    !/^(?:OpenCode Browse|ChatGPT browser extension): /i.test(detail)
+  )
+    return undefined
+  // The optional subprocess diagnostic after the runner's exit status belongs in
+  // the detailed report, not beside the per-profile result lines.
+  if (detail.startsWith("OpenCode Browse: could not run "))
+    return /^OpenCode Browse: could not run [^\r\n]*? \(exit -?\d+\)/.exec(detail)?.[0]
+  return detail
+}
+
 const subjects = (lines: ReadonlyArray<string>, mark: string) => {
   const counts = new Map<string, number>()
   for (const line of lines) {
     if (!line.startsWith(mark)) continue
-    const [label = ""] = line.slice(mark.length).split(": ", 1)
-    const [subject = ""] = label.split(/ (?:\/|[a-z]:[\\/]|\\\\)/i, 1)
+    const detail = line.slice(mark.length)
+    const [label = ""] = detail.split(": ", 1)
+    const [short = ""] = label.split(/ (?:\/|[a-z]:[\\/]|\\\\)/i, 1)
+    const subject = browserSubject(detail, mark) ?? short
     if (subject === "") continue
     counts.set(subject, (counts.get(subject) ?? 0) + 1)
   }
@@ -26,12 +41,17 @@ export const resultHeadline = (ok: boolean, dryRun: boolean): string => {
 
 /** Routine report lines that predate separate information and next-step markers. */
 export const setupNotice = (line: string): "status" | "next" | "warning" | undefined => {
-  if (/^= (?:pi package|Pi model providers|Codex plugin): /i.test(line)) return "status"
+  if (
+    /^= (?:pi package(?: source)?|pi setup build|pi installed build|Pi model providers|Codex plugin|ChatGPT browser extension|OpenCode Browse): /i.test(
+      line,
+    )
+  )
+    return "status"
   if (!line.startsWith("~ ")) return undefined
   const detail = line.slice(2)
   if (/^(?:scope|form|setup harness|Codex home|Startup): /i.test(detail)) return "status"
   if (
-    /^(?:Start Codex with this CODEX_HOME\b|If you meant native Codex\b|Restart (?:T3 Code|Pi|Codex)\b|OpenCode Browse: close this screen to )/i.test(
+    /^(?:Start Codex with this CODEX_HOME\b|If you meant native Codex\b|Restart (?:T3 Code|Pi|Codex)\b|OpenCode Browse: close this screen to |ChatGPT browser extension: pending\b)/i.test(
       detail,
     )
   )
@@ -52,7 +72,7 @@ export const summarizeResult = (result: Applied, dryRun: boolean): ReadonlyArray
   ]
   const linesOf = (kind: ReturnType<typeof setupNotice>) =>
     result.lines.filter((line) => setupNotice(line) === kind)
-  const status = linesOf("status").map((line) => line.slice(2))
+  const status = [...new Set(linesOf("status").map((line) => line.slice(2)))]
   const failures = subjects(result.lines, "! ")
   const warnings = subjects(linesOf("warning"), "~ ")
   const next = linesOf("next").map((line) => line.slice(2))

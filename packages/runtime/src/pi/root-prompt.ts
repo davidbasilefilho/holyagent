@@ -4,6 +4,7 @@ import gpt62Assignments from "../instructions/gpt-6.2/root/assignments.md" with 
 import gpt62Context from "../instructions/gpt-6.2/root/context.md" with { type: "text" }
 import gpt62Delegating from "../instructions/gpt-6.2/root/delegating.md" with { type: "text" }
 import gpt62Dispatch from "../instructions/gpt-6.2/root/dispatch.md" with { type: "text" }
+import gpt62EvidenceAndSteering from "../instructions/gpt-6.2/root/evidence-and-steering.md" with { type: "text" }
 import gpt62Identity from "../instructions/gpt-6.2/root/identity.md" with { type: "text" }
 import gpt62InstructionGuidelines from "../instructions/gpt-6.2/root/instruction-guidelines.md" with { type: "text" }
 import gpt62PrText from "../instructions/gpt-6.2/root/pr-text.md" with { type: "text" }
@@ -23,6 +24,7 @@ import gptAssignments from "../instructions/gpt-6/root/assignments.md" with { ty
 import gptContext from "../instructions/gpt-6/root/context.md" with { type: "text" }
 import gptDelegating from "../instructions/gpt-6/root/delegating.md" with { type: "text" }
 import gptDispatch from "../instructions/gpt-6/root/dispatch.md" with { type: "text" }
+import gptEvidenceAndSteering from "../instructions/gpt-6/root/evidence-and-steering.md" with { type: "text" }
 import gptIdentity from "../instructions/gpt-6/root/identity.md" with { type: "text" }
 import gptInstructionGuidelines from "../instructions/gpt-6/root/instruction-guidelines.md" with { type: "text" }
 import gptPrText from "../instructions/gpt-6/root/pr-text.md" with { type: "text" }
@@ -42,6 +44,7 @@ import kimiAssignments from "../instructions/kimi-k3.1/root/assignments.md" with
 import kimiContext from "../instructions/kimi-k3.1/root/context.md" with { type: "text" }
 import kimiDelegating from "../instructions/kimi-k3.1/root/delegating.md" with { type: "text" }
 import kimiDispatch from "../instructions/kimi-k3.1/root/dispatch.md" with { type: "text" }
+import kimiEvidenceAndSteering from "../instructions/kimi-k3.1/root/evidence-and-steering.md" with { type: "text" }
 import kimiIdentity from "../instructions/kimi-k3.1/root/identity.md" with { type: "text" }
 import kimiInstructionGuidelines from "../instructions/kimi-k3.1/root/instruction-guidelines.md" with { type: "text" }
 import kimiPrText from "../instructions/kimi-k3.1/root/pr-text.md" with { type: "text" }
@@ -72,6 +75,7 @@ export const PI_ROOT_SECTIONS: ReadonlyArray<string> = [
   "task-list.md",
   "recover-work.md",
   "user-messages.md",
+  "evidence-and-steering.md",
   "routing.md",
   "context.md",
   "workflows.md",
@@ -93,6 +97,7 @@ const TEXTS: Readonly<Record<PiFamily, Readonly<Record<string, string>>>> = {
     "context.md": kimiContext,
     "delegating.md": kimiDelegating,
     "dispatch.md": kimiDispatch,
+    "evidence-and-steering.md": kimiEvidenceAndSteering,
     "identity.md": kimiIdentity,
     "instruction-guidelines.md": kimiInstructionGuidelines,
     "pr-text.md": kimiPrText,
@@ -114,6 +119,7 @@ const TEXTS: Readonly<Record<PiFamily, Readonly<Record<string, string>>>> = {
     "context.md": gptContext,
     "delegating.md": gptDelegating,
     "dispatch.md": gptDispatch,
+    "evidence-and-steering.md": gptEvidenceAndSteering,
     "identity.md": gptIdentity,
     "instruction-guidelines.md": gptInstructionGuidelines,
     "pr-text.md": gptPrText,
@@ -135,6 +141,7 @@ const TEXTS: Readonly<Record<PiFamily, Readonly<Record<string, string>>>> = {
     "context.md": gpt62Context,
     "delegating.md": gpt62Delegating,
     "dispatch.md": gpt62Dispatch,
+    "evidence-and-steering.md": gpt62EvidenceAndSteering,
     "identity.md": gpt62Identity,
     "instruction-guidelines.md": gpt62InstructionGuidelines,
     "pr-text.md": gpt62PrText,
