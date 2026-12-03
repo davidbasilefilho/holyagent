@@ -1,0 +1,43 @@
+{
+  "id": "assignment-0mx7svnar-g6m5",
+  "intentId": "intent-0mx7kpcry-wq5e",
+  "intentRevision": 1,
+  "roleTask": "Reviewer.code",
+  "slug": "review-the-combined-0-4-0-fixes-branch",
+  "objective": "Review the combined 0.4.0 fixes branch for correctness and regressions: cloud branch naming text, direct-work Assignments (assignment start, '.' ownership, worktree operational targets), state-branch consent (unset mode resolves local unless the branch exists), Claude skills migration and standalone skill plugins, less invasive setup opt-ins with Exa removed from Claude, Pi docs, hk batching.",
+  "state": "Running",
+  "scope": [
+    "Branch feat/040-review-fixes in worktree C:/Users/david.basile/dev/holyagent-040, commits faff180b..HEAD (7 commits). Source diff without generated dist: C:/Users/david.basile/AppData/Local/Temp/claude/s/582250568950/scratchpad/combined.diff"
+  ],
+  "constraints": [
+    "Read-only. Do not run the full test suite: the machine is a slow loaded Windows host and CI runs it. Targeted bun test runs of a few files are fine.",
+    "Owner's binding words: 'eficiência (custo/cache e latência), precisão/revisão, segurança, performance e adaptação, sem cerimônia ineficiente'. Report only findings that matter for merge; mark each blocking or non-blocking."
+  ],
+  "criteria": [
+    {
+      "text": "No correctness bug or regression in the changed behavior, including error paths",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Each behavior change is covered by a test that would fail without it",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "The cherry-picked combination is coherent (no lost hunk, setup skill carries both the skills migration and the opt-in flags)",
+      "blocking": true,
+      "dimension": "regressions"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "high",
+    "startedAt": "2026-12-03T16:59:56.211Z"
+  },
+  "createdAt": "2026-12-03T16:59:56.211Z"
+}
