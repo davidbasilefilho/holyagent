@@ -6,7 +6,7 @@ import { Effect } from "effect"
 
 import { ROUTES } from "../src/domain/route.ts"
 import { FAMILIES, type Family } from "../src/instructions/families.ts"
-import { OWNED_GUIDANCE, skillFiles, stripCitations } from "../src/instructions/skills.ts"
+import { OWNED_SKILLS, skillFiles, stripCitations } from "../src/instructions/skills.ts"
 
 const INSTRUCTIONS = join(import.meta.dir, "../src/instructions")
 
@@ -140,7 +140,7 @@ describe.each(FAMILIES)("instruction sources of family %s", (family) => {
   test("give each skill a folder named after it and only the frontmatter keys claude.ai accepts", () => {
     const skills = readdirSync(join(FAMILY, "skills"))
     expect(skills.toSorted()).toEqual(
-      OWNED_GUIDANCE.filter(({ name }) => name !== "babysit")
+      OWNED_SKILLS.filter(({ name }) => name !== "babysit")
         .map(({ name }) => name)
         .toSorted(),
     )

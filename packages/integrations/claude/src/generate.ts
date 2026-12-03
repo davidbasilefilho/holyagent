@@ -10,7 +10,7 @@ import {
   skillFiles,
   STANDALONE_SKILLS,
   standaloneSkillFiles,
-  validateOwnedGuidance,
+  validateOwnedSkills,
 } from "../../../runtime/src/instructions/skills.ts"
 import { bundleSetupTui } from "../../../runtime/src/setup/tui/build.ts"
 import { TUI_BUNDLE, TUI_SOURCE } from "../../../runtime/src/setup/tui/files.ts"
@@ -26,6 +26,7 @@ import {
   PLUGIN_DIRECTORY,
   readSource,
   REPOSITORY,
+  SKILLS_FOLDER,
 } from "./files.ts"
 
 /** The marketplace file at the repository root. */
@@ -205,7 +206,7 @@ const setupSkill = async (): Promise<ReadonlyArray<GeneratedFile>> => {
   const source = `${SOURCES}/setup-skill.md`
   return [
     {
-      path: inPlugin("skills/setup/SKILL.md"),
+      path: inPlugin(`${SKILLS_FOLDER}/setup/SKILL.md`),
       content: noteInFrontmatter(await readSource(source), source),
     },
   ]
@@ -220,16 +221,16 @@ export const DESIGN_CORE_FILE = `${INSTRUCTIONS_DIRECTORY}/${DESIGN_CORE_PATH}`
 /** The skills of the Claude family, from the runtime's shared skill generator. */
 const ownedSkills = (): Promise<ReadonlyArray<SkillFile>> =>
   Effect.runPromise(skillFiles("claude-5.5", generatedNote)).then((files) => {
-    validateOwnedGuidance(files)
+    validateOwnedSkills(files)
     return files
   })
 
-/** Every owned skill as private guidance, which the roles read by path and the host never lists. */
-const guidance = (files: ReadonlyArray<SkillFile>): ReadonlyArray<GeneratedFile> =>
-  files.map(({ path, content }) => ({
-    path: inPlugin(`guidance/claude-5.5/${path}`),
-    content,
-  }))
+/**
+ * Every owned skill as a native skill of the plugin, `skills/<name>/SKILL.md`, which the host lists
+ * under the plugin's namespace and the roles load through the Skill tool.
+ */
+const skills = (files: ReadonlyArray<SkillFile>): ReadonlyArray<GeneratedFile> =>
+  files.map(({ path, content }) => ({ path: inPlugin(`${SKILLS_FOLDER}/${path}`), content }))
 
 /** The `description` of a generated skill, which the catalog writes as a JSON string. */
 const descriptionOf = (name: string, content: string): string => {
@@ -313,14 +314,14 @@ const scripts = async (): Promise<ReadonlyArray<GeneratedFile>> => {
 
 /** Every generated file, in path order. The same sources always give the same files. */
 export const generate = async (): Promise<ReadonlyArray<GeneratedFile>> => {
-  const skills = await ownedSkills()
-  const alone = await standalone(skills)
+  const owned = await ownedSkills()
+  const alone = await standalone(owned)
   return [
     ...manifests(alone.plugins),
     hooks(),
     ...(await agentFiles()),
     ...(await setupSkill()),
-    ...guidance(skills),
+    ...skills(owned),
     ...alone.files,
     ...(await scripts()),
   ].toSorted((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))

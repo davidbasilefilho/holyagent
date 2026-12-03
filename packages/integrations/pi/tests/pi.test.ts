@@ -144,7 +144,7 @@ describe("the package manifest", () => {
     expect(packageJson.version).toBe(readJson("package.json")["version"] as string)
   })
 
-  test("advertises extensions and prompts and keeps guidance private", () => {
+  test("advertises extensions and prompts and leaves the skill folder to the extension", () => {
     expect(manifest["pi"]).toEqual({
       extensions: ["./extensions"],
       prompts: ["./prompts"],
@@ -153,7 +153,9 @@ describe("the package manifest", () => {
     const built = generated.map((file) => file.path.slice(`${DIST_DIRECTORY}/`.length))
     expect(built).toContain(EXTENSION_OUTPUT)
     expect(built.some((path) => path.startsWith("prompts/"))).toBe(true)
-    expect(built.some((path) => path.startsWith("guidance/"))).toBe(true)
+    expect(built.some((path) => path.startsWith("skills/"))).toBe(true)
+    expect(built.some((path) => path.startsWith("guidance/"))).toBe(false)
+    expect(manifest["files"]).toContain("skills")
   })
 
   test("declares the host modules as peers with the range * and bundles none", () => {
@@ -311,12 +313,12 @@ describe("the runtime scripts", () => {
 
 describe("the skills", () => {
   const skills = generated.filter((file) =>
-    file.path.startsWith(`${DIST_DIRECTORY}/guidance/${PI_FAMILY}/`),
+    file.path.startsWith(`${DIST_DIRECTORY}/${familySkills(PI_FAMILY)}/`),
   )
 
   test("are the files of the family's skills, one for one", () => {
     expect(
-      skills.map((file) => file.path.slice(`${DIST_DIRECTORY}/guidance/${PI_FAMILY}/`.length)),
+      skills.map((file) => file.path.slice(`${DIST_DIRECTORY}/${familySkills(PI_FAMILY)}/`.length)),
     ).toEqual([...sourceSkills, BABYSIT_SKILL.path].toSorted())
     expect(FAMILIES).toContain(PI_FAMILY)
   })
@@ -703,6 +705,7 @@ describe("the extension", () => {
         "on message_end",
         "on message_end",
         "on provider_stream_event",
+        "on resources_discover",
         "on session_compact",
         "on session_compact",
         "on session_shutdown",

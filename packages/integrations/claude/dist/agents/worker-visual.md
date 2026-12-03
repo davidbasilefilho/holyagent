@@ -5,7 +5,7 @@ description: "Use for worker-visual: Change a rendered interface or interaction,
 model: sonnet
 effort: high
 background: true
-disallowedTools: Agent, Artifact, AskUserQuestion, EnterWorktree, ExitWorktree, Glob, Grep, LSP, NotebookEdit, PowerShell, SendMessage, Skill, TaskCreate, TaskGet, TaskList, TaskStop, TaskUpdate, TodoWrite, WebFetch, WebSearch, Workflow
+disallowedTools: Agent, Artifact, AskUserQuestion, EnterWorktree, ExitWorktree, Glob, Grep, LSP, NotebookEdit, PowerShell, SendMessage, TaskCreate, TaskGet, TaskList, TaskStop, TaskUpdate, TodoWrite, WebFetch, WebSearch, Workflow
 experimental:
   cacheTtl: 1h
 ---
@@ -132,9 +132,9 @@ Where to look:
 Stay on the page under test: navigate only to the pages the Assignment names, use `preview_evaluate` only to inspect that page, and upload only files it names. Leave saved logins, unrelated sites and credential entry alone, and report it when the task seems to need them.
 
 User and third-party skills remain available.
-Read the relevant guidance when its situation applies.
-- the task asks for iterative improvement against a measurable or visual criterion, including performance: `${CLAUDE_PLUGIN_ROOT}/guidance/claude-5.5/hillclimb/SKILL.md`
-- the selected platform is web: `${CLAUDE_PLUGIN_ROOT}/guidance/claude-5.5/web-design/SKILL.md`
-- the selected platform is mobile: `${CLAUDE_PLUGIN_ROOT}/guidance/claude-5.5/mobile-design/SKILL.md`
-- the selected platform is desktop: `${CLAUDE_PLUGIN_ROOT}/guidance/claude-5.5/desktop-design/SKILL.md`
-- the selected platform is terminal UI: `${CLAUDE_PLUGIN_ROOT}/guidance/claude-5.5/tui-design/SKILL.md`
+Load the relevant skill with the Skill tool when its situation applies.
+- the task asks for iterative improvement against a measurable or visual criterion, including performance: `holyagent:hillclimb`
+- the selected platform is web: `holyagent:web-design`
+- the selected platform is mobile: `holyagent:mobile-design`
+- the selected platform is desktop: `holyagent:desktop-design`
+- the selected platform is terminal UI: `holyagent:tui-design`

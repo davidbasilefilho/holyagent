@@ -125,7 +125,7 @@ test("Cloud installation points only to the personal Install script and keeps th
     guides.cloud,
     agentCliDoc,
     codexReadme,
-    "docs/owned-guidance.md",
+    "docs/owned-skills.md",
   ]
   for (const path of routeDocs) {
     const content = await read(path)
@@ -207,7 +207,7 @@ test("installation links point to existing files and headings", async () => {
         .join("\n"),
     ],
     [codexReadme, section(await read(codexReadme), "Managed Codex Cloud")],
-    ["docs/owned-guidance.md", await read("docs/owned-guidance.md")],
+    ["docs/owned-skills.md", await read("docs/owned-skills.md")],
     ...(await Promise.all(
       Object.values(guides).map(async (path) => [path, await read(path)] as const),
     )),

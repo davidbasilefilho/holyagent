@@ -178,7 +178,7 @@ const EXISTING_COVERAGE = {
     "R-SCREEN": { section: "root/assignments.md", phrase: "Pass `--screen` in the draft" },
     "R-OWNEDROUTES": {
       section: "root/skills.md",
-      phrase: "Read the relevant HolyAgent guidance file on demand",
+      phrase: "Load the relevant skill by name on demand",
     },
     "R-DEVSERVER": {
       section: "root/skills.md",
@@ -549,7 +549,7 @@ const EXISTING_COVERAGE = {
     },
     "R-OWNEDROUTES": {
       section: "root/skills.md",
-      phrase: "Read the relevant HolyAgent guidance file on demand",
+      phrase: "Read the relevant HolyAgent skill file on demand",
     },
     "R-DEVSERVER": {
       section: "root/skills.md",
@@ -937,7 +937,7 @@ const EXISTING_COVERAGE = {
     },
     "R-OWNEDROUTES": {
       section: "root/skills.md",
-      phrase: "Read the relevant HolyAgent guidance file on demand",
+      phrase: "Read the relevant HolyAgent skill file on demand",
     },
     "R-DEVSERVER": {
       section: "root/skills.md",

@@ -205,20 +205,20 @@ Your own judgement decides first and the user is the fallback. When the request,
 
 Load a skill when its situation arises; each holds rules that matter only then:
 
-Read the relevant HolyAgent guidance file on demand.
+Load the relevant skill by name on demand.
 
 User and third-party skills remain available.
-- a relevant push, PR or merge needs exact-revision checks, reviews or authorized outputs verified: `${CLAUDE_PLUGIN_ROOT}/guidance/claude-5.5/babysit/SKILL.md`
-- a web app or served static build, a terminal UI, a desktop or mobile app needs a shared render target: `${CLAUDE_PLUGIN_ROOT}/guidance/claude-5.5/dev-server/SKILL.md`
-- the task asks for iterative improvement against a measurable or visual criterion, including performance: `${CLAUDE_PLUGIN_ROOT}/guidance/claude-5.5/hillclimb/SKILL.md`
-- a comparison, conditional change, correction, independent work or material review needs coordination: `${CLAUDE_PLUGIN_ROOT}/guidance/claude-5.5/holyagent-workflow/SKILL.md`
-- writing or reviewing model-facing instructions: `${CLAUDE_PLUGIN_ROOT}/guidance/claude-5.5/instruction-writing/SKILL.md`
-- a clone has no Intent yet: `${CLAUDE_PLUGIN_ROOT}/guidance/claude-5.5/state-mode/SKILL.md`
-- the user is away or says not to ask: `${CLAUDE_PLUGIN_ROOT}/guidance/claude-5.5/user-busy/SKILL.md`
-- the selected platform is web: `${CLAUDE_PLUGIN_ROOT}/guidance/claude-5.5/web-design/SKILL.md`
-- the selected platform is mobile: `${CLAUDE_PLUGIN_ROOT}/guidance/claude-5.5/mobile-design/SKILL.md`
-- the selected platform is desktop: `${CLAUDE_PLUGIN_ROOT}/guidance/claude-5.5/desktop-design/SKILL.md`
-- the selected platform is terminal UI: `${CLAUDE_PLUGIN_ROOT}/guidance/claude-5.5/tui-design/SKILL.md`
+- a relevant push, PR or merge needs exact-revision checks, reviews or authorized outputs verified: `holyagent:babysit`
+- a web app or served static build, a terminal UI, a desktop or mobile app needs a shared render target: `holyagent:dev-server`
+- the task asks for iterative improvement against a measurable or visual criterion, including performance: `holyagent:hillclimb`
+- a comparison, conditional change, correction, independent work or material review needs coordination: `holyagent:holyagent-workflow`
+- writing or reviewing model-facing instructions: `holyagent:instruction-writing`
+- a clone has no Intent yet: `holyagent:state-mode`
+- the user is away or says not to ask: `holyagent:user-busy`
+- the selected platform is web: `holyagent:web-design`
+- the selected platform is mobile: `holyagent:mobile-design`
+- the selected platform is desktop: `holyagent:desktop-design`
+- the selected platform is terminal UI: `holyagent:tui-design`
 Delegate library documentation lookup to a librarian or implementation specialist.
 
 On resume and before state changes, load the state-mode skill for handoff durability.

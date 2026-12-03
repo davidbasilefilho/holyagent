@@ -4,7 +4,7 @@ import { join } from "node:path"
 import { Effect } from "effect"
 
 import { PI_ROOT_PROMPTS } from "../src/pi/root-prompt.ts"
-import { CODEX_STARTUP_GUIDANCE, codexMarketplaceFiles } from "../src/setup/codex/assets.ts"
+import { CODEX_STARTUP_NOTE, codexMarketplaceFiles } from "../src/setup/codex/assets.ts"
 import { codexStartupFiles } from "../src/setup/codex/startup.ts"
 
 const claude = join(import.meta.dir, "../../integrations/claude/dist/agents/holyagent.md")
@@ -16,7 +16,7 @@ test("each root receives one recovery rule without giving it additional authorit
   const prompts = [
     await Bun.file(claude).text(),
     ...Object.values(PI_ROOT_PROMPTS),
-    CODEX_STARTUP_GUIDANCE,
+    CODEX_STARTUP_NOTE,
   ]
   for (const text of prompts) {
     expect(text.match(/^## Recover existing work$/gm)).toHaveLength(1)
@@ -47,7 +47,7 @@ test("comparison and steering guidance reaches each root and the standalone Code
   const surfaces = {
     Claude: await Bun.file(claude).text(),
     ...PI_ROOT_PROMPTS,
-    "Codex startup": CODEX_STARTUP_GUIDANCE,
+    "Codex startup": CODEX_STARTUP_NOTE,
     "Codex workflow skill": workflow?.content ?? "",
   }
   for (const [surface, text] of Object.entries(surfaces)) {

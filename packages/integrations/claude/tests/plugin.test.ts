@@ -21,15 +21,16 @@ import { parseRequirements } from "../../../runtime/src/instructions/requirement
 import {
   DESIGN_SKILLS,
   embedMateriality,
-  GUIDANCE_MARKER,
-  guidanceRouter,
-  OWNED_GUIDANCE,
+  OWNED_SKILLS,
+  SKILL_ROUTER_MARKER,
+  skillRouter,
   STANDALONE_SKILLS,
 } from "../../../runtime/src/instructions/skills.ts"
 import { build } from "../build.ts"
 import packageJson from "../package.json" with { type: "json" }
 import {
   BUILTIN_TOOLS,
+  CLAUDE_SKILLS,
   CONDITIONAL_SECTIONS,
   DESIGN_SECTION,
   HISTORY_RULES_FILE,
@@ -60,8 +61,8 @@ const REQUIREMENTS = readdirSync(join(ROOT, "packages/runtime/src/instructions/r
   .map((path) => read("packages/runtime/src/instructions/requirements", path))
   .join("\n")
 const AGENTS = join("packages", "integrations", "claude", "dist", "agents")
-/** Owned guidance in the generated plugin. */
-const SKILLS = OWNED_GUIDANCE.map(({ name }) => name).toSorted()
+/** Owned skills in the generated plugin. */
+const SKILLS = OWNED_SKILLS.map(({ name }) => name).toSorted()
 
 /** The paths of every file below a path of the repository, relative to the repository. */
 const filesBelow = async (path: string): Promise<ReadonlyArray<string>> => {
@@ -74,6 +75,9 @@ const filesBelow = async (path: string): Promise<ReadonlyArray<string>> => {
 
 const generated = await generate()
 const agent = (name: string) => generated.find((file) => file.path.endsWith(`agents/${name}.md`))
+/** An owned skill as the plugin ships it: a native skill below the plugin's `skills/` folder. */
+const ownedSkill = (name: string) =>
+  generated.find((file) => file.path === `${DIST_DIRECTORY}/skills/${name}/SKILL.md`)
 const frontmatter = (text: string) => text.split("\n---\n")[0] ?? ""
 /** The tools an agent's `disallowedTools` line lists, found by the agent file's path. */
 const deniedTools = (path: string): ReadonlyArray<string> =>
@@ -390,10 +394,7 @@ describe("agents", () => {
           name,
         )
           .trim()
-          .replace(
-            GUIDANCE_MARKER,
-            guidanceRouter("root", "claude-5.5", "${CLAUDE_PLUGIN_ROOT}"),
-          )}`,
+          .replace(SKILL_ROUTER_MARKER, skillRouter("root", CLAUDE_SKILLS))}`,
     ).join("")
     expect(agent("holyagent")?.content.endsWith(`\n---\n\n${body}\n`)).toBe(true)
     expect(ROOT_SECTIONS.slice(0, ROOT_CORE_FILES.length)).toEqual([...ROOT_CORE_FILES])
@@ -578,9 +579,7 @@ describe("agents", () => {
       "the PRs still waiting for authorization or a readiness condition, with the exact remaining reason",
     ])
       expect({ part, found: content.includes(part) }).toEqual({ part, found: true })
-    const babysit = generated.find((file) =>
-      file.path.endsWith("guidance/claude-5.5/babysit/SKILL.md"),
-    )?.content
+    const babysit = ownedSkill("babysit")?.content
     expect(babysit).toContain(
       "once the current head and all applicable reviews and gates are ready",
     )
@@ -686,9 +685,7 @@ describe("agents", () => {
       const conditional = CONDITIONAL_SECTIONS.find(({ file }) => section === `specialist/${file}`)
       if (section === "design-core/core.md") {
         for (const name of DESIGN_SKILLS) {
-          const skill = generated.find((file) =>
-            file.path.endsWith(`guidance/claude-5.5/${name}/SKILL.md`),
-          )
+          const skill = ownedSkill(name)
           expect({ id, name, reaches: skill?.content.includes(phrase) }).toEqual({
             id,
             name,
@@ -698,9 +695,7 @@ describe("agents", () => {
         continue
       }
       if (section.startsWith("skills/")) {
-        const skill = generated.find((file) =>
-          file.path.endsWith(section.replace("skills/", "guidance/claude-5.5/")),
-        )
+        const skill = generated.find((file) => file.path === `${DIST_DIRECTORY}/${section}`)
         expect({ id, skill: skill?.content.includes(phrase) }).toEqual({ id, skill: true })
         continue
       }
@@ -831,6 +826,7 @@ describe("agents", () => {
     // A role with Bash searches with `holyagent rg` and `holyagent fd`, so it has no Grep or Glob.
     const writing = ["Read", "Write", "Edit", "Bash", "Monitor"]
     const shell = ["Read", "Bash", "Monitor"]
+    // The Skill tool loads the owned skills natively, so each role an owned skill is routed to has it.
     const previous: Record<string, ReadonlyArray<string>> = {
       holyagent: [
         "Agent",
@@ -854,19 +850,19 @@ describe("agents", () => {
       "explorer-trace": reading,
       "librarian-lookup": [...reading, ...NATIVE_WEB_TOOLS],
       "librarian-research": [...reading, ...NATIVE_WEB_TOOLS],
-      "reviewer-artifact": reading,
+      "reviewer-artifact": [...reading, "Skill"],
       "reviewer-audit": reading,
-      "reviewer-visual": reading,
+      "reviewer-visual": [...reading, "Skill"],
       "reviewer-security": [...reading, "Skill"],
       "reviewer-code": [...shell, "Skill"],
       "reviewer-testing": shell,
-      "worker-operations": shell,
-      "worker-validation": shell,
+      "worker-operations": [...shell, "Skill"],
+      "worker-validation": [...shell, "Skill"],
       "worker-mechanical": writing,
-      "worker-implementation": writing,
-      "worker-integration": writing,
-      "worker-debugging": writing,
-      "worker-visual": writing,
+      "worker-implementation": [...writing, "Skill"],
+      "worker-integration": [...writing, "Skill"],
+      "worker-debugging": [...writing, "Skill"],
+      "worker-visual": [...writing, "Skill"],
     }
     expect(Object.keys(previous).toSorted()).toEqual(
       ["holyagent", ...ROUTES.map((route) => route.agent)].toSorted(),
@@ -963,7 +959,12 @@ describe("agents", () => {
 
   test("the removed skills are gone from the plugin, and the roles start with the built-in reviews", () => {
     const names = generated
-      .filter((file) => file.path.includes("/guidance/") && file.path.endsWith("SKILL.md"))
+      .filter(
+        (file) =>
+          file.path.startsWith(`${DIST_DIRECTORY}/skills/`) &&
+          file.path.endsWith("/SKILL.md") &&
+          !file.path.endsWith("/setup/SKILL.md"),
+      )
       .map((file) => file.path.split("/").at(-2) ?? "")
       .toSorted()
     expect(names).toEqual(SKILLS)
@@ -1114,15 +1115,15 @@ describe("agents", () => {
       "a warm paper-cream ground",
     ]
     for (const name of ["web-design", "mobile-design", "desktop-design", "tui-design"]) {
-      const text = read(`packages/integrations/claude/dist/guidance/claude-5.5/${name}/SKILL.md`)
+      const text = read(`packages/integrations/claude/dist/skills/${name}/SKILL.md`)
       for (const phrase of core)
         expect({ name, phrase, has: text.includes(phrase) }).toEqual({ name, phrase, has: true })
     }
-    const skill = read("packages/integrations/claude/dist/guidance/claude-5.5/web-design/SKILL.md")
+    const skill = read("packages/integrations/claude/dist/skills/web-design/SKILL.md")
     for (const phrase of web)
       expect({ phrase, has: skill.includes(phrase) }).toEqual({ phrase, has: true })
     for (const name of ["mobile-design", "desktop-design", "tui-design"]) {
-      const text = read(`packages/integrations/claude/dist/guidance/claude-5.5/${name}/SKILL.md`)
+      const text = read(`packages/integrations/claude/dist/skills/${name}/SKILL.md`)
       for (const phrase of web)
         expect({ name, phrase, has: text.includes(phrase) }).toEqual({ name, phrase, has: false })
     }
@@ -1136,12 +1137,12 @@ describe("agents", () => {
       })
   })
 
-  test("specialists read routed guidance when relevant without repeating it for the root", () => {
-    const directive = "Read the relevant guidance when its situation applies."
+  test("specialists load routed skills when relevant without repeating it for the root", () => {
+    const directive = CLAUDE_SKILLS.load
     for (const route of ROUTES) {
       const prompt = agent(route.agent)?.content ?? ""
       expect(prompt.includes(directive)).toBe(
-        OWNED_GUIDANCE.some((entry) => entry.roles.includes(route.roleTask)),
+        OWNED_SKILLS.some((entry) => entry.roles.includes(route.roleTask)),
       )
     }
     expect(agent("holyagent")?.content).not.toContain(directive)
@@ -1158,9 +1159,7 @@ describe("agents", () => {
   })
 
   test("the dev-server skill explains its render-target trigger and covers platforms, blockers and owner-only stop", () => {
-    const skill = generated.find((file) =>
-      file.path.endsWith("guidance/claude-5.5/dev-server/SKILL.md"),
-    )?.content
+    const skill = ownedSkill("dev-server")?.content
     expect(skill).toBeDefined()
     expect(field(skill ?? "", "name")).toBe("dev-server")
     expect(field(skill ?? "", "description")).toContain(
@@ -1189,9 +1188,7 @@ describe("agents", () => {
       "a web build of a native app is not the native render",
     ])
       expect({ part, found: skill?.includes(part) }).toEqual({ part, found: true })
-    expect(read("packages/integrations/claude/dist/guidance/claude-5.5/dev-server/SKILL.md")).toBe(
-      skill ?? "",
-    )
+    expect(read("packages/integrations/claude/dist/skills/dev-server/SKILL.md")).toBe(skill ?? "")
     const roleParts: Record<string, ReadonlyArray<string>> = {
       "worker-operations": [
         "the target record",
@@ -1270,10 +1267,11 @@ describe("agents", () => {
     )
     const pointers = agent("holyagent")?.content ?? ""
     for (const name of ["web-design", "mobile-design", "desktop-design", "tui-design"])
-      expect({ name, found: pointers.includes(`/${name}/SKILL.md`) }).toEqual({ name, found: true })
-    const devServer = generated.find((file) =>
-      file.path.endsWith("guidance/claude-5.5/dev-server/SKILL.md"),
-    )
+      expect({ name, found: pointers.includes(CLAUDE_SKILLS.reference(name)) }).toEqual({
+        name,
+        found: true,
+      })
+    const devServer = ownedSkill("dev-server")
     expect(field(devServer?.content ?? "", "description")).toContain(
       "a terminal UI, a desktop app, or an Android or iOS app",
     )
@@ -1329,14 +1327,12 @@ describe("agents", () => {
     expect(ROOT_SECTIONS).not.toContain("ci.md")
     const pointers = agent("holyagent")?.content ?? ""
     for (const [name, parts] of Object.entries(extracted)) {
-      const skill = generated.find((file) =>
-        file.path.endsWith(`guidance/claude-5.5/${name}/SKILL.md`),
-      )?.content
+      const skill = ownedSkill(name)?.content
       expect({ name, generated: skill !== undefined }).toEqual({ name, generated: true })
       expect(field(skill ?? "", "name")).toBe(name)
       expect(field(skill ?? "", "description")).toBeTruthy()
-      expect(pointers).toContain(`/${name}/SKILL.md`)
-      expect(root).toContain(`/${name}/SKILL.md`)
+      expect(pointers).toContain(CLAUDE_SKILLS.reference(name))
+      expect(root).toContain(CLAUDE_SKILLS.reference(name))
       for (const part of parts) {
         expect({ name, part, inSkill: skill?.includes(part) }).toEqual({
           name,
@@ -1465,9 +1461,7 @@ describe("agents", () => {
       }
     }
     expect(agent("holyagent")?.content.includes(rule)).toBe(false)
-    const skill = generated.find((file) =>
-      file.path.endsWith("guidance/claude-5.5/instruction-writing/SKILL.md"),
-    )
+    const skill = ownedSkill("instruction-writing")
     expect(skill?.content).toContain("tree listings, versions, PR status")
     expect(skill?.content).toContain("Respect explicit project conventions")
     expect(skill?.content).toContain("keep existing user files unless an authorized edit")
@@ -1565,14 +1559,20 @@ describe("agents", () => {
   })
 })
 
-test("Claude role routers use private guidance and preserve normal host skill discovery", () => {
+test("Claude roles name owned skills for the Skill tool and the host lists them natively", () => {
   const root = agent("holyagent")?.content ?? ""
   for (const route of ROUTES) {
     const prompt = agent(route.agent)?.content ?? ""
-    for (const entry of OWNED_GUIDANCE)
-      expect(prompt.includes(`/guidance/claude-5.5/${entry.name}/SKILL.md`)).toBe(
+    for (const entry of OWNED_SKILLS)
+      expect(prompt.includes(CLAUDE_SKILLS.reference(entry.name))).toBe(
         entry.roles.includes(route.roleTask),
       )
+    // A role that is routed a skill has the Skill tool to load it; no other role gains it, but the
+    // roles that start with a built-in review.
+    expect(deniedTools(`agents/${route.agent}.md`).includes("Skill")).toBe(
+      !OWNED_SKILLS.some((entry) => entry.roles.includes(route.roleTask)) &&
+        !["Reviewer.code", "Reviewer.security"].includes(route.roleTask),
+    )
     const needsDocumentation = [
       "Librarian.lookup",
       "Librarian.research",
@@ -1585,15 +1585,28 @@ test("Claude role routers use private guidance and preserve normal host skill di
     )
     expect(prompt).not.toContain("# HolyAgent workflow")
   }
-  expect(root).toContain("/guidance/claude-5.5/holyagent-workflow/SKILL.md")
+  expect(root).toContain(CLAUDE_SKILLS.reference("holyagent-workflow"))
   expect(root).not.toContain("# HolyAgent workflow")
+  expect(root).not.toContain("/SKILL.md")
   expect(root).not.toContain("Context7 CLI is a required standard dependency")
-  // The only skill the host lists for the root plugin is the user-invoked setup skill.
+  // The host lists every skill of the plugin's `skills/` folder: the owned ones, which the model
+  // loads on its own, and the user-invoked setup skill, which it cannot.
   expect(
     generated
       .filter((file) => file.path.startsWith(`${DIST_DIRECTORY}/skills/`))
       .map((f) => f.path),
-  ).toEqual([`${DIST_DIRECTORY}/skills/setup/SKILL.md`])
+  ).toEqual(
+    [...SKILLS, "setup"].toSorted().map((name) => `${DIST_DIRECTORY}/skills/${name}/SKILL.md`),
+  )
+  for (const name of [...SKILLS, "setup"])
+    expect({
+      name,
+      invocationOff: field(
+        generated.find((file) => file.path === `${DIST_DIRECTORY}/skills/${name}/SKILL.md`)
+          ?.content ?? "",
+        "disable-model-invocation",
+      ),
+    }).toEqual({ name, invocationOff: name === "setup" ? "true" : undefined })
   const plugin =
     generated.find((file) => file.path.endsWith(".claude-plugin/plugin.json"))?.content ?? "{}"
   expect(JSON.parse(plugin)).not.toHaveProperty("skills")

@@ -5,6 +5,7 @@ import { ROUTES } from "../src/domain/route.ts"
 import { FAMILIES } from "../src/instructions/families.ts"
 import { instructionsDirectory } from "../src/instructions/skills.ts"
 import { PI_ROOT_PROMPTS } from "../src/pi/root-prompt.ts"
+import { piSkillAccess } from "../src/pi/skills.ts"
 
 const docRoles = new Set([
   "Librarian.lookup",
@@ -18,8 +19,7 @@ test("only documentation roles receive the required read-only lookup instruction
   for (const family of FAMILIES) {
     const prompts = await specialistFiles({
       instructions: instructionsDirectory(family),
-      guidanceFamily: family,
-      guidanceRoot: "$HOLYAGENT",
+      skills: piSkillAccess(family, "$HOLYAGENT"),
       path: ({ roleTask }) => roleTask,
       head: () => "",
       runtime: () => "",

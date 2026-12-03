@@ -51,7 +51,7 @@ Use the same named personal environment that produced the preparation logs, with
 
 ## Provision the effective managed profile
 
-On a supported local profile, [native Codex setup](codex-native.md) selects `--codex-home`, then `CODEX_HOME`, then the native default. It stages HolyAgent's instruction file and named `agents/*.toml` profiles separately from the skill plugin. It preserves existing settings it does not own, registers the local marketplace, installs the plugin, and checks the enabled version with the native CLI. The npm package's role and guidance files alone are not those registrations. [Custom agent discovery](https://learn.chatgpt.com/docs/agent-configuration/subagents#custom-agents)
+On a supported local profile, [native Codex setup](codex-native.md) selects `--codex-home`, then `CODEX_HOME`, then the native default. It stages HolyAgent's instruction file and named `agents/*.toml` profiles separately from the skill plugin. It preserves existing settings it does not own, registers the local marketplace, installs the plugin, and checks the enabled version with the native CLI. The npm package's role and skill files alone are not those registrations. [Custom agent discovery](https://learn.chatgpt.com/docs/agent-configuration/subagents#custom-agents)
 
 From the installed CLI, `holyagent-cli setup codex cloud` or `--instructions` prints the environment preparation steps without changes.
 

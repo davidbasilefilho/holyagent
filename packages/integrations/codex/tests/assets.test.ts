@@ -9,18 +9,18 @@ import { Effect } from "effect"
 import { version } from "../../../../package.json" with { type: "json" }
 import { ROUTES } from "../../../core/src/domain/route.ts"
 import { generatedNote } from "../../../runtime/src/instructions/generated.ts"
-import { usesLibraryDocumentation } from "../../../runtime/src/instructions/role-guidance.ts"
-import { OWNED_GUIDANCE, skillFiles } from "../../../runtime/src/instructions/skills.ts"
+import { usesLibraryDocumentation } from "../../../runtime/src/instructions/library-documentation.ts"
+import { OWNED_SKILLS, skillFiles } from "../../../runtime/src/instructions/skills.ts"
 import {
   CODEX_MARKETPLACE,
   CODEX_PLUGIN,
-  CODEX_STARTUP_GUIDANCE,
+  CODEX_STARTUP_NOTE,
   codexMarketplaceFiles,
   codexRoleFiles,
 } from "../src/assets.ts"
 import { CODEX_STARTUP_MARKETPLACE, codexStartupConfig, stageCodexStartup } from "../src/startup.ts"
 
-test("the local marketplace ships the existing guidance as native skills, not startup rules", async () => {
+test("the local marketplace ships the family skills as native skills, not startup rules", async () => {
   const files = new Map(codexMarketplaceFiles().map(({ path, content }) => [path, content]))
   const plugin = "plugins/holyagent"
   const builder = "packages/runtime/scripts/codex-repository-skills.ts"
@@ -30,7 +30,7 @@ test("the local marketplace ships the existing guidance as native skills, not st
   expect(files.size).toBe(2 + canonical.length)
   const paths = canonical.map(({ path }) => path).sort()
   const names = paths.flatMap((path) => /^([^/]+)\/SKILL\.md$/.exec(path)?.[1] ?? [])
-  expect(names).toEqual(OWNED_GUIDANCE.map(({ name }) => name).sort())
+  expect(names).toEqual(OWNED_SKILLS.map(({ name }) => name).sort())
   expect(JSON.parse(files.get(".agents/plugins/marketplace.json") ?? "")).toMatchObject({
     name: CODEX_MARKETPLACE,
     plugins: [{ name: "holyagent", source: { source: "local", path: `./${plugin}` } }],
@@ -62,9 +62,9 @@ test("the local marketplace ships the existing guidance as native skills, not st
   } finally {
     await rm(scratch, { recursive: true, force: true })
   }
-  expect(CODEX_STARTUP_GUIDANCE).not.toContain("Use `AGENTS.md` as the canonical file")
-  expect(CODEX_STARTUP_GUIDANCE).not.toContain("## Evidence arbitration")
-  expect(CODEX_STARTUP_GUIDANCE).not.toContain("## Visual work")
+  expect(CODEX_STARTUP_NOTE).not.toContain("Use `AGENTS.md` as the canonical file")
+  expect(CODEX_STARTUP_NOTE).not.toContain("## Evidence arbitration")
+  expect(CODEX_STARTUP_NOTE).not.toContain("## Visual work")
 })
 
 test("the native role files project the shared catalog and preserve host settings", () => {

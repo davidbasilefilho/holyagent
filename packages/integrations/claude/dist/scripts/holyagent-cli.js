@@ -23409,7 +23409,7 @@ var CODEX_MARKETPLACE = "holyagent-local";
 var CODEX_PLUGIN = `holyagent@${CODEX_MARKETPLACE}`;
 var CODEX_MODEL = "gpt-6.2-sol";
 var CODEX_DEFAULT_EFFORT = "medium";
-var CODEX_STARTUP_GUIDANCE = `# HolyAgent
+var CODEX_STARTUP_NOTE = `# HolyAgent
 
 If you are a specialist, stay in your assigned scope, verify your result, and report it to the root. Do not delegate.
 
@@ -23483,7 +23483,7 @@ var codexRoleFiles = () => ROUTES.map(({ roleTask, agent, mutability, independen
   const name = `holyagent-${agent}`;
   const scope = mutability === "ReadOnly" ? "Inspect and report without editing project files." : "Make changes within the paths or resources assigned to you.";
   const evidence = independence === "IndependentReview" ? "Review independently of implementation. Cite concrete evidence for each material finding." : "Report what changed, the checks run and any unresolved blockers.";
-  const guidance = [
+  const instructions = [
     `${purpose} ${scope} ${evidence} Keep Unknown or skipped checks distinct from Passed.`,
     ...usesLibraryDocumentation(roleTask) ? [library_documentation_default.trim()] : [],
     ...roleTask === "Reviewer.visual" ? [nativeVisualReview] : []
@@ -23497,7 +23497,7 @@ var codexRoleFiles = () => ROUTES.map(({ roleTask, agent, mutability, independen
       `description = ${JSON.stringify(purpose)}`,
       `model = ${JSON.stringify(CODEX_MODEL)}`,
       `model_reasoning_effort = ${JSON.stringify(effort)}`,
-      `developer_instructions = ${JSON.stringify(guidance)}`,
+      `developer_instructions = ${JSON.stringify(instructions)}`,
       ""
     ].join(`
 `)
@@ -26277,7 +26277,7 @@ var codexStartupFiles = fn2("codexStartupFiles")(function* (target, catalogFile,
       content: codexStartupConfig(catalog === undefined ? undefined : join36(target, catalogName))
     },
     ...catalog === undefined ? [] : [{ path: catalogName, content: catalog }],
-    { path: "AGENTS.md", content: CODEX_STARTUP_GUIDANCE },
+    { path: "AGENTS.md", content: CODEX_STARTUP_NOTE },
     ...codexRoleFiles(),
     ...codexMarketplaceFiles(version).map(({ path, content }) => ({
       path: join36(CODEX_STARTUP_MARKETPLACE, path),

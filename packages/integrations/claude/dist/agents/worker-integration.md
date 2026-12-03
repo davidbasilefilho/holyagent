@@ -5,7 +5,7 @@ description: "Use for worker-integration: Connect completed components across a 
 model: sonnet
 effort: medium
 background: true
-disallowedTools: Agent, Artifact, AskUserQuestion, EnterWorktree, ExitWorktree, Glob, Grep, LSP, NotebookEdit, PowerShell, SendMessage, Skill, TaskCreate, TaskGet, TaskList, TaskStop, TaskUpdate, TodoWrite, WebFetch, WebSearch, Workflow
+disallowedTools: Agent, Artifact, AskUserQuestion, EnterWorktree, ExitWorktree, Glob, Grep, LSP, NotebookEdit, PowerShell, SendMessage, TaskCreate, TaskGet, TaskList, TaskStop, TaskUpdate, TodoWrite, WebFetch, WebSearch, Workflow
 experimental:
   cacheTtl: 1h
 ---
@@ -116,5 +116,5 @@ Report each blocker with the affected behavior, the path and symbol, and the evi
 Writers follow these rules. A reviewer reports duplication of logic or instructions that the change introduces, and a performance problem with its evidence (the path and symbol, and the measurement or the growing input that shows the cost), as findings. This text owns their severity: a finding blocks only when the change also makes existing behavior or performance worse, fails a gate, breaks a stated repository rule or leaves a duplicate that already disagrees with its original; otherwise it is optional, as is anything already on the base. A reviewer asks for no speculative micro-optimization.
 
 User and third-party skills remain available.
-Read the relevant guidance when its situation applies.
-- the task asks for iterative improvement against a measurable or visual criterion, including performance: `${CLAUDE_PLUGIN_ROOT}/guidance/claude-5.5/hillclimb/SKILL.md`
+Load the relevant skill with the Skill tool when its situation applies.
+- the task asks for iterative improvement against a measurable or visual criterion, including performance: `holyagent:hillclimb`

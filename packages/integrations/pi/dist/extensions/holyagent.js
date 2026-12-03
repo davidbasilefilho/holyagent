@@ -30027,11 +30027,11 @@ function withCatalogDescription(name, source) {
 
 var MATERIALITY_MARKER = "<!-- materiality -->";
 var DESIGN_CORE_MARKER = "<!-- design-core -->";
-var GUIDANCE_MARKER = "<!-- owned-guidance -->";
+var SKILL_ROUTER_MARKER = "<!-- skill-router -->";
 var MARKERS = new Set([
   MATERIALITY_MARKER,
   DESIGN_CORE_MARKER,
-  GUIDANCE_MARKER
+  SKILL_ROUTER_MARKER
 ]);
 var LIST_ITEM_START = String.raw`\n[ \t]*(?:[-+*]|\d{1,9}[.)])(?:[ \t]|\r?(?:\n|$))`;
 var CODE_OR_COMMENT = new RegExp([
@@ -30075,7 +30075,7 @@ var BABYSIT_SKILL = {
   path: "babysit/SKILL.md",
   content: withCatalogDescription("babysit", babysit_default)
 };
-var OWNED_GUIDANCE = [
+var OWNED_SKILLS = [
   {
     name: "babysit",
     when: "a relevant push, PR or merge needs exact-revision checks, reviews or authorized outputs verified",
@@ -30137,16 +30137,15 @@ var OWNED_GUIDANCE = [
     roles: ["root", "Worker.visual", "Reviewer.visual"]
   }
 ];
-var STANDALONE_SKILLS = OWNED_GUIDANCE.filter((entry) => entry.standalone).map((entry) => entry.name);
-var GUIDANCE_FOLDER = "guidance";
-var guidanceRouter = (role, family, root) => {
-  const entries = OWNED_GUIDANCE.filter((entry) => entry.roles.includes(role));
+var STANDALONE_SKILLS = OWNED_SKILLS.filter((entry) => entry.standalone).map((entry) => entry.name);
+var skillRouter = (role, access) => {
+  const entries = OWNED_SKILLS.filter((entry) => entry.roles.includes(role));
   if (entries.length === 0)
     return "";
-  const lines = entries.map(({ name, when }) => `- ${when}: \`${root}/${GUIDANCE_FOLDER}/${family}/${name}/SKILL.md\``);
+  const lines = entries.map(({ name, when }) => `- ${when}: ${access.reference(name)}`);
   return [
     "User and third-party skills remain available.",
-    ...role === "root" ? [] : ["Read the relevant guidance when its situation applies."],
+    ...role === "root" ? [] : [access.load],
     ...lines,
     ...role === "root" ? ["Delegate library documentation lookup to a librarian or implementation specialist."] : []
   ].join(`
@@ -30383,9 +30382,9 @@ var skills_default = `## Skills
 
 Load a skill when its description names your situation; each holds rules that matter only then, and a skill never outranks the user.
 
-Read the relevant HolyAgent guidance file on demand.
+Read the relevant HolyAgent skill file on demand.
 
-<!-- owned-guidance -->
+<!-- skill-router -->
 
 On resume and before state changes, load the state-mode skill for handoff durability.
 
@@ -30725,9 +30724,9 @@ var skills_default2 = `## Skills
 
 Load a skill when its description names your situation; each holds rules that matter only then, and a skill never outranks the user. <!-- O8, O16 -->
 
-Read the relevant HolyAgent guidance file on demand.
+Read the relevant HolyAgent skill file on demand.
 
-<!-- owned-guidance -->
+<!-- skill-router -->
 
 On resume and before state changes, load the state-mode skill for handoff durability.
 
@@ -31031,9 +31030,9 @@ var skills_default3 = `## Skills
 
 Classify the situation first, then load only the skill that matches it; each holds rules that matter only then. <!-- K9, K28: situation-specific rules load on demand and stay out of this prompt. -->
 
-Read the relevant HolyAgent guidance file on demand.
+Read the relevant HolyAgent skill file on demand.
 
-<!-- owned-guidance -->
+<!-- skill-router -->
 
 On resume and before state changes, load the state-mode skill for handoff durability.
 
@@ -31121,6 +31120,12 @@ When rules conflict, after the user's explicit instructions, apply this order: <
 
 A repository's convention does not waive a rule that needs the user's approval (force-push, a protected branch).
 `;
+
+var PI_SKILLS_FOLDER = "skills";
+var piSkillAccess = (family, root) => ({
+  load: "Read the relevant skill file when its situation applies.",
+  reference: (name) => `\`${root}/${PI_SKILLS_FOLDER}/${family}/${name}/SKILL.md\``
+});
 
 var PI_ROOT_SECTIONS = [
   "identity.md",
@@ -31216,7 +31221,7 @@ var TEXTS = {
     "../shared/history-rules.md": history_rules_default
   }
 };
-var piRootSection = (family, file) => stripCitations(TEXTS[family][file] ?? "").replace(GUIDANCE_MARKER, guidanceRouter("root", family, "${HOLYAGENT_PI_ROOT}")).trim();
+var piRootSection = (family, file) => stripCitations(TEXTS[family][file] ?? "").replace(SKILL_ROUTER_MARKER, skillRouter("root", piSkillAccess(family, "${HOLYAGENT_PI_ROOT}"))).trim();
 var promptOf = (family) => PI_ROOT_SECTIONS.map((file) => piRootSection(family, file)).reduce((text, section, at) => at === 0 ? section : `${text}${PI_ROOT_SECTIONS[at] === "../shared/history-rules.md" ? `
 ` : `
 
@@ -32986,21 +32991,13 @@ var codexFamily = (model) => /^gpt-6\.2(?:-|$)/.test(model) ? "gpt-6.2" : "gpt-6
 var activePiFamily = (model, fallback) => model === undefined ? fallback : model.provider !== "openai-codex" ? undefined : model.id === undefined ? fallback ?? "gpt-6" : codexFamily(model.id);
 var FAMILIES_FOLDER = "families";
 var familyAgents = (family) => `${FAMILIES_FOLDER}/${family}/agents`;
-var familySkills = (family) => `guidance/${family}`;
+var familySkills = (family) => `${PI_SKILLS_FOLDER}/${family}`;
 var promptBody = (file) => file.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, "").trim();
 var readBody = (packageRoot, folder, agent) => promptBody(readFileSync(nodePath.join(packageRoot, folder, `${agent}.md`), "utf8"));
 var familyAgentPrompt = (prompt, agent, family, packageRoot) => family === DEFAULT_PI_FAMILY ? prompt : runSync2(try_2(() => {
   const own = readBody(packageRoot, "agents", agent);
   return own !== "" && prompt.includes(own) ? prompt.replace(own, () => readBody(packageRoot, familyAgents(family), agent)) : prompt;
 }).pipe(orElseSucceed2(() => prompt)));
-var familySkillPaths = (prompt, family, packageRoot, platformPath = nodePath) => {
-  if (family === DEFAULT_PI_FAMILY)
-    return prompt;
-  const native = [packageRoot, "skills", ""].join(platformPath.sep);
-  const rewritten = (separator) => [packageRoot, ...familySkills(family).split("/"), ""].join(separator);
-  const posix = [toPosix(packageRoot, platformPath.sep), "skills", ""].join("/");
-  return prompt.replaceAll(native, () => rewritten(platformPath.sep)).replaceAll(posix, () => toPosix(rewritten(platformPath.sep), platformPath.sep));
-};
 
 var codexSettings = (config) => {
   if (!enabledPiProviders(config).includes("openai-codex"))
@@ -34630,6 +34627,11 @@ var createExtension = ({
     return gather(held, ctx, event.reason);
   });
   pi.on("session_compact", (_event, ctx) => held === undefined ? undefined : gather(held, ctx, "compact"));
+  pi.on("resources_discover", (_event, ctx) => ({
+    skillPaths: [
+      platformPath.join(packageRoot, ...familySkills(activePiFamily(ctx.model, undefined) ?? DEFAULT_PI_FAMILY).split("/"))
+    ]
+  }));
   pi.on("before_agent_start", (event, ctx) => {
     const child = isChild();
     if (!child)
@@ -34647,8 +34649,7 @@ var createExtension = ({
       const rooted = !child && taken?.rootPrompt === true ? `${fillPackageRoot(family === undefined ? PI_ROOT_PROMPT : PI_ROOT_PROMPTS[family], packageRoot, platformPath)}
 
 ${event.systemPrompt}` : undefined;
-      const composed = rooted ?? filled;
-      const prompt = composed === undefined || family === undefined ? composed : familySkillPaths(composed, family, packageRoot, platformPath);
+      const prompt = rooted ?? filled;
       const override = prompt === undefined || prompt === event.systemPrompt ? {} : { systemPrompt: prompt };
       const message = collected?.delivery;
       return message === undefined && Object.keys(override).length === 0 ? undefined : { ...message === undefined ? {} : { message }, ...override };

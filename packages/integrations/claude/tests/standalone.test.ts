@@ -6,7 +6,7 @@ import { Effect } from "effect"
 
 import {
   DESIGN_SKILLS,
-  OWNED_GUIDANCE,
+  OWNED_SKILLS,
   skillFiles,
   STANDALONE_SKILLS,
   standaloneSkillFiles,
@@ -40,7 +40,7 @@ describe("standalone skills", () => {
     expect([...STANDALONE_SKILLS].toSorted()).toEqual(
       ["desktop-design", "hillclimb", "mobile-design", "tui-design", "web-design"].toSorted(),
     )
-    expect(OWNED_GUIDANCE.map(({ name }) => name).toSorted()).toEqual(
+    expect(OWNED_SKILLS.map(({ name }) => name).toSorted()).toEqual(
       [...STANDALONE_SKILLS, ...ROOT_INTERNAL].toSorted(),
     )
     for (const name of ROOT_INTERNAL)
@@ -84,7 +84,7 @@ describe("standalone skills", () => {
 
   test("name no root, CLI, state or root-internal skill", () => {
     const root =
-      /Worker\.|Reviewer\.|Explorer\.|Librarian\.|\bthe root\b|\bAssignments?\b|\bIntents?\b|holyagent-cli|\.holyagent|AskUserQuestion|CLAUDE_PLUGIN_ROOT|\/guidance\//
+      /Worker\.|Reviewer\.|Explorer\.|Librarian\.|\bthe root\b|\bAssignments?\b|\bIntents?\b|holyagent-cli|\.holyagent|AskUserQuestion|CLAUDE_PLUGIN_ROOT|\bholyagent:/
     for (const name of STANDALONE_SKILLS) {
       const text = read(`${STANDALONE_DIRECTORY}/${name}/skills/${name}/SKILL.md`)
       expect({ name, found: root.exec(text)?.[0] }).toEqual({ name, found: undefined })
@@ -100,7 +100,7 @@ describe("standalone skills", () => {
   test("a design skill keeps the shared core and the root's own copy keeps the root's wording", () => {
     for (const name of DESIGN_SKILLS) {
       const alone = read(`${STANDALONE_DIRECTORY}/${name}/skills/${name}/SKILL.md`)
-      const owned = read(`packages/integrations/claude/dist/guidance/claude-5.5/${name}/SKILL.md`)
+      const owned = read(`packages/integrations/claude/dist/skills/${name}/SKILL.md`)
       expect(alone).toContain("### Focus expressive detail")
       expect(alone).toContain("the author before reporting, any reviewer in its findings")
       expect(owned).toContain("the worker before reporting, the reviewer in its findings")

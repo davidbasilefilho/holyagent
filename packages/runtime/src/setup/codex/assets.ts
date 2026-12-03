@@ -4,7 +4,7 @@ import visualCaptures from "../../instructions/gpt-6.2/roles/reviewer-visual/cap
 import evidenceAndSteering from "../../instructions/gpt-6.2/root/evidence-and-steering.md" with { type: "text" }
 import recoverWork from "../../instructions/gpt-6.2/root/recover-work.md" with { type: "text" }
 import libraryDocumentation from "../../instructions/gpt-6.2/specialist/library-documentation.md" with { type: "text" }
-import { usesLibraryDocumentation } from "../../instructions/role-guidance.ts"
+import { usesLibraryDocumentation } from "../../instructions/library-documentation.ts"
 import catalog from "./catalog.generated.json" with { type: "json" }
 
 /** The package version used by Codex's plugin cache. */
@@ -23,7 +23,7 @@ export const CODEX_MODEL = "gpt-6.2-sol"
 export const CODEX_DEFAULT_EFFORT = "medium"
 
 /** Native startup note. The plugin skill holds the detailed workflow. */
-export const CODEX_STARTUP_GUIDANCE = `# HolyAgent
+export const CODEX_STARTUP_NOTE = `# HolyAgent
 
 If you are a specialist, stay in your assigned scope, verify your result, and report it to the root. Do not delegate.
 
@@ -118,7 +118,7 @@ export const codexRoleFiles = (): ReadonlyArray<CodexAsset> =>
       independence === "IndependentReview"
         ? "Review independently of implementation. Cite concrete evidence for each material finding."
         : "Report what changed, the checks run and any unresolved blockers."
-    const guidance = [
+    const instructions = [
       `${purpose} ${scope} ${evidence} Keep Unknown or skipped checks distinct from Passed.`,
       ...(usesLibraryDocumentation(roleTask) ? [libraryDocumentation.trim()] : []),
       ...(roleTask === "Reviewer.visual" ? [nativeVisualReview] : []),
@@ -130,7 +130,7 @@ export const codexRoleFiles = (): ReadonlyArray<CodexAsset> =>
         `description = ${JSON.stringify(purpose)}`,
         `model = ${JSON.stringify(CODEX_MODEL)}`,
         `model_reasoning_effort = ${JSON.stringify(effort)}`,
-        `developer_instructions = ${JSON.stringify(guidance)}`,
+        `developer_instructions = ${JSON.stringify(instructions)}`,
         "",
       ].join("\n"),
     }

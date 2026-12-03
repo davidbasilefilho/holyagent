@@ -2,55 +2,58 @@ import { describe, expect, test } from "bun:test"
 
 import { Effect } from "effect"
 
+import { CLAUDE_SKILLS } from "../../integrations/claude/src/agents.ts"
 import { ROUTES } from "../src/domain/route.ts"
 import { FAMILIES } from "../src/instructions/families.ts"
 import {
-  guidanceRouter,
-  OWNED_GUIDANCE,
+  OWNED_SKILLS,
   skillFiles,
-  validateOwnedGuidance,
+  skillRouter,
+  validateOwnedSkills,
 } from "../src/instructions/skills.ts"
+import { piSkillAccess } from "../src/pi/skills.ts"
 
-describe("owned guidance routing", () => {
-  test.each(FAMILIES)("maps every and only relevant path for each role in %s", async (family) => {
+describe("owned skill routing", () => {
+  test.each(FAMILIES)("maps every and only relevant skill for each role in %s", async (family) => {
+    const access = family === "claude-5.5" ? CLAUDE_SKILLS : piSkillAccess(family, "/package")
     const files = await Effect.runPromise(skillFiles(family, (source) => source))
-    expect(() => validateOwnedGuidance(files)).not.toThrow()
+    expect(() => validateOwnedSkills(files)).not.toThrow()
     for (const role of ["root", ...ROUTES.map((route) => route.roleTask)]) {
-      const router = guidanceRouter(role, family, "/package")
-      if (role !== "root" && OWNED_GUIDANCE.some((entry) => entry.roles.includes(role)))
-        expect(router).toContain("Read the relevant guidance when its situation applies.")
-      if (role === "root")
-        expect(router).not.toContain("Read the relevant guidance when its situation applies.")
-      for (const entry of OWNED_GUIDANCE) {
-        const path = `/package/guidance/${family}/${entry.name}/SKILL.md`
-        expect(router.includes(path)).toBe(entry.roles.includes(role))
+      const router = skillRouter(role, access)
+      if (role !== "root" && OWNED_SKILLS.some((entry) => entry.roles.includes(role)))
+        expect(router).toContain(access.load)
+      if (role === "root") expect(router).not.toContain(access.load)
+      for (const entry of OWNED_SKILLS) {
+        expect(router.includes(access.reference(entry.name))).toBe(entry.roles.includes(role))
         if (entry.roles.includes(role))
           expect(files.some((file) => file.path === `${entry.name}/SKILL.md`)).toBe(true)
       }
     }
-    const root = guidanceRouter("root", family, "/package")
-    expect(root).toContain(`/guidance/${family}/holyagent-workflow/SKILL.md`)
+    const root = skillRouter("root", access)
+    expect(root).toContain(access.reference("holyagent-workflow"))
     expect(root).not.toContain("# HolyAgent workflow")
-    expect(guidanceRouter("root", family, "/package")).toContain(
-      "Delegate library documentation lookup",
-    )
+    expect(root).toContain("Delegate library documentation lookup")
     for (const role of ["root", "Worker.operations", "Worker.validation", "Worker.visual"])
-      expect(guidanceRouter(role, family, "/package")).toContain(
-        `/guidance/${family}/hillclimb/SKILL.md`,
-      )
+      expect(skillRouter(role, access)).toContain(access.reference("hillclimb"))
     for (const { roleTask } of ROUTES)
-      expect(guidanceRouter(roleTask, family, "/package")).not.toContain(
-        `/guidance/${family}/holyagent-workflow/SKILL.md`,
-      )
+      expect(skillRouter(roleTask, access)).not.toContain(access.reference("holyagent-workflow"))
+  })
+
+  test("names a Claude skill by its native name and a Pi skill by the path of its family's file", () => {
+    expect(CLAUDE_SKILLS.reference("hillclimb")).toBe("`holyagent:hillclimb`")
+    expect(skillRouter("root", CLAUDE_SKILLS)).not.toContain("SKILL.md")
+    expect(piSkillAccess("gpt-6.2", "/package").reference("hillclimb")).toBe(
+      "`/package/skills/gpt-6.2/hillclimb/SKILL.md`",
+    )
   })
 
   test("rejects an unmapped skill and a missing mapped skill", async () => {
     const files = await Effect.runPromise(skillFiles("claude-5.5", (source) => source))
     expect(() =>
-      validateOwnedGuidance([...files, { path: "performance/SKILL.md", content: "" }]),
+      validateOwnedSkills([...files, { path: "performance/SKILL.md", content: "" }]),
     ).toThrow("no routing map entry")
     expect(() =>
-      validateOwnedGuidance(files.filter((file) => file.path !== "babysit/SKILL.md")),
+      validateOwnedSkills(files.filter((file) => file.path !== "babysit/SKILL.md")),
     ).toThrow("is missing")
   })
 })
@@ -84,7 +87,7 @@ test("only the native GPT-6.2 projection includes Codex runtime settings and hos
       expect(rendered).toContain("Stop work whose authorization was withdrawn.")
       expect(rendered).not.toMatch(/<!--|-->/)
     }
-    expect(content).not.toContain("<!-- owned-guidance -->")
+    expect(content).not.toContain("<!-- skill-router -->")
     expect(content.match(/^## Evidence and steering$/gm)).toHaveLength(1)
   }
 })

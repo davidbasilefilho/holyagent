@@ -45,8 +45,7 @@ const core = Effect.runSync(
 ).trim()
 const run = Effect.runSync
 const skill = (name: string) =>
-  generated.find((file) => file.path.endsWith(`guidance/claude-5.5/${name}/SKILL.md`))?.content ??
-  ""
+  generated.find((file) => file.path.endsWith(`/dist/skills/${name}/SKILL.md`))?.content ?? ""
 
 /**
  * Frameworks, libraries, component kits and APIs that a stack-agnostic design skill never names,
@@ -145,7 +144,8 @@ describe("the platform design skills", () => {
     const holders = generated
       .filter(
         (file) =>
-          file.path.includes("/guidance/") && file.content.includes("### Focus expressive detail"),
+          file.path.includes("/dist/skills/") &&
+          file.content.includes("### Focus expressive detail"),
       )
       .map((file) => file.path.split("/").at(-2) ?? "")
     expect(holders.toSorted()).toEqual([...DESIGN_SKILLS].toSorted())
@@ -203,7 +203,7 @@ const MATERIALITY_SOURCES = ["design-core/core.md", "specialist/interface-inspec
 const MATERIALITY_OUTPUTS = [
   "agents/reviewer-visual.md",
   "agents/worker-visual.md",
-  ...DESIGN_SKILLS.map((name) => `guidance/claude-5.5/${name}/SKILL.md`),
+  ...DESIGN_SKILLS.map((name) => `dist/skills/${name}/SKILL.md`),
   ...DESIGN_SKILLS.map((name) => `standalone/${name}/skills/${name}/SKILL.md`),
 ]
 /** Wording that only the definition may hold, so a restatement shows as a second copy. */
@@ -213,7 +213,7 @@ const DEFINITION_MARKERS = [
 ]
 
 describe("the materiality definition", () => {
-  test("the shipped root decides visual acceptance without a separate guidance body", () => {
+  test("the shipped root decides visual acceptance without a separate skill body", () => {
     const root = generated.find(({ path }) => path.endsWith("agents/holyagent.md"))?.content ?? ""
     const reviewer =
       generated.find(({ path }) => path.endsWith("agents/reviewer-visual.md"))?.content ?? ""
@@ -312,7 +312,9 @@ describe("the rendered-design audit in every published skill", () => {
     test(`${family} ships the audit, signature, dependency order and source credit on all four platforms`, () => {
       const host = family === "claude-5.5" ? "claude" : "pi"
       for (const name of DESIGN_SKILLS) {
-        const body = read(`packages/integrations/${host}/dist/guidance/${family}/${name}/SKILL.md`)
+        const body = read(
+          `packages/integrations/${host}/dist/skills/${host === "claude" ? "" : `${family}/`}${name}/SKILL.md`,
+        )
         for (const id of ["R-DESIGN-AUDIT", "R-DESIGN-SIGNATURE", "R-DESIGN-DEPENDENCIES"]) {
           const coverage = REQUIREMENT_COVERAGE[family][id]
           expect(coverage).toBeDefined()

@@ -154,8 +154,8 @@ This text owns the severity of those findings. A finding blocks only when the ch
 Every other finding is optional, as is anything already on the base.
 
 User and third-party skills remain available.
-Read the relevant guidance when its situation applies.
-- writing or reviewing model-facing instructions: `${HOLYAGENT_PI_ROOT}/guidance/kimi-k3.1/instruction-writing/SKILL.md`
+Read the relevant skill file when its situation applies.
+- writing or reviewing model-facing instructions: `${HOLYAGENT_PI_ROOT}/skills/kimi-k3.1/instruction-writing/SKILL.md`
 
 ## Headless screen
 

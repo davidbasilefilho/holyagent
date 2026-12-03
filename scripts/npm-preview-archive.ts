@@ -4,7 +4,7 @@ import { Effect, Schema } from "effect"
 import { PreviewBlocked, previewVersion } from "./npm-preview.ts"
 
 const dist = "packages/integrations/pi/dist"
-const directories = new Set(["agents", "extensions", "families", "prompts", "scripts", "guidance"])
+const directories = new Set(["agents", "extensions", "families", "prompts", "scripts", "skills"])
 const bytesLimit = 24 * 1024 * 1024
 const fileLimit = 512
 const pattern = /^[A-Za-z0-9_-][A-Za-z0-9_.-]*$/

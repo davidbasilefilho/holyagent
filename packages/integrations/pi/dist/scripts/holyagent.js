@@ -24686,7 +24686,7 @@ var library_documentation_default = '## Library documentation\n\nWhen the task n
 var init_library_documentation = () => {};
 
 var libraryDocumentationRoles, usesLibraryDocumentation = (roleTask) => libraryDocumentationRoles.has(roleTask);
-var init_role_guidance = __esm(() => {
+var init_library_documentation2 = __esm(() => {
   libraryDocumentationRoles = new Set([
     "Librarian.lookup",
     "Librarian.research",
@@ -25627,7 +25627,7 @@ Also capture a keyboard-only focus traversal, each state of the key control, the
   ];
 });
 
-var CODEX_ASSET_VERSION, CODEX_MARKETPLACE = "holyagent-local", CODEX_PLUGIN, CODEX_MODEL = "gpt-6.2-sol", CODEX_DEFAULT_EFFORT = "medium", CODEX_STARTUP_GUIDANCE, json = (value) => `${JSON.stringify(value, null, 2)}
+var CODEX_ASSET_VERSION, CODEX_MARKETPLACE = "holyagent-local", CODEX_PLUGIN, CODEX_MODEL = "gpt-6.2-sol", CODEX_DEFAULT_EFFORT = "medium", CODEX_STARTUP_NOTE, json = (value) => `${JSON.stringify(value, null, 2)}
 `, plugin = "plugins/holyagent", codexSkillFiles, codexMarketplaceFiles = (assetVersion = CODEX_ASSET_VERSION) => [
   {
     path: ".agents/plugins/marketplace.json",
@@ -25659,7 +25659,7 @@ var CODEX_ASSET_VERSION, CODEX_MARKETPLACE = "holyagent-local", CODEX_PLUGIN, CO
   const name = `holyagent-${agent}`;
   const scope = mutability === "ReadOnly" ? "Inspect and report without editing project files." : "Make changes within the paths or resources assigned to you.";
   const evidence = independence === "IndependentReview" ? "Review independently of implementation. Cite concrete evidence for each material finding." : "Report what changed, the checks run and any unresolved blockers.";
-  const guidance = [
+  const instructions = [
     `${purpose} ${scope} ${evidence} Keep Unknown or skipped checks distinct from Passed.`,
     ...usesLibraryDocumentation(roleTask) ? [library_documentation_default.trim()] : [],
     ...roleTask === "Reviewer.visual" ? [nativeVisualReview] : []
@@ -25673,7 +25673,7 @@ var CODEX_ASSET_VERSION, CODEX_MARKETPLACE = "holyagent-local", CODEX_PLUGIN, CO
       `description = ${JSON.stringify(purpose)}`,
       `model = ${JSON.stringify(CODEX_MODEL)}`,
       `model_reasoning_effort = ${JSON.stringify(effort)}`,
-      `developer_instructions = ${JSON.stringify(guidance)}`,
+      `developer_instructions = ${JSON.stringify(instructions)}`,
       ""
     ].join(`
 `)
@@ -25686,11 +25686,11 @@ var init_assets = __esm(() => {
   init_evidence_and_steering();
   init_recover_work();
   init_library_documentation();
-  init_role_guidance();
+  init_library_documentation2();
   init_catalog_generated();
   CODEX_ASSET_VERSION = version;
   CODEX_PLUGIN = `holyagent@${CODEX_MARKETPLACE}`;
-  CODEX_STARTUP_GUIDANCE = `# HolyAgent
+  CODEX_STARTUP_NOTE = `# HolyAgent
 
 If you are a specialist, stay in your assigned scope, verify your result, and report it to the root. Do not delegate.
 
@@ -28492,7 +28492,7 @@ var init_startup = __esm(() => {
         content: codexStartupConfig(catalog === undefined ? undefined : join36(target, catalogName))
       },
       ...catalog === undefined ? [] : [{ path: catalogName, content: catalog }],
-      { path: "AGENTS.md", content: CODEX_STARTUP_GUIDANCE },
+      { path: "AGENTS.md", content: CODEX_STARTUP_NOTE },
       ...codexRoleFiles(),
       ...codexMarketplaceFiles(version).map(({ path, content }) => ({
         path: join36(CODEX_STARTUP_MARKETPLACE, path),

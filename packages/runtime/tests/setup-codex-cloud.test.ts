@@ -6,7 +6,7 @@ import { pathToFileURL } from "node:url"
 import { Effect } from "effect"
 
 import { run } from "../src/cli/program.ts"
-import { OWNED_GUIDANCE } from "../src/instructions/skills.ts"
+import { OWNED_SKILLS } from "../src/instructions/skills.ts"
 import { codexSkillFiles } from "../src/setup/codex/assets.ts"
 import { decodeRecord } from "../src/toon.ts"
 import { scratch } from "./setup-fixture.ts"
@@ -173,7 +173,7 @@ test("the ZIP is a deterministic portable plugin with bundled skills and no loca
   const shipped = [...files.keys()].flatMap(
     (path) => /^skills\/([^/]+)\/SKILL\.md$/.exec(path)?.[1] ?? [],
   )
-  expect(shipped.sort()).toEqual(OWNED_GUIDANCE.map(({ name }) => name).sort())
+  expect(shipped.sort()).toEqual(OWNED_SKILLS.map(({ name }) => name).sort())
   expect(JSON.parse(files.get("plugin.json") ?? "")).toMatchObject({
     $schema: "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
     name: "holyagent",

@@ -38,13 +38,13 @@ export const DESIGN_CORE_MARKER = "<!-- design-core -->"
  * The instruction comments a generator keeps: the lines that mark where a generator embeds shared
  * text. Every other HTML comment is a maintainer's note.
  */
-/** A placeholder in root skill sections replaced with the root router at assembly. */
-export const GUIDANCE_MARKER = "<!-- owned-guidance -->"
+/** A placeholder in root skill sections replaced with the root's skill router at assembly. */
+export const SKILL_ROUTER_MARKER = "<!-- skill-router -->"
 
 const MARKERS: ReadonlySet<string> = new Set([
   MATERIALITY_MARKER,
   DESIGN_CORE_MARKER,
-  GUIDANCE_MARKER,
+  SKILL_ROUTER_MARKER,
 ])
 
 // Code stays as written, so a `<!--` in a code span, a fenced block or an indented block never pairs
@@ -205,13 +205,13 @@ export const BABYSIT_SKILL: SkillFile = {
 
 /**
  * The files below a family's `skills/` folder, in path order, ready to write below a harness's
- * private guidance folder. Each `SKILL.md` gets the materiality definition and, for a design skill,
- * the shared design core. The workflow embeds the root evidence section. A native Codex artifact
- * gets the required platform controls and root-only arbitration and visual guidance on demand
- * rather than in its startup. `note(source)` uses the file's path from the repository root and
- * becomes a frontmatter comment after {@link stripCitations} drops maintainer notes. Other files are
- * carried as they are, except dotfiles and symbolic links. `root` is the folder of the family
- * folders. A failed read or an invalid marker is an `InstructionsError`.
+ * skills folder. Each `SKILL.md` gets the materiality definition and, for a design skill, the
+ * shared design core. The workflow embeds the root evidence section. A native Codex artifact gets
+ * the required platform controls and root-only arbitration and visual sections on demand rather
+ * than in its startup. `note(source)` uses the file's path from the repository root and becomes a
+ * frontmatter comment after {@link stripCitations} drops maintainer notes. Other files are carried
+ * as they are, except dotfiles and symbolic links. `root` is the folder of the family folders. A
+ * failed read or an invalid marker is an `InstructionsError`.
  */
 export const skillFiles = (
   family: Family,
@@ -296,12 +296,12 @@ export const skillFiles = (
   })
 
 /**
- * Situations and roles for each owned guidance body. Root is the main thread. A skill marked
- * `standalone` needs no root, CLI or HolyAgent state, so a harness may publish it on its own (see
+ * Situations and roles for each owned skill. Root is the main thread. A skill marked `standalone`
+ * needs no root, CLI or HolyAgent state, so a harness may publish it on its own (see
  * {@link standaloneSkillFiles}); an unmarked skill is root-internal, which keeps a new skill private
  * until someone vets it.
  */
-export const OWNED_GUIDANCE: ReadonlyArray<{
+export const OWNED_SKILLS: ReadonlyArray<{
   readonly name: string
   readonly when: string
   readonly roles: ReadonlyArray<string>
@@ -369,8 +369,8 @@ export const OWNED_GUIDANCE: ReadonlyArray<{
   },
 ]
 
-/** The skills that work without the root, in the order of {@link OWNED_GUIDANCE}. */
-export const STANDALONE_SKILLS: ReadonlyArray<string> = OWNED_GUIDANCE.filter(
+/** The skills that work without the root, in the order of {@link OWNED_SKILLS}. */
+export const STANDALONE_SKILLS: ReadonlyArray<string> = OWNED_SKILLS.filter(
   (entry) => entry.standalone,
 ).map((entry) => entry.name)
 
@@ -442,19 +442,22 @@ export const standaloneSkillFiles = (
     return neutral
   })
 
-/** The non-discovered package folder carrying generated owned bodies. */
-export const GUIDANCE_FOLDER = "guidance"
+/** How a harness names an owned skill to a model, and how a specialist is told to load one. */
+export interface SkillAccess {
+  /** The sentence that tells a specialist to load a skill when its situation applies. */
+  readonly load: string
+  /** The reference to a skill in a router line: its native name, or the path of its file. */
+  readonly reference: (name: string) => string
+}
 
-/** Render only the paths and triggers relevant to one role, leaving bodies to the reader. */
-export const guidanceRouter = (role: string, family: Family, root: string): string => {
-  const entries = OWNED_GUIDANCE.filter((entry) => entry.roles.includes(role))
+/** Render only the references and triggers relevant to one role, leaving bodies to the reader. */
+export const skillRouter = (role: string, access: SkillAccess): string => {
+  const entries = OWNED_SKILLS.filter((entry) => entry.roles.includes(role))
   if (entries.length === 0) return ""
-  const lines = entries.map(
-    ({ name, when }) => `- ${when}: \`${root}/${GUIDANCE_FOLDER}/${family}/${name}/SKILL.md\``,
-  )
+  const lines = entries.map(({ name, when }) => `- ${when}: ${access.reference(name)}`)
   return [
     "User and third-party skills remain available.",
-    ...(role === "root" ? [] : ["Read the relevant guidance when its situation applies."]),
+    ...(role === "root" ? [] : [access.load]),
     ...lines,
     ...(role === "root"
       ? ["Delegate library documentation lookup to a librarian or implementation specialist."]
@@ -463,8 +466,8 @@ export const guidanceRouter = (role: string, family: Family, root: string): stri
 }
 
 /** Fail generation when an owned skill is missing from the map or its source is absent. */
-export const validateOwnedGuidance = (files: ReadonlyArray<SkillFile>): void => {
-  const known = new Set(OWNED_GUIDANCE.map(({ name }) => name))
+export const validateOwnedSkills = (files: ReadonlyArray<SkillFile>): void => {
+  const known = new Set(OWNED_SKILLS.map(({ name }) => name))
   const actual = new Set(
     files.filter(({ path }) => path.endsWith("/SKILL.md")).map(({ path }) => path.split("/")[0]),
   )

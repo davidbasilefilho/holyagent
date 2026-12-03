@@ -124,5 +124,5 @@ Failed fetches retry up to three times: tests/fetch.test.ts "retries three times
 - On a follow-up, report only what is new.
 
 User and third-party skills remain available.
-Read the relevant guidance when its situation applies.
-- the task asks for iterative improvement against a measurable or visual criterion, including performance: `${HOLYAGENT_PI_ROOT}/guidance/kimi-k3.1/hillclimb/SKILL.md`
+Read the relevant skill file when its situation applies.
+- the task asks for iterative improvement against a measurable or visual criterion, including performance: `${HOLYAGENT_PI_ROOT}/skills/kimi-k3.1/hillclimb/SKILL.md`
