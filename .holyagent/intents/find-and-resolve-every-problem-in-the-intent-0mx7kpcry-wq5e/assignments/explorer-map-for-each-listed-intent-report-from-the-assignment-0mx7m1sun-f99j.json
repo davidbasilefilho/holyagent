@@ -27,6 +27,7 @@
   "dependencies": [],
   "independentFrom": [],
   "specialist": {
+    "agentId": "ac88acd0ef4702d6d",
     "model": "haiku",
     "effort": "medium",
     "startedAt": "2026-12-03T13:48:46.031Z"
