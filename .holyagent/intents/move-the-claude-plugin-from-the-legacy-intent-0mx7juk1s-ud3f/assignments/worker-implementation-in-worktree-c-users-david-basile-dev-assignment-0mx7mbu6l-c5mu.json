@@ -1,0 +1,62 @@
+{
+  "id": "assignment-0mx7mbu6l-c5mu",
+  "intentId": "intent-0mx7juk1s-ud3f",
+  "intentRevision": 1,
+  "roleTask": "Worker.implementation",
+  "slug": "in-worktree-c-users-david-basile-dev",
+  "objective": "In worktree C:/Users/david.basile/dev/holyagent-feat-claude-skills-standalone, move the Claude plugin from the legacy commands/ format to skills/*/SKILL.md and, per intent-0mx7lys45-1gol, separate skills that work without the root (hillclimb, web-design and the platform design skills, and any other that needs no root state) from root-internal ones (state-mode, evidence-judging and the like) so a user can install and use one standalone skill without the rest of HolyAgent.",
+  "state": "Running",
+  "scope": [],
+  "constraints": [
+    "Owner's binding words: 'lembre-se: eficiência (custo/cache e latência), precisão/revisão, segurança, performance e adaptação, sem cerimônia ineficiente'. Weigh cost, cache and latency, precision, security, performance and adaptation in every choice, and add no ceremony that buys nothing.",
+    "Work only inside the worktree named in the objective (a fresh branch from dev at faff180b). Run 'bun install --frozen-lockfile' there first and the gates as 'bunx --no-install mise run <task>'. Make no commit, checkout, push or edits under .git/ or .holyagent/: the root owns version control; report changed paths.",
+    "Rebuild generated plugin files with 'bunx --no-install mise run build' after source changes; never hand-edit dist files.",
+    "Follow AGENTS.md (Effect, Effect Schema at boundaries, Bun APIs, JSDoc on exports). Leave unrelated refactors out; name them in the report instead."
+  ],
+  "criteria": [
+    {
+      "text": "'bunx --no-install mise run verify' passes in the worktree",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "Each behavior change has a test that fails without it",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "Changes stay within the Intent's requirements",
+      "blocking": true,
+      "dimension": "scope"
+    },
+    {
+      "text": "The generated Claude plugin ships skills/*/SKILL.md and no legacy commands/ entries, with every former command still reachable",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Standalone skills carry no dependency on the root, the CLI or HolyAgent state, and are documented as installable on their own",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Root-internal skills stay available to the root unchanged in capability",
+      "blocking": true,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "packages",
+    "docs",
+    "scripts"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "high",
+    "startedAt": "2026-12-03T13:56:34.318Z"
+  },
+  "createdAt": "2026-12-03T13:56:34.318Z"
+}
