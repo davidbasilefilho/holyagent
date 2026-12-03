@@ -1,0 +1,12 @@
+{
+  "id": "intent-0mx7loh4s-p6zo",
+  "slug": "stop-claude-code-cloud-sessions-from",
+  "objective": "Stop Claude Code cloud sessions from creating work branches with random names.",
+  "requirements": [
+    "Investigate why HolyAgent work in Claude Code cloud sessions ends up on randomly named branches instead of the repository's convention, and fix it within the platform-assigned branch rules.",
+    "Part of intent-0mx7kpcry-wq5e (0.4.0 review); weigh efficiency (cost, cache, latency), precision and review, security, performance and adaptation without inefficient ceremony."
+  ],
+  "revision": 1,
+  "state": "Open",
+  "createdAt": "2026-12-03T13:38:24.317Z"
+}
