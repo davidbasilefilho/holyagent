@@ -451,19 +451,20 @@ describe("a build whose version sync fails", () => {
       for (const file of [
         "scripts/bump-version.ts",
         "packages/integrations/claude/build.ts",
+        "packages/integrations/claude/src/distribution.ts",
         "packages/integrations/claude/src/files.ts",
+        "packages/core/package.json",
+        "packages/core/src",
         "packages/runtime/src/domain/paths.ts",
-        "packages/runtime/src/instructions/families.ts",
-        "packages/runtime/src/instructions/generated.ts",
-        "packages/runtime/src/instructions/requirements.ts",
-        "packages/runtime/src/instructions/skills.ts",
+        "packages/runtime/src/instructions",
       ])
         cpSync(join(repository, file), join(copy, file), { recursive: true })
-      symlinkSync(
-        join(repository, "node_modules"),
-        join(copy, "node_modules"),
-        process.platform === "win32" ? "junction" : "dir",
-      )
+      for (const modules of ["node_modules", "packages/runtime/node_modules"])
+        symlinkSync(
+          join(repository, modules),
+          join(copy, modules),
+          process.platform === "win32" ? "junction" : "dir",
+        )
       await Bun.write(join(copy, "package.json"), JSON.stringify({ version: "1.x" }))
       const build =
         await $`${process.execPath} ${join(copy, "packages/integrations/claude/build.ts")}`
