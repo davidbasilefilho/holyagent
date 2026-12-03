@@ -1,0 +1,12 @@
+{
+  "id": "intent-0mx7lyooo-cvss",
+  "slug": "make-holyagent-setup-less-invasive",
+  "objective": "Make HolyAgent setup less invasive.",
+  "requirements": [
+    "WebSearch/WebFetch deny, includeGitInstructions off and Opus high effort (packages/runtime/src/cli/setup.ts) become explicit, explained, optional choices with less invasive defaults; never change a value the user already set.",
+    "Part of intent-0mx7kpcry-wq5e (0.4.0 review); weigh efficiency (cost, cache, latency), precision and review, security, performance and adaptation without inefficient ceremony."
+  ],
+  "revision": 1,
+  "state": "Open",
+  "createdAt": "2026-12-03T13:46:20.664Z"
+}
