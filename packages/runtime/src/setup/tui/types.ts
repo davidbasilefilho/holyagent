@@ -23,6 +23,10 @@ export interface Choices {
   readonly codexBrowserHandoff?: string
   /** Keep the conflicting files by skipping only their affected harnesses. */
   readonly keepManagedConflicts?: boolean
+  /** Explicit decision about the selected native profile, independent of managed files. */
+  readonly codexDelegation?: "preserve" | "repair"
+  /** Leave user text in place unless the reviewed choice explicitly replaces it. */
+  readonly codexRootInstructions?: "preserve" | "replace"
   /** Selected public harnesses in the combined setup. */
   readonly harnesses?: { readonly pi: boolean; readonly claude: boolean; readonly codex?: boolean }
 }

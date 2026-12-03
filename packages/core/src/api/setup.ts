@@ -38,6 +38,7 @@ export const schemas = {
     target: Schema.optionalKey(Schema.Literals(SETUP_TARGETS)),
     installedPackageRoot: Schema.optionalKey(Schema.String),
     replacePiRegistration: Schema.optionalKey(Schema.Boolean),
+    expectedT3PiProfile: Schema.optionalKey(Schema.String),
     piProviders: Schema.optionalKey(Schema.Struct({ providers: Schema.Array(PiProvider) })),
     dryRun: Schema.Boolean,
     skipCtx7: Schema.Boolean,

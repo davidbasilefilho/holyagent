@@ -60,6 +60,9 @@
     "/packages/integrations/pi/dist/**",
     "/packages/integrations/claude/src/wrapper.sh",
     "/.holyagent/**",
-    "/.agents/skills/**"
+    "/.agents/skills/**",
+    "/.claude/skills/bun-prefs/**",
+    "/.claude/skills/bun-stack-prefs/**",
+    "/.claude/skills/upgrade-deps/**"
   ]
 }

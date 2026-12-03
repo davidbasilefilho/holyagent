@@ -50,6 +50,7 @@ test.each([false, true])(
         ).pipe(
           Effect.provideService(SetupProgress, (update) => updates.push(update)),
           Effect.provideService(PiProbeTransport, {
+            fixturePath: () => join(made.directory, "fixture-pi"),
             run: (request) => Effect.succeed(fixturePiProbe(request)),
           }),
           Effect.provideService(

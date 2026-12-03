@@ -19,7 +19,7 @@ Mise installs stable Bun for dependency installation, builds and tests. The froz
 
 An existing compatible harness stays in place. For a missing one, use the vendor's stable distribution. To update an incompatible installation, use its original manager and check that the stable release is newer before replacing anything. HolyAgent's release and test fixtures can name exact versions for reproducibility. Those versions do not require replacing a working local binary.
 
-Native Codex setup checks the marketplace and plugin operations it uses. The optional root-only delegation path requires separate, version-specific validation of the native depth limit. When that validation is unavailable, use direct mode. See [the Codex setup guide](../packages/integrations/codex/README.md).
+Native Codex setup checks the marketplace and plugin operations it uses. The optional root-only delegation path requires separate, version-specific validation of the native depth limit. Ordinary setup leaves delegation to Codex's effective settings. See [the Codex setup guide](../packages/integrations/codex/README.md).
 
 ## Claude Code version
 
@@ -28,15 +28,13 @@ Install or update the host using [Anthropic's official instructions](https://cod
 - Documented minimums: `subagentPromptCacheTtl` (written by `holyagent setup`) 2.1.242 or later, agent `experimental.cacheTtl` (set in every specialist file) 2.1.248 or later, the root's `modelSettings` entry 2.1.251 or later for `effortLevel` and 2.1.288 or later for `autoCompactWindow` (100000 to 1000000 tokens), hook `onFailure: "block"` 2.1.295 or later (stated on the Claude Code [hooks](https://code.claude.com/docs/en/hooks.md), [sub-agents](https://code.claude.com/docs/en/sub-agents.md) and settings reference pages). The shorter `attribution: false` form needs 2.1.281 or later; `holyagent setup` writes the object form, which earlier versions also read. The highest minimum the plugin depends on is 2.1.295, so it needs 2.1.295 or later. The 55-minute reuse window assumes the 1-hour cache that `subagentPromptCacheTtl` selects.
 - Tested version: the `@anthropic-ai/claude-code` version in `bun.lock`. The dedicated Linux CI smoke runs `claude plugin validate --strict` on both the generated plugin and the root marketplace in a network namespace with a fresh home and no inherited credentials. Unit tests do not launch the vendor CLI. The hook `if` globs and the exec form were also probed by hand on 2.1.310; the hooks reference documents no minimum version for exec-form `args` or the `if` field.
 - Only the `workflow` hook uses `onFailure: "block"`, the `vcs-reminder` entries use `if` filters and only add context, the launch recorder is a `PostToolUse` hook on Agent, and the inline workflow scripts the root writes use the `Workflow` tool. Workflows are also subject to your plan and settings: `enableWorkflows: false`, `disableWorkflows: true` or `CLAUDE_CODE_DISABLE_WORKFLOWS=1` turns them off, and `plan` then recommends direct subagents (see [cache-and-workflows.md](cache-and-workflows.md)).
-- Plugin `settings.json` supports `agent` (and `subagentStatusLine`) only, which is why `holyagent setup` (`/holyagent:setup`) exists.
+- The plugin keeps its `agent` setting for compatible hosts. Claude Code is deprecating that plugin-level default. Use the [explicit root launch](install/claude-code.md#local-installation) when selecting the root locally. Scoped recommendations still belong to `/holyagent:setup` or `holyagent setup claude`.
 
 ## Supported environments
 
-[T3 Code with the Pi provider](usage.md#install) is the supported user-facing Pi workflow. Native Codex has a [separate setup and startup guide](../packages/integrations/codex/README.md). Standalone Pi and the retained Claude Code integration are not alternatives to the supported T3 Code workflow. See [migration](usage.md#migrate-to-t3-code).
+HolyAgent maintains official support for [Claude Code locally and in its cloud](install/claude-code.md), [T3 Code with the Pi provider](usage.md#install), and [native Codex](../packages/integrations/codex/README.md). The hosted Codex route has [separate setup and activation checks](install/codex-cloud.md). T3 Code is the supported user-facing interface for the Pi backend.
 
 You need T3 Code, Node.js 22.19 or newer for its Pi backend, Bun for the HolyAgent CLI, Git and an authenticated GitHub CLI. On Windows the Pi command wrapper requires Git Bash from Git for Windows. The requirements for each optional capability are listed in [Pi configuration](pi/configuration.md#capabilities).
-
-The details below about the Claude integration document its retained development behavior, not additional supported environments.
 
 ## Native Windows
 

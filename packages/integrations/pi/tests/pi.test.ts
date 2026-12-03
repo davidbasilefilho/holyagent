@@ -15,7 +15,11 @@ import { toPosix } from "../../../runtime/src/domain/paths.ts"
 import { type Route, ROUTES } from "../../../runtime/src/domain/route.ts"
 import { PI_ROOT_PLACEHOLDER } from "../../../runtime/src/hooks/pi-context.ts"
 import { FAMILIES } from "../../../runtime/src/instructions/families.ts"
-import { instructionsDirectory, stripCitations } from "../../../runtime/src/instructions/skills.ts"
+import {
+  BABYSIT_SKILL,
+  instructionsDirectory,
+  stripCitations,
+} from "../../../runtime/src/instructions/skills.ts"
 import { toolArgs } from "../../../runtime/src/pi/tools.ts"
 import { PROCESS_TIMEOUT_MS } from "../../../runtime/tests/fixtures.ts"
 import { CONDITIONAL_SECTIONS } from "../../claude/src/agents.ts"
@@ -313,7 +317,7 @@ describe("the skills", () => {
   test("are the files of the family's skills, one for one", () => {
     expect(
       skills.map((file) => file.path.slice(`${DIST_DIRECTORY}/guidance/${PI_FAMILY}/`.length)),
-    ).toEqual(sourceSkills)
+    ).toEqual([...sourceSkills, BABYSIT_SKILL.path].toSorted())
     expect(FAMILIES).toContain(PI_FAMILY)
   })
 
@@ -359,7 +363,12 @@ describe("the other families the package carries", () => {
         folder(familySkills(family)).map((file) =>
           file.path.slice(`${DIST_DIRECTORY}/${familySkills(family)}/`.length),
         ),
-      ).toEqual((await filesBelow(source)).map((path) => path.slice(source.length)))
+      ).toEqual(
+        [
+          ...(await filesBelow(source)).map((path) => path.slice(source.length)),
+          BABYSIT_SKILL.path,
+        ].toSorted(),
+      )
     }
   })
 

@@ -1,6 +1,7 @@
+import { dlopen, FFIType, type Pointer, ptr, read, toArrayBuffer } from "bun:ffi"
 import { expect, test } from "bun:test"
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
-import { readdir, realpath, rm, symlink } from "node:fs/promises"
+import { chmod, lstat, readdir, realpath, rm, symlink } from "node:fs/promises"
 import { dirname, join } from "node:path"
 
 import { Effect } from "effect"
@@ -13,9 +14,11 @@ import {
   setupCodex,
 } from "../src/setup/codex/setup.ts"
 import {
+  auditableCodexQuestionConfig,
   CODEX_STARTUP_MARKETPLACE,
   codexStartupConfig,
   codexStartupFiles,
+  legacyDirectCodexStartupConfig,
   StartupStageError,
 } from "../src/setup/codex/startup.ts"
 import { Shell, type ShellResult } from "../src/setup/shell.ts"
@@ -211,6 +214,11 @@ test("fresh Codex setup previews without mutations, then registers and checks on
     ).toBe(true)
     expect(await Bun.file(receiptAt(p.home)).exists()).toBe(true)
     expect(await Bun.file(manifestAt(p.market)).exists()).toBe(true)
+    const config = Bun.TOML.parse(await Bun.file(p.config).text())
+    expect(config).toMatchObject({ features: { default_mode_request_user_input: true } })
+    expect(config).not.toHaveProperty("features.context_management")
+    expect(config).not.toHaveProperty("agents")
+    expect(config).not.toHaveProperty("model")
     const first = await files(p.home)
     p.shell.calls.length = 0
     expect(await p.apply()).toMatchObject({ ok: true })
@@ -228,6 +236,7 @@ test.each(["0.180.1", "1.3.0"])(
     try {
       const p = await profile(await realpath(fixture.directory), "fresh profile", { version })
       expect(await p.apply()).toMatchObject({ ok: true })
+      expect(Bun.TOML.parse(await Bun.file(p.config).text())).not.toHaveProperty("features")
       expect(p.shell.calls.map(({ args }) => args)).toEqual([
         ...preflight,
         ["plugin", "marketplace", "add", p.market, "--json"],
@@ -381,49 +390,70 @@ test.skipIf(process.platform !== "win32")(
   },
 )
 
-test("a verified prior HolyAgent marketplace is relinked without changing its profile or unrelated settings", async () => {
-  const fixture = await scratch("holyagent-codex-move-marketplace-")
-  try {
-    const root = await realpath(fixture.directory)
-    const old = await profile(root, "previous profile")
-    await old.apply()
-    await Bun.write(join(old.home, "kept.txt"), "previous profile only\n")
-    const prior = await files(old.home)
-    const p = await profile(root, "current profile")
-    const oldLink = marketSection(old.market).replace(
-      "\nsource_type",
-      " # preserve source-line comment\nsource_type",
-    )
-    const before = codexStartupConfig() + "\n" + extraSettings + "\n" + oldLink
-    await Bun.write(p.config, before)
-    const { fingerprint, lines } = await p.apply({ dryRun: true })
-    expect(lines.some((line) => line.includes("relink the verified HolyAgent marketplace"))).toBe(
-      true,
-    )
-    expect(await Bun.file(p.config).text()).toBe(before)
-    expect(await Bun.file(receiptAt(p.home)).exists()).toBe(false)
-    expect(p.shell.calls).toEqual([])
-    expect(await p.apply({ expectedPlan: fingerprint })).toMatchObject({ ok: true })
-    const after = await Bun.file(p.config).text()
-    expect(after).toBe(
-      before.replace(JSON.stringify(old.market), JSON.stringify(p.market)) + "\n" + pluginSection,
-    )
-    expect(await files(old.home)).toEqual(prior)
-    expect(await Bun.file(manifestAt(p.market)).exists()).toBe(true)
-    expect(p.shell.calls.map(({ args }) => args)).toEqual([
-      ...preflight,
-      ["plugin", "add", CODEX_PLUGIN, "--json"],
-      pluginList,
-    ])
-    const settled = await files(p.home)
-    p.shell.calls.length = 0
-    expect(await p.apply()).toMatchObject({ ok: true })
-    expect(p.shell.calls.map(({ args }) => args)).toEqual(settledCalls)
-    expect(await files(p.home)).toEqual(settled)
-  } finally {
-    await fixture.remove()
-  }
-})
+test.each(["current", "three-skill"])(
+  "a verified %s HolyAgent marketplace is relinked without changing its profile or unrelated settings",
+  async (catalog) => {
+    const fixture = await scratch("holyagent-codex-move-marketplace-")
+    try {
+      const root = await realpath(fixture.directory)
+      const old = await profile(root, "previous profile")
+      await old.apply()
+      if (catalog === "three-skill") {
+        const receipt = (await Bun.file(receiptAt(old.home)).json()) as {
+          files: Record<string, string>
+        }
+        const source = join(CODEX_STARTUP_MARKETPLACE, "plugins", "holyagent", "skills")
+        for (const name of ["babysit", "hillclimb"]) {
+          const directory = join(source, name)
+          await rm(join(old.home, directory), { recursive: true })
+          delete receipt.files[join(directory, "SKILL.md")]
+        }
+        const former = join(source, "hillclimb-iteration", "SKILL.md")
+        const prior = (
+          await Bun.file(new URL("./fixtures/retired-codex-hillclimb.md", import.meta.url)).text()
+        ).replaceAll("\r\n", "\n")
+        await Bun.write(join(old.home, former), prior)
+        receipt.files[former] = Bun.CryptoHasher.hash("sha256", prior, "hex")
+        await Bun.write(receiptAt(old.home), JSON.stringify(receipt))
+      }
+      await Bun.write(join(old.home, "kept.txt"), "previous profile only\n")
+      const prior = await files(old.home)
+      const p = await profile(root, "current profile")
+      const oldLink = marketSection(old.market).replace(
+        "\nsource_type",
+        " # preserve source-line comment\nsource_type",
+      )
+      const before = codexStartupConfig() + "\n" + extraSettings + "\n" + oldLink
+      await Bun.write(p.config, before)
+      const { fingerprint, lines } = await p.apply({ dryRun: true })
+      expect(lines.some((line) => line.includes("relink the verified HolyAgent marketplace"))).toBe(
+        true,
+      )
+      expect(await Bun.file(p.config).text()).toBe(before)
+      expect(await Bun.file(receiptAt(p.home)).exists()).toBe(false)
+      expect(p.shell.calls).toEqual([])
+      expect(await p.apply({ expectedPlan: fingerprint })).toMatchObject({ ok: true })
+      const after = await Bun.file(p.config).text()
+      expect(after).toBe(
+        before.replace(JSON.stringify(old.market), JSON.stringify(p.market)) + "\n" + pluginSection,
+      )
+      expect(await files(old.home)).toEqual(prior)
+      expect(await Bun.file(manifestAt(p.market)).exists()).toBe(true)
+      expect(p.shell.calls.map(({ args }) => args)).toEqual([
+        ...preflight,
+        ["plugin", "add", CODEX_PLUGIN, "--json"],
+        pluginList,
+      ])
+      const settled = await files(p.home)
+      p.shell.calls.length = 0
+      expect(await p.apply()).toMatchObject({ ok: true })
+      expect(p.shell.calls.map(({ args }) => args)).toEqual(settledCalls)
+      expect(await files(p.home)).toEqual(settled)
+    } finally {
+      await fixture.remove()
+    }
+  },
+)
 
 test.each(["local", "git"])(
   "a third-party %s same-name marketplace stays unchanged, with actionable guidance",
@@ -683,6 +713,253 @@ test.each([
 )
 
 const rootOnlyCatalog = Bun.env.HOLYAGENT_TEST_CODEX_ROOT_ONLY_CATALOG
+
+const seedLegacyConfig = async (
+  p: Awaited<ReturnType<typeof profile>>,
+  afterFeatures = "",
+  owned = true,
+) => {
+  await p.apply()
+  const native = await Bun.file(p.config).text()
+  const registration = native.startsWith(auditableCodexQuestionConfig)
+    ? native.slice(auditableCodexQuestionConfig.length)
+    : native
+  const before = legacyDirectCodexStartupConfig + afterFeatures + registration
+  await Bun.write(p.config, before)
+  if (owned) {
+    // Old receipts had no delegation provenance marker.
+    const old = await Bun.file(receiptAt(p.home)).json()
+    delete old.preserveDelegation
+    await Bun.write(receiptAt(p.home), JSON.stringify(old))
+  }
+  p.shell.calls.length = 0
+  return before
+}
+
+// Use the named Win32 security APIs to create and inspect a real protected ACL on the
+// scratch config, independently of setup's handle/ReplaceFileW path and without a shell.
+const configAcl = (file: string, protect: boolean) => {
+  const p = FFIType.ptr
+  const u = FFIType.u32
+  const memory = dlopen("kernel32.dll", { LocalFree: { args: [p], returns: p } })
+  try {
+    const acl = dlopen("advapi32.dll", {
+      GetNamedSecurityInfoW: { args: [p, u, u, p, p, p, p, p], returns: u },
+      SetNamedSecurityInfoW: { args: [p, u, u, p, p, p, p], returns: u },
+      ConvertSecurityDescriptorToStringSecurityDescriptorW: {
+        args: [p, u, u, p, p],
+        returns: FFIType.i32,
+      },
+    })
+    try {
+      const name = Buffer.from(file + "\0", "utf16le")
+      const fileObject = 1
+      const ownerAndDacl = 0x0000_0005
+      const protectedDacl = 0x8000_0004
+      // These cells contain only pointers written by the documented Win32 out parameters.
+      const outputPointer = (cell: BigUint64Array) => read.ptr(ptr(cell)) as Pointer | null
+      const withDescriptor = <T>(use: (descriptor: Pointer, dacl: Pointer | null) => T) => {
+        const descriptorOut = new BigUint64Array(1)
+        const daclOut = new BigUint64Array(1)
+        expect(
+          acl.symbols.GetNamedSecurityInfoW(
+            ptr(name),
+            fileObject,
+            ownerAndDacl,
+            null,
+            null,
+            ptr(daclOut),
+            null,
+            ptr(descriptorOut),
+          ),
+          "read fixture security descriptor",
+        ).toBe(0)
+        const descriptor = outputPointer(descriptorOut)
+        if (!descriptor) throw new Error("missing fixture security descriptor")
+        try {
+          return use(descriptor, outputPointer(daclOut))
+        } finally {
+          memory.symbols.LocalFree(descriptor)
+        }
+      }
+      if (protect) {
+        withDescriptor((_descriptor, dacl) => {
+          if (!dacl) throw new Error("fixture has no DACL to protect")
+          expect(
+            acl.symbols.SetNamedSecurityInfoW(
+              ptr(name),
+              fileObject,
+              protectedDacl,
+              null,
+              null,
+              dacl,
+              null,
+            ),
+            "protect fixture DACL without changing the owner",
+          ).toBe(0)
+        })
+      }
+      return withDescriptor((descriptor) => {
+        const sddlOut = new BigUint64Array(1)
+        const length = new Uint32Array(1)
+        expect(
+          acl.symbols.ConvertSecurityDescriptorToStringSecurityDescriptorW(
+            descriptor,
+            1,
+            ownerAndDacl,
+            ptr(sddlOut),
+            ptr(length),
+          ),
+          "read the fixture owner and DACL",
+        ).not.toBe(0)
+        const sddl = outputPointer(sddlOut)
+        if (!sddl) throw new Error("missing fixture owner and DACL text")
+        try {
+          const characters = length[0] ?? 0
+          if (characters < 2 || characters > 64 * 1024)
+            throw new Error("unexpected fixture DACL length")
+          const snapshot = Buffer.from(toArrayBuffer(sddl, 0, 2 * characters))
+            .toString("utf16le")
+            .replace(/\0$/, "")
+          expect(snapshot).toMatch(/^O:[^:]+D:P/)
+          return snapshot
+        } finally {
+          memory.symbols.LocalFree(sddl)
+        }
+      })
+    } finally {
+      acl.close()
+    }
+  } finally {
+    memory.close()
+  }
+}
+
+test("only the positively owned profile migrates after an exact Codex 0.172.0 check", async () => {
+  const fixture = await scratch("holyagent-codex-legacy-delegation-")
+  try {
+    const root = await realpath(fixture.directory)
+    const p = await profile(root, "selected profile")
+    const unrelated = await profile(root, "unselected profile")
+    const otherBefore = await seedLegacyConfig(unrelated)
+    const before = await seedLegacyConfig(p, ["\n[windows]", 'sandbox = "elevated"', ""].join("\n"))
+    const permissions =
+      process.platform === "win32" ? configAcl(p.config, true) : (await lstat(p.config)).mode
+    const syntheticAuth = join(p.home, "auth.json")
+    await Bun.write(syntheticAuth, '{"synthetic":"unchanged"}\n')
+    const preview = await p.apply({ dryRun: true, force: true })
+    expect(preview.lines.join("\n")).toContain("after verifying Codex 0.172.0")
+    expect(await Bun.file(p.config).text()).toBe(before)
+    expect(p.shell.calls).toEqual([])
+    const result = await p.apply({ expectedPlan: preview.fingerprint, force: true })
+    expect(result.lines.join("\n")).toContain("removed the two legacy HolyAgent disable settings")
+    expect(result.lines.join("\n")).toContain("Live delegation was not verified.")
+    expect(await Bun.file(p.config).text()).toBe(
+      before.replace("enabled = false\n", "").replace("multi_agent_v2 = false\n", ""),
+    )
+    expect(
+      process.platform === "win32" ? configAcl(p.config, false) : (await lstat(p.config)).mode,
+    ).toBe(permissions)
+    expect(await Bun.file(unrelated.config).text()).toBe(otherBefore)
+    expect(await Bun.file(syntheticAuth).text()).toBe('{"synthetic":"unchanged"}\n')
+    expect((await p.apply()).lines.join("\n")).not.toContain("removed the two legacy")
+    expect((await Bun.file(receiptAt(p.home)).json()).preserveDelegation).toBe(true)
+  } finally {
+    await fixture.remove()
+  }
+}, 15_000)
+
+test.each([
+  { name: "new receipt", version: "0.172.0", owned: false, extra: "" },
+  { name: "different CLI", version: "0.180.1", owned: true, extra: "" },
+  { name: "modern explicit off", version: "0.172.0", owned: true, extra: "multi_agent = false\n" },
+  { name: "legacy alias off", version: "0.172.0", owned: true, extra: "collab = false\n" },
+])("keeps the original delegation config for $name", async ({ name, version, owned, extra }) => {
+  const fixture = await scratch("holyagent-codex-kept-delegation-")
+  try {
+    const p = await profile(await realpath(fixture.directory), name, { version })
+    const before = await seedLegacyConfig(p, extra, owned)
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const result = await p.apply()
+      expect(result.lines.join("\n")).toContain("Codex delegation: kept")
+      expect(await Bun.file(p.config).text()).toBe(before)
+    }
+  } finally {
+    await fixture.remove()
+  }
+})
+
+test("does not migrate a busy profile and retries only after the existing lock is removed", async () => {
+  const fixture = await scratch("holyagent-codex-busy-delegation-")
+  try {
+    const p = await profile(await realpath(fixture.directory), "busy")
+    const before = await seedLegacyConfig(p)
+    const lock = join(p.home, "holyagent", ".delegation-migration.lock")
+    await Bun.write(lock, "existing lock\n")
+    const receipt = await Bun.file(receiptAt(p.home)).text()
+    await expect(p.apply({ force: true })).rejects.toMatchObject({
+      detail: expect.stringContaining("Could not lock this Codex profile"),
+    })
+    expect(await Bun.file(receiptAt(p.home)).text()).toBe(receipt)
+    expect(await Bun.file(p.config).text()).toBe(before)
+    expect(await Bun.file(lock).text()).toBe("existing lock\n")
+    await rm(lock)
+    expect((await p.apply({ force: true })).lines.join("\n")).toContain("removed the two legacy")
+  } finally {
+    await fixture.remove()
+  }
+})
+
+test.skipIf(process.platform === "win32")(
+  "does not migrate a non-private POSIX config or change its permissions",
+  async () => {
+    const fixture = await scratch("holyagent-codex-shared-delegation-")
+    try {
+      const p = await profile(await realpath(fixture.directory), "non-private")
+      const before = await seedLegacyConfig(p)
+      await chmod(p.config, 0o640)
+      await expect(p.apply({ force: true })).rejects.toMatchObject({
+        detail: expect.stringContaining("Could not verify private permissions"),
+      })
+      expect(await Bun.file(p.config).text()).toBe(before)
+      expect((await lstat(p.config)).mode & 0o777).toBe(0o640)
+    } finally {
+      await fixture.remove()
+    }
+  },
+)
+
+test("a standalone V2 false is kept without claiming it disables all delegation", async () => {
+  const fixture = await scratch("holyagent-codex-kept-v2-")
+  try {
+    const p = await profile(await realpath(fixture.directory), "existing V2 preference")
+    const before = "[features]\nmulti_agent_v2 = false\n"
+    await Bun.write(p.config, before)
+    const preview = await p.apply({ dryRun: true })
+    expect(preview.lines.join("\n")).toContain(
+      "that flag alone does not disable all native delegation",
+    )
+    expect(await Bun.file(p.config).text()).toBe(before)
+    expect(p.shell.calls).toEqual([])
+  } finally {
+    await fixture.remove()
+  }
+})
+
+test("initial setup does not adopt an unowned legacy-looking off policy as its own", async () => {
+  const fixture = await scratch("holyagent-codex-unowned-legacy-")
+  try {
+    const p = await profile(await realpath(fixture.directory), "existing explicit opt-out")
+    await Bun.write(p.config, legacyDirectCodexStartupConfig)
+    expect((await p.apply()).lines.join("\n")).toContain("kept existing restrictions")
+    const saved = await Bun.file(p.config).text()
+    expect(saved.startsWith(legacyDirectCodexStartupConfig)).toBe(true)
+    expect((await p.apply()).lines.join("\n")).toContain("kept existing restrictions")
+    expect(await Bun.file(p.config).text()).toBe(saved)
+  } finally {
+    await fixture.remove()
+  }
+})
 
 test.skipIf(rootOnlyCatalog === undefined)(
   "explicit root-only mode accepts the reviewed runtime, but rejects a merely capability-compatible version",

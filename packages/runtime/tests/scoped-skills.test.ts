@@ -49,7 +49,7 @@ describe("owned guidance routing", () => {
       validateOwnedGuidance([...files, { path: "performance/SKILL.md", content: "" }]),
     ).toThrow("no routing map entry")
     expect(() =>
-      validateOwnedGuidance(files.filter((file) => file.path !== "ci-watch/SKILL.md")),
+      validateOwnedGuidance(files.filter((file) => file.path !== "babysit/SKILL.md")),
     ).toThrow("is missing")
   })
 })

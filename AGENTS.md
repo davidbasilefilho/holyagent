@@ -4,7 +4,7 @@ Repository-specific rules live in this file. The active harness's project-instru
 
 ## The session agent
 
-- The root owns the user request, scope, verification, and version control. Follow the HolyAgent guidance for the active harness. Claude Code uses `packages/integrations/claude/dist/agents/holyagent.md`. Pi uses the root prompt assembled by `packages/runtime/src/pi/root-prompt.ts` from the active family. For Codex in this checkout, use `.agents/skills/holyagent-workflow/SKILL.md` if native loading is unavailable. Handle small, low-risk work directly. Record substantive coordinated work as an Intent and use scoped Assignments when complexity, risk, independent work or review requires it.
+- The root owns the user request, scope, verification, and version control. Follow the HolyAgent guidance for the active harness. Claude Code uses `packages/integrations/claude/dist/agents/holyagent.md`. Pi uses the root prompt assembled by `packages/runtime/src/pi/root-prompt.ts` from the active family. Use the installed HolyAgent integration in Codex; repository skills are not a substitute for it. Handle small, low-risk work directly. Record substantive coordinated work as an Intent and use scoped Assignments when complexity, risk, independent work or review requires it.
 
 ## Code
 
@@ -14,7 +14,7 @@ Repository-specific rules live in this file. The active harness's project-instru
 - Use the Bun Shell `$` from "bun" wherever a process would be spawned.
 - Add only tools that do something Bun and the configured toolchain do not already do. Bun covers the runtime, dependency installation and tests; Oxlint with tsrs checks types and lints, and Oxfmt formats.
 - Write JSDoc on every exported or public function, type, type alias and interface.
-- Start a skill description with the situation, then what the skill does, so a model can tell when to load it.
+- For each published skill, review what its description says the skill does and the concrete situations where the model should load it. Distinguish neighboring skills when useful, with no required opening formula. Edit the canonical description and compare the generated integrations.
 
 ## Done
 

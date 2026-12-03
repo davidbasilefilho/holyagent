@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test"
 import { writeFileSync } from "node:fs"
-import { readdir, realpath } from "node:fs/promises"
-import { join } from "node:path"
+import { readdir, realpath, rm } from "node:fs/promises"
+import { dirname, join } from "node:path"
 
 import { Effect } from "effect"
 
@@ -105,15 +105,19 @@ test("only confirmed Codex instruction conflicts get a backup and other settings
     ])
     for (const [file, before] of originals) await Bun.write(join(p.home, file), before)
     await expect(p.setup({ dryRun: false })).rejects.toMatchObject({
-      detail: expect.stringContaining("Kept modified or unowned"),
+      detail: expect.stringContaining("unchanged"),
     })
     await expect(p.setup({ dryRun: true })).rejects.toMatchObject({
-      detail: expect.stringContaining("Kept modified or unowned"),
+      detail: expect.stringContaining("unchanged"),
     })
     await expect(p.setup({ dryRun: false, managedInstructions: "replace" })).rejects.toMatchObject({
-      detail: expect.stringContaining("Kept modified or unowned"),
+      detail: expect.stringContaining("Review the existing Codex AGENTS.md"),
     })
-    const preview = await p.setup({ dryRun: true, managedInstructions: "review" })
+    const preview = await p.setup({
+      dryRun: true,
+      managedInstructions: "review",
+      replaceRootInstructions: true,
+    })
     if (!("fingerprint" in preview)) throw new Error("Expected a review fingerprint")
     expect(preview.managedConflicts?.map(({ file }) => file).toSorted()).toEqual(
       [...originals.keys()].map((file) => join(p.home, file)).toSorted(),
@@ -125,6 +129,7 @@ test("only confirmed Codex instruction conflicts get a backup and other settings
       dryRun: false,
       managedInstructions: "replace",
       expectedPlan: preview.fingerprint,
+      replaceRootInstructions: true,
     })
     expect(result).toMatchObject({ ok: true })
     const [backup] = await readdir(p.backupRoot)
@@ -186,16 +191,72 @@ test("receipt absence, role preferences, and a plugin opt-out never become repla
     await Bun.write(receipt, JSON.stringify(data))
     const root = join(p.home, "AGENTS.md")
     await Bun.write(root, "My own startup file\n")
-    await expect(p.setup({ dryRun: true, managedInstructions: "review" })).rejects.toMatchObject({
-      detail: expect.stringContaining("Kept modified or unowned"),
-    })
+    const preview = await p.setup({ dryRun: true, managedInstructions: "review" })
+    expect(preview.managedConflicts).toContainEqual(
+      expect.objectContaining({ file: root, rootInstructions: true }),
+    )
     expect(await Bun.file(root).text()).toBe("My own startup file\n")
-    await Bun.write(p.config, p.choices.replace("[features]", "[features]\nplugins = false"))
+    await Bun.write(p.config, `[features]\nplugins = false\n\n${p.choices}`)
     await expect(p.setup({ dryRun: true, managedInstructions: "review" })).rejects.toMatchObject({
       detail: expect.stringContaining("plugins = false"),
     })
     expect(p.shell.calls).toEqual([])
   } finally {
     await fixture.remove()
+  }
+})
+
+test.each([
+  ["hillclimb-iteration", "retired-codex-hillclimb"],
+  ["ci-watch", "retired-codex-ci-watch"],
+])("setup migrates only the matching receipt-backed %s skill", async (name, fixtureName) => {
+  const f = await scratch("holyagent-retired-codex-skill-")
+  try {
+    const p = await probe(f.directory)
+    const legacy = join(
+      CODEX_STARTUP_MARKETPLACE,
+      "plugins",
+      "holyagent",
+      "skills",
+      name,
+      "SKILL.md",
+    )
+    const older = (
+      await Bun.file(new URL(`./fixtures/${fixtureName}.md`, import.meta.url)).text()
+    ).replaceAll("\r\n", "\n")
+    const receiptPath = join(p.home, "holyagent", "setup-v1.json")
+    const initial = await Bun.file(receiptPath).text()
+    const receipt = JSON.parse(initial) as { files: Record<string, string> }
+    await Bun.write(join(p.home, legacy), older)
+    await expect(p.setup({ dryRun: false })).rejects.toMatchObject({
+      detail: expect.stringContaining("unowned legacy skill "),
+    })
+    expect(await Bun.file(join(p.home, legacy)).text()).toBe(older)
+    receipt.files[legacy] = Bun.CryptoHasher.hash("sha256", older, "hex")
+    await Bun.write(receiptPath, JSON.stringify(receipt))
+    await Bun.write(join(p.home, legacy), older + "\nUnowned edit.\n")
+    await expect(p.setup({ dryRun: false })).rejects.toMatchObject({
+      detail: expect.stringContaining(`edited or unowned legacy skill ${name}`),
+    })
+    expect(await Bun.file(join(p.home, legacy)).text()).toContain("Unowned edit.")
+    await Bun.write(join(p.home, legacy), older)
+    const unrelated = join(p.home, dirname(legacy), "user-extra.md")
+    await Bun.write(unrelated, "local notes\n")
+    await expect(p.setup({ dryRun: false })).rejects.toMatchObject({
+      detail: expect.stringContaining("Kept unowned entry"),
+    })
+    expect(await Bun.file(unrelated).text()).toBe("local notes\n")
+    expect(await Bun.file(join(p.home, legacy)).text()).toBe(older)
+    await rm(unrelated)
+    expect(await p.setup({ dryRun: true })).toMatchObject({ ok: true })
+    expect(await Bun.file(join(p.home, legacy)).text()).toBe(older)
+    expect(await p.setup({ dryRun: false })).toMatchObject({ ok: true })
+    const [id] = await readdir(p.backupRoot)
+    expect(await Bun.file(join(p.backupRoot, id!, legacy)).text()).toBe(older)
+    expect(await Bun.file(join(p.home, legacy)).exists()).toBe(false)
+    expect(await Bun.file(join(p.home, "unrelated.txt")).text()).toBe("User data\n")
+    expect(await p.setup({ dryRun: false })).toMatchObject({ ok: true })
+  } finally {
+    await f.remove()
   }
 })
