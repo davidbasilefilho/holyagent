@@ -48,10 +48,6 @@ import {
   undoT3Settings,
 } from "./t3-settings.ts"
 
-/** Why ctx7 is left out of a claude.ai cloud session. */
-const CLOUD_SKIP =
-  "skipped in a claude.ai cloud session (CLAUDE_CODE_REMOTE=true), which has no machine of yours to install it on"
-
 /**
  * The directory every setup child runs in: the home directory, not the process directory, which is
  * the user's project and may hold a .npmrc, bunfig.toml or .env that would steer an install.
@@ -202,12 +198,12 @@ export interface SetupOptions {
  * its own result first, and a step that fails does not stop the next one, except that when the
  * capability choices cannot be saved the Pi packages, tool settings and T3 steps are not run, so no
  * package changes without the config that explains it. On a dry run nothing is installed or
- * written, and the lines say what would be. In a claude.ai cloud session ctx7 is skipped, and the
- * settings are still merged. With `undo` only settings change: the values setup recorded adding are
- * removed from the chosen scope's file and from the Pi tool settings files ({@link
- * undoPiToolSettings}) and T3's ({@link undoT3Settings}); ctx7 and the Pi packages stay installed.
- * A `project` or `local` target that is a symlink is refused with a `!` line and nothing is written
- * to the settings.
+ * written, and the lines say what would be. In a claude.ai cloud session ctx7 is installed like
+ * anywhere else, and the settings are merged. With `undo` only settings change: the values setup
+ * recorded adding are removed from the chosen scope's file and from the Pi tool settings files
+ * ({@link undoPiToolSettings}) and T3's ({@link undoT3Settings}); ctx7 and the Pi packages stay
+ * installed. A `project` or `local` target that is a symlink is refused with a `!` line and nothing
+ * is written to the settings.
  */
 export const setup = Effect.fn("setup")(function* (sourceEnv: Env, options: SetupOptions) {
   const scope = options.scope ?? "user"
@@ -382,23 +378,15 @@ export const setup = Effect.fn("setup")(function* (sourceEnv: Env, options: Setu
             ),
           ]),
         ]
-      : cloud
-        ? [
-            report(() => [
-              skipped(
-                `ctx7: ${CLOUD_SKIP}${options.verifyAnonymousCtx7 ? "; anonymous documentation readiness was not verified" : ""}`,
-              ),
-            ]),
-          ]
-        : [
-            phase(
-              "Context7",
-              asStep(
-                "ctx7",
-                installCtx7(env, options.dryRun, options.verifyAnonymousCtx7, options.cwd),
-              ),
+      : [
+          phase(
+            "Context7",
+            asStep(
+              "ctx7",
+              installCtx7(env, options.dryRun, options.verifyAnonymousCtx7, options.cwd),
             ),
-          ]),
+          ),
+        ]),
     ...(piUsed
       ? [
           report(() => [hint(`form: ${describeForm(form)}`)]),

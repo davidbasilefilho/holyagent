@@ -1,0 +1,1 @@
+- R-REMINDER: At each session start, restate briefly the rules the core root rules leave out: make the task-list tool callable before the first dispatch, acknowledge a user message that arrives mid-turn too, and carry out requested actions within their authorization without asking again.

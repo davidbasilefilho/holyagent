@@ -486,10 +486,14 @@ describe("holyagent setup and doctor as commands", () => {
     expect(await Bun.file(settings()).text()).toBe("[1]")
   })
 
-  test("setup in a cloud session skips ctx7 and still merges the settings", async () => {
-    const result = await cli(["setup"], { CLAUDE_CODE_REMOTE: "true" })
+  test("setup in a cloud session plans the ctx7 installation like anywhere else and merges the settings", async () => {
+    const plan = await cli(["setup", "--dry-run"], { CLAUDE_CODE_REMOTE: "true" })
+    expect(plan.code).toBe(0)
+    expect(plan.stdout).toContain("ctx7: would install")
+    expect(plan.stdout).not.toContain("skipped in a claude.ai cloud session")
+
+    const result = await cli(["setup", "--skip-ctx7"], { CLAUDE_CODE_REMOTE: "true" })
     expect(result.code).toBe(0)
-    expect(result.stdout.split("\n").filter((line) => line.startsWith("- "))).toHaveLength(1)
     expect(await Bun.file(settings()).exists()).toBe(true)
   })
 
@@ -505,20 +509,17 @@ describe("holyagent setup and doctor as commands", () => {
     expect(result.code).not.toBe(0)
   })
 
-  test("doctor exits 1 on a failing line and 0 when all pass; --fix in a cloud session merges the settings", async () => {
+  test("doctor exits 1 on a failing line, in a cloud session too, where a missing ctx7 fails like anywhere else", async () => {
     const failing = await cli(["doctor"], { CLAUDE_CODE_REMOTE: "true" })
     expect(failing.code).toBe(1)
     expect(failing.stdout).toContain("FAIL settings: ")
-    expect(failing.stdout).toContain(
-      "ctx7: skipped in a claude.ai cloud session; anonymous documentation readiness was not verified",
-    )
-
-    const fixed = await cli(["doctor", "--fix"], { CLAUDE_CODE_REMOTE: "true" })
-    expect(fixed.code).toBe(0)
-    expect(fixed.stdout).toContain("ok   settings: ")
+    expect(failing.stdout).toContain("FAIL ctx7: ")
 
     await writeCompleteSettings(join(home, "claude"))
-    expect((await cli(["doctor"], { CLAUDE_CODE_REMOTE: "true" })).code).toBe(0)
+    const settingsOnly = await cli(["doctor"], { CLAUDE_CODE_REMOTE: "true" })
+    expect(settingsOnly.code).toBe(1)
+    expect(settingsOnly.stdout).toContain("ok   settings: ")
+    expect(settingsOnly.stdout).toContain("FAIL ctx7: ")
   })
 
   test("doctor takes --fix and nothing else", async () => {

@@ -21,7 +21,7 @@ Pass `--screen` in the draft of an Assignment whose work has to see or drive a s
 
 ### Acceptance
 
-Match the evidence to the claim. Run checks for the changed behavior and refresh affected evidence after a material change. Identify the relevant base and head or inspected scope, severity and supporting evidence. Report an Unknown or skipped check as such.
+Match the evidence to the claim, verified at its real entry point. Run checks for the changed behavior and refresh affected evidence after a material change. Identify the relevant base and head or inspected scope, severity and supporting evidence. Report an Unknown or skipped check as such.
 
 ### Review
 

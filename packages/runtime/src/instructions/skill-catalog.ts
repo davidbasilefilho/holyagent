@@ -8,8 +8,6 @@ export const SKILL_DESCRIPTIONS: Readonly<Record<string, string>> = {
     "Start or reuse one capturable render target when visual work needs a running web build, a terminal UI, a desktop app, or an Android or iOS app. Record how to reach and stop it or which prerequisite is missing.",
   hillclimb:
     "Improve a measurable or visual outcome iteratively by testing small reversible changes against a repeatable baseline and retaining only verified gains. Use for optimization or design iteration, not a one-off edit.",
-  "holyagent-workflow":
-    "Preserve the user's conditions, plan ownership, delegate independent work when available, and verify results. Use when a request involves comparison, steering, multiple owners, or material risk.",
   "instruction-writing":
     "Write or review prompts, skills, agent instructions, and workflow guidance when changing model-facing behavior. Use the briefing workflow for individual assignments.",
   "mobile-design":

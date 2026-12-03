@@ -4,13 +4,10 @@ import { join } from "node:path"
 import { Effect } from "effect"
 
 import { PI_ROOT_PROMPTS } from "../src/pi/root-prompt.ts"
-import { CODEX_STARTUP_NOTE, codexMarketplaceFiles } from "../src/setup/codex/assets.ts"
+import { CODEX_STARTUP_NOTE } from "../src/setup/codex/assets.ts"
 import { codexStartupFiles } from "../src/setup/codex/startup.ts"
 
 const claude = join(import.meta.dir, "../../integrations/claude/dist/agents/holyagent.md")
-const workflow = codexMarketplaceFiles().find(({ path }) =>
-  path.endsWith("holyagent-workflow/SKILL.md"),
-)
 
 test("each root receives one recovery rule without giving it additional authority", async () => {
   const prompts = [
@@ -34,21 +31,19 @@ test("effective root guidance keeps independent work moving while rejecting over
     expect(text).toContain("Proceed with authorized direct or independent work")
     expect(text).toContain("Use native steering for a material correction or handoff")
     expect(text).not.toContain("no polling, steering")
-    expect(text).toContain("Recheck head, approvals and checks before merging")
+    expect(text).toContain("Recheck head, approvals, checks and protections before merging")
   }
-  expect(workflow?.content).toContain("resolves ownership conflicts")
-  expect(workflow?.content).toContain("Stop work whose authorization was withdrawn")
-  expect(workflow?.content).toContain(
-    "a missing required check or an unresolved review is not merge-ready",
+  expect(CODEX_STARTUP_NOTE).toContain("keep each review independent of the work it reviews")
+  expect(CODEX_STARTUP_NOTE).toContain(
+    "Recheck head, approvals, checks and protections before an authorized merge",
   )
 })
 
-test("comparison and steering guidance reaches each root and the standalone Codex skill", async () => {
+test("comparison and steering guidance reaches each root", async () => {
   const surfaces = {
     Claude: await Bun.file(claude).text(),
     ...PI_ROOT_PROMPTS,
     "Codex startup": CODEX_STARTUP_NOTE,
-    "Codex workflow skill": workflow?.content ?? "",
   }
   for (const [surface, text] of Object.entries(surfaces)) {
     const sections = text.split(/^## Evidence and steering$/m)
@@ -114,7 +109,6 @@ test.each([
     Claude: await Bun.file(claude).text(),
     ...PI_ROOT_PROMPTS,
     "Codex startup": startup.find(({ path }) => path === "AGENTS.md")?.content ?? "",
-    "Codex workflow skill": workflow?.content ?? "",
   }
   const missing = Object.entries(surfaces).flatMap(([surface, text]) =>
     checks.filter((check) => !check.test(text)).map((check) => `${surface} is missing ${check}`),

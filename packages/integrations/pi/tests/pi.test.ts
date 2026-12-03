@@ -14,7 +14,7 @@ import { Config, defaultConfig } from "../../../runtime/src/config/schema.ts"
 import { toPosix } from "../../../runtime/src/domain/paths.ts"
 import { type Route, ROUTES } from "../../../runtime/src/domain/route.ts"
 import { PI_ROOT_PLACEHOLDER } from "../../../runtime/src/hooks/pi-context.ts"
-import { FAMILIES } from "../../../runtime/src/instructions/families.ts"
+import { FAMILIES, roleFolder } from "../../../runtime/src/instructions/families.ts"
 import {
   BABYSIT_SKILL,
   instructionsDirectory,
@@ -377,12 +377,12 @@ describe("the other families the package carries", () => {
   test("a family's prompt is written from that family's sources, not copied from the default's", () => {
     for (const name of SPECIALIST_NAMES) {
       const own = generated.find((file) => file.path === `${DIST_DIRECTORY}/agents/${name}.md`)
-      expect(own?.content, name).toContain(`instructions/kimi-k3.1/roles/${name}`)
+      expect(own?.content, name).toContain(`instructions/kimi-k3.1/${roleFolder(name)}`)
       for (const family of EXTRA_PI_FAMILIES) {
         const gpt = generated.find(
           (file) => file.path === `${DIST_DIRECTORY}/${familyAgents(family)}/${name}.md`,
         )
-        expect(gpt?.content, name).toContain(`instructions/${family}/roles/${name}`)
+        expect(gpt?.content, name).toContain(`instructions/${family}/${roleFolder(name)}`)
         expect(promptBody(gpt?.content ?? ""), name).not.toBe(promptBody(own?.content ?? ""))
       }
     }
@@ -619,7 +619,9 @@ describe("the specialists", () => {
     for (const route of ROUTES) {
       const file = files.find((entry) => entry.path.endsWith(`/${route.agent}.md`))
       const { body } = parsed(file ?? { content: "" })
-      const purpose = stripCitations(read(instructions, "roles", route.agent, "purpose.md")).trim()
+      const purpose = stripCitations(
+        read(instructions, roleFolder(route.agent), "purpose.md"),
+      ).trim()
       const conduct = stripCitations(read(instructions, "specialist", "conduct.md")).trim()
       expect(body).toContain(`You are the holyagent ${route.agent} specialist.`)
       expect(body).toContain(purpose)

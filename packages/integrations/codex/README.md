@@ -12,7 +12,7 @@ holyagent setup codex
 codex features list
 ```
 
-Pass `--codex-home` with an absolute path to select a different profile. Without that flag, setup uses `CODEX_HOME` if set, otherwise Codex's native `~/.codex`. It no longer automatically selects or creates `~/.holyagent/codex`; to keep using a previous profile, select it explicitly or set `CODEX_HOME` before launch. The profile receives a short native startup note, and the plugin provides the detailed workflow skill.
+Pass `--codex-home` with an absolute path to select a different profile. Without that flag, setup uses `CODEX_HOME` if set, otherwise Codex's native `~/.codex`. It no longer automatically selects or creates `~/.holyagent/codex`; to keep using a previous profile, select it explicitly or set `CODEX_HOME` before launch. The profile receives a native startup note with the root rules, and the plugin provides the skills.
 
 Setup recognizes equivalent local marketplace paths, including the extended Windows path Codex writes. When a marketplace points to another location, setup can relink it only if the previous HolyAgent marketplace still has its unchanged receipt-backed files. Otherwise it leaves the entry alone. Setup preserves unrelated settings and plugin opt-outs.
 
@@ -23,6 +23,8 @@ To test adaptive root-only delegation, download the [unmodified Codex 0.172.0 mo
 Ordinary setup checks the plugin API without pinning the installed CLI. Those checks cannot prove root-only delegation. The optional experimental mode still accepts only the runtime for which that policy has been verified (`0.172.0` stable) and the matching catalog. On another build, keep your installed CLI and use its native settings. Verify the effective policy in the launched process before enabling adaptive mode on a host.
 
 ## Managed Codex Cloud
+
+**Untested; pull requests welcome.** The maintainer has not tested managed Codex Cloud and will not: testing the Codex Cloud setup is not worth losing his mind over. Earlier builds worked in local (native) Codex, which stays supported; only the Cloud route is untested.
 
 Use the [Install script in your existing personal environment](../../../docs/install/codex-cloud.md#personal-account-prepare-the-existing-environment). Verify native discovery and use separately in a new managed task. The local `CODEX_HOME` setup above does not configure Cloud.
 

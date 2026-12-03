@@ -5,6 +5,7 @@ import {
   PRECEDENCE_FILE,
   ROOT_CORE_FILES,
 } from "../../../runtime/src/instructions/claude-5.5/root-core.ts"
+import { roleFolder } from "../../../runtime/src/instructions/families.ts"
 import { usesLibraryDocumentation } from "../../../runtime/src/instructions/library-documentation.ts"
 import {
   embedMateriality,
@@ -233,7 +234,7 @@ export const CONDITIONAL_SECTIONS: ReadonlyArray<{
 export const DESIGN_SECTION = "design.md"
 
 /**
- * The sections of each role, as files of `roles/<agent>/` in prompt order. The first is the
+ * The sections of each role, as files of {@link roleFolder} in prompt order. The first is the
  * purpose, whose first sentence describes the agent to the root.
  */
 export const ROLE_SECTIONS: Readonly<Record<string, ReadonlyArray<string>>> = {
@@ -350,7 +351,7 @@ const specialist = async (
   route: Route,
   shared: Shared,
 ): Promise<GeneratedFile> => {
-  const source = `${host.instructions}/roles/${route.agent}`
+  const source = `${host.instructions}/${roleFolder(route.agent)}`
   const sections = ROLE_SECTIONS[route.agent] ?? []
   const [role = "", ...rest] = await readSections(source, sections)
   const head = host.head(route, source, describe(route, role, host.runtime(route)))

@@ -200,7 +200,7 @@ test.skipIf(native === undefined)(
       expect(settings).not.toHaveProperty("model")
       expect(settings).not.toHaveProperty("agents")
       const prompt = await $`${native} debug prompt-input ${"Check the scope"}`.env(env).quiet()
-      expect(prompt.text()).toContain("holyagent:holyagent-workflow")
+      expect(prompt.text()).toContain("holyagent:babysit")
       expect(prompt.text()).toContain("If you are a specialist, stay in your assigned scope")
       const role = join(home, "agents", "holyagent-reviewer-code.toml")
       await Bun.write(role, "# manual override\n")
@@ -217,7 +217,7 @@ test.skipIf(native === undefined)(
         "holyagent",
         next,
         "skills",
-        "holyagent-workflow",
+        "babysit",
         "SKILL.md",
       )
       await Bun.write(cached, "Changed in the native cache\n")

@@ -11,14 +11,6 @@ import { CODEX_STARTUP_MARKETPLACE, codexStartupFiles } from "../src/setup/codex
 import { fakeShell, scratch } from "./setup-fixture.ts"
 
 const roleName = "agents/holyagent-reviewer-code.toml"
-const skillName = join(
-  CODEX_STARTUP_MARKETPLACE,
-  "plugins",
-  "holyagent",
-  "skills",
-  "holyagent-workflow",
-  "SKILL.md",
-)
 
 const probe = async (directory: string, onNativeVersion?: () => void) => {
   const home = join(await realpath(directory), "profile")
@@ -101,7 +93,6 @@ test("only confirmed Codex instruction conflicts get a backup and other settings
           'developer_instructions = "edited role instructions"',
         ),
       ],
-      [skillName, "---\nname: holyagent-workflow\n---\nedited workflow instructions\n"],
     ])
     for (const [file, before] of originals) await Bun.write(join(p.home, file), before)
     await expect(p.setup({ dryRun: false })).rejects.toMatchObject({
@@ -209,6 +200,7 @@ test("receipt absence, role preferences, and a plugin opt-out never become repla
 test.each([
   ["hillclimb-iteration", "retired-codex-hillclimb"],
   ["ci-watch", "retired-codex-ci-watch"],
+  ["holyagent-workflow", "retired-codex-holyagent-workflow"],
 ])("setup migrates only the matching receipt-backed %s skill", async (name, fixtureName) => {
   const f = await scratch("holyagent-retired-codex-skill-")
   try {

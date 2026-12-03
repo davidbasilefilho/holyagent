@@ -230,3 +230,24 @@ test("installation links point to existing files and headings", async () => {
     }
   }
 })
+
+test("every guide that presents managed Codex Cloud marks it untested, welcomes pull requests and keeps local Codex supported", async () => {
+  for (const path of [
+    "INSTALL.md",
+    "README.md",
+    guides.cloud,
+    "docs/usage.md",
+    "docs/requirements.md",
+    codexReadme,
+  ]) {
+    const text = await read(path)
+    expect(text, path).toMatch(/untested/i)
+    expect(text, path).toMatch(/pull requests welcome/i)
+  }
+  for (const path of ["INSTALL.md", "README.md", guides.cloud, codexReadme]) {
+    const text = await read(path)
+    expect(text, path).toContain("losing his mind")
+    expect(text, path).toContain("Earlier builds worked in local (native) Codex")
+  }
+  expect(await read("docs/usage.md")).toContain("local Codex stays supported")
+})

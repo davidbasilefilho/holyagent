@@ -123,13 +123,12 @@ export const DESIGN_SKILLS: ReadonlyArray<string> = [
 /** The folder of a family that holds its skills, relative to the family folder. */
 export const SKILLS_PATH = "skills"
 
-/** The workflow shares a family's evidence and steering section with the root prompt. */
-const WORKFLOW_PATH = "holyagent-workflow/SKILL.md"
-const EVIDENCE_AND_STEERING_PATH = "root/evidence-and-steering.md"
-const EVIDENCE_AND_STEERING_MARKER = "<!-- evidence-and-steering -->"
-const EVIDENCE_ARBITRATION_PATH = "root/evidence-arbitration.md"
+/**
+ * The skill a native Codex artifact extends with the root's visual sections, which it loads on
+ * demand.
+ */
+const CODEX_VISUAL_PATH = "dev-server/SKILL.md"
 const ROOT_SKILLS_PATH = "root/skills.md"
-const CODEX_WAIT_NOTE = / <!-- codex-wait: ([^\r\n]+?) -->/g
 
 const sourceProblem = (source: string, problem: string) =>
   Effect.fail(new InstructionsError({ path: source, cause: problem }))
@@ -206,12 +205,12 @@ export const BABYSIT_SKILL: SkillFile = {
 /**
  * The files below a family's `skills/` folder, in path order, ready to write below a harness's
  * skills folder. Each `SKILL.md` gets the materiality definition and, for a design skill, the
- * shared design core. The workflow embeds the root evidence section. A native Codex artifact gets
- * the required platform controls and root-only arbitration and visual sections on demand rather
- * than in its startup. `note(source)` uses the file's path from the repository root and becomes a
- * frontmatter comment after {@link stripCitations} drops maintainer notes. Other files are carried
- * as they are, except dotfiles and symbolic links. `root` is the folder of the family folders. A
- * failed read or an invalid marker is an `InstructionsError`.
+ * shared design core. A native Codex artifact gets the root-only visual sections in `dev-server`,
+ * which the root loads for visual work, rather than in its startup. `note(source)` uses the file's
+ * path from the repository root and becomes a frontmatter comment after {@link stripCitations} drops
+ * maintainer notes. Other files are carried as they are, except dotfiles and symbolic links. `root`
+ * is the folder of the family folders. A failed read or an invalid marker is an
+ * `InstructionsError`.
  */
 export const skillFiles = (
   family: Family,
@@ -235,20 +234,9 @@ export const skillFiles = (
       materiality,
       `${directory}/${DESIGN_CORE_PATH}`,
     )
-    const workflow = Effect.fnUntraced(function* (text: string, source: string) {
-      const composed = yield* withSection(
-        text,
-        EVIDENCE_AND_STEERING_MARKER,
-        yield* read(EVIDENCE_AND_STEERING_PATH),
-        source,
-      )
-      if (options.host !== "codex") return composed
-      const waitNotes = [...composed.matchAll(CODEX_WAIT_NOTE)]
-      if (family !== "gpt-6.2" || waitNotes.length !== 1)
-        return yield* sourceProblem(
-          source,
-          "expected the GPT-6.2 workflow with one Codex wait note",
-        )
+    const codexVisual = Effect.fnUntraced(function* (text: string, source: string) {
+      if (family !== "gpt-6.2")
+        return yield* sourceProblem(source, "a native Codex artifact is built from GPT-6.2")
       const visualSections = (yield* read(ROOT_SKILLS_PATH))
         .split(/(?=^## )/m)
         .filter((section) => /^## (?:Visual work|Shared render target)\r?\n/.test(section))
@@ -259,8 +247,7 @@ export const skillFiles = (
           `${directory}/${ROOT_SKILLS_PATH}`,
           "expected one Visual work section and one Shared render target section",
         )
-      const arbitration = yield* read(EVIDENCE_ARBITRATION_PATH)
-      return `${composed.replace(CODEX_WAIT_NOTE, " $1").trimEnd()}\n\n${arbitration.trim()}\n\n${visualSections.map((part) => part.trim()).join("\n\n")}\n`
+      return `${text.trimEnd()}\n\n${visualSections.map((part) => part.trim()).join("\n\n")}\n`
     })
     const { files } = yield* listTree(join(folder, SKILLS_PATH), { plain: true })
     const familyFiles = yield* Effect.forEach(files, (path) =>
@@ -268,7 +255,10 @@ export const skillFiles = (
         const source = `${directory}/${SKILLS_PATH}/${path}`
         const text = yield* read(`${SKILLS_PATH}/${path}`)
         if (!path.endsWith("SKILL.md")) return { path, content: text }
-        const composed = path === WORKFLOW_PATH ? yield* workflow(text, source) : text
+        const composed =
+          path === CODEX_VISUAL_PATH && options.host === "codex"
+            ? yield* codexVisual(text, source)
+            : text
         const body = yield* skillBody(
           path,
           yield* embedMateriality(composed, materiality, source),
@@ -330,11 +320,6 @@ export const OWNED_SKILLS: ReadonlyArray<{
       "Worker.validation",
       "Worker.visual",
     ],
-  },
-  {
-    name: "holyagent-workflow",
-    when: "a comparison, conditional change, correction, independent work or material review needs coordination",
-    roles: ["root"],
   },
   {
     name: "instruction-writing",
@@ -405,7 +390,7 @@ const STANDALONE_REWRITES: ReadonlyArray<readonly [from: string, to: string]> = 
  * CLI, the plugin root or a root-internal skill. It is checked on the text after the rewrites.
  */
 const ROOT_DEPENDENCY =
-  /(?:Worker|Reviewer|Explorer|Librarian)\.[a-z]|\bthe root\b|\b(?:Assignments?|Intents?)\b|\bholyagent\b|AskUserQuestion|CLAUDE_PLUGIN_ROOT|\b(?:babysit|dev-server|holyagent-workflow|instruction-writing|state-mode|user-busy)\b/
+  /(?:Worker|Reviewer|Explorer|Librarian)\.[a-z]|\bthe root\b|\b(?:Assignments?|Intents?)\b|\bholyagent\b|AskUserQuestion|CLAUDE_PLUGIN_ROOT|\b(?:babysit|dev-server|instruction-writing|state-mode|user-busy)\b/
 
 /**
  * The files of {@link STANDALONE_SKILLS} among the Claude family's generated skills, with the

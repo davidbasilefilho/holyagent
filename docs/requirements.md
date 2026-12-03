@@ -32,7 +32,7 @@ Install or update the host using [Anthropic's official instructions](https://cod
 
 ## Supported environments
 
-HolyAgent maintains official support for [Claude Code locally and in its cloud](install/claude-code.md), [T3 Code with the Pi provider](usage.md#install), and [native Codex](../packages/integrations/codex/README.md). The hosted Codex route has [separate setup and activation checks](install/codex-cloud.md). T3 Code is the supported user-facing interface for the Pi backend.
+HolyAgent maintains official support for [Claude Code locally and in its cloud](install/claude-code.md), [T3 Code with the Pi provider](usage.md#install), and [native Codex](../packages/integrations/codex/README.md). The hosted Codex route is untested (pull requests welcome) and has [separate setup and activation checks](install/codex-cloud.md). T3 Code is the supported user-facing interface for the Pi backend.
 
 You need T3 Code, Node.js 22.19 or newer for its Pi backend, Bun for the HolyAgent CLI, Git and an authenticated GitHub CLI. On Windows the Pi command wrapper requires Git Bash from Git for Windows. The requirements for each optional capability are listed in [Pi configuration](pi/configuration.md#capabilities).
 

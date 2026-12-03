@@ -17,6 +17,7 @@ import {
   ROOT_CORE_FILES,
 } from "../../../runtime/src/instructions/claude-5.5/root-core.ts"
 import { REQUIREMENT_COVERAGE } from "../../../runtime/src/instructions/coverage.ts"
+import { roleFolder } from "../../../runtime/src/instructions/families.ts"
 import { parseRequirements } from "../../../runtime/src/instructions/requirements.ts"
 import {
   DESIGN_SKILLS,
@@ -572,7 +573,7 @@ describe("agents", () => {
     for (const part of [
       "Call a PR merge-ready only after independent review and applicable gates pass for its current head",
       "Merge only within authorization already given or newly granted",
-      "Recheck head, approvals and checks before merging",
+      "Recheck head, approvals, checks and protections before merging",
       "Otherwise leave it unmerged and report what is missing",
       "Choose the repository method first",
       "retarget the next PR to the base, since its commits are no longer in the base's history: if the base's tree equals the merged PR's head tree, reconcile the next branch with `git merge -s ours <base>`",
@@ -672,7 +673,7 @@ describe("agents", () => {
       "shared/materiality.md",
       "design-core/core.md",
       ...Object.entries(ROLE_SECTIONS).flatMap(([role, names]) =>
-        names.map((name) => `roles/${role}/${name}`),
+        names.map((name) => `${roleFolder(role)}/${name}`),
       ),
     ]
     for (const [id, entry] of Object.entries(coverage)) {
@@ -709,7 +710,7 @@ describe("agents", () => {
           : section.startsWith("shared/")
             ? ["holyagent", ...ROUTES.map((route) => route.agent)]
             : section.startsWith("roles/")
-              ? [section.split("/")[1] ?? ""]
+              ? [section.split("/").slice(1, 3).join("-")]
               : ROUTES.filter((route) => conditional?.applies(route) ?? true).map(
                   (route) => route.agent,
                 )
@@ -744,7 +745,7 @@ describe("agents", () => {
       }).toEqual({ name, listed: true })
     expect(Object.keys(ROLE_SECTIONS).toSorted()).toEqual(ROUTES.map((r) => r.agent).toSorted())
     for (const [role, names] of Object.entries(ROLE_SECTIONS)) {
-      assembled(`roles/${role}`, names)
+      assembled(roleFolder(role), names)
       expect(names[0]).toBe("purpose.md")
     }
   })
@@ -754,7 +755,7 @@ describe("agents", () => {
       const text = agent(route.agent)?.content ?? ""
       const parts = [
         ...(ROLE_SECTIONS[route.agent] ?? []).map((name) =>
-          read(`${CLAUDE}/roles/${route.agent}`, name).trim(),
+          read(`${CLAUDE}/${roleFolder(route.agent)}`, name).trim(),
         ),
         ...SPECIALIST_SECTIONS.map((name) => read(`${CLAUDE}/specialist`, name).trim()),
       ]
@@ -994,8 +995,8 @@ describe("agents", () => {
     expect(text).not.toContain("git diff <base>...HEAD")
     // One definition of the base, in the identity rules that the session-start core carries.
     expect(text.split("as the work's target, else the default branch").length - 1).toBe(1)
-    expect(read(CLAUDE, "roles/reviewer-code/range.md")).not.toContain("<base>")
-    expect(read(CLAUDE, "roles/reviewer-code/builtin-review.md")).not.toContain("<base>")
+    expect(read(CLAUDE, "roles/reviewer/code/range.md")).not.toContain("<base>")
+    expect(read(CLAUDE, "roles/reviewer/code/builtin-review.md")).not.toContain("<base>")
     expect(text).not.toMatch(/release\/\d|integration branch cut from main/)
   })
 
@@ -1069,7 +1070,7 @@ describe("agents", () => {
         section: visual,
       })
       if (visual) {
-        const section = read(`${CLAUDE}/roles/${route.agent}`, DESIGN_SECTION).trim()
+        const section = read(`${CLAUDE}/${roleFolder(route.agent)}`, DESIGN_SECTION).trim()
         expect(text).toContain(section)
         expect(section).toContain("the platform design skill whose file your criteria name")
         expect(section).toContain("checklist")
@@ -1294,12 +1295,6 @@ describe("agents", () => {
   test("task-specific guidance stays out of the root prompt until its situation applies", () => {
     const root = agent("holyagent")?.content ?? ""
     const extracted: Record<string, ReadonlyArray<string>> = {
-      "holyagent-workflow": [
-        "Give each specialist a complete Assignment",
-        "A blocking decision waits for the answer",
-        "When only specialist work remains",
-        "Keep the reviewer independent of the implementation",
-      ],
       babysit: [
         "Record repository, ref, exact SHA",
         "Use a supported watcher or a completion notification with bounded waits",
@@ -1443,7 +1438,7 @@ describe("agents", () => {
     }
     for (const role of ["worker-implementation", "reviewer-artifact"])
       for (const name of ROLE_SECTIONS[role] ?? [])
-        expect(read(`${CLAUDE}/roles/${role}`, name)).not.toContain("State each rule once")
+        expect(read(`${CLAUDE}/${roleFolder(role)}`, name)).not.toContain("State each rule once")
   })
 
   test("the context-file rule is in the implementation writer, the artifact reviewer and the instruction-writing skill only, convention first", () => {
@@ -1585,8 +1580,7 @@ test("Claude roles name owned skills for the Skill tool and the host lists them 
     )
     expect(prompt).not.toContain("# HolyAgent workflow")
   }
-  expect(root).toContain(CLAUDE_SKILLS.reference("holyagent-workflow"))
-  expect(root).not.toContain("# HolyAgent workflow")
+  expect(root).not.toContain("holyagent-workflow")
   expect(root).not.toContain("/SKILL.md")
   expect(root).not.toContain("Context7 CLI is a required standard dependency")
   // The host lists every skill of the plugin's `skills/` folder: the owned ones, which the model

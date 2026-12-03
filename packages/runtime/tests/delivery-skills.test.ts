@@ -66,9 +66,7 @@ test("the generated catalog has one babysit and identical descriptions for each 
   expect(discovery).toContain("Follow CI and reviews")
   expect(discovery).toContain("expected outputs after an authorized merge")
   expect(CODEX_STARTUP_NOTE).toContain("After every relevant push or merge")
-  expect(codex("holyagent-workflow")).toContain(
-    "Confirm the expected post-merge outputs before closing delivery",
-  )
+  expect(CODEX_STARTUP_NOTE).toContain("verify the expected outputs after any authorized merge")
 })
 
 test("synthetic PR with four releases stays open after merge and green CI until every authorized release is verified", () => {

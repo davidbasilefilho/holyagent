@@ -30,13 +30,10 @@ describe("owned skill routing", () => {
       }
     }
     const root = skillRouter("root", access)
-    expect(root).toContain(access.reference("holyagent-workflow"))
-    expect(root).not.toContain("# HolyAgent workflow")
+    expect(root).not.toContain("holyagent-workflow")
     expect(root).toContain("Delegate library documentation lookup")
     for (const role of ["root", "Worker.operations", "Worker.validation", "Worker.visual"])
       expect(skillRouter(role, access)).toContain(access.reference("hillclimb"))
-    for (const { roleTask } of ROUTES)
-      expect(skillRouter(roleTask, access)).not.toContain(access.reference("holyagent-workflow"))
   })
 
   test("names a Claude skill by its native name and a Pi skill by the path of its family's file", () => {
@@ -58,7 +55,7 @@ describe("owned skill routing", () => {
   })
 })
 
-test("only the native GPT-6.2 projection includes Codex runtime settings and hosted root sections", async () => {
+test("only the native GPT-6.2 projection includes the hosted root visual sections, in dev-server", async () => {
   const native = await Effect.runPromise(
     skillFiles("gpt-6.2", () => "test source", undefined, { host: "codex" }),
   )
@@ -66,13 +63,11 @@ test("only the native GPT-6.2 projection includes Codex runtime settings and hos
   expect(native.map(({ path }) => path)).toEqual(shared.map(({ path }) => path))
   for (const { path, content } of native) {
     const defaultContent = shared.find((file) => file.path === path)?.content ?? ""
-    if (path !== "holyagent-workflow/SKILL.md") {
+    if (path !== "dev-server/SKILL.md") {
       expect(content).toBe(defaultContent)
       continue
     }
     for (const section of [
-      "`timeout_ms: 1200000` when the tool schema allows it",
-      "## Evidence arbitration",
       "## Visual work",
       "## Shared render target",
       "Your final pass decides visual acceptance",
@@ -80,14 +75,7 @@ test("only the native GPT-6.2 projection includes Codex runtime settings and hos
       expect(content).toContain(section)
       expect(defaultContent).not.toContain(section)
     }
-    for (const rendered of [content, defaultContent]) {
-      expect(rendered).toContain(
-        "Treat an activity notification as progress, not a finished result.",
-      )
-      expect(rendered).toContain("Stop work whose authorization was withdrawn.")
-      expect(rendered).not.toMatch(/<!--|-->/)
-    }
+    for (const rendered of [content, defaultContent]) expect(rendered).not.toMatch(/<!--|-->/)
     expect(content).not.toContain("<!-- skill-router -->")
-    expect(content.match(/^## Evidence and steering$/gm)).toHaveLength(1)
   }
 })

@@ -20846,7 +20846,6 @@ var installPiPackages = fn2("installPiPackages")(function* (env, options) {
   return lines;
 });
 
-var CLOUD_SKIP = "skipped in a claude.ai cloud session (CLAUDE_CODE_REMOTE=true), which has no machine of yours to install it on";
 var neutralDirectory = (env) => homeDirectory2(env);
 var installCtx7 = fn2("installCtx7")(function* (env, dryRun, anonymous = false, cwd = process.cwd()) {
   const installed = yield* lookupCtx7(env, cwd);
@@ -21014,10 +21013,6 @@ var setup = fn2("setup")(function* (sourceEnv, options) {
       report(() => [
         skipped(options.verifyAnonymousCtx7 ? "ctx7: skipped by flag; anonymous documentation readiness was not verified" : "ctx7: skipped by flag")
       ])
-    ] : cloud ? [
-      report(() => [
-        skipped(`ctx7: ${CLOUD_SKIP}${options.verifyAnonymousCtx7 ? "; anonymous documentation readiness was not verified" : ""}`)
-      ])
     ] : [
       phase("Context7", asStep("ctx7", installCtx7(env, options.dryRun, options.verifyAnonymousCtx7, options.cwd)))
     ],
@@ -21125,8 +21120,6 @@ var checkBun = gen2(function* () {
   return isSome2(found) ? pass("bun", found.value) : fail9("bun", "not found on PATH; install Bun (https://bun.sh), which runs the HolyAgent CLI");
 });
 var checkCtx7 = (env, fix = FIX) => gen2(function* () {
-  if (inCloudSession(env))
-    return hint("ctx7: skipped in a claude.ai cloud session; anonymous documentation readiness was not verified");
   const found = yield* lookupCtx7(env);
   switch (found.kind) {
     case "path":
@@ -21199,7 +21192,7 @@ var doctor = fn2("doctor")(function* (env, options) {
   const noted = (lines) => notice === undefined ? lines : [hint(`${scope} settings: ${notice}`), ...lines];
   const before = yield* checks(env, file, scope);
   const failing = (name) => before.some((line) => line.startsWith(`FAIL ${name}:`));
-  const fixes = options.fix && !cloud ? [...failing("ctx7") ? yield* asStep("ctx7", installCtx7(env, false, true, cwd)) : []] : [];
+  const fixes = options.fix && failing("ctx7") ? yield* asStep("ctx7", installCtx7(env, false, true, cwd)) : [];
   const settingsFixes = options.fix && failing("settings") ? yield* asStep(`${scope} settings`, mergeUserSettings({ env, file, subagentCacheTtl: "1h", dryRun: false })) : [];
   const ran = [...fixes, ...settingsFixes];
   const lines = noted([
@@ -22446,12 +22439,22 @@ var evidence_and_steering_default = `## Evidence and steering
 - If a false premise makes the requested step infeasible, name the concrete blocker. Do not silently substitute a different action.
 `;
 
+var evidence_arbitration_default = `## Evidence arbitration
+
+Match proof to the finding. Record scope, severity and the inspected revision or base/head range. Read the deciding source, diff, log or capture. Request missing proof before treating a finding as blocking. Unknown and skipped checks are not Passed.
+
+- Require a reproduction for observed behavior, a trace through the relevant paths and symbols for demonstrable duplication, complexity or broken invariants, comparable runs on the stated baseline and workload for performance, and viewport, interaction and visible result for visual findings.
+- Resolve disputed research with authoritative sources and label inference. Have an available specialist re-derive numbers before deciding on them or publishing. Use an independent prose reviewer (Reviewer.artifact where exposed) for human-facing prose. Judge the flagged passages instead of rereading the whole artifact.
+- For consequential contracts, architecture or dependencies, get two or three options with trade-offs from an explorer where available. Decide within your authority or ask the user. Keep routine implementation with the writer. If a required independent check cannot run, leave that check Unknown.
+- Close the diagnosis with a reproduction, a trace to the cause and a fix that makes the reproduction pass. Otherwise keep the cause a hypothesis.
+`;
+
 var recover_work_default = `## Recover existing work
 
 Resolve reversible blockers before asking. Check accessible prior deliveries and the authoritative source when a summary is incomplete. Recover the original rather than remaking it. Verify it at the authorized destination before reporting success. If it is unavailable, preserve independent progress and say what is missing. Keep access, approval and sandbox boundaries.
 `;
 
-var library_documentation_default = '## Library documentation\n\nWhen the task needs a library fact, identify its library and version from the project manifest, lockfile or source. Context7 CLI is a required standard dependency. Where the role has shell access, check `ctx7 --version` separately from the library version. Use `ctx7 library <name> "<question>"`, then `ctx7 docs <library-id> "<question>" --tag <version>` with the matching ID and project version, unless the user chose another documentation provider. Context7 can return a neighboring tag, so check relevant claims against primary documentation or source at the requested version.\n\nUse read-only unauthenticated lookup. It needs no account, API key, login or setup. Keep credentials and private project details out of queries. If the shell, CLI or query is blocked, use primary sources available through permitted tools. Cite their versions and separate what they establish from the unavailable Context7 check and any unresolved gap.\n\nRun the verified executable in a disposable HOME, USERPROFILE and XDG context without inherited Context7 auth or endpoint overrides. If the host cannot isolate the lookup, use primary sources and mark Context7 unverified.\n\nIf `ctx7` is not on PATH, use the trusted absolute launcher reported by `holyagent doctor` or the install receipt before switching to the disposable home. Do not search the checkout for a replacement.\n';
+var library_documentation_default = '## Library documentation\n\nWhen the task needs a library fact, identify its library and version from the project manifest, lockfile or source. Context7 CLI is a required standard dependency. Where the role has shell access, check `ctx7 --version` separately from the library version. Use `ctx7 library <name> "<question>"`, then `ctx7 docs <library-id> "<question>" --tag <version>` with the matching ID and project version, unless the user chose another documentation provider. Context7 can return a neighboring tag, so check relevant claims against primary documentation or source at the requested version.\n\nUse read-only unauthenticated lookup. It needs no account, API key, login or setup. Keep credentials and private project details out of queries. If the shell, CLI or query is blocked, use primary sources available through permitted tools. Cite their versions and separate what they establish from the unavailable Context7 check and any unresolved gap.\n\nRun the verified executable in a disposable HOME, USERPROFILE and XDG context without inherited Context7 auth or endpoint overrides. If the host cannot isolate the lookup, use primary sources and mark Context7 unverified.\n\nIf `ctx7` is missing and the role has shell access, run `holyagent doctor --fix` to install it, then continue. If it is installed but not on PATH, use the trusted absolute launcher reported by `holyagent doctor` or the install receipt before switching to the disposable home. Do not search the checkout for a replacement.\n';
 
 var libraryDocumentationRoles = new Set([
   "Librarian.lookup",
@@ -22719,6 +22722,20 @@ A headless Linux machine or container fully supports web and terminal UI, suppor
 ## Stop
 
 Only the owner stops a target. When the visual work ends (the review accepted, or the work abandoned), dispatch Worker.operations to stop it, naming the record. It stops the recorded process group only when it started it for this work, confirms the port, socket, session or device is released and reports; a target someone else started, which the start report marks as reused, stays running. Record that the target is stopped.
+
+## Visual work
+
+Inspect bounded rendered work directly when authorized. Use independent visual review when the task, risk or project requires it. Pick the platform design skill for each target (\`web-design\`, \`mobile-design\`, \`desktop-design\` or \`tui-design\`). Give Worker.visual and Reviewer.visual its absolute path, or its native identifier if the host does not expose a file, and require its checklist and capture list. For delegated work, complete and accept baseline collection before dispatching any task source-writing Assignment; you may dispatch the baseline collector first. For direct work, capture the original render before changing it.
+
+Your final pass decides visual acceptance. For delegated work, read the final captures at the required sizes and variants against the platform checklist rather than taking new captures yourself. Reviewer observations of viewport or frame, interaction and visible result inform your decision. A report alone cannot establish a visual pass. If captures are missing or unviewable, request them from the visual worker or operator and name the gap. Require the worker and reviewer to report visible contact or missing padding, or explicitly say that none remains. A missing spacing comparison leaves acceptance open. Open other images only to deliver them to the user or settle an evidence question.
+
+Use the checklist's materiality rule, with the project's design system and the user's requirements ahead of taste. Repair material defects within scope and existing authority when no choice needs the user's decision. Have the visual reviewer recheck affected states and regressions when review is required, then judge the changed final captures. Use the supported question control with a recommended option for a choice that belongs to the user. Keep the best supported result and stop when the criterion is met, no reproducible gain remains, or a trade-off or permission needs a decision. Report remaining material findings, any decision that overruled the reviewer, and preferences left unchanged.
+
+When an explanatory visual earns its place, use one self-contained HTML page. Preview it and show it inline when the host offers those tools; otherwise save the file, check what you can and give the user its path. An illustration is not a product check.
+
+## Shared render target
+
+Using \`dev-server\`, have Worker.operations detect the platform and start one render target for visual work. Keep its target record (platform, detected stack, start, probe, address, capture command, variants, owner and stop) in the task list and hand it to Worker.visual and Reviewer.visual so they share it. Restart the target when it is down. Accept a blocked report and judge from the closest honest substitute while saying so. Have the owner stop the target when the visual work ends.
 `
   },
   {
@@ -22755,65 +22772,6 @@ For a material change, keep a short record of the exact revisions, commands, sam
 - **Visual:** Match the keyboard-focused state of an original settings screen before and after changing one text color. Keep the trial if the contrast improves, the label is easier to read, and its alignment and focus remain intact.
 - **Nonvisual:** Time a fixed compiler workload over repeatable runs. Keep a faster trial only if diagnostics and output still match the baseline.
 - **Operational:** Run setup in an isolated profile with a required feature disabled. Verify that the error explains the blocker without partial writes. Restore the prerequisite in the fixture and use the capability, then repeat setup to check it does not duplicate or erase state.
-`
-  },
-  {
-    path: "skills/holyagent-workflow/SKILL.md",
-    content: `---
-# Generated by packages/runtime/scripts/codex-repository-skills.ts from packages/runtime/src/instructions/gpt-6.2/skills/holyagent-workflow/SKILL.md; edit the source and rebuild.
-name: holyagent-workflow
-description: "Preserve the user's conditions, plan ownership, delegate independent work when available, and verify results. Use when a request involves comparison, steering, multiple owners, or material risk."
----
-
-# HolyAgent workflow
-
-Handle a straightforward change or answer directly. Define the expected result and run the checks that exercise it. Specialists stay in their assigned scope, verify their result and report it to the root.
-
-For substantial work, give each specialist a complete Assignment with the outcome, acceptance evidence, relevant inputs, constraints and writable paths or resources. Start work together only when it is independent and the native host permits delegation. The root sequences dependencies, resolves ownership conflicts and integrates the results. Keep reviews independent of the work under review. Without a required host control, report the limitation, continue authorized direct work and keep the required independent check open.
-
-When a decision belongs to the user, use the host's native question tool if it is available. Use a synchronous question when the answer blocks the next action, or an asynchronous question when the host offers it and independent work can continue. If the required question tool is missing, report the limitation. Keep questions separate from approvals. Use the native wait tool when only specialist work remains, or rely on completion notices where unavailable. For Codex V1 on the supported 0.172.0 runtime, pass \`timeout_ms: 1200000\` when the tool schema allows it. Treat an activity notification as progress, not a finished result.
-
-When new input changes a task, update only the affected scope. Steer through the host's supported control when it changes what the worker does. Stop work whose authorization was withdrawn. Preserve valid results and continue independent work while a decision is pending.
-
-When direction, scope, status or evidence changes, update the affected persisted Intent and Assignments through the available state controls, if records are in use. Record the transition and evidence without rewriting history or closing work whose gate is still open. If those controls are unavailable, say what remains unrecorded.
-
-Use the repository's gates. Verify each material claim at its real entry point when it matters. For a performance claim compare the accepted baseline and candidate under comparable conditions. Review trust-boundary changes independently and leave enforcement with the native host. A change with a regression, a missing required check or an unresolved review is not merge-ready. Recheck the exact head, approvals, checks and applicable protections before any authorized merge. Report verified results and what remains blocked.
-
-Use \`babysit\` after a relevant push, when opening or updating a pull request, and after a merge. Confirm the expected post-merge outputs before closing delivery.
-
-## Evidence and steering
-
-- Before asking for CI or PR facts, use \`babysit\` to consult available checks, job logs, PR conversation and reviews. Distinguish denied access from a source not yet checked. Continue authorized independent work. Ask only for a needed decision, authorization or fact you cannot obtain through authorized sources.
-
-- Read the request in context. A polite request phrased as a question can ask you to act. A mention, suggestion or capability question is not approval. Verify a single fact or a comparison without changing state unless a change is independently authorized.
-- Answer a direct status or explanation question in that turn. Continue authorized work the question does not change. Lead with the outcome and separate what was verified from what was not verified and why. A nearby passing check is not evidence for an unverified result.
-- Distinguish questions from assertions and participants from organizers. A request to verify a comparison does not authorize a change. Investigate this turn and report evidence per option, including what you cannot verify and why. A status report or a promise to investigate is not the comparison. Keep the state unchanged for the verification request.
-- Keep the conditions and exceptions on an authorized change. Verify the criterion for each applicable item before changing it. If evidence is missing, keep that item's current state and explain the gap. Act only on the items whose evidence satisfies the condition.
-- Treat corrections as steering for the affected task and preserve its other requirements. When the user repeats a condition, review the original wording before proceeding. Treat \u201Cno\u201D as a stop in the affected scope. Continue authorized independent work. A reference to finished or unrelated work does not reopen it. Resolve the correction\u2019s target from context. If a consequential ambiguity remains, leave the disputed scope unchanged and ask one focused question.
-- If a false premise makes the requested step infeasible, name the concrete blocker. Do not silently substitute a different action.
-
-## Evidence arbitration
-
-Match proof to the finding. Record scope, severity and the inspected revision or base/head range. Read the deciding source, diff, log or capture. Request missing proof before treating a finding as blocking. Unknown and skipped checks are not Passed.
-
-- Require a reproduction for observed behavior, a trace through the relevant paths and symbols for demonstrable duplication, complexity or broken invariants, comparable runs on the stated baseline and workload for performance, and viewport, interaction and visible result for visual findings.
-- Resolve disputed research with authoritative sources and label inference. Have an available specialist re-derive numbers before deciding on them or publishing. Use an independent prose reviewer (Reviewer.artifact where exposed) for human-facing prose. Judge the flagged passages instead of rereading the whole artifact.
-- For consequential contracts, architecture or dependencies, get two or three options with trade-offs from an explorer where available. Decide within your authority or ask the user. Keep routine implementation with the writer. If a required independent check cannot run, leave that check Unknown.
-- Close the diagnosis with a reproduction, a trace to the cause and a fix that makes the reproduction pass. Otherwise keep the cause a hypothesis.
-
-## Visual work
-
-Inspect bounded rendered work directly when authorized. Use independent visual review when the task, risk or project requires it. Pick the platform design skill for each target (\`web-design\`, \`mobile-design\`, \`desktop-design\` or \`tui-design\`). Give Worker.visual and Reviewer.visual its absolute path, or its native identifier if the host does not expose a file, and require its checklist and capture list. For delegated work, complete and accept baseline collection before dispatching any task source-writing Assignment; you may dispatch the baseline collector first. For direct work, capture the original render before changing it.
-
-Your final pass decides visual acceptance. For delegated work, read the final captures at the required sizes and variants against the platform checklist rather than taking new captures yourself. Reviewer observations of viewport or frame, interaction and visible result inform your decision. A report alone cannot establish a visual pass. If captures are missing or unviewable, request them from the visual worker or operator and name the gap. Require the worker and reviewer to report visible contact or missing padding, or explicitly say that none remains. A missing spacing comparison leaves acceptance open. Open other images only to deliver them to the user or settle an evidence question.
-
-Use the checklist's materiality rule, with the project's design system and the user's requirements ahead of taste. Repair material defects within scope and existing authority when no choice needs the user's decision. Have the visual reviewer recheck affected states and regressions when review is required, then judge the changed final captures. Use the supported question control with a recommended option for a choice that belongs to the user. Keep the best supported result and stop when the criterion is met, no reproducible gain remains, or a trade-off or permission needs a decision. Report remaining material findings, any decision that overruled the reviewer, and preferences left unchanged.
-
-When an explanatory visual earns its place, use one self-contained HTML page. Preview it and show it inline when the host offers those tools; otherwise save the file, check what you can and give the user its path. An illustration is not a product check.
-
-## Shared render target
-
-Using \`dev-server\`, have Worker.operations detect the platform and start one render target for visual work. Keep its target record (platform, detected stack, start, probe, address, capture command, variants, owner and stop) in the task list and hand it to Worker.visual and Reviewer.visual so they share it. Restart the target when it is down. Accept a blocked report and judge from the closest honest substitute while saying so. Have the owner stop the target when the visual work ends.
 `
   },
   {
@@ -23399,13 +23357,15 @@ var CODEX_STARTUP_NOTE = `# HolyAgent
 
 If you are a specialist, stay in your assigned scope, verify your result, and report it to the root. Do not delegate.
 
-If you are the root, handle straightforward work directly. For independent work, visual work or material risk, load the HolyAgent workflow skill before editing, delegating or asking for independent review. When delegating library research, use a documentation-capable role. Use only the native tools the host actually exposes. If delegation is unavailable, continue authorized direct work and leave required independent checks open.
+If you are the root, handle straightforward work directly and verify the result at its real entry point. For independent work, give each specialist an Assignment with the outcome, acceptance evidence, inputs, constraints and owned paths. Start only independent work together, sequence the rest and keep each review independent of the work it reviews. When delegating library research, use a documentation-capable role. For visual work, load the HolyAgent dev-server skill first. Use only the native tools the host actually exposes. Ask a decision the user owns through the native question tool, synchronously when it blocks the next action and asynchronously only when the host offers it and independent work can continue; an answer is not an approval. When only specialist work remains, use the native wait tool (on Codex V1 0.172.0, pass \`timeout_ms: 1200000\` when its schema allows it) or completion notices; an activity notice is progress, not completion. If delegation or another required control is unavailable, say so, continue authorized direct work and leave required independent checks open.
 
-After every relevant push or merge and when opening or updating a pull request, use the HolyAgent babysit skill without waiting for another request. Verify exact-revision checks and reviews, and verify the expected outputs after any authorized merge. Update the durable Intent and affected Assignments when the available state controls support it.
+After every relevant push or merge and when opening or updating a pull request, use the HolyAgent babysit skill without waiting for another request. Verify exact-revision checks and reviews, and verify the expected outputs after any authorized merge. Recheck head, approvals, checks and protections before an authorized merge, and leave a regression, a missing required check or an unresolved review unmerged. Review trust-boundary changes independently. Update the durable Intent and affected Assignments when the available state controls support it, keep unresolved gates open and say what stays unrecorded.
 
 ${recover_work_default.trim()}
 
 ${evidence_and_steering_default.trim()}
+
+${evidence_arbitration_default.trim()}
 `;
 var json = (value) => `${JSON.stringify(value, null, 2)}
 `;
@@ -26325,8 +26285,12 @@ var legacySkillDigests = new Map(Object.entries({
   "skills/instruction-writing/SKILL.md": "b57da710c2750a24b3ee3d458722b2aea4b6e3878b46d31d48355050d9688304"
 }).map(([path, hash]) => [join37(CODEX_STARTUP_MARKETPLACE, "plugins", "holyagent", path), hash]));
 var retiredSkillDigests = {
-  "ci-watch": "3962c6e010a50dbe8f9744512a0de13178f8f685ff5ab4d1163e240723870473",
-  "hillclimb-iteration": "a73179371cd89d1e91f5c71606dea457d1cc2da9d9979551fbfc98e929b6c36d"
+  "ci-watch": ["3962c6e010a50dbe8f9744512a0de13178f8f685ff5ab4d1163e240723870473"],
+  "hillclimb-iteration": ["a73179371cd89d1e91f5c71606dea457d1cc2da9d9979551fbfc98e929b6c36d"],
+  "holyagent-workflow": [
+    "4b28cbd8e983e775912863308c7bad5312b1e8a7020515256ace6e3f21dd84a7",
+    "1c6ba40af66ed10b527fd236c236f6b723ae1f60ab71897a49763a4e44120f56"
+  ]
 };
 var fail11 = (detail) => new StartupStageError({ detail });
 var installCodex = "If Codex is already installed, put it on PATH. For a new installation, use the official stable release with `npm install -g @openai/codex@latest`, then rerun setup.";
@@ -26480,18 +26444,25 @@ var priorMarketplaceProof = fn2("priorCodexMarketplaceProof")(function* (market)
   const priorHillclimb = join37(pluginRoot, "skills", "hillclimb-iteration", "SKILL.md");
   const core = current.slice(0, 2);
   const legacySkill = { path: priorHillclimb, content: "" };
+  const retiredWorkflow = {
+    path: join37(pluginRoot, "skills", "holyagent-workflow", "SKILL.md"),
+    content: ""
+  };
   const legacy = [
     ...core,
     ...current.slice(2).filter(({ path }) => legacySkillDigests.has(path)),
+    retiredWorkflow,
     legacySkill
   ];
-  const previousWayPaths = new Set(["babysit", "hillclimb", "holyagent-workflow", "instruction-writing"].map((name) => join37(pluginRoot, "skills", name, "SKILL.md")));
+  const previousWayPaths = new Set(["babysit", "hillclimb", "instruction-writing"].map((name) => join37(pluginRoot, "skills", name, "SKILL.md")));
   const previousWay = [
     ...core,
-    ...current.slice(2).filter(({ path }) => previousWayPaths.has(path))
+    ...current.slice(2).filter(({ path }) => previousWayPaths.has(path)),
+    retiredWorkflow
   ];
+  const withWorkflow = [...current, retiredWorkflow];
   const recordedPaths = Object.keys(receipt.files).filter((path) => path.replaceAll("\\", "/").startsWith(`${CODEX_STARTUP_MARKETPLACE}/`));
-  const installed = [current, legacy, previousWay].find((layout) => recordedPaths.length === layout.length && layout.every(({ path }) => Object.hasOwn(receipt.files, path)));
+  const installed = [current, withWorkflow, legacy, previousWay].find((layout) => recordedPaths.length === layout.length && layout.every(({ path }) => Object.hasOwn(receipt.files, path)));
   if (installed === undefined)
     return;
   const catalog = installed[0];
@@ -26500,7 +26471,7 @@ var priorMarketplaceProof = fn2("priorCodexMarketplaceProof")(function* (market)
   yield* checkPluginTree(oldHome, pluginRoot, installed.slice(1), false);
   for (const { path } of installed) {
     const file = yield* read2(oldHome, path);
-    if (file === undefined || !Object.hasOwn(receipt.files, path) || digest(file) !== receipt.files[path] || path === priorHillclimb && receipt.files[path] !== retiredSkillDigests["hillclimb-iteration"])
+    if (file === undefined || !Object.hasOwn(receipt.files, path) || digest(file) !== receipt.files[path] || path === priorHillclimb && !retiredSkillDigests["hillclimb-iteration"].some((shipped) => receipt.files[path] === shipped))
       return;
   }
   return digest(snapshot);
@@ -26589,8 +26560,6 @@ var keepRootInstructions = (before, content, oldDigest) => {
 var developerLine = /^developer_instructions = "(?:[^"\\\r\n]|\\.)*"$/m;
 var ownedInstruction = (asset, before) => {
   if (asset.path === "AGENTS.md")
-    return true;
-  if (asset.path === join37(CODEX_STARTUP_MARKETPLACE, "plugins", "holyagent", "skills", "holyagent-workflow", "SKILL.md"))
     return true;
   const line = asset.content.match(developerLine)?.[0];
   return asset.path.startsWith("agents/holyagent-") && asset.path.endsWith(".toml") && line !== undefined && before.replace(developerLine, () => line) === asset.content;
@@ -27042,12 +27011,13 @@ var setupCodex = fn2("setupCodex")(function* (env, options) {
   const sourceRoot = join37(CODEX_STARTUP_MARKETPLACE, "plugins", "holyagent");
   const pluginAssets = assets.filter(({ path }) => path.startsWith(sourceRoot));
   const retired = [];
-  for (const [name, shippedDigest] of Object.entries(retiredSkillDigests)) {
+  for (const [name, shippedDigests] of Object.entries(retiredSkillDigests)) {
     const path = join37(sourceRoot, "skills", name, "SKILL.md");
     const content = yield* read2(home, path);
     if (content === undefined)
       continue;
-    if (digest(content) !== shippedDigest || receipt.files[path] !== shippedDigest)
+    const shipped = shippedDigests;
+    if (!shipped.includes(digest(content)) || receipt.files[path] !== digest(content))
       return yield* fail11(`Kept edited or unowned legacy skill ${name}. Review it before migrating.`);
     retired.push({ path, content });
   }
@@ -27117,7 +27087,7 @@ var setupCodex = fn2("setupCodex")(function* (env, options) {
     ...link.kind === "relink" ? ["+ Codex plugin: relink the verified HolyAgent marketplace"] : [],
     ...install ? [`+ Codex plugin: install ${CODEX_PLUGIN} ${version}`] : options.dryRun ? [`= Codex plugin: ${version} already present in the local cache`] : [],
     ...record4(settings.skills).include_instructions === false ? [
-      "~ Codex skills: this profile disables automatic skill listings. HolyAgent workflow will not be listed in the prompt under this setting."
+      "~ Codex skills: this profile disables automatic skill listings. HolyAgent skills will not be listed in the prompt under this setting."
     ] : [],
     options.managedCloud ? "~ Profile setup does not change a running managed session. Verify the configured profile and skills in a fresh managed task." : `~ ${startCodex(home, options.alternateProfile ?? home !== defaultCodexHome(env, homeDirectory2(env)))}`
   ];
@@ -28454,7 +28424,7 @@ var setupCommand = (target, usage = SETUP_USAGE) => {
       "internal Claude entry only: without --scope the scope is user, for the Claude Code settings and the Pi packages alike, unless your own uncommitted .claude/settings.local.json sets holyagent@holyagent to true under enabledPlugins, in a git work tree where git does not track that file, which makes both local (a tracked file, or a folder that is not a trusted git work tree, keeps user and a `~ scope:` line names the file and says --scope local targets it); an explicit false there stops the search and keeps user; a committed .claude/settings.json that enables the plugin never changes the scope, and a `~ scope:` line names the file and says --scope project targets it; the output starts with a `~ scope:` line naming the scope and, when inferred, the file; a symlinked local or project file is not read (a `~ scope:` line says so for local); a local file that is not a JSON object fails with a `!` line naming it and nothing runs",
       "internal Claude settings: setup records their keys, per settings file, in holyagent/setup-records.json under CLAUDE_CONFIG_DIR (else ~/.claude), outside the project",
       "--undo removes from the --scope file only what that record says setup added, and only while the value still equals what setup wrote: a changed value, and a key with no record (set before setup or by an earlier version), is kept and reported with `~`, so remove it by hand; permissions.deny loses only the entries setup added, and parent objects left empty are dropped; removed keys print `-` lines (`= nothing to remove` when absent); the file's record is cleared; ctx7 and the Pi packages stay installed; honors --dry-run",
-      "a failed step is reported and the rest still run; in the internal Claude entry in a claude.ai cloud session (CLAUDE_CODE_REMOTE=true) ctx7 is skipped and readiness remains unverified while settings are merged",
+      "a failed step is reported and the rest still run; in a claude.ai cloud session (CLAUDE_CODE_REMOTE=true) ctx7 is installed like anywhere else, while the Pi steps are skipped and settings are merged",
       `capabilities: ${CAPABILITY_NAMES}; each is one switch of pi.features with the packages, tool settings and doctor check that follow from it (docs/pi/configuration.md); \`--<capability> on|off\` turns one on or off by writing pi.features.<key> to the HolyAgent config of the scope (the user's config.json for user, the project's .holyagent/config.json for project and local), only for a value that differs from what the config decides, and the Pi step then installs or removes its packages in the same run; a capability flag applies directly, without the screen, and is refused with --undo`,
       "--form headless|normal picks the form every capability is applied in; without it setup detects the machine (CI set, a claude.ai cloud session, or no DISPLAY or WAYLAND_DISPLAY on Linux means headless, else normal) and prints a `~ form:` line; the headless form does not offer the desktop capability; the normal form uses the official Cua Driver on PATH and does not install a Pi desktop package",
       "the T3 Code part of setup (the Pi provider, device access, new threads in worktrees and the keys it always applies) has two choices, new threads in worktrees and agent device access; the Pi provider is always on while pi.enable is true; public local setup offers simulator preparation even when prerequisites are missing, without selecting it for you",

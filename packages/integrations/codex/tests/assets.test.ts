@@ -40,13 +40,11 @@ test("the local marketplace ships the family skills as native skills, not startu
     version,
     skills: "./skills/",
   })
-  const skill = files.get(`${plugin}/skills/holyagent-workflow/SKILL.md`)
-  expect(skill).toContain("Handle a straightforward change or answer directly.")
-  expect(skill).toContain("resolves ownership conflicts and integrates the results")
-  expect(skill).toContain("## Evidence arbitration")
-  expect(skill).toContain("## Visual work")
-  expect(skill).toContain("timeout_ms: 1200000")
-  expect(skill).not.toMatch(/holyagent-cli|openai-codex\/|AskUserQuestion|wait_agent/)
+  expect(files.has(`${plugin}/skills/holyagent-workflow/SKILL.md`)).toBe(false)
+  const devServer = files.get(`${plugin}/skills/dev-server/SKILL.md`)
+  expect(devServer).toContain("## Visual work")
+  expect(devServer).toContain("## Shared render target")
+  expect(devServer).not.toMatch(/openai-codex\/|AskUserQuestion|wait_agent/)
   const scratch = await mkdtemp(join(tmpdir(), "holyagent-codex-catalog-"))
   try {
     const profile = await Effect.runPromise(stageCodexStartup(scratch))
@@ -63,7 +61,10 @@ test("the local marketplace ships the family skills as native skills, not startu
     await rm(scratch, { recursive: true, force: true })
   }
   expect(CODEX_STARTUP_NOTE).not.toContain("Use `AGENTS.md` as the canonical file")
-  expect(CODEX_STARTUP_NOTE).not.toContain("## Evidence arbitration")
+  expect(CODEX_STARTUP_NOTE).toContain("## Evidence arbitration")
+  expect(CODEX_STARTUP_NOTE).toContain("timeout_ms: 1200000")
+  expect(CODEX_STARTUP_NOTE).toContain("keep each review independent of the work it reviews")
+  expect(CODEX_STARTUP_NOTE).not.toContain("holyagent-workflow")
   expect(CODEX_STARTUP_NOTE).not.toContain("## Visual work")
 })
 
@@ -198,7 +199,8 @@ test.skipIf(codex === undefined)(
       const prompt = JSON.stringify(
         JSON.parse(await run("debug", "prompt-input", "Check the scope")),
       )
-      expect(prompt).toContain("holyagent:holyagent-workflow")
+      expect(prompt).toContain("holyagent:babysit")
+      expect(prompt).not.toContain("holyagent:holyagent-workflow")
       expect(prompt).toContain("holyagent:hillclimb")
       expect(prompt).toContain("holyagent:instruction-writing")
       expect(prompt).not.toContain("Use `AGENTS.md` as the canonical file")

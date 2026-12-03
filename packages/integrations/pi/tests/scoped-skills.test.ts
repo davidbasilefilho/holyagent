@@ -98,7 +98,7 @@ test("Pi role prompts route only mapped family skills and keep bodies out", asyn
       expect(prompt).not.toContain("## Evidence arbitration")
     }
     const root = PI_ROOT_PROMPTS[family]
-    expect(root).toContain(`/skills/${family}/holyagent-workflow/SKILL.md`)
+    expect(root).not.toContain("holyagent-workflow")
     expect(root).toContain(`/skills/${family}/hillclimb/SKILL.md`)
     expect(root).toContain("Your final pass decides visual acceptance")
     expect(root).toContain("## Evidence arbitration")
@@ -153,11 +153,11 @@ test("npm's package whitelist ships every family's skills and the manifest leave
     expect(paths.filter((path) => path.startsWith("skills/"))).toEqual(expected)
     expect(paths.some((path) => path.startsWith("guidance/"))).toBe(false)
     for (const family of ["gpt-6", "gpt-6.2", "kimi-k3.1"]) {
-      expect(paths).toContain(`skills/${family}/holyagent-workflow/SKILL.md`)
       expect(paths).toContain(`skills/${family}/hillclimb/SKILL.md`)
       for (const removed of [
         "documentation-lookup",
         "evidence-judging",
+        "holyagent-workflow",
         "performance-iteration",
         "visual-judging",
       ])

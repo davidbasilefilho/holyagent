@@ -81,10 +81,16 @@ const legacySkillDigests = new Map(
       "b57da710c2750a24b3ee3d458722b2aea4b6e3878b46d31d48355050d9688304",
   }).map(([path, hash]) => [join(CODEX_STARTUP_MARKETPLACE, "plugins", "holyagent", path), hash]),
 )
+// Each retired skill with the digests it shipped under: an installed copy is removed only while it
+// still matches one of them and its receipt entry.
 const retiredSkillDigests = {
-  "ci-watch": "3962c6e010a50dbe8f9744512a0de13178f8f685ff5ab4d1163e240723870473",
-  "hillclimb-iteration": "a73179371cd89d1e91f5c71606dea457d1cc2da9d9979551fbfc98e929b6c36d",
-} as const
+  "ci-watch": ["3962c6e010a50dbe8f9744512a0de13178f8f685ff5ab4d1163e240723870473"],
+  "hillclimb-iteration": ["a73179371cd89d1e91f5c71606dea457d1cc2da9d9979551fbfc98e929b6c36d"],
+  "holyagent-workflow": [
+    "4b28cbd8e983e775912863308c7bad5312b1e8a7020515256ace6e3f21dd84a7",
+    "1c6ba40af66ed10b527fd236c236f6b723ae1f60ab71897a49763a4e44120f56",
+  ],
+} as const satisfies Record<string, ReadonlyArray<string>>
 const fail = (detail: string) => new StartupStageError({ detail })
 const installCodex =
   "If Codex is already installed, put it on PATH. For a new installation, use the official stable release with `npm install -g @openai/codex@latest`, then rerun setup."
@@ -327,25 +333,33 @@ const priorMarketplaceProof = Effect.fn("priorCodexMarketplaceProof")(function* 
   // as owned. Each matching receipt below still has to name and hash every file in the layout.
   const core = current.slice(0, 2)
   const legacySkill = { path: priorHillclimb, content: "" }
+  // The workflow skill is retired: the layouts that shipped it name it without its content.
+  const retiredWorkflow = {
+    path: join(pluginRoot, "skills", "holyagent-workflow", "SKILL.md"),
+    content: "",
+  }
   const legacy = [
     ...core,
     ...current.slice(2).filter(({ path }) => legacySkillDigests.has(path)),
+    retiredWorkflow,
     legacySkill,
   ]
   const previousWayPaths = new Set(
-    ["babysit", "hillclimb", "holyagent-workflow", "instruction-writing"].map((name) =>
+    ["babysit", "hillclimb", "instruction-writing"].map((name) =>
       join(pluginRoot, "skills", name, "SKILL.md"),
     ),
   )
   const previousWay = [
     ...core,
     ...current.slice(2).filter(({ path }) => previousWayPaths.has(path)),
+    retiredWorkflow,
   ]
+  const withWorkflow = [...current, retiredWorkflow]
   // Normalize only for counting records; the ownership check uses each exact native key.
   const recordedPaths = Object.keys(receipt.files).filter((path) =>
     path.replaceAll("\\", "/").startsWith(`${CODEX_STARTUP_MARKETPLACE}/`),
   )
-  const installed = [current, legacy, previousWay].find(
+  const installed = [current, withWorkflow, legacy, previousWay].find(
     (layout) =>
       recordedPaths.length === layout.length &&
       layout.every(({ path }) => Object.hasOwn(receipt.files, path)),
@@ -361,7 +375,9 @@ const priorMarketplaceProof = Effect.fn("priorCodexMarketplaceProof")(function* 
       !Object.hasOwn(receipt.files, path) ||
       digest(file) !== receipt.files[path] ||
       (path === priorHillclimb &&
-        receipt.files[path] !== retiredSkillDigests["hillclimb-iteration"])
+        !retiredSkillDigests["hillclimb-iteration"].some(
+          (shipped) => receipt.files[path] === shipped,
+        ))
     )
       return
   }
@@ -476,18 +492,6 @@ const developerLine = /^developer_instructions = "(?:[^"\\\r\n]|\\.)*"$/m
 
 const ownedInstruction = (asset: CodexAsset, before: string): boolean => {
   if (asset.path === "AGENTS.md") return true
-  if (
-    asset.path ===
-    join(
-      CODEX_STARTUP_MARKETPLACE,
-      "plugins",
-      "holyagent",
-      "skills",
-      "holyagent-workflow",
-      "SKILL.md",
-    )
-  )
-    return true
   const line = asset.content.match(developerLine)?.[0]
   return (
     asset.path.startsWith("agents/holyagent-") &&
@@ -1221,11 +1225,12 @@ export const setupCodex = Effect.fn("setupCodex")(function* (env: Env, options: 
   const sourceRoot = join(CODEX_STARTUP_MARKETPLACE, "plugins", "holyagent")
   const pluginAssets = assets.filter(({ path }) => path.startsWith(sourceRoot))
   const retired: CodexAsset[] = []
-  for (const [name, shippedDigest] of Object.entries(retiredSkillDigests)) {
+  for (const [name, shippedDigests] of Object.entries(retiredSkillDigests)) {
     const path = join(sourceRoot, "skills", name, "SKILL.md")
     const content = yield* read(home, path)
     if (content === undefined) continue
-    if (digest(content) !== shippedDigest || receipt.files[path] !== shippedDigest)
+    const shipped: ReadonlyArray<string> = shippedDigests
+    if (!shipped.includes(digest(content)) || receipt.files[path] !== digest(content))
       return yield* fail(`Kept edited or unowned legacy skill ${name}. Review it before migrating.`)
     retired.push({ path, content })
   }
@@ -1338,7 +1343,7 @@ export const setupCodex = Effect.fn("setupCodex")(function* (env: Env, options: 
         : []),
     ...(record(settings.skills).include_instructions === false
       ? [
-          "~ Codex skills: this profile disables automatic skill listings. HolyAgent workflow will not be listed in the prompt under this setting.",
+          "~ Codex skills: this profile disables automatic skill listings. HolyAgent skills will not be listed in the prompt under this setting.",
         ]
       : []),
     options.managedCloud

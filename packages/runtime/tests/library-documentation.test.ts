@@ -45,6 +45,9 @@ test("only documentation roles receive the required read-only lookup instruction
       expect(lookup, subject).toMatch(/(?:read-only.*unauthenticated|unauthenticated read-only)/)
       expect(lookup, subject).toContain("private project details out of")
       expect(lookup, subject).not.toMatch(/`ctx7 (?:login|setup)`/)
+      expect(lookup, subject).toMatch(
+        /`ctx7` is missing[\s\S]+?`holyagent doctor --fix`[\s\S]+?then continue/,
+      )
     }
   }
 })

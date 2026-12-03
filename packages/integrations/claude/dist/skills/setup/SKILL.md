@@ -20,5 +20,5 @@ Notes:
 - Three settings are written only when asked, each with its own flag and never over a value already set: `--deny-native-web on` (`WebSearch` and `WebFetch` in `permissions.deny`, which also stops the librarians), `--omit-git-instructions on` (`includeGitInstructions` false) and `--opus-high-effort on` (high effort for the Opus 5.5 root, at a higher cost and latency). Pass a flag only when the user asks for that setting.
 - Run it again after fixing whatever a `!` line names; finished steps print `=` and change nothing.
 - Setup no longer installs external Context7 skills or rules. Existing files are left in place. Context7 authentication is managed separately; the CLI check does not verify authentication.
-- In a claude.ai cloud session ctx7 is skipped with a `-` line, and the settings are still merged.
+- In a claude.ai cloud session ctx7 is installed like anywhere else, and the settings are merged.
 - `holyagent doctor` checks the same things without changing them, and `holyagent doctor --fix` runs the missing steps.

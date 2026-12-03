@@ -41,7 +41,7 @@ claude plugin marketplace add davidbasilefilho/holyagent
 claude plugin install hillclimb@holyagent --scope user
 ```
 
-Claude loads the skill by its description, and `/hillclimb:hillclimb` invokes it by hand. Install only the ones you want: each installed skill adds its description to every session. The `holyagent` plugin does not need to be installed, and installing it does not install these plugins; the root plugin ships its own copies of the same skills. The other skills (`babysit`, `dev-server`, `holyagent-workflow`, `instruction-writing`, `state-mode`, `user-busy`) depend on the root and are not published on their own. [Which skill is which](../owned-skills.md#standalone-skills)
+Claude loads the skill by its description, and `/hillclimb:hillclimb` invokes it by hand. Install only the ones you want: each installed skill adds its description to every session. The `holyagent` plugin does not need to be installed, and installing it does not install these plugins; the root plugin ships its own copies of the same skills. The other skills (`babysit`, `dev-server`, `instruction-writing`, `state-mode`, `user-busy`) depend on the root and are not published on their own. [Which skill is which](../owned-skills.md#standalone-skills)
 
 ## Verify the integration
 

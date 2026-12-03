@@ -26,14 +26,7 @@ const pluginFiles = (name: string) =>
     .toSorted()
 
 /** The skills that need the root, its CLI or its state. */
-const ROOT_INTERNAL = [
-  "babysit",
-  "dev-server",
-  "holyagent-workflow",
-  "instruction-writing",
-  "state-mode",
-  "user-busy",
-]
+const ROOT_INTERNAL = ["babysit", "dev-server", "instruction-writing", "state-mode", "user-busy"]
 
 describe("standalone skills", () => {
   test("are the ones that work without the root, and every other skill stays root-internal", () => {

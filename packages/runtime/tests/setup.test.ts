@@ -373,16 +373,16 @@ describe("holyagent setup", () => {
     expect(await read(join(home, ".claude/rules/context7.md"))).toBe("x")
   })
 
-  test("in a claude.ai cloud session skips ctx7 with a - line and still merges the settings", async () => {
-    const shell = fakeShell({ commands: [] })
+  test("in a claude.ai cloud session installs ctx7 like anywhere else and merges the settings", async () => {
+    const shell = fakeShell({ commands: ["bun"] })
     const report = await Effect.runPromise(
-      setup(env({ CLAUDE_CODE_REMOTE: "true" }), BOTH).pipe(Effect.provide(shell.layer)),
+      setup(env({ CLAUDE_CODE_REMOTE: "true", CONTEXT7_API_KEY: "ctx7sk-test" }), BOTH).pipe(
+        Effect.provide(shell.layer),
+      ),
     )
-    expect(shell.calls).toEqual([])
+    expect(shell.lines()).toEqual([bunAdd("ctx7")])
     expect(report.ok).toBe(true)
-    const skipped = report.lines.filter((line) => line.startsWith("- "))
-    expect(skipped).toHaveLength(1)
-    expect(skipped[0]).toStartWith("- ctx7: skipped in a claude.ai cloud session")
+    expect(report.lines.filter((line) => line.startsWith("- "))).toEqual([])
     expect(Object.keys(await readJson(settingsFile())).toSorted()).toEqual([
       "attribution",
       "enabledPlugins",
@@ -581,16 +581,16 @@ describe("holyagent doctor", () => {
     expect(report.lines.join("\n")).not.toContain("private upstream value")
   })
 
-  test("in a cloud session readiness is unverified and --fix only merges the settings", async () => {
+  test("in a cloud session --fix installs a missing ctx7 and merges the settings", async () => {
     const shell = fakeShell({ commands: ["bun"] })
-    const report = await Effect.runPromise(
-      doctor(env({ CLAUDE_CODE_REMOTE: "true" }), { fix: true }).pipe(Effect.provide(shell.layer)),
+    const report = await checkDoctorRepair(
+      env({ CLAUDE_CODE_REMOTE: "true", CONTEXT7_API_KEY: "ctx7sk-test" }),
+      shell,
     )
-    expect(shell.calls).toEqual([])
+    expect(shell.lines()).toEqual([bunAdd("ctx7")])
     expect(report.ok).toBe(true)
-    expect(report.lines).toContain(
-      "~ ctx7: skipped in a claude.ai cloud session; anonymous documentation readiness was not verified",
-    )
+    expect(report.lines).toContain("= ctx7 0.13.1: anonymous public documentation verified")
+    expect(report.lines).toContain("ok   ctx7: /fake/bin/ctx7")
     expect(await Bun.file(settingsFile()).exists()).toBe(true)
   })
 })

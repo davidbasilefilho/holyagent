@@ -5,8 +5,8 @@ import { join } from "node:path"
 import { Effect } from "effect"
 
 import { ROUTES } from "../src/domain/route.ts"
-import { FAMILIES, type Family } from "../src/instructions/families.ts"
-import { OWNED_SKILLS, skillFiles, stripCitations } from "../src/instructions/skills.ts"
+import { FAMILIES, type Family, roleFolder } from "../src/instructions/families.ts"
+import { OWNED_SKILLS, skillFiles } from "../src/instructions/skills.ts"
 
 const INSTRUCTIONS = join(import.meta.dir, "../src/instructions")
 
@@ -129,12 +129,16 @@ describe.each(FAMILIES)("instruction sources of family %s", (family) => {
       expect(readdirSync(join(INSTRUCTIONS, "requirements", folder)).length).toBeGreaterThan(0)
   })
 
-  test("have one role file for each route and no other", () => {
-    const roles = readdirSync(join(FAMILY, "roles")).toSorted()
-    expect(roles).toEqual(ROUTES.map((route) => route.agent).toSorted())
-    for (const role of roles)
-      for (const section of readdirSync(join(FAMILY, "roles", role)))
-        expect(read(join(FAMILY, "roles", role, section)).trim()).not.toBe("")
+  test("have one roles/<role>/<specialist> folder for each route and no other", () => {
+    const folders = readdirSync(join(FAMILY, "roles"))
+      .flatMap((role) =>
+        readdirSync(join(FAMILY, "roles", role)).map((specialist) => `${role}-${specialist}`),
+      )
+      .toSorted()
+    expect(folders).toEqual(ROUTES.map((route) => route.agent).toSorted())
+    for (const agent of folders)
+      for (const section of readdirSync(join(FAMILY, roleFolder(agent))))
+        expect(read(join(FAMILY, roleFolder(agent), section)).trim()).not.toBe("")
   })
 
   test("give each skill a folder named after it and only the frontmatter keys claude.ai accepts", () => {
@@ -197,6 +201,7 @@ describe.each(FAMILIES)("instruction sources of family %s", (family) => {
     for (const retired of [
       "documentation-lookup",
       "evidence-judging",
+      "holyagent-workflow",
       "performance-iteration",
       "visual-judging",
     ])
@@ -206,17 +211,6 @@ describe.each(FAMILIES)("instruction sources of family %s", (family) => {
       ).toBe(false)
     const design = skills.find((skill) => skill.path === "web-design/SKILL.md")
     expect(design?.content).toContain("fluid component and route animation")
-  })
-
-  test("delivers the root-only workflow with the same comparison and steering evidence", async () => {
-    const skills = await Effect.runPromise(skillFiles(family, () => "test source"))
-    const workflow =
-      skills.find(({ path }) => path === "holyagent-workflow/SKILL.md")?.content ?? ""
-    const evidence = stripCitations(read(join(FAMILY, "root/evidence-and-steering.md"))).trim()
-    expect(workflow.match(/^## Evidence and steering$/gm)).toHaveLength(1)
-    expect(workflow).toContain(evidence)
-    expect(workflow).toMatch(/resolves? ownership conflicts/)
-    expect(workflow).not.toContain("timeout_ms: 1200000")
   })
 
   test("start the bundled CLI only in the form the family documents", () => {

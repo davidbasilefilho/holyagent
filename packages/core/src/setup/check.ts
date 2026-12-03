@@ -14,9 +14,9 @@ import { findCommand } from "./shell.ts"
  * project and local settings of the session's folder (`cwd`) count towards too, so the line stops
  * once `setup --scope project|local` has run there. It reads files and looks commands up and
  * nothing more: no process is spawned, nothing is installed and nothing is written. In a claude.ai
- * cloud session it says nothing, because setup leaves ctx7 out there and the session has no user
- * settings to complete. A file that is not a JSON object is not reported, since setup cannot repair
- * it.
+ * cloud session it says nothing: the session has no user settings to complete, and the specialists'
+ * library documentation rules have the agent run `holyagent doctor --fix` when ctx7 is missing. A
+ * file that is not a JSON object is not reported, since setup cannot repair it.
  */
 export const setupNotice = (env: Env, cwd?: string): Effect.Effect<string | undefined> => {
   if (inCloudSession(env)) return Effect.succeed(undefined)
