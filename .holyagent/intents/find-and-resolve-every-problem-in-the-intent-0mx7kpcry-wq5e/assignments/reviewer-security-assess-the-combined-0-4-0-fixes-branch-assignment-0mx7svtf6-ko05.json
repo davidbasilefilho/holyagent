@@ -1,0 +1,33 @@
+{
+  "id": "assignment-0mx7svtf6-ko05",
+  "intentId": "intent-0mx7kpcry-wq5e",
+  "intentRevision": 1,
+  "roleTask": "Reviewer.security",
+  "slug": "assess-the-combined-0-4-0-fixes-branch",
+  "objective": "Assess the combined 0.4.0 fixes branch for security: operational targets inside linked worktrees (packages/core/src/state/operational.ts, domain/paths.ts), the new assignment start capability, the state mode resolution and its bounded remote fetch, setup permission defaults (WebSearch/WebFetch no longer denied by default; librarians get native web tools), and the standalone skill rewrite and ROOT_DEPENDENCY check.",
+  "state": "Running",
+  "scope": [
+    "Branch feat/040-review-fixes in worktree C:/Users/david.basile/dev/holyagent-040, commits faff180b..HEAD (7 commits). Source diff without generated dist: C:/Users/david.basile/AppData/Local/Temp/claude/s/582250568950/scratchpad/combined.diff"
+  ],
+  "constraints": [
+    "Read-only. Do not run the full test suite: the machine is a slow loaded Windows host and CI runs it. Targeted bun test runs of a few files are fine.",
+    "Owner's binding words: 'eficiência (custo/cache e latência), precisão/revisão, segurança, performance e adaptação, sem cerimônia ineficiente'. Report only findings that matter for merge; mark each blocking or non-blocking."
+  ],
+  "criteria": [
+    {
+      "text": "No vulnerability introduced or worsened at these trust boundaries (path traversal, link crossing into .git or .holyagent, privilege of new capability, network fetch, permission defaults)",
+      "blocking": true,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "high",
+    "startedAt": "2026-12-03T17:00:04.146Z"
+  },
+  "createdAt": "2026-12-03T17:00:04.146Z"
+}
