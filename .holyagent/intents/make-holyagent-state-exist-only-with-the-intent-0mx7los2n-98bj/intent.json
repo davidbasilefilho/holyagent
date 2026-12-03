@@ -1,0 +1,12 @@
+{
+  "id": "intent-0mx7los2n-98bj",
+  "slug": "make-holyagent-state-exist-only-with-the",
+  "objective": "Make holyagent/state exist only with the user's permission and have every session respect whether it exists.",
+  "requirements": [
+    "Use holyagent/state when it exists locally or remotely; when it does not, never create or push it silently: ask the user, or keep state local. Today an unset state mode defaults to branch and creates and pushes it.",
+    "Part of intent-0mx7kpcry-wq5e (0.4.0 review); weigh efficiency (cost, cache, latency), precision and review, security, performance and adaptation without inefficient ceremony."
+  ],
+  "revision": 1,
+  "state": "Open",
+  "createdAt": "2026-12-03T13:38:38.495Z"
+}
