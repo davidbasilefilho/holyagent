@@ -331,6 +331,8 @@ export class Shell extends Context.Service<
       options: {
         readonly cwd: string
         readonly env?: Env
+        /** Give this subprocess only the supplied environment, without adding Bun's bin. */
+        readonly replaceEnv?: true
         readonly stdin?: "closed"
         /**
          * Exact dependency PATH for a verified launcher. Do not re-add the original PATH or Bun
@@ -354,7 +356,10 @@ export class Shell extends Context.Service<
       Shell.of({
         which: (command, options) => Effect.sync(() => findCommand(env, command, options)),
         run: (command, args, options) => {
-          const runEnv = shellRunEnvironment(env, options.env, bunBin, options.searchPath)
+          const runEnv =
+            options.replaceEnv === true
+              ? definedEnv(options.env ?? {})
+              : shellRunEnvironment(env, options.env, bunBin, options.searchPath)
           const found =
             process.platform === "win32" ? which(command, { PATH: runEnv[bunBin.key] ?? "" }) : null
           const batch =
@@ -364,7 +369,11 @@ export class Shell extends Context.Service<
           return spawn(
             batch?.ok === true ? "cmd.exe" : command,
             batch?.ok === true ? batch.args : args,
-            { cwd: options.cwd, env: runEnv },
+            {
+              cwd: options.cwd,
+              env: runEnv,
+              ...(options.replaceEnv === true ? { singleProcess: true as const } : {}),
+            },
           ).pipe(
             Effect.map((result) => ({
               exitCode: result.code,

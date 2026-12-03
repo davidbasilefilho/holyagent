@@ -263,7 +263,7 @@ export const reviewOf = (
               mark: choices.deviceAccess ? ("~" as const) : ("-" as const),
               name: "T3 Device Simulator",
               detail: choices.deviceAccess
-                ? "check prerequisites and install permitted missing SDK packages; enable settings only if simulator readiness is verified"
+                ? "check prerequisites and install licensed SDK packages; show the official ZIP and license steps on a fresh Windows host"
                 : "not selected; keep current simulator settings and do not download",
             },
           ]
@@ -425,7 +425,7 @@ export const runInteractive = Effect.fn("runInteractive")(function* (options: In
       : [
           hint(
             choices.deviceAccess
-              ? `T3 Device Simulator: ${options.dryRun ? "would install" : "install"} permitted missing SDK packages and enable settings only after verifying readiness`
+              ? `T3 Device Simulator: ${options.dryRun ? "would check" : "check"} SDK prerequisites and install only licensed packages; show how to resume after Google's license review if needed`
               : "T3 Device Simulator: not selected; keep current simulator settings and do not download",
           ),
         ]

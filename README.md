@@ -13,7 +13,15 @@ Choose the matching guide in [INSTALL.md](INSTALL.md), including [Claude Code lo
 For agent-led setup, copy this into your agent:
 
 ```text
-Install HolyAgent by following INSTALL.md in this checkout, or https://github.com/davidbasilefilho/holyagent/blob/dev/INSTALL.md if you do not have the checkout. Detect the environment first and follow only the matching route. Report what you verified and what remains.
+Install HolyAgent. Detect the environment first and follow only the matching route.
+
+In the HolyAgent checkout, use its local INSTALL.md and keep its guides, helpers and scripts on that checkout's revision. Do not use unrelated checkouts as the source.
+
+Without the HolyAgent checkout, use the exact published version I requested or resolve the requested npm channel once to an exact version. If I did not request a version or channel, resolve the stable version once with npm view holyagent@latest version. If npm cannot query it, read the latest tag at https://registry.npmjs.org/-/package/holyagent/dist-tags. Confirm the matching official GitHub release tag holyagent-VERSION, replacing VERSION with that exact package version, then use https://github.com/davidbasilefilho/holyagent/blob/holyagent-VERSION/INSTALL.md. If that release has no INSTALL.md, use docs/usage.md#install from the same tag only for a supported target. Install holyagent@VERSION and keep follow-up links and scripts on the same release revision. If the version, tag or supported instructions cannot be verified, report the gap instead of switching branches or channels.
+
+For an explicitly requested unpublished Codex Cloud candidate, use the supplied full reviewed commit SHA for INSTALL.md, its guide, helper scripts and the candidate package procedure. Do not resolve the package from latest or dev, and do not follow moving branch links. If the pinned route is missing, stop and report what is unavailable.
+
+Report what you verified and what remains.
 ```
 
 <details>
@@ -52,7 +60,7 @@ bunx --no-install mise run verify   # type-check, lint, format check and tests
 
 ## Special thanks
 
-- [HolyClaude](docs/decisions.md), the predecessor plugin whose one long session was audited to shape HolyAgent's decisions.
+- [HolyClaude](docs/decisions.md), [HolyCodex](https://github.com/davidbasilefilho/holycodex) and [HolyPi](https://github.com/davidbasilefilho/holypi), the projects that helped shape HolyAgent. A long HolyClaude session was audited to inform its design.
 - [t3dotgg/tstack](https://github.com/t3dotgg/tstack), for the inspiration.
 - Anthropic's [frontend-design](docs/attributions.md#design-skill-sources) skill, an inspiration for the design skills.
 - [Context7](https://context7.com), [Effect](https://effect.website), [Bun](https://bun.sh), [mise](https://mise.jdx.dev), [hk](https://hk.jdx.dev), [TOON](https://toonformat.dev), [acorn](https://github.com/acornjs/acorn), [ripgrep](https://github.com/BurntSushi/ripgrep) and [fd](https://github.com/sharkdp/fd), the software HolyAgent builds with or needs.

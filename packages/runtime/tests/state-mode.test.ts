@@ -5,7 +5,18 @@ import { join } from "node:path"
 import { Effect } from "effect"
 
 import { commitScope } from "../src/vcs/commit.ts"
-import { cleanup, fakeGitHub, initRepo, put, scratch, seed, sh, toon, vcs } from "./vcs-fixtures.ts"
+import {
+  cleanup,
+  fakeGitHub,
+  initRepo,
+  put,
+  scratch,
+  seed,
+  seededRepos,
+  sh,
+  toon,
+  vcs,
+} from "./vcs-fixtures.ts"
 
 // Tests that run git processes: process creation on Windows is slow enough on the CI runner to pass
 // Bun's 5 second default, and a slow test there is not a hung one. Linux and macOS keep the default.
@@ -15,6 +26,8 @@ afterAll(() => setDefaultTimeout(5_000))
 afterEach(cleanup)
 
 const OWNER = { name: "Octo", email: "42+octo@users.noreply.github.com" }
+const seeded = seededRepos(OWNER, { "a.txt": "a\n" })
+afterAll(seeded.dispose)
 
 const holy = (dir: string, argv: ReadonlyArray<string>, stdin?: unknown) =>
   vcs(dir, argv, fakeGitHub().layer, stdin)
@@ -24,8 +37,7 @@ const createIntent = async (dir: string) =>
 
 /** A seeded repository with the state mode set through the CLI. */
 const repoIn = async (mode?: string) => {
-  const dir = await initRepo(OWNER)
-  await seed(dir, { "a.txt": "a\n" })
+  const dir = await seeded.create()
   if (mode !== undefined) toon(await holy(dir, ["state", "mode", mode]))
   return dir
 }

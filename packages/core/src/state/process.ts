@@ -11,6 +11,8 @@ export const spawn = (
     readonly env: Readonly<Record<string, string>>
     readonly stdin?: string | undefined
     readonly discard?: boolean
+    /** This bounded read-only probe is a single process and needs no external Windows killer. */
+    readonly singleProcess?: true
   },
 ) =>
   Effect.callback<{ readonly code: number; readonly stdout: Uint8Array; readonly stderr: string }>(
@@ -43,17 +45,21 @@ export const spawn = (
           return Effect.void
         const killed =
           process.platform === "win32"
-            ? Effect.callback<void>((done) => {
-                const killer = spawnChild("taskkill", ["/pid", String(child.pid), "/T", "/F"], {
-                  stdio: "ignore",
-                  windowsHide: true,
-                })
-                killer.once("error", () => {
+            ? options.singleProcess === true
+              ? Effect.sync(() => {
                   child.kill("SIGKILL")
-                  done(Effect.void)
                 })
-                killer.once("close", () => done(Effect.void))
-              })
+              : Effect.callback<void>((done) => {
+                  const killer = spawnChild("taskkill", ["/pid", String(child.pid), "/T", "/F"], {
+                    stdio: "ignore",
+                    windowsHide: true,
+                  })
+                  killer.once("error", () => {
+                    child.kill("SIGKILL")
+                    done(Effect.void)
+                  })
+                  killer.once("close", () => done(Effect.void))
+                })
             : Effect.sync(() => {
                 try {
                   if (child.pid !== undefined) process.kill(-child.pid, "SIGKILL")

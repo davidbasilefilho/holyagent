@@ -109,7 +109,7 @@ const CLAUDE_USAGE =
   "setup claude [--scope user|project|local] [--undo] [--dry-run] [--subagent-cache-ttl 1h|5m] [--skip-ctx7] [--no-tui|--non-interactive]"
 const PI_USAGE = SETUP_USAGE.replace(" [--subagent-cache-ttl 1h|5m]", "").replace(
   "[--no-tui]",
-  "[--no-tui|--non-interactive] [--no-open-browse|--browse-browser <id>]",
+  "[--no-tui|--non-interactive] [--no-open-browse|--browse-browser <id>] [--android-sdk-tools-zip <absolute-file>]",
 )
 
 const CODEX_USAGE =
@@ -478,6 +478,28 @@ const setupCommand = (target?: SetupTarget, usage = SETUP_USAGE): Command => {
             message: "--undo takes no capability flag and no --form",
             hint: `Usage: holyagent ${usage}`,
           })
+        const androidSdkArchive = stringFlag(args, "android-sdk-tools-zip")
+        if (
+          androidSdkArchive !== undefined &&
+          (androidSdkArchive.trim() === "" ||
+            surface !== "public" ||
+            target !== "pi" ||
+            process.platform !== "win32" ||
+            process.arch !== "x64" ||
+            resolved.scope !== "user" ||
+            flagged.deviceAccess !== true ||
+            terminal?.stdin !== true ||
+            !terminal.stdout ||
+            form.form !== "normal" ||
+            localGraphicalHostUnavailable(env) !== undefined ||
+            booleanFlag(args, "undo") ||
+            booleanFlag(args, "non-interactive"))
+        )
+          return yield* new Usage({
+            message:
+              "--android-sdk-tools-zip requires local interactive Windows x64 user setup and --device-access on",
+            hint: `Usage: holyagent ${usage}`,
+          })
         const configuredPiProfile = () => resolveT3PiProfile(env, t3SettingsFile(env))
         let reviewedPiProfile: string | undefined
         let piReviewGeneration = 0
@@ -560,6 +582,7 @@ const setupCommand = (target?: SetupTarget, usage = SETUP_USAGE): Command => {
                 : choices.deviceAccess === undefined
                   ? {}
                   : { deviceAccess: choices.deviceAccess }),
+              ...(androidSdkArchive === undefined ? {} : { androidSdkArchive }),
               ...(openBrowse && browseUnavailable === undefined && selected === undefined
                 ? { desktopBrowseHandoff: true }
                 : {}),
@@ -853,7 +876,12 @@ const publicPiSetup = (target?: "pi"): Command => {
       "non-interactive": "boolean",
       "browser-executable": "string",
       ...(target === "pi"
-        ? { "open-browse": "boolean", "no-open-browse": "boolean", "browse-browser": "string" }
+        ? {
+            "open-browse": "boolean",
+            "no-open-browse": "boolean",
+            "browse-browser": "string",
+            "android-sdk-tools-zip": "string",
+          }
         : {}),
       ...(target === undefined
         ? { "codex-home": "string", "root-only-catalog": "string", force: "boolean" }
@@ -872,7 +900,7 @@ const publicPiSetup = (target?: "pi"): Command => {
         ? [
             "In a local graphical terminal, --no-tui --browser-use on opens Browse after Pi setup. Use --browse-browser <id> to choose. Without a saved choice, only a verified system default is considered. Setup waits briefly for you to install the extension, then starts pairing. Use --no-open-browse to skip this handoff and keep Browser Use enabled.",
             "The older --open-browse flag is optional. It can reopen the extension Options without replacing an existing pairing.",
-            "Select T3 Device Simulator in local setup, or use --no-tui --device-access on, to authorize preparation. Installed official Android tools can add missing packages without stdin. Existing SDKs, AVDs and hardware acceleration are verified separately; missing licenses or system changes are left to you. No installer runs without opt-in, in preview, or in strict unattended mode.",
+            "Select T3 Device Simulator in local setup, or use --device-access on, to authorize preparation. On fresh Windows x64, review Google's download terms yourself, then supply the original command-line tools ZIP with --android-sdk-tools-zip <absolute-file>. Setup verifies the pinned ZIP and imports the SDK Manager; it does not answer its license prompts. Rerun --device-access on after your license review to install missing packages. SDK packages, AVD, acceleration and ffmpeg/libx264 are checked separately. Nothing installs in preview or strict unattended mode.",
           ]
         : []),
     ],
