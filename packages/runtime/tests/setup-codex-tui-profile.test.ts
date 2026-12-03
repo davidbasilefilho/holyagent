@@ -183,7 +183,7 @@ const conflictedProfile = async () => {
 }
 
 test("the packed public setup installs the evidence-first root rule and babysit cases", async () => {
-  const output = await child(["setup", "codex", "--non-interactive"])
+  const output = await child(["setup", "codex", "--non-interactive", "--skip-ctx7"])
   expect(output.code, output.stdout + output.stderr).toBe(0)
   const home = nativeHome()
   const startup = await Bun.file(join(home, "AGENTS.md")).text()
