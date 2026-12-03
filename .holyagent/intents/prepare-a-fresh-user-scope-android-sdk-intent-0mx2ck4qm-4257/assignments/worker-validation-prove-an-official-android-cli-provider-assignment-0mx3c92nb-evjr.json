@@ -5,7 +5,7 @@
   "roleTask": "Worker.validation",
   "slug": "prove-an-official-android-cli-provider",
   "objective": "Prove an official Android CLI provider can prepare the same SDK consumed by the T3 device hub",
-  "state": "Ready",
+  "state": "Cancelled",
   "scope": [],
   "constraints": [],
   "criteria": [
@@ -34,5 +34,6 @@
   "ownershipPaths": [],
   "dependencies": [],
   "independentFrom": [],
+  "result": "Closed with the delivered PR",
   "createdAt": "2026-11-30T14:03:24.455Z"
 }
