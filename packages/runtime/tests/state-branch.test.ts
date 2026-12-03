@@ -22,7 +22,7 @@ import {
   cleanup,
   fakeGitHub,
   GIT_ENV,
-  initRepo,
+  initRepo as initPlainRepo,
   put,
   scratch,
   seed,
@@ -60,6 +60,13 @@ afterEach(removeScratch, PROCESS_TIMEOUT_MS + 5_000)
 
 const OWNER = { name: "Octo", email: "42+octo@users.noreply.github.com" }
 const STATE = "holyagent/state"
+
+/** A repository that opted in to the state branch, which a clone with no mode set never makes. */
+const initRepo = async (identity?: { name: string; email: string }) => {
+  const dir = await initPlainRepo(identity)
+  await sh(dir, ["git", "config", "holyagent.stateMode", "branch"])
+  return dir
+}
 
 /** Runs a holyagent command line in a directory; the GitHub is a fake that answers pull requests. */
 const holy = (dir: string, argv: ReadonlyArray<string>, stdin?: unknown) =>
@@ -279,6 +286,7 @@ describe("the state branch", () => {
     await sh(remote, ["git", "init", "--bare", "-q", "-b", "main", "."])
     const first = await scratch("holyagent-clone-")
     await sh(first, ["git", "clone", "-q", remote, "."])
+    await sh(first, ["git", "config", "holyagent.stateMode", "branch"])
     await sh(first, ["git", "config", "user.name", OWNER.name])
     await sh(first, ["git", "config", "user.email", OWNER.email])
     await seed(first, { "a.txt": "a\n" })
@@ -308,6 +316,7 @@ describe("the state branch", () => {
     await sh(remote, ["git", "init", "--bare", "-q", "-b", "main", "."])
     const first = await scratch("holyagent-clone-")
     await sh(first, ["git", "clone", "-q", remote, "."])
+    await sh(first, ["git", "config", "holyagent.stateMode", "branch"])
     await sh(first, ["git", "config", "user.name", OWNER.name])
     await sh(first, ["git", "config", "user.email", OWNER.email])
     await seed(first, { "a.txt": "a\n" })
@@ -1047,6 +1056,7 @@ describe("merging the state", () => {
     const clone = async () => {
       const dir = await scratch("holyagent-clone-")
       await sh(dir, ["git", "clone", "-q", remote, "."])
+      await sh(dir, ["git", "config", "holyagent.stateMode", "branch"])
       await sh(dir, ["git", "config", "user.name", OWNER.name])
       await sh(dir, ["git", "config", "user.email", OWNER.email])
       return dir

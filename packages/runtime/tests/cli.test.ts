@@ -809,6 +809,7 @@ describe("report and prompt", () => {
 
   test("in a repository the brief lives in the git common directory, outside every work tree", async () => {
     await $`git init -q -b main`.cwd(project).quiet()
+    await $`git config holyagent.stateMode branch`.cwd(project).quiet()
     await $`git -c user.name=Octo -c user.email=octo@example.com commit -q --allow-empty -m seed`
       .cwd(project)
       .quiet()
@@ -1440,6 +1441,7 @@ describe("process", () => {
 
   test("the state lives in the shared state worktree, and the entry point sets the exit code", async () => {
     await $`git init -q -b main`.cwd(project).quiet()
+    await $`git config holyagent.stateMode branch`.cwd(project).quiet()
     await $`git -c user.name=Octo -c user.email=octo@example.com commit -q --allow-empty -m seed`
       .cwd(project)
       .quiet()

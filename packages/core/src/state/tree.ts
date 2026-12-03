@@ -51,13 +51,15 @@ import { definedEnv, looksLikeAgent } from "./portable.ts"
 import { spawn } from "./process.ts"
 import { scanFiles } from "./scan.ts"
 
-// In the default `branch` mode the Intent state lives on one branch of its own, checked out in one
+// In the `branch` mode the Intent state lives on one branch of its own, checked out in one
 // linked worktree that every worktree of the clone shares. Work branches never carry `.holyagent/`,
 // and the state branch carries nothing else, so merging either into the other, or into a branch
 // stacked on it, cannot conflict. Every state transition is committed on the state branch,
 // locally: pushing is the root's, with plain git. The `work` and `local` modes (git config
 // `holyagent.stateMode`, see mode.ts) keep the state in the `.holyagent/` of the work tree instead,
 // for a project whose PRs do not stack: `work` commits it with the work, `local` keeps it out of git.
+// A clone that chose no mode is in `local` until it already has the state branch, so the branch is
+// made and pushed only by an explicit `branch` choice.
 
 /** The branch that holds the Intent state unless git config names another. */
 export const DEFAULT_STATE_BRANCH = "holyagent/state"
@@ -164,10 +166,22 @@ const BOOKKEEPING = ["-c", "core.hooksPath=/dev/null", "-c", "commit.gpgsign=fal
 
 const NOT_A_REPOSITORY = /not a git repository|command not found/i
 
-/** The mode of the clone: git config `holyagent.stateMode`, else `branch`. */
+/**
+ * The mode of the clone: git config `holyagent.stateMode`. A clone that chose none uses `branch`
+ * only when it already has the state branch, locally or as its remote copy, and is `local`
+ * otherwise: making and pushing `holyagent/state` is the user's choice, never a default.
+ */
 const stateModeOf = (top: string, env: Environment) =>
   git(top, env, ["config", "--get", STATE_MODE_KEY]).pipe(
     Effect.flatMap((ran) => parseStateMode(ran.code === 0 ? ran.stdout : undefined)),
+    Effect.flatMap((mode): Effect.Effect<StateMode, StateIo> =>
+      mode !== undefined
+        ? Effect.succeed(mode)
+        : stateBranch(top, env).pipe(
+            Effect.flatMap((branch) => hasBranchRef(top, env, branch)),
+            Effect.map((has) => (has ? "branch" : "local")),
+          ),
+    ),
   )
 
 /** The line in `.git/info/exclude` that keeps the state folder out of git in `local` mode. */
@@ -384,6 +398,29 @@ const checkedOut = (listed: ReadonlyArray<Listed>, branch: string) =>
 const refExists = (cwd: string, env: Environment, ref: string) =>
   gitSucceeds(cwd, env, ["show-ref", "--verify", "--quiet", ref])
 
+/** True when the branch exists locally or as its remote-tracking copy `origin/<branch>`. */
+const hasBranchRef = (cwd: string, env: Environment, branch: string) =>
+  Effect.gen(function* () {
+    return (
+      (yield* refExists(cwd, env, `refs/heads/${branch}`)) ||
+      (yield* refExists(cwd, env, `refs/remotes/origin/${branch}`))
+    )
+  })
+
+/**
+ * For a clone that chose no mode and has no state branch, fetches the branch from `origin` in case
+ * the remote already keeps state: the clone then uses it (see {@link stateModeOf}). Without a copy
+ * there, nothing is made and the state stays local. It runs once, when the first Intent is made.
+ */
+const adoptRemoteState = <E>(top: string, env: Environment, authorize: Effect.Effect<void, E>) =>
+  Effect.gen(function* () {
+    const configured = yield* git(top, env, ["config", "--get", STATE_MODE_KEY])
+    if (configured.code === 0 && configured.stdout.trim() !== "") return
+    const branch = yield* stateBranch(top, env)
+    if (yield* hasBranchRef(top, env, branch)) return
+    yield* fetchRemoteBranch(top, env, branch, undefined, authorize)
+  })
+
 const NEUTRAL_IDENTITY = {
   GIT_AUTHOR_NAME: "holyagent",
   GIT_AUTHOR_EMAIL: "holyagent@localhost",
@@ -454,11 +491,7 @@ const holdsRecords = (top: string, listed: ReadonlyArray<Listed>) =>
  */
 const keepsState = (top: string, env: Environment, branch: string, listed: ReadonlyArray<Listed>) =>
   Effect.gen(function* () {
-    if (
-      (yield* refExists(top, env, `refs/heads/${branch}`)) ||
-      (yield* refExists(top, env, `refs/remotes/origin/${branch}`))
-    )
-      return true
+    if (yield* hasBranchRef(top, env, branch)) return true
     return yield* holdsRecords(top, listed)
   })
 
@@ -1473,6 +1506,7 @@ export function resolveState<E = never>(
     if (repository === undefined)
       return { root: cwd, directory: stateDirectory(cwd) } satisfies StateTree
     const { top, common } = repository
+    if (ensure === "create" && online) yield* adoptRemoteState(top, env, authorize)
     const mode = yield* stateModeOf(top, env)
     if (mode !== "branch") {
       if (mode === "local" && ensure !== "peek") {
@@ -1743,7 +1777,10 @@ export const requireHandoffState = (cwd: string, env: Environment, directory: st
 /** The state mode of a clone and where its state lives. */
 export interface StateModeView {
   readonly mode: StateMode
-  /** True when git config names the mode, false when it is the default. */
+  /**
+   * True when git config names the mode, false when it follows from whether the state branch
+   * exists.
+   */
   readonly configured: boolean
   /** The `.holyagent` folder the commands use in this mode. */
   readonly directory: string
@@ -1791,10 +1828,12 @@ const modeRestore = (top: string, env: Environment, previous: StateMode) =>
  * Sets the state mode in the clone's git config, holding the worktree lock that creating the state
  * branch also holds, so a branch is not made between the checks and the write. The records are
  * never moved or deleted: a change away from `branch` is refused once the state branch exists, and
- * one onto it while any work tree's `.holyagent/` holds records, since the new mode would not look
- * where the records are; `local` is refused while git tracks state in `.holyagent/` (its config
- * file is settings), which an exclude entry cannot hide. Setting `local` adds the exclude entry
- * before the mode, so the records are never exposed to git, and any other mode removes it after.
+ * one onto it from `work` or `local` while any work tree's `.holyagent/` holds records, since the
+ * new mode would not look where the records are (a clone that chose none opts in with them, and the
+ * state worktree takes them in); `local` is refused while git tracks state in `.holyagent/` (its
+ * config file is settings), which an exclude entry cannot hide. Setting `local` adds the exclude
+ * entry before the mode, so the records are never exposed to git, and any other mode removes it
+ * after.
  */
 export const setStateMode = (cwd: string, env: Environment, mode: StateMode) =>
   Effect.gen(function* () {
@@ -1803,6 +1842,7 @@ export const setStateMode = (cwd: string, env: Environment, mode: StateMode) =>
       join(common, "holyagent", "worktree.lock"),
       Effect.gen(function* () {
         const previous = yield* stateModeOf(top, env)
+        const chosen = yield* gitSucceeds(top, env, ["config", "--get", STATE_MODE_KEY])
         if (previous === "branch" && mode !== "branch") {
           const branch = yield* stateBranch(top, env)
           if (
@@ -1813,9 +1853,12 @@ export const setStateMode = (cwd: string, env: Environment, mode: StateMode) =>
               reason: `this clone already has the ${branch} branch, and its records are not moved into the work tree`,
             })
         }
+        // A clone that chose no mode opts in with records in its work tree: they are the ones the
+        // state worktree takes in when it is made, as for a clone from before the state branch.
         if (
           previous !== "branch" &&
           mode === "branch" &&
+          chosen &&
           (yield* holdsRecords(top, yield* listWorktrees(top, env)))
         )
           return yield* new StateModeRefused({
@@ -1834,7 +1877,7 @@ export const setStateMode = (cwd: string, env: Environment, mode: StateMode) =>
         const restoreMode = mode === "local" ? undefined : yield* modeRestore(top, env, previous)
         yield* gitText(top, env, ["config", "--local", STATE_MODE_KEY, mode]).pipe(
           Effect.tapError(() =>
-            mode === "local" && previous !== "local"
+            mode === "local" && (previous !== "local" || !chosen)
               ? unexcludeState(top, common, env).pipe(Effect.ignore)
               : Effect.void,
           ),

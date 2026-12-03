@@ -11,9 +11,6 @@ export const StateMode = Schema.Literals(["branch", "work", "local"])
 /** Where a clone keeps its state records. */
 export type StateMode = typeof StateMode.Type
 
-/** The mode of a clone that chose none, which keeps every earlier clone working as it did. */
-export const DEFAULT_STATE_MODE: StateMode = "branch"
-
 /**
  * The git config key that holds the mode. Only git config does: the files of the repository are
  * content another person may have written, and a mode they name would decide where the commands
@@ -21,10 +18,14 @@ export const DEFAULT_STATE_MODE: StateMode = "branch"
  */
 export const STATE_MODE_KEY = "holyagent.stateMode"
 
-/** Reads the text of the config key (absent or blank is the default) as a mode. */
+/**
+ * Reads the text of the config key as a mode. Absent or blank is `undefined`: the clone chose none,
+ * which keeps state local until the clone already has the state branch, since creating and pushing
+ * that branch is the user's choice (`holyagent-cli state mode branch`).
+ */
 export const parseStateMode = (value: string | undefined) =>
   value === undefined || value.trim() === ""
-    ? Effect.succeed(DEFAULT_STATE_MODE)
+    ? Effect.succeed(undefined)
     : Schema.decodeUnknownEffect(StateMode)(value.trim()).pipe(
         Effect.mapError(
           () =>

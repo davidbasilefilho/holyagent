@@ -13399,7 +13399,7 @@ var init_migration_runner = __esm(() => {
   };
 });
 
-var StateMode, DEFAULT_STATE_MODE = "branch", STATE_MODE_KEY = "holyagent.stateMode", parseStateMode = (value) => value === undefined || value.trim() === "" ? succeed6(DEFAULT_STATE_MODE) : decodeUnknownEffect2(StateMode)(value.trim()).pipe(mapError2(() => new StateIo({
+var StateMode, STATE_MODE_KEY = "holyagent.stateMode", parseStateMode = (value) => value === undefined || value.trim() === "" ? succeed6(undefined) : decodeUnknownEffect2(StateMode)(value.trim()).pipe(mapError2(() => new StateIo({
   path: STATE_MODE_KEY,
   cause: `"${value.trim()}" is not a state mode; set ${STATE_MODE_KEY} in git config to branch, work or local`
 })));
@@ -13452,6 +13452,8 @@ function resolveState(cwd, env, ensure, online = true, patience, authorize = voi
     if (repository === undefined)
       return { root: cwd, directory: stateDirectory(cwd) };
     const { top, common } = repository;
+    if (ensure === "create" && online)
+      yield* adoptRemoteState(top, env, authorize);
     const mode = yield* stateModeOf(top, env);
     if (mode !== "branch") {
       if (mode === "local" && ensure !== "peek") {
@@ -13592,7 +13594,7 @@ var DEFAULT_STATE_BRANCH = "holyagent/state", BRANCH_KEY = "holyagent.stateBranc
 ${ran.stdout}`.trim().split(`
 `).slice(-10).join(`
 `)}`
-}), gitText = (cwd, env, args, input) => git2(cwd, env, args, input).pipe(flatMap2((ran) => ran.code === 0 ? succeed6(ran.stdout.trim()) : fail5(failed(cwd, args, ran)))), gitSucceeds = (cwd, env, args) => git2(cwd, env, args).pipe(map5((ran) => ran.code === 0)), BOOKKEEPING, NOT_A_REPOSITORY, stateModeOf = (top, env) => git2(top, env, ["config", "--get", STATE_MODE_KEY]).pipe(flatMap2((ran) => parseStateMode(ran.code === 0 ? ran.stdout : undefined))), EXCLUDE_LINE, EXCLUDE_MARK = "# added by holyagent (state mode local)", gitPattern = (line) => line.replace(/\r$/, "").replace(/ +$/, ""), isMark = (line) => gitPattern(line) === EXCLUDE_MARK, isEntry = (line) => gitPattern(line) === EXCLUDE_LINE, hasEntry = (lines) => lines.some(isEntry), withEntry = (lines) => {
+}), gitText = (cwd, env, args, input) => git2(cwd, env, args, input).pipe(flatMap2((ran) => ran.code === 0 ? succeed6(ran.stdout.trim()) : fail5(failed(cwd, args, ran)))), gitSucceeds = (cwd, env, args) => git2(cwd, env, args).pipe(map5((ran) => ran.code === 0)), BOOKKEEPING, NOT_A_REPOSITORY, stateModeOf = (top, env) => git2(top, env, ["config", "--get", STATE_MODE_KEY]).pipe(flatMap2((ran) => parseStateMode(ran.code === 0 ? ran.stdout : undefined)), flatMap2((mode) => mode !== undefined ? succeed6(mode) : stateBranch(top, env).pipe(flatMap2((branch) => hasBranchRef(top, env, branch)), map5((has) => has ? "branch" : "local")))), EXCLUDE_LINE, EXCLUDE_MARK = "# added by holyagent (state mode local)", gitPattern = (line) => line.replace(/\r$/, "").replace(/ +$/, ""), isMark = (line) => gitPattern(line) === EXCLUDE_MARK, isEntry = (line) => gitPattern(line) === EXCLUDE_LINE, hasEntry = (lines) => lines.some(isEntry), withEntry = (lines) => {
   if (hasEntry(lines))
     return lines;
   const orphan = lines.findIndex(isMark);
@@ -13647,7 +13649,17 @@ ${ran.stdout}`.trim().split(`
     if (entry.branch === `refs/heads/${branch}` && !entry.prunable && (yield* isDirectory(entry.path)))
       return entry.path;
   return;
-}), refExists = (cwd, env, ref) => gitSucceeds(cwd, env, ["show-ref", "--verify", "--quiet", ref]), NEUTRAL_IDENTITY, committing = (cwd, env) => git2(cwd, env, ["var", "GIT_COMMITTER_IDENT"]).pipe(map5((ran) => {
+}), refExists = (cwd, env, ref) => gitSucceeds(cwd, env, ["show-ref", "--verify", "--quiet", ref]), hasBranchRef = (cwd, env, branch) => gen2(function* () {
+  return (yield* refExists(cwd, env, `refs/heads/${branch}`)) || (yield* refExists(cwd, env, `refs/remotes/origin/${branch}`));
+}), adoptRemoteState = (top, env, authorize) => gen2(function* () {
+  const configured = yield* git2(top, env, ["config", "--get", STATE_MODE_KEY]);
+  if (configured.code === 0 && configured.stdout.trim() !== "")
+    return;
+  const branch = yield* stateBranch(top, env);
+  if (yield* hasBranchRef(top, env, branch))
+    return;
+  yield* fetchRemoteBranch(top, env, branch, undefined, authorize);
+}), NEUTRAL_IDENTITY, committing = (cwd, env) => git2(cwd, env, ["var", "GIT_COMMITTER_IDENT"]).pipe(map5((ran) => {
   const ident = /^(.*) <(.*)> \d+ [+-]\d{4}$/.exec(ran.stdout.trim());
   return ran.code === 0 && ident !== null && !looksLikeAgent({ name: ident[1] ?? "", email: ident[2] ?? "" }) ? env : { ...env, ...NEUTRAL_IDENTITY };
 })), baseStart = (top, env) => gen2(function* () {
@@ -13678,7 +13690,7 @@ ${ran.stdout}`.trim().split(`
   }
   return false;
 }), keepsState = (top, env, branch, listed) => gen2(function* () {
-  if ((yield* refExists(top, env, `refs/heads/${branch}`)) || (yield* refExists(top, env, `refs/remotes/origin/${branch}`)))
+  if (yield* hasBranchRef(top, env, branch))
     return true;
   return yield* holdsRecords(top, listed);
 }), worktreeFolder = (branch) => `${branch.replace(/[^\w.-]+/g, "-").slice(0, 40)}-${createHash5("sha1").update(branch).digest("hex").slice(0, 10)}`, canonical = (path) => io(path, () => realpath4(path)).pipe(orElseSucceed2(() => path)), samePath = (a, b) => all2([canonical(a), canonical(b)]).pipe(map5(([left, right]) => left === right)), requireFree = (listed, path, branch) => gen2(function* () {
@@ -14228,6 +14240,7 @@ ${ran.stdout}`.trim().split(`
   const { top, common } = yield* requireRepository(cwd, env);
   return yield* withFileLock(join8(common, "holyagent", "worktree.lock"), gen2(function* () {
     const previous = yield* stateModeOf(top, env);
+    const chosen = yield* gitSucceeds(top, env, ["config", "--get", STATE_MODE_KEY]);
     if (previous === "branch" && mode !== "branch") {
       const branch = yield* stateBranch(top, env);
       if ((yield* refExists(top, env, `refs/heads/${branch}`)) || (yield* refExists(top, env, `refs/remotes/origin/${branch}`)))
@@ -14235,7 +14248,7 @@ ${ran.stdout}`.trim().split(`
           reason: `this clone already has the ${branch} branch, and its records are not moved into the work tree`
         });
     }
-    if (previous !== "branch" && mode === "branch" && (yield* holdsRecords(top, yield* listWorktrees(top, env))))
+    if (previous !== "branch" && mode === "branch" && chosen && (yield* holdsRecords(top, yield* listWorktrees(top, env))))
       return yield* new StateModeRefused({
         reason: `${STATE_DIRECTORY}/ of a work tree already holds records, and they are not moved onto the state branch`
       });
@@ -14246,7 +14259,7 @@ ${ran.stdout}`.trim().split(`
     if (mode === "local")
       yield* excludeState(top, common, env);
     const restoreMode = mode === "local" ? undefined : yield* modeRestore(top, env, previous);
-    yield* gitText(top, env, ["config", "--local", STATE_MODE_KEY, mode]).pipe(tapError2(() => mode === "local" && previous !== "local" ? unexcludeState(top, common, env).pipe(ignore2) : void_3));
+    yield* gitText(top, env, ["config", "--local", STATE_MODE_KEY, mode]).pipe(tapError2(() => mode === "local" && (previous !== "local" || !chosen) ? unexcludeState(top, common, env).pipe(ignore2) : void_3));
     if (restoreMode !== undefined)
       yield* unexcludeState(top, common, env).pipe(catch_2((error) => restoreMode.pipe(matchEffect3({
         onSuccess: () => fail5(error),
@@ -17783,7 +17796,7 @@ var init_commit = __esm(() => {
   stagedPaths = git3(["diff", "--cached", "--name-only", "--no-renames", "-z"]).pipe(map5((names) => names.split("\x00").filter((path) => path !== "")));
   SHORT_NAME = /^[^/~]{1,6}~\d+$/;
   ignoresCase = gitMaybe(["config", "--type=bool", "--get", "core.ignorecase"]).pipe(map5((value) => value === "true"));
-  stateMode = gitMaybe(["config", "--get", STATE_MODE_KEY]).pipe(flatMap2(parseStateMode), mapError2((error) => new Usage({
+  stateMode = gitMaybe(["config", "--get", STATE_MODE_KEY]).pipe(flatMap2(parseStateMode), map5((mode) => mode ?? "branch"), mapError2((error) => new Usage({
     message: error.message,
     hint: `Set git config ${STATE_MODE_KEY} to branch, work or local, or unset it.`
   })));
@@ -38012,9 +38025,9 @@ var init_state = __esm(() => {
     {
       path: ["state", "mode"],
       usage: "state mode [branch|work|local]",
-      summary: "Show where this clone keeps Intent, Assignment and state records, or set it: branch (the holyagent/state branch, the default, for projects whose PRs stack), work (the work tree's .holyagent/, committed with the work) or local (the same folder, kept out of git)",
+      summary: "Show where this clone keeps Intent, Assignment and state records, or set it: branch (the holyagent/state branch, for projects whose PRs stack; created only by this choice), work (the work tree's .holyagent/, committed with the work) or local (the same folder, kept out of git)",
       notes: [
-        "the mode is stored in this clone's git config (holyagent.stateMode), never in a file of the repository; unset means branch",
+        "the mode is stored in this clone's git config (holyagent.stateMode), never in a file of the repository; unset means local until the holyagent/state branch exists locally or on origin, then branch; run `state mode branch` to opt in to creating it",
         "branch: every transition is committed on the state branch in one shared worktree, and the root pushes that branch; work: `vcs commit` stages the changed .holyagent/ files with the work; local: .holyagent/ is added to .git/info/exclude (not .gitignore), so no commit and no PR carries it",
         "set the mode before the first Intent of a project. Records are never moved or deleted: changing away from branch is refused once the state branch exists, changing onto it is refused while the work tree's .holyagent/ holds records, and local is refused while git tracks .holyagent/ (use work). work and local switch freely"
       ],

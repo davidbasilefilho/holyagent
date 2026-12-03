@@ -39,24 +39,25 @@ const excludeFile = async (dir: string) =>
   readFile(join(dir, ".git", "info", "exclude"), "utf8").catch(() => "")
 
 describe("the state mode command", () => {
-  test("a clone with no mode set is in branch mode and keeps its state on the state branch", async () => {
+  test("a clone with no mode set keeps its state in the work tree, excluded from git", async () => {
     const dir = await repoIn()
 
     expect(toon(await holy(dir, ["state", "mode"]))).toMatchObject({
-      mode: "branch",
+      mode: "local",
       configured: false,
     })
     await createIntent(dir)
 
-    expect(await sh(dir, ["git", "branch", "--list", "holyagent/state"])).not.toBe("")
-    expect(await stateFolder(dir)).toEqual([])
+    expect(await sh(dir, ["git", "branch", "--list", "holyagent/state"])).toBe("")
+    expect(await stateFolder(dir)).toContain("intents")
+    expect(await excludeFile(dir)).toContain("/.holyagent/")
   })
 
   test("setting a mode stores it in git config and reads back, and an unknown mode is a usage error", async () => {
     const dir = await repoIn()
 
     const set = toon(await holy(dir, ["state", "mode", "work"]))
-    expect(set).toMatchObject({ mode: "work", previous: "branch", configured: true })
+    expect(set).toMatchObject({ mode: "work", previous: "local", configured: true })
     expect(String(set["directory"])).toEndWith(join(".holyagent"))
     expect((await sh(dir, ["git", "config", "--local", "holyagent.stateMode"])).trim()).toBe("work")
     expect(toon(await holy(dir, ["state", "mode"]))).toMatchObject({ mode: "work" })
@@ -73,7 +74,7 @@ describe("the state mode command", () => {
     const dir = await repoIn()
     await put(dir, { ".holyagent/config.json": JSON.stringify({ vcs: { stateMode: "work" } }) })
 
-    expect(toon(await holy(dir, ["state", "mode"]))).toMatchObject({ mode: "branch" })
+    expect(toon(await holy(dir, ["state", "mode"]))).toMatchObject({ mode: "local" })
   })
 
   test("a value of the git config that is not a mode fails the commands that use the state", async () => {
@@ -187,7 +188,7 @@ describe("the branch mode refuses state paths", () => {
 
 describe("changing the mode of a clone that has records", () => {
   test("a clone with a state branch stays in branch mode", async () => {
-    const dir = await repoIn()
+    const dir = await repoIn("branch")
     await createIntent(dir)
 
     const result = await holy(dir, ["state", "mode", "work"])
@@ -462,14 +463,14 @@ describe("the exclude file", () => {
   })
 
   test("entering local writes the exclude entry first: a failure leaves the mode unchanged", async () => {
-    const dir = await repoIn()
+    const dir = await repoIn("work")
     await rm(join(dir, ".git", "info", "exclude"), { force: true, recursive: true })
     await mkdir(join(dir, ".git", "info", "exclude"), { recursive: true })
 
     const result = await holy(dir, ["state", "mode", "local"])
 
     expect(result.code).not.toBe(0)
-    expect(toon(await holy(dir, ["state", "mode"]))).toMatchObject({ mode: "branch" })
+    expect(toon(await holy(dir, ["state", "mode"]))).toMatchObject({ mode: "work" })
   })
 })
 
@@ -569,7 +570,7 @@ describe("the exclude file edge cases", () => {
 
     expect(result.code).not.toBe(0)
     expect(toon(await holy(dir, ["state", "mode"]))).toMatchObject({
-      mode: "branch",
+      mode: "local",
       configured: false,
     })
   })
@@ -684,7 +685,7 @@ describe("the exclude file edge cases", () => {
     expect(result.code).not.toBe(0)
     expect(await excludeFile(dir)).toBe("*.log\n")
     await rm(join(dir, ".git", "config.lock"))
-    expect(toon(await holy(dir, ["state", "mode"]))).toMatchObject({ mode: "branch" })
+    expect(toon(await holy(dir, ["state", "mode"]))).toMatchObject({ mode: "local" })
   })
 
   test("a symbolic link at the exclude file is kept and the file it names is edited", async () => {

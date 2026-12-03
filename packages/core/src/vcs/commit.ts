@@ -189,9 +189,14 @@ export const commitScope = (
     )
   })
 
-/** The state mode of this clone, from git config; an unknown value is a usage failure. */
+/**
+ * The state mode of this clone, from git config; an unknown value is a usage failure. Without one
+ * the commit rules of `branch` and `local` agree (state never rides a work commit), so it reads as
+ * `branch`.
+ */
 const stateMode = gitMaybe(["config", "--get", STATE_MODE_KEY]).pipe(
   Effect.flatMap(parseStateMode),
+  Effect.map((mode): StateMode => mode ?? "branch"),
   Effect.mapError(
     (error) =>
       new Usage({

@@ -105,7 +105,7 @@ const WRITER = {
 const project = async (mode: "branch" | "local") => {
   const dir = await initRepo()
   await seed(dir, { "a.txt": "a\n" })
-  if (mode === "local") await sh(dir, ["git", "config", "holyagent.stateMode", "local"])
+  await sh(dir, ["git", "config", "holyagent.stateMode", mode])
   await checkedCli(["intent", "create"], '{"objective":"Ship it"}', dir)
   const { stdout } = await checkedCli(["assignment", "dispatch"], JSON.stringify(WRITER), dir)
   const [fields = "", prompt = ""] = stdout.split("\nprompt:\n")

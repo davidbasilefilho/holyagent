@@ -354,6 +354,7 @@ describe("direct shared application operations", () => {
         return result.stdout
       }
       git("init", "-b", "main")
+      git("config", "holyagent.stateMode", "branch")
       git("config", "user.name", "Fixture")
       git("config", "user.email", "fixture@example.test")
       git("commit", "--allow-empty", "-m", "fixture")
@@ -459,6 +460,7 @@ describe("direct shared application operations", () => {
         if (result.status !== 0) throw new Error(result.stderr)
       }
       git("init", "-b", "main")
+      git("config", "holyagent.stateMode", "branch")
       git("config", "user.name", "Fixture")
       git("config", "user.email", "fixture@example.test")
       git("commit", "--allow-empty", "-m", "fixture")
