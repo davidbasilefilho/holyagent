@@ -26,7 +26,7 @@ test("the installation router resolves the environment before questions and has 
     { path: guides.cloud, questions: "None" },
     { path: guides.pi, questions: "As needed outside Cloud" },
     { path: guides.codex, questions: "As needed outside Cloud" },
-    { path: guides.claude, questions: "As needed outside Cloud" },
+    { path: guides.claude, questions: "As needed for scope" },
   ])
   expect(choices).toContain("if the user has not already chosen one")
   expect(choices).toContain("ask one question per reply")
@@ -62,11 +62,27 @@ test("each outside route only previews its explicit setup target", async () => {
     [guides.codex, "codex"],
     [guides.claude, "claude"],
   ] as const) {
-    const commands = (await read(guide)).match(/^holyagent setup .+$/gm)
+    const commands = (await read(guide)).match(/^ *holyagent setup .+$/gm)
     expect(commands).toHaveLength(1)
-    expect(commands?.[0]?.split(" ")[2]).toBe(target)
+    expect(commands?.[0]?.trimStart().split(" ")[2]).toBe(target)
     expect(commands?.[0]).toContain("--non-interactive --dry-run")
   }
+})
+
+test("Claude Code is a maintained route with separate local and cloud plugin discovery", async () => {
+  const guide = await read(guides.claude)
+  const local = section(guide, "Local installation")
+  const hosted = section(guide, "Claude Code in the cloud")
+  expect(guide).toContain("HolyAgent maintains official support")
+  expect(local).toContain("claude plugin marketplace add davidbasilefilho/holyagent")
+  expect(local).toContain("claude plugin install holyagent@holyagent --scope user")
+  expect(local).toContain("claude plugin update holyagent@holyagent --scope user")
+  expect(local).toContain("claude --agent holyagent:holyagent")
+  expect(local).toContain("does not install the Claude Code plugin or prove that it loaded")
+  expect(hosted).toContain("claude.ai/customize/plugins")
+  expect(hosted).toContain("does not carry over")
+  expect(hosted).not.toContain("claude plugin install")
+  expect(section(guide, "Verify the integration")).toContain("not native startup or execution")
 })
 
 test("the README leaves the Cloud details collapsed and offers two paths", async () => {

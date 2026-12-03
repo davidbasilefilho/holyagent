@@ -4,13 +4,13 @@
 
 The maintainer's words: "also I want holyagent pi to be compatible with t3 code", in scope "In 0.3.0"; then "t3code shall be the primary interface for the pi integration, so we will deeply integrate with it. that means we can rely on its integrated browser, computer use, as well as enable anything beneficial we can from it globally or locally".
 
-The research read T3 Code's documentation and pull requests on 2026-11-07. Several T3 source files were read through mirrors rather than upstream `main`; those links are labelled "third-party", and so are the third-party packages. T3's Pi provider is Early Access, so details change: the T3 release must be checked before a detail is relied on ([To verify](#to-verify)). "Inference:" marks a conclusion drawn here, not a stated fact. The legacy Claude plugin integration is described in [usage.md](../usage.md#t3-code).
+The research read T3 Code's documentation and pull requests on 2026-11-07. Several T3 source files were read through mirrors rather than upstream `main`; those links are labelled "third-party", and so are the third-party packages. T3's Pi provider is Early Access, so details change: the T3 release must be checked before a detail is relied on ([To verify](#to-verify)). "Inference:" marks a conclusion drawn here, not a stated fact. For the maintained standalone Claude integration, see [Claude Code](../install/claude-code.md).
 
 ## The decisions
 
 | Area                  | Decision                                                                                                                                                                               | Detail                                                                    |
 | --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| Primary interface     | T3 Code is the only supported interface. HolyAgent relies on T3 features instead of rebuilding them.                                                                                   | [Primary interface](#the-primary-interface)                               |
+| Primary interface     | T3 Code is the supported interface for the Pi integration. HolyAgent relies on T3 features instead of rebuilding them.                                                                 | [Primary interface](#the-primary-interface)                               |
 | How T3 runs Pi        | `pi --mode rpc` on the user's own Pi 0.80.5 or newer, enabled in T3 Settings. The Pi 1.x the lockfile resolves satisfies the floor. HolyAgent sets no launch args for mode or session. | [How T3 runs Pi](#how-t3-runs-pi)                                         |
 | Dialogs and UI        | T3 renders Pi’s synchronous questions. The native todo panel and asynchronous Pi questions are not supported ([details](#dialogs-and-status-only)).                                    | [Dialogs and status](#dialogs-and-status-only)                            |
 | Approval              | HolyAgent threads run in T3's Full access mode. The docs say so, and HolyAgent's extension warns in Supervised and Auto-accept edits; setup writes no access mode.                     | [Full access](#full-access-is-required)                                   |
@@ -25,7 +25,7 @@ The research read T3 Code's documentation and pull requests on 2026-11-07. Sever
 
 ## The primary interface
 
-T3 Code is HolyAgent’s only supported interface. Start with the [quickstart](../usage.md#install) or [migration guide](../usage.md#migrate-to-t3-code). HolyAgent uses Pi as its backend and relies on T3 Code's browser, dialogs, pickers and worktrees.
+T3 Code is the supported interface for HolyAgent’s Pi backend. Start with the [quickstart](../usage.md#install) or [migration guide](../usage.md#migrate-to-t3-code). HolyAgent uses Pi as its backend and relies on T3 Code's browser, dialogs, pickers and worktrees.
 
 ## How T3 runs Pi
 
@@ -129,6 +129,16 @@ The Linux 0.62.1 driver passed the MCP handshake and a read-only `list_windows` 
 T3's device tools (`device_list`, `device_open`, `device_screenshot`, `device_close`; taps and typing go through the `agent-device` CLI) cover iOS simulators and Android emulators. They need macOS with Xcode for iOS or the Android SDK. They are enabled in T3 under Settings, Integrations, Devices, "Agent device access", and the session is restarted afterwards ([devices.md](https://git.cafe/pingdotgg/t3code/blob/d06f0ff1048d42a156824765316c5a2dc54f5bca/docs/user/devices.md), third-party mirror).
 
 Decided (the root's default from the maintainer's "enable anything beneficial"): device access is enabled where the host supports it. The research found no documented way for a Pi session to reach `device_*`; the orchestrator doc lists only the `preview` and `orchestration` credential capabilities. Whether Pi reaches it, and so whether the visual roles can use it, is verified during implementation. The `device_*` tools are kept by the deactivation rule above. If Pi reaches them, the fixed set pins them for the visual roles, which the implementation settles.
+
+### Preparing the local Android device host
+
+In the public setup, select **T3 Device Simulator**. On a fresh Windows x64 user profile, setup reports the default SDK path without silently downloading or accepting terms. To prepare the SDK:
+
+1. Review Google's terms on the official download page and download the original Windows **Command-line Tools** ZIP. Use `holyagent setup pi --device-access on --android-sdk-tools-zip "<absolute ZIP path>"`. Setup verifies the pinned Google archive and imports it into the default user SDK without running it or replacing existing tools. [Official Android downloads](https://developer.android.com/studio#command-tools)
+2. Run the displayed `sdkmanager --licenses` command with a compatible JDK in your own terminal. Review and answer Google's prompts yourself. HolyAgent supplies no input. [SDK Manager licenses](https://developer.android.com/tools/sdkmanager#licenses)
+3. Rerun `holyagent setup pi --device-access on`. Setup uses the official Windows SDK Manager to install missing Platform-Tools and Emulator packages with stdin closed, then verifies them on disk. SDK preparation does not require virtualization or FFmpeg. The setup checks AVD and live-video prerequisites separately. No global PATH change, elevation, or license acceptance is performed by setup.
+
+T3's local Android host requires Platform-Tools, Emulator and the current Command-line Tools layout (including `cmdline-tools/latest/bin/avdmanager.bat` on Windows). Setup separately checks for a configured AVD, its system image, hardware acceleration, and a trusted `ffmpeg` that advertises `libx264`. It honors `SERVE_EMU_FFMPEG` before PATH. That probe runs in the setup environment, so it cannot establish that a running T3 server has the same PATH or that video works. Update the **environment server** if needed, restart it, then open the Device panel in a project, list and start or attach to the AVD, and verify changing video. [T3 device host prerequisites](https://github.com/pingdotgg/t3code/blob/v0.1.13/docs/user/devices.md#host-prerequisites)
 
 ## T3 settings written by setup
 

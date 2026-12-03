@@ -4,16 +4,24 @@ HolyAgent gives your coding agent a workflow for direct fixes and larger deliver
 
 Describe what you want. For coordinated work, the root records an Intent, gives specialists scoped Assignments, and checks the result against evidence before accepting it.
 
-[T3 Code](https://github.com/pingdotgg/t3code) is the supported interface for local development. HolyAgent runs through T3 Code’s Pi provider; Pi is the backend, not a separate supported interface. Claude Code Cloud and [Codex Cloud](docs/install/codex-cloud.md) are also supported.
+HolyAgent maintains official support for its integrations with Claude Code, T3 Code through Pi, and Codex. Each host loads the integration through its own mechanisms.
 
 ## How do I install it?
 
-For local development, install and open T3 Code, then follow the [T3 Code quickstart](docs/usage.md#install) to install the backend, run `holyagent setup` and open your first thread. See [migration](docs/usage.md#migrate-to-t3-code) if you are moving from standalone Claude Code or Pi.
+Choose the matching guide in [INSTALL.md](INSTALL.md), including [Claude Code locally or in the cloud](docs/install/claude-code.md), [T3 Code with Pi](docs/install/t3-pi.md), and [native Codex](docs/install/codex-native.md).
 
 For agent-led setup, copy this into your agent:
 
 ```text
-Install HolyAgent by following INSTALL.md in this checkout, or https://github.com/davidbasilefilho/holyagent/blob/dev/INSTALL.md if you do not have the checkout. Detect the environment first and follow only the matching route. Report what you verified and what remains.
+Install HolyAgent. Detect the environment first and follow only the matching route.
+
+In the HolyAgent checkout, use its local INSTALL.md and keep its guides, helpers and scripts on that checkout's revision. Do not use unrelated checkouts as the source.
+
+Without the HolyAgent checkout, use the exact published version I requested or resolve the requested npm channel once to an exact version. If I did not request a version or channel, resolve the stable version once with npm view holyagent@latest version. If npm cannot query it, read the latest tag at https://registry.npmjs.org/-/package/holyagent/dist-tags. Confirm the matching official GitHub release tag holyagent-VERSION, replacing VERSION with that exact package version, then use https://github.com/davidbasilefilho/holyagent/blob/holyagent-VERSION/INSTALL.md. If that release has no INSTALL.md, use docs/usage.md#install from the same tag only for a supported target. Install holyagent@VERSION and keep follow-up links and scripts on the same release revision. If the version, tag or supported instructions cannot be verified, report the gap instead of switching branches or channels.
+
+For an explicitly requested unpublished Codex Cloud candidate, use the supplied full reviewed commit SHA for INSTALL.md, its guide, helper scripts and the candidate package procedure. Do not resolve the package from latest or dev, and do not follow moving branch links. If the pinned route is missing, stop and report what is unavailable.
+
+Report what you verified and what remains.
 ```
 
 <details>

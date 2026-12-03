@@ -30,10 +30,6 @@ hooks {
         check = new Command {
           argv = List(
             "git", "add", "-A", "--",
-            ".agents/skills/holyagent-workflow",
-            ".agents/skills/hillclimb",
-            ".agents/skills/babysit",
-            ".agents/skills/instruction-writing",
             ".claude-plugin/marketplace.json",
             "packages/integrations/claude/dist",
             "packages/integrations/pi/dist",

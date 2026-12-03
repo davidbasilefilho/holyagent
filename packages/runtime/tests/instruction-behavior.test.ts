@@ -4,11 +4,7 @@ import { join } from "node:path"
 import { Effect } from "effect"
 
 import { PI_ROOT_PROMPTS } from "../src/pi/root-prompt.ts"
-import {
-  CODEX_STARTUP_GUIDANCE,
-  codexMarketplaceFiles,
-  codexSkillFiles,
-} from "../src/setup/codex/assets.ts"
+import { CODEX_STARTUP_GUIDANCE, codexMarketplaceFiles } from "../src/setup/codex/assets.ts"
 import { codexStartupFiles } from "../src/setup/codex/startup.ts"
 
 const claude = join(import.meta.dir, "../../integrations/claude/dist/agents/holyagent.md")
@@ -72,13 +68,6 @@ test("comparison and steering guidance reaches each root and the standalone Code
     expect(guidance, surface).toMatch(/each.*before changing/i)
     expect(guidance, surface).toMatch(/repeat.*original wording/i)
     expect(guidance, surface).toMatch(/["“]no["”].*stop.*scope/i)
-  }
-})
-
-test("repo-scoped Codex skills match the plugin at the same source revision", async () => {
-  for (const { path, content } of codexSkillFiles) {
-    const repoSkill = Bun.file(join(import.meta.dir, "../../../.agents", path))
-    expect(await repoSkill.text(), repoSkill.name).toBe(content)
   }
 })
 
