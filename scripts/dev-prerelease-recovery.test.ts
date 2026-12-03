@@ -1,12 +1,14 @@
 import { describe, expect, test } from "bun:test"
 
-import { Effect, Exit } from "effect"
+import { $ } from "bun"
+import { Cause, Effect, Exit } from "effect"
 
 import {
   type DevReleaseState,
   type DevReleaseStep,
   planDevRelease,
   reconcileDevRelease,
+  runLocal,
   RecoveryError,
   verifyOriginalDevRun,
 } from "./dev-prerelease-recovery.ts"
@@ -199,5 +201,22 @@ describe("the historical dev publication is bound to its first, signed attempt",
         ),
       ).toBe(true)
     }
+  })
+})
+
+describe("local command failures", () => {
+  test("keep the command output so a rejected GitHub write is diagnosable", async () => {
+    const script =
+      'console.log(\'{"message":"Validation Failed"}\'); console.error("gh: HTTP 422"); process.exit(1)'
+    const exit = await Effect.runPromiseExit(
+      runLocal($`${process.execPath} -e ${script}`, "Cannot create the exact immutable dev tag"),
+    )
+    const error = Exit.isFailure(exit) ? Cause.squash(exit.cause) : undefined
+    expect(error).toBeInstanceOf(RecoveryError)
+    expect(error).toMatchObject({
+      detail: expect.stringMatching(
+        /^Cannot create the exact immutable dev tag: .*HTTP 422[\s\S]*Validation Failed/,
+      ),
+    })
   })
 })

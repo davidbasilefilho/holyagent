@@ -5,7 +5,13 @@ import { join } from "node:path"
 
 import { Cause, Effect, Exit } from "effect"
 
-import { type NpmResult, type NpmRunner, publishArtifact, PublishError } from "./npm-publishing.ts"
+import {
+  type NpmResult,
+  type NpmRunner,
+  publishArtifact,
+  PublishError,
+  readbackAttempts,
+} from "./npm-publishing.ts"
 import { DevPublicationError, type verifyDevPublication } from "./verify-dev-publication.ts"
 
 // Refuse fixtures under an existing repository, even when the system temp directory is overridden.
@@ -184,6 +190,14 @@ describe("packed npm publication", () => {
       )
       expect(Exit.isSuccess(propagated.result)).toBe(true)
       expect(propagated.calls.map(([command]) => command)).toEqual(["view", "publish"])
+      // npm went public 5.5 minutes after the publish step began in the runs that failed on
+      // 2026-12-02 and 2026-12-03, which is 22 fifteen-second readbacks.
+      const slow = [...absent(), devHead(), devTag("previous")]
+      for (let attempt = 1; attempt < 22; attempt++) slow.push(devHead(), devTag("previous"))
+      slow.push(devHead(), devTag(), devHead())
+      const slowPublication = await exercise(slow, [missing, ok()])
+      expect(Exit.isSuccess(slowPublication.result)).toBe(true)
+      expect(slowPublication.calls.map(([command]) => command)).toEqual(["view", "publish"])
       for (const github of [
         [new Response("{}"), object("commit", other)],
         [new Response("{}"), object("tag", other), object("commit", other)],
@@ -380,14 +394,14 @@ describe("protected dev publication recovery", () => {
 
       const invisible = await exercise({
         responses: [missing, staged()],
-        channels: Array<string>(17).fill("old"),
+        channels: Array<string>(readbackAttempts).fill("old"),
       })
       expect(invisible.error).toMatchObject({
         detail: expect.stringContaining("within the readback window"),
       })
       expect(invisible.calls).toEqual([view, publish])
       expect(invisible.verified).toEqual([])
-      expect(invisible.waits).toBe(16)
+      expect(invisible.waits).toBe(readbackAttempts - 1)
 
       for (const rejected of [
         staged(`${version}-other`),
