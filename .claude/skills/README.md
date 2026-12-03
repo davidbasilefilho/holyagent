@@ -10,11 +10,13 @@ HolyAgent's AGENTS.md, authorized task scope and release/validation rules still 
 are reference material; installing them does not authorize releases, deployments, settings changes,
 new downloads or self-updates. HolyAgent's dependency updater remains the authoritative refresh path.
 
-## HolyAgent's Codex skills
+## Repository skills
 
-The build generates HolyAgent's shared skill catalog from the GPT-6.2 instruction family here.
-The local Codex marketplace and portable Cloud ZIP embed those same files. Edit the instruction
-sources under `packages/runtime/src/instructions/`, not these copies or the bundled payload.
-The vendored preferences above are separate repository skills and not part of the HolyAgent
-catalog. Codex can discover the generated copies as repository skills without a workspace plugin.
-Only the host's native inventory or load evidence establishes discovery in a running task.
+Keep checkout-specific skills here. `.agents/skills` is a relative symlink to this directory.
+HolyAgent’s packaged skills live in the integrations, not in this directory.
+
+Git checks out this link normally on macOS and Linux filesystems that support symlinks.
+On Windows, enable Developer Mode (or use an account allowed to create symbolic links) and
+clone with `git clone -c core.symlinks=true <url>`. With `core.symlinks=false`, Git writes the
+target as a text file, not a directory; `.claude/skills` remains the canonical directory.
+See [Git's core.symlinks documentation](https://git-scm.com/docs/git-config#Documentation/git-config.txt-coresymlinks).

@@ -23704,6 +23704,8 @@ var init_captures = () => {};
 
 var evidence_and_steering_default = `## Evidence and steering
 
+- Before asking for CI or PR facts, use \`babysit\` to consult available checks, job logs, PR conversation and reviews. Distinguish denied access from a source not yet checked. Continue authorized independent work. Ask only for a needed decision, authorization or fact you cannot obtain through authorized sources.
+
 - Read the request in context. A polite request phrased as a question can ask you to act. A mention, suggestion or capability question is not approval. Verify a single fact or a comparison without changing state unless a change is independently authorized.
 - Answer a direct status or explanation question in that turn. Continue authorized work the question does not change. Lead with the outcome and separate what was verified from what was not verified and why. A nearby passing check is not evidence for an unverified result.
 - Distinguish questions from assertions and participants from organizers. A request to verify a comparison does not authorize a change. Investigate this turn and report evidence per option, including what you cannot verify and why. A status report or a promise to investigate is not the comparison. Keep the state unchanged for the verification request.
@@ -23756,6 +23758,15 @@ For a standalone push, follow its commit without assuming a PR or publication. F
 - Diagnose failures on the current attempt. Fix reversible, in-scope causes and revalidate the new exact SHA. Confirm a suspected baseline failure rather than labeling it environmental. Respect approval, permissions, required gates and the scope of any retry.
 - Verify each expected output where it is delivered. A green build is not publication. If a release or package was expected, verify its exact version, revision and availability through the authoritative release or registry surface. Keep tracking until every expected item is verified or has a named blocker.
 - With no PR, finish when that commit's applicable checks and expected outputs are verified or blocked. Do not create a PR or wait for a merge just to finish monitoring.
+
+## Read evidence before asking
+
+- Inspect check runs and annotations for the exact revision and read failed job logs. For a PR, read the PR conversation, reviews and review threads, including bot comments. Use authorized tools. A restricted external dashboard is not evidence that the PR or check annotations are inaccessible.
+- Take the reported finding type, file path, line anchor and reported revision from the accessible source when present. Attribute the report and say what you could verify independently. Do not retrieve or copy secret values to explain a finding. Do not ask the user to relay information already available to you.
+- If access is denied, name the blocked source and the specific missing fact. If a source has not been checked, check it before calling it blocked. Continue independent authorized work. Ask only for a needed decision or authorization, or for essential information no authorized source can supply. Never bypass access or replace required approval.
+
+- Visible comment: \u201CFixture policy finding at \`sample/config.txt#L17\` on \`fixture-head\`.\u201D Even if the dashboard is restricted, use the comment's metadata without a question and leave independent confirmation separate.
+- Access denied: The authorized connector gets 403 for the needed evidence, and no accessible source provides a location. Keep the location Unknown, continue independent checks and ask for authorized access or the minimum non-sensitive metadata only if that missing fact is essential.
 
 ## Pull requests and merge
 
@@ -24046,6 +24057,8 @@ Use the repository's gates. Verify each material claim at its real entry point w
 Use \`babysit\` after a relevant push, when opening or updating a pull request, and after a merge. Confirm the expected post-merge outputs before closing delivery.
 
 ## Evidence and steering
+
+- Before asking for CI or PR facts, use \`babysit\` to consult available checks, job logs, PR conversation and reviews. Distinguish denied access from a source not yet checked. Continue authorized independent work. Ask only for a needed decision, authorization or fact you cannot obtain through authorized sources.
 
 - Read the request in context. A polite request phrased as a question can ask you to act. A mention, suggestion or capability question is not approval. Verify a single fact or a comparison without changing state unless a change is independently authorized.
 - Answer a direct status or explanation question in that turn. Continue authorized work the question does not change. Lead with the outcome and separate what was verified from what was not verified and why. A nearby passing check is not evidence for an unverified result.
@@ -29644,7 +29657,7 @@ var CacheTtlFlag, SwitchFlag, ScopeFlag, FormFlag, allowSearchToolPreparation = 
   return {
     path: target === undefined ? ["setup"] : ["setup", target],
     usage,
-    summary: target === "claude" ? "Configure the existing Claude plugin, preserving your settings" : "Configure HolyAgent for T3 Code, skipping every step already done",
+    summary: target === "claude" ? "Configure HolyAgent for Claude Code, preserving your settings" : "Configure HolyAgent for T3 Code, skipping every step already done",
     output: "report lines: `+` added, `=` already in place, `-` skipped (with --undo: removed), `~` kept or needs you, `!` failed; exit 1 when any step failed",
     notes: [
       "Pi setup uses user scope by default and checks that T3 Code was opened at least once. It does not change Claude Code settings unless you also select Claude Code in bare interactive setup",
@@ -30078,7 +30091,7 @@ var init_setup3 = __esm(() => {
     publicPiSetup("pi"),
     {
       ...setupCommand("claude", CLAUDE_USAGE),
-      summary: "Configure an existing Claude Code plugin installation",
+      summary: "Configure HolyAgent for Claude Code, preserving your settings",
       flags: {
         scope: "string",
         undo: "boolean",
@@ -39318,6 +39331,10 @@ var switches, commandUsage = (command) => command.path[0] === "setup" ? command.
       "",
       "The interactive screen lets you choose T3 Code/Pi, Claude Code or Codex and review changes.",
       "Unattended bare setup targets Pi."
+    ] : command.path[1] === "claude" ? [
+      "",
+      "Install the HolyAgent plugin through Claude Code before configuring its scope.",
+      "This command reviews or updates settings, not the plugin or a running session."
     ] : [] : (command.notes?.length ?? 0) > 0 ? ["", "Details:", ...command.notes ?? []] : []
   ].join(`
 `);

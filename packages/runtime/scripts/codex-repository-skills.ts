@@ -15,13 +15,9 @@ const skills = await Effect.runPromise(
 validateOwnedGuidance(skills)
 const files = skills.map(({ path, content }) => ({ path: `skills/${path}`, content }))
 
+// The payload is the only output: packaged skills stay out of the checkout's skill directory.
 if (Bun.argv[2] === "--stage") {
-  const repositorySkills = files.map(({ path }) => `.agents/${path}`)
-  // Stage only files this renderer owns, not the unrelated skills and preferences nearby.
-  await $`git --literal-pathspecs add -A -- ${[payload, ...repositorySkills]}`.cwd(root)
+  await $`git --literal-pathspecs add -A -- ${payload}`.cwd(root)
 } else {
   await Bun.write(join(root, payload), jsonText(files))
-  for (const { path, content } of files) {
-    await Bun.write(join(root, ".agents", path), content, { createPath: true })
-  }
 }

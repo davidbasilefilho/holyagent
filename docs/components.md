@@ -1,6 +1,6 @@
 # Components
 
-For the supported T3 Code workflow, start at [Install](usage.md#install). Descriptions of the Claude plugin and its setup below are internal and legacy reference.
+Start with [INSTALL.md](../INSTALL.md) for the matching host. HolyAgent maintains the [Claude Code plugin](install/claude-code.md) and the other integrations independently of their host vendors.
 
 The prerequisite installers (`install/wsl-install.sh` for WSL Ubuntu and `install/windows-install.ps1` for native Windows) install Node, Bun, Git and GitHub CLI. They do not install T3 Code, Pi or HolyAgent. Use the [quickstart](usage.md#install) after running the installer for the environment where T3 Code can launch Pi. If T3 Code runs on Windows and does not launch Pi through WSL, install the backend on Windows.
 

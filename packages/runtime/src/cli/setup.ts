@@ -366,7 +366,7 @@ const setupCommand = (target?: SetupTarget, usage = SETUP_USAGE): Command => {
     usage,
     summary:
       target === "claude"
-        ? "Configure the existing Claude plugin, preserving your settings"
+        ? "Configure HolyAgent for Claude Code, preserving your settings"
         : "Configure HolyAgent for T3 Code, skipping every step already done",
     output:
       "report lines: `+` added, `=` already in place, `-` skipped (with --undo: removed), `~` kept or needs you, `!` failed; exit 1 when any step failed",
@@ -885,7 +885,7 @@ export const PUBLIC_SETUP_COMMANDS: ReadonlyArray<Command> = [
   publicPiSetup("pi"),
   {
     ...setupCommand("claude", CLAUDE_USAGE),
-    summary: "Configure an existing Claude Code plugin installation",
+    summary: "Configure HolyAgent for Claude Code, preserving your settings",
     flags: {
       scope: "string",
       undo: "boolean",

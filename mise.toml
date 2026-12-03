@@ -42,7 +42,7 @@ description = "Run the test suite"
 run = "bun test"
 
 [tasks.build]
-description = "Generate integrations and repository Codex skills from the instruction and runtime sources"
+description = "Generate integrations and the Codex skill payload from the instruction and runtime sources"
 run = [
   "bun packages/runtime/scripts/codex-repository-skills.ts",
   "bun packages/integrations/claude/build.ts",

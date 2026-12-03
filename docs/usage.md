@@ -60,15 +60,17 @@ The result shows changes, warnings and next steps. Use **Full details** or press
 ## Migrate to T3 Code
 
 - **From standalone Pi:** Follow the quickstart from the T3 Code install step. A user-scope install and the same Pi provider authentication can be reused. Use the same published npm version for the extension and CLI. If switching the extension from Git to npm, remove its old Git source before adding the npm source. A project-local install is subject to Pi's project trust checks in RPC mode; prefer a user-scope install and avoid declaring the same package in both scopes.
-- **From standalone Claude Code or claude.ai:** Install T3 Code and the Pi backend using the quickstart. A Claude plugin install does not install the Pi package, and account authentication does not carry over to the new provider. Review your model routes and capabilities in [configuration](pi/configuration.md) rather than copying Claude settings to Pi. If you no longer use the old integration, run its existing setup command with `--undo` in the original scope before disabling or uninstalling the plugin. This is optional; do not delete `.holyagent/` or its state branch. Open the same repository to retain its shared state, and let any active standalone session finish before resuming in T3 Code. Chat history and in-flight sessions do not migrate.
+- **From standalone Claude Code or claude.ai:** Install T3 Code and the Pi backend using the quickstart. A Claude plugin install does not install the Pi package, and account authentication does not carry over to the new provider. Review your model routes and capabilities in [configuration](pi/configuration.md) rather than copying Claude settings to Pi. If you choose to stop using the Claude Code integration, run its existing setup command with `--undo` in the original scope before disabling or uninstalling the plugin. This is optional; do not delete `.holyagent/` or its state branch. Open the same repository to retain its shared state, and let any active standalone session finish before resuming in T3 Code. Chat history and in-flight sessions do not migrate.
 
-## Legacy Claude integration reference
+<a id="legacy-claude-integration-reference"></a>
 
-The Claude-specific sections below describe historical behavior and the retained development integration. Its `/holyagent:setup` command uses the plugin's bundled runtime. Follow the [T3 Code quickstart](#install) for the supported installation.
+## Claude Code integration
+
+The [Claude Code guide](install/claude-code.md) covers both local and Anthropic-hosted installation. Its `/holyagent:setup` command uses the plugin's bundled runtime. Migration from older state formats is separate from support for Claude Code.
 
 ## User settings
 
-The retained Claude plugin's setup command does this as its last step. A plugin can only set `agent` and `subagentStatusLine`, so the rest of the recommended settings are this command's job. It adds the missing keys to the settings file of `--scope` (your user settings, `~/.claude/settings.json` or the file in `CLAUDE_CONFIG_DIR`, unless you pick another or your own untracked local file selects `local`) and never changes a value that is already set (`+` added, `=` already that value, `~` kept, with the recommendation shown). The settings step's only other write is its record of the keys it added, `holyagent/setup-records.json` under `CLAUDE_CONFIG_DIR` (else `~/.claude`), with mode 600 (see [Scope and undo](#scope-and-undo)).
+The Claude Code plugin's setup command does this as its last step. A plugin can only set `agent` and `subagentStatusLine`, so the rest of the recommended settings are this command's job. It adds the missing keys to the settings file of `--scope` (your user settings, `~/.claude/settings.json` or the file in `CLAUDE_CONFIG_DIR`, unless you pick another or your own untracked local file selects `local`) and never changes a value that is already set (`+` added, `=` already that value, `~` kept, with the recommendation shown). The settings step's only other write is its record of the keys it added, `holyagent/setup-records.json` under `CLAUDE_CONFIG_DIR` (else `~/.claude`), with mode 600 (see [Scope and undo](#scope-and-undo)).
 
 | Key                                     | Value                                                        |
 | --------------------------------------- | ------------------------------------------------------------ |
@@ -85,7 +87,7 @@ The retained Claude plugin's setup command does this as its last step. A plugin 
 
 **The root's effort and window.** The root agent file declares `effort: high`, but Claude Code ignores an agent's `effort` when the agent is the main thread (anthropics/claude-code#81677, #97829); the field applies when the root runs as a subagent. The main thread's level comes from your settings, and a plugin cannot ship them: a plugin's `settings.json` honors only `agent` and `subagentStatusLine`, and a top-level `effortLevel` in user settings does not apply to Opus 5.5, so the level and the window are per-model `modelSettings` entries (minimum versions under [Claude Code version](requirements.md#claude-code-version)). `holyagent setup` and `holyagent doctor` check for them, this repository's `.claude/settings.json` carries the same block, and an existing value of yours is kept. `/effort` and `/autocompact` write these keys too.
 
-- **A claude.ai cloud session** has its own container, so the settings on your machine do not reach it. Run `/holyagent:setup` in the session (setup still merges the user settings there), or commit the same `modelSettings` block to the repository's `.claude/settings.json`, which every session of that repository reads. `CLAUDE_CODE_AUTO_COMPACT_WINDOW=450000` in the cloud environment's variables sets the window alone.
+- **A Claude Code cloud session** does not read your local user settings. Use the [hosted route](install/claude-code.md#claude-code-in-the-cloud) and check which settings the session reads before applying the `modelSettings` block. A repository setting only applies to sessions that read that repository's settings.
 - **A Sonnet root** ([below](#run-the-root-on-sonnet)) is keyed by its own model name: add `"claude-sonnet-5-5": { "effortLevel": "high", "autoCompactWindow": 450000 }` under `modelSettings` in your user settings or the project file; setup writes only the Opus entry.
 - **The key follows the model the `opus` alias resolves to.** `holyagent setup` and `holyagent doctor` write and check `claude-opus-5-5` only, so when the alias moves to another model, add the same entry under that model's name.
 - **Never set `CLAUDE_CODE_EFFORT_LEVEL`.** It overrides the `effort` of every specialist, which the routes set.
@@ -98,7 +100,7 @@ The project state is a `.holyagent/` folder created by the first `intent create`
 
 ## Scope and undo
 
-The retained Claude plugin's `setup` and `doctor` commands take `--scope` to pick the settings file, named like Claude Code's own [scopes](https://code.claude.com/docs/en/settings):
+The Claude Code plugin's `setup` and `doctor` commands take `--scope` to pick the settings file, named like Claude Code's own [scopes](https://code.claude.com/docs/en/settings):
 
 | Scope            | File                                                                                        |
 | ---------------- | ------------------------------------------------------------------------------------------- |
@@ -111,7 +113,7 @@ The retained Claude plugin's `setup` and `doctor` commands take `--scope` to pic
 ```sh
 claude plugin marketplace add davidbasilefilho/holyagent
 claude plugin install holyagent@holyagent --scope local     # or --scope project
-holyagent setup --scope local                               # same scope; /holyagent:setup --scope local in a session
+holyagent setup claude --scope local                        # or /holyagent:setup --scope local
 ```
 
 If you already installed it for your user, remove that copy first with `claude plugin uninstall holyagent@holyagent` (user scope by default), or turn it off there with `claude plugin disable holyagent@holyagent --scope user` (both take `--scope`; see `claude plugin --help`). `holyagent setup --undo` removes `enabledPlugins["holyagent@holyagent"]` from the `--scope` file only when setup recorded adding it; when the plugin install wrote that key first, undo keeps it and reports `~`, so disable or uninstall the plugin at that scope to turn it off. `--scope local` keeps the install to you and `--scope project` shares it with everyone who clones the repository, who then each run `claude plugin install holyagent@holyagent --scope project` once.
@@ -136,11 +138,11 @@ Claude Code installs a plugin at one of three scopes, and each records `enabledP
 
 ```sh
 claude plugin install holyagent@holyagent --scope local
-holyagent setup                     # writes .claude/settings.local.json: the plugin is enabled there
+holyagent setup claude --scope local  # writes .claude/settings.local.json
 holyagent doctor                    # checks the same file
 ```
 
-For a project-scope install, name the scope: `holyagent setup --scope project` and `holyagent doctor --scope project`.
+For a project-scope install, name the scope: `holyagent setup claude --scope project` and `holyagent doctor --scope project`.
 
 The session-start hint already checks the user, project and local settings ([First launch](#install)). The Pi integration has its own two scopes, global and project-local ([Pi](#pi)), and claude.ai chat and Cowork install per account ([claude.ai](#claudeai)). The one `--scope` of `holyagent setup` and `holyagent doctor` covers both hosts: `user` is Claude's user settings and Pi's global settings, and `project` and `local` are Claude's project or local file and Pi's project `.pi/settings.json`; the table is in [pi/installation.md](pi/installation.md#global-and-project-local-installs).
 
@@ -148,7 +150,7 @@ The session-start hint already checks the user, project and local settings ([Fir
 
 ## Pi
 
-HolyAgent also runs on the Pi coding agent, as a Pi package with the same root, the 18 specialists and the skills ([components.md](components.md), [pi/README.md](pi/README.md)). Pi runs on Node.js; the package's CLI runs on Bun, so both must be installed. **T3 Code is the only supported interface for HolyAgent**: it runs your own Pi through `pi --mode rpc`, and HolyAgent uses its browser, dialogs, pickers and worktrees ([pi/t3-code.md](pi/t3-code.md)).
+HolyAgent also runs on the Pi coding agent, as a Pi package with the same root, the 18 specialists and the skills ([components.md](components.md), [pi/README.md](pi/README.md)). Pi runs on Node.js; the package's CLI runs on Bun, so both must be installed. **T3 Code is the supported interface for the Pi backend**: it runs your own Pi through `pi --mode rpc`, and HolyAgent uses its browser, dialogs, pickers and worktrees ([pi/t3-code.md](pi/t3-code.md)).
 
 Follow [Install](#install) for user-scope setup. For project-local backend settings and their trust requirements, see [Pi installation](pi/installation.md#global-and-project-local-installs).
 
@@ -244,7 +246,7 @@ Codex compacts at [90% of the window](https://github.com/openai/codex/issues/103
 
 ## How a session works
 
-The root owns the conversation, decisions, acceptance and version control. It delegates implementation, checks and research to specialists, each routed to a model and effort. The root uses the [agent CLI](agent-cli-output.md) for Intents and Assignments. Run `holyagent-cli help [command]` for typed flags and TOON output. The retained Claude integration uses the same agent CLI through its bundled `scripts/holyagent-cli.js`. Read-only commands include `status`, `plan`, `reconcile`, `intent show|list` and `assignment show|list`. Assignment drafts use typed flags and reports pass by file. The root loads situational skills for tasks such as watching CI, state handoffs and visual review.
+The root owns the conversation, decisions, acceptance and version control. It delegates implementation, checks and research to specialists, each routed to a model and effort. The root uses the [agent CLI](agent-cli-output.md) for Intents and Assignments. Run `holyagent-cli help [command]` for typed flags and TOON output. The Claude Code integration uses the same agent CLI through its bundled `scripts/holyagent-cli.js`. Read-only commands include `status`, `plan`, `reconcile`, `intent show|list` and `assignment show|list`. Assignment drafts use typed flags and reports pass by file. The root loads situational skills for tasks such as watching CI, state handoffs and visual review.
 
 1. **Intent.** The root records one objective and its requirements (`intent create`). Your constraints go in verbatim as binding requirements, and every Assignment carries them as criteria.
 2. **Assignments.** Each unit of work is an Assignment: objective, scope, constraints, ownership paths for writers, criteria marked blocking or non-blocking across six dimensions (behavior, regressions, tests, scope, style, repo-standards) and evidence labels. Under the pi host an Assignment can also carry the screen capability (`screen: true`): its specialist then gets the computer-use, browser-use and T3 preview tools, and under Codex runs on GPT-6.1 Terra at medium or higher effort ([pi/screen.md](pi/screen.md)).
@@ -282,15 +284,7 @@ Sonnet 5.5 costs less than Opus 5.5 per token: $2 / $10 against $4 / $20 per mil
 
 ## claude.ai
 
-Chat and Cowork became one Claude on 2026-09-16 on claude.ai on the web, desktop and mobile ([announcement](https://claude.com/resources/articles/cowork-is-now-claude), [help article](https://support.claude.com/en/articles/16761823-claude-cowork-and-chat-are-one-claude)). A conversation starts as a chat and continues in a Cowork cloud session when a task needs to run code or work with files, and your plugins carry over. Anthropic's [plugin platform support](https://claude.com/docs/plugins/platform-support) page says plugin agents and hooks load in Cowork sessions and in Claude Code, and are skipped where a conversation stays plain chat; it also says commands load as skills and local MCP servers and settings are ignored in plain chat, and that a top-level `bin/` makes claude.ai refuse the whole plugin, which is why this plugin has no `bin/` folder (its executable is `scripts/holyagent`). The [skills documentation](https://code.claude.com/docs/en/skills.md) lists the frontmatter keys claude.ai skill uploads accept: `name`, `description`, `license`, `compatibility`, `metadata` and `allowed-tools`; HolyAgent's skills use `name` and `description`. So in plain chat, a conversation that has not moved into a Cowork session, only the plugin's skills load: there is no root agent, no runtime CLI calls and no hooks. In a Cowork session the agents and hooks load too. Inference: Anthropic's [platform support](https://claude.com/docs/plugins/platform-support) page says a plugin `settings` key is ignored in Cowork, and the plugin's `agent: holyagent` is such a key, so in Cowork the `agent` setting does not apply and the root there rests on the session-start hook, as in cloud sessions.
-
-**HolyAgent works correctly in claude.ai chat and Cowork.** The maintainer tested it in unified chat and Cowork sessions, and it works correctly there. What that means for the install:
-
-- **Plugins install per account, not per machine or per repository.** Install HolyAgent from Customize > Plugins in claude.ai; the install belongs to your account and syncs to Claude Code at its next session start ([platform support](https://claude.com/docs/plugins/platform-support), [support article](https://support.claude.com/en/articles/13837440-use-plugins-in-claude)). There is no local or global choice there and no project-level install; the user, project and local scopes of [Install scopes](#install-scopes) belong to Claude Code.
-- **In an organization, an Owner controls it.** An Owner can set a plugin to Not available, Available, Installed by default or Required, so the nearest thing to a team-wide install there is Installed by default or Required ([organization rollout](https://claude.com/docs/plugins/org-rollout), [support article](https://support.claude.com/en/articles/13837440-use-plugins-in-claude)).
-- **Plain chat still loads skills only.** A conversation that stays plain chat does not run the root or the CLI, as above.
-
-Cloud sessions (claude.ai/code) are a different case: plugins installed on your account are synced into them, and commits follow the cloud rules in [commit-authorship.md](commit-authorship.md).
+For Claude Code cloud sessions, use the [hosted installation and startup checks](install/claude-code.md#claude-code-in-the-cloud). Account plugins, repository configuration and host settings have different scopes. A local install does not carry over. Claude chat and Cowork do not establish Claude Code activation.
 
 **The session panel in cloud sessions.** The panel shows the branch the platform assigned (`claude/<name>`) and the diff of the primary checkout, with a Create PR button for that branch. HolyAgent leaves the primary checkout on the assigned branch at its start commit and works in git worktrees, so the diff stays empty and the button stays unused. The PRs the root opens do not belong to that branch; they appear in the panel's list of PRs (observed on 2026-11-09, when the changes list of this repository's own cloud session showed its merged and open HolyAgent PRs). The platform sets the branch label when the session starts, and nothing in a session renames it. If the primary checkout ends up on a detached HEAD or on another named branch than it started on, the session start and `holyagent-cli status` add a notice with the `git switch` that returns it, because the panel would then show that checkout's commits as a stray diff and offer a PR for them.
 
@@ -306,7 +300,7 @@ If a push is refused, the root stops, does not work around the refusal, and asks
 
 ## T3 Code
 
-For the supported Pi provider workflow, see [Install](#install). The notes below describe the retained Claude integration, not a supported provider setup.
+For the supported Pi provider workflow, see [Install](#install). The historical notes below describe T3's Claude-backed provider, not the supported T3/Pi route. For the maintained Claude Code integration, use the [Claude Code guide](install/claude-code.md).
 
 T3 Code drives Claude Code through the Claude Agent SDK. From its source (read 2026-10-24; it is early software and changes):
 
@@ -315,4 +309,4 @@ T3 Code drives Claude Code through the Claude Agent SDK. From its source (read 2
 - It exposes tools under `mcp__t3-code__`: `html_render` and `html_preview` for visual replies, `preview_*` and `t3_preview_*` for the integrated browser and `device_*` for simulators. Every agent inherits them; the root uses `html_render` and `html_preview`, and the visual specialists use the browser and device tools named in their interface inspection rules. Tool names differ across T3 versions.
 - Its "Auto-compact after" setting maps to Claude Code's top-level `autoCompactWindow`, which HolyAgent never sets; the Opus 5.5 entry of `modelSettings` takes precedence over it for the root in the same file.
 
-This section is about the Claude plugin under T3 Code. T3 Code is the only supported interface, where it runs Pi through `pi --mode rpc`; what that does, including which T3 tools are kept and which are deactivated, is in [pi/t3-code.md](pi/t3-code.md), and the setup screen is in [Pi](#the-t3-code-setup-screen).
+For the supported T3 Code integration, T3 runs Pi through `pi --mode rpc`; what that does, including which T3 tools are kept and which are deactivated, is in [pi/t3-code.md](pi/t3-code.md), and the setup screen is in [Pi](#the-t3-code-setup-screen).

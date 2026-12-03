@@ -182,6 +182,31 @@ const conflictedProfile = async () => {
   return { config, instructions }
 }
 
+test("the packed public setup installs the evidence-first root rule and babysit cases", async () => {
+  const output = await child(["setup", "codex", "--non-interactive"])
+  expect(output.code, output.stdout + output.stderr).toBe(0)
+  const home = nativeHome()
+  const startup = await Bun.file(join(home, "AGENTS.md")).text()
+  expect(startup).toMatch(/before asking.*babysit.*checks.*PR conversation/i)
+  const babysit = await Bun.file(
+    join(
+      home,
+      "plugins",
+      "cache",
+      CODEX_MARKETPLACE,
+      "holyagent",
+      CODEX_ASSET_VERSION,
+      "skills",
+      "babysit",
+      "SKILL.md",
+    ),
+  ).text()
+  expect(babysit).toMatch(
+    /Visible comment:.*Fixture policy finding.*sample\/config.txt#L17.*without a question/,
+  )
+  expect(babysit).toMatch(/Access denied:.*403.*location Unknown.*continue independent checks/)
+}, 25_000)
+
 test("default-profile TUI lists both conflicts and cancels without writing", async () => {
   const { config, instructions } = await conflictedProfile()
   // Setup reports the canonical profile. On macOS, TMPDIR itself may use a symlinked ancestor.

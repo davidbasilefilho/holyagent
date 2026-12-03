@@ -84,7 +84,11 @@ The `context7-anonymous` events report the exact CLI version, the intended publi
 
 ## Working in the HolyAgent repository
 
-The HolyAgent checkout exposes its generated owned skill catalog in `.agents/skills/`, Codex's repository skill location. The build uses the same source catalog as the plugin. Discovery from these files is scoped to the checkout and revision. A repository-only success does not install the npm package, prove plugin loading or make HolyAgent available to other projects. If the host only discovers skills from the repo, document that limitation separately from the published snapshot result. [Repository skills](https://learn.chatgpt.com/docs/build-skills#where-codex-loads-local-skills)
+The checkout shares project-specific skills through `.agents/skills`, a symlink to
+`.claude/skills`. It does not expose copies of the HolyAgent plugin skills. For activation tests,
+verify the skill origin in a new task; a skill discovered from any repository does not prove
+that the plugin loaded. A repository-only success
+does not install the npm package, prove plugin loading or make HolyAgent available to other projects. [Repository skills](https://learn.chatgpt.com/docs/build-skills)
 
 ## Optional agent internet access
 

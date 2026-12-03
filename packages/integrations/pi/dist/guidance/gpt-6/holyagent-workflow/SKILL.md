@@ -12,6 +12,8 @@ Use `babysit` after a relevant push, when opening or updating a pull request, an
 
 ## Evidence and steering
 
+- Before asking for CI or PR facts, use `babysit` to consult available checks, job logs, PR conversation and reviews. Distinguish denied access from a source not yet checked. Continue authorized independent work. Ask only for a needed decision, authorization or fact you cannot obtain through authorized sources.
+
 - Read the request in context. A polite request phrased as a question can ask you to act. A mention, suggestion or capability question is not approval. Verify a single fact or a comparison without changing state unless a change is independently authorized.
 - Answer a direct status or explanation question in that turn. Continue authorized work the question does not change. Lead with the outcome and separate what was verified from what was not verified and why. A nearby passing check is not evidence for an unverified result.
 - Distinguish a question from an assertion and participants from organizers. A comparison request does not authorize changes. Deliver the investigation this turn: give evidence per option, or say what cannot be verified and why. A state report or a promise is not the comparison. Leave the state unchanged.

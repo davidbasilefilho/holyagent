@@ -227,7 +227,7 @@ describe("manifests", () => {
     })
   })
 
-  test("the root agent is the main thread", () => {
+  test("the plugin keeps automatic root selection on hosts that still honor it", () => {
     expect(JSON.parse(read("packages/integrations/claude/dist/settings.json"))).toEqual({
       agent: "holyagent",
     })
@@ -356,11 +356,13 @@ describe("the setup command", () => {
     expect(allowed).not.toContain(",")
   })
 
-  test("the body runs the CLI through the plugin root, shows the report and asks for a restart", () => {
+  test("the setup command separates its scoped writes from local and cloud startup", () => {
     expect(text).toContain('"${CLAUDE_PLUGIN_ROOT}/scripts/holyagent.js" setup $ARGUMENTS')
     expect(text).toContain('--config="${CLAUDE_PLUGIN_ROOT}/scripts/empty-bunfig.toml"')
     expect(text).toContain("exactly as the command printed it")
-    expect(text).toContain("restart Claude Code")
+    expect(text).toContain("restart local Claude Code")
+    expect(text).toContain("open a new Claude Code cloud session")
+    expect(text).toContain("Do not claim activation from the settings report")
   })
 })
 
