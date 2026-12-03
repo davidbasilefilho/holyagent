@@ -1,0 +1,14 @@
+{
+  "id": "intent-0mx6ypz2t-74ji",
+  "slug": "maintain-official-holyagent-support-for",
+  "objective": "Maintain official HolyAgent support for Claude Code locally and in Anthropic-hosted sessions",
+  "requirements": [
+    "Do not classify the maintained Claude Code integration as legacy. Keep useful compatibility, including older formats and host root selection while supported. Externally authored hosts are not authored by HolyAgent.",
+    "Document native install, scoped settings, updates, host-dependent discovery and exact-version limits without pinning a healthy host or marketplace.",
+    "Verify artifact and actual local install separately from active root, skills, agents and hooks. No live environment or account changes, duplicate Cloud sessions, merge or publication.",
+    "Root direct work: PR #206 head a09a01c45cafa2eb287c2871612d209aaf5f112f against f972c66d. Native Claude Code 2.1.332 validated/installed/listed the exact plugin with no account; public setup dry-run and idempotence verified in the same synthetic profile. 117 focused tests passed, one optional terminal skip. Vendor warns deprecated plugin-level agent selection only; explicit root documented and compatibility retained. Validation 47023425223 pending. #205 overlaps README and usage, with T3-only local wording that must not overwrite the requested Claude Code route."
+  ],
+  "revision": 1,
+  "state": "Open",
+  "createdAt": "2026-12-03T02:55:43.061Z"
+}
