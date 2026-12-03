@@ -1,0 +1,38 @@
+{
+  "id": "assignment-0mx7z154k-6wtv",
+  "intentId": "intent-0mx7yc48o-69gw",
+  "intentRevision": 1,
+  "roleTask": "Reviewer.code",
+  "slug": "review-pr-208-branch-fix-dev-prerelease",
+  "objective": "Review PR #208 (branch fix/dev-prerelease-recovery in worktree C:/Users/david.basile/dev/holyagent-fix-dev-prerelease-recovery, diff at C:/Users/david.basile/AppData/Local/Temp/claude/s/582250568950/pr208.diff) for correctness and regressions in the dev publish readback window and the recovery error reporting.",
+  "state": "Running",
+  "scope": [
+    "Changes: scripts/npm-publishing.ts readback attempts 17 -> 40 (15 s each) against the job's 15-minute timeout; scripts/dev-prerelease-recovery.ts runLocal appending up to 500 characters of a failed command's stderr and stdout to the RecoveryError detail; their tests."
+  ],
+  "constraints": [
+    "Read-only. Run only the three script test files if needed (scripts/npm-publishing, dev-prerelease-recovery, workflows); on this Windows host put C:/Windows/System32 first on PATH so bsdtar is used. Never the full suite.",
+    "Check that the appended command output cannot leak a secret into public logs (GH_TOKEN, npm tokens) and that the longer window still fits the job timeout with the other steps."
+  ],
+  "criteria": [
+    {
+      "text": "No correctness bug, secret leak or timeout regression in the changed publish and recovery code",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Each change has a test that fails without it",
+      "blocking": true,
+      "dimension": "tests"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "high",
+    "startedAt": "2026-12-03T19:52:10.292Z"
+  },
+  "createdAt": "2026-12-03T19:52:10.292Z"
+}
