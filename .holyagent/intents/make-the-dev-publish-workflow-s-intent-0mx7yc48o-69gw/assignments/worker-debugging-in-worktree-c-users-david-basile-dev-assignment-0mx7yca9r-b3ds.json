@@ -1,0 +1,56 @@
+{
+  "id": "assignment-0mx7yca9r-b3ds",
+  "intentId": "intent-0mx7yc48o-69gw",
+  "intentRevision": 1,
+  "roleTask": "Worker.debugging",
+  "slug": "in-worktree-c-users-david-basile-dev",
+  "objective": "In worktree C:/Users/david.basile/dev/holyagent-fix-dev-prerelease-recovery (branch fix/dev-prerelease-recovery, from dev d06c5cd1), find why the dev Publish workflow's prerelease job fails and fix it.",
+  "state": "Running",
+  "scope": [
+    "Run 1 (head 4795f122): dev/publish printed 'npm publication failed: npm publish already succeeded but dev was not confirmed within the readback window; inspect before retrying', and dev/prerelease printed 'Previous dev package 0.4.0-dev.2026-12-03.17-45-32.g12d08ee is not public; no recovery write'. Run 2 (head d06c5cd1, the latest Publish run on dev): publish succeeded and its prerelease exists, but dev/prerelease's step 'bun scripts/dev-prerelease-recovery.ts previous 4795f122...' failed with 'Cannot create the exact immutable dev tag' (the gh api POST git/refs in scripts/dev-prerelease-recovery.ts). The job has Contents: write; the holyagent-* tag ruleset 26614691 blocks only update and deletion. npm dist-tag dev now points at the d06c5cd build. Use 'gh run list --branch dev --workflow Publish' and 'gh run view <id> --log-failed' (read-only) for evidence.",
+    "Fix the cause in scripts/ or .github/ with a regression test, and make a readback that is merely slow not fail a publish that npm accepted, if the evidence shows that is the trigger. Say whether the missing tag and prerelease of 4795f122 can be recovered by the next dev push or need a manual step, and what it is."
+  ],
+  "constraints": [
+    "Read-only toward GitHub and npm: no reruns, tag or release writes, publishes or workflow dispatches; the root decides those with the owner. Make no commit, checkout, push, or edits under .git/ or .holyagent/; report changed paths.",
+    "AGENTS.md release rules: never overwrite or downgrade an immutable published version; retry a published artifact only after verifying identical identity and provenance; pin actions to full SHAs.",
+    "The machine is a loaded Windows host: run check, lint, fmt:check and the test files covering changed scripts (scripts/*.test.ts that apply); never the full suite; leave no background process."
+  ],
+  "criteria": [
+    {
+      "text": "The root cause of the tag creation failure is identified with log or API evidence and fixed",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "A test fails without the fix and passes with it",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "check, lint, fmt:check and the affected script tests pass",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "Changes stay in the publish workflow and its scripts",
+      "blocking": true,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [
+    "root cause",
+    "targeted test output"
+  ],
+  "ownershipPaths": [
+    "scripts",
+    ".github"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "high",
+    "startedAt": "2026-12-03T19:32:50.559Z"
+  },
+  "createdAt": "2026-12-03T19:32:50.559Z"
+}
