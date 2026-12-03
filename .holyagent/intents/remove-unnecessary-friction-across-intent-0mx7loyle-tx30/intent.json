@@ -1,0 +1,12 @@
+{
+  "id": "intent-0mx7loyle-tx30",
+  "slug": "remove-unnecessary-friction-across",
+  "objective": "Remove unnecessary friction across HolyAgent.",
+  "requirements": [
+    "Find steps, prompts, checks and ceremony that cost time, tokens or attention without adding safety or quality, and remove or simplify them.",
+    "Part of intent-0mx7kpcry-wq5e (0.4.0 review); weigh efficiency (cost, cache, latency), precision and review, security, performance and adaptation without inefficient ceremony."
+  ],
+  "revision": 1,
+  "state": "Open",
+  "createdAt": "2026-12-03T13:38:46.946Z"
+}
