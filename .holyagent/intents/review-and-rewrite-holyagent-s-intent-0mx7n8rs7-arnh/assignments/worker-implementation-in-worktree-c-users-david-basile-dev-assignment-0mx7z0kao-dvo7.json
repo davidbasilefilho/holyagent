@@ -1,0 +1,76 @@
+{
+  "id": "assignment-0mx7z0kao-dvo7",
+  "intentId": "intent-0mx7n8rs7-arnh",
+  "intentRevision": 4,
+  "roleTask": "Worker.implementation",
+  "slug": "in-worktree-c-users-david-basile-dev",
+  "objective": "In worktree C:/Users/david.basile/dev/holyagent-040 (branch feat/040-review-fixes), carry out Intent intent-0mx7n8rs7-arnh revision 4 (read it with 'holyagent-cli intent show intent-0mx7n8rs7-arnh') and the Codex Cloud note of Intent intent-0mx1xs853-cad7 revision 4 (read it the same way).",
+  "state": "Running",
+  "scope": [
+    "Roles restructure: roles/<role>/<specialist>/<section>.md (for example roles/explorer/lookup/method.md) in requirements and every family, with coverage.ts, generators, tests and docs updated; generated agent names stay the same (holyagent:explorer-lookup).",
+    "Remove the holyagent-workflow skill entirely (requirements, every family, catalog, generated plugins, Codex assets, no repo copy). First compare it rule by rule with the rest of the instructions; move each beneficial rule not already stated elsewhere, through requirements, to where it fits, in that place's own text. babysit stays a skill.",
+    "ctx7: the specialists' Library documentation section tells an agent with shell access to run 'holyagent doctor --fix' when ctx7 is missing, then continue (make doctor --fix install ctx7 if it does not yet); setup installs ctx7 in Claude Code cloud sessions too.",
+    "Requirements workflow and audit: every behavior change on this branch (git log origin/dev..HEAD) has its requirement in instructions/requirements, translated in every applicable family, mapped in coverage.ts; fix gaps, including cloud branch naming (only in claude-5.5 root/identity.md) and librarian native web tools (only in claude-5.5 roles). A harness-specific requirement names its harness. Use the repository's requirements and write-skills skills (.claude/skills).",
+    "Codex Cloud note: at the top of docs/install/codex-cloud.md and wherever INSTALL.md, README.md or docs/usage.md present Codex Cloud as supported, mark it untested with pull requests welcome; give the maintainer's reason in his terms (testing Codex Cloud setup is not worth losing his mind over); say earlier builds worked in local (native) Codex, which stays supported. Keep README to its fixed sections."
+  ],
+  "constraints": [
+    "Owner's binding words are in both Intents; also 'eficiência (custo/cache e latência), precisão/revisão, segurança, performance e adaptação, sem cerimônia ineficiente'. Rewrite toward HolyAgent's focus and 0.4.0 with consistent behavior across families and harnesses; keep text short.",
+    "The root core sits about 10 characters under CONTEXT_BUDGET (9400): keep the core the same length or shorter; never raise the budget or loosen fixtures.",
+    "The machine is a loaded Windows host: run check, lint, fmt:check, build and the test files covering changed code (use --timeout 120000 for the Pi build tests); never the full suite; leave no background process. CI runs the full suite.",
+    "Make no commit, checkout, push, or edits under .git/ or .holyagent/: the root owns version control; report changed paths, including renames. Rebuild dist with 'bunx --no-install mise run build'; follow AGENTS.md."
+  ],
+  "criteria": [
+    {
+      "text": "Roles live at roles/<role>/<specialist>/<section>.md in requirements and every family, and generated agent names are unchanged",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "holyagent-workflow is gone everywhere and each of its beneficial rules not stated elsewhere now lives in requirements and every family",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The Library documentation section directs 'holyagent doctor --fix' when ctx7 is missing, doctor --fix installs it, and setup installs ctx7 in Claude Code cloud sessions",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Every behavior change on the branch has a requirement translated in every applicable family and mapped in coverage.ts, including the two known gaps",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Codex Cloud is marked untested with pull requests welcome, with the maintainer's reason and the note that local Codex worked, everywhere it was presented as supported",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "check, lint, fmt:check and build pass, and the test files covering changed code pass",
+      "blocking": true,
+      "dimension": "regressions"
+    }
+  ],
+  "evidence": [
+    "rule-by-rule disposition of holyagent-workflow",
+    "requirements audit table",
+    "targeted test output"
+  ],
+  "ownershipPaths": [
+    "packages",
+    "docs",
+    "scripts",
+    "INSTALL.md",
+    "README.md",
+    ".claude-plugin"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "agentId": "acfb170e3321994ce",
+    "model": "sonnet",
+    "effort": "high",
+    "startedAt": "2026-12-03T19:51:43.296Z"
+  },
+  "createdAt": "2026-12-03T19:51:43.296Z"
+}
