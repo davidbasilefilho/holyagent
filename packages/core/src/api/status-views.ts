@@ -1,4 +1,4 @@
-import type { Assignment } from "../domain/assignment.ts"
+import { type Assignment, runnerOf } from "../domain/assignment.ts"
 import type { HostWords } from "../domain/host.ts"
 import type { Snapshot } from "../state/store.ts"
 
@@ -15,7 +15,7 @@ const assignmentRow = (row: Assignment) => ({
   id: row.id,
   role: row.roleTask,
   rev: row.intentRevision,
-  agent: row.specialist?.agentId ?? null,
+  agent: runnerOf(row),
   objective: oneLine(row.objective),
 })
 
@@ -68,7 +68,7 @@ export const reconcileRows = (rows: Snapshot["project"]["assignments"], words: H
     running: running.map((row) => ({
       id: row.id,
       role: row.roleTask,
-      agent: row.specialist?.agentId ?? null,
+      agent: runnerOf(row),
       startedAt: row.specialist?.startedAt ?? null,
     })),
     ...present({

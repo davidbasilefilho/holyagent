@@ -44,6 +44,7 @@ export const CAPABILITIES: Readonly<Record<string, Capability>> = {
   "intent use": supported(intent.schemas.use, intent.use),
   "assignment create": supported(assignment.schemas.create, assignment.create),
   "assignment dispatch": supported(assignment.schemas.dispatch, assignment.dispatch),
+  "assignment start": supported(assignment.schemas.start, assignment.start),
   "assignment record": supported(assignment.schemas.record, assignment.record),
   "assignment close": supported(assignment.schemas.close, assignment.close),
   "assignment accept": supported(assignment.schemas.accept, assignment.accept),

@@ -11,7 +11,7 @@ import {
 } from "@holyagent/core"
 import { Effect, Schema } from "effect"
 
-import { AssignmentState } from "../domain/assignment.ts"
+import { AssignmentState, runnerOf } from "../domain/assignment.ts"
 import { DEFAULT_CONFIG } from "../domain/directive.ts"
 import { InvalidDraft } from "../domain/errors.ts"
 import type { AgentHost } from "../domain/host.ts"
@@ -148,6 +148,10 @@ export const coreCommand = (name: string) => (call: Call) =>
           "prompt",
           started.prompt,
         )
+      }
+      case "assignment start": {
+        const found = yield* assignment.start(context, { id })
+        return { id, state: found.state, agent: runnerOf(found) }
       }
       case "assignment record": {
         const agent = stringFlag(call.args, "agent")

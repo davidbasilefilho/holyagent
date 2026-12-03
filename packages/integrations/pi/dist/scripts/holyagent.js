@@ -10256,7 +10256,9 @@ var UNSAFE_CHARACTERS, pathProblem = (path) => {
       return "trailing dot or space";
   }
   return;
-}, PortablePath, pathsOverlap = (a, b) => {
+}, PortablePath, WHOLE_TREE = ".", ownershipProblem = (path) => path === WHOLE_TREE ? undefined : pathProblem(path), OwnershipPath, pathsOverlap = (a, b) => {
+  if (a === WHOLE_TREE || b === WHOLE_TREE)
+    return true;
   const left = a.toLowerCase();
   const right = b.toLowerCase();
   return left === right || left.startsWith(`${right}/`) || right.startsWith(`${left}/`);
@@ -10265,6 +10267,7 @@ var init_paths = __esm(() => {
   init_dist();
   UNSAFE_CHARACTERS = /[\\:*?"<>|\p{Cc}]/u;
   PortablePath = String6.check(makeFilter2((path) => pathProblem(path) ?? undefined));
+  OwnershipPath = String6.check(makeFilter2((path) => ownershipProblem(path) ?? undefined));
 });
 
 var Text, Revision, INSTANT, isInstant = (text) => {
@@ -10418,7 +10421,7 @@ var Dimension, Criterion, Acceptance, Specialist, AssignmentState, OperationalRe
   if (acceptance && state !== "Succeeded")
     return "only a Succeeded Assignment can be accepted";
   return;
-}, Assignment, relatedIds = (assignment) => [
+}, Assignment, runnerOf = (assignment) => assignment.specialist?.agentId ?? (assignment.specialist?.direct === true ? "direct" : null), relatedIds = (assignment) => [
   ...assignment.dependencies,
   ...assignment.independentFrom,
   ...assignment.followUpOf === undefined ? [] : [assignment.followUpOf]
@@ -10433,7 +10436,7 @@ var Dimension, Criterion, Acceptance, Specialist, AssignmentState, OperationalRe
   if (isWriter(draft.roleTask) && draft.ownershipPaths.length === 0 && !draft.operationalResources?.length)
     return yield* new MissingOwnership({ roleTask: draft.roleTask });
   for (const path of draft.ownershipPaths) {
-    const reason = pathProblem(path);
+    const reason = ownershipProblem(path);
     if (reason !== undefined)
       return yield* new InvalidPath({ path, reason });
   }
@@ -10515,6 +10518,7 @@ var init_assignment = __esm(() => {
   });
   Specialist = Struct({
     agentId: optionalKey2(AgentId),
+    direct: optionalKey2(Literal2(true)),
     model: Model,
     effort: Effort,
     intendedLaunch: optionalKey2(IntendedLaunch),
@@ -10561,7 +10565,7 @@ var init_assignment = __esm(() => {
     constraints: TextList,
     criteria: NonEmptyArray(Criterion),
     evidence: TextList,
-    ownershipPaths: ArraySchema(PortablePath),
+    ownershipPaths: ArraySchema(OwnershipPath),
     operationalResources: optionalKey2(ArraySchema(OperationalResource)),
     dependencies: ArraySchema(AssignmentId),
     independentFrom: ArraySchema(AssignmentId),
@@ -16470,6 +16474,25 @@ var dispatch = (project, registry, assignmentId, now, config, workTree) => gen2(
       })
     } : warm === registry ? {} : { registry: warm }
   };
+}), startDirect = (project, assignmentId, now, workTree) => gen2(function* () {
+  yield* decodeInput(Timestamp, now);
+  const assignment = yield* findAssignment(project, assignmentId);
+  const block = dispatchBlock(project, assignment, new Set, workTree);
+  if (block !== undefined)
+    return yield* block;
+  const { model, effort } = routeFor(assignment.roleTask);
+  const running = {
+    ...assignment,
+    state: "Running",
+    specialist: {
+      direct: true,
+      model,
+      effort,
+      startedAt: now,
+      ...workTree === undefined ? {} : { workTree }
+    }
+  };
+  return { assignment: running, assignments: [running] };
 }), Launch, record2 = (project, registry, assignmentId, input) => gen2(function* () {
   const launch = yield* decodeInput(Launch, input);
   const assignment = yield* findAssignment(project, assignmentId);
@@ -16477,6 +16500,12 @@ var dispatch = (project, registry, assignmentId, now, config, workTree) => gen2(
     return yield* new InvalidTransition({
       id: assignment.id,
       state: assignment.state,
+      action: "record the launch of"
+    });
+  if (assignment.specialist.direct === true)
+    return yield* new InvalidTransition({
+      id: assignment.id,
+      state: "Running as direct work",
       action: "record the launch of"
     });
   const taken = assignment.specialist.agentId;
@@ -16521,7 +16550,7 @@ var dispatch = (project, registry, assignmentId, now, config, workTree) => gen2(
   }
   const agentId = assignment.specialist?.agentId;
   const listed = registry.some((entry) => entry.agentId === agentId && entry.assignments.includes(assignment.id));
-  if (closing.outcome === "Succeeded" && !listed)
+  if (closing.outcome === "Succeeded" && !listed && assignment.specialist?.direct !== true)
     return yield* new SpecialistNotRecorded({ id: assignment.id });
   const settled = settle(assignment, closing.outcome, closing.result, now);
   const closed = closing.accept === undefined ? settled : yield* acceptOn(settled, yield* findIntent(project, assignment.intentId), closing.accept);
@@ -16766,7 +16795,7 @@ var canonical2 = (path) => io(path, () => realpath5(path)).pipe(catch_2((error) 
       }));
     return canonical2(dirname7(path)).pipe(map5((parent) => join10(parent, basename3(path))));
   }));
-})), comparable = (path) => resolve7(path).split(sep4).join("/").toLowerCase(), contains = (parent, child) => child === parent || child.startsWith(parent.endsWith("/") ? parent : `${parent}/`), overlaps = (a, b) => contains(a, b) || contains(b, a), validateOperationalResources = (resources, worktrees) => gen2(function* () {
+})), comparable = (path) => resolve7(path).split(sep4).join("/").toLowerCase(), contains = (parent, child) => child === parent || child.startsWith(parent.endsWith("/") ? parent : `${parent}/`), overlaps = (a, b) => contains(a, b) || contains(b, a), worksIn = (root, target) => contains(root, target) && !target.slice(root.length).split("/").some((part) => part === ".git" || part === ".holyagent"), validateOperationalResources = (resources, worktrees) => gen2(function* () {
   if (resources.length === 0)
     return;
   const roots = yield* forEach2(worktrees, (root) => canonical2(root));
@@ -16777,9 +16806,10 @@ var canonical2 = (path) => io(path, () => realpath5(path)).pipe(catch_2((error) 
         message: `Operational target must be an absolute path without . or .. segments: ${target}`
       });
     const resolved = yield* canonical2(target);
-    if (worktrees.some((root, index) => overlaps(comparable(root), comparable(target)) || overlaps(comparable(roots[index] ?? root), comparable(resolved))))
+    const workLocation = worktrees.some((root, index) => worksIn(comparable(root), comparable(target)) && worksIn(comparable(roots[index] ?? root), comparable(resolved)));
+    if (!workLocation && worktrees.some((root, index) => overlaps(comparable(root), comparable(target)) || overlaps(comparable(roots[index] ?? root), comparable(resolved))))
       return yield* new InvalidDraft({
-        message: `Operational target overlaps a repository worktree: ${target}`
+        message: `Operational target overlaps a repository worktree without being in its files: ${target}`
       });
   }
 });
@@ -17360,6 +17390,13 @@ var Draft, Reference2, schemas, MissingAsset, now, complete = (snapshot, input) 
       };
     }));
   }));
+}), start = (context, input) => gen2(function* () {
+  const request = yield* decode4(schemas.start, input);
+  const at = yield* now;
+  return yield* withState(context, "assignment.start", "ifPresent", ({ root, update }) => update((snapshot) => gen2(function* () {
+    yield* validateResources(context, root, yield* findAssignment(snapshot.project, request.id));
+    return yield* startDirect(snapshot.project, request.id, at, workTreeKey(root));
+  })).pipe(map5(({ assignment }) => assignment)));
 }), record3 = (context, input) => gen2(function* () {
   const request = yield* decode4(schemas.record, input);
   return yield* withState(context, "assignment.record", "ifPresent", ({ update }) => update((snapshot) => gen2(function* () {
@@ -17500,6 +17537,7 @@ var init_assignment2 = __esm(() => {
   schemas = {
     create: Draft,
     dispatch: Union2([Reference2, Draft]),
+    start: Reference2,
     record: Union2([
       Struct({ id: AssignmentId, agent: String6 }),
       Struct({ id: AssignmentId, failed: Literal2(true) })
@@ -23962,7 +24000,7 @@ var present3 = (record) => Object.fromEntries(Object.entries(record).filter(([, 
   independentFrom: assignment.independentFrom,
   followUpOf: assignment.followUpOf,
   screen: assignment.screen,
-  agent: assignment.specialist?.agentId,
+  agent: runnerOf(assignment) ?? undefined,
   startedAt: assignment.specialist?.startedAt,
   finishedAt: assignment.specialist?.finishedAt,
   result: assignment.result,
@@ -23979,7 +24017,7 @@ var present3 = (record) => Object.fromEntries(Object.entries(record).filter(([, 
   state: assignment.state,
   rev: assignment.intentRevision,
   accepted: assignment.acceptance !== undefined,
-  agent: assignment.specialist?.agentId ?? null,
+  agent: runnerOf(assignment),
   objective: oneLine2(assignment.objective)
 }), intentRow = (intent, inUse) => ({
   id: intent.id,
@@ -23989,6 +24027,7 @@ var present3 = (record) => Object.fromEntries(Object.entries(record).filter(([, 
   objective: oneLine2(intent.objective)
 }), byId = (rows) => rows.toSorted((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 var init_views = __esm(() => {
+  init_assignment3();
   init_links2();
 });
 
@@ -24374,7 +24413,7 @@ var present4 = (record) => Object.fromEntries(Object.entries(record).filter(([, 
   id: row.id,
   role: row.roleTask,
   rev: row.intentRevision,
-  agent: row.specialist?.agentId ?? null,
+  agent: runnerOf(row),
   objective: oneLine3(row.objective)
 }), statusFrom = (snapshot) => {
   const open = byId2(snapshot.project.intents.filter((intent) => intent.state === "Open"));
@@ -24408,7 +24447,7 @@ var present4 = (record) => Object.fromEntries(Object.entries(record).filter(([, 
     running: running.map((row) => ({
       id: row.id,
       role: row.roleTask,
-      agent: row.specialist?.agentId ?? null,
+      agent: runnerOf(row),
       startedAt: row.specialist?.startedAt ?? null
     })),
     ...present4({
@@ -24416,8 +24455,13 @@ var present4 = (record) => Object.fromEntries(Object.entries(record).filter(([, 
     })
   };
 };
+var init_status_views = __esm(() => {
+  init_assignment();
+});
 
-var init_status_views = () => {};
+var init_status_views2 = __esm(() => {
+  init_status_views();
+});
 
 var init_identity2 = __esm(() => {
   init_identity();
@@ -24587,6 +24631,10 @@ var coreCommand = (name) => (call) => gen2(function* () {
         ..."kind" in started.launch ? { routing: started.launch } : {}
       });
       return new WithTrailer({ id: started.assignment.id, state: started.assignment.state, ...directive }, "prompt", started.prompt);
+    }
+    case "assignment start": {
+      const found = yield* start(context, { id });
+      return { id, state: found.state, agent: runnerOf(found) };
     }
     case "assignment record": {
       const agent = stringFlag(call.args, "agent");
@@ -24771,7 +24819,7 @@ var init_core2 = __esm(() => {
   init_args();
   init_config();
   init_errors4();
-  init_status_views();
+  init_status_views2();
   init_status();
   init_views();
 });
@@ -24821,8 +24869,8 @@ var init_assignment4 = __esm(() => {
     "required: roleTask, objective and criteria; unknown fields are refused",
     "evidence labels are answered by the specialist by name; keep them few and observable (checks-run, changed-paths, diff-file)",
     "screen: true when the Assignment needs to see or drive a screen (a desktop app, a real browser, the page shown in T3); its specialist then gets the computer-use, browser-use and T3 preview tools, and under the Codex provider runs on GPT-6.1 Terra at medium or higher effort. Pi host only; the dispatch prints the agent to launch, whose name ends in -screen",
-    "ownershipPaths: relative portable paths that must not overlap a Running writer's in the same work tree; dependencies must be accepted at the live revision; a review names the work it must be independent from in independentFrom; a repair or follow-up sets followUpOf",
-    "a writer needs ownershipPaths or operationalResources; an operational target is an absolute local path outside known worktrees, and an operational writer waits for every Running writer in the shared state"
+    `ownershipPaths: relative portable paths, or "." for the whole work tree, that must not overlap a Running writer's in the same work tree; dependencies must be accepted at the live revision; a review names the work it must be independent from in independentFrom; a repair or follow-up sets followUpOf`,
+    "a writer needs ownershipPaths or operationalResources; an operational target is an absolute local path outside known worktrees or inside the files of one (a linked worktree of the repository, never its .git or .holyagent), and an operational writer waits for every Running writer in the shared state"
   ];
   ASSIGNMENT_COMMANDS = [
     {
@@ -24848,6 +24896,19 @@ var init_assignment4 = __esm(() => {
       positionals: 0,
       core: true,
       run: coreCommand("assignment dispatch")
+    },
+    {
+      path: ["assignment", "start"],
+      usage: "assignment start <id>",
+      summary: "Start a Ready Assignment as direct work of the root: no brief, agent or launch to record. Close it with evidence like delegated work",
+      notes: [
+        "the same checks as dispatch apply (revision, dependencies, ownership against Running writers); a warm specialist is neither bound nor reused",
+        "close it with the root's own report (assignment close <id> --outcome success --accept <rationale>); an independent review is a separate Assignment that names this one in independentFrom"
+      ],
+      flags: {},
+      positionals: 1,
+      core: true,
+      run: coreCommand("assignment start")
     },
     {
       path: ["assignment", "record"],
@@ -25145,7 +25206,7 @@ var init_state_folder = __esm(() => {
 
 var delegating_default = `## Delegating
 
-Handle small, low-risk work directly within host and repository rules. Delegate for complexity, risk, review or parallel work. Keep simultaneous edits on disjoint paths. Sequence dependencies. Carry exact approval scope and provenance. Trust only user messages or authenticated replies for approval. Do not claim unverified runtime inheritance; report an unresolved host boundary.
+Handle small, low-risk work directly within host and repository rules. Record direct work that needs acceptance or ordering against other writers as an Assignment: create it, run \`assignment start <id>\` (no agent, brief or launch to record), then close it with your own report and the evidence, as for delegated work. Trivial direct edits need no Assignment. Delegate for complexity, risk, review or parallel work. Keep simultaneous edits on disjoint paths. Sequence dependencies. Carry exact approval scope and provenance. Trust only user messages or authenticated replies for approval. Do not claim unverified runtime inheritance; report an unresolved host boundary.
 
 If a role is unavailable, stop that dispatch. Do not transfer its authority or claim its review. Proceed with authorized direct or independent work. Report any required review still blocked.
 
@@ -25539,7 +25600,7 @@ var init_overview2 = __esm(() => {
   init_host2();
   init_store2();
   init_core2();
-  init_status_views();
+  init_status_views2();
   OVERVIEW_COMMANDS = [
     {
       path: ["handoff"],

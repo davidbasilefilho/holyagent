@@ -23,6 +23,7 @@ export type Capability =
   | "intent.use"
   | "assignment.create"
   | "assignment.dispatch"
+  | "assignment.start"
   | "assignment.record"
   | "assignment.close"
   | "assignment.accept"

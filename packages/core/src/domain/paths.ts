@@ -25,8 +25,27 @@ export const PortablePath = Schema.String.check(
   Schema.makeFilter((path: string) => pathProblem(path) ?? undefined),
 )
 
-/** Two paths overlap when they are equal ignoring case or one is a directory prefix of the other. */
+/** The ownership path that stands for the whole work tree, which every other path lies under. */
+export const WHOLE_TREE = "."
+
+/**
+ * Why a path cannot be owned by an Assignment, or undefined: a portable project path (see
+ * {@link pathProblem}) or {@link WHOLE_TREE}, which no other file path may be.
+ */
+export const ownershipProblem = (path: string): string | undefined =>
+  path === WHOLE_TREE ? undefined : pathProblem(path)
+
+/** A path an Assignment can own (see {@link ownershipProblem}). */
+export const OwnershipPath = Schema.String.check(
+  Schema.makeFilter((path: string) => ownershipProblem(path) ?? undefined),
+)
+
+/**
+ * Two paths overlap when they are equal ignoring case or one is a directory prefix of the other;
+ * {@link WHOLE_TREE} overlaps every path.
+ */
 export const pathsOverlap = (a: string, b: string): boolean => {
+  if (a === WHOLE_TREE || b === WHOLE_TREE) return true
   const left = a.toLowerCase()
   const right = b.toLowerCase()
   return left === right || left.startsWith(`${right}/`) || right.startsWith(`${left}/`)

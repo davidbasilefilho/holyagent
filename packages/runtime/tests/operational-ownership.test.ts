@@ -86,12 +86,38 @@ const linkedDraft = (target: string) => ({
 })
 
 describe("registered linked worktree", () => {
-  test("rejects creation in another registered worktree without changing assignments", async () => {
+  test("accepts a work location inside another registered worktree and starts it", async () => {
+    const { addLinked, cli, linked } = await linkedRepository()
+    await addLinked()
+    const created = await cli(["assignment", "create"], linkedDraft(join(linked, "new", "file")))
+    expect(created.code).toBe(0)
+    const id = String((decode(created.stdout) as { id: string }).id)
+    const dispatched = await cli(["assignment", "dispatch"], { id })
+    expect(dispatched.code).toBe(0)
+    const shown = await cli(["assignment", "show", id, "--full"])
+    expect(shown.stdout).toContain("Running")
+  }, 60_000)
+
+  test("starts operational work in a linked worktree as direct work", async () => {
+    const { addLinked, cli, linked } = await linkedRepository()
+    await addLinked()
+    const created = await cli(["assignment", "create"], linkedDraft(linked))
+    expect(created.code).toBe(0)
+    const id = String((decode(created.stdout) as { id: string }).id)
+    const started = await cli(["assignment", "start", id])
+    expect(started.code).toBe(0)
+    expect(started.stdout).toContain("direct")
+  }, 60_000)
+
+  test("rejects creation in the state folder of another registered worktree without changing assignments", async () => {
     const { addLinked, cli, linked } = await linkedRepository()
     await addLinked()
     const before = await cli(["assignment", "list", "--all", "--full"])
     expect(before.code).toBe(0)
-    const rejected = await cli(["assignment", "create"], linkedDraft(join(linked, "new", "file")))
+    const rejected = await cli(
+      ["assignment", "create"],
+      linkedDraft(join(linked, ".holyagent", "new")),
+    )
     expect(rejected.stderr).toContain("overlaps a repository worktree")
     expect(rejected.code).not.toBe(0)
     const after = await cli(["assignment", "list", "--all", "--full"])
@@ -107,7 +133,10 @@ describe("registered linked worktree", () => {
 
   test("revalidates dispatch after another worktree is registered and leaves it Ready", async () => {
     const { addLinked, cli, linked } = await linkedRepository()
-    const created = await cli(["assignment", "create"], linkedDraft(join(linked, "new", "file")))
+    const created = await cli(
+      ["assignment", "create"],
+      linkedDraft(join(linked, ".holyagent", "new")),
+    )
     expect(created.code).toBe(0)
     const id = String((decode(created.stdout) as { id: string }).id)
     await addLinked()
@@ -122,13 +151,15 @@ describe("registered linked worktree", () => {
 })
 
 describe("operational path validation", () => {
-  test("allows an external missing target and rejects worktrees, their parents, and traversal", async () => {
+  test("allows an external missing target and the files of a worktree, and rejects its parents, state and traversal", async () => {
     expect((await validate(join(home, "agent", "future")))._tag).toBe("Success")
-    expect((await validate(join(root, "src", "file")))._tag).toBe("Failure")
+    expect((await validate(join(root, "src", "file")))._tag).toBe("Success")
+    expect((await validate(root))._tag).toBe("Success")
+    expect((await validate(join(home, "alias"), [root, home]))._tag).toBe("Success")
     expect((await validate(base))._tag).toBe("Failure")
+    expect((await validate(join(root, ".git", "config")))._tag).toBe("Failure")
+    expect((await validate(join(root, ".holyagent", "x")))._tag).toBe("Failure")
     expect((await validate(`${home}/../repo/file`))._tag).toBe("Failure")
-    expect((await validate(join(home, "alias"), [root, home]))._tag).toBe("Failure")
-    expect((await validate(root.toUpperCase()))._tag).toBe("Failure")
   })
 
   test.skipIf(process.platform === "win32")(

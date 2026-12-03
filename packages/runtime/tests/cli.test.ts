@@ -227,6 +227,56 @@ describe("lifecycle", () => {
     ).toMatchObject({ state: "Cancelled", accepted: false })
     expect(data(await cli(["reconcile"]))).toEqual({ running: [] })
   })
+
+  test("direct work is created, started, closed and accepted with no agent", async () => {
+    await createIntent()
+    const id = String(
+      data(await cli(["assignment", "create"], writer({ ownershipPaths: ["."] }))).id,
+    )
+
+    expect(data(await cli(["assignment", "start", id]))).toEqual({
+      id,
+      state: "Running",
+      agent: "direct",
+    })
+    expect(data(await cli(["reconcile"]))).toMatchObject({
+      running: [{ id, agent: "direct" }],
+    })
+    // The whole tree owned by the Running work blocks any other writer of the work tree.
+    const blocked = await cli(["assignment", "dispatch"], writer())
+    expect(blocked.code).toBe(3)
+    expect(blocked.stderr).toContain("OwnershipConflict")
+    // Nor can a launch be recorded for it.
+    expect((await cli(["assignment", "record", id, "--agent", "agent-1"])).code).toBe(3)
+
+    const gap = await cli(
+      ["assignment", "close", id, "--outcome", "success", "--accept", "ok"],
+      report("parses: ran the parser"),
+    )
+    expect(gap.code).toBe(3)
+    expect(gap.stderr).toContain("error: InsufficientAcceptance:")
+    expect(data(await cli(["assignment", "show", id, "--full"]))).toMatchObject({
+      state: "Running",
+    })
+
+    expect(
+      data(
+        await cli(
+          ["assignment", "close", id, "--outcome", "success", "--accept", "ok"],
+          FULL_REPORT,
+        ),
+      ),
+    ).toMatchObject({ id, state: "Succeeded", accepted: true })
+    expect(data(await cli(["status"]))).not.toHaveProperty("running")
+  })
+
+  test("a path other than the whole-tree dot is still refused as an ownership path", async () => {
+    await createIntent()
+    for (const path of ["./src", "..", "/etc"]) {
+      const refused = await cli(["assignment", "create"], writer({ ownershipPaths: [path] }))
+      expect(refused.code).not.toBe(0)
+    }
+  })
 })
 
 describe("workflow runs", () => {

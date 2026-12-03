@@ -43,8 +43,21 @@ const comparable = (path: string) => resolve(path).split(sep).join("/").toLowerC
 const contains = (parent: string, child: string) =>
   child === parent || child.startsWith(parent.endsWith("/") ? parent : `${parent}/`)
 const overlaps = (a: string, b: string) => contains(a, b) || contains(b, a)
+/** Whether `target` lies in `root` outside the folders that hold repository and HolyAgent state. */
+const worksIn = (root: string, target: string) =>
+  contains(root, target) &&
+  !target
+    .slice(root.length)
+    .split("/")
+    .some((part) => part === ".git" || part === ".holyagent")
 
-/** Validates local targets against the known worktrees; this does not grant file permissions. */
+/**
+ * Validates local targets against the known worktrees of the repository; this does not grant file
+ * permissions. A target inside a worktree's files, as written and as it resolves, is that work
+ * location and is allowed, since an operational writer already waits for every Running writer; one
+ * that contains a worktree, reaches or leaves one through a link, or lies in `.git` or `.holyagent`
+ * is refused.
+ */
 export const validateOperationalResources = (
   resources: ReadonlyArray<OperationalResource>,
   worktrees: ReadonlyArray<string>,
@@ -62,7 +75,13 @@ export const validateOperationalResources = (
           message: `Operational target must be an absolute path without . or .. segments: ${target}`,
         })
       const resolved = yield* canonical(target)
+      const workLocation = worktrees.some(
+        (root, index) =>
+          worksIn(comparable(root), comparable(target)) &&
+          worksIn(comparable(roots[index] ?? root), comparable(resolved)),
+      )
       if (
+        !workLocation &&
         worktrees.some(
           (root, index) =>
             overlaps(comparable(root), comparable(target)) ||
@@ -70,7 +89,7 @@ export const validateOperationalResources = (
         )
       )
         return yield* new InvalidDraft({
-          message: `Operational target overlaps a repository worktree: ${target}`,
+          message: `Operational target overlaps a repository worktree without being in its files: ${target}`,
         })
     }
   })

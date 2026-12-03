@@ -464,16 +464,19 @@ describe("direct shared application operations", () => {
       git("commit", "--allow-empty", "-m", "fixture")
       git("worktree", "add", "-b", "fixture-linked", linked)
       await Effect.runPromise(intent.create(f.context, { objective: "Ownership fixture" }))
-      const result = await Effect.runPromiseExit(
+      const operational = (target: string) =>
         assignment.create(f.context, {
           roleTask: "Worker.implementation",
           objective: "Write",
           criteria: [{ text: "works", blocking: true, dimension: "behavior" }],
-          operationalResources: [{ kind: "local-path", target: join(linked, "owned.txt") }],
-        }),
-      )
+          operationalResources: [{ kind: "local-path", target }],
+        })
+      const result = await Effect.runPromiseExit(operational(join(linked, ".holyagent", "owned")))
       expect(result._tag).toBe("Failure")
       expect(await Effect.runPromise(assignment.list(f.context, {}))).toHaveLength(0)
+      const inside = await Effect.runPromise(operational(join(linked, "owned.txt")))
+      const started = await Effect.runPromise(assignment.start(f.context, { id: inside.id }))
+      expect(started).toMatchObject({ state: "Running", specialist: { direct: true } })
     } finally {
       await rm(linked, { recursive: true, force: true })
       await f.close()
@@ -481,9 +484,9 @@ describe("direct shared application operations", () => {
   }
   // Creating a real linked worktree and exercising several Git-backed operations exceeds 5s on Windows.
   test(
-    "direct ownership checks reject operational targets inside a linked worktree",
+    "direct ownership checks accept a linked worktree's files as a work location and reject its state folder",
     rejectLinkedTarget,
-    process.platform === "win32" ? 15_000 : 5_000,
+    process.platform === "win32" ? 30_000 : 5_000,
   )
   test("direct migration preserves legacy state and makes its records readable", async () => {
     const f = await fixture()
