@@ -11,7 +11,9 @@ import {
   piExecutionSurface,
   piInUse,
   usesStandaloneSearch,
+  verifyPiAgentDirectory,
 } from "./pi-check.ts"
+import { resolveT3PiProfile, withT3PiProfile } from "./pi-host.ts"
 import { checkPiToolSettings } from "./pi-settings.ts"
 import { fail, hint, pass, type Report } from "./report.ts"
 import { type Scope, settingsFile } from "./scope.ts"
@@ -19,7 +21,7 @@ import { doctorToolLine, searchToolLines } from "./search-tools.ts"
 import { mergeUserSettings, missingSettingKeys } from "./settings.ts"
 import { Shell } from "./shell.ts"
 import { asStep, installCtx7 } from "./steps.ts"
-import { checkT3Prerequisites, checkT3Settings } from "./t3-settings.ts"
+import { checkT3Prerequisites, checkT3Settings, t3SettingsFile } from "./t3-settings.ts"
 
 const FIX = "run /holyagent:setup, or `holyagent doctor --fix`"
 
@@ -114,15 +116,31 @@ export const doctor = Effect.fn("doctor")(function* (
   const form = options.form ?? DEFAULT_FORM_CHOICE
   const cloud = inCloudSession(env)
   const surface = piExecutionSurface(env, options.t3Workflow === true ? "t3" : options.piSurface)
-  const piUsed = !cloud && (yield* piInUse(env))
+  const t3Settings = surface === "t3" ? t3SettingsFile(env) : undefined
+  const piUsed =
+    !cloud && (yield* piInUse(env, { cwd, ...(t3Settings === undefined ? {} : { t3Settings }) }))
+  const selectedProfile =
+    !piUsed || t3Settings === undefined
+      ? undefined
+      : yield* resolveT3PiProfile(env, t3Settings).pipe(
+          Effect.catchTag("SetupFailure", (error) => Effect.succeed(error)),
+        )
+  if (selectedProfile instanceof SetupFailure)
+    return { ok: false, lines: [fail("Pi profile", selectedProfile.message)] } satisfies Report
+  const piEnv = withT3PiProfile(env, selectedProfile)
+  if (piUsed) {
+    const verified = yield* Effect.result(verifyPiAgentDirectory(piEnv, cwd))
+    if (verified._tag === "Failure")
+      return { ok: false, lines: [fail("Pi profile", verified.failure.message)] } satisfies Report
+  }
   const search = usesStandaloneSearch(env, piUsed, surface)
     ? searchToolLines(env, cwd, doctorToolLine)
     : Effect.succeed<ReadonlyArray<string>>([])
   const pi = cloud
     ? []
     : [
-        ...(yield* piChecks(env, cwd, scope, form, surface)),
-        ...(yield* checkPiToolSettings(env, cwd, scope, form.form)),
+        ...(yield* piChecks(piEnv, cwd, scope, form, surface)),
+        ...(yield* checkPiToolSettings(piEnv, cwd, scope, form.form, t3Settings)),
         ...(scope === "user" || options.t3Workflow === true
           ? yield* checkT3Settings(env, cwd, { required: options.t3Workflow === true })
           : []),

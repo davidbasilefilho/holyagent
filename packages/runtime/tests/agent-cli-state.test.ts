@@ -169,12 +169,26 @@ test("the packed npm package installs distinct human and structured agent CLIs",
     expect(archiveBytes.readUInt32LE(0)).toBe(0x04034b50)
     expect(archiveBytes.includes(`"version": "${version}"`)).toBe(true)
     expect(archiveBytes.includes("skills/holyagent-workflow/SKILL.md")).toBe(true)
-    expect(archiveBytes.includes("skills/hillclimb-iteration/SKILL.md")).toBe(true)
+    expect(archiveBytes.includes("skills/hillclimb/SKILL.md")).toBe(true)
+    expect(archiveBytes.includes("skills/babysit/SKILL.md")).toBe(true)
+    expect(archiveBytes.toString()).not.toMatch(
+      /skills\/(babysit-(ci|pr)|ci-watch|hillclimb-iteration)\//,
+    )
     expect(archiveBytes.includes("skills/instruction-writing/SKILL.md")).toBe(true)
     expect(
       archiveBytes.includes("A request to verify a comparison does not authorize a change."),
     ).toBe(true)
     expect(archiveBytes.includes("report evidence per option")).toBe(true)
+    expect(
+      archiveBytes.includes("A mention, suggestion or capability question is not approval"),
+    ).toBe(true)
+    expect(
+      archiveBytes.includes("Answer a direct status or explanation question in that turn"),
+    ).toBe(true)
+    expect(archiveBytes.includes("leave the disputed scope unchanged")).toBe(true)
+    expect(archiveBytes.includes("separate what was verified from what was not verified")).toBe(
+      true,
+    )
     expect(archiveBytes.includes("update the affected persisted Intent and Assignments")).toBe(true)
     expect(archiveBytes.includes("without rewriting history")).toBe(true)
     expect(toon(await agentCli(...cloud, ...cloudOutput), 4)).toMatchObject({

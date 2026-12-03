@@ -140,20 +140,18 @@ jobs:
       - name: Verify
         run: mise run verify
 
-      - name: Check the generated integrations and skills are current
+      - name: Check generated integrations and repository skill isolation
         run: |
           mise run build
+          test "$(readlink .agents/skills)" = "../.claude/skills"
           # Porcelain output lists modified, deleted and untracked build outputs.
           status="$(git status --porcelain --ignored -- \
-            .agents/skills/holyagent-workflow \
-            .agents/skills/hillclimb-iteration \
-            .agents/skills/instruction-writing \
             .claude-plugin/marketplace.json \
             packages/integrations/claude/dist \
             packages/integrations/pi/dist)"
           if [ -n "$status" ]; then
             echo "$status"
-            echo "::error::Generated integrations or skills are stale. Run 'mise run build' and commit the files it writes."
+            echo "::error::Generated integrations are stale. Run 'mise run build' and commit the files it writes."
             exit 1
           fi
 

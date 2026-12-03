@@ -2,13 +2,13 @@ import { join } from "node:path"
 
 import { Effect, Schema } from "effect"
 
-import { firstNonEmpty, homeDirectory } from "../config/environment.ts"
 import { loadConfig } from "../config/load.ts"
 import { DEFAULT_CONFIG, type ExecutionConfig } from "../domain/directive.ts"
 import { InvalidDraft } from "../domain/errors.ts"
 import type { AgentHost } from "../domain/host.ts"
 import type { RoleTask } from "../domain/route.ts"
 import { piRoutingProfile } from "../routing/selection.ts"
+import { claudeConfigDirectory } from "../setup/environment.ts"
 import { readText } from "../state/files.ts"
 import { stateDirectory } from "../state/layout.ts"
 import { resolveState } from "../state/tree.ts"
@@ -72,7 +72,7 @@ export const workflowAvailability = (
     if (workflowSetting !== undefined) return workflowSetting === "1"
     if (options.workflowsAvailable !== undefined) return options.workflowsAvailable
     if (host === "pi" || env.CLAUDE_CODE_DISABLE_WORKFLOWS === "1") return false
-    const claudeDir = firstNonEmpty(env.CLAUDE_CONFIG_DIR) ?? join(homeDirectory(env), ".claude")
+    const claudeDir = claudeConfigDirectory(env)
     return !(yield* Effect.forEach(
       [
         join(claudeDir, "settings.json"),

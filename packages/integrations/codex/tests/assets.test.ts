@@ -8,6 +8,7 @@ import { Effect } from "effect"
 
 import { version } from "../../../../package.json" with { type: "json" }
 import { ROUTES } from "../../../core/src/domain/route.ts"
+import { withCatalogDescription } from "../../../runtime/src/instructions/skill-catalog.ts"
 import {
   CODEX_MARKETPLACE,
   CODEX_PLUGIN,
@@ -20,7 +21,7 @@ import { CODEX_STARTUP_MARKETPLACE, codexStartupConfig, stageCodexStartup } from
 test("the local marketplace ships the existing guidance as native skills, not startup rules", async () => {
   const files = new Map(codexMarketplaceFiles().map(({ path, content }) => [path, content]))
   const plugin = "plugins/holyagent"
-  expect(files.size).toBe(5)
+  expect(files.size).toBe(6)
   expect(JSON.parse(files.get(".agents/plugins/marketplace.json") ?? "")).toMatchObject({
     name: CODEX_MARKETPLACE,
     plugins: [{ name: "holyagent", source: { source: "local", path: `./${plugin}` } }],
@@ -34,16 +35,20 @@ test("the local marketplace ships the existing guidance as native skills, not st
   expect(skill).toContain("Handle a straightforward change or answer directly.")
   expect(skill).toContain("resolves ownership conflicts and integrates the results")
   expect(skill).not.toMatch(/holyagent-cli|openai-codex\/|AskUserQuestion|wait_agent/)
-  const hillclimb = files.get(`${plugin}/skills/hillclimb-iteration/SKILL.md`)
+  const hillclimb = files.get(`${plugin}/skills/hillclimb/SKILL.md`)
   expect(hillclimb).toBe(
-    await Bun.file(
-      "packages/runtime/src/instructions/gpt-6.2/skills/hillclimb-iteration/SKILL.md",
-    ).text(),
+    withCatalogDescription(
+      "hillclimb",
+      await Bun.file("packages/runtime/src/instructions/gpt-6.2/skills/hillclimb/SKILL.md").text(),
+    ),
   )
   expect(files.get(`${plugin}/skills/instruction-writing/SKILL.md`)).toBe(
-    await Bun.file(
-      "packages/runtime/src/instructions/gpt-6.2/skills/instruction-writing/SKILL.md",
-    ).text(),
+    withCatalogDescription(
+      "instruction-writing",
+      await Bun.file(
+        "packages/runtime/src/instructions/gpt-6.2/skills/instruction-writing/SKILL.md",
+      ).text(),
+    ),
   )
   expect(CODEX_STARTUP_GUIDANCE).not.toContain("Use `AGENTS.md` as the canonical file")
 })
@@ -77,7 +82,7 @@ test("the native role files project the shared catalog and preserve host setting
 
 const codex = Bun.env.HOLYAGENT_TEST_CODEX
 
-test("new startup profiles disable delegation at the native common entry point", async () => {
+test("new staged profiles leave native model, delegation and features to Codex", async () => {
   const scratch = await mkdtemp(join(tmpdir(), "holyagent-codex-stage-"))
   try {
     await Bun.write(join(scratch, "config.toml"), "# original profile\n")
@@ -86,16 +91,7 @@ test("new startup profiles disable delegation at the native common entry point",
     expect(await Bun.file(join(scratch, "config.toml")).text()).toBe("# original profile\n")
     const config = await Bun.file(join(profile, "config.toml")).text()
     expect(config).toBe(codexStartupConfig())
-    expect(Bun.TOML.parse(config)).toEqual({
-      model: "gpt-6.2-sol",
-      model_reasoning_effort: "medium",
-      agents: { enabled: false, max_depth: 1 },
-      features: {
-        multi_agent_v2: false,
-        default_mode_request_user_input: true,
-        context_management: true,
-      },
-    })
+    expect(Bun.TOML.parse(config)).toEqual({})
     expect(await Bun.file(join(profile, "agents", "holyagent-reviewer-code.toml")).exists()).toBe(
       true,
     )
@@ -130,7 +126,7 @@ test("the optional V1 profile exposes the root namespace and withholds V2 native
 })
 
 test.skipIf(codex === undefined)(
-  "native Codex loads the packaged skill and disabled delegation from a staged profile",
+  "native Codex loads the packaged skills without forcing delegation in a staged profile",
   async () => {
     if (codex === undefined)
       throw new Error("Set HOLYAGENT_TEST_CODEX to the installed Codex executable")
@@ -173,13 +169,12 @@ test.skipIf(codex === undefined)(
         JSON.parse(await run("debug", "prompt-input", "Check the scope")),
       )
       expect(prompt).toContain("holyagent:holyagent-workflow")
-      expect(prompt).toContain("holyagent:hillclimb-iteration")
+      expect(prompt).toContain("holyagent:hillclimb")
       expect(prompt).toContain("holyagent:instruction-writing")
       expect(prompt).not.toContain("Use `AGENTS.md` as the canonical file")
-      expect(prompt).not.toContain("spawn_agent")
       const features = await run("features", "list")
-      expect(features).toMatch(/^default_mode_request_user_input[ \t]+[^\r\n]+[ \t]+true$/m)
-      expect(features).toMatch(/^context_management[ \t]+[^\r\n]+[ \t]+true$/m)
+      expect(features).toMatch(/^default_mode_request_user_input[ \t]+[^\r\n]+[ \t]+false$/m)
+      expect(features).toMatch(/^context_management[ \t]+[^\r\n]+[ \t]+false$/m)
       expect(features).toMatch(/^multi_agent_v2[ \t]+[^\r\n]+[ \t]+false$/m)
       expect(await Bun.file(join(codexHome, "auth.json")).exists()).toBe(false)
     } finally {

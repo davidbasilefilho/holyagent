@@ -398,7 +398,10 @@ export const detectCodexBrowserHandoff = Effect.fn("detectCodexBrowserHandoff")(
     )
       continue
     seen.add(browser.id)
-    const target = { executable: browser.executable, store: storeFor(browser.id) }
+    const target = {
+      executable: browser.executable,
+      store: storeFor(browser.id),
+    }
     // Chromium can be configured to use a different data root. Do not force our detected root
     // or guess which profile a custom installation is using.
     const root =
@@ -430,7 +433,7 @@ export const detectCodexBrowserHandoff = Effect.fn("detectCodexBrowserHandoff")(
     desktop,
     browsers: choices,
     detail:
-      "Setup can open the extension store, not install or confirm a connection. Check browser availability in ChatGPT desktop. Support depends on rollout and your workspace settings.",
+      "Setup can open the extension store in the selected browser, not install the extension or confirm a connection.",
     steps,
   }
 })
@@ -501,7 +504,7 @@ export const openCodexBrowserHandoff = Effect.fn("openCodexBrowserHandoff")(func
         ok: true,
         lines: [
           hint(
-            `ChatGPT browser extension: pending in ${target.name}. ${profile === undefined ? "Verify or switch to the intended browser profile first. " : "Verify the shown profile. "}Choose Add and review the browser's permission prompt, then confirm Manage in ChatGPT desktop Settings > Computer Use. Installation and connection are not verified.`,
+            `ChatGPT browser extension: pending in ${target.name}. Requested the official store in the selected browser. ${profile === undefined ? "Verify or switch to the intended browser profile first. " : "Verify the shown profile. "}Choose Add and review the browser's permission prompt, then confirm Manage in ChatGPT desktop Settings > Computer Use. Installation and connection are not verified.`,
           ),
         ],
       }

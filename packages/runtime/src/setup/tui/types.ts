@@ -23,6 +23,10 @@ export interface Choices {
   readonly codexBrowserHandoff?: string
   /** Keep the conflicting files by skipping only their affected harnesses. */
   readonly keepManagedConflicts?: boolean
+  /** Explicit decision about the selected native profile, independent of managed files. */
+  readonly codexDelegation?: "preserve" | "repair"
+  /** Leave user text in place unless the reviewed choice explicitly replaces it. */
+  readonly codexRootInstructions?: "preserve" | "replace"
   /** Selected public harnesses in the combined setup. */
   readonly harnesses?: { readonly pi: boolean; readonly claude: boolean; readonly codex?: boolean }
 }
@@ -48,14 +52,16 @@ export interface CapabilityOffer {
   readonly unavailable: string | undefined
 }
 
-/** What the machine allows, which decides the rows: the device row needs a host. */
+/** What the machine allows, which decides the rows. */
 export interface Offer {
   /** Whether the T3 review sections show. */
   readonly t3: boolean
   /** Pi provider ids from the integration schema. */
   readonly providers?: ReadonlyArray<PiProvider>
-  /** What lets agents use devices here (Xcode or an Android SDK), or `undefined`: no device row. */
+  /** A detected Xcode or Android SDK folder, not a readiness result. */
   readonly device: string | undefined
+  /** A local public setup can offer a simulator even when prerequisites are missing. */
+  readonly deviceSetup?: true
   /** Whether the worktree row is offered. */
   readonly worktrees: boolean
   /** The capability rows, in registry order; none when the config cannot be read or Pi is off. */

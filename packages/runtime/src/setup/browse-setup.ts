@@ -1,6 +1,5 @@
 import { dirname, join } from "node:path"
 
-import { $ } from "bun"
 import { Effect, Schema } from "effect"
 
 import { BROWSE_PACKAGE } from "../../../core/src/config/capabilities.ts"
@@ -23,10 +22,10 @@ import {
   findBrowseProfiles,
   readBrowsePairing,
 } from "./browse.ts"
-import { definedEnv, type Env, homeDirectory } from "./environment.ts"
+import { type Env, homeDirectory } from "./environment.ts"
 import { SetupFailure } from "./errors.ts"
 import { added, hint, present, type Report, skipped } from "./report.ts"
-import { pathWithBunBin, Shell } from "./shell.ts"
+import { Shell } from "./shell.ts"
 import { plain } from "./tui/load.ts"
 
 const NAME = "OpenCode Browse"
@@ -95,11 +94,12 @@ export const planBrowse = Effect.fn("planBrowse")(function* (
           : "extension"
     if (next === "paired" && receipt?.version === BROWSE_VERSION)
       return {
-        state: `${status.text}; ${PACKAGE} verified`,
+        state: `${status.text}; ${PACKAGE} was previously verified by setup`,
         runner,
         next: "none",
         alreadyPaired: true,
         profiles,
+        ...(command === undefined ? {} : { command }),
       } satisfies BrowsePlan
     if (command === undefined)
       return {
@@ -189,10 +189,10 @@ export const browseReview = (
                   ]
                 : []),
         ]),
-  ...(plan.targets ?? []).map((target) =>
+  ...(plan.targets ?? []).map((target, index, targets) =>
     target.next === "pair"
       ? hint(
-          `${NAME}: ${target.target}: ${selected && plan.action !== undefined ? (dryRun ? "would ask for its own one-time code" : "enter its own one-time code after closing this screen") : "no pairing command will run"}`,
+          `${NAME}: ${target.target}: ${!selected || plan.action === undefined ? "no pairing command will run" : targets.findIndex(({ next }) => next === "pair") !== index ? "left pending to protect existing pairings" : dryRun ? "would ask for one one-time code" : "enter its own one-time code after closing this screen"}`,
         )
       : hint(targetNeeds(target)),
   ),
@@ -206,27 +206,7 @@ export type BrowsePair = (
   command: string,
   args: ReadonlyArray<string>,
   options: { readonly cwd: string; readonly env: Env },
-) => Effect.Effect<number>
-
-/** Stream the official one-time code to the terminal instead of collecting it in setup reports. */
-export const pairBrowseOnTerminal: BrowsePair = (command, args, options) => {
-  const bunBin = pathWithBunBin(
-    { ...options.env },
-    {
-      home: homeDirectory(options.env),
-      bunInstall: options.env.BUN_INSTALL,
-    },
-  )
-  return Effect.tryPromise({
-    try: () =>
-      $`${command} ${args}`
-        .cwd(options.cwd)
-        .env(definedEnv({ ...options.env, [bunBin.key]: bunBin.value }))
-        .nothrow()
-        .then(({ exitCode }) => exitCode),
-    catch: () => 127,
-  }).pipe(Effect.orElseSucceed(() => 127))
-}
+) => Effect.Effect<number, SetupFailure>
 
 // Browse v0.1.5 stores an opaque key, redemption time, and separate connection time.
 // Neither the key nor the browser-reported label proves a local profile folder identity.
@@ -237,10 +217,8 @@ const freshConnection = (
   finished: number,
 ) => {
   if (after.state !== "paired") return undefined
-  const priorKeys = new Set(before.state === "paired" ? before.browsers.map(({ key }) => key) : [])
-  const newBrowsers = after.browsers.filter(({ key }) => !priorKeys.has(key))
-  if (newBrowsers.length !== 1) return undefined
-  const entry = newBrowsers[0]
+  if (before.state !== "unpaired" || after.browsers.length !== 1) return undefined
+  const entry = after.browsers[0]
   return entry?.pairedAt !== undefined &&
     entry.lastSeen !== undefined &&
     started <= entry.pairedAt &&
@@ -299,14 +277,33 @@ export const configureBrowse = Effect.fn("configureBrowse")(
         return failure(
           "a browser was paired since review. Existing pairings were kept; review again",
         )
-      let previous = prior
+      let requestedCode = false
       for (const target of plan.targets) {
         if (target.next !== "pair") {
           targetLines.push(hint(targetNeeds(target)))
           continue
         }
+        if (requestedCode) {
+          targetLines.push(
+            hint(
+              `${NAME}: ${target.target}: pairing pending. No second code was requested to protect existing pairings. Check Options in the intended profile before pairing manually.`,
+            ),
+          )
+          continue
+        }
         yield* notify(`${NAME}: ${target.target}. Enter this one-time code in that profile only.`)
+        const current = yield* readBrowsePairing(env)
+        if (current.state !== "unpaired")
+          return {
+            ok: false,
+            lines: [
+              versionLine,
+              ...targetLines,
+              `! ${NAME}: ${target.target}: the stored pairings changed; review setup again. No further code was requested.`,
+            ],
+          }
         const started = Date.now()
+        requestedCode = true
         const exit = yield* pair(runner, pairCommand.slice(1), {
           cwd,
           env: { ...env, ...browseEnv },
@@ -317,21 +314,20 @@ export const configureBrowse = Effect.fn("configureBrowse")(
             lines: [
               versionLine,
               ...targetLines,
-              `! ${NAME}: ${target.target}: pairing was not confirmed (exit ${exit}). Previously connected profiles were kept.`,
+              `! ${NAME}: ${target.target}: pairing was not confirmed (exit ${exit}). Check the selected profile before trying again.`,
             ],
           }
         const after = yield* readBrowsePairing(env)
-        const connection = freshConnection(previous, after, started, Date.now())
+        const connection = freshConnection(prior, after, started, Date.now())
         if (connection === undefined)
           return {
             ok: false,
             lines: [
               versionLine,
               ...targetLines,
-              `! ${NAME}: ${target.target}: no single fresh Browse connection was confirmed. Existing pairings were kept.`,
+              `! ${NAME}: ${target.target}: no single fresh Browse connection was confirmed. No further code was requested.`,
             ],
           }
-        previous = after
         targetLines.push(
           present(
             `${NAME}: ${target.target}: a new connection was seen at ${new Date(connection.lastSeen).toISOString()}. Browse did not verify the local profile identity.`,

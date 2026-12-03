@@ -26,6 +26,8 @@ export interface DeviceToolchainReport {
 }
 
 const STUDIO = "https://developer.android.com/studio"
+const ANDROID_CLI = "https://developer.android.com/tools/agents/android-cli/download"
+const SDK_TOOLS = "https://developer.android.com/tools/sdkmanager"
 const DEVICES = "https://developer.android.com/studio/run/managing-avds"
 const ACCELERATION = "https://developer.android.com/studio/run/emulator-acceleration"
 const XCODE = "https://developer.apple.com/xcode/resources/"
@@ -53,6 +55,30 @@ const inside = (path: typeof posix, parent: string, full: string): boolean => {
 
 const request = ["platform-tools", "emulator"] as const
 
+/** Whether the current host has a supported Android Emulator or iOS Simulator toolchain. */
+export const deviceToolchainSupported = (platform: string, arch: string): boolean =>
+  platform === "darwin"
+    ? arch === "arm64" || arch === "x64"
+    : (platform === "linux" || platform === "win32") && arch === "x64"
+
+/** One authoritative SDK selection, shared by setup preview and application. */
+export const androidSdkLocation = (env: Env, platform: string): string => {
+  const path = platform === "win32" ? win32 : posix
+  const home = homeDirectory(env)
+  return (
+    firstNonEmpty(env["ANDROID_HOME"], env["ANDROID_SDK_ROOT"]) ??
+    (platform === "darwin"
+      ? path.join(home, "Library", "Android", "sdk")
+      : platform === "win32"
+        ? path.join(
+            firstNonEmpty(env["LOCALAPPDATA"]) ?? path.join(home, "AppData", "Local"),
+            "Android",
+            "Sdk",
+          )
+        : path.join(home, "Android", "Sdk"))
+  )
+}
+
 /**
  * Reuse installed toolchains. Applying can add missing Android packages, never licenses or OS
  * components.
@@ -67,10 +93,9 @@ export const deviceToolchains = Effect.fn("deviceToolchains")(function* (
   const windows = platform === "win32"
   const mac = platform === "darwin"
   const path = windows ? win32 : posix
-  const androidSupported =
-    windows || platform === "linux" ? arch === "x64" : mac && (arch === "arm64" || arch === "x64")
-  const appleSupported = mac && (arch === "arm64" || arch === "x64")
-  if (!androidSupported && !appleSupported)
+  const supported = deviceToolchainSupported(platform, arch)
+  const appleSupported = mac && supported
+  if (!supported)
     return report([
       hint(`device simulator: no supported toolchain for ${platform}-${arch}; check ${STUDIO}`),
     ])
@@ -289,24 +314,13 @@ export const deviceToolchains = Effect.fn("deviceToolchains")(function* (
     }
   }
 
-  if (!androidSupported) return resultWith()
-  const defaultSdk = mac
-    ? path.join(home, "Library", "Android", "sdk")
-    : windows
-      ? path.join(
-          firstNonEmpty(env["LOCALAPPDATA"]) ?? path.join(home, "AppData", "Local"),
-          "Android",
-          "Sdk",
-        )
-      : path.join(home, "Android", "Sdk")
-  // ANDROID_HOME is authoritative; don't install into a different SDK while T3 sees this setting.
-  const configured = firstNonEmpty(env["ANDROID_HOME"], env["ANDROID_SDK_ROOT"])
-  const selected = configured ?? defaultSdk
+  // An explicit SDK location is authoritative even when it is invalid.
+  const selected = androidSdkLocation(env, platform)
   const root = yield* verifiedPath(selected)
   if (root === undefined || !(yield* isDirectory(root)))
     return resultWith([
       failure(
-        `Android: no existing SDK verified at ${selected}; use the Android Studio setup wizard or install the official command-line tools and set ANDROID_HOME (${STUDIO})`,
+        `Android: no existing SDK verified at ${selected}; use the Android Studio setup wizard (${STUDIO}) or install Google's SDK Command-line Tools (${SDK_TOOLS}) and set ANDROID_HOME to that SDK. Setup will not change the selected SDK or accept its licenses.`,
       ),
     ])
   const executable = (name: string) => (windows ? `${name}.exe` : name)
@@ -401,7 +415,7 @@ export const deviceToolchains = Effect.fn("deviceToolchains")(function* (
                 `Android: would request missing SDK packages ${missing.join(", ")} with the installed Google tool; package licenses and runtime are checked on apply`,
               )
             : failure(
-                `Android: install Google's Android CLI or SDK Command-line Tools to add ${missing.join(", ")} (${STUDIO})`,
+                `Android: install Google's Android CLI (${ANDROID_CLI}) or SDK Command-line Tools (${SDK_TOOLS}) to add ${missing.join(", ")}`,
               ),
         )
       } else {
@@ -505,7 +519,7 @@ export const deviceToolchains = Effect.fn("deviceToolchains")(function* (
         } else {
           lines.push(
             failure(
-              `Android: install Google's Android CLI or SDK Command-line Tools to add ${missing.join(", ")} (${STUDIO})`,
+              `Android: install Google's Android CLI (${ANDROID_CLI}) or SDK Command-line Tools (${SDK_TOOLS}) to add ${missing.join(", ")}`,
             ),
           )
         }
@@ -549,6 +563,12 @@ export const deviceToolchains = Effect.fn("deviceToolchains")(function* (
       present(`Android: SDK tools at ${root}; no AVD or acceleration probe in preview`),
     ])
   const avds = yield* run(emulator, ["-list-avds"], androidEnv)
+  if (Option.isNone(avds) || avds.value.exitCode !== 0)
+    return resultWith([
+      failure(
+        `Android: Emulator could not list Android Virtual Devices for ${root}; check the selected SDK and Android Studio's Device Manager (${DEVICES})`,
+      ),
+    ])
   const avdRoots = [
     firstNonEmpty(env["ANDROID_AVD_HOME"]),
     ...["ANDROID_EMULATOR_HOME", "ANDROID_USER_HOME"].flatMap((key) =>
@@ -557,13 +577,10 @@ export const deviceToolchains = Effect.fn("deviceToolchains")(function* (
     path.join(home, ".android", "avd"),
   ].filter((entry): entry is string => entry !== undefined)
   let avdReady = false
-  const names =
-    Option.isSome(avds) && avds.value.exitCode === 0
-      ? avds.value.stdout
-          .split(/\r?\n/)
-          .map((line) => line.trim())
-          .filter((line) => /^[\w][\w.-]*$/.test(line))
-      : []
+  const names = avds.value.stdout
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => /^[\w][\w.-]*$/.test(line))
   for (const name of names) {
     for (const directory of avdRoots) {
       const pointerFile = path.join(directory, `${name}.ini`)

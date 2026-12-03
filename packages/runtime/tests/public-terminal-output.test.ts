@@ -102,6 +102,47 @@ test.skipIf(!posix)(
   15_000,
 )
 
+test("packed setup help, status and errors are human text when captured", async () => {
+  const help = await piped([node, launcher, "setup", "-h"])
+  expect(help).toMatchObject({ code: 0, stderr: "" })
+  expect(help.stdout).toContain("Usage:\n  holyagent setup [pi|claude|codex] [options]")
+  expect(help.stdout).toContain("Options:")
+  expect(help.stdout).toContain("Examples:")
+  expect(help.stdout).not.toContain("note:")
+  expect(help.stdout).not.toContain("\x1b")
+  const claude = await piped([node, launcher, "setup", "claude", "-h"])
+  expect(claude).toMatchObject({ code: 0, stderr: "" })
+  expect(claude.stdout).toContain("Configure HolyAgent for Claude Code")
+  expect(claude.stdout).toContain("Install the HolyAgent plugin through Claude Code")
+  expect(claude.stdout).toContain("not the plugin or a running session")
+  const status = await piped([node, launcher, "setup", "codex", "--dry-run"])
+  expect(status).toMatchObject({ code: 0, stderr: "" })
+  expect(status.stdout).toContain("Codex home:")
+  expect(status.stdout).not.toMatch(/^(status|commands|notes)\[?\d*\]?:/m)
+  const failure = await piped([node, launcher, "setup", "--non-interactive", "--no-such-flag"])
+  expect(failure).toMatchObject({ stdout: "", code: 2 })
+  expect(failure.stderr).toContain("Error: Unknown flag --no-such-flag")
+}, 15_000)
+
+test.skipIf(!posix)(
+  "packed setup uses the same help, status and error text on a TTY",
+  async () => {
+    for (const args of [
+      ["setup", "-h"],
+      ["setup", "claude", "-h"],
+      ["setup", "codex", "--dry-run"],
+      ["setup", "--non-interactive", "--no-such-flag"],
+    ]) {
+      const command = [node, launcher, ...args]
+      const plain = await piped(command)
+      const terminal = await pty(command)
+      expect(terminal.code).toBe(plain.code)
+      expect(Bun.stripANSI(terminal.output)).toBe(plain.stdout + plain.stderr)
+    }
+  },
+  15_000,
+)
+
 test.skipIf(!posix)(
   "the public entry leaves redirected stderr unstyled and preserves its channel",
   async () => {

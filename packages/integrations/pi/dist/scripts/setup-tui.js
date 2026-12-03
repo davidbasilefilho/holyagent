@@ -3994,7 +3994,7 @@ var rowsOf = (offer, state) => {
   return [
     ...selected === undefined ? [] : ["enablePi"],
     ...(offer.providers ?? []).map((provider) => `provider:${provider}`),
-    ...offer.t3 && offer.device !== undefined ? ["deviceAccess"] : [],
+    ...offer.t3 && (offer.device !== undefined || offer.deviceSetup === true) ? ["deviceAccess"] : [],
     ...offer.t3 && offer.worktrees ? ["worktrees"] : [],
     ...offer.capabilities.map((capability) => `${CAPABILITY_ROW}${capability.feature}`)
   ];
@@ -4014,11 +4014,20 @@ var initialState = (choices, onlyCodex = false) => ({
 var reviewActions = (state) => {
   if (state.review === undefined)
     return ["back", "cancel"];
-  if ((state.review.conflicts?.length ?? 0) === 0)
-    return ["apply", "back", "cancel"];
+  const conflicts = state.review.conflicts ?? [];
+  if (conflicts.some(({ delegation }) => delegation === "preserve-required"))
+    return ["keep-delegation", "back", "cancel"];
   return [
     "apply",
-    state.choices.keepManagedConflicts === true ? "replace-conflicts" : "keep-conflicts",
+    ...conflicts.some(({ delegation }) => delegation === "repairable") ? [
+      state.choices.codexDelegation === "repair" ? "keep-delegation" : "repair-delegation"
+    ] : [],
+    ...conflicts.some(({ rootInstructions }) => rootInstructions === true) ? [
+      state.choices.codexRootInstructions === "replace" ? "keep-root" : "replace-root"
+    ] : [],
+    ...conflicts.some(({ delegation, rootInstructions }) => delegation === undefined && rootInstructions !== true) ? [
+      state.choices.keepManagedConflicts === true ? "replace-conflicts" : "keep-conflicts"
+    ] : [],
     "back",
     "cancel"
   ];
@@ -4201,6 +4210,36 @@ var press = (state, rows, key, scroll = { page: 1, max: 0 }, offer) => {
       const action = actions[state.action];
       if (action === "apply")
         return { state: { ...state, screen: "applying" }, command: "apply" };
+      if (action === "replace-root" || action === "keep-root")
+        return {
+          state: {
+            ...state,
+            action: 0,
+            scroll: 0,
+            review: undefined,
+            failure: undefined,
+            choices: {
+              ...state.choices,
+              codexRootInstructions: action === "replace-root" ? "replace" : "preserve"
+            }
+          },
+          command: "review"
+        };
+      if (action === "repair-delegation" || action === "keep-delegation")
+        return {
+          state: {
+            ...state,
+            action: 0,
+            scroll: 0,
+            review: undefined,
+            failure: undefined,
+            choices: {
+              ...state.choices,
+              codexDelegation: action === "repair-delegation" ? "repair" : "preserve"
+            }
+          },
+          command: "review"
+        };
       if (action === "keep-conflicts" || action === "replace-conflicts")
         return {
           state: {
@@ -4298,7 +4337,7 @@ var hintOf = (row, offer) => {
   if (row === "enablePi")
     return "Include Pi and T3 Code in the combined review.";
   if (row === "enableCodex")
-    return "Prepare the native plugin and startup settings in a dedicated Codex home.";
+    return "Prepare the native plugin and startup settings in the selected Codex profile.";
   if (row === "codexInAppBrowser")
     return "See where to use the built-in desktop browser without changing any settings.";
   if (row === "codexBrowserExtension")
@@ -4308,7 +4347,7 @@ var hintOf = (row, offer) => {
   if (providerOf(row, offer) !== undefined)
     return "Enable each provider you want HolyAgent to use. This does not choose a default model.";
   if (row === "deviceAccess")
-    return `Lets agents use the iOS simulator or an Android emulator. Found: ${offer.device ?? "no device host"}.`;
+    return offer.deviceSetup === true ? `Prepare the simulator and verify readiness before enabling device access. ${offer.device === undefined ? "No installed SDK or Xcode was found." : `Found ${offer.device}, not yet verified.`} Select to allow missing permitted packages to be downloaded. Setup does not accept licenses or change system settings.` : `Lets agents use the iOS simulator or an Android emulator. Found: ${offer.device ?? "no device host"}.`;
   if (row === "worktrees")
     return "New T3 Code threads start in their own git worktree instead of the local checkout.";
   const capability = capabilityOf(row, offer);
@@ -4418,7 +4457,7 @@ var settingsLines = (state, context) => {
       const id = option.slice("extension:".length);
       const candidate = extensionBrowsers(offer).find((entry) => entry.id === id);
       const name = candidate?.name ?? "";
-      return `Install in ${name}${state.choices.codexBrowserHandoff === id ? " (selected)" : ""}`;
+      return `Open store in ${name}${state.choices.codexBrowserHandoff === id ? " (selected)" : ""}`;
     }
     if (option === "capability")
       return enabled ? "Disable browser-use" : "Enable browser-use";
@@ -4530,7 +4569,12 @@ var reviewLayout = (state, context) => {
   const g = glyphs(look);
   const heading_ = heading(context.dryRun ? "Review (dry run: would change, nothing is written)" : "Review", width);
   const actionLines = () => reviewActions(state).map((action, index) => {
-    const text = action === "apply" ? context.dryRun ? "Apply (dry run)" : (state.review?.conflicts?.length ?? 0) > 0 ? state.choices.keepManagedConflicts === true ? "Apply and keep current files" : "Apply and replace conflicts" : state.review?.replacePiRegistration === true ? "Apply and replace Pi package" : "Apply" : {
+    const conflicts = state.review?.conflicts ?? [];
+    const text = action === "apply" ? context.dryRun ? "Apply (dry run)" : conflicts.some(({ delegation, rootInstructions }) => delegation === undefined && rootInstructions !== true) ? state.choices.keepManagedConflicts === true ? "Apply and keep current files" : "Apply and replace conflicts" : state.review?.replacePiRegistration === true ? "Apply and replace Pi package" : conflicts.some(({ delegation }) => delegation !== undefined) ? state.choices.codexDelegation === "repair" ? "Apply managed delegation repair" : "Apply and keep current delegation" : conflicts.some(({ rootInstructions }) => rootInstructions === true) ? state.choices.codexRootInstructions === "replace" ? "Apply and back up AGENTS.md" : "Apply and keep AGENTS.md text" : "Apply" : {
+      "keep-delegation": "Keep current delegation",
+      "keep-root": "Keep existing AGENTS.md text",
+      "replace-root": "Review replacing AGENTS.md with backup",
+      "repair-delegation": "Review managed delegation repair",
       "keep-conflicts": "Keep current files",
       "replace-conflicts": "Replace conflicts",
       back: "Back",

@@ -6,7 +6,8 @@ import type { Config, PiProviderSelection } from "../config/schema.ts"
 import { rootModelSettings } from "../pi/provider.ts"
 import { fileSystem } from "../ports/filesystem.ts"
 import { hasCode } from "../state/files.ts"
-import { type Env, firstNonEmpty, homeDirectory } from "./environment.ts"
+import { androidSdkLocation } from "./device-toolchains.ts"
+import { type Env, firstNonEmpty, nativeEnvValue, nativeUserHome } from "./environment.ts"
 import { SetupFailure } from "./errors.ts"
 import {
   applyDefaults,
@@ -93,7 +94,7 @@ export interface T3SettingsOptions {
   readonly worktrees?: boolean
   /** Whether agents may use devices (a later setup choice); `true` when absent. */
   readonly deviceAccess?: boolean
-  /** The screenless setup's verified simulator readiness. Null means checked but not ready. */
+  /** The verified simulator readiness. Null means checked but not ready. */
   readonly deviceReadiness?: string | null
   /** The operating system, `process.platform` when absent; only Xcode detection reads it. */
   readonly platform?: string
@@ -226,21 +227,27 @@ export const checkT3Prerequisites = (env: Env, piUsed: boolean) =>
 
 /** T3 Code's home: `T3CODE_HOME`, else `.t3` in the home directory. */
 export const t3Home = (env: Env) =>
-  firstNonEmpty(env["T3CODE_HOME"]) ?? join(homeDirectory(env), ".t3")
+  firstNonEmpty(nativeEnvValue(env, "T3CODE_HOME")) ?? join(nativeUserHome(env), ".t3")
 
 /** The file T3 Code's server settings live in: `userdata/settings.json` under its home. */
 export const t3SettingsFile = (env: Env) => join(t3Home(env), "userdata", "settings.json")
+
+const refusedDeviceSettings = (settings: JsonObject): string | undefined => {
+  for (const key of ["enableDeviceSupport", "enableAgentDeviceAccess"]) {
+    if (settings[key] !== undefined && settings[key] !== true)
+      return `T3 Code's ${key} setting is not enabled; kept it unchanged`
+  }
+  return undefined
+}
 
 /** Check T3's explicit choices before touching an external device toolchain. */
 export const devicePreparationRefusal = Effect.fn("t3DevicePreparationRefusal")(function* (
   env: Env,
 ) {
+  if (!(yield* initializedT3Home(t3Home(env))))
+    return "open T3 Code once before preparing its Device Simulator"
   const snapshot = yield* readJsonObjectSnapshot(t3SettingsFile(env))
-  for (const key of ["enableDeviceSupport", "enableAgentDeviceAccess"]) {
-    if (snapshot.value?.[key] !== undefined && snapshot.value[key] !== true)
-      return `T3 Code's ${key} setting is not enabled; kept it unchanged`
-  }
-  return undefined
+  return refusedDeviceSettings(snapshot.value)
 })
 
 const isDirectory = (path: string) =>
@@ -281,30 +288,14 @@ const initializedT3Home = Effect.fn("initializedT3Home")(function* (path: string
  * to). It reads folders only, runs no process.
  */
 export const deviceHost = Effect.fn("t3DeviceHost")(function* (env: Env, platform: string) {
-  const home = homeDirectory(env)
   if (platform === "darwin") {
     const developer =
       firstNonEmpty(env["DEVELOPER_DIR"]) ?? "/Applications/Xcode.app/Contents/Developer"
     const simulator = join(developer, "Platforms", "iPhoneSimulator.platform")
     if (yield* isDirectory(simulator)) return `Xcode (${developer})`
   }
-  const sdkFolders = [
-    firstNonEmpty(env["ANDROID_HOME"]),
-    firstNonEmpty(env["ANDROID_SDK_ROOT"]),
-    platform === "darwin"
-      ? join(home, "Library", "Android", "sdk")
-      : platform === "win32"
-        ? join(
-            firstNonEmpty(env["LOCALAPPDATA"]) ?? join(home, "AppData", "Local"),
-            "Android",
-            "Sdk",
-          )
-        : join(home, "Android", "Sdk"),
-  ]
-  for (const folder of sdkFolders) {
-    if (folder !== undefined && (yield* isDirectory(folder))) return `the Android SDK (${folder})`
-  }
-  return undefined
+  const folder = androidSdkLocation(env, platform)
+  return (yield* isDirectory(folder)) ? `the Android SDK (${folder})` : undefined
 })
 
 /** The balanced profile's values, which the background activity overrides are measured against. */
@@ -552,6 +543,8 @@ interface Target {
   readonly deviceNote: string | undefined
   /** What lets agents use devices here (see {@link deviceHost}), whatever the choice is. */
   readonly device: string | undefined
+  /** Whether Pi allows offering preparation for devices apart from SDK detection. */
+  readonly devicesAllowed: boolean
   /** Whether the config lets setup write the worktree choice at all. */
   readonly worktreesAllowed: boolean
 }
@@ -616,6 +609,7 @@ const decide = Effect.fn("t3SettingsDecide")(function* (
       ),
       deviceNote,
       device: host,
+      devicesAllowed: config.pi.t3.deviceAccess,
       worktreesAllowed: config.pi.t3.worktrees,
     },
   } satisfies Outcome
@@ -785,8 +779,10 @@ export interface T3UnitPreview {
 export interface T3Preview {
   /** The T3 settings file. */
   readonly file: string
-  /** What lets agents use devices here, or `undefined`: the device choice is offered only with one. */
+  /** A detected SDK or Xcode folder, not verified simulator readiness. */
   readonly device: string | undefined
+  /** Whether Pi and the existing T3 preferences allow offering device preparation. */
+  readonly deviceSetupAllowed?: boolean
   /** Whether the config lets setup write the worktree choice: the choice is offered only then. */
   readonly worktreesAllowed: boolean
   /** One entry per unit the choices keep in. */
@@ -811,7 +807,7 @@ export const previewT3Settings = Effect.fn("previewT3Settings")(function* (
   const decided = yield* decide(env, cwd, options)
   if (decided === undefined) return undefined
   if ("line" in decided) return { line: decided.line }
-  const { file, units: wanted, device, worktreesAllowed } = decided.target
+  const { file, units: wanted, device, devicesAllowed, worktreesAllowed } = decided.target
   const before = yield* readJsonObjectSnapshot(file)
   const recorded = yield* readRecorded(env, file).pipe(Effect.orElseSucceed(() => []))
   const units = wanted.map((unit): T3UnitPreview => {
@@ -830,7 +826,13 @@ export const previewT3Settings = Effect.fn("previewT3Settings")(function* (
       kept: entries.filter(needsNotice).map((entry) => `${entry.path} ${show(entry.value)}`),
     }
   })
-  return { file, device, worktreesAllowed, units }
+  return {
+    file,
+    device,
+    deviceSetupAllowed: devicesAllowed && refusedDeviceSettings(before.value) === undefined,
+    worktreesAllowed,
+    units,
+  }
 })
 
 /**
@@ -892,7 +894,7 @@ export const checkT3Settings = (
   } = {},
 ) =>
   Effect.gen(function* () {
-    if (!(yield* piInUse(env))) return []
+    if (!(yield* piInUse(env, { cwd, t3Settings: t3SettingsFile(env) }))) return []
     return yield* Effect.gen(function* () {
       const decided = yield* decide(env, cwd, options)
       if (decided === undefined || "line" in decided)

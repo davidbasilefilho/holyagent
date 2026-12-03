@@ -1,12 +1,11 @@
 import { expect, test } from "bun:test"
 import { join } from "node:path"
 
+import { Effect } from "effect"
+
 import { PI_ROOT_PROMPTS } from "../src/pi/root-prompt.ts"
-import {
-  CODEX_STARTUP_GUIDANCE,
-  codexMarketplaceFiles,
-  codexSkillFiles,
-} from "../src/setup/codex/assets.ts"
+import { CODEX_STARTUP_GUIDANCE, codexMarketplaceFiles } from "../src/setup/codex/assets.ts"
+import { codexStartupFiles } from "../src/setup/codex/startup.ts"
 
 const claude = join(import.meta.dir, "../../integrations/claude/dist/agents/holyagent.md")
 const workflow = codexMarketplaceFiles().find(({ path }) =>
@@ -72,9 +71,53 @@ test("comparison and steering guidance reaches each root and the standalone Code
   }
 })
 
-test("repo-scoped Codex skills match the plugin at the same source revision", async () => {
-  for (const { path, content } of codexSkillFiles) {
-    const repoSkill = Bun.file(join(import.meta.dir, "../../../.agents", path))
-    expect(await repoSkill.text(), repoSkill.name).toBe(content)
+// These checks measure propagation of the contract, not model responses. The paired trials in
+// fixtures/root-communication.md require a host with an independently verified load receipt.
+test.each([
+  [
+    "requested action versus mention or verification",
+    [
+      /polite request.*question/i,
+      /mention.*not approval/i,
+      /single fact or a comparison.*without changing/i,
+    ],
+  ],
+  [
+    "direct follow-up without abandoning authorized work",
+    [
+      /answer.*status or explanation.*turn/i,
+      /continue authorized work.*not change/i,
+      /outcome.*verified.*not verified/i,
+    ],
+  ],
+  [
+    "correction with an unresolved consequential target",
+    [/resolve.*from context/i, /leave the disputed scope unchanged/i, /ask one focused question/i],
+  ],
+  [
+    "disconfirmed premise without unapproved substitution",
+    [/false premise.*concrete blocker/i, /do not silently substitute/i],
+  ],
+  [
+    "CI and PR evidence is retrieved before asking",
+    [
+      /before asking.*babysit.*checks.*PR conversation/i,
+      /denied access.*not yet checked/i,
+      /ask only for.*decision.*authorization.*fact/i,
+    ],
+  ],
+] as const)("root communication guidance reaches every entry point: %s", async (_case, checks) => {
+  const startup = await Effect.runPromise(
+    codexStartupFiles(join(import.meta.dir, "unused-profile")),
+  )
+  const surfaces = {
+    Claude: await Bun.file(claude).text(),
+    ...PI_ROOT_PROMPTS,
+    "Codex startup": startup.find(({ path }) => path === "AGENTS.md")?.content ?? "",
+    "Codex workflow skill": workflow?.content ?? "",
   }
+  const missing = Object.entries(surfaces).flatMap(([surface, text]) =>
+    checks.filter((check) => !check.test(text)).map((check) => `${surface} is missing ${check}`),
+  )
+  expect(missing).toEqual([])
 })

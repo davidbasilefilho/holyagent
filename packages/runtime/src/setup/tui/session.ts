@@ -7,6 +7,7 @@ import {
   isChromiumBrowser,
   systemDefaultBrowser,
 } from "../../../../core/src/setup/browser-discovery.ts"
+import { deviceToolchainSupported } from "../../../../core/src/setup/device-toolchains.ts"
 import {
   type PiRegistrationConflict,
   PiRegistrationReview,
@@ -20,16 +21,17 @@ import {
 } from "../../config/capabilities.ts"
 import { type Config, PiProvider } from "../../config/schema.ts"
 import { inCloudSession } from "../../vcs/identity.ts"
+import { liveBrowseDesktop } from "../browse-handoff.ts"
+import { browseRelaySafe, checkLocalBrowseRelay } from "../browse-local-relay.ts"
 import {
   type BrowsePair,
   type BrowsePlan,
   type BrowseTarget,
   browseReview,
   configureBrowse,
-  pairBrowseOnTerminal,
   planBrowse,
 } from "../browse-setup.ts"
-import { BROWSE_EXTENSION_STORE } from "../browse.ts"
+import { BROWSE_EXTENSION_STORE, readBrowsePairing } from "../browse.ts"
 import { readBrowserPreference, writeBrowserPreference } from "../browser-preferences.ts"
 import {
   type CodexBrowserChoice,
@@ -39,12 +41,17 @@ import {
 } from "../codex-browser-handoff.ts"
 import type { Env } from "../environment.ts"
 import { SetupFailure } from "../errors.ts"
-import { describeForm, type FormChoice, inCi } from "../form.ts"
+import { describeForm, type FormChoice, inCi, localGraphicalHostUnavailable } from "../form.ts"
 import { type CapabilityChoices, loadPiConfigSource, piInUse } from "../pi-check.ts"
-import { added, hint, type Report } from "../report.ts"
+import { added, hint, type ManagedSetupConflict, type Report } from "../report.ts"
 import type { Scope } from "../scope.ts"
 import type { Shell } from "../shell.ts"
-import { previewT3Settings, type T3Preview, type T3UnitPreview } from "../t3-settings.ts"
+import {
+  previewT3Settings,
+  type T3Preview,
+  t3SettingsFile,
+  type T3UnitPreview,
+} from "../t3-settings.ts"
 import { loadPackagedSetupTui, loadSetupTui, plain, TuiUnavailable } from "./load.ts"
 import {
   type Applied,
@@ -240,6 +247,7 @@ export const reviewOf = (
   preview: T3Preview | undefined,
   choices: Choices,
   capabilities: ReadonlyArray<ReviewLine> = [],
+  publicDeviceSetup?: boolean,
 ): Review => {
   if (preview === undefined) return { file: undefined, capabilities, choices: [], always: [] }
   const unit = (choice: T3UnitPreview["choice"]) => preview.units.find((u) => u.choice === choice)
@@ -249,14 +257,24 @@ export const reviewOf = (
     capabilities,
     choices: [
       ...(pi === undefined ? [] : [lineOf({ ...pi, name: "Pi provider" })]),
-      ...(preview.device === undefined
-        ? []
-        : [
-            choiceLine(
-              "T3 Device Simulator",
-              choices.deviceAccess ? unit("deviceAccess") : undefined,
-            ),
-          ]),
+      ...(publicDeviceSetup === true
+        ? [
+            {
+              mark: choices.deviceAccess ? ("~" as const) : ("-" as const),
+              name: "T3 Device Simulator",
+              detail: choices.deviceAccess
+                ? "check prerequisites and install permitted missing SDK packages; enable settings only if simulator readiness is verified"
+                : "not selected; keep current simulator settings and do not download",
+            },
+          ]
+        : publicDeviceSetup === false || preview.device === undefined
+          ? []
+          : [
+              choiceLine(
+                "T3 Device Simulator",
+                choices.deviceAccess ? unit("deviceAccess") : undefined,
+              ),
+            ]),
       ...(preview.worktreesAllowed
         ? [
             choiceLine(
@@ -282,6 +300,8 @@ export interface InteractiveOptions {
   readonly choiceFlag: boolean
   /** Public setup loads the packaged renderer and stops if it fails. */
   readonly t3Workflow?: boolean
+  /** Public Pi setup offers device preparation as an explicit choice. */
+  readonly prepareDevices?: true
   /** Available only on public Pi setup; uses the runner that installed the public CLI. */
   readonly browse?: {
     readonly packageRoot: string | undefined
@@ -309,7 +329,11 @@ export interface InteractiveOptions {
     replacePiRegistration: boolean,
   ) => Effect.Effect<Report>
   /** The explicit public Pi command uses this for preflight of changed providers. */
-  readonly previewPi?: (choices: Choices, capabilities: CapabilityChoices) => Effect.Effect<Report>
+  readonly previewPi?: (
+    choices: Choices,
+    capabilities: CapabilityChoices,
+    checkReviewedPlan?: boolean,
+  ) => Effect.Effect<Report>
   /** Read-only preview and confirmed application of the public harness selections. */
   readonly combined?: {
     readonly codexHome?: string
@@ -372,7 +396,12 @@ export const runInteractive = Effect.fn("runInteractive")(function* (options: In
   const fallbackReason = tuiFallbackReason(options)
   const combined = fallbackReason === undefined ? options.combined : undefined
   const onlyCodex = options.combined?.onlyCodex === true
-  const piUsed = onlyCodex ? false : yield* piInUse(options.env)
+  const piUsed = onlyCodex
+    ? false
+    : yield* piInUse(options.env, {
+        cwd: options.cwd,
+        ...(options.t3Workflow === true ? { t3Settings: t3SettingsFile(options.env) } : {}),
+      })
   if (!piUsed && combined === undefined) return line
   // Loaded once for the run: a config that cannot be read is reported by the line-based Pi steps,
   // which then run.
@@ -383,6 +412,23 @@ export const runInteractive = Effect.fn("runInteractive")(function* (options: In
       )
   const config = source?.config
   const preview = yield* t3Offer(options.env, options.cwd, { ...options, piUsed, config })
+  const deviceSetup =
+    options.prepareDevices === true
+      ? preview?.deviceSetupAllowed === true &&
+        options.form.form === "normal" &&
+        deviceToolchainSupported(process.platform, process.arch) &&
+        localGraphicalHostUnavailable(options.env) === undefined
+      : undefined
+  const deviceReviewLines = (choices: Choices): ReadonlyArray<string> =>
+    deviceSetup !== true
+      ? []
+      : [
+          hint(
+            choices.deviceAccess
+              ? `T3 Device Simulator: ${options.dryRun ? "would install" : "install"} permitted missing SDK packages and enable settings only after verifying readiness`
+              : "T3 Device Simulator: not selected; keep current simulator settings and do not download",
+          ),
+        ]
   const features =
     config === undefined || !config.pi.enable ? undefined : featureSwitches(config.pi.features)
   const offers =
@@ -413,7 +459,12 @@ export const runInteractive = Effect.fn("runInteractive")(function* (options: In
     cwd: options.cwd,
     ...(options.codexBrowserOpen === undefined ? {} : { open: options.codexBrowserOpen }),
   }
-  const detectDesktop = combined?.codexHome !== undefined && options.form.form === "normal"
+  // The optional extension handoff cannot use a desktop from SSH or another nonlocal session.
+  // Avoid probing that host's browser registry before presenting a terminal-only Codex plan.
+  const detectDesktop =
+    combined?.codexHome !== undefined &&
+    options.form.form === "normal" &&
+    localGraphicalHostUnavailable(options.env) === undefined
   const detected =
     browse === undefined && !detectDesktop ? [] : yield* discoverBrowsers(options.env)
   const explicit = options.browse?.executable
@@ -445,7 +496,6 @@ export const runInteractive = Effect.fn("runInteractive")(function* (options: In
     ? yield* detectCodexBrowserHandoff(options.env, detected, desktopOptions)
     : undefined
   const desktop = codexHandoff?.desktop
-  if (onlyCodex && desktop === undefined) return line
   const load =
     options.load ??
     (options.t3Workflow
@@ -528,7 +578,7 @@ export const runInteractive = Effect.fn("runInteractive")(function* (options: In
           return {
             target,
             next: "manual",
-            guidance: `connection not verified for this profile. Keep existing pairings. Check the Browse extension Options in this exact profile and browse pair --list; run ${browse.command ?? "the official browse pair command"} only if this profile is not paired`,
+            guidance: `pending: connection not verified for this profile. Browse cannot target a profile or prevent replacing its existing pairing on redemption. Keep existing pairings. Check Options in this exact profile and browse pair --list; run ${browse.command ?? "the official browse pair command"} only if this profile is not already paired`,
           }
         return { target, next: "pair" }
       }
@@ -599,6 +649,8 @@ export const runInteractive = Effect.fn("runInteractive")(function* (options: In
   let reviewSequence = 0
   let reviewedPi: PiRegistrationConflict | undefined
   let reviewedCodexConflict = false
+  let reviewedCodexFilesConflict = false
+  let reviewedCodexDecisionPending = false
   let stagedBrowse: BrowsePlan | undefined
   let stagedHandoff: CodexBrowserChoice | undefined
   const previewRegistration = (run: Effect.Effect<Report>) =>
@@ -613,7 +665,11 @@ export const runInteractive = Effect.fn("runInteractive")(function* (options: In
       )
       return { report, registration }
     })
-  const piConflict = ({ file, prior, source }: PiRegistrationConflict) => ({
+  const piConflict = ({
+    file,
+    prior,
+    source,
+  }: PiRegistrationConflict): ManagedSetupConflict & { readonly harness: string } => ({
     harness: label("pi"),
     file: plain(file),
     detail: plain(
@@ -626,6 +682,11 @@ export const runInteractive = Effect.fn("runInteractive")(function* (options: In
     env: options.env,
     offer: {
       ...offerOf(preview, offers, options.form),
+      ...(deviceSetup === true
+        ? { deviceSetup: true }
+        : deviceSetup === false
+          ? { device: undefined }
+          : {}),
       ...(browse === undefined
         ? {}
         : {
@@ -670,6 +731,7 @@ export const runInteractive = Effect.fn("runInteractive")(function* (options: In
     },
     initial: {
       ...DEFAULT_CHOICES,
+      ...(options.prepareDevices === true ? { deviceAccess: false } : {}),
       capabilities: initialSwitches,
       ...(initialBrowsers === undefined ? {} : { browseBrowserIds: initialBrowsers }),
       ...(browse?.action === undefined || initialSwitches["browserUse"] !== true
@@ -742,15 +804,20 @@ export const runInteractive = Effect.fn("runInteractive")(function* (options: In
                   registration,
                   conflicts: [
                     ...(registration === undefined ? [] : [piConflict(registration)]),
-                    ...(report.managedConflicts ?? []).map(({ file, detail }) => ({
-                      harness: label(target),
-                      file: plain(file),
-                      detail: plain(detail),
-                    })),
+                    ...(report.managedConflicts ?? []).map(
+                      ({ file, detail, delegation, rootInstructions }) => ({
+                        harness: label(target),
+                        file: plain(file),
+                        detail: plain(detail),
+                        ...(delegation === undefined ? {} : { delegation }),
+                        ...(rootInstructions === undefined ? {} : { rootInstructions }),
+                      }),
+                    ),
                   ],
                   name: label(target),
                   ok: report.ok,
                   lines: [
+                    ...(target === "pi" ? deviceReviewLines(choices) : []),
                     ...report.lines,
                     ...(target !== "codex" || handoff === undefined
                       ? []
@@ -778,6 +845,17 @@ export const runInteractive = Effect.fn("runInteractive")(function* (options: In
               reviewedCodexConflict = plans.some(
                 ({ target, conflicts }) => target === "codex" && conflicts.length > 0,
               )
+              reviewedCodexFilesConflict = plans.some(
+                ({ target, conflicts }) =>
+                  target === "codex" &&
+                  conflicts.some(
+                    ({ delegation, rootInstructions }) =>
+                      delegation === undefined && rootInstructions !== true,
+                  ),
+              )
+              reviewedCodexDecisionPending = conflicts.some(
+                ({ delegation }) => delegation === "preserve-required",
+              )
             }
             return {
               file: undefined,
@@ -792,7 +870,10 @@ export const runInteractive = Effect.fn("runInteractive")(function* (options: In
                 lines:
                   choices.keepManagedConflicts === true &&
                   target !== "claude" &&
-                  conflicts.length > 0
+                  conflicts.some(
+                    ({ delegation, rootInstructions }) =>
+                      delegation === undefined && rootInstructions !== true,
+                  )
                     ? [skippedConflicts(target)]
                     : lines,
               })),
@@ -824,7 +905,7 @@ export const runInteractive = Effect.fn("runInteractive")(function* (options: In
                     lines:
                       choices.keepManagedConflicts === true && registration !== undefined
                         ? [skippedConflicts("pi")]
-                        : report.lines,
+                        : [...deviceReviewLines(choices), ...report.lines],
                   },
                 ],
               } satisfies Review
@@ -844,12 +925,19 @@ export const runInteractive = Effect.fn("runInteractive")(function* (options: In
               next === undefined || "line" in next ? undefined : next,
               choices,
               capabilityReview(initialSwitches, choices.capabilities, options.form),
+              deviceSetup,
             ),
             ...browserReview,
           }
         }),
       ),
     apply: (choices, signal, reportProgress) => {
+      if (reviewedCodexDecisionPending)
+        return Effect.runPromise(
+          Effect.fail(
+            new Error("Choose how to resolve the Codex delegation conflict before applying."),
+          ),
+        )
       if (needsProvider(choices)) return Effect.runPromise(Effect.fail(noProvider()))
       const chosen = withProviderChanges(choices)
       const browserChanges = browserSelectionToSave(choices)
@@ -867,7 +955,10 @@ export const runInteractive = Effect.fn("runInteractive")(function* (options: In
       const registration = reviewedChoices === choices ? reviewedPi : undefined
       const codexConflict = reviewedChoices === choices && reviewedCodexConflict
       const keepPi = registration !== undefined && choices.keepManagedConflicts === true
-      const keepCodex = codexConflict && choices.keepManagedConflicts === true
+      const keepCodex =
+        reviewedChoices === choices &&
+        reviewedCodexFilesConflict &&
+        choices.keepManagedConflicts === true
       const replacement = keepPi ? undefined : registration
       const plan = keepPi ? undefined : browseFor(choices)
       const wantsBrowse = plan?.action !== undefined && choices.browseSetup === true
@@ -875,6 +966,8 @@ export const runInteractive = Effect.fn("runInteractive")(function* (options: In
       reviewedChoices = undefined
       reviewedPi = undefined
       reviewedCodexConflict = false
+      reviewedCodexFilesConflict = false
+      reviewedCodexDecisionPending = false
       applyStarted = true
       const changed = changedSwitches(initialSwitches, choices.capabilities)
       const targets = selectionOf(choices).filter(
@@ -888,9 +981,9 @@ export const runInteractive = Effect.fn("runInteractive")(function* (options: In
         if (!keepPi) {
           const preview =
             combined === undefined
-              ? options.previewPi?.(chosen, changed)
+              ? options.previewPi?.(chosen, changed, true)
               : targets.includes("pi")
-                ? combined.run("pi", chosen, changed, true, false, true)
+                ? combined.run("pi", chosen, changed, true, false, true, true)
                 : undefined
           if (preview !== undefined) {
             const current = yield* previewRegistration(preview)
@@ -1051,7 +1144,7 @@ export const runInteractive = Effect.fn("runInteractive")(function* (options: In
                   .notify(
                     plain(
                       stagedBrowse.targets !== undefined && stagedBrowse.next === "pair"
-                        ? "OpenCode Browse: verifying the pinned CLI, then pairing the reviewed profiles one at a time."
+                        ? "OpenCode Browse: verifying the pinned CLI, then offering one code for the first eligible reviewed profile."
                         : stagedBrowse.next === "pair"
                           ? `OpenCode Browse: verifying the pinned CLI, then pairing ${stagedBrowse.target ?? "your browser"}.`
                           : "OpenCode Browse: verifying the pinned CLI.",
@@ -1062,7 +1155,19 @@ export const runInteractive = Effect.fn("runInteractive")(function* (options: In
                       configureBrowse(
                         options.env,
                         stagedBrowse,
-                        options.browse?.pair ?? pairBrowseOnTerminal,
+                        options.browse?.pair ??
+                          ((command, args, processOptions) =>
+                            Effect.gen(function* () {
+                              yield* checkLocalBrowseRelay(processOptions.env, browseRelaySafe)
+                              if (
+                                (yield* readBrowsePairing(processOptions.env)).state !== "unpaired"
+                              )
+                                return yield* new SetupFailure({
+                                  message:
+                                    "stored pairings changed during the local relay check; no code was requested",
+                                })
+                              return yield* liveBrowseDesktop.pair(command, args, processOptions)
+                            })),
                         options.notify,
                       ),
                     ),

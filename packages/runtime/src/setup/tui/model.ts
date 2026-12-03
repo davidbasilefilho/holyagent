@@ -89,7 +89,16 @@ export interface Key {
 }
 
 /** An action of the review screen. */
-export type ReviewAction = "apply" | "keep-conflicts" | "replace-conflicts" | "back" | "cancel"
+export type ReviewAction =
+  | "apply"
+  | "keep-conflicts"
+  | "replace-conflicts"
+  | "repair-delegation"
+  | "keep-delegation"
+  | "replace-root"
+  | "keep-root"
+  | "back"
+  | "cancel"
 
 /** A visible control on the choose, review or result screen. */
 export type Control =
@@ -166,7 +175,9 @@ export const rowsOf = (offer: Offer, state?: State): ReadonlyArray<RowId> => {
   return [
     ...(selected === undefined ? [] : (["enablePi"] as const)),
     ...(offer.providers ?? []).map((provider): RowId => `provider:${provider}`),
-    ...(offer.t3 && offer.device !== undefined ? (["deviceAccess"] as const) : []),
+    ...(offer.t3 && (offer.device !== undefined || offer.deviceSetup === true)
+      ? (["deviceAccess"] as const)
+      : []),
     ...(offer.t3 && offer.worktrees ? (["worktrees"] as const) : []),
     ...offer.capabilities.map((capability): RowId => `${CAPABILITY_ROW}${capability.feature}`),
   ]
@@ -189,10 +200,34 @@ export const initialState = (choices: Choices, onlyCodex = false): State => ({
 /** The actions the review screen offers: Apply only once the review was read. */
 export const reviewActions = (state: State): ReadonlyArray<ReviewAction> => {
   if (state.review === undefined) return ["back", "cancel"]
-  if ((state.review.conflicts?.length ?? 0) === 0) return ["apply", "back", "cancel"]
+  const conflicts = state.review.conflicts ?? []
+  if (conflicts.some(({ delegation }) => delegation === "preserve-required"))
+    return ["keep-delegation", "back", "cancel"]
   return [
     "apply",
-    state.choices.keepManagedConflicts === true ? "replace-conflicts" : "keep-conflicts",
+    ...(conflicts.some(({ delegation }) => delegation === "repairable")
+      ? [
+          state.choices.codexDelegation === "repair"
+            ? ("keep-delegation" as const)
+            : ("repair-delegation" as const),
+        ]
+      : []),
+    ...(conflicts.some(({ rootInstructions }) => rootInstructions === true)
+      ? [
+          state.choices.codexRootInstructions === "replace"
+            ? ("keep-root" as const)
+            : ("replace-root" as const),
+        ]
+      : []),
+    ...(conflicts.some(
+      ({ delegation, rootInstructions }) => delegation === undefined && rootInstructions !== true,
+    )
+      ? [
+          state.choices.keepManagedConflicts === true
+            ? ("replace-conflicts" as const)
+            : ("keep-conflicts" as const),
+        ]
+      : []),
     "back",
     "cancel",
   ]
@@ -416,6 +451,36 @@ export const press = (
     if (isEnter(key)) {
       const action = actions[state.action]
       if (action === "apply") return { state: { ...state, screen: "applying" }, command: "apply" }
+      if (action === "replace-root" || action === "keep-root")
+        return {
+          state: {
+            ...state,
+            action: 0,
+            scroll: 0,
+            review: undefined,
+            failure: undefined,
+            choices: {
+              ...state.choices,
+              codexRootInstructions: action === "replace-root" ? "replace" : "preserve",
+            },
+          },
+          command: "review",
+        }
+      if (action === "repair-delegation" || action === "keep-delegation")
+        return {
+          state: {
+            ...state,
+            action: 0,
+            scroll: 0,
+            review: undefined,
+            failure: undefined,
+            choices: {
+              ...state.choices,
+              codexDelegation: action === "repair-delegation" ? "repair" : "preserve",
+            },
+          },
+          command: "review",
+        }
       if (action === "keep-conflicts" || action === "replace-conflicts")
         return {
           state: {
@@ -560,7 +625,7 @@ const hintOf = (row: RowId, offer: Offer): string => {
   if (row === BROWSER_USE) return "Choose browsers and manage browser-use in its own menu."
   if (row === "enablePi") return "Include Pi and T3 Code in the combined review."
   if (row === "enableCodex")
-    return "Prepare the native plugin and startup settings in a dedicated Codex home."
+    return "Prepare the native plugin and startup settings in the selected Codex profile."
   if (row === "codexInAppBrowser")
     return "See where to use the built-in desktop browser without changing any settings."
   if (row === "codexBrowserExtension")
@@ -570,7 +635,9 @@ const hintOf = (row: RowId, offer: Offer): string => {
   if (providerOf(row, offer) !== undefined)
     return "Enable each provider you want HolyAgent to use. This does not choose a default model."
   if (row === "deviceAccess")
-    return `Lets agents use the iOS simulator or an Android emulator. Found: ${offer.device ?? "no device host"}.`
+    return offer.deviceSetup === true
+      ? `Prepare the simulator and verify readiness before enabling device access. ${offer.device === undefined ? "No installed SDK or Xcode was found." : `Found ${offer.device}, not yet verified.`} Select to allow missing permitted packages to be downloaded. Setup does not accept licenses or change system settings.`
+      : `Lets agents use the iOS simulator or an Android emulator. Found: ${offer.device ?? "no device host"}.`
   if (row === "worktrees")
     return "New T3 Code threads start in their own git worktree instead of the local checkout."
   const capability = capabilityOf(row, offer)
@@ -737,7 +804,7 @@ const settingsLines = (state: State, context: Context): ReadonlyArray<Line> => {
       const id = option.slice("extension:".length)
       const candidate = extensionBrowsers(offer).find((entry) => entry.id === id)
       const name = candidate?.name ?? ""
-      return `Install in ${name}${state.choices.codexBrowserHandoff === id ? " (selected)" : ""}`
+      return `Open store in ${name}${state.choices.codexBrowserHandoff === id ? " (selected)" : ""}`
     }
     if (option === "capability") return enabled ? "Disable browser-use" : "Enable browser-use"
     if (option.startsWith("browser:")) {
@@ -924,18 +991,34 @@ const reviewLayout = (state: State, context: Context): Layout => {
   )
   const actionLines = (): ReadonlyArray<Line> =>
     reviewActions(state).map((action, index): Line => {
+      const conflicts = state.review?.conflicts ?? []
       const text =
         action === "apply"
           ? context.dryRun
             ? "Apply (dry run)"
-            : (state.review?.conflicts?.length ?? 0) > 0
+            : conflicts.some(
+                  ({ delegation, rootInstructions }) =>
+                    delegation === undefined && rootInstructions !== true,
+                )
               ? state.choices.keepManagedConflicts === true
                 ? "Apply and keep current files"
                 : "Apply and replace conflicts"
               : state.review?.replacePiRegistration === true
                 ? "Apply and replace Pi package"
-                : "Apply"
+                : conflicts.some(({ delegation }) => delegation !== undefined)
+                  ? state.choices.codexDelegation === "repair"
+                    ? "Apply managed delegation repair"
+                    : "Apply and keep current delegation"
+                  : conflicts.some(({ rootInstructions }) => rootInstructions === true)
+                    ? state.choices.codexRootInstructions === "replace"
+                      ? "Apply and back up AGENTS.md"
+                      : "Apply and keep AGENTS.md text"
+                    : "Apply"
           : {
+              "keep-delegation": "Keep current delegation",
+              "keep-root": "Keep existing AGENTS.md text",
+              "replace-root": "Review replacing AGENTS.md with backup",
+              "repair-delegation": "Review managed delegation repair",
               "keep-conflicts": "Keep current files",
               "replace-conflicts": "Replace conflicts",
               back: "Back",

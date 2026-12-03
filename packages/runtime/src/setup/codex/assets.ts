@@ -2,8 +2,10 @@ import { version } from "../../../../../package.json" with { type: "json" }
 import { type RoleTask, ROUTES } from "../../../../core/src/domain/route.ts"
 import evidenceAndSteering from "../../instructions/gpt-6.2/root/evidence-and-steering.md" with { type: "text" }
 import recoverWork from "../../instructions/gpt-6.2/root/recover-work.md" with { type: "text" }
-import hillclimb from "../../instructions/gpt-6.2/skills/hillclimb-iteration/SKILL.md" with { type: "text" }
+import hillclimb from "../../instructions/gpt-6.2/skills/hillclimb/SKILL.md" with { type: "text" }
 import instructionWriting from "../../instructions/gpt-6.2/skills/instruction-writing/SKILL.md" with { type: "text" }
+import { withCatalogDescription } from "../../instructions/skill-catalog.ts"
+import { BABYSIT_SKILL } from "../../instructions/skills.ts"
 import workflow from "./skills/holyagent-workflow/SKILL.md" with { type: "text" }
 
 /** The package version used by Codex's plugin cache. */
@@ -31,6 +33,8 @@ If you are the root, handle straightforward work directly. For independent work 
 ${recoverWork.trim()}
 
 ${evidenceAndSteering.trim()}
+
+After every relevant push or merge, follow delivery through verification. Use babysit for standalone pushed commits, PR review and the resulting merge commit. Use the persisted Intent and Assignment controls when the direction, gate, owner or material evidence changes.
 `
 
 /** One UTF-8 file to stage under the marketplace root or Codex home. */
@@ -46,10 +50,14 @@ const plugin = "plugins/holyagent"
 export const codexSkillFiles: ReadonlyArray<CodexAsset> = [
   {
     path: "skills/holyagent-workflow/SKILL.md",
-    content: `${workflow.trimEnd()}\n\n${evidenceAndSteering.trim()}\n`,
+    content: `${withCatalogDescription("holyagent-workflow", workflow).trimEnd()}\n\n${evidenceAndSteering.trim()}\n`,
   },
-  { path: "skills/hillclimb-iteration/SKILL.md", content: hillclimb },
-  { path: "skills/instruction-writing/SKILL.md", content: instructionWriting },
+  { path: "skills/hillclimb/SKILL.md", content: withCatalogDescription("hillclimb", hillclimb) },
+  {
+    path: "skills/instruction-writing/SKILL.md",
+    content: withCatalogDescription("instruction-writing", instructionWriting),
+  },
+  { path: `skills/${BABYSIT_SKILL.path}`, content: BABYSIT_SKILL.content },
 ]
 
 /** Files of a local marketplace containing the native HolyAgent plugin. */

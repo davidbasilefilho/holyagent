@@ -61,12 +61,12 @@ const REQUIREMENTS = readdirSync(join(ROOT, "packages/runtime/src/instructions/r
 const AGENTS = join("packages", "integrations", "claude", "dist", "agents")
 /** Owned guidance in the generated plugin. */
 const SKILLS = [
-  "ci-watch",
+  "babysit",
   "desktop-design",
   "dev-server",
   "documentation-lookup",
   "evidence-judging",
-  "hillclimb-iteration",
+  "hillclimb",
   "instruction-writing",
   "mobile-design",
   "performance-iteration",
@@ -242,7 +242,7 @@ describe("manifests", () => {
     })
   })
 
-  test("the root agent is the main thread", () => {
+  test("the plugin keeps automatic root selection on hosts that still honor it", () => {
     expect(JSON.parse(read("packages/integrations/claude/dist/settings.json"))).toEqual({
       agent: "holyagent",
     })
@@ -371,11 +371,13 @@ describe("the setup command", () => {
     expect(allowed).not.toContain(",")
   })
 
-  test("the body runs the CLI through the plugin root, shows the report and asks for a restart", () => {
+  test("the setup command separates its scoped writes from local and cloud startup", () => {
     expect(text).toContain('"${CLAUDE_PLUGIN_ROOT}/scripts/holyagent.js" setup $ARGUMENTS')
     expect(text).toContain('--config="${CLAUDE_PLUGIN_ROOT}/scripts/empty-bunfig.toml"')
     expect(text).toContain("exactly as the command printed it")
-    expect(text).toContain("restart Claude Code")
+    expect(text).toContain("restart local Claude Code")
+    expect(text).toContain("open a new Claude Code cloud session")
+    expect(text).toContain("Do not claim activation from the settings report")
   })
 })
 
@@ -428,11 +430,11 @@ describe("agents", () => {
     const content = agent("holyagent")?.content ?? ""
     for (const rule of [
       "Acknowledge every user message",
-      "names an action",
+      "Mention is not authorization",
       "use AskUserQuestion when available",
       "Never work around an unresolved denial through another tool, script, or link",
       "After an explicit user denial, stop that line of work",
-      "A brief acknowledgment is always allowed",
+      "A direct answer or corrected result counts",
       "update_plan",
     ])
       expect({ rule, count: content.split(rule).length - 1 }).toEqual({ rule, count: 1 })
@@ -603,11 +605,13 @@ describe("agents", () => {
       "the PRs still waiting for authorization or a readiness condition, with the exact remaining reason",
     ])
       expect({ part, found: content.includes(part) }).toEqual({ part, found: true })
-    const ciWatch = generated.find((file) =>
-      file.path.endsWith("guidance/claude-5.5/ci-watch/SKILL.md"),
+    const babysit = generated.find((file) =>
+      file.path.endsWith("guidance/claude-5.5/babysit/SKILL.md"),
     )?.content
-    expect(ciWatch).toContain("Required reviews, checks and other blockers must hold")
-    expect(ciWatch).not.toContain("merging still needs the user's approval")
+    expect(babysit).toContain(
+      "once the current head and all applicable reviews and gates are ready",
+    )
+    expect(babysit).not.toContain("merging still needs the user's approval")
     const requirements = REQUIREMENTS
     for (const id of ["R-NOASK", "R-MERGEWAIT"])
       expect({ id, found: requirements.includes(`- ${id}:`) }).toEqual({ id, found: true })
@@ -667,7 +671,11 @@ describe("agents", () => {
 
   test("the session reminder states each rule once and none that the core root rules hold", () => {
     const reminder = read(CLAUDE, "session-reminder.md")
-    for (const rule of ["task-list tool if it is deferred", "mid-turn", "names an action"])
+    for (const rule of [
+      "task-list tool if it is deferred",
+      "mid-turn",
+      "Mention is not authorization",
+    ])
       expect({ rule, count: reminder.split(rule).length - 1 }).toEqual({ rule, count: 1 })
     for (const rule of [
       "AskUserQuestion",
@@ -1168,13 +1176,15 @@ describe("agents", () => {
       }).toEqual({ agent: route.agent, points: false })
   })
 
-  test("the dev-server skill is generated, opens with the situation, and covers the target record, every platform, blocked targets and owner-only stop", () => {
+  test("the dev-server skill explains its render-target trigger and covers platforms, blockers and owner-only stop", () => {
     const skill = generated.find((file) =>
       file.path.endsWith("guidance/claude-5.5/dev-server/SKILL.md"),
     )?.content
     expect(skill).toBeDefined()
     expect(field(skill ?? "", "name")).toBe("dev-server")
-    expect(field(skill ?? "", "description")).toStartWith("Use when ")
+    expect(field(skill ?? "", "description")).toContain(
+      "capturable render target when visual work needs",
+    )
     for (const part of [
       "Worker.operations",
       "## Detect",
@@ -1230,8 +1240,11 @@ describe("agents", () => {
     )?.content
     expect(skill).toBeDefined()
     expect(field(skill ?? "", "name")).toBe("evidence-judging")
-    expect(field(skill ?? "", "description")).toStartWith(
-      "Use when a specialist report carries a verdict the root must accept or reject: a blocking review finding, a research claim with conflicting sources or numbers, prose written for people, or a material design choice.",
+    expect(field(skill ?? "", "description")).toContain(
+      "blocking review, conflicting research claim",
+    )
+    expect(field(skill ?? "", "description")).toContain(
+      "supported before accepting or rejecting it",
     )
     for (const part of [
       "Choose the evidence by claim",
@@ -1265,9 +1278,8 @@ describe("agents", () => {
     const skill = generated.find((file) =>
       file.path.endsWith("guidance/claude-5.5/visual-judging/SKILL.md"),
     )
-    expect(field(skill?.content ?? "", "description")).toStartWith(
-      "Use before the first Worker.visual or Reviewer.visual dispatch",
-    )
+    expect(field(skill?.content ?? "", "description")).toContain("Inspect rendered evidence")
+    expect(field(skill?.content ?? "", "description")).toContain("before visual review or repair")
     for (const part of [
       "Your own final pass, after any required independent visual review, decides acceptance",
       "inform the decision and do not make it",
@@ -1333,11 +1345,14 @@ describe("agents", () => {
         "report remaining material blockers",
         "`html_render`",
       ],
-      "ci-watch": [
-        "Run `gh pr checks <n> --watch` once with Monitor",
-        "Wait for a completion signal or use a supported bounded wait",
-        "a skipped check does not prove behavior",
-        "Verify review-bot claims before changing code",
+      babysit: [
+        "Record repository, ref, exact SHA",
+        "Use a supported watcher or a completion notification with bounded waits",
+        "a skipped check proves nothing",
+        "A green build is not publication",
+        "required approvals and reviews, external findings, unresolved threads and mergeability",
+        "Revalidate affected checks and reviews when the head or base changes",
+        "Use that exact merge or squash SHA for post-merge CI",
       ],
       "instruction-writing": [
         "US English",
@@ -1362,7 +1377,6 @@ describe("agents", () => {
       )?.content
       expect({ name, generated: skill !== undefined }).toEqual({ name, generated: true })
       expect(field(skill ?? "", "name")).toBe(name)
-      expect(field(skill ?? "", "description")).toStartWith("Use ")
       expect(pointers).toContain(`/${name}/SKILL.md`)
       expect(root).toContain(`/${name}/SKILL.md`)
       for (const part of parts) {
@@ -1423,7 +1437,7 @@ describe("agents", () => {
         .filter(({ copies }) => copies > 0)
         .toSorted((a, b) => (a.file < b.file ? -1 : 1))
     // Each gap: the source file that owns the phrase and every generated file that may hold it.
-    // The root states its own mistaken-request rule in its own words under the same phrase.
+    // The root has its own mistaken-request rule, checked separately below.
     const gaps: ReadonlyArray<readonly [string, string, string, ReadonlyArray<string>]> = [
       [
         "G1",
@@ -1447,7 +1461,7 @@ describe("agents", () => {
         "G4",
         `${CLAUDE}/specialist/scope.md`,
         "seems mistaken or a better approach exists",
-        ["agents/holyagent.md", ...specialists],
+        specialists,
       ],
     ]
     for (const [gap, path, phrase, files] of gaps) {
@@ -1462,7 +1476,7 @@ describe("agents", () => {
   test("the root states its own mistaken-request and no-filler rules once, each mapped to a requirement", () => {
     const root = agent("holyagent")?.content ?? ""
     const once = (text: string, phrase: string) => text.split(phrase).length - 1
-    expect(once(root, "in your acknowledgment of that message and continue as asked")).toBe(1)
+    expect(once(root, "Continue as requested if feasible and authorized")).toBe(1)
     expect(once(root, "free of filler, redundant summaries and boilerplate")).toBe(1)
     const requirements = REQUIREMENTS
     expect(requirements).toContain("- R-FLAG:")

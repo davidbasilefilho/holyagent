@@ -4,10 +4,15 @@ import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } 
 import { Effect } from "effect"
 
 import { hasCode } from "../../../../core/src/state/files.ts"
-import { type Env, homeDirectory } from "../environment.ts"
+import {
+  type Env,
+  firstNonEmpty,
+  homeDirectory,
+  nativeEnvValue,
+  nativeUserHome,
+} from "../environment.ts"
 import { SetupFailure } from "../errors.ts"
 import { type CodexAsset, CODEX_ASSET_VERSION, codexSkillFiles } from "./assets.ts"
-import { defaultCodexHome } from "./setup.ts"
 
 const failed = (message: string) => new SetupFailure({ message })
 
@@ -140,11 +145,15 @@ const destination = Effect.fn("codexCloudArchiveDestination")(function* (
   if (process.platform === "win32" && directory.startsWith("\\\\"))
     return yield* failed("Choose a local directory for the plugin ZIP.")
   const target = join(directory, basename(requested))
-  const homes = [
+  const configuredHome = firstNonEmpty(nativeEnvValue(env, "CODEX_HOME"))
+  const homes = new Set([
     join(homeDirectory(env), ".codex"),
-    defaultCodexHome(env),
-    ...(env["CODEX_HOME"] ? [resolve(cwd, env["CODEX_HOME"])] : []),
-  ]
+    join(nativeUserHome(env), ".codex"),
+    // This was the local setup default before native profile selection. Keep protecting it even
+    // though local setup no longer creates or selects it implicitly.
+    resolve(env["HOLYAGENT_HOME"] || join(homeDirectory(env), ".holyagent"), "codex"),
+    ...(configuredHome === undefined ? [] : [resolve(cwd, configuredHome)]),
+  ])
   for (const home of homes) {
     if (inside(home, requested))
       return yield* failed("Choose an output path outside Codex profile directories.")

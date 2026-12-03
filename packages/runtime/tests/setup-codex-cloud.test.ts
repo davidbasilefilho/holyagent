@@ -167,6 +167,10 @@ test("the ZIP is a deterministic portable plugin with bundled skills and no loca
     version: "0.4.0-dev.test",
   })
   for (const { path, content } of codexSkillFiles) expect(files.get(path)).toBe(content)
+  const workflow = files.get("skills/holyagent-workflow/SKILL.md")
+  expect(workflow).toContain("A mention, suggestion or capability question is not approval")
+  expect(workflow).toContain("Answer a direct status or explanation question in that turn")
+  expect(workflow).toContain("separate what was verified from what was not verified")
   expect(files.get("skills/instruction-writing/SKILL.md")).toContain(
     "Use `AGENTS.md` as the canonical file",
   )
@@ -189,12 +193,15 @@ test("the ZIP is a deterministic portable plugin with bundled skills and no loca
 test("invalid or occupied destinations and managed homes are preserved", async () => {
   const existing = join(fixture.directory, "keep.zip")
   await Bun.write(existing, "keep these bytes")
+  const formerSetupHome = join(fixture.directory, "unused", "codex")
+  await mkdir(formerSetupHome, { recursive: true })
   for (const args of [
     ["--output", existing],
     ["--output", existing, "--dry-run"],
     ["--output", "not-an-archive.txt"],
     ["--output", "missing/next.zip"],
     ["--output", join(profile, "forbidden.zip")],
+    ["--output", join(formerSetupHome, "forbidden.zip")],
   ]) {
     const result = await exportWith(args)
     expect(result.code).toBe(4)
