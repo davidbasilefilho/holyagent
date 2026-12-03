@@ -1,0 +1,11 @@
+{
+  "id": "intent-0mx7juk1s-ud3f",
+  "slug": "move-the-claude-plugin-from-the-legacy",
+  "objective": "Move the Claude plugin from the legacy commands/ format to skills/*/SKILL.md",
+  "requirements": [
+    "claude.ai notice when the dev build (0.4.0) was uploaded to the account on 2026-12-03: the plugin uses the legacy commands/ format; both formats work; consider migrating to skills/*/SKILL.md."
+  ],
+  "revision": 1,
+  "state": "Open",
+  "createdAt": "2026-12-03T12:47:08.800Z"
+}
