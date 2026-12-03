@@ -12,6 +12,7 @@
     "Protected Publish 46704294657 succeeded on squash 20f89978132f1525ce9f9881506c88fb1d784a1e. Verified immutable 0.4.0-dev.2026-12-01.17-32-10.g20f8997, SHA-512 integrity and three exact commit bundles. The shipped CLI emitted human setup -h and ran setup codex -f --dry-run against a synthetic unchanged native profile. The canonical npm dist-tags route and package metadata resolved dev to this version; the short /holyagent/dev route still reported the predecessor at observation time. GitHub prerelease and matching asset verified for both the current and recovered preceding exact commits. Pin the immutable version for testing. No manual publish or latest change."
   ],
   "revision": 1,
-  "state": "Open",
+  "state": "Closed",
+  "closeReason": "Delivered by merged PR #201 into dev.",
   "createdAt": "2026-12-01T15:46:28.100Z"
 }
