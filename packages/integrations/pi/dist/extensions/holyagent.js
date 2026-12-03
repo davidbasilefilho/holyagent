@@ -11978,7 +11978,9 @@ var spawn = (program, args, options) => callback2((resume) => {
   return suspend2(() => {
     if (child.exitCode !== null || child.signalCode !== null || child.pid === undefined)
       return void_3;
-    const killed = process.platform === "win32" ? callback2((done) => {
+    const killed = process.platform === "win32" ? options.singleProcess === true ? sync2(() => {
+      child.kill("SIGKILL");
+    }) : callback2((done) => {
       const killer = spawnChild("taskkill", ["/pid", String(child.pid), "/T", "/F"], {
         stdio: "ignore",
         windowsHide: true
@@ -14777,12 +14779,16 @@ class Shell extends Service()("holyagent/Shell") {
     return succeed5(Shell, Shell.of({
       which: (command, options) => sync2(() => findCommand(env, command, options)),
       run: (command, args, options) => {
-        const runEnv = shellRunEnvironment(env, options.env, bunBin, options.searchPath);
+        const runEnv = options.replaceEnv === true ? definedEnv2(options.env ?? {}) : shellRunEnvironment(env, options.env, bunBin, options.searchPath);
         const found = process.platform === "win32" ? which(command, { PATH: runEnv[bunBin.key] ?? "" }) : null;
         const batch = found !== null && isBatchFile(found) ? cmdExeArguments(found, args) : undefined;
         if (batch !== undefined && !batch.ok)
           return succeed6({ exitCode: 127, stdout: "", stderr: batch.reason });
-        return spawn(batch?.ok === true ? "cmd.exe" : command, batch?.ok === true ? batch.args : args, { cwd: options.cwd, env: runEnv }).pipe(map4((result) => ({
+        return spawn(batch?.ok === true ? "cmd.exe" : command, batch?.ok === true ? batch.args : args, {
+          cwd: options.cwd,
+          env: runEnv,
+          ...options.replaceEnv === true ? { singleProcess: true } : {}
+        }).pipe(map4((result) => ({
           exitCode: result.code,
           stdout: new TextDecoder().decode(result.stdout),
           stderr: result.stderr
@@ -15824,8 +15830,511 @@ var fail9 = (name, detail) => `FAIL ${name}: ${detail}`;
 
 import { join as join18 } from "node:path";
 
+import { constants as constants7 } from "node:fs";
+import { posix as posix7, win32 as win329 } from "node:path";
+
+import { win32 as win327 } from "node:path";
+
+import { win32 as win326 } from "node:path";
+class WindowsSystemDirectory extends Service()("holyagent/setup/WindowsSystemDirectory") {
+}
+var nativeSystemDirectory = fn2("nativeWindowsSystemDirectory")(function* () {
+  if (process.platform !== "win32" || process.arch !== "x64")
+    return;
+  const ffi = yield* tryPromise2(() => import("bun:ffi")).pipe(option2);
+  if (isNone2(ffi))
+    return;
+  const { dlopen, FFIType, ptr } = ffi.value;
+  return yield* acquireUseRelease2(try_2(() => dlopen("kernel32.dll", {
+    GetSystemDirectoryW: { args: [FFIType.ptr, FFIType.u32], returns: FFIType.u32 }
+  })), ({ symbols }) => try_2(() => {
+    const path = new Uint16Array(512);
+    const length = symbols.GetSystemDirectoryW(ptr(path), path.length);
+    return length > 0 && length < path.length ? String.fromCharCode(...path.subarray(0, length)) : undefined;
+  }), (library) => sync2(() => library.close())).pipe(orElseSucceed2(() => {
+    return;
+  }));
+});
+var windowsSystem32 = fn2("windowsSystem32")(function* () {
+  const injected = yield* serviceOption2(WindowsSystemDirectory);
+  const path = isSome2(injected) ? injected.value : yield* nativeSystemDirectory();
+  if (path === undefined)
+    return;
+  const root = comparableToolPath(win326, path);
+  return /^[a-z]:\\[^:]+\\system32$/i.test(root) && !/["<>|?*\p{Cc}]/u.test(root) ? root : undefined;
+});
+
+var WINDOWS_ANDROID_SDK_ARCHIVE = "commandlinetools-win-15859902_latest.zip";
+var official = {
+  bytes: 155655386,
+  sha256: "90ae805d20434428bffcb699c290860f19bb5f66a67e6b330067e3de801fb04a"
+};
+
+class AndroidSdkArchivePin extends Service()("holyagent/setup/AndroidSdkArchivePin") {
+}
+var unavailable = (reason) => ({ status: "unavailable", reason });
+var importScript = String.raw`
+$ErrorActionPreference = 'Stop'
+$code = 'archive-unverified'
+$stage = $null
+$pins = [Collections.Generic.List[IDisposable]]::new()
+$zip = $null
+$inputFile = $null
+function Attr([string] $p) {
+  try { return [IO.File]::GetAttributes($p) }
+  catch {
+    $e = $_.Exception
+    while ($null -ne $e.InnerException) { $e = $e.InnerException }
+    if ($e -is [IO.FileNotFoundException] -or $e -is [IO.DirectoryNotFoundException]) { return $null }
+    throw
+  }
+}
+function Plain([string] $p, [bool] $wantDirectory) {
+  $a = Attr $p
+  if ($null -eq $a -or ($a -band [IO.FileAttributes]::ReparsePoint) -or
+      [bool]($a -band [IO.FileAttributes]::Directory) -ne $wantDirectory) { throw 'unsafe path' }
+}
+function NativePin([string] $p, [bool] $directory) {
+  # FILE_FLAG_OPEN_REPARSE_POINT. Directories additionally need FILE_FLAG_BACKUP_SEMANTICS.
+  $access = if ($directory) { [uint32]0x81 } else { [uint32]2147483648 }
+  $flags = if ($directory) { [uint32]0x02200000 } else { [uint32]0x00200000 }
+  # Directory handles forbid rename/delete. The actual input also denies writes.
+  $share = if ($directory) { [uint32]3 } else { [uint32]1 }
+  $h = $createFile.Invoke($null, [object[]]@($p, $access, $share, [IntPtr]::Zero, [uint32]3, $flags, [IntPtr]::Zero))
+  if ($h.ToInt64() -eq -1) { throw 'could not lock path' }
+  return [Microsoft.Win32.SafeHandles.SafeFileHandle]::new($h, $true)
+}
+function PathChain([string] $path, [bool] $pin) {
+  $root = [IO.Path]::GetPathRoot($path)
+  if ([IO.DriveInfo]::new($root).DriveType -ne [IO.DriveType]::Fixed) { throw 'non-local drive' }
+  $p = $root
+  Plain $p $true
+  foreach ($part in $path.Substring($root.Length).Split('\')) {
+    if ($part.Length -eq 0) { continue }
+    $p = [IO.Path]::Combine($p, $part)
+    Plain $p $true
+    if ($pin) { $pins.Add((NativePin $p $true)); Plain $p $true }
+  }
+}
+function UserOwnedDirectory([string] $p) {
+  $previous = $script:code
+  $script:code = 'target-acl-read'
+  $acl = [IO.Directory]::GetAccessControl($p)
+  $type = [Security.Principal.SecurityIdentifier]
+  $allowed = @($sid.Value, 'S-1-5-18', 'S-1-5-32-544')
+  $script:code = 'target-acl-owner-read'
+  $owner = $acl.GetOwner($type)
+  if ($null -eq $owner -or $allowed -notcontains $owner.Value) {
+    $script:code = 'target-acl-owner'
+    throw 'unexpected owner'
+  }
+  $script:code = 'target-acl-descriptor'
+  $bytes = $acl.GetSecurityDescriptorBinaryForm()
+  $raw = [Security.AccessControl.RawSecurityDescriptor]::new([byte[]]$bytes, 0)
+  $dacl = $raw.DiscretionaryAcl
+  if ($null -eq $dacl) { $script:code = 'target-acl-null-dacl'; throw 'missing DACL' }
+  for ($i = 0; $i -lt $dacl.Count; $i++) {
+    $script:code = 'target-acl-ace-read'
+    $ace = $dacl.get_Item($i)
+    if ($ace -isnot [Security.AccessControl.CommonAce]) {
+      $script:code = 'target-acl-unsupported-ace'
+      throw 'unexpected ACE'
+    }
+    $qualifier = [int]$ace.AceQualifier
+    $flags = [int]$ace.AceFlags
+    $allow = [int][Security.AccessControl.AceQualifier]::AccessAllowed
+    $inheritOnly = [int][Security.AccessControl.AceFlags]::InheritOnly
+    if ($qualifier -eq $allow -and ($flags -band $inheritOnly) -eq 0 -and
+        ($ace.AccessMask -band 0x500d0156) -ne 0 -and
+        $allowed -notcontains $ace.SecurityIdentifier.Value) {
+      $script:code = 'target-acl-untrusted-write'
+      throw 'shared writable directory'
+    }
+  }
+  $script:code = $previous
+}
+function NewUserDirectory([string] $p) {
+  $acl = [Security.AccessControl.DirectorySecurity]::new()
+  $acl.SetAccessRuleProtection($true, $false)
+  $acl.SetOwner($sid)
+  foreach ($allowedSid in @($sid.Value, 'S-1-5-18', 'S-1-5-32-544')) {
+    $rule = [Security.AccessControl.FileSystemAccessRule]::new(
+      [Security.Principal.SecurityIdentifier]::new($allowedSid),
+      [Security.AccessControl.FileSystemRights]::FullControl,
+      [Security.AccessControl.InheritanceFlags]'ContainerInherit, ObjectInherit',
+      [Security.AccessControl.PropagationFlags]::None,
+      [Security.AccessControl.AccessControlType]::Allow)
+    $acl.AddAccessRule($rule)
+  }
+  [void][IO.Directory]::CreateDirectory($p, $acl)
+  Plain $p $true
+  UserOwnedDirectory $p
+}
+function CheckTarget([bool] $create) {
+  $script:code = 'target-redirected'
+  PathChain $local $false
+  $profile = $env:HA_PROFILE
+  $script:code = 'target-containment'
+  if (!$local.StartsWith($profile + '\', [StringComparison]::OrdinalIgnoreCase)) { throw 'non-local profile' }
+  $profilePart = $local
+  while ($true) {
+    $script:code = 'target-acl'
+    UserOwnedDirectory $profilePart
+    if ($profilePart -eq $profile) { break }
+    $script:code = 'target-containment'
+    $profilePart = [IO.Path]::GetDirectoryName($profilePart)
+    if ([string]::IsNullOrEmpty($profilePart)) { throw 'non-local profile' }
+  }
+  foreach ($p in @($android, $sdk, $parent)) {
+    $script:code = 'target-redirected'
+    if ($null -eq (Attr $p)) {
+      if (!$create) { return }
+      $script:code = 'target-create'
+      NewUserDirectory $p
+    }
+    Plain $p $true
+    $script:code = 'target-acl'
+    UserOwnedDirectory $p
+    if ($create) {
+      $script:code = 'target-pin'
+      $pins.Add((NativePin $p $true))
+      $script:code = 'target-redirected'
+      Plain $p $true
+      $script:code = 'target-acl'
+      UserOwnedDirectory $p
+    }
+  }
+  if ($null -ne (Attr $target)) { $script:code = 'target-exists'; throw 'target exists' }
+}
+try {
+  $code = 'native-guard-unavailable'
+  # In-memory P/Invoke instead of Add-Type compiling files in a user-controlled TEMP directory.
+  $assembly = [AppDomain]::CurrentDomain.DefineDynamicAssembly(
+    [Reflection.AssemblyName]::new('HolyAgentAndroidArchive'), [Reflection.Emit.AssemblyBuilderAccess]::Run)
+  $module = $assembly.DefineDynamicModule('Guard')
+  $type = $module.DefineType('HolyAgentArchiveGuard', [Reflection.TypeAttributes]'Public, Abstract, Sealed')
+  $method = $type.DefinePInvokeMethod('OpenFile', 'kernel32.dll', 'CreateFileW',
+    [Reflection.MethodAttributes]'Public, Static, PinvokeImpl',
+    [Reflection.CallingConventions]::Standard, [IntPtr],
+    [Type[]]@([string], [uint32], [uint32], [IntPtr], [uint32], [uint32], [IntPtr]),
+    [Runtime.InteropServices.CallingConvention]::Winapi, [Runtime.InteropServices.CharSet]::Unicode)
+  $method.SetImplementationFlags($method.GetMethodImplementationFlags() -bor [Reflection.MethodImplAttributes]::PreserveSig)
+  $createFile = $type.CreateType().GetMethod('OpenFile')
+  $code = 'archive-unverified'
+  $path = $env:HA_ARCHIVE
+  $local = $env:HA_LOCAL
+  $android = [IO.Path]::Combine($local, 'Android')
+  $sdk = [IO.Path]::Combine($android, 'Sdk')
+  $parent = [IO.Path]::Combine($sdk, 'cmdline-tools')
+  $target = [IO.Path]::Combine($parent, 'latest')
+  $sid = [Security.Principal.WindowsIdentity]::GetCurrent().User
+  PathChain ([IO.Path]::GetDirectoryName($path)) $true
+  Plain $path $false
+  $inputHandle = NativePin $path $false
+  $pins.Add($inputHandle)
+  Plain $path $false
+  $inputFile = [IO.FileStream]::new($inputHandle, [IO.FileAccess]::Read)
+  if ($inputFile.Length -ne [long]$env:HA_BYTES) { throw 'size mismatch' }
+  $sha = [Security.Cryptography.SHA256]::Create()
+  try { $hash = [BitConverter]::ToString($sha.ComputeHash($inputFile)).Replace('-', '').ToLowerInvariant() }
+  finally { $sha.Dispose() }
+  if ($hash -cne $env:HA_SHA) { throw 'checksum mismatch' }
+  $inputFile.Position = 0
+  [void][Reflection.Assembly]::Load('System.IO.Compression, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089')
+  $zip = [IO.Compression.ZipArchive]::new($inputFile, [IO.Compression.ZipArchiveMode]::Read, $true)
+  $entries = [Collections.Generic.Dictionary[string,IO.Compression.ZipArchiveEntry]]::new([StringComparer]::OrdinalIgnoreCase)
+  $rootEntry = $false
+  $total = [long]0
+  $code = 'archive-layout'
+  if ($zip.Entries.Count -gt 12000) { throw 'too many entries' }
+  foreach ($e in $zip.Entries) {
+    $name = $e.FullName
+    if (!$name.StartsWith('cmdline-tools/', [StringComparison]::Ordinal) -or $name.Contains('//') -or
+        ($e.ExternalAttributes -band 0x400) -or
+        (($e.ExternalAttributes -shr 16) -band 0xf000) -notin @(0, 0x4000, 0x8000)) { throw 'unsupported entry' }
+    $relative = $name.Substring(14)
+    $dir = $relative.EndsWith('/')
+    $relative = $relative.TrimEnd('/')
+    if ($relative.Length -eq 0) {
+      if ($rootEntry -or $name -cne 'cmdline-tools/') { throw 'invalid root entry' }
+      $rootEntry = $true
+      continue
+    }
+    if ($relative.Length -gt 220) { throw 'path too long' }
+    foreach ($part in $relative.Split('/')) {
+      if ($part -notmatch '^[A-Za-z0-9_+-][A-Za-z0-9_.+-]*$' -or $part.EndsWith('.') -or
+          $part -match '^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(\.|$)') { throw 'unsafe path entry' }
+    }
+    if ($entries.ContainsKey($relative)) { throw 'duplicate entry' }
+    if ($dir) {
+      if ($e.Length -ne 0) { throw 'bad directory size' }
+      $entries.Add($relative, $null)
+    } else {
+      $total += $e.Length
+      if ($e.Length -lt 0 -or $total -gt 400000000) { throw 'uncompressed size limit' }
+      $entries.Add($relative, $e)
+    }
+  }
+  foreach ($relative in $entries.Keys) {
+    $lastSlash = $relative.LastIndexOf('/')
+    while ($lastSlash -ge 0) {
+      $ancestor = $relative.Substring(0, $lastSlash)
+      if ($entries.ContainsKey($ancestor) -and $null -ne $entries[$ancestor]) { throw 'file ancestor' }
+      $lastSlash = $ancestor.LastIndexOf('/')
+    }
+  }
+  foreach ($expected in @('source.properties', 'bin/avdmanager.bat', 'bin/sdkmanager.bat', 'lib/sdkmanager-classpath.jar')) {
+    if (!$entries.ContainsKey($expected) -or $null -eq $entries[$expected] -or
+        $entries[$expected].Length -le 0) { throw 'missing command-line tools' }
+  }
+  CheckTarget $false
+  if ($env:HA_MODE -eq 'preview') { [Console]::WriteLine('preview'); exit 0 }
+  # Pin each existing destination ancestor before opening/creating the next.
+  $code = 'target-pin'
+  PathChain $local $true
+  CheckTarget $true
+  $code = 'extraction-failed'
+  $stage = [IO.Path]::Combine($parent, '.holyagent-import-' + [Guid]::NewGuid().ToString('N'))
+  NewUserDirectory $stage
+  $buffer = [byte[]]::new(65536)
+  foreach ($relative in $entries.Keys) {
+    $item = $entries[$relative]
+    if ($null -eq $item) { continue }
+    $out = [IO.Path]::Combine($stage, $relative.Replace('/', '\'))
+    [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($out))
+    $reader = $item.Open()
+    try {
+      $writer = [IO.FileStream]::new($out, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write, [IO.FileShare]::None)
+      try {
+        $written = [long]0
+        while (($read = $reader.Read($buffer, 0, $buffer.Length)) -gt 0) {
+          $written += $read
+          if ($written -gt $item.Length) { throw 'entry expanded beyond its length' }
+          $writer.Write($buffer, 0, $read)
+        }
+        if ($written -ne $item.Length) { throw 'entry size mismatch' }
+      } finally { $writer.Dispose() }
+    } finally { $reader.Dispose() }
+  }
+  Plain $stage $true
+  UserOwnedDirectory $stage
+  $code = 'target-exists'
+  if ($null -ne (Attr $target)) { throw 'target exists' }
+  $code = 'publish-failed'
+  [IO.Directory]::Move($stage, $target)
+  $stage = $null
+  [Console]::WriteLine('imported')
+} catch {
+  [Console]::WriteLine($code)
+} finally {
+  if ($null -ne $stage) {
+    try { Plain $stage $true; UserOwnedDirectory $stage; [IO.Directory]::Delete($stage, $true) } catch {}
+  }
+  if ($null -ne $zip) { $zip.Dispose() }
+  if ($null -ne $inputFile) { $inputFile.Dispose() }
+  foreach ($handle in $pins) { $handle.Dispose() }
+}
+`;
+var encodedScript = () => Buffer.from(importScript.split(`
+`).map((line) => line.trim()).filter((line) => line !== "" && !line.startsWith("#")).join(`
+`), "utf16le").toString("base64");
+var normalized2 = (path) => {
+  const normalizedPath = comparableToolPath(win327, path);
+  return normalizedPath === win327.parse(normalizedPath).root ? normalizedPath : normalizedPath.replace(/\\$/, "");
+};
+var localPath = (path) => /^[A-Za-z]:[\\/][^:]*$/u.test(path) && !/["<>|?*\p{Cc}]/u.test(path) && path.slice(3).split(/[\\/]/).every((segment) => !/[. ]$/.test(segment));
+var inside = (root, path) => {
+  const relative = win327.relative(normalized2(root), normalized2(path));
+  return relative !== ".." && !relative.startsWith("..\\") && !win327.isAbsolute(relative);
+};
+var same2 = (left, right) => win327.relative(normalized2(left), normalized2(right)) === "";
+var dosAlias = /^[^\\/:. ]{1,6}~[1-9][0-9]*(?:\.[^\\/:. ]{1,3})?$/i;
+var canonicalDirectory = (fs, input) => {
+  const path = normalized2(input);
+  const root = win327.parse(path).root;
+  let lexical = root;
+  let physical = root;
+  for (const part of path.slice(root.length).split("\\").filter(Boolean)) {
+    lexical = win327.join(lexical, part);
+    const stat = fs.lstatSync(lexical);
+    if (!stat.isDirectory() || stat.isSymbolicLink())
+      return;
+    const real = normalized2(fs.realpathSync(lexical));
+    if (!localPath(real) || !same2(win327.dirname(real), physical) || !same2(real, win327.join(physical, part)) && !dosAlias.test(part))
+      return;
+    physical = real;
+  }
+  return physical;
+};
+var envValue = (env, name) => env[name] ?? env[Object.keys(env).find((key) => key.toUpperCase() === name) ?? name];
+var failures = {
+  "archive-unverified": `the selected ZIP did not match Google's pinned Windows download ${WINDOWS_ANDROID_SDK_ARCHIVE}`,
+  "archive-layout": "the ZIP's contents did not match the expected Command-line Tools layout",
+  "target-redirected": "the default SDK path is redirected or not a plain local directory",
+  "target-containment": "the default SDK path is outside the verified Windows user profile",
+  "target-acl": "the default SDK directory owner or access permissions could not be verified",
+  "target-acl-read": "Windows could not read the SDK directory access permissions",
+  "target-acl-owner-read": "Windows could not read the SDK directory owner",
+  "target-acl-owner": "the SDK directory does not have a trusted owner",
+  "target-acl-descriptor": "Windows could not decode the SDK directory security descriptor",
+  "target-acl-null-dacl": "the SDK directory has no discretionary access control list",
+  "target-acl-ace-read": "Windows could not read an SDK directory access rule",
+  "target-acl-unsupported-ace": "the SDK directory has an unsupported access rule",
+  "target-acl-untrusted-write": "the SDK directory grants write access to an untrusted identity",
+  "target-pin": "the default SDK directory could not be locked against replacement",
+  "target-create": "a private directory for the default SDK could not be created",
+  "target-exists": "the existing cmdline-tools/latest was kept unchanged",
+  "native-guard-unavailable": "Windows could not establish the native import guard",
+  "extraction-failed": "the ZIP could not be safely staged",
+  "publish-failed": "the verified Command-line Tools could not be installed without replacing an existing directory"
+};
+var importWindowsAndroidSdkArchive = fn2("importWindowsAndroidSdkArchive")(function* (env, options) {
+  const platform = options.platform ?? process.platform;
+  if (platform !== "win32" || localGraphicalHostUnavailable(env, platform) !== undefined)
+    return unavailable("the Windows SDK ZIP import requires local Windows setup");
+  const profile = envValue(env, "USERPROFILE");
+  if (profile === undefined || !localPath(profile) || same2(profile, win327.parse(profile).root))
+    return unavailable("the current Windows user profile could not be verified");
+  const local = envValue(env, "LOCALAPPDATA") ?? win327.join(profile, "AppData", "Local");
+  if (!localPath(local) || !localPath(options.sdk) || !same2(options.sdk, win327.join(local, "Android", "Sdk")))
+    return unavailable(failures["target-containment"]);
+  if (!localPath(options.archive) || win327.extname(options.archive).toLowerCase() !== ".zip")
+    return unavailable("select an absolute local path to the original Windows Command-line Tools ZIP");
+  const fs = yield* fileSystem;
+  const system32 = yield* windowsSystem32();
+  if (system32 === undefined)
+    return unavailable("the native Windows system directory could not be verified");
+  const system = win327.dirname(system32);
+  const psHome = win327.join(system32, "WindowsPowerShell", "v1.0");
+  const executable = win327.join(psHome, "powershell.exe");
+  const target = win327.join(options.sdk, "cmdline-tools", "latest");
+  const verified = yield* try_2(() => {
+    const physicalProfile = canonicalDirectory(fs, profile);
+    const physicalLocal = canonicalDirectory(fs, local);
+    if (physicalProfile === undefined || physicalLocal === undefined)
+      return { reason: failures["target-redirected"] };
+    if (same2(physicalLocal, physicalProfile) || !inside(physicalProfile, physicalLocal))
+      return { reason: failures["target-containment"] };
+    const roots = toolPathExclusions(win327, options.cwd, { includeCheckout: true, home: physicalProfile }, fs);
+    const physicalTarget = win327.join(physicalLocal, "Android", "Sdk", "cmdline-tools", "latest");
+    if (roots !== undefined && roots.every((root) => !inside(root, target) && !inside(root, physicalTarget) && !inside(root, executable)) && same2(fs.realpathSync(executable), executable) && fs.lstatSync(executable).isFile() && !fs.lstatSync(executable).isSymbolicLink())
+      return { physicalProfile, physicalLocal };
+    return { reason: "the local Windows SDK or native PowerShell path could not be verified" };
+  }).pipe(orElseSucceed2(() => ({
+    reason: "the local Windows SDK or native PowerShell path could not be verified"
+  })));
+  if ("reason" in verified)
+    return unavailable(verified.reason);
+  const shell = yield* Shell;
+  const pin = getOrElse(yield* serviceOption2(AndroidSdkArchivePin), () => official);
+  const result = yield* shell.run(executable, ["-NoLogo", "-NoProfile", "-NonInteractive", "-EncodedCommand", encodedScript()], {
+    cwd: system32,
+    replaceEnv: true,
+    stdin: "closed",
+    env: {
+      SystemRoot: normalized2(system),
+      WINDIR: normalized2(system),
+      PATH: system32,
+      PSModulePath: win327.join(psHome, "Modules"),
+      HA_PROFILE: verified.physicalProfile,
+      HA_LOCAL: verified.physicalLocal,
+      HA_ARCHIVE: normalized2(options.archive),
+      HA_MODE: options.mode,
+      HA_BYTES: String(pin.bytes),
+      HA_SHA: pin.sha256
+    }
+  }).pipe(timeoutOption2("2 minutes"));
+  if (isNone2(result))
+    return unavailable("the local ZIP import timed out; rerun setup to verify the selected SDK");
+  const status = result.value.stdout.trim();
+  if (result.value.exitCode === 0 && status === (options.mode === "preview" ? "preview" : "imported"))
+    return { status, path: target };
+  return unavailable(Object.hasOwn(failures, status) ? failures[status] : "the local ZIP could not be verified or imported");
+});
+
 import { constants as constants6 } from "node:fs";
-import { posix as posix6, win32 as win326 } from "node:path";
+import { posix as posix6, win32 as win328 } from "node:path";
+var unavailable2 = (reason) => ({
+  ready: false,
+  lines: [
+    hint(`Android emulator video: ${reason}. This check covers only the setup process. Use a trusted FFmpeg build with libx264 on the local T3 environment server's PATH or set SERVE_EMU_FFMPEG there. After a change, restart the T3 environment server and reopen the emulator in Device; setup did not inspect the server environment or verify streaming.`)
+  ]
+});
+var encoderArgs = ["-hide_banner", "-encoders"];
+var libx264 = /^[ \t]*V[A-Z.]*[ \t]+libx264(?:[ \t]|\r?$)/m;
+var commandName = /^[a-z\d_][a-z\d_.-]*$/i;
+var outputLimit = 128 * 1024;
+var probeAndroidVideo = fn2("probeAndroidVideo")(function* (env, options) {
+  const platform = options.platform ?? process.platform;
+  if (platform !== "win32" && platform !== "linux" && platform !== "darwin")
+    return unavailable2("FFmpeg verification is unavailable on this platform");
+  const windows = platform === "win32";
+  const api = windows ? win328 : posix6;
+  const envValue = (name) => firstNonEmpty2(env[name], windows ? env[Object.keys(env).find((key) => key.toUpperCase() === name) ?? name] : undefined);
+  const override = envValue("SERVE_EMU_FFMPEG")?.trim() ?? "";
+  const source = override === "" ? "PATH" : "SERVE_EMU_FFMPEG";
+  const requested = override || "ffmpeg";
+  const home = (windows ? envValue("USERPROFILE") : undefined) ?? homeDirectory2(env);
+  const fs = yield* fileSystem;
+  const shell = yield* Shell;
+  const excluded = toolPathExclusions(api, options.cwd, { includeCheckout: true, home }, fs);
+  if (excluded === undefined)
+    return unavailable2("checkout and home paths could not be verified");
+  const normalize = (path) => comparableToolPath(api, api.normalize(path));
+  const trusted = (path) => !/\p{Cc}/u.test(path) && (windows ? /^[a-z]:[\\/][^:]*$/i.test(normalize(path)) && api.extname(path).toLowerCase() === ".exe" : api.isAbsolute(path)) && excluded.every((root) => {
+    const relative = api.relative(normalize(root), normalize(path));
+    return relative === ".." || relative.startsWith(`..${api.sep}`) || api.isAbsolute(relative);
+  });
+  const absolute = api.isAbsolute(requested);
+  let candidate = requested;
+  if (!absolute) {
+    if (!commandName.test(requested))
+      return unavailable2("SERVE_EMU_FFMPEG is not an absolute local executable path or a single command name");
+    const searched = yield* shell.which(requested);
+    if (isNone2(searched))
+      return unavailable2(`FFmpeg was not found via ${source}`);
+    const strict = yield* shell.which(requested, {
+      strict: { cwd: options.cwd, platform, excludeCheckout: true }
+    });
+    if (isNone2(strict) || normalize(searched.value) !== normalize(strict.value))
+      return unavailable2(`the first FFmpeg executable selected by ${source} is outside trusted lookup`);
+    candidate = searched.value;
+  }
+  if (!trusted(candidate))
+    return unavailable2(`the executable selected by ${source} is not a trusted local executable`);
+  const verified = yield* try_2(() => {
+    const binary = fs.realpathSync(candidate);
+    if (!trusted(binary) || !fs.statSync(binary).isFile())
+      return;
+    fs.accessSync(binary, windows ? constants6.F_OK : constants6.X_OK);
+    return binary;
+  }).pipe(option2);
+  const binary = getOrUndefined(verified);
+  if (binary === undefined)
+    return unavailable2(`the executable selected by ${source} could not be verified`);
+  const childEnv = windows ? Object.fromEntries(Object.keys(env).filter((key) => /^(?:systemroot|windir)$/i.test(key)).map((key) => [key, env[key]])) : {};
+  const encoders = yield* shell.run(binary, encoderArgs, {
+    cwd: api.dirname(binary),
+    env: childEnv,
+    replaceEnv: true,
+    stdin: "closed"
+  }).pipe(timeoutOption2("5 seconds"));
+  if (isNone2(encoders))
+    return unavailable2("the FFmpeg encoder check timed out");
+  const { exitCode, stdout, stderr } = encoders.value;
+  if (exitCode !== 0 || stdout.length + stderr.length > outputLimit)
+    return unavailable2("FFmpeg could not report its encoders");
+  if (!libx264.test(`${stdout}
+${stderr}`))
+    return unavailable2("FFmpeg did not report the libx264 video encoder");
+  return {
+    ready: true,
+    lines: [
+      present(`Android emulator video: FFmpeg at ${binary} (via ${source}) reports libx264 in this setup process. This does not verify the T3 environment server or streaming.`),
+      hint("After changing PATH or SERVE_EMU_FFMPEG, restart the local T3 environment server and reopen the emulator in Device.")
+    ]
+  };
+});
 
 var SetupProgress = Reference("holyagent/setup/SetupProgress", { defaultValue: () => {
   return;
@@ -15839,6 +16348,7 @@ var reportSetupActivity = (activity) => flatMap2(SetupActivity, (report) => sync
 var STUDIO = "https://developer.android.com/studio";
 var ANDROID_CLI = "https://developer.android.com/tools/agents/android-cli/download";
 var SDK_TOOLS = "https://developer.android.com/tools/sdkmanager";
+var TOOLS_DOWNLOAD = "https://developer.android.com/studio#command-tools";
 var DEVICES = "https://developer.android.com/studio/run/managing-avds";
 var ACCELERATION = "https://developer.android.com/studio/run/emulator-acceleration";
 var XCODE = "https://developer.apple.com/xcode/resources/";
@@ -15851,14 +16361,18 @@ var report = (lines, ready) => ({
   ready,
   lines
 });
-var inside = (path, parent, full) => {
+var inside2 = (path, parent, full) => {
   const relative = path.relative(comparableToolPath(path, parent), comparableToolPath(path, full));
   return relative !== ".." && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);
 };
 var request = ["platform-tools", "emulator"];
+var windowsArchiveHandoff = () => hint(`For the default Windows user SDK, review Google's terms and download the official command-line tools ZIP yourself (${TOOLS_DOWNLOAD}, ${WINDOWS_ANDROID_SDK_ARCHIVE}). Then run holyagent setup pi --device-access on --android-sdk-tools-zip "<absolute-zip-path>". Setup verifies and installs those tools and gives you Google's license command.`);
+var psLiteral = (text) => `'${text.replaceAll("'", "''")}'`;
+var licenseCommand = (root, sdkmanager) => `& ${psLiteral(sdkmanager)} ${psLiteral(`--sdk_root=${root}`)} --licenses`;
+var licenseHandoff = (root, manager) => hint(`Android SDK licenses: review and answer Google's prompts yourself in PowerShell (with a compatible JDK): \`${licenseCommand(root, manager)}\`. Then rerun holyagent setup pi --device-access on to install missing packages. HolyAgent never supplies answers.`);
 var deviceToolchainSupported = (platform, arch) => platform === "darwin" ? arch === "arm64" || arch === "x64" : (platform === "linux" || platform === "win32") && arch === "x64";
 var androidSdkLocation = (env, platform) => {
-  const path = platform === "win32" ? win326 : posix6;
+  const path = platform === "win32" ? win329 : posix7;
   const home = homeDirectory2(env);
   return firstNonEmpty2(env["ANDROID_HOME"], env["ANDROID_SDK_ROOT"]) ?? (platform === "darwin" ? path.join(home, "Library", "Android", "sdk") : platform === "win32" ? path.join(firstNonEmpty2(env["LOCALAPPDATA"]) ?? path.join(home, "AppData", "Local"), "Android", "Sdk") : path.join(home, "Android", "Sdk"));
 };
@@ -15868,7 +16382,7 @@ var deviceToolchains = fn2("deviceToolchains")(function* (env, options) {
   const arch = options.arch ?? process.arch;
   const windows = platform === "win32";
   const mac = platform === "darwin";
-  const path = windows ? win326 : posix6;
+  const path = windows ? win329 : posix7;
   const supported = deviceToolchainSupported(platform, arch);
   const appleSupported = mac && supported;
   if (!supported)
@@ -15889,8 +16403,8 @@ var deviceToolchains = fn2("deviceToolchains")(function* (env, options) {
       hint("Device Simulator: could not verify checkout and home paths; no toolchain commands were started")
     ]);
   const absolute = (candidate) => path.isAbsolute(comparableToolPath(path, candidate)) && !/\p{Cc}/u.test(candidate) && (!windows || /^[a-z]:[\\/]/i.test(comparableToolPath(path, candidate)));
-  const trusted = (candidate) => absolute(candidate) && excluded.every((root) => !inside(path, root, candidate));
-  const verifiedPath = (candidate, root) => trusted(candidate) ? try_2(() => fs.realpathSync(candidate)).pipe(map4((resolved) => trusted(resolved) && (root === undefined || inside(path, root, resolved)) ? resolved : undefined), orElseSucceed2(() => {
+  const trusted = (candidate) => absolute(candidate) && excluded.every((root) => !inside2(path, root, candidate));
+  const verifiedPath = (candidate, root) => trusted(candidate) ? try_2(() => fs.realpathSync(candidate)).pipe(map4((resolved) => trusted(resolved) && (root === undefined || inside2(path, root, resolved)) ? resolved : undefined), orElseSucceed2(() => {
     return;
   })) : succeed6(undefined);
   const secure = (candidate, root) => map4(verifiedPath(candidate, root), (resolved) => resolved !== undefined);
@@ -15903,7 +16417,7 @@ var deviceToolchains = fn2("deviceToolchains")(function* (env, options) {
   const program = (candidate, root) => gen2(function* () {
     if (!(yield* secure(candidate, root)) || !(yield* regular(candidate)))
       return false;
-    return yield* try_2(() => fs.accessSync(candidate, windows ? constants6.F_OK : constants6.X_OK)).pipe(as2(true), orElseSucceed2(() => false));
+    return yield* try_2(() => fs.accessSync(candidate, windows ? constants7.F_OK : constants7.X_OK)).pipe(as2(true), orElseSucceed2(() => false));
   });
   const textFile = (candidate, root) => gen2(function* () {
     if (!(yield* secure(candidate, root)))
@@ -15972,10 +16486,41 @@ var deviceToolchains = fn2("deviceToolchains")(function* (env, options) {
   }
   const selected = androidSdkLocation(env, platform);
   const root = yield* verifiedPath(selected);
-  if (root === undefined || !(yield* isDirectory(root)))
+  const oldManager = win329.join(selected, "cmdline-tools", "latest", "bin", "sdkmanager.bat");
+  if (windows && mode !== "inspect" && options.androidSdkArchive !== undefined) {
+    if (!trusted(selected))
+      return resultWith(["! Android SDK tools cannot be imported into an unverified SDK path"]);
+    if (root === undefined || !(yield* program(oldManager, root))) {
+      const imported = yield* importWindowsAndroidSdkArchive(env, {
+        cwd,
+        sdk: selected,
+        archive: options.androidSdkArchive,
+        mode
+      });
+      if (imported.status === "unavailable")
+        return resultWith([
+          `! Android SDK command-line tools were not imported: ${imported.reason}`
+        ]);
+      if (imported.status === "preview")
+        return resultWith([
+          hint(`Android SDK: would verify Google's archive and install the command-line tools at ${imported.path}. No package or license change in preview.`)
+        ]);
+      return resultWith([
+        added(`Android SDK: verified and installed Google's command-line tools at ${imported.path}`),
+        licenseHandoff(selected, oldManager)
+      ]);
+    }
     return resultWith([
-      failure(`Android: no existing SDK verified at ${selected}; use the Android Studio setup wizard (${STUDIO}) or install Google's SDK Command-line Tools (${SDK_TOOLS}) and set ANDROID_HOME to that SDK. Setup will not change the selected SDK or accept its licenses.`)
+      present("Android SDK: kept the existing latest command-line tools; the ZIP was not used"),
+      licenseHandoff(selected, oldManager)
     ]);
+  }
+  if (root === undefined || !(yield* isDirectory(root))) {
+    return resultWith([
+      failure(`Android: no existing SDK verified at ${selected}; use the Android Studio setup wizard (${STUDIO}) or install Google's SDK Command-line Tools (${SDK_TOOLS}) and set ANDROID_HOME to that SDK. Setup will not change the selected SDK or accept its licenses.`),
+      ...windows && mode !== "inspect" ? [windowsArchiveHandoff()] : []
+    ]);
+  }
   const executable = (name) => windows ? `${name}.exe` : name;
   const adb = path.join(root, "platform-tools", executable("adb"));
   const emulator = path.join(root, "emulator", executable("emulator"));
@@ -15991,8 +16536,27 @@ var deviceToolchains = fn2("deviceToolchains")(function* (env, options) {
     lines.push(failure(`Android: kept existing but unverified SDK packages ${existing.join(", ")}; inspect or repair them in Android Studio's SDK Manager`));
   const androidEnv = { ANDROID_HOME: root, ANDROID_SDK_ROOT: root, REPO_OS_OVERRIDE: undefined };
   if (missing.length > 0 && mode !== "inspect") {
+    const toolRoot = path.join(root, "cmdline-tools");
+    const versions = yield* try_2(() => fs.readdirSync(toolRoot)).pipe(orElseSucceed2(() => []));
+    const candidates = [
+      "latest",
+      ...versions.filter((entry) => /^\d+(?:\.\d+)*$/.test(entry)).sort((a, b) => b.localeCompare(a, "en", { numeric: true }))
+    ];
+    let sdkmanager;
+    for (const version of candidates) {
+      const folder = path.join(toolRoot, version);
+      const script = path.join(folder, "bin", windows ? "sdkmanager.bat" : "sdkmanager");
+      if (!(yield* program(script, root)))
+        continue;
+      const metadata = yield* textFile(path.join(folder, "source.properties"), root);
+      const classpath = path.join(folder, "lib", "sdkmanager-classpath.jar");
+      if (/^Pkg\.Desc\s*=\s*Android SDK Command-line Tools\s*$/im.test(metadata) && /^Pkg\.Revision\s*=\s*\d/m.test(metadata) && (yield* secure(classpath, root)) && (yield* regular(classpath))) {
+        sdkmanager = script;
+        break;
+      }
+    }
     const licensed = yield* textFile(path.join(root, "licenses", "android-sdk-license"), root);
-    const writable = yield* try_2(() => fs.accessSync(root, constants6.W_OK)).pipe(as2(true), orElseSucceed2(() => false));
+    const writable = yield* try_2(() => fs.accessSync(root, constants7.W_OK)).pipe(as2(true), orElseSucceed2(() => false));
     const userPrefs = firstNonEmpty2(env["ANDROID_USER_HOME"]);
     const legacyPrefs = firstNonEmpty2(env["ANDROID_SDK_HOME"]);
     const prefs = new Set([
@@ -16001,35 +16565,18 @@ var deviceToolchains = fn2("deviceToolchains")(function* (env, options) {
       ...legacyPrefs === undefined ? [] : [path.join(legacyPrefs, ".android")]
     ]);
     if (!/^[0-9a-f]{40}\r?$/im.test(licensed)) {
-      lines.push(failure("Android: review and accept any required package licenses yourself in Android Studio's SDK Manager or with sdkmanager --licenses"));
+      lines.push(windows && sdkmanager !== undefined ? licenseHandoff(root, sdkmanager) : failure("Android: review and accept any required package licenses yourself in Android Studio's SDK Manager or with sdkmanager --licenses"));
+      if (windows && sdkmanager === undefined)
+        lines.push(windowsArchiveHandoff());
     } else if (!writable) {
       lines.push(failure("Android: this SDK is not writable; choose a user-writable SDK or ask its administrator to install the missing packages"));
     } else if (!(yield* forEach2(prefs, standardRepositories)).every(Boolean)) {
       lines.push(failure("Android: SDK repository settings are customized or unreadable; review them and install the missing packages in Android Studio's SDK Manager"));
     } else {
-      const localAndroid = windows ? path.join(home, "AppData", "AndroidCLI", "android.exe") : path.join(home, ".local", "bin", "android");
-      const officialCli = (yield* absent(path.join(home, ".androidrc"))) && (yield* program(localAndroid, path.dirname(localAndroid))) ? localAndroid : undefined;
-      const toolRoot = path.join(root, "cmdline-tools");
-      const versions = yield* try_2(() => fs.readdirSync(toolRoot)).pipe(orElseSucceed2(() => []));
-      const candidates = [
-        "latest",
-        ...versions.filter((entry) => /^\d+(?:\.\d+)*$/.test(entry)).sort((a, b) => b.localeCompare(a, "en", { numeric: true }))
-      ];
-      let sdkmanager;
-      for (const version of candidates) {
-        const folder = path.join(toolRoot, version);
-        const script = path.join(folder, "bin", windows ? "sdkmanager.bat" : "sdkmanager");
-        if (!(yield* program(script, root)))
-          continue;
-        const metadata = yield* textFile(path.join(folder, "source.properties"), root);
-        const classpath = path.join(folder, "lib", "sdkmanager-classpath.jar");
-        if (/^Pkg\.Desc\s*=\s*Android SDK Command-line Tools\s*$/im.test(metadata) && /^Pkg\.Revision\s*=\s*\d/m.test(metadata) && (yield* secure(classpath, root)) && (yield* regular(classpath))) {
-          sdkmanager = script;
-          break;
-        }
-      }
+      const localAndroid = path.join(home, ".local", "bin", "android");
+      const officialCli = !windows && (yield* absent(path.join(home, ".androidrc"))) && (yield* program(localAndroid, path.dirname(localAndroid))) ? localAndroid : undefined;
       if (mode === "preview") {
-        lines.push(officialCli !== undefined || sdkmanager !== undefined ? added(`Android: would request missing SDK packages ${missing.join(", ")} with the installed Google tool; package licenses and runtime are checked on apply`) : failure(`Android: install Google's Android CLI (${ANDROID_CLI}) or SDK Command-line Tools (${SDK_TOOLS}) to add ${missing.join(", ")}`));
+        lines.push(officialCli !== undefined || sdkmanager !== undefined ? added(`Android: would request missing SDK packages ${missing.join(", ")} with the installed Google tool; package licenses and runtime are checked on apply`) : failure(`Android: install Google's ${windows ? "" : `Android CLI (${ANDROID_CLI}) or `}SDK Command-line Tools (${SDK_TOOLS}) to add ${missing.join(", ")}`));
       } else {
         const verified = officialCli === undefined ? none2() : yield* run(officialCli, ["--no-metrics", "-h"]);
         let installing = false;
@@ -16068,10 +16615,17 @@ var deviceToolchains = fn2("deviceToolchains")(function* (env, options) {
               CLASSPATH: undefined
             };
             if (windows) {
-              const cmd = path.join(firstNonEmpty2(env["SystemRoot"], env["WINDIR"]) ?? "C:\\Windows", "System32", "cmd.exe");
+              const sys = yield* windowsSystem32();
+              const cmd = sys === undefined ? undefined : path.join(sys, "cmd.exe");
               const invocation = cmdExeArguments(sdkmanager, args);
-              if (invocation.ok && (yield* program(cmd))) {
-                result = yield* install(cmd, invocation.args, javaEnv);
+              if (cmd !== undefined && sys !== undefined && invocation.ok && (yield* program(cmd))) {
+                const system = path.dirname(sys);
+                result = yield* install(cmd, invocation.args, {
+                  ...javaEnv,
+                  SystemRoot: system,
+                  WINDIR: system,
+                  ComSpec: cmd
+                });
               } else
                 lines.push(failure("Android: the sdkmanager batch command could not be started safely; use Android Studio's SDK Manager"));
             } else {
@@ -16079,7 +16633,7 @@ var deviceToolchains = fn2("deviceToolchains")(function* (env, options) {
             }
           }
         } else {
-          lines.push(failure(`Android: install Google's Android CLI (${ANDROID_CLI}) or SDK Command-line Tools (${SDK_TOOLS}) to add ${missing.join(", ")}`));
+          lines.push(failure(`Android: install Google's ${windows ? "" : `Android CLI (${ANDROID_CLI}) or `}SDK Command-line Tools (${SDK_TOOLS}) to add ${missing.join(", ")}`));
         }
         if (installing && isNone2(result))
           lines.push(failure("Android: the SDK package manager timed out; finish in Android Studio's SDK Manager or rerun once the network is available"));
@@ -16088,7 +16642,7 @@ var deviceToolchains = fn2("deviceToolchains")(function* (env, options) {
             lines.push(added(`Android: installed ${missing.join(", ")} into ${root}`));
           else {
             const output = result.value.stdout + result.value.stderr;
-            lines.push(/licen[cs]e/i.test(output) ? failure("Android: review the required package licenses yourself in Android Studio's SDK Manager or with sdkmanager --licenses") : /java|jdk|classfile/i.test(output) ? failure("Android: SDK package manager could not use Java; set JAVA_HOME to a compatible JDK") : failure("Android: SDK packages were not verified after installation; check SDK Manager, disk space, network and permissions"));
+            lines.push(/licen[cs]e/i.test(output) ? failure("Android: review the required package licenses yourself in Android Studio's SDK Manager or with sdkmanager --licenses") : /java|jdk|classfile/i.test(output) ? failure("Android: SDK package manager could not use Java; set JAVA_HOME to a compatible JDK") : failure(`Android: SDK packages were not verified after installation (package manager exit ${result.value.exitCode}); check SDK Manager, disk space, network and permissions`));
           }
         }
       }
@@ -16103,6 +16657,13 @@ var deviceToolchains = fn2("deviceToolchains")(function* (env, options) {
     return resultWith([
       present(`Android: SDK tools at ${root}; no AVD or acceleration probe in preview`)
     ]);
+  const avdmanager = path.join(root, "cmdline-tools", "latest", "bin", windows ? "avdmanager.bat" : "avdmanager");
+  if (!(yield* program(avdmanager, root)))
+    return resultWith([
+      present(`Android: Platform-Tools and Emulator verified at ${root}`),
+      failure(`Android: T3 also needs Android SDK Command-line Tools (latest); no verified avdmanager at ${avdmanager}. Install Command-line Tools (latest) in Google's SDK Manager (${SDK_TOOLS}).`)
+    ]);
+  lines.push(present(`Android SDK: Platform-Tools, Emulator and current Command-line Tools verified at ${root}; checking AVD readiness separately`));
   const avds = yield* run(emulator, ["-list-avds"], androidEnv);
   if (isNone2(avds) || avds.value.exitCode !== 0)
     return resultWith([
@@ -16150,8 +16711,14 @@ var deviceToolchains = fn2("deviceToolchains")(function* (env, options) {
     return resultWith([
       failure(`Android: AVD configured, but hardware acceleration not verified; check ${windows ? "WHPX" : mac ? "Hypervisor.Framework" : "KVM and its permissions"} (${ACCELERATION})`)
     ]);
-  const ready = `the Android SDK (${root}) with a configured AVD and hardware acceleration`;
-  return resultWith([present(`device simulator: ${ready}`)], ready);
+  const video = yield* probeAndroidVideo(env, { cwd, platform });
+  if (!video.ready)
+    return resultWith([
+      present(`Android: SDK at ${root}, configured AVD and hardware acceleration verified; live video prerequisites pending`),
+      ...video.lines
+    ]);
+  const ready = `the Android SDK (${root}) with a configured AVD, hardware acceleration and libx264 in the setup process environment`;
+  return resultWith([...video.lines, present(`device simulator: ${ready}`)], ready);
 });
 
 import { join as join17, resolve as resolve9 } from "node:path";
@@ -17611,7 +18178,7 @@ var checkPiToolSettings = (env, cwd, scope, form, t3Settings) => gen2(function* 
   return lines;
 });
 
-import { posix as posix7, win32 as win327 } from "node:path";
+import { posix as posix8, win32 as win3210 } from "node:path";
 var TOOLS = ["rg", "fd"];
 var SEARCH_TOOLS = {
   rg: { title: "ripgrep", commands: ["rg"] },
@@ -17652,14 +18219,14 @@ var localWindowsPath = (path) => !/\p{Cc}/u.test(path) && /^[a-z]:[\\/]/i.test(p
 var windowsEnv = (env, name) => firstNonEmpty2(env[name], Object.entries(env).find(([key]) => key.toUpperCase() === name)?.[1]);
 var searchHome = (env, platform) => (platform === "win32" ? windowsEnv(env, "USERPROFILE") : undefined) ?? homeDirectory2(env);
 var insideWindows = (root, path) => {
-  const relative = win327.relative(comparableToolPath(win327, root), comparableToolPath(win327, path));
-  return relative !== ".." && !relative.startsWith("..\\") && !win327.isAbsolute(relative);
+  const relative = win3210.relative(comparableToolPath(win3210, root), comparableToolPath(win3210, path));
+  return relative !== ".." && !relative.startsWith("..\\") && !win3210.isAbsolute(relative);
 };
 var verifyInstalledBin = fn2("verifyInstalledSearchBin")(function* (env, cwd, platform, installation, binary, name) {
   const fs = yield* fileSystem;
   const shell = yield* Shell;
   const windows = platform === "win32";
-  const api = windows ? win327 : posix7;
+  const api = windows ? win3210 : posix8;
   const normal = (path) => comparableToolPath(api, api.normalize(path));
   const absolute = (path) => !/\p{Cc}/u.test(path) && (windows ? localWindowsPath(normal(path)) : api.isAbsolute(path));
   const inside = (root, child) => {
@@ -17686,21 +18253,21 @@ var verifyInstalledBin = fn2("verifyInstalledSearchBin")(function* (env, cwd, pl
 });
 var windowsSearchBin = fn2("windowsSearchBin")(function* (env, cwd, name) {
   const profile = windowsEnv(env, "USERPROFILE");
-  const appData = windowsEnv(env, "LOCALAPPDATA") ?? (profile !== undefined && localWindowsPath(profile) ? win327.join(profile, "AppData", "Local") : undefined);
+  const appData = windowsEnv(env, "LOCALAPPDATA") ?? (profile !== undefined && localWindowsPath(profile) ? win3210.join(profile, "AppData", "Local") : undefined);
   if (appData !== undefined && localWindowsPath(appData)) {
-    const winget = win327.join(appData, "Microsoft", "WinGet");
-    const linked = yield* verifyInstalledBin(env, cwd, "win32", winget, win327.join(winget, "Links", `${name}.exe`), name);
+    const winget = win3210.join(appData, "Microsoft", "WinGet");
+    const linked = yield* verifyInstalledBin(env, cwd, "win32", winget, win3210.join(winget, "Links", `${name}.exe`), name);
     if (linked !== undefined || name !== "mise")
       return linked;
-    const mise = win327.join(appData, "mise");
-    const installed = yield* verifyInstalledBin(env, cwd, "win32", mise, win327.join(mise, "bin", "mise.exe"), name);
+    const mise = win3210.join(appData, "mise");
+    const installed = yield* verifyInstalledBin(env, cwd, "win32", mise, win3210.join(mise, "bin", "mise.exe"), name);
     if (installed !== undefined)
       return installed;
   }
   if (name !== "mise" || profile === undefined || !localWindowsPath(profile))
     return;
-  const local = win327.join(profile, ".local");
-  return yield* verifyInstalledBin(env, cwd, "win32", local, win327.join(local, "bin", "mise.exe"), "mise");
+  const local = win3210.join(profile, ".local");
+  return yield* verifyInstalledBin(env, cwd, "win32", local, win3210.join(local, "bin", "mise.exe"), "mise");
 });
 var findMise = fn2("findSearchMise")(function* (env, cwd, platform) {
   const shell = yield* Shell;
@@ -17794,19 +18361,19 @@ var tokens = /^(?:(?:MISE_)?GITHUB_(?:API_)?TOKEN|GH_TOKEN)$/i;
 var localMiseDefaults = fn2("localMiseDefaults")(function* (env, cwd) {
   const profile = windowsEnv(env, "USERPROFILE");
   const temp = windowsEnv(env, "TEMP") ?? windowsEnv(env, "TMP");
-  if (profile === undefined || !localWindowsPath(profile) || win327.dirname(profile) === profile || temp === undefined || Object.entries(env).some(([key, value]) => customMiseLocation.test(key) && firstNonEmpty2(value) !== undefined))
+  if (profile === undefined || !localWindowsPath(profile) || win3210.dirname(profile) === profile || temp === undefined || Object.entries(env).some(([key, value]) => customMiseLocation.test(key) && firstNonEmpty2(value) !== undefined))
     return;
   const fs = yield* fileSystem;
-  const appData = windowsEnv(env, "LOCALAPPDATA") ?? win327.join(profile, "AppData", "Local");
+  const appData = windowsEnv(env, "LOCALAPPDATA") ?? win3210.join(profile, "AppData", "Local");
   const home = windowsEnv(env, "HOME") ?? profile;
   const paths = [
-    win327.join(appData, "mise", "installs"),
-    win327.join(appData, "mise", "i"),
-    win327.join(appData, "mise", "downloads"),
-    win327.join(appData, "mise", "shims"),
-    win327.join(home, ".local", "state", "mise"),
-    win327.join(temp, "mise"),
-    win327.join(temp, "mise-tmp"),
+    win3210.join(appData, "mise", "installs"),
+    win3210.join(appData, "mise", "i"),
+    win3210.join(appData, "mise", "downloads"),
+    win3210.join(appData, "mise", "shims"),
+    win3210.join(home, ".local", "state", "mise"),
+    win3210.join(temp, "mise"),
+    win3210.join(temp, "mise-tmp"),
     appData,
     home,
     temp,
@@ -17814,7 +18381,7 @@ var localMiseDefaults = fn2("localMiseDefaults")(function* (env, cwd) {
   ];
   const result = yield* try_2(() => {
     const physical = fs.realpathSync(profile);
-    const excluded = toolPathExclusions(win327, cwd, { home: profile, includeCheckout: true }, fs);
+    const excluded = toolPathExclusions(win3210, cwd, { home: profile, includeCheckout: true }, fs);
     if (excluded === undefined || excluded.some((path) => insideWindows(path, physical)))
       return false;
     return paths.every((path) => {
@@ -17835,7 +18402,7 @@ var localMiseDefaults = fn2("localMiseDefaults")(function* (env, cwd) {
             if (!(statError instanceof Error && ("code" in statError) && statError.code === "ENOENT"))
               throw statError;
           }
-          const outer = win327.dirname(parent);
+          const outer = win3210.dirname(parent);
           if (outer === parent)
             return false;
           parent = outer;
@@ -18615,7 +19182,8 @@ var setup = fn2("setup")(function* (sourceEnv, options) {
             const mode = options.dryRun || form.form !== "normal" ? "preview" : options.devicePreparation ?? "preview";
             const prepared = yield* deviceToolchains(env, {
               mode,
-              cwd: piOptions.cwd
+              cwd: piOptions.cwd,
+              ...options.androidSdkArchive === undefined ? {} : { androidSdkArchive: options.androidSdkArchive }
             });
             deviceReadiness = prepared.ready ?? null;
             return prepared.lines;
@@ -18789,6 +19357,7 @@ var schemas4 = {
     worktrees: optionalKey2(Boolean3),
     deviceAccess: optionalKey2(Boolean3),
     devicePreparation: optionalKey2(Literals(["preview", "inspect", "apply"])),
+    androidSdkArchive: optionalKey2(String5),
     desktopBrowseHandoff: optionalKey2(Boolean3),
     capabilities: optionalKey2(Choices),
     form: optionalKey2(Form)
@@ -30467,7 +31036,7 @@ var applyPatch = (text, cwd, fs) => gen2(function* () {
 });
 import { lstatSync as lstatSync2, realpathSync as realpathSync3 } from "node:fs";
 import { homedir as homedir3 } from "node:os";
-import { posix as posix8, win32 as win328 } from "node:path";
+import { posix as posix9, win32 as win3211 } from "node:path";
 import { fileURLToPath as fileURLToPath3 } from "node:url";
 var REVIEW_MODEL = "gpt-6-luna";
 var REVIEW_TIMEOUT_MS = 90000;
@@ -30859,7 +31428,7 @@ var PROTECTED_FOLDERS = [
   ".agents"
 ];
 var currentHost = () => ({ platform: process.platform, home: homedir3() });
-var pathsOf2 = (host) => host.platform === "win32" ? win328 : posix8;
+var pathsOf2 = (host) => host.platform === "win32" ? win3211 : posix9;
 var UNICODE_SPACES = /[  -   　]/g;
 var SHELL_DRIVE_PATH = /^\/(?:mnt\/|cygdrive\/)?([a-z])(?:\/(.*))?$/i;
 var shellDrivePath = (path) => {
