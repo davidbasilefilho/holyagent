@@ -5,7 +5,7 @@
   "roleTask": "Worker.integration",
   "slug": "in-worktree-c-users-david-basile-dev",
   "objective": "In worktree C:/Users/david.basile/dev/holyagent-040 (branch feat/040-review-fixes), resolve the conflicts of the in-progress merge of origin/dev and stage the result.",
-  "state": "Running",
+  "state": "Ready",
   "scope": [
     "Conflicted sources: docs/development.md, docs/owned-guidance.md, packages/integrations/claude/tests/design-skills.test.ts, packages/integrations/claude/tests/plugin.test.ts, packages/runtime/src/cli/setup.ts, packages/runtime/src/instructions/claude-5.5/roles/librarian-lookup/method.md, packages/runtime/src/instructions/claude-5.5/roles/librarian-research/method.md, packages/runtime/src/instructions/claude-5.5/root/delegating.md, packages/runtime/src/instructions/skills.ts. Dist files conflict too and must be rebuilt, never hand-merged.",
     "dev brings PR #198 (lean skill catalog: babysit, dev-server, hillclimb, holyagent-workflow, instruction-writing, state-mode, user-busy and the four design skills; documentation-lookup became specialist/library-documentation.md; ctx7 is installed by setup) and PR #188 (npm previews). The branch brings: Claude skills shipped as native skills plus standalone skill plugins, opt-in invasive setup settings with Exa dropped from Claude only, hook latency cuts with the reminder hook removed, direct-work Assignments, layered state settings with the settings-change notice. Keep both sides' intent: dev's catalog decides which skills exist; the branch's mechanism decides how they ship (recompute the standalone skill list from dev's catalog, so a skill dev removed is not published); setup keeps dev's ctx7 install and the branch's opt-in flags and --skip-ctx7."
@@ -42,10 +42,5 @@
   ],
   "dependencies": [],
   "independentFrom": [],
-  "specialist": {
-    "model": "sonnet",
-    "effort": "medium",
-    "startedAt": "2026-12-03T19:02:33.531Z"
-  },
   "createdAt": "2026-12-03T19:02:33.531Z"
 }
