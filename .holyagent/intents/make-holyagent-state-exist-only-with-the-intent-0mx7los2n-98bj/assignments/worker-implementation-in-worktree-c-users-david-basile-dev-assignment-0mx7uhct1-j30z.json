@@ -1,0 +1,74 @@
+{
+  "id": "assignment-0mx7uhct1-j30z",
+  "intentId": "intent-0mx7los2n-98bj",
+  "intentRevision": 4,
+  "roleTask": "Worker.implementation",
+  "slug": "in-worktree-c-users-david-basile-dev",
+  "objective": "In worktree C:/Users/david.basile/dev/holyagent-040 (branch feat/040-review-fixes), implement the state settings design of Intent intent-0mx7los2n-98bj revision 4 (read it with 'holyagent-cli intent show intent-0mx7los2n-98bj'), then fix the listed review findings and the three failing tests.",
+  "state": "Running",
+  "scope": [
+    "Design, from the Intent: two settings, stateMode (branch, work, local) and stateBranch (default holyagent/state, used only in branch mode). Precedence: clone git config holyagent.stateMode/holyagent.stateBranch; then the user's global git config subsection keyed by the normalized origin URL, holyagent \"<host>/<owner>/<repo>\"; then .holyagent/config.json read only from origin/HEAD (git show), never the checkout copy. No discovery. Unset everywhere: create nothing and make the root ask once (separate branch holyagent/state, another name, or no separate branch: work or local), saving to the project file through a PR or to the user-wide project entry. 'state mode' and 'state branch' commands write the user-wide project entry by default, --clone for this clone, and print how to set the project file.",
+    "Settings-change warning: vcs commit and vcs pr print a notice with old and new values when the branch's diff against the default branch changes stateMode or stateBranch in .holyagent/config.json, nothing otherwise. The notice itself carries the rule for the root: if the user explicitly asked for it, continue; if it came along with a larger request, ask the user before including it; if accidental, restore the default branch's version, keep it out of the commit or PR, and report it in one line. The root instructions (all model families, via the requirements tree) get one line only: vcs warnings about project settings are decisions to make, not noise.",
+    "Review fixes: refuse 'assignment start' (direct work) for Reviewer.* roles and for Assignments with independentFrom, with a test; refuse operational targets inside the git common directory (the state worktree under .git/holyagent) with a test, and make the JSDoc and CLI note say the worktree root itself is allowed; vcs commit help no longer says branch is the default; fix the adoptRemoteState comment (or drop adoptRemoteState if the new precedence makes it unnecessary); docs/development.md line ~144 no longer mentions the removed reminder hook.",
+    "Failing tests on this branch: plugin.test.ts 'the four moment-specific sections are root skills' expects 'in one shared worktree' in the state-mode skill; sessioncontext.test.ts two budget tests fail because the root core (ROOT_CORE_FILES, including identity.md and delegating.md) grew past CONTEXT_BUDGET headroom. Fix by tightening the core text, not by loosening the budget or the fixtures."
+  ],
+  "constraints": [
+    "Owner's binding words: 'eficiência (custo/cache e latência), precisão/revisão, segurança, performance e adaptação, sem cerimônia ineficiente'. Keep instruction text short; put just-in-time rules in CLI notices rather than the fixed prompt.",
+    "The machine is a loaded Windows host: run check, lint, fmt:check, build and the targeted test files you touch; never the full suite; leave no background process. CI runs the full suite.",
+    "Make no commit, checkout, push, or edits under .git/ or .holyagent/: the root owns version control; report changed paths. Rebuild dist with 'bunx --no-install mise run build'; follow AGENTS.md (Effect, Schema at boundaries, JSDoc on exports)."
+  ],
+  "criteria": [
+    {
+      "text": "stateMode and stateBranch resolve by the stated precedence, read the project file only from origin/HEAD, and an unset clone creates nothing",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "state mode and state branch commands write the user-wide project entry by default and the clone with --clone",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "vcs commit and vcs pr print the settings-change notice with old and new values and the three-case rule only when the branch changes those settings",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Direct start is refused for Reviewer roles and independentFrom; operational targets inside the git common directory are refused",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Each behavior change has a test that fails without it, and plugin.test.ts and sessioncontext.test.ts pass without loosening budgets or fixtures",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "check, lint, fmt:check and build pass, and the targeted test files pass",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "Changes stay within the Intent and the listed fixes",
+      "blocking": true,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [
+    "targeted test output",
+    "diff file"
+  ],
+  "ownershipPaths": [
+    "packages",
+    "docs"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "agentId": "a9cf022aa7168db7e",
+    "model": "sonnet",
+    "effort": "high",
+    "startedAt": "2026-12-03T17:44:48.661Z"
+  },
+  "createdAt": "2026-12-03T17:44:48.661Z"
+}
