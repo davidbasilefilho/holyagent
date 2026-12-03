@@ -88,13 +88,21 @@ export const readFlags = (
   })
 
 /** Splits arguments into positionals and flags, accepting `--name value` and `--name=value`. */
-export const parseArgs = (args: ReadonlyArray<string>, spec: FlagSpec, usage: string) =>
+export const parseArgs = (
+  args: ReadonlyArray<string>,
+  spec: FlagSpec,
+  usage: string,
+  shortFlags: Readonly<Record<string, string>> = {},
+) =>
   readFlags(
     args,
     Object.fromEntries(
       Object.entries(spec).map(([name, kind]): [string, FlagShape] => [
         name,
-        { kind: kind === "boolean" ? "switch" : "one" },
+        {
+          kind: kind === "boolean" ? "switch" : "one",
+          ...(shortFlags[name] === undefined ? {} : { short: shortFlags[name] }),
+        },
       ]),
     ),
     usage,

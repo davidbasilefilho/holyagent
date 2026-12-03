@@ -43,10 +43,15 @@ import type { Env } from "../environment.ts"
 import { SetupFailure } from "../errors.ts"
 import { describeForm, type FormChoice, inCi, localGraphicalHostUnavailable } from "../form.ts"
 import { type CapabilityChoices, loadPiConfigSource, piInUse } from "../pi-check.ts"
-import { added, hint, type Report } from "../report.ts"
+import { added, hint, type ManagedSetupConflict, type Report } from "../report.ts"
 import type { Scope } from "../scope.ts"
 import type { Shell } from "../shell.ts"
-import { previewT3Settings, type T3Preview, type T3UnitPreview } from "../t3-settings.ts"
+import {
+  previewT3Settings,
+  type T3Preview,
+  t3SettingsFile,
+  type T3UnitPreview,
+} from "../t3-settings.ts"
 import { loadPackagedSetupTui, loadSetupTui, plain, TuiUnavailable } from "./load.ts"
 import {
   type Applied,
@@ -324,7 +329,11 @@ export interface InteractiveOptions {
     replacePiRegistration: boolean,
   ) => Effect.Effect<Report>
   /** The explicit public Pi command uses this for preflight of changed providers. */
-  readonly previewPi?: (choices: Choices, capabilities: CapabilityChoices) => Effect.Effect<Report>
+  readonly previewPi?: (
+    choices: Choices,
+    capabilities: CapabilityChoices,
+    checkReviewedPlan?: boolean,
+  ) => Effect.Effect<Report>
   /** Read-only preview and confirmed application of the public harness selections. */
   readonly combined?: {
     readonly codexHome?: string
@@ -387,7 +396,12 @@ export const runInteractive = Effect.fn("runInteractive")(function* (options: In
   const fallbackReason = tuiFallbackReason(options)
   const combined = fallbackReason === undefined ? options.combined : undefined
   const onlyCodex = options.combined?.onlyCodex === true
-  const piUsed = onlyCodex ? false : yield* piInUse(options.env)
+  const piUsed = onlyCodex
+    ? false
+    : yield* piInUse(options.env, {
+        cwd: options.cwd,
+        ...(options.t3Workflow === true ? { t3Settings: t3SettingsFile(options.env) } : {}),
+      })
   if (!piUsed && combined === undefined) return line
   // Loaded once for the run: a config that cannot be read is reported by the line-based Pi steps,
   // which then run.
@@ -445,7 +459,12 @@ export const runInteractive = Effect.fn("runInteractive")(function* (options: In
     cwd: options.cwd,
     ...(options.codexBrowserOpen === undefined ? {} : { open: options.codexBrowserOpen }),
   }
-  const detectDesktop = combined?.codexHome !== undefined && options.form.form === "normal"
+  // The optional extension handoff cannot use a desktop from SSH or another nonlocal session.
+  // Avoid probing that host's browser registry before presenting a terminal-only Codex plan.
+  const detectDesktop =
+    combined?.codexHome !== undefined &&
+    options.form.form === "normal" &&
+    localGraphicalHostUnavailable(options.env) === undefined
   const detected =
     browse === undefined && !detectDesktop ? [] : yield* discoverBrowsers(options.env)
   const explicit = options.browse?.executable
@@ -477,7 +496,6 @@ export const runInteractive = Effect.fn("runInteractive")(function* (options: In
     ? yield* detectCodexBrowserHandoff(options.env, detected, desktopOptions)
     : undefined
   const desktop = codexHandoff?.desktop
-  if (onlyCodex && desktop === undefined) return line
   const load =
     options.load ??
     (options.t3Workflow
@@ -631,6 +649,8 @@ export const runInteractive = Effect.fn("runInteractive")(function* (options: In
   let reviewSequence = 0
   let reviewedPi: PiRegistrationConflict | undefined
   let reviewedCodexConflict = false
+  let reviewedCodexFilesConflict = false
+  let reviewedCodexDecisionPending = false
   let stagedBrowse: BrowsePlan | undefined
   let stagedHandoff: CodexBrowserChoice | undefined
   const previewRegistration = (run: Effect.Effect<Report>) =>
@@ -645,7 +665,11 @@ export const runInteractive = Effect.fn("runInteractive")(function* (options: In
       )
       return { report, registration }
     })
-  const piConflict = ({ file, prior, source }: PiRegistrationConflict) => ({
+  const piConflict = ({
+    file,
+    prior,
+    source,
+  }: PiRegistrationConflict): ManagedSetupConflict & { readonly harness: string } => ({
     harness: label("pi"),
     file: plain(file),
     detail: plain(
@@ -780,11 +804,15 @@ export const runInteractive = Effect.fn("runInteractive")(function* (options: In
                   registration,
                   conflicts: [
                     ...(registration === undefined ? [] : [piConflict(registration)]),
-                    ...(report.managedConflicts ?? []).map(({ file, detail }) => ({
-                      harness: label(target),
-                      file: plain(file),
-                      detail: plain(detail),
-                    })),
+                    ...(report.managedConflicts ?? []).map(
+                      ({ file, detail, delegation, rootInstructions }) => ({
+                        harness: label(target),
+                        file: plain(file),
+                        detail: plain(detail),
+                        ...(delegation === undefined ? {} : { delegation }),
+                        ...(rootInstructions === undefined ? {} : { rootInstructions }),
+                      }),
+                    ),
                   ],
                   name: label(target),
                   ok: report.ok,
@@ -817,6 +845,17 @@ export const runInteractive = Effect.fn("runInteractive")(function* (options: In
               reviewedCodexConflict = plans.some(
                 ({ target, conflicts }) => target === "codex" && conflicts.length > 0,
               )
+              reviewedCodexFilesConflict = plans.some(
+                ({ target, conflicts }) =>
+                  target === "codex" &&
+                  conflicts.some(
+                    ({ delegation, rootInstructions }) =>
+                      delegation === undefined && rootInstructions !== true,
+                  ),
+              )
+              reviewedCodexDecisionPending = conflicts.some(
+                ({ delegation }) => delegation === "preserve-required",
+              )
             }
             return {
               file: undefined,
@@ -831,7 +870,10 @@ export const runInteractive = Effect.fn("runInteractive")(function* (options: In
                 lines:
                   choices.keepManagedConflicts === true &&
                   target !== "claude" &&
-                  conflicts.length > 0
+                  conflicts.some(
+                    ({ delegation, rootInstructions }) =>
+                      delegation === undefined && rootInstructions !== true,
+                  )
                     ? [skippedConflicts(target)]
                     : lines,
               })),
@@ -890,6 +932,12 @@ export const runInteractive = Effect.fn("runInteractive")(function* (options: In
         }),
       ),
     apply: (choices, signal, reportProgress) => {
+      if (reviewedCodexDecisionPending)
+        return Effect.runPromise(
+          Effect.fail(
+            new Error("Choose how to resolve the Codex delegation conflict before applying."),
+          ),
+        )
       if (needsProvider(choices)) return Effect.runPromise(Effect.fail(noProvider()))
       const chosen = withProviderChanges(choices)
       const browserChanges = browserSelectionToSave(choices)
@@ -907,7 +955,10 @@ export const runInteractive = Effect.fn("runInteractive")(function* (options: In
       const registration = reviewedChoices === choices ? reviewedPi : undefined
       const codexConflict = reviewedChoices === choices && reviewedCodexConflict
       const keepPi = registration !== undefined && choices.keepManagedConflicts === true
-      const keepCodex = codexConflict && choices.keepManagedConflicts === true
+      const keepCodex =
+        reviewedChoices === choices &&
+        reviewedCodexFilesConflict &&
+        choices.keepManagedConflicts === true
       const replacement = keepPi ? undefined : registration
       const plan = keepPi ? undefined : browseFor(choices)
       const wantsBrowse = plan?.action !== undefined && choices.browseSetup === true
@@ -915,6 +966,8 @@ export const runInteractive = Effect.fn("runInteractive")(function* (options: In
       reviewedChoices = undefined
       reviewedPi = undefined
       reviewedCodexConflict = false
+      reviewedCodexFilesConflict = false
+      reviewedCodexDecisionPending = false
       applyStarted = true
       const changed = changedSwitches(initialSwitches, choices.capabilities)
       const targets = selectionOf(choices).filter(
@@ -928,9 +981,9 @@ export const runInteractive = Effect.fn("runInteractive")(function* (options: In
         if (!keepPi) {
           const preview =
             combined === undefined
-              ? options.previewPi?.(chosen, changed)
+              ? options.previewPi?.(chosen, changed, true)
               : targets.includes("pi")
-                ? combined.run("pi", chosen, changed, true, false, true)
+                ? combined.run("pi", chosen, changed, true, false, true, true)
                 : undefined
           if (preview !== undefined) {
             const current = yield* previewRegistration(preview)

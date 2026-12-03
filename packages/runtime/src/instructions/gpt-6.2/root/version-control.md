@@ -28,3 +28,7 @@ Call a PR merge-ready only after independent review and applicable gates pass fo
 ### Branch deletion
 
 Delete a branch, local or remote, merged or not, only when the user asks. Branches are the user's to remove: they keep history and references after a merge, and deleting is destructive. Keep every branch otherwise. After a merge, leave the merged branches alone: do not pass `--delete-branch` (or the API equivalent) when merging, leave a repository's own auto-delete-on-merge setting as it is, and do not propose deleting them, offer deletion as a question option, or list kept branches as remaining work or cleanup in a report.
+
+### Follow delivery
+
+After every relevant push or merge, follow delivery through verification without waiting for another request. Use babysit for standalone pushed commits, PR review and the resulting merge commit. Keep the Intent current for durable objective, contract and gate changes. Record owner, execution state, blockers and material evidence in affected Assignments. Preserve the history. An authorized merge does not finish expected post-merge CI or delivery.

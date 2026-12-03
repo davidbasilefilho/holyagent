@@ -70,7 +70,7 @@ test("Pi role prompts route only mapped family guidance and keep bodies out", as
     }
     const root = PI_ROOT_PROMPTS[family]
     expect(root).toContain(`/guidance/${family}/visual-judging/SKILL.md`)
-    expect(root).toContain(`/guidance/${family}/hillclimb-iteration/SKILL.md`)
+    expect(root).toContain(`/guidance/${family}/hillclimb/SKILL.md`)
     expect(root).not.toContain("# Hillclimb iteration")
     expect(root).not.toContain("# Library documentation lookup")
   }
@@ -122,7 +122,7 @@ test("npm's package whitelist ships all family guidance without advertising owne
     expect(paths.some((path) => path.startsWith("skills/"))).toBe(false)
     for (const family of ["gpt-6", "gpt-6.2", "kimi-k3.1"]) {
       expect(paths).toContain(`guidance/${family}/documentation-lookup/SKILL.md`)
-      expect(paths).toContain(`guidance/${family}/hillclimb-iteration/SKILL.md`)
+      expect(paths).toContain(`guidance/${family}/hillclimb/SKILL.md`)
     }
   } finally {
     await rm(root, { recursive: true, force: true })

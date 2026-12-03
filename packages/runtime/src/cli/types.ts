@@ -74,7 +74,7 @@ export interface Host {
    * neither is when absent, so a test or a pipe gets the line-based setup.
    */
   readonly terminal?: Terminal
-  /** The public CLI configures T3 Code instead of the retained Claude integration. */
+  /** Whether the host offers T3 Code setup alongside other supported targets. */
   readonly t3Workflow?: boolean
   /** The installed package supplied by the public launcher for Pi registration. */
   readonly installedPackageRoot?: string
@@ -164,6 +164,8 @@ export interface Command {
   /** The hosts whose help lists the command; every host when absent. It still runs under any. */
   readonly hosts?: ReadonlyArray<AgentHost>
   readonly flags: FlagSpec
+  /** Optional one-letter spelling for a declared flag. */
+  readonly shortFlags?: Readonly<Record<string, string>>
   /** True when the command needs neither the state root nor git, so no git runs before it. */
   readonly stateless?: true
   /**

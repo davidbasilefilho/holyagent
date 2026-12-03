@@ -13,12 +13,10 @@ A standalone Codex process, a local marketplace or manually opened `SKILL.md` fi
 
 ## Working in the HolyAgent repository
 
-The HolyAgent checkout also exposes these three skills in `.agents/skills/`, Codex's repository
-skill location. The build generates them from the same sources as the plugin. This route is scoped
-to the checked-out repository and revision. It does not install the npm package or the workspace
-plugin, and it does not change an existing task's inventory. When checking a new task, identify
-whether a listed skill came from the repository or the selected plugin and record the source
-revision or exact plugin version. Report missing inventory as unverified. [Repository skills](https://learn.chatgpt.com/docs/build-skills)
+The checkout shares project-specific skills through `.agents/skills`, a symlink to
+`.claude/skills`. It does not expose copies of the HolyAgent plugin skills. For activation tests,
+verify the skill origin in a new task; a skill discovered from any repository does not prove
+that the plugin loaded. [Repository skills](https://learn.chatgpt.com/docs/build-skills)
 
 ## Optional agent internet access
 

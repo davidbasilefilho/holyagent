@@ -89,20 +89,23 @@ const BANNED = [
 const BANNED_PATTERN = new RegExp(`\\b(?:${BANNED.join("|")})\\b`)
 
 describe("the platform design skills", () => {
-  test("are four generated skills that open with the situation", () => {
+  test("are four generated skills with distinct platform triggers", () => {
     expect(DESIGN_SKILLS.toSorted()).toEqual([
       "desktop-design",
       "mobile-design",
       "tui-design",
       "web-design",
     ])
+    const platforms: Readonly<Record<string, string>> = {
+      "desktop-design": "native desktop surface",
+      "mobile-design": "phone and tablet experiences",
+      "tui-design": "terminal UI or interactive command-line tool",
+      "web-design": "website or web app",
+    }
     for (const name of DESIGN_SKILLS) {
       const text = skill(name)
       expect({ name, named: text.includes(`\nname: ${name}\n`) }).toEqual({ name, named: true })
-      expect({ name, opens: field(text, "description")?.startsWith("Use when ") }).toEqual({
-        name,
-        opens: true,
-      })
+      expect(field(text, "description"), name).toContain(platforms[name]!)
     }
   })
 

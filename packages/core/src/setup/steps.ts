@@ -7,7 +7,7 @@ import { reportBrowserUse } from "./browser-use.ts"
 import { applyCapabilityChoices } from "./capabilities.ts"
 import { CTX7_MISE_UNVERIFIED, lookupCtx7 } from "./context7.ts"
 import { deviceToolchains } from "./device-toolchains.ts"
-import { type Env, homeDirectory } from "./environment.ts"
+import { type Env, firstNonEmpty, homeDirectory, nativeEnvValue } from "./environment.ts"
 import type { SetupFailure } from "./errors.ts"
 import { DEFAULT_FORM_CHOICE, describeForm, type FormChoice } from "./form.ts"
 import {
@@ -17,8 +17,15 @@ import {
   piExecutionSurface,
   piInUse,
   usesStandaloneSearch,
+  verifyPiAgentDirectory,
 } from "./pi-check.ts"
-import { probePiHost } from "./pi-host.ts"
+import {
+  probePiHost,
+  resolveT3PiProfile,
+  T3_PI_SETTINGS_UNREADABLE,
+  type VerifiedPiLauncher,
+  withT3PiProfile,
+} from "./pi-host.ts"
 import { installPiPackages } from "./pi-install.ts"
 import { installPiToolSettings, undoPiToolSettings } from "./pi-settings.ts"
 import { reportSetupActivity, withSetupPhase } from "./progress.ts"
@@ -31,6 +38,7 @@ import {
   checkT3Prerequisites,
   devicePreparationRefusal,
   installT3Settings,
+  t3SettingsFile,
   undoT3Settings,
 } from "./t3-settings.ts"
 
@@ -129,6 +137,8 @@ export interface SetupOptions {
   readonly capabilities?: CapabilityChoices
   /** Confirmed Pi model providers, omitted in unattended setup. */
   readonly piProviders?: PiProviderSelection
+  /** Explicit T3 Pi profile reviewed by setup, or an empty string if no override was present. */
+  readonly expectedT3PiProfile?: string
   /** The form every capability is applied in; the normal form when absent (see `chooseForm`). */
   readonly form?: FormChoice
 }
@@ -153,12 +163,53 @@ export interface SetupOptions {
  * A `project` or `local` target that is a symlink is refused with a `!` line and nothing is written
  * to the settings.
  */
-export const setup = Effect.fn("setup")(function* (env: Env, options: SetupOptions) {
+export const setup = Effect.fn("setup")(function* (sourceEnv: Env, options: SetupOptions) {
   const scope = options.scope ?? "user"
   const label = `${scope} settings`
   const piOnly =
     options.target === "pi" || (options.target === undefined && options.t3Workflow === true)
   const includePi = options.target !== "claude"
+  const cwd = options.cwd ?? process.cwd()
+  const profileResult = piOnly
+    ? yield* Effect.result(resolveT3PiProfile(sourceEnv, t3SettingsFile(sourceEnv)))
+    : undefined
+  if (profileResult?._tag === "Failure")
+    return {
+      ok: false,
+      lines: [
+        `! pi profile: ${profileResult.failure.message}`,
+        ...(profileResult.failure.message === T3_PI_SETTINGS_UNREADABLE &&
+        scope === "user" &&
+        options.undo !== true &&
+        options.deviceAccess === true &&
+        options.devicePreparation !== undefined
+          ? [hint("Device Simulator: not prepared because T3 Code settings could not be read")]
+          : []),
+      ],
+    } satisfies Report
+  const profile = profileResult?.success
+  if (
+    piOnly &&
+    options.expectedT3PiProfile !== undefined &&
+    options.expectedT3PiProfile !== (profile?.directory ?? "")
+  )
+    return {
+      ok: false,
+      lines: [
+        "! pi profile: T3 Code’s Pi profile changed after review; review setup again. Nothing was written.",
+      ],
+    } satisfies Report
+  const selectedEnv = withT3PiProfile(sourceEnv, profile)
+  const path = piOnly ? yield* Effect.result(verifyPiAgentDirectory(selectedEnv, cwd)) : undefined
+  if (path?._tag === "Failure")
+    return { ok: false, lines: [`! pi profile: ${path.failure.message}`] } satisfies Report
+  const env =
+    path !== undefined &&
+    firstNonEmpty(nativeEnvValue(selectedEnv, "PI_CODING_AGENT_DIR")) !== undefined
+      ? { ...selectedEnv, PI_CODING_AGENT_DIR: path.success }
+      : selectedEnv
+  const profileLines =
+    profile === undefined ? [] : [hint(`pi profile: ${profile.directory} (${profile.source})`)]
   // A target that cannot be used (a symlink) is a failed settings step, not an abort.
   const onSettings = (
     run: (file: string) => Effect.Effect<ReadonlyArray<string>, SetupFailure, Shell>,
@@ -166,7 +217,7 @@ export const setup = Effect.fn("setup")(function* (env: Env, options: SetupOptio
     asStep(
       label,
       Effect.gen(function* () {
-        const target = yield* settingsFile(env, scope, options.cwd ?? process.cwd())
+        const target = yield* settingsFile(env, scope, cwd)
         const lines = yield* run(target.file)
         return target.notice === undefined ? lines : [hint(`${label}: ${target.notice}`), ...lines]
       }),
@@ -175,7 +226,7 @@ export const setup = Effect.fn("setup")(function* (env: Env, options: SetupOptio
   const form = options.form ?? DEFAULT_FORM_CHOICE
   const piOptions = {
     scope,
-    cwd: options.cwd ?? process.cwd(),
+    cwd,
     dryRun: options.dryRun,
     ...(piOnly && options.installedPackageRoot !== undefined
       ? {
@@ -189,6 +240,7 @@ export const setup = Effect.fn("setup")(function* (env: Env, options: SetupOptio
   }
   if (options.undo === true) {
     const lines = [
+      ...profileLines,
       hint("ctx7: left installed; --undo only removes the settings setup recorded adding"),
       ...(piOnly
         ? []
@@ -203,9 +255,15 @@ export const setup = Effect.fn("setup")(function* (env: Env, options: SetupOptio
     return { lines, ok: !lines.some((line) => line.startsWith("! ")) } satisfies Report
   }
   const cloud = inCloudSession(env)
-  const piUsed = includePi && !cloud && (yield* piInUse(env))
+  const piLauncher = {
+    cwd: piOptions.cwd,
+    ...(piOnly ? { t3Settings: t3SettingsFile(env) } : {}),
+    ...(profile?.source === "T3 Pi launch arguments" ? { requireAgentDir: true } : {}),
+  }
+  const piUsed = includePi && !cloud && (yield* piInUse(env, piLauncher))
   const surface = piExecutionSurface(env, piOnly ? "t3" : undefined)
-  let verifiedPi: string | undefined
+  let verifiedPi: VerifiedPiLauncher | undefined
+  let piLauncherNotes: ReadonlyArray<string> = []
   if (piOnly) {
     const blockers = yield* checkT3Prerequisites(env, piUsed)
     if (blockers.length > 0)
@@ -228,14 +286,27 @@ export const setup = Effect.fn("setup")(function* (env: Env, options: SetupOptio
           lines: [`! pi config: ${config.failure.message}`],
         } satisfies Report
       if (config.success.pi.enable) {
-        const host = yield* Effect.result(probePiHost(env))
+        const host = yield* Effect.result(probePiHost(env, piLauncher))
         if (host._tag === "Failure")
           return {
             ok: false,
             lines: [`! pi: ${host.failure.message}; ${PI_HOST_GUIDANCE}`],
           } satisfies Report
-        verifiedPi = host.success.path
+        verifiedPi = host.success
+        piLauncherNotes = host.success.notes
       }
+      const current = yield* Effect.result(resolveT3PiProfile(sourceEnv, t3SettingsFile(sourceEnv)))
+      if (
+        current._tag === "Failure" ||
+        current.success?.directory !== profile?.directory ||
+        current.success?.source !== profile?.source
+      )
+        return {
+          ok: false,
+          lines: [
+            "! pi profile: T3 Code’s Pi profile changed during launcher verification; review setup again. Nothing was written.",
+          ],
+        } satisfies Report
     }
   }
   // A failed capability write blocks the dependent phases. They remain in the plan but never
@@ -251,6 +322,10 @@ export const setup = Effect.fn("setup")(function* (env: Env, options: SetupOptio
   ) => ({ label, run, runIf })
   const report = (lines: () => ReadonlyArray<string>) => ({ lines })
   const plan = [
+    ...(profileLines.length === 0 ? [] : [report(() => profileLines)]),
+    ...(piLauncherNotes.length === 0
+      ? []
+      : [report(() => piLauncherNotes.map((note) => hint(`pi: ${note}`)))]),
     ...(options.skipCtx7
       ? [report(() => [skipped("ctx7: skipped by flag")])]
       : cloud

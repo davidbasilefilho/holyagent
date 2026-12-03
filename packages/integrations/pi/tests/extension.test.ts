@@ -4101,7 +4101,7 @@ describe("under the Codex provider", () => {
   test("the root routes to the chosen family's private guidance and preserves unrelated skills", async () => {
     // Model-facing paths keep forward slashes even when the package lives on a Windows drive.
     const guidance = (family: "gpt-6.2" | "kimi-k3.1") =>
-      `${toPosix(PACKAGE_ROOT)}/guidance/${family}/ci-watch/SKILL.md`
+      `${toPosix(PACKAGE_ROOT)}/guidance/${family}/babysit/SKILL.md`
     const unrelated = "<skill><location>/user/skills/unrelated/SKILL.md</location></skill>"
     const input = `${PI_PROMPT}\n${unrelated}`
     const gpt = await run(codexConfig(), { systemPrompt: input, pi: codexPi })

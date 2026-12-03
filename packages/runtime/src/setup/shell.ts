@@ -4,8 +4,13 @@ export * from "../../../core/src/setup/shell.ts"
 import { $ } from "bun"
 import { Effect, Layer } from "effect"
 
-import { findCommand, pathWithBunBin, Shell } from "../../../core/src/setup/shell.ts"
-import { definedEnv, type Env, homeDirectory } from "./environment.ts"
+import {
+  findCommand,
+  pathWithBunBin,
+  Shell,
+  shellRunEnvironment,
+} from "../../../core/src/setup/shell.ts"
+import { type Env, homeDirectory } from "./environment.ts"
 
 /** Supplies Bun Shell for normal setup and a cancellable, closed input for device installers. */
 export const shellLive = (env: Env) => {
@@ -26,7 +31,7 @@ export const shellLive = (env: Env) => {
               try: () =>
                 $`${command} ${args}`
                   .cwd(options.cwd)
-                  .env(definedEnv({ ...env, ...options.env, [bunBin.key]: bunBin.value }))
+                  .env(shellRunEnvironment(env, options.env, bunBin, options.searchPath))
                   .quiet()
                   .nothrow()
                   .then((result) => ({
