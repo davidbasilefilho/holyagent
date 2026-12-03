@@ -1,0 +1,30 @@
+{
+  "id": "assignment-0mx6ypzxf-5i1g",
+  "intentId": "intent-0mx6ypz2t-74ji",
+  "intentRevision": 1,
+  "roleTask": "Reviewer.audit",
+  "slug": "verify-hosted-claude-code-activation",
+  "objective": "Verify hosted Claude Code activation only in an existing eligible session",
+  "state": "Ready",
+  "scope": [],
+  "constraints": [
+    "Unlaunched in this task; needs an existing authorized eligible Claude Code cloud session. Official docs and local registration are not live hosted activation"
+  ],
+  "criteria": [
+    {
+      "text": "Do not create a duplicate cloud session, change account settings, or access credentials",
+      "blocking": true,
+      "dimension": "scope"
+    },
+    {
+      "text": "Verify the installed plugin and version, root and named specialist, SessionStart behavior, and supported guide loading separately from file presence",
+      "blocking": true,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-12-03T02:55:44.163Z"
+}
