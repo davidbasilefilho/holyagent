@@ -29,25 +29,16 @@ const pluginFiles = (name: string) =>
 const ROOT_INTERNAL = [
   "babysit",
   "dev-server",
-  "evidence-judging",
+  "holyagent-workflow",
   "instruction-writing",
-  "performance-iteration",
   "state-mode",
   "user-busy",
-  "visual-judging",
 ]
 
 describe("standalone skills", () => {
   test("are the ones that work without the root, and every other skill stays root-internal", () => {
     expect([...STANDALONE_SKILLS].toSorted()).toEqual(
-      [
-        "desktop-design",
-        "documentation-lookup",
-        "hillclimb",
-        "mobile-design",
-        "tui-design",
-        "web-design",
-      ].toSorted(),
+      ["desktop-design", "hillclimb", "mobile-design", "tui-design", "web-design"].toSorted(),
     )
     expect(OWNED_GUIDANCE.map(({ name }) => name).toSorted()).toEqual(
       [...STANDALONE_SKILLS, ...ROOT_INTERNAL].toSorted(),
@@ -138,7 +129,7 @@ describe("standaloneSkillFiles", () => {
   })
 
   test("fails when a source edit leaves a rewrite with no text to rewrite", async () => {
-    const files = (await owned).filter(({ path }) => path === "documentation-lookup/SKILL.md")
+    const files = (await owned).filter(({ path }) => path === "hillclimb/SKILL.md")
     const failure = await Effect.runPromise(Effect.flip(standaloneSkillFiles(files)))
     expect(String(failure.cause)).toContain("standalone rewrite matches no text")
   })

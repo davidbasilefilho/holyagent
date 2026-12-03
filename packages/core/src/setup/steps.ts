@@ -5,7 +5,8 @@ import type { PiProviderSelection } from "../config/schema.ts"
 import { inCloudSession } from "../vcs/identity.ts"
 import { reportBrowserUse } from "./browser-use.ts"
 import { applyCapabilityChoices } from "./capabilities.ts"
-import { CTX7_MISE_UNVERIFIED, lookupCtx7 } from "./context7.ts"
+import { CTX7_MISE_UNVERIFIED, findManagedCtx7, lookupCtx7 } from "./context7.ts"
+import { installCtx7Anonymously, verifyCtx7Anonymous } from "./ctx7-anonymous.ts"
 import { deviceToolchains } from "./device-toolchains.ts"
 import { type Env, firstNonEmpty, homeDirectory, nativeEnvValue } from "./environment.ts"
 import type { SetupFailure } from "./errors.ts"
@@ -58,28 +59,64 @@ const CLOUD_SKIP =
 const neutralDirectory = (env: Env) => homeDirectory(env)
 
 /** Install the Context7 CLI without installing external instructions or accessing credentials. */
-export const installCtx7 = Effect.fn("installCtx7")(function* (env: Env, dryRun: boolean) {
-  const installed = yield* lookupCtx7(env)
+export const installCtx7 = Effect.fn("installCtx7")(function* (
+  env: Env,
+  dryRun: boolean,
+  anonymous = false,
+  cwd = process.cwd(),
+) {
+  const installed = yield* lookupCtx7(env, cwd)
+  const checked = (path: string) =>
+    anonymous && !dryRun
+      ? verifyCtx7Anonymous(env, path, cwd).pipe(
+          Effect.map((version) => [
+            present(`ctx7 ${version}: anonymous public documentation verified`),
+          ]),
+        )
+      : Effect.succeed([])
   if (installed.kind === "mise")
     return [
       present(
         `ctx7: already installed with mise at ${installed.path} (not on PATH; add its directory to PATH)`,
       ),
+      ...(yield* checked(installed.path)),
     ]
   if (installed.kind === "unverified") return [`! ctx7: ${CTX7_MISE_UNVERIFIED}`]
+  if (installed.kind === "managed")
+    return [
+      present(`ctx7: already installed in HolyAgent's tool directory at ${installed.path}`),
+      ...(yield* checked(installed.path)),
+    ]
   if (installed.kind === "path" || installed.kind === "bun")
-    return [present("ctx7: already installed")]
-  if (dryRun) return [added("ctx7: would install with bun add -g ctx7")]
+    return [present("ctx7: already installed"), ...(yield* checked(installed.path))]
+  if (dryRun)
+    return [
+      added(
+        anonymous
+          ? "ctx7: would install in HolyAgent's tool directory and check anonymous documentation"
+          : "ctx7: would install with bun add -g ctx7",
+      ),
+    ]
 
   const shell = yield* Shell
   // Bun reads no .env and the empty config, so a project's own files cannot redirect the install.
   yield* reportSetupActivity("Installing ctx7")
-  const result = yield* shell.run(
-    "bun",
-    ["--no-env-file", `--config=${EMPTY_BUNFIG}`, "add", "-g", "ctx7"],
-    { cwd: neutralDirectory(env) },
-  )
-  if (result.exitCode !== 0) return [failed("bun add -g ctx7", result)]
+  if (anonymous) {
+    yield* installCtx7Anonymously(env, EMPTY_BUNFIG)
+    const launcher = yield* findManagedCtx7(env)
+    if (Option.isNone(launcher)) return ["! ctx7: installed but the launcher could not be verified"]
+    return [
+      added(`ctx7: installed in HolyAgent's tool directory at ${launcher.value}`),
+      ...(yield* checked(launcher.value)),
+    ]
+  } else {
+    const result = yield* shell.run(
+      "bun",
+      ["--no-env-file", `--config=${EMPTY_BUNFIG}`, "add", "-g", "ctx7"],
+      { cwd: neutralDirectory(env) },
+    )
+    if (result.exitCode !== 0) return [failed("bun add -g ctx7", result)]
+  }
   const lines = [added("ctx7: installed with bun add -g ctx7")]
   const onPath = yield* shell.which("ctx7")
   const anywhere = yield* shell.which("ctx7", { includeBunBin: true })
@@ -111,6 +148,8 @@ export interface SetupOptions {
   readonly claude?: ClaudeChoices
   readonly dryRun: boolean
   readonly skipCtx7: boolean
+  /** Standard host setup verifies a read-only documentation query from a disposable profile. */
+  readonly verifyAnonymousCtx7?: boolean
   /** Only the public local Claude user setup entry may opt into missing search tool preparation. */
   readonly searchPreparation?: boolean
   /** Run public T3 Code onboarding, not the internal Claude settings step. */
@@ -133,6 +172,8 @@ export interface SetupOptions {
   readonly deviceAccess?: boolean
   /** Device readiness mode. Only explicit apply mode can invoke the installed SDK manager. */
   readonly devicePreparation?: "preview" | "inspect" | "apply"
+  /** Windows SDK tools archive explicitly supplied to device setup. */
+  readonly androidSdkArchive?: string
   /** The public entry separately performs and reports the requested desktop Browse handoff. */
   readonly desktopBrowseHandoff?: boolean
   /**
@@ -332,10 +373,32 @@ export const setup = Effect.fn("setup")(function* (sourceEnv: Env, options: Setu
       ? []
       : [report(() => piLauncherNotes.map((note) => hint(`pi: ${note}`)))]),
     ...(options.skipCtx7
-      ? [report(() => [skipped("ctx7: skipped by flag")])]
+      ? [
+          report(() => [
+            skipped(
+              options.verifyAnonymousCtx7
+                ? "ctx7: skipped by flag; anonymous documentation readiness was not verified"
+                : "ctx7: skipped by flag",
+            ),
+          ]),
+        ]
       : cloud
-        ? [report(() => [skipped(`ctx7: ${CLOUD_SKIP}`)])]
-        : [phase("Context7", asStep("ctx7", installCtx7(env, options.dryRun)))]),
+        ? [
+            report(() => [
+              skipped(
+                `ctx7: ${CLOUD_SKIP}${options.verifyAnonymousCtx7 ? "; anonymous documentation readiness was not verified" : ""}`,
+              ),
+            ]),
+          ]
+        : [
+            phase(
+              "Context7",
+              asStep(
+                "ctx7",
+                installCtx7(env, options.dryRun, options.verifyAnonymousCtx7, options.cwd),
+              ),
+            ),
+          ]),
     ...(piUsed
       ? [
           report(() => [hint(`form: ${describeForm(form)}`)]),
@@ -455,6 +518,9 @@ export const setup = Effect.fn("setup")(function* (sourceEnv: Env, options: Setu
                           const prepared = yield* deviceToolchains(env, {
                             mode,
                             cwd: piOptions.cwd,
+                            ...(options.androidSdkArchive === undefined
+                              ? {}
+                              : { androidSdkArchive: options.androidSdkArchive }),
                           })
                           deviceReadiness = prepared.ready ?? null
                           return prepared.lines

@@ -12,12 +12,6 @@
       "version": "0.4.0"
     },
     {
-      "name": "documentation-lookup",
-      "source": "./packages/integrations/claude/dist/standalone/documentation-lookup",
-      "description": "Resolve the library and version, retrieve authoritative references, and report gaps when a task depends on a library API, tool behavior, or version-specific documentation.",
-      "version": "0.4.0"
-    },
-    {
       "name": "hillclimb",
       "source": "./packages/integrations/claude/dist/standalone/hillclimb",
       "description": "Improve a measurable or visual outcome iteratively by testing small reversible changes against a repeatable baseline and retaining only verified gains. Use for optimization or design iteration, not a one-off edit.",
@@ -26,7 +20,7 @@
     {
       "name": "web-design",
       "source": "./packages/integrations/claude/dist/standalone/web-design",
-      "description": "Design or review responsive layout, interaction, semantics, and accessibility when changing a website or web app. Verify the rendered result from captures.",
+      "description": "Design or review responsive layout, interaction, semantics, and accessibility when changing a website or web app. Verify the rendered result against the platform’s visual acceptance criteria.",
       "version": "0.4.0"
     },
     {

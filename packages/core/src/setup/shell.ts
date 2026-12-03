@@ -109,6 +109,8 @@ export interface StrictLookup {
   readonly cwd: string
   /** Also exclude enclosing checkouts, on both the lexical and resolved working paths. */
   readonly excludeCheckout?: boolean
+  /** Refuse programs found in another checkout too, such as an unrelated git bin on PATH. */
+  readonly excludeIndependentCheckouts?: boolean
   /** The platform whose path rules apply; the running one when absent. For tests. */
   readonly platform?: NodeJS.Platform
   /** The lookup in a search path; the Node host lookup when absent. For tests. */
@@ -165,6 +167,19 @@ const checkoutAncestors = (
       if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) throw error
     }
     if (api.dirname(dir) === dir) return roots
+  }
+}
+
+/** A launcher may enter an independent checkout via PATH or a link even when cwd is outside it. */
+export const isOutsideToolCheckouts = (api: typeof posix, paths: ReadonlyArray<string>) => {
+  try {
+    return paths.every(
+      (path) =>
+        checkoutAncestors(api, comparableToolPath(api, api.dirname(path)), nodeFileSystem)
+          .length === 0,
+    )
+  } catch {
+    return false
   }
 }
 
@@ -230,7 +245,12 @@ const strictWhich = (
     if (windows && !found.toLowerCase().endsWith(".exe")) return false
     if (strict.which === undefined) {
       try {
-        if (excludedPath(realpathSync(found))) return false
+        const physical = realpathSync(found)
+        if (
+          excludedPath(physical) ||
+          (strict.excludeIndependentCheckouts && !isOutsideToolCheckouts(api, [found, physical]))
+        )
+          return false
       } catch {
         return false
       }
@@ -311,6 +331,8 @@ export class Shell extends Context.Service<
       options: {
         readonly cwd: string
         readonly env?: Env
+        /** Give this subprocess only the supplied environment, without adding Bun's bin. */
+        readonly replaceEnv?: true
         readonly stdin?: "closed"
         /**
          * Exact dependency PATH for a verified launcher. Do not re-add the original PATH or Bun
@@ -334,7 +356,10 @@ export class Shell extends Context.Service<
       Shell.of({
         which: (command, options) => Effect.sync(() => findCommand(env, command, options)),
         run: (command, args, options) => {
-          const runEnv = shellRunEnvironment(env, options.env, bunBin, options.searchPath)
+          const runEnv =
+            options.replaceEnv === true
+              ? definedEnv(options.env ?? {})
+              : shellRunEnvironment(env, options.env, bunBin, options.searchPath)
           const found =
             process.platform === "win32" ? which(command, { PATH: runEnv[bunBin.key] ?? "" }) : null
           const batch =
@@ -344,7 +369,11 @@ export class Shell extends Context.Service<
           return spawn(
             batch?.ok === true ? "cmd.exe" : command,
             batch?.ok === true ? batch.args : args,
-            { cwd: options.cwd, env: runEnv },
+            {
+              cwd: options.cwd,
+              env: runEnv,
+              ...(options.replaceEnv === true ? { singleProcess: true as const } : {}),
+            },
           ).pipe(
             Effect.map((result) => ({
               exitCode: result.code,

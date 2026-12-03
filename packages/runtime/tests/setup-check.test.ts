@@ -154,6 +154,21 @@ describe("hook session-start with the setup check", () => {
     expect(await sessionStart({})).toEqual({ stdout: "", stderr: "", code: 0 })
   })
 
+  test("recognizes the isolated ctx7 install with no PATH changes or startup probe", async () => {
+    const overlay = join(home, "holyagent user root")
+    const bin = join(overlay, ".holyagent", "tools", "ctx7", "bin")
+    const launcher = join(bin, process.platform === "win32" ? "ctx7.cmd" : "ctx7")
+    await writeCompleteSettings(join(home, ".claude"))
+    expect(context((await sessionStart({ HOLYAGENT_HOME: overlay })).stdout)).toContain("ctx7")
+    await mkdir(bin, { recursive: true })
+    await writeFile(launcher, "fixture: never execute setup checks at startup\n", { mode: 0o700 })
+    expect(await sessionStart({ HOLYAGENT_HOME: overlay })).toEqual({
+      stdout: "",
+      stderr: "",
+      code: 0,
+    })
+  })
+
   test("prints nothing in a cloud session, and writes no file", async () => {
     const before = [...(await files(home)), ...(await files(project))]
     expect(await sessionStart({ CLAUDE_CODE_REMOTE: "true" })).toEqual({

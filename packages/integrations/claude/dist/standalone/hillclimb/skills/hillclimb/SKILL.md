@@ -15,11 +15,15 @@ State a testable hypothesis before measuring.
 
 Compare visual captures at the same viewport, state and interaction input. Inspect contrast, alignment, readability and applicable accessibility or interaction. Say what the visible change does for the intended result. A pixel difference alone does not establish improvement. For original visuals, use the brief and platform criteria as the target when there is no reference image.
 
-Use related guidance where available. The relevant platform design skill, when installed, owns visual acceptance and its checklist.
+Preserve the original revision, captures and conditions before editing. Compare the final relevant revision through the real interaction. Use video when it clarifies motion. Recheck intermediate revisions only when evidence or risk changes. Use a qualified or independent specialist when required. Name unavailable evidence and bind acceptance to the tested revision.
+
+Use the relevant platform design skill, when installed, for its checklist.
+
+For performance, measure the representative workload before source changes. Compare the final revision with the original baseline under the same conditions. Record the workload, environment, commands, conditions and results. Include cold and warm runs when relevant. Check correctness and tradeoffs such as resource consumption and latency. Rerun an intermediate revision only when changed behavior, risk or noise warrants it. Use independent measurement when it materially improves confidence.
 
 Size the evaluation to the risk. Test representative behavior through the real entry point before and after, and record the versions and conditions. Record the result and separate installation from use. For defensive or operational changes, use isolated, harmless fixtures to exercise failure and recovery. Verify that permissions, data and prior state stay protected. For UI, UX or DX, test the key user or developer flow, not just the appearance or one numeric score.
 
-For a material change, record revisions, commands, samples and keep or revert decisions, including failed trials. Check that the treatment ran. Use a negative control when a successful install or a passing check could hide a missing effect. Alternate the order of repeated runs when it can bias the result. Report noise and sample count. A correct fix is not a measured speedup.
+For a material change, record revisions, commands, samples and keep or revert decisions, including failed trials. Check that the treatment ran. Use a negative control when a successful install or a passing check could hide a missing effect. Alternate the order of repeated runs when it can bias the result. Report noise and sample count. A correct fix is not a measured speedup. Link evidence and handoff to the measured SHA without creating evidence-only source commits. Report unavailable measurements as Unknown and say whether they block verification of the target.
 
 ## Examples
 

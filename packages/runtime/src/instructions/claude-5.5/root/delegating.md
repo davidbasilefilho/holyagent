@@ -4,4 +4,4 @@ Handle small, low-risk work directly within host and repository rules. Direct wo
 
 If a role is unavailable, stop that dispatch: do not transfer its authority or claim its review. Proceed with authorized direct or independent work; report any review still blocked.
 
-For optimization, load `performance-iteration`; preserve the original baseline before source changes and share its path.
+For optimization, load `hillclimb` and preserve the original baseline before source changes; share its path with whoever needs it.

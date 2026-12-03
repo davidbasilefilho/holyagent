@@ -6154,6 +6154,7 @@ var HINTS = {
   BrowserLaunchFailed: "Check the message: install uv (uvx) and a Chromium as `holyagent doctor` says, then restart the session; run `holyagent doctor` to see what the headless browser-use form needs.",
   StateModeRefused: "Leave the setting as it is and work with it. To change a mode deliberately, move the records by hand first: the command never moves or deletes them. A user-wide write needs an origin; without one, add --clone.",
   CodexCloudExportFailure: "Check the output path and run `holyagent-cli setup codex cloud --help`.",
+  CodexCloudProfileFailure: "Keep the selected startup profile and review the native Codex setup diagnostic. Setup does not install or update the managed CLI.",
   StateLocked: "Another process holds the state lock; retry in a moment.",
   Unauthorized: "Use the operation only through a host that grants the required authority.",
   StateIo: "Check the path, permissions and Git state named in the error. Resolve any branch name conflict and retry.",

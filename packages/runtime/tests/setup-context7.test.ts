@@ -106,7 +106,14 @@ test("recognizes a registered npm:ctx7 under Windows mise without activating it 
   ).toEqual({ kind: "mise", path: executable })
   expect(fixture.queries).toContainEqual({
     command: "mise",
-    options: { strict: { cwd: project, platform: "win32", excludeCheckout: true } },
+    options: {
+      strict: {
+        cwd: project,
+        platform: "win32",
+        excludeCheckout: true,
+        excludeIndependentCheckouts: true,
+      },
+    },
   })
   expect(fixture.queries).toContainEqual({ command: "ctx7", options: { directory } })
   expect(fixture.calls).toEqual(

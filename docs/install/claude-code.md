@@ -34,14 +34,14 @@ Use the existing cloud environment's Bun to run the plugin's hooks. Where the se
 
 ## Standalone skills
 
-A skill that needs no root agent, CLI or HolyAgent state installs on its own, without the root, its hooks, its settings or the rest of HolyAgent: `hillclimb`, `documentation-lookup`, `web-design`, `mobile-design`, `desktop-design` and `tui-design`. Each is a plugin of the same marketplace with the skill's name:
+A skill that needs no root agent, CLI or HolyAgent state installs on its own, without the root, its hooks, its settings or the rest of HolyAgent: `hillclimb`, `web-design`, `mobile-design`, `desktop-design` and `tui-design`. Each is a plugin of the same marketplace with the skill's name:
 
 ```sh
 claude plugin marketplace add davidbasilefilho/holyagent
 claude plugin install hillclimb@holyagent --scope user
 ```
 
-Claude loads the skill by its description, and `/hillclimb:hillclimb` invokes it by hand. Install only the ones you want: each installed skill adds its description to every session. The `holyagent` plugin does not need to be installed, and installing it does not install these plugins; the root keeps its own private copies of the same guidance. The other skills (`babysit`, `dev-server`, `evidence-judging`, `instruction-writing`, `performance-iteration`, `state-mode`, `user-busy`, `visual-judging`) depend on the root and are not published on their own. [Which skill is which](../owned-guidance.md#standalone-skills)
+Claude loads the skill by its description, and `/hillclimb:hillclimb` invokes it by hand. Install only the ones you want: each installed skill adds its description to every session. The `holyagent` plugin does not need to be installed, and installing it does not install these plugins; the root keeps its own private copies of the same guidance. The other skills (`babysit`, `dev-server`, `holyagent-workflow`, `instruction-writing`, `state-mode`, `user-busy`) depend on the root and are not published on their own. [Which skill is which](../owned-guidance.md#standalone-skills)
 
 ## Verify the integration
 

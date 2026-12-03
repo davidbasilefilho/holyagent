@@ -57,6 +57,78 @@ test("preview reports suppressed automatic skill listings without changing the h
 
 const native = Bun.env.HOLYAGENT_TEST_CODEX
 
+const nativeDiscovery = (input: string) => {
+  type AgentTool = {
+    readonly name?: string
+    readonly parameters?: {
+      readonly properties?: { readonly agent_type?: { readonly description?: string } }
+    }
+  }
+  const messages = JSON.parse(input) as ReadonlyArray<{
+    readonly content?: ReadonlyArray<{ readonly text?: string }>
+    readonly tools?: ReadonlyArray<{ readonly tools?: ReadonlyArray<AgentTool> }>
+  }>
+  const parts = messages.flatMap(({ content }) => content ?? [])
+  const skills = parts.flatMap(({ text }) =>
+    (text ?? "")
+      .split("\n")
+      .flatMap((line) => /^- holyagent:([a-z-]+): .*SKILL\.md\)/.exec(line)?.[1] ?? []),
+  )
+  const tools = messages.flatMap(({ tools }) => tools?.flatMap((tool) => tool.tools ?? []) ?? [])
+  const spawn = tools.find(({ name }) => name === "spawn_agent")
+  return {
+    skills,
+    hasNamedRole:
+      spawn?.parameters?.properties?.agent_type?.description
+        ?.split("\n")
+        .some((line) => line.trimStart().startsWith("holyagent-explorer-map:")) ?? false,
+  }
+}
+
+test.skipIf(native === undefined)(
+  "an isolated fresh native prompt discovers the prepared skills and lists the named role",
+  async () => {
+    if (native === undefined) throw new Error("Set HOLYAGENT_TEST_CODEX to the native Codex binary")
+    const fixture = await scratch("holyagent-codex-fresh-discovery-")
+    try {
+      const home = join(fixture.directory, "prepared")
+      const blank = join(fixture.directory, "blank")
+      const project = join(fixture.directory, "empty-project")
+      const env = {
+        HOME: fixture.directory,
+        USERPROFILE: fixture.directory,
+        CODEX_HOME: home,
+        PATH: dirname(native),
+        TERM: "dumb",
+        HTTP_PROXY: "http://127.0.0.1:1",
+        HTTPS_PROXY: "http://127.0.0.1:1",
+        ALL_PROXY: "http://127.0.0.1:1",
+      }
+      await mkdir(project)
+      await mkdir(blank)
+      const prompt = (selectedHome: string) =>
+        $`${native} debug prompt-input ${"Read-only synthetic test"}`
+          .cwd(project)
+          .env({ ...env, CODEX_HOME: selectedHome })
+          .quiet()
+          .text()
+      expect(nativeDiscovery(await prompt(blank))).toEqual({ skills: [], hasNamedRole: false })
+      const result = await Effect.runPromise(
+        setupCodex(env, { home, dryRun: false }).pipe(Effect.provide(Shell.live(env))),
+      )
+      expect(result.ok).toBe(true)
+      expect(nativeDiscovery(await prompt(home))).toMatchObject({
+        skills: expect.arrayContaining(["holyagent-workflow", "instruction-writing", "hillclimb"]),
+        hasNamedRole: true,
+      })
+      expect(await readdir(project)).toEqual([])
+    } finally {
+      await fixture.remove()
+    }
+  },
+  30_000,
+)
+
 test.skipIf(native === undefined)(
   "native setup retains the skill preference and its automatic prompt omits the skill",
   async () => {

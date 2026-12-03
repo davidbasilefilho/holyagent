@@ -21,9 +21,7 @@ const description = (text: string): unknown =>
 
 test("the generated catalog has one babysit and identical descriptions for each shipped skill", async () => {
   const routed = OWNED_GUIDANCE.map(({ name }) => name).toSorted()
-  expect(Object.keys(SKILL_DESCRIPTIONS).toSorted()).toEqual(
-    [...routed, "holyagent-workflow"].toSorted(),
-  )
+  expect(Object.keys(SKILL_DESCRIPTIONS).toSorted()).toEqual(routed)
   for (const family of FAMILIES) {
     const root = await read(`packages/runtime/src/instructions/${family}/root/version-control.md`)
     expect(root).toContain("After every relevant push or merge")
@@ -51,8 +49,15 @@ test("the generated catalog has one babysit and identical descriptions for each 
   const exposed = codexSkillFiles.map(({ path }) => path.slice("skills/".length))
   expect(exposed.filter((path) => path.startsWith("babysit"))).toEqual([BABYSIT_SKILL.path])
   expect(exposed.some((path) => retired.test(path))).toBe(false)
+  expect(
+    exposed
+      .filter((path) => path.endsWith("/SKILL.md"))
+      .map((path) => path.split("/")[0] ?? "")
+      .toSorted(),
+  ).toEqual(routed)
   for (const { path, content } of codexSkillFiles) {
-    expect(description(content)).toBe(SKILL_DESCRIPTIONS[path.split("/")[1]!])
+    if (path.endsWith("/SKILL.md"))
+      expect(description(content)).toBe(SKILL_DESCRIPTIONS[path.split("/")[1]!])
     expect(await Bun.file(new URL(`../../../.claude/${path}`, import.meta.url)).exists()).toBe(
       false,
     )

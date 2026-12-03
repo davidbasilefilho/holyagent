@@ -8,7 +8,9 @@ import { Effect } from "effect"
 
 import { version } from "../../../../package.json" with { type: "json" }
 import { ROUTES } from "../../../core/src/domain/route.ts"
-import { withCatalogDescription } from "../../../runtime/src/instructions/skill-catalog.ts"
+import { generatedNote } from "../../../runtime/src/instructions/generated.ts"
+import { usesLibraryDocumentation } from "../../../runtime/src/instructions/role-guidance.ts"
+import { OWNED_GUIDANCE, skillFiles } from "../../../runtime/src/instructions/skills.ts"
 import {
   CODEX_MARKETPLACE,
   CODEX_PLUGIN,
@@ -21,7 +23,14 @@ import { CODEX_STARTUP_MARKETPLACE, codexStartupConfig, stageCodexStartup } from
 test("the local marketplace ships the existing guidance as native skills, not startup rules", async () => {
   const files = new Map(codexMarketplaceFiles().map(({ path, content }) => [path, content]))
   const plugin = "plugins/holyagent"
-  expect(files.size).toBe(6)
+  const builder = "packages/runtime/scripts/codex-repository-skills.ts"
+  const canonical = await Effect.runPromise(
+    skillFiles("gpt-6.2", (path) => generatedNote(builder, path), undefined, { host: "codex" }),
+  )
+  expect(files.size).toBe(2 + canonical.length)
+  const paths = canonical.map(({ path }) => path).sort()
+  const names = paths.flatMap((path) => /^([^/]+)\/SKILL\.md$/.exec(path)?.[1] ?? [])
+  expect(names).toEqual(OWNED_GUIDANCE.map(({ name }) => name).sort())
   expect(JSON.parse(files.get(".agents/plugins/marketplace.json") ?? "")).toMatchObject({
     name: CODEX_MARKETPLACE,
     plugins: [{ name: "holyagent", source: { source: "local", path: `./${plugin}` } }],
@@ -34,23 +43,28 @@ test("the local marketplace ships the existing guidance as native skills, not st
   const skill = files.get(`${plugin}/skills/holyagent-workflow/SKILL.md`)
   expect(skill).toContain("Handle a straightforward change or answer directly.")
   expect(skill).toContain("resolves ownership conflicts and integrates the results")
+  expect(skill).toContain("## Evidence arbitration")
+  expect(skill).toContain("## Visual work")
+  expect(skill).toContain("timeout_ms: 1200000")
   expect(skill).not.toMatch(/holyagent-cli|openai-codex\/|AskUserQuestion|wait_agent/)
-  const hillclimb = files.get(`${plugin}/skills/hillclimb/SKILL.md`)
-  expect(hillclimb).toBe(
-    withCatalogDescription(
-      "hillclimb",
-      await Bun.file("packages/runtime/src/instructions/gpt-6.2/skills/hillclimb/SKILL.md").text(),
-    ),
-  )
-  expect(files.get(`${plugin}/skills/instruction-writing/SKILL.md`)).toBe(
-    withCatalogDescription(
-      "instruction-writing",
-      await Bun.file(
-        "packages/runtime/src/instructions/gpt-6.2/skills/instruction-writing/SKILL.md",
-      ).text(),
-    ),
-  )
+  const scratch = await mkdtemp(join(tmpdir(), "holyagent-codex-catalog-"))
+  try {
+    const profile = await Effect.runPromise(stageCodexStartup(scratch))
+    const installed = join(profile, CODEX_STARTUP_MARKETPLACE, plugin, "skills")
+    const staged = [...new Bun.Glob("**/*").scanSync({ cwd: installed, onlyFiles: true })]
+      .map((path) => path.replaceAll("\\", "/"))
+      .sort()
+    expect(staged).toEqual(paths)
+    for (const { path, content } of canonical) {
+      expect(files.get(`${plugin}/skills/${path}`), path).toBe(content)
+      expect(await Bun.file(join(installed, path)).text(), path).toBe(content)
+    }
+  } finally {
+    await rm(scratch, { recursive: true, force: true })
+  }
   expect(CODEX_STARTUP_GUIDANCE).not.toContain("Use `AGENTS.md` as the canonical file")
+  expect(CODEX_STARTUP_GUIDANCE).not.toContain("## Evidence arbitration")
+  expect(CODEX_STARTUP_GUIDANCE).not.toContain("## Visual work")
 })
 
 test("the native role files project the shared catalog and preserve host settings", () => {
@@ -61,10 +75,21 @@ test("the native role files project the shared catalog and preserve host setting
   expect(new Set(files.map(({ path }) => path)).size).toBe(ROUTES.length)
   const parsed = files.map(({ content }) => Bun.TOML.parse(content) as Record<string, string>)
   for (const [index, config] of parsed.entries()) {
-    expect(config.name).toBe(`holyagent-${ROUTES[index]?.agent}`)
+    const role = ROUTES[index]!
+    expect(config.name).toBe(`holyagent-${role.agent}`)
     expect(config.model).toBe("gpt-6.2-sol")
     expect(config.model_reasoning_effort).toMatch(/^(low|medium|high)$/)
     expect(config.developer_instructions).toContain(config.description ?? "")
+    expect(config.developer_instructions).toContain(
+      "Keep Unknown or skipped checks distinct from Passed",
+    )
+    expect(config.developer_instructions?.includes("## Library documentation")).toBe(
+      usesLibraryDocumentation(role.roleTask),
+    )
+    expect(config.developer_instructions?.includes("read-only capture and inspection tools")).toBe(
+      role.roleTask === "Reviewer.visual",
+    )
+    expect(config.developer_instructions).not.toContain("## Judging on evidence")
     expect(Object.keys(config).sort()).toEqual([
       "description",
       "developer_instructions",
@@ -78,6 +103,11 @@ test("the native role files project the shared catalog and preserve host setting
   expect(profile("worker-implementation")?.model_reasoning_effort).toBe("medium")
   expect(profile("reviewer-security")?.model_reasoning_effort).toBe("high")
   expect(profile("reviewer-security")?.developer_instructions).toContain("Review independently")
+  expect(profile("librarian-lookup")?.developer_instructions).toContain("unauthenticated lookup")
+  expect(profile("reviewer-visual")?.developer_instructions).toContain(
+    "unviewable evidence as Unknown",
+  )
+  expect(profile("reviewer-visual")?.developer_instructions).not.toContain("You have no shell")
 })
 
 const codex = Bun.env.HOLYAGENT_TEST_CODEX

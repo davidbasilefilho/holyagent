@@ -636,7 +636,7 @@ const hintOf = (row: RowId, offer: Offer): string => {
     return "Enable each provider you want HolyAgent to use. This does not choose a default model."
   if (row === "deviceAccess")
     return offer.deviceSetup === true
-      ? `Prepare the simulator and verify readiness before enabling device access. ${offer.device === undefined ? "No installed SDK or Xcode was found." : `Found ${offer.device}, not yet verified.`} Select to allow missing permitted packages to be downloaded. Setup does not accept licenses or change system settings.`
+      ? `Prepare the simulator and verify readiness before enabling device access. ${offer.device === undefined ? "No installed SDK or Xcode was found." : `Found ${offer.device}, not yet verified.`} Select to allow permitted Android downloads. A fresh Windows SDK needs the official tools ZIP you download from Google and your own license review; setup shows how to resume. Setup does not accept licenses or change system settings.`
       : `Lets agents use the iOS simulator or an Android emulator. Found: ${offer.device ?? "no device host"}.`
   if (row === "worktrees")
     return "New T3 Code threads start in their own git worktree instead of the local checkout."

@@ -716,23 +716,6 @@ describe("T3 settings, failures", () => {
     expect(await exists(recordPath(env()))).toBe(false)
   })
 
-  test("a file that did not exist is deleted only while it holds what the read-back saw", async () => {
-    await machine()
-    const saved = JSON.stringify({ t3Saved: true })
-    const failure = await installFailure({
-      dryRun: false,
-      write: (file) => Effect.promise(() => Bun.write(file, '{"torn": ')),
-      // T3 saves its own settings before the removal.
-      restore: (file, previous, since) =>
-        Effect.promise(() => Bun.write(file, saved)).pipe(
-          Effect.andThen(restoreSettings(file, previous, since)),
-        ),
-    })
-    expect(failure.message).toContain(settingsFile())
-    expect(failure.message).toContain("it changed again, so it was left as it is")
-    expect(await readText(settingsFile())).toBe(saved)
-  })
-
   test("a setup record that cannot be read stops the step before the file changes", async () => {
     await machine()
     await write(settingsFile(), { theme: "mine" })

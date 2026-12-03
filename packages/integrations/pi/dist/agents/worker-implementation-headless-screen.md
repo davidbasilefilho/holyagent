@@ -124,9 +124,25 @@ Failed fetches retry up to three times: tests/fetch.test.ts "retries three times
 - Keep each field to one line, or to short bullets where it holds several items.
 - The `evidence:` block comes last, with one line for each blocking criterion and each required evidence label.
 - A line starts with the criterion's text alone (without the `[blocking]` prefix and the `(dimension)` suffix the Assignment shows) or the label, exactly as written, then a colon and the support (a command and exit code, a path and line, a diff-file path).
-- Name each check you did not run.
+- Distinguish observed verification from inference. Name failed, skipped and unknown checks and why.
 - Put long logs in a file outside the repository and list its path; quote CLI output (TOON) only by the lines that support a claim.
 - On a follow-up, report only what is new.
+
+## Library documentation
+
+Use this lookup when a library fact matters to the task.
+
+1. Identify the library and version in the project manifest, lockfile or source.
+2. Context7 CLI is a required standard dependency. When the role has shell access, verify the CLI with `ctx7 --version` and record it separately from the library version.
+3. Unless the user selected another documentation provider, resolve the library with `ctx7 library <name> "<question>"`. Use the matching ID and version with `ctx7 docs <library-id> "<question>" --tag <version>`.
+4. Confirm returned material against primary documentation, source or release notes at the required version. A nearby tag does not verify that version.
+5. If the shell, CLI or query is blocked, work from primary sources that the role can read. Cite their versions, report the unavailable Context7 check, and say what remains unknown.
+
+Only use unauthenticated read-only lookup. It requires no account, API key, login or setup. Keep credentials and private project details out of queries.
+
+For both commands, use a trusted shell with disposable HOME, USERPROFILE and XDG paths. Inherit no Context7 auth or endpoint overrides. If the host cannot isolate the lookup, use primary sources and say that Context7 was not verified.
+
+If `ctx7` is not on PATH, use the trusted absolute launcher reported by `holyagent doctor` or the install receipt before switching to the disposable home. Do not search the checkout for a replacement.
 
 ## Writing bar for instruction text
 
@@ -188,8 +204,7 @@ Every other finding is optional, as is anything already on the base.
 
 User and third-party skills remain available.
 Read the relevant guidance when its situation applies.
-- library documentation is needed: `${HOLYAGENT_PI_ROOT}/guidance/kimi-k3.1/documentation-lookup/SKILL.md`
-- the task asks for iterative improvement against a measurable or visual criterion: `${HOLYAGENT_PI_ROOT}/guidance/kimi-k3.1/hillclimb/SKILL.md`
+- the task asks for iterative improvement against a measurable or visual criterion, including performance: `${HOLYAGENT_PI_ROOT}/guidance/kimi-k3.1/hillclimb/SKILL.md`
 - writing or reviewing model-facing instructions: `${HOLYAGENT_PI_ROOT}/guidance/kimi-k3.1/instruction-writing/SKILL.md`
 
 ## Headless screen

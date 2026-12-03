@@ -5,11 +5,6 @@ const Version = Schema.String.check(Schema.isPattern(/^0\.(?:0|[1-9]\d*)\.(?:0|[
 const PrNumber = Schema.Int.check(Schema.isGreaterThanOrEqualTo(1))
 const Timestamp = Schema.String.check(Schema.isPattern(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/))
 const Integrity = Schema.String.check(Schema.isPattern(/^sha512-[A-Za-z0-9+/]{86}==$/))
-const Review = Schema.Struct({
-  reviewer: Schema.String,
-  sha: Sha,
-  state: Schema.Literals(["APPROVED", "CHANGES_REQUESTED", "DISMISSED", "COMMENTED", "PENDING"]),
-})
 const Candidate = Schema.Struct({
   number: PrNumber,
   open: Schema.Boolean,
@@ -17,12 +12,10 @@ const Candidate = Schema.Struct({
   base: Schema.String,
   head: Schema.String,
   sameRepository: Schema.Boolean,
-  author: Schema.String,
   sha: Sha,
   committerUtc: Timestamp,
   baseVersion: Schema.optionalKey(Version),
   controls: Schema.optionalKey(Schema.Struct({ source: Sha, sha: Sha, unchanged: Schema.Boolean })),
-  reviews: Schema.Array(Review),
   validation: Schema.Struct({
     sha: Sha,
     state: Schema.Literals(["success", "pending", "failure"]),
@@ -39,7 +32,6 @@ const Snapshot = Schema.Struct({
   repository: Schema.Literal("davidbasilefilho/holyagent"),
   source: Schema.Struct({ sha: Sha, checkout: Sha, protected: Schema.Boolean }),
   complete: Schema.Boolean,
-  trustedReviewers: Schema.Array(Schema.NonEmptyString),
   candidates: Schema.Array(Candidate),
   tags: Schema.Record(Schema.String, Schema.NonEmptyString),
 })
@@ -81,39 +73,18 @@ export const parsePreviewEvidence = (
   Schema.decodeUnknownEffect(Snapshot, { onExcessProperty: "error" })(input).pipe(
     Effect.mapError(() => refused("Malformed preview evidence")),
   )
-const normalized = (value: string) => value.toLowerCase()
 const ownedTag = /^pr(?:-([1-9]\d*))?$/
 const ownedVersion =
   /^0\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)-pr\.([1-9]\d*)\.\d{4}-\d\d-\d\d\.\d\d-\d\d-\d\d\.g[a-f0-9]{40}$/
 
-const reviewAllows = (pull: Pull, reviewers: ReadonlySet<string>) => {
-  const effective = new Map<string, Pull["reviews"][number]>()
-  for (const review of pull.reviews) {
-    const author = normalized(review.reviewer)
-    if (
-      author !== normalized(pull.author) &&
-      reviewers.has(author) &&
-      review.state !== "COMMENTED" &&
-      review.state !== "PENDING"
-    )
-      effective.set(author, review)
-  }
-  const reviews = [...effective.values()]
-  return (
-    !reviews.some(({ state }) => state === "CHANGES_REQUESTED") &&
-    reviews.some(({ sha, state }) => sha === pull.sha && state === "APPROVED")
-  )
-}
-
-const eligible = (pull: Pull, source: string, reviewers: ReadonlySet<string>) =>
+const eligible = (pull: Pull, source: string) =>
   (pull.base === "main" || pull.base === "dev") &&
   !pull.draft &&
   pull.sameRepository &&
   pull.head !== pull.base &&
   pull.controls?.source === source &&
   pull.controls.sha === pull.sha &&
-  pull.controls.unchanged &&
-  reviewAllows(pull, reviewers)
+  pull.controls.unchanged
 
 /** Version identity is bound to a PR number, canonical committer UTC, and the full HEAD SHA. */
 export const previewVersion = (
@@ -138,9 +109,6 @@ export const planPreview = (input: unknown): Effect.Effect<PreviewPlan, PreviewB
     const s = yield* parsePreviewEvidence(input)
     if (!s.complete || !s.source.protected || s.source.sha !== s.source.checkout)
       return yield* refused("Require a complete snapshot and the current protected dev checkout")
-    const reviewers = new Set(s.trustedReviewers.map(normalized))
-    if (!reviewers.size || s.trustedReviewers.some((login) => !/^[A-Za-z0-9-]+$/.test(login)))
-      return yield* refused("An explicit independent reviewer list is required")
     const ids = new Set<number>()
     for (const pull of s.candidates) {
       if (ids.has(pull.number) || !canonicalDate(pull.committerUtc))
@@ -153,26 +121,34 @@ export const planPreview = (input: unknown): Effect.Effect<PreviewPlan, PreviewB
     const selection = s.candidates.filter(({ open }) => open).toSorted(rank)
     const candidates: PreviewPlan["candidates"][number][] = []
     for (const pull of selection) {
-      if (!eligible(pull, s.source.sha, reviewers)) {
+      if (!eligible(pull, s.source.sha)) {
         candidates.push({ number: pull.number, sha: pull.sha, version: null, status: "ineligible" })
+        continue
+      }
+      if (pull.validation.sha !== pull.sha || pull.validation.state !== "success") {
+        candidates.push({
+          number: pull.number,
+          sha: pull.sha,
+          version: null,
+          status: "waiting-validation",
+        })
         continue
       }
       if (!pull.baseVersion) return yield* refused("Missing base version for an eligible PR")
       const version = previewVersion(pull.baseVersion, pull.number, pull.committerUtc, pull.sha)
       const artifact = pull.artifact
-      const reviewedCI = pull.validation.sha === pull.sha && pull.validation.state === "success"
       if (
         artifact?.sha === pull.sha &&
         artifact.registryIntegrity !== null &&
         artifact.registryIntegrity !== artifact.expectedIntegrity
       )
         return yield* refused(`Immutable npm bytes conflict for ${version}`)
-      const ready = reviewedCI && artifact?.sha === pull.sha && artifact.registryIntegrity !== null
+      const ready = artifact?.sha === pull.sha && artifact.registryIntegrity !== null
       candidates.push({
         number: pull.number,
         sha: pull.sha,
         version,
-        status: ready ? "ready" : reviewedCI ? "waiting-artifact" : "waiting-validation",
+        status: ready ? "ready" : "waiting-artifact",
       })
       if (ready) desired.set(`pr-${pull.number}`, version)
     }
