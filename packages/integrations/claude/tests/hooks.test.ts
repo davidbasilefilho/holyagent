@@ -283,6 +283,7 @@ describe("hook vcs-reminder", () => {
         expect(text).toContain("holyagent-cli vcs commit")
         expect(text).toContain(PLATFORM)
         expect(text).toContain("only on your own conventional branch")
+        expect(text).toContain("named by the repository's convention, never a random slug")
         expect(text.trim().split("\n")).toHaveLength(1)
       }
     })

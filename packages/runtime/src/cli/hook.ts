@@ -174,7 +174,7 @@ const VCS_REMINDER = `Version control is the root's: it commits with \`holyagent
  * choice of such a branch as the work branch is the rule's exception, so the sentence says so.
  */
 export const PLATFORM_BRANCH_REMINDER =
-  "This commit, push or PR concerns a `claude/*` branch, which the platform assigns unless the user named it as the work branch: its name carries no meaning, so commit and push only on your own conventional branch, and push the assigned one only after your own push is refused and the user says so."
+  "This commit, push or PR concerns a `claude/*` branch, which the platform assigns unless the user named it as the work branch: its name carries no meaning, so commit and push only on your own conventional branch, named by the repository's convention, never a random slug, and push the assigned one only after your own push is refused and the user says so."
 
 /** A branch the platform assigns to a cloud session. */
 const isPlatformBranch = (name: string | undefined): boolean => name?.startsWith("claude/") === true
