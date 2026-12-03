@@ -1,0 +1,61 @@
+{
+  "id": "assignment-0mx7mbpyc-hicn",
+  "intentId": "intent-0mx7kgxrr-txx2",
+  "intentRevision": 1,
+  "roleTask": "Worker.implementation",
+  "slug": "in-worktree-c-users-david-basile-dev",
+  "objective": "In worktree C:/Users/david.basile/dev/holyagent-feat-root-direct-assignments, decouple Assignments from delegation so the root can record direct work as an Assignment (create, run, close with evidence) without spawning an agent, and update the root instructions and docs; also remove dispatch friction: 'assignment dispatch' refuses ownership path '.' and refuses an absolute operational path that is a repository worktree, which blocks briefing work in a worktree.",
+  "state": "Running",
+  "scope": [],
+  "constraints": [
+    "Owner's binding words: 'lembre-se: eficiência (custo/cache e latência), precisão/revisão, segurança, performance e adaptação, sem cerimônia ineficiente'. Weigh cost, cache and latency, precision, security, performance and adaptation in every choice, and add no ceremony that buys nothing.",
+    "Work only inside the worktree named in the objective (a fresh branch from dev at faff180b). Run 'bun install --frozen-lockfile' there first and the gates as 'bunx --no-install mise run <task>'. Make no commit, checkout, push or edits under .git/ or .holyagent/: the root owns version control; report changed paths.",
+    "Rebuild generated plugin files with 'bunx --no-install mise run build' after source changes; never hand-edit dist files.",
+    "Follow AGENTS.md (Effect, Effect Schema at boundaries, Bun APIs, JSDoc on exports). Leave unrelated refactors out; name them in the report instead."
+  ],
+  "criteria": [
+    {
+      "text": "'bunx --no-install mise run verify' passes in the worktree",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "Each behavior change has a test that fails without it",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "Changes stay within the Intent's requirements",
+      "blocking": true,
+      "dimension": "scope"
+    },
+    {
+      "text": "The root can create, start and close an Assignment for direct work without an agent id, with evidence and acceptance as for delegated work",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Dispatch accepts a whole-tree ownership and a work tree of the same repository as the work location, without weakening path validation elsewhere",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Root instructions source and generated plugin describe recording direct work as an Assignment",
+      "blocking": true,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "packages",
+    "docs"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "high",
+    "startedAt": "2026-12-03T13:56:28.836Z"
+  },
+  "createdAt": "2026-12-03T13:56:28.836Z"
+}
