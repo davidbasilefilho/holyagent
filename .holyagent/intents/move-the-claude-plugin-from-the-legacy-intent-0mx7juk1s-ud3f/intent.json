@@ -3,9 +3,13 @@
   "slug": "move-the-claude-plugin-from-the-legacy",
   "objective": "Move the Claude plugin from the legacy commands/ format to skills/*/SKILL.md",
   "requirements": [
-    "claude.ai notice when the dev build (0.4.0) was uploaded to the account on 2026-12-03: the plugin uses the legacy commands/ format; both formats work; consider migrating to skills/*/SKILL.md."
+    "Move the Claude plugin from the legacy commands/ format to skills/*/SKILL.md.",
+    "Owner's words, binding (2026-12-03): 'and the skills should all be native claude code skills in the claude integration'.",
+    "Every skill in the current catalog (after #198: babysit, dev-server, hillclimb, instruction-writing, state-mode, user-busy, web-design, mobile-design, desktop-design, tui-design; holyagent-workflow is folded into the root instructions by intent-0mx7n8rs7-arnh) ships as a native skill skills/<name>/SKILL.md in the Claude plugin, loaded through Claude Code's Skill tool; the Claude dist drops guidance/ and the root names skills by name, not by path. setup stays a native skill with model invocation disabled. Pi and Codex keep their own formats from the same source.",
+    "Standalone single-skill plugins (intent-0mx7lys45-1gol) are recomputed from the current catalog: only skills that need no root, CLI or state.",
+    "Done on feat/040-review-fixes when it is updated with dev, since #198 changed the catalog. Part of intent-0mx7kpcry-wq5e; weigh efficiency (cost, cache, latency), precision and review, security, performance and adaptation without inefficient ceremony."
   ],
-  "revision": 1,
+  "revision": 2,
   "state": "Open",
   "createdAt": "2026-12-03T12:47:08.800Z"
 }
