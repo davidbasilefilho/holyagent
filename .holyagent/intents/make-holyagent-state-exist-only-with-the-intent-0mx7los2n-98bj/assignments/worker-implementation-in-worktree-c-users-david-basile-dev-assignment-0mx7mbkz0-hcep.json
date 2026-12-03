@@ -1,0 +1,61 @@
+{
+  "id": "assignment-0mx7mbkz0-hcep",
+  "intentId": "intent-0mx7los2n-98bj",
+  "intentRevision": 1,
+  "roleTask": "Worker.implementation",
+  "slug": "in-worktree-c-users-david-basile-dev",
+  "objective": "In worktree C:/Users/david.basile/dev/holyagent-fix-state-branch-consent, make holyagent/state exist only with the user's permission: when state mode is unset, never create or push holyagent/state silently; use it when it already exists locally or on the remote; otherwise keep state local (or the least invasive mode) until the user opts in, and say how to opt in.",
+  "state": "Running",
+  "scope": [],
+  "constraints": [
+    "Owner's binding words: 'lembre-se: eficiência (custo/cache e latência), precisão/revisão, segurança, performance e adaptação, sem cerimônia ineficiente'. Weigh cost, cache and latency, precision, security, performance and adaptation in every choice, and add no ceremony that buys nothing.",
+    "Work only inside the worktree named in the objective (a fresh branch from dev at faff180b). Run 'bun install --frozen-lockfile' there first and the gates as 'bunx --no-install mise run <task>'. Make no commit, checkout, push or edits under .git/ or .holyagent/: the root owns version control; report changed paths.",
+    "Rebuild generated plugin files with 'bunx --no-install mise run build' after source changes; never hand-edit dist files.",
+    "Follow AGENTS.md (Effect, Effect Schema at boundaries, Bun APIs, JSDoc on exports). Leave unrelated refactors out; name them in the report instead."
+  ],
+  "criteria": [
+    {
+      "text": "'bunx --no-install mise run verify' passes in the worktree",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "Each behavior change has a test that fails without it",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "Changes stay within the Intent's requirements",
+      "blocking": true,
+      "dimension": "scope"
+    },
+    {
+      "text": "With state mode unset and no holyagent/state branch locally or remotely, no command creates or pushes holyagent/state",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "With state mode unset and holyagent/state present locally or on the remote, sessions use it",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "An explicit opt-in still creates and uses holyagent/state, and docs state how to opt in",
+      "blocking": true,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "packages",
+    "docs"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "high",
+    "startedAt": "2026-12-03T13:56:22.381Z"
+  },
+  "createdAt": "2026-12-03T13:56:22.381Z"
+}
