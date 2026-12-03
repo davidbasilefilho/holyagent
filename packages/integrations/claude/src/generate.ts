@@ -6,7 +6,10 @@ import { bundleModule } from "../../../runtime/src/bundle.ts"
 import { ROUTES } from "../../../runtime/src/domain/route.ts"
 import {
   DESIGN_CORE_PATH,
+  type SkillFile,
   skillFiles,
+  STANDALONE_SKILLS,
+  standaloneSkillFiles,
   validateOwnedGuidance,
 } from "../../../runtime/src/instructions/skills.ts"
 import { bundleSetupTui } from "../../../runtime/src/setup/tui/build.ts"
@@ -74,7 +77,21 @@ export const DESCRIPTION = `A root agent that plans work as Intents and Assignme
 
 const inPlugin = (path: string) => `${DIST_DIRECTORY}/${path}`
 
-const manifests = (): ReadonlyArray<GeneratedFile> => [
+/**
+ * The folder, relative to the repository root, below which each standalone skill is a plugin of its
+ * own (`<name>/.claude-plugin/plugin.json` and `<name>/skills/<name>/SKILL.md`). It sits inside the
+ * built plugin so the one generated path covers it, and outside the plugin's `skills/` folder so
+ * the root plugin never loads these copies.
+ */
+export const STANDALONE_DIRECTORY = inPlugin("standalone")
+
+/** A standalone skill's plugin: its name, which is the skill's, and its description. */
+interface StandalonePlugin {
+  readonly name: string
+  readonly description: string
+}
+
+const manifests = (standalone: ReadonlyArray<StandalonePlugin>): ReadonlyArray<GeneratedFile> => [
   {
     path: inPlugin(".claude-plugin/plugin.json"),
     content: jsonText({
@@ -99,6 +116,12 @@ const manifests = (): ReadonlyArray<GeneratedFile> => [
           description: DESCRIPTION,
           version: packageJson.version,
         },
+        ...standalone.map(({ name, description }) => ({
+          name,
+          source: `./${STANDALONE_DIRECTORY}/${name}`,
+          description,
+          version: packageJson.version,
+        })),
       ],
     }),
   },
@@ -187,16 +210,18 @@ const hooks = (): GeneratedFile => ({
 })
 
 /**
- * The `/holyagent:setup` command, a prompt that runs `holyagent setup` and shows its report.
- * `${CLAUDE_PLUGIN_ROOT}` is substituted in the body
+ * The `/holyagent:setup` skill, a prompt that runs `holyagent setup` and shows its report. It is a
+ * skill, not a legacy `commands/` entry, and only the user invokes it (`disable-model-invocation`):
+ * it writes settings, and a skill the model cannot invoke adds no description to every session's
+ * context. `${CLAUDE_PLUGIN_ROOT}` is substituted in the body
  * (https://code.claude.com/docs/en/plugins-reference, "Environment variables"); the docs do not say
  * it is in `allowed-tools`, so that rule matches the bun call by its script names instead.
  */
-const commands = async (): Promise<ReadonlyArray<GeneratedFile>> => {
-  const source = `${SOURCES}/setup-command.md`
+const setupSkill = async (): Promise<ReadonlyArray<GeneratedFile>> => {
+  const source = `${SOURCES}/setup-skill.md`
   return [
     {
-      path: inPlugin("commands/setup.md"),
+      path: inPlugin("skills/setup/SKILL.md"),
       content: noteInFrontmatter(await readSource(source), source),
     },
   ]
@@ -209,14 +234,65 @@ const commands = async (): Promise<ReadonlyArray<GeneratedFile>> => {
 export const DESIGN_CORE_FILE = `${INSTRUCTIONS_DIRECTORY}/${DESIGN_CORE_PATH}`
 
 /** The skills of the Claude family, from the runtime's shared skill generator. */
-const skills = async (): Promise<ReadonlyArray<GeneratedFile>> =>
+const ownedSkills = (): Promise<ReadonlyArray<SkillFile>> =>
   Effect.runPromise(skillFiles("claude-5.5", generatedNote)).then((files) => {
     validateOwnedGuidance(files)
-    return files.map(({ path, content }) => ({
-      path: inPlugin(`guidance/claude-5.5/${path}`),
-      content,
-    }))
+    return files
   })
+
+/** Every owned skill as private guidance, which the roles read by path and the host never lists. */
+const guidance = (files: ReadonlyArray<SkillFile>): ReadonlyArray<GeneratedFile> =>
+  files.map(({ path, content }) => ({
+    path: inPlugin(`guidance/claude-5.5/${path}`),
+    content,
+  }))
+
+/** The `description` of a generated skill, which the catalog writes as a JSON string. */
+const descriptionOf = (name: string, content: string): string => {
+  const quoted = /^description: (".*")$/m.exec(content)?.[1]
+  if (quoted === undefined) throw new Error(`skill ${name} has no description line`)
+  return String(JSON.parse(quoted))
+}
+
+/**
+ * Each standalone skill as a plugin of its own, with a manifest and nothing else: no agents, hooks,
+ * settings or scripts, so installing one never brings the root or its state along. The marketplace
+ * lists these plugins next to the root plugin.
+ */
+const standalone = async (
+  files: ReadonlyArray<SkillFile>,
+): Promise<{
+  readonly plugins: ReadonlyArray<StandalonePlugin>
+  readonly files: ReadonlyArray<GeneratedFile>
+}> => {
+  const own = await Effect.runPromise(standaloneSkillFiles(files))
+  const plugins = STANDALONE_SKILLS.map((name) => ({
+    name,
+    description: descriptionOf(
+      name,
+      own.find(({ path }) => path === `${name}/SKILL.md`)?.content ?? "",
+    ),
+  }))
+  return {
+    plugins,
+    files: [
+      ...plugins.map(({ name, description }) => ({
+        path: `${STANDALONE_DIRECTORY}/${name}/.claude-plugin/plugin.json`,
+        content: jsonText({
+          name,
+          version: packageJson.version,
+          description,
+          author: { name: "davidbasilefilho" },
+          license: "Apache-2.0",
+        }),
+      })),
+      ...own.map(({ path, content }) => ({
+        path: `${STANDALONE_DIRECTORY}/${path.split("/")[0]}/skills/${path}`,
+        content,
+      })),
+    ],
+  }
+}
 
 /** The CLI as one file for Bun, bundled the way every generated runtime is. */
 const bundle = (source: string): Promise<string> =>
@@ -250,12 +326,16 @@ const scripts = async (): Promise<ReadonlyArray<GeneratedFile>> => {
 }
 
 /** Every generated file, in path order. The same sources always give the same files. */
-export const generate = async (): Promise<ReadonlyArray<GeneratedFile>> =>
-  [
-    ...manifests(),
+export const generate = async (): Promise<ReadonlyArray<GeneratedFile>> => {
+  const skills = await ownedSkills()
+  const alone = await standalone(skills)
+  return [
+    ...manifests(alone.plugins),
     hooks(),
     ...(await agentFiles()),
-    ...(await commands()),
-    ...(await skills()),
+    ...(await setupSkill()),
+    ...guidance(skills),
+    ...alone.files,
     ...(await scripts()),
   ].toSorted((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
+}

@@ -28952,6 +28952,7 @@ var OWNED_GUIDANCE = [
   },
   {
     name: "documentation-lookup",
+    standalone: true,
     when: "library documentation is needed",
     roles: [
       "Librarian.lookup",
@@ -28968,6 +28969,7 @@ var OWNED_GUIDANCE = [
   },
   {
     name: "hillclimb",
+    standalone: true,
     when: "the task asks for iterative improvement against a measurable or visual criterion",
     roles: [
       "root",
@@ -28996,25 +28998,30 @@ var OWNED_GUIDANCE = [
   },
   {
     name: "web-design",
+    standalone: true,
     when: "the selected platform is web",
     roles: ["root", "Worker.visual", "Reviewer.visual"]
   },
   {
     name: "mobile-design",
+    standalone: true,
     when: "the selected platform is mobile",
     roles: ["root", "Worker.visual", "Reviewer.visual"]
   },
   {
     name: "desktop-design",
+    standalone: true,
     when: "the selected platform is desktop",
     roles: ["root", "Worker.visual", "Reviewer.visual"]
   },
   {
     name: "tui-design",
+    standalone: true,
     when: "the selected platform is terminal UI",
     roles: ["root", "Worker.visual", "Reviewer.visual"]
   }
 ];
+var STANDALONE_SKILLS = OWNED_GUIDANCE.filter((entry) => entry.standalone).map((entry) => entry.name);
 var GUIDANCE_FOLDER = "guidance";
 var guidanceRouter = (role, family, root) => {
   const entries = OWNED_GUIDANCE.filter((entry) => entry.roles.includes(role));

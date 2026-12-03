@@ -32,6 +32,17 @@ Anthropic documents account-level plugin access for its hosted sessions. If the 
 
 Use the existing cloud environment's Bun to run the plugin's hooks. Where the session reads the intended settings scope, review `/holyagent:setup --dry-run` from the loaded plugin before applying it. The bundled cloud route does not provision ctx7. Verify documentation-tool readiness separately and report it as unverified if unavailable. A setup script or a project settings file does not by itself enable an account plugin or verify native discovery. Follow the same account marketplace for updates and verify the selected version in a new session.
 
+## Standalone skills
+
+A skill that needs no root agent, CLI or HolyAgent state installs on its own, without the root, its hooks, its settings or the rest of HolyAgent: `hillclimb`, `documentation-lookup`, `web-design`, `mobile-design`, `desktop-design` and `tui-design`. Each is a plugin of the same marketplace with the skill's name:
+
+```sh
+claude plugin marketplace add davidbasilefilho/holyagent
+claude plugin install hillclimb@holyagent --scope user
+```
+
+Claude loads the skill by its description, and `/hillclimb:hillclimb` invokes it by hand. Install only the ones you want: each installed skill adds its description to every session. The `holyagent` plugin does not need to be installed, and installing it does not install these plugins; the root keeps its own private copies of the same guidance. The other skills (`babysit`, `dev-server`, `evidence-judging`, `instruction-writing`, `performance-iteration`, `state-mode`, `user-busy`, `visual-judging`) depend on the root and are not published on their own. [Which skill is which](../owned-guidance.md#standalone-skills)
+
 ## Verify the integration
 
 Check the enabled plugin and its version in the host first. Verify that the new session has the HolyAgent root and a named specialist, that a session hook supplies HolyAgent context, and that the root can load an applicable guide such as `babysit` from the installed plugin. Exercise the applicable feature rather than counting files. HolyAgent ships family-specific Claude guidance and restricts its routing by role. That guidance is not a list of globally exposed native slash skills. Pi routes the shared guides through its own package, and Codex exposes its supported subset through the selected integration. Packaging checks verify shipped instructions, agents and hooks, not native startup or execution in the hosted service.

@@ -16,6 +16,7 @@ import { basename, dirname, join } from "node:path"
 import { $ } from "bun"
 import { Effect } from "effect"
 
+import { STANDALONE_SKILLS } from "../packages/runtime/src/instructions/skills.ts"
 import {
   type BumpKind,
   bumpVersion,
@@ -32,6 +33,10 @@ import {
 } from "./bump-version.ts"
 
 const repository = join(import.meta.dir, "..")
+/** The standalone skills' plugin manifests, which the build writes below the plugin's `dist`. */
+const STANDALONE_MANIFESTS = STANDALONE_SKILLS.map(
+  (name) => `packages/integrations/claude/dist/standalone/${name}/.claude-plugin/plugin.json`,
+)
 const readJson = async <T>(file: string): Promise<T> =>
   (await Bun.file(join(repository, file)).json()) as T
 interface Versioned {
@@ -418,14 +423,18 @@ describe("a bump followed by one build", () => {
             VERSION_SOURCE,
             ...VERSION_COPIES,
             "packages/integrations/claude/dist/.claude-plugin/plugin.json",
+            ...STANDALONE_MANIFESTS,
             "packages/integrations/pi/dist/package.json",
           ].map(versionOf),
         ),
         marketplace: marketplace.plugins.map(({ version }) => version),
         lockfile: Object.values(lock.workspaces).flatMap(({ version }) => version ?? []),
       }).toEqual({
-        files: Array.from({ length: VERSION_COPIES.length + 3 }, () => to),
-        marketplace: [to],
+        files: Array.from(
+          { length: VERSION_COPIES.length + 3 + STANDALONE_MANIFESTS.length },
+          () => to,
+        ),
+        marketplace: Array.from({ length: 1 + STANDALONE_MANIFESTS.length }, () => to),
         lockfile: Array.from({ length: VERSION_COPIES.length }, () => to),
       })
     } finally {
@@ -494,13 +503,17 @@ describe("the repository's versions", () => {
         ),
       ],
       "plugin.json": plugin.version,
+      "standalone plugin.json": await Promise.all(
+        STANDALONE_MANIFESTS.map(async (file) => (await readJson<Versioned>(file)).version),
+      ),
       "marketplace.json": marketplace.plugins.map(({ version }) => version),
     }
     const expected: typeof copies = {
       ...Object.fromEntries(VERSION_COPIES.map((file) => [file, source])),
       "bun.lock workspaces": [source],
       "plugin.json": source,
-      "marketplace.json": [source],
+      "standalone plugin.json": STANDALONE_MANIFESTS.map(() => source),
+      "marketplace.json": [source, ...STANDALONE_MANIFESTS.map(() => source)],
     }
     expect(copies).toEqual(expected)
   })

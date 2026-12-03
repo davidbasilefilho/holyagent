@@ -23,7 +23,7 @@ packages/
   integrations/claude/          turns the runtime into the Claude Code plugin
     build.ts, src/              the generator and the wrapper source
     tests/
-    dist/                       generated: the built plugin (.claude-plugin/, settings.json, agents/, commands/, skills/, hooks/, scripts/)
+    dist/                       generated: the built plugin (.claude-plugin/, settings.json, agents/, skills/setup/, guidance/, hooks/, scripts/, and standalone/<skill>/, one plugin per standalone skill)
   integrations/pi/              turns the runtime into the Pi package
     build.ts, src/              the generator (generate.ts, agents.ts, files.ts, specialists.ts) and the extension source (extension.ts)
     tests/
@@ -143,6 +143,7 @@ The exact `hk` version in `mise.toml` comes from mise's registry. Run `mise inst
 
 - `packages/runtime/src/instructions/claude-5.5/`: the root agent (the body of `agents/holyagent.md` is the files of `root/` joined in the order of `ROOT_SECTIONS`), the eighteen specialist agents (the files of `roles/<agent>/` in the order of `ROLE_SECTIONS`, then the files of `specialist/` in the order of `SPECIALIST_SECTIONS` and, for the roles that need them, `CONDITIONAL_SECTIONS`: `specialist/writing-bar.md`, `merge-ready.md` and `interface-inspection.md`), and the skills of its own (one folder each under `skills/`, listed in [usage.md](usage.md#how-a-session-works); the four platform design skills carry the shared `design-core/core.md`, and `shared/materiality.md` replaces its marker line in the design core, `visual-judging` and `specialist/interface-inspection.md`); what an agent kind always needs is fixed text, not a skill. `shared/precedence.md` (the order of precedence) is in the root core and every specialist, and `shared/history-rules.md` is in the root prompt and the version-control reminder hook;
 - the route table in `packages/runtime/src/domain/route.ts` (model, effort and tools of each agent) and `packages/integrations/claude/src/agents.ts` (how each agent is assembled);
+- `packages/integrations/claude/src/setup-skill.md`, the `/holyagent:setup` skill (the plugin ships no legacy `commands/` entry), and, for each skill marked `standalone` in `OWNED_GUIDANCE`, a plugin of its own under `dist/standalone/<skill>/` with a marketplace entry (see [owned-guidance.md](owned-guidance.md#standalone-skills));
 - `packages/integrations/claude/src/wrapper.sh` and `empty-bunfig.toml`;
 - `packages/runtime/src/cli/main.ts`, bundled for Bun into `scripts/holyagent.js`;
 - the hook table in `generate.ts`, and the version from `packages/integrations/claude/package.json`, which the build first syncs from the root `package.json` (see Versioning).

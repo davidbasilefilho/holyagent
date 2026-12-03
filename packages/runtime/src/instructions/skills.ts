@@ -259,11 +259,17 @@ export const skillFiles = (
     ].toSorted((a, b) => a.path.localeCompare(b.path))
   })
 
-/** Situations and roles for each owned guidance body. Root is the main thread. */
+/**
+ * Situations and roles for each owned guidance body. Root is the main thread. A skill marked
+ * `standalone` needs no root, CLI or HolyAgent state, so a harness may publish it on its own (see
+ * {@link standaloneSkillFiles}); an unmarked skill is root-internal, which keeps a new skill private
+ * until someone vets it.
+ */
 export const OWNED_GUIDANCE: ReadonlyArray<{
   readonly name: string
   readonly when: string
   readonly roles: ReadonlyArray<string>
+  readonly standalone?: true
 }> = [
   {
     name: "babysit",
@@ -277,6 +283,7 @@ export const OWNED_GUIDANCE: ReadonlyArray<{
   },
   {
     name: "documentation-lookup",
+    standalone: true,
     when: "library documentation is needed",
     roles: [
       "Librarian.lookup",
@@ -293,6 +300,7 @@ export const OWNED_GUIDANCE: ReadonlyArray<{
   },
   {
     name: "hillclimb",
+    standalone: true,
     when: "the task asks for iterative improvement against a measurable or visual criterion",
     roles: [
       "root",
@@ -321,25 +329,106 @@ export const OWNED_GUIDANCE: ReadonlyArray<{
   },
   {
     name: "web-design",
+    standalone: true,
     when: "the selected platform is web",
     roles: ["root", "Worker.visual", "Reviewer.visual"],
   },
   {
     name: "mobile-design",
+    standalone: true,
     when: "the selected platform is mobile",
     roles: ["root", "Worker.visual", "Reviewer.visual"],
   },
   {
     name: "desktop-design",
+    standalone: true,
     when: "the selected platform is desktop",
     roles: ["root", "Worker.visual", "Reviewer.visual"],
   },
   {
     name: "tui-design",
+    standalone: true,
     when: "the selected platform is terminal UI",
     roles: ["root", "Worker.visual", "Reviewer.visual"],
   },
 ]
+
+/** The skills that work without the root, in the order of {@link OWNED_GUIDANCE}. */
+export const STANDALONE_SKILLS: ReadonlyArray<string> = OWNED_GUIDANCE.filter(
+  (entry) => entry.standalone,
+).map((entry) => entry.name)
+
+/**
+ * The root wording in the Claude family's generated skills, each with its neutral form. The shared
+ * sources keep the root's words, which its design routing and tests rely on, so a standalone copy
+ * is derived and the source is not forked. A pair whose text no longer occurs fails the build, so a
+ * source edit cannot leave a stale rewrite behind.
+ */
+const STANDALONE_REWRITES: ReadonlyArray<readonly [from: string, to: string]> = [
+  ["checked as a plan in the worker's report or", "checked as a plan in your report or"],
+  [
+    ": Worker.operations runs it and reports it, and nobody infers it from a still.",
+    ": run it and report it, and do not infer it from a still.",
+  ],
+  [
+    "the worker before reporting, the reviewer in its findings and the root in its own final pass",
+    "the author before reporting, any reviewer in its findings and whoever accepts the work in the final pass",
+  ],
+  [
+    "a behavior check that Worker.operations runs in a terminal session",
+    "a behavior check that you run in a terminal session",
+  ],
+  [
+    "`visual-judging` and the relevant platform design skill own visual acceptance and its checklist. Use `dev-server` for the shared render target, `performance-iteration` for controlled measurement and `evidence-judging` for reviewing findings.",
+    "The relevant platform design skill, when installed, owns visual acceptance and its checklist.",
+  ],
+  [
+    "Use visual judging to verify the rendered result.",
+    "Verify the rendered result from captures.",
+  ],
+]
+
+/**
+ * What a standalone skill must not name: a specialist role, the root, an Intent or Assignment, the
+ * CLI, the plugin root or a root-internal skill. It is checked on the text after the rewrites.
+ */
+const ROOT_DEPENDENCY =
+  /(?:Worker|Reviewer|Explorer|Librarian)\.[a-z]|\bthe root\b|\b(?:Assignments?|Intents?)\b|\bholyagent\b|AskUserQuestion|CLAUDE_PLUGIN_ROOT|\b(?:babysit|dev-server|evidence-judging|instruction-writing|performance-iteration|state-mode|user-busy|visual-judging)\b/
+
+/**
+ * The files of {@link STANDALONE_SKILLS} among the Claude family's generated skills, with the
+ * root's wording replaced by its neutral form, ready to ship as plugins of their own. A rewrite
+ * that matches no text, or a skill that still names the root, the CLI or a root-internal skill, is
+ * an `InstructionsError`, so a standalone skill cannot ship with a hidden dependency.
+ */
+export const standaloneSkillFiles = (
+  files: ReadonlyArray<SkillFile>,
+): Effect.Effect<ReadonlyArray<SkillFile>, InstructionsError> =>
+  Effect.gen(function* () {
+    const used = new Set<string>()
+    const neutral = files
+      .filter(({ path }) => STANDALONE_SKILLS.includes(path.split("/")[0] ?? ""))
+      .map(({ path, content }) => ({
+        path,
+        content: STANDALONE_REWRITES.reduce((text, [from, to]) => {
+          if (!text.includes(from)) return text
+          used.add(from)
+          return text.replaceAll(from, to)
+        }, content),
+      }))
+    for (const [from] of STANDALONE_REWRITES)
+      if (!used.has(from))
+        return yield* sourceProblem(
+          INSTRUCTIONS_PATH,
+          `standalone rewrite matches no text: ${from}`,
+        )
+    for (const { path, content } of neutral) {
+      const leak = ROOT_DEPENDENCY.exec(content)?.[0]
+      if (leak !== undefined)
+        return yield* sourceProblem(path, `standalone skill names the root: ${leak}`)
+    }
+    return neutral
+  })
 
 /** The non-discovered package folder carrying generated owned bodies. */
 export const GUIDANCE_FOLDER = "guidance"

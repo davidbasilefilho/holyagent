@@ -140,7 +140,10 @@ describe("the platform design skills", () => {
       })
     }
     const holders = generated
-      .filter((file) => file.content.includes("### Focus expressive detail"))
+      .filter(
+        (file) =>
+          file.path.includes("/guidance/") && file.content.includes("### Focus expressive detail"),
+      )
       .map((file) => file.path.split("/").at(-2) ?? "")
     expect(holders.toSorted()).toEqual([...DESIGN_SKILLS].toSorted())
   })
@@ -195,14 +198,15 @@ const MATERIALITY_SOURCES = [
   "specialist/interface-inspection.md",
 ]
 /**
- * The generated files that carry the definition: both inspecting agents, the skill and the four
- * design skills.
+ * The generated files that carry the definition: both inspecting agents, the skill, the four design
+ * skills and the standalone plugin copy of each design skill.
  */
 const MATERIALITY_OUTPUTS = [
   "agents/reviewer-visual.md",
   "agents/worker-visual.md",
   "guidance/claude-5.5/visual-judging/SKILL.md",
   ...DESIGN_SKILLS.map((name) => `guidance/claude-5.5/${name}/SKILL.md`),
+  ...DESIGN_SKILLS.map((name) => `standalone/${name}/skills/${name}/SKILL.md`),
 ]
 /** Wording that only the definition may hold, so a restatement shows as a second copy. */
 const DEFINITION_MARKERS = [

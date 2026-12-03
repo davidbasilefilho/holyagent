@@ -21404,6 +21404,89 @@ var BABYSIT_SKILL = {
   path: "babysit/SKILL.md",
   content: withCatalogDescription("babysit", babysit_default)
 };
+var OWNED_GUIDANCE = [
+  {
+    name: "babysit",
+    when: "a relevant push, PR or merge needs exact-revision checks, reviews or authorized outputs verified",
+    roles: ["root"]
+  },
+  {
+    name: "dev-server",
+    when: "a web app or served static build, a terminal UI, a desktop or mobile app needs a shared render target",
+    roles: ["root", "Worker.operations"]
+  },
+  {
+    name: "documentation-lookup",
+    standalone: true,
+    when: "library documentation is needed",
+    roles: [
+      "Librarian.lookup",
+      "Librarian.research",
+      "Worker.implementation",
+      "Worker.integration",
+      "Worker.debugging"
+    ]
+  },
+  {
+    name: "evidence-judging",
+    when: "a specialist verdict needs acceptance or rejection",
+    roles: ["root"]
+  },
+  {
+    name: "hillclimb",
+    standalone: true,
+    when: "the task asks for iterative improvement against a measurable or visual criterion",
+    roles: [
+      "root",
+      "Worker.implementation",
+      "Worker.integration",
+      "Worker.debugging",
+      "Worker.visual"
+    ]
+  },
+  {
+    name: "instruction-writing",
+    when: "writing or reviewing model-facing instructions",
+    roles: ["root", "Worker.implementation", "Reviewer.artifact"]
+  },
+  {
+    name: "performance-iteration",
+    when: "a task aims to improve measurable performance",
+    roles: ["root", "Worker.operations", "Worker.validation"]
+  },
+  { name: "state-mode", when: "a clone has no Intent yet", roles: ["root"] },
+  { name: "user-busy", when: "the user is away or says not to ask", roles: ["root"] },
+  {
+    name: "visual-judging",
+    when: "before any visual-task writer, source edit or visual specialist dispatch, and when judging visual work",
+    roles: ["root"]
+  },
+  {
+    name: "web-design",
+    standalone: true,
+    when: "the selected platform is web",
+    roles: ["root", "Worker.visual", "Reviewer.visual"]
+  },
+  {
+    name: "mobile-design",
+    standalone: true,
+    when: "the selected platform is mobile",
+    roles: ["root", "Worker.visual", "Reviewer.visual"]
+  },
+  {
+    name: "desktop-design",
+    standalone: true,
+    when: "the selected platform is desktop",
+    roles: ["root", "Worker.visual", "Reviewer.visual"]
+  },
+  {
+    name: "tui-design",
+    standalone: true,
+    when: "the selected platform is terminal UI",
+    roles: ["root", "Worker.visual", "Reviewer.visual"]
+  }
+];
+var STANDALONE_SKILLS = OWNED_GUIDANCE.filter((entry) => entry.standalone).map((entry) => entry.name);
 
 var SKILL_default3 = `---
 name: holyagent-workflow
