@@ -1,0 +1,38 @@
+{
+  "id": "assignment-0mx80hc2k-eoga",
+  "intentId": "intent-0mx7kpcry-wq5e",
+  "intentRevision": 1,
+  "roleTask": "Reviewer.code",
+  "slug": "review-the-range-for-correctness-and",
+  "objective": "Review the range for correctness and regressions: layered state settings and the settings-change notice, direct-start and git-directory refusals, native per-harness skill distribution with the build check and Pi family selection, roles nesting, holyagent-workflow removal and Codex retirement, ctx7 doctor --fix in cloud.",
+  "state": "Running",
+  "scope": [
+    "Branch feat/040-review-fixes in worktree C:/Users/david.basile/dev/holyagent-040, range 2ec5a46e..HEAD (state settings f5ddccdf, merge of dev 6605a946, native skill distribution e42d1305, instructions restructure 44f242cd). Source diff without generated dist: C:/Users/david.basile/AppData/Local/Temp/claude/s/582250568950/scratchpad/review-040b.diff. Earlier commits were reviewed already."
+  ],
+  "constraints": [
+    "Read-only. Never the full test suite: the machine is a loaded Windows host and CI runs it; a few targeted bun test files are fine (use --timeout 120000).",
+    "Owner's binding words: 'eficiência (custo/cache e latência), precisão/revisão, segurança, performance e adaptação, sem cerimônia ineficiente'. Report only findings that matter for merge; mark each blocking or non-blocking."
+  ],
+  "criteria": [
+    {
+      "text": "No correctness bug or regression in the changed behavior, including error paths",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Each behavior change is covered by a test that would fail without it",
+      "blocking": true,
+      "dimension": "tests"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "high",
+    "startedAt": "2026-12-03T20:32:45.405Z"
+  },
+  "createdAt": "2026-12-03T20:32:45.405Z"
+}
