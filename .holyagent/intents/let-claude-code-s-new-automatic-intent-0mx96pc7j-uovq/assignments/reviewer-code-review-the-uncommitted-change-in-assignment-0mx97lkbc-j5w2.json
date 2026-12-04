@@ -1,0 +1,51 @@
+{
+  "id": "assignment-0mx97lkbc-j5w2",
+  "intentId": "intent-0mx96pc7j-uovq",
+  "intentRevision": 1,
+  "roleTask": "Reviewer.code",
+  "slug": "review-the-uncommitted-change-in",
+  "objective": "Review the uncommitted change in worktree C:/Users/david.basile/dev/holyagent-autocompact (branch fix/setup-claude-auto-compaction, base origin/dev) that stops setup writing modelSettings.claude-opus-5-5.autoCompactWindow 450000 and retires a setup-recorded unchanged 450000 from existing installs.",
+  "state": "Running",
+  "scope": [
+    "git -C C:/Users/david.basile/dev/holyagent-autocompact diff (source in packages/core/src/setup/settings.ts, packages/runtime/src/cli/setup.ts, tests in packages/runtime/tests/setup*.test.ts, docs, .claude/settings.json; dist is generated). Writer notes: an emptied claude-opus-5-5 entry is dropped like --undo drops emptied parents; two scripts/ publication test failures were not baselined (a separate base run is checking them)."
+  ],
+  "constraints": [
+    "Read-only: no edits, no VCS writes. Loaded host: run only targeted tests with --timeout 60000."
+  ],
+  "criteria": [
+    {
+      "text": "Setup never removes or rewrites a value the user set: only a recorded, unchanged 450000 is removed; changed, unrecorded or other values stay; dry run and undecodable records write nothing; the settings file and record stay consistent if a write fails",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Other setup defaults, opt-in choices, --undo, doctor --fix and the project/local scopes behave as before",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "The new tests exercise the retirement paths and fail without the change",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "Code follows AGENTS.md (Effect, Schema at boundaries, JSDoc) and docs carry no stale 450000 recommendation",
+      "blocking": false,
+      "dimension": "style"
+    }
+  ],
+  "evidence": [
+    "findings"
+  ],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [
+    "assignment-0mx96qsz5-guir"
+  ],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "high",
+    "startedAt": "2026-12-04T16:39:46.200Z"
+  },
+  "createdAt": "2026-12-04T16:39:46.200Z"
+}
