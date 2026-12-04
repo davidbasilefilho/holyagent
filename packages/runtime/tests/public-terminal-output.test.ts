@@ -63,7 +63,9 @@ const pty = async (cmd: ReadonlyArray<string>, onOutput?: OnOutput) => {
   })
   const code = await child.exited
   await Bun.sleep(25)
-  return { code, output: (output + decoder.decode()).replaceAll("\r\n", "\n") }
+  // The terminal turns each newline into CRLF, and on macOS a read boundary can leave an extra
+  // carriage return before it, so every run of carriage returns before a newline is one newline.
+  return { code, output: (output + decoder.decode()).replace(/\r+\n/g, "\n") }
 }
 
 const piped = async (cmd: ReadonlyArray<string>) => {
