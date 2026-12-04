@@ -1,6 +1,6 @@
 {
   "name": "tui-design",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Design or review terminal layout, keyboard navigation, accessibility, and piped output when changing a terminal UI or interactive command-line tool.",
   "author": {
     "name": "davidbasilefilho"
