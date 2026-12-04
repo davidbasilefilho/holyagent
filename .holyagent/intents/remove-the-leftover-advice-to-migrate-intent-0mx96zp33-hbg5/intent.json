@@ -7,6 +7,7 @@
     "Weigh efficiency (cost, cache, latency), precision and review, security, performance and adaptation without inefficient ceremony."
   ],
   "revision": 1,
-  "state": "Open",
+  "state": "Closed",
+  "closeReason": "Merged in PR 219 (404d6971 on dev): the Claude Code migration advice is gone; the section keeps only the standalone Pi move so anchors work",
   "createdAt": "2026-12-04T16:22:45.952Z"
 }
