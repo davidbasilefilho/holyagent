@@ -13,15 +13,27 @@ import { fileSystem } from "../ports/filesystem.ts"
 import { describeBrowseState, readBrowseState } from "./browse.ts"
 import { findChromiumWith } from "./chromium.ts"
 import type { Env } from "./environment.ts"
-import { loadPiConfig, unmetNeed } from "./pi-check.ts"
+import { packageRunner } from "./package-runner.ts"
+import {
+  headlessBrowserRoute,
+  loadPiConfig,
+  type PiExecutionSurface,
+  piExecutionSurface,
+  unmetNeed,
+} from "./pi-check.ts"
 import type { PiInstallOptions } from "./pi-install.ts"
 import { hint, present } from "./report.ts"
+
+type BrowserReportOptions = PiInstallOptions & {
+  readonly surface?: PiExecutionSurface | undefined
+  readonly pairingHandledByCaller?: boolean
+}
 
 const reportOne = (
   env: Env,
   capability: CapabilityDefinition,
   features: Readonly<Record<string, unknown>>,
-  options: PiInstallOptions,
+  options: BrowserReportOptions,
   platform: string,
 ) =>
   Effect.gen(function* () {
@@ -56,10 +68,14 @@ const reportOne = (
     // A form with a server that drives a paired browser reports where that stands. A pairing file
     // that cannot be read is a line here, not a failure of the step; doctor fails on it.
     const pairing =
-      content?.pairing === true && withheld === undefined
+      content?.pairing === true && withheld === undefined && !options.pairingHandledByCaller
         ? yield* readBrowseState(env, platform).pipe(
             Effect.map((state) => {
-              const { text, fix } = describeBrowseState(state)
+              const runner =
+                options.installedPackageRoot === undefined
+                  ? "npm"
+                  : packageRunner(options.installedPackageRoot, env)
+              const { text, fix } = describeBrowseState(state, runner)
               return state.state === "paired"
                 ? present(`${label}: ${text}`)
                 : hint(`${label}: ${text}${fix === undefined ? "" : `; ${fix}`}`)
@@ -87,7 +103,8 @@ const reportOne = (
 /**
  * The browser-use step of `holyagent setup`: one report, and no change, for each enabled capability
  * that registers an MCP server for screen specialists (opencode browse in the normal form, the
- * browser-use MCP server in the headless form). It says the form in force, the MCP server the
+ * browser-use MCP server for standalone headless Pi). Headless T3 uses its Preview tools and an
+ * unknown surface gets conditional prerequisites. It says the form in force, the MCP server the
  * extension registers (or that `pi.features.mcp` is off, so none is), each system need that is not
  * met, in the headless form the Chromium the browser runs on, and in the normal form where browse
  * stands: paired with a browser, installed in one but not paired, or not installed
@@ -99,20 +116,33 @@ const reportOne = (
  */
 export const reportBrowserUse = Effect.fn("reportBrowserUse")(function* (
   env: Env,
-  options: PiInstallOptions,
+  options: BrowserReportOptions,
   platform: string = process.platform,
 ) {
-  const config = yield* loadPiConfig(env, options.cwd, options.scope, options.choices)
+  const config = yield* loadPiConfig(
+    env,
+    options.cwd,
+    options.scope,
+    options.choices,
+    options.providers,
+  )
   if (!config.pi.enable) return []
+  const headless =
+    options.form === "headless"
+      ? headlessBrowserRoute(config, piExecutionSurface(env, options.surface))
+      : undefined
   const reporting = enabledCapabilities(config.pi.features, {
     provider: config.pi.provider,
-  }).filter((capability) =>
-    Object.values(capability.forms).some(
-      (form) => "mcpServers" in form && form.mcpServers.length > 0,
-    ),
+  }).filter(
+    (capability) =>
+      capability.feature === "browserUse" &&
+      headless?.probe !== false &&
+      Object.values(capability.forms).some(
+        (form) => "mcpServers" in form && form.mcpServers.length > 0,
+      ),
   )
   const lines = yield* Effect.forEach(reporting, (capability) =>
     reportOne(env, capability, config.pi.features, options, platform),
   )
-  return lines.flat()
+  return [...(headless?.lines ?? []), ...lines.flat()]
 })

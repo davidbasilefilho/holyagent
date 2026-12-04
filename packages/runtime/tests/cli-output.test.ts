@@ -48,7 +48,7 @@ test("the public entry keeps the private Pi config protocol and agent commands o
 
   const help = launch("pi-public-entry.ts", "--help")
   expect(help.exitCode).toBe(0)
-  expect(help.stdout.toString()).toContain("Manage your HolyAgent installation for T3 Code")
+  expect(help.stdout.toString()).toContain("Manage your HolyAgent installation.")
   expect(help.stdout.toString()).toContain("update")
   expect(help.stdout.toString()).not.toContain("assignment dispatch")
   const setupHelp = launch("pi-public-entry.ts", "setup", "-h")
@@ -83,7 +83,7 @@ test("the agent program emits one TOON document for help, version, errors and a 
   const help = await cli("-h")
   expect(help).toEqual(await cli("--help"))
   expect(decode(help.stdout)).toMatchObject({ usage: "holyagent-cli <command> [flags]" })
-  for (const group of [["intent"], ["assignment", "dispatch"], ["rg"], ["fd"]]) {
+  for (const group of [["intent"], ["assignment", "dispatch"], ["rg"], ["fd"], ["setup"]]) {
     const short = await cli(...group, "-h")
     expect(short).toEqual(await cli(...group, "--help"))
     expect(decode(short.stdout)).toMatchObject({ usage: `holyagent-cli ${group.join(" ")} --help` })
@@ -96,7 +96,8 @@ test("the agent program emits one TOON document for help, version, errors and a 
     version: expect.stringMatching(/^\d+\.\d+\.\d+$/),
   })
   for (const argv of [
-    ["setup", "-h"],
+    ["setup", "pi", "-h"],
+    ["setup", "claude", "-h"],
     ["update", "-h"],
     ["hook", "session-start"],
     ["intent", "create"],
@@ -200,8 +201,11 @@ test.skipIf(process.platform === "win32" || Bun.which("script") === null)(
       },
     })
     expect(publicChild.exitCode).not.toBeNull()
-    // An unbuilt source tree has no setup bundle; reaching its loader proves this entry opted in.
-    expect(publicChild.stdout.toString()).toContain("the interface bundle")
+    // The source entry has no adjacent setup bundle; it must stop before any line-based changes.
+    const publicOutput = publicChild.stdout.toString()
+    expect(publicOutput).toContain("! t3 tui: unavailable")
+    expect(publicOutput).toContain("setup-tui.js")
+    expect(publicOutput).toContain("setup changed no settings")
   },
   60_000,
 )

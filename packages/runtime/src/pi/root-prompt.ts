@@ -4,9 +4,12 @@ import gpt62Assignments from "../instructions/gpt-6.2/root/assignments.md" with 
 import gpt62Context from "../instructions/gpt-6.2/root/context.md" with { type: "text" }
 import gpt62Delegating from "../instructions/gpt-6.2/root/delegating.md" with { type: "text" }
 import gpt62Dispatch from "../instructions/gpt-6.2/root/dispatch.md" with { type: "text" }
+import gpt62EvidenceAndSteering from "../instructions/gpt-6.2/root/evidence-and-steering.md" with { type: "text" }
+import gpt62EvidenceArbitration from "../instructions/gpt-6.2/root/evidence-arbitration.md" with { type: "text" }
 import gpt62Identity from "../instructions/gpt-6.2/root/identity.md" with { type: "text" }
 import gpt62InstructionGuidelines from "../instructions/gpt-6.2/root/instruction-guidelines.md" with { type: "text" }
 import gpt62PrText from "../instructions/gpt-6.2/root/pr-text.md" with { type: "text" }
+import gpt62RecoverWork from "../instructions/gpt-6.2/root/recover-work.md" with { type: "text" }
 import gpt62Routing from "../instructions/gpt-6.2/root/routing.md" with { type: "text" }
 import gpt62Search from "../instructions/gpt-6.2/root/search.md" with { type: "text" }
 import gpt62Skills from "../instructions/gpt-6.2/root/skills.md" with { type: "text" }
@@ -22,9 +25,12 @@ import gptAssignments from "../instructions/gpt-6/root/assignments.md" with { ty
 import gptContext from "../instructions/gpt-6/root/context.md" with { type: "text" }
 import gptDelegating from "../instructions/gpt-6/root/delegating.md" with { type: "text" }
 import gptDispatch from "../instructions/gpt-6/root/dispatch.md" with { type: "text" }
+import gptEvidenceAndSteering from "../instructions/gpt-6/root/evidence-and-steering.md" with { type: "text" }
+import gptEvidenceArbitration from "../instructions/gpt-6/root/evidence-arbitration.md" with { type: "text" }
 import gptIdentity from "../instructions/gpt-6/root/identity.md" with { type: "text" }
 import gptInstructionGuidelines from "../instructions/gpt-6/root/instruction-guidelines.md" with { type: "text" }
 import gptPrText from "../instructions/gpt-6/root/pr-text.md" with { type: "text" }
+import gptRecoverWork from "../instructions/gpt-6/root/recover-work.md" with { type: "text" }
 import gptRouting from "../instructions/gpt-6/root/routing.md" with { type: "text" }
 import gptSearch from "../instructions/gpt-6/root/search.md" with { type: "text" }
 import gptSkills from "../instructions/gpt-6/root/skills.md" with { type: "text" }
@@ -40,9 +46,12 @@ import kimiAssignments from "../instructions/kimi-k3.1/root/assignments.md" with
 import kimiContext from "../instructions/kimi-k3.1/root/context.md" with { type: "text" }
 import kimiDelegating from "../instructions/kimi-k3.1/root/delegating.md" with { type: "text" }
 import kimiDispatch from "../instructions/kimi-k3.1/root/dispatch.md" with { type: "text" }
+import kimiEvidenceAndSteering from "../instructions/kimi-k3.1/root/evidence-and-steering.md" with { type: "text" }
+import kimiEvidenceArbitration from "../instructions/kimi-k3.1/root/evidence-arbitration.md" with { type: "text" }
 import kimiIdentity from "../instructions/kimi-k3.1/root/identity.md" with { type: "text" }
 import kimiInstructionGuidelines from "../instructions/kimi-k3.1/root/instruction-guidelines.md" with { type: "text" }
 import kimiPrText from "../instructions/kimi-k3.1/root/pr-text.md" with { type: "text" }
+import kimiRecoverWork from "../instructions/kimi-k3.1/root/recover-work.md" with { type: "text" }
 import kimiRouting from "../instructions/kimi-k3.1/root/routing.md" with { type: "text" }
 import kimiSearch from "../instructions/kimi-k3.1/root/search.md" with { type: "text" }
 import kimiSkills from "../instructions/kimi-k3.1/root/skills.md" with { type: "text" }
@@ -53,7 +62,8 @@ import kimiVersionControl from "../instructions/kimi-k3.1/root/version-control.m
 import kimiWorkflows from "../instructions/kimi-k3.1/root/workflows.md" with { type: "text" }
 import kimiHistoryRules from "../instructions/kimi-k3.1/shared/history-rules.md" with { type: "text" }
 import kimiPrecedence from "../instructions/kimi-k3.1/shared/precedence.md" with { type: "text" }
-import { GUIDANCE_MARKER, guidanceRouter, stripCitations } from "../instructions/skills.ts"
+import { SKILL_ROUTER_MARKER, skillRouter, stripCitations } from "../instructions/skills.ts"
+import { piSkillAccess } from "./skills.ts"
 
 /**
  * The sections of the root prompt as files of a family's `root/` folder, in prompt order: the same
@@ -67,12 +77,15 @@ export const PI_ROOT_SECTIONS: ReadonlyArray<string> = [
   "delegating.md",
   "dispatch.md",
   "task-list.md",
+  "recover-work.md",
   "user-messages.md",
+  "evidence-and-steering.md",
   "routing.md",
   "context.md",
   "workflows.md",
   "search.md",
   "assignments.md",
+  "evidence-arbitration.md",
   "instruction-guidelines.md",
   "version-control.md",
   "../shared/history-rules.md",
@@ -89,9 +102,12 @@ const TEXTS: Readonly<Record<PiFamily, Readonly<Record<string, string>>>> = {
     "context.md": kimiContext,
     "delegating.md": kimiDelegating,
     "dispatch.md": kimiDispatch,
+    "evidence-and-steering.md": kimiEvidenceAndSteering,
+    "evidence-arbitration.md": kimiEvidenceArbitration,
     "identity.md": kimiIdentity,
     "instruction-guidelines.md": kimiInstructionGuidelines,
     "pr-text.md": kimiPrText,
+    "recover-work.md": kimiRecoverWork,
     "routing.md": kimiRouting,
     "search.md": kimiSearch,
     "skills.md": kimiSkills,
@@ -109,9 +125,12 @@ const TEXTS: Readonly<Record<PiFamily, Readonly<Record<string, string>>>> = {
     "context.md": gptContext,
     "delegating.md": gptDelegating,
     "dispatch.md": gptDispatch,
+    "evidence-and-steering.md": gptEvidenceAndSteering,
+    "evidence-arbitration.md": gptEvidenceArbitration,
     "identity.md": gptIdentity,
     "instruction-guidelines.md": gptInstructionGuidelines,
     "pr-text.md": gptPrText,
+    "recover-work.md": gptRecoverWork,
     "routing.md": gptRouting,
     "search.md": gptSearch,
     "skills.md": gptSkills,
@@ -129,9 +148,12 @@ const TEXTS: Readonly<Record<PiFamily, Readonly<Record<string, string>>>> = {
     "context.md": gpt62Context,
     "delegating.md": gpt62Delegating,
     "dispatch.md": gpt62Dispatch,
+    "evidence-and-steering.md": gpt62EvidenceAndSteering,
+    "evidence-arbitration.md": gpt62EvidenceArbitration,
     "identity.md": gpt62Identity,
     "instruction-guidelines.md": gpt62InstructionGuidelines,
     "pr-text.md": gpt62PrText,
+    "recover-work.md": gpt62RecoverWork,
     "routing.md": gpt62Routing,
     "search.md": gpt62Search,
     "skills.md": gpt62Skills,
@@ -145,10 +167,13 @@ const TEXTS: Readonly<Record<PiFamily, Readonly<Record<string, string>>>> = {
   },
 }
 
-/** Renders the selected family’s source section with its final private guidance paths. */
+/** Renders the selected family’s source section with its final skill paths. */
 export const piRootSection = (family: PiFamily, file: string): string =>
   stripCitations(TEXTS[family][file] ?? "")
-    .replace(GUIDANCE_MARKER, guidanceRouter("root", family, "${HOLYAGENT_PI_ROOT}"))
+    .replace(
+      SKILL_ROUTER_MARKER,
+      skillRouter("root", piSkillAccess(family, "${HOLYAGENT_PI_ROOT}")),
+    )
     .trim()
 
 const promptOf = (family: PiFamily): string =>

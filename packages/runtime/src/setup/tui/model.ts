@@ -1,31 +1,67 @@
+import type { PiProvider } from "../../config/schema.ts"
+import { resultHeadline, summarizeResult } from "./result.ts"
 import { cells, clip, pad, wrap, wrapItems } from "./text.ts"
 import { glyphs, type Look, type Tone } from "./theme.ts"
-import type { Applied, Choices, Offer, Review, ReviewLine } from "./types.ts"
+import type {
+  Applied,
+  BrowserOption,
+  Choices,
+  Offer,
+  Review,
+  ReviewLine,
+  SetupDisplayProgress,
+} from "./types.ts"
 
 const CAPABILITY_ROW = "capability:"
+const BROWSER_USE = "capability:browserUse"
+type SettingsPage = "browser-use" | "codex-iab" | "codex-extension"
+type SettingsOption =
+  | "capability"
+  | "extension-skip"
+  | "back"
+  | `browser:${string}`
+  | `extension:${string}`
 
 /** One run of text in one tone; the screen draws it as a span. */
 export interface Segment {
   readonly text: string
   readonly tone?: Tone
+  readonly activeTab?: boolean
+  readonly click?: Control
 }
 
 /** One screen line. */
 export type Line = ReadonlyArray<Segment>
 
 /** A row of the choose screen: a T3 row, or `capability:<pi.features key>`. */
-export type RowId = "pi" | "deviceAccess" | "worktrees" | `capability:${string}`
+export type RowId =
+  | `provider:${PiProvider}`
+  | "deviceAccess"
+  | "worktrees"
+  | "enablePi"
+  | "enableClaude"
+  | "enableCodex"
+  | "codexInAppBrowser"
+  | "codexBrowserExtension"
+  | `capability:${string}`
+
+const tabs = ["pi", "claude", "codex"] as const
+type Tab = (typeof tabs)[number]
+const tabLabels: Record<Tab, string> = { pi: "Pi", claude: "Claude Code", codex: "Codex" }
 
 /** The screens, in the order a run goes through them. */
-export type Screen = "choose" | "review" | "applying" | "done"
+export type Screen = "choose" | "settings" | "review" | "applying" | "done"
 
 /** What the screens show and the keys change; every transition below is a pure function of it. */
 export interface State {
   readonly screen: Screen
+  readonly tab: Tab
   /** The focused row of the choose screen, an index into the rows. */
   readonly focus: number
   /** The focused action of the review screen, an index into {@link reviewActions}. */
   readonly action: number
+  /** The named configuration page, when one is open. The choose page keeps its row focus. */
+  readonly settings?: SettingsPage
   /** The first line shown of a review or result longer than the screen; `view` clamps it. */
   readonly scroll: number
   readonly choices: Choices
@@ -34,6 +70,7 @@ export interface State {
   /** Why the review could not be read. */
   readonly failure: string | undefined
   readonly applied: Applied | undefined
+  readonly details: boolean
 }
 
 /** What a key asks the screen to do beside changing the state. */
@@ -52,12 +89,37 @@ export interface Key {
 }
 
 /** An action of the review screen. */
-export type ReviewAction = "apply" | "back" | "cancel"
+export type ReviewAction =
+  | "apply"
+  | "keep-conflicts"
+  | "replace-conflicts"
+  | "repair-delegation"
+  | "keep-delegation"
+  | "replace-root"
+  | "keep-root"
+  | "back"
+  | "cancel"
+
+/** A visible control on the choose, review or result screen. */
+export type Control =
+  | "close"
+  | "details"
+  | "choose-review"
+  | "choose-cancel"
+  | { readonly row: RowId }
+  | { readonly settingsOption: SettingsOption }
+  | { readonly action: ReviewAction }
+  | { readonly tab: Tab }
+  | { readonly scrollTo: number }
 
 const LABELS = {
-  pi: "Pi provider",
-  deviceAccess: "Agent device access",
+  deviceAccess: "T3 Device Simulator",
   worktrees: "New threads in worktrees",
+  enablePi: "Configure Pi",
+  enableClaude: "Configure Claude Code",
+  enableCodex: "Configure Codex",
+  codexInAppBrowser: "Codex In-App Browser",
+  codexBrowserExtension: "ChatGPT browser extension",
 } as const
 
 /** The capability a row switches, or `undefined` for a T3 row. */
@@ -68,25 +130,63 @@ const capabilityOf = (row: RowId, offer: Offer) =>
       )
     : undefined
 
-const labelOf = (row: RowId, offer: Offer): string =>
-  row === "pi" || row === "deviceAccess" || row === "worktrees"
-    ? LABELS[row]
-    : (capabilityOf(row, offer)?.name ?? row)
+const providerName: Record<PiProvider, string> = {
+  "kimi-coding-global": "Kimi for Coding (global)",
+  "openai-codex": "OpenAI Codex (ChatGPT)",
+}
+
+const providerOf = (row: RowId, offer: Offer) =>
+  offer.providers?.find((provider) => row === `provider:${provider}`)
+
+const labelOf = (row: RowId, offer: Offer): string => {
+  if (row === BROWSER_USE) return "browser-use"
+  const provider = providerOf(row, offer)
+  if (provider !== undefined) return providerName[provider]
+  return row.startsWith(CAPABILITY_ROW)
+    ? (capabilityOf(row, offer)?.name ?? row)
+    : LABELS[row as keyof typeof LABELS]
+}
 
 /**
  * The rows the machine allows: with T3 work, the Pi provider, the device row only with a host and
  * worktrees; then one row for each capability.
  */
-export const rowsOf = (offer: Offer): ReadonlyArray<RowId> => [
-  ...(offer.t3 ? (["pi"] as const) : []),
-  ...(offer.t3 && offer.device !== undefined ? (["deviceAccess"] as const) : []),
-  ...(offer.t3 && offer.worktrees ? (["worktrees"] as const) : []),
-  ...offer.capabilities.map((capability): RowId => `${CAPABILITY_ROW}${capability.feature}`),
-]
+export const rowsOf = (offer: Offer, state?: State): ReadonlyArray<RowId> => {
+  const selected = state?.choices.harnesses
+  if (selected !== undefined && offer.harnesses !== undefined) {
+    if (state?.tab === "codex")
+      return offer.harnesses.codexHome === undefined
+        ? []
+        : [
+            ...(offer.harnesses.onlyCodex === true ? [] : (["enableCodex"] as const)),
+            ...(selected.codex !== true || offer.harnesses.codexDesktop === undefined
+              ? []
+              : ([
+                  "codexInAppBrowser",
+                  ...((offer.harnesses.codexDesktop.extensionBrowsers?.length ?? 0) > 0
+                    ? (["codexBrowserExtension"] as const)
+                    : []),
+                ] as const)),
+          ]
+    if (state?.tab === "claude") return ["enableClaude"]
+    if (!offer.harnesses.piAvailable) return []
+    if (!selected.pi) return ["enablePi"]
+  }
+  return [
+    ...(selected === undefined ? [] : (["enablePi"] as const)),
+    ...(offer.providers ?? []).map((provider): RowId => `provider:${provider}`),
+    ...(offer.t3 && (offer.device !== undefined || offer.deviceSetup === true)
+      ? (["deviceAccess"] as const)
+      : []),
+    ...(offer.t3 && offer.worktrees ? (["worktrees"] as const) : []),
+    ...offer.capabilities.map((capability): RowId => `${CAPABILITY_ROW}${capability.feature}`),
+  ]
+}
 
 /** The state a run starts in. */
-export const initialState = (choices: Choices): State => ({
+export const initialState = (choices: Choices, onlyCodex = false): State => ({
   screen: "choose",
+  tab: onlyCodex ? "codex" : "pi",
   focus: 0,
   action: 0,
   scroll: 0,
@@ -94,11 +194,44 @@ export const initialState = (choices: Choices): State => ({
   review: undefined,
   failure: undefined,
   applied: undefined,
+  details: false,
 })
 
 /** The actions the review screen offers: Apply only once the review was read. */
-export const reviewActions = (state: State): ReadonlyArray<ReviewAction> =>
-  state.review === undefined ? ["back", "cancel"] : ["apply", "back", "cancel"]
+export const reviewActions = (state: State): ReadonlyArray<ReviewAction> => {
+  if (state.review === undefined) return ["back", "cancel"]
+  const conflicts = state.review.conflicts ?? []
+  if (conflicts.some(({ delegation }) => delegation === "preserve-required"))
+    return ["keep-delegation", "back", "cancel"]
+  return [
+    "apply",
+    ...(conflicts.some(({ delegation }) => delegation === "repairable")
+      ? [
+          state.choices.codexDelegation === "repair"
+            ? ("keep-delegation" as const)
+            : ("repair-delegation" as const),
+        ]
+      : []),
+    ...(conflicts.some(({ rootInstructions }) => rootInstructions === true)
+      ? [
+          state.choices.codexRootInstructions === "replace"
+            ? ("keep-root" as const)
+            : ("replace-root" as const),
+        ]
+      : []),
+    ...(conflicts.some(
+      ({ delegation, rootInstructions }) => delegation === undefined && rootInstructions !== true,
+    )
+      ? [
+          state.choices.keepManagedConflicts === true
+            ? ("replace-conflicts" as const)
+            : ("keep-conflicts" as const),
+        ]
+      : []),
+    "back",
+    "cancel",
+  ]
+}
 
 const isCancel = (key: Key) => key.name === "escape" || (key.ctrl && key.name === "c")
 const isQuit = (key: Key) => isCancel(key) || (!key.ctrl && key.name === "q")
@@ -115,14 +248,108 @@ const stepOf = (key: Key): -1 | 1 | 0 =>
 const wrapped = (index: number, step: number, length: number) =>
   (((index + step) % length) + length) % length
 
+const toggleProvider = (choices: Choices, id: PiProvider): Choices => {
+  const selection = choices.piProviders
+  if (selection === undefined) return choices
+  const providers = selection.providers.includes(id)
+    ? selection.providers.filter((p) => p !== id)
+    : [...selection.providers, id]
+  return { ...choices, piProviders: { providers } }
+}
+
 const toggled = (choices: Choices, row: RowId): Choices => {
+  if (row === "provider:kimi-coding-global" || row === "provider:openai-codex")
+    return toggleProvider(
+      choices,
+      row === "provider:openai-codex" ? "openai-codex" : "kimi-coding-global",
+    )
+  if (
+    choices.harnesses !== undefined &&
+    (row === "enablePi" || row === "enableClaude" || row === "enableCodex")
+  ) {
+    const key = row === "enablePi" ? "pi" : row === "enableClaude" ? "claude" : "codex"
+    return { ...choices, harnesses: { ...choices.harnesses, [key]: !choices.harnesses[key] } }
+  }
   if (row === "deviceAccess") return { ...choices, deviceAccess: !choices.deviceAccess }
   if (row === "worktrees") return { ...choices, worktrees: !choices.worktrees }
-  if (!row.startsWith(CAPABILITY_ROW)) return choices
+  if (!row.startsWith(CAPABILITY_ROW) || row === BROWSER_USE) return choices
   const feature = row.slice(CAPABILITY_ROW.length)
   return {
     ...choices,
     capabilities: { ...choices.capabilities, [feature]: choices.capabilities[feature] !== true },
+  }
+}
+
+const settingsFor = (row: RowId): SettingsPage | undefined => {
+  if (row === BROWSER_USE) return "browser-use"
+  if (row === "codexInAppBrowser") return "codex-iab"
+  if (row === "codexBrowserExtension") return "codex-extension"
+  return undefined
+}
+
+const browserOptions = (offer: Offer | undefined): ReadonlyArray<BrowserOption> =>
+  offer?.browse?.browsers ?? []
+const extensionBrowsers = (offer: Offer | undefined) =>
+  offer?.harnesses?.codexDesktop?.extensionBrowsers ?? []
+
+const browserEnabled = (choices: Choices) => choices.capabilities["browserUse"] === true
+
+const settingsOptions = (state: State, offer: Offer | undefined): ReadonlyArray<SettingsOption> =>
+  state.settings === "codex-extension"
+    ? [
+        ...(extensionBrowsers(offer).length === 0 ? [] : (["extension-skip"] as const)),
+        ...extensionBrowsers(offer).map(({ id }): SettingsOption => `extension:${id}`),
+        "back",
+      ]
+    : state.settings === "browser-use"
+      ? [
+          "capability",
+          ...(browserEnabled(state.choices)
+            ? browserOptions(offer).map(({ id }): SettingsOption => `browser:${id}`)
+            : []),
+          "back",
+        ]
+      : ["back"]
+
+const settingsBack = (state: State): State => ({ ...state, screen: "choose", action: 0 })
+
+const selectSetting = (state: State, option: SettingsOption, offer: Offer | undefined): State => {
+  if (option === "back") return settingsBack(state)
+  const choices = state.choices
+  if (option === "extension-skip") {
+    const { codexBrowserHandoff: _previous, ...kept } = choices
+    return { ...state, choices: kept }
+  }
+  if (option.startsWith("extension:")) {
+    const id = option.slice("extension:".length)
+    return extensionBrowsers(offer).some((entry) => entry.id === id)
+      ? { ...state, choices: { ...choices, codexBrowserHandoff: id } }
+      : state
+  }
+  if (option.startsWith("browser:")) {
+    const id = option.slice("browser:".length)
+    if (!browserEnabled(choices) || !browserOptions(offer).some((entry) => entry.id === id))
+      return state
+    const marked = choices.browseBrowserIds ?? []
+    return {
+      ...state,
+      choices: {
+        ...choices,
+        browseBrowserIds: marked.includes(id)
+          ? marked.filter((entry) => entry !== id)
+          : [...marked, id],
+      },
+    }
+  }
+  if (option !== "capability") return state
+  const enabled = !browserEnabled(choices)
+  return {
+    ...state,
+    choices: {
+      ...choices,
+      capabilities: { ...choices.capabilities, browserUse: enabled },
+      browseSetup: enabled,
+    },
   }
 }
 
@@ -143,18 +370,44 @@ export const press = (
   rows: ReadonlyArray<RowId>,
   key: Key,
   scroll: Scroll = { page: 1, max: 0 },
+  offer?: Offer,
 ): { readonly state: State; readonly command?: Command } => {
   if (state.screen === "choose") {
     if (isQuit(key)) return { state, command: "cancel" }
-    const step = stepOf(key)
-    if (step !== 0) return { state: { ...state, focus: wrapped(state.focus, step, rows.length) } }
-    if (!key.ctrl && key.name === "space") {
-      const row = rows[state.focus]
-      return row === undefined
-        ? { state }
-        : { state: { ...state, choices: toggled(state.choices, row) } }
+    if (
+      state.choices.harnesses !== undefined &&
+      offer?.harnesses?.onlyCodex !== true &&
+      !key.ctrl &&
+      (key.name === "left" || key.name === "right")
+    ) {
+      const tab = tabs[wrapped(tabs.indexOf(state.tab), key.name === "left" ? -1 : 1, tabs.length)]
+      return { state: { ...state, tab: tab ?? state.tab, focus: 0 } }
     }
-    if (isEnter(key))
+    if (!key.ctrl && key.name === "end") return { state: { ...state, focus: rows.length } }
+    const step = stepOf(key)
+    if (step !== 0)
+      return { state: { ...state, focus: wrapped(state.focus, step, rows.length + 1) } }
+    if (isEnter(key) && !key.ctrl) {
+      const row = rows[state.focus]
+      if (row !== undefined) {
+        const settings = settingsFor(row)
+        if (settings !== undefined) {
+          const opened: State = { ...state, screen: "settings", settings, action: 0 }
+          const preferred: SettingsOption =
+            state.choices.codexBrowserHandoff === undefined
+              ? "extension-skip"
+              : `extension:${state.choices.codexBrowserHandoff}`
+          const focus = settingsOptions(opened, offer).indexOf(preferred)
+          return { state: { ...opened, action: Math.max(0, focus) } }
+        }
+        return {
+          state: {
+            ...state,
+            focus: row === "enablePi" ? 0 : state.focus,
+            choices: toggled(state.choices, row),
+          },
+        }
+      }
       return {
         state: {
           ...state,
@@ -166,6 +419,25 @@ export const press = (
         },
         command: "review",
       }
+    }
+    return { state }
+  }
+  if (state.screen === "settings") {
+    if (key.ctrl && key.name === "c") return { state, command: "cancel" }
+    if (key.name === "escape" || (!key.ctrl && key.name === "backspace"))
+      return { state: settingsBack(state) }
+    const options = settingsOptions(state, offer)
+    const step = stepOf(key)
+    if (step !== 0)
+      return { state: { ...state, action: wrapped(state.action, step, options.length) } }
+    if (!key.ctrl && key.name === "end")
+      return {
+        state: { ...state, action: options.length - 1 },
+      }
+    if (!key.ctrl && isEnter(key)) {
+      const option = options[state.action]
+      if (option !== undefined) return { state: selectSetting(state, option, offer) }
+    }
     return { state }
   }
   if (state.screen === "review") {
@@ -179,6 +451,48 @@ export const press = (
     if (isEnter(key)) {
       const action = actions[state.action]
       if (action === "apply") return { state: { ...state, screen: "applying" }, command: "apply" }
+      if (action === "replace-root" || action === "keep-root")
+        return {
+          state: {
+            ...state,
+            action: 0,
+            scroll: 0,
+            review: undefined,
+            failure: undefined,
+            choices: {
+              ...state.choices,
+              codexRootInstructions: action === "replace-root" ? "replace" : "preserve",
+            },
+          },
+          command: "review",
+        }
+      if (action === "repair-delegation" || action === "keep-delegation")
+        return {
+          state: {
+            ...state,
+            action: 0,
+            scroll: 0,
+            review: undefined,
+            failure: undefined,
+            choices: {
+              ...state.choices,
+              codexDelegation: action === "repair-delegation" ? "repair" : "preserve",
+            },
+          },
+          command: "review",
+        }
+      if (action === "keep-conflicts" || action === "replace-conflicts")
+        return {
+          state: {
+            ...state,
+            action: 0,
+            scroll: 0,
+            review: undefined,
+            failure: undefined,
+            choices: { ...state.choices, keepManagedConflicts: action === "keep-conflicts" },
+          },
+          command: "review",
+        }
       if (action === "back")
         return {
           state: { ...state, screen: "choose", scroll: 0, review: undefined, failure: undefined },
@@ -191,9 +505,61 @@ export const press = (
     return key.ctrl && key.name === "c" ? { state, command: "interrupt" } : { state }
   const paged = pagedBy(state, key, scroll)
   if (paged !== undefined) return { state: paged }
-  return isQuit(key) || isEnter(key) || key.name === "space"
-    ? { state, command: "close" }
-    : { state }
+  if (!key.ctrl && key.name === "d")
+    return { state: { ...state, details: !state.details, scroll: 0 } }
+  return isQuit(key) || isEnter(key) ? { state, command: "close" } : { state }
+}
+
+/** Pointer controls use the same transitions and preconditions as the keyboard. */
+export const pressControl = (
+  state: State,
+  rows: ReadonlyArray<RowId>,
+  control: Control,
+  scroll: Scroll = FIXED,
+  offer?: Offer,
+) => {
+  const key = (name: string, from = state) => press(from, rows, { name, ctrl: false }, FIXED, offer)
+  if (typeof control === "object") {
+    if ("tab" in control)
+      return state.screen === "choose" &&
+        state.choices.harnesses !== undefined &&
+        offer?.harnesses?.onlyCodex !== true
+        ? { state: { ...state, tab: control.tab, focus: 0 } }
+        : { state }
+    if ("scrollTo" in control)
+      return (state.screen === "review" || state.screen === "done") && scroll.max > 0
+        ? { state: { ...state, scroll: Math.min(scroll.max, Math.max(0, control.scrollTo)) } }
+        : { state }
+    if ("settingsOption" in control) {
+      const action = settingsOptions(state, offer).indexOf(control.settingsOption)
+      return state.screen === "settings" && action >= 0
+        ? key("enter", { ...state, action })
+        : { state }
+    }
+    if ("row" in control) {
+      const focus = rows.indexOf(control.row)
+      return state.screen === "choose" && focus >= 0 ? key("enter", { ...state, focus }) : { state }
+    }
+    const action = reviewActions(state).indexOf(control.action)
+    return state.screen === "review" && action >= 0 ? key("enter", { ...state, action }) : { state }
+  }
+  if (state.screen === "choose" && control === "choose-review")
+    return key("enter", { ...state, focus: rows.length })
+  if (state.screen === "choose" && control === "choose-cancel") return key("escape")
+  if (state.screen === "done" && control === "details") return key("d")
+  if (state.screen === "done" && control === "close") return key("q")
+  return { state }
+}
+
+/** Hit-test only the visible cell range of a control, not the rest of its text line. */
+export const controlAt = (line: Line, column: number): Control | undefined => {
+  let offset = 0
+  for (const part of line) {
+    const end = offset + cells(part.text)
+    if (column >= offset && column < end) return part.click
+    offset = end
+  }
+  return undefined
 }
 
 /** The state once the review of the current choices was read. */
@@ -220,9 +586,12 @@ export interface Context {
   readonly width: number
   readonly height: number
   readonly look: Look
+  readonly progress?: SetupDisplayProgress | undefined
+  readonly elapsedSeconds?: number
 }
 
 const KEY_GAP = "   "
+const BROWSER_USE_ACTION = "Configure >"
 
 const segment = (text: string, tone?: Tone): Segment =>
   tone === undefined ? { text } : { text, tone }
@@ -231,6 +600,18 @@ const title = (look: Look): Line => [segment(`HolyAgent  ${glyphs(look).dot}  se
 
 const keyLines = (items: ReadonlyArray<string>, width: number): ReadonlyArray<Line> =>
   wrapItems(items, width, KEY_GAP).map((text) => [segment(text, "option")])
+
+const chooseKeys = (focus: string, width: number): ReadonlyArray<Line> =>
+  wrapItems([focus, "Enter select", "Esc cancel"], width, KEY_GAP).map((line) =>
+    line.split(KEY_GAP).flatMap((text, index): Line => {
+      const item: Segment = {
+        text,
+        tone: "option",
+        ...(text === "Esc cancel" ? { click: "choose-cancel" } : {}),
+      }
+      return index === 0 ? [item] : [segment(KEY_GAP), item]
+    }),
+  )
 
 const heading = (text: string, width: number): ReadonlyArray<Line> =>
   wrap(text.toUpperCase(), width).map((part) => [segment(part, "heading")])
@@ -241,10 +622,22 @@ const hintLines = (text: string, width: number): ReadonlyArray<Line> =>
   wrap(text, width).map((part) => [segment(part, "hint")])
 
 const hintOf = (row: RowId, offer: Offer): string => {
-  if (row === "pi")
-    return "Pi runs in T3 Code as its own provider; it stays on while pi.enable is true, so there is nothing to choose."
+  if (row === BROWSER_USE) return "Choose browsers and manage browser-use in its own menu."
+  if (row === "enablePi") return "Include Pi and T3 Code in the combined review."
+  if (row === "enableCodex")
+    return "Prepare the native plugin and startup settings in the selected Codex profile."
+  if (row === "codexInAppBrowser")
+    return "See where to use the built-in desktop browser without changing any settings."
+  if (row === "codexBrowserExtension")
+    return "Choose a browser and profile for the official extension store."
+  if (row === "enableClaude")
+    return "Include the existing Claude Code plugin in the combined review."
+  if (providerOf(row, offer) !== undefined)
+    return "Enable each provider you want HolyAgent to use. This does not choose a default model."
   if (row === "deviceAccess")
-    return `Lets agents use the iOS simulator or an Android emulator. Found: ${offer.device ?? "no device host"}.`
+    return offer.deviceSetup === true
+      ? `Prepare the simulator and verify readiness before enabling device access. ${offer.device === undefined ? "No installed SDK or Xcode was found." : `Found ${offer.device}, not yet verified.`} Select to allow permitted Android downloads. A fresh Windows SDK needs the official tools ZIP you download from Google and your own license review; setup shows how to resume. Setup does not accept licenses or change system settings.`
+      : `Lets agents use the iOS simulator or an Android emulator. Found: ${offer.device ?? "no device host"}.`
   if (row === "worktrees")
     return "New T3 Code threads start in their own git worktree instead of the local checkout."
   const capability = capabilityOf(row, offer)
@@ -254,21 +647,34 @@ const hintOf = (row: RowId, offer: Offer): string => {
     : `${capability.description}. Not offered in this form: ${capability.unavailable}; the choice is kept in the config.`
 }
 
-/** Whether a row is switched on in the choices; the Pi provider row is fixed, so it never is. */
+/** Whether a row is enabled in the current choices. */
 const isOn = (row: RowId, choices: Choices): boolean =>
-  row === "deviceAccess"
-    ? choices.deviceAccess
-    : row === "worktrees"
-      ? choices.worktrees
-      : row.startsWith(CAPABILITY_ROW) &&
-        choices.capabilities[row.slice(CAPABILITY_ROW.length)] === true
+  row === "enablePi"
+    ? choices.harnesses?.pi === true
+    : row === "enableCodex"
+      ? choices.harnesses?.codex === true
+      : row === "enableClaude"
+        ? choices.harnesses?.claude === true
+        : row === "deviceAccess"
+          ? choices.deviceAccess
+          : row === "worktrees"
+            ? choices.worktrees
+            : row.startsWith(CAPABILITY_ROW) &&
+              choices.capabilities[row.slice(CAPABILITY_ROW.length)] === true
 
-const checkbox = (row: RowId, choices: Choices): { box: string; word: string } =>
-  row === "pi"
-    ? { box: "[x]", word: "fixed" }
-    : isOn(row, choices)
-      ? { box: "[x]", word: "enabled" }
-      : { box: "[ ]", word: "disabled" }
+const checkbox = (row: RowId, choices: Choices, offer: Offer): { box: string; word: string } => {
+  if (row === "codexInAppBrowser") return { box: "", word: "Built-in" }
+  if (row === "codexBrowserExtension")
+    return choices.codexBrowserHandoff === undefined
+      ? { box: "[ ]", word: "Skip" }
+      : { box: "[x]", word: "Open store" }
+  const provider = providerOf(row, offer)
+  if (provider !== undefined) {
+    if (!choices.piProviders?.providers.includes(provider)) return { box: "[ ]", word: "disabled" }
+    return { box: "[x]", word: "enabled" }
+  }
+  return isOn(row, choices) ? { box: "[x]", word: "enabled" } : { box: "[ ]", word: "disabled" }
+}
 
 /** The lines of a screen, and how far it scrolls. */
 interface Layout {
@@ -282,24 +688,32 @@ const chooseLines = (state: State, context: Context): ReadonlyArray<Line> => {
   const { rows, offer, width, look } = context
   const g = glyphs(look)
   const values = rows.map((row) => {
-    const { box, word } = checkbox(row, state.choices)
+    if (row === BROWSER_USE) return BROWSER_USE_ACTION
+    const { box, word } = checkbox(row, state.choices, offer)
     return `${box} ${word}`
   })
   const labels = rows.map((row) => labelOf(row, offer))
-  const valueWidth = Math.max(...values.map(cells))
+  // Reserve the longest state even when all visible choices are enabled. On narrow terminals
+  // changing one choice must not move every state column.
+  const valueWidth = Math.max(cells("[ ] disabled"), cells(BROWSER_USE_ACTION))
   const labelWidth = Math.min(
-    Math.max(...labels.map(cells)),
+    Math.max(0, ...labels.map(cells)),
     Math.max(4, width - 2 - 2 - valueWidth),
   )
   const rowLine = (row: RowId, index: number): Line => {
     const focused = index === state.focus
     const label = pad(clip(labels[index] ?? "", labelWidth, g.ellipsis), labelWidth)
     const value = values[index] ?? ""
-    if (focused) return [segment(`${g.focus} ${label}  ${value}`, "focus")]
-    return [
-      segment(`  ${label}  `, "argument"),
-      segment(value, row === "pi" || !isOn(row, state.choices) ? "disabled" : "enabled"),
-    ]
+    const line = focused
+      ? [segment(`${g.focus} ${label}  ${value}`, "focus")]
+      : [
+          segment(`  ${label}  `, "argument"),
+          segment(
+            value,
+            row === BROWSER_USE ? "option" : value.startsWith("[ ]") ? "disabled" : "enabled",
+          ),
+        ]
+    return line.map((part) => ({ ...part, click: { row } }))
   }
   const group = (title: string, from: number, to: number): ReadonlyArray<Line> =>
     to <= from
@@ -309,15 +723,163 @@ const chooseLines = (state: State, context: Context): ReadonlyArray<Line> => {
           ...rows.slice(from, to).map((row, index) => rowLine(row, from + index)),
           blank,
         ]
-  const t3Count = rows.filter((row) => !row.startsWith(CAPABILITY_ROW)).length
+  const configCount = rows.filter((row) => !row.startsWith(CAPABILITY_ROW)).length
+  const providerStart = rows[0] === "enablePi" ? 1 : 0
+  const providerEnd =
+    providerStart + rows.filter((row) => providerOf(row, offer) !== undefined).length
+  const button = [
+    {
+      text: `${state.focus === rows.length ? g.focus : " "} [Review choices]`,
+      tone: state.focus === rows.length ? "focus" : "option",
+      click: "choose-review",
+    },
+  ] satisfies Line
   const focused = rows[state.focus]
+  const combined = state.choices.harnesses
+  const tabsLine: ReadonlyArray<Line> =
+    combined === undefined || offer.harnesses?.onlyCodex === true
+      ? []
+      : [
+          tabs.flatMap((tab): Line => [
+            {
+              text: ` ${tabLabels[tab]} `,
+              tone: "option",
+              activeTab: state.tab === tab,
+              click: { tab },
+            },
+            segment(" "),
+          ]),
+          ...hintLines(`${g.horizontalArrows} change harness`, width),
+        ]
+  const choiceHint = (text: string) =>
+    combined === undefined
+      ? hintLines(text, width)
+      : wrap(text, width - 2).map((line): Line => [segment(`  ${line}`, "hint")])
+  const unavailable =
+    combined !== undefined && state.tab === "codex" && offer.harnesses?.codexHome === undefined
+      ? "Codex setup is not available in this environment."
+      : combined !== undefined && state.tab === "pi" && offer.harnesses?.piAvailable === false
+        ? "Pi or T3 Code is unavailable on this host."
+        : undefined
   return [
-    ...keyLines([`${g.arrows} or j/k focus`, "Space toggle", "Enter review", "Esc cancel"], width),
+    ...tabsLine,
+    ...chooseKeys(`${g.arrows} or j/k focus`, width),
     blank,
-    ...group("T3 Code", 0, t3Count),
-    ...group(`Capabilities, ${offer.form} form`, t3Count, rows.length),
-    ...(focused === undefined ? [] : hintLines(hintOf(focused, offer), width)),
+    ...(context.height < 20 ? [button, blank] : []),
+    ...(providerEnd === providerStart
+      ? group(combined === undefined ? "T3 Code" : tabLabels[state.tab], 0, configCount)
+      : [
+          ...group("Pi", 0, providerStart),
+          ...group("Pi model providers", providerStart, providerEnd),
+          ...group("T3 Code", providerEnd, configCount),
+        ]),
+    ...group("Capabilities", configCount, rows.length),
+    ...(context.height >= 20 ? [button] : []),
+    ...(unavailable === undefined ? [] : choiceHint(unavailable)),
+    ...(combined?.claude === true && state.tab === "claude"
+      ? choiceHint(
+          `Existing plugin, ${offer.harnesses?.scope ?? "user"} scope; compatible settings are kept.`,
+        )
+      : []),
+    ...(state.tab === "codex" && offer.harnesses?.codexHome !== undefined
+      ? choiceHint(`Profile: ${offer.harnesses.codexHome}`)
+      : []),
+    ...(focused === undefined ? [] : choiceHint(hintOf(focused, offer))),
+    ...choiceHint(`Environment: ${offer.form}`),
   ]
+}
+
+const settingsLines = (state: State, context: Context): ReadonlyArray<Line> => {
+  const { width, look, offer } = context
+  const g = glyphs(look)
+  const browserPage = state.settings === "browser-use"
+  const nativeBrowser = state.settings === "codex-iab"
+  const browserExtension = state.settings === "codex-extension"
+  const enabled = browserEnabled(state.choices)
+  const box = (checked: boolean) => (checked ? "[x]" : "[ ]")
+  const optionText = (option: SettingsOption): string => {
+    if (option === "extension-skip")
+      return `${box(state.choices.codexBrowserHandoff === undefined)} Skip`
+    if (option.startsWith("extension:")) {
+      const id = option.slice("extension:".length)
+      const candidate = extensionBrowsers(offer).find((entry) => entry.id === id)
+      const name = candidate?.name ?? ""
+      return `Open store in ${name}${state.choices.codexBrowserHandoff === id ? " (selected)" : ""}`
+    }
+    if (option === "capability") return enabled ? "Disable browser-use" : "Enable browser-use"
+    if (option.startsWith("browser:")) {
+      const candidate = browserOptions(offer).find(
+        ({ id }) => id === option.slice("browser:".length),
+      )
+      if (candidate !== undefined)
+        return `${box(state.choices.browseBrowserIds?.includes(candidate.id) === true)} ${candidate.name}`
+    }
+    return "Back"
+  }
+  const options = settingsOptions(state, offer).map((option, index) => ({ option, index }))
+  const shortcuts = keyLines([`${g.arrows} or j/k focus`, "Enter select", "Esc back"], width)
+  const capacity = Math.max(1, context.height - shortcuts.length - 9)
+  const candidates = browserPage || browserExtension ? options.slice(1, -1) : []
+  const start = Math.max(0, Math.min(candidates.length - capacity, state.action - capacity))
+  const optionLines = ({ option, index }: (typeof options)[number]): ReadonlyArray<Line> =>
+    (option.startsWith("browser:") || option.startsWith("extension:")
+      ? [clip(optionText(option), width - 2, g.ellipsis)]
+      : wrap(optionText(option), width - 2)
+    ).map((part, line): Line => [
+      {
+        text: `${line === 0 && index === state.action ? g.focus : " "} ${part}`,
+        tone: index === state.action ? "focus" : "option",
+        click: { settingsOption: option },
+      },
+    ])
+  const controls = [
+    ...shortcuts,
+    blank,
+    ...heading(
+      nativeBrowser
+        ? "Codex In-App Browser"
+        : browserExtension
+          ? "ChatGPT browser extension"
+          : "Browser Use",
+      width,
+    ),
+    ...(browserPage
+      ? [
+          ...options.slice(0, 1).flatMap(optionLines),
+          ...(enabled && offer.browse !== undefined
+            ? [
+                blank,
+                ...heading("Browsers", width),
+                ...candidates.slice(start, start + capacity).flatMap(optionLines),
+                ...(candidates.length === 0
+                  ? hintLines("No Chromium browsers detected.", width)
+                  : []),
+              ]
+            : []),
+          ...options.slice(-1).flatMap(optionLines),
+        ]
+      : browserExtension
+        ? [
+            ...options.slice(0, 1).flatMap(optionLines),
+            ...candidates.slice(start, start + capacity).flatMap(optionLines),
+            ...options.slice(-1).flatMap(optionLines),
+          ]
+        : options.flatMap(optionLines)),
+  ]
+  const hint = nativeBrowser
+    ? hintLines(
+        "Use @Browser in the ChatGPT desktop app. The built-in browser has its own profile, and setup does not change its permissions.",
+        width,
+      )
+    : browserExtension
+      ? hintLines(
+          "After Apply and close, setup checks the selected local profile and opens the official store if needed. Verify the profile before adding. Review permissions there and confirm Manage in ChatGPT desktop.",
+          width,
+        )
+      : []
+  // Keep focusable controls visible before adding explanatory text in short terminals.
+  const room = Math.max(0, context.height - controls.length - 2)
+  return [...controls, ...(room === 0 ? [] : [blank, ...hint.slice(0, room)])]
 }
 
 const MARK_TONES: Readonly<Record<ReviewLine["mark"], Tone>> = {
@@ -363,20 +925,59 @@ interface Page {
  * The part of `body` that fits `room` lines from line `from` on. When it does not all fit, `room`
  * loses one line to an indicator saying which lines are shown and which keys scroll.
  */
-const pageOf = (body: ReadonlyArray<Line>, room: number, from: number): Page => {
-  if (body.length <= room) return { shown: body, indicator: undefined, scroll: FIXED }
+const pageOf = (
+  body: ReadonlyArray<Line>,
+  room: number,
+  from: number,
+  rail?: { readonly width: number; readonly look: Look },
+): Page => {
+  if (body.length <= Math.max(1, room)) return { shown: body, indicator: undefined, scroll: FIXED }
   const size = Math.max(1, room - 1)
   const max = body.length - size
   const start = Math.min(Math.max(0, from), max)
   const end = start + size
   const more =
     start === 0 ? "PgDn for more" : end === body.length ? "PgUp for earlier" : "PgUp/PgDn"
+  const visible = body.slice(start, end)
+  const shown = rail === undefined ? visible : scrollbar(visible, body.length, start, max, rail)
   return {
-    shown: body.slice(start, end),
+    shown,
     indicator: [segment(`Lines ${start + 1}-${end} of ${body.length}, ${more}`, "hint")],
     scroll: { page: Math.max(1, size - 1), max },
   }
 }
+
+/** A scrollable page gets a one-cell thumb and track, at the end of its content rows. */
+const scrollbar = (
+  shown: ReadonlyArray<Line>,
+  total: number,
+  start: number,
+  max: number,
+  { width, look }: { readonly width: number; readonly look: Look },
+): ReadonlyArray<Line> => {
+  const visible = shown.length
+  const thumb = Math.max(1, Math.round((visible * visible) / total))
+  const first = Math.round(((visible - thumb) * start) / max)
+  return shown.map((line, index) => {
+    const within = index >= first && index < first + thumb
+    const target =
+      visible === 1 ? (start === 0 ? max : 0) : Math.round((index * max) / (visible - 1))
+    const body = fitLine(line, width - 2, glyphs(look).ellipsis)
+    const used = body.reduce((sum, part) => sum + cells(part.text), 0)
+    return [
+      ...body,
+      segment(" ".repeat(width - 1 - used)),
+      {
+        text: look.unicode ? (within ? "█" : "│") : within ? "#" : "|",
+        tone: within ? "focus" : "option",
+        click: { scrollTo: target },
+      },
+    ]
+  })
+}
+
+const scrollRail = (scrolling: boolean, width: number, look: Look) =>
+  scrolling && width >= 8 ? { width, look } : undefined
 
 const REVIEW_RECOVERY =
   "Fix the cause, then choose Back and review again, or choose Cancel and run holyagent setup later."
@@ -390,17 +991,43 @@ const reviewLayout = (state: State, context: Context): Layout => {
   )
   const actionLines = (): ReadonlyArray<Line> =>
     reviewActions(state).map((action, index): Line => {
+      const conflicts = state.review?.conflicts ?? []
       const text =
         action === "apply"
           ? context.dryRun
             ? "Apply (dry run)"
-            : "Apply"
-          : action === "back"
-            ? "Back"
-            : "Cancel"
-      if (index === state.action) return [segment(`${g.focus} ${text}`, "focus")]
+            : conflicts.some(
+                  ({ delegation, rootInstructions }) =>
+                    delegation === undefined && rootInstructions !== true,
+                )
+              ? state.choices.keepManagedConflicts === true
+                ? "Apply and keep current files"
+                : "Apply and replace conflicts"
+              : state.review?.replacePiRegistration === true
+                ? "Apply and replace Pi package"
+                : conflicts.some(({ delegation }) => delegation !== undefined)
+                  ? state.choices.codexDelegation === "repair"
+                    ? "Apply managed delegation repair"
+                    : "Apply and keep current delegation"
+                  : conflicts.some(({ rootInstructions }) => rootInstructions === true)
+                    ? state.choices.codexRootInstructions === "replace"
+                      ? "Apply and back up AGENTS.md"
+                      : "Apply and keep AGENTS.md text"
+                    : "Apply"
+          : {
+              "keep-delegation": "Keep current delegation",
+              "keep-root": "Keep existing AGENTS.md text",
+              "replace-root": "Review replacing AGENTS.md with backup",
+              "repair-delegation": "Review managed delegation repair",
+              "keep-conflicts": "Keep current files",
+              "replace-conflicts": "Replace conflicts",
+              back: "Back",
+              cancel: "Cancel",
+            }[action]
+      if (index === state.action)
+        return [{ text: `${g.focus} ${text}`, tone: "focus", click: { action } }]
       const tone: Tone = action === "apply" ? "enabled" : action === "cancel" ? "error" : "argument"
-      return [segment(`  ${text}`, tone)]
+      return [{ text: `  ${text}`, tone, click: { action } }]
     })
   const keys = (scrolling: boolean) =>
     keyLines(
@@ -413,9 +1040,9 @@ const reviewLayout = (state: State, context: Context): Layout => {
       width,
     )
   if (state.failure !== undefined) {
-    const cause = wrap(state.failure, width - 2).map((part): Line => [
-      segment(`  ${part}`, "error"),
-    ])
+    const failure = state.failure
+    const causeOf = (limit: number) =>
+      wrap(failure, limit - 2).map((part): Line => [segment(`  ${part}`, "error")])
     const recovery = hintLines(REVIEW_RECOVERY, width)
     const actions = actionLines()
     // The recovery hint and the actions are what the person needs, so they always show; the cause
@@ -425,7 +1052,14 @@ const reviewLayout = (state: State, context: Context): Layout => {
       const layout = (scrolling: boolean) => {
         const top = [...keys(scrolling), ...gap, ...heading_]
         const bottom = [...gap, ...recovery, ...gap, ...actions]
-        const page = pageOf(cause, context.height - 1 - top.length - bottom.length, state.scroll)
+        const rail = scrollRail(scrolling, width, look)
+        const cause = causeOf(rail === undefined ? width : width - 2)
+        const page = pageOf(
+          cause,
+          context.height - 1 - top.length - bottom.length,
+          state.scroll,
+          rail,
+        )
         return {
           lines: [
             ...top,
@@ -443,7 +1077,7 @@ const reviewLayout = (state: State, context: Context): Layout => {
     }
     // The blank separators go first when the screen is too short to leave the cause three lines.
     const spaced = build(true)
-    const chosen = spaced.shown >= Math.min(3, cause.length) ? spaced : build(false)
+    const chosen = spaced.shown >= Math.min(3, causeOf(width).length) ? spaced : build(false)
     return { lines: chosen.lines, scroll: chosen.scroll }
   }
   if (state.review === undefined) {
@@ -460,31 +1094,53 @@ const reviewLayout = (state: State, context: Context): Layout => {
     }
   }
   const { review } = state
-  const capabilities = review.capabilities ?? []
-  const nameWidth = Math.max(
-    ...[...capabilities, ...review.choices, ...review.always].map((line) => cells(line.name)),
-  )
-  const entries = (lines: ReadonlyArray<ReviewLine>) =>
-    lines.flatMap((line) => reviewEntry(line, nameWidth, width))
-  const section = (title: string, lines: ReadonlyArray<ReviewLine>): ReadonlyArray<Line> =>
-    lines.length === 0 ? [] : [...heading(title, width), ...entries(lines), blank]
-  const t3 = [
-    ...(review.file === undefined
-      ? []
-      : [
-          ...wrap(review.file, width - 2).map((part): Line => [segment(`  ${part}`, "hint")]),
-          blank,
-        ]),
-    ...section("Your choices", review.choices),
-    ...section("Always applied", review.always),
-  ]
-  const body: ReadonlyArray<Line> = [...section("Capabilities", capabilities), ...t3].slice(0, -1)
+  const bodyOf = (width: number) => {
+    const conflicts = (review.conflicts ?? []).flatMap(({ harness, file, detail }) => [
+      ...hintLines(`  ${harness} — ${file}`, width),
+      ...hintLines(`    ${detail}`, width),
+    ])
+    const harnesses = (review.harnesses ?? []).flatMap(({ name, lines }) => [
+      ...heading(name, width),
+      ...lines.flatMap((line) => hintLines(`  ${line}`, width)),
+      blank,
+    ])
+    const capabilities = review.capabilities ?? []
+    const browse = (review.browse ?? []).flatMap((line) => hintLines(`  ${line}`, width))
+    const nameWidth = Math.max(
+      ...[...capabilities, ...review.choices, ...review.always].map((line) => cells(line.name)),
+    )
+    const entries = (lines: ReadonlyArray<ReviewLine>) =>
+      lines.flatMap((line) => reviewEntry(line, nameWidth, width))
+    const section = (title: string, lines: ReadonlyArray<ReviewLine>): ReadonlyArray<Line> =>
+      lines.length === 0 ? [] : [...heading(title, width), ...entries(lines), blank]
+    const t3 = [
+      ...(review.file === undefined
+        ? []
+        : [
+            ...wrap(review.file, width - 2).map((part): Line => [segment(`  ${part}`, "hint")]),
+            blank,
+          ]),
+      ...section("Your choices", review.choices),
+      ...section("Always applied", review.always),
+    ]
+    return [
+      ...(conflicts.length === 0
+        ? []
+        : [...heading("Managed conflicts", width), ...conflicts, blank]),
+      ...(browse.length === 0 ? [] : [...heading("Browser Use setup", width), ...browse, blank]),
+      ...harnesses,
+      ...section("Capabilities", capabilities),
+      ...t3,
+    ].slice(0, -1)
+  }
   const actions = actionLines()
   // The title takes one line, and the line above the actions holds the scroll indicator, if any.
   const build = (scrolling: boolean): Layout & { readonly fits: boolean } => {
     const top = [...keys(scrolling), blank, ...heading_]
     const room = context.height - 1 - top.length - 1 - actions.length
-    const page = pageOf(body, room, state.scroll)
+    const rail = scrollRail(scrolling, width, look)
+    const body = bodyOf(rail === undefined ? width : width - 2)
+    const page = pageOf(body, room, state.scroll, rail)
     return {
       lines: [...top, ...page.shown, page.indicator ?? blank, ...actions],
       scroll: page.scroll,
@@ -504,33 +1160,37 @@ const reportTone = (line: string): Tone =>
         ? "warning"
         : "hint"
 
-const doneHeadline = (ok: boolean, dryRun: boolean): string =>
-  ok
-    ? dryRun
-      ? "Dry run finished; nothing was written."
-      : "Setup finished."
-    : dryRun
-      ? "Dry run finished with failures; the lines marked ! failed. Fix the cause, then run the dry run again."
-      : "Setup finished with failures; the lines marked ! failed. Fix the cause, then run holyagent setup again."
-
 const doneLayout = (state: State, context: Context): Layout => {
-  const { width, height } = context
-  const applied = state.applied
-  const ok = applied?.ok !== false
-  const body = (applied?.lines ?? []).flatMap((line) =>
-    wrap(line, width, 2).map((part): Line => [segment(part, reportTone(line))]),
-  )
+  const { width, height, look } = context
+  const applied = state.applied ?? { ok: false, lines: [] }
+  const bodyOf = (width: number) =>
+    state.details
+      ? applied.lines.flatMap((line) =>
+          wrap(line, width, 2).map((part): Line => [segment(part, reportTone(line))]),
+        )
+      : summarizeResult(applied, context.dryRun).flatMap(({ title, lines }) => [
+          ...heading(title, width),
+          ...lines.flatMap((line) => hintLines(`  ${line}`, width)),
+        ])
   const build = (scrolling: boolean): Layout & { readonly fits: boolean } => {
     const top: ReadonlyArray<Line> = [
-      ...keyLines(["Enter close", ...(scrolling ? ["PgUp/PgDn scroll"] : [])], width),
-      blank,
+      [{ text: "Close (Enter or q)", tone: "option", click: "close" }],
+      [
+        {
+          text: state.details ? "Summary (d)" : "Full details (d)",
+          tone: "option",
+          click: "details",
+        },
+      ],
+      ...(scrolling ? keyLines(["PgUp/PgDn scroll"], width) : []),
       ...heading(context.dryRun ? "Result (dry run)" : "Result", width),
-      ...wrap(doneHeadline(ok, context.dryRun), width).map((part): Line => [
-        segment(part, ok ? "success" : "error"),
+      ...wrap(resultHeadline(applied.ok, context.dryRun), width).map((part): Line => [
+        segment(part, applied.ok ? "success" : "error"),
       ]),
-      blank,
     ]
-    const page = pageOf(body, height - 1 - top.length, state.scroll)
+    const rail = scrollRail(scrolling, width, look)
+    const body = bodyOf(rail === undefined ? width : width - 2)
+    const page = pageOf(body, height - 1 - top.length, state.scroll, rail)
     return {
       lines: [...top, ...page.shown, ...(page.indicator === undefined ? [] : [page.indicator])],
       scroll: page.scroll,
@@ -562,22 +1222,42 @@ const fitLine = (line: Line, width: number, ellipsis: string): Line => {
   return kept
 }
 
+const applyingLines = (context: Context): ReadonlyArray<Line> => {
+  const phase = context.progress?.phase
+  const harness = context.progress?.harness
+  const elapsed = context.elapsedSeconds ?? 0
+  return [
+    [segment("Press Ctrl+C to stop", "option")],
+    blank,
+    ...heading("Applying", context.width),
+    [segment(`Elapsed ${elapsed}s`, "hint")],
+    ...(harness === undefined
+      ? []
+      : wrap(`Harness ${harness.index} of ${harness.total}: ${harness.label}`, context.width).map(
+          (part): Line => [segment(part, "hint")],
+        )),
+    ...wrap(
+      phase === undefined
+        ? "Preparing setup…"
+        : `Step ${phase.index} of ${phase.total}: ${phase.label}`,
+      context.width,
+    ).map((part): Line => [segment(part, "argument")]),
+    ...(phase?.activity === undefined
+      ? []
+      : wrap(phase.activity, context.width).map((part): Line => [segment(part, "hint")])),
+  ]
+}
+
 const layoutOf = (state: State, context: Context): Layout =>
   state.screen === "choose"
     ? { lines: chooseLines(state, context), scroll: FIXED }
-    : state.screen === "review"
-      ? reviewLayout(state, context)
-      : state.screen === "applying"
-        ? {
-            lines: [
-              [segment("Press Ctrl-C to stop", "option")],
-              blank,
-              ...heading("Applying", context.width),
-              [segment("Applying setup; this can take a moment.", "argument")],
-            ],
-            scroll: FIXED,
-          }
-        : doneLayout(state, context)
+    : state.screen === "settings"
+      ? { lines: settingsLines(state, context), scroll: FIXED }
+      : state.screen === "review"
+        ? reviewLayout(state, context)
+        : state.screen === "applying"
+          ? { lines: applyingLines(context), scroll: FIXED }
+          : doneLayout(state, context)
 
 /** How far the screen the state is on scrolls, for {@link press}. */
 export const scrollOf = (state: State, context: Context): Scroll => layoutOf(state, context).scroll

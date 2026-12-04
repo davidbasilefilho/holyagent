@@ -16,6 +16,7 @@ import { basename, dirname, join } from "node:path"
 import { $ } from "bun"
 import { Effect } from "effect"
 
+import { STANDALONE_SKILLS } from "../packages/runtime/src/instructions/skills.ts"
 import {
   type BumpKind,
   bumpVersion,
@@ -32,6 +33,10 @@ import {
 } from "./bump-version.ts"
 
 const repository = join(import.meta.dir, "..")
+/** The standalone skills' plugin manifests, which the build writes below the plugin's `dist`. */
+const STANDALONE_MANIFESTS = STANDALONE_SKILLS.map(
+  (name) => `packages/integrations/claude/dist/standalone/${name}/.claude-plugin/plugin.json`,
+)
 const readJson = async <T>(file: string): Promise<T> =>
   (await Bun.file(join(repository, file)).json()) as T
 interface Versioned {
@@ -418,14 +423,18 @@ describe("a bump followed by one build", () => {
             VERSION_SOURCE,
             ...VERSION_COPIES,
             "packages/integrations/claude/dist/.claude-plugin/plugin.json",
+            ...STANDALONE_MANIFESTS,
             "packages/integrations/pi/dist/package.json",
           ].map(versionOf),
         ),
         marketplace: marketplace.plugins.map(({ version }) => version),
         lockfile: Object.values(lock.workspaces).flatMap(({ version }) => version ?? []),
       }).toEqual({
-        files: Array.from({ length: VERSION_COPIES.length + 3 }, () => to),
-        marketplace: [to],
+        files: Array.from(
+          { length: VERSION_COPIES.length + 3 + STANDALONE_MANIFESTS.length },
+          () => to,
+        ),
+        marketplace: Array.from({ length: 1 + STANDALONE_MANIFESTS.length }, () => to),
         lockfile: Array.from({ length: VERSION_COPIES.length }, () => to),
       })
     } finally {
@@ -442,19 +451,20 @@ describe("a build whose version sync fails", () => {
       for (const file of [
         "scripts/bump-version.ts",
         "packages/integrations/claude/build.ts",
+        "packages/integrations/claude/src/distribution.ts",
         "packages/integrations/claude/src/files.ts",
+        "packages/core/package.json",
+        "packages/core/src",
         "packages/runtime/src/domain/paths.ts",
-        "packages/runtime/src/instructions/families.ts",
-        "packages/runtime/src/instructions/generated.ts",
-        "packages/runtime/src/instructions/requirements.ts",
-        "packages/runtime/src/instructions/skills.ts",
+        "packages/runtime/src/instructions",
       ])
         cpSync(join(repository, file), join(copy, file), { recursive: true })
-      symlinkSync(
-        join(repository, "node_modules"),
-        join(copy, "node_modules"),
-        process.platform === "win32" ? "junction" : "dir",
-      )
+      for (const modules of ["node_modules", "packages/runtime/node_modules"])
+        symlinkSync(
+          join(repository, modules),
+          join(copy, modules),
+          process.platform === "win32" ? "junction" : "dir",
+        )
       await Bun.write(join(copy, "package.json"), JSON.stringify({ version: "1.x" }))
       const build =
         await $`${process.execPath} ${join(copy, "packages/integrations/claude/build.ts")}`
@@ -494,13 +504,17 @@ describe("the repository's versions", () => {
         ),
       ],
       "plugin.json": plugin.version,
+      "standalone plugin.json": await Promise.all(
+        STANDALONE_MANIFESTS.map(async (file) => (await readJson<Versioned>(file)).version),
+      ),
       "marketplace.json": marketplace.plugins.map(({ version }) => version),
     }
     const expected: typeof copies = {
       ...Object.fromEntries(VERSION_COPIES.map((file) => [file, source])),
       "bun.lock workspaces": [source],
       "plugin.json": source,
-      "marketplace.json": [source],
+      "standalone plugin.json": STANDALONE_MANIFESTS.map(() => source),
+      "marketplace.json": [source, ...STANDALONE_MANIFESTS.map(() => source)],
     }
     expect(copies).toEqual(expected)
   })

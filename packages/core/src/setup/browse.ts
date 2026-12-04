@@ -7,25 +7,52 @@ import { PI_PACKAGE_VERSIONS } from "../config/pi-packages.ts"
 import { type Env, firstNonEmpty, homeDirectory } from "./environment.ts"
 import type { SetupFailure } from "./errors.ts"
 import { readJsonText } from "./json-file.ts"
+import type { PackageRunner } from "./package-runner.ts"
 
 /** The release of opencode browse the `browser-use` capability runs, from the pin table. */
 export const BROWSE_VERSION = PI_PACKAGE_VERSIONS[BROWSE_PACKAGE]
 
-/** The command that sets browse up, at the pinned release: `npx -y @opencode/browse@<pin>`. */
+/** The package request used by the existing Browse MCP route. */
 export const BROWSE_COMMAND = `npx -y ${BROWSE_PACKAGE}@${BROWSE_VERSION}`
 
-/**
- * What the person does when no browser is paired. Browse's `install` opens the extension's Chrome
- * Web Store page when no browser has it, pairs the browser it finds, and waits for the connection;
- * `pair` prints a one-time code to enter in the extension's options instead.
- */
-export const BROWSE_PAIR_FIX = `run \`${BROWSE_COMMAND} install\`, which opens the browse extension's Chrome Web Store page when no browser has it and pairs the browser (\`${BROWSE_COMMAND} pair\` prints a code to enter in the extension's options instead)`
+/** The recognized runner and arguments for one operation against the pinned Browse CLI. */
+export const browseRunnerCommand = (
+  runner: PackageRunner,
+  operation: "pair" | "--version",
+): ReadonlyArray<string> | undefined => {
+  const spec = `${BROWSE_PACKAGE}@${BROWSE_VERSION}`
+  switch (runner) {
+    case "bunx":
+      return ["bunx", "--package", spec, "browse", operation]
+    case "npm":
+      return ["npm", "exec", "--yes", `--package=${spec}`, "--", "browse", operation]
+    case "mise":
+      return ["mise", "exec", `npm:${spec}`, "--", "browse", operation]
+    case "unknown":
+      return undefined
+  }
+}
 
-/**
- * What the person does when the browse extension is in no browser: `install` opens the extension's
- * Chrome Web Store page and pairs the browser once the extension is added.
- */
-export const BROWSE_INSTALL_FIX = `run \`${BROWSE_COMMAND} install\`, which opens the browse extension's Chrome Web Store page, and add it to your browser`
+/** The supported runner for the official narrow pairing command, or no command if unknown. */
+export const browsePairCommand = (runner: PackageRunner): ReadonlyArray<string> | undefined =>
+  browseRunnerCommand(runner, "pair")
+
+const browsePairFix = (runner: PackageRunner) => {
+  const command = browsePairCommand(runner)
+  return command === undefined
+    ? `use your package manager to run browse pair from ${BROWSE_PACKAGE}@${BROWSE_VERSION} (setup could not identify the runner)`
+    : `run \`${command.join(" ")}\` and enter the code in the extension's options`
+}
+
+/** The official Chrome-family store page for Browse's separate browser extension. */
+export const BROWSE_EXTENSION_STORE =
+  "https://chromewebstore.google.com/detail/opencode-browse/mfnicocicmmlkpjnaffgihfjhdgjkdjg"
+
+/** Setup leaves global launchers and MCP registration alone when pairing a browser. */
+export const BROWSE_PAIR_FIX = browsePairFix("npm")
+
+/** Install only the extension from its official store and pair separately. */
+export const BROWSE_INSTALL_FIX = `add the browse extension from ${BROWSE_EXTENSION_STORE}, then ${BROWSE_PAIR_FIX}`
 
 /**
  * The folder where browse keeps what it stores per user, as its own `dataRoot` resolves it:
@@ -71,6 +98,8 @@ export interface PairedBrowser {
   readonly id?: string
   /** The name the browser connected under, once it has connected. */
   readonly name?: string
+  /** When the pairing token was recorded, in milliseconds since the epoch. */
+  readonly pairedAt?: number
   /** When the browser was last seen connected, in milliseconds since the epoch. */
   readonly lastSeen?: number
 }
@@ -80,15 +109,29 @@ export type BrowsePairing =
   | { readonly state: "paired"; readonly browsers: ReadonlyArray<PairedBrowser> }
   | { readonly state: "unpaired" }
 
+const validPairingTimes = ({
+  pairedAt,
+  lastSeen,
+}: {
+  readonly pairedAt?: number
+  readonly lastSeen?: number
+}): Pick<PairedBrowser, "pairedAt" | "lastSeen"> => {
+  const valid = (value: number | undefined): value is number =>
+    value !== undefined && Number.isSafeInteger(value) && value >= 0 && value <= 8.64e15
+  return {
+    ...(valid(pairedAt) ? { pairedAt } : {}),
+    ...(valid(lastSeen) ? { lastSeen } : {}),
+  }
+}
+
 /**
  * Reads which browsers are paired with browse from the file browse itself keeps (the list `browse
  * pair --list` prints), without starting browse or its relay and without the network. A pairing
- * exists only after the extension connected and redeemed a code, so a pairing means the extension
- * is installed and paired; no pairing means either that the extension is not installed or that it
- * is not paired, which browse cannot tell apart before a browser connects. Whether a paired browser
- * is open right now is the relay's to say (`browse status`) and is not read here. A missing file,
- * empty or not an object, and entries browse itself would drop, count as no pairing; a file that
- * cannot be read is a {@link SetupFailure}.
+ * records code redemption, not a proof that an extension is now installed in a specific local
+ * profile. The opaque key and browser-reported id and name cannot identify a local profile folder.
+ * Whether a paired browser is open right now is the relay's to say (`browse status`). A missing
+ * file, empty or not an object, and entries browse itself would drop, count as no pairing; a file
+ * that cannot be read is a {@link SetupFailure}.
  */
 export const readBrowsePairing = (env: Env): Effect.Effect<BrowsePairing, SetupFailure> =>
   Effect.gen(function* () {
@@ -104,9 +147,9 @@ export const readBrowsePairing = (env: Env): Effect.Effect<BrowsePairing, SetupF
         : [
             {
               key,
+              ...validPairingTimes(entry.value),
               ...(entry.value.id === undefined ? {} : { id: entry.value.id }),
               ...(entry.value.name === undefined ? {} : { name: entry.value.name }),
-              ...(entry.value.lastSeen === undefined ? {} : { lastSeen: entry.value.lastSeen }),
             } satisfies PairedBrowser,
           ]
     })
@@ -127,7 +170,7 @@ const seen = (browser: PairedBrowser): string =>
 export const describePairing = (pairing: BrowsePairing): string =>
   pairing.state === "unpaired"
     ? "no browser is paired with browse (the extension is not installed or not paired; browse cannot tell which)"
-    : `${pairing.browsers.length === 1 ? "1 browser" : `${pairing.browsers.length} browsers`} paired with browse (the extension is installed): ${pairing.browsers
+    : `${pairing.browsers.length === 1 ? "1 browser" : `${pairing.browsers.length} browsers`} paired with browse (stored; current profile not verified): ${pairing.browsers
         .map((browser) => `${browser.name ?? browser.id ?? browser.key}, ${seen(browser)}`)
         .join("; ")}`
 
@@ -150,8 +193,9 @@ interface BrowserDirectory {
 /**
  * The user-data folders of the Chromium-family browsers browse sets up, per platform, as browse
  * itself lays them out (a subset of its own table: Chrome and its channels, Chromium, Edge, Brave,
- * Opera and Vivaldi, and Arc on macOS). A browser that is not here is not scanned, and the report
- * says it scanned these.
+ * Opera, Vivaldi and Helium, and Arc on macOS). Helium for Windows uses the company and product
+ * paths from its installer, even though the executable is called chrome.exe. A profile found here
+ * is not evidence that the browser is installed or that Browse can connect to it.
  */
 export const browserDirectories = (
   env: Env,
@@ -169,6 +213,7 @@ export const browserDirectories = (
       ["Brave", "BraveSoftware/Brave-Browser"],
       ["Opera", "com.operasoftware.Opera"],
       ["Vivaldi", "Vivaldi"],
+      ["Helium", "net.imput.helium"],
       ["Arc", "Arc/User Data"],
     ].map(([name = "", folder = ""]) => ({ name, directory: join(support, folder) }))
   }
@@ -180,6 +225,7 @@ export const browserDirectories = (
       { name: "Microsoft Edge", directory: join(local, "Microsoft", "Edge", "User Data") },
       { name: "Brave", directory: join(local, "BraveSoftware", "Brave-Browser", "User Data") },
       { name: "Vivaldi", directory: join(local, "Vivaldi", "User Data") },
+      { name: "Helium", directory: join(local, "imput", "Helium", "User Data") },
       { name: "Opera", directory: join(roaming, "Opera Software", "Opera Stable") },
     ]
   }
@@ -195,6 +241,7 @@ export const browserDirectories = (
     ["Brave", "BraveSoftware/Brave-Browser"],
     ["Opera", "opera"],
     ["Vivaldi", "vivaldi"],
+    ["Helium", "net.imput.helium"],
   ].map(([name = "", folder = ""]) => ({ name, directory: join(config, folder) }))
 }
 
@@ -247,16 +294,26 @@ export interface ExtensionInstall {
   readonly enabled: boolean
 }
 
+/** One detected Chromium-family user profile and its local Browse extension state. */
+export interface BrowseProfile {
+  readonly browser: string
+  readonly profile: string
+  readonly extension: "enabled" | "disabled" | "missing"
+  /** The verified store or unpacked ID, returned only to callers that request it. */
+  readonly extensionId?: string
+}
+
 /**
  * Finds the browse extension in the browsers {@link browserDirectories} lists, the way browse's own
  * setup does: it reads each profile's `Secure Preferences` and `Preferences` for an
  * {@link BROWSE_EXTENSION_IDS} entry under `extensions.settings`. Read only, no browser is started
  * and nothing is written; a folder or file that is missing or unreadable counts as nothing found.
  */
-export const findBrowseExtension = (
+export const findBrowseProfiles = (
   env: Env,
   platform: string = process.platform,
-): Effect.Effect<ReadonlyArray<ExtensionInstall>> =>
+  includeExtensionId = false,
+): Effect.Effect<ReadonlyArray<BrowseProfile>> =>
   Effect.forEach(browserDirectories(env, platform), ({ name, directory }) =>
     Effect.gen(function* () {
       const state = yield* readOptional(join(directory, "Local State"))
@@ -268,30 +325,57 @@ export const findBrowseExtension = (
       const profiles = cached === undefined ? ["Default"] : Object.keys(cached)
       const found = yield* Effect.forEach(profiles, (profile) =>
         Effect.gen(function* () {
+          if (
+            profile === "." ||
+            profile === ".." ||
+            /[/\\]/.test(profile) ||
+            profile.includes("\0")
+          )
+            return []
           const settings = yield* Effect.forEach(["Secure Preferences", "Preferences"], (file) =>
             readOptional(join(directory, profile, file)).pipe(
               Effect.map((text) => {
-                const parsed =
-                  text === undefined
-                    ? undefined
-                    : Schema.decodeUnknownOption(Preferences)(text, {
-                        onExcessProperty: "error",
-                      })
-                return parsed?._tag === "Some" ? (parsed.value.extensions?.settings ?? {}) : {}
+                if (text === undefined) return undefined
+                const parsed = Schema.decodeUnknownOption(Preferences)(text, {
+                  onExcessProperty: "error",
+                })
+                return parsed._tag === "Some" ? (parsed.value.extensions?.settings ?? {}) : {}
               }),
             ),
           )
-          const entry = settings.flatMap((entries) =>
-            BROWSE_EXTENSION_IDS.flatMap((id) => (entries[id] === undefined ? [] : [entries[id]])),
+          if (state === undefined && settings.every((value) => value === undefined)) return []
+          const entry = settings.flatMap((entries = {}) =>
+            BROWSE_EXTENSION_IDS.flatMap((id) =>
+              entries[id] === undefined ? [] : [{ id, value: entries[id] }],
+            ),
           )[0]
-          return entry === undefined
-            ? []
-            : [{ browser: name, profile, enabled: !isDisabled(entry) } satisfies ExtensionInstall]
+          return [
+            {
+              browser: name,
+              profile,
+              extension:
+                entry === undefined ? "missing" : isDisabled(entry.value) ? "disabled" : "enabled",
+              ...(includeExtensionId && entry !== undefined ? { extensionId: entry.id } : {}),
+            } satisfies BrowseProfile,
+          ]
         }),
       )
       return found.flat()
     }),
   ).pipe(Effect.map((installs) => installs.flat()))
+
+/** Profiles with the extension present, including when the profile has it disabled. */
+export const findBrowseExtension = (
+  env: Env,
+  platform: string = process.platform,
+): Effect.Effect<ReadonlyArray<ExtensionInstall>> =>
+  findBrowseProfiles(env, platform).pipe(
+    Effect.map((profiles) =>
+      profiles.flatMap(({ browser, profile, extension }) =>
+        extension === "missing" ? [] : [{ browser, profile, enabled: extension === "enabled" }],
+      ),
+    ),
+  )
 
 /**
  * Where setup and doctor find browse: a browser is paired with it (its extension is installed and
@@ -332,6 +416,7 @@ export const readBrowseState = (
  */
 export const describeBrowseState = (
   state: BrowseState,
+  runner: PackageRunner = "npm",
 ): { readonly text: string; readonly fix?: string } => {
   if (state.state === "paired") return { text: describePairing(state) }
   if (state.state === "installed")
@@ -342,10 +427,10 @@ export const describeBrowseState = (
             `${browser}, profile ${profile}${enabled ? "" : ", disabled"}`,
         )
         .join("; ")}) but no browser is paired with browse`,
-      fix: BROWSE_PAIR_FIX,
+      fix: browsePairFix(runner),
     }
   return {
     text: `the browse extension is not installed in any browser this check scans (${state.scanned.join(", ")}) and no browser is paired with browse`,
-    fix: BROWSE_INSTALL_FIX,
+    fix: `add the browse extension from ${BROWSE_EXTENSION_STORE}, then ${browsePairFix(runner)}`,
   }
 }

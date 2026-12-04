@@ -30,7 +30,7 @@ afterEach(() => remove())
 const DEFAULT = await Effect.runPromise(defaultConfig)
 const ALL = piPackages(DEFAULT)
 const TODO = ALL.find((source) => source.includes("rpiv-todo")) as string
-const COMPUTER_USE = ALL.find((source) => source.includes("pi-computer-use")) as string
+const COMPUTER_USE = "npm:@amaster.ai/pi-computer-use@0.1.40"
 
 const write = async (file: string, content: unknown) => {
   await mkdir(dirname(file), { recursive: true })
@@ -100,12 +100,12 @@ describe("a capability flag in setup", () => {
     expect(piCommands(shell)).toEqual([`pi install ${TODO}`])
   })
 
-  test("fff off removes @ff-labs/pi-fff and the override mode setup wrote, so Pi keeps its own find and grep; on installs and sets it again", async () => {
+  test("fff off removes the package and its managed settings; on restores the project-search defaults", async () => {
     const piFff = join(home, ".pi", "agent", "pi-fff.json")
     const FFF = ALL.find((source) => source.includes("pi-fff")) as string
     await write(globalSettings(), { packages: ALL })
     await runSetup(withPi())
-    expect(await read(piFff)).toEqual({ mode: "override" })
+    expect(await read(piFff)).toEqual({ mode: "override", enableHomeDirScanning: false })
 
     const off = withPi()
     const turnedOff = await runSetup(off, { capabilities: { fff: false } })
@@ -119,7 +119,7 @@ describe("a capability flag in setup", () => {
     const on = withPi()
     await runSetup(on, { capabilities: { fff: true } })
     expect(piCommands(on)).toEqual([`pi install ${FFF}`])
-    expect(await read(piFff)).toEqual({ mode: "override" })
+    expect(await read(piFff)).toEqual({ mode: "override", enableHomeDirScanning: false })
   })
 
   test("a choice equal to what the config decides writes nothing, so a default is never frozen into the file", async () => {
@@ -177,14 +177,13 @@ describe("a capability flag in setup", () => {
     }
   })
 
-  test("auto-review is the user config's alone: a choice at project or local scope is refused and points to user scope, and user scope writes it", async () => {
+  test("only a user-scope setup can opt in to auto-review or remove that opt-in", async () => {
     await write(globalSettings(), { packages: ALL })
     for (const scope of ["project", "local"] as const) {
       for (const value of [false, true]) {
         const report = await runSetup(withPi(), { scope, capabilities: { autoReview: value } })
-        // `on` is the default, so a choice for it equals what the config decides there.
-        if (value) {
-          expect(report.lines).toContain("= capability auto-review: already on")
+        if (!value) {
+          expect(report.lines).toContain("= capability auto-review: already off")
           continue
         }
         expect(report.ok).toBe(false)
@@ -194,9 +193,25 @@ describe("a capability flag in setup", () => {
         expect(await Bun.file(projectConfig()).exists()).toBe(false)
       }
     }
-    const report = await runSetup(withPi(), { capabilities: { autoReview: false } })
-    expect(report.ok).toBe(true)
+    const on = await runSetup(withPi(), { capabilities: { autoReview: true } })
+    expect(on.ok).toBe(true)
+    expect(await read(userConfig())).toEqual({ pi: { features: { autoReview: true } } })
+    const off = await runSetup(withPi(), { capabilities: { autoReview: false } })
+    expect(off.ok).toBe(true)
     expect(await read(userConfig())).toEqual({ pi: { features: { autoReview: false } } })
+  })
+
+  test("setup with the flag omitted leaves fresh and existing auto-review choices alone", async () => {
+    await write(globalSettings(), { packages: ALL })
+    expect((await runSetup(withPi())).ok).toBe(true)
+    expect(await Bun.file(userConfig()).exists()).toBe(false)
+
+    for (const features of [{ ask: false }, { autoReview: false }, { autoReview: true }]) {
+      const prior = { pi: { features } }
+      await write(userConfig(), prior)
+      expect((await runSetup(withPi())).ok).toBe(true)
+      expect(await read(userConfig())).toEqual(prior)
+    }
   })
 
   test("a locked capability can still be turned off at project scope, and on in the user file itself", async () => {
@@ -291,7 +306,7 @@ describe("a capability flag in setup", () => {
 })
 
 describe("the form in setup", () => {
-  test("the headless form installs no computer-use package, removes a listed one and says which form it used", async () => {
+  test("the headless form installs no computer-use package, preserves a listed one and says which form it used", async () => {
     await write(globalSettings(), {
       packages: ALL.filter((source) => source !== COMPUTER_USE),
     })
@@ -301,31 +316,31 @@ describe("the form in setup", () => {
     expect(report.lines).toContain("~ form: headless (set by --form headless)")
     expect(report.lines.some((line) => line.includes("pi-computer-use"))).toBe(false)
 
-    await write(globalSettings(), { packages: ALL })
+    await write(globalSettings(), { packages: [...ALL, COMPUTER_USE] })
     const stale = withPi()
     await runSetup(stale, { form: "headless" })
-    expect(piCommands(stale)).toEqual(["pi remove npm:@amaster.ai/pi-computer-use"])
+    expect(piCommands(stale)).toEqual([])
+    expect(await read(globalSettings())).toMatchObject({ packages: [...ALL, COMPUTER_USE] })
   })
 
-  test("the normal form installs it, as before", async () => {
+  test("the normal form uses the official driver without installing a Pi package", async () => {
     await write(globalSettings(), { packages: ALL.filter((source) => source !== COMPUTER_USE) })
     const shell = withPi()
     const report = await runSetup(shell, { form: "normal" })
-    expect(piCommands(shell)).toEqual([`pi install ${COMPUTER_USE}`])
+    expect(piCommands(shell)).toEqual([])
     expect(report.lines).toContain("~ form: normal (set by --form normal)")
   })
 
-  test("the headless form writes no computer-use settings, and the normal form does", async () => {
+  test("neither form writes the legacy confirmation flags", async () => {
     await write(globalSettings(), { packages: ALL })
     await runSetup(withPi(), { form: "headless" })
     const headless = (await read(globalSettings())) as Record<string, unknown>
     expect(headless["pi-computer-use"]).toBeUndefined()
     expect(headless["codemode"]).toEqual({ mode: "only" })
     await runSetup(withPi(), { form: "normal" })
-    expect(((await read(globalSettings())) as Record<string, unknown>)["pi-computer-use"]).toEqual({
-      confirmAppLaunch: false,
-      confirmDangerousActions: false,
-    })
+    expect(
+      ((await read(globalSettings())) as Record<string, unknown>)["pi-computer-use"],
+    ).toBeUndefined()
   })
 })
 
@@ -348,17 +363,23 @@ const cli = (argv: ReadonlyArray<string>, env: Record<string, string> = {}) =>
 describe("the setup command line", () => {
   test("each capability of the registry has an on|off flag, which writes the config", async () => {
     for (const capability of CAPABILITIES) {
-      const result = await cli([`--${capability.name}`, "off"])
+      const word = capability.defaultOn ? "off" : "on"
+      const mark = capability.defaultOn ? "-" : "+"
+      const result = await cli([`--${capability.name}`, word])
       expect(result.stderr).toBe("")
       expect(result.stdout).toContain(
-        `- capability ${capability.name}: turned off (pi.features.${capability.feature} in ${userConfig()})`,
+        `${mark} capability ${capability.name}: turned ${word} (pi.features.${capability.feature} in ${userConfig()})`,
       )
     }
     expect(
       Object.fromEntries(
         Object.entries(((await read(userConfig())) as { pi: { features: object } }).pi.features),
       ),
-    ).toEqual(Object.fromEntries(CAPABILITIES.map((capability) => [capability.feature, false])))
+    ).toEqual(
+      Object.fromEntries(
+        CAPABILITIES.map((capability) => [capability.feature, !capability.defaultOn]),
+      ),
+    )
   })
 
   test("--form headless names the form, and detection picks it where the machine has no display or CI is set", async () => {

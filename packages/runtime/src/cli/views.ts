@@ -1,4 +1,4 @@
-import type { Assignment } from "../domain/assignment.ts"
+import { type Assignment, runnerOf } from "../domain/assignment.ts"
 import type { Intent } from "../domain/intent.ts"
 import { branchesOf, type Links, pullsOf } from "../domain/links.ts"
 
@@ -53,7 +53,7 @@ export const assignmentView = (assignment: Assignment) =>
     independentFrom: assignment.independentFrom,
     followUpOf: assignment.followUpOf,
     screen: assignment.screen,
-    agent: assignment.specialist?.agentId,
+    agent: runnerOf(assignment) ?? undefined,
     startedAt: assignment.specialist?.startedAt,
     finishedAt: assignment.specialist?.finishedAt,
     result: assignment.result,
@@ -76,7 +76,7 @@ export const assignmentRow = (assignment: Assignment) => ({
   state: assignment.state,
   rev: assignment.intentRevision,
   accepted: assignment.acceptance !== undefined,
-  agent: assignment.specialist?.agentId ?? null,
+  agent: runnerOf(assignment),
   objective: oneLine(assignment.objective),
 })
 

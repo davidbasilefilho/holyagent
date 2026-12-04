@@ -37,82 +37,7 @@
         ]
       }
     ],
-    "SubagentStart": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "bun",
-            "args": [
-              "--no-env-file",
-              "--config=${CLAUDE_PLUGIN_ROOT}/scripts/empty-bunfig.toml",
-              "${CLAUDE_PLUGIN_ROOT}/scripts/holyagent.js",
-              "hook",
-              "subagent-start"
-            ],
-            "timeout": 10
-          }
-        ]
-      }
-    ],
     "PreToolUse": [
-      {
-        "matcher": "Bash",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "bun",
-            "args": [
-              "--no-env-file",
-              "--config=${CLAUDE_PLUGIN_ROOT}/scripts/empty-bunfig.toml",
-              "${CLAUDE_PLUGIN_ROOT}/scripts/holyagent.js",
-              "hook",
-              "vcs-reminder"
-            ],
-            "timeout": 10,
-            "if": "Bash(*git*commit*)"
-          },
-          {
-            "type": "command",
-            "command": "bun",
-            "args": [
-              "--no-env-file",
-              "--config=${CLAUDE_PLUGIN_ROOT}/scripts/empty-bunfig.toml",
-              "${CLAUDE_PLUGIN_ROOT}/scripts/holyagent.js",
-              "hook",
-              "vcs-reminder"
-            ],
-            "timeout": 10,
-            "if": "Bash(*git*push*)"
-          },
-          {
-            "type": "command",
-            "command": "bun",
-            "args": [
-              "--no-env-file",
-              "--config=${CLAUDE_PLUGIN_ROOT}/scripts/empty-bunfig.toml",
-              "${CLAUDE_PLUGIN_ROOT}/scripts/holyagent.js",
-              "hook",
-              "vcs-reminder"
-            ],
-            "timeout": 10,
-            "if": "Bash(*vcs commit*)"
-          },
-          {
-            "type": "command",
-            "command": "bun",
-            "args": [
-              "--no-env-file",
-              "--config=${CLAUDE_PLUGIN_ROOT}/scripts/empty-bunfig.toml",
-              "${CLAUDE_PLUGIN_ROOT}/scripts/holyagent.js",
-              "hook",
-              "vcs-reminder"
-            ],
-            "timeout": 10,
-            "if": "Bash(*vcs pr*)"
-          }
-        ]
-      },
       {
         "matcher": "Workflow",
         "hooks": [
@@ -122,7 +47,7 @@
             "args": [
               "--no-env-file",
               "--config=${CLAUDE_PLUGIN_ROOT}/scripts/empty-bunfig.toml",
-              "${CLAUDE_PLUGIN_ROOT}/scripts/holyagent.js",
+              "${CLAUDE_PLUGIN_ROOT}/scripts/workflow-hook.js",
               "hook",
               "workflow"
             ],
@@ -139,7 +64,7 @@
             "args": [
               "--no-env-file",
               "--config=${CLAUDE_PLUGIN_ROOT}/scripts/empty-bunfig.toml",
-              "${CLAUDE_PLUGIN_ROOT}/scripts/holyagent.js",
+              "${CLAUDE_PLUGIN_ROOT}/scripts/cloud-gate.js",
               "hook",
               "root-rules"
             ],

@@ -1,11 +1,23 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
+import { mkdir, realpath, writeFile } from "node:fs/promises"
 import { dirname, join } from "node:path"
+import { pathToFileURL } from "node:url"
 
 import { Effect } from "effect"
 
+import { PiProbeTransport } from "../../core/src/setup/pi-host.ts"
+import { normalizePiProfilePath } from "../../core/src/setup/pi-profile.ts"
 import { StdinMissing } from "../src/cli/errors.ts"
 import { run } from "../src/cli/program.ts"
-import { scratch, writeCompleteSettings } from "./setup-fixture.ts"
+import { piPackages } from "../src/config/packages.ts"
+import { defaultConfig } from "../src/config/schema.ts"
+import {
+  fixturePiProbe,
+  programName,
+  scratch,
+  writeCompleteSettings,
+  writePiProbeExecutable,
+} from "./setup-fixture.ts"
 
 let home: string
 let remove: () => Promise<void>
@@ -34,13 +46,415 @@ const cli = (argv: ReadonlyArray<string>, extra: Record<string, string> = {}) =>
 
 const settings = () => join(home, "claude", "settings.json")
 
+const publicEnv = () => ({
+  HOME: home,
+  USERPROFILE: home,
+  XDG_CONFIG_HOME: join(home, "config"),
+  CLAUDE_CONFIG_DIR: join(home, "claude"),
+  PI_CODING_AGENT_DIR: join(home, "pi"),
+  T3CODE_HOME: join(home, "t3"),
+  PATH: join(home, "bin"),
+  TERM: "xterm",
+})
+
+const publicCli = (argv: ReadonlyArray<string>) =>
+  Effect.runPromise(
+    run(
+      argv,
+      {
+        cwd: home,
+        env: publicEnv(),
+        terminal: { stdin: true, stdout: true },
+        stdin: Effect.die("non-interactive setup must not read stdin"),
+        setupTui: () => Effect.die("this setup must not open the TUI"),
+      },
+      "public",
+    ).pipe(
+      Effect.provideService(PiProbeTransport, {
+        run: (request) => Effect.succeed(fixturePiProbe(request)),
+      }),
+    ),
+  )
+
+const publicDist = join(import.meta.dir, "../../integrations/pi/dist")
+
+const packagedCli = async (
+  args: ReadonlyArray<string>,
+  extra: Readonly<Record<string, string | undefined>> = {},
+  cwd = home,
+) => {
+  const child = Bun.spawn(
+    [
+      process.execPath,
+      "--no-env-file",
+      "--no-install",
+      join(publicDist, "scripts", "holyagent-public.js"),
+      ...args,
+    ],
+    {
+      cwd,
+      env: {
+        ...publicEnv(),
+        ...(process.platform === "win32"
+          ? { SystemRoot: process.env["SystemRoot"], WINDIR: process.env["WINDIR"] }
+          : {}),
+        ...extra,
+      },
+      stdin: "pipe",
+      stdout: "pipe",
+      stderr: "pipe",
+      timeout: 10_000,
+    },
+  )
+  try {
+    const [code, stdout, stderr] = await Promise.all([
+      child.exited,
+      new Response(child.stdout).text(),
+      new Response(child.stderr).text(),
+    ])
+    return { code, stdout, stderr }
+  } finally {
+    await child.stdin.end()
+  }
+}
+
+describe("public setup harnesses", () => {
+  test("Pi's native Windows drive spellings select the same profile", () => {
+    const native = "D:\\Pi Settings"
+    for (const value of ["/d/Pi Settings", "/mnt/d/Pi Settings", "/cygdrive/d/Pi Settings"])
+      expect(normalizePiProfilePath(value, "C:\\Profile", "win32")).toBe(native)
+    expect(normalizePiProfilePath("/d/Pi Settings", "/home/pi", "linux")).toBe("/d/Pi Settings")
+  })
+
+  test("packaged Codex preview resolves explicit home, ambient home and the native default without writes", async () => {
+    const canonicalHome = await realpath(home)
+    const nativeHome = join(canonicalHome, "native-home")
+    await mkdir(nativeHome)
+    const native = join(nativeHome, ".codex")
+    const explicit = join(canonicalHome, "isolated")
+    const ambient = join(canonicalHome, "ambient")
+    const holyagentHome = join(canonicalHome, "holyagent-profile")
+    const opts = ["setup", "codex", "--non-interactive", "--dry-run"]
+    const env = {
+      HOME: process.platform === "win32" ? home : nativeHome,
+      USERPROFILE: process.platform === "win32" ? nativeHome : home,
+      HOLYAGENT_HOME: holyagentHome,
+    }
+    for (const [flags, configured, expected] of [
+      [["--codex-home", explicit], "ambient", explicit],
+      [[], "ambient", ambient],
+      [[], "", native],
+    ] as const) {
+      const result = await packagedCli([...opts, ...flags], { ...env, CODEX_HOME: configured })
+      expect(result.code, result.stdout + result.stderr).toBe(0)
+      expect(result.stdout.split("\n")).toContain(`~ Codex home: ${expected}`)
+      expect(result.stdout).not.toContain("in this local profile (verified)")
+    }
+    const invalid = await packagedCli([...opts, "--codex-home", "relative"], {
+      ...env,
+      CODEX_HOME: "ambient",
+    })
+    expect(invalid.code).toBe(1)
+    expect(invalid.stdout).toContain("--codex-home must be an absolute path")
+    for (const dir of [native, ambient, explicit, join(holyagentHome, "codex")])
+      expect(await Bun.file(join(dir, "config.toml")).exists()).toBe(false)
+  }, 25_000)
+
+  test("packaged Claude setup honors its configured or native profile, preserves settings and is idempotent", async () => {
+    const configured = join(home, "configured-claude")
+    const nativeHome = join(home, "native-home")
+    const native = join(nativeHome, ".claude")
+    const wrong = join(home, ".claude", "settings.json")
+    const args = ["setup", "claude", "--scope", "user", "--non-interactive", "--skip-ctx7"]
+    const previous = { theme: "dark", permissions: { allow: ["Read"] }, env: { TEST_ONLY: "keep" } }
+    for (const dir of [configured, native])
+      await Bun.write(join(dir, "settings.json"), JSON.stringify(previous))
+    await Bun.write(wrong, '{"otherProfile":true}\n')
+    for (const [envDir, expected, other] of [
+      [configured, configured, native],
+      ["", native, configured],
+    ] as const) {
+      const file = join(expected, "settings.json")
+      const otherFile = join(other, "settings.json")
+      const before = await Bun.file(otherFile).text()
+      const env = {
+        HOME: process.platform === "win32" ? home : nativeHome,
+        USERPROFILE: process.platform === "win32" ? nativeHome : home,
+        CLAUDE_CONFIG_DIR: envDir,
+      }
+      const preview = await packagedCli([...args, "--dry-run"], env)
+      expect(preview.code, preview.stdout + preview.stderr).toBe(0)
+      expect(await Bun.file(file).json()).toEqual(previous)
+      const applied = await packagedCli(args, env)
+      expect(applied.code, applied.stdout + applied.stderr).toBe(0)
+      const after = await Bun.file(file).text()
+      const parsed = JSON.parse(after) as typeof previous & { subagentPromptCacheTtl?: string }
+      expect(parsed).toMatchObject({ ...previous, subagentPromptCacheTtl: "1h" })
+      const repeat = await packagedCli(args, env)
+      expect(repeat.code, repeat.stdout + repeat.stderr).toBe(0)
+      expect(repeat.stdout).toContain("no changes")
+      expect(await Bun.file(file).text()).toBe(after)
+      expect(await Bun.file(otherFile).text()).toBe(before)
+      expect(await Bun.file(wrong).text()).toBe('{"otherProfile":true}\n')
+    }
+  }, 30_000)
+
+  test("packaged Pi setup bypasses a transient launcher and uses the relative native profile", async () => {
+    const cwd = join(home, "invocation")
+    const profile = join(cwd, "selected-pi")
+    const configured = join(profile, "settings.json")
+    const other = join(home, ".pi", "agent", "settings.json")
+    const auth = join(profile, "auth.json")
+    const args = [
+      "setup",
+      "pi",
+      "--scope",
+      "user",
+      "--non-interactive",
+      "--form",
+      "headless",
+      "--skip-ctx7",
+    ]
+    const transientBin = join(home, "bunx-100000", "node_modules", ".bin")
+    const durableBin = join(home, ".bun", "bin")
+    const env = { PI_CODING_AGENT_DIR: "selected-pi", PATH: transientBin }
+    const config = await Effect.runPromise(defaultConfig)
+    const previous = {
+      packages: [publicDist, ...piPackages(config, undefined, "headless")],
+      quietStartup: true,
+    }
+    await mkdir(transientBin, { recursive: true })
+    await writeFile(join(transientBin, programName("pi")), "", { mode: 0o755 })
+    await writePiProbeExecutable(durableBin)
+    await mkdir(join(home, "t3"), { recursive: true })
+    await Bun.write(
+      join(home, ".holyagent", "config.json"),
+      JSON.stringify({ pi: { providers: ["kimi-coding-global"] } }),
+    )
+    await Bun.write(configured, JSON.stringify(previous))
+    await Bun.write(other, '{"otherProfile":true}\n')
+    await Bun.write(auth, '{"only":"synthetic"}\n')
+    const preview = await packagedCli([...args, "--dry-run"], env, cwd)
+    expect(preview.code, preview.stdout + preview.stderr).toBe(0)
+    expect(await Bun.file(configured).json()).toEqual(previous)
+    const first = await packagedCli(args, env, cwd)
+    expect(first.code, first.stdout + first.stderr).toBe(0)
+    expect(first.stdout).toMatch(/temporary package-runner|transient/i)
+    expect(await Bun.file(configured).json()).toMatchObject(previous)
+    expect(first.stdout).toContain(configured)
+    const after = await Bun.file(configured).text()
+    expect(after).not.toBe(JSON.stringify(previous))
+    const repeat = await packagedCli(args, env, cwd)
+    expect(repeat.code, repeat.stdout + repeat.stderr).toBe(0)
+    expect(await Bun.file(configured).text()).toBe(after)
+    expect(await Bun.file(other).text()).toBe('{"otherProfile":true}\n')
+    expect(await Bun.file(auth).text()).toBe('{"only":"synthetic"}\n')
+    expect(await Bun.file(join(home, "selected-pi", "settings.json")).exists()).toBe(false)
+
+    const uri = await packagedCli(
+      args,
+      { ...env, PI_CODING_AGENT_DIR: pathToFileURL(profile).href },
+      cwd,
+    )
+    expect(uri.code, uri.stdout + uri.stderr).toBe(0)
+    expect(await Bun.file(configured).text()).toBe(after)
+    const invalid = await packagedCli(args, { ...env, PI_CODING_AGENT_DIR: "file:///%00" }, cwd)
+    expect(invalid.stdout + invalid.stderr).toMatch(/Pi profile|PI_CODING_AGENT_DIR/)
+    expect(invalid.code).toBe(1)
+    expect(await Bun.file(configured).text()).toBe(after)
+
+    const providerProfile = join(home, "t3-pi-profile")
+    const providerSettings = join(providerProfile, "settings.json")
+    const t3Settings = join(home, "t3", "userdata", "settings.json")
+    const t3 = (await Bun.file(t3Settings).json()) as {
+      providerInstances: { pi: { environment?: Array<{ name: string; value: string }> } }
+    }
+    t3.providerInstances.pi.environment = [{ name: "PI_CODING_AGENT_DIR", value: providerProfile }]
+    await Bun.write(t3Settings, JSON.stringify(t3))
+    await Bun.write(providerSettings, JSON.stringify(previous))
+    const t3Apply = await packagedCli(args, env, cwd)
+    expect(t3Apply.code, t3Apply.stdout + t3Apply.stderr).toBe(0)
+    expect(t3Apply.stdout).toContain(`${providerProfile} (T3 Pi provider environment)`)
+    expect(await Bun.file(providerSettings).json()).toMatchObject(previous)
+    expect(await Bun.file(providerSettings).text()).not.toBe(JSON.stringify(previous))
+    expect(await Bun.file(configured).text()).toBe(after)
+    expect(await Bun.file(other).text()).toBe('{"otherProfile":true}\n')
+  }, 30_000)
+
+  test("unattended Codex preview without any backend writes nothing and apply names its own prerequisite", async () => {
+    const profile = join(home, "isolated-codex")
+    const result = await publicCli([
+      "setup",
+      "codex",
+      "--non-interactive",
+      "--dry-run",
+      "--codex-home",
+      profile,
+    ])
+    expect(result.code).toBe(0)
+    expect(result.stderr).toBe("")
+    expect(result.stdout).toContain("Setup does not start or change a session")
+    expect(result.stdout).toContain(
+      "apply will reuse or install the required CLI and check anonymous documentation",
+    )
+    expect(result.stdout).not.toContain("\u001b")
+    expect(result.stdout).not.toMatch(/install the Pi backend|open T3 Code once|Claude settings/)
+    const apply = await publicCli(["setup", "codex", "--non-interactive", "--codex-home", profile])
+    expect(apply.code).toBe(1)
+    expect(apply.stdout).toContain("Codex is not on PATH")
+    expect(apply.stdout).not.toContain("\u001b")
+    expect(apply.stdout).not.toMatch(/install the Pi backend|open T3 Code once|Claude settings/)
+    for (const file of [
+      join(profile, "config.toml"),
+      join(home, "pi", "settings.json"),
+      join(home, "t3", "userdata", "settings.json"),
+      settings(),
+    ])
+      expect(await Bun.file(file).exists()).toBe(false)
+  })
+
+  test("a Pi preview with no backend or initialized T3 names each next step without activating another host", async () => {
+    const result = await publicCli(["setup", "pi", "--dry-run", "--non-interactive"])
+    expect(result.code).toBe(1)
+    expect(result.stdout).toContain("open T3 Code once")
+    expect(result.stdout).toContain("then run holyagent setup pi")
+    expect(result.stdout).toContain("install the Pi backend from https://pi.dev")
+    expect(result.stdout).toContain("see holyagent setup codex --help")
+    expect(result.stdout).toContain("activates the current session")
+    expect(await Bun.file(join(home, "t3", "userdata", "settings.json")).exists()).toBe(false)
+    expect(await Bun.file(join(home, ".holyagent", "codex", "config.toml")).exists()).toBe(false)
+    expect(await Bun.file(settings()).exists()).toBe(false)
+  })
+
+  test("install is shown inline once and uses setup's exact help and validation", async () => {
+    const help = await publicCli(["--help"])
+    const setup = help.stdout.split("\n").filter((line) => line.startsWith("setup "))
+    expect(setup).toHaveLength(1)
+    expect(setup[0]).toContain("(alias: install)")
+    expect(help.stdout).not.toMatch(/^install /m)
+    for (const args of [
+      ["--help"],
+      ["pi", "-h"],
+      ["claude", "--help"],
+      ["claude", "--form", "normal"],
+    ]) {
+      expect(await publicCli(["install", ...args])).toEqual(await publicCli(["setup", ...args]))
+    }
+    expect((await publicCli(["setup", "claude", "--form", "normal"])).code).toBe(2)
+    expect((await publicCli(["setup", "pi", "--subagent-cache-ttl", "5m"])).code).toBe(2)
+    expect((await publicCli(["setup", "codex", "--help"])).code).toBe(0)
+    for (const command of ["doctor", "update"]) {
+      expect((await publicCli([command, "claude"])).code).toBe(2)
+    }
+  })
+
+  test("Pi and Claude setup and undo only touch their own settings even with Pi on PATH", async () => {
+    const bin = join(home, "bin")
+    await mkdir(bin)
+    await writeFile(join(bin, programName("pi")), "", { mode: 0o755 })
+    const config = await Effect.runPromise(defaultConfig)
+    await Bun.write(
+      join(home, ".holyagent", "config.json"),
+      JSON.stringify({ pi: { providers: ["kimi-coding-global"] } }),
+    )
+    const pi = join(home, "pi", "settings.json")
+    const t3 = join(home, "t3", "userdata", "settings.json")
+    await Bun.write(pi, JSON.stringify({ packages: piPackages(config, undefined, "headless") }))
+    await mkdir(join(home, "t3"), { recursive: true })
+    const piResult = await publicCli([
+      "setup",
+      "pi",
+      "--form",
+      "headless",
+      "--non-interactive",
+      "--skip-ctx7",
+    ])
+    expect(piResult.code).toBe(0)
+    expect(await Bun.file(t3).exists()).toBe(true)
+    expect(await Bun.file(settings()).exists()).toBe(false)
+    const before = await Promise.all([Bun.file(pi).text(), Bun.file(t3).text()])
+
+    const ownClaude = { includeGitInstructions: true, unrelatedSetting: "keep" }
+    await Bun.write(settings(), JSON.stringify(ownClaude))
+    const result = await publicCli([
+      "install",
+      "claude",
+      "--skip-ctx7",
+      "--subagent-cache-ttl",
+      "5m",
+    ])
+    expect(result.code).toBe(0)
+    expect(result.stdout).not.toMatch(/pi packages|tool settings|t3 settings/)
+    expect(await Bun.file(settings()).json()).toMatchObject({
+      ...ownClaude,
+      subagentPromptCacheTtl: "5m",
+    })
+    expect(await Promise.all([Bun.file(pi).text(), Bun.file(t3).text()])).toEqual(before)
+
+    expect((await publicCli(["setup", "claude", "--undo", "--non-interactive"])).code).toBe(0)
+    expect(await Bun.file(settings()).json()).toEqual(ownClaude)
+    expect(await Promise.all([Bun.file(pi).text(), Bun.file(t3).text()])).toEqual(before)
+
+    const piUndo = await publicCli(["setup", "pi", "--undo"])
+    expect(piUndo.code).toBe(0)
+    expect(piUndo.stdout).toContain("t3 settings")
+    expect(await Bun.file(settings()).json()).toEqual(ownClaude)
+  })
+
+  test("explicit Claude dry-run and non-interactive Pi undo exit with stdin held open", async () => {
+    for (const [args, report] of [
+      [
+        ["setup", "claude", "--scope", "user", "--dry-run", "--non-interactive", "--skip-ctx7"],
+        "nothing written",
+      ],
+      [["install", "pi", "--undo", "--dry-run", "--non-interactive"], "--undo only removes"],
+    ] as const) {
+      const { code, stdout, stderr } = await packagedCli(args)
+      expect(code, `${args.join(" ")}\n${stdout}\n${stderr}`).toBe(0)
+      expect(stdout).toContain(report)
+      expect(stderr).toBe("")
+    }
+  }, 25_000)
+})
+
 describe("holyagent setup and doctor as commands", () => {
   test("setup --dry-run prints the report, exits 0 and writes nothing", async () => {
     const result = await cli(["setup", "--dry-run", "--skip-ctx7"])
     expect(result.code).toBe(0)
     expect(result.stderr).toBe("")
-    expect(result.stdout).toContain("+ includeGitInstructions: added false\n")
-    expect(result.stdout).toEndWith("dry run: would add 10, nothing written\n")
+    expect(result.stdout).toContain('+ subagentPromptCacheTtl: added "1h"\n')
+    expect(result.stdout).toEndWith("dry run: would add 7, nothing written\n")
+    expect(await Bun.file(settings()).exists()).toBe(false)
+  })
+
+  test("setup leaves the web tools, git instructions and Opus effort alone unless asked", async () => {
+    const plain = await cli(["setup", "--dry-run", "--skip-ctx7"])
+    for (const key of ["includeGitInstructions", "permissions.deny", "effortLevel"])
+      expect(plain.stdout).not.toContain(key)
+    const asked = await cli([
+      "setup",
+      "--dry-run",
+      "--skip-ctx7",
+      "--deny-native-web",
+      "on",
+      "--omit-git-instructions",
+      "on",
+      "--opus-high-effort",
+      "on",
+    ])
+    expect(asked.code).toBe(0)
+    expect(asked.stdout).toContain("+ includeGitInstructions: added false\n")
+    expect(asked.stdout).toContain('+ permissions.deny: added ["WebSearch","WebFetch"]\n')
+    expect(asked.stdout).toContain('+ modelSettings.claude-opus-5-5.effortLevel: added "high"\n')
+    expect(asked.stdout).toEndWith("dry run: would add 10, nothing written\n")
+    const off = await cli(["setup", "--dry-run", "--skip-ctx7", "--deny-native-web", "off"])
+    expect(off.stdout).toEndWith("dry run: would add 7, nothing written\n")
+  })
+
+  test("setup refuses an opt-in value other than on or off", async () => {
+    const result = await cli(["setup", "--skip-ctx7", "--deny-native-web", "yes"])
+    expect(result.code).not.toBe(0)
+    expect(result.stderr).toContain("deny-native-web")
     expect(await Bun.file(settings()).exists()).toBe(false)
   })
 
@@ -48,7 +462,7 @@ describe("holyagent setup and doctor as commands", () => {
     const flags = ["setup", "--skip-ctx7", "--subagent-cache-ttl", "5m"]
     const first = await cli(flags)
     expect(first.code).toBe(0)
-    expect(first.stdout).toEndWith("added 10\n")
+    expect(first.stdout).toEndWith("added 7\n")
     const written = (await Bun.file(settings()).json()) as { subagentPromptCacheTtl?: string }
     expect(written.subagentPromptCacheTtl).toBe("5m")
     const second = await cli(flags)
@@ -57,7 +471,10 @@ describe("holyagent setup and doctor as commands", () => {
     const changes = second.stdout
       .split("\n")
       .filter((line) => /^[+!~-] /.test(line) && !/^~ (?:rg|fd): /.test(line))
-    expect(changes).toEqual(["~ scope: user (default)", "- ctx7: skipped by flag"])
+    expect(changes).toEqual([
+      "~ scope: user (default)",
+      "- ctx7: skipped by flag; anonymous documentation readiness was not verified",
+    ])
     expect(second.stdout).toEndWith("no changes\n")
   })
 
@@ -69,10 +486,14 @@ describe("holyagent setup and doctor as commands", () => {
     expect(await Bun.file(settings()).text()).toBe("[1]")
   })
 
-  test("setup in a cloud session skips ctx7 and still merges the settings", async () => {
-    const result = await cli(["setup"], { CLAUDE_CODE_REMOTE: "true" })
+  test("setup in a cloud session plans the ctx7 installation like anywhere else and merges the settings", async () => {
+    const plan = await cli(["setup", "--dry-run"], { CLAUDE_CODE_REMOTE: "true" })
+    expect(plan.code).toBe(0)
+    expect(plan.stdout).toContain("ctx7: would install")
+    expect(plan.stdout).not.toContain("skipped in a claude.ai cloud session")
+
+    const result = await cli(["setup", "--skip-ctx7"], { CLAUDE_CODE_REMOTE: "true" })
     expect(result.code).toBe(0)
-    expect(result.stdout.split("\n").filter((line) => line.startsWith("- "))).toHaveLength(1)
     expect(await Bun.file(settings()).exists()).toBe(true)
   })
 
@@ -88,18 +509,17 @@ describe("holyagent setup and doctor as commands", () => {
     expect(result.code).not.toBe(0)
   })
 
-  test("doctor exits 1 on a failing line and 0 when all pass; --fix in a cloud session merges the settings", async () => {
+  test("doctor exits 1 on a failing line, in a cloud session too, where a missing ctx7 fails like anywhere else", async () => {
     const failing = await cli(["doctor"], { CLAUDE_CODE_REMOTE: "true" })
     expect(failing.code).toBe(1)
     expect(failing.stdout).toContain("FAIL settings: ")
-    expect(failing.stdout).toContain("ok   ctx7: not installed in a claude.ai cloud session")
-
-    const fixed = await cli(["doctor", "--fix"], { CLAUDE_CODE_REMOTE: "true" })
-    expect(fixed.code).toBe(0)
-    expect(fixed.stdout).toContain("ok   settings: ")
+    expect(failing.stdout).toContain("FAIL ctx7: ")
 
     await writeCompleteSettings(join(home, "claude"))
-    expect((await cli(["doctor"], { CLAUDE_CODE_REMOTE: "true" })).code).toBe(0)
+    const settingsOnly = await cli(["doctor"], { CLAUDE_CODE_REMOTE: "true" })
+    expect(settingsOnly.code).toBe(1)
+    expect(settingsOnly.stdout).toContain("ok   settings: ")
+    expect(settingsOnly.stdout).toContain("FAIL ctx7: ")
   })
 
   test("doctor takes --fix and nothing else", async () => {

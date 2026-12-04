@@ -9,7 +9,37 @@
       "name": "holyagent",
       "source": "./packages/integrations/claude/dist",
       "description": "A root agent that plans work as Intents and Assignments and eighteen specialists it dispatches, with a CLI that keeps their state.",
-      "version": "0.3.4"
+      "version": "0.4.0"
+    },
+    {
+      "name": "hillclimb",
+      "source": "./packages/integrations/claude/dist/standalone/hillclimb",
+      "description": "Improve a measurable or visual outcome iteratively by testing small reversible changes against a repeatable baseline and retaining only verified gains. Use for optimization or design iteration, not a one-off edit.",
+      "version": "0.4.0"
+    },
+    {
+      "name": "web-design",
+      "source": "./packages/integrations/claude/dist/standalone/web-design",
+      "description": "Design or review responsive layout, interaction, semantics, and accessibility when changing a website or web app. Verify the rendered result against the platform’s visual acceptance criteria.",
+      "version": "0.4.0"
+    },
+    {
+      "name": "mobile-design",
+      "source": "./packages/integrations/claude/dist/standalone/mobile-design",
+      "description": "Design or review layouts, touch interactions, and accessibility for an iOS, iPadOS, or Android app. Use for phone and tablet experiences.",
+      "version": "0.4.0"
+    },
+    {
+      "name": "desktop-design",
+      "source": "./packages/integrations/claude/dist/standalone/desktop-design",
+      "description": "Design or review the layout, interaction, and accessibility of a desktop app on Windows, macOS, or GNOME. Use when working on a native desktop surface rather than a web page.",
+      "version": "0.4.0"
+    },
+    {
+      "name": "tui-design",
+      "source": "./packages/integrations/claude/dist/standalone/tui-design",
+      "description": "Design or review terminal layout, keyboard navigation, accessibility, and piped output when changing a terminal UI or interactive command-line tool.",
+      "version": "0.4.0"
     }
   ]
 }

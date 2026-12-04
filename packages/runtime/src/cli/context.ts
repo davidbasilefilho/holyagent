@@ -1,7 +1,8 @@
 import { Clock, Effect, Schema } from "effect"
 
 import { InvalidDraft } from "../domain/errors.ts"
-import { StdinMissing, Usage } from "./errors.ts"
+import { Usage } from "./errors.ts"
+import { nonBlank } from "./stdin.ts"
 import type { Host } from "./types.ts"
 
 /** The current time as ISO 8601 text, the form the records store. */
@@ -10,13 +11,7 @@ export const nowIso = Clock.currentTimeMillis.pipe(
 )
 
 /** Reads stdin as raw text, failing with StdinMissing when it is a terminal or blank. */
-export const readReport = (host: Host) =>
-  host.stdin.pipe(
-    Effect.filterOrFail(
-      (text) => text.trim() !== "",
-      () => new StdinMissing({ reason: "stdin was empty" }),
-    ),
-  )
+export const readReport = (host: Host) => host.stdin.pipe(nonBlank)
 
 const LITERAL_RUN = /(?:"[^"]*" \| ){4,}"[^"]*"/g
 

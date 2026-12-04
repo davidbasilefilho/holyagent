@@ -2,13 +2,15 @@ import { join } from "node:path"
 
 import { Effect } from "effect"
 
+import rootPackage from "../../../../package.json" with { type: "json" }
 import { bundleModule } from "../../../runtime/src/bundle.ts"
 import { PI_ROOT_PLACEHOLDER } from "../../../runtime/src/hooks/pi-context.ts"
 import type { Family } from "../../../runtime/src/instructions/families.ts"
 import { jsonText } from "../../../runtime/src/instructions/generated.ts"
-import { skillFiles, validateOwnedGuidance } from "../../../runtime/src/instructions/skills.ts"
+import { skillFiles, validateOwnedSkills } from "../../../runtime/src/instructions/skills.ts"
 import { SHELL_EXTERNAL, withoutSqlite } from "../../../runtime/src/pi/bash/bundle.ts"
 import { SHELL_BUNDLE } from "../../../runtime/src/pi/bash/protocol.ts"
+import { PI_SKILLS_FOLDER } from "../../../runtime/src/pi/skills.ts"
 import { PROMPT_TEMPLATES } from "../../../runtime/src/prompts/index.ts"
 import { bundleSetupTui } from "../../../runtime/src/setup/tui/build.ts"
 import { TUI_BUNDLE, TUI_SOURCE } from "../../../runtime/src/setup/tui/files.ts"
@@ -16,7 +18,7 @@ import { frontmatter } from "../../claude/src/agents.ts"
 import packageJson from "../package.json" with { type: "json" }
 import { agentFiles } from "./agents.ts"
 import { bunFlags } from "./bun-flags.ts"
-import { EXTRA_PI_FAMILIES, FAMILIES_FOLDER, familyAgents } from "./families.ts"
+import { EXTRA_PI_FAMILIES, FAMILIES_FOLDER, familyAgents, familySkills } from "./families.ts"
 import {
   DIST_DIRECTORY,
   type GeneratedFile,
@@ -75,7 +77,7 @@ export const PACKAGE_FILES: ReadonlyArray<string> = [
   FAMILIES_FOLDER,
   "prompts",
   "scripts",
-  "guidance",
+  PI_SKILLS_FOLDER,
 ]
 
 // The wrapper and its empty Bun config are the Claude plugin's, shared so the two cannot differ.
@@ -98,10 +100,11 @@ const inPackage = (path: string) => `${DIST_DIRECTORY}/${path}`
  * The manifest of the built package. The `pi-package` keyword makes it a Pi package, and the `pi`
  * key lists its resource folders, relative to the package root, which is where a `pi install` of
  * the built folder looks; Pi ignores `pi.subagents`, which `@tintinweb/pi-subagents` reads for the
- * folder of specialist agent files. Every host module is a peer dependency with the range `*`, as
- * Pi's package documentation requires. It lists no `dependencies`: Pi would install every one
- * whatever the user's config says and load none of them, since it loads a package only from the `pi
- * install` entry in its settings, which `holyagent setup` writes per config.
+ * folder of specialist agent files. The runtime modules remain wildcard peer dependencies supplied
+ * by the host. Their optional metadata lets a package manager install the standalone CLI while
+ * leaving the existing Pi installation in charge of the extension's runtime modules. Runtime
+ * dependencies supply the public setup renderer. Pi features are installed separately according to
+ * the user's configuration.
  */
 export const manifest = (): GeneratedFile => ({
   path: inPackage("package.json"),
@@ -130,7 +133,15 @@ export const manifest = (): GeneratedFile => ({
       // `@tintinweb/pi-subagents` loads the specialists from the folder this key names.
       subagents: { agents: ["./agents"] },
     },
+    dependencies: {
+      "@opentui/core": rootPackage.devDependencies["@opentui/core"],
+      "@opentui/solid": rootPackage.devDependencies["@opentui/solid"],
+      "solid-js": rootPackage.devDependencies["solid-js"],
+    },
     peerDependencies: packageJson.peerDependencies,
+    peerDependenciesMeta: Object.fromEntries(
+      HOST_MODULES.map((name) => [name, { optional: true }]),
+    ),
   }),
 })
 
@@ -268,13 +279,18 @@ const promptFiles = (): ReadonlyArray<GeneratedFile> =>
     content: `${frontmatter(generatedNote(`${PROMPTS_SOURCE}/${name}.md`), head)}\n${body}\n`,
   }))
 
-const skills = async (
-  family: Family,
-  folder = `guidance/${family}`,
-): Promise<ReadonlyArray<GeneratedFile>> =>
+/**
+ * A family's skills as native Pi skills, `skills/<family>/<name>/SKILL.md`. The manifest lists no
+ * skill folder: the extension adds the one the active model's family selects when Pi discovers
+ * resources, so a session lists one variant of each skill.
+ */
+const skills = async (family: Family): Promise<ReadonlyArray<GeneratedFile>> =>
   Effect.runPromise(skillFiles(family, generatedNote)).then((files) => {
-    validateOwnedGuidance(files)
-    return files.map(({ path, content }) => ({ path: inPackage(`${folder}/${path}`), content }))
+    validateOwnedSkills(files)
+    return files.map(({ path, content }) => ({
+      path: inPackage(`${familySkills(family)}/${path}`),
+      content,
+    }))
   })
 
 /**

@@ -555,13 +555,16 @@ describe("the factory", () => {
       "agent_start",
       "before_agent_start",
       "before_provider_request",
+      "context_with_system",
       "message_end",
       "provider_stream_event",
+      "resources_discover",
       "session_compact",
       "session_shutdown",
       "session_start",
       "session_tree",
       "tool_call",
+      "tool_result",
     ])
     // The Codex module's one tool is registered inactive, so no other provider has it.
     expect(api.tools.map((tool) => tool.name)).toEqual(["apply_patch"])
@@ -2080,9 +2083,11 @@ describe("a Windows package root", () => {
       allTools: ["read", "bash", "write", "edit", "powershell", "codemode"],
     })
     const windows = await run(healthy("/missing"), { ...WINDOWS, ...options() })
-    expect(windows.api.toolSets).toEqual([["read", "bash", "codemode", "powershell"]])
+    expect(windows.api.toolSets).toEqual([
+      ["read", "bash", "write", "edit", "codemode", "powershell"],
+    ])
     const elsewhere = await run(healthy("/missing"), options())
-    expect(elsewhere.api.toolSets).toEqual([["read", "bash", "codemode"]])
+    expect(elsewhere.api.toolSets).toEqual([["read", "bash", "write", "edit", "codemode"]])
   })
 
   test("the session role's core names the package folder with / only too", async () => {
@@ -3018,7 +3023,7 @@ describe("the root's tools", () => {
       activeTools: [...ACTIVE],
       allTools: [...ACTIVE, "codemode", "moonshot_fetch"],
     })
-    expect(api.toolSets).toEqual([["read", "bash", "todo", "codemode"]])
+    expect(api.toolSets).toEqual([["read", "bash", "write", "edit", "todo", "codemode"]])
   })
 
   test("are set before the first run reads them, once per start", async () => {
@@ -3095,7 +3100,7 @@ describe("the root's tools", () => {
       { activeTools: [...ACTIVE], allTools: [...ACTIVE, "codemode", "moonshot_fetch"] },
     )
     expect(delivered?.message?.customType).toBe(NOTICE_MESSAGE)
-    expect(api.toolSets).toEqual([["read", "bash", "todo", "codemode"]])
+    expect(api.toolSets).toEqual([["read", "bash", "write", "edit", "todo", "codemode"]])
   })
 
   test("a compaction that stops the start's collection does the start's work, once", async () => {
@@ -3123,7 +3128,7 @@ describe("the root's tools", () => {
     await api.emit("session_compact", { reason: "threshold" })
     await started
     await probesEnded(api, 2)
-    expect(api.toolSets).toEqual([["read", "bash", "todo", "codemode"]])
+    expect(api.toolSets).toEqual([["read", "bash", "write", "edit", "todo", "codemode"]])
     expect(piCalls(api)).toEqual(["auth check --provider kimi-coding --json", "--list-models"])
     await api.emit("session_compact", { reason: "threshold" })
     await Bun.sleep(20)
@@ -3151,7 +3156,7 @@ describe("the root's excluded tools", () => {
   // fff's tools under both name sets: override mode's, and the default mode's, which the package also
   // registers under `--fff-mode`, `PI_FFF_MODE` and a working directory it does not index.
   const FFF = ["grep", "find", "multi_grep", "ffgrep", "fffind", "fff-multi-grep"]
-  const EXCLUDED = ["write", "edit", "computer_use_click", "moonshot_search", "moonshot_fetch"]
+  const EXCLUDED = ["computer_use_click", "moonshot_search", "moonshot_fetch"]
   const webKit = JSON.stringify({
     ...DEFAULTS,
     pi: { ...DEFAULTS.pi, features: { ...DEFAULTS.pi.features, web: "pi-web-kit" } },
@@ -3166,8 +3171,12 @@ describe("the root's excluded tools", () => {
         blocked,
       )
     }
-    for (const name of ["read", "bash", "codemode", "todo", ...FFF])
+    for (const name of ["read", "bash", "write", "edit", "codemode", "todo", ...FFF])
       expect(await api.emit("tool_call", call(name))).toEqual([undefined])
+    for (const name of ["write", "edit"])
+      expect(await api.emit("tool_call", call(name, { parentToolCallId: "call-1" }))).toEqual([
+        undefined,
+      ])
   })
 
   test("the reason says which tool and what to do instead", async () => {
@@ -3240,11 +3249,13 @@ describe("the root's excluded tools", () => {
     expect(await api.emit("tool_call", call("read"))).toEqual([undefined])
   })
 
-  test("a project's pi.enable false still lifts them for another role", async () => {
+  test("a project's pi.enable false leaves only the desktop gate in an ordinary session", async () => {
     const { api, delivered } = await run(configs(project({ enable: false })), { flag: "session" })
     expect(delivered).toBeUndefined()
     for (const name of EXCLUDED)
-      expect(await api.emit("tool_call", call(name))).toEqual([undefined])
+      expect(await api.emit("tool_call", call(name))).toEqual(
+        name.startsWith("computer_use_") ? blocked : [undefined],
+      )
   })
 
   test("a project can add an exclusion but not take one away", async () => {
@@ -3387,10 +3398,12 @@ describe("the root's excluded tools", () => {
     })(api.pi)
     const started = api.emit("session_start", { reason: "startup" })
     await hold.entered
-    for (const name of EXCLUDED)
-      expect(await api.emit("tool_call", call(name))).toEqual(
-        name.startsWith("moonshot_") ? blocked : [undefined],
-      )
+    for (const name of EXCLUDED) {
+      const replies = await api.emit("tool_call", call(name))
+      if (name.startsWith("computer_use_"))
+        expect(replies).toContainEqual(expect.objectContaining({ block: true }))
+      else expect(replies).toEqual(name.startsWith("moonshot_") ? blocked : [undefined])
+    }
     hold.open()
     await started
   })
@@ -3416,17 +3429,21 @@ describe("the root's excluded tools", () => {
     }
   })
 
-  test("other sessions and a pi.enable that is off are not held to root exclusions", async () => {
+  test("non-root sessions keep their desktop gate until the user disables Pi integration", async () => {
     for (const options of [{ flag: "specialist" }, { flag: "session" }]) {
       const { api } = await run(healthy("/missing"), options)
       for (const name of EXCLUDED)
-        expect(await api.emit("tool_call", call(name))).toEqual([undefined])
+        expect(await api.emit("tool_call", call(name))).toEqual(
+          name.startsWith("computer_use_") ? blocked : [undefined],
+        )
     }
     const worker = await run(healthy("/missing"), { sessionName: "worker-implementation#a1b2c3d4" })
-    for (const name of EXCLUDED)
-      expect(await worker.api.emit("tool_call", call(name))).toEqual(
-        name.startsWith("moonshot_") ? blocked : [undefined],
-      )
+    for (const name of EXCLUDED) {
+      const replies = await worker.api.emit("tool_call", call(name))
+      if (name.startsWith("computer_use_"))
+        expect(replies).toContainEqual(expect.objectContaining({ block: true }))
+      else expect(replies).toEqual(name.startsWith("moonshot_") ? blocked : [undefined])
+    }
     const librarian = await run(healthy("/missing"), {
       sessionName: "librarian-lookup#a1b2c3d4",
       activeTools: ["moonshot_search", "moonshot_fetch"],
@@ -3456,13 +3473,13 @@ describe("the root's excluded tools", () => {
         ? { stdout: enabled ? CONFIG : DISABLED }
         : healthy("/missing")(callOf, runtime),
     )
-    expect(await api.emit("tool_call", call("write"))).toEqual(blocked)
+    expect(await api.emit("tool_call", call("computer_use_click"))).toEqual(blocked)
     enabled = false
     await api.emit("session_compact", {})
-    expect(await api.emit("tool_call", call("write"))).toEqual([undefined])
+    expect(await api.emit("tool_call", call("computer_use_click"))).toEqual([undefined])
     enabled = true
     await api.emit("session_compact", {})
-    expect(await api.emit("tool_call", call("write"))).toEqual(blocked)
+    expect(await api.emit("tool_call", call("computer_use_click"))).toEqual(blocked)
   })
 
   test("refuseExcludedTool matches names and patterns, and an empty list refuses nothing", () => {
@@ -3728,8 +3745,8 @@ describe("under T3 Code", () => {
     "mcp__t3-code__t3_pending_request",
     "mcp__t3-code__something_new",
   ]
-  const OTHERS = ["read", "bash", "todo", "tool_search", "mcp__other__lookup"]
-  const ALL = [...OTHERS, "write", "edit", "codemode", ...KEPT_T3, ...DROPPED_T3]
+  const OTHERS = ["read", "bash", "todo", "tool_search", "mcp__other__lookup", "write", "edit"]
+  const ALL = [...OTHERS, "codemode", ...KEPT_T3, ...DROPPED_T3]
   const call = (toolName: string) => ({ toolName, toolCallId: "call-1/1", input: {} })
 
   /** A `ctx.ui` that records every member the extension reads and every call it makes. */
@@ -3763,7 +3780,6 @@ describe("under T3 Code", () => {
   test("the root's tools lose every T3 tool but the kept families, in both spellings, once at the start", async () => {
     const { api } = await t3("full-access")
     expect(api.toolSets).toEqual([[...OTHERS, "codemode", ...KEPT_T3]])
-    expect(api.toolSets[0]).not.toContain("write")
     for (const name of DROPPED_T3) expect(api.pi.getActiveTools()).not.toContain(name)
   })
 
@@ -3825,6 +3841,67 @@ describe("under T3 Code", () => {
     }
     for (const name of [...KEPT_T3, ...OTHERS, "codemode", "mcp__other__delegate_task"])
       expect(await api.emit("tool_call", call(name))).toEqual([undefined])
+  })
+
+  test("a built-in search does not advertise blocked matches in the current turn or a restored transcript", async () => {
+    const allowed = "mcp__t3-code__preview_snapshot"
+    const blocked = "mcp__t3-code__list_thread_issues"
+    const alias = "mcp__t3_code__list_thread_issues"
+    const { api } = await t3("full-access", {
+      toolInfo: [
+        { name: "tool_search", sourceInfo: { path: "builtin:tool-search" } },
+        { name: allowed, description: "Take a snapshot.\nSecond line." },
+        { name: blocked },
+        { name: alias },
+      ],
+    })
+    api.pi.setActiveTools([...api.pi.getActiveTools(), allowed, blocked, alias])
+    expect(
+      await api.emit("tool_result", {
+        toolName: "tool_search",
+        details: { loaded: [allowed, blocked, alias] },
+      }),
+    ).toEqual([
+      {
+        content: [
+          { type: "text", text: expect.stringContaining(`- ${allowed}: Take a snapshot.`) },
+        ],
+        details: { loaded: [allowed] },
+      },
+    ])
+    expect(api.pi.getActiveTools()).toContain(allowed)
+    expect(api.pi.getActiveTools()).not.toContain(blocked)
+    expect(api.pi.getActiveTools()).not.toContain(alias)
+
+    const declaration = (name: string) => ({
+      name,
+      description: "",
+      parameters: { type: "object" },
+    })
+    const initial = {
+      role: "system",
+      content: "keep initial instructions",
+      toolsAdded: [declaration("read")],
+    }
+    const later = {
+      role: "system",
+      content: "keep later instructions",
+      toolsAdded: [declaration(allowed), declaration(blocked)],
+      toolsRemoved: [{ name: alias }, { name: "write" }],
+    }
+    const user = { role: "user", content: "keep the turn" }
+    expect(await api.emit("context_with_system", { messages: [initial, user, later] })).toEqual([
+      {
+        messages: [
+          initial,
+          user,
+          { ...later, toolsAdded: [declaration(allowed)], toolsRemoved: [{ name: "write" }] },
+        ],
+      },
+    ])
+    expect(await api.emit("context_with_system", { messages: [initial, user] })).toEqual([
+      undefined,
+    ])
   })
 
   test("a child keeps its tools and is not refused its calls", async () => {
@@ -3896,7 +3973,7 @@ describe("under T3 Code", () => {
         activeTools: [...ALL],
         startOnly: true,
       })
-      expect(api.toolSets).toEqual([ALL.filter((name) => name !== "write" && name !== "edit")])
+      expect(api.toolSets).toEqual([ALL])
       for (const name of DROPPED_T3)
         expect(await api.emit("tool_call", call(name))).toEqual([undefined])
       const messages = await nextMessages(api)
@@ -4022,10 +4099,10 @@ describe("under the Codex provider", () => {
     },
   )
 
-  test("the root routes to the chosen family's private guidance and preserves unrelated skills", async () => {
+  test("the root routes to the chosen family's skills and preserves unrelated skills", async () => {
     // Model-facing paths keep forward slashes even when the package lives on a Windows drive.
     const guidance = (family: "gpt-6.2" | "kimi-k3.1") =>
-      `${toPosix(PACKAGE_ROOT)}/guidance/${family}/ci-watch/SKILL.md`
+      `${toPosix(PACKAGE_ROOT)}/skills/${family}/babysit/SKILL.md`
     const unrelated = "<skill><location>/user/skills/unrelated/SKILL.md</location></skill>"
     const input = `${PI_PROMPT}\n${unrelated}`
     const gpt = await run(codexConfig(), { systemPrompt: input, pi: codexPi })
@@ -4041,6 +4118,24 @@ describe("under the Codex provider", () => {
     expect(kimi.delivered?.systemPrompt).toContain(guidance("kimi-k3.1"))
     expect(kimi.delivered?.systemPrompt).not.toContain(guidance("gpt-6.2"))
   })
+
+  test.each([
+    [undefined, "kimi-k3.1"],
+    [{ provider: "kimi-coding-global", id: "kimi-k3.1" }, "kimi-k3.1"],
+    [{ provider: "openai-codex", id: "gpt-6.2-sol" }, "gpt-6.2"],
+    [{ provider: "openai-codex", id: "gpt-6.1-terra" }, "gpt-6"],
+  ] as const)(
+    "Pi lists the skills of the family the active model %j selects, one folder only",
+    async (model, family) => {
+      const { api } = await run(healthy("/missing"), {
+        startOnly: true,
+        ...(model === undefined ? {} : { model }),
+      })
+      expect(await api.emit("resources_discover", { reason: "startup", cwd: SESSION_CWD })).toEqual(
+        [{ skillPaths: [join(PACKAGE_ROOT, "skills", family)] }],
+      )
+    },
+  )
 
   test("a specialist that writes gets apply_patch beside the tools it has; the others and the root do not", async () => {
     const tools = ["read", "write", "edit", "bash", "apply_patch"]
@@ -4068,7 +4163,7 @@ describe("under the Codex provider", () => {
       pi: codexPi,
     })
     for (const set of root.api.toolSets) expect(set).not.toContain("apply_patch")
-    expect(root.api.toolSets.at(-1)).not.toContain("write")
+    expect(root.api.toolSets.at(-1)).toContain("write")
   })
 
   test("under the Kimi provider no specialist gets apply_patch and no prompt is swapped", async () => {
@@ -4218,14 +4313,41 @@ describe("the MCP servers of the screen capability", () => {
       expect(
         (await registered(`${name}#a1b2c3d4`)).map((server) => server.name),
         name,
-      ).toEqual([name.endsWith("-headless-screen") ? "browser_use" : "browse"])
+      ).toEqual(
+        name.endsWith("-headless-screen")
+          ? ["browser_use"]
+          : name.endsWith("-visual-screen")
+            ? ["holyagent_cua_driver", "browse"]
+            : ["browse"],
+      )
   })
 
-  test("the root and the specialists without the capability register none, so no other process starts the server", async () => {
+  test("the root registers no servers and a visual specialist does not need browser access to get Cua", async () => {
     expect(await registered(undefined)).toEqual([])
     for (const name of SPECIALIST_NAMES)
-      expect(await registered(`${name}#a1b2c3d4`), name).toEqual([])
+      expect(
+        (await registered(`${name}#a1b2c3d4`)).map((server) => server.name),
+        name,
+      ).toEqual(name.endsWith("-visual") ? ["holyagent_cua_driver"] : [])
     expect(await registered("my chat#1")).toEqual([])
+  })
+
+  test("a managed ordinary session does not use a retained legacy desktop tool", async () => {
+    const { api } = await run(configWith({}), {
+      flag: "session",
+      env: DISPLAY,
+      startOnly: true,
+    })
+    expect(api.mcpServers).toEqual([])
+    expect(
+      await api.emit("tool_call", {
+        toolName: "computer_use_click",
+        toolCallId: "t1",
+        input: {},
+      }),
+    ).toEqual([
+      { block: true, reason: "HolyAgent no longer uses the legacy Pi desktop extension." },
+    ])
   })
 
   test("a headless screen specialist registers holyagent's browser-server, which runs the browser-use server, from the home folder", async () => {
@@ -4306,13 +4428,16 @@ describe("the MCP servers of the screen capability", () => {
 
     test("a normal screen specialist still registers browse", async () => {
       const { api } = await started("worker-visual-screen", T3_HOSTED, "rpc")
-      expect(api.mcpServers.map((server) => server.name)).toEqual(["browse"])
+      expect(api.mcpServers.map((server) => server.name)).toEqual([
+        "holyagent_cua_driver",
+        "browse",
+      ])
     })
   })
 
-  test("browser use switched off registers none, and the specialist is told", async () => {
+  test("a non-visual specialist without browser use is told that no screen server is registered", async () => {
     const { api, delivered } = await run(configWith({ browserUse: false }), {
-      sessionName: "worker-visual-screen#a1b2c3d4",
+      sessionName: "worker-implementation-screen#a1b2c3d4",
       env: DISPLAY,
     })
     expect(api.mcpServers).toEqual([])
@@ -4426,7 +4551,8 @@ describe("auto-review under the extension", () => {
         autoReview: review.autoReview ?? DEFAULTS.pi.autoReview,
       },
     })
-  const ON = withReview({})
+  const UNSET = withReview({})
+  const ON = withReview({ features: { autoReview: true } })
   const OFF = withReview({ features: { autoReview: false } })
   const PROJECT_OFF = withReview({
     features: { autoReview: false },
@@ -4460,12 +4586,12 @@ describe("auto-review under the extension", () => {
       | { block?: boolean; reason?: string }
       | undefined
 
-  test("is on from the session's start, before any config is read", async () => {
+  test("stays off until a verified user opt-in is read", async () => {
     const hold = gate()
     const api = fakeApi(
       (callOf, runtime) =>
         runtime[0] === "config"
-          ? gated(hold, { stdout: `${OFF}\n` }, callOf.signal)
+          ? gated(hold, { stdout: `${ON}\n` }, callOf.signal)
           : healthy("/missing")(callOf, runtime),
       undefined,
       SESSION_CWD,
@@ -4477,11 +4603,13 @@ describe("auto-review under the extension", () => {
       platform: "linux",
       bunSearch: BUN_SEARCH,
     })(api.pi)
+    expect(await reviewed(api)).toBeUndefined()
     const started = api.emit("session_start", { reason: "startup" })
     await hold.entered
-    expect((await reviewed(api))?.block).toBe(true)
+    expect(await reviewed(api)).toBeUndefined()
     hold.open()
     await started
+    expect((await reviewed(api))?.block).toBe(true)
   })
 
   test("a project config that turns it off or rewrites its policy changes nothing", async () => {
@@ -4502,20 +4630,22 @@ describe("auto-review under the extension", () => {
     expect((await reviewed(api))?.block).toBe(true)
   })
 
-  test("a user config that cannot be read keeps it on", async () => {
+  test("a user config that cannot be read cannot opt in", async () => {
     const { api } = await session(
       () => "",
-      () => mergedOf(OFF),
-    )
-    expect((await reviewed(api))?.block).toBe(true)
-  })
-
-  test("only the user's own config turns it off", async () => {
-    const { api } = await session(
-      () => OFF,
       () => mergedOf(ON),
     )
     expect(await reviewed(api)).toBeUndefined()
+  })
+
+  test("a project cannot enable auto-review when the user has not set it or has turned it off", async () => {
+    for (const user of [UNSET, OFF]) {
+      const { api } = await session(
+        () => user,
+        () => mergedOf(ON),
+      )
+      expect(await reviewed(api)).toBeUndefined()
+    }
   })
 
   test("is fixed for the session: a config written later, read by a compaction, changes nothing", async () => {

@@ -1,0 +1,140 @@
+import { version } from "../../../../../package.json" with { type: "json" }
+import { type RoleTask, ROUTES } from "../../../../core/src/domain/route.ts"
+import visualCaptures from "../../instructions/gpt-6.2/roles/reviewer/visual/captures.md" with { type: "text" }
+import evidenceAndSteering from "../../instructions/gpt-6.2/root/evidence-and-steering.md" with { type: "text" }
+import evidenceArbitration from "../../instructions/gpt-6.2/root/evidence-arbitration.md" with { type: "text" }
+import recoverWork from "../../instructions/gpt-6.2/root/recover-work.md" with { type: "text" }
+import libraryDocumentation from "../../instructions/gpt-6.2/specialist/library-documentation.md" with { type: "text" }
+import { usesLibraryDocumentation } from "../../instructions/library-documentation.ts"
+import catalog from "./catalog.generated.json" with { type: "json" }
+
+/** The package version used by Codex's plugin cache. */
+export const CODEX_ASSET_VERSION = version
+
+/** The name of the locally provisioned native Codex marketplace. */
+export const CODEX_MARKETPLACE = "holyagent-local"
+
+/** The selector accepted by `codex plugin add`. */
+export const CODEX_PLUGIN = `holyagent@${CODEX_MARKETPLACE}`
+
+/** The default model of the native Codex integration. */
+export const CODEX_MODEL = "gpt-6.2-sol"
+
+/** The ordinary root reasoning effort for native Codex. */
+export const CODEX_DEFAULT_EFFORT = "medium"
+
+/** Native startup note: the root rules Codex has no agent file to carry. Skills hold the rest. */
+export const CODEX_STARTUP_NOTE = `# HolyAgent
+
+If you are a specialist, stay in your assigned scope, verify your result, and report it to the root. Do not delegate.
+
+If you are the root, handle straightforward work directly and verify the result at its real entry point. For independent work, give each specialist an Assignment with the outcome, acceptance evidence, inputs, constraints and owned paths. Start only independent work together, sequence the rest and keep each review independent of the work it reviews. When delegating library research, use a documentation-capable role. For visual work, load the HolyAgent dev-server skill first. Use only the native tools the host actually exposes. Ask a decision the user owns through the native question tool, synchronously when it blocks the next action and asynchronously only when the host offers it and independent work can continue; an answer is not an approval. When only specialist work remains, use the native wait tool (on Codex V1 0.172.0, pass \`timeout_ms: 1200000\` when its schema allows it) or completion notices; an activity notice is progress, not completion. Steer a running specialist through the host's supported control when a correction changes its work, stop work whose authorization was withdrawn, and keep valid results and independent work going while a decision is pending. If delegation or another required control is unavailable, say so, continue authorized direct work and leave required independent checks open.
+
+After every relevant push or merge and when opening or updating a pull request, use the HolyAgent babysit skill without waiting for another request. Verify exact-revision checks and reviews, and verify the expected outputs after any authorized merge. Recheck head, approvals, checks and protections before an authorized merge, and leave a regression, a missing required check or an unresolved review unmerged. Review trust-boundary changes independently. Update the durable Intent and affected Assignments when the available state controls support it, keep unresolved gates open and say what stays unrecorded.
+
+${recoverWork.trim()}
+
+${evidenceAndSteering.trim()}
+
+${evidenceArbitration.trim()}
+`
+
+/** One UTF-8 file to stage under the marketplace root or Codex home. */
+export interface CodexAsset {
+  readonly path: string
+  readonly content: string
+}
+
+const json = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`
+const plugin = "plugins/holyagent"
+
+/** The shared GPT-6.2 skills and support files embedded for offline setup and export. */
+export const codexSkillFiles: ReadonlyArray<CodexAsset> = catalog
+
+/** Files of a local marketplace containing the native HolyAgent plugin. */
+export const codexMarketplaceFiles = (
+  assetVersion = CODEX_ASSET_VERSION,
+): ReadonlyArray<CodexAsset> => [
+  {
+    path: ".agents/plugins/marketplace.json",
+    content: json({
+      name: CODEX_MARKETPLACE,
+      plugins: [
+        {
+          name: "holyagent",
+          source: { source: "local", path: `./${plugin}` },
+          policy: { installation: "AVAILABLE", authentication: "ON_INSTALL" },
+          category: "Productivity",
+        },
+      ],
+    }),
+  },
+  {
+    path: `${plugin}/.codex-plugin/plugin.json`,
+    content: json({
+      name: "holyagent",
+      version: assetVersion,
+      description: "Scope, ownership and evidence for Codex work.",
+      skills: "./skills/",
+      interface: { displayName: "HolyAgent" },
+    }),
+  },
+  ...codexSkillFiles.map(({ path, content }) => ({ path: `${plugin}/${path}`, content })),
+]
+
+const roleProfiles = {
+  "Explorer.map": ["low", "Map the requested code paths and point to the files that own them."],
+  "Explorer.lookup": ["low", "Find a specific fact in the codebase and cite its source."],
+  "Explorer.trace": ["medium", "Trace how the target behavior reaches its callers and effects."],
+  "Librarian.lookup": ["low", "Find the requested fact in authoritative documentation."],
+  "Librarian.research": ["medium", "Reconcile primary sources and identify unresolved questions."],
+  "Worker.mechanical": ["low", "Apply the specified mechanical change and check its coverage."],
+  "Worker.implementation": ["medium", "Implement the scoped change and verify its behavior."],
+  "Worker.integration": ["medium", "Connect the components and exercise their normal entry point."],
+  "Worker.operations": ["medium", "Run the scoped operation and report its observed result."],
+  "Worker.validation": ["low", "Exercise the stated acceptance criteria and record the outcomes."],
+  "Worker.debugging": ["high", "Isolate the cause of ambiguous behavior and verify the repair."],
+  "Worker.visual": ["medium", "Implement the visual change and inspect it at the intended size."],
+  "Reviewer.visual": ["high", "Review the rendered artifact and reproduce material visual issues."],
+  "Reviewer.code": ["medium", "Find and prioritize actionable correctness regressions."],
+  "Reviewer.testing": ["medium", "Find material coverage gaps and unreliable verification."],
+  "Reviewer.audit": ["high", "Check the substantive requirements against observable evidence."],
+  "Reviewer.security": ["high", "Review security boundaries and substantiate material findings."],
+  "Reviewer.artifact": ["medium", "Review the artifact against its audience and requirements."],
+} as const satisfies Record<RoleTask, readonly ["low" | "medium" | "high", string]>
+
+const nativeVisualReview = [
+  "Use only the available, authorized read-only capture and inspection tools. Do not edit the target or use another tool to bypass a restriction.",
+  visualCaptures.replace(/^You have no shell\.\s*/, "").trim(),
+].join("\n\n")
+
+/** Standalone role files for `agents/` under Codex home, separate from the plugin. */
+export const codexRoleFiles = (): ReadonlyArray<CodexAsset> =>
+  ROUTES.map(({ roleTask, agent, mutability, independence }) => {
+    const [effort, purpose] = roleProfiles[roleTask]
+    const name = `holyagent-${agent}`
+    const scope =
+      mutability === "ReadOnly"
+        ? "Inspect and report without editing project files."
+        : "Make changes within the paths or resources assigned to you."
+    const evidence =
+      independence === "IndependentReview"
+        ? "Review independently of implementation. Cite concrete evidence for each material finding."
+        : "Report what changed, the checks run and any unresolved blockers."
+    const instructions = [
+      `${purpose} ${scope} ${evidence} Keep Unknown or skipped checks distinct from Passed.`,
+      ...(usesLibraryDocumentation(roleTask) ? [libraryDocumentation.trim()] : []),
+      ...(roleTask === "Reviewer.visual" ? [nativeVisualReview] : []),
+    ].join("\n\n")
+    return {
+      path: `agents/${name}.toml`,
+      content: [
+        `name = ${JSON.stringify(name)}`,
+        `description = ${JSON.stringify(purpose)}`,
+        `model = ${JSON.stringify(CODEX_MODEL)}`,
+        `model_reasoning_effort = ${JSON.stringify(effort)}`,
+        `developer_instructions = ${JSON.stringify(instructions)}`,
+        "",
+      ].join("\n"),
+    }
+  })

@@ -7,15 +7,13 @@ It has two layers:
 - **Shared runtime** (`packages/runtime`): the domain (Intents, Assignments, the specialist routes, warm reuse), the state under `.holyagent/`, the `vcs` commands, the instruction text and the command surface the root calls.
 - **Per-harness integrations** (`packages/integrations/*`): code that turns the runtime into a plugin for one harness. `packages/integrations/claude` generates the Claude Code plugin.
 
-[T3 Code with the Pi provider](usage.md#install) is the only supported interface. Use [the quickstart](usage.md#install) to install it, run `holyagent setup` and check it with `holyagent doctor`. If you used standalone Pi or Claude Code, see [migration](usage.md#migrate-to-t3-code).
-
-The Claude integration is retained internally. References to its settings and hooks elsewhere describe development or historical behavior, not a supported standalone workflow.
+HolyAgent maintains official support for [Claude Code](install/claude-code.md), [T3 Code with Pi](install/t3-pi.md), and [Codex](install/codex-native.md). Choose the route that matches your host in [INSTALL.md](../INSTALL.md).
 
 ## Pages
 
 | Page                                             | Read it for                                                                                           |
 | ------------------------------------------------ | ----------------------------------------------------------------------------------------------------- |
-| [usage.md](usage.md)                             | T3 Code installation, first-launch setup, migration and legacy reference                              |
+| [usage.md](usage.md)                             | Installation, host configuration, startup and migration                                               |
 | [requirements.md](requirements.md)               | What must be installed and which environments work                                                    |
 | [components.md](components.md)                   | What HolyAgent installs and configures, and why                                                       |
 | [commit-authorship.md](commit-authorship.md)     | How commits and PRs are made, who is author and committer, how text is cleaned                        |

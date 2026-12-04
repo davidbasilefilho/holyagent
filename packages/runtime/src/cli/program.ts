@@ -2,26 +2,29 @@ import { constants, fstatSync, type Stats } from "node:fs"
 import { open, stat } from "node:fs/promises"
 import { resolve } from "node:path"
 
-import { encode, escapeString, rawString } from "@toon-format/toon"
 import { Cause, Effect, Schema } from "effect"
 
-import { version } from "../../../../package.json" with { type: "json" }
 import { type AgentHost, type HostWords, wordsFor } from "../domain/host.ts"
 import { PI_PROJECT_FLAG, projectOf } from "../hooks/pi-project.ts"
+import { renderSetupResult, SetupResult } from "../setup/tui/result-file.ts"
+import type { PublicHelp } from "../setup/tui/types.ts"
 import { StateIo } from "../state/errors.ts"
 import { stateDirectory } from "../state/layout.ts"
 import { WorkTree } from "../state/local.ts"
 import { updateState } from "../state/store.ts"
 import { resolveState } from "../state/tree.ts"
+import { encodeRecord } from "../toon.ts"
 import { vcsLive } from "../vcs/live.ts"
 import { adaptAgentInput, agentInputHelp } from "./agent-input.ts"
 import { INPUT_FLAG, parseArgs, stringFlag } from "./args.ts"
+import { CODEX_CLOUD_SETUP } from "./codex-cloud.ts"
 import { COMMANDS } from "./commands.ts"
 import { agentHostOf, loadConfig } from "./config.ts"
 import { decodeInputValueBy, decodeJsonInputBy, readInputBy, readReport } from "./context.ts"
 import { describeFailure, plainText, StdinMissing, Usage } from "./errors.ts"
+import { publicCommandHelp } from "./public-help.ts"
 import { PUBLIC_MAINTENANCE_COMMANDS } from "./public-maintenance.ts"
-import { SETUP_COMMANDS } from "./setup.ts"
+import { PUBLIC_SETUP_COMMANDS, SETUP_COMMANDS } from "./setup.ts"
 import {
   type Call,
   type CliSurface,
@@ -31,27 +34,20 @@ import {
   Verbatim,
   WithTrailer,
 } from "./types.ts"
+import { cliVersion } from "./version.ts"
 
 /** What one run prints and the exit code it ends with. */
 export interface Result {
   readonly stdout: string
   readonly stderr: string
   readonly code: number
+  /** Public setup presentation data, separate from its plain stdout. */
+  readonly setupResult?: SetupResult
+  /** Extra layout information for bare public help, independent of its plain stdout. */
+  readonly publicHelp?: PublicHelp
 }
 
-/** Encodes TOON without terminal control bytes, preserving the decoded values and keys. */
-export const encodeRecord = (value: unknown): string =>
-  encode(value, {
-    // TOON's encoder quotes keys containing C1 controls, but may leave such values unquoted.
-    // Force only those values into quoted strings so the Unicode escapes decode correctly.
-    replacer: (_key, item) =>
-      typeof item === "string" && /[\u007f-\u009f]/.test(item)
-        ? rawString(`"${escapeString(item)}"`)
-        : item,
-  }).replace(
-    /[\u007f-\u009f]/g,
-    (character) => `\\u${character.charCodeAt(0).toString(16).padStart(4, "0")}`,
-  )
+export { encodeRecord } from "../toon.ts"
 
 /** Renders a structured command result and its optional plain-text trailer. */
 export const renderRecord = (output: unknown): string =>
@@ -81,35 +77,22 @@ const help = (command: Command, words: HostWords): string => {
   ].join("\n")
 }
 
-const publicSetupCommands = SETUP_COMMANDS.map((command): Command => {
-  // These are retained for the host's private setup, never for the public T3 Code workflow.
-  const { "subagent-cache-ttl": _claudeOnly, ...flags } = command.flags
-  return {
-    ...command,
-    flags,
-    usage: command.usage.replace(" [--subagent-cache-ttl 1h|5m]", ""),
-    notes: command.notes?.filter((note) => !/internal Claude|claude\.ai cloud/.test(note)) ?? [],
-  }
-})
-const install = publicSetupCommands.find((command) => command.path[0] === "setup")
-const publicCommands = [
-  ...(install === undefined
-    ? []
-    : [
-        {
-          ...install,
-          path: ["install"],
-          usage: install.usage.replace(/^setup\b/, "install"),
-          summary: "Set up the HolyAgent installation for T3 Code",
-        },
-      ]),
-  ...publicSetupCommands,
+const [, hostDoctor] = SETUP_COMMANDS
+const publicCommands: ReadonlyArray<Command> = [
+  ...PUBLIC_SETUP_COMMANDS,
+  {
+    ...hostDoctor,
+    notes: hostDoctor.notes.filter((note) => !/internal Claude|claude\.ai cloud/.test(note)),
+  },
   ...PUBLIC_MAINTENANCE_COMMANDS,
-] satisfies ReadonlyArray<Command>
-const agentCommands = COMMANDS.filter(
-  ({ path: [group] }) =>
-    group !== "setup" && group !== "doctor" && group !== "hook" && group !== "browser-server",
-)
+]
+const agentCommands = [
+  ...COMMANDS.filter(
+    ({ path: [group] }) =>
+      group !== "setup" && group !== "doctor" && group !== "hook" && group !== "browser-server",
+  ),
+  CODEX_CLOUD_SETUP,
+]
 const commandsFor = (surface: CliSurface) =>
   surface === "agent" ? agentCommands : surface === "public" ? publicCommands : COMMANDS
 
@@ -120,15 +103,21 @@ const listed = (commands: ReadonlyArray<Command>, host: AgentHost) =>
 const topHelp = (commands: ReadonlyArray<Command>, words: HostWords, surface: CliSurface): string =>
   [
     ...(surface === "public"
-      ? ["Manage your HolyAgent installation for T3 Code.", "Run holyagent <command> [options]."]
+      ? [
+          "Manage your HolyAgent installation.",
+          "Run `holyagent setup` in a terminal to choose integrations.",
+          "Run holyagent <command> [options].",
+        ]
       : [
           "Run holyagent <command> [args]. Give JSON with --input '<json>' or stdin; results use TOON.",
           "Errors go to stderr with a hint: line. Exit codes: 2 for usage, 3 for refused work, 4 for state or I/O failure.",
         ]),
-    ...commands.map((command) => {
-      const { usage, summary } = forWords(command, words)
-      return `${usage}  ${summary}`
-    }),
+    ...commands
+      .filter((command) => surface !== "public" || command.path.length === 1)
+      .map((command) => {
+        const { usage, summary } = forWords(command, words)
+        return `${usage}  ${summary}`
+      }),
     "Run holyagent help [command] for details.",
   ].join("\n")
 
@@ -199,8 +188,33 @@ const showHelp = (
   const output =
     path.length === 0
       ? topHelp(commands, words, surface)
-      : commands.map((command) => help(command, words)).join("\n")
+      : commands
+          .map((command) =>
+            surface === "public"
+              ? publicCommandHelp(forWords(command, words))
+              : help(command, words),
+          )
+          .join("\n")
   return { stdout: `${output}\n`, stderr: "", code: 0 }
+}
+
+// Public commands normally return formatted reports. Keep future structured results human too;
+// the agent and private host protocols still go through their own encoders.
+const publicStatus = (value: unknown): string => {
+  if (Array.isArray(value)) return value.map((entry) => "- " + publicStatus(entry)).join("\n")
+  if (value === null || value === undefined) return ""
+  if (typeof value === "string") return plainText(value)
+  if (typeof value === "number" || typeof value === "boolean" || typeof value === "bigint")
+    return String(value)
+  if (typeof value !== "object") return ""
+  return Object.entries(value)
+    .filter(([, entry]) => entry !== undefined)
+    .map(([key, entry]) => {
+      const label = key.replaceAll(/[-_]|(?=[A-Z])/g, " ").trim()
+      const text = publicStatus(entry)
+      return `${plainText(label.charAt(0).toUpperCase() + label.slice(1))}: ${text}`
+    })
+    .join("\n")
 }
 
 const agentReportError = (path: string) =>
@@ -294,6 +308,8 @@ const callFor = (
       vcs: host.vcs ?? vcsLive(root, host.env),
       terminal: surface === "agent" ? undefined : host.terminal,
       t3Workflow: surface === "public" || (host.t3Workflow ?? false),
+      installedPackageRoot: surface === "public" ? host.installedPackageRoot : undefined,
+      packageManifest: host.packageManifest,
       setupTui: host.setupTui,
       input: (schema) => inputBy(() => schema),
       inputBy,
@@ -355,12 +371,28 @@ const projectContext = (given: ReadonlyArray<string>, host: Host, surface: CliSu
 const execute = (given: ReadonlyArray<string>, initialHost: Host, surface: CliSurface) =>
   Effect.gen(function* () {
     const { argv: projectArgs, host } = yield* projectContext(given, initialHost, surface)
-    const argv = asFlag(projectArgs)
-    const [first] = argv
+    const request = asFlag(projectArgs)
+    const argv =
+      surface === "public" && request[0] === "install" ? ["setup", ...request.slice(1)] : request
+    const [first, second] = argv
     const commands = commandsFor(surface)
     if (first === undefined || isHelp(first)) {
       const agent = yield* hostForText(host.env)
-      return showHelp(listed(commands, agent), agent, surface)
+      const visible = listed(commands, agent)
+      const result = showHelp(visible, agent, surface)
+      return surface === "public" && given.length === 0
+        ? {
+            ...result,
+            publicHelp: {
+              commands: visible.flatMap((command) => {
+                const [name] = command.path
+                return command.path.length === 1 && name !== undefined && name !== "setup"
+                  ? [{ name, summary: forWords(command, wordsFor(agent)).summary }]
+                  : []
+              }),
+            },
+          }
+        : result
     }
     if (first === "--version" || first === "-v") {
       if (surface === "agent" && argv.length > 1)
@@ -368,6 +400,7 @@ const execute = (given: ReadonlyArray<string>, initialHost: Host, surface: CliSu
           message: "The version flag takes no arguments",
           hint: "Run holyagent-cli --version.",
         })
+      const version = yield* cliVersion(host.packageManifest)
       return surface === "agent"
         ? toon({ version })
         : { stdout: `${version}\n`, stderr: "", code: 0 }
@@ -375,13 +408,20 @@ const execute = (given: ReadonlyArray<string>, initialHost: Host, surface: CliSu
     const command = commands.find((candidate) =>
       candidate.path.every((word, index) => argv[index] === word),
     )
+    if (command === undefined && surface === "agent") {
+      const prefix = isHelp(argv.at(-1)) ? argv.slice(0, -1) : argv
+      const children = commands.filter(
+        ({ path }) =>
+          path.length > prefix.length && prefix.every((word, index) => word === path[index]),
+      )
+      if (children.length > 0) {
+        const agent = yield* hostForText(host.env)
+        return showHelp(listed(children, agent), agent, surface, prefix)
+      }
+    }
     if (command === undefined) {
       const group = commands.filter((candidate) => candidate.path[0] === first)
-      if (
-        group.length > 0 &&
-        (argv.length === 1 ||
-          (surface === "agent" ? argv.length === 2 && isHelp(argv[1]) : requestsHelp(argv)))
-      ) {
+      if (group.length > 0 && surface !== "agent" && (argv.length === 1 || requestsHelp(argv))) {
         const agent = yield* hostForText(host.env)
         return showHelp(listed(group, agent), agent, surface, [first])
       }
@@ -394,6 +434,17 @@ const execute = (given: ReadonlyArray<string>, initialHost: Host, surface: CliSu
             : `Run \`${program} --help\` for the commands.`,
       })
     }
+    if (
+      surface === "public" &&
+      first === "setup" &&
+      command.path.length === 1 &&
+      second !== undefined &&
+      !second.startsWith("-")
+    )
+      return yield* new Usage({
+        message: `Unknown setup harness ${second}`,
+        hint: "Choose pi, claude or codex. Run `holyagent setup --help` for options.",
+      })
     const provided = argv.slice(command.path.length)
     if ((surface === "agent" || command.passthrough !== true) && requestsHelp(provided)) {
       const agent = yield* hostForText(host.env)
@@ -406,7 +457,7 @@ const execute = (given: ReadonlyArray<string>, initialHost: Host, surface: CliSu
     const args =
       command.raw === true
         ? { positionals: rest, flags: {} }
-        : yield* parseArgs(rest, command.flags, usage)
+        : yield* parseArgs(rest, command.flags, usage, command.shortFlags)
     const count = args.positionals.length
     if (
       command.raw !== true &&
@@ -415,7 +466,7 @@ const execute = (given: ReadonlyArray<string>, initialHost: Host, surface: CliSu
     )
       return yield* new Usage({
         message: `Expected ${command.positionals} argument(s), got ${count}`,
-        hint: `Usage: holyagent ${usage}`,
+        hint: `Usage: ${surface === "agent" ? "holyagent-cli" : "holyagent"} ${usage}`,
       })
     const emitted: Array<string> = []
     const capture = (text: string) => Effect.sync(() => void emitted.push(text))
@@ -438,6 +489,13 @@ const execute = (given: ReadonlyArray<string>, initialHost: Host, surface: CliSu
     const call = yield* callFor(args, host, emit, command, surface, adapted?.input, report)
     // The Intent in use is kept per work tree: every read and write of the run resolves it from here.
     const output = yield* command.run(call).pipe(Effect.provideService(WorkTree, call.root))
+    if (surface === "public" && output instanceof SetupResult)
+      return {
+        stdout: renderSetupResult(output),
+        stderr: "",
+        code: output.code,
+        setupResult: output,
+      }
     if (surface === "agent") {
       const stdout = emitted.join("")
       if (output instanceof Verbatim)
@@ -459,7 +517,7 @@ const execute = (given: ReadonlyArray<string>, initialHost: Host, surface: CliSu
       }
     if (output instanceof Streamed)
       return { stdout: emitted.join(""), stderr: "", code: output.code }
-    const stdout = renderRecord(output)
+    const stdout = surface === "public" ? publicStatus(output) + "\n" : renderRecord(output)
     return { stdout, stderr: "", code: 0 }
   })
 

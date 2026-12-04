@@ -89,11 +89,13 @@ describe("commit scope", () => {
 })
 
 describe("the user's Claude Code settings folder", () => {
-  test("CLAUDE_CONFIG_DIR wins, then HOME, then USERPROFILE, then the operating system's home", () => {
+  test("CLAUDE_CONFIG_DIR wins, then the native home variable, then the operating system's home", () => {
     expect(claudeConfigDirectory({ CLAUDE_CONFIG_DIR: "/cfg", HOME: "/h" })).toBe("/cfg")
-    expect(claudeConfigDirectory({ HOME: "/h", USERPROFILE: "/u" })).toBe(join("/h", ".claude"))
-    expect(claudeConfigDirectory({ USERPROFILE: "C:\\Users\\me" })).toBe(
-      join("C:\\Users\\me", ".claude"),
+    expect(claudeConfigDirectory({ HOME: "/h", USERPROFILE: "/u" })).toBe(
+      join(process.platform === "win32" ? "/u" : "/h", ".claude"),
+    )
+    expect(claudeConfigDirectory({ USERPROFILE: "C:\\Users\\me" }, () => "/os-home")).toBe(
+      join(process.platform === "win32" ? "C:\\Users\\me" : "/os-home", ".claude"),
     )
     expect(claudeConfigDirectory({})).toBe(join(homedir(), ".claude"))
     expect(claudeConfigDirectory({ HOME: "", CLAUDE_CONFIG_DIR: "" }, () => "/fallback")).toBe(
@@ -101,7 +103,7 @@ describe("the user's Claude Code settings folder", () => {
     )
   })
 
-  test("workflows are read as disabled from the user's settings when HOME is missing", async () => {
+  test("workflows read the same explicit or native profile as setup", async () => {
     const config = await mkdtemp(join(tmpdir(), "holyagent-claude-config-"))
     const project = await mkdtemp(join(tmpdir(), "holyagent-claude-project-"))
     try {
@@ -109,14 +111,14 @@ describe("the user's Claude Code settings folder", () => {
       expect(
         await Effect.runPromise(workflowsAvailable({ CLAUDE_CONFIG_DIR: config }, project)),
       ).toBe(false)
-      expect(await Effect.runPromise(workflowsAvailable({ USERPROFILE: config }, project))).toBe(
-        true,
-      )
+      const native =
+        process.platform === "win32"
+          ? { USERPROFILE: config, HOME: project }
+          : { HOME: config, USERPROFILE: project }
+      expect(await Effect.runPromise(workflowsAvailable(native, project))).toBe(true)
       await mkdir(join(config, ".claude"))
       await writeFile(join(config, ".claude", "settings.json"), '{"enableWorkflows":false}')
-      expect(await Effect.runPromise(workflowsAvailable({ USERPROFILE: config }, project))).toBe(
-        false,
-      )
+      expect(await Effect.runPromise(workflowsAvailable(native, project))).toBe(false)
     } finally {
       await Promise.all([
         rm(config, { recursive: true, force: true }),

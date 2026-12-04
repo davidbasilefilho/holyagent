@@ -1,0 +1,9 @@
+{
+  "name": "desktop-design",
+  "version": "0.4.0",
+  "description": "Design or review the layout, interaction, and accessibility of a desktop app on Windows, macOS, or GNOME. Use when working on a native desktop surface rather than a web page.",
+  "author": {
+    "name": "davidbasilefilho"
+  },
+  "license": "Apache-2.0"
+}

@@ -21,6 +21,9 @@ import { field, ROOT } from "./built.ts"
 
 const read = (path: string) => readFileSync(join(ROOT, path), "utf8")
 const generated = await generate()
+// CLI bundles also carry the catalog as data for export. Only these files are instructions
+// actually presented as Markdown to the Claude integration.
+const promptFiles = generated.filter(({ path }) => path.endsWith(".md"))
 /** Every instruction source (Markdown) under the instructions folder, requirements included. */
 const INSTRUCTION_FILES = (
   await Array.fromAsync(
@@ -42,8 +45,7 @@ const core = Effect.runSync(
 ).trim()
 const run = Effect.runSync
 const skill = (name: string) =>
-  generated.find((file) => file.path.endsWith(`guidance/claude-5.5/${name}/SKILL.md`))?.content ??
-  ""
+  generated.find((file) => file.path.endsWith(`/dist/skills/${name}/SKILL.md`))?.content ?? ""
 
 /**
  * Frameworks, libraries, component kits and APIs that a stack-agnostic design skill never names,
@@ -89,20 +91,23 @@ const BANNED = [
 const BANNED_PATTERN = new RegExp(`\\b(?:${BANNED.join("|")})\\b`)
 
 describe("the platform design skills", () => {
-  test("are four generated skills that open with the situation", () => {
+  test("are four generated skills with distinct platform triggers", () => {
     expect(DESIGN_SKILLS.toSorted()).toEqual([
       "desktop-design",
       "mobile-design",
       "tui-design",
       "web-design",
     ])
+    const platforms: Readonly<Record<string, string>> = {
+      "desktop-design": "native desktop surface",
+      "mobile-design": "phone and tablet experiences",
+      "tui-design": "terminal UI or interactive command-line tool",
+      "web-design": "website or web app",
+    }
     for (const name of DESIGN_SKILLS) {
       const text = skill(name)
       expect({ name, named: text.includes(`\nname: ${name}\n`) }).toEqual({ name, named: true })
-      expect({ name, opens: field(text, "description")?.startsWith("Use when ") }).toEqual({
-        name,
-        opens: true,
-      })
+      expect(field(text, "description"), name).toContain(platforms[name]!)
     }
   })
 
@@ -137,7 +142,11 @@ describe("the platform design skills", () => {
       })
     }
     const holders = generated
-      .filter((file) => file.content.includes("### Focus expressive detail"))
+      .filter(
+        (file) =>
+          file.path.includes("/dist/skills/") &&
+          file.content.includes("### Focus expressive detail"),
+      )
       .map((file) => file.path.split("/").at(-2) ?? "")
     expect(holders.toSorted()).toEqual([...DESIGN_SKILLS].toSorted())
   })
@@ -186,20 +195,16 @@ describe("the platform design skills", () => {
 })
 
 /** Instruction sources whose line {@link MATERIALITY_MARKER} the build replaces with the definition. */
-const MATERIALITY_SOURCES = [
-  "design-core/core.md",
-  "skills/visual-judging/SKILL.md",
-  "specialist/interface-inspection.md",
-]
+const MATERIALITY_SOURCES = ["design-core/core.md", "specialist/interface-inspection.md"]
 /**
- * The generated files that carry the definition: both inspecting agents, the skill and the four
- * design skills.
+ * The generated files that carry the definition: both inspecting agents, the four design skills and
+ * the standalone plugin copy of each design skill.
  */
 const MATERIALITY_OUTPUTS = [
   "agents/reviewer-visual.md",
   "agents/worker-visual.md",
-  "guidance/claude-5.5/visual-judging/SKILL.md",
-  ...DESIGN_SKILLS.map((name) => `guidance/claude-5.5/${name}/SKILL.md`),
+  ...DESIGN_SKILLS.map((name) => `dist/skills/${name}/SKILL.md`),
+  ...DESIGN_SKILLS.map((name) => `standalone/${name}/skills/${name}/SKILL.md`),
 ]
 /** Wording that only the definition may hold, so a restatement shows as a second copy. */
 const DEFINITION_MARKERS = [
@@ -208,6 +213,20 @@ const DEFINITION_MARKERS = [
 ]
 
 describe("the materiality definition", () => {
+  test("the shipped root decides visual acceptance without a separate skill body", () => {
+    const root = generated.find(({ path }) => path.endsWith("agents/holyagent.md"))?.content ?? ""
+    const reviewer =
+      generated.find(({ path }) => path.endsWith("agents/reviewer-visual.md"))?.content ?? ""
+    expect(root).toContain("Your final pass decides visual acceptance")
+    expect(root).toContain("A report alone cannot establish a visual pass")
+    expect(root).toContain("If captures are missing or unviewable")
+    expect(reviewer).toContain("Report the viewport or frame, interaction and visible result")
+    expect(reviewer).toContain(
+      "an intermediate comparison only when it changes the evidence or risk",
+    )
+    expect(generated.some(({ path }) => path.endsWith("/visual-judging/SKILL.md"))).toBe(false)
+  })
+
   test("has one source file that every generated place carries whole", () => {
     expect(materiality.length).toBeGreaterThan(200)
     for (const path of MATERIALITY_OUTPUTS) {
@@ -245,7 +264,7 @@ describe("the materiality definition", () => {
     ).toEqual([])
   })
 
-  test("is restated by no other instruction source or generated file", () => {
+  test("is restated by no other instruction source or generated prompt", () => {
     for (const path of INSTRUCTION_FILES) {
       if (FAMILIES.some((family) => path === `${familyDirectory(family)}/shared/materiality.md`))
         continue
@@ -257,7 +276,7 @@ describe("the materiality definition", () => {
           found: false,
         })
     }
-    for (const file of generated) {
+    for (const file of promptFiles) {
       const holds = MATERIALITY_OUTPUTS.some((path) => file.path.endsWith(path))
       for (const marker of DEFINITION_MARKERS)
         expect({ path: file.path, marker, found: file.content.includes(marker) }).toEqual({
@@ -293,7 +312,9 @@ describe("the rendered-design audit in every published skill", () => {
     test(`${family} ships the audit, signature, dependency order and source credit on all four platforms`, () => {
       const host = family === "claude-5.5" ? "claude" : "pi"
       for (const name of DESIGN_SKILLS) {
-        const body = read(`packages/integrations/${host}/dist/guidance/${family}/${name}/SKILL.md`)
+        const body = read(
+          `packages/integrations/${host}/dist/skills/${host === "claude" ? "" : `${family}/`}${name}/SKILL.md`,
+        )
         for (const id of ["R-DESIGN-AUDIT", "R-DESIGN-SIGNATURE", "R-DESIGN-DEPENDENCIES"]) {
           const coverage = REQUIREMENT_COVERAGE[family][id]
           expect(coverage).toBeDefined()

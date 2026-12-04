@@ -3,6 +3,7 @@ import { Effect, Schema, SchemaGetter } from "effect"
 import { RoleTask } from "../domain/route.ts"
 import { CODEX_ROUTES } from "../pi/codex/routes.ts"
 import { EvidenceDataset } from "../routing/evidence.ts"
+import { StateMode } from "../state/mode.ts"
 import { CAPABILITIES, type CapabilityFeature } from "./capabilities.ts"
 
 /**
@@ -20,10 +21,12 @@ export const VcsSettings = Schema.Struct({
   /** Phrases of the message check that this project's domain uses legitimately. */
   allowWords: Schema.optionalKey(Schema.Array(Schema.String)),
   /**
-   * No longer used: only git config `holyagent.stateBranch` names the state branch, since a file of
-   * the repository must not pick the branch the commands commit on. Accepted so a file that has it
-   * still reads.
+   * Where the project keeps its state (`branch`, `work` or `local`). Read only from the default
+   * branch on `origin/HEAD`, under the clone's git config and the user's entry for the project (see
+   * `resolveSettings`).
    */
+  stateMode: Schema.optionalKey(StateMode),
+  /** The name of the state branch, used only in `branch` mode; resolved like `stateMode`. */
   stateBranch: Schema.optionalKey(Schema.String),
 })
 /** The `vcs` section of `.holyagent/config.json`. */
@@ -38,6 +41,11 @@ export type VcsSettings = typeof VcsSettings.Type
 export const PiProvider = Schema.Literals(["kimi-coding-global", "openai-codex"])
 /** One model provider of the `pi` section. */
 export type PiProvider = typeof PiProvider.Type
+
+/** Enabled Pi model providers and the default for routes without their own provider. */
+export interface PiProviderSelection {
+  readonly providers: ReadonlyArray<PiProvider>
+}
 
 /** Reasoning levels that Pi's `--thinking` flag takes. */
 export const Thinking = Schema.Literals(["off", "minimal", "low", "medium", "high", "xhigh", "max"])
@@ -59,7 +67,10 @@ export type RouteKey = "root" | RoleTask
 
 /** The model and reasoning level of one route-table row. */
 export interface RouteChoice {
-  /** A per-role provider override; absent uses the section's provider. */
+  /**
+   * Explicit provider for this role. With no override, selection uses the applicable routing
+   * policy.
+   */
   readonly provider?: PiProvider
   readonly model: string
   readonly thinking: Thinking
@@ -128,6 +139,14 @@ export const PROVIDER_ROUTES: Readonly<
   "openai-codex": CODEX_ROUTES,
 }
 
+/** The provider's root default for the selected startup profile. */
+export const defaultRootRoute = (provider: PiProvider, profile: "normal" | "fast" | undefined) => {
+  const baseline = PROVIDER_ROUTES[provider].root
+  return profile === "fast" && provider === "openai-codex"
+    ? { ...baseline, model: "gpt-6.1-terra" }
+    : baseline
+}
+
 /**
  * One route-table row as a config file writes it: either key may be left out, and the selected
  * provider's table fills it (see `PiSection`), since the default depends on `pi.provider`.
@@ -194,6 +213,7 @@ const CAPABILITY_FIELDS = Object.fromEntries(
 const PI_FIELDS = {
   enable: defaulted(Enabled, true),
   provider: defaulted(PiProvider, "kimi-coding-global"),
+  providers: Schema.optionalKey(Schema.NonEmptyArray(PiProvider)),
   profile: Schema.optionalKey(Schema.Literals(["normal", "fast"])),
   routes: defaulted(Schema.Struct(ROUTE_FIELDS), {}),
   features: defaulted(
@@ -261,15 +281,13 @@ const withProviderRoutes = (pi: typeof PiAsWritten.Type): typeof PiResolved.Enco
       key,
       (() => {
         const override = pi.routes[key]
-        const provider = override.provider ?? pi.provider
-        const baseline = PROVIDER_ROUTES[provider][key]
-        const profileModel =
-          pi.profile === "fast" && key === "root" && provider === "openai-codex"
-            ? "gpt-6.1-terra"
-            : baseline.model
+        const provider =
+          override.provider ?? (pi.providers?.length === 1 ? pi.providers[0] : pi.provider)
+        const baseline =
+          key === "root" ? defaultRootRoute(provider, pi.profile) : PROVIDER_ROUTES[provider][key]
         return {
           ...(override.provider === undefined ? {} : { provider: override.provider }),
-          model: override.model ?? profileModel,
+          model: override.model ?? baseline.model,
           thinking: override.thinking ?? baseline.thinking,
         }
       })(),
@@ -315,7 +333,7 @@ const RoutingBenchmark = Schema.Struct({
   requiredCapabilities: Schema.Array(Schema.String),
 })
 
-/** Opt-in, versioned subscription evidence and declared candidate allowlist. */
+/** Versioned routing evidence and declared candidate allowlist. */
 export const RoutingSettings = Schema.Struct({
   version: Schema.Literal(1),
   evidence: EvidenceDataset,
@@ -323,7 +341,7 @@ export const RoutingSettings = Schema.Struct({
   benchmarks: Schema.Array(RoutingBenchmark),
   maxAgeDays: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 365 })),
 })
-/** One configured subscription routing dataset. */
+/** One configured routing dataset. */
 export type RoutingSettings = typeof RoutingSettings.Type
 
 /** The `claude` section: read only by the Claude plugin. It holds no option yet. */

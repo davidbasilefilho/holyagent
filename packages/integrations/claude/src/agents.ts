@@ -5,12 +5,15 @@ import {
   PRECEDENCE_FILE,
   ROOT_CORE_FILES,
 } from "../../../runtime/src/instructions/claude-5.5/root-core.ts"
-import type { Family } from "../../../runtime/src/instructions/families.ts"
+import { roleFolder } from "../../../runtime/src/instructions/families.ts"
+import { usesLibraryDocumentation } from "../../../runtime/src/instructions/library-documentation.ts"
 import {
   embedMateriality,
-  GUIDANCE_MARKER,
-  guidanceRouter,
   MATERIALITY_PATH,
+  OWNED_SKILLS,
+  type SkillAccess,
+  SKILL_ROUTER_MARKER,
+  skillRouter,
   stripCitations,
 } from "../../../runtime/src/instructions/skills.ts"
 import {
@@ -25,7 +28,7 @@ import {
 export const PLUGIN_NAME = "holyagent"
 
 const ROOT_DESCRIPTION =
-  "Use as the main-thread agent: it plans the work as an Intent with Assignments, dispatches the holyagent specialists through the CLI, judges their reports, accepts work on evidence and owns version control."
+  "Use as the main-thread agent: it handles small, low-risk work directly, dispatches specialists when warranted, judges results on evidence and owns version control."
 
 /**
  * The built-in tools of Claude Code that an agent definition can grant or deny: the ones a
@@ -65,8 +68,8 @@ export const BUILTIN_TOOLS: ReadonlyArray<string> = [
 ]
 
 /**
- * Claude Code's own web tools, denied to every agent: web work goes through the Exa connector,
- * whose tools every agent inherits as MCP tools.
+ * Claude Code's own web tools, granted only to the Search specialists: web work is delegated to
+ * them, so the root and every other role keep the tools out of their context and prompt cache.
  */
 export const NATIVE_WEB_TOOLS: ReadonlyArray<string> = ["WebSearch", "WebFetch"]
 
@@ -79,10 +82,19 @@ const MCP_LOADER = "ToolSearch"
 const WRITING = ["Write", "Edit", "Bash"]
 
 /**
+ * How the Claude roles reach an owned skill: by its native name through the Skill tool, which the
+ * plugin's `skills/` folder lists under the plugin's namespace.
+ */
+export const CLAUDE_SKILLS: SkillAccess = {
+  load: "Load the relevant skill with the Skill tool when its situation applies.",
+  reference: (name) => `\`${PLUGIN_NAME}:${name}\``,
+}
+
+/**
  * The built-in tools of the root: dispatch, ask, tasks (TaskStop stops a running agent or workflow
- * when new information conflicts with it) and reading; it writes no files. It has no Grep or Glob,
- * since a role with a shell searches with `holyagent rg` and `holyagent fd` (the ripgrep and fd
- * installed on the machine) and falls back to the system grep or find through Bash.
+ * when new information conflicts with it), reading and ordinary file edits. It has no Grep or Glob,
+ * since a role with a shell searches with `holyagent-cli rg` and `holyagent-cli fd` (the ripgrep
+ * and fd installed on the machine) and falls back to the system grep or find through Bash.
  */
 const ROOT_BUILTINS = [
   "Agent",
@@ -97,17 +109,14 @@ const ROOT_BUILTINS = [
   "TaskGet",
   "TaskStop",
   "Read",
+  "Edit",
+  "Write",
   "Bash",
 ]
 
-/**
- * The `disallowedTools` value of an agent that is granted `granted`: every built-in tool left over,
- * which always includes the native web tools.
- */
+/** The `disallowedTools` value of an agent that is granted `granted`: every built-in tool left over. */
 const denylist = (granted: ReadonlyArray<string>): string =>
-  BUILTIN_TOOLS.filter(
-    (tool) => NATIVE_WEB_TOOLS.includes(tool) || (tool !== MCP_LOADER && !granted.includes(tool)),
-  ).join(", ")
+  BUILTIN_TOOLS.filter((tool) => tool !== MCP_LOADER && !granted.includes(tool)).join(", ")
 
 /** Roles that write or review code and take the mergeability bar with them. */
 const MERGE_READY: ReadonlySet<string> = new Set([
@@ -142,12 +151,15 @@ export const HISTORY_RULES_FILE = "../shared/history-rules.md"
  */
 export const ROOT_SECTIONS: ReadonlyArray<string> = [
   ...ROOT_CORE_FILES,
+  "recover-work.md",
   "user-messages.md",
+  "evidence-and-steering.md",
   "routing.md",
   "context.md",
   "workflows.md",
   "search.md",
   "assignments.md",
+  "evidence-arbitration.md",
   "instruction-guidelines.md",
   "version-control.md",
   HISTORY_RULES_FILE,
@@ -202,6 +214,10 @@ export const CONDITIONAL_SECTIONS: ReadonlyArray<{
   readonly file: string
   readonly applies: (route: Route) => boolean
 }> = [
+  {
+    file: "library-documentation.md",
+    applies: (route) => usesLibraryDocumentation(route.roleTask),
+  },
   { file: WRITING_BAR_SECTION, applies: (route) => WRITING_BAR.has(route.roleTask) },
   { file: MERGE_READY_SECTION, applies: (route) => MERGE_READY.has(route.roleTask) },
   { file: CODE_QUALITY_SECTION, applies: (route) => CODE_QUALITY.has(route.roleTask) },
@@ -218,7 +234,7 @@ export const CONDITIONAL_SECTIONS: ReadonlyArray<{
 export const DESIGN_SECTION = "design.md"
 
 /**
- * The sections of each role, as files of `roles/<agent>/` in prompt order. The first is the
+ * The sections of each role, as files of {@link roleFolder} in prompt order. The first is the
  * purpose, whose first sentence describes the agent to the root.
  */
 export const ROLE_SECTIONS: Readonly<Record<string, ReadonlyArray<string>>> = {
@@ -257,13 +273,17 @@ const readSections = async (
  */
 const BUILTIN_REVIEW: ReadonlySet<string> = new Set(["Reviewer.code", "Reviewer.security"])
 
+const hasRoutedSkills = (roleTask: string): boolean =>
+  OWNED_SKILLS.some(({ roles }) => roles.includes(roleTask))
+
 /**
  * The built-in tools of a specialist: reading for all, then what its capabilities call for. The
- * Search capability grants none, since the Exa connector's tools come as MCP tools. Reviewer.code
- * keeps Bash without a Shell capability, since it reads diffs with git. The roles of
- * {@link BUILTIN_REVIEW} get Skill, and a role with Bash gets Monitor for its long commands. A role
- * with Bash searches with `holyagent rg` and `holyagent fd`, or the system grep or find when those
- * programs are missing, and so gets neither Grep nor Glob; a role without it keeps both.
+ * Search capability grants the native web tools. Reviewer.code keeps Bash without a Shell
+ * capability, since it reads diffs with git. The roles of {@link BUILTIN_REVIEW} and the roles an
+ * owned skill is routed to get Skill, which loads the skills natively, and a role with Bash gets
+ * Monitor for its long commands. A role with Bash searches with `holyagent rg` and `holyagent fd`,
+ * or the system grep or find when those programs are missing, and so gets neither Grep nor Glob; a
+ * role without it keeps both.
  */
 const builtinsOf = (route: Route): ReadonlyArray<string> => {
   const shell = route.capabilities.includes("Shell") || route.roleTask === "Reviewer.code"
@@ -271,7 +291,8 @@ const builtinsOf = (route: Route): ReadonlyArray<string> => {
     "Read",
     ...(route.capabilities.includes("Write") ? WRITING : []),
     ...(shell ? ["Bash"] : []),
-    ...(BUILTIN_REVIEW.has(route.roleTask) ? ["Skill"] : []),
+    ...(route.capabilities.includes("Search") ? NATIVE_WEB_TOOLS : []),
+    ...(BUILTIN_REVIEW.has(route.roleTask) || hasRoutedSkills(route.roleTask) ? ["Skill"] : []),
   ]
   const unique = [...new Set(granted)]
   return unique.includes("Bash") ? [...unique, "Monitor"] : [...unique, "Grep", "Glob"]
@@ -310,9 +331,8 @@ interface Shared {
 export interface SpecialistHost {
   /** The instruction sources of the host's model family, relative to the repository root. */
   readonly instructions: string
-  /** Family and package root used to route private guidance. */
-  readonly guidanceFamily: Family
-  readonly guidanceRoot: string
+  /** How the host's roles are told to reach an owned skill. */
+  readonly skills: SkillAccess
   /** The path of a route's agent file, relative to the repository root. */
   readonly path: (route: Route) => string
   /** The head of a route's agent file, from the folder `source` of its role and its description. */
@@ -331,7 +351,7 @@ const specialist = async (
   route: Route,
   shared: Shared,
 ): Promise<GeneratedFile> => {
-  const source = `${host.instructions}/roles/${route.agent}`
+  const source = `${host.instructions}/${roleFolder(route.agent)}`
   const sections = ROLE_SECTIONS[route.agent] ?? []
   const [role = "", ...rest] = await readSections(source, sections)
   const head = host.head(route, source, describe(route, role, host.runtime(route)))
@@ -343,7 +363,7 @@ const specialist = async (
     ...CONDITIONAL_SECTIONS.filter(({ applies }) => applies(route)).map(
       ({ file }) => shared.conditional[file] ?? "",
     ),
-    ...[guidanceRouter(route.roleTask, host.guidanceFamily, host.guidanceRoot)].filter(Boolean),
+    ...[skillRouter(route.roleTask, host.skills)].filter(Boolean),
     ...(host.appendix === undefined ? [] : [host.appendix(route)]),
   ].join("\n\n")
   return { path: host.path(route), content: `${head}\n\n${body}\n` }
@@ -392,9 +412,7 @@ const rootAgent = async (): Promise<GeneratedFile> => {
   // The history rules continue the bullet list of the version-control rules, so no blank line
   // splits it; every other section is a paragraph of its own.
   const body = (await readSections(source, ROOT_SECTIONS))
-    .map((text) =>
-      text.replace(GUIDANCE_MARKER, guidanceRouter("root", "claude-5.5", "${CLAUDE_PLUGIN_ROOT}")),
-    )
+    .map((text) => text.replace(SKILL_ROUTER_MARKER, skillRouter("root", CLAUDE_SKILLS)))
     .map((text, at) =>
       at === 0 ? text : `${ROOT_SECTIONS[at] === HISTORY_RULES_FILE ? "\n" : "\n\n"}${text}`,
     )
@@ -408,8 +426,7 @@ const rootAgent = async (): Promise<GeneratedFile> => {
 /** The specialist prompt's host for the Claude plugin. */
 const CLAUDE_HOST: SpecialistHost = {
   instructions: INSTRUCTIONS_DIRECTORY,
-  guidanceFamily: "claude-5.5",
-  guidanceRoot: "${CLAUDE_PLUGIN_ROOT}",
+  skills: CLAUDE_SKILLS,
   path: (route) => `${DIST_DIRECTORY}/agents/${route.agent}.md`,
   head: (route, source, description) =>
     frontmatter(generatedNote(source), [

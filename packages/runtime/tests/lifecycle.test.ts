@@ -3,7 +3,7 @@ import { describe, expect, test } from "bun:test"
 import type { AcceptanceInput } from "../src/domain/acceptance.ts"
 import { accept } from "../src/domain/acceptance.ts"
 import { DEFAULT_CONFIG, directiveFor } from "../src/domain/directive.ts"
-import { closeAssignment, dispatch, record } from "../src/domain/lifecycle.ts"
+import { closeAssignment, dispatch, record, startDirect } from "../src/domain/lifecycle.ts"
 import type { Registry } from "../src/domain/specialists.ts"
 import {
   after,
@@ -378,6 +378,133 @@ describe("close", () => {
       NOW,
     )
     expect(refused(close)._tag).toBe("InvalidTransition")
+  })
+})
+
+describe("direct work", () => {
+  const begin = (rows: Parameters<typeof project>[0] = [assignment()], id = "assignment-a") =>
+    startDirect(project(rows), id, NOW, "tree-a")
+  const support: AcceptanceInput = {
+    rationale: "checked",
+    criteria: [{ criterion: "works", support: "ran it" }],
+    evidence: [{ label: "tests", support: "bun test passed" }],
+  }
+
+  test("starts a Ready Assignment as Running with no agent and no registry change", () => {
+    const result = ok(begin())
+    expect(result.assignment).toMatchObject({
+      state: "Running",
+      specialist: { direct: true, startedAt: NOW, workTree: "tree-a" },
+    })
+    expect(result.assignment.specialist?.agentId).toBeUndefined()
+    expect(result.assignments).toEqual([result.assignment])
+    expect(result).not.toHaveProperty("registry")
+  })
+
+  test("refuses a Reviewer and an Assignment that names independentFrom, which a specialist judges", () => {
+    const review = assignment({
+      id: "assignment-r",
+      roleTask: "Reviewer.code",
+      ownershipPaths: [],
+    })
+    expect(refused(begin([review], "assignment-r"))).toMatchObject({
+      _tag: "DirectStartRefused",
+      id: "assignment-r",
+    })
+    const writer = assignment({ id: "assignment-w", ownershipPaths: ["src/w.ts"] })
+    const independent = assignment({
+      id: "assignment-i",
+      ownershipPaths: ["src/i.ts"],
+      independentFrom: ["assignment-w"],
+    })
+    expect(refused(begin([writer, independent], "assignment-i"))._tag).toBe("DirectStartRefused")
+    expect(ok(begin([writer, independent], "assignment-w")).assignment.state).toBe("Running")
+  })
+
+  test("applies the dispatch rules: state, ownership against Running writers and dependencies", () => {
+    expect(refused(begin([running()]))._tag).toBe("InvalidTransition")
+    const other = running({ id: "assignment-b", ownershipPaths: ["src"] })
+    expect(refused(begin([assignment(), other]))).toMatchObject({
+      _tag: "OwnershipConflict",
+      runningId: "assignment-b",
+    })
+    const dependent = assignment({ dependencies: ["assignment-b"] })
+    expect(refused(begin([dependent, assignment({ id: "assignment-b" })]))._tag).toBe(
+      "DependencyNotAccepted",
+    )
+  })
+
+  test("a whole-tree writer conflicts with any Running writer in its work tree", () => {
+    const whole = assignment({ ownershipPaths: ["."] })
+    const other = running({
+      id: "assignment-b",
+      ownershipPaths: ["docs/a.md"],
+      specialist: { model: "sonnet", effort: "high", startedAt: NOW, workTree: "tree-a" },
+    })
+    expect(refused(begin([whole, other]))._tag).toBe("OwnershipConflict")
+    const elsewhere = running({
+      id: "assignment-b",
+      ownershipPaths: ["docs/a.md"],
+      specialist: { model: "sonnet", effort: "high", startedAt: NOW, workTree: "tree-b" },
+    })
+    expect(ok(begin([whole, elsewhere])).assignment.state).toBe("Running")
+  })
+
+  test("closes as Succeeded with evidence and acceptance, as delegated work does", () => {
+    const started = ok(begin()).assignment
+    const closed = ok(
+      closeAssignment(
+        project([started]),
+        [],
+        "assignment-a",
+        { outcome: "Succeeded", result: "done", accept: support },
+        after(5),
+      ),
+    )
+    expect(closed.assignment).toMatchObject({ state: "Succeeded", result: "done" })
+    expect(closed.assignment.specialist?.finishedAt).toBe(after(5))
+    expect(closed.assignment.acceptance).toMatchObject({ revision: 1, rationale: "checked" })
+    expect(closed).not.toHaveProperty("registry")
+  })
+
+  test("an evidence gap refuses the acceptance and closes nothing", () => {
+    const started = ok(begin()).assignment
+    const gap = closeAssignment(
+      project([started]),
+      [],
+      "assignment-a",
+      { outcome: "Succeeded", result: "done", accept: { ...support, evidence: [] } },
+      after(5),
+    )
+    expect(refused(gap)._tag).toBe("InsufficientAcceptance")
+  })
+
+  test("a launch cannot be recorded for it, nor can it be rolled back to Ready", () => {
+    const started = ok(begin()).assignment
+    for (const input of [
+      {
+        launched: true as const,
+        agentId: "agent-1",
+        model: "sonnet" as const,
+        effort: "high" as const,
+      },
+      { launched: false as const },
+    ])
+      expect(refused(record(project([started]), [], "assignment-a", input))._tag).toBe(
+        "InvalidTransition",
+      )
+  })
+
+  test("a delegated Running Assignment with no registry entry still cannot succeed", () => {
+    const unrecorded = running({ specialist: { model: "sonnet", effort: "high", startedAt: NOW } })
+    const gap = closeAssignment(
+      project([unrecorded]),
+      [],
+      "assignment-a",
+      { outcome: "Succeeded", result: "done" },
+      after(5),
+    )
+    expect(refused(gap)._tag).toBe("SpecialistNotRecorded")
   })
 })
 

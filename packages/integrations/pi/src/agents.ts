@@ -1,16 +1,16 @@
 import { Effect } from "effect"
 
-import { type CapabilityForm, FEATURE_PACKAGES } from "../../../runtime/src/config/capabilities.ts"
+import type { CapabilityForm } from "../../../runtime/src/config/capabilities.ts"
 import { WEB_KIT_PACKAGE } from "../../../runtime/src/config/packages.ts"
 import { type Config, defaultConfig } from "../../../runtime/src/config/schema.ts"
 import { agentFor, type Route } from "../../../runtime/src/domain/route.ts"
 import type { Family } from "../../../runtime/src/instructions/families.ts"
 import { instructionsDirectory } from "../../../runtime/src/instructions/skills.ts"
 import { FFF_TOOLS } from "../../../runtime/src/pi/fff/settings.ts"
-import { PROVIDERS, webChoice } from "../../../runtime/src/pi/provider.ts"
+import { providerProfile, PROVIDERS, webChoice } from "../../../runtime/src/pi/provider.ts"
+import { piSkillAccess } from "../../../runtime/src/pi/skills.ts"
 import {
   CODEMODE_TOOL,
-  COMPUTER_USE_TOOLS,
   READ_TOOLS,
   SHELL_TOOLS,
   toolArgs,
@@ -70,7 +70,8 @@ export const agentTools = (
   screen: boolean = false,
   form: CapabilityForm = "normal",
 ): ReadonlyArray<string> => {
-  const profile = PROVIDERS[config.pi.routes[route.roleTask].provider ?? config.pi.provider]
+  const provider = config.pi.routes[route.roleTask].provider
+  const profile = provider === undefined ? providerProfile(config) : PROVIDERS[provider]
   const web = webChoice(profile, config.pi.features.web)
   const entries = toolArgs(config, route.roleTask, profile, { screen, form }).tools.flatMap(
     (tool) => {
@@ -80,8 +81,6 @@ export const agentTools = (
       if (profile.writeTools.includes(tool)) return []
       if (FFF_TOOLS.includes(tool)) return [`ext:pi-fff/${tool}`]
       if (tool === CODEMODE_TOOL) return ["ext:builtin:codemode"]
-      if (COMPUTER_USE_TOOLS.includes(tool))
-        return [`ext:${extensionName(FEATURE_PACKAGES.computerUse)}`]
       if ((web.tools as ReadonlyArray<string>).includes(tool))
         return webEntries(config.pi.features.web)
       throw new Error(`${route.agent}: no package tools entry for ${tool}`)
@@ -114,8 +113,7 @@ export const agentFiles = async (
   const variant = (screen: boolean, form: CapabilityForm = "normal") =>
     specialistFiles({
       instructions: instructionsDirectory(family),
-      guidanceFamily: family,
-      guidanceRoot: "${HOLYAGENT_PI_ROOT}",
+      skills: piSkillAccess(family, "${HOLYAGENT_PI_ROOT}"),
       path: (route) => `${DIST_DIRECTORY}/${folder}/${agentFor(route, screen, form)}.md`,
       // No `model:` or `thinking:`: the package ranks an agent file above the call's parameters on
       // its `Agent` path, and the route values are per user, so the root passes them on each call.

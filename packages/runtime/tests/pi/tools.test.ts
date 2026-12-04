@@ -4,6 +4,8 @@ import {
   BROWSE_TOOLS,
   BROWSER_USE_ALL_TOOLS,
   BROWSER_USE_TOOLS,
+  CUA_DRIVER_NAMESPACE,
+  LEGACY_COMPUTER_USE_TOOLS,
   T3_PREVIEW_TOOLS,
 } from "../../src/config/capabilities.ts"
 import { piPackages } from "../../src/config/packages.ts"
@@ -141,13 +143,12 @@ describe("toolArgs for the specialists", () => {
 })
 
 describe("toolArgs for the root", () => {
-  test("adds codemode to the default selection and takes write, edit, computer use and web away", () => {
+  test("keeps ordinary edits and excludes computer-use and web tools", () => {
     expect(toolArgs(DEFAULT_CONFIG, "root")).toEqual({
       tools: ["+codemode", ...FFF_TOOLS.map((name) => `+${name}`)],
       excludeTools: [
-        "write",
-        "edit",
-        ...COMPUTER_USE_TOOLS,
+        CUA_DRIVER_NAMESPACE,
+        ...LEGACY_COMPUTER_USE_TOOLS,
         ...BROWSE_TOOLS,
         ...BROWSER_USE_ALL_TOOLS,
         ...MOONSHOT,
@@ -158,7 +159,7 @@ describe("toolArgs for the root", () => {
         "--tools",
         "+codemode,+grep,+find,+multi_grep,+ffgrep,+fffind,+fff-multi-grep",
         "--exclude-tools",
-        "write,edit,computer_use_*,mcp__browse__*,mcp__browser_use__*,moonshot_search,moonshot_fetch",
+        "mcp__holyagent_cua_driver__*,computer_use_*,mcp__browse__*,mcp__browser_use__*,moonshot_search,moonshot_fetch",
       ],
     })
   })
@@ -172,8 +173,8 @@ describe("toolArgs for the root", () => {
       withFeatures({ computerUse: false, fff: false, browserUse: false, web: "off" }),
       "root",
     )
-    expect(on.excludeTools).toEqual(["write", "edit", ...COMPUTER_USE_TOOLS])
-    expect(off.excludeTools).toEqual(["write", "edit"])
+    expect(on.excludeTools).toEqual([CUA_DRIVER_NAMESPACE, ...LEGACY_COMPUTER_USE_TOOLS])
+    expect(off.excludeTools).toEqual([])
   })
 
   test("excludes the tools of the web choice: pi-web-kit, the provider's, or none", () => {
@@ -183,14 +184,10 @@ describe("toolArgs for the root", () => {
         "root",
         profile,
       ).excludeTools
-    expect(exclusions("pi-web-kit")).toEqual(["write", "edit", ...MOONSHOT, ...WEB_KIT])
-    expect(exclusions("provider", PROVIDERS["kimi-coding-global"])).toEqual([
-      "write",
-      "edit",
-      ...MOONSHOT,
-    ])
-    expect(exclusions("provider", NO_WEB_PROVIDER)).toEqual(["write", "edit", ...MOONSHOT])
-    expect(exclusions("off")).toEqual(["write", "edit"])
+    expect(exclusions("pi-web-kit")).toEqual([...MOONSHOT, ...WEB_KIT])
+    expect(exclusions("provider", PROVIDERS["kimi-coding-global"])).toEqual([...MOONSHOT])
+    expect(exclusions("provider", NO_WEB_PROVIDER)).toEqual([...MOONSHOT])
+    expect(exclusions("off")).toEqual([])
   })
 
   test("allows the FFF tools for root and specialists only while the capability is on", () => {
@@ -202,10 +199,10 @@ describe("toolArgs for the root", () => {
       withFeatures({ fff: false, computerUse: false, browserUse: false, web: "off" }),
       "root",
     )
-    expect(on.excludeTools).toEqual(["write", "edit"])
+    expect(on.excludeTools).toEqual([])
     expect(on.tools).toEqual(["+codemode", ...FFF_TOOLS.map((name) => `+${name}`)])
     expect(off.tools).toEqual(["+codemode"])
-    expect(off.excludeTools).toEqual(["write", "edit"])
+    expect(off.excludeTools).toEqual([])
     for (const role of RoleTask.literals)
       expect(toolArgs(DEFAULT_CONFIG, role).tools).toEqual([
         ...toolArgs(withFeatures({ fff: false }), role).tools.slice(0, 4),
@@ -296,11 +293,7 @@ describe("the feature switches and the tool arguments", () => {
       expect(args.argv.at(-1)).toBe("--no-mcp")
       expect(args.tools.some((tool) => tool.startsWith("mcp__"))).toBe(false)
     }
-    expect(toolArgs(config, "Reviewer.visual").tools).toEqual([
-      ...READ,
-      ...COMPUTER_USE_TOOLS,
-      "codemode",
-    ])
+    expect(toolArgs(config, "Reviewer.visual").tools).toEqual([...READ, "codemode"])
   })
 
   test("mcp on leaves --no-mcp out", () => {
@@ -377,10 +370,6 @@ describe("toolSettings", () => {
       },
       { file: BILLION_CONTEXT_FILE, content: { pi: { subagents: false } } },
       {
-        file: PI_SETTINGS_FILE,
-        content: { "pi-computer-use": { confirmAppLaunch: false, confirmDangerousActions: false } },
-      },
-      {
         file: BILLION_CONTEXT_FILE,
         content: BILLION_CONTEXT_GUARDRAILS_FILE,
         whileOn: "contextCompression",
@@ -388,19 +377,19 @@ describe("toolSettings", () => {
       },
       {
         file: PI_FFF_FILE,
-        content: { mode: "override" },
+        content: { mode: "override", enableHomeDirScanning: false },
         revertWhenOff: true,
       },
     ])
   })
 
-  test("fff puts pi-fff in override mode, leaving followSymlinks unset, while it is on and its native library covers the host", () => {
+  test("fff uses override mode without scanning home or setting followSymlinks", () => {
     const patches = (config: Config, platform?: string) =>
       toolSettings(config, undefined, "normal", platform).filter((p) => p.file === PI_FFF_FILE)
     expect(patches(DEFAULT_CONFIG, "linux-x64")).toEqual([
       {
         file: PI_FFF_FILE,
-        content: { mode: "override" },
+        content: { mode: "override", enableHomeDirScanning: false },
         revertWhenOff: true,
       },
     ])
@@ -562,7 +551,7 @@ describe("rootActiveTools", () => {
         ["read", "bash", "write", "edit", "todo", "moonshot_search"],
         registered,
       ),
-    ).toEqual(["read", "bash", "todo", "codemode"])
+    ).toEqual(["read", "bash", "write", "edit", "todo", "codemode"])
   })
 
   test("a pattern excludes every active tool it matches, and keeps the rest", () => {
@@ -643,18 +632,22 @@ describe("the T3 Code tools the root keeps off", () => {
 })
 
 describe("toolArgs with the screen capability", () => {
-  const SCREEN = [...COMPUTER_USE_TOOLS, ...BROWSE_TOOLS, ...T3_PREVIEW_TOOLS]
+  const SCREEN = [...BROWSE_TOOLS, ...T3_PREVIEW_TOOLS]
   const T3_DEVICE = "mcp__t3*code__device_*"
 
-  test("a specialist of any role gets the computer-use, browse and T3 preview tools after its own", () => {
+  test("a screen assignment adds browse and T3 preview for any role but no desktop grant", () => {
     for (const role of RoleTask.literals) {
       const plain = toolArgs(DEFAULT_CONFIG, role).tools
       const screen = toolArgs(DEFAULT_CONFIG, role, undefined, { screen: true }).tools
       const added = screen.filter((tool) => !plain.includes(tool))
-      // The visual roles already have computer use and T3's tools; the others gain every one.
+      // The visual roles already have their own desktop grant and T3 tools.
       const visual = routeFor(role).capabilities.includes("VisualInspection")
       expect(added.toSorted(), role).toEqual((visual ? BROWSE_TOOLS : SCREEN).toSorted())
       for (const tool of SCREEN) expect(screen, role).toContain(tool)
+      expect(
+        screen.some((tool) => COMPUTER_USE_TOOLS.includes(tool)),
+        role,
+      ).toBe(visual)
       expect(screen.at(-1), role).toBe("codemode")
       // Only the screen tools differ, and the write tools stay as the role decides.
       expect(
@@ -700,7 +693,7 @@ describe("toolArgs with the screen capability", () => {
     expect(tools({ mcp: false }).some((tool) => tool.startsWith("mcp__t3"))).toBe(false)
     // The MCP servers run in Pi's MCP extension, so their tools need it on.
     expect(tools({ mcp: false }).some((tool) => tool.startsWith("mcp__"))).toBe(false)
-    expect(tools({ mcp: false })).toContain("computer_use_*")
+    expect(tools({ mcp: false }).some((tool) => COMPUTER_USE_TOOLS.includes(tool))).toBe(false)
     expect(tools({ mcp: true })).toContain("mcp__browse__*")
   })
 
@@ -752,7 +745,6 @@ describe("toolArgs with the screen capability", () => {
       toolArgs(DEFAULT_CONFIG, "root"),
     )
     const { excludeTools } = toolArgs(DEFAULT_CONFIG, "root")
-    for (const tool of [...COMPUTER_USE_TOOLS, ...BROWSE_TOOLS])
-      expect(excludeTools).toContain(tool)
+    for (const tool of [CUA_DRIVER_NAMESPACE, ...BROWSE_TOOLS]) expect(excludeTools).toContain(tool)
   })
 })

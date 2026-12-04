@@ -1,10 +1,11 @@
 import { Effect, Schema } from "effect"
 
+import { PiProvider } from "../config/schema.ts"
 import { doctor as runDoctor } from "../setup/doctor.ts"
 import { FORM_CHOICES } from "../setup/form.ts"
 import { SCOPES } from "../setup/scope.ts"
 import { CACHE_TTLS } from "../setup/settings.ts"
-import { setup as runSetup } from "../setup/steps.ts"
+import { setup as runSetup, SETUP_TARGETS } from "../setup/steps.ts"
 import { type Context, decode, requireCapability } from "./context.ts"
 import { Usage } from "./usage.ts"
 
@@ -29,17 +30,34 @@ const Choices = Schema.Struct({
   fff: Schema.optionalKey(Schema.Boolean),
 })
 
+const ClaudeChoices = Schema.Struct({
+  denyNativeWeb: Schema.optionalKey(Schema.Boolean),
+  omitGitInstructions: Schema.optionalKey(Schema.Boolean),
+  highRootEffort: Schema.optionalKey(Schema.Boolean),
+})
+
 /** Strict operation inputs; host environment and process access remain trusted services. */
 export const schemas = {
   setup: Schema.Struct({
     subagentCacheTtl: Schema.Literals(CACHE_TTLS),
+    claude: Schema.optionalKey(ClaudeChoices),
     t3Workflow: Schema.optionalKey(Schema.Boolean),
+    target: Schema.optionalKey(Schema.Literals(SETUP_TARGETS)),
+    installedPackageRoot: Schema.optionalKey(Schema.String),
+    replacePiRegistration: Schema.optionalKey(Schema.Boolean),
+    expectedT3PiProfile: Schema.optionalKey(Schema.String),
+    piProviders: Schema.optionalKey(Schema.Struct({ providers: Schema.Array(PiProvider) })),
     dryRun: Schema.Boolean,
     skipCtx7: Schema.Boolean,
+    verifyAnonymousCtx7: Schema.optionalKey(Schema.Boolean),
+    searchPreparation: Schema.optionalKey(Schema.Boolean),
     scope: Schema.optionalKey(Schema.Literals(SCOPES)),
     undo: Schema.optionalKey(Schema.Boolean),
     worktrees: Schema.optionalKey(Schema.Boolean),
     deviceAccess: Schema.optionalKey(Schema.Boolean),
+    devicePreparation: Schema.optionalKey(Schema.Literals(["preview", "inspect", "apply"])),
+    androidSdkArchive: Schema.optionalKey(Schema.String),
+    desktopBrowseHandoff: Schema.optionalKey(Schema.Boolean),
     capabilities: Schema.optionalKey(Choices),
     form: Schema.optionalKey(Form),
   }),

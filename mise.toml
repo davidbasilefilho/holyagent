@@ -3,7 +3,7 @@
 node = "lts"
 # Bun remains the runtime, package manager and test runner.
 bun = "1.4.5"
-hk = "2.13.0"
+hk = "2.14.0"
 # The search tools behind `holyagent rg` and `holyagent fd`, which HolyAgent does not bundle. The
 # aqua backend is named so that mise installs the upstream release assets, with the checksum the aqua
 # registry records for them where it records one; the bare names would pick a backend by mise's own
@@ -42,8 +42,12 @@ description = "Run the test suite"
 run = "bun test"
 
 [tasks.build]
-description = "Generate the Claude plugin and the Pi package from the instructions, the route table and the runtime"
-run = ["bun packages/integrations/claude/build.ts", "bun packages/integrations/pi/build.ts"]
+description = "Generate integrations and the Codex skill payload from the instruction and runtime sources"
+run = [
+  "bun packages/runtime/scripts/codex-repository-skills.ts",
+  "bun packages/integrations/claude/build.ts",
+  "bun packages/integrations/pi/build.ts",
+]
 
 [tasks."instructions:scaffold"]
 description = "Copy the instructions' requirements tree into every supported model family as empty files; adds missing paths and never overwrites"

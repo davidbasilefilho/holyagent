@@ -10,11 +10,8 @@ import { InvalidVersion } from "./bump-version.ts"
 import {
   BranchModelViolation,
   checkBranchModel,
-  checkReleaseVersion,
   checkVersionNewer,
-  lookupPublished,
   type PullRequest,
-  RegistryError,
   VersionNotNewer,
 } from "./pr-checks.ts"
 
@@ -44,8 +41,6 @@ const passes = (pr: PullRequest) =>
 describe("checkBranchModel", () => {
   test.each([
     ["dev", "main", "0.2.1"],
-    ["release/0.2.1/fix/publication-repair", "main", "0.2.1"],
-    ["release/0.3.4/integration", "main", "0.3.4"],
     ["release/0.3.4/fix/install", "release/0.3.4/integration", "0.3.4"],
 
     ["feature/x", "dev", "0.2.1"],
@@ -60,6 +55,10 @@ describe("checkBranchModel", () => {
     ["main", "main into main"],
     ["release/0.2.1/integration-2", "a look-alike of the integration branch"],
     ["release/0.2.1/fix/publication-repair-extra", "a repair look-alike"],
+    ["release/0.2.1/fix/publication-repair", "the retired publication repair exception"],
+    ["release/0.3.4/integration", "the retired integration exception"],
+    ["release/0.4.0/promote/a/b/c", "the retired exact promotion exception"],
+    ["DEV", "a differently cased branch"],
   ])("rejects a pull request into main from %s (%s)", (head) => {
     expect(rule({ base: "main", head, version: "0.2.1" })).toBe("main-base")
   })
@@ -83,64 +82,6 @@ describe("checkBranchModel", () => {
     expect(rule({ base: integration, head: "release/0.3.4/fix/install", version: "0.4.0" })).toBe(
       "integration-version",
     )
-  })
-})
-
-describe("publication repair", () => {
-  const unpublished = () => Effect.succeed(false)
-  const published = () => Effect.succeed(true)
-  const check = (
-    main: string,
-    head: string,
-    ref: string,
-    lookup: (version: string) => Effect.Effect<boolean, RegistryError> = unpublished,
-  ) => Effect.runPromise(Effect.exit(checkReleaseVersion(main, head, ref, lookup)))
-  test("allows only an exact same-version repair when npm confirms it is unpublished", async () => {
-    const ref = "release/0.2.1/fix/publication-repair"
-    expect((await check("0.2.1", "0.2.1", ref))._tag).toBe("Success")
-    expect((await check("0.2.1", "0.2.1", ref, published))._tag).toBe("Failure")
-    for (const [main, head, branch] of [
-      ["0.2.1", "0.2.1", "release/0.2.1/integration"],
-      ["0.2.1", "0.2.1", `${ref}-extra`],
-      ["0.2.1", "0.2.1", "release/0.2.0/fix/publication-repair"],
-      ["0.2.1-1", "0.2.1", ref],
-      ["0.2.2", "0.2.1", ref],
-      ["0.2.0", "0.2.1", ref],
-    ])
-      expect((await check(main!, head!, branch!))._tag).toBe("Failure")
-    expect((await check("0.2.0", "0.2.1", "release/0.2.1/integration"))._tag).toBe("Success")
-    expect(
-      (
-        await check("0.2.1", "0.2.1", ref, () =>
-          Effect.fail(new RegistryError({ detail: "offline" })),
-        )
-      )._tag,
-    ).toBe("Failure")
-  })
-
-  test("validates public registry metadata and fails closed on errors and identity mismatches", async () => {
-    const response =
-      (body: unknown, status = 200) =>
-      () =>
-        Promise.resolve(new Response(JSON.stringify(body), { status }))
-    expect(await Effect.runPromise(lookupPublished("0.2.1", response({}, 404)))).toBe(false)
-    expect(
-      await Effect.runPromise(
-        lookupPublished("0.2.1", response({ name: "holyagent", version: "0.2.1" })),
-      ),
-    ).toBe(true)
-    for (const request of [
-      response({}, 401),
-      response({}, 500),
-      response({ name: "other", version: "0.2.1" }),
-      response({ name: "holyagent", version: "0.2.0" }),
-      response({}),
-      () => Promise.reject(new Error("offline")),
-      () => Promise.resolve(new Response("invalid json")),
-    ])
-      expect((await Effect.runPromise(Effect.exit(lookupPublished("0.2.1", request))))._tag).toBe(
-        "Failure",
-      )
   })
 })
 
@@ -208,24 +149,8 @@ describe("the command line", () => {
     expect(await run("version", "head", "main")).toBe(1)
   })
 
-  test("version CLI uses the repair head ref and registry result", async () => {
-    writeFileSync(
-      join(root, "mock.ts"),
-      `globalThis.fetch = async (url) => {
-      if (url !== "https://registry.npmjs.org/holyagent/0.2.1") throw new Error("wrong registry");
-      return new Response("", { status: 404 });
-    }`,
-    )
-    const runRepair = async (ref: string) =>
-      (
-        await $`bun --preload ${join(root, "mock.ts")} ${join(import.meta.dir, "pr-checks.ts")} version head head ${ref}`
-          .cwd(root)
-          .quiet()
-          .nothrow()
-      ).exitCode
-    expect(await runRepair("release/0.2.1/fix/publication-repair")).toBe(0)
-    expect(await runRepair("release/0.2.1/integration")).toBe(1)
-    expect(await runRepair("release/0.2.1/fix/publication-repair-extra")).toBe(1)
+  test("the version command does not accept the retired publication-repair form", async () => {
+    expect(await run("version", "head", "head", "release/0.2.1/fix/publication-repair")).toBe(1)
   })
 
   test("an unknown command exits 1", async () => {

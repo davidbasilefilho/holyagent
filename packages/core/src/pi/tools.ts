@@ -127,12 +127,11 @@ const has = (capabilities: ReadonlyArray<Capability>, capability: Capability) =>
  * `PI_CODEMODE_MAX_WORKERS` from `pi.codemode.maxWorkers` in `env`. The root keeps the default
  * selection (`read` and `bash`, the extension tools of the enabled packages, `todo`,
  * `ask_user_question`, the process and subagent tools) and adds `+codemode`; on Windows the
- * extension also adds {@link POWERSHELL_ENTRY}. It excludes `write` and `edit`, since it writes no
- * files, and, while each is enabled, the computer-use tools and the web choice's tools: `+codemode`
- * keeps every enabled extension's tools, but the root delegates research to the Librarian roles and
- * visual inspection to the visual specialists, as the Claude root does. A specialist gets an
- * allowlist: the read tools, then what its route grants, then `codemode`, and `--exclude-tools`
- * repeats as a floor the write tools it must not have:
+ * extension also adds {@link POWERSHELL_ENTRY}. The root can use Pi's ordinary `write` and `edit`
+ * for bounded direct work. Provider-specific write tools, the enabled computer-use tools and the
+ * web choice's tools remain excluded. A specialist gets an allowlist: the read tools, then what its
+ * route grants, then `codemode`, and `--exclude-tools` repeats as a floor the write tools it must
+ * not have:
  *
  * - Write: `write`, `edit`, `bash` and `powershell`;
  * - Shell: `bash` and `powershell` (Worker.operations, Worker.validation, Reviewer.testing), and
@@ -177,8 +176,6 @@ export const toolArgs = (
   }
   if (key === "root") {
     const excluded = [
-      "write",
-      "edit",
       ...profile.writeTools,
       ...enabled.flatMap((capability) => capability.tools.rootExclude),
       ...webChoice(profile, features.web).tools,
@@ -203,7 +200,9 @@ export const toolArgs = (
     ...(has(capabilities, "Shell") || roleTask === "Reviewer.code" ? SHELL_TOOLS : []),
     ...(has(capabilities, "Search") ? webChoice(profile, features.web).tools : []),
     ...(has(capabilities, "VisualInspection")
-      ? formEnabled.flatMap((capability) => capability.tools.visual)
+      ? formEnabled
+          .flatMap((capability) => capability.tools.visual)
+          .filter((tool) => features.mcp || !tool.startsWith("mcp__"))
       : []),
     ...(options.screen === true
       ? formEnabled
@@ -222,7 +221,7 @@ export const toolArgs = (
 
 /**
  * Whether a tool name matches a `--tools` or `--exclude-tools` entry: an exact name, or a pattern
- * whose `*` stands for any run of characters (`computer_use_*`).
+ * whose `*` stands for any run of characters (`mcp__browse__*`).
  */
 export const toolMatches = (pattern: string, name: string): boolean => {
   const original = canonicalPiToolName(name)
@@ -294,9 +293,8 @@ export {
  * - The `settings` of each enabled capability in the registry (`CAPABILITIES`), in its order: the
  *   subagents package's `subagents.json` ({@link SUBAGENTS_ONLY_SPECIALISTS}), so only the 18
  *   specialists the package ships can launch; Billion Context's own `acp_delegate` subagents off
- *   while context compression stays on; the computer-use confirmations off, the decided "full
- *   access, no prompts"; Billion Context's bash guardrails off while the bash tool runs on
- *   just-bash, and only while Billion Context itself is on (a patch's `whileOn`);
+ *   while context compression stays on; Billion Context's bash guardrails off while the bash tool
+ *   runs on just-bash, and only while Billion Context itself is on (a patch's `whileOn`);
  *   `@ff-labs/pi-fff`'s override mode while fff is on and its native library covers the
  *   `platform`.
  *

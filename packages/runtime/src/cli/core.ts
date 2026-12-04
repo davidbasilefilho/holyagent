@@ -6,17 +6,19 @@ import {
   migrate,
   plan,
   reconcile,
+  stateBranch,
   stateMode,
   status,
 } from "@holyagent/core"
 import { Effect, Schema } from "effect"
 
-import { AssignmentState } from "../domain/assignment.ts"
+import { AssignmentState, runnerOf } from "../domain/assignment.ts"
 import { DEFAULT_CONFIG } from "../domain/directive.ts"
 import { InvalidDraft } from "../domain/errors.ts"
 import type { AgentHost } from "../domain/host.ts"
 import { wordsFor } from "../domain/host.ts"
 import { AssignmentId } from "../domain/ids.ts"
+import { cliPiModelCatalog } from "../pi/cli-catalog.ts"
 import { firstPassPrompt } from "../prompts/index.ts"
 import { detectForm } from "../setup/form.ts"
 import { StateMode } from "../state/mode.ts"
@@ -27,6 +29,32 @@ import { reconcileRows, statusFrom } from "./status-views.ts"
 import { cloudCheckoutNotice } from "./status.ts"
 import { type Call, WithTrailer } from "./types.ts"
 import { assignmentRow, assignmentView, byId, intentRow, intentView, present } from "./views.ts"
+
+/**
+ * What a state setting write printed besides the new value: where it went, whether a clone setting
+ * outranks it, and how to make it the project's default for everyone.
+ */
+const settingNotes = (
+  changed: { readonly overridden: boolean },
+  scope: "user" | "clone",
+  setting: "stateMode" | "stateBranch",
+  value: string,
+) => ({
+  written:
+    scope === "clone" ? "this clone's git config" : "your global git config, for this project",
+  ...(changed.overridden ? { overridden: "this clone's own setting outranks it" } : {}),
+  projectFile: `for everyone, set "${setting}": "${value}" under "vcs" in .holyagent/config.json on the default branch through a PR`,
+})
+
+/**
+ * What a state setting write prints when the settings cannot be read back: a write to this clone's
+ * git config stands even while a project file that cannot be used blocks the read, so the reason
+ * replaces the view; a write to the user's entry reports the failure.
+ */
+const readBack =
+  (scope: "user" | "clone") =>
+  <E extends { readonly message: string }>(error: E) =>
+    scope === "clone" ? Effect.succeed({ unresolved: error.message }) : Effect.fail(error)
 
 /** Adapts parsed CLI values to shared core operations and renders the existing views. */
 export const coreCommand = (name: string) => (call: Call) =>
@@ -46,7 +74,16 @@ export const coreCommand = (name: string) => (call: Call) =>
       "Reviewer.security": firstPassPrompt("Reviewer.security") ?? "",
     }
     const context = ["assignment dispatch", "plan"].includes(name)
-      ? yield* makeContext({ cwd: call.cwd, env: call.env, host, authorize: () => true, firstPass })
+      ? yield* makeContext({
+          cwd: call.cwd,
+          env: call.env,
+          host,
+          authorize: () => true,
+          firstPass,
+          ...(host === "pi" && name === "assignment dispatch"
+            ? { piModels: cliPiModelCatalog(call.cwd, call.env) }
+            : {}),
+        })
       : {
           cwd: call.cwd,
           env: call.env,
@@ -138,6 +175,10 @@ export const coreCommand = (name: string) => (call: Call) =>
           "prompt",
           started.prompt,
         )
+      }
+      case "assignment start": {
+        const found = yield* assignment.start(context, { id })
+        return { id, state: found.state, agent: runnerOf(found) }
       }
       case "assignment record": {
         const agent = stringFlag(call.args, "agent")
@@ -313,6 +354,7 @@ export const coreCommand = (name: string) => (call: Call) =>
       }
       case "state mode": {
         const given = call.args.positionals[0]
+        const scope = booleanFlag(call.args, "clone") ? "clone" : "user"
         if (given === undefined) return present({ ...(yield* stateMode(context, {})) })
         const mode = yield* Schema.decodeUnknownEffect(StateMode)(given).pipe(
           Effect.mapError(
@@ -323,10 +365,24 @@ export const coreCommand = (name: string) => (call: Call) =>
               }),
           ),
         )
-        const changed = yield* stateMode(context, { mode })
+        const changed = yield* stateMode(context, { mode, scope })
         return present({
-          ...(yield* stateMode(context, {})),
-          ...("previous" in changed ? { previous: changed.previous } : {}),
+          ...(yield* stateMode(context, {}).pipe(Effect.catchTag("StateIo", readBack(scope)))),
+          ...("previous" in changed
+            ? { previous: changed.previous, ...settingNotes(changed, scope, "stateMode", mode) }
+            : {}),
+        })
+      }
+      case "state branch": {
+        const given = call.args.positionals[0]
+        const scope = booleanFlag(call.args, "clone") ? "clone" : "user"
+        if (given === undefined) return present({ ...(yield* stateBranch(context, {})) })
+        const changed = yield* stateBranch(context, { branch: given, scope })
+        return present({
+          ...(yield* stateBranch(context, {}).pipe(Effect.catchTag("StateIo", readBack(scope)))),
+          ...("previous" in changed
+            ? { previous: changed.previous, ...settingNotes(changed, scope, "stateBranch", given) }
+            : {}),
         })
       }
       case "migrate": {

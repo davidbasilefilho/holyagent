@@ -4,6 +4,7 @@ import { CLAUDE_WORDS, type HostWords } from "../domain/host.ts"
 import { record } from "../domain/lifecycle.ts"
 import { findAssignment } from "../domain/project.ts"
 import { agentsFor, RoleTask, routeFor } from "../domain/route.ts"
+import type { Snapshot } from "../state/store.ts"
 import { coreCommand } from "./core.ts"
 import { AgentMismatch } from "./errors.ts"
 import type { Call, Command } from "./types.ts"
@@ -17,8 +18,8 @@ const DRAFT_NOTES: ReadonlyArray<string> = [
   "required: roleTask, objective and criteria; unknown fields are refused",
   "evidence labels are answered by the specialist by name; keep them few and observable (checks-run, changed-paths, diff-file)",
   "screen: true when the Assignment needs to see or drive a screen (a desktop app, a real browser, the page shown in T3); its specialist then gets the computer-use, browser-use and T3 preview tools, and under the Codex provider runs on GPT-6.1 Terra at medium or higher effort. Pi host only; the dispatch prints the agent to launch, whose name ends in -screen",
-  "ownershipPaths: relative portable paths that must not overlap a Running writer's in the same work tree; dependencies must be accepted at the live revision; a review names the work it must be independent from in independentFrom; a repair or follow-up sets followUpOf",
-  "a writer needs ownershipPaths or operationalResources; an operational target is an absolute local path outside known worktrees, and an operational writer waits for every Running writer in the shared state",
+  'ownershipPaths: relative portable paths, or "." for the whole work tree, that must not overlap a Running writer\'s in the same work tree; dependencies must be accepted at the live revision; a review names the work it must be independent from in independentFrom; a repair or follow-up sets followUpOf',
+  "a writer needs ownershipPaths or operationalResources; an operational target is an absolute local path outside known worktrees, or a worktree's root or files (a linked worktree of the repository; the root itself is allowed, never .git, which holds the state worktree, or .holyagent), and an operational writer waits for every Running writer in the shared state",
 ]
 
 const dispatchOutput = (words: HostWords) => ({
@@ -62,39 +63,48 @@ const withoutNamespace = (type: string | undefined): string | undefined =>
   type?.startsWith(`${PLUGIN_NAMESPACE}:`) === true ? type.slice(PLUGIN_NAMESPACE.length + 1) : type
 
 /**
- * Records the launch of a Running Assignment: binds the agent id, or with none returns the
- * Assignment to Ready because the launch failed. The `record` command and the launch hook both come
- * through here, so they cannot differ. With `launchedAs` (the hook's case) the agent type that was
- * launched must be the one the Assignment's route names.
+ * The transition that records the launch of a Running Assignment: binds the agent id, or with none
+ * returns the Assignment to Ready because the launch failed. The `record` command and the launch
+ * hook both come through here, so they cannot differ. With `launchedAs` (the hook's case) the agent
+ * type that was launched must be the one the Assignment's route names.
  */
+export const launchTransition = (
+  snapshot: Snapshot,
+  id: string,
+  agentId: string | undefined,
+  launchedAs?: { readonly type: string | undefined },
+) =>
+  Effect.gen(function* () {
+    const assignment = yield* findAssignment(snapshot.project, id)
+    const route = routeFor(assignment.roleTask)
+    const { model, effort } = route
+    // A screen Assignment may be launched as the agent file of either form; the one a machine
+    // uses is decided at dispatch, and a plain agent never carries the screen tools.
+    const agents = agentsFor(route, assignment.screen)
+    const launched = withoutNamespace(launchedAs?.type)
+    if (launchedAs !== undefined && (launched === undefined || !agents.includes(launched)))
+      return yield* new AgentMismatch({
+        expected: agents.join(" or "),
+        launched: launchedAs.type,
+      })
+    return yield* record(
+      snapshot.project,
+      snapshot.specialists,
+      id,
+      agentId === undefined ? { launched: false } : { launched: true, agentId, model, effort },
+    )
+  })
+
+/** Records the launch of a Running Assignment under the state lock (see {@link launchTransition}). */
 export const recordLaunch = (
   update: Call["update"],
   id: string,
   agentId: string | undefined,
   launchedAs?: { readonly type: string | undefined },
 ) =>
-  update((snapshot) =>
-    Effect.gen(function* () {
-      const assignment = yield* findAssignment(snapshot.project, id)
-      const route = routeFor(assignment.roleTask)
-      const { model, effort } = route
-      // A screen Assignment may be launched as the agent file of either form; the one a machine
-      // uses is decided at dispatch, and a plain agent never carries the screen tools.
-      const agents = agentsFor(route, assignment.screen)
-      const launched = withoutNamespace(launchedAs?.type)
-      if (launchedAs !== undefined && (launched === undefined || !agents.includes(launched)))
-        return yield* new AgentMismatch({
-          expected: agents.join(" or "),
-          launched: launchedAs.type,
-        })
-      return yield* record(
-        snapshot.project,
-        snapshot.specialists,
-        id,
-        agentId === undefined ? { launched: false } : { launched: true, agentId, model, effort },
-      )
-    }),
-  ).pipe(Effect.map(({ assignment }) => assignment))
+  update((snapshot) => launchTransition(snapshot, id, agentId, launchedAs)).pipe(
+    Effect.map(({ assignment }) => assignment),
+  )
 
 /** The `assignment` commands. */
 export const ASSIGNMENT_COMMANDS: ReadonlyArray<Command> = [
@@ -122,6 +132,20 @@ export const ASSIGNMENT_COMMANDS: ReadonlyArray<Command> = [
     positionals: 0,
     core: true,
     run: coreCommand("assignment dispatch"),
+  },
+  {
+    path: ["assignment", "start"],
+    usage: "assignment start <id>",
+    summary:
+      "Start a Ready Assignment as direct work of the root: no brief, agent or launch to record. Close it with evidence like delegated work",
+    notes: [
+      "the same checks as dispatch apply (revision, dependencies, ownership against Running writers); a warm specialist is neither bound nor reused",
+      "close it with the root's own report (assignment close <id> --outcome success --accept <rationale>); an independent review is a separate Assignment that names this one in independentFrom",
+    ],
+    flags: {},
+    positionals: 1,
+    core: true,
+    run: coreCommand("assignment start"),
   },
   {
     path: ["assignment", "record"],

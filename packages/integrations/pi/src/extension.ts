@@ -22,12 +22,14 @@ import {
   status as coreStatus,
 } from "@holyagent/core"
 import { reconcileRows, statusFrom } from "@holyagent/core/api/status-views.ts"
+import { piRoutingProfile } from "@holyagent/core/routing/selection.ts"
 import { Cause, Data, Effect, Exit, Fiber, Schema } from "effect"
 
 import { literalWorkflowName, workflowRefusal } from "../../../runtime/src/cli/workflow-check.ts"
 import {
   BROWSER_SERVER_COMMAND,
   type CapabilityForm,
+  CUA_DRIVER_NAME,
   type McpServer,
 } from "../../../runtime/src/config/capabilities.ts"
 import { type Config, defaultConfig } from "../../../runtime/src/config/schema.ts"
@@ -50,6 +52,7 @@ import { bunFlags, fillPackageRoot } from "../../../runtime/src/pi/bun-flags.ts"
 import { validateModelCatalog } from "../../../runtime/src/pi/catalog.ts"
 import { APPLY_PATCH_TOOL } from "../../../runtime/src/pi/codex/apply-patch.ts"
 import {
+  enabledPiProviders,
   nativeSearchInventory,
   providerEnv,
   WEB_KIT_TOOLS,
@@ -76,9 +79,10 @@ import {
 } from "./auto-review.ts"
 import { createBash, type ShellLaunch } from "./bash.ts"
 import { type CodexSettings, codexSettings, registerCodex } from "./codex.ts"
-import { activePiFamily, familyAgentPrompt, familySkillPaths } from "./families.ts"
+import { activePiFamily, DEFAULT_PI_FAMILY, familyAgentPrompt, familySkills } from "./families.ts"
 import { NATIVE_ROOT_FLAG, registerNativeTools } from "./native-tools.ts"
 import {
+  authenticatedPiModels,
   checkProfileLaunch,
   currentProfileRouting,
   currentUserDisabled,
@@ -89,14 +93,18 @@ export { refuseProfileLaunch } from "./profile-gate.ts"
 import {
   isScreenAgent,
   refuseT3PreviewOutsideT3,
+  refuseUnassignedDesktop,
   registerScreenServers,
   screenFormOf,
   screenServers,
+  screenServersFor,
   withoutBrowserUseInT3,
 } from "./screen.ts"
 import { AGENT_TYPES, SPECIALIST_NAMES } from "./specialists.ts"
 import {
   belowFullAccess,
+  hideDeactivatedT3Declarations,
+  hideDeactivatedT3SearchResults,
   hostedByT3,
   refuseDeactivatedT3Tool,
   T3_ACCESS_NOTICE,
@@ -548,10 +556,7 @@ interface Held {
   uniformCodex: boolean
   webMode: Config["pi"]["features"]["web"] | undefined
   profileRouting: boolean
-  /**
-   * The session's auto-review settings: on with the default policy from the start, fixed once by
-   * the first collection to the user-level config's choice. The project's config has no part.
-   */
+  /** The session's auto-review settings: off until the first collection fixes the user's choice. */
   autoReview: AutoReviewSettings
   /** True once the config is read and runs the bash tool on just-bash. */
   justBash: boolean
@@ -559,6 +564,8 @@ interface Held {
   probe: AbortController | undefined
   /** True when the session runs under T3 Code (see {@link hostedByT3}), a specialist's included. */
   t3: boolean
+  /** Whether this visual specialist has a configured desktop MCP route. */
+  desktopAllowed: boolean
   /**
    * True once the start ran for a root under T3 Code, applied or not: T3's tools the root keeps off
    * are refused when called. Refusing is the safe side when the tools were not applied.
@@ -609,15 +616,13 @@ const settingsFor = (
 ): Collected => {
   const rootArgs = toolArgs(config, "root")
   const codex = codexSettings(config)
+  const enabled = enabledPiProviders(config)
   return {
     environment: rootArgs.env,
     providerEnvironment: providerEnv(config),
     webMode: config.pi.features.web,
     ...(codex === undefined ? {} : { codex }),
-    ...(config.pi.provider === "openai-codex" &&
-    Object.values(config.pi.routes).every(
-      (row) => (row.provider ?? config.pi.provider) === "openai-codex",
-    )
+    ...(enabled.length === 1 && enabled[0] === "openai-codex"
       ? { uniformCodex: true as const }
       : {}),
     ...(justBashOn(config) ? { justBash: true as const } : {}),
@@ -1105,8 +1110,10 @@ export const createExtension =
 
     // The session's role: a child the package launched is a specialist whatever the flag says, since
     // the flag defaults to the root in every Pi session and a child has no launch line of its own.
+    const sessionRole = () =>
+      isChild() ? "specialist" : (pi.getFlag(ROLE_FLAG) ?? DEFAULT_PI_ROLE)
     const roleOf = Effect.suspend(() => {
-      const flag = isChild() ? "specialist" : (pi.getFlag(ROLE_FLAG) ?? DEFAULT_PI_ROLE)
+      const flag = sessionRole()
       return Schema.decodeUnknownEffect(PiRoleSchema)(flag).pipe(
         Effect.mapError(() => new UnknownRole({ value: String(flag) })),
       )
@@ -1133,8 +1140,9 @@ export const createExtension =
       return role === "root" ? rootExclusions([yield* defaultConfig]) : []
     }).pipe(Effect.orDie)
 
-    const native = registerNativeTools(pi, { env })
-    const agentWait = registerAgentWait(pi, false)
+    const isRoot = () => sessionRole() === "root"
+    const native = registerNativeTools(pi, { env, isRoot })
+    const agentWait = registerAgentWait(pi, isRoot, false)
     let aliasesAllowed = false
     let ownedAliases: ReadonlyArray<string> = []
     let suppressedAliases: ReadonlyArray<string> = []
@@ -1172,8 +1180,7 @@ export const createExtension =
       // config and the state folder: only it may lift the gates, and its exclusions stay whatever a
       // project says, so no failure of those (a project's malformed `.git` among them) may keep
       // it from being used. A file that cannot be read, or that is still being read at the
-      // deadline, counts for nothing, which leaves the gates on and the defaults' exclusions, and
-      // is reported.
+      // deadline is reported. It keeps the default exclusions and supplies no auto-review opt-in.
       const readUser = (project: string) =>
         (coreServices === undefined
           ? loadHolyagentConfig({ projectDirectories: [], env })
@@ -1261,7 +1268,7 @@ export const createExtension =
           const role = yield* roleOf
           configured = {
             ...settingsFor(config, role, bound, machineForm()),
-            profileRouting: config.pi.profile !== undefined,
+            profileRouting: piRoutingProfile(config.pi) !== undefined,
             ...(user?.pi.enable === true ? { nativeEnabled: true as const } : {}),
           }
           // Status first, then reconcile: for a project that keeps state, status makes the state
@@ -1323,9 +1330,7 @@ export const createExtension =
           Effect.catch((error) => failed(error.message)),
           Effect.catchCause((cause) => failed(Cause.pretty(cause))),
         )
-        // Both the success and every failure path of `collected` end after the user's read, so
-        // `user` is settled here; it is `undefined` when the file could not be read, which leaves
-        // auto-review on.
+        // Only a verified opt-in read from the user's file can enable auto-review.
         const decided = { ...collected, autoReview: autoReviewChoice(user) }
         return homeNotice === undefined ? decided : { ...decided, homeNotice }
       })
@@ -1385,6 +1390,7 @@ export const createExtension =
             return Effect.succeed({ exitCode: 127, stdout: "", stderr: "" })
           }),
         )
+      if ((config.pi.providers?.length ?? 0) > 1) return Effect.succeed(undefined)
       return requireProviderReady(run, config).pipe(
         Effect.andThen(validateModelCatalog(run, config)),
         Effect.as<Delivery | undefined>(undefined),
@@ -1513,24 +1519,25 @@ export const createExtension =
     // servers, not those kept.
     const registerScreen = (
       servers: ReadonlyArray<McpServer>,
-      t3: boolean,
+      session: Held,
     ): Delivery | undefined => {
       const agent = childAgent(pi.getSessionName())
       // No server for a screen specialist: `pi.features.mcp` or the capability is off, so tell it.
-      if (isScreenAgent(agent) && servers.length === 0) {
+      if (isScreenAgent(agent) && screenServersFor(agent, servers).length === 0) {
         if (noServerTold) return undefined
         noServerTold = true
         return notice(
           "no MCP server of the screen capability is registered (pi.features.mcp or browser-use is off); work without browser tools and report that they are missing",
         )
       }
-      const { failures } = registerScreenServers(
+      const { failures, registered } = registerScreenServers(
         (name, server) => pi.registerMcpServer(name, server),
         agent,
-        withoutBrowserUseInT3(servers, t3),
+        withoutBrowserUseInT3(servers, session.t3),
         homeDirectory(env),
         browserLauncher,
       )
+      session.desktopAllowed = isChild() && registered.includes(CUA_DRIVER_NAME)
       return failures.length === 0
         ? undefined
         : notice(
@@ -1583,10 +1590,10 @@ export const createExtension =
           ownedAliases = [
             ...new Set([...ownedAliases, ...registerToolAliases(pi, () => aliasesAllowed)]),
           ]
-        if (coreServices === undefined && result?.aliases === true) agentWait.enable()
+        if (coreServices === undefined && isRoot() && result?.aliases === true) agentWait.enable()
         else {
           disableAgentWait()
-          if (result?.enabled !== false && pi.getFlag(NATIVE_ROOT_FLAG) === true)
+          if (isRoot() && result?.enabled !== false && pi.getFlag(NATIVE_ROOT_FLAG) === true)
             taken.setupNotice = joinNotices(
               taken.setupNotice,
               notice("wait_for_agents unavailable: enabled Pi configuration could not be verified"),
@@ -1594,6 +1601,8 @@ export const createExtension =
         }
         native.setEnabled(coreServices === undefined && result?.nativeEnabled === true)
         taken.gatesOff = result?.gatesOff === true
+        if (!(result?.screenServers ?? []).some(({ name }) => name === CUA_DRIVER_NAME))
+          taken.desktopAllowed = false
         if (result?.enabled === false) taken.profileRouting = false
         else if (result?.profileRouting !== undefined)
           taken.profileRouting =
@@ -1650,7 +1659,7 @@ export const createExtension =
           if (result?.screenServers !== undefined)
             taken.specialistNotice = joinOptional(
               taken.specialistNotice,
-              registerScreen(result.screenServers, taken.t3),
+              registerScreen(result.screenServers, taken),
             )
           if (result?.config !== undefined) startProviderCheck(taken, result.config)
           if (result?.tools !== undefined) {
@@ -1685,6 +1694,7 @@ export const createExtension =
         excluded: Effect.runSync(startingExclusions),
         started: false,
         t3: hostedByT3(ctx, env, isChild()),
+        desktopAllowed: false,
         t3Gate: false,
         t3Root: false,
         codex: undefined,
@@ -1704,6 +1714,19 @@ export const createExtension =
     pi.on("session_compact", (_event, ctx) =>
       held === undefined ? undefined : gather(held, ctx, "compact"),
     )
+
+    // The package's skills are native Pi skills, one folder for each model family. Pi lists the
+    // folder this returns, so a session sees one variant of each skill: the family of the model it
+    // starts or reloads on. A model picked later changes the prompts at once (see the next handler)
+    // and the listed variant at the next reload; the prompts name the family's own paths.
+    pi.on("resources_discover", (_event, ctx) => ({
+      skillPaths: [
+        platformPath.join(
+          packageRoot,
+          ...familySkills(activePiFamily(ctx.model, undefined) ?? DEFAULT_PI_FAMILY).split("/"),
+        ),
+      ],
+    }))
 
     // The message is delivered once: the run that reads it takes it, and the next start or
     // compaction brings a new one. The root's system prompt is the HolyAgent root prompt, in front
@@ -1757,11 +1780,7 @@ export const createExtension =
             !child && taken?.rootPrompt === true
               ? `${fillPackageRoot(family === undefined ? PI_ROOT_PROMPT : PI_ROOT_PROMPTS[family], packageRoot, platformPath)}\n\n${event.systemPrompt}`
               : undefined
-          const composed = rooted ?? filled
-          const prompt =
-            composed === undefined || family === undefined
-              ? composed
-              : familySkillPaths(composed, family, packageRoot, platformPath)
+          const prompt = rooted ?? filled
           const override =
             prompt === undefined || prompt === event.systemPrompt ? {} : { systemPrompt: prompt }
           const message = collected?.delivery
@@ -1802,6 +1821,31 @@ export const createExtension =
       holdT3ToolsOff()
     })
 
+    // The bridge can re-add a tool after our startup handlers. Also filter Pi's final,
+    // provider-neutral tool declarations after the host restores the transcript's tool state.
+    pi.on("context_with_system", (event) => {
+      if (held?.t3Gate !== true) return undefined
+      const messages = hideDeactivatedT3Declarations(event.messages)
+      return messages === undefined ? undefined : { messages }
+    })
+    // A search happens within the agent loop, without another before_agent_start. Restore the
+    // active set now, and don't say the disabled matches are callable. Leave replacement search
+    // extensions and their results alone; the declaration and execution gates still apply.
+    pi.on("tool_result", (event) => {
+      if (held?.t3Gate !== true || event.toolName !== "tool_search") return undefined
+      holdT3ToolsOff()
+      if (event.isError) return undefined
+      const registered = pi.getAllTools()
+      if (
+        !registered.some(
+          ({ name, sourceInfo }) =>
+            name === "tool_search" && sourceInfo?.path === "builtin:tool-search",
+        )
+      )
+        return undefined
+      return hideDeactivatedT3SearchResults(event.details, registered)
+    })
+
     // Only a specialist the package launched is held to a complete report.
     pi.on("message_end", (event) => {
       if (!isChild()) return undefined
@@ -1819,6 +1863,7 @@ export const createExtension =
     pi.on("tool_call", (event, ctx) => {
       const gate = () =>
         refuseExcludedTool(event, held?.excluded ?? []) ??
+        refuseUnassignedDesktop(event, held?.desktopAllowed === true && isChild()) ??
         (isChild()
           ? (refuseUnassignedWebTool(event, childAgent(pi.getSessionName())) ??
             refusePrematureWebFallback(
@@ -1857,7 +1902,12 @@ export const createExtension =
             const refusal = refuseProfileLaunch(event, active, registry)
             if (refusal !== undefined) return refusal
             if (active && managed) {
-              const reason = yield* checkProfileLaunch(event.input, ctx.cwd, env)
+              const reason = yield* checkProfileLaunch(
+                event.input,
+                ctx.cwd,
+                env,
+                authenticatedPiModels(() => registry),
+              )
               if (reason !== undefined) return { block: true, reason } satisfies ToolCallEventResult
             }
             return refuseNonSpecialist(event) ?? (yield* refuseNonSpecialistWorkflow(event))
@@ -1901,12 +1951,10 @@ export const createExtension =
         if (held !== undefined) held.setupNotice = joinNotices(held.setupNotice, notice(text))
       },
     })
-    // After every other gate, so a call they refuse is never sent to review. Auto-review is a
-    // security control: it is on from the session's start, whatever the config says or fails to
-    // say, and only the user's own config turns it off (see `autoReviewChoice`). The gate applies
-    // whenever the active model is served by Codex, not only when the config selects it.
+    // After every other gate, so a call they refuse is never sent to review. When the user opts in,
+    // the gate applies whenever the active model is served by Codex.
     registerAutoReview(pi, {
-      settings: () => (held === undefined ? {} : held.autoReview.settings()),
+      settings: () => held?.autoReview.settings(),
     })
   }
 

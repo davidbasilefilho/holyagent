@@ -11,7 +11,7 @@ import {
 } from "./errors.ts"
 import { AgentId, AssignmentId, IntentId } from "./ids.ts"
 import { decodeInput } from "./input.ts"
-import { pathProblem, PortablePath } from "./paths.ts"
+import { OwnershipPath, ownershipProblem } from "./paths.ts"
 import { Revision, Text, TextList, Timestamp } from "./primitives.ts"
 import { type Change, findIntent, type Project, requireLive, requireOpen } from "./project.ts"
 import { Effort, IntendedLaunch, isWriter, Model, RoleTask } from "./route.ts"
@@ -51,9 +51,14 @@ export const Acceptance = Schema.Struct({
 /** An acceptance record. */
 export type Acceptance = typeof Acceptance.Type
 
-/** The specialist an Assignment runs on. The agent id is known once the launch is recorded. */
+/**
+ * The specialist an Assignment runs on. The agent id is known once the launch is recorded. Direct
+ * work, which the root does itself, has none: `direct` marks it, and `model` and `effort` are the
+ * route's pins, not a launch.
+ */
 export const Specialist = Schema.Struct({
   agentId: Schema.optionalKey(AgentId),
+  direct: Schema.optionalKey(Schema.Literal(true)),
   model: Model,
   effort: Effort,
   /** The requested route is not an observed host model. */
@@ -129,7 +134,7 @@ const fields = {
   constraints: TextList,
   criteria: Schema.NonEmptyArray(Criterion),
   evidence: TextList,
-  ownershipPaths: Schema.Array(PortablePath),
+  ownershipPaths: Schema.Array(OwnershipPath),
   operationalResources: Schema.optionalKey(Schema.Array(OperationalResource)),
   dependencies: Schema.Array(AssignmentId),
   independentFrom: Schema.Array(AssignmentId),
@@ -161,6 +166,10 @@ export const Assignment = Schema.Struct(fields).check(
 )
 /** A persisted Assignment. */
 export type Assignment = typeof Assignment.Type
+
+/** Who runs an Assignment, as its views show it: the agent id, `direct` for the root, else none. */
+export const runnerOf = (assignment: Assignment): string | null =>
+  assignment.specialist?.agentId ?? (assignment.specialist?.direct === true ? "direct" : null)
 
 /** The Assignments whose work this one builds on or must be judged apart from. */
 export const relatedIds = (assignment: Assignment | AssignmentDraft): ReadonlyArray<string> => [
@@ -200,7 +209,7 @@ export const createAssignment = (
     )
       return yield* new MissingOwnership({ roleTask: draft.roleTask })
     for (const path of draft.ownershipPaths) {
-      const reason = pathProblem(path)
+      const reason = ownershipProblem(path)
       if (reason !== undefined) return yield* new InvalidPath({ path, reason })
     }
     for (const resource of draft.operationalResources ?? []) {

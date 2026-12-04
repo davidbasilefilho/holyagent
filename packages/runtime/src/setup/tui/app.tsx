@@ -6,10 +6,14 @@ import { createMemo, createSignal, For, onCleanup, Show } from "solid-js"
 import {
   type Command,
   type Context,
+  type Control,
+  controlAt,
   finished,
   initialState,
+  type Key,
   type Line,
   press,
+  pressControl,
   reviewed,
   reviewFailed,
   rowsOf,
@@ -18,7 +22,7 @@ import {
   view,
 } from "./model.ts"
 import { type Background, BOLD_TONES, lookFor, paletteOf } from "./theme.ts"
-import type { TuiInput, TuiOutcome } from "./types.ts"
+import type { SetupDisplayProgress, TuiInput, TuiOutcome } from "./types.ts"
 
 /** The props of {@link SetupApp}. */
 export interface SetupAppProps {
@@ -58,21 +62,35 @@ export const SetupApp = (props: SetupAppProps) => {
   const dimensions = useTerminalDimensions()
   const look = lookFor(props.input.env, props.background)
   const palette = paletteOf(look)
-  const rows = rowsOf(props.input.offer)
-  const [state, setState] = createSignal<State>(initialState(props.input.initial))
+  const [state, setState] = createSignal<State>(
+    initialState(props.input.initial, props.input.offer.harnesses?.onlyCodex === true),
+  )
+  const [progress, setProgress] = createSignal<SetupDisplayProgress>()
+  const [elapsedSeconds, setElapsedSeconds] = createSignal(0)
   const abort = new AbortController()
-  // The renderer is destroyed (a hangup, a signal, the end of the run) with an apply possibly still
-  // going: stop it, as Ctrl-C does.
-  onCleanup(() => abort.abort())
   let ticket = 0
+  let timer: ReturnType<typeof setInterval> | undefined
+  const stopTimer = () => {
+    if (timer !== undefined) clearInterval(timer)
+    timer = undefined
+  }
+  // Ignore replies once the renderer is destroyed and stop a still-running apply.
+  onCleanup(() => {
+    ticket += 1
+    stopTimer()
+    abort.abort()
+  })
+  let pointer: { x: number; y: number; state: State; control: Control } | undefined
 
   const context = (): Context => ({
-    rows,
+    rows: rowsOf(props.input.offer, state()),
     offer: props.input.offer,
     dryRun: props.input.dryRun,
     width: dimensions().width,
     height: dimensions().height,
     look,
+    progress: progress(),
+    elapsedSeconds: elapsedSeconds(),
   })
 
   const lines = createMemo((): ReadonlyArray<Line> => view(state(), context()))
@@ -87,6 +105,8 @@ export const SetupApp = (props: SetupAppProps) => {
       )
     }
     if (command === "interrupt") {
+      ticket += 1
+      stopTimer()
       abort.abort()
       return props.done({ _tag: "Interrupted" })
     }
@@ -104,10 +124,19 @@ export const SetupApp = (props: SetupAppProps) => {
       )
       return
     }
+    const started = performance.now()
+    timer = setInterval(
+      () => setElapsedSeconds(Math.floor((performance.now() - started) / 1000)),
+      200,
+    )
     settle(
-      () => props.input.apply(current.choices, abort.signal),
+      () =>
+        props.input.apply(current.choices, abort.signal, (update) => {
+          if (mine === ticket) setProgress(update)
+        }),
       (result) => {
         if (mine !== ticket) return
+        stopTimer()
         setState((now) =>
           finished(
             now,
@@ -118,19 +147,18 @@ export const SetupApp = (props: SetupAppProps) => {
     )
   }
 
-  useKeyboard((event) => {
-    // A key that goes back to the choices makes any review reply still on its way stale.
-    const before = state()
-    const next = press(
-      before,
-      rows,
-      { name: event.name, ctrl: event.ctrl },
-      scrollOf(before, context()),
-    )
+  const advance = (before: State, next: ReturnType<typeof press>) => {
+    // Going back to the choices makes any review reply still on its way stale.
     if (next.state.screen !== before.screen && next.state.screen === "choose") ticket += 1
     setState(next.state)
     if (next.command !== undefined) run(next.command)
-  })
+  }
+  const keypress = (key: Key) => {
+    const before = state()
+    const current = context()
+    advance(before, press(before, current.rows, key, scrollOf(before, current), current.offer))
+  }
+  useKeyboard((event) => keypress({ name: event.name, ctrl: event.ctrl }))
 
   // Added colour is dropped under NO_COLOR, so a segment then draws in the terminal's own
   // foreground (OpenTUI's default would be white); bold stays.
@@ -138,19 +166,75 @@ export const SetupApp = (props: SetupAppProps) => {
     tone !== undefined && look.color ? palette[tone] : RGBA.defaultForeground()
 
   return (
-    <box flexDirection="column">
+    <box
+      flexDirection="column"
+      onMouseScroll={(event) => {
+        const direction = event.scroll?.direction
+        if (direction === "up" || direction === "down")
+          keypress({ name: direction === "up" ? "pageup" : "pagedown", ctrl: false })
+      }}>
       <For each={lines()}>
         {(line) => (
-          <text fg={RGBA.defaultForeground()}>
+          <text
+            fg={RGBA.defaultForeground()}
+            onMouseDown={(event) => {
+              const control = controlAt(line, event.x - (event.currentTarget?.x ?? 0))
+              pointer =
+                event.button === 0 && control !== undefined
+                  ? { x: event.x, y: event.y, state: state(), control }
+                  : undefined
+            }}
+            onMouseUp={(event) => {
+              const down = pointer
+              pointer = undefined
+              const before = state()
+              if (
+                event.button === 0 &&
+                down !== undefined &&
+                down.x === event.x &&
+                down.y === event.y &&
+                down.state === before
+              )
+                advance(
+                  before,
+                  pressControl(
+                    before,
+                    context().rows,
+                    down.control,
+                    scrollOf(before, context()),
+                    props.input.offer,
+                  ),
+                )
+            }}>
             {line.length === 0 ? (
               " "
             ) : (
               <For each={line as Array<Line[number]>}>
                 {(part) => (
                   <Show
-                    when={part.tone !== undefined && BOLD_TONES.has(part.tone)}
-                    fallback={<span style={{ fg: colorOf(part.tone) }}>{part.text}</span>}>
-                    <b style={{ fg: colorOf(part.tone) }}>{part.text}</b>
+                    when={part.activeTab}
+                    fallback={
+                      <Show
+                        when={part.tone !== undefined && BOLD_TONES.has(part.tone)}
+                        fallback={<span style={{ fg: colorOf(part.tone) }}>{part.text}</span>}>
+                        <b style={{ fg: colorOf(part.tone) }}>{part.text}</b>
+                      </Show>
+                    }>
+                    <Show
+                      when={look.color}
+                      fallback={
+                        <b>
+                          <u>{part.text}</u>
+                        </b>
+                      }>
+                      <b
+                        style={{
+                          fg: look.background === "light" ? "#e1e2e7" : "#1a1b26",
+                          bg: palette.focus,
+                        }}>
+                        {part.text}
+                      </b>
+                    </Show>
                   </Show>
                 )}
               </For>

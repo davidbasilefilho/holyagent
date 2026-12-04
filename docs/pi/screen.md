@@ -2,12 +2,12 @@
 
 **Status: ships in 0.3.1.** An Assignment can carry the screen capability. Its specialist then has the tools that see and drive a screen, whatever its role, and under the Codex provider it runs on GPT-6.1 Terra. The tools belong to three capabilities of the registry ([configuration.md](configuration.md#capabilities)), split by what they drive, and the browser tools differ by the form of the machine ([Forms](#forms)):
 
-| Tools                                                                                    | Capability     | They drive                                                                                       | Form          |
-| ---------------------------------------------------------------------------------------- | -------------- | ------------------------------------------------------------------------------------------------ | ------------- |
-| `computer_use_*` (`@amaster.ai/pi-computer-use`)                                         | `computer-use` | Desktop applications and the browser's native chrome (tabs, address bar, dialogs)                | `normal` only |
-| `mcp__browse__*` (opencode browse, `@opencode/browse`)                                   | `browser-use`  | The content of a web page in the user's real browser, with its logins and extensions             | `normal`      |
-| `mcp__browser_use__browser_exec`, `mcp__browser_use__browser_screenshot` (`browser-use`) | `browser-use`  | A headless Chromium that HolyAgent starts, with a temporary profile; no desktop, no real browser | `headless`    |
-| T3's `preview_*`, `t3_preview_*`, `html_render`, `html_preview`                          | `mcp`          | The page shown in T3 Code, and HTML rendered there; only where T3 hosts the session              | both          |
+| Tools                                                                                    | Capability     | They drive                                                                                       | Form       |
+| ---------------------------------------------------------------------------------------- | -------------- | ------------------------------------------------------------------------------------------------ | ---------- |
+| Cua Driver desktop tools                                                                 | `computer-use` | Desktop applications on the Pi host, for graphical visual specialists only.                      |
+| `mcp__browse__*` (opencode browse, `@opencode/browse`)                                   | `browser-use`  | The content of a web page in the user's real browser, with its logins and extensions             | `normal`   |
+| `mcp__browser_use__browser_exec`, `mcp__browser_use__browser_screenshot` (`browser-use`) | `browser-use`  | A headless Chromium that HolyAgent starts, with a temporary profile; no desktop, no real browser | `headless` |
+| T3's `preview_*`, `t3_preview_*`, `html_render`, `html_preview`                          | `mcp`          | The page shown in T3 Code, and HTML rendered there; only where T3 hosts the session              | both       |
 
 T3's device tools stay with the visual roles and are not part of the screen capability. Every one of the three was already switchable on its own (`pi.features.computerUse`, `pi.features.browserUse`, `pi.features.mcp`); a capability that is off adds nothing to the grant. The MCP servers run in Pi's built-in MCP extension, so with `pi.features.mcp` off no server is registered and no `mcp__` tool is granted, in either form; setup and doctor say so ([Reported states](#reported-states)).
 
@@ -39,11 +39,31 @@ Neither is a Pi package: Pi installs nothing for them. Browse runs as `npx` at a
 
 ### Normal: opencode browse
 
-[opencode browse](https://github.com/anomalyco/browse) (`@opencode/browse`, MIT, pinned at `0.0.16`) is a stdio MCP server and a paired browser extension: the server drives the user's own Chromium-family browser through the extension, with Playwright code run in the visible tab. It runs as `npx ... @opencode/browse@0.0.16 mcp` and needs Node.js 22.19 or newer (the package's `engines`).
+[OpenCode Browse](https://github.com/anomalyco/browse) has two separate components. The CLI (`@opencode/browse`) provides the stdio MCP server. The browser extension lets it work in a paired Chromium-family browser, including Playwright operations in the visible tab. HolyAgent runs `npx ... @opencode/browse@<pin> mcp` at the version in [`pi-packages.json`](../../packages/core/src/config/pi-packages.json). The package runner needs Node.js 22.19 or newer.
 
 - **The tools** (read from the 0.0.15 package): `execute` (Playwright code in the user's tab), `status`, `settings`, `network`, `recording`, `flight_recorder`, `session_new`, `session_use`, `session_list`, `session_reset`, `session_delete`, `session_adopt`, `session_allowlist`, `tabs_cleanup` and `secrets_list`, `secrets_status`, `secrets_refresh`, `secrets_run`. Pi names them `mcp__browse__<tool>`.
-- **The pairing.** The server cannot act until a browser has the extension and has been paired: `npx -y @opencode/browse@<pin> install` opens the extension's Chrome Web Store page when no browser has it and pairs the browser, and `pair` prints a one-time code to enter in the extension's options instead. Browse keeps each pairing in `browser-tokens.json` below its data folder (`OPENCODE_BROWSER_HOME`, else `$XDG_DATA_HOME/browse`, else `~/.local/share/browse`).
-- **It starts no browser.** `executablePath` is among the options its `execute` refuses, so on a machine with no graphical session and no browser it has nothing to drive: that is why the headless form is not browse.
+- **The pairing.** A browser needs the [official extension](https://chromewebstore.google.com/detail/opencode-browse/mfnicocicmmlkpjnaffgihfjhdgjkdjg) and a pairing before the server can use it. In interactive Pi setup, open **browser-use**. Enable it, then mark each detected Chromium browser you want to connect. If nothing was saved, setup marks only the detected Chromium system default, even if it does not have a profile yet. A selection does not confirm that the extension is installed or paired. To run no Browse command, leave every browser unmarked or disable the feature. Review and apply to save your choices, including an empty list. The review lists detected profiles, the exact CLI package and any action needed. Setup does not open a browser. If the extension is missing or disabled, add or enable it in the listed profile and rerun setup.
+- **Confirm the connection.** After Apply and Close, setup verifies the pinned CLI through the same runner that installed HolyAgent (`bunx`, npm or mise). When there are no existing pairings and the local relay check passes, setup runs the [official `pair` command](https://github.com/anomalyco/browse/blob/v0.1.5/README.md#pairing) for the first selected, enabled profile only. Open the extension's Options in that profile and enter the one-time code. The upstream command verifies that the browser that redeemed the code connected. It does not identify the local profile. Setup leaves other selected profiles pending. If pairing records already exist, setup keeps them and calls the selected profile unverified. Browse 0.1.5 does not target a profile and can replace a pairing when that profile redeems a new code. Check Options in the intended profile before running `browse pair` yourself. Unattended and dry-run setup do not invoke Browse.
+- **Updates retain the pairing.** HolyAgent uses the exact package for the chosen runner, not a second global launcher, and remembers the version only after successful verification. The package runner may retain a cache copy. Setup does not run `browse install`, which can install a launcher or configure MCP for other agents. It leaves other Browse installations alone. Browse keeps its pairing in `browser-tokens.json` in `OPENCODE_BROWSER_HOME`, an absolute `$XDG_DATA_HOME/browse`, or `~/.local/share/browse`.
+- **The MCP server starts no browser.** At run time Browse uses an existing paired browser. Without a graphical session there is nothing for it to drive, which is why headless setup uses a different server.
+
+### Open Browse from the terminal
+
+On a local desktop, this line-based setup opts in to opening the selected browser without starting the setup screen.
+
+```sh
+holyagent setup pi --no-tui --browser-use on
+```
+
+Setup starts with a single selected Chromium browser, or the detected Chromium system default if no preference was saved. A saved empty, multiple, stale or incompatible selection does not fall back to another browser. Add `--browse-browser chrome` to make an explicit choice for this run. Use `--no-open-browse` to skip the handoff while keeping Browser Use enabled. If several profiles are plausible, open the extension Options in the intended profile and pair manually. If setup cannot locate the selected browser’s profile directory, it only opens the official store in that executable. Complete installation and pairing manually. The older `--open-browse` flag is accepted but no longer needed.
+
+If the extension is missing, setup opens the official store in that browser and waits up to two minutes for the extension to appear enabled in the selected profile. Add it yourself. Setup opens its Options and starts pairing in the same run after it detects installation. If the extension is disabled, enable it first. If you cancel the wait or it expires, setup reports the remaining steps without undoing Pi setup. Rerun when ready.
+
+Setup runs the pinned `browse pair` with the package runner that installed HolyAgent (`bunx`, npm or mise). Enter the one-time code from the terminal into the extension Options. Setup does not copy the code into the browser's launch arguments or its report. When a pairing record already exists, setup can still open the store for a selected profile missing the extension, but does not start pairing. The older explicit flag can reopen Options for an installed extension. Neither an open page nor an existing record is evidence that the selected profile is connected.
+
+The handoff requires normal form and an interactive terminal on a local GUI session. It opens nothing in CI, SSH, WSL, cloud, headless, dry-run or `--non-interactive` sessions. It does not install browser extensions, change Browse's relay settings or configure other agents. If a legacy or unverified listener would have to be replaced, setup leaves it running and points to the official Browse flow. If pairing is cancelled or times out, the waiting command ends. The browser and Browse's own relay may remain open, and existing pairings are not removed.
+
+Add `--device-access on` to the same local user setup to prepare the [T3 Device Simulator toolchains](device-toolchains.md). Android SDK installation, Android emulator readiness, and full Xcode readiness are distinct. Existing licenses and preferences stay in place, and any step that requires App Store access, account sign-in or elevation is left to you.
 
 ### Headless: the browser-use MCP server
 
@@ -80,7 +100,7 @@ Setup and doctor detect the form from the machine ([configuration.md](configurat
 
 | Capability     | `normal`                                                                                                  | `headless`                                                                                   |
 | -------------- | --------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| `computer-use` | `@amaster.ai/pi-computer-use`, which needs a graphical session                                            | Not offered: it drives a graphical session and the machine has none                          |
+| `computer-use` | Official `cua-driver mcp`; needs a graphical session and Pi MCP.                                          | Not offered on a headless host.                                                              |
 | `browser-use`  | The `browse` MCP server; needs a graphical session, `npx` and Node.js 22.19 or newer; reports the pairing | The `browser_use` MCP server; needs `uvx` and a Chromium; no display, no Node.js, no pairing |
 | `mcp`          | T3's preview tools, where T3 hosts the session                                                            | The same                                                                                     |
 
@@ -91,7 +111,7 @@ A screen specialist takes its form from the agent file it was launched as, so it
 - **Doctor** prints the form, judges each need on the platform it detected the form for, then `pi capability browser-use` (`ok`, or `FAIL ...` naming each unmet need and its fix, or a `~` note when the form does not offer a capability), then, in the normal form, `pi capability browser-use pairing`:
   - `ok` with the paired browsers (the extension is installed and paired);
   - `~` **installed, not paired**: the extension is in a browser's profile but nothing is paired, with `pair` as the next step;
-  - `~` **not installed**: no scanned browser has the extension and nothing is paired, with `install` (the Web Store page) as the next step;
+  - `~` **not installed**: no scanned browser has the extension and nothing is paired. Add the extension from the official store, then pair it;
   - `FAIL` when the pairing file cannot be read.
 
   Neither `~` fails doctor: a machine is in that state until the person adds the extension. Installed and not installed are told apart the way browse's own setup does, by reading the `Secure Preferences` and `Preferences` of each profile of the Chromium-family browsers it knows (Chrome and its channels, Chromium, Edge, Brave, Opera, Vivaldi, and Arc on macOS) for the extension's id; a browser outside that list is not scanned, and the line names the ones that were. Nothing is started and nothing is written.
@@ -99,7 +119,7 @@ A screen specialist takes its form from the agent file it was launched as, so it
 - **The Node.js need** (normal form only) runs `node --version` and compares it with browse's minimum, 22.19.0 (its `engines`). An older or silent `node` is a `FAIL` line with the fix.
 - **The headless needs** are `uvx` on `PATH` (the fix names uv, which provides Python 3.11 or newer) and a Chromium as `findChromium` finds it; each missing one is a `FAIL` line in doctor and a `~` line in setup, with its fix.
 - **With `pi.features.mcp` off** doctor prints `~ pi capability browser-use: pi.features.mcp is off, so the MCP server is not registered and screen specialists get none of its tools`, and setup's line says the same instead of listing a server; the specialist is told on its first run, once for the process. It is a note, not a failure.
-- **Setup** changes nothing for browser use and prints the same facts in its `browser-use:` lines: the form, the server the extension registers, each need that is unmet, in the headless form the Chromium that will be used, and in the normal form the pairing state above. A pairing file that cannot be read is one `~` line there (`cannot tell whether a browser is paired: ...`), so it never fails the step; doctor fails on it.
+- **Setup** reports the same prerequisites and the detected pairing. In graphical Pi setup you can choose to configure Browse as described above. With no graphical setup or when you skip it, the report gives the detected state and any manual next step but runs no pairing. If the pairing file is unreadable, setup reports it and offers no Browse action. Doctor marks that check as failed.
 - **A screen Assignment on a machine that lacks a tool** still gets the tools that exist; the brief tells the specialist to report one that is missing instead of working around it.
 
 ## What is not confirmed

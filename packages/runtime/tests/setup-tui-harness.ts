@@ -4,7 +4,6 @@ import type { T3Preview } from "../src/setup/t3-settings.ts"
 import { capabilityReview, reviewOf } from "../src/setup/tui/session.ts"
 import type { Background } from "../src/setup/tui/theme.ts"
 import type {
-  Applied,
   CapabilityOffer,
   Choices,
   Review,
@@ -90,13 +89,20 @@ export interface Mount {
   readonly worktrees?: boolean
   /** Whether the T3 rows are offered; true when absent. */
   readonly t3?: boolean
+  readonly combined?: boolean
+  readonly codexHome?: string
+  readonly onlyCodex?: boolean
+  readonly codexDesktop?: NonNullable<TuiInput["offer"]["harnesses"]>["codexDesktop"]
   /** The capability rows, all switched on at the start; none when absent. */
   readonly capabilities?: ReadonlyArray<CapabilityOffer>
+  readonly browserUseEnabled?: boolean
+  readonly browserIds?: ReadonlyArray<string>
+  readonly browse?: TuiInput["offer"]["browse"]
   readonly dryRun?: boolean
   /** The terminal background the palette is picked for; dark when absent. */
   readonly background?: Background
   readonly review?: (choices: Choices) => Promise<Review>
-  readonly apply?: (choices: Choices, signal: AbortSignal) => Promise<Applied>
+  readonly apply?: TuiInput["apply"]
 }
 
 const NORMAL = { form: "normal", source: "default", reason: "no form was asked for" } as const
@@ -115,14 +121,42 @@ export const mount = async (options: Mount) => {
         "device" in options ? options.device : "Xcode (/Applications/Xcode.app/Contents/Developer)",
       worktrees: options.worktrees ?? true,
       capabilities: options.capabilities ?? [],
+      ...(options.browse === undefined ? {} : { browse: options.browse }),
       form: "normal (detected: a graphical session is available)",
+      ...(options.combined === true
+        ? {
+            harnesses: {
+              piAvailable: true,
+              scope: "user",
+              ...(options.codexHome === undefined ? {} : { codexHome: options.codexHome }),
+              ...(options.onlyCodex === true ? { onlyCodex: true } : {}),
+              ...(options.codexDesktop === undefined ? {} : { codexDesktop: options.codexDesktop }),
+            },
+            providers: ["kimi-coding-global", "openai-codex"],
+          }
+        : {}),
     },
     initial: {
       worktrees: true,
       deviceAccess: true,
+      ...(options.combined === true
+        ? {
+            harnesses: {
+              pi: true,
+              claude: false,
+              ...(options.codexHome === undefined ? {} : { codex: options.onlyCodex === true }),
+            },
+            piProviders: { providers: ["kimi-coding-global"] },
+          }
+        : {}),
       capabilities: Object.fromEntries(
-        (options.capabilities ?? []).map((capability) => [capability.feature, true]),
+        (options.capabilities ?? []).map(({ feature }) => [
+          feature,
+          feature === "browserUse" ? (options.browserUseEnabled ?? true) : true,
+        ]),
       ),
+      ...(options.browse?.action === undefined ? {} : { browseSetup: true }),
+      ...(options.browserIds === undefined ? {} : { browseBrowserIds: options.browserIds }),
     },
     dryRun: options.dryRun ?? false,
     review: (choices) => {
@@ -137,12 +171,12 @@ export const mount = async (options: Mount) => {
           )
         : options.review(choices)
     },
-    apply: (choices, signal) => {
+    apply: (choices, signal, report) => {
       applies.push(choices)
       signals.push(signal)
       return options.apply === undefined
         ? Promise.resolve({ ok: true, lines: ["+ t3 settings: added defaultThreadEnvMode"] })
-        : options.apply(choices, signal)
+        : options.apply(choices, signal, report)
     },
   }
   const setup = await testRender(
@@ -152,7 +186,7 @@ export const mount = async (options: Mount) => {
         ...(options.background === undefined ? {} : { background: options.background }),
         done: (outcome) => void outcomes.push(outcome),
       }),
-    { width: options.width, height: options.height, exitOnCtrlC: false },
+    { width: options.width, height: options.height, exitOnCtrlC: false, useMouse: true },
   )
   await setup.renderOnce()
   /** Lets a settled promise reach the screen, then draws. */
@@ -171,7 +205,9 @@ export const mount = async (options: Mount) => {
       } else if (name === "ctrl-c") setup.mockInput.pressCtrlC()
       else if (name === "pagedown") setup.mockInput.pressKey("\u001B[6~")
       else if (name === "pageup") setup.mockInput.pressKey("\u001B[5~")
-      else if (name === "up" || name === "down") setup.mockInput.pressArrow(name)
+      else if (name === "end") setup.mockInput.pressKey("\u001B[F")
+      else if (name === "up" || name === "down" || name === "left" || name === "right")
+        setup.mockInput.pressArrow(name)
       else setup.mockInput.pressKey(name)
       await settle()
     }
@@ -179,6 +215,14 @@ export const mount = async (options: Mount) => {
   const frame = () => setup.captureCharFrame()
   return {
     keys,
+    click: async (x: number, y: number) => {
+      await setup.mockMouse.click(x, y)
+      await settle()
+    },
+    wheel: async (x: number, y: number, direction: "up" | "down") => {
+      await setup.mockMouse.scroll(x, y, direction)
+      await settle()
+    },
     frame,
     lines: () =>
       frame()

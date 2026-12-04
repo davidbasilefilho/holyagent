@@ -17,7 +17,6 @@ import { Effect } from "effect"
 
 import { parseArgs, readFlags } from "../src/cli/args.ts"
 import { StdinMissing } from "../src/cli/errors.ts"
-import { pushTargets } from "../src/cli/git-push.ts"
 import { run } from "../src/cli/program.ts"
 import { dispatchedAssignment } from "../src/cli/report.ts"
 import { workflowRefusal } from "../src/cli/workflow-check.ts"
@@ -226,6 +225,68 @@ describe("lifecycle", () => {
       data(await cli(["assignment", "close", id, "--outcome", "interrupted"], "agent lost")),
     ).toMatchObject({ state: "Cancelled", accepted: false })
     expect(data(await cli(["reconcile"]))).toEqual({ running: [] })
+  })
+
+  test("direct start is refused for a review, which a specialist must give, and the hint says to dispatch it", async () => {
+    await createIntent()
+    const id = String(data(await cli(["assignment", "create"], reviewer("Reviewer.code"))).id)
+
+    const refused = await cli(["assignment", "start", id])
+
+    expect(refused.code).toBe(3)
+    expect(refused.stderr).toContain("DirectStartRefused")
+    expect(refused.stderr).toContain("assignment dispatch")
+    expect(data(await cli(["assignment", "show", id, "--full"]))).toMatchObject({ state: "Ready" })
+  })
+
+  test("direct work is created, started, closed and accepted with no agent", async () => {
+    await createIntent()
+    const id = String(
+      data(await cli(["assignment", "create"], writer({ ownershipPaths: ["."] }))).id,
+    )
+
+    expect(data(await cli(["assignment", "start", id]))).toEqual({
+      id,
+      state: "Running",
+      agent: "direct",
+    })
+    expect(data(await cli(["reconcile"]))).toMatchObject({
+      running: [{ id, agent: "direct" }],
+    })
+    // The whole tree owned by the Running work blocks any other writer of the work tree.
+    const blocked = await cli(["assignment", "dispatch"], writer())
+    expect(blocked.code).toBe(3)
+    expect(blocked.stderr).toContain("OwnershipConflict")
+    // Nor can a launch be recorded for it.
+    expect((await cli(["assignment", "record", id, "--agent", "agent-1"])).code).toBe(3)
+
+    const gap = await cli(
+      ["assignment", "close", id, "--outcome", "success", "--accept", "ok"],
+      report("parses: ran the parser"),
+    )
+    expect(gap.code).toBe(3)
+    expect(gap.stderr).toContain("error: InsufficientAcceptance:")
+    expect(data(await cli(["assignment", "show", id, "--full"]))).toMatchObject({
+      state: "Running",
+    })
+
+    expect(
+      data(
+        await cli(
+          ["assignment", "close", id, "--outcome", "success", "--accept", "ok"],
+          FULL_REPORT,
+        ),
+      ),
+    ).toMatchObject({ id, state: "Succeeded", accepted: true })
+    expect(data(await cli(["status"]))).not.toHaveProperty("running")
+  })
+
+  test("a path other than the whole-tree dot is still refused as an ownership path", async () => {
+    await createIntent()
+    for (const path of ["./src", "..", "/etc"]) {
+      const refused = await cli(["assignment", "create"], writer({ ownershipPaths: [path] }))
+      expect(refused.code).not.toBe(0)
+    }
   })
 })
 
@@ -759,6 +820,7 @@ describe("report and prompt", () => {
 
   test("in a repository the brief lives in the git common directory, outside every work tree", async () => {
     await $`git init -q -b main`.cwd(project).quiet()
+    await $`git config holyagent.stateMode branch`.cwd(project).quiet()
     await $`git -c user.name=Octo -c user.email=octo@example.com commit -q --allow-empty -m seed`
       .cwd(project)
       .quiet()
@@ -1059,7 +1121,7 @@ describe("command line", () => {
     const plan = await help("plan")
     for (const part of [
       "a writer followed by the review of its work",
-      "as the root workflow text says",
+      "A single new Assignment uses a direct agent launch",
       "`continues` lists Ready work that continues a warm specialist",
       "Workflow tool is disabled or unavailable",
       "`afterwards` reviews launch once the writers they depend on are terminal",
@@ -1155,14 +1217,12 @@ describe("plan", () => {
     expect(data(await cli(["plan"]))).toMatchObject({ action: "subagent", assignments: ids })
   })
 
-  test("a single Ready Assignment is a one-entry workflow, and direct subagents only without the tool", async () => {
+  test("a single Ready Assignment takes the direct path even with workflows enabled", async () => {
     await createIntent()
     const id = String(data(await cli(["assignment", "create"], writer())).id)
-    expect(data(await cli(["plan"]))).toMatchObject({
-      action: "workflow",
-      assignments: [id],
-      fallback: { action: "subagent", assignments: [id] },
-    })
+    const enabled = data(await cli(["plan"]))
+    expect(enabled).toMatchObject({ action: "subagent", assignments: [id] })
+    expect(enabled).not.toHaveProperty("fallback")
     expect(
       data(await cli(["plan"], undefined, { CLAUDE_CODE_DISABLE_WORKFLOWS: "1" })),
     ).toMatchObject({
@@ -1171,7 +1231,7 @@ describe("plan", () => {
     })
   })
 
-  test("work that continues a warm specialist is listed beside the workflow", async () => {
+  test("a single new Assignment and a warm continuation need no workflow", async () => {
     await createIntent()
     const first = await runToClose(writer(), "agent-1", true)
     const follow = String(
@@ -1183,12 +1243,13 @@ describe("plan", () => {
     )
     const plan = data(await cli(["plan"]))
     expect(plan).toMatchObject({
-      action: "workflow",
-      assignments: [other],
-      continues: [{ assignment: follow, agent: "agent-1" }],
+      action: "subagent",
+      parallel: true,
     })
-    expect(String(plan.reason)).toContain("SendMessage")
-    expect(plan.fallback).toMatchObject({ assignments: [other] })
+    expect(plan.assignments).toHaveLength(2)
+    expect(plan.assignments).toEqual(expect.arrayContaining([follow, other]))
+    expect(plan).not.toHaveProperty("fallback")
+    expect(String(plan.reason)).toContain("continue any warm specialists")
   })
 
   test("a single Ready Assignment with a warm specialist is a continue", async () => {
@@ -1391,6 +1452,7 @@ describe("process", () => {
 
   test("the state lives in the shared state worktree, and the entry point sets the exit code", async () => {
     await $`git init -q -b main`.cwd(project).quiet()
+    await $`git config holyagent.stateMode branch`.cwd(project).quiet()
     await $`git -c user.name=Octo -c user.email=octo@example.com commit -q --allow-empty -m seed`
       .cwd(project)
       .quiet()
@@ -1561,40 +1623,5 @@ describe("the runtime package", () => {
     const manifest = (await Bun.file(join(import.meta.dir, "..", "package.json")).json()) as object
 
     expect(manifest).not.toHaveProperty("bin")
-  })
-})
-
-describe("the push targets of a shell line", () => {
-  test.each<readonly [string, ReadonlyArray<string>]>([
-    ["git push origin claude/x", ["claude/x"]],
-    ["sudo git push origin claude/x", ["claude/x"]],
-    ["sudo -u user git push origin claude/x", ["claude/x"]],
-    ["sudo -u git git push origin claude/x", ["claude/x"]],
-    ["sudo --user=root git push origin claude/x", ["claude/x"]],
-    ["env -u HOME git push origin claude/x", ["claude/x"]],
-    ["timeout -s KILL 5 git push origin claude/x", ["claude/x"]],
-    ["nice -n 5 git push origin claude/x", ["claude/x"]],
-    ["xargs -I {} git push origin claude/x", ["claude/x"]],
-    ["git push origin claude/x > out.log", ["claude/x"]],
-    ["git push origin claude/x 2>push.log", ["claude/x"]],
-    ["git push origin feat > claude/out.log", ["feat"]],
-    ["git push origin feat >claude/out.log", ["feat"]],
-    ["git push origin feat >> claude/out.log 2>&1", ["feat"]],
-    ["git push origin feat 2> claude/err.log", ["feat"]],
-    ["git push origin feat < claude/in.txt", ["feat"]],
-    ["git push origin feat>claude/out.log", ["feat"]],
-    ["git push origin feat 2>&1 | tee claude/x", ["feat"]],
-    ["git push origin feat >& claude/out.log", ["feat"]],
-    ["git push origin feat>>claude/out.log", ["feat"]],
-    ["if true; then git push origin claude/x; fi", ["claude/x"]],
-    ["for b in a; do git push origin claude/x; done", ["claude/x"]],
-    ["while ! git push origin claude/x; do sleep 1; done", ["claude/x"]],
-    ["if x; then :; else git push origin claude/x; fi", ["claude/x"]],
-    ["{ git push origin claude/x; }", ["claude/x"]],
-    ["then sudo -u user git push origin claude/x", ["claude/x"]],
-    ["command -p git push origin claude/x", ["claude/x"]],
-    ["sudo -u user echo git push origin claude/x", []],
-  ])("%s", (line, targets) => {
-    expect(pushTargets(line)).toEqual(targets)
   })
 })

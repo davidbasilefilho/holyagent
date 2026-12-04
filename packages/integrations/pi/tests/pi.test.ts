@@ -14,8 +14,12 @@ import { Config, defaultConfig } from "../../../runtime/src/config/schema.ts"
 import { toPosix } from "../../../runtime/src/domain/paths.ts"
 import { type Route, ROUTES } from "../../../runtime/src/domain/route.ts"
 import { PI_ROOT_PLACEHOLDER } from "../../../runtime/src/hooks/pi-context.ts"
-import { FAMILIES } from "../../../runtime/src/instructions/families.ts"
-import { instructionsDirectory, stripCitations } from "../../../runtime/src/instructions/skills.ts"
+import { FAMILIES, roleFolder } from "../../../runtime/src/instructions/families.ts"
+import {
+  BABYSIT_SKILL,
+  instructionsDirectory,
+  stripCitations,
+} from "../../../runtime/src/instructions/skills.ts"
 import { toolArgs } from "../../../runtime/src/pi/tools.ts"
 import { PROCESS_TIMEOUT_MS } from "../../../runtime/tests/fixtures.ts"
 import { CONDITIONAL_SECTIONS } from "../../claude/src/agents.ts"
@@ -140,7 +144,7 @@ describe("the package manifest", () => {
     expect(packageJson.version).toBe(readJson("package.json")["version"] as string)
   })
 
-  test("advertises extensions and prompts and keeps guidance private", () => {
+  test("advertises extensions and prompts and leaves the skill folder to the extension", () => {
     expect(manifest["pi"]).toEqual({
       extensions: ["./extensions"],
       prompts: ["./prompts"],
@@ -149,15 +153,25 @@ describe("the package manifest", () => {
     const built = generated.map((file) => file.path.slice(`${DIST_DIRECTORY}/`.length))
     expect(built).toContain(EXTENSION_OUTPUT)
     expect(built.some((path) => path.startsWith("prompts/"))).toBe(true)
-    expect(built.some((path) => path.startsWith("guidance/"))).toBe(true)
+    expect(built.some((path) => path.startsWith("skills/"))).toBe(true)
+    expect(built.some((path) => path.startsWith("guidance/"))).toBe(false)
+    expect(manifest["files"]).toContain("skills")
   })
 
   test("declares the host modules as peers with the range * and bundles none", () => {
     expect(manifest["peerDependencies"]).toEqual(
       Object.fromEntries(PI_HOST_PACKAGES.map((name) => [name, "*"])),
     )
-    expect(manifest).not.toHaveProperty("dependencies")
     expect(HOST_MODULES.toSorted()).toEqual([...PI_HOST_PACKAGES].toSorted())
+  })
+
+  test("installs the public setup renderer and its Solid peer with the package", () => {
+    const rootDependencies = readJson("package.json")["devDependencies"] as Record<string, string>
+    expect(manifest["dependencies"]).toEqual({
+      "@opentui/core": rootDependencies["@opentui/core"],
+      "@opentui/solid": rootDependencies["@opentui/solid"],
+      "solid-js": rootDependencies["solid-js"],
+    })
   })
 
   test("is what a git install of the repository root finds: the root pi key points at the build", () => {
@@ -299,13 +313,13 @@ describe("the runtime scripts", () => {
 
 describe("the skills", () => {
   const skills = generated.filter((file) =>
-    file.path.startsWith(`${DIST_DIRECTORY}/guidance/${PI_FAMILY}/`),
+    file.path.startsWith(`${DIST_DIRECTORY}/${familySkills(PI_FAMILY)}/`),
   )
 
   test("are the files of the family's skills, one for one", () => {
     expect(
-      skills.map((file) => file.path.slice(`${DIST_DIRECTORY}/guidance/${PI_FAMILY}/`.length)),
-    ).toEqual(sourceSkills)
+      skills.map((file) => file.path.slice(`${DIST_DIRECTORY}/${familySkills(PI_FAMILY)}/`.length)),
+    ).toEqual([...sourceSkills, BABYSIT_SKILL.path].toSorted())
     expect(FAMILIES).toContain(PI_FAMILY)
   })
 
@@ -351,19 +365,24 @@ describe("the other families the package carries", () => {
         folder(familySkills(family)).map((file) =>
           file.path.slice(`${DIST_DIRECTORY}/${familySkills(family)}/`.length),
         ),
-      ).toEqual((await filesBelow(source)).map((path) => path.slice(source.length)))
+      ).toEqual(
+        [
+          ...(await filesBelow(source)).map((path) => path.slice(source.length)),
+          BABYSIT_SKILL.path,
+        ].toSorted(),
+      )
     }
   })
 
   test("a family's prompt is written from that family's sources, not copied from the default's", () => {
     for (const name of SPECIALIST_NAMES) {
       const own = generated.find((file) => file.path === `${DIST_DIRECTORY}/agents/${name}.md`)
-      expect(own?.content, name).toContain(`instructions/kimi-k3.1/roles/${name}`)
+      expect(own?.content, name).toContain(`instructions/kimi-k3.1/${roleFolder(name)}`)
       for (const family of EXTRA_PI_FAMILIES) {
         const gpt = generated.find(
           (file) => file.path === `${DIST_DIRECTORY}/${familyAgents(family)}/${name}.md`,
         )
-        expect(gpt?.content, name).toContain(`instructions/${family}/roles/${name}`)
+        expect(gpt?.content, name).toContain(`instructions/${family}/${roleFolder(name)}`)
         expect(promptBody(gpt?.content ?? ""), name).not.toBe(promptBody(own?.content ?? ""))
       }
     }
@@ -430,12 +449,19 @@ describe("the specialists", () => {
       expect(body(`${route.agent}-screen`), route.agent).toBe(body(route.agent))
       expect(screen, route.agent).toEqual([...agentTools(config, route, true)])
       for (const tool of own) expect(screen, route.agent).toContain(tool)
-      for (const tool of ["ext:pi-computer-use", "mcp__browse__*", "mcp__t3*code__preview_*"])
+      for (const tool of ["mcp__browse__*", "mcp__t3*code__preview_*"])
         expect(screen, route.agent).toContain(tool)
       // The role's own file never has browse, and only the visual roles have T3's tools or computer use.
       expect(own, route.agent).not.toContain("mcp__browse__*")
       if (!route.capabilities.includes("VisualInspection")) {
-        expect(own, route.agent).not.toContain("ext:pi-computer-use")
+        expect(
+          own.some((tool) => tool.startsWith("mcp__holyagent_cua_driver__")),
+          route.agent,
+        ).toBe(false)
+        expect(
+          screen.some((tool) => tool.startsWith("mcp__holyagent_cua_driver__")),
+          route.agent,
+        ).toBe(false)
         expect(
           own.some((tool) => tool.startsWith("mcp__t3")),
           route.agent,
@@ -458,7 +484,7 @@ describe("the specialists", () => {
       ])
         expect(tools, route.agent).toContain(tool)
       // Not even a visual role, whose own file has them: the machine has no desktop to drive.
-      for (const tool of ["ext:pi-computer-use", "mcp__browse__*"])
+      for (const tool of ["mcp__holyagent_cua_driver__get_window_state", "mcp__browse__*"])
         expect(tools, route.agent).not.toContain(tool)
       expect(
         tools.some((tool) => /browse__|computer/.test(tool)),
@@ -495,16 +521,14 @@ describe("the specialists", () => {
           ? [`ext:pi-fff/${tool}`]
           : tool === "codemode"
             ? ["ext:builtin:codemode"]
-            : tool.startsWith("computer_use_")
-              ? ["ext:pi-computer-use"]
-              : tool.startsWith("moonshot_")
-                ? [
-                    "ext:pi-provider-kimi-code/moonshot_search",
-                    "ext:pi-provider-kimi-code/moonshot_fetch",
-                    "ext:pi-web-kit/web_search",
-                    "ext:pi-web-kit/web_fetch",
-                  ]
-                : [tool],
+            : tool.startsWith("moonshot_")
+              ? [
+                  "ext:pi-provider-kimi-code/moonshot_search",
+                  "ext:pi-provider-kimi-code/moonshot_fetch",
+                  "ext:pi-web-kit/web_search",
+                  "ext:pi-web-kit/web_fetch",
+                ]
+              : [tool],
       )
       expect(tools).toEqual([...new Set(covered)])
     }
@@ -535,7 +559,7 @@ describe("the specialists", () => {
     expect(tools("reviewer-code")).not.toContain("write")
     expect(tools("librarian-research")).toContain("ext:pi-provider-kimi-code/moonshot_search")
     expect(tools("reviewer-visual").some((tool) => tool.startsWith("mcp__t3"))).toBe(true)
-    expect(tools("reviewer-visual")).toContain("ext:pi-computer-use")
+    expect(tools("reviewer-visual")).toContain("mcp__holyagent_cua_driver__get_window_state")
     for (const route of ROUTES)
       for (const root of ["todo", "ask_user_question"])
         expect(tools(route.agent)).not.toContain(root)
@@ -595,7 +619,9 @@ describe("the specialists", () => {
     for (const route of ROUTES) {
       const file = files.find((entry) => entry.path.endsWith(`/${route.agent}.md`))
       const { body } = parsed(file ?? { content: "" })
-      const purpose = stripCitations(read(instructions, "roles", route.agent, "purpose.md")).trim()
+      const purpose = stripCitations(
+        read(instructions, roleFolder(route.agent), "purpose.md"),
+      ).trim()
       const conduct = stripCitations(read(instructions, "specialist", "conduct.md")).trim()
       expect(body).toContain(`You are the holyagent ${route.agent} specialist.`)
       expect(body).toContain(purpose)
@@ -676,10 +702,12 @@ describe("the extension", () => {
         "on before_agent_start",
         "on before_agent_start",
         "on before_provider_request",
+        "on context_with_system",
         "on input",
         "on message_end",
         "on message_end",
         "on provider_stream_event",
+        "on resources_discover",
         "on session_compact",
         "on session_compact",
         "on session_shutdown",
@@ -693,6 +721,7 @@ describe("the extension", () => {
         "on tool_call",
         "on tool_call",
         "on tool_call",
+        "on tool_result",
         "registerCommand approve",
         "registerFlag holyagent-native-root",
         "registerFlag holyagent-role",

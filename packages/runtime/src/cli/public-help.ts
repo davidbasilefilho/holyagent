@@ -1,0 +1,82 @@
+import type { Command } from "./types.ts"
+
+const switches: Readonly<Record<string, string>> = {
+  force: "Resolve reviewed Codex integration conflicts in the selected profile.",
+  scope: "Choose user, project or local settings.",
+  undo: "Remove only unchanged settings recorded by setup.",
+  "dry-run": "Preview changes without writing.",
+  form: "Choose headless or normal setup.",
+  "non-interactive": "Run without prompts or browser handoff.",
+  "no-tui": "Use line-based setup.",
+  worktrees: "Enable or disable new threads in worktrees (on|off).",
+  "device-access": "Enable or disable device setup (on|off).",
+  "skip-ctx7": "Skip Context7 preparation.",
+  "codex-home": "Choose an explicit absolute Codex profile.",
+  "root-only-catalog": "Select the reviewed native root-only catalog.",
+  "browser-executable": "Add a portable browser executable to the graphical chooser.",
+  "browse-browser": "Choose the verified OpenCode Browse profile by id.",
+  "open-browse": "Open the Browse handoff after an eligible Pi setup.",
+  "no-open-browse": "Skip the Browse handoff.",
+  "subagent-cache-ttl": "Choose the subagent cache window (1h|5m).",
+  "deny-native-web": "Opt in to denying WebSearch and WebFetch in Claude Code (on|off).",
+  "omit-git-instructions": "Opt in to dropping Claude Code's git instructions (on|off).",
+  "opus-high-effort": "Opt in to high effort for the Opus 5.5 root (on|off).",
+}
+
+const commandUsage = (command: Command) =>
+  command.path[0] === "setup"
+    ? command.path.length === 1
+      ? "setup [pi|claude|codex] [options]"
+      : `${command.path.join(" ")} [options]`
+    : command.usage
+
+/** Human help for the public executable only. Internal help remains a separate protocol. */
+export const publicCommandHelp = (command: Command): string => {
+  const group = command.path[0]
+  const basic = command.path.length === 1 && group === "setup"
+  const flags =
+    group === "setup"
+      ? Object.entries(command.flags).filter(([name]) => Object.hasOwn(switches, name))
+      : Object.entries(command.flags)
+  const options = flags.map(([name, kind]) => {
+    const label =
+      name === "force" ? "-f, --force" : `--${name}${kind === "string" ? " <value>" : ""}`
+    return `  ${label.padEnd(30)}${switches[name] ?? ""}`.trimEnd()
+  })
+  const extraSetup =
+    group === "setup" && command.path[1] !== "codex" && command.path[1] !== "claude"
+  const examples = basic
+    ? ["holyagent setup", "holyagent setup codex --dry-run", "holyagent setup pi --help"]
+    : group === "setup"
+      ? [`holyagent ${command.path.join(" ")} --dry-run`]
+      : []
+  return [
+    command.summary,
+    "",
+    "Usage:",
+    `  holyagent ${commandUsage(command)}`,
+    "",
+    "Options:",
+    "  -h, --help                    Show this help.",
+    ...options,
+    ...(extraSetup ? ["  --<capability> on|off         Change a named Pi capability."] : []),
+    ...(examples.length ? ["", "Examples:", ...examples.map((example) => `  ${example}`)] : []),
+    ...(group === "setup"
+      ? basic
+        ? [
+            "",
+            "The interactive screen lets you choose T3 Code/Pi, Claude Code or Codex and review changes.",
+            "Unattended bare setup targets Pi.",
+          ]
+        : command.path[1] === "claude"
+          ? [
+              "",
+              "Install the HolyAgent plugin through Claude Code before configuring its scope.",
+              "This command reviews or updates settings, not the plugin or a running session.",
+            ]
+          : []
+      : (command.notes?.length ?? 0) > 0
+        ? ["", "Details:", ...(command.notes ?? [])]
+        : []),
+  ].join("\n")
+}

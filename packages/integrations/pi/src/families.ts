@@ -3,8 +3,8 @@ import nodePath from "node:path"
 
 import { Effect } from "effect"
 
-import { toPosix } from "../../../runtime/src/domain/paths.ts"
-import type { PiFamily } from "../../../runtime/src/instructions/families.ts"
+import type { Family, PiFamily } from "../../../runtime/src/instructions/families.ts"
+import { PI_SKILLS_FOLDER } from "../../../runtime/src/pi/skills.ts"
 
 /**
  * The family the package's own `agents/` folder holds, which every provider but Codex runs on. A
@@ -41,8 +41,8 @@ export const FAMILIES_FOLDER = "families"
 /** The folder of a family's specialist prompts, relative to the package root. */
 export const familyAgents = (family: PiFamily): string => `${FAMILIES_FOLDER}/${family}/agents`
 
-/** The folder of a family's skills, relative to the package root. */
-export const familySkills = (family: PiFamily): string => `guidance/${family}`
+/** The folder of a family's native skills, relative to the package root. */
+export const familySkills = (family: Family): string => `${PI_SKILLS_FOLDER}/${family}`
 
 /** The text of an agent file below its frontmatter, trimmed: the prompt the specialist runs on. */
 export const promptBody = (file: string): string =>
@@ -74,23 +74,3 @@ export const familyAgentPrompt = (
             : prompt
         }).pipe(Effect.orElseSucceed(() => prompt)),
       )
-
-/**
- * Rewrite legacy package skill paths to the selected family's private guidance paths. Paths outside
- * the package are untouched. Returns the prompt unchanged for the default family.
- */
-export const familySkillPaths = (
-  prompt: string,
-  family: PiFamily,
-  packageRoot: string,
-  platformPath: Pick<typeof nodePath, "sep"> = nodePath,
-): string => {
-  if (family === DEFAULT_PI_FAMILY) return prompt
-  const native = [packageRoot, "skills", ""].join(platformPath.sep)
-  const rewritten = (separator: string) =>
-    [packageRoot, ...familySkills(family).split("/"), ""].join(separator)
-  const posix = [toPosix(packageRoot, platformPath.sep), "skills", ""].join("/")
-  return prompt
-    .replaceAll(native, () => rewritten(platformPath.sep))
-    .replaceAll(posix, () => toPosix(rewritten(platformPath.sep), platformPath.sep))
-}

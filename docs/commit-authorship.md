@@ -15,7 +15,7 @@ holyagent-cli vcs commit -m <headline> [-m <body>] -- <paths…>
 ```
 
 - Refuses exactly the agent's identity with `AgentIdentity`: the email `noreply@anthropic.com`, or the name `Claude` or `Claude Code` in any letter case. A person whose name only contains Claude passes. Set the user's own with `git config user.name <name>` and `git config user.email <email>` in the repository. In a claude.ai cloud session it checks the author instead (below).
-- Stages exactly the named paths and, in the `branch` and `local` state modes, refuses any path under `.holyagent/`: Intent state is committed on the state branch by the holyagent commands, or by nothing, never on a work branch. In the `work` mode it stages the changed state files (`.holyagent/local/` excepted, which git ignores) with the named paths. If something else is already staged the command refuses (`StagedOutsideScope`), and with nothing changed it refuses (`NothingToCommit`).
+- Stages exactly the named paths and, in the `branch` and `local` state modes (a project that chose none is in `local`), refuses any path under `.holyagent/` except `config.json`, the project's settings, which may be named in every mode and is added even where `local` excludes the folder: Intent state is committed on the state branch by the holyagent commands, or by nothing, never on a work branch. In the `work` mode it stages the changed state files (`.holyagent/local/` excepted, which git ignores) with the named paths. If something else is already staged the command refuses (`StagedOutsideScope`), and with nothing changed it refuses (`NothingToCommit`).
 - Cleans and checks the message (below), then runs `git commit`, so the repository's own hooks run, a `commit-msg` hook included.
 
 `holyagent-cli vcs pr --base <b> --title <t> [--body-file <f>] [--update <n>]` opens a ready-for-review PR from the current branch, or updates one with `--update <n>`, through the REST API of `gh`; the body comes from a file inside the project that git does not ignore (at most 256 KiB, never under `.git`).
@@ -66,7 +66,7 @@ A raw `git commit` still runs: the Claude Code rule that commits go through `hol
 
 ## Settings that `holyagent setup` writes
 
-`attribution.commit` and `attribution.pr` as empty strings, `attribution.sessionUrl` as `false` and `includeGitInstructions` as `false`, in your user settings (see [usage.md](usage.md#user-settings)). They stop Claude Code adding its trailer, its PR line and the session link, and remove its built-in commit and PR instructions from the context. They apply to commits made by Claude Code itself; `vcs commit` and the hook clean the text either way.
+`attribution.commit` and `attribution.pr` as empty strings and `attribution.sessionUrl` as `false`, in your user settings (see [usage.md](usage.md#user-settings)). They stop Claude Code adding its trailer, its PR line and the session link. With `--omit-git-instructions on`, setup also writes `includeGitInstructions` as `false`, which removes Claude Code's built-in commit and PR instructions from the context; it is off by default. They apply to commits made by Claude Code itself; `vcs commit` and the hook clean the text either way.
 
 ## What the plugin cannot remove
 

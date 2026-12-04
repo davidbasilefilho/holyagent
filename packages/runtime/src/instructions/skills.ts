@@ -2,8 +2,10 @@ import { join } from "node:path"
 
 import { Effect } from "effect"
 
+import babysit from "./babysit.md" with { type: "text" }
 import { type Family, folderOf, INSTRUCTIONS_ROOT } from "./families.ts"
 import { InstructionsError, listTree } from "./requirements.ts"
+import { withCatalogDescription } from "./skill-catalog.ts"
 
 /** The instruction sources of every family, relative to the repository root. */
 export const INSTRUCTIONS_PATH = "packages/runtime/src/instructions"
@@ -36,13 +38,13 @@ export const DESIGN_CORE_MARKER = "<!-- design-core -->"
  * The instruction comments a generator keeps: the lines that mark where a generator embeds shared
  * text. Every other HTML comment is a maintainer's note.
  */
-/** A placeholder in root skill sections replaced with the root router at assembly. */
-export const GUIDANCE_MARKER = "<!-- owned-guidance -->"
+/** A placeholder in root skill sections replaced with the root's skill router at assembly. */
+export const SKILL_ROUTER_MARKER = "<!-- skill-router -->"
 
 const MARKERS: ReadonlySet<string> = new Set([
   MATERIALITY_MARKER,
   DESIGN_CORE_MARKER,
-  GUIDANCE_MARKER,
+  SKILL_ROUTER_MARKER,
 ])
 
 // Code stays as written, so a `<!--` in a code span, a fenced block or an indented block never pairs
@@ -121,6 +123,13 @@ export const DESIGN_SKILLS: ReadonlyArray<string> = [
 /** The folder of a family that holds its skills, relative to the family folder. */
 export const SKILLS_PATH = "skills"
 
+/**
+ * The skill a native Codex artifact extends with the root's visual sections, which it loads on
+ * demand.
+ */
+const CODEX_VISUAL_PATH = "dev-server/SKILL.md"
+const ROOT_SKILLS_PATH = "root/skills.md"
+
 const sourceProblem = (source: string, problem: string) =>
   Effect.fail(new InstructionsError({ path: source, cause: problem }))
 
@@ -145,16 +154,13 @@ export const embedMateriality = (
   )
 }
 
-/**
- * A design skill's source with the marker line replaced by the shared design core. A source without
- * exactly one marker line fails, because the skill would ship without its core.
- */
-const withDesignCore = (text: string, core: string, source: string) => {
+/** Replace a required single marker with its shared section. Missing or duplicate markers fail. */
+const withSection = (text: string, marker: string, section: string, source: string) => {
   const lines = text.split("\n")
-  const at = lines.indexOf(DESIGN_CORE_MARKER)
-  if (at === -1 || lines.indexOf(DESIGN_CORE_MARKER, at + 1) !== -1)
-    return sourceProblem(source, `must hold the line ${DESIGN_CORE_MARKER} exactly once`)
-  return Effect.succeed([...lines.slice(0, at), core.trim(), ...lines.slice(at + 1)].join("\n"))
+  const at = lines.indexOf(marker)
+  if (at === -1 || lines.indexOf(marker, at + 1) !== -1)
+    return sourceProblem(source, `must hold the line ${marker} exactly once`)
+  return Effect.succeed([...lines.slice(0, at), section.trim(), ...lines.slice(at + 1)].join("\n"))
 }
 
 /**
@@ -168,7 +174,8 @@ export const skillBody = (
   core: string,
   source: string,
 ): Effect.Effect<string, InstructionsError> => {
-  if (DESIGN_SKILLS.includes(path.split("/")[0] ?? "")) return withDesignCore(text, core, source)
+  if (DESIGN_SKILLS.includes(path.split("/")[0] ?? ""))
+    return withSection(text, DESIGN_CORE_MARKER, core, source)
   if (text.split("\n").includes(DESIGN_CORE_MARKER))
     return sourceProblem(source, `holds ${DESIGN_CORE_MARKER} but is not listed in DESIGN_SKILLS`)
   return Effect.succeed(text)
@@ -189,23 +196,33 @@ export interface SkillFile {
   readonly content: string
 }
 
+/** Shared delivery skill for every family guide and the native Codex marketplace. */
+export const BABYSIT_SKILL: SkillFile = {
+  path: "babysit/SKILL.md",
+  content: withCatalogDescription("babysit", babysit),
+}
+
 /**
  * The files below a family's `skills/` folder, in path order, ready to write below a harness's
- * private guidance folder. Each `SKILL.md` gets the materiality definition and, for a design skill,
- * the shared design core, then `note(source)` as a frontmatter comment, where `source` is the
- * file's path from the repository root, and the maintainers' notes of {@link stripCitations}
- * removed. Every other file is carried as it is, except dotfiles and symbolic links, which stay out
- * as they did when the skills were globbed. `root` is the folder of the family folders. Failing to
- * read a source, or a marker used wrongly, is an `InstructionsError`.
+ * skills folder. Each `SKILL.md` gets the materiality definition and, for a design skill, the
+ * shared design core. A native Codex artifact gets the root-only visual sections in `dev-server`,
+ * which the root loads for visual work, rather than in its startup. `note(source)` uses the file's
+ * path from the repository root and becomes a frontmatter comment after {@link stripCitations} drops
+ * maintainer notes. Other files are carried as they are, except dotfiles and symbolic links. `root`
+ * is the folder of the family folders. A failed read or an invalid marker is an
+ * `InstructionsError`.
  */
 export const skillFiles = (
   family: Family,
   note: (source: string) => string,
   root: string = INSTRUCTIONS_ROOT,
+  options: { readonly host?: "codex" } = {},
 ): Effect.Effect<ReadonlyArray<SkillFile>, InstructionsError> =>
   Effect.gen(function* () {
     const folder = folderOf(family, root)
     const directory = instructionsDirectory(family)
+    // A separately supplied source tree stays independent of the installation's owned catalog.
+    const ownedCatalog = root === INSTRUCTIONS_ROOT
     const read = (path: string) =>
       Effect.tryPromise({
         try: () => Bun.file(join(folder, path)).text(),
@@ -217,103 +234,215 @@ export const skillFiles = (
       materiality,
       `${directory}/${DESIGN_CORE_PATH}`,
     )
+    const codexVisual = Effect.fnUntraced(function* (text: string, source: string) {
+      if (family !== "gpt-6.2")
+        return yield* sourceProblem(source, "a native Codex artifact is built from GPT-6.2")
+      const visualSections = (yield* read(ROOT_SKILLS_PATH))
+        .split(/(?=^## )/m)
+        .filter((section) => /^## (?:Visual work|Shared render target)\r?\n/.test(section))
+      const visual = visualSections.filter((part) => part.startsWith("## Visual work"))
+      const target = visualSections.filter((part) => part.startsWith("## Shared render target"))
+      if (visual.length !== 1 || target.length !== 1)
+        return yield* sourceProblem(
+          `${directory}/${ROOT_SKILLS_PATH}`,
+          "expected one Visual work section and one Shared render target section",
+        )
+      return `${text.trimEnd()}\n\n${visualSections.map((part) => part.trim()).join("\n\n")}\n`
+    })
     const { files } = yield* listTree(join(folder, SKILLS_PATH), { plain: true })
-    return yield* Effect.forEach(files, (path) =>
+    const familyFiles = yield* Effect.forEach(files, (path) =>
       Effect.gen(function* () {
         const source = `${directory}/${SKILLS_PATH}/${path}`
         const text = yield* read(`${SKILLS_PATH}/${path}`)
         if (!path.endsWith("SKILL.md")) return { path, content: text }
+        const composed =
+          path === CODEX_VISUAL_PATH && options.host === "codex"
+            ? yield* codexVisual(text, source)
+            : text
         const body = yield* skillBody(
           path,
-          yield* embedMateriality(text, materiality, source),
+          yield* embedMateriality(composed, materiality, source),
           core,
           source,
         )
-        return { path, content: noteInFrontmatter(stripCitations(body), note(source)) }
+        const prose = stripCitations(body)
+        return {
+          path,
+          content: noteInFrontmatter(
+            ownedCatalog ? withCatalogDescription(path.split("/")[0] ?? "", prose) : prose,
+            note(source),
+          ),
+        }
       }),
     )
+    if (!ownedCatalog) return familyFiles
+    return [
+      ...familyFiles,
+      {
+        path: BABYSIT_SKILL.path,
+        content: noteInFrontmatter(BABYSIT_SKILL.content, note(`${INSTRUCTIONS_PATH}/babysit.md`)),
+      },
+    ].toSorted((a, b) => a.path.localeCompare(b.path))
   })
 
-/** Situations and roles for each owned guidance body. Root is the main thread. */
-export const OWNED_GUIDANCE: ReadonlyArray<{
+/**
+ * Situations and roles for each owned skill. Root is the main thread. A skill marked `standalone`
+ * needs no root, CLI or HolyAgent state, so a harness may publish it on its own (see
+ * {@link standaloneSkillFiles}); an unmarked skill is root-internal, which keeps a new skill private
+ * until someone vets it.
+ */
+export const OWNED_SKILLS: ReadonlyArray<{
   readonly name: string
   readonly when: string
   readonly roles: ReadonlyArray<string>
+  readonly standalone?: true
 }> = [
-  { name: "ci-watch", when: "a pushed PR or commit needs CI judged", roles: ["root"] },
+  {
+    name: "babysit",
+    when: "a relevant push, PR or merge needs exact-revision checks, reviews or authorized outputs verified",
+    roles: ["root"],
+  },
   {
     name: "dev-server",
     when: "a web app or served static build, a terminal UI, a desktop or mobile app needs a shared render target",
     roles: ["root", "Worker.operations"],
   },
   {
-    name: "documentation-lookup",
-    when: "library documentation is needed",
+    name: "hillclimb",
+    standalone: true,
+    when: "the task asks for iterative improvement against a measurable or visual criterion, including performance",
     roles: [
-      "Librarian.lookup",
-      "Librarian.research",
+      "root",
       "Worker.implementation",
       "Worker.integration",
       "Worker.debugging",
+      "Worker.operations",
+      "Worker.validation",
+      "Worker.visual",
     ],
-  },
-  {
-    name: "evidence-judging",
-    when: "a specialist verdict needs acceptance or rejection",
-    roles: ["root"],
   },
   {
     name: "instruction-writing",
     when: "writing or reviewing model-facing instructions",
     roles: ["root", "Worker.implementation", "Reviewer.artifact"],
   },
-  {
-    name: "performance-iteration",
-    when: "a task aims to improve measurable performance",
-    roles: ["root", "Worker.operations", "Worker.validation"],
-  },
   { name: "state-mode", when: "a clone has no Intent yet", roles: ["root"] },
   { name: "user-busy", when: "the user is away or says not to ask", roles: ["root"] },
   {
-    name: "visual-judging",
-    when: "before any visual-task writer, source edit or visual specialist dispatch, and when judging visual work",
-    roles: ["root"],
-  },
-  {
     name: "web-design",
+    standalone: true,
     when: "the selected platform is web",
     roles: ["root", "Worker.visual", "Reviewer.visual"],
   },
   {
     name: "mobile-design",
+    standalone: true,
     when: "the selected platform is mobile",
     roles: ["root", "Worker.visual", "Reviewer.visual"],
   },
   {
     name: "desktop-design",
+    standalone: true,
     when: "the selected platform is desktop",
     roles: ["root", "Worker.visual", "Reviewer.visual"],
   },
   {
     name: "tui-design",
+    standalone: true,
     when: "the selected platform is terminal UI",
     roles: ["root", "Worker.visual", "Reviewer.visual"],
   },
 ]
 
-/** The non-discovered package folder carrying generated owned bodies. */
-export const GUIDANCE_FOLDER = "guidance"
+/** The skills that work without the root, in the order of {@link OWNED_SKILLS}. */
+export const STANDALONE_SKILLS: ReadonlyArray<string> = OWNED_SKILLS.filter(
+  (entry) => entry.standalone,
+).map((entry) => entry.name)
 
-/** Render only the paths and triggers relevant to one role, leaving bodies to the reader. */
-export const guidanceRouter = (role: string, family: Family, root: string): string => {
-  const entries = OWNED_GUIDANCE.filter((entry) => entry.roles.includes(role))
+/**
+ * The root wording in the Claude family's generated skills, each with its neutral form. The shared
+ * sources keep the root's words, which its design routing and tests rely on, so a standalone copy
+ * is derived and the source is not forked. A pair whose text no longer occurs fails the build, so a
+ * source edit cannot leave a stale rewrite behind.
+ */
+const STANDALONE_REWRITES: ReadonlyArray<readonly [from: string, to: string]> = [
+  ["checked as a plan in the worker's report or", "checked as a plan in your report or"],
+  [
+    ": Worker.operations runs it and reports it, and nobody infers it from a still.",
+    ": run it and report it, and do not infer it from a still.",
+  ],
+  [
+    "the worker before reporting, the reviewer in its findings and the root in its own final pass",
+    "the author before reporting, any reviewer in its findings and whoever accepts the work in the final pass",
+  ],
+  [
+    "a behavior check that Worker.operations runs in a terminal session",
+    "a behavior check that you run in a terminal session",
+  ],
+  [
+    "Use the relevant platform design skill for its checklist and `dev-server` for a shared render target. Follow the root's procedures for visual acceptance and evidence arbitration.",
+    "Use the relevant platform design skill, when installed, for its checklist.",
+  ],
+]
+
+/**
+ * What a standalone skill must not name: a specialist role, the root, an Intent or Assignment, the
+ * CLI, the plugin root or a root-internal skill. It is checked on the text after the rewrites.
+ */
+const ROOT_DEPENDENCY =
+  /(?:Worker|Reviewer|Explorer|Librarian)\.[a-z]|\bthe root\b|\b(?:Assignments?|Intents?)\b|\bholyagent\b|AskUserQuestion|CLAUDE_PLUGIN_ROOT|\b(?:babysit|dev-server|instruction-writing|state-mode|user-busy)\b/
+
+/**
+ * The files of {@link STANDALONE_SKILLS} among the Claude family's generated skills, with the
+ * root's wording replaced by its neutral form, ready to ship as plugins of their own. A rewrite
+ * that matches no text, or a skill that still names the root, the CLI or a root-internal skill, is
+ * an `InstructionsError`, so a standalone skill cannot ship with a hidden dependency.
+ */
+export const standaloneSkillFiles = (
+  files: ReadonlyArray<SkillFile>,
+): Effect.Effect<ReadonlyArray<SkillFile>, InstructionsError> =>
+  Effect.gen(function* () {
+    const used = new Set<string>()
+    const neutral = files
+      .filter(({ path }) => STANDALONE_SKILLS.includes(path.split("/")[0] ?? ""))
+      .map(({ path, content }) => ({
+        path,
+        content: STANDALONE_REWRITES.reduce((text, [from, to]) => {
+          if (!text.includes(from)) return text
+          used.add(from)
+          return text.replaceAll(from, to)
+        }, content),
+      }))
+    for (const [from] of STANDALONE_REWRITES)
+      if (!used.has(from))
+        return yield* sourceProblem(
+          INSTRUCTIONS_PATH,
+          `standalone rewrite matches no text: ${from}`,
+        )
+    for (const { path, content } of neutral) {
+      const leak = ROOT_DEPENDENCY.exec(content)?.[0]
+      if (leak !== undefined)
+        return yield* sourceProblem(path, `standalone skill names the root: ${leak}`)
+    }
+    return neutral
+  })
+
+/** How a harness names an owned skill to a model, and how a specialist is told to load one. */
+export interface SkillAccess {
+  /** The sentence that tells a specialist to load a skill when its situation applies. */
+  readonly load: string
+  /** The reference to a skill in a router line: its native name, or the path of its file. */
+  readonly reference: (name: string) => string
+}
+
+/** Render only the references and triggers relevant to one role, leaving bodies to the reader. */
+export const skillRouter = (role: string, access: SkillAccess): string => {
+  const entries = OWNED_SKILLS.filter((entry) => entry.roles.includes(role))
   if (entries.length === 0) return ""
-  const lines = entries.map(
-    ({ name, when }) => `- ${when}: \`${root}/${GUIDANCE_FOLDER}/${family}/${name}/SKILL.md\``,
-  )
+  const lines = entries.map(({ name, when }) => `- ${when}: ${access.reference(name)}`)
   return [
     "User and third-party skills remain available.",
-    ...(role === "root" ? [] : ["Read the relevant guidance when its situation applies."]),
+    ...(role === "root" ? [] : [access.load]),
     ...lines,
     ...(role === "root"
       ? ["Delegate library documentation lookup to a librarian or implementation specialist."]
@@ -322,8 +451,8 @@ export const guidanceRouter = (role: string, family: Family, root: string): stri
 }
 
 /** Fail generation when an owned skill is missing from the map or its source is absent. */
-export const validateOwnedGuidance = (files: ReadonlyArray<SkillFile>): void => {
-  const known = new Set(OWNED_GUIDANCE.map(({ name }) => name))
+export const validateOwnedSkills = (files: ReadonlyArray<SkillFile>): void => {
+  const known = new Set(OWNED_SKILLS.map(({ name }) => name))
   const actual = new Set(
     files.filter(({ path }) => path.endsWith("/SKILL.md")).map(({ path }) => path.split("/")[0]),
   )

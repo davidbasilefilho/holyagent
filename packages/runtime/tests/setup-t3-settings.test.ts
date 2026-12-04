@@ -8,7 +8,6 @@ import { version } from "../../../package.json" with { type: "json" }
 import { piPackages } from "../src/config/packages.ts"
 import { defaultConfig } from "../src/config/schema.ts"
 import { doctor } from "../src/setup/doctor.ts"
-import { PI_HOST_VERSION } from "../src/setup/pi-check.ts"
 import { recordPath } from "../src/setup/record.ts"
 import { setup } from "../src/setup/steps.ts"
 import {
@@ -21,7 +20,7 @@ import {
   undoT3Settings,
   writeSettings,
 } from "../src/setup/t3-settings.ts"
-import { fakeShell, scratch, writeCompleteSettings } from "./setup-fixture.ts"
+import { fakeShell, PI_TEST_HOST_VERSION, scratch, writeCompleteSettings } from "./setup-fixture.ts"
 
 let home: string
 let project: string
@@ -76,10 +75,10 @@ const env = (extra: Record<string, string> = {}) => ({
 
 const withPi = () =>
   fakeShell({
-    commands: ["bun", "ctx7", "pi", "node", "npx"],
+    commands: ["bun", "ctx7", "pi", "node", "npx", "cua-driver"],
     respond: (line) =>
       line === "pi --version"
-        ? { stdout: `${PI_HOST_VERSION}\n` }
+        ? { stdout: `${PI_TEST_HOST_VERSION}\n` }
         : line === "node --version"
           ? { stdout: "v22.19.0\n" }
           : undefined,
@@ -93,6 +92,8 @@ const runSetup = (
     t3Workflow?: boolean
     undo?: boolean
     shell?: ReturnType<typeof fakeShell>
+    deviceAccess?: boolean
+    devicePreparation?: "preview" | "apply"
   } = {},
 ) =>
   Effect.runPromise(
@@ -104,6 +105,10 @@ const runSetup = (
       skipCtx7: true,
       t3Workflow: extra.t3Workflow ?? false,
       undo: extra.undo ?? false,
+      ...(extra.deviceAccess === undefined ? {} : { deviceAccess: extra.deviceAccess }),
+      ...(extra.devicePreparation === undefined
+        ? {}
+        : { devicePreparation: extra.devicePreparation }),
     }).pipe(Effect.provide((extra.shell ?? withPi()).layer)),
   )
 
@@ -130,6 +135,13 @@ const installFailure = (options: T3SettingsOptions) =>
   )
 
 const PROVIDER = { providerInstances: { pi: { driver: "pi", enabled: true } } }
+const STARTUP_MODEL = {
+  defaultModelSelection: {
+    instanceId: "pi",
+    model: "kimi-coding/k3.1-pro",
+    options: [{ id: "thinking", value: "high" }],
+  },
+}
 const DEVICES = { enableDeviceSupport: true, enableAgentDeviceAccess: true }
 const WORKTREES = { defaultThreadEnvMode: "worktree" }
 const BACKGROUND = {
@@ -170,6 +182,7 @@ const CLEANUP = {
 }
 const ALL = {
   ...PROVIDER,
+  ...STARTUP_MODEL,
   ...DEVICES,
   ...WORKTREES,
   ...BACKGROUND,
@@ -190,13 +203,12 @@ describe("holyagent setup, T3 Code settings", () => {
     expect(t3Lines(report)[0]).toStartWith(`+ t3 settings ${settingsFile()}: added `)
   })
 
-  test("never writes the context meter, model choices, Pi launch settings, client settings or a default", async () => {
+  test("leaves the context meter, other model choices, Pi launch settings and client settings alone", async () => {
     await machine()
     await runSetup()
     const written = (await read(settingsFile())) as Record<string, unknown>
     for (const key of [
       "contextWindowMeterEnabled",
-      "defaultModelSelection",
       "textGenerationModelSelection",
       "fallbackModelSelection",
       "enableProviderUpdateChecks",
@@ -221,11 +233,123 @@ describe("holyagent setup, T3 Code settings", () => {
     expect(await exists(join(t3Home, "userdata", "client-settings.json"))).toBe(false)
   })
 
+  test("previews the selected Codex provider and writes the explicit root route as one choice", async () => {
+    await machine()
+    const preview = await install({ dryRun: true, providers: { providers: ["openai-codex"] } })
+    expect(preview.join("\n")).toContain("openai-codex/gpt-6.2-sol")
+    expect(await exists(settingsFile())).toBe(false)
+    await setConfig({
+      pi: {
+        providers: ["openai-codex", "kimi-coding-global"],
+        routes: { root: { provider: "openai-codex", model: "gpt-6.2-astra", thinking: "medium" } },
+      },
+    })
+    await install({ dryRun: false })
+    expect(await read(settingsFile())).toMatchObject({
+      defaultModelSelection: {
+        instanceId: "pi",
+        model: "openai-codex/gpt-6.2-astra",
+        options: [{ id: "thinking", value: "medium" }],
+      },
+    })
+  })
+
+  test("preserves the native selection on upgrade, after manual changes and after a reset", async () => {
+    await machine()
+    const preference = { instanceId: "other-pi", model: "kimi-coding/kimi-for-coding" }
+    await write(settingsFile(), { theme: "mine", defaultModelSelection: preference })
+    await install({ dryRun: false })
+    expect(await read(settingsFile())).toMatchObject({
+      theme: "mine",
+      defaultModelSelection: preference,
+    })
+    await write(settingsFile(), { theme: "mine", defaultModelSelection: null })
+    await install({ dryRun: false })
+    expect(await read(settingsFile())).toMatchObject({ defaultModelSelection: null })
+
+    await write(settingsFile(), { theme: "mine" })
+    await install({ dryRun: false })
+    await write(settingsFile(), { ...ALL, defaultModelSelection: preference })
+    await install({ dryRun: false })
+    expect(await read(settingsFile())).toMatchObject({ defaultModelSelection: preference })
+    await write(settingsFile(), { theme: "mine" })
+    const rerun = await install({ dryRun: false })
+    expect(rerun.join("\n")).toContain("kept the startup model reset")
+    expect(await read(settingsFile())).not.toHaveProperty("defaultModelSelection")
+    expect(t3Lines(await runDoctor()).join("\n")).not.toContain("defaultModelSelection")
+  })
+
+  test("a valid model and cleanup preference are reused as settings, not warnings", async () => {
+    await machine()
+    await install({ dryRun: false, platform: "win32" })
+    const persisted = (await read(settingsFile())) as Record<string, unknown>
+    const own = {
+      ...persisted,
+      defaultModelSelection: { instanceId: "pi", model: "kimi-coding/k3.1-pro" },
+      storageCleanup: { ...CLEANUP.storageCleanup, logsAfterDays: 8 },
+    }
+    await write(settingsFile(), own)
+    const before = await readText(settingsFile())
+    const lines = await install({
+      dryRun: false,
+      platform: "win32",
+      providers: { providers: ["openai-codex"] },
+    })
+    expect(lines).toHaveLength(1)
+    expect(lines[0]).toStartWith("= t3 settings ")
+    expect(lines[0]).toContain("kept defaultModelSelection")
+    expect(lines[0]).toContain("kept storageCleanup.logsAfterDays 8")
+    expect(await readText(settingsFile())).toBe(before)
+  })
+
+  test("malformed model choices are kept with an actionable warning, not printed or rewritten", async () => {
+    await machine()
+    await install({ dryRun: false })
+    const previous = (await read(settingsFile())) as Record<string, unknown>
+    await write(settingsFile(), {
+      ...previous,
+      defaultModelSelection: { model: false, extra: "private-fixture" },
+    })
+    const before = await readText(settingsFile())
+    const lines = await install({ dryRun: false })
+    expect(lines[0]).toStartWith("~ t3 settings ")
+    expect(lines[0]).toContain(
+      "unrecognized settings: defaultModelSelection; review them in T3 Code Settings",
+    )
+    expect(lines[0]).not.toContain("private-fixture")
+    expect(await readText(settingsFile())).toBe(before)
+  })
+
+  test("does not pick a Pi model when T3's Pi instance was explicitly disabled", async () => {
+    await machine()
+    await write(settingsFile(), { providerInstances: { pi: { driver: "pi", enabled: false } } })
+    const report = await install({ dryRun: false })
+    expect(report.join("\n")).toContain("the Pi provider instance is disabled")
+    expect(await read(settingsFile())).not.toHaveProperty("defaultModelSelection")
+  })
+
   test("creates the file when T3 has a home folder but no settings yet", async () => {
     await machine()
     expect(await exists(settingsFile())).toBe(false)
     await runSetup()
     expect(await read(settingsFile())).toEqual(ALL)
+  })
+
+  test("leaves a startup selection that T3 saves during the first setup", async () => {
+    await machine()
+    const manual = {
+      defaultModelSelection: { instanceId: "pi", model: "kimi-coding/kimi-for-coding" },
+    }
+    const failure = await installFailure({
+      dryRun: false,
+      write: (file, value, since) =>
+        Effect.promise(() => write(file, manual)).pipe(
+          Effect.andThen(writeSettings(file, value, since)),
+        ),
+    })
+    expect(failure.message).toContain("changed while setup was working on it")
+    expect(await read(settingsFile())).toEqual(manual)
+    expect(await exists(recordPath(env()))).toBe(false)
   })
 
   test("a key the user set stays, whatever its value, and the rest is still written", async () => {
@@ -264,7 +388,8 @@ describe("holyagent setup, T3 Code settings", () => {
   test("writes the branch naming rule on its own, each key only where unset", async () => {
     await machine()
     await write(settingsFile(), { branchNamingMode: "semantic" })
-    await runSetup()
+    const withSemanticMode = await runSetup()
+    expect(t3Lines(withSemanticMode)[0]).not.toContain("kept branchNamingMode")
     // The mode the user chose stays; the instructions, unset, are written beside it.
     expect(await read(settingsFile())).toMatchObject({
       branchNamingMode: "semantic",
@@ -339,7 +464,70 @@ describe("T3 settings, device access", () => {
     expect(written).not.toHaveProperty("enableDeviceSupport")
     expect(written).not.toHaveProperty("enableAgentDeviceAccess")
     expect(written).toMatchObject(PROVIDER)
-    expect(t3Lines(report)[0]).toContain("device access left out: no Xcode or Android SDK found")
+    expect(report.lines.join("\n")).toContain(
+      "~ T3 Code Device Simulator: device access left out: no Xcode or Android SDK found",
+    )
+    expect(report.lines.join("\n")).toContain("rerun holyagent setup pi to enable it")
+  })
+
+  test("screenless preparation does not enable a simulator from an empty SDK directory", async () => {
+    await machine()
+    const lines = await install({ dryRun: false, deviceAccess: true, deviceReadiness: null })
+    expect(lines.join("\n")).toContain("simulator readiness was not verified")
+    expect(await read(settingsFile())).toMatchObject(PROVIDER)
+    expect(await read(settingsFile())).not.toHaveProperty("enableAgentDeviceAccess")
+    // The probe's negative result is not permission to remove an existing user setting.
+    await write(settingsFile(), { ...PROVIDER, ...DEVICES })
+    await install({ dryRun: false, deviceAccess: true, deviceReadiness: null })
+    expect(await read(settingsFile())).toMatchObject(DEVICES)
+  })
+
+  test("screenless setup can enable verified simulator readiness without legacy path guessing", async () => {
+    await machine({ sdk: false })
+    const options = { deviceAccess: true, deviceReadiness: "verified local Android AVD" } as const
+    await install({ ...options, dryRun: true })
+    expect(await exists(settingsFile())).toBe(false)
+    await install({ ...options, dryRun: false })
+    expect(await read(settingsFile())).toMatchObject(DEVICES)
+  })
+
+  test("the screenless device phase keeps its unverified result through T3 setup", async () => {
+    await machine()
+    const shell = withPi()
+    const preview = await runSetup({
+      t3Workflow: true,
+      dryRun: true,
+      deviceAccess: true,
+      devicePreparation: "apply",
+      shell,
+    })
+    expect(preview.lines.join("\n")).toContain("simulator readiness was not verified")
+    expect(await exists(settingsFile())).toBe(false)
+    expect(
+      shell.lines().some((line) => /(?:sdkmanager|xcodebuild|simctl|emulator).*install/.test(line)),
+    ).toBe(false)
+  })
+
+  test("screenless opt-in never overrides existing T3 opt-outs or prepares against corrupt settings", async () => {
+    await machine()
+    const options = { t3Workflow: true, deviceAccess: true, devicePreparation: "apply" } as const
+    for (const flag of ["enableDeviceSupport", "enableAgentDeviceAccess"]) {
+      await write(settingsFile(), { [flag]: false })
+      const result = await runSetup(options)
+      expect(result.lines.join("\n")).toContain(`${flag} setting is not enabled`)
+      expect(await read(settingsFile())).toMatchObject({ [flag]: false })
+      expect(await read(settingsFile())).not.toHaveProperty(
+        flag === "enableDeviceSupport" ? "enableAgentDeviceAccess" : "enableDeviceSupport",
+      )
+    }
+    const corrupt = "{not-json"
+    await write(settingsFile(), corrupt)
+    const result = await runSetup(options)
+    expect(result.ok).toBe(false)
+    expect(result.lines.join("\n")).toContain(
+      "not prepared because T3 Code settings could not be read",
+    )
+    expect(await readText(settingsFile())).toBe(corrupt)
   })
 
   test("is written where Xcode's iOS simulator platform is found on macOS only", async () => {
@@ -360,7 +548,7 @@ describe("T3 settings, device access", () => {
     expect(await read(settingsFile())).not.toHaveProperty("enableAgentDeviceAccess")
     expect(await read(settingsFile())).not.toHaveProperty("enableDeviceSupport")
     expect(await read(settingsFile())).toMatchObject(WORKTREES)
-    expect(t3Lines(report)[0]).not.toContain("device access left out")
+    expect(report.lines.join("\n")).not.toContain("device access left out")
   })
 
   test("is not written when the option is off, SDK or not", async () => {
@@ -407,9 +595,18 @@ describe("T3 settings, worktrees and the config", () => {
     const report = await runSetup()
     expect(report.ok).toBe(true)
     expect(t3Lines(report)).toEqual([
-      `- t3 settings: T3 Code is not installed (no ${t3Home}); nothing written`,
+      `- t3 settings: T3 Code home not initialized at ${t3Home}; open T3 Code once or point T3CODE_HOME to its existing data directory, then rerun holyagent setup pi; nothing written`,
     ])
     expect(await exists(t3Home)).toBe(false)
+  })
+
+  test("an explicitly configured T3 home that is a file reports a failure and is not overwritten", async () => {
+    await machine({ t3: false })
+    await writeFile(t3Home, "not a directory")
+    const failure = await installFailure({ dryRun: false, platform: "win32" })
+    expect(failure.message).toContain(`T3 Code home ${t3Home} is not a directory`)
+    expect(failure.message).toContain("check T3CODE_HOME")
+    expect(await readText(t3Home)).toBe("not a directory")
   })
 
   test("the home folder defaults to ~/.t3 and T3CODE_HOME moves it", () => {
@@ -517,23 +714,6 @@ describe("T3 settings, failures", () => {
     expect(failure.message).toContain("it changed again, so it was left as it is")
     expect(await readText(settingsFile())).toBe(saved)
     expect(await exists(recordPath(env()))).toBe(false)
-  })
-
-  test("a file that did not exist is deleted only while it holds what the read-back saw", async () => {
-    await machine()
-    const saved = JSON.stringify({ t3Saved: true })
-    const failure = await installFailure({
-      dryRun: false,
-      write: (file) => Effect.promise(() => Bun.write(file, '{"torn": ')),
-      // T3 saves its own settings before the removal.
-      restore: (file, previous, since) =>
-        Effect.promise(() => Bun.write(file, saved)).pipe(
-          Effect.andThen(restoreSettings(file, previous, since)),
-        ),
-    })
-    expect(failure.message).toContain(settingsFile())
-    expect(failure.message).toContain("it changed again, so it was left as it is")
-    expect(await readText(settingsFile())).toBe(saved)
   })
 
   test("a setup record that cannot be read stops the step before the file changes", async () => {

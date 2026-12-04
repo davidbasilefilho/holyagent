@@ -4,8 +4,9 @@ import { Effect } from "effect"
 
 import { Usage } from "../api/usage.ts"
 import { pathProblem, toPosix } from "../domain/paths.ts"
-import { CONFIG_FILE, STATE_DIRECTORY, TRACKED_STATE_PATHSPEC } from "../state/layout.ts"
-import { parseStateMode, STATE_MODE_KEY, type StateMode } from "../state/mode.ts"
+import { STATE_DIRECTORY, TRACKED_STATE_PATHSPEC } from "../state/layout.ts"
+import { STATE_BRANCH_KEY, STATE_MODE_KEY, type StateMode } from "../state/mode.ts"
+import { resolveSettings } from "../state/settings.ts"
 import {
   AgentIdentity,
   CloudAuthor,
@@ -16,6 +17,7 @@ import {
 import { currentBranch, Git, git, gitMaybe, gitPaths } from "./git.ts"
 import { looksLikeAgent, parseIdent } from "./identity.ts"
 import type { Message } from "./message.ts"
+import { CONFIG_PATH, isProjectFile, settingsNotice } from "./settings-notice.ts"
 
 /** What `vcs commit` was asked to do. */
 export interface CommitRequest {
@@ -30,6 +32,8 @@ export interface Committed {
   readonly branch: string
   readonly commit: string
   readonly files: number
+  /** What the root must decide before the commit goes on: the project's state settings changed. */
+  readonly notice?: string
 }
 
 /** True when the git path is a scope entry or inside it; folds case where the file system does. */
@@ -80,7 +84,7 @@ const inStateFolder = (path: string, foldCase: boolean) => {
 }
 
 /** True when the git path is the project's settings file in the state folder, in any case. */
-const isConfigFile = (path: string) => path.toLowerCase() === `${STATE_DIRECTORY}/${CONFIG_FILE}`
+const isConfigFile = isProjectFile
 
 /** A first segment shaped like an NTFS 8.3 short name: up to six characters, `~`, digits. */
 const SHORT_NAME = /^[^/~]{1,6}~\d+$/
@@ -143,7 +147,9 @@ const ignoresCase = gitMaybe(["config", "--type=bool", "--get", "core.ignorecase
  * ignores case may not say so in `core.ignorecase`; in the `work` mode a path is matched whatever
  * its case only where the file system ignores case (`ignoreCase`) and comes back in the folder's
  * own case. A first segment shaped like an 8.3 short name (`HOLYAG~1`, a hashed `HOA3F2~1`) is
- * refused in every mode unless `existing` names it as a real entry of the work tree.
+ * refused in every mode unless `existing` names it as a real entry of the work tree. The project's
+ * settings file, `.holyagent/config.json`, is not state and may be named in every mode: it is how a
+ * project saves its state settings.
  */
 export const commitScope = (
   paths: ReadonlyArray<string>,
@@ -170,6 +176,8 @@ export const commitScope = (
           hint: "Name the folder by its full name, or leave Intent state out of `vcs commit`.",
         }),
       )
+    if (clean === CONFIG_PATH || (ignoreCase && isProjectFile(clean)))
+      return Effect.succeed(CONFIG_PATH)
     if (!inStateFolder(clean, ignoreCase || mode !== "work")) return Effect.succeed(clean)
     if (mode === "work")
       return Effect.succeed(`${STATE_DIRECTORY}${clean.slice(STATE_DIRECTORY.length)}`)
@@ -189,14 +197,18 @@ export const commitScope = (
     )
   })
 
-/** The state mode of this clone, from git config; an unknown value is a usage failure. */
-const stateMode = gitMaybe(["config", "--get", STATE_MODE_KEY]).pipe(
-  Effect.flatMap(parseStateMode),
+/**
+ * The state mode of the project, resolved as the state commands do (the clone's git config, the
+ * user's entry, the project file on `origin/HEAD`); an unknown value is a usage failure. A project
+ * that chose none is in `local`, where state never rides a work commit.
+ */
+const stateMode = resolveSettings((args) => Git.use((service) => service.run(args))).pipe(
+  Effect.map(({ mode }): StateMode => mode ?? "local"),
   Effect.mapError(
     (error) =>
       new Usage({
         message: error.message,
-        hint: `Set git config ${STATE_MODE_KEY} to branch, work or local, or unset it.`,
+        hint: `Set git config ${STATE_MODE_KEY} (and ${STATE_BRANCH_KEY}) to a valid value, or unset it.`,
       }),
   ),
 )
@@ -245,12 +257,12 @@ const requireNoStagedState = (staged: ReadonlyArray<string>) => {
 /**
  * Commits exactly the named paths with the configured git identity (an agent's is refused). In a
  * claude.ai cloud session the author is checked instead and the committer is the platform's. In the
- * default `branch` mode Intent state is not part of it: it is committed on the state branch as it
- * changes, and a path under `.holyagent/` is refused (as in `local`, which commits it nowhere). In
- * the `work` mode the changed state files (not the project's settings) are staged with the work. In
- * the `local` mode a commit that stages state files git tracks is refused. Changes staged
- * beforehand outside the named paths refuse the commit, so the commit is never wider than the
- * request. The repository's own hooks run, the commit-msg hook among them.
+ * `branch` mode Intent state is not part of it: it is committed on the state branch as it changes,
+ * and a path under `.holyagent/` is refused (as in `local`, which commits it nowhere). In the
+ * `work` mode the changed state files (not the project's settings) are staged with the work. In the
+ * `local` mode a commit that stages state files git tracks is refused. Changes staged beforehand
+ * outside the named paths refuse the commit, so the commit is never wider than the request. The
+ * repository's own hooks run, the commit-msg hook among them.
  */
 export const commit = (request: CommitRequest) =>
   Effect.gen(function* () {
@@ -278,9 +290,17 @@ export const commit = (request: CommitRequest) =>
         return (yield* inWorkTree(path)) || !(yield* inHead(path))
       }),
     )
-    if (addable.length > 0) yield* gitPaths(["add", "-A"], addable)
-    const files = (yield* stagedPaths).length
+    // The project file is named on purpose, so it is added even where the local mode's exclude entry
+    // hides the state folder.
+    const forced = addable.filter((path) => path === CONFIG_PATH)
+    const others = addable.filter((path) => path !== CONFIG_PATH)
+    if (others.length > 0) yield* gitPaths(["add", "-A"], others)
+    if (forced.length > 0) yield* gitPaths(["add", "-A", "-f"], forced)
+    const staged = yield* stagedPaths
+    const files = staged.length
     if (files === 0) return yield* new NothingToCommit({ paths: scope })
+    // Only a commit that carries the project file can change the state settings: no other work.
+    const notice = staged.some(isProjectFile) ? yield* settingsNotice("index") : undefined
 
     const branch = yield* currentBranch
     yield* git([
@@ -290,5 +310,10 @@ export const commit = (request: CommitRequest) =>
       ...(message.body === undefined ? [] : ["-m", message.body]),
     ])
     const sha = yield* git(["rev-parse", "HEAD"])
-    return { branch, commit: sha, files } satisfies Committed
+    return {
+      branch,
+      commit: sha,
+      files,
+      ...(notice === undefined ? {} : { notice }),
+    } satisfies Committed
   })

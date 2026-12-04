@@ -1,13 +1,14 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
-import { mkdir, readdir, writeFile } from "node:fs/promises"
+import { mkdir, readdir, rm, writeFile } from "node:fs/promises"
 import { dirname, join } from "node:path"
 
 import { Effect } from "effect"
 
+import { Context7ProbeTransport } from "../../core/src/setup/ctx7-anonymous.ts"
 import { doctor } from "../src/setup/doctor.ts"
 import { applyDefaults } from "../src/setup/json-file.ts"
 import { userSettingsDefaults } from "../src/setup/settings.ts"
-import { EMPTY_BUNFIG } from "../src/setup/shell.ts"
+import { EMPTY_BUNFIG, Shell } from "../src/setup/shell.ts"
 import { setup, type SetupOptions } from "../src/setup/steps.ts"
 import { fakeShell, scratch, withoutSearchTools, writeCompleteSettings } from "./setup-fixture.ts"
 
@@ -15,8 +16,12 @@ import { fakeShell, scratch, withoutSearchTools, writeCompleteSettings } from ".
 const bunAdd = (packageName: string) =>
   `bun --no-env-file --config=${EMPTY_BUNFIG} add -g ${packageName}`
 
+/** Every opt-in Claude Code setting on, so a run writes every key setup can write. */
+const EVERY_CHOICE = { denyNativeWeb: true, omitGitInstructions: true, highRootEffort: true }
+
 const BOTH: SetupOptions = {
   subagentCacheTtl: "1h",
+  claude: EVERY_CHOICE,
   dryRun: false,
   skipCtx7: false,
 }
@@ -51,6 +56,44 @@ const markCtx7Skill = () =>
 
 const env = (extra: Record<string, string> = {}) => ({ HOME: home, ...extra })
 
+const checkDoctorRepair = (
+  environment: ReturnType<typeof env>,
+  shell: ReturnType<typeof fakeShell>,
+  failure?: "install" | "rate-limit",
+) =>
+  Effect.runPromise(
+    doctor(environment, { fix: true }).pipe(
+      Effect.provideService(Context7ProbeTransport, {
+        run: ({ args, env: isolated }) =>
+          Effect.gen(function* () {
+            expect(isolated).not.toHaveProperty("CONTEXT7_API_KEY")
+            if (args.includes("add")) {
+              expect(args).toContain("--ignore-scripts")
+              if (failure === "install") return { exitCode: 1, stderr: "offline", stdout: "" }
+              // Simulate the installation becoming visible to the passive PATH check.
+              return yield* Effect.gen(function* () {
+                return yield* (yield* Shell).run(
+                  "bun",
+                  ["--no-env-file", `--config=${EMPTY_BUNFIG}`, "add", "-g", "ctx7"],
+                  { cwd: isolated.HOME! },
+                )
+              }).pipe(Effect.provide(shell.layer))
+            }
+            if (args[0] === "docs" && failure === "rate-limit")
+              return { exitCode: 1, stderr: "429 private upstream value", stdout: "" }
+            const stdout =
+              args[0] === "--version"
+                ? "0.13.1"
+                : args[0] === "library"
+                  ? '[{"id":"/reactjs/react.dev"}]'
+                  : '{"codeSnippets":[],"infoSnippets":[{"content":"React useState example"}]}'
+            return { exitCode: 0, stderr: "", stdout }
+          }),
+      }),
+      Effect.provide(shell.layer),
+    ),
+  )
+
 /** Files under a directory, by relative path; nothing when it does not exist. */
 const tree = (directory: string) =>
   readdir(directory, { recursive: true }).catch(() => [] as Array<string>)
@@ -65,6 +108,13 @@ const SETTINGS_KEYS = [
   "modelSettings.claude-opus-5-5.autoCompactWindow",
   "extraKnownMarketplaces.holyagent",
   "enabledPlugins.holyagent@holyagent",
+  "permissions.deny",
+]
+
+/** The keys only an explicit choice writes: setup leaves them alone by default. */
+const OPT_IN_KEYS = [
+  "includeGitInstructions",
+  "modelSettings.claude-opus-5-5.effortLevel",
   "permissions.deny",
 ]
 
@@ -86,6 +136,70 @@ describe("holyagent setup", () => {
     expect(settings.modelSettings).toEqual({
       "claude-opus-5-5": { effortLevel: "high", autoCompactWindow: 450000 },
     })
+  })
+
+  test("by default leaves the web tools, the git instructions and the Opus effort alone", async () => {
+    const shell = fakeShell({ commands: ["bun", "ctx7"] })
+    const report = await Effect.runPromise(
+      setup(env(), { ...BOTH, claude: {}, skipCtx7: true }).pipe(Effect.provide(shell.layer)),
+    )
+    expect(report.ok).toBe(true)
+    for (const key of OPT_IN_KEYS)
+      expect(report.lines.some((line) => line.slice(2).startsWith(`${key}:`))).toBe(false)
+    for (const key of SETTINGS_KEYS.filter((name) => !OPT_IN_KEYS.includes(name)))
+      expect(report.lines.some((line) => line.startsWith(`+ ${key}:`))).toBe(true)
+    const settings = await readJson(settingsFile())
+    expect(settings).not.toHaveProperty("includeGitInstructions")
+    expect(settings).not.toHaveProperty("permissions")
+    expect(settings.modelSettings).toEqual({ "claude-opus-5-5": { autoCompactWindow: 450000 } })
+  })
+
+  test("each opt-in writes its own key and no other", async () => {
+    const choices = [
+      ["denyNativeWeb", "permissions.deny"],
+      ["omitGitInstructions", "includeGitInstructions"],
+      ["highRootEffort", "modelSettings.claude-opus-5-5.effortLevel"],
+    ] as const
+    for (const [choice, key] of choices) {
+      await rm(settingsFile(), { force: true })
+      const shell = fakeShell({ commands: ["bun", "ctx7"] })
+      const report = await Effect.runPromise(
+        setup(env(), { ...BOTH, claude: { [choice]: true }, skipCtx7: true }).pipe(
+          Effect.provide(shell.layer),
+        ),
+      )
+      const added = report.lines
+        .filter((line) => line.startsWith("+ "))
+        .map((line) => line.slice(2))
+      for (const other of OPT_IN_KEYS)
+        expect(added.some((line) => line.startsWith(`${other}:`))).toBe(other === key)
+    }
+  })
+
+  test("an opted-in setting never replaces a value the user already set, nor re-adds a level /effort auto cleared", async () => {
+    await write(
+      ".claude/settings.json",
+      JSON.stringify({
+        includeGitInstructions: true,
+        permissions: { deny: ["Bash(rm:*)"] },
+        modelSettings: { "claude-opus-5-5": { autoCompactWindow: 300000 } },
+      }),
+    )
+    const shell = fakeShell({ commands: ["bun", "ctx7"] })
+    const report = await Effect.runPromise(
+      setup(env(), { ...BOTH, skipCtx7: true }).pipe(Effect.provide(shell.layer)),
+    )
+    expect(report.ok).toBe(true)
+    expect(report.lines).toContain("~ includeGitInstructions: kept true (recommended false)")
+    expect(report.lines).toContain(
+      '~ permissions.deny: kept ["Bash(rm:*)"] (recommended ["WebSearch","WebFetch"])',
+    )
+    const settings = await readJson(settingsFile())
+    expect(settings).toMatchObject({
+      includeGitInstructions: true,
+      permissions: { deny: ["Bash(rm:*)"] },
+    })
+    expect(settings.modelSettings).toEqual({ "claude-opus-5-5": { autoCompactWindow: 300000 } })
   })
 
   test("recommends high effort and a 450000-token window for Opus 5.5 but keeps a level the user saved", async () => {
@@ -259,16 +373,16 @@ describe("holyagent setup", () => {
     expect(await read(join(home, ".claude/rules/context7.md"))).toBe("x")
   })
 
-  test("in a claude.ai cloud session skips ctx7 with a - line and still merges the settings", async () => {
-    const shell = fakeShell({ commands: [] })
+  test("in a claude.ai cloud session installs ctx7 like anywhere else and merges the settings", async () => {
+    const shell = fakeShell({ commands: ["bun"] })
     const report = await Effect.runPromise(
-      setup(env({ CLAUDE_CODE_REMOTE: "true" }), BOTH).pipe(Effect.provide(shell.layer)),
+      setup(env({ CLAUDE_CODE_REMOTE: "true", CONTEXT7_API_KEY: "ctx7sk-test" }), BOTH).pipe(
+        Effect.provide(shell.layer),
+      ),
     )
-    expect(shell.calls).toEqual([])
+    expect(shell.lines()).toEqual([bunAdd("ctx7")])
     expect(report.ok).toBe(true)
-    const skipped = report.lines.filter((line) => line.startsWith("- "))
-    expect(skipped).toHaveLength(1)
-    expect(skipped[0]).toStartWith("- ctx7: skipped in a claude.ai cloud session")
+    expect(report.lines.filter((line) => line.startsWith("- "))).toEqual([])
     expect(Object.keys(await readJson(settingsFile())).toSorted()).toEqual([
       "attribution",
       "enabledPlugins",
@@ -288,7 +402,7 @@ describe("this repository's settings", () => {
     ).json()) as {
       modelSettings?: Record<string, unknown>
     }
-    const { merged } = applyDefaults({}, userSettingsDefaults("1h"))
+    const { merged } = applyDefaults({}, userSettingsDefaults("1h", EVERY_CHOICE))
     expect(project.modelSettings).toEqual(merged.modelSettings as Record<string, unknown>)
   })
 })
@@ -346,7 +460,7 @@ describe("holyagent doctor", () => {
     expect((await readJson(settingsFile())).subagentPromptCacheTtl).toBe("1h")
   })
 
-  test("settings that lack only the Opus 5.5 effort and window fail the check, and --fix adds them", async () => {
+  test("settings that lack only the Opus 5.5 window fail the check, and --fix adds just that", async () => {
     await writeCompleteSettings(claudeDirectory())
     const complete = await readJson(settingsFile())
     const { modelSettings: _omitted, ...withoutModel } = complete
@@ -357,14 +471,14 @@ describe("holyagent doctor", () => {
     )
     expect(before.ok).toBe(false)
     expect(before.lines.find((line) => line.startsWith("FAIL settings"))).toContain(
-      "lacks modelSettings.claude-opus-5-5.effortLevel, modelSettings.claude-opus-5-5.autoCompactWindow",
+      "lacks modelSettings.claude-opus-5-5.autoCompactWindow",
     )
     const fixed = await Effect.runPromise(
       doctor(env(), { fix: true }).pipe(Effect.provide(shell.layer)),
     )
     expect(fixed.ok).toBe(true)
     expect((await readJson(settingsFile())).modelSettings).toEqual({
-      "claude-opus-5-5": { effortLevel: "high", autoCompactWindow: 450000 },
+      "claude-opus-5-5": { autoCompactWindow: 450000 },
     })
   })
 
@@ -426,13 +540,10 @@ describe("holyagent doctor", () => {
 
   test("--fix runs the missing setup steps, then checks again", async () => {
     const shell = fakeShell({ commands: ["bun"] })
-    const report = await Effect.runPromise(
-      doctor(env({ CONTEXT7_API_KEY: "ctx7sk-test" }), { fix: true }).pipe(
-        Effect.provide(shell.layer),
-      ),
-    )
+    const report = await checkDoctorRepair(env({ CONTEXT7_API_KEY: "ctx7sk-test" }), shell)
     expect(shell.lines()).toEqual([bunAdd("ctx7")])
     expect(report.ok).toBe(true)
+    expect(report.lines).toContain("= ctx7 0.13.1: anonymous public documentation verified")
     expect(withoutSearchTools(report).lines.slice(-4)).toEqual([
       "ok   bun: /fake/bin/bun",
       "ok   ctx7: /fake/bin/ctx7",
@@ -444,35 +555,42 @@ describe("holyagent doctor", () => {
   test("--fix runs only the steps behind a failing check", async () => {
     await writeCompleteSettings(claudeDirectory())
     const shell = fakeShell({ commands: ["bun"] })
-    const report = await Effect.runPromise(
-      doctor(env({ CONTEXT7_API_KEY: "k" }), { fix: true }).pipe(Effect.provide(shell.layer)),
-    )
+    const report = await checkDoctorRepair(env({ CONTEXT7_API_KEY: "k" }), shell)
     expect(shell.lines().every((line) => line.includes("ctx7"))).toBe(true)
     expect(report.ok).toBe(true)
   })
 
   test("--fix that cannot fix a thing still exits not ok and says which", async () => {
-    const shell = fakeShell({
-      commands: ["bun"],
-      respond: (line) =>
-        line.includes(" add -g ") ? { exitCode: 1, stderr: "offline" } : undefined,
-    })
-    const report = await Effect.runPromise(
-      doctor(env(), { fix: true }).pipe(Effect.provide(shell.layer)),
-    )
+    const shell = fakeShell({ commands: ["bun"] })
+    const report = await checkDoctorRepair(env(), shell, "install")
     expect(report.ok).toBe(false)
-    expect(report.lines).toContain("! bun add -g ctx7: failed (exit 1): offline")
+    expect(report.lines).toContain(
+      "! ctx7: public ctx7 installation failed; check registry access without adding credentials",
+    )
     expect(report.lines.filter((line) => line.startsWith("FAIL "))).toHaveLength(1)
   })
 
-  test("in a cloud session ctx7 passes by design and --fix only merges the settings", async () => {
+  test("doctor repair does not turn a rate limit and a present launcher into readiness", async () => {
     const shell = fakeShell({ commands: ["bun"] })
-    const report = await Effect.runPromise(
-      doctor(env({ CLAUDE_CODE_REMOTE: "true" }), { fix: true }).pipe(Effect.provide(shell.layer)),
+    const report = await checkDoctorRepair(env(), shell, "rate-limit")
+    expect(report.ok).toBe(false)
+    expect(report.lines).toContain("ok   ctx7: /fake/bin/ctx7")
+    expect(report.lines).toContain(
+      "! ctx7: anonymous ctx7 documentation query failed: the public rate limit was reached",
     )
-    expect(shell.calls).toEqual([])
+    expect(report.lines.join("\n")).not.toContain("private upstream value")
+  })
+
+  test("in a cloud session --fix installs a missing ctx7 and merges the settings", async () => {
+    const shell = fakeShell({ commands: ["bun"] })
+    const report = await checkDoctorRepair(
+      env({ CLAUDE_CODE_REMOTE: "true", CONTEXT7_API_KEY: "ctx7sk-test" }),
+      shell,
+    )
+    expect(shell.lines()).toEqual([bunAdd("ctx7")])
     expect(report.ok).toBe(true)
-    expect(report.lines.filter((line) => line.includes("by design"))).toHaveLength(1)
+    expect(report.lines).toContain("= ctx7 0.13.1: anonymous public documentation verified")
+    expect(report.lines).toContain("ok   ctx7: /fake/bin/ctx7")
     expect(await Bun.file(settingsFile()).exists()).toBe(true)
   })
 })

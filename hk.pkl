@@ -1,4 +1,4 @@
-amends "package://github.com/jdx/hk/releases/download/v2.13.0/hk@2.13.0#/Config.pkl"
+amends "package://github.com/jdx/hk/releases/download/v2.14.0/hk@2.14.0#/Config.pkl"
 
 hooks {
   ["pre-commit"] {
@@ -7,6 +7,7 @@ hooks {
     stash = "git"
     steps {
       ["lint"] {
+        batch = true
         glob = List("**/*.js", "**/*.mjs", "**/*.cjs", "**/*.jsx", "**/*.ts", "**/*.mts", "**/*.cts", "**/*.tsx")
         fix = new Command {
           argv = List("bun", "x", "--no-install", "mise", "run", "lint:fix", "--", "--no-error-on-unmatched-pattern", "--", "{{files}}")
@@ -14,6 +15,7 @@ hooks {
       }
       ["format"] {
         depends = "lint"
+        batch = true
         glob = "**/*"
         fix = new Command {
           argv = List("bun", "x", "--no-install", "mise", "run", "fmt", "--", "--no-error-on-unmatched-pattern", "--", "{{files}}")
@@ -36,8 +38,14 @@ hooks {
           )
         }
       }
-      ["versions"] {
+      ["codex-skills"] {
         depends = "generated"
+        check = new Command {
+          argv = List("bun", "packages/runtime/scripts/codex-repository-skills.ts", "--stage")
+        }
+      }
+      ["versions"] {
+        depends = "codex-skills"
         condition = #"any(git.staged_files, {# == "package.json"})"#
         check = new Command {
           argv = List(

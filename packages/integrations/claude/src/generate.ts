@@ -6,8 +6,11 @@ import { bundleModule } from "../../../runtime/src/bundle.ts"
 import { ROUTES } from "../../../runtime/src/domain/route.ts"
 import {
   DESIGN_CORE_PATH,
+  type SkillFile,
   skillFiles,
-  validateOwnedGuidance,
+  STANDALONE_SKILLS,
+  standaloneSkillFiles,
+  validateOwnedSkills,
 } from "../../../runtime/src/instructions/skills.ts"
 import { bundleSetupTui } from "../../../runtime/src/setup/tui/build.ts"
 import { TUI_BUNDLE, TUI_SOURCE } from "../../../runtime/src/setup/tui/files.ts"
@@ -23,6 +26,7 @@ import {
   PLUGIN_DIRECTORY,
   readSource,
   REPOSITORY,
+  SKILLS_FOLDER,
 } from "./files.ts"
 
 /** The marketplace file at the repository root. */
@@ -40,6 +44,10 @@ const SOURCES = `${PLUGIN_DIRECTORY}/src`
 // Private host entry for hooks and the retained plugin setup command.
 const CLI_SOURCE = "packages/runtime/src/cli/main.ts"
 const AGENT_CLI_SOURCE = "packages/runtime/src/cli/agent-main.ts"
+// The entry of the PreToolUse rules hook: it exits outside a cloud session before loading the CLI.
+const CLOUD_GATE_SOURCE = "packages/runtime/src/cli/cloud-gate.ts"
+// The entry of the PreToolUse workflow hook: the same answer as the CLI's, with only what it needs.
+const WORKFLOW_HOOK_SOURCE = "packages/runtime/src/cli/workflow-main.ts"
 
 /** The English words for the counts a specialist roster can have, indexed by the count. */
 const COUNT_WORDS: ReadonlyArray<string> = [
@@ -74,7 +82,21 @@ export const DESCRIPTION = `A root agent that plans work as Intents and Assignme
 
 const inPlugin = (path: string) => `${DIST_DIRECTORY}/${path}`
 
-const manifests = (): ReadonlyArray<GeneratedFile> => [
+/**
+ * The folder, relative to the repository root, below which each standalone skill is a plugin of its
+ * own (`<name>/.claude-plugin/plugin.json` and `<name>/skills/<name>/SKILL.md`). It sits inside the
+ * built plugin so the one generated path covers it, and outside the plugin's `skills/` folder so
+ * the root plugin never loads these copies.
+ */
+export const STANDALONE_DIRECTORY = inPlugin("standalone")
+
+/** A standalone skill's plugin: its name, which is the skill's, and its description. */
+interface StandalonePlugin {
+  readonly name: string
+  readonly description: string
+}
+
+const manifests = (standalone: ReadonlyArray<StandalonePlugin>): ReadonlyArray<GeneratedFile> => [
   {
     path: inPlugin(".claude-plugin/plugin.json"),
     content: jsonText({
@@ -99,6 +121,12 @@ const manifests = (): ReadonlyArray<GeneratedFile> => [
           description: DESCRIPTION,
           version: packageJson.version,
         },
+        ...standalone.map(({ name, description }) => ({
+          name,
+          source: `./${STANDALONE_DIRECTORY}/${name}`,
+          description,
+          version: packageJson.version,
+        })),
       ],
     }),
   },
@@ -114,13 +142,17 @@ const SCRIPTS = "${CLAUDE_PLUGIN_ROOT}/scripts"
  * path with spaces stays one argument. The flags are those of the `sh` wrapper: no `.env` and an
  * empty config file, so the project's `.env` and `bunfig.toml` cannot change the CLI.
  */
-const hookCommand = (name: string, extra: Readonly<Record<string, unknown>> = {}) => ({
+const hookCommand = (
+  name: string,
+  extra: Readonly<Record<string, unknown>> = {},
+  script = "holyagent.js",
+) => ({
   type: "command",
   command: "bun",
   args: [
     "--no-env-file",
     `--config=${SCRIPTS}/empty-bunfig.toml`,
-    `${SCRIPTS}/holyagent.js`,
+    `${SCRIPTS}/${script}`,
     "hook",
     name,
   ],
@@ -129,33 +161,15 @@ const hookCommand = (name: string, extra: Readonly<Record<string, unknown>> = {}
 })
 
 /**
- * The rules that start the version-control reminder: a Bash command with `git` and then `commit`
- * (or `push`) anywhere in it. Probed by hand against Claude Code 2.1.310 (the tested version is the
- * one in `docs/requirements.md`), these match `git -C d commit`, `sudo git push`, `env X=1 git
- * commit`, `bash -c 'git push'`, `timeout 5 git push`, `xargs git commit` and the same inside `&&`
- * lists, subshells and substitutions, and they match no command without both words, so `npm test`
- * or `git status` spawn nothing. `holyagent vcs commit` and `vcs pr` commit and open pull requests
- * without `git` in the command line, so the words `vcs commit` and `vcs pr` start it too (not `vcs`
- * and `pr` far apart, which any command with `vcs` and a word that contains `pr` would match); the
- * hook then checks the words itself. The reminder is context only, so a command that hides the
- * words (a variable, a git alias, a script) just gets none.
- */
-const GIT_COMMIT = "Bash(*git*commit*)"
-const GIT_PUSH = "Bash(*git*push*)"
-const VCS_COMMIT = "Bash(*vcs commit*)"
-const VCS_PR = "Bash(*vcs pr*)"
-
-/**
- * The six hooks. The session hook adds the state of the project (and, after a resume or compaction,
- * the reconcile result). The rules hook, on the first prompt or tool call of a main thread that did
+ * The four hooks. The session hook adds the state of the project (and, after a resume or
+ * compaction, the reconcile result). The rules hook, on the first prompt of a main thread that did
  * not get the rules at its start (the session hook's output can arrive late or never), adds them
- * once; it has no matcher, so it sees every tool. The SubagentStart hook adds the version-control
- * rules to each specialist (it has no matcher, and the hook itself picks the plugin's specialists),
- * and the PreToolUse reminder adds them in one line to a Bash command that mentions git commit or
- * push or runs `vcs commit` or `vcs pr`; both only add context and never block. The workflow hook
- * runs `onFailure: block`, because a failure there would let an unvetted workflow through
- * unexamined. The PostToolUse hook records the agent of a dispatched launch, runs only for the
- * Agent tool, and reports its own failures to the root as context, since it authorizes nothing.
+ * once; in a claude.ai cloud session, where the plugin's hooks can join after the first prompt, it
+ * also runs before every tool, through the gate that exits elsewhere without loading the CLI.
+ * Specialists already receive the version-control rules in their agent file. The workflow hook runs
+ * `onFailure: block`, because a failure there would let an unvetted workflow through unexamined.
+ * The PostToolUse hook records the agent of a dispatched launch, runs only for the Agent tool, and
+ * reports its own failures to the root as context, since it authorizes nothing.
  */
 const hooks = (): GeneratedFile => ({
   path: inPlugin("hooks/hooks.json"),
@@ -168,19 +182,12 @@ const hooks = (): GeneratedFile => ({
         },
       ],
       UserPromptSubmit: [{ hooks: [hookCommand("root-rules")] }],
-      SubagentStart: [{ hooks: [hookCommand("subagent-start")] }],
       PreToolUse: [
         {
-          matcher: "Bash",
-          hooks: [
-            hookCommand("vcs-reminder", { if: GIT_COMMIT }),
-            hookCommand("vcs-reminder", { if: GIT_PUSH }),
-            hookCommand("vcs-reminder", { if: VCS_COMMIT }),
-            hookCommand("vcs-reminder", { if: VCS_PR }),
-          ],
+          matcher: "Workflow",
+          hooks: [hookCommand("workflow", { onFailure: "block" }, "workflow-hook.js")],
         },
-        { matcher: "Workflow", hooks: [hookCommand("workflow", { onFailure: "block" })] },
-        { hooks: [hookCommand("root-rules")] },
+        { hooks: [hookCommand("root-rules", {}, "cloud-gate.js")] },
       ],
       PostToolUse: [{ matcher: "Agent", hooks: [hookCommand("agent-launch")] }],
     },
@@ -188,16 +195,18 @@ const hooks = (): GeneratedFile => ({
 })
 
 /**
- * The `/holyagent:setup` command, a prompt that runs `holyagent setup` and shows its report.
- * `${CLAUDE_PLUGIN_ROOT}` is substituted in the body
+ * The `/holyagent:setup` skill, a prompt that runs `holyagent setup` and shows its report. It is a
+ * skill, not a legacy `commands/` entry, and only the user invokes it (`disable-model-invocation`):
+ * it writes settings, and a skill the model cannot invoke adds no description to every session's
+ * context. `${CLAUDE_PLUGIN_ROOT}` is substituted in the body
  * (https://code.claude.com/docs/en/plugins-reference, "Environment variables"); the docs do not say
  * it is in `allowed-tools`, so that rule matches the bun call by its script names instead.
  */
-const commands = async (): Promise<ReadonlyArray<GeneratedFile>> => {
-  const source = `${SOURCES}/setup-command.md`
+const setupSkill = async (): Promise<ReadonlyArray<GeneratedFile>> => {
+  const source = `${SOURCES}/setup-skill.md`
   return [
     {
-      path: inPlugin("commands/setup.md"),
+      path: inPlugin(`${SKILLS_FOLDER}/setup/SKILL.md`),
       content: noteInFrontmatter(await readSource(source), source),
     },
   ]
@@ -210,14 +219,65 @@ const commands = async (): Promise<ReadonlyArray<GeneratedFile>> => {
 export const DESIGN_CORE_FILE = `${INSTRUCTIONS_DIRECTORY}/${DESIGN_CORE_PATH}`
 
 /** The skills of the Claude family, from the runtime's shared skill generator. */
-const skills = async (): Promise<ReadonlyArray<GeneratedFile>> =>
+const ownedSkills = (): Promise<ReadonlyArray<SkillFile>> =>
   Effect.runPromise(skillFiles("claude-5.5", generatedNote)).then((files) => {
-    validateOwnedGuidance(files)
-    return files.map(({ path, content }) => ({
-      path: inPlugin(`guidance/claude-5.5/${path}`),
-      content,
-    }))
+    validateOwnedSkills(files)
+    return files
   })
+
+/**
+ * Every owned skill as a native skill of the plugin, `skills/<name>/SKILL.md`, which the host lists
+ * under the plugin's namespace and the roles load through the Skill tool.
+ */
+const skills = (files: ReadonlyArray<SkillFile>): ReadonlyArray<GeneratedFile> =>
+  files.map(({ path, content }) => ({ path: inPlugin(`${SKILLS_FOLDER}/${path}`), content }))
+
+/** The `description` of a generated skill, which the catalog writes as a JSON string. */
+const descriptionOf = (name: string, content: string): string => {
+  const quoted = /^description: (".*")$/m.exec(content)?.[1]
+  if (quoted === undefined) throw new Error(`skill ${name} has no description line`)
+  return String(JSON.parse(quoted))
+}
+
+/**
+ * Each standalone skill as a plugin of its own, with a manifest and nothing else: no agents, hooks,
+ * settings or scripts, so installing one never brings the root or its state along. The marketplace
+ * lists these plugins next to the root plugin.
+ */
+const standalone = async (
+  files: ReadonlyArray<SkillFile>,
+): Promise<{
+  readonly plugins: ReadonlyArray<StandalonePlugin>
+  readonly files: ReadonlyArray<GeneratedFile>
+}> => {
+  const own = await Effect.runPromise(standaloneSkillFiles(files))
+  const plugins = STANDALONE_SKILLS.map((name) => ({
+    name,
+    description: descriptionOf(
+      name,
+      own.find(({ path }) => path === `${name}/SKILL.md`)?.content ?? "",
+    ),
+  }))
+  return {
+    plugins,
+    files: [
+      ...plugins.map(({ name, description }) => ({
+        path: `${STANDALONE_DIRECTORY}/${name}/.claude-plugin/plugin.json`,
+        content: jsonText({
+          name,
+          version: packageJson.version,
+          description,
+          author: { name: "davidbasilefilho" },
+          license: "Apache-2.0",
+        }),
+      })),
+      ...own.map(({ path, content }) => ({
+        path: `${STANDALONE_DIRECTORY}/${path.split("/")[0]}/skills/${path}`,
+        content,
+      })),
+    ],
+  }
+}
 
 /** The CLI as one file for Bun, bundled the way every generated runtime is. */
 const bundle = (source: string): Promise<string> =>
@@ -243,6 +303,8 @@ const scripts = async (): Promise<ReadonlyArray<GeneratedFile>> => {
     },
     { path: inPlugin("scripts/holyagent.js"), content: await bundle(CLI_SOURCE) },
     { path: inPlugin("scripts/holyagent-cli.js"), content: await bundle(AGENT_CLI_SOURCE) },
+    { path: inPlugin("scripts/cloud-gate.js"), content: await bundle(CLOUD_GATE_SOURCE) },
+    { path: inPlugin("scripts/workflow-hook.js"), content: await bundle(WORKFLOW_HOOK_SOURCE) },
     {
       path: inPlugin(`scripts/${TUI_BUNDLE}`),
       content: await Effect.runPromise(bundleSetupTui(REPOSITORY, generatedNote(TUI_SOURCE))),
@@ -251,12 +313,16 @@ const scripts = async (): Promise<ReadonlyArray<GeneratedFile>> => {
 }
 
 /** Every generated file, in path order. The same sources always give the same files. */
-export const generate = async (): Promise<ReadonlyArray<GeneratedFile>> =>
-  [
-    ...manifests(),
+export const generate = async (): Promise<ReadonlyArray<GeneratedFile>> => {
+  const owned = await ownedSkills()
+  const alone = await standalone(owned)
+  return [
+    ...manifests(alone.plugins),
     hooks(),
     ...(await agentFiles()),
-    ...(await commands()),
-    ...(await skills()),
+    ...(await setupSkill()),
+    ...skills(owned),
+    ...alone.files,
     ...(await scripts()),
   ].toSorted((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
+}

@@ -13,6 +13,7 @@ import type { Report } from "../src/setup/report.ts"
 import { installedScope, type Scope, scopeNotices } from "../src/setup/scope.ts"
 import { setup } from "../src/setup/steps.ts"
 import { fakeShell, scratch, withoutSearchTools } from "./setup-fixture.ts"
+import { GIT_ENV } from "./vcs-fixtures.ts"
 
 let home: string
 let remove: () => Promise<void>
@@ -55,16 +56,22 @@ const insideRepo = () =>
       line === "git rev-parse --show-toplevel" ? { stdout: `${repo()}\n` } : undefined,
   })
 
-const options = (scope: Scope, extra: { undo?: boolean; dryRun?: boolean } = {}) => ({
+/** Every opt-in Claude Code setting on, so the runs below write every key setup can write. */
+const EVERY_CHOICE = { denyNativeWeb: true, omitGitInstructions: true, highRootEffort: true }
+
+type Extra = { undo?: boolean; dryRun?: boolean; claude?: typeof EVERY_CHOICE | {} }
+
+const options = (scope: Scope, extra: Extra = {}) => ({
   scope,
   cwd: nested(),
   subagentCacheTtl: "1h" as const,
+  claude: EVERY_CHOICE,
   dryRun: false,
   skipCtx7: true,
   ...extra,
 })
 
-const runSetup = (scope: Scope, extra: { undo?: boolean; dryRun?: boolean } = {}) =>
+const runSetup = (scope: Scope, extra: Extra = {}) =>
   Effect.runPromise(
     setup(env(), options(scope, extra)).pipe(Effect.provide(insideRepo().layer)),
   ).then(withoutSearchTools)
@@ -114,6 +121,15 @@ describe("holyagent setup --scope", () => {
     })
     expect(await exists(userFile())).toBe(false)
     expect(await exists(projectFile())).toBe(false)
+  })
+
+  test("project writes none of the opt-in keys by default", async () => {
+    const report = await runSetup("project", { claude: {} })
+    expect(report.ok).toBe(true)
+    const written = await readJson(projectFile())
+    expect(written).not.toHaveProperty("includeGitInstructions")
+    expect(written).not.toHaveProperty("permissions")
+    expect(written["modelSettings"]).toEqual({ "claude-opus-5-5": { autoCompactWindow: 450000 } })
   })
 
   test("project and local never overwrite a value already set", async () => {
@@ -469,7 +485,7 @@ describe("holyagent setup --scope guards", () => {
       await symlink(real, userFile())
       const report = await runSetup("user")
       expect(report.ok).toBe(true)
-      expect(await readJson(real)).toMatchObject({ includeGitInstructions: false })
+      expect(await readJson(real)).toMatchObject({ subagentPromptCacheTtl: "1h" })
     },
   )
 })
@@ -556,7 +572,7 @@ describe("--scope as a command flag", () => {
 
     const undone = await cli(["setup", "--scope", "project", "--undo"], nested())
     expect(undone.code).toBe(0)
-    expect(undone.stdout).toEndWith("removed 10\n")
+    expect(undone.stdout).toEndWith("removed 7\n")
     expect(await readJson(file)).toEqual({})
   })
 
@@ -605,7 +621,7 @@ describe("the default scope is user unless the local settings enable the plugin"
       `~ scope: local (inferred: holyagent@holyagent is enabled in ${target.local})`,
     )
     expect(result.stdout).not.toContain("--scope project targets it")
-    expect(await readJson(target.local)).toMatchObject({ includeGitInstructions: false })
+    expect(await readJson(target.local)).toMatchObject({ subagentPromptCacheTtl: "1h" })
     if (!where.some((name) => name === "project")) expect(await exists(target.project)).toBe(false)
     if (!where.some((name) => name === "user")) expect(await exists(target.user)).toBe(false)
   })
@@ -629,10 +645,10 @@ describe("the default scope is user unless the local settings enable the plugin"
       const lines = result.stdout.split("\n")
       expect(lines[0]).toBe(DEFAULT)
       expect(lines[1]).not.toStartWith("~ scope:")
-      expect(await readJson(target.user)).toMatchObject({ includeGitInstructions: false })
+      expect(await readJson(target.user)).toMatchObject({ subagentPromptCacheTtl: "1h" })
       expect(await exists(target.project)).toBe(false)
       expect(await readJson(target.local).catch(() => ({}))).not.toHaveProperty(
-        "includeGitInstructions",
+        "subagentPromptCacheTtl",
       )
     },
   )
@@ -649,7 +665,7 @@ describe("the default scope is user unless the local settings enable the plugin"
     )
     expect(await readJson(target.project)).toEqual(enabled)
     expect(await exists(target.local)).toBe(false)
-    expect(await readJson(target.user)).toMatchObject({ includeGitInstructions: false })
+    expect(await readJson(target.user)).toMatchObject({ subagentPromptCacheTtl: "1h" })
 
     const doctored = await cli(["doctor"], nested())
     expect(doctored.stdout.split("\n").slice(0, 2)).toEqual([
@@ -670,7 +686,7 @@ describe("the default scope is user unless the local settings enable the plugin"
     expect(lines[0]).toBe(DEFAULT)
     expect(lines[1]).toBe(notice)
     expect(await readJson(target.local)).toEqual(enabled)
-    expect(await readJson(target.user)).toMatchObject({ includeGitInstructions: false })
+    expect(await readJson(target.user)).toMatchObject({ subagentPromptCacheTtl: "1h" })
 
     const doctored = await cli(["doctor"], nested())
     expect(doctored.stdout.split("\n").slice(0, 2)).toEqual(["ok   scope: user (default)", notice])
@@ -688,7 +704,7 @@ describe("the default scope is user unless the local settings enable the plugin"
       `~ scope: ${file} enables HolyAgent but the folder is not a trusted git work tree, so it is not taken for your own uncommitted file; using user; --scope local targets it`,
     )
     expect(await readJson(file)).toEqual(enabled)
-    expect(await readJson(userFile())).toMatchObject({ includeGitInstructions: false })
+    expect(await readJson(userFile())).toMatchObject({ subagentPromptCacheTtl: "1h" })
   })
 
   test("a git top-level that cannot be trusted never infers local", async () => {
@@ -762,28 +778,63 @@ describe("the default scope is user unless the local settings enable the plugin"
   })
 
   test("a .claude committed as a submodule never infers local", async () => {
-    const target = await initRepo()
-    const identity = ["-c", "user.name=t", "-c", "user.email=t@example.com"]
-    const inner = join(home, "inner")
-    await mkdir(inner, { recursive: true })
-    await $`git init -q ${inner}`.quiet()
-    await write(join(inner, "settings.local.json"), enabled)
-    await $`git -C ${inner} add .`.quiet()
-    await $`git -C ${inner} ${identity} commit -q -m inner`.quiet()
-    await $`git -C ${repo()} -c protocol.file.allow=always submodule add -q ${inner} .claude`.quiet()
-    // The superproject has no entry for the file itself, only the gitlink.
-    expect(await $`git -C ${repo()} ls-files --cached -- .claude/settings.local.json`.text()).toBe(
-      "",
+    const top = await realpath(repo())
+    const inner = join(top, ".claude")
+    const file = join(inner, "settings.local.json")
+    await write(file, enabled)
+    // Use a real nested repository in place, without a submodule clone or transport process.
+    // Git must finish (or be killed and reaped) before afterEach can remove the scratch tree.
+    const setupDeadline = performance.now() + 12_000
+    const git = (cwd: string, ...args: string[]) => {
+      const timeout = Math.ceil(setupDeadline - performance.now())
+      if (timeout <= 0) throw new Error(`submodule fixture budget expired before git ${args[0]}`)
+      const result = Bun.spawnSync(
+        [
+          "git",
+          "-c",
+          "user.name=t",
+          "-c",
+          "user.email=t@example.com",
+          "-c",
+          "commit.gpgsign=false",
+          "-c",
+          `core.hooksPath=${join(home, "no-hooks")}`,
+          "-c",
+          "maintenance.auto=false",
+          ...args,
+        ],
+        { cwd, env: { ...process.env, ...GIT_ENV }, timeout, killSignal: "SIGKILL" },
+      )
+      if (!result.success)
+        throw new Error(
+          `submodule fixture git ${args.join(" ")} failed (${result.exitCode}): ${result.stderr.toString()}`,
+        )
+      return result.stdout.toString().trim()
+    }
+    git(top, "init", "-q")
+    git(inner, "init", "-q")
+    git(inner, "add", "--", "settings.local.json")
+    git(inner, "commit", "-qm", "inner")
+    const innerHead = git(inner, "rev-parse", "HEAD")
+    await writeFile(
+      join(top, ".gitmodules"),
+      '[submodule ".claude"]\n\tpath = .claude\n\turl = ./fixture-origin\n',
     )
+    git(top, "add", "--no-warn-embedded-repo", "--", ".gitmodules", ".claude")
+    git(top, "commit", "-qm", "outer")
+    expect(git(top, "ls-tree", "HEAD", "--", ".claude")).toBe(`160000 commit ${innerHead}\t.claude`)
+    expect(git(top, "ls-files", "--cached", "--", ".claude/settings.local.json")).toBe("")
+
     const result = await cli(["setup", "--skip-ctx7"], nested())
     expect(result.code).toBe(0)
     const lines = result.stdout.split("\n")
     expect(lines[0]).toBe(DEFAULT)
     expect(lines[1]).toBe(
-      `~ scope: ${target.local} enables HolyAgent but git tracks .claude itself, so it is not taken for your own uncommitted file; using user; --scope local targets it`,
+      `~ scope: ${file} enables HolyAgent but git tracks .claude itself, so it is not taken for your own uncommitted file; using user; --scope local targets it`,
     )
-    expect(await readJson(target.user)).toMatchObject({ includeGitInstructions: false })
-  })
+    expect(await readJson(userFile())).toMatchObject({ subagentPromptCacheTtl: "1h" })
+    expect(await readJson(file)).toEqual(enabled)
+  }, 30_000)
 
   test("a .claude inside another git repository never infers local", async () => {
     const target = await initRepo()
@@ -800,7 +851,7 @@ describe("the default scope is user unless the local settings enable the plugin"
     expect(lines[1]).toBe(
       `~ scope: ${target.local} enables HolyAgent but .claude is inside another git repository, so it is not taken for your own uncommitted file; using user; --scope local targets it`,
     )
-    expect(await readJson(target.user)).toMatchObject({ includeGitInstructions: false })
+    expect(await readJson(target.user)).toMatchObject({ subagentPromptCacheTtl: "1h" })
   })
 
   test("a tracked local file of another letter case never infers local", async () => {
@@ -920,7 +971,7 @@ describe("the default scope is user unless the local settings enable the plugin"
     expect(result.stdout).not.toContain("--scope project targets it")
     expect(await readJson(target.local)).toEqual(disabled)
     expect(await readJson(target.project)).toEqual(enabled)
-    expect(await readJson(target.user)).toMatchObject({ includeGitInstructions: false })
+    expect(await readJson(target.user)).toMatchObject({ subagentPromptCacheTtl: "1h" })
 
     const doctored = await cli(["doctor"], nested())
     expect(doctored.stdout.split("\n")[0]).toBe("ok   scope: user (default)")
@@ -960,7 +1011,7 @@ describe("the default scope is user unless the local settings enable the plugin"
     const lines = result.stdout.split("\n")
     expect(lines[0]).toBe("~ scope: project (from --scope)")
     expect(lines[1]).not.toStartWith("~ scope:")
-    expect(await readJson(target.project)).toMatchObject({ includeGitInstructions: false })
+    expect(await readJson(target.project)).toMatchObject({ subagentPromptCacheTtl: "1h" })
     expect(await exists(target.user)).toBe(false)
   })
 
@@ -1016,7 +1067,7 @@ describe("the default scope is user unless the local settings enable the plugin"
       const lines = result.stdout.split("\n")
       expect(lines[0]).toBe(DEFAULT)
       expect(lines[1]).toBe(`~ scope: ${target.local} is a symlink and was not read; using user`)
-      expect(await readJson(target.user)).toMatchObject({ includeGitInstructions: false })
+      expect(await readJson(target.user)).toMatchObject({ subagentPromptCacheTtl: "1h" })
       expect(await readJson(join(linked, "settings.local.json"))).toEqual(enabled)
 
       const doctored = await cli(["doctor"], nested())
