@@ -1,0 +1,48 @@
+{
+  "id": "assignment-0mx94ea6j-39gk",
+  "intentId": "intent-0mx8wht3p-h9p1",
+  "intentRevision": 1,
+  "roleTask": "Worker.debugging",
+  "slug": "in-worktree-c-users-david-basile-dev",
+  "objective": "In worktree C:/Users/david.basile/dev/holyagent-win-hang (branch fix/windows-cli-process-test-hang from dev), find and fix why the cli.test.ts test 'process > the state lives in the shared state worktree, and the entry point sets the exit code' sometimes hangs for 60 seconds on the Windows CI runner and leaves its temp folder busy (EBUSY on rm).",
+  "state": "Running",
+  "scope": [
+    "Evidence: GitHub Actions job 145122586991 (Publish run 47356574009 on main, commit 49064ea3) failed with that test timing out at 60018 ms right after 'EBUSY: resource busy or locked, rm C:\\Users\\runneradmin\\AppData\\Local\\Temp\\holyagent-cli-…'. The full job log is C:/Users/david.basile/AppData/Local/Temp/claude/s/582250568950/scratchpad/pub-041-145122586991.log. The same tree passed Windows validation on PR #215 and #216, so it is intermittent. The test sets holyagent.stateMode branch, runs 'bun main.ts intent create' from a subfolder (creating the state worktree under .git/holyagent), then 'bun main.ts bogus' and '--version'.",
+    "Find the cause in the product or the test: for example a child process (git, a hook lock holder, a background state fetch or commit) that outlives the CLI on Windows and holds the folder or a lock, a lock wait that never ends, or a test cleanup race. Read packages/runtime/tests/cli.test.ts (setup, afterEach cleanup), packages/runtime/src/cli/main.ts and the state worktree and lock code in packages/core/src/state. If the product leaves a process or lock behind, fix the product; if only the test races its cleanup, fix the test. Add a regression check where it can be made deterministic."
+  ],
+  "constraints": [
+    "No version-control writes (commit, checkout, stash, push) and no edits under .git/ or .holyagent/; report changed paths. The host is heavily loaded: run targeted test files only with --timeout 60000 (cli.test.ts and the files you change), then bunx --no-install mise run check, lint and fmt:check (and build if plugin sources change)."
+  ],
+  "criteria": [
+    {
+      "text": "The root cause of the hang and the EBUSY is identified with evidence from the code or a reproduction, and fixed at that cause",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "A check fails without the fix where the cause can be made deterministic; otherwise the report explains why and what makes the fix sufficient",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "cli.test.ts and the changed files' tests pass, and check, lint and fmt:check pass",
+      "blocking": true,
+      "dimension": "regressions"
+    }
+  ],
+  "evidence": [
+    "targeted test output",
+    "diff file"
+  ],
+  "ownershipPaths": [
+    "packages"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "high",
+    "startedAt": "2026-12-04T15:10:07.627Z"
+  },
+  "createdAt": "2026-12-04T15:10:07.627Z"
+}
