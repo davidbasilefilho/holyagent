@@ -1,0 +1,64 @@
+{
+  "id": "assignment-0mx97a7cl-4wi7",
+  "intentId": "intent-0mx975yx2-gcic",
+  "intentRevision": 2,
+  "roleTask": "Worker.implementation",
+  "slug": "in-worktree-c-users-david-basile-dev",
+  "objective": "In worktree C:/Users/david.basile/dev/holyagent-state-only (branch fix/state-branch-only-state from dev), make every holyagent/state branch hold only .holyagent/ with record paths free of the id kind prefix, and migrate existing state branches automatically.",
+  "state": "Running",
+  "scope": [
+    "Read packages/core/src/state/tree.ts (state worktree setup: baseStart, worktree add -b, the remote-tracking path), migration-index.ts (commit-tree, read-tree --empty), the state commit path, the record path builders and readers (intents/<slug>-intent-<id>/, assignments/<role>-<slug>-assignment-<id>.json, branches/branch-<id>.json) and the isWorkBranch / consent checks. Evidence: origin/holyagent/state here has a full 2026-10-29 project snapshot beside .holyagent/.",
+    "1) New state branch: a root commit with the empty tree, no parent. 2) Existing branch (local or tracked from origin) with paths outside .holyagent/: one cleanup commit removing them under the existing lock and authorization; nothing when already clean. 3) Path naming: write records at .holyagent/intents/<slug>-<id without 'intent-'>/, assignments/<role>-<slug>-<id without 'assignment-'>.json and likewise for branches and any other per-kind record; ids inside JSON keep their prefix; readers accept old and new paths; existing records are renamed in one commit (git mv semantics, history kept). Steps 2 and 3 can share one migration commit. Keep the hot path cheap when already migrated (one tree check)."
+  ],
+  "constraints": [
+    "Never rewrite history, force-push or lose a state record; offline, concurrent worktrees (existing lock) and Windows must work. Effect, tagged errors, Bun Shell and JSDoc per AGENTS.md. No VCS writes in this repository and no edits under .git/ or .holyagent/ of this clone; report changed paths. Loaded host: targeted tests only with --timeout 60000, then bunx --no-install mise run check, lint, fmt:check and build."
+  ],
+  "criteria": [
+    {
+      "text": "A new state branch starts from an empty-tree root commit and its worktree contains only .holyagent/",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "An existing local or remote-tracked state branch with project files or old-style paths is migrated in one commit to only .holyagent/ with prefix-free record paths, keeping history and every record; an already migrated branch gets no commit",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "New records are written at prefix-free paths and every reader finds records at old and new paths",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Tests cover the new branch, migration of a local and a remote-tracked polluted old-style branch, an already migrated branch, mixed old and new paths, concurrent worktrees and offline, and fail without the change",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "State consent, the stateBranch refusal, existing migration and state commits behave as before; docs describe the layout",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "check, lint, fmt:check, build and the targeted tests pass",
+      "blocking": true,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [
+    "targeted test output",
+    "diff file"
+  ],
+  "ownershipPaths": [
+    "packages",
+    "docs"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "high",
+    "startedAt": "2026-12-04T16:30:56.182Z"
+  },
+  "createdAt": "2026-12-04T16:30:56.182Z"
+}
