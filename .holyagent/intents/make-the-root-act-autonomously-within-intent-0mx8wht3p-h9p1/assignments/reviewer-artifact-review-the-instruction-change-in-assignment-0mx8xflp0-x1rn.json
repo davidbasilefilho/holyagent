@@ -1,0 +1,47 @@
+{
+  "id": "assignment-0mx8xflp0-x1rn",
+  "intentId": "intent-0mx8wht3p-h9p1",
+  "intentRevision": 1,
+  "roleTask": "Reviewer.artifact",
+  "slug": "review-the-instruction-change-in",
+  "objective": "Review the instruction change in worktree C:/Users/david.basile/dev/holyagent-autonomy (branch fix/root-autonomy vs origin/dev) that makes the root fix bugs it finds, finish its delivery's follow-ups, and ask only the user's decisions.",
+  "state": "Running",
+  "scope": [
+    "The diff is at C:/Users/david.basile/AppData/Local/Temp/claude/s/582250568950/scratchpad/autonomy.diff (source and tests; dist is generated). Read the changed requirements (packages/runtime/src/instructions/requirements/root/identity.md, task-list.md, version-control.md, asking.md, specialist/scope.md) and the same files in claude-5.5, gpt-6, gpt-6.2 and kimi-k3.1, plus the moved sections (workflows.md, routing.md, dispatch.md) and coverage.ts.",
+    "Judge against the Intent's requirements: fix found bugs (with a test where code changes) unless the fix needs a user-reserved decision; finish own-delivery follow-ups within authorization without asking; a standing merge authorization covers later PRs of the same delivery; after a host safety block on an approved action, ask once with retry recommended first; questions lead with the recommendation and are skipped when the answer would not change the action; every reserved approval stays reserved; bug fixes are not features."
+  ],
+  "constraints": [
+    "Read-only. Report findings with file and line, severity, and the requirement each affects."
+  ],
+  "criteria": [
+    {
+      "text": "Each family's text says the same thing as its requirements for R-TURN, R-DECIDE, R-NOBYPASS, R-MERGEWAIT, R-NOASK and R-S-STOP, in that family's style, with no contradiction left elsewhere in the instructions (for example older text telling specialists to report unrequested fixes instead of making them)",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "No reserved approval is weakened, the autonomy rules cannot be read as authorizing merges, pushes to protected branches, security setting changes or destructive steps beyond the user's authorization, and the moved sections keep their full meaning where the root still finds them when needed",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "The wording is clear and concise for each model family and adds no inefficient ceremony",
+      "blocking": false,
+      "dimension": "style"
+    }
+  ],
+  "evidence": [
+    "findings with file and line"
+  ],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [
+    "assignment-0mx8wjmhl-ziio"
+  ],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "high",
+    "startedAt": "2026-12-04T11:55:11.893Z"
+  },
+  "createdAt": "2026-12-04T11:55:11.893Z"
+}
