@@ -161,15 +161,47 @@ const hookCommand = (
 })
 
 /**
+ * The tools the `PreToolUse` rules hook skips. They observe, look up or keep a task list and change
+ * nothing, so a main thread can take its late rules at the next tool that acts, and each call to
+ * one saves a Bun start (a bare start locally; in a cloud session the CLI bundle load as well). A
+ * tool not named here, MCP tools and tools added later included, still gets the hook.
+ */
+export const RULES_GATE_SKIPPED_TOOLS: ReadonlyArray<string> = [
+  "Read",
+  "Grep",
+  "Glob",
+  "LSP",
+  "ToolSearch",
+  "WebFetch",
+  "WebSearch",
+  "TodoWrite",
+  "TaskCreate",
+  "TaskGet",
+  "TaskList",
+  "TaskUpdate",
+]
+
+/**
+ * The matcher of the `PreToolUse` rules hook: every tool except those of
+ * {@link RULES_GATE_SKIPPED_TOOLS}. The host tests a matcher with `RegExp.prototype.test`,
+ * unanchored, once it holds a character beyond letters, digits, `_`, `-`, space, `,` and `|`
+ * (https://code.claude.com/docs/en/hooks, "Matcher patterns"), so the `^` anchors the lookahead and
+ * the `$` inside it makes each skipped name a whole one (`Read` does not skip
+ * `ReadMcpResourceTool`).
+ */
+export const RULES_GATE_MATCHER = `^(?!(?:${RULES_GATE_SKIPPED_TOOLS.join("|")})$)`
+
+/**
  * The four hooks. The session hook adds the state of the project (and, after a resume or
  * compaction, the reconcile result). The rules hook, on the first prompt of a main thread that did
  * not get the rules at its start (the session hook's output can arrive late or never), adds them
  * once; in a claude.ai cloud session, where the plugin's hooks can join after the first prompt, it
- * also runs before every tool, through the gate that exits elsewhere without loading the CLI.
- * Specialists already receive the version-control rules in their agent file. The workflow hook runs
- * `onFailure: block`, because a failure there would let an unvetted workflow through unexamined.
- * The PostToolUse hook records the agent of a dispatched launch, runs only for the Agent tool, and
- * reports its own failures to the root as context, since it authorizes nothing.
+ * also runs before each tool that can act (the matcher leaves out the read-only ones), through the
+ * gate that exits elsewhere without loading the CLI. Specialists already receive the
+ * version-control rules in their agent file. The workflow hook runs `onFailure: block`, because a
+ * failure there would let an unvetted workflow through unexamined. The PostToolUse hook records the
+ * agent of a dispatched launch, runs only for the Agent tool, and reports its own failures to the
+ * root as context, since it authorizes nothing.
  */
 const hooks = (): GeneratedFile => ({
   path: inPlugin("hooks/hooks.json"),
@@ -187,7 +219,10 @@ const hooks = (): GeneratedFile => ({
           matcher: "Workflow",
           hooks: [hookCommand("workflow", { onFailure: "block" }, "workflow-hook.js")],
         },
-        { hooks: [hookCommand("root-rules", {}, "cloud-gate.js")] },
+        {
+          matcher: RULES_GATE_MATCHER,
+          hooks: [hookCommand("root-rules", {}, "cloud-gate.js")],
+        },
       ],
       PostToolUse: [{ matcher: "Agent", hooks: [hookCommand("agent-launch")] }],
     },

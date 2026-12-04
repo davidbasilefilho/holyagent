@@ -47,7 +47,7 @@ import {
 import { DIST_DIRECTORY } from "../src/files.ts"
 import { DESCRIPTION, generate, GENERATED_PATHS, MARKETPLACE_PATH } from "../src/generate.ts"
 import { field, fresh, freshPlugin, PLUGIN, ROOT } from "./built.ts"
-import { isExecutable } from "./host.ts"
+import { hostMatches, isExecutable } from "./host.ts"
 
 const read = (...path: Array<string>) => readFileSync(join(ROOT, ...path), "utf8")
 const CLAUDE = "packages/runtime/src/instructions/claude-5.5"
@@ -277,7 +277,11 @@ describe("hooks", () => {
           matcher: "Workflow",
           hooks: [command("workflow", { onFailure: "block" }, "workflow-hook.js")],
         },
-        { hooks: [command("root-rules", {}, "cloud-gate.js")] },
+        {
+          matcher:
+            "^(?!(?:Read|Grep|Glob|LSP|ToolSearch|WebFetch|WebSearch|TodoWrite|TaskCreate|TaskGet|TaskList|TaskUpdate)$)",
+          hooks: [command("root-rules", {}, "cloud-gate.js")],
+        },
       ],
       PostToolUse: [{ matcher: "Agent", hooks: [command("agent-launch")] }],
     })
@@ -290,16 +294,81 @@ describe("hooks", () => {
       expect(hook).not.toHaveProperty("onFailure")
   })
 
-  test("the rules hook runs for every prompt and, through the cloud gate, every tool, and never blocks", () => {
+  test("the rules hook runs for every prompt and, through the cloud gate, every tool that can act, and never blocks", () => {
     const rules = [...(hooks.UserPromptSubmit ?? []), ...(hooks.PreToolUse ?? [])].filter((group) =>
       group.hooks.some((hook) => (hook.args as Array<string>).at(-1) === "root-rules"),
     )
-    expect(rules.map((group) => [group.matcher, group.hooks.length])).toEqual([
-      [undefined, 1],
-      [undefined, 1],
+    expect(rules.map((group) => [group.matcher === undefined, group.hooks.length])).toEqual([
+      [true, 1],
+      [false, 1],
     ])
     for (const hook of rules.flatMap((group) => group.hooks))
       expect(hook).not.toHaveProperty("onFailure")
+  })
+
+  describe("the PreToolUse rules matcher, as the host evaluates it", () => {
+    const gate = (hooks.PreToolUse ?? []).find((group) =>
+      group.hooks.some((hook) =>
+        (hook.args as Array<string>).some((arg) => arg.endsWith("/cloud-gate.js")),
+      ),
+    )
+    if (gate === undefined) throw new Error("no PreToolUse group runs the cloud gate")
+    const starts = (tool: string) => hostMatches(gate.matcher, tool)
+
+    test("skips exactly the tools that only observe, look up or keep a task list", () => {
+      const skipped = [
+        "Read",
+        "Grep",
+        "Glob",
+        "LSP",
+        "ToolSearch",
+        "WebFetch",
+        "WebSearch",
+        "TodoWrite",
+        "TaskCreate",
+        "TaskGet",
+        "TaskList",
+        "TaskUpdate",
+      ]
+      expect(skipped.filter(starts)).toEqual([])
+    })
+
+    test("still starts the hook for every tool that acts or dispatches, MCP and unknown tools included", () => {
+      const acting = [
+        "Bash",
+        "PowerShell",
+        "Monitor",
+        "Edit",
+        "Write",
+        "NotebookEdit",
+        "Agent",
+        "Workflow",
+        "Skill",
+        "TaskStop",
+        "SendMessage",
+        "EnterWorktree",
+        "ExitPlanMode",
+        "AskUserQuestion",
+        "mcp__github__create_pull_request",
+        "mcp__plugin_holyagent_state__read",
+        "mcp__read__Read",
+        // A name that merely starts with a skipped one is another tool.
+        "ReadMcpResourceTool",
+        "GrepAll",
+        "Reader",
+        // A tool the host adds later is not skipped until this list names it.
+        "SomeFutureTool",
+      ]
+      expect(acting.filter((tool) => !starts(tool))).toEqual([])
+    })
+
+    test("is read by the host as a regular expression, not as a list of names", () => {
+      expect(/^[A-Za-z0-9_ ,|-]+$/.test(gate.matcher ?? "")).toBe(false)
+      expect(hostMatches("Edit|Write", "Write")).toBe(true)
+      expect(hostMatches("Read", "ReadMcpResourceTool")).toBe(false)
+      expect(hostMatches("^Notebook", "NotebookEdit")).toBe(true)
+      expect(hostMatches(undefined, "Anything")).toBe(true)
+    })
   })
 
   test("no hook is a Bash guard or a version-control reminder: the rules are instruction text", () => {
