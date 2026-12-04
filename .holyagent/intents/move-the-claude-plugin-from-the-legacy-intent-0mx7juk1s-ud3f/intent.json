@@ -12,6 +12,7 @@
     "Done on feat/040-review-fixes when it is updated with dev. Part of intent-0mx7kpcry-wq5e; weigh efficiency (cost, cache, latency), precision and review, security, performance and adaptation without inefficient ceremony."
   ],
   "revision": 3,
-  "state": "Open",
+  "state": "Closed",
+  "closeReason": "Delivered in HolyAgent 0.4.0 (#208, #209, release #210), published to npm as latest.",
   "createdAt": "2026-12-03T12:47:08.800Z"
 }
