@@ -1,0 +1,66 @@
+{
+  "id": "assignment-0mx97oqyt-l4pf",
+  "intentId": "intent-0mx7lyl8j-5i0u",
+  "intentRevision": 2,
+  "roleTask": "Worker.implementation",
+  "slug": "in-worktree-c-users-david-basile-dev",
+  "objective": "In worktree C:/Users/david.basile/dev/holyagent-hook-matcher (branch perf/hook-matcher from origin/dev), cut Claude Code hook latency by narrowing the matcher-less PreToolUse hook (cloud-gate.js hook root-rules, one bun spawn on every tool call) to the tools whose calls actually need it, keeping every guarantee the hooks give, and keep only gains the measurements show.",
+  "state": "Running",
+  "scope": [
+    "Owner's words, binding: 'hillclimb da latência dos hooks, agora restringindo o matcher \"*\" do PreToolUse, que ainda roda um bun a cada ferramenta. mede a linha de base antes e mantém só ganho medido, sem perder o que os hooks garantem' and 'eficiência (custo/cache e latência), precisão/revisão, segurança, performance e adaptação, sem cerimônia ineficiente'.",
+    "First trace what the PreToolUse root-rules gate does per tool (packages/integrations/claude/src/generate.ts emits hooks.json; tests in packages/integrations/claude/tests/hooks.test.ts and plugin.test.ts; docs/hooks.md) and list each guarantee it gives (for example rules delivery to a non-root or cloud main thread, git write warnings), which tool names can trigger each, and whether Claude Code's matcher syntax (regex over tool names, MCP names) can express that set. A guarantee that depends on any tool (for example first-tool-call delivery) must keep a path that delivers it; if narrowing would drop one, say so in the report instead of narrowing.",
+    "Measure before changing source: reuse the harness in perf-results/previous (bench.ts, ab.ts, baseline.md, final.md: per-event cold/warm medians and a typical turn of 13 hook spawns, 1670 ms) against this worktree's unmodified dist and save the baseline as perf-results/baseline.md with SHA, host, bun version and commands. Then iterate; after the change, measure the same workload and write perf-results/final.md comparing to the baseline (per event, typical turn, cold and warm, noise). Keep a change only when the gain exceeds the noise and correctness holds; record rejected attempts in perf-results/iterations.md."
+  ],
+  "constraints": [
+    "No VCS writes, no edits under .git/ or .holyagent/; report changed paths. Effect, Schema, Bun Shell and JSDoc per AGENTS.md. Edit sources and regenerate dist with bunx --no-install mise run build, never edit dist by hand. Loaded host: targeted tests with --timeout 60000, then bunx --no-install mise run check, lint, fmt:check and build. perf-results/ stays untracked scratch for measurements."
+  ],
+  "criteria": [
+    {
+      "text": "Every guarantee the hooks gave before still holds after the change, each listed with the tool events that deliver it and a test that shows it",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "PreToolUse spawns no bun process for tool calls that need no hook, and the measured typical-turn and per-event hook latency improve beyond the noise versus the recorded baseline",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Tests pin the generated matcher set and each kept guarantee and fail without the change",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "check, lint, fmt:check, build and the targeted tests pass",
+      "blocking": true,
+      "dimension": "repo-standards"
+    },
+    {
+      "text": "No change beyond hook latency; other ideas are listed in the report",
+      "blocking": false,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [
+    "baseline file",
+    "final comparison file",
+    "targeted test output",
+    "diff file"
+  ],
+  "ownershipPaths": [
+    "packages/integrations/claude",
+    "packages/runtime/src/hooks",
+    "packages/runtime/tests",
+    "docs/hooks.md",
+    "perf-results"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "agentId": "a415e119d7a9ba83b",
+    "model": "sonnet",
+    "effort": "high",
+    "startedAt": "2026-12-04T16:42:14.789Z"
+  },
+  "createdAt": "2026-12-04T16:42:14.789Z"
+}
