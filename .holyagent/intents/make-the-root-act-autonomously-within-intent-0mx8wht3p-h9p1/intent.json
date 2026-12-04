@@ -13,6 +13,7 @@
     "Requirements first, then every model family (claude-5.5, gpt-6, gpt-6.2, kimi-k3.1) and coverage.ts, within the root core budget; gates pass."
   ],
   "revision": 1,
-  "state": "Open",
+  "state": "Closed",
+  "closeReason": "Delivered in #213 and released in HolyAgent 0.4.1 (#215), published to npm as latest.",
   "createdAt": "2026-12-04T11:28:55.190Z"
 }
