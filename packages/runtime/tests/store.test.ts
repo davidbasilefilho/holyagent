@@ -1,7 +1,8 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test"
+import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test"
+import * as fsPromises from "node:fs/promises"
 import { mkdir, mkdtemp, readdir, readFile, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { basename, join } from "node:path"
 
 import { Effect } from "effect"
 
@@ -320,6 +321,28 @@ describe("state store", () => {
     expect(
       (await files(join(directory, "local"))).filter((name) => name.startsWith("lock")),
     ).toEqual([])
+  })
+
+  test("a lock whose removal is refused for a moment, as a scanner's open handle does on Windows, is still released", async () => {
+    // Left behind, the lock names this live process as its holder, so the process's own next
+    // command on the state waits for it (30 seconds, then StateLocked) and keeps its folder busy.
+    const removeFile = fsPromises.rm
+    let refusals = 0
+    const spy = spyOn(fsPromises, "rm").mockImplementation(async (path, options) => {
+      if (basename(String(path)) === "lock" && refusals < 3) {
+        refusals += 1
+        throw Object.assign(new Error("EBUSY: resource busy or locked, rm"), { code: "EBUSY" })
+      }
+      return removeFile(path, options)
+    })
+    try {
+      await Effect.runPromise(seed())
+    } finally {
+      spy.mockRestore()
+    }
+
+    expect(refusals).toBe(3)
+    expect(await files(join(directory, "local"))).not.toContain("lock")
   })
 
   test("a lock held by a live process is respected", async () => {
