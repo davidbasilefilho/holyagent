@@ -6,4 +6,4 @@ Check decisive claims against the project's code or the library's primary docs o
 
 For the Context7 commands, use a disposable HOME, USERPROFILE and XDG configuration with no inherited Context7 auth or endpoint override. If isolated lookup is unavailable, use the approved primary source and mark Context7 unverified.
 
-If `ctx7` is not on PATH, use the trusted absolute launcher reported by `holyagent doctor` or the install receipt before switching to the disposable home. Do not search the checkout for a replacement.
+If `ctx7` is missing and the role has shell access, run `holyagent doctor --fix` to install it, then continue. If it is installed but not on PATH, use the trusted absolute launcher reported by `holyagent doctor` or the install receipt before switching to the disposable home. Do not search the checkout for a replacement.

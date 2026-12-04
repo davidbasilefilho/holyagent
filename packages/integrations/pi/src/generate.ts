@@ -7,9 +7,10 @@ import { bundleModule } from "../../../runtime/src/bundle.ts"
 import { PI_ROOT_PLACEHOLDER } from "../../../runtime/src/hooks/pi-context.ts"
 import type { Family } from "../../../runtime/src/instructions/families.ts"
 import { jsonText } from "../../../runtime/src/instructions/generated.ts"
-import { skillFiles, validateOwnedGuidance } from "../../../runtime/src/instructions/skills.ts"
+import { skillFiles, validateOwnedSkills } from "../../../runtime/src/instructions/skills.ts"
 import { SHELL_EXTERNAL, withoutSqlite } from "../../../runtime/src/pi/bash/bundle.ts"
 import { SHELL_BUNDLE } from "../../../runtime/src/pi/bash/protocol.ts"
+import { PI_SKILLS_FOLDER } from "../../../runtime/src/pi/skills.ts"
 import { PROMPT_TEMPLATES } from "../../../runtime/src/prompts/index.ts"
 import { bundleSetupTui } from "../../../runtime/src/setup/tui/build.ts"
 import { TUI_BUNDLE, TUI_SOURCE } from "../../../runtime/src/setup/tui/files.ts"
@@ -17,7 +18,7 @@ import { frontmatter } from "../../claude/src/agents.ts"
 import packageJson from "../package.json" with { type: "json" }
 import { agentFiles } from "./agents.ts"
 import { bunFlags } from "./bun-flags.ts"
-import { EXTRA_PI_FAMILIES, FAMILIES_FOLDER, familyAgents } from "./families.ts"
+import { EXTRA_PI_FAMILIES, FAMILIES_FOLDER, familyAgents, familySkills } from "./families.ts"
 import {
   DIST_DIRECTORY,
   type GeneratedFile,
@@ -76,7 +77,7 @@ export const PACKAGE_FILES: ReadonlyArray<string> = [
   FAMILIES_FOLDER,
   "prompts",
   "scripts",
-  "guidance",
+  PI_SKILLS_FOLDER,
 ]
 
 // The wrapper and its empty Bun config are the Claude plugin's, shared so the two cannot differ.
@@ -278,13 +279,18 @@ const promptFiles = (): ReadonlyArray<GeneratedFile> =>
     content: `${frontmatter(generatedNote(`${PROMPTS_SOURCE}/${name}.md`), head)}\n${body}\n`,
   }))
 
-const skills = async (
-  family: Family,
-  folder = `guidance/${family}`,
-): Promise<ReadonlyArray<GeneratedFile>> =>
+/**
+ * A family's skills as native Pi skills, `skills/<family>/<name>/SKILL.md`. The manifest lists no
+ * skill folder: the extension adds the one the active model's family selects when Pi discovers
+ * resources, so a session lists one variant of each skill.
+ */
+const skills = async (family: Family): Promise<ReadonlyArray<GeneratedFile>> =>
   Effect.runPromise(skillFiles(family, generatedNote)).then((files) => {
-    validateOwnedGuidance(files)
-    return files.map(({ path, content }) => ({ path: inPackage(`${folder}/${path}`), content }))
+    validateOwnedSkills(files)
+    return files.map(({ path, content }) => ({
+      path: inPackage(`${familySkills(family)}/${path}`),
+      content,
+    }))
   })
 
 /**

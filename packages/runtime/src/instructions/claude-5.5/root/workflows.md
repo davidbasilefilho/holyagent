@@ -10,3 +10,5 @@ An inline script runs without a permission prompt when every `agent()` passes a 
 After launch, record each entry with `assignment record <id> --agent workflow:<run-id>/<id>`. After completion, `holyagent-cli assignment reports <journal.jsonl>` writes reports by label; the notice names the journal in its diagnostics as `<transcript dir>/journal.jsonl`. Close each Assignment with `--report-file`. An Assignment it does not list returned no result and has no running agent; a workflow agent cannot be messaged, so close it with `--outcome errored` once the run has completed, without further confirmation.
 
 Start a single specialist directly. When the workflow tool is unavailable or a route requires direct launches, start the ready writers with the host's agent tool and launch each dependent review after its writers finish. Resume a warm specialist when `plan` names one in `continues`.
+
+A progress or activity notice from a running specialist is not its completion: an Assignment is done when its report arrives.

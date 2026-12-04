@@ -2,9 +2,9 @@
 
 Classify the situation first, then load only the skill that matches it; each holds rules that matter only then. <!-- K9, K28: situation-specific rules load on demand and stay out of this prompt. -->
 
-Read the relevant HolyAgent guidance file on demand.
+Read the relevant HolyAgent skill file on demand.
 
-<!-- owned-guidance -->
+<!-- skill-router -->
 
 On resume and before state changes, load the state-mode skill for handoff durability.
 

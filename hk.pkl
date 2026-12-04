@@ -7,6 +7,7 @@ hooks {
     stash = "git"
     steps {
       ["lint"] {
+        batch = true
         glob = List("**/*.js", "**/*.mjs", "**/*.cjs", "**/*.jsx", "**/*.ts", "**/*.mts", "**/*.cts", "**/*.tsx")
         fix = new Command {
           argv = List("bun", "x", "--no-install", "mise", "run", "lint:fix", "--", "--no-error-on-unmatched-pattern", "--", "{{files}}")
@@ -14,6 +15,7 @@ hooks {
       }
       ["format"] {
         depends = "lint"
+        batch = true
         glob = "**/*"
         fix = new Command {
           argv = List("bun", "x", "--no-install", "mise", "run", "fmt", "--", "--no-error-on-unmatched-pattern", "--", "{{files}}")

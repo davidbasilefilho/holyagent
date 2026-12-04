@@ -1,8 +1,8 @@
 Load a skill when its situation arises; each holds rules that matter only then:
 
-Read the relevant HolyAgent guidance file on demand.
+Load the relevant skill by name on demand.
 
-<!-- owned-guidance -->
+<!-- skill-router -->
 
 On resume and before state changes, load the state-mode skill for handoff durability.
 

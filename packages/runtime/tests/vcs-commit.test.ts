@@ -77,10 +77,21 @@ describe("vcs commit", () => {
     await seed(dir, { "a.txt": "a\n" })
     await put(dir, { ".holyagent/intents/note.md": "note\n" })
 
-    for (const path of [".holyagent", ".holyagent/intents/note.md", ".holyagent/"]) {
-      const result = await vcs(dir, ["vcs", "commit", "-m", "Add note", "--", path], github().layer)
-      expect([path, result.code]).toEqual([path, 2])
-      expect(result.stderr).toContain("state branch")
+    // A project that chose no mode keeps state local; in the branch mode it is on the state branch.
+    for (const [mode, words] of [
+      [undefined, "state mode local"],
+      ["branch", "state branch"],
+    ] as const) {
+      if (mode !== undefined) await sh(dir, ["git", "config", "holyagent.stateMode", mode])
+      for (const path of [".holyagent", ".holyagent/intents/note.md", ".holyagent/"]) {
+        const result = await vcs(
+          dir,
+          ["vcs", "commit", "-m", "Add note", "--", path],
+          github().layer,
+        )
+        expect([path, result.code]).toEqual([path, 2])
+        expect(result.stderr).toContain(words)
+      }
     }
     expect(await sh(dir, ["git", "log", "--format=%s"])).toBe("seed\n")
   })

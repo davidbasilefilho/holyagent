@@ -9,18 +9,18 @@ import { Effect } from "effect"
 import { version } from "../../../../package.json" with { type: "json" }
 import { ROUTES } from "../../../core/src/domain/route.ts"
 import { generatedNote } from "../../../runtime/src/instructions/generated.ts"
-import { usesLibraryDocumentation } from "../../../runtime/src/instructions/role-guidance.ts"
-import { OWNED_GUIDANCE, skillFiles } from "../../../runtime/src/instructions/skills.ts"
+import { usesLibraryDocumentation } from "../../../runtime/src/instructions/library-documentation.ts"
+import { OWNED_SKILLS, skillFiles } from "../../../runtime/src/instructions/skills.ts"
 import {
   CODEX_MARKETPLACE,
   CODEX_PLUGIN,
-  CODEX_STARTUP_GUIDANCE,
+  CODEX_STARTUP_NOTE,
   codexMarketplaceFiles,
   codexRoleFiles,
 } from "../src/assets.ts"
 import { CODEX_STARTUP_MARKETPLACE, codexStartupConfig, stageCodexStartup } from "../src/startup.ts"
 
-test("the local marketplace ships the existing guidance as native skills, not startup rules", async () => {
+test("the local marketplace ships the family skills as native skills, not startup rules", async () => {
   const files = new Map(codexMarketplaceFiles().map(({ path, content }) => [path, content]))
   const plugin = "plugins/holyagent"
   const builder = "packages/runtime/scripts/codex-repository-skills.ts"
@@ -30,7 +30,7 @@ test("the local marketplace ships the existing guidance as native skills, not st
   expect(files.size).toBe(2 + canonical.length)
   const paths = canonical.map(({ path }) => path).sort()
   const names = paths.flatMap((path) => /^([^/]+)\/SKILL\.md$/.exec(path)?.[1] ?? [])
-  expect(names).toEqual(OWNED_GUIDANCE.map(({ name }) => name).sort())
+  expect(names).toEqual(OWNED_SKILLS.map(({ name }) => name).sort())
   expect(JSON.parse(files.get(".agents/plugins/marketplace.json") ?? "")).toMatchObject({
     name: CODEX_MARKETPLACE,
     plugins: [{ name: "holyagent", source: { source: "local", path: `./${plugin}` } }],
@@ -40,13 +40,11 @@ test("the local marketplace ships the existing guidance as native skills, not st
     version,
     skills: "./skills/",
   })
-  const skill = files.get(`${plugin}/skills/holyagent-workflow/SKILL.md`)
-  expect(skill).toContain("Handle a straightforward change or answer directly.")
-  expect(skill).toContain("resolves ownership conflicts and integrates the results")
-  expect(skill).toContain("## Evidence arbitration")
-  expect(skill).toContain("## Visual work")
-  expect(skill).toContain("timeout_ms: 1200000")
-  expect(skill).not.toMatch(/holyagent-cli|openai-codex\/|AskUserQuestion|wait_agent/)
+  expect(files.has(`${plugin}/skills/holyagent-workflow/SKILL.md`)).toBe(false)
+  const devServer = files.get(`${plugin}/skills/dev-server/SKILL.md`)
+  expect(devServer).toContain("## Visual work")
+  expect(devServer).toContain("## Shared render target")
+  expect(devServer).not.toMatch(/openai-codex\/|AskUserQuestion|wait_agent/)
   const scratch = await mkdtemp(join(tmpdir(), "holyagent-codex-catalog-"))
   try {
     const profile = await Effect.runPromise(stageCodexStartup(scratch))
@@ -62,9 +60,13 @@ test("the local marketplace ships the existing guidance as native skills, not st
   } finally {
     await rm(scratch, { recursive: true, force: true })
   }
-  expect(CODEX_STARTUP_GUIDANCE).not.toContain("Use `AGENTS.md` as the canonical file")
-  expect(CODEX_STARTUP_GUIDANCE).not.toContain("## Evidence arbitration")
-  expect(CODEX_STARTUP_GUIDANCE).not.toContain("## Visual work")
+  expect(CODEX_STARTUP_NOTE).not.toContain("Use `AGENTS.md` as the canonical file")
+  expect(CODEX_STARTUP_NOTE).toContain("## Evidence arbitration")
+  expect(CODEX_STARTUP_NOTE).toContain("timeout_ms: 1200000")
+  expect(CODEX_STARTUP_NOTE).toContain("keep each review independent of the work it reviews")
+  expect(CODEX_STARTUP_NOTE).toContain("stop work whose authorization was withdrawn")
+  expect(CODEX_STARTUP_NOTE).not.toContain("holyagent-workflow")
+  expect(CODEX_STARTUP_NOTE).not.toContain("## Visual work")
 })
 
 test("the native role files project the shared catalog and preserve host settings", () => {
@@ -198,7 +200,8 @@ test.skipIf(codex === undefined)(
       const prompt = JSON.stringify(
         JSON.parse(await run("debug", "prompt-input", "Check the scope")),
       )
-      expect(prompt).toContain("holyagent:holyagent-workflow")
+      expect(prompt).toContain("holyagent:babysit")
+      expect(prompt).not.toContain("holyagent:holyagent-workflow")
       expect(prompt).toContain("holyagent:hillclimb")
       expect(prompt).toContain("holyagent:instruction-writing")
       expect(prompt).not.toContain("Use `AGENTS.md` as the canonical file")

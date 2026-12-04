@@ -558,6 +558,7 @@ describe("the factory", () => {
       "context_with_system",
       "message_end",
       "provider_stream_event",
+      "resources_discover",
       "session_compact",
       "session_shutdown",
       "session_start",
@@ -4098,10 +4099,10 @@ describe("under the Codex provider", () => {
     },
   )
 
-  test("the root routes to the chosen family's private guidance and preserves unrelated skills", async () => {
+  test("the root routes to the chosen family's skills and preserves unrelated skills", async () => {
     // Model-facing paths keep forward slashes even when the package lives on a Windows drive.
     const guidance = (family: "gpt-6.2" | "kimi-k3.1") =>
-      `${toPosix(PACKAGE_ROOT)}/guidance/${family}/babysit/SKILL.md`
+      `${toPosix(PACKAGE_ROOT)}/skills/${family}/babysit/SKILL.md`
     const unrelated = "<skill><location>/user/skills/unrelated/SKILL.md</location></skill>"
     const input = `${PI_PROMPT}\n${unrelated}`
     const gpt = await run(codexConfig(), { systemPrompt: input, pi: codexPi })
@@ -4117,6 +4118,24 @@ describe("under the Codex provider", () => {
     expect(kimi.delivered?.systemPrompt).toContain(guidance("kimi-k3.1"))
     expect(kimi.delivered?.systemPrompt).not.toContain(guidance("gpt-6.2"))
   })
+
+  test.each([
+    [undefined, "kimi-k3.1"],
+    [{ provider: "kimi-coding-global", id: "kimi-k3.1" }, "kimi-k3.1"],
+    [{ provider: "openai-codex", id: "gpt-6.2-sol" }, "gpt-6.2"],
+    [{ provider: "openai-codex", id: "gpt-6.1-terra" }, "gpt-6"],
+  ] as const)(
+    "Pi lists the skills of the family the active model %j selects, one folder only",
+    async (model, family) => {
+      const { api } = await run(healthy("/missing"), {
+        startOnly: true,
+        ...(model === undefined ? {} : { model }),
+      })
+      expect(await api.emit("resources_discover", { reason: "startup", cwd: SESSION_CWD })).toEqual(
+        [{ skillPaths: [join(PACKAGE_ROOT, "skills", family)] }],
+      )
+    },
+  )
 
   test("a specialist that writes gets apply_patch beside the tools it has; the others and the root do not", async () => {
     const tools = ["read", "write", "edit", "bash", "apply_patch"]

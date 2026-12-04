@@ -17,18 +17,21 @@ import {
   ROOT_CORE_FILES,
 } from "../../../runtime/src/instructions/claude-5.5/root-core.ts"
 import { REQUIREMENT_COVERAGE } from "../../../runtime/src/instructions/coverage.ts"
+import { roleFolder } from "../../../runtime/src/instructions/families.ts"
 import { parseRequirements } from "../../../runtime/src/instructions/requirements.ts"
 import {
   DESIGN_SKILLS,
   embedMateriality,
-  GUIDANCE_MARKER,
-  guidanceRouter,
-  OWNED_GUIDANCE,
+  OWNED_SKILLS,
+  SKILL_ROUTER_MARKER,
+  skillRouter,
+  STANDALONE_SKILLS,
 } from "../../../runtime/src/instructions/skills.ts"
 import { build } from "../build.ts"
 import packageJson from "../package.json" with { type: "json" }
 import {
   BUILTIN_TOOLS,
+  CLAUDE_SKILLS,
   CONDITIONAL_SECTIONS,
   DESIGN_SECTION,
   HISTORY_RULES_FILE,
@@ -59,8 +62,8 @@ const REQUIREMENTS = readdirSync(join(ROOT, "packages/runtime/src/instructions/r
   .map((path) => read("packages/runtime/src/instructions/requirements", path))
   .join("\n")
 const AGENTS = join("packages", "integrations", "claude", "dist", "agents")
-/** Owned guidance in the generated plugin. */
-const SKILLS = OWNED_GUIDANCE.map(({ name }) => name).toSorted()
+/** Owned skills in the generated plugin. */
+const SKILLS = OWNED_SKILLS.map(({ name }) => name).toSorted()
 
 /** The paths of every file below a path of the repository, relative to the repository. */
 const filesBelow = async (path: string): Promise<ReadonlyArray<string>> => {
@@ -73,6 +76,9 @@ const filesBelow = async (path: string): Promise<ReadonlyArray<string>> => {
 
 const generated = await generate()
 const agent = (name: string) => generated.find((file) => file.path.endsWith(`agents/${name}.md`))
+/** An owned skill as the plugin ships it: a native skill below the plugin's `skills/` folder. */
+const ownedSkill = (name: string) =>
+  generated.find((file) => file.path === `${DIST_DIRECTORY}/skills/${name}/SKILL.md`)
 const frontmatter = (text: string) => text.split("\n---\n")[0] ?? ""
 /** The tools an agent's `disallowedTools` line lists, found by the agent file's path. */
 const deniedTools = (path: string): ReadonlyArray<string> =>
@@ -207,24 +213,32 @@ describe("manifests", () => {
     })
   })
 
-  test("nothing depends on another plugin: web work goes through the Exa connector", () => {
+  test("nothing depends on another plugin, and no generated file names Exa or Billion Context", () => {
     expect(manifest).not.toHaveProperty("dependencies")
     expect(marketplace).not.toHaveProperty("allowCrossMarketplaceDependenciesOn")
+    // The bundled scripts carry the runtime, whose Pi code keeps both; the instructions must not.
+    for (const file of generated.filter((entry) => !entry.path.endsWith(".js")))
+      expect(file.content).not.toMatch(/\bexa\b|(?:web_search|web_fetch)_exa|billion[- ]context/i)
   })
 
-  test("the marketplace points at the built plugin with the same version", () => {
+  test("the marketplace points at the built plugin and each standalone skill's plugin with the same version", () => {
     expect(marketplace).toMatchObject({
       name: "holyagent",
       owner: { name: "davidbasilefilho" },
-      plugins: [
-        {
-          name: "holyagent",
-          source: "./packages/integrations/claude/dist",
-          version: packageJson.version,
-          description: manifest.description,
-        },
-      ],
     })
+    const plugins = marketplace["plugins"] as Array<Record<string, unknown>>
+    expect(plugins[0]).toEqual({
+      name: "holyagent",
+      source: "./packages/integrations/claude/dist",
+      version: packageJson.version,
+      description: manifest.description,
+    })
+    expect(plugins.slice(1).map((plugin) => plugin["name"])).toEqual([...STANDALONE_SKILLS])
+    for (const plugin of plugins.slice(1))
+      expect(plugin).toMatchObject({
+        source: `./packages/integrations/claude/dist/standalone/${String(plugin["name"])}`,
+        version: packageJson.version,
+      })
   })
 
   test("the plugin keeps automatic root selection on hosts that still honor it", () => {
@@ -238,13 +252,13 @@ describe("hooks", () => {
   const { hooks } = JSON.parse(read("packages/integrations/claude/dist/hooks/hooks.json")) as {
     hooks: Record<string, Array<{ matcher?: string; hooks: Array<Record<string, unknown>> }>>
   }
-  const command = (name: string, extra: Record<string, unknown> = {}) => ({
+  const command = (name: string, extra: Record<string, unknown> = {}, script = "holyagent.js") => ({
     type: "command",
     command: "bun",
     args: [
       "--no-env-file",
       "--config=${CLAUDE_PLUGIN_ROOT}/scripts/empty-bunfig.toml",
-      "${CLAUDE_PLUGIN_ROOT}/scripts/holyagent.js",
+      `\${CLAUDE_PLUGIN_ROOT}/scripts/${script}`,
       "hook",
       name,
     ],
@@ -252,7 +266,7 @@ describe("hooks", () => {
     ...extra,
   })
 
-  test("are exactly the session, rules, reminder, workflow and launch hooks, in exec form that runs bun on the bundle, with no shell", () => {
+  test("are exactly the session, rules, workflow and launch hooks, in exec form that runs bun on the bundle, with no shell", () => {
     expect(hooks).toEqual({
       SessionStart: [
         { matcher: "startup|resume|clear|compact", hooks: [command("session-start")] },
@@ -260,16 +274,10 @@ describe("hooks", () => {
       UserPromptSubmit: [{ hooks: [command("root-rules")] }],
       PreToolUse: [
         {
-          matcher: "Bash",
-          hooks: [
-            command("vcs-reminder", { if: "Bash(*git*commit*)" }),
-            command("vcs-reminder", { if: "Bash(*git*push*)" }),
-            command("vcs-reminder", { if: "Bash(*vcs commit*)" }),
-            command("vcs-reminder", { if: "Bash(*vcs pr*)" }),
-          ],
+          matcher: "Workflow",
+          hooks: [command("workflow", { onFailure: "block" }, "workflow-hook.js")],
         },
-        { matcher: "Workflow", hooks: [command("workflow", { onFailure: "block" })] },
-        { hooks: [command("root-rules")] },
+        { hooks: [command("root-rules", {}, "cloud-gate.js")] },
       ],
       PostToolUse: [{ matcher: "Agent", hooks: [command("agent-launch")] }],
     })
@@ -282,7 +290,7 @@ describe("hooks", () => {
       expect(hook).not.toHaveProperty("onFailure")
   })
 
-  test("the rules hook runs for every prompt and every tool and never blocks", () => {
+  test("the rules hook runs for every prompt and, through the cloud gate, every tool, and never blocks", () => {
     const rules = [...(hooks.UserPromptSubmit ?? []), ...(hooks.PreToolUse ?? [])].filter((group) =>
       group.hooks.some((hook) => (hook.args as Array<string>).at(-1) === "root-rules"),
     )
@@ -294,60 +302,45 @@ describe("hooks", () => {
       expect(hook).not.toHaveProperty("onFailure")
   })
 
-  test("no hook that carries version-control rules can block, and no hook is a Bash guard", () => {
-    const carriers = (hooks.PreToolUse ?? [])
-      .filter((group) => group.matcher !== "Workflow")
-      .flatMap((group) => group.hooks)
-      .filter((hook) => (hook.args as Array<string>).at(-1) !== "root-rules")
-    expect(carriers).toHaveLength(4)
-    for (const hook of carriers) expect(hook).not.toHaveProperty("onFailure")
+  test("no hook is a Bash guard or a version-control reminder: the rules are instruction text", () => {
     expect(JSON.stringify(hooks)).not.toContain("redirect")
+    expect(JSON.stringify(hooks)).not.toContain("vcs-reminder")
+    expect(JSON.stringify(hooks)).not.toContain('"Bash"')
+    // Only the workflow hook can block.
+    const blocking = Object.values(hooks)
+      .flat()
+      .flatMap((group) => group.hooks)
+      .filter((hook) => "onFailure" in hook)
+    expect(blocking.map((hook) => (hook.args as Array<string>).at(-1))).toEqual(["workflow"])
   })
 
   test("does not resend a specialist's state rules at SubagentStart", () => {
     expect(hooks.SubagentStart).toBeUndefined()
   })
-
-  test("the reminder rules start on git with commit or push anywhere after it, and on vcs with commit or pr after it, and on nothing else", () => {
-    const glob = (rule: string) => {
-      const inner = rule.slice("Bash(".length, -1)
-      return new RegExp(`^${inner.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*")}$`)
-    }
-    const rules = (hooks.PreToolUse?.[0]?.hooks ?? []).map((hook) => glob(String(hook.if)))
-    expect(rules).toHaveLength(4)
-    for (const text of [
-      "git commit -m x",
-      "git -C d commit",
-      "sudo git push",
-      "env X=1 git commit -m x",
-      "bash -c 'git push origin main'",
-      "timeout 5 git push",
-      "holyagent-cli vcs commit -m x a",
-      "bun --no-env-file holyagent-cli.js vcs commit -m x a",
-      "holyagent-cli vcs pr --base main",
-    ])
-      expect(rules.some((rule) => rule.test(text))).toBe(true)
-    for (const text of [
-      "npm test",
-      "git status",
-      "bun check",
-      "ls -la",
-      "git log --oneline",
-      "holyagent-cli vcs status",
-      "holyagent-cli vcs identity",
-    ])
-      expect(rules.some((rule) => rule.test(text))).toBe(false)
-  })
 })
 
-describe("the setup command", () => {
-  const command = generated.find((file) => file.path === `${DIST_DIRECTORY}/commands/setup.md`)
+describe("the setup skill", () => {
+  const command = generated.find((file) => file.path === `${DIST_DIRECTORY}/skills/setup/SKILL.md`)
   const text = command?.content ?? ""
 
-  test("the generator emits /holyagent:setup, with the generated note in its frontmatter", () => {
+  test("the generator emits /holyagent:setup as a skill, with the generated note in its frontmatter", () => {
     expect(command).toBeDefined()
     expect(frontmatter(text)).toContain("# Generated by")
+    expect(field(text, "name")).toBe("setup")
     expect(field(text, "description")).toBeTruthy()
+  })
+
+  test("the plugin ships no legacy commands/ entry", async () => {
+    expect(generated.filter((file) => file.path.startsWith(`${DIST_DIRECTORY}/commands/`))).toEqual(
+      [],
+    )
+    expect(
+      (await filesBelow(DIST_DIRECTORY)).filter((path) => path.includes("/commands/")),
+    ).toEqual([])
+  })
+
+  test("only the user invokes it, so it adds no description to the session and the model never writes settings", () => {
+    expect(field(text, "disable-model-invocation")).toBe("true")
   })
 
   test("it pre-authorizes only the setup invocation of the plugin's own CLI", () => {
@@ -402,10 +395,7 @@ describe("agents", () => {
           name,
         )
           .trim()
-          .replace(
-            GUIDANCE_MARKER,
-            guidanceRouter("root", "claude-5.5", "${CLAUDE_PLUGIN_ROOT}"),
-          )}`,
+          .replace(SKILL_ROUTER_MARKER, skillRouter("root", CLAUDE_SKILLS))}`,
     ).join("")
     expect(agent("holyagent")?.content.endsWith(`\n---\n\n${body}\n`)).toBe(true)
     expect(ROOT_SECTIONS.slice(0, ROOT_CORE_FILES.length)).toEqual([...ROOT_CORE_FILES])
@@ -583,16 +573,14 @@ describe("agents", () => {
     for (const part of [
       "Call a PR merge-ready only after independent review and applicable gates pass for its current head",
       "Merge only within authorization already given or newly granted",
-      "Recheck head, approvals and checks before merging",
+      "Recheck head, approvals, checks and protections before merging",
       "Otherwise leave it unmerged and report what is missing",
       "Choose the repository method first",
       "retarget the next PR to the base, since its commits are no longer in the base's history: if the base's tree equals the merged PR's head tree, reconcile the next branch with `git merge -s ours <base>`",
       "the PRs still waiting for authorization or a readiness condition, with the exact remaining reason",
     ])
       expect({ part, found: content.includes(part) }).toEqual({ part, found: true })
-    const babysit = generated.find((file) =>
-      file.path.endsWith("guidance/claude-5.5/babysit/SKILL.md"),
-    )?.content
+    const babysit = ownedSkill("babysit")?.content
     expect(babysit).toContain(
       "once the current head and all applicable reviews and gates are ready",
     )
@@ -685,7 +673,7 @@ describe("agents", () => {
       "shared/materiality.md",
       "design-core/core.md",
       ...Object.entries(ROLE_SECTIONS).flatMap(([role, names]) =>
-        names.map((name) => `roles/${role}/${name}`),
+        names.map((name) => `${roleFolder(role)}/${name}`),
       ),
     ]
     for (const [id, entry] of Object.entries(coverage)) {
@@ -698,9 +686,7 @@ describe("agents", () => {
       const conditional = CONDITIONAL_SECTIONS.find(({ file }) => section === `specialist/${file}`)
       if (section === "design-core/core.md") {
         for (const name of DESIGN_SKILLS) {
-          const skill = generated.find((file) =>
-            file.path.endsWith(`guidance/claude-5.5/${name}/SKILL.md`),
-          )
+          const skill = ownedSkill(name)
           expect({ id, name, reaches: skill?.content.includes(phrase) }).toEqual({
             id,
             name,
@@ -710,9 +696,7 @@ describe("agents", () => {
         continue
       }
       if (section.startsWith("skills/")) {
-        const skill = generated.find((file) =>
-          file.path.endsWith(section.replace("skills/", "guidance/claude-5.5/")),
-        )
+        const skill = generated.find((file) => file.path === `${DIST_DIRECTORY}/${section}`)
         expect({ id, skill: skill?.content.includes(phrase) }).toEqual({ id, skill: true })
         continue
       }
@@ -726,7 +710,7 @@ describe("agents", () => {
           : section.startsWith("shared/")
             ? ["holyagent", ...ROUTES.map((route) => route.agent)]
             : section.startsWith("roles/")
-              ? [section.split("/")[1] ?? ""]
+              ? [section.split("/").slice(1, 3).join("-")]
               : ROUTES.filter((route) => conditional?.applies(route) ?? true).map(
                   (route) => route.agent,
                 )
@@ -761,7 +745,7 @@ describe("agents", () => {
       }).toEqual({ name, listed: true })
     expect(Object.keys(ROLE_SECTIONS).toSorted()).toEqual(ROUTES.map((r) => r.agent).toSorted())
     for (const [role, names] of Object.entries(ROLE_SECTIONS)) {
-      assembled(`roles/${role}`, names)
+      assembled(roleFolder(role), names)
       expect(names[0]).toBe("purpose.md")
     }
   })
@@ -771,7 +755,7 @@ describe("agents", () => {
       const text = agent(route.agent)?.content ?? ""
       const parts = [
         ...(ROLE_SECTIONS[route.agent] ?? []).map((name) =>
-          read(`${CLAUDE}/roles/${route.agent}`, name).trim(),
+          read(`${CLAUDE}/${roleFolder(route.agent)}`, name).trim(),
         ),
         ...SPECIALIST_SECTIONS.map((name) => read(`${CLAUDE}/specialist`, name).trim()),
       ]
@@ -818,13 +802,21 @@ describe("agents", () => {
     }
   })
 
-  test("no agent has a tools line, and every one inherits MCP tools while denying the native web tools", () => {
+  test("no agent has a tools line, and every one inherits MCP tools while only the librarians keep the native web tools", () => {
+    const searching = ROUTES.filter((route) => route.capabilities.includes("Search")).map(
+      (route) => `agents/${route.agent}.md`,
+    )
+    expect(searching.toSorted()).toEqual([
+      "agents/librarian-lookup.md",
+      "agents/librarian-research.md",
+    ])
     for (const file of generated.filter((f) => f.path.includes("/agents/"))) {
       const head = frontmatter(file.content)
       expect(head).not.toMatch(/^tools:/m)
       expect(head).not.toMatch(/Agent\(/)
       const denied = deniedTools(file.path)
-      for (const web of NATIVE_WEB_TOOLS) expect(denied).toContain(web)
+      const keeps = searching.some((path) => file.path.endsWith(path))
+      for (const web of NATIVE_WEB_TOOLS) expect(denied.includes(web)).toBe(!keeps)
       expect(denied.some((tool) => tool.startsWith("mcp__"))).toBe(false)
       for (const tool of denied) expect(BUILTIN_TOOLS).toContain(tool)
     }
@@ -835,6 +827,7 @@ describe("agents", () => {
     // A role with Bash searches with `holyagent rg` and `holyagent fd`, so it has no Grep or Glob.
     const writing = ["Read", "Write", "Edit", "Bash", "Monitor"]
     const shell = ["Read", "Bash", "Monitor"]
+    // The Skill tool loads the owned skills natively, so each role an owned skill is routed to has it.
     const previous: Record<string, ReadonlyArray<string>> = {
       holyagent: [
         "Agent",
@@ -856,21 +849,21 @@ describe("agents", () => {
       "explorer-map": reading,
       "explorer-lookup": reading,
       "explorer-trace": reading,
-      "librarian-lookup": reading,
-      "librarian-research": reading,
-      "reviewer-artifact": reading,
+      "librarian-lookup": [...reading, ...NATIVE_WEB_TOOLS],
+      "librarian-research": [...reading, ...NATIVE_WEB_TOOLS],
+      "reviewer-artifact": [...reading, "Skill"],
       "reviewer-audit": reading,
-      "reviewer-visual": reading,
+      "reviewer-visual": [...reading, "Skill"],
       "reviewer-security": [...reading, "Skill"],
       "reviewer-code": [...shell, "Skill"],
       "reviewer-testing": shell,
-      "worker-operations": shell,
-      "worker-validation": shell,
+      "worker-operations": [...shell, "Skill"],
+      "worker-validation": [...shell, "Skill"],
       "worker-mechanical": writing,
-      "worker-implementation": writing,
-      "worker-integration": writing,
-      "worker-debugging": writing,
-      "worker-visual": writing,
+      "worker-implementation": [...writing, "Skill"],
+      "worker-integration": [...writing, "Skill"],
+      "worker-debugging": [...writing, "Skill"],
+      "worker-visual": [...writing, "Skill"],
     }
     expect(Object.keys(previous).toSorted()).toEqual(
       ["holyagent", ...ROUTES.map((route) => route.agent)].toSorted(),
@@ -890,12 +883,12 @@ describe("agents", () => {
       expect(BUILTIN_TOOLS).toContain(tool)
   })
 
-  test("the root runs on opus, and the librarians are still told to search with the Exa tools", () => {
+  test("the root runs on opus, and the librarians are told to search with the native web tools", () => {
     expect(field(agent("holyagent")?.content ?? "", "model")).toBe("opus")
     for (const name of ["librarian-lookup", "librarian-research"]) {
       const text = agent(name)?.content ?? ""
-      expect(text).toContain("`web_search_exa`")
-      expect(text).toContain("`web_fetch_exa`")
+      expect(text).toContain("`WebSearch`")
+      expect(text).toContain("`WebFetch`")
     }
   })
 
@@ -967,7 +960,12 @@ describe("agents", () => {
 
   test("the removed skills are gone from the plugin, and the roles start with the built-in reviews", () => {
     const names = generated
-      .filter((file) => file.path.endsWith("SKILL.md"))
+      .filter(
+        (file) =>
+          file.path.startsWith(`${DIST_DIRECTORY}/skills/`) &&
+          file.path.endsWith("/SKILL.md") &&
+          !file.path.endsWith("/setup/SKILL.md"),
+      )
       .map((file) => file.path.split("/").at(-2) ?? "")
       .toSorted()
     expect(names).toEqual(SKILLS)
@@ -997,8 +995,8 @@ describe("agents", () => {
     expect(text).not.toContain("git diff <base>...HEAD")
     // One definition of the base, in the identity rules that the session-start core carries.
     expect(text.split("as the work's target, else the default branch").length - 1).toBe(1)
-    expect(read(CLAUDE, "roles/reviewer-code/range.md")).not.toContain("<base>")
-    expect(read(CLAUDE, "roles/reviewer-code/builtin-review.md")).not.toContain("<base>")
+    expect(read(CLAUDE, "roles/reviewer/code/range.md")).not.toContain("<base>")
+    expect(read(CLAUDE, "roles/reviewer/code/builtin-review.md")).not.toContain("<base>")
     expect(text).not.toMatch(/release\/\d|integration branch cut from main/)
   })
 
@@ -1072,7 +1070,7 @@ describe("agents", () => {
         section: visual,
       })
       if (visual) {
-        const section = read(`${CLAUDE}/roles/${route.agent}`, DESIGN_SECTION).trim()
+        const section = read(`${CLAUDE}/${roleFolder(route.agent)}`, DESIGN_SECTION).trim()
         expect(text).toContain(section)
         expect(section).toContain("the platform design skill whose file your criteria name")
         expect(section).toContain("checklist")
@@ -1118,15 +1116,15 @@ describe("agents", () => {
       "a warm paper-cream ground",
     ]
     for (const name of ["web-design", "mobile-design", "desktop-design", "tui-design"]) {
-      const text = read(`packages/integrations/claude/dist/guidance/claude-5.5/${name}/SKILL.md`)
+      const text = read(`packages/integrations/claude/dist/skills/${name}/SKILL.md`)
       for (const phrase of core)
         expect({ name, phrase, has: text.includes(phrase) }).toEqual({ name, phrase, has: true })
     }
-    const skill = read("packages/integrations/claude/dist/guidance/claude-5.5/web-design/SKILL.md")
+    const skill = read("packages/integrations/claude/dist/skills/web-design/SKILL.md")
     for (const phrase of web)
       expect({ phrase, has: skill.includes(phrase) }).toEqual({ phrase, has: true })
     for (const name of ["mobile-design", "desktop-design", "tui-design"]) {
-      const text = read(`packages/integrations/claude/dist/guidance/claude-5.5/${name}/SKILL.md`)
+      const text = read(`packages/integrations/claude/dist/skills/${name}/SKILL.md`)
       for (const phrase of web)
         expect({ name, phrase, has: text.includes(phrase) }).toEqual({ name, phrase, has: false })
     }
@@ -1140,12 +1138,12 @@ describe("agents", () => {
       })
   })
 
-  test("specialists read routed guidance when relevant without repeating it for the root", () => {
-    const directive = "Read the relevant guidance when its situation applies."
+  test("specialists load routed skills when relevant without repeating it for the root", () => {
+    const directive = CLAUDE_SKILLS.load
     for (const route of ROUTES) {
       const prompt = agent(route.agent)?.content ?? ""
       expect(prompt.includes(directive)).toBe(
-        OWNED_GUIDANCE.some((entry) => entry.roles.includes(route.roleTask)),
+        OWNED_SKILLS.some((entry) => entry.roles.includes(route.roleTask)),
       )
     }
     expect(agent("holyagent")?.content).not.toContain(directive)
@@ -1162,9 +1160,7 @@ describe("agents", () => {
   })
 
   test("the dev-server skill explains its render-target trigger and covers platforms, blockers and owner-only stop", () => {
-    const skill = generated.find((file) =>
-      file.path.endsWith("guidance/claude-5.5/dev-server/SKILL.md"),
-    )?.content
+    const skill = ownedSkill("dev-server")?.content
     expect(skill).toBeDefined()
     expect(field(skill ?? "", "name")).toBe("dev-server")
     expect(field(skill ?? "", "description")).toContain(
@@ -1193,9 +1189,7 @@ describe("agents", () => {
       "a web build of a native app is not the native render",
     ])
       expect({ part, found: skill?.includes(part) }).toEqual({ part, found: true })
-    expect(read("packages/integrations/claude/dist/guidance/claude-5.5/dev-server/SKILL.md")).toBe(
-      skill ?? "",
-    )
+    expect(read("packages/integrations/claude/dist/skills/dev-server/SKILL.md")).toBe(skill ?? "")
     const roleParts: Record<string, ReadonlyArray<string>> = {
       "worker-operations": [
         "the target record",
@@ -1274,10 +1268,11 @@ describe("agents", () => {
     )
     const pointers = agent("holyagent")?.content ?? ""
     for (const name of ["web-design", "mobile-design", "desktop-design", "tui-design"])
-      expect({ name, found: pointers.includes(`/${name}/SKILL.md`) }).toEqual({ name, found: true })
-    const devServer = generated.find((file) =>
-      file.path.endsWith("guidance/claude-5.5/dev-server/SKILL.md"),
-    )
+      expect({ name, found: pointers.includes(CLAUDE_SKILLS.reference(name)) }).toEqual({
+        name,
+        found: true,
+      })
+    const devServer = ownedSkill("dev-server")
     expect(field(devServer?.content ?? "", "description")).toContain(
       "a terminal UI, a desktop app, or an Android or iOS app",
     )
@@ -1300,12 +1295,6 @@ describe("agents", () => {
   test("task-specific guidance stays out of the root prompt until its situation applies", () => {
     const root = agent("holyagent")?.content ?? ""
     const extracted: Record<string, ReadonlyArray<string>> = {
-      "holyagent-workflow": [
-        "Give each specialist a complete Assignment",
-        "A blocking decision waits for the answer",
-        "When only specialist work remains",
-        "Keep the reviewer independent of the implementation",
-      ],
       babysit: [
         "Record repository, ref, exact SHA",
         "Use a supported watcher or a completion notification with bounded waits",
@@ -1333,14 +1322,12 @@ describe("agents", () => {
     expect(ROOT_SECTIONS).not.toContain("ci.md")
     const pointers = agent("holyagent")?.content ?? ""
     for (const [name, parts] of Object.entries(extracted)) {
-      const skill = generated.find((file) =>
-        file.path.endsWith(`guidance/claude-5.5/${name}/SKILL.md`),
-      )?.content
+      const skill = ownedSkill(name)?.content
       expect({ name, generated: skill !== undefined }).toEqual({ name, generated: true })
       expect(field(skill ?? "", "name")).toBe(name)
       expect(field(skill ?? "", "description")).toBeTruthy()
-      expect(pointers).toContain(`/${name}/SKILL.md`)
-      expect(root).toContain(`/${name}/SKILL.md`)
+      expect(pointers).toContain(CLAUDE_SKILLS.reference(name))
+      expect(root).toContain(CLAUDE_SKILLS.reference(name))
       for (const part of parts) {
         expect({ name, part, inSkill: skill?.includes(part) }).toEqual({
           name,
@@ -1451,7 +1438,7 @@ describe("agents", () => {
     }
     for (const role of ["worker-implementation", "reviewer-artifact"])
       for (const name of ROLE_SECTIONS[role] ?? [])
-        expect(read(`${CLAUDE}/roles/${role}`, name)).not.toContain("State each rule once")
+        expect(read(`${CLAUDE}/${roleFolder(role)}`, name)).not.toContain("State each rule once")
   })
 
   test("the context-file rule is in the implementation writer, the artifact reviewer and the instruction-writing skill only, convention first", () => {
@@ -1469,9 +1456,7 @@ describe("agents", () => {
       }
     }
     expect(agent("holyagent")?.content.includes(rule)).toBe(false)
-    const skill = generated.find((file) =>
-      file.path.endsWith("guidance/claude-5.5/instruction-writing/SKILL.md"),
-    )
+    const skill = ownedSkill("instruction-writing")
     expect(skill?.content).toContain("tree listings, versions, PR status")
     expect(skill?.content).toContain("Respect explicit project conventions")
     expect(skill?.content).toContain("keep existing user files unless an authorized edit")
@@ -1569,14 +1554,20 @@ describe("agents", () => {
   })
 })
 
-test("Claude role routers use private guidance and preserve normal host skill discovery", () => {
+test("Claude roles name owned skills for the Skill tool and the host lists them natively", () => {
   const root = agent("holyagent")?.content ?? ""
   for (const route of ROUTES) {
     const prompt = agent(route.agent)?.content ?? ""
-    for (const entry of OWNED_GUIDANCE)
-      expect(prompt.includes(`/guidance/claude-5.5/${entry.name}/SKILL.md`)).toBe(
+    for (const entry of OWNED_SKILLS)
+      expect(prompt.includes(CLAUDE_SKILLS.reference(entry.name))).toBe(
         entry.roles.includes(route.roleTask),
       )
+    // A role that is routed a skill has the Skill tool to load it; no other role gains it, but the
+    // roles that start with a built-in review.
+    expect(deniedTools(`agents/${route.agent}.md`).includes("Skill")).toBe(
+      !OWNED_SKILLS.some((entry) => entry.roles.includes(route.roleTask)) &&
+        !["Reviewer.code", "Reviewer.security"].includes(route.roleTask),
+    )
     const needsDocumentation = [
       "Librarian.lookup",
       "Librarian.research",
@@ -1589,10 +1580,27 @@ test("Claude role routers use private guidance and preserve normal host skill di
     )
     expect(prompt).not.toContain("# HolyAgent workflow")
   }
-  expect(root).toContain("/guidance/claude-5.5/holyagent-workflow/SKILL.md")
-  expect(root).not.toContain("# HolyAgent workflow")
+  expect(root).not.toContain("holyagent-workflow")
+  expect(root).not.toContain("/SKILL.md")
   expect(root).not.toContain("Context7 CLI is a required standard dependency")
-  expect(generated.some((file) => file.path.startsWith(`${DIST_DIRECTORY}/skills/`))).toBe(false)
+  // The host lists every skill of the plugin's `skills/` folder: the owned ones, which the model
+  // loads on its own, and the user-invoked setup skill, which it cannot.
+  expect(
+    generated
+      .filter((file) => file.path.startsWith(`${DIST_DIRECTORY}/skills/`))
+      .map((f) => f.path),
+  ).toEqual(
+    [...SKILLS, "setup"].toSorted().map((name) => `${DIST_DIRECTORY}/skills/${name}/SKILL.md`),
+  )
+  for (const name of [...SKILLS, "setup"])
+    expect({
+      name,
+      invocationOff: field(
+        generated.find((file) => file.path === `${DIST_DIRECTORY}/skills/${name}/SKILL.md`)
+          ?.content ?? "",
+        "disable-model-invocation",
+      ),
+    }).toEqual({ name, invocationOff: name === "setup" ? "true" : undefined })
   const plugin =
     generated.find((file) => file.path.endsWith(".claude-plugin/plugin.json"))?.content ?? "{}"
   expect(JSON.parse(plugin)).not.toHaveProperty("skills")

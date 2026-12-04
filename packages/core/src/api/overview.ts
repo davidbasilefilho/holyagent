@@ -9,8 +9,17 @@ import { stateDirectory } from "../state/layout.ts"
 import { workTreeKey } from "../state/local.ts"
 import { StateMode } from "../state/mode.ts"
 import { readOpenState } from "../state/store.ts"
-import { readStateMode, requireHandoffState, setStateMode } from "../state/tree.ts"
-import { type Context, decode, resolveIntent, withState } from "./context.ts"
+import {
+  readStateBranch,
+  readStateMode,
+  requireHandoffState,
+  setStateBranch,
+  setStateMode,
+} from "../state/tree.ts"
+import { type Context, decode, requireCapability, resolveIntent, withState } from "./context.ts"
+
+/** Where a state setting is written: the user's entry for the project (default) or this clone. */
+const SettingScope = Schema.Literals(["user", "clone"])
 
 /** Strict operation inputs for the overview and state-mode API. */
 export const schemas = {
@@ -18,7 +27,14 @@ export const schemas = {
   status: Schema.Struct({}),
   reconcile: Schema.Struct({}),
   handoff: Schema.Struct({ intent: Schema.optionalKey(IntentId) }),
-  stateMode: Schema.Struct({ mode: Schema.optionalKey(StateMode) }),
+  stateMode: Schema.Struct({
+    mode: Schema.optionalKey(StateMode),
+    scope: Schema.optionalKey(SettingScope),
+  }),
+  stateBranch: Schema.Struct({
+    branch: Schema.optionalKey(Schema.String),
+    scope: Schema.optionalKey(SettingScope),
+  }),
 } as const
 
 /** Recommends how to launch currently Ready work. */
@@ -124,10 +140,18 @@ export const handoff = (context: Context, input: typeof schemas.handoff.Encoded)
     )
   })
 
-/** Reads or changes the state mode after checking its distinct host capability. */
+/**
+ * Reads or changes the state mode after checking its distinct host capability. A change goes to the
+ * user's entry for the project unless the scope is `clone`; that one writes this clone's git config
+ * alone, so it does not resolve the state, which a project file that cannot be used would refuse.
+ */
 export const stateMode = (context: Context, input: typeof schemas.stateMode.Encoded) =>
   Effect.gen(function* () {
     const request = yield* decode(schemas.stateMode, input)
+    if (request.mode !== undefined && request.scope === "clone")
+      return yield* requireCapability(context, "stateMode.write").pipe(
+        Effect.andThen(setStateMode(context.cwd, context.env, request.mode, "clone")),
+      )
     return yield* withState(
       context,
       request.mode === undefined ? "stateMode.read" : "stateMode.write",
@@ -135,7 +159,31 @@ export const stateMode = (context: Context, input: typeof schemas.stateMode.Enco
       () =>
         Effect.gen(function* () {
           if (request.mode === undefined) return yield* readStateMode(context.cwd, context.env)
-          return yield* setStateMode(context.cwd, context.env, request.mode)
+          return yield* setStateMode(context.cwd, context.env, request.mode, request.scope)
+        }),
+    )
+  })
+
+/**
+ * Reads or changes the name of the state branch after checking its distinct host capability. A
+ * change goes to the user's entry for the project unless the scope is `clone`, which, as for the
+ * state mode, does not resolve the state.
+ */
+export const stateBranch = (context: Context, input: typeof schemas.stateBranch.Encoded) =>
+  Effect.gen(function* () {
+    const request = yield* decode(schemas.stateBranch, input)
+    if (request.branch !== undefined && request.scope === "clone")
+      return yield* requireCapability(context, "stateBranch.write").pipe(
+        Effect.andThen(setStateBranch(context.cwd, context.env, request.branch, "clone")),
+      )
+    return yield* withState(
+      context,
+      request.branch === undefined ? "stateBranch.read" : "stateBranch.write",
+      "peek",
+      () =>
+        Effect.gen(function* () {
+          if (request.branch === undefined) return yield* readStateBranch(context.cwd, context.env)
+          return yield* setStateBranch(context.cwd, context.env, request.branch, request.scope)
         }),
     )
   })

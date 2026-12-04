@@ -3,7 +3,7 @@ import { Effect, Schema } from "effect"
 import { AcceptanceInput, acceptOn } from "./acceptance.ts"
 import { type Assignment, Outcome, settle } from "./assignment.ts"
 import { type Directive, directiveFor, type ExecutionConfig } from "./directive.ts"
-import { InvalidTransition, SpecialistNotRecorded } from "./errors.ts"
+import { DirectStartRefused, InvalidTransition, SpecialistNotRecorded } from "./errors.ts"
 import { AgentId } from "./ids.ts"
 import { decodeInput } from "./input.ts"
 import { Text, Timestamp } from "./primitives.ts"
@@ -74,6 +74,49 @@ export const dispatch = (
     } satisfies Dispatched
   })
 
+/**
+ * Starts an Assignment the root does itself, under the same rules as {@link dispatch} (the Intent's
+ * revision, dependencies, and ownership against Running writers) but with no specialist: Ready
+ * becomes Running as direct work, which needs no launch and no registry entry, so no warm agent is
+ * bound or reused. It closes and is accepted with evidence as delegated work is. A Reviewer, or an
+ * Assignment that names independentFrom, is refused: its value is a judgment made apart from the
+ * work, and the root that did or arranged the work cannot give it. A refusal changes nothing.
+ */
+export const startDirect = (
+  project: Project,
+  assignmentId: string,
+  now: string,
+  workTree?: string,
+) =>
+  Effect.gen(function* () {
+    yield* decodeInput(Timestamp, now)
+    const assignment = yield* findAssignment(project, assignmentId)
+    if (assignment.roleTask.startsWith("Reviewer.") || assignment.independentFrom.length > 0)
+      return yield* new DirectStartRefused({
+        id: assignment.id,
+        reason: assignment.roleTask.startsWith("Reviewer.")
+          ? `${assignment.roleTask} is a review, which an independent specialist gives`
+          : "it names independentFrom, which an independent specialist must judge",
+      })
+    const block = dispatchBlock(project, assignment, new Set(), workTree)
+    if (block !== undefined) return yield* block
+    const { model, effort } = routeFor(assignment.roleTask)
+    const running: Assignment = {
+      ...assignment,
+      state: "Running",
+      specialist: {
+        direct: true,
+        model,
+        effort,
+        startedAt: now,
+        ...(workTree === undefined ? {} : { workTree }),
+      },
+    }
+    return { assignment: running, assignments: [running] } satisfies Change & {
+      assignment: Assignment
+    }
+  })
+
 /** What the root learned from launching a Running Assignment's specialist. */
 export const Launch = Schema.Union([
   Schema.Struct({
@@ -100,6 +143,12 @@ export const record = (project: Project, registry: Registry, assignmentId: strin
       return yield* new InvalidTransition({
         id: assignment.id,
         state: assignment.state,
+        action: "record the launch of",
+      })
+    if (assignment.specialist.direct === true)
+      return yield* new InvalidTransition({
+        id: assignment.id,
+        state: "Running as direct work",
         action: "record the launch of",
       })
     const taken = assignment.specialist.agentId
@@ -143,11 +192,11 @@ export type Closing = typeof Closing.Type
 /**
  * Finishes an Assignment with its outcome and result, frees its specialist (starting the cache
  * window), and, when asked, accepts it in the same step. A Running Assignment can end any way, but
- * Succeeded needs a specialist whose registry entry lists the Assignment; a Ready one can only be
- * Cancelled. If the acceptance is refused, nothing is closed. A Succeeded Assignment that was not
- * accepted yet can be closed as Succeeded again with a corrected report (the evidence gap that
- * refused its acceptance is the usual reason): the report is replaced, the specialist is not
- * touched again, and the acceptance may come with it.
+ * Succeeded needs direct work or a specialist whose registry entry lists the Assignment; a Ready
+ * one can only be Cancelled. If the acceptance is refused, nothing is closed. A Succeeded
+ * Assignment that was not accepted yet can be closed as Succeeded again with a corrected report
+ * (the evidence gap that refused its acceptance is the usual reason): the report is replaced, the
+ * specialist is not touched again, and the acceptance may come with it.
  */
 export const closeAssignment = (
   project: Project,
@@ -192,7 +241,7 @@ export const closeAssignment = (
     const listed = registry.some(
       (entry) => entry.agentId === agentId && entry.assignments.includes(assignment.id),
     )
-    if (closing.outcome === "Succeeded" && !listed)
+    if (closing.outcome === "Succeeded" && !listed && assignment.specialist?.direct !== true)
       return yield* new SpecialistNotRecorded({ id: assignment.id })
     const settled = settle(assignment, closing.outcome, closing.result, now)
     const closed =

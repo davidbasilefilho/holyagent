@@ -2,7 +2,15 @@ import { describe, expect, test } from "bun:test"
 
 import { Schema } from "effect"
 
-import { firstOverlap, pathProblem, pathsOverlap, PortablePath } from "../src/domain/paths.ts"
+import {
+  firstOverlap,
+  OwnershipPath,
+  ownershipProblem,
+  pathProblem,
+  pathsOverlap,
+  PortablePath,
+  WHOLE_TREE,
+} from "../src/domain/paths.ts"
 
 describe("portable paths", () => {
   test.each(["src/a.ts", "packages/runtime", "a/b.c/d", "README.md"])("accepts %s", (path) => {
@@ -25,6 +33,26 @@ describe("portable paths", () => {
   ])("rejects %p", (path) => {
     expect(pathProblem(path)).toBeDefined()
     expect(() => Schema.decodeUnknownSync(PortablePath)(path)).toThrow()
+  })
+})
+
+describe("ownership paths", () => {
+  test("the whole tree is an ownership path but still no portable file path", () => {
+    expect(ownershipProblem(WHOLE_TREE)).toBeUndefined()
+    expect(Schema.decodeUnknownSync(OwnershipPath)(".")).toBe(".")
+    expect(pathProblem(".")).toBeDefined()
+    expect(() => Schema.decodeUnknownSync(PortablePath)(".")).toThrow()
+  })
+
+  test.each(["./", "./src", "src/.", "..", "/", ""])("still rejects %p", (path) => {
+    expect(ownershipProblem(path)).toBeDefined()
+    expect(() => Schema.decodeUnknownSync(OwnershipPath)(path)).toThrow()
+  })
+
+  test("the whole tree overlaps every path", () => {
+    expect(pathsOverlap(".", "src/a.ts")).toBe(true)
+    expect(pathsOverlap("docs", ".")).toBe(true)
+    expect(firstOverlap(["."], ["x/y"])).toBe(".")
   })
 })
 

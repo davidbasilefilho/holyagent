@@ -36,3 +36,5 @@ After launch, record each entry as `assignment record <id> --agent <run-id>/<id>
 Start a single specialist directly. When the workflow tool is unavailable or a route requires direct launches, start the ready writers with the host's agent tool and launch each dependent review after its writers finish. Resume a warm specialist when `plan` names one in `continues`.
 
 The example's literal agent type is for a worker-implementation Assignment; write the actual specialist as a literal in each call. In Pi use `agent` and `subagent_workflow` when offered, else their original names. After ready root work, use `wait_for_agents` if offered for top-level agents or submitted input. Workflow completion has no public wait event: return to host notifications. When wait is unavailable, use host notifications.
+
+A progress or activity notice from a running specialist is not its completion: an Assignment is done when its report arrives.

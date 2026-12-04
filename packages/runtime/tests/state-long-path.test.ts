@@ -12,6 +12,7 @@ afterEach(cleanup, 65_000)
 if (process.platform === "win32") {
   test("a long state path is checked out and a long legacy state path is copied", async () => {
     const dir = await initRepo()
+    await sh(dir, ["git", "config", "holyagent.stateMode", "branch"])
     await seed(dir, { "a.txt": "a\n" })
     const run = (cwd: string, args: ReadonlyArray<string>, stdin?: unknown) =>
       vcs(cwd, args, fakeGitHub({}).layer, stdin)

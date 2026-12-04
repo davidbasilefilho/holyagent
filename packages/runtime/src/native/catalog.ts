@@ -8,6 +8,7 @@ import {
   overviewSchemas,
   plan,
   reconcile,
+  stateBranch,
   stateMode,
   status,
 } from "@holyagent/core"
@@ -44,6 +45,7 @@ export const CAPABILITIES: Readonly<Record<string, Capability>> = {
   "intent use": supported(intent.schemas.use, intent.use),
   "assignment create": supported(assignment.schemas.create, assignment.create),
   "assignment dispatch": supported(assignment.schemas.dispatch, assignment.dispatch),
+  "assignment start": supported(assignment.schemas.start, assignment.start),
   "assignment record": supported(assignment.schemas.record, assignment.record),
   "assignment close": supported(assignment.schemas.close, assignment.close),
   "assignment accept": supported(assignment.schemas.accept, assignment.accept),
@@ -66,6 +68,7 @@ export const CAPABILITIES: Readonly<Record<string, Capability>> = {
   handoff: supported(overviewSchemas.handoff, handoff),
   migrate: supported(migrationSchema, migrate),
   "state mode": supported(overviewSchemas.stateMode, stateMode),
+  "state branch": supported(overviewSchemas.stateBranch, stateBranch),
   setup: {
     kind: "unsupported",
     reason: "Interactive setup and installation changes require terminal and approval contracts.",
@@ -97,7 +100,6 @@ export const CAPABILITIES: Readonly<Record<string, Capability>> = {
   "hook root-rules": hook,
   "hook agent-launch": hook,
   "hook subagent-start": hook,
-  "hook vcs-reminder": hook,
   "hook commit-msg": hook,
   "hook workflow": hook,
 }
@@ -130,11 +132,11 @@ export const executeNative = (
   const capability = CAPABILITIES[command]
   if (capability?.kind !== "supported")
     return new NativeDenied({ command, reason: capability?.reason ?? "Unknown operation" })
-  if (command === "state mode" && typeof input === "object" && input !== null && "mode" in input)
+  const changes = command === "state mode" ? "mode" : command === "state branch" ? "branch" : ""
+  if (changes !== "" && typeof input === "object" && input !== null && changes in input)
     return new NativeDenied({
       command,
-      reason:
-        "Changing Git state mode requires an approval contract unavailable to this native host; use the CLI.",
+      reason: `Changing the Git state ${changes} requires an approval contract unavailable to this native host; use the CLI.`,
     })
   return capability.run(context, input)
 }

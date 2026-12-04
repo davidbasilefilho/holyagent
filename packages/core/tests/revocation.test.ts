@@ -21,6 +21,7 @@ const fixture = async () => {
     return result.stdout
   }
   git("init", "-b", "main")
+  git("config", "holyagent.stateMode", "branch")
   git("config", "user.name", "Fixture")
   git("config", "user.email", "fixture@example.test")
   git("commit", "--allow-empty", "-m", "fixture")

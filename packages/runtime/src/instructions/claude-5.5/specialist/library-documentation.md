@@ -6,4 +6,4 @@ Cross-check the relevant claim against primary documentation, source or release 
 
 Run Context7 through a trusted host shell with disposable HOME, USERPROFILE and XDG paths and no inherited Context7 auth or endpoint overrides. If the host cannot isolate the command, use permitted primary sources and say that Context7 was not verified.
 
-If `ctx7` is not on PATH, use the trusted absolute launcher reported by `holyagent doctor` or the install receipt before switching to the disposable home. Do not search the checkout for a replacement.
+If `ctx7` is missing and the role has shell access, run `holyagent doctor --fix` to install it, then continue. If it is installed but not on PATH, use the trusted absolute launcher reported by `holyagent doctor` or the install receipt before switching to the disposable home. Do not search the checkout for a replacement.

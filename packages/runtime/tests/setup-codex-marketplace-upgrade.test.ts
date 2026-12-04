@@ -161,12 +161,22 @@ const earlierSkills = new Set(["holyagent-workflow", "hillclimb-iteration", "ins
 const seedThreeSkillMarketplace = async (home: string) => {
   const owned: Record<string, string> = {}
   const earlierCache = join("plugins", "cache", CODEX_MARKETPLACE, "holyagent", earlierVersion)
-  const retiredHillclimb = (
-    await Bun.file(new URL("./fixtures/retired-codex-hillclimb.md", import.meta.url)).text()
-  ).replaceAll("\r\n", "\n")
+  const retired = async (fixture: string) =>
+    (await Bun.file(new URL(`./fixtures/${fixture}.md`, import.meta.url)).text()).replaceAll(
+      "\r\n",
+      "\n",
+    )
+  // Both skills are retired: the earlier layouts held them, the current marketplace does not.
   const market = [
     ...codexMarketplaceFiles(earlierVersion),
-    { path: "plugins/holyagent/skills/hillclimb-iteration/SKILL.md", content: retiredHillclimb },
+    {
+      path: "plugins/holyagent/skills/hillclimb-iteration/SKILL.md",
+      content: await retired("retired-codex-hillclimb"),
+    },
+    {
+      path: "plugins/holyagent/skills/holyagent-workflow/SKILL.md",
+      content: await retired("retired-codex-holyagent-workflow"),
+    },
   ]
   for (const { path, content } of market) {
     const skill = /^plugins\/holyagent\/skills\/([^/]+)\/SKILL\.md$/.exec(path)?.[1]
@@ -174,7 +184,7 @@ const seedThreeSkillMarketplace = async (home: string) => {
     const isManifest = path === `${plugin}.codex-plugin/plugin.json`
     if (path.startsWith(plugin) && !isManifest && !earlierSkills.has(skill ?? "")) continue
     const prior =
-      skill === undefined || skill === "hillclimb-iteration"
+      skill === undefined || skill === "hillclimb-iteration" || skill === "holyagent-workflow"
         ? content
         : `# Earlier ${skill} fixture\n`
     const target = join(CODEX_STARTUP_MARKETPLACE, path)
@@ -261,6 +271,39 @@ test("an exact earlier marketplace layout can be relinked and is no longer owned
     expect(await Bun.file(p.config).text()).toBe(original)
     expect(await Bun.file(workflow).text()).toBe("An unverified edit\n")
     expect(p.shell.calls).toEqual([])
+  } finally {
+    await fixture.remove()
+  }
+})
+
+test("an earlier layout whose retired workflow skill matches its receipt but no shipped digest is not owned", async () => {
+  const fixture = await scratch("holyagent-codex-retired-workflow-")
+  try {
+    const root = await realpath(fixture.directory)
+    const old = await profile(root, "earlier profile")
+    await seedThreeSkillMarketplace(old.home)
+    const p = await profile(root, "current profile")
+    const original = codexStartupConfig() + "\n" + extraSettings + "\n" + marketSection(old.market)
+    await Bun.write(p.config, original)
+    expect((await p.apply({ dryRun: true })).lines.join("\n")).toContain(
+      "relink the verified HolyAgent marketplace",
+    )
+    // The receipt is rewritten to the edited file, so only the shipped digests can tell it apart.
+    const edited = "A workflow skill nobody shipped\n"
+    await Bun.write(
+      join(old.market, "plugins", "holyagent", "skills", "holyagent-workflow", "SKILL.md"),
+      edited,
+    )
+    const receipt = JSON.parse(await Bun.file(receiptAt(old.home)).text()) as {
+      files: Record<string, string>
+    }
+    const entry = Object.keys(receipt.files).find((path) => path.includes("holyagent-workflow"))!
+    receipt.files[entry] = Bun.CryptoHasher.hash("sha256", edited, "hex")
+    await Bun.write(receiptAt(old.home), JSON.stringify(receipt))
+    await expect(p.apply({ dryRun: true })).rejects.toMatchObject({
+      detail: expect.stringContaining("different marketplace named"),
+    })
+    expect(await Bun.file(p.config).text()).toBe(original)
   } finally {
     await fixture.remove()
   }
@@ -505,7 +548,7 @@ test.skipIf(process.platform !== "win32")(
   },
 )
 
-test.each(["current", "three-skill", "previous-way"])(
+test.each(["current", "dev-build", "three-skill", "previous-way"])(
   "a verified %s HolyAgent marketplace is relinked without changing its profile or unrelated settings",
   async (catalog) => {
     const fixture = await scratch("holyagent-codex-move-marketplace-")
@@ -518,21 +561,32 @@ test.each(["current", "three-skill", "previous-way"])(
           files: Record<string, string>
         }
         const source = join(CODEX_STARTUP_MARKETPLACE, "plugins", "holyagent", "skills")
-        const names =
-          catalog === "three-skill"
-            ? ["holyagent-workflow", "instruction-writing"]
-            : ["babysit", "hillclimb", "holyagent-workflow", "instruction-writing"]
-        const keep = new Set(names.map((name) => join(source, name, "SKILL.md")))
-        for (const path of Object.keys(receipt.files)) {
-          if (!path.startsWith(`${source}${sep}`) || keep.has(path)) continue
-          await rm(join(old.home, path))
-          delete receipt.files[path]
+        if (catalog !== "dev-build") {
+          const names =
+            catalog === "three-skill"
+              ? ["instruction-writing"]
+              : ["babysit", "hillclimb", "instruction-writing"]
+          const keep = new Set(names.map((name) => join(source, name, "SKILL.md")))
+          for (const path of Object.keys(receipt.files)) {
+            if (!path.startsWith(`${source}${sep}`) || keep.has(path)) continue
+            await rm(join(old.home, path))
+            delete receipt.files[path]
+          }
+          // Remove only emptied synthetic skill folders; a support file is still checked above.
+          for (const name of await readdir(join(old.home, source))) {
+            const directory = join(old.home, source, name)
+            if ((await readdir(directory)).length === 0) await rm(directory, { recursive: true })
+          }
         }
-        // Remove only emptied synthetic skill folders; a support file is still checked above.
-        for (const name of await readdir(join(old.home, source))) {
-          const directory = join(old.home, source, name)
-          if ((await readdir(directory)).length === 0) await rm(directory, { recursive: true })
-        }
+        // The retired workflow skill is part of every earlier layout, the dev build's included.
+        const workflow = join(source, "holyagent-workflow", "SKILL.md")
+        const shipped = (
+          await Bun.file(
+            new URL("./fixtures/retired-codex-holyagent-workflow.md", import.meta.url),
+          ).text()
+        ).replaceAll("\r\n", "\n")
+        await Bun.write(join(old.home, workflow), shipped)
+        receipt.files[workflow] = Bun.CryptoHasher.hash("sha256", shipped, "hex")
         if (catalog === "three-skill") {
           const former = join(source, "hillclimb-iteration", "SKILL.md")
           const prior = (

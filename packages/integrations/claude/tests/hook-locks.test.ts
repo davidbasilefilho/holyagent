@@ -11,7 +11,8 @@ import { freshPlugin } from "./built.ts"
 import { BUN_FOLDER, pathEnv, systemEnv } from "./host.ts"
 
 // These tests run real processes against locks that live processes hold, so that the agent-launch
-// hook is seen to stop waiting on its own inside the 10 second timeout the host kills it at.
+// hook is seen to record a launch without waiting for any of them: the host kills it after 10
+// seconds, and parallel launches used to fail with StateLocked while a state commit held the lock.
 
 let home: string
 beforeAll(async () => {
@@ -105,7 +106,7 @@ const WRITER = {
 const project = async (mode: "branch" | "local") => {
   const dir = await initRepo()
   await seed(dir, { "a.txt": "a\n" })
-  if (mode === "local") await sh(dir, ["git", "config", "holyagent.stateMode", "local"])
+  await sh(dir, ["git", "config", "holyagent.stateMode", mode])
   await checkedCli(["intent", "create"], '{"objective":"Ship it"}', dir)
   const { stdout } = await checkedCli(["assignment", "dispatch"], JSON.stringify(WRITER), dir)
   const [fields = "", prompt = ""] = stdout.split("\nprompt:\n")
@@ -189,10 +190,10 @@ const stateLockOf = async (dir: string, mode: "branch" | "local") => {
 }
 
 describe("agent-launch hook and CLI processes contending for the state lock", () => {
-  test("each finishes or fails with StateLocked inside its wait, and the state stays whole", async () => {
+  test("every hook records its launch while the CLI commands wait for the lock, and the state stays whole", async () => {
     const { dir, id, prompt } = await project("branch")
     const lock = await stateLockOf(dir, "branch")
-    // The lock is held for 2 seconds while all six processes queue for it.
+    // The lock is held for 2 seconds while all six processes start.
     await holdLock(lock)
 
     const [release, created, hooks] = await Promise.all([
@@ -222,89 +223,71 @@ describe("agent-launch hook and CLI processes contending for the state lock", ()
     expect(creates, diagnostic).toHaveLength(3)
     expect(launches, diagnostic).toHaveLength(3)
 
-    // A CLI command waits up to 30 seconds and a hook 5, so none can fail for a lock held 2.
+    // A CLI command waits up to 30 seconds for a lock held 2.
     for (const result of creates) {
       expect(result.code, diagnostic).toBe(0)
       expect(result.ms, diagnostic).toBeLessThan(30_000)
     }
+    // A hook takes no lock: none is killed and none hands the launch back.
     for (const result of launches) {
       expect(result.killed, diagnostic).toBe(false)
       expect(result.code, diagnostic).toBe(0)
-      // The host timeout bounds the process; parent observation also includes scheduling and work
-      // outside the lock wait. The held-lock tests below check the shared wait and hand-back.
-      // It recorded the launch or handed it back; it neither failed nor hung.
-      expect(result.stdout, diagnostic).toMatch(
-        /recorded agent agent-\d for|could not record the launch of .* \(StateLocked\)/,
-      )
+      expect(result.stdout, diagnostic).toMatch(/recorded agent agent-\d for/)
+      expect(result.stdout, diagnostic).not.toContain("could not record")
     }
 
-    // No write was lost or half made: every Intent that was created is listed, and the records are
-    // all committed on the state branch, so the state worktree is clean apart from local files.
+    // No write was lost or half made: every Intent that was created is listed, the agent of the
+    // launches is in the Assignment, and the records are all committed on the state branch, so the
+    // state worktree is clean apart from local files.
     expect(
       (await checkedCli(["intent", "list"], "", dir)).stdout.match(/Contended \d/g),
     ).toHaveLength(3)
     const shown = await checkedCli(["assignment", "show", id, "--full"], "", dir)
-    const recorded = launches.filter((result) => result.stdout.includes("recorded agent")).length
-    // The lock is unfair, so the CLI commands may keep it past every hook's wait: a hook need not
-    // have recorded, but one that did left its agent in the Assignment.
-    if (recorded > 0) expect(shown.stdout).toMatch(/agent: agent-\d/)
+    expect(shown.stdout).toMatch(/agent: agent-\d/)
     expect(await sh(dirname(dirname(lock)), ["git", "status", "--porcelain"])).toBe("")
   }, 90_000)
 })
 
 describe("the agent-launch hook under the host's kill", () => {
   const locks = {
-    branch: async (dir: string) => {
-      // The ready and migration markers are gone, as for the first hook of a work tree, so the hook
-      // takes the worktree lock and then the state lock for the migration and again for the record.
-      const own = join(dir, ".git", "holyagent")
-      const markers = [
-        ...(await filesIn(own, "*.ready")),
-        ...(await filesIn(join(own, "migrated"), "*")),
-      ]
-      expect(markers).toHaveLength(2)
-      await Promise.all(markers.map((marker) => Bun.file(marker).delete()))
-      return join(own, "worktree.lock")
-    },
-    local: async (dir: string) => {
-      // The clone's exclude file has lost the entry, so the hook takes the exclude lock to add it.
-      await Bun.write(join(dir, ".git", "info", "exclude"), "")
-      return join(dir, ".git", "holyagent", "exclude.lock")
-    },
+    // The lock of the worktree of the state branch, which its creation and checkout hold.
+    branch: async (dir: string) => join(dir, ".git", "holyagent", "worktree.lock"),
+    // The lock of the clone's exclude file, which the `local` mode takes to add its entry.
+    local: async (dir: string) => join(dir, ".git", "holyagent", "exclude.lock"),
   } as const
 
   test.each(["branch", "local"] as const)(
-    "exits by itself with the StateLocked hand-back in the %s mode while every lock on its path is held",
+    "records the launch in the %s mode while every lock on its path is held, and takes none of them",
     async (mode) => {
       const { dir, id, prompt } = await project(mode)
       const first = await locks[mode](dir)
       const state = await stateLockOf(dir, mode)
-      // The first lock of the path is let go after 1.5 seconds, so the hook moves on to the state
-      // lock, which is held for good; only the deadline can end its wait.
+      // Both locks are held for good: only a hook that never asks for them can finish.
       await Promise.all([holdLock(first), holdLock(state)])
-      const [release, attempted] = await Promise.all([
-        releaseAfter(first, 1500),
-        observe("agent-launch (agent-1)", () => hostRun(launch(prompt, "agent-1"), dir)),
-      ])
-      console.info(`Held ${mode} lock release:`, release)
-      const diagnostic = JSON.stringify({ release, child: attempted.trace }, null, 2)
-      expect(release.error, diagnostic).toBeNull()
+      const attempted = await observe("agent-launch (agent-1)", () =>
+        hostRun(launch(prompt, "agent-1"), dir),
+      )
+      const diagnostic = JSON.stringify({ child: attempted.trace }, null, 2)
       const result = attempted.value
       if (result === null) throw new Error(diagnostic)
 
       expect(result.killed, diagnostic).toBe(false)
       expect(result.code, diagnostic).toBe(0)
       expect(result.stderr, diagnostic).toBe("")
-      expect(result.stdout, diagnostic).toContain(
-        `could not record the launch of ${id} (StateLocked)`,
-      )
-      // It waited for the locks it was denied, then stopped well before the host's kill.
-      expect(result.ms, diagnostic).toBeGreaterThanOrEqual(4000)
+      expect(result.stdout, diagnostic).toContain(`recorded agent agent-1 for ${id}`)
       expect(result.ms, diagnostic).toBeLessThan(result.timeoutMs - 2000)
-      await Bun.file(state).delete()
-      expect(
-        (await checkedCli(["assignment", "show", id, "--full"], "", dir)).stdout,
-      ).not.toContain("agent-1")
+      // Both locks are still the test's, and reads, which take none, already show the agent.
+      expect(await Bun.file(first).text()).toContain('"token":"held"')
+      expect(await Bun.file(state).text()).toContain('"token":"held"')
+      expect((await checkedCli(["assignment", "show", id, "--full"], "", dir)).stdout).toContain(
+        "agent: agent-1",
+      )
+      await Promise.all([Bun.file(first).delete(), Bun.file(state).delete()])
+      // The next state change writes the launch into the record.
+      await checkedCli(["intent", "create"], '{"objective":"After"}', dir)
+      expect((await checkedCli(["assignment", "show", id, "--full"], "", dir)).stdout).toContain(
+        "agent: agent-1",
+      )
     },
     60_000,
   )

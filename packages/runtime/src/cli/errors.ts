@@ -79,6 +79,7 @@ const REFUSED_ERRORS = new Set([
   "IntentClosed",
   "IntentHasOpenWork",
   "InvalidTransition",
+  "DirectStartRefused",
   "OwnershipConflict",
   "DependencyNotAccepted",
   "InsufficientAcceptance",
@@ -113,6 +114,8 @@ const HINTS: Readonly<Record<string, string>> = {
     "Settle those Assignments, or close again with `--drop <reason>` to cancel the Ready and Running ones.",
   InvalidTransition:
     "Check the state with `holyagent assignment show <id>` and use the command that fits it.",
+  DirectStartRefused:
+    "Dispatch it to a specialist with `holyagent assignment dispatch <id>`; direct work is for the root's own writing.",
   OwnershipConflict: "Wait for the Running writer to close, or narrow the ownership paths.",
   DependencyNotAccepted:
     "Close and accept the dependency first (`holyagent assignment accept <id>`), then dispatch.",
@@ -130,7 +133,7 @@ const HINTS: Readonly<Record<string, string>> = {
   BrowserLaunchFailed:
     "Check the message: install uv (uvx) and a Chromium as `holyagent doctor` says, then restart the session; run `holyagent doctor` to see what the headless browser-use form needs.",
   StateModeRefused:
-    "Leave the mode as it is and work with it. To change it deliberately, move the records by hand first: the command never moves or deletes them.",
+    "Leave the setting as it is and work with it. To change a mode deliberately, move the records by hand first: the command never moves or deletes them. A user-wide write needs an origin; without one, add --clone.",
   CodexCloudExportFailure:
     "Check the output path and run `holyagent-cli setup codex cloud --help`.",
   CodexCloudProfileFailure:

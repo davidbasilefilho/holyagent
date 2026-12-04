@@ -18,6 +18,7 @@ import {
   closeAssignment,
   dispatch as dispatchDomain,
   record as recordDomain,
+  startDirect,
 } from "../domain/lifecycle.ts"
 import { Revision } from "../domain/primitives.ts"
 import { findAssignment, findIntent, type Project } from "../domain/project.ts"
@@ -29,7 +30,7 @@ import { stateDirectory } from "../state/layout.ts"
 import { workTreeKey } from "../state/local.ts"
 import { validateOperationalResources } from "../state/operational.ts"
 import type { Snapshot } from "../state/store.ts"
-import { operationalWorktrees } from "../state/tree.ts"
+import { operationalGitDirectory, operationalWorktrees } from "../state/tree.ts"
 import { artifactFile } from "./artifacts.ts"
 import { type Context, decode, requireCapability, resolveIntent, withState } from "./context.ts"
 import { JsonReport, renderJsonReport } from "./jsonreport.ts"
@@ -53,6 +54,7 @@ const Reference = Schema.Struct({ id: AssignmentId })
 export const schemas = {
   create: Draft,
   dispatch: Schema.Union([Reference, Draft]),
+  start: Reference,
   record: Schema.Union([
     Schema.Struct({ id: AssignmentId, agent: Schema.String }),
     Schema.Struct({ id: AssignmentId, failed: Schema.Literal(true) }),
@@ -99,9 +101,12 @@ const validateResources = (
   assignment: Pick<Assignment, "operationalResources">,
 ) =>
   assignment.operationalResources?.length
-    ? operationalWorktrees(root, context.env).pipe(
-        Effect.flatMap((roots) =>
-          validateOperationalResources(assignment.operationalResources ?? [], roots),
+    ? Effect.all([
+        operationalWorktrees(root, context.env),
+        operationalGitDirectory(root, context.env),
+      ]).pipe(
+        Effect.flatMap(([roots, gitDirectory]) =>
+          validateOperationalResources(assignment.operationalResources ?? [], roots, gitDirectory),
         ),
       )
     : Effect.void
@@ -253,6 +258,29 @@ export const dispatch = (context: Context, input: typeof schemas.dispatch.Encode
             }),
           )
         }),
+    )
+  })
+
+/**
+ * Starts a Ready Assignment as direct work of the root: no brief, agent or launch to record. It
+ * checks the ownership, dependencies and resources as a dispatch does, and closes with evidence and
+ * acceptance as delegated work does.
+ */
+export const start = (context: Context, input: typeof schemas.start.Encoded) =>
+  Effect.gen(function* () {
+    const request = yield* decode(schemas.start, input)
+    const at = yield* now
+    return yield* withState(context, "assignment.start", "ifPresent", ({ root, update }) =>
+      update((snapshot) =>
+        Effect.gen(function* () {
+          yield* validateResources(
+            context,
+            root,
+            yield* findAssignment(snapshot.project, request.id),
+          )
+          return yield* startDirect(snapshot.project, request.id, at, workTreeKey(root))
+        }),
+      ).pipe(Effect.map(({ assignment }) => assignment)),
     )
   })
 

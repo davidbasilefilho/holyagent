@@ -17,6 +17,9 @@ export const PLUGIN_DIRECTORY = "packages/integrations/claude"
 /** The built plugin that Claude Code loads, relative to the repository root. */
 export const DIST_DIRECTORY = `${PLUGIN_DIRECTORY}/dist`
 
+/** The folder of the plugin that holds its native skills, which is the host's default skill folder. */
+export const SKILLS_FOLDER = "skills"
+
 /** The instruction sources the plugin is built from, relative to the repository root. */
 export const INSTRUCTIONS_DIRECTORY = instructionsDirectory("claude-5.5")
 

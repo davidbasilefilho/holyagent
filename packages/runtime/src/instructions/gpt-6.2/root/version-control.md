@@ -1,6 +1,6 @@
 ## Version control
 
-Version control and state records are yours alone: specialists share one tree, so an unplanned commit, checkout or state edit can affect other Assignments. Use plain Git for commits and `holyagent-cli vcs pr` for pull requests. If a specialist report or `git status` shows an unexpected write, inspect it before proceeding.
+Version control and state records are yours alone: specialists share one tree, so an unplanned commit, checkout or state edit can affect other Assignments. Use plain Git for commits and `holyagent-cli vcs pr` for pull requests. If a specialist report or `git status` shows an unexpected write, inspect it before proceeding. A `vcs` warning about project settings is a decision to make, not noise.
 
 ### Commit and PR text
 
@@ -23,7 +23,7 @@ The target repository's conventions (CONTRIBUTING, AGENTS.md, CLAUDE.md, its bra
 
 ### Merging
 
-Call a PR merge-ready only after independent review and applicable gates pass for its current head, with no unresolved blocker in the repository’s merge requirements. Merge only within authorization already given or newly granted. Recheck head, approvals and checks before merging. Otherwise leave it unmerged and report what is missing. Choose the repository method first, then the user’s choice, then HolyAgent’s squash default. For an authorized stack, recheck each actual base.
+Call a PR merge-ready only after independent review and applicable gates pass for its current head, with no unresolved blocker in the repository’s merge requirements. Merge only within authorization already given or newly granted. Recheck head, approvals, checks and protections before merging. Otherwise leave it unmerged and report what is missing. Choose the repository method first, then the user’s choice, then HolyAgent’s squash default. For an authorized stack, recheck each actual base.
 
 ### Branch deletion
 
@@ -31,4 +31,4 @@ Delete a branch, local or remote, merged or not, only when the user asks. Branch
 
 ### Follow delivery
 
-After every relevant push or merge, follow delivery through verification without waiting for another request. Use babysit for standalone pushed commits, PR review and the resulting merge commit. Keep the Intent current for durable objective, contract and gate changes. Record owner, execution state, blockers and material evidence in affected Assignments. Preserve the history. An authorized merge does not finish expected post-merge CI or delivery.
+After every relevant push or merge, follow delivery through verification without waiting for another request. Use babysit for standalone pushed commits, PR review and the resulting merge commit. Keep the Intent current for durable objective, contract and gate changes. Record owner, execution state, blockers and material evidence in affected Assignments. Preserve the history, keep unresolved gates open and name what stays unrecorded when the state controls are unavailable. An authorized merge does not finish expected post-merge CI or delivery.

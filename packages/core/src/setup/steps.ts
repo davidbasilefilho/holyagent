@@ -33,7 +33,12 @@ import { reportSetupActivity, withSetupPhase } from "./progress.ts"
 import { added, failed, hint, present, type Report, skipped } from "./report.ts"
 import { type Scope, settingsFile } from "./scope.ts"
 import { prepareSearchToolLines } from "./search-tools.ts"
-import { type CacheTtl, mergeUserSettings, undoUserSettings } from "./settings.ts"
+import {
+  type CacheTtl,
+  type ClaudeChoices,
+  mergeUserSettings,
+  undoUserSettings,
+} from "./settings.ts"
 import { EMPTY_BUNFIG, Shell } from "./shell.ts"
 import {
   checkT3Prerequisites,
@@ -42,10 +47,6 @@ import {
   t3SettingsFile,
   undoT3Settings,
 } from "./t3-settings.ts"
-
-/** Why ctx7 is left out of a claude.ai cloud session. */
-const CLOUD_SKIP =
-  "skipped in a claude.ai cloud session (CLAUDE_CODE_REMOTE=true), which has no machine of yours to install it on"
 
 /**
  * The directory every setup child runs in: the home directory, not the process directory, which is
@@ -139,6 +140,8 @@ export type SetupTarget = (typeof SETUP_TARGETS)[number]
 /** What `holyagent setup` was asked to do. */
 export interface SetupOptions {
   readonly subagentCacheTtl: CacheTtl
+  /** The opt-in Claude Code settings to write (see {@link ClaudeChoices}); none when absent. */
+  readonly claude?: ClaudeChoices
   readonly dryRun: boolean
   readonly skipCtx7: boolean
   /** Standard host setup verifies a read-only documentation query from a disposable profile. */
@@ -195,12 +198,12 @@ export interface SetupOptions {
  * its own result first, and a step that fails does not stop the next one, except that when the
  * capability choices cannot be saved the Pi packages, tool settings and T3 steps are not run, so no
  * package changes without the config that explains it. On a dry run nothing is installed or
- * written, and the lines say what would be. In a claude.ai cloud session ctx7 is skipped, and the
- * settings are still merged. With `undo` only settings change: the values setup recorded adding are
- * removed from the chosen scope's file and from the Pi tool settings files ({@link
- * undoPiToolSettings}) and T3's ({@link undoT3Settings}); ctx7 and the Pi packages stay installed.
- * A `project` or `local` target that is a symlink is refused with a `!` line and nothing is written
- * to the settings.
+ * written, and the lines say what would be. In a claude.ai cloud session ctx7 is installed like
+ * anywhere else, and the settings are merged. With `undo` only settings change: the values setup
+ * recorded adding are removed from the chosen scope's file and from the Pi tool settings files
+ * ({@link undoPiToolSettings}) and T3's ({@link undoT3Settings}); ctx7 and the Pi packages stay
+ * installed. A `project` or `local` target that is a symlink is refused with a `!` line and nothing
+ * is written to the settings.
  */
 export const setup = Effect.fn("setup")(function* (sourceEnv: Env, options: SetupOptions) {
   const scope = options.scope ?? "user"
@@ -375,23 +378,15 @@ export const setup = Effect.fn("setup")(function* (sourceEnv: Env, options: Setu
             ),
           ]),
         ]
-      : cloud
-        ? [
-            report(() => [
-              skipped(
-                `ctx7: ${CLOUD_SKIP}${options.verifyAnonymousCtx7 ? "; anonymous documentation readiness was not verified" : ""}`,
-              ),
-            ]),
-          ]
-        : [
-            phase(
-              "Context7",
-              asStep(
-                "ctx7",
-                installCtx7(env, options.dryRun, options.verifyAnonymousCtx7, options.cwd),
-              ),
+      : [
+          phase(
+            "Context7",
+            asStep(
+              "ctx7",
+              installCtx7(env, options.dryRun, options.verifyAnonymousCtx7, options.cwd),
             ),
-          ]),
+          ),
+        ]),
     ...(piUsed
       ? [
           report(() => [hint(`form: ${describeForm(form)}`)]),
@@ -584,6 +579,7 @@ export const setup = Effect.fn("setup")(function* (sourceEnv: Env, options: Setu
                 env,
                 file,
                 subagentCacheTtl: options.subagentCacheTtl,
+                ...(options.claude === undefined ? {} : { choices: options.claude }),
                 dryRun: options.dryRun,
               }),
             ),

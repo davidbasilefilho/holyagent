@@ -3,6 +3,7 @@ import { Effect, Schema, SchemaGetter } from "effect"
 import { RoleTask } from "../domain/route.ts"
 import { CODEX_ROUTES } from "../pi/codex/routes.ts"
 import { EvidenceDataset } from "../routing/evidence.ts"
+import { StateMode } from "../state/mode.ts"
 import { CAPABILITIES, type CapabilityFeature } from "./capabilities.ts"
 
 /**
@@ -20,10 +21,12 @@ export const VcsSettings = Schema.Struct({
   /** Phrases of the message check that this project's domain uses legitimately. */
   allowWords: Schema.optionalKey(Schema.Array(Schema.String)),
   /**
-   * No longer used: only git config `holyagent.stateBranch` names the state branch, since a file of
-   * the repository must not pick the branch the commands commit on. Accepted so a file that has it
-   * still reads.
+   * Where the project keeps its state (`branch`, `work` or `local`). Read only from the default
+   * branch on `origin/HEAD`, under the clone's git config and the user's entry for the project (see
+   * `resolveSettings`).
    */
+  stateMode: Schema.optionalKey(StateMode),
+  /** The name of the state branch, used only in `branch` mode; resolved like `stateMode`. */
   stateBranch: Schema.optionalKey(Schema.String),
 })
 /** The `vcs` section of `.holyagent/config.json`. */

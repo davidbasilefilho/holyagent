@@ -1,10 +1,11 @@
 import { version } from "../../../../../package.json" with { type: "json" }
 import { type RoleTask, ROUTES } from "../../../../core/src/domain/route.ts"
-import visualCaptures from "../../instructions/gpt-6.2/roles/reviewer-visual/captures.md" with { type: "text" }
+import visualCaptures from "../../instructions/gpt-6.2/roles/reviewer/visual/captures.md" with { type: "text" }
 import evidenceAndSteering from "../../instructions/gpt-6.2/root/evidence-and-steering.md" with { type: "text" }
+import evidenceArbitration from "../../instructions/gpt-6.2/root/evidence-arbitration.md" with { type: "text" }
 import recoverWork from "../../instructions/gpt-6.2/root/recover-work.md" with { type: "text" }
 import libraryDocumentation from "../../instructions/gpt-6.2/specialist/library-documentation.md" with { type: "text" }
-import { usesLibraryDocumentation } from "../../instructions/role-guidance.ts"
+import { usesLibraryDocumentation } from "../../instructions/library-documentation.ts"
 import catalog from "./catalog.generated.json" with { type: "json" }
 
 /** The package version used by Codex's plugin cache. */
@@ -22,18 +23,20 @@ export const CODEX_MODEL = "gpt-6.2-sol"
 /** The ordinary root reasoning effort for native Codex. */
 export const CODEX_DEFAULT_EFFORT = "medium"
 
-/** Native startup note. The plugin skill holds the detailed workflow. */
-export const CODEX_STARTUP_GUIDANCE = `# HolyAgent
+/** Native startup note: the root rules Codex has no agent file to carry. Skills hold the rest. */
+export const CODEX_STARTUP_NOTE = `# HolyAgent
 
 If you are a specialist, stay in your assigned scope, verify your result, and report it to the root. Do not delegate.
 
-If you are the root, handle straightforward work directly. For independent work, visual work or material risk, load the HolyAgent workflow skill before editing, delegating or asking for independent review. When delegating library research, use a documentation-capable role. Use only the native tools the host actually exposes. If delegation is unavailable, continue authorized direct work and leave required independent checks open.
+If you are the root, handle straightforward work directly and verify the result at its real entry point. For independent work, give each specialist an Assignment with the outcome, acceptance evidence, inputs, constraints and owned paths. Start only independent work together, sequence the rest and keep each review independent of the work it reviews. When delegating library research, use a documentation-capable role. For visual work, load the HolyAgent dev-server skill first. Use only the native tools the host actually exposes. Ask a decision the user owns through the native question tool, synchronously when it blocks the next action and asynchronously only when the host offers it and independent work can continue; an answer is not an approval. When only specialist work remains, use the native wait tool (on Codex V1 0.172.0, pass \`timeout_ms: 1200000\` when its schema allows it) or completion notices; an activity notice is progress, not completion. Steer a running specialist through the host's supported control when a correction changes its work, stop work whose authorization was withdrawn, and keep valid results and independent work going while a decision is pending. If delegation or another required control is unavailable, say so, continue authorized direct work and leave required independent checks open.
 
-After every relevant push or merge and when opening or updating a pull request, use the HolyAgent babysit skill without waiting for another request. Verify exact-revision checks and reviews, and verify the expected outputs after any authorized merge. Update the durable Intent and affected Assignments when the available state controls support it.
+After every relevant push or merge and when opening or updating a pull request, use the HolyAgent babysit skill without waiting for another request. Verify exact-revision checks and reviews, and verify the expected outputs after any authorized merge. Recheck head, approvals, checks and protections before an authorized merge, and leave a regression, a missing required check or an unresolved review unmerged. Review trust-boundary changes independently. Update the durable Intent and affected Assignments when the available state controls support it, keep unresolved gates open and say what stays unrecorded.
 
 ${recoverWork.trim()}
 
 ${evidenceAndSteering.trim()}
+
+${evidenceArbitration.trim()}
 `
 
 /** One UTF-8 file to stage under the marketplace root or Codex home. */
@@ -118,7 +121,7 @@ export const codexRoleFiles = (): ReadonlyArray<CodexAsset> =>
       independence === "IndependentReview"
         ? "Review independently of implementation. Cite concrete evidence for each material finding."
         : "Report what changed, the checks run and any unresolved blockers."
-    const guidance = [
+    const instructions = [
       `${purpose} ${scope} ${evidence} Keep Unknown or skipped checks distinct from Passed.`,
       ...(usesLibraryDocumentation(roleTask) ? [libraryDocumentation.trim()] : []),
       ...(roleTask === "Reviewer.visual" ? [nativeVisualReview] : []),
@@ -130,7 +133,7 @@ export const codexRoleFiles = (): ReadonlyArray<CodexAsset> =>
         `description = ${JSON.stringify(purpose)}`,
         `model = ${JSON.stringify(CODEX_MODEL)}`,
         `model_reasoning_effort = ${JSON.stringify(effort)}`,
-        `developer_instructions = ${JSON.stringify(guidance)}`,
+        `developer_instructions = ${JSON.stringify(instructions)}`,
         "",
       ].join("\n"),
     }

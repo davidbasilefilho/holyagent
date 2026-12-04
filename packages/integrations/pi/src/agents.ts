@@ -8,6 +8,7 @@ import type { Family } from "../../../runtime/src/instructions/families.ts"
 import { instructionsDirectory } from "../../../runtime/src/instructions/skills.ts"
 import { FFF_TOOLS } from "../../../runtime/src/pi/fff/settings.ts"
 import { providerProfile, PROVIDERS, webChoice } from "../../../runtime/src/pi/provider.ts"
+import { piSkillAccess } from "../../../runtime/src/pi/skills.ts"
 import {
   CODEMODE_TOOL,
   READ_TOOLS,
@@ -112,8 +113,7 @@ export const agentFiles = async (
   const variant = (screen: boolean, form: CapabilityForm = "normal") =>
     specialistFiles({
       instructions: instructionsDirectory(family),
-      guidanceFamily: family,
-      guidanceRoot: "${HOLYAGENT_PI_ROOT}",
+      skills: piSkillAccess(family, "${HOLYAGENT_PI_ROOT}"),
       path: (route) => `${DIST_DIRECTORY}/${folder}/${agentFor(route, screen, form)}.md`,
       // No `model:` or `thinking:`: the package ranks an agent file above the call's parameters on
       // its `Agent` path, and the route values are per user, so the root passes them on each call.

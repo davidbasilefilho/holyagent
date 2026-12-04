@@ -422,8 +422,39 @@ describe("holyagent setup and doctor as commands", () => {
     const result = await cli(["setup", "--dry-run", "--skip-ctx7"])
     expect(result.code).toBe(0)
     expect(result.stderr).toBe("")
-    expect(result.stdout).toContain("+ includeGitInstructions: added false\n")
-    expect(result.stdout).toEndWith("dry run: would add 10, nothing written\n")
+    expect(result.stdout).toContain('+ subagentPromptCacheTtl: added "1h"\n')
+    expect(result.stdout).toEndWith("dry run: would add 7, nothing written\n")
+    expect(await Bun.file(settings()).exists()).toBe(false)
+  })
+
+  test("setup leaves the web tools, git instructions and Opus effort alone unless asked", async () => {
+    const plain = await cli(["setup", "--dry-run", "--skip-ctx7"])
+    for (const key of ["includeGitInstructions", "permissions.deny", "effortLevel"])
+      expect(plain.stdout).not.toContain(key)
+    const asked = await cli([
+      "setup",
+      "--dry-run",
+      "--skip-ctx7",
+      "--deny-native-web",
+      "on",
+      "--omit-git-instructions",
+      "on",
+      "--opus-high-effort",
+      "on",
+    ])
+    expect(asked.code).toBe(0)
+    expect(asked.stdout).toContain("+ includeGitInstructions: added false\n")
+    expect(asked.stdout).toContain('+ permissions.deny: added ["WebSearch","WebFetch"]\n')
+    expect(asked.stdout).toContain('+ modelSettings.claude-opus-5-5.effortLevel: added "high"\n')
+    expect(asked.stdout).toEndWith("dry run: would add 10, nothing written\n")
+    const off = await cli(["setup", "--dry-run", "--skip-ctx7", "--deny-native-web", "off"])
+    expect(off.stdout).toEndWith("dry run: would add 7, nothing written\n")
+  })
+
+  test("setup refuses an opt-in value other than on or off", async () => {
+    const result = await cli(["setup", "--skip-ctx7", "--deny-native-web", "yes"])
+    expect(result.code).not.toBe(0)
+    expect(result.stderr).toContain("deny-native-web")
     expect(await Bun.file(settings()).exists()).toBe(false)
   })
 
@@ -431,7 +462,7 @@ describe("holyagent setup and doctor as commands", () => {
     const flags = ["setup", "--skip-ctx7", "--subagent-cache-ttl", "5m"]
     const first = await cli(flags)
     expect(first.code).toBe(0)
-    expect(first.stdout).toEndWith("added 10\n")
+    expect(first.stdout).toEndWith("added 7\n")
     const written = (await Bun.file(settings()).json()) as { subagentPromptCacheTtl?: string }
     expect(written.subagentPromptCacheTtl).toBe("5m")
     const second = await cli(flags)
@@ -455,10 +486,14 @@ describe("holyagent setup and doctor as commands", () => {
     expect(await Bun.file(settings()).text()).toBe("[1]")
   })
 
-  test("setup in a cloud session skips ctx7 and still merges the settings", async () => {
-    const result = await cli(["setup"], { CLAUDE_CODE_REMOTE: "true" })
+  test("setup in a cloud session plans the ctx7 installation like anywhere else and merges the settings", async () => {
+    const plan = await cli(["setup", "--dry-run"], { CLAUDE_CODE_REMOTE: "true" })
+    expect(plan.code).toBe(0)
+    expect(plan.stdout).toContain("ctx7: would install")
+    expect(plan.stdout).not.toContain("skipped in a claude.ai cloud session")
+
+    const result = await cli(["setup", "--skip-ctx7"], { CLAUDE_CODE_REMOTE: "true" })
     expect(result.code).toBe(0)
-    expect(result.stdout.split("\n").filter((line) => line.startsWith("- "))).toHaveLength(1)
     expect(await Bun.file(settings()).exists()).toBe(true)
   })
 
@@ -474,20 +509,17 @@ describe("holyagent setup and doctor as commands", () => {
     expect(result.code).not.toBe(0)
   })
 
-  test("doctor exits 1 on a failing line and 0 when all pass; --fix in a cloud session merges the settings", async () => {
+  test("doctor exits 1 on a failing line, in a cloud session too, where a missing ctx7 fails like anywhere else", async () => {
     const failing = await cli(["doctor"], { CLAUDE_CODE_REMOTE: "true" })
     expect(failing.code).toBe(1)
     expect(failing.stdout).toContain("FAIL settings: ")
-    expect(failing.stdout).toContain(
-      "ctx7: skipped in a claude.ai cloud session; anonymous documentation readiness was not verified",
-    )
-
-    const fixed = await cli(["doctor", "--fix"], { CLAUDE_CODE_REMOTE: "true" })
-    expect(fixed.code).toBe(0)
-    expect(fixed.stdout).toContain("ok   settings: ")
+    expect(failing.stdout).toContain("FAIL ctx7: ")
 
     await writeCompleteSettings(join(home, "claude"))
-    expect((await cli(["doctor"], { CLAUDE_CODE_REMOTE: "true" })).code).toBe(0)
+    const settingsOnly = await cli(["doctor"], { CLAUDE_CODE_REMOTE: "true" })
+    expect(settingsOnly.code).toBe(1)
+    expect(settingsOnly.stdout).toContain("ok   settings: ")
+    expect(settingsOnly.stdout).toContain("FAIL ctx7: ")
   })
 
   test("doctor takes --fix and nothing else", async () => {

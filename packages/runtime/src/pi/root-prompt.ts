@@ -62,7 +62,8 @@ import kimiVersionControl from "../instructions/kimi-k3.1/root/version-control.m
 import kimiWorkflows from "../instructions/kimi-k3.1/root/workflows.md" with { type: "text" }
 import kimiHistoryRules from "../instructions/kimi-k3.1/shared/history-rules.md" with { type: "text" }
 import kimiPrecedence from "../instructions/kimi-k3.1/shared/precedence.md" with { type: "text" }
-import { GUIDANCE_MARKER, guidanceRouter, stripCitations } from "../instructions/skills.ts"
+import { SKILL_ROUTER_MARKER, skillRouter, stripCitations } from "../instructions/skills.ts"
+import { piSkillAccess } from "./skills.ts"
 
 /**
  * The sections of the root prompt as files of a family's `root/` folder, in prompt order: the same
@@ -166,10 +167,13 @@ const TEXTS: Readonly<Record<PiFamily, Readonly<Record<string, string>>>> = {
   },
 }
 
-/** Renders the selected family’s source section with its final private guidance paths. */
+/** Renders the selected family’s source section with its final skill paths. */
 export const piRootSection = (family: PiFamily, file: string): string =>
   stripCitations(TEXTS[family][file] ?? "")
-    .replace(GUIDANCE_MARKER, guidanceRouter("root", family, "${HOLYAGENT_PI_ROOT}"))
+    .replace(
+      SKILL_ROUTER_MARKER,
+      skillRouter("root", piSkillAccess(family, "${HOLYAGENT_PI_ROOT}")),
+    )
     .trim()
 
 const promptOf = (family: PiFamily): string =>

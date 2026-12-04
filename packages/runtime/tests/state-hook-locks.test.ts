@@ -34,6 +34,7 @@ const filesIn = async (folder: string, pattern: string) =>
 
 const repo = async () => {
   const dir = await initRepo(OWNER)
+  await sh(dir, ["git", "config", "holyagent.stateMode", "branch"])
   await seed(dir, { "a.txt": "a\n" })
   return dir
 }

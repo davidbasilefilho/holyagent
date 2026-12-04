@@ -93,6 +93,17 @@ export class InvalidTransition extends Data.TaggedError("InvalidTransition")<{
   }
 }
 
+/** An Assignment that must be judged independently was about to be done by the root itself. */
+export class DirectStartRefused extends Data.TaggedError("DirectStartRefused")<{
+  readonly id: string
+  readonly reason: string
+}> {
+  /** The description shown to the user. */
+  override get message() {
+    return `${this.id} cannot be started as direct work: ${this.reason}`
+  }
+}
+
 /** A Running writer already owns paths that overlap the ones this writer would own. */
 export class OwnershipConflict extends Data.TaggedError("OwnershipConflict")<{
   readonly id: string

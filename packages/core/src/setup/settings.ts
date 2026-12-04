@@ -32,36 +32,75 @@ export type CacheTtl = (typeof CACHE_TTLS)[number]
 export const ROOT_MODEL = "claude-opus-5-5"
 
 /**
- * The user settings `holyagent setup` makes sure exist: the keys a plugin cannot set itself. The
- * root's effort and compaction window are per-model entries, since a top-level `effortLevel` does
- * not apply to Opus 5.5 and a plugin's own settings honor neither.
+ * The Claude Code settings that setup writes only when asked, each an opt-in because it changes how
+ * Claude Code behaves beyond HolyAgent: no native web tools, no built-in git instructions, and high
+ * effort for the Opus 5.5 root. All are off when absent.
  */
-export const userSettingsDefaults = (subagentCacheTtl: CacheTtl): ReadonlyArray<Default> => [
-  { path: ["attribution", "commit"], value: "" },
-  { path: ["attribution", "pr"], value: "" },
-  { path: ["attribution", "sessionUrl"], value: false },
-  { path: ["includeGitInstructions"], value: false },
-  { path: ["subagentPromptCacheTtl"], value: subagentCacheTtl },
-  { path: ["modelSettings", ROOT_MODEL, "effortLevel"], value: "high" },
-  { path: ["modelSettings", ROOT_MODEL, "autoCompactWindow"], value: 450000 },
-  {
-    path: ["extraKnownMarketplaces", MARKETPLACE.name],
-    value: { source: { source: "github", repo: MARKETPLACE.repo } },
-  },
-  { path: ["enabledPlugins", PLUGIN_ID], value: true },
-  { path: ["permissions", "deny"], value: ["WebSearch", "WebFetch"] },
-]
+export interface ClaudeChoices {
+  /** Add `WebSearch` and `WebFetch` to `permissions.deny`. */
+  readonly denyNativeWeb?: boolean
+  /** Write `includeGitInstructions: false`. */
+  readonly omitGitInstructions?: boolean
+  /** Write `effortLevel: "high"` for the Opus 5.5 root. */
+  readonly highRootEffort?: boolean
+}
+
+/** Every opt-in on, which is what `--undo` has to be able to take back. */
+const EVERY_CHOICE: Required<ClaudeChoices> = {
+  denyNativeWeb: true,
+  omitGitInstructions: true,
+  highRootEffort: true,
+}
+
+/**
+ * The user settings `holyagent setup` makes sure exist: the keys a plugin cannot set itself, plus
+ * the ones `choices` opts into. The root's compaction window (and its effort, when chosen) are
+ * per-model entries, since a top-level `effortLevel` does not apply to Opus 5.5 and a plugin's own
+ * settings honor neither.
+ */
+export const userSettingsDefaults = (
+  subagentCacheTtl: CacheTtl,
+  choices: ClaudeChoices = {},
+): ReadonlyArray<Default> => {
+  const optIn = (chosen: boolean | undefined, entry: Default): ReadonlyArray<Default> =>
+    chosen === true ? [entry] : []
+  return [
+    { path: ["attribution", "commit"], value: "" },
+    { path: ["attribution", "pr"], value: "" },
+    { path: ["attribution", "sessionUrl"], value: false },
+    ...optIn(choices.omitGitInstructions, { path: ["includeGitInstructions"], value: false }),
+    { path: ["subagentPromptCacheTtl"], value: subagentCacheTtl },
+    ...optIn(choices.highRootEffort, {
+      path: ["modelSettings", ROOT_MODEL, "effortLevel"],
+      value: "high",
+    }),
+    { path: ["modelSettings", ROOT_MODEL, "autoCompactWindow"], value: 450000 },
+    {
+      path: ["extraKnownMarketplaces", MARKETPLACE.name],
+      value: { source: { source: "github", repo: MARKETPLACE.repo } },
+    },
+    { path: ["enabledPlugins", PLUGIN_ID], value: true },
+    ...optIn(choices.denyNativeWeb, {
+      path: ["permissions", "deny"],
+      value: ["WebSearch", "WebFetch"],
+    }),
+  ]
+}
 
 /**
  * The defaults to merge into `existing`. `/effort auto` clears the saved level by removing
  * `effortLevel` from the model's entry and leaves the entry, so an Opus 5.5 entry that exists
  * without `effortLevel` is the user's choice of the model default, and the level is not re-added.
  */
-const defaultsFor = (existing: JsonObject, subagentCacheTtl: CacheTtl): ReadonlyArray<Default> => {
+const defaultsFor = (
+  existing: JsonObject,
+  subagentCacheTtl: CacheTtl,
+  choices: ClaudeChoices,
+): ReadonlyArray<Default> => {
   const models = existing["modelSettings"]
   const entry = isJsonObject(models) ? models[ROOT_MODEL] : undefined
   const cleared = isJsonObject(entry) && !("effortLevel" in entry)
-  return userSettingsDefaults(subagentCacheTtl).filter(
+  return userSettingsDefaults(subagentCacheTtl, choices).filter(
     ({ path }) => !(cleared && path[2] === "effortLevel"),
   )
 }
@@ -90,11 +129,13 @@ export const mergeUserSettings = Effect.fn("mergeUserSettings")(function* (optio
   readonly env: Env
   readonly file: string
   readonly subagentCacheTtl: CacheTtl
+  /** The opt-in settings to write besides the always-written ones; none when absent. */
+  readonly choices?: ClaudeChoices
   readonly dryRun: boolean
 }) {
   const { file, env } = options
   const existing = yield* readJsonObject(file)
-  const defaults = defaultsFor(existing, options.subagentCacheTtl)
+  const defaults = defaultsFor(existing, options.subagentCacheTtl, options.choices ?? {})
   const { merged, entries } = applyDefaults(existing, defaults)
   const names = new Set(
     entries.filter((entry) => entry.status === "added").map((entry) => entry.path),
@@ -216,7 +257,7 @@ export const undoUserSettings = Effect.fn("undoUserSettings")(function* (options
   const recorded = yield* readRecorded(env, file)
   const plan: ReadonlyArray<Recorded> = [
     ...recorded,
-    ...userSettingsDefaults("1h")
+    ...userSettingsDefaults("1h", EVERY_CHOICE)
       .filter(({ path }) => !recorded.some((item) => item.path.join(".") === path.join(".")))
       .map(({ path }) => ({ path, value: undefined })),
   ]
@@ -255,7 +296,7 @@ export const undoUserSettings = Effect.fn("undoUserSettings")(function* (options
  */
 export const missingSettingKeys = Effect.fn("missingSettingKeys")(function* (file: string) {
   const existing = yield* readJsonObject(file)
-  return applyDefaults(existing, defaultsFor(existing, "1h"))
+  return applyDefaults(existing, defaultsFor(existing, "1h", {}))
     .entries.filter((entry) => entry.status === "added")
     .map((entry) => entry.path)
 })

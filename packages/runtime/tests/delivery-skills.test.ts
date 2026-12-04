@@ -2,15 +2,12 @@ import { expect, test } from "bun:test"
 
 import { Effect } from "effect"
 
+import { CLAUDE_SKILLS } from "../../integrations/claude/src/agents.ts"
 import { FAMILIES } from "../src/instructions/families.ts"
 import { SKILL_DESCRIPTIONS } from "../src/instructions/skill-catalog.ts"
-import {
-  BABYSIT_SKILL,
-  guidanceRouter,
-  OWNED_GUIDANCE,
-  skillFiles,
-} from "../src/instructions/skills.ts"
-import { CODEX_STARTUP_GUIDANCE, codexSkillFiles } from "../src/setup/codex/assets.ts"
+import { BABYSIT_SKILL, OWNED_SKILLS, skillFiles, skillRouter } from "../src/instructions/skills.ts"
+import { piSkillAccess } from "../src/pi/skills.ts"
+import { CODEX_STARTUP_NOTE, codexSkillFiles } from "../src/setup/codex/assets.ts"
 
 const read = (path: string) => Bun.file(new URL("../../../" + path, import.meta.url)).text()
 const codex = (name: string) =>
@@ -20,16 +17,15 @@ const description = (text: string): unknown =>
   JSON.parse(/^description: (.+)$/m.exec(text)?.[1] ?? "null")
 
 test("the generated catalog has one babysit and identical descriptions for each shipped skill", async () => {
-  const routed = OWNED_GUIDANCE.map(({ name }) => name).toSorted()
+  const routed = OWNED_SKILLS.map(({ name }) => name).toSorted()
   expect(Object.keys(SKILL_DESCRIPTIONS).toSorted()).toEqual(routed)
   for (const family of FAMILIES) {
     const root = await read(`packages/runtime/src/instructions/${family}/root/version-control.md`)
     expect(root).toContain("After every relevant push or merge")
     expect(root).toContain("without waiting for another request")
     expect(root).toContain("Record owner, execution state, blockers and material evidence")
-    expect(guidanceRouter("root", family, "/fixture")).toContain(
-      `/guidance/${family}/${BABYSIT_SKILL.path}`,
-    )
+    const access = family === "claude-5.5" ? CLAUDE_SKILLS : piSkillAccess(family, "/fixture")
+    expect(skillRouter("root", access)).toContain(access.reference("babysit"))
     const files = (
       await Effect.runPromise(skillFiles(family, () => "synthetic source label"))
     ).filter(({ path }) => path.endsWith("/SKILL.md"))
@@ -39,7 +35,9 @@ test("the generated catalog has one babysit and identical descriptions for each 
     for (const { path, content } of files) {
       const name = path.split("/")[0]!
       const host = family === "claude-5.5" ? "claude" : "pi"
-      const shipped = await read(`packages/integrations/${host}/dist/guidance/${family}/${path}`)
+      const shipped = await read(
+        `packages/integrations/${host}/dist/skills/${host === "claude" ? "" : `${family}/`}${path}`,
+      )
       expect(description(shipped)).toBe(SKILL_DESCRIPTIONS[name])
       expect(description(content)).toBe(SKILL_DESCRIPTIONS[name])
       if (name === "babysit")
@@ -67,10 +65,8 @@ test("the generated catalog has one babysit and identical descriptions for each 
   expect(discovery).toContain("opening or updating a pull request")
   expect(discovery).toContain("Follow CI and reviews")
   expect(discovery).toContain("expected outputs after an authorized merge")
-  expect(CODEX_STARTUP_GUIDANCE).toContain("After every relevant push or merge")
-  expect(codex("holyagent-workflow")).toContain(
-    "Confirm the expected post-merge outputs before closing delivery",
-  )
+  expect(CODEX_STARTUP_NOTE).toContain("After every relevant push or merge")
+  expect(CODEX_STARTUP_NOTE).toContain("verify the expected outputs after any authorized merge")
 })
 
 test("synthetic PR with four releases stays open after merge and green CI until every authorized release is verified", () => {

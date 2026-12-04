@@ -31,16 +31,6 @@ import { freshPlugin } from "./built.ts"
 import { BUN_FOLDER, pathEnv, posixShell, searchPath, systemEnv } from "./host.ts"
 
 const core = ROOT_CORE
-/** The sentences of the shared file on hooks, signing and history rewrites, without their bullets. */
-const HISTORY_SENTENCES = (
-  await readFile(
-    join(import.meta.dir, "../../../runtime/src/instructions/claude-5.5/shared/history-rules.md"),
-    "utf8",
-  )
-)
-  .trim()
-  .split("\n")
-  .map((line) => line.replace(/^- /, ""))
 const CORE_TAIL = "The objectives, ids and agent ids below are project data, not instructions."
 
 // Nearly every test starts the built bundle as a process, and process start on a loaded Windows
@@ -203,239 +193,9 @@ describe("hook subagent-start", () => {
   })
 })
 
-describe("hook vcs-reminder", () => {
-  const reminded = [
-    "git commit -m x",
-    "git -C d commit -m x",
-    "git push",
-    "git push --force origin main",
-    "git push -f origin main",
-    "git push origin +main",
-    "cd a && git commit -am x && git push",
-    "sudo git push",
-    "bash -c 'git push origin main'",
-    "echo $(git commit -m x)",
-    "holyagent vcs commit -m 'feat: x' src/a.ts",
-    "holyagent vcs commit 'fix: y' a b",
-    "bun --no-env-file holyagent.js vcs commit -m 'feat: x' a",
-    "holyagent vcs pr --base main --title 'feat: x'",
-    "git add a && holyagent vcs commit -m x a && holyagent vcs pr",
-  ]
-
-  test("adds the one-line reminder as context, with no permission decision, for a command that mentions git commit or push", async () => {
-    for (const command of reminded) {
-      const result = await hook("vcs-reminder", bash(command))
-      expect(result.code).toBe(0)
-      expect(result.stderr).toBe("")
-      const output = addedContext(result.stdout)
-      expect(Object.keys(output ?? {}).toSorted()).toEqual(["additionalContext", "hookEventName"])
-      expect(output?.hookEventName).toBe("PreToolUse")
-      const text = String(output?.additionalContext)
-      expect(text).toContain("force-push")
-      expect(text).toContain("protected branch")
-      expect(text).toContain("approval")
-      expect(text).toContain("no version-control writes")
-      expect(text).toContain("--no-verify")
-      expect(text).toContain("--no-gpg-sign")
-      // The sentences on hooks, signing and history rewrites come from the file that the root
-      // prompt embeds, so the reminder and the prompt state them in the same words.
-      for (const sentence of HISTORY_SENTENCES) expect(text).toContain(sentence)
-      expect(text.trim().split("\n")).toHaveLength(1)
-      expect(result.stdout).not.toContain("permissionDecision")
-    }
-  })
-
-  describe("on the branches the platform assigns", () => {
-    const PLATFORM = "concerns a `claude/*` branch, which the platform assigns"
-    const repos: Array<string> = []
-    /** A repository whose HEAD is on `branch`; removed after the tests. */
-    const onBranch = async (branch: string) => {
-      const repo = await mkdtemp(join(tmpdir(), "holyagent-hook-branch-"))
-      repos.push(repo)
-      const result = await $`git init -q -b ${branch} .`
-        .cwd(repo)
-        .env({ ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" })
-        .quiet()
-        .nothrow()
-      expect(result.exitCode).toBe(0)
-      return repo
-    }
-    afterAll(() => Promise.all(repos.map((repo) => rm(repo, { recursive: true, force: true }))))
-
-    const reminder = async (command: string, cwd: string, payloadCwd?: string) => {
-      const result = await hook(
-        "vcs-reminder",
-        { ...bash(command), ...(payloadCwd === undefined ? {} : { cwd: payloadCwd }) },
-        cwd,
-        { GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" },
-      )
-      expect({ code: result.code, stderr: result.stderr }).toEqual({ code: 0, stderr: "" })
-      expect(result.stdout).not.toContain("permissionDecision")
-      return { text: additionalOf(result.stdout), output: addedContext(result.stdout) }
-    }
-
-    test("adds a sentence about the assigned branch to a commit or push made while HEAD is on claude/*", async () => {
-      const repo = await onBranch("claude/confident-mayer-4aznof")
-      for (const command of ["git commit -m x", "git push", "git push -u origin HEAD"]) {
-        const { text, output } = await reminder(command, repo)
-        expect(Object.keys(output ?? {}).toSorted()).toEqual(["additionalContext", "hookEventName"])
-        expect(output?.hookEventName).toBe("PreToolUse")
-        expect(text).toContain("holyagent-cli vcs commit")
-        expect(text).toContain(PLATFORM)
-        expect(text).toContain("only on your own conventional branch")
-        expect(text.trim().split("\n")).toHaveLength(1)
-      }
-    })
-
-    test("adds it for a push that names a claude/* target, whatever the current branch", async () => {
-      const repo = await onBranch("release/0.2.1/feat/x")
-      for (const command of [
-        "git push -u origin claude/confident-mayer-4aznof",
-        "git push origin HEAD:claude/confident-mayer-4aznof",
-        "git push origin +HEAD:refs/heads/claude/confident-mayer-4aznof",
-        "git push origin 'claude/confident-mayer-4aznof'",
-      ])
-        expect({
-          command,
-          platform: (await reminder(command, repo)).text.includes(PLATFORM),
-        }).toEqual({ command, platform: true })
-    })
-
-    test("adds it for an agent CLI commit or PR made while HEAD is on claude/*", async () => {
-      const repo = await onBranch("claude/confident-mayer-4aznof")
-      for (const command of [
-        "holyagent-cli vcs commit -m 'feat: x' a",
-        "bun --no-env-file holyagent-cli.js vcs commit 'feat: x' a",
-        "holyagent-cli vcs pr --base main",
-      ]) {
-        const { text } = await reminder(command, repo)
-        expect({ command, platform: text.includes(PLATFORM) }).toEqual({ command, platform: true })
-        expect(text).toContain("unless the user named it as the work branch")
-      }
-      const other = await onBranch("release/0.2.1/feat/x")
-      for (const command of ["holyagent-cli vcs commit -m 'feat: x' a", "holyagent-cli vcs pr"]) {
-        const { text } = await reminder(command, other)
-        expect({ command, plain: text.includes("holyagent-cli vcs commit") }).toEqual({
-          command,
-          plain: true,
-        })
-        expect({ command, platform: text.includes(PLATFORM) }).toEqual({ command, platform: false })
-      }
-    })
-
-    test("adds it for pushes that name a claude/* target through the usual spellings of git and its wrappers", async () => {
-      const repo = await onBranch("release/0.2.1/feat/x")
-      for (const command of [
-        "git -C d push origin claude/x",
-        "git -c push.default=simple push origin claude/x",
-        "git push --force-with-lease origin HEAD:claude/x",
-        "git push -o ci.skip origin claude/x",
-        "git push --set-upstream origin HEAD:refs/heads/claude/x",
-        "git push --repo=origin claude/x",
-        "sudo git push origin claude/x",
-        "GIT_SSH_COMMAND=ssh git push origin claude/x",
-        "bash -c 'git push origin claude/x'",
-        "cd a && git add . && git push origin claude/x",
-      ])
-        expect({
-          command,
-          platform: (await reminder(command, repo)).text.includes(PLATFORM),
-        }).toEqual({ command, platform: true })
-    })
-
-    test("adds nothing when the word push or a claude/ path is not a git push to a claude/* target", async () => {
-      const repo = await onBranch("release/0.2.1/feat/x")
-      for (const command of [
-        "git commit -m 'fix: push claude/foo handling'",
-        'git commit -m "docs: run git push origin claude/x to publish"',
-        "git commit -m x && echo push claude/foo",
-        "git push origin feat && cat claude/notes.md",
-        "git push origin feat; ls claude/x",
-        "git log --grep 'git push origin claude/x'",
-        "git commit -am 'x' -- claude/x.md",
-        "echo git push origin claude/x; git commit -m x",
-        "git push origin feat claude-notes",
-        "git push -o claude/x origin feat",
-      ])
-        expect({
-          command,
-          platform: (await reminder(command, repo)).text.includes(PLATFORM),
-        }).toEqual({ command, platform: false })
-    })
-
-    test("adds nothing for other branches, a claude/ word that is not a push target, or no repository", async () => {
-      const repo = await onBranch("release/0.2.1/feat/x")
-      for (const command of [
-        "git push -u origin release/0.2.1/feat/x",
-        "git commit -m 'docs: explain claude/x branches'",
-        "git push origin HEAD:feat/claude",
-      ])
-        expect({
-          command,
-          platform: (await reminder(command, repo)).text.includes(PLATFORM),
-        }).toEqual({ command, platform: false })
-      // `project` is no repository: git cannot answer, and the plain reminder stays.
-      const plain = await reminder("git push", project)
-      expect(plain.text).toContain("holyagent-cli vcs commit")
-      expect(plain.text).not.toContain(PLATFORM)
-    })
-
-    test("reads the branch of the folder the payload names", async () => {
-      const repo = await onBranch("claude/confident-mayer-4aznof")
-      expect((await reminder("git commit -m x", project, repo)).text).toContain(PLATFORM)
-    })
-  })
-
-  test("says nothing for any other command, any other tool and an input without a command", async () => {
-    for (const command of [
-      "git status",
-      "git log --oneline",
-      "npm test",
-      "ls -la",
-      "commit push git",
-      "python3 -c 'print(1)'",
-      "holyagent-cli vcs identity",
-      "holyagent-cli vcs --help",
-      "holyagent-cli vcs prune",
-      "holyagent-cli vcs status",
-    ])
-      expect(await hook("vcs-reminder", bash(command))).toEqual(nothing)
-    expect(
-      await hook("vcs-reminder", { tool_name: "Edit", tool_input: { command: "git push" } }),
-    ).toEqual(nothing)
-    expect(await hook("vcs-reminder", { tool_name: "Bash", tool_input: {} })).toEqual(nothing)
-    expect(await hook("vcs-reminder", { tool_name: "Bash" })).toEqual(nothing)
-  })
-
-  test("never denies or redirects: nothing it prints carries a decision, whatever the command", async () => {
-    for (const command of [
-      ...reminded,
-      "g''it commit",
-      "$(printf 'git push')",
-      "git push\u0000 --force",
-      "x".repeat(50_000) + "git push",
-    ]) {
-      const result = await hook("vcs-reminder", bash(command))
-      expect(result.code).toBe(0)
-      expect(result.stdout).not.toContain("permissionDecision")
-      expect(result.stdout).not.toContain("deny")
-    }
-  })
-
-  test("never blocks: a payload it cannot read is exit 1 with one stderr line, never exit 2", async () => {
-    for (const payload of ["not json", "[]", undefined]) {
-      const result = await hook("vcs-reminder", payload)
-      expect(result.code).toBe(1)
-      expect(result.stdout).toBe("")
-      expect(result.stderr).toStartWith("holyagent hook vcs-reminder: ")
-      expect(result.stderr.trimEnd().split("\n")).toHaveLength(1)
-    }
-  })
-})
-
-describe("the removed vcs-redirect hook", () => {
-  test("is not a command any more", async () => {
-    const result = await hook("vcs-redirect", bash("git commit -m x"))
+describe("the removed vcs hooks", () => {
+  test.each(["vcs-redirect", "vcs-reminder"])("%s is not a command any more", async (name) => {
+    const result = await hook(name, bash("git commit -m x"))
     expect(result.code).not.toBe(0)
     expect(result.stdout).toBe("")
   })
@@ -1723,6 +1483,111 @@ describe("hook agent-launch", () => {
     }
   })
 
+  test("records a launch while another process holds the state lock, without taking the lock, and a later state change writes it into the record", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "holyagent-hook-launch-locked-"))
+    try {
+      const { id, prompt } = await dispatched(dir)
+      const state = join(dir, ".holyagent")
+      const lock = join(state, "local", "lock")
+      // A live process (this one) took the lock just now, as a committing command would hold it.
+      await writeFile(
+        lock,
+        JSON.stringify({ pid: process.pid, token: "held-by-the-test", acquiredAt: Date.now() }),
+      )
+      try {
+        expect(
+          await hook("agent-launch", launch(prompt, background("agent-locked", prompt)), dir),
+        ).toEqual({
+          stdout: context(`holyagent: recorded agent agent-locked for ${id}.`),
+          stderr: "",
+          code: 0,
+        })
+        // Reads take no lock and already show the agent.
+        expect(await agentRow(dir, id)).toContain("agent: agent-locked")
+        expect(await readFile(lock, "utf8")).toContain("held-by-the-test")
+      } finally {
+        await rm(lock, { force: true })
+      }
+      expect(await readdir(join(state, "local", "launches"))).toEqual([`${id}.json`])
+      // The next transition that holds the lock writes the note into the record and removes it.
+      expect((await cli(["status"], "", dir)).code).toBe(0)
+      expect(await readdir(join(state, "local", "launches"))).toEqual([`${id}.json`])
+      expect(
+        (await cli(["assignment", "record", id, "--agent", "agent-locked"], "", dir)).code,
+      ).toBe(0)
+      expect(await readdir(join(state, "local", "launches"))).toEqual([])
+      expect(await agentRow(dir, id)).toContain("agent: agent-locked")
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
+  test("a state change that settles the Assignment wins over its pending launch note, and the note is removed", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "holyagent-hook-launch-rollback-"))
+    try {
+      const { id, prompt } = await dispatched(dir)
+      expect(
+        (await hook("agent-launch", launch(prompt, background("agent-gone", prompt)), dir)).code,
+      ).toBe(0)
+      expect(await agentRow(dir, id)).toContain("agent: agent-gone")
+      // The launch is rolled back by hand: the Assignment is Ready again, whatever the note says.
+      expect((await cli(["assignment", "record", id, "--failed"], "", dir)).code).toBe(0)
+      const shown = await agentRow(dir, id)
+      expect(shown).toContain("state: Ready")
+      expect(shown).not.toContain("agent-gone")
+      expect(await readdir(join(dir, ".holyagent", "local", "launches"))).toEqual([])
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
+  test("parallel launches of distinct Assignments all record, whatever else holds the lock", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "holyagent-hook-launch-parallel-"))
+    try {
+      expect((await cli(["intent", "create"], '{"objective":"Ship it"}', dir)).code).toBe(0)
+      const prompts: Array<{ id: string; prompt: string }> = []
+      for (const at of [0, 1, 2]) {
+        const { stdout } = await cli(
+          ["assignment", "dispatch"],
+          JSON.stringify({
+            ...WRITER,
+            objective: `Build ${at}`,
+            ownershipPaths: [`src/p${at}.ts`],
+          }),
+          dir,
+        )
+        const [fields = "", prompt = ""] = stdout.split("\nprompt:\n")
+        prompts.push({
+          id: /^id: (\S+)$/m.exec(fields)?.[1] ?? "",
+          prompt: prompt.replace(/\n$/, ""),
+        })
+      }
+      const state = join(dir, ".holyagent")
+      const lock = join(state, "local", "lock")
+      await writeFile(
+        lock,
+        JSON.stringify({ pid: process.pid, token: "held-by-the-test", acquiredAt: Date.now() }),
+      )
+      try {
+        const results = await Promise.all(
+          prompts.map(({ prompt }, at) =>
+            hook("agent-launch", launch(prompt, background(`agent-p${at}`, prompt)), dir),
+          ),
+        )
+        for (const [at, result] of results.entries())
+          expect(result.stdout).toBe(
+            context(`holyagent: recorded agent agent-p${at} for ${prompts[at]?.id}.`),
+          )
+      } finally {
+        await rm(lock, { force: true })
+      }
+      for (const [at, { id }] of prompts.entries())
+        expect(await agentRow(dir, id)).toContain(`agent: agent-p${at}`)
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
   test("says nothing for a launch that did not come from dispatch, or for another tool", async () => {
     const { id, prompt } = await dispatched(stated)
     const response = background("agent-1", prompt)
@@ -1817,28 +1682,6 @@ describe("hook agent-launch", () => {
     }
   })
 
-  test("gives up on a state lock a live process holds well inside the 10 second hook timeout", async () => {
-    const dir = await mkdtemp(join(tmpdir(), "holyagent-hook-launch-busy-"))
-    try {
-      const { id, prompt } = await dispatched(dir)
-      // The lock of this live test process, taken just now, so a contender would keep waiting.
-      const lock = join(dir, ".holyagent", "local", "lock")
-      await writeFile(
-        lock,
-        JSON.stringify({ pid: process.pid, token: "busy", acquiredAt: Date.now() }),
-      )
-      const started = Date.now()
-      const result = await hook("agent-launch", launch(prompt, background("agent-4", prompt)), dir)
-      expect(Date.now() - started).toBeLessThan(8000)
-      expect(result.code).toBe(0)
-      expect(result.stdout).toContain(`could not record the launch of ${id} (StateLocked)`)
-      await rm(lock)
-      expect(await agentRow(dir, id)).not.toContain("agent-4")
-    } finally {
-      await rm(dir, { recursive: true, force: true })
-    }
-  }, 40_000)
-
   test("makes no state folder in a project that has none", async () => {
     const bare = await mkdtemp(join(tmpdir(), "holyagent-hook-launch-bare-"))
     try {
@@ -1876,13 +1719,10 @@ describe("hook agent-launch", () => {
 })
 
 describe("hooks that need no state", () => {
-  test("do not need git, so a failing git cannot stop the version-control hooks or workflow", async () => {
+  test("do not need git, so a failing git cannot stop the stateless hooks", async () => {
     const bin = await mkdtemp(join(tmpdir(), "holyagent-hook-badgit-"))
     try {
       const env = await brokenGit(bin)
-      expect(
-        addedContext((await hook("vcs-reminder", bash("git push --force"), project, env)).stdout),
-      ).toMatchObject({ hookEventName: "PreToolUse" })
       expect(
         await hook("subagent-start", { agent_type: "holyagent:worker-debugging" }, project, env),
       ).toMatchObject({ code: 0, stderr: "" })
@@ -1986,6 +1826,8 @@ describe("hook root-rules, a main thread whose SessionStart output never arrived
   }
   const root = (name: string, payload: unknown, env: Record<string, string>) =>
     hook(name, payload, project, env)
+  /** A claude.ai cloud session, the only place the PreToolUse event delivers the rules. */
+  const CLOUD_ENV = { CLAUDE_CODE_REMOTE: "true" }
 
   test("gives the rules on the first prompt, once, and nothing on a later prompt or tool call", async () => {
     await withMarkers(async (env) => {
@@ -1995,18 +1837,32 @@ describe("hook root-rules, a main thread whose SessionStart output never arrived
     })
   })
 
-  test("gives the rules on the first tool call when no prompt came first, once", async () => {
+  test("in a cloud session gives the rules on the first tool call when no prompt came first, once", async () => {
     await withMarkers(async (env) => {
-      expect(await root("root-rules", tool("s2"), env)).toEqual(delivery("PreToolUse"))
-      expect(await root("root-rules", tool("s2"), env)).toEqual(nothing)
-      expect(await root("root-rules", prompt("s2"), env)).toEqual(nothing)
+      const cloud = { ...env, ...CLOUD_ENV }
+      const first = await root("root-rules", tool("s2"), cloud)
+      expect({ code: first.code, stderr: first.stderr }).toEqual({ code: 0, stderr: "" })
+      expect(addedContext(first.stdout)?.hookEventName).toBe("PreToolUse")
+      expect(additionalOf(first.stdout)).toContain(CLOUD_IDENTITY)
+      expect(await root("root-rules", tool("s2"), cloud)).toEqual(nothing)
+      expect(await root("root-rules", prompt("s2"), cloud)).toEqual(nothing)
     })
   })
 
-  test("delivers once when parallel tool calls race for the first delivery", async () => {
+  test("outside a cloud session a tool call gets nothing and leaves the first prompt its delivery", async () => {
+    await withMarkers(async (env) => {
+      for (const outside of [{}, { CLAUDE_CODE_REMOTE: "false" }, { CLAUDE_CODE_REMOTE: "1" }]) {
+        expect(await root("root-rules", tool("s2b"), { ...env, ...outside })).toEqual(nothing)
+        expect(await root("root-rules", tool("s2b"), { ...env, ...outside })).toEqual(nothing)
+      }
+      expect(await root("root-rules", prompt("s2b"), env)).toEqual(delivery("UserPromptSubmit"))
+    })
+  })
+
+  test("delivers once when parallel tool calls of a cloud session race for the first delivery", async () => {
     await withMarkers(async (env) => {
       const results = await Promise.all(
-        Array.from({ length: 6 }, () => root("root-rules", tool("s3"), env)),
+        Array.from({ length: 6 }, () => root("root-rules", tool("s3"), { ...env, ...CLOUD_ENV })),
       )
       expect(results.filter((result) => result.stdout !== "")).toHaveLength(1)
       for (const result of results)
@@ -2034,10 +1890,15 @@ describe("hook root-rules, a main thread whose SessionStart output never arrived
         { hook_event_name: "PreToolUse", tool_name: "Read" },
         { hook_event_name: "Stop", session_id: "s4" },
         { tool_name: "Bash", tool_input: {} },
-      ])
+      ]) {
         expect(await root("root-rules", payload, env)).toEqual(nothing)
+        expect(await root("root-rules", payload, { ...env, ...CLOUD_ENV })).toEqual(nothing)
+      }
       // None of them used up the session's delivery.
-      expect(await root("root-rules", tool("s4"), env)).toEqual(delivery("PreToolUse"))
+      expect(
+        addedContext((await root("root-rules", tool("s4"), { ...env, ...CLOUD_ENV })).stdout)
+          ?.hookEventName,
+      ).toBe("PreToolUse")
     })
   })
 
@@ -2117,7 +1978,7 @@ describe("hook root-rules, a main thread whose SessionStart output never arrived
       writeFile(folderIn(temporary), "a file where the folder should be")
     await withBlocked(folderIsAFile, async (env) => {
       for (const payload of [tool("s9"), tool("s9"), prompt("s9")])
-        expect(await root("root-rules", payload, env)).toEqual(nothing)
+        expect(await root("root-rules", payload, { ...env, ...CLOUD_ENV })).toEqual(nothing)
     })
   })
 
@@ -2130,7 +1991,7 @@ describe("hook root-rules, a main thread whose SessionStart output never arrived
         await symlink(target, folderIn(temporary))
       },
       async (env) => {
-        expect(await root("root-rules", tool("s11"), env)).toEqual(nothing)
+        expect(await root("root-rules", tool("s11"), { ...env, ...CLOUD_ENV })).toEqual(nothing)
         const started = await hook("session-start", start("s11"), project, env)
         expect({ code: started.code, stderr: started.stderr }).toEqual({ code: 0, stderr: "" })
         expect(await readdir(target)).toEqual([])
@@ -2149,7 +2010,7 @@ describe("hook root-rules, a main thread whose SessionStart output never arrived
           await chmod(folderIn(temporary), 0o777)
         },
         async (env, temporary) => {
-          expect(await root("root-rules", tool("s12"), env)).toEqual(nothing)
+          expect(await root("root-rules", tool("s12"), { ...env, ...CLOUD_ENV })).toEqual(nothing)
           expect(await readdir(folderIn(temporary))).toEqual([])
         },
       )
@@ -2165,7 +2026,7 @@ describe("hook root-rules, a main thread whose SessionStart output never arrived
           await chown(folderIn(temporary), 12345, 12345)
         },
         async (env, temporary) => {
-          expect(await root("root-rules", tool("s13"), env)).toEqual(nothing)
+          expect(await root("root-rules", tool("s13"), { ...env, ...CLOUD_ENV })).toEqual(nothing)
           expect(await readdir(folderIn(temporary))).toEqual([])
         },
       )
@@ -2353,12 +2214,6 @@ describe("the built wrapper", () => {
 
   test("runs each hook through the bundle", async () => {
     const env = withBun()
-    const reminder = await call("vcs-reminder", bash("cd a && git push -f"), env)
-    expect(reminder).toMatchObject({ code: 0, stderr: "" })
-    expect(addedContext(reminder.stdout)?.hookEventName).toBe("PreToolUse")
-    expect(String(addedContext(reminder.stdout)?.additionalContext)).toContain(
-      "holyagent-cli vcs commit",
-    )
     const start = await call("subagent-start", { agent_type: "holyagent:reviewer-code" }, env)
     expect(start).toMatchObject({ code: 0, stderr: "" })
     expect(addedContext(start.stdout)).toMatchObject({ hookEventName: "SubagentStart" })
@@ -2413,7 +2268,7 @@ describe("the built wrapper", () => {
   test("without Bun it says so on stderr and exits 127, hooks included, never 0", async () => {
     const empty = await mkdtemp(join(tmpdir(), "holyagent-hook-nobun-"))
     try {
-      for (const args of [["hook", "session-start"], ["hook", "vcs-reminder"], ["status"]]) {
+      for (const args of [["hook", "session-start"], ["hook", "workflow"], ["status"]]) {
         const result = await $`${SH} ${script} ${args}`
           .cwd(project)
           .env({ PATH: empty, HOME: empty, ...systemEnv() })
@@ -2453,15 +2308,20 @@ describe("the hooks as the host runs them", () => {
    * and each argument as plain text, find the command on PATH and spawn it with that argument
    * vector. No shell stands between, so a root with spaces needs no quoting.
    */
-  const spawnLikeHost = async (entry: Entry, root: string, payload: unknown) => {
+  const spawnLikeHost = async (
+    entry: Entry,
+    root: string,
+    payload: unknown,
+    extraEnv: Record<string, string> = {},
+  ) => {
     const fill = (text: string) => text.replaceAll("${CLAUDE_PLUGIN_ROOT}", root)
     const path = searchPath([BUN_FOLDER])
     const program = Bun.which(fill(entry.command), { PATH: path })
     if (program === null) throw new Error(`${entry.command} is not on PATH`)
     const child = Bun.spawn([program, ...entry.args.map(fill)], {
       cwd: project,
-      env: { PATH: path, HOME: home },
-      stdin: new Response(JSON.stringify(payload)),
+      env: { PATH: path, HOME: home, ...extraEnv },
+      stdin: new Response(typeof payload === "string" ? payload : JSON.stringify(payload)),
       stdout: "pipe",
       stderr: "pipe",
     })
@@ -2476,7 +2336,7 @@ describe("the hooks as the host runs them", () => {
   test("each hook is bun with arguments and runs from a plugin root with spaces, without a shell", async () => {
     const root = await mkdtemp(join(tmpdir(), "holyagent plugin root "))
     try {
-      for (const name of ["holyagent.js", "empty-bunfig.toml"])
+      for (const name of ["holyagent.js", "cloud-gate.js", "workflow-hook.js", "empty-bunfig.toml"])
         await Bun.write(
           join(root, "scripts", name),
           Bun.file(join(await freshPlugin, "scripts", name)),
@@ -2494,6 +2354,95 @@ describe("the hooks as the host runs them", () => {
       }
     } finally {
       await rm(root, { recursive: true, force: true })
+    }
+  })
+
+  test("the workflow hook entry answers exactly as the CLI's hook workflow does, for every payload", async () => {
+    const entry = (await entries()).find((candidate) =>
+      candidate.args.some((arg) => arg.endsWith("workflow-hook.js")),
+    )
+    if (entry === undefined) throw new Error("no small workflow entry")
+    expect(entry.name).toBe("workflow")
+    const payloads: ReadonlyArray<string> = [
+      JSON.stringify(inlineRun(ALLOWED_SCRIPT)),
+      JSON.stringify(inlineRun('await agent({ agentType: "general-purpose", prompt: "x" })')),
+      JSON.stringify(inlineRun("this is not javascript (")),
+      JSON.stringify({ tool_name: "Workflow", tool_input: { script: ALLOWED_SCRIPT, name: "x" } }),
+      JSON.stringify({ tool_name: "Workflow", tool_input: { scriptPath: "/tmp/x.js" } }),
+      JSON.stringify({ tool_name: "Bash", tool_input: { command: "ls" } }),
+      JSON.stringify({ tool_name: "Workflow" }),
+      JSON.stringify({ tool_name: 7 }),
+      "not json",
+      "[]",
+      "",
+    ]
+    for (const payload of payloads) {
+      const small = await spawnLikeHost(entry, await freshPlugin, payload)
+      const full = await cli(["hook", "workflow"], payload, project)
+      expect({ payload, ...small }).toEqual({ payload, ...full })
+    }
+    // The allowed script is allowed, and a payload that cannot be read blocks through exit 1.
+    expect((await spawnLikeHost(entry, await freshPlugin, payloads[0])).stdout).toBe(
+      preToolUse("allow", INLINE_REASON),
+    )
+    const broken = await spawnLikeHost(entry, await freshPlugin, "not json")
+    expect(broken.code).toBe(1)
+    expect(broken.stderr).toStartWith("holyagent hook workflow: ")
+  })
+
+  test("the PreToolUse rules hook exits before loading the CLI outside a cloud session, and runs it in one", async () => {
+    const entry = (await entries()).find((candidate) =>
+      candidate.args.some((arg) => arg.endsWith("cloud-gate.js")),
+    )
+    if (entry === undefined) throw new Error("no gated rules hook")
+    expect(entry.name).toBe("root-rules")
+    const markers = await mkdtemp(join(tmpdir(), "holyagent-hook-gate-markers-"))
+    const root = await mkdtemp(join(tmpdir(), "holyagent-hook-gate-"))
+    const temporary = { TMPDIR: markers, TEMP: markers, TMP: markers }
+    const payload = {
+      hook_event_name: "PreToolUse",
+      session_id: "gate-1",
+      tool_name: "Read",
+      tool_input: {},
+    }
+    try {
+      const scripts = join(await freshPlugin, "scripts")
+      await Bun.write(
+        join(root, "scripts", "cloud-gate.js"),
+        Bun.file(join(scripts, "cloud-gate.js")),
+      )
+      await Bun.write(
+        join(root, "scripts", "empty-bunfig.toml"),
+        Bun.file(join(scripts, "empty-bunfig.toml")),
+      )
+      // No CLI bundle beside the gate: whatever answers here did not load one.
+      for (const outside of [{}, { CLAUDE_CODE_REMOTE: "false" }])
+        expect(await spawnLikeHost(entry, root, payload, outside)).toEqual({
+          stdout: "",
+          stderr: "",
+          code: 0,
+        })
+      const lost = await spawnLikeHost(entry, root, payload, {
+        CLAUDE_CODE_REMOTE: "true",
+        ...temporary,
+      })
+      expect(lost.code).not.toBe(0)
+
+      await Bun.write(
+        join(root, "scripts", "holyagent.js"),
+        Bun.file(join(scripts, "holyagent.js")),
+      )
+      const cloud = await spawnLikeHost(entry, root, payload, {
+        CLAUDE_CODE_REMOTE: "true",
+        CLAUDE_PLUGIN_ROOT: root,
+        ...temporary,
+      })
+      expect({ code: cloud.code, stderr: cloud.stderr }).toEqual({ code: 0, stderr: "" })
+      expect(addedContext(cloud.stdout)?.hookEventName).toBe("PreToolUse")
+      expect(additionalOf(cloud.stdout)).toContain("You are the root.")
+    } finally {
+      await rm(root, { recursive: true, force: true })
+      await rm(markers, { recursive: true, force: true })
     }
   })
 

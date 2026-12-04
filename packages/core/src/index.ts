@@ -12,7 +12,7 @@ export { Git, gitLive, type GitResult } from "./vcs/git.ts"
 export { GitHub, githubLive, type RestRequest } from "./vcs/github.ts"
 export { type Capability, type Context, NoActiveIntent, Unauthorized } from "./api/context.ts"
 
-export { handoff, plan, reconcile, stateMode, status } from "./api/overview.ts"
+export { handoff, plan, reconcile, stateBranch, stateMode, status } from "./api/overview.ts"
 /** Strict overview operation schemas. */
 export { schemas as overviewSchemas } from "./api/overview.ts"
 

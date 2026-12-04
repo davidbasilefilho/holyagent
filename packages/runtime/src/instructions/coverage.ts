@@ -178,7 +178,7 @@ const EXISTING_COVERAGE = {
     "R-SCREEN": { section: "root/assignments.md", phrase: "Pass `--screen` in the draft" },
     "R-OWNEDROUTES": {
       section: "root/skills.md",
-      phrase: "Read the relevant HolyAgent guidance file on demand",
+      phrase: "Load the relevant skill by name on demand",
     },
     "R-DEVSERVER": {
       section: "root/skills.md",
@@ -194,7 +194,7 @@ const EXISTING_COVERAGE = {
     },
     "R-BRANCH": {
       section: "root/identity.md",
-      phrase: "Never work on a branch the platform assigns",
+      phrase: "AGENTS.md or CONTRIBUTING, else `git ls-remote --heads`",
     },
     "R-CLOUD-CHECKOUT": {
       section: "root/version-control.md",
@@ -273,38 +273,38 @@ const EXISTING_COVERAGE = {
       section: "specialist/code-quality.md",
       phrase: "the occurrences enforce the same invariant and sharing makes the result simpler",
     },
-    "R-EL": { section: "roles/explorer-lookup/method.md", phrase: "Locate with Grep and Glob" },
-    "R-EM": { section: "roles/explorer-map/method.md", phrase: "Cite a path" },
-    "R-ET": { section: "roles/explorer-trace/method.md", phrase: "Begin at the trigger" },
-    "R-LL": { section: "roles/librarian-lookup/method.md", phrase: "Look in the project first" },
+    "R-EL": { section: "roles/explorer/lookup/method.md", phrase: "Locate with Grep and Glob" },
+    "R-EM": { section: "roles/explorer/map/method.md", phrase: "Cite a path" },
+    "R-ET": { section: "roles/explorer/trace/method.md", phrase: "Begin at the trigger" },
+    "R-LL": { section: "roles/librarian/lookup/method.md", phrase: "Look in the project first" },
     "R-LR": {
-      section: "roles/librarian-research/method.md",
+      section: "roles/librarian/research/method.md",
       phrase: "Prefer accessible official documentation",
     },
     "R-RA": {
-      section: "roles/reviewer-artifact/method.md",
+      section: "roles/reviewer/artifact/method.md",
       phrase: "Give each acceptance criterion a verdict",
     },
     "R-RA-CONTEXT": {
-      section: "roles/reviewer-artifact/instruction-text.md",
+      section: "roles/reviewer/artifact/instruction-text.md",
       phrase: "an existing file's departure from this is a finding only when the user asked",
     },
     "R-RAU": {
-      section: "roles/reviewer-audit/method.md",
+      section: "roles/reviewer/audit/method.md",
       phrase: "verified, discrepant or unverified",
     },
-    "R-RC": { section: "roles/reviewer-code/builtin-review.md", phrase: "`/code-review`" },
-    "R-RS": { section: "roles/reviewer-security/findings.md", phrase: "Substantiate each finding" },
+    "R-RC": { section: "roles/reviewer/code/builtin-review.md", phrase: "`/code-review`" },
+    "R-RS": { section: "roles/reviewer/security/findings.md", phrase: "Substantiate each finding" },
     "R-RT": {
-      section: "roles/reviewer-testing/method.md",
+      section: "roles/reviewer/testing/method.md",
       phrase: "Map each acceptance criterion",
     },
     "R-RV": {
-      section: "roles/reviewer-visual/captures.md",
+      section: "roles/reviewer/visual/captures.md",
       phrase: "Report the inspection as blocked when no captures are supplied",
     },
     "R-RV-DESIGN": {
-      section: "roles/reviewer-visual/design.md",
+      section: "roles/reviewer/visual/design.md",
       phrase: "read that file and judge against its checklist",
     },
     "R-INSPECT": {
@@ -315,33 +315,33 @@ const EXISTING_COVERAGE = {
       section: "shared/materiality.md",
       phrase: "A discrepancy is material, and starts a repair whatever its size",
     },
-    "R-WD": { section: "roles/worker-debugging/phases.md", phrase: "Reproduce" },
+    "R-WD": { section: "roles/worker/debugging/phases.md", phrase: "Reproduce" },
     "R-WI": {
-      section: "roles/worker-implementation/method.md",
+      section: "roles/worker/implementation/method.md",
       phrase: "smallest complete change",
     },
     "R-WI-TEXT": {
-      section: "roles/worker-implementation/instruction-text.md",
+      section: "roles/worker/implementation/instruction-text.md",
       phrase: "writing bar",
     },
     "R-WI-CONTEXT": {
-      section: "roles/worker-implementation/instruction-text.md",
+      section: "roles/worker/implementation/instruction-text.md",
       phrase: "change an existing file that departs from this only when the user asks",
     },
-    "R-WIN": { section: "roles/worker-integration/method.md", phrase: "end to end" },
-    "R-WM": { section: "roles/worker-mechanical/method.md", phrase: "Find every site" },
-    "R-WO": { section: "roles/worker-operations/method.md", phrase: "documented workflow" },
+    "R-WIN": { section: "roles/worker/integration/method.md", phrase: "end to end" },
+    "R-WM": { section: "roles/worker/mechanical/method.md", phrase: "Find every site" },
+    "R-WO": { section: "roles/worker/operations/method.md", phrase: "documented workflow" },
     "R-WO-DEV": {
-      section: "roles/worker-operations/dev-server.md",
+      section: "roles/worker/operations/dev-server.md",
       phrase: "Report the completed record and whether you started the target or reused it",
     },
-    "R-WV": { section: "roles/worker-validation/method.md", phrase: "choose the real check" },
+    "R-WV": { section: "roles/worker/validation/method.md", phrase: "choose the real check" },
     "R-WVI": {
-      section: "roles/worker-visual/purpose.md",
+      section: "roles/worker/visual/purpose.md",
       phrase: "The Assignment names the repair round",
     },
     "R-WVI-DESIGN": {
-      section: "roles/worker-visual/design.md",
+      section: "roles/worker/visual/design.md",
       phrase: "read that file first, then build and inspect against its checklist and capture list",
     },
 
@@ -465,7 +465,7 @@ const EXISTING_COVERAGE = {
     },
     "R-BRANCH": {
       section: "root/identity.md",
-      phrase: "Never work on a branch the platform assigns",
+      phrase: "AGENTS.md or CONTRIBUTING, else `git ls-remote --heads`",
     },
     "R-CLOUD-CHECKOUT": {
       section: "root/version-control.md",
@@ -549,7 +549,7 @@ const EXISTING_COVERAGE = {
     },
     "R-OWNEDROUTES": {
       section: "root/skills.md",
-      phrase: "Read the relevant HolyAgent guidance file on demand",
+      phrase: "Read the relevant HolyAgent skill file on demand",
     },
     "R-DEVSERVER": {
       section: "root/skills.md",
@@ -682,76 +682,76 @@ const EXISTING_COVERAGE = {
     },
     "R-PRECEDENCE": { section: "shared/precedence.md", phrase: "When rules conflict" },
     "R-EL": {
-      section: "roles/explorer-lookup/method.md",
+      section: "roles/explorer/lookup/method.md",
       phrase: "Locate the fact with `tools.grep` and `tools.find`",
     },
-    "R-EM": { section: "roles/explorer-map/method.md", phrase: "Cite a path" },
-    "R-ET": { section: "roles/explorer-trace/method.md", phrase: "Begin at the trigger" },
-    "R-LL": { section: "roles/librarian-lookup/method.md", phrase: "Look in the project first" },
+    "R-EM": { section: "roles/explorer/map/method.md", phrase: "Cite a path" },
+    "R-ET": { section: "roles/explorer/trace/method.md", phrase: "Begin at the trigger" },
+    "R-LL": { section: "roles/librarian/lookup/method.md", phrase: "Look in the project first" },
     "R-LR": {
-      section: "roles/librarian-research/method.md",
+      section: "roles/librarian/research/method.md",
       phrase: "Prefer accessible official documentation",
     },
     "R-RA": {
-      section: "roles/reviewer-artifact/method.md",
+      section: "roles/reviewer/artifact/method.md",
       phrase: "Give each acceptance criterion a verdict",
     },
     "R-RA-CONTEXT": {
-      section: "roles/reviewer-artifact/instruction-text.md",
+      section: "roles/reviewer/artifact/instruction-text.md",
       phrase: "an existing file's departure from this is a finding only when the user asked",
     },
     "R-RAU": {
-      section: "roles/reviewer-audit/method.md",
+      section: "roles/reviewer/audit/method.md",
       phrase: "verified, discrepant or unverified",
     },
-    "R-RC": { section: "roles/reviewer-code/builtin-review.md", phrase: "`code-review`" },
+    "R-RC": { section: "roles/reviewer/code/builtin-review.md", phrase: "`code-review`" },
     "R-RS": {
-      section: "roles/reviewer-security/findings.md",
+      section: "roles/reviewer/security/findings.md",
       phrase: "Label validated vulnerabilities apart from suspicions",
     },
     "R-RT": {
-      section: "roles/reviewer-testing/method.md",
+      section: "roles/reviewer/testing/method.md",
       phrase: "Map each acceptance criterion",
     },
     "R-RV": {
-      section: "roles/reviewer-visual/captures.md",
+      section: "roles/reviewer/visual/captures.md",
       phrase:
         "Report the inspection as blocked when no target record is named or no captures are supplied",
     },
     "R-RV-DESIGN": {
-      section: "roles/reviewer-visual/design.md",
+      section: "roles/reviewer/visual/design.md",
       phrase: "read that file and judge against its checklist",
     },
     "R-WD": {
-      section: "roles/worker-debugging/phases.md",
+      section: "roles/worker/debugging/phases.md",
       phrase: "Reproduce: build a deterministic reproduction",
     },
     "R-WI": {
-      section: "roles/worker-implementation/method.md",
+      section: "roles/worker/implementation/method.md",
       phrase: "smallest complete change",
     },
     "R-WI-TEXT": {
-      section: "roles/worker-implementation/instruction-text.md",
+      section: "roles/worker/implementation/instruction-text.md",
       phrase: "meet the writing bar below",
     },
     "R-WI-CONTEXT": {
-      section: "roles/worker-implementation/instruction-text.md",
+      section: "roles/worker/implementation/instruction-text.md",
       phrase: "change an existing file that departs from this only when the user asks",
     },
-    "R-WIN": { section: "roles/worker-integration/method.md", phrase: "end to end" },
-    "R-WM": { section: "roles/worker-mechanical/method.md", phrase: "Find every site" },
-    "R-WO": { section: "roles/worker-operations/method.md", phrase: "documented workflow" },
+    "R-WIN": { section: "roles/worker/integration/method.md", phrase: "end to end" },
+    "R-WM": { section: "roles/worker/mechanical/method.md", phrase: "Find every site" },
+    "R-WO": { section: "roles/worker/operations/method.md", phrase: "documented workflow" },
     "R-WO-DEV": {
-      section: "roles/worker-operations/dev-server.md",
+      section: "roles/worker/operations/dev-server.md",
       phrase: "Report the completed record and whether you started the target or reused it",
     },
-    "R-WV": { section: "roles/worker-validation/method.md", phrase: "choose the real check" },
+    "R-WV": { section: "roles/worker/validation/method.md", phrase: "choose the real check" },
     "R-WVI": {
-      section: "roles/worker-visual/purpose.md",
+      section: "roles/worker/visual/purpose.md",
       phrase: "The Assignment names the repair round and its limit",
     },
     "R-WVI-DESIGN": {
-      section: "roles/worker-visual/design.md",
+      section: "roles/worker/visual/design.md",
       phrase: "read that file first, then build and inspect against its checklist and capture list",
     },
     "R-STATE": {
@@ -853,7 +853,7 @@ const EXISTING_COVERAGE = {
     },
     "R-BRANCH": {
       section: "root/identity.md",
-      phrase: "Never work on a branch the platform assigns",
+      phrase: "AGENTS.md or CONTRIBUTING, else `git ls-remote --heads`",
     },
     "R-CLOUD-CHECKOUT": {
       section: "root/version-control.md",
@@ -937,7 +937,7 @@ const EXISTING_COVERAGE = {
     },
     "R-OWNEDROUTES": {
       section: "root/skills.md",
-      phrase: "Read the relevant HolyAgent guidance file on demand",
+      phrase: "Read the relevant HolyAgent skill file on demand",
     },
     "R-DEVSERVER": {
       section: "root/skills.md",
@@ -1070,76 +1070,76 @@ const EXISTING_COVERAGE = {
     },
     "R-PRECEDENCE": { section: "shared/precedence.md", phrase: "When rules conflict" },
     "R-EL": {
-      section: "roles/explorer-lookup/method.md",
+      section: "roles/explorer/lookup/method.md",
       phrase: "Locate the fact with a search, then read the exact lines",
     },
-    "R-EM": { section: "roles/explorer-map/method.md", phrase: "Cite a path" },
-    "R-ET": { section: "roles/explorer-trace/method.md", phrase: "Begin at the trigger" },
-    "R-LL": { section: "roles/librarian-lookup/method.md", phrase: "Look in the project first" },
+    "R-EM": { section: "roles/explorer/map/method.md", phrase: "Cite a path" },
+    "R-ET": { section: "roles/explorer/trace/method.md", phrase: "Begin at the trigger" },
+    "R-LL": { section: "roles/librarian/lookup/method.md", phrase: "Look in the project first" },
     "R-LR": {
-      section: "roles/librarian-research/method.md",
+      section: "roles/librarian/research/method.md",
       phrase: "Prefer accessible official documentation",
     },
     "R-RA": {
-      section: "roles/reviewer-artifact/method.md",
+      section: "roles/reviewer/artifact/method.md",
       phrase: "Give each acceptance criterion a verdict",
     },
     "R-RA-CONTEXT": {
-      section: "roles/reviewer-artifact/instruction-text.md",
+      section: "roles/reviewer/artifact/instruction-text.md",
       phrase: "an existing file's departure from this is a finding only when the user asked",
     },
     "R-RAU": {
-      section: "roles/reviewer-audit/method.md",
+      section: "roles/reviewer/audit/method.md",
       phrase: "verified, discrepant or unverified",
     },
-    "R-RC": { section: "roles/reviewer-code/builtin-review.md", phrase: "`code-review`" },
+    "R-RC": { section: "roles/reviewer/code/builtin-review.md", phrase: "`code-review`" },
     "R-RS": {
-      section: "roles/reviewer-security/findings.md",
+      section: "roles/reviewer/security/findings.md",
       phrase: "Label validated vulnerabilities apart from suspicions",
     },
     "R-RT": {
-      section: "roles/reviewer-testing/method.md",
+      section: "roles/reviewer/testing/method.md",
       phrase: "Map each acceptance criterion",
     },
     "R-RV": {
-      section: "roles/reviewer-visual/captures.md",
+      section: "roles/reviewer/visual/captures.md",
       phrase:
         "Report the inspection as blocked when no target record is named or no captures are supplied",
     },
     "R-RV-DESIGN": {
-      section: "roles/reviewer-visual/design.md",
+      section: "roles/reviewer/visual/design.md",
       phrase: "read that file and judge against its checklist",
     },
     "R-WD": {
-      section: "roles/worker-debugging/phases.md",
+      section: "roles/worker/debugging/phases.md",
       phrase: "Reproduce: build a deterministic reproduction",
     },
     "R-WI": {
-      section: "roles/worker-implementation/method.md",
+      section: "roles/worker/implementation/method.md",
       phrase: "smallest complete change",
     },
     "R-WI-TEXT": {
-      section: "roles/worker-implementation/instruction-text.md",
+      section: "roles/worker/implementation/instruction-text.md",
       phrase: "meet the writing bar below",
     },
     "R-WI-CONTEXT": {
-      section: "roles/worker-implementation/instruction-text.md",
+      section: "roles/worker/implementation/instruction-text.md",
       phrase: "change an existing file that departs from this only when the user asks",
     },
-    "R-WIN": { section: "roles/worker-integration/method.md", phrase: "end to end" },
-    "R-WM": { section: "roles/worker-mechanical/method.md", phrase: "Find every site" },
-    "R-WO": { section: "roles/worker-operations/method.md", phrase: "documented workflow" },
+    "R-WIN": { section: "roles/worker/integration/method.md", phrase: "end to end" },
+    "R-WM": { section: "roles/worker/mechanical/method.md", phrase: "Find every site" },
+    "R-WO": { section: "roles/worker/operations/method.md", phrase: "documented workflow" },
     "R-WO-DEV": {
-      section: "roles/worker-operations/dev-server.md",
+      section: "roles/worker/operations/dev-server.md",
       phrase: "Report the completed record and whether you started the target or reused it",
     },
-    "R-WV": { section: "roles/worker-validation/method.md", phrase: "choose the real check" },
+    "R-WV": { section: "roles/worker/validation/method.md", phrase: "choose the real check" },
     "R-WVI": {
-      section: "roles/worker-visual/purpose.md",
+      section: "roles/worker/visual/purpose.md",
       phrase: "The Assignment names the repair round and its limit",
     },
     "R-WVI-DESIGN": {
-      section: "roles/worker-visual/design.md",
+      section: "roles/worker/visual/design.md",
       phrase: "read that file first, then build and inspect against its checklist and capture list",
     },
     "R-STATE": {
@@ -1193,16 +1193,21 @@ const EVIDENCE_AND_STEERING = {
   },
 } as const satisfies Record<string, Coverage>
 
-const WORKFLOW = "skills/holyagent-workflow/SKILL.md"
 const HILLCLIMB = "skills/hillclimb/SKILL.md"
 
 const CONSOLIDATED = {
-  "R-OWNED-WORKFLOW-ROUTE": {
-    carriedBy: "packages/runtime/src/instructions/skill-catalog.ts",
-    phrase: "comparison, steering, multiple owners, or material risk",
+  "R-QUESTION-MODE": {
+    section: "root/asking.md",
+    phrase: "A question that blocks the next action waits for its answer",
   },
-  "R-OWNED-WORKFLOW-HOST": { section: WORKFLOW, phrase: "separate from approvals" },
-  "R-OWNED-WORKFLOW-RECORD": { section: WORKFLOW, phrase: "direction, scope" },
+  "R-WAIT-PROGRESS": {
+    section: "root/workflows.md",
+    phrase: "is not its completion: an Assignment is done when its report arrives",
+  },
+  "R-WAIT-CODEX": {
+    carriedBy: "packages/runtime/src/setup/codex/assets.ts",
+    phrase: "timeout_ms: 1200000",
+  },
   "R-PERFORMANCE-ROUTE": {
     section: "root/delegating.md",
     phrase: "load `hillclimb` and preserve the original baseline before source changes",
@@ -1221,11 +1226,50 @@ const CONSOLIDATED = {
   "R-EVIDENCE": { section: "root/evidence-arbitration.md", phrase: "Match proof to the finding" },
   "R-DOCLOOKUP": {
     section: "specialist/library-documentation.md",
-    phrase: "Context7 CLI is a required standard dependency",
+    phrase: "run `holyagent doctor --fix` to install it, then continue",
   },
 } as const satisfies Record<string, Coverage>
 
+/** The librarians' web tools, which each harness names in its own words. */
+const LIBRARIAN_WEB = {
+  "claude-5.5": {
+    "R-LIBRARIAN-WEB": {
+      section: "roles/librarian/lookup/method.md",
+      phrase: "Search the web with `WebSearch` and read a known page with `WebFetch`",
+    },
+  },
+  "kimi-k3.1": {
+    "R-LIBRARIAN-WEB": {
+      section: "roles/librarian/lookup/method.md",
+      phrase:
+        "the search tool (`moonshot_search` with Moonshot's tools, or `web_search` with `pi-web-kit`)",
+    },
+  },
+  "gpt-6": {
+    "R-LIBRARIAN-WEB": {
+      section: "roles/librarian/lookup/method.md",
+      phrase: "use the search tool to find pages and the fetch tool to read a known URL in full",
+    },
+  },
+} as const satisfies Record<string, Record<string, Coverage>>
+
+/** The session reminder each family's hook adds at session start. */
+const reminder = (family: Family): Record<string, Coverage> => ({
+  "R-REMINDER": {
+    carriedBy: `packages/runtime/src/instructions/${family}/session-reminder.md`,
+    phrase: "Acknowledge a user message that arrives mid-turn too",
+  },
+})
+
 const DELIVERY_COVERAGE = {
+  "R-STANDALONE-SKILLS": {
+    carriedBy: "packages/runtime/src/instructions/skills.ts",
+    phrase: "const ROOT_DEPENDENCY",
+  },
+  "R-SETUP-SKILL": {
+    carriedBy: "packages/integrations/claude/src/setup-skill.md",
+    phrase: "Three settings are written only when asked",
+  },
   "R-SKILL-DESCRIPTION": {
     section: "skills/instruction-writing/SKILL.md",
     phrase: "describe both the concrete situation that calls for it and what it does there",
@@ -1247,23 +1291,31 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     ...EVIDENCE_AND_STEERING,
     ...CONSOLIDATED,
     ...DELIVERY_COVERAGE,
+    ...LIBRARIAN_WEB["claude-5.5"],
+    ...reminder("claude-5.5"),
   },
   "gpt-6": {
     ...EXISTING_COVERAGE["gpt-6"],
     ...EVIDENCE_AND_STEERING,
     ...CONSOLIDATED,
     ...DELIVERY_COVERAGE,
+    ...LIBRARIAN_WEB["gpt-6"],
+    ...reminder("gpt-6"),
   },
   "gpt-6.2": {
     ...EXISTING_COVERAGE["gpt-6"],
     ...EVIDENCE_AND_STEERING,
     ...CONSOLIDATED,
     ...DELIVERY_COVERAGE,
+    ...LIBRARIAN_WEB["gpt-6"],
+    ...reminder("gpt-6.2"),
   },
   "kimi-k3.1": {
     ...EXISTING_COVERAGE["kimi-k3.1"],
     ...EVIDENCE_AND_STEERING,
     ...CONSOLIDATED,
     ...DELIVERY_COVERAGE,
+    ...LIBRARIAN_WEB["kimi-k3.1"],
+    ...reminder("kimi-k3.1"),
   },
 }

@@ -110,6 +110,18 @@ describe("the core of the root rules", () => {
       expect({ claim, found: ROOT_CORE.includes(claim) }).toEqual({ claim, found: false })
   })
 
+  test("tells a main thread that never reads the stack plan where the conventional branch name comes from", () => {
+    // A cloud main thread gets only the core, so the naming rule cannot live in the stack plan.
+    const core = ROOT_CORE.replace(/\s+/g, " ")
+    for (const part of [
+      "AGENTS.md or CONTRIBUTING",
+      "`git ls-remote --heads`",
+      "no platform or random name",
+      "`exp/<experiment>/<type>/<change>`",
+    ])
+      expect({ part, found: core.includes(part) }).toEqual({ part, found: true })
+  })
+
   test("leaves room for the status under the budget with every static part of a cloud session in", () => {
     const fixed = [ROOT_CORE, ROOT_TAKEOVER, CLOUD_IDENTITY, SESSION_REMINDER].join("\n\n")
     expect(fixed.length).toBeLessThanOrEqual(CONTEXT_BUDGET - 1000)

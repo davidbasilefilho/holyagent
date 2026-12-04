@@ -30,6 +30,7 @@ const fixture = async (withOther = true) => {
     return result.stdout.trim()
   }
   git("init", "-b", "main")
+  git("config", "holyagent.stateMode", "branch")
   git("config", "user.name", "Fixture")
   git("config", "user.email", "fixture@example.test")
   git("commit", "--allow-empty", "-m", "base")

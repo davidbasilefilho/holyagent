@@ -4,11 +4,13 @@ import { dirname, join } from "node:path"
 import { Effect } from "effect"
 
 import { syncVersions } from "../../../scripts/bump-version.ts"
+import { verifyPiDistribution } from "./src/distribution.ts"
 
 /**
  * Writes the Pi package below a repository root: first removes every generated path, so a source
- * that was deleted leaves no file behind, then writes the generated files. Nothing else is
- * touched.
+ * that was deleted leaves no file behind, then writes the generated files and checks the skills
+ * against the instruction sources (a missing, misplaced or left-over file fails the build). Nothing
+ * else is touched.
  */
 export const build = async (root: string): Promise<ReadonlyArray<string>> => {
   // Imported here, not at the top: `generate.ts` reads the version from this package's package.json
@@ -21,6 +23,7 @@ export const build = async (root: string): Promise<ReadonlyArray<string>> => {
     await Bun.write(target, file.content, { createPath: true })
     if (file.executable) await chmod(target, 0o755)
   }
+  await Effect.runPromise(verifyPiDistribution(root))
   return files.map((file) => file.path)
 }
 

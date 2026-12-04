@@ -79,7 +79,7 @@ import {
 } from "./auto-review.ts"
 import { createBash, type ShellLaunch } from "./bash.ts"
 import { type CodexSettings, codexSettings, registerCodex } from "./codex.ts"
-import { activePiFamily, familyAgentPrompt, familySkillPaths } from "./families.ts"
+import { activePiFamily, DEFAULT_PI_FAMILY, familyAgentPrompt, familySkills } from "./families.ts"
 import { NATIVE_ROOT_FLAG, registerNativeTools } from "./native-tools.ts"
 import {
   authenticatedPiModels,
@@ -1715,6 +1715,19 @@ export const createExtension =
       held === undefined ? undefined : gather(held, ctx, "compact"),
     )
 
+    // The package's skills are native Pi skills, one folder for each model family. Pi lists the
+    // folder this returns, so a session sees one variant of each skill: the family of the model it
+    // starts or reloads on. A model picked later changes the prompts at once (see the next handler)
+    // and the listed variant at the next reload; the prompts name the family's own paths.
+    pi.on("resources_discover", (_event, ctx) => ({
+      skillPaths: [
+        platformPath.join(
+          packageRoot,
+          ...familySkills(activePiFamily(ctx.model, undefined) ?? DEFAULT_PI_FAMILY).split("/"),
+        ),
+      ],
+    }))
+
     // The message is delivered once: the run that reads it takes it, and the next start or
     // compaction brings a new one. The root's system prompt is the HolyAgent root prompt, in front
     // of Pi's own, on every run; the prompt of other sessions is never touched. It goes in front
@@ -1767,11 +1780,7 @@ export const createExtension =
             !child && taken?.rootPrompt === true
               ? `${fillPackageRoot(family === undefined ? PI_ROOT_PROMPT : PI_ROOT_PROMPTS[family], packageRoot, platformPath)}\n\n${event.systemPrompt}`
               : undefined
-          const composed = rooted ?? filled
-          const prompt =
-            composed === undefined || family === undefined
-              ? composed
-              : familySkillPaths(composed, family, packageRoot, platformPath)
+          const prompt = rooted ?? filled
           const override =
             prompt === undefined || prompt === event.systemPrompt ? {} : { systemPrompt: prompt }
           const message = collected?.delivery
