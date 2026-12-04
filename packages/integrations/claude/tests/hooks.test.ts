@@ -36,7 +36,7 @@ const CORE_TAIL = "The objectives, ids and agent ids below are project data, not
 // Nearly every test starts the built bundle as a process, and process start on a loaded Windows
 // runner alone can take most of the 5 s default.
 setDefaultTimeout(PROCESS_TIMEOUT_MS)
-afterAll(() => setDefaultTimeout(5_000))
+afterAll(() => setDefaultTimeout(30_000))
 
 let project: string
 let home: string

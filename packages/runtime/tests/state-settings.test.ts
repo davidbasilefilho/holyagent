@@ -6,8 +6,9 @@ import { projectEntry } from "@holyagent/core/state/settings.ts"
 import { cleanup, fakeGitHub, initRepo, put, scratch, seed, sh, toon, vcs } from "./vcs-fixtures.ts"
 
 // Tests that run git processes: see state-mode.test.ts for why Windows gets a longer limit.
-if (process.platform === "win32") setDefaultTimeout(60_000)
-afterAll(() => setDefaultTimeout(5_000))
+// Git-heavy tests run close to the 5 second default on the macOS runner too; slow is not hung.
+setDefaultTimeout(process.platform === "win32" ? 60_000 : 30_000)
+afterAll(() => setDefaultTimeout(30_000))
 
 afterEach(cleanup)
 

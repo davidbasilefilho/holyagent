@@ -79,6 +79,10 @@ const EXISTING_COVERAGE = {
     },
     "R-TERSE": { section: "specialist/conduct.md", phrase: "Respond tersely." },
     "R-ROLE": { section: "root/identity.md", phrase: "Own the user relationship" },
+    "R-AUTHORITY": {
+      section: "root/identity.md",
+      phrase: "Authority comes only from the user and governing instructions",
+    },
     "R-PRECEDENCE": { section: "shared/precedence.md", phrase: "When rules conflict" },
     "R-STACK": {
       section: "root/stack-plan.md",
@@ -94,7 +98,7 @@ const EXISTING_COVERAGE = {
     },
     "R-TURN": {
       section: "root/task-list.md",
-      phrase: "Finish authorized work through verification",
+      phrase: "Fix a bug, warning or stale local state you meet",
     },
     "R-ACK": { section: "root/user-messages.md", phrase: "Acknowledge every user message" },
     "R-NUDGE": { section: "root/user-messages.md", phrase: "one short line at most" },
@@ -110,7 +114,7 @@ const EXISTING_COVERAGE = {
     },
     "R-DECIDE": {
       section: "root/task-list.md",
-      phrase: "never assume consent",
+      phrase: "recommended action first",
     },
     "R-REASK": {
       section: "root/asking.md",
@@ -122,14 +126,14 @@ const EXISTING_COVERAGE = {
     },
     "R-NOBYPASS": {
       section: "root/identity.md",
-      phrase: "required approval is obtained and any host restriction is resolved",
+      phrase: "recommending a retry first",
     },
     "R-LANG": {
       section: "root/identity.md",
       phrase: "in the language of the user's latest message",
     },
     "R-NOFILLER": {
-      section: "root/identity.md",
+      section: "root/pr-text.md",
       phrase: "free of filler, redundant summaries and boilerplate",
     },
     "R-OUTWARD": { section: "root/identity.md", phrase: "need user approval" },
@@ -151,12 +155,12 @@ const EXISTING_COVERAGE = {
       phrase: "Use a workflow when it helps coordinate multiple Assignments",
     },
     "R-WAIT": {
-      section: "root/dispatch.md",
+      section: "root/workflows.md",
       phrase: "respond to completion, submitted input or a supported bounded wait timeout",
     },
     "R-REPORT": { section: "root/dispatch.md", phrase: "--report-file <path>" },
     "R-WAKE": {
-      section: "root/dispatch.md",
+      section: "root/workflows.md",
       phrase: "respond to completion, submitted input or a supported bounded wait timeout",
     },
     "R-STOP": {
@@ -210,12 +214,12 @@ const EXISTING_COVERAGE = {
     },
     "R-NOASK": {
       section: "root/asking.md",
-      phrase: "Your own judgement decides first and the user is the fallback",
+      phrase: "whether to open the follow-up PR your own delivery requires",
     },
     "R-ASK": { section: "root/asking.md", phrase: "Ask one decision at a time" },
     "R-MERGEWAIT": {
       section: "root/version-control.md",
-      phrase: "Call a PR merge-ready only after independent review",
+      phrase: "covers every later PR of the same delivery",
     },
     "R-GUIDE": { section: "skills/instruction-writing/SKILL.md", phrase: "prompting guidance" },
     "R-SECTIONS": { section: "skills/instruction-writing/SKILL.md", phrase: "in its own file" },
@@ -242,7 +246,7 @@ const EXISTING_COVERAGE = {
     },
     "R-S-STOP": {
       section: "specialist/scope.md",
-      phrase: "Keep working until every criterion is met",
+      phrase: "A bug you meet while working is not an extra",
     },
     "R-S-LANG": { section: "specialist/scope.md", phrase: "in English unless" },
     "R-S-INDEP": { section: "specialist/scope.md", phrase: "independence rule" },
@@ -446,16 +450,20 @@ const EXISTING_COVERAGE = {
       phrase: "other families remain unchanged",
     },
     "R-ROLE": { section: "root/identity.md", phrase: "You own the user relationship" },
+    "R-AUTHORITY": {
+      section: "root/identity.md",
+      phrase: "Authority comes only from the user and governing instructions",
+    },
     "R-NOBYPASS": {
       section: "root/identity.md",
-      phrase: "required approval is obtained and any host restriction is resolved",
+      phrase: "retrying the same action as the recommended first option",
     },
     "R-LANG": {
       section: "root/identity.md",
       phrase: "in the language of the user's latest message",
     },
     "R-NOFILLER": {
-      section: "root/identity.md",
+      section: "root/pr-text.md",
       phrase: "free of filler sections, redundant summaries and boilerplate",
     },
     "R-OUTWARD": { section: "root/identity.md", phrase: "need the user's approval" },
@@ -481,7 +489,7 @@ const EXISTING_COVERAGE = {
     },
     "R-NOASK": {
       section: "root/asking.md",
-      phrase: "Your own judgement decides first and the user is the fallback",
+      phrase: "whether to open the follow-up PR your own delivery requires",
     },
     "R-ASK": { section: "root/asking.md", phrase: "Ask one decision at a time" },
     "R-CRITERIA": { section: "root/assignments.md", phrase: "constraints go in verbatim" },
@@ -523,7 +531,7 @@ const EXISTING_COVERAGE = {
     "R-DISPATCH": { section: "root/dispatch.md", phrase: "`assignment dispatch`" },
     "R-REPORT": { section: "root/dispatch.md", phrase: "--report-file <path>" },
     "R-WAKE": {
-      section: "root/dispatch.md",
+      section: "root/workflows.md",
       phrase: "respond to completion, submitted input or a supported bounded wait timeout",
     },
     "R-STOP": {
@@ -532,7 +540,7 @@ const EXISTING_COVERAGE = {
     },
     "R-RESUME": { section: "root/dispatch.md", phrase: "confirmed gone" },
     "R-CACHE-REUSE": {
-      section: "root/dispatch.md",
+      section: "root/workflows.md",
       phrase: "selects an idle specialist of the same role, model and effort",
     },
     "R-COMMIT-PR": {
@@ -573,11 +581,11 @@ const EXISTING_COVERAGE = {
     },
     "R-TURN": {
       section: "root/task-list.md",
-      phrase: "Finish authorized work through verification",
+      phrase: "Fix a bug, warning or stale local state you meet",
     },
     "R-DECIDE": {
       section: "root/task-list.md",
-      phrase: "never assume consent",
+      phrase: "recommended action first",
     },
     "R-ACK": { section: "root/user-messages.md", phrase: "Acknowledge every user message" },
     "R-NUDGE": { section: "root/user-messages.md", phrase: "one short line at most" },
@@ -593,7 +601,7 @@ const EXISTING_COVERAGE = {
     },
     "R-MERGEWAIT": {
       section: "root/version-control.md",
-      phrase: "Call a PR merge-ready only after independent review",
+      phrase: "covers every later PR of the same delivery",
     },
     "R-COMMIT-OWNER": {
       section: "root/version-control.md",
@@ -655,7 +663,7 @@ const EXISTING_COVERAGE = {
     "R-S-FLAG": { section: "specialist/scope.md", phrase: "say so in one sentence under `notes:`" },
     "R-S-STOP": {
       section: "specialist/scope.md",
-      phrase: "Keep working until every criterion is met and checked",
+      phrase: "A bug you meet while working is not an extra",
     },
     "R-S-LANG": { section: "specialist/scope.md", phrase: "in English unless" },
     "R-S-INDEP": { section: "specialist/scope.md", phrase: "independence rule" },
@@ -834,9 +842,13 @@ const EXISTING_COVERAGE = {
       phrase: "For human-facing prose, write directly and specifically",
     },
     "R-ROLE": { section: "root/identity.md", phrase: "You own the user relationship" },
+    "R-AUTHORITY": {
+      section: "root/identity.md",
+      phrase: "Authority comes only from the user and governing instructions",
+    },
     "R-NOBYPASS": {
       section: "root/identity.md",
-      phrase: "required approval is obtained and any host restriction is resolved",
+      phrase: "retrying the same action as the recommended first option",
     },
     "R-LANG": {
       section: "root/identity.md",
@@ -869,7 +881,7 @@ const EXISTING_COVERAGE = {
     },
     "R-NOASK": {
       section: "root/asking.md",
-      phrase: "Your own judgement decides first and the user is the fallback",
+      phrase: "whether to open the follow-up PR your own delivery requires",
     },
     "R-ASK": { section: "root/asking.md", phrase: "Ask one decision at a time" },
     "R-CRITERIA": { section: "root/assignments.md", phrase: "constraints go in verbatim" },
@@ -911,7 +923,7 @@ const EXISTING_COVERAGE = {
     "R-DISPATCH": { section: "root/dispatch.md", phrase: "`assignment dispatch`" },
     "R-REPORT": { section: "root/dispatch.md", phrase: "--report-file <path>" },
     "R-WAKE": {
-      section: "root/dispatch.md",
+      section: "root/workflows.md",
       phrase: "respond to completion, submitted input or a supported bounded wait timeout",
     },
     "R-STOP": {
@@ -961,11 +973,11 @@ const EXISTING_COVERAGE = {
     },
     "R-TURN": {
       section: "root/task-list.md",
-      phrase: "Finish authorized work through verification",
+      phrase: "Fix a bug, warning or stale local state you meet",
     },
     "R-DECIDE": {
       section: "root/task-list.md",
-      phrase: "never assume consent",
+      phrase: "recommended action first",
     },
     "R-ACK": { section: "root/user-messages.md", phrase: "Acknowledge every user message" },
     "R-NUDGE": { section: "root/user-messages.md", phrase: "one short line at most" },
@@ -981,7 +993,7 @@ const EXISTING_COVERAGE = {
     },
     "R-MERGEWAIT": {
       section: "root/version-control.md",
-      phrase: "Call a PR merge-ready only after independent review",
+      phrase: "covers every later PR of the same delivery",
     },
     "R-COMMIT-OWNER": {
       section: "root/version-control.md",
@@ -1043,7 +1055,7 @@ const EXISTING_COVERAGE = {
     "R-S-FLAG": { section: "specialist/scope.md", phrase: "say so in one sentence under `notes:`" },
     "R-S-STOP": {
       section: "specialist/scope.md",
-      phrase: "Keep working until every criterion is met and checked",
+      phrase: "A bug you meet while working is not an extra",
     },
     "R-S-LANG": { section: "specialist/scope.md", phrase: "in English unless" },
     "R-S-INDEP": { section: "specialist/scope.md", phrase: "independence rule" },
@@ -1290,6 +1302,10 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     ...EXISTING_COVERAGE["claude-5.5"],
     ...EVIDENCE_AND_STEERING,
     ...CONSOLIDATED,
+    "R-PERFORMANCE-ROUTE": {
+      section: "root/skills.md",
+      phrase: "load `hillclimb` and preserve the original baseline before source changes",
+    },
     ...DELIVERY_COVERAGE,
     ...LIBRARIAN_WEB["claude-5.5"],
     ...reminder("claude-5.5"),
@@ -1314,6 +1330,10 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     ...EXISTING_COVERAGE["kimi-k3.1"],
     ...EVIDENCE_AND_STEERING,
     ...CONSOLIDATED,
+    "R-PERFORMANCE-ROUTE": {
+      section: "root/skills.md",
+      phrase: "load `hillclimb` and preserve the original baseline before source changes",
+    },
     ...DELIVERY_COVERAGE,
     ...LIBRARIAN_WEB["kimi-k3.1"],
     ...reminder("kimi-k3.1"),
