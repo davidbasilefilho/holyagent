@@ -17216,7 +17216,6 @@ var userSettingsDefaults = (subagentCacheTtl, choices = {}) => {
       path: ["modelSettings", ROOT_MODEL, "effortLevel"],
       value: "high"
     }),
-    { path: ["modelSettings", ROOT_MODEL, "autoCompactWindow"], value: 450000 },
     {
       path: ["extraKnownMarketplaces", MARKETPLACE.name],
       value: { source: { source: "github", repo: MARKETPLACE.repo } }
@@ -17244,20 +17243,63 @@ var describe2 = ({ path, status, value, wanted }) => {
       return `~ ${path}: kept ${show3(value)} (recommended ${show3(wanted)})`;
   }
 };
+var RETIRED_WINDOW = {
+  path: ["modelSettings", ROOT_MODEL, "autoCompactWindow"],
+  value: 450000
+};
+var retireWindow = fn2("retireWindow")(function* (env, file, existing) {
+  const { path, value } = RETIRED_WINDOW;
+  const name = path.join(".");
+  const current = valueAt2(existing, path);
+  const stays = (line, forget = false) => ({
+    settings: existing,
+    line,
+    removed: false,
+    forget
+  });
+  const recorded = (yield* readRecorded(env, file)).some((item) => item.path.join(".") === name && equals(item.value, value));
+  if (!recorded)
+    return stays();
+  if (current === undefined)
+    return stays(undefined, true);
+  if (!equals(current, value))
+    return stays(`~ ${name}: kept ${show3(current)} (setup added ${show3(value)} earlier and no longer writes it)`, true);
+  const [settings] = take(existing, path, 0, value);
+  return {
+    settings,
+    line: `- ${name}: removed ${show3(current)} (Claude Code's Auto compaction applies)`,
+    removed: true,
+    forget: true
+  };
+});
 var mergeUserSettings = fn2("mergeUserSettings")(function* (options) {
   const { file, env } = options;
-  const existing = yield* readJsonObject(file);
-  const defaults = defaultsFor(existing, options.subagentCacheTtl, options.choices ?? {});
-  const { merged, entries } = applyDefaults(existing, defaults);
+  const read = yield* readJsonObject(file);
+  const retirement = yield* retireWindow(env, file, read);
+  const defaults = defaultsFor(retirement.settings, options.subagentCacheTtl, options.choices ?? {});
+  const { merged, entries } = applyDefaults(retirement.settings, defaults);
   const names = new Set(entries.filter((entry) => entry.status === "added").map((entry) => entry.path));
   const added = names.size;
-  if (added > 0 && !options.dryRun) {
+  const removed = retirement.removed ? 1 : 0;
+  if (added + removed > 0 && !options.dryRun) {
     yield* readRecorded(env, file);
     yield* writeJsonObject(file, merged);
     yield* addRecorded(env, file, defaults.filter(({ path }) => names.has(path.join("."))));
   }
-  const summary = added === 0 ? "no changes" : options.dryRun ? `dry run: would add ${added}, nothing written` : `added ${added}`;
-  return [file, ...entries.map(describe2), summary];
+  if (retirement.forget && !options.dryRun) {
+    yield* removeRecorded(env, file, [RETIRED_WINDOW.path]);
+  }
+  const changes = [
+    ...added > 0 ? [options.dryRun ? `add ${added}` : `added ${added}`] : [],
+    ...removed > 0 ? [options.dryRun ? `remove ${removed}` : `removed ${removed}`] : []
+  ].join(", ");
+  const summary = changes === "" ? "no changes" : options.dryRun ? `dry run: would ${changes}, nothing written` : changes;
+  return [
+    file,
+    ...entries.map(describe2),
+    ...retirement.line === undefined ? [] : [retirement.line],
+    summary
+  ];
 });
 var without = (node, key) => Object.fromEntries(Object.entries(node).filter(([name]) => name !== key));
 var valueAt2 = (node, path) => {

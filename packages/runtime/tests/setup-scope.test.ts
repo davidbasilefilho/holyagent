@@ -94,7 +94,7 @@ describe("holyagent setup --scope", () => {
     const written = await readJson(projectFile())
     expect(written).toMatchObject({
       includeGitInstructions: false,
-      modelSettings: { "claude-opus-5-5": { effortLevel: "high", autoCompactWindow: 450000 } },
+      modelSettings: { "claude-opus-5-5": { effortLevel: "high" } },
       extraKnownMarketplaces: { holyagent: { source: { source: "github" } } },
       enabledPlugins: { "holyagent@holyagent": true },
       permissions: { deny: ["WebSearch", "WebFetch"] },
@@ -129,7 +129,7 @@ describe("holyagent setup --scope", () => {
     const written = await readJson(projectFile())
     expect(written).not.toHaveProperty("includeGitInstructions")
     expect(written).not.toHaveProperty("permissions")
-    expect(written["modelSettings"]).toEqual({ "claude-opus-5-5": { autoCompactWindow: 450000 } })
+    expect(written).not.toHaveProperty("modelSettings")
   })
 
   test("project and local never overwrite a value already set", async () => {
@@ -175,7 +175,7 @@ describe("holyagent setup --undo", () => {
     expect(report.ok).toBe(true)
     expect(report.lines).toContain("- includeGitInstructions: removed false")
     expect(report.lines).toContain('- permissions.deny: removed ["WebSearch","WebFetch"]')
-    expect(report.lines.at(-1)).toBe("removed 10")
+    expect(report.lines.at(-1)).toBe("removed 9")
     // Every parent setup filled is dropped; the user's own key stays.
     expect(await readJson(projectFile())).toEqual({ theme: "dark" })
     // The user scope still holds its keys.
@@ -190,7 +190,7 @@ describe("holyagent setup --undo", () => {
       includeGitInstructions: true,
       attribution: { ...(written["attribution"] as object), commit: "Co-Authored-By: me" },
       modelSettings: {
-        "claude-opus-5-5": { effortLevel: "xhigh", autoCompactWindow: 450000 },
+        "claude-opus-5-5": { effortLevel: "xhigh" },
         "claude-sonnet-5-5": { effortLevel: "low" },
       },
     })
@@ -198,9 +198,6 @@ describe("holyagent setup --undo", () => {
     expect(report.lines).toContain("~ includeGitInstructions: kept true (setup writes false)")
     expect(report.lines).toContain(
       '~ modelSettings.claude-opus-5-5.effortLevel: kept "xhigh" (setup writes "high")',
-    )
-    expect(report.lines).toContain(
-      "- modelSettings.claude-opus-5-5.autoCompactWindow: removed 450000",
     )
     expect(report.lines).toContain('- subagentPromptCacheTtl: removed "1h"')
     expect(await readJson(projectFile())).toEqual({
@@ -277,7 +274,7 @@ describe("holyagent setup --undo", () => {
     expect(again.lines.at(-1)).toBe("no changes")
     expect(await readJson(projectFile())).toEqual({ includeGitInstructions: false })
     // The local record survived.
-    expect((await runSetup("local", { undo: true })).lines.at(-1)).toBe("removed 10")
+    expect((await runSetup("local", { undo: true })).lines.at(-1)).toBe("removed 9")
   })
 
   test("a record that does not decode fails the step and changes nothing", async () => {
@@ -303,7 +300,7 @@ describe("holyagent setup --undo", () => {
     await runSetup("local")
     const before = await Bun.file(localFile()).text()
     const report = await runSetup("local", { undo: true, dryRun: true })
-    expect(report.lines.at(-1)).toBe("dry run: would remove 10, nothing written")
+    expect(report.lines.at(-1)).toBe("dry run: would remove 9, nothing written")
     expect(await Bun.file(localFile()).text()).toBe(before)
   })
 
@@ -323,7 +320,7 @@ describe("holyagent setup --undo", () => {
   test("undoing the user scope removes the same set that setup added", async () => {
     await runSetup("user")
     const report = await runSetup("user", { undo: true })
-    expect(report.lines.at(-1)).toBe("removed 10")
+    expect(report.lines.at(-1)).toBe("removed 9")
     expect(await readJson(userFile())).toEqual({})
   })
 
@@ -572,7 +569,7 @@ describe("--scope as a command flag", () => {
 
     const undone = await cli(["setup", "--scope", "project", "--undo"], nested())
     expect(undone.code).toBe(0)
-    expect(undone.stdout).toEndWith("removed 7\n")
+    expect(undone.stdout).toEndWith("removed 6\n")
     expect(await readJson(file)).toEqual({})
   })
 
@@ -1149,5 +1146,167 @@ describe("the default scope is user unless the local settings enable the plugin"
       expect(lines.length).toBeGreaterThan(0)
       for (const line of lines) expect(line).not.toEndWith(" -l")
     })
+  })
+})
+
+describe("holyagent setup and the compaction window earlier versions wrote", () => {
+  const PLAIN = { claude: {} }
+  const WINDOW = "modelSettings.claude-opus-5-5.autoCompactWindow"
+  const recordFile = () => join(home, "claude", "holyagent", "setup-records.json")
+
+  type Record = {
+    files: { [file: string]: { keys: Array<{ path: Array<string>; value: unknown }> } }
+  }
+  const readRecord = async () => (await Bun.file(recordFile()).json()) as Record
+
+  /** Whether the project file's record still names the window. */
+  const recordsWindow = async () =>
+    Object.values((await readRecord()).files).some(({ keys }) =>
+      keys.some(({ path }) => path.join(".") === WINDOW),
+    )
+
+  /**
+   * The state an earlier setup left: the project file holds the window, and the record says setup
+   * added `recorded`. `choices` is what the seeding run writes besides, so the model entry holds
+   * only the window with `{}`.
+   */
+  const seed = async (options: {
+    readonly value?: unknown
+    readonly recorded?: boolean
+    readonly choices?: typeof EVERY_CHOICE | {}
+  }) => {
+    await runSetup("project", { claude: options.choices ?? {} })
+    const written = await readJson(projectFile())
+    const models = (written["modelSettings"] ?? {}) as { [model: string]: object }
+    await write(projectFile(), {
+      ...written,
+      modelSettings: {
+        ...models,
+        "claude-opus-5-5": {
+          ...models["claude-opus-5-5"],
+          autoCompactWindow: options.value ?? 450000,
+        },
+      },
+    })
+    if (options.recorded !== false) {
+      const record = await readRecord()
+      for (const entry of Object.values(record.files))
+        entry.keys.push({ path: WINDOW.split("."), value: 450000 })
+      await Bun.write(recordFile(), JSON.stringify(record))
+    }
+  }
+
+  test("a fresh setup writes no window", async () => {
+    const report = await runSetup("project")
+    expect(report.lines.some((line) => line.includes("autoCompactWindow"))).toBe(false)
+    expect(JSON.stringify(await readJson(projectFile()))).not.toContain("autoCompactWindow")
+    expect(await recordsWindow()).toBe(false)
+  })
+
+  test("removes the recorded unchanged 450000, drops the model entry it leaves empty and updates the record", async () => {
+    await seed({})
+    const report = await runSetup("project", PLAIN)
+    expect(report.lines).toContain(
+      `- ${WINDOW}: removed 450000 (Claude Code's Auto compaction applies)`,
+    )
+    expect(report.lines.at(-1)).toBe("removed 1")
+    expect(await readJson(projectFile())).not.toHaveProperty("modelSettings")
+    expect(await recordsWindow()).toBe(false)
+    // A second run has nothing left to retire.
+    expect((await runSetup("project", PLAIN)).lines.at(-1)).toBe("no changes")
+  })
+
+  test("keeps the rest of a model entry that holds more than the window", async () => {
+    await seed({ choices: EVERY_CHOICE })
+    await runSetup("project", PLAIN)
+    expect((await readJson(projectFile()))["modelSettings"]).toEqual({
+      "claude-opus-5-5": { effortLevel: "high" },
+    })
+  })
+
+  test("keeps a recorded window the user changed, says so, and stops tracking it", async () => {
+    await seed({ value: 300000 })
+    const report = await runSetup("project", PLAIN)
+    expect(report.lines).toContain(
+      `~ ${WINDOW}: kept 300000 (setup added 450000 earlier and no longer writes it)`,
+    )
+    expect(report.lines.at(-1)).toBe("no changes")
+    expect((await readJson(projectFile()))["modelSettings"]).toEqual({
+      "claude-opus-5-5": { autoCompactWindow: 300000 },
+    })
+    expect(await recordsWindow()).toBe(false)
+    // Now the user's own: later runs and --undo leave it alone, without a line about it.
+    expect((await runSetup("project", PLAIN)).lines.some((line) => line.includes(WINDOW))).toBe(
+      false,
+    )
+  })
+
+  test("a window setup did not record adding is the user's own and stays without a line, 450000 included", async () => {
+    for (const value of [450000, 300000]) {
+      await seed({ recorded: false, value })
+      const report = await runSetup("project", PLAIN)
+      expect(report.lines.some((line) => line.includes(WINDOW))).toBe(false)
+      expect(report.lines.at(-1)).toBe("no changes")
+      expect(JSON.stringify(await readJson(projectFile()))).toContain(String(value))
+    }
+  })
+
+  test("a record whose window the user deleted is forgotten, so a 450000 set later stays", async () => {
+    await seed({})
+    const { modelSettings: _gone, ...without } = await readJson(projectFile())
+    await write(projectFile(), without)
+    const forgotten = await runSetup("project", PLAIN)
+    expect(forgotten.lines.some((line) => line.includes(WINDOW))).toBe(false)
+    expect(await recordsWindow()).toBe(false)
+    const written = await readJson(projectFile())
+    await write(projectFile(), {
+      ...written,
+      modelSettings: { "claude-opus-5-5": { autoCompactWindow: 450000 } },
+    })
+    const later = await runSetup("project", PLAIN)
+    expect(later.lines.some((line) => line.includes(WINDOW))).toBe(false)
+    expect(later.lines.at(-1)).toBe("no changes")
+    expect((await readJson(projectFile()))["modelSettings"]).toEqual({
+      "claude-opus-5-5": { autoCompactWindow: 450000 },
+    })
+  })
+
+  test("--dry-run reports the removal and changes neither the file nor the record", async () => {
+    await seed({})
+    const file = await Bun.file(projectFile()).text()
+    const record = await Bun.file(recordFile()).text()
+    const report = await runSetup("project", { ...PLAIN, dryRun: true })
+    expect(report.lines).toContain(
+      `- ${WINDOW}: removed 450000 (Claude Code's Auto compaction applies)`,
+    )
+    expect(report.lines.at(-1)).toBe("dry run: would remove 1, nothing written")
+    expect(await Bun.file(projectFile()).text()).toBe(file)
+    expect(await Bun.file(recordFile()).text()).toBe(record)
+  })
+
+  test("a retirement and an addition share one run and one summary", async () => {
+    await seed({})
+    const report = await runSetup("project", { claude: EVERY_CHOICE })
+    expect(report.lines).toContain("+ includeGitInstructions: added false")
+    expect(report.lines.at(-1)).toBe("added 3, removed 1")
+    expect((await readJson(projectFile()))["modelSettings"]).toEqual({
+      "claude-opus-5-5": { effortLevel: "high" },
+    })
+  })
+
+  test("--undo with an old record still removes the recorded window", async () => {
+    await seed({})
+    const report = await runSetup("project", { undo: true })
+    expect(report.lines).toContain(`- ${WINDOW}: removed 450000`)
+    expect(await readJson(projectFile())).toEqual({})
+  })
+
+  test("a record that does not decode stops the retirement before anything is written", async () => {
+    await seed({})
+    await Bun.write(recordFile(), JSON.stringify({ files: {}, extra: 1 }))
+    const before = await Bun.file(projectFile()).text()
+    const report = await runSetup("project", PLAIN)
+    expect(report.ok).toBe(false)
+    expect(await Bun.file(projectFile()).text()).toBe(before)
   })
 })

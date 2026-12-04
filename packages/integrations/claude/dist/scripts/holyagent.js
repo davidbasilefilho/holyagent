@@ -18550,7 +18550,6 @@ var userSettingsDefaults = (subagentCacheTtl, choices = {}) => {
       path: ["modelSettings", ROOT_MODEL, "effortLevel"],
       value: "high"
     }),
-    { path: ["modelSettings", ROOT_MODEL, "autoCompactWindow"], value: 450000 },
     {
       path: ["extraKnownMarketplaces", MARKETPLACE.name],
       value: { source: { source: "github", repo: MARKETPLACE.repo } }
@@ -18578,20 +18577,63 @@ var describe2 = ({ path, status, value, wanted }) => {
       return `~ ${path}: kept ${show3(value)} (recommended ${show3(wanted)})`;
   }
 };
+var RETIRED_WINDOW = {
+  path: ["modelSettings", ROOT_MODEL, "autoCompactWindow"],
+  value: 450000
+};
+var retireWindow = fn2("retireWindow")(function* (env, file, existing) {
+  const { path, value } = RETIRED_WINDOW;
+  const name = path.join(".");
+  const current = valueAt2(existing, path);
+  const stays = (line, forget = false) => ({
+    settings: existing,
+    line,
+    removed: false,
+    forget
+  });
+  const recorded = (yield* readRecorded(env, file)).some((item) => item.path.join(".") === name && equals(item.value, value));
+  if (!recorded)
+    return stays();
+  if (current === undefined)
+    return stays(undefined, true);
+  if (!equals(current, value))
+    return stays(`~ ${name}: kept ${show3(current)} (setup added ${show3(value)} earlier and no longer writes it)`, true);
+  const [settings] = take(existing, path, 0, value);
+  return {
+    settings,
+    line: `- ${name}: removed ${show3(current)} (Claude Code's Auto compaction applies)`,
+    removed: true,
+    forget: true
+  };
+});
 var mergeUserSettings = fn2("mergeUserSettings")(function* (options) {
   const { file, env } = options;
-  const existing = yield* readJsonObject(file);
-  const defaults = defaultsFor(existing, options.subagentCacheTtl, options.choices ?? {});
-  const { merged, entries } = applyDefaults(existing, defaults);
+  const read = yield* readJsonObject(file);
+  const retirement = yield* retireWindow(env, file, read);
+  const defaults = defaultsFor(retirement.settings, options.subagentCacheTtl, options.choices ?? {});
+  const { merged, entries } = applyDefaults(retirement.settings, defaults);
   const names = new Set(entries.filter((entry) => entry.status === "added").map((entry) => entry.path));
   const added = names.size;
-  if (added > 0 && !options.dryRun) {
+  const removed = retirement.removed ? 1 : 0;
+  if (added + removed > 0 && !options.dryRun) {
     yield* readRecorded(env, file);
     yield* writeJsonObject(file, merged);
     yield* addRecorded(env, file, defaults.filter(({ path }) => names.has(path.join("."))));
   }
-  const summary = added === 0 ? "no changes" : options.dryRun ? `dry run: would add ${added}, nothing written` : `added ${added}`;
-  return [file, ...entries.map(describe2), summary];
+  if (retirement.forget && !options.dryRun) {
+    yield* removeRecorded(env, file, [RETIRED_WINDOW.path]);
+  }
+  const changes = [
+    ...added > 0 ? [options.dryRun ? `add ${added}` : `added ${added}`] : [],
+    ...removed > 0 ? [options.dryRun ? `remove ${removed}` : `removed ${removed}`] : []
+  ].join(", ");
+  const summary = changes === "" ? "no changes" : options.dryRun ? `dry run: would ${changes}, nothing written` : changes;
+  return [
+    file,
+    ...entries.map(describe2),
+    ...retirement.line === undefined ? [] : [retirement.line],
+    summary
+  ];
 });
 var without = (node, key) => Object.fromEntries(Object.entries(node).filter(([name]) => name !== key));
 var valueAt2 = (node, path) => {
@@ -28482,7 +28524,7 @@ var setupCommand = (target, usage = SETUP_USAGE) => {
       "Pi setup uses user scope by default and checks that T3 Code was opened at least once. It does not change Claude Code settings unless you also select Claude Code in bare interactive setup",
       "installs or reuses the required ctx7 CLI and checks public documentation without signing in. Setup no longer installs external Context7 skills or rules; existing files are left in place",
       "when Pi is in use (HOLYAGENT_HOST=pi, or pi on PATH; not in a cloud session), makes Pi's packages match the HolyAgent config: `pi install npm:<name>@<pin>` for each package the config enables that Pi's settings do not list at that pin, and `pi remove npm:<name>` for each feature package the settings list but the config turns off; scope user works on Pi's global settings, project and local on the project's .pi/settings.json with -l; nothing runs while pi.enable is off; re-run setup after changing pi.features or pi.web in the config",
-      "internal Claude entry only: merges these keys into the settings file of --scope without changing any value already set: attribution, subagentPromptCacheTtl, modelSettings.claude-opus-5-5 (autoCompactWindow 450000 for the root), extraKnownMarketplaces and enabledPlugins",
+      "internal Claude entry only: merges these keys into the settings file of --scope without changing any value already set: attribution, subagentPromptCacheTtl, extraKnownMarketplaces and enabledPlugins; it writes no compaction window, leaving it to Claude Code's Auto compaction default, and it removes the autoCompactWindow 450000 that earlier versions wrote for the Opus 5.5 root when the record shows setup added it and the value is unchanged (any other value stays)",
       "internal Claude entry only: three settings that change Claude Code beyond HolyAgent are written only when you ask, each `on` with its own flag and never over a value already set: --deny-native-web on adds WebSearch and WebFetch to permissions.deny (this also stops the librarians, which search with those tools, so the only web path left is an MCP server you add); --omit-git-instructions on writes includeGitInstructions false (Claude Code's built-in commit and PR instructions are dropped, so HolyAgent's own version-control rules are the only ones in force); --opus-high-effort on writes effortLevel high for the Opus 5.5 root (a higher cost and latency than the model's default for every root turn)",
       "internal Claude entry only: --scope picks the file like Claude Code's scopes: user is CLAUDE_CONFIG_DIR/settings.json, else ~/.claude/settings.json; project is .claude/settings.json and local is .claude/settings.local.json, both in the git top-level of the current directory when that is the current directory or above it and holds a .git entry, else in the current directory (a `~` line says so, outside a repository too); project and local refuse a symlinked settings file or .claude folder with a `!` line; ctx7 is installed for the user whatever the scope",
       "internal Claude entry only: without --scope the scope is user, for the Claude Code settings and the Pi packages alike, unless your own uncommitted .claude/settings.local.json sets holyagent@holyagent to true under enabledPlugins, in a git work tree where git does not track that file, which makes both local (a tracked file, or a folder that is not a trusted git work tree, keeps user and a `~ scope:` line names the file and says --scope local targets it); an explicit false there stops the search and keeps user; a committed .claude/settings.json that enables the plugin never changes the scope, and a `~ scope:` line names the file and says --scope project targets it; the output starts with a `~ scope:` line naming the scope and, when inferred, the file; a symlinked local or project file is not read (a `~ scope:` line says so for local); a local file that is not a JSON object fails with a `!` line naming it and nothing runs",
