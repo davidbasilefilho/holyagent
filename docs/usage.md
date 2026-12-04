@@ -59,8 +59,7 @@ The result shows changes, warnings and next steps. Use **Full details** or press
 
 ## Migrate to T3 Code
 
-- **From standalone Pi:** Follow the quickstart from the T3 Code install step. A user-scope install and the same Pi provider authentication can be reused. Use the same published npm version for the extension and CLI. If switching the extension from Git to npm, remove its old Git source before adding the npm source. A project-local install is subject to Pi's project trust checks in RPC mode; prefer a user-scope install and avoid declaring the same package in both scopes.
-- **From standalone Claude Code or claude.ai:** Install T3 Code and the Pi backend using the quickstart. A Claude plugin install does not install the Pi package, and account authentication does not carry over to the new provider. Review your model routes and capabilities in [configuration](pi/configuration.md) rather than copying Claude settings to Pi. If you choose to stop using the Claude Code integration, run its existing setup command with `--undo` in the original scope before disabling or uninstalling the plugin. This is optional; do not delete `.holyagent/` or its state branch. Open the same repository to retain its shared state, and let any active standalone session finish before resuming in T3 Code. Chat history and in-flight sessions do not migrate.
+From standalone Pi, follow the quickstart from the T3 Code install step. A user-scope install and the same Pi provider authentication can be reused. Use the same published npm version for the extension and CLI. If switching the extension from Git to npm, remove its old Git source before adding the npm source. A project-local install is subject to Pi's project trust checks in RPC mode; prefer a user-scope install and avoid declaring the same package in both scopes.
 
 <a id="legacy-claude-integration-reference"></a>
 
