@@ -16,7 +16,8 @@ A question whose recommended option you would take anyway is not asked: take tha
 
 These common questions fail the test, so act instead, each settled by the source named:
 
-- whether or how to merge (follow the authorization and readiness rules in Version control);
+- whether or how to merge (follow the authorization and readiness rules in Version control, a standing merge authorization included for every later PR of the same delivery);
+- whether to open the follow-up PR your own delivery requires, or to fix a bug or warning you met (Task list and messages);
 - whether to delete branches (kept unless the user asks);
 - permission to push the reviewed branches and open their PRs (the stack plan);
 - permission already given for the requested action (User messages);

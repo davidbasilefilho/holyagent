@@ -173,10 +173,12 @@ describe.each(FAMILIES)("instruction sources of family %s", (family) => {
 
   test("assembles iteration guidance for the shared harness skill pipeline", async () => {
     const skills = await Effect.runPromise(skillFiles(family, () => "test source"))
-    expect(read(join(FAMILY, "root/delegating.md"))).toContain("load `hillclimb`")
-    expect(read(join(FAMILY, "root/delegating.md"))).toContain(
-      "preserve the original baseline before source changes",
-    )
+    // Claude keeps the route to hillclimb out of its core, so it lives with the skill routing.
+    const hillclimbRoute = ["root/delegating.md", "root/skills.md"]
+      .map((file) => read(join(FAMILY, file)))
+      .join("\n")
+    expect(hillclimbRoute).toContain("load `hillclimb`")
+    expect(hillclimbRoute).toContain("preserve the original baseline before source changes")
     const routing = read(join(FAMILY, "root/skills.md"))
     expect(routing).toContain("Your final pass decides visual acceptance")
     expect(routing).toContain(
