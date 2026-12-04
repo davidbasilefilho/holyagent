@@ -960,6 +960,9 @@ describe("staging the state files of a long history", () => {
       expect(tracked.some((path) => path.includes(created.id))).toBe(true)
       expect(await sh(await stateTree(dir), ["git", "status", "--porcelain"])).toBe("")
     },
+    // Seven planned Assignments in branch mode run well over a hundred git processes, which takes
+    // about five seconds on the macOS runner, the default limit; a slow run there is not a hung one.
+    30_000,
   )
 })
 
