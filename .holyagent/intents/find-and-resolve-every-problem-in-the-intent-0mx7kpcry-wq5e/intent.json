@@ -14,6 +14,7 @@
     "Owner's words, binding: 'lembre-se: eficiencia (de custo/cache e latencia), precisão/revisão, segurança, performance. e também deve continuar os trabalhos em aberto, mudar o que achar que deve mudar e tudo mais' and 'e adaptação também, sem cerimonia ineficiente'"
   ],
   "revision": 1,
-  "state": "Open",
+  "state": "Closed",
+  "closeReason": "Delivered in HolyAgent 0.4.0 (#208, #209, release #210), published to npm as latest.",
   "createdAt": "2026-12-03T13:11:05.710Z"
 }
