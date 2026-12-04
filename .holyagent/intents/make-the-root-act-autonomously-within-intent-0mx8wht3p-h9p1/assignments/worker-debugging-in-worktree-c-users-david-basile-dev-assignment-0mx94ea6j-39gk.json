@@ -5,7 +5,7 @@
   "roleTask": "Worker.debugging",
   "slug": "in-worktree-c-users-david-basile-dev",
   "objective": "In worktree C:/Users/david.basile/dev/holyagent-win-hang (branch fix/windows-cli-process-test-hang from dev), find and fix why the cli.test.ts test 'process > the state lives in the shared state worktree, and the entry point sets the exit code' sometimes hangs for 60 seconds on the Windows CI runner and leaves its temp folder busy (EBUSY on rm).",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [
     "Evidence: GitHub Actions job 145122586991 (Publish run 47356574009 on main, commit 49064ea3) failed with that test timing out at 60018 ms right after 'EBUSY: resource busy or locked, rm C:\\Users\\runneradmin\\AppData\\Local\\Temp\\holyagent-cli-…'. The full job log is C:/Users/david.basile/AppData/Local/Temp/claude/s/582250568950/scratchpad/pub-041-145122586991.log. The same tree passed Windows validation on PR #215 and #216, so it is intermittent. The test sets holyagent.stateMode branch, runs 'bun main.ts intent create' from a subfolder (creating the state worktree under .git/holyagent), then 'bun main.ts bogus' and '--version'.",
     "Find the cause in the product or the test: for example a child process (git, a hook lock holder, a background state fetch or commit) that outlives the CLI on Windows and holds the folder or a lock, a lock wait that never ends, or a test cleanup race. Read packages/runtime/tests/cli.test.ts (setup, afterEach cleanup), packages/runtime/src/cli/main.ts and the state worktree and lock code in packages/core/src/state. If the product leaves a process or lock behind, fix the product; if only the test races its cleanup, fix the test. Add a regression check where it can be made deterministic."
@@ -43,7 +43,37 @@
     "agentId": "a6732951cdefdaf1d",
     "model": "sonnet",
     "effort": "high",
-    "startedAt": "2026-12-04T15:10:07.627Z"
+    "startedAt": "2026-12-04T15:10:07.627Z",
+    "finishedAt": "2026-12-04T15:31:48.399Z"
+  },
+  "result": "result: Cause found at a seam and fixed, but the exact CI hang was not reproduced. `release` in the lock code gave up after one attempt, so a lock held open for a moment was left behind; the reproduction confirms this makes the CLI wait on its own lock. That it is the 60 s CI hang is a hypothesis.\nchanged: packages/core/src/state/lock.ts (release retries), packages/runtime/tests/store.test.ts (regression test), regenerated dist scripts.\nchecks: store.test.ts \"removal is refused\" red before the fix (Received: 1); store, state-hook-locks, hook-locks 30 pass; cli.test.ts 122 pass; generated and store 27 pass; check, lint, fmt:check, build exit 0.\nblockers: none\nquestions: none\nnotes: Not reproduced: 60 runs of the exact sequence, stdin redirects, maintenance and fetch paths. Locally the leftover lock made the CLI wait 30-36 s and exit 4, not 60 s. If the flake returns, a lock file present at timeout owned by a live bun child confirms this cause. Open option: an in-process set of held tokens to treat an own-pid unheld lock as stale. cli.test.ts afterEach rm maxRetries only masks the timeout as EBUSY.\nevidence:\nThe root cause of the hang and the EBUSY is identified with evidence from the code or a reproduction, and fixed at that cause: release read the owner once, skipped removal when unreadable and ignored a failed rm; with a transient handle on the lock file the CLI waited 34-36 s and exited StateLocked; with the retrying release it exits 0. The 60 s link is a hypothesis.\nA check fails without the fix where the cause can be made deterministic; otherwise the report explains why and what makes the fix sufficient: store.test.ts \"a lock whose removal is refused for a moment ... is still released\" fails before the fix and passes after.\ncli.test.ts and the changed files' tests pass, and check, lint and fmt:check pass: cli.test.ts 122 pass; store, state-hook-locks, hook-locks 30 pass; gates exit 0.\ntargeted test output: counts above.\ndiff file: C:/Users/david.basile/AppData/Local/Temp/claude/s/582250568950/scratchpad/win-hang.diff\n",
+  "acceptance": {
+    "revision": 1,
+    "rationale": "Real lock-release bug with a red-green test; retry re-checks the token each attempt so it cannot remove another holder's lock; link to the CI hang is unproven",
+    "criteria": [
+      {
+        "criterion": "The root cause of the hang and the EBUSY is identified with evidence from the code or a reproduction, and fixed at that cause",
+        "support": "release read the owner once, skipped removal when unreadable and ignored a failed rm; with a transient handle on the lock file the CLI waited 34-36 s and exited StateLocked; with the retrying release it exits 0. The 60 s link is a hypothesis."
+      },
+      {
+        "criterion": "A check fails without the fix where the cause can be made deterministic; otherwise the report explains why and what makes the fix sufficient",
+        "support": "store.test.ts \"a lock whose removal is refused for a moment ... is still released\" fails before the fix and passes after."
+      },
+      {
+        "criterion": "cli.test.ts and the changed files' tests pass, and check, lint and fmt:check pass",
+        "support": "cli.test.ts 122 pass; store, state-hook-locks, hook-locks 30 pass; gates exit 0."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "targeted test output",
+        "support": "counts above."
+      },
+      {
+        "label": "diff file",
+        "support": "C:/Users/david.basile/AppData/Local/Temp/claude/s/582250568950/scratchpad/win-hang.diff"
+      }
+    ]
   },
   "createdAt": "2026-12-04T15:10:07.627Z"
 }
