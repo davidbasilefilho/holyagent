@@ -38,13 +38,19 @@ export const publicCommandHelp = (command: Command): string => {
     group === "setup"
       ? Object.entries(command.flags).filter(([name]) => Object.hasOwn(switches, name))
       : Object.entries(command.flags)
-  const options = flags.map(([name, kind]) => {
-    const label =
-      name === "force" ? "-f, --force" : `--${name}${kind === "string" ? " <value>" : ""}`
-    return `  ${label.padEnd(30)}${switches[name] ?? ""}`.trimEnd()
-  })
   const extraSetup =
     group === "setup" && command.path[1] !== "codex" && command.path[1] !== "claude"
+  const rows: ReadonlyArray<readonly [string, string]> = [
+    ["-h, --help", "Show this help."],
+    ...flags.map(([name, kind]): readonly [string, string] => [
+      name === "force" ? "-f, --force" : `--${name}${kind === "string" ? " <value>" : ""}`,
+      switches[name] ?? "",
+    ]),
+    ...(extraSetup ? [["--<capability> on|off", "Change a named Pi capability."] as const] : []),
+  ]
+  // The description column starts two spaces after the longest label, and never before column 32.
+  const width = Math.max(30, ...rows.map(([label]) => label.length + 2))
+  const options = rows.map(([label, text]) => `  ${label.padEnd(width)}${text}`.trimEnd())
   const examples = basic
     ? ["holyagent setup", "holyagent setup codex --dry-run", "holyagent setup pi --help"]
     : group === "setup"
@@ -57,9 +63,7 @@ export const publicCommandHelp = (command: Command): string => {
     `  holyagent ${commandUsage(command)}`,
     "",
     "Options:",
-    "  -h, --help                    Show this help.",
     ...options,
-    ...(extraSetup ? ["  --<capability> on|off         Change a named Pi capability."] : []),
     ...(examples.length ? ["", "Examples:", ...examples.map((example) => `  ${example}`)] : []),
     ...(group === "setup"
       ? basic
