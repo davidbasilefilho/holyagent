@@ -12,6 +12,7 @@
     "Evidence boundary unchanged: #206's credential-free isolated Claude Code 2.1.332 install/list and local remote-mode rehearsal, and GitHub CI, do not prove real Anthropic-hosted activation, root/skills/agents/hooks in a live session, or a real remote update. assignment-0mx6ypzxf-5i1g remains Ready and unlaunched."
   ],
   "revision": 1,
-  "state": "Open",
+  "state": "Closed",
+  "closeReason": "Delivered in HolyAgent 0.4.0 (#208, #209, release #210), published to npm as latest.",
   "createdAt": "2026-12-03T02:55:43.061Z"
 }
