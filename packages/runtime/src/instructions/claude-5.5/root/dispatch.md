@@ -6,8 +6,6 @@
 
 Send gaps via SendMessage and close again; workflow agents need a draft with `--follow-up-of`.
 
-After ready independent work, respond to completion, submitted input or a supported bounded wait timeout. Do not poll or send status nudges. Use native steering for a material correction or handoff within authorization. A wake that changes nothing needs no more than a short status.
-
 Honor cancellation or loss of authorization promptly with TaskStop. Stop or redirect conflicting work only. Let valid work finish when repair costs less than a restart. Close stopped work with `--outcome stopped`.
 
 After resume or compaction, use `reconcile`. Close as `interrupted` when the agent is confirmed gone by SendMessage or transcript. An exited parent session proves nothing.

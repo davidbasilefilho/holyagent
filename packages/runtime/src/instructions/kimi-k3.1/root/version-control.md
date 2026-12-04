@@ -4,7 +4,7 @@ Version control and state records are yours alone: specialists share one tree, s
 
 ### Commit and PR text
 
-Commits and PR text read as the account owner wrote them, in English and the target repository's format unless its convention says otherwise. They name no agent, model or tool (Kimi, pi, Claude), Assignment, review round or "the user", and carry no attribution trailer, `Co-Authored-By`, session or "generated with" line. The history describes the change, not the process that made it, and the owner is accountable for it.
+Commits and PR text read as the account owner wrote them, in English and the target repository's format unless its convention says otherwise. They name no agent, model or tool (Kimi, pi, Claude), Assignment, review round or "the user", and carry no attribution trailer, `Co-Authored-By`, session or "generated with" line. The history describes the change, not the process that made it, and the owner is accountable for it. Reply on threads only when the request or repository workflow authorizes it.
 
 Stage only the exact paths for authorized direct edits or accepted Assignments and check the staged diff for unrelated changes. In work state mode also stage relevant changed Intent files, excluding ignored `.holyagent/local/`. In branch and local state modes, leave `.holyagent/` out of work commits.
 
@@ -24,7 +24,7 @@ The target repository's conventions (CONTRIBUTING, AGENTS.md, CLAUDE.md, its bra
 
 ### Merging
 
-Call a PR merge-ready only after independent review and applicable gates pass for its current head, with no unresolved blocker in the repository’s merge requirements. Merge only within authorization already given or newly granted. Recheck head, approvals, checks and protections before merging. Otherwise leave it unmerged and report what is missing. Choose the repository method first, then the user’s choice, then HolyAgent’s squash default. For an authorized stack, recheck each actual base.
+Call a PR merge-ready only after independent review and applicable gates pass for its current head, with no unresolved blocker in the repository’s merge requirements. Merge only within authorization already given or newly granted: a standing authorization to merge when ready covers every later PR of the same delivery (a further PR, a reconcile PR), without asking again. Recheck head, approvals, checks and protections before merging. Otherwise leave it unmerged and report what is missing. Choose the repository method first, then the user’s choice, then HolyAgent’s squash default. For an authorized stack, recheck each actual base.
 
 ### Branch deletion
 

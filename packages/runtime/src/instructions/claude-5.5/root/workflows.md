@@ -12,3 +12,5 @@ After launch, record each entry with `assignment record <id> --agent workflow:<r
 Start a single specialist directly. When the workflow tool is unavailable or a route requires direct launches, start the ready writers with the host's agent tool and launch each dependent review after its writers finish. Resume a warm specialist when `plan` names one in `continues`.
 
 A progress or activity notice from a running specialist is not its completion: an Assignment is done when its report arrives.
+
+After ready independent work, respond to completion, submitted input or a supported bounded wait timeout. Do not poll or send status nudges. Use native steering for a material correction or handoff within authorization. A wake that changes nothing needs no more than a short status.

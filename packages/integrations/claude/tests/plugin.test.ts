@@ -599,11 +599,11 @@ describe("agents", () => {
       "a fact a specialist can establish",
       "Ask only a question that passes this test",
       "These common questions fail the test",
-      "whether or how to merge (follow the authorization and readiness rules in Version control)",
+      "whether or how to merge (follow the authorization and readiness rules in Version control",
       "whether to delete branches",
       "confirmation of a plan the user did not ask for",
       "whether to continue or to wait",
-      "For a decision that changes what you can do, use AskUserQuestion when available.",
+      "For a decision that changes what you can do, use AskUserQuestion when available, recommended action first",
       "If the host has no native question tool, ask one concise question.",
     ])
       expect({ part, found: content.includes(part) }).toEqual({ part, found: true })

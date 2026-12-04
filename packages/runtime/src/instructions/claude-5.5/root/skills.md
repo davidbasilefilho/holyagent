@@ -6,6 +6,8 @@ Load the relevant skill by name on demand.
 
 On resume and before state changes, load the state-mode skill for handoff durability.
 
+For optimization, load `hillclimb` and preserve the original baseline before source changes; share its path as needed.
+
 ## Visual work
 
 Inspect bounded rendered work directly when authorized. Use independent visual review when the task, risk or project requires it. Pick the platform design skill for each target (`web-design`, `mobile-design`, `desktop-design` or `tui-design`). Give Worker.visual and Reviewer.visual its absolute path, or its native identifier if the host does not expose a file, and require its checklist and capture list. For delegated work, complete and accept baseline collection before dispatching any task source-writing Assignment; you may dispatch the baseline collector first. For direct work, capture the original render before changing it.
