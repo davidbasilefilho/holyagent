@@ -7,7 +7,7 @@ import { cleanup, fakeGitHub, initRepo, put, scratch, seed, sh, toon, vcs } from
 // Tests that run git processes: process creation on Windows is slow enough on the CI runner to pass
 // Bun's 5 second default, and a slow test there is not a hung one. Linux and macOS keep the default.
 if (process.platform === "win32") setDefaultTimeout(60_000)
-afterAll(() => setDefaultTimeout(5_000))
+afterAll(() => setDefaultTimeout(30_000))
 
 afterEach(cleanup)
 

@@ -7,7 +7,7 @@ import { cleanup, fakeGitHub, initRepo, put, scratch, seed, sh, vcs } from "./vc
 
 // Git-heavy tests run close to the 5 second default on the macOS runner too; slow is not hung.
 setDefaultTimeout(process.platform === "win32" ? 60_000 : 30_000)
-afterAll(() => setDefaultTimeout(5_000))
+afterAll(() => setDefaultTimeout(30_000))
 afterEach(cleanup, 65_000)
 
 if (process.platform === "win32") {

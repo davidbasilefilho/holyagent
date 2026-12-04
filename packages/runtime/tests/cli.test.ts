@@ -28,7 +28,7 @@ import { fromGitPath } from "../src/domain/paths.ts"
 // keep the default.
 // Git-heavy tests run close to the 5 second default on the macOS runner too; slow is not hung.
 setDefaultTimeout(process.platform === "win32" ? 60_000 : 30_000)
-afterAll(() => setDefaultTimeout(5_000))
+afterAll(() => setDefaultTimeout(30_000))
 
 let project: string
 let home: string

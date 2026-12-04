@@ -36,7 +36,7 @@ import {
 // on the CI runners (2 to 5 seconds a test on Windows, close to 5 on macOS) to pass Bun's 5 second
 // default; a slow test there is not a hung one.
 setDefaultTimeout(process.platform === "win32" ? 60_000 : 30_000)
-afterAll(() => setDefaultTimeout(5_000))
+afterAll(() => setDefaultTimeout(30_000))
 
 /**
  * Removing the scratch directories of the large-tree test (3000 files in the work tree and again in

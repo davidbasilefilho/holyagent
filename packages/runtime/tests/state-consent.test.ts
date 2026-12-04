@@ -7,7 +7,7 @@ import { cleanup, fakeGitHub, initRepo, scratch, seed, sh, toon, vcs } from "./v
 // Tests that run git processes: see state-mode.test.ts for why Windows gets a longer limit.
 // Git-heavy tests run close to the 5 second default on the macOS runner too; slow is not hung.
 setDefaultTimeout(process.platform === "win32" ? 60_000 : 30_000)
-afterAll(() => setDefaultTimeout(5_000))
+afterAll(() => setDefaultTimeout(30_000))
 
 afterEach(cleanup)
 

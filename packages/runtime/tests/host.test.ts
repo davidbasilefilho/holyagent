@@ -22,7 +22,7 @@ import * as runtime from "../src/index.ts"
 
 // A test that makes a repository and a state worktree runs a dozen git processes; see cli.test.ts.
 if (process.platform === "win32") setDefaultTimeout(60_000)
-afterAll(() => setDefaultTimeout(5_000))
+afterAll(() => setDefaultTimeout(30_000))
 
 let project: string
 let home: string
