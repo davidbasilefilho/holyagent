@@ -10,7 +10,13 @@ import {
   readJsonObject,
   writeJsonObject,
 } from "./json-file.ts"
-import { addRecorded, clearRecorded, readRecorded, type Recorded } from "./record.ts"
+import {
+  addRecorded,
+  clearRecorded,
+  readRecorded,
+  removeRecorded,
+  type Recorded,
+} from "./record.ts"
 import { show } from "./report.ts"
 
 /** The marketplace and plugin the user settings point Claude Code at. */
@@ -54,9 +60,9 @@ const EVERY_CHOICE: Required<ClaudeChoices> = {
 
 /**
  * The user settings `holyagent setup` makes sure exist: the keys a plugin cannot set itself, plus
- * the ones `choices` opts into. The root's compaction window (and its effort, when chosen) are
- * per-model entries, since a top-level `effortLevel` does not apply to Opus 5.5 and a plugin's own
- * settings honor neither.
+ * the ones `choices` opts into. The root's effort, when chosen, is a per-model entry, since a
+ * top-level `effortLevel` does not apply to Opus 5.5 and a plugin's own settings do not honor it.
+ * No compaction window is written: Claude Code's Auto default applies (see {@link retireWindow}).
  */
 export const userSettingsDefaults = (
   subagentCacheTtl: CacheTtl,
@@ -74,7 +80,6 @@ export const userSettingsDefaults = (
       path: ["modelSettings", ROOT_MODEL, "effortLevel"],
       value: "high",
     }),
-    { path: ["modelSettings", ROOT_MODEL, "autoCompactWindow"], value: 450000 },
     {
       path: ["extraKnownMarketplaces", MARKETPLACE.name],
       value: { source: { source: "github", repo: MARKETPLACE.repo } },
@@ -117,13 +122,77 @@ const describe = ({ path, status, value, wanted }: Entry): string => {
 }
 
 /**
+ * The root's compaction window that earlier versions of setup wrote. Claude Code now defaults to
+ * Auto compaction, so setup no longer writes it and takes back the value it recorded adding
+ * (docs/decisions.md, "The root compacts at Claude Code's Auto default").
+ */
+const RETIRED_WINDOW = {
+  path: ["modelSettings", ROOT_MODEL, "autoCompactWindow"],
+  value: 450000,
+} as const satisfies Default
+
+/** What {@link retireWindow} decided for a settings file. */
+interface Retirement {
+  /** The settings with the retired window taken out, or unchanged when it stays. */
+  readonly settings: JsonObject
+  /** The report line, when there is something to say. */
+  readonly line: string | undefined
+  readonly removed: boolean
+  /** Whether the record names the window, which is then no longer setup's to track. */
+  readonly forget: boolean
+}
+
+/**
+ * Takes the retired 450000 window out of `existing` when the record shows setup added it and the
+ * file still holds that value, dropping a model entry or `modelSettings` that this leaves empty. A
+ * recorded key whose value changed stays and is reported as kept; any value setup did not record
+ * adding, 450000 included, is the user's own and stays without a line. A record that names the
+ * window while the file lacks it (the user deleted it, or an earlier run wrote the file but could
+ * not update the record) is forgotten without a line, so a 450000 set later is not taken for
+ * setup's. Reads the record on every run. Fails with SetupFailure when it cannot be read.
+ */
+const retireWindow = Effect.fn("retireWindow")(function* (
+  env: Env,
+  file: string,
+  existing: JsonObject,
+) {
+  const { path, value } = RETIRED_WINDOW
+  const name = path.join(".")
+  const current = valueAt(existing, path)
+  const stays = (line?: string, forget = false): Retirement => ({
+    settings: existing,
+    line,
+    removed: false,
+    forget,
+  })
+  const recorded = (yield* readRecorded(env, file)).some(
+    (item) => item.path.join(".") === name && Equal.equals(item.value, value),
+  )
+  if (!recorded) return stays()
+  if (current === undefined) return stays(undefined, true)
+  if (!Equal.equals(current, value))
+    return stays(
+      `~ ${name}: kept ${show(current)} (setup added ${show(value)} earlier and no longer writes it)`,
+      true,
+    )
+  const [settings] = take(existing, path, 0, value)
+  return {
+    settings,
+    line: `- ${name}: removed ${show(current)} (Claude Code's Auto compaction applies)`,
+    removed: true,
+    forget: true,
+  } satisfies Retirement
+})
+
+/**
  * Adds the missing keys to the settings file `file` (the user, project or local settings, see
- * `settingsFile`), creating it when needed. Existing keys and values are never changed, and the
- * file is written only when something was added (and not at all on a dry run). The keys it added
- * are recorded outside the project (see `recordPath`), which is what `--undo` removes. Returns the
- * report lines: the file, one line per key and a summary. Fails with SetupFailure when the file or
- * the record cannot be read or written; a record that cannot be read fails before anything is
- * written.
+ * `settingsFile`), creating it when needed. Existing keys and values are never changed, with one
+ * exception: the retired 450000 compaction window is removed when the record shows setup added it
+ * and it is unchanged (see {@link retireWindow}). The file is written only when something was added
+ * or removed (and not at all on a dry run). The keys it added are recorded outside the project (see
+ * `recordPath`), which is what `--undo` removes. Returns the report lines: the file, one line per
+ * key and a summary. Fails with SetupFailure when the file or the record cannot be read or written;
+ * a record that cannot be read fails before anything is written.
  */
 export const mergeUserSettings = Effect.fn("mergeUserSettings")(function* (options: {
   readonly env: Env
@@ -134,14 +203,17 @@ export const mergeUserSettings = Effect.fn("mergeUserSettings")(function* (optio
   readonly dryRun: boolean
 }) {
   const { file, env } = options
-  const existing = yield* readJsonObject(file)
-  const defaults = defaultsFor(existing, options.subagentCacheTtl, options.choices ?? {})
-  const { merged, entries } = applyDefaults(existing, defaults)
+  const read = yield* readJsonObject(file)
+  // Retire first, so a model entry holding only the old window does not look like one /effort auto cleared.
+  const retirement = yield* retireWindow(env, file, read)
+  const defaults = defaultsFor(retirement.settings, options.subagentCacheTtl, options.choices ?? {})
+  const { merged, entries } = applyDefaults(retirement.settings, defaults)
   const names = new Set(
     entries.filter((entry) => entry.status === "added").map((entry) => entry.path),
   )
   const added = names.size
-  if (added > 0 && !options.dryRun) {
+  const removed = retirement.removed ? 1 : 0
+  if (added + removed > 0 && !options.dryRun) {
     // Read the record first, so one that cannot be decoded stops the run before the settings change.
     yield* readRecorded(env, file)
     yield* writeJsonObject(file, merged)
@@ -151,13 +223,25 @@ export const mergeUserSettings = Effect.fn("mergeUserSettings")(function* (optio
       defaults.filter(({ path }) => names.has(path.join("."))),
     )
   }
+  if (retirement.forget && !options.dryRun) {
+    yield* removeRecorded(env, file, [RETIRED_WINDOW.path])
+  }
+  const changes = [
+    ...(added > 0 ? [options.dryRun ? `add ${added}` : `added ${added}`] : []),
+    ...(removed > 0 ? [options.dryRun ? `remove ${removed}` : `removed ${removed}`] : []),
+  ].join(", ")
   const summary =
-    added === 0
+    changes === ""
       ? "no changes"
       : options.dryRun
-        ? `dry run: would add ${added}, nothing written`
-        : `added ${added}`
-  return [file, ...entries.map(describe), summary] as ReadonlyArray<string>
+        ? `dry run: would ${changes}, nothing written`
+        : changes
+  return [
+    file,
+    ...entries.map(describe),
+    ...(retirement.line === undefined ? [] : [retirement.line]),
+    summary,
+  ] as ReadonlyArray<string>
 })
 
 /** One planned removal: `removed` when setup's value is there, `absent` when nothing of it is. */

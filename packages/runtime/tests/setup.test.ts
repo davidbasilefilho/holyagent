@@ -105,7 +105,6 @@ const SETTINGS_KEYS = [
   "includeGitInstructions",
   "subagentPromptCacheTtl",
   "modelSettings.claude-opus-5-5.effortLevel",
-  "modelSettings.claude-opus-5-5.autoCompactWindow",
   "extraKnownMarketplaces.holyagent",
   "enabledPlugins.holyagent@holyagent",
   "permissions.deny",
@@ -133,9 +132,8 @@ describe("holyagent setup", () => {
     expect(settings.subagentPromptCacheTtl).toBe("1h")
     expect(settings.enabledPlugins).toEqual({ "holyagent@holyagent": true })
     expect(settings.permissions).toEqual({ deny: ["WebSearch", "WebFetch"] })
-    expect(settings.modelSettings).toEqual({
-      "claude-opus-5-5": { effortLevel: "high", autoCompactWindow: 450000 },
-    })
+    expect(settings.modelSettings).toEqual({ "claude-opus-5-5": { effortLevel: "high" } })
+    expect(report.lines.some((line) => line.includes("autoCompactWindow"))).toBe(false)
   })
 
   test("by default leaves the web tools, the git instructions and the Opus effort alone", async () => {
@@ -151,7 +149,7 @@ describe("holyagent setup", () => {
     const settings = await readJson(settingsFile())
     expect(settings).not.toHaveProperty("includeGitInstructions")
     expect(settings).not.toHaveProperty("permissions")
-    expect(settings.modelSettings).toEqual({ "claude-opus-5-5": { autoCompactWindow: 450000 } })
+    expect(settings).not.toHaveProperty("modelSettings")
   })
 
   test("each opt-in writes its own key and no other", async () => {
@@ -202,7 +200,7 @@ describe("holyagent setup", () => {
     expect(settings.modelSettings).toEqual({ "claude-opus-5-5": { autoCompactWindow: 300000 } })
   })
 
-  test("recommends high effort and a 450000-token window for Opus 5.5 but keeps a level the user saved", async () => {
+  test("recommends high effort for Opus 5.5 but keeps a level the user saved, and writes no window", async () => {
     await write(
       ".claude/settings.json",
       JSON.stringify({
@@ -217,11 +215,9 @@ describe("holyagent setup", () => {
     expect(report.lines).toContain(
       '~ modelSettings.claude-opus-5-5.effortLevel: kept "xhigh" (recommended "high")',
     )
-    expect(report.lines).toContain(
-      "+ modelSettings.claude-opus-5-5.autoCompactWindow: added 450000",
-    )
+    expect(report.lines.some((line) => line.includes("autoCompactWindow"))).toBe(false)
     expect((await readJson(settingsFile())).modelSettings).toEqual({
-      "claude-opus-5-5": { effortLevel: "xhigh", autoCompactWindow: 450000 },
+      "claude-opus-5-5": { effortLevel: "xhigh" },
       "claude-sonnet-5-5": {},
     })
   })
@@ -396,7 +392,7 @@ describe("holyagent setup", () => {
 })
 
 describe("this repository's settings", () => {
-  test(".claude/settings.json carries the same Opus 5.5 effort and window that setup recommends", async () => {
+  test(".claude/settings.json carries the same Opus 5.5 effort that setup recommends and no window", async () => {
     const project = (await Bun.file(
       join(import.meta.dir, "../../../.claude/settings.json"),
     ).json()) as {
@@ -458,28 +454,6 @@ describe("holyagent doctor", () => {
     )
     expect(fixed.ok).toBe(true)
     expect((await readJson(settingsFile())).subagentPromptCacheTtl).toBe("1h")
-  })
-
-  test("settings that lack only the Opus 5.5 window fail the check, and --fix adds just that", async () => {
-    await writeCompleteSettings(claudeDirectory())
-    const complete = await readJson(settingsFile())
-    const { modelSettings: _omitted, ...withoutModel } = complete
-    await writeFile(settingsFile(), JSON.stringify(withoutModel))
-    const shell = fakeShell({ commands: ["bun", "ctx7"] })
-    const before = await Effect.runPromise(
-      doctor(env(), { fix: false }).pipe(Effect.provide(shell.layer)),
-    )
-    expect(before.ok).toBe(false)
-    expect(before.lines.find((line) => line.startsWith("FAIL settings"))).toContain(
-      "lacks modelSettings.claude-opus-5-5.autoCompactWindow",
-    )
-    const fixed = await Effect.runPromise(
-      doctor(env(), { fix: true }).pipe(Effect.provide(shell.layer)),
-    )
-    expect(fixed.ok).toBe(true)
-    expect((await readJson(settingsFile())).modelSettings).toEqual({
-      "claude-opus-5-5": { autoCompactWindow: 450000 },
-    })
   })
 
   test("an Opus 5.5 entry that /effort auto left without effortLevel passes the check and stays as it is", async () => {
