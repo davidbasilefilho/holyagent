@@ -40,6 +40,19 @@ export const pathEnv = (
   [pathKey(base, platform === "win32")]: searchPath(first, platform),
 })
 
+/**
+ * Whether the host runs a hook group for a tool name, by its documented matcher rules
+ * (https://code.claude.com/docs/en/hooks, "Matcher patterns"): `*`, an empty or a missing matcher
+ * matches every name; a matcher of only letters, digits, `_`, `-`, spaces, `,` and `|` is a list of
+ * exact names; anything else is a JavaScript regular expression tested unanchored.
+ */
+export const hostMatches = (matcher: string | undefined, name: string): boolean => {
+  if (matcher === undefined || matcher === "" || matcher === "*") return true
+  if (/^[A-Za-z0-9_ ,|-]+$/.test(matcher))
+    return matcher.split(/[,|]/).some((item) => item.trim() === name)
+  return new RegExp(matcher).test(name)
+}
+
 /** The folder of the Bun that runs the tests. */
 export const BUN_FOLDER = dirname(process.execPath)
 
