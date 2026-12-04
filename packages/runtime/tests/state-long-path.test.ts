@@ -5,7 +5,8 @@ import { join } from "node:path"
 import { fromGitPath } from "../src/domain/paths.ts"
 import { cleanup, fakeGitHub, initRepo, put, scratch, seed, sh, vcs } from "./vcs-fixtures.ts"
 
-if (process.platform === "win32") setDefaultTimeout(60_000)
+// Git-heavy tests run close to the 5 second default on the macOS runner too; slow is not hung.
+setDefaultTimeout(process.platform === "win32" ? 60_000 : 30_000)
 afterAll(() => setDefaultTimeout(5_000))
 afterEach(cleanup, 65_000)
 
