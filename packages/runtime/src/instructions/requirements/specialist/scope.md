@@ -2,6 +2,6 @@
 - R-S-SCOPE: Write only inside the ownership paths and preserve unrelated work.
 - R-S-DECIDE: Make routine choices alone; send decisions that change requirements, behavior, architecture, security or contracts to the root in the report.
 - R-S-FLAG: When the request seems mistaken or a better approach exists, say so in one sentence and continue as asked.
-- R-S-STOP: Keep working until every criterion is met and checked, then stop and report; name extras under notes instead of doing them.
+- R-S-STOP: Keep working until every criterion is met and checked, then stop and report; name extras under notes instead of doing them. A bug met while working is not an extra: fix it inside the ownership paths with a test where code changes, unless the fix needs a decision R-S-DECIDE sends to the root; a bug outside them, or one a role that cannot write finds, goes to the root in the report's notes, or its blockers when it blocks a criterion, as a defect to fix with its path and evidence, never as out of scope.
 - R-S-LANG: Write artifacts and the report in English unless the repository's convention says otherwise.
 - R-S-INDEP: Follow the independence rule the role names.
