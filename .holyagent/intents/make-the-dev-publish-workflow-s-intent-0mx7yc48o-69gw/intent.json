@@ -8,6 +8,7 @@
     "Part of intent-0mx7kpcry-wq5e; weigh efficiency (cost, cache, latency), precision and review, security, performance and adaptation without inefficient ceremony."
   ],
   "revision": 1,
-  "state": "Open",
+  "state": "Closed",
+  "closeReason": "Delivered in HolyAgent 0.4.0 (#208, #209, release #210), published to npm as latest.",
   "createdAt": "2026-12-03T19:32:42.744Z"
 }
