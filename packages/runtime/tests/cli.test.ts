@@ -26,8 +26,9 @@ import { fromGitPath } from "../src/domain/paths.ts"
 // creation on Windows is slow enough on the CI runner (2.7 seconds for one such test, a stall of 5
 // for another) to pass Bun's 5 second default; a slow test there is not a hung one. Linux and macOS
 // keep the default.
-if (process.platform === "win32") setDefaultTimeout(60_000)
-afterAll(() => setDefaultTimeout(5_000))
+// Git-heavy tests run close to the 5 second default on the macOS runner too; slow is not hung.
+setDefaultTimeout(process.platform === "win32" ? 60_000 : 30_000)
+afterAll(() => setDefaultTimeout(30_000))
 
 let project: string
 let home: string

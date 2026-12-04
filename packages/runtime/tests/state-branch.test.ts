@@ -32,11 +32,11 @@ import {
   vcs,
 } from "./vcs-fixtures.ts"
 
-// Every test runs a dozen or more git processes, and process creation on Windows is slow enough
-// (2 to 5 seconds a test on the CI runner) to pass Bun's 5 second default; a slow test there is not
-// a hung one. Linux and macOS keep the default.
-if (process.platform === "win32") setDefaultTimeout(60_000)
-afterAll(() => setDefaultTimeout(5_000))
+// Every test runs a dozen or more git processes in branch mode, and process creation is slow enough
+// on the CI runners (2 to 5 seconds a test on Windows, close to 5 on macOS) to pass Bun's 5 second
+// default; a slow test there is not a hung one.
+setDefaultTimeout(process.platform === "win32" ? 60_000 : 30_000)
+afterAll(() => setDefaultTimeout(30_000))
 
 /**
  * Removing the scratch directories of the large-tree test (3000 files in the work tree and again in
@@ -960,9 +960,6 @@ describe("staging the state files of a long history", () => {
       expect(tracked.some((path) => path.includes(created.id))).toBe(true)
       expect(await sh(await stateTree(dir), ["git", "status", "--porcelain"])).toBe("")
     },
-    // Seven planned Assignments in branch mode run well over a hundred git processes, which takes
-    // about five seconds on the macOS runner, the default limit; a slow run there is not a hung one.
-    30_000,
   )
 })
 

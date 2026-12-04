@@ -65,7 +65,7 @@ bunx --no-install mise run verify
 | `lint:fix`              | `oxlint --fix`; accepts selected files                          |
 | `fmt`                   | `oxfmt`: format in place; accepts selected files                |
 | `fmt:check`             | `oxfmt --check`                                                 |
-| `test`                  | `bun test`                                                      |
+| `test`                  | `bun test --timeout 30000`: the suite with a 30 second default  |
 | `build`                 | Generates the Claude plugin and the Pi package                  |
 | `instructions:scaffold` | Adds the requirements tree to every family as empty files       |
 | `bump:patch`            | Raises the root version by a patch, then `build` (Versioning)   |

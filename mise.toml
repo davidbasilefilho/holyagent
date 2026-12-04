@@ -38,8 +38,10 @@ description = "Check formatting without writing"
 run = "bunx --no-install oxfmt --check"
 
 [tasks.test]
+# A 30 second default: git- and process-heavy tests run close to Bun's 5 second default on the CI
+# runners, and a slow test there is not a hung one. Files that set their own default restore this one.
 description = "Run the test suite"
-run = "bun test"
+run = "bun test --timeout 30000"
 
 [tasks.build]
 description = "Generate integrations and the Codex skill payload from the instruction and runtime sources"

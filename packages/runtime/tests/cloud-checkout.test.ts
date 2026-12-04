@@ -6,7 +6,7 @@ import { cleanup, fakeGitHub, initRepo, put, scratch, seed, sh, toon, vcs } from
 
 // Each case runs a handful of git processes and the CLI in-process, slow on a Windows runner.
 if (process.platform === "win32") setDefaultTimeout(60_000)
-afterAll(() => setDefaultTimeout(5_000))
+afterAll(() => setDefaultTimeout(30_000))
 afterEach(cleanup)
 
 const CLOUD = { CLAUDE_CODE_REMOTE: "true" }
