@@ -9,6 +9,7 @@
     "Codex and Pi compaction thresholds are out of scope."
   ],
   "revision": 1,
-  "state": "Open",
+  "state": "Closed",
+  "closeReason": "Merged in PR 220 (089f712c on dev): setup writes no window and retires a recorded unchanged 450000; reviewed, blocker repaired with a fail-first test. This machine already holds autoCompactWindow auto, which setup keeps",
   "createdAt": "2026-12-04T16:14:42.703Z"
 }
