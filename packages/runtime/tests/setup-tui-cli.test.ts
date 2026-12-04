@@ -860,6 +860,9 @@ describe("setup with the interface", () => {
       expect(written["enableDeviceSupport"]).toBeUndefined()
       expect(written["enableAgentDeviceAccess"]).toBeUndefined()
     },
+    // The full setup preview spawns several processes, which takes about five seconds on the Windows
+    // runner, the default limit; a slow run there is not a hung one.
+    30_000,
   )
 
   test.skipIf(process.platform !== "win32" || process.arch !== "x64")(

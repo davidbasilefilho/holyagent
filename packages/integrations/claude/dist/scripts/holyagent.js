@@ -37830,11 +37830,17 @@ var publicCommandHelp = (command) => {
   const group = command.path[0];
   const basic = command.path.length === 1 && group === "setup";
   const flags = group === "setup" ? Object.entries(command.flags).filter(([name]) => Object.hasOwn(switches, name)) : Object.entries(command.flags);
-  const options = flags.map(([name, kind]) => {
-    const label = name === "force" ? "-f, --force" : `--${name}${kind === "string" ? " <value>" : ""}`;
-    return `  ${label.padEnd(30)}${switches[name] ?? ""}`.trimEnd();
-  });
   const extraSetup = group === "setup" && command.path[1] !== "codex" && command.path[1] !== "claude";
+  const rows = [
+    ["-h, --help", "Show this help."],
+    ...flags.map(([name, kind]) => [
+      name === "force" ? "-f, --force" : `--${name}${kind === "string" ? " <value>" : ""}`,
+      switches[name] ?? ""
+    ]),
+    ...extraSetup ? [["--<capability> on|off", "Change a named Pi capability."]] : []
+  ];
+  const width = Math.max(30, ...rows.map(([label]) => label.length + 2));
+  const options = rows.map(([label, text]) => `  ${label.padEnd(width)}${text}`.trimEnd());
   const examples = basic ? ["holyagent setup", "holyagent setup codex --dry-run", "holyagent setup pi --help"] : group === "setup" ? [`holyagent ${command.path.join(" ")} --dry-run`] : [];
   return [
     command.summary,
@@ -37843,9 +37849,7 @@ var publicCommandHelp = (command) => {
     `  holyagent ${commandUsage(command)}`,
     "",
     "Options:",
-    "  -h, --help                    Show this help.",
     ...options,
-    ...extraSetup ? ["  --<capability> on|off         Change a named Pi capability."] : [],
     ...examples.length ? ["", "Examples:", ...examples.map((example) => `  ${example}`)] : [],
     ...group === "setup" ? basic ? [
       "",
