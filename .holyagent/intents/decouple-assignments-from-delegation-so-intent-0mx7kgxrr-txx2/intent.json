@@ -9,6 +9,7 @@
     "Update the root instructions, the CLI (assignment create, record and close) and the docs so a root-owned Assignment can be created, recorded and closed without a specialist launch."
   ],
   "revision": 1,
-  "state": "Open",
+  "state": "Closed",
+  "closeReason": "Delivered in HolyAgent 0.4.0 (#208, #209, release #210), published to npm as latest.",
   "createdAt": "2026-12-03T13:04:33.015Z"
 }
