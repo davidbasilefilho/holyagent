@@ -12638,7 +12638,16 @@ var LockOwner, UNREADABLE_STALE_MS = 30000, readOwner = (file) => readJson(LockO
       return stuck ? yield* holderBusy(file, limit) : true;
     })
   }));
-}, release = (file, token) => readOwner(file).pipe(flatMap2((owner) => owner?.token === token ? io(file, () => rm4(file, { force: true })) : void_3), ignore2), withFileLock = (file, use, patience = STATE_PATIENCE, authorize = void_3) => acquireUseRelease2(authorize.pipe(andThen2(io(file, () => mkdir4(dirname3(file), { recursive: true }))), andThen2(acquire(file, patience, authorize))), () => use, (token) => release(file, token)), withStateLock = (directory, use, patience = STATE_PATIENCE, authorize = void_3) => acquireUseRelease2(ensureLocalDirectory(directory, authorize).pipe(andThen2(acquire(localFile(directory, "lock"), patience, authorize))), () => use, (token) => release(localFile(directory, "lock"), token));
+}, RELEASE_RETRY, release = (file, token) => gen2(function* () {
+  const owner = yield* readOwner(file);
+  if (owner !== undefined) {
+    if (owner.token === token)
+      yield* io(file, () => rm4(file, { force: true }));
+    return;
+  }
+  if (yield* inTheWay(file))
+    return yield* new StateIo({ path: file, cause: "lock unreadable" });
+}).pipe(retry2({ schedule: spaced(RELEASE_RETRY.delay), times: RELEASE_RETRY.times }), ignore2), withFileLock = (file, use, patience = STATE_PATIENCE, authorize = void_3) => acquireUseRelease2(authorize.pipe(andThen2(io(file, () => mkdir4(dirname3(file), { recursive: true }))), andThen2(acquire(file, patience, authorize))), () => use, (token) => release(file, token)), withStateLock = (directory, use, patience = STATE_PATIENCE, authorize = void_3) => acquireUseRelease2(ensureLocalDirectory(directory, authorize).pipe(andThen2(acquire(localFile(directory, "lock"), patience, authorize))), () => use, (token) => release(localFile(directory, "lock"), token));
 var init_lock = __esm(() => {
   init_dist();
   init_errors5();
@@ -12656,6 +12665,7 @@ var init_lock = __esm(() => {
     long: { delay: 50, limit: 60000, stuck: false }
   };
   DEADLINE_WAIT = { delay: 25, limit: HOOK_WAIT_MS, stuck: true };
+  RELEASE_RETRY = { delay: 50, times: 60 };
 });
 
 import { readdir as readdir2 } from "fs/promises";

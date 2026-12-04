@@ -229,12 +229,31 @@ const acquire = <E, R>(file: string, patience: Patience, authorize: Effect.Effec
   )
 }
 
-/** Removes the lock file, but only while it still carries the token. Never fails. */
+/**
+ * How long {@link release} keeps trying to read and remove a lock that is held open for a moment:
+ * every 50 milliseconds, for 3 seconds.
+ */
+const RELEASE_RETRY = { delay: 50, times: 60 } as const
+
+/**
+ * Removes the lock file, but only while it still carries the token. A file that cannot be read or
+ * removed right now (on Windows a virus scanner or indexer holds a new file open, and the removal
+ * fails with EBUSY or EPERM) is tried again for a few seconds: given up on after one attempt, the
+ * lock stays behind naming this live process, and the process's own next lock on it waits for
+ * itself, up to the whole patience. Never fails.
+ */
 const release = (file: string, token: string) =>
-  readOwner(file).pipe(
-    Effect.flatMap((owner) =>
-      owner?.token === token ? io(file, () => rm(file, { force: true })) : Effect.void,
-    ),
+  Effect.gen(function* () {
+    const owner = yield* readOwner(file)
+    if (owner !== undefined) {
+      if (owner.token === token) yield* io(file, () => rm(file, { force: true }))
+      return
+    }
+    // Unreadable: nobody's lock when the file is gone, ours or a contender's half-written one when
+    // it is there, which only reading it again can tell.
+    if (yield* inTheWay(file)) return yield* new StateIo({ path: file, cause: "lock unreadable" })
+  }).pipe(
+    Effect.retry({ schedule: Schedule.spaced(RELEASE_RETRY.delay), times: RELEASE_RETRY.times }),
     Effect.ignore,
   )
 
