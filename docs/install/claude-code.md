@@ -14,13 +14,13 @@ HolyAgent maintains official support for its Claude Code integration. Claude Cod
 
    This unpinned GitHub marketplace follows the repository's default branch. It does not select an npm dist-tag. Keep a working install and its channel unless the user explicitly chooses to change them. HolyAgent's marketplace is not Anthropic's official marketplace.
 
-3. Review recommended settings in the same scope with `/holyagent:setup --scope user --dry-run` once the plugin is loaded. If the public HolyAgent CLI is already installed, the equivalent settings preview is:
+3. Setup repairs itself: when ctx7, a required settings key or the one `includeGitInstructions` question is missing, SessionStart adds a line and the model loads the `holyagent:setup` skill before your task. It installs ctx7 and merges the missing keys at once, because installing the plugin opted into them, and asks only whether to drop Claude Code's git instructions (recommended), once. To review or undo settings in a scope yourself, run `/holyagent:setup --scope user --dry-run` or `--undo` once the plugin is loaded. If the public HolyAgent CLI is already installed, the equivalent settings preview is:
 
    ```sh
    holyagent setup claude --scope user --non-interactive --dry-run
    ```
 
-   Omit `--dry-run` only when the scoped changes are authorized. Setup fills missing recommendations and preserves existing values, including opt-outs. It does not install the Claude Code plugin or prove that it loaded.
+   Omit `--dry-run` only when the scoped changes are authorized. Setup fills missing keys and preserves existing values, including your answer on the git instructions. It does not install the Claude Code plugin or prove that it loaded.
 
 4. To update, use Claude Code's Installed tab to update the plugin or `claude plugin update holyagent@holyagent --scope user` with the original scope. Use its marketplace controls to refresh the listing or opt into auto-update. Start a fresh session when verifying an update. Updating the npm CLI does not update the Claude plugin. [Install scopes and updates](https://code.claude.com/docs/en/plugins/install)
 
@@ -34,14 +34,19 @@ Use the existing cloud environment's Bun to run the plugin's hooks. Where the se
 
 ## Standalone skills
 
-A skill that needs no root agent, CLI or HolyAgent state installs on its own, without the root, its hooks, its settings or the rest of HolyAgent: `hillclimb`, `web-design`, `mobile-design`, `desktop-design` and `tui-design`. Each is a plugin of the same marketplace with the skill's name:
+A skill that needs no root agent, CLI or HolyAgent state installs on its own, without the root, its hooks, its settings or the rest of HolyAgent. The marketplace groups these skills into one plugin per category:
+
+| Plugin         | Skills                                                        |
+| -------------- | ------------------------------------------------------------- |
+| `design`       | `web-design`, `mobile-design`, `desktop-design`, `tui-design` |
+| `optimization` | `hillclimb`                                                   |
 
 ```sh
 claude plugin marketplace add davidbasilefilho/holyagent
-claude plugin install hillclimb@holyagent --scope user
+claude plugin install design@holyagent --scope user
 ```
 
-Claude loads the skill by its description, and `/hillclimb:hillclimb` invokes it by hand. Install only the ones you want: each installed skill adds its description to every session. The `holyagent` plugin does not need to be installed, and installing it does not install these plugins; the root plugin ships its own copies of the same skills. The other skills (`babysit`, `dev-server`, `instruction-writing`, `state-mode`, `user-busy`) depend on the root and are not published on their own. [Which skill is which](../owned-skills.md#standalone-skills)
+Claude loads each skill by its description, and `/design:web-design` (or `/optimization:hillclimb`) invokes one by hand. Install only the categories you want: each installed skill adds its description to every session. The `holyagent` plugin does not need to be installed, and installing it does not install these plugins; the root plugin ships its own copies of the same skills. The other skills (`babysit`, `dev-server`, `instruction-writing`, `state-mode`, `user-busy`) depend on the root and are not published on their own. If you installed one of the earlier single-skill plugins (such as `hillclimb@holyagent`), uninstall it with `claude plugin uninstall <name>@holyagent` and install its category instead. [Which skill is which](../owned-skills.md#standalone-skills)
 
 ## Verify the integration
 

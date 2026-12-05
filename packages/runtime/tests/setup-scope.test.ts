@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test"
 import * as filesystem from "node:fs/promises"
 import { link, mkdir, readdir, realpath, stat, symlink, writeFile } from "node:fs/promises"
-import { dirname, join } from "node:path"
+import { dirname, join, resolve } from "node:path"
 
 import { $ } from "bun"
 import { Effect } from "effect"
@@ -56,16 +56,20 @@ const insideRepo = () =>
       line === "git rev-parse --show-toplevel" ? { stdout: `${repo()}\n` } : undefined,
   })
 
-/** Every opt-in Claude Code setting on, so the runs below write every key setup can write. */
-const EVERY_CHOICE = { denyNativeWeb: true, omitGitInstructions: true, highRootEffort: true }
+/** The git recommendation answered with apply, so the runs below write every key setup can write. */
+const APPLY_GIT = { gitInstructions: "apply" } as const
 
-type Extra = { undo?: boolean; dryRun?: boolean; claude?: typeof EVERY_CHOICE | {} }
+type Extra = {
+  undo?: boolean
+  dryRun?: boolean
+  claude?: typeof APPLY_GIT | { gitInstructions: "keep" } | {}
+}
 
 const options = (scope: Scope, extra: Extra = {}) => ({
   scope,
   cwd: nested(),
   subagentCacheTtl: "1h" as const,
-  claude: EVERY_CHOICE,
+  claude: APPLY_GIT,
   dryRun: false,
   skipCtx7: true,
   ...extra,
@@ -75,6 +79,43 @@ const runSetup = (scope: Scope, extra: Extra = {}) =>
   Effect.runPromise(
     setup(env(), options(scope, extra)).pipe(Effect.provide(insideRepo().layer)),
   ).then(withoutSearchTools)
+
+const recordFile = () => join(home, "claude", "holyagent", "setup-records.json")
+const fileOf = (scope: Scope) =>
+  scope === "user" ? userFile() : scope === "project" ? projectFile() : localFile()
+
+/**
+ * The keys earlier versions wrote and recorded for the removed `--deny-native-web` and
+ * `--opus-high-effort`.
+ */
+const EARLIER_KEYS = [
+  { path: ["permissions", "deny"], value: ["WebSearch", "WebFetch"] },
+  { path: ["modelSettings", "claude-opus-5-5", "effortLevel"], value: "high" },
+] as const
+
+/**
+ * Leaves the settings file of `scope` as an earlier version of setup did with every opt-in on: what
+ * setup writes today plus the keys of the removed flags, all written and recorded as added.
+ */
+const runEarlierSetup = async (scope: Scope) => {
+  await runSetup(scope)
+  const file = fileOf(scope)
+  const written = await readJson(file)
+  const models = (written["modelSettings"] ?? {}) as { [model: string]: object }
+  await write(file, {
+    ...written,
+    permissions: { deny: ["WebSearch", "WebFetch"] },
+    modelSettings: {
+      ...models,
+      "claude-opus-5-5": { ...models["claude-opus-5-5"], effortLevel: "high" },
+    },
+  })
+  const record = (await readJson(recordFile())) as {
+    files: { [file: string]: { keys: Array<object> } }
+  }
+  record.files[resolve(file)]?.keys.push(...EARLIER_KEYS)
+  await Bun.write(recordFile(), JSON.stringify(record))
+}
 
 describe("holyagent setup --scope", () => {
   test("user writes the user settings, as before", async () => {
@@ -94,11 +135,11 @@ describe("holyagent setup --scope", () => {
     const written = await readJson(projectFile())
     expect(written).toMatchObject({
       includeGitInstructions: false,
-      modelSettings: { "claude-opus-5-5": { effortLevel: "high" } },
       extraKnownMarketplaces: { holyagent: { source: { source: "github" } } },
       enabledPlugins: { "holyagent@holyagent": true },
-      permissions: { deny: ["WebSearch", "WebFetch"] },
     })
+    expect(written).not.toHaveProperty("permissions")
+    expect(written).not.toHaveProperty("modelSettings")
     expect(await exists(userFile())).toBe(false)
     expect(await exists(localFile())).toBe(false)
   })
@@ -123,22 +164,33 @@ describe("holyagent setup --scope", () => {
     expect(await exists(projectFile())).toBe(false)
   })
 
-  test("project writes none of the opt-in keys by default", async () => {
+  test("project writes no includeGitInstructions until the question is answered, and says so with a note", async () => {
     const report = await runSetup("project", { claude: {} })
     expect(report.ok).toBe(true)
+    expect(
+      report.lines.filter((line) => line.startsWith("~ includeGitInstructions:")),
+    ).toHaveLength(1)
     const written = await readJson(projectFile())
     expect(written).not.toHaveProperty("includeGitInstructions")
     expect(written).not.toHaveProperty("permissions")
     expect(written).not.toHaveProperty("modelSettings")
   })
 
+  test("an answer belongs to the settings file it was given for", async () => {
+    await runSetup("project", { claude: { gitInstructions: "keep" } })
+    const project = await runSetup("project", { claude: {} })
+    expect(project.lines.some((line) => line.includes("includeGitInstructions"))).toBe(false)
+    const user = await runSetup("user", { claude: {} })
+    expect(user.lines.filter((line) => line.startsWith("~ includeGitInstructions:"))).toHaveLength(
+      1,
+    )
+  })
+
   test("project and local never overwrite a value already set", async () => {
     await write(projectFile(), { includeGitInstructions: true, permissions: { deny: ["Bash"] } })
     const report = await runSetup("project")
     expect(report.lines).toContain("~ includeGitInstructions: kept true (recommended false)")
-    expect(report.lines).toContain(
-      '~ permissions.deny: kept ["Bash"] (recommended ["WebSearch","WebFetch"])',
-    )
+    expect(report.lines.some((line) => line.includes("permissions"))).toBe(false)
     expect(await readJson(projectFile())).toMatchObject({
       includeGitInstructions: true,
       permissions: { deny: ["Bash"] },
@@ -167,14 +219,15 @@ describe("holyagent setup --scope", () => {
 })
 
 describe("holyagent setup --undo", () => {
-  test("removes what setup wrote and leaves the rest, in the chosen scope only", async () => {
+  test("takes back what earlier versions recorded for the removed flags, and leaves the rest, in the chosen scope only", async () => {
     await runSetup("user")
-    await runSetup("project")
+    await runEarlierSetup("project")
     await write(projectFile(), { ...(await readJson(projectFile())), theme: "dark" })
     const report = await runSetup("project", { undo: true })
     expect(report.ok).toBe(true)
     expect(report.lines).toContain("- includeGitInstructions: removed false")
     expect(report.lines).toContain('- permissions.deny: removed ["WebSearch","WebFetch"]')
+    expect(report.lines).toContain('- modelSettings.claude-opus-5-5.effortLevel: removed "high"')
     expect(report.lines.at(-1)).toBe("removed 9")
     // Every parent setup filled is dropped; the user's own key stays.
     expect(await readJson(projectFile())).toEqual({ theme: "dark" })
@@ -183,7 +236,7 @@ describe("holyagent setup --undo", () => {
   })
 
   test("a recorded value that was changed stays and is reported with ~; the rest of its parent goes", async () => {
-    await runSetup("project")
+    await runEarlierSetup("project")
     const written = await readJson(projectFile())
     await write(projectFile(), {
       ...written,
@@ -211,7 +264,7 @@ describe("holyagent setup --undo", () => {
   })
 
   test("keeps a deny entry setup did not add and drops only the ones it added", async () => {
-    await runSetup("project")
+    await runEarlierSetup("project")
     const written = await readJson(projectFile())
     await write(projectFile(), {
       ...written,
@@ -236,9 +289,8 @@ describe("holyagent setup --undo", () => {
     expect(report.lines).toContain(
       "~ includeGitInstructions: kept false (setup did not record adding it; remove it by hand if you want it gone)",
     )
-    expect(report.lines).toContain(
-      '~ permissions.deny: kept ["WebSearch","WebFetch"] (setup did not record adding it; remove it by hand if you want it gone)',
-    )
+    // The deny list belongs to a removed flag: with no record of it, setup has nothing to say about it.
+    expect(report.lines.some((line) => line.includes("permissions"))).toBe(false)
     expect(report.lines).toContain('- subagentPromptCacheTtl: removed "1h"')
     const after = await readJson(projectFile())
     expect(after).toMatchObject({
@@ -274,7 +326,21 @@ describe("holyagent setup --undo", () => {
     expect(again.lines.at(-1)).toBe("no changes")
     expect(await readJson(projectFile())).toEqual({ includeGitInstructions: false })
     // The local record survived.
-    expect((await runSetup("local", { undo: true })).lines.at(-1)).toBe("removed 9")
+    expect((await runSetup("local", { undo: true })).lines.at(-1)).toBe("removed 7")
+  })
+
+  test("clears a recorded git answer with the rest of the record, so the question is open again", async () => {
+    await runSetup("project", { claude: { gitInstructions: "keep" } })
+    expect(
+      (await runSetup("project", { claude: {} })).lines.some((line) =>
+        line.includes("includeGitInstructions"),
+      ),
+    ).toBe(false)
+    await runSetup("project", { undo: true })
+    const after = await runSetup("project", { claude: {} })
+    expect(after.lines.filter((line) => line.startsWith("~ includeGitInstructions:"))).toHaveLength(
+      1,
+    )
   })
 
   test("a record that does not decode fails the step and changes nothing", async () => {
@@ -289,7 +355,7 @@ describe("holyagent setup --undo", () => {
   })
 
   test("a deny list holding only setup's entries is dropped with an emptied permissions object", async () => {
-    await runSetup("project")
+    await runEarlierSetup("project")
     const written = await readJson(projectFile())
     await write(projectFile(), { permissions: written["permissions"] })
     await runSetup("project", { undo: true })
@@ -300,7 +366,7 @@ describe("holyagent setup --undo", () => {
     await runSetup("local")
     const before = await Bun.file(localFile()).text()
     const report = await runSetup("local", { undo: true, dryRun: true })
-    expect(report.lines.at(-1)).toBe("dry run: would remove 9, nothing written")
+    expect(report.lines.at(-1)).toBe("dry run: would remove 7, nothing written")
     expect(await Bun.file(localFile()).text()).toBe(before)
   })
 
@@ -320,7 +386,7 @@ describe("holyagent setup --undo", () => {
   test("undoing the user scope removes the same set that setup added", async () => {
     await runSetup("user")
     const report = await runSetup("user", { undo: true })
-    expect(report.lines.at(-1)).toBe("removed 9")
+    expect(report.lines.at(-1)).toBe("removed 7")
     expect(await readJson(userFile())).toEqual({})
   })
 
@@ -1152,8 +1218,6 @@ describe("the default scope is user unless the local settings enable the plugin"
 describe("holyagent setup and the compaction window earlier versions wrote", () => {
   const PLAIN = { claude: {} }
   const WINDOW = "modelSettings.claude-opus-5-5.autoCompactWindow"
-  const recordFile = () => join(home, "claude", "holyagent", "setup-records.json")
-
   type Record = {
     files: { [file: string]: { keys: Array<{ path: Array<string>; value: unknown }> } }
   }
@@ -1167,15 +1231,15 @@ describe("holyagent setup and the compaction window earlier versions wrote", () 
 
   /**
    * The state an earlier setup left: the project file holds the window, and the record says setup
-   * added `recorded`. `choices` is what the seeding run writes besides, so the model entry holds
-   * only the window with `{}`.
+   * added `recorded`. `effort` adds an `effortLevel` of the user's own to the model entry, which
+   * otherwise holds only the window.
    */
   const seed = async (options: {
     readonly value?: unknown
     readonly recorded?: boolean
-    readonly choices?: typeof EVERY_CHOICE | {}
+    readonly effort?: boolean
   }) => {
-    await runSetup("project", { claude: options.choices ?? {} })
+    await runSetup("project", { claude: {} })
     const written = await readJson(projectFile())
     const models = (written["modelSettings"] ?? {}) as { [model: string]: object }
     await write(projectFile(), {
@@ -1184,6 +1248,7 @@ describe("holyagent setup and the compaction window earlier versions wrote", () 
         ...models,
         "claude-opus-5-5": {
           ...models["claude-opus-5-5"],
+          ...(options.effort === true ? { effortLevel: "high" } : {}),
           autoCompactWindow: options.value ?? 450000,
         },
       },
@@ -1217,7 +1282,7 @@ describe("holyagent setup and the compaction window earlier versions wrote", () 
   })
 
   test("keeps the rest of a model entry that holds more than the window", async () => {
-    await seed({ choices: EVERY_CHOICE })
+    await seed({ effort: true })
     await runSetup("project", PLAIN)
     expect((await readJson(projectFile()))["modelSettings"]).toEqual({
       "claude-opus-5-5": { effortLevel: "high" },
@@ -1286,12 +1351,10 @@ describe("holyagent setup and the compaction window earlier versions wrote", () 
 
   test("a retirement and an addition share one run and one summary", async () => {
     await seed({})
-    const report = await runSetup("project", { claude: EVERY_CHOICE })
+    const report = await runSetup("project", { claude: APPLY_GIT })
     expect(report.lines).toContain("+ includeGitInstructions: added false")
-    expect(report.lines.at(-1)).toBe("added 3, removed 1")
-    expect((await readJson(projectFile()))["modelSettings"]).toEqual({
-      "claude-opus-5-5": { effortLevel: "high" },
-    })
+    expect(report.lines.at(-1)).toBe("added 1, removed 1")
+    expect(await readJson(projectFile())).not.toHaveProperty("modelSettings")
   })
 
   test("--undo with an old record still removes the recorded window", async () => {

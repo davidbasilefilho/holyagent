@@ -18815,7 +18815,7 @@ var init_form = __esm(() => {
   };
 });
 
-var version = "0.4.1", package_default;
+var version = "0.4.2", package_default;
 var init_package = __esm(() => {
   package_default = {
     name: "holyagent",
@@ -20595,7 +20595,7 @@ var init_device_toolchains = __esm(() => {
 });
 
 import { join as join19, resolve as resolve10 } from "path";
-var RecordedKey, RecordFile, recordPath = (env) => join19(userFiles(env).claudeDir, "holyagent", "setup-records.json"), keyOf = (file) => resolve10(file), load2 = (env) => gen2(function* () {
+var GIT_ANSWERS, RecordedKey, RecordFile, recordPath = (env) => join19(userFiles(env).claudeDir, "holyagent", "setup-records.json"), keyOf = (file) => resolve10(file), load2 = (env) => gen2(function* () {
   const path = recordPath(env);
   const raw = yield* readJsonObject(path);
   if (Object.keys(raw).length === 0)
@@ -20605,30 +20605,45 @@ var RecordedKey, RecordFile, recordPath = (env) => join19(userFiles(env).claudeD
   }).pipe(mapError2((error) => new SetupFailure({
     message: `${path} is not a setup record: ${error.message}; fix or delete it`
   })));
-  return Object.fromEntries(Object.entries(decoded.files).map(([file, { keys }]) => [file, keys]));
+  return decoded.files;
 }), save = (env, files) => {
   const body = {
-    files: Object.fromEntries(Object.entries(files).map(([file, keys]) => [
+    files: Object.fromEntries(Object.entries(files).map(([file, { keys, gitInstructions }]) => [
       file,
-      { keys: keys.map((key) => ({ ...key })) }
+      {
+        keys: keys.map((key) => ({ ...key })),
+        ...gitInstructions === undefined ? {} : { gitInstructions }
+      }
     ]))
   };
   return writeJsonObject(recordPath(env), body, { mode: 384 });
-}, readRecorded, addRecorded, clearRecorded, removeRecorded;
+}, readRecorded, readGitAnswer, recordGitAnswer, addRecorded, clearRecorded, removeRecorded;
 var init_record2 = __esm(() => {
   init_dist();
   init_environment2();
   init_errors8();
   init_json_file();
+  GIT_ANSWERS = ["apply", "keep"];
   RecordedKey = Struct({
     path: NonEmptyArray(String6),
     value: Unknown2
   });
   RecordFile = Struct({
-    files: Record(String6, Struct({ keys: ArraySchema(RecordedKey) }))
+    files: Record(String6, Struct({
+      keys: ArraySchema(RecordedKey),
+      gitInstructions: optionalKey2(Literals(GIT_ANSWERS))
+    }))
   });
   readRecorded = fn2("readRecorded")(function* (env, file) {
-    return (yield* load2(env))[keyOf(file)] ?? [];
+    return (yield* load2(env))[keyOf(file)]?.keys ?? [];
+  });
+  readGitAnswer = fn2("readGitAnswer")(function* (env, file) {
+    return (yield* load2(env))[keyOf(file)]?.gitInstructions;
+  });
+  recordGitAnswer = fn2("recordGitAnswer")(function* (env, file, answer) {
+    const files = yield* load2(env);
+    const key = keyOf(file);
+    yield* save(env, { ...files, [key]: { keys: files[key]?.keys ?? [], gitInstructions: answer } });
   });
   addRecorded = fn2("addRecorded")(function* (env, file, added) {
     if (added.length === 0)
@@ -20636,8 +20651,8 @@ var init_record2 = __esm(() => {
     const files = yield* load2(env);
     const key = keyOf(file);
     const names = new Set(added.map((item) => item.path.join("\x00")));
-    const earlier = (files[key] ?? []).filter((item) => !names.has(item.path.join("\x00")));
-    yield* save(env, { ...files, [key]: [...earlier, ...added] });
+    const earlier = (files[key]?.keys ?? []).filter((item) => !names.has(item.path.join("\x00")));
+    yield* save(env, { ...files, [key]: { ...files[key], keys: [...earlier, ...added] } });
   });
   clearRecorded = fn2("clearRecorded")(function* (env, file) {
     const files = yield* load2(env);
@@ -20652,42 +20667,28 @@ var init_record2 = __esm(() => {
     const files = yield* load2(env);
     const key = keyOf(file);
     const names = new Set(removed.map((path) => path.join("\x00")));
-    const left = (files[key] ?? []).filter((item) => !names.has(item.path.join("\x00")));
-    if (left.length === (files[key] ?? []).length)
+    const current = files[key];
+    const left = (current?.keys ?? []).filter((item) => !names.has(item.path.join("\x00")));
+    if (current === undefined || left.length === current.keys.length)
       return;
     const others = Object.entries(files).filter(([name]) => name !== key);
-    yield* save(env, Object.fromEntries(left.length === 0 ? others : [...others, [key, left]]));
+    const emptied = left.length === 0 && current.gitInstructions === undefined;
+    yield* save(env, Object.fromEntries(emptied ? others : [...others, [key, { ...current, keys: left }]]));
   });
 });
 
-var MARKETPLACE, PLUGIN_ID, CACHE_TTLS, ROOT_MODEL = "claude-opus-5-5", EVERY_CHOICE, userSettingsDefaults = (subagentCacheTtl, choices = {}) => {
-  const optIn = (chosen, entry) => chosen === true ? [entry] : [];
-  return [
-    { path: ["attribution", "commit"], value: "" },
-    { path: ["attribution", "pr"], value: "" },
-    { path: ["attribution", "sessionUrl"], value: false },
-    ...optIn(choices.omitGitInstructions, { path: ["includeGitInstructions"], value: false }),
-    { path: ["subagentPromptCacheTtl"], value: subagentCacheTtl },
-    ...optIn(choices.highRootEffort, {
-      path: ["modelSettings", ROOT_MODEL, "effortLevel"],
-      value: "high"
-    }),
-    {
-      path: ["extraKnownMarketplaces", MARKETPLACE.name],
-      value: { source: { source: "github", repo: MARKETPLACE.repo } }
-    },
-    { path: ["enabledPlugins", PLUGIN_ID], value: true },
-    ...optIn(choices.denyNativeWeb, {
-      path: ["permissions", "deny"],
-      value: ["WebSearch", "WebFetch"]
-    })
-  ];
-}, defaultsFor = (existing, subagentCacheTtl, choices) => {
-  const models = existing["modelSettings"];
-  const entry = isJsonObject2(models) ? models[ROOT_MODEL] : undefined;
-  const cleared = isJsonObject2(entry) && !("effortLevel" in entry);
-  return userSettingsDefaults(subagentCacheTtl, choices).filter(({ path }) => !(cleared && path[2] === "effortLevel"));
-}, describe2 = ({ path, status, value, wanted }) => {
+var MARKETPLACE, PLUGIN_ID, CACHE_TTLS, LEGACY_ROOT_MODEL = "claude-opus-5-5", userSettingsDefaults = (subagentCacheTtl, choices = {}) => [
+  { path: ["attribution", "commit"], value: "" },
+  { path: ["attribution", "pr"], value: "" },
+  { path: ["attribution", "sessionUrl"], value: false },
+  ...choices.gitInstructions === "apply" ? [{ path: ["includeGitInstructions"], value: false }] : [],
+  { path: ["subagentPromptCacheTtl"], value: subagentCacheTtl },
+  {
+    path: ["extraKnownMarketplaces", MARKETPLACE.name],
+    value: { source: { source: "github", repo: MARKETPLACE.repo } }
+  },
+  { path: ["enabledPlugins", PLUGIN_ID], value: true }
+], gitInstructionsPending, gitRecommendationOpen, gitNote = (answerWith) => hint(`includeGitInstructions: recommended false, not answered yet (HolyAgent's root carries its own git rules, and Claude Code's add co-author lines and a second set); ${answerWith}`), describe2 = ({ path, status, value, wanted }) => {
   switch (status) {
     case "added":
       return `+ ${path}: added ${show3(value)}`;
@@ -20757,13 +20758,14 @@ var init_settings4 = __esm(() => {
   MARKETPLACE = { name: "holyagent", repo: "davidbasilefilho/holyagent" };
   PLUGIN_ID = `${MARKETPLACE.name}@${MARKETPLACE.name}`;
   CACHE_TTLS = ["1h", "5m"];
-  EVERY_CHOICE = {
-    denyNativeWeb: true,
-    omitGitInstructions: true,
-    highRootEffort: true
-  };
+  gitInstructionsPending = fn2("gitInstructionsPending")(function* (env, file) {
+    return yield* gitRecommendationOpen(env, file, yield* readJsonObject(file));
+  });
+  gitRecommendationOpen = fn2("gitRecommendationOpen")(function* (env, file, existing) {
+    return existing["includeGitInstructions"] === undefined && (yield* readGitAnswer(env, file)) === undefined;
+  });
   RETIRED_WINDOW = {
-    path: ["modelSettings", ROOT_MODEL, "autoCompactWindow"],
+    path: ["modelSettings", LEGACY_ROOT_MODEL, "autoCompactWindow"],
     value: 450000
   };
   retireWindow = fn2("retireWindow")(function* (env, file, existing) {
@@ -20795,7 +20797,8 @@ var init_settings4 = __esm(() => {
     const { file, env } = options;
     const read = yield* readJsonObject(file);
     const retirement = yield* retireWindow(env, file, read);
-    const defaults = defaultsFor(retirement.settings, options.subagentCacheTtl, options.choices ?? {});
+    const choice = options.choices?.gitInstructions;
+    const defaults = userSettingsDefaults(options.subagentCacheTtl, options.choices);
     const { merged, entries } = applyDefaults(retirement.settings, defaults);
     const names = new Set(entries.filter((entry) => entry.status === "added").map((entry) => entry.path));
     const added = names.size;
@@ -20808,6 +20811,11 @@ var init_settings4 = __esm(() => {
     if (retirement.forget && !options.dryRun) {
       yield* removeRecorded(env, file, [RETIRED_WINDOW.path]);
     }
+    if (choice !== undefined && !options.dryRun)
+      yield* recordGitAnswer(env, file, choice);
+    const git = choice === "keep" ? [
+      options.dryRun ? hint("includeGitInstructions: would keep Claude Code's git instructions and record the answer") : present("includeGitInstructions: keeping Claude Code's git instructions; answer recorded")
+    ] : choice === undefined && options.recommend !== false && (yield* gitRecommendationOpen(env, file, read)) ? [gitNote("answer with --git-instructions apply|keep")] : [];
     const changes = [
       ...added > 0 ? [options.dryRun ? `add ${added}` : `added ${added}`] : [],
       ...removed > 0 ? [options.dryRun ? `remove ${removed}` : `removed ${removed}`] : []
@@ -20817,6 +20825,7 @@ var init_settings4 = __esm(() => {
       file,
       ...entries.map(describe2),
       ...retirement.line === undefined ? [] : [retirement.line],
+      ...git,
       summary
     ];
   });
@@ -20826,7 +20835,7 @@ var init_settings4 = __esm(() => {
     const recorded = yield* readRecorded(env, file);
     const plan = [
       ...recorded,
-      ...userSettingsDefaults("1h", EVERY_CHOICE).filter(({ path }) => !recorded.some((item) => item.path.join(".") === path.join("."))).map(({ path }) => ({ path, value: undefined }))
+      ...userSettingsDefaults("1h", { gitInstructions: "apply" }).filter(({ path }) => !recorded.some((item) => item.path.join(".") === path.join("."))).map(({ path }) => ({ path, value: undefined }))
     ];
     const removals = [];
     for (const { path, value } of plan) {
@@ -20850,7 +20859,7 @@ var init_settings4 = __esm(() => {
   });
   missingSettingKeys = fn2("missingSettingKeys")(function* (file) {
     const existing = yield* readJsonObject(file);
-    return applyDefaults(existing, defaultsFor(existing, "1h", {})).entries.filter((entry) => entry.status === "added").map((entry) => entry.path);
+    return applyDefaults(existing, userSettingsDefaults("1h")).entries.filter((entry) => entry.status === "added").map((entry) => entry.path);
   });
 });
 
@@ -23402,7 +23411,14 @@ var FIX = "run /holyagent:setup, or `holyagent doctor --fix`", checkBun, checkCt
     case "missing":
       return fail9("ctx7", `not found on PATH, in Bun's bin directory, or installed by mise; ${fix}`);
   }
-}), fixFor2 = (scope) => scope === "user" ? FIX : `run /holyagent:setup --scope ${scope}, or \`holyagent doctor --fix --scope ${scope}\``, checkSettings = (file, scope) => missingSettingKeys(file).pipe(map5((missing) => missing.length === 0 ? pass("settings", file) : fail9("settings", `${file} lacks ${missing.join(", ")}; ${fixFor2(scope)}`)), catchTag2("SetupFailure", (error) => succeed6(fail9("settings", error.message)))), checks = (env, file, scope) => all2([checkBun, checkCtx7(env), checkSettings(file, scope)]), doctor, doctorLineOk = (line) => !line.startsWith("FAIL ") && !line.startsWith("! ");
+}), fixFor2 = (scope) => scope === "user" ? FIX : `run /holyagent:setup --scope ${scope}, or \`holyagent doctor --fix --scope ${scope}\``, checkSettings = (file, scope) => missingSettingKeys(file).pipe(map5((missing) => missing.length === 0 ? pass("settings", file) : fail9("settings", `${file} lacks ${missing.join(", ")}; ${fixFor2(scope)}`)), catchTag2("SetupFailure", (error) => succeed6(fail9("settings", error.message)))), checkGitRecommendation = (env, file, scope) => gitInstructionsPending(env, file).pipe(map5((open) => open ? [
+  gitNote(scope === "user" ? "answer it with /holyagent:setup" : `answer it with /holyagent:setup --scope ${scope}`)
+] : []), orElseSucceed2(() => [])), checks = (env, file, scope) => all2([
+  checkBun,
+  checkCtx7(env),
+  checkSettings(file, scope),
+  checkGitRecommendation(env, file, scope)
+]).pipe(map5(([bun, ctx7, settings, git]) => [bun, ctx7, settings, ...git])), doctor, doctorLineOk = (line) => !line.startsWith("FAIL ") && !line.startsWith("! ");
 var init_doctor = __esm(() => {
   init_dist();
   init_identity();
@@ -23477,7 +23493,7 @@ var init_doctor = __esm(() => {
     const before = yield* checks(env, file, scope);
     const failing = (name) => before.some((line) => line.startsWith(`FAIL ${name}:`));
     const fixes = options.fix && failing("ctx7") ? yield* asStep("ctx7", installCtx7(env, false, true, cwd)) : [];
-    const settingsFixes = options.fix && failing("settings") ? yield* asStep(`${scope} settings`, mergeUserSettings({ env, file, subagentCacheTtl: "1h", dryRun: false })) : [];
+    const settingsFixes = options.fix && failing("settings") ? yield* asStep(`${scope} settings`, mergeUserSettings({ env, file, subagentCacheTtl: "1h", recommend: false, dryRun: false })) : [];
     const ran = [...fixes, ...settingsFixes];
     const lines = noted([
       ...ran.length === 0 ? before : [...ran, ...yield* checks(env, file, scope)],
@@ -23507,6 +23523,7 @@ var init_setup = __esm(() => {
   init_schema();
   init_doctor();
   init_form();
+  init_record2();
   init_scope();
   init_settings4();
   init_steps();
@@ -23533,9 +23550,7 @@ var init_setup = __esm(() => {
     fff: optionalKey2(Boolean3)
   });
   ClaudeChoices = Struct({
-    denyNativeWeb: optionalKey2(Boolean3),
-    omitGitInstructions: optionalKey2(Boolean3),
-    highRootEffort: optionalKey2(Boolean3)
+    gitInstructions: optionalKey2(Literals(GIT_ANSWERS))
   });
   schemas4 = {
     setup: Struct({
@@ -29649,6 +29664,10 @@ var init_pi_check2 = __esm(() => {
   init_pi_check();
 });
 
+var init_record3 = __esm(() => {
+  init_record2();
+});
+
 var init_scope2 = __esm(() => {
   init_scope();
 });
@@ -30617,7 +30636,7 @@ var CacheTtlFlag, SwitchFlag, ScopeFlag, FormFlag, allowSearchToolPreparation = 
   authorize: () => true
 }), CAPABILITY_FLAGS, printed = (report) => new Verbatim(`${report.lines.join(`
 `)}
-`, "", report.ok ? 0 : 1), resolveScope, CLAUDE_CHOICE_USAGE = " [--deny-native-web on|off] [--omit-git-instructions on|off] [--opus-high-effort on|off]", SETUP_USAGE, CLAUDE_USAGE, PI_USAGE, CODEX_USAGE = "setup codex [--codex-home <absolute-directory>] [--root-only-catalog <absolute-file>] [--force|-f] [--form headless|normal] [--dry-run] [--non-interactive] [--skip-ctx7]", PublicManifest, installedVersion2 = (installedPackageRoot) => installedPackageRoot === undefined ? succeed6(undefined) : tryPromise2(() => Bun.file(join38(installedPackageRoot, "package.json")).json()).pipe(flatMap2(decodeUnknownEffect2(PublicManifest)), map5(({ version }) => Bun.semver.satisfies(version, version) ? version : undefined), orElseSucceed2(() => {
+`, "", report.ok ? 0 : 1), resolveScope, CLAUDE_CHOICE_USAGE = " [--git-instructions apply|keep]", SETUP_USAGE, CLAUDE_USAGE, PI_USAGE, CODEX_USAGE = "setup codex [--codex-home <absolute-directory>] [--root-only-catalog <absolute-file>] [--force|-f] [--form headless|normal] [--dry-run] [--non-interactive] [--skip-ctx7]", PublicManifest, installedVersion2 = (installedPackageRoot) => installedPackageRoot === undefined ? succeed6(undefined) : tryPromise2(() => Bun.file(join38(installedPackageRoot, "package.json")).json()).pipe(flatMap2(decodeUnknownEffect2(PublicManifest)), map5(({ version }) => Bun.semver.satisfies(version, version) ? version : undefined), orElseSucceed2(() => {
   return;
 })), codexPlan = (args, env, cwd, installedPackageRoot, dryRun, expectedPlan, managedInstructions, delegation, rootInstructions, skipSharedPrerequisites = false, managedCloud = false) => gen2(function* () {
   const catalog = delegation === "preserve" ? undefined : stringFlag(args, "root-only-catalog");
@@ -30681,7 +30700,7 @@ var CacheTtlFlag, SwitchFlag, ScopeFlag, FormFlag, allowSearchToolPreparation = 
       fingerprint = "fingerprint" in plan ? plan.fingerprint : undefined;
     return plan;
   });
-}, codexCommand, CAPABILITY_NAMES, switchFlag, CLAUDE_CHOICE_FLAGS, optionalChoice, capabilitySwitches, formOf, DOCTOR_USAGE = "doctor [--scope user|project|local] [--form headless|normal] [--fix]", setupCommand = (target, usage = SETUP_USAGE) => {
+}, codexCommand, CAPABILITY_NAMES, switchFlag, CLAUDE_CHOICE_FLAGS, GitFlag, gitChoice, capabilitySwitches, formOf, DOCTOR_USAGE = "doctor [--scope user|project|local] [--form headless|normal] [--fix]", setupCommand = (target, usage = SETUP_USAGE) => {
   return {
     path: target === undefined ? ["setup"] : ["setup", target],
     usage,
@@ -30692,11 +30711,11 @@ var CacheTtlFlag, SwitchFlag, ScopeFlag, FormFlag, allowSearchToolPreparation = 
       "installs or reuses the required ctx7 CLI and checks public documentation without signing in. Setup no longer installs external Context7 skills or rules; existing files are left in place",
       "when Pi is in use (HOLYAGENT_HOST=pi, or pi on PATH; not in a cloud session), makes Pi's packages match the HolyAgent config: `pi install npm:<name>@<pin>` for each package the config enables that Pi's settings do not list at that pin, and `pi remove npm:<name>` for each feature package the settings list but the config turns off; scope user works on Pi's global settings, project and local on the project's .pi/settings.json with -l; nothing runs while pi.enable is off; re-run setup after changing pi.features or pi.web in the config",
       "internal Claude entry only: merges these keys into the settings file of --scope without changing any value already set: attribution, subagentPromptCacheTtl, extraKnownMarketplaces and enabledPlugins; it writes no compaction window, leaving it to Claude Code's Auto compaction default, and it removes the autoCompactWindow 450000 that earlier versions wrote for the Opus 5.5 root when the record shows setup added it and the value is unchanged (any other value stays)",
-      "internal Claude entry only: three settings that change Claude Code beyond HolyAgent are written only when you ask, each `on` with its own flag and never over a value already set: --deny-native-web on adds WebSearch and WebFetch to permissions.deny (this also stops the librarians, which search with those tools, so the only web path left is an MCP server you add); --omit-git-instructions on writes includeGitInstructions false (Claude Code's built-in commit and PR instructions are dropped, so HolyAgent's own version-control rules are the only ones in force); --opus-high-effort on writes effortLevel high for the Opus 5.5 root (a higher cost and latency than the model's default for every root turn)",
+      "internal Claude entry only: includeGitInstructions false is a recommendation, because HolyAgent's root carries its own git rules and Claude Code's add co-author lines and a second set; while the key is unset and unanswered, setup prints a `~` note and treats nothing as missing; --git-instructions apply writes includeGitInstructions false (never over a value already set) and records the answer, --git-instructions keep leaves Claude Code's instructions in force and records the answer; once the answer is recorded for the settings file, or the key holds any value, nothing asks again",
       "internal Claude entry only: --scope picks the file like Claude Code's scopes: user is CLAUDE_CONFIG_DIR/settings.json, else ~/.claude/settings.json; project is .claude/settings.json and local is .claude/settings.local.json, both in the git top-level of the current directory when that is the current directory or above it and holds a .git entry, else in the current directory (a `~` line says so, outside a repository too); project and local refuse a symlinked settings file or .claude folder with a `!` line; ctx7 is installed for the user whatever the scope",
       "internal Claude entry only: without --scope the scope is user, for the Claude Code settings and the Pi packages alike, unless your own uncommitted .claude/settings.local.json sets holyagent@holyagent to true under enabledPlugins, in a git work tree where git does not track that file, which makes both local (a tracked file, or a folder that is not a trusted git work tree, keeps user and a `~ scope:` line names the file and says --scope local targets it); an explicit false there stops the search and keeps user; a committed .claude/settings.json that enables the plugin never changes the scope, and a `~ scope:` line names the file and says --scope project targets it; the output starts with a `~ scope:` line naming the scope and, when inferred, the file; a symlinked local or project file is not read (a `~ scope:` line says so for local); a local file that is not a JSON object fails with a `!` line naming it and nothing runs",
       "internal Claude settings: setup records their keys, per settings file, in holyagent/setup-records.json under CLAUDE_CONFIG_DIR (else ~/.claude), outside the project",
-      "--undo removes from the --scope file only what that record says setup added, and only while the value still equals what setup wrote: a changed value, and a key with no record (set before setup or by an earlier version), is kept and reported with `~`, so remove it by hand; permissions.deny loses only the entries setup added, and parent objects left empty are dropped; removed keys print `-` lines (`= nothing to remove` when absent); the file's record is cleared; ctx7 and the Pi packages stay installed; honors --dry-run",
+      "--undo removes from the --scope file only what that record says setup added, and only while the value still equals what setup wrote: a changed value, and a key with no record (set before setup or by an earlier version), is kept and reported with `~`, so remove it by hand; permissions.deny loses only the entries setup added (earlier versions recorded WebSearch and WebFetch there, and an Opus 5.5 effortLevel, which --undo still takes back), and parent objects left empty are dropped; removed keys print `-` lines (`= nothing to remove` when absent); the file's record is cleared; ctx7 and the Pi packages stay installed; honors --dry-run",
       "a failed step is reported and the rest still run; in a claude.ai cloud session (CLAUDE_CODE_REMOTE=true) ctx7 is installed like anywhere else, while the Pi steps are skipped and settings are merged",
       `capabilities: ${CAPABILITY_NAMES}; each is one switch of pi.features with the packages, tool settings and doctor check that follow from it (docs/pi/configuration.md); \`--<capability> on|off\` turns one on or off by writing pi.features.<key> to the HolyAgent config of the scope (the user's config.json for user, the project's .holyagent/config.json for project and local), only for a value that differs from what the config decides, and the Pi step then installs or removes its packages in the same run; a capability flag applies directly, without the screen, and is refused with --undo`,
       "--form headless|normal picks the form every capability is applied in; without it setup detects the machine (CI set, a claude.ai cloud session, or no DISPLAY or WAYLAND_DISPLAY on Linux means headless, else normal) and prints a `~ form:` line; the headless form does not offer the desktop capability; the normal form uses the official Cua Driver on PATH and does not install a Pi desktop package",
@@ -30736,11 +30755,7 @@ var CacheTtlFlag, SwitchFlag, ScopeFlag, FormFlag, allowSearchToolPreparation = 
         return printed({ lines: [`! scope: ${resolved.message}`], ok: false });
       }
       const subagentCacheTtl = yield* choiceFlag(CacheTtlFlag, "subagent-cache-ttl", stringFlag(args, "subagent-cache-ttl") ?? "1h", usage);
-      const claude = {
-        ...yield* optionalChoice(args, "deny-native-web", "denyNativeWeb", usage),
-        ...yield* optionalChoice(args, "omit-git-instructions", "omitGitInstructions", usage),
-        ...yield* optionalChoice(args, "opus-high-effort", "highRootEffort", usage)
-      };
+      const claude = yield* gitChoice(args, usage);
       const flagged = {
         worktrees: yield* switchFlag(args, "worktrees", usage),
         deviceAccess: yield* switchFlag(args, "device-access", usage)
@@ -30951,9 +30966,7 @@ var CacheTtlFlag, SwitchFlag, ScopeFlag, FormFlag, allowSearchToolPreparation = 
   const command = setupCommand(target, target === undefined ? "setup [pi|claude|codex] [options]" : PI_USAGE.replace(/^setup\b/, "setup pi"));
   const {
     "subagent-cache-ttl": _claudeOnly,
-    "deny-native-web": _denyWeb,
-    "omit-git-instructions": _omitGit,
-    "opus-high-effort": _highEffort,
+    "git-instructions": _gitInstructions,
     ...flags
   } = command.flags;
   return {
@@ -30998,6 +31011,7 @@ var init_setup3 = __esm(() => {
   init_errors9();
   init_form2();
   init_pi_check2();
+  init_record3();
   init_report2();
   init_scope2();
   init_settings6();
@@ -31094,13 +31108,14 @@ var init_setup3 = __esm(() => {
     return (yield* choiceFlag(SwitchFlag, name, value, usage)) === "on";
   });
   CLAUDE_CHOICE_FLAGS = {
-    "deny-native-web": "string",
-    "omit-git-instructions": "string",
-    "opus-high-effort": "string"
+    "git-instructions": "string"
   };
-  optionalChoice = fn2("optionalChoice")(function* (args, name, key, usage) {
-    const value = yield* switchFlag(args, name, usage);
-    return value === undefined ? {} : { [key]: value };
+  GitFlag = Literals(GIT_ANSWERS);
+  gitChoice = fn2("gitChoice")(function* (args, usage) {
+    const value = stringFlag(args, "git-instructions");
+    return value === undefined ? {} : {
+      gitInstructions: yield* choiceFlag(GitFlag, "git-instructions", value, usage)
+    };
   });
   capabilitySwitches = fn2("capabilitySwitches")(function* (args, usage) {
     const entries = yield* forEach2(CAPABILITIES, (capability) => switchFlag(args, capability.name, usage).pipe(map5((value) => value === undefined ? [] : [[capability.feature, value]])));
@@ -31169,7 +31184,7 @@ var init_setup3 = __esm(() => {
       },
       notes: [
         "Install the Claude Code plugin separately. Setup adds missing settings and keeps existing values.",
-        "Three settings are opt-in, because they change Claude Code beyond HolyAgent: --deny-native-web on (WebSearch and WebFetch in permissions.deny, which also stops the librarians), --omit-git-instructions on (includeGitInstructions false) and --opus-high-effort on (effortLevel high for the Opus 5.5 root, at a higher cost and latency). Each is written only where unset.",
+        "includeGitInstructions false is a recommendation, asked once: --git-instructions apply writes it where unset and --git-instructions keep leaves Claude Code's git instructions in force. Either answer is recorded, and an unanswered recommendation is a note, never a missing setting.",
         "--scope defaults to local when untracked local settings enable the plugin, and user otherwise. --subagent-cache-ttl defaults to 1h. Standard setup reuses or installs ctx7 and checks anonymous documentation. --skip-ctx7 and the claude.ai cloud route leave that check unverified.",
         "--undo removes only values recorded by setup that are still unchanged. --dry-run previews without writing. Both are off by default.",
         "Claude Code setup runs without a TUI or stdin prompts. --non-interactive and --no-tui are accepted for scripts.",
@@ -32352,20 +32367,32 @@ var setupNotice2 = (env, cwd) => {
   if (inCloudSession(env))
     return succeed6(undefined);
   const ctx7 = orElse(findCommand(env, "ctx7", { includeBunBin: true }), () => findCommand(env, "ctx7", { directory: managedCtx7Bin(env) }));
-  const missing = isNone2(ctx7) ? ["ctx7"] : [];
-  const lacking = (file) => missingSettingKeys(file).pipe(map5((keys) => keys), orElseSucceed2(() => {
+  const gaps = fn2("gaps")(function* (file) {
+    return {
+      keys: yield* missingSettingKeys(file),
+      git: yield* gitInstructionsPending(env, file).pipe(orElseSucceed2(() => false))
+    };
+  });
+  const lacking = (file) => gaps(file).pipe(map5((found) => found), orElseSucceed2(() => {
     return;
   }));
-  const missingKeys = gen2(function* () {
-    const user = yield* missingSettingKeys(userFiles(env).settings);
-    if (cwd === undefined || user.length === 0)
+  const missing = gen2(function* () {
+    const user = yield* gaps(userFiles(env).settings);
+    if (cwd === undefined || user.keys.length === 0 && !user.git)
       return user;
     const others = yield* all2((yield* projectSettingsFiles(cwd)).map(lacking));
-    return user.filter((key) => others.every((keys) => keys === undefined || keys.includes(key)));
+    return {
+      keys: user.keys.filter((key) => others.every((found) => found === undefined || found.keys.includes(key))),
+      git: user.git && others.every((found) => found === undefined || found.git)
+    };
   });
-  return missingKeys.pipe(orElseSucceed2(() => []), map5((keys) => {
-    const lacking = [...missing, ...keys.length === 0 ? [] : ["user settings keys"]];
-    return lacking.length === 0 ? undefined : `holyagent: setup is incomplete (missing ${lacking.join(", ")}). Offer the user to run /holyagent:setup, which installs and configures; do not run it unasked.`;
+  return missing.pipe(orElseSucceed2(() => ({ keys: [], git: false })), map5(({ keys, git }) => {
+    const lacks = [
+      ...isNone2(ctx7) ? ["ctx7"] : [],
+      ...keys.length === 0 ? [] : ["user settings keys"],
+      ...git ? ["an answer on includeGitInstructions"] : []
+    ];
+    return lacks.length === 0 ? undefined : `holyagent: setup is incomplete (missing ${lacks.join(", ")}). Load the holyagent:setup skill before the user's task.`;
   }));
 };
 var init_check = __esm(() => {
@@ -39899,7 +39926,7 @@ var init_hook = __esm(() => {
     return configured === undefined || configured === "" || configured === "auto" ? "#" : configured;
   });
   HOOK_COMMANDS = [
-    hook("session-start", "SessionStart: add the status of the open Intents as context, with the reconcile result and the requirements of the Intent in use after a resume or compaction (and the core root rules with a line that makes the main thread the root, when the holyagent agent is not the main thread, and in a claude.ai cloud session, `CLAUDE_CODE_REMOTE=true`, the steps that set the commit author to the user, and one line when the primary checkout is on a detached HEAD or on a branch other than the one it started on), always ending with a short block of the rules the core root rules leave out; one line that offers /holyagent:setup when ctx7 or a recommended settings key is missing from the user settings and from the project and local settings of the session's folder (nothing in a cloud session, nothing installed or written); for a project with no .holyagent and a .holyclaude or .holycodex folder that holds state to convert, a notice naming the folder and `holyagent-cli migrate`, with the same rules; for a project with none of the three, the core root rules with that line and the reminder when the holyagent agent is not the main thread, otherwise nothing", (payload, call) => {
+    hook("session-start", "SessionStart: add the status of the open Intents as context, with the reconcile result and the requirements of the Intent in use after a resume or compaction (and the core root rules with a line that makes the main thread the root, when the holyagent agent is not the main thread, and in a claude.ai cloud session, `CLAUDE_CODE_REMOTE=true`, the steps that set the commit author to the user, and one line when the primary checkout is on a detached HEAD or on a branch other than the one it started on), always ending with a short block of the rules the core root rules leave out; one line that tells the root setup is incomplete and to load the holyagent:setup skill before the user's task, when ctx7 or a required settings key is missing, or the includeGitInstructions recommendation is unanswered, in the user settings and in the project and local settings of the session's folder (nothing otherwise, nothing in a cloud session, nothing installed or written); for a project with no .holyagent and a .holyclaude or .holycodex folder that holds state to convert, a notice naming the folder and `holyagent-cli migrate`, with the same rules; for a project with none of the three, the core root rules with that line and the reminder when the holyagent agent is not the main thread, otherwise nothing", (payload, call) => {
       const core = rootCore(payload, call);
       const cloud = inCloudSession(call.env) ? CLOUD_IDENTITY : undefined;
       return gen2(function* () {
@@ -40345,9 +40372,7 @@ var init_public_help = __esm(() => {
     "open-browse": "Open the Browse handoff after an eligible Pi setup.",
     "no-open-browse": "Skip the Browse handoff.",
     "subagent-cache-ttl": "Choose the subagent cache window (1h|5m).",
-    "deny-native-web": "Opt in to denying WebSearch and WebFetch in Claude Code (on|off).",
-    "omit-git-instructions": "Opt in to dropping Claude Code's git instructions (on|off).",
-    "opus-high-effort": "Opt in to high effort for the Opus 5.5 root (on|off)."
+    "git-instructions": "Answer the Claude Code git recommendation: apply or keep (apply|keep)."
   };
 });
 

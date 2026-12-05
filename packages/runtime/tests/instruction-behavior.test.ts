@@ -7,7 +7,7 @@ import { PI_ROOT_PROMPTS } from "../src/pi/root-prompt.ts"
 import { CODEX_STARTUP_NOTE } from "../src/setup/codex/assets.ts"
 import { codexStartupFiles } from "../src/setup/codex/startup.ts"
 
-const claude = join(import.meta.dir, "../../integrations/claude/dist/agents/holyagent.md")
+const claude = join(import.meta.dir, "../../integrations/claude/dist/holyagent/agents/holyagent.md")
 
 test("each root receives one recovery rule without giving it additional authority", async () => {
   const prompts = [

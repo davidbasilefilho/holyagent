@@ -3,7 +3,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 
 import { build } from "../build.ts"
-import { DIST_DIRECTORY, REPOSITORY } from "../src/files.ts"
+import { REPOSITORY, ROOT_PLUGIN_DIRECTORY } from "../src/files.ts"
 
 /** Reads a scalar from generated YAML frontmatter, including quoted strings. */
 export const field = (text: string, key: string): string | undefined => {
@@ -18,8 +18,8 @@ export const field = (text: string, key: string): string | undefined => {
 /** The repository root. */
 export const ROOT = REPOSITORY
 
-/** The built plugin of the repository. */
-export const PLUGIN = join(ROOT, DIST_DIRECTORY)
+/** The built root plugin of the repository. */
+export const PLUGIN = join(ROOT, ROOT_PLUGIN_DIRECTORY)
 
 /** A repository root in a temporary folder holding a fresh build, made once for all tests. */
 export const fresh: Promise<string> = mkdtemp(join(tmpdir(), "holyagent-build-")).then(
@@ -29,5 +29,5 @@ export const fresh: Promise<string> = mkdtemp(join(tmpdir(), "holyagent-build-")
   },
 )
 
-/** The built plugin inside a fresh build. */
-export const freshPlugin: Promise<string> = fresh.then((root) => join(root, DIST_DIRECTORY))
+/** The built root plugin inside a fresh build. */
+export const freshPlugin: Promise<string> = fresh.then((root) => join(root, ROOT_PLUGIN_DIRECTORY))
