@@ -129,6 +129,16 @@ export interface DevPublicationEvidence {
   readonly sha256: string
 }
 
+/** What one npm signature audit returned: its exit code, its JSON report and its error output. */
+export interface AuditResult {
+  readonly exitCode: number
+  readonly stdout: string
+  readonly stderr?: string
+}
+
+/** How many times the npm signature audit runs before a nonzero exit is final. */
+export const AUDIT_ATTEMPTS = 4
+
 /** Transport overrides for fixture tests. The production audit must verify signatures with npm. */
 export interface DevPublicationDependencies {
   readonly request?: (url: string, init: RequestInit) => Promise<Response>
@@ -136,7 +146,9 @@ export interface DevPublicationDependencies {
     cwd: string,
     args: ReadonlyArray<string>,
     env: Readonly<Record<string, string>>,
-  ) => Effect.Effect<{ readonly exitCode: number; readonly stdout: string }, DevPublicationError>
+  ) => Effect.Effect<AuditResult, DevPublicationError>
+  /** The pause before the npm signature audit is run again after a nonzero exit. */
+  readonly waitForAudit?: Effect.Effect<void>
 }
 
 const denied = (detail: string) => new DevPublicationError({ detail, pending: false })
@@ -221,10 +233,27 @@ const readManifest = Effect.fn("readDevArchiveManifest")(function* (
   return text
 })
 
+/**
+ * The npm audit's own reason for a failure, as `: <text>` for an error detail, or nothing when npm
+ * said nothing: its error output, else its report, on one line of printable text and at most 400
+ * characters, so a rejection in CI names its cause.
+ */
+export const auditReason = ({ stdout, stderr = "" }: AuditResult): string => {
+  const text = (stderr.trim() || stdout.trim())
+    .replace(/[^\x20-\x7e\s]/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+  return text ? `: ${text.slice(0, 400)}` : ""
+}
+
 const defaultAudit: NonNullable<DevPublicationDependencies["audit"]> = (cwd, args, env) =>
   fromPromise("Could not run the isolated npm signature audit", async () => {
     const result = await $`npm ${args}`.cwd(cwd).env(env).quiet().nothrow()
-    return { exitCode: result.exitCode, stdout: result.stdout.toString() }
+    return {
+      exitCode: result.exitCode,
+      stdout: result.stdout.toString(),
+      stderr: result.stderr.toString(),
+    }
   })
 
 // Keep credential-free network routing on proxied hosts such as Codex Cloud. Let Node
@@ -259,6 +288,7 @@ const auditPackage = (
   integrity: string,
   packageJson: string,
   audit: NonNullable<DevPublicationDependencies["audit"]>,
+  waitForAudit: Effect.Effect<void>,
 ) =>
   Effect.acquireUseRelease(
     fromPromise("Could not create an isolated npm audit directory", () =>
@@ -295,39 +325,52 @@ const auditPackage = (
           // Arborist needs the manifest, not the package contents, and no install is run.
           await Bun.write(join(packageDir, "package.json"), packageJson)
         })
-        const result = yield* audit(
-          cwd,
-          [
-            "audit",
-            "signatures",
-            "--json",
-            "--include-attestations",
-            "--ignore-scripts",
-            "--no-update-notifier",
-            `--registry=${REGISTRY}/`,
-            `--cache=${join(cwd, "cache")}`,
-            `--userconfig=${userConfig}`,
-            `--globalconfig=${globalConfig}`,
-            "--fetch-timeout=30000",
-            "--fetch-retries=1",
-          ],
-          {
-            // An allowlist keeps npm auth, NODE_OPTIONS and CI credentials out of the child.
-            PATH: process.env["PATH"] ?? "",
-            HOME: home,
-            USERPROFILE: home,
-            TMPDIR: cwd,
-            TMP: cwd,
-            TEMP: cwd,
-            NODE_USE_SYSTEM_CA: "1",
-            ...proxyEnvironment(),
-            ...(process.platform === "win32" && process.env["SYSTEMROOT"]
-              ? { SYSTEMROOT: process.env["SYSTEMROOT"] }
-              : {}),
-          },
-        )
+        const run = () =>
+          audit(
+            cwd,
+            [
+              "audit",
+              "signatures",
+              "--json",
+              "--include-attestations",
+              "--ignore-scripts",
+              "--no-update-notifier",
+              `--registry=${REGISTRY}/`,
+              `--cache=${join(cwd, "cache")}`,
+              `--userconfig=${userConfig}`,
+              `--globalconfig=${globalConfig}`,
+              "--fetch-timeout=30000",
+              "--fetch-retries=1",
+            ],
+            {
+              // An allowlist keeps npm auth, NODE_OPTIONS and CI credentials out of the child.
+              PATH: process.env["PATH"] ?? "",
+              HOME: home,
+              USERPROFILE: home,
+              TMPDIR: cwd,
+              TMP: cwd,
+              TEMP: cwd,
+              NODE_USE_SYSTEM_CA: "1",
+              ...proxyEnvironment(),
+              ...(process.platform === "win32" && process.env["SYSTEMROOT"]
+                ? { SYSTEMROOT: process.env["SYSTEMROOT"] }
+                : {}),
+            },
+          )
+        // A nonzero exit right after publication has passed on a rerun of the same bytes, so the
+        // audit is read again a few times; only its final answer counts, so this stays fail-closed.
+        let result = yield* run()
+        for (let attempt = 1; attempt < AUDIT_ATTEMPTS && result.exitCode !== 0; attempt++) {
+          yield* waitForAudit
+          yield* fromPromise("Could not reset the isolated npm audit cache", () =>
+            rm(join(cwd, "cache"), { recursive: true, force: true }),
+          )
+          result = yield* run()
+        }
         if (result.exitCode !== 0)
-          return yield* denied("npm rejected the package signatures or provenance")
+          return yield* denied(
+            `npm rejected the package signatures or provenance after ${AUDIT_ATTEMPTS} attempts${auditReason(result)}`,
+          )
         return yield* json(result.stdout, "Malformed npm signature audit output")
       }),
     (cwd) =>
@@ -423,7 +466,11 @@ const pinnedProof = Effect.fn("matchVerifiedDevProvenance")(function* (
 export const verifyDevPublication = (
   path: string,
   expected: ExpectedDevPublication,
-  { request = fetch, audit = defaultAudit }: DevPublicationDependencies = {},
+  {
+    request = fetch,
+    audit = defaultAudit,
+    waitForAudit = Effect.sleep("15 seconds"),
+  }: DevPublicationDependencies = {},
 ): Effect.Effect<DevPublicationEvidence, DevPublicationError> =>
   Effect.gen(function* () {
     const { repository, commit, version } = expected
@@ -486,7 +533,14 @@ export const verifyDevPublication = (
     const fetched = yield* body(tarball, ARCHIVE_LIMIT)
     if (!local.equals(fetched))
       return yield* denied("Published npm tarball differs from the exact packed dev archive")
-    const npmEvidence = yield* auditPackage(version, url, integrity, packageJson, audit)
+    const npmEvidence = yield* auditPackage(
+      version,
+      url,
+      integrity,
+      packageJson,
+      audit,
+      waitForAudit,
+    )
     const proof = yield* pinnedProof(npmEvidence, expected, sha512)
     return { ...proof, sha256: new Bun.CryptoHasher("sha256").update(local).digest("hex") }
   })
