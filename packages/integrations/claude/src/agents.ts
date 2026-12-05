@@ -17,15 +17,15 @@ import {
   stripCitations,
 } from "../../../runtime/src/instructions/skills.ts"
 import {
-  DIST_DIRECTORY,
+  PLUGIN_NAME,
+  ROOT_PLUGIN_DIRECTORY,
   type GeneratedFile,
   generatedNote,
   INSTRUCTIONS_DIRECTORY,
   readSource,
 } from "./files.ts"
 
-/** The plugin's name, which namespaces its agents and skills. */
-export const PLUGIN_NAME = "holyagent"
+export { PLUGIN_NAME }
 
 const ROOT_DESCRIPTION =
   "Use as the main-thread agent: it handles small, low-risk work directly, dispatches specialists when warranted, judges results on evidence and owns version control."
@@ -418,7 +418,7 @@ const rootAgent = async (): Promise<GeneratedFile> => {
     )
     .join("")
   return {
-    path: `${DIST_DIRECTORY}/agents/${PLUGIN_NAME}.md`,
+    path: `${ROOT_PLUGIN_DIRECTORY}/agents/${PLUGIN_NAME}.md`,
     content: `${head}\n\n${body}\n`,
   }
 }
@@ -427,7 +427,7 @@ const rootAgent = async (): Promise<GeneratedFile> => {
 const CLAUDE_HOST: SpecialistHost = {
   instructions: INSTRUCTIONS_DIRECTORY,
   skills: CLAUDE_SKILLS,
-  path: (route) => `${DIST_DIRECTORY}/agents/${route.agent}.md`,
+  path: (route) => `${ROOT_PLUGIN_DIRECTORY}/agents/${route.agent}.md`,
   head: (route, source, description) =>
     frontmatter(generatedNote(source), [
       `name: ${route.agent}`,

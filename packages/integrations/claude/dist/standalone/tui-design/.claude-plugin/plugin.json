@@ -1,9 +1,0 @@
-{
-  "name": "tui-design",
-  "version": "0.4.2",
-  "description": "Design or review terminal layout, keyboard navigation, accessibility, and piped output when changing a terminal UI or interactive command-line tool.",
-  "author": {
-    "name": "davidbasilefilho"
-  },
-  "license": "Apache-2.0"
-}

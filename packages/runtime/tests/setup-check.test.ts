@@ -7,6 +7,7 @@ import { Effect } from "effect"
 import { run } from "../src/cli/program.ts"
 import { CONTEXT_BUDGET, SESSION_REMINDER } from "../src/cli/sessioncontext.ts"
 import { setupNotice } from "../src/setup/check.ts"
+import { recordGitAnswer } from "../src/setup/record.ts"
 import { completeSetup, installPrograms, scratch, writeCompleteSettings } from "./setup-fixture.ts"
 
 let home: string
@@ -31,18 +32,74 @@ const env = (extra: Record<string, string> = {}) => ({ HOME: home, PATH: project
 const files = (directory: string) => readdir(directory, { recursive: true })
 
 describe("the setup check of the SessionStart hook", () => {
-  test("names /holyagent:setup in one line when ctx7 and the settings keys are missing", async () => {
+  test("tells the root in one line to load the setup skill before the user's task when ctx7, the keys and the git answer are missing", async () => {
     const notice = await Effect.runPromise(setupNotice(env()))
-    expect(notice).toContain("/holyagent:setup")
-    expect(notice).toContain("ctx7, user settings keys")
+    expect(notice).toContain("holyagent:setup skill before the user's task")
+    expect(notice).toContain("ctx7, user settings keys, an answer on includeGitInstructions")
     expect(notice).not.toContain("\n")
   })
 
   test("names only what is missing", async () => {
     await installPrograms(home)
-    expect(await Effect.runPromise(setupNotice(env()))).toContain("(missing user settings keys)")
+    expect(await Effect.runPromise(setupNotice(env()))).toContain(
+      "(missing user settings keys, an answer on includeGitInstructions)",
+    )
     await writeCompleteSettings(join(home, ".claude"))
     expect(await Effect.runPromise(setupNotice(env()))).toBeUndefined()
+  })
+
+  describe("the includeGitInstructions recommendation", () => {
+    const userFile = () => join(home, ".claude", "settings.json")
+
+    test("alone, with ctx7 and the required keys in place, still makes setup incomplete", async () => {
+      await installPrograms(home)
+      await writeCompleteSettings(join(home, ".claude"), { gitAnswered: false })
+      expect(await Effect.runPromise(setupNotice(env()))).toContain(
+        "(missing an answer on includeGitInstructions)",
+      )
+    })
+
+    test("an answer in the setup record silences it, whichever answer it is", async () => {
+      await installPrograms(home)
+      await writeCompleteSettings(join(home, ".claude"), { gitAnswered: false })
+      await Effect.runPromise(recordGitAnswer(env(), userFile(), "keep"))
+      expect(await Effect.runPromise(setupNotice(env()))).toBeUndefined()
+    })
+
+    test("any value the user set for the key silences it", async () => {
+      await installPrograms(home)
+      for (const value of [true, false, "off"]) {
+        await writeFile(
+          await writeCompleteSettings(join(home, ".claude"), { gitAnswered: false }),
+          JSON.stringify({
+            ...(await Bun.file(userFile()).json()),
+            includeGitInstructions: value,
+          }),
+        )
+        expect(await Effect.runPromise(setupNotice(env()))).toBeUndefined()
+      }
+    })
+
+    test("an answer recorded for the project settings of the session folder silences it", async () => {
+      await installPrograms(home)
+      await writeCompleteSettings(join(home, ".claude"), { gitAnswered: false })
+      const projectFile = await writeCompleteSettings(join(project, ".claude"), {
+        gitAnswered: false,
+      })
+      expect(await Effect.runPromise(setupNotice(env(), project))).toContain(
+        "includeGitInstructions",
+      )
+      await Effect.runPromise(recordGitAnswer(env(), projectFile, "keep"))
+      expect(await Effect.runPromise(setupNotice(env(), project))).toBeUndefined()
+    })
+
+    test("a record that cannot be read does not report it", async () => {
+      await installPrograms(home)
+      await writeCompleteSettings(join(home, ".claude"), { gitAnswered: false })
+      await mkdir(join(home, ".claude", "holyagent"), { recursive: true })
+      await writeFile(join(home, ".claude", "holyagent", "setup-records.json"), "[1]")
+      expect(await Effect.runPromise(setupNotice(env()))).toBeUndefined()
+    })
   })
 
   test("a missing key of the user settings is enough", async () => {
@@ -141,16 +198,27 @@ describe("hook session-start with the setup check", () => {
     (JSON.parse(stdout) as { hookSpecificOutput: { additionalContext: string } }).hookSpecificOutput
       .additionalContext
 
-  test("adds exactly one line naming /holyagent:setup when the root has nothing else to say", async () => {
+  test("adds exactly one line naming the setup skill when the root has nothing else to say", async () => {
     const result = await sessionStart({})
     expect(result.code).toBe(0)
     const text = context(result.stdout)
     expect(text.split("\n")).toHaveLength(1)
-    expect(text).toContain("/holyagent:setup")
+    expect(text).toContain("setup is incomplete")
+    expect(text).toContain("holyagent:setup skill before the user's task")
   })
 
   test("prints nothing when everything is in place", async () => {
     await completeSetup(home)
+    expect(await sessionStart({})).toEqual({ stdout: "", stderr: "", code: 0 })
+  })
+
+  test("speaks up for an unanswered git recommendation alone, and stops once it is answered", async () => {
+    await installPrograms(home)
+    const file = await writeCompleteSettings(join(home, ".claude"), { gitAnswered: false })
+    expect(context((await sessionStart({})).stdout)).toContain(
+      "missing an answer on includeGitInstructions",
+    )
+    await Effect.runPromise(recordGitAnswer(env(), file, "keep"))
     expect(await sessionStart({})).toEqual({ stdout: "", stderr: "", code: 0 })
   })
 
@@ -182,8 +250,8 @@ describe("hook session-start with the setup check", () => {
 
   test("sits between the root rules and the reminder for another main thread, once", async () => {
     const text = context((await sessionStart({}, "general-purpose")).stdout)
-    expect(text.split("/holyagent:setup")).toHaveLength(2)
-    expect(text.indexOf("/holyagent:setup")).toBeLessThan(text.lastIndexOf(SESSION_REMINDER))
+    expect(text.split("holyagent:setup skill")).toHaveLength(2)
+    expect(text.indexOf("holyagent:setup skill")).toBeLessThan(text.lastIndexOf(SESSION_REMINDER))
     expect(text.endsWith(`\n\n${SESSION_REMINDER}`)).toBe(true)
   })
 
@@ -198,11 +266,11 @@ describe("hook session-start with the setup check", () => {
     expect(created.code).toBe(0)
     for (const agent of ["holyagent", "general-purpose"]) {
       const text = context((await sessionStart({}, agent)).stdout)
-      expect(text).toContain("/holyagent:setup")
+      expect(text).toContain("holyagent:setup skill")
       expect(text).toContain("Ship it")
       expect(text.length).toBeLessThanOrEqual(CONTEXT_BUDGET)
     }
     await completeSetup(home)
-    expect(context((await sessionStart({})).stdout)).not.toContain("/holyagent:setup")
+    expect(context((await sessionStart({})).stdout)).not.toContain("holyagent:setup skill")
   })
 })

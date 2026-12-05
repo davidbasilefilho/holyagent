@@ -13,11 +13,14 @@ import {
 import {
   addRecorded,
   clearRecorded,
+  type GitAnswer,
+  readGitAnswer,
   readRecorded,
+  recordGitAnswer,
   removeRecorded,
   type Recorded,
 } from "./record.ts"
-import { show } from "./report.ts"
+import { hint, present, show } from "./report.ts"
 
 /** The marketplace and plugin the user settings point Claude Code at. */
 export const MARKETPLACE = { name: "holyagent", repo: "davidbasilefilho/holyagent" } as const
@@ -31,84 +34,73 @@ export const CACHE_TTLS = ["1h", "5m"] as const
 export type CacheTtl = (typeof CACHE_TTLS)[number]
 
 /**
- * The canonical name Claude Code keys the Opus 5.5 entry of `modelSettings` by, the model the
- * root's `opus` alias resolves to today. The key follows the model, so it changes when the alias
- * moves (docs/usage.md, "The root's effort and window").
+ * The model Claude Code keyed the `modelSettings` entry of the root by, `claude-opus-5-5`. Earlier
+ * versions of setup wrote `effortLevel` and `autoCompactWindow` there; setup no longer writes
+ * either and only takes back what its record shows it added.
  */
-export const ROOT_MODEL = "claude-opus-5-5"
+const LEGACY_ROOT_MODEL = "claude-opus-5-5"
 
 /**
- * The Claude Code settings that setup writes only when asked, each an opt-in because it changes how
- * Claude Code behaves beyond HolyAgent: no native web tools, no built-in git instructions, and high
- * effort for the Opus 5.5 root. All are off when absent.
+ * The Claude Code setting that setup writes only when the user answers its question: dropping
+ * Claude Code's built-in git instructions, since HolyAgent's root carries its own version-control
+ * rules. Unanswered, it is a recommendation and never a missing key.
  */
 export interface ClaudeChoices {
-  /** Add `WebSearch` and `WebFetch` to `permissions.deny`. */
-  readonly denyNativeWeb?: boolean
-  /** Write `includeGitInstructions: false`. */
-  readonly omitGitInstructions?: boolean
-  /** Write `effortLevel: "high"` for the Opus 5.5 root. */
-  readonly highRootEffort?: boolean
-}
-
-/** Every opt-in on, which is what `--undo` has to be able to take back. */
-const EVERY_CHOICE: Required<ClaudeChoices> = {
-  denyNativeWeb: true,
-  omitGitInstructions: true,
-  highRootEffort: true,
+  /** `apply` writes `includeGitInstructions: false`; `keep` records the answer and writes nothing. */
+  readonly gitInstructions?: GitAnswer
 }
 
 /**
  * The user settings `holyagent setup` makes sure exist: the keys a plugin cannot set itself, plus
- * the ones `choices` opts into. The root's effort, when chosen, is a per-model entry, since a
- * top-level `effortLevel` does not apply to Opus 5.5 and a plugin's own settings do not honor it.
- * No compaction window is written: Claude Code's Auto default applies (see {@link retireWindow}).
+ * `includeGitInstructions: false` once the user chose to apply it. No compaction window is written:
+ * Claude Code's Auto default applies (see {@link retireWindow}).
  */
 export const userSettingsDefaults = (
   subagentCacheTtl: CacheTtl,
   choices: ClaudeChoices = {},
-): ReadonlyArray<Default> => {
-  const optIn = (chosen: boolean | undefined, entry: Default): ReadonlyArray<Default> =>
-    chosen === true ? [entry] : []
-  return [
-    { path: ["attribution", "commit"], value: "" },
-    { path: ["attribution", "pr"], value: "" },
-    { path: ["attribution", "sessionUrl"], value: false },
-    ...optIn(choices.omitGitInstructions, { path: ["includeGitInstructions"], value: false }),
-    { path: ["subagentPromptCacheTtl"], value: subagentCacheTtl },
-    ...optIn(choices.highRootEffort, {
-      path: ["modelSettings", ROOT_MODEL, "effortLevel"],
-      value: "high",
-    }),
-    {
-      path: ["extraKnownMarketplaces", MARKETPLACE.name],
-      value: { source: { source: "github", repo: MARKETPLACE.repo } },
-    },
-    { path: ["enabledPlugins", PLUGIN_ID], value: true },
-    ...optIn(choices.denyNativeWeb, {
-      path: ["permissions", "deny"],
-      value: ["WebSearch", "WebFetch"],
-    }),
-  ]
-}
+): ReadonlyArray<Default> => [
+  { path: ["attribution", "commit"], value: "" },
+  { path: ["attribution", "pr"], value: "" },
+  { path: ["attribution", "sessionUrl"], value: false },
+  ...(choices.gitInstructions === "apply"
+    ? [{ path: ["includeGitInstructions"], value: false } satisfies Default]
+    : []),
+  { path: ["subagentPromptCacheTtl"], value: subagentCacheTtl },
+  {
+    path: ["extraKnownMarketplaces", MARKETPLACE.name],
+    value: { source: { source: "github", repo: MARKETPLACE.repo } },
+  },
+  { path: ["enabledPlugins", PLUGIN_ID], value: true },
+]
 
 /**
- * The defaults to merge into `existing`. `/effort auto` clears the saved level by removing
- * `effortLevel` from the model's entry and leaves the entry, so an Opus 5.5 entry that exists
- * without `effortLevel` is the user's choice of the model default, and the level is not re-added.
+ * Whether the git recommendation of the settings file `file` is still open: the key is unset and
+ * the record holds no answer. Any value of the key is the user's answer already. Fails with
+ * SetupFailure when the file or the record cannot be read.
  */
-const defaultsFor = (
+export const gitInstructionsPending = Effect.fn("gitInstructionsPending")(function* (
+  env: Env,
+  file: string,
+) {
+  return yield* gitRecommendationOpen(env, file, yield* readJsonObject(file))
+})
+
+const gitRecommendationOpen = Effect.fn("gitRecommendationOpen")(function* (
+  env: Env,
+  file: string,
   existing: JsonObject,
-  subagentCacheTtl: CacheTtl,
-  choices: ClaudeChoices,
-): ReadonlyArray<Default> => {
-  const models = existing["modelSettings"]
-  const entry = isJsonObject(models) ? models[ROOT_MODEL] : undefined
-  const cleared = isJsonObject(entry) && !("effortLevel" in entry)
-  return userSettingsDefaults(subagentCacheTtl, choices).filter(
-    ({ path }) => !(cleared && path[2] === "effortLevel"),
+) {
+  return (
+    existing["includeGitInstructions"] === undefined &&
+    (yield* readGitAnswer(env, file)) === undefined
   )
-}
+})
+
+/** The report line for an open git recommendation: a note, since setup is complete without it. */
+export const gitNote = (answerWith: string) =>
+  hint(
+    `includeGitInstructions: recommended false, not answered yet (HolyAgent's root carries its own git rules, and Claude Code's add co-author lines and a second set); ${answerWith}`,
+  )
 
 const describe = ({ path, status, value, wanted }: Entry): string => {
   switch (status) {
@@ -127,7 +119,7 @@ const describe = ({ path, status, value, wanted }: Entry): string => {
  * (docs/decisions.md, "The root compacts at Claude Code's Auto default").
  */
 const RETIRED_WINDOW = {
-  path: ["modelSettings", ROOT_MODEL, "autoCompactWindow"],
+  path: ["modelSettings", LEGACY_ROOT_MODEL, "autoCompactWindow"],
   value: 450000,
 } as const satisfies Default
 
@@ -191,22 +183,26 @@ const retireWindow = Effect.fn("retireWindow")(function* (
  * and it is unchanged (see {@link retireWindow}). The file is written only when something was added
  * or removed (and not at all on a dry run). The keys it added are recorded outside the project (see
  * `recordPath`), which is what `--undo` removes. Returns the report lines: the file, one line per
- * key and a summary. Fails with SetupFailure when the file or the record cannot be read or written;
- * a record that cannot be read fails before anything is written.
+ * key and a summary. An open git recommendation adds a `~` note naming `--git-instructions`, and a
+ * `choices.gitInstructions` answer is recorded for the file, so the question is never asked again.
+ * Fails with SetupFailure when the file or the record cannot be read or written; a record that
+ * cannot be read fails before anything is written.
  */
 export const mergeUserSettings = Effect.fn("mergeUserSettings")(function* (options: {
   readonly env: Env
   readonly file: string
   readonly subagentCacheTtl: CacheTtl
-  /** The opt-in settings to write besides the always-written ones; none when absent. */
+  /** The answer to the git recommendation; none when absent. */
   readonly choices?: ClaudeChoices
+  /** Whether to add the note for an open git recommendation; true when absent. */
+  readonly recommend?: boolean
   readonly dryRun: boolean
 }) {
   const { file, env } = options
   const read = yield* readJsonObject(file)
-  // Retire first, so a model entry holding only the old window does not look like one /effort auto cleared.
   const retirement = yield* retireWindow(env, file, read)
-  const defaults = defaultsFor(retirement.settings, options.subagentCacheTtl, options.choices ?? {})
+  const choice = options.choices?.gitInstructions
+  const defaults = userSettingsDefaults(options.subagentCacheTtl, options.choices)
   const { merged, entries } = applyDefaults(retirement.settings, defaults)
   const names = new Set(
     entries.filter((entry) => entry.status === "added").map((entry) => entry.path),
@@ -226,6 +222,23 @@ export const mergeUserSettings = Effect.fn("mergeUserSettings")(function* (optio
   if (retirement.forget && !options.dryRun) {
     yield* removeRecorded(env, file, [RETIRED_WINDOW.path])
   }
+  if (choice !== undefined && !options.dryRun) yield* recordGitAnswer(env, file, choice)
+  const git =
+    choice === "keep"
+      ? [
+          options.dryRun
+            ? hint(
+                "includeGitInstructions: would keep Claude Code's git instructions and record the answer",
+              )
+            : present(
+                "includeGitInstructions: keeping Claude Code's git instructions; answer recorded",
+              ),
+        ]
+      : choice === undefined &&
+          options.recommend !== false &&
+          (yield* gitRecommendationOpen(env, file, read))
+        ? [gitNote("answer with --git-instructions apply|keep")]
+        : []
   const changes = [
     ...(added > 0 ? [options.dryRun ? `add ${added}` : `added ${added}`] : []),
     ...(removed > 0 ? [options.dryRun ? `remove ${removed}` : `removed ${removed}`] : []),
@@ -240,6 +253,7 @@ export const mergeUserSettings = Effect.fn("mergeUserSettings")(function* (optio
     file,
     ...entries.map(describe),
     ...(retirement.line === undefined ? [] : [retirement.line]),
+    ...git,
     summary,
   ] as ReadonlyArray<string>
 })
@@ -324,12 +338,14 @@ const describeRemoval = ({ path, status, value, wanted }: Removal): string => {
  * Backs out what {@link mergeUserSettings} recorded for the settings file `file`. A recorded key is
  * removed only while its value still equals what setup wrote (from a list such as
  * `permissions.deny`, only the entries setup added), so a changed value stays and is reported as
- * kept. A key that setup has no record of adding, such as one that was there before setup or was
+ * kept; recorded values of keys that setup no longer writes (`permissions.deny` entries,
+ * `effortLevel`, `autoCompactWindow`) go the same way, so earlier versions' additions can be taken
+ * back. A key that setup has no record of adding, such as one that was there before setup or was
  * added by an earlier version, stays and is reported with a hint. A parent object left empty is
  * dropped. The file is rewritten only when something was removed (and not on a dry run), a missing
- * file is not created, and the record of the file is cleared after a real run. Returns the report
- * lines: the file, one line per key and a summary. Fails with SetupFailure when the file or the
- * record cannot be read as JSON or written.
+ * file is not created, and the record of the file, the git answer included, is cleared after a real
+ * run. Returns the report lines: the file, one line per key and a summary. Fails with SetupFailure
+ * when the file or the record cannot be read as JSON or written.
  */
 export const undoUserSettings = Effect.fn("undoUserSettings")(function* (options: {
   readonly env: Env
@@ -341,7 +357,7 @@ export const undoUserSettings = Effect.fn("undoUserSettings")(function* (options
   const recorded = yield* readRecorded(env, file)
   const plan: ReadonlyArray<Recorded> = [
     ...recorded,
-    ...userSettingsDefaults("1h", EVERY_CHOICE)
+    ...userSettingsDefaults("1h", { gitInstructions: "apply" })
       .filter(({ path }) => !recorded.some((item) => item.path.join(".") === path.join(".")))
       .map(({ path }) => ({ path, value: undefined })),
   ]
@@ -375,12 +391,13 @@ export const undoUserSettings = Effect.fn("undoUserSettings")(function* (options
 })
 
 /**
- * The key paths the settings file `file` lacks, without writing anything. Fails with SetupFailure
- * when the file cannot be read as a JSON object.
+ * The key paths the settings file `file` lacks, without writing anything. An open git
+ * recommendation is no key and never counts. Fails with SetupFailure when the file cannot be read
+ * as a JSON object.
  */
 export const missingSettingKeys = Effect.fn("missingSettingKeys")(function* (file: string) {
   const existing = yield* readJsonObject(file)
-  return applyDefaults(existing, defaultsFor(existing, "1h", {}))
+  return applyDefaults(existing, userSettingsDefaults("1h"))
     .entries.filter((entry) => entry.status === "added")
     .map((entry) => entry.path)
 })

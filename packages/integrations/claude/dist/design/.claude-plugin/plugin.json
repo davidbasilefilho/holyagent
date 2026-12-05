@@ -1,0 +1,9 @@
+{
+  "name": "design",
+  "version": "0.4.2",
+  "description": "Design and review checklists for web, mobile, desktop and terminal interfaces: layout, interaction, accessibility and visual acceptance.",
+  "author": {
+    "name": "davidbasilefilho"
+  },
+  "license": "Apache-2.0"
+}

@@ -1,4 +1,4 @@
-import { readlinkSync } from "node:fs"
+import { readdirSync, readlinkSync } from "node:fs"
 import { join } from "node:path"
 
 import { $ } from "bun"
@@ -17,7 +17,12 @@ if (
 
 const root = join(import.meta.dir, "..")
 const claude = join(root, "node_modules", ".bin", "claude")
-for (const directory of [join(root, "packages", "integrations", "claude", "dist"), root]) {
+// Every built plugin is a sibling folder below dist, and the marketplace sits at the repository root.
+const dist = join(root, "packages", "integrations", "claude", "dist")
+const plugins = readdirSync(dist, { withFileTypes: true })
+  .filter((entry) => entry.isDirectory())
+  .map((entry) => join(dist, entry.name))
+for (const directory of [...plugins, root]) {
   const result = await $`${claude} plugin validate --strict ${directory}`.quiet().nothrow()
   const text = `${result.stdout.toString()}${result.stderr.toString()}`
   // Anthropic's catalog listing checks (README, license, icon) are not validation diagnostics.

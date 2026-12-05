@@ -427,34 +427,33 @@ describe("holyagent setup and doctor as commands", () => {
     expect(await Bun.file(settings()).exists()).toBe(false)
   })
 
-  test("setup leaves the web tools, git instructions and Opus effort alone unless asked", async () => {
+  test("setup leaves includeGitInstructions to an answer: a note without one, then apply or keep", async () => {
     const plain = await cli(["setup", "--dry-run", "--skip-ctx7"])
-    for (const key of ["includeGitInstructions", "permissions.deny", "effortLevel"])
-      expect(plain.stdout).not.toContain(key)
-    const asked = await cli([
-      "setup",
-      "--dry-run",
-      "--skip-ctx7",
-      "--deny-native-web",
-      "on",
-      "--omit-git-instructions",
-      "on",
-      "--opus-high-effort",
-      "on",
-    ])
-    expect(asked.code).toBe(0)
-    expect(asked.stdout).toContain("+ includeGitInstructions: added false\n")
-    expect(asked.stdout).toContain('+ permissions.deny: added ["WebSearch","WebFetch"]\n')
-    expect(asked.stdout).toContain('+ modelSettings.claude-opus-5-5.effortLevel: added "high"\n')
-    expect(asked.stdout).toEndWith("dry run: would add 9, nothing written\n")
-    const off = await cli(["setup", "--dry-run", "--skip-ctx7", "--deny-native-web", "off"])
-    expect(off.stdout).toEndWith("dry run: would add 6, nothing written\n")
+    expect(plain.stdout).not.toContain("+ includeGitInstructions")
+    expect(plain.stdout).toMatch(/^~ includeGitInstructions: recommended false, not answered yet/m)
+    const apply = await cli(["setup", "--dry-run", "--skip-ctx7", "--git-instructions", "apply"])
+    expect(apply.code).toBe(0)
+    expect(apply.stdout).toContain("+ includeGitInstructions: added false\n")
+    expect(apply.stdout).toEndWith("dry run: would add 7, nothing written\n")
+    const keep = await cli(["setup", "--dry-run", "--skip-ctx7", "--git-instructions", "keep"])
+    expect(keep.stdout).toContain(
+      "~ includeGitInstructions: would keep Claude Code's git instructions",
+    )
+    expect(keep.stdout).toEndWith("dry run: would add 6, nothing written\n")
   })
 
-  test("setup refuses an opt-in value other than on or off", async () => {
-    const result = await cli(["setup", "--skip-ctx7", "--deny-native-web", "yes"])
+  test("setup no longer accepts the web, git on|off and effort opt-ins", async () => {
+    for (const flag of ["--deny-native-web", "--omit-git-instructions", "--opus-high-effort"]) {
+      const result = await cli(["setup", "--dry-run", "--skip-ctx7", flag, "on"])
+      expect(result.code, flag).not.toBe(0)
+      expect(result.stderr).toContain(flag.slice(2))
+    }
+  })
+
+  test("setup refuses a git answer other than apply or keep", async () => {
+    const result = await cli(["setup", "--skip-ctx7", "--git-instructions", "on"])
     expect(result.code).not.toBe(0)
-    expect(result.stderr).toContain("deny-native-web")
+    expect(result.stderr).toContain("git-instructions")
     expect(await Bun.file(settings()).exists()).toBe(false)
   })
 
@@ -471,10 +470,13 @@ describe("holyagent setup and doctor as commands", () => {
     const changes = second.stdout
       .split("\n")
       .filter((line) => /^[+!~-] /.test(line) && !/^~ (?:rg|fd): /.test(line))
-    expect(changes).toEqual([
+    expect(changes).toHaveLength(3)
+    expect(changes.slice(0, 2)).toEqual([
       "~ scope: user (default)",
       "- ctx7: skipped by flag; anonymous documentation readiness was not verified",
     ])
+    // The unanswered git recommendation stays a note until it is answered; nothing is added.
+    expect(changes[2]).toStartWith("~ includeGitInstructions: recommended false")
     expect(second.stdout).toEndWith("no changes\n")
   })
 

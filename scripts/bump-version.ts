@@ -85,7 +85,8 @@ export const VERSION_SOURCE = "package.json"
 /**
  * The workspace manifests that carry a copy of the version, relative to the repository root. Bun
  * workspaces and the generators read their own package's `version`, so the copy stays and
- * `syncVersions` writes it. The plugin and marketplace manifests are generated from the Claude
+ * `syncVersions` writes it. The manifests of every Claude plugin (the root plugin and each category
+ * plugin, sibling folders below `dist`) and the marketplace are generated from the Claude
  * integration's copy and the Pi package manifest from the Pi integration's by `mise run build`, and
  * the CLI's `--version` reads the root manifest.
  */

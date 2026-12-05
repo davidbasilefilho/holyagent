@@ -36,7 +36,7 @@ test("the generated catalog has one babysit and identical descriptions for each 
       const name = path.split("/")[0]!
       const host = family === "claude-5.5" ? "claude" : "pi"
       const shipped = await read(
-        `packages/integrations/${host}/dist/skills/${host === "claude" ? "" : `${family}/`}${path}`,
+        `packages/integrations/${host}/dist/${host === "claude" ? "holyagent/skills/" : `skills/${family}/`}${path}`,
       )
       expect(description(shipped)).toBe(SKILL_DESCRIPTIONS[name])
       expect(description(content)).toBe(SKILL_DESCRIPTIONS[name])
