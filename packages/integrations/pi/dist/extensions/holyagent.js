@@ -15322,7 +15322,7 @@ var describeForm = (choice) => choice.source === "flag" ? `${choice.form} (set b
 import { join as join20, resolve as resolve10 } from "node:path";
 var package_default = {
   name: "holyagent",
-  version: "0.4.1",
+  version: "0.4.2",
   private: true,
   description: "HolyAgent: a root agent that plans work as Intents and Assignments and delegates it to specialists.",
   license: "Apache-2.0",

@@ -1,6 +1,6 @@
 {
   "name": "web-design",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "description": "Design or review responsive layout, interaction, semantics, and accessibility when changing a website or web app. Verify the rendered result against the platform’s visual acceptance criteria.",
   "author": {
     "name": "davidbasilefilho"

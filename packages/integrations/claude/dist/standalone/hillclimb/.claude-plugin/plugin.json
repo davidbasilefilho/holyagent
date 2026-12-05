@@ -1,6 +1,6 @@
 {
   "name": "hillclimb",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "description": "Improve a measurable or visual outcome iteratively by testing small reversible changes against a repeatable baseline and retaining only verified gains. Use for optimization or design iteration, not a one-off edit.",
   "author": {
     "name": "davidbasilefilho"
