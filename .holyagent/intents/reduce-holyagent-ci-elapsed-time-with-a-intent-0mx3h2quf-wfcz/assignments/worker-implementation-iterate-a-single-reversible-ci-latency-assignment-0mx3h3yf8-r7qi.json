@@ -1,0 +1,38 @@
+{
+  "id": "assignment-0mx3h3yf8-r7qi",
+  "intentId": "intent-0mx3h2quf-wfcz",
+  "intentRevision": 1,
+  "roleTask": "Worker.implementation",
+  "slug": "iterate-a-single-reversible-ci-latency",
+  "objective": "Iterate a single reversible CI latency change at a time on a separate branch",
+  "state": "Cancelled",
+  "scope": [],
+  "constraints": [],
+  "criteria": [
+    {
+      "text": "Do not touch PR 198, permissions, coverage or publication, and do not buy capacity or run releases",
+      "blocking": true,
+      "dimension": "scope"
+    },
+    {
+      "text": "Prove repeated improvement beyond baseline noise without raising total runner use materially",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Keep Linux, macOS and Windows tests, branch checks, and publication and security gates intact",
+      "blocking": true,
+      "dimension": "regressions"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    ".github/workflows/validation.yml"
+  ],
+  "dependencies": [
+    "assignment-0mx3h2rni-6oez"
+  ],
+  "independentFrom": [],
+  "result": "stopped: Administrative retirement during state reconciliation. The two tested variants are rejected on correctness. Trial runs 46470987164 and 46473800953 retain proof; rollback 9741f1f3 leaves no production change or PR. No specialist was launched or accepted from this record.\n",
+  "createdAt": "2026-11-30T16:19:23.780Z"
+}

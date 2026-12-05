@@ -2,6 +2,8 @@ import type { Effect, Layer, Schema } from "effect"
 
 import type { ExecutionConfig } from "../domain/directive.ts"
 import type { InvalidDraft } from "../domain/errors.ts"
+import type { Snapshot, StateChange, updateState } from "../state/store.ts"
+import type { Ensure } from "../state/tree.ts"
 import type { Git } from "../vcs/git.ts"
 import type { GitHub } from "../vcs/github.ts"
 import type { FlagSpec, Parsed } from "./args.ts"
@@ -52,6 +54,11 @@ export interface Host {
   readonly emit?: (text: string) => Effect.Effect<void>
   /** Git and GitHub for the `vcs` commands; the real ones when absent. */
   readonly vcs?: Layer.Layer<Git | GitHub>
+  /**
+   * The folder of the bundled search tools for the `rg` and `fd` commands; the plugin's when
+   * absent.
+   */
+  readonly tools?: string
 }
 
 /** Everything a command may use while it runs. */
@@ -61,8 +68,20 @@ export interface Call {
   readonly cwd: string
   /** The environment of the process. */
   readonly env: Host["env"]
-  /** The `.holyagent` folder of the state root. */
+  /** The top-level folder of the work tree the command runs in. */
+  readonly root: string
+  /**
+   * The `.holyagent` folder that holds the state: the one in the state worktree, the same from
+   * every work tree of the clone.
+   */
   readonly directory: string
+  /**
+   * Applies a transition to the state and commits the changed records on the state branch (see
+   * `updateState`), with the environment of the process.
+   */
+  readonly update: <A extends StateChange, E>(
+    transition: (snapshot: Snapshot) => Effect.Effect<A, E>,
+  ) => ReturnType<typeof updateState<A, E>>
   /** The warm-reuse settings from the environment and the settings files. */
   readonly config: Effect.Effect<ExecutionConfig, Usage>
   /** Reads stdin as raw text; blank input is StdinMissing. */
@@ -71,6 +90,8 @@ export interface Call {
   readonly emit: (text: string) => Effect.Effect<void>
   /** Git and GitHub for the `vcs` commands. */
   readonly vcs: Layer.Layer<Git | GitHub>
+  /** The folder of the bundled search tools, with one subfolder for each target. */
+  readonly tools: string
   /**
    * Reads the JSON payload, from the inline `--input` flag when the command has it and it was
    * given, else from stdin, and decodes it strictly; unknown fields are refused. With the flag,
@@ -103,8 +124,18 @@ export interface Command {
   readonly flags: FlagSpec
   /** True when the command needs neither the state root nor git, so no git runs before it. */
   readonly stateless?: true
+  /**
+   * How far the command goes to find the state (see {@link Ensure}); `ifPresent` when absent. A
+   * function chooses from the parsed arguments, for a command that only sometimes writes.
+   */
+  readonly state?: Ensure | ((args: Parsed) => Ensure)
   /** True when the command reads its own arguments: they arrive unparsed in `args.positionals`. */
   readonly raw?: true
+  /**
+   * True when the command hands its arguments to another program, so `--help` and `-h` reach that
+   * program instead of showing the help of the command. Only for a `raw` command.
+   */
+  readonly passthrough?: true
   /** How many positional arguments the command takes. */
   readonly positionals: number
   /** True when the last positional may be left out. */

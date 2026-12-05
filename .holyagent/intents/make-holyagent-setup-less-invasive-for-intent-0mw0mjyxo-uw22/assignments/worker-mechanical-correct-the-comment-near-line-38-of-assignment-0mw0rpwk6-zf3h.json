@@ -1,0 +1,67 @@
+{
+  "id": "assignment-0mw0rpwk6-zf3h",
+  "intentId": "intent-0mw0mjyxo-uw22",
+  "intentRevision": 1,
+  "roleTask": "Worker.mechanical",
+  "slug": "correct-the-comment-near-line-38-of",
+  "objective": "Correct the comment near line 38 of packages/integrations/claude/tests/host.test.ts so it states accurately which tests exercise the win32 branch of isExecutable.",
+  "state": "Succeeded",
+  "scope": [
+    "The comment says the win32 branch is checked by 'the test below and the one above'. The test above (the real-platform isExecutable test) takes the win32 branch only when running on Windows; the explicit-win32 test ('is the mode the repository commits for it on Windows') takes it on every platform. Reword the comment to say that, in one or two plain sentences."
+  ],
+  "constraints": [
+    "Change only that comment; no code or assertion changes.",
+    "Make no version-control writes and no edits under .git/ or .holyagent/; report the changed path.",
+    "Run `bun test packages/integrations/claude/tests/host.test.ts` and `bun fmt --no-script --check` afterwards and report the counts and exit codes.",
+    "Keep working until done, then stop and report in under 150 words."
+  ],
+  "criteria": [
+    {
+      "text": "The comment names accurately which tests take the win32 branch and when",
+      "blocking": true,
+      "dimension": "style"
+    },
+    {
+      "text": "Only the comment changed, and host.test.ts and the format check pass",
+      "blocking": true,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [
+    "checks-run"
+  ],
+  "ownershipPaths": [
+    "packages/integrations/claude/tests/host.test.ts"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "agentId": "workflow:wf_c0f6d1f9-759/assignment-0mw0rpwk6-zf3h",
+    "model": "haiku",
+    "effort": "medium",
+    "startedAt": "2026-11-03T14:13:23.094Z",
+    "finishedAt": "2026-11-03T14:14:05.191Z"
+  },
+  "result": "result: Reworded the 3-line comment at lines 38-40 of host.test.ts so it says the win32 branch is taken by the explicit-win32 test on every platform and by the real-platform test only on Windows. No code or assertions changed.\nchanged: packages/integrations/claude/tests/host.test.ts\nchecks:\n- `bun test packages/integrations/claude/tests/host.test.ts` -> exit 0, 6 pass, 0 fail, 12 expect() calls\n- `bun fmt --no-script --check` -> exit 0, \"All 248 files are formatted.\"\n- `git diff` shows only the comment hunk (lines 38-40)\nblockers: none\nquestions: none\nnotes: The diff is saved at /tmp/claude-0/host-comment.diff (the scratchpad copy was not written).\nevidence:\n[blocking] The comment names accurately which tests take the win32 branch and when: lines 38-40 of host.test.ts, diff hunk @@ -36,8 +36,8 @@\n[blocking] Only the comment changed, and host.test.ts and the format check pass: git diff shows comment-only hunk; bun test exit 0 (6 pass); bun fmt --no-script --check exit 0\nchecks-run: bun test host.test.ts -> exit 0 (6 pass); bun fmt --no-script --check -> exit 0 (248 files)\n",
+  "acceptance": {
+    "revision": 1,
+    "rationale": "Comment-only diff; host tests and format check pass.",
+    "criteria": [
+      {
+        "criterion": "The comment names accurately which tests take the win32 branch and when",
+        "support": "lines 38-40 of host.test.ts, diff hunk @@ -36,8 +36,8 @@"
+      },
+      {
+        "criterion": "Only the comment changed, and host.test.ts and the format check pass",
+        "support": "git diff shows comment-only hunk; bun test exit 0 (6 pass); bun fmt --no-script --check exit 0"
+      }
+    ],
+    "evidence": [
+      {
+        "label": "checks-run",
+        "support": "bun test host.test.ts -> exit 0 (6 pass); bun fmt --no-script --check -> exit 0 (248 files)"
+      }
+    ]
+  },
+  "createdAt": "2026-11-03T14:13:23.094Z"
+}

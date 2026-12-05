@@ -1,0 +1,64 @@
+{
+  "id": "assignment-0mx7mbypo-0gj9",
+  "intentId": "intent-0mx7lyooo-cvss",
+  "intentRevision": 1,
+  "roleTask": "Worker.implementation",
+  "slug": "in-worktree-c-users-david-basile-dev",
+  "objective": "In worktree C:/Users/david.basile/dev/holyagent-fix-setup-less-invasive, make setup less invasive: the WebSearch/WebFetch deny, includeGitInstructions off and Opus high effort (packages/runtime/src/cli/setup.ts) become explicit, explained, optional choices with less invasive defaults, never changing a value the user already set. Then, per intent-0mx7m0h6n-ggup, remove the Exa connector dependency from the Claude Code integration only (librarian agents, packages/integrations/claude/src/agents.ts, its tests, docs/components.md) and any Billion Context remnant there, using Claude Code's native WebSearch/WebFetch; the Pi integration keeps Exa (pi-web-kit) and Billion Context unchanged.",
+  "state": "Succeeded",
+  "scope": [],
+  "constraints": [
+    "Owner's binding words: 'lembre-se: eficiência (custo/cache e latência), precisão/revisão, segurança, performance e adaptação, sem cerimônia ineficiente'. Weigh cost, cache and latency, precision, security, performance and adaptation in every choice, and add no ceremony that buys nothing.",
+    "Work only inside the worktree named in the objective (a fresh branch from dev at faff180b). Run 'bun install --frozen-lockfile' there first and the gates as 'bunx --no-install mise run <task>'. Make no commit, checkout, push or edits under .git/ or .holyagent/: the root owns version control; report changed paths.",
+    "Rebuild generated plugin files with 'bunx --no-install mise run build' after source changes; never hand-edit dist files.",
+    "Follow AGENTS.md (Effect, Effect Schema at boundaries, Bun APIs, JSDoc on exports). Leave unrelated refactors out; name them in the report instead."
+  ],
+  "criteria": [
+    {
+      "text": "'bunx --no-install mise run verify' passes in the worktree",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "Each behavior change has a test that fails without it",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "Changes stay within the Intent's requirements",
+      "blocking": true,
+      "dimension": "scope"
+    },
+    {
+      "text": "Setup by default no longer denies WebSearch/WebFetch, turns off includeGitInstructions or forces Opus high effort; each is an explained opt-in",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Setup never overwrites a value the user already set",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The Claude Code integration has no Exa or Billion Context dependency and its librarians use native web tools; Pi is unchanged",
+      "blocking": true,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "packages",
+    "docs"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "agentId": "aea0571e514af3956",
+    "model": "sonnet",
+    "effort": "high",
+    "startedAt": "2026-12-03T13:56:40.188Z",
+    "finishedAt": "2026-12-03T17:44:05.131Z"
+  },
+  "result": "result: Delivered and committed by the root on feat/040-review-fixes (cherry-picked): 03cc5601 hk batching, 63b079ba cloud branch naming, 6de48dfa direct-work Assignments, 731eb29c Pi docs, 481a133a state consent, 9da6c5ed skills migration and standalone skills, 966a5aac setup opt-ins and Exa removal, 2ec5a46e hook latency; #194 and #198 merges pushed (0ee19cc5, 33cb88e4).\nchanged: see the commits above.\nchecks: check, lint, fmt:check and build passed in each worktree; targeted tests passed; the full suite was not completed locally on the overloaded host and runs in CI. Independent code and security reviews of the combined branch found no blocker (assignment-0mx7svnar-g6m5, assignment-0mx7svtf6-ko05).\nblockers: none\nnotes: The specialist's full hand-back was delivered in the session; this file records the outcome the root verified.\n",
+  "createdAt": "2026-12-03T13:56:40.188Z"
+}

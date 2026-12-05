@@ -1,0 +1,34 @@
+{
+  "id": "assignment-0mx35gcam-t92i",
+  "intentId": "intent-0mx35gb5t-a1ba",
+  "intentRevision": 1,
+  "roleTask": "Worker.implementation",
+  "slug": "reconcile-codex-delegation-settings",
+  "objective": "Reconcile Codex delegation settings conservatively",
+  "state": "Cancelled",
+  "scope": [
+    "Codex config and delegation only; profile resolution coordinated separately"
+  ],
+  "constraints": [],
+  "criteria": [
+    {
+      "text": "Native delegation by default without replacing current opt-outs or unrelated settings",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Cover provenance and version claims against official Codex runtime evidence",
+      "blocking": true,
+      "dimension": "tests"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "packages/runtime/src/setup/codex/startup.ts",
+    "packages/runtime/src/setup/codex/setup.ts"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "result": "stopped: Administrative retirement during state reconciliation. Candidate changes are in #198. Continue via its exact-head review and host verification instead of a duplicate writer. No specialist was launched or accepted from this record.\n",
+  "createdAt": "2026-11-30T10:53:06.238Z"
+}

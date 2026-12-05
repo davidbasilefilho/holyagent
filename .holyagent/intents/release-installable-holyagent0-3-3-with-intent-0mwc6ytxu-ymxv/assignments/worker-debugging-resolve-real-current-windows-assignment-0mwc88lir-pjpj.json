@@ -1,0 +1,71 @@
+{
+  "id": "assignment-0mwc88lir-pjpj",
+  "intentId": "intent-0mwc6ytxu-ymxv",
+  "intentRevision": 7,
+  "roleTask": "Worker.debugging",
+  "slug": "resolve-real-current-windows",
+  "objective": "Resolve real current Windows verification failures and run a meaningful isolated packaged-Pi startup check for0.3.3.",
+  "state": "Failed",
+  "scope": [
+    "Work only in C:/Users/david.basile/dev/holyagent-0.3.3-npm. Branch release/0.3.3/fix/npm-readiness carries staged tooling merge and uncommitted CI fixture repairs; AGENTS.md has a separate writer. Prior terminal assignments: assignment-0mwc785xx-27bc (source fixes) and assignment-0mwc7yb7y-re9l (failed evidence collection). Read both reports from C:/Users/david.basile/dev/holyagent/.git/holyagent/reports as needed.",
+    "Get exact existing verification process status first. Log C:/Users/david.basile/AppData/Local/Temp/holyagent-033-verify.log counted3345pass54fail52skip/113files but holyagent-033-verify.exit says0. A validation agent also started C:/Users/david.basile/AppData/Local/Temp/holyagent-0mwc-verify-retry.log with final exit unknown. Do not start concurrent verification. Establish whether failure/exit discrepancy is stale output, wrapper-capture error, gate masking or product bug and fix actual owned cause if present.",
+    "Diagnose/fix release-blocking failures in owned paths and add real regressions. Prior fixtures scripts/bump-version.test.ts are56passing individually but full log reports EPERM at362,421; avoid assuming old logs represent current tree. Other known groups include browser-use stale expectations, Pi config expectations, TUI Windows assumptions, apply_patch symlink fixtures. Runtime/tests are outside ownership owing unresolved old cloud writer lock: report exact required changes there without editing those paths; do not weaken tests or add indiscriminate skips.",
+    "Complete packaged Pi extension startup using actual holyagent tarball installed into temporary home/PI_CODING_AGENT_DIR and installed Pi host, not workspace imports. Confirm no extension/skill diagnostics, expected tools/skills registration and actual packaged Windows CLI invocation. No model calls. Use existing C:/Users/david.basile/AppData/Local/Temp/holyagent-0.3.3.tgz only if current enough; if repacking bun pm pack and rebuild first when appropriate. Published contents must reflect canonical0.3.3.",
+    "No npm publishing/workflow edits in this assignment. Later workflow work is separately scoped to publish.yml calling stable.yml/dev.yml with GitHub and npm stable/dev publication. Package bootstraps need reviewed result before publication."
+  ],
+  "constraints": [
+    "Only release-blocking0.3.3 fixes. Native tools, dual providers, role skills, mixed routing, wait tool, main/dev migration are0.3.4. User explicitly wants specialists to do investigation, implementation and tests.",
+    "Own scripts,mise.toml,packages/integrations/pi/src,packages/integrations/pi/tests,packages/runtime/src/setup,packages/runtime/src/state,packages/runtime/src/tui. No runtime/tests,dist,AGENTS.md,.github/workflows edits. No Git/state writes, config/account/security changes, credential access or actual publication. Store harnesses/logs outside repository. Do not terminate unrelated processes.",
+    "Use bunx --no-install mise run tasks and dependency updater convention. Preserve main checkout, dirty scratch, selected Codex model, guardrails and credentials. Inspect child temp-home isolation before testing installers. Record actual command/exit/counts and error paths; don't count syntax-only/Unknown/waived as pass.",
+    "Report at most8bullets with exact failing test path:line and necessary out-of-scope ownership; put long logs outside repository and provide paths. Include small diff-file for independent review."
+  ],
+  "criteria": [
+    {
+      "text": "Current verification status and exit integrity",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "Owned release blockers fixed with regressions",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "Packaged Pi startup and CLI smoke",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Minimum release scope preserved",
+      "blocking": true,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [
+    "checks-run",
+    "changed-paths",
+    "out-of-scope",
+    "diff-file"
+  ],
+  "ownershipPaths": [
+    "scripts",
+    "mise.toml",
+    "packages/integrations/pi/src",
+    "packages/integrations/pi/tests",
+    "packages/runtime/src/setup",
+    "packages/runtime/src/state",
+    "packages/runtime/src/tui"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "followUpOf": "assignment-0mwc7yb7y-re9l",
+  "specialist": {
+    "agentId": "pi-workflow:wf_d59fa0e07353/assignment-0mwc88lir-pjpj",
+    "model": "sonnet",
+    "effort": "high",
+    "startedAt": "2026-11-11T14:41:49.307Z",
+    "finishedAt": "2026-11-11T14:55:51.348Z"
+  },
+  "result": "failure: result: Partial: stale Pi test expectation repaired and packaged startup passed; full Windows verification remains blocked.\nchanged: packages/integrations/pi/tests/screen.test.ts\nchecks: screen test → exit 0, 19 pass; bump-version test → exit 0, 56 pass; mise check, lint, fmt:check → exit 0; isolated Pi startup and packaged CLI → exit 0\nblockers: Full verification not rerun; prior verify exit discrepancy unresolved; runtime test failures outside ownership.\nquestions: none\nnotes: No instrumentation was added; DBG_033 search found no matches.\nevidence:\nCurrent verification status and exit integrity: Prior target log has 3348 pass, 52 fail, 52 skip; its process exit is unknown. Targeted mise test returned exit 1 on failure; this does not explain the older exit file’s 0.\nOwned release blockers fixed with regressions: packages/integrations/pi/tests/screen.test.ts failed 18/1 with stale browser-use pin; after aligning the expectation with the pin table, 19/0.\nPackaged Pi startup and CLI smoke: Installed 0.3.3 tarball in isolated temporary home; Pi session bound extensions with no extension or skill diagnostics, 11 skills and expected tools; packaged CLI status and version exited 0. No model calls.\nMinimum release scope preserved: One owned test changed; no runtime tests, generated dist or workflows edited.\nchecks-run: Full logs at C:/Users/david.basile/AppData/Local/Temp/holyagent-0mwc-verify-target.log; full verify not rerun after repair.\nchanged-paths: packages/integrations/pi/tests/screen.test.ts\nout-of-scope: Runtime test owner needed for stale pins at packages/runtime/tests/config/packages.test.ts:31,55,86,119,126 and packages/runtime/tests/setup-browse.test.ts:546; Windows capability assumptions at packages/runtime/tests/setup-tui-capabilities.test.ts:103,155; screen expectations at packages/runtime/tests/setup-tui.test.ts:81,262; symlink and SSH fixture failures in packages/runtime/tests/setup-tui-load.test.ts:891 and packages/runtime/tests/state-branch.test.ts:559,761,1523. Other failures require classification from the log.\ndiff-file: C:/Users/david.basile/AppData/Local/Temp/holyagent-0mwc88lir-diff.patch\n",
+  "createdAt": "2026-11-11T14:41:17.044Z"
+}

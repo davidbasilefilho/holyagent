@@ -1,0 +1,54 @@
+{
+  "id": "assignment-0mx7todz2-is5p",
+  "intentId": "intent-0mx7lyl8j-5i0u",
+  "intentRevision": 2,
+  "roleTask": "Worker.integration",
+  "slug": "in-worktree-c-users-david-basile-dev",
+  "objective": "In worktree C:/Users/david.basile/dev/holyagent-040 (branch feat/040-review-fixes), resolve the conflicts of the in-progress cherry-pick of perf/hook-latency (commit 2c8a7fbb) onto the combined 0.4.0 branch, and stage the result.",
+  "state": "Succeeded",
+  "scope": [
+    "Conflicted sources: docs/hooks.md, packages/core/src/state/tree.ts, packages/integrations/claude/tests/hooks.test.ts, packages/runtime/src/cli/hook.ts; dist files conflict too and must be rebuilt."
+  ],
+  "constraints": [
+    "The perf commit removes the vcs-reminder hook (owner's decision): drop the reminder code and its tests even where the branch's cloud-branch-names commit edited the reminder text; the branch-naming fix stays in the core instructions (claude-5.5/root/identity.md). Keep the branch's state-consent changes in tree.ts (unset mode resolves local unless the branch exists, adoptRemoteState) together with the perf commit's reduced git calls and lock-free launch notes.",
+    "Stage only; make no commit, cherry-pick --continue, checkout, push, or edits under .git/ or .holyagent/: the root owns version control. Rebuild dist with 'bunx --no-install mise run build'; never hand-merge dist.",
+    "The machine is a loaded Windows host: run check, lint, fmt:check, build and targeted tests only (hooks, hook-locks, plugin, state-consent, state-mode, sessioncontext, cli); never the full suite; leave no background process running.",
+    "Owner's binding words: 'eficiência (custo/cache e latência), precisão/revisão, segurança, performance e adaptação, sem cerimônia ineficiente'."
+  ],
+  "criteria": [
+    {
+      "text": "Every conflict is resolved keeping both commits' intended behavior (hook removal and latency changes; state consent; cloud naming in the core text) and no conflict markers remain",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "check, lint, fmt:check and build pass, and the targeted test files listed pass",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "Only the cherry-pick's conflict resolution and regenerated files are changed",
+      "blocking": true,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [
+    "per-file resolution notes",
+    "check and targeted test output"
+  ],
+  "ownershipPaths": [
+    "packages",
+    "docs"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "agentId": "afb907fbda478a495",
+    "model": "sonnet",
+    "effort": "medium",
+    "startedAt": "2026-12-03T17:22:17.150Z",
+    "finishedAt": "2026-12-03T17:43:34.864Z"
+  },
+  "result": "result: all conflicts in the cherry-pick of 2c8a7fbb are resolved and staged, with dist rebuilt. check, lint, fmt:check and build pass. Targeted tests: 594 pass, 3 fail, and the 3 failures look like they predate this cherry-pick but I did not run them on the base. Nothing committed, no `--continue`.\nchanged (all staged; the tree is clean of unstaged changes and conflict markers): docs/hooks.md, packages/core/src/state/tree.ts, packages/runtime/src/cli/hook.ts, packages/integrations/claude/tests/hooks.test.ts, plus the rebuilt dist under packages/integrations/claude/dist and packages/integrations/pi/dist.\nchecks:\n- `bunx --no-install mise run check` -> exit 0.\n- `bunx --no-install oxlint` -> exit 0.\n- `bunx --no-install mise run fmt:check` -> all 1109 files formatted.\n- `bunx --no-install mise run build` -> exit 0 (57 Claude files, 218 Pi files).\n- `bun test` on hooks, hook-locks, plugin, state-consent, state-mode, sessioncontext and cli (5 files ran) -> 594 pass, 2 skip, 3 fail.\n- No background process is left running.\nblockers: none. The 3 failures are listed under notes.\nquestions: none\nnotes:\n- plugin.test.ts \"the four moment-specific sections are root skills…\": the test expects \"in one shared worktree\" in the state-mode skill. HEAD's own copy of the test (line 1399) expects it, and HEAD's skill text (`packages/runtime/src/instructions/claude-5.5/skills/state-mode/SKILL.md`) lacks it. The state-consent commit 481a133a likely removed the phrase without updating the test. I did not run it on the base, so this is read from `git show HEAD:`, not run. The fix is one line in that test or the skill, outside this cherry-pick's scope.\n- sessioncontext.test.ts, 2 failures (\"stay whole while the status can still narrow to fit them\" and \"are cut to the first ones that fit…\"): the 60 requirements exceed `CONTEXT_BUDGET` (9400) because the root core text is large. The perf commit changes no instruction text or budget, so I believe these predate it. I could not confirm on the base: a `git archive` copy lacked the workspace node_modules.\n- docs/development.md line 144 still says `shared/history-rules.md` is \"in the root prompt and the version-control reminder hook\". The perf commit did not touch that file, so it is now stale. I left it because it is outside the conflict set.\n- `HISTORY_RULES_FILE` in packages/integrations/claude/src/agents.ts and its use in the plugin tests stay, since the root prompt still embeds that file.\nevidence:\n- per-file resolution notes:\n  - docs/hooks.md: dropped the `## vcs-reminder` section (the perf side). The other perf text stays, including the cloud-gate and root-rules text and the line saying the reminder hook is gone.\n  - packages/runtime/src/cli/hook.ts: dropped `HISTORY_RULES`, `VCS_REMINDER`, `PLATFORM_BRANCH_REMINDER` and `isPlatformBranch`, together with the `historyRules` import. The branch-naming rule stays in claude-5.5/root/identity.md.\n  - packages/integrations/claude/tests/hooks.test.ts: took the perf side. The `vcs-reminder` suite is gone, and a `test.each([\"vcs-redirect\",\"vcs-reminder\"])` case asserts both are no longer commands.\n  - packages/core/src/state/tree.ts: `stateModeOf(top, env, read?)` now takes optional pre-read settings. With them it makes no extra `git config` call. If the mode is unset, it resolves `branch` only when the state branch ref exists, else `local`; the branch name comes from `stateBranch(top, env, read)`. In `resolveTree`, `adoptRemoteState` still runs first on `ensure === \"create\" && online`. Then one `stateSettings` call reads mode and branch, and `stateModeOf(top, env, settings)` gives the mode. This keeps both the branch's state consent and the perf commit's reduced git calls.\n  - dist files (both Claude and Pi): regenerated by `mise run build`, not hand-merged.\n- check and targeted test output: see checks above. The 3 failures are the ones described under notes.\n- Every conflict is resolved keeping both commits' intended behavior (hook removal and latency changes; state consent; cloud naming in the core text) and no conflict markers remain: `grep '^<<<<<<<'` over packages and docs finds nothing, and `git status` shows no UU entries. state-consent, state-mode, hook-locks and cli tests pass.\n- check, lint, fmt:check and build pass, and the targeted test files listed pass: the first three and build pass with exit 0. The listed test files pass except the 3 failures above, which I believe predate this cherry-pick.\n- Only the cherry-pick's conflict resolution and regenerated files are changed: `git diff` (unstaged) is empty, and I wrote only under packages and docs.\n",
+  "createdAt": "2026-12-03T17:22:17.150Z"
+}

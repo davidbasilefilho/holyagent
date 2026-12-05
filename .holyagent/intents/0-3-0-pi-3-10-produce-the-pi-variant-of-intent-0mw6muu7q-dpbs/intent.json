@@ -1,0 +1,30 @@
+{
+  "id": "intent-0mw6muu7q-dpbs",
+  "slug": "0-3-0-pi-3-10-produce-the-pi-variant-of",
+  "objective": "0.3.0 pi 3/10: Produce the Pi variant of the root and specialist instruction text and the eighteen role prompts, so a Pi agent receives the same rules as the Claude agents.",
+  "requirements": [
+    "Maintainer (verbatim): \"please add intents for the next 0.3.0 release where I will implement the pi extension integration\"; the maintainer implements 0.3.0, so these Intents record the work and carry no Assignments until the maintainer starts it.",
+    "Maintainer, 2026-11-07: implement 0.3.0 now, every part except the dropped auto-mode gate (pi 8/10); test with unit tests and recorded or synthesized fixtures only, no live Kimi runs; merge each PR once it is reviewed and green.",
+    "Maintainer (verbatim): \"in the docs/pi/ it's supposed to use already existent extensions for required functionality\" and \"the first provider to implement will be kimi for coding global\".",
+    "Release model: work lands on release/0.3.0/integration cut from main, as one release/0.3.0/<type>/<change> branch and one PR per change; the first PR of the release carries the version bump made with mise run bump:minor.",
+    "Done means mise run verify passes with the generated output in sync (mise run build) and CI green on every required check, including the windows job.",
+    "Host-specific words in the root text are rewritten once in one Pi variant: Claude tool names become Pi tool names, ${CLAUDE_PLUGIN_ROOT} becomes the Pi package install path, T3 Code tools are named only as optional, the scratchpad becomes the system temp area.",
+    "The Pi variant of specialist.md drops the sentence that AGENTS.md is not loaded, because Pi loads AGENTS.md and CLAUDE.md from the agent directory, the working directory and its parents.",
+    "Each of the eighteen specialists gets one prompt file (role text, specialist text, writing-bar for Worker.implementation and Reviewer.artifact, the design text for the two visual roles (roles/worker-visual/design.md and roles/reviewer-visual/design.md, in HolyAgent's own words since 0.2.2 removed the vendored frontend-design)) for use as the --append-system-prompt file of a spawned process.",
+    "The root text reaches Pi as system-prompt text through --append-system-prompt or APPEND_SYSTEM.md, never as a transcript message. Open: which of the two carriers.",
+    "Each role's tools are the allowlist the route table gives (read-only roles: read, grep, find, ls; Worker.operations and Worker.validation: bash but not write or edit; Reviewer.code keeps bash; Librarian roles get the web tool of the tool-surface Intent).",
+    "The package ships the dev-server and user-busy skills in the Agent Skills format; folded skills, the mergeability rubric, interface inspection rules and the visual roles' design text stay fixed role text.",
+    "The package ships code-review and security-review prompt templates in prompts/, which Reviewer.code and Reviewer.security expand as their first pass over the committed range. Open: the text of the two first-pass prompts, which the research does not give.",
+    "No path-guard extension is loaded, the version-control boundary stays instruction-only, no autoCompactWindow equivalent is set, no session_before_compact handler is registered.",
+    "The instruction files follow the cache requirements: static material first, no dates or counters, no mid-session roster change.",
+    "Maintainer (verbatim): \"for the pi integration we will need kimi k3.1 specific instructions following its official instruction guide\".",
+    "The Pi instruction text has a Kimi K3.1 variant, a per-model set beside packages/runtime/src/instructions/claude-5.5 (for example kimi-k3.1/), written to Moonshot's official Kimi K3.1 prompting and instruction guide rather than adapted from the Claude 5.5 wording; each rule that departs from the Claude set cites the guide section it follows, the way the Claude set cites Anthropic's guidance.",
+    "Decided (maintainer): the Kimi K3.1 instruction set follows Moonshot's prompt best-practice guide (https://platform.kimi.ai/docs/guide/prompt-best-practice), the K3.1 Pro quickstart (https://platform.kimi.ai/docs/guide/kimi-k3-1-pro-quickstart) and the agent-setup guide (https://platform.kimi.ai/docs/guide/use-kimi-k3-to-setup-agent), citing the section each rule follows; Moonshot has no K3.1-specific prompting guide.",
+    "Decided (maintainer): it follows the agent guide's structure: a short per-role system prompt with role, workflow and quality boundaries, and the details in tool descriptions and on-demand skills.",
+    "K3.1 Pro request constraints from the quickstart: thinking is always on and set with reasoning_effort; temperature, top_p and n are fixed and omitted; the whole assistant message, reasoning_content and tool_calls included, is passed back unchanged.",
+    "Decided (maintainer rule: \"whichever is more relevant ... it depends on how the model behaves\"; research assignment-0mw6qfair-ykt4): the kimi-for-coding (K2.8 Preview) specialists load the same Kimi instruction set, written to the K3/K3.1 guides plus Moonshot's K3 tool-calling best-practice guide, because K2.8 Preview behaves like K3 (reasoning_effort low/high/max, 1M context, described by Moonshot as close to K3); no K2.6/K2.7 guide applies. The text does not rely on tool_choice required, which K2.8 Preview does not support per a secondary source."
+  ],
+  "revision": 5,
+  "state": "Open",
+  "createdAt": "2026-11-07T16:43:52.310Z"
+}

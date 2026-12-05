@@ -1,0 +1,77 @@
+{
+  "id": "assignment-0mwdxd9s9-718e",
+  "intentId": "intent-0mwdx4q7n-xd25",
+  "intentRevision": 1,
+  "roleTask": "Reviewer.artifact",
+  "slug": "re-review-committed-pi-search-fallback",
+  "objective": "Re-review committed Pi search fallback repair, docs and generated prompts and close original blocker.",
+  "state": "Succeeded",
+  "scope": [
+    "54f6647052b5ae7a184508b480ad88d808b428bf..61a7adce3ba76878fe2f2342ab268908ce551907; requirements, coverage, both Pi families, docs and generated artifacts"
+  ],
+  "constraints": [
+    "Use previous HolyAgent specialist role and relevant skills; this review follows same explicit user authorization (audit/revise/merge PR120) and Terra model instruction. Direct fallback, Workflow unavailable. Worktree /workspace/work/holyagent-pr120; writers/build terminal, committed head 61a7adc. No source/VCS/state writes. Prior original-head report available /workspace/work/review-artifact.md. Review only repair committed range and close original finding where applicable. Repaired source tests passed; root installed frozen dependencies/hooks and canary. Tool env MISE_DATA_DIR=/workspace/work/tools/mise/data MISE_CACHE_DIR=/workspace/work/tools/mise/cache MISE_STATE_DIR=/workspace/work/tools/mise/state MISE_CONFIG_DIR=/workspace/work/tools/mise/config PATH=/workspace/work/tools/mise/bin:/workspace/work/tools/bun/bin:$PATH; use mise exec -- bun for direct targeted tests. Repair diff-file /workspace/work/repairs.diff. Report under250 words save /workspace/work/rereview-artifact.md. Name any remaining concrete blocker, otherwise explicit closure and exact head."
+  ],
+  "criteria": [
+    {
+      "text": "Repairs close original blockers without new regressions",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Review independently covers committed repair range",
+      "blocking": true,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [
+    "reviewed-range",
+    "findings",
+    "checks-run"
+  ],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [
+    "assignment-0mwdx7zi8-h8ol",
+    "assignment-0mwdx9hqq-7bev",
+    "assignment-0mwdxb6i1-gfrw"
+  ],
+  "followUpOf": "assignment-0mwdx5e14-b7i6",
+  "specialist": {
+    "agentId": "/root/review_artifact",
+    "model": "sonnet",
+    "effort": "high",
+    "startedAt": "2026-11-12T19:12:31.689Z",
+    "finishedAt": "2026-11-12T19:13:53.000Z"
+  },
+  "result": "result: Original search blocker closed at 61a7adce3ba76878fe2f2342ab268908ce551907; no new blocker found in the repair.\nchanged: /workspace/work/rereview-artifact.md (report only)\nchecks: git diff --check 54f6647052b5ae7a184508b480ad88d808b428bf 61a7adce3ba76878fe2f2342ab268908ce551907 -> 0; mise exec -- bun test scripts/search-policy.test.ts packages/runtime/tests/instructions.test.ts packages/integrations/pi/tests/extension.test.ts -> 0, 369 pass. Full build and verify not run in this read-only review.\nblockers: none\nquestions: none\nnotes: docs/pi/configuration.md:57 still describes FFF as “The specialists' `find` and `grep` on fff”; it omits the root, as noted in the first review.\nevidence:\nRepairs close original blockers without new regressions: met; requirements/root/search.md:1 and specialist/working.md:2 now permit role-available search when FFF is disabled or unsupported; both Pi families translate this to shell search for root and built-in search for specialists, and generated agents carry the repair. docs/pi/search.md:10 and docs/requirements.md:10 reflect the distinction.\nReview independently covers committed repair range: met; reviewed the committed source, documentation, coverage, representative generated prompts, wrapper quoting and tests at 61a7adce3ba76878fe2f2342ab268908ce551907.\nreviewed-range: 54f6647052b5ae7a184508b480ad88d808b428bf..61a7adce3ba76878fe2f2342ab268908ce551907; HEAD matched and tree clean.\nfindings: Original blocker closed; one nonblocking documentation omission above.\nchecks-run: git diff --check -> 0; targeted Bun tests -> 0, 369 pass; full build and verify not run.\n",
+  "acceptance": {
+    "revision": 1,
+    "rationale": "Independent committed-range review closes original blockers with passing targeted tests and no new merge blocker.",
+    "criteria": [
+      {
+        "criterion": "Repairs close original blockers without new regressions",
+        "support": "met; requirements/root/search.md:1 and specialist/working.md:2 now permit role-available search when FFF is disabled or unsupported; both Pi families translate this to shell search for root and built-in search for specialists, and generated agents carry the repair. docs/pi/search.md:10 and docs/requirements.md:10 reflect the distinction."
+      },
+      {
+        "criterion": "Review independently covers committed repair range",
+        "support": "met; reviewed the committed source, documentation, coverage, representative generated prompts, wrapper quoting and tests at 61a7adce3ba76878fe2f2342ab268908ce551907."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "reviewed-range",
+        "support": "54f6647052b5ae7a184508b480ad88d808b428bf..61a7adce3ba76878fe2f2342ab268908ce551907; HEAD matched and tree clean."
+      },
+      {
+        "label": "findings",
+        "support": "Original blocker closed; one nonblocking documentation omission above."
+      },
+      {
+        "label": "checks-run",
+        "support": "git diff --check -> 0; targeted Bun tests -> 0, 369 pass; full build and verify not run."
+      }
+    ]
+  },
+  "createdAt": "2026-11-12T19:12:31.689Z"
+}

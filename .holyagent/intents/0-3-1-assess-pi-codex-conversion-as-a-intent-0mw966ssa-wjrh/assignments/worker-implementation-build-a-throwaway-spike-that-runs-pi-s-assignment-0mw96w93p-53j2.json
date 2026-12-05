@@ -1,0 +1,97 @@
+{
+  "id": "assignment-0mw96w93p-53j2",
+  "intentId": "intent-0mw966ssa-wjrh",
+  "intentRevision": 8,
+  "roleTask": "Worker.implementation",
+  "slug": "build-a-throwaway-spike-that-runs-pi-s",
+  "objective": "Build a throwaway spike that runs Pi's bash tool contract on just-bash with host passthrough and TS/JS execution, and measure on Linux which required behaviours work.",
+  "state": "Succeeded",
+  "scope": [
+    "Work only in /tmp/claude-0/-home-user-holyagent/43946df6-456d-58c6-bea3-7e958fcb9495/scratchpad/spike (a scratch folder outside every repository): its own package.json, `bun add just-bash@3.6.0` (exact) there, and a Bun TypeScript harness. Nothing goes into any repository or worktree.",
+    "Background (read): /home/user/holyagent/.git/holyagent/reports/assignment-0mw96lmlw-w85v.md (just-bash API: customCommands/defineCommand, ctx.origCommand, ReadWriteFs, exec options, js-exec, no streaming, env and cwd reset per exec, cooperative cancel, maxExecutionTimeMs 30s) and /home/user/holyagent/.git/holyagent/reports/assignment-0mw96qjlf-o4zi.md (Billion Context's bash guardrails). Pi's contract is BashOperations.exec(command, cwd, {onData, signal, timeout, env}) => Promise<{exitCode}> in /home/user/holyagent-0.3.0-t3host/node_modules/.bun/@earendil-works+pi-coding-agent@1.5.0+8980da4117b98cd5/node_modules/@earendil-works/pi-coding-agent/dist/core/tools/bash.d.ts:35-52; implement that signature (import the type from that path or copy it).",
+    "Decided design to spike: (1) just-bash on ReadWriteFs over the real filesystem so host programs and just-bash see the same files at the same paths; (2) commands just-bash implements run as its built-ins (they win over PATH); every other executable found on PATH (and ~/.bun/bin, ~/.local/bin and mise shims if present) is registered as a custom command that spawns the real program with argv, cwd, env and stdin, kills its process tree on ctx.signal, and returns stdout, stderr and the exit code; (3) env, exported variables and cwd persist across exec() calls in the adapter; (4) a command line that is exactly one host program streams its output to onData while running (bypass or side channel), and mixed lines deliver output at the end; (5) Pi's timeout is honoured and just-bash's maxExecutionTimeMs is raised to match; (6) TypeScript first: strip types with Bun.Transpiler and run in just-bash's js-exec; if stripping fails, run as JavaScript.",
+    "Run each case and record pass or fail with the observed output: (a) `git -C /home/user/holyagent-0.3.0-t3branch log --oneline -3`; (b) `bun --version` and `bunx --no-install mise --version`; (c) the real long gate `cd /home/user/holyagent-0.3.0-t3branch && bunx --no-install mise run verify` (must exit 0 and stream output while running; record the time to first output); (d) the holyagent CLI `bun --no-env-file --config=/root/.claude/plugins/synced/03eb801d-6ff6-4373-b5b1-f94edf359a3e_0f3e6ee9-af2e-4c2c-8d3c-9be25ca27713/holyagent/scripts/empty-bunfig.toml /root/.claude/plugins/synced/03eb801d-6ff6-4373-b5b1-f94edf359a3e_0f3e6ee9-af2e-4c2c-8d3c-9be25ca27713/holyagent/scripts/holyagent.js help`; (e) persistence: `cd /tmp && export SPIKE=1` in one call, then `pwd; echo $SPIKE` in the next; (f) a mixed pipe `git -C /home/user/holyagent-0.3.0-t3branch log --oneline -20 | grep feat | head -3`; (g) a timeout of 2s on `sleep 30` run as a host program and on a just-bash loop; (h) cancel through an AbortSignal during a host `sleep 30` and confirm no child process survives (check with ps); (i) redirection to a file then reading it with the host `cat` and the built-in; (j) a TypeScript snippet with type annotations and a plain JavaScript one, plus a TS snippet that fails to strip falling back to JS; (k) a binary-safe case (pipe a small gzip file through a host program). Also note what the Windows and macOS paths would need (drive letters, PATHEXT, .cmd shims) from reading the code; they cannot run here.",
+    "Billion Context: from its source at v0.1.212 (github.com/ranxianglei/billion-context, src/agent/tool-guardrails.ts and src/knobs.ts, or the published package files on cdn.jsdelivr.net), find whether the bash guardrails (default 60s timeout, 50 KB output cap, repeat detection) can be turned off by config, environment variable or knob, with the exact key and file it is read from."
+  ],
+  "constraints": [
+    "Never run pi, start a Pi session, or make a live model request; the harness calls the adapter directly.",
+    "Make no changes in /home/user/holyagent or any worktree; read and run only. Make no git writes.",
+    "Keep long logs in /tmp/claude-0/-home-user-holyagent/43946df6-456d-58c6-bea3-7e958fcb9495/scratchpad/spike/logs and give paths.",
+    "Keep working until every case has a result; a failing case is a result, not a blocker.",
+    "Report in under 500 words: a table of cases with pass, fail and the observation, the Billion Context answer, and the design changes the results call for."
+  ],
+  "criteria": [
+    {
+      "text": "Every case a-k has a recorded result with its observation",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Whether Billion Context's bash guardrails can be turned off is stated from its source with the key",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The design changes the results call for are listed",
+      "blocking": true,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [
+    "cases",
+    "billion-context",
+    "design",
+    "code-path"
+  ],
+  "ownershipPaths": [
+    "spike-scratch"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "agentId": "workflow:wf_6ce93424-22a/assignment-0mw96w93p-53j2",
+    "model": "sonnet",
+    "effort": "high",
+    "startedAt": "2026-11-09T11:40:22.933Z",
+    "finishedAt": "2026-11-09T11:57:12.014Z"
+  },
+  "result": "result: Pi's bash contract runs on just-bash 3.6.0 with host passthrough, and all of cases a-k pass on Linux. Four design gaps showed up (below), and the 10 s hard-cancel and exit-skips-state-save gaps stay open. Billion Context's guardrails can all be turned off.\n\nSpike directory: `/tmp/claude-0/-home-user-holyagent/43946df6-456d-58c6-bea3-7e958fcb9495/scratchpad/spike`. The adapter is `adapter.ts` and the case harness is `cases.ts`. Logs are in `logs/` (summary at `logs/summary.log`).\n\n| Case | Result | Observation |\n|---|---|---|\n| a git log | pass | 3 lines, 65 ms |\n| b versions | pass | bun 1.4.4; mise 2026.11.0 |\n| c `mise run verify` | pass | exit 0, first output at 163 ms, 4499 chunks streamed over 269.7 s, 2521 tests pass. `git status` in the branch worktree is identical before and after. |\n| d holyagent help | pass | 7 KB of help output |\n| e persistence | pass | `cd /tmp && export SPIKE=1`, then `pwd`, `$SPIKE` and a host `bun` all saw `/tmp` and `1`. `unset` persists, and a changed cwd from Pi resets the shell cwd. |\n| f mixed pipe | pass | Same output as the real shell; delivered once at the end. |\n| g timeout 2s | pass | Host `bun` plus its `sleep` grandchild: `timeout:2` at 2006 ms, no leftover process (a control showed both while running). A shell loop and the built-in `sleep 30` also ended at about 2.0 s. |\n| h abort | pass | Abort at 1 s gives `aborted` at 1004 ms with no survivor in `ps`. js-exec `while(true){}` aborts at 1.16 s. A pre-aborted signal throws at once. |\n| i redirect | pass | Redirect lands on the real disk. The built-in `cat` and host `cksum`, `bun` and `git hash-object` read it. |\n| j TS and JS | pass | TS with annotations, plain JS, `.ts` file and stdin all run. `function f(a,a)` is rejected by Bun.Transpiler and falls back to JS, printing 2. |\n| k binary | pass | gzip piped through a host program keeps its sha256. Binary host output, redirect, and a gunzip pipe round-trip. |\n\n**Billion Context (v0.1.212): yes, all three can be turned off.**\n**Env:** `BILI_GUARDRAIL_BASH_TIMEOUT=0` (60 s default), `BILI_GUARDRAIL_MAX_OUTPUT_BYTES=0` (50 KB default), `BILI_GUARDRAIL_REPETITION=0` or `false`.\n**Config file:** `~/.config/billion-context/billion-context.json` (honouring `XDG_CONFIG_HOME` and `BILI_CONFIG_FILE`), with `{\"guardrails\":{\"bashTimeout\":0,\"maxOutputBytes\":0,\"repetition\":false}}`. The env value wins.\n**Source:** `src/knobs.ts` (`guardrailBashTimeout`, `guardrailMaxOutputBytes`, `guardrailRepetition`, lines 325-343), read in `src/agent/pi.ts:903`. The repetition guard covers all tools, not only bash.\n**Related:** `BILI_GUARDRAIL_TEXT_RUN_THRESHOLD=0` turns off a separate breaker on model text, not bash.\nI changed no config.\n\n**Design changes the results call for**\n1. **Command lookup.** just-bash only dispatches to a registered command when the file is at exactly `/usr/bin/<name>` or `/bin/<name>`. A real file elsewhere, such as `~/.bun/bin/bun`, is run as a shell script. Fix: mount an in-memory `/usr/bin` and `/bin` of stub files for every command, and set the shell's `PATH` to `/usr/bin:/bin`. The real `PATH` goes to child processes only, so `PATH=...` inside a command does not change host lookup.\n2. **Defense-in-depth under Bun.** `ReadWriteFs` writes fail with EIO. Fix: `defenseInDepth: {excludeViolationTypes:[\"finalization_registry\"]}`.\n3. **Cancel and timeout in pure shell loops.** The event loop never gets a turn, so timers and `AbortSignal` do not fire. `maxExecutionTimeMs` is the only thing that stops the loop. It is fixed per Bash instance (default 1 h, not 30 s), so a Pi `timeout` needs a fresh instance per call (about 36 ms each against 3 ms).\n   - Without a timeout, a shell loop cannot be aborted at all.\n   - Fix: run just-bash in a Worker. I checked that a Bun worker running an endless loop can be terminated at once and respawned in about 124 ms.\n4. **Other limits.** Raise `maxCommandCount`, `maxLoopIterations`, `maxWorkUnits` and `maxJsTimeoutMs`, or loops stop at 100,000 commands.\n5. **State save.** `exit` skips the trailing state record, so cwd and env are lost for that call. `trap ... EXIT` is not supported.\n6. **Shadowing.** Built-ins win even by absolute path, so the host `cat`, `sleep` and `node` are unreachable (`node` prints a \"use js-exec\" message). A `host-<name>` alias would reach them. Invoking a host binary by a path outside `/usr/bin` and `/bin`, such as `./node_modules/.bin/tsc`, is run as a script and not passed through.\n7. **Output.** Mixed lines deliver stdout then stderr at the end, so interleaving is lost. Startup scans 1416 PATH programs in about 50 ms.\n8. **TypeScript.** js-exec already strips types under Bun. The Bun.Transpiler step is only a fallback and can rewrite code (for example octal literals).\n9. **Windows and macOS, from reading the code only.**\n   - **macOS:** `/usr/bin` exists, so the same mount approach should work; untested.\n   - **Windows:** virtual paths are POSIX with no drive letters, so it needs a mount per drive such as `/c`, plus mapping cwd and argument paths back for child programs.\n   - **Windows spawning:** PATHEXT scanning is stubbed in the adapter; `.cmd` shims and `taskkill` are unverified.\n\nchecks: cases a-k run through `bun cases.ts`, exit 0.\n\nevidence:\nEvery case a-k has a recorded result with its observation: table above; `logs/summary.log` and `logs/*.out`.\nWhether Billion Context's bash guardrails can be turned off is stated from its source with the key: `src/knobs.ts:325-343`, `src/agent/pi.ts:903`, `src/config.ts:2258`, and the keys listed above.\nThe design changes the results call for are listed: the numbered list above.\ncases: table above, logs in `.../spike/logs/`.\nbillion-context: section above.\ndesign: the numbered list above.\ncode-path: `/tmp/claude-0/-home-user-holyagent/43946df6-456d-58c6-bea3-7e958fcb9495/scratchpad/spike/adapter.ts`, `cases.ts`, `wk.ts`. No repository diff exists, since nothing in a repository changed.\n",
+  "acceptance": {
+    "revision": 17,
+    "carriedFrom": 8,
+    "rationale": "Spike findings hold at revision 17: later revisions add routing, capabilities and model guides, which the spike does not touch",
+    "criteria": [
+      {
+        "criterion": "Every case a-k has a recorded result with its observation",
+        "support": "table above; `logs/summary.log` and `logs/*.out`."
+      },
+      {
+        "criterion": "Whether Billion Context's bash guardrails can be turned off is stated from its source with the key",
+        "support": "`src/knobs.ts:325-343`, `src/agent/pi.ts:903`, `src/config.ts:2258`, and the keys listed above."
+      },
+      {
+        "criterion": "The design changes the results call for are listed",
+        "support": "the numbered list above."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "cases",
+        "support": "table above, logs in `.../spike/logs/`."
+      },
+      {
+        "label": "billion-context",
+        "support": "section above."
+      },
+      {
+        "label": "design",
+        "support": "the numbered list above."
+      },
+      {
+        "label": "code-path",
+        "support": "`/tmp/claude-0/-home-user-holyagent/43946df6-456d-58c6-bea3-7e958fcb9495/scratchpad/spike/adapter.ts`, `cases.ts`, `wk.ts`. No repository diff exists, since nothing in a repository changed."
+      }
+    ]
+  },
+  "createdAt": "2026-11-09T11:40:22.933Z"
+}

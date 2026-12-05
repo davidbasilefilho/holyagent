@@ -1,0 +1,36 @@
+{
+  "id": "assignment-0mx1wumez-pyes",
+  "intentId": "intent-0mwurg38t-q82f",
+  "intentRevision": 2,
+  "roleTask": "Reviewer.audit",
+  "slug": "review-the-comparison-and-stable-source",
+  "objective": "Review the comparison and stable-source work PRs at their exact heads",
+  "state": "Failed",
+  "scope": [
+    "Source and scope review only; live behavior, CI, trusted GitHub enforcement and stable release remain separate gates."
+  ],
+  "constraints": [
+    "Owner: independent reviewer. No runtime launch, state or release writes."
+  ],
+  "criteria": [
+    {
+      "text": "Review both exact heads and document material issues or a scoped result",
+      "blocking": true,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [
+    "Exact-head review evidence"
+  ],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "haiku",
+    "effort": "high",
+    "startedAt": "2026-11-29T14:04:29.820Z",
+    "finishedAt": "2026-11-29T14:05:33.367Z"
+  },
+  "result": "errored: Completed external source review, but the installed Pi CLI refused the actual non-Pi agent ID. The local lifecycle connection is errored and no agent was registered as Pi. External review found no blocking source issues after the fixes at f51d24d38be149abb8347615d5c1472b90249742 (PR #186; four focused tests) and 3d2d6c9f3aa5916c8cea7863a024f48b4185a3b3 (PR #187; 62 focused tests). Managed model behavior, official CI and stable gates remain separate.\n",
+  "createdAt": "2026-11-29T14:04:29.820Z"
+}

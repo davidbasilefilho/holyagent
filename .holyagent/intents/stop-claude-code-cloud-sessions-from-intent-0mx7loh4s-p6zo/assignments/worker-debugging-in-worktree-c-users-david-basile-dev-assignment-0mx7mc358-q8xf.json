@@ -1,0 +1,59 @@
+{
+  "id": "assignment-0mx7mc358-q8xf",
+  "intentId": "intent-0mx7loh4s-p6zo",
+  "intentRevision": 1,
+  "roleTask": "Worker.debugging",
+  "slug": "in-worktree-c-users-david-basile-dev",
+  "objective": "In worktree C:/Users/david.basile/dev/holyagent-fix-claude-cloud-branch-names, find why HolyAgent root sessions in Claude Code cloud (claude.ai) create work branches with random names and fix it so they use the repository's branch convention (here: fix/..., feat/..., docs/... from dev) while respecting the platform-assigned branch rule (work in a worktree, never commit on the assigned branch).",
+  "state": "Succeeded",
+  "scope": [],
+  "constraints": [
+    "Owner's binding words: 'lembre-se: eficiência (custo/cache e latência), precisão/revisão, segurança, performance e adaptação, sem cerimônia ineficiente'. Weigh cost, cache and latency, precision, security, performance and adaptation in every choice, and add no ceremony that buys nothing.",
+    "Work only inside the worktree named in the objective (a fresh branch from dev at faff180b). Run 'bun install --frozen-lockfile' there first and the gates as 'bunx --no-install mise run <task>'. Make no commit, checkout, push or edits under .git/ or .holyagent/: the root owns version control; report changed paths.",
+    "Rebuild generated plugin files with 'bunx --no-install mise run build' after source changes; never hand-edit dist files.",
+    "Follow AGENTS.md (Effect, Effect Schema at boundaries, Bun APIs, JSDoc on exports). Leave unrelated refactors out; name them in the report instead."
+  ],
+  "criteria": [
+    {
+      "text": "'bunx --no-install mise run verify' passes in the worktree",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "Each behavior change has a test that fails without it",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "Changes stay within the Intent's requirements",
+      "blocking": true,
+      "dimension": "scope"
+    },
+    {
+      "text": "Root cause identified with evidence from instructions, hooks or CLI",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Cloud sessions name work branches by the repository convention, and the assigned-branch rule still holds",
+      "blocking": true,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "packages",
+    "docs"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "agentId": "ada44606a653a7340",
+    "model": "sonnet",
+    "effort": "high",
+    "startedAt": "2026-12-03T13:56:45.932Z",
+    "finishedAt": "2026-12-03T17:44:08.943Z"
+  },
+  "result": "result: Delivered and committed by the root on feat/040-review-fixes (cherry-picked): 03cc5601 hk batching, 63b079ba cloud branch naming, 6de48dfa direct-work Assignments, 731eb29c Pi docs, 481a133a state consent, 9da6c5ed skills migration and standalone skills, 966a5aac setup opt-ins and Exa removal, 2ec5a46e hook latency; #194 and #198 merges pushed (0ee19cc5, 33cb88e4).\nchanged: see the commits above.\nchecks: check, lint, fmt:check and build passed in each worktree; targeted tests passed; the full suite was not completed locally on the overloaded host and runs in CI. Independent code and security reviews of the combined branch found no blocker (assignment-0mx7svnar-g6m5, assignment-0mx7svtf6-ko05).\nblockers: none\nnotes: The specialist's full hand-back was delivered in the session; this file records the outcome the root verified.\n",
+  "createdAt": "2026-12-03T13:56:45.932Z"
+}

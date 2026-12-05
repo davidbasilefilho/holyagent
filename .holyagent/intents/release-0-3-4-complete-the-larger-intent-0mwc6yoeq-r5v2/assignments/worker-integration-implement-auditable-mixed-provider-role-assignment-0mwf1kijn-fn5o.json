@@ -1,0 +1,83 @@
+{
+  "id": "assignment-0mwf1kijn-fn5o",
+  "intentId": "intent-0mwc6yoeq-r5v2",
+  "intentRevision": 13,
+  "roleTask": "Worker.integration",
+  "slug": "implement-auditable-mixed-provider-role",
+  "objective": "Implement auditable mixed-provider role routing, explicit normal/fast subscription profiles and installed-native-search preference for HolyAgent 0.3.4.",
+  "state": "Succeeded",
+  "scope": [
+    "Routing/scoring/capability config, Pi per-role provider and native search resolution, Claude profile activation, tests and docs."
+  ],
+  "constraints": [
+    "Work only /workspace/work/holyagent-034-routing from accepted c3c93510. Read AGENTS.md/.claude/CLAUDE.md and integration role instructions. Accepted research: /workspace/work/034/routing-profiles.md and routing-research.md; use exact sourced limits. Scratch /workspace/work/034. User authorized release0.3.4, Terra low–xhigh. 0.4nativeCodex/setupCLI/orchestration redesign planning only. No VCS/actual .git/.holyagent writes, usermachine installs, live model requests/pi launch, account/admin/publication actions or extraagents. Local deterministic SDK/mock tests allowed. No pins/deps changes; install frozen --ignore-scripts as needed.",
+    "Root-selected narrow design per research: typed per-role provider with capability validation, versioned auditable evidence import/scorer, separate explicit policy fallback. Share semantics in Pi/Claude adapted to native harness, no generic host redesign. Preserve user root/model/permission defaults when no profile explicitly activated, explicit overrides outrank chosen profile. Do not override credentials/account entitlements or grant permissions.",
+    "Primary target100USD PER-PROVIDER plans, explicit fast20USD for every supportedprovider/harness (PiCodex,PiKimi,Claude). Codex fastROOT Terra userpreference, Claude fastROOT Sonnet; specialists independent. Current normaldefaults retained unless explicit profile chosen. Fast names plan tier, not guaranteed latency. Actual host activation must be supported+tested (not unused config); Claude generated profile/root variant or documented launch alias may be suitable. NativeCodexharness0.4only. Kimi aliases mutable: configured eligibleaccount model only, no invented fastwinner.",
+    "Every considered eligible ranked model gets finite [0,1] using comparable role benchmark subscription quality/cost, normalized value/max among eligible. Exact model/provider/effort/harness/plan and dated provenance required, importeddata versioned/freshness policy. Missing/stale/noncomparable/APIpricefallback/unknownrequiredcapability =>excluded/unknown withreason and NO invented zero; policyfallback unscored-policy distinct fromrankedwinner. Publicmypriors data lacks several exact100/20plan/model/effort rows. Implement correct import/rank engine+honest diagnostics and declare optimization pending for absent evidence; neverfill missing with API cost or best-model claims. Don't claim userrequirement fulfilled if real rankings lack sourced data.",
+    "Routes may mix Codex/Kimi perrole when configuredavailable/capable, screen routing must use actualproviderrow. Searchinventory consults ALL installed actually enabled/exposed/authorized nativeprovider tools independent of selectedroot. Use known officialcallable adapter (Kimi opt-inOAuth, Codexnative unknown); no inference API docs==exposedtool. Native disabled/unknown/error not silently absent; transientfail doesn'tsilentlyactivateExa. Webkit/Exa only if none offers supported callable native search and explicitfallback config; do notchange userkeys/permissions. Need harmless host/providermocks proving Codexroot+Kimisearch ifactualcrossmodelcallcontractsupports, else truthfulunsupported.",
+    "Native-tools writer concurrently edits OTHERworktree holyagent-034-tools, including separate extension.ts native registration. You own routing-only extension edits here; keep changes localized and report precise merge seams. Instruction writer separate branch owns modelinstructions; don'tedit instructions in this slice. Claude sourceprofilechanges independentnativeadapterunsupported. Do not edit generated dist; rootcoordinatedbuildlater.",
+    "Meaningful focused red/green tests for ranking/eligibility, mixedroutes, profileoverride precedence+real adapteractivation, native-search selection/error/denial. Type/lint/fmt via mise, no fullbuild/verify yet. Env MISE_DATA_DIR=/workspace/work/tools/mise/data MISE_CACHE_DIR=/workspace/work/tools/mise/cache MISE_STATE_DIR=/workspace/work/tools/mise/state MISE_CONFIG_DIR=/workspace/work/tools/mise/config PATH=/workspace/work/tools/mise/bin:/workspace/work/tools/bun/bin:$PATH. Report newtoolingbugs reproduction/impact.",
+    "Keep working throughrequested implementation/checks, report unresolvedmissingexternaldata honestly. Full diff /workspace/work/034/routing.diff; JSON /workspace/work/034/routing-report.json {status:done|partial|blocked,changed_paths,checks:[{command,exit}],blockers,notes,evidence:[{key,support}]}, exactkeys. Final<=350words/logsexternal."
+  ],
+  "criteria": [
+    {
+      "text": "Per-role mixed-provider routing and eligibility preserve user overrides and permission boundaries",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Comparable subscription evidence is scored within zero and one while missing evidence remains explicit",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Normal and fast profiles activate through supported Pi and Claude adapters with requested root preferences",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Installed callable native search is preferred across providers with truthful fallback and failure semantics",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Focused routing profile and search regression checks pass without unrelated changes",
+      "blocking": true,
+      "dimension": "tests"
+    }
+  ],
+  "evidence": [
+    "checks-run",
+    "changed-paths",
+    "diff-file",
+    "missing-evidence"
+  ],
+  "ownershipPaths": [
+    "packages/runtime/src/config",
+    "packages/runtime/src/pi",
+    "packages/runtime/src/domain/route.ts",
+    "packages/runtime/src/routing",
+    "packages/runtime/tests/routing.test.ts",
+    "packages/runtime/tests/provider.test.ts",
+    "packages/runtime/tests/config.test.ts",
+    "packages/integrations/pi/src/provider.ts",
+    "packages/integrations/pi/src/agents.ts",
+    "packages/integrations/pi/src/extension.ts",
+    "packages/integrations/pi/tests/routing.test.ts",
+    "packages/integrations/claude/src/agents.ts",
+    "packages/integrations/claude/src/generate.ts",
+    "packages/integrations/claude/tests/profiles.test.ts",
+    "docs/routing.md"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "agentId": "/root/r034_subscription_routing",
+    "model": "sonnet",
+    "effort": "medium",
+    "startedAt": "2026-11-13T13:57:54.275Z",
+    "finishedAt": "2026-11-13T14:20:51.310Z"
+  },
+  "result": "status: partial\nchanged:\n- docs/routing.md\n- packages/runtime/src/config/packages.ts\n- packages/runtime/src/config/schema.ts\n- packages/runtime/src/pi/codex/context-management.ts\n- packages/runtime/src/pi/provider.ts\n- packages/runtime/src/pi/tools.ts\n- packages/runtime/src/routing/evidence.ts\n- packages/runtime/tests/routing.test.ts\n- packages/runtime/tests/pi/codex-provider.test.ts\n- packages/runtime/tests/pi/tools.test.ts\n- packages/integrations/pi/src/agents.ts\n- packages/integrations/pi/src/codex.ts\n- packages/integrations/pi/src/extension.ts\n- packages/integrations/pi/tests/routing.test.ts\n- packages/integrations/pi/tests/extension.test.ts\nchecks:\n- bun test packages/runtime/tests/routing.test.ts packages/integrations/pi/tests/routing.test.ts packages/integrations/pi/tests/extension.test.ts packages/runtime/tests/pi/provider.test.ts packages/runtime/tests/pi/codex-provider.test.ts packages/runtime/tests/pi/tools.test.ts packages/runtime/tests/config packages/integrations/pi/tests/codex.test.ts -> exit 0\n- bunx --no-install mise run check -> exit 0\n- bunx --no-install mise run lint -> exit 0\n- bunx --no-install mise run fmt:check -> exit 0\n- node_modules/.bin/claude --help -> exit 0\nblockers:\n- The scorer/selector is not wired to actual Pi or Claude selection. The standalone Pi dispatch always supplies a model before the child has ExtensionContext.modelRegistry; the child cannot reliably distinguish that policy from an explicit user override. The registry and configured authentication do not prove plan entitlement, tool or structured-output capability. Selecting a ranked route on those observations would fabricate eligibility or override the user.\n- Mixed explicit policy routes are not fully capability-validated at dispatch, including Kimi screen capability; account access and provider capabilities require independent verification. Search inventory identifies known Kimi exposure but cannot establish all installed native providers, entitlement, or distinguish unregistered disabled versus absent tools.\n- No actual comparable exact plan/model/effort/role subscription task-cost rows cover the requested ranking; optimization remains pending. Claude launch flags are documented and present in local help, but no live host/model activation was run. Kimi fast remains the configured alias rather than a sourced winner.\nnotes:\n- Checks used the assignment's MISE_DATA_DIR, MISE_CACHE_DIR, MISE_STATE_DIR, MISE_CONFIG_DIR and PATH. Logs are /workspace/work/034/routing-tests.log, routing-check.log, routing-lint.log and routing-fmt.log. Initial affected regression run had 235 pass/7 fail against old fallback and auto-enable expectations; after the authorized expectation updates the final run has 631 pass/0 fail.\n- Pinned Kimi 0.6.13 source registers enabled tools and invokes OAuth search independently of the selected model; service/auth failures are returned by that tool. No live Pi or model requests were made. The mock checks gating and provider selection, not a real cross-model network call.\n- Explicit web-kit configuration overrides native preference, as directed by root; provider mode has no implicit fallback. Previously setup proposed enabled=true for unset Kimi tools; it no longer writes those settings. Existing provider files are not touched.\n- Extension merge seam: imports provider routing helpers, Collected/Held webMode and uniformCodex, gather provider/search notices, before_agent_start model-family selection, and tool_call search gates. Reconcile manually with native-tool writer's extension.ts; no native registration was edited. codex.ts and existing test paths were added to ownership by root. The role gate only restricts calls and must not be treated as trusted authorization based on mutable session names.\nevidence:\n- checks-run: 631 focused tests pass; check, lint and fmt:check exit 0; logs under /workspace/work/034.\n- changed-paths: changed_paths above; additional ownership granted by root for codex.ts and affected existing Pi regression tests.\n- diff-file: /workspace/work/034/routing.diff includes tracked and new files.\n- missing-evidence: /workspace/work/034/routing-profiles.md and routing-research.md; exact subscription task-cost, current account entitlement and capability evidence are missing.",
+  "createdAt": "2026-11-13T13:57:54.275Z"
+}

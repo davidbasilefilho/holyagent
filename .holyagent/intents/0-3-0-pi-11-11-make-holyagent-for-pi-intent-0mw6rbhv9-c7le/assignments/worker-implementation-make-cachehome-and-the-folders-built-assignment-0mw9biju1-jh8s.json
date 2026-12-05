@@ -1,0 +1,106 @@
+{
+  "id": "assignment-0mw9biju1-jh8s",
+  "intentId": "intent-0mw6rbhv9-c7le",
+  "intentRevision": 13,
+  "roleTask": "Worker.implementation",
+  "slug": "make-cachehome-and-the-folders-built",
+  "objective": "Make cacheHome and the folders built from it in packages/runtime/src/setup/tui/load.ts join paths with the separator of the platform argument, so the setup-tui-load test passes on the Windows CI runner.",
+  "state": "Succeeded",
+  "scope": [
+    "Worktree /home/user/holyagent-0.3.0-tui, branch release/0.3.0/feat/setup-tui (head 9c7448e).",
+    "Failure on the windows CI job (run 42627041951): packages/runtime/tests/setup-tui-load.test.ts:102 expects cacheHome({HOME:'/home/a',XDG_CACHE_HOME:'relative'},'linux') to be '/home/a/.cache' and receives '\\home\\a\\.cache', because load.ts uses the host's node:path join while the function takes the platform as an argument.",
+    "Fix: pick node:path posix or win32 by the platform argument wherever load.ts builds a path from a platform-dependent function (cacheHome, guardedFolders, tuiDirectory and any other such helper), and judge an absolute XDG_CACHE_HOME with that same path module. Behavior at the real process.platform must not change.",
+    "Add or extend a test that fails on Linux without the fix, for example calling cacheHome or tuiDirectory with 'win32' and asserting backslash-joined output, so the regression is caught off Windows too."
+  ],
+  "constraints": [
+    "Before anything else, run `bun install --frozen-lockfile` in your worktree, because node_modules is not shared between worktrees; the prepare step installing lefthook hooks is expected.",
+    "Make no git writes (no commit, add, checkout, stash, branch) and no edits under .git/ or .holyagent/; the root commits. Report your changed paths.",
+    "Follow the repository rules in .claude/CLAUDE.md and AGENTS.md of the worktree: Effect for effects and errors with tagged errors (no try/catch, new Promise, Promise statics or async functions in runtime and CLI source), Effect Schema at data boundaries with onExcessProperty error, Bun APIs and the Bun Shell, JSDoc on every exported function and type.",
+    "Testing is unit tests and recorded or synthesized fixtures only: never start pi, a Pi session, T3 Code or a Kimi request.",
+    "Gates, run in your worktree: `bunx --no-install mise run build` (commit-ready generated output; the tree must have no unexplained changes after it) and `bunx --no-install mise run verify` (type-check, lint, format check, tests) must exit 0. Give the command, exit code and test counts.",
+    "Write `git diff` of your change (after the build) to a file outside the repository in /tmp/claude-0/-home-user-holyagent/43946df6-456d-58c6-bea3-7e958fcb9495/scratchpad and give its path as diff-file evidence.",
+    "Build only what the Assignment asks; name any further improvement in the report instead of adding it.",
+    "Do not check out other commits in any checkout.",
+    "Do not weaken or delete the existing assertions.",
+    "Report in under 300 words; put long logs in the scratchpad."
+  ],
+  "criteria": [
+    {
+      "text": "Paths from cacheHome, guardedFolders and tuiDirectory use the separator of the platform argument",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "A test fails on Linux without the fix and passes with it",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "mise run build and mise run verify exit 0",
+      "blocking": true,
+      "dimension": "repo-standards"
+    },
+    {
+      "text": "Only load.ts, its tests and generated build output change",
+      "blocking": true,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [
+    "checks-run",
+    "changed-paths",
+    "diff-file"
+  ],
+  "ownershipPaths": [
+    "packages/runtime/src/setup/tui/load.ts",
+    "packages/runtime/tests/setup-tui-load.test.ts",
+    "packages/integrations/claude/dist"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "agentId": "workflow:wf_16642bd5-560/assignment-0mw9biju1-jh8s",
+    "model": "sonnet",
+    "effort": "high",
+    "startedAt": "2026-11-09T13:49:41.737Z",
+    "finishedAt": "2026-11-09T13:59:05.634Z"
+  },
+  "result": "result: `cacheHome`, `guardedFolders` and `tuiDirectory` now join with the separator of the platform argument, and the build and verify gates pass.\n\nchanged:\n/home/user/holyagent-0.3.0-tui/packages/runtime/src/setup/tui/load.ts\n/home/user/holyagent-0.3.0-tui/packages/runtime/tests/setup-tui-load.test.ts\n/home/user/holyagent-0.3.0-tui/packages/integrations/claude/dist/scripts/holyagent.js (generated)\n/home/user/holyagent-0.3.0-tui/packages/integrations/pi/dist/scripts/holyagent.js (generated; outside the listed ownership paths, but `mise run build` regenerates it and it must be committed with the others)\n\nchecks:\n`bunx --no-install mise run build` -> exit 0. The tree changes only in the two generated bundles above.\n`bunx --no-install mise run verify` -> exit 0: type-check, lint and format clean; 2703 pass, 0 fail.\nThe new test failed on Linux with the fix disabled (`pathModule` forced to posix): 51 pass, 1 fail. It passes with the fix.\nA first `verify` run failed one existing test, \"uses LOCALAPPDATA on Windows…\". It expected a host-`join` result, which no longer holds off Windows. I fixed that expectation as described in the next section.\n\nHow it works: a small `pathModule(platform)` helper picks `node:path`'s `win32` or `posix`. The `cacheHome` default platform is still `process.platform`, so real-platform behavior is unchanged.\n\nTest changes, with no assertion weakened:\nAdded a test asserting `C:\\Users\\a\\AppData\\Local` and backslash-joined `tuiDirectory` output for win32, and slash-joined output for linux.\nReplaced expected values built with the host's `join` by literal paths: the darwin and win32 `cacheHome` lines and `EXPECTED_DIRECTORY` (now `posix.join`). The old forms would also have failed on Windows.\n\nblockers: none\nquestions: none\nnotes:\nI kept the existing `xdg.startsWith(\"/\") || startsWith(\"\\\\\")` check for an absolute `XDG_CACHE_HOME` and did not switch it to the path module's `isAbsolute`. It does not depend on the host, and `posix.isAbsolute` would make a backslash-leading value relative on Linux, which changes real behavior. Say if you want `isAbsolute` instead.\n`homeDirectory` in `environment.ts` is outside my ownership and was not changed.\n\nevidence:\nPaths from cacheHome, guardedFolders and tuiDirectory use the separator of the platform argument: load.ts `pathModule`; the new test asserts win32 backslash paths and linux slash paths.\nA test fails on Linux without the fix and passes with it: \"joins with the separator of the platform it is asked about…\" gave 1 fail with the fix disabled and passes with it (setup-tui-load.test.ts).\nmise run build and mise run verify exit 0: build exit 0; verify exit 0 with 2703 pass, 0 fail.\nOnly load.ts, its tests and generated build output change: `git status` shows the 4 paths above.\nchecks-run: the commands and results listed under `checks`.\nchanged-paths: the four paths listed under `changed`.\ndiff-file: /tmp/claude-0/-home-user-holyagent/43946df6-456d-58c6-bea3-7e958fcb9495/scratchpad/assignment-0mw9biju1-jh8s.diff\n",
+  "acceptance": {
+    "revision": 13,
+    "rationale": "independent review accepted cc1623e; build and verify exit 0 with a regression test that fails without the fix",
+    "criteria": [
+      {
+        "criterion": "Paths from cacheHome, guardedFolders and tuiDirectory use the separator of the platform argument",
+        "support": "load.ts `pathModule`; the new test asserts win32 backslash paths and linux slash paths."
+      },
+      {
+        "criterion": "A test fails on Linux without the fix and passes with it",
+        "support": "\"joins with the separator of the platform it is asked about…\" gave 1 fail with the fix disabled and passes with it (setup-tui-load.test.ts)."
+      },
+      {
+        "criterion": "mise run build and mise run verify exit 0",
+        "support": "build exit 0; verify exit 0 with 2703 pass, 0 fail."
+      },
+      {
+        "criterion": "Only load.ts, its tests and generated build output change",
+        "support": "`git status` shows the 4 paths above."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "checks-run",
+        "support": "the commands and results listed under `checks`."
+      },
+      {
+        "label": "changed-paths",
+        "support": "the four paths listed under `changed`."
+      },
+      {
+        "label": "diff-file",
+        "support": "/tmp/claude-0/-home-user-holyagent/43946df6-456d-58c6-bea3-7e958fcb9495/scratchpad/assignment-0mw9biju1-jh8s.diff"
+      }
+    ]
+  },
+  "createdAt": "2026-11-09T13:49:41.737Z"
+}

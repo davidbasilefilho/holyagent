@@ -1,0 +1,34 @@
+{
+  "id": "assignment-0mx3hsndx-y1so",
+  "intentId": "intent-0mx2ck4qm-4257",
+  "intentRevision": 1,
+  "roleTask": "Worker.validation",
+  "slug": "exercise-the-exact-device-simulator",
+  "objective": "Exercise the exact Device Simulator candidate on a clean authorized Windows x64 host without conflating SDK and T3 streaming",
+  "state": "Cancelled",
+  "scope": [],
+  "constraints": [
+    "Owner: Windows validator, and the environment owner for interactive license consent. No user PC, automated acceptance, UAC, remote infrastructure setup, purchase or publication. Use an authorized disposable host only."
+  ],
+  "criteria": [
+    {
+      "text": "Verify zero-state SDK import and resume after an actual authorized manual license step, with selected user scope, expected SDK tools, and no global PATH change. Recheck the current #194 head and CI before using it.",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "On an eligible host, boot an AVD, find and open it from the T3 Device panel, verify real FFmpeg/libx264 video and perform one harmless device action. Report lack of virtualization/server or host approval separately from SDK result.",
+      "blocking": true,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [
+    "Exact #194 d492f6b9 and Validation 46324843425 support real sdkmanager EOF refusal and synthetic public CLI resume, not human acceptance or live SDK resume/AVD/video."
+  ],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "followUpOf": "assignment-0mx2gocrw-24kr",
+  "result": "Closed with the delivered PR",
+  "createdAt": "2026-11-30T16:38:35.877Z"
+}

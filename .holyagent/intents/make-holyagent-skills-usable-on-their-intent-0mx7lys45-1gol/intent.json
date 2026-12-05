@@ -1,0 +1,13 @@
+{
+  "id": "intent-0mx7lys45-1gol",
+  "slug": "make-holyagent-skills-usable-on-their",
+  "objective": "Make HolyAgent skills usable on their own.",
+  "requirements": [
+    "With the Claude migration to skills/*/SKILL.md (intent-0mx7juk1s-ud3f), separate the skills that work without the root (hillclimb, web-design and the platform design skills) from root-internal ones (state-mode, evidence-judging and the like), so a user can install and use one skill without the rest of HolyAgent.",
+    "Part of intent-0mx7kpcry-wq5e (0.4.0 review); weigh efficiency (cost, cache, latency), precision and review, security, performance and adaptation without inefficient ceremony."
+  ],
+  "revision": 1,
+  "state": "Closed",
+  "closeReason": "Delivered in HolyAgent 0.4.0 (#208, #209, release #210), published to npm as latest.",
+  "createdAt": "2026-12-03T13:46:25.109Z"
+}

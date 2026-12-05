@@ -1,0 +1,42 @@
+{
+  "id": "assignment-0mx2clomk-jr4p",
+  "intentId": "intent-0mx2ck4qm-4257",
+  "intentRevision": 1,
+  "roleTask": "Worker.implementation",
+  "slug": "validate-and-only-after-the-license-gate",
+  "objective": "Validate and, only after the license gate is proven, implement consented portable Android SDK preparation on clean Windows x64",
+  "state": "Cancelled",
+  "scope": [
+    "Android bootstrap only; PR #193 browser follow-up is independent."
+  ],
+  "constraints": [
+    "Separate dev PR if implementation is validated. No release publication and no personal machine, credentials or account interactions."
+  ],
+  "criteria": [
+    {
+      "text": "Only an explicit locally consented selection may fetch a verified official tool, with no license input generated and no UAC or shared PATH changes",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Keep existing SDK location and licenses untouched and report pending rather than changing the selected toolchain when evidence is missing",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "Exercise an empty native Windows user home through cancel, deny and explicit human resume before claiming bootstrap or enabling simulator readiness",
+      "blocking": true,
+      "dimension": "tests"
+    }
+  ],
+  "evidence": [
+    "Pinned portable artifact matched the exact WinGet hash. Google documents a per-user install and chosen SDK root, but no clean Windows license handoff has been verified."
+  ],
+  "ownershipPaths": [
+    "packages/core/src/setup/device-toolchains.ts"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "result": "stopped: Administrative retirement during state reconciliation. The official ZIP/SDK Manager candidate exists in #194. Use assignment-0mx3hsndx-y1so for the remaining real-host consent/resume and assignment-0mx3c92nb-evjr for the separate official Android CLI feasibility gate. No specialist was launched or accepted from this record.\n",
+  "createdAt": "2026-11-29T21:25:26.637Z"
+}

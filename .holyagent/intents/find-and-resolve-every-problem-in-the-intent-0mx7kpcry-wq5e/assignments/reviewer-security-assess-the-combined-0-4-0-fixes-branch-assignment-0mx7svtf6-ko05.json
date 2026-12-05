@@ -1,0 +1,36 @@
+{
+  "id": "assignment-0mx7svtf6-ko05",
+  "intentId": "intent-0mx7kpcry-wq5e",
+  "intentRevision": 1,
+  "roleTask": "Reviewer.security",
+  "slug": "assess-the-combined-0-4-0-fixes-branch",
+  "objective": "Assess the combined 0.4.0 fixes branch for security: operational targets inside linked worktrees (packages/core/src/state/operational.ts, domain/paths.ts), the new assignment start capability, the state mode resolution and its bounded remote fetch, setup permission defaults (WebSearch/WebFetch no longer denied by default; librarians get native web tools), and the standalone skill rewrite and ROOT_DEPENDENCY check.",
+  "state": "Succeeded",
+  "scope": [
+    "Branch feat/040-review-fixes in worktree C:/Users/david.basile/dev/holyagent-040, commits faff180b..HEAD (7 commits). Source diff without generated dist: C:/Users/david.basile/AppData/Local/Temp/claude/s/582250568950/scratchpad/combined.diff"
+  ],
+  "constraints": [
+    "Read-only. Do not run the full test suite: the machine is a slow loaded Windows host and CI runs it. Targeted bun test runs of a few files are fine.",
+    "Owner's binding words: 'eficiência (custo/cache e latência), precisão/revisão, segurança, performance e adaptação, sem cerimônia ineficiente'. Report only findings that matter for merge; mark each blocking or non-blocking."
+  ],
+  "criteria": [
+    {
+      "text": "No vulnerability introduced or worsened at these trust boundaries (path traversal, link crossing into .git or .holyagent, privilege of new capability, network fetch, permission defaults)",
+      "blocking": true,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "agentId": "a6e71c19bd19231ba",
+    "model": "sonnet",
+    "effort": "high",
+    "startedAt": "2026-12-03T17:00:04.146Z",
+    "finishedAt": "2026-12-03T17:44:24.951Z"
+  },
+  "result": "result: Delivered and committed by the root on feat/040-review-fixes (cherry-picked): 03cc5601 hk batching, 63b079ba cloud branch naming, 6de48dfa direct-work Assignments, 731eb29c Pi docs, 481a133a state consent, 9da6c5ed skills migration and standalone skills, 966a5aac setup opt-ins and Exa removal, 2ec5a46e hook latency; #194 and #198 merges pushed (0ee19cc5, 33cb88e4).\nchanged: see the commits above.\nchecks: check, lint, fmt:check and build passed in each worktree; targeted tests passed; the full suite was not completed locally on the overloaded host and runs in CI. Independent code and security reviews of the combined branch found no blocker (assignment-0mx7svnar-g6m5, assignment-0mx7svtf6-ko05).\nblockers: none\nnotes: The specialist's full hand-back was delivered in the session; this file records the outcome the root verified.\n",
+  "createdAt": "2026-12-03T17:00:04.146Z"
+}

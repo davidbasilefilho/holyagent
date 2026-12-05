@@ -1,0 +1,20 @@
+{
+  "id": "intent-0mx7kpcry-wq5e",
+  "slug": "find-and-resolve-every-problem-in-the",
+  "objective": "Find and resolve every problem in the current dev against the 0.4.0 goal, continue the open work, and remove unnecessary friction before the 0.4.0 promotion.",
+  "requirements": [
+    "Claude integration: the Claude plugin was made legacy without the owner's approval and against the owner's preference; reverse that. Review and update the Claude integration completely so it works in local Claude Code and in Claude Code cloud sessions.",
+    "Claude cloud: investigate and fix the creation of branches with random names in cloud sessions.",
+    "Codex cloud: investigate and fix so a Codex cloud environment can install and sync HolyAgent with its settings and everything it needs.",
+    "Pi integration: find and fix every loose end.",
+    "Find and resolve any unnecessary friction anywhere in HolyAgent.",
+    "State branch consent: holyagent/state exists only with the user's permission. Another HolyAgent session must respect whether holyagent/state exists: use it when it exists, and never create it silently when it does not (today an unset state mode defaults to branch and creates and pushes it).",
+    "Every change weighs efficiency (cost, cache and latency), precision and review, security, performance, and adaptation: the root adapts its process to the task, without inefficient ceremony.",
+    "Continue the open work (open PRs, open Intents such as Assignment decoupling intent-0mx7kgxrr-txx2 and the Claude skills migration intent-0mx7juk1s-ud3f), and change whatever should change.",
+    "Owner's words, binding: 'lembre-se: eficiencia (de custo/cache e latencia), precisão/revisão, segurança, performance. e também deve continuar os trabalhos em aberto, mudar o que achar que deve mudar e tudo mais' and 'e adaptação também, sem cerimonia ineficiente'"
+  ],
+  "revision": 1,
+  "state": "Closed",
+  "closeReason": "Delivered in HolyAgent 0.4.0 (#208, #209, release #210), published to npm as latest.",
+  "createdAt": "2026-12-03T13:11:05.710Z"
+}

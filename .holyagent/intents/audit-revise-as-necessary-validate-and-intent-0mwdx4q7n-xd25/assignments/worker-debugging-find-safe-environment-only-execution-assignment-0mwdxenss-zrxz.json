@@ -1,0 +1,74 @@
+{
+  "id": "assignment-0mwdxenss-zrxz",
+  "intentId": "intent-0mwdx4q7n-xd25",
+  "intentRevision": 1,
+  "roleTask": "Worker.debugging",
+  "slug": "find-safe-environment-only-execution",
+  "objective": "Find safe environment-only execution remedy for pre-existing Pi cancellation timeout in this cloud container.",
+  "state": "Succeeded",
+  "scope": [
+    "packages/integrations/pi/tests/bash.test.ts cancellation test; diagnostic scripts outside repository"
+  ],
+  "constraints": [
+    "Read AGENTS.md, .claude/CLAUDE.md and packages/integrations/claude/dist/agents/worker-debugging.md in /workspace/work/holyagent-pr120. User authorizes audit/revise/merge PR120, Terra low-xhigh, direct fallback. No source/VCS/.holyagent writes. Reproduced cancellation timeout waitFor line238 on pristine original head54f6647 and basec5b2ab2: /workspace/work/validation-logs/base-cancel.log and /workspace/work/review-validation.md. Suspect container PID1 does not reap orphan zombies, unproven. Need evidence cause and safe external execution remedy for full mise verify. Do not skip/relax tests, patch production for baseline issue, kill unrelated processes or change global settings. Try existing tini/dumb-init or external Python subreaper supervisor only if evidence warrants. Need passing focused command first. Tools via MISE_DATA_DIR=/workspace/work/tools/mise/data MISE_CACHE_DIR=/workspace/work/tools/mise/cache MISE_STATE_DIR=/workspace/work/tools/mise/state MISE_CONFIG_DIR=/workspace/work/tools/mise/config PATH=/workspace/work/tools/mise/bin:/workspace/work/tools/bun/bin:$PATH mise exec -- bun. Report under250 words save /workspace/work/cancel-diagnosis.md; logs/scripts outside repo."
+  ],
+  "criteria": [
+    {
+      "text": "Cancellation failure cause supported by reproduction and baseline evidence",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "Any remedy preserves unmodified tests and normal runtime semantics",
+      "blocking": true,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [
+    "checks-run",
+    "changed-paths",
+    "remedy"
+  ],
+  "ownershipPaths": [
+    "diagnostics"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "agentId": "/root/diagnose_cancel",
+    "model": "sonnet",
+    "effort": "high",
+    "startedAt": "2026-11-12T19:13:36.508Z",
+    "finishedAt": "2026-11-12T19:15:37.845Z"
+  },
+  "result": "result: Baseline failure is an unreaped zombie; per-command Linux subreaper makes the unmodified focused test pass.\nchanged: /workspace/work/cancel-supervisor.py, /workspace/work/cancel-observe.py, /workspace/work/cancel-observe.log, /workspace/work/cancel-supervised.log, this report; no repository files.\nchecks: Pristine base focused test unsupervised exit 1, 0 pass/1 fail: recorded PID 26401 was defunct (Z), PPID 1 (`tail -f /dev/null`), before line 238 timed out. Same test under supervisor exit 0, 1 pass/0 fail, 17 filtered. Earlier pristine head and base failures: /workspace/work/review-validation.md. Full verify not run by this worker.\nblockers: none for diagnosis; full verify remains for root.\nquestions: none.\nnotes: Hypotheses: surviving live process (refuted by Z state); delayed process startup (refuted by marker and abort rejection); zombie retained by non-reaping PID 1 (supported by PPID/state and supervised pass); timeout too short (disfavored by persistent zombie and immediate supervised pass). The supervisor sets PR_SET_CHILD_SUBREAPER only on itself, reaps its own adopted descendants, and returns the command status; it does not signal unrelated processes or alter global settings. Use `python3 /workspace/work/cancel-supervisor.py mise exec -- bunx --no-install mise run verify` with the assignment's mise environment.\nevidence:\nCancellation failure cause supported by reproduction and baseline evidence: /workspace/work/cancel-observe.log and /workspace/work/review-validation.md.\nAny remedy preserves unmodified tests and normal runtime semantics: /workspace/work/cancel-supervisor.py wraps and reaps descendants only; focused test passes in /workspace/work/cancel-supervised.log.\nchecks-run: focused unsupervised and supervised base tests, exits 1 and 0 respectively; logs above.\nchanged-paths: diagnostic files under /workspace/work only; no source/VCS/state writes.\nremedy: per-command subreaper wrapper above; full verify still required.\n",
+  "acceptance": {
+    "revision": 1,
+    "rationale": "Baseline zombie PID observed under non-reaping PID1; unmodified focused test passes under per-command subreaper without source or test changes.",
+    "criteria": [
+      {
+        "criterion": "Cancellation failure cause supported by reproduction and baseline evidence",
+        "support": "/workspace/work/cancel-observe.log and /workspace/work/review-validation.md."
+      },
+      {
+        "criterion": "Any remedy preserves unmodified tests and normal runtime semantics",
+        "support": "/workspace/work/cancel-supervisor.py wraps and reaps descendants only; focused test passes in /workspace/work/cancel-supervised.log."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "checks-run",
+        "support": "focused unsupervised and supervised base tests, exits 1 and 0 respectively; logs above."
+      },
+      {
+        "label": "changed-paths",
+        "support": "diagnostic files under /workspace/work only; no source/VCS/state writes."
+      },
+      {
+        "label": "remedy",
+        "support": "per-command subreaper wrapper above; full verify still required."
+      }
+    ]
+  },
+  "createdAt": "2026-11-12T19:13:36.508Z"
+}

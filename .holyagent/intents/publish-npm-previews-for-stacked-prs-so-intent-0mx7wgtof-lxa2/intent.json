@@ -1,0 +1,14 @@
+{
+  "id": "intent-0mx7wgtof-lxa2",
+  "slug": "publish-npm-previews-for-stacked-prs-so",
+  "objective": "Publish npm previews for stacked PRs, so the top PR of a stack installs the whole stack.",
+  "requirements": [
+    "Owner's words, binding: 'does that account for pr stacks? like if I try a pr build that depends on all other prs in the stack I'll get to experience the whole thing right?' and the answer 'Yes, add it'.",
+    "Extend #188's eligibility: a PR whose base is another open same-repository PR qualifies when the chain ends at a PR on dev (or main) whose base is the current protected head; every link's base SHA equals the head SHA of the PR below; every PR in the chain has a successful official validation bound to its current head; no forks or stale links.",
+    "Keep every #188 protection: trusted control files identical to dev, build from exact Git blobs without running candidate code, publish only from the protected workflow with OIDC, never change dev or latest. pr-<n> of the top PR installs the whole stack; pr keeps its newest-eligible meaning.",
+    "Requires an independent security review. Starts after #188 merges. Part of intent-0mx7kpcry-wq5e."
+  ],
+  "revision": 1,
+  "state": "Open",
+  "createdAt": "2026-12-03T18:40:23.103Z"
+}

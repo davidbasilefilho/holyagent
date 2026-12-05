@@ -1,0 +1,56 @@
+{
+  "id": "assignment-0mx80hc2k-eoga",
+  "intentId": "intent-0mx7kpcry-wq5e",
+  "intentRevision": 1,
+  "roleTask": "Reviewer.code",
+  "slug": "review-the-range-for-correctness-and",
+  "objective": "Review the range for correctness and regressions: layered state settings and the settings-change notice, direct-start and git-directory refusals, native per-harness skill distribution with the build check and Pi family selection, roles nesting, holyagent-workflow removal and Codex retirement, ctx7 doctor --fix in cloud.",
+  "state": "Succeeded",
+  "scope": [
+    "Branch feat/040-review-fixes in worktree C:/Users/david.basile/dev/holyagent-040, range 2ec5a46e..HEAD (state settings f5ddccdf, merge of dev 6605a946, native skill distribution e42d1305, instructions restructure 44f242cd). Source diff without generated dist: C:/Users/david.basile/AppData/Local/Temp/claude/s/582250568950/scratchpad/review-040b.diff. Earlier commits were reviewed already."
+  ],
+  "constraints": [
+    "Read-only. Never the full test suite: the machine is a loaded Windows host and CI runs it; a few targeted bun test files are fine (use --timeout 120000).",
+    "Owner's binding words: 'eficiência (custo/cache e latência), precisão/revisão, segurança, performance e adaptação, sem cerimônia ineficiente'. Report only findings that matter for merge; mark each blocking or non-blocking."
+  ],
+  "criteria": [
+    {
+      "text": "No correctness bug or regression in the changed behavior, including error paths",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Each behavior change is covered by a test that would fail without it",
+      "blocking": true,
+      "dimension": "tests"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "agentId": "a48ca7fd0952efe68",
+    "model": "sonnet",
+    "effort": "high",
+    "startedAt": "2026-12-03T20:32:45.405Z",
+    "finishedAt": "2026-12-03T20:46:07.014Z"
+  },
+  "result": "result: No blocking correctness bug or regression found in the reviewed range. 3 non-blocking issues in the new state-settings and notice code.\nchanged: none (read-only)\nchecks: bun test state-settings, distribution, lifecycle --timeout 120000 -> 75 pass, 0 fail. oxlint on changed files printed nothing (exit not captured). Full suite, verify, tsrs and format not run. Built-in /code-review ran on 2ec5a46e...44f242cd.\nblockers: none\nnotes:\n- Valid, non-blocking: a bad project file on origin/HEAD blocks every state command including the --clone write (settings.ts ~148, 158); projectValues runs even when the user layer names the mode. Suggest --clone writes tolerate a failing project layer, or name git config holyagent.stateMode in the error. No test covers --clone with an invalid project file.\n- Partially valid: global/system plain holyagent.stateMode and stateBranch are now ignored (clone layer reads config --local, settings.ts ~139); decisions.md line 51 does not document the drop.\n- Rejected as intended: no discovery of an existing holyagent/state branch; release notes should say existing clones must set a mode.\n- Valid, non-blocking: vcs pr notice arrives after PR creation (pr.ts ~153) and reads as if the PR were not public; reword.\n- Rejected for range: findings from dev-merged #188, #198, #194.\n- Sound: direct-start refusal, git-directory refusal, roleFolder, no live references to removed skills, Codex retirement digests.\nevidence:\nNo correctness bug or regression in the changed behavior, including error paths: read the range diff for state, vcs, lifecycle, setup, codex setup, instructions and Claude/Pi sources; nothing blocking; 75 pass 0 fail on three targeted files.\nEach behavior change is covered by a test that would fail without it: state-settings.test.ts, lifecycle.test.ts, cli.test.ts, operational-ownership.test.ts, distribution.test.ts, plugin.test.ts, scoped-skills.test.ts, Pi extension.test.ts, instructions.test.ts, codex setup tests with the retired fixture, setup.test.ts and setup-cli.test.ts; optional gap: --clone write with an invalid project file.\n",
+  "acceptance": {
+    "revision": 1,
+    "rationale": "Independent review: no blocker; non-blocking findings taken into the repair",
+    "criteria": [
+      {
+        "criterion": "No correctness bug or regression in the changed behavior, including error paths",
+        "support": "read the range diff for state, vcs, lifecycle, setup, codex setup, instructions and Claude/Pi sources; nothing blocking; 75 pass 0 fail on three targeted files."
+      },
+      {
+        "criterion": "Each behavior change is covered by a test that would fail without it",
+        "support": "state-settings.test.ts, lifecycle.test.ts, cli.test.ts, operational-ownership.test.ts, distribution.test.ts, plugin.test.ts, scoped-skills.test.ts, Pi extension.test.ts, instructions.test.ts, codex setup tests with the retired fixture, setup.test.ts and setup-cli.test.ts; optional gap: --clone write with an invalid project file."
+      }
+    ],
+    "evidence": []
+  },
+  "createdAt": "2026-12-03T20:32:45.405Z"
+}

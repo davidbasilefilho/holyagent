@@ -1,0 +1,100 @@
+{
+  "id": "assignment-0mx8wjmhl-ziio",
+  "intentId": "intent-0mx8wht3p-h9p1",
+  "intentRevision": 1,
+  "roleTask": "Worker.implementation",
+  "slug": "in-worktree-c-users-david-basile-dev",
+  "objective": "In worktree C:/Users/david.basile/dev/holyagent-autonomy (branch fix/root-autonomy from dev), change HolyAgent's instructions so the root fixes bugs it finds, finishes follow-ups of its own delivery, and asks only questions that are the user's, per the Intent's requirements.",
+  "state": "Succeeded",
+  "scope": [
+    "Read and follow the repository skill .claude/skills/requirements/SKILL.md (requirements tree first, then each family claude-5.5, gpt-6, gpt-6.2, kimi-k3.1 per its guide.md, then coverage.ts). Start from the existing rules in packages/runtime/src/instructions/requirements/ about asking (root asking, user-busy, task-list/messages), scope (unrequested features and refactors), specialist reports ('name unrequested features, tests, files or refactors in the report instead of adding them'), denials and automatic tool rejections, merging authorization and delivery follow-through; change those requirements rather than adding parallel ones.",
+    "What went wrong in the session behind this change, as concrete cases to prevent: (1) a specialist found a help-text column bug and the root reported it as 'out of scope' instead of fixing it; (2) a dev install warned about a legacy Lefthook hook and the root reported it instead of following the documented fix; (3) the root asked whether to merge a further PR of a delivery the user had already told it to merge when ready; (4) it asked whether to open the reconcile PR that its own release squash required; (5) when a host safety check blocked a merge the user had approved, it offered 'I'll merge it myself' as the first option instead of asking to retry; (6) a stale local main checkout made a hook fail and was found only by chance."
+  ],
+  "constraints": [
+    "Keep every approval the rules reserve for the user (merging without authorization, publishing, deploying, credentials, security settings, third-party messages, destructive steps, force-pushes, protected-branch pushes) and keep unrequested features and refactors out; state that a bug fix is not a feature. Keep the root core within CONTEXT_BUDGET (packages/runtime/src/cli/sessioncontext.ts, 9400) without raising it: trim or move text to on-demand files if needed.",
+    "No version-control writes (commit, checkout, stash, push) and no edits under .git/ or .holyagent/; report changed paths. The host is heavily loaded: run targeted test files only (instructions, requirements, coverage, sessioncontext, plugin, instruction-behavior, root-question-policy, generated) with --timeout 60000, then bunx --no-install mise run check, lint, fmt:check and build."
+  ],
+  "criteria": [
+    {
+      "text": "The requirements and all four families direct the root and specialists to fix bugs found while working (with a test where code changes) instead of reporting them as leftovers, except fixes that need a decision reserved for the user",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The requirements and all four families direct the root to finish follow-ups its own delivery creates within existing authorization without asking, and treat a standing merge authorization as covering later PRs of the same delivery",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "When a host safety check blocks an already approved action, the root asks once for fresh approval with retrying as the recommended first option; questions put the recommended action first and are not asked when the answer would not change the action",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Every reserved approval stays reserved and unrequested features and refactors stay out; no existing requirement is silently dropped",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "coverage.ts covers every new or changed requirement in every family, the root core stays within CONTEXT_BUDGET 9400, and check, lint, fmt:check, build and the targeted instruction tests pass",
+      "blocking": true,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [
+    "targeted test output",
+    "diff file"
+  ],
+  "ownershipPaths": [
+    "packages",
+    "docs",
+    "scripts"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "agentId": "a1e5ce8624c3e0b63",
+    "model": "sonnet",
+    "effort": "high",
+    "startedAt": "2026-12-04T11:30:19.929Z",
+    "finishedAt": "2026-12-04T12:24:37.281Z"
+  },
+  "result": "result: Instructions direct fixing bugs met while working, finishing the delivery's own follow-ups, a standing merge authorization covering later PRs of the same delivery, and asking once with a retry recommended after a host safety block, in the requirements and all four families. All review findings repaired; R-STOP and R-NORESOLVE back in the core; R-AUTHORITY added so the authority/data boundary stays in every core. No VCS writes (one mistaken git dry run was denied and changed nothing).\nchanged: requirements root/identity.md (R-AUTHORITY, R-NOBYPASS), root/task-list.md (R-TURN, R-DECIDE), root/version-control.md (R-MERGEWAIT), root/asking.md (R-NOASK), specialist/scope.md (R-S-STOP); the same in claude-5.5, gpt-6, gpt-6.2, kimi-k3.1 plus instruction-guidelines.md; on-demand moves for R-WAKE, R-NOFILLER, R-PERFORMANCE-ROUTE, reply-on-threads, Claude direct-work recording, kimi Reuse; coverage.ts; tests in scripts/root-question-policy.test.ts, sessioncontext.test.ts, pi session-context.test.ts, plugin.test.ts, instructions.test.ts; regenerated dist.\nchecks: build, fmt:check, check, lint exit 0; targeted tests 16 files 961 pass 0 fail; 5 more files 72 pass 0 fail. Full suite not run.\nblockers: none\nquestions: none\nnotes: Claude core 6176 chars, 9 under the fixture limit; kimi core 8110; gpt-6 and gpt-6.2 cores were already over budget on dev and are no worse.\nevidence:\nThe requirements and all four families direct the root and specialists to fix bugs found while working (with a test where code changes) instead of reporting them as leftovers, except fixes that need a decision reserved for the user: R-TURN and R-S-STOP; tests pass.\nThe requirements and all four families direct the root to finish follow-ups its own delivery creates within existing authorization without asking, and treat a standing merge authorization as covering later PRs of the same delivery: R-TURN, R-MERGEWAIT, R-NOASK; tests pass.\nWhen a host safety check blocks an already approved action, the root asks once for fresh approval with retrying as the recommended first option; questions put the recommended action first and are not asked when the answer would not change the action: R-NOBYPASS, R-DECIDE; tests pass.\nEvery reserved approval stays reserved and unrequested features and refactors stay out; no existing requirement is silently dropped: reserved text untouched; R-STOP, R-NORESOLVE, R-AUTHORITY in the core; moved text keeps wording and coverage.\ncoverage.ts covers every new or changed requirement in every family, the root core stays within CONTEXT_BUDGET 9400, and check, lint, fmt:check, build and the targeted instruction tests pass: coverage tests pass; gates exit 0.\ntargeted test output: C:/Users/david.basile/AppData/Local/Temp/claude/s/582250568950/scratchpad/tests5.log\ndiff file: C:/Users/david.basile/AppData/Local/Temp/claude/s/582250568950/scratchpad/autonomy.diff\n",
+  "acceptance": {
+    "revision": 1,
+    "rationale": "Reviewed, findings repaired, authority boundary restored as a requirement; wording read in the Claude family; gates and 1033 targeted tests pass",
+    "criteria": [
+      {
+        "criterion": "The requirements and all four families direct the root and specialists to fix bugs found while working (with a test where code changes) instead of reporting them as leftovers, except fixes that need a decision reserved for the user",
+        "support": "R-TURN and R-S-STOP; tests pass."
+      },
+      {
+        "criterion": "The requirements and all four families direct the root to finish follow-ups its own delivery creates within existing authorization without asking, and treat a standing merge authorization as covering later PRs of the same delivery",
+        "support": "R-TURN, R-MERGEWAIT, R-NOASK; tests pass."
+      },
+      {
+        "criterion": "When a host safety check blocks an already approved action, the root asks once for fresh approval with retrying as the recommended first option; questions put the recommended action first and are not asked when the answer would not change the action",
+        "support": "R-NOBYPASS, R-DECIDE; tests pass."
+      },
+      {
+        "criterion": "Every reserved approval stays reserved and unrequested features and refactors stay out; no existing requirement is silently dropped",
+        "support": "reserved text untouched; R-STOP, R-NORESOLVE, R-AUTHORITY in the core; moved text keeps wording and coverage."
+      },
+      {
+        "criterion": "coverage.ts covers every new or changed requirement in every family, the root core stays within CONTEXT_BUDGET 9400, and check, lint, fmt:check, build and the targeted instruction tests pass",
+        "support": "coverage tests pass; gates exit 0."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "targeted test output",
+        "support": "C:/Users/david.basile/AppData/Local/Temp/claude/s/582250568950/scratchpad/tests5.log"
+      },
+      {
+        "label": "diff file",
+        "support": "C:/Users/david.basile/AppData/Local/Temp/claude/s/582250568950/scratchpad/autonomy.diff"
+      }
+    ]
+  },
+  "createdAt": "2026-12-04T11:30:19.929Z"
+}

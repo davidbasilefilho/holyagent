@@ -1,0 +1,56 @@
+{
+  "id": "assignment-0mx7z154k-6wtv",
+  "intentId": "intent-0mx7yc48o-69gw",
+  "intentRevision": 1,
+  "roleTask": "Reviewer.code",
+  "slug": "review-pr-208-branch-fix-dev-prerelease",
+  "objective": "Review PR #208 (branch fix/dev-prerelease-recovery in worktree C:/Users/david.basile/dev/holyagent-fix-dev-prerelease-recovery, diff at C:/Users/david.basile/AppData/Local/Temp/claude/s/582250568950/pr208.diff) for correctness and regressions in the dev publish readback window and the recovery error reporting.",
+  "state": "Succeeded",
+  "scope": [
+    "Changes: scripts/npm-publishing.ts readback attempts 17 -> 40 (15 s each) against the job's 15-minute timeout; scripts/dev-prerelease-recovery.ts runLocal appending up to 500 characters of a failed command's stderr and stdout to the RecoveryError detail; their tests."
+  ],
+  "constraints": [
+    "Read-only. Run only the three script test files if needed (scripts/npm-publishing, dev-prerelease-recovery, workflows); on this Windows host put C:/Windows/System32 first on PATH so bsdtar is used. Never the full suite.",
+    "Check that the appended command output cannot leak a secret into public logs (GH_TOKEN, npm tokens) and that the longer window still fits the job timeout with the other steps."
+  ],
+  "criteria": [
+    {
+      "text": "No correctness bug, secret leak or timeout regression in the changed publish and recovery code",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Each change has a test that fails without it",
+      "blocking": true,
+      "dimension": "tests"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "agentId": "a0d43368ee05317ff",
+    "model": "sonnet",
+    "effort": "high",
+    "startedAt": "2026-12-03T19:52:10.292Z",
+    "finishedAt": "2026-12-03T19:56:31.340Z"
+  },
+  "result": "result: No blockers. The change is correct, fits the job timeout, and leaks nothing new. Both new tests would fail on the base.\nchanged: none (read-only review). Range reviewed is d06c5cd1...d0196c8a, which is one commit and equals origin/dev...HEAD. The brief's diff file `pr208.diff` does not exist, so I read the range with git.\nchecks: bun test scripts/npm-publishing.test.ts scripts/dev-prerelease-recovery.test.ts scripts/workflows.test.ts with System32 first on PATH -> exit 0, 45 pass, 1 skip, 0 fail. /code-review low on d06c5cd1...fix/dev-prerelease-recovery returned one nit ($ import), rejected since the import exists at line 5.\nblockers: none\nquestions: none\nnotes: Window ~10-11 min of the 15-minute dev publish timeout; a stall could hit the job timeout instead of the PublishError (still a failure, not a regression); a wall-clock deadline would remove latency dependence. Prerelease job timeout unaffected. No new secret path: GH_TOKEN only via environment; residual theoretical `::` workflow-command echo. slice(-500) can push a gh HTTP status out behind long stdout (cosmetic). The invisible test reads readbackAttempts from the module; the 22-readback slow test pins the value.\nevidence:\nNo correctness bug, secret leak or timeout regression in the changed publish and recovery code: readback loop at scripts/npm-publishing.ts (readbackAttempts = 40); runLocal at scripts/dev-prerelease-recovery.ts:173-186; .github/workflows/dev.yml publish timeout-minutes: 15; run 47180448258 timings; three script test files pass.\nEach change has a test that fails without it: the slow case in scripts/npm-publishing.test.ts queues 22 stale readbacks (17 fails, 40 passes); the local command failures test imports runLocal, absent on the base, and asserts HTTP 422 and Validation Failed appear.\n",
+  "acceptance": {
+    "revision": 1,
+    "rationale": "Independent review found no blocker; tests verified red/green by reasoning and run",
+    "criteria": [
+      {
+        "criterion": "No correctness bug, secret leak or timeout regression in the changed publish and recovery code",
+        "support": "readback loop at scripts/npm-publishing.ts (readbackAttempts = 40); runLocal at scripts/dev-prerelease-recovery.ts:173-186; .github/workflows/dev.yml publish timeout-minutes: 15; run 47180448258 timings; three script test files pass."
+      },
+      {
+        "criterion": "Each change has a test that fails without it",
+        "support": "the slow case in scripts/npm-publishing.test.ts queues 22 stale readbacks (17 fails, 40 passes); the local command failures test imports runLocal, absent on the base, and asserts HTTP 422 and Validation Failed appear."
+      }
+    ],
+    "evidence": []
+  },
+  "createdAt": "2026-12-03T19:52:10.292Z"
+}

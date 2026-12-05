@@ -1,0 +1,33 @@
+{
+  "id": "assignment-0mwursvn8-3ncy",
+  "intentId": "intent-0mwurg38t-q82f",
+  "intentRevision": 1,
+  "roleTask": "Worker.implementation",
+  "slug": "correct-pi-setup-and-doctor-surface",
+  "objective": "Correct Pi setup and doctor surface-specific prerequisite requirements",
+  "state": "Cancelled",
+  "scope": [],
+  "constraints": [],
+  "criteria": [
+    {
+      "text": "Headless T3 Preview and working FFF never require the standalone browser or search binaries",
+      "blocking": true,
+      "dimension": "regressions"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "packages/core/src/setup/doctor.ts",
+    "packages/core/src/setup/pi-check.ts"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "high",
+    "startedAt": "2026-11-24T14:08:47.156Z",
+    "finishedAt": "2026-11-30T16:33:31.000Z"
+  },
+  "result": "stopped: Administrative retirement during the state audit. This record is for obsolete release Intent revision 1. No specialist launch id or worktree was recorded, and no report was accepted or recovered for this Assignment. Retire the placeholder, not any independently verified artifact. The active revision 2 and its proven implementation and verification records remain separate.\n",
+  "createdAt": "2026-11-24T14:08:47.156Z"
+}

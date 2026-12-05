@@ -1,0 +1,12 @@
+{
+  "id": "intent-0mwcbbw6j-i7pz",
+  "slug": "find-how-to-continue-the-existing-pi-tui",
+  "objective": "Make existing Pi TUI session 01a1ca6b-447a-75e5-9485-35fa14619851 appear in T3 Code sidebar using the t3 CLI.",
+  "requirements": [
+    "User clarified: I just want it to show up in the sidebar. Leave live Pi TUI session alone; no handoff, transfer, summary, new conversation or continuation prompt.",
+    "Use the installed t3 CLI help to find and execute a safe documented session import/index/register command. No repository changes, interruption, overwrites or database surgery."
+  ],
+  "revision": 4,
+  "state": "Open",
+  "createdAt": "2026-11-11T16:07:49.800Z"
+}

@@ -1,0 +1,66 @@
+{
+  "id": "assignment-0mwt546g4-4086",
+  "intentId": "intent-0mwt545nb-kix4",
+  "intentRevision": 1,
+  "roleTask": "Worker.implementation",
+  "slug": "add-a-regression-gate-that-packs-the",
+  "objective": "Add a regression gate that packs the actual generated 0.3.4 npm package, installs its CLI outside the monorepo using npm, and verifies its version and help through the installed executable on Linux and native Windows.",
+  "state": "Succeeded",
+  "scope": [
+    "The existing Pi npm publishing test suite or a small standalone smoke test used by the existing CI jobs."
+  ],
+  "constraints": [
+    "Use the stable workflow pack mechanism and existing Bun and mise tools. Test the native npm .cmd shim under Windows. Leave the production launcher and 0.4.0 work alone unless a reproduced defect needs escalation. No Git or GitHub writes."
+  ],
+  "criteria": [
+    {
+      "text": "Pack and install the generated artifact in clean temporary paths and verify the real version and setup help",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "Exercise the native npm shim on Windows and keep the test offline after packing",
+      "blocking": true,
+      "dimension": "regressions"
+    }
+  ],
+  "evidence": [
+    "checks-run"
+  ],
+  "ownershipPaths": [
+    "packages/integrations/pi/publishing.test.ts",
+    "packages/integrations/pi/installed-cli.test.ts"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "agentId": "npm_gate",
+    "model": "sonnet",
+    "effort": "high",
+    "startedAt": "2026-11-23T10:45:57.028Z",
+    "finishedAt": "2026-11-23T10:48:42.239Z"
+  },
+  "result": "result: Added an installed CLI smoke test that catches the missing executable regression.\nchanged: packages/integrations/pi/installed-cli.test.ts\nchecks: bunx --no-install mise run test -- packages/integrations/pi/installed-cli.test.ts -> exit 0, 1 pass, 0 fail; focused mise lint and fmt:check -> exit 0; isolated 0.3.3 negative control -> exit 1 at missing launcher.\nblockers: Native Windows execution remains for the existing Windows CI job.\nquestions: none\nnotes: The Linux test used the generated repository bundle and did not publish it. The negative control repacked the untouched files extracted from the published 0.3.3 tarball.\nevidence:\nPack and install the generated artifact in clean temporary paths and verify the real version and setup help: the focused Linux test packs dist using Bun, installs globally with npm in a fresh temp directory outside the checkout, and checks exact 0.3.4 plus T3 Code setup help from npm's launcher.\nExercise the native npm shim on Windows and keep the test offline after packing: npm installs from the local tarball with --offline and an empty cache and isolated config; the Windows branch uses cmd.exe to execute prefix\\holyagent.cmd and runs in the existing Windows test job.\nchecks-run: Focused test 1 pass, 0 fail in 1.70s on Linux with Bun 1.4.4; focused lint and format passed; 0.3.3 negative control failed with bun: command not found at the prefix/bin/holyagent invocation.\n",
+  "acceptance": {
+    "revision": 3,
+    "carriedFrom": 1,
+    "rationale": "The packed CLI gate remains valid after the Intent revision and passed on native Windows.,",
+    "criteria": [
+      {
+        "criterion": "Pack and install the generated artifact in clean temporary paths and verify the real version and setup help",
+        "support": "the focused Linux test packs dist using Bun, installs globally with npm in a fresh temp directory outside the checkout, and checks exact 0.3.4 plus T3 Code setup help from npm's launcher."
+      },
+      {
+        "criterion": "Exercise the native npm shim on Windows and keep the test offline after packing",
+        "support": "npm installs from the local tarball with --offline and an empty cache and isolated config; the Windows branch uses cmd.exe to execute prefix\\holyagent.cmd and runs in the existing Windows test job."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "checks-run",
+        "support": "Focused test 1 pass, 0 fail in 1.70s on Linux with Bun 1.4.4; focused lint and format passed; 0.3.3 negative control failed with bun: command not found at the prefix/bin/holyagent invocation."
+      }
+    ]
+  },
+  "createdAt": "2026-11-23T10:45:57.028Z"
+}

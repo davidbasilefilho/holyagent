@@ -1,0 +1,101 @@
+{
+  "id": "assignment-0mw9g64x8-8aht",
+  "intentId": "intent-0mw966ssa-wjrh",
+  "intentRevision": 18,
+  "roleTask": "Worker.debugging",
+  "slug": "find-why-the-pi-entry-with-the-project",
+  "objective": "Find why the pi entry with the project flag sometimes hangs on the Windows CI runner, and fix the cause.",
+  "state": "Succeeded",
+  "scope": [
+    "Worktree /home/user/holyagent-0.3.1-bump, branch release/0.3.1/chore/bump-version (head f1ea0d9, version 0.3.1).",
+    "Failing test: packages/integrations/pi/tests/session-context.test.ts, 'the project flag of the runtime bundle > the entry runs the CLI command after the flag, in the folder the flag names'. It spawns  and then , awaiting stdout, stderr and exit.",
+    "Evidence: on Windows it passed in some runs, timed out at 5000 ms twice (jobs 129226565670, and the earlier 129213135347 on version.test.ts), and now timed out at 30000 ms (job 129267946040, log /tmp/claude-0/-home-user-holyagent/43946df6-456d-58c6-bea3-7e958fcb9495/scratchpad/win99.log; an earlier log win97.log shows 'killed 1 dangling process' right before the failure). A 30 s timeout means a hang, not slowness. It never fails on Linux or macOS.",
+    "Find where it hangs: candidates include a child or grandchild process (git, a lock, the state worktree, a hook) that keeps a pipe open so the stdout/stderr reads never end, a lock wait on Windows, or the entry's handling of Bun.argv before cli/main.ts is imported. Read pi-entry.ts, cli/main.ts and what intent create and status spawn. You cannot run Windows here, so reason from the code and Windows process and pipe semantics, and say how confident you are.",
+    "Fix the cause in the source if one is found. If the cause is in the test (for example awaiting pipes that a grandchild holds), fix the test so it still checks the same behavior. Add a regression check that would catch it where possible on Linux."
+  ],
+  "constraints": [
+    "Before anything else, run `bun install --frozen-lockfile` in your worktree, because node_modules is not shared between worktrees; the prepare step installing lefthook hooks is expected.",
+    "Make no git writes (no commit, add, checkout, stash, branch) and no edits under .git/ or .holyagent/; the root commits. Report your changed paths.",
+    "Follow the repository rules in .claude/CLAUDE.md and AGENTS.md of the worktree: Effect for effects and errors with tagged errors (no try/catch, new Promise, Promise statics or async functions in runtime and CLI source), Effect Schema at data boundaries with onExcessProperty error, Bun APIs and the Bun Shell, JSDoc on every exported function and type.",
+    "Testing is unit tests and recorded or synthesized fixtures only: never start pi, a Pi session, T3 Code or a Kimi request.",
+    "Gates, run in your worktree: `bunx --no-install mise run build` (commit-ready generated output; the tree must have no unexplained changes after it) and `bunx --no-install mise run verify` (type-check, lint, format check, tests) must exit 0. Give the command, exit code and test counts.",
+    "Write `git diff` of your change (after the build) to a file outside the repository in /tmp/claude-0/-home-user-holyagent/43946df6-456d-58c6-bea3-7e958fcb9495/scratchpad and give its path as diff-file evidence.",
+    "Build only what the Assignment asks; name any further improvement in the report instead of adding it.",
+    "Do not check out other commits in any checkout.",
+    "Do not skip or weaken the test, and do not raise its timeout again.",
+    "Report in under 400 words: the cause with file and line evidence, your confidence, the fix and the checks."
+  ],
+  "criteria": [
+    {
+      "text": "The hang's cause is identified with file and line evidence, or the report says what evidence is missing",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The fix addresses that cause without weakening the test",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "mise run build and mise run verify exit 0",
+      "blocking": true,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [
+    "checks-run",
+    "changed-paths",
+    "diff-file"
+  ],
+  "ownershipPaths": [
+    "packages/runtime/src",
+    "packages/integrations/pi/src",
+    "packages/integrations/pi/tests",
+    "packages/runtime/tests",
+    "packages/integrations/claude/dist",
+    "packages/integrations/pi/dist"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "agentId": "workflow:wf_43b280bc-12a/assignment-0mw9g64x8-8aht",
+    "model": "sonnet",
+    "effort": "high",
+    "startedAt": "2026-11-09T16:00:00.620Z",
+    "finishedAt": "2026-11-09T16:07:56.709Z"
+  },
+  "result": "result: The cause is not found, and I did not fix it. I changed the test to report where a stalled run stalls. That is diagnostics only and does not stop the stall. On Windows the child `bun` was alive at the limit (log line \"killed 1 dangling process\"). I could not find why.\n\nchanged: /home/user/holyagent-0.3.1-bump/packages/integrations/pi/tests/session-context.test.ts. The build left no other changes.\n\n**Confirmed from the code and logs**\nThe hang is a stalled child process, not a pipe held open by a grandchild. win97 and win99 print \"killed 1 dangling process\" at the moment of the timeout.\nIn the entry path there is no deadlock I could find.\n  - `pi-entry.ts` does `process.chdir`, then `Bun.argv.splice`, then imports `cli/main.ts`.\n  - The test passes `--input`, so stdin is never read.\n  - Each command runs two `git rev-parse` calls (`vcs/process.ts`, via Bun Shell `$`), then takes the local state lock (`state/lock.ts`). The two spawns run one after the other, so nothing contends for the lock.\nOther CLI tests stall the same way on Windows.\n  - `version.test.ts` runs `bun main.ts --version`, with no git, state or stdin read. It timed out in job 129213135347.\n  - `stdin.test.ts` \"finishes a command that waits on stdin\" took 29889 ms in win96 and 13867 ms in win99, against about 3600 ms in win78.\n  - So the stall is not specific to the project flag or to state handling.\n`cli/main.ts` runs unbundled in the tests. A cold start opens about 660 files on Linux: about 520 from `effect` and about 140 from the runtime.\n\n**Hypotheses (not confirmed)**\n1. Cold start of the unbundled import graph stalls on the Windows runner, for example through Defender scanning or disk contention. This is the most likely. The test starts two cold processes with no retry, and the suite takes 530 to 650 s there.\n2. Bun on Windows mishandles `process.stdin` for a non-pipe stdin. `main.ts` line 42 touches `process.stdin` eagerly. I could not reproduce it on Linux, where an open fifo stdin did not keep the process alive.\n3. A state-lock wait. The lock waits are 30 s and 60 s (`WAITS`) and `UNREADABLE_STALE_MS` is 30 s. A delete-pending lock file left by an earlier process would show up as exactly these 30 s stalls. This is only a fit to the timings.\n\nConfidence in any one of these is low, at most about one third.\n\n**What I changed**\nEach spawn now has a 20 s deadline (`CHILD_DEADLINE_MS`) and a 2 s pipe grace (`PIPE_GRACE_MS`). A child still alive at the deadline is killed and the test fails with the arguments, partial stdout and stderr, and whether a pipe stayed open after the exit. Without it a stall is just \"timed out\". The same two spawns and assertions remain, and the 30 s timeout is unchanged. I confirmed on Linux that Bun's `timeout` option sets `signalCode`.\n\nI made no source change and added no Linux regression check, because I could not reproduce the stall on Linux.\n\n**Next check**\nRerun the Windows job once the new message exists. A message with no output means the child never got going, which points to hypothesis 1 or 2. A message with output but no exit points to the exit path. To confirm hypothesis 1, set a temporary `console.error(Date.now())` at the top of `pi-entry.ts` and compare startup time across runs.\n\n**Notes**\nIf hypothesis 1 holds, spawning the bundled `scripts/holyagent.js`, which the pi package ships, would remove the cold-start cost from this test and from `version.test.ts`. I did not do it, because it changes what the test covers.\n\n**Checks**\n`bun test packages/integrations/pi/tests/session-context.test.ts`: exit 0, 15 pass.\n`bunx --no-install mise run build`: exit 0, no unexplained changes in `git status`.\n`bunx --no-install mise run verify`: exit 0, 2703 pass, 0 fail.\n\nevidence:\nThe hang's cause is identified with file and line evidence, or the report says what evidence is missing: Not identified. The evidence above shows the child is alive and the stall is shared with `version.test.ts` and `stdin.test.ts`. A Windows run is missing: it needs the new failure message, or timing from the child.\nThe fix addresses that cause without weakening the test: No cause fix. The test keeps both spawns and all assertions, and the timeout is unchanged. Only the diagnostic deadline was added.\nmise run build and mise run verify exit 0: build exit 0; verify exit 0 (2703 pass, 0 fail). Logs are `/tmp/claude-0/-home-user-holyagent/43946df6-456d-58c6-bea3-7e958fcb9495/scratchpad/hang-build.log` and `hang-verify.log` in the same folder.\nchecks-run: as listed under Checks.\nchanged-paths: /home/user/holyagent-0.3.1-bump/packages/integrations/pi/tests/session-context.test.ts\ndiff-file: /tmp/claude-0/-home-user-holyagent/43946df6-456d-58c6-bea3-7e958fcb9495/scratchpad/hang-fix.diff\n",
+  "acceptance": {
+    "revision": 18,
+    "rationale": "cause not found but the evidence and missing Windows data are stated; diagnostics only, verify exit 0",
+    "criteria": [
+      {
+        "criterion": "The hang's cause is identified with file and line evidence, or the report says what evidence is missing",
+        "support": "Not identified. The evidence above shows the child is alive and the stall is shared with `version.test.ts` and `stdin.test.ts`. A Windows run is missing: it needs the new failure message, or timing from the child."
+      },
+      {
+        "criterion": "The fix addresses that cause without weakening the test",
+        "support": "No cause fix. The test keeps both spawns and all assertions, and the timeout is unchanged. Only the diagnostic deadline was added."
+      },
+      {
+        "criterion": "mise run build and mise run verify exit 0",
+        "support": "build exit 0; verify exit 0 (2703 pass, 0 fail). Logs are `/tmp/claude-0/-home-user-holyagent/43946df6-456d-58c6-bea3-7e958fcb9495/scratchpad/hang-build.log` and `hang-verify.log` in the same folder."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "checks-run",
+        "support": "as listed under Checks."
+      },
+      {
+        "label": "changed-paths",
+        "support": "/home/user/holyagent-0.3.1-bump/packages/integrations/pi/tests/session-context.test.ts"
+      },
+      {
+        "label": "diff-file",
+        "support": "/tmp/claude-0/-home-user-holyagent/43946df6-456d-58c6-bea3-7e958fcb9495/scratchpad/hang-fix.diff"
+      }
+    ]
+  },
+  "createdAt": "2026-11-09T16:00:00.620Z"
+}

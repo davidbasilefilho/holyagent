@@ -1,0 +1,120 @@
+{
+  "id": "assignment-0mx7uhct1-j30z",
+  "intentId": "intent-0mx7los2n-98bj",
+  "intentRevision": 4,
+  "roleTask": "Worker.implementation",
+  "slug": "in-worktree-c-users-david-basile-dev",
+  "objective": "In worktree C:/Users/david.basile/dev/holyagent-040 (branch feat/040-review-fixes), implement the state settings design of Intent intent-0mx7los2n-98bj revision 4 (read it with 'holyagent-cli intent show intent-0mx7los2n-98bj'), then fix the listed review findings and the three failing tests.",
+  "state": "Succeeded",
+  "scope": [
+    "Design, from the Intent: two settings, stateMode (branch, work, local) and stateBranch (default holyagent/state, used only in branch mode). Precedence: clone git config holyagent.stateMode/holyagent.stateBranch; then the user's global git config subsection keyed by the normalized origin URL, holyagent \"<host>/<owner>/<repo>\"; then .holyagent/config.json read only from origin/HEAD (git show), never the checkout copy. No discovery. Unset everywhere: create nothing and make the root ask once (separate branch holyagent/state, another name, or no separate branch: work or local), saving to the project file through a PR or to the user-wide project entry. 'state mode' and 'state branch' commands write the user-wide project entry by default, --clone for this clone, and print how to set the project file.",
+    "Settings-change warning: vcs commit and vcs pr print a notice with old and new values when the branch's diff against the default branch changes stateMode or stateBranch in .holyagent/config.json, nothing otherwise. The notice itself carries the rule for the root: if the user explicitly asked for it, continue; if it came along with a larger request, ask the user before including it; if accidental, restore the default branch's version, keep it out of the commit or PR, and report it in one line. The root instructions (all model families, via the requirements tree) get one line only: vcs warnings about project settings are decisions to make, not noise.",
+    "Review fixes: refuse 'assignment start' (direct work) for Reviewer.* roles and for Assignments with independentFrom, with a test; refuse operational targets inside the git common directory (the state worktree under .git/holyagent) with a test, and make the JSDoc and CLI note say the worktree root itself is allowed; vcs commit help no longer says branch is the default; fix the adoptRemoteState comment (or drop adoptRemoteState if the new precedence makes it unnecessary); docs/development.md line ~144 no longer mentions the removed reminder hook.",
+    "Failing tests on this branch: plugin.test.ts 'the four moment-specific sections are root skills' expects 'in one shared worktree' in the state-mode skill; sessioncontext.test.ts two budget tests fail because the root core (ROOT_CORE_FILES, including identity.md and delegating.md) grew past CONTEXT_BUDGET headroom. Fix by tightening the core text, not by loosening the budget or the fixtures."
+  ],
+  "constraints": [
+    "Owner's binding words: 'eficiência (custo/cache e latência), precisão/revisão, segurança, performance e adaptação, sem cerimônia ineficiente'. Keep instruction text short; put just-in-time rules in CLI notices rather than the fixed prompt.",
+    "The machine is a loaded Windows host: run check, lint, fmt:check, build and the targeted test files you touch; never the full suite; leave no background process. CI runs the full suite.",
+    "Make no commit, checkout, push, or edits under .git/ or .holyagent/: the root owns version control; report changed paths. Rebuild dist with 'bunx --no-install mise run build'; follow AGENTS.md (Effect, Schema at boundaries, JSDoc on exports)."
+  ],
+  "criteria": [
+    {
+      "text": "stateMode and stateBranch resolve by the stated precedence, read the project file only from origin/HEAD, and an unset clone creates nothing",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "state mode and state branch commands write the user-wide project entry by default and the clone with --clone",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "vcs commit and vcs pr print the settings-change notice with old and new values and the three-case rule only when the branch changes those settings",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Direct start is refused for Reviewer roles and independentFrom; operational targets inside the git common directory are refused",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Each behavior change has a test that fails without it, and plugin.test.ts and sessioncontext.test.ts pass without loosening budgets or fixtures",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "check, lint, fmt:check and build pass, and the targeted test files pass",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "Changes stay within the Intent and the listed fixes",
+      "blocking": true,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [
+    "targeted test output",
+    "diff file"
+  ],
+  "ownershipPaths": [
+    "packages",
+    "docs"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "agentId": "a83bf5243112d4492",
+    "model": "sonnet",
+    "effort": "high",
+    "startedAt": "2026-12-03T17:44:48.661Z",
+    "finishedAt": "2026-12-03T19:00:10.816Z"
+  },
+  "result": "result: State settings (stateMode, stateBranch) by layer, the settings-change notice, the review fixes and the failing tests are done. check, lint, fmt:check and build exit 0, and the targeted test files pass. I did not run the full suite, as instructed.\n\nchanged (the generated dist files under packages/integrations/*/dist are rebuilt):\n- New: packages/core/src/state/settings.ts, packages/core/src/vcs/settings-notice.ts, packages/runtime/tests/state-settings.test.ts, packages/runtime/tests/native-state-settings.test.ts\n- Core: packages/core/src/state/{mode,tree,operational}.ts, packages/core/src/vcs/{commit,pr}.ts, packages/core/src/api/{overview,context,assignment}.ts, packages/core/src/{index,config/schema,domain/errors,domain/lifecycle}.ts\n- Runtime: packages/runtime/src/cli/{state,core,errors,assignment}.ts, packages/runtime/src/vcs/commands.ts, packages/runtime/src/native/catalog.ts\n- Instructions:\n  - claude-5.5 root: delegating.md, dispatch.md, identity.md, task-list.md, version-control.md, plus session-reminder.md\n  - all four families: skills/state-mode/SKILL.md and root/version-control.md\n  - requirements tree: skills/state-mode/SKILL.md and root/version-control.md\n- Docs: usage, decisions, development, commit-authorship, core-api, native-tools, operational-ownership, pi/configuration\n- Tests edited: state-mode, state-consent, state-branch, vcs-commit, lifecycle, operational-ownership, cli\n\nchecks:\n- `bunx --no-install tsrs --noEmit` -> exit 0\n- `bunx --no-install oxlint` -> exit 0\n- `bunx --no-install oxfmt --check` -> exit 0 (1113 files)\n- `bunx --no-install mise run build` -> exit 0 (57 Claude files, 218 Pi files)\n- New and edited test files run one at a time, all 0 fail:\n  - state-settings 13, state-consent 5, state-mode 51, operational-ownership 12 (3 skipped on win32), vcs-commit/vcs-pr/vcs\n  - lifecycle 50 (then 53 pass across the later 9-file run), native-state-settings 2, cli 121 (the new refusal test run separately)\n  - state-branch 59 pass and 2 fail on the first run. I fixed the 2 tests (see notes) and re-ran only those, 2 pass.\n- Failing tests from the brief:\n  - plugin.test.ts and sessioncontext.test.ts pass in the last 9-file run: 236 pass, 0 fail.\n  - The budget tests failed on core growth. I fixed them by trimming claude-5.5 identity.md, delegating.md, dispatch.md and task-list.md, with budget and fixtures untouched.\n  - The two budget tests are in packages/runtime/tests/sessioncontext.test.ts, not the Pi file. packages/integrations/pi/tests/session-context.test.ts passed already.\n- Other files re-run, 0 fail:\n  - instructions, requirements, generated, instruction-behavior, public-help, vcs-settings\n  - Claude hooks (365 pass), hook-locks, state-hook-locks, Pi extension (367 pass)\n  - core application/revocation/migration-worktrees, state-long-path\n- Not run: the full suite, and the remaining Pi and Claude test files (CI runs them).\n\nblockers: none\n\nquestions: none\n\nnotes:\n- **Layers**:\n  - Clone layer: git config `--local` (`holyagent.stateMode`/`stateBranch`).\n  - User layer: global config entry `holyagent.\"<host>/<owner>/<repo>\"` (the normalized origin URL).\n  - Project layer: `vcs.stateMode` and `vcs.stateBranch` in `.holyagent/config.json`, read with `git show refs/remotes/origin/HEAD:.holyagent/config.json`, never the checkout copy.\n  - Each setting resolves on its own. The user and project layers are read in one concurrent round, only when the clone leaves a setting open.\n  - The project-file projection decodes only those two keys and ignores the rest; the config loader validates the other keys.\n- **Unset behavior**: unset everywhere resolves to `local`, as before (state stays in the work tree, excluded through `.git/info/exclude`; no branch, worktree or network). I read \"create nothing\" as no state branch or worktree. `state mode` now reports `source: clone|user|project|unset`.\n- **Discovery removed**: `adoptRemoteState` and the \"branch exists means branch mode\" inference are gone. Tests that relied on them now set `holyagent.stateMode` explicitly.\n- **Test-helper change**: state-mode.test.ts's `holy` helper appends `--clone` to `state mode <m>`, because those tests cover mode mechanics in repos with no origin. The user-wide and layer behavior is tested in state-settings.test.ts.\n- **Notice timing**:\n  - `vcs commit` checks only when the staged paths include `.holyagent/config.json`, comparing the index to origin/HEAD, so there is no extra git cost otherwise.\n  - `vcs pr` checks new PRs only, with one `git diff origin/HEAD...HEAD -- .holyagent/config.json`; updates skip it because their head branch is unknown locally.\n  - The notice text carries the three-case rule. The root instructions got one line in version-control.md per family and R-VCS (the requirements tree).\n- **Two additions beyond the brief**, both needed to save settings through a PR:\n  - `vcs commit` now accepts `.holyagent/config.json` in every mode. It was refused outside `work`.\n  - That one path is added with `git add -f`, since the local-mode exclude entry hides the folder.\n- **Other additions**:\n  - Native `state branch` refuses writes, like `state mode`.\n  - `DirectStartRefused` is a new tagged error with a hint (exit 3).\n  - `operationalGitDirectory` is new: operational targets inside the git common directory are refused, and the worktree root itself stays allowed in the JSDoc, CLI note and docs/operational-ownership.md.\n- **Margin**: the six-requirement budget test now has about 10 characters of headroom. Several phrases in the core are locked by tests and the coverage table, so further growth of ROOT_CORE will need trimming elsewhere.\n- **Possible follow-up**: the docs table for `vcs.stateMode` reads `branch`, `work` or `local` in the Type column.\n\nevidence:\nstateMode and stateBranch resolve by the stated precedence, read the project file only from origin/HEAD, and an unset clone creates nothing: packages/core/src/state/settings.ts (resolveSettings). packages/runtime/tests/state-settings.test.ts covers the layers, the origin/HEAD-only rule, bad project values, the branch name in use and the unset case. packages/runtime/tests/state-consent.test.ts covers unset ignoring a local or remote state branch. All pass.\nstate mode and state branch commands write the user-wide project entry by default and the clone with --clone: state-settings.test.ts (\"write the user's entry for the project by default and say how to set the project file\", \"write this clone's git config with --clone...\", the no-origin refusal and the refusal on a populated state branch). 13/13 pass.\nvcs commit and vcs pr print the settings-change notice with old and new values and the three-case rule only when the branch changes those settings: state-settings.test.ts, describe \"the notice about changed state settings\" (a commit that changes stateMode, a commit that touches the file without changing the settings or touches other files, and a PR that changes stateBranch versus one that does not). All pass.\nDirect start is refused for Reviewer roles and independentFrom; operational targets inside the git common directory are refused: lifecycle.test.ts \"refuses a Reviewer and an Assignment that names independentFrom\" and cli.test.ts \"direct start is refused for a review\" (exit 3, DirectStartRefused). operational-ownership.test.ts has the unit test \"rejects a target inside the git directory...\" and the real state worktree case, which is refused with \"inside the git directory\". All pass.\nEach behavior change has a test that fails without it, and plugin.test.ts and sessioncontext.test.ts pass without loosening budgets or fixtures: the new tests above assert commands and fields that do not exist on the base, and native-state-settings.test.ts fails without the native guard. plugin.test.ts and sessioncontext.test.ts pass in the 9-file run (236 pass, 0 fail). CONTEXT_BUDGET stays 9400 and the fixtures are unchanged.\ncheck, lint, fmt:check and build pass, and the targeted test files pass: tsrs --noEmit exit 0, oxlint exit 0, oxfmt --check exit 0, mise run build exit 0, and the targeted tests as listed under checks.\nChanges stay within the Intent and the listed fixes: the only additions are the two needed to save settings through a PR (`vcs commit` accepting `.holyagent/config.json` in every mode, force-added) and the matching native `state branch` write guard.\ntargeted test output: counts per file are under checks. The ~230-second runs (state-settings, vcs-commit and state-consent together) and the 456-second state-branch run were on the loaded host.\ndiff file: C:/Users/david.basile/AppData/Local/Temp/claude/s/582250568950/scratchpad/assignment-0mx7uhct1-j30z.diff (non-dist changes plus the 4 new files; dist is regenerated by `mise run build`)\n",
+  "acceptance": {
+    "revision": 4,
+    "rationale": "Layered settings, notice, refusals and budget fixes verified in diff; check/lint/fmt/build pass; targeted tests pass; CI runs the full suite",
+    "criteria": [
+      {
+        "criterion": "stateMode and stateBranch resolve by the stated precedence, read the project file only from origin/HEAD, and an unset clone creates nothing",
+        "support": "packages/core/src/state/settings.ts (resolveSettings). packages/runtime/tests/state-settings.test.ts covers the layers, the origin/HEAD-only rule, bad project values, the branch name in use and the unset case. packages/runtime/tests/state-consent.test.ts covers unset ignoring a local or remote state branch. All pass."
+      },
+      {
+        "criterion": "state mode and state branch commands write the user-wide project entry by default and the clone with --clone",
+        "support": "state-settings.test.ts (\"write the user's entry for the project by default and say how to set the project file\", \"write this clone's git config with --clone...\", the no-origin refusal and the refusal on a populated state branch). 13/13 pass."
+      },
+      {
+        "criterion": "vcs commit and vcs pr print the settings-change notice with old and new values and the three-case rule only when the branch changes those settings",
+        "support": "state-settings.test.ts, describe \"the notice about changed state settings\" (a commit that changes stateMode, a commit that touches the file without changing the settings or touches other files, and a PR that changes stateBranch versus one that does not). All pass."
+      },
+      {
+        "criterion": "Direct start is refused for Reviewer roles and independentFrom; operational targets inside the git common directory are refused",
+        "support": "lifecycle.test.ts \"refuses a Reviewer and an Assignment that names independentFrom\" and cli.test.ts \"direct start is refused for a review\" (exit 3, DirectStartRefused). operational-ownership.test.ts has the unit test \"rejects a target inside the git directory...\" and the real state worktree case, which is refused with \"inside the git directory\". All pass."
+      },
+      {
+        "criterion": "Each behavior change has a test that fails without it, and plugin.test.ts and sessioncontext.test.ts pass without loosening budgets or fixtures",
+        "support": "the new tests above assert commands and fields that do not exist on the base, and native-state-settings.test.ts fails without the native guard. plugin.test.ts and sessioncontext.test.ts pass in the 9-file run (236 pass, 0 fail). CONTEXT_BUDGET stays 9400 and the fixtures are unchanged."
+      },
+      {
+        "criterion": "check, lint, fmt:check and build pass, and the targeted test files pass",
+        "support": "tsrs --noEmit exit 0, oxlint exit 0, oxfmt --check exit 0, mise run build exit 0, and the targeted tests as listed under checks."
+      },
+      {
+        "criterion": "Changes stay within the Intent and the listed fixes",
+        "support": "the only additions are the two needed to save settings through a PR (`vcs commit` accepting `.holyagent/config.json` in every mode, force-added) and the matching native `state branch` write guard."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "targeted test output",
+        "support": "counts per file are under checks. The ~230-second runs (state-settings, vcs-commit and state-consent together) and the 456-second state-branch run were on the loaded host."
+      },
+      {
+        "label": "diff file",
+        "support": "C:/Users/david.basile/AppData/Local/Temp/claude/s/582250568950/scratchpad/assignment-0mx7uhct1-j30z.diff (non-dist changes plus the 4 new files; dist is regenerated by `mise run build`)"
+      }
+    ]
+  },
+  "createdAt": "2026-12-03T17:44:48.661Z"
+}

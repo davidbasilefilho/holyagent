@@ -1,0 +1,28 @@
+{
+  "id": "assignment-0mx1wodx3-vr8s",
+  "intentId": "intent-0mx1woc7w-cm7s",
+  "intentRevision": 1,
+  "roleTask": "Reviewer.security",
+  "slug": "plan-protected-ci-and-oidc-for-the",
+  "objective": "Plan protected CI and OIDC for the scoped npm publication",
+  "state": "Ready",
+  "scope": [],
+  "constraints": [
+    "Owner: release security reviewer. Plan separate scoped trust and gates; no npm or account changes."
+  ],
+  "criteria": [
+    {
+      "text": "Scoped CI preserves #176 exact-head and channel isolation, with separate trusted publication and a no-write dry-run plan",
+      "blocking": true,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [],
+  "dependencies": [
+    "assignment-0mx1wocr3-cbda",
+    "assignment-0mx1wodd8-63l6"
+  ],
+  "independentFrom": [],
+  "createdAt": "2026-11-29T13:59:38.871Z"
+}

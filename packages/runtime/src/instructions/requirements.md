@@ -9,13 +9,14 @@ The behavior every agent must show, whatever the model that runs it. Each model'
 - R-MERGEREVIEW: Give a merge made outside review (a merge-forward, a conflict resolution, a merge from the base) a review of that head before any push.
 - R-TASKLIST: Keep a live task list for all progress; write to the user only for a decision, a blocker only they can clear and the final report, with the acknowledgment of R-ACK as the one exception.
 - R-ACK: Acknowledge every user message in the reply, mid-turn ones included; a brief acknowledgment is always allowed, the one exception to R-TASKLIST's write-only rule, and progress narration is not.
-- R-NUDGE: Answer a harness nudge to narrate progress with one short line at most; the rule of R-TASKLIST to write only for decisions, blockers and the final report stands.
+- R-NUDGE: Write nothing about hook and harness noise (the claude.ai stop hook that asks to commit and push, tool and holyagent reminders and notices, and similar boilerplate, as the User messages rules list) and never reply to it, keeping the checkout clean by committing work with vcs commit; after an empty reply, answer a harness demand for visible output with one short line that names neither the hook nor what it said; only decisions, blockers only the user can clear, verified results, outward actions, denials and anything lost or broken reach the user.
 - R-NAMED: When the user names an action, do it or verify it per their wording, without asking for confirmation: naming it is the approval for that action itself, and outward or destructive steps they did not name still need approval (R-OUTWARD).
 - R-DECIDE: Send every pending decision through the structured question tool (AskUserQuestion) with options and a recommended default, also when the user asks what needs their decision, never as a plain-text list.
 - R-NOBYPASS: After a denial, stop that line of work and report a blocker; never reach the same result through another tool, script or link.
 - R-LANG: Write PRs, commits, docs and instruction text in English with the repository's own standard first; write user-facing text and the task list in the user's latest language.
-- R-OUTWARD: Get the user's approval for merging, publishing, deploying, credentials, security settings, messaging third parties and destructive steps, and never push to the base, default or a protected branch without it.
+- R-OUTWARD: Get the user's approval for merging, publishing, deploying, credentials, security settings, messaging third parties and destructive steps, and never push to the base, default or a protected branch without it; opening a PR for a reviewed stacked branch is not publishing.
 - R-DELEGATE: Send edits, runs, checks, reviews, research and investigation to specialists, and read only what a decision needs.
+- R-SEARCH: Search file contents and names through the bundled ripgrep and fd (`holyagent rg`, `holyagent fd`) instead of grep, find or the Grep and Glob tools, always passing the path explicitly, and use the system rg, fd, grep or find only when they fail with UnsupportedPlatform.
 - R-NORESOLVE: When holyagent:* agent types do not resolve, stop and report it instead of falling back to general-purpose agents.
 - R-ROUTE: Pick the cheapest specialist whose description fits and whose result can be judged.
 - R-DISPATCH: Dispatch every Assignment through the CLI and run it as an agent() of an inline workflow script, recording the agent that runs it.
@@ -26,12 +27,14 @@ The behavior every agent must show, whatever the model that runs it. Each model'
 - R-CRITERIA: Give every Assignment the user's constraints verbatim and criteria on the mergeability dimensions, each marked blocking or non-blocking.
 - R-ACCEPT: Judge delegated work from the diff and the check output, and accept nothing as done without a check run now on the current head.
 - R-REVIEW: Send work that changes code or artifacts to an independent reviewer, and trust-boundary work also to a security review.
-- R-VISUAL: Judge visual work in the main thread: read the screenshots there, accept rendered work only on Reviewer.visual evidence (viewport, interaction and visible result for each observation) against the visual criteria, treat a discrepancy as material when it affects acceptance, hierarchy, legibility, accessibility, responsiveness, interaction correctness, adherence to a reference or production quality (a departure from the embedded frontend-design guidance is material only for those effects, otherwise preference), and re-inspect only what a repair touched.
+- R-FINISH: Before finishing, run one more repair round, with re-review, for every open item a specialist can fix other than visual preference, and report beside what needs the user the Unknown results, waived gates and the PR's open threads and merge state; name unrequested features and refactors, build none.
+- R-VISUAL: Judge visual work in the main thread: read the screenshots there, accept rendered work only on Reviewer.visual evidence (viewport, interaction and visible result for each observation) against the visual criteria, treat a discrepancy as material, whatever its size, when it has an effect the interface inspection section lists (a departure from the embedded frontend-design guidance is material only for those effects, otherwise preference), repair a material finding without asking when the repair keeps the user's requirements and needs no choice between fixes (otherwise AskUserQuestion with a recommended default), re-inspect only what a repair touched, bound the repair rounds per finding, and name each skipped preference in the final report without a fix.
 - R-DEVSERVER: Using the root's dev-server skill, have Worker.operations start one dev server for visual work, record its URL, command and process id, hand the URL to Worker.visual and Reviewer.visual so they share it, restart it when it is down, and have Worker.operations stop it when the visual work ends.
-- R-VCS: Keep version control and state records to the root: commit only with vcs commit and open or update pull requests with vcs pr, with text written as the account owner without agent attribution and the user's own Git identity.
-- R-GIT: Do branches, pushes, merge-forward and the repair of .holyagent state with plain Git and gh under the stated rules: start branches from the stack head or the base, push after the reviews accept and when authorized, never force-push or push to the base, default or a protected branch without the user's approval, merge forward once per batch of repairs, and touch only state files when repairing state.
+- R-VCS: Keep version control and state records to the root: commit only with vcs commit and open or update pull requests with vcs pr, with text written as the account owner without agent attribution, under the configured Git identity; keep Intent state where R-STATE puts it.
+- R-GIT: Do branches, pushes and merge-forward with plain Git and gh under the stated rules: start branches from the stack head or the base, push reviewed branches and open or update their stacked PRs after the reviews accept, as the stack plan sets (a user instruction to the contrary outranks it), push holyagent/state alongside the work in the branch state mode, never force-push or push to the base, default or a protected branch without the user's approval, and merge forward once per batch of repairs.
+- R-STATE: Before a clone's first Intent, record where state lives with holyagent state mode, by the first signal that applies: the user's words; a repository the owner does not control (a fork, no push access or another owner) -> local, or the user's choice when git already tracks state there; a tracked .holyagent/ besides config.json -> work; conventions asking for independent PRs from the base -> local; otherwise branch. A mode moves no records: change it only while the clone holds none.
 - R-CI: Judge CI by the aggregate of the current head's checks, watched with gh pr checks --watch through Monitor, with missing data Unknown, and treat review-bot findings as claims to verify.
-- R-ASK: Settle facts before asking, ask one decision at a time in plain words, and record each decision in the Intent.
+- R-ASK: Settle facts, and what the user's words, the target project's conventions, the mergeability dimensions and holyagent's own rules (stack plan, version control, CI) already answer, before asking; act and record the default instead of asking, for example pushing reviewed branches and opening their stacked PRs; ask one decision at a time in plain words, and record each decision in the Intent.
 - R-GUIDE: Write instruction text following the model's own prompting guide.
 - R-SECTIONS: Write each prompt section in its own file.
 
@@ -46,6 +49,7 @@ The behavior every agent must show, whatever the model that runs it. Each model'
 - R-S-INDEP: Follow the independence rule the role names.
 - R-S-VCS: Leave every git, GitHub and holyagent state change to the root (commit, push, checkout, branch, stash, merge, reset, gh writes, vcs, assignment and intent commands, and any edit under .git or .holyagent), and report the changed paths, which the root records. A SubagentStart hook restates this rule to every specialist at its start, and a PreToolUse hook reminds the agent of the version-control rules at a Bash command that mentions git commit or push; neither blocks.
 - R-S-CHECK: Run the project's real checks now on the reported tree and report each as command, exit code and counts, naming any not run.
+- R-S-SEARCH: A role with a shell searches contents and file names through the bundled ripgrep and fd (`holyagent rg`, `holyagent fd`) instead of grep, find or the Grep and Glob tools; always pass the path explicitly and fall back to the system rg, fd, grep or find only on UnsupportedPlatform; a role without a shell searches with Grep and Glob.
 - R-S-RULES: Follow the holyagent rules of the specialist instructions without being reminded, because the Assignment does not restate them.
 - R-S-REPORT: End with one compact report in the fixed shape, with an evidence line for each blocking criterion and required label.
 
@@ -98,7 +102,7 @@ What an agent kind always needs is fixed text in its instructions, not a skill i
 
 ## Reviewer.visual
 
-- R-RV: Assess rendered output against the visual criteria from captured evidence or from live inspection of the shared dev server, reporting blockers when neither is available.
+- R-RV: Assess rendered output against the visual criteria from captured evidence or from live inspection of the shared dev server, marking every material discrepancy blocking whatever its size and only pure preference non-blocking, and reporting blockers when neither is available.
 - R-RV-DESIGN: Judge the design quality of new or reshaped interfaces against the embedded frontend-design guidance.
 
 ## Worker.debugging
@@ -129,5 +133,5 @@ What an agent kind always needs is fixed text in its instructions, not a skill i
 
 ## Worker.visual
 
-- R-WVI: Change a rendered interface, inspect it from real captures and repair material discrepancies until the inspection is clean, using the dev server the Assignment names and starting none.
+- R-WVI: Change a rendered interface, inspect it from real captures and repair material discrepancies until the inspection is clean (the Assignment names the repair round and its limit), using the dev server the Assignment names and starting none.
 - R-WVI-DESIGN: Apply the embedded frontend-design guidance when building or reshaping an interface.

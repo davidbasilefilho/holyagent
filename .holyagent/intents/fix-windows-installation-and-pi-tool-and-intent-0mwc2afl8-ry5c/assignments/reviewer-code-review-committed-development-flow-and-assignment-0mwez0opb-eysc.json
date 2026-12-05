@@ -1,0 +1,50 @@
+{
+  "id": "assignment-0mwez0opb-eysc",
+  "intentId": "intent-0mwc2afl8-ry5c",
+  "intentRevision": 3,
+  "roleTask": "Reviewer.code",
+  "slug": "review-committed-development-flow-and",
+  "objective": "Review committed development-flow and provenance changes for correctness, regressions and minimal scope.",
+  "state": "Succeeded",
+  "scope": [
+    "Committed range44c79ab2cb87c4030b81ca5f46bbb005f2e85e5a..e28990817cb5a0e233c7673a98594320afb973ef in /workspace/work/holyagent-034"
+  ],
+  "constraints": [
+    "Read AGENTS.md,.claude/CLAUDE.md and your exact HolyAgent role. User authorized0.3.4 develop/release, main/dev and deterministic UTC versions; GPT6.1Terra selected, direct fallback. Independent of writer assignment-0mweyjv9o-v7vg. Read existing component Intent intent-0mwc2afl8-ry5c revision3 and umbrella revision11. No source/VCS/state/security-setting writes or publishing; review actual immutable range.",
+    "Two commits: prescribed0.3.4 bump07eaaf9 and sourcee289908. Full supervised verify on final source passed3487pass2skips0fail. Previous unchanged main had3498pass2skips; tests for retired release-branch model were removed/replaced. Judge whether coverage aligns with main/dev request or any useful guard was weakened. No automatic approval just from green tests.",
+    "Look for branch/ref/version authorization regressions, exact protected context and required job IDs, timestamp/hash determinism and npm SemVer, portability of dev-version.sh tests onWindows/macOS, tag/preflight ordering, canonical repository metadata proof of E422 repair, rerun immutability, same published tarball handoff and least privilege. Source does NOT configure actual dev protection or npm deployment branch policy; don't confuse intended docs with verified remote configuration.",
+    "For artifact scope, /workspace/work/034/flow-report.md and /workspace/work/034/flow.diff support the review. Native MCP/scoring/other0.3.4 features are not in this slice. Concrete blocker needs file:line trace or executed reproduction; distinguish baseline. Tool env paths as prior bootstrap under /workspace/work/tools/mise, use explicit env/paths if tests needed, never claim Bun absent from ambient PATH alone.",
+    "Save final concise report /workspace/work/034/flow-review-code.md with a final plain evidence: block and exact labels, not just detailed notes. Report under300words; logs outside repo. No further agents."
+  ],
+  "criteria": [
+    {
+      "text": "Committed release-flow slice has no unaddressed merge blockers",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Review covers exact committed scope without treating prerequisites as completed",
+      "blocking": true,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [
+    "reviewed-range",
+    "findings",
+    "checks-run"
+  ],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [
+    "assignment-0mweyjv9o-v7vg"
+  ],
+  "specialist": {
+    "agentId": "/root/r034_flow_review_code",
+    "model": "sonnet",
+    "effort": "high",
+    "startedAt": "2026-11-13T12:46:29.903Z",
+    "finishedAt": "2026-11-13T12:48:54.185Z"
+  },
+  "result": "result: Blocked: macOS validation and future version bumps fail.\nchanged: /workspace/work/034/flow-review-code.md\nchecks: Focused four-file Bun test via mise with /workspace/work/tools/mise state/data/cache, exit 0: 52 pass, 0 fail. Built-in /code-review unavailable: no Skill tool. Full verify not rerun; writer reported 3487 pass, 2 skips on Linux. macOS and Windows not run.\nblockers:\n- .github/actions/tag-release/dev-version.sh:11 uses GNU date -d; packages/integrations/pi/publishing.test.ts:30-41 invokes it unconditionally, and .github/workflows/validation.yml macos job runs verify. macOS BSD date rejects -d, producing a malformed version and failing validation. The dev handoff test also executes this script. Use a portable test seam or portable UTC conversion.\n- packages/integrations/pi/publishing.test.ts:41 hard-codes 0.3.4. The next prescribed bump changes package.json and script output, so verification fails even when versioning is correct. Assert against the manifest version or an isolated fixture.\nquestions: none\nnotes: Retired release-branch checks match the requested main/dev model. Generated repository metadata matches the recorded E422 URL; actual npm publishing, dev protection and npm deployment policy remain unverified. Tag preflight, artifact handoff and permissions inspected; existing npm versions are rejected on rerun. Windows shell portability was not executed.\nevidence:\nCommitted release-flow slice has no unaddressed merge blockers: Two blockers above; committed file and CI traces.\nReview covers exact committed scope without treating prerequisites as completed: Read component intent revision 3 and umbrella revision 11; immutable diff and workflow callers; remote settings and publication unverified.\nreviewed-range: 44c79ab2cb87c4030b81ca5f46bbb005f2e85e5a...e28990817cb5a0e233c7673a98594320afb973ef.\nfindings: macOS date incompatibility and fixed 0.3.4 test expectation, above.\nchecks-run: Focused 52 tests passed on Linux; /code-review unavailable; platform jobs and full verify not independently run.\n",
+  "createdAt": "2026-11-13T12:46:29.903Z"
+}

@@ -1,0 +1,120 @@
+{
+  "id": "assignment-0mw7o2nti-ylx1",
+  "intentId": "intent-0mw7mzreq-mu22",
+  "intentRevision": 1,
+  "roleTask": "Worker.implementation",
+  "slug": "repair-the-review-findings-on-the-pi",
+  "objective": "Repair the review findings on the Pi root wiring in /home/user/holyagent-0.3.0-wiring (branch release/0.3.0/feat/pi-root-wiring, head 5307d43), with tests and accurate docs.",
+  "state": "Succeeded",
+  "scope": [
+    "Blocking 1 (code review): the provider probes run before KIMI_CODE_REGION is set: gather calls startProviderCheck (extension.ts ~808-818) but applyEnvironment(providerEnvironment) runs only in before_agent_start (~876), and Pi's exec inherits process env. Apply the provider environment before the probes start, and add a test asserting the env at probe time.",
+    "Blocking 2 (security): notice() only collapses whitespace and cuts to 400 characters, so ESC and C0/C1 control bytes from a project config's pi.routes.*.model (via ModelsNotInCatalog.brief) or from pi auth check output (outputDetail, ProviderInvalid.message) reach Pi's Markdown-rendered notice and the model. Strip C0/C1 controls (keep nothing that can start an escape sequence) in notice/oneLine, and restrict the model id in the config schema to a safe character set that still accepts real ids such as kimi-coding/kimi-for-coding; test both.",
+    "Blocking 3 (security): the root's exclusion is weaker than --exclude-tools and fails open. (a) If topOf (git), the config decode or the role decode fails, the root gets no exclusions and no root prompt: apply the root's default exclusions and the root prompt from the defaults when the config cannot be read (still show the notice). (b) setActiveTools only deactivates; Pi 1.5.0 agent-session.js _getCallableTools (~line 1176) lets codemode scripts call registered tools whose exposure is codemode or deferred whether active or not. Read how codemode, the computer-use, Moonshot and web packages register their tools (pinned sources via npm pack into /tmp/claude-0/-home-user-holyagent/43946df6-456d-58c6-bea3-7e958fcb9495/scratchpad if not in node_modules) and, where an excluded tool stays callable, block it for the root through Pi's tool_call event (or the equivalent Pi API) so a call to an excluded tool is refused; test it. Say which tools needed the block.",
+    "Optional (include): a missing pi binary (ENOENT, mapped by Pi exec to code 1) must not produce a false not-logged-in notice: treat a probe that did not start as no notice, matching the existing cannot-start rule; the setActiveTools-failure notice is dropped when the status context is the delivery (extension.ts:818): deliver both; a compaction that lands before the start collection ends drops applyRootTools and the probes: make the start work run once regardless.",
+    "Docs (artifact review): docs/pi/providers.md:107 still says the root prompt is planned; README.md status table and Provider decision row and providers.md say KIMI_CODE_REGION is set at session start (make them match the repaired code); extensions.md and providers.md say the probes share the collection's deadline (they have their own deadline of the same length); extensions.md says a throwing setActiveTools is reported (make it true); extensions.md: the agent generator, not the extension, leaves mcp__ entries out of agent files; the 'root only' intro should say the provider environment covers children too. Also docs/pi/extensions.md:130-142 says toolSettings is planned and docs/usage.md lists no tool-settings step: the next branch (release/0.3.0/feat/pi-tool-settings) writes them, so leave those two for it."
+  ],
+  "constraints": [
+    "Change only the ownership paths; no version-control writes and no edits under .git/ or .holyagent/.",
+    "Follow .claude/CLAUDE.md code rules; every behavior gets a test that fails without it; do not weaken tests.",
+    "Never run pi or a live provider.",
+    "Run bunx --no-install mise run build and bunx --no-install mise run verify before reporting.",
+    "Report in under 400 words; put long logs in a file under /tmp/claude-0/-home-user-holyagent/43946df6-456d-58c6-bea3-7e958fcb9495/scratchpad and give its path. Write a diff-file (dist excluded) at /home/user/holyagent-notes/wire-a-repair.diff."
+  ],
+  "criteria": [
+    {
+      "text": "The probes run with the provider environment applied, with a test",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Notice text carries no C0 or C1 control characters and model ids are restricted to a safe set, with tests",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The root's exclusions and prompt hold when the config cannot be read, and an excluded tool cannot be called by the root through codemode, with tests",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "A missing pi binary gives no false login notice, a failed setActiveTools is always reported, and a compaction during the start collection does not skip the start work",
+      "blocking": false,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The changed docs match the repaired code",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "mise run build and mise run verify exit 0",
+      "blocking": true,
+      "dimension": "tests"
+    }
+  ],
+  "evidence": [
+    "diff-file"
+  ],
+  "ownershipPaths": [
+    "packages/integrations/pi/src",
+    "packages/integrations/pi/tests",
+    "packages/integrations/pi/dist/extensions",
+    "packages/runtime/src/pi/catalog.ts",
+    "packages/runtime/src/pi/readiness.ts",
+    "packages/runtime/src/pi/root-prompt.ts",
+    "packages/runtime/src/pi/index.ts",
+    "packages/runtime/src/config/schema.ts",
+    "packages/runtime/tests/pi",
+    "packages/runtime/tests/config",
+    "docs/pi/README.md",
+    "docs/pi/extensions.md",
+    "docs/pi/providers.md"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "agentId": "workflow:wf_fc64bab5-cce/assignment-0mw7o2nti-ylx1",
+    "model": "sonnet",
+    "effort": "high",
+    "startedAt": "2026-11-08T10:05:43.063Z",
+    "finishedAt": "2026-11-08T10:21:59.068Z"
+  },
+  "result": "result: All three blocking findings and the three optional items are fixed. `mise run build` and `mise run verify` exit 0.\n\nchanged:\n- packages/integrations/pi/src/extension.ts\n- packages/integrations/pi/tests/extension.test.ts\n- packages/integrations/pi/tests/pi.test.ts\n- packages/runtime/src/config/schema.ts\n- packages/runtime/tests/config/schema.test.ts\n- docs/pi/README.md, docs/pi/extensions.md, docs/pi/providers.md\n- Generated by build: packages/integrations/pi/dist/extensions/holyagent.js, packages/integrations/pi/dist/scripts/holyagent.js, packages/integrations/claude/dist/scripts/holyagent.js. The two scripts are outside the ownership list but come from the schema change.\n\nchecks:\n- `bunx --no-install mise run build` -> exit 0\n- `bunx --no-install mise run verify` -> exit 0 (type-check clean, lint clean, format check clean, 2283 pass / 0 fail). Logs: `/tmp/claude-0/-home-user-holyagent/43946df6-456d-58c6-bea3-7e958fcb9495/scratchpad/wa-repair-verify.log` and `wa-repair-build.log`.\n- I reverted each fix in turn and the new tests failed each time: provider env, control stripping, the missing-binary rule, the tool gate, fail-open, and the compaction rule.\n\nblockers: none\n\nquestions: none\n\nnotes:\n- **Tools that needed the block:** two groups stay callable from a codemode script after `setActiveTools`:\n  - computer-use tools beyond the core set (`deferred` in `@amaster.ai/pi-computer-use` 0.1.36; all of them under its `lazy` profile);\n  - `web_search` and `web_fetch` from pi-web-kit (`deferred` while codemode is on).\n- **No block needed:** `write`, `edit`, the core computer-use tools and `moonshot_search`/`moonshot_fetch` have direct exposure, so deactivating them is enough. The gate refuses every excluded name anyway (`refuseExcludedTool` on `tool_call`, which Pi also fires for script calls).\n- **Handler count:** the extension now registers a third `before_agent_start` handler, because Pi takes one message per handler. I updated `pi.test.ts` for it.\n- **Unknown role:** an unreadable role flag now gets the root's prompt and exclusions, as the brief said. I changed the notice text to say so.\n- **Model-id docs:** `docs/pi/configuration.md` is outside my paths, so the new model-id character set is documented only in `providers.md`. Add it there if wanted.\n- **Left for the next branch:** the `toolSettings` planned notes in `extensions.md` and `usage.md`.\n\nevidence:\nThe probes run with the provider environment applied, with a test: the provider environment is applied in `gather` before `startProviderCheck`. Test: \"its variables are set before the first probe starts, and the user's own win there too\" in `packages/integrations/pi/tests/extension.test.ts`.\nNotice text carries no C0 or C1 control characters and model ids are restricted to a safe set, with tests: `printable` in `extension.ts` backs `oneLine`/`notice`, and `ModelId` in `schema.ts` is `^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$`. Tests: \"a notice carries no control character, however the failure is written\", \"what Pi printed reaches the notice without its control characters\", and \"a route's model id\" in `packages/runtime/tests/config/schema.test.ts` (accepts `kimi-coding/kimi-for-coding`, refuses ESC, C1, spaces, a leading `-` and markup).\nThe root's exclusions and prompt hold when the config cannot be read, and an excluded tool cannot be called by the root through codemode, with tests: `closedSettings` falls back to the default config, and `refuseExcludedTool` is wired into `tool_call`. Tests: \"is given when the config cannot be read or the role is unknown, beside the notice\", \"are the defaults' when the config cannot be read: the root keeps its exclusions\", and the `the root's excluded tools` describe block.\nA missing pi binary gives no false login notice, a failed setActiveTools is always reported, and a compaction during the start collection does not skip the start work: tests \"a probe that cannot start...\", \"a setActiveTools that throws is reported beside the status, which it does not replace\", and \"a compaction that stops the start's collection does the start's work, once\".\nThe changed docs match the repaired code: edits in `docs/pi/README.md`, `docs/pi/extensions.md` and `docs/pi/providers.md`; see the diff-file.\nmise run build and mise run verify exit 0: both exit 0, logs above.\ndiff-file: /home/user/holyagent-notes/wire-a-repair.diff\n",
+  "acceptance": {
+    "revision": 1,
+    "rationale": "Independent code, security and artifact reviews accepted the branch head after the repair rounds",
+    "criteria": [
+      {
+        "criterion": "The probes run with the provider environment applied, with a test",
+        "support": "the provider environment is applied in `gather` before `startProviderCheck`. Test: \"its variables are set before the first probe starts, and the user's own win there too\" in `packages/integrations/pi/tests/extension.test.ts`."
+      },
+      {
+        "criterion": "Notice text carries no C0 or C1 control characters and model ids are restricted to a safe set, with tests",
+        "support": "`printable` in `extension.ts` backs `oneLine`/`notice`, and `ModelId` in `schema.ts` is `^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$`. Tests: \"a notice carries no control character, however the failure is written\", \"what Pi printed reaches the notice without its control characters\", and \"a route's model id\" in `packages/runtime/tests/config/schema.test.ts` (accepts `kimi-coding/kimi-for-coding`, refuses ESC, C1, spaces, a leading `-` and markup)."
+      },
+      {
+        "criterion": "The root's exclusions and prompt hold when the config cannot be read, and an excluded tool cannot be called by the root through codemode, with tests",
+        "support": "`closedSettings` falls back to the default config, and `refuseExcludedTool` is wired into `tool_call`. Tests: \"is given when the config cannot be read or the role is unknown, beside the notice\", \"are the defaults' when the config cannot be read: the root keeps its exclusions\", and the `the root's excluded tools` describe block."
+      },
+      {
+        "criterion": "A missing pi binary gives no false login notice, a failed setActiveTools is always reported, and a compaction during the start collection does not skip the start work",
+        "support": "tests \"a probe that cannot start...\", \"a setActiveTools that throws is reported beside the status, which it does not replace\", and \"a compaction that stops the start's collection does the start's work, once\"."
+      },
+      {
+        "criterion": "The changed docs match the repaired code",
+        "support": "edits in `docs/pi/README.md`, `docs/pi/extensions.md` and `docs/pi/providers.md`; see the diff-file."
+      },
+      {
+        "criterion": "mise run build and mise run verify exit 0",
+        "support": "both exit 0, logs above."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "diff-file",
+        "support": "/home/user/holyagent-notes/wire-a-repair.diff"
+      }
+    ]
+  },
+  "createdAt": "2026-11-08T10:05:43.063Z"
+}
