@@ -1,0 +1,51 @@
+{
+  "id": "assignment-0mwf5mrmq-4xp5",
+  "intentId": "intent-0mwc6vsv1-fxrs",
+  "intentRevision": 6,
+  "roleTask": "Worker.integration",
+  "slug": "remove-free-form-native-command-payloads",
+  "objective": "Remove free-form native command payloads from OS process arguments.",
+  "state": "Succeeded",
+  "scope": [
+    "Read native-review-security.json validatedmediumfinding: assignmentcloseaccept,assignmentacceptrationale,intentclosereason/drop reachspawnargv. FixALLfree-formpayloads viaPRIVATEstrictstdin request envelope containing internally preparedfixedCLIargs+originalcommandstdin, notOSargv. Private cancellationIPCremainsCANCELONLY. ChilddecodeenvelopeandinvokesexistingCLIinmemory; modeltoolstilltypedpercommand,nogenericargvtool. ExistingpublicCLIargs/stdinsemanticsunchanged. Rootselectsenvelopetoavoidper-commandnewflags; protocolversion/schema strict, fixedprocessargv/script/projectonly, no tempfiles/payloadlogging. Preserveuser/mergedconfigrootcap, missingIPCfailclosed, stdout/error/exit/limits, cooperativecancel+uninterruptiblepersist+30sindeterminatefallback. TestactualproductionNode->Bunbridgeandargvcanariesforallfourleaks+intentcreatereporttext. Rootauthorizesnarrowentry/main/control changesneeded; no broadrewrite. SyntheticorphanonnormalcompletionunvalidatedsupportedCLIpath, reportlimitnotunrelatedprocess-supervisorrewrite."
+  ],
+  "constraints": [
+    "WorkONLY /workspace/work/holyagent-034-tools. Readreporules/roleinstructions and /workspace/work/034 relatedreports. Allpreviouswriters/buildterminal, sourcesfixedexceptassignedrepair. No actualVCS/.git/.holyagentwrites, depschanges, extraagents, livePi/modelcalls oruserPCoperations. TempGit/SDKfixturesallowed. Rootownscommits/push/state. Keepworkingthroughrequestedfix+checks; no generatededits/build/fullverifyunlessspecificallyverificationtask. ",
+    "Read native-review-security.json validatedmediumfinding: assignmentcloseaccept,assignmentacceptrationale,intentclosereason/drop reachspawnargv. FixALLfree-formpayloads viaPRIVATEstrictstdin request envelope containing internally preparedfixedCLIargs+originalcommandstdin, notOSargv. Private cancellationIPCremainsCANCELONLY. ChilddecodeenvelopeandinvokesexistingCLIinmemory; modeltoolstilltypedpercommand,nogenericargvtool. ExistingpublicCLIargs/stdinsemanticsunchanged. Rootselectsenvelopetoavoidper-commandnewflags; protocolversion/schema strict, fixedprocessargv/script/projectonly, no tempfiles/payloadlogging. Preserveuser/mergedconfigrootcap, missingIPCfailclosed, stdout/error/exit/limits, cooperativecancel+uninterruptiblepersist+30sindeterminatefallback. TestactualproductionNode->Bunbridgeandargvcanariesforallfourleaks+intentcreatereporttext. Rootauthorizesnarrowentry/main/control changesneeded; no broadrewrite. SyntheticorphanonnormalcompletionunvalidatedsupportedCLIpath, reportlimitnotunrelatedprocess-supervisorrewrite.",
+    "Env MISE_DATA_DIR=/workspace/work/tools/mise/data MISE_CACHE_DIR=/workspace/work/tools/mise/cache MISE_STATE_DIR=/workspace/work/tools/mise/state MISE_CONFIG_DIR=/workspace/work/tools/mise/config PATH=/workspace/work/tools/mise/bin:/workspace/work/tools/bun/bin:$PATH; focusedchecksthroughmise. JSON /workspace/work/034/native-private-input-repair-report.json status EXACTLY done|partial|blocked,changed_paths,checks:[{command,exit}],blockers,notes,evidence:[{key,support}], exactkeys. Repairdiff /workspace/work/034/native-private-input-repair.diff. <=300wordfinal/logsexternal."
+  ],
+  "criteria": [
+    {
+      "text": "Requested repair or verification meets its stated contract without weakening safeguards",
+      "blocking": true,
+      "dimension": "tests"
+    }
+  ],
+  "evidence": [
+    "checks-run",
+    "changed-paths",
+    "diff-file"
+  ],
+  "ownershipPaths": [
+    "packages/runtime/src/native",
+    "packages/runtime/src/hooks/pi-entry.ts",
+    "packages/runtime/src/cli/main.ts",
+    "packages/runtime/tests/native-tools.test.ts",
+    "packages/integrations/pi/src/native-process.ts",
+    "packages/integrations/pi/src/native-tools.ts",
+    "packages/integrations/pi/tests/native-tools.test.ts",
+    "docs/native-tools.md"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "followUpOf": "assignment-0mwf2e0k3-vq4n",
+  "specialist": {
+    "agentId": "/root/r034_native_private_input_repair",
+    "model": "sonnet",
+    "effort": "medium",
+    "startedAt": "2026-11-13T15:51:37.826Z",
+    "finishedAt": "2026-11-13T16:42:55.900Z"
+  },
+  "result": "status: done\nchanged:\n- docs/native-tools.md\n- packages/integrations/pi/src/native-tools.ts\n- packages/integrations/pi/tests/native-tools.test.ts\n- packages/runtime/src/cli/main.ts\n- packages/runtime/src/hooks/pi-entry.ts\n- packages/runtime/src/native/control.ts\n- packages/runtime/tests/native-tools.test.ts\nchecks:\n- mise exec -- bun test packages/runtime/tests/native-tools.test.ts packages/integrations/pi/tests/native-tools.test.ts -> exit 0\n- mise run check -> exit 0\n- mise run lint -> exit 0\n- mise exec -- bun fmt --no-script <changed files> -> exit 0\nnotes:\n- Node-to-Bun production bridge tests capture spawned argv for close accept, accept rationale, close reason/drop, intent objective and report canaries; CLI comparison covers stdin semantics. IPC cancellation, disconnect, persistence, limits and capability tests pass. Synthetic normal-exit orphan remains an unvalidated supervisor limitation; no broader rewrite. No Windows hosted verification or full verify.\n- An initial unavailable prettier attempt and interim failing checks were corrected; final checks above pass.\nevidence:\n- Requested repair or verification meets its stated contract without weakening safeguards (tests): Versioned strict stdin envelope transports prepared args and original stdin; launch receives no command arguments; tests exercise actual Node-to-Bun bridge, argv canaries, cancellation and fail-closed behavior.\n- checks-run: Focused tests, type check, lint and targeted formatting exit 0; logs /workspace/work/034/native-private-input-{tests,check,lint,fmt}.log.\n- changed-paths: docs/native-tools.md, packages/integrations/pi/src/native-tools.ts, packages/integrations/pi/tests/native-tools.test.ts, packages/runtime/src/cli/main.ts, packages/runtime/src/hooks/pi-entry.ts, packages/runtime/src/native/control.ts, packages/runtime/tests/native-tools.test.ts\n- diff-file: /workspace/work/034/native-private-input-repair.diff",
+  "createdAt": "2026-11-13T15:51:37.826Z"
+}

@@ -1,0 +1,18 @@
+{
+  "id": "intent-0mx4vdgn8-m2zs",
+  "slug": "use-human-readable-help-status-and",
+  "objective": "Use human-readable help, status and errors in the public HolyAgent CLI",
+  "requirements": [
+    "Use the historical public HolyCodex help structure as precedent. No TOON in default human output. Keep existing flags, requested structured data, streams and exit codes, and the internal holyagent-cli protocol.",
+    "Verify packed setup -h, success and error both through a TTY and with captured stdout in separate PR to dev. Do not include Cloud or run setup on a personal host.",
+    "Public output checkpoint: separate #201 targets dev at 6744347d67af32edd48246abcd6e107312945683. Validation 46682889095 found two existing public-entry contracts missing from concise setup help. Both practical details were restored without note blocks and 22 focused entrypoint assertions passed locally as test cases with Bun 1.4.5, including installed package, PTY and redirected output, and structured search with rg and fd. Validation 46684895115 is the exact-head full gate. Internal agent protocol unchanged and nothing published.",
+    "Direct implementation and validation completed on #201 head 6744347d67af32edd48246abcd6e107312945683. Validation 46684895115 passed Linux, Windows, macOS and required installers and branch-model; Windows suite 4071 pass, 123 platform/conditional skips, zero failed. GitHub reported CLEAN and MERGEABLE at that exact head, including GitGuardian success. The installed package, held stdin and stdout capture, structured search, and real Unix PTY were exercised locally with no failures. The ordinary PR remains open awaiting authorized dev integration; nothing merged or published. No native HolyAgent specialist was launched for this work.",
+    "#201 advanced normally to 2d4b4b895e1ef751e23b83adb97d1ce904737255 by merging current dev afa27b075 into its working branch and regenerating the four conflicting bundles. Type checking and 34 focused combined tests passed locally. Official Validation on exact head and authorized integration remain the gate.",
+    "#201 merged normally to protected dev as squash 20f89978132f1525ce9f9881506c88fb1d784a1e, after independent review of exact head 2d4b4b895e1ef751e23b83adb97d1ce904737255, all required checks in 46700049305 and no unresolved review threads. The head, base and gate were rechecked before the authorized squash. Automatic post-merge Publish 46704294657 is open for the exact resulting SHA. npm dev artifact and GitHub dev prerelease are not yet verified. Do not close delivery merely because the PR merged.",
+    "Protected Publish 46704294657 succeeded on squash 20f89978132f1525ce9f9881506c88fb1d784a1e. Verified immutable 0.4.0-dev.2026-12-01.17-32-10.g20f8997, SHA-512 integrity and three exact commit bundles. The shipped CLI emitted human setup -h and ran setup codex -f --dry-run against a synthetic unchanged native profile. The canonical npm dist-tags route and package metadata resolved dev to this version; the short /holyagent/dev route still reported the predecessor at observation time. GitHub prerelease and matching asset verified for both the current and recovered preceding exact commits. Pin the immutable version for testing. No manual publish or latest change."
+  ],
+  "revision": 1,
+  "state": "Closed",
+  "closeReason": "Delivered by merged PR #201 into dev.",
+  "createdAt": "2026-12-01T15:46:28.100Z"
+}

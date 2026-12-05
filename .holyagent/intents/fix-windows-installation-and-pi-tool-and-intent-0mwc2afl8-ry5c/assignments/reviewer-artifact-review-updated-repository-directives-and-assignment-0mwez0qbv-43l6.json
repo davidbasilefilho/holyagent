@@ -1,0 +1,50 @@
+{
+  "id": "assignment-0mwez0qbv-43l6",
+  "intentId": "intent-0mwc2afl8-ry5c",
+  "intentRevision": 3,
+  "roleTask": "Reviewer.artifact",
+  "slug": "review-updated-repository-directives-and",
+  "objective": "Review updated repository directives and publishing/development docs for accurate main/dev behavior and operational prerequisites.",
+  "state": "Succeeded",
+  "scope": [
+    "Committed range44c79ab2cb87c4030b81ca5f46bbb005f2e85e5a..e28990817cb5a0e233c7673a98594320afb973ef in /workspace/work/holyagent-034"
+  ],
+  "constraints": [
+    "Read AGENTS.md,.claude/CLAUDE.md and your exact HolyAgent role. User authorized0.3.4 develop/release, main/dev and deterministic UTC versions; GPT6.1Terra selected, direct fallback. Independent of writer assignment-0mweyjv9o-v7vg. Read existing component Intent intent-0mwc2afl8-ry5c revision3 and umbrella revision11. No source/VCS/state/security-setting writes or publishing; review actual immutable range.",
+    "Two commits: prescribed0.3.4 bump07eaaf9 and sourcee289908. Full supervised verify on final source passed3487pass2skips0fail. Previous unchanged main had3498pass2skips; tests for retired release-branch model were removed/replaced. Judge whether coverage aligns with main/dev request or any useful guard was weakened. No automatic approval just from green tests.",
+    "Look for branch/ref/version authorization regressions, exact protected context and required job IDs, timestamp/hash determinism and npm SemVer, portability of dev-version.sh tests onWindows/macOS, tag/preflight ordering, canonical repository metadata proof of E422 repair, rerun immutability, same published tarball handoff and least privilege. Source does NOT configure actual dev protection or npm deployment branch policy; don't confuse intended docs with verified remote configuration.",
+    "For artifact scope, /workspace/work/034/flow-report.md and /workspace/work/034/flow.diff support the review. Native MCP/scoring/other0.3.4 features are not in this slice. Concrete blocker needs file:line trace or executed reproduction; distinguish baseline. Tool env paths as prior bootstrap under /workspace/work/tools/mise, use explicit env/paths if tests needed, never claim Bun absent from ambient PATH alone.",
+    "Save final concise report /workspace/work/034/flow-review-artifact.md with a final plain evidence: block and exact labels, not just detailed notes. Report under300words; logs outside repo. No further agents."
+  ],
+  "criteria": [
+    {
+      "text": "Committed release-flow slice has no unaddressed merge blockers",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Review covers exact committed scope without treating prerequisites as completed",
+      "blocking": true,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [
+    "reviewed-range",
+    "findings",
+    "checks-run"
+  ],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [
+    "assignment-0mweyjv9o-v7vg"
+  ],
+  "specialist": {
+    "agentId": "/root/r034_flow_review_artifact",
+    "model": "sonnet",
+    "effort": "high",
+    "startedAt": "2026-11-13T12:46:32.011Z",
+    "finishedAt": "2026-11-13T12:48:56.226Z"
+  },
+  "result": "result: Gaps; two test regressions block the committed slice.\nchanged: /workspace/work/034/flow-review-artifact.md\nchecks: Read committed diff, release workflows, action, documentation, both Intents and writer's supervised verification report. No tests or remote settings changed; macOS and Windows execution not available in this review.\nblockers:\n- `.github/actions/tag-release/dev-version.sh:11` calls GNU `date -d`. The new test invokes it on macOS (`packages/integrations/pi/publishing.test.ts:35`), and `.github/workflows/validation.yml` runs verify on macos-latest. BSD date lacks `-d`, so that test receives a malformed version and fails. Use portable UTC conversion.\n- `packages/integrations/pi/publishing.test.ts:41` hardcodes `0.3.4`. The prescribed next version bump makes this test reject the correct new version. Derive the prefix from the manifest or use a controlled fixture.\nnotes: Removed tests enforce the retired release-branch naming model; replacement covers the new main restriction. Docs accurately present branch protection and npm environment as administrator prerequisites, not verified configuration. Metadata validation and generated canonical repository match the recorded E422 expectation, but publication remains unverified. Stable/dev jobs preflight before publishing and hand off the published tarball; reruns reject existing npm versions. Protected refs, job IDs and permission boundaries were inspected.\nevidence:\nCommitted release-flow slice has no unaddressed merge blockers: gap; macOS date portability and hardcoded version at the locations above.\nReview covers exact committed scope without treating prerequisites as completed: met; range and docs/workflows inspected; remote protection, deployment policy and actual publication unverified.\nreviewed-range: 44c79ab2cb87c4030b81ca5f46bbb005f2e85e5a..e28990817cb5a0e233c7673a98594320afb973ef; /workspace/work/034/flow.diff and git diff --stat.\nfindings: two blockers above; no other artifact blocker found.\nchecks-run: read-only inspection; writer reports supervised verify exit 0, 3487 pass, 2 skips, 0 fail on Linux; cross-platform CI not run here.\n",
+  "createdAt": "2026-11-13T12:46:32.011Z"
+}

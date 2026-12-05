@@ -1,0 +1,70 @@
+{
+  "id": "assignment-0mwf1dz2m-r3qc",
+  "intentId": "intent-0mwc6vsv1-fxrs",
+  "intentRevision": 3,
+  "roleTask": "Worker.integration",
+  "slug": "expose-the-shared-holyagent-cli-through",
+  "objective": "Expose the shared HolyAgent CLI through typed, role-authorized native tool adapters in Pi codemode and the supported Claude integration.",
+  "state": "Succeeded",
+  "scope": [
+    "Shared typed command catalog/Effect dispatch and trusted-role authorization; Pi native registration and Claude host adapter, conformance tests and focused docs."
+  ],
+  "constraints": [
+    "Work only /workspace/work/holyagent-034-tools from accepted c3c93510; scratch /workspace/work/034. Read AGENTS.md, .claude/CLAUDE.md, integration role sections as needed; /workspace/work/034/runtime-map.md, host-contracts.md, mcp-capabilities.md are accepted research, their limits matter. User authorized0.3.4 using Intents/Terra agents. Root selected explicit schema-decoded command adapters reusing existing Effect dispatch rather than generic unrestricted shell/argv. No new dependencies; updater only. No real pi launches/live model calls/user-PC writes/account/admin/publish/VCS/statewrites or extra subagents. Temporary fixtures and deterministic SDK/mock sessions allowed.",
+    "Native adapters must use same strict schemas/domain/errors/observable results as CLI, preserve CLI compatibility, and support explicit cancellation through Effect interruption. Derive role from trusted host/session context, never arguments/default root. Enforce root/specialist policy BOTH inventory/registration AND execution including codemode/nested calls. Default deny unknown commands/roles. Explicit allowed read/search specialist capabilities only with role-compatible tool policy. Mutating state/VCS/setup/hook interfaces cannot be reached by specialists through aliases or indirect calls. A local scheduling reservation is not authorization.",
+    "Inventory ALL current COMMANDS (research baseline35): every identity has native supported schema+adapter OR explicit unsupported reason/capability. rg/fd raw passthrough, stdio browser-server, hooks, setup/VCS interactive bits must be deliberately classified. Do not hide unsupported functionality or call a generic argv tool a full typed solution. Add contract tests comparing inventory to COMMANDS to catch future handoff command. Sibling branch adds handoff/operational flags; do not cherry-pick or edit sibling, root merges later and assigned final coverage will require it.",
+    "Use a narrow shared Effect dispatch seam if extraction needed; no rewrite of CLI or broad architecture. Claude has different native tool APIs than Pi; establish actual supported adapter/capabilities (likely MCP if repo already supports protocol) and test sourced host-specific authority, no forged identity parameter/env trust claim. If any required authorization cannot be enforced by available Claude host adapter, stop with compact evidence/options before unsafe implementation, implement unaffected shared/Pi work. Shared behavior adapted to both harnesses, not Pi-only silent omission.",
+    "Pi uses built-in MCP/codemode locked1.5.0; no pi-mcp-to-tool dependency. Real SDK harmless mock tests preferred to fake-only assumptions for permission and role-filter execution. Tools must be discoverable/callable in codemode and respond accurately to cancellation/error. Do not implement wait/aliases/routing/search/scoped-skills in this slice: separate work. Own extension.ts final native wiring here. Avoid generated dist edits; final build root-coordinated.",
+    "Run meaningful focused regression/conformance tests and changed-scope type/lint/fmt via mise; install frozen --ignore-scripts perworktree. No full build/verify yet. Toolchain env MISE_DATA_DIR=/workspace/work/tools/mise/data MISE_CACHE_DIR=/workspace/work/tools/mise/cache MISE_STATE_DIR=/workspace/work/tools/mise/state MISE_CONFIG_DIR=/workspace/work/tools/mise/config PATH=/workspace/work/tools/mise/bin:/workspace/work/tools/bun/bin:$PATH. Use /workspace/work/cancel-supervisor.py for orphan-reaping process fixtures as needed.",
+    "Report tooling failures with reproduction/impact and acceptance. Keep working until requested code/checks done or genuine host contract blocks safe progress, then stop. Diff /workspace/work/034/native-tools.diff and JSON /workspace/work/034/native-tools-report.json shape {status,changed_paths,checks:[{command,exit}],blockers,notes,evidence:[{key,support}]}; exact keys. Final under350words, detailed logs external."
+  ],
+  "criteria": [
+    {
+      "text": "Every CLI command has an explicit typed native capability or justified unsupported classification",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Trusted root and specialist authorization is enforced at inventory and indirect execution without weakening CLI validation",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Supported Pi and Claude adapters expose accurate results errors and cancellation with host-specific conformance evidence",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "Focused regression checks pass and changes stay within native tooling scope",
+      "blocking": true,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [
+    "checks-run",
+    "changed-paths",
+    "diff-file"
+  ],
+  "ownershipPaths": [
+    "packages/runtime/src/cli",
+    "packages/runtime/src/native",
+    "packages/runtime/src/pi/tools.ts",
+    "packages/runtime/tests/native-tools.test.ts",
+    "packages/integrations/pi/src",
+    "packages/integrations/pi/tests/native-tools.test.ts",
+    "packages/integrations/claude/src",
+    "packages/integrations/claude/tests/native-tools.test.ts",
+    "docs/native-tools.md"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "agentId": "/root/r034_native_tools",
+    "model": "sonnet",
+    "effort": "medium",
+    "startedAt": "2026-11-13T13:52:49.102Z",
+    "finishedAt": "2026-11-13T14:12:55.667Z"
+  },
+  "result": "status: partial\nchanged:\n- packages/runtime/src/cli/assignment.ts\n- packages/runtime/src/native/catalog.ts\n- packages/runtime/tests/native-tools.test.ts\n- packages/integrations/pi/src/extension.ts\n- packages/integrations/pi/src/native-tools.ts\n- packages/integrations/pi/tests/native-tools.test.ts\n- docs/native-tools.md\nchecks:\n- bun install --frozen-lockfile --ignore-scripts -> exit 0\n- bunx --no-install mise run test -- packages/runtime/tests/native-tools.test.ts packages/integrations/pi/tests/native-tools.test.ts -> exit 0\n- bunx --no-install mise run test -- packages/runtime/tests/native-tools.test.ts packages/integrations/pi/tests/native-tools.test.ts packages/integrations/pi/tests/extension.test.ts (earlier implementation) -> exit 0\n- bunx --no-install mise run check -> exit 0\n- bunx --no-install mise run lint -- <six changed TypeScript files> -> exit 0\n- bunx --no-install mise run fmt:check -- <seven changed paths> -> exit 0\n- NODE_PATH=/workspace/work/holyagent-034-tools/packages/integrations/pi/node_modules:/workspace/work/holyagent-034-tools/node_modules /workspace/work/tools/bun/bin/bun /workspace/work/034/native-child-probe.ts -> exit 0\nblockers:\n- Claude native role authority is unavailable in the inspected MCP integration; original Claude adapter criterion remains unsupported under root clarification.\n- Setup, doctor --fix and VCS remain CLI-only until host-specific shell approval/permission equivalence is established; setup interactive screen also requires a terminal.\nnotes:\n- Pi opt-in --holyagent-native-root is validated for the locked Pi 1.5.0 and pi-subagents 0.23.2 examined here; other versions need verification.\n- No real provider/model call, live Pi launch, user-PC change, VCS or state write. Temporary fixtures and in-process SDK sessions only.\n- Sibling handoff command must be classified and tested after merging.\nevidence:\n- Every CLI command has an explicit typed native capability or justified unsupported classification: Catalog covers all 35 baseline COMMANDS; test compares exact path identities. Setup, doctor, VCS, raw passthroughs, hooks and stdio server are explicitly unsupported with host/approval reasons. The sibling handoff command must be classified after integration.\n- Trusted root and specialist authorization is enforced at inventory and indirect execution without weakening CLI validation: No-default explicit Pi root launch flag; SDK test exercises registration, reload, forged child display name, nested hook denial and actual codemode discovery. Real pi-subagents child probe loads extension without inheriting capability. Shared dispatcher denies unknown roles and strict-decodes arguments, then calls existing Effect CLI.\n- Supported Pi and Claude adapters expose accurate results errors and cancellation with host-specific conformance evidence: Partial: real Pi SDK codemode status call, blocked mutation, child inventory and pre-aborted execution; shared test interrupts an in-flight Effect with cleanup and compares CLI success/failure for both host words. Claude native adapter unsupported because its shared MCP server lacks established trusted per-call role; existing Claude CLI remains unchanged.\n- Focused regression checks pass and changes stay within native tooling scope: Final focused native tests 5 pass, changed-scope lint and format check pass, repository type check passes. Prior Pi extension regression 354 tests passed with earlier version of added native tests; no build or verify run per assignment.\n- checks-run: See checks array; mise environment is /workspace/work/tools/mise and /workspace/work/tools/bun. Actual pi-subagents 0.23.2 pre-aborted child probe is /workspace/work/034/native-child-probe.ts and uses registry source extracted under /workspace/work/034/host-contract-probes/subagents/package; repo pin packages/runtime/src/config/pi-packages.json:3, Pi 1.5.0 bun.lock:180.\n- changed-paths: packages/runtime/src/cli/assignment.ts, packages/runtime/src/native/catalog.ts, packages/runtime/tests/native-tools.test.ts, packages/integrations/pi/src/extension.ts, packages/integrations/pi/src/native-tools.ts, packages/integrations/pi/tests/native-tools.test.ts, docs/native-tools.md\n- diff-file: /workspace/work/034/native-tools.diff",
+  "createdAt": "2026-11-13T13:52:49.102Z"
+}

@@ -1,0 +1,160 @@
+{
+  "id": "assignment-0mw9krmo8-3qir",
+  "intentId": "intent-0mw966ssa-wjrh",
+  "intentRevision": 19,
+  "roleTask": "Worker.implementation",
+  "slug": "add-holyagent-s-own-codex-provider-to",
+  "objective": "Add HolyAgent's own Codex provider to the Pi integration: GPT-6.1 Sol, GPT-6.1 Terra and GPT-6 Luna models through the approved route table, the GPT-6 instruction family, apply_patch alongside Pi's read, edit, write and bash, Luna Reserve, and Codex context_management only while Billion Context is off.",
+  "state": "Succeeded",
+  "scope": [
+    "Worktree /home/user/holyagent-0.3.1-codex, branch release/0.3.1/feat/codex-provider (cut from release/0.3.1/integration at bb412cc, which has the capability registry and the gpt-6 family).",
+    "Binding requirements, verbatim from the Intent:",
+    "  Codex provider finding: @howaboua/pi-codex-conversion tools.applyPatchOnly keeps Pi read, bash, edit and write plus apply_patch, but turns off its native V2 compaction and Codex prompt while its own Codex provider stays registered (assignment-0mw96dgh6-ud60).",
+    "  Maintainer (verbatim, 2026-11-09): \"btw the new codex provider should have auto review and context_management\". The Codex provider HolyAgent ships has Codex auto-review (tool calls reviewed by the codex-auto-review reviewer) and context_management (Codex server-side compaction) while keeping apply_patch plus the just-bash bash and Pi read, edit and write; pi-codex-conversion applyPatchOnly mode turns native compaction off, so the plan must provide both another way.",
+    "  Conflict found (assignment-0mw96qjlf-o4zi): Billion Context cancels Pi compaction and rewrites outgoing requests, openai-codex-responses included, so it clashes with Codex context_management (server-side compaction with an encrypted item replayed); its bash guardrails (60 s default timeout, 50 KB output cap) also apply to the just-bash bash tool by name.",
+    "  Decided (maintainer, verbatim, 2026-11-09): \"btw billion context probably conflicts with context management, if they don't work similarly prefer billion, if they do prefer context management\". They work differently: Billion Context compresses the history client-side through its proxy and keeps it retrievable (compress, decompress, search_context tools), while Codex context_management replaces the history with an opaque encrypted server-side compaction item that cannot be searched or expanded. So Billion Context is preferred: while it is on (pi.features.contextCompression, the default) the Codex provider sends no context_management, and context_management is used only when Billion Context is off.",
+    "  Maintainer (verbatim, 2026-11-09): \"also come up with the model routing: use gpt 6.1 sol high for root and come up with the specialist routing using gpt 6.1 terra low->xhigh and gpt 6 luna low-high (xhigh is not good here)\", \"prefer gpt 6.1 terra for visual stuff and computer use\". The Codex route table runs the root on GPT-6.1 Sol at high effort; specialists use GPT-6.1 Terra (low to xhigh) or GPT-6 Luna (low to high, never xhigh); visual work and computer use run on Terra.",
+    "  Approved (maintainer, verbatim, 2026-11-09: \"everything is okay except for this last doubt I had\"): Codex route table. Root GPT-6.1 Sol high. GPT-6 Luna: Explorer.map, Explorer.lookup, Librarian.lookup, Worker.validation low; Worker.mechanical, Worker.operations medium; Reviewer.audit high. GPT-6.1 Terra: Explorer.trace, Librarian.research, Worker.integration, Reviewer.testing, Reviewer.artifact medium; Worker.implementation, Reviewer.code, Worker.visual, Reviewer.visual high; Worker.debugging, Reviewer.security xhigh. An Assignment that uses the screen capability runs on Terra at least medium. The auto-review reviewer uses codex-auto-review. Approved too: the auto-review design, the just-bash plan and the Codex provider plan as stated.",
+    "  Maintainer (verbatim, 2026-11-09): \"everything should be modular and easily upgradeable btw\". Each 0.3.1 piece (just-bash backend, host passthrough, TS/JS execution, Codex provider, auto-review, context_management, fff, opencode browse, the screen capability and the capability system) is its own module behind a narrow interface, can be turned off on its own, and every third-party package or binary it uses sits at an exact pin moved only through mise run deps:update, so upgrading one never requires editing the others.",
+    "Read these research reports in full before designing; they hold the Codex API shapes, auth, model ids, Luna Reserve (the gpt-reserve finding) and the pi-codex-conversion comparison: /home/user/holyagent/.git/holyagent/reports/assignment-0mw9679bz-h35s.md, /home/user/holyagent/.git/holyagent/reports/assignment-0mw96dgh6-ud60.md, /home/user/holyagent/.git/holyagent/reports/assignment-0mw96qjlf-o4zi.md. Where they disagree with the current repository, the repository wins; say so in the report.",
+    "Seams (from a map of the tree before the registry landed; re-check): config/schema.ts PiProvider and KIMI_ROUTES (pattern for a CODEX_ROUTES table), pi/provider.ts ProviderProfile, PROVIDERS, routeModel, providerEnv, providerSource; config/pi-packages.json and scripts/update-dependencies.ts PI_PACKAGE_PINS for any package pin; integrations/pi/src/files.ts PI_FAMILY so the Codex provider selects the gpt-6 family for the root and specialists; the capability registry in config/capabilities.ts (add Luna Reserve as a capability entry applicable only with the Codex provider, default on; auto-review is a later PR, so do not add it).",
+    "context_management: the provider sends it only when pi.features.contextCompression (Billion Context) is off; with Billion Context on it sends none. Test both.",
+    "apply_patch: Codex's patch format and semantics; it sits alongside Pi's read, edit, write and bash (do not remove those).",
+    "Every third-party package at an exact pin moved by mise run deps:update; if the provider needs none, say so. The provider is its own module behind a narrow interface and can be turned off by choosing another pi.provider.",
+    "Update docs/pi (configuration and a provider page) for selecting Codex, its auth, the route table, Luna Reserve and the context_management rule."
+  ],
+  "constraints": [
+    "Before anything else, run `bun install --frozen-lockfile` in your worktree, because node_modules is not shared between worktrees; the prepare step installing lefthook hooks is expected.",
+    "Make no git writes (no commit, add, checkout, stash, branch) and no edits under .git/ or .holyagent/; the root commits. Report your changed paths.",
+    "Follow the repository rules in .claude/CLAUDE.md and AGENTS.md of the worktree: Effect for effects and errors with tagged errors (no try/catch, new Promise, Promise statics or async functions in runtime and CLI source), Effect Schema at data boundaries with onExcessProperty error, Bun APIs and the Bun Shell, JSDoc on every exported function and type.",
+    "Testing is unit tests and recorded or synthesized fixtures only: never start pi, a Pi session, T3 Code or a Kimi request.",
+    "Gates, run in your worktree: `bunx --no-install mise run build` (commit-ready generated output; the tree must have no unexplained changes after it) and `bunx --no-install mise run verify` (type-check, lint, format check, tests) must exit 0. Give the command, exit code and test counts.",
+    "Write `git diff` of your change (after the build) to a file outside the repository in /tmp/claude-0/-home-user-holyagent/43946df6-456d-58c6-bea3-7e958fcb9495/scratchpad and give its path as diff-file evidence.",
+    "Build only what the Assignment asks; name any further improvement in the report instead of adding it.",
+    "Do not check out other commits in any checkout.",
+    "Tests use recorded or synthesized fixtures only: no live Codex or OpenAI request, no pi process.",
+    "Do not implement auto-review, just-bash, fff, browse or the screen capability; later PRs do. Name in the report anything they will need from this PR.",
+    "Report in under 450 words; list the route table as implemented and every new config key and flag."
+  ],
+  "criteria": [
+    {
+      "text": "Selecting the Codex provider routes the root and every specialist role to the approved model and effort, and the gpt-6 family is used",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "apply_patch works per Codex's format with Pi read, edit, write and bash still present",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "context_management is sent only while Billion Context is off",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Luna Reserve is a Codex-only capability entry, default on, and behaves per the research",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The Kimi provider and existing defaults behave unchanged",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "Tests cover routing, apply_patch, context_management gating, Luna Reserve and auth handling from fixtures, each failing without the change",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "mise run build and mise run verify exit 0",
+      "blocking": true,
+      "dimension": "repo-standards"
+    },
+    {
+      "text": "Docs describe selecting and using the Codex provider",
+      "blocking": false,
+      "dimension": "style"
+    }
+  ],
+  "evidence": [
+    "checks-run",
+    "changed-paths",
+    "diff-file"
+  ],
+  "ownershipPaths": [
+    "packages/runtime/src",
+    "packages/runtime/tests",
+    "packages/integrations/pi",
+    "packages/integrations/claude/dist",
+    "scripts/update-dependencies.ts",
+    "docs/pi",
+    "docs/usage.md",
+    "bun.lock",
+    "package.json"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "agentId": "workflow:wf_b5cad32a-f52/assignment-0mw9krmo8-3qir",
+    "model": "sonnet",
+    "effort": "high",
+    "startedAt": "2026-11-09T18:08:41.864Z",
+    "finishedAt": "2026-11-09T18:48:14.263Z"
+  },
+  "result": "result: Codex provider added as `pi.provider: \"openai-codex\"`; every acceptance criterion is met and checked. It adds no third-party package or pin. Luna Reserve's usage endpoint is a best guess that I could not verify.\n\nchanged (worktree /home/user/holyagent-0.3.1-codex, branch release/0.3.1/feat/codex-provider):\nRuntime: `packages/runtime/src/pi/codex/` (new: `routes.ts`, `apply-patch.ts`, `context-management.ts`, `luna-reserve.ts`) and edits to `config/{schema,capabilities,packages}.ts`, `instructions/families.ts`, `pi/{provider,root-prompt,tools}.ts`, `setup/{pi-check,pi-install,pi-settings}.ts`.\nPi integration: new `src/codex.ts` and `src/families.ts`; edits to `src/{agents,extension,files,generate}.ts`.\nGenerated output: `packages/integrations/pi/dist` (including the new `dist/families/gpt-6/{agents,skills}`) and `packages/integrations/claude/dist/scripts/{holyagent,setup-tui}.js`.\nTests: new `codex-{provider,apply-patch,context-management,luna-reserve}.test.ts` under `packages/runtime/tests/pi/` and `packages/integrations/pi/tests/codex.test.ts`; existing tests updated and extended, plus new Codex tests in `packages/integrations/pi/tests/extension.test.ts`.\nDocs: `docs/pi/{providers,configuration,README}.md`, `docs/usage.md`.\n\nchecks:\n`bunx --no-install mise run build` -> exit 0; the tree after it has only the expected generated changes.\n`bunx --no-install mise run verify` -> exit 0: type-check clean, lint clean, 675 files formatted, 2876 pass, 0 fail (log in the scratchpad: `verify.log`).\n\n**Route table as implemented** (`CODEX_ROUTES`; model ids `gpt-6.1-sol`, `gpt-6.1-terra`, `gpt-6-luna`):\nRoot: `gpt-6.1-sol` high.\n`gpt-6-luna`: low for Explorer.map, Explorer.lookup, Librarian.lookup, Worker.validation; medium for Worker.mechanical, Worker.operations; high for Reviewer.audit.\n`gpt-6.1-terra`: medium for Explorer.trace, Librarian.research, Worker.integration, Reviewer.testing, Reviewer.artifact; high for Worker.implementation, Reviewer.code, Worker.visual, Reviewer.visual; xhigh for Worker.debugging, Reviewer.security.\nA route row a user overrides keeps the Codex value for the key it leaves out.\n\n**New config keys and flags:**\n`pi.provider` accepts `\"openai-codex\"`; the default stays Kimi.\n`pi.features.lunaReserve` defaults to true and is a registry entry with a new `provider: \"openai-codex\"` field.\nSetup flag `--luna-reserve on|off` and a setup screen row.\n`enabledCapabilities` takes an optional `provider`; doctor lists Luna Reserve only under Codex.\n\n**How the behaviours work:**\n`apply_patch` uses Codex's patch format, runs in the extension, and applies a patch whole or not at all. The root never has it.\n`apply_patch` is registered inactive for every provider and activated only for Codex specialists that have Write.\n`context_management` is sent only while Billion Context is off, with a threshold of 90% of the model's window. It keeps and replays the compaction item the server returns.\nThe GPT-6 family is used for the root prompt, each specialist prompt (swapped in by the extension), and the skill paths Pi lists.\n\nquestions: none.\n\nblockers: none.\n\nnotes:\n**Luna Reserve endpoint is unverified.** The usage URL (`GET .../backend-api/wham/usage`) and the `luna_reserve` banner come from third-party reports, not an OpenAI spec. Each is one constant in `luna-reserve.ts` if they turn out to differ.\n**Reserve routing is my design, not the research's.** The research had the package switch to a `gpt-reserve` model in the catalog; Pi's catalog lacks it, so I rewrite the request's `model` instead.\n**Setup screen shows the Luna Reserve row under Kimi too.** The offer list is not config-aware. The description says \"Codex provider only\".\n**`/skill:<name>` still reads the package's Kimi skill file.** Pi reads that file itself.\n**Repo disagreement:** the research said Pi's catalog had no GPT-6.1 models. Pi 1.5.0 in this repo lists all three, so no provider package is needed.\n**For the later auto-review PR:** the extension handlers go through `registerCodex` and `CodexSettings` in `packages/integrations/pi/src/codex.ts`. A reviewer pin or tool slots in beside them. `codexSettings(config)` is the one place that says the Codex provider is active.\n**Not implemented:** an Assignment that uses the screen capability running on Terra at medium or above. The later capability applies it.\n\nevidence:\nSelecting the Codex provider routes the root and every specialist role to the approved model and effort, and the gpt-6 family is used: `packages/runtime/tests/pi/codex-provider.test.ts` (all 19 rows), `packages/integrations/pi/tests/extension.test.ts` (\"under the Codex provider\": root prompt, specialist swap, skill paths), `packages/integrations/pi/tests/pi.test.ts` (\"other families\"); verify exit 0.\napply_patch works per Codex's format with Pi read, edit, write and bash still present: `codex-apply-patch.test.ts` (format, matching, atomicity, path refusal), `codex.test.ts` (the tool on a real folder), `codex-provider.test.ts` (tool lists keep read/write/edit/bash and add `apply_patch`).\ncontext_management is sent only while Billion Context is off: `codex.test.ts` (on, off, other provider, switching between requests), `codex-context-management.test.ts` (the gate and replay); verify exit 0.\nLuna Reserve is a Codex-only capability entry, default on, and behaves per the research: `codex-luna-reserve.test.ts` (entry fields, provider filter, trigger, banner, token handling) and `codex.test.ts` (enter, exit, no-offer and failure paths); entry at `packages/runtime/src/config/capabilities.ts`.\nThe Kimi provider and existing defaults behave unchanged: the existing Kimi suites pass (route table, readiness, tools, setup); explicit Kimi tests in `codex-provider.test.ts`; `bun test` has 0 failures. Existing tests changed only for the new provider literal, the new `lunaReserve` key, the extra registered tool and handlers, and the extra setup row.\nTests cover routing, apply_patch, context_management gating, Luna Reserve and auth handling from fixtures, each failing without the change: the new test files named above; the auth cases are in `codex-provider.test.ts` (\"auth handling\") and `codex-luna-reserve.test.ts` (\"the access token\"). All of this is new code, so no test passes on the base.\nmise run build and mise run verify exit 0: build exit 0; verify exit 0, 2876 pass, 0 fail.\nDocs describe selecting and using the Codex provider: `docs/pi/providers.md` (\"Codex (`openai-codex`)\"), `docs/pi/configuration.md`, `docs/usage.md` (\"The Codex provider\"), `docs/pi/README.md`.\nchecks-run: `bunx --no-install mise run build` -> 0; `bunx --no-install mise run verify` -> 0 (2876 pass, 0 fail).\nchanged-paths: the list under changed above (34 modified and 40 new files per `git status`).\ndiff-file: /tmp/claude-0/-home-user-holyagent/43946df6-456d-58c6-bea3-7e958fcb9495/scratchpad/codex-provider.diff\n",
+  "acceptance": {
+    "revision": 19,
+    "rationale": "All criteria evidenced by named tests; build and verify exit 0 (2876 pass); Luna Reserve endpoint unverified, flagged for review.",
+    "criteria": [
+      {
+        "criterion": "Selecting the Codex provider routes the root and every specialist role to the approved model and effort, and the gpt-6 family is used",
+        "support": "`packages/runtime/tests/pi/codex-provider.test.ts` (all 19 rows), `packages/integrations/pi/tests/extension.test.ts` (\"under the Codex provider\": root prompt, specialist swap, skill paths), `packages/integrations/pi/tests/pi.test.ts` (\"other families\"); verify exit 0."
+      },
+      {
+        "criterion": "apply_patch works per Codex's format with Pi read, edit, write and bash still present",
+        "support": "`codex-apply-patch.test.ts` (format, matching, atomicity, path refusal), `codex.test.ts` (the tool on a real folder), `codex-provider.test.ts` (tool lists keep read/write/edit/bash and add `apply_patch`)."
+      },
+      {
+        "criterion": "context_management is sent only while Billion Context is off",
+        "support": "`codex.test.ts` (on, off, other provider, switching between requests), `codex-context-management.test.ts` (the gate and replay); verify exit 0."
+      },
+      {
+        "criterion": "Luna Reserve is a Codex-only capability entry, default on, and behaves per the research",
+        "support": "`codex-luna-reserve.test.ts` (entry fields, provider filter, trigger, banner, token handling) and `codex.test.ts` (enter, exit, no-offer and failure paths); entry at `packages/runtime/src/config/capabilities.ts`."
+      },
+      {
+        "criterion": "The Kimi provider and existing defaults behave unchanged",
+        "support": "the existing Kimi suites pass (route table, readiness, tools, setup); explicit Kimi tests in `codex-provider.test.ts`; `bun test` has 0 failures. Existing tests changed only for the new provider literal, the new `lunaReserve` key, the extra registered tool and handlers, and the extra setup row."
+      },
+      {
+        "criterion": "Tests cover routing, apply_patch, context_management gating, Luna Reserve and auth handling from fixtures, each failing without the change",
+        "support": "the new test files named above; the auth cases are in `codex-provider.test.ts` (\"auth handling\") and `codex-luna-reserve.test.ts` (\"the access token\"). All of this is new code, so no test passes on the base."
+      },
+      {
+        "criterion": "mise run build and mise run verify exit 0",
+        "support": "build exit 0; verify exit 0, 2876 pass, 0 fail."
+      },
+      {
+        "criterion": "Docs describe selecting and using the Codex provider",
+        "support": "`docs/pi/providers.md` (\"Codex (`openai-codex`)\"), `docs/pi/configuration.md`, `docs/usage.md` (\"The Codex provider\"), `docs/pi/README.md`."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "checks-run",
+        "support": "`bunx --no-install mise run build` -> 0; `bunx --no-install mise run verify` -> 0 (2876 pass, 0 fail)."
+      },
+      {
+        "label": "changed-paths",
+        "support": "the list under changed above (34 modified and 40 new files per `git status`)."
+      },
+      {
+        "label": "diff-file",
+        "support": "/tmp/claude-0/-home-user-holyagent/43946df6-456d-58c6-bea3-7e958fcb9495/scratchpad/codex-provider.diff"
+      }
+    ]
+  },
+  "createdAt": "2026-11-09T18:08:41.864Z"
+}

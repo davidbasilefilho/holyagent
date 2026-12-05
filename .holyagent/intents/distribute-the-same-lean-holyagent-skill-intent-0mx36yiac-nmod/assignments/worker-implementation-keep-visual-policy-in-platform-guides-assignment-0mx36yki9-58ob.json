@@ -1,0 +1,26 @@
+{
+  "id": "assignment-0mx36yki9-58ob",
+  "intentId": "intent-0mx36yiac-nmod",
+  "intentRevision": 1,
+  "roleTask": "Worker.implementation",
+  "slug": "keep-visual-policy-in-platform-guides",
+  "objective": "Keep visual policy in platform guides and the responsible root and Reviewer.visual",
+  "state": "Cancelled",
+  "scope": [],
+  "constraints": [],
+  "criteria": [
+    {
+      "text": "Preserve controlled inspection, acceptance and platform-specific evidence without adding skill exposure",
+      "blocking": true,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "packages/runtime/src/instructions/requirements"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "result": "stopped: Administrative retirement during state reconciliation. The implemented visual policy refactor is covered by combined candidate #198. Keep rollout and managed validation separate. No specialist was launched or accepted from this record.\n",
+  "createdAt": "2026-11-30T11:35:16.306Z"
+}

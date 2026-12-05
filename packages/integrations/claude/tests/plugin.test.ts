@@ -1,11 +1,14 @@
 import { describe, expect, test } from "bun:test"
 import { readdirSync, readFileSync } from "node:fs"
+import { mkdtemp, rm } from "node:fs/promises"
+import { tmpdir } from "node:os"
 import { join } from "node:path"
 
 import { $ } from "bun"
 
 import { ROUTES } from "../../../runtime/src/domain/route.ts"
 import { ROOT_CORE_FILES } from "../../../runtime/src/instructions/claude-5.5/root-core.ts"
+import { build } from "../build.ts"
 import packageJson from "../package.json" with { type: "json" }
 import {
   BUILTIN_TOOLS,
@@ -20,6 +23,7 @@ import {
   SPECIALIST_SECTIONS,
   WRITING_BAR_SECTION,
 } from "../src/agents.ts"
+import { DIST_DIRECTORY, VENDOR_DIRECTORY } from "../src/files.ts"
 import { generate, GENERATED_PATHS, MARKETPLACE_PATH } from "../src/generate.ts"
 import { fresh, PLUGIN, ROOT } from "./built.ts"
 
@@ -65,9 +69,32 @@ describe("the generated plugin is in step with its sources", () => {
     }
   })
 
-  test("the generated paths hold no file the build does not make", async () => {
-    const committed = (await Promise.all(GENERATED_PATHS.map(filesBelow))).flat().toSorted()
+  test("the generated paths hold no file the build does not make, except the vendored tools", async () => {
+    const committed = (await Promise.all(GENERATED_PATHS.map(filesBelow)))
+      .flat()
+      .filter((path) => !path.startsWith(`${VENDOR_DIRECTORY}/`))
+      .toSorted()
     expect(committed).toEqual(generated.map((file) => file.path))
+  })
+
+  test("a build keeps the vendored tools where they are and removes any other file of the plugin", async () => {
+    const root = await mkdtemp(join(tmpdir(), "holyagent-keep-"))
+    const kept = join(root, VENDOR_DIRECTORY, "linux-x64", "rg")
+    const stale = join(root, DIST_DIRECTORY, "scripts", "stale.txt")
+    await Bun.write(kept, "program")
+    await Bun.write(stale, "old")
+    await build(root)
+    expect({
+      kept: await Bun.file(kept).text(),
+      stale: await Bun.file(stale).exists(),
+      wrapper: await Bun.file(join(root, DIST_DIRECTORY, "scripts", "holyagent")).exists(),
+    }).toEqual({ kept: "program", stale: false, wrapper: true })
+    await rm(root, { recursive: true, force: true })
+  })
+
+  test("the plugin has no top-level bin folder, which claude.ai refuses", () => {
+    expect(readdirSync(PLUGIN)).not.toContain("bin")
+    expect(generated.filter((file) => file.path.startsWith(`${DIST_DIRECTORY}/bin/`))).toEqual([])
   })
 
   test("the plugin ships no prebuilt workflow: the root writes each script on the spot", () => {
@@ -129,16 +156,19 @@ describe("manifests", () => {
       name: "holyagent",
       version: packageJson.version,
       author: { name: "davidbasilefilho" },
-      dependencies: ["billion-context@billion-context", "exa@claude-plugins-official"],
+      license: "Apache-2.0",
     })
-    expect(manifest).not.toHaveProperty("license")
+  })
+
+  test("nothing depends on another plugin: web work goes through the Exa connector", () => {
+    expect(manifest).not.toHaveProperty("dependencies")
+    expect(marketplace).not.toHaveProperty("allowCrossMarketplaceDependenciesOn")
   })
 
   test("the marketplace points at the built plugin with the same version", () => {
     expect(marketplace).toMatchObject({
       name: "holyagent",
       owner: { name: "davidbasilefilho" },
-      allowCrossMarketplaceDependenciesOn: ["billion-context", "claude-plugins-official"],
       plugins: [
         {
           name: "holyagent",
@@ -163,17 +193,24 @@ describe("hooks", () => {
   }
   const command = (name: string, extra: Record<string, unknown> = {}) => ({
     type: "command",
-    command: "${CLAUDE_PLUGIN_ROOT}/scripts/holyagent",
-    args: ["hook", name],
+    command: "bun",
+    args: [
+      "--no-env-file",
+      "--config=${CLAUDE_PLUGIN_ROOT}/scripts/empty-bunfig.toml",
+      "${CLAUDE_PLUGIN_ROOT}/scripts/holyagent.js",
+      "hook",
+      name,
+    ],
     timeout: 10,
     ...extra,
   })
 
-  test("are exactly the session, subagent-start, reminder, workflow and launch hooks, in exec form through the wrapper", () => {
+  test("are exactly the session, rules, subagent-start, reminder, workflow and launch hooks, in exec form that runs bun on the bundle, with no shell", () => {
     expect(hooks).toEqual({
       SessionStart: [
         { matcher: "startup|resume|clear|compact", hooks: [command("session-start")] },
       ],
+      UserPromptSubmit: [{ hooks: [command("root-rules")] }],
       SubagentStart: [{ hooks: [command("subagent-start")] }],
       PreToolUse: [
         {
@@ -184,6 +221,7 @@ describe("hooks", () => {
           ],
         },
         { matcher: "Workflow", hooks: [command("workflow", { onFailure: "block" })] },
+        { hooks: [command("root-rules")] },
       ],
       PostToolUse: [{ matcher: "Agent", hooks: [command("agent-launch")] }],
     })
@@ -196,10 +234,23 @@ describe("hooks", () => {
       expect(hook).not.toHaveProperty("onFailure")
   })
 
+  test("the rules hook runs for every prompt and every tool and never blocks", () => {
+    const rules = [...(hooks.UserPromptSubmit ?? []), ...(hooks.PreToolUse ?? [])].filter((group) =>
+      group.hooks.some((hook) => (hook.args as Array<string>).at(-1) === "root-rules"),
+    )
+    expect(rules.map((group) => [group.matcher, group.hooks.length])).toEqual([
+      [undefined, 1],
+      [undefined, 1],
+    ])
+    for (const hook of rules.flatMap((group) => group.hooks))
+      expect(hook).not.toHaveProperty("onFailure")
+  })
+
   test("no hook that carries version-control rules can block, and no hook is a Bash guard", () => {
     const carriers = [...(hooks.SubagentStart ?? []), ...(hooks.PreToolUse ?? [])]
       .filter((group) => group.matcher !== "Workflow")
       .flatMap((group) => group.hooks)
+      .filter((hook) => (hook.args as Array<string>).at(-1) !== "root-rules")
     expect(carriers).toHaveLength(3)
     for (const hook of carriers) expect(hook).not.toHaveProperty("onFailure")
     expect(JSON.stringify(hooks)).not.toContain("redirect")
@@ -270,6 +321,13 @@ describe("agents", () => {
       "update_plan",
     ])
       expect({ rule, count: content.split(rule).length - 1 }).toEqual({ rule, count: 1 })
+  })
+
+  test("the static root text holds no cloud identity guidance: the session-start hook adds it in a cloud session", () => {
+    const content = agent("holyagent")?.content ?? ""
+    for (const part of ["get_me", "vcs identity", "users.noreply.github.com"])
+      expect({ part, found: content.includes(part) }).toEqual({ part, found: false })
+    expect(content).toContain("commits use the configured git identity")
   })
 
   test("the session reminder states each of the user's behavior rules once", () => {
@@ -405,10 +463,11 @@ describe("agents", () => {
     }
   })
 
-  test("each role keeps exactly its previous built-in tools, less the native web tools", () => {
+  test("each role keeps exactly its built-in tools, with Grep and Glob only where there is no Bash", () => {
     const reading = ["Read", "Grep", "Glob"]
-    const writing = [...reading, "Write", "Edit", "Bash", "Monitor"]
-    const shell = [...reading, "Bash", "Monitor"]
+    // A role with Bash searches with the bundled ripgrep and fd, so it has no Grep or Glob.
+    const writing = ["Read", "Write", "Edit", "Bash", "Monitor"]
+    const shell = ["Read", "Bash", "Monitor"]
     const previous: Record<string, ReadonlyArray<string>> = {
       holyagent: [
         "Agent",
@@ -421,7 +480,7 @@ describe("agents", () => {
         "TaskUpdate",
         "TaskList",
         "TaskGet",
-        ...reading,
+        "Read",
         "Bash",
       ],
       "explorer-map": reading,

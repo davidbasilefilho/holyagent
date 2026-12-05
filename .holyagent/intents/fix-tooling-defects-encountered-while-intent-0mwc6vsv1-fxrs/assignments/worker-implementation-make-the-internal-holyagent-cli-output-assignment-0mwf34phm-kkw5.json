@@ -1,0 +1,67 @@
+{
+  "id": "assignment-0mwf34phm-kkw5",
+  "intentId": "intent-0mwc6vsv1-fxrs",
+  "intentRevision": 6,
+  "roleTask": "Worker.implementation",
+  "slug": "make-the-internal-holyagent-cli-output",
+  "objective": "Make the internal HolyAgent CLI output plain text and concise natural-language guidance.",
+  "state": "Succeeded",
+  "scope": [
+    "Internal CLI messages/emission/help/errors/version, focused regression coverage and accurate docs."
+  ],
+  "constraints": [
+    "Workonly /workspace/work/holyagent-034-cli fromacceptedc3. Read repoAGENTS/.claude andappropriateimplementationrole; instruction-writing skill for model-facing output wording. Userexplicitnewrequest persisted toolsIntent6 andumbrella14. ProducttextEnglish perrepo; userconversationPortuguese. InternalCLI only (bundledscripts used byagentsPi/Claude), no publicsetupUIredesign. No liveuserPC/modelrequests/depschanges/subagents/actualVCS/.git/.holyagentwrites. RootownsVCS/state. TempCLI/Gitfixturesallowed.",
+    "All internalCLI textualoutput NOANSI/colors/bold/styling/terminalescapesequences regardlessTTY,NO_COLOR,FORCE_COLOR/CLICOLOR_FORCE etc. Avoid decoratedUI/spinners/icons forCLIguidance. Use short natural-language prompt-like help/error/confirmationinstructions that tellagent relevant nextaction, retain exact validationpath/identifiers/error semantics. Version identity canremainnecessaryplainversionstring; don'tpadwithfluff. Preserve stdout/stderr/exitcodes/cancellation andstrictschemaerrors.",
+    "Preserve necessary structured facts (Intentrequirements/Assignmentcriteria/IDs/state/dispatchprompt) in existing plain data format where consumed, not artificiallyturnallrecorddataintoambiguousprose. No silent metadata truncation. Avoidinventingnewprotocol/--json modes unlessactualneedprovenandrootsettled. No genericnatural-language reinterpretation ofmachineerrorclasses; precise usefulfeedbackwithoutdumpingexcessdata. Existing explicitmachinedata staysplain, human-readableguidancebecomesnaturalshort. Applysharedemissiononceforbothhosts, notperharnessduplicates.",
+    "Inspect rg/fd/rawpassthrough andnestedsubprocessstderr forANSI bypass; neverstripnecessaryfilecontent/JSONbytes silently. Prefer disableformatting atownedproducer/invocation andsafelyrenderterminalcontrols whereoutputboundaryneedsit; handleescapechunkscorrectlyifstreaming. Do not breakCLIpassthroughargument/exit semantics. RootDnativebranch nowaddsprivatecancellationIPC inhooks/pi-entry.ts/cli/main.ts andstate/store.ts, plusassignmentreportJSONinput; keepoutputchangeslocalized/reportmergeseams, don'teditotherbranch.",
+    "Baselineproveexistinguserissue/currentoutput examples, meaningfulcolored-env/TTY-likehostparameter tests forhelp/error/version/confirmations+stablefacts acrossPiClaude. Update exactexpectedmessagetests onlywhenintendedmeaningpreserved; don'tweakenvalidators. Addactualversiononlyifexistingcontractmissingandnaturalextensionneeded; stateanynewAPI. No hugephrase-by-phrasegoldenmirror tests. Run focusedCLI+affectedtests/type/lint/fmt via mise; generatedbuild/fullverifyrootlater.",
+    "Env MISE_DATA_DIR=/workspace/work/tools/mise/data MISE_CACHE_DIR=/workspace/work/tools/mise/cache MISE_STATE_DIR=/workspace/work/tools/mise/state MISE_CONFIG_DIR=/workspace/work/tools/mise/config PATH=/workspace/work/tools/mise/bin:/workspace/work/tools/bun/bin:$PATH. Frozeninstall --ignore-scripts ifneeded. Reportnewtoolingissueswithrepro. Keepworkingthroughrequestedcode+checks; sourceoutsideownershipaskfirst.",
+    "JSON /workspace/work/034/plain-cli-report.json correctCLIshape/exactkeys; diff /workspace/work/034/plain-cli.diff. Includecompactbefore/after examples. Final<=300words/logsexternal."
+  ],
+  "criteria": [
+    {
+      "text": "Internal CLI emits plain undecorated text across hosts even under forced-color conditions",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Help errors version and confirmations use short natural guidance while preserving essential data",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Exit stderr schemas cancellation and structured record contracts remain compatible",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "Focused plain-output and affected CLI checks pass without unrelated UI changes",
+      "blocking": true,
+      "dimension": "tests"
+    }
+  ],
+  "evidence": [
+    "checks-run",
+    "changed-paths",
+    "diff-file",
+    "before-after"
+  ],
+  "ownershipPaths": [
+    "packages/runtime/src/cli",
+    "packages/runtime/src/hooks/pi-entry.ts",
+    "packages/runtime/tests/cli-output.test.ts",
+    "packages/runtime/tests/cli.test.ts",
+    "docs/agent-cli-output.md"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "agentId": "/root/r034_handoff_command",
+    "model": "sonnet",
+    "effort": "high",
+    "startedAt": "2026-11-13T14:41:36.010Z",
+    "finishedAt": "2026-11-13T14:58:26.865Z"
+  },
+  "result": "status: done\nchanged:\n- packages/runtime/src/cli/errors.ts\n- packages/runtime/src/cli/program.ts\n- packages/runtime/src/cli/tools.ts\n- packages/runtime/tests/cli-output.test.ts\n- packages/runtime/tests/tools.test.ts\n- docs/agent-cli-output.md\nchecks:\n- bun test packages/runtime/tests/cli-output.test.ts (before repair) -> exit 1\n- bun test packages/runtime/tests/cli-output.test.ts packages/runtime/tests/cli.test.ts packages/runtime/tests/tools.test.ts packages/runtime/tests/stdin.test.ts -> exit 0\n- bunx --no-install mise run check -> exit 0\n- bunx --no-install mise run lint -> exit 0\n- bunx --no-install mise run fmt:check -> exit 0\nnotes:\n- 167 tests passed, 2 skipped (Windows and unavailable fd), 0 failed. Build/full verify deferred. Search output escapes terminal controls rather than preserving byte-for-byte stdout; files stay unchanged. Bun.spawn is used for concurrent backpressured stdout/stderr streaming and split UTF-8 control handling. The CLI main entry is a merge seam with native cancellation work.\nevidence:\n- Internal CLI emits plain undecorated text across hosts even under forced-color conditions: Forced-color Pi/Claude guidance tests and actual rg --color=always test pass; child-generated and split stdout/stderr controls are escaped.\n- Help errors version and confirmations use short natural guidance while preserving essential data: Top help and acceptance/state hints shortened; version unchanged; structured Intent confirmations and requirements verified.\n- Exit stderr schemas cancellation and structured record contracts remain compatible: Search arguments pass unchanged; actual rg -e and --glob incomplete-option exit codes match direct execution. Schema, exit and record tests pass; child is killed on interruption.\n- Focused plain-output and affected CLI checks pass without unrelated UI changes: Focused suite exit 0: 167 pass, 2 skip; type, lint, format exit 0.\n- checks-run: Commands and exits above; no build or full verification.\n- changed-paths: See changed_paths; tools.test.ts was explicitly authorized by root.\n- diff-file: /workspace/work/034/plain-cli.diff\n- before-after: Before, rg --color=always emitted ESC styling and a malformed command echoed raw ESC; after, terminal controls appear as \\u001b without altering search arguments. Top help now starts 'Run holyagent <command> [args].'",
+  "createdAt": "2026-11-13T14:41:36.010Z"
+}

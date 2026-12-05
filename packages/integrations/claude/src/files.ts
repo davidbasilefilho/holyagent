@@ -1,10 +1,19 @@
 import { join } from "node:path"
 
+import { toPosix } from "../../../runtime/src/domain/paths.ts"
+
 /** The plugin's folder, relative to the repository root. */
 export const PLUGIN_DIRECTORY = "packages/integrations/claude"
 
 /** The built plugin that Claude Code loads, relative to the repository root. */
 export const DIST_DIRECTORY = `${PLUGIN_DIRECTORY}/dist`
+
+/**
+ * The bundled ripgrep and fd with their licenses, relative to the repository root. Unlike the rest
+ * of the built plugin, `build.ts` leaves it in place: `scripts/vendor.ts` fills it from the pinned
+ * release archives, so a build needs no network.
+ */
+export const VENDOR_DIRECTORY = `${DIST_DIRECTORY}/scripts/vendor`
 
 /**
  * Anthropic's `frontend-design` skill, kept byte for byte as it ships (its `SKILL.md` and
@@ -32,9 +41,9 @@ export const readSource = (path: string): Promise<string> => Bun.file(join(REPOS
 
 /** The files below a folder of the repository, as paths relative to it, in a stable order. */
 export const listFiles = async (directory: string): Promise<ReadonlyArray<string>> =>
-  (
-    await Array.fromAsync(new Bun.Glob("**/*").scan({ cwd: join(REPOSITORY, directory) }))
-  ).toSorted()
+  (await Array.fromAsync(new Bun.Glob("**/*").scan({ cwd: join(REPOSITORY, directory) })))
+    .map((path) => toPosix(path))
+    .toSorted()
 
 /** The note a generated file carries, where its format allows one. */
 export const generatedNote = (source: string): string =>

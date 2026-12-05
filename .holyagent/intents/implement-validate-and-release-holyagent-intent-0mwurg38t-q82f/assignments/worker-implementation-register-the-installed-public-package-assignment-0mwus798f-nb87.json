@@ -1,0 +1,32 @@
+{
+  "id": "assignment-0mwus798f-nb87",
+  "intentId": "intent-0mwurg38t-q82f",
+  "intentRevision": 1,
+  "roleTask": "Worker.implementation",
+  "slug": "register-the-installed-public-package",
+  "objective": "Register the installed public package through Pi setup without creating duplicate registrations",
+  "state": "Cancelled",
+  "scope": [],
+  "constraints": [],
+  "criteria": [
+    {
+      "text": "Two setup runs register the installed HolyAgent release once without replacing Pi or user sources",
+      "blocking": true,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "packages/core/src/setup/pi-install.ts"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "high",
+    "startedAt": "2026-11-24T14:19:57.951Z",
+    "finishedAt": "2026-11-30T16:33:37.896Z"
+  },
+  "result": "stopped: Administrative retirement during the state audit. This record is for obsolete release Intent revision 1. No specialist launch id or worktree was recorded, and no report was accepted or recovered for this Assignment. Retire the placeholder, not any independently verified artifact. The active revision 2 and its proven implementation and verification records remain separate.\n",
+  "createdAt": "2026-11-24T14:19:57.951Z"
+}

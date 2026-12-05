@@ -1,0 +1,57 @@
+{
+  "id": "assignment-0mwt5kra8-wovv",
+  "intentId": "intent-0mwt545nb-kix4",
+  "intentRevision": 3,
+  "roleTask": "Worker.validation",
+  "slug": "verify-existing-json-state-schemas-and",
+  "objective": "Verify existing JSON state schemas and add installed package regression coverage for the public and agent CLI contracts, including native Windows launching.",
+  "state": "Succeeded",
+  "scope": [],
+  "constraints": [],
+  "criteria": [
+    {
+      "text": "The generated tarball installs both executables and exercises their contracts outside the repository",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "Existing JSON state survives operations and invalid state is refused",
+      "blocking": true,
+      "dimension": "regressions"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [],
+  "operationalResources": [
+    {
+      "kind": "local-path",
+      "target": "/tmp/holyagent-release-contract-tests"
+    }
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "agentId": "cli_contract_tests",
+    "model": "haiku",
+    "effort": "medium",
+    "startedAt": "2026-11-23T10:58:50.528Z",
+    "finishedAt": "2026-11-23T11:29:57.584Z"
+  },
+  "result": "result: Verified the two installed commands and the structured state compatibility path.\nchanged: The packed agent CLI and state integration test.\nchecks: Packed test passed 180 assertions on Linux. Migration suite passed.\nblockers: Native Windows runs in GitHub CI.\nquestions: None.\nnotes: Used actual 0.3.3 JSON state.\nevidence:\nThe generated tarball installs both executables and exercises their contracts outside the repository: The suite installed the generated tarball offline, used help and version aliases, and checked a real PTY and open stdin.\nExisting JSON state survives operations and invalid state is refused: The suite updated the old fixture in place and refused invalid JSON without rewriting the bytes.\n",
+  "acceptance": {
+    "revision": 3,
+    "rationale": "The packed install and state schema gates passed on the release tree, including native Windows.",
+    "criteria": [
+      {
+        "criterion": "The generated tarball installs both executables and exercises their contracts outside the repository",
+        "support": "The suite installed the generated tarball offline, used help and version aliases, and checked a real PTY and open stdin."
+      },
+      {
+        "criterion": "Existing JSON state survives operations and invalid state is refused",
+        "support": "The suite updated the old fixture in place and refused invalid JSON without rewriting the bytes."
+      }
+    ],
+    "evidence": []
+  },
+  "createdAt": "2026-11-23T10:58:50.528Z"
+}

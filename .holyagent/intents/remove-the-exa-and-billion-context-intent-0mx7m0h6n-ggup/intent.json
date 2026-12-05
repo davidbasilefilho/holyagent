@@ -1,0 +1,12 @@
+{
+  "id": "intent-0mx7m0h6n-ggup",
+  "slug": "remove-the-exa-and-billion-context",
+  "objective": "Remove the Exa and Billion Context dependencies from the Claude Code integration only.",
+  "requirements": [
+    "In the Claude Code integration, remove the Exa connector dependency (librarian agents, packages/integrations/claude/src/agents.ts, its tests, docs/components.md) and any Billion Context remnant (none found in the Claude integration on dev at f972c66d), using Claude Code's native web search once setup stops denying it (intent-0mx7lyooo-cvss). The Pi integration keeps Exa (pi-web-kit) and Billion Context unchanged.",
+    "Part of intent-0mx7kpcry-wq5e (0.4.0 review); weigh efficiency (cost, cache, latency), precision and review, security, performance and adaptation without inefficient ceremony."
+  ],
+  "revision": 1,
+  "state": "Open",
+  "createdAt": "2026-12-03T13:47:44.255Z"
+}

@@ -1,0 +1,116 @@
+{
+  "id": "assignment-0mw8sj414-07fi",
+  "intentId": "intent-0mw6ry92f-k0w1",
+  "intentRevision": 4,
+  "roleTask": "Worker.debugging",
+  "slug": "make-the-pi-extension-tests-pass-on-the",
+  "objective": "Make the Pi extension tests pass on the windows-latest CI job for PR #88 (release/0.3.0/fix/pi-windows-launch) without weakening them, and fix any real Windows defect they expose in the Bun lookup or launch.",
+  "state": "Succeeded",
+  "scope": [
+    "Worktree /home/user/holyagent-0.3.0-win on branch release/0.3.0/fix/pi-windows-launch at 2ae0549.",
+    "CI log of the failing windows job at cc85aa7 (same tree): /tmp/claude-0/-home-user-holyagent/43946df6-456d-58c6-bea3-7e958fcb9495/scratchpad/win-88.log; 103 of 2426 tests fail, all in packages/integrations/pi/tests (extension.test.ts, session-context.test.ts, contract.test.ts and the Bun lookup tests). Unique failing names: /tmp/claude-0/-home-user-holyagent/43946df6-456d-58c6-bea3-7e958fcb9495/scratchpad/win-88-fails.txt.",
+    "Representative failure: \"holyagent config \\work\\project\\.holyagent failed: Bun was not found on PATH or in BUN_INSTALL/bin or ~/.bun/bin (neither BUN_INSTALL nor the home folder is set)\". The tests stub Bun as /stub/bin/bun with BUN_SEARCH; on real win32 the lookup skips driveless PATH entries and may look for bun.exe, so the stub is never found and every collection fails closed (status calls empty, holyagent-notice instead of holyagent-context). The finding Bun unit tests and a Windows package root tests fail too, and several tests hit the 5 s timeout.",
+    "Relevant source: packages/integrations/pi/src/extension.ts (Bun lookup, exec, cmd.exe launch), packages/integrations/pi/src/bun-flags.ts."
+  ],
+  "constraints": [
+    "Before anything else, run `bun install --frozen-lockfile` in your worktree, because node_modules is not shared between worktrees; the prepare step installing lefthook hooks is expected.",
+    "Make no git writes (no commit, add, checkout, stash, branch) and no edits under .git/ or .holyagent/; the root commits. Report your changed paths.",
+    "Follow the repository rules in .claude/CLAUDE.md and AGENTS.md of the worktree: Effect for effects and errors with tagged errors (no try/catch, new Promise, Promise statics or async functions in runtime and CLI source), Effect Schema at data boundaries with onExcessProperty error, Bun APIs and the Bun Shell, JSDoc on every exported function and type.",
+    "Testing is unit tests and recorded or synthesized fixtures only: never start pi, a Pi session, T3 Code or a Kimi request.",
+    "Gates, run in your worktree: `bunx --no-install mise run build` (commit-ready generated output; the tree must have no unexplained changes after it) and `bunx --no-install mise run verify` (type-check, lint, format check, tests) must exit 0. Give the command, exit code and test counts.",
+    "Write `git diff` of your change (after the build) to a file outside the repository in /tmp/claude-0/-home-user-holyagent/43946df6-456d-58c6-bea3-7e958fcb9495/scratchpad and give its path as diff-file evidence.",
+    "Build only what the Assignment asks; name any further improvement in the report instead of adding it.",
+    "Report in under 400 words; put long logs in a file in the scratchpad above and give its path.",
+    "Never skip, disable, quarantine or loosen a test to get green (no skipIf on win32, no weakened assertion): each test must keep asserting the behaviour it names on every platform, because CI on windows-latest is the only native-Windows proof this change has.",
+    "Where a test needs POSIX-shaped behaviour, inject the platform and paths the code already accepts (platformPath, the BUN stub, BUN_SEARCH, runtimeArgs) rather than relying on process.platform; where a test asserts Windows behaviour, make the stubs Windows-valid (a drive-letter path, bun.exe). Where the product code is wrong on real Windows (for example it cannot find bun.exe on a Windows PATH), fix the code and add a test for it.",
+    "You cannot run Windows here: reproduce by forcing the platform the code reads to win32 in the test process (for example by stubbing process.platform or the injected platform) and show the failing set before and after; state which failures you could not reproduce that way."
+  ],
+  "criteria": [
+    {
+      "text": "With the platform forced to win32, every test in packages/integrations/pi/tests that failed in the CI log passes, and the report shows the failing count before and after",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "No test is skipped, removed or loosened; each keeps asserting its named behaviour on every platform",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "Any product-code defect on real Windows is fixed with a test that fails without the fix",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "mise run build leaves no unexplained changes and mise run verify exits 0 on Linux",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "The change stays inside the Assignment scope and ownership paths",
+      "blocking": true,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [
+    "checks-run",
+    "changed-paths",
+    "diff-file"
+  ],
+  "ownershipPaths": [
+    "packages/integrations/pi/src",
+    "packages/integrations/pi/tests"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "followUpOf": "assignment-0mw8s3phz-nmro",
+  "specialist": {
+    "agentId": "workflow:wf_f88ac27c-258/assignment-0mw8sj414-07fi",
+    "model": "sonnet",
+    "effort": "high",
+    "startedAt": "2026-11-09T04:58:15.209Z",
+    "finishedAt": "2026-11-09T05:11:07.950Z"
+  },
+  "result": "result: Fixed. With `process.platform` forced to win32, the Pi tests went from 94 failures to 0. The cause was in the tests only; I found no real Windows defect in `findBun` or the launch.\n\nchanged:\n/home/user/holyagent-0.3.0-win/packages/integrations/pi/tests/extension.test.ts\n/home/user/holyagent-0.3.0-win/packages/integrations/pi/tests/contract.test.ts\nNo source changes.\n\n**Cause:** The tests left `platform` unset, so `createExtension` read the runner's real platform. On windows-latest it looked for `bun.exe` and dropped the driveless `/stub/bin` entry. The stub was never found, so every collection failed closed.\nThe Bun lookup unit tests passed `{ join }` from `node:path`, which is `win32.join` on Windows.\nA few lookup tests compared POSIX literals such as `/opt/bun/bin/bun` against paths built with the real path module.\n\n**Fix (test side only):**\nThe `run` harness and every direct `createExtension` call now pass `platform: \"linux\"`.\nA test that wants Windows still passes `platform: \"win32\"`, as before.\n`BUN` is `join(\"/stub/bin\", \"bun\")` in both test files, so it matches what the extension builds on either OS.\nThe `findBun(\"linux\", …)` unit tests use `posix`. The local `posix` env constant is renamed `unix`.\nFour extension-level lookup tests use a POSIX package root and path module (`POSIX`, `/pkg`) and compare against `POSIX_BUNDLED`, mirroring the existing Windows tests.\n\n**Reproduction:** I could not run Windows, so I forced the platform in a bun preload.\n**Preload 1** (`process.platform = win32`, in `scratchpad/winpre/pre.ts`): 94 of the 103 CI failures reproduced, and 0 failed afterwards. Before: 94 fail, 200 pass. After: 0 fail, 294 pass (`/…/scratchpad/pi-after.log`).\n**Preload 2** (adds `node:path.join` = `win32.join`, `pre-join.ts`): the 9 remaining CI failures, the `findBun` unit tests, reproduce here. Before, the \"finding Bun\" tests had 12 failures and 8 passes. After: 20 pass, 0 fail.\nPreload 2 breaks real-filesystem tests, so I did not use it for the full run. The 9 `findBun` failures are CI-only without it.\nI cannot confirm real `win32` filesystem behaviour. CI is the proof.\n\n**Tree:** The fake-path runs left stray `\\tmp\\holyagent-pi-*` folders under `packages/integrations/pi`. I deleted them, and `git status` shows only the two test files.\n\nchecks:\n`bunx --no-install mise run build` -> exit 0, tree unchanged apart from my two files.\n`bunx --no-install mise run verify` -> exit 0, 2438 pass, 0 fail across 79 files.\n`bun install --frozen-lockfile` -> OK.\n\nblockers: none\nquestions: none\nnotes: The lookup tests now pin `platform: \"linux\"`, so nothing in this change asserts the real default platform. The Windows paths stay covered by the explicit `win32` tests.\n\nevidence:\nWith the platform forced to win32, every test in packages/integrations/pi/tests that failed in the CI log passes, and the report shows the failing count before and after: 94 fail before, 0 after (294 pass) with preload 1. The 9 `findBun` unit tests failed and now pass under preload 2. The log is /tmp/claude-0/-home-user-holyagent/43946df6-456d-58c6-bea3-7e958fcb9495/scratchpad/pi-after.log.\nNo test is skipped, removed or loosened; each keeps asserting its named behaviour on every platform: the diff has no skip, only or todo lines. Only the injected platform, stub paths and POSIX constants changed, and no assertion was weakened.\nAny product-code defect on real Windows is fixed with a test that fails without the fix: no product defect found. The failures were all harness defaults, and the \"before\" runs above are the red evidence.\nmise run build leaves no unexplained changes and mise run verify exits 0 on Linux: build exit 0 and verify exit 0 (2438 pass, 0 fail). Logs are in /tmp/claude-0/-home-user-holyagent/43946df6-456d-58c6-bea3-7e958fcb9495/scratchpad/win-build.log and win-verify.log.\nThe change stays inside the Assignment scope and ownership paths: only the two files under packages/integrations/pi/tests changed.\nchecks-run: see checks above.\nchanged-paths: packages/integrations/pi/tests/extension.test.ts and packages/integrations/pi/tests/contract.test.ts.\ndiff-file: /tmp/claude-0/-home-user-holyagent/43946df6-456d-58c6-bea3-7e958fcb9495/scratchpad/win-fix.diff\n",
+  "acceptance": {
+    "revision": 4,
+    "rationale": "Cause is the tests reading the runner's platform; forcing win32 reproduced 94+9 = 103 failures and all pass after; verify 2438/0; test files only.",
+    "criteria": [
+      {
+        "criterion": "With the platform forced to win32, every test in packages/integrations/pi/tests that failed in the CI log passes, and the report shows the failing count before and after",
+        "support": "94 fail before, 0 after (294 pass) with preload 1. The 9 `findBun` unit tests failed and now pass under preload 2. The log is /tmp/claude-0/-home-user-holyagent/43946df6-456d-58c6-bea3-7e958fcb9495/scratchpad/pi-after.log."
+      },
+      {
+        "criterion": "No test is skipped, removed or loosened; each keeps asserting its named behaviour on every platform",
+        "support": "the diff has no skip, only or todo lines. Only the injected platform, stub paths and POSIX constants changed, and no assertion was weakened."
+      },
+      {
+        "criterion": "Any product-code defect on real Windows is fixed with a test that fails without the fix",
+        "support": "no product defect found. The failures were all harness defaults, and the \"before\" runs above are the red evidence."
+      },
+      {
+        "criterion": "mise run build leaves no unexplained changes and mise run verify exits 0 on Linux",
+        "support": "build exit 0 and verify exit 0 (2438 pass, 0 fail). Logs are in /tmp/claude-0/-home-user-holyagent/43946df6-456d-58c6-bea3-7e958fcb9495/scratchpad/win-build.log and win-verify.log."
+      },
+      {
+        "criterion": "The change stays inside the Assignment scope and ownership paths",
+        "support": "only the two files under packages/integrations/pi/tests changed."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "checks-run",
+        "support": "see checks above."
+      },
+      {
+        "label": "changed-paths",
+        "support": "packages/integrations/pi/tests/extension.test.ts and packages/integrations/pi/tests/contract.test.ts."
+      },
+      {
+        "label": "diff-file",
+        "support": "/tmp/claude-0/-home-user-holyagent/43946df6-456d-58c6-bea3-7e958fcb9495/scratchpad/win-fix.diff"
+      }
+    ]
+  },
+  "createdAt": "2026-11-09T04:58:15.209Z"
+}

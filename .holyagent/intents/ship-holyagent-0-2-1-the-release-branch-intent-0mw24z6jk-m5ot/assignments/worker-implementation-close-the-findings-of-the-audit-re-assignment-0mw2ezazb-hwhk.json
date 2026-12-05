@@ -1,0 +1,77 @@
+{
+  "id": "assignment-0mw2ezazb-hwhk",
+  "intentId": "intent-0mw24z6jk-m5ot",
+  "intentRevision": 4,
+  "roleTask": "Worker.implementation",
+  "slug": "close-the-findings-of-the-audit-re",
+  "objective": "Close the findings of the audit re-reviews on release/0.2.1/fix/audit (worktree /home/user/holyagent-fix-audit, head 18d6e22) in one final repair round.",
+  "state": "Succeeded",
+  "scope": [
+    "The findings: code re-review /home/user/holyagent/.git/holyagent/reports/assignment-0mw2emv3e-9n67.md, security re-review /home/user/holyagent/.git/holyagent/reports/assignment-0mw2emvdm-8ade.md, artifact re-review /home/user/holyagent/.git/holyagent/reports/assignment-0mw2emvoc-cadi.md. Your previous reports: /home/user/holyagent/.git/holyagent/reports/assignment-0mw2cxpkv-v9vt.md and /home/user/holyagent/.git/holyagent/reports/assignment-0mw2e2brx-3vld.md.",
+    "Binding scope for the workflow hook (packages/runtime/src/cli/workflow-check.ts): it guards against accidental runaway scripts the root writes. The maintainer decision is that it refuses unbounded loops and large or computed repeat/padStart/padEnd counts; past that it refuses the growth patterns the reviews found where a small rule closes them. A refused script falls back to the permission prompt. All 44 real root scripts in /root/.claude/projects/-home-user-holyagent/70184bfa-8a56-57cb-a6cf-d92f87c7692b/workflows/scripts/ must stay allowed (runner: /home/user/holyagent-work/check-workflow-scripts-src.ts), and packages/integrations/claude/tests/hooks.test.ts must keep passing.",
+    "Fix, each with a test that fails without it: (1) blocking regression, code finding 1: a reduce callback's return value feeds its accumulator, so doubling through reduce is refused again; (2) security finding 1: the freshResults exemption lets a loop double an array through map; remove it or narrow it so a.map(x => [x, x]) on an ungrown a stays allowed; (3) security finding 2: doubling split across statements in a loop (two push(...a) into one array, or two property writes of a into one object, assigned back to a); (4) security finding 3: split('').join(sep) and a replacement string containing a dollar pattern, stored back in a loop; (5) security gap 2: Array.from whose first argument is not an array literal, an Object.keys/values/entries call or a declared array; (6) security gap 4: a growth call inside a for-of body whose receiver may alias the walked value through a container, destructuring or an awaited promise; refuse a growth call there whose receiver is not declared in that body; (7) security gap 5: sum a function's call costs instead of taking the max. Name any of (2)-(7) you skip and why.",
+    "Also fix: code finding 2 (state/lock.ts rename-back can overwrite a lock created in between: try link first and fall back to check-then-rename only when link fails with something other than EEXIST; keep the test that spies on link failing); the identity check collapses inner whitespace and non-breaking spaces before comparing (packages/runtime/src/vcs/identity.ts, with a test; still exact names only); the CLI help and error text that says 'looks like an agent' (vcs/commands.ts:58,101, errors.ts:34,47, author.ts:38) says the agent's exact identity; artifact finding 1 (root/instruction-guidelines.md:5 wording, use: 'A brief for an agent that is not a holyagent specialist also carries these; a specialist's own text already holds them:'); artifact finding 3 (the blank line that splits the version-control bullet list in the generated holyagent.md, fixed in packages/integrations/claude/src/agents.ts or the source md). Update docs/hooks.md Limits if the limits change, keeping it the only place with numbers.",
+    "Check and fix if real, each with a test: scripts/dependency-pins.ts:177 ACTION_LINE has no m flag so CRLF workflow files are unreadable; scripts/update-dependencies.ts:254 can move a dependency below its current range when the registry latest is lower; lefthook.yml:28 pre-commit build does not stage the version copies and bun.lock it rewrites (only if build.ts really rewrites them on commit; then add them to the staged paths).",
+    "Finish with 'bun install --frozen-lockfile', 'bunx --no-install mise run build' and 'bunx --no-install mise run verify' (see docs/development.md), and the real-script runner."
+  ],
+  "constraints": [
+    "Follow .claude/CLAUDE.md code rules: Effect for effects and tagged errors, no try/catch, new Promise, Promise statics or async functions in runtime source, Effect Schema at boundaries, JSDoc on every exported item. Do not change .claude/CLAUDE.md.",
+    "Keep working until everything asked is done; stop to ask only when you cannot go on or before a risky step. When the work is done and checked, stop and report; name unrequested features, tests, files or refactors instead of adding them. Do not stop at a summary that announces the next step.",
+    "Make no commits or other git writes and no edits under .git/ or .holyagent/; the root commits.",
+    "Work only inside /home/user/holyagent-fix-audit; scratch files go in /home/user/holyagent-work/.",
+    "Report in under 450 words: each item fixed or skipped with its test; diff to /home/user/holyagent-work/diffs/audit-final.diff."
+  ],
+  "criteria": [
+    {
+      "text": "Reduce doubling is refused again with a test, and the other hook items are fixed or named with the reason",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "All 44 real root scripts stay allowed and hooks.test.ts passes",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "The lock, identity, CLI text, instruction wording and blank-line items are fixed with tests where behavior changes",
+      "blocking": false,
+      "dimension": "scope"
+    },
+    {
+      "text": "The three dependency-script leftovers are fixed with a test or shown not to be real",
+      "blocking": false,
+      "dimension": "tests"
+    },
+    {
+      "text": "After a frozen install, mise run build leaves dist in sync and mise run verify passes",
+      "blocking": true,
+      "dimension": "regressions"
+    }
+  ],
+  "evidence": [
+    "checks-run",
+    "diff-file"
+  ],
+  "ownershipPaths": [
+    "packages/runtime/src",
+    "packages/runtime/tests",
+    "packages/integrations/claude/src",
+    "packages/integrations/claude/tests",
+    "packages/integrations/claude/dist",
+    "scripts",
+    "lefthook.yml",
+    "docs/hooks.md"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "followUpOf": "assignment-0mw2e2brx-3vld",
+  "specialist": {
+    "agentId": "workflow:wf_17bd96d5-256/assignment-0mw2ezazb-hwhk",
+    "model": "sonnet",
+    "effort": "high",
+    "startedAt": "2026-11-04T17:52:19.031Z",
+    "finishedAt": "2026-11-04T18:11:20.769Z"
+  },
+  "result": "result: All items fixed, none skipped. `mise run verify` exits 0 (1543 pass, 0 fail), and `mise run build` leaves dist in sync.\n\n**Hook (`workflow-check.ts`), each with new tests that fail on base 18d6e22 and pass now:**\n1. Reduce: the callback's return now feeds its accumulator, so doubling through reduce is refused again. Tests cover arrow, block and function-expression callbacks.\n2. `freshResults` and `RESULT_METHODS` are removed. `a.map(x => [x, x])` on an ungrown `a` stays allowed; map doubling in a loop is refused.\n3. Split doubling: stores into one name that read the same value now count as a doubling. This covers two `push(...a)`, two property or index writes, and two `+=` or `t = t + a`, assigned back to `a`. I used `a = p.map(...)` and `.trim()` in the tests, because the plain `a = p` form was already refused on base.\n4. `split(x).join(longer)` and a replacement containing `$` (string or template literal) are refused when stored back in a loop. This also fixed a real bug: template-literal replacements were never read.\n5. `Array.from` accepts only an array literal, an `Object.keys/values/entries` call, an array-method result, `args` members, `Promise.all`, or a declared array whose every source is one of those.\n6. For-of growth: the receiver must be a plain dotted chain of a \"fresh\" name. Fresh means not a parameter, and every value ever set or stored into it has no names in it (`[]`, `{ seen: [] }`).\n   - This also covers growth reached through a called function.\n   - It differs from the brief's literal \"declared in that body\": existing allow tests (`out.push(e)`, `state.seen.push(e)`) need an outer fresh name to stay allowed.\n7. Call costs are now summed, not maxed.\n\n`docs/hooks.md` Limits is updated with no new numbers.\n\n**Other fixes:**\n- **Lock:** `lock.ts` now tries `link` first and falls back to a check-then-rename only when the failure is not EEXIST. The new test creates a lock in the gap and fails on base; the existing link-spy test is kept.\n- **Identity:** the identity check collapses inner whitespace, tabs and non-breaking spaces (tests added). Names are still exact.\n- **Text:** the CLI help, error text and JSDoc now say \"the agent's own identity\". `instruction-guidelines.md` uses your wording.\n- **Blank line:** `agents.ts` joins the history rules with one newline, so the bullet list is no longer split. `plugin.test.ts` has a new assertion and an updated body-order test.\n- **CRLF:** `unreadableActionUses` split on `\\n` only, so CRLF files were unreadable. This was real, and it is fixed with a test.\n- **Downgrade:** a dependency could move below its current range when the registry `latest` was lower. This was real. The new `nextRange` keeps the current range, with tests.\n- **Lefthook:** the build does rewrite the version copies and `bun.lock`. I added a `versions` job in `lefthook.yml` (glob `package.json`) that stages them. I did not add them to the unconditional `git add -A`, which would sweep unrelated edits into commits. `plugin.test.ts` pins the staged paths.\n\n**Checks:**\n- `bun install --frozen-lockfile` -> 0 (no changes).\n- `bunx --no-install mise run build` -> 0, tree unchanged on re-run.\n- `bunx --no-install mise run verify` -> 0 (log: `/home/user/holyagent-work/logs/verify-final.log`).\n- Real-script runner: `total=46 notAllowed=0` (46 scripts, not 44).\n- `hooks.test.ts`: 372 pass, 0 fail.\n\n**Notes:**\n- `docs/development.md` (Git hooks list) needs a fourth item for the `versions` job. It is outside my ownership paths.\n- `looksLikeAgent` keeps its name.\n- A source declared inside the for-of body that is not fresh is now refused (for example `const c = e.slice(); c.push(1)`). It is stricter than the brief but rare.\n\nchanged: `docs/hooks.md`, `lefthook.yml`, `packages/integrations/claude/{dist/agents/holyagent.md, dist/scripts/holyagent.js, src/agents.ts, tests/plugin.test.ts}`, `packages/runtime/src/{cli/workflow-check.ts, state/lock.ts, vcs/author.ts, vcs/commands.ts, vcs/commit.ts, vcs/errors.ts, vcs/identity.ts, instructions/claude-5.5/root/instruction-guidelines.md}`, `packages/runtime/tests/{state-branch,vcs,workflow-check}.test.ts`, `scripts/{dependency-pins.ts, dependency-pins.test.ts, update-dependencies.ts}`\n\nblockers: none\nquestions: none\n\nevidence:\nReduce doubling is refused again with a test, and the other hook items are fixed or named with the reason: items 1-7 above; new `describe` blocks in `packages/runtime/tests/workflow-check.test.ts`, where 33 refusal cases fail on a base copy and pass now.\nAll 44 real root scripts stay allowed and hooks.test.ts passes: runner `total=46 notAllowed=0`; `bun test packages/integrations/claude/tests/hooks.test.ts` gives 372 pass, 0 fail.\nAfter a frozen install, mise run build leaves dist in sync and mise run verify passes: `bun install --frozen-lockfile` -> 0, `mise run build` -> 0, `mise run verify` -> 0 with 1543 pass.\nchecks-run: the commands listed under Checks.\ndiff-file: `/home/user/holyagent-work/diffs/audit-final.diff`\n",
+  "createdAt": "2026-11-04T17:52:19.031Z"
+}

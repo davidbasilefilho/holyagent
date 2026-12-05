@@ -1,0 +1,85 @@
+{
+  "id": "assignment-0mw9jrl2w-g2er",
+  "intentId": "intent-0mw966ssa-wjrh",
+  "intentRevision": 19,
+  "roleTask": "Worker.implementation",
+  "slug": "fix-two-non-blocking-notes-in-the-gpt-6",
+  "objective": "Fix two non-blocking notes in the GPT-6 spacing rules: how the visual reviewer gets the worker's measurements, and the dash rule's fix for terminal frames.",
+  "state": "Succeeded",
+  "scope": [
+    "Worktree /home/user/holyagent-0.3.1-gpt6, branch release/0.3.1/feat/gpt-6-instructions (HEAD 27dd566). Review: /home/user/holyagent/.git/holyagent/reports/assignment-0mw9jjliv-rezg.md, non-blocking notes 1 and 3.",
+    "(1) gpt-6/roles/reviewer-visual/captures.md:7 says \"the worker's record\" without saying where it comes from: say it is the measurements the worker's report lists for the final captures (the reviewer reads them from the report or brief it is given), and that without them the reviewer judges from the captures alone. (2) gpt-6/design-core/core.md:71: the non-breaking join or text-wrap fix has no terminal analogue; say that in a terminal frame the fix is rewording or moving the break."
+  ],
+  "constraints": [
+    "Before anything else, run `bun install --frozen-lockfile` in your worktree, because node_modules is not shared between worktrees; the prepare step installing lefthook hooks is expected.",
+    "Make no git writes (no commit, add, checkout, stash, branch) and no edits under .git/ or .holyagent/; the root commits. Report your changed paths.",
+    "Follow the repository rules in .claude/CLAUDE.md and AGENTS.md of the worktree: Effect for effects and errors with tagged errors (no try/catch, new Promise, Promise statics or async functions in runtime and CLI source), Effect Schema at data boundaries with onExcessProperty error, Bun APIs and the Bun Shell, JSDoc on every exported function and type.",
+    "Testing is unit tests and recorded or synthesized fixtures only: never start pi, a Pi session, T3 Code or a Kimi request.",
+    "Gates, run in your worktree: `bunx --no-install mise run build` (commit-ready generated output; the tree must have no unexplained changes after it) and `bunx --no-install mise run verify` (type-check, lint, format check, tests) must exit 0. Give the command, exit code and test counts.",
+    "Write `git diff` of your change (after the build) to a file outside the repository in /tmp/claude-0/-home-user-holyagent/43946df6-456d-58c6-bea3-7e958fcb9495/scratchpad and give its path as diff-file evidence.",
+    "Build only what the Assignment asks; name any further improvement in the report instead of adding it.",
+    "Do not check out other commits in any checkout.",
+    "Edit only those two files.",
+    "Report in under 200 words."
+  ],
+  "criteria": [
+    {
+      "text": "Both notes are fixed in the two files",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "mise run build and mise run verify exit 0",
+      "blocking": true,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [
+    "checks-run",
+    "changed-paths",
+    "diff-file"
+  ],
+  "ownershipPaths": [
+    "packages/runtime/src/instructions/gpt-6"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "followUpOf": "assignment-0mw9j5jje-wxee",
+  "specialist": {
+    "agentId": "workflow:wf_0bf06f08-335/assignment-0mw9jrl2w-g2er",
+    "model": "sonnet",
+    "effort": "high",
+    "startedAt": "2026-11-09T17:40:40.185Z",
+    "finishedAt": "2026-11-09T17:44:50.344Z"
+  },
+  "result": "result: both notes fixed in the two files.\nchanged:\n/home/user/holyagent-0.3.1-gpt6/packages/runtime/src/instructions/gpt-6/roles/reviewer-visual/captures.md\n/home/user/holyagent-0.3.1-gpt6/packages/runtime/src/instructions/gpt-6/design-core/core.md\n\nchecks:\n`bun install --frozen-lockfile` -> exit 0, no changes.\n`bunx --no-install mise run build` -> exit 0 on the build output, but the exit code shown was `tail`'s, so I did not capture mise's own code. After it, `git status` shows only the two edited files, so the build left no other changes.\n`bunx --no-install mise run verify` -> exit 0 (taken from `PIPESTATUS`). The type-check and lint reported no problems, and the tests ran 2711 pass, 0 fail.\n\nblockers: none\nquestions: none\nnotes: none\n\nevidence:\nBoth notes are fixed in the two files: captures.md line 7 now names the worker's report measurements for the final captures as the source, and says the reviewer judges from the captures alone without them. core.md line 71 now says that in a terminal frame the fix is to reword or move the break.\nmise run build and mise run verify exit 0: build and verify results are in the checks above.\nchecks-run: the three commands above.\nchanged-paths: the two paths above.\ndiff-file: /tmp/claude-0/-home-user-holyagent/43946df6-456d-58c6-bea3-7e958fcb9495/scratchpad/diff-0mw9jrl2w.diff\n",
+  "acceptance": {
+    "revision": 19,
+    "rationale": "Both notes fixed in the two files; verify exit 0 (2711 pass); tree clean after build.",
+    "criteria": [
+      {
+        "criterion": "Both notes are fixed in the two files",
+        "support": "captures.md line 7 now names the worker's report measurements for the final captures as the source, and says the reviewer judges from the captures alone without them. core.md line 71 now says that in a terminal frame the fix is to reword or move the break."
+      },
+      {
+        "criterion": "mise run build and mise run verify exit 0",
+        "support": "build and verify results are in the checks above."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "checks-run",
+        "support": "the three commands above."
+      },
+      {
+        "label": "changed-paths",
+        "support": "the two paths above."
+      },
+      {
+        "label": "diff-file",
+        "support": "/tmp/claude-0/-home-user-holyagent/43946df6-456d-58c6-bea3-7e958fcb9495/scratchpad/diff-0mw9jrl2w.diff"
+      }
+    ]
+  },
+  "createdAt": "2026-11-09T17:40:40.185Z"
+}

@@ -1,0 +1,13 @@
+{
+  "id": "intent-0mx7lp2yb-a8bx",
+  "slug": "reconcile-main-into-dev-so-0-4-0-can-be",
+  "objective": "Reconcile main into dev so 0.4.0 can be promoted.",
+  "requirements": [
+    "Redo release/0.4.0/reconcile-main-dev against current dev so main becomes an ancestor of dev while keeping dev's tree, then open its PR to dev.",
+    "Part of intent-0mx7kpcry-wq5e (0.4.0 review); weigh efficiency (cost, cache, latency), precision and review, security, performance and adaptation without inefficient ceremony."
+  ],
+  "revision": 1,
+  "state": "Closed",
+  "closeReason": "#207 merged into dev with a merge commit (656a44ec): main is an ancestor of dev and dev merges into main cleanly; merge commits were enabled only for this merge and squash-only was restored on the repository and the dev ruleset.",
+  "createdAt": "2026-12-03T13:38:52.596Z"
+}

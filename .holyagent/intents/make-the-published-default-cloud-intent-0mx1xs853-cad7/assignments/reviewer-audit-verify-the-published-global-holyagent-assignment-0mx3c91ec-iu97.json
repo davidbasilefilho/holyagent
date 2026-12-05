@@ -1,0 +1,39 @@
+{
+  "id": "assignment-0mx3c91ec-iu97",
+  "intentId": "intent-0mx1xs853-cad7",
+  "intentRevision": 2,
+  "roleTask": "Reviewer.audit",
+  "slug": "verify-the-published-global-holyagent",
+  "objective": "Verify the published global HolyAgent and native Codex startup binding in one independent Cloud task",
+  "state": "Cancelled",
+  "scope": [],
+  "constraints": [],
+  "criteria": [
+    {
+      "text": "Use only the named personal Default Cloud after a concrete approved published change and a different already authorized checkout without the HolyAgent catalog",
+      "blocking": true,
+      "dimension": "scope"
+    },
+    {
+      "text": "Match receipt v2 to the installed manager and exact package and verify both CLI versions by name on the unchanged task PATH",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Record the skill origin before shell reads and verify a bounded native skills invocation and named custom role from the managed startup profile",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Do not import an account plugin, change other account settings, install another Codex, or treat profile files as native loading",
+      "blocking": true,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "result": "stopped: Administrative retirement during state reconciliation. Replaced by assignment-0mx3hq9cj-qny2 with a persisted preparation dependency and a non-production verification route. No specialist was launched or accepted from this record.\n",
+  "createdAt": "2026-11-30T14:03:22.837Z"
+}

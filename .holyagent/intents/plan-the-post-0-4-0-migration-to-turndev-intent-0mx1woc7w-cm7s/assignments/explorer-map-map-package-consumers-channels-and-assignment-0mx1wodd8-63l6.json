@@ -1,0 +1,32 @@
+{
+  "id": "assignment-0mx1wodd8-63l6",
+  "intentId": "intent-0mx1woc7w-cm7s",
+  "intentRevision": 1,
+  "roleTask": "Explorer.map",
+  "slug": "map-package-consumers-channels-and",
+  "objective": "Map package consumers, channels and compatible old-name bridge options",
+  "state": "Ready",
+  "scope": [],
+  "constraints": [
+    "Owner: package integration reviewer. Planning only; no registry mutation."
+  ],
+  "criteria": [
+    {
+      "text": "Consumer and channel inventory covers fresh installs, pinned upgrades, binary names and existing automation",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Bridge or deprecation choice preserves immutable artifacts and uses explicit adoption and retention thresholds",
+      "blocking": true,
+      "dimension": "regressions"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [],
+  "dependencies": [
+    "assignment-0mx1wocr3-cbda"
+  ],
+  "independentFrom": [],
+  "createdAt": "2026-11-29T13:59:38.157Z"
+}

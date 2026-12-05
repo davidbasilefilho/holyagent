@@ -1,0 +1,19 @@
+{
+  "id": "intent-0mx7los2n-98bj",
+  "slug": "make-holyagent-state-exist-only-with-the",
+  "objective": "Make holyagent/state exist only with the user's permission and have every session respect whether it exists.",
+  "requirements": [
+    "holyagent/state exists only with the user's permission; sessions use it when it exists and never create it silently (delivered on feat/040-review-fixes: unset mode stays local unless the branch exists locally or on origin).",
+    "Owner decisions 2026-12-03, binding words: 'this should be set user-wide, but project-based. but the default is holyagent/state, obviously putting no branch name means it doesn't have that set, and should ask the user to use the default or something else. if set to something else that signals the use of a state branch being disapproved that doesn't conflict with an actual branch name, maybe a separate setting.'; 'default-branch is the way. but what if the user doesn't want to have a separate branch for it?'; 'the warning is good. but it should differ whether the user wants that change or if it changed by accident or if it's part of a larger change that the user's request implicitly covers it. if it is that last implicit case it should then ask the user if they can include that change'.",
+    "Two settings: stateMode (branch: separate state branch; work: state committed with the work in .holyagent/; local: state only in the work tree, excluded) and stateBranch (name, default holyagent/state, used only in branch mode).",
+    "Precedence: the clone's git config (holyagent.stateMode, holyagent.stateBranch); then the user's global git config subsection keyed by the normalized origin URL (holyagent \"<host>/<owner>/<repo>\"); then .holyagent/config.json read only from the default branch on origin (origin/HEAD), never the checkout's copy, so it holds across branches and machines. No discovery.",
+    "Unset everywhere: create nothing; the root asks once to choose a separate branch named holyagent/state, a separate branch with another name, or no separate branch (work or local), and saves the answer to the default-branch file through a PR or, if the user prefers not to touch the repository, to the user-wide project entry.",
+    "Detection: vcs commit and vcs pr print a notice with old and new values whenever the branch's diff against the default branch changes the state settings in .holyagent/config.json; no cost when untouched. Root classification: a change the user explicitly asked for proceeds without a question; a change implied by a larger request is included only after asking the user; an accidental change is restored to the default branch's version, kept out of the commit and PR, and reported in one line.",
+    "holyagent-cli state mode/branch write the user-wide project entry or the clone (--clone) and print how to set the project file; docs explain the settings, the layers and the change handling.",
+    "Part of intent-0mx7kpcry-wq5e (0.4.0 review); weigh efficiency (cost, cache, latency), precision and review, security, performance and adaptation without inefficient ceremony."
+  ],
+  "revision": 4,
+  "state": "Closed",
+  "closeReason": "Delivered in HolyAgent 0.4.0 (#208, #209, release #210), published to npm as latest.",
+  "createdAt": "2026-12-03T13:38:38.495Z"
+}

@@ -1,0 +1,46 @@
+{
+  "id": "assignment-0mwcbheku-9wj1",
+  "intentId": "intent-0mwcbbw6j-i7pz",
+  "intentRevision": 4,
+  "roleTask": "Worker.operations",
+  "slug": "make-existing-pi-tui-session-01a1ca6b",
+  "objective": "Make existing Pi TUI session 01a1ca6b-447a-75e5-9485-35fa14619851 show up in the T3 Code sidebar using installed t3 CLI.",
+  "state": "Failed",
+  "scope": [
+    "The user says: I just want it to show up in the sidebar. They explicitly name a t3 CLI command, not a slash command. They authorize doing it yourself. Start with t3 --help, inspect relevant help, then execute the documented command to register/import/index the session if safe. Verify result and return link if present."
+  ],
+  "constraints": [
+    "Leave running Pi TUI alone. No handoff, transfer, new conversation, summary, continuation prompt or duplicate agent work. Only sidebar visibility is requested.",
+    "No repository changes, VCS writes, .git/.holyagent edits, hidden APIs, database surgery, overwrites or security/credential changes. Use t3 CLI only for documented session visibility. T3 MCP is blocked by harness routing; do not call it. If any command denies access, stop that action and report blocker.",
+    "Report at most 5 bullets plus evidence: exact commands/exit codes and sidebar registration result or required user steps. Do no unrelated research."
+  ],
+  "criteria": [
+    {
+      "text": "Sidebar visibility result",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Live session unchanged",
+      "blocking": true,
+      "dimension": "regressions"
+    }
+  ],
+  "evidence": [
+    "checks-run"
+  ],
+  "ownershipPaths": [
+    "reports/t3-session-visibility.txt"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "agentId": "pi:3d904feb-379e-4b7",
+    "model": "haiku",
+    "effort": "medium",
+    "startedAt": "2026-11-11T16:12:06.798Z",
+    "finishedAt": "2026-11-11T16:15:27.442Z"
+  },
+  "result": "failure: result: Unable to register the session: the installed `t3` CLI has no documented session import/index command, and the requested session is unavailable to its read-only thread lookup.\nchanged: none\nchecks: `t3 --help` -> exit 0, lists project and thread commands; `t3 thread --help` -> exit 0; `t3 project --help` -> exit 0; `t3 status` -> exit 0, service unavailable; `t3 thread show 01a1ca6b-447a-75e5-9485-35fa14619851` -> exit 1, “Thread … is no longer available.”\nblockers: T3 CLI cannot access this session; did not attempt a new thread or use undocumented mechanisms.\nquestions: none\nnotes: The live Pi TUI was left untouched. No repository changes.\nevidence:\nSidebar visibility result: `t3 thread show 01a1ca6b-447a-75e5-9485-35fa14619851` -> exit 1, session is no longer available; no documented import/index command found in CLI help.\nLive session unchanged: No commands were issued to or affecting the Pi TUI session.\nchecks-run: See checks; each command and exit code reported above.\n",
+  "createdAt": "2026-11-11T16:12:06.798Z"
+}

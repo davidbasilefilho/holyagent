@@ -1,0 +1,72 @@
+{
+  "id": "assignment-0mw953ofs-uh81",
+  "intentId": "intent-0mw6rbhv9-c7le",
+  "intentRevision": 12,
+  "roleTask": "Worker.validation",
+  "slug": "check-that-the-merged-head-of-worktree",
+  "objective": "Check that the merged head of worktree /home/user/holyagent-0.3.0-t3rpc builds to an unchanged tree and passes the full gates.",
+  "state": "Succeeded",
+  "scope": [
+    "Worktree /home/user/holyagent-0.3.0-t3rpc, current HEAD (a merge-forward of the lower stack branches, made without conflicts). Run everything there."
+  ],
+  "constraints": [
+    "Run `bun install --frozen-lockfile` first; node_modules is not shared between worktrees and the prepare step installing lefthook hooks is expected.",
+    "Make no git writes and no edits under .git/ or .holyagent/. If the build changes tracked files, report `git status --short` and `git diff --stat`, write `git diff` to /tmp/claude-0/-home-user-holyagent/43946df6-456d-58c6-bea3-7e958fcb9495/scratchpad/v-t3rpc-build.diff, then restore nothing yourself: leave the tree as the build left it.",
+    "Write logs only to /tmp/claude-0/-home-user-holyagent/43946df6-456d-58c6-bea3-7e958fcb9495/scratchpad/v-t3rpc-build.log and v-t3rpc-verify.log (unique names: other worktrees validate at the same time).",
+    "Testing is unit tests and fixtures only: never start pi, a Pi session, T3 Code or a Kimi request.",
+    "Report in under 150 words."
+  ],
+  "criteria": [
+    {
+      "text": "bunx --no-install mise run build exits 0 and leaves git status clean",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "bunx --no-install mise run verify exits 0",
+      "blocking": true,
+      "dimension": "tests"
+    }
+  ],
+  "evidence": [
+    "build",
+    "verify"
+  ],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "agentId": "workflow:wf_e610d9e6-0dd/assignment-0mw953ofs-uh81",
+    "model": "haiku",
+    "effort": "medium",
+    "startedAt": "2026-11-09T10:50:10.168Z",
+    "finishedAt": "2026-11-09T10:56:14.731Z"
+  },
+  "result": "result: Both blocking criteria pass on HEAD 16c765c9 of /home/user/holyagent-0.3.0-t3rpc. The build leaves the tree clean, so no diff file was written.\nchanged: none\nchecks:\n`bun install --frozen-lockfile` -> exit 0, \"Checked 239 installs across 256 packages (no changes)\"\n`bunx --no-install mise run build` -> exit 0, vendored 21 files, built 38 claude and 36 pi files, `git status --short` empty, `git diff --stat` empty\n`bunx --no-install mise run verify` -> exit 0, check: no type errors in 219 files; lint: no problems in 220 files; fmt: 541 files formatted; test: 2505 pass, 0 fail, 15806 expect() calls, 81 files\nblockers: none\nquestions: none\nnotes: none\nevidence:\nbunx --no-install mise run build exits 0 and leaves git status clean: exit 0, git status --short empty after build (log /tmp/claude-0/-home-user-holyagent/43946df6-456d-58c6-bea3-7e958fcb9495/scratchpad/v-t3rpc-build.log)\nbunx --no-install mise run verify exits 0: exit 0, 2505 pass / 0 fail (log /tmp/claude-0/-home-user-holyagent/43946df6-456d-58c6-bea3-7e958fcb9495/scratchpad/v-t3rpc-verify.log)\nbuild: exit 0, log /tmp/claude-0/-home-user-holyagent/43946df6-456d-58c6-bea3-7e958fcb9495/scratchpad/v-t3rpc-build.log\nverify: exit 0, log /tmp/claude-0/-home-user-holyagent/43946df6-456d-58c6-bea3-7e958fcb9495/scratchpad/v-t3rpc-verify.log\n",
+  "acceptance": {
+    "revision": 13,
+    "carriedFrom": 12,
+    "rationale": "build exit 0 with clean tree and verify exit 0, 0 failures; revision 13 added only the TUI packaging default, which these heads do not touch",
+    "criteria": [
+      {
+        "criterion": "bunx --no-install mise run build exits 0 and leaves git status clean",
+        "support": "exit 0, git status --short empty after build (log /tmp/claude-0/-home-user-holyagent/43946df6-456d-58c6-bea3-7e958fcb9495/scratchpad/v-t3rpc-build.log)"
+      },
+      {
+        "criterion": "bunx --no-install mise run verify exits 0",
+        "support": "exit 0, 2505 pass / 0 fail (log /tmp/claude-0/-home-user-holyagent/43946df6-456d-58c6-bea3-7e958fcb9495/scratchpad/v-t3rpc-verify.log)"
+      }
+    ],
+    "evidence": [
+      {
+        "label": "build",
+        "support": "exit 0, log /tmp/claude-0/-home-user-holyagent/43946df6-456d-58c6-bea3-7e958fcb9495/scratchpad/v-t3rpc-build.log"
+      },
+      {
+        "label": "verify",
+        "support": "exit 0, log /tmp/claude-0/-home-user-holyagent/43946df6-456d-58c6-bea3-7e958fcb9495/scratchpad/v-t3rpc-verify.log"
+      }
+    ]
+  },
+  "createdAt": "2026-11-09T10:50:10.168Z"
+}

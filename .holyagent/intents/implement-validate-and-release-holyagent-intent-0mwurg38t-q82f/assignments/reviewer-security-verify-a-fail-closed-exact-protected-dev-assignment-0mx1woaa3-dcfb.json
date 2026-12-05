@@ -1,0 +1,29 @@
+{
+  "id": "assignment-0mx1woaa3-dcfb",
+  "intentId": "intent-0mwurg38t-q82f",
+  "intentRevision": 2,
+  "roleTask": "Reviewer.security",
+  "slug": "verify-a-fail-closed-exact-protected-dev",
+  "objective": "Verify a fail-closed exact protected dev source gate for stable promotion",
+  "state": "Ready",
+  "scope": [
+    "Protected branches, official workflow provenance, current protection and exact-head source/target rules; source audit is active. No account/protection changes."
+  ],
+  "constraints": [
+    "Owner: independent release reviewer. No main merge, stable publication, bypass or alternative promotion head."
+  ],
+  "criteria": [
+    {
+      "text": "Unrelated or stale heads fail, exact protected dev head is the only eligible source, and required check results are verified against the exact head",
+      "blocking": true,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [
+    "Branch rules and official exact-head checks"
+  ],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-11-29T13:59:34.156Z"
+}

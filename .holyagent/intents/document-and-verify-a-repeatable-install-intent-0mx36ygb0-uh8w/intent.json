@@ -1,0 +1,17 @@
+{
+  "id": "intent-0mx36ygb0-uh8w",
+  "slug": "document-and-verify-a-repeatable-install",
+  "objective": "Document and verify a repeatable Install script for an existing personal Codex Cloud environment.",
+  "requirements": [
+    "Ask no questions from the agent. Use only self-contained JavaScript under a shell wrapper and approved latest/dev or exact npm version. No mandatory ZIP, admin access, environment edits or releases.",
+    "Require successful setup log and a matching persisted receipt in the new task before checking native discovery. Distinguish the snapshot from moving tags and keep Start skill, credentials and unrelated settings unchanged.",
+    "Observed managed task after republish did not find the expected receipt; an alternate off-PATH launcher does not pass the snapshot gate or decide native discoverability.",
+    "Evidence 2026-11-30: PR #196 at a1e0aa7599d18a27062bb7e8fa69bf3efe2c9c70, Validation 46414267470, independently reviewed. The exact stdin JavaScript prepared latest 0.3.4 and dev 0.4.0-dev.2026-11-29.21-40-46.g483f520 in disposable profiles. Both launchers and public ctx7 0.13.1 lookup/docs passed without credentials, and the emitted exact-version receipts matched protocol holyagent-codex-cloud-install/v1. 14 focused checks pass. The marker demonstrates preparation only, not publication, snapshot delivery or discovery. Do not open or change an environment; check the named environment successful log and matching receipt before a future authorized task. Assignments remain Ready because no HolyAgent runtime dispatched them.",
+    "Validation 46414267470 succeeded on exact #196 head a1e0aa7599d18a27062bb7e8fa69bf3efe2c9c70 including Windows, Linux, macOS, installers and branch model. GitHub reports the open PR CLEAN against dev at observation. This is not an environment change or native managed test.",
+    "Reconciled 2026-11-30: #196 is component history. #198 at 3b86fd2c is the one personal Install script candidate, exact Validation 46457628361, with a versioned v2 preparation receipt, bootstrap and pinned unpublished package recipe. Install documentation no longer presents an admin, workspace, Business or manual ZIP import route. Local export remains a separate inspection interface. Editor save/publish in a disposable personal environment and actual cold native validation are still outstanding under intent-0mx1xs853-cad7. Do not test the old npm dev command or repeat an unchanged snapshot as proof."
+  ],
+  "revision": 1,
+  "state": "Closed",
+  "closeReason": "Owner decision 2026-12-03: 'I'm not gonna test that out ... just mark it as untested and pr welcome'. The install guide shipped with #198; Codex Cloud is documented as untested with PRs welcome (doc text lands with intent-0mx1xs853-cad7).",
+  "createdAt": "2026-11-30T11:35:10.860Z"
+}

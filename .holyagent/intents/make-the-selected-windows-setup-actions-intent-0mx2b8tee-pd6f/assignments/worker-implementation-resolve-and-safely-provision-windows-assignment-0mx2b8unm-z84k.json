@@ -1,0 +1,30 @@
+{
+  "id": "assignment-0mx2b8unm-z84k",
+  "intentId": "intent-0mx2b8tee-pd6f",
+  "intentRevision": 1,
+  "roleTask": "Worker.implementation",
+  "slug": "resolve-and-safely-provision-windows",
+  "objective": "Resolve and safely provision Windows search tools for Claude setup",
+  "state": "Cancelled",
+  "scope": [
+    "Search tool discovery and selected user-scope setup only."
+  ],
+  "constraints": [
+    "Preserve existing binaries and do not quietly initiate UAC, privileged installation, or third-party agreement."
+  ],
+  "criteria": [
+    {
+      "text": "Exercise PATH, installed mise, absent and failure cases and independent runtime readback.",
+      "blocking": true,
+      "dimension": "tests"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "packages/core/src/setup/search-tools.ts"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "result": "stopped: Administrative retirement during state reconciliation. Selected Windows search tools behavior landed in #193. Installer behavior on the actual user host remains unverified. No specialist was launched or accepted from this record.\n",
+  "createdAt": "2026-11-29T20:47:28.307Z"
+}

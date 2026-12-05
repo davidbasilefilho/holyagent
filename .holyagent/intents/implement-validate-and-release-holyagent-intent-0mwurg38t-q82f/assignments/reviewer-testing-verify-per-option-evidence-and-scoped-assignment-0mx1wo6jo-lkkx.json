@@ -1,0 +1,34 @@
+{
+  "id": "assignment-0mx1wo6jo-lkkx",
+  "intentId": "intent-0mwurg38t-q82f",
+  "intentRevision": 2,
+  "roleTask": "Reviewer.testing",
+  "slug": "verify-per-option-evidence-and-scoped",
+  "objective": "Verify per-option evidence and scoped corrections in root and Codex guidance",
+  "state": "Ready",
+  "scope": [
+    "Root prompt assembly, native Codex startup/plugin assets and the generic comparison fixture under the work PR exact head."
+  ],
+  "constraints": [
+    "Owner: independent reviewer. Do not start until the root candidate exists. No nested model/session, personal transcript or state settings changes."
+  ],
+  "criteria": [
+    {
+      "text": "Baseline misses the protection and candidate delivers the comparison or explicit evidence gap without an unauthorized change",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "Conditions apply per option and corrections stop only their affected scope",
+      "blocking": true,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [
+    "Exact head and real entry-point checks"
+  ],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-11-29T13:59:29.316Z"
+}

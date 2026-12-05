@@ -1,0 +1,33 @@
+{
+  "id": "assignment-0mx3hqe28-ndz8",
+  "intentId": "intent-0mx36yiac-nmod",
+  "intentRevision": 1,
+  "roleTask": "Worker.validation",
+  "slug": "verify-anonymous-context7-on-the",
+  "objective": "Verify anonymous Context7 on the authorized exact managed Cloud candidate",
+  "state": "Ready",
+  "scope": [],
+  "constraints": [
+    "Cross-intent gate: use the same authorized check from intent-0mx1xs853-cad7 (assignment-0mx3hq9cj-qny2), after its startup inventory has been captured. Do not start a duplicate task or request another publication just for Context7."
+  ],
+  "criteria": [
+    {
+      "text": "On the unchanged managed task PATH, verify the installed ctx7 launcher and a real public library plus docs query in a scrubbed user profile without a key or login.",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Separate install evidence, anonymous network readiness and native discovery. A rate limit, networking restriction or absent binary must be reported as observed without bypassing the requirement.",
+      "blocking": true,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [
+    "Exact #198 Validation 46457628361 and clean local anonymous query establish separate non-managed evidence; no actual managed public query yet."
+  ],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "followUpOf": "assignment-0mx38ex4m-7uqw",
+  "createdAt": "2026-11-30T16:36:50.481Z"
+}

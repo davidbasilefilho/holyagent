@@ -1,0 +1,29 @@
+{
+  "id": "assignment-0mx1woeg1-kq0n",
+  "intentId": "intent-0mx1woc7w-cm7s",
+  "intentRevision": 1,
+  "roleTask": "Reviewer.artifact",
+  "slug": "plan-scope-migration-docs-adoption-gates",
+  "objective": "Plan scope-migration docs, adoption gates and rollback",
+  "state": "Ready",
+  "scope": [],
+  "constraints": [
+    "Owner: release documentation reviewer. No cutover, deprecation, registry mutation or publication."
+  ],
+  "criteria": [
+    {
+      "text": "The plan defines staged rollout, migration guidance, monitored adoption, last-known-good pins and authorized rollback by channel",
+      "blocking": true,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [],
+  "dependencies": [
+    "assignment-0mx1wocr3-cbda",
+    "assignment-0mx1wodd8-63l6",
+    "assignment-0mx1wodx3-vr8s"
+  ],
+  "independentFrom": [],
+  "createdAt": "2026-11-29T13:59:39.553Z"
+}

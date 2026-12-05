@@ -1,0 +1,75 @@
+{
+  "id": "assignment-0mwfksyxo-hfti",
+  "intentId": "intent-0mwc6vsv1-fxrs",
+  "intentRevision": 9,
+  "roleTask": "Worker.implementation",
+  "slug": "bind-profiled-agent-launches-to-their",
+  "objective": "Bind profiled Agent launches to their trusted routing selection and repair related Codex tool and documentation gaps.",
+  "state": "Succeeded",
+  "scope": [
+    "Work only in /workspace/work/holyagent-034-routing, clean commit f70c650c. Read /workspace/work/034/routing-current-security-review-report.json, routing-current-code-review-report.json, and routing-current-artifact-review-report.json. The author candidate passed 915 focused and 3518 full tests; independent code review passed 378 tests, but security found a medium blocker.",
+    "The profile gate currently accepts any authenticated registry provider/model in model-controlled Agent input. It must also enforce the actual trusted role/assignment routing selection, configured providers/candidates and explicit configured overrides. Registry authentication alone is not route authorization. Derive or load the expected selection from trusted current configuration and dispatch state; do not treat model-supplied expected-model/approval fields as proof. Cover direct, chain and parallel Agent payloads and both canonical/alias tool names. If a selection cannot be verified under an active profile/ranking policy, fail clearly rather than silently choosing another provider. Keep legacy behavior when profiles are inactive.",
+    "Preserve intentional unscored policy fallback when the exact comparable subscription dataset is missing. Candidate lists constrain ranked evidence, while fallback is separately governed by the configured policy; document the precise contract instead of calling candidates a universal allowlist. Explicit trusted overrides win. No invented benchmark or account entitlement. Claude fast root is Sonnet; Codex fast root is Terra. Preserve current harness limitations honestly.",
+    "Fix the optional Codex apply_patch gap: a writer ranked from a Kimi policy route onto an enabled Codex provider must receive the correct Codex tool settings based on actual selected provider, while retaining role write restrictions. Do not activate writable tools for read-only roles. Correct docs/routing.md so it states Pi setup root defaults can derive from pi.profile.",
+    "Add meaningful red-to-green tests for an authenticated but out-of-policy Agent model, assignment/role binding, configured override, missing-data fallback, direct/chain/parallel payloads, and cross-provider Codex writer/read-only settings. Use isolated fixture ports, no live provider or paid session. Avoid a new CLI proxy: the final Core consumer will need typed semantic state/config access. Clearly identify any adapter seam for parent integration.",
+    "Run focused routing/SDK/extension and relevant policy tests, build/static and one supervised full verify on the final candidate. Do not mutate during gates. Save /workspace/work/034/routing-policy-repair-report.json and incremental.diff from f70c650c; preserve previous reports and state exact limits. Implement the repair rather than returning an options-only report."
+  ],
+  "constraints": [
+    "User authorizes development/release0.3.4 then automatically0.4only afteractual0.3.4publication. Stable0.3.3isactuallypublished; persistentpublicbinerrorbelongs0.3.4, no03republish. UserrequiresGPT6.1Terraagentslow–xhigh.",
+    "ReadapplicableAGENTS andGPT6directives underpackages/runtime/src/instructions/gpt-6/roles. Youaredelegatedspecialist; rootownsallacceptance/state/VCS. NoVCSwrites/commits/merges/Gitindex/config/.git/.holyagentedits; read-onlyGit allowed. Nolivepaidmodel/Pi sessions, realaccount/PCoperationsorpublishing. Preserveexistingauthoredcheckpointanduntrackedfiles.",
+    "AllfixturesoutsideactualGitancestry via/tmp/mkdtemp andindependenthostmoduleresolution; rejectanenclosingGitroot. Nevermutaterealsharedstateinaprobetest.",
+    "Toolchainenv: MISE_DATA_DIR=/workspace/work/tools/mise/data MISE_CACHE_DIR=/workspace/work/tools/mise/cache MISE_STATE_DIR=/workspace/work/tools/mise/state MISE_CONFIG_DIR=/workspace/work/tools/mise/config PATH=/workspace/work/tools/mise/bin:/workspace/work/tools/bun/bin:$PATH. Gates via bunx --no-install mise run. ALLfullLinuxverify: python3 /workspace/work/cancel-supervisor.py mise exec -- bunx --no-install mise run verify (PID1tailcannotreaporphans). No deadline/assertionrelaxationtohidefailures. No source/buildmutationswhilegatesongoing.",
+    "Buildgeneratedassetsfromsource, nodirectgeneratededits. Preserveexternalpins; nohandlockchanges/dependencyupdates. ExistingpackagepreparehookinstallationviafrozeninstallispermittedperAGENTS, nomanualGitconfig/hookwrites.",
+    "ReportJSONschema {status:done|partial|blocked,changed_paths:[],checks:[{command,exit:number}],blockers:[],notes:[],evidence:[{key,support}]}; answercriterion/evidencelabelsexactly. Preservefailed/Unknownandpartialreports; nofabricatedpasses. Reportunder400wordspluspathinventory/logsoutside/workspace/work/034."
+  ],
+  "criteria": [
+    {
+      "text": "Profiled Agent launches match trusted role or assignment routing policy and reject authenticated out of policy models",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Actual selected Codex writers get apply patch while read only roles overrides fallback and legacy behavior remain correct",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "Meaningful policy SDK tests current build static full verification and accurate routing documentation pass",
+      "blocking": true,
+      "dimension": "tests"
+    }
+  ],
+  "evidence": [
+    "checks-run",
+    "changed-paths",
+    "diff-file",
+    "red-green-proof",
+    "core-integration-seams"
+  ],
+  "ownershipPaths": [
+    "packages/integrations/pi/src",
+    "packages/integrations/pi/tests",
+    "packages/runtime/src/cli",
+    "packages/runtime/src/config",
+    "packages/runtime/src/domain",
+    "packages/runtime/src/pi",
+    "packages/runtime/src/routing",
+    "packages/runtime/tests/routing.test.ts",
+    "packages/runtime/tests/routing-dispatch.test.ts",
+    "packages/runtime/tests/pi",
+    "docs/routing.md",
+    "packages/integrations/pi/dist",
+    "packages/integrations/claude/dist"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "agentId": "/root/routing_policy_repair",
+    "model": "sonnet",
+    "effort": "high",
+    "startedAt": "2026-11-13T22:56:21.469Z",
+    "finishedAt": "2026-11-13T23:23:07.470Z"
+  },
+  "result": "status: partial\nchanged:\n- docs/routing.md\n- packages/integrations/pi/dist/extensions/holyagent.js\n- packages/integrations/pi/src/codex.ts\n- packages/integrations/pi/src/extension.ts\n- packages/integrations/pi/tests/extension.test.ts\n- packages/integrations/pi/tests/routing.test.ts\nchecks:\n- focused routing, dispatch, Pi extension and Codex bun tests -> exit 0\n- bunx --no-install mise run build -> exit 0\n- supervised mise run verify (initial format failure) -> exit 1\n- supervised mise run verify (initial lint failure) -> exit 1\n- python3 /workspace/work/cancel-supervisor.py mise exec -- bunx --no-install mise run verify -> exit 0\n- git diff --check f70c650c -> exit 0\nblockers:\n- Trusted route binding is not implemented; every profiled Pi Agent launch is blocked, including valid ones. Direct/chain/parallel and override binding need implementation and tests.\nnotes:\n- No live provider, account entitlement or paid session was tested. Logs are in /workspace/work/034/routing-policy-repair-*.log.\n- evidence: Profiled Agent launches match trusted role or assignment routing policy and reject authenticated out of policy models (behavior): Partial: authenticated launches now fail closed, including legitimate launches; no role or assignment binding adapter exists. Actual selected Codex writers get apply patch while read only roles overrides fallback and legacy behavior remain correct (regressions): Codex writer eligibility is derived from role capabilities; actual provider remains checked at activation. Focused tests pass; cross-provider activation integration remains unproven. Meaningful policy SDK tests current build static full verification and accurate routing documentation pass (tests): 417 focused tests pass; build and supervised verify pass, 3519 pass and 2 skip. Required assignment-binding and payload regressions remain missing. checks-run: Focused bun test exit 0; build exit 0; supervised verify exit 0; git diff --check exit 0. Initial verify attempts exited 1 for formatting and lint, corrected. changed-paths: docs/routing.md, packages/integrations/pi/dist/extensions/holyagent.js, packages/integrations/pi/src/codex.ts, packages/integrations/pi/src/extension.ts, packages/integrations/pi/tests/extension.test.ts, packages/integrations/pi/tests/routing.test.ts diff-file: /workspace/work/034/routing-policy-repair-incremental.diff relative to f70c650c. red-green-proof: Codex writer eligibility test failed before the change and passes after; authenticated launch SDK/extension tests now assert refusal, but no positive binding test exists. core-integration-seams: Node Pi extension needs typed fresh configuration with explicit override provenance and trusted current assignment role/screen/dispatch selection, with per-child payload validation. Do not trust Agent input for authorization; no CLI proxy was added.\nevidence:\n- Profiled Agent launches match trusted role or assignment routing policy and reject authenticated out of policy models (behavior): Partial: authenticated launches now fail closed, including legitimate launches; no role or assignment binding adapter exists.\n- Actual selected Codex writers get apply patch while read only roles overrides fallback and legacy behavior remain correct (regressions): Codex writer eligibility is derived from role capabilities; actual provider remains checked at activation. Focused tests pass; cross-provider activation integration remains unproven.\n- Meaningful policy SDK tests current build static full verification and accurate routing documentation pass (tests): 417 focused tests pass; build and supervised verify pass, 3519 pass and 2 skip. Required assignment-binding and payload regressions remain missing.\n- checks-run: Focused bun test exit 0; build exit 0; supervised verify exit 0; git diff --check exit 0. Initial verify attempts exited 1 for formatting and lint, corrected.\n- changed-paths: docs/routing.md, packages/integrations/pi/dist/extensions/holyagent.js, packages/integrations/pi/src/codex.ts, packages/integrations/pi/src/extension.ts, packages/integrations/pi/tests/extension.test.ts, packages/integrations/pi/tests/routing.test.ts\n- diff-file: /workspace/work/034/routing-policy-repair-incremental.diff relative to f70c650c.\n- red-green-proof: Codex writer eligibility test failed before the change and passes after; authenticated launch SDK/extension tests now assert refusal, but no positive binding test exists.\n- core-integration-seams: Node Pi extension needs typed fresh configuration with explicit override provenance and trusted current assignment role/screen/dispatch selection, with per-child payload validation. Do not trust Agent input for authorization; no CLI proxy was added.",
+  "createdAt": "2026-11-13T22:56:21.469Z"
+}

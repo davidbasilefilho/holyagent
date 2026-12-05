@@ -1,0 +1,116 @@
+{
+  "id": "assignment-0mw27aup7-onwc",
+  "intentId": "intent-0mw24z6jk-m5ot",
+  "intentRevision": 3,
+  "roleTask": "Worker.implementation",
+  "slug": "repair-the-review-findings-on-release-0",
+  "objective": "Repair the review findings on release/0.2.1/ci/release-flow in the worktree /home/user/holyagent-ci-release-flow (commits 848a3be and 678d527).",
+  "state": "Succeeded",
+  "scope": [
+    "Context: /home/user/holyagent-work/spec-0.2.1.md Part A1 and A2. The reviews are at /home/user/holyagent/.git/holyagent/reports/assignment-0mw26gvpj-v7vu.md (code) and assignment-0mw26gw00-d5fp.md (security).",
+    "Blocking: scripts/workflows.test.ts builds paths with node:path join/relative, which gives backslashes on Windows, so the required windows job fails; normalize to forward slashes (code finding 1). Verify by also running the test with paths forced to backslashes if practical.",
+    "Fix: publish.yml must not run on the holyagent/state branch, which has no package.json (branches-ignore or equivalent), with a test assertion (code 2).",
+    "Fix: docs/decisions.md still names ci.yml (code 3).",
+    "Fix: remove the dead main-branch guard step and if in stable.yml, and move the duplicated version-read logic into one place (the tag-release action or a bun call reusing parseVersion) (code 4).",
+    "Fix: stable release notes start from the previous stable holyagent-<v> tag, never a -dev- tag (code 5).",
+    "Fix: pin the if guards of the branch-model and version jobs in scripts/workflows.test.ts (code 7), and make checkBranchModel compare parsed versions (code 8).",
+    "Fix: the branch-model and version jobs fail a PR whose head repository is not this repository (security C), with a test if the logic is in the script.",
+    "Fix: concurrency so a push's validation called from publish.yml is never cancelled by a later push or pull_request run in a way that leaves the commit untagged (security notes); keep pull_request runs cancelling older pull_request runs.",
+    "Keep the pull_request 'edited' type (it re-runs branch-model on a retarget).",
+    "Rulesets (outside the repo): update /home/user/holyagent-work/rulesets/ so main and integration rulesets also block deletion, and add /home/user/holyagent-work/rulesets/tags.json: a tag ruleset on holyagent-* tags blocking update and deletion (security A). Keep check contexts equal to the job ids."
+  ],
+  "constraints": [
+    "Keep working until everything asked is done; stop to ask only when you cannot go on or before a risky step. When the work is done and checked, stop and report: name unrequested features, tests, files or refactors in the report instead of adding them, and start no extra review rounds. Do not stop early with a summary that announces a next step or an offer to wait.",
+    "Make no version-control writes (no commit, checkout, switch, branch, stash, reset, push) and no edits under .git/ or .holyagent/; the root commits. Report every changed path.",
+    "Work only inside /home/user/holyagent-ci-release-flow. Follow .claude/CLAUDE.md and AGENTS.md. Do not touch the version (already 0.2.1).",
+    "Gate: 'bunx --no-install mise run verify' must pass in the worktree.",
+    "Report in under 400 words; long logs in /home/user/holyagent-work/logs/."
+  ],
+  "criteria": [
+    {
+      "text": "workflows.test.ts passes with Windows path separators",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "publish.yml skips holyagent/state, with a test",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Each listed review finding is fixed or explained",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Ruleset JSON files cover main, integration and holyagent-* tags",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "mise run verify passes in the worktree",
+      "blocking": true,
+      "dimension": "regressions"
+    }
+  ],
+  "evidence": [
+    "checks-run",
+    "changed-paths"
+  ],
+  "ownershipPaths": [
+    ".github",
+    "scripts",
+    "docs/decisions.md",
+    "AGENTS.md",
+    "docs/development.md",
+    "docs/usage.md"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "followUpOf": "assignment-0mw25gfld-iik9",
+  "specialist": {
+    "agentId": "workflow:wf_11752da1-871/assignment-0mw27aup7-onwc",
+    "model": "sonnet",
+    "effort": "high",
+    "startedAt": "2026-11-04T14:17:20.875Z",
+    "finishedAt": "2026-11-04T14:32:41.839Z"
+  },
+  "result": "result: All listed review findings fixed; `mise run verify` passes in the worktree. Nothing was run on a real Windows runner or in GitHub Actions, so the workflows and the tag-release shell script are untested.\n\nchanged (in /home/user/holyagent-ci-release-flow):\n- `.github/actions/tag-release/action.yml`\n- `.github/workflows/{dev,publish,stable,validation}.yml`\n- `scripts/pr-checks.ts`, `scripts/pr-checks.test.ts`, `scripts/workflows.test.ts`\n- `docs/decisions.md`, `docs/development.md`, `AGENTS.md`\n\nOutside the repo, new: `/home/user/holyagent-work/rulesets/tags.json`\n\nThe diff for review is at `/tmp/claude-0/-home-user-holyagent/70184bfa-8a56-57cb-a6cf-d92f87c7692b/scratchpad/ci-fix.diff`.\n\nchecks:\n- `bunx --no-install mise run verify` -> exit 0. Type-check, lint and format are clean; 1121 pass, 1 skip, 0 fail. Log: `/home/user/holyagent-work/logs/verify-ci-fix.log`.\n- `bun test --preload /tmp/claude-0/winpath.ts scripts/workflows.test.ts` -> 19 pass. The preload forces backslashes in `relative()`. The base version of the test under the same preload gives 13 fail.\n\nFindings:\n- **Code 1:** `files()` now replaces `\\` with `/` after `relative(...)`.\n- **Code 2:** `publish.yml` uses `branches-ignore: [holyagent/state]`, and a test pins it.\n- **Code 3:** `docs/decisions.md` now names `validation.yml`.\n- **Code 4:** I removed the dead guard step and its `if` from `stable.yml`. The version read and its regex now live only in the `tag-release` action. It takes `prerelease` and `notes` and builds the tag and title itself. I did not use a bun call, because the write-token jobs run no bun.\n- **Code 5:** a stable release with empty notes passes `--notes-start-tag` set to the newest older stable `holyagent-0.X.Y` release. I checked that `sort -V` selection with sample tag lists only.\n- **Code 7:** the `if` guards of `branch-model` and `version` are pinned in `workflows.test.ts`.\n- **Code 8:** `checkBranchModel` now compares parsed versions (`parseVersion`, `compareVersions`).\n  - An unparsable release segment is a `branch-version` violation.\n  - A malformed head `package.json` version fails with `InvalidVersion`, but only for `release/...` heads.\n- **Security C:** new command `pr-checks.ts same-repository <head-repo> <repo>`, compared case-insensitively; an empty head repository fails. It runs as a step in the `branch-model` and `version` jobs and is unit and CLI tested. The workflow test asserts the step is present.\n- **Security notes:** `validation.yml` sets `cancel-in-progress: ${{ github.event_name == 'pull_request' }}`. A test pins it, and pull_request runs still cancel older pull_request runs. The `edited` type is kept.\n- **Security A:** `rulesets/tags.json` covers `refs/tags/holyagent-*` with `update` and `deletion`. `main.json` and `integration.json` already had `deletion`, so I left them unchanged, and the check contexts are unchanged. `AGENTS.md` and `docs/development.md` now mention the tag ruleset.\n\nblockers: none\nquestions: none\nnotes:\n- GitHub still lets a third queued push replace a pending run in `publish.yml`'s group. A rapid third push to `main` could leave the middle commit untagged. This is a platform limit.\n- I added no test for the `tag-release` shell logic.\n\nevidence:\nworkflows.test.ts passes with Windows path separators: preloaded backslash `relative()` run, 19 pass, 0 fail; base version of the test fails 13 under the same preload.\npublish.yml skips holyagent/state, with a test: `branches-ignore: [holyagent/state]` in `publish.yml`, asserted in `scripts/workflows.test.ts` (\"skips holyagent/state, ...\").\nEach listed review finding is fixed or explained: see Findings above, with tests in `scripts/pr-checks.test.ts` and `scripts/workflows.test.ts`.\nRuleset JSON files cover main, integration and holyagent-* tags: `/home/user/holyagent-work/rulesets/{main,integration,tags}.json`; `main.json` and `integration.json` already carry the `deletion` rule, `tags.json` has `update` and `deletion`.\nmise run verify passes in the worktree: `bunx --no-install mise run verify` -> exit 0, 1121 pass, 0 fail.\nchecks-run: `bunx --no-install mise run verify` -> exit 0; the winpath preload test run, 19 pass.\nchanged-paths: the list under `changed` above.\n",
+  "acceptance": {
+    "revision": 3,
+    "rationale": "Verify exit 0 (1121 pass); Windows-path test proven with backslash preload (base fails 13); each finding fixed.",
+    "criteria": [
+      {
+        "criterion": "workflows.test.ts passes with Windows path separators",
+        "support": "preloaded backslash `relative()` run, 19 pass, 0 fail; base version of the test fails 13 under the same preload."
+      },
+      {
+        "criterion": "publish.yml skips holyagent/state, with a test",
+        "support": "`branches-ignore: [holyagent/state]` in `publish.yml`, asserted in `scripts/workflows.test.ts` (\"skips holyagent/state, ...\")."
+      },
+      {
+        "criterion": "Each listed review finding is fixed or explained",
+        "support": "see Findings above, with tests in `scripts/pr-checks.test.ts` and `scripts/workflows.test.ts`."
+      },
+      {
+        "criterion": "Ruleset JSON files cover main, integration and holyagent-* tags",
+        "support": "`/home/user/holyagent-work/rulesets/{main,integration,tags}.json`; `main.json` and `integration.json` already carry the `deletion` rule, `tags.json` has `update` and `deletion`."
+      },
+      {
+        "criterion": "mise run verify passes in the worktree",
+        "support": "`bunx --no-install mise run verify` -> exit 0, 1121 pass, 0 fail."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "checks-run",
+        "support": "`bunx --no-install mise run verify` -> exit 0; the winpath preload test run, 19 pass."
+      },
+      {
+        "label": "changed-paths",
+        "support": "the list under `changed` above."
+      }
+    ]
+  },
+  "createdAt": "2026-11-04T14:17:20.875Z"
+}

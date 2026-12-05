@@ -1,0 +1,34 @@
+{
+  "id": "assignment-0mx3h2rni-6oez",
+  "intentId": "intent-0mx3h2quf-wfcz",
+  "intentRevision": 1,
+  "roleTask": "Worker.validation",
+  "slug": "freeze-and-validate-the-exact-ci-latency",
+  "objective": "Freeze and validate the exact CI latency baseline and comparison protocol",
+  "state": "Cancelled",
+  "scope": [],
+  "constraints": [],
+  "criteria": [
+    {
+      "text": "Use the verified HolyAgent native workflow and hillclimb skill after the activation gate",
+      "blocking": true,
+      "dimension": "scope"
+    },
+    {
+      "text": "Distinguish queue, elapsed, critical path, timed steps and runner minutes by OS using exact run metadata",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Record repeatability, cold or warm cache evidence and comparison limits before experiments",
+      "blocking": true,
+      "dimension": "tests"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "result": "stopped: Administrative retirement during state reconciliation. Direct baseline and paired controls are recorded in the Intent with exact Workflow runs 46470987164 and 46475299236. Native activation was explicitly waived for this bounded task; no specialist success is being credited. No specialist was launched or accepted from this record.\n",
+  "createdAt": "2026-11-30T16:18:28.351Z"
+}

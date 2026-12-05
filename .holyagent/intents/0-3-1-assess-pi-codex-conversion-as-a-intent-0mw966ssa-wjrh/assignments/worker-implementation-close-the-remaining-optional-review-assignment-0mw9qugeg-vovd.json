@@ -1,0 +1,119 @@
+{
+  "id": "assignment-0mw9qugeg-vovd",
+  "intentId": "intent-0mw966ssa-wjrh",
+  "intentRevision": 19,
+  "roleTask": "Worker.implementation",
+  "slug": "close-the-remaining-optional-review",
+  "objective": "Close the remaining optional review findings on the just-bash shell so /dev/null never reaches the host device and exit, setup revert and Windows tests behave as documented.",
+  "state": "Succeeded",
+  "scope": [
+    "Worktree /home/user/holyagent-0.3.1-bash, branch release/0.3.1/feat/just-bash at d149c9c (PR davidbasilefilho/holyagent#106, pushed)",
+    "Findings: /home/user/holyagent/.git/holyagent/reports/assignment-0mw9qmod2-hygi.md (code, optional items) and /home/user/holyagent/.git/holyagent/reports/assignment-0mw9qmonh-9wkm.md (security, suspicions 1 and 2)"
+  ],
+  "constraints": [
+    "Before anything else, run `bun install --frozen-lockfile` in your worktree, because node_modules is not shared between worktrees; the prepare step installing lefthook hooks is expected.",
+    "Make no git writes (no commit, add, checkout, stash, branch) and no edits under .git/ or .holyagent/; the root commits. Report your changed paths.",
+    "Follow the repository rules in .claude/CLAUDE.md and AGENTS.md of the worktree: Effect for effects and errors with tagged errors (no try/catch, new Promise, Promise statics or async functions in runtime and CLI source), Effect Schema at data boundaries with onExcessProperty error, Bun APIs and the Bun Shell, JSDoc on every exported function and type.",
+    "Testing is unit tests and recorded or synthesized fixtures only: never start pi, a Pi session, T3 Code or a Kimi request.",
+    "Gates, run in your worktree: `bunx --no-install mise run build` (commit-ready generated output; the tree must have no unexplained changes after it) and `bunx --no-install mise run verify` (type-check, lint, format check, tests) must exit 0. Give the command, exit code and test counts.",
+    "Write `git diff` of your change (after the build) to a file outside the repository in /tmp/claude-0/-home-user-holyagent/43946df6-456d-58c6-bea3-7e958fcb9495/scratchpad and give its path as diff-file evidence.",
+    "Build only what the Assignment asks; name any further improvement in the report instead of adding it.",
+    "Leave packages/integrations/pi/src/codex.ts and packages/runtime/src/pi/codex/ untouched; another PR owns them.",
+    "Report in under 400 words; start each evidence line with the exact criterion text, a colon and the support inline; put long logs in a file in the scratchpad."
+  ],
+  "criteria": [
+    {
+      "text": "Every file-system operation on /dev/null (rm, mv to or from it, cp to it, chmod, ln, and any other the just-bash file system exposes) is handled in memory or refused, and none reaches the host device, with tests",
+      "blocking": false,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Reading a native program given by path (cat ./bin, [ -x ./bin ] && cat ./bin) returns its real bytes, and running it still runs it on the host, with a test",
+      "blocking": false,
+      "dimension": "behavior"
+    },
+    {
+      "text": "exit inside a subshell or command substitution does not replace the session state of the parent shell, with a test",
+      "blocking": false,
+      "dimension": "behavior"
+    },
+    {
+      "text": "A top-level declare without -g stays session state when exit runs, with a test",
+      "blocking": false,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Turning just-bash off reverts the recorded guardrail settings also when pi.enable is off, with a test",
+      "blocking": false,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The /dev/null tests that use only just-bash built-ins run on Windows; only those that spawn POSIX host programs are skipped there",
+      "blocking": false,
+      "dimension": "tests"
+    },
+    {
+      "text": "docs/pi/shell.md matches the behaviour after these changes",
+      "blocking": false,
+      "dimension": "scope"
+    },
+    {
+      "text": "Gates: mise run build leaves no unexplained changes and mise run verify exits 0",
+      "blocking": true,
+      "dimension": "regressions"
+    }
+  ],
+  "evidence": [
+    "checks-run",
+    "changed-paths",
+    "diff-file"
+  ],
+  "ownershipPaths": [
+    "packages/runtime/src/pi/bash",
+    "packages/integrations/pi/src/bash.ts",
+    "packages/runtime/src/config/capabilities.ts",
+    "packages/runtime/src/setup",
+    "packages/runtime/tests/pi/bash-shell.test.ts",
+    "packages/runtime/tests/setup-pi-settings.test.ts",
+    "packages/integrations/pi/tests/bash.test.ts",
+    "packages/integrations/pi/dist",
+    "packages/integrations/claude/dist/scripts",
+    "docs/pi/shell.md"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "followUpOf": "assignment-0mw9q5dw2-a16f",
+  "specialist": {
+    "agentId": "workflow:wf_03700566-b55/assignment-0mw9qugeg-vovd",
+    "model": "sonnet",
+    "effort": "high",
+    "startedAt": "2026-11-09T20:58:51.400Z",
+    "finishedAt": "2026-11-09T21:12:05.461Z"
+  },
+  "result": "result: all seven non-blocking items are closed, except the native-read item, which did not reproduce on just-bash 3.6.0. `build` and `verify` both exit 0.\n\nchanged:\n`packages/runtime/src/pi/bash/devices.ts`\n`packages/runtime/src/pi/bash/exit.ts`\n`packages/runtime/src/setup/pi-settings.ts`\n`packages/runtime/tests/pi/bash-shell.test.ts`\n`packages/runtime/tests/setup-pi-settings.test.ts`\n`docs/pi/shell.md`\n`packages/integrations/pi/dist/scripts/just-bash.js`\n`packages/integrations/pi/dist/scripts/holyagent.js`\n`packages/integrations/claude/dist/scripts/holyagent.js`\n\nchecks:\n`bunx --no-install mise run build` exits 0, and the status shows only the files above, with no unexplained changes.\n`bunx --no-install mise run verify` exits 0 with 3007 pass, 0 fail across 101 files. Type-check, lint and format are clean. The log is `/tmp/claude-0/-home-user-holyagent/43946df6-456d-58c6-bea3-7e958fcb9495/scratchpad/verify.log`.\nAgainst the base code, the `/dev/null` unit test, the two new `exit` tests and the setup test fail.\n\nblockers: none\n\nquestions: none\n\nnotes:\n**Native read:** the finding does not reproduce. just-bash runs its own command lookup (`exists` and `stat` of `/bin/cat`) between a file test and the read, which breaks the `exists`, `stat`, `readFile` sequence. I ran `cat`, `sed`, `diff`, `grep` and `[[ ]]` variants against the real shell, and all returned the bytes. I made no code change and added a regression test.\n**`/dev/null`:** every call on it is answered in memory or refused, whatever the spelling.\n  - **Handled in memory:** writes, `cp` to it, `chmod` and `utimes` are dropped, and a read is empty.\n  - **Refused with `EPERM`/`EEXIST`/`ENOTDIR`/`EINVAL`:** `rm`, `mv` to or from it, `mkdir`, `readdir`, `readlink`, `ln` and `ln -s` of it.\n  - **Side effect:** `rm -f /dev/null` fails silently, because just-bash's `rm -f` swallows errors, and the device stays.\n  - **Fix needed for `cp`:** I added an `identity` to the device's stat, because without it `cp` could not tell the device from the source file.\n  - **Not covered:** a symlink to `/dev/null` made by something other than the shell. I wrote this limit into the docs.\n  - **Safety:** the shell-level tests could delete `/dev/null` as root against the old code, so I ran the red-before check only on the fake-file-system unit test. `/dev/null` is intact.\n**`exit`:** it now records nothing when `$$` differs from `$BASHPID`, so a subshell or `$(...)` `exit` cannot replace the parent's state. `declare` and `typeset` count as local only inside a function.\n**Setup revert:** with `pi.enable` off, `installPiToolSettings` now reverts the recorded guardrails. A config that fails to load still gives no lines.\n**Windows:** the builtin-only `/dev/null` tests now run there, and only the host-program tests are skipped. I could not run Windows.\n\nevidence:\nGates: mise run build leaves no unexplained changes and mise run verify exits 0: `bunx --no-install mise run build` exit 0 with only the files above modified; `bunx --no-install mise run verify` exit 0, 3007 pass, 0 fail.\nchecks-run: `bunx --no-install mise run build` exit 0; `bunx --no-install mise run verify` exit 0, 3007 pass, 0 fail, 101 files; log at `/tmp/claude-0/-home-user-holyagent/43946df6-456d-58c6-bea3-7e958fcb9495/scratchpad/verify.log`.\nchanged-paths: the nine paths listed under `changed:`, all inside the ownership paths.\ndiff-file: `/tmp/claude-0/-home-user-holyagent/43946df6-456d-58c6-bea3-7e958fcb9495/scratchpad/change.diff`\n",
+  "acceptance": {
+    "revision": 19,
+    "rationale": "Optional findings closed with red-before tests (native read did not reproduce, regression test added); build 0, verify 3007 pass; review follows.",
+    "criteria": [
+      {
+        "criterion": "Gates: mise run build leaves no unexplained changes and mise run verify exits 0",
+        "support": "`bunx --no-install mise run build` exit 0 with only the files above modified; `bunx --no-install mise run verify` exit 0, 3007 pass, 0 fail."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "checks-run",
+        "support": "`bunx --no-install mise run build` exit 0; `bunx --no-install mise run verify` exit 0, 3007 pass, 0 fail, 101 files; log at `/tmp/claude-0/-home-user-holyagent/43946df6-456d-58c6-bea3-7e958fcb9495/scratchpad/verify.log`."
+      },
+      {
+        "label": "changed-paths",
+        "support": "the nine paths listed under `changed:`, all inside the ownership paths."
+      },
+      {
+        "label": "diff-file",
+        "support": "`/tmp/claude-0/-home-user-holyagent/43946df6-456d-58c6-bea3-7e958fcb9495/scratchpad/change.diff`"
+      }
+    ]
+  },
+  "createdAt": "2026-11-09T20:58:51.400Z"
+}

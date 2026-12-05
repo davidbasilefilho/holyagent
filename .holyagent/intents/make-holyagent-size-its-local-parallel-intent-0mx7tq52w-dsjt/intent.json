@@ -1,0 +1,17 @@
+{
+  "id": "intent-0mx7tq52w-dsjt",
+  "slug": "make-holyagent-size-its-local-parallel",
+  "objective": "Make HolyAgent size its local parallel work to the machine automatically, so concurrent specialists and checks never overload it.",
+  "requirements": [
+    "Owner's words, binding: 'this resource usage aspect is kind of important for holyagent, because it gets into efficiency and latency as well' and 'it should be automatic without saving machine-specific stuff. the point of holyagent besides economy and latency is also resumability and collaboration'.",
+    "Automatic: dispatch and plan read the machine at use time (cores, free memory, load, heavy checks running) and derive the budget; nothing machine-specific is written to config, reports or holyagent/state.",
+    "Work over budget stays Ready in the shared state, so any session on any machine resumes it; no machine-local queue.",
+    "A heavy-check lease (full suites, builds) lives only in the OS temp folder and dies with its process.",
+    "Specialists run targeted checks locally and leave the full suite to remote CI when the repository has it; they leave no background process. The root consolidates related work into fewer branches and PRs and sizes parallelism by the budget.",
+    "Evidence (2026-12-03): 9 parallel specialists each running the full verify on a 4-core, 8 GB Windows host caused test and hook timeouts, StateLocked launches and verify runs over 2 hours.",
+    "Starts after the consolidated 0.4.0 fixes PR merges (same dispatch and instruction files). Part of intent-0mx7kpcry-wq5e."
+  ],
+  "revision": 1,
+  "state": "Open",
+  "createdAt": "2026-12-03T17:23:38.936Z"
+}

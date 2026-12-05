@@ -3,6 +3,8 @@ import { readFileSync } from "node:fs"
 import { join } from "node:path"
 
 import {
+  bareContext,
+  CLOUD_IDENTITY,
   CONTEXT_BUDGET,
   legacyContext,
   ROOT_TAKEOVER,
@@ -34,10 +36,12 @@ const bigStatus = (intents: number, assignments: number) => ({
 })
 
 describe("the core of the root rules", () => {
-  test("is made of its own files of root/ and about 4,000 characters at most", () => {
+  test("is made of its own files of root/ and about 4,100 characters at most", () => {
     const core = ROOT_CORE
     expect(core.length).toBeGreaterThan(1000)
-    expect(core.length).toBeLessThanOrEqual(4000)
+    // The cap is 4,100: the hand-run form of the CLI keeps `--no-env-file` and the empty bunfig so a
+    // project `.env` or `bunfig.toml` cannot change a call, and those flags cost about 100 characters.
+    expect(core.length).toBeLessThanOrEqual(4100)
     expect(core).toContain("You are the root.")
     expect(core).toContain("assignment dispatch")
     expect(core).not.toContain("core:start")
@@ -321,5 +325,32 @@ describe("the takeover line and the legacy context", () => {
     expect(text.endsWith(`\n\n${SESSION_REMINDER}`)).toBe(true)
     expect(text.length).toBeLessThanOrEqual(CONTEXT_BUDGET)
     expect(legacyContext([".holycodex"])).not.toContain("You are the root.")
+  })
+})
+
+describe("the cloud identity text", () => {
+  test("names the get_me and identity steps and the Claude committer, and sits between the core and the state", () => {
+    for (const part of [
+      "get_me",
+      "holyagent vcs identity --name",
+      "users.noreply.github.com",
+      "committer",
+    ])
+      expect(CLOUD_IDENTITY).toContain(part)
+    const text = sessionContext({ intents: [] }, ROOT_CORE, undefined, undefined, CLOUD_IDENTITY)
+    expect(text.indexOf(CLOUD_IDENTITY)).toBeGreaterThan(text.indexOf(ROOT_CORE))
+    expect(text.indexOf(CLOUD_IDENTITY)).toBeLessThan(text.indexOf("holyagent status:"))
+    expect(text.endsWith(`\n\n${SESSION_REMINDER}`)).toBe(true)
+    expect(sessionContext({ intents: [] }, ROOT_CORE)).not.toContain("get_me")
+  })
+
+  test("counts against the budget and is carried by the legacy and bare contexts", () => {
+    expect(
+      sessionContext(bigStatus(500, 500), ROOT_CORE, undefined, undefined, CLOUD_IDENTITY).length,
+    ).toBeLessThanOrEqual(CONTEXT_BUDGET)
+    expect(legacyContext([".holyclaude"], ROOT_CORE, CLOUD_IDENTITY)).toContain(CLOUD_IDENTITY)
+    expect(legacyContext([".holyclaude"], ROOT_CORE)).not.toContain(CLOUD_IDENTITY)
+    expect(bareContext(ROOT_CORE, CLOUD_IDENTITY)).toContain(CLOUD_IDENTITY)
+    expect(bareContext(ROOT_CORE)).not.toContain(CLOUD_IDENTITY)
   })
 })

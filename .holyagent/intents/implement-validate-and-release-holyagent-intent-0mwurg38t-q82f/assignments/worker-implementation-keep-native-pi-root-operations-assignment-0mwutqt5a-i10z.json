@@ -1,0 +1,34 @@
+{
+  "id": "assignment-0mwutqt5a-i10z",
+  "intentId": "intent-0mwurg38t-q82f",
+  "intentRevision": 1,
+  "roleTask": "Worker.implementation",
+  "slug": "keep-native-pi-root-operations",
+  "objective": "Keep native Pi root operations unavailable to specialists and compact model-facing results",
+  "state": "Cancelled",
+  "scope": [],
+  "constraints": [],
+  "criteria": [
+    {
+      "text": "A specialist with the root flag cannot call wait or protected Core operations and native success text remains decodable TOON",
+      "blocking": true,
+      "dimension": "regressions"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "packages/integrations/pi/src/wait-for-agents.ts",
+    "packages/integrations/pi/src/native-tools.ts",
+    "packages/integrations/pi/src/extension.ts"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "high",
+    "startedAt": "2026-11-24T15:03:09.838Z",
+    "finishedAt": "2026-11-30T16:33:34.434Z"
+  },
+  "result": "stopped: Administrative retirement during the state audit. This record is for obsolete release Intent revision 1. No specialist launch id or worktree was recorded, and no report was accepted or recovered for this Assignment. Retire the placeholder, not any independently verified artifact. The active revision 2 and its proven implementation and verification records remain separate.\n",
+  "createdAt": "2026-11-24T15:03:09.838Z"
+}

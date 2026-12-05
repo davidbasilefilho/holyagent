@@ -1,0 +1,18 @@
+{
+  "id": "intent-0mx1woc7w-cm7s",
+  "slug": "plan-the-post-0-4-0-migration-to-turndev",
+  "objective": "Plan the post-0.4.0 migration to @turndev/holyagent",
+  "requirements": [
+    "Planned only. Start after 0.4.0 is stably published and only with separate explicit authorization. The migration is not a 0.4.0 gate. Do not create or publish a package, mutate npm, configure OIDC or deprecate versions in this planning turn.",
+    "Inventory unscoped install and update commands, command names holyagent and holyagent-cli, package and artifact consumers, npm/bun/npx/bunx/global and pinned installs, CI and automation. Preserve compatibility and retained bootstrap, dev, pr, pr-N and latest behavior where relevant. Establish a version/channel and provenance matrix before source changes.",
+    "Decide separately whether the old name remains a temporary compatible bridge or receives a later version-scoped deprecation notice. Preserve immutable historical versions and pinned installs, avoid silently retagging channels, and test fresh install, upgrade and pin behavior. Define the owner-approved deprecation threshold and retention window.",
+    "Design separate, least-privilege OIDC trust and protected CI for the scoped package. Keep #176 preview isolation, immutable upload and exact-head proof. Dry-run package contents and supported install routes without registry writes before asking for cutover authorization.",
+    "Plan docs and adoption: update quickstarts and automation examples, publish an explicit change guide and install matrix, stage the rollout by channel, and establish compatibility and adoption evidence before any unscoped deprecation.",
+    "Plan rollback: stop promotion, keep last good immutable versions pinned, restore eligible dist-tags only through their protected workflow when authorized, retain or revert the compatibility bridge and docs, and verify recovery without deleting or overwriting versions.",
+    "Status: planned and unstarted; 0.4.0 stable release and explicit migration authorization are prerequisites. Release owner approves package scope, cutover, deprecation and any rollback. No migration effect has run.",
+    "Reconciled 2026-11-30: stable remains 0.3.4 and 0.4.0 is still on dev. Keep the scoped npm migration a separate unstarted intent behind stable 0.4.0 and explicit authorization. Preserve compatible installation/automation, dist-tags and bridge/deprecation, CI/OIDC, docs, adoption and rollback as gates; it is not a 0.4.0 dependency and no package or publisher was created."
+  ],
+  "revision": 1,
+  "state": "Open",
+  "createdAt": "2026-11-29T13:59:36.668Z"
+}

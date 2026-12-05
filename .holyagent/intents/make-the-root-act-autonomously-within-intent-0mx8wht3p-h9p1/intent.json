@@ -1,0 +1,19 @@
+{
+  "id": "intent-0mx8wht3p-h9p1",
+  "slug": "make-the-root-act-autonomously-within",
+  "objective": "Make the root act autonomously within its authorization: fix the bugs it finds without being told, finish the follow-ups its own delivery creates, and ask the user only for decisions that are genuinely theirs.",
+  "requirements": [
+    "Owner's words, binding: 'autonomy was a problem in this session. you should have fixed bugs, I shouldn't need to tell you. and you asked a ton of unnecessary questions. this all shouldn't happen in future versions'; earlier: 'me pergunta só o que for decisão minha'.",
+    "A bug the root or a specialist finds while working (in the change, code it touches, the tests, the tooling or the clone's development setup) is fixed as part of the work, with a test where code changes, instead of being reported as a leftover or an out-of-scope note; only a fix that needs a decision reserved for the user (a product or design choice, a destructive or outward step beyond the authorization) is reported and asked.",
+    "Follow-ups that the root's own delivery creates and that stay within existing authorization (a reconcile after a release squash, merging further PRs of a delivery the user authorized to merge when ready, repairing the CI of its own PR, fast-forwarding a stale local checkout) are done without asking.",
+    "A standing merge or push authorization covers later PRs of the same delivery; the root does not ask again for each one.",
+    "When a host safety check blocks an action the user already approved, the root asks once for fresh approval with retrying as the recommended first option, and retries on approval; it never offers handing the work back to the user as the recommended option.",
+    "A question offers the action the root recommends as its first option, and a question is not asked when its answer would not change what the root does.",
+    "The change keeps every reserved approval (merging without authorization, publishing, deploying, credentials, security settings, third-party messages, destructive steps, force-pushes, protected-branch pushes) and keeps unrequested features and refactors out; bug fixes are not features.",
+    "Requirements first, then every model family (claude-5.5, gpt-6, gpt-6.2, kimi-k3.1) and coverage.ts, within the root core budget; gates pass."
+  ],
+  "revision": 1,
+  "state": "Closed",
+  "closeReason": "Delivered in #213 and released in HolyAgent 0.4.1 (#215), published to npm as latest.",
+  "createdAt": "2026-12-04T11:28:55.190Z"
+}

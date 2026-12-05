@@ -1,0 +1,33 @@
+{
+  "id": "assignment-0mx3hqjsx-nkzq",
+  "intentId": "intent-0mx1x4hft-q762",
+  "intentRevision": 1,
+  "roleTask": "Reviewer.audit",
+  "slug": "review-live-npm-preview-activation",
+  "objective": "Review live npm preview activation prerequisites only after current-tuple security review",
+  "state": "Ready",
+  "scope": [],
+  "constraints": [
+    "Separate explicit authorization from the release maintainer is required for any GitHub/npm activation. No manual per-PR approval or second human is a publication trigger, and this Assignment grants no write authority."
+  ],
+  "criteria": [
+    {
+      "text": "Verify protected dev workflow source, eligibility and default-branch schedule, separate preview environment and publisher, with dev/latest isolation. Record which real checks remain unavailable while disabled.",
+      "blocking": true,
+      "dimension": "scope"
+    },
+    {
+      "text": "When separately authorized, verify automatic preview promotion and stale-alias recovery using the exact reviewed head and receipt, without changing dev/latest.",
+      "blocking": true,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [],
+  "dependencies": [
+    "assignment-0mx3hqj74-aqlj"
+  ],
+  "independentFrom": [],
+  "followUpOf": "assignment-0mx1x5sgy-0yng",
+  "createdAt": "2026-11-30T16:36:57.921Z"
+}

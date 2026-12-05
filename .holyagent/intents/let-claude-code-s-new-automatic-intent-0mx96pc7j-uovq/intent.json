@@ -1,0 +1,15 @@
+{
+  "id": "intent-0mx96pc7j-uovq",
+  "slug": "let-claude-code-s-new-automatic",
+  "objective": "Let Claude Code's new automatic compaction default (about 400 thousand tokens) govern the Opus 5.5 root instead of the 450000-token autoCompactWindow that holyagent setup writes.",
+  "requirements": [
+    "Owner's words, binding (Portuguese): 'importante notar. o padrão novo é melhor' about Claude Code's notice that, with Auto, compaction now happens near 400 thousand tokens instead of 1 million, with lower usage and cost in long sessions.",
+    "holyagent setup stops writing modelSettings[\"claude-opus-5-5\"].autoCompactWindow; the docs that recommend 450000 (usage, decisions, the Sonnet root advice, requirements) describe the Auto default instead.",
+    "An existing install whose 450000 was written by setup and is unchanged has it removed by the next setup run; a value the user set or changed is kept and reported; --undo keeps working for older records.",
+    "Codex and Pi compaction thresholds are out of scope."
+  ],
+  "revision": 1,
+  "state": "Closed",
+  "closeReason": "Merged in PR 220 (089f712c on dev): setup writes no window and retires a recorded unchanged 450000; reviewed, blocker repaired with a fail-first test. This machine already holds autoCompactWindow auto, which setup keeps",
+  "createdAt": "2026-12-04T16:14:42.703Z"
+}

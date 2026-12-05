@@ -1,0 +1,17 @@
+{
+  "id": "intent-0mx2332p5-4rdi",
+  "slug": "diagnose-the-windows-hook-contention",
+  "objective": "Diagnose the Windows hook contention failure blocking npm dev",
+  "requirements": [
+    "Isolate the Windows Validation failure in protected Publish 46272510023 job 141381507525. One of three intent create children exited 4 at hook-locks.test.ts line 163; this is a shared state exit code, not a typed diagnosis. #189 successful with the exact same fixture and Bun version is not a fix.",
+    "Preserve real CLI and hook entry points, existing budgets and assertions, all intent and assignment state invariants, and a clean synthetic state worktree. Report each operation, specific CLI tag when present, stdout, stderr, elapsed time and observed timed lock deletion and hold.",
+    "Repeat the fixture on native Windows through validation only, and fix only causes established by evidence. If not reproduced, keep only the verified diagnostic change.",
+    "A separate work PR to dev is allowed. Never rerun protected Publish or modify protected refs, npm, the plugin catalog, the environment or other repositories.",
+    "Status (2026-11-29): PR 190 refreshed without force-push on protected dev f16033bf06569ea64aae84b15334eaa2e6bf2729 (merged setup-scope PR 191). Exact head ccd79a40a11db1689b0f3caa3b11f82f10cd0009 retains the byte-identical, independently reviewed hook-locks fixture ca9d892c and no other PR diff. Its tree matches the previously validated combination except for the omitted temporary workflow. Local focused verification passed 69 tests and 340 assertions. Official pull_request Validation 46295174410 attempt 1 binds PR 190, that exact head and that exact base. The synthetic merge 2f4102af9 has those parents and the same tree. The live required checks check, windows, installers and branch-model all passed from integration 15368 at the exact SHA and attempt. macOS passed; version skipped as expected on dev. Windows job 141447400606 passed 4055 tests, including all three diagnostic hook cases and the separate setup-scope case, with zero failures. GitHub reports clean integration with no check blocker. The historical exit-4 subtype and cause remain unknown. The original debugging Assignment 0mx2333r0-w3mm remains Ready in its native lifecycle because no supported specialist launch was registered for the record. Source and test evidence is verified here and linked in the follow-up Assignment. PR stays open, no merge authorized or performed, no publication workflow manually started, no main or other project changes.",
+    "Reconciled 2026-11-30: diagnostics #190 landed on dev at 13a6111ad12453cc66bd05f33d9622b8ce87d64f after exact Validation 46295174410. Current protected Publish 46313488618 was green and public dev now points to g483f520. The historic 46272510023 Windows exit 4 did not recur with diagnostics, so the typed error and cause are still unknown. Preserve the reproduction assignment for recurrence, not as an active publication blocker or a proven fix."
+  ],
+  "revision": 1,
+  "state": "Closed",
+  "closeReason": "Delivered by merged PR #190 into dev.",
+  "createdAt": "2026-11-29T16:59:01.865Z"
+}
