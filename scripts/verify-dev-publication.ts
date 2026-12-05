@@ -109,10 +109,15 @@ const provenanceStatement = Schema.Struct({
   }),
 })
 
-/** A missing exact registry version is pending. All other evidence failures are hard. */
+/**
+ * A missing exact registry version, or its tarball not yet served, is pending. All other evidence
+ * failures are hard. Only the missing version is unpublished; a listed version whose tarball is
+ * missing was published.
+ */
 export class DevPublicationError extends Data.TaggedError("DevPublicationError")<{
   readonly detail: string
   readonly pending: boolean
+  readonly unpublished?: boolean
 }> {}
 
 /** The source and package version that must match the signed dev provenance. */
@@ -508,6 +513,7 @@ export const verifyDevPublication = (
       return yield* new DevPublicationError({
         detail: "Exact dev version is not published in npm",
         pending: true,
+        unpublished: true,
       })
     if (meta.status !== 200)
       return yield* denied(`Exact npm version lookup failed: HTTP ${meta.status}`)
@@ -528,6 +534,12 @@ export const verifyDevPublication = (
         "Exact npm version, tarball URL, integrity, or attestation metadata does not match",
       )
     const tarball = yield* get(url)
+    // The registry can list a fresh version before its CDN serves the tarball.
+    if (tarball.status === 404)
+      return yield* new DevPublicationError({
+        detail: "Exact npm tarball is not served yet",
+        pending: true,
+      })
     if (tarball.status !== 200)
       return yield* denied(`Exact npm tarball lookup failed: HTTP ${tarball.status}`)
     const fetched = yield* body(tarball, ARCHIVE_LIMIT)
