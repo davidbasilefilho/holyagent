@@ -213,7 +213,7 @@ test("binds archive bytes, native audit inputs, publisher certificate and invoca
   expect(await Bun.file(join(auditDir ?? "", "package-lock.json")).exists()).toBe(false)
 })
 
-test("pending applies only to the exact version's missing registry metadata", async () => {
+test("pending applies only to the exact version's missing registry metadata or tarball", async () => {
   const calls: string[] = []
   const audit = () => Effect.die("Should not audit unavailable input")
   const result = await Effect.runPromise(
@@ -226,15 +226,31 @@ test("pending applies only to the exact version's missing registry metadata", as
   )
   expect(result._tag).toBe("Failure")
   if (result._tag !== "Failure") throw Error("Unexpected successful proof")
-  expect(result.failure.pending).toBe(true)
+  expect(result.failure).toMatchObject({ pending: true, unpublished: true })
   expect(calls).toEqual([packageUrl])
   await assertHardFailure(
     { audit, request: request(() => new Response(null, { status: 503 })) },
     "HTTP 503",
   )
+  const unserved = await Effect.runPromise(
+    Effect.result(
+      verifyDevPublication(archive, expected, {
+        audit,
+        request: request(undefined, () => new Response(null, { status: 404 })),
+      }),
+    ),
+  )
+  expect(unserved._tag).toBe("Failure")
+  if (unserved._tag !== "Failure") throw Error("Unexpected successful proof")
+  expect(unserved.failure).toMatchObject({
+    pending: true,
+    detail: "Exact npm tarball is not served yet",
+  })
+  // A listed version was published, so the predecessor recovery must not skip it as absent.
+  expect(unserved.failure.unpublished).not.toBe(true)
   await assertHardFailure(
-    { audit, request: request(undefined, () => new Response(null, { status: 404 })) },
-    "tarball lookup failed",
+    { audit, request: request(undefined, () => new Response(null, { status: 403 })) },
+    "tarball lookup failed: HTTP 403",
   )
 })
 
