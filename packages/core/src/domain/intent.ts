@@ -118,8 +118,8 @@ export const updateIntent = (project: Project, intentId: string, input: IntentUp
 
 /**
  * Records the baseline of an open Intent's goal at its live revision. It is refused without goal
- * criteria, and when one is already recorded at this revision; a material change clears it, so it
- * can then be recorded again.
+ * criteria, and when one is already recorded at this revision; a criteria change clears it and a
+ * new revision allows another.
  */
 export const recordBaseline = (
   project: Project,

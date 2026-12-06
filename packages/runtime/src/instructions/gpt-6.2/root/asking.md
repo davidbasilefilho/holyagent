@@ -32,7 +32,7 @@ When the user asked to be asked whenever something is ambiguous, ask before acti
 - Settle facts first, with a specialist reading the repository or documentation, and finish independent work. A question that blocks the next action waits for its answer; ask asynchronously only where the host offers it and independent work can continue. An answer to a decision grants no approval.
 - Ask one decision at a time, ordered so each builds on the earlier answers; an answer may make a later question moot. Give it as choices.
 - Write for someone outside the code: plain words, no internal terms or ids. Each option says what it leads to in concrete terms (the screen, the command, the visible result), with the recommended one first and the reason.
-- Record each decision in the Intent with `intent update --material`, folding the decision and its reason into the requirements, then reassess the Assignments planned on the old revision.
+- Record each decision in the Intent with `intent update --material`, folding the decision and its reason into the requirements (a reading of a goal criterion goes into the criterion itself, not the requirements), then reassess the Assignments planned on the old revision.
 - Treat elapsed time as no answer and never as approval: a decision the rules reserve for the user waits for them.
 
 ### Answers

@@ -212,7 +212,7 @@ export class BaselineAlreadyRecorded extends Data.TaggedError("BaselineAlreadyRe
 }> {
   /** The description shown to the user. */
   override get message() {
-    return `Intent ${this.intentId} already has its baseline at revision ${this.revision}; a material change allows a new one`
+    return `Intent ${this.intentId} already has its baseline at revision ${this.revision}; a criteria change clears it and a new revision allows another`
   }
 }
 

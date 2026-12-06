@@ -5777,7 +5777,7 @@ class UnknownCriterion extends TaggedError2("UnknownCriterion") {
 
 class BaselineAlreadyRecorded extends TaggedError2("BaselineAlreadyRecorded") {
   get message() {
-    return `Intent ${this.intentId} already has its baseline at revision ${this.revision}; a material change allows a new one`;
+    return `Intent ${this.intentId} already has its baseline at revision ${this.revision}; a criteria change clears it and a new revision allows another`;
   }
 }
 

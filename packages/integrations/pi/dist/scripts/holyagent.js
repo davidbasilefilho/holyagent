@@ -10247,7 +10247,7 @@ var init_errors = __esm(() => {
   };
   BaselineAlreadyRecorded = class BaselineAlreadyRecorded extends TaggedError2("BaselineAlreadyRecorded") {
     get message() {
-      return `Intent ${this.intentId} already has its baseline at revision ${this.revision}; a material change allows a new one`;
+      return `Intent ${this.intentId} already has its baseline at revision ${this.revision}; a criteria change clears it and a new revision allows another`;
     }
   };
   NoGoalCriteria = class NoGoalCriteria extends TaggedError2("NoGoalCriteria") {
@@ -10255,6 +10255,14 @@ var init_errors = __esm(() => {
       return `Intent ${this.intentId} has no goal criteria to record a baseline against`;
     }
   };
+});
+
+var MARKER, DIMENSION, TRAILING, LEADING, normalizedKey = (text) => text.replace(LEADING, "").replace(MARKER, "").replace(/\s+/g, " ").replace(TRAILING, "").replace(DIMENSION, "").replace(TRAILING, "").replace(/[-_\s]+/g, " ").toLowerCase();
+var init_key = __esm(() => {
+  MARKER = /^\[(?:non-)?blocking\]\s*/i;
+  DIMENSION = /\s*\((?:behavior|regressions|tests|scope|style|repo-standards)\)$/i;
+  TRAILING = /[\s.,;:!?*_`]+$/;
+  LEADING = /^(?:[\s*_`>\u2022+-]+|\d+[.)]\s+|\[[ xX]\](?=\s))+/;
 });
 
 var Text, Revision, INSTANT, isInstant = (text) => {
@@ -10274,7 +10282,7 @@ var init_primitives = __esm(() => {
   TextList = ArraySchema(Text);
 });
 
-var CriterionId, CriterionKind, AdditionWhy, GoalCriterion, Baseline, Goal, CriterionInput, AdditionInput, CriterionEdit, GoalDraftFields, GoalUpdateFields, BaselineInput, sameText = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase(), criterionOf = (id, input, source) => ({
+var CriterionId, CriterionKind, AdditionWhy, GoalCriterion, Baseline, Goal, CriterionInput, AdditionInput, CriterionEdit, GoalDraftFields, GoalUpdateFields, BaselineInput, criterionOf = (id, input, source) => ({
   id,
   text: input.text,
   source,
@@ -10299,10 +10307,13 @@ var CriterionId, CriterionKind, AdditionWhy, GoalCriterion, Baseline, Goal, Crit
     return yield* new InvalidDraft({
       message: `Criterion ${repeated} is edited or removed more than once`
     });
-  const empty = edits.find((edit) => edit.text === undefined && edit.kind === undefined && edit.threshold === undefined);
-  if (empty !== undefined)
+  const idle = edits.find((edit) => {
+    const criterion = existing.find(({ id }) => id === edit.id);
+    return (edit.text === undefined || edit.text === criterion?.text) && (edit.kind === undefined || edit.kind === criterion?.kind) && (edit.threshold === undefined || edit.threshold === criterion?.threshold);
+  });
+  if (idle !== undefined)
     return yield* new InvalidDraft({
-      message: `The edit of criterion ${empty.id} changes nothing: give its text, kind or threshold`
+      message: `The edit of criterion ${idle.id} changes nothing: give a text, kind or threshold that differs from its own`
     });
   const added = [...change.criteria ?? [], ...additions];
   const changesCriteria = added.length + edits.length + removals.length > 0;
@@ -10340,7 +10351,8 @@ var CriterionId, CriterionKind, AdditionWhy, GoalCriterion, Baseline, Goal, Crit
   ];
   const criteria = [...kept, ...created];
   const texts = criteria.map((criterion) => criterion.text);
-  const repeatedText = texts.find((text, index) => texts.findIndex((t) => sameText(t, text)) !== index);
+  const keys = texts.map(normalizedKey);
+  const repeatedText = texts.find((_, index) => keys.indexOf(keys[index] ?? "") !== index);
   if (repeatedText !== undefined)
     return yield* new InvalidDraft({ message: `Duplicate goal criterion: ${repeatedText}` });
   return {
@@ -10353,6 +10365,7 @@ var CriterionId, CriterionKind, AdditionWhy, GoalCriterion, Baseline, Goal, Crit
 var init_goal = __esm(() => {
   init_dist();
   init_errors();
+  init_key();
   init_primitives();
   CriterionId = String6.check(isPattern2(/^c[1-9]\d*$/));
   CriterionKind = Literals(["metric", "check", "rubric", "observation"]);
@@ -17652,10 +17665,10 @@ var EVIDENCE_HEADING, indentOf = (line) => line.length - line.trimStart().length
     gap = false;
   }
   return entries;
-}, MARKER, DIMENSION, TRAILING, LEADING, normalized = (text) => text.replace(LEADING, "").replace(MARKER, "").replace(/\s+/g, " ").replace(TRAILING, "").replace(DIMENSION, "").replace(TRAILING, "").replace(/[-_\s]+/g, " ").toLowerCase(), HAS_TEXT, ownerOf = (entry, known) => {
+}, HAS_TEXT, ownerOf = (entry, known) => {
   let bare;
   for (let at = entry.lastIndexOf(":");at > 0; at = entry.lastIndexOf(":", at - 1)) {
-    const keys = known.get(normalized(entry.slice(0, at)));
+    const keys = known.get(normalizedKey(entry.slice(0, at)));
     if (keys === undefined)
       continue;
     const support = entry.slice(at + 1).trim();
@@ -17675,10 +17688,10 @@ var EVIDENCE_HEADING, indentOf = (line) => line.length - line.trimStart().length
   const known = new Map;
   const name = (text, key) => known.set(text, (known.get(text) ?? new Set).add(key));
   for (const key of keys)
-    name(normalized(key), key);
+    name(normalizedKey(key), key);
   const labels = new Map;
   for (const { text } of assignment.criteria) {
-    const label = normalized(labelOf(text));
+    const label = normalizedKey(labelOf(text));
     if (label !== "")
       labels.set(label, (labels.get(label) ?? new Set).add(text));
   }
@@ -17686,10 +17699,11 @@ var EVIDENCE_HEADING, indentOf = (line) => line.length - line.trimStart().length
     if (texts.size === 1)
       for (const text of texts)
         name(label, text);
-  for (const { id, text } of goal) {
-    name(normalized(id), goalKey(id));
-    name(normalized(text), goalKey(id));
-  }
+  for (const { id } of goal)
+    name(normalizedKey(id), goalKey(id));
+  for (const { id, text } of goal)
+    if (!known.has(normalizedKey(text)))
+      name(normalizedKey(text), goalKey(id));
   const supports = new Map;
   const addSupport = (keys, text) => {
     if (HAS_TEXT.test(text)) {
@@ -17754,7 +17768,7 @@ var EVIDENCE_HEADING, indentOf = (line) => line.length - line.trimStart().length
   ...assignment.screen === true ? [isHeadlessScreenAgent(agent) ? HEADLESS_SCREEN_LINE : SCREEN_LINE] : [],
   ...section2("Acceptance criteria", assignment.criteria.map(({ text, blocking, dimension }) => `[${blocking ? "blocking" : "non-blocking"}] ${text} (${dimension})`)),
   ...section2("Required evidence", assignment.evidence),
-  ...section2("Goal criteria this Assignment serves (the user's definition of better)", goal.map(({ id, text, kind, threshold }) => `${id} [${kind}${threshold === undefined ? "" : `, ${threshold}`}] ${text}`)),
+  ...section2("Goal criteria this Assignment serves (the goal's definition of better)", goal.map(({ id, text, kind, threshold }) => `${id} [${kind}${threshold === undefined ? "" : `, ${threshold}`}] ${text}`)),
   ...goal.length === 0 ? [] : [
     "Also give one `<criterion id>: <support>` line in the `evidence:` block for each goal criterion above."
   ],
@@ -17837,15 +17851,12 @@ var init_report = __esm(() => {
   init_directive();
   init_errors();
   init_host();
+  init_key();
   init_route();
   init_journal();
   init_jsonreport();
   EVIDENCE_HEADING = /^\s*evidence:\s*$/i;
   LIST_MARKER = /^(?:[-*+\u2022]\s+|\d+[.)]\s+|\[[ xX]\]\s+)+/;
-  MARKER = /^\[(?:non-)?blocking\]\s*/i;
-  DIMENSION = /\s*\((?:behavior|regressions|tests|scope|style|repo-standards)\)$/i;
-  TRAILING = /[\s.,;:!?*_`]+$/;
-  LEADING = /^(?:[\s*_`>\u2022+-]+|\d+[.)]\s+|\[[ xX]\](?=\s))+/;
   HAS_TEXT = /[\p{L}\p{N}]/u;
   PROMPT_LINE = /^Role: \S+ \(\S+\)\. Assignment: (assignment-[a-z0-9]+(?:-[a-z0-9]+)*)\.$/;
   Started = Struct({
@@ -20007,14 +20018,14 @@ var init_windows_system = __esm(() => {
 import { win32 as win327 } from "path";
 var WINDOWS_ANDROID_SDK_ARCHIVE = "commandlinetools-win-15859902_latest.zip", official, AndroidSdkArchivePin, unavailable = (reason) => ({ status: "unavailable", reason }), importScript, encodedScript = () => Buffer.from(importScript.split(`
 `).map((line) => line.trim()).filter((line) => line !== "" && !line.startsWith("#")).join(`
-`), "utf16le").toString("base64"), normalized2 = (path) => {
+`), "utf16le").toString("base64"), normalized = (path) => {
   const normalizedPath = comparableToolPath(win327, path);
   return normalizedPath === win327.parse(normalizedPath).root ? normalizedPath : normalizedPath.replace(/\\$/, "");
 }, localPath = (path) => /^[A-Za-z]:[\\/][^:]*$/u.test(path) && !/["<>|?*\p{Cc}]/u.test(path) && path.slice(3).split(/[\\/]/).every((segment) => !/[. ]$/.test(segment)), inside = (root, path) => {
-  const relative = win327.relative(normalized2(root), normalized2(path));
+  const relative = win327.relative(normalized(root), normalized(path));
   return relative !== ".." && !relative.startsWith("..\\") && !win327.isAbsolute(relative);
-}, same2 = (left, right) => win327.relative(normalized2(left), normalized2(right)) === "", dosAlias, canonicalDirectory = (fs, input) => {
-  const path = normalized2(input);
+}, same2 = (left, right) => win327.relative(normalized(left), normalized(right)) === "", dosAlias, canonicalDirectory = (fs, input) => {
+  const path = normalized(input);
   const root = win327.parse(path).root;
   let lexical = root;
   let physical = root;
@@ -20023,7 +20034,7 @@ var WINDOWS_ANDROID_SDK_ARCHIVE = "commandlinetools-win-15859902_latest.zip", of
     const stat = fs.lstatSync(lexical);
     if (!stat.isDirectory() || stat.isSymbolicLink())
       return;
-    const real = normalized2(fs.realpathSync(lexical));
+    const real = normalized(fs.realpathSync(lexical));
     if (!localPath(real) || !same2(win327.dirname(real), physical) || !same2(real, win327.join(physical, part)) && !dosAlias.test(part))
       return;
     physical = real;
@@ -20370,13 +20381,13 @@ try {
       replaceEnv: true,
       stdin: "closed",
       env: {
-        SystemRoot: normalized2(system),
-        WINDIR: normalized2(system),
+        SystemRoot: normalized(system),
+        WINDIR: normalized(system),
         PATH: system32,
         PSModulePath: win327.join(psHome, "Modules"),
         HA_PROFILE: verified.physicalProfile,
         HA_LOCAL: verified.physicalLocal,
-        HA_ARCHIVE: normalized2(options.archive),
+        HA_ARCHIVE: normalized(options.archive),
         HA_MODE: options.mode,
         HA_BYTES: String(pin.bytes),
         HA_SHA: pin.sha256
@@ -24834,24 +24845,32 @@ var init_args = __esm(() => {
   init_errors4();
 });
 
-var DRAFT_FLAGS = "--role-task <role> --objective <text> --criterion <blocking|advisory:dimension:text>...", DRAFT_NOTES, GOAL_NOTES, usages, agentInputHelp = (path) => Object.hasOwn(usages, path.join(" ")) ? usages[path.join(" ")] : undefined, one, many, toggle, value2 = (args, name) => args.values[name]?.[0], invalid4 = (usage, message) => new Usage({ message, hint: `Usage: holyagent-cli ${usage}` }), readAgentFlags = (argv, flags, usage) => readFlags(argv, flags, usage).pipe(mapError2((error) => invalid4(usage, error.message))), decode5 = (schema, input, usage) => decodeUnknownEffect2(schema, { onExcessProperty: "error" })(input).pipe(mapError2((error) => invalid4(usage, error.message))), withoutPositionals = (args, usage) => args.positionals.length === 0 ? void_3 : fail5(invalid4(usage, "Unexpected positional arguments. Pass values with named flags.")), CRITERION_SPEC, ADDITION_WHY, CRITERION_EDIT, criterionSpec = (raw) => {
-  const parts = CRITERION_SPEC.exec(raw);
-  return parts === null ? { text: raw } : {
-    text: parts[3] ?? raw,
+var DRAFT_FLAGS = "--role-task <role> --objective <text> --criterion <blocking|advisory:dimension:text>... [--serves <ids>]", DRAFT_NOTES, GOAL_NOTES, usages, agentInputHelp = (path) => Object.hasOwn(usages, path.join(" ")) ? usages[path.join(" ")] : undefined, one, many, toggle, value2 = (args, name) => args.values[name]?.[0], invalid4 = (usage, message) => new Usage({ message, hint: `Usage: holyagent-cli ${usage}` }), readAgentFlags = (argv, flags, usage) => readFlags(argv, flags, usage).pipe(mapError2((error) => invalid4(usage, error.message))), decode5 = (schema, input, usage) => decodeUnknownEffect2(schema, { onExcessProperty: "error" })(input).pipe(mapError2((error) => invalid4(usage, error.message))), withoutPositionals = (args, usage) => args.positionals.length === 0 ? void_3 : fail5(invalid4(usage, "Unexpected positional arguments. Pass values with named flags.")), CRITERION_MARKER, ADDITION_WHY, CRITERION_EDIT, criterionSpec = (raw) => {
+  const parts = CRITERION_MARKER.exec(raw);
+  if (parts === null)
+    return { text: raw };
+  const text = parts[3] ?? "";
+  return {
+    ...text.trim() === "" ? {} : { text },
     kind: parts[1],
-    ...parts[2] === undefined ? {} : { threshold: parts[2] }
+    ...parts[2] === undefined ? {} : { threshold: parts[2].trim() }
   };
 }, additionSpec = (raw) => {
   const parts = ADDITION_WHY.exec(raw);
   return parts === null ? criterionSpec(raw) : { ...criterionSpec(parts[1] ?? raw), why: parts[2] };
-}, goalFlags, goalFields = (args, update) => {
-  const given = args.values["criterion"] ?? [];
-  const edits = update ? given.flatMap((raw) => {
+}, goalFlags, goalFields = (args, usage) => gen2(function* () {
+  const added = (args.values["criterion"] ?? []).map(criterionSpec);
+  const additions = (args.values["addition"] ?? []).map(additionSpec);
+  if ([...added, ...additions].some((spec) => spec.text === undefined))
+    return yield* invalid4(usage, "A criterion needs its text after the marker, for example --criterion '[metric] p95 latency'");
+  const edits = [];
+  for (const raw of args.values["edit-criterion"] ?? []) {
     const parts = CRITERION_EDIT.exec(raw);
-    return parts === null ? [] : [{ id: parts[1], ...criterionSpec(parts[2] ?? "") }];
-  }) : [];
-  const added = given.filter((raw) => !update || !CRITERION_EDIT.test(raw)).map((raw) => criterionSpec(raw));
-  const additions = (args.values["addition"] ?? []).map((raw) => additionSpec(raw));
+    const spec = criterionSpec(parts?.[2] ?? "");
+    if (parts === null || (spec.text ?? "").trim() === "" && !("kind" in spec))
+      return yield* invalid4(usage, "--edit-criterion expects cN=<text> or cN=[<kind>|<threshold>]<text>, for example c1=[metric|p95 -20%]");
+    edits.push({ id: parts[1] ?? "", ...spec });
+  }
   const removals = args.values["remove-criterion"];
   const assumptions = args.values["assumption"];
   return {
@@ -24861,7 +24880,7 @@ var DRAFT_FLAGS = "--role-task <role> --objective <text> --criterion <blocking|a
     ...removals === undefined ? {} : { removeCriteria: removals },
     ...assumptions === undefined ? {} : { assumptions }
   };
-}, optionalIntentId = (args, usage) => gen2(function* () {
+}), optionalIntentId = (args, usage) => gen2(function* () {
   const [id, ...extra] = args.positionals;
   if (extra.length > 0)
     return yield* invalid4(usage, "Unexpected positional arguments. Give at most one Intent id.");
@@ -24885,7 +24904,12 @@ var DRAFT_FLAGS = "--role-task <role> --objective <text> --criterion <blocking|a
     objective: one,
     requirement: many,
     ...goalFlags,
-    ...create ? {} : { material: toggle, "clear-requirements": toggle, "remove-criterion": many }
+    ...create ? {} : {
+      material: toggle,
+      "clear-requirements": toggle,
+      "edit-criterion": many,
+      "remove-criterion": many
+    }
   }, usage);
   if (create)
     yield* withoutPositionals(args, usage);
@@ -24899,9 +24923,9 @@ var DRAFT_FLAGS = "--role-task <role> --objective <text> --criterion <blocking|a
   if (clear && requested !== undefined)
     return yield* invalid4(usage, "Use either --requirement or --clear-requirements");
   const requirements = clear ? [] : requested;
-  const goal = goalFields(args, !create);
+  const goal = yield* goalFields(args, usage);
   if (objective === undefined && requirements === undefined && !material && Object.keys(goal).length === 0)
-    return yield* invalid4(usage, "Supply --objective, --requirement, --clear-requirements, --criterion, --addition, --remove-criterion, --assumption, or --material");
+    return yield* invalid4(usage, "Supply --objective, --requirement, --clear-requirements, --criterion, --addition, --edit-criterion, --remove-criterion, --assumption, or --material");
   const fields = {
     ...objective === undefined ? {} : { objective },
     ...requirements === undefined ? {} : { requirements },
@@ -25041,8 +25065,8 @@ var init_agent_input = __esm(() => {
     "--serves <c1,c3> names the goal criteria of the Intent this Assignment serves (comma-separated or repeated). An id the Intent does not hold, or any id on an Intent without a goal, is refused. Accepting the Assignment then needs an evidence line for each, by its id or text."
   ];
   GOAL_NOTES = [
-    "Goal criteria: --criterion '<text>' (repeatable) is the user's own; --addition '<text>:checkable|guardrail' (repeatable) is yours and must say why. Ids c1, c2... go out in order and are never reused.",
-    "A criterion is judged as a check unless its text starts with `<kind>:` or `<kind>(<threshold>):` where kind is metric, check, rubric or observation, for example --criterion 'metric(p95 -10%): p95 latency of /search'. The same prefix works after --addition's text before its why: 'metric(p95 -10%): p95 latency:guardrail'.",
+    "Goal criteria: --criterion '<text>' (repeatable) is the user's own and is stored exactly as given; --addition '<text>:checkable|guardrail' (repeatable) is yours and must say why. Ids c1, c2... go out in order and are never reused. Two criteria whose text differs only in case, spacing, hyphens, underscores or trailing punctuation are duplicates and are refused.",
+    "A criterion is judged as a check unless its text starts with a marker, `[<kind>]` or `[<kind>|<threshold>]` where kind is metric, check, rubric or observation, for example --criterion '[metric|p95 -10%] p95 latency of /search'. The marker is not part of the text; text without one is stored verbatim, colons included. The same marker works in --addition's text before its why: '[metric] p95 latency:guardrail'.",
     "--assumption '<text>' (repeatable) records what the goal takes for granted; it is appended and is not material."
   ];
   usages = {
@@ -25051,17 +25075,17 @@ var init_agent_input = __esm(() => {
       notes: ["Repeat --requirement to supply the binding requirements in order.", ...GOAL_NOTES]
     },
     "intent update": {
-      usage: "intent update [id] [--objective <text>] [--requirement <text>... | --clear-requirements] [--criterion <text | cN=text>...] [--addition <text:why>...] [--remove-criterion <cN>...] [--assumption <text>...] [--material]",
+      usage: "intent update [id] [--objective <text>] [--requirement <text>... | --clear-requirements] [--criterion <text>...] [--addition <text:why>...] [--edit-criterion <cN=text>...] [--remove-criterion <cN>...] [--assumption <text>...] [--material]",
       notes: [
         "Names the Intent in use unless an id is given. Set at least one flag. Requirements replace the previous list. --material advances the Intent revision and makes older open work stale.",
-        "Any change to the goal criteria is material: add with --criterion '<text>' or --addition, edit with --criterion c1='<new text>', remove with --remove-criterion c2, and always pass --material (it moves the revision and clears the baseline). Editing or removing a user criterion without --material is refused.",
+        "Any change to the goal criteria is material: add with --criterion '<text>' (it always adds) or --addition, edit with --edit-criterion 'c1=<new text>', change only its kind or threshold with --edit-criterion 'c1=[metric|p95 -20%]' (text after the marker replaces the text; what an edit does not name stays), remove with --remove-criterion c2, and pass --material (it moves the revision and clears the baseline). Editing or removing a user criterion without --material is refused, and so is an edit that changes nothing.",
         ...GOAL_NOTES
       ]
     },
     "intent baseline": {
       usage: "intent baseline [id] --summary <text> --evidence <path-or-label> [--sha <sha>]",
       notes: [
-        "Records where the goal criteria stand before the work begins, once per revision. It is refused without goal criteria, and when one exists at the live revision; a material change clears it."
+        "Records where the goal criteria stand before the work begins, once per revision. It is refused without goal criteria, and when one exists at the live revision; a criteria change clears it and a new revision allows another."
       ]
     },
     "assignment create": { usage: `assignment create ${DRAFT_FLAGS}`, notes: DRAFT_NOTES },
@@ -25087,7 +25111,7 @@ var init_agent_input = __esm(() => {
   one = { kind: "one" };
   many = { kind: "many" };
   toggle = { kind: "switch" };
-  CRITERION_SPEC = /^(metric|check|rubric|observation)(?:\((.*?)\))?:\s*(\S[\s\S]*)$/;
+  CRITERION_MARKER = /^\[(metric|check|rubric|observation)(?:\|([^\]]*))?\]\s*([\s\S]*)$/;
   ADDITION_WHY = /^([\s\S]*\S)\s*:\s*(checkable|guardrail)\s*$/;
   CRITERION_EDIT = /^(c[1-9]\d*)=([\s\S]*)$/;
   goalFlags = { criterion: many, addition: many, assumption: many };
@@ -26322,7 +26346,7 @@ If you are a specialist, stay in your assigned scope, verify your result, and re
 
 Load a HolyAgent skill when its description names your situation, without waiting for the user to name it. As the root, load it before acting on that part of the work, keep its rules for the rest of that work, load each when several apply, and name it in a specialist's brief when you know it applies. As a specialist, load it ${SPECIALIST_SKILL_TIMING}
 
-If you are the root, handle straightforward work directly and verify the result at its real entry point. For independent work, give each specialist an Assignment with the outcome, acceptance evidence, inputs, constraints and owned paths. Start only independent work together, sequence the rest and keep each review independent of the work it reviews. When delegating library research, use a documentation-capable role. For visual work, load the HolyAgent dev-server skill first. For multi-step work toward a verifiable, comparable or observable outcome (more than one change-and-check cycle, or a result one check cannot confirm), load the HolyAgent hillclimb skill and orchestrate it: lock the criteria first with the user criterion as stated, split the work into steps or Assignments, judge each delivery against them with evidence, keep what improved and redo or revert what did not; act directly on a one-off edit, quick fix or single question. Use only the native tools the host actually exposes. Ask a decision the user owns through the native question tool, synchronously when it blocks the next action and asynchronously only when the host offers it and independent work can continue; an answer is not an approval. When only specialist work remains, use the native wait tool (on Codex V1 0.172.0, pass \`timeout_ms: 1200000\` when its schema allows it) or completion notices; an activity notice is progress, not completion. Steer a running specialist through the host's supported control when a correction changes its work, stop work whose authorization was withdrawn, and keep valid results and independent work going while a decision is pending. If delegation or another required control is unavailable, say so, continue authorized direct work and leave required independent checks open.
+If you are the root, handle straightforward work directly and verify the result at its real entry point. For independent work, give each specialist an Assignment with the outcome, acceptance evidence, inputs, constraints and owned paths. Start only independent work together, sequence the rest and keep each review independent of the work it reviews. When delegating library research, use a documentation-capable role. For visual work, load the HolyAgent dev-server skill first. For multi-step work toward a verifiable, comparable or observable outcome (more than one change-and-check cycle, or a result one check cannot confirm), load the HolyAgent hillclimb skill and orchestrate it: lock the criteria first with the user criterion as stated, in the Intent's goal when one is in use (the user's criteria verbatim, complements as marked additions, \`intent baseline\` before the first trial, \`--serves\` ids on Assignments; see the intent help), split the work into steps or Assignments, judge each delivery against them with evidence, keep what improved and redo or revert what did not; act directly on a one-off edit, quick fix or single question. Use only the native tools the host actually exposes. Ask a decision the user owns through the native question tool, synchronously when it blocks the next action and asynchronously only when the host offers it and independent work can continue; an answer is not an approval. When only specialist work remains, use the native wait tool (on Codex V1 0.172.0, pass \`timeout_ms: 1200000\` when its schema allows it) or completion notices; an activity notice is progress, not completion. Steer a running specialist through the host's supported control when a correction changes its work, stop work whose authorization was withdrawn, and keep valid results and independent work going while a decision is pending. If delegation or another required control is unavailable, say so, continue authorized direct work and leave required independent checks open.
 
 After every relevant push or merge and when opening or updating a pull request, use the HolyAgent babysit skill without waiting for another request. Verify exact-revision checks and reviews, and verify the expected outputs after any authorized merge. Recheck head, approvals, checks and protections before an authorized merge, and leave a regression, a missing required check or an unresolved review unmerged. Review trust-boundary changes independently. Update the durable Intent and affected Assignments when the available state controls support it, keep unresolved gates open and say what stays unrecorded.
 
@@ -33111,7 +33135,7 @@ var init_intent3 = __esm(() => {
       summary: "Record where the goal criteria stand before the work begins, once per revision, for the Intent named, else the one in use",
       input: "{summary, evidence: path-or-label, sha?}",
       notes: [
-        "refused without goal criteria, and when a baseline is already recorded at the live revision; a material change clears it, so it can be recorded again"
+        "refused without goal criteria, and when a baseline is already recorded at the live revision; a criteria change clears it and a new revision allows another"
       ],
       flags: { input: "string" },
       positionals: 1,

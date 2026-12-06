@@ -21,7 +21,7 @@ export interface AgentInputHelp {
 }
 
 const DRAFT_FLAGS =
-  "--role-task <role> --objective <text> --criterion <blocking|advisory:dimension:text>..."
+  "--role-task <role> --objective <text> --criterion <blocking|advisory:dimension:text>... [--serves <ids>]"
 const DRAFT_NOTES = [
   "Repeat --criterion for each criterion. Use blocking or advisory, then a dimension and the full criterion text, for example --criterion 'blocking:behavior:Reject malformed input'. Dimensions: behavior, regressions, tests, scope, style, repo-standards.",
   "Optional repeatable flags: --scope, --constraint, --evidence, --ownership-path, --operational-path, --dependency, --independent-from. An operational path is an absolute local path.",
@@ -30,8 +30,8 @@ const DRAFT_NOTES = [
 ]
 
 const GOAL_NOTES = [
-  "Goal criteria: --criterion '<text>' (repeatable) is the user's own; --addition '<text>:checkable|guardrail' (repeatable) is yours and must say why. Ids c1, c2... go out in order and are never reused.",
-  "A criterion is judged as a check unless its text starts with `<kind>:` or `<kind>(<threshold>):` where kind is metric, check, rubric or observation, for example --criterion 'metric(p95 -10%): p95 latency of /search'. The same prefix works after --addition's text before its why: 'metric(p95 -10%): p95 latency:guardrail'.",
+  "Goal criteria: --criterion '<text>' (repeatable) is the user's own and is stored exactly as given; --addition '<text>:checkable|guardrail' (repeatable) is yours and must say why. Ids c1, c2... go out in order and are never reused. Two criteria whose text differs only in case, spacing, hyphens, underscores or trailing punctuation are duplicates and are refused.",
+  "A criterion is judged as a check unless its text starts with a marker, `[<kind>]` or `[<kind>|<threshold>]` where kind is metric, check, rubric or observation, for example --criterion '[metric|p95 -10%] p95 latency of /search'. The marker is not part of the text; text without one is stored verbatim, colons included. The same marker works in --addition's text before its why: '[metric] p95 latency:guardrail'.",
   "--assumption '<text>' (repeatable) records what the goal takes for granted; it is appended and is not material.",
 ]
 
@@ -43,17 +43,17 @@ const usages: Readonly<Record<string, AgentInputHelp>> = {
   },
   "intent update": {
     usage:
-      "intent update [id] [--objective <text>] [--requirement <text>... | --clear-requirements] [--criterion <text | cN=text>...] [--addition <text:why>...] [--remove-criterion <cN>...] [--assumption <text>...] [--material]",
+      "intent update [id] [--objective <text>] [--requirement <text>... | --clear-requirements] [--criterion <text>...] [--addition <text:why>...] [--edit-criterion <cN=text>...] [--remove-criterion <cN>...] [--assumption <text>...] [--material]",
     notes: [
       "Names the Intent in use unless an id is given. Set at least one flag. Requirements replace the previous list. --material advances the Intent revision and makes older open work stale.",
-      "Any change to the goal criteria is material: add with --criterion '<text>' or --addition, edit with --criterion c1='<new text>', remove with --remove-criterion c2, and always pass --material (it moves the revision and clears the baseline). Editing or removing a user criterion without --material is refused.",
+      "Any change to the goal criteria is material: add with --criterion '<text>' (it always adds) or --addition, edit with --edit-criterion 'c1=<new text>', change only its kind or threshold with --edit-criterion 'c1=[metric|p95 -20%]' (text after the marker replaces the text; what an edit does not name stays), remove with --remove-criterion c2, and pass --material (it moves the revision and clears the baseline). Editing or removing a user criterion without --material is refused, and so is an edit that changes nothing.",
       ...GOAL_NOTES,
     ],
   },
   "intent baseline": {
     usage: "intent baseline [id] --summary <text> --evidence <path-or-label> [--sha <sha>]",
     notes: [
-      "Records where the goal criteria stand before the work begins, once per revision. It is refused without goal criteria, and when one exists at the live revision; a material change clears it.",
+      "Records where the goal criteria stand before the work begins, once per revision. It is refused without goal criteria, and when one exists at the live revision; a criteria change clears it and a new revision allows another.",
     ],
   },
   "assignment create": { usage: `assignment create ${DRAFT_FLAGS}`, notes: DRAFT_NOTES },
@@ -104,20 +104,21 @@ const withoutPositionals = (args: FlagArgs, usage: string) =>
     ? Effect.void
     : Effect.fail(invalid(usage, "Unexpected positional arguments. Pass values with named flags."))
 
-/** `<kind>:` or `<kind>(<threshold>):` before a criterion's text; no prefix means a check. */
-const CRITERION_SPEC = /^(metric|check|rubric|observation)(?:\((.*?)\))?:\s*(\S[\s\S]*)$/
+/** `[<kind>]` or `[<kind>|<threshold>]` before a criterion's text; no marker means a check. */
+const CRITERION_MARKER = /^\[(metric|check|rubric|observation)(?:\|([^\]]*))?\]\s*([\s\S]*)$/
 const ADDITION_WHY = /^([\s\S]*\S)\s*:\s*(checkable|guardrail)\s*$/
 const CRITERION_EDIT = /^(c[1-9]\d*)=([\s\S]*)$/
 
+/** A criterion as typed: the marker's kind and threshold, and the text after it, verbatim. */
 const criterionSpec = (raw: string) => {
-  const parts = CRITERION_SPEC.exec(raw)
-  return parts === null
-    ? { text: raw }
-    : {
-        text: parts[3] ?? raw,
-        kind: parts[1],
-        ...(parts[2] === undefined ? {} : { threshold: parts[2] }),
-      }
+  const parts = CRITERION_MARKER.exec(raw)
+  if (parts === null) return { text: raw }
+  const text = parts[3] ?? ""
+  return {
+    ...(text.trim() === "" ? {} : { text }),
+    kind: parts[1],
+    ...(parts[2] === undefined ? {} : { threshold: parts[2].trim() }),
+  }
 }
 
 const additionSpec = (raw: string) => {
@@ -128,31 +129,39 @@ const additionSpec = (raw: string) => {
 const goalFlags = { criterion: many, addition: many, assumption: many } as const
 
 /**
- * The goal fields of an Intent draft or update that its criterion, addition and removal flags
- * carry.
+ * The goal fields of an Intent draft or update that its criterion, addition, edit and removal flags
+ * carry. A criterion or addition that is only a marker has no text and is refused.
  */
-const goalFields = (args: FlagArgs, update: boolean) => {
-  const given = args.values["criterion"] ?? []
-  const edits = update
-    ? given.flatMap((raw) => {
-        const parts = CRITERION_EDIT.exec(raw)
-        return parts === null ? [] : [{ id: parts[1], ...criterionSpec(parts[2] ?? "") }]
-      })
-    : []
-  const added = given
-    .filter((raw) => !update || !CRITERION_EDIT.test(raw))
-    .map((raw) => criterionSpec(raw))
-  const additions = (args.values["addition"] ?? []).map((raw) => additionSpec(raw))
-  const removals = args.values["remove-criterion"]
-  const assumptions = args.values["assumption"]
-  return {
-    ...(added.length === 0 ? {} : { criteria: added }),
-    ...(additions.length === 0 ? {} : { additions }),
-    ...(edits.length === 0 ? {} : { editCriteria: edits }),
-    ...(removals === undefined ? {} : { removeCriteria: removals }),
-    ...(assumptions === undefined ? {} : { assumptions }),
-  }
-}
+const goalFields = (args: FlagArgs, usage: string) =>
+  Effect.gen(function* () {
+    const added = (args.values["criterion"] ?? []).map(criterionSpec)
+    const additions = (args.values["addition"] ?? []).map(additionSpec)
+    if ([...added, ...additions].some((spec) => spec.text === undefined))
+      return yield* invalid(
+        usage,
+        "A criterion needs its text after the marker, for example --criterion '[metric] p95 latency'",
+      )
+    const edits: Array<{ id: string } & ReturnType<typeof criterionSpec>> = []
+    for (const raw of args.values["edit-criterion"] ?? []) {
+      const parts = CRITERION_EDIT.exec(raw)
+      const spec = criterionSpec(parts?.[2] ?? "")
+      if (parts === null || ((spec.text ?? "").trim() === "" && !("kind" in spec)))
+        return yield* invalid(
+          usage,
+          "--edit-criterion expects cN=<text> or cN=[<kind>|<threshold>]<text>, for example c1=[metric|p95 -20%]",
+        )
+      edits.push({ id: parts[1] ?? "", ...spec })
+    }
+    const removals = args.values["remove-criterion"]
+    const assumptions = args.values["assumption"]
+    return {
+      ...(added.length === 0 ? {} : { criteria: added }),
+      ...(additions.length === 0 ? {} : { additions }),
+      ...(edits.length === 0 ? {} : { editCriteria: edits }),
+      ...(removals === undefined ? {} : { removeCriteria: removals }),
+      ...(assumptions === undefined ? {} : { assumptions }),
+    }
+  })
 
 const optionalIntentId = (args: FlagArgs, usage: string) =>
   Effect.gen(function* () {
@@ -187,7 +196,12 @@ const intentInput = (command: string, argv: ReadonlyArray<string>, usage: string
         ...goalFlags,
         ...(create
           ? {}
-          : { material: toggle, "clear-requirements": toggle, "remove-criterion": many }),
+          : {
+              material: toggle,
+              "clear-requirements": toggle,
+              "edit-criterion": many,
+              "remove-criterion": many,
+            }),
       },
       usage,
     )
@@ -201,7 +215,7 @@ const intentInput = (command: string, argv: ReadonlyArray<string>, usage: string
     if (clear && requested !== undefined)
       return yield* invalid(usage, "Use either --requirement or --clear-requirements")
     const requirements = clear ? [] : requested
-    const goal = goalFields(args, !create)
+    const goal = yield* goalFields(args, usage)
     if (
       objective === undefined &&
       requirements === undefined &&
@@ -210,7 +224,7 @@ const intentInput = (command: string, argv: ReadonlyArray<string>, usage: string
     )
       return yield* invalid(
         usage,
-        "Supply --objective, --requirement, --clear-requirements, --criterion, --addition, --remove-criterion, --assumption, or --material",
+        "Supply --objective, --requirement, --clear-requirements, --criterion, --addition, --edit-criterion, --remove-criterion, --assumption, or --material",
       )
     const fields = {
       ...(objective === undefined ? {} : { objective }),

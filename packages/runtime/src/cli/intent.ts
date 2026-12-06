@@ -108,7 +108,7 @@ export const INTENT_COMMANDS: ReadonlyArray<Command> = [
       "Record where the goal criteria stand before the work begins, once per revision, for the Intent named, else the one in use",
     input: "{summary, evidence: path-or-label, sha?}",
     notes: [
-      "refused without goal criteria, and when a baseline is already recorded at the live revision; a material change clears it, so it can be recorded again",
+      "refused without goal criteria, and when a baseline is already recorded at the live revision; a criteria change clears it and a new revision allows another",
     ],
     flags: { input: "string" },
     positionals: 1,

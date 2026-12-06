@@ -20,21 +20,21 @@ An Intent may carry a locked goal, the one definition of "better" that every can
 
 ```sh
 holyagent-cli intent create --objective 'Make search faster' \
-  --criterion 'metric(p95 -10%): p95 latency of /search drops' \
+  --criterion '[metric|p95 -10%] p95 latency of /search drops' \
   --criterion 'no new test failures' \
   --addition 'bundle size stays flat:guardrail' \
   --assumption 'the benchmark box is quiet'
 holyagent-cli intent baseline --summary 'p95 is 480ms' --evidence bench/before.txt --sha abc1234
-holyagent-cli intent update --criterion 'c1=p95 drops 20%' --remove-criterion c2 --material
+holyagent-cli intent update --edit-criterion 'c1=[metric|p95 -20%]' --remove-criterion c2 --material
 holyagent-cli intent update --assumption 'no cold starts'
 holyagent-cli assignment create --role-task Worker.implementation --objective 'Add the index' --criterion 'blocking:behavior:Queries use it' --ownership-path src/search.ts --serves c1,c3
 ```
 
-- A criterion has an id (`c1`, `c2`, ... in order, never reused within the Intent), its text, a `source` and a `kind`: `metric`, `check`, `rubric` or `observation` (default `check`), with an optional threshold. `--criterion` is the user's own. `--addition '<text>:checkable|guardrail'` is the root's and must say why. Start the text with `<kind>:` or `<kind>(<threshold>):` to set the kind and threshold. Over JSON, `criteria`, `additions` (with `why`), `assumptions`, `editCriteria`, `removeCriteria` and `serves` carry the same.
-- Any change to the criteria (add, edit, remove) is material: it needs `--material`, moves the revision, which makes open work stale, and clears the baseline. Editing or removing a user criterion without `--material` is refused as `CriterionLocked`, any other criteria change as `CriteriaChangeNotMaterial`. Assumptions are appended, are not material and keep the baseline.
-- `intent baseline` records where the criteria stand once per revision (`BaselineAlreadyRecorded` after the first; a material change allows another) and needs goal criteria (`NoGoalCriteria`). `intent update` and `intent baseline` take an optional Intent id before the flags; without it they act on the Intent in use.
+- A criterion has an id (`c1`, `c2`, ... in order, never reused within the Intent), its text, a `source` and a `kind`: `metric`, `check`, `rubric` or `observation` (default `check`), with an optional threshold. `--criterion` is the user's own. `--addition '<text>:checkable|guardrail'` is the root's and must say why. A text is stored exactly as given; to set the kind and threshold, start it with the marker `[<kind>]` or `[<kind>|<threshold>]` (the marker is not part of the text). Criteria whose text differs only in case, spacing, hyphens, underscores or trailing punctuation are duplicates and are refused. Over JSON, `criteria`, `additions` (with `why`), `assumptions`, `editCriteria`, `removeCriteria` and `serves` carry the same.
+- On `intent update`, `--criterion` always adds. `--edit-criterion 'c1=<new text>'` replaces a criterion's text, and `--edit-criterion 'c1=[metric|p95 -20%]'` changes only its kind or threshold (a text after the marker replaces the text as well; what an edit does not name stays). An edit that changes nothing is refused. Any change to the criteria (add, edit, remove) is material: it needs `--material`, moves the revision, which makes open work stale, and clears the baseline. Editing or removing a user criterion without `--material` is refused as `CriterionLocked`, any other criteria change as `CriteriaChangeNotMaterial`. Assumptions are appended, are not material and keep the baseline.
+- `intent baseline` records where the criteria stand once per revision (`BaselineAlreadyRecorded` after the first; a criteria change clears the baseline and a new revision allows another) and needs goal criteria (`NoGoalCriteria`). `intent update` and `intent baseline` take an optional Intent id before the flags; without it they act on the Intent in use.
 - `status` and `intent show` print each criterion with its id, source (`user` or `addition: <why>`), kind and threshold, the assumptions, and the baseline or `no baseline yet`.
-- `--serves` names the criteria an Assignment advances. An id the Intent does not hold, or any id on an Intent without a goal, is refused at creation (`UnknownCriterion`). Closing it with `--accept` then needs a line in the report's `evidence:` block for each served criterion, by its id or its text (matched like the other criteria); a missing one refuses the acceptance and names it. The acceptance records the support for each. A served criterion the user has since removed needs none.
+- `--serves` names the criteria an Assignment advances. An id the Intent does not hold, or any id on an Intent without a goal, is refused at creation (`UnknownCriterion`). Closing it with `--accept` then needs a line in the report's `evidence:` block for each served criterion, by its id or its text (matched like the other criteria; where the text is also one of the Assignment's own criteria or labels, only the id names it, so one line never supports both); a missing one refuses the acceptance and names it. The acceptance records the support for each. A served criterion the user has since removed needs none.
 
 ## Output
 

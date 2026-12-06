@@ -81,6 +81,9 @@ test("the startup note loads skills proactively and routes multi-step work to hi
   expect(CODEX_STARTUP_NOTE).toContain("more than one change-and-check cycle")
   expect(CODEX_STARTUP_NOTE).toContain("with the user criterion as stated")
   expect(CODEX_STARTUP_NOTE).toContain(
+    "in the Intent's goal when one is in use (the user's criteria verbatim, complements as marked additions, `intent baseline` before the first trial, `--serves` ids on Assignments; see the intent help)",
+  )
+  expect(CODEX_STARTUP_NOTE).toContain(
     "act directly on a one-off edit, quick fix or single question",
   )
 })

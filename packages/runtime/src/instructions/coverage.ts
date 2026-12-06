@@ -1248,7 +1248,7 @@ const CONSOLIDATED = {
   },
   "R-GOAL-RECORD": {
     section: "root/delegating.md",
-    phrase: "Record the starting state with `intent baseline --summary … --evidence …`",
+    phrase: "with `intent baseline` (a summary, and the record's path as `--evidence`)",
   },
   "R-S-GOAL-EVIDENCE": {
     section: "specialist/report.md",
@@ -1362,7 +1362,7 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     },
     "R-GOAL-RECORD": {
       section: "root/skills.md",
-      phrase: "Record the starting state with `intent baseline --summary … --evidence …`",
+      phrase: "with `intent baseline` (a summary, and the record's path as `--evidence`)",
     },
     ...DELIVERY_COVERAGE,
     ...LIBRARIAN_WEB["claude-5.5"],
@@ -1399,7 +1399,7 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     },
     "R-GOAL-RECORD": {
       section: "root/skills.md",
-      phrase: "Record the starting state with `intent baseline --summary … --evidence …`",
+      phrase: "with `intent baseline` (a summary, and the record's path as `--evidence`)",
     },
     ...DELIVERY_COVERAGE,
     ...LIBRARIAN_WEB["kimi-k3.1"],

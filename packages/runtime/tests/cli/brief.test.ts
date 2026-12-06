@@ -46,6 +46,19 @@ describe("briefText", () => {
         expect(briefText(task, route.agent, "pi")).toBe(renderPrompt(task, route.agent))
     }
   })
+
+  test("lists the goal criteria the Assignment serves, under the goal's definition of better, on every host", () => {
+    const goal = [
+      { id: "c1", text: "p95 drops", source: "user", kind: "metric", threshold: "p95 -10%" },
+    ] as const
+    const task = assignment({ roleTask: "Worker.implementation", serves: ["c1"] })
+    for (const host of ["claude", "pi"] as const) {
+      const text = briefText(task, "worker-implementation", host, goal)
+      expect(text).toBe(renderPrompt(task, "worker-implementation", goal))
+      expect(text).toContain("(the goal's definition of better)")
+      expect(text).toContain("c1 [metric, p95 -10%] p95 drops")
+    }
+  })
 })
 
 let project: string

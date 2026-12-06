@@ -10287,7 +10287,7 @@ class UnknownCriterion extends TaggedError2("UnknownCriterion") {
 
 class BaselineAlreadyRecorded extends TaggedError2("BaselineAlreadyRecorded") {
   get message() {
-    return `Intent ${this.intentId} already has its baseline at revision ${this.revision}; a material change allows a new one`;
+    return `Intent ${this.intentId} already has its baseline at revision ${this.revision}; a criteria change clears it and a new revision allows another`;
   }
 }
 
@@ -10296,6 +10296,12 @@ class NoGoalCriteria extends TaggedError2("NoGoalCriteria") {
     return `Intent ${this.intentId} has no goal criteria to record a baseline against`;
   }
 }
+
+var MARKER = /^\[(?:non-)?blocking\]\s*/i;
+var DIMENSION = /\s*\((?:behavior|regressions|tests|scope|style|repo-standards)\)$/i;
+var TRAILING = /[\s.,;:!?*_`]+$/;
+var LEADING = /^(?:[\s*_`>•+-]+|\d+[.)]\s+|\[[ xX]\](?=\s))+/;
+var normalizedKey = (text) => text.replace(LEADING, "").replace(MARKER, "").replace(/\s+/g, " ").replace(TRAILING, "").replace(DIMENSION, "").replace(TRAILING, "").replace(/[-_\s]+/g, " ").toLowerCase();
 
 var Text = String5.check(isPattern2(/\S/));
 var Revision = Int.check(isGreaterThanOrEqualTo2(1));
@@ -10372,7 +10378,6 @@ var BaselineInput = Struct({
   evidence: Text,
   sha: optionalKey2(Text)
 });
-var sameText = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
 var criterionOf = (id, input, source) => ({
   id,
   text: input.text,
@@ -10399,10 +10404,13 @@ var changeGoal = (intentId, current, change, material) => gen2(function* () {
     return yield* new InvalidDraft({
       message: `Criterion ${repeated} is edited or removed more than once`
     });
-  const empty = edits.find((edit) => edit.text === undefined && edit.kind === undefined && edit.threshold === undefined);
-  if (empty !== undefined)
+  const idle = edits.find((edit) => {
+    const criterion = existing.find(({ id }) => id === edit.id);
+    return (edit.text === undefined || edit.text === criterion?.text) && (edit.kind === undefined || edit.kind === criterion?.kind) && (edit.threshold === undefined || edit.threshold === criterion?.threshold);
+  });
+  if (idle !== undefined)
     return yield* new InvalidDraft({
-      message: `The edit of criterion ${empty.id} changes nothing: give its text, kind or threshold`
+      message: `The edit of criterion ${idle.id} changes nothing: give a text, kind or threshold that differs from its own`
     });
   const added = [...change.criteria ?? [], ...additions];
   const changesCriteria = added.length + edits.length + removals.length > 0;
@@ -10440,7 +10448,8 @@ var changeGoal = (intentId, current, change, material) => gen2(function* () {
   ];
   const criteria = [...kept, ...created];
   const texts = criteria.map((criterion) => criterion.text);
-  const repeatedText = texts.find((text, index) => texts.findIndex((t) => sameText(t, text)) !== index);
+  const keys = texts.map(normalizedKey);
+  const repeatedText = texts.find((_, index) => keys.indexOf(keys[index] ?? "") !== index);
   if (repeatedText !== undefined)
     return yield* new InvalidDraft({ message: `Duplicate goal criterion: ${repeatedText}` });
   return {
@@ -14497,16 +14506,11 @@ var evidenceEntries = (report) => {
   }
   return entries;
 };
-var MARKER = /^\[(?:non-)?blocking\]\s*/i;
-var DIMENSION = /\s*\((?:behavior|regressions|tests|scope|style|repo-standards)\)$/i;
-var TRAILING = /[\s.,;:!?*_`]+$/;
-var LEADING = /^(?:[\s*_`>•+-]+|\d+[.)]\s+|\[[ xX]\](?=\s))+/;
-var normalized = (text) => text.replace(LEADING, "").replace(MARKER, "").replace(/\s+/g, " ").replace(TRAILING, "").replace(DIMENSION, "").replace(TRAILING, "").replace(/[-_\s]+/g, " ").toLowerCase();
 var HAS_TEXT = /[\p{L}\p{N}]/u;
 var ownerOf = (entry, known) => {
   let bare;
   for (let at = entry.lastIndexOf(":");at > 0; at = entry.lastIndexOf(":", at - 1)) {
-    const keys = known.get(normalized(entry.slice(0, at)));
+    const keys = known.get(normalizedKey(entry.slice(0, at)));
     if (keys === undefined)
       continue;
     const support = entry.slice(at + 1).trim();
@@ -14528,10 +14532,10 @@ var acceptanceFrom = (assignment, report, rationale, carryForward, goal = []) =>
   const known = new Map;
   const name = (text, key) => known.set(text, (known.get(text) ?? new Set).add(key));
   for (const key of keys)
-    name(normalized(key), key);
+    name(normalizedKey(key), key);
   const labels = new Map;
   for (const { text } of assignment.criteria) {
-    const label = normalized(labelOf(text));
+    const label = normalizedKey(labelOf(text));
     if (label !== "")
       labels.set(label, (labels.get(label) ?? new Set).add(text));
   }
@@ -14539,10 +14543,11 @@ var acceptanceFrom = (assignment, report, rationale, carryForward, goal = []) =>
     if (texts.size === 1)
       for (const text of texts)
         name(label, text);
-  for (const { id, text } of goal) {
-    name(normalized(id), goalKey(id));
-    name(normalized(text), goalKey(id));
-  }
+  for (const { id } of goal)
+    name(normalizedKey(id), goalKey(id));
+  for (const { id, text } of goal)
+    if (!known.has(normalizedKey(text)))
+      name(normalizedKey(text), goalKey(id));
   const supports = new Map;
   const addSupport = (keys, text) => {
     if (HAS_TEXT.test(text)) {
@@ -14613,7 +14618,7 @@ var renderPrompt = (assignment, agent, goal = []) => [
   ...assignment.screen === true ? [isHeadlessScreenAgent(agent) ? HEADLESS_SCREEN_LINE : SCREEN_LINE] : [],
   ...section2("Acceptance criteria", assignment.criteria.map(({ text, blocking, dimension }) => `[${blocking ? "blocking" : "non-blocking"}] ${text} (${dimension})`)),
   ...section2("Required evidence", assignment.evidence),
-  ...section2("Goal criteria this Assignment serves (the user's definition of better)", goal.map(({ id, text, kind, threshold }) => `${id} [${kind}${threshold === undefined ? "" : `, ${threshold}`}] ${text}`)),
+  ...section2("Goal criteria this Assignment serves (the goal's definition of better)", goal.map(({ id, text, kind, threshold }) => `${id} [${kind}${threshold === undefined ? "" : `, ${threshold}`}] ${text}`)),
   ...goal.length === 0 ? [] : [
     "Also give one `<criterion id>: <support>` line in the `evidence:` block for each goal criterion above."
   ],
@@ -16813,19 +16818,19 @@ try {
 var encodedScript = () => Buffer.from(importScript.split(`
 `).map((line) => line.trim()).filter((line) => line !== "" && !line.startsWith("#")).join(`
 `), "utf16le").toString("base64");
-var normalized2 = (path) => {
+var normalized = (path) => {
   const normalizedPath = comparableToolPath(win327, path);
   return normalizedPath === win327.parse(normalizedPath).root ? normalizedPath : normalizedPath.replace(/\\$/, "");
 };
 var localPath = (path) => /^[A-Za-z]:[\\/][^:]*$/u.test(path) && !/["<>|?*\p{Cc}]/u.test(path) && path.slice(3).split(/[\\/]/).every((segment) => !/[. ]$/.test(segment));
 var inside = (root, path) => {
-  const relative = win327.relative(normalized2(root), normalized2(path));
+  const relative = win327.relative(normalized(root), normalized(path));
   return relative !== ".." && !relative.startsWith("..\\") && !win327.isAbsolute(relative);
 };
-var same2 = (left, right) => win327.relative(normalized2(left), normalized2(right)) === "";
+var same2 = (left, right) => win327.relative(normalized(left), normalized(right)) === "";
 var dosAlias = /^[^\\/:. ]{1,6}~[1-9][0-9]*(?:\.[^\\/:. ]{1,3})?$/i;
 var canonicalDirectory = (fs, input) => {
-  const path = normalized2(input);
+  const path = normalized(input);
   const root = win327.parse(path).root;
   let lexical = root;
   let physical = root;
@@ -16834,7 +16839,7 @@ var canonicalDirectory = (fs, input) => {
     const stat = fs.lstatSync(lexical);
     if (!stat.isDirectory() || stat.isSymbolicLink())
       return;
-    const real = normalized2(fs.realpathSync(lexical));
+    const real = normalized(fs.realpathSync(lexical));
     if (!localPath(real) || !same2(win327.dirname(real), physical) || !same2(real, win327.join(physical, part)) && !dosAlias.test(part))
       return;
     physical = real;
@@ -16907,13 +16912,13 @@ var importWindowsAndroidSdkArchive = fn2("importWindowsAndroidSdkArchive")(funct
     replaceEnv: true,
     stdin: "closed",
     env: {
-      SystemRoot: normalized2(system),
-      WINDIR: normalized2(system),
+      SystemRoot: normalized(system),
+      WINDIR: normalized(system),
       PATH: system32,
       PSModulePath: win327.join(psHome, "Modules"),
       HA_PROFILE: verified.physicalProfile,
       HA_LOCAL: verified.physicalLocal,
-      HA_ARCHIVE: normalized2(options.archive),
+      HA_ARCHIVE: normalized(options.archive),
       HA_MODE: options.mode,
       HA_BYTES: String(pin.bytes),
       HA_SHA: pin.sha256
@@ -30627,7 +30632,7 @@ When the user asked to be asked whenever something is ambiguous, ask before acti
 - Settle facts first, with a specialist reading the repository or documentation, and finish independent work. A question that blocks the next action waits for its answer; ask asynchronously only where the host offers it and independent work can continue. An answer to a decision grants no approval.
 - Ask one decision at a time, ordered so each builds on the earlier answers; an answer may make a later question moot. Give it as choices.
 - Write for someone outside the code: plain words, no internal terms or ids. Each option says what it leads to in concrete terms (the screen, the command, the visible result), with the recommended one first and the reason.
-- Record each decision in the Intent with \`intent update --material\`, folding the decision and its reason into the requirements, then reassess the Assignments planned on the old revision.
+- Record each decision in the Intent with \`intent update --material\`, folding the decision and its reason into the requirements (a reading of a goal criterion goes into the criterion itself, not the requirements), then reassess the Assignments planned on the old revision.
 - Treat elapsed time as no answer and never as approval: a decision the rules reserve for the user waits for them.
 
 ### Answers
@@ -30710,9 +30715,9 @@ If a specialist type does not resolve, stop that dispatch. Do not treat a substi
 
 Run independent reads, searches and CLI calls together and dependent ones in order. Run each shell command alone, quote its text as code and put no echo separators between commands. Argument details are in each tool's own description and in \`holyagent-cli help [command]\`; do not guess them.
 
-When the task is multi-step work toward a verifiable, comparable or observable outcome, meaning it needs more than one change-and-check cycle or one check cannot confirm the result, load \`hillclimb\` and record the starting state (the original baseline, or the empty state plus written criteria for something new) before changing anything. Give its path to anyone changing or measuring the relevant behavior. Orchestrate such work with the same loop: lock the objective and acceptance criteria first in the Intent's goal and use the user criterion as stated, split the work into steps or Assignments, judge each delivery against the locked criteria with evidence rather than its report, keep what improved, redo or revert what did not, and stop when the criteria are met, no supported gain remains or only the user can make the next decision. Settle a criterion that the request and context leave ambiguous, or that a specialist reports as ambiguous, through the structured question tool under your asking rules. Keep the record light for small steps. A one-off edit, quick fix or single question stays direct.
+When the task is multi-step work toward a verifiable, comparable or observable outcome, meaning it needs more than one change-and-check cycle or one check cannot confirm the result, load \`hillclimb\` and record the starting state (the original baseline, or the empty state plus written criteria for something new) before changing anything. Give its path to anyone changing or measuring the relevant behavior. Orchestrate such work with the same loop: lock the objective and acceptance criteria first, in the Intent's goal when one is in use, and use the user criterion as stated, split the work into steps or Assignments, judge each delivery against the locked criteria with evidence rather than its report, keep what improved, redo or revert what did not, and stop when the criteria are met, no supported gain remains or only the user can make the next decision. Settle a criterion that the request and context leave ambiguous, or that a specialist reports as ambiguous, through the structured question tool under your asking rules. Keep the record light for small steps. A one-off edit, quick fix or single question stays direct.
 
-On an Intent that runs this loop, the goal lives in its fields, not in prose alone. Record each criterion the user states, verbatim, with \`--criterion '<[kind[(threshold)]:] text>'\` (kind metric, check, rubric or observation; check by default), each complement that makes one checkable or guards against regression with \`--addition '<text>:checkable|guardrail'\`, and each reading you chose without the user with \`--assumption\`. Record the starting state with \`intent baseline --summary … --evidence …\` before the first trial. Change criteria only with \`intent update … --material\`, when the user revises the objective or a material decision is recorded; that clears the baseline, so baseline again before the next trial. A later assumption goes in with \`intent update --assumption\`, which is not material. Give each Assignment that works toward the goal \`--serves\` with the criteria it serves; accepting it needs a support line for each, from the specialist's report or from your own evidence for direct work. A small task without the loop leaves the goal empty.
+On an Intent that runs this loop, the goal lives in its fields, not in prose alone. On \`intent create\` or \`intent update\`, record each criterion the user states, verbatim, with \`--criterion\` (kind metric, check, rubric or observation; check by default), each complement that makes one checkable or guards against regression with \`--addition\` and its why (\`checkable\` or \`guardrail\`), and each reading of a criterion you chose yourself with \`--assumption\`; \`intent create --help\` gives the syntax. Enter the starting-state record with \`intent baseline\` (a summary, and the record's path as \`--evidence\`) before the first trial. Adding the goal to an existing Intent, a later criterion (a guardrail added mid-run included) and any edit or removal of a criterion are material updates (\`intent update … --material\`): they move the revision and clear the baseline, so baseline again before the next trial. A later assumption goes in with \`intent update --assumption\`, which is not material; a reading the user settles becomes the criterion itself through a material update, not a requirement. Give each Assignment that works toward the goal, a light step included, \`--serves\` with the ids of the criteria it can evidence (shown by \`intent show\`); accepting it needs a support line for each, from the specialist's report or from your own evidence for direct work.
 `;
 
 var dispatch_default = "## Dispatch\n\nUse `holyagent-cli <command>` for Intents and Assignments. Its TOON help describes the typed flags. The CLI runs without prompts. Use the host's question tool for decisions the user owns.\n\nEvery Assignment goes through the CLI:\n\n1. Run `assignment dispatch` with the draft's typed flags or `--id <id>` for a Ready Assignment. It writes the brief and returns a `prompt` value alongside the agent, model and effort or the warm agent. Pass that value verbatim and keep the brief out of your context. Name package files in the brief by absolute path.\n2. Launch a single specialist with the host's agent tool. Use an inline workflow when it helps coordinate several Assignments and supports the route. Record the agent with `assignment record <id> --agent <agent-id>` (`--failed` on launch failure), unless the launcher says it recorded it.\n3. Close with `assignment close <id> --outcome <o> --report-file <path>`. Use the original report file, or save the notice's report text verbatim if no file exists. Get workflow report files from `assignment reports`. Add `--accept \"<rationale>\"` once its evidence holds.\n\nSend an evidence gap to the same specialist through the host's resume control and close again. For a workflow agent, draft a follow-up with `--follow-up-of`.\n\n## Reuse\n\nReuse is the CLI's decision: `assignment dispatch` prints either `continue` with a warm agent id and the text to send, or a spawn. For `continue`, resume that agent and send the text. The CLI continues an idle specialist of the same role, model and effort whose context is relevant, and never one a review must be independent from. You only obey.\n\n## Stopping and resuming\n\nHonor cancellation or loss of authorization promptly with the host’s stop control. When a new requirement conflicts, stop or redirect only the affected work. Let valid work finish when repair costs less than a restart. Close stopped work with `--outcome stopped`.\n\nAfter a resume or compaction, `reconcile` is in context: continue from it, and close a Running Assignment as `interrupted` only once its agent is confirmed gone (the agent's status or its transcript; an exited parent session proves nothing).\n";
@@ -30972,7 +30977,7 @@ When the user asked to be asked whenever something is ambiguous, ask before acti
 - Settle facts first, with a specialist reading the repository or documentation, and finish independent work. A question that blocks the next action waits for its answer; ask asynchronously only where the host offers it and independent work can continue. An answer to a decision grants no approval.
 - Ask one decision at a time, ordered so each builds on the earlier answers; an answer may make a later question moot. Give it as choices. <!-- O21: choices as the guide advises; one decision at a time is R-ASK's requirement. -->
 - Write for someone outside the code: plain words, no internal terms or ids. Each option says what it leads to in concrete terms (the screen, the command, the visible result), with the recommended one first and the reason.
-- Record each decision in the Intent with \`intent update --material\`, folding the decision and its reason into the requirements, then reassess the Assignments planned on the old revision.
+- Record each decision in the Intent with \`intent update --material\`, folding the decision and its reason into the requirements (a reading of a goal criterion goes into the criterion itself, not the requirements), then reassess the Assignments planned on the old revision.
 - Treat elapsed time as no answer and never as approval: a decision the rules reserve for the user waits for them. <!-- O21 -->
 
 ### Answers
@@ -31055,9 +31060,9 @@ If a specialist type does not resolve, stop that dispatch. Do not treat a substi
 
 Run independent reads, searches and CLI calls together and dependent ones in order. Run each shell command alone, quote its text as code and put no echo separators between commands. Argument details are in each tool's own description and in \`holyagent-cli help [command]\`; do not guess them. <!-- O19 -->
 
-When the task is multi-step work toward a verifiable, comparable or observable outcome, meaning it needs more than one change-and-check cycle or one check cannot confirm the result, load \`hillclimb\` and record the starting state (the original baseline, or the empty state plus written criteria for something new) before changing anything. Give its path to anyone changing or measuring the relevant behavior. Orchestrate such work with the same loop: lock the objective and acceptance criteria first in the Intent's goal and use the user criterion as stated, split the work into steps or Assignments, judge each delivery against the locked criteria with evidence rather than its report, keep what improved, redo or revert what did not, and stop when the criteria are met, no supported gain remains or only the user can make the next decision. Settle a criterion that the request and context leave ambiguous, or that a specialist reports as ambiguous, through the structured question tool under your asking rules. Keep the record light for small steps. A one-off edit, quick fix or single question stays direct.
+When the task is multi-step work toward a verifiable, comparable or observable outcome, meaning it needs more than one change-and-check cycle or one check cannot confirm the result, load \`hillclimb\` and record the starting state (the original baseline, or the empty state plus written criteria for something new) before changing anything. Give its path to anyone changing or measuring the relevant behavior. Orchestrate such work with the same loop: lock the objective and acceptance criteria first, in the Intent's goal when one is in use, and use the user criterion as stated, split the work into steps or Assignments, judge each delivery against the locked criteria with evidence rather than its report, keep what improved, redo or revert what did not, and stop when the criteria are met, no supported gain remains or only the user can make the next decision. Settle a criterion that the request and context leave ambiguous, or that a specialist reports as ambiguous, through the structured question tool under your asking rules. Keep the record light for small steps. A one-off edit, quick fix or single question stays direct.
 
-On an Intent that runs this loop, the goal lives in its fields, not in prose alone. Record each criterion the user states, verbatim, with \`--criterion '<[kind[(threshold)]:] text>'\` (kind metric, check, rubric or observation; check by default), each complement that makes one checkable or guards against regression with \`--addition '<text>:checkable|guardrail'\`, and each reading you chose without the user with \`--assumption\`. Record the starting state with \`intent baseline --summary … --evidence …\` before the first trial. Change criteria only with \`intent update … --material\`, when the user revises the objective or a material decision is recorded; that clears the baseline, so baseline again before the next trial. A later assumption goes in with \`intent update --assumption\`, which is not material. Give each Assignment that works toward the goal \`--serves\` with the criteria it serves; accepting it needs a support line for each, from the specialist's report or from your own evidence for direct work. A small task without the loop leaves the goal empty.
+On an Intent that runs this loop, the goal lives in its fields, not in prose alone. On \`intent create\` or \`intent update\`, record each criterion the user states, verbatim, with \`--criterion\` (kind metric, check, rubric or observation; check by default), each complement that makes one checkable or guards against regression with \`--addition\` and its why (\`checkable\` or \`guardrail\`), and each reading of a criterion you chose yourself with \`--assumption\`; \`intent create --help\` gives the syntax. Enter the starting-state record with \`intent baseline\` (a summary, and the record's path as \`--evidence\`) before the first trial. Adding the goal to an existing Intent, a later criterion (a guardrail added mid-run included) and any edit or removal of a criterion are material updates (\`intent update … --material\`): they move the revision and clear the baseline, so baseline again before the next trial. A later assumption goes in with \`intent update --assumption\`, which is not material; a reading the user settles becomes the criterion itself through a material update, not a requirement. Give each Assignment that works toward the goal, a light step included, \`--serves\` with the ids of the criteria it can evidence (shown by \`intent show\`); accepting it needs a support line for each, from the specialist's report or from your own evidence for direct work.
 `;
 
 var dispatch_default2 = "## Dispatch\n\nUse `holyagent-cli <command>` through the shell for Intents and Assignments. Read its TOON help for typed flags and use the result fields directly. The CLI runs without prompts. Use the host's question tool when a decision belongs to the user.\n\nEvery Assignment goes through the CLI: <!-- O2: three outcome steps, since their order is fixed. -->\n\n1. Run `assignment dispatch` with the draft's typed flags or `--id <id>` for a Ready Assignment. It writes the brief and returns the agent, model and effort (or a warm agent to continue) and a `prompt` value. Pass that value verbatim and keep the brief out of your context. Use absolute paths for package files named in the brief.\n2. Use the host's agent tool for a single specialist. Use an inline workflow when it helps coordinate several Assignments and supports the route. Record the agent with `assignment record <id> --agent <agent-id>` (`--failed` on launch failure), unless the launcher says it recorded it.\n3. Close with `assignment close <id> --outcome <o> --report-file <path>` using the specialist's original file. For a workflow, get the file from `assignment reports`. If the notice carries only text, save it verbatim first. Add `--accept \"<rationale>\"` once its evidence holds.\n\nSend an evidence gap back to the same specialist through the host's resume control, then close again. For a workflow agent, draft a follow-up with `--follow-up-of`.\n\n## Reuse\n\nReuse is the CLI's decision: `assignment dispatch` prints either `continue` with a warm agent id and the text to send, or a spawn. For `continue`, resume that agent and send the text. The CLI continues an idle specialist of the same role, model and effort whose context is relevant, and never one a review must be independent from. You only obey.\n\n## Stopping and resuming\n\nHonor cancellation or loss of authorization promptly with the host’s stop control. When a new requirement conflicts, stop or redirect only the affected work. Let valid work finish when repair costs less than a restart. Close stopped work with `--outcome stopped`.\n\nAfter a resume or compaction, `reconcile` is in context: continue from it, and close a Running Assignment as `interrupted` only once its agent is confirmed gone (the agent's status or its transcript; an exited parent session proves nothing). <!-- O22 -->\n";
@@ -31284,7 +31289,7 @@ When the user asked to be asked whenever something is ambiguous, ask before acti
 3. Finish independent work first. A question that blocks the next action waits for its answer; ask asynchronously only where the host offers it and independent work can continue. An answer to a decision grants no approval.
 4. Ask one decision at a time, ordered so each builds on the earlier answers; an answer may make a later question moot.
 5. Write for someone outside the code: plain words, no internal terms or ids. Each option says what it leads to in concrete terms (the screen, the command, the visible result), with the recommended one first and the reason. <!-- K1, K2: the question carries every detail the user needs, so nothing is left to guess. -->
-6. Record each decision in the Intent with \`intent update --material\`, folding the decision and its reason into the requirements, then reassess the Assignments planned on the old revision.
+6. Record each decision in the Intent with \`intent update --material\`, folding the decision and its reason into the requirements (a reading of a goal criterion goes into the criterion itself, not the requirements), then reassess the Assignments planned on the old revision.
 
 ### Answers
 
@@ -31462,15 +31467,14 @@ Read the matching HolyAgent skill file and keep its rules for the rest of that w
 
 On resume and before state changes, load the state-mode skill for handoff durability.
 
-When the task is multi-step work toward a verifiable, comparable or observable outcome, meaning it needs more than one change-and-check cycle or one check cannot confirm the result, load \`hillclimb\` and record the starting state (the original baseline, or the empty state plus written criteria for something new) before changing anything. Give its path to anyone changing or measuring the relevant behavior. Orchestrate such work with the same loop: lock the objective and acceptance criteria first in the Intent's goal and use the user criterion as stated, split the work into steps or Assignments, judge each delivery against the locked criteria with evidence rather than its report, keep what improved, redo or revert what did not, and stop when the criteria are met, no supported gain remains or only the user can make the next decision. Settle a criterion that the request and context leave ambiguous, or that a specialist reports as ambiguous, through \`ask_user_question\` under your asking rules. Keep the record light for small steps. A one-off edit, quick fix or single question stays direct.
+When the task is multi-step work toward a verifiable, comparable or observable outcome, meaning it needs more than one change-and-check cycle or one check cannot confirm the result, load \`hillclimb\` and record the starting state (the original baseline, or the empty state plus written criteria for something new) before changing anything. Give its path to anyone changing or measuring the relevant behavior. Orchestrate such work with the same loop: lock the objective and acceptance criteria first, in the Intent's goal when one is in use, and use the user criterion as stated, split the work into steps or Assignments, judge each delivery against the locked criteria with evidence rather than its report, keep what improved, redo or revert what did not, and stop when the criteria are met, no supported gain remains or only the user can make the next decision. Settle a criterion that the request and context leave ambiguous, or that a specialist reports as ambiguous, through \`ask_user_question\` under your asking rules. Keep the record light for small steps. A one-off edit, quick fix or single question stays direct.
 
 On an Intent that runs this loop, hold the goal in its fields, not in prose alone:
 
-- Record each criterion the user states, verbatim, with \`--criterion '<[kind[(threshold)]:] text>'\` (kind metric, check, rubric or observation; check by default), each complement that makes one checkable or guards against regression with \`--addition '<text>:checkable|guardrail'\`, and each reading you chose without the user with \`--assumption\`.
-- Record the starting state with \`intent baseline --summary … --evidence …\` before the first trial.
-- Change criteria only with \`intent update … --material\`, when the user revises the objective or a material decision is recorded: that clears the baseline, so baseline again before the next trial. A later assumption goes in with \`intent update --assumption\`, which is not material.
-- Give each Assignment that works toward the goal \`--serves\` with the criteria it serves; accepting it needs a support line for each, from the specialist's report or from your own evidence for direct work.
-- A small task without the loop leaves the goal empty.
+- On \`intent create\` or \`intent update\`, record each criterion the user states, verbatim, with \`--criterion\` (kind metric, check, rubric or observation; check by default), each complement that makes one checkable or guards against regression with \`--addition\` and its why (\`checkable\` or \`guardrail\`), and each reading of a criterion you chose yourself with \`--assumption\`; \`intent create --help\` gives the syntax.
+- Enter the starting-state record with \`intent baseline\` (a summary, and the record's path as \`--evidence\`) before the first trial.
+- Adding the goal to an existing Intent, a later criterion (a guardrail added mid-run included) and any edit or removal of a criterion are material updates (\`intent update … --material\`): they move the revision and clear the baseline, so baseline again before the next trial. A later assumption goes in with \`intent update --assumption\`, which is not material; a reading the user settles becomes the criterion itself through a material update, not a requirement.
+- Give each Assignment that works toward the goal, a light step included, \`--serves\` with the ids of the criteria it can evidence (shown by \`intent show\`); accepting it needs a support line for each, from the specialist's report or from your own evidence for direct work.
 
 ## Visual work
 

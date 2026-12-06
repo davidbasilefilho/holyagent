@@ -105,6 +105,25 @@ describe("createIntent with a goal", () => {
     expect(error).toMatchObject({ _tag: "AdditionWithoutWhy", text: "keep it small" })
   })
 
+  test("criteria that match after acceptance's normalization are duplicates", () => {
+    for (const second of [
+      "p95-latency drops.",
+      "P95_latency  DROPS!",
+      "[blocking] p95 latency drops (tests)",
+    ]) {
+      const error = refused(
+        createIntent(project([], []), {
+          id: "intent-x",
+          objective: "Ship",
+          criteria: [{ text: "p95 latency drops" }, { text: second }],
+          now: NOW,
+        }),
+      )
+      expect(error._tag).toBe("InvalidDraft")
+      expect(error).toMatchObject({ message: expect.stringContaining("Duplicate") })
+    }
+  })
+
   test("a duplicate criterion text is refused, ignoring case", () => {
     const error = refused(
       createIntent(project([], []), {
@@ -124,6 +143,24 @@ describe("updateIntent with a goal", () => {
     const error = refused(update({ editCriteria: [{ id: "c1", text: "p95 drops 20%" }] }, base))
     expect(error).toMatchObject({ _tag: "CriterionLocked", id: "c1", action: "edit" })
     expect(base.intents[0]).toEqual(goalIntent())
+  })
+
+  test("an edit that changes nothing is refused, even with material, and keeps the baseline", () => {
+    const base = baselined()
+    for (const edit of [
+      {},
+      { text: "p95 latency of /search drops" },
+      { kind: "metric", threshold: "p95 -10%" },
+      { text: "p95 latency of /search drops", kind: "metric" },
+    ]) {
+      const error = refused(update({ material: true, editCriteria: [{ id: "c1", ...edit }] }, base))
+      expect(error).toMatchObject({ _tag: "InvalidDraft" })
+      expect(error).toMatchObject({ message: expect.stringContaining("changes nothing") })
+    }
+    expect(
+      ok(update({ material: true, editCriteria: [{ id: "c1", kind: "check" }] }, base)).intent.goal
+        ?.criteria[0],
+    ).toMatchObject({ kind: "check", threshold: "p95 -10%", text: "p95 latency of /search drops" })
   })
 
   test("removing a user criterion without material is refused as locked", () => {

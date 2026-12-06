@@ -112,7 +112,7 @@ Failed fetches retry up to three times: tests/fetch.test.ts "retries three times
 - Keep each field to one line, or to short bullets where it holds several items.
 - The `evidence:` block comes last, with one line for each blocking criterion and each required evidence label.
 - A line starts with the criterion's text alone (without the `[blocking]` prefix and the `(dimension)` suffix the Assignment shows) or the label, exactly as written, then a colon and the support (a command and exit code, a path and line, a diff-file path).
-- When the brief lists goal criteria the Assignment serves (`c1`, `c3`), give each its own line, starting with its id or text.
+- When the brief lists goal criteria the Assignment serves, give each its own line, starting with its id (its text also works).
 - Report checks by command, exit code and counts. Distinguish observed verification from inference. Name failed, skipped and unknown checks and why. Leave routine passes at that.
 - Put long logs in a file outside the repository and list its path; quote CLI output (TOON) only by the lines that support a claim.
 - On a follow-up, report only what is new.

@@ -7,6 +7,7 @@ import {
   InvalidDraft,
   UnknownCriterion,
 } from "./errors.ts"
+import { normalizedKey } from "./key.ts"
 import { Revision, Text, TextList, Timestamp } from "./primitives.ts"
 
 /** The id of a goal criterion: `c1`, `c2`, and so on in the order they were first assigned. */
@@ -129,8 +130,6 @@ export const BaselineInput = Schema.Struct({
 /** A decoded baseline input. */
 export type BaselineInput = typeof BaselineInput.Type
 
-const sameText = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
-
 /** The criterion a new one is built from: the user's own, or an addition with its reason. */
 const criterionOf = (
   id: string,
@@ -184,12 +183,17 @@ export const changeGoal = (
       return yield* new InvalidDraft({
         message: `Criterion ${repeated} is edited or removed more than once`,
       })
-    const empty = edits.find(
-      (edit) => edit.text === undefined && edit.kind === undefined && edit.threshold === undefined,
-    )
-    if (empty !== undefined)
+    const idle = edits.find((edit) => {
+      const criterion = existing.find(({ id }) => id === edit.id)
+      return (
+        (edit.text === undefined || edit.text === criterion?.text) &&
+        (edit.kind === undefined || edit.kind === criterion?.kind) &&
+        (edit.threshold === undefined || edit.threshold === criterion?.threshold)
+      )
+    })
+    if (idle !== undefined)
       return yield* new InvalidDraft({
-        message: `The edit of criterion ${empty.id} changes nothing: give its text, kind or threshold`,
+        message: `The edit of criterion ${idle.id} changes nothing: give a text, kind or threshold that differs from its own`,
       })
     const added = [...(change.criteria ?? []), ...additions]
     const changesCriteria = added.length + edits.length + removals.length > 0
@@ -233,9 +237,8 @@ export const changeGoal = (
     ]
     const criteria = [...kept, ...created]
     const texts = criteria.map((criterion) => criterion.text)
-    const repeatedText = texts.find(
-      (text, index) => texts.findIndex((t) => sameText(t, text)) !== index,
-    )
+    const keys = texts.map(normalizedKey)
+    const repeatedText = texts.find((_, index) => keys.indexOf(keys[index] ?? "") !== index)
     if (repeatedText !== undefined)
       return yield* new InvalidDraft({ message: `Duplicate goal criterion: ${repeatedText}` })
     return {
