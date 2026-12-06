@@ -1,6 +1,7 @@
 import { type Assignment, runnerOf } from "../domain/assignment.ts"
 import type { Intent } from "../domain/intent.ts"
 import { branchesOf, type Links, pullsOf } from "../domain/links.ts"
+import { goalView } from "./status-views.ts"
 
 /** Drops absent values and empty lists, so a record prints only what it holds. */
 export const present = (record: Readonly<Record<string, unknown>>): Record<string, unknown> =>
@@ -24,6 +25,7 @@ export const intentView = (intent: Intent, links?: Links) =>
     state: intent.state,
     objective: intent.objective,
     requirements: intent.requirements,
+    goal: intent.goal === undefined ? undefined : goalView(intent.goal),
     closeReason: intent.closeReason,
     branches: links === undefined ? undefined : branchesOf(links, intent.id),
     pulls:
@@ -52,6 +54,7 @@ export const assignmentView = (assignment: Assignment) =>
     dependsOn: assignment.dependencies,
     independentFrom: assignment.independentFrom,
     followUpOf: assignment.followUpOf,
+    serves: assignment.serves,
     screen: assignment.screen,
     agent: runnerOf(assignment) ?? undefined,
     startedAt: assignment.specialist?.startedAt,
@@ -66,6 +69,7 @@ export const assignmentView = (assignment: Assignment) =>
             rationale: assignment.acceptance.rationale,
             criteria: assignment.acceptance.criteria,
             evidence: assignment.acceptance.evidence,
+            goal: assignment.acceptance.goal,
           }),
   })
 

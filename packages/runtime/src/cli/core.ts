@@ -108,14 +108,21 @@ export const coreCommand = (name: string) => (call: Call) =>
         }
       }
       case "intent update": {
-        const edit = yield* call.input(
-          Schema.Struct({
-            objective: intent.schemas.update.fields.objective,
-            requirements: intent.schemas.update.fields.requirements,
+        const { id: _id, material: _material, ...fields } = intent.schemas.update.fields
+        const edit = yield* call.input(Schema.Struct(fields))
+        return intentView(
+          yield* intent.update(context, {
+            ...edit,
+            ...(id === "" ? {} : { id }),
+            material: booleanFlag(call.args, "material"),
           }),
         )
+      }
+      case "intent baseline": {
+        const { id: _id, ...fields } = intent.schemas.baseline.fields
+        const given = yield* call.input(Schema.Struct(fields))
         return intentView(
-          yield* intent.update(context, { ...edit, material: booleanFlag(call.args, "material") }),
+          yield* intent.baseline(context, { ...given, ...(id === "" ? {} : { id }) }),
         )
       }
       case "intent close": {
@@ -326,6 +333,7 @@ export const coreCommand = (name: string) => (call: Call) =>
             state: item.state,
             objective: item.objective,
             requirements: item.requirements,
+            ...(item.goal === undefined ? {} : { goal: item.goal }),
             assignments: item.assignments.map((row) => ({
               id: row.id,
               revision: row.intentRevision,
@@ -342,6 +350,7 @@ export const coreCommand = (name: string) => (call: Call) =>
               dependencies: row.dependencies,
               independentFrom: row.independentFrom,
               followUpOf: row.followUpOf ?? null,
+              ...(row.serves === undefined ? {} : { serves: row.serves }),
               recordedAgent: row.specialist?.agentId ?? null,
               ...(row.operationalResources === undefined
                 ? {}

@@ -1,7 +1,14 @@
 import { Effect, Schema } from "effect"
 
 import { type Assignment, settle } from "./assignment.ts"
-import { DuplicateRecord, IntentHasOpenWork, InvalidTransition } from "./errors.ts"
+import {
+  BaselineAlreadyRecorded,
+  DuplicateRecord,
+  IntentHasOpenWork,
+  InvalidTransition,
+  NoGoalCriteria,
+} from "./errors.ts"
+import { BaselineInput, changeGoal, Goal, GoalDraftFields, GoalUpdateFields } from "./goal.ts"
 import { IntentId } from "./ids.ts"
 import { decodeInput } from "./input.ts"
 import { Revision, Text, TextList, Timestamp } from "./primitives.ts"
@@ -17,7 +24,8 @@ export type IntentState = typeof IntentState.Type
 /**
  * The user's accepted task. The revision starts at 1 and moves only on a material change or a
  * reopen, so every Assignment can tell whether it was written against what is still wanted. A
- * closed Intent carries the reason it was closed.
+ * closed Intent carries the reason it was closed. The optional goal locks what "better" means for
+ * the work; an Intent without one behaves as it always did.
  */
 export const Intent = Schema.Struct({
   id: IntentId,
@@ -27,6 +35,7 @@ export const Intent = Schema.Struct({
   revision: Revision,
   state: IntentState,
   closeReason: Schema.optionalKey(Text),
+  goal: Schema.optionalKey(Goal),
   createdAt: Timestamp,
 }).check(
   Schema.makeFilter((intent) =>
@@ -43,17 +52,23 @@ export const IntentDraft = Schema.Struct({
   id: IntentId,
   objective: Text,
   requirements: Schema.optionalKey(TextList),
+  ...GoalDraftFields,
   now: Timestamp,
 })
 /** A decoded Intent draft. */
 export type IntentDraft = typeof IntentDraft.Type
 
-/** A new open Intent at revision 1. The id must not be in use. */
+/**
+ * A new open Intent at revision 1. The id must not be in use. Criteria and additions become the
+ * goal, numbered c1, c2 and so on in the order given (the user's first); an addition needs its
+ * `why`. Without criteria or assumptions the Intent has no goal.
+ */
 export const createIntent = (project: Project, input: IntentDraft) =>
   Effect.gen(function* () {
     const draft = yield* decodeInput(IntentDraft, input)
     if (project.intents.some((existing) => existing.id === draft.id))
       return yield* new DuplicateRecord({ kind: "intent", id: draft.id })
+    const goal = yield* changeGoal(draft.id, undefined, draft, true)
     const intent: Intent = {
       id: draft.id,
       slug: slugOf(draft.objective),
@@ -61,6 +76,7 @@ export const createIntent = (project: Project, input: IntentDraft) =>
       requirements: draft.requirements ?? [],
       revision: 1,
       state: "Open",
+      ...(goal === undefined ? {} : { goal }),
       createdAt: draft.now,
     }
     return { intent, intents: [intent] } satisfies Change & { intent: Intent }
@@ -70,6 +86,7 @@ export const createIntent = (project: Project, input: IntentDraft) =>
 export const IntentUpdate = Schema.Struct({
   objective: Schema.optionalKey(Text),
   requirements: Schema.optionalKey(TextList),
+  ...GoalUpdateFields,
   material: Schema.Boolean,
 })
 /** A decoded Intent update. */
@@ -77,18 +94,55 @@ export type IntentUpdate = typeof IntentUpdate.Type
 
 /**
  * Edits an open Intent. A material change bumps the revision, which makes every Assignment written
- * against the old one stale; a wording fix leaves it. The name of its folder does not change.
+ * against the old one stale; a wording fix leaves it. The name of its folder does not change. Any
+ * change to the goal criteria is material and clears the baseline; one that is not marked so is
+ * refused, as is editing or removing a user criterion without it. Assumptions are appended and are
+ * not material.
  */
 export const updateIntent = (project: Project, intentId: string, input: IntentUpdate) =>
   Effect.gen(function* () {
     const update = yield* decodeInput(IntentUpdate, input)
     const current = yield* findIntent(project, intentId)
     yield* requireOpen(current)
+    const goal = yield* changeGoal(current.id, current.goal, update, update.material)
+    const { goal: _goal, ...rest } = current
     const intent: Intent = {
-      ...current,
+      ...rest,
       objective: update.objective ?? current.objective,
       requirements: update.requirements ?? current.requirements,
       revision: update.material ? current.revision + 1 : current.revision,
+      ...(goal === undefined ? {} : { goal }),
+    }
+    return { intent, intents: [intent] } satisfies Change & { intent: Intent }
+  })
+
+/**
+ * Records the baseline of an open Intent's goal at its live revision. It is refused without goal
+ * criteria, and when one is already recorded at this revision; a criteria change clears it and a
+ * new revision allows another.
+ */
+export const recordBaseline = (
+  project: Project,
+  intentId: string,
+  input: BaselineInput,
+  now: string,
+) =>
+  Effect.gen(function* () {
+    const baseline = yield* decodeInput(BaselineInput, input)
+    const at = yield* decodeInput(Timestamp, now)
+    const current = yield* findIntent(project, intentId)
+    yield* requireOpen(current)
+    const goal = current.goal
+    if (goal === undefined || goal.criteria.length === 0)
+      return yield* new NoGoalCriteria({ intentId: current.id })
+    if (goal.baseline?.revision === current.revision)
+      return yield* new BaselineAlreadyRecorded({
+        intentId: current.id,
+        revision: current.revision,
+      })
+    const intent: Intent = {
+      ...current,
+      goal: { ...goal, baseline: { ...baseline, revision: current.revision, at } },
     }
     return { intent, intents: [intent] } satisfies Change & { intent: Intent }
   })

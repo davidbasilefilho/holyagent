@@ -1246,6 +1246,14 @@ const CONSOLIDATED = {
     section: "root/delegating.md",
     phrase: "judge each delivery against the locked criteria with evidence",
   },
+  "R-GOAL-RECORD": {
+    section: "root/delegating.md",
+    phrase: "with `intent baseline` (a summary, and the record's path as `--evidence`)",
+  },
+  "R-S-GOAL-EVIDENCE": {
+    section: "specialist/report.md",
+    phrase: "When the brief lists goal criteria the Assignment serves",
+  },
   "R-PERFORMANCE": { section: HILLCLIMB, phrase: "Include cold and warm runs when relevant" },
   "R-PERFORMANCE-ORDER": {
     section: HILLCLIMB,
@@ -1352,6 +1360,10 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
       section: "root/skills.md",
       phrase: "judge each delivery against the locked criteria with evidence",
     },
+    "R-GOAL-RECORD": {
+      section: "root/skills.md",
+      phrase: "with `intent baseline` (a summary, and the record's path as `--evidence`)",
+    },
     ...DELIVERY_COVERAGE,
     ...LIBRARIAN_WEB["claude-5.5"],
     ...reminder("claude-5.5"),
@@ -1384,6 +1396,10 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     "R-HILLCLIMB-ORCHESTRATE": {
       section: "root/skills.md",
       phrase: "judge each delivery against the locked criteria with evidence",
+    },
+    "R-GOAL-RECORD": {
+      section: "root/skills.md",
+      phrase: "with `intent baseline` (a summary, and the record's path as `--evidence`)",
     },
     ...DELIVERY_COVERAGE,
     ...LIBRARIAN_WEB["kimi-k3.1"],

@@ -2,6 +2,7 @@ import { rm } from "node:fs/promises"
 
 import { Clock, Effect, Schema } from "effect"
 
+import { BaselineInput, GoalDraftFields } from "../domain/goal.ts"
 import { IntentId, newId } from "../domain/ids.ts"
 import {
   closeIntent,
@@ -9,6 +10,7 @@ import {
   IntentClosing,
   IntentDraft,
   IntentUpdate,
+  recordBaseline,
   reopenIntent,
   updateIntent,
 } from "../domain/intent.ts"
@@ -22,10 +24,16 @@ export const schemas = {
   create: Schema.Struct({
     objective: IntentDraft.fields.objective,
     requirements: IntentDraft.fields.requirements,
+    ...GoalDraftFields,
   }),
   show: Schema.Struct({ id: Schema.optionalKey(IntentId) }),
   list: Schema.Struct({}),
-  update: Schema.Struct({ ...IntentUpdate.fields, material: Schema.optionalKey(Schema.Boolean) }),
+  update: Schema.Struct({
+    ...IntentUpdate.fields,
+    id: Schema.optionalKey(IntentId),
+    material: Schema.optionalKey(Schema.Boolean),
+  }),
+  baseline: Schema.Struct({ ...BaselineInput.fields, id: Schema.optionalKey(IntentId) }),
   close: IntentClosing,
   reopen: Schema.Struct({ id: Schema.optionalKey(IntentId) }),
   use: Schema.Struct({ id: IntentId }),
@@ -86,20 +94,45 @@ export const list = (context: Context, input: typeof schemas.list.Encoded) =>
     )
   })
 
-/** Updates the active Intent, advancing the revision for material changes. */
+/** The Intent named by `id`, else the active one. */
+const named = (snapshot: Parameters<typeof resolveIntent>[0], id: string | undefined) =>
+  Effect.gen(function* () {
+    return id === undefined
+      ? yield* resolveIntent(snapshot)
+      : yield* findIntent(snapshot.project, id)
+  })
+
+/**
+ * Updates the Intent named by `id`, else the active one, advancing the revision for material
+ * changes.
+ */
 export const update = (context: Context, input: typeof schemas.update.Encoded) =>
   Effect.gen(function* () {
-    const request = yield* decode(schemas.update, input)
+    const { id, ...request } = yield* decode(schemas.update, input)
     return yield* withState(context, "intent.update", "ifPresent", ({ update: apply }) =>
       apply((snapshot) =>
-        resolveIntent(snapshot).pipe(
-          Effect.flatMap((current) =>
-            updateIntent(snapshot.project, current.id, {
-              ...request,
-              material: request.material ?? false,
-            }),
-          ),
-        ),
+        Effect.gen(function* () {
+          const current = yield* named(snapshot, id)
+          return yield* updateIntent(snapshot.project, current.id, {
+            ...request,
+            material: request.material ?? false,
+          })
+        }),
+      ).pipe(Effect.map(({ intent }) => intent)),
+    )
+  })
+
+/** Records the baseline of the goal of the Intent named by `id`, else the active one. */
+export const baseline = (context: Context, input: typeof schemas.baseline.Encoded) =>
+  Effect.gen(function* () {
+    const { id, ...request } = yield* decode(schemas.baseline, input)
+    const at = yield* now
+    return yield* withState(context, "intent.baseline", "ifPresent", ({ update: apply }) =>
+      apply((snapshot) =>
+        Effect.gen(function* () {
+          const current = yield* named(snapshot, id)
+          return yield* recordBaseline(snapshot.project, current.id, request, at)
+        }),
       ).pipe(Effect.map(({ intent }) => intent)),
     )
   })

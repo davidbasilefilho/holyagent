@@ -1,4 +1,5 @@
 import { type Assignment, runnerOf } from "../domain/assignment.ts"
+import type { Goal } from "../domain/goal.ts"
 import type { HostWords } from "../domain/host.ts"
 import type { Snapshot } from "../state/store.ts"
 
@@ -18,6 +19,37 @@ const assignmentRow = (row: Assignment) => ({
   agent: runnerOf(row),
   objective: oneLine(row.objective),
 })
+
+/**
+ * An Intent's goal as the model reads it: each criterion with its id, source (`user`, or `addition:
+ * <why>`), kind and threshold, the assumptions, and the baseline or a note that none is recorded
+ * yet.
+ */
+export const goalView = (goal: Goal) =>
+  present({
+    criteria: goal.criteria.map(({ id, source, why, kind, threshold, text }) =>
+      present({
+        id,
+        source: source === "user" ? "user" : `addition: ${why ?? ""}`,
+        kind,
+        threshold,
+        text,
+      }),
+    ),
+    assumptions: goal.assumptions,
+    baseline:
+      goal.baseline === undefined
+        ? goal.criteria.length === 0
+          ? undefined
+          : "no baseline yet"
+        : present({
+            rev: goal.baseline.revision,
+            summary: goal.baseline.summary,
+            evidence: goal.baseline.evidence,
+            sha: goal.baseline.sha,
+            at: goal.baseline.at,
+          }),
+  })
 
 /** Renders a core state snapshot as the CLI status view. */
 export const statusFrom = (snapshot: Snapshot) => {
@@ -49,6 +81,7 @@ export const statusFrom = (snapshot: Snapshot) => {
     })),
     ...present({
       inUse,
+      goal: active?.goal === undefined ? undefined : goalView(active.goal),
       running: mine
         .filter(isRunning)
         .map(assignmentRow)

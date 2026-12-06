@@ -71,6 +71,8 @@ const USAGE_ERRORS = new Set([
   "InvalidPath",
   "MissingOwnership",
   "UnknownRecord",
+  "UnknownCriterion",
+  "AdditionWithoutWhy",
 ])
 
 const REFUSED_ERRORS = new Set([
@@ -83,6 +85,10 @@ const REFUSED_ERRORS = new Set([
   "OwnershipConflict",
   "DependencyNotAccepted",
   "InsufficientAcceptance",
+  "CriterionLocked",
+  "CriteriaChangeNotMaterial",
+  "BaselineAlreadyRecorded",
+  "NoGoalCriteria",
   "SpecialistMismatch",
   "SpecialistNotRecorded",
   "MigrationRefused",
@@ -119,6 +125,18 @@ const HINTS: Readonly<Record<string, string>> = {
   OwnershipConflict: "Wait for the Running writer to close, or narrow the ownership paths.",
   DependencyNotAccepted:
     "Close and accept the dependency first (`holyagent assignment accept <id>`), then dispatch.",
+  UnknownCriterion:
+    "List the goal criterion ids with `holyagent intent show`; an Intent without a goal holds none.",
+  AdditionWithoutWhy:
+    "Say why the addition is there: checkable (the user's words imply a check) or guardrail (it guards against harm).",
+  CriterionLocked:
+    "Run the same `holyagent intent update` again with --material; it moves the revision and clears the baseline.",
+  CriteriaChangeNotMaterial:
+    "Run the same `holyagent intent update` again with --material; it moves the revision and clears the baseline.",
+  BaselineAlreadyRecorded:
+    "Keep the recorded baseline, or change the criteria materially first (`holyagent intent update --material`) to record a new one.",
+  NoGoalCriteria:
+    "Give the Intent goal criteria first, with `holyagent intent update --criterion <text> --material`.",
   SpecialistMismatch: "Record the agent that was actually launched, or dispatch again.",
   SpecialistNotRecorded:
     "Run `holyagent assignment record <id> --agent <agentId>` first, or close with another outcome.",

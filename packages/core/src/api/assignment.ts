@@ -84,6 +84,12 @@ export const schemas = {
 export class MissingAsset extends Data.TaggedError("MissingAsset")<{ readonly role: string }> {}
 
 const now = Clock.currentTimeMillis.pipe(Effect.map((millis) => new Date(millis).toISOString()))
+/** The goal criteria the Assignment serves that its Intent still holds, with their live text. */
+const servedGoal = (project: Project, assignment: Assignment) =>
+  Effect.gen(function* () {
+    const intent = yield* findIntent(project, assignment.intentId)
+    return intent.goal?.criteria.filter(({ id }) => assignment.serves?.includes(id) === true) ?? []
+  })
 const complete = (snapshot: Snapshot, input: typeof Draft.Type) =>
   Effect.gen(function* () {
     const { intentId, intentRevision, ...rest } = input
@@ -244,7 +250,13 @@ export const dispatch = (context: Context, input: typeof schemas.dispatch.Encode
                 firstPass === undefined
               )
                 return yield* new MissingAsset({ role: assignment.roleTask })
-              const brief = briefText(started.assignment, agent, context.host, firstPass)
+              const brief = briefText(
+                started.assignment,
+                agent,
+                context.host,
+                firstPass,
+                yield* servedGoal(project, started.assignment),
+              )
               const path = yield* artifactFile(context, root, directory, "briefs", id)
               yield* requireCapability(context, "assignment.dispatch")
               yield* commitFile(path, `${brief}\n`)
@@ -368,14 +380,19 @@ export const close = (context: Context, input: typeof schemas.close.Encoded) =>
     return yield* withState(context, "assignment.close", "ifPresent", ({ update }) =>
       update((snapshot) =>
         Effect.gen(function* () {
-          const acceptance =
+          const found =
             request.accept === undefined
               ? undefined
+              : yield* findAssignment(snapshot.project, request.id)
+          const acceptance =
+            found === undefined || request.accept === undefined
+              ? undefined
               : yield* acceptanceFrom(
-                  yield* findAssignment(snapshot.project, request.id),
+                  found,
                   result,
                   request.accept,
                   false,
+                  yield* servedGoal(snapshot.project, found),
                 )
           return yield* closeAssignment(
             snapshot.project,
@@ -403,6 +420,7 @@ export const accept = (context: Context, input: typeof schemas.accept.Encoded) =
             request.report ?? found.result ?? "",
             request.rationale,
             request.carryForward ?? false,
+            yield* servedGoal(snapshot.project, found),
           )
           return request.report === undefined
             ? yield* acceptDomain(snapshot.project, request.id, acceptance)
