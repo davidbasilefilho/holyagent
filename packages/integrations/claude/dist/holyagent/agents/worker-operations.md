@@ -74,4 +74,4 @@ The `evidence:` block comes last, with one line for each blocking criterion and 
 User and third-party skills remain available.
 Load the relevant skill with the Skill tool when its situation applies.
 - a web app or served static build, a terminal UI, a desktop or mobile app needs a shared render target: `holyagent:dev-server`
-- the task asks for iterative improvement against a measurable or visual criterion, including performance: `holyagent:hillclimb`
+- the task is multi-step building, fixing, improving or coordinating work toward a verifiable, comparable or observable outcome (performance, security, visual, behavior, factual accuracy, documentation, a new project and similar), not a one-off edit or fix: `holyagent:hillclimb`

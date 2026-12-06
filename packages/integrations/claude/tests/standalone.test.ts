@@ -37,7 +37,7 @@ const ROOT_INTERNAL = ["babysit", "dev-server", "instruction-writing", "state-mo
 /** Each category plugin and the skills it publishes. */
 const CATEGORIES = {
   design: ["web-design", "mobile-design", "desktop-design", "tui-design"],
-  optimization: ["hillclimb"],
+  iteration: ["hillclimb"],
 }
 
 describe("standalone skills", () => {
@@ -48,7 +48,7 @@ describe("standalone skills", () => {
     )
   })
 
-  test("are grouped into the design and optimization categories, one plugin each", async () => {
+  test("are grouped into the design and iteration categories, one plugin each", async () => {
     const categories = await Effect.runPromise(skillCategories())
     expect(Object.fromEntries(categories.map(({ name, skills }) => [name, skills]))).toEqual(
       CATEGORIES,
@@ -97,7 +97,7 @@ describe("standalone skills", () => {
     expect(marketplace.plugins.map((plugin) => plugin["source"])).toEqual([
       "./packages/integrations/claude/dist/holyagent",
       "./packages/integrations/claude/dist/design",
-      "./packages/integrations/claude/dist/optimization",
+      "./packages/integrations/claude/dist/iteration",
     ])
     expect(ROOT_PLUGIN_DIRECTORY).toBe(pluginDirectory(PLUGIN_NAME))
   })
@@ -151,7 +151,7 @@ describe("skillCategories", () => {
     const failure = await Effect.runPromise(
       Effect.flip(skillCategories(OWNED_SKILLS.filter(({ name }) => name !== "hillclimb"))),
     )
-    expect(String(failure.cause)).toContain("category optimization has no skill")
+    expect(String(failure.cause)).toContain("category iteration has no skill")
   })
 
   test("leaves an unmarked skill root-internal", async () => {

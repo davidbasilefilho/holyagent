@@ -210,7 +210,7 @@ Stay on the page under test: navigate only to the pages the Assignment names, us
 
 User and third-party skills remain available.
 Read the relevant skill file when its situation applies.
-- the task asks for iterative improvement against a measurable or visual criterion, including performance: `${HOLYAGENT_PI_ROOT}/skills/kimi-k3.1/hillclimb/SKILL.md`
+- the task is multi-step building, fixing, improving or coordinating work toward a verifiable, comparable or observable outcome (performance, security, visual, behavior, factual accuracy, documentation, a new project and similar), not a one-off edit or fix: `${HOLYAGENT_PI_ROOT}/skills/kimi-k3.1/hillclimb/SKILL.md`
 - the selected platform is web: `${HOLYAGENT_PI_ROOT}/skills/kimi-k3.1/web-design/SKILL.md`
 - the selected platform is mobile: `${HOLYAGENT_PI_ROOT}/skills/kimi-k3.1/mobile-design/SKILL.md`
 - the selected platform is desktop: `${HOLYAGENT_PI_ROOT}/skills/kimi-k3.1/desktop-design/SKILL.md`

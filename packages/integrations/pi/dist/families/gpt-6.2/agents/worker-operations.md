@@ -120,4 +120,4 @@ Failed fetches retry up to three times: tests/fetch.test.ts "retries three times
 User and third-party skills remain available.
 Read the relevant skill file when its situation applies.
 - a web app or served static build, a terminal UI, a desktop or mobile app needs a shared render target: `${HOLYAGENT_PI_ROOT}/skills/gpt-6.2/dev-server/SKILL.md`
-- the task asks for iterative improvement against a measurable or visual criterion, including performance: `${HOLYAGENT_PI_ROOT}/skills/gpt-6.2/hillclimb/SKILL.md`
+- the task is multi-step building, fixing, improving or coordinating work toward a verifiable, comparable or observable outcome (performance, security, visual, behavior, factual accuracy, documentation, a new project and similar), not a one-off edit or fix: `${HOLYAGENT_PI_ROOT}/skills/gpt-6.2/hillclimb/SKILL.md`

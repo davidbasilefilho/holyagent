@@ -7,7 +7,7 @@ export const SKILL_DESCRIPTIONS: Readonly<Record<string, string>> = {
   "dev-server":
     "Start or reuse one capturable render target when visual work needs a running web build, a terminal UI, a desktop app, or an Android or iOS app. Record how to reach and stop it or which prerequisite is missing.",
   hillclimb:
-    "Improve a measurable or visual outcome iteratively by testing small reversible changes against a repeatable baseline and retaining only verified gains. Use for optimization or design iteration, not a one-off edit.",
+    "Use when a task is multi-step work to build, fix, improve, research, write or coordinate others toward an outcome that can be checked against explicit criteria: a measured metric (latency, size, score), a check that passes or fails (test, reproduction, exploit), a rubric or reference comparison (visual design, writing, answers against sources) or behavior observed through the real entry point. Locks the criteria first, including the user's own, then iterates in small reversible steps against a baseline, keeping only what the same kind of evidence supports with guardrails held. Not for a one-off edit, quick fix or single question.",
   "instruction-writing":
     "Write or review prompts, skills, agent instructions, and workflow guidance when changing model-facing behavior. Use the briefing workflow for individual assignments.",
   "mobile-design":

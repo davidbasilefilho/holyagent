@@ -133,7 +133,7 @@ Stay on the page under test: navigate only to the pages the Assignment names, us
 
 User and third-party skills remain available.
 Load the relevant skill with the Skill tool when its situation applies.
-- the task asks for iterative improvement against a measurable or visual criterion, including performance: `holyagent:hillclimb`
+- the task is multi-step building, fixing, improving or coordinating work toward a verifiable, comparable or observable outcome (performance, security, visual, behavior, factual accuracy, documentation, a new project and similar), not a one-off edit or fix: `holyagent:hillclimb`
 - the selected platform is web: `holyagent:web-design`
 - the selected platform is mobile: `holyagent:mobile-design`
 - the selected platform is desktop: `holyagent:desktop-design`

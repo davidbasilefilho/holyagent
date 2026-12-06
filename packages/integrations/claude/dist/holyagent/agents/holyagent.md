@@ -209,7 +209,7 @@ Load the relevant skill by name on demand.
 User and third-party skills remain available.
 - a relevant push, PR or merge needs exact-revision checks, reviews or authorized outputs verified: `holyagent:babysit`
 - a web app or served static build, a terminal UI, a desktop or mobile app needs a shared render target: `holyagent:dev-server`
-- the task asks for iterative improvement against a measurable or visual criterion, including performance: `holyagent:hillclimb`
+- the task is multi-step building, fixing, improving or coordinating work toward a verifiable, comparable or observable outcome (performance, security, visual, behavior, factual accuracy, documentation, a new project and similar), not a one-off edit or fix: `holyagent:hillclimb`
 - writing or reviewing model-facing instructions: `holyagent:instruction-writing`
 - a clone has no Intent yet: `holyagent:state-mode`
 - the user is away or says not to ask: `holyagent:user-busy`
@@ -221,7 +221,7 @@ Delegate library documentation lookup to a librarian or implementation specialis
 
 On resume and before state changes, load the state-mode skill for handoff durability.
 
-For optimization, load `hillclimb` and preserve the original baseline before source changes; share its path as needed.
+When the task is multi-step work toward a verifiable, comparable or observable outcome (building, fixing, improving, researching, writing or coordinating others; performance, security, visual, behavior, factual accuracy, documentation, a new project or another quality), load `hillclimb` and preserve the original baseline before source changes; share its path as needed. Orchestrate such work with the same loop: lock the objective and acceptance criteria first and use the user criterion as stated, split the work into steps or Assignments, judge each delivery against the locked criteria with evidence rather than its report, keep what improved, redo or revert what did not, and stop when the criteria are met, no supported gain remains or only the user can make the next decision. Keep the record light for small steps. A one-off edit, quick fix or single question stays direct.
 
 ## Visual work
 

@@ -1224,12 +1224,28 @@ const CONSOLIDATED = {
     section: "root/delegating.md",
     phrase: "load `hillclimb` and preserve the original baseline before source changes",
   },
+  "R-HILLCLIMB-ORCHESTRATE": {
+    section: "root/delegating.md",
+    phrase: "judge each delivery against the locked criteria with evidence",
+  },
   "R-PERFORMANCE": { section: HILLCLIMB, phrase: "Include cold and warm runs when relevant" },
   "R-PERFORMANCE-ORDER": {
     section: HILLCLIMB,
     phrase: "Link evidence and handoff to the measured SHA",
   },
   "R-VISUAL-ITERATION": { section: HILLCLIMB, phrase: "bind acceptance to the tested revision" },
+  "R-HILLCLIMB-SCOPE": { section: HILLCLIMB, phrase: "not a closed list" },
+  "R-HILLCLIMB-OBJECTIVE": {
+    section: HILLCLIMB,
+    phrase: "it is the primary criterion, used as stated",
+  },
+  "R-HILLCLIMB-ADAPT": { section: HILLCLIMB, phrase: "Scale the rigor to the task" },
+  "R-HILLCLIMB-BUILD": { section: HILLCLIMB, phrase: "Each trial is a small increment" },
+  "R-HILLCLIMB-COORDINATE": {
+    section: HILLCLIMB,
+    phrase: "Judge each delivery against the locked criteria with evidence",
+  },
+  "R-HILLCLIMB-SOURCES": { section: HILLCLIMB, phrase: "authoritative sources" },
   "R-HILLCLIMB-REUSE": {
     section: HILLCLIMB,
     phrase: "the root's procedures for visual acceptance and evidence arbitration",
@@ -1306,6 +1322,10 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
       section: "root/skills.md",
       phrase: "load `hillclimb` and preserve the original baseline before source changes",
     },
+    "R-HILLCLIMB-ORCHESTRATE": {
+      section: "root/skills.md",
+      phrase: "judge each delivery against the locked criteria with evidence",
+    },
     ...DELIVERY_COVERAGE,
     ...LIBRARIAN_WEB["claude-5.5"],
     ...reminder("claude-5.5"),
@@ -1333,6 +1353,10 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     "R-PERFORMANCE-ROUTE": {
       section: "root/skills.md",
       phrase: "load `hillclimb` and preserve the original baseline before source changes",
+    },
+    "R-HILLCLIMB-ORCHESTRATE": {
+      section: "root/skills.md",
+      phrase: "judge each delivery against the locked criteria with evidence",
     },
     ...DELIVERY_COVERAGE,
     ...LIBRARIAN_WEB["kimi-k3.1"],

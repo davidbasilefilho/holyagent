@@ -300,9 +300,9 @@ export const SKILL_CATEGORIES: ReadonlyArray<{
       "Design and review checklists for web, mobile, desktop and terminal interfaces: layout, interaction, accessibility and visual acceptance.",
   },
   {
-    name: "optimization",
+    name: "iteration",
     description:
-      "Improve a measurable or visual outcome iteratively with small reversible changes against a repeatable baseline, keeping only verified gains.",
+      "Build, fix, improve or coordinate multi-step work toward any verifiable, comparable or observable outcome (performance, security, visual, behavior, factual accuracy, documentation, a new project) with small reversible steps judged against fixed criteria and a baseline, keeping only gains the evidence supports.",
   },
 ]
 
@@ -330,8 +330,8 @@ export const OWNED_SKILLS: ReadonlyArray<{
   },
   {
     name: "hillclimb",
-    standalone: "optimization",
-    when: "the task asks for iterative improvement against a measurable or visual criterion, including performance",
+    standalone: "iteration",
+    when: "the task is multi-step building, fixing, improving or coordinating work toward a verifiable, comparable or observable outcome (performance, security, visual, behavior, factual accuracy, documentation, a new project and similar), not a one-off edit or fix",
     roles: [
       "root",
       "Worker.implementation",

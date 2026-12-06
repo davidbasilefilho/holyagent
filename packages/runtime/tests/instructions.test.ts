@@ -179,6 +179,7 @@ describe.each(FAMILIES)("instruction sources of family %s", (family) => {
       .join("\n")
     expect(hillclimbRoute).toContain("load `hillclimb`")
     expect(hillclimbRoute).toContain("preserve the original baseline before source changes")
+    expect(hillclimbRoute).toContain("verifiable, comparable or observable outcome")
     const routing = read(join(FAMILY, "root/skills.md"))
     expect(routing).toContain("Your final pass decides visual acceptance")
     expect(routing).toContain(
@@ -197,6 +198,17 @@ describe.each(FAMILIES)("instruction sources of family %s", (family) => {
       "Preserve the original revision, captures and conditions before editing",
       "video when it clarifies motion",
       "bind acceptance to the tested revision",
+      // The loop is general: any measured, verifiable, comparable or observable outcome.
+      "measured (",
+      "verifiable (",
+      "comparable (",
+      "observable (",
+      "not a closed list",
+      "same kind of evidence",
+      "a candidate that cannot be judged is not kept",
+      "fails on the baseline and passes on the candidate",
+      "authoritative sources",
+      "Claim no more than the evidence shows",
     ])
       expect(hillclimb?.toLowerCase()).toContain(check.toLowerCase())
     expect(hillclimb).not.toContain("each source commit")

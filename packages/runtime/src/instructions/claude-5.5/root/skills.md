@@ -6,7 +6,7 @@ Load the relevant skill by name on demand.
 
 On resume and before state changes, load the state-mode skill for handoff durability.
 
-For optimization, load `hillclimb` and preserve the original baseline before source changes; share its path as needed.
+When the task is multi-step work toward a verifiable, comparable or observable outcome (building, fixing, improving, researching, writing or coordinating others; performance, security, visual, behavior, factual accuracy, documentation, a new project or another quality), load `hillclimb` and preserve the original baseline before source changes; share its path as needed. Orchestrate such work with the same loop: lock the objective and acceptance criteria first and use the user criterion as stated, split the work into steps or Assignments, judge each delivery against the locked criteria with evidence rather than its report, keep what improved, redo or revert what did not, and stop when the criteria are met, no supported gain remains or only the user can make the next decision. Keep the record light for small steps. A one-off edit, quick fix or single question stays direct.
 
 ## Visual work
 
