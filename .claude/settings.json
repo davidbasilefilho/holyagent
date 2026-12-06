@@ -5,9 +5,5 @@
   "subagentPromptCacheTtl": "1h",
   "modelSettings": {
     "claude-opus-5-5": { "effortLevel": "high" }
-  },
-  "extraKnownMarketplaces": {
-    "holyagent": { "source": { "source": "directory", "path": "." } }
-  },
-  "enabledPlugins": { "holyagent@holyagent": true }
+  }
 }
