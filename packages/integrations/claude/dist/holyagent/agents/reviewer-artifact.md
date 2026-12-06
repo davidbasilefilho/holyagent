@@ -89,5 +89,5 @@ The `evidence:` block comes last, with one line for each blocking criterion and 
 Writers follow these rules. A reviewer reports duplication of logic or instructions that the change introduces, and a performance problem with its evidence (the path and symbol, and the measurement or the growing input that shows the cost), as findings. This text owns their severity: a finding blocks only when the change also makes existing behavior or performance worse, fails a gate, breaks a stated repository rule or leaves a duplicate that already disagrees with its original; otherwise it is optional, as is anything already on the base. A reviewer asks for no speculative micro-optimization.
 
 User and third-party skills remain available.
-Load the relevant skill with the Skill tool when its situation applies.
-- writing or reviewing model-facing instructions: `holyagent:instruction-writing`
+Load the relevant skill with the Skill tool when your Assignment enters its situation, before acting on that part of the work and without waiting for the brief to name it; keep its rules for the rest of that work, and load each when several apply.
+- writing, changing or reviewing text a model reads (prompts, skills, agent instructions, AGENTS.md, briefs): `holyagent:instruction-writing`

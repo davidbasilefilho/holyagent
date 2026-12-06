@@ -10,7 +10,11 @@ import { version } from "../../../../package.json" with { type: "json" }
 import { ROUTES } from "../../../core/src/domain/route.ts"
 import { generatedNote } from "../../../runtime/src/instructions/generated.ts"
 import { usesLibraryDocumentation } from "../../../runtime/src/instructions/library-documentation.ts"
-import { OWNED_SKILLS, skillFiles } from "../../../runtime/src/instructions/skills.ts"
+import {
+  OWNED_SKILLS,
+  skillFiles,
+  SPECIALIST_SKILL_TIMING,
+} from "../../../runtime/src/instructions/skills.ts"
 import {
   CODEX_MARKETPLACE,
   CODEX_PLUGIN,
@@ -67,6 +71,18 @@ test("the local marketplace ships the family skills as native skills, not startu
   expect(CODEX_STARTUP_NOTE).toContain("stop work whose authorization was withdrawn")
   expect(CODEX_STARTUP_NOTE).not.toContain("holyagent-workflow")
   expect(CODEX_STARTUP_NOTE).not.toContain("## Visual work")
+})
+
+test("the startup note loads skills proactively and routes multi-step work to hillclimb", () => {
+  expect(CODEX_STARTUP_NOTE).toContain("without waiting for the user to name it")
+  expect(CODEX_STARTUP_NOTE).toContain(SPECIALIST_SKILL_TIMING)
+  expect(CODEX_STARTUP_NOTE).toContain("name it in a specialist's brief")
+  expect(CODEX_STARTUP_NOTE).toContain("load the HolyAgent hillclimb skill and orchestrate it")
+  expect(CODEX_STARTUP_NOTE).toContain("more than one change-and-check cycle")
+  expect(CODEX_STARTUP_NOTE).toContain("with the user criterion as stated")
+  expect(CODEX_STARTUP_NOTE).toContain(
+    "act directly on a one-off edit, quick fix or single question",
+  )
 })
 
 test("the native role files project the shared catalog and preserve host settings", () => {

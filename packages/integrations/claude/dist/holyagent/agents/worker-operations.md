@@ -72,6 +72,6 @@ evidence:
 The `evidence:` block comes last, with one line for each blocking criterion and each required evidence label. A line starts with the criterion's text alone (without the `[blocking]` prefix and the `(dimension)` suffix the Assignment shows) or the label, exactly as written, then a colon and the support (a command and exit code, a path and line, a diff-file path). Distinguish observed verification from inference. Name failed, skipped and unknown checks and why. Put long logs in a file outside the repository and list its path. On a follow-up, report only what is new.
 
 User and third-party skills remain available.
-Load the relevant skill with the Skill tool when its situation applies.
-- a web app or served static build, a terminal UI, a desktop or mobile app needs a shared render target: `holyagent:dev-server`
-- the task asks for iterative improvement against a measurable or visual criterion, including performance: `holyagent:hillclimb`
+Load the relevant skill with the Skill tool when your Assignment enters its situation, before acting on that part of the work and without waiting for the brief to name it; keep its rules for the rest of that work, and load each when several apply.
+- visual work needs a shared render target (a web app or served static build, a terminal UI, a desktop or mobile app): `holyagent:dev-server`
+- the task is multi-step building, fixing, improving or coordinating work toward a verifiable, comparable or observable outcome (performance, security, visual, behavior, factual accuracy, documentation, a new project) that needs more than one change-and-check cycle or whose result one check cannot confirm; a one-off edit or fix stays direct: `holyagent:hillclimb`

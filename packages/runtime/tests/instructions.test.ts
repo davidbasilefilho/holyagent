@@ -6,6 +6,7 @@ import { Effect } from "effect"
 
 import { ROUTES } from "../src/domain/route.ts"
 import { FAMILIES, type Family, roleFolder } from "../src/instructions/families.ts"
+import { SKILL_DESCRIPTIONS } from "../src/instructions/skill-catalog.ts"
 import { OWNED_SKILLS, skillFiles } from "../src/instructions/skills.ts"
 
 const INSTRUCTIONS = join(import.meta.dir, "../src/instructions")
@@ -159,6 +160,13 @@ describe.each(FAMILIES)("instruction sources of family %s", (family) => {
     }
   })
 
+  test("tells the root to load a skill when its situation arises, not on demand", () => {
+    const routing = read(join(FAMILY, "root/skills.md"))
+    expect(routing).toContain("without waiting for the user to name it")
+    expect(routing).toContain("specialist's brief")
+    expect(routing).not.toMatch(/on demand/i)
+  })
+
   test("publishes one on-demand instruction-writing skill with canonical AGENTS.md guidance", async () => {
     const skills = await Effect.runPromise(skillFiles(family, () => "test source"))
     const shipped = skills.filter(({ path }) => path === "instruction-writing/SKILL.md")
@@ -178,7 +186,13 @@ describe.each(FAMILIES)("instruction sources of family %s", (family) => {
       .map((file) => read(join(FAMILY, file)))
       .join("\n")
     expect(hillclimbRoute).toContain("load `hillclimb`")
-    expect(hillclimbRoute).toContain("preserve the original baseline before source changes")
+    expect(hillclimbRoute).toContain(
+      "record the starting state (the original baseline, or the empty state plus written criteria for something new) before changing anything",
+    )
+    expect(hillclimbRoute).toContain("verifiable, comparable or observable outcome")
+    // The trigger is a concrete test, not an open-ended list of qualities.
+    expect(hillclimbRoute).toContain("more than one change-and-check cycle")
+    expect(hillclimbRoute).not.toContain("another quality")
     const routing = read(join(FAMILY, "root/skills.md"))
     expect(routing).toContain("Your final pass decides visual acceptance")
     expect(routing).toContain(
@@ -194,11 +208,29 @@ describe.each(FAMILIES)("instruction sources of family %s", (family) => {
       "Rerun an intermediate revision only when changed behavior, risk or noise warrants it",
       "measured SHA",
       "unavailable measurements as Unknown",
-      "Preserve the original revision, captures and conditions before editing",
+      "For visual work, preserve the original revision, captures and conditions before editing",
       "video when it clarifies motion",
+      "apply the loop when the work needs more than one change-and-check cycle",
+      "the request and context do not settle it",
+      "report the ambiguity and your assumption to whoever assigned the work",
+      "a named next increment needs it",
+      "the first criteria including that the project builds or runs",
       "bind acceptance to the tested revision",
+      // The loop is general: any measured, verifiable, comparable or observable outcome.
+      "measured (",
+      "verifiable (",
+      "comparable (",
+      "observable (",
+      "not a closed list",
+      "same kind of evidence",
+      "a candidate that cannot be judged is not kept",
+      "fails on the baseline and passes on the candidate",
+      "authoritative sources",
+      "Claim no more than the evidence shows",
     ])
       expect(hillclimb?.toLowerCase()).toContain(check.toLowerCase())
+    // Visual guidance reads as scoped to visual work, so a security or factual task is not asked for captures.
+    expect(hillclimb).toMatch(/^For visual work, (?:use|apply) the relevant platform design skill/m)
     expect(hillclimb).not.toContain("each source commit")
     for (const retired of [
       "documentation-lookup",
@@ -231,6 +263,24 @@ describe.each(FAMILIES)("instruction sources of family %s", (family) => {
 })
 
 describe("instruction sources", () => {
+  test("each owned skill is described by the situation that loads it, in under 1024 characters", () => {
+    for (const { name } of OWNED_SKILLS) {
+      const description = SKILL_DESCRIPTIONS[name] ?? ""
+      expect({ name, trigger: /^Use (?:right after|when|before)\b/.test(description) }).toEqual({
+        name,
+        trigger: true,
+      })
+      expect(description.length).toBeLessThan(1024)
+    }
+  })
+
+  test("the hillclimb description tests when to loop, excludes direct work and names its design-skill neighbor", () => {
+    const description = SKILL_DESCRIPTIONS.hillclimb ?? ""
+    expect(description).toContain("more than one change-and-check cycle")
+    expect(description).toContain("stays direct")
+    expect(description).toContain("platform design skills hold the visual checklist")
+  })
+
   test("all root families use the integration base unless the project or user requires a stack", () => {
     for (const family of FAMILIES) {
       const plan = read(join(INSTRUCTIONS, family, "root/stack-plan.md"))

@@ -136,7 +136,7 @@ const copyOf = async (dist: string, folders: ReadonlyArray<string>): Promise<str
 
 describe("a built output that drifts from its sources fails the check", () => {
   test("Claude Code: a missing, misplaced and left-over skill file", async () => {
-    const root = await copyOf(CLAUDE_DIST, ["holyagent/skills", "design", "optimization"])
+    const root = await copyOf(CLAUDE_DIST, ["holyagent/skills", "design", "iteration"])
     try {
       await Effect.runPromise(verifyClaudeDistribution(root))
       const dist = join(root, CLAUDE_DIST, "holyagent")

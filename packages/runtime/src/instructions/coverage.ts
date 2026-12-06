@@ -182,7 +182,12 @@ const EXISTING_COVERAGE = {
     "R-SCREEN": { section: "root/assignments.md", phrase: "Pass `--screen` in the draft" },
     "R-OWNEDROUTES": {
       section: "root/skills.md",
-      phrase: "Load the relevant skill by name on demand",
+      phrase:
+        "without waiting for the user to name it, and keep its rules for the rest of that work",
+    },
+    "R-BRIEF-SKILLS": {
+      section: "root/skills.md",
+      phrase: "name it in that specialist's brief",
     },
     "R-DEVSERVER": {
       section: "root/skills.md",
@@ -557,7 +562,11 @@ const EXISTING_COVERAGE = {
     },
     "R-OWNEDROUTES": {
       section: "root/skills.md",
-      phrase: "Read the relevant HolyAgent skill file on demand",
+      phrase: "without waiting for the user to name it",
+    },
+    "R-BRIEF-SKILLS": {
+      section: "root/skills.md",
+      phrase: "name its file in that specialist's brief",
     },
     "R-DEVSERVER": {
       section: "root/skills.md",
@@ -949,7 +958,11 @@ const EXISTING_COVERAGE = {
     },
     "R-OWNEDROUTES": {
       section: "root/skills.md",
-      phrase: "Read the relevant HolyAgent skill file on demand",
+      phrase: "without waiting for the user to name it",
+    },
+    "R-BRIEF-SKILLS": {
+      section: "root/skills.md",
+      phrase: "name its file in that specialist's brief",
     },
     "R-DEVSERVER": {
       section: "root/skills.md",
@@ -1220,9 +1233,18 @@ const CONSOLIDATED = {
     carriedBy: "packages/runtime/src/setup/codex/assets.ts",
     phrase: "timeout_ms: 1200000",
   },
+  "R-SPECIALIST-SKILLS": {
+    carriedBy: "packages/runtime/src/instructions/skills.ts",
+    phrase: "without waiting for the brief to name it",
+  },
   "R-PERFORMANCE-ROUTE": {
     section: "root/delegating.md",
-    phrase: "load `hillclimb` and preserve the original baseline before source changes",
+    phrase:
+      "record the starting state (the original baseline, or the empty state plus written criteria for something new) before changing anything",
+  },
+  "R-HILLCLIMB-ORCHESTRATE": {
+    section: "root/delegating.md",
+    phrase: "judge each delivery against the locked criteria with evidence",
   },
   "R-PERFORMANCE": { section: HILLCLIMB, phrase: "Include cold and warm runs when relevant" },
   "R-PERFORMANCE-ORDER": {
@@ -1230,6 +1252,25 @@ const CONSOLIDATED = {
     phrase: "Link evidence and handoff to the measured SHA",
   },
   "R-VISUAL-ITERATION": { section: HILLCLIMB, phrase: "bind acceptance to the tested revision" },
+  "R-HILLCLIMB-SCOPE": { section: HILLCLIMB, phrase: "not a closed list" },
+  "R-HILLCLIMB-OBJECTIVE": {
+    section: HILLCLIMB,
+    phrase: "it is the primary criterion, used as stated",
+  },
+  "R-HILLCLIMB-ADAPT": {
+    section: HILLCLIMB,
+    phrase: "apply the loop when the work needs more than one change-and-check cycle",
+  },
+  "R-HILLCLIMB-BUILD": { section: HILLCLIMB, phrase: "a named next increment needs it" },
+  "R-CODEX-SKILLS": {
+    carriedBy: "packages/runtime/src/setup/codex/assets.ts",
+    phrase: "load the HolyAgent hillclimb skill and orchestrate it",
+  },
+  "R-HILLCLIMB-COORDINATE": {
+    section: HILLCLIMB,
+    phrase: "Judge each delivery against the locked criteria with evidence",
+  },
+  "R-HILLCLIMB-SOURCES": { section: HILLCLIMB, phrase: "authoritative sources" },
   "R-HILLCLIMB-REUSE": {
     section: HILLCLIMB,
     phrase: "the root's procedures for visual acceptance and evidence arbitration",
@@ -1304,7 +1345,12 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     ...CONSOLIDATED,
     "R-PERFORMANCE-ROUTE": {
       section: "root/skills.md",
-      phrase: "load `hillclimb` and preserve the original baseline before source changes",
+      phrase:
+        "record the starting state (the original baseline, or the empty state plus written criteria for something new) before changing anything",
+    },
+    "R-HILLCLIMB-ORCHESTRATE": {
+      section: "root/skills.md",
+      phrase: "judge each delivery against the locked criteria with evidence",
     },
     ...DELIVERY_COVERAGE,
     ...LIBRARIAN_WEB["claude-5.5"],
@@ -1332,7 +1378,12 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     ...CONSOLIDATED,
     "R-PERFORMANCE-ROUTE": {
       section: "root/skills.md",
-      phrase: "load `hillclimb` and preserve the original baseline before source changes",
+      phrase:
+        "record the starting state (the original baseline, or the empty state plus written criteria for something new) before changing anything",
+    },
+    "R-HILLCLIMB-ORCHESTRATE": {
+      section: "root/skills.md",
+      phrase: "judge each delivery against the locked criteria with evidence",
     },
     ...DELIVERY_COVERAGE,
     ...LIBRARIAN_WEB["kimi-k3.1"],
