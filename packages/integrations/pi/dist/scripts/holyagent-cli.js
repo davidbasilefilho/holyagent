@@ -14667,7 +14667,7 @@ var chooseForm = (env, flag, platform = process.platform) => flag === undefined 
 var describeForm = (choice) => choice.source === "flag" ? `${choice.form} (set by ${choice.reason})` : choice.source === "detected" ? `${choice.form} (detected: ${choice.reason})` : choice.form;
 
 import { join as join20, resolve as resolve10 } from "path";
-var version = "0.4.2";
+var version = "0.4.3";
 var package_default = {
   name: "holyagent",
   version,

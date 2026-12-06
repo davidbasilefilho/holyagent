@@ -1,6 +1,6 @@
 {
   "name": "optimization",
-  "version": "0.4.2",
+  "version": "0.4.3",
   "description": "Improve a measurable or visual outcome iteratively with small reversible changes against a repeatable baseline, keeping only verified gains.",
   "author": {
     "name": "davidbasilefilho"

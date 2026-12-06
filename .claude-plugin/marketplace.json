@@ -9,19 +9,19 @@
       "name": "holyagent",
       "source": "./packages/integrations/claude/dist/holyagent",
       "description": "A root agent that plans work as Intents and Assignments and eighteen specialists it dispatches, with a CLI that keeps their state.",
-      "version": "0.4.2"
+      "version": "0.4.3"
     },
     {
       "name": "design",
       "source": "./packages/integrations/claude/dist/design",
       "description": "Design and review checklists for web, mobile, desktop and terminal interfaces: layout, interaction, accessibility and visual acceptance.",
-      "version": "0.4.2"
+      "version": "0.4.3"
     },
     {
       "name": "optimization",
       "source": "./packages/integrations/claude/dist/optimization",
       "description": "Improve a measurable or visual outcome iteratively with small reversible changes against a repeatable baseline, keeping only verified gains.",
-      "version": "0.4.2"
+      "version": "0.4.3"
     }
   ]
 }
