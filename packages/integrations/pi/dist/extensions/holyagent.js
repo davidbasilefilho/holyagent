@@ -11352,7 +11352,17 @@ var acquire = (file, patience, authorize) => {
     })
   }));
 };
-var release = (file, token) => readOwner(file).pipe(flatMap2((owner) => owner?.token === token ? io(file, () => rm3(file, { force: true })) : void_3), ignore2);
+var RELEASE_RETRY = { delay: 50, times: 60 };
+var release = (file, token) => gen2(function* () {
+  const owner = yield* readOwner(file);
+  if (owner !== undefined) {
+    if (owner.token === token)
+      yield* io(file, () => rm3(file, { force: true }));
+    return;
+  }
+  if (yield* inTheWay(file))
+    return yield* new StateIo({ path: file, cause: "lock unreadable" });
+}).pipe(retry2({ schedule: spaced(RELEASE_RETRY.delay), times: RELEASE_RETRY.times }), ignore2);
 var withFileLock = (file, use, patience = STATE_PATIENCE, authorize = void_3) => acquireUseRelease2(authorize.pipe(andThen2(io(file, () => mkdir3(dirname3(file), { recursive: true }))), andThen2(acquire(file, patience, authorize))), () => use, (token) => release(file, token));
 var withStateLock = (directory, use, patience = STATE_PATIENCE, authorize = void_3) => acquireUseRelease2(ensureLocalDirectory(directory, authorize).pipe(andThen2(acquire(localFile(directory, "lock"), patience, authorize))), () => use, (token) => release(localFile(directory, "lock"), token));
 
@@ -15312,7 +15322,7 @@ var describeForm = (choice) => choice.source === "flag" ? `${choice.form} (set b
 import { join as join20, resolve as resolve10 } from "node:path";
 var package_default = {
   name: "holyagent",
-  version: "0.4.1",
+  version: "0.4.2",
   private: true,
   description: "HolyAgent: a root agent that plans work as Intents and Assignments and delegates it to specialists.",
   license: "Apache-2.0",
@@ -17123,12 +17133,16 @@ var deviceToolchains = fn2("deviceToolchains")(function* (env, options) {
 });
 
 import { join as join18, resolve as resolve9 } from "node:path";
+var GIT_ANSWERS = ["apply", "keep"];
 var RecordedKey = Struct({
   path: NonEmptyArray(String5),
   value: Unknown2
 });
 var RecordFile = Struct({
-  files: Record(String5, Struct({ keys: ArraySchema(RecordedKey) }))
+  files: Record(String5, Struct({
+    keys: ArraySchema(RecordedKey),
+    gitInstructions: optionalKey2(Literals(GIT_ANSWERS))
+  }))
 });
 var recordPath = (env) => join18(userFiles(env).claudeDir, "holyagent", "setup-records.json");
 var keyOf = (file) => resolve9(file);
@@ -17142,19 +17156,30 @@ var load = (env) => gen2(function* () {
   }).pipe(mapError2((error) => new SetupFailure({
     message: `${path} is not a setup record: ${error.message}; fix or delete it`
   })));
-  return Object.fromEntries(Object.entries(decoded.files).map(([file, { keys }]) => [file, keys]));
+  return decoded.files;
 });
 var save = (env, files) => {
   const body = {
-    files: Object.fromEntries(Object.entries(files).map(([file, keys]) => [
+    files: Object.fromEntries(Object.entries(files).map(([file, { keys, gitInstructions }]) => [
       file,
-      { keys: keys.map((key) => ({ ...key })) }
+      {
+        keys: keys.map((key) => ({ ...key })),
+        ...gitInstructions === undefined ? {} : { gitInstructions }
+      }
     ]))
   };
   return writeJsonObject(recordPath(env), body, { mode: 384 });
 };
 var readRecorded = fn2("readRecorded")(function* (env, file) {
-  return (yield* load(env))[keyOf(file)] ?? [];
+  return (yield* load(env))[keyOf(file)]?.keys ?? [];
+});
+var readGitAnswer = fn2("readGitAnswer")(function* (env, file) {
+  return (yield* load(env))[keyOf(file)]?.gitInstructions;
+});
+var recordGitAnswer = fn2("recordGitAnswer")(function* (env, file, answer) {
+  const files = yield* load(env);
+  const key = keyOf(file);
+  yield* save(env, { ...files, [key]: { keys: files[key]?.keys ?? [], gitInstructions: answer } });
 });
 var addRecorded = fn2("addRecorded")(function* (env, file, added) {
   if (added.length === 0)
@@ -17162,8 +17187,8 @@ var addRecorded = fn2("addRecorded")(function* (env, file, added) {
   const files = yield* load(env);
   const key = keyOf(file);
   const names = new Set(added.map((item) => item.path.join("\x00")));
-  const earlier = (files[key] ?? []).filter((item) => !names.has(item.path.join("\x00")));
-  yield* save(env, { ...files, [key]: [...earlier, ...added] });
+  const earlier = (files[key]?.keys ?? []).filter((item) => !names.has(item.path.join("\x00")));
+  yield* save(env, { ...files, [key]: { ...files[key], keys: [...earlier, ...added] } });
 });
 var clearRecorded = fn2("clearRecorded")(function* (env, file) {
   const files = yield* load(env);
@@ -17178,52 +17203,38 @@ var removeRecorded = fn2("removeRecorded")(function* (env, file, removed) {
   const files = yield* load(env);
   const key = keyOf(file);
   const names = new Set(removed.map((path) => path.join("\x00")));
-  const left = (files[key] ?? []).filter((item) => !names.has(item.path.join("\x00")));
-  if (left.length === (files[key] ?? []).length)
+  const current = files[key];
+  const left = (current?.keys ?? []).filter((item) => !names.has(item.path.join("\x00")));
+  if (current === undefined || left.length === current.keys.length)
     return;
   const others = Object.entries(files).filter(([name]) => name !== key);
-  yield* save(env, Object.fromEntries(left.length === 0 ? others : [...others, [key, left]]));
+  const emptied = left.length === 0 && current.gitInstructions === undefined;
+  yield* save(env, Object.fromEntries(emptied ? others : [...others, [key, { ...current, keys: left }]]));
 });
 
 var MARKETPLACE = { name: "holyagent", repo: "davidbasilefilho/holyagent" };
 var PLUGIN_ID = `${MARKETPLACE.name}@${MARKETPLACE.name}`;
 var CACHE_TTLS = ["1h", "5m"];
-var ROOT_MODEL = "claude-opus-5-5";
-var EVERY_CHOICE = {
-  denyNativeWeb: true,
-  omitGitInstructions: true,
-  highRootEffort: true
-};
-var userSettingsDefaults = (subagentCacheTtl, choices = {}) => {
-  const optIn = (chosen, entry) => chosen === true ? [entry] : [];
-  return [
-    { path: ["attribution", "commit"], value: "" },
-    { path: ["attribution", "pr"], value: "" },
-    { path: ["attribution", "sessionUrl"], value: false },
-    ...optIn(choices.omitGitInstructions, { path: ["includeGitInstructions"], value: false }),
-    { path: ["subagentPromptCacheTtl"], value: subagentCacheTtl },
-    ...optIn(choices.highRootEffort, {
-      path: ["modelSettings", ROOT_MODEL, "effortLevel"],
-      value: "high"
-    }),
-    { path: ["modelSettings", ROOT_MODEL, "autoCompactWindow"], value: 450000 },
-    {
-      path: ["extraKnownMarketplaces", MARKETPLACE.name],
-      value: { source: { source: "github", repo: MARKETPLACE.repo } }
-    },
-    { path: ["enabledPlugins", PLUGIN_ID], value: true },
-    ...optIn(choices.denyNativeWeb, {
-      path: ["permissions", "deny"],
-      value: ["WebSearch", "WebFetch"]
-    })
-  ];
-};
-var defaultsFor = (existing, subagentCacheTtl, choices) => {
-  const models = existing["modelSettings"];
-  const entry = isJsonObject(models) ? models[ROOT_MODEL] : undefined;
-  const cleared = isJsonObject(entry) && !("effortLevel" in entry);
-  return userSettingsDefaults(subagentCacheTtl, choices).filter(({ path }) => !(cleared && path[2] === "effortLevel"));
-};
+var LEGACY_ROOT_MODEL = "claude-opus-5-5";
+var userSettingsDefaults = (subagentCacheTtl, choices = {}) => [
+  { path: ["attribution", "commit"], value: "" },
+  { path: ["attribution", "pr"], value: "" },
+  { path: ["attribution", "sessionUrl"], value: false },
+  ...choices.gitInstructions === "apply" ? [{ path: ["includeGitInstructions"], value: false }] : [],
+  { path: ["subagentPromptCacheTtl"], value: subagentCacheTtl },
+  {
+    path: ["extraKnownMarketplaces", MARKETPLACE.name],
+    value: { source: { source: "github", repo: MARKETPLACE.repo } }
+  },
+  { path: ["enabledPlugins", PLUGIN_ID], value: true }
+];
+var gitInstructionsPending = fn2("gitInstructionsPending")(function* (env, file) {
+  return yield* gitRecommendationOpen(env, file, yield* readJsonObject(file));
+});
+var gitRecommendationOpen = fn2("gitRecommendationOpen")(function* (env, file, existing) {
+  return existing["includeGitInstructions"] === undefined && (yield* readGitAnswer(env, file)) === undefined;
+});
+var gitNote = (answerWith) => hint(`includeGitInstructions: recommended false, not answered yet (HolyAgent's root carries its own git rules, and Claude Code's add co-author lines and a second set); ${answerWith}`);
 var describe2 = ({ path, status, value, wanted }) => {
   switch (status) {
     case "added":
@@ -17234,20 +17245,70 @@ var describe2 = ({ path, status, value, wanted }) => {
       return `~ ${path}: kept ${show3(value)} (recommended ${show3(wanted)})`;
   }
 };
+var RETIRED_WINDOW = {
+  path: ["modelSettings", LEGACY_ROOT_MODEL, "autoCompactWindow"],
+  value: 450000
+};
+var retireWindow = fn2("retireWindow")(function* (env, file, existing) {
+  const { path, value } = RETIRED_WINDOW;
+  const name = path.join(".");
+  const current = valueAt2(existing, path);
+  const stays = (line, forget = false) => ({
+    settings: existing,
+    line,
+    removed: false,
+    forget
+  });
+  const recorded = (yield* readRecorded(env, file)).some((item) => item.path.join(".") === name && equals(item.value, value));
+  if (!recorded)
+    return stays();
+  if (current === undefined)
+    return stays(undefined, true);
+  if (!equals(current, value))
+    return stays(`~ ${name}: kept ${show3(current)} (setup added ${show3(value)} earlier and no longer writes it)`, true);
+  const [settings] = take(existing, path, 0, value);
+  return {
+    settings,
+    line: `- ${name}: removed ${show3(current)} (Claude Code's Auto compaction applies)`,
+    removed: true,
+    forget: true
+  };
+});
 var mergeUserSettings = fn2("mergeUserSettings")(function* (options) {
   const { file, env } = options;
-  const existing = yield* readJsonObject(file);
-  const defaults = defaultsFor(existing, options.subagentCacheTtl, options.choices ?? {});
-  const { merged, entries } = applyDefaults(existing, defaults);
+  const read = yield* readJsonObject(file);
+  const retirement = yield* retireWindow(env, file, read);
+  const choice = options.choices?.gitInstructions;
+  const defaults = userSettingsDefaults(options.subagentCacheTtl, options.choices);
+  const { merged, entries } = applyDefaults(retirement.settings, defaults);
   const names = new Set(entries.filter((entry) => entry.status === "added").map((entry) => entry.path));
   const added = names.size;
-  if (added > 0 && !options.dryRun) {
+  const removed = retirement.removed ? 1 : 0;
+  if (added + removed > 0 && !options.dryRun) {
     yield* readRecorded(env, file);
     yield* writeJsonObject(file, merged);
     yield* addRecorded(env, file, defaults.filter(({ path }) => names.has(path.join("."))));
   }
-  const summary = added === 0 ? "no changes" : options.dryRun ? `dry run: would add ${added}, nothing written` : `added ${added}`;
-  return [file, ...entries.map(describe2), summary];
+  if (retirement.forget && !options.dryRun) {
+    yield* removeRecorded(env, file, [RETIRED_WINDOW.path]);
+  }
+  if (choice !== undefined && !options.dryRun)
+    yield* recordGitAnswer(env, file, choice);
+  const git = choice === "keep" ? [
+    options.dryRun ? hint("includeGitInstructions: would keep Claude Code's git instructions and record the answer") : present("includeGitInstructions: keeping Claude Code's git instructions; answer recorded")
+  ] : choice === undefined && options.recommend !== false && (yield* gitRecommendationOpen(env, file, read)) ? [gitNote("answer with --git-instructions apply|keep")] : [];
+  const changes = [
+    ...added > 0 ? [options.dryRun ? `add ${added}` : `added ${added}`] : [],
+    ...removed > 0 ? [options.dryRun ? `remove ${removed}` : `removed ${removed}`] : []
+  ].join(", ");
+  const summary = changes === "" ? "no changes" : options.dryRun ? `dry run: would ${changes}, nothing written` : changes;
+  return [
+    file,
+    ...entries.map(describe2),
+    ...retirement.line === undefined ? [] : [retirement.line],
+    ...git,
+    summary
+  ];
 });
 var without = (node, key) => Object.fromEntries(Object.entries(node).filter(([name]) => name !== key));
 var valueAt2 = (node, path) => {
@@ -17312,7 +17373,7 @@ var undoUserSettings = fn2("undoUserSettings")(function* (options) {
   const recorded = yield* readRecorded(env, file);
   const plan = [
     ...recorded,
-    ...userSettingsDefaults("1h", EVERY_CHOICE).filter(({ path }) => !recorded.some((item) => item.path.join(".") === path.join("."))).map(({ path }) => ({ path, value: undefined }))
+    ...userSettingsDefaults("1h", { gitInstructions: "apply" }).filter(({ path }) => !recorded.some((item) => item.path.join(".") === path.join("."))).map(({ path }) => ({ path, value: undefined }))
   ];
   const removals = [];
   for (const { path, value } of plan) {
@@ -17336,7 +17397,7 @@ var undoUserSettings = fn2("undoUserSettings")(function* (options) {
 });
 var missingSettingKeys = fn2("missingSettingKeys")(function* (file) {
   const existing = yield* readJsonObject(file);
-  return applyDefaults(existing, defaultsFor(existing, "1h", {})).entries.filter((entry) => entry.status === "added").map((entry) => entry.path);
+  return applyDefaults(existing, userSettingsDefaults("1h")).entries.filter((entry) => entry.status === "added").map((entry) => entry.path);
 });
 
 var T3_STORAGE_CLEANUP = {
@@ -19928,7 +19989,15 @@ var checkCtx7 = (env, fix = FIX) => gen2(function* () {
 });
 var fixFor2 = (scope) => scope === "user" ? FIX : `run /holyagent:setup --scope ${scope}, or \`holyagent doctor --fix --scope ${scope}\``;
 var checkSettings = (file, scope) => missingSettingKeys(file).pipe(map4((missing) => missing.length === 0 ? pass("settings", file) : fail9("settings", `${file} lacks ${missing.join(", ")}; ${fixFor2(scope)}`)), catchTag2("SetupFailure", (error) => succeed6(fail9("settings", error.message))));
-var checks = (env, file, scope) => all2([checkBun, checkCtx7(env), checkSettings(file, scope)]);
+var checkGitRecommendation = (env, file, scope) => gitInstructionsPending(env, file).pipe(map4((open) => open ? [
+  gitNote(scope === "user" ? "answer it with /holyagent:setup" : `answer it with /holyagent:setup --scope ${scope}`)
+] : []), orElseSucceed2(() => []));
+var checks = (env, file, scope) => all2([
+  checkBun,
+  checkCtx7(env),
+  checkSettings(file, scope),
+  checkGitRecommendation(env, file, scope)
+]).pipe(map4(([bun, ctx7, settings, git]) => [bun, ctx7, settings, ...git]));
 var doctor = fn2("doctor")(function* (env, options) {
   const scope = options.scope ?? "user";
   const cwd = options.cwd ?? process.cwd();
@@ -19983,7 +20052,7 @@ var doctor = fn2("doctor")(function* (env, options) {
   const before = yield* checks(env, file, scope);
   const failing = (name) => before.some((line) => line.startsWith(`FAIL ${name}:`));
   const fixes = options.fix && failing("ctx7") ? yield* asStep("ctx7", installCtx7(env, false, true, cwd)) : [];
-  const settingsFixes = options.fix && failing("settings") ? yield* asStep(`${scope} settings`, mergeUserSettings({ env, file, subagentCacheTtl: "1h", dryRun: false })) : [];
+  const settingsFixes = options.fix && failing("settings") ? yield* asStep(`${scope} settings`, mergeUserSettings({ env, file, subagentCacheTtl: "1h", recommend: false, dryRun: false })) : [];
   const ran = [...fixes, ...settingsFixes];
   const lines = noted([
     ...ran.length === 0 ? before : [...ran, ...yield* checks(env, file, scope)],
@@ -20015,9 +20084,7 @@ var Choices = Struct({
   fff: optionalKey2(Boolean3)
 });
 var ClaudeChoices = Struct({
-  denyNativeWeb: optionalKey2(Boolean3),
-  omitGitInstructions: optionalKey2(Boolean3),
-  highRootEffort: optionalKey2(Boolean3)
+  gitInstructions: optionalKey2(Literals(GIT_ANSWERS))
 });
 var schemas4 = {
   setup: Struct({
@@ -30159,7 +30226,7 @@ var OWNED_SKILLS = [
   },
   {
     name: "hillclimb",
-    standalone: true,
+    standalone: "optimization",
     when: "the task asks for iterative improvement against a measurable or visual criterion, including performance",
     roles: [
       "root",
@@ -30180,30 +30247,30 @@ var OWNED_SKILLS = [
   { name: "user-busy", when: "the user is away or says not to ask", roles: ["root"] },
   {
     name: "web-design",
-    standalone: true,
+    standalone: "design",
     when: "the selected platform is web",
     roles: ["root", "Worker.visual", "Reviewer.visual"]
   },
   {
     name: "mobile-design",
-    standalone: true,
+    standalone: "design",
     when: "the selected platform is mobile",
     roles: ["root", "Worker.visual", "Reviewer.visual"]
   },
   {
     name: "desktop-design",
-    standalone: true,
+    standalone: "design",
     when: "the selected platform is desktop",
     roles: ["root", "Worker.visual", "Reviewer.visual"]
   },
   {
     name: "tui-design",
-    standalone: true,
+    standalone: "design",
     when: "the selected platform is terminal UI",
     roles: ["root", "Worker.visual", "Reviewer.visual"]
   }
 ];
-var STANDALONE_SKILLS = OWNED_SKILLS.filter((entry) => entry.standalone).map((entry) => entry.name);
+var STANDALONE_SKILLS = OWNED_SKILLS.filter((entry) => entry.standalone !== undefined).map((entry) => entry.name);
 var skillRouter = (role, access) => {
   const entries = OWNED_SKILLS.filter((entry) => entry.roles.includes(role));
   if (entries.length === 0)

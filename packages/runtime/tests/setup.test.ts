@@ -16,12 +16,12 @@ import { fakeShell, scratch, withoutSearchTools, writeCompleteSettings } from ".
 const bunAdd = (packageName: string) =>
   `bun --no-env-file --config=${EMPTY_BUNFIG} add -g ${packageName}`
 
-/** Every opt-in Claude Code setting on, so a run writes every key setup can write. */
-const EVERY_CHOICE = { denyNativeWeb: true, omitGitInstructions: true, highRootEffort: true }
+/** The git recommendation answered with apply, so a run writes every key setup can write. */
+const APPLY_GIT = { gitInstructions: "apply" } as const
 
 const BOTH: SetupOptions = {
   subagentCacheTtl: "1h",
-  claude: EVERY_CHOICE,
+  claude: APPLY_GIT,
   dryRun: false,
   skipCtx7: false,
 }
@@ -104,19 +104,15 @@ const SETTINGS_KEYS = [
   "attribution.sessionUrl",
   "includeGitInstructions",
   "subagentPromptCacheTtl",
-  "modelSettings.claude-opus-5-5.effortLevel",
-  "modelSettings.claude-opus-5-5.autoCompactWindow",
   "extraKnownMarketplaces.holyagent",
   "enabledPlugins.holyagent@holyagent",
-  "permissions.deny",
 ]
 
-/** The keys only an explicit choice writes: setup leaves them alone by default. */
-const OPT_IN_KEYS = [
-  "includeGitInstructions",
-  "modelSettings.claude-opus-5-5.effortLevel",
-  "permissions.deny",
-]
+/** The recommendation an answer writes: setup leaves it alone until the user answers. */
+const GIT_KEY = "includeGitInstructions"
+
+/** The recommendation as setup reports it while it is unanswered: a note, not a missing key. */
+const isGitNote = (line: string) => line.startsWith("~ includeGitInstructions: recommended false")
 
 describe("holyagent setup", () => {
   test("on a fresh machine installs ctx7 and merges the user settings", async () => {
@@ -132,57 +128,106 @@ describe("holyagent setup", () => {
     expect(settings.includeGitInstructions).toBe(false)
     expect(settings.subagentPromptCacheTtl).toBe("1h")
     expect(settings.enabledPlugins).toEqual({ "holyagent@holyagent": true })
-    expect(settings.permissions).toEqual({ deny: ["WebSearch", "WebFetch"] })
-    expect(settings.modelSettings).toEqual({
-      "claude-opus-5-5": { effortLevel: "high", autoCompactWindow: 450000 },
-    })
+    expect(settings).not.toHaveProperty("permissions")
+    expect(settings).not.toHaveProperty("modelSettings")
+    expect(report.lines.some((line) => line.includes("autoCompactWindow"))).toBe(false)
   })
 
-  test("by default leaves the web tools, the git instructions and the Opus effort alone", async () => {
+  test("without an answer, the git recommendation is a note, not a missing key, and nothing is written for it", async () => {
     const shell = fakeShell({ commands: ["bun", "ctx7"] })
     const report = await Effect.runPromise(
       setup(env(), { ...BOTH, claude: {}, skipCtx7: true }).pipe(Effect.provide(shell.layer)),
     )
     expect(report.ok).toBe(true)
-    for (const key of OPT_IN_KEYS)
-      expect(report.lines.some((line) => line.slice(2).startsWith(`${key}:`))).toBe(false)
-    for (const key of SETTINGS_KEYS.filter((name) => !OPT_IN_KEYS.includes(name)))
+    expect(report.lines.filter(isGitNote)).toHaveLength(1)
+    expect(report.lines.some((line) => line.startsWith(`+ ${GIT_KEY}:`))).toBe(false)
+    for (const key of SETTINGS_KEYS.filter((name) => name !== GIT_KEY))
       expect(report.lines.some((line) => line.startsWith(`+ ${key}:`))).toBe(true)
+    expect(report.lines.at(-1)).toBe(`added ${SETTINGS_KEYS.length - 1}`)
     const settings = await readJson(settingsFile())
-    expect(settings).not.toHaveProperty("includeGitInstructions")
+    expect(settings).not.toHaveProperty(GIT_KEY)
     expect(settings).not.toHaveProperty("permissions")
-    expect(settings.modelSettings).toEqual({ "claude-opus-5-5": { autoCompactWindow: 450000 } })
+    expect(settings).not.toHaveProperty("modelSettings")
   })
 
-  test("each opt-in writes its own key and no other", async () => {
-    const choices = [
-      ["denyNativeWeb", "permissions.deny"],
-      ["omitGitInstructions", "includeGitInstructions"],
-      ["highRootEffort", "modelSettings.claude-opus-5-5.effortLevel"],
-    ] as const
-    for (const [choice, key] of choices) {
-      await rm(settingsFile(), { force: true })
+  test("the answer apply writes includeGitInstructions false, and it is never reported again", async () => {
+    const shell = fakeShell({ commands: ["bun", "ctx7"] })
+    const answered = await Effect.runPromise(
+      setup(env(), { ...BOTH, skipCtx7: true }).pipe(Effect.provide(shell.layer)),
+    )
+    expect(answered.lines).toContain(`+ ${GIT_KEY}: added false`)
+    expect(answered.lines.some(isGitNote)).toBe(false)
+    expect((await readJson(settingsFile()))[GIT_KEY]).toBe(false)
+    // The user removes the key later: the recorded answer still stands, so setup does not ask again.
+    const { [GIT_KEY]: _removed, ...rest } = await readJson(settingsFile())
+    await writeFile(settingsFile(), JSON.stringify(rest))
+    const again = await Effect.runPromise(
+      setup(env(), { ...BOTH, claude: {}, skipCtx7: true }).pipe(Effect.provide(shell.layer)),
+    )
+    expect(again.lines.some(isGitNote)).toBe(false)
+    expect(await readJson(settingsFile())).not.toHaveProperty(GIT_KEY)
+  })
+
+  test("the answer keep writes nothing to the settings, records the answer and is never reported again", async () => {
+    const shell = fakeShell({ commands: ["bun", "ctx7"] })
+    const kept = await Effect.runPromise(
+      setup(env(), { ...BOTH, claude: { gitInstructions: "keep" }, skipCtx7: true }).pipe(
+        Effect.provide(shell.layer),
+      ),
+    )
+    expect(kept.ok).toBe(true)
+    expect(kept.lines).toContain(
+      "= includeGitInstructions: keeping Claude Code's git instructions; answer recorded",
+    )
+    expect(await readJson(settingsFile())).not.toHaveProperty(GIT_KEY)
+    const again = await Effect.runPromise(
+      setup(env(), { ...BOTH, claude: {}, skipCtx7: true }).pipe(Effect.provide(shell.layer)),
+    )
+    expect(again.lines.some(isGitNote)).toBe(false)
+    expect(again.lines.at(-1)).toBe("no changes")
+  })
+
+  test("a dry run of an answer writes and records nothing, so the question stays open", async () => {
+    const shell = fakeShell({ commands: ["bun", "ctx7"] })
+    const dry = await Effect.runPromise(
+      setup(env(), {
+        ...BOTH,
+        claude: { gitInstructions: "keep" },
+        dryRun: true,
+        skipCtx7: true,
+      }).pipe(Effect.provide(shell.layer)),
+    )
+    expect(dry.lines).toContain(
+      "~ includeGitInstructions: would keep Claude Code's git instructions and record the answer",
+    )
+    expect(await tree(home)).toEqual([])
+    const after = await Effect.runPromise(
+      setup(env(), { ...BOTH, claude: {}, dryRun: true, skipCtx7: true }).pipe(
+        Effect.provide(shell.layer),
+      ),
+    )
+    expect(after.lines.filter(isGitNote)).toHaveLength(1)
+  })
+
+  test("a value the user set for includeGitInstructions is never reported, replaced or asked about", async () => {
+    for (const value of [true, false]) {
+      await write(".claude/settings.json", JSON.stringify({ [GIT_KEY]: value }))
       const shell = fakeShell({ commands: ["bun", "ctx7"] })
       const report = await Effect.runPromise(
-        setup(env(), { ...BOTH, claude: { [choice]: true }, skipCtx7: true }).pipe(
-          Effect.provide(shell.layer),
-        ),
+        setup(env(), { ...BOTH, claude: {}, skipCtx7: true }).pipe(Effect.provide(shell.layer)),
       )
-      const added = report.lines
-        .filter((line) => line.startsWith("+ "))
-        .map((line) => line.slice(2))
-      for (const other of OPT_IN_KEYS)
-        expect(added.some((line) => line.startsWith(`${other}:`))).toBe(other === key)
+      expect(report.lines.some((line) => line.includes(GIT_KEY))).toBe(false)
+      expect((await readJson(settingsFile()))[GIT_KEY]).toBe(value)
     }
   })
 
-  test("an opted-in setting never replaces a value the user already set, nor re-adds a level /effort auto cleared", async () => {
+  test("an applied answer never replaces a value the user set, and a user's deny list and effort stay untouched", async () => {
     await write(
       ".claude/settings.json",
       JSON.stringify({
         includeGitInstructions: true,
-        permissions: { deny: ["Bash(rm:*)"] },
-        modelSettings: { "claude-opus-5-5": { autoCompactWindow: 300000 } },
+        permissions: { deny: ["Bash(rm:*)", "WebSearch"] },
+        modelSettings: { "claude-opus-5-5": { autoCompactWindow: 300000, effortLevel: "xhigh" } },
       }),
     )
     const shell = fakeShell({ commands: ["bun", "ctx7"] })
@@ -191,38 +236,16 @@ describe("holyagent setup", () => {
     )
     expect(report.ok).toBe(true)
     expect(report.lines).toContain("~ includeGitInstructions: kept true (recommended false)")
-    expect(report.lines).toContain(
-      '~ permissions.deny: kept ["Bash(rm:*)"] (recommended ["WebSearch","WebFetch"])',
-    )
+    expect(
+      report.lines.some((line) => /permissions|effortLevel|autoCompactWindow/.test(line)),
+    ).toBe(false)
     const settings = await readJson(settingsFile())
     expect(settings).toMatchObject({
       includeGitInstructions: true,
-      permissions: { deny: ["Bash(rm:*)"] },
+      permissions: { deny: ["Bash(rm:*)", "WebSearch"] },
     })
-    expect(settings.modelSettings).toEqual({ "claude-opus-5-5": { autoCompactWindow: 300000 } })
-  })
-
-  test("recommends high effort and a 450000-token window for Opus 5.5 but keeps a level the user saved", async () => {
-    await write(
-      ".claude/settings.json",
-      JSON.stringify({
-        modelSettings: { "claude-opus-5-5": { effortLevel: "xhigh" }, "claude-sonnet-5-5": {} },
-      }),
-    )
-    const shell = fakeShell({ commands: ["bun", "ctx7"] })
-    const report = await Effect.runPromise(
-      setup(env(), { ...BOTH, skipCtx7: true }).pipe(Effect.provide(shell.layer)),
-    )
-    expect(report.ok).toBe(true)
-    expect(report.lines).toContain(
-      '~ modelSettings.claude-opus-5-5.effortLevel: kept "xhigh" (recommended "high")',
-    )
-    expect(report.lines).toContain(
-      "+ modelSettings.claude-opus-5-5.autoCompactWindow: added 450000",
-    )
-    expect((await readJson(settingsFile())).modelSettings).toEqual({
-      "claude-opus-5-5": { effortLevel: "xhigh", autoCompactWindow: 450000 },
-      "claude-sonnet-5-5": {},
+    expect(settings.modelSettings).toEqual({
+      "claude-opus-5-5": { autoCompactWindow: 300000, effortLevel: "xhigh" },
     })
   })
 
@@ -251,6 +274,7 @@ describe("holyagent setup", () => {
     expect(second.calls).toEqual([])
     expect(run2.ok).toBe(true)
     expect(run2.lines.filter((line) => /^[+!~-] /.test(line))).toEqual([])
+    expect(run2.lines.some(isGitNote)).toBe(false)
     expect(run2.lines.filter((line) => line.startsWith("= "))).toHaveLength(
       SETTINGS_KEYS.length + 1,
     )
@@ -388,22 +412,19 @@ describe("holyagent setup", () => {
       "enabledPlugins",
       "extraKnownMarketplaces",
       "includeGitInstructions",
-      "modelSettings",
-      "permissions",
       "subagentPromptCacheTtl",
     ])
   })
 })
 
 describe("this repository's settings", () => {
-  test(".claude/settings.json carries the same Opus 5.5 effort and window that setup recommends", async () => {
+  test(".claude/settings.json carries the keys and the git answer that setup writes", async () => {
     const project = (await Bun.file(
       join(import.meta.dir, "../../../.claude/settings.json"),
-    ).json()) as {
-      modelSettings?: Record<string, unknown>
-    }
-    const { merged } = applyDefaults({}, userSettingsDefaults("1h", EVERY_CHOICE))
-    expect(project.modelSettings).toEqual(merged.modelSettings as Record<string, unknown>)
+    ).json()) as Record<string, unknown>
+    const { merged } = applyDefaults({}, userSettingsDefaults("1h", APPLY_GIT))
+    for (const key of Object.keys(merged))
+      if (key !== "extraKnownMarketplaces") expect(project[key]).toEqual(merged[key])
   })
 })
 
@@ -443,6 +464,51 @@ describe("holyagent doctor", () => {
     expect(shell.calls).toEqual([])
   })
 
+  describe("the git recommendation", () => {
+    const note = (lines: ReadonlyArray<string>) =>
+      lines.filter((line) => line.startsWith("~ includeGitInstructions:"))
+    const readyShell = () => fakeShell({ commands: ["bun", "ctx7", "rg", "fd"] })
+    const diagnose = (fix: boolean) =>
+      Effect.runPromise(doctor(env(), { fix }).pipe(Effect.provide(readyShell().layer)))
+
+    test("unanswered, it is a note and not a failure, with the fix that answers it", async () => {
+      await writeCompleteSettings(claudeDirectory(), { gitAnswered: false })
+      const report = await diagnose(false)
+      expect(report.ok).toBe(true)
+      expect(report.lines.some((line) => line.startsWith("FAIL "))).toBe(false)
+      expect(note(report.lines)).toHaveLength(1)
+      expect(note(report.lines)[0]).toContain("not answered yet")
+      expect(note(report.lines)[0]).toContain("/holyagent:setup")
+    })
+
+    test("--fix leaves it open, for the user to answer", async () => {
+      await writeCompleteSettings(claudeDirectory(), { gitAnswered: false })
+      const before = await read(settingsFile())
+      const report = await diagnose(true)
+      expect(report.ok).toBe(true)
+      expect(note(report.lines)).toHaveLength(1)
+      expect(await read(settingsFile())).toBe(before)
+    })
+
+    test("a recorded answer or any value of the key ends the note", async () => {
+      await writeCompleteSettings(claudeDirectory(), { gitAnswered: false })
+      const shell = fakeShell({ commands: ["bun", "ctx7"] })
+      await Effect.runPromise(
+        setup(env(), { ...BOTH, claude: { gitInstructions: "keep" }, skipCtx7: true }).pipe(
+          Effect.provide(shell.layer),
+        ),
+      )
+      expect(note((await diagnose(false)).lines)).toEqual([])
+      await rm(join(claudeDirectory(), "holyagent"), { recursive: true, force: true })
+      expect(note((await diagnose(false)).lines)).toHaveLength(1)
+      await writeFile(
+        settingsFile(),
+        JSON.stringify({ ...(await readJson(settingsFile())), includeGitInstructions: true }),
+      )
+      expect(note((await diagnose(false)).lines)).toEqual([])
+    })
+  })
+
   test("an empty settings.json counts as an empty object: doctor names the missing keys, --fix fills them", async () => {
     await mkdir(claudeDirectory(), { recursive: true })
     await writeFile(settingsFile(), "")
@@ -460,29 +526,7 @@ describe("holyagent doctor", () => {
     expect((await readJson(settingsFile())).subagentPromptCacheTtl).toBe("1h")
   })
 
-  test("settings that lack only the Opus 5.5 window fail the check, and --fix adds just that", async () => {
-    await writeCompleteSettings(claudeDirectory())
-    const complete = await readJson(settingsFile())
-    const { modelSettings: _omitted, ...withoutModel } = complete
-    await writeFile(settingsFile(), JSON.stringify(withoutModel))
-    const shell = fakeShell({ commands: ["bun", "ctx7"] })
-    const before = await Effect.runPromise(
-      doctor(env(), { fix: false }).pipe(Effect.provide(shell.layer)),
-    )
-    expect(before.ok).toBe(false)
-    expect(before.lines.find((line) => line.startsWith("FAIL settings"))).toContain(
-      "lacks modelSettings.claude-opus-5-5.autoCompactWindow",
-    )
-    const fixed = await Effect.runPromise(
-      doctor(env(), { fix: true }).pipe(Effect.provide(shell.layer)),
-    )
-    expect(fixed.ok).toBe(true)
-    expect((await readJson(settingsFile())).modelSettings).toEqual({
-      "claude-opus-5-5": { autoCompactWindow: 450000 },
-    })
-  })
-
-  test("an Opus 5.5 entry that /effort auto left without effortLevel passes the check and stays as it is", async () => {
+  test("a modelSettings entry of the user's own passes the check and stays as it is", async () => {
     await writeCompleteSettings(claudeDirectory())
     const complete = await readJson(settingsFile())
     await writeFile(
@@ -514,6 +558,7 @@ describe("holyagent doctor", () => {
       "FAIL bun: ",
       "FAIL ctx7:",
       "FAIL setti",
+      "~ includeG",
       "~ pi: not ",
       "~ rg: rg n",
       "~ fd: fd o",
@@ -544,12 +589,15 @@ describe("holyagent doctor", () => {
     expect(shell.lines()).toEqual([bunAdd("ctx7")])
     expect(report.ok).toBe(true)
     expect(report.lines).toContain("= ctx7 0.13.1: anonymous public documentation verified")
-    expect(withoutSearchTools(report).lines.slice(-4)).toEqual([
+    const lines = withoutSearchTools(report).lines
+    expect(lines.slice(-5, -2)).toEqual([
       "ok   bun: /fake/bin/bun",
       "ok   ctx7: /fake/bin/ctx7",
       `ok   settings: ${settingsFile()}`,
-      NOT_IN_USE,
     ])
+    // The fix merged the keys without answering the recommendation, and says so once, after the checks.
+    expect(lines.filter((line) => line.startsWith("~ includeGitInstructions:"))).toHaveLength(1)
+    expect(lines.at(-1)).toBe(NOT_IN_USE)
   })
 
   test("--fix runs only the steps behind a failing check", async () => {

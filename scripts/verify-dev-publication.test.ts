@@ -5,7 +5,12 @@ import { join } from "node:path"
 
 import { Effect } from "effect"
 
-import { type DevPublicationDependencies, verifyDevPublication } from "./verify-dev-publication.ts"
+import {
+  AUDIT_ATTEMPTS,
+  auditReason,
+  type DevPublicationDependencies,
+  verifyDevPublication,
+} from "./verify-dev-publication.ts"
 
 const repository = "davidbasilefilho/holyagent"
 const commit = "a371bbd57ba307651d2fbf2bc85c777345cad4ae"
@@ -147,7 +152,9 @@ const output = (result: unknown = auditEvidence(), exitCode = 0) =>
 
 const assertHardFailure = async (dependencies: DevPublicationDependencies, detail: string) => {
   const result = await Effect.runPromise(
-    Effect.result(verifyDevPublication(archive, expected, dependencies)),
+    Effect.result(
+      verifyDevPublication(archive, expected, { waitForAudit: Effect.void, ...dependencies }),
+    ),
   )
   expect(result._tag).toBe("Failure")
   if (result._tag !== "Failure") throw Error("Unexpected successful proof")
@@ -206,7 +213,7 @@ test("binds archive bytes, native audit inputs, publisher certificate and invoca
   expect(await Bun.file(join(auditDir ?? "", "package-lock.json")).exists()).toBe(false)
 })
 
-test("pending applies only to the exact version's missing registry metadata", async () => {
+test("pending applies only to the exact version's missing registry metadata or tarball", async () => {
   const calls: string[] = []
   const audit = () => Effect.die("Should not audit unavailable input")
   const result = await Effect.runPromise(
@@ -219,15 +226,31 @@ test("pending applies only to the exact version's missing registry metadata", as
   )
   expect(result._tag).toBe("Failure")
   if (result._tag !== "Failure") throw Error("Unexpected successful proof")
-  expect(result.failure.pending).toBe(true)
+  expect(result.failure).toMatchObject({ pending: true, unpublished: true })
   expect(calls).toEqual([packageUrl])
   await assertHardFailure(
     { audit, request: request(() => new Response(null, { status: 503 })) },
     "HTTP 503",
   )
+  const unserved = await Effect.runPromise(
+    Effect.result(
+      verifyDevPublication(archive, expected, {
+        audit,
+        request: request(undefined, () => new Response(null, { status: 404 })),
+      }),
+    ),
+  )
+  expect(unserved._tag).toBe("Failure")
+  if (unserved._tag !== "Failure") throw Error("Unexpected successful proof")
+  expect(unserved.failure).toMatchObject({
+    pending: true,
+    detail: "Exact npm tarball is not served yet",
+  })
+  // A listed version was published, so the predecessor recovery must not skip it as absent.
+  expect(unserved.failure.unpublished).not.toBe(true)
   await assertHardFailure(
-    { audit, request: request(undefined, () => new Response(null, { status: 404 })) },
-    "tarball lookup failed",
+    { audit, request: request(undefined, () => new Response(null, { status: 403 })) },
+    "tarball lookup failed: HTTP 403",
   )
 })
 
@@ -405,4 +428,68 @@ test("pins verified source, workflow, branch, certificate, both subjects and run
   expect(result._tag).toBe("Failure")
   if (result._tag !== "Failure") throw Error("Unexpected certificate trust")
   expect(result.failure.detail).toContain("certificate is not for")
+})
+
+test("reads the npm audit again after a nonzero exit and accepts a later verified report", async () => {
+  let audits = 0
+  let waits = 0
+  const verified = await Effect.runPromise(
+    verifyDevPublication(archive, expected, {
+      request: request(),
+      audit: () => {
+        audits++
+        return audits < 3
+          ? Effect.succeed({ exitCode: 1, stdout: "", stderr: "npm error code EAUDITSIGS" })
+          : output()
+      },
+      waitForAudit: Effect.sync(() => {
+        waits++
+      }),
+    }),
+  )
+  expect({ audits, waits, runId: verified.runId }).toEqual({
+    audits: 3,
+    waits: 2,
+    runId: 46066785389,
+  })
+})
+
+test("a rejection that lasts every attempt fails with npm's own reason", async () => {
+  let audits = 0
+  await assertHardFailure(
+    {
+      request: request(),
+      audit: () => {
+        audits++
+        return Effect.succeed({
+          exitCode: 1,
+          stdout: "",
+          stderr: "npm error code EAUDITSIGS\nnpm error\u0007 missing attestation\n",
+        })
+      },
+    },
+    `after ${AUDIT_ATTEMPTS} attempts: npm error code EAUDITSIGS npm error missing attestation`,
+  )
+  expect(audits).toBe(AUDIT_ATTEMPTS)
+})
+
+test("an audit that exits cleanly with a bad report is not read again", async () => {
+  let audits = 0
+  await assertHardFailure(
+    {
+      request: request(),
+      audit: () => {
+        audits++
+        return output({ ...auditEvidence(), invalid: [{ name: "holyagent" }] })
+      },
+    },
+    "did not verify",
+  )
+  expect(audits).toBe(1)
+})
+
+test("npm's reason is one bounded line, and absent when npm printed nothing", () => {
+  expect(auditReason({ exitCode: 1, stdout: "", stderr: "" })).toBe("")
+  expect(auditReason({ exitCode: 1, stdout: '{"error":"E"}' })).toBe(': {"error":"E"}')
+  expect(auditReason({ exitCode: 1, stdout: "", stderr: "x".repeat(900) })).toHaveLength(402)
 })

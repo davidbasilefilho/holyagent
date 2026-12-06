@@ -16,7 +16,7 @@ import { basename, dirname, join } from "node:path"
 import { $ } from "bun"
 import { Effect } from "effect"
 
-import { STANDALONE_SKILLS } from "../packages/runtime/src/instructions/skills.ts"
+import { SKILL_CATEGORIES } from "../packages/runtime/src/instructions/skills.ts"
 import {
   type BumpKind,
   bumpVersion,
@@ -33,9 +33,12 @@ import {
 } from "./bump-version.ts"
 
 const repository = join(import.meta.dir, "..")
-/** The standalone skills' plugin manifests, which the build writes below the plugin's `dist`. */
-const STANDALONE_MANIFESTS = STANDALONE_SKILLS.map(
-  (name) => `packages/integrations/claude/dist/standalone/${name}/.claude-plugin/plugin.json`,
+/**
+ * The category plugins' manifests, which the build writes as siblings of the root plugin below
+ * `dist`.
+ */
+const CATEGORY_MANIFESTS = SKILL_CATEGORIES.map(
+  ({ name }) => `packages/integrations/claude/dist/${name}/.claude-plugin/plugin.json`,
 )
 const readJson = async <T>(file: string): Promise<T> =>
   (await Bun.file(join(repository, file)).json()) as T
@@ -422,8 +425,8 @@ describe("a bump followed by one build", () => {
           [
             VERSION_SOURCE,
             ...VERSION_COPIES,
-            "packages/integrations/claude/dist/.claude-plugin/plugin.json",
-            ...STANDALONE_MANIFESTS,
+            "packages/integrations/claude/dist/holyagent/.claude-plugin/plugin.json",
+            ...CATEGORY_MANIFESTS,
             "packages/integrations/pi/dist/package.json",
           ].map(versionOf),
         ),
@@ -431,10 +434,10 @@ describe("a bump followed by one build", () => {
         lockfile: Object.values(lock.workspaces).flatMap(({ version }) => version ?? []),
       }).toEqual({
         files: Array.from(
-          { length: VERSION_COPIES.length + 3 + STANDALONE_MANIFESTS.length },
+          { length: VERSION_COPIES.length + 3 + CATEGORY_MANIFESTS.length },
           () => to,
         ),
-        marketplace: Array.from({ length: 1 + STANDALONE_MANIFESTS.length }, () => to),
+        marketplace: Array.from({ length: 1 + CATEGORY_MANIFESTS.length }, () => to),
         lockfile: Array.from({ length: VERSION_COPIES.length }, () => to),
       })
     } finally {
@@ -489,7 +492,7 @@ describe("the repository's versions", () => {
     }
     const marketplace = await readJson<{ plugins: Versioned[] }>(".claude-plugin/marketplace.json")
     const plugin = await readJson<Versioned>(
-      "packages/integrations/claude/dist/.claude-plugin/plugin.json",
+      "packages/integrations/claude/dist/holyagent/.claude-plugin/plugin.json",
     )
     const copyVersions = await Promise.all(
       VERSION_COPIES.map(
@@ -504,8 +507,8 @@ describe("the repository's versions", () => {
         ),
       ],
       "plugin.json": plugin.version,
-      "standalone plugin.json": await Promise.all(
-        STANDALONE_MANIFESTS.map(async (file) => (await readJson<Versioned>(file)).version),
+      "category plugin.json": await Promise.all(
+        CATEGORY_MANIFESTS.map(async (file) => (await readJson<Versioned>(file)).version),
       ),
       "marketplace.json": marketplace.plugins.map(({ version }) => version),
     }
@@ -513,15 +516,18 @@ describe("the repository's versions", () => {
       ...Object.fromEntries(VERSION_COPIES.map((file) => [file, source])),
       "bun.lock workspaces": [source],
       "plugin.json": source,
-      "standalone plugin.json": STANDALONE_MANIFESTS.map(() => source),
-      "marketplace.json": [source, ...STANDALONE_MANIFESTS.map(() => source)],
+      "category plugin.json": CATEGORY_MANIFESTS.map(() => source),
+      "marketplace.json": [source, ...CATEGORY_MANIFESTS.map(() => source)],
     }
     expect(copies).toEqual(expected)
   })
 
   test("the bundled plugin CLI reports the version in the root package.json", async () => {
     const source = (await readJson<Versioned>(VERSION_SOURCE)).version
-    const bundle = join(repository, "packages/integrations/claude/dist/scripts/holyagent.js")
+    const bundle = join(
+      repository,
+      "packages/integrations/claude/dist/holyagent/scripts/holyagent.js",
+    )
     expect((await $`${process.execPath} ${bundle} --version`.quiet()).text()).toBe(`${source}\n`)
   })
 })

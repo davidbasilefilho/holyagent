@@ -136,10 +136,10 @@ const copyOf = async (dist: string, folders: ReadonlyArray<string>): Promise<str
 
 describe("a built output that drifts from its sources fails the check", () => {
   test("Claude Code: a missing, misplaced and left-over skill file", async () => {
-    const root = await copyOf(CLAUDE_DIST, ["skills", "standalone"])
+    const root = await copyOf(CLAUDE_DIST, ["holyagent/skills", "design", "optimization"])
     try {
       await Effect.runPromise(verifyClaudeDistribution(root))
-      const dist = join(root, CLAUDE_DIST)
+      const dist = join(root, CLAUDE_DIST, "holyagent")
       await rm(join(dist, "skills/state-mode/SKILL.md"))
       await mkdir(join(dist, "guidance/claude-5.5/web-design"), { recursive: true })
       await rename(
@@ -148,10 +148,10 @@ describe("a built output that drifts from its sources fails the check", () => {
       )
       await Bun.write(join(dist, "skills/retired-skill/SKILL.md"), "old")
       expect(await problemsOf(verifyClaudeDistribution(root))).toEqual([
-        "left over: skills/retired-skill/SKILL.md",
-        "misplaced: guidance/claude-5.5/web-design/SKILL.md (a copy of web-design/SKILL.md)",
-        "missing: skills/state-mode/SKILL.md",
-        "missing: skills/web-design/SKILL.md",
+        "left over: holyagent/skills/retired-skill/SKILL.md",
+        "misplaced: holyagent/guidance/claude-5.5/web-design/SKILL.md (a copy of web-design/SKILL.md)",
+        "missing: holyagent/skills/state-mode/SKILL.md",
+        "missing: holyagent/skills/web-design/SKILL.md",
       ])
     } finally {
       await rm(root, { recursive: true, force: true })

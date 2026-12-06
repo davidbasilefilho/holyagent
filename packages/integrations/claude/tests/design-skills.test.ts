@@ -45,7 +45,8 @@ const core = Effect.runSync(
 ).trim()
 const run = Effect.runSync
 const skill = (name: string) =>
-  generated.find((file) => file.path.endsWith(`/dist/skills/${name}/SKILL.md`))?.content ?? ""
+  generated.find((file) => file.path.endsWith(`/dist/holyagent/skills/${name}/SKILL.md`))
+    ?.content ?? ""
 
 /**
  * Frameworks, libraries, component kits and APIs that a stack-agnostic design skill never names,
@@ -144,7 +145,7 @@ describe("the platform design skills", () => {
     const holders = generated
       .filter(
         (file) =>
-          file.path.includes("/dist/skills/") &&
+          file.path.includes("/dist/holyagent/skills/") &&
           file.content.includes("### Focus expressive detail"),
       )
       .map((file) => file.path.split("/").at(-2) ?? "")
@@ -198,13 +199,13 @@ describe("the platform design skills", () => {
 const MATERIALITY_SOURCES = ["design-core/core.md", "specialist/interface-inspection.md"]
 /**
  * The generated files that carry the definition: both inspecting agents, the four design skills and
- * the standalone plugin copy of each design skill.
+ * the copy of each design skill in the design plugin.
  */
 const MATERIALITY_OUTPUTS = [
   "agents/reviewer-visual.md",
   "agents/worker-visual.md",
-  ...DESIGN_SKILLS.map((name) => `dist/skills/${name}/SKILL.md`),
-  ...DESIGN_SKILLS.map((name) => `standalone/${name}/skills/${name}/SKILL.md`),
+  ...DESIGN_SKILLS.map((name) => `dist/holyagent/skills/${name}/SKILL.md`),
+  ...DESIGN_SKILLS.map((name) => `dist/design/skills/${name}/SKILL.md`),
 ]
 /** Wording that only the definition may hold, so a restatement shows as a second copy. */
 const DEFINITION_MARKERS = [
@@ -313,7 +314,7 @@ describe("the rendered-design audit in every published skill", () => {
       const host = family === "claude-5.5" ? "claude" : "pi"
       for (const name of DESIGN_SKILLS) {
         const body = read(
-          `packages/integrations/${host}/dist/skills/${host === "claude" ? "" : `${family}/`}${name}/SKILL.md`,
+          `packages/integrations/${host}/dist/${host === "claude" ? "holyagent/skills/" : `skills/${family}/`}${name}/SKILL.md`,
         )
         for (const id of ["R-DESIGN-AUDIT", "R-DESIGN-SIGNATURE", "R-DESIGN-DEPENDENCIES"]) {
           const coverage = REQUIREMENT_COVERAGE[family][id]

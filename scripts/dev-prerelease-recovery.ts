@@ -6,7 +6,11 @@ import { $ } from "bun"
 import { Console, Data, Effect, Schema } from "effect"
 
 import { readDevChannel } from "./npm-publishing.ts"
-import { type DevPublicationEvidence, verifyDevPublication } from "./verify-dev-publication.ts"
+import {
+  type DevPublicationError,
+  type DevPublicationEvidence,
+  verifyDevPublication,
+} from "./verify-dev-publication.ts"
 
 const repository = "davidbasilefilho/holyagent"
 const shaPattern = /^[a-f0-9]{40}$/
@@ -168,6 +172,33 @@ export const reconcileDevRelease = (expected: DevReleaseTarget, io: DevReleaseIO
     if (step !== "done")
       return yield* fail("The dev prerelease did not reach its verified final state")
     yield* io.confirmCurrentDev
+  })
+
+/** How often the current dev publication is read again while npm has not served it yet. */
+export const publicationAttempts = 12
+
+/**
+ * Verify a fresh publication again while npm reports it as pending. The registry can list a
+ * version, or serve its tarball, some time after the publish returns; a hard failure stops at
+ * once.
+ */
+export const verifyWhilePending = <A>(
+  verify: Effect.Effect<A, DevPublicationError>,
+  wait: Effect.Effect<void> = Effect.sleep("15 seconds"),
+  attempts = publicationAttempts,
+) =>
+  Effect.gen(function* () {
+    let result = yield* Effect.result(verify)
+    for (
+      let attempt = 1;
+      attempt < attempts && result._tag === "Failure" && result.failure.pending;
+      attempt++
+    ) {
+      yield* Console.log(`Waiting for npm (${attempt}/${attempts - 1}): ${result.failure.detail}`)
+      yield* wait
+      result = yield* Effect.result(verify)
+    }
+    return result
   })
 
 /**
@@ -372,11 +403,11 @@ const main = (kind: string, input: string, dryRun: boolean) =>
       yield* confirmReleaseTarget
       return yield* Console.log(`${tag} already has its exact asset`)
     }
-    const verified = yield* Effect.result(
-      verifyDevPublication(path, { repository, commit, version }),
-    )
+    const verify = verifyDevPublication(path, { repository, commit, version })
+    const verified =
+      kind === "current" ? yield* verifyWhilePending(verify) : yield* Effect.result(verify)
     if (verified._tag === "Failure") {
-      if (kind === "previous" && verified.failure.pending && initial === "tag")
+      if (kind === "previous" && verified.failure.unpublished === true && initial === "tag")
         return yield* Console.log(
           `Previous dev package ${version} is not public; no recovery write`,
         )

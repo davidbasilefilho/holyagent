@@ -24,17 +24,28 @@ export const installPrograms = async (home: string): Promise<string> => {
   return bin
 }
 
-/** Writes the user settings of a Claude Code folder with every recommended key set. */
-export const writeCompleteSettings = async (claudeDirectory: string): Promise<string> => {
+/**
+ * Writes the user settings of a Claude Code folder with every required key set, and the git
+ * recommendation answered with `includeGitInstructions: false` unless `gitAnswered` is false.
+ */
+export const writeCompleteSettings = async (
+  claudeDirectory: string,
+  options: { readonly gitAnswered?: boolean } = {},
+): Promise<string> => {
   await mkdir(claudeDirectory, { recursive: true })
   const file = join(claudeDirectory, "settings.json")
-  await writeFile(file, JSON.stringify(applyDefaults({}, userSettingsDefaults("1h")).merged))
+  const choices = options.gitAnswered === false ? {} : { gitInstructions: "apply" as const }
+  await writeFile(
+    file,
+    JSON.stringify(applyDefaults({}, userSettingsDefaults("1h", choices)).merged),
+  )
   return file
 }
 
 /**
- * Makes a home directory look set up: `ctx7` in Bun's global bin directory and the recommended keys
- * in the user settings. The SessionStart hook then adds no setup line.
+ * Makes a home directory look set up: `ctx7` in Bun's global bin directory, the required keys in
+ * the user settings and the git recommendation answered. The SessionStart hook then adds no setup
+ * line.
  */
 export const completeSetup = async (home: string): Promise<void> => {
   await installPrograms(home)

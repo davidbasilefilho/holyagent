@@ -140,7 +140,7 @@ export type SetupTarget = (typeof SETUP_TARGETS)[number]
 /** What `holyagent setup` was asked to do. */
 export interface SetupOptions {
   readonly subagentCacheTtl: CacheTtl
-  /** The opt-in Claude Code settings to write (see {@link ClaudeChoices}); none when absent. */
+  /** The answer to the Claude Code git recommendation (see {@link ClaudeChoices}); none when absent. */
   readonly claude?: ClaudeChoices
   readonly dryRun: boolean
   readonly skipCtx7: boolean
@@ -191,19 +191,19 @@ export interface SetupOptions {
  * in force, the Pi tool settings, a report on browser use (the form, the unmet needs and whether a
  * browser is paired with browse; it changes nothing, {@link reportBrowserUse}) and, at scope `user`,
  * T3 Code's server settings ({@link installPiPackages}, {@link installPiToolSettings} and
- * {@link installT3Settings}; all only when Pi is in use, never in a cloud session), and the
- * recommended keys of the settings of the chosen scope (`user` unless set); a report on the `rg`
- * and `fd` ({@link prepareSearchToolLines}) comes before the settings lines. Local Windows user
- * setup for Claude can reuse an existing mise to install missing search tools. Every step checks
- * its own result first, and a step that fails does not stop the next one, except that when the
- * capability choices cannot be saved the Pi packages, tool settings and T3 steps are not run, so no
- * package changes without the config that explains it. On a dry run nothing is installed or
- * written, and the lines say what would be. In a claude.ai cloud session ctx7 is installed like
- * anywhere else, and the settings are merged. With `undo` only settings change: the values setup
- * recorded adding are removed from the chosen scope's file and from the Pi tool settings files
- * ({@link undoPiToolSettings}) and T3's ({@link undoT3Settings}); ctx7 and the Pi packages stay
- * installed. A `project` or `local` target that is a symlink is refused with a `!` line and nothing
- * is written to the settings.
+ * {@link installT3Settings}; all only when Pi is in use, never in a cloud session), and the required
+ * keys of the settings of the chosen scope (`user` unless set; and the git answer, once given); a
+ * report on the `rg` and `fd` ({@link prepareSearchToolLines}) comes before the settings lines.
+ * Local Windows user setup for Claude can reuse an existing mise to install missing search tools.
+ * Every step checks its own result first, and a step that fails does not stop the next one, except
+ * that when the capability choices cannot be saved the Pi packages, tool settings and T3 steps are
+ * not run, so no package changes without the config that explains it. On a dry run nothing is
+ * installed or written, and the lines say what would be. In a claude.ai cloud session ctx7 is
+ * installed like anywhere else, and the settings are merged. With `undo` only settings change: the
+ * values setup recorded adding are removed from the chosen scope's file and from the Pi tool
+ * settings files ({@link undoPiToolSettings}) and T3's ({@link undoT3Settings}); ctx7 and the Pi
+ * packages stay installed. A `project` or `local` target that is a symlink is refused with a `!`
+ * line and nothing is written to the settings.
  */
 export const setup = Effect.fn("setup")(function* (sourceEnv: Env, options: SetupOptions) {
   const scope = options.scope ?? "user"

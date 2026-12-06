@@ -166,7 +166,14 @@ describe("the versions the interface installs", () => {
 
   test("are embedded in the CLI bundles of the plugin and the Pi package, beside a TUI bundle each", async () => {
     for (const dist of ["claude", "pi"]) {
-      const scripts = join(import.meta.dir, "../../integrations", dist, "dist", "scripts")
+      const scripts = join(
+        import.meta.dir,
+        "../../integrations",
+        dist,
+        "dist",
+        ...(dist === "claude" ? ["holyagent"] : []),
+        "scripts",
+      )
       const cli = await Bun.file(join(scripts, "holyagent.js")).text()
       for (const [name, version] of Object.entries(TUI_PACKAGES))
         expect(cli).toContain(`"${name}": "${version}"`)
@@ -914,7 +921,11 @@ export const runSetupTui = async () => ({ _tag: "Cancelled" })`,
       process.platform === "win32" ? "junction" : "dir",
     )
     await writeFile(join(target, INSTALLED_MARKER), markerText(TUI_PACKAGES, TUI_LOCK))
-    const bundle = join(import.meta.dir, "../../integrations/claude/dist/scripts", TUI_BUNDLE)
+    const bundle = join(
+      import.meta.dir,
+      "../../integrations/claude/dist/holyagent/scripts",
+      TUI_BUNDLE,
+    )
     const module = await loaded({ bundle, directory: target })
     expect(typeof module.runSetupTui).toBe("function")
   })

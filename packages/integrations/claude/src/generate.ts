@@ -8,14 +8,14 @@ import {
   DESIGN_CORE_PATH,
   type SkillFile,
   skillFiles,
-  STANDALONE_SKILLS,
+  skillCategories,
   standaloneSkillFiles,
   validateOwnedSkills,
 } from "../../../runtime/src/instructions/skills.ts"
 import { bundleSetupTui } from "../../../runtime/src/setup/tui/build.ts"
 import { TUI_BUNDLE, TUI_SOURCE } from "../../../runtime/src/setup/tui/files.ts"
 import packageJson from "../package.json" with { type: "json" }
-import { agentFiles, PLUGIN_NAME } from "./agents.ts"
+import { agentFiles } from "./agents.ts"
 import {
   DIST_DIRECTORY,
   type GeneratedFile,
@@ -23,9 +23,11 @@ import {
   INSTRUCTIONS_DIRECTORY,
   jsonText,
   noteInFrontmatter,
+  PLUGIN_NAME,
   PLUGIN_DIRECTORY,
   readSource,
   REPOSITORY,
+  ROOT_PLUGIN_DIRECTORY,
   SKILLS_FOLDER,
 } from "./files.ts"
 
@@ -80,57 +82,54 @@ const COUNT_WORDS: ReadonlyArray<string> = [
  */
 export const DESCRIPTION = `A root agent that plans work as Intents and Assignments and ${COUNT_WORDS[ROUTES.length] ?? String(ROUTES.length)} specialists it dispatches, with a CLI that keeps their state.`
 
-const inPlugin = (path: string) => `${DIST_DIRECTORY}/${path}`
+const inPlugin = (path: string) => `${ROOT_PLUGIN_DIRECTORY}/${path}`
 
-/**
- * The folder, relative to the repository root, below which each standalone skill is a plugin of its
- * own (`<name>/.claude-plugin/plugin.json` and `<name>/skills/<name>/SKILL.md`). It sits inside the
- * built plugin so the one generated path covers it, and outside the plugin's `skills/` folder so
- * the root plugin never loads these copies.
- */
-export const STANDALONE_DIRECTORY = inPlugin("standalone")
+/** A plugin's folder below {@link DIST_DIRECTORY}, relative to the repository root. */
+export const pluginDirectory = (name: string): string => `${DIST_DIRECTORY}/${name}`
 
-/** A standalone skill's plugin: its name, which is the skill's, and its description. */
-interface StandalonePlugin {
+/** A plugin the marketplace lists: its name, which is its folder's, and its description. */
+interface Plugin {
   readonly name: string
   readonly description: string
 }
 
-const manifests = (standalone: ReadonlyArray<StandalonePlugin>): ReadonlyArray<GeneratedFile> => [
-  {
-    path: inPlugin(".claude-plugin/plugin.json"),
-    content: jsonText({
-      name: PLUGIN_NAME,
-      version: packageJson.version,
-      description: DESCRIPTION,
-      author: { name: "davidbasilefilho" },
-      license: "Apache-2.0",
-    }),
-  },
-  { path: inPlugin("settings.json"), content: jsonText({ agent: PLUGIN_NAME }) },
-  {
-    path: MARKETPLACE_PATH,
-    content: jsonText({
-      name: PLUGIN_NAME,
-      owner: { name: "davidbasilefilho" },
-      description: DESCRIPTION,
-      plugins: [
-        {
-          name: PLUGIN_NAME,
-          source: `./${DIST_DIRECTORY}`,
-          description: DESCRIPTION,
-          version: packageJson.version,
-        },
-        ...standalone.map(({ name, description }) => ({
+/** A plugin's manifest, `.claude-plugin/plugin.json` at its folder's root. */
+const pluginManifest = ({ name, description }: Plugin): GeneratedFile => ({
+  path: `${pluginDirectory(name)}/.claude-plugin/plugin.json`,
+  content: jsonText({
+    name,
+    version: packageJson.version,
+    description,
+    author: { name: "davidbasilefilho" },
+    license: "Apache-2.0",
+  }),
+})
+
+/**
+ * The root plugin's manifest and settings, and the marketplace, which lists the root plugin and
+ * then each category plugin, every one a sibling folder below {@link DIST_DIRECTORY}.
+ */
+const manifests = (categories: ReadonlyArray<Plugin>): ReadonlyArray<GeneratedFile> => {
+  const plugins = [{ name: PLUGIN_NAME, description: DESCRIPTION }, ...categories]
+  return [
+    pluginManifest({ name: PLUGIN_NAME, description: DESCRIPTION }),
+    { path: inPlugin("settings.json"), content: jsonText({ agent: PLUGIN_NAME }) },
+    {
+      path: MARKETPLACE_PATH,
+      content: jsonText({
+        name: PLUGIN_NAME,
+        owner: { name: "davidbasilefilho" },
+        description: DESCRIPTION,
+        plugins: plugins.map(({ name, description }) => ({
           name,
-          source: `./${STANDALONE_DIRECTORY}/${name}`,
+          source: `./${pluginDirectory(name)}`,
           description,
           version: packageJson.version,
         })),
-      ],
-    }),
-  },
-]
+      }),
+    },
+  ]
+}
 
 const SCRIPTS = "${CLAUDE_PLUGIN_ROOT}/scripts"
 
@@ -161,15 +160,47 @@ const hookCommand = (
 })
 
 /**
+ * The tools the `PreToolUse` rules hook skips. They observe, look up or keep a task list and change
+ * nothing, so a main thread can take its late rules at the next tool that acts, and each call to
+ * one saves a Bun start (a bare start locally; in a cloud session the CLI bundle load as well). A
+ * tool not named here, MCP tools and tools added later included, still gets the hook.
+ */
+export const RULES_GATE_SKIPPED_TOOLS: ReadonlyArray<string> = [
+  "Read",
+  "Grep",
+  "Glob",
+  "LSP",
+  "ToolSearch",
+  "WebFetch",
+  "WebSearch",
+  "TodoWrite",
+  "TaskCreate",
+  "TaskGet",
+  "TaskList",
+  "TaskUpdate",
+]
+
+/**
+ * The matcher of the `PreToolUse` rules hook: every tool except those of
+ * {@link RULES_GATE_SKIPPED_TOOLS}. The host tests a matcher with `RegExp.prototype.test`,
+ * unanchored, once it holds a character beyond letters, digits, `_`, `-`, space, `,` and `|`
+ * (https://code.claude.com/docs/en/hooks, "Matcher patterns"), so the `^` anchors the lookahead and
+ * the `$` inside it makes each skipped name a whole one (`Read` does not skip
+ * `ReadMcpResourceTool`).
+ */
+export const RULES_GATE_MATCHER = `^(?!(?:${RULES_GATE_SKIPPED_TOOLS.join("|")})$)`
+
+/**
  * The four hooks. The session hook adds the state of the project (and, after a resume or
  * compaction, the reconcile result). The rules hook, on the first prompt of a main thread that did
  * not get the rules at its start (the session hook's output can arrive late or never), adds them
  * once; in a claude.ai cloud session, where the plugin's hooks can join after the first prompt, it
- * also runs before every tool, through the gate that exits elsewhere without loading the CLI.
- * Specialists already receive the version-control rules in their agent file. The workflow hook runs
- * `onFailure: block`, because a failure there would let an unvetted workflow through unexamined.
- * The PostToolUse hook records the agent of a dispatched launch, runs only for the Agent tool, and
- * reports its own failures to the root as context, since it authorizes nothing.
+ * also runs before each tool that can act (the matcher leaves out the read-only ones), through the
+ * gate that exits elsewhere without loading the CLI. Specialists already receive the
+ * version-control rules in their agent file. The workflow hook runs `onFailure: block`, because a
+ * failure there would let an unvetted workflow through unexamined. The PostToolUse hook records the
+ * agent of a dispatched launch, runs only for the Agent tool, and reports its own failures to the
+ * root as context, since it authorizes nothing.
  */
 const hooks = (): GeneratedFile => ({
   path: inPlugin("hooks/hooks.json"),
@@ -187,7 +218,10 @@ const hooks = (): GeneratedFile => ({
           matcher: "Workflow",
           hooks: [hookCommand("workflow", { onFailure: "block" }, "workflow-hook.js")],
         },
-        { hooks: [hookCommand("root-rules", {}, "cloud-gate.js")] },
+        {
+          matcher: RULES_GATE_MATCHER,
+          hooks: [hookCommand("root-rules", {}, "cloud-gate.js")],
+        },
       ],
       PostToolUse: [{ matcher: "Agent", hooks: [hookCommand("agent-launch")] }],
     },
@@ -195,10 +229,10 @@ const hooks = (): GeneratedFile => ({
 })
 
 /**
- * The `/holyagent:setup` skill, a prompt that runs `holyagent setup` and shows its report. It is a
- * skill, not a legacy `commands/` entry, and only the user invokes it (`disable-model-invocation`):
- * it writes settings, and a skill the model cannot invoke adds no description to every session's
- * context. `${CLAUDE_PLUGIN_ROOT}` is substituted in the body
+ * The `/holyagent:setup` skill, a prompt that runs `holyagent setup`, asks the one git question and
+ * reports. It is a skill, not a legacy `commands/` entry, and the model may load it: the
+ * SessionStart line asks the root to load it when setup is incomplete, so its short description
+ * joins every session's context. `${CLAUDE_PLUGIN_ROOT}` is substituted in the body
  * (https://code.claude.com/docs/en/plugins-reference, "Environment variables"); the docs do not say
  * it is in `allowed-tools`, so that rule matches the bun call by its script names instead.
  */
@@ -232,47 +266,30 @@ const ownedSkills = (): Promise<ReadonlyArray<SkillFile>> =>
 const skills = (files: ReadonlyArray<SkillFile>): ReadonlyArray<GeneratedFile> =>
   files.map(({ path, content }) => ({ path: inPlugin(`${SKILLS_FOLDER}/${path}`), content }))
 
-/** The `description` of a generated skill, which the catalog writes as a JSON string. */
-const descriptionOf = (name: string, content: string): string => {
-  const quoted = /^description: (".*")$/m.exec(content)?.[1]
-  if (quoted === undefined) throw new Error(`skill ${name} has no description line`)
-  return String(JSON.parse(quoted))
-}
-
 /**
- * Each standalone skill as a plugin of its own, with a manifest and nothing else: no agents, hooks,
- * settings or scripts, so installing one never brings the root or its state along. The marketplace
- * lists these plugins next to the root plugin.
+ * Each category of standalone skills as a plugin of its own, a sibling of the root plugin, with a
+ * manifest and the category's skills and nothing else: no agents, hooks, settings or scripts, so
+ * installing one never brings the root or its state along. The marketplace lists these plugins
+ * after the root plugin.
  */
-const standalone = async (
+const categoryPlugins = async (
   files: ReadonlyArray<SkillFile>,
 ): Promise<{
-  readonly plugins: ReadonlyArray<StandalonePlugin>
+  readonly plugins: ReadonlyArray<Plugin>
   readonly files: ReadonlyArray<GeneratedFile>
 }> => {
+  const categories = await Effect.runPromise(skillCategories())
+  if (categories.some(({ name }) => name === PLUGIN_NAME))
+    throw new Error(`a skill category cannot share the root plugin's name: ${PLUGIN_NAME}`)
   const own = await Effect.runPromise(standaloneSkillFiles(files))
-  const plugins = STANDALONE_SKILLS.map((name) => ({
-    name,
-    description: descriptionOf(
-      name,
-      own.find(({ path }) => path === `${name}/SKILL.md`)?.content ?? "",
-    ),
-  }))
+  const categoryOf = (skill: string): string =>
+    categories.find(({ skills: members }) => members.includes(skill))?.name ?? ""
   return {
-    plugins,
+    plugins: categories,
     files: [
-      ...plugins.map(({ name, description }) => ({
-        path: `${STANDALONE_DIRECTORY}/${name}/.claude-plugin/plugin.json`,
-        content: jsonText({
-          name,
-          version: packageJson.version,
-          description,
-          author: { name: "davidbasilefilho" },
-          license: "Apache-2.0",
-        }),
-      })),
+      ...categories.map(pluginManifest),
       ...own.map(({ path, content }) => ({
-        path: `${STANDALONE_DIRECTORY}/${path.split("/")[0]}/skills/${path}`,
+        path: `${pluginDirectory(categoryOf(path.split("/")[0] ?? ""))}/${SKILLS_FOLDER}/${path}`,
         content,
       })),
     ],
@@ -315,14 +332,14 @@ const scripts = async (): Promise<ReadonlyArray<GeneratedFile>> => {
 /** Every generated file, in path order. The same sources always give the same files. */
 export const generate = async (): Promise<ReadonlyArray<GeneratedFile>> => {
   const owned = await ownedSkills()
-  const alone = await standalone(owned)
+  const categories = await categoryPlugins(owned)
   return [
-    ...manifests(alone.plugins),
+    ...manifests(categories.plugins),
     hooks(),
     ...(await agentFiles()),
     ...(await setupSkill()),
     ...skills(owned),
-    ...alone.files,
+    ...categories.files,
     ...(await scripts()),
   ].toSorted((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
 }
