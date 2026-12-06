@@ -14,6 +14,7 @@ import {
   type SkillAccess,
   SKILL_ROUTER_MARKER,
   skillRouter,
+  SPECIALIST_SKILL_TIMING,
   stripCitations,
 } from "../../../runtime/src/instructions/skills.ts"
 import {
@@ -86,7 +87,7 @@ const WRITING = ["Write", "Edit", "Bash"]
  * plugin's `skills/` folder lists under the plugin's namespace.
  */
 export const CLAUDE_SKILLS: SkillAccess = {
-  load: "Load the relevant skill with the Skill tool when its situation applies.",
+  load: `Load the relevant skill with the Skill tool ${SPECIALIST_SKILL_TIMING}`,
   reference: (name) => `\`${PLUGIN_NAME}:${name}\``,
 }
 

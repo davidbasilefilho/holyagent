@@ -9,6 +9,7 @@ import {
   OWNED_SKILLS,
   skillFiles,
   skillRouter,
+  SPECIALIST_SKILL_TIMING,
   validateOwnedSkills,
 } from "../src/instructions/skills.ts"
 import { piSkillAccess } from "../src/pi/skills.ts"
@@ -35,6 +36,19 @@ describe("owned skill routing", () => {
     for (const role of ["root", "Worker.operations", "Worker.validation", "Worker.visual"])
       expect(skillRouter(role, access)).toContain(access.reference("hillclimb"))
   })
+
+  test.each(FAMILIES)(
+    "tells a specialist to load a matching skill itself, without waiting for its brief, in %s",
+    (family) => {
+      const access = family === "claude-5.5" ? CLAUDE_SKILLS : piSkillAccess(family, "/package")
+      const router = skillRouter("Worker.visual", access)
+      expect(access.load).toContain(SPECIALIST_SKILL_TIMING)
+      expect(router).toContain(
+        "before acting on that part of the work and without waiting for the brief to name it",
+      )
+      expect(router).toContain(access.reference("web-design"))
+    },
+  )
 
   test("names a Claude skill by its native name and a Pi skill by the path of its family's file", () => {
     expect(CLAUDE_SKILLS.reference("hillclimb")).toBe("`holyagent:hillclimb`")

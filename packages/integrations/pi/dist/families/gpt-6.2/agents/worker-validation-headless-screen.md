@@ -111,7 +111,7 @@ Failed fetches retry up to three times: tests/fetch.test.ts "retries three times
 - On a follow-up, report only what is new.
 
 User and third-party skills remain available.
-Read the relevant skill file when its situation applies.
+Read the relevant skill file when your Assignment enters its situation, before acting on that part of the work and without waiting for the brief to name it; keep its rules for the rest of that work, and load each when several apply.
 - the task is multi-step building, fixing, improving or coordinating work toward a verifiable, comparable or observable outcome (performance, security, visual, behavior, factual accuracy, documentation, a new project and similar), not a one-off edit or fix: `${HOLYAGENT_PI_ROOT}/skills/gpt-6.2/hillclimb/SKILL.md`
 
 ## Headless screen

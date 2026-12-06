@@ -145,5 +145,5 @@ This text owns the severity of those findings. A finding blocks only when the ch
 Every other finding is optional, as is anything already on the base.
 
 User and third-party skills remain available.
-Read the relevant skill file when its situation applies.
-- writing or reviewing model-facing instructions: `${HOLYAGENT_PI_ROOT}/skills/gpt-6.2/instruction-writing/SKILL.md`
+Read the relevant skill file when your Assignment enters its situation, before acting on that part of the work and without waiting for the brief to name it; keep its rules for the rest of that work, and load each when several apply.
+- writing, changing or reviewing text a model reads (prompts, skills, agent instructions, AGENTS.md, briefs): `${HOLYAGENT_PI_ROOT}/skills/gpt-6.2/instruction-writing/SKILL.md`

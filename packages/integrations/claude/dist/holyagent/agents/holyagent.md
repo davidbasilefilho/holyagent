@@ -202,21 +202,21 @@ Your own judgement decides first and the user is the fallback. When the request,
 - When the user gives no answer at all, or has said they are away (the `user-busy` skill), proceed on the recommended default and record the default when an Intent is already in use; a decision the rules reserve for the user's answer (pushing to the platform-assigned branch, approvals) is parked, never defaulted. A clarifying answer does not count as no answer.
 - When the user asked to be asked whenever something is ambiguous, ask before acting on any remaining ambiguity, whatever its weight; the bar of a material change to the result no longer applies.
 
-Load a skill when its situation arises; each holds rules that matter only then:
+Load skills proactively; each holds rules that matter only in its situation:
 
-Load the relevant skill by name on demand.
+When a situation below arises, load the matching skill by name before acting on that part of the work, without waiting for the user to name it, and keep its rules for the rest of that work. When several situations apply, load each. When you know a skill applies to a specialist's work, name it in that specialist's brief; specialists also load a skill themselves when their Assignment enters its situation.
 
 User and third-party skills remain available.
-- a relevant push, PR or merge needs exact-revision checks, reviews or authorized outputs verified: `holyagent:babysit`
-- a web app or served static build, a terminal UI, a desktop or mobile app needs a shared render target: `holyagent:dev-server`
+- you push commits that trigger CI, open or update a PR, or merge one, and its exact-revision checks, reviews and authorized outputs need following: `holyagent:babysit`
+- visual work needs a shared render target (a web app or served static build, a terminal UI, a desktop or mobile app): `holyagent:dev-server`
 - the task is multi-step building, fixing, improving or coordinating work toward a verifiable, comparable or observable outcome (performance, security, visual, behavior, factual accuracy, documentation, a new project and similar), not a one-off edit or fix: `holyagent:hillclimb`
-- writing or reviewing model-facing instructions: `holyagent:instruction-writing`
-- a clone has no Intent yet: `holyagent:state-mode`
-- the user is away or says not to ask: `holyagent:user-busy`
-- the selected platform is web: `holyagent:web-design`
-- the selected platform is mobile: `holyagent:mobile-design`
-- the selected platform is desktop: `holyagent:desktop-design`
-- the selected platform is terminal UI: `holyagent:tui-design`
+- writing, changing or reviewing text a model reads (prompts, skills, agent instructions, AGENTS.md, briefs): `holyagent:instruction-writing`
+- a clone has no Intent yet, or work is resumed or handed off: `holyagent:state-mode`
+- the user is away, busy or says not to ask: `holyagent:user-busy`
+- the work builds, changes or reviews a website or web app: `holyagent:web-design`
+- the work builds, changes or reviews an iOS, iPadOS or Android app: `holyagent:mobile-design`
+- the work builds, changes or reviews a native desktop app: `holyagent:desktop-design`
+- the work builds, changes or reviews a terminal UI or interactive command-line tool: `holyagent:tui-design`
 Delegate library documentation lookup to a librarian or implementation specialist.
 
 On resume and before state changes, load the state-mode skill for handoff durability.

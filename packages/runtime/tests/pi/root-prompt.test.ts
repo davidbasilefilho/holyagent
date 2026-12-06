@@ -39,6 +39,14 @@ describe("the Pi root prompt", () => {
     }
   })
 
+  test("the assembled prompt of every Pi family loads skills proactively, not on demand", () => {
+    for (const prompt of Object.values(PI_ROOT_PROMPTS)) {
+      expect(prompt).toContain("without waiting for the user to name it")
+      expect(prompt).toContain("specialist's brief")
+      expect(prompt).not.toMatch(/skill file on demand|by name on demand/i)
+    }
+  })
+
   test("has no maintainers' notes and the history rules continue the version-control bullets", () => {
     expect(PI_ROOT_PROMPT).not.toContain("<!--")
     expect(PI_ROOT_PROMPT).toMatch(/\n- Never bypass hooks or signing/)

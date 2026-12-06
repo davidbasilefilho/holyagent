@@ -6,6 +6,7 @@ import { Effect } from "effect"
 
 import { ROUTES } from "../src/domain/route.ts"
 import { FAMILIES, type Family, roleFolder } from "../src/instructions/families.ts"
+import { SKILL_DESCRIPTIONS } from "../src/instructions/skill-catalog.ts"
 import { OWNED_SKILLS, skillFiles } from "../src/instructions/skills.ts"
 
 const INSTRUCTIONS = join(import.meta.dir, "../src/instructions")
@@ -159,6 +160,13 @@ describe.each(FAMILIES)("instruction sources of family %s", (family) => {
     }
   })
 
+  test("tells the root to load a skill when its situation arises, not on demand", () => {
+    const routing = read(join(FAMILY, "root/skills.md"))
+    expect(routing).toContain("without waiting for the user to name it")
+    expect(routing).toContain("specialist's brief")
+    expect(routing).not.toMatch(/on demand/i)
+  })
+
   test("publishes one on-demand instruction-writing skill with canonical AGENTS.md guidance", async () => {
     const skills = await Effect.runPromise(skillFiles(family, () => "test source"))
     const shipped = skills.filter(({ path }) => path === "instruction-writing/SKILL.md")
@@ -243,6 +251,17 @@ describe.each(FAMILIES)("instruction sources of family %s", (family) => {
 })
 
 describe("instruction sources", () => {
+  test("each owned skill is described by the situation that loads it, in under 1024 characters", () => {
+    for (const { name } of OWNED_SKILLS) {
+      const description = SKILL_DESCRIPTIONS[name] ?? ""
+      expect({ name, trigger: /^Use (?:right after|when|before)\b/.test(description) }).toEqual({
+        name,
+        trigger: true,
+      })
+      expect(description.length).toBeLessThan(1024)
+    }
+  })
+
   test("all root families use the integration base unless the project or user requires a stack", () => {
     for (const family of FAMILIES) {
       const plan = read(join(INSTRUCTIONS, family, "root/stack-plan.md"))

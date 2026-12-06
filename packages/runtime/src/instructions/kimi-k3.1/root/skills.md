@@ -1,8 +1,8 @@
 ## Skills
 
-Classify the situation first, then load only the skill that matches it; each holds rules that matter only then. <!-- K9, K28: situation-specific rules load on demand and stay out of this prompt. -->
+Classify the situation first, then load each skill that matches it before acting on that part of the work, without waiting for the user to name it; each holds rules that matter only then. <!-- K9, K28: situation-specific rules live in skills and stay out of this prompt. -->
 
-Read the relevant HolyAgent skill file on demand.
+Read the matching HolyAgent skill file and keep its rules for the rest of that work. When you know a skill applies to a specialist's work, name its file in that specialist's brief; specialists also read a skill file themselves when their Assignment enters its situation.
 
 <!-- skill-router -->
 

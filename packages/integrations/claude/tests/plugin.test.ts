@@ -1263,8 +1263,9 @@ describe("agents", () => {
     expect(skill).toBeDefined()
     expect(field(skill ?? "", "name")).toBe("dev-server")
     expect(field(skill ?? "", "description")).toContain(
-      "capturable render target when visual work needs",
+      "when visual work needs something running to look at",
     )
+    expect(field(skill ?? "", "description")).toContain("capturable render target")
     for (const part of [
       "Worker.operations",
       "## Detect",
@@ -1453,6 +1454,30 @@ describe("agents", () => {
         found: true,
       })
     for (const file of agents) expect(read(file.path)).toContain("Respond tersely.")
+  })
+
+  test("the root and every specialist with routed skills load them proactively, not on demand", () => {
+    const agents = generated.filter((file) => file.path.includes("/agents/"))
+    const root = agents.find((file) => file.path.endsWith("/agents/holyagent.md"))?.content ?? ""
+    expect(root).toContain("load the matching skill by name before acting on that part of the work")
+    expect(root).toContain("without waiting for the user to name it")
+    expect(root).toContain("name it in that specialist's brief")
+    expect(root).not.toMatch(/on demand/i)
+    const routed = agents.filter(
+      (file) =>
+        !file.path.endsWith("/agents/holyagent.md") &&
+        file.content.includes("Load the relevant skill with the Skill tool"),
+    )
+    const names = routed.map((file) => file.path.split("/").at(-1))
+    expect(names).toContain("worker-visual.md")
+    expect(names).toContain("worker-implementation.md")
+    for (const file of routed)
+      expect({
+        path: file.path,
+        proactive: file.content.includes(
+          "when your Assignment enters its situation, before acting on that part of the work and without waiting for the brief to name it",
+        ),
+      }).toEqual({ path: file.path, proactive: true })
   })
 
   test("the root can stop a running agent or workflow, and only the root", () => {

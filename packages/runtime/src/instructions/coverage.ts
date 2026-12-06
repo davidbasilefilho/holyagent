@@ -182,7 +182,12 @@ const EXISTING_COVERAGE = {
     "R-SCREEN": { section: "root/assignments.md", phrase: "Pass `--screen` in the draft" },
     "R-OWNEDROUTES": {
       section: "root/skills.md",
-      phrase: "Load the relevant skill by name on demand",
+      phrase:
+        "without waiting for the user to name it, and keep its rules for the rest of that work",
+    },
+    "R-BRIEF-SKILLS": {
+      section: "root/skills.md",
+      phrase: "name it in that specialist's brief",
     },
     "R-DEVSERVER": {
       section: "root/skills.md",
@@ -557,7 +562,11 @@ const EXISTING_COVERAGE = {
     },
     "R-OWNEDROUTES": {
       section: "root/skills.md",
-      phrase: "Read the relevant HolyAgent skill file on demand",
+      phrase: "without waiting for the user to name it",
+    },
+    "R-BRIEF-SKILLS": {
+      section: "root/skills.md",
+      phrase: "name its file in that specialist's brief",
     },
     "R-DEVSERVER": {
       section: "root/skills.md",
@@ -949,7 +958,11 @@ const EXISTING_COVERAGE = {
     },
     "R-OWNEDROUTES": {
       section: "root/skills.md",
-      phrase: "Read the relevant HolyAgent skill file on demand",
+      phrase: "without waiting for the user to name it",
+    },
+    "R-BRIEF-SKILLS": {
+      section: "root/skills.md",
+      phrase: "name its file in that specialist's brief",
     },
     "R-DEVSERVER": {
       section: "root/skills.md",
@@ -1219,6 +1232,10 @@ const CONSOLIDATED = {
   "R-WAIT-CODEX": {
     carriedBy: "packages/runtime/src/setup/codex/assets.ts",
     phrase: "timeout_ms: 1200000",
+  },
+  "R-SPECIALIST-SKILLS": {
+    carriedBy: "packages/runtime/src/instructions/skills.ts",
+    phrase: "without waiting for the brief to name it",
   },
   "R-PERFORMANCE-ROUTE": {
     section: "root/delegating.md",
