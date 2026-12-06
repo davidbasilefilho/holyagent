@@ -174,8 +174,8 @@ This text owns the severity of those findings. A finding blocks only when the ch
 Every other finding is optional, as is anything already on the base.
 
 User and third-party skills remain available.
-Read the relevant skill file when its situation applies.
-- the task asks for iterative improvement against a measurable or visual criterion, including performance: `${HOLYAGENT_PI_ROOT}/skills/gpt-6.2/hillclimb/SKILL.md`
+Read the relevant skill file when your Assignment enters its situation, before acting on that part of the work and without waiting for the brief to name it; keep its rules for the rest of that work, and load each when several apply.
+- the task is multi-step building, fixing, improving or coordinating work toward a verifiable, comparable or observable outcome (performance, security, visual, behavior, factual accuracy, documentation, a new project) that needs more than one change-and-check cycle or whose result one check cannot confirm; a one-off edit or fix stays direct: `${HOLYAGENT_PI_ROOT}/skills/gpt-6.2/hillclimb/SKILL.md`
 
 ## Headless screen
 

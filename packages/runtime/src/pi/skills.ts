@@ -1,5 +1,5 @@
 import type { Family } from "../instructions/families.ts"
-import type { SkillAccess } from "../instructions/skills.ts"
+import { SPECIALIST_SKILL_TIMING, type SkillAccess } from "../instructions/skills.ts"
 
 /**
  * The folder of the Pi package that holds its skills: one folder of native skills for each model
@@ -15,6 +15,6 @@ export const PI_SKILLS_FOLDER = "skills"
  * is the package folder or its placeholder.
  */
 export const piSkillAccess = (family: Family, root: string): SkillAccess => ({
-  load: "Read the relevant skill file when its situation applies.",
+  load: `Read the relevant skill file ${SPECIALIST_SKILL_TIMING}`,
   reference: (name) => `\`${root}/${PI_SKILLS_FOLDER}/${family}/${name}/SKILL.md\``,
 })

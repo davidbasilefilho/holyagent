@@ -23,7 +23,7 @@ packages/
   integrations/claude/          turns the runtime into the Claude Code plugin
     build.ts, src/              the generator and the wrapper source
     tests/
-    dist/                       generated: the built plugins, sibling folders: holyagent/ (the root plugin: .claude-plugin/, settings.json, agents/, skills/<name>/ for every owned skill and setup, hooks/, scripts/), and design/ and optimization/, one plugin per skill category
+    dist/                       generated: the built plugins, sibling folders: holyagent/ (the root plugin: .claude-plugin/, settings.json, agents/, skills/<name>/ for every owned skill and setup, hooks/, scripts/), and design/ and iteration/, one plugin per skill category
   integrations/pi/              turns the runtime into the Pi package
     build.ts, src/              the generator (generate.ts, agents.ts, files.ts, specialists.ts) and the extension source (extension.ts)
     tests/

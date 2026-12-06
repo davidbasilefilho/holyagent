@@ -1,25 +1,25 @@
 /** Discovery descriptions shared by every integration. Skill bodies may be tailored to a family. */
 export const SKILL_DESCRIPTIONS: Readonly<Record<string, string>> = {
   babysit:
-    "Use after pushing commits that trigger CI, opening or updating a pull request, or merging one. Follow CI and reviews, resolve actionable failures and feedback, and verify required checks and expected outputs after an authorized merge.",
+    "Use right after pushing commits that trigger CI, opening or updating a pull request, or merging one, without waiting to be asked. Follow CI and reviews on that exact revision, resolve actionable failures and feedback, and verify the required checks and expected outputs after an authorized merge (a release or package included). Not for running local tests before a push.",
   "desktop-design":
-    "Design or review the layout, interaction, and accessibility of a desktop app on Windows, macOS, or GNOME. Use when working on a native desktop surface rather than a web page.",
+    "Use when building, changing or reviewing a native desktop app on Windows, macOS or GNOME: window layout and resizing, menus and toolbars, keyboard and pointer interaction, theming and accessibility. Holds the desktop checklist and visual acceptance criteria, judged on captures that keep the native window chrome. A website is web-design, a terminal app is tui-design and a phone or tablet app is mobile-design.",
   "dev-server":
-    "Start or reuse one capturable render target when visual work needs a running web build, a terminal UI, a desktop app, or an Android or iOS app. Record how to reach and stop it or which prerequisite is missing.",
+    "Use when visual work needs something running to look at: a web build or served static site, a terminal UI, a desktop app, or an Android or iOS app. Starts or reuses one capturable render target per platform that the visual specialists share, and records how to reach and stop it or which prerequisite is missing. It runs the target; the platform design skills hold the checklist to judge it by.",
   hillclimb:
-    "Improve a measurable or visual outcome iteratively by testing small reversible changes against a repeatable baseline and retaining only verified gains. Use for optimization or design iteration, not a one-off edit.",
+    "Use when a task is multi-step work to build (a new project included), fix, optimize, harden, research, write or coordinate others toward an outcome that can be checked against explicit criteria (a measured metric, a check that passes or fails, a rubric or reference comparison, or behavior observed through the real entry point), when it needs more than one change-and-check cycle or one check cannot confirm the result. Locks the criteria first, including the user's own, then iterates in small reversible steps against a baseline, keeping only what the same kind of evidence supports with guardrails held. It holds the iteration loop; the platform design skills hold the visual checklist. A one-off edit, quick fix or single question stays direct.",
   "instruction-writing":
-    "Write or review prompts, skills, agent instructions, and workflow guidance when changing model-facing behavior. Use the briefing workflow for individual assignments.",
+    "Use when writing, changing or reviewing text that a model will read: prompts, system prompts, skills and their descriptions, agent and subagent instructions, AGENTS.md or CLAUDE.md files, workflow guidance, and the briefs given to other agents. Holds the writing rules for that text and the briefing workflow for individual assignments. Not for code comments or documentation written for people.",
   "mobile-design":
-    "Design or review layouts, touch interactions, and accessibility for an iOS, iPadOS, or Android app. Use for phone and tablet experiences.",
+    "Use when building, changing or reviewing an iOS, iPadOS or Android app: screen layout, touch targets, gestures, safe areas, navigation and accessibility on phone and tablet. Holds the mobile checklist and visual acceptance criteria for each OS, judged on captures at the required sizes. A responsive website is web-design and a native desktop app is desktop-design.",
   "state-mode":
-    "Choose and record where persistent task state lives before a clone's first Intent or when recovering a handoff. Use these rules to preserve Intents and Assignments across sessions.",
+    "Use before a clone's first Intent, and when resuming or handing off work, to choose and record where HolyAgent's persistent task state lives (a separate state branch, the work branches or local only) and to keep Intents and Assignments durable across sessions and harnesses. It covers where state is stored, not what an Intent contains.",
   "tui-design":
-    "Design or review terminal layout, keyboard navigation, accessibility, and piped output when changing a terminal UI or interactive command-line tool.",
+    "Use when building, changing or reviewing a terminal UI or interactive command-line tool: full-screen layout, keyboard navigation and focus, resize, color and glyph handling, accessibility and piped output. Holds the terminal checklist, judged on text and image frames of the running program. A graphical app is web-design, desktop-design or mobile-design.",
   "user-busy":
-    "Continue authorized work without questions when the user says they are unavailable or asks not to be interrupted. Record decisions that still need their input.",
+    "Use when the user says they are away, unavailable or busy, or asks not to be interrupted or asked questions. Keeps authorized work moving without questions: settles each decision on the recommended default, parks actions that need their approval, and records every default, parked action and blocker for their return.",
   "web-design":
-    "Design or review responsive layout, interaction, semantics, and accessibility when changing a website or web app. Verify the rendered result against the platform’s visual acceptance criteria.",
+    "Use when building, changing or reviewing a website or web app: page layout, responsive behavior, components, forms, navigation, semantics and accessibility. Holds the web checklist and visual acceptance criteria, judged on the rendered page at each size and state. A phone or tablet app is mobile-design, a native desktop app is desktop-design and a terminal app is tui-design.",
 }
 
 /** Fill the owned frontmatter placeholder without changing family-specific skill content. */

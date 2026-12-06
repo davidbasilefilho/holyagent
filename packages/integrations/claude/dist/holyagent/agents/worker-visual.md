@@ -132,9 +132,9 @@ Where to look:
 Stay on the page under test: navigate only to the pages the Assignment names, use `preview_evaluate` only to inspect that page, and upload only files it names. Leave saved logins, unrelated sites and credential entry alone, and report it when the task seems to need them.
 
 User and third-party skills remain available.
-Load the relevant skill with the Skill tool when its situation applies.
-- the task asks for iterative improvement against a measurable or visual criterion, including performance: `holyagent:hillclimb`
-- the selected platform is web: `holyagent:web-design`
-- the selected platform is mobile: `holyagent:mobile-design`
-- the selected platform is desktop: `holyagent:desktop-design`
-- the selected platform is terminal UI: `holyagent:tui-design`
+Load the relevant skill with the Skill tool when your Assignment enters its situation, before acting on that part of the work and without waiting for the brief to name it; keep its rules for the rest of that work, and load each when several apply.
+- the task is multi-step building, fixing, improving or coordinating work toward a verifiable, comparable or observable outcome (performance, security, visual, behavior, factual accuracy, documentation, a new project) that needs more than one change-and-check cycle or whose result one check cannot confirm; a one-off edit or fix stays direct: `holyagent:hillclimb`
+- the work builds, changes or reviews a website or web app: `holyagent:web-design`
+- the work builds, changes or reviews an iOS, iPadOS or Android app: `holyagent:mobile-design`
+- the work builds, changes or reviews a native desktop app: `holyagent:desktop-design`
+- the work builds, changes or reviews a terminal UI or interactive command-line tool: `holyagent:tui-design`

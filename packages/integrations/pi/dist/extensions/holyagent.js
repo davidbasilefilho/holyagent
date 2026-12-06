@@ -15322,7 +15322,7 @@ var describeForm = (choice) => choice.source === "flag" ? `${choice.form} (set b
 import { join as join20, resolve as resolve10 } from "node:path";
 var package_default = {
   name: "holyagent",
-  version: "0.4.2",
+  version: "0.4.3",
   private: true,
   description: "HolyAgent: a root agent that plans work as Intents and Assignments and delegates it to specialists.",
   license: "Apache-2.0",
@@ -30143,16 +30143,16 @@ class InstructionsError extends TaggedError2("InstructionsError") {
 }
 
 var SKILL_DESCRIPTIONS = {
-  babysit: "Use after pushing commits that trigger CI, opening or updating a pull request, or merging one. Follow CI and reviews, resolve actionable failures and feedback, and verify required checks and expected outputs after an authorized merge.",
-  "desktop-design": "Design or review the layout, interaction, and accessibility of a desktop app on Windows, macOS, or GNOME. Use when working on a native desktop surface rather than a web page.",
-  "dev-server": "Start or reuse one capturable render target when visual work needs a running web build, a terminal UI, a desktop app, or an Android or iOS app. Record how to reach and stop it or which prerequisite is missing.",
-  hillclimb: "Improve a measurable or visual outcome iteratively by testing small reversible changes against a repeatable baseline and retaining only verified gains. Use for optimization or design iteration, not a one-off edit.",
-  "instruction-writing": "Write or review prompts, skills, agent instructions, and workflow guidance when changing model-facing behavior. Use the briefing workflow for individual assignments.",
-  "mobile-design": "Design or review layouts, touch interactions, and accessibility for an iOS, iPadOS, or Android app. Use for phone and tablet experiences.",
-  "state-mode": "Choose and record where persistent task state lives before a clone's first Intent or when recovering a handoff. Use these rules to preserve Intents and Assignments across sessions.",
-  "tui-design": "Design or review terminal layout, keyboard navigation, accessibility, and piped output when changing a terminal UI or interactive command-line tool.",
-  "user-busy": "Continue authorized work without questions when the user says they are unavailable or asks not to be interrupted. Record decisions that still need their input.",
-  "web-design": "Design or review responsive layout, interaction, semantics, and accessibility when changing a website or web app. Verify the rendered result against the platform’s visual acceptance criteria."
+  babysit: "Use right after pushing commits that trigger CI, opening or updating a pull request, or merging one, without waiting to be asked. Follow CI and reviews on that exact revision, resolve actionable failures and feedback, and verify the required checks and expected outputs after an authorized merge (a release or package included). Not for running local tests before a push.",
+  "desktop-design": "Use when building, changing or reviewing a native desktop app on Windows, macOS or GNOME: window layout and resizing, menus and toolbars, keyboard and pointer interaction, theming and accessibility. Holds the desktop checklist and visual acceptance criteria, judged on captures that keep the native window chrome. A website is web-design, a terminal app is tui-design and a phone or tablet app is mobile-design.",
+  "dev-server": "Use when visual work needs something running to look at: a web build or served static site, a terminal UI, a desktop app, or an Android or iOS app. Starts or reuses one capturable render target per platform that the visual specialists share, and records how to reach and stop it or which prerequisite is missing. It runs the target; the platform design skills hold the checklist to judge it by.",
+  hillclimb: "Use when a task is multi-step work to build (a new project included), fix, optimize, harden, research, write or coordinate others toward an outcome that can be checked against explicit criteria (a measured metric, a check that passes or fails, a rubric or reference comparison, or behavior observed through the real entry point), when it needs more than one change-and-check cycle or one check cannot confirm the result. Locks the criteria first, including the user's own, then iterates in small reversible steps against a baseline, keeping only what the same kind of evidence supports with guardrails held. It holds the iteration loop; the platform design skills hold the visual checklist. A one-off edit, quick fix or single question stays direct.",
+  "instruction-writing": "Use when writing, changing or reviewing text that a model will read: prompts, system prompts, skills and their descriptions, agent and subagent instructions, AGENTS.md or CLAUDE.md files, workflow guidance, and the briefs given to other agents. Holds the writing rules for that text and the briefing workflow for individual assignments. Not for code comments or documentation written for people.",
+  "mobile-design": "Use when building, changing or reviewing an iOS, iPadOS or Android app: screen layout, touch targets, gestures, safe areas, navigation and accessibility on phone and tablet. Holds the mobile checklist and visual acceptance criteria for each OS, judged on captures at the required sizes. A responsive website is web-design and a native desktop app is desktop-design.",
+  "state-mode": "Use before a clone's first Intent, and when resuming or handing off work, to choose and record where HolyAgent's persistent task state lives (a separate state branch, the work branches or local only) and to keep Intents and Assignments durable across sessions and harnesses. It covers where state is stored, not what an Intent contains.",
+  "tui-design": "Use when building, changing or reviewing a terminal UI or interactive command-line tool: full-screen layout, keyboard navigation and focus, resize, color and glyph handling, accessibility and piped output. Holds the terminal checklist, judged on text and image frames of the running program. A graphical app is web-design, desktop-design or mobile-design.",
+  "user-busy": "Use when the user says they are away, unavailable or busy, or asks not to be interrupted or asked questions. Keeps authorized work moving without questions: settles each decision on the recommended default, parks actions that need their approval, and records every default, parked action and blocker for their return.",
+  "web-design": "Use when building, changing or reviewing a website or web app: page layout, responsive behavior, components, forms, navigation, semantics and accessibility. Holds the web checklist and visual acceptance criteria, judged on the rendered page at each size and state. A phone or tablet app is mobile-design, a native desktop app is desktop-design and a terminal app is tui-design."
 };
 function withCatalogDescription(name, source) {
   const description = SKILL_DESCRIPTIONS[name];
@@ -30216,18 +30216,18 @@ var BABYSIT_SKILL = {
 var OWNED_SKILLS = [
   {
     name: "babysit",
-    when: "a relevant push, PR or merge needs exact-revision checks, reviews or authorized outputs verified",
+    when: "you push commits that trigger CI, open or update a PR, or merge one, and its exact-revision checks, reviews and authorized outputs need following",
     roles: ["root"]
   },
   {
     name: "dev-server",
-    when: "a web app or served static build, a terminal UI, a desktop or mobile app needs a shared render target",
+    when: "visual work needs a shared render target (a web app or served static build, a terminal UI, a desktop or mobile app)",
     roles: ["root", "Worker.operations"]
   },
   {
     name: "hillclimb",
-    standalone: "optimization",
-    when: "the task asks for iterative improvement against a measurable or visual criterion, including performance",
+    standalone: "iteration",
+    when: "the task is multi-step building, fixing, improving or coordinating work toward a verifiable, comparable or observable outcome (performance, security, visual, behavior, factual accuracy, documentation, a new project) that needs more than one change-and-check cycle or whose result one check cannot confirm; a one-off edit or fix stays direct",
     roles: [
       "root",
       "Worker.implementation",
@@ -30240,37 +30240,46 @@ var OWNED_SKILLS = [
   },
   {
     name: "instruction-writing",
-    when: "writing or reviewing model-facing instructions",
+    when: "writing, changing or reviewing text a model reads (prompts, skills, agent instructions, AGENTS.md, briefs)",
     roles: ["root", "Worker.implementation", "Reviewer.artifact"]
   },
-  { name: "state-mode", when: "a clone has no Intent yet", roles: ["root"] },
-  { name: "user-busy", when: "the user is away or says not to ask", roles: ["root"] },
+  {
+    name: "state-mode",
+    when: "a clone has no Intent yet, or work is resumed or handed off",
+    roles: ["root"]
+  },
+  {
+    name: "user-busy",
+    when: "the user is away, busy or says not to ask",
+    roles: ["root"]
+  },
   {
     name: "web-design",
     standalone: "design",
-    when: "the selected platform is web",
+    when: "the work builds, changes or reviews a website or web app",
     roles: ["root", "Worker.visual", "Reviewer.visual"]
   },
   {
     name: "mobile-design",
     standalone: "design",
-    when: "the selected platform is mobile",
+    when: "the work builds, changes or reviews an iOS, iPadOS or Android app",
     roles: ["root", "Worker.visual", "Reviewer.visual"]
   },
   {
     name: "desktop-design",
     standalone: "design",
-    when: "the selected platform is desktop",
+    when: "the work builds, changes or reviews a native desktop app",
     roles: ["root", "Worker.visual", "Reviewer.visual"]
   },
   {
     name: "tui-design",
     standalone: "design",
-    when: "the selected platform is terminal UI",
+    when: "the work builds, changes or reviews a terminal UI or interactive command-line tool",
     roles: ["root", "Worker.visual", "Reviewer.visual"]
   }
 ];
 var STANDALONE_SKILLS = OWNED_SKILLS.filter((entry) => entry.standalone !== undefined).map((entry) => entry.name);
+var SPECIALIST_SKILL_TIMING = "when your Assignment enters its situation, before acting on that part of the work and without waiting for the brief to name it; keep its rules for the rest of that work, and load each when several apply.";
 var skillRouter = (role, access) => {
   const entries = OWNED_SKILLS.filter((entry) => entry.roles.includes(role));
   if (entries.length === 0)
@@ -30419,7 +30428,7 @@ If a specialist type does not resolve, stop that dispatch. Do not treat a substi
 
 Run independent reads, searches and CLI calls together and dependent ones in order. Run each shell command alone, quote its text as code and put no echo separators between commands. Argument details are in each tool's own description and in \`holyagent-cli help [command]\`; do not guess them.
 
-For an optimization task, load \`hillclimb\` and preserve the original baseline before source changes. Give its path to anyone changing or measuring the relevant behavior.
+When the task is multi-step work toward a verifiable, comparable or observable outcome, meaning it needs more than one change-and-check cycle or one check cannot confirm the result, load \`hillclimb\` and record the starting state (the original baseline, or the empty state plus written criteria for something new) before changing anything. Give its path to anyone changing or measuring the relevant behavior. Orchestrate such work with the same loop: lock the objective and acceptance criteria first and use the user criterion as stated, split the work into steps or Assignments, judge each delivery against the locked criteria with evidence rather than its report, keep what improved, redo or revert what did not, and stop when the criteria are met, no supported gain remains or only the user can make the next decision. Settle a criterion that the request and context leave ambiguous, or that a specialist reports as ambiguous, through the structured question tool under your asking rules. Keep the record light for small steps. A one-off edit, quick fix or single question stays direct.
 `;
 
 var dispatch_default = "## Dispatch\n\nUse `holyagent-cli <command>` for Intents and Assignments. Its TOON help describes the typed flags. The CLI runs without prompts. Use the host's question tool for decisions the user owns.\n\nEvery Assignment goes through the CLI:\n\n1. Run `assignment dispatch` with the draft's typed flags or `--id <id>` for a Ready Assignment. It writes the brief and returns a `prompt` value alongside the agent, model and effort or the warm agent. Pass that value verbatim and keep the brief out of your context. Name package files in the brief by absolute path.\n2. Launch a single specialist with the host's agent tool. Use an inline workflow when it helps coordinate several Assignments and supports the route. Record the agent with `assignment record <id> --agent <agent-id>` (`--failed` on launch failure), unless the launcher says it recorded it.\n3. Close with `assignment close <id> --outcome <o> --report-file <path>`. Use the original report file, or save the notice's report text verbatim if no file exists. Get workflow report files from `assignment reports`. Add `--accept \"<rationale>\"` once its evidence holds.\n\nSend an evidence gap to the same specialist through the host's resume control and close again. For a workflow agent, draft a follow-up with `--follow-up-of`.\n\n## Reuse\n\nReuse is the CLI's decision: `assignment dispatch` prints either `continue` with a warm agent id and the text to send, or a spawn. For `continue`, resume that agent and send the text. The CLI continues an idle specialist of the same role, model and effort whose context is relevant, and never one a review must be independent from. You only obey.\n\n## Stopping and resuming\n\nHonor cancellation or loss of authorization promptly with the host’s stop control. When a new requirement conflicts, stop or redirect only the affected work. Let valid work finish when repair costs less than a restart. Close stopped work with `--outcome stopped`.\n\nAfter a resume or compaction, `reconcile` is in context: continue from it, and close a Running Assignment as `interrupted` only once its agent is confirmed gone (the agent's status or its transcript; an exited parent session proves nothing).\n";
@@ -30514,9 +30523,9 @@ var search_default = "## Searching\n\nWhen FFF is enabled and available, search 
 
 var skills_default = `## Skills
 
-Load a skill when its description names your situation; each holds rules that matter only then, and a skill never outranks the user.
+Load a skill when its description names your situation, before acting on that part of the work and without waiting for the user to name it; each holds rules that matter only then, and a skill never outranks the user.
 
-Read the relevant HolyAgent skill file on demand.
+Read the matching HolyAgent skill file, keep its rules for the rest of that work, and read each when several apply. When you know a skill applies to a specialist's work, name its file in that specialist's brief; specialists also read a skill file themselves when their Assignment enters its situation.
 
 <!-- skill-router -->
 
@@ -30762,7 +30771,7 @@ If a specialist type does not resolve, stop that dispatch. Do not treat a substi
 
 Run independent reads, searches and CLI calls together and dependent ones in order. Run each shell command alone, quote its text as code and put no echo separators between commands. Argument details are in each tool's own description and in \`holyagent-cli help [command]\`; do not guess them. <!-- O19 -->
 
-For an optimization task, load \`hillclimb\` and preserve the original baseline before source changes. Give its path to anyone changing or measuring the relevant behavior.
+When the task is multi-step work toward a verifiable, comparable or observable outcome, meaning it needs more than one change-and-check cycle or one check cannot confirm the result, load \`hillclimb\` and record the starting state (the original baseline, or the empty state plus written criteria for something new) before changing anything. Give its path to anyone changing or measuring the relevant behavior. Orchestrate such work with the same loop: lock the objective and acceptance criteria first and use the user criterion as stated, split the work into steps or Assignments, judge each delivery against the locked criteria with evidence rather than its report, keep what improved, redo or revert what did not, and stop when the criteria are met, no supported gain remains or only the user can make the next decision. Settle a criterion that the request and context leave ambiguous, or that a specialist reports as ambiguous, through the structured question tool under your asking rules. Keep the record light for small steps. A one-off edit, quick fix or single question stays direct.
 `;
 
 var dispatch_default2 = "## Dispatch\n\nUse `holyagent-cli <command>` through the shell for Intents and Assignments. Read its TOON help for typed flags and use the result fields directly. The CLI runs without prompts. Use the host's question tool when a decision belongs to the user.\n\nEvery Assignment goes through the CLI: <!-- O2: three outcome steps, since their order is fixed. -->\n\n1. Run `assignment dispatch` with the draft's typed flags or `--id <id>` for a Ready Assignment. It writes the brief and returns the agent, model and effort (or a warm agent to continue) and a `prompt` value. Pass that value verbatim and keep the brief out of your context. Use absolute paths for package files named in the brief.\n2. Use the host's agent tool for a single specialist. Use an inline workflow when it helps coordinate several Assignments and supports the route. Record the agent with `assignment record <id> --agent <agent-id>` (`--failed` on launch failure), unless the launcher says it recorded it.\n3. Close with `assignment close <id> --outcome <o> --report-file <path>` using the specialist's original file. For a workflow, get the file from `assignment reports`. If the notice carries only text, save it verbatim first. Add `--accept \"<rationale>\"` once its evidence holds.\n\nSend an evidence gap back to the same specialist through the host's resume control, then close again. For a workflow agent, draft a follow-up with `--follow-up-of`.\n\n## Reuse\n\nReuse is the CLI's decision: `assignment dispatch` prints either `continue` with a warm agent id and the text to send, or a spawn. For `continue`, resume that agent and send the text. The CLI continues an idle specialist of the same role, model and effort whose context is relevant, and never one a review must be independent from. You only obey.\n\n## Stopping and resuming\n\nHonor cancellation or loss of authorization promptly with the host’s stop control. When a new requirement conflicts, stop or redirect only the affected work. Let valid work finish when repair costs less than a restart. Close stopped work with `--outcome stopped`.\n\nAfter a resume or compaction, `reconcile` is in context: continue from it, and close a Running Assignment as `interrupted` only once its agent is confirmed gone (the agent's status or its transcript; an exited parent session proves nothing). <!-- O22 -->\n";
@@ -30857,9 +30866,9 @@ var search_default2 = "## Searching\n\nWhen FFF is enabled and available, search
 
 var skills_default2 = `## Skills
 
-Load a skill when its description names your situation; each holds rules that matter only then, and a skill never outranks the user. <!-- O8, O16 -->
+Load a skill when its description names your situation, before acting on that part of the work and without waiting for the user to name it; each holds rules that matter only then, and a skill never outranks the user. <!-- O8, O16 -->
 
-Read the relevant HolyAgent skill file on demand.
+Read the matching HolyAgent skill file, keep its rules for the rest of that work, and read each when several apply. When you know a skill applies to a specialist's work, name its file in that specialist's brief; specialists also read a skill file themselves when their Assignment enters its situation.
 
 <!-- skill-router -->
 
@@ -31159,15 +31168,15 @@ var search_default3 = "## Searching\n\nWhen FFF is enabled and available, search
 
 var skills_default3 = `## Skills
 
-Classify the situation first, then load only the skill that matches it; each holds rules that matter only then. <!-- K9, K28: situation-specific rules load on demand and stay out of this prompt. -->
+Classify the situation first, then load each skill that matches it before acting on that part of the work, without waiting for the user to name it; each holds rules that matter only then. <!-- K9, K28: situation-specific rules live in skills and stay out of this prompt. -->
 
-Read the relevant HolyAgent skill file on demand.
+Read the matching HolyAgent skill file and keep its rules for the rest of that work. When you know a skill applies to a specialist's work, name its file in that specialist's brief; specialists also read a skill file themselves when their Assignment enters its situation.
 
 <!-- skill-router -->
 
 On resume and before state changes, load the state-mode skill for handoff durability.
 
-For an optimization task, load \`hillclimb\` and preserve the original baseline before source changes. Give its path to anyone changing or measuring the relevant behavior.
+When the task is multi-step work toward a verifiable, comparable or observable outcome, meaning it needs more than one change-and-check cycle or one check cannot confirm the result, load \`hillclimb\` and record the starting state (the original baseline, or the empty state plus written criteria for something new) before changing anything. Give its path to anyone changing or measuring the relevant behavior. Orchestrate such work with the same loop: lock the objective and acceptance criteria first and use the user criterion as stated, split the work into steps or Assignments, judge each delivery against the locked criteria with evidence rather than its report, keep what improved, redo or revert what did not, and stop when the criteria are met, no supported gain remains or only the user can make the next decision. Settle a criterion that the request and context leave ambiguous, or that a specialist reports as ambiguous, through \`ask_user_question\` under your asking rules. Keep the record light for small steps. A one-off edit, quick fix or single question stays direct.
 
 ## Visual work
 
@@ -31256,7 +31265,7 @@ A repository's convention does not waive a rule that needs the user's approval (
 
 var PI_SKILLS_FOLDER = "skills";
 var piSkillAccess = (family, root) => ({
-  load: "Read the relevant skill file when its situation applies.",
+  load: `Read the relevant skill file ${SPECIALIST_SKILL_TIMING}`,
   reference: (name) => `\`${root}/${PI_SKILLS_FOLDER}/${family}/${name}/SKILL.md\``
 });
 

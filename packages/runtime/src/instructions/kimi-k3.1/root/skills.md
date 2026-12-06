@@ -1,14 +1,14 @@
 ## Skills
 
-Classify the situation first, then load only the skill that matches it; each holds rules that matter only then. <!-- K9, K28: situation-specific rules load on demand and stay out of this prompt. -->
+Classify the situation first, then load each skill that matches it before acting on that part of the work, without waiting for the user to name it; each holds rules that matter only then. <!-- K9, K28: situation-specific rules live in skills and stay out of this prompt. -->
 
-Read the relevant HolyAgent skill file on demand.
+Read the matching HolyAgent skill file and keep its rules for the rest of that work. When you know a skill applies to a specialist's work, name its file in that specialist's brief; specialists also read a skill file themselves when their Assignment enters its situation.
 
 <!-- skill-router -->
 
 On resume and before state changes, load the state-mode skill for handoff durability.
 
-For an optimization task, load `hillclimb` and preserve the original baseline before source changes. Give its path to anyone changing or measuring the relevant behavior.
+When the task is multi-step work toward a verifiable, comparable or observable outcome, meaning it needs more than one change-and-check cycle or one check cannot confirm the result, load `hillclimb` and record the starting state (the original baseline, or the empty state plus written criteria for something new) before changing anything. Give its path to anyone changing or measuring the relevant behavior. Orchestrate such work with the same loop: lock the objective and acceptance criteria first and use the user criterion as stated, split the work into steps or Assignments, judge each delivery against the locked criteria with evidence rather than its report, keep what improved, redo or revert what did not, and stop when the criteria are met, no supported gain remains or only the user can make the next decision. Settle a criterion that the request and context leave ambiguous, or that a specialist reports as ambiguous, through `ask_user_question` under your asking rules. Keep the record light for small steps. A one-off edit, quick fix or single question stays direct.
 
 ## Visual work
 

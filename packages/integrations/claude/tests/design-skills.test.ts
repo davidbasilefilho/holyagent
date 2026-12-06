@@ -100,8 +100,8 @@ describe("the platform design skills", () => {
       "web-design",
     ])
     const platforms: Readonly<Record<string, string>> = {
-      "desktop-design": "native desktop surface",
-      "mobile-design": "phone and tablet experiences",
+      "desktop-design": "native desktop app on Windows, macOS or GNOME",
+      "mobile-design": "iOS, iPadOS or Android app",
       "tui-design": "terminal UI or interactive command-line tool",
       "web-design": "website or web app",
     }

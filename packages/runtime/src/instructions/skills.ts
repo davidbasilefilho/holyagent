@@ -300,9 +300,9 @@ export const SKILL_CATEGORIES: ReadonlyArray<{
       "Design and review checklists for web, mobile, desktop and terminal interfaces: layout, interaction, accessibility and visual acceptance.",
   },
   {
-    name: "optimization",
+    name: "iteration",
     description:
-      "Improve a measurable or visual outcome iteratively with small reversible changes against a repeatable baseline, keeping only verified gains.",
+      "Build, fix, improve or coordinate multi-step work toward any verifiable, comparable or observable outcome (performance, security, visual, behavior, factual accuracy, documentation, a new project) with small reversible steps judged against fixed criteria and a baseline, keeping only gains the evidence supports.",
   },
 ]
 
@@ -320,18 +320,18 @@ export const OWNED_SKILLS: ReadonlyArray<{
 }> = [
   {
     name: "babysit",
-    when: "a relevant push, PR or merge needs exact-revision checks, reviews or authorized outputs verified",
+    when: "you push commits that trigger CI, open or update a PR, or merge one, and its exact-revision checks, reviews and authorized outputs need following",
     roles: ["root"],
   },
   {
     name: "dev-server",
-    when: "a web app or served static build, a terminal UI, a desktop or mobile app needs a shared render target",
+    when: "visual work needs a shared render target (a web app or served static build, a terminal UI, a desktop or mobile app)",
     roles: ["root", "Worker.operations"],
   },
   {
     name: "hillclimb",
-    standalone: "optimization",
-    when: "the task asks for iterative improvement against a measurable or visual criterion, including performance",
+    standalone: "iteration",
+    when: "the task is multi-step building, fixing, improving or coordinating work toward a verifiable, comparable or observable outcome (performance, security, visual, behavior, factual accuracy, documentation, a new project) that needs more than one change-and-check cycle or whose result one check cannot confirm; a one-off edit or fix stays direct",
     roles: [
       "root",
       "Worker.implementation",
@@ -344,33 +344,41 @@ export const OWNED_SKILLS: ReadonlyArray<{
   },
   {
     name: "instruction-writing",
-    when: "writing or reviewing model-facing instructions",
+    when: "writing, changing or reviewing text a model reads (prompts, skills, agent instructions, AGENTS.md, briefs)",
     roles: ["root", "Worker.implementation", "Reviewer.artifact"],
   },
-  { name: "state-mode", when: "a clone has no Intent yet", roles: ["root"] },
-  { name: "user-busy", when: "the user is away or says not to ask", roles: ["root"] },
+  {
+    name: "state-mode",
+    when: "a clone has no Intent yet, or work is resumed or handed off",
+    roles: ["root"],
+  },
+  {
+    name: "user-busy",
+    when: "the user is away, busy or says not to ask",
+    roles: ["root"],
+  },
   {
     name: "web-design",
     standalone: "design",
-    when: "the selected platform is web",
+    when: "the work builds, changes or reviews a website or web app",
     roles: ["root", "Worker.visual", "Reviewer.visual"],
   },
   {
     name: "mobile-design",
     standalone: "design",
-    when: "the selected platform is mobile",
+    when: "the work builds, changes or reviews an iOS, iPadOS or Android app",
     roles: ["root", "Worker.visual", "Reviewer.visual"],
   },
   {
     name: "desktop-design",
     standalone: "design",
-    when: "the selected platform is desktop",
+    when: "the work builds, changes or reviews a native desktop app",
     roles: ["root", "Worker.visual", "Reviewer.visual"],
   },
   {
     name: "tui-design",
     standalone: "design",
-    when: "the selected platform is terminal UI",
+    when: "the work builds, changes or reviews a terminal UI or interactive command-line tool",
     roles: ["root", "Worker.visual", "Reviewer.visual"],
   },
 ]
@@ -437,8 +445,8 @@ const STANDALONE_REWRITES: ReadonlyArray<readonly [from: string, to: string]> = 
     "a behavior check that you run in a terminal session",
   ],
   [
-    "Use the relevant platform design skill for its checklist and `dev-server` for a shared render target. Follow the root's procedures for visual acceptance and evidence arbitration.",
-    "Use the relevant platform design skill, when installed, for its checklist.",
+    "use the relevant platform design skill for its checklist and `dev-server` for a shared render target. Follow the root's procedures for visual acceptance and evidence arbitration.",
+    "use the relevant platform design skill, when installed, for its checklist.",
   ],
 ]
 
@@ -483,6 +491,13 @@ export const standaloneSkillFiles = (
     }
     return neutral
   })
+
+/**
+ * When a specialist loads a skill, which every host's `load` sentence ends with: the specialist
+ * acts on the match itself, since a brief cannot foresee every situation its work enters.
+ */
+export const SPECIALIST_SKILL_TIMING =
+  "when your Assignment enters its situation, before acting on that part of the work and without waiting for the brief to name it; keep its rules for the rest of that work, and load each when several apply."
 
 /** How a harness names an owned skill to a model, and how a specialist is told to load one. */
 export interface SkillAccess {
