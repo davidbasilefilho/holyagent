@@ -57,6 +57,7 @@
         ]
       },
       {
+        "matcher": "^(?!(?:Read|Grep|Glob|LSP|ToolSearch|WebFetch|WebSearch|TodoWrite|TaskCreate|TaskGet|TaskList|TaskUpdate)$)",
         "hooks": [
           {
             "type": "command",
