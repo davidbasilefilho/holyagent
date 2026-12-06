@@ -247,6 +247,36 @@ describe.each(FAMILIES)("instruction sources of family %s", (family) => {
     expect(design?.content).toContain("fluid component and route animation")
   })
 
+  test("has the root record the locked goal in the Intent and the specialist support each served criterion", async () => {
+    const root = ["root/delegating.md", "root/skills.md"]
+      .map((file) => read(join(FAMILY, file)))
+      .join("\n")
+    for (const usage of [
+      "in the Intent's goal when one is in use",
+      "On `intent create` or `intent update`, record each criterion the user states, verbatim, with `--criterion`",
+      "with `--addition` and its why (`checkable` or `guardrail`)",
+      "with `--assumption`",
+      "Enter the starting-state record with `intent baseline` (a summary, and the record's path as `--evidence`) before the first trial",
+      "Adding the goal to an existing Intent, a later criterion (a guardrail added mid-run included) and any edit or removal of a criterion are material updates (`intent update … --material`)",
+      "clear the baseline",
+      "`intent update --assumption`",
+      "a reading the user settles becomes the criterion itself through a material update, not a requirement",
+      "a light step included, `--serves` with the ids of the criteria it can evidence (shown by `intent show`)",
+      "a support line for each",
+    ])
+      expect(root).toContain(usage)
+    expect(root).not.toContain("leaves the goal empty")
+    expect(root).not.toContain("[kind[(threshold)]:]")
+    expect(read(join(FAMILY, "specialist/report.md"))).toContain(
+      "When the brief lists goal criteria the Assignment serves, give each its own line, starting with its id (its text also works).",
+    )
+    // The standalone iteration skill names no root or CLI, so the goal fields live in the root text only.
+    const skills = await Effect.runPromise(skillFiles(family, () => "test source"))
+    const hillclimb = skills.find((skill) => skill.path === "hillclimb/SKILL.md")?.content ?? ""
+    for (const usage of ["intent baseline", "--serves", "--criterion", "--addition"])
+      expect(hillclimb).not.toContain(usage)
+  })
+
   test("start the bundled CLI only in the form the family documents", () => {
     CLI_CHECKS[family](instructionFiles(FAMILY))
   })

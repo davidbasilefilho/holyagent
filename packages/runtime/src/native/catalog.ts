@@ -40,6 +40,7 @@ export const CAPABILITIES: Readonly<Record<string, Capability>> = {
   "intent show": supported(intent.schemas.show, intent.show),
   "intent list": supported(intent.schemas.list, intent.list),
   "intent update": supported(intent.schemas.update, intent.update),
+  "intent baseline": supported(intent.schemas.baseline, intent.baseline),
   "intent close": supported(intent.schemas.close, intent.close),
   "intent reopen": supported(intent.schemas.reopen, intent.reopen),
   "intent use": supported(intent.schemas.use, intent.use),

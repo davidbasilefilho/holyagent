@@ -18,6 +18,7 @@ export type Capability =
   | "intent.show"
   | "intent.list"
   | "intent.update"
+  | "intent.baseline"
   | "intent.close"
   | "intent.reopen"
   | "intent.use"

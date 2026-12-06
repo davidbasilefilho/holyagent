@@ -5751,6 +5751,118 @@ class SpecialistNotRecorded extends TaggedError2("SpecialistNotRecorded") {
   }
 }
 
+class CriterionLocked extends TaggedError2("CriterionLocked") {
+  get message() {
+    return `Criterion ${this.id} is the user's; ${this.action} it only with a material update (--material)`;
+  }
+}
+
+class CriteriaChangeNotMaterial extends TaggedError2("CriteriaChangeNotMaterial") {
+  get message() {
+    return "Changing the goal criteria is a material change: it moves the revision and clears the baseline, so pass --material";
+  }
+}
+
+class AdditionWithoutWhy extends TaggedError2("AdditionWithoutWhy") {
+  get message() {
+    return `The addition "${this.text}" needs a why: checkable or guardrail`;
+  }
+}
+
+class UnknownCriterion extends TaggedError2("UnknownCriterion") {
+  get message() {
+    return `Intent ${this.intentId} has no goal criterion ${this.ids.join(", ")}; ${this.known.length === 0 ? "it has none" : `it has ${this.known.join(", ")}`}`;
+  }
+}
+
+class BaselineAlreadyRecorded extends TaggedError2("BaselineAlreadyRecorded") {
+  get message() {
+    return `Intent ${this.intentId} already has its baseline at revision ${this.revision}; a criteria change clears it and a new revision allows another`;
+  }
+}
+
+class NoGoalCriteria extends TaggedError2("NoGoalCriteria") {
+  get message() {
+    return `Intent ${this.intentId} has no goal criteria to record a baseline against`;
+  }
+}
+
+var Text = String5.check(isPattern2(/\S/));
+var Revision = Int.check(isGreaterThanOrEqualTo2(1));
+var INSTANT = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?Z$/;
+var isInstant = (text) => {
+  const match = INSTANT.exec(text);
+  if (match === null || Number.isNaN(Date.parse(text)))
+    return false;
+  const [year, month, day, hour, minute, second] = match.slice(1).map(Number);
+  const date = new Date(text);
+  return date.getUTCFullYear() === year && date.getUTCMonth() + 1 === month && date.getUTCDate() === day && date.getUTCHours() === hour && date.getUTCMinutes() === minute && date.getUTCSeconds() === second;
+};
+var Timestamp = String5.check(makeFilter2((text) => isInstant(text) || "a real UTC instant such as 2026-01-02T03:04:05Z"));
+var TextList = ArraySchema(Text);
+
+var CriterionId = String5.check(isPattern2(/^c[1-9]\d*$/));
+var CriterionKind = Literals(["metric", "check", "rubric", "observation"]);
+var AdditionWhy = Literals(["checkable", "guardrail"]);
+var GoalCriterion = Struct({
+  id: CriterionId,
+  text: Text,
+  source: Literals(["user", "addition"]),
+  why: optionalKey2(AdditionWhy),
+  kind: CriterionKind,
+  threshold: optionalKey2(Text)
+}).check(makeFilter2((criterion) => criterion.source === "addition" === (criterion.why !== undefined) ? undefined : "an addition says why it was added, and a user criterion does not"));
+var Baseline = Struct({
+  summary: Text,
+  evidence: Text,
+  sha: optionalKey2(Text),
+  revision: Revision,
+  at: Timestamp
+});
+var Goal = Struct({
+  criteria: ArraySchema(GoalCriterion),
+  issued: Int.check(isGreaterThanOrEqualTo2(0)),
+  assumptions: TextList,
+  baseline: optionalKey2(Baseline)
+}).check(makeFilter2((goal) => {
+  const numbers = goal.criteria.map((criterion) => Number(criterion.id.slice(1)));
+  if (new Set(numbers).size !== numbers.length)
+    return "goal criteria have distinct ids";
+  if (numbers.some((number) => number > goal.issued))
+    return "a goal criterion id is within the ids issued";
+  return;
+}));
+var CriterionInput = Struct({
+  text: Text,
+  kind: optionalKey2(CriterionKind),
+  threshold: optionalKey2(Text)
+});
+var AdditionInput = Struct({
+  ...CriterionInput.fields,
+  why: optionalKey2(AdditionWhy)
+});
+var CriterionEdit = Struct({
+  id: CriterionId,
+  text: optionalKey2(Text),
+  kind: optionalKey2(CriterionKind),
+  threshold: optionalKey2(Text)
+});
+var GoalDraftFields = {
+  criteria: optionalKey2(ArraySchema(CriterionInput)),
+  additions: optionalKey2(ArraySchema(AdditionInput)),
+  assumptions: optionalKey2(TextList)
+};
+var GoalUpdateFields = {
+  ...GoalDraftFields,
+  editCriteria: optionalKey2(ArraySchema(CriterionEdit)),
+  removeCriteria: optionalKey2(ArraySchema(CriterionId))
+};
+var BaselineInput = Struct({
+  summary: Text,
+  evidence: Text,
+  sha: optionalKey2(Text)
+});
+
 var identifier2 = (kind) => String5.check(isPattern2(new RegExp(`^${kind}-[a-z0-9]+(?:-[a-z0-9]+)*$`)));
 var IntentId = identifier2("intent");
 var AssignmentId = identifier2("assignment");
@@ -5778,20 +5890,6 @@ var PortablePath = String5.check(makeFilter2((path) => pathProblem(path) ?? unde
 var WHOLE_TREE = ".";
 var ownershipProblem = (path) => path === WHOLE_TREE ? undefined : pathProblem(path);
 var OwnershipPath = String5.check(makeFilter2((path) => ownershipProblem(path) ?? undefined));
-
-var Text = String5.check(isPattern2(/\S/));
-var Revision = Int.check(isGreaterThanOrEqualTo2(1));
-var INSTANT = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?Z$/;
-var isInstant = (text) => {
-  const match = INSTANT.exec(text);
-  if (match === null || Number.isNaN(Date.parse(text)))
-    return false;
-  const [year, month, day, hour, minute, second] = match.slice(1).map(Number);
-  const date = new Date(text);
-  return date.getUTCFullYear() === year && date.getUTCMonth() + 1 === month && date.getUTCDate() === day && date.getUTCHours() === hour && date.getUTCMinutes() === minute && date.getUTCSeconds() === second;
-};
-var Timestamp = String5.check(makeFilter2((text) => isInstant(text) || "a real UTC instant such as 2026-01-02T03:04:05Z"));
-var TextList = ArraySchema(Text);
 
 var Role = Literals(["Explorer", "Librarian", "Worker", "Reviewer"]);
 var Task = Literals([
@@ -5906,7 +6004,8 @@ var Acceptance = Struct({
   carriedFrom: optionalKey2(Revision),
   rationale: Text,
   criteria: ArraySchema(Struct({ criterion: Text, support: Text })),
-  evidence: ArraySchema(Struct({ label: Text, support: Text }))
+  evidence: ArraySchema(Struct({ label: Text, support: Text })),
+  goal: optionalKey2(ArraySchema(Struct({ criterion: CriterionId, support: Text })))
 });
 var Specialist = Struct({
   agentId: optionalKey2(AgentId),
@@ -5943,6 +6042,7 @@ var AssignmentDraft = Struct({
   dependencies: ArraySchema(AssignmentId).pipe(withDecodingDefaultKey(succeed5([]))),
   independentFrom: ArraySchema(AssignmentId).pipe(withDecodingDefaultKey(succeed5([]))),
   followUpOf: optionalKey2(AssignmentId),
+  serves: optionalKey2(ArraySchema(CriterionId)),
   screen: optionalKey2(Boolean3)
 });
 var fields = {
@@ -5962,6 +6062,7 @@ var fields = {
   dependencies: ArraySchema(AssignmentId),
   independentFrom: ArraySchema(AssignmentId),
   followUpOf: optionalKey2(AssignmentId),
+  serves: optionalKey2(ArraySchema(CriterionId)),
   screen: optionalKey2(Boolean3),
   specialist: optionalKey2(Specialist),
   result: optionalKey2(Text),
@@ -6109,7 +6210,9 @@ var USAGE_ERRORS = new Set([
   "InvalidDraft",
   "InvalidPath",
   "MissingOwnership",
-  "UnknownRecord"
+  "UnknownRecord",
+  "UnknownCriterion",
+  "AdditionWithoutWhy"
 ]);
 var REFUSED_ERRORS = new Set([
   "DuplicateRecord",
@@ -6121,6 +6224,10 @@ var REFUSED_ERRORS = new Set([
   "OwnershipConflict",
   "DependencyNotAccepted",
   "InsufficientAcceptance",
+  "CriterionLocked",
+  "CriteriaChangeNotMaterial",
+  "BaselineAlreadyRecorded",
+  "NoGoalCriteria",
   "SpecialistMismatch",
   "SpecialistNotRecorded",
   "MigrationRefused",
@@ -6145,6 +6252,12 @@ var HINTS = {
   DirectStartRefused: "Dispatch it to a specialist with `holyagent assignment dispatch <id>`; direct work is for the root's own writing.",
   OwnershipConflict: "Wait for the Running writer to close, or narrow the ownership paths.",
   DependencyNotAccepted: "Close and accept the dependency first (`holyagent assignment accept <id>`), then dispatch.",
+  UnknownCriterion: "List the goal criterion ids with `holyagent intent show`; an Intent without a goal holds none.",
+  AdditionWithoutWhy: "Say why the addition is there: checkable (the user's words imply a check) or guardrail (it guards against harm).",
+  CriterionLocked: "Run the same `holyagent intent update` again with --material; it moves the revision and clears the baseline.",
+  CriteriaChangeNotMaterial: "Run the same `holyagent intent update` again with --material; it moves the revision and clears the baseline.",
+  BaselineAlreadyRecorded: "Keep the recorded baseline, or change the criteria materially first (`holyagent intent update --material`) to record a new one.",
+  NoGoalCriteria: "Give the Intent goal criteria first, with `holyagent intent update --criterion <text> --material`.",
   SpecialistMismatch: "Record the agent that was actually launched, or dispatch again.",
   SpecialistNotRecorded: "Run `holyagent assignment record <id> --agent <agentId>` first, or close with another outcome.",
   MigrationRefused: "Run `holyagent-cli migrate --dry-run` to see everything that blocks it. Settle a Running legacy Assignment with the legacy tool first; the command never overwrites an existing .holyagent record.",

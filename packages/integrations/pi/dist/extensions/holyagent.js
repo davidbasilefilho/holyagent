@@ -10261,7 +10261,47 @@ class SpecialistNotRecorded extends TaggedError2("SpecialistNotRecorded") {
   }
 }
 
-var decodeInput = (schema, input) => decodeUnknownEffect2(schema, { onExcessProperty: "error" })(input).pipe(mapError2((error) => new InvalidDraft({ message: error.message })));
+class CriterionLocked extends TaggedError2("CriterionLocked") {
+  get message() {
+    return `Criterion ${this.id} is the user's; ${this.action} it only with a material update (--material)`;
+  }
+}
+
+class CriteriaChangeNotMaterial extends TaggedError2("CriteriaChangeNotMaterial") {
+  get message() {
+    return "Changing the goal criteria is a material change: it moves the revision and clears the baseline, so pass --material";
+  }
+}
+
+class AdditionWithoutWhy extends TaggedError2("AdditionWithoutWhy") {
+  get message() {
+    return `The addition "${this.text}" needs a why: checkable or guardrail`;
+  }
+}
+
+class UnknownCriterion extends TaggedError2("UnknownCriterion") {
+  get message() {
+    return `Intent ${this.intentId} has no goal criterion ${this.ids.join(", ")}; ${this.known.length === 0 ? "it has none" : `it has ${this.known.join(", ")}`}`;
+  }
+}
+
+class BaselineAlreadyRecorded extends TaggedError2("BaselineAlreadyRecorded") {
+  get message() {
+    return `Intent ${this.intentId} already has its baseline at revision ${this.revision}; a criteria change clears it and a new revision allows another`;
+  }
+}
+
+class NoGoalCriteria extends TaggedError2("NoGoalCriteria") {
+  get message() {
+    return `Intent ${this.intentId} has no goal criteria to record a baseline against`;
+  }
+}
+
+var MARKER = /^\[(?:non-)?blocking\]\s*/i;
+var DIMENSION = /\s*\((?:behavior|regressions|tests|scope|style|repo-standards)\)$/i;
+var TRAILING = /[\s.,;:!?*_`]+$/;
+var LEADING = /^(?:[\s*_`>•+-]+|\d+[.)]\s+|\[[ xX]\](?=\s))+/;
+var normalizedKey = (text) => text.replace(LEADING, "").replace(MARKER, "").replace(/\s+/g, " ").replace(TRAILING, "").replace(DIMENSION, "").replace(TRAILING, "").replace(/[-_\s]+/g, " ").toLowerCase();
 
 var Text = String5.check(isPattern2(/\S/));
 var Revision = Int.check(isGreaterThanOrEqualTo2(1));
@@ -10276,6 +10316,151 @@ var isInstant = (text) => {
 };
 var Timestamp = String5.check(makeFilter2((text) => isInstant(text) || "a real UTC instant such as 2026-01-02T03:04:05Z"));
 var TextList = ArraySchema(Text);
+
+var CriterionId = String5.check(isPattern2(/^c[1-9]\d*$/));
+var CriterionKind = Literals(["metric", "check", "rubric", "observation"]);
+var AdditionWhy = Literals(["checkable", "guardrail"]);
+var GoalCriterion = Struct({
+  id: CriterionId,
+  text: Text,
+  source: Literals(["user", "addition"]),
+  why: optionalKey2(AdditionWhy),
+  kind: CriterionKind,
+  threshold: optionalKey2(Text)
+}).check(makeFilter2((criterion) => criterion.source === "addition" === (criterion.why !== undefined) ? undefined : "an addition says why it was added, and a user criterion does not"));
+var Baseline = Struct({
+  summary: Text,
+  evidence: Text,
+  sha: optionalKey2(Text),
+  revision: Revision,
+  at: Timestamp
+});
+var Goal = Struct({
+  criteria: ArraySchema(GoalCriterion),
+  issued: Int.check(isGreaterThanOrEqualTo2(0)),
+  assumptions: TextList,
+  baseline: optionalKey2(Baseline)
+}).check(makeFilter2((goal) => {
+  const numbers = goal.criteria.map((criterion) => Number(criterion.id.slice(1)));
+  if (new Set(numbers).size !== numbers.length)
+    return "goal criteria have distinct ids";
+  if (numbers.some((number) => number > goal.issued))
+    return "a goal criterion id is within the ids issued";
+  return;
+}));
+var CriterionInput = Struct({
+  text: Text,
+  kind: optionalKey2(CriterionKind),
+  threshold: optionalKey2(Text)
+});
+var AdditionInput = Struct({
+  ...CriterionInput.fields,
+  why: optionalKey2(AdditionWhy)
+});
+var CriterionEdit = Struct({
+  id: CriterionId,
+  text: optionalKey2(Text),
+  kind: optionalKey2(CriterionKind),
+  threshold: optionalKey2(Text)
+});
+var GoalDraftFields = {
+  criteria: optionalKey2(ArraySchema(CriterionInput)),
+  additions: optionalKey2(ArraySchema(AdditionInput)),
+  assumptions: optionalKey2(TextList)
+};
+var GoalUpdateFields = {
+  ...GoalDraftFields,
+  editCriteria: optionalKey2(ArraySchema(CriterionEdit)),
+  removeCriteria: optionalKey2(ArraySchema(CriterionId))
+};
+var BaselineInput = Struct({
+  summary: Text,
+  evidence: Text,
+  sha: optionalKey2(Text)
+});
+var criterionOf = (id, input, source) => ({
+  id,
+  text: input.text,
+  source,
+  ...source === "addition" && input.why !== undefined ? { why: input.why } : {},
+  kind: input.kind ?? "check",
+  ...input.threshold === undefined ? {} : { threshold: input.threshold }
+});
+var changeGoal = (intentId, current, change, material) => gen2(function* () {
+  const additions = change.additions ?? [];
+  for (const addition of additions)
+    if (addition.why === undefined)
+      return yield* new AdditionWithoutWhy({ text: addition.text });
+  const existing = current?.criteria ?? [];
+  const edits = change.editCriteria ?? [];
+  const removals = change.removeCriteria ?? [];
+  const known = existing.map((criterion) => criterion.id);
+  const unknown = [...edits.map(({ id }) => id), ...removals].filter((id) => !known.includes(id));
+  if (unknown.length > 0)
+    return yield* new UnknownCriterion({ intentId, ids: unknown, known });
+  const touched = [...edits.map(({ id }) => id), ...removals];
+  const repeated = touched.find((id, index) => touched.indexOf(id) !== index);
+  if (repeated !== undefined)
+    return yield* new InvalidDraft({
+      message: `Criterion ${repeated} is edited or removed more than once`
+    });
+  const idle = edits.find((edit) => {
+    const criterion = existing.find(({ id }) => id === edit.id);
+    return (edit.text === undefined || edit.text === criterion?.text) && (edit.kind === undefined || edit.kind === criterion?.kind) && (edit.threshold === undefined || edit.threshold === criterion?.threshold);
+  });
+  if (idle !== undefined)
+    return yield* new InvalidDraft({
+      message: `The edit of criterion ${idle.id} changes nothing: give a text, kind or threshold that differs from its own`
+    });
+  const added = [...change.criteria ?? [], ...additions];
+  const changesCriteria = added.length + edits.length + removals.length > 0;
+  if (changesCriteria && !material) {
+    const locked = [
+      ...edits.map(({ id }) => ({ id, action: "edit" })),
+      ...removals.map((id) => ({ id, action: "remove" }))
+    ].find(({ id }) => existing.find((criterion) => criterion.id === id)?.source === "user");
+    if (locked !== undefined)
+      return yield* new CriterionLocked(locked);
+    return yield* new CriteriaChangeNotMaterial;
+  }
+  const assumptions = [...current?.assumptions ?? [], ...change.assumptions ?? []];
+  if (!changesCriteria && current === undefined && assumptions.length === 0)
+    return;
+  let issued = current?.issued ?? 0;
+  const kept = existing.filter((criterion) => !removals.includes(criterion.id)).map((criterion) => {
+    const edit = edits.find(({ id }) => id === criterion.id);
+    return edit === undefined ? criterion : {
+      ...criterion,
+      text: edit.text ?? criterion.text,
+      kind: edit.kind ?? criterion.kind,
+      ...edit.threshold === undefined ? criterion.threshold === undefined ? {} : { threshold: criterion.threshold } : { threshold: edit.threshold }
+    };
+  });
+  const created = [
+    ...(change.criteria ?? []).map((input) => {
+      issued += 1;
+      return criterionOf(`c${issued}`, input, "user");
+    }),
+    ...additions.map((input) => {
+      issued += 1;
+      return criterionOf(`c${issued}`, input, "addition");
+    })
+  ];
+  const criteria = [...kept, ...created];
+  const texts = criteria.map((criterion) => criterion.text);
+  const keys = texts.map(normalizedKey);
+  const repeatedText = texts.find((_, index) => keys.indexOf(keys[index] ?? "") !== index);
+  if (repeatedText !== undefined)
+    return yield* new InvalidDraft({ message: `Duplicate goal criterion: ${repeatedText}` });
+  return {
+    criteria,
+    issued,
+    assumptions,
+    ...current?.baseline === undefined || changesCriteria ? {} : { baseline: current.baseline }
+  };
+});
+
+var decodeInput = (schema, input) => decodeUnknownEffect2(schema, { onExcessProperty: "error" })(input).pipe(mapError2((error) => new InvalidDraft({ message: error.message })));
 
 var findIntent = (project, id) => {
   const found = project.intents.find((intent) => intent.id === id);
@@ -10292,10 +10477,19 @@ var AcceptanceInput = Struct({
   rationale: Text,
   criteria: ArraySchema(Struct({ criterion: Text, support: Text })),
   evidence: ArraySchema(Struct({ label: Text, support: Text })),
+  goal: optionalKey2(ArraySchema(Struct({ criterion: CriterionId, support: Text }))),
   carryForward: optionalKey2(Boolean3)
 });
-var coverageProblem = (assignment, input) => {
+var coverageProblem = (assignment, intent, input) => {
+  const live = intent.goal?.criteria ?? [];
+  const served = (assignment.serves ?? []).filter((id) => live.some((c) => c.id === id));
   const checks = [
+    {
+      what: "goal criterion",
+      declared: served,
+      required: served,
+      given: (input.goal ?? []).map(({ criterion }) => criterion)
+    },
     {
       what: "criterion",
       declared: assignment.criteria.map((criterion) => criterion.text),
@@ -10338,7 +10532,7 @@ var acceptOn = (assignment, intent, raw) => gen2(function* () {
     });
   if (from !== intent.revision && input.carryForward !== true)
     return yield* new StaleRevision({ given: from, live: intent.revision });
-  const problem = coverageProblem(assignment, input);
+  const problem = coverageProblem(assignment, intent, input);
   if (problem !== undefined)
     return yield* new InsufficientAcceptance({ id: assignment.id, detail: problem });
   const acceptance = {
@@ -10346,7 +10540,8 @@ var acceptOn = (assignment, intent, raw) => gen2(function* () {
     ...from === intent.revision ? {} : { carriedFrom: workedAt },
     rationale: input.rationale,
     criteria: input.criteria,
-    evidence: input.evidence
+    evidence: input.evidence,
+    ...input.goal === undefined || input.goal.length === 0 ? {} : { goal: input.goal }
   };
   return { ...assignment, acceptance };
 });
@@ -10421,7 +10616,8 @@ var Acceptance = Struct({
   carriedFrom: optionalKey2(Revision),
   rationale: Text,
   criteria: ArraySchema(Struct({ criterion: Text, support: Text })),
-  evidence: ArraySchema(Struct({ label: Text, support: Text }))
+  evidence: ArraySchema(Struct({ label: Text, support: Text })),
+  goal: optionalKey2(ArraySchema(Struct({ criterion: CriterionId, support: Text })))
 });
 var Specialist = Struct({
   agentId: optionalKey2(AgentId),
@@ -10458,6 +10654,7 @@ var AssignmentDraft = Struct({
   dependencies: ArraySchema(AssignmentId).pipe(withDecodingDefaultKey(succeed6([]))),
   independentFrom: ArraySchema(AssignmentId).pipe(withDecodingDefaultKey(succeed6([]))),
   followUpOf: optionalKey2(AssignmentId),
+  serves: optionalKey2(ArraySchema(CriterionId)),
   screen: optionalKey2(Boolean3)
 });
 var fields = {
@@ -10477,6 +10674,7 @@ var fields = {
   dependencies: ArraySchema(AssignmentId),
   independentFrom: ArraySchema(AssignmentId),
   followUpOf: optionalKey2(AssignmentId),
+  serves: optionalKey2(ArraySchema(CriterionId)),
   screen: optionalKey2(Boolean3),
   specialist: optionalKey2(Specialist),
   result: optionalKey2(Text),
@@ -10533,6 +10731,14 @@ var createAssignment = (project, rawDraft, rawCreation) => gen2(function* () {
     if (repeated !== undefined)
       return yield* new InvalidDraft({ message: `Duplicate ${what}: ${repeated}` });
   }
+  const served = draft.serves ?? [];
+  const repeatedServed = served.find((id, index) => served.indexOf(id) !== index);
+  if (repeatedServed !== undefined)
+    return yield* new InvalidDraft({ message: `Duplicate served criterion: ${repeatedServed}` });
+  const held = intent.goal?.criteria.map((criterion) => criterion.id) ?? [];
+  const missing = served.filter((id) => !held.includes(id));
+  if (missing.length > 0)
+    return yield* new UnknownCriterion({ intentId: intent.id, ids: missing, known: held });
   const siblings = new Set(project.assignments.filter((row) => row.intentId === intent.id).map((row) => row.id));
   const unknown = relatedIds(draft).find((id) => !siblings.has(id));
   if (unknown !== undefined)
@@ -10554,6 +10760,7 @@ var createAssignment = (project, rawDraft, rawCreation) => gen2(function* () {
     dependencies: draft.dependencies,
     independentFrom: draft.independentFrom,
     ...draft.followUpOf === undefined ? {} : { followUpOf: draft.followUpOf },
+    ...served.length === 0 ? {} : { serves: served },
     ...draft.screen === true ? { screen: true } : {},
     createdAt: creation.now
   };
@@ -13630,18 +13837,21 @@ var Intent = Struct({
   revision: Revision,
   state: IntentState,
   closeReason: optionalKey2(Text),
+  goal: optionalKey2(Goal),
   createdAt: Timestamp
 }).check(makeFilter2((intent) => intent.state === "Closed" === (intent.closeReason !== undefined) ? undefined : "a closed Intent records why it closed, and an open one does not"));
 var IntentDraft = Struct({
   id: IntentId,
   objective: Text,
   requirements: optionalKey2(TextList),
+  ...GoalDraftFields,
   now: Timestamp
 });
 var createIntent = (project, input) => gen2(function* () {
   const draft = yield* decodeInput(IntentDraft, input);
   if (project.intents.some((existing) => existing.id === draft.id))
     return yield* new DuplicateRecord({ kind: "intent", id: draft.id });
+  const goal = yield* changeGoal(draft.id, undefined, draft, true);
   const intent = {
     id: draft.id,
     slug: slugOf(draft.objective),
@@ -13649,6 +13859,7 @@ var createIntent = (project, input) => gen2(function* () {
     requirements: draft.requirements ?? [],
     revision: 1,
     state: "Open",
+    ...goal === undefined ? {} : { goal },
     createdAt: draft.now
   };
   return { intent, intents: [intent] };
@@ -13656,17 +13867,40 @@ var createIntent = (project, input) => gen2(function* () {
 var IntentUpdate = Struct({
   objective: optionalKey2(Text),
   requirements: optionalKey2(TextList),
+  ...GoalUpdateFields,
   material: Boolean3
 });
 var updateIntent = (project, intentId, input) => gen2(function* () {
   const update = yield* decodeInput(IntentUpdate, input);
   const current = yield* findIntent(project, intentId);
   yield* requireOpen(current);
+  const goal = yield* changeGoal(current.id, current.goal, update, update.material);
+  const { goal: _goal, ...rest } = current;
   const intent = {
-    ...current,
+    ...rest,
     objective: update.objective ?? current.objective,
     requirements: update.requirements ?? current.requirements,
-    revision: update.material ? current.revision + 1 : current.revision
+    revision: update.material ? current.revision + 1 : current.revision,
+    ...goal === undefined ? {} : { goal }
+  };
+  return { intent, intents: [intent] };
+});
+var recordBaseline = (project, intentId, input, now) => gen2(function* () {
+  const baseline = yield* decodeInput(BaselineInput, input);
+  const at = yield* decodeInput(Timestamp, now);
+  const current = yield* findIntent(project, intentId);
+  yield* requireOpen(current);
+  const goal = current.goal;
+  if (goal === undefined || goal.criteria.length === 0)
+    return yield* new NoGoalCriteria({ intentId: current.id });
+  if (goal.baseline?.revision === current.revision)
+    return yield* new BaselineAlreadyRecorded({
+      intentId: current.id,
+      revision: current.revision
+    });
+  const intent = {
+    ...current,
+    goal: { ...goal, baseline: { ...baseline, revision: current.revision, at } }
   };
   return { intent, intents: [intent] };
 });
@@ -14272,16 +14506,11 @@ var evidenceEntries = (report) => {
   }
   return entries;
 };
-var MARKER = /^\[(?:non-)?blocking\]\s*/i;
-var DIMENSION = /\s*\((?:behavior|regressions|tests|scope|style|repo-standards)\)$/i;
-var TRAILING = /[\s.,;:!?*_`]+$/;
-var LEADING = /^(?:[\s*_`>•+-]+|\d+[.)]\s+|\[[ xX]\](?=\s))+/;
-var normalized = (text) => text.replace(LEADING, "").replace(MARKER, "").replace(/\s+/g, " ").replace(TRAILING, "").replace(DIMENSION, "").replace(TRAILING, "").replace(/[-_\s]+/g, " ").toLowerCase();
 var HAS_TEXT = /[\p{L}\p{N}]/u;
 var ownerOf = (entry, known) => {
   let bare;
   for (let at = entry.lastIndexOf(":");at > 0; at = entry.lastIndexOf(":", at - 1)) {
-    const keys = known.get(normalized(entry.slice(0, at)));
+    const keys = known.get(normalizedKey(entry.slice(0, at)));
     if (keys === undefined)
       continue;
     const support = entry.slice(at + 1).trim();
@@ -14295,17 +14524,18 @@ var labelOf = (text) => {
   const colon = text.indexOf(":");
   return colon > 0 ? text.slice(0, colon) : text;
 };
-var acceptanceFrom = (assignment, report, rationale, carryForward) => {
+var acceptanceFrom = (assignment, report, rationale, carryForward, goal = []) => {
+  const goalKey = (id) => `\x00goal:${id}`;
   const keys = [
     ...new Set([...assignment.criteria.map(({ text }) => text), ...assignment.evidence])
   ];
   const known = new Map;
   const name = (text, key) => known.set(text, (known.get(text) ?? new Set).add(key));
   for (const key of keys)
-    name(normalized(key), key);
+    name(normalizedKey(key), key);
   const labels = new Map;
   for (const { text } of assignment.criteria) {
-    const label = normalized(labelOf(text));
+    const label = normalizedKey(labelOf(text));
     if (label !== "")
       labels.set(label, (labels.get(label) ?? new Set).add(text));
   }
@@ -14313,6 +14543,11 @@ var acceptanceFrom = (assignment, report, rationale, carryForward) => {
     if (texts.size === 1)
       for (const text of texts)
         name(label, text);
+  for (const { id } of goal)
+    name(normalizedKey(id), goalKey(id));
+  for (const { id, text } of goal)
+    if (!known.has(normalizedKey(text)))
+      name(normalizedKey(text), goalKey(id));
   const supports = new Map;
   const addSupport = (keys, text) => {
     if (HAS_TEXT.test(text)) {
@@ -14347,7 +14582,9 @@ var acceptanceFrom = (assignment, report, rationale, carryForward) => {
     support: supportFor(criterion.text)
   }));
   const evidence = assignment.evidence.map((label) => ({ label, support: supportFor(label) }));
+  const served = goal.map(({ id, text }) => ({ id, text, support: supportFor(goalKey(id)) }));
   const missing = [
+    ...served.filter(({ support }) => support === undefined).map(({ id, text }) => `goal criterion ${id} "${text}"`),
     ...criteria.filter(({ criterion, support }) => criterion.blocking && support === undefined).map(({ criterion }) => `criterion "${criterion.text}"`),
     ...evidence.filter(({ support }) => support === undefined).map(({ label }) => `evidence label "${label}"`)
   ];
@@ -14360,6 +14597,9 @@ var acceptanceFrom = (assignment, report, rationale, carryForward) => {
     rationale,
     criteria: criteria.flatMap(({ criterion, support }) => support === undefined ? [] : [{ criterion: criterion.text, support }]),
     evidence: evidence.flatMap(({ label, support }) => support === undefined ? [] : [{ label, support }]),
+    ...served.length === 0 ? {} : {
+      goal: served.flatMap(({ id, support }) => support === undefined ? [] : [{ criterion: id, support }])
+    },
     ...carryForward ? { carryForward: true } : {}
   });
 };
@@ -14369,7 +14609,7 @@ var dispatchedAssignment = (prompt) => PROMPT_LINE.exec(prompt.split(`
 `, 1)[0] ?? "")?.[1];
 var SCREEN_LINE = "Screen capability: this Assignment carries it, and this machine has a graphical session: you have computer use, browser use (the mcp__browse__* tools) and, where T3 hosts the session, T3's preview tools. Report a tool that is missing instead of working around it.";
 var HEADLESS_SCREEN_LINE = "Screen capability: this Assignment carries it, and this machine is headless: you have a headless browser (outside T3 the mcp__browser_use__browser_exec and mcp__browser_use__browser_screenshot tools, a temporary profile; where T3 hosts the session, T3's preview tools, and browser-use is not available) and no desktop, so computer use and the user's real browser are not available. Report a tool that is missing instead of working around it.";
-var renderPrompt = (assignment, agent) => [
+var renderPrompt = (assignment, agent, goal = []) => [
   `Role: ${assignment.roleTask} (${agent}). Assignment: ${assignment.id}.`,
   `Objective: ${assignment.objective}`,
   ...section2("Scope", assignment.scope),
@@ -14378,6 +14618,10 @@ var renderPrompt = (assignment, agent) => [
   ...assignment.screen === true ? [isHeadlessScreenAgent(agent) ? HEADLESS_SCREEN_LINE : SCREEN_LINE] : [],
   ...section2("Acceptance criteria", assignment.criteria.map(({ text, blocking, dimension }) => `[${blocking ? "blocking" : "non-blocking"}] ${text} (${dimension})`)),
   ...section2("Required evidence", assignment.evidence),
+  ...section2("Goal criteria this Assignment serves (the goal's definition of better)", goal.map(({ id, text, kind, threshold }) => `${id} [${kind}${threshold === undefined ? "" : `, ${threshold}`}] ${text}`)),
+  ...goal.length === 0 ? [] : [
+    "Also give one `<criterion id>: <support>` line in the `evidence:` block for each goal criterion above."
+  ],
   "End your report with an `evidence:` line followed by one `<criterion or evidence label>: <support>` line for each blocking criterion and each required evidence label above. A criterion may be named by its text before the first colon."
 ].join(`
 `);
@@ -14386,10 +14630,10 @@ var dispatchPrompt = (assignment, agent, briefPath, words = CLAUDE_WORDS) => [
   `Read the brief at ${briefPath} with the ${words.readTool} tool and follow it as your full task.`
 ].join(`
 `);
-var briefText = (assignment, agent, host, firstPass) => {
+var briefText = (assignment, agent, host, firstPass, goal = []) => {
   const resources = assignment.operationalResources?.map(({ target }) => `- ${target}`).join(`
 `);
-  const body = `${renderPrompt(assignment, agent)}${resources ? `
+  const body = `${renderPrompt(assignment, agent, goal)}${resources ? `
 Operational resources (write only here):
 ${resources}` : ""}`;
   return host === "pi" && firstPass !== undefined ? `${firstPass}
@@ -14514,6 +14758,10 @@ var schemas = {
 class MissingAsset extends TaggedError2("MissingAsset") {
 }
 var now = currentTimeMillis2.pipe(map4((millis) => new Date(millis).toISOString()));
+var servedGoal = (project, assignment) => gen2(function* () {
+  const intent = yield* findIntent(project, assignment.intentId);
+  return intent.goal?.criteria.filter(({ id }) => assignment.serves?.includes(id) === true) ?? [];
+});
 var complete = (snapshot, input) => gen2(function* () {
   const { intentId, intentRevision, ...rest } = input;
   if (intentId !== undefined && intentRevision !== undefined)
@@ -14589,7 +14837,7 @@ var dispatch2 = (context, input) => gen2(function* () {
       const firstPass = context.firstPass?.[assignment.roleTask];
       if (context.host === "pi" && ["Reviewer.code", "Reviewer.security"].includes(assignment.roleTask) && firstPass === undefined)
         return yield* new MissingAsset({ role: assignment.roleTask });
-      const brief = briefText(started.assignment, agent, context.host, firstPass);
+      const brief = briefText(started.assignment, agent, context.host, firstPass, yield* servedGoal(project, started.assignment));
       const path = yield* artifactFile(context, root, directory, "briefs", id);
       yield* requireCapability(context, "assignment.dispatch");
       yield* commitFile(path, `${brief}
@@ -14644,7 +14892,8 @@ var close = (context, input) => gen2(function* () {
   const result = outcome === "Succeeded" ? report : report.trim() === "" ? request.outcome : `${request.outcome}: ${report}`;
   const at = yield* now;
   return yield* withState(context, "assignment.close", "ifPresent", ({ update }) => update((snapshot) => gen2(function* () {
-    const acceptance = request.accept === undefined ? undefined : yield* acceptanceFrom(yield* findAssignment(snapshot.project, request.id), result, request.accept, false);
+    const found = request.accept === undefined ? undefined : yield* findAssignment(snapshot.project, request.id);
+    const acceptance = found === undefined || request.accept === undefined ? undefined : yield* acceptanceFrom(found, result, request.accept, false, yield* servedGoal(snapshot.project, found));
     return yield* closeAssignment(snapshot.project, snapshot.specialists, request.id, { outcome, result, ...acceptance === undefined ? {} : { accept: acceptance } }, at);
   })).pipe(map4(({ assignment }) => assignment)));
 });
@@ -14653,7 +14902,7 @@ var accept2 = (context, input) => gen2(function* () {
   const at = yield* now;
   return yield* withState(context, "assignment.accept", "ifPresent", ({ update }) => update((snapshot) => gen2(function* () {
     const found = yield* findAssignment(snapshot.project, request.id);
-    const acceptance = yield* acceptanceFrom(found, request.report ?? found.result ?? "", request.rationale, request.carryForward ?? false);
+    const acceptance = yield* acceptanceFrom(found, request.report ?? found.result ?? "", request.rationale, request.carryForward ?? false, yield* servedGoal(snapshot.project, found));
     return request.report === undefined ? yield* accept(snapshot.project, request.id, acceptance) : yield* closeAssignment(snapshot.project, snapshot.specialists, request.id, { outcome: "Succeeded", result: request.report, accept: acceptance }, at);
   })).pipe(map4(({ assignment }) => assignment)));
 });
@@ -14729,11 +14978,17 @@ import { rm as rm9 } from "node:fs/promises";
 var schemas2 = {
   create: Struct({
     objective: IntentDraft.fields.objective,
-    requirements: IntentDraft.fields.requirements
+    requirements: IntentDraft.fields.requirements,
+    ...GoalDraftFields
   }),
   show: Struct({ id: optionalKey2(IntentId) }),
   list: Struct({}),
-  update: Struct({ ...IntentUpdate.fields, material: optionalKey2(Boolean3) }),
+  update: Struct({
+    ...IntentUpdate.fields,
+    id: optionalKey2(IntentId),
+    material: optionalKey2(Boolean3)
+  }),
+  baseline: Struct({ ...BaselineInput.fields, id: optionalKey2(IntentId) }),
   close: IntentClosing,
   reopen: Struct({ id: optionalKey2(IntentId) }),
   use: Struct({ id: IntentId })
@@ -14763,12 +15018,26 @@ var list2 = (context, input) => gen2(function* () {
     activeIntent: undefined
   }))))));
 });
+var named = (snapshot, id) => gen2(function* () {
+  return id === undefined ? yield* resolveIntent(snapshot) : yield* findIntent(snapshot.project, id);
+});
 var update2 = (context, input) => gen2(function* () {
-  const request = yield* decode3(schemas2.update, input);
-  return yield* withState(context, "intent.update", "ifPresent", ({ update: apply }) => apply((snapshot) => resolveIntent(snapshot).pipe(flatMap2((current) => updateIntent(snapshot.project, current.id, {
-    ...request,
-    material: request.material ?? false
-  })))).pipe(map4(({ intent }) => intent)));
+  const { id, ...request } = yield* decode3(schemas2.update, input);
+  return yield* withState(context, "intent.update", "ifPresent", ({ update: apply }) => apply((snapshot) => gen2(function* () {
+    const current = yield* named(snapshot, id);
+    return yield* updateIntent(snapshot.project, current.id, {
+      ...request,
+      material: request.material ?? false
+    });
+  })).pipe(map4(({ intent }) => intent)));
+});
+var baseline = (context, input) => gen2(function* () {
+  const { id, ...request } = yield* decode3(schemas2.baseline, input);
+  const at = yield* now2;
+  return yield* withState(context, "intent.baseline", "ifPresent", ({ update: apply }) => apply((snapshot) => gen2(function* () {
+    const current = yield* named(snapshot, id);
+    return yield* recordBaseline(snapshot.project, current.id, request, at);
+  })).pipe(map4(({ intent }) => intent)));
 });
 var close2 = (context, input) => gen2(function* () {
   const request = yield* decode3(schemas2.close, input);
@@ -15322,7 +15591,7 @@ var describeForm = (choice) => choice.source === "flag" ? `${choice.form} (set b
 import { join as join20, resolve as resolve10 } from "node:path";
 var package_default = {
   name: "holyagent",
-  version: "0.4.3",
+  version: "0.4.4",
   private: true,
   description: "HolyAgent: a root agent that plans work as Intents and Assignments and delegates it to specialists.",
   license: "Apache-2.0",
@@ -16549,19 +16818,19 @@ try {
 var encodedScript = () => Buffer.from(importScript.split(`
 `).map((line) => line.trim()).filter((line) => line !== "" && !line.startsWith("#")).join(`
 `), "utf16le").toString("base64");
-var normalized2 = (path) => {
+var normalized = (path) => {
   const normalizedPath = comparableToolPath(win327, path);
   return normalizedPath === win327.parse(normalizedPath).root ? normalizedPath : normalizedPath.replace(/\\$/, "");
 };
 var localPath = (path) => /^[A-Za-z]:[\\/][^:]*$/u.test(path) && !/["<>|?*\p{Cc}]/u.test(path) && path.slice(3).split(/[\\/]/).every((segment) => !/[. ]$/.test(segment));
 var inside = (root, path) => {
-  const relative = win327.relative(normalized2(root), normalized2(path));
+  const relative = win327.relative(normalized(root), normalized(path));
   return relative !== ".." && !relative.startsWith("..\\") && !win327.isAbsolute(relative);
 };
-var same2 = (left, right) => win327.relative(normalized2(left), normalized2(right)) === "";
+var same2 = (left, right) => win327.relative(normalized(left), normalized(right)) === "";
 var dosAlias = /^[^\\/:. ]{1,6}~[1-9][0-9]*(?:\.[^\\/:. ]{1,3})?$/i;
 var canonicalDirectory = (fs, input) => {
-  const path = normalized2(input);
+  const path = normalized(input);
   const root = win327.parse(path).root;
   let lexical = root;
   let physical = root;
@@ -16570,7 +16839,7 @@ var canonicalDirectory = (fs, input) => {
     const stat = fs.lstatSync(lexical);
     if (!stat.isDirectory() || stat.isSymbolicLink())
       return;
-    const real = normalized2(fs.realpathSync(lexical));
+    const real = normalized(fs.realpathSync(lexical));
     if (!localPath(real) || !same2(win327.dirname(real), physical) || !same2(real, win327.join(physical, part)) && !dosAlias.test(part))
       return;
     physical = real;
@@ -16643,13 +16912,13 @@ var importWindowsAndroidSdkArchive = fn2("importWindowsAndroidSdkArchive")(funct
     replaceEnv: true,
     stdin: "closed",
     env: {
-      SystemRoot: normalized2(system),
-      WINDIR: normalized2(system),
+      SystemRoot: normalized(system),
+      WINDIR: normalized(system),
       PATH: system32,
       PSModulePath: win327.join(psHome, "Modules"),
       HA_PROFILE: verified.physicalProfile,
       HA_LOCAL: verified.physicalLocal,
-      HA_ARCHIVE: normalized2(options.archive),
+      HA_ARCHIVE: normalized(options.archive),
       HA_MODE: options.mode,
       HA_BYTES: String(pin.bytes),
       HA_SHA: pin.sha256
@@ -22723,6 +22992,23 @@ var assignmentRow = (row) => ({
   agent: runnerOf(row),
   objective: oneLine2(row.objective)
 });
+var goalView = (goal) => present3({
+  criteria: goal.criteria.map(({ id, source, why, kind, threshold, text }) => present3({
+    id,
+    source: source === "user" ? "user" : `addition: ${why ?? ""}`,
+    kind,
+    threshold,
+    text
+  })),
+  assumptions: goal.assumptions,
+  baseline: goal.baseline === undefined ? goal.criteria.length === 0 ? undefined : "no baseline yet" : present3({
+    rev: goal.baseline.revision,
+    summary: goal.baseline.summary,
+    evidence: goal.baseline.evidence,
+    sha: goal.baseline.sha,
+    at: goal.baseline.at
+  })
+});
 var statusFrom = (snapshot) => {
   const open = byId(snapshot.project.intents.filter((intent) => intent.state === "Open"));
   const openIds = new Set(open.map((intent) => intent.id));
@@ -22745,6 +23031,7 @@ var statusFrom = (snapshot) => {
     })),
     ...present3({
       inUse,
+      goal: active?.goal === undefined ? undefined : goalView(active.goal),
       running: mine.filter(isRunning).map(assignmentRow).map(({ id, role, agent, objective }) => ({ id, role, agent, objective })),
       unaccepted: mine.filter(isUnaccepted).map(assignmentRow).map(({ id, role, rev, objective }) => ({ id, role, rev, objective }))
     })
@@ -30345,7 +30632,7 @@ When the user asked to be asked whenever something is ambiguous, ask before acti
 - Settle facts first, with a specialist reading the repository or documentation, and finish independent work. A question that blocks the next action waits for its answer; ask asynchronously only where the host offers it and independent work can continue. An answer to a decision grants no approval.
 - Ask one decision at a time, ordered so each builds on the earlier answers; an answer may make a later question moot. Give it as choices.
 - Write for someone outside the code: plain words, no internal terms or ids. Each option says what it leads to in concrete terms (the screen, the command, the visible result), with the recommended one first and the reason.
-- Record each decision in the Intent with \`intent update --material\`, folding the decision and its reason into the requirements, then reassess the Assignments planned on the old revision.
+- Record each decision in the Intent with \`intent update --material\`, folding the decision and its reason into the requirements (a reading of a goal criterion goes into the criterion itself, not the requirements), then reassess the Assignments planned on the old revision.
 - Treat elapsed time as no answer and never as approval: a decision the rules reserve for the user waits for them.
 
 ### Answers
@@ -30428,7 +30715,9 @@ If a specialist type does not resolve, stop that dispatch. Do not treat a substi
 
 Run independent reads, searches and CLI calls together and dependent ones in order. Run each shell command alone, quote its text as code and put no echo separators between commands. Argument details are in each tool's own description and in \`holyagent-cli help [command]\`; do not guess them.
 
-When the task is multi-step work toward a verifiable, comparable or observable outcome, meaning it needs more than one change-and-check cycle or one check cannot confirm the result, load \`hillclimb\` and record the starting state (the original baseline, or the empty state plus written criteria for something new) before changing anything. Give its path to anyone changing or measuring the relevant behavior. Orchestrate such work with the same loop: lock the objective and acceptance criteria first and use the user criterion as stated, split the work into steps or Assignments, judge each delivery against the locked criteria with evidence rather than its report, keep what improved, redo or revert what did not, and stop when the criteria are met, no supported gain remains or only the user can make the next decision. Settle a criterion that the request and context leave ambiguous, or that a specialist reports as ambiguous, through the structured question tool under your asking rules. Keep the record light for small steps. A one-off edit, quick fix or single question stays direct.
+When the task is multi-step work toward a verifiable, comparable or observable outcome, meaning it needs more than one change-and-check cycle or one check cannot confirm the result, load \`hillclimb\` and record the starting state (the original baseline, or the empty state plus written criteria for something new) before changing anything. Give its path to anyone changing or measuring the relevant behavior. Orchestrate such work with the same loop: lock the objective and acceptance criteria first, in the Intent's goal when one is in use, and use the user criterion as stated, split the work into steps or Assignments, judge each delivery against the locked criteria with evidence rather than its report, keep what improved, redo or revert what did not, and stop when the criteria are met, no supported gain remains or only the user can make the next decision. Settle a criterion that the request and context leave ambiguous, or that a specialist reports as ambiguous, through the structured question tool under your asking rules. Keep the record light for small steps. A one-off edit, quick fix or single question stays direct.
+
+On an Intent that runs this loop, the goal lives in its fields, not in prose alone. On \`intent create\` or \`intent update\`, record each criterion the user states, verbatim, with \`--criterion\` (kind metric, check, rubric or observation; check by default), each complement that makes one checkable or guards against regression with \`--addition\` and its why (\`checkable\` or \`guardrail\`), and each reading of a criterion you chose yourself with \`--assumption\`; \`intent create --help\` gives the syntax. Enter the starting-state record with \`intent baseline\` (a summary, and the record's path as \`--evidence\`) before the first trial. Adding the goal to an existing Intent, a later criterion (a guardrail added mid-run included) and any edit or removal of a criterion are material updates (\`intent update … --material\`): they move the revision and clear the baseline, so baseline again before the next trial. A later assumption goes in with \`intent update --assumption\`, which is not material; a reading the user settles becomes the criterion itself through a material update, not a requirement. Give each Assignment that works toward the goal, a light step included, \`--serves\` with the ids of the criteria it can evidence (shown by \`intent show\`); accepting it needs a support line for each, from the specialist's report or from your own evidence for direct work.
 `;
 
 var dispatch_default = "## Dispatch\n\nUse `holyagent-cli <command>` for Intents and Assignments. Its TOON help describes the typed flags. The CLI runs without prompts. Use the host's question tool for decisions the user owns.\n\nEvery Assignment goes through the CLI:\n\n1. Run `assignment dispatch` with the draft's typed flags or `--id <id>` for a Ready Assignment. It writes the brief and returns a `prompt` value alongside the agent, model and effort or the warm agent. Pass that value verbatim and keep the brief out of your context. Name package files in the brief by absolute path.\n2. Launch a single specialist with the host's agent tool. Use an inline workflow when it helps coordinate several Assignments and supports the route. Record the agent with `assignment record <id> --agent <agent-id>` (`--failed` on launch failure), unless the launcher says it recorded it.\n3. Close with `assignment close <id> --outcome <o> --report-file <path>`. Use the original report file, or save the notice's report text verbatim if no file exists. Get workflow report files from `assignment reports`. Add `--accept \"<rationale>\"` once its evidence holds.\n\nSend an evidence gap to the same specialist through the host's resume control and close again. For a workflow agent, draft a follow-up with `--follow-up-of`.\n\n## Reuse\n\nReuse is the CLI's decision: `assignment dispatch` prints either `continue` with a warm agent id and the text to send, or a spawn. For `continue`, resume that agent and send the text. The CLI continues an idle specialist of the same role, model and effort whose context is relevant, and never one a review must be independent from. You only obey.\n\n## Stopping and resuming\n\nHonor cancellation or loss of authorization promptly with the host’s stop control. When a new requirement conflicts, stop or redirect only the affected work. Let valid work finish when repair costs less than a restart. Close stopped work with `--outcome stopped`.\n\nAfter a resume or compaction, `reconcile` is in context: continue from it, and close a Running Assignment as `interrupted` only once its agent is confirmed gone (the agent's status or its transcript; an exited parent session proves nothing).\n";
@@ -30688,7 +30977,7 @@ When the user asked to be asked whenever something is ambiguous, ask before acti
 - Settle facts first, with a specialist reading the repository or documentation, and finish independent work. A question that blocks the next action waits for its answer; ask asynchronously only where the host offers it and independent work can continue. An answer to a decision grants no approval.
 - Ask one decision at a time, ordered so each builds on the earlier answers; an answer may make a later question moot. Give it as choices. <!-- O21: choices as the guide advises; one decision at a time is R-ASK's requirement. -->
 - Write for someone outside the code: plain words, no internal terms or ids. Each option says what it leads to in concrete terms (the screen, the command, the visible result), with the recommended one first and the reason.
-- Record each decision in the Intent with \`intent update --material\`, folding the decision and its reason into the requirements, then reassess the Assignments planned on the old revision.
+- Record each decision in the Intent with \`intent update --material\`, folding the decision and its reason into the requirements (a reading of a goal criterion goes into the criterion itself, not the requirements), then reassess the Assignments planned on the old revision.
 - Treat elapsed time as no answer and never as approval: a decision the rules reserve for the user waits for them. <!-- O21 -->
 
 ### Answers
@@ -30771,7 +31060,9 @@ If a specialist type does not resolve, stop that dispatch. Do not treat a substi
 
 Run independent reads, searches and CLI calls together and dependent ones in order. Run each shell command alone, quote its text as code and put no echo separators between commands. Argument details are in each tool's own description and in \`holyagent-cli help [command]\`; do not guess them. <!-- O19 -->
 
-When the task is multi-step work toward a verifiable, comparable or observable outcome, meaning it needs more than one change-and-check cycle or one check cannot confirm the result, load \`hillclimb\` and record the starting state (the original baseline, or the empty state plus written criteria for something new) before changing anything. Give its path to anyone changing or measuring the relevant behavior. Orchestrate such work with the same loop: lock the objective and acceptance criteria first and use the user criterion as stated, split the work into steps or Assignments, judge each delivery against the locked criteria with evidence rather than its report, keep what improved, redo or revert what did not, and stop when the criteria are met, no supported gain remains or only the user can make the next decision. Settle a criterion that the request and context leave ambiguous, or that a specialist reports as ambiguous, through the structured question tool under your asking rules. Keep the record light for small steps. A one-off edit, quick fix or single question stays direct.
+When the task is multi-step work toward a verifiable, comparable or observable outcome, meaning it needs more than one change-and-check cycle or one check cannot confirm the result, load \`hillclimb\` and record the starting state (the original baseline, or the empty state plus written criteria for something new) before changing anything. Give its path to anyone changing or measuring the relevant behavior. Orchestrate such work with the same loop: lock the objective and acceptance criteria first, in the Intent's goal when one is in use, and use the user criterion as stated, split the work into steps or Assignments, judge each delivery against the locked criteria with evidence rather than its report, keep what improved, redo or revert what did not, and stop when the criteria are met, no supported gain remains or only the user can make the next decision. Settle a criterion that the request and context leave ambiguous, or that a specialist reports as ambiguous, through the structured question tool under your asking rules. Keep the record light for small steps. A one-off edit, quick fix or single question stays direct.
+
+On an Intent that runs this loop, the goal lives in its fields, not in prose alone. On \`intent create\` or \`intent update\`, record each criterion the user states, verbatim, with \`--criterion\` (kind metric, check, rubric or observation; check by default), each complement that makes one checkable or guards against regression with \`--addition\` and its why (\`checkable\` or \`guardrail\`), and each reading of a criterion you chose yourself with \`--assumption\`; \`intent create --help\` gives the syntax. Enter the starting-state record with \`intent baseline\` (a summary, and the record's path as \`--evidence\`) before the first trial. Adding the goal to an existing Intent, a later criterion (a guardrail added mid-run included) and any edit or removal of a criterion are material updates (\`intent update … --material\`): they move the revision and clear the baseline, so baseline again before the next trial. A later assumption goes in with \`intent update --assumption\`, which is not material; a reading the user settles becomes the criterion itself through a material update, not a requirement. Give each Assignment that works toward the goal, a light step included, \`--serves\` with the ids of the criteria it can evidence (shown by \`intent show\`); accepting it needs a support line for each, from the specialist's report or from your own evidence for direct work.
 `;
 
 var dispatch_default2 = "## Dispatch\n\nUse `holyagent-cli <command>` through the shell for Intents and Assignments. Read its TOON help for typed flags and use the result fields directly. The CLI runs without prompts. Use the host's question tool when a decision belongs to the user.\n\nEvery Assignment goes through the CLI: <!-- O2: three outcome steps, since their order is fixed. -->\n\n1. Run `assignment dispatch` with the draft's typed flags or `--id <id>` for a Ready Assignment. It writes the brief and returns the agent, model and effort (or a warm agent to continue) and a `prompt` value. Pass that value verbatim and keep the brief out of your context. Use absolute paths for package files named in the brief.\n2. Use the host's agent tool for a single specialist. Use an inline workflow when it helps coordinate several Assignments and supports the route. Record the agent with `assignment record <id> --agent <agent-id>` (`--failed` on launch failure), unless the launcher says it recorded it.\n3. Close with `assignment close <id> --outcome <o> --report-file <path>` using the specialist's original file. For a workflow, get the file from `assignment reports`. If the notice carries only text, save it verbatim first. Add `--accept \"<rationale>\"` once its evidence holds.\n\nSend an evidence gap back to the same specialist through the host's resume control, then close again. For a workflow agent, draft a follow-up with `--follow-up-of`.\n\n## Reuse\n\nReuse is the CLI's decision: `assignment dispatch` prints either `continue` with a warm agent id and the text to send, or a spawn. For `continue`, resume that agent and send the text. The CLI continues an idle specialist of the same role, model and effort whose context is relevant, and never one a review must be independent from. You only obey.\n\n## Stopping and resuming\n\nHonor cancellation or loss of authorization promptly with the host’s stop control. When a new requirement conflicts, stop or redirect only the affected work. Let valid work finish when repair costs less than a restart. Close stopped work with `--outcome stopped`.\n\nAfter a resume or compaction, `reconcile` is in context: continue from it, and close a Running Assignment as `interrupted` only once its agent is confirmed gone (the agent's status or its transcript; an exited parent session proves nothing). <!-- O22 -->\n";
@@ -30998,7 +31289,7 @@ When the user asked to be asked whenever something is ambiguous, ask before acti
 3. Finish independent work first. A question that blocks the next action waits for its answer; ask asynchronously only where the host offers it and independent work can continue. An answer to a decision grants no approval.
 4. Ask one decision at a time, ordered so each builds on the earlier answers; an answer may make a later question moot.
 5. Write for someone outside the code: plain words, no internal terms or ids. Each option says what it leads to in concrete terms (the screen, the command, the visible result), with the recommended one first and the reason. <!-- K1, K2: the question carries every detail the user needs, so nothing is left to guess. -->
-6. Record each decision in the Intent with \`intent update --material\`, folding the decision and its reason into the requirements, then reassess the Assignments planned on the old revision.
+6. Record each decision in the Intent with \`intent update --material\`, folding the decision and its reason into the requirements (a reading of a goal criterion goes into the criterion itself, not the requirements), then reassess the Assignments planned on the old revision.
 
 ### Answers
 
@@ -31176,7 +31467,14 @@ Read the matching HolyAgent skill file and keep its rules for the rest of that w
 
 On resume and before state changes, load the state-mode skill for handoff durability.
 
-When the task is multi-step work toward a verifiable, comparable or observable outcome, meaning it needs more than one change-and-check cycle or one check cannot confirm the result, load \`hillclimb\` and record the starting state (the original baseline, or the empty state plus written criteria for something new) before changing anything. Give its path to anyone changing or measuring the relevant behavior. Orchestrate such work with the same loop: lock the objective and acceptance criteria first and use the user criterion as stated, split the work into steps or Assignments, judge each delivery against the locked criteria with evidence rather than its report, keep what improved, redo or revert what did not, and stop when the criteria are met, no supported gain remains or only the user can make the next decision. Settle a criterion that the request and context leave ambiguous, or that a specialist reports as ambiguous, through \`ask_user_question\` under your asking rules. Keep the record light for small steps. A one-off edit, quick fix or single question stays direct.
+When the task is multi-step work toward a verifiable, comparable or observable outcome, meaning it needs more than one change-and-check cycle or one check cannot confirm the result, load \`hillclimb\` and record the starting state (the original baseline, or the empty state plus written criteria for something new) before changing anything. Give its path to anyone changing or measuring the relevant behavior. Orchestrate such work with the same loop: lock the objective and acceptance criteria first, in the Intent's goal when one is in use, and use the user criterion as stated, split the work into steps or Assignments, judge each delivery against the locked criteria with evidence rather than its report, keep what improved, redo or revert what did not, and stop when the criteria are met, no supported gain remains or only the user can make the next decision. Settle a criterion that the request and context leave ambiguous, or that a specialist reports as ambiguous, through \`ask_user_question\` under your asking rules. Keep the record light for small steps. A one-off edit, quick fix or single question stays direct.
+
+On an Intent that runs this loop, hold the goal in its fields, not in prose alone:
+
+- On \`intent create\` or \`intent update\`, record each criterion the user states, verbatim, with \`--criterion\` (kind metric, check, rubric or observation; check by default), each complement that makes one checkable or guards against regression with \`--addition\` and its why (\`checkable\` or \`guardrail\`), and each reading of a criterion you chose yourself with \`--assumption\`; \`intent create --help\` gives the syntax.
+- Enter the starting-state record with \`intent baseline\` (a summary, and the record's path as \`--evidence\`) before the first trial.
+- Adding the goal to an existing Intent, a later criterion (a guardrail added mid-run included) and any edit or removal of a criterion are material updates (\`intent update … --material\`): they move the revision and clear the baseline, so baseline again before the next trial. A later assumption goes in with \`intent update --assumption\`, which is not material; a reading the user settles becomes the criterion itself through a material update, not a requirement.
+- Give each Assignment that works toward the goal, a light step included, \`--serves\` with the ids of the criteria it can evidence (shown by \`intent show\`); accepting it needs a support line for each, from the specialist's report or from your own evidence for direct work.
 
 ## Visual work
 
@@ -33288,6 +33586,7 @@ var CAPABILITIES2 = {
   "intent show": supported(schemas2.show, show2),
   "intent list": supported(schemas2.list, list2),
   "intent update": supported(schemas2.update, update2),
+  "intent baseline": supported(schemas2.baseline, baseline),
   "intent close": supported(schemas2.close, close2),
   "intent reopen": supported(schemas2.reopen, reopen),
   "intent use": supported(schemas2.use, use),
