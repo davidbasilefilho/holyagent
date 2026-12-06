@@ -1280,7 +1280,7 @@ const DELIVERY_COVERAGE = {
   },
   "R-SETUP-SKILL": {
     carriedBy: "packages/integrations/claude/src/setup-skill.md",
-    phrase: "Three settings are written only when asked",
+    phrase: "Ask only the git question",
   },
   "R-SKILL-DESCRIPTION": {
     section: "skills/instruction-writing/SKILL.md",

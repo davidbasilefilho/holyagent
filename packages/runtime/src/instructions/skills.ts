@@ -286,16 +286,37 @@ export const skillFiles = (
   })
 
 /**
- * Situations and roles for each owned skill. Root is the main thread. A skill marked `standalone`
- * needs no root, CLI or HolyAgent state, so a harness may publish it on its own (see
- * {@link standaloneSkillFiles}); an unmarked skill is root-internal, which keeps a new skill private
- * until someone vets it.
+ * The categories a harness publishes standalone skills under, one plugin each, in marketplace
+ * order. A category's name is its plugin's name. A skill joins one through its `standalone` field
+ * in {@link OWNED_SKILLS}.
+ */
+export const SKILL_CATEGORIES: ReadonlyArray<{
+  readonly name: string
+  readonly description: string
+}> = [
+  {
+    name: "design",
+    description:
+      "Design and review checklists for web, mobile, desktop and terminal interfaces: layout, interaction, accessibility and visual acceptance.",
+  },
+  {
+    name: "optimization",
+    description:
+      "Improve a measurable or visual outcome iteratively with small reversible changes against a repeatable baseline, keeping only verified gains.",
+  },
+]
+
+/**
+ * Situations and roles for each owned skill. Root is the main thread. A skill whose `standalone`
+ * names a category of {@link SKILL_CATEGORIES} needs no root, CLI or HolyAgent state, so a harness
+ * may publish it in that category's plugin (see {@link standaloneSkillFiles}); an unmarked skill is
+ * root-internal, which keeps a new skill private until someone vets it.
  */
 export const OWNED_SKILLS: ReadonlyArray<{
   readonly name: string
   readonly when: string
   readonly roles: ReadonlyArray<string>
-  readonly standalone?: true
+  readonly standalone?: string
 }> = [
   {
     name: "babysit",
@@ -309,7 +330,7 @@ export const OWNED_SKILLS: ReadonlyArray<{
   },
   {
     name: "hillclimb",
-    standalone: true,
+    standalone: "optimization",
     when: "the task asks for iterative improvement against a measurable or visual criterion, including performance",
     roles: [
       "root",
@@ -330,25 +351,25 @@ export const OWNED_SKILLS: ReadonlyArray<{
   { name: "user-busy", when: "the user is away or says not to ask", roles: ["root"] },
   {
     name: "web-design",
-    standalone: true,
+    standalone: "design",
     when: "the selected platform is web",
     roles: ["root", "Worker.visual", "Reviewer.visual"],
   },
   {
     name: "mobile-design",
-    standalone: true,
+    standalone: "design",
     when: "the selected platform is mobile",
     roles: ["root", "Worker.visual", "Reviewer.visual"],
   },
   {
     name: "desktop-design",
-    standalone: true,
+    standalone: "design",
     when: "the selected platform is desktop",
     roles: ["root", "Worker.visual", "Reviewer.visual"],
   },
   {
     name: "tui-design",
-    standalone: true,
+    standalone: "design",
     when: "the selected platform is terminal UI",
     roles: ["root", "Worker.visual", "Reviewer.visual"],
   },
@@ -356,8 +377,44 @@ export const OWNED_SKILLS: ReadonlyArray<{
 
 /** The skills that work without the root, in the order of {@link OWNED_SKILLS}. */
 export const STANDALONE_SKILLS: ReadonlyArray<string> = OWNED_SKILLS.filter(
-  (entry) => entry.standalone,
+  (entry) => entry.standalone !== undefined,
 ).map((entry) => entry.name)
+
+/** A published category: its plugin's name and description, and its skills in skill order. */
+export interface SkillCategory {
+  readonly name: string
+  readonly description: string
+  readonly skills: ReadonlyArray<string>
+}
+
+/**
+ * The categories with their skills, in the order of {@link SKILL_CATEGORIES}. A skill that names an
+ * unknown category, or a category that no skill names (it would publish an empty plugin), is an
+ * `InstructionsError`, so the build fails before it writes a plugin. `skills` defaults to
+ * {@link OWNED_SKILLS}.
+ */
+export const skillCategories = (
+  skills: ReadonlyArray<{ readonly name: string; readonly standalone?: string }> = OWNED_SKILLS,
+): Effect.Effect<ReadonlyArray<SkillCategory>, InstructionsError> =>
+  Effect.gen(function* () {
+    const known = new Set(SKILL_CATEGORIES.map(({ name }) => name))
+    for (const { name, standalone } of skills)
+      if (standalone !== undefined && !known.has(standalone))
+        return yield* sourceProblem(
+          INSTRUCTIONS_PATH,
+          `skill ${name} names an unknown category: ${standalone}`,
+        )
+    const categories = SKILL_CATEGORIES.map((category) => ({
+      ...category,
+      skills: skills
+        .filter(({ standalone }) => standalone === category.name)
+        .map(({ name }) => name),
+    }))
+    const empty = categories.find(({ skills: members }) => members.length === 0)
+    if (empty !== undefined)
+      return yield* sourceProblem(INSTRUCTIONS_PATH, `category ${empty.name} has no skill`)
+    return categories
+  })
 
 /**
  * The root wording in the Claude family's generated skills, each with its neutral form. The shared

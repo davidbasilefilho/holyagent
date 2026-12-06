@@ -14,8 +14,18 @@ import {
 /** The plugin's folder, relative to the repository root. */
 export const PLUGIN_DIRECTORY = "packages/integrations/claude"
 
-/** The built plugin that Claude Code loads, relative to the repository root. */
+/**
+ * The folder of the built plugins, relative to the repository root. Each plugin is a folder
+ * directly below it, a sibling of the others, because a marketplace rejects a plugin folder that
+ * holds another plugin's `.claude-plugin/`.
+ */
 export const DIST_DIRECTORY = `${PLUGIN_DIRECTORY}/dist`
+
+/** The root plugin's name, which namespaces its agents and skills and names its folder. */
+export const PLUGIN_NAME = "holyagent"
+
+/** The built root plugin that Claude Code loads, relative to the repository root. */
+export const ROOT_PLUGIN_DIRECTORY = `${DIST_DIRECTORY}/${PLUGIN_NAME}`
 
 /** The folder of the plugin that holds its native skills, which is the host's default skill folder. */
 export const SKILLS_FOLDER = "skills"

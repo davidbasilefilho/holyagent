@@ -10,8 +10,10 @@ import {
   reconcileDevRelease,
   runLocal,
   RecoveryError,
+  verifyWhilePending,
   verifyOriginalDevRun,
 } from "./dev-prerelease-recovery.ts"
+import { DevPublicationError } from "./verify-dev-publication.ts"
 
 const commit = "a".repeat(40)
 const other = "b".repeat(40)
@@ -218,5 +220,50 @@ describe("local command failures", () => {
         /^Cannot create the exact immutable dev tag: .*HTTP 422[\s\S]*Validation Failed/,
       ),
     })
+  })
+})
+
+describe("waiting for a fresh publication", () => {
+  const pending = new DevPublicationError({
+    detail: "Exact npm tarball is not served yet",
+    pending: true,
+  })
+  const hard = new DevPublicationError({
+    detail: "Exact npm tarball lookup failed: HTTP 403",
+    pending: false,
+  })
+  /** A verification that fails with each given error in turn, then succeeds. */
+  const sequence = (failures: ReadonlyArray<DevPublicationError>) => {
+    let calls = 0
+    const verify = Effect.suspend(() => {
+      const failure = failures[calls++]
+      return failure ? Effect.fail(failure) : Effect.succeed("verified")
+    })
+    return { verify, calls: () => calls }
+  }
+
+  test("reads again while npm has not served the publication yet, then accepts it", async () => {
+    const { verify, calls } = sequence([pending, pending])
+    let waits = 0
+    const wait = Effect.sync(() => {
+      waits++
+    })
+    const result = await Effect.runPromise(verifyWhilePending(verify, wait, 4))
+    expect(result).toMatchObject({ _tag: "Success", success: "verified" })
+    expect({ calls: calls(), waits }).toEqual({ calls: 3, waits: 2 })
+  })
+
+  test("stops at once on a hard failure and keeps it", async () => {
+    const { verify, calls } = sequence([pending, hard, pending])
+    const result = await Effect.runPromise(verifyWhilePending(verify, Effect.void, 4))
+    expect(result).toMatchObject({ _tag: "Failure", failure: hard })
+    expect(calls()).toBe(2)
+  })
+
+  test("gives up after the bounded window and reports the publication as still pending", async () => {
+    const { verify, calls } = sequence([pending, pending, pending, pending, pending])
+    const result = await Effect.runPromise(verifyWhilePending(verify, Effect.void, 3))
+    expect(result).toMatchObject({ _tag: "Failure", failure: pending })
+    expect(calls()).toBe(3)
   })
 })

@@ -18,9 +18,7 @@ const switches: Readonly<Record<string, string>> = {
   "open-browse": "Open the Browse handoff after an eligible Pi setup.",
   "no-open-browse": "Skip the Browse handoff.",
   "subagent-cache-ttl": "Choose the subagent cache window (1h|5m).",
-  "deny-native-web": "Opt in to denying WebSearch and WebFetch in Claude Code (on|off).",
-  "omit-git-instructions": "Opt in to dropping Claude Code's git instructions (on|off).",
-  "opus-high-effort": "Opt in to high effort for the Opus 5.5 root (on|off).",
+  "git-instructions": "Answer the Claude Code git recommendation: apply or keep (apply|keep).",
 }
 
 const commandUsage = (command: Command) =>

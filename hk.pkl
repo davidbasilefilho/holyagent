@@ -66,8 +66,8 @@ hooks {
       ["attribution"] {
         check = new Command {
           argv = List(
-            "bun", "--no-env-file", "--config=packages/integrations/claude/dist/scripts/empty-bunfig.toml",
-            "packages/integrations/claude/dist/scripts/holyagent.js", "hook", "commit-msg", "{{commit_msg_file}}",
+            "bun", "--no-env-file", "--config=packages/integrations/claude/dist/holyagent/scripts/empty-bunfig.toml",
+            "packages/integrations/claude/dist/holyagent/scripts/holyagent.js", "hook", "commit-msg", "{{commit_msg_file}}",
           )
         }
       }
