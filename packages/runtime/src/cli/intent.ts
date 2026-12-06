@@ -44,13 +44,21 @@ export const resolveIntent = (snapshot: Snapshot): Effect.Effect<Intent, NoActiv
     : Effect.succeed(chosen)
 }
 
+const GOAL_DRAFT_SHAPE =
+  "criteria?: [{text, kind?: metric|check|rubric|observation, threshold?}], additions?: [{text, why: checkable|guardrail, kind?, threshold?}], assumptions?: [text]"
+
+const GOAL_NOTES: ReadonlyArray<string> = [
+  "goal: criteria are the user's own, additions are yours and need a why; ids c1, c2... go out in order and are never reused; kind defaults to check. Assignments name the criteria they serve with serves: [id], and acceptance needs support for each",
+]
+
 /** The `intent` commands. */
 export const INTENT_COMMANDS: ReadonlyArray<Command> = [
   {
     path: ["intent", "create"],
     usage: "intent create [--input <json>]",
     summary: "Create an Intent and put it in use",
-    input: "{objective, requirements?: [text]}",
+    input: `{objective, requirements?: [text], ${GOAL_DRAFT_SHAPE}}`,
+    notes: GOAL_NOTES,
     flags: { input: "string" },
     positionals: 0,
     state: "create",
@@ -78,16 +86,35 @@ export const INTENT_COMMANDS: ReadonlyArray<Command> = [
   },
   {
     path: ["intent", "update"],
-    usage: "intent update [--input <json>] [--material]",
-    summary: "Edit the Intent in use; --material moves its revision and makes open work stale",
-    input: "{objective?, requirements?: [text]}",
+    usage: "intent update [id] [--input <json>] [--material]",
+    summary:
+      "Edit the Intent named, else the one in use; --material moves its revision and makes open work stale",
+    input: `{objective?, requirements?: [text], ${GOAL_DRAFT_SHAPE}, editCriteria?: [{id, text?, kind?, threshold?}], removeCriteria?: [id]}`,
     notes: [
       "--material when requirements, user-visible behavior, architecture, security, contracts, dependencies or deployment change; omit it for clarifications. Open work planned on the old revision is then stale",
+      "any change to the goal criteria (add, edit, remove) is material: it needs --material, moves the revision and clears the baseline; editing or removing a user criterion is refused without it. assumptions are appended and are not material",
+      ...GOAL_NOTES,
     ],
     flags: { input: "string", material: "boolean" },
-    positionals: 0,
+    positionals: 1,
+    optional: true,
     core: true,
     run: coreCommand("intent update"),
+  },
+  {
+    path: ["intent", "baseline"],
+    usage: "intent baseline [id] [--input <json>]",
+    summary:
+      "Record where the goal criteria stand before the work begins, once per revision, for the Intent named, else the one in use",
+    input: "{summary, evidence: path-or-label, sha?}",
+    notes: [
+      "refused without goal criteria, and when a baseline is already recorded at the live revision; a material change clears it, so it can be recorded again",
+    ],
+    flags: { input: "string" },
+    positionals: 1,
+    optional: true,
+    core: true,
+    run: coreCommand("intent baseline"),
   },
   {
     path: ["intent", "close"],

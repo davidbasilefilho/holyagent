@@ -6,6 +6,7 @@ import type { AcceptanceInput } from "../domain/acceptance.ts"
 import type { Assignment } from "../domain/assignment.ts"
 import { PI_WORKFLOW_AGENT_PREFIX } from "../domain/directive.ts"
 import { InsufficientAcceptance, InvalidDraft } from "../domain/errors.ts"
+import type { GoalCriterion } from "../domain/goal.ts"
 import { type AgentHost, CLAUDE_WORDS, type HostWords, PI_WORDS } from "../domain/host.ts"
 import { agentFor, isHeadlessScreenAgent, routeFor, type ScreenForm } from "../domain/route.ts"
 import {
@@ -135,14 +136,19 @@ const labelOf = (text: string): string => {
  * A line for any other text belongs to nothing. A key line with nothing after its colon takes the
  * list items (bullets or numbers) and indented lines directly below it as its support, up to a
  * blank line, the next key line or any other unindented line. Every blocking criterion and every
- * evidence label needs support; the failure lists the ones that have none.
+ * evidence label needs support; the failure lists the ones that have none. Each goal criterion the
+ * Assignment serves (`goal`, with the Intent's live text) is named the same way by its id or its
+ * full text, and needs support too.
  */
 export const acceptanceFrom = (
   assignment: Assignment,
   report: string,
   rationale: string,
   carryForward: boolean,
+  goal: ReadonlyArray<{ readonly id: string; readonly text: string }> = [],
 ) => {
+  // A goal key cannot equal a criterion text or an evidence label, so one entry supports each alone.
+  const goalKey = (id: string) => `\u0000goal:${id}`
   const keys = [
     ...new Set([...assignment.criteria.map(({ text }) => text), ...assignment.evidence]),
   ]
@@ -157,6 +163,10 @@ export const acceptanceFrom = (
   }
   for (const [label, texts] of labels)
     if (texts.size === 1) for (const text of texts) name(label, text)
+  for (const { id, text } of goal) {
+    name(normalized(id), goalKey(id))
+    name(normalized(text), goalKey(id))
+  }
   const supports = new Map<string, string>()
   const addSupport = (keys: ReadonlySet<string>, text: string) => {
     if (HAS_TEXT.test(text)) for (const key of keys) if (!supports.has(key)) supports.set(key, text)
@@ -185,7 +195,11 @@ export const acceptanceFrom = (
     support: supportFor(criterion.text),
   }))
   const evidence = assignment.evidence.map((label) => ({ label, support: supportFor(label) }))
+  const served = goal.map(({ id, text }) => ({ id, text, support: supportFor(goalKey(id)) }))
   const missing = [
+    ...served
+      .filter(({ support }) => support === undefined)
+      .map(({ id, text }) => `goal criterion ${id} "${text}"`),
     ...criteria
       .filter(({ criterion, support }) => criterion.blocking && support === undefined)
       .map(({ criterion }) => `criterion "${criterion.text}"`),
@@ -208,6 +222,13 @@ export const acceptanceFrom = (
     evidence: evidence.flatMap(({ label, support }) =>
       support === undefined ? [] : [{ label, support }],
     ),
+    ...(served.length === 0
+      ? {}
+      : {
+          goal: served.flatMap(({ id, support }) =>
+            support === undefined ? [] : [{ criterion: id, support }],
+          ),
+        }),
     ...(carryForward ? { carryForward: true } : {}),
   } satisfies AcceptanceInput)
 }
@@ -241,10 +262,16 @@ export const HEADLESS_SCREEN_LINE =
  * The Assignment as the specialist reads it, in a fixed order: the role line (the marker
  * {@link dispatchedAssignment} reads back), objective, scope, constraints, ownership paths, the
  * screen capability when it carries one, acceptance criteria, required evidence and the closing
- * line that asks for the `evidence:` block {@link acceptanceFrom} reads. It is the text of the brief
- * file, which the root never reads or re-emits: it sends {@link dispatchPrompt}.
+ * line that asks for the `evidence:` block {@link acceptanceFrom} reads. The goal criteria the
+ * Assignment serves (`goal`) are listed after the evidence labels, each to be supported by its id.
+ * It is the text of the brief file, which the root never reads or re-emits: it sends
+ * {@link dispatchPrompt}.
  */
-export const renderPrompt = (assignment: Assignment, agent: string): string =>
+export const renderPrompt = (
+  assignment: Assignment,
+  agent: string,
+  goal: ReadonlyArray<GoalCriterion> = [],
+): string =>
   [
     `Role: ${assignment.roleTask} (${agent}). Assignment: ${assignment.id}.`,
     `Objective: ${assignment.objective}`,
@@ -262,6 +289,18 @@ export const renderPrompt = (assignment: Assignment, agent: string): string =>
       ),
     ),
     ...section("Required evidence", assignment.evidence),
+    ...section(
+      "Goal criteria this Assignment serves (the user's definition of better)",
+      goal.map(
+        ({ id, text, kind, threshold }) =>
+          `${id} [${kind}${threshold === undefined ? "" : `, ${threshold}`}] ${text}`,
+      ),
+    ),
+    ...(goal.length === 0
+      ? []
+      : [
+          "Also give one `<criterion id>: <support>` line in the `evidence:` block for each goal criterion above.",
+        ]),
     "End your report with an `evidence:` line followed by one `<criterion or evidence label>: <support>` line for each blocking criterion and each required evidence label above. A criterion may be named by its text before the first colon.",
   ].join("\n")
 
@@ -288,9 +327,10 @@ export const briefText = (
   agent: string,
   host: AgentHost,
   firstPass?: string,
+  goal: ReadonlyArray<GoalCriterion> = [],
 ): string => {
   const resources = assignment.operationalResources?.map(({ target }) => `- ${target}`).join("\n")
-  const body = `${renderPrompt(assignment, agent)}${resources ? `\nOperational resources (write only here):\n${resources}` : ""}`
+  const body = `${renderPrompt(assignment, agent, goal)}${resources ? `\nOperational resources (write only here):\n${resources}` : ""}`
   return host === "pi" && firstPass !== undefined
     ? `${firstPass}\n\n## Assignment\n\n${body}`
     : body

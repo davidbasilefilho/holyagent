@@ -14,6 +14,28 @@ holyagent-cli assignment close <id> --outcome success --report-file <path>
 
 Each `--criterion` uses `<blocking|advisory>:<dimension>:<text>`. The dimensions are `behavior`, `regressions`, `tests`, `scope`, `style` and `repo-standards`. Supply only `--id` to dispatch an existing Ready Assignment. The CLI checks flags and validates JSON state on read and write. Keep existing state files in place when switching to the new command.
 
+## Goal
+
+An Intent may carry a locked goal, the one definition of "better" that every candidate is judged against. An Intent without one behaves as before; no stored state changes.
+
+```sh
+holyagent-cli intent create --objective 'Make search faster' \
+  --criterion 'metric(p95 -10%): p95 latency of /search drops' \
+  --criterion 'no new test failures' \
+  --addition 'bundle size stays flat:guardrail' \
+  --assumption 'the benchmark box is quiet'
+holyagent-cli intent baseline --summary 'p95 is 480ms' --evidence bench/before.txt --sha abc1234
+holyagent-cli intent update --criterion 'c1=p95 drops 20%' --remove-criterion c2 --material
+holyagent-cli intent update --assumption 'no cold starts'
+holyagent-cli assignment create --role-task Worker.implementation --objective 'Add the index' --criterion 'blocking:behavior:Queries use it' --ownership-path src/search.ts --serves c1,c3
+```
+
+- A criterion has an id (`c1`, `c2`, ... in order, never reused within the Intent), its text, a `source` and a `kind`: `metric`, `check`, `rubric` or `observation` (default `check`), with an optional threshold. `--criterion` is the user's own. `--addition '<text>:checkable|guardrail'` is the root's and must say why. Start the text with `<kind>:` or `<kind>(<threshold>):` to set the kind and threshold. Over JSON, `criteria`, `additions` (with `why`), `assumptions`, `editCriteria`, `removeCriteria` and `serves` carry the same.
+- Any change to the criteria (add, edit, remove) is material: it needs `--material`, moves the revision, which makes open work stale, and clears the baseline. Editing or removing a user criterion without `--material` is refused as `CriterionLocked`, any other criteria change as `CriteriaChangeNotMaterial`. Assumptions are appended, are not material and keep the baseline.
+- `intent baseline` records where the criteria stand once per revision (`BaselineAlreadyRecorded` after the first; a material change allows another) and needs goal criteria (`NoGoalCriteria`). `intent update` and `intent baseline` take an optional Intent id before the flags; without it they act on the Intent in use.
+- `status` and `intent show` print each criterion with its id, source (`user` or `addition: <why>`), kind and threshold, the assumptions, and the baseline or `no baseline yet`.
+- `--serves` names the criteria an Assignment advances. An id the Intent does not hold, or any id on an Intent without a goal, is refused at creation (`UnknownCriterion`). Closing it with `--accept` then needs a line in the report's `evidence:` block for each served criterion, by its id or its text (matched like the other criteria); a missing one refuses the acceptance and names it. The acceptance records the support for each. A served criterion the user has since removed needs none.
+
 ## Output
 
 Every invocation writes one TOON document to stdout. This includes help, errors and `-v` or `--version`, which return a `version` field. Read the dispatch response's decoded `prompt` field to obtain the original prompt. Failures carry an `error` record with a tag, a message, a hint and an exit code. Exit code 2 means invalid arguments, 3 means a refused operation and 4 means a state or I/O failure.

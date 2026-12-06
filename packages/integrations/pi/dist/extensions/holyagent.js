@@ -10261,7 +10261,41 @@ class SpecialistNotRecorded extends TaggedError2("SpecialistNotRecorded") {
   }
 }
 
-var decodeInput = (schema, input) => decodeUnknownEffect2(schema, { onExcessProperty: "error" })(input).pipe(mapError2((error) => new InvalidDraft({ message: error.message })));
+class CriterionLocked extends TaggedError2("CriterionLocked") {
+  get message() {
+    return `Criterion ${this.id} is the user's; ${this.action} it only with a material update (--material)`;
+  }
+}
+
+class CriteriaChangeNotMaterial extends TaggedError2("CriteriaChangeNotMaterial") {
+  get message() {
+    return "Changing the goal criteria is a material change: it moves the revision and clears the baseline, so pass --material";
+  }
+}
+
+class AdditionWithoutWhy extends TaggedError2("AdditionWithoutWhy") {
+  get message() {
+    return `The addition "${this.text}" needs a why: checkable or guardrail`;
+  }
+}
+
+class UnknownCriterion extends TaggedError2("UnknownCriterion") {
+  get message() {
+    return `Intent ${this.intentId} has no goal criterion ${this.ids.join(", ")}; ${this.known.length === 0 ? "it has none" : `it has ${this.known.join(", ")}`}`;
+  }
+}
+
+class BaselineAlreadyRecorded extends TaggedError2("BaselineAlreadyRecorded") {
+  get message() {
+    return `Intent ${this.intentId} already has its baseline at revision ${this.revision}; a material change allows a new one`;
+  }
+}
+
+class NoGoalCriteria extends TaggedError2("NoGoalCriteria") {
+  get message() {
+    return `Intent ${this.intentId} has no goal criteria to record a baseline against`;
+  }
+}
 
 var Text = String5.check(isPattern2(/\S/));
 var Revision = Int.check(isGreaterThanOrEqualTo2(1));
@@ -10276,6 +10310,148 @@ var isInstant = (text) => {
 };
 var Timestamp = String5.check(makeFilter2((text) => isInstant(text) || "a real UTC instant such as 2026-01-02T03:04:05Z"));
 var TextList = ArraySchema(Text);
+
+var CriterionId = String5.check(isPattern2(/^c[1-9]\d*$/));
+var CriterionKind = Literals(["metric", "check", "rubric", "observation"]);
+var AdditionWhy = Literals(["checkable", "guardrail"]);
+var GoalCriterion = Struct({
+  id: CriterionId,
+  text: Text,
+  source: Literals(["user", "addition"]),
+  why: optionalKey2(AdditionWhy),
+  kind: CriterionKind,
+  threshold: optionalKey2(Text)
+}).check(makeFilter2((criterion) => criterion.source === "addition" === (criterion.why !== undefined) ? undefined : "an addition says why it was added, and a user criterion does not"));
+var Baseline = Struct({
+  summary: Text,
+  evidence: Text,
+  sha: optionalKey2(Text),
+  revision: Revision,
+  at: Timestamp
+});
+var Goal = Struct({
+  criteria: ArraySchema(GoalCriterion),
+  issued: Int.check(isGreaterThanOrEqualTo2(0)),
+  assumptions: TextList,
+  baseline: optionalKey2(Baseline)
+}).check(makeFilter2((goal) => {
+  const numbers = goal.criteria.map((criterion) => Number(criterion.id.slice(1)));
+  if (new Set(numbers).size !== numbers.length)
+    return "goal criteria have distinct ids";
+  if (numbers.some((number) => number > goal.issued))
+    return "a goal criterion id is within the ids issued";
+  return;
+}));
+var CriterionInput = Struct({
+  text: Text,
+  kind: optionalKey2(CriterionKind),
+  threshold: optionalKey2(Text)
+});
+var AdditionInput = Struct({
+  ...CriterionInput.fields,
+  why: optionalKey2(AdditionWhy)
+});
+var CriterionEdit = Struct({
+  id: CriterionId,
+  text: optionalKey2(Text),
+  kind: optionalKey2(CriterionKind),
+  threshold: optionalKey2(Text)
+});
+var GoalDraftFields = {
+  criteria: optionalKey2(ArraySchema(CriterionInput)),
+  additions: optionalKey2(ArraySchema(AdditionInput)),
+  assumptions: optionalKey2(TextList)
+};
+var GoalUpdateFields = {
+  ...GoalDraftFields,
+  editCriteria: optionalKey2(ArraySchema(CriterionEdit)),
+  removeCriteria: optionalKey2(ArraySchema(CriterionId))
+};
+var BaselineInput = Struct({
+  summary: Text,
+  evidence: Text,
+  sha: optionalKey2(Text)
+});
+var sameText = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
+var criterionOf = (id, input, source) => ({
+  id,
+  text: input.text,
+  source,
+  ...source === "addition" && input.why !== undefined ? { why: input.why } : {},
+  kind: input.kind ?? "check",
+  ...input.threshold === undefined ? {} : { threshold: input.threshold }
+});
+var changeGoal = (intentId, current, change, material) => gen2(function* () {
+  const additions = change.additions ?? [];
+  for (const addition of additions)
+    if (addition.why === undefined)
+      return yield* new AdditionWithoutWhy({ text: addition.text });
+  const existing = current?.criteria ?? [];
+  const edits = change.editCriteria ?? [];
+  const removals = change.removeCriteria ?? [];
+  const known = existing.map((criterion) => criterion.id);
+  const unknown = [...edits.map(({ id }) => id), ...removals].filter((id) => !known.includes(id));
+  if (unknown.length > 0)
+    return yield* new UnknownCriterion({ intentId, ids: unknown, known });
+  const touched = [...edits.map(({ id }) => id), ...removals];
+  const repeated = touched.find((id, index) => touched.indexOf(id) !== index);
+  if (repeated !== undefined)
+    return yield* new InvalidDraft({
+      message: `Criterion ${repeated} is edited or removed more than once`
+    });
+  const empty = edits.find((edit) => edit.text === undefined && edit.kind === undefined && edit.threshold === undefined);
+  if (empty !== undefined)
+    return yield* new InvalidDraft({
+      message: `The edit of criterion ${empty.id} changes nothing: give its text, kind or threshold`
+    });
+  const added = [...change.criteria ?? [], ...additions];
+  const changesCriteria = added.length + edits.length + removals.length > 0;
+  if (changesCriteria && !material) {
+    const locked = [
+      ...edits.map(({ id }) => ({ id, action: "edit" })),
+      ...removals.map((id) => ({ id, action: "remove" }))
+    ].find(({ id }) => existing.find((criterion) => criterion.id === id)?.source === "user");
+    if (locked !== undefined)
+      return yield* new CriterionLocked(locked);
+    return yield* new CriteriaChangeNotMaterial;
+  }
+  const assumptions = [...current?.assumptions ?? [], ...change.assumptions ?? []];
+  if (!changesCriteria && current === undefined && assumptions.length === 0)
+    return;
+  let issued = current?.issued ?? 0;
+  const kept = existing.filter((criterion) => !removals.includes(criterion.id)).map((criterion) => {
+    const edit = edits.find(({ id }) => id === criterion.id);
+    return edit === undefined ? criterion : {
+      ...criterion,
+      text: edit.text ?? criterion.text,
+      kind: edit.kind ?? criterion.kind,
+      ...edit.threshold === undefined ? criterion.threshold === undefined ? {} : { threshold: criterion.threshold } : { threshold: edit.threshold }
+    };
+  });
+  const created = [
+    ...(change.criteria ?? []).map((input) => {
+      issued += 1;
+      return criterionOf(`c${issued}`, input, "user");
+    }),
+    ...additions.map((input) => {
+      issued += 1;
+      return criterionOf(`c${issued}`, input, "addition");
+    })
+  ];
+  const criteria = [...kept, ...created];
+  const texts = criteria.map((criterion) => criterion.text);
+  const repeatedText = texts.find((text, index) => texts.findIndex((t) => sameText(t, text)) !== index);
+  if (repeatedText !== undefined)
+    return yield* new InvalidDraft({ message: `Duplicate goal criterion: ${repeatedText}` });
+  return {
+    criteria,
+    issued,
+    assumptions,
+    ...current?.baseline === undefined || changesCriteria ? {} : { baseline: current.baseline }
+  };
+});
+
+var decodeInput = (schema, input) => decodeUnknownEffect2(schema, { onExcessProperty: "error" })(input).pipe(mapError2((error) => new InvalidDraft({ message: error.message })));
 
 var findIntent = (project, id) => {
   const found = project.intents.find((intent) => intent.id === id);
@@ -10292,10 +10468,19 @@ var AcceptanceInput = Struct({
   rationale: Text,
   criteria: ArraySchema(Struct({ criterion: Text, support: Text })),
   evidence: ArraySchema(Struct({ label: Text, support: Text })),
+  goal: optionalKey2(ArraySchema(Struct({ criterion: CriterionId, support: Text }))),
   carryForward: optionalKey2(Boolean3)
 });
-var coverageProblem = (assignment, input) => {
+var coverageProblem = (assignment, intent, input) => {
+  const live = intent.goal?.criteria ?? [];
+  const served = (assignment.serves ?? []).filter((id) => live.some((c) => c.id === id));
   const checks = [
+    {
+      what: "goal criterion",
+      declared: served,
+      required: served,
+      given: (input.goal ?? []).map(({ criterion }) => criterion)
+    },
     {
       what: "criterion",
       declared: assignment.criteria.map((criterion) => criterion.text),
@@ -10338,7 +10523,7 @@ var acceptOn = (assignment, intent, raw) => gen2(function* () {
     });
   if (from !== intent.revision && input.carryForward !== true)
     return yield* new StaleRevision({ given: from, live: intent.revision });
-  const problem = coverageProblem(assignment, input);
+  const problem = coverageProblem(assignment, intent, input);
   if (problem !== undefined)
     return yield* new InsufficientAcceptance({ id: assignment.id, detail: problem });
   const acceptance = {
@@ -10346,7 +10531,8 @@ var acceptOn = (assignment, intent, raw) => gen2(function* () {
     ...from === intent.revision ? {} : { carriedFrom: workedAt },
     rationale: input.rationale,
     criteria: input.criteria,
-    evidence: input.evidence
+    evidence: input.evidence,
+    ...input.goal === undefined || input.goal.length === 0 ? {} : { goal: input.goal }
   };
   return { ...assignment, acceptance };
 });
@@ -10421,7 +10607,8 @@ var Acceptance = Struct({
   carriedFrom: optionalKey2(Revision),
   rationale: Text,
   criteria: ArraySchema(Struct({ criterion: Text, support: Text })),
-  evidence: ArraySchema(Struct({ label: Text, support: Text }))
+  evidence: ArraySchema(Struct({ label: Text, support: Text })),
+  goal: optionalKey2(ArraySchema(Struct({ criterion: CriterionId, support: Text })))
 });
 var Specialist = Struct({
   agentId: optionalKey2(AgentId),
@@ -10458,6 +10645,7 @@ var AssignmentDraft = Struct({
   dependencies: ArraySchema(AssignmentId).pipe(withDecodingDefaultKey(succeed6([]))),
   independentFrom: ArraySchema(AssignmentId).pipe(withDecodingDefaultKey(succeed6([]))),
   followUpOf: optionalKey2(AssignmentId),
+  serves: optionalKey2(ArraySchema(CriterionId)),
   screen: optionalKey2(Boolean3)
 });
 var fields = {
@@ -10477,6 +10665,7 @@ var fields = {
   dependencies: ArraySchema(AssignmentId),
   independentFrom: ArraySchema(AssignmentId),
   followUpOf: optionalKey2(AssignmentId),
+  serves: optionalKey2(ArraySchema(CriterionId)),
   screen: optionalKey2(Boolean3),
   specialist: optionalKey2(Specialist),
   result: optionalKey2(Text),
@@ -10533,6 +10722,14 @@ var createAssignment = (project, rawDraft, rawCreation) => gen2(function* () {
     if (repeated !== undefined)
       return yield* new InvalidDraft({ message: `Duplicate ${what}: ${repeated}` });
   }
+  const served = draft.serves ?? [];
+  const repeatedServed = served.find((id, index) => served.indexOf(id) !== index);
+  if (repeatedServed !== undefined)
+    return yield* new InvalidDraft({ message: `Duplicate served criterion: ${repeatedServed}` });
+  const held = intent.goal?.criteria.map((criterion) => criterion.id) ?? [];
+  const missing = served.filter((id) => !held.includes(id));
+  if (missing.length > 0)
+    return yield* new UnknownCriterion({ intentId: intent.id, ids: missing, known: held });
   const siblings = new Set(project.assignments.filter((row) => row.intentId === intent.id).map((row) => row.id));
   const unknown = relatedIds(draft).find((id) => !siblings.has(id));
   if (unknown !== undefined)
@@ -10554,6 +10751,7 @@ var createAssignment = (project, rawDraft, rawCreation) => gen2(function* () {
     dependencies: draft.dependencies,
     independentFrom: draft.independentFrom,
     ...draft.followUpOf === undefined ? {} : { followUpOf: draft.followUpOf },
+    ...served.length === 0 ? {} : { serves: served },
     ...draft.screen === true ? { screen: true } : {},
     createdAt: creation.now
   };
@@ -13630,18 +13828,21 @@ var Intent = Struct({
   revision: Revision,
   state: IntentState,
   closeReason: optionalKey2(Text),
+  goal: optionalKey2(Goal),
   createdAt: Timestamp
 }).check(makeFilter2((intent) => intent.state === "Closed" === (intent.closeReason !== undefined) ? undefined : "a closed Intent records why it closed, and an open one does not"));
 var IntentDraft = Struct({
   id: IntentId,
   objective: Text,
   requirements: optionalKey2(TextList),
+  ...GoalDraftFields,
   now: Timestamp
 });
 var createIntent = (project, input) => gen2(function* () {
   const draft = yield* decodeInput(IntentDraft, input);
   if (project.intents.some((existing) => existing.id === draft.id))
     return yield* new DuplicateRecord({ kind: "intent", id: draft.id });
+  const goal = yield* changeGoal(draft.id, undefined, draft, true);
   const intent = {
     id: draft.id,
     slug: slugOf(draft.objective),
@@ -13649,6 +13850,7 @@ var createIntent = (project, input) => gen2(function* () {
     requirements: draft.requirements ?? [],
     revision: 1,
     state: "Open",
+    ...goal === undefined ? {} : { goal },
     createdAt: draft.now
   };
   return { intent, intents: [intent] };
@@ -13656,17 +13858,40 @@ var createIntent = (project, input) => gen2(function* () {
 var IntentUpdate = Struct({
   objective: optionalKey2(Text),
   requirements: optionalKey2(TextList),
+  ...GoalUpdateFields,
   material: Boolean3
 });
 var updateIntent = (project, intentId, input) => gen2(function* () {
   const update = yield* decodeInput(IntentUpdate, input);
   const current = yield* findIntent(project, intentId);
   yield* requireOpen(current);
+  const goal = yield* changeGoal(current.id, current.goal, update, update.material);
+  const { goal: _goal, ...rest } = current;
   const intent = {
-    ...current,
+    ...rest,
     objective: update.objective ?? current.objective,
     requirements: update.requirements ?? current.requirements,
-    revision: update.material ? current.revision + 1 : current.revision
+    revision: update.material ? current.revision + 1 : current.revision,
+    ...goal === undefined ? {} : { goal }
+  };
+  return { intent, intents: [intent] };
+});
+var recordBaseline = (project, intentId, input, now) => gen2(function* () {
+  const baseline = yield* decodeInput(BaselineInput, input);
+  const at = yield* decodeInput(Timestamp, now);
+  const current = yield* findIntent(project, intentId);
+  yield* requireOpen(current);
+  const goal = current.goal;
+  if (goal === undefined || goal.criteria.length === 0)
+    return yield* new NoGoalCriteria({ intentId: current.id });
+  if (goal.baseline?.revision === current.revision)
+    return yield* new BaselineAlreadyRecorded({
+      intentId: current.id,
+      revision: current.revision
+    });
+  const intent = {
+    ...current,
+    goal: { ...goal, baseline: { ...baseline, revision: current.revision, at } }
   };
   return { intent, intents: [intent] };
 });
@@ -14295,7 +14520,8 @@ var labelOf = (text) => {
   const colon = text.indexOf(":");
   return colon > 0 ? text.slice(0, colon) : text;
 };
-var acceptanceFrom = (assignment, report, rationale, carryForward) => {
+var acceptanceFrom = (assignment, report, rationale, carryForward, goal = []) => {
+  const goalKey = (id) => `\x00goal:${id}`;
   const keys = [
     ...new Set([...assignment.criteria.map(({ text }) => text), ...assignment.evidence])
   ];
@@ -14313,6 +14539,10 @@ var acceptanceFrom = (assignment, report, rationale, carryForward) => {
     if (texts.size === 1)
       for (const text of texts)
         name(label, text);
+  for (const { id, text } of goal) {
+    name(normalized(id), goalKey(id));
+    name(normalized(text), goalKey(id));
+  }
   const supports = new Map;
   const addSupport = (keys, text) => {
     if (HAS_TEXT.test(text)) {
@@ -14347,7 +14577,9 @@ var acceptanceFrom = (assignment, report, rationale, carryForward) => {
     support: supportFor(criterion.text)
   }));
   const evidence = assignment.evidence.map((label) => ({ label, support: supportFor(label) }));
+  const served = goal.map(({ id, text }) => ({ id, text, support: supportFor(goalKey(id)) }));
   const missing = [
+    ...served.filter(({ support }) => support === undefined).map(({ id, text }) => `goal criterion ${id} "${text}"`),
     ...criteria.filter(({ criterion, support }) => criterion.blocking && support === undefined).map(({ criterion }) => `criterion "${criterion.text}"`),
     ...evidence.filter(({ support }) => support === undefined).map(({ label }) => `evidence label "${label}"`)
   ];
@@ -14360,6 +14592,9 @@ var acceptanceFrom = (assignment, report, rationale, carryForward) => {
     rationale,
     criteria: criteria.flatMap(({ criterion, support }) => support === undefined ? [] : [{ criterion: criterion.text, support }]),
     evidence: evidence.flatMap(({ label, support }) => support === undefined ? [] : [{ label, support }]),
+    ...served.length === 0 ? {} : {
+      goal: served.flatMap(({ id, support }) => support === undefined ? [] : [{ criterion: id, support }])
+    },
     ...carryForward ? { carryForward: true } : {}
   });
 };
@@ -14369,7 +14604,7 @@ var dispatchedAssignment = (prompt) => PROMPT_LINE.exec(prompt.split(`
 `, 1)[0] ?? "")?.[1];
 var SCREEN_LINE = "Screen capability: this Assignment carries it, and this machine has a graphical session: you have computer use, browser use (the mcp__browse__* tools) and, where T3 hosts the session, T3's preview tools. Report a tool that is missing instead of working around it.";
 var HEADLESS_SCREEN_LINE = "Screen capability: this Assignment carries it, and this machine is headless: you have a headless browser (outside T3 the mcp__browser_use__browser_exec and mcp__browser_use__browser_screenshot tools, a temporary profile; where T3 hosts the session, T3's preview tools, and browser-use is not available) and no desktop, so computer use and the user's real browser are not available. Report a tool that is missing instead of working around it.";
-var renderPrompt = (assignment, agent) => [
+var renderPrompt = (assignment, agent, goal = []) => [
   `Role: ${assignment.roleTask} (${agent}). Assignment: ${assignment.id}.`,
   `Objective: ${assignment.objective}`,
   ...section2("Scope", assignment.scope),
@@ -14378,6 +14613,10 @@ var renderPrompt = (assignment, agent) => [
   ...assignment.screen === true ? [isHeadlessScreenAgent(agent) ? HEADLESS_SCREEN_LINE : SCREEN_LINE] : [],
   ...section2("Acceptance criteria", assignment.criteria.map(({ text, blocking, dimension }) => `[${blocking ? "blocking" : "non-blocking"}] ${text} (${dimension})`)),
   ...section2("Required evidence", assignment.evidence),
+  ...section2("Goal criteria this Assignment serves (the user's definition of better)", goal.map(({ id, text, kind, threshold }) => `${id} [${kind}${threshold === undefined ? "" : `, ${threshold}`}] ${text}`)),
+  ...goal.length === 0 ? [] : [
+    "Also give one `<criterion id>: <support>` line in the `evidence:` block for each goal criterion above."
+  ],
   "End your report with an `evidence:` line followed by one `<criterion or evidence label>: <support>` line for each blocking criterion and each required evidence label above. A criterion may be named by its text before the first colon."
 ].join(`
 `);
@@ -14386,10 +14625,10 @@ var dispatchPrompt = (assignment, agent, briefPath, words = CLAUDE_WORDS) => [
   `Read the brief at ${briefPath} with the ${words.readTool} tool and follow it as your full task.`
 ].join(`
 `);
-var briefText = (assignment, agent, host, firstPass) => {
+var briefText = (assignment, agent, host, firstPass, goal = []) => {
   const resources = assignment.operationalResources?.map(({ target }) => `- ${target}`).join(`
 `);
-  const body = `${renderPrompt(assignment, agent)}${resources ? `
+  const body = `${renderPrompt(assignment, agent, goal)}${resources ? `
 Operational resources (write only here):
 ${resources}` : ""}`;
   return host === "pi" && firstPass !== undefined ? `${firstPass}
@@ -14514,6 +14753,10 @@ var schemas = {
 class MissingAsset extends TaggedError2("MissingAsset") {
 }
 var now = currentTimeMillis2.pipe(map4((millis) => new Date(millis).toISOString()));
+var servedGoal = (project, assignment) => gen2(function* () {
+  const intent = yield* findIntent(project, assignment.intentId);
+  return intent.goal?.criteria.filter(({ id }) => assignment.serves?.includes(id) === true) ?? [];
+});
 var complete = (snapshot, input) => gen2(function* () {
   const { intentId, intentRevision, ...rest } = input;
   if (intentId !== undefined && intentRevision !== undefined)
@@ -14589,7 +14832,7 @@ var dispatch2 = (context, input) => gen2(function* () {
       const firstPass = context.firstPass?.[assignment.roleTask];
       if (context.host === "pi" && ["Reviewer.code", "Reviewer.security"].includes(assignment.roleTask) && firstPass === undefined)
         return yield* new MissingAsset({ role: assignment.roleTask });
-      const brief = briefText(started.assignment, agent, context.host, firstPass);
+      const brief = briefText(started.assignment, agent, context.host, firstPass, yield* servedGoal(project, started.assignment));
       const path = yield* artifactFile(context, root, directory, "briefs", id);
       yield* requireCapability(context, "assignment.dispatch");
       yield* commitFile(path, `${brief}
@@ -14644,7 +14887,8 @@ var close = (context, input) => gen2(function* () {
   const result = outcome === "Succeeded" ? report : report.trim() === "" ? request.outcome : `${request.outcome}: ${report}`;
   const at = yield* now;
   return yield* withState(context, "assignment.close", "ifPresent", ({ update }) => update((snapshot) => gen2(function* () {
-    const acceptance = request.accept === undefined ? undefined : yield* acceptanceFrom(yield* findAssignment(snapshot.project, request.id), result, request.accept, false);
+    const found = request.accept === undefined ? undefined : yield* findAssignment(snapshot.project, request.id);
+    const acceptance = found === undefined || request.accept === undefined ? undefined : yield* acceptanceFrom(found, result, request.accept, false, yield* servedGoal(snapshot.project, found));
     return yield* closeAssignment(snapshot.project, snapshot.specialists, request.id, { outcome, result, ...acceptance === undefined ? {} : { accept: acceptance } }, at);
   })).pipe(map4(({ assignment }) => assignment)));
 });
@@ -14653,7 +14897,7 @@ var accept2 = (context, input) => gen2(function* () {
   const at = yield* now;
   return yield* withState(context, "assignment.accept", "ifPresent", ({ update }) => update((snapshot) => gen2(function* () {
     const found = yield* findAssignment(snapshot.project, request.id);
-    const acceptance = yield* acceptanceFrom(found, request.report ?? found.result ?? "", request.rationale, request.carryForward ?? false);
+    const acceptance = yield* acceptanceFrom(found, request.report ?? found.result ?? "", request.rationale, request.carryForward ?? false, yield* servedGoal(snapshot.project, found));
     return request.report === undefined ? yield* accept(snapshot.project, request.id, acceptance) : yield* closeAssignment(snapshot.project, snapshot.specialists, request.id, { outcome: "Succeeded", result: request.report, accept: acceptance }, at);
   })).pipe(map4(({ assignment }) => assignment)));
 });
@@ -14729,11 +14973,17 @@ import { rm as rm9 } from "node:fs/promises";
 var schemas2 = {
   create: Struct({
     objective: IntentDraft.fields.objective,
-    requirements: IntentDraft.fields.requirements
+    requirements: IntentDraft.fields.requirements,
+    ...GoalDraftFields
   }),
   show: Struct({ id: optionalKey2(IntentId) }),
   list: Struct({}),
-  update: Struct({ ...IntentUpdate.fields, material: optionalKey2(Boolean3) }),
+  update: Struct({
+    ...IntentUpdate.fields,
+    id: optionalKey2(IntentId),
+    material: optionalKey2(Boolean3)
+  }),
+  baseline: Struct({ ...BaselineInput.fields, id: optionalKey2(IntentId) }),
   close: IntentClosing,
   reopen: Struct({ id: optionalKey2(IntentId) }),
   use: Struct({ id: IntentId })
@@ -14763,12 +15013,26 @@ var list2 = (context, input) => gen2(function* () {
     activeIntent: undefined
   }))))));
 });
+var named = (snapshot, id) => gen2(function* () {
+  return id === undefined ? yield* resolveIntent(snapshot) : yield* findIntent(snapshot.project, id);
+});
 var update2 = (context, input) => gen2(function* () {
-  const request = yield* decode3(schemas2.update, input);
-  return yield* withState(context, "intent.update", "ifPresent", ({ update: apply }) => apply((snapshot) => resolveIntent(snapshot).pipe(flatMap2((current) => updateIntent(snapshot.project, current.id, {
-    ...request,
-    material: request.material ?? false
-  })))).pipe(map4(({ intent }) => intent)));
+  const { id, ...request } = yield* decode3(schemas2.update, input);
+  return yield* withState(context, "intent.update", "ifPresent", ({ update: apply }) => apply((snapshot) => gen2(function* () {
+    const current = yield* named(snapshot, id);
+    return yield* updateIntent(snapshot.project, current.id, {
+      ...request,
+      material: request.material ?? false
+    });
+  })).pipe(map4(({ intent }) => intent)));
+});
+var baseline = (context, input) => gen2(function* () {
+  const { id, ...request } = yield* decode3(schemas2.baseline, input);
+  const at = yield* now2;
+  return yield* withState(context, "intent.baseline", "ifPresent", ({ update: apply }) => apply((snapshot) => gen2(function* () {
+    const current = yield* named(snapshot, id);
+    return yield* recordBaseline(snapshot.project, current.id, request, at);
+  })).pipe(map4(({ intent }) => intent)));
 });
 var close2 = (context, input) => gen2(function* () {
   const request = yield* decode3(schemas2.close, input);
@@ -22723,6 +22987,23 @@ var assignmentRow = (row) => ({
   agent: runnerOf(row),
   objective: oneLine2(row.objective)
 });
+var goalView = (goal) => present3({
+  criteria: goal.criteria.map(({ id, source, why, kind, threshold, text }) => present3({
+    id,
+    source: source === "user" ? "user" : `addition: ${why ?? ""}`,
+    kind,
+    threshold,
+    text
+  })),
+  assumptions: goal.assumptions,
+  baseline: goal.baseline === undefined ? goal.criteria.length === 0 ? undefined : "no baseline yet" : present3({
+    rev: goal.baseline.revision,
+    summary: goal.baseline.summary,
+    evidence: goal.baseline.evidence,
+    sha: goal.baseline.sha,
+    at: goal.baseline.at
+  })
+});
 var statusFrom = (snapshot) => {
   const open = byId(snapshot.project.intents.filter((intent) => intent.state === "Open"));
   const openIds = new Set(open.map((intent) => intent.id));
@@ -22745,6 +23026,7 @@ var statusFrom = (snapshot) => {
     })),
     ...present3({
       inUse,
+      goal: active?.goal === undefined ? undefined : goalView(active.goal),
       running: mine.filter(isRunning).map(assignmentRow).map(({ id, role, agent, objective }) => ({ id, role, agent, objective })),
       unaccepted: mine.filter(isUnaccepted).map(assignmentRow).map(({ id, role, rev, objective }) => ({ id, role, rev, objective }))
     })
@@ -33288,6 +33570,7 @@ var CAPABILITIES2 = {
   "intent show": supported(schemas2.show, show2),
   "intent list": supported(schemas2.list, list2),
   "intent update": supported(schemas2.update, update2),
+  "intent baseline": supported(schemas2.baseline, baseline),
   "intent close": supported(schemas2.close, close2),
   "intent reopen": supported(schemas2.reopen, reopen),
   "intent use": supported(schemas2.use, use),

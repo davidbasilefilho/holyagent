@@ -159,3 +159,69 @@ export class SpecialistNotRecorded extends Data.TaggedError("SpecialistNotRecord
     return `${this.id} has no recorded specialist, so it cannot be closed as Succeeded`
   }
 }
+
+/** A goal criterion the user wrote cannot be edited or removed without a material update. */
+export class CriterionLocked extends Data.TaggedError("CriterionLocked")<{
+  readonly id: string
+  readonly action: "edit" | "remove"
+}> {
+  /** The description shown to the user. */
+  override get message() {
+    return `Criterion ${this.id} is the user's; ${this.action} it only with a material update (--material)`
+  }
+}
+
+/** A change to the goal criteria was not marked material, so the revision would not move. */
+export class CriteriaChangeNotMaterial extends Data.TaggedError("CriteriaChangeNotMaterial")<
+  Record<never, never>
+> {
+  /** The description shown to the user. */
+  override get message() {
+    return "Changing the goal criteria is a material change: it moves the revision and clears the baseline, so pass --material"
+  }
+}
+
+/** An addition to the goal criteria does not say why it is there. */
+export class AdditionWithoutWhy extends Data.TaggedError("AdditionWithoutWhy")<{
+  readonly text: string
+}> {
+  /** The description shown to the user. */
+  override get message() {
+    return `The addition "${this.text}" needs a why: checkable or guardrail`
+  }
+}
+
+/** A goal criterion id the Intent does not hold, or the Intent has no goal. */
+export class UnknownCriterion extends Data.TaggedError("UnknownCriterion")<{
+  readonly intentId: string
+  readonly ids: ReadonlyArray<string>
+  readonly known: ReadonlyArray<string>
+}> {
+  /** The description shown to the user. */
+  override get message() {
+    return `Intent ${this.intentId} has no goal criterion ${this.ids.join(", ")}; ${
+      this.known.length === 0 ? "it has none" : `it has ${this.known.join(", ")}`
+    }`
+  }
+}
+
+/** The baseline of the Intent's goal was already recorded at its live revision. */
+export class BaselineAlreadyRecorded extends Data.TaggedError("BaselineAlreadyRecorded")<{
+  readonly intentId: string
+  readonly revision: number
+}> {
+  /** The description shown to the user. */
+  override get message() {
+    return `Intent ${this.intentId} already has its baseline at revision ${this.revision}; a material change allows a new one`
+  }
+}
+
+/** A baseline needs goal criteria to measure, and the Intent has none. */
+export class NoGoalCriteria extends Data.TaggedError("NoGoalCriteria")<{
+  readonly intentId: string
+}> {
+  /** The description shown to the user. */
+  override get message() {
+    return `Intent ${this.intentId} has no goal criteria to record a baseline against`
+  }
+}

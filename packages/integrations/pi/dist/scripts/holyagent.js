@@ -10150,7 +10150,7 @@ var init_usage = __esm(() => {
   };
 });
 
-var UnknownRecord, DuplicateRecord, InvalidPath, InvalidDraft, MissingOwnership, StaleRevision, IntentClosed, IntentHasOpenWork, InvalidTransition, DirectStartRefused, OwnershipConflict, DependencyNotAccepted, InsufficientAcceptance, SpecialistMismatch, SpecialistNotRecorded;
+var UnknownRecord, DuplicateRecord, InvalidPath, InvalidDraft, MissingOwnership, StaleRevision, IntentClosed, IntentHasOpenWork, InvalidTransition, DirectStartRefused, OwnershipConflict, DependencyNotAccepted, InsufficientAcceptance, SpecialistMismatch, SpecialistNotRecorded, CriterionLocked, CriteriaChangeNotMaterial, AdditionWithoutWhy, UnknownCriterion, BaselineAlreadyRecorded, NoGoalCriteria;
 var init_errors = __esm(() => {
   init_dist();
   UnknownRecord = class UnknownRecord extends TaggedError2("UnknownRecord") {
@@ -10225,6 +10225,196 @@ var init_errors = __esm(() => {
       return `${this.id} has no recorded specialist, so it cannot be closed as Succeeded`;
     }
   };
+  CriterionLocked = class CriterionLocked extends TaggedError2("CriterionLocked") {
+    get message() {
+      return `Criterion ${this.id} is the user's; ${this.action} it only with a material update (--material)`;
+    }
+  };
+  CriteriaChangeNotMaterial = class CriteriaChangeNotMaterial extends TaggedError2("CriteriaChangeNotMaterial") {
+    get message() {
+      return "Changing the goal criteria is a material change: it moves the revision and clears the baseline, so pass --material";
+    }
+  };
+  AdditionWithoutWhy = class AdditionWithoutWhy extends TaggedError2("AdditionWithoutWhy") {
+    get message() {
+      return `The addition "${this.text}" needs a why: checkable or guardrail`;
+    }
+  };
+  UnknownCriterion = class UnknownCriterion extends TaggedError2("UnknownCriterion") {
+    get message() {
+      return `Intent ${this.intentId} has no goal criterion ${this.ids.join(", ")}; ${this.known.length === 0 ? "it has none" : `it has ${this.known.join(", ")}`}`;
+    }
+  };
+  BaselineAlreadyRecorded = class BaselineAlreadyRecorded extends TaggedError2("BaselineAlreadyRecorded") {
+    get message() {
+      return `Intent ${this.intentId} already has its baseline at revision ${this.revision}; a material change allows a new one`;
+    }
+  };
+  NoGoalCriteria = class NoGoalCriteria extends TaggedError2("NoGoalCriteria") {
+    get message() {
+      return `Intent ${this.intentId} has no goal criteria to record a baseline against`;
+    }
+  };
+});
+
+var Text, Revision, INSTANT, isInstant = (text) => {
+  const match = INSTANT.exec(text);
+  if (match === null || Number.isNaN(Date.parse(text)))
+    return false;
+  const [year, month, day, hour, minute, second] = match.slice(1).map(Number);
+  const date = new Date(text);
+  return date.getUTCFullYear() === year && date.getUTCMonth() + 1 === month && date.getUTCDate() === day && date.getUTCHours() === hour && date.getUTCMinutes() === minute && date.getUTCSeconds() === second;
+}, Timestamp, TextList;
+var init_primitives = __esm(() => {
+  init_dist();
+  Text = String6.check(isPattern2(/\S/));
+  Revision = Int.check(isGreaterThanOrEqualTo2(1));
+  INSTANT = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?Z$/;
+  Timestamp = String6.check(makeFilter2((text) => isInstant(text) || "a real UTC instant such as 2026-01-02T03:04:05Z"));
+  TextList = ArraySchema(Text);
+});
+
+var CriterionId, CriterionKind, AdditionWhy, GoalCriterion, Baseline, Goal, CriterionInput, AdditionInput, CriterionEdit, GoalDraftFields, GoalUpdateFields, BaselineInput, sameText = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase(), criterionOf = (id, input, source) => ({
+  id,
+  text: input.text,
+  source,
+  ...source === "addition" && input.why !== undefined ? { why: input.why } : {},
+  kind: input.kind ?? "check",
+  ...input.threshold === undefined ? {} : { threshold: input.threshold }
+}), changeGoal = (intentId, current, change, material) => gen2(function* () {
+  const additions = change.additions ?? [];
+  for (const addition of additions)
+    if (addition.why === undefined)
+      return yield* new AdditionWithoutWhy({ text: addition.text });
+  const existing = current?.criteria ?? [];
+  const edits = change.editCriteria ?? [];
+  const removals = change.removeCriteria ?? [];
+  const known = existing.map((criterion) => criterion.id);
+  const unknown = [...edits.map(({ id }) => id), ...removals].filter((id) => !known.includes(id));
+  if (unknown.length > 0)
+    return yield* new UnknownCriterion({ intentId, ids: unknown, known });
+  const touched = [...edits.map(({ id }) => id), ...removals];
+  const repeated = touched.find((id, index) => touched.indexOf(id) !== index);
+  if (repeated !== undefined)
+    return yield* new InvalidDraft({
+      message: `Criterion ${repeated} is edited or removed more than once`
+    });
+  const empty = edits.find((edit) => edit.text === undefined && edit.kind === undefined && edit.threshold === undefined);
+  if (empty !== undefined)
+    return yield* new InvalidDraft({
+      message: `The edit of criterion ${empty.id} changes nothing: give its text, kind or threshold`
+    });
+  const added = [...change.criteria ?? [], ...additions];
+  const changesCriteria = added.length + edits.length + removals.length > 0;
+  if (changesCriteria && !material) {
+    const locked = [
+      ...edits.map(({ id }) => ({ id, action: "edit" })),
+      ...removals.map((id) => ({ id, action: "remove" }))
+    ].find(({ id }) => existing.find((criterion) => criterion.id === id)?.source === "user");
+    if (locked !== undefined)
+      return yield* new CriterionLocked(locked);
+    return yield* new CriteriaChangeNotMaterial;
+  }
+  const assumptions = [...current?.assumptions ?? [], ...change.assumptions ?? []];
+  if (!changesCriteria && current === undefined && assumptions.length === 0)
+    return;
+  let issued = current?.issued ?? 0;
+  const kept = existing.filter((criterion) => !removals.includes(criterion.id)).map((criterion) => {
+    const edit = edits.find(({ id }) => id === criterion.id);
+    return edit === undefined ? criterion : {
+      ...criterion,
+      text: edit.text ?? criterion.text,
+      kind: edit.kind ?? criterion.kind,
+      ...edit.threshold === undefined ? criterion.threshold === undefined ? {} : { threshold: criterion.threshold } : { threshold: edit.threshold }
+    };
+  });
+  const created = [
+    ...(change.criteria ?? []).map((input) => {
+      issued += 1;
+      return criterionOf(`c${issued}`, input, "user");
+    }),
+    ...additions.map((input) => {
+      issued += 1;
+      return criterionOf(`c${issued}`, input, "addition");
+    })
+  ];
+  const criteria = [...kept, ...created];
+  const texts = criteria.map((criterion) => criterion.text);
+  const repeatedText = texts.find((text, index) => texts.findIndex((t) => sameText(t, text)) !== index);
+  if (repeatedText !== undefined)
+    return yield* new InvalidDraft({ message: `Duplicate goal criterion: ${repeatedText}` });
+  return {
+    criteria,
+    issued,
+    assumptions,
+    ...current?.baseline === undefined || changesCriteria ? {} : { baseline: current.baseline }
+  };
+});
+var init_goal = __esm(() => {
+  init_dist();
+  init_errors();
+  init_primitives();
+  CriterionId = String6.check(isPattern2(/^c[1-9]\d*$/));
+  CriterionKind = Literals(["metric", "check", "rubric", "observation"]);
+  AdditionWhy = Literals(["checkable", "guardrail"]);
+  GoalCriterion = Struct({
+    id: CriterionId,
+    text: Text,
+    source: Literals(["user", "addition"]),
+    why: optionalKey2(AdditionWhy),
+    kind: CriterionKind,
+    threshold: optionalKey2(Text)
+  }).check(makeFilter2((criterion) => criterion.source === "addition" === (criterion.why !== undefined) ? undefined : "an addition says why it was added, and a user criterion does not"));
+  Baseline = Struct({
+    summary: Text,
+    evidence: Text,
+    sha: optionalKey2(Text),
+    revision: Revision,
+    at: Timestamp
+  });
+  Goal = Struct({
+    criteria: ArraySchema(GoalCriterion),
+    issued: Int.check(isGreaterThanOrEqualTo2(0)),
+    assumptions: TextList,
+    baseline: optionalKey2(Baseline)
+  }).check(makeFilter2((goal) => {
+    const numbers = goal.criteria.map((criterion) => Number(criterion.id.slice(1)));
+    if (new Set(numbers).size !== numbers.length)
+      return "goal criteria have distinct ids";
+    if (numbers.some((number) => number > goal.issued))
+      return "a goal criterion id is within the ids issued";
+    return;
+  }));
+  CriterionInput = Struct({
+    text: Text,
+    kind: optionalKey2(CriterionKind),
+    threshold: optionalKey2(Text)
+  });
+  AdditionInput = Struct({
+    ...CriterionInput.fields,
+    why: optionalKey2(AdditionWhy)
+  });
+  CriterionEdit = Struct({
+    id: CriterionId,
+    text: optionalKey2(Text),
+    kind: optionalKey2(CriterionKind),
+    threshold: optionalKey2(Text)
+  });
+  GoalDraftFields = {
+    criteria: optionalKey2(ArraySchema(CriterionInput)),
+    additions: optionalKey2(ArraySchema(AdditionInput)),
+    assumptions: optionalKey2(TextList)
+  };
+  GoalUpdateFields = {
+    ...GoalDraftFields,
+    editCriteria: optionalKey2(ArraySchema(CriterionEdit)),
+    removeCriteria: optionalKey2(ArraySchema(CriterionId))
+  };
+  BaselineInput = Struct({
+    summary: Text,
+    evidence: Text,
+    sha: optionalKey2(Text)
+  });
 });
 
 var identifier2 = (kind) => String6.check(isPattern2(new RegExp(`^${kind}-[a-z0-9]+(?:-[a-z0-9]+)*$`))), IntentId, AssignmentId, BranchId, PullId, AgentId, newId = (kind) => gen2(function* () {
@@ -10274,23 +10464,6 @@ var init_paths = __esm(() => {
   UNSAFE_CHARACTERS = /[\\:*?"<>|\p{Cc}]/u;
   PortablePath = String6.check(makeFilter2((path) => pathProblem(path) ?? undefined));
   OwnershipPath = String6.check(makeFilter2((path) => ownershipProblem(path) ?? undefined));
-});
-
-var Text, Revision, INSTANT, isInstant = (text) => {
-  const match = INSTANT.exec(text);
-  if (match === null || Number.isNaN(Date.parse(text)))
-    return false;
-  const [year, month, day, hour, minute, second] = match.slice(1).map(Number);
-  const date = new Date(text);
-  return date.getUTCFullYear() === year && date.getUTCMonth() + 1 === month && date.getUTCDate() === day && date.getUTCHours() === hour && date.getUTCMinutes() === minute && date.getUTCSeconds() === second;
-}, Timestamp, TextList;
-var init_primitives = __esm(() => {
-  init_dist();
-  Text = String6.check(isPattern2(/\S/));
-  Revision = Int.check(isGreaterThanOrEqualTo2(1));
-  INSTANT = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?Z$/;
-  Timestamp = String6.check(makeFilter2((text) => isInstant(text) || "a real UTC instant such as 2026-01-02T03:04:05Z"));
-  TextList = ArraySchema(Text);
 });
 
 var findIntent = (project, id) => {
@@ -10461,6 +10634,14 @@ var Dimension, Criterion, Acceptance, Specialist, AssignmentState, OperationalRe
     if (repeated !== undefined)
       return yield* new InvalidDraft({ message: `Duplicate ${what}: ${repeated}` });
   }
+  const served = draft.serves ?? [];
+  const repeatedServed = served.find((id, index) => served.indexOf(id) !== index);
+  if (repeatedServed !== undefined)
+    return yield* new InvalidDraft({ message: `Duplicate served criterion: ${repeatedServed}` });
+  const held = intent.goal?.criteria.map((criterion) => criterion.id) ?? [];
+  const missing = served.filter((id) => !held.includes(id));
+  if (missing.length > 0)
+    return yield* new UnknownCriterion({ intentId: intent.id, ids: missing, known: held });
   const siblings = new Set(project.assignments.filter((row) => row.intentId === intent.id).map((row) => row.id));
   const unknown = relatedIds(draft).find((id) => !siblings.has(id));
   if (unknown !== undefined)
@@ -10482,6 +10663,7 @@ var Dimension, Criterion, Acceptance, Specialist, AssignmentState, OperationalRe
     dependencies: draft.dependencies,
     independentFrom: draft.independentFrom,
     ...draft.followUpOf === undefined ? {} : { followUpOf: draft.followUpOf },
+    ...served.length === 0 ? {} : { serves: served },
     ...draft.screen === true ? { screen: true } : {},
     createdAt: creation.now
   };
@@ -10495,6 +10677,7 @@ var Dimension, Criterion, Acceptance, Specialist, AssignmentState, OperationalRe
 var init_assignment = __esm(() => {
   init_dist();
   init_errors();
+  init_goal();
   init_ids();
   init_input();
   init_paths();
@@ -10520,7 +10703,8 @@ var init_assignment = __esm(() => {
     carriedFrom: optionalKey2(Revision),
     rationale: Text,
     criteria: ArraySchema(Struct({ criterion: Text, support: Text })),
-    evidence: ArraySchema(Struct({ label: Text, support: Text }))
+    evidence: ArraySchema(Struct({ label: Text, support: Text })),
+    goal: optionalKey2(ArraySchema(Struct({ criterion: CriterionId, support: Text })))
   });
   Specialist = Struct({
     agentId: optionalKey2(AgentId),
@@ -10557,6 +10741,7 @@ var init_assignment = __esm(() => {
     dependencies: ArraySchema(AssignmentId).pipe(withDecodingDefaultKey(succeed6([]))),
     independentFrom: ArraySchema(AssignmentId).pipe(withDecodingDefaultKey(succeed6([]))),
     followUpOf: optionalKey2(AssignmentId),
+    serves: optionalKey2(ArraySchema(CriterionId)),
     screen: optionalKey2(Boolean3)
   });
   fields = {
@@ -10576,6 +10761,7 @@ var init_assignment = __esm(() => {
     dependencies: ArraySchema(AssignmentId),
     independentFrom: ArraySchema(AssignmentId),
     followUpOf: optionalKey2(AssignmentId),
+    serves: optionalKey2(ArraySchema(CriterionId)),
     screen: optionalKey2(Boolean3),
     specialist: optionalKey2(Specialist),
     result: optionalKey2(Text),
@@ -10843,7 +11029,9 @@ var init_errors4 = __esm(() => {
     "InvalidDraft",
     "InvalidPath",
     "MissingOwnership",
-    "UnknownRecord"
+    "UnknownRecord",
+    "UnknownCriterion",
+    "AdditionWithoutWhy"
   ]);
   REFUSED_ERRORS = new Set([
     "DuplicateRecord",
@@ -10855,6 +11043,10 @@ var init_errors4 = __esm(() => {
     "OwnershipConflict",
     "DependencyNotAccepted",
     "InsufficientAcceptance",
+    "CriterionLocked",
+    "CriteriaChangeNotMaterial",
+    "BaselineAlreadyRecorded",
+    "NoGoalCriteria",
     "SpecialistMismatch",
     "SpecialistNotRecorded",
     "MigrationRefused",
@@ -10878,6 +11070,12 @@ var init_errors4 = __esm(() => {
     DirectStartRefused: "Dispatch it to a specialist with `holyagent assignment dispatch <id>`; direct work is for the root's own writing.",
     OwnershipConflict: "Wait for the Running writer to close, or narrow the ownership paths.",
     DependencyNotAccepted: "Close and accept the dependency first (`holyagent assignment accept <id>`), then dispatch.",
+    UnknownCriterion: "List the goal criterion ids with `holyagent intent show`; an Intent without a goal holds none.",
+    AdditionWithoutWhy: "Say why the addition is there: checkable (the user's words imply a check) or guardrail (it guards against harm).",
+    CriterionLocked: "Run the same `holyagent intent update` again with --material; it moves the revision and clears the baseline.",
+    CriteriaChangeNotMaterial: "Run the same `holyagent intent update` again with --material; it moves the revision and clears the baseline.",
+    BaselineAlreadyRecorded: "Keep the recorded baseline, or change the criteria materially first (`holyagent intent update --material`) to record a new one.",
+    NoGoalCriteria: "Give the Intent goal criteria first, with `holyagent intent update --criterion <text> --material`.",
     SpecialistMismatch: "Record the agent that was actually launched, or dispatch again.",
     SpecialistNotRecorded: "Run `holyagent assignment record <id> --agent <agentId>` first, or close with another outcome.",
     MigrationRefused: "Run `holyagent-cli migrate --dry-run` to see everything that blocks it. Settle a Running legacy Assignment with the legacy tool first; the command never overwrites an existing .holyagent record.",
@@ -12117,6 +12315,7 @@ var IntentState, Intent, IntentDraft, createIntent = (project, input) => gen2(fu
   const draft = yield* decodeInput(IntentDraft, input);
   if (project.intents.some((existing) => existing.id === draft.id))
     return yield* new DuplicateRecord({ kind: "intent", id: draft.id });
+  const goal = yield* changeGoal(draft.id, undefined, draft, true);
   const intent = {
     id: draft.id,
     slug: slugOf(draft.objective),
@@ -12124,6 +12323,7 @@ var IntentState, Intent, IntentDraft, createIntent = (project, input) => gen2(fu
     requirements: draft.requirements ?? [],
     revision: 1,
     state: "Open",
+    ...goal === undefined ? {} : { goal },
     createdAt: draft.now
   };
   return { intent, intents: [intent] };
@@ -12131,11 +12331,32 @@ var IntentState, Intent, IntentDraft, createIntent = (project, input) => gen2(fu
   const update = yield* decodeInput(IntentUpdate, input);
   const current = yield* findIntent(project, intentId);
   yield* requireOpen(current);
+  const goal = yield* changeGoal(current.id, current.goal, update, update.material);
+  const { goal: _goal, ...rest } = current;
   const intent = {
-    ...current,
+    ...rest,
     objective: update.objective ?? current.objective,
     requirements: update.requirements ?? current.requirements,
-    revision: update.material ? current.revision + 1 : current.revision
+    revision: update.material ? current.revision + 1 : current.revision,
+    ...goal === undefined ? {} : { goal }
+  };
+  return { intent, intents: [intent] };
+}), recordBaseline = (project, intentId, input, now) => gen2(function* () {
+  const baseline = yield* decodeInput(BaselineInput, input);
+  const at = yield* decodeInput(Timestamp, now);
+  const current = yield* findIntent(project, intentId);
+  yield* requireOpen(current);
+  const goal = current.goal;
+  if (goal === undefined || goal.criteria.length === 0)
+    return yield* new NoGoalCriteria({ intentId: current.id });
+  if (goal.baseline?.revision === current.revision)
+    return yield* new BaselineAlreadyRecorded({
+      intentId: current.id,
+      revision: current.revision
+    });
+  const intent = {
+    ...current,
+    goal: { ...goal, baseline: { ...baseline, revision: current.revision, at } }
   };
   return { intent, intents: [intent] };
 }), IntentClosing, closeIntent = (project, registry, intentId, input, now) => gen2(function* () {
@@ -12167,6 +12388,7 @@ var init_intent = __esm(() => {
   init_dist();
   init_assignment();
   init_errors();
+  init_goal();
   init_ids();
   init_input();
   init_primitives();
@@ -12182,17 +12404,20 @@ var init_intent = __esm(() => {
     revision: Revision,
     state: IntentState,
     closeReason: optionalKey2(Text),
+    goal: optionalKey2(Goal),
     createdAt: Timestamp
   }).check(makeFilter2((intent) => intent.state === "Closed" === (intent.closeReason !== undefined) ? undefined : "a closed Intent records why it closed, and an open one does not"));
   IntentDraft = Struct({
     id: IntentId,
     objective: Text,
     requirements: optionalKey2(TextList),
+    ...GoalDraftFields,
     now: Timestamp
   });
   IntentUpdate = Struct({
     objective: optionalKey2(Text),
     requirements: optionalKey2(TextList),
+    ...GoalUpdateFields,
     material: Boolean3
   });
   IntentClosing = Struct({
@@ -12244,8 +12469,16 @@ var init_links = __esm(() => {
   });
 });
 
-var AcceptanceInput, coverageProblem = (assignment, input) => {
+var AcceptanceInput, coverageProblem = (assignment, intent, input) => {
+  const live = intent.goal?.criteria ?? [];
+  const served = (assignment.serves ?? []).filter((id) => live.some((c) => c.id === id));
   const checks = [
+    {
+      what: "goal criterion",
+      declared: served,
+      required: served,
+      given: (input.goal ?? []).map(({ criterion }) => criterion)
+    },
     {
       what: "criterion",
       declared: assignment.criteria.map((criterion) => criterion.text),
@@ -12287,7 +12520,7 @@ var AcceptanceInput, coverageProblem = (assignment, input) => {
     });
   if (from !== intent.revision && input.carryForward !== true)
     return yield* new StaleRevision({ given: from, live: intent.revision });
-  const problem = coverageProblem(assignment, input);
+  const problem = coverageProblem(assignment, intent, input);
   if (problem !== undefined)
     return yield* new InsufficientAcceptance({ id: assignment.id, detail: problem });
   const acceptance = {
@@ -12295,7 +12528,8 @@ var AcceptanceInput, coverageProblem = (assignment, input) => {
     ...from === intent.revision ? {} : { carriedFrom: workedAt },
     rationale: input.rationale,
     criteria: input.criteria,
-    evidence: input.evidence
+    evidence: input.evidence,
+    ...input.goal === undefined || input.goal.length === 0 ? {} : { goal: input.goal }
   };
   return { ...assignment, acceptance };
 }), accept = (project, assignmentId, input) => gen2(function* () {
@@ -12307,6 +12541,7 @@ var AcceptanceInput, coverageProblem = (assignment, input) => {
 var init_acceptance = __esm(() => {
   init_dist();
   init_errors();
+  init_goal();
   init_input();
   init_primitives();
   init_project();
@@ -12314,6 +12549,7 @@ var init_acceptance = __esm(() => {
     rationale: Text,
     criteria: ArraySchema(Struct({ criterion: Text, support: Text })),
     evidence: ArraySchema(Struct({ label: Text, support: Text })),
+    goal: optionalKey2(ArraySchema(Struct({ criterion: CriterionId, support: Text }))),
     carryForward: optionalKey2(Boolean3)
   });
 });
@@ -17431,7 +17667,8 @@ var EVIDENCE_HEADING, indentOf = (line) => line.length - line.trimStart().length
 }, labelOf = (text) => {
   const colon = text.indexOf(":");
   return colon > 0 ? text.slice(0, colon) : text;
-}, acceptanceFrom = (assignment, report, rationale, carryForward) => {
+}, acceptanceFrom = (assignment, report, rationale, carryForward, goal = []) => {
+  const goalKey = (id) => `\x00goal:${id}`;
   const keys = [
     ...new Set([...assignment.criteria.map(({ text }) => text), ...assignment.evidence])
   ];
@@ -17449,6 +17686,10 @@ var EVIDENCE_HEADING, indentOf = (line) => line.length - line.trimStart().length
     if (texts.size === 1)
       for (const text of texts)
         name(label, text);
+  for (const { id, text } of goal) {
+    name(normalized(id), goalKey(id));
+    name(normalized(text), goalKey(id));
+  }
   const supports = new Map;
   const addSupport = (keys, text) => {
     if (HAS_TEXT.test(text)) {
@@ -17483,7 +17724,9 @@ var EVIDENCE_HEADING, indentOf = (line) => line.length - line.trimStart().length
     support: supportFor(criterion.text)
   }));
   const evidence = assignment.evidence.map((label) => ({ label, support: supportFor(label) }));
+  const served = goal.map(({ id, text }) => ({ id, text, support: supportFor(goalKey(id)) }));
   const missing = [
+    ...served.filter(({ support }) => support === undefined).map(({ id, text }) => `goal criterion ${id} "${text}"`),
     ...criteria.filter(({ criterion, support }) => criterion.blocking && support === undefined).map(({ criterion }) => `criterion "${criterion.text}"`),
     ...evidence.filter(({ support }) => support === undefined).map(({ label }) => `evidence label "${label}"`)
   ];
@@ -17496,10 +17739,13 @@ var EVIDENCE_HEADING, indentOf = (line) => line.length - line.trimStart().length
     rationale,
     criteria: criteria.flatMap(({ criterion, support }) => support === undefined ? [] : [{ criterion: criterion.text, support }]),
     evidence: evidence.flatMap(({ label, support }) => support === undefined ? [] : [{ label, support }]),
+    ...served.length === 0 ? {} : {
+      goal: served.flatMap(({ id, support }) => support === undefined ? [] : [{ criterion: id, support }])
+    },
     ...carryForward ? { carryForward: true } : {}
   });
 }, section2 = (heading, items) => items.length === 0 ? [] : [`${heading}:`, ...items.map((item) => `- ${item}`)], PROMPT_LINE, dispatchedAssignment = (prompt) => PROMPT_LINE.exec(prompt.split(`
-`, 1)[0] ?? "")?.[1], SCREEN_LINE = "Screen capability: this Assignment carries it, and this machine has a graphical session: you have computer use, browser use (the mcp__browse__* tools) and, where T3 hosts the session, T3's preview tools. Report a tool that is missing instead of working around it.", HEADLESS_SCREEN_LINE = "Screen capability: this Assignment carries it, and this machine is headless: you have a headless browser (outside T3 the mcp__browser_use__browser_exec and mcp__browser_use__browser_screenshot tools, a temporary profile; where T3 hosts the session, T3's preview tools, and browser-use is not available) and no desktop, so computer use and the user's real browser are not available. Report a tool that is missing instead of working around it.", renderPrompt = (assignment, agent) => [
+`, 1)[0] ?? "")?.[1], SCREEN_LINE = "Screen capability: this Assignment carries it, and this machine has a graphical session: you have computer use, browser use (the mcp__browse__* tools) and, where T3 hosts the session, T3's preview tools. Report a tool that is missing instead of working around it.", HEADLESS_SCREEN_LINE = "Screen capability: this Assignment carries it, and this machine is headless: you have a headless browser (outside T3 the mcp__browser_use__browser_exec and mcp__browser_use__browser_screenshot tools, a temporary profile; where T3 hosts the session, T3's preview tools, and browser-use is not available) and no desktop, so computer use and the user's real browser are not available. Report a tool that is missing instead of working around it.", renderPrompt = (assignment, agent, goal = []) => [
   `Role: ${assignment.roleTask} (${agent}). Assignment: ${assignment.id}.`,
   `Objective: ${assignment.objective}`,
   ...section2("Scope", assignment.scope),
@@ -17508,16 +17754,20 @@ var EVIDENCE_HEADING, indentOf = (line) => line.length - line.trimStart().length
   ...assignment.screen === true ? [isHeadlessScreenAgent(agent) ? HEADLESS_SCREEN_LINE : SCREEN_LINE] : [],
   ...section2("Acceptance criteria", assignment.criteria.map(({ text, blocking, dimension }) => `[${blocking ? "blocking" : "non-blocking"}] ${text} (${dimension})`)),
   ...section2("Required evidence", assignment.evidence),
+  ...section2("Goal criteria this Assignment serves (the user's definition of better)", goal.map(({ id, text, kind, threshold }) => `${id} [${kind}${threshold === undefined ? "" : `, ${threshold}`}] ${text}`)),
+  ...goal.length === 0 ? [] : [
+    "Also give one `<criterion id>: <support>` line in the `evidence:` block for each goal criterion above."
+  ],
   "End your report with an `evidence:` line followed by one `<criterion or evidence label>: <support>` line for each blocking criterion and each required evidence label above. A criterion may be named by its text before the first colon."
 ].join(`
 `), dispatchPrompt = (assignment, agent, briefPath, words = CLAUDE_WORDS) => [
   `Role: ${assignment.roleTask} (${agent}). Assignment: ${assignment.id}.`,
   `Read the brief at ${briefPath} with the ${words.readTool} tool and follow it as your full task.`
 ].join(`
-`), briefText = (assignment, agent, host, firstPass) => {
+`), briefText = (assignment, agent, host, firstPass, goal = []) => {
   const resources = assignment.operationalResources?.map(({ target }) => `- ${target}`).join(`
 `);
-  const body = `${renderPrompt(assignment, agent)}${resources ? `
+  const body = `${renderPrompt(assignment, agent, goal)}${resources ? `
 Operational resources (write only here):
 ${resources}` : ""}`;
   return host === "pi" && firstPass !== undefined ? `${firstPass}
@@ -17618,7 +17868,10 @@ var init_report = __esm(() => {
 
 import { readFile as readFile5, realpath as realpath6, stat as stat4 } from "fs/promises";
 import { basename as basename5, resolve as resolve9 } from "path";
-var Draft, Reference2, schemas, MissingAsset, now, complete = (snapshot, input) => gen2(function* () {
+var Draft, Reference2, schemas, MissingAsset, now, servedGoal = (project, assignment) => gen2(function* () {
+  const intent = yield* findIntent(project, assignment.intentId);
+  return intent.goal?.criteria.filter(({ id }) => assignment.serves?.includes(id) === true) ?? [];
+}), complete = (snapshot, input) => gen2(function* () {
   const { intentId, intentRevision, ...rest } = input;
   if (intentId !== undefined && intentRevision !== undefined)
     return { ...rest, intentId, intentRevision };
@@ -17690,7 +17943,7 @@ var Draft, Reference2, schemas, MissingAsset, now, complete = (snapshot, input) 
       const firstPass = context.firstPass?.[assignment.roleTask];
       if (context.host === "pi" && ["Reviewer.code", "Reviewer.security"].includes(assignment.roleTask) && firstPass === undefined)
         return yield* new MissingAsset({ role: assignment.roleTask });
-      const brief = briefText(started.assignment, agent, context.host, firstPass);
+      const brief = briefText(started.assignment, agent, context.host, firstPass, yield* servedGoal(project, started.assignment));
       const path = yield* artifactFile(context, root, directory, "briefs", id);
       yield* requireCapability(context, "assignment.dispatch");
       yield* commitFile(path, `${brief}
@@ -17742,7 +17995,8 @@ var Draft, Reference2, schemas, MissingAsset, now, complete = (snapshot, input) 
   const result = outcome === "Succeeded" ? report : report.trim() === "" ? request.outcome : `${request.outcome}: ${report}`;
   const at = yield* now;
   return yield* withState(context, "assignment.close", "ifPresent", ({ update }) => update((snapshot) => gen2(function* () {
-    const acceptance = request.accept === undefined ? undefined : yield* acceptanceFrom(yield* findAssignment(snapshot.project, request.id), result, request.accept, false);
+    const found = request.accept === undefined ? undefined : yield* findAssignment(snapshot.project, request.id);
+    const acceptance = found === undefined || request.accept === undefined ? undefined : yield* acceptanceFrom(found, result, request.accept, false, yield* servedGoal(snapshot.project, found));
     return yield* closeAssignment(snapshot.project, snapshot.specialists, request.id, { outcome, result, ...acceptance === undefined ? {} : { accept: acceptance } }, at);
   })).pipe(map5(({ assignment }) => assignment)));
 }), accept2 = (context, input) => gen2(function* () {
@@ -17750,7 +18004,7 @@ var Draft, Reference2, schemas, MissingAsset, now, complete = (snapshot, input) 
   const at = yield* now;
   return yield* withState(context, "assignment.accept", "ifPresent", ({ update }) => update((snapshot) => gen2(function* () {
     const found = yield* findAssignment(snapshot.project, request.id);
-    const acceptance = yield* acceptanceFrom(found, request.report ?? found.result ?? "", request.rationale, request.carryForward ?? false);
+    const acceptance = yield* acceptanceFrom(found, request.report ?? found.result ?? "", request.rationale, request.carryForward ?? false, yield* servedGoal(snapshot.project, found));
     return request.report === undefined ? yield* accept(snapshot.project, request.id, acceptance) : yield* closeAssignment(snapshot.project, snapshot.specialists, request.id, { outcome: "Succeeded", result: request.report, accept: acceptance }, at);
   })).pipe(map5(({ assignment }) => assignment)));
 }), show = (context, input) => gen2(function* () {
@@ -17903,12 +18157,24 @@ var schemas2, now2, create3 = (context, input) => gen2(function* () {
     intents: snapshot.project.intents,
     activeIntent: undefined
   }))))));
+}), named = (snapshot, id) => gen2(function* () {
+  return id === undefined ? yield* resolveIntent(snapshot) : yield* findIntent(snapshot.project, id);
 }), update2 = (context, input) => gen2(function* () {
-  const request = yield* decode4(schemas2.update, input);
-  return yield* withState(context, "intent.update", "ifPresent", ({ update: apply }) => apply((snapshot) => resolveIntent(snapshot).pipe(flatMap2((current) => updateIntent(snapshot.project, current.id, {
-    ...request,
-    material: request.material ?? false
-  })))).pipe(map5(({ intent }) => intent)));
+  const { id, ...request } = yield* decode4(schemas2.update, input);
+  return yield* withState(context, "intent.update", "ifPresent", ({ update: apply }) => apply((snapshot) => gen2(function* () {
+    const current = yield* named(snapshot, id);
+    return yield* updateIntent(snapshot.project, current.id, {
+      ...request,
+      material: request.material ?? false
+    });
+  })).pipe(map5(({ intent }) => intent)));
+}), baseline = (context, input) => gen2(function* () {
+  const { id, ...request } = yield* decode4(schemas2.baseline, input);
+  const at = yield* now2;
+  return yield* withState(context, "intent.baseline", "ifPresent", ({ update: apply }) => apply((snapshot) => gen2(function* () {
+    const current = yield* named(snapshot, id);
+    return yield* recordBaseline(snapshot.project, current.id, request, at);
+  })).pipe(map5(({ intent }) => intent)));
 }), close3 = (context, input) => gen2(function* () {
   const request = yield* decode4(schemas2.close, input);
   const at = yield* now2;
@@ -17940,6 +18206,7 @@ var schemas2, now2, create3 = (context, input) => gen2(function* () {
 });
 var init_intent2 = __esm(() => {
   init_dist();
+  init_goal();
   init_ids();
   init_intent();
   init_project();
@@ -17950,11 +18217,17 @@ var init_intent2 = __esm(() => {
   schemas2 = {
     create: Struct({
       objective: IntentDraft.fields.objective,
-      requirements: IntentDraft.fields.requirements
+      requirements: IntentDraft.fields.requirements,
+      ...GoalDraftFields
     }),
     show: Struct({ id: optionalKey2(IntentId) }),
     list: Struct({}),
-    update: Struct({ ...IntentUpdate.fields, material: optionalKey2(Boolean3) }),
+    update: Struct({
+      ...IntentUpdate.fields,
+      id: optionalKey2(IntentId),
+      material: optionalKey2(Boolean3)
+    }),
+    baseline: Struct({ ...BaselineInput.fields, id: optionalKey2(IntentId) }),
     close: IntentClosing,
     reopen: Struct({ id: optionalKey2(IntentId) }),
     use: Struct({ id: IntentId })
@@ -24561,14 +24834,62 @@ var init_args = __esm(() => {
   init_errors4();
 });
 
-var DRAFT_FLAGS = "--role-task <role> --objective <text> --criterion <blocking|advisory:dimension:text>...", DRAFT_NOTES, usages, agentInputHelp = (path) => Object.hasOwn(usages, path.join(" ")) ? usages[path.join(" ")] : undefined, one, many, toggle, value2 = (args, name) => args.values[name]?.[0], invalid4 = (usage, message) => new Usage({ message, hint: `Usage: holyagent-cli ${usage}` }), readAgentFlags = (argv, flags, usage) => readFlags(argv, flags, usage).pipe(mapError2((error) => invalid4(usage, error.message))), decode5 = (schema, input, usage) => decodeUnknownEffect2(schema, { onExcessProperty: "error" })(input).pipe(mapError2((error) => invalid4(usage, error.message))), withoutPositionals = (args, usage) => args.positionals.length === 0 ? void_3 : fail5(invalid4(usage, "Unexpected positional arguments. Pass values with named flags.")), intentInput = (command, argv, usage) => gen2(function* () {
+var DRAFT_FLAGS = "--role-task <role> --objective <text> --criterion <blocking|advisory:dimension:text>...", DRAFT_NOTES, GOAL_NOTES, usages, agentInputHelp = (path) => Object.hasOwn(usages, path.join(" ")) ? usages[path.join(" ")] : undefined, one, many, toggle, value2 = (args, name) => args.values[name]?.[0], invalid4 = (usage, message) => new Usage({ message, hint: `Usage: holyagent-cli ${usage}` }), readAgentFlags = (argv, flags, usage) => readFlags(argv, flags, usage).pipe(mapError2((error) => invalid4(usage, error.message))), decode5 = (schema, input, usage) => decodeUnknownEffect2(schema, { onExcessProperty: "error" })(input).pipe(mapError2((error) => invalid4(usage, error.message))), withoutPositionals = (args, usage) => args.positionals.length === 0 ? void_3 : fail5(invalid4(usage, "Unexpected positional arguments. Pass values with named flags.")), CRITERION_SPEC, ADDITION_WHY, CRITERION_EDIT, criterionSpec = (raw) => {
+  const parts = CRITERION_SPEC.exec(raw);
+  return parts === null ? { text: raw } : {
+    text: parts[3] ?? raw,
+    kind: parts[1],
+    ...parts[2] === undefined ? {} : { threshold: parts[2] }
+  };
+}, additionSpec = (raw) => {
+  const parts = ADDITION_WHY.exec(raw);
+  return parts === null ? criterionSpec(raw) : { ...criterionSpec(parts[1] ?? raw), why: parts[2] };
+}, goalFlags, goalFields = (args, update) => {
+  const given = args.values["criterion"] ?? [];
+  const edits = update ? given.flatMap((raw) => {
+    const parts = CRITERION_EDIT.exec(raw);
+    return parts === null ? [] : [{ id: parts[1], ...criterionSpec(parts[2] ?? "") }];
+  }) : [];
+  const added = given.filter((raw) => !update || !CRITERION_EDIT.test(raw)).map((raw) => criterionSpec(raw));
+  const additions = (args.values["addition"] ?? []).map((raw) => additionSpec(raw));
+  const removals = args.values["remove-criterion"];
+  const assumptions = args.values["assumption"];
+  return {
+    ...added.length === 0 ? {} : { criteria: added },
+    ...additions.length === 0 ? {} : { additions },
+    ...edits.length === 0 ? {} : { editCriteria: edits },
+    ...removals === undefined ? {} : { removeCriteria: removals },
+    ...assumptions === undefined ? {} : { assumptions }
+  };
+}, optionalIntentId = (args, usage) => gen2(function* () {
+  const [id, ...extra] = args.positionals;
+  if (extra.length > 0)
+    return yield* invalid4(usage, "Unexpected positional arguments. Give at most one Intent id.");
+  return id === undefined ? undefined : yield* decode5(IntentId, id, usage);
+}), baselineInput = (argv, usage) => gen2(function* () {
+  const args = yield* readAgentFlags(argv, { summary: one, evidence: one, sha: one }, usage);
+  const id = yield* optionalIntentId(args, usage);
+  const summary = value2(args, "summary");
+  const evidence = value2(args, "evidence");
+  if (summary === undefined)
+    return yield* invalid4(usage, "Missing --summary");
+  if (evidence === undefined)
+    return yield* invalid4(usage, "Missing --evidence");
+  const sha = value2(args, "sha");
+  const fields = { summary, evidence, ...sha === undefined ? {} : { sha } };
+  yield* decode5(schemas2.baseline, fields, usage);
+  return { argv: id === undefined ? [] : [id], input: fields };
+}), intentInput = (command, argv, usage) => gen2(function* () {
   const create = command === "intent create";
   const args = yield* readAgentFlags(argv, {
     objective: one,
     requirement: many,
-    ...create ? {} : { material: toggle, "clear-requirements": toggle }
+    ...goalFlags,
+    ...create ? {} : { material: toggle, "clear-requirements": toggle, "remove-criterion": many }
   }, usage);
-  yield* withoutPositionals(args, usage);
+  if (create)
+    yield* withoutPositionals(args, usage);
+  const id = create ? undefined : yield* optionalIntentId(args, usage);
   const objective = value2(args, "objective");
   const requested = args.values["requirement"];
   const clear = args.switches.has("clear-requirements");
@@ -24578,16 +24899,21 @@ var DRAFT_FLAGS = "--role-task <role> --objective <text> --criterion <blocking|a
   if (clear && requested !== undefined)
     return yield* invalid4(usage, "Use either --requirement or --clear-requirements");
   const requirements = clear ? [] : requested;
-  if (objective === undefined && requirements === undefined && !material)
-    return yield* invalid4(usage, "Supply --objective, --requirement, --clear-requirements, or --material");
+  const goal = goalFields(args, !create);
+  if (objective === undefined && requirements === undefined && !material && Object.keys(goal).length === 0)
+    return yield* invalid4(usage, "Supply --objective, --requirement, --clear-requirements, --criterion, --addition, --remove-criterion, --assumption, or --material");
   const fields = {
     ...objective === undefined ? {} : { objective },
-    ...requirements === undefined ? {} : { requirements }
+    ...requirements === undefined ? {} : { requirements },
+    ...goal
   };
   if (create)
     return { argv: [], input: yield* decode5(schemas2.create, fields, usage) };
   yield* decode5(schemas2.update, { ...fields, material }, usage);
-  return { argv: material ? ["--material"] : [], input: fields };
+  return {
+    argv: [...id === undefined ? [] : [id], ...material ? ["--material"] : []],
+    input: fields
+  };
 }), draftFlags, decodeCriterion = (raw, usage) => {
   const parts = /^(blocking|advisory):([^:]+):([\s\S]+)$/.exec(raw);
   return parts === null ? fail5(invalid4(usage, "--criterion expects blocking:dimension:text or advisory:dimension:text")) : decode5(Criterion, { blocking: parts[1] === "blocking", dimension: parts[2], text: parts[3] }, usage);
@@ -24617,6 +24943,9 @@ var DRAFT_FLAGS = "--role-task <role> --objective <text> --criterion <blocking|a
   if (revision !== undefined && (!/^[1-9]\d*$/.test(revision) || !Number.isSafeInteger(Number(revision))))
     return yield* invalid4(usage, "--intent-revision expects a positive safe integer");
   const list = (flag) => args.values[flag] ?? [];
+  const serves = (args.values["serves"] ?? []).flatMap((given) => given.split(",").map((part) => part.trim()));
+  if (serves.some((part) => part === ""))
+    return yield* invalid4(usage, "--serves expects criterion ids such as c1,c3");
   const draft = {
     roleTask,
     objective,
@@ -24634,6 +24963,7 @@ var DRAFT_FLAGS = "--role-task <role> --objective <text> --criterion <blocking|a
       }))
     },
     ...followUpOf === undefined ? {} : { followUpOf },
+    ...args.values["serves"] === undefined ? {} : { serves },
     ...intentId === undefined ? {} : { intentId },
     ...revision === undefined ? {} : { intentRevision: Number(revision) },
     ...args.switches.has("screen") ? { screen: true } : {}
@@ -24688,6 +25018,8 @@ var DRAFT_FLAGS = "--role-task <role> --objective <text> --criterion <blocking|a
   const help = agentInputHelp(path);
   if (help === undefined)
     return succeed6({ argv });
+  if (command === "intent baseline")
+    return baselineInput(argv, help.usage);
   if (path[0] === "intent")
     return intentInput(command, argv, help.usage);
   if (path[1] === "create" || path[1] === "dispatch")
@@ -24705,17 +25037,31 @@ var init_agent_input = __esm(() => {
   DRAFT_NOTES = [
     "Repeat --criterion for each criterion. Use blocking or advisory, then a dimension and the full criterion text, for example --criterion 'blocking:behavior:Reject malformed input'. Dimensions: behavior, regressions, tests, scope, style, repo-standards.",
     "Optional repeatable flags: --scope, --constraint, --evidence, --ownership-path, --operational-path, --dependency, --independent-from. An operational path is an absolute local path.",
-    "Optional single flags: --follow-up-of <assignment-id>, --intent-id <id>, --intent-revision <positive-integer>, --screen."
+    "Optional single flags: --follow-up-of <assignment-id>, --intent-id <id>, --intent-revision <positive-integer>, --screen.",
+    "--serves <c1,c3> names the goal criteria of the Intent this Assignment serves (comma-separated or repeated). An id the Intent does not hold, or any id on an Intent without a goal, is refused. Accepting the Assignment then needs an evidence line for each, by its id or text."
+  ];
+  GOAL_NOTES = [
+    "Goal criteria: --criterion '<text>' (repeatable) is the user's own; --addition '<text>:checkable|guardrail' (repeatable) is yours and must say why. Ids c1, c2... go out in order and are never reused.",
+    "A criterion is judged as a check unless its text starts with `<kind>:` or `<kind>(<threshold>):` where kind is metric, check, rubric or observation, for example --criterion 'metric(p95 -10%): p95 latency of /search'. The same prefix works after --addition's text before its why: 'metric(p95 -10%): p95 latency:guardrail'.",
+    "--assumption '<text>' (repeatable) records what the goal takes for granted; it is appended and is not material."
   ];
   usages = {
     "intent create": {
-      usage: "intent create --objective <text> [--requirement <text>...]",
-      notes: ["Repeat --requirement to supply the binding requirements in order."]
+      usage: "intent create --objective <text> [--requirement <text>...] [--criterion <text>...] [--addition <text:why>...] [--assumption <text>...]",
+      notes: ["Repeat --requirement to supply the binding requirements in order.", ...GOAL_NOTES]
     },
     "intent update": {
-      usage: "intent update [--objective <text>] [--requirement <text>... | --clear-requirements] [--material]",
+      usage: "intent update [id] [--objective <text>] [--requirement <text>... | --clear-requirements] [--criterion <text | cN=text>...] [--addition <text:why>...] [--remove-criterion <cN>...] [--assumption <text>...] [--material]",
       notes: [
-        "Set at least one flag. Requirements replace the previous list. --material advances the Intent revision and makes older open work stale."
+        "Names the Intent in use unless an id is given. Set at least one flag. Requirements replace the previous list. --material advances the Intent revision and makes older open work stale.",
+        "Any change to the goal criteria is material: add with --criterion '<text>' or --addition, edit with --criterion c1='<new text>', remove with --remove-criterion c2, and always pass --material (it moves the revision and clears the baseline). Editing or removing a user criterion without --material is refused.",
+        ...GOAL_NOTES
+      ]
+    },
+    "intent baseline": {
+      usage: "intent baseline [id] --summary <text> --evidence <path-or-label> [--sha <sha>]",
+      notes: [
+        "Records where the goal criteria stand before the work begins, once per revision. It is refused without goal criteria, and when one exists at the live revision; a material change clears it."
       ]
     },
     "assignment create": { usage: `assignment create ${DRAFT_FLAGS}`, notes: DRAFT_NOTES },
@@ -24741,6 +25087,10 @@ var init_agent_input = __esm(() => {
   one = { kind: "one" };
   many = { kind: "many" };
   toggle = { kind: "switch" };
+  CRITERION_SPEC = /^(metric|check|rubric|observation)(?:\((.*?)\))?:\s*(\S[\s\S]*)$/;
+  ADDITION_WHY = /^([\s\S]*\S)\s*:\s*(checkable|guardrail)\s*$/;
+  CRITERION_EDIT = /^(c[1-9]\d*)=([\s\S]*)$/;
+  goalFlags = { criterion: many, addition: many, assumption: many };
   draftFlags = {
     "role-task": one,
     objective: one,
@@ -24753,6 +25103,7 @@ var init_agent_input = __esm(() => {
     dependency: many,
     "independent-from": many,
     "follow-up-of": one,
+    serves: many,
     screen: toggle,
     "intent-id": one,
     "intent-revision": one
@@ -31494,16 +31845,88 @@ var init_links2 = __esm(() => {
   init_links();
 });
 
-var present3 = (record) => Object.fromEntries(Object.entries(record).filter(([, value]) => value !== undefined && !(Array.isArray(value) && value.length === 0))), oneLine4 = (text) => text.replace(/\s+/g, " ").trim(), intentView = (intent, links) => present3({
+var present3 = (record) => Object.fromEntries(Object.entries(record).filter(([, value]) => value !== undefined && !(Array.isArray(value) && value.length === 0))), oneLine4 = (text) => text.replace(/\s+/g, " ").trim(), byId = (rows) => rows.toSorted((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0), assignmentRow = (row) => ({
+  id: row.id,
+  role: row.roleTask,
+  rev: row.intentRevision,
+  agent: runnerOf(row),
+  objective: oneLine4(row.objective)
+}), goalView = (goal) => present3({
+  criteria: goal.criteria.map(({ id, source, why, kind, threshold, text }) => present3({
+    id,
+    source: source === "user" ? "user" : `addition: ${why ?? ""}`,
+    kind,
+    threshold,
+    text
+  })),
+  assumptions: goal.assumptions,
+  baseline: goal.baseline === undefined ? goal.criteria.length === 0 ? undefined : "no baseline yet" : present3({
+    rev: goal.baseline.revision,
+    summary: goal.baseline.summary,
+    evidence: goal.baseline.evidence,
+    sha: goal.baseline.sha,
+    at: goal.baseline.at
+  })
+}), statusFrom = (snapshot) => {
+  const open = byId(snapshot.project.intents.filter((intent) => intent.state === "Open"));
+  const openIds = new Set(open.map((intent) => intent.id));
+  const live = byId(snapshot.project.assignments.filter((row) => openIds.has(row.intentId)));
+  const waiting = (id) => live.filter((row) => row.intentId === id);
+  const isRunning = (row) => row.state === "Running";
+  const isUnaccepted = (row) => row.state === "Succeeded" && row.acceptance === undefined;
+  const active = open.find((row) => row.id === snapshot.activeIntent) ?? (open.length === 1 ? open[0] : undefined);
+  const inUse = active?.id;
+  const mine = live.filter((row) => row.intentId === inUse);
+  return {
+    intents: open.map(({ id, revision, objective }) => ({
+      id,
+      revision,
+      objective: oneLine4(objective),
+      ...id === inUse ? {} : {
+        running: waiting(id).filter(isRunning).length,
+        unaccepted: waiting(id).filter(isUnaccepted).length
+      }
+    })),
+    ...present3({
+      inUse,
+      goal: active?.goal === undefined ? undefined : goalView(active.goal),
+      running: mine.filter(isRunning).map(assignmentRow).map(({ id, role, agent, objective }) => ({ id, role, agent, objective })),
+      unaccepted: mine.filter(isUnaccepted).map(assignmentRow).map(({ id, role, rev, objective }) => ({ id, role, rev, objective }))
+    })
+  };
+}, reconcileRows = (rows, words) => {
+  const running = byId(rows.filter((row) => row.state === "Running"));
+  return {
+    running: running.map((row) => ({
+      id: row.id,
+      role: row.roleTask,
+      agent: runnerOf(row),
+      startedAt: row.specialist?.startedAt ?? null
+    })),
+    ...present3({
+      next: running.length === 0 ? undefined : `close as interrupted only an agent confirmed gone (${words.confirmGone}; an exited parent session proves nothing): holyagent-cli assignment close <id> --outcome interrupted`
+    })
+  };
+};
+var init_status_views = __esm(() => {
+  init_assignment();
+});
+
+var init_status_views2 = __esm(() => {
+  init_status_views();
+});
+
+var present4 = (record) => Object.fromEntries(Object.entries(record).filter(([, value]) => value !== undefined && !(Array.isArray(value) && value.length === 0))), oneLine5 = (text) => text.replace(/\s+/g, " ").trim(), intentView = (intent, links) => present4({
   id: intent.id,
   revision: intent.revision,
   state: intent.state,
   objective: intent.objective,
   requirements: intent.requirements,
+  goal: intent.goal === undefined ? undefined : goalView(intent.goal),
   closeReason: intent.closeReason,
   branches: links === undefined ? undefined : branchesOf(links, intent.id),
-  pulls: links === undefined ? undefined : pullsOf(links, intent.id).map(({ number, url, branch, base }) => present3({ number, url, branch, base }))
-}), assignmentView = (assignment) => present3({
+  pulls: links === undefined ? undefined : pullsOf(links, intent.id).map(({ number, url, branch, base }) => present4({ number, url, branch, base }))
+}), assignmentView = (assignment) => present4({
   id: assignment.id,
   intent: assignment.intentId,
   revision: assignment.intentRevision,
@@ -31519,36 +31942,39 @@ var present3 = (record) => Object.fromEntries(Object.entries(record).filter(([, 
   dependsOn: assignment.dependencies,
   independentFrom: assignment.independentFrom,
   followUpOf: assignment.followUpOf,
+  serves: assignment.serves,
   screen: assignment.screen,
   agent: runnerOf(assignment) ?? undefined,
   startedAt: assignment.specialist?.startedAt,
   finishedAt: assignment.specialist?.finishedAt,
   result: assignment.result,
-  acceptance: assignment.acceptance === undefined ? undefined : present3({
+  acceptance: assignment.acceptance === undefined ? undefined : present4({
     revision: assignment.acceptance.revision,
     carriedFrom: assignment.acceptance.carriedFrom,
     rationale: assignment.acceptance.rationale,
     criteria: assignment.acceptance.criteria,
-    evidence: assignment.acceptance.evidence
+    evidence: assignment.acceptance.evidence,
+    goal: assignment.acceptance.goal
   })
-}), assignmentRow = (assignment) => ({
+}), assignmentRow2 = (assignment) => ({
   id: assignment.id,
   role: assignment.roleTask,
   state: assignment.state,
   rev: assignment.intentRevision,
   accepted: assignment.acceptance !== undefined,
   agent: runnerOf(assignment),
-  objective: oneLine4(assignment.objective)
+  objective: oneLine5(assignment.objective)
 }), intentRow = (intent, inUse) => ({
   id: intent.id,
   state: intent.state,
   revision: intent.revision,
   inUse,
-  objective: oneLine4(intent.objective)
-}), byId = (rows) => rows.toSorted((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+  objective: oneLine5(intent.objective)
+}), byId2 = (rows) => rows.toSorted((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 var init_views = __esm(() => {
   init_assignment3();
   init_links2();
+  init_status_views2();
 });
 
 var valueOf = (args, name) => args.values[name]?.[0], requiredValue = (args, name, usage) => {
@@ -31613,7 +32039,7 @@ var init_commands = __esm(() => {
           messages,
           paths: args.positionals
         });
-        return present3({
+        return present4({
           branch: done.branch,
           commit: short(done.commit),
           files: done.files,
@@ -31640,7 +32066,7 @@ var init_commands = __esm(() => {
           name: yield* requiredValue(args, "name", IDENTITY_USAGE),
           email: yield* requiredValue(args, "email", IDENTITY_USAGE)
         });
-        return present3({ author: `${author.name} <${author.email}>`, scope: "local git config" });
+        return present4({ author: `${author.name} <${author.email}>`, scope: "local git config" });
       }).pipe(provide4(call.vcs))
     },
     {
@@ -31904,60 +32330,6 @@ var init_mode2 = __esm(() => {
   init_mode();
 });
 
-var present4 = (record) => Object.fromEntries(Object.entries(record).filter(([, value]) => value !== undefined && !(Array.isArray(value) && value.length === 0))), oneLine5 = (text) => text.replace(/\s+/g, " ").trim(), byId2 = (rows) => rows.toSorted((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0), assignmentRow2 = (row) => ({
-  id: row.id,
-  role: row.roleTask,
-  rev: row.intentRevision,
-  agent: runnerOf(row),
-  objective: oneLine5(row.objective)
-}), statusFrom = (snapshot) => {
-  const open = byId2(snapshot.project.intents.filter((intent) => intent.state === "Open"));
-  const openIds = new Set(open.map((intent) => intent.id));
-  const live = byId2(snapshot.project.assignments.filter((row) => openIds.has(row.intentId)));
-  const waiting = (id) => live.filter((row) => row.intentId === id);
-  const isRunning = (row) => row.state === "Running";
-  const isUnaccepted = (row) => row.state === "Succeeded" && row.acceptance === undefined;
-  const active = open.find((row) => row.id === snapshot.activeIntent) ?? (open.length === 1 ? open[0] : undefined);
-  const inUse = active?.id;
-  const mine = live.filter((row) => row.intentId === inUse);
-  return {
-    intents: open.map(({ id, revision, objective }) => ({
-      id,
-      revision,
-      objective: oneLine5(objective),
-      ...id === inUse ? {} : {
-        running: waiting(id).filter(isRunning).length,
-        unaccepted: waiting(id).filter(isUnaccepted).length
-      }
-    })),
-    ...present4({
-      inUse,
-      running: mine.filter(isRunning).map(assignmentRow2).map(({ id, role, agent, objective }) => ({ id, role, agent, objective })),
-      unaccepted: mine.filter(isUnaccepted).map(assignmentRow2).map(({ id, role, rev, objective }) => ({ id, role, rev, objective }))
-    })
-  };
-}, reconcileRows = (rows, words) => {
-  const running = byId2(rows.filter((row) => row.state === "Running"));
-  return {
-    running: running.map((row) => ({
-      id: row.id,
-      role: row.roleTask,
-      agent: runnerOf(row),
-      startedAt: row.specialist?.startedAt ?? null
-    })),
-    ...present4({
-      next: running.length === 0 ? undefined : `close as interrupted only an agent confirmed gone (${words.confirmGone}; an exited parent session proves nothing): holyagent-cli assignment close <id> --outcome interrupted`
-    })
-  };
-};
-var init_status_views = __esm(() => {
-  init_assignment();
-});
-
-var init_status_views2 = __esm(() => {
-  init_status_views();
-});
-
 var REFLOG_MOVE, FULL_ID, SAFE_BRANCH, safeBranch = (name) => SAFE_BRANCH.test(name) ? gitMaybe(["check-ref-format", "--branch", name]).pipe(map5((out) => out === name)) : succeed6(false), startBranch, returnBranch = (start) => gen2(function* () {
   if (start !== undefined && (yield* safeBranch(start)))
     return start;
@@ -32053,15 +32425,22 @@ var settingNotes = (changed, scope, setting, value) => ({
     case "intent list": {
       const found = yield* list2(context, {});
       return {
-        intents: byId(found.intents).map((row) => intentRow(row, row.id === found.activeIntent))
+        intents: byId2(found.intents).map((row) => intentRow(row, row.id === found.activeIntent))
       };
     }
     case "intent update": {
-      const edit = yield* call.input(Struct({
-        objective: schemas2.update.fields.objective,
-        requirements: schemas2.update.fields.requirements
+      const { id: _id, material: _material, ...fields } = schemas2.update.fields;
+      const edit = yield* call.input(Struct(fields));
+      return intentView(yield* update2(context, {
+        ...edit,
+        ...id === "" ? {} : { id },
+        material: booleanFlag(call.args, "material")
       }));
-      return intentView(yield* update2(context, { ...edit, material: booleanFlag(call.args, "material") }));
+    }
+    case "intent baseline": {
+      const { id: _id, ...fields } = schemas2.baseline.fields;
+      const given = yield* call.input(Struct(fields));
+      return intentView(yield* baseline(context, { ...given, ...id === "" ? {} : { id } }));
     }
     case "intent close": {
       const reason = yield* requiredFlag(call.args, "reason", "intent close --reason <text>");
@@ -32070,7 +32449,7 @@ var settingNotes = (changed, scope, setting, value) => ({
         reason,
         ...drop === undefined ? {} : { drop }
       });
-      return present3({
+      return present4({
         ...intentView(closed.intent),
         dropped: closed.assignments.map((row) => row.id),
         unremoved: closed.unremoved
@@ -32089,7 +32468,7 @@ var settingNotes = (changed, scope, setting, value) => ({
         message: call.surface === "agent" ? `${error.message}. To dispatch an existing Assignment use --id <id>.` : `${error.message}. To dispatch an existing Assignment send {"id": "<id>"}`
       }) : error));
       const started = yield* dispatch2(context, input);
-      const directive = started.directive.action === "continue" ? { continue: started.directive.agentId, reason: started.directive.reason } : present3({
+      const directive = started.directive.action === "continue" ? { continue: started.directive.agentId, reason: started.directive.reason } : present4({
         agent: started.agent,
         model: "model" in started.launch ? started.launch.model : undefined,
         effort: "effort" in started.launch ? started.launch.effort : undefined,
@@ -32111,7 +32490,7 @@ var settingNotes = (changed, scope, setting, value) => ({
           hint: "Usage: holyagent assignment record <id> (--agent <agentId> | --failed)"
         });
       const found = yield* record3(context, agent === undefined ? { id, failed: true } : { id, agent });
-      return present3({ id, state: found.state, agent: found.specialist?.agentId });
+      return present4({ id, state: found.state, agent: found.specialist?.agentId });
     }
     case "assignment close": {
       const outcome = yield* choiceFlag(Literals(["success", "failure", "errored", "interrupted", "stopped"]), "outcome", yield* requiredFlag(call.args, "outcome", "assignment close <id> --outcome <outcome>"), "assignment close <id> --outcome <outcome>");
@@ -32139,7 +32518,7 @@ var settingNotes = (changed, scope, setting, value) => ({
         carryForward: booleanFlag(call.args, "carry-forward"),
         ...report === undefined ? {} : { report }
       });
-      return present3({
+      return present4({
         id,
         state: found.state,
         accepted: true,
@@ -32151,7 +32530,7 @@ var settingNotes = (changed, scope, setting, value) => ({
       return yield* reports(context, { source: id }).pipe(mapError2((error) => error instanceof InvalidDraft ? new Usage({ message: error.message, hint: "Check the journal format." }) : error));
     case "assignment show": {
       const found = yield* show(context, { id });
-      return full ? assignmentView(found) : { assignments: [assignmentRow(found)] };
+      return full ? assignmentView(found) : { assignments: [assignmentRow2(found)] };
     }
     case "assignment list": {
       const raw = stringFlag(call.args, "state");
@@ -32160,14 +32539,14 @@ var settingNotes = (changed, scope, setting, value) => ({
         all: booleanFlag(call.args, "all"),
         ...state === undefined ? {} : { state }
       });
-      return { assignments: found.map(full ? assignmentView : assignmentRow) };
+      return { assignments: found.map(full ? assignmentView : assignmentRow2) };
     }
     case "plan": {
       const result = yield* plan(context, {});
       if (result.action === "none")
         return result;
       const continues = "continues" in result ? result.continues : [];
-      return present3({
+      return present4({
         action: result.action,
         continue: result.action === "continue" && continues.length === 1 ? continues[0]?.agentId : undefined,
         continues: result.action === "subagent" || continues.length === 0 || result.action === "continue" && continues.length === 1 ? undefined : continues.map(({ assignmentId, agentId }) => ({
@@ -32176,7 +32555,7 @@ var settingNotes = (changed, scope, setting, value) => ({
         })),
         assignments: result.assignmentIds,
         parallel: result.assignmentIds.length > 1 ? true : undefined,
-        fallback: result.action === "workflow" ? present3({
+        fallback: result.action === "workflow" ? present4({
           action: "subagent",
           when: `only if the ${wordsFor(host).workflowTool} tool is disabled or unavailable`,
           assignments: result.fallback.assignmentIds,
@@ -32204,6 +32583,7 @@ var settingNotes = (changed, scope, setting, value) => ({
           state: item.state,
           objective: item.objective,
           requirements: item.requirements,
+          ...item.goal === undefined ? {} : { goal: item.goal },
           assignments: item.assignments.map((row) => ({
             id: row.id,
             revision: row.intentRevision,
@@ -32220,6 +32600,7 @@ var settingNotes = (changed, scope, setting, value) => ({
             dependencies: row.dependencies,
             independentFrom: row.independentFrom,
             followUpOf: row.followUpOf ?? null,
+            ...row.serves === undefined ? {} : { serves: row.serves },
             recordedAgent: row.specialist?.agentId ?? null,
             ...row.operationalResources === undefined ? {} : { recordedOperationalResources: row.operationalResources }
           })),
@@ -32232,13 +32613,13 @@ var settingNotes = (changed, scope, setting, value) => ({
       const given = call.args.positionals[0];
       const scope = booleanFlag(call.args, "clone") ? "clone" : "user";
       if (given === undefined)
-        return present3({ ...yield* stateMode2(context, {}) });
+        return present4({ ...yield* stateMode2(context, {}) });
       const mode = yield* decodeUnknownEffect2(StateMode)(given).pipe(mapError2(() => new Usage({
         message: `"${given}" is not a state mode`,
         hint: "Usage: holyagent state mode [branch|work|local]"
       })));
       const changed = yield* stateMode2(context, { mode, scope });
-      return present3({
+      return present4({
         ...yield* stateMode2(context, {}).pipe(catchTag2("StateIo", readBack(scope))),
         ..."previous" in changed ? { previous: changed.previous, ...settingNotes(changed, scope, "stateMode", mode) } : {}
       });
@@ -32247,9 +32628,9 @@ var settingNotes = (changed, scope, setting, value) => ({
       const given = call.args.positionals[0];
       const scope = booleanFlag(call.args, "clone") ? "clone" : "user";
       if (given === undefined)
-        return present3({ ...yield* stateBranch2(context, {}) });
+        return present4({ ...yield* stateBranch2(context, {}) });
       const changed = yield* stateBranch2(context, { branch: given, scope });
-      return present3({
+      return present4({
         ...yield* stateBranch2(context, {}).pipe(catchTag2("StateIo", readBack(scope))),
         ..."previous" in changed ? { previous: changed.previous, ...settingNotes(changed, scope, "stateBranch", given) } : {}
       });
@@ -32257,7 +32638,7 @@ var settingNotes = (changed, scope, setting, value) => ({
     case "migrate": {
       const result = yield* migrate(context, { dryRun: booleanFlag(call.args, "dry-run") });
       if ("dryRun" in result)
-        return present3({
+        return present4({
           dryRun: true,
           ...result.counts,
           unconvertible: result.unconvertible,
@@ -32267,7 +32648,7 @@ var settingNotes = (changed, scope, setting, value) => ({
           verdict: result.problems.length === 0 ? "a real run would write these records" : "a real run would refuse until the problems above are cleared"
         });
       const folders = Object.keys(result.counts).map((source) => source === "holyclaude" ? ".holyclaude" : ".holycodex");
-      return present3({
+      return present4({
         migrated: true,
         ...result.counts,
         reloaded: result.reloaded,
@@ -32313,7 +32694,7 @@ var PLUGIN_NAMESPACE = "holyagent", DRAFT_SHAPE, DRAFT_NOTES2, dispatchOutput = 
   ]
 }), closeNotes = (words) => [
   "pass the report through a quoted heredoc so it stays intact",
-  "--accept applies to success only and reads the last `evidence:` block: one `<criterion text or evidence label>: <support>` line per blocking criterion and per required label. The text before the colon matches the criterion, or its label (the criterion's text before its first colon, unless two criteria share it), ignoring case, spacing, trailing punctuation, a leading `[blocking]` and a trailing `(dimension)`; a support may continue on indented lines below its entry. Evidence for a different criterion matches nothing. Accept only support you judge true",
+  "--accept applies to success only and reads the last `evidence:` block: one `<criterion text or evidence label>: <support>` line per blocking criterion and per required label. The text before the colon matches the criterion, or its label (the criterion's text before its first colon, unless two criteria share it), ignoring case, spacing, trailing punctuation, a leading `[blocking]` and a trailing `(dimension)`; a support may continue on indented lines below its entry. Evidence for a different criterion matches nothing. A goal criterion the Assignment serves needs a line too, by its id (c1) or its text. Accept only support you judge true",
   `an evidence gap (InsufficientAcceptance) records nothing: ${words.askAgain}, then close again with the corrected report, or when the Assignment is already Succeeded and not accepted, close it as success again or run \`assignment accept <id> --rationale <text> --report\` with the corrected report on stdin; a workflow agent cannot be messaged, so draft a follow-up with followUpOf`,
   "outcomes: success; failure (the work failed); errored (the agent died or returned no report); interrupted (its agent is gone after a resume or compaction); stopped (you stopped it). A report from an inline workflow script is the specialist's own text: pass it verbatim on stdin, with --report-json only for a JSON report object"
 ], reportsSummary = (words) => `Write the results of a ${words.journal} to report files named by Assignment id, and list them`, reportsNotes = (words) => [
@@ -32342,9 +32723,10 @@ var init_assignment4 = __esm(() => {
   init_route2();
   init_core2();
   init_errors4();
-  DRAFT_SHAPE = `{roleTask: ${RoleTask.literals.join("|")}, objective, scope?: [text], constraints?: [text], criteria: [{text, blocking, dimension: behavior|regressions|tests|scope|style|repo-standards}], evidence?: [label], ownershipPaths?: [path], operationalResources?: [{kind: local-path, target: absolutePath}], dependencies?: [assignmentId], independentFrom?: [assignmentId], followUpOf?: assignmentId, screen?: boolean, intentId?, intentRevision?}`;
+  DRAFT_SHAPE = `{roleTask: ${RoleTask.literals.join("|")}, objective, scope?: [text], constraints?: [text], criteria: [{text, blocking, dimension: behavior|regressions|tests|scope|style|repo-standards}], evidence?: [label], ownershipPaths?: [path], operationalResources?: [{kind: local-path, target: absolutePath}], dependencies?: [assignmentId], independentFrom?: [assignmentId], followUpOf?: assignmentId, serves?: [goalCriterionId], screen?: boolean, intentId?, intentRevision?}`;
   DRAFT_NOTES2 = [
     "required: roleTask, objective and criteria; unknown fields are refused",
+    "serves: the Intent's goal criteria (c1, c2...) this Assignment is meant to advance; an id the Intent does not hold is refused, and accepting it needs report evidence for each served criterion by its id or text",
     "evidence labels are answered by the specialist by name; keep them few and observable (checks-run, changed-paths, diff-file)",
     "screen: true when the Assignment needs to see or drive a screen (a desktop app, a real browser, the page shown in T3); its specialist then gets the computer-use, browser-use and T3 preview tools, and under the Codex provider runs on GPT-6.1 Terra at medium or higher effort. Pi host only; the dispatch prints the agent to launch, whose name ends in -screen",
     `ownershipPaths: relative portable paths, or "." for the whole work tree, that must not overlap a Running writer's in the same work tree; dependencies must be accepted at the live revision; a review names the work it must be independent from in independentFrom; a repair or follow-up sets followUpOf`,
@@ -32655,7 +33037,7 @@ var init_hook_payload = __esm(() => {
   });
 });
 
-var openIntents = (snapshot) => byId(snapshot.project.intents.filter((intent) => intent.state === "Open")), chosenIntent = (snapshot) => {
+var openIntents = (snapshot) => byId2(snapshot.project.intents.filter((intent) => intent.state === "Open")), chosenIntent = (snapshot) => {
   const open = openIntents(snapshot);
   return open.find((intent) => intent.id === snapshot.activeIntent) ?? (open.length === 1 ? open[0] : undefined);
 }, resolveIntent2 = (snapshot) => {
@@ -32663,21 +33045,25 @@ var openIntents = (snapshot) => byId(snapshot.project.intents.filter((intent) =>
   return chosen === undefined ? fail5(new NoActiveIntent({
     open: openIntents(snapshot).map(({ id, objective }) => ({
       id,
-      objective: oneLine4(objective)
+      objective: oneLine5(objective)
     }))
   })) : succeed6(chosen);
-}, INTENT_COMMANDS;
+}, GOAL_DRAFT_SHAPE = "criteria?: [{text, kind?: metric|check|rubric|observation, threshold?}], additions?: [{text, why: checkable|guardrail, kind?, threshold?}], assumptions?: [text]", GOAL_NOTES2, INTENT_COMMANDS;
 var init_intent3 = __esm(() => {
   init_dist();
   init_core2();
   init_errors4();
   init_views();
+  GOAL_NOTES2 = [
+    "goal: criteria are the user's own, additions are yours and need a why; ids c1, c2... go out in order and are never reused; kind defaults to check. Assignments name the criteria they serve with serves: [id], and acceptance needs support for each"
+  ];
   INTENT_COMMANDS = [
     {
       path: ["intent", "create"],
       usage: "intent create [--input <json>]",
       summary: "Create an Intent and put it in use",
-      input: "{objective, requirements?: [text]}",
+      input: `{objective, requirements?: [text], ${GOAL_DRAFT_SHAPE}}`,
+      notes: GOAL_NOTES2,
       flags: { input: "string" },
       positionals: 0,
       state: "create",
@@ -32705,16 +33091,33 @@ var init_intent3 = __esm(() => {
     },
     {
       path: ["intent", "update"],
-      usage: "intent update [--input <json>] [--material]",
-      summary: "Edit the Intent in use; --material moves its revision and makes open work stale",
-      input: "{objective?, requirements?: [text]}",
+      usage: "intent update [id] [--input <json>] [--material]",
+      summary: "Edit the Intent named, else the one in use; --material moves its revision and makes open work stale",
+      input: `{objective?, requirements?: [text], ${GOAL_DRAFT_SHAPE}, editCriteria?: [{id, text?, kind?, threshold?}], removeCriteria?: [id]}`,
       notes: [
-        "--material when requirements, user-visible behavior, architecture, security, contracts, dependencies or deployment change; omit it for clarifications. Open work planned on the old revision is then stale"
+        "--material when requirements, user-visible behavior, architecture, security, contracts, dependencies or deployment change; omit it for clarifications. Open work planned on the old revision is then stale",
+        "any change to the goal criteria (add, edit, remove) is material: it needs --material, moves the revision and clears the baseline; editing or removing a user criterion is refused without it. assumptions are appended and are not material",
+        ...GOAL_NOTES2
       ],
       flags: { input: "string", material: "boolean" },
-      positionals: 0,
+      positionals: 1,
+      optional: true,
       core: true,
       run: coreCommand("intent update")
+    },
+    {
+      path: ["intent", "baseline"],
+      usage: "intent baseline [id] [--input <json>]",
+      summary: "Record where the goal criteria stand before the work begins, once per revision, for the Intent named, else the one in use",
+      input: "{summary, evidence: path-or-label, sha?}",
+      notes: [
+        "refused without goal criteria, and when a baseline is already recorded at the live revision; a material change clears it, so it can be recorded again"
+      ],
+      flags: { input: "string" },
+      positionals: 1,
+      optional: true,
+      core: true,
+      run: coreCommand("intent baseline")
     },
     {
       path: ["intent", "close"],

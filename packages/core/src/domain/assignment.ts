@@ -7,8 +7,10 @@ import {
   InvalidDraft,
   InvalidPath,
   MissingOwnership,
+  UnknownCriterion,
   UnknownRecord,
 } from "./errors.ts"
+import { CriterionId } from "./goal.ts"
 import { AgentId, AssignmentId, IntentId } from "./ids.ts"
 import { decodeInput } from "./input.ts"
 import { OwnershipPath, ownershipProblem } from "./paths.ts"
@@ -47,6 +49,8 @@ export const Acceptance = Schema.Struct({
   rationale: Text,
   criteria: Schema.Array(Schema.Struct({ criterion: Text, support: Text })),
   evidence: Schema.Array(Schema.Struct({ label: Text, support: Text })),
+  /** The goal criteria (by id) it supported, with the support found; absent when it served none. */
+  goal: Schema.optionalKey(Schema.Array(Schema.Struct({ criterion: CriterionId, support: Text }))),
 })
 /** An acceptance record. */
 export type Acceptance = typeof Acceptance.Type
@@ -112,6 +116,8 @@ export const AssignmentDraft = Schema.Struct({
     Schema.withDecodingDefaultKey(Effect.succeed([])),
   ),
   followUpOf: Schema.optionalKey(AssignmentId),
+  /** The goal criteria of the Intent (by id) this Assignment serves; acceptance must support each. */
+  serves: Schema.optionalKey(Schema.Array(CriterionId)),
   /**
    * Whether the Assignment carries the screen capability: its specialist gets the computer-use,
    * browser-use and T3 preview tools, and under Codex runs on GPT-6.1 Terra at medium or above.
@@ -139,6 +145,7 @@ const fields = {
   dependencies: Schema.Array(AssignmentId),
   independentFrom: Schema.Array(AssignmentId),
   followUpOf: Schema.optionalKey(AssignmentId),
+  serves: Schema.optionalKey(Schema.Array(CriterionId)),
   screen: Schema.optionalKey(Schema.Boolean),
   specialist: Schema.optionalKey(Specialist),
   result: Schema.optionalKey(Text),
@@ -187,7 +194,8 @@ export type Creation = typeof Creation.Type
  * Plans an Assignment as Ready. The inputs must match their schemas and the id must not be in use.
  * The Intent must be open and the draft written against its live revision; a writing route needs at
  * least one ownership path or operational resource; paths must be portable; criteria and evidence
- * labels must be unique; and every Assignment it names must belong to the Intent.
+ * labels must be unique; every Assignment it names must belong to the Intent; and every goal
+ * criterion it serves must be one the Intent holds (an Intent without a goal holds none).
  */
 export const createAssignment = (
   project: Project,
@@ -227,6 +235,14 @@ export const createAssignment = (
       if (repeated !== undefined)
         return yield* new InvalidDraft({ message: `Duplicate ${what}: ${repeated}` })
     }
+    const served = draft.serves ?? []
+    const repeatedServed = served.find((id, index) => served.indexOf(id) !== index)
+    if (repeatedServed !== undefined)
+      return yield* new InvalidDraft({ message: `Duplicate served criterion: ${repeatedServed}` })
+    const held = intent.goal?.criteria.map((criterion) => criterion.id) ?? []
+    const missing = served.filter((id) => !held.includes(id))
+    if (missing.length > 0)
+      return yield* new UnknownCriterion({ intentId: intent.id, ids: missing, known: held })
     const siblings = new Set(
       project.assignments.filter((row) => row.intentId === intent.id).map((row) => row.id),
     )
@@ -251,6 +267,7 @@ export const createAssignment = (
       dependencies: draft.dependencies,
       independentFrom: draft.independentFrom,
       ...(draft.followUpOf === undefined ? {} : { followUpOf: draft.followUpOf }),
+      ...(served.length === 0 ? {} : { serves: served }),
       // Kept only when set, so an Assignment without the capability is stored as it always was.
       ...(draft.screen === true ? { screen: true } : {}),
       createdAt: creation.now,
