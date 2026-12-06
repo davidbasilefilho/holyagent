@@ -418,13 +418,16 @@ describe("holyagent setup", () => {
 })
 
 describe("this repository's settings", () => {
-  test(".claude/settings.json carries the keys and the git answer that setup writes", async () => {
+  test(".claude/settings.json carries the keys and the git answer that setup writes but installs no plugin", async () => {
     const project = (await Bun.file(
       join(import.meta.dir, "../../../.claude/settings.json"),
     ).json()) as Record<string, unknown>
     const { merged } = applyDefaults({}, userSettingsDefaults("1h", APPLY_GIT))
+    const install = ["extraKnownMarketplaces", "enabledPlugins"]
     for (const key of Object.keys(merged))
-      if (key !== "extraKnownMarketplaces") expect(project[key]).toEqual(merged[key])
+      if (!install.includes(key)) expect(project[key]).toEqual(merged[key])
+    // A plugin installed by the repository would shadow the one each developer installs.
+    for (const key of install) expect(project).not.toHaveProperty(key)
   })
 })
 
