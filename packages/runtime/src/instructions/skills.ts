@@ -331,7 +331,7 @@ export const OWNED_SKILLS: ReadonlyArray<{
   {
     name: "hillclimb",
     standalone: "iteration",
-    when: "the task is multi-step building, fixing, improving or coordinating work toward a verifiable, comparable or observable outcome (performance, security, visual, behavior, factual accuracy, documentation, a new project and similar), not a one-off edit or fix",
+    when: "the task is multi-step building, fixing, improving or coordinating work toward a verifiable, comparable or observable outcome (performance, security, visual, behavior, factual accuracy, documentation, a new project) that needs more than one change-and-check cycle or whose result one check cannot confirm; a one-off edit or fix stays direct",
     roles: [
       "root",
       "Worker.implementation",
@@ -445,8 +445,8 @@ const STANDALONE_REWRITES: ReadonlyArray<readonly [from: string, to: string]> = 
     "a behavior check that you run in a terminal session",
   ],
   [
-    "Use the relevant platform design skill for its checklist and `dev-server` for a shared render target. Follow the root's procedures for visual acceptance and evidence arbitration.",
-    "Use the relevant platform design skill, when installed, for its checklist.",
+    "use the relevant platform design skill for its checklist and `dev-server` for a shared render target. Follow the root's procedures for visual acceptance and evidence arbitration.",
+    "use the relevant platform design skill, when installed, for its checklist.",
   ],
 ]
 

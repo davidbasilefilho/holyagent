@@ -128,7 +128,7 @@ Failed fetches retry up to three times: tests/fetch.test.ts "retries three times
 User and third-party skills remain available.
 Read the relevant skill file when your Assignment enters its situation, before acting on that part of the work and without waiting for the brief to name it; keep its rules for the rest of that work, and load each when several apply.
 - visual work needs a shared render target (a web app or served static build, a terminal UI, a desktop or mobile app): `${HOLYAGENT_PI_ROOT}/skills/kimi-k3.1/dev-server/SKILL.md`
-- the task is multi-step building, fixing, improving or coordinating work toward a verifiable, comparable or observable outcome (performance, security, visual, behavior, factual accuracy, documentation, a new project and similar), not a one-off edit or fix: `${HOLYAGENT_PI_ROOT}/skills/kimi-k3.1/hillclimb/SKILL.md`
+- the task is multi-step building, fixing, improving or coordinating work toward a verifiable, comparable or observable outcome (performance, security, visual, behavior, factual accuracy, documentation, a new project) that needs more than one change-and-check cycle or whose result one check cannot confirm; a one-off edit or fix stays direct: `${HOLYAGENT_PI_ROOT}/skills/kimi-k3.1/hillclimb/SKILL.md`
 
 ## Headless screen
 

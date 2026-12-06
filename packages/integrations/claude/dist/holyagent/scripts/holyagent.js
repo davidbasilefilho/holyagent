@@ -22592,6 +22592,162 @@ var libraryDocumentationRoles = new Set([
 ]);
 var usesLibraryDocumentation = (roleTask) => libraryDocumentationRoles.has(roleTask);
 
+var babysit_default = `---
+name: babysit
+description: "@catalog"
+---
+
+# Babysit delivery
+
+Start after pushing commits that trigger CI, opening or updating a pull request, or merging one. Do not wait for another request. Record repository, ref, exact SHA, expected checks and authorized outputs. Choose the matching path. Get the expected outputs from the request and repository workflow, not from assumptions.
+
+## Exact-revision CI and outputs
+
+For a standalone push, follow its commit without assuming a PR or publication. For a PR, use this same check procedure for its current head and then for its resulting merge commit.
+
+- Find runs and artifacts for that exact revision, event and ref. Use a supported watcher or a completion notification with bounded waits. Do not chase the newest run on a moving branch. Missing evidence is Unknown, active work is Pending, and a skipped check proves nothing about its behavior.
+- Diagnose failures on the current attempt. Fix reversible, in-scope causes and revalidate the new exact SHA. Confirm a suspected baseline failure rather than labeling it environmental. Respect approval, permissions, required gates and the scope of any retry.
+- Verify each expected output where it is delivered. A green build is not publication. If a release or package was expected, verify its exact version, revision and availability through the authoritative release or registry surface. Keep tracking until every expected item is verified or has a named blocker.
+- With no PR, finish when that commit's applicable checks and expected outputs are verified or blocked. Do not create a PR or wait for a merge just to finish monitoring.
+
+## Read evidence before asking
+
+- Inspect check runs and annotations for the exact revision and read failed job logs. For a PR, read the PR conversation, reviews and review threads, including bot comments. Use authorized tools. A restricted external dashboard is not evidence that the PR or check annotations are inaccessible.
+- Take the reported finding type, file path, line anchor and reported revision from the accessible source when present. Attribute the report and say what you could verify independently. Do not retrieve or copy secret values to explain a finding. Do not ask the user to relay information already available to you.
+- If access is denied, name the blocked source and the specific missing fact. If a source has not been checked, check it before calling it blocked. Continue independent authorized work. Ask only for a needed decision or authorization, or for essential information no authorized source can supply. Never bypass access or replace required approval.
+
+- Visible comment: \u201CFixture policy finding at \`sample/config.txt#L17\` on \`fixture-head\`.\u201D Even if the dashboard is restricted, use the comment's metadata without a question and leave independent confirmation separate.
+- Access denied: The authorized connector gets 403 for the needed evidence, and no accessible source provides a location. Keep the location Unknown, continue independent checks and ask for authorized access or the minimum non-sensitive metadata only if that missing fact is essential.
+
+## Pull requests and merge
+
+Bind the PR to its repository, source, base and exact head SHA. Read branch protections, required approvals and reviews, external findings, unresolved threads and mergeability. Verify reviewer claims against the exact revision, preserve review independence, fix material in-scope findings and record the evidence. Revalidate affected checks and reviews when the head or base changes. Do not reuse a green check or review from a different revision.
+
+- Merge only within existing authorization and through the configured path, once the current head and all applicable reviews and gates are ready. Immediately before the write, recheck head, base, protection and readiness. If a gate is missing, leave the PR open and record the blocker. Do not bypass approvals or protections.
+- If merge is not authorized, finish the in-scope head checks and reviews, then leave the PR open. Record the head and the missing authorization or other blocker. Do not claim post-merge work or wait for a merge the user did not request.
+- After an authorized merge, verify the resulting commit on the target ref. Use that exact merge or squash SHA for post-merge CI and every expected authorized release or other output. A confirmed merge is a transition, not completion when follow-up outputs are expected. Do not use the old PR head for post-merge verification.
+
+## State and handoff
+
+Update the persisted Intent for durable changes in objective, constraints, contract or gate. Update affected Assignments for owner, execution state, blocker and material evidence. Preserve the recorded history.
+
+If the turn cannot continue, use only authorized durable monitoring actually available. Record the responsible owner, repo, ref, SHA, expected checks or outputs, pending evidence and the completion condition in the affected Assignment or direct-work Intent. If no durable mechanism exists, report the blocker and say monitoring did not continue.
+`;
+class InstructionsError extends TaggedError2("InstructionsError") {
+  get message() {
+    return `${this.path}: ${this.cause instanceof Error ? this.cause.message : String(this.cause)}`;
+  }
+}
+
+var SKILL_DESCRIPTIONS = {
+  babysit: "Use right after pushing commits that trigger CI, opening or updating a pull request, or merging one, without waiting to be asked. Follow CI and reviews on that exact revision, resolve actionable failures and feedback, and verify the required checks and expected outputs after an authorized merge (a release or package included). Not for running local tests before a push.",
+  "desktop-design": "Use when building, changing or reviewing a native desktop app on Windows, macOS or GNOME: window layout and resizing, menus and toolbars, keyboard and pointer interaction, theming and accessibility. Holds the desktop checklist and visual acceptance criteria, judged on captures that keep the native window chrome. A website is web-design, a terminal app is tui-design and a phone or tablet app is mobile-design.",
+  "dev-server": "Use when visual work needs something running to look at: a web build or served static site, a terminal UI, a desktop app, or an Android or iOS app. Starts or reuses one capturable render target per platform that the visual specialists share, and records how to reach and stop it or which prerequisite is missing. It runs the target; the platform design skills hold the checklist to judge it by.",
+  hillclimb: "Use when a task is multi-step work to build (a new project included), fix, optimize, harden, research, write or coordinate others toward an outcome that can be checked against explicit criteria (a measured metric, a check that passes or fails, a rubric or reference comparison, or behavior observed through the real entry point), when it needs more than one change-and-check cycle or one check cannot confirm the result. Locks the criteria first, including the user's own, then iterates in small reversible steps against a baseline, keeping only what the same kind of evidence supports with guardrails held. It holds the iteration loop; the platform design skills hold the visual checklist. A one-off edit, quick fix or single question stays direct.",
+  "instruction-writing": "Use when writing, changing or reviewing text that a model will read: prompts, system prompts, skills and their descriptions, agent and subagent instructions, AGENTS.md or CLAUDE.md files, workflow guidance, and the briefs given to other agents. Holds the writing rules for that text and the briefing workflow for individual assignments. Not for code comments or documentation written for people.",
+  "mobile-design": "Use when building, changing or reviewing an iOS, iPadOS or Android app: screen layout, touch targets, gestures, safe areas, navigation and accessibility on phone and tablet. Holds the mobile checklist and visual acceptance criteria for each OS, judged on captures at the required sizes. A responsive website is web-design and a native desktop app is desktop-design.",
+  "state-mode": "Use before a clone's first Intent, and when resuming or handing off work, to choose and record where HolyAgent's persistent task state lives (a separate state branch, the work branches or local only) and to keep Intents and Assignments durable across sessions and harnesses. It covers where state is stored, not what an Intent contains.",
+  "tui-design": "Use when building, changing or reviewing a terminal UI or interactive command-line tool: full-screen layout, keyboard navigation and focus, resize, color and glyph handling, accessibility and piped output. Holds the terminal checklist, judged on text and image frames of the running program. A graphical app is web-design, desktop-design or mobile-design.",
+  "user-busy": "Use when the user says they are away, unavailable or busy, or asks not to be interrupted or asked questions. Keeps authorized work moving without questions: settles each decision on the recommended default, parks actions that need their approval, and records every default, parked action and blocker for their return.",
+  "web-design": "Use when building, changing or reviewing a website or web app: page layout, responsive behavior, components, forms, navigation, semantics and accessibility. Holds the web checklist and visual acceptance criteria, judged on the rendered page at each size and state. A phone or tablet app is mobile-design, a native desktop app is desktop-design and a terminal app is tui-design."
+};
+function withCatalogDescription(name, source) {
+  const description = SKILL_DESCRIPTIONS[name];
+  const marker = /^---\r?\nname: ([\w-]+)\r?\ndescription: "@catalog"\r?$/m;
+  if (description === undefined || marker.exec(source)?.[1] !== name)
+    throw new Error(`Missing catalog description or frontmatter marker for ${name}`);
+  return source.replace(marker, (_match, owned) => ["---", `name: ${owned}`, `description: ${JSON.stringify(description)}`].join(`
+`));
+}
+
+var MATERIALITY_MARKER = "<!-- materiality -->";
+var DESIGN_CORE_MARKER = "<!-- design-core -->";
+var SKILL_ROUTER_MARKER = "<!-- skill-router -->";
+var MARKERS = new Set([
+  MATERIALITY_MARKER,
+  DESIGN_CORE_MARKER,
+  SKILL_ROUTER_MARKER
+]);
+var LIST_ITEM_START = String.raw`\n[ \t]*(?:[-+*]|\d{1,9}[.)])(?:[ \t]|\r?(?:\n|$))`;
+var CODE_OR_COMMENT = new RegExp([
+  String.raw`(?:(?<![\s\S])|(?<=\n[ \t]*\r?\n))(?: {4}|\t)[ \t]*[^\s][^\n]*(?:\n(?:[ \t]*\r?\n)*(?: {4}|\t)[ \t]*[^\s][^\n]*)*`,
+  String.raw`^ {0,3}(\x60{3,})[^\x60\n]*(?:\n[\s\S]*?)?(?:\n {0,3}\1\x60*[ \t]*\r?(?=\n|$)|(?![\s\S]))`,
+  String.raw`^ {0,3}(~{3,})[^\n]*(?:\n[\s\S]*?)?(?:\n {0,3}\2~*[ \t]*\r?(?=\n|$)|(?![\s\S]))`,
+  String.raw`(?<!\x60)(\x60+)(?!\x60)(?:(?!\n[ \t]*\r?\n)(?!${LIST_ITEM_START})[\s\S])*?(?<!\x60)\3(?!\x60)`,
+  String.raw`([ \t]*<!--[\s\S]*?-->)`
+].join("|"), "gm");
+var BABYSIT_SKILL = {
+  path: "babysit/SKILL.md",
+  content: withCatalogDescription("babysit", babysit_default)
+};
+var OWNED_SKILLS = [
+  {
+    name: "babysit",
+    when: "you push commits that trigger CI, open or update a PR, or merge one, and its exact-revision checks, reviews and authorized outputs need following",
+    roles: ["root"]
+  },
+  {
+    name: "dev-server",
+    when: "visual work needs a shared render target (a web app or served static build, a terminal UI, a desktop or mobile app)",
+    roles: ["root", "Worker.operations"]
+  },
+  {
+    name: "hillclimb",
+    standalone: "iteration",
+    when: "the task is multi-step building, fixing, improving or coordinating work toward a verifiable, comparable or observable outcome (performance, security, visual, behavior, factual accuracy, documentation, a new project) that needs more than one change-and-check cycle or whose result one check cannot confirm; a one-off edit or fix stays direct",
+    roles: [
+      "root",
+      "Worker.implementation",
+      "Worker.integration",
+      "Worker.debugging",
+      "Worker.operations",
+      "Worker.validation",
+      "Worker.visual"
+    ]
+  },
+  {
+    name: "instruction-writing",
+    when: "writing, changing or reviewing text a model reads (prompts, skills, agent instructions, AGENTS.md, briefs)",
+    roles: ["root", "Worker.implementation", "Reviewer.artifact"]
+  },
+  {
+    name: "state-mode",
+    when: "a clone has no Intent yet, or work is resumed or handed off",
+    roles: ["root"]
+  },
+  {
+    name: "user-busy",
+    when: "the user is away, busy or says not to ask",
+    roles: ["root"]
+  },
+  {
+    name: "web-design",
+    standalone: "design",
+    when: "the work builds, changes or reviews a website or web app",
+    roles: ["root", "Worker.visual", "Reviewer.visual"]
+  },
+  {
+    name: "mobile-design",
+    standalone: "design",
+    when: "the work builds, changes or reviews an iOS, iPadOS or Android app",
+    roles: ["root", "Worker.visual", "Reviewer.visual"]
+  },
+  {
+    name: "desktop-design",
+    standalone: "design",
+    when: "the work builds, changes or reviews a native desktop app",
+    roles: ["root", "Worker.visual", "Reviewer.visual"]
+  },
+  {
+    name: "tui-design",
+    standalone: "design",
+    when: "the work builds, changes or reviews a terminal UI or interactive command-line tool",
+    roles: ["root", "Worker.visual", "Reviewer.visual"]
+  }
+];
+var STANDALONE_SKILLS = OWNED_SKILLS.filter((entry) => entry.standalone !== undefined).map((entry) => entry.name);
+var SPECIALIST_SKILL_TIMING = "when your Assignment enters its situation, before acting on that part of the work and without waiting for the brief to name it; keep its rules for the rest of that work, and load each when several apply.";
+
 var catalog_generated_default = [
   {
     path: "skills/babysit/SKILL.md",
@@ -22870,14 +23026,14 @@ Using \`dev-server\`, have Worker.operations detect the platform and start one r
     content: `---
 # Generated by packages/runtime/scripts/codex-repository-skills.ts from packages/runtime/src/instructions/gpt-6.2/skills/hillclimb/SKILL.md; edit the source and rebuild.
 name: hillclimb
-description: "Use when a task is multi-step work to build (a new project included), fix, optimize, harden, research, write or coordinate others toward an outcome that can be checked against explicit criteria: a measured metric (latency, size, score), a check that passes or fails (test, reproduction, exploit), a rubric or reference comparison (visual design, writing, answers against sources) or behavior observed through the real entry point. Locks the criteria first, including the user's own, then iterates in small reversible steps against a baseline, keeping only what the same kind of evidence supports with guardrails held. Not for a one-off edit, quick fix or single question."
+description: "Use when a task is multi-step work to build (a new project included), fix, optimize, harden, research, write or coordinate others toward an outcome that can be checked against explicit criteria (a measured metric, a check that passes or fails, a rubric or reference comparison, or behavior observed through the real entry point), when it needs more than one change-and-check cycle or one check cannot confirm the result. Locks the criteria first, including the user's own, then iterates in small reversible steps against a baseline, keeping only what the same kind of evidence supports with guardrails held. It holds the iteration loop; the platform design skills hold the visual checklist. A one-off edit, quick fix or single question stays direct."
 ---
 
 # Hillclimb iteration
 
-Use this for multi-step work whose result can be checked against an explicit acceptance criterion and compared with a baseline: building (including a new project), fixing, optimizing, hardening, researching, writing or coordinating others. The outcome may be measured (latency, size, score), verifiable (a test, proof, reproduction, exploit or check that passes or fails), comparable (judgment against a stated rubric or reference, such as captures or answers checked against sources) or observable (behavior seen through the real entry point). Performance, security, visual design, correctness, factual accuracy and writing or documentation are examples, not a closed list. When no criterion can be stated or judged, say so instead of iterating: without a way to tell better from worse, a trial proves nothing. Scale the rigor to the task: a one-off edit, quick fix or single question stays direct with no loop, and the loop keeps a light record for small increments and full evidence for material or risky changes.
+Use this for multi-step work whose result can be checked against an explicit acceptance criterion and compared with a baseline: building (including a new project), fixing, optimizing, hardening, researching, writing or coordinating others. The outcome may be measured (latency, size, score), verifiable (a test, proof, reproduction, exploit or check that passes or fails), comparable (judgment against a stated rubric or reference, such as captures or answers checked against sources) or observable (behavior seen through the real entry point). Performance, security, visual design, correctness, factual accuracy and writing or documentation are examples, not a closed list. When no criterion can be stated or judged, say so instead of iterating: without a way to tell better from worse, a trial proves nothing. Scale the rigor to the task: apply the loop when the work needs more than one change-and-check cycle or one check cannot confirm the result, and otherwise act directly, as for a one-off edit, quick fix or single question; within the loop, keep a light record for small increments and full evidence for material or risky changes.
 
-Fix the objective and its acceptance criterion before the first trial and keep them fixed while iterating, because trials compare only against a stable target. When the user states a criterion, target or definition of better, it is the primary criterion, used as stated: never replace, narrow, loosen or redirect it. Complement it only to make it checkable (turn a vague goal into an observable check of what the user meant) or to protect what it leaves unmentioned (guardrails against regressions). Record each complement separately, marked as an addition, so the user criterion stays distinguishable; when a complement and the user criterion pull apart, the user criterion wins. When two readings of the criterion would lead to different results, settle it with the user before measuring; when the user is unavailable, take the closest reading, record it as an assumption and report it. When the user revises the objective mid-run, re-establish the baseline against the new criterion instead of comparing candidates judged under different targets.
+Fix the objective and its acceptance criterion before the first trial and keep them fixed while iterating, because trials compare only against a stable target. When the user states a criterion, target or definition of better, it is the primary criterion, used as stated: never replace, narrow, loosen or redirect it. Complement it only to make it checkable (turn a vague goal into an observable check of what the user meant) or to protect what it leaves unmentioned (guardrails against regressions). Record each complement separately, marked as an addition, so the user criterion stays distinguishable; when a complement and the user criterion pull apart, the user criterion wins. When two readings of the criterion would lead to different results and the request and context do not settle it, settle it with the user before measuring; when the user is unavailable, take the closest reading, record it as an assumption and report it. If you work for another agent, report the ambiguity and your assumption to whoever assigned the work instead of asking the user. When the user revises the objective mid-run, re-establish the baseline against the new criterion instead of comparing candidates judged under different targets.
 
 State a testable hypothesis before trying a change.
 
@@ -22886,15 +23042,15 @@ State a testable hypothesis before trying a change.
 3. Try the smallest reversible change that can test the hypothesis. Isolate one variable when that helps explain the result. Judge the candidate under the same conditions with the same kind of evidence and recheck the guardrails. Compare with the best verified result. Keep a candidate only when that evidence shows a meaningful gain and the guardrails pass; a candidate that cannot be judged is not kept. Undo just the rejected trial without disturbing unrelated work.
 4. Continue while useful trials fit the authorization. Stop when the target is met, plausible trials yield no meaningful gain, the evidence cannot resolve the comparison, or the next step needs a material decision or approval. Report the baseline, best verified result, observed change, uncertainty and any decision still needed.
 
-For something that does not exist yet, such as a new project, the baseline is the empty or current state plus the acceptance criteria written before building: the checks the result must pass. Each trial is a small increment, kept only when it satisfies more of the criteria without breaking any already satisfied.
+For something that does not exist yet, such as a new project, the baseline is the empty or current state plus the acceptance criteria written before building: the checks the result must pass, with the first criteria including that the project builds or runs, so a scaffold counts. Each trial is a small increment, kept only when it satisfies more of the criteria without breaking any already satisfied. An enabling increment that satisfies no check yet (a scaffold, a dependency, an enabling refactor) is kept too when it breaks nothing already satisfied and a named next increment needs it.
 
 When the work is split across steps or collaborators, lock the criteria first and give each step the part it must meet. Judge each delivery against the locked criteria with evidence, not the collaborator report. Keep what improved and redo or revert what did not.
 
 For visual work, capture the same viewport, state and interaction input before and after. Check contrast, alignment, readability and applicable accessibility or interaction. Explain what changed in the rendered result and why it helps. A pixel difference alone does not establish improvement. For original visuals without a reference image, judge the captures against the brief and design criteria.
 
-Preserve the original revision, captures and conditions before editing. Compare the final relevant revision through real interaction and use video when it clarifies motion. Recheck intermediate revisions only when evidence or risk changes. Use a qualified or independent specialist when required. Name unavailable evidence and bind acceptance to the tested revision.
+For visual work, preserve the original revision, captures and conditions before editing. Compare the final relevant revision through real interaction and use video when it clarifies motion. Recheck intermediate revisions only when evidence or risk changes. Use a qualified or independent specialist when required. Name unavailable evidence and bind acceptance to the tested revision.
 
-Use the relevant platform design skill's checklist and \`dev-server\` for a shared render target. Follow the root's procedures for visual acceptance and evidence arbitration.
+For visual work, use the relevant platform design skill's checklist and \`dev-server\` for a shared render target. Follow the root's procedures for visual acceptance and evidence arbitration.
 
 For performance, measure the representative workload before source changes. Compare the final revision with the original baseline under the same conditions. Record the workload, environment, commands, conditions and results. Include cold and warm runs when relevant. Check correctness and tradeoffs such as resource consumption and latency. Rerun an intermediate revision only when changed behavior, risk or noise warrants it. Use independent measurement when it materially improves confidence.
 
@@ -22910,7 +23066,7 @@ For a material change, keep a short record of the exact revisions, commands, sam
 - **Performance:** Time a fixed compiler workload over repeatable runs. Keep a faster trial only if diagnostics and output still match the baseline.
 - **Security:** Reproduce an injection against an isolated fixture, then confirm the check fails on the baseline and passes after the fix, that valid input still works and that no new endpoint or permission appears. Rank candidates by findings that remain, by severity.
 - **Factual:** Rewrite an answer to a sourced question and check each claim against the cited primary source. Keep the rewrite when more claims are supported and none is contradicted; list what the sources could not settle.
-- **Building:** Start a new command-line tool from five written acceptance checks, such as the commands it must run and the errors it must report. Add one small increment at a time and keep it only when more checks pass and none that passed earlier fails.
+- **Building:** Start a new command-line tool from five written acceptance checks, such as that it builds, the commands it must run and the errors it must report. Add one small increment at a time and keep it only when more checks pass and none that passed earlier fails.
 - **Operational:** Run setup in an isolated profile with a required feature disabled. Verify that the error explains the blocker without partial writes. Restore the prerequisite in the fixture and use the capability, then repeat setup to check it does not duplicate or erase state.
 `
   },
@@ -23497,9 +23653,9 @@ var CODEX_STARTUP_NOTE = `# HolyAgent
 
 If you are a specialist, stay in your assigned scope, verify your result, and report it to the root. Do not delegate.
 
-Load a HolyAgent skill when its description names your situation, before acting on that part of the work and without waiting for the user or the brief to name it; keep its rules for the rest of that work and load each when several apply. As the root, name a skill in a specialist's brief when you know it applies.
+Load a HolyAgent skill when its description names your situation, without waiting for the user to name it. As the root, load it before acting on that part of the work, keep its rules for the rest of that work, load each when several apply, and name it in a specialist's brief when you know it applies. As a specialist, load it ${SPECIALIST_SKILL_TIMING}
 
-If you are the root, handle straightforward work directly and verify the result at its real entry point. For independent work, give each specialist an Assignment with the outcome, acceptance evidence, inputs, constraints and owned paths. Start only independent work together, sequence the rest and keep each review independent of the work it reviews. When delegating library research, use a documentation-capable role. For visual work, load the HolyAgent dev-server skill first. Use only the native tools the host actually exposes. Ask a decision the user owns through the native question tool, synchronously when it blocks the next action and asynchronously only when the host offers it and independent work can continue; an answer is not an approval. When only specialist work remains, use the native wait tool (on Codex V1 0.172.0, pass \`timeout_ms: 1200000\` when its schema allows it) or completion notices; an activity notice is progress, not completion. Steer a running specialist through the host's supported control when a correction changes its work, stop work whose authorization was withdrawn, and keep valid results and independent work going while a decision is pending. If delegation or another required control is unavailable, say so, continue authorized direct work and leave required independent checks open.
+If you are the root, handle straightforward work directly and verify the result at its real entry point. For independent work, give each specialist an Assignment with the outcome, acceptance evidence, inputs, constraints and owned paths. Start only independent work together, sequence the rest and keep each review independent of the work it reviews. When delegating library research, use a documentation-capable role. For visual work, load the HolyAgent dev-server skill first. For multi-step work toward a verifiable, comparable or observable outcome (more than one change-and-check cycle, or a result one check cannot confirm), load the HolyAgent hillclimb skill and orchestrate it: lock the criteria first with the user criterion as stated, split the work into steps or Assignments, judge each delivery against them with evidence, keep what improved and redo or revert what did not; act directly on a one-off edit, quick fix or single question. Use only the native tools the host actually exposes. Ask a decision the user owns through the native question tool, synchronously when it blocks the next action and asynchronously only when the host offers it and independent work can continue; an answer is not an approval. When only specialist work remains, use the native wait tool (on Codex V1 0.172.0, pass \`timeout_ms: 1200000\` when its schema allows it) or completion notices; an activity notice is progress, not completion. Steer a running specialist through the host's supported control when a correction changes its work, stop work whose authorization was withdrawn, and keep valid results and independent work going while a decision is pending. If delegation or another required control is unavailable, say so, continue authorized direct work and leave required independent checks open.
 
 After every relevant push or merge and when opening or updating a pull request, use the HolyAgent babysit skill without waiting for another request. Verify exact-revision checks and reviews, and verify the expected outputs after any authorized merge. Recheck head, approvals, checks and protections before an authorized merge, and leave a regression, a missing required check or an unresolved review unmerged. Review trust-boundary changes independently. Update the durable Intent and affected Assignments when the available state controls support it, keep unresolved gates open and say what stays unrecorded.
 

@@ -186,8 +186,13 @@ describe.each(FAMILIES)("instruction sources of family %s", (family) => {
       .map((file) => read(join(FAMILY, file)))
       .join("\n")
     expect(hillclimbRoute).toContain("load `hillclimb`")
-    expect(hillclimbRoute).toContain("preserve the original baseline before source changes")
+    expect(hillclimbRoute).toContain(
+      "record the starting state (the original baseline, or the empty state plus written criteria for something new) before changing anything",
+    )
     expect(hillclimbRoute).toContain("verifiable, comparable or observable outcome")
+    // The trigger is a concrete test, not an open-ended list of qualities.
+    expect(hillclimbRoute).toContain("more than one change-and-check cycle")
+    expect(hillclimbRoute).not.toContain("another quality")
     const routing = read(join(FAMILY, "root/skills.md"))
     expect(routing).toContain("Your final pass decides visual acceptance")
     expect(routing).toContain(
@@ -203,8 +208,13 @@ describe.each(FAMILIES)("instruction sources of family %s", (family) => {
       "Rerun an intermediate revision only when changed behavior, risk or noise warrants it",
       "measured SHA",
       "unavailable measurements as Unknown",
-      "Preserve the original revision, captures and conditions before editing",
+      "For visual work, preserve the original revision, captures and conditions before editing",
       "video when it clarifies motion",
+      "apply the loop when the work needs more than one change-and-check cycle",
+      "the request and context do not settle it",
+      "report the ambiguity and your assumption to whoever assigned the work",
+      "a named next increment needs it",
+      "the first criteria including that the project builds or runs",
       "bind acceptance to the tested revision",
       // The loop is general: any measured, verifiable, comparable or observable outcome.
       "measured (",
@@ -219,6 +229,8 @@ describe.each(FAMILIES)("instruction sources of family %s", (family) => {
       "Claim no more than the evidence shows",
     ])
       expect(hillclimb?.toLowerCase()).toContain(check.toLowerCase())
+    // Visual guidance reads as scoped to visual work, so a security or factual task is not asked for captures.
+    expect(hillclimb).toMatch(/^For visual work, (?:use|apply) the relevant platform design skill/m)
     expect(hillclimb).not.toContain("each source commit")
     for (const retired of [
       "documentation-lookup",
@@ -260,6 +272,13 @@ describe("instruction sources", () => {
       })
       expect(description.length).toBeLessThan(1024)
     }
+  })
+
+  test("the hillclimb description tests when to loop, excludes direct work and names its design-skill neighbor", () => {
+    const description = SKILL_DESCRIPTIONS.hillclimb ?? ""
+    expect(description).toContain("more than one change-and-check cycle")
+    expect(description).toContain("stays direct")
+    expect(description).toContain("platform design skills hold the visual checklist")
   })
 
   test("all root families use the integration base unless the project or user requires a stack", () => {

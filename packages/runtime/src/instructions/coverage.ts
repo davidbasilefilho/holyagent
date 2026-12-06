@@ -1239,7 +1239,8 @@ const CONSOLIDATED = {
   },
   "R-PERFORMANCE-ROUTE": {
     section: "root/delegating.md",
-    phrase: "load `hillclimb` and preserve the original baseline before source changes",
+    phrase:
+      "record the starting state (the original baseline, or the empty state plus written criteria for something new) before changing anything",
   },
   "R-HILLCLIMB-ORCHESTRATE": {
     section: "root/delegating.md",
@@ -1256,8 +1257,15 @@ const CONSOLIDATED = {
     section: HILLCLIMB,
     phrase: "it is the primary criterion, used as stated",
   },
-  "R-HILLCLIMB-ADAPT": { section: HILLCLIMB, phrase: "Scale the rigor to the task" },
-  "R-HILLCLIMB-BUILD": { section: HILLCLIMB, phrase: "Each trial is a small increment" },
+  "R-HILLCLIMB-ADAPT": {
+    section: HILLCLIMB,
+    phrase: "apply the loop when the work needs more than one change-and-check cycle",
+  },
+  "R-HILLCLIMB-BUILD": { section: HILLCLIMB, phrase: "a named next increment needs it" },
+  "R-CODEX-SKILLS": {
+    carriedBy: "packages/runtime/src/setup/codex/assets.ts",
+    phrase: "load the HolyAgent hillclimb skill and orchestrate it",
+  },
   "R-HILLCLIMB-COORDINATE": {
     section: HILLCLIMB,
     phrase: "Judge each delivery against the locked criteria with evidence",
@@ -1337,7 +1345,8 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     ...CONSOLIDATED,
     "R-PERFORMANCE-ROUTE": {
       section: "root/skills.md",
-      phrase: "load `hillclimb` and preserve the original baseline before source changes",
+      phrase:
+        "record the starting state (the original baseline, or the empty state plus written criteria for something new) before changing anything",
     },
     "R-HILLCLIMB-ORCHESTRATE": {
       section: "root/skills.md",
@@ -1369,7 +1378,8 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     ...CONSOLIDATED,
     "R-PERFORMANCE-ROUTE": {
       section: "root/skills.md",
-      phrase: "load `hillclimb` and preserve the original baseline before source changes",
+      phrase:
+        "record the starting state (the original baseline, or the empty state plus written criteria for something new) before changing anything",
     },
     "R-HILLCLIMB-ORCHESTRATE": {
       section: "root/skills.md",
