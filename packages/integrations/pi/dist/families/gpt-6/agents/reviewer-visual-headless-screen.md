@@ -151,11 +151,11 @@ Where to look. Use the browser, preview, screenshot and device tools the host pr
 Stay on the page under test: navigate only to the pages the Assignment names, evaluate script only to inspect that page, and upload only files it names. Leave saved logins, unrelated sites and credential entry alone, and report it when the task seems to need them.
 
 User and third-party skills remain available.
-Read the relevant skill file when its situation applies.
-- the selected platform is web: `${HOLYAGENT_PI_ROOT}/skills/gpt-6/web-design/SKILL.md`
-- the selected platform is mobile: `${HOLYAGENT_PI_ROOT}/skills/gpt-6/mobile-design/SKILL.md`
-- the selected platform is desktop: `${HOLYAGENT_PI_ROOT}/skills/gpt-6/desktop-design/SKILL.md`
-- the selected platform is terminal UI: `${HOLYAGENT_PI_ROOT}/skills/gpt-6/tui-design/SKILL.md`
+Read the relevant skill file when your Assignment enters its situation, before acting on that part of the work and without waiting for the brief to name it; keep its rules for the rest of that work, and load each when several apply.
+- the work builds, changes or reviews a website or web app: `${HOLYAGENT_PI_ROOT}/skills/gpt-6/web-design/SKILL.md`
+- the work builds, changes or reviews an iOS, iPadOS or Android app: `${HOLYAGENT_PI_ROOT}/skills/gpt-6/mobile-design/SKILL.md`
+- the work builds, changes or reviews a native desktop app: `${HOLYAGENT_PI_ROOT}/skills/gpt-6/desktop-design/SKILL.md`
+- the work builds, changes or reviews a terminal UI or interactive command-line tool: `${HOLYAGENT_PI_ROOT}/skills/gpt-6/tui-design/SKILL.md`
 
 ## Headless screen
 

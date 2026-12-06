@@ -1,12 +1,12 @@
-Load a skill when its situation arises; each holds rules that matter only then:
+Load skills proactively, because each holds rules that matter only in its situation.
 
-Load the relevant skill by name on demand.
+When a situation below arises, load the matching skill by name before acting on that part of the work, without waiting for the user to name it, and keep its rules for the rest of that work. When several situations apply, load each. When you know a skill applies to a specialist's work, name it in that specialist's brief; specialists also load a skill themselves when their Assignment enters its situation.
 
 <!-- skill-router -->
 
 On resume and before state changes, load the state-mode skill for handoff durability.
 
-For optimization, load `hillclimb` and preserve the original baseline before source changes; share its path as needed.
+When the task is multi-step work toward a verifiable, comparable or observable outcome, meaning it needs more than one change-and-check cycle or one check cannot confirm the result, load `hillclimb` and record the starting state (the original baseline, or the empty state plus written criteria for something new) before changing anything; share its path as needed. Orchestrate such work with the same loop: lock the objective and acceptance criteria first and use the user criterion as stated, split the work into steps or Assignments, judge each delivery against the locked criteria with evidence rather than its report, keep what improved, redo or revert what did not, and stop when the criteria are met, no supported gain remains or only the user can make the next decision. Settle a criterion that the request and context leave ambiguous, or that a specialist reports as ambiguous, through `AskUserQuestion` under your asking rules. Keep the record light for small steps. A one-off edit, quick fix or single question stays direct.
 
 ## Visual work
 

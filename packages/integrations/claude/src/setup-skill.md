@@ -1,6 +1,6 @@
 ---
 name: setup
-description: Use when SessionStart reports HolyAgent setup incomplete, or when the user asks to review or undo HolyAgent's Claude Code settings.
+description: Use as soon as SessionStart reports HolyAgent setup incomplete, or when the user asks to review or undo HolyAgent's Claude Code settings.
 argument-hint: "[--scope user|project|local] [--undo] [--dry-run] [--subagent-cache-ttl 1h|5m] [--git-instructions apply|keep] [--skip-ctx7]"
 allowed-tools: Bash(bun --no-env-file --config=*empty-bunfig.toml* *holyagent.js* setup*)
 ---

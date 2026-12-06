@@ -1,6 +1,6 @@
 {
   "name": "@holyagent/core",
-  "version": "0.4.2",
+  "version": "0.4.3",
   "private": true,
   "description": "Portable HolyAgent domain and application operations.",
   "license": "Apache-2.0",
