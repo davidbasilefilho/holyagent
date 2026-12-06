@@ -247,6 +247,34 @@ describe.each(FAMILIES)("instruction sources of family %s", (family) => {
     expect(design?.content).toContain("fluid component and route animation")
   })
 
+  test("has the root record the locked goal in the Intent and the specialist support each served criterion", async () => {
+    const root = ["root/delegating.md", "root/skills.md"]
+      .map((file) => read(join(FAMILY, file)))
+      .join("\n")
+    for (const usage of [
+      "in the Intent's goal",
+      "`--criterion '<[kind[(threshold)]:] text>'`",
+      "`--addition '<text>:checkable|guardrail'`",
+      "`--assumption`",
+      "`intent baseline --summary … --evidence …` before the first trial",
+      "`intent update … --material`",
+      "clears the baseline",
+      "`intent update --assumption`",
+      "`--serves`",
+      "a support line for each",
+      "leaves the goal empty",
+    ])
+      expect(root).toContain(usage)
+    expect(read(join(FAMILY, "specialist/report.md"))).toContain(
+      "When the brief lists goal criteria the Assignment serves (`c1`, `c3`), give each its own line, starting with its id or text.",
+    )
+    // The standalone iteration skill names no root or CLI, so the goal fields live in the root text only.
+    const skills = await Effect.runPromise(skillFiles(family, () => "test source"))
+    const hillclimb = skills.find((skill) => skill.path === "hillclimb/SKILL.md")?.content ?? ""
+    for (const usage of ["intent baseline", "--serves", "--criterion", "--addition"])
+      expect(hillclimb).not.toContain(usage)
+  })
+
   test("start the bundled CLI only in the form the family documents", () => {
     CLI_CHECKS[family](instructionFiles(FAMILY))
   })
