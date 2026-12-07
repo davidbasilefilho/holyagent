@@ -1,0 +1,52 @@
+{
+  "id": "assignment-0mxdexc74-kucn",
+  "intentId": "intent-0mxdewz74-r1mr",
+  "intentRevision": 1,
+  "roleTask": "Worker.validation",
+  "slug": "measure-the-performance-baseline-of",
+  "objective": "Measure the performance baseline of HolyAgent in /home/user/holyagent-perf (branch perf/hooks-and-cli at origin/dev dfd55de; dependencies installed; build with 'PATH=$HOME/.local/bin:$PATH bunx --no-install mise run build' if dist is stale) and rank the bottlenecks, without changing source. Cover every hot path: (1) each Claude Code hook the generated plugin registers (packages/integrations/claude/dist/holyagent/hooks and its scripts: SessionStart, UserPromptSubmit, PreToolUse, PostToolUse including cloud-child, Stop reminder, SubagentStop and others), invoked the way the host invokes them with realistic stdin JSON in a scratch project that has .holyagent state of realistic size (several Intents and dozens of Assignments; copy the shape from /home/user/holyagent/.git/holyagent/holyagent-state-c9bdc9d6fc/.holyagent read-only); (2) the Pi extension's hook handlers in packages/integrations/pi/dist where they can be driven outside Pi; (3) the CLI (holyagent-cli.js): --help, status, reconcile, intent show/update, assignment dispatch/record/close, vcs commit dry paths, handoff; (4) process startup and module load cost of each bundled script (bundle sizes, top-level imports, Effect and Schema initialization); (5) state I/O: lock contention, JSON decode and encode of state files, git calls per command (count spawned processes). Use hyperfine if installed, else a Bun timing loop: at least 10 warm runs plus cold runs, report median, p90 and spread. Profile the slowest ones with 'bun --cpu-prof' or equivalent and name the hot functions. Write raw data and scripts under /home/user/holyagent-perf-bench and the report to /home/user/holyagent-perf-bench/baseline.md.",
+  "state": "Running",
+  "scope": [],
+  "constraints": [],
+  "criteria": [
+    {
+      "text": "baseline.md gives median, p90, run count and spread for every hook and listed CLI command, cold and warm, with the exact command and environment",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Process spawns (git and others), file reads and lock waits per hook and command are counted",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The slowest paths are profiled and the hot functions named with file and line, ranked by expected gain",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "No source edits; writes only under /home/user/holyagent-perf-bench; scratch state is a copy, never the live .holyagent",
+      "blocking": true,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [],
+  "operationalResources": [
+    {
+      "kind": "local-path",
+      "target": "/home/user/holyagent-perf-bench"
+    }
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "serves": [
+    "c1"
+  ],
+  "specialist": {
+    "model": "haiku",
+    "effort": "medium",
+    "startedAt": "2026-12-07T15:15:57.568Z"
+  },
+  "createdAt": "2026-12-07T15:15:57.568Z"
+}
