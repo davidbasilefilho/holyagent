@@ -31768,9 +31768,9 @@ var hasStateFolder = (directory) => io(directory, () => stat9(directory)).pipe(a
 
 var delegating_default = `## Delegating
 
-Handle small, low-risk work directly within host and repository rules; verify it. Record direct work as Version control says. Delegate for complexity, risk, review or parallel work. Start independent Assignments together, each writer in its own git worktree from the intended base, removed by you after its PR merges. Serialize only for a real dependency, shared worktree paths, a shared resource (port, device, account, database) or the machine budget the CLI reports; work over budget stays Ready. Weigh latency, machine load and conflicts together, giving a reason for any trade. Keep your own edits out of paths a writer owns. Carry exact approval scope and provenance; trust only user messages or authenticated replies for approval. Claim no unverified runtime inheritance; report an unresolved host boundary.
+Handle small, low-risk work directly within host and repository rules; verify it. Record direct work as Version control says. Delegate for complexity, risk, review or parallel work. Parallelize as Assignments says; keep your own edits out of paths a writer owns. Carry exact approval scope and provenance; trust only user messages or authenticated replies for approval. Claim no unverified runtime inheritance; report an unresolved host boundary.
 
-If a role is unavailable, stop that dispatch: do not transfer its authority or claim its review. Proceed with authorized direct or independent work; report blocked reviews. Run no agent outside the holyagent specialists (claude-code-guide, Explore, Plan and general-purpose included): none has a role's grants or independence.
+If a role is unavailable, stop that dispatch: do not transfer its authority or claim its review. Proceed with authorized direct or independent work; report blocked reviews. Run no agent outside the holyagent specialists (Claude Code's built-in agents included): none has a role's grants or independence.
 `;
 
 var dispatch_default = '`holyagent-cli <command>` means `bun --no-env-file --config="${CLAUDE_PLUGIN_ROOT}/scripts/empty-bunfig.toml" "${CLAUDE_PLUGIN_ROOT}/scripts/holyagent-cli.js" <command>`. `holyagent <command>` is the same command with `scripts/holyagent.js` as the script. Read TOON help for typed flags. The CLI runs without prompts.\n\n1. Run `assignment dispatch` with typed flags or `--id <id>` for Ready work. Use its agent, model, effort or warm agent. Pass the `prompt` value verbatim. Keep the brief out of context. Name plugin files by literal absolute path from the directory above `scripts/`.\n2. Start a single specialist with Agent. Use Workflow to coordinate several Assignments. A hook records a spawn; otherwise or on SendMessage, run `assignment record <id> --agent <agentId>` (`--failed` on launch failure).\n3. Run `assignment close <id> --outcome <o> --report-file <path>` with the original file. Save notice-only reports verbatim. Add `--accept "<rationale>"` when evidence holds.\n\nSend gaps via SendMessage and close again; workflow agents need a draft with `--follow-up-of`.\n\nHonor cancellation or loss of authorization promptly with TaskStop. Stop or redirect conflicting work only. Let valid work finish when repair costs less than a restart. Close stopped work with `--outcome stopped`.\n\nAfter resume or compaction, use `reconcile`. A session that ended, an unreachable agent or a report with no live agent confirms it gone: close the Assignment as `interrupted` in that turn; never leave one Running with no live agent.\n';
@@ -32258,7 +32258,7 @@ var renderRequirements = (intent, shown) => [
   ] : []
 ].join(`
 `);
-var sessionContext = (status, core, reconcile, intent, cloud, notice) => {
+var sessionContext = (status, core, reconcile, intent, cloud, notice, reminder = SESSION_REMINDER) => {
   const head = [
     ...core === undefined ? [] : [core],
     ...cloud === undefined ? [] : [cloud],
@@ -32272,7 +32272,7 @@ var sessionContext = (status, core, reconcile, intent, cloud, notice) => {
     render("holyagent status", status, rows, chars),
     ...running === undefined ? [] : [render("holyagent reconcile", { running }, rows, chars)],
     ...wanted === undefined ? [] : [renderRequirements(wanted, shown)],
-    SESSION_REMINDER
+    ...reminder === "" ? [] : [reminder]
   ].join(`
 
 `);

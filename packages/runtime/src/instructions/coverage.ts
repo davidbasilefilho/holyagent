@@ -1355,7 +1355,7 @@ const ANSWER_COVERAGE = {
  * effort wording, worded the same way in every family.
  */
 const ORCHESTRATION_COVERAGE = {
-  "R-PARALLEL": { section: "root/delegating.md", phrase: "each writer in its own git worktree" },
+  "R-PARALLEL": { section: "root/assignments.md", phrase: "each writer in its own git worktree" },
   "R-PARALLEL-PLAN": { section: "root/stack-plan.md", phrase: "one owner per wave" },
   "R-PARALLEL-CHECKS": { section: "root/assignments.md", phrase: "heavy-check lease" },
   "R-BRIEF": { section: "root/assignments.md", phrase: "what done means" },

@@ -116,6 +116,22 @@ describe("piContext", () => {
       expect(text.length).toBeLessThanOrEqual(CONTEXT_BUDGET)
     }
   })
+
+  test("the default family's context fits, sized against the reminder it ends with, at any install path", () => {
+    const big = {
+      intents: Array.from({ length: 300 }, (_, at) => ({
+        id: `intent-${at}`,
+        revision: at,
+        objective: "x".repeat(500),
+      })),
+    }
+    for (const root of ["/p", `/${"long-install-folder/".repeat(4)}pi`])
+      for (const role of ["root", "specialist", "session"] as const) {
+        const text = piContext(role, root, { status: big }) ?? ""
+        expect(text.length).toBeLessThanOrEqual(CONTEXT_BUDGET)
+        expect(text).toContain("holyagent status")
+      }
+  })
 })
 
 describe("parseOutput", () => {

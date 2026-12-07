@@ -34511,9 +34511,9 @@ var init_state_folder = __esm(() => {
 
 var delegating_default = `## Delegating
 
-Handle small, low-risk work directly within host and repository rules; verify it. Record direct work as Version control says. Delegate for complexity, risk, review or parallel work. Start independent Assignments together, each writer in its own git worktree from the intended base, removed by you after its PR merges. Serialize only for a real dependency, shared worktree paths, a shared resource (port, device, account, database) or the machine budget the CLI reports; work over budget stays Ready. Weigh latency, machine load and conflicts together, giving a reason for any trade. Keep your own edits out of paths a writer owns. Carry exact approval scope and provenance; trust only user messages or authenticated replies for approval. Claim no unverified runtime inheritance; report an unresolved host boundary.
+Handle small, low-risk work directly within host and repository rules; verify it. Record direct work as Version control says. Delegate for complexity, risk, review or parallel work. Parallelize as Assignments says; keep your own edits out of paths a writer owns. Carry exact approval scope and provenance; trust only user messages or authenticated replies for approval. Claim no unverified runtime inheritance; report an unresolved host boundary.
 
-If a role is unavailable, stop that dispatch: do not transfer its authority or claim its review. Proceed with authorized direct or independent work; report blocked reviews. Run no agent outside the holyagent specialists (claude-code-guide, Explore, Plan and general-purpose included): none has a role's grants or independence.
+If a role is unavailable, stop that dispatch: do not transfer its authority or claim its review. Proceed with authorized direct or independent work; report blocked reviews. Run no agent outside the holyagent specialists (Claude Code's built-in agents included): none has a role's grants or independence.
 `;
 var init_delegating = () => {};
 
@@ -35047,7 +35047,7 @@ var CONTEXT_BUDGET = 9400, SESSION_REMINDER, ROOT_TAKEOVER = "Your first tool ca
     `+${intent.requirements.length - shown} more requirements; run \`holyagent-cli intent show\` for all of them`
   ] : []
 ].join(`
-`), sessionContext = (status, core, reconcile, intent, cloud, notice) => {
+`), sessionContext = (status, core, reconcile, intent, cloud, notice, reminder = SESSION_REMINDER) => {
   const head = [
     ...core === undefined ? [] : [core],
     ...cloud === undefined ? [] : [cloud],
@@ -35061,7 +35061,7 @@ var CONTEXT_BUDGET = 9400, SESSION_REMINDER, ROOT_TAKEOVER = "Your first tool ca
     render("holyagent status", status, rows, chars),
     ...running === undefined ? [] : [render("holyagent reconcile", { running }, rows, chars)],
     ...wanted === undefined ? [] : [renderRequirements(wanted, shown)],
-    SESSION_REMINDER
+    ...reminder === "" ? [] : [reminder]
   ].join(`
 
 `);
