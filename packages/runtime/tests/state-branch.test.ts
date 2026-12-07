@@ -101,6 +101,9 @@ const holy = (dir: string, argv: ReadonlyArray<string>, stdin?: unknown) =>
 const createIntent = async (dir: string, objective: string) =>
   String(toon(await holy(dir, ["intent", "create"], { objective })).id)
 
+/** An id as it appears in a state file name: without the kind prefix (see docs/state.md). */
+const bare = (id: string) => id.replace(/^(?:intent|assignment|branch|pull)-/, "")
+
 const planAssignment = async (dir: string, objective: string, path: string) =>
   String(
     toon(
@@ -389,7 +392,7 @@ describe("the state branch", () => {
     await holy(dir, ["assignment", "dispatch"], { id })
     const state = join(await stateTree(dir), ".holyagent")
     const file = (await readdir(join(state, "intents"), { recursive: true })).find(
-      (name) => name.endsWith(".json") && name.includes("assignments") && name.includes(id),
+      (name) => name.endsWith(".json") && name.includes("assignments") && name.includes(bare(id)),
     )
 
     // An older plugin refuses a key it does not know, so the record must not carry one.
@@ -835,7 +838,7 @@ describe("a base branch that ignores the state folder", () => {
     const intent = await createIntent(dir, "Ship the parser")
 
     const tracked = lines(await sh(dir, ["git", "ls-tree", "-r", "--name-only", STATE]))
-    expect(tracked.some((path) => path.includes(`${intent}`))).toBe(true)
+    expect(tracked.some((path) => path.includes(bare(intent)))).toBe(true)
     expect(tracked.some((path) => path.startsWith(".holyagent/local/"))).toBe(false)
     expect(await sh(dir, ["git", "show", "main:.gitignore"])).toBe("/.holyagent/\n")
     expect(await sh(dir, ["git", "status", "--porcelain"])).toBe("")
@@ -856,8 +859,8 @@ describe("a base branch that ignores the state folder", () => {
     const second = await createIntent(dir, "Ship the lexer")
 
     const tracked = lines(await sh(dir, ["git", "ls-tree", "-r", "--name-only", STATE]))
-    expect(tracked.some((path) => path.includes(`${first}/intent.json`))).toBe(true)
-    expect(tracked.some((path) => path.includes(`${second}/intent.json`))).toBe(true)
+    expect(tracked.some((path) => path.includes(`${bare(first)}/intent.json`))).toBe(true)
+    expect(tracked.some((path) => path.includes(`${bare(second)}/intent.json`))).toBe(true)
     for (const stray of ["scratch.txt", "notes.json", "draft.tmp", ".holyagent/.gitignore"])
       expect({ stray, committed: tracked.some((path) => path.endsWith(stray)) }).toEqual({
         stray,
@@ -903,7 +906,7 @@ describe("the first commit on a state branch that tracks nothing yet", () => {
     ) as { id: string }
 
     const tracked = lines(await sh(dir, ["git", "ls-tree", "-r", "--name-only", STATE]))
-    expect(tracked.some((path) => path.endsWith(`${created.id}/intent.json`))).toBe(true)
+    expect(tracked.some((path) => path.endsWith(`${bare(created.id)}/intent.json`))).toBe(true)
   })
 })
 
@@ -957,7 +960,7 @@ describe("staging the state files of a long history", () => {
       // The new record was still staged and committed.
       const tracked = lines(await sh(dir, ["git", "ls-tree", "-r", "--name-only", STATE]))
       expect(tracked.filter((path) => path.includes("/assignments/"))).toHaveLength(7)
-      expect(tracked.some((path) => path.includes(created.id))).toBe(true)
+      expect(tracked.some((path) => path.includes(bare(created.id)))).toBe(true)
       expect(await sh(await stateTree(dir), ["git", "status", "--porcelain"])).toBe("")
     },
   )

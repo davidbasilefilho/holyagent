@@ -10,9 +10,20 @@ import type { Change, Project } from "../domain/project.ts"
 import { CorruptRecord, StateIo } from "./errors.ts"
 import { commitFile, encodeJson, type File, hasCode, io, readJson } from "./files.ts"
 import { discardLaunchNotes, overlayLaunches, type Overlaid, pendingLaunches } from "./launches.ts"
-import { assignmentFile, branchFile, intentFile, intentFolder, pullFile } from "./layout.ts"
+import {
+  assignmentFile,
+  branchFile,
+  intentFile,
+  intentFolder,
+  legacyAssignmentFile,
+  legacyBranchFile,
+  legacyIntentFolder,
+  legacyPullFile,
+  pullFile,
+} from "./layout.ts"
 import { encodeLocal, type Local, type LocalChange, readLocal } from "./local.ts"
-import { type Patience, STATE_PATIENCE, withStateLock } from "./lock.ts"
+import { deadlineIn, HOOK_WAIT_MS, type Patience, STATE_PATIENCE, withStateLock } from "./lock.ts"
+import { renameLegacyNames } from "./migration-names.ts"
 import { recordTouched } from "./reminders.ts"
 import { scanMatching } from "./scan.ts"
 import { commitState, type Environment, type Resolved } from "./tree.ts"
@@ -38,11 +49,37 @@ const scan = (directory: string, pattern: string) =>
     ),
   )
 
-/** Fails unless the file sits where the record says it belongs, since a write would go there. */
-const requireLocation = (path: string, expected: string) =>
-  path === expected
-    ? Effect.void
-    : Effect.fail(new CorruptRecord({ path, reason: `the record belongs in ${expected}` }))
+/**
+ * Whether a load met a record under its old name, which still loads (see {@link requireLocation})
+ * and which the next locked access renames.
+ */
+export interface Legacy {
+  seen: boolean
+}
+
+/**
+ * Fails unless the file sits where the record says it belongs, since a write would go there. The
+ * name from before records dropped their kind is accepted too, so a tree that was only partly
+ * renamed still loads, and noted in `legacy`.
+ */
+const requireLocation = (
+  path: string,
+  expected: string,
+  legacy: Legacy,
+  old: ReadonlyArray<string>,
+) => {
+  if (path === expected) return Effect.void
+  if (!old.includes(path))
+    return Effect.fail(new CorruptRecord({ path, reason: `the record belongs in ${expected}` }))
+  legacy.seen = true
+  return Effect.void
+}
+
+/** The folders an Intent may sit in: the current name first, then the old one. */
+const folderNames = (directory: string, intent: Intent) => ({
+  current: intentFolder(directory, intent),
+  old: legacyIntentFolder(directory, intent),
+})
 
 /**
  * How many record files are read at once. The state holds a file for every Assignment ever made, so
@@ -50,7 +87,7 @@ const requireLocation = (path: string, expected: string) =>
  */
 const READ_CONCURRENCY = 16
 
-const loadIntents = (directory: string) =>
+const loadIntents = (directory: string, legacy: Legacy) =>
   Effect.gen(function* () {
     const read = yield* Effect.forEach(
       yield* scan(directory, "intents/*/intent.json"),
@@ -59,7 +96,10 @@ const loadIntents = (directory: string) =>
           const path = join(directory, file)
           const intent = yield* readJson(Intent, path)
           if (intent === undefined) return []
-          yield* requireLocation(path, intentFile(directory, intent))
+          const { current, old } = folderNames(directory, intent)
+          yield* requireLocation(path, join(current, "intent.json"), legacy, [
+            join(old, "intent.json"),
+          ])
           return [intent]
         }),
       { concurrency: READ_CONCURRENCY },
@@ -71,6 +111,7 @@ const loadAssignments = (
   directory: string,
   relatives: ReadonlyArray<string>,
   intents: ReadonlyArray<Intent>,
+  legacy: Legacy,
 ) =>
   Effect.gen(function* () {
     const read = yield* Effect.forEach(
@@ -86,7 +127,12 @@ const loadAssignments = (
               path,
               reason: `Intent ${assignment.intentId} does not exist`,
             })
-          yield* requireLocation(path, assignmentFile(intentFolder(directory, intent), assignment))
+          const { current, old } = folderNames(directory, intent)
+          yield* requireLocation(path, assignmentFile(current, assignment), legacy, [
+            legacyAssignmentFile(current, assignment),
+            assignmentFile(old, assignment),
+            legacyAssignmentFile(old, assignment),
+          ])
           return [assignment]
         }),
       { concurrency: READ_CONCURRENCY },
@@ -94,30 +140,40 @@ const loadAssignments = (
     return read.flat()
   })
 
-const loadLinks = (directory: string, intents: ReadonlyArray<Intent>) =>
+const loadLinks = (directory: string, intents: ReadonlyArray<Intent>, legacy: Legacy) =>
   Effect.gen(function* () {
     const branches: Array<BranchRecord> = []
     const pulls: Array<PullRecord> = []
     for (const intent of intents) {
-      const folder = intentFolder(directory, intent)
-      const prefix = relative(directory, folder)
-      for (const file of yield* scan(directory, globBelow(prefix, "branches/*.json"))) {
-        const path = join(directory, file)
-        const record = yield* readJson(BranchRecord, path)
-        if (record === undefined) continue
-        yield* requireLocation(path, branchFile(folder, record))
-        if (record.intentId !== intent.id)
-          return yield* new CorruptRecord({ path, reason: `the record belongs to ${intent.id}` })
-        branches.push(record)
-      }
-      for (const file of yield* scan(directory, globBelow(prefix, "pulls/*.json"))) {
-        const path = join(directory, file)
-        const record = yield* readJson(PullRecord, path)
-        if (record === undefined) continue
-        yield* requireLocation(path, pullFile(folder, record))
-        if (record.intentId !== intent.id)
-          return yield* new CorruptRecord({ path, reason: `the record belongs to ${intent.id}` })
-        pulls.push(record)
+      const { current, old } = folderNames(directory, intent)
+      for (const folder of [current, old]) {
+        const prefix = relative(directory, folder)
+        for (const file of yield* scan(directory, globBelow(prefix, "branches/*.json"))) {
+          const path = join(directory, file)
+          const record = yield* readJson(BranchRecord, path)
+          if (record === undefined) continue
+          yield* requireLocation(path, branchFile(current, record), legacy, [
+            legacyBranchFile(current, record),
+            branchFile(old, record),
+            legacyBranchFile(old, record),
+          ])
+          if (record.intentId !== intent.id)
+            return yield* new CorruptRecord({ path, reason: `the record belongs to ${intent.id}` })
+          branches.push(record)
+        }
+        for (const file of yield* scan(directory, globBelow(prefix, "pulls/*.json"))) {
+          const path = join(directory, file)
+          const record = yield* readJson(PullRecord, path)
+          if (record === undefined) continue
+          yield* requireLocation(path, pullFile(current, record), legacy, [
+            legacyPullFile(current, record),
+            pullFile(old, record),
+            legacyPullFile(old, record),
+          ])
+          if (record.intentId !== intent.id)
+            return yield* new CorruptRecord({ path, reason: `the record belongs to ${intent.id}` })
+          pulls.push(record)
+        }
       }
     }
     return { branches, pulls } satisfies Links
@@ -125,18 +181,20 @@ const loadLinks = (directory: string, intents: ReadonlyArray<Intent>) =>
 
 /**
  * Reads and validates every Intent and Assignment under the state folder. Each file must decode
- * strictly and sit at the path its own fields name (`intents/<slug>-<id>/intent.json`,
- * `.../assignments/<role-task>-<slug>-<id>.json`), and an Assignment must belong to an Intent that
+ * strictly and sit at the path its own fields name (`intents/<slug>-<id without
+ * intent->/intent.json`, `.../assignments/<role-task>-<slug>-<id without assignment->.json`) or at
+ * the name from before the ids lost their kind, and an Assignment must belong to an Intent that
  * exists; a file that does not is reported with its path. A folder with nothing in it is an empty
- * project.
+ * project. A record under an old name sets `legacy.seen`.
  */
-export const loadProject = (directory: string) =>
+export const loadProject = (directory: string, legacy: Legacy = { seen: false }) =>
   Effect.gen(function* () {
-    const intents = yield* loadIntents(directory)
+    const intents = yield* loadIntents(directory, legacy)
     const assignments = yield* loadAssignments(
       directory,
       yield* scan(directory, "intents/*/assignments/*.json"),
       intents,
+      legacy,
     )
     return { intents, assignments } satisfies Project
   })
@@ -147,16 +205,18 @@ export const loadProject = (directory: string) =>
  * closed history. The checks on what is read are the same; closed Intents and their Assignments are
  * left out and not validated.
  */
-export const loadOpenProject = (directory: string) =>
+export const loadOpenProject = (directory: string, legacy: Legacy = { seen: false }) =>
   Effect.gen(function* () {
-    const intents = (yield* loadIntents(directory)).filter((intent) => intent.state === "Open")
-    const relatives = yield* Effect.forEach(intents, (intent) =>
-      scan(
-        directory,
-        globBelow(relative(directory, intentFolder(directory, intent)), "assignments/*.json"),
-      ),
+    const intents = (yield* loadIntents(directory, legacy)).filter(
+      (intent) => intent.state === "Open",
     )
-    const assignments = yield* loadAssignments(directory, relatives.flat(), intents)
+    const relatives = yield* Effect.forEach(intents, (intent) => {
+      const { current, old } = folderNames(directory, intent)
+      return Effect.forEach([current, old], (folder) =>
+        scan(directory, globBelow(relative(directory, folder), "assignments/*.json")),
+      ).pipe(Effect.map((rows) => rows.flat()))
+    })
+    const assignments = yield* loadAssignments(directory, relatives.flat(), intents, legacy)
     return { intents, assignments } satisfies Project
   })
 
@@ -210,10 +270,14 @@ const nextWorkTrees = (current: Local["workTrees"], changed: ReadonlyArray<Assig
  * Reads the whole state and lays the launch notes of the hooks over it (see `launches.ts`), which
  * `updateState` writes into the records while it holds the lock.
  */
-const readOverlaid = (directory: string, load: typeof loadProject = loadProject) =>
+const readOverlaid = (
+  directory: string,
+  load: typeof loadProject = loadProject,
+  legacy: Legacy = { seen: false },
+) =>
   Effect.gen(function* () {
-    const loaded = yield* load(directory)
-    const links = yield* loadLinks(directory, loaded.intents)
+    const loaded = yield* load(directory, legacy)
+    const links = yield* loadLinks(directory, loaded.intents, legacy)
     const local = yield* readLocal(directory)
     const overlaid = yield* overlayLaunches(
       withWorkTrees(loaded, local.workTrees),
@@ -231,8 +295,47 @@ const readOverlaid = (directory: string, load: typeof loadProject = loadProject)
     }
   })
 
+/**
+ * Renames the records that still carry their kind in their names (see {@link renameLegacyNames}) and
+ * commits the renames as one commit on the state branch (nothing is committed in the other modes,
+ * see {@link commitState}). Returns whether anything was renamed. Call it under the state lock.
+ */
+const migrateNames = (directory: string, env: Environment, resolved?: Resolved) =>
+  Effect.uninterruptible(
+    Effect.gen(function* () {
+      const renamed = yield* renameLegacyNames(directory)
+      if (renamed.length === 0) return false
+      yield* commitState(
+        directory,
+        env,
+        `chore(state): rename ${renamed.length} records without their kind`,
+        [],
+        resolved,
+      )
+      return true
+    }),
+  )
+
+/**
+ * Reads the state, and when a record sits under an old name, takes the state lock to rename the old
+ * names (see {@link migrateNames}) and reads again. The wait for the lock is bounded like a hook's:
+ * a busy lock or a state folder that cannot be written leaves the names for a later access, and the
+ * read is served as it was, since a record under either name loads.
+ */
 const readSnapshot = (directory: string, load: typeof loadProject = loadProject) =>
-  readOverlaid(directory, load).pipe(Effect.map(({ snapshot }) => snapshot))
+  Effect.gen(function* () {
+    const legacy: Legacy = { seen: false }
+    const { snapshot } = yield* readOverlaid(directory, load, legacy)
+    if (!legacy.seen) return snapshot
+    const patience = yield* deadlineIn(HOOK_WAIT_MS)
+    const migrated = yield* withStateLock(directory, migrateNames(directory, {}), patience).pipe(
+      Effect.catchIf(
+        (error) => error._tag === "StateLocked" || error._tag === "StateIo",
+        () => Effect.succeed(false),
+      ),
+    )
+    return migrated ? (yield* readOverlaid(directory, load)).snapshot : snapshot
+  })
 
 const retryCorrupt = {
   schedule: Schedule.spaced("25 millis"),
@@ -376,7 +479,12 @@ export const updateState = <A extends StateChange, E>(
   withStateLock(
     directory,
     Effect.gen(function* () {
-      const { snapshot, overlaid } = yield* readOverlaid(directory)
+      const legacy: Legacy = { seen: false }
+      let read = yield* readOverlaid(directory, loadProject, legacy)
+      // Renamed under the lock this transition holds, before it writes records under the new names.
+      if (legacy.seen && (yield* migrateNames(directory, env, resolved)))
+        read = yield* readOverlaid(directory)
+      const { snapshot, overlaid } = read
       const result = yield* transition(snapshot)
       const written = withLaunches(result, snapshot, overlaid)
       yield* Effect.uninterruptible(
