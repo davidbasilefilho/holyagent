@@ -1,0 +1,35 @@
+{
+  "id": "assignment-0mxdn4j39-x53x",
+  "intentId": "intent-0mxdhjgpv-w5re",
+  "intentRevision": 4,
+  "roleTask": "Reviewer.code",
+  "slug": "review-pr-245-branch-feat-pi-providers",
+  "objective": "Review PR #245 (branch feat/pi-providers, worktree /home/user/holyagent-pi-providers) against origin/dev for correctness and regressions: domain routing across the configured Pi providers, the new MiniMax, Z.ai and OpenCode Go providers and their families, cache affinity (packages/core/src/state/affinity.ts, routing/selection.ts, integrations/pi/src/profile-gate.ts, extension.ts) and soonest-reset preference (state/quota.ts). Focus on the code the branch adds or changes, excluding dev's own content brought in by the merge (git diff origin/dev...HEAD minus generated dist).",
+  "state": "Running",
+  "scope": [],
+  "constraints": [
+    "Read-only; run only targeted tests one at a time if needed"
+  ],
+  "criteria": [
+    {
+      "text": "Every finding is a substantiated defect in behavior, integration, error paths, performance or compatibility, with file, line, a concrete failing scenario and its basis (run or read only)",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The review states whether routing ever adds an account or subscription, makes a network request, or overrides the domain ranking with quota timing",
+      "blocking": true,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "high",
+    "startedAt": "2026-12-07T19:05:30.021Z"
+  },
+  "createdAt": "2026-12-07T19:05:30.021Z"
+}
