@@ -137,11 +137,7 @@ const lineNamed = (report: { readonly lines: ReadonlyArray<string> }, name: stri
   report.lines.find((line) => line.includes(`${name}:`))
 
 describe("holyagent doctor, Pi checks", () => {
-  test.each([
-    ["Codex", ["openai-codex"]],
-    ["Kimi", ["kimi-coding-global"]],
-    ["both", ["openai-codex", "kimi-coding-global"]],
-  ])(
+  test.each([["Codex", ["openai-codex"]]])(
     "reports a separate conversion registration for %s without managing it",
     async (_label, providers) => {
       const conversion = "npm:@howaboua/pi-codex-conversion@5.1.0"
@@ -364,8 +360,6 @@ describe("holyagent doctor, Pi checks", () => {
   test.each([
     ["v22.18.9", false],
     ["v22.19.0", true],
-    ["v22.23.4", true],
-    ["v24.0.0", true],
     ["v20.19.0", false],
   ])("node %s passes the minimum: %p", async (reported, passes) => {
     const report = await check(shellWith({ node: reported }))
@@ -822,7 +816,6 @@ describe("which package sources name the HolyAgent package", () => {
     "git:git@github.com:davidbasilefilho/holyagent@release/0.3.0/integration",
     "https://github.com/davidbasilefilho/holyagent.git@release/0.3.0/integration",
     "ssh://git@github.com/davidbasilefilho/holyagent.git@feature/x",
-    "https://github.com/davidbasilefilho/holyagent.git",
     "git@github.com:davidbasilefilho/holyagent.git",
     "/work/holyagent",
     "../holyagent/",

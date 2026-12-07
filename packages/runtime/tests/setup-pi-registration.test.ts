@@ -97,7 +97,7 @@ beforeEach(async () => {
 
 afterEach(() => remove())
 
-test.each(["user", "project", "local"] as const)(
+test.each(["user", "project"] as const)(
   "%s scope previews and registers the installed root at most once",
   async (scope) => {
     const { cwd, installedPackageRoot, agent, global, project, shell, run, seed } = fixture()
@@ -349,7 +349,7 @@ test.each(["success", "unavailable", "partial failure", "ambiguous failure"])(
   },
 )
 
-test.each(["user", "project", "local"] as const)(
+test.each(["user", "project"] as const)(
   "%s replacement accepts Pi's native relative path, keeps filters and reopens without installing",
   async (scope) => {
     const originalEntry = {

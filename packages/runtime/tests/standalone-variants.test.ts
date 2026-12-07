@@ -81,6 +81,17 @@ describe.each(FAMILIES)("the standalone skills of %s", (family) => {
         word,
         found: false,
       })
+    const references = standalone
+      .filter(({ path }) => path.startsWith("hillclimb/references/"))
+      .map(({ content }) => content)
+      .join("\n")
+    expect(references.length).toBeGreaterThan(0)
+    for (const word of ["dev-server", "root's procedures", "specialist"])
+      expect({ family, word, found: references.includes(word) }).toEqual({
+        family,
+        word,
+        found: false,
+      })
     for (const { path, content } of standalone)
       expect({
         family,
