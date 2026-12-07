@@ -164,7 +164,11 @@ describe("the generated plugin is in step with its sources", () => {
       (match) => match[1],
     )
     expect(step).toContain('"git", "add", "-A", "--"')
-    expect(paths).toEqual([...GENERATED_PATHS, "packages/integrations/pi/dist"])
+    expect(paths).toEqual([
+      ...GENERATED_PATHS,
+      "packages/integrations/pi/dist",
+      "packages/integrations/pi/dist-standalone",
+    ])
   })
 
   test("the commit hook stages the copies of the version and the lockfile that the build rewrites", () => {

@@ -148,8 +148,10 @@ jobs:
           status="$(git status --porcelain --ignored -- \
             .claude-plugin/marketplace.json \
             packages/runtime/src/setup/codex/catalog.generated.json \
+            packages/runtime/src/setup/codex/standalone.generated.json \
             packages/integrations/claude/dist \
-            packages/integrations/pi/dist)"
+            packages/integrations/pi/dist \
+            packages/integrations/pi/dist-standalone)"
           if [ -n "$status" ]; then
             echo "$status"
             echo "::error::Generated integrations are stale. Run 'mise run build' and commit the files it writes."

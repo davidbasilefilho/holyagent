@@ -7,7 +7,7 @@ import { Effect } from "effect"
 import { ROUTES } from "../src/domain/route.ts"
 import { FAMILIES, type Family, roleFolder } from "../src/instructions/families.ts"
 import { SKILL_DESCRIPTIONS } from "../src/instructions/skill-catalog.ts"
-import { OWNED_SKILLS, skillFiles } from "../src/instructions/skills.ts"
+import { OWNED_SKILLS, skillFiles, standaloneSkillFiles } from "../src/instructions/skills.ts"
 
 const INSTRUCTIONS = join(import.meta.dir, "../src/instructions")
 
@@ -270,11 +270,18 @@ describe.each(FAMILIES)("instruction sources of family %s", (family) => {
     expect(read(join(FAMILY, "specialist/report.md"))).toContain(
       "When the brief lists goal criteria the Assignment serves, give each its own line, starting with its id (its text also works).",
     )
-    // The standalone iteration skill names no root or CLI, so the goal fields live in the root text only.
-    const skills = await Effect.runPromise(skillFiles(family, () => "test source"))
-    const hillclimb = skills.find((skill) => skill.path === "hillclimb/SKILL.md")?.content ?? ""
-    for (const usage of ["intent baseline", "--serves", "--criterion", "--addition"])
-      expect(hillclimb).not.toContain(usage)
+    // The HolyAgent copy of the iteration skill carries the goal fields too; the standalone copy
+    // names no root or CLI, so it has none.
+    const hillclimb = (files: ReadonlyArray<{ path: string; content: string }>) =>
+      files.find((skill) => skill.path === "hillclimb/SKILL.md")?.content ?? ""
+    const owned = hillclimb(await Effect.runPromise(skillFiles(family, () => "test source")))
+    const standalone = hillclimb(
+      await Effect.runPromise(standaloneSkillFiles(family, () => "test source")),
+    )
+    for (const usage of ["intent baseline", "--serves", "--criterion", "--addition"]) {
+      expect(owned).toContain(usage)
+      expect(standalone).not.toContain(usage)
+    }
   })
 
   test("start the bundled CLI only in the form the family documents", () => {

@@ -7,11 +7,12 @@ import { dirname, join, sep } from "node:path"
 import { Effect } from "effect"
 
 import { SetupProgress, type SetupProgressUpdate } from "../../core/src/setup/progress.ts"
+import { SKILL_CATEGORIES } from "../src/instructions/skills.ts"
 import {
   CODEX_ASSET_VERSION,
   CODEX_MARKETPLACE,
   CODEX_PLUGIN,
-  codexMarketplaceFiles,
+  codexHolyAgentOnlyMarketplaceFiles,
 } from "../src/setup/codex/assets.ts"
 import {
   type CodexSetupOptions,
@@ -166,9 +167,10 @@ const seedThreeSkillMarketplace = async (home: string) => {
       "\r\n",
       "\n",
     )
-  // Both skills are retired: the earlier layouts held them, the current marketplace does not.
+  // Both skills are retired: the earlier layouts held them, the current marketplace does not, and
+  // those layouts shipped no standalone plugins.
   const market = [
-    ...codexMarketplaceFiles(earlierVersion),
+    ...codexHolyAgentOnlyMarketplaceFiles(earlierVersion),
     {
       path: "plugins/holyagent/skills/hillclimb-iteration/SKILL.md",
       content: await retired("retired-codex-hillclimb"),
@@ -561,6 +563,19 @@ test.each(["current", "dev-build", "three-skill", "previous-way"])(
           files: Record<string, string>
         }
         const source = join(CODEX_STARTUP_MARKETPLACE, "plugins", "holyagent", "skills")
+        // Every earlier layout shipped the HolyAgent plugin alone: drop the standalone plugins and
+        // list the one plugin again in the marketplace manifest.
+        const plugins = join(CODEX_STARTUP_MARKETPLACE, "plugins")
+        for (const { name } of SKILL_CATEGORIES) {
+          await rm(join(old.home, plugins, name), { recursive: true })
+          for (const path of Object.keys(receipt.files))
+            if (path.startsWith(`${join(plugins, name)}${sep}`)) delete receipt.files[path]
+        }
+        const [listing] = codexHolyAgentOnlyMarketplaceFiles()
+        if (listing === undefined) throw new Error("Expected the earlier marketplace manifest")
+        const listed = join(CODEX_STARTUP_MARKETPLACE, listing.path)
+        await Bun.write(join(old.home, listed), listing.content)
+        receipt.files[listed] = Bun.CryptoHasher.hash("sha256", listing.content, "hex")
         if (catalog !== "dev-build") {
           const names =
             catalog === "three-skill"

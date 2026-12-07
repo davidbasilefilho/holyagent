@@ -112,6 +112,56 @@ export const stripCitations = (text: string): string => {
   return kept.join("\n")
 }
 
+/** The copy of a skill a host ships: the HolyAgent plugin's, or a standalone plugin's. */
+export type SkillVariant = "holyagent" | "standalone"
+
+const VARIANT_MARKER = /(<!-- \/?(?:holyagent|standalone)-only -->)/
+// A marker that holds its line alone takes the line break with it, so keeping a block leaves its
+// lines as they were and dropping one leaves no empty line behind.
+const VARIANT_MARKER_LINE = /^[ \t]*(<!-- \/?(?:holyagent|standalone)-only -->)[ \t]*\r?\n/gm
+
+/**
+ * A skill source for one copy. A block between `<!-- holyagent-only -->` and `<!-- /holyagent-only
+ * -->` names the root, specialists, Intents, the CLI or a root-internal skill, so it stays in the
+ * `holyagent` copy and goes from every standalone copy. A block between `<!-- standalone-only -->`
+ * and `<!-- /standalone-only -->` holds the neutral wording that stands in its place, so it stays
+ * in the `standalone` copy and goes from the HolyAgent one. The marker comments themselves always
+ * go. A marker alone on its line takes the line; markers also work inside a line. The sources
+ * therefore keep both wordings in one place and no copy is a fork. A nested, stray or unclosed
+ * marker fails, so a typo cannot ship the other copy's wording or silently drop text.
+ */
+export const forVariant = (
+  text: string,
+  variant: SkillVariant,
+  source: string,
+): Effect.Effect<string, InstructionsError> => {
+  const keep = variant === "holyagent" ? "holyagent-only" : "standalone-only"
+  const pieces = text.replace(VARIANT_MARKER_LINE, "$1").split(VARIANT_MARKER)
+  let output = ""
+  let open: string | undefined
+  let trimNext = false
+  for (const [index, piece] of pieces.entries()) {
+    if (index % 2 === 0) {
+      const kept = open === undefined || open === keep
+      const body = trimNext ? piece.replace(/^\r?\n/, "") : piece
+      trimNext = false
+      if (kept) output += body
+      continue
+    }
+    const closing = piece.startsWith("<!-- /")
+    const name = piece.replace(/^<!-- \/?/, "").replace(/ -->$/, "")
+    if (closing ? open !== name : open !== undefined)
+      return sourceProblem(source, `has a misplaced ${piece}`)
+    if (closing && open !== keep) {
+      // A dropped block between blank lines takes one of them, so no double blank line is left.
+      trimNext = output === "" || output.endsWith("\n\n")
+    }
+    open = closing ? undefined : name
+  }
+  if (open !== undefined) return sourceProblem(source, `has an unclosed <!-- ${open} -->`)
+  return Effect.succeed(output)
+}
+
 /** The platform design skills, which carry the shared design core. */
 export const DESIGN_SKILLS: ReadonlyArray<string> = [
   "web-design",
@@ -208,17 +258,19 @@ export const BABYSIT_SKILL: SkillFile = {
  * shared design core. A native Codex artifact gets the root-only visual sections in `dev-server`,
  * which the root loads for visual work, rather than in its startup. `note(source)` uses the file's
  * path from the repository root and becomes a frontmatter comment after {@link stripCitations} drops
- * maintainer notes. Other files are carried as they are, except dotfiles and symbolic links. `root`
- * is the folder of the family folders. A failed read or an invalid marker is an
+ * maintainer notes. The `variant` picks the HolyAgent copy (the default) or the standalone copy
+ * (see {@link forVariant}). Other files are carried as they are, except dotfiles and symbolic links.
+ * `root` is the folder of the family folders. A failed read or an invalid marker is an
  * `InstructionsError`.
  */
 export const skillFiles = (
   family: Family,
   note: (source: string) => string,
   root: string = INSTRUCTIONS_ROOT,
-  options: { readonly host?: "codex" } = {},
+  options: { readonly host?: "codex"; readonly variant?: SkillVariant } = {},
 ): Effect.Effect<ReadonlyArray<SkillFile>, InstructionsError> =>
   Effect.gen(function* () {
+    const variant = options.variant ?? "holyagent"
     const folder = folderOf(family, root)
     const directory = instructionsDirectory(family)
     // A separately supplied source tree stays independent of the installation's owned catalog.
@@ -265,7 +317,7 @@ export const skillFiles = (
           core,
           source,
         )
-        const prose = stripCitations(body)
+        const prose = stripCitations(yield* forVariant(body, variant, source))
         return {
           path,
           content: noteInFrontmatter(
@@ -425,72 +477,47 @@ export const skillCategories = (
   })
 
 /**
- * The root wording in the Claude family's generated skills, each with its neutral form. The shared
- * sources keep the root's words, which its design routing and tests rely on, so a standalone copy
- * is derived and the source is not forked. A pair whose text no longer occurs fails the build, so a
- * source edit cannot leave a stale rewrite behind.
- */
-const STANDALONE_REWRITES: ReadonlyArray<readonly [from: string, to: string]> = [
-  ["checked as a plan in the worker's report or", "checked as a plan in your report or"],
-  [
-    ": Worker.operations runs it and reports it, and nobody infers it from a still.",
-    ": run it and report it, and do not infer it from a still.",
-  ],
-  [
-    "the worker before reporting, the reviewer in its findings and the root in its own final pass",
-    "the author before reporting, any reviewer in its findings and whoever accepts the work in the final pass",
-  ],
-  [
-    "a behavior check that Worker.operations runs in a terminal session",
-    "a behavior check that you run in a terminal session",
-  ],
-  [
-    "use the relevant platform design skill for its checklist and `dev-server` for a shared render target. Follow the root's procedures for visual acceptance and evidence arbitration.",
-    "use the relevant platform design skill, when installed, for its checklist.",
-  ],
-]
-
-/**
- * What a standalone skill must not name: a specialist role, the root, an Intent or Assignment, the
- * CLI, the plugin root or a root-internal skill. It is checked on the text after the rewrites.
+ * What a standalone skill must not name: a specialist role or a worker, the root, an Intent or
+ * Assignment, the CLI or HolyAgent itself, the plugin root or a root-internal skill. It is checked
+ * on every standalone copy of every host, after the HolyAgent-only blocks are dropped.
  */
 const ROOT_DEPENDENCY =
-  /(?:Worker|Reviewer|Explorer|Librarian)\.[a-z]|\bthe root\b|\b(?:Assignments?|Intents?)\b|\bholyagent\b|AskUserQuestion|CLAUDE_PLUGIN_ROOT|\b(?:babysit|dev-server|instruction-writing|state-mode|user-busy)\b/
+  /(?:Worker|Reviewer|Explorer|Librarian)\.[a-z]|\bthe root\b|\b(?:Assignments?|Intents?)\b|\bholyagent\b|\bspecialists?\b|\bworkers?\b|AskUserQuestion|ask_user_question|CLAUDE_PLUGIN_ROOT|\b(?:babysit|dev-server|instruction-writing|state-mode|user-busy)\b/
 
 /**
- * The files of {@link STANDALONE_SKILLS} among the Claude family's generated skills, with the
- * root's wording replaced by its neutral form, ready to ship as plugins of their own. A rewrite
- * that matches no text, or a skill that still names the root, the CLI or a root-internal skill, is
- * an `InstructionsError`, so a standalone skill cannot ship with a hidden dependency.
+ * The files of {@link STANDALONE_SKILLS} among a family's skills, in path order, if none names the
+ * root, a specialist, an Intent or Assignment, the CLI or a root-internal skill. Every host's
+ * standalone plugin passes its files through here, so a standalone skill cannot ship with a hidden
+ * dependency. A leak is an `InstructionsError` naming the file and the word.
  */
-export const standaloneSkillFiles = (
+export const checkStandaloneSkills = (
   files: ReadonlyArray<SkillFile>,
 ): Effect.Effect<ReadonlyArray<SkillFile>, InstructionsError> =>
   Effect.gen(function* () {
-    const used = new Set<string>()
-    const neutral = files
-      .filter(({ path }) => STANDALONE_SKILLS.includes(path.split("/")[0] ?? ""))
-      .map(({ path, content }) => ({
-        path,
-        content: STANDALONE_REWRITES.reduce((text, [from, to]) => {
-          if (!text.includes(from)) return text
-          used.add(from)
-          return text.replaceAll(from, to)
-        }, content),
-      }))
-    for (const [from] of STANDALONE_REWRITES)
-      if (!used.has(from))
-        return yield* sourceProblem(
-          INSTRUCTIONS_PATH,
-          `standalone rewrite matches no text: ${from}`,
-        )
-    for (const { path, content } of neutral) {
+    const own = files.filter(({ path }) => STANDALONE_SKILLS.includes(path.split("/")[0] ?? ""))
+    for (const { path, content } of own) {
       const leak = ROOT_DEPENDENCY.exec(content)?.[0]
       if (leak !== undefined)
         return yield* sourceProblem(path, `standalone skill names the root: ${leak}`)
     }
-    return neutral
+    return own
   })
+
+/**
+ * The standalone copy of a family's {@link STANDALONE_SKILLS}, ready to ship as plugins of their
+ * own on any host: the skills generated by {@link skillFiles} with the HolyAgent-only blocks
+ * dropped and the standalone-only blocks kept, then checked by {@link checkStandaloneSkills}. The
+ * arguments after `family` are those of {@link skillFiles}.
+ */
+export const standaloneSkillFiles = (
+  family: Family,
+  note: (source: string) => string,
+  root: string = INSTRUCTIONS_ROOT,
+  options: { readonly host?: "codex" } = {},
+): Effect.Effect<ReadonlyArray<SkillFile>, InstructionsError> =>
+  skillFiles(family, note, root, { ...options, variant: "standalone" }).pipe(
+    Effect.flatMap(checkStandaloneSkills),
+  )
 
 /**
  * When a specialist loads a skill, which every host's `load` sentence ends with: the specialist

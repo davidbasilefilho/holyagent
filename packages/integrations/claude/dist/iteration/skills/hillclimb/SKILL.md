@@ -23,7 +23,7 @@ When the work is split across steps or collaborators, lock the criteria first an
 
 For visual work, compare captures at the same viewport, state and interaction input. Inspect contrast, alignment, readability and applicable accessibility or interaction. Say what the visible change does for the intended result. A pixel difference alone does not establish improvement. For original visuals, use the brief and platform criteria as the target when there is no reference image.
 
-For visual work, preserve the original revision, captures and conditions before editing. Compare the final relevant revision through the real interaction. Use video when it clarifies motion. Recheck intermediate revisions only when evidence or risk changes. Use a qualified or independent specialist when required. Name unavailable evidence and bind acceptance to the tested revision.
+For visual work, preserve the original revision, captures and conditions before editing. Compare the final relevant revision through the real interaction. Use video when it clarifies motion. Recheck intermediate revisions only when evidence or risk changes. Use a qualified or independent reviewer when required. Name unavailable evidence and bind acceptance to the tested revision.
 
 For visual work, use the relevant platform design skill, when installed, for its checklist.
 

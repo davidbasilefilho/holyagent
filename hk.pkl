@@ -35,6 +35,7 @@ hooks {
             ".claude-plugin/marketplace.json",
             "packages/integrations/claude/dist",
             "packages/integrations/pi/dist",
+            "packages/integrations/pi/dist-standalone",
           )
         }
       }

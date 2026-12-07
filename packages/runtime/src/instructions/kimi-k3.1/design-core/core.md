@@ -1,10 +1,10 @@
 ## Shared core
 
-Judge every rule on the rendered result, from the captures. The one exception is the rules under Direction before code, which are checked as a plan in the worker's report or `DESIGN.md`, not on a render. <!-- K1: the exception named explicitly -->
+Judge every rule on the rendered result, from the captures. The one exception is the rules under Direction before code, which are checked as a plan in <!-- holyagent-only -->the worker's report<!-- /holyagent-only --><!-- standalone-only -->your report<!-- /standalone-only --> or `DESIGN.md`, not on a render. <!-- K1: the exception named explicitly -->
 
 Two tags mark rules that are not judged from a capture:
 
-- `(behavior check)` marks a rule no capture can show (a file, a process, an input sequence). Worker.operations runs it and reports it, and nobody infers it from a still.
+- `(behavior check)` marks a rule no capture can show (a file, a process, an input sequence). <!-- holyagent-only -->Worker.operations runs it and reports it, and nobody infers it from a still.<!-- /holyagent-only --><!-- standalone-only -->Run it and report it, and do not infer it from a still.<!-- /standalone-only -->
 - `(preference)` marks taste: list it, do not repair it.
 
 A violation of any other rule is judged by this definition:
@@ -13,11 +13,11 @@ A violation of any other rule is judged by this definition:
 
 A number is binding only where a platform guideline fixes it; every other number is a default, marked `(default)`, that the design may override with a stated reason.
 
-Apply the skill's capture checklist on the final captures: the worker before reporting, the reviewer in its findings and the root in its own final pass. Check your own work as it takes shape, from captures wherever the environment can produce them. Report only checks actually run, and name each check not run.
+Apply the skill's capture checklist on the final captures: <!-- holyagent-only -->the worker before reporting, the reviewer in its findings and the root in its own final pass.<!-- /holyagent-only --><!-- standalone-only -->the author before reporting, any reviewer in its findings and whoever accepts the work in the final pass.<!-- /standalone-only --> Check your own work as it takes shape, from captures wherever the environment can produce them. Report only checks actually run, and name each check not run.
 
 ### Direction before code
 
-- When the brief leaves out the subject, the audience or the main job, the root asks the user through `ask_user_question` before dispatching; a specialist, which cannot ask, states them as a proposal at the top of its plan and lists them under `questions:`. Remembered preferences or project context are a starting hint. The brief's own words outrank every avoid list below.
+- When the brief leaves out the subject, the audience or the main job, <!-- holyagent-only -->the root asks the user through `ask_user_question` before dispatching; a specialist, which cannot ask, states them as a proposal at the top of its plan and lists them under `questions:`.<!-- /holyagent-only --><!-- standalone-only -->ask the user through the host's question tool when you have it, and otherwise state them as a proposal at the top of your plan.<!-- /standalone-only --> Remembered preferences or project context are a starting hint. The brief's own words outrank every avoid list below.
 - Let the subject supply the look: its trade, materials and idiom decide the visual choices, and the brief's real content stays in the work from start to finish. A ferry timetable and a toddler's game should look nothing alike.
 - Choose palette, type and layout on purpose and for this brief alone, accept visual risk when it earns its place, and treat each project as a chance to try something new instead of repeating what you do best.
 - Sketch a plan before building, in this order: <!-- K5: the plan's steps numbered -->

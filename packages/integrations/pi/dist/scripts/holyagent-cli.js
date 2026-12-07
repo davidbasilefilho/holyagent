@@ -23014,6 +23014,16 @@ var BABYSIT_SKILL = {
   path: "babysit/SKILL.md",
   content: withCatalogDescription("babysit", babysit_default)
 };
+var SKILL_CATEGORIES = [
+  {
+    name: "design",
+    description: "Design and review checklists for web, mobile, desktop and terminal interfaces: layout, interaction, accessibility and visual acceptance."
+  },
+  {
+    name: "iteration",
+    description: "Build, fix, improve or coordinate multi-step work toward any verifiable, comparable or observable outcome (performance, security, visual, behavior, factual accuracy, documentation, a new project) with small reversible steps judged against fixed criteria and a baseline, keeping only gains the evidence supports."
+  }
+];
 var OWNED_SKILLS = [
   {
     name: "babysit",
@@ -23367,7 +23377,7 @@ description: "Use when a task is multi-step work to build (a new project include
 
 Use this for multi-step work whose result can be checked against an explicit acceptance criterion and compared with a baseline: building (including a new project), fixing, optimizing, hardening, researching, writing or coordinating others. The outcome may be measured (latency, size, score), verifiable (a test, proof, reproduction, exploit or check that passes or fails), comparable (judgment against a stated rubric or reference, such as captures or answers checked against sources) or observable (behavior seen through the real entry point). Performance, security, visual design, correctness, factual accuracy and writing or documentation are examples, not a closed list. When no criterion can be stated or judged, say so instead of iterating: without a way to tell better from worse, a trial proves nothing. Scale the rigor to the task: apply the loop when the work needs more than one change-and-check cycle or one check cannot confirm the result, and otherwise act directly, as for a one-off edit, quick fix or single question; within the loop, keep a light record for small increments and full evidence for material or risky changes.
 
-Fix the objective and its acceptance criterion before the first trial and keep them fixed while iterating, because trials compare only against a stable target. When the user states a criterion, target or definition of better, it is the primary criterion, used as stated: never replace, narrow, loosen or redirect it. Complement it only to make it checkable (turn a vague goal into an observable check of what the user meant) or to protect what it leaves unmentioned (guardrails against regressions). Record each complement separately, marked as an addition, so the user criterion stays distinguishable; when a complement and the user criterion pull apart, the user criterion wins. When two readings of the criterion would lead to different results and the request and context do not settle it, settle it with the user before measuring; when the user is unavailable, take the closest reading, record it as an assumption and report it. If you work for another agent, report the ambiguity and your assumption to whoever assigned the work instead of asking the user. When the user revises the objective mid-run, re-establish the baseline against the new criterion instead of comparing candidates judged under different targets.
+Fix the objective and its acceptance criterion before the first trial and keep them fixed while iterating, because trials compare only against a stable target. When the user states a criterion, target or definition of better, it is the primary criterion, used as stated: never replace, narrow, loosen or redirect it. Complement it only to make it checkable (turn a vague goal into an observable check of what the user meant) or to protect what it leaves unmentioned (guardrails against regressions). Record each complement separately, marked as an addition, so the user criterion stays distinguishable; when a complement and the user criterion pull apart, the user criterion wins. When two readings of the criterion would lead to different results and the request and context do not settle it, settle it with the user through the host's native question tool before measuring; when the user is unavailable, take the closest reading, record it as an assumption and report it. If you work for another agent, report the ambiguity and your assumption to whoever assigned the work instead of asking the user. When the user revises the objective mid-run, re-establish the baseline against the new criterion instead of comparing candidates judged under different targets.
 
 State a testable hypothesis before trying a change.
 
@@ -23379,6 +23389,11 @@ State a testable hypothesis before trying a change.
 For something that does not exist yet, such as a new project, the baseline is the empty or current state plus the acceptance criteria written before building: the checks the result must pass, with the first criteria including that the project builds or runs, so a scaffold counts. Each trial is a small increment, kept only when it satisfies more of the criteria without breaking any already satisfied. An enabling increment that satisfies no check yet (a scaffold, a dependency, an enabling refactor) is kept too when it breaks nothing already satisfied and a named next increment needs it.
 
 When the work is split across steps or collaborators, lock the criteria first and give each step the part it must meet. Judge each delivery against the locked criteria with evidence, not the collaborator report. Keep what improved and redo or revert what did not.
+
+
+On an Intent, hold the locked goal in its fields, not in prose alone. On \`intent create\` or \`intent update\`, record each criterion the user states, verbatim, with \`--criterion\`, each complement that makes one checkable or guards against regression with \`--addition\` and its why (\`checkable\` or \`guardrail\`), and each reading you chose yourself with \`--assumption\`. Before the first trial, enter the starting state with \`intent baseline\` (a summary, and the record's path as \`--evidence\`). A later criterion, an edited or removed one and a guardrail added mid-run are material (\`intent update \u2026 --material\`): they move the revision and clear the baseline, so baseline again before the next trial.
+
+When you orchestrate, split the work into Assignments and give each \`--serves\` with the ids of the criteria it can evidence. Accept one with \`assignment close --accept\` only when its report holds a support line for each of them and you have judged it against the locked criteria, not against its own claim. Close the Intent with \`intent close --reason\` once each locked criterion is met with evidence set against the recorded baseline, or when no supported gain remains or only the user can make the next decision. A criterion the request and context leave ambiguous, or one that a specialist reports as ambiguous, goes to the user through the host's native question tool before any measurement; the answer becomes the criterion through a material update.
 
 For visual work, capture the same viewport, state and interaction input before and after. Check contrast, alignment, readability and applicable accessibility or interaction. Explain what changed in the rendered result and why it helps. A pixel difference alone does not establish improvement. For original visuals without a reference image, judge the captures against the brief and design criteria.
 
@@ -23979,6 +23994,725 @@ Also capture a keyboard-only focus traversal, each state of the key control, the
   }
 ];
 
+var standalone_generated_default = [
+  {
+    path: "design/skills/desktop-design/SKILL.md",
+    content: `---
+# Generated by packages/runtime/scripts/codex-repository-skills.ts from packages/runtime/src/instructions/gpt-6.2/skills/desktop-design/SKILL.md; edit the source and rebuild.
+name: desktop-design
+description: "Use when building, changing or reviewing a native desktop app on Windows, macOS or GNOME: window layout and resizing, menus and toolbars, keyboard and pointer interaction, theming and accessibility. Holds the desktop checklist and visual acceptance criteria, judged on captures that keep the native window chrome. A website is web-design, a terminal app is tui-design and a phone or tablet app is mobile-design."
+---
+
+# Desktop design
+
+Rules for desktop apps, judged on what renders. Apply the shared part and the section of each platform the app ships on; never carry one platform's conventions to another, and keep the native window chrome in every capture.
+
+## Shared core
+
+Judge every rule on the rendered result, from the captures. The one exception is the rules under Direction before code, which are checked as a plan in your report or \`DESIGN.md\`, not on a render.
+
+Two tags mark rules that are not judged from a capture:
+
+- \`(behavior check)\` marks a rule no capture can show (a file, a process, an input sequence). Run it and report it, and do not infer it from a still.
+- \`(preference)\` marks taste: list it, do not repair it.
+
+A violation of any other rule is judged by this definition:
+
+A discrepancy is material, and starts a repair whatever its size, when it affects any of these: acceptance; hierarchy or composition; legibility (cramped, overlapping, clipped or disappearing text); responsiveness at a viewport or size the criteria list; whether text and numbers state the content correctly (a title that misstates what it covers); accessibility; interaction correctness; adherence to a reference; obvious production quality. Unnecessary text, headings, cards or badges are design defects. Only pure preference, with none of these effects, stays unrepaired: list it apart, marked optional.
+
+A number is binding only where a platform guideline fixes it; every other number is a default, marked \`(default)\`, that the design may override with a stated reason.
+
+Apply the skill's capture checklist on the final captures: the author before reporting, any reviewer in its findings and whoever accepts the work in the final pass. Before visual work is reported done, measure the padding and gaps on those captures against the spacing rules (in pixels or computed styles on a web, mobile or desktop render, in character cells on a terminal frame), repair what you find, capture again and name each place where content still touches a rule, border or edge, or say none remain. A reviewer compares the same captures and any recorded measurements against the spacing rules and names each visible contact or missing padding by its location, or says it found none; it gives no number it did not read from a capture or a record. Check your own work as it takes shape, from captures wherever the environment can produce them. Report only checks actually run, and name each check not run.
+
+### Direction before code
+
+- When the brief leaves out the subject, the audience or the main job, ask the user through the host's question tool when you have it, and otherwise state them as a proposal at the top of your plan. Remembered preferences or project context are a starting hint. The brief's own words outrank every avoid list below.
+- Let the subject supply the look: its trade, materials and idiom decide the visual choices, and the brief's real content stays in the work from start to finish. A ferry timetable and a toddler's game should look nothing alike.
+- Choose palette, type and layout on purpose and for this brief alone, accept visual risk when it earns its place, and treat each project as a chance to try something new instead of repeating what you do best.
+- Sketch a plan before building. It holds:
+  - a small named palette: four to six colors, each with a value and a role;
+  - the type roles;
+  - a layout idea in one sentence, compared through rough ASCII wireframes, with how the content aligns (left, centered or justified);
+  - two or three principles;
+  - an audit with two questions, "would I make this for any similar product?" and the competitor test (drop an idea that still works with a competitor's name on it);
+  - a rewrite of what fails, with a note of what changed and why.
+
+  Write code only from the revised plan.
+
+- Base the scope of work on the original render. Name the component and state and record strengths alongside problems. Keep a sound design as it is, polish isolated defects, and redesign for systemic issues within the brief. An explicit request for a new direction can warrant redesign even when the original works. Preserve working flows, meaningful content and deliberate expressive choices unless the brief puts them in scope. If the original cannot be rendered, disclose the gap and keep code observations distinct from visual findings.
+
+### Platform fidelity over invention
+
+- Use the platform's own components, navigation and conventions unless the brief gives a reason not to, and brand through the layer the platform leaves open.
+- Ported-from-a-website test: a fluent user of the platform never pauses at an off-spec control.
+- Rules here are platform concepts. Detect the project's stack and map each rule onto it; never assume one.
+
+### Design record
+
+- Read \`DESIGN.md\` at the project root before UI work and create or update it after. It holds: platform and stack, direction, color roles, type roles, spacing and shape, components and states, do and don't, and a brief log of the options already tried, so later passes explore new ground. Note a changed decision instead of silently overwriting it. (behavior check)
+
+### Focus expressive detail
+
+- Spend expressive effort where it helps someone understand or remember this product: perhaps one or two focal points or a recurring detail, with surrounding chrome supporting their hierarchy. Let the brief, existing expressive elements and the platform guide how quiet or rich the screen should be. (preference)
+- A labeled gray placeholder beats drawn art or emoji used as icons. (preference)
+
+### Structure and content
+
+- A border, divider, outline, label, eyebrow or number belongs only where it tells the reader something true about the content. Numbers mark a real sequence (steps, a timeline) and nothing else, so confirm it is one first. An eyebrow over every heading, all-caps labels and labels that say nothing are decoration, not structure.
+- With no real content in the brief, invent specific copy from the subject: generic words flatten a design as much as a generic layout does.
+
+### Copy
+
+- Interface text exists to help someone understand and act, so treat it as part of the design. Decide what the screen must convey and the shortest way to convey it, with one job for each piece of text.
+- Speak in the user's terms, calling a thing what the user calls it ("saved searches", not "query presets"). Say what a thing is or does without selling it; concrete beats clever.
+- Set text in sentence case unless the platform sets its own casing, leave out padding, keep the tone conversational and in step with the brand and its readers, and write in the active voice with everyday verbs.
+- A control names its outcome ("Send invoice", not "Submit"), and each action carries one name from first label to confirmation: the Duplicate button leads to a "Duplicated" confirmation.
+- When something fails or nothing is there yet, point the way. An error states what happened and how to recover, speaks as the interface and not as a person, and neither apologizes nor stays vague; an empty state invites the first action.
+
+### Spacing and alignment
+
+Models tend to ship cramped or misaligned spacing that a glance at the whole page misses, so these hold on every screen and are measured on the captures.
+
+- Use one spacing scale throughout. Every padding and gap is a step of it, because off-scale one-offs read as accident.
+- Give every container (card, panel, button, field, cell) padding on all sides, so text and media never touch its edge.
+- Keep a gap between every block and the rules, dividers, borders and section edges around it, below and beside it as well as above, so nothing sits flush against a line.
+- Let the content of a column share one left edge and one right edge: headings, text and the outer edges of cards line up, and an element that starts further in or out than its neighbours has a reason the design states. Two edges in one column read as a mistake.
+- Let no wrapped line begin with a dash or other closing punctuation (an em or en dash, comma, period, colon, or a closing quote or bracket). Join the mark to the word before it with a non-breaking join or the platform's text-wrap control, or reword (in a terminal frame, where no such join exists, reword or move the break), because a mark that wraps to a line start reads as a break. A dash that opens a line on purpose, such as an attribution, is fine.
+
+### Quality floor, unannounced
+
+- Text contrast is at least 4.5:1 and non-text control contrast at least 3:1. Color is never the only signal, and the colors work together as a palette.
+- Every state exists and is captured where reachable: hover or press, focus, disabled, loading, empty, error and long content.
+- The system's reduced-motion, larger-text and high-contrast settings, where the platform has them, change the render; under reduced motion, movement becomes a fade or nothing.
+
+### Iteration quality
+
+Change dependent decisions in order. Copy that determines type and layout comes before fitting them; motion follows stable layout and states. When the original render is available, compare the affected states with it before claiming the repairs held.
+
+Assess the design system, composition, alignment, contrast, distribution, placement and sizing, and responsiveness. Exercise fluid component and route animation and transitions, including reduced motion. For each interactive element check hover where applicable, press or tap, keyboard focus and disabled appearance where relevant. Follow platform conventions while preserving creative latitude.
+
+### Source credit
+
+Adapted from [unslop](https://github.com/heydamir/unslop/blob/620163eedb3529d9cd23a3994ed8d287d06f760d/skills/unslop/SKILL.md) by Damir Sokolovsky, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). HolyAgent rephrased and adapted its audit, restraint and ordering ideas for web, mobile, desktop and terminal interfaces; no source scripts or assets are included.
+
+## Shared desktop rules
+
+- Design to the window, not the screen, and reflow smoothly at every width. Symptom: clipped or stranded content when the window narrows.
+- Everything the pointer can do, the keyboard can do. Tab order follows visual order, arrows move inside composite controls, and a custom focusable element shows a visible focus indicator. (behavior check)
+- Shortcuts are discoverable in menus and tooltips.
+- The app follows the system light or dark theme, accent color, text scale and high-contrast mode. A hard-coded color that breaks high contrast is a defect.
+- Desktop is denser than mobile, but frequent or high-consequence targets get more room.
+- Settings are few, have good defaults, apply immediately and do not duplicate system options.
+
+## Windows
+
+- Standard controls align to 40\xD740 epx and compact ones to 32\xD732 epx, on a 4 epx grid, with 8 epx between buttons.
+- The title bar is 32 px high. Empty space drags the window, right-click shows the system menu, and double-click toggles maximize. (behavior check)
+- Caption buttons sit at the right and stay fully visible, so the title truncates first. The bar dims when the window is inactive. Capture both.
+- Direct manipulation comes first, then a command bar, and a menu bar for complex apps. Context menus hold secondary commands.
+- Accelerators are Ctrl plus a letter and access keys are Alt plus a letter; F6 and Shift+F6 cycle the panes. (behavior check)
+- Use the system font and its ramp, sentence case, semibold instead of bold, and no italics. The accent marks emphasis and state, sparingly.
+- Mica is for windows and acrylic only for transient surfaces. Contrast themes are not dark mode and are captured on their own.
+
+## macOS
+
+- System window frames and controls, never custom chrome. Default control size is 28\xD728 pt with 20\xD720 pt as the minimum.
+- Text is 13 pt by default with 10 pt as the minimum. There is no dynamic text size, so use the system font roles.
+- The menu bar keeps the standard order: App, File, Edit, Format, View, the app's own menus, Window, Help. Unavailable items are dimmed, not hidden.
+- Settings lives in the app menu and opens with Cmd+comma; the toolbar has no settings button. Standard shortcuts keep their meaning, and one is reused only when its standard action does not exist in the app. Full Keyboard Access works. (behavior check)
+- Toolbars are customizable and monochrome over colorful content, with short titles that are never the app name.
+- Sheets are modal; a long task gets a window. Glass belongs to the control layer, and content uses standard materials with vibrancy.
+
+## GNOME
+
+- The header bar puts main actions at the start, the title or view switcher in the center and menus at the end. Controls are few, flat icon buttons with tooltips, and drag space always remains.
+- The primary menu sits at the end of the header bar and holds Preferences, Keyboard Shortcuts, Help and About, with no Quit or Close item.
+- Shortcuts use Ctrl, and Shift+Ctrl reverses; never Alt (access keys) or Super (system). F10 opens the menu and Esc closes transient views. (behavior check)
+- Design from the narrowest size up. Support at least 1024\xD7600, and down to 360\xD7294 for phone-capable apps. Content width is capped in large windows.
+- Use the system font and text styles, with no italics, no all caps and no text over images.
+- Default to light and follow the system preference; offer light, dark and system when an in-app choice exists, and never hard-code an accent the system provides.
+- Settings use boxed lists with one control per row, two at most.
+
+## Refuse list
+
+Unless the brief asks for it, avoid:
+
+- custom window chrome or caption buttons
+- one platform's menu bar, shortcuts or settings placement on another
+- a hamburger menu that holds the primary commands of a desktop app
+- hard-coded colors that ignore the system theme and high contrast
+- a mobile layout stretched across a wide window
+
+## Capture checklist
+
+Capture narrow, default and wide window widths. At each width capture:
+
+- light, dark and high contrast;
+- 150% or 200% text scale, where the platform has a text scale.
+
+Also capture a keyboard-only focus traversal, the open menus, an inactive window and a dialog or sheet. Show the native window chrome in every capture.
+`
+  },
+  {
+    path: "iteration/skills/hillclimb/SKILL.md",
+    content: `---
+# Generated by packages/runtime/scripts/codex-repository-skills.ts from packages/runtime/src/instructions/gpt-6.2/skills/hillclimb/SKILL.md; edit the source and rebuild.
+name: hillclimb
+description: "Use when a task is multi-step work to build (a new project included), fix, optimize, harden, research, write or coordinate others toward an outcome that can be checked against explicit criteria (a measured metric, a check that passes or fails, a rubric or reference comparison, or behavior observed through the real entry point), when it needs more than one change-and-check cycle or one check cannot confirm the result. Locks the criteria first, including the user's own, then iterates in small reversible steps against a baseline, keeping only what the same kind of evidence supports with guardrails held. It holds the iteration loop; the platform design skills hold the visual checklist. A one-off edit, quick fix or single question stays direct."
+---
+
+# Hillclimb iteration
+
+Use this for multi-step work whose result can be checked against an explicit acceptance criterion and compared with a baseline: building (including a new project), fixing, optimizing, hardening, researching, writing or coordinating others. The outcome may be measured (latency, size, score), verifiable (a test, proof, reproduction, exploit or check that passes or fails), comparable (judgment against a stated rubric or reference, such as captures or answers checked against sources) or observable (behavior seen through the real entry point). Performance, security, visual design, correctness, factual accuracy and writing or documentation are examples, not a closed list. When no criterion can be stated or judged, say so instead of iterating: without a way to tell better from worse, a trial proves nothing. Scale the rigor to the task: apply the loop when the work needs more than one change-and-check cycle or one check cannot confirm the result, and otherwise act directly, as for a one-off edit, quick fix or single question; within the loop, keep a light record for small increments and full evidence for material or risky changes.
+
+Fix the objective and its acceptance criterion before the first trial and keep them fixed while iterating, because trials compare only against a stable target. When the user states a criterion, target or definition of better, it is the primary criterion, used as stated: never replace, narrow, loosen or redirect it. Complement it only to make it checkable (turn a vague goal into an observable check of what the user meant) or to protect what it leaves unmentioned (guardrails against regressions). Record each complement separately, marked as an addition, so the user criterion stays distinguishable; when a complement and the user criterion pull apart, the user criterion wins. When two readings of the criterion would lead to different results and the request and context do not settle it, settle it with the user before measuring; when the user is unavailable, take the closest reading, record it as an assumption and report it. If you work for another agent, report the ambiguity and your assumption to whoever assigned the work instead of asking the user. When the user revises the objective mid-run, re-establish the baseline against the new criterion instead of comparing candidates judged under different targets.
+
+State a testable hypothesis before trying a change.
+
+1. Define what better means before the first trial: the outcome, the criterion type, how a candidate is judged against the baseline, and the gain worth keeping. Use a threshold for a metric. For a pass/fail or rubric judgment, use a countable change (more checks passing, fewer findings by severity, a rubric item met) and record the evidence that judged it. Set the applicable guardrails (correctness, security, accessibility and others) that must not regress.
+2. Establish the smallest reproducible baseline with the same kind of evidence that will judge candidates. Record the starting state, inputs, method and result. Repeat noisy measurements enough to learn their normal variation. Keep the original baseline.
+3. Try the smallest reversible change that can test the hypothesis. Isolate one variable when that helps explain the result. Judge the candidate under the same conditions with the same kind of evidence and recheck the guardrails. Compare with the best verified result. Keep a candidate only when that evidence shows a meaningful gain and the guardrails pass; a candidate that cannot be judged is not kept. Undo just the rejected trial without disturbing unrelated work.
+4. Continue while useful trials fit the authorization. Stop when the target is met, plausible trials yield no meaningful gain, the evidence cannot resolve the comparison, or the next step needs a material decision or approval. Report the baseline, best verified result, observed change, uncertainty and any decision still needed.
+
+For something that does not exist yet, such as a new project, the baseline is the empty or current state plus the acceptance criteria written before building: the checks the result must pass, with the first criteria including that the project builds or runs, so a scaffold counts. Each trial is a small increment, kept only when it satisfies more of the criteria without breaking any already satisfied. An enabling increment that satisfies no check yet (a scaffold, a dependency, an enabling refactor) is kept too when it breaks nothing already satisfied and a named next increment needs it.
+
+When the work is split across steps or collaborators, lock the criteria first and give each step the part it must meet. Judge each delivery against the locked criteria with evidence, not the collaborator report. Keep what improved and redo or revert what did not.
+
+For visual work, capture the same viewport, state and interaction input before and after. Check contrast, alignment, readability and applicable accessibility or interaction. Explain what changed in the rendered result and why it helps. A pixel difference alone does not establish improvement. For original visuals without a reference image, judge the captures against the brief and design criteria.
+
+For visual work, preserve the original revision, captures and conditions before editing. Compare the final relevant revision through real interaction and use video when it clarifies motion. Recheck intermediate revisions only when evidence or risk changes. Use a qualified or independent reviewer when required. Name unavailable evidence and bind acceptance to the tested revision.
+
+For visual work, use the relevant platform design skill's checklist, when installed.
+
+For performance, measure the representative workload before source changes. Compare the final revision with the original baseline under the same conditions. Record the workload, environment, commands, conditions and results. Include cold and warm runs when relevant. Check correctness and tradeoffs such as resource consumption and latency. Rerun an intermediate revision only when changed behavior, risk or noise warrants it. Use independent measurement when it materially improves confidence.
+
+Use representative before/after scenarios at the real entry point. Record both versions and conditions, and separate installation from use. Scale the checks to the impact. Turn a known defect or exploit into a reproduction that fails on the baseline and passes on the candidate. Use isolated, harmless fixtures for security, defensive and operational changes, expected failures and recovery. Check that authorization, prior state and data stay protected and that the change adds no exposure. For UI, UX and DX, exercise the flow a person uses. Keep relevant accessibility and qualitative checks even when a metric improves.
+
+For factual, research or written outcomes, judge each claim against authoritative sources and the stated rubric, such as accuracy, completeness and clarity for the audience. Record the sources and the claims checked. A claim the sources do not support is not an improvement; report an answer that cannot be checked as unverified.
+
+For a material change, keep a short record of the exact revisions, commands, samples or judging evidence and reasons to keep or revert each trial. Check that the treatment ran. Use a negative control when a check could pass without exercising the change. Alternate run order when it could bias the result, and report sample count and variation. A fix can pass its checks without showing a speedup. Claim no more than the evidence shows and report the uncertainty that remains. Link evidence and handoff to the measured SHA without creating evidence-only source commits. Report unavailable measurements as Unknown, as with any other judging evidence you could not obtain, and say whether they block verification of the target.
+
+## Examples
+
+- **Visual:** Match the keyboard-focused state of an original settings screen before and after changing one text color. Keep the trial if the contrast improves, the label is easier to read, and its alignment and focus remain intact.
+- **Performance:** Time a fixed compiler workload over repeatable runs. Keep a faster trial only if diagnostics and output still match the baseline.
+- **Security:** Reproduce an injection against an isolated fixture, then confirm the check fails on the baseline and passes after the fix, that valid input still works and that no new endpoint or permission appears. Rank candidates by findings that remain, by severity.
+- **Factual:** Rewrite an answer to a sourced question and check each claim against the cited primary source. Keep the rewrite when more claims are supported and none is contradicted; list what the sources could not settle.
+- **Building:** Start a new command-line tool from five written acceptance checks, such as that it builds, the commands it must run and the errors it must report. Add one small increment at a time and keep it only when more checks pass and none that passed earlier fails.
+- **Operational:** Run setup in an isolated profile with a required feature disabled. Verify that the error explains the blocker without partial writes. Restore the prerequisite in the fixture and use the capability, then repeat setup to check it does not duplicate or erase state.
+`
+  },
+  {
+    path: "design/skills/mobile-design/SKILL.md",
+    content: `---
+# Generated by packages/runtime/scripts/codex-repository-skills.ts from packages/runtime/src/instructions/gpt-6.2/skills/mobile-design/SKILL.md; edit the source and rebuild.
+name: mobile-design
+description: "Use when building, changing or reviewing an iOS, iPadOS or Android app: screen layout, touch targets, gestures, safe areas, navigation and accessibility on phone and tablet. Holds the mobile checklist and visual acceptance criteria for each OS, judged on captures at the required sizes. A responsive website is web-design and a native desktop app is desktop-design."
+---
+
+# Mobile design
+
+Rules for phone and tablet apps, judged on what renders. Apply the shared part and the section of each OS the app ships on; never carry one OS's conventions to the other.
+
+## Shared core
+
+Judge every rule on the rendered result, from the captures. The one exception is the rules under Direction before code, which are checked as a plan in your report or \`DESIGN.md\`, not on a render.
+
+Two tags mark rules that are not judged from a capture:
+
+- \`(behavior check)\` marks a rule no capture can show (a file, a process, an input sequence). Run it and report it, and do not infer it from a still.
+- \`(preference)\` marks taste: list it, do not repair it.
+
+A violation of any other rule is judged by this definition:
+
+A discrepancy is material, and starts a repair whatever its size, when it affects any of these: acceptance; hierarchy or composition; legibility (cramped, overlapping, clipped or disappearing text); responsiveness at a viewport or size the criteria list; whether text and numbers state the content correctly (a title that misstates what it covers); accessibility; interaction correctness; adherence to a reference; obvious production quality. Unnecessary text, headings, cards or badges are design defects. Only pure preference, with none of these effects, stays unrepaired: list it apart, marked optional.
+
+A number is binding only where a platform guideline fixes it; every other number is a default, marked \`(default)\`, that the design may override with a stated reason.
+
+Apply the skill's capture checklist on the final captures: the author before reporting, any reviewer in its findings and whoever accepts the work in the final pass. Before visual work is reported done, measure the padding and gaps on those captures against the spacing rules (in pixels or computed styles on a web, mobile or desktop render, in character cells on a terminal frame), repair what you find, capture again and name each place where content still touches a rule, border or edge, or say none remain. A reviewer compares the same captures and any recorded measurements against the spacing rules and names each visible contact or missing padding by its location, or says it found none; it gives no number it did not read from a capture or a record. Check your own work as it takes shape, from captures wherever the environment can produce them. Report only checks actually run, and name each check not run.
+
+### Direction before code
+
+- When the brief leaves out the subject, the audience or the main job, ask the user through the host's question tool when you have it, and otherwise state them as a proposal at the top of your plan. Remembered preferences or project context are a starting hint. The brief's own words outrank every avoid list below.
+- Let the subject supply the look: its trade, materials and idiom decide the visual choices, and the brief's real content stays in the work from start to finish. A ferry timetable and a toddler's game should look nothing alike.
+- Choose palette, type and layout on purpose and for this brief alone, accept visual risk when it earns its place, and treat each project as a chance to try something new instead of repeating what you do best.
+- Sketch a plan before building. It holds:
+  - a small named palette: four to six colors, each with a value and a role;
+  - the type roles;
+  - a layout idea in one sentence, compared through rough ASCII wireframes, with how the content aligns (left, centered or justified);
+  - two or three principles;
+  - an audit with two questions, "would I make this for any similar product?" and the competitor test (drop an idea that still works with a competitor's name on it);
+  - a rewrite of what fails, with a note of what changed and why.
+
+  Write code only from the revised plan.
+
+- Base the scope of work on the original render. Name the component and state and record strengths alongside problems. Keep a sound design as it is, polish isolated defects, and redesign for systemic issues within the brief. An explicit request for a new direction can warrant redesign even when the original works. Preserve working flows, meaningful content and deliberate expressive choices unless the brief puts them in scope. If the original cannot be rendered, disclose the gap and keep code observations distinct from visual findings.
+
+### Platform fidelity over invention
+
+- Use the platform's own components, navigation and conventions unless the brief gives a reason not to, and brand through the layer the platform leaves open.
+- Ported-from-a-website test: a fluent user of the platform never pauses at an off-spec control.
+- Rules here are platform concepts. Detect the project's stack and map each rule onto it; never assume one.
+
+### Design record
+
+- Read \`DESIGN.md\` at the project root before UI work and create or update it after. It holds: platform and stack, direction, color roles, type roles, spacing and shape, components and states, do and don't, and a brief log of the options already tried, so later passes explore new ground. Note a changed decision instead of silently overwriting it. (behavior check)
+
+### Focus expressive detail
+
+- Spend expressive effort where it helps someone understand or remember this product: perhaps one or two focal points or a recurring detail, with surrounding chrome supporting their hierarchy. Let the brief, existing expressive elements and the platform guide how quiet or rich the screen should be. (preference)
+- A labeled gray placeholder beats drawn art or emoji used as icons. (preference)
+
+### Structure and content
+
+- A border, divider, outline, label, eyebrow or number belongs only where it tells the reader something true about the content. Numbers mark a real sequence (steps, a timeline) and nothing else, so confirm it is one first. An eyebrow over every heading, all-caps labels and labels that say nothing are decoration, not structure.
+- With no real content in the brief, invent specific copy from the subject: generic words flatten a design as much as a generic layout does.
+
+### Copy
+
+- Interface text exists to help someone understand and act, so treat it as part of the design. Decide what the screen must convey and the shortest way to convey it, with one job for each piece of text.
+- Speak in the user's terms, calling a thing what the user calls it ("saved searches", not "query presets"). Say what a thing is or does without selling it; concrete beats clever.
+- Set text in sentence case unless the platform sets its own casing, leave out padding, keep the tone conversational and in step with the brand and its readers, and write in the active voice with everyday verbs.
+- A control names its outcome ("Send invoice", not "Submit"), and each action carries one name from first label to confirmation: the Duplicate button leads to a "Duplicated" confirmation.
+- When something fails or nothing is there yet, point the way. An error states what happened and how to recover, speaks as the interface and not as a person, and neither apologizes nor stays vague; an empty state invites the first action.
+
+### Spacing and alignment
+
+Models tend to ship cramped or misaligned spacing that a glance at the whole page misses, so these hold on every screen and are measured on the captures.
+
+- Use one spacing scale throughout. Every padding and gap is a step of it, because off-scale one-offs read as accident.
+- Give every container (card, panel, button, field, cell) padding on all sides, so text and media never touch its edge.
+- Keep a gap between every block and the rules, dividers, borders and section edges around it, below and beside it as well as above, so nothing sits flush against a line.
+- Let the content of a column share one left edge and one right edge: headings, text and the outer edges of cards line up, and an element that starts further in or out than its neighbours has a reason the design states. Two edges in one column read as a mistake.
+- Let no wrapped line begin with a dash or other closing punctuation (an em or en dash, comma, period, colon, or a closing quote or bracket). Join the mark to the word before it with a non-breaking join or the platform's text-wrap control, or reword (in a terminal frame, where no such join exists, reword or move the break), because a mark that wraps to a line start reads as a break. A dash that opens a line on purpose, such as an attribution, is fine.
+
+### Quality floor, unannounced
+
+- Text contrast is at least 4.5:1 and non-text control contrast at least 3:1. Color is never the only signal, and the colors work together as a palette.
+- Every state exists and is captured where reachable: hover or press, focus, disabled, loading, empty, error and long content.
+- The system's reduced-motion, larger-text and high-contrast settings, where the platform has them, change the render; under reduced motion, movement becomes a fade or nothing.
+
+### Iteration quality
+
+Change dependent decisions in order. Copy that determines type and layout comes before fitting them; motion follows stable layout and states. When the original render is available, compare the affected states with it before claiming the repairs held.
+
+Assess the design system, composition, alignment, contrast, distribution, placement and sizing, and responsiveness. Exercise fluid component and route animation and transitions, including reduced motion. For each interactive element check hover where applicable, press or tap, keyboard focus and disabled appearance where relevant. Follow platform conventions while preserving creative latitude.
+
+### Source credit
+
+Adapted from [unslop](https://github.com/heydamir/unslop/blob/620163eedb3529d9cd23a3994ed8d287d06f760d/skills/unslop/SKILL.md) by Damir Sokolovsky, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). HolyAgent rephrased and adapted its audit, restraint and ordering ideas for web, mobile, desktop and terminal interfaces; no source scripts or assets are included.
+
+## Shared mobile rules
+
+- Adapt to the window size class, never the device, and name layout variants by class, not "tablet". Panes take the width they are given; extra width adds context and does not stretch content.
+- System-bar and safe-area insets apply once per screen. Backgrounds draw edge to edge, and touch targets stay out of gesture areas. Symptom: content under a bar or doubled padding.
+- Gestures supplement visible controls and never replace them.
+- Refresh never clears existing content; skeletons are for the cold load only. Capture mid-refresh.
+- Keyboard: "Next" moves through fields, and "Done" on the last dismisses the keyboard and keeps the text. (behavior check)
+- After a refresh or rotation, focus and selection stay on the same item, not the same position. (behavior check)
+- Haptics reach only the holder and sound reaches the room, so feedback scales with rarity. One action produces one feedback, never a doubled buzz or sound. (behavior check)
+- Every interactive element has a label unique within its collection. A row reads as one announcement and exposes a multi-action row's actions by name. (behavior check)
+
+## iOS and iPadOS
+
+- Targets are 44\xD744 pt. 28\xD728 pt is the stated minimum for dense controls. Pad about 12 pt around bezeled and about 24 pt around unbezeled elements.
+- Use the system text styles, 17 pt by default and 11 pt at least, with no light weights. Text scales to at least 200%, custom fonts included.
+- At accessibility text sizes truncate as little as possible, allow as many lines as needed, stack rows vertically and scale meaningful icons with the text. Capture that size.
+- Tab bars hold sections, never actions. Never hide or disable a tab, avoid a "More" overflow, and use single-word labels.
+- A visible Back button stays, and the edge swipe is a shortcut. On iPad prefer the tab bar, which may become a sidebar of at most two levels.
+- A sheet holds one scoped task at a time. Cancel goes leading and Done trailing, never Cancel, Done and Back together, and a swipe-dismiss that would lose changes asks first. (behavior check)
+- Liquid Glass (iOS 26 and later): glass is the control and navigation layer, never the content layer, and custom glass is not stacked on glass. Use the regular variant by default and the clear variant only over rich media. Tint only the primary action's background, and strip custom bar backgrounds and borders. Corners are concentric: inner radius equals outer radius minus padding.
+- iOS 27 guidance on scroll edges, sidebars, tab bars, menus, search and icons is not encoded here; judge those on a render of the target OS.
+- Color is semantic. Every custom color has light, dark and increased-contrast variants.
+- Aim for 7:1 on small text, and offer no in-app appearance switch. (preference)
+- Common actions use system symbols matched to the text weight.
+- Motion is purposeful, optional and cancelable; under Reduce Motion movement becomes a fade. Capture with the setting on.
+
+## Android
+
+- Window size classes in dp. Width: compact below 600, medium 600 to 839, expanded 840 to 1199, large 1200 to 1599, extra-large 1600 and up. Height: compact below 480, medium 480 to 899, expanded 900 and up. The layout is re-evaluated on every resize, fold or split-screen change. (behavior check)
+- One primary navigation surface at a time. Compact uses a navigation bar. Medium uses a bar or a rail, by whether horizontal or vertical space matters more. Expanded and up use a rail. Prefer the expanded rail over a drawer, which Material 3 Expressive no longer recommends.
+- Targets are at least 48\xD748 dp with 8 dp or more between them; pointer targets are at least 44 dp.
+- Edge to edge is enforced from Android 15: content draws behind the system bars, bar icons keep contrast, interactive content is inset, and a scrim sits where content scrolls under a bar.
+- Predictive back is on by default: the back swipe previews the destination and lands where the preview showed. Custom back behavior goes through the platform's back handling. (behavior check)
+- Color and type use Material roles, never raw values. Type roles are Display, Headline, Title, Body and Label in large, medium and small; adjust line height and tracking before sizes. An "on" color sits on its paired fill, and container colors are fills, not text colors. Light and dark use the same roles. Contrast levels are standard, medium and high, and each is judged in light and dark.
+- Choose components by behavior. Expressive motion is for a few moments and the rest stays calm. (preference)
+
+## Refuse list
+
+Unless the brief asks for it, avoid:
+
+- a card around every row, and a FAB for a minor action (preference)
+- chips used as buttons
+- a "Materialized" screen of radii and pastels (preference)
+- iOS navigation patterns on Android, or Material navigation on iOS
+- a hamburger drawer where an expanded rail fits
+- a custom control where the system one exists (the ported-from-a-website test)
+
+## Capture checklist
+
+Capture each size class the brief targets (at least compact and one wider class). For each class capture:
+
+- light and dark;
+- the largest standard text size and an accessibility text size;
+- reduced motion on.
+
+Also capture, on iOS, increased contrast; on both, a refresh in progress, a sheet or back transition, and the keyboard open. Capture both OSes when the app ships on both.
+`
+  },
+  {
+    path: "design/skills/tui-design/SKILL.md",
+    content: `---
+# Generated by packages/runtime/scripts/codex-repository-skills.ts from packages/runtime/src/instructions/gpt-6.2/skills/tui-design/SKILL.md; edit the source and rebuild.
+name: tui-design
+description: "Use when building, changing or reviewing a terminal UI or interactive command-line tool: full-screen layout, keyboard navigation and focus, resize, color and glyph handling, accessibility and piped output. Holds the terminal checklist, judged on text and image frames of the running program. A graphical app is web-design, desktop-design or mobile-design."
+---
+
+# Terminal UI design
+
+Rules for full-screen terminal apps and line-based tools, judged on text frames and image frames. Terminal behavior that no still shows is a behavior check that you run in a terminal session by interrupting and killing the app.
+
+## Shared core
+
+Judge every rule on the rendered result, from the captures. The one exception is the rules under Direction before code, which are checked as a plan in your report or \`DESIGN.md\`, not on a render.
+
+Two tags mark rules that are not judged from a capture:
+
+- \`(behavior check)\` marks a rule no capture can show (a file, a process, an input sequence). Run it and report it, and do not infer it from a still.
+- \`(preference)\` marks taste: list it, do not repair it.
+
+A violation of any other rule is judged by this definition:
+
+A discrepancy is material, and starts a repair whatever its size, when it affects any of these: acceptance; hierarchy or composition; legibility (cramped, overlapping, clipped or disappearing text); responsiveness at a viewport or size the criteria list; whether text and numbers state the content correctly (a title that misstates what it covers); accessibility; interaction correctness; adherence to a reference; obvious production quality. Unnecessary text, headings, cards or badges are design defects. Only pure preference, with none of these effects, stays unrepaired: list it apart, marked optional.
+
+A number is binding only where a platform guideline fixes it; every other number is a default, marked \`(default)\`, that the design may override with a stated reason.
+
+Apply the skill's capture checklist on the final captures: the author before reporting, any reviewer in its findings and whoever accepts the work in the final pass. Before visual work is reported done, measure the padding and gaps on those captures against the spacing rules (in pixels or computed styles on a web, mobile or desktop render, in character cells on a terminal frame), repair what you find, capture again and name each place where content still touches a rule, border or edge, or say none remain. A reviewer compares the same captures and any recorded measurements against the spacing rules and names each visible contact or missing padding by its location, or says it found none; it gives no number it did not read from a capture or a record. Check your own work as it takes shape, from captures wherever the environment can produce them. Report only checks actually run, and name each check not run.
+
+### Direction before code
+
+- When the brief leaves out the subject, the audience or the main job, ask the user through the host's question tool when you have it, and otherwise state them as a proposal at the top of your plan. Remembered preferences or project context are a starting hint. The brief's own words outrank every avoid list below.
+- Let the subject supply the look: its trade, materials and idiom decide the visual choices, and the brief's real content stays in the work from start to finish. A ferry timetable and a toddler's game should look nothing alike.
+- Choose palette, type and layout on purpose and for this brief alone, accept visual risk when it earns its place, and treat each project as a chance to try something new instead of repeating what you do best.
+- Sketch a plan before building. It holds:
+  - a small named palette: four to six colors, each with a value and a role;
+  - the type roles;
+  - a layout idea in one sentence, compared through rough ASCII wireframes, with how the content aligns (left, centered or justified);
+  - two or three principles;
+  - an audit with two questions, "would I make this for any similar product?" and the competitor test (drop an idea that still works with a competitor's name on it);
+  - a rewrite of what fails, with a note of what changed and why.
+
+  Write code only from the revised plan.
+
+- Base the scope of work on the original render. Name the component and state and record strengths alongside problems. Keep a sound design as it is, polish isolated defects, and redesign for systemic issues within the brief. An explicit request for a new direction can warrant redesign even when the original works. Preserve working flows, meaningful content and deliberate expressive choices unless the brief puts them in scope. If the original cannot be rendered, disclose the gap and keep code observations distinct from visual findings.
+
+### Platform fidelity over invention
+
+- Use the platform's own components, navigation and conventions unless the brief gives a reason not to, and brand through the layer the platform leaves open.
+- Ported-from-a-website test: a fluent user of the platform never pauses at an off-spec control.
+- Rules here are platform concepts. Detect the project's stack and map each rule onto it; never assume one.
+
+### Design record
+
+- Read \`DESIGN.md\` at the project root before UI work and create or update it after. It holds: platform and stack, direction, color roles, type roles, spacing and shape, components and states, do and don't, and a brief log of the options already tried, so later passes explore new ground. Note a changed decision instead of silently overwriting it. (behavior check)
+
+### Focus expressive detail
+
+- Spend expressive effort where it helps someone understand or remember this product: perhaps one or two focal points or a recurring detail, with surrounding chrome supporting their hierarchy. Let the brief, existing expressive elements and the platform guide how quiet or rich the screen should be. (preference)
+- A labeled gray placeholder beats drawn art or emoji used as icons. (preference)
+
+### Structure and content
+
+- A border, divider, outline, label, eyebrow or number belongs only where it tells the reader something true about the content. Numbers mark a real sequence (steps, a timeline) and nothing else, so confirm it is one first. An eyebrow over every heading, all-caps labels and labels that say nothing are decoration, not structure.
+- With no real content in the brief, invent specific copy from the subject: generic words flatten a design as much as a generic layout does.
+
+### Copy
+
+- Interface text exists to help someone understand and act, so treat it as part of the design. Decide what the screen must convey and the shortest way to convey it, with one job for each piece of text.
+- Speak in the user's terms, calling a thing what the user calls it ("saved searches", not "query presets"). Say what a thing is or does without selling it; concrete beats clever.
+- Set text in sentence case unless the platform sets its own casing, leave out padding, keep the tone conversational and in step with the brand and its readers, and write in the active voice with everyday verbs.
+- A control names its outcome ("Send invoice", not "Submit"), and each action carries one name from first label to confirmation: the Duplicate button leads to a "Duplicated" confirmation.
+- When something fails or nothing is there yet, point the way. An error states what happened and how to recover, speaks as the interface and not as a person, and neither apologizes nor stays vague; an empty state invites the first action.
+
+### Spacing and alignment
+
+Models tend to ship cramped or misaligned spacing that a glance at the whole page misses, so these hold on every screen and are measured on the captures.
+
+- Use one spacing scale throughout. Every padding and gap is a step of it, because off-scale one-offs read as accident.
+- Give every container (card, panel, button, field, cell) padding on all sides, so text and media never touch its edge.
+- Keep a gap between every block and the rules, dividers, borders and section edges around it, below and beside it as well as above, so nothing sits flush against a line.
+- Let the content of a column share one left edge and one right edge: headings, text and the outer edges of cards line up, and an element that starts further in or out than its neighbours has a reason the design states. Two edges in one column read as a mistake.
+- Let no wrapped line begin with a dash or other closing punctuation (an em or en dash, comma, period, colon, or a closing quote or bracket). Join the mark to the word before it with a non-breaking join or the platform's text-wrap control, or reword (in a terminal frame, where no such join exists, reword or move the break), because a mark that wraps to a line start reads as a break. A dash that opens a line on purpose, such as an attribution, is fine.
+
+### Quality floor, unannounced
+
+- Text contrast is at least 4.5:1 and non-text control contrast at least 3:1. Color is never the only signal, and the colors work together as a palette.
+- Every state exists and is captured where reachable: hover or press, focus, disabled, loading, empty, error and long content.
+- The system's reduced-motion, larger-text and high-contrast settings, where the platform has them, change the render; under reduced motion, movement becomes a fade or nothing.
+
+### Iteration quality
+
+Change dependent decisions in order. Copy that determines type and layout comes before fitting them; motion follows stable layout and states. When the original render is available, compare the affected states with it before claiming the repairs held.
+
+Assess the design system, composition, alignment, contrast, distribution, placement and sizing, and responsiveness. Exercise fluid component and route animation and transitions, including reduced motion. For each interactive element check hover where applicable, press or tap, keyboard focus and disabled appearance where relevant. Follow platform conventions while preserving creative latitude.
+
+### Source credit
+
+Adapted from [unslop](https://github.com/heydamir/unslop/blob/620163eedb3529d9cd23a3994ed8d287d06f760d/skills/unslop/SKILL.md) by Damir Sokolovsky, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). HolyAgent rephrased and adapted its audit, restraint and ordering ideas for web, mobile, desktop and terminal interfaces; no source scripts or assets are included.
+
+## Terminal rules
+
+### Layout follows the work
+
+- Map the job to a layout: a list or table with a detail view, one focused form, a log or stream, or a dashboard.
+- The layout meets an 80\xD724 floor and degrades gracefully below it, with no tearing or lost input.
+- Run a clutter audit before adding a border or a panel. Borders are rare and use real box-drawing characters: heavy for the focused pane, light for the rest.
+
+### Input and focus
+
+- One element owns input at a time, and the focused one is visibly marked.
+- Ctrl-C always exits, \`q\` quits where nothing is being edited, \`?\` shows help sized to the window, and \`-h\` or \`--help\` works. (behavior check)
+- Pasted text is text, never commands. (behavior check)
+- A resize reflows every screen. Capture before and after.
+
+### State
+
+- A slow reply never overwrites a newer one. (behavior check)
+- Selection stays on the same item when the list reloads or re-sorts. (behavior check)
+- Durable errors stay retrievable in a log or status view, not only in a toast that vanishes.
+- Log lines never tear through the drawn screen.
+
+### Terminal hygiene
+
+- After the app exits, is interrupted or crashes, the shell works normally: echo on, the main screen back, the cursor visible. (behavior check)
+- Untrusted text never changes colors or moves the cursor. (behavior check)
+- Do not assume alternate-screen support; an inline mode is valid.
+
+### Width and glyphs
+
+- Measure and truncate by grapheme cells, never bytes or code points. Test real text with East Asian, emoji sequences and variation selectors; treat ambiguous width as narrow unless known.
+- Read the locale (LC_ALL, then LC_CTYPE, then LANG). When it is not UTF-8, the whole glyph set is ASCII, never a mix, and an ASCII override always exists. (behavior check)
+- Nerd Font glyphs are opt-in, and a private-use glyph is never the only carrier of meaning.
+
+### Color
+
+- Precedence is flag, then config, then environment, then TTY detection. A non-empty NO_COLOR removes added color but keeps bold and underline; FORCE_COLOR forces color; empty variables count as unset. When both are set NO_COLOR wins, an accessibility choice this skill makes because its sources disagree; an explicit flag beats both. (behavior check)
+- Capability tier: COLORTERM of truecolor or 24bit, then a TERM ending in 256color, then 16 colors; TERM=dumb or no TTY gets none. COLORTERM is a hint that SSH and multiplexers lose. (behavior check)
+- Detect a light or dark background with a bounded query and default to dark.
+- At most three semantic colors plus one accent. (default)
+- Status colors pair with text or a shape. Both light and dark backgrounds stay legible.
+
+### Piped and scripted output
+
+- Primary output goes to stdout and messages to stderr. With no TTY there is no animation, prompt or full-screen UI. (behavior check)
+- Offer \`--json\`, \`--plain\` and \`--no-input\`, with JSON bypassing all formatting; page only on a TTY. (behavior check)
+- First output appears within 100 ms. (default) (behavior check)
+
+### Accessibility
+
+- A linear, line-based mode exists: no decorative boxes, no redraw of unchanged content, static progress text instead of spinners, tables as "Header: value" lines, results left in scrollback.
+- A reduced-motion switch exists. Independently updating content sits in a scrolling region instead of repainting the screen.
+- A link label is followed by its full URL.
+
+## Refuse list
+
+Unless the brief asks for it, avoid:
+
+- boxes around everything, or nested borders
+- emoji or private-use glyphs as the only meaning
+- a spinner with no static fallback
+- color as the only status signal
+- a full-screen UI where a line of output would do (preference)
+
+## Capture checklist
+
+Capture text frames (with and without escapes) and image frames at 80\xD724 and a large size. Vary:
+
+- the color tier: truecolor, 256 color, 16 color and NO_COLOR;
+- light and dark backgrounds;
+- an ASCII locale;
+- piped output.
+
+Also capture a resize, the help view and the error view.
+`
+  },
+  {
+    path: "design/skills/web-design/SKILL.md",
+    content: `---
+# Generated by packages/runtime/scripts/codex-repository-skills.ts from packages/runtime/src/instructions/gpt-6.2/skills/web-design/SKILL.md; edit the source and rebuild.
+name: web-design
+description: "Use when building, changing or reviewing a website or web app: page layout, responsive behavior, components, forms, navigation, semantics and accessibility. Holds the web checklist and visual acceptance criteria, judged on the rendered page at each size and state. A phone or tablet app is mobile-design, a native desktop app is desktop-design and a terminal app is tui-design."
+---
+
+# Web design
+
+Rules for pages and web apps, judged on what renders: the visual direction, the systems, the semantics and the capture floor.
+
+## Shared core
+
+Judge every rule on the rendered result, from the captures. The one exception is the rules under Direction before code, which are checked as a plan in your report or \`DESIGN.md\`, not on a render.
+
+Two tags mark rules that are not judged from a capture:
+
+- \`(behavior check)\` marks a rule no capture can show (a file, a process, an input sequence). Run it and report it, and do not infer it from a still.
+- \`(preference)\` marks taste: list it, do not repair it.
+
+A violation of any other rule is judged by this definition:
+
+A discrepancy is material, and starts a repair whatever its size, when it affects any of these: acceptance; hierarchy or composition; legibility (cramped, overlapping, clipped or disappearing text); responsiveness at a viewport or size the criteria list; whether text and numbers state the content correctly (a title that misstates what it covers); accessibility; interaction correctness; adherence to a reference; obvious production quality. Unnecessary text, headings, cards or badges are design defects. Only pure preference, with none of these effects, stays unrepaired: list it apart, marked optional.
+
+A number is binding only where a platform guideline fixes it; every other number is a default, marked \`(default)\`, that the design may override with a stated reason.
+
+Apply the skill's capture checklist on the final captures: the author before reporting, any reviewer in its findings and whoever accepts the work in the final pass. Before visual work is reported done, measure the padding and gaps on those captures against the spacing rules (in pixels or computed styles on a web, mobile or desktop render, in character cells on a terminal frame), repair what you find, capture again and name each place where content still touches a rule, border or edge, or say none remain. A reviewer compares the same captures and any recorded measurements against the spacing rules and names each visible contact or missing padding by its location, or says it found none; it gives no number it did not read from a capture or a record. Check your own work as it takes shape, from captures wherever the environment can produce them. Report only checks actually run, and name each check not run.
+
+### Direction before code
+
+- When the brief leaves out the subject, the audience or the main job, ask the user through the host's question tool when you have it, and otherwise state them as a proposal at the top of your plan. Remembered preferences or project context are a starting hint. The brief's own words outrank every avoid list below.
+- Let the subject supply the look: its trade, materials and idiom decide the visual choices, and the brief's real content stays in the work from start to finish. A ferry timetable and a toddler's game should look nothing alike.
+- Choose palette, type and layout on purpose and for this brief alone, accept visual risk when it earns its place, and treat each project as a chance to try something new instead of repeating what you do best.
+- Sketch a plan before building. It holds:
+  - a small named palette: four to six colors, each with a value and a role;
+  - the type roles;
+  - a layout idea in one sentence, compared through rough ASCII wireframes, with how the content aligns (left, centered or justified);
+  - two or three principles;
+  - an audit with two questions, "would I make this for any similar product?" and the competitor test (drop an idea that still works with a competitor's name on it);
+  - a rewrite of what fails, with a note of what changed and why.
+
+  Write code only from the revised plan.
+
+- Base the scope of work on the original render. Name the component and state and record strengths alongside problems. Keep a sound design as it is, polish isolated defects, and redesign for systemic issues within the brief. An explicit request for a new direction can warrant redesign even when the original works. Preserve working flows, meaningful content and deliberate expressive choices unless the brief puts them in scope. If the original cannot be rendered, disclose the gap and keep code observations distinct from visual findings.
+
+### Platform fidelity over invention
+
+- Use the platform's own components, navigation and conventions unless the brief gives a reason not to, and brand through the layer the platform leaves open.
+- Ported-from-a-website test: a fluent user of the platform never pauses at an off-spec control.
+- Rules here are platform concepts. Detect the project's stack and map each rule onto it; never assume one.
+
+### Design record
+
+- Read \`DESIGN.md\` at the project root before UI work and create or update it after. It holds: platform and stack, direction, color roles, type roles, spacing and shape, components and states, do and don't, and a brief log of the options already tried, so later passes explore new ground. Note a changed decision instead of silently overwriting it. (behavior check)
+
+### Focus expressive detail
+
+- Spend expressive effort where it helps someone understand or remember this product: perhaps one or two focal points or a recurring detail, with surrounding chrome supporting their hierarchy. Let the brief, existing expressive elements and the platform guide how quiet or rich the screen should be. (preference)
+- A labeled gray placeholder beats drawn art or emoji used as icons. (preference)
+
+### Structure and content
+
+- A border, divider, outline, label, eyebrow or number belongs only where it tells the reader something true about the content. Numbers mark a real sequence (steps, a timeline) and nothing else, so confirm it is one first. An eyebrow over every heading, all-caps labels and labels that say nothing are decoration, not structure.
+- With no real content in the brief, invent specific copy from the subject: generic words flatten a design as much as a generic layout does.
+
+### Copy
+
+- Interface text exists to help someone understand and act, so treat it as part of the design. Decide what the screen must convey and the shortest way to convey it, with one job for each piece of text.
+- Speak in the user's terms, calling a thing what the user calls it ("saved searches", not "query presets"). Say what a thing is or does without selling it; concrete beats clever.
+- Set text in sentence case unless the platform sets its own casing, leave out padding, keep the tone conversational and in step with the brand and its readers, and write in the active voice with everyday verbs.
+- A control names its outcome ("Send invoice", not "Submit"), and each action carries one name from first label to confirmation: the Duplicate button leads to a "Duplicated" confirmation.
+- When something fails or nothing is there yet, point the way. An error states what happened and how to recover, speaks as the interface and not as a person, and neither apologizes nor stays vague; an empty state invites the first action.
+
+### Spacing and alignment
+
+Models tend to ship cramped or misaligned spacing that a glance at the whole page misses, so these hold on every screen and are measured on the captures.
+
+- Use one spacing scale throughout. Every padding and gap is a step of it, because off-scale one-offs read as accident.
+- Give every container (card, panel, button, field, cell) padding on all sides, so text and media never touch its edge.
+- Keep a gap between every block and the rules, dividers, borders and section edges around it, below and beside it as well as above, so nothing sits flush against a line.
+- Let the content of a column share one left edge and one right edge: headings, text and the outer edges of cards line up, and an element that starts further in or out than its neighbours has a reason the design states. Two edges in one column read as a mistake.
+- Let no wrapped line begin with a dash or other closing punctuation (an em or en dash, comma, period, colon, or a closing quote or bracket). Join the mark to the word before it with a non-breaking join or the platform's text-wrap control, or reword (in a terminal frame, where no such join exists, reword or move the break), because a mark that wraps to a line start reads as a break. A dash that opens a line on purpose, such as an attribution, is fine.
+
+### Quality floor, unannounced
+
+- Text contrast is at least 4.5:1 and non-text control contrast at least 3:1. Color is never the only signal, and the colors work together as a palette.
+- Every state exists and is captured where reachable: hover or press, focus, disabled, loading, empty, error and long content.
+- The system's reduced-motion, larger-text and high-contrast settings, where the platform has them, change the render; under reduced motion, movement becomes a fade or nothing.
+
+### Iteration quality
+
+Change dependent decisions in order. Copy that determines type and layout comes before fitting them; motion follows stable layout and states. When the original render is available, compare the affected states with it before claiming the repairs held.
+
+Assess the design system, composition, alignment, contrast, distribution, placement and sizing, and responsiveness. Exercise fluid component and route animation and transitions, including reduced motion. For each interactive element check hover where applicable, press or tap, keyboard focus and disabled appearance where relevant. Follow platform conventions while preserving creative latitude.
+
+### Source credit
+
+Adapted from [unslop](https://github.com/heydamir/unslop/blob/620163eedb3529d9cd23a3994ed8d287d06f760d/skills/unslop/SKILL.md) by Damir Sokolovsky, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). HolyAgent rephrased and adapted its audit, restraint and ordering ideas for web, mobile, desktop and terminal interfaces; no source scripts or assets are included.
+
+## Web rules
+
+- Name the mode in the plan. An expressive page (marketing, editorial) is judged on point of view and composition; a task-oriented product UI is judged on familiarity and speed of use. (preference)
+- A product UI earns familiarity: one type family, motion of about 150 to 250 ms only as feedback to an action, no page-load choreography, and a modal only as a last resort. (default)
+
+### Hero and typography
+
+- Fill the hero with what is most distinctive about the subject, then pick the form that shows it best: a headline, an image, motion, a live demo or an interaction. The stock hero (one big figure over a small caption, a row of supporting stats, a gradient accent) needs a reason to be chosen.
+- Typography is where a page gets its character. One family may carry both display and body when it suits the brief; two work if they differ plainly. Pick faces for this brief and not the ones you reach for every time, and build a clear scale on the conventions of The Elements of Typographic Style, with weights, widths and spacing set on purpose. (preference)
+- Treat headline and display type as a design element in its own right and not a transparent carrier for the words.
+
+### Systems, not values
+
+- Space, type size, shadow and opacity come from small scales. For space, for example 4, 8, 12, 16, 24, 32, 48, 64 and 96, with no adjacent steps closer than about 25%. Symptom: near-identical gaps or one-off sizes in the capture. (default)
+- More space surrounds a group than sits inside it, so groups read at a glance.
+- Two font weights. Hierarchy comes from weight and color before size, with at most three text colors. (default)
+- The layout holds its hierarchy in grayscale before color is added. (preference)
+- Body text measure is 65 to 75 characters, and a line never spans a wide screen. A serif body face tolerates a somewhat longer measure but wants extra leading compared with a sans. (default)
+- Set section spacing in one place and keep selector specificity flat, so a class rule and an element rule never override each other's padding or margin. Symptom: uneven or doubled gaps between sections.
+- The layout holds from phone width to desktop with no horizontal scroll or clipped content.
+
+### Actions and hierarchy
+
+- One primary action per view, visibly dominant over the rest.
+- A destructive action is not a big red button by default; the strong styling sits inside its confirmation. Capture the confirmation step.
+- Destructive actions are confirmed or undoable. (behavior check)
+
+### Semantics and input
+
+- Buttons act and links navigate. A control that navigates is a link and one that acts is a button. (behavior check)
+- Icon-only buttons have an accessible label, and a tooltip on hover and focus where a pointer exists.
+- Focus is visible on every interactive element in a keyboard traversal. An outline is never removed without a visible replacement.
+- Forms accept paste, use the input type and autofill hint that fit each field, and never block the user. (behavior check)
+- After a failed submit, each error sits inline beside its field and focus moves to the first one. Capture that frame.
+
+### Content edge cases
+
+- Truncation, long words, an empty state and very long content render without overflow, overlap or a broken layout.
+- State that should survive a reload or a share lives in the URL: reload and open the copied URL fresh, and the same view returns. (behavior check)
+
+### Motion
+
+- Spend unprompted motion on one moment, such as a single load sequence or reveal, and do not scatter it: entrance animations on every section and hover effects on every card are the stock look. Feedback motion earns its place by making the change visible.
+- Only transform and opacity animate, never a blanket "all properties" transition. (behavior check)
+- Animations can be interrupted.
+
+### Themed browser surfaces
+
+- Selection color, caret, scrollbars and focus rings are styled as part of the design in both themes.
+
+## Refuse list
+
+The brief's own words win over this list. Unless the brief asks for it, and without filling a choice the brief leaves open with one of these defaults, avoid:
+
+- identical icon-card grids and hero metric tiles
+- a card-kit page: look-alike rounded panels, one corner radius whatever an element's rank, the same faint shadow on every panel, and gradients as ornament
+- picking out one word or phrase of a headline with italics, bold or another color
+- gradient text and side-stripe borders
+- glass as decoration (preference)
+- emoji as icons
+- a newspaper front page (hairline rules, square corners, dense multi-column text) for a subject that is not editorial (preference)
+- default-kit trimmings that show up regardless of subject: a trailing arrow on links and buttons, monospace captions on small data, off-black fills used in place of true black, labels shaped as a capitalized word, a dash and a fragment, and metadata strung together with dots
+- a warm paper-cream ground with a high-contrast serif and a terracotta accent, which has become a generated-page signature, or a near-black ground with one lone neon or red-orange accent (preference)
+
+## Capture checklist
+
+Capture at phone, tablet and desktop widths. At each width capture:
+
+- light and dark;
+- reduced motion on;
+- 200% text zoom.
+
+Also capture a keyboard-only focus traversal, each state of the key control, the confirmation of a destructive action and a failed form submit.
+`
+  }
+];
+
 var CODEX_ASSET_VERSION = version;
 var CODEX_MARKETPLACE = "holyagent-local";
 var CODEX_PLUGIN = `holyagent@${CODEX_MARKETPLACE}`;
@@ -24004,21 +24738,14 @@ var json = (value) => `${JSON.stringify(value, null, 2)}
 `;
 var plugin = "plugins/holyagent";
 var codexSkillFiles = catalog_generated_default;
-var codexMarketplaceFiles = (assetVersion = CODEX_ASSET_VERSION) => [
-  {
-    path: ".agents/plugins/marketplace.json",
-    content: json({
-      name: CODEX_MARKETPLACE,
-      plugins: [
-        {
-          name: "holyagent",
-          source: { source: "local", path: `./${plugin}` },
-          policy: { installation: "AVAILABLE", authentication: "ON_INSTALL" },
-          category: "Productivity"
-        }
-      ]
-    })
-  },
+var codexStandaloneFiles = standalone_generated_default;
+var entry = (name, source, category) => ({
+  name,
+  source: { source: "local", path: `./${source}` },
+  policy: { installation: "AVAILABLE", authentication: "ON_INSTALL" },
+  category
+});
+var holyagentFiles = (assetVersion) => [
   {
     path: `${plugin}/.codex-plugin/plugin.json`,
     content: json({
@@ -24030,6 +24757,42 @@ var codexMarketplaceFiles = (assetVersion = CODEX_ASSET_VERSION) => [
     })
   },
   ...codexSkillFiles.map(({ path, content }) => ({ path: `${plugin}/${path}`, content }))
+];
+var codexHolyAgentOnlyMarketplaceFiles = (assetVersion = CODEX_ASSET_VERSION) => [
+  {
+    path: ".agents/plugins/marketplace.json",
+    content: json({
+      name: CODEX_MARKETPLACE,
+      plugins: [entry("holyagent", plugin, "Productivity")]
+    })
+  },
+  ...holyagentFiles(assetVersion)
+];
+var codexMarketplaceFiles = (assetVersion = CODEX_ASSET_VERSION) => [
+  {
+    path: ".agents/plugins/marketplace.json",
+    content: json({
+      name: CODEX_MARKETPLACE,
+      plugins: [
+        entry("holyagent", plugin, "Productivity"),
+        ...SKILL_CATEGORIES.map(({ name }) => entry(name, `plugins/${name}`, "Productivity"))
+      ]
+    })
+  },
+  ...holyagentFiles(assetVersion),
+  ...SKILL_CATEGORIES.flatMap(({ name, description }) => [
+    {
+      path: `plugins/${name}/.codex-plugin/plugin.json`,
+      content: json({
+        name,
+        version: assetVersion,
+        description,
+        skills: "./skills/",
+        interface: { displayName: name.charAt(0).toUpperCase() + name.slice(1) }
+      })
+    },
+    ...codexStandaloneFiles.filter(({ path }) => path.startsWith(`${name}/`)).map(({ path, content }) => ({ path: `plugins/${path}`, content }))
+  ])
 ];
 var roleProfiles = {
   "Explorer.map": ["low", "Map the requested code paths and point to the files that own them."],
@@ -26780,7 +27543,7 @@ import {
   writeFile as writeFile9
 } from "fs/promises";
 import { tmpdir as tmpdir6 } from "os";
-import { basename as basename10, dirname as dirname18, isAbsolute as isAbsolute15, join as join39, posix as posix12, resolve as resolve16, win32 as win3216 } from "path";
+import { basename as basename10, dirname as dirname18, isAbsolute as isAbsolute15, join as join39, posix as posix12, resolve as resolve16, sep as sep9, win32 as win3216 } from "path";
 
 import { mkdtemp as mkdtemp7 } from "fs/promises";
 import { isAbsolute as isAbsolute14, join as join38 } from "path";
@@ -27058,39 +27821,49 @@ var priorMarketplaceProof = fn2("priorCodexMarketplaceProof")(function* (market)
   if (snapshot === undefined)
     return;
   const receipt = yield* receiptFor(snapshot);
-  const current = codexMarketplaceFiles().map(({ path, content }) => ({
-    path: join39(CODEX_STARTUP_MARKETPLACE, path),
-    content
-  }));
   const pluginRoot = join39(CODEX_STARTUP_MARKETPLACE, "plugins", "holyagent");
   const priorHillclimb = join39(pluginRoot, "skills", "hillclimb-iteration", "SKILL.md");
-  const core = current.slice(0, 2);
   const legacySkill = { path: priorHillclimb, content: "" };
   const retiredWorkflow = {
     path: join39(pluginRoot, "skills", "holyagent-workflow", "SKILL.md"),
     content: ""
   };
-  const legacy = [
-    ...core,
-    ...current.slice(2).filter(({ path }) => legacySkillDigests.has(path)),
-    retiredWorkflow,
-    legacySkill
-  ];
-  const previousWayPaths = new Set(["babysit", "hillclimb", "instruction-writing"].map((name) => join39(pluginRoot, "skills", name, "SKILL.md")));
-  const previousWay = [
-    ...core,
-    ...current.slice(2).filter(({ path }) => previousWayPaths.has(path)),
-    retiredWorkflow
-  ];
-  const withWorkflow = [...current, retiredWorkflow];
+  const layoutsOf = (files) => {
+    const current = files.map(({ path, content }) => ({
+      path: join39(CODEX_STARTUP_MARKETPLACE, path),
+      content
+    }));
+    const core = current.slice(0, 2);
+    const legacy = [
+      ...core,
+      ...current.slice(2).filter(({ path }) => legacySkillDigests.has(path)),
+      retiredWorkflow,
+      legacySkill
+    ];
+    const previousWayPaths = new Set(["babysit", "hillclimb", "instruction-writing"].map((name) => join39(pluginRoot, "skills", name, "SKILL.md")));
+    const previousWay = [
+      ...core,
+      ...current.slice(2).filter(({ path }) => previousWayPaths.has(path)),
+      retiredWorkflow
+    ];
+    return [current, [...current, retiredWorkflow], legacy, previousWay];
+  };
   const recordedPaths = Object.keys(receipt.files).filter((path) => path.replaceAll("\\", "/").startsWith(`${CODEX_STARTUP_MARKETPLACE}/`));
-  const installed = [current, withWorkflow, legacy, previousWay].find((layout) => recordedPaths.length === layout.length && layout.every(({ path }) => Object.hasOwn(receipt.files, path)));
+  const named = [
+    ...layoutsOf(codexMarketplaceFiles()),
+    ...layoutsOf(codexHolyAgentOnlyMarketplaceFiles())
+  ].filter((layout) => recordedPaths.length === layout.length && layout.every(({ path }) => Object.hasOwn(receipt.files, path)));
+  let installed;
+  for (const layout of named) {
+    const catalog = layout[0];
+    if (catalog !== undefined && (yield* read2(oldHome, catalog.path)) === catalog.content) {
+      installed = layout;
+      break;
+    }
+  }
   if (installed === undefined)
     return;
-  const catalog = installed[0];
-  if (catalog === undefined || (yield* read2(oldHome, catalog.path)) !== catalog.content)
-    return;
-  yield* checkPluginTree(oldHome, pluginRoot, installed.slice(1), false);
+  yield* checkPluginTree(oldHome, pluginRoot, installed.slice(1).filter(({ path }) => path.startsWith(`${pluginRoot}${sep9}`)), false);
   const retiredAt = new Map([
     [priorHillclimb, "hillclimb-iteration"],
     [retiredWorkflow.path, "holyagent-workflow"]

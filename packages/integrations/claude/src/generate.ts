@@ -275,16 +275,14 @@ const skills = (files: ReadonlyArray<SkillFile>): ReadonlyArray<GeneratedFile> =
  * installing one never brings the root or its state along. The marketplace lists these plugins
  * after the root plugin.
  */
-const categoryPlugins = async (
-  files: ReadonlyArray<SkillFile>,
-): Promise<{
+const categoryPlugins = async (): Promise<{
   readonly plugins: ReadonlyArray<Plugin>
   readonly files: ReadonlyArray<GeneratedFile>
 }> => {
   const categories = await Effect.runPromise(skillCategories())
   if (categories.some(({ name }) => name === PLUGIN_NAME))
     throw new Error(`a skill category cannot share the root plugin's name: ${PLUGIN_NAME}`)
-  const own = await Effect.runPromise(standaloneSkillFiles(files))
+  const own = await Effect.runPromise(standaloneSkillFiles("claude-5.5", generatedNote))
   const categoryOf = (skill: string): string =>
     categories.find(({ skills: members }) => members.includes(skill))?.name ?? ""
   return {
@@ -335,7 +333,7 @@ const scripts = async (): Promise<ReadonlyArray<GeneratedFile>> => {
 /** Every generated file, in path order. The same sources always give the same files. */
 export const generate = async (): Promise<ReadonlyArray<GeneratedFile>> => {
   const owned = await ownedSkills()
-  const categories = await categoryPlugins(owned)
+  const categories = await categoryPlugins()
   return [
     ...manifests(categories.plugins),
     hooks(),

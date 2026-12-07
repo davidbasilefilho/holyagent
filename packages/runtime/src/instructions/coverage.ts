@@ -1267,6 +1267,10 @@ const CONSOLIDATED = {
     phrase: "Judge each delivery against the locked criteria with evidence",
   },
   "R-HILLCLIMB-SOURCES": { section: HILLCLIMB, phrase: "authoritative sources" },
+  "R-HILLCLIMB-INTENT": {
+    section: HILLCLIMB,
+    phrase: "enter the starting state with `intent baseline`",
+  },
   "R-HILLCLIMB-REUSE": {
     section: HILLCLIMB,
     phrase: "the root's procedures for visual acceptance and evidence arbitration",
