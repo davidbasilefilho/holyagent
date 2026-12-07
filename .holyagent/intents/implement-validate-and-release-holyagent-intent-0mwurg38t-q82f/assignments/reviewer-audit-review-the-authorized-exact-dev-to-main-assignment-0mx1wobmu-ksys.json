@@ -5,7 +5,7 @@
   "roleTask": "Reviewer.audit",
   "slug": "review-the-authorized-exact-dev-to-main",
   "objective": "Review the authorized exact dev-to-main promotion candidate",
-  "state": "Ready",
+  "state": "Cancelled",
   "scope": [
     "Protected main PR and stable baseline state for issue #140; no promotion or publication without authorization."
   ],
@@ -28,5 +28,6 @@
     "assignment-0mx1woaxc-9ek4"
   ],
   "independentFrom": [],
+  "result": "work landed",
   "createdAt": "2026-11-29T13:59:35.910Z"
 }

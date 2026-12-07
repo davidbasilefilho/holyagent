@@ -5,7 +5,7 @@
   "roleTask": "Reviewer.security",
   "slug": "verify-a-fail-closed-exact-protected-dev",
   "objective": "Verify a fail-closed exact protected dev source gate for stable promotion",
-  "state": "Ready",
+  "state": "Cancelled",
   "scope": [
     "Protected branches, official workflow provenance, current protection and exact-head source/target rules; source audit is active. No account/protection changes."
   ],
@@ -25,5 +25,6 @@
   "ownershipPaths": [],
   "dependencies": [],
   "independentFrom": [],
+  "result": "work landed",
   "createdAt": "2026-11-29T13:59:34.156Z"
 }
