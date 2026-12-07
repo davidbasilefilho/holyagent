@@ -13,6 +13,7 @@
     "Create a ready-for-review pull request for this dependency-update work with gh, based on PR #130 branch release/0.3.4/feat/final-guidance-events; do not create a separate migration PR because no migration was needed."
   ],
   "revision": 3,
-  "state": "Open",
+  "state": "Closed",
+  "closeReason": "Audit 2026-12-07: landed ( PR #61 (caret ranges and updater, main via #66); PRs #117, #169 )",
   "createdAt": "2026-11-17T14:04:54.737Z"
 }
