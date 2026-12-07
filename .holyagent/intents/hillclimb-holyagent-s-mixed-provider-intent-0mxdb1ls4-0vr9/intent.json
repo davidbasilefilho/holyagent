@@ -150,8 +150,7 @@
       "OpenCode Go routes only minimax-m4, minimax-m3.1-flash, glm-5.4 and glm-5.3-flash (ids from opencode.ai/inference/go/v1/models, 2026-12-07).",
       "No route on any Pi provider uses low thinking; where a model has no medium (Kimi K3.1 Pro, GLM: low/high/max) the floor is high.",
       "The hold on the role-class proposal and the no-low reasoning rule is released: the pause was so these preferences could be given",
-      "Where benchmark data contradicts the user's stated ranking, the user's ranking wins and the conflict is reported",
-      "Standing approval (2026-12-07): merge work PRs into dev once they are merge-ready (green CI, no conflicts). Release to main and publishing are not covered."
+      "Where benchmark data contradicts the user's stated ranking, the user's ranking wins and the conflict is reported"
     ]
   },
   "createdAt": "2026-12-07T13:27:18.148Z"
