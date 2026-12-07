@@ -7,6 +7,7 @@
     "Part of intent-0mx7kpcry-wq5e (0.4.0 review); weigh efficiency (cost, cache, latency), precision and review, security, performance and adaptation without inefficient ceremony."
   ],
   "revision": 1,
-  "state": "Open",
+  "state": "Closed",
+  "closeReason": "Audit 2026-12-07: superseded ( by intent-0mvp7hcqf-t7pm (Exa kept as the web tool, PR #26) and intent-0mvr4zvnq-k1q1 (Billion Context installed by setup, PR #37) )",
   "createdAt": "2026-12-03T13:47:44.255Z"
 }
