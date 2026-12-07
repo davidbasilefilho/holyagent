@@ -47,6 +47,7 @@
     "c14"
   ],
   "specialist": {
+    "agentId": "a2c864dea95a7a574",
     "model": "haiku",
     "effort": "medium",
     "startedAt": "2026-12-07T11:14:21.234Z"

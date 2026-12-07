@@ -9,7 +9,7 @@
     "Auto compaction stays Claude Code's default; setup writes no window.",
     "Work on a dev-based branch in a worktree with one PR to dev; behavior changes start in requirements/ and reach every family with coverage."
   ],
-  "revision": 6,
+  "revision": 7,
   "state": "Open",
   "goal": {
     "criteria": [
@@ -101,16 +101,16 @@
         "text": "os claude plugins standalone não deviam ter integração com intents/assignments e a holyagent-cli, enquanto as mesmas skills e tals no plugin holyagent tem que ter. tem que ter essa separação. se puder fazer o mesmo com as coisas do codex e pi. além de deixar tudo com paridade",
         "source": "user",
         "kind": "check"
+      },
+      {
+        "id": "c15",
+        "text": "tem como fazer um hook pra lembrar que tem intent/assignment/goal aberto que foi aberto na sessão que o agente está? tipo, lembrar o dono do item que não fechou ainda as coisas. mas só quando realmente termina a sessão e não tem subagente ou tarefa rodando no segundo plano ou primeiro plano sla",
+        "source": "user",
+        "kind": "check"
       }
     ],
-    "issued": 14,
-    "assumptions": [],
-    "baseline": {
-      "summary": "dev 12ef606 plugin 0.4.4: observed orchestration failures B1-B7, gates with one failing test; standalone/holyagent separation and parity not yet audited",
-      "evidence": "/tmp/claude-0/s/241117338394/scratchpad/baseline.md",
-      "revision": 6,
-      "at": "2026-12-07T11:14:20.271Z"
-    }
+    "issued": 15,
+    "assumptions": []
   },
   "createdAt": "2026-12-07T11:04:47.078Z"
 }
