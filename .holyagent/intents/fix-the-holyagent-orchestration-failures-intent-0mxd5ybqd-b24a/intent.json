@@ -9,7 +9,7 @@
     "Auto compaction stays Claude Code's default; setup writes no window.",
     "Work on a dev-based branch in a worktree with one PR to dev; behavior changes start in requirements/ and reach every family with coverage."
   ],
-  "revision": 7,
+  "revision": 8,
   "state": "Open",
   "goal": {
     "criteria": [
@@ -107,16 +107,23 @@
         "text": "tem como fazer um hook pra lembrar que tem intent/assignment/goal aberto que foi aberto na sessão que o agente está? tipo, lembrar o dono do item que não fechou ainda as coisas. mas só quando realmente termina a sessão e não tem subagente ou tarefa rodando no segundo plano ou primeiro plano sla",
         "source": "user",
         "kind": "check"
+      },
+      {
+        "id": "c16",
+        "text": "não só ao hillclimb, no holyagent geral. para não ter como esquecer de fechar. e se puder colocar uma função de snooze que o agente pede permissão para o usuário colocar esse snooze. que daí deixa mais N paradas de sessão (N decidido na hora) sem o lembrete. ou isso ou uma solução melhor para problemas realmente não resolvidos que o usuário deixa deixarem em aberto",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c17",
+        "text": "Snooze and park are recorded only after the user approves them through the question tool; a parked item carries the user's reason and leaves reminders until resumed",
+        "source": "addition",
+        "why": "checkable",
+        "kind": "check"
       }
     ],
-    "issued": 15,
-    "assumptions": [],
-    "baseline": {
-      "summary": "dev 12ef606 plugin 0.4.4: observed failures B1-B7, one failing test, no end-of-session reminder for open items",
-      "evidence": "/tmp/claude-0/s/241117338394/scratchpad/baseline.md",
-      "revision": 7,
-      "at": "2026-12-07T11:15:54.287Z"
-    }
+    "issued": 17,
+    "assumptions": []
   },
   "createdAt": "2026-12-07T11:04:47.078Z"
 }
