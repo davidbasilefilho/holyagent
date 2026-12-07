@@ -12,7 +12,7 @@
     "user-busy announces on entry that pending questions will be asked when the user says they are back, and asks them all through the question tool when the user returns.",
     "Work on a dev-based branch in a worktree with one PR to dev; behavior changes start in requirements/ and reach every family with coverage."
   ],
-  "revision": 14,
+  "revision": 15,
   "state": "Open",
   "goal": {
     "criteria": [
@@ -166,9 +166,15 @@
         "text": "atualiza todas as dependências e se puder não fixar em uma versão do pi. porque pi 1.5.0 já é antigo",
         "source": "user",
         "kind": "check"
+      },
+      {
+        "id": "c25",
+        "text": "mesma coisa com as outras harness se estiver fixando",
+        "source": "user",
+        "kind": "check"
       }
     ],
-    "issued": 24,
+    "issued": 25,
     "assumptions": [
       "Running work that suppresses the reminder includes the session's own foreground and background tasks and its children (subagents, workflows, child cloud sessions); user: 'mas naquela sessão ou sendo filho dessa sessão' and 'é importante não dar esse lembrete quando tem tarefa rodando'.",
       "User, binding: 'os pacotes desse repo devem ter todos a mesma versão sempre vindo de one source of truth' - every new package or plugin (the standalone Pi npm package and Codex plugins included) takes its version from the root package.json through mise run build, and scripts/bump-version.test.ts covers it.",
