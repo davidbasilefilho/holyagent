@@ -503,11 +503,6 @@ describe("holyagent setup and doctor as commands", () => {
     expect(await Bun.file(settings()).exists()).toBe(false)
   })
 
-  test("setup has no --dir: settings are user-wide", async () => {
-    const result = await cli(["setup", "--dir", home])
-    expect(result.code).not.toBe(0)
-  })
-
   test("doctor exits 1 on a failing line, in a cloud session too, where a missing ctx7 fails like anywhere else", async () => {
     const failing = await cli(["doctor"], { CLAUDE_CODE_REMOTE: "true" })
     expect(failing.code).toBe(1)

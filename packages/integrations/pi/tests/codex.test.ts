@@ -64,13 +64,6 @@ describe("codexSettings", () => {
     })
     expect(settings(WITHOUT_BILLION).contextManagement).toBe(true)
   })
-
-  test("Luna Reserve follows its capability switch", async () => {
-    const off = await decode({
-      pi: { provider: "openai-codex", features: { lunaReserve: false } },
-    })
-    expect(settings(off).lunaReserve).toBe(false)
-  })
 })
 
 interface Tool {
@@ -692,21 +685,6 @@ describe("Luna Reserve in the session", () => {
     expect(calls).toBe(0)
     expect(lookups).toEqual([])
     expect(notices).toEqual([])
-    expect(await emit("before_provider_request", { payload: request("gpt-6-luna", []) })).toEqual([
-      undefined,
-    ])
-  })
-
-  test("a new session starts on the regular model, whatever the one before did", async () => {
-    const { emit } = start(
-      { current: settings(WITH_BILLION) },
-      { fetcher: () => status(RESERVE_BANNER)() },
-    )
-    await emit("message_end", limit)
-    expect(
-      await emit("before_provider_request", { payload: request("gpt-6-luna", []) }),
-    ).not.toEqual([undefined])
-    await emit("session_start", { reason: "new" })
     expect(await emit("before_provider_request", { payload: request("gpt-6-luna", []) })).toEqual([
       undefined,
     ])

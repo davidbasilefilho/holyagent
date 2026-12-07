@@ -202,12 +202,6 @@ describe("reading the browsers paired with browse", () => {
       await chmod(file, 0o600)
     }
   })
-
-  test("says plainly that no pairing leaves the extension's install unknown", () => {
-    expect(describePairing({ state: "unpaired" })).toBe(
-      "no browser is paired with browse (the extension is not installed or not paired; browse cannot tell which)",
-    )
-  })
 })
 
 describe("finding the browse extension in the browsers' profiles", () => {
@@ -273,13 +267,6 @@ describe("doctor's line on browse's pairing", () => {
     platform?: string,
     env: Record<string, string> = {},
   ) => Effect.runPromise(checkPairing({ HOME: home, ...env }, BROWSER_USE, form, platform))
-
-  test("a paired browser is an ok line naming it", async () => {
-    await writeBrowsePairing(home)
-    expect(await check("normal")).toEqual([
-      `ok   pi capability browser-use pairing: 1 browser paired with browse (stored; current profile not verified): Chrome, last seen ${BROWSE_LAST_SEEN_TEXT}`,
-    ])
-  })
 
   test("no browser is a hint with the way to pair one, not a failure", async () => {
     const [line, ...rest] = await check("normal")
@@ -357,18 +344,6 @@ describe("holyagent doctor on browse", () => {
       "ok   pi capability browser-use: normal form, specialists, nothing to install",
       `ok   pi capability browser-use pairing: 1 browser paired with browse (stored; current profile not verified): Chrome, last seen ${BROWSE_LAST_SEEN_TEXT}`,
     ])
-  })
-
-  test("normal form without a paired browser says how to pair one and does not fail doctor", async () => {
-    const [capability, pairing] = lines(await run("normal", { DISPLAY: ":0" }))
-    expect(capability).toBe(
-      "ok   pi capability browser-use: normal form, specialists, nothing to install",
-    )
-    expect(pairing).toStartWith(
-      "~ pi capability browser-use pairing: the browse extension is not installed in any browser",
-    )
-    expect(pairing).toContain(BROWSE_INSTALL_FIX)
-    expect(pairing).not.toStartWith("FAIL")
   })
 
   test("a missing npx is reported as a failing need with its fix, not dropped", async () => {

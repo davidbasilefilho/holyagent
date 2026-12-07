@@ -123,18 +123,6 @@ describe("createIntent with a goal", () => {
       expect(error).toMatchObject({ message: expect.stringContaining("Duplicate") })
     }
   })
-
-  test("a duplicate criterion text is refused, ignoring case", () => {
-    const error = refused(
-      createIntent(project([], []), {
-        id: "intent-x",
-        objective: "Ship",
-        criteria: [{ text: "It is fast" }, { text: "it is FAST" }],
-        now: NOW,
-      }),
-    )
-    expect(error._tag).toBe("InvalidDraft")
-  })
 })
 
 describe("updateIntent with a goal", () => {

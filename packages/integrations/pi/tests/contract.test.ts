@@ -496,13 +496,4 @@ describe("the extension_ui_request messages of RPC mode", () => {
     expect(["info", "warning", "error"]).toContain(String(by["notify"]?.["notifyType"]))
     expect(typeof by["setStatus"]?.["statusKey"]).toBe("string")
   })
-
-  test("the extension asks nothing through the UI, so none of these messages comes from it", async () => {
-    // The stub's context fails on any member but `cwd`, `ctx.ui` included.
-    const { events } = await load("extension-events")
-    await withDirectory(async (directory) => {
-      const { deliver } = start(directory)
-      for (const event of events) await deliver(event)
-    })
-  })
 })

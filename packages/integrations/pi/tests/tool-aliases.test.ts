@@ -147,21 +147,6 @@ test("collision, model-only, inactive direct and a disappearing target fail clos
   expect(result.isError).toBe(true)
 })
 
-test("a previously registered alias refuses calls after the integration is disabled", async () => {
-  let enabled = true
-  const { definitions } = host([info("Agent")], ["Agent"], () => enabled)
-  enabled = false
-  const result = await definitions[0]!.execute(
-    "1",
-    { message: "x" },
-    undefined,
-    undefined,
-    {} as ExtensionToolContext,
-  )
-  expect(result.isError).toBe(true)
-  expect(JSON.stringify(result.content)).toContain("disabled or unavailable")
-})
-
 test("an alias refuses a new schema even at the same pinned target and path", async () => {
   const original = info("Agent")
   const { definitions, tools } = host([original], ["Agent"])

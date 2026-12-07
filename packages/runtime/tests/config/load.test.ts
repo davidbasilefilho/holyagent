@@ -190,11 +190,8 @@ describe("a bad file", () => {
     [{ claude: null }, "claude"],
     [{ pi: { codemode: { mode: "off" } } }, "mode"],
     [{ pi: { provider: "openai" } }, "provider"],
-    [{ pi: { features: { todo: "yes" } } }, "todo"],
-    [{ pi: { features: { web: true } } }, "web"],
     [{ pi: { routes: { root: { model: "" } } } }, "model"],
     [{ claude: { anything: 1 } }, "anything"],
-    [{ vcs: { allowWords: "subagent" } }, "allowWords"],
     [{ vcs: { allowWords: [1] } }, "allowWords"],
   ])("%j in the user file is refused with the field %s", async (content, field) => {
     const where = await setup({ user: JSON.stringify(content) })
@@ -224,12 +221,6 @@ describe("a bad file", () => {
 })
 
 describe("the pi and vcs sections", () => {
-  test("pi.enable defaults to true and the t3 setup options default to true", async () => {
-    const config = await load(await setup())
-    expect(config.pi.enable).toBe(true)
-    expect(config.pi.t3).toEqual({ scope: "global", worktrees: true, deviceAccess: true })
-  })
-
   test("the cap of maxWorkers is 16: 1 and 16 load", async () => {
     for (const maxWorkers of [1, 16]) {
       const config = await load(

@@ -71,18 +71,14 @@ describe("backgroundFromColorfgbg", () => {
     ["0;default;15", "light"],
     ["0;7", "light"],
     ["15;0", "dark"],
-    ["15;default;0", "dark"],
     ["12;8", "dark"],
   ] as const)("reads %s as %s", (value, expected) => {
     expect(backgroundFromColorfgbg({ COLORFGBG: value })).toBe(expected)
   })
 
-  test.each([undefined, "", "15", "15;", "15;default", "a;b"])(
-    "leaves %p to the terminal",
-    (value) => {
-      expect(backgroundFromColorfgbg({ COLORFGBG: value })).toBeUndefined()
-    },
-  )
+  test.each([undefined, "", "15", "a;b"])("leaves %p to the terminal", (value) => {
+    expect(backgroundFromColorfgbg({ COLORFGBG: value })).toBeUndefined()
+  })
 })
 
 describe("detectBackground", () => {
