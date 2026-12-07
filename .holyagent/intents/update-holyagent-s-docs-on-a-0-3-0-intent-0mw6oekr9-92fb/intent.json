@@ -11,6 +11,7 @@
     "Default (maintainer's standing instruction, \"merge whenever merge ready\"): the root squash-merges each reviewed, green docs PR into release/0.3.0/integration; the integration to main PR waits until the maintainer's 0.3.0 implementation lands, since main publishes a stable release."
   ],
   "revision": 3,
-  "state": "Open",
+  "state": "Closed",
+  "closeReason": "Audit 2026-12-07: superseded ( PR #70 merged the plan wording; PR #97 replaced it with \"describe 0.3.0 as built\" (in main via #98) )",
   "createdAt": "2026-11-07T17:27:12.789Z"
 }
