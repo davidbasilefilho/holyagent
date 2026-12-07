@@ -93,7 +93,14 @@
     "issued": 13,
     "assumptions": [
       "Pi has built-in MCP (builtin:mcp, /mcp, --no-mcp; docs/pi/extensions.md:100,133), which HolyAgent already uses for T3 Code and Cua Driver, so the official MiniMax Coding Plan MCP (and Z.ai's official MCPs, for parity) go in through it with no community wrapper."
-    ]
+    ],
+    "baseline": {
+      "summary": "origin/dev: providers kimi and codex only (no MiniMax, OpenCode Go, Z.ai; 0 of 3). Mixed [kimi, codex] with full catalog: 18/18 unscored, chosen by hash of the role name (8 Kimi, 10 Codex); Worker.implementation and Reviewer.code on the same provider. fast vs normal: 0/18 specialist routes differ; fast only moves the Codex root. Mixed [codex, kimi]: root seeded on Kimi k3.1-pro from legacy pi.provider. No catalog: 18/18 fail. Failover on 401/429: none (launch gate fails closed). Mixed sessions skip readiness and catalog checks. Exact Pi 1.5.0 checks in 4 files. No instruction family besides kimi-k3.1 and gpt for Pi.",
+      "evidence": "/tmp/claude-0/s/241117338394/scratchpad/base/routing-baseline.json (selectConfiguredRoute over 18 roles, script base/baseline-routing.ts) and the routing trace report-pt.md",
+      "sha": "12ef60606bf391d916cf7dbc5c949932895c3f86",
+      "revision": 2,
+      "at": "2026-12-07T13:46:33.234Z"
+    }
   },
   "createdAt": "2026-12-07T13:27:18.148Z"
 }
