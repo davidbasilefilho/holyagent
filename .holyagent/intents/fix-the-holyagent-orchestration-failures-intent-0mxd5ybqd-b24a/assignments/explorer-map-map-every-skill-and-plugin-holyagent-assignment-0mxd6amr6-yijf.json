@@ -1,0 +1,55 @@
+{
+  "id": "assignment-0mxd6amr6-yijf",
+  "intentId": "intent-0mxd5ybqd-b24a",
+  "intentRevision": 6,
+  "roleTask": "Explorer.map",
+  "slug": "map-every-skill-and-plugin-holyagent",
+  "objective": "Map every skill and plugin HolyAgent distributes on Claude Code, Codex and Pi, and how each copy couples to HolyAgent orchestration (Intents, Assignments, holyagent-cli, the root, specialists, dev-server), to plan a clean standalone/holyagent separation with parity across the three hosts.",
+  "state": "Running",
+  "scope": [
+    "Repository at /home/user/holyagent-fix-orchestration, read-only. Sources: packages/runtime/src/instructions (skills.ts, skill-catalog.ts, distribution.ts, each family's skills/), packages/integrations/claude (src, dist/holyagent, dist/design, dist/iteration, .claude-plugin/marketplace.json at repo root), packages/integrations/codex, packages/integrations/pi (src, dist), docs."
+  ],
+  "constraints": [
+    "Report facts with file paths and quoted lines; separate fact from inference."
+  ],
+  "criteria": [
+    {
+      "text": "A table of every distributed skill and plugin per host (Claude holyagent plugin, Claude standalone plugins, Codex plugin(s), Pi package), with where each is generated from",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "For each standalone copy, every line that refers to Intents, Assignments, holyagent-cli, the root, specialists or other HolyAgent-only skills, quoted with path:line",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "For each holyagent-plugin copy, whether it integrates with Intents, Assignments and holyagent-cli where the skill's work calls for it (for example hillclimb recording criteria and baseline on the Intent, babysit updating the Intent), quoted with path:line",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Parity gaps: skills or plugins present on one host but not another, or with different content beyond the host-specific parts, with the generator code that causes each gap",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Two or three short options for the generator change that would enforce the separation and parity, with trade-offs",
+      "blocking": false,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "serves": [
+    "c14"
+  ],
+  "specialist": {
+    "model": "haiku",
+    "effort": "medium",
+    "startedAt": "2026-12-07T11:14:21.234Z"
+  },
+  "createdAt": "2026-12-07T11:14:21.234Z"
+}
