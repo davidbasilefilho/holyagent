@@ -3,7 +3,7 @@
   "slug": "hillclimb-holyagent-s-mixed-provider",
   "objective": "Hillclimb HolyAgent's mixed-provider routing on Pi and add the MiniMax (MiniMax M4 and M3.1 Flash, through MiniMax's official Pi support and its provider extensions where they exist), OpenCode Go and Z.ai providers.",
   "requirements": [],
-  "revision": 3,
+  "revision": 4,
   "state": "Open",
   "goal": {
     "criteria": [
@@ -94,9 +94,15 @@
         "text": "OpenCode Go: MiniMax e GLM",
         "source": "user",
         "kind": "check"
+      },
+      {
+        "id": "c15",
+        "text": "MiniMax M4 > Kimi K3.1 Pro",
+        "source": "user",
+        "kind": "check"
       }
     ],
-    "issued": 14,
+    "issued": 15,
     "assumptions": [
       "Pi has built-in MCP (builtin:mcp, /mcp, --no-mcp; docs/pi/extensions.md:100,133), which HolyAgent already uses for T3 Code and Cua Driver, so the official MiniMax Coding Plan MCP (and Z.ai's official MCPs, for parity) go in through it with no community wrapper.",
       "OpenCode Go routes only minimax-m4, minimax-m3.1-flash, glm-5.4 and glm-5.3-flash (ids from opencode.ai/inference/go/v1/models, 2026-12-07)."
