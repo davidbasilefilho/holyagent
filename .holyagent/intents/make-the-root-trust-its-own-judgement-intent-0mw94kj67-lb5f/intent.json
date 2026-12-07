@@ -10,6 +10,7 @@
     "Release model: one release/0.3.0/feat/<change> branch and PR into release/0.3.0/integration; merge once reviewed and green."
   ],
   "revision": 1,
-  "state": "Open",
+  "state": "Closed",
+  "closeReason": "Audit 2026-12-07: landed ( PR #94 (in main via #98) )",
   "createdAt": "2026-11-09T10:35:16.880Z"
 }
