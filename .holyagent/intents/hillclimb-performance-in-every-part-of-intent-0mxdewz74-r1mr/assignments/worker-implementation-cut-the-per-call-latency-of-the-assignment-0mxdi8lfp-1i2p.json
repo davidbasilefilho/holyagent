@@ -5,7 +5,7 @@
   "roleTask": "Worker.implementation",
   "slug": "cut-the-per-call-latency-of-the",
   "objective": "Cut the per-call latency of the HolyAgent hooks and CLI measured in /home/user/holyagent-perf-bench/baseline.md, and remove the holyagent-cli handoff command",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [],
   "constraints": [
     "Six specialists work in parallel on this 4-core machine, each in its own worktree. Run gates as PATH=$HOME/.local/bin:$PATH bunx --no-install mise run <task>. Run only the tests of the files you change (bun test <paths>), plus mise run check and mise run lint, and mise run build when plugin or instruction sources change. Never run mise run verify or the full mise run test: the root runs the full suite once per branch, one at a time. Leave no background process.",
@@ -49,7 +49,9 @@
     "agentId": "a27d207ddc61f85af",
     "model": "sonnet",
     "effort": "high",
-    "startedAt": "2026-12-07T16:48:41.605Z"
+    "startedAt": "2026-12-07T16:48:41.605Z",
+    "finishedAt": "2026-12-07T18:03:33.309Z"
   },
+  "result": "Split the hook and agent bundles and removed the handoff command at 4ddd7d9, opened as PR #243.\nevidence:\nHook and CLI per-call wall time, measured with the same method and workloads as /home/user/holyagent-perf-bench/baseline.md, falls against that baseline, with before and after numbers and run counts in the report: alternating warm runs, N=15 (21 under load), medians; the cloud gate went from 145 to 51 ms, root-rules from 140 to 49 ms, agent-launch from 147 to 111 ms, and CLI vcs commit from 233 to 186 ms; the full table is in PR #243.\nThe holyagent-cli handoff command, docs/handoff.md, the command's tests and its mentions in CLI help, catalogs and docs are gone: removed from the commands, catalog, help, docs and tests; the core handoff API remains as a follow-up.\nEvery hook and CLI command keeps its output and exit codes; the tests of the changed files, mise run check and mise run lint pass: the parity test matches the full CLI for 11 payloads across 5 hooks; exit codes and outputs are identical except help; the targeted suites, check, lint and the format check pass.\n",
   "createdAt": "2026-12-07T16:48:41.605Z"
 }
