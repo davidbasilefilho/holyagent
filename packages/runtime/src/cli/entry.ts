@@ -1,6 +1,9 @@
 import { Effect } from "effect"
 
 import { hasCode } from "../state/files.ts"
+import { harnessOf } from "../telemetry/folder.ts"
+import { commandName, recordRun } from "../telemetry/record.ts"
+import { COMMANDS } from "./commands.ts"
 import { StdinMissing } from "./errors.ts"
 import { type Result, run } from "./program.ts"
 import { stdin } from "./stdin.ts"
@@ -81,5 +84,14 @@ export const main = (
       yield* write(process.stdout, stdout)
       yield* write(process.stderr, stderr)
       process.exitCode = result.code
+      // The public installer is not a hook or agent run, and has no plugin data folder.
+      if (surface !== "public")
+        yield* recordRun({
+          command: commandName(argv, COMMANDS),
+          durationMs: performance.now(),
+          exitCode: result.code,
+          harness: harnessOf(process.env),
+          env: process.env,
+        })
     }),
   )

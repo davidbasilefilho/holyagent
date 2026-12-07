@@ -6,6 +6,8 @@ import { dirname, join } from "node:path"
 import { decode } from "@toon-format/toon"
 import { $ } from "bun"
 
+import "./fixtures.ts"
+
 const dist = join(import.meta.dir, "../../integrations/pi/dist")
 const windows = process.platform === "win32"
 

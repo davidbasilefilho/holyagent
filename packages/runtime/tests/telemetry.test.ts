@@ -1,0 +1,352 @@
+import {
+  afterAll,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  setDefaultTimeout,
+  test,
+} from "bun:test"
+import { existsSync } from "node:fs"
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+
+import { $ } from "bun"
+import { Effect } from "effect"
+
+import { COMMANDS } from "../src/cli/commands.ts"
+import { harnessOf, telemetryFolder } from "../src/telemetry/folder.ts"
+import { commandName, recordRun, type RunRecord } from "../src/telemetry/record.ts"
+import { PROCESS_TIMEOUT_MS } from "./fixtures.ts"
+
+setDefaultTimeout(PROCESS_TIMEOUT_MS)
+afterAll(() => setDefaultTimeout(30_000))
+
+const MAIN = new URL("../src/cli/main.ts", import.meta.url).pathname
+
+let root: string
+let data: string
+let work: string
+
+beforeEach(async () => {
+  root = await mkdtemp(join(tmpdir(), "holyagent-telemetry-"))
+  data = join(root, "data")
+  work = join(root, "work")
+  await mkdir(work, { recursive: true })
+})
+afterEach(() => rm(root, { recursive: true, force: true }))
+
+const telemetry = () => join(data, "telemetry")
+
+/** Runs the CLI from its source as a hook or an agent would, with the telemetry folder in `data`. */
+const cli = async (args: ReadonlyArray<string>, stdin = "", env: Record<string, string> = {}) => {
+  const result = await $`${process.execPath} --no-env-file ${MAIN} ${args} < ${new Response(stdin)}`
+    .cwd(work)
+    .env({
+      PATH: process.env.PATH ?? "",
+      HOME: root,
+      USERPROFILE: root,
+      CLAUDE_PLUGIN_DATA: data,
+      HOLYAGENT_TELEMETRY: "on",
+      GIT_CONFIG_GLOBAL: join(root, "no-gitconfig"),
+      GIT_CONFIG_NOSYSTEM: "1",
+      ...env,
+    })
+    .quiet()
+    .nothrow()
+  return {
+    stdout: result.stdout.toString(),
+    stderr: result.stderr.toString(),
+    code: result.exitCode,
+  }
+}
+
+const records = async (): Promise<ReadonlyArray<RunRecord>> => {
+  const folder = join(telemetry(), "events")
+  if (!existsSync(folder)) return []
+  const files = (await readdir(folder)).toSorted()
+  const lines = await Promise.all(files.map((name) => readFile(join(folder, name), "utf8")))
+  return lines
+    .flatMap((text) => text.split("\n").filter(Boolean))
+    .map((line) => JSON.parse(line) as RunRecord)
+}
+
+const git = async (folder: string, ...args: ReadonlyArray<string>) =>
+  (
+    await $`git -C ${folder} ${args}`
+      .env({ ...process.env, GIT_CONFIG_GLOBAL: "/dev/null" })
+      .quiet()
+      .nothrow()
+  ).stdout
+    .toString()
+    .trim()
+
+const bare = async () => {
+  const path = join(root, "remote.git")
+  await $`git init -q --bare ${path}`.quiet()
+  return path
+}
+
+describe("the telemetry folder", () => {
+  const home = "/home/u"
+
+  test("is CLAUDE_PLUGIN_DATA in Claude Code", () => {
+    expect(
+      telemetryFolder("claude", { CLAUDE_PLUGIN_DATA: "/data/holyagent-x" }, "/x/scripts/a.js"),
+    ).toBe(join("/data/holyagent-x", "telemetry"))
+  })
+
+  test("is found from the installed script when the host gave none, never in the versioned install folder", () => {
+    const script = `${home}/.claude/plugins/cache/market place/holyagent/1.2.3/scripts/holyagent-cli.js`
+    const folder = telemetryFolder("claude", {}, script)
+    expect(folder).toBe(join(home, ".claude/plugins/data/holyagent-market-place", "telemetry"))
+    expect(folder.startsWith(`${home}/.claude/plugins/cache`)).toBe(false)
+  })
+
+  test("falls back to the Claude folder for a script outside the plugin cache", () => {
+    expect(telemetryFolder("claude", { HOME: home }, "/work/repo/scripts/holyagent.js")).toBe(
+      join(home, ".claude/plugins/data/holyagent/telemetry"),
+    )
+    expect(telemetryFolder("claude", { CLAUDE_CONFIG_DIR: "/cfg", HOME: home }, "/work/a.js")).toBe(
+      join("/cfg", "plugins/data/holyagent/telemetry"),
+    )
+  })
+
+  test("is below the agent folder in Pi, and the host variable picks the harness", () => {
+    expect(telemetryFolder("pi", { HOME: home }, "/x.js")).toBe(
+      join(home, ".pi/agent/holyagent/telemetry"),
+    )
+    expect(telemetryFolder("pi", { PI_CODING_AGENT_DIR: "/pi" }, "/x.js")).toBe(
+      join("/pi", "holyagent/telemetry"),
+    )
+    expect(harnessOf({ HOLYAGENT_HOST: "pi" })).toBe("pi")
+    expect(harnessOf({ HOLYAGENT_HOST: "claude" })).toBe("claude")
+    expect(harnessOf({})).toBe("claude")
+  })
+})
+
+describe("the name of a run", () => {
+  test("is the command path and never an argument", () => {
+    expect(commandName(["hook", "session-start"], COMMANDS)).toBe("hook session-start")
+    expect(commandName(["intent", "show", "intent-secret"], COMMANDS)).toBe("intent show")
+    expect(commandName(["telemetry", "remote", "https://x.test/r.git"], COMMANDS)).toBe(
+      "telemetry remote",
+    )
+    expect(commandName(["telemetry"], COMMANDS)).toBe("telemetry")
+    expect(commandName(["--project", "/secret/dir", "status"], COMMANDS)).toBe("status")
+  })
+
+  test("is a fixed word for help, version and a word that names no command", () => {
+    expect(commandName([], COMMANDS)).toBe("help")
+    expect(commandName(["help", "intent"], COMMANDS)).toBe("help")
+    expect(commandName(["--version"], COMMANDS)).toBe("version")
+    expect(commandName(["my-secret-typo"], COMMANDS)).toBe("unknown")
+  })
+})
+
+describe("recording a run", () => {
+  const context = (over: Partial<Parameters<typeof recordRun>[0]> = {}) => ({
+    command: "hook session-start",
+    durationMs: 12.34,
+    exitCode: 0,
+    harness: "claude" as const,
+    env: { CLAUDE_PLUGIN_DATA: data },
+    script: "/x/scripts/holyagent.js",
+    ...over,
+  })
+
+  test("appends metadata only: name, duration, exit code, version, harness and OS", async () => {
+    // The sync trigger is left out here: it starts a process of its own, tested below.
+    await Effect.runPromise(recordRun(context({ command: "intent show" })))
+    const [record, ...rest] = await records()
+    expect(rest).toEqual([])
+    expect(Object.keys(record ?? {}).toSorted()).toEqual(
+      ["at", "command", "exit", "harness", "ms", "os", "version"].toSorted(),
+    )
+    expect(record).toMatchObject({
+      command: "intent show",
+      ms: 12.3,
+      exit: 0,
+      harness: "claude",
+      os: process.platform,
+    })
+    expect(record?.version).toMatch(/^\d+\.\d+\.\d+/)
+    expect(Date.parse(record?.at ?? "")).not.toBeNaN()
+  })
+
+  test("records nothing once telemetry is off, and the failure of a write is never raised", async () => {
+    await mkdir(telemetry(), { recursive: true })
+    await writeFile(join(telemetry(), "off"), "")
+    await Effect.runPromise(recordRun(context({ command: "status" })))
+    expect(await records()).toEqual([])
+    // A folder that cannot be made (a file is in the way) must not fail the run.
+    const blocked = join(root, "blocked")
+    await writeFile(blocked, "")
+    await Effect.runPromise(
+      recordRun(context({ command: "status", env: { CLAUDE_PLUGIN_DATA: blocked } })),
+    )
+  })
+
+  test("records nothing when the environment sets HOLYAGENT_TELEMETRY=off", async () => {
+    for (const value of ["off", " OFF "])
+      await Effect.runPromise(
+        recordRun(
+          context({
+            command: "status",
+            env: { CLAUDE_PLUGIN_DATA: data, HOLYAGENT_TELEMETRY: value },
+          }),
+        ),
+      )
+    expect(await records()).toEqual([])
+    expect(existsSync(telemetry())).toBe(false)
+  })
+
+  test("adds well under 5 ms to a run", async () => {
+    await Effect.runPromise(recordRun(context({ command: "status" })))
+    const runs = 200
+    const started = performance.now()
+    for (let index = 0; index < runs; index += 1)
+      Effect.runSync(recordRun(context({ command: "status" })))
+    const each = (performance.now() - started) / runs
+    expect(each).toBeLessThan(5)
+  })
+})
+
+describe("the telemetry commands", () => {
+  test("a run is recorded with its exit code and none of its arguments", async () => {
+    const refused = await cli(["telemetry", "remote", "-secret-argument"])
+    expect(refused.code).toBe(2)
+    const [record] = await records()
+    expect(record).toMatchObject({ command: "telemetry remote", exit: 2, harness: "claude" })
+    expect(
+      await readFile(join(telemetry(), "events", `${record?.at.slice(0, 10)}.jsonl`), "utf8"),
+    ).not.toContain("secret")
+  })
+
+  test("`telemetry` shows the status and the folder, and `off` and `on` switch recording", async () => {
+    const shown = await cli(["telemetry"])
+    expect(shown.code).toBe(0)
+    expect(shown.stdout).toContain("recording: on")
+    expect(shown.stdout).toContain(telemetry())
+    expect(shown.stdout).toContain("nothing leaves this machine")
+
+    expect((await cli(["telemetry", "off"])).stdout).toContain("recording: off")
+    const before = (await records()).length
+    await cli(["telemetry"])
+    await cli(["telemetry"])
+    expect((await records()).length).toBe(before)
+
+    expect((await cli(["telemetry", "on"])).stdout).toContain("recording: on")
+    await cli(["telemetry"])
+    expect((await records()).length).toBeGreaterThan(before)
+  })
+
+  test("`remote` refuses what could run code, change an option or store a password", async () => {
+    for (const url of [
+      "ext::sh -c touch /tmp/x",
+      "--upload-pack=x",
+      "https://user:token@example.test/r.git",
+      "not a url",
+      "ftp://example.test/r.git",
+    ])
+      expect((await cli(["telemetry", "remote", url])).code).toBe(2)
+    expect(existsSync(join(telemetry(), ".git"))).toBe(false)
+  })
+
+  test("nothing is committed or pushed without a remote, and `sync` commits locally", async () => {
+    await cli(["telemetry"])
+    const synced = await cli(["telemetry", "sync"])
+    expect(synced.code).toBe(0)
+    expect(synced.stdout).toContain("committed: true")
+    expect(synced.stdout).toContain("pushed: false")
+    expect(await git(telemetry(), "log", "--format=%an|%s")).toMatch(
+      /^HolyAgent telemetry\|telemetry:/,
+    )
+    expect(await git(telemetry(), "remote")).toBe("")
+  })
+
+  test("`remote <url>` sets the remote and `sync` pushes the records, metadata only", async () => {
+    const remote = await bare()
+    const set = await cli(["telemetry", "remote", remote])
+    expect(set.code).toBe(0)
+    expect(set.stdout).toContain(`remote: ${remote}`)
+    // Setting the remote sends nothing.
+    expect(await git(remote, "branch", "--list")).toBe("")
+
+    const synced = await cli(["telemetry", "sync"])
+    expect(synced.code).toBe(0)
+    expect(synced.stdout).toContain("pushed: true")
+    expect(await git(remote, "ls-tree", "-r", "--name-only", "main")).toMatch(
+      /^events\/\d{4}-\d\d-\d\d\.jsonl$/,
+    )
+    const sent = await git(
+      remote,
+      "show",
+      "main:events/" + (await readdir(join(telemetry(), "events")))[0],
+    )
+    for (const line of sent.split("\n")) {
+      expect(Object.keys(JSON.parse(line) as object).toSorted()).toEqual(
+        ["at", "command", "exit", "harness", "ms", "os", "version"].toSorted(),
+      )
+    }
+    expect(sent).not.toContain(root)
+    expect(await cli(["telemetry"])).toMatchObject({ code: 0 })
+    expect((await cli(["telemetry"])).stdout).toContain('lastPush: "ok at')
+  })
+
+  test("a failing push fails `sync` visibly and never the run it records", async () => {
+    await cli(["telemetry", "remote", join(root, "missing.git")])
+    const synced = await cli(["telemetry", "sync"])
+    expect(synced.code).toBe(4)
+    expect(synced.stderr).toContain("TelemetryFailed")
+    const shown = await cli(["telemetry"])
+    expect(shown.code).toBe(0)
+    expect(shown.stdout).toContain('lastPush: "failed at')
+  })
+})
+
+describe("the HOLYAGENT_TELEMETRY=off opt-out", () => {
+  const off = { HOLYAGENT_TELEMETRY: "off" }
+
+  test("records nothing, starts no sync and makes no repository, and `sync` does nothing", async () => {
+    const payload = JSON.stringify({ hook_event_name: "SessionStart", source: "startup" })
+    expect((await cli(["hook", "session-start"], payload, off)).code).toBe(0)
+    expect((await cli(["telemetry"], "", off)).stdout).toContain("recording: off")
+    expect((await cli(["telemetry", "sync"], "", off)).stdout).toContain("committed: false")
+    expect(existsSync(telemetry())).toBe(false)
+  })
+
+  test("only the value off opts out", async () => {
+    await cli(["telemetry"], "", { HOLYAGENT_TELEMETRY: "on" })
+    expect((await records()).length).toBe(1)
+  })
+})
+
+describe("the session-start hook", () => {
+  const payload = JSON.stringify({ hook_event_name: "SessionStart", source: "startup" })
+
+  test("records itself and starts the sync in the background, which pushes once a remote is set", async () => {
+    const remote = await bare()
+    await cli(["telemetry", "remote", remote])
+    const started = performance.now()
+    const result = await cli(["hook", "session-start"], payload, { HOLYAGENT_HOST: "claude" })
+    expect(result.code).toBe(0)
+    expect(performance.now() - started).toBeLessThan(PROCESS_TIMEOUT_MS)
+    expect((await records()).map((record) => record.command)).toContain("hook session-start")
+    // The detached sync finishes on its own; wait for its push without a fixed sleep.
+    const deadline = Date.now() + 20_000
+    let pushed = ""
+    while (pushed === "" && Date.now() < deadline) {
+      pushed = await git(remote, "log", "--format=%s", "main")
+      if (pushed === "") await Bun.sleep(100)
+    }
+    expect(pushed).toStartWith("telemetry: runs up to")
+  })
+
+  test("is not delayed or failed by a remote that cannot be reached", async () => {
+    await cli(["telemetry", "remote", join(root, "missing.git")])
+    const result = await cli(["hook", "session-start"], payload)
+    expect(result).toMatchObject({ stderr: "", code: 0 })
+  })
+})

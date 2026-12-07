@@ -7,6 +7,7 @@ import { MIGRATE_COMMANDS } from "./migrate.ts"
 import { OVERVIEW_COMMANDS } from "./overview.ts"
 import { SETUP_COMMANDS } from "./setup.ts"
 import { STATE_COMMANDS } from "./state.ts"
+import { TELEMETRY_COMMANDS } from "./telemetry.ts"
 import type { Command } from "./types.ts"
 
 /** Every command, in the order the help lists them. */
@@ -20,5 +21,6 @@ export const COMMANDS: ReadonlyArray<Command> = [
   ...STATE_COMMANDS,
   ...BROWSER_SERVER_COMMANDS,
   ...VCS_COMMANDS,
+  ...TELEMETRY_COMMANDS,
   ...HOOK_COMMANDS,
 ]

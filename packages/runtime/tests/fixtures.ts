@@ -5,6 +5,15 @@ import type { Intent } from "../src/domain/intent.ts"
 import type { Project } from "../src/domain/project.ts"
 import type { SpecialistEntry } from "../src/domain/specialists.ts"
 
+/**
+ * The environment entry that keeps a spawned CLI or hook from recording telemetry into the
+ * developer's real data folder. Every spawn that builds its own environment spreads it; this module
+ * also sets it in the test process, so a child that inherits the environment gets it too. The
+ * telemetry tests set it to `on` themselves.
+ */
+export const TELEMETRY_OFF: Readonly<Record<string, string>> = { HOLYAGENT_TELEMETRY: "off" }
+Object.assign(process.env, TELEMETRY_OFF)
+
 /** A fixed instant every fixture is relative to. */
 export const NOW = "2026-01-02T12:00:00.000Z"
 

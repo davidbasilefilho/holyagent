@@ -5,6 +5,7 @@ import { dirname, join } from "node:path"
 
 import { $ } from "bun"
 
+import { TELEMETRY_OFF } from "../../../runtime/tests/fixtures.ts"
 import { completeSetup } from "../../../runtime/tests/setup-fixture.ts"
 import { cleanup, GIT_ENV, initRepo, seed, sh } from "../../../runtime/tests/vcs-fixtures.ts"
 import { freshPlugin } from "./built.ts"
@@ -25,7 +26,13 @@ afterAll(async () => {
 })
 
 const bundle = join(await freshPlugin, "scripts", "holyagent.js")
-const env = () => ({ ...GIT_ENV, ...pathEnv([BUN_FOLDER]), ...systemEnv(), HOME: home })
+const env = () => ({
+  ...TELEMETRY_OFF,
+  ...GIT_ENV,
+  ...pathEnv([BUN_FOLDER]),
+  ...systemEnv(),
+  HOME: home,
+})
 
 /** Runs the built CLI with the text on stdin, as the hooks do, and times it. */
 const cli = async (args: ReadonlyArray<string>, stdin: string, cwd: string) => {
