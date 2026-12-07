@@ -12,7 +12,7 @@
     "user-busy announces on entry that pending questions will be asked when the user says they are back, and asks them all through the question tool when the user returns.",
     "Work on a dev-based branch in a worktree with one PR to dev; behavior changes start in requirements/ and reach every family with coverage."
   ],
-  "revision": 10,
+  "revision": 11,
   "state": "Open",
   "goal": {
     "criteria": [
@@ -129,19 +129,26 @@
         "text": "no user busy quando o user disser que não está mais ocupado deve fazer as perguntas. e quando o agente rodar o user busy ele deve mencionar que ele irá fazer qualquer pergunta que tiver quando o usuário falar que está de volta ou não está mais ocupado",
         "source": "user",
         "kind": "check"
+      },
+      {
+        "id": "c19",
+        "text": "esse tipo de coisa mata o modo ocupado",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c20",
+        "text": "While the user is busy, the root calls no tool that opens an approval prompt (environment updates, credential forms, permission-gated actions); it parks them for the user's return",
+        "source": "addition",
+        "why": "checkable",
+        "kind": "check"
       }
     ],
-    "issued": 18,
+    "issued": 20,
     "assumptions": [
       "Running work that suppresses the reminder includes the session's own foreground and background tasks and its children (subagents, workflows, child cloud sessions); user: 'mas naquela sessão ou sendo filho dessa sessão' and 'é importante não dar esse lembrete quando tem tarefa rodando'.",
       "User, binding: 'os pacotes desse repo devem ter todos a mesma versão sempre vindo de one source of truth' - every new package or plugin (the standalone Pi npm package and Codex plugins included) takes its version from the root package.json through mise run build, and scripts/bump-version.test.ts covers it."
-    ],
-    "baseline": {
-      "summary": "dev 12ef606 plugin 0.4.4: observed failures B1-B7, one failing test, no idle reminder, snooze, park, user-busy return questions, standalone split only on Claude",
-      "evidence": "/tmp/claude-0/s/241117338394/scratchpad/baseline.md",
-      "revision": 10,
-      "at": "2026-12-07T11:21:22.398Z"
-    }
+    ]
   },
   "createdAt": "2026-12-07T11:04:47.078Z"
 }
