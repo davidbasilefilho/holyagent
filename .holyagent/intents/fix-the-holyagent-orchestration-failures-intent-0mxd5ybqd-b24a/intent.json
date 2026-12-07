@@ -9,7 +9,7 @@
     "Auto compaction stays Claude Code's default; setup writes no window.",
     "Work on a dev-based branch in a worktree with one PR to dev; behavior changes start in requirements/ and reach every family with coverage."
   ],
-  "revision": 3,
+  "revision": 4,
   "state": "Open",
   "goal": {
     "criteria": [
@@ -76,9 +76,22 @@
         "text": "na verdade se puder remover o holyagent-cli rg/fd completamente e deixar usar o que tem na plataforma. não é para ter rg/fd distribuido",
         "source": "user",
         "kind": "check"
+      },
+      {
+        "id": "c11",
+        "text": "não tinha listado nada para mim. se puder arrumar esse tipo de comportamento",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c12",
+        "text": "An answer to a user question, including one asked mid-turn, appears in full in the turn's final message, because the app condenses text written between tool calls",
+        "source": "addition",
+        "why": "checkable",
+        "kind": "check"
       }
     ],
-    "issued": 10,
+    "issued": 12,
     "assumptions": []
   },
   "createdAt": "2026-12-07T11:04:47.078Z"
