@@ -9,7 +9,7 @@ import { AgentId } from "./ids.ts"
 import { decodeInput } from "./input.ts"
 import { Text, Timestamp } from "./primitives.ts"
 import { type Change, findAssignment, findIntent, type Project } from "./project.ts"
-import { dispatchBlock } from "./readiness.ts"
+import { dispatchBlock, workTreeValue } from "./readiness.ts"
 import { Effort, Model, routeFor } from "./route.ts"
 import { bindSpecialist, pruneRegistry, type Registry, releaseSpecialist } from "./specialists.ts"
 
@@ -34,11 +34,12 @@ export interface Dispatched extends Change {
  * Validates an Assignment (see {@link dispatchBlock}) and reserves it: Ready becomes Running and,
  * when the directive continues a warm specialist, that specialist is bound to it at once, so a
  * second dispatch cannot take it and its history is complete even if the launch is never recorded.
- * `workTree` is the key of the work tree it is dispatched from: it is recorded with the run, and
- * only Running writers of that work tree (or of an unknown one) can hold its paths. Specialists
- * that are idle past the cache window are dropped from the registry (see {@link pruneRegistry}).
- * With a `budget` in `site`, a writer that would exceed it is refused with OverBudget, after the
- * other rules, and stays Ready. A refusal changes nothing.
+ * `workTree` is the key of the work tree it is dispatched from: it is recorded with the run, with
+ * the work tree's root (`site.workTreeRoot`) next to it, and only Running writers of that work tree
+ * (or of an unknown one) can hold its paths. Specialists that are idle past the cache window are
+ * dropped from the registry (see {@link pruneRegistry}). With a `budget` in `site`, a writer that
+ * would exceed it is refused with OverBudget, after the other rules, and stays Ready. A refusal
+ * changes nothing.
  */
 export const dispatch = (
   project: Project,
@@ -70,7 +71,7 @@ export const dispatch = (
         effort: route.effort,
         ...(config.intendedLaunch === undefined ? {} : { intendedLaunch: config.intendedLaunch }),
         startedAt: now,
-        ...(workTree === undefined ? {} : { workTree }),
+        ...(workTree === undefined ? {} : { workTree: workTreeValue(workTree, site.workTreeRoot) }),
       },
     }
     return {
@@ -127,7 +128,7 @@ export const startDirect = (
         model,
         effort,
         startedAt: now,
-        ...(workTree === undefined ? {} : { workTree }),
+        ...(workTree === undefined ? {} : { workTree: workTreeValue(workTree, workTreeRoot) }),
       },
     }
     return { assignment: running, assignments: [running] } satisfies Change & {

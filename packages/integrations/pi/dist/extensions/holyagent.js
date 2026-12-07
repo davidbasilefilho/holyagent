@@ -10469,7 +10469,7 @@ class OwnershipConflict extends TaggedError2("OwnershipConflict") {
 
 class OverBudget extends TaggedError2("OverBudget") {
   get message() {
-    return `${this.id} stays Ready: ${this.running} writers are already Running on this machine and its budget is ${this.writers}, limited by ${this.limit} (${this.detail}). Wait for ${this.waitFor}, then dispatch again`;
+    return `${this.id} stays Ready: ${this.running} writers are already Running on this machine and its budget is ${this.writers}, limited by ${this.limit} (${this.detail}). Wait for ${this.waitFor}, then dispatch it again by id`;
   }
 }
 
@@ -11258,18 +11258,22 @@ var targetsOf = (assignment) => (assignment.operationalResources ?? []).map(({ t
 var comparable = (path) => path.replaceAll("\\", "/").replace(/\/+$/, "");
 var overlappingTarget = (targets, others) => targets.find((target) => others.some((other) => pathsOverlap(comparable(target), comparable(other))));
 var underRoot = (root, path) => path === WHOLE_TREE ? root : `${comparable(root)}/${path}`;
+var ROOT_SEPARATOR = "@";
+var workTreeValue = (key, root) => root === undefined ? key : `${key}${ROOT_SEPARATOR}${root}`;
+var workTreeParts = (value) => {
+  const at = value.indexOf(ROOT_SEPARATOR);
+  return at < 0 ? { key: value } : { key: value.slice(0, at), root: value.slice(at + 1) };
+};
 var writersConflict = (assignment, running, place) => {
   const ours = targetsOf(assignment);
   const theirs = targetsOf(running);
   const { sameTree, root } = place;
-  const absolute = (paths) => root === undefined ? undefined : paths.map((path) => underRoot(root, path));
-  const against = (targets, paths, applies) => {
-    if (!applies || targets.length === 0 || paths.length === 0)
+  const against = (targets, paths, base) => {
+    if (targets.length === 0 || paths.length === 0)
       return;
-    const owned = absolute(paths);
-    return owned === undefined ? targets[0] : overlappingTarget(targets, owned);
+    return base === undefined ? targets[0] : overlappingTarget(targets, paths.map((path) => underRoot(base, path)));
   };
-  return overlappingTarget(ours, theirs) ?? (sameTree ? firstOverlap(assignment.ownershipPaths, running.ownershipPaths) : undefined) ?? against(ours, running.ownershipPaths, sameTree) ?? against(theirs, assignment.ownershipPaths, sameTree || root !== undefined);
+  return overlappingTarget(ours, theirs) ?? (sameTree ? firstOverlap(assignment.ownershipPaths, running.ownershipPaths) : undefined) ?? against(ours, running.ownershipPaths, place.runningRoot ?? (sameTree ? root : undefined)) ?? (sameTree || root !== undefined ? against(theirs, assignment.ownershipPaths, root) : undefined);
 };
 var dispatchBlock = (project, assignment, assumeAccepted = new Set, workTree, workTreeRoot) => {
   if (assignment.state !== "Ready")
@@ -11298,10 +11302,12 @@ var dispatchBlock = (project, assignment, assumeAccepted = new Set, workTree, wo
     for (const running of project.assignments) {
       if (running.state !== "Running" || !isWriter(running.roleTask))
         continue;
-      const elsewhere = running.specialist?.workTree;
+      const there = running.specialist?.workTree === undefined ? undefined : workTreeParts(running.specialist.workTree);
+      const here = workTree === undefined ? undefined : workTreeParts(workTree).key;
       const path = writersConflict(assignment, running, {
-        sameTree: workTree === undefined || elsewhere === undefined || elsewhere === workTree,
-        ...workTreeRoot === undefined ? {} : { root: workTreeRoot }
+        sameTree: here === undefined || there === undefined || there.key === here,
+        ...workTreeRoot === undefined ? {} : { root: workTreeRoot },
+        ...there?.root === undefined ? {} : { runningRoot: there.root }
       });
       if (path !== undefined)
         return new OwnershipConflict({ id: assignment.id, runningId: running.id, path });
@@ -11401,7 +11407,7 @@ var dispatch = (project, registry, assignmentId, now, config, workTree, site = {
       effort: route.effort,
       ...config.intendedLaunch === undefined ? {} : { intendedLaunch: config.intendedLaunch },
       startedAt: now,
-      ...workTree === undefined ? {} : { workTree }
+      ...workTree === undefined ? {} : { workTree: workTreeValue(workTree, site.workTreeRoot) }
     }
   };
   return {
@@ -11437,7 +11443,7 @@ var startDirect = (project, assignmentId, now, workTree, workTreeRoot) => gen2(f
       model,
       effort,
       startedAt: now,
-      ...workTree === undefined ? {} : { workTree }
+      ...workTree === undefined ? {} : { workTree: workTreeValue(workTree, workTreeRoot) }
     }
   };
   return { assignment: running, assignments: [running] };
@@ -11525,7 +11531,17 @@ var closeAssignment = (project, registry, assignmentId, input, now) => gen2(func
   };
 });
 
-import { mkdir as mkdir3, readdir, readFile as readFile3, stat as stat2, unlink, utimes, writeFile as writeFile3 } from "node:fs/promises";
+import {
+  link as link2,
+  mkdir as mkdir3,
+  readdir,
+  readFile as readFile3,
+  rename as rename3,
+  stat as stat2,
+  unlink,
+  utimes,
+  writeFile as writeFile3
+} from "node:fs/promises";
 import { availableParallelism, freemem, loadavg } from "node:os";
 import { join as join4 } from "node:path";
 class LeaseIo extends TaggedError2("LeaseIo") {
@@ -11546,12 +11562,12 @@ var alive = (pid) => {
     return hasCode(cause, "EPERM");
   }
 };
-var holder = (path) => io2(path, async () => {
+var holder = (path, staleAfter = STALE_MS) => io2(path, async () => {
   const [text, info] = await Promise.all([readFile3(path, "utf8"), stat2(path)]);
   const pid = Number.parseInt(text, 10);
-  if (Date.now() - info.mtimeMs > STALE_MS)
+  if (!Number.isNaN(pid) && !alive(pid))
     return "stale";
-  return Number.isNaN(pid) || alive(pid) ? "live" : "stale";
+  return Date.now() - info.mtimeMs > staleAfter ? "stale" : "live";
 }).pipe(catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6("free")));
 var leaseDirectory = (env, temp) => join4(env.TMPDIR || env.TEMP || env.TMP || temp, `holyagent-lease-${process.getuid?.() ?? process.env.USERNAME ?? "user"}`);
 var liveLeases = (directory) => io2(directory, () => readdir(directory)).pipe(catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6([])), flatMap2((names) => forEach2(names.filter((name) => FILE.test(name)), (name) => holder(join4(directory, name)))), map4((states) => states.filter((state) => state === "live").length));
@@ -11634,7 +11650,7 @@ import {
 } from "node:fs/promises";
 import { basename as basename2, dirname as dirname5, join as join9, relative, sep as sep2 } from "node:path";
 
-import { link as link2, lstat as lstat3, mkdir as mkdir4, open as open2, rename as rename3, rm as rm3, stat as stat3 } from "node:fs/promises";
+import { link as link3, lstat as lstat3, mkdir as mkdir4, open as open2, rename as rename4, rm as rm3, stat as stat3 } from "node:fs/promises";
 import { dirname as dirname2 } from "node:path";
 
 import { createHash } from "node:crypto";
@@ -11712,7 +11728,7 @@ var readOwner = (file) => readJson(LockOwner, file).pipe(orElseSucceed2(() => {
 }));
 var processAlive = (pid) => try_2({ try: () => process.kill(pid, 0), catch: (cause) => cause }).pipe(as2(true), catch_2((cause) => succeed6(!hasCode(cause, "ESRCH"))));
 var inTheWay = (file) => tryPromise2({ try: () => lstat3(file), catch: (cause) => cause }).pipe(as2(true), catch_2((cause) => succeed6(!hasCode(cause, "ENOENT"))));
-var putBack = (taken, file) => io(file, () => link2(taken, file)).pipe(catch_2((error) => hasCode(error.cause, "EEXIST") ? void_3 : inTheWay(file).pipe(flatMap2((present) => present ? void_3 : io(file, () => rename3(taken, file))))), ignore2);
+var putBack = (taken, file) => io(file, () => link3(taken, file)).pipe(catch_2((error) => hasCode(error.cause, "EEXIST") ? void_3 : inTheWay(file).pipe(flatMap2((present) => present ? void_3 : io(file, () => rename4(taken, file))))), ignore2);
 var breakIfStale = (file, authorize) => gen2(function* () {
   const owner = yield* readOwner(file);
   const stale = owner ? !(yield* processAlive(owner.pid)) : (yield* currentTimeMillis2) - (yield* io(file, () => stat3(file)).pipe(map4((item) => item.mtimeMs), orElseSucceed2(() => 0))) > UNREADABLE_STALE_MS;
@@ -11720,7 +11736,7 @@ var breakIfStale = (file, authorize) => gen2(function* () {
     return;
   yield* authorize;
   const taken = `${file}.stale-${crypto.randomUUID()}`;
-  const moved = yield* io(file, () => rename3(file, taken)).pipe(as2(true), catch_2(() => succeed6(false)));
+  const moved = yield* io(file, () => rename4(file, taken)).pipe(as2(true), catch_2(() => succeed6(false)));
   if (!moved)
     return;
   const claimedMeanwhile = (yield* readOwner(taken))?.token !== owner?.token;
@@ -11791,7 +11807,7 @@ var withStateLock = (directory, use, patience = STATE_PATIENCE, authorize = void
 
 import { createHash as createHash3, randomUUID } from "node:crypto";
 import { constants as constants2 } from "node:fs";
-import { link as link4, lstat as lstat5, mkdir as mkdir6, open as open4, realpath as realpath3, rename as rename5, rm as rm5, unlink as unlink2 } from "node:fs/promises";
+import { link as link5, lstat as lstat5, mkdir as mkdir6, open as open4, realpath as realpath3, rename as rename6, rm as rm5, unlink as unlink2 } from "node:fs/promises";
 import { dirname as dirname4, isAbsolute as isAbsolute3, join as join6, resolve as resolve4 } from "node:path";
 
 var sameMigrationIdentity = (left, right) => left.ino !== 0n && left.dev === right.dev && left.ino === right.ino;
@@ -11799,7 +11815,7 @@ var sameMigrationIdentity = (left, right) => left.ino !== 0n && left.dev === rig
 import { execFile } from "node:child_process";
 import { createHash as createHash2 } from "node:crypto";
 import { constants } from "node:fs";
-import { link as link3, lstat as lstat4, mkdir as mkdir5, open as open3, readdir as readdir2, realpath as realpath2, rename as rename4, rm as rm4 } from "node:fs/promises";
+import { link as link4, lstat as lstat4, mkdir as mkdir5, open as open3, readdir as readdir2, realpath as realpath2, rename as rename5, rm as rm4 } from "node:fs/promises";
 import { basename, dirname as dirname3, isAbsolute as isAbsolute2, join as join5, resolve as resolve3 } from "node:path";
 import { promisify } from "node:util";
 var MigrationJournalFile = Struct({
@@ -12140,10 +12156,10 @@ var write = async (location, record, create) => {
     await handle.close();
     handle = undefined;
     if (create) {
-      await link3(temporary, location.path);
+      await link4(temporary, location.path);
       await rm4(temporary);
     } else
-      await rename4(temporary, location.path);
+      await rename5(temporary, location.path);
     await syncDirectory(location);
   } finally {
     await handle?.close().catch(() => {});
@@ -12377,7 +12393,7 @@ var publishMigrationFiles = (options) => gen2(function* () {
       }
       yield* operation2(path, () => {
         terminal(path, options.authorize, options.terminalAuthorize);
-        return existing === undefined ? link4(temporary, path) : rename5(temporary, path);
+        return existing === undefined ? link5(temporary, path) : rename6(temporary, path);
       }).pipe(uninterruptible2);
     }), (preparation) => sync2(() => {
       preparation.catch(() => {}).then(async () => {
@@ -12476,7 +12492,7 @@ var readMigrationSource = (options) => operation2(options.root, async () => {
 
 import { createHash as createHash4, randomUUID as randomUUID2 } from "node:crypto";
 import { constants as constants3 } from "node:fs";
-import { copyFile, mkdtemp, open as open5, readFile as readFile4, rename as rename6, rm as rm6, writeFile as writeFile4 } from "node:fs/promises";
+import { copyFile, mkdtemp, open as open5, readFile as readFile4, rename as rename7, rm as rm6, writeFile as writeFile4 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { isAbsolute as isAbsolute4, join as join7, resolve as resolve5 } from "node:path";
 var defaultRunner = ({ cwd, args, env, stdin }) => spawn("git", args, { cwd, env, stdin }).pipe(catchDefect2((cause) => fail5(new StateIo({ path: cwd, cause }))));
@@ -12663,7 +12679,7 @@ var publishMigrationIndex = (options) => gen2(function* () {
     });
     yield* options.authorize;
     yield* io(index, async () => {
-      await rename6(lock, index);
+      await rename7(lock, index);
       published = true;
     }).pipe(uninterruptible2);
   })), (handle) => io(lock, () => handle.close()).pipe(ignore2, andThen2(suspend2(() => published ? void_3 : io(lock, () => rm6(lock, { force: true })).pipe(ignore2)))));
@@ -15303,7 +15319,7 @@ var dispatch2 = (context, input) => gen2(function* () {
     const available = context.host === "pi" && source !== undefined && profile !== undefined && context.piModels !== undefined ? yield* context.piModels(source.config) : undefined;
     const budget = pinnedBudget(context.env[BUDGET_VARIABLE] ?? process.env[BUDGET_VARIABLE]) ?? writerBudget(yield* readMachine(leaseDirectory(context.env, tmpdir2())));
     const branch = yield* workTreeBranch(root, context.env);
-    return yield* update((snapshot) => gen2(function* () {
+    const result = yield* update((snapshot) => gen2(function* () {
       const id = "id" in request ? request.id : generated;
       let project = snapshot.project;
       if (!("id" in request)) {
@@ -15338,7 +15354,10 @@ var dispatch2 = (context, input) => gen2(function* () {
           ...selected.evidenceRevision === undefined ? {} : { evidenceRevision: selected.evidenceRevision }
         }
       };
-      const started = yield* dispatch(project, snapshot.specialists, id, at, execution, workTreeKey(root), { workTreeRoot: root, budget });
+      const attempt = yield* dispatch(project, snapshot.specialists, id, at, execution, workTreeKey(root), { workTreeRoot: root, budget }).pipe(map4((started) => ({ started })), catchTag2("OverBudget", (over) => ("id" in request) ? fail5(over) : succeed6({ over })));
+      if ("over" in attempt)
+        return { over: attempt.over, assignments: [assignment] };
+      const started = attempt.started;
       const agentName = agentFor(routeFor(assignment.roleTask), assignment.screen, context.execution.screenForm);
       const agent = context.host === "pi" ? agentName : `holyagent:${agentName}`;
       const firstPass = context.firstPass?.[assignment.roleTask];
@@ -15357,6 +15376,7 @@ var dispatch2 = (context, input) => gen2(function* () {
         launch: context.host === "pi" && source?.config.pi.enable === false ? {} : launch
       };
     }));
+    return "over" in result ? yield* result.over : result;
   }));
 });
 var start = (context, input) => gen2(function* () {
@@ -33954,6 +33974,10 @@ var CAPABILITIES2 = {
   "browser-server": {
     kind: "unsupported",
     reason: "A long-lived stdio server is not a model tool call."
+  },
+  "lease run": {
+    kind: "unsupported",
+    reason: "Running an arbitrary command under the heavy-check lease belongs to the host's shell, not a model tool call."
   },
   "vcs commit": {
     kind: "unsupported",

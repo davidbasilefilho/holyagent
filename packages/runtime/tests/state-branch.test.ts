@@ -434,6 +434,35 @@ describe("the state branch", () => {
     expect((await dispatchWith(second, "2")).code).toBe(0)
   })
 
+  test("a new draft dispatched over the writer budget is kept Ready under the id the refusal names", async () => {
+    const dir = await seeded.create()
+    await createIntent(dir, "Ship the parser")
+    const first = await planAssignment(dir, "Build the parser", "src/parser.ts")
+    const pinned = (budget: string) => ({ HOLYAGENT_WRITER_BUDGET: budget })
+    const dispatchWith = (input: object, budget: string) =>
+      vcs(dir, ["assignment", "dispatch"], fakeGitHub({}).layer, input, pinned(budget))
+    expect((await dispatchWith({ id: first }, "1")).code).toBe(0)
+
+    const held = await dispatchWith(
+      {
+        roleTask: "Worker.implementation",
+        objective: "Build the lexer",
+        criteria: [{ text: "works", blocking: true, dimension: "behavior" }],
+        evidence: ["tests"],
+        ownershipPaths: ["src/lexer.ts"],
+      },
+      "1",
+    )
+    expect(held.code).toBe(3)
+    const named = /(assignment-[a-z0-9-]+) stays Ready/.exec(held.stderr)?.[1]
+    expect(named).toBeDefined()
+    // The id in the refusal exists, Ready, so a later dispatch by id starts it.
+    expect((await holy(dir, ["assignment", "show", String(named)])).stdout).toContain("Ready")
+    const later = await dispatchWith({ id: String(named) }, "2")
+    expect(later.code).toBe(0)
+    expect((await holy(dir, ["assignment", "show", String(named)])).stdout).toContain("Running")
+  })
+
   test("the work tree of a Running writer is kept in the clone's local files, not in the shared record", async () => {
     const dir = await seeded.create()
     await createIntent(dir, "Ship the parser")

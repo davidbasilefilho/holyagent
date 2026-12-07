@@ -130,7 +130,7 @@ export class OverBudget extends Data.TaggedError("OverBudget")<{
 }> {
   /** The description shown to the user. */
   override get message() {
-    return `${this.id} stays Ready: ${this.running} writers are already Running on this machine and its budget is ${this.writers}, limited by ${this.limit} (${this.detail}). Wait for ${this.waitFor}, then dispatch again`
+    return `${this.id} stays Ready: ${this.running} writers are already Running on this machine and its budget is ${this.writers}, limited by ${this.limit} (${this.detail}). Wait for ${this.waitFor}, then dispatch it again by id`
   }
 }
 

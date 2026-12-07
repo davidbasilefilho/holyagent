@@ -1,5 +1,15 @@
-import { type FSWatcher, watch } from "node:fs"
-import { mkdir, readdir, readFile, stat, unlink, utimes, writeFile } from "node:fs/promises"
+import { type FSWatcher, readFileSync, unlinkSync, watch } from "node:fs"
+import {
+  link,
+  mkdir,
+  readdir,
+  readFile,
+  rename,
+  stat,
+  unlink,
+  utimes,
+  writeFile,
+} from "node:fs/promises"
 import { availableParallelism, freemem, loadavg } from "node:os"
 import { join } from "node:path"
 
@@ -43,14 +53,24 @@ const alive = (pid: number): boolean => {
   }
 }
 
-/** A lease file's holder: free (gone), live, or stale (its process died or stopped signalling). */
-const holder = (path: string): Effect.Effect<"free" | "live" | "stale", LeaseIo> =>
+/** How long a cleanup lock may stand; a takeover takes milliseconds, so an older one is abandoned. */
+const CLEANUP_STALE_MS = 10_000
+
+/**
+ * A lease file's holder: free (gone), live, or stale. A dead process id is stale whatever the age
+ * of the file; a live one is stale only when its file was not touched for `staleAfter`, since the
+ * id may belong to an unrelated process by now.
+ */
+const holder = (
+  path: string,
+  staleAfter = STALE_MS,
+): Effect.Effect<"free" | "live" | "stale", LeaseIo> =>
   io(path, async () => {
     const [text, info] = await Promise.all([readFile(path, "utf8"), stat(path)])
     const pid = Number.parseInt(text, 10)
-    if (Date.now() - info.mtimeMs > STALE_MS) return "stale" as const
     // A file just created has no process id yet; the heartbeat time alone speaks for it.
-    return Number.isNaN(pid) || alive(pid) ? ("live" as const) : ("stale" as const)
+    if (!Number.isNaN(pid) && !alive(pid)) return "stale" as const
+    return Date.now() - info.mtimeMs > staleAfter ? ("stale" as const) : ("live" as const)
   }).pipe(
     Effect.catchIf(
       (error) => hasCode(error.cause, "ENOENT"),
@@ -118,6 +138,69 @@ const created = (path: string) =>
     ),
   )
 
+const unlinked = (path: string) =>
+  io(path, () => unlink(path)).pipe(
+    Effect.catchIf(
+      (error) => hasCode(error.cause, "ENOENT"),
+      () => Effect.void,
+    ),
+  )
+
+/**
+ * Takes the cleanup lock of a slot, or returns false while another contender holds it. A lock that
+ * outlived its holder (the process died mid-takeover) is moved aside under a name of its own and
+ * judged again there: an abandoned one is dropped, and a live contender's, which another contender
+ * may have put in its place, is put back.
+ */
+const lockCleanup = (lock: string): Effect.Effect<boolean, LeaseIo> =>
+  Effect.gen(function* () {
+    if (yield* created(lock)) return true
+    if ((yield* holder(lock, CLEANUP_STALE_MS)) !== "stale") return false
+    const aside = `${lock}.${process.pid}.${crypto.randomUUID()}`
+    const moved = yield* io(lock, () => rename(lock, aside)).pipe(
+      Effect.as(true),
+      Effect.catchIf(
+        (error) => hasCode(error.cause, "ENOENT"),
+        () => Effect.succeed(false),
+      ),
+    )
+    if (moved && (yield* holder(aside, CLEANUP_STALE_MS)) !== "stale")
+      yield* io(lock, () => link(aside, lock)).pipe(
+        Effect.catchIf(
+          (error) => hasCode(error.cause, "EEXIST"),
+          () => Effect.void,
+        ),
+      )
+    if (moved) yield* unlinked(aside)
+    return yield* created(lock)
+  })
+
+/**
+ * Takes over a slot whose file is not live. Contenders that found the same stale file queue on the
+ * slot's cleanup lock, and only the one holding it judges the file again, removes it and creates
+ * its own, so a file created by the winner is never removed as if it were the stale one. Plain
+ * creation (`created`) needs no lock, since it only ever succeeds on a missing file.
+ */
+const takeOver = (path: string) => {
+  const lock = `${path}.cleanup`
+  return Effect.acquireUseRelease(
+    lockCleanup(lock),
+    (locked) =>
+      locked
+        ? holder(path).pipe(
+            Effect.flatMap((state) =>
+              state === "live"
+                ? Effect.succeed(false)
+                : (state === "stale" ? unlinked(path) : Effect.void).pipe(
+                    Effect.andThen(created(path)),
+                  ),
+            ),
+          )
+        : Effect.succeed(false),
+    (locked) => (locked ? Effect.ignore(unlinked(lock)) : Effect.void),
+  )
+}
+
 /** Takes the first free slot below `slots`, clearing the file of a dead holder, or undefined. */
 const tryAcquire = (directory: string, slots: number) =>
   Effect.gen(function* () {
@@ -125,13 +208,7 @@ const tryAcquire = (directory: string, slots: number) =>
       const path = join(directory, `heavy-${slot}.lease`)
       if (yield* created(path)) return { slot, path } satisfies Lease
       if ((yield* holder(path)) === "live") continue
-      yield* io(path, () => unlink(path)).pipe(
-        Effect.catchIf(
-          (error) => hasCode(error.cause, "ENOENT"),
-          () => Effect.void,
-        ),
-      )
-      if (yield* created(path)) return { slot, path } satisfies Lease
+      if (yield* takeOver(path)) return { slot, path } satisfies Lease
     }
     return undefined
   })
@@ -224,6 +301,37 @@ export const releaseLease = (lease: Lease) =>
     ),
     Effect.ignore,
   )
+
+/**
+ * Removes the lease file when this process still holds it, for a signal handler that must finish
+ * before the process exits. A file that is gone or taken by another process is left alone, and no
+ * failure escapes.
+ */
+export const releaseLeaseSync = (lease: Lease): void => {
+  try {
+    if (Number.parseInt(readFileSync(lease.path, "utf8"), 10) === process.pid)
+      unlinkSync(lease.path)
+  } catch {
+    // Gone already, or not ours to remove: the next contender clears a dead file.
+  }
+}
+
+/**
+ * Sends `signal` to the process group that `pid` leads (a process started as a group leader), so
+ * the programs it started receive it too; falls back to the process alone where no group answers. A
+ * process that is gone is left alone and no failure escapes, for use in a signal handler.
+ */
+export const signalGroup = (pid: number, signal: NodeJS.Signals): void => {
+  try {
+    process.kill(-pid, signal)
+  } catch {
+    try {
+      process.kill(pid, signal)
+    } catch {
+      // Already gone.
+    }
+  }
+}
 
 /** Shows the holder is alive for as long as it runs; never completes. */
 const heartbeat = (lease: Lease) =>

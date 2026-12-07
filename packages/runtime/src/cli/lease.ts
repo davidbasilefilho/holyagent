@@ -1,7 +1,12 @@
-import { unlinkSync } from "node:fs"
 import { tmpdir } from "node:os"
 
-import { type Lease, leaseDirectory, withLease } from "@holyagent/core/lease/lease.ts"
+import {
+  type Lease,
+  leaseDirectory,
+  releaseLeaseSync,
+  signalGroup,
+  withLease,
+} from "@holyagent/core/lease/lease.ts"
 import { spawn } from "@holyagent/core/state/process.ts"
 import { Effect } from "effect"
 
@@ -9,31 +14,43 @@ import { definedEnv } from "../setup/environment.ts"
 import { Usage } from "./errors.ts"
 import { type Command, Verbatim } from "./types.ts"
 
-/** The signals that end this process while the command runs; the command and the lease go with it. */
+/**
+ * The signals that end this process while the command runs; the command, everything it started and
+ * the lease go with it.
+ */
 const SIGNALS = [
   ["SIGINT", 130],
   ["SIGTERM", 143],
   ["SIGHUP", 129],
 ] as const
 
-/** Runs the command with this process's terminal; the exit code is the command's. */
+/**
+ * Runs the command with this process's terminal; the exit code is the command's. Where the system
+ * has process groups the command leads its own, so that a signal reaches what it started too and
+ * not the command alone.
+ */
 const inherited = (
   argv: ReadonlyArray<string>,
   call: { cwd: string; env: Record<string, string> },
   lease: Lease,
 ) =>
   Effect.callback<number>((resume) => {
+    const grouped = process.platform !== "win32"
     const child = Bun.spawn([...argv], {
       cwd: call.cwd,
       env: call.env,
       stdin: "inherit",
       stdout: "inherit",
       stderr: "inherit",
+      detached: grouped,
     })
+    // SIGTERM for every ending: a command started in the background of a script ignores SIGINT.
+    const stop = () => (grouped ? signalGroup(child.pid, "SIGTERM") : child.kill("SIGTERM"))
     const handlers = SIGNALS.map(([signal, code]) => {
       const handler = () => {
-        child.kill()
-        unlinkSync(lease.path)
+        // Neither step throws, so the exit below always comes, even for a lease already gone.
+        stop()
+        releaseLeaseSync(lease)
         process.exit(code)
       }
       process.once(signal, handler)
@@ -42,7 +59,8 @@ const inherited = (
     void child.exited.then((code) => resume(Effect.succeed(code)))
     return Effect.sync(() => {
       for (const [signal, handler] of handlers) process.removeListener(signal, handler)
-      child.kill()
+      // A command that already ended has nothing to stop, and its group id may be another's by now.
+      if (child.exitCode === null) stop()
     })
   }).pipe(
     Effect.catchDefect((cause) =>
@@ -61,7 +79,7 @@ const leaseRun: Command = {
   notes: [
     "write `lease run -- <command>` so that the command's own flags (such as --help) reach it. The command runs in the current folder with this environment",
     "waits for a free slot without polling and says why it waits; the slot count is derived from the machine's cores and free memory when the command asks (a 4-core machine runs one heavy check at a time)",
-    "the lease is a file in the OS temp folder, removed when the command ends; a process that dies without releasing it leaves a file the next contender clears, because its process id or heartbeat is dead. Nothing is written to the repository, the config or the state branch",
+    "the lease is a file in the OS temp folder, removed when the command ends or a SIGINT, SIGTERM or SIGHUP stops this process, which stops the command's whole process group too; a process that dies without releasing it leaves a file the next contender clears, because its process id or heartbeat is dead. Nothing is written to the repository, the config or the state branch",
     "the exit code is the command's (127 when it cannot start). On the agent CLI the command's stdout and stderr come back in the TOON result",
   ],
   flags: {},

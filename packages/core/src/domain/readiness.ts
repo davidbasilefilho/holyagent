@@ -41,40 +41,63 @@ const overlappingTarget = (
 const underRoot = (root: string, path: string): string =>
   path === WHOLE_TREE ? root : `${comparable(root)}/${path}`
 
+/** The separator between a work tree's key and its root in the value kept with a Running writer. */
+const ROOT_SEPARATOR = "@"
+
+/**
+ * The value kept as the work tree of a Running writer: the `key` that tells work trees apart, with
+ * the top folder `root` of the work tree next to it when it is known, so a later dispatch can read
+ * the writer's ownership paths as the absolute paths they name. The key never holds the separator.
+ */
+export const workTreeValue = (key: string, root?: string): string =>
+  root === undefined ? key : `${key}${ROOT_SEPARATOR}${root}`
+
+/** The key and, when it was recorded, the root of a value made by {@link workTreeValue}. */
+export const workTreeParts = (value: string): { readonly key: string; readonly root?: string } => {
+  const at = value.indexOf(ROOT_SEPARATOR)
+  return at < 0 ? { key: value } : { key: value.slice(0, at), root: value.slice(at + 1) }
+}
+
 /**
  * The path two writers collide on, or undefined when they can run together. Ownership paths collide
  * when they overlap and the writers share a work tree (`sameTree`, or a work tree not known).
  * Operational targets are absolute: they collide when they overlap each other, or an ownership path
- * of a writer in the same work tree, read under `root`, the top folder of the work tree the new
- * Assignment is dispatched from. The targets of the running writer are also checked against the new
- * Assignment's ownership paths under `root`, wherever the running writer works, since they name
- * real files. Without `root` those two overlaps cannot be told, so a writer with targets and one
- * with ownership paths in the same work tree collide.
+ * of a writer, read under the top folder of that writer's work tree. That folder is `root` for the
+ * new Assignment, and `runningRoot` for the Running one (`root` when it works in the same work
+ * tree). When the Running writer works in another work tree whose folder was not recorded, its
+ * ownership paths cannot be placed, so a target and an ownership path collide. Without `root` the
+ * same holds for a new writer's own ownership paths.
  */
 export const writersConflict = (
   assignment: Assignment,
   running: Assignment,
-  place: { readonly sameTree: boolean; readonly root?: string },
+  place: {
+    readonly sameTree: boolean
+    readonly root?: string
+    readonly runningRoot?: string
+  },
 ): string | undefined => {
   const ours = targetsOf(assignment)
   const theirs = targetsOf(running)
   const { sameTree, root } = place
-  const absolute = (paths: ReadonlyArray<string>) =>
-    root === undefined ? undefined : paths.map((path) => underRoot(root, path))
   const against = (
     targets: ReadonlyArray<string>,
     paths: ReadonlyArray<string>,
-    applies: boolean,
+    base: string | undefined,
   ): string | undefined => {
-    if (!applies || targets.length === 0 || paths.length === 0) return undefined
-    const owned = absolute(paths)
-    return owned === undefined ? targets[0] : overlappingTarget(targets, owned)
+    if (targets.length === 0 || paths.length === 0) return undefined
+    return base === undefined
+      ? targets[0]
+      : overlappingTarget(
+          targets,
+          paths.map((path) => underRoot(base, path)),
+        )
   }
   return (
     overlappingTarget(ours, theirs) ??
     (sameTree ? firstOverlap(assignment.ownershipPaths, running.ownershipPaths) : undefined) ??
-    against(ours, running.ownershipPaths, sameTree) ??
-    against(theirs, assignment.ownershipPaths, sameTree || root !== undefined)
+    against(ours, running.ownershipPaths, place.runningRoot ?? (sameTree ? root : undefined)) ??
+    (sameTree || root !== undefined ? against(theirs, assignment.ownershipPaths, root) : undefined)
   )
 }
 
@@ -125,10 +148,15 @@ export const dispatchBlock = (
   if (writes)
     for (const running of project.assignments) {
       if (running.state !== "Running" || !isWriter(running.roleTask)) continue
-      const elsewhere = running.specialist?.workTree
+      const there =
+        running.specialist?.workTree === undefined
+          ? undefined
+          : workTreeParts(running.specialist.workTree)
+      const here = workTree === undefined ? undefined : workTreeParts(workTree).key
       const path = writersConflict(assignment, running, {
-        sameTree: workTree === undefined || elsewhere === undefined || elsewhere === workTree,
+        sameTree: here === undefined || there === undefined || there.key === here,
         ...(workTreeRoot === undefined ? {} : { root: workTreeRoot }),
+        ...(there?.root === undefined ? {} : { runningRoot: there.root }),
       })
       if (path !== undefined)
         return new OwnershipConflict({ id: assignment.id, runningId: running.id, path })

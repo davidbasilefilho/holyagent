@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
-import { mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises"
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
@@ -106,5 +106,90 @@ describe("lease run", () => {
     )
     expect(help.stdout).toContain("lease run <command>")
     expect(help.stdout).toContain("exit code")
+  })
+})
+
+describe("lease run when a signal ends it", () => {
+  const MAIN = join(import.meta.dir, "..", "src", "cli", "main.ts")
+  const alive = (pid: number) => {
+    try {
+      process.kill(pid, 0)
+      return true
+    } catch {
+      return false
+    }
+  }
+
+  const grandchildren: Array<number> = []
+  // A failing test must not leave its sleeping grandchild behind.
+  afterEach(() => {
+    for (const pid of grandchildren.splice(0)) {
+      try {
+        process.kill(pid, "SIGKILL")
+      } catch {
+        // Already stopped.
+      }
+    }
+  })
+
+  /** Runs the CLI as a process whose command starts a grandchild, and waits until it runs. */
+  const started = async () => {
+    const pidFile = join(base, "grandchild.pid")
+    const cli = Bun.spawn(
+      [
+        process.execPath,
+        MAIN,
+        "lease",
+        "run",
+        "--",
+        "sh",
+        "-c",
+        `sleep 300 & echo $! > ${JSON.stringify(pidFile)}; wait`,
+      ],
+      {
+        cwd: base,
+        env: { ...process.env, HOME: base, TMPDIR: base, TEMP: base, TMP: base },
+        stdout: "ignore",
+        stderr: "ignore",
+      },
+    )
+    for (let waited = 0; waited < 200; waited++) {
+      if ((await readdir(base)).includes("grandchild.pid") && (await readFile(pidFile, "utf8")))
+        break
+      await Bun.sleep(50)
+    }
+    const grandchild = Number.parseInt(await readFile(pidFile, "utf8"), 10)
+    grandchildren.push(grandchild)
+    return { cli, grandchild, lease: join(leases, "heavy-0.lease") }
+  }
+
+  test("SIGTERM stops the command's whole process group, releases the lease and exits 143", async () => {
+    const { cli, grandchild, lease } = await started()
+    expect(alive(grandchild)).toBe(true)
+    expect(await readFile(lease, "utf8")).toBe(`${cli.pid}\n`)
+    cli.kill("SIGTERM")
+    expect(await cli.exited).toBe(143)
+    expect(await readdir(leases)).toEqual([])
+    for (let waited = 0; waited < 40 && alive(grandchild); waited++) await Bun.sleep(50)
+    expect(alive(grandchild)).toBe(false)
+  })
+
+  test("still exits with the signal's code when the lease file is already gone", async () => {
+    const { cli, grandchild, lease } = await started()
+    await rm(lease)
+    cli.kill("SIGINT")
+    expect(await cli.exited).toBe(130)
+    for (let waited = 0; waited < 40 && alive(grandchild); waited++) await Bun.sleep(50)
+    expect(alive(grandchild)).toBe(false)
+  })
+
+  test("leaves a lease another process took over alone", async () => {
+    const { cli, grandchild, lease } = await started()
+    await writeFile(lease, "1\n")
+    cli.kill("SIGHUP")
+    expect(await cli.exited).toBe(129)
+    expect(await readFile(lease, "utf8")).toBe("1\n")
+    for (let waited = 0; waited < 40 && alive(grandchild); waited++) await Bun.sleep(50)
+    expect(alive(grandchild)).toBe(false)
   })
 })

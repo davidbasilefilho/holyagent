@@ -9371,7 +9371,7 @@ class OwnershipConflict extends TaggedError2("OwnershipConflict") {
 
 class OverBudget extends TaggedError2("OverBudget") {
   get message() {
-    return `${this.id} stays Ready: ${this.running} writers are already Running on this machine and its budget is ${this.writers}, limited by ${this.limit} (${this.detail}). Wait for ${this.waitFor}, then dispatch again`;
+    return `${this.id} stays Ready: ${this.running} writers are already Running on this machine and its budget is ${this.writers}, limited by ${this.limit} (${this.detail}). Wait for ${this.waitFor}, then dispatch it again by id`;
   }
 }
 
@@ -10198,18 +10198,22 @@ var targetsOf = (assignment) => (assignment.operationalResources ?? []).map(({ t
 var comparable = (path) => path.replaceAll("\\", "/").replace(/\/+$/, "");
 var overlappingTarget = (targets, others) => targets.find((target) => others.some((other) => pathsOverlap(comparable(target), comparable(other))));
 var underRoot = (root, path) => path === WHOLE_TREE ? root : `${comparable(root)}/${path}`;
+var ROOT_SEPARATOR = "@";
+var workTreeValue = (key, root) => root === undefined ? key : `${key}${ROOT_SEPARATOR}${root}`;
+var workTreeParts = (value) => {
+  const at = value.indexOf(ROOT_SEPARATOR);
+  return at < 0 ? { key: value } : { key: value.slice(0, at), root: value.slice(at + 1) };
+};
 var writersConflict = (assignment, running, place) => {
   const ours = targetsOf(assignment);
   const theirs = targetsOf(running);
   const { sameTree, root } = place;
-  const absolute = (paths) => root === undefined ? undefined : paths.map((path) => underRoot(root, path));
-  const against = (targets, paths, applies) => {
-    if (!applies || targets.length === 0 || paths.length === 0)
+  const against = (targets, paths, base) => {
+    if (targets.length === 0 || paths.length === 0)
       return;
-    const owned = absolute(paths);
-    return owned === undefined ? targets[0] : overlappingTarget(targets, owned);
+    return base === undefined ? targets[0] : overlappingTarget(targets, paths.map((path) => underRoot(base, path)));
   };
-  return overlappingTarget(ours, theirs) ?? (sameTree ? firstOverlap(assignment.ownershipPaths, running.ownershipPaths) : undefined) ?? against(ours, running.ownershipPaths, sameTree) ?? against(theirs, assignment.ownershipPaths, sameTree || root !== undefined);
+  return overlappingTarget(ours, theirs) ?? (sameTree ? firstOverlap(assignment.ownershipPaths, running.ownershipPaths) : undefined) ?? against(ours, running.ownershipPaths, place.runningRoot ?? (sameTree ? root : undefined)) ?? (sameTree || root !== undefined ? against(theirs, assignment.ownershipPaths, root) : undefined);
 };
 var dispatchBlock = (project, assignment, assumeAccepted = new Set, workTree, workTreeRoot) => {
   if (assignment.state !== "Ready")
@@ -10238,10 +10242,12 @@ var dispatchBlock = (project, assignment, assumeAccepted = new Set, workTree, wo
     for (const running of project.assignments) {
       if (running.state !== "Running" || !isWriter(running.roleTask))
         continue;
-      const elsewhere = running.specialist?.workTree;
+      const there = running.specialist?.workTree === undefined ? undefined : workTreeParts(running.specialist.workTree);
+      const here = workTree === undefined ? undefined : workTreeParts(workTree).key;
       const path = writersConflict(assignment, running, {
-        sameTree: workTree === undefined || elsewhere === undefined || elsewhere === workTree,
-        ...workTreeRoot === undefined ? {} : { root: workTreeRoot }
+        sameTree: here === undefined || there === undefined || there.key === here,
+        ...workTreeRoot === undefined ? {} : { root: workTreeRoot },
+        ...there?.root === undefined ? {} : { runningRoot: there.root }
       });
       if (path !== undefined)
         return new OwnershipConflict({ id: assignment.id, runningId: running.id, path });
@@ -10341,7 +10347,7 @@ var dispatch = (project, registry, assignmentId, now, config, workTree, site = {
       effort: route.effort,
       ...config.intendedLaunch === undefined ? {} : { intendedLaunch: config.intendedLaunch },
       startedAt: now,
-      ...workTree === undefined ? {} : { workTree }
+      ...workTree === undefined ? {} : { workTree: workTreeValue(workTree, site.workTreeRoot) }
     }
   };
   return {
@@ -10377,7 +10383,7 @@ var startDirect = (project, assignmentId, now, workTree, workTreeRoot) => gen2(f
       model,
       effort,
       startedAt: now,
-      ...workTree === undefined ? {} : { workTree }
+      ...workTree === undefined ? {} : { workTree: workTreeValue(workTree, workTreeRoot) }
     }
   };
   return { assignment: running, assignments: [running] };
@@ -10465,8 +10471,18 @@ var closeAssignment = (project, registry, assignmentId, input, now) => gen2(func
   };
 });
 
-import { watch } from "fs";
-import { mkdir as mkdir3, readdir, readFile as readFile3, stat as stat2, unlink, utimes, writeFile as writeFile3 } from "fs/promises";
+import { readFileSync, unlinkSync, watch } from "fs";
+import {
+  link as link2,
+  mkdir as mkdir3,
+  readdir,
+  readFile as readFile3,
+  rename as rename3,
+  stat as stat2,
+  unlink,
+  utimes,
+  writeFile as writeFile3
+} from "fs/promises";
 import { availableParallelism, freemem, loadavg } from "os";
 import { join as join3 } from "path";
 class LeaseIo extends TaggedError2("LeaseIo") {
@@ -10489,12 +10505,13 @@ var alive = (pid) => {
     return hasCode(cause, "EPERM");
   }
 };
-var holder = (path) => io2(path, async () => {
+var CLEANUP_STALE_MS = 1e4;
+var holder = (path, staleAfter = STALE_MS) => io2(path, async () => {
   const [text, info] = await Promise.all([readFile3(path, "utf8"), stat2(path)]);
   const pid = Number.parseInt(text, 10);
-  if (Date.now() - info.mtimeMs > STALE_MS)
+  if (!Number.isNaN(pid) && !alive(pid))
     return "stale";
-  return Number.isNaN(pid) || alive(pid) ? "live" : "stale";
+  return Date.now() - info.mtimeMs > staleAfter ? "stale" : "live";
 }).pipe(catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6("free")));
 var leaseDirectory = (env, temp) => join3(env.TMPDIR || env.TEMP || env.TMP || temp, `holyagent-lease-${process.getuid?.() ?? process.env.USERNAME ?? "user"}`);
 var liveLeases = (directory) => io2(directory, () => readdir(directory)).pipe(catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6([])), flatMap2((names) => forEach2(names.filter((name) => FILE.test(name)), (name) => holder(join3(directory, name)))), map4((states) => states.filter((state) => state === "live").length));
@@ -10506,6 +10523,24 @@ var readMachine = (directory) => liveLeases(directory).pipe(orElseSucceed2(() =>
 })));
 var created = (path) => io2(path, () => writeFile3(path, `${process.pid}
 `, { flag: "wx" }).then(() => true)).pipe(catchIf2((error) => hasCode(error.cause, "EEXIST"), () => succeed6(false)));
+var unlinked = (path) => io2(path, () => unlink(path)).pipe(catchIf2((error) => hasCode(error.cause, "ENOENT"), () => void_3));
+var lockCleanup = (lock) => gen2(function* () {
+  if (yield* created(lock))
+    return true;
+  if ((yield* holder(lock, CLEANUP_STALE_MS)) !== "stale")
+    return false;
+  const aside = `${lock}.${process.pid}.${crypto.randomUUID()}`;
+  const moved = yield* io2(lock, () => rename3(lock, aside)).pipe(as2(true), catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6(false)));
+  if (moved && (yield* holder(aside, CLEANUP_STALE_MS)) !== "stale")
+    yield* io2(lock, () => link2(aside, lock)).pipe(catchIf2((error) => hasCode(error.cause, "EEXIST"), () => void_3));
+  if (moved)
+    yield* unlinked(aside);
+  return yield* created(lock);
+});
+var takeOver = (path) => {
+  const lock = `${path}.cleanup`;
+  return acquireUseRelease2(lockCleanup(lock), (locked) => locked ? holder(path).pipe(flatMap2((state) => state === "live" ? succeed6(false) : (state === "stale" ? unlinked(path) : void_3).pipe(andThen2(created(path))))) : succeed6(false), (locked) => locked ? ignore2(unlinked(lock)) : void_3);
+};
 var tryAcquire = (directory, slots) => gen2(function* () {
   for (let slot = 0;slot < slots; slot++) {
     const path = join3(directory, `heavy-${slot}.lease`);
@@ -10513,8 +10548,7 @@ var tryAcquire = (directory, slots) => gen2(function* () {
       return { slot, path };
     if ((yield* holder(path)) === "live")
       continue;
-    yield* io2(path, () => unlink(path)).pipe(catchIf2((error) => hasCode(error.cause, "ENOENT"), () => void_3));
-    if (yield* created(path))
+    if (yield* takeOver(path))
       return { slot, path };
   }
   return;
@@ -10577,6 +10611,21 @@ var releaseLease = (lease) => io2(lease.path, async () => {
   if (Number.parseInt(await readFile3(lease.path, "utf8"), 10) === process.pid)
     await unlink(lease.path);
 }).pipe(catchIf2((error) => hasCode(error.cause, "ENOENT"), () => void_3), ignore2);
+var releaseLeaseSync = (lease) => {
+  try {
+    if (Number.parseInt(readFileSync(lease.path, "utf8"), 10) === process.pid)
+      unlinkSync(lease.path);
+  } catch {}
+};
+var signalGroup = (pid, signal) => {
+  try {
+    process.kill(-pid, signal);
+  } catch {
+    try {
+      process.kill(pid, signal);
+    } catch {}
+  }
+};
 var heartbeat = (lease) => forever3(sleep2(HEARTBEAT_MS).pipe(andThen2(io2(lease.path, () => utimes(lease.path, new Date, new Date))), ignore2));
 var withLease = (directory, use, options) => acquireUseRelease2(acquireLease(directory, options), (lease) => use(lease).pipe(raceFirst2(heartbeat(lease))), releaseLease);
 
@@ -10652,7 +10701,7 @@ import {
 } from "fs/promises";
 import { basename as basename2, dirname as dirname5, join as join8, relative, sep as sep2 } from "path";
 
-import { link as link2, lstat as lstat3, mkdir as mkdir4, open as open2, rename as rename3, rm as rm3, stat as stat3 } from "fs/promises";
+import { link as link3, lstat as lstat3, mkdir as mkdir4, open as open2, rename as rename4, rm as rm3, stat as stat3 } from "fs/promises";
 import { dirname as dirname2 } from "path";
 
 import { createHash } from "crypto";
@@ -10730,7 +10779,7 @@ var readOwner = (file) => readJson(LockOwner, file).pipe(orElseSucceed2(() => {
 }));
 var processAlive = (pid) => try_2({ try: () => process.kill(pid, 0), catch: (cause) => cause }).pipe(as2(true), catch_2((cause) => succeed6(!hasCode(cause, "ESRCH"))));
 var inTheWay = (file) => tryPromise2({ try: () => lstat3(file), catch: (cause) => cause }).pipe(as2(true), catch_2((cause) => succeed6(!hasCode(cause, "ENOENT"))));
-var putBack = (taken, file) => io(file, () => link2(taken, file)).pipe(catch_2((error) => hasCode(error.cause, "EEXIST") ? void_3 : inTheWay(file).pipe(flatMap2((present) => present ? void_3 : io(file, () => rename3(taken, file))))), ignore2);
+var putBack = (taken, file) => io(file, () => link3(taken, file)).pipe(catch_2((error) => hasCode(error.cause, "EEXIST") ? void_3 : inTheWay(file).pipe(flatMap2((present) => present ? void_3 : io(file, () => rename4(taken, file))))), ignore2);
 var breakIfStale = (file, authorize) => gen2(function* () {
   const owner = yield* readOwner(file);
   const stale = owner ? !(yield* processAlive(owner.pid)) : (yield* currentTimeMillis2) - (yield* io(file, () => stat3(file)).pipe(map4((item) => item.mtimeMs), orElseSucceed2(() => 0))) > UNREADABLE_STALE_MS;
@@ -10738,7 +10787,7 @@ var breakIfStale = (file, authorize) => gen2(function* () {
     return;
   yield* authorize;
   const taken = `${file}.stale-${crypto.randomUUID()}`;
-  const moved = yield* io(file, () => rename3(file, taken)).pipe(as2(true), catch_2(() => succeed6(false)));
+  const moved = yield* io(file, () => rename4(file, taken)).pipe(as2(true), catch_2(() => succeed6(false)));
   if (!moved)
     return;
   const claimedMeanwhile = (yield* readOwner(taken))?.token !== owner?.token;
@@ -10810,7 +10859,7 @@ var withStateLock = (directory, use, patience = STATE_PATIENCE, authorize = void
 
 import { createHash as createHash3, randomUUID } from "crypto";
 import { constants as constants2 } from "fs";
-import { link as link4, lstat as lstat5, mkdir as mkdir6, open as open4, realpath as realpath3, rename as rename5, rm as rm5, unlink as unlink2 } from "fs/promises";
+import { link as link5, lstat as lstat5, mkdir as mkdir6, open as open4, realpath as realpath3, rename as rename6, rm as rm5, unlink as unlink2 } from "fs/promises";
 import { dirname as dirname4, isAbsolute as isAbsolute3, join as join5, resolve as resolve4 } from "path";
 
 var sameMigrationIdentity = (left, right) => left.ino !== 0n && left.dev === right.dev && left.ino === right.ino;
@@ -10818,7 +10867,7 @@ var sameMigrationIdentity = (left, right) => left.ino !== 0n && left.dev === rig
 import { execFile } from "child_process";
 import { createHash as createHash2 } from "crypto";
 import { constants } from "fs";
-import { link as link3, lstat as lstat4, mkdir as mkdir5, open as open3, readdir as readdir2, realpath as realpath2, rename as rename4, rm as rm4 } from "fs/promises";
+import { link as link4, lstat as lstat4, mkdir as mkdir5, open as open3, readdir as readdir2, realpath as realpath2, rename as rename5, rm as rm4 } from "fs/promises";
 import { basename, dirname as dirname3, isAbsolute as isAbsolute2, join as join4, resolve as resolve3 } from "path";
 import { promisify } from "util";
 var MigrationJournalFile = Struct({
@@ -11159,10 +11208,10 @@ var write = async (location, record, create) => {
     await handle.close();
     handle = undefined;
     if (create) {
-      await link3(temporary, location.path);
+      await link4(temporary, location.path);
       await rm4(temporary);
     } else
-      await rename4(temporary, location.path);
+      await rename5(temporary, location.path);
     await syncDirectory(location);
   } finally {
     await handle?.close().catch(() => {});
@@ -11396,7 +11445,7 @@ var publishMigrationFiles = (options) => gen2(function* () {
       }
       yield* operation2(path, () => {
         terminal(path, options.authorize, options.terminalAuthorize);
-        return existing === undefined ? link4(temporary, path) : rename5(temporary, path);
+        return existing === undefined ? link5(temporary, path) : rename6(temporary, path);
       }).pipe(uninterruptible2);
     }), (preparation) => sync2(() => {
       preparation.catch(() => {}).then(async () => {
@@ -11495,7 +11544,7 @@ var readMigrationSource = (options) => operation2(options.root, async () => {
 
 import { createHash as createHash4, randomUUID as randomUUID2 } from "crypto";
 import { constants as constants3 } from "fs";
-import { copyFile, mkdtemp, open as open5, readFile as readFile4, rename as rename6, rm as rm6, writeFile as writeFile4 } from "fs/promises";
+import { copyFile, mkdtemp, open as open5, readFile as readFile4, rename as rename7, rm as rm6, writeFile as writeFile4 } from "fs/promises";
 import { tmpdir } from "os";
 import { isAbsolute as isAbsolute4, join as join6, resolve as resolve5 } from "path";
 var defaultRunner = ({ cwd, args, env, stdin }) => spawn("git", args, { cwd, env, stdin }).pipe(catchDefect2((cause) => fail5(new StateIo({ path: cwd, cause }))));
@@ -11682,7 +11731,7 @@ var publishMigrationIndex = (options) => gen2(function* () {
     });
     yield* options.authorize;
     yield* io(index, async () => {
-      await rename6(lock, index);
+      await rename7(lock, index);
       published = true;
     }).pipe(uninterruptible2);
   })), (handle) => io(lock, () => handle.close()).pipe(ignore2, andThen2(suspend2(() => published ? void_3 : io(lock, () => rm6(lock, { force: true })).pipe(ignore2)))));
@@ -14374,7 +14423,7 @@ var dispatch2 = (context, input) => gen2(function* () {
     const available = context.host === "pi" && source !== undefined && profile !== undefined && context.piModels !== undefined ? yield* context.piModels(source.config) : undefined;
     const budget = pinnedBudget(context.env[BUDGET_VARIABLE] ?? process.env[BUDGET_VARIABLE]) ?? writerBudget(yield* readMachine(leaseDirectory(context.env, tmpdir3())));
     const branch = yield* workTreeBranch(root, context.env);
-    return yield* update((snapshot) => gen2(function* () {
+    const result = yield* update((snapshot) => gen2(function* () {
       const id = "id" in request ? request.id : generated;
       let project = snapshot.project;
       if (!("id" in request)) {
@@ -14409,7 +14458,10 @@ var dispatch2 = (context, input) => gen2(function* () {
           ...selected.evidenceRevision === undefined ? {} : { evidenceRevision: selected.evidenceRevision }
         }
       };
-      const started = yield* dispatch(project, snapshot.specialists, id, at, execution, workTreeKey(root), { workTreeRoot: root, budget });
+      const attempt = yield* dispatch(project, snapshot.specialists, id, at, execution, workTreeKey(root), { workTreeRoot: root, budget }).pipe(map4((started) => ({ started })), catchTag2("OverBudget", (over) => ("id" in request) ? fail5(over) : succeed6({ over })));
+      if ("over" in attempt)
+        return { over: attempt.over, assignments: [assignment] };
+      const started = attempt.started;
       const agentName = agentFor(routeFor(assignment.roleTask), assignment.screen, context.execution.screenForm);
       const agent = context.host === "pi" ? agentName : `holyagent:${agentName}`;
       const firstPass = context.firstPass?.[assignment.roleTask];
@@ -14428,6 +14480,7 @@ var dispatch2 = (context, input) => gen2(function* () {
         launch: context.host === "pi" && source?.config.pi.enable === false ? {} : launch
       };
     }));
+    return "over" in result ? yield* result.over : result;
   }));
 });
 var start = (context, input) => gen2(function* () {
@@ -26662,7 +26715,7 @@ var shellLive = (env) => {
   }));
 };
 
-import { lstat as lstat13, mkdir as mkdir13, mkdtemp as mkdtemp6, readdir as readdir8, rename as rename7, rm as rm14, stat as stat8, writeFile as writeFile9 } from "fs/promises";
+import { lstat as lstat13, mkdir as mkdir13, mkdtemp as mkdtemp6, readdir as readdir8, rename as rename8, rm as rm14, stat as stat8, writeFile as writeFile9 } from "fs/promises";
 import { userInfo as userInfo2 } from "os";
 import { basename as basename9, dirname as dirname15, join as join37, posix as posix11, win32 as win3214 } from "path";
 import { pathToFileURL } from "url";
@@ -27706,11 +27759,11 @@ var privateGroup = (gid, userName, groupFile) => (homeGid) => gid === undefined 
   const text = yield* tryPromise2(() => Bun.file(groupFile).text());
   return namesPrivateGroup(text, gid, name);
 }).pipe(orElseSucceed2(() => false));
-var writeFresh = (target, text) => acquireUseRelease2(succeed6(`${target}.${crypto.randomUUID()}.tmp`), (temporary) => fileSystem2(`cannot write ${target}`, () => writeFile9(temporary, text, { flag: "wx", mode: 384 })).pipe(andThen2(fileSystem2(`cannot write ${target}`, () => rename7(temporary, target)))), (temporary) => promise2(() => rm14(temporary, { force: true })));
+var writeFresh = (target, text) => acquireUseRelease2(succeed6(`${target}.${crypto.randomUUID()}.tmp`), (temporary) => fileSystem2(`cannot write ${target}`, () => writeFile9(temporary, text, { flag: "wx", mode: 384 })).pipe(andThen2(fileSystem2(`cannot write ${target}`, () => rename8(temporary, target)))), (temporary) => promise2(() => rm14(temporary, { force: true })));
 var remove = (path) => promise2(() => rm14(path, { recursive: true, force: true }));
 var promote = (temporary, directory, packages, lock) => gen2(function* () {
   for (let attempt = 0;attempt < 3; attempt += 1) {
-    const moved = yield* exit2(fileSystem2(`cannot move ${temporary}`, () => rename7(temporary, directory)));
+    const moved = yield* exit2(fileSystem2(`cannot move ${temporary}`, () => rename8(temporary, directory)));
     if (moved._tag === "Success")
       return;
     if (yield* installed(directory, packages, lock))
@@ -28255,7 +28308,7 @@ import {
   readdir as readdir9,
   readFile as readFile7,
   realpath as realpath10,
-  rename as rename8,
+  rename as rename9,
   rm as rm15,
   rmdir as rmdir2,
   writeFile as writeFile10
@@ -28929,7 +28982,7 @@ var replaceProfileText = fn2("replaceExistingCodexProfileText")(function* (home,
           yield* io3(retainedBackup, () => writeFile10(retainedBackup, before, { flag: "wx", mode: 384 }));
         if (!(yield* sameFile()))
           return yield* fail11(`Codex ${name} changed; kept the newer version.`);
-        yield* io3(path, () => rename8(next, path));
+        yield* io3(path, () => rename9(next, path));
         return;
       }
       const backup = retainedBackup ?? `${path}.${randomUUID5()}.holyagent-backup`;
@@ -28972,7 +29025,7 @@ var store2 = fn2("writeOwnedCodexSetupFile")(function* (home, relativePath, expe
   yield* gen2(function* () {
     if ((yield* read2(home, relativePath)) !== expected)
       return yield* fail11(`Profile changed during setup: ${path}`);
-    yield* io3(path, () => rename8(next, path));
+    yield* io3(path, () => rename9(next, path));
   }).pipe(ensuring2(io3(next, () => rm15(next, { force: true })).pipe(ignore2)));
 });
 var checkNativeCodex = fn2("validateNativeCodexCapabilities")(function* (run, managedCloud = false) {
@@ -29290,7 +29343,7 @@ var setupCodex = fn2("setupCodex")(function* (env, options) {
           if ((yield* read2(home, asset.path)) !== asset.content)
             return yield* fail11("The legacy skill changed. Review it before migrating.");
           yield* gen2(function* () {
-            yield* io3(legacyPath, () => rename8(legacyPath, backup));
+            yield* io3(legacyPath, () => rename9(legacyPath, backup));
             const removed = yield* gen2(function* () {
               if ((yield* read2(home, backupRelative)) !== asset.content)
                 return yield* fail11("The legacy skill was edited during migration.");
@@ -31757,11 +31810,11 @@ var DRAFT_NOTES2 = [
   "evidence labels are answered by the specialist by name; keep them few and observable (checks-run, changed-paths, diff-file)",
   "screen: true when the Assignment needs to see or drive a screen (a desktop app, a real browser, the page shown in T3); its specialist then gets the computer-use, browser-use and T3 preview tools, and under the Codex provider runs on GPT-6.1 Terra at medium or higher effort. Pi host only; the dispatch prints the agent to launch, whose name ends in -screen",
   `ownershipPaths: relative portable paths, or "." for the whole work tree, that must not overlap a Running writer's in the same work tree; dependencies must be accepted at the live revision; a review names the work it must be independent from in independentFrom; a repair or follow-up sets followUpOf`,
-  "a writer needs ownershipPaths or operationalResources; an operational target is an absolute local path outside known worktrees, or a worktree's root or files (a linked worktree of the repository; the root itself is allowed, never .git, which holds the state worktree, or .holyagent), and an operational writer waits for every Running writer in the shared state"
+  "a writer needs ownershipPaths or operationalResources; an operational target is an absolute local path outside known worktrees, or a worktree's root or files (a linked worktree of the repository; the root itself is allowed, never .git, which holds the state worktree, or .holyagent), and an operational writer waits only for a Running writer whose operational targets or owned files, in any work tree, overlap its targets"
 ];
 var DISPATCH_NOTES = [
   "the brief names the absolute path and branch of the work tree the dispatch ran from as the only place to read, edit and run commands, and gives ownership paths as absolute paths under it; dispatch from the work tree the Assignment's work belongs in",
-  "a writer is dispatched only within the machine's budget, which the command derives when it runs from the logical cores, free memory, the load average and the heavy checks under the lease; over it the Assignment stays Ready, the command exits 3 with OverBudget and says why and what to wait for, and a session on any machine can dispatch it later. Reviews are never held back. Nothing about the machine is stored"
+  "a writer is dispatched only within the machine's budget, which the command derives when it runs from the logical cores, free memory, the load average and the heavy checks under the lease; over it the Assignment stays Ready (a new draft is saved as Ready under the id the message names), the command exits 3 with OverBudget and says why and what to wait for, and a session on any machine can dispatch it later by id. Reviews are never held back. Nothing about the machine is stored"
 ];
 var dispatchOutput = (words) => ({
   output: `TOON fields (id, state, agent/model/effort or continue, reason), then a line \`prompt:\` alone, then a two-line specialist prompt that names the brief file the full Assignment was written to; pass that text as it is: as the prompt of its agent() in your inline workflow script first, to the ${words.agentTool} tool only when the ${words.workflowTool} tool is disabled or unavailable, and by ${words.message} only for a warm continuation. The brief itself is never printed: the specialist reads it with the ${words.readTool} tool${words.launchNote === undefined ? "" : `. ${words.launchNote}`}`
@@ -39910,7 +39963,6 @@ ${cleanedBelow}
   hook("workflow", "PreToolUse for Workflow: allow an inline script whose every agent() call names one of this plugin's specialists by a string-literal agentType, with no script path, name or resume; say nothing otherwise", (payload) => workflowReply(payload).pipe(map4((stdout) => stdout === "" ? NOTHING : new Verbatim(stdout, "", 0))), true)
 ];
 
-import { unlinkSync } from "fs";
 import { tmpdir as tmpdir8 } from "os";
 var SIGNALS2 = [
   ["SIGINT", 130],
@@ -39918,17 +39970,20 @@ var SIGNALS2 = [
   ["SIGHUP", 129]
 ];
 var inherited = (argv, call, lease) => callback2((resume) => {
+  const grouped = process.platform !== "win32";
   const child = Bun.spawn([...argv], {
     cwd: call.cwd,
     env: call.env,
     stdin: "inherit",
     stdout: "inherit",
-    stderr: "inherit"
+    stderr: "inherit",
+    detached: grouped
   });
+  const stop = () => grouped ? signalGroup(child.pid, "SIGTERM") : child.kill("SIGTERM");
   const handlers = SIGNALS2.map(([signal, code]) => {
     const handler = () => {
-      child.kill();
-      unlinkSync(lease.path);
+      stop();
+      releaseLeaseSync(lease);
       process.exit(code);
     };
     process.once(signal, handler);
@@ -39938,7 +39993,8 @@ var inherited = (argv, call, lease) => callback2((resume) => {
   return sync2(() => {
     for (const [signal, handler] of handlers)
       process.removeListener(signal, handler);
-    child.kill();
+    if (child.exitCode === null)
+      stop();
   });
 }).pipe(catchDefect2((cause) => sync2(() => {
   process.stderr.write(`holyagent: cannot run ${argv[0]}: ${String(cause)}
@@ -39952,7 +40008,7 @@ var leaseRun = {
   notes: [
     "write `lease run -- <command>` so that the command's own flags (such as --help) reach it. The command runs in the current folder with this environment",
     "waits for a free slot without polling and says why it waits; the slot count is derived from the machine's cores and free memory when the command asks (a 4-core machine runs one heavy check at a time)",
-    "the lease is a file in the OS temp folder, removed when the command ends; a process that dies without releasing it leaves a file the next contender clears, because its process id or heartbeat is dead. Nothing is written to the repository, the config or the state branch",
+    "the lease is a file in the OS temp folder, removed when the command ends or a SIGINT, SIGTERM or SIGHUP stops this process, which stops the command's whole process group too; a process that dies without releasing it leaves a file the next contender clears, because its process id or heartbeat is dead. Nothing is written to the repository, the config or the state branch",
     "the exit code is the command's (127 when it cannot start). On the agent CLI the command's stdout and stderr come back in the TOON result"
   ],
   flags: {},

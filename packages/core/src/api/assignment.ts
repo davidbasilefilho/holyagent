@@ -179,7 +179,7 @@ export const dispatch = (context: Context, input: typeof schemas.dispatch.Encode
             pinnedBudget(context.env[BUDGET_VARIABLE] ?? process.env[BUDGET_VARIABLE]) ??
             writerBudget(yield* readMachine(leaseDirectory(context.env, tmpdir())))
           const branch = yield* workTreeBranch(root, context.env)
-          return yield* update((snapshot) =>
+          const result = yield* update((snapshot) =>
             Effect.gen(function* () {
               const id = "id" in request ? request.id : generated
               let project: Project = snapshot.project
@@ -238,7 +238,7 @@ export const dispatch = (context: Context, input: typeof schemas.dispatch.Encode
                           : { evidenceRevision: selected.evidenceRevision }),
                       },
                     }
-              const started = yield* dispatchDomain(
+              const attempt = yield* dispatchDomain(
                 project,
                 snapshot.specialists,
                 id,
@@ -246,7 +246,16 @@ export const dispatch = (context: Context, input: typeof schemas.dispatch.Encode
                 execution,
                 workTreeKey(root),
                 { workTreeRoot: root, budget },
+              ).pipe(
+                Effect.map((started) => ({ started })),
+                // A new draft that does not fit is kept Ready, so the id in the refusal exists and
+                // `dispatch {id}` starts it later; a Ready Assignment is already kept.
+                Effect.catchTag("OverBudget", (over) =>
+                  "id" in request ? Effect.fail(over) : Effect.succeed({ over }),
+                ),
               )
+              if ("over" in attempt) return { over: attempt.over, assignments: [assignment] }
+              const started = attempt.started
               const agentName = agentFor(
                 routeFor(assignment.roleTask),
                 assignment.screen,
@@ -280,6 +289,8 @@ export const dispatch = (context: Context, input: typeof schemas.dispatch.Encode
               }
             }),
           )
+          // The refusal comes after the kept draft is committed.
+          return "over" in result ? yield* result.over : result
         }),
     )
   })
