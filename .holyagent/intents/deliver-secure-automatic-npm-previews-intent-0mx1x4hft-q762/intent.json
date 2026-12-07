@@ -13,6 +13,7 @@
     "The active exact-tuple security/merge readiness plan is assignment-0mx3hqj74-aqlj, and activation prerequisites are separate in assignment-0mx3hqjsx-nkzq. Implementation in #188 is a candidate, not a published or accepted delivery. Refresh the evidence against current protected dev before making any merge-readiness claim."
   ],
   "revision": 1,
-  "state": "Open",
+  "state": "Closed",
+  "closeReason": "Audit 2026-12-07: landed ( PR #188 merged to dev 2026-12-03 (verified exact-PR previews); PR #176 before it )",
   "createdAt": "2026-11-29T14:12:09.930Z"
 }
