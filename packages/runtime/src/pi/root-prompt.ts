@@ -1,4 +1,25 @@
 import type { PiFamily } from "../instructions/families.ts"
+import glmAsking from "../instructions/glm-5.4/root/asking.md" with { type: "text" }
+import glmAssignments from "../instructions/glm-5.4/root/assignments.md" with { type: "text" }
+import glmContext from "../instructions/glm-5.4/root/context.md" with { type: "text" }
+import glmDelegating from "../instructions/glm-5.4/root/delegating.md" with { type: "text" }
+import glmDispatch from "../instructions/glm-5.4/root/dispatch.md" with { type: "text" }
+import glmEvidenceAndSteering from "../instructions/glm-5.4/root/evidence-and-steering.md" with { type: "text" }
+import glmEvidenceArbitration from "../instructions/glm-5.4/root/evidence-arbitration.md" with { type: "text" }
+import glmIdentity from "../instructions/glm-5.4/root/identity.md" with { type: "text" }
+import glmInstructionGuidelines from "../instructions/glm-5.4/root/instruction-guidelines.md" with { type: "text" }
+import glmPrText from "../instructions/glm-5.4/root/pr-text.md" with { type: "text" }
+import glmRecoverWork from "../instructions/glm-5.4/root/recover-work.md" with { type: "text" }
+import glmRouting from "../instructions/glm-5.4/root/routing.md" with { type: "text" }
+import glmSearch from "../instructions/glm-5.4/root/search.md" with { type: "text" }
+import glmSkills from "../instructions/glm-5.4/root/skills.md" with { type: "text" }
+import glmStackPlan from "../instructions/glm-5.4/root/stack-plan.md" with { type: "text" }
+import glmTaskList from "../instructions/glm-5.4/root/task-list.md" with { type: "text" }
+import glmUserMessages from "../instructions/glm-5.4/root/user-messages.md" with { type: "text" }
+import glmVersionControl from "../instructions/glm-5.4/root/version-control.md" with { type: "text" }
+import glmWorkflows from "../instructions/glm-5.4/root/workflows.md" with { type: "text" }
+import glmHistoryRules from "../instructions/glm-5.4/shared/history-rules.md" with { type: "text" }
+import glmPrecedence from "../instructions/glm-5.4/shared/precedence.md" with { type: "text" }
 import gpt62Asking from "../instructions/gpt-6.2/root/asking.md" with { type: "text" }
 import gpt62Assignments from "../instructions/gpt-6.2/root/assignments.md" with { type: "text" }
 import gpt62Context from "../instructions/gpt-6.2/root/context.md" with { type: "text" }
@@ -62,6 +83,27 @@ import kimiVersionControl from "../instructions/kimi-k3.1/root/version-control.m
 import kimiWorkflows from "../instructions/kimi-k3.1/root/workflows.md" with { type: "text" }
 import kimiHistoryRules from "../instructions/kimi-k3.1/shared/history-rules.md" with { type: "text" }
 import kimiPrecedence from "../instructions/kimi-k3.1/shared/precedence.md" with { type: "text" }
+import minimaxAsking from "../instructions/minimax-m4/root/asking.md" with { type: "text" }
+import minimaxAssignments from "../instructions/minimax-m4/root/assignments.md" with { type: "text" }
+import minimaxContext from "../instructions/minimax-m4/root/context.md" with { type: "text" }
+import minimaxDelegating from "../instructions/minimax-m4/root/delegating.md" with { type: "text" }
+import minimaxDispatch from "../instructions/minimax-m4/root/dispatch.md" with { type: "text" }
+import minimaxEvidenceAndSteering from "../instructions/minimax-m4/root/evidence-and-steering.md" with { type: "text" }
+import minimaxEvidenceArbitration from "../instructions/minimax-m4/root/evidence-arbitration.md" with { type: "text" }
+import minimaxIdentity from "../instructions/minimax-m4/root/identity.md" with { type: "text" }
+import minimaxInstructionGuidelines from "../instructions/minimax-m4/root/instruction-guidelines.md" with { type: "text" }
+import minimaxPrText from "../instructions/minimax-m4/root/pr-text.md" with { type: "text" }
+import minimaxRecoverWork from "../instructions/minimax-m4/root/recover-work.md" with { type: "text" }
+import minimaxRouting from "../instructions/minimax-m4/root/routing.md" with { type: "text" }
+import minimaxSearch from "../instructions/minimax-m4/root/search.md" with { type: "text" }
+import minimaxSkills from "../instructions/minimax-m4/root/skills.md" with { type: "text" }
+import minimaxStackPlan from "../instructions/minimax-m4/root/stack-plan.md" with { type: "text" }
+import minimaxTaskList from "../instructions/minimax-m4/root/task-list.md" with { type: "text" }
+import minimaxUserMessages from "../instructions/minimax-m4/root/user-messages.md" with { type: "text" }
+import minimaxVersionControl from "../instructions/minimax-m4/root/version-control.md" with { type: "text" }
+import minimaxWorkflows from "../instructions/minimax-m4/root/workflows.md" with { type: "text" }
+import minimaxHistoryRules from "../instructions/minimax-m4/shared/history-rules.md" with { type: "text" }
+import minimaxPrecedence from "../instructions/minimax-m4/shared/precedence.md" with { type: "text" }
 import { SKILL_ROUTER_MARKER, skillRouter, stripCitations } from "../instructions/skills.ts"
 import { piSkillAccess } from "./skills.ts"
 
@@ -165,6 +207,52 @@ const TEXTS: Readonly<Record<PiFamily, Readonly<Record<string, string>>>> = {
     "../shared/precedence.md": gpt62Precedence,
     "../shared/history-rules.md": gpt62HistoryRules,
   },
+  "minimax-m4": {
+    "asking.md": minimaxAsking,
+    "assignments.md": minimaxAssignments,
+    "context.md": minimaxContext,
+    "delegating.md": minimaxDelegating,
+    "dispatch.md": minimaxDispatch,
+    "evidence-and-steering.md": minimaxEvidenceAndSteering,
+    "evidence-arbitration.md": minimaxEvidenceArbitration,
+    "identity.md": minimaxIdentity,
+    "instruction-guidelines.md": minimaxInstructionGuidelines,
+    "pr-text.md": minimaxPrText,
+    "recover-work.md": minimaxRecoverWork,
+    "routing.md": minimaxRouting,
+    "search.md": minimaxSearch,
+    "skills.md": minimaxSkills,
+    "stack-plan.md": minimaxStackPlan,
+    "task-list.md": minimaxTaskList,
+    "user-messages.md": minimaxUserMessages,
+    "version-control.md": minimaxVersionControl,
+    "workflows.md": minimaxWorkflows,
+    "../shared/precedence.md": minimaxPrecedence,
+    "../shared/history-rules.md": minimaxHistoryRules,
+  },
+  "glm-5.4": {
+    "asking.md": glmAsking,
+    "assignments.md": glmAssignments,
+    "context.md": glmContext,
+    "delegating.md": glmDelegating,
+    "dispatch.md": glmDispatch,
+    "evidence-and-steering.md": glmEvidenceAndSteering,
+    "evidence-arbitration.md": glmEvidenceArbitration,
+    "identity.md": glmIdentity,
+    "instruction-guidelines.md": glmInstructionGuidelines,
+    "pr-text.md": glmPrText,
+    "recover-work.md": glmRecoverWork,
+    "routing.md": glmRouting,
+    "search.md": glmSearch,
+    "skills.md": glmSkills,
+    "stack-plan.md": glmStackPlan,
+    "task-list.md": glmTaskList,
+    "user-messages.md": glmUserMessages,
+    "version-control.md": glmVersionControl,
+    "workflows.md": glmWorkflows,
+    "../shared/precedence.md": glmPrecedence,
+    "../shared/history-rules.md": glmHistoryRules,
+  },
 }
 
 /** Renders the selected family’s source section with its final skill paths. */
@@ -195,6 +283,8 @@ export const PI_ROOT_PROMPTS: Readonly<Record<PiFamily, string>> = {
   "kimi-k3.1": promptOf("kimi-k3.1"),
   "gpt-6": promptOf("gpt-6"),
   "gpt-6.2": promptOf("gpt-6.2"),
+  "minimax-m4": promptOf("minimax-m4"),
+  "glm-5.4": promptOf("glm-5.4"),
 }
 
 /** The root prompt for the Kimi family, the Pi package's default family. */

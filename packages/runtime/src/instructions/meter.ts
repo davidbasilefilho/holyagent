@@ -81,7 +81,8 @@ const row = (
   }
 }
 
-const PI_FAMILIES: ReadonlyArray<PiFamily> = ["kimi-k3.1", "gpt-6", "gpt-6.2"]
+// `PI_REMINDERS` is typed by every Pi family, so a family added there is metered without a list here.
+const PI_FAMILIES = Object.keys(PI_REMINDERS) as ReadonlyArray<PiFamily>
 
 /**
  * The size of each part a session start injects, for every family and harness, against the context

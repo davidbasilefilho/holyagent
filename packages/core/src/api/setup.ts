@@ -24,6 +24,8 @@ const Choices = Schema.Struct({
   mcp: Schema.optionalKey(Schema.Boolean),
   computerUse: Schema.optionalKey(Schema.Boolean),
   browserUse: Schema.optionalKey(Schema.Boolean),
+  minimaxMcp: Schema.optionalKey(Schema.Boolean),
+  zaiMcp: Schema.optionalKey(Schema.Boolean),
   lunaReserve: Schema.optionalKey(Schema.Boolean),
   contextManagement: Schema.optionalKey(Schema.Boolean),
   autoReview: Schema.optionalKey(Schema.Boolean),

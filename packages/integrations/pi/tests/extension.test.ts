@@ -552,6 +552,7 @@ describe("the factory", () => {
     }
     expect(api.flags.get(ROLE_FLAG)).toMatchObject({ type: "string", default: "root" })
     expect([...api.handlers.keys()].toSorted()).toEqual([
+      "after_provider_response",
       "agent_settled",
       "agent_start",
       "before_agent_start",
@@ -4750,6 +4751,7 @@ describe("profile routing host gate", () => {
           modelRegistry: {
             getAvailable: () => [
               { provider: "openai-codex", id: "gpt-6.1-terra" },
+              { provider: "openai-codex", id: "gpt-6.2-sol" },
               { provider: "openai-codex", id: "gpt-6.1-sol" },
             ],
           },
@@ -4831,7 +4833,10 @@ describe("profile routing host gate", () => {
         env,
         members: {
           modelRegistry: {
-            getAvailable: () => [{ provider: "openai-codex", id: "gpt-6.1-terra" }],
+            getAvailable: () => [
+              { provider: "openai-codex", id: "gpt-6.1-terra" },
+              { provider: "openai-codex", id: "gpt-6.2-sol" },
+            ],
           },
         },
       })

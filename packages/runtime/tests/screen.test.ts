@@ -411,12 +411,12 @@ describe("the route of a screen Assignment", () => {
       ...DEFAULT_PI_CONFIG,
       pi: { ...DEFAULT_PI_CONFIG.pi, provider: "openai-codex" as const, routes: CODEX_ROUTES },
     }
-    expect(routeModel(codex, "Explorer.map").spec).toBe("openai-codex/gpt-6-luna:low")
+    expect(routeModel(codex, "Explorer.map").spec).toBe("openai-codex/gpt-6.2-sol:medium")
     expect(routeModel(codex, "Explorer.map", { screen: true }).spec).toBe(
       "openai-codex/gpt-6.1-terra:medium",
     )
     expect(routeModel(codex, "Explorer.map", { screen: false }).spec).toBe(
-      "openai-codex/gpt-6-luna:low",
+      "openai-codex/gpt-6.2-sol:medium",
     )
     for (const key of Object.keys(DEFAULT_PI_CONFIG.pi.routes) as Array<RoleTask>)
       expect(routeModel(DEFAULT_PI_CONFIG, key, { screen: true })).toEqual(

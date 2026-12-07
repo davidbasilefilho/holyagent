@@ -16,6 +16,7 @@ import {
 } from "../../../runtime/src/config/capabilities.ts"
 import type { Config } from "../../../runtime/src/config/schema.ts"
 import { agentFor, isHeadlessScreenAgent, ROUTES } from "../../../runtime/src/domain/route.ts"
+import { enabledPiProviders } from "../../../runtime/src/pi/provider.ts"
 import { toolMatches } from "../../../runtime/src/pi/tools.ts"
 import { SCREEN_SPECIALIST_NAMES } from "./specialists.ts"
 
@@ -98,9 +99,10 @@ export const refuseUnassignedDesktop = (
  */
 export const screenServers = (config: Config, form: CapabilityForm): ReadonlyArray<McpServer> =>
   config.pi.features.mcp
-    ? enabledCapabilities(config.pi.features, { form, provider: config.pi.provider }).flatMap(
-        (capability) => formContent(capability, form)?.mcpServers ?? [],
-      )
+    ? enabledCapabilities(config.pi.features, {
+        form,
+        providers: enabledPiProviders(config),
+      }).flatMap((capability) => formContent(capability, form)?.mcpServers ?? [])
     : []
 
 /**

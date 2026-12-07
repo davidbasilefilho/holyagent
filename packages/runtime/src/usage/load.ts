@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs"
+import { existsSync, statSync } from "node:fs"
 import { join } from "node:path"
 
 import { Effect } from "effect"
@@ -35,12 +35,15 @@ export interface LoadedSessions {
 }
 
 // `onlyFiles: false` lists a symlink with a session file's name too, so one that points at a FIFO or
-// a device reaches the reader, which counts it as unreadable instead of the scan dropping it.
+// a device reaches the reader, which counts it as unreadable instead of the scan dropping it. A
+// directory with that name is no session file, so it is left out rather than counted unreadable.
 const files = (folder: string): Effect.Effect<ReadonlyArray<string>> =>
   existsSync(folder)
-    ? Effect.try(() => [
-        ...new Bun.Glob("**/*.jsonl").scanSync({ cwd: folder, absolute: true, onlyFiles: false }),
-      ]).pipe(Effect.orElseSucceed((): ReadonlyArray<string> => []))
+    ? Effect.try(() =>
+        [
+          ...new Bun.Glob("**/*.jsonl").scanSync({ cwd: folder, absolute: true, onlyFiles: false }),
+        ].filter((file) => statSync(file, { throwIfNoEntry: false })?.isDirectory() !== true),
+      ).pipe(Effect.orElseSucceed((): ReadonlyArray<string> => []))
     : Effect.succeed([])
 
 /**

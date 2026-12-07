@@ -2,9 +2,11 @@ import { Data, Effect, Schema } from "effect"
 
 import { bareContext, SESSION_REMINDER, sessionContext } from "../cli/sessioncontext.ts"
 import type { PiFamily } from "../instructions/families.ts"
+import glmReminder from "../instructions/glm-5.4/session-reminder.md" with { type: "text" }
 import gpt62Reminder from "../instructions/gpt-6.2/session-reminder.md" with { type: "text" }
 import gptReminder from "../instructions/gpt-6/session-reminder.md" with { type: "text" }
 import kimiReminder from "../instructions/kimi-k3.1/session-reminder.md" with { type: "text" }
+import minimaxReminder from "../instructions/minimax-m4/session-reminder.md" with { type: "text" }
 import { stripCitations } from "../instructions/skills.ts"
 import { fillPackageRoot } from "../pi/bun-flags.ts"
 import { piRootSection } from "../pi/root-prompt.ts"
@@ -48,6 +50,8 @@ export const PI_REMINDERS: Readonly<Record<PiFamily, string>> = {
   "kimi-k3.1": stripCitations(kimiReminder).trim(),
   "gpt-6": stripCitations(gptReminder).trim(),
   "gpt-6.2": stripCitations(gpt62Reminder).trim(),
+  "minimax-m4": stripCitations(minimaxReminder).trim(),
+  "glm-5.4": stripCitations(glmReminder).trim(),
 }
 
 /** The Kimi root’s core rules, with the package-root placeholder unfilled. */

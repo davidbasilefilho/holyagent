@@ -28,25 +28,25 @@ const CODEX = await decode({ pi: { provider: "openai-codex" } })
 
 /** The approved Codex table, row by row, as `--model` values. */
 const APPROVED: Readonly<Record<string, string>> = {
-  root: "openai-codex/gpt-6.2-sol:high",
-  "Explorer.map": "openai-codex/gpt-6-luna:low",
-  "Explorer.lookup": "openai-codex/gpt-6-luna:low",
-  "Librarian.lookup": "openai-codex/gpt-6-luna:low",
-  "Worker.validation": "openai-codex/gpt-6-luna:low",
-  "Worker.mechanical": "openai-codex/gpt-6-luna:medium",
-  "Worker.operations": "openai-codex/gpt-6-luna:medium",
-  "Reviewer.audit": "openai-codex/gpt-6-luna:high",
-  "Explorer.trace": "openai-codex/gpt-6.1-terra:medium",
-  "Librarian.research": "openai-codex/gpt-6.1-terra:medium",
-  "Worker.integration": "openai-codex/gpt-6.1-terra:medium",
-  "Reviewer.testing": "openai-codex/gpt-6.1-terra:medium",
-  "Reviewer.artifact": "openai-codex/gpt-6.1-terra:medium",
-  "Worker.implementation": "openai-codex/gpt-6.1-terra:high",
-  "Reviewer.code": "openai-codex/gpt-6.1-terra:high",
-  "Worker.visual": "openai-codex/gpt-6.1-terra:high",
-  "Reviewer.visual": "openai-codex/gpt-6.1-terra:high",
-  "Worker.debugging": "openai-codex/gpt-6.1-terra:xhigh",
-  "Reviewer.security": "openai-codex/gpt-6.1-terra:xhigh",
+  root: "openai-codex/gpt-6.2-sol:xhigh",
+  "Explorer.map": "openai-codex/gpt-6.2-sol:medium",
+  "Explorer.lookup": "openai-codex/gpt-6.2-sol:medium",
+  "Librarian.lookup": "openai-codex/gpt-6.2-sol:medium",
+  "Worker.validation": "openai-codex/gpt-6.2-sol:medium",
+  "Worker.mechanical": "openai-codex/gpt-6.2-sol:medium",
+  "Worker.operations": "openai-codex/gpt-6.2-sol:medium",
+  "Reviewer.audit": "openai-codex/gpt-6.2-sol:xhigh",
+  "Explorer.trace": "openai-codex/gpt-6.2-sol:xhigh",
+  "Librarian.research": "openai-codex/gpt-6.1-terra:xhigh",
+  "Worker.integration": "openai-codex/gpt-6.2-sol:xhigh",
+  "Reviewer.testing": "openai-codex/gpt-6.2-sol:xhigh",
+  "Reviewer.artifact": "openai-codex/gpt-6.1-terra:xhigh",
+  "Worker.implementation": "openai-codex/gpt-6.2-sol:xhigh",
+  "Reviewer.code": "openai-codex/gpt-6.2-sol:xhigh",
+  "Worker.visual": "openai-codex/gpt-6.2-sol:xhigh",
+  "Reviewer.visual": "openai-codex/gpt-6.2-sol:xhigh",
+  "Worker.debugging": "openai-codex/gpt-6.2-sol:xhigh",
+  "Reviewer.security": "openai-codex/gpt-6.2-sol:xhigh",
 }
 
 describe("the Codex route table", () => {
@@ -63,15 +63,18 @@ describe("the Codex route table", () => {
     ).toEqual(Object.values(APPROVED).sort())
   })
 
-  test("visual work and computer use run on Terra", () => {
+  test("visual work runs on Sol, which leads Terra on WebDev and 3D, and a screen Assignment on Terra", () => {
     for (const key of ["Worker.visual", "Reviewer.visual"] as const)
-      expect(CODEX_ROUTES[key].model).toBe(TERRA)
+      expect(CODEX_ROUTES[key].model).toBe(SOL)
     // Computer use is a visual-inspection tool, so the roles that hold it are the visual ones.
     const holders = RoleTask.literals.filter((roleTask) =>
       routeFor(roleTask).capabilities.includes("VisualInspection"),
     )
     expect(holders).toEqual(["Worker.visual", "Reviewer.visual"])
-    for (const roleTask of holders) expect(routeModel(CODEX, roleTask).model).toBe(TERRA)
+    for (const roleTask of holders) {
+      expect(routeModel(CODEX, roleTask).model).toBe(SOL)
+      expect(routeModel(CODEX, roleTask, { screen: true }).model).toBe(TERRA)
+    }
   })
 
   test("a partial override keeps the Codex value for the key it leaves out", async () => {
@@ -81,9 +84,9 @@ describe("the Codex route table", () => {
         routes: { "Worker.debugging": { thinking: "high" }, root: { model: "gpt-6.1-terra" } },
       },
     })
-    expect(routeModel(config, "Worker.debugging").spec).toBe("openai-codex/gpt-6.1-terra:high")
-    expect(routeModel(config, "root").spec).toBe("openai-codex/gpt-6.1-terra:high")
-    expect(routeModel(config, "Reviewer.security").spec).toBe("openai-codex/gpt-6.1-terra:xhigh")
+    expect(routeModel(config, "Worker.debugging").spec).toBe("openai-codex/gpt-6.2-sol:high")
+    expect(routeModel(config, "root").spec).toBe("openai-codex/gpt-6.1-terra:xhigh")
+    expect(routeModel(config, "Reviewer.security").spec).toBe("openai-codex/gpt-6.2-sol:xhigh")
   })
 
   test("the Kimi provider and an empty config still resolve to the Kimi table", async () => {
@@ -128,7 +131,7 @@ describe("the Codex provider profile", () => {
     const failure = await Effect.runPromise(
       Effect.flip(checkModelCatalog(CODEX, listed.slice(0, 1))),
     )
-    expect(failure.missing.map(({ model }) => model).sort()).toEqual([LUNA, TERRA].sort())
+    expect(failure.missing.map(({ model }) => model).sort()).toEqual([TERRA])
   })
 })
 

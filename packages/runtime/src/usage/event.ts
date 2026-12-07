@@ -70,11 +70,13 @@ export interface ParsedSession {
 export const UNKNOWN = "unknown"
 
 /**
- * The shape of a provider or model id: an optional one-level namespace (`openai/gpt-oss-120b`),
- * then letters, digits and `._:-` (`claude-opus-5-5`, `gpt-6.2-sol`, `llama3:8b`, `...-v1:0`), at
- * most 64 characters. A URL, a host, a path, a query, userinfo and whitespace do not fit.
+ * The shape of a provider or model id: up to three namespace levels of letters, digits and `_-`
+ * (`openai/gpt-oss-120b`, `accounts/fireworks/models/kimi-k2-instruct`), then letters, digits and
+ * `._:@+-` (`claude-opus-5-5`, `gpt-6.2-sol`, `llama3:8b`, `...-v1:0`, Vertex's
+ * `claude-sonnet-4-5@20250929`), at most 64 characters. A URL, userinfo (`user:pass@host`, a colon
+ * before an `@`), a relative path, a query, a fragment and whitespace do not fit.
  */
-const MODEL_ID = /^(?:[A-Za-z0-9_-]{1,32}\/)?[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/
+const MODEL_ID = /^(?!.*:.*@)(?:[A-Za-z0-9_-]{1,32}\/){0,3}[A-Za-z0-9][A-Za-z0-9._:@+-]{0,63}$/
 
 /**
  * A provider or model name for the output: kept only when it has the shape of a model id (see

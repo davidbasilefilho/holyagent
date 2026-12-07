@@ -1,7 +1,8 @@
 import { Data, Effect, Option, Schema } from "effect"
 
 import type { Config, RouteKey } from "../config/schema.ts"
-import { providerProfile, routedModels } from "./provider.ts"
+import type { PiProvider } from "../config/schema.ts"
+import { providerProfile, providerRoutedModels, PROVIDERS, routedModels } from "./provider.ts"
 import { type CommandRunner, DETAIL_CHARS, outputDetail } from "./readiness.ts"
 
 /** One model of the user's catalog, as `pi --list-models` lists it. */
@@ -169,10 +170,13 @@ export const listModelCatalog = (
 export const checkModelCatalog = (
   config: Config,
   catalog: ReadonlyArray<CatalogEntry>,
+  provider?: PiProvider,
 ): Effect.Effect<void, ModelsNotInCatalog> => {
   const listed = new Set(catalog.map(({ provider, model }) => `${provider}/${model}`))
   const missing = new Map<string, Array<RouteKey>>()
-  for (const route of routedModels(config)) {
+  for (const route of provider === undefined
+    ? routedModels(config)
+    : providerRoutedModels(config, provider)) {
     if (!listed.has(`${route.provider}/${route.model}`)) {
       missing.set(route.model, [...(missing.get(route.model) ?? []), route.key])
     }
@@ -181,7 +185,7 @@ export const checkModelCatalog = (
     ? Effect.void
     : Effect.fail(
         new ModelsNotInCatalog({
-          provider: providerProfile(config).id,
+          provider: (provider === undefined ? providerProfile(config) : PROVIDERS[provider]).id,
           missing: [...missing].map(([model, routes]) => ({ model, routes })),
         }),
       )

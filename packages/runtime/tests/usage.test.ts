@@ -542,14 +542,19 @@ describe("what the files can put into the output", () => {
       "llama3:8b",
       "anthropic.claude-3-sonnet-20240229-v1:0",
       "Qwen3-235B-A22B",
+      "claude-sonnet-4-5@20250929",
+      "vertex_ai/claude-3-5-sonnet@20240620",
+      "accounts/fireworks/models/kimi-k2-instruct",
     ])
       expect(safeName(id)).toBe(id)
     for (const bad of [
       "",
       " claude",
       "a b",
-      "x/y/z",
+      "a/b/c/d/e",
+      "../etc/passwd",
       "https://h/x",
+      "a#b",
       "a?b=c",
       "sk-abc",
       "\u001b[31mred",
@@ -623,6 +628,15 @@ describe("loading the session files of this machine", () => {
     },
     10_000,
   )
+
+  test("leaves out a directory named like a session file instead of counting it unreadable", async () => {
+    const project = join(home, ".claude", "projects", "-work")
+    await mkdir(join(project, "old.jsonl"), { recursive: true })
+    await writeFile(join(project, "ok.jsonl"), claudeFixture)
+    const loaded = await Effect.runPromise(loadSessions({ HOME: home }))
+    expect(loaded.unreadable).toBe(0)
+    expect(loaded.sessions).toHaveLength(1)
+  })
 
   test("counts a file over the size cap as unreadable and reads the others", async () => {
     const project = join(home, ".claude", "projects", "-work")

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { readdirSync, readFileSync } from "node:fs"
+import { existsSync, readdirSync, readFileSync } from "node:fs"
 import { mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join, normalize, win32 } from "node:path"
@@ -214,6 +214,27 @@ describe("the generated plugin is in step with its sources", () => {
     expect(result.exitCode).toBe(0)
     expect(result.text()).toContain("vcs identity --name")
     expect(result.stderr.toString()).toBe("")
+  })
+
+  test("every bundle and chunk that finds the empty bunfig beside itself has one there", () => {
+    // A bundle resolves `empty-bunfig.toml` in its own folder (import.meta.url), so a chunk in
+    // `scripts/chunks/` needs its own copy or `bun add -g` gets a missing --config.
+    const dists = [
+      "packages/integrations/claude/dist/holyagent/scripts",
+      "packages/integrations/pi/dist/scripts",
+    ]
+    const missing: string[] = []
+    let found = 0
+    for (const dist of dists)
+      for (const file of readdirSync(join(ROOT, dist), { recursive: true }).map(String)) {
+        if (!file.endsWith(".js")) continue
+        if (!/import\.meta\.url\)\), "empty-bunfig\.toml"\)/.test(read(dist, file))) continue
+        found += 1
+        if (!existsSync(join(ROOT, dist, file, "..", "empty-bunfig.toml")))
+          missing.push(`${dist}/${file}`)
+      }
+    expect(found).toBeGreaterThan(0)
+    expect(missing).toEqual([])
   })
 
   test("the commit hook stages exactly the generated paths", () => {
@@ -1466,7 +1487,7 @@ describe("agents", () => {
 
   test("Reviewer.artifact is a sonnet agent, and the root lists it with the sonnet roles, not the haiku ones", () => {
     expect(field(agent("reviewer-artifact")?.content ?? "", "model")).toBe("sonnet")
-    expect(field(agent("reviewer-artifact")?.content ?? "", "effort")).toBe("high")
+    expect(field(agent("reviewer-artifact")?.content ?? "", "effort")).toBe("xhigh")
     expect(field(agent("reviewer-audit")?.content ?? "", "model")).toBe("haiku")
     const routing = read(`${CLAUDE}/root`, "routing.md")
     const haiku = routing.split("\n").find((line) => line.startsWith("- Haiku")) ?? ""

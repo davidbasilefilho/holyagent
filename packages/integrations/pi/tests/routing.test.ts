@@ -179,7 +179,7 @@ test("Core-backed profile selection checks role, screen, state, model, effort, o
         pi: { provider: "openai-codex", routes: { "Reviewer.testing": { model: "gpt-6.1-sol" } } },
       }),
     )
-    expect(await check(input)).toContain("stale")
+    expect(await check(input)).toContain("does not match the first eligible route")
     const override = await f.dispatch("override")
     expect(override.launch.model).toBe("openai-codex/gpt-6.1-sol")
     expect(
@@ -225,13 +225,13 @@ test("mixed Pi launch verifies an unscored selection against the current authent
     )
     const available = [
       { provider: "kimi-coding", id: "kimi-for-coding" },
-      { provider: "openai-codex", id: "gpt-6.1-terra" },
+      { provider: "openai-codex", id: "gpt-6-luna" },
     ]
     const started = await Effect.runPromise(
       assignment.dispatch(
         { ...f.context, piModels: () => Effect.succeed(available) },
         {
-          roleTask: "Reviewer.testing",
+          roleTask: "Explorer.trace",
           objective: "mixed catalog fixture",
           criteria: [{ text: "checked", blocking: true, dimension: "behavior" }],
         },
@@ -239,22 +239,35 @@ test("mixed Pi launch verifies an unscored selection against the current authent
     )
     expect(started.launch).toMatchObject({
       kind: "unscored-policy",
-      model: "openai-codex/gpt-6.1-terra",
+      model: "openai-codex/gpt-6-luna",
       coverage: "pending",
     })
     expect(started.launch).not.toHaveProperty("score")
     const input = {
       prompt: started.prompt,
       subagent_type: started.agent,
-      model: "openai-codex/gpt-6.1-terra",
-      thinking: "medium",
+      model: "openai-codex/gpt-6-luna",
+      thinking: "high",
     }
     expect(
       await Effect.runPromise(checkProfileLaunch(input, f.cwd, f.env, available)),
     ).toBeUndefined()
+    // The first route left the catalog: its call is refused with the route to launch instead, and
+    // that fallback route (the dispatch's next one) is accepted.
+    const reduced = available.slice(0, 1)
+    expect(await Effect.runPromise(checkProfileLaunch(input, f.cwd, f.env, reduced))).toContain(
+      "first eligible route kimi-coding/kimi-for-coding",
+    )
     expect(
-      await Effect.runPromise(checkProfileLaunch(input, f.cwd, f.env, available.slice(0, 1))),
-    ).toContain("stale")
+      await Effect.runPromise(
+        checkProfileLaunch(
+          { ...input, model: "kimi-coding/kimi-for-coding", thinking: "high" },
+          f.cwd,
+          f.env,
+          reduced,
+        ),
+      ),
+    ).toBeUndefined()
   } finally {
     await f.close()
   }
@@ -367,6 +380,7 @@ test("real Pi codemode nested calls cannot use wrong-provider fallback", async (
                   refuseProfileLaunch(event, true, {
                     getAvailable: () => [
                       { provider: "openai-codex", id: "gpt-6.1-sol" },
+                      { provider: "openai-codex", id: "gpt-6.2-sol" },
                       { provider: "openai-codex", id: "gpt-6.1-terra" },
                     ],
                   }) ??

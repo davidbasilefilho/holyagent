@@ -8,6 +8,7 @@ import { Effect } from "effect"
 
 import { version } from "../../../../package.json" with { type: "json" }
 import { ROUTES } from "../../../core/src/domain/route.ts"
+import { CODEX_ROUTES } from "../../../core/src/pi/codex/routes.ts"
 import { generatedNote } from "../../../runtime/src/instructions/generated.ts"
 import { usesLibraryDocumentation } from "../../../runtime/src/instructions/library-documentation.ts"
 import {
@@ -111,8 +112,8 @@ test("the native role files project the shared catalog and preserve host setting
   for (const [index, config] of parsed.entries()) {
     const role = ROUTES[index]!
     expect(config.name).toBe(`holyagent-${role.agent}`)
-    expect(config.model).toBe("gpt-6.2-sol")
-    expect(config.model_reasoning_effort).toMatch(/^(low|medium|high)$/)
+    expect(config.model).toBe(CODEX_ROUTES[role.roleTask].model)
+    expect(config.model_reasoning_effort).toMatch(/^(medium|high|xhigh)$/)
     expect(config.developer_instructions).toContain(config.description ?? "")
     expect(config.developer_instructions).toContain(
       "Keep Unknown or skipped checks distinct from Passed",
@@ -133,9 +134,9 @@ test("the native role files project the shared catalog and preserve host setting
     ])
   }
   const profile = (name: string) => parsed.find((config) => config.name === `holyagent-${name}`)
-  expect(profile("explorer-lookup")?.model_reasoning_effort).toBe("low")
-  expect(profile("worker-implementation")?.model_reasoning_effort).toBe("medium")
-  expect(profile("reviewer-security")?.model_reasoning_effort).toBe("high")
+  expect(profile("explorer-lookup")?.model_reasoning_effort).toBe("medium")
+  expect(profile("worker-implementation")?.model_reasoning_effort).toBe("xhigh")
+  expect(profile("reviewer-security")?.model_reasoning_effort).toBe("xhigh")
   expect(profile("reviewer-security")?.developer_instructions).toContain("Review independently")
   expect(profile("librarian-lookup")?.developer_instructions).toContain("unauthenticated lookup")
   expect(profile("reviewer-visual")?.developer_instructions).toContain(
@@ -177,7 +178,7 @@ test("new staged profiles leave native model, delegation and features to Codex",
 test("the optional V1 profile exposes the root namespace and withholds V2 native tools", () => {
   expect(Bun.TOML.parse(codexStartupConfig("/staging/root-only-models.json"))).toEqual({
     model: "gpt-6.2-sol",
-    model_reasoning_effort: "medium",
+    model_reasoning_effort: "xhigh",
     model_catalog_json: "/staging/root-only-models.json",
     agents: { enabled: true, max_depth: 1 },
     features: {
