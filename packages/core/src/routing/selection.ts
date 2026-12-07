@@ -1,6 +1,7 @@
 import type { Config, ConfigFile, PiProvider } from "../config/schema.ts"
 import type { AgentHost } from "../domain/host.ts"
 import { type RoleTask, routeFor } from "../domain/route.ts"
+import { REVIEWS, ROLE_DOMAIN, providersFor } from "../pi/domains.ts"
 import {
   enabledPiProviders,
   enabledProviderRoute,
@@ -8,7 +9,26 @@ import {
   routeModel,
   subagentModel,
 } from "../pi/provider.ts"
+import type { ProviderCooldown } from "../state/cooldowns.ts"
 import { AA_PI_COMPARISON, type Candidate, selectRoute } from "./evidence.ts"
+
+/** One route a launch can use, in the terms the `Agent` call takes. */
+export interface RouteOption {
+  /** The provider id in Pi's catalog. */
+  readonly provider: string
+  /** `<provider>/<id>`, which the `Agent` call's `model` takes exactly. */
+  readonly model: string
+  /** The reasoning level of the call's `thinking`. */
+  readonly effort: string
+}
+
+/** A provider the selection passed over, and why. */
+export interface SkippedProvider {
+  /** The provider id in Pi's catalog. */
+  readonly provider: string
+  /** Why it was not chosen: a cooldown after a provider error, or a model the catalog lacks. */
+  readonly reason: string
+}
 
 /** The role launch selected from declared configuration and its evidence diagnostics. */
 export interface RoutingSelection {
@@ -25,6 +45,14 @@ export interface RoutingSelection {
   readonly taskCostUsd?: number
   readonly measuredAt?: string
   readonly reason: string
+  /**
+   * The other eligible routes in the order to try them: the next one is the launch when the
+   * selected route's provider fails after the dispatch (the cooldown the failure leaves makes the
+   * next dispatch choose it) or its model is missing from the catalog the launch gate reads.
+   */
+  readonly fallbacks: ReadonlyArray<RouteOption>
+  /** The providers passed over, each with its reason, so the output shows why a route is missing. */
+  readonly skipped: ReadonlyArray<SkippedProvider>
   /** The call must not be launched if the explicit route conflicts with a screen policy. */
   readonly error?: string
 }
@@ -34,6 +62,12 @@ export type PiRoutingAvailability = ReadonlyArray<{
   readonly provider: string
   readonly id: string
 }>
+
+/** What the selection knows beyond the config: providers that failed recently. */
+export interface SelectionOptions {
+  /** Providers cooling down after a 401, 429 or usage-limit error; see `activeCooldowns`. */
+  readonly cooldowns?: ReadonlyArray<ProviderCooldown>
+}
 
 /** Explicit provider enablement takes the exact-launch path even without a selected cost profile. */
 export const piRoutingProfile = (pi: Pick<Config["pi"], "providers" | "profile">) =>
@@ -49,49 +83,151 @@ export const selectConfiguredRoute = (
   profile: "normal" | "fast",
   now: string,
   available?: PiRoutingAvailability,
+  options: SelectionOptions = {},
 ): RoutingSelection => {
   const settings = config.routing
-  const override = host === "pi" ? written.pi?.routes?.[role] : undefined
+  const overrideOf = (target: RoleTask) =>
+    host === "pi" ? written.pi?.routes?.[target] : undefined
+  const override = overrideOf(role)
   const explicit = host === "pi" && config.pi.providers !== undefined
   const enabled = enabledPiProviders(config)
   const mixed = explicit && enabled.length > 1
   const hasModel = (provider: string, id: string) =>
     available?.some((entry) => entry.provider === provider && entry.id === id)
-  const screenCompatible = (route: ReturnType<typeof routeModel>) =>
-    !screen ||
-    ((override?.model === undefined || override.model === route.model) &&
-      (override?.thinking === undefined || override.thinking === route.thinking))
-  const pool = !explicit
-    ? host === "pi"
-      ? [routeModel(config, role, { screen })]
-      : []
-    : enabled
-        .filter((provider) => override?.provider === undefined || override.provider === provider)
-        .toSorted()
-        .map((provider) => enabledProviderRoute(role, provider, override, screen))
-  const excludedByDeclaration = (route: ReturnType<typeof routeModel>) =>
+  const catalogRead = available !== undefined
+  const missingFromCatalog = (route: ReturnType<typeof routeModel>) =>
+    catalogRead && !hasModel(route.provider, route.model)
+  const cooldownOf = (route: ReturnType<typeof routeModel>) =>
+    options.cooldowns?.find((entry) => entry.provider === route.provider)
+  const excludedByDeclaration = (target: RoleTask, route: ReturnType<typeof routeModel>) =>
     settings?.candidates.some(
       (candidate) =>
         candidate.availability === "no" &&
         candidate.harness === host &&
-        candidate.role === role &&
+        candidate.role === target &&
         candidate.tier === profile &&
         candidate.provider !== "anthropic" &&
         PROVIDERS[candidate.provider].id === route.provider &&
         candidate.model === route.model &&
         candidate.effort === route.thinking,
     ) ?? false
-  const eligible = pool.filter(
-    (route) =>
-      screenCompatible(route) &&
-      (!explicit || !excludedByDeclaration(route)) &&
-      (available === undefined || hasModel(route.provider, route.model)),
+  // The routes a role can launch on, in the order of its domain (domains.ts) with providers that
+  // failed recently last: the failover chain. `screened` is whether the role runs a screen Assignment.
+  const routesOf = (target: RoleTask, screened: boolean) => {
+    const targetOverride = overrideOf(target)
+    const screenCompatible = (route: ReturnType<typeof routeModel>) =>
+      !screened ||
+      ((targetOverride?.model === undefined || targetOverride.model === route.model) &&
+        (targetOverride?.thinking === undefined || targetOverride.thinking === route.thinking))
+    const entries = !explicit
+      ? host === "pi"
+        ? [
+            {
+              provider: config.pi.provider,
+              route: routeModel(config, target, { screen: screened }),
+            },
+          ]
+        : []
+      : providersFor(ROLE_DOMAIN[target], enabled)
+          .filter(
+            (provider) =>
+              targetOverride?.provider === undefined || targetOverride.provider === provider,
+          )
+          .map((provider) => ({
+            provider,
+            route: enabledProviderRoute(target, provider, targetOverride, screened, profile),
+          }))
+    const usable = entries.filter(
+      ({ route }) =>
+        screenCompatible(route) &&
+        (!explicit || !excludedByDeclaration(target, route)) &&
+        !missingFromCatalog(route),
+    )
+    // Providers that failed recently go last, not out: when every eligible provider is cooling down
+    // the dispatch still names one (the first in order) instead of aborting.
+    return {
+      pool: entries.map(({ route }) => route),
+      screenCompatible,
+      eligible: usable.map(({ route }) => route),
+      ordered: [
+        ...usable.filter(({ route }) => cooldownOf(route) === undefined),
+        ...usable.filter(({ route }) => cooldownOf(route) !== undefined),
+      ].map(({ route }) => route),
+    }
+  }
+  const { pool, screenCompatible, eligible, ordered: byDomain } = routesOf(role, screen)
+  // A reviewer takes the next provider of its order when the first is the provider of a writer
+  // whose work it judges, so no writer shares a provider with its reviewer while another provider
+  // is eligible.
+  const writerProviders = new Set(
+    (REVIEWS[role] ?? []).flatMap((writer) => {
+      const first = routesOf(writer, false).ordered[0]
+      return first === undefined ? [] : [first.provider]
+    }),
   )
-  // Unscored policy rotates by role across confirmed routes, not checkbox order or a global default.
-  const roleOffset = Array.from(role).reduce((sum, char) => sum + char.charCodeAt(0), 0)
-  const ambiguousOffline = mixed && available === undefined && override?.provider === undefined
-  const base =
-    ambiguousOffline || eligible.length === 0 ? undefined : eligible[roleOffset % eligible.length]
+  const apart =
+    explicit && byDomain.length > 1 && writerProviders.has(byDomain[0]?.provider ?? "")
+      ? byDomain.find(
+          (route) => !writerProviders.has(route.provider) && cooldownOf(route) === undefined,
+        )
+      : undefined
+  const ordered =
+    apart === undefined ? byDomain : [apart, ...byDomain.filter((route) => route !== apart)]
+  const base = ordered[0]
+  const asOption = (route: ReturnType<typeof routeModel>): RouteOption => ({
+    provider: route.provider,
+    model: subagentModel(route),
+    effort: route.thinking,
+  })
+  const skipped: ReadonlyArray<SkippedProvider> = pool.flatMap((route) => {
+    const cooling = cooldownOf(route)
+    return missingFromCatalog(route)
+      ? [
+          {
+            provider: route.provider,
+            reason: `${route.model} is not in the authenticated Pi model catalog`,
+          },
+        ]
+      : cooling === undefined || !eligible.includes(route)
+        ? []
+        : [
+            {
+              provider: route.provider,
+              reason: `cooling down until ${cooling.until}: ${cooling.reason}`,
+            },
+          ]
+  })
+  const catalogNote =
+    mixed && !catalogRead
+      ? "The Pi model catalog could not be read; providers follow their order and the launch gate checks availability."
+      : undefined
+  const domainNote = mixed
+    ? `Provider order for ${ROLE_DOMAIN[role]} work${
+        apart === undefined
+          ? ""
+          : `; ${apart.provider} rather than ${byDomain[0]?.provider}, which runs the writer this role reviews`
+      }.`
+    : undefined
+  const failoverNote = (chosen: string | undefined) =>
+    [
+      domainNote,
+      ordered.some((route) => route.provider !== chosen)
+        ? `Fallbacks in order: ${ordered
+            .filter((route) => route.provider !== chosen)
+            .map((route) => route.provider)
+            .join(", ")}.`
+        : undefined,
+      skipped.length === 0
+        ? undefined
+        : `Skipped: ${skipped.map((entry) => `${entry.provider} (${entry.reason})`).join("; ")}.`,
+      catalogNote,
+    ]
+      .filter((note) => note !== undefined)
+      .join(" ")
+  const withNotes = (reason: string, chosen: string | undefined = base?.provider) => {
+    const notes = failoverNote(chosen)
+    return notes === "" ? reason : `${reason} ${notes}`
+  }
   const fallback = {
     provider: base?.provider ?? (host === "pi" ? "" : "anthropic"),
     model: base === undefined ? (host === "pi" ? "" : routeFor(role).model) : subagentModel(base),
@@ -104,19 +240,21 @@ export const selectConfiguredRoute = (
         ? "The explicit Pi route uses a disabled provider; enable it or change the route."
         : pool.length > 0 && pool.every((route) => !screenCompatible(route))
           ? "The explicit Pi route conflicts with the screen model or minimum thinking; choose a screen-compatible route."
-          : ambiguousOffline
-            ? "Several Pi providers are enabled but the current Pi model catalog could not be read. Dispatch through Pi or set an explicit role provider."
-            : "No enabled Pi provider has the exact role model available with configured authentication. Check the route and sign in through Pi."
+          : `No enabled Pi provider has the exact role model available with configured authentication. Check the route and sign in through Pi.${skipped.length === 0 ? "" : ` Skipped: ${skipped.map((entry) => `${entry.provider} (${entry.reason})`).join("; ")}.`}`
   const policy = (reason: string): RoutingSelection => ({
     ...fallback,
     profile,
     kind: "unscored-policy",
     coverage: "pending",
     ...(config.routing === undefined ? {} : { evidenceRevision: config.routing.evidence.revision }),
-    reason,
+    reason: withNotes(reason),
+    fallbacks: ordered.slice(1).map(asOption),
+    skipped,
     ...(fallbackError === undefined ? {} : { error: fallbackError }),
   })
-  if (ambiguousOffline)
+  // Evidence cannot establish that a model is available, so while the catalog is unreadable the
+  // deterministic route stands (the launch gate checks it against the catalog it reads).
+  if (mixed && !catalogRead && override?.provider === undefined)
     return policy("Benchmark evidence cannot establish current Pi model availability.")
   const benchmarks =
     settings?.benchmarks.filter((item) => item.role === role && item.harness === host) ?? []
@@ -179,7 +317,8 @@ export const selectConfiguredRoute = (
       return {
         ...candidate,
         availability:
-          route !== undefined && hasModel(route.provider, candidate.model) === false
+          route !== undefined &&
+          (hasModel(route.provider, candidate.model) === false || cooldownOf(route) !== undefined)
             ? "no"
             : candidate.availability,
         requiredCapabilities: [...candidate.requiredCapabilities, "configured-route"],
@@ -264,8 +403,13 @@ export const selectConfiguredRoute = (
             ? {}
             : { monthlyUsd: evidence.monthlyUsd, taskCostUsd: evidence.taskCostUsd }),
         }),
-    reason: mixed
-      ? `Exact ${evidenceName} v${benchmark.benchmarkVersion} quality; no comparable subscription cost.`
-      : `Configured declarations; entitlement unknown; benchmark proxy ${benchmark.benchmarkHarness}.`,
+    reason: withNotes(
+      mixed
+        ? `Exact ${evidenceName} v${benchmark.benchmarkVersion} quality; no comparable subscription cost.`
+        : `Configured declarations; entitlement unknown; benchmark proxy ${benchmark.benchmarkHarness}.`,
+      provider,
+    ),
+    fallbacks: ordered.filter((route) => route.provider !== provider).map(asOption),
+    skipped,
   }
 }

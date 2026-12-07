@@ -13,6 +13,11 @@ import {
   piRoutingProfile,
   selectConfiguredRoute,
 } from "@holyagent/core/routing/selection.ts"
+import {
+  activeCooldowns,
+  classifyProviderFailure,
+  writeProviderCooldown,
+} from "@holyagent/core/state/cooldowns.ts"
 import { Effect } from "effect"
 
 import { AGENT_TYPES } from "./specialists.ts"
@@ -21,12 +26,16 @@ import { AGENT_TYPES } from "./specialists.ts"
 export const isManagedProfileAgent = (value: unknown): boolean =>
   typeof value === "string" && AGENT_TYPES.includes(value.trim().toLowerCase())
 
-/** Read Pi's authenticated model catalog without trusting model/tool input. */
+/**
+ * Read Pi's authenticated model catalog without trusting model/tool input. A registry that cannot
+ * be read (it is missing, or `getAvailable` throws) is `undefined`, never an empty list: an empty
+ * catalog says no model is authenticated, an unreadable one says nothing about the models.
+ */
 export const authenticatedPiModels = (
   getRegistry: () => { readonly getAvailable: () => PiRoutingAvailability } | undefined,
-): PiRoutingAvailability =>
+): PiRoutingAvailability | undefined =>
   Effect.runSync(
-    Effect.try(() => getRegistry()?.getAvailable() ?? []).pipe(Effect.orElseSucceed(() => [])),
+    Effect.try(() => getRegistry()?.getAvailable()).pipe(Effect.orElseSucceed(() => undefined)),
   )
 
 /** Refuse fuzzy provider fallback on profile launches; workflows lack a per-child veto. */
@@ -67,6 +76,11 @@ export const refuseProfileLaunch = (
   const provider = model.slice(0, slash)
   const id = model.slice(slash + 1)
   const available = authenticatedPiModels(() => registry)
+  if (available === undefined)
+    return {
+      block: true,
+      reason: `Pi's model catalog could not be read, so ${model} cannot be verified. Check the Pi installation and sign-ins, then redispatch the Assignment.`,
+    }
   if (!available.some((entry) => entry.provider === provider && entry.id === id))
     return {
       block: true,
@@ -131,6 +145,8 @@ export const checkProfileLaunch = (
     const profile = raw ? raw : piRoutingProfile(config.pi)
     if ((profile !== "normal" && profile !== "fast") || !config.pi.enable)
       return "The current routing profile is unavailable. Redispatch the Assignment."
+    const now = new Date()
+    const cooldowns = yield* activeCooldowns(stateDirectory(root), now)
     const selected = selectConfiguredRoute(
       config,
       written,
@@ -138,22 +154,23 @@ export const checkProfileLaunch = (
       found.roleTask,
       found.screen === true,
       profile,
-      new Date().toISOString(),
+      now.toISOString(),
       available,
+      { cooldowns },
     )
     const saved = found.specialist.intendedLaunch
     if (
       selected.error !== undefined ||
       saved.host !== "pi" ||
-      saved.provider !== selected.provider ||
-      saved.model !== selected.model ||
-      saved.effort !== selected.effort ||
       saved.profile !== selected.profile ||
       saved.evidenceRevision !== selected.evidenceRevision
     )
       return "The Assignment routing selection is stale or conflicts with current configuration. Redispatch it."
-    if (input["model"] !== saved.model || input["thinking"] !== saved.effort)
-      return "The Agent model or thinking does not match the trusted Assignment selection. Redispatch it."
+    // The call must be the first route that is eligible now. That is the dispatched route while it
+    // stays eligible, and the next one of its fallback chain once its model left the catalog or its
+    // provider is cooling down, so a failover launch is accepted and a skipped provider is not.
+    if (input["model"] !== selected.model || input["thinking"] !== selected.effort)
+      return `The Agent model or thinking does not match the first eligible route ${selected.model} at ${selected.effort}. ${selected.reason} Launch that route, or redispatch the Assignment.`
     return undefined
   }).pipe(
     Effect.catch(() =>
@@ -162,3 +179,30 @@ export const checkProfileLaunch = (
       ),
     ),
   )
+
+/**
+ * Records a provider's cooldown when its response is a 401, 402 or 429 (see
+ * `classifyProviderFailure`), so the next dispatch picks the next provider and shows the reason. It
+ * writes only while profile routing is active, and its own failure is swallowed: a hook that fails
+ * must not break the provider call it observes. The result says whether a cooldown was written.
+ */
+export const recordProviderFailure = (
+  cwd: string,
+  env: Readonly<Record<string, string | undefined>>,
+  provider: string | undefined,
+  response: { readonly status: number; readonly headers: Readonly<Record<string, string>> },
+  now: Date = new Date(),
+) =>
+  Effect.gen(function* () {
+    if (provider === undefined) return false
+    const cooldown = classifyProviderFailure(provider, response, now)
+    if (cooldown === undefined) return false
+    const { root } = yield* resolveState(cwd, env, "peek", false)
+    const { config } = yield* loadConfigWithSource({
+      projectDirectories: [stateDirectory(root)],
+      env,
+    })
+    if (piRoutingProfile(config.pi) === undefined) return false
+    yield* writeProviderCooldown(stateDirectory(root), cooldown)
+    return true
+  }).pipe(Effect.catch(() => Effect.succeed(false)))

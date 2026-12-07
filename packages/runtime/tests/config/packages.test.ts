@@ -2,7 +2,11 @@ import { describe, expect, test } from "bun:test"
 
 import piPins from "../../../core/src/config/pi-packages.json" with { type: "json" }
 import pypiPins from "../../../core/src/config/pypi-packages.json" with { type: "json" }
-import { BROWSE_PACKAGE, FEATURE_PACKAGES } from "../../src/config/capabilities.ts"
+import {
+  BROWSE_PACKAGE,
+  FEATURE_PACKAGES,
+  ZAI_VISION_PACKAGE,
+} from "../../src/config/capabilities.ts"
 import { piPackages, WEB_KIT_PACKAGE } from "../../src/config/packages.ts"
 import {
   PI_PACKAGE_VERSIONS,
@@ -116,21 +120,23 @@ describe("piPackages order and pi.enable", () => {
 describe("the pin table", () => {
   const named = ALL_NAMES.toSorted()
 
-  test("pins exactly the packages the integration can enable and the npm MCP server of browser use (opencode browse), each to an exact stable release", () => {
+  test("pins exactly the packages the integration can enable and the npm MCP servers (opencode browse, Z.ai Vision), each to an exact stable release", () => {
     // Pi installs neither: each MCP server runs its package through npx at the pin, so they are in
     // the table for the updater and in no list of Pi packages.
     expect(Object.keys(PI_PACKAGE_VERSIONS).toSorted()).toEqual(
-      [...named, BROWSE_PACKAGE].toSorted(),
+      [...named, BROWSE_PACKAGE, ZAI_VISION_PACKAGE].toSorted(),
     )
     for (const version of Object.values(PI_PACKAGE_VERSIONS))
       expect(version).toMatch(/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/)
   })
 
-  test("the PyPI table pins browser-use exactly and names nothing Pi installs", () => {
-    expect(PYPI_PACKAGE_VERSIONS).toEqual({ "browser-use": pypiPins["browser-use"] })
-    expect(PYPI_PACKAGE_VERSIONS["browser-use"]).toMatch(
-      /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/,
-    )
+  test("the PyPI table pins browser-use and MiniMax's MCP server exactly and names nothing Pi installs", () => {
+    expect(PYPI_PACKAGE_VERSIONS).toEqual({
+      "browser-use": pypiPins["browser-use"],
+      "minimax-coding-plan-mcp": pypiPins["minimax-coding-plan-mcp"],
+    })
+    for (const version of Object.values(PYPI_PACKAGE_VERSIONS))
+      expect(version).toMatch(/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/)
     for (const name of Object.keys(PYPI_PACKAGE_VERSIONS))
       expect(Object.keys(PI_PACKAGE_VERSIONS)).not.toContain(name)
   })

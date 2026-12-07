@@ -57,7 +57,7 @@ export const assignment = (over: Partial<Assignment> = {}): Assignment => ({
 export const running = (over: Partial<Assignment> = {}): Assignment =>
   assignment({
     state: "Running",
-    specialist: { agentId: "agent-1", model: "sonnet", effort: "high", startedAt: NOW },
+    specialist: { agentId: "agent-1", model: "sonnet", effort: "xhigh", startedAt: NOW },
     ...over,
   })
 
@@ -68,7 +68,7 @@ export const succeeded = (over: Partial<Assignment> = {}, accepted?: number): As
     specialist: {
       agentId: "agent-1",
       model: "sonnet",
-      effort: "high",
+      effort: "xhigh",
       startedAt: NOW,
       finishedAt: after(5),
     },
@@ -97,7 +97,7 @@ export const entry = (over: Partial<SpecialistEntry> = {}): SpecialistEntry => (
   agentId: "agent-1",
   roleTask: "Worker.implementation",
   model: "sonnet",
-  effort: "high",
+  effort: "xhigh",
   assignments: ["assignment-old"],
   related: [],
   paths: ["src/a.ts"],

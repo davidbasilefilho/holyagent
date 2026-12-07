@@ -4,7 +4,7 @@ In interactive `holyagent setup`, select each provider HolyAgent may use for Pi 
 
 A first setup needs at least one checked provider before you can review or apply Pi. For first-time unattended setup, set `pi.providers` in the HolyAgent config first. Unattended upgrades preserve existing native model preferences.
 
-**Status: the Kimi provider and the Codex provider, their readiness and catalog checks and the routing are implemented in `packages/runtime/src/pi/`, and the extension runs the checks and sets the provider's variables at session start; the instructions are in the `kimi-k3.1`, `gpt-6` and `gpt-6.2` families under `packages/runtime/src/instructions/`. The Kimi section and [Routing](#routing) describe Kimi; [Codex](#codex-openai-codex) describes the Codex provider. The sections after them are research on Pi's provider layer and are not shipped behaviour.**
+**Status: five providers are implemented: Kimi for Coding, Codex, MiniMax, Z.ai and OpenCode Go. Their route tables, readiness and catalog checks and routing are in `packages/core/src/pi/` and `packages/core/src/routing/`, the checks that run at session start are in `packages/runtime/src/pi/`, and the extension runs them and sets the provider's variables; the instructions are in the `kimi-k3.1`, `gpt-6`, `gpt-6.2`, `minimax-m4` and `glm-5.4` families under `packages/runtime/src/instructions/`. The Kimi section and [Routing](#routing) describe Kimi; [Codex](#codex-openai-codex), [MiniMax](#minimax), [Z.ai](#zai) and [OpenCode Go](#opencode-go) describe the others, and [Mixed providers](#mixed-providers) the order, the preference and the failover between them. The sections after them are research on Pi's provider layer and are not shipped behaviour.**
 
 Pi 1.4.0, commit `4a080252f06caf63a525d7873c5d94d3c23887e0` for the Pi source facts (the original integration targeted 1.5.0; see [README.md](README.md#version-risk)). Kimi facts are from the research of 2026-11-07, and the pages it fetched carried no dates unless a line says so. "Inference:" marks a conclusion drawn here, not a stated fact.
 
@@ -79,36 +79,36 @@ Source for the rows: [Kimi Code models](https://www.kimi.com/code/docs/en/kimi-c
 
 ## Routing
 
-When you enable both providers, HolyAgent selects per Assignment from the available exact routes. Comparable Artificial Analysis evidence can decide the choice. Without such evidence HolyAgent uses an unscored policy and never promotes a fixed primary provider. See [how mixed routing uses evidence](../routing.md#mixed-pi-routing).
+When you enable both providers, HolyAgent selects per Assignment from the available exact routes. Comparable Artificial Analysis evidence can decide the choice. Without such evidence HolyAgent uses the per-domain order of [the evidence page](../routing-evidence.md). See [how mixed routing uses evidence](../routing.md#mixed-pi-routing).
 
 **Status: decided for 0.3.0; the table lives in the `config.json` defaults, so it can change without code** ([configuration.md](configuration.md#holyagent-configjson)). It replaces the Claude route table's `haiku`, `sonnet` and `opus` and their efforts for sessions on Kimi. The maintainer's words: "not kimi-for-coding-low, either high or max, kimi k3.1 pro low-high, assess if max is worth it for root".
 
-| Role                  | Model             | Effort | Reason                                                                                      |
-| --------------------- | ----------------- | ------ | ------------------------------------------------------------------------------------------- |
-| Root                  | `k3.1-pro`        | high   | The strongest model plans, decides and makes the final pass; `max` is selectable, see below |
-| Worker.implementation | `kimi-for-coding` | max    | Writes the change that gets merged, so depth is worth the tokens                            |
-| Worker.debugging      | `kimi-for-coding` | max    | Finding a root cause is the deepest reasoning a worker does                                 |
-| Worker.integration    | `kimi-for-coding` | max    | Spans several systems and contracts, where a missed interaction is the common failure       |
-| Reviewer.code         | `kimi-for-coding` | max    | Judges correctness and maintainability; a missed defect costs more than the tokens          |
-| Reviewer.security     | `kimi-for-coding` | max    | Judges trust boundaries, where a missed finding costs the most                              |
-| Reviewer.testing      | `kimi-for-coding` | max    | Judges whether tests prove the behavior, which needs the same depth as the code             |
-| Reviewer.artifact     | `kimi-for-coding` | max    | Judges an instruction or document against its requirements, where wording errors are subtle |
-| Worker.mechanical     | `kimi-for-coding` | high   | Bounded edits with a known recipe; extra effort adds cost, not quality                      |
-| Worker.validation     | `kimi-for-coding` | high   | Runs the gates and reports their output; the work is execution                              |
-| Worker.operations     | `kimi-for-coding` | high   | Runs commands along a documented procedure                                                  |
-| Explorer.map          | `kimi-for-coding` | high   | Reads the repository and reports its layout                                                 |
-| Explorer.lookup       | `kimi-for-coding` | high   | Answers a narrow question from files                                                        |
-| Explorer.trace        | `kimi-for-coding` | high   | Follows one flow through the code; bounded reading                                          |
-| Librarian.lookup      | `kimi-for-coding` | high   | Fetches one fact from documentation                                                         |
-| Librarian.research    | `kimi-for-coding` | high   | Gathers and compares sources; the root judges the result                                    |
-| Reviewer.audit        | `kimi-for-coding` | high   | Checks records against evidence rather than judging a design                                |
-| Worker.visual         | `k3.1-pro`        | low    | The root makes the final visual pass, so the specialist stays cheap                         |
-| Reviewer.visual       | `k3.1-pro`        | low    | The same: the root makes the final visual pass                                              |
+| Role                  | Model             | Effort | Reason                                                                                          |
+| --------------------- | ----------------- | ------ | ----------------------------------------------------------------------------------------------- |
+| Root                  | `k3.1-pro`        | high   | The strongest model plans, decides and makes the final pass; `max` is selectable, see below     |
+| Worker.implementation | `kimi-for-coding` | max    | Writes the change that gets merged, so depth is worth the tokens                                |
+| Worker.debugging      | `kimi-for-coding` | max    | Finding a root cause is the deepest reasoning a worker does                                     |
+| Worker.integration    | `kimi-for-coding` | max    | Spans several systems and contracts, where a missed interaction is the common failure           |
+| Reviewer.code         | `kimi-for-coding` | max    | Judges correctness and maintainability; a missed defect costs more than the tokens              |
+| Reviewer.security     | `kimi-for-coding` | max    | Judges trust boundaries, where a missed finding costs the most                                  |
+| Reviewer.testing      | `kimi-for-coding` | max    | Judges whether tests prove the behavior, which needs the same depth as the code                 |
+| Reviewer.artifact     | `k3.1-pro`        | max    | Judges an instruction or document against its requirements; writing goes to Kimi K3.1 Pro first |
+| Worker.mechanical     | `kimi-for-coding` | high   | Bounded edits with a known recipe; extra effort adds cost, not quality                          |
+| Worker.validation     | `kimi-for-coding` | high   | Runs the gates and reports their output; the work is execution                                  |
+| Worker.operations     | `kimi-for-coding` | high   | Runs commands along a documented procedure                                                      |
+| Explorer.map          | `kimi-for-coding` | high   | Reads the repository and reports its layout                                                     |
+| Explorer.lookup       | `kimi-for-coding` | high   | Answers a narrow question from files                                                            |
+| Explorer.trace        | `kimi-for-coding` | high   | Follows one flow through the code; bounded reading                                              |
+| Librarian.lookup      | `kimi-for-coding` | high   | Fetches one fact from documentation                                                             |
+| Librarian.research    | `k3.1-pro`        | high   | Gathers and compares sources, which is writing; the root judges the result                      |
+| Reviewer.audit        | `kimi-for-coding` | high   | Checks records against evidence rather than judging a design                                    |
+| Worker.visual         | `k3.1-pro`        | high   | A model that takes images; no Pi route runs at low, and Kimi has no medium level                |
+| Reviewer.visual       | `k3.1-pro`        | high   | The same                                                                                        |
 
-The table is `KIMI_ROUTES` in `packages/runtime/src/config/schema.ts`, the defaults of `pi.routes` in `config.json`; any row can be overridden there.
+The table is `KIMI_ROUTES` in `packages/core/src/config/schema.ts`, the defaults of `pi.routes` in `config.json`; any row can be overridden there.
 
-- **Specialists run on `kimi-for-coding`, which is Kimi K2.8 Preview, never at low, except the two visual specialists, which run on `k3.1-pro` at low (below).** The root runs on K3.1 Pro. The maintainer decided the grouping (roles that write or judge code at max, mechanical, checking, lookup and research roles at high); the reasons in the table are the rationale for it, not separate sources.
-- **Both visual specialists run at low** because the root makes the final visual pass. The maintainer's words: "both visual specialists must be low, as root does the final review pass".
+- **No Pi route runs at low, on any provider.** Neither Kimi model has a medium level, so the floor is `high`; a test over every provider, role and profile enforces it (`packages/runtime/tests/routing-quality.test.ts`). The maintainer's earlier words, that both visual specialists must be low because the root makes the final pass, are superseded by that rule.
+- **Specialists run on `kimi-for-coding`, which is Kimi K2.8 Preview, except the two visual and the two writing specialists (research and artifact review), which run on `k3.1-pro`.** Writing goes to Kimi K3.1 Pro first ([the orders](../routing-evidence.md#per-domain-provider-orders)). The root runs on K3.1 Pro. The maintainer decided the grouping (roles that write or judge code at max, mechanical, checking, lookup and research roles at high); the reasons in the table are the rationale for it, not separate sources.
 - **Visual tools.** Under T3 Code the visual specialists use the Preview browser and, on a graphical host, the permitted desktop tools from [Cua Driver](t3-code.md#computer-use-through-cua-driver).
 - **The root's effort is `high`.** `max` is selectable in `config.json`. A later 0.3.x task will measure high against max on real sessions before `max` becomes the default; until then the cost and benefit of `max` for the root are unmeasured.
 - **A session keeps one model and effort.** Each Assignment's specialist is launched on its row and is not switched mid-session, because a switch invalidates Kimi's cache.
@@ -151,17 +151,13 @@ Limits of that finding:
 
 **Login.** The provider uses a ChatGPT sign-in, not an API key: run `/login openai-codex` in Pi and sign in with the account that has Codex. The readiness check is `pi auth check --provider openai-codex --json` (exit 0 ready, 1 not ready with that fix, 2 or anything else invalid), the same probe as for Kimi, and HolyAgent never reads or prints the credential. The one place the module uses the token is the Luna Reserve status request below, which asks Pi's own credential store for it, sends it in an `authorization` header to the ChatGPT backend and puts it in no message or notice.
 
-**Models and routing.** The root runs on GPT-6.2 Sol at high. Each specialist runs on GPT-6.1 Terra from medium to `xhigh`, or on GPT-6 Luna from low to high (Luna never runs at `xhigh`). Visual work and computer use run on Terra. The table is the default of the `pi.routes` rows of a config that selects Codex (`CODEX_ROUTES`), approved by the maintainer; a row that a file overrides keeps the table's value for the key it leaves out:
+**Models and routing.** The root and the engineering, review and visual specialists run on GPT-6.2 Sol at `xhigh`, its best measured level (AA index 45 at medium, 47 at high, 50 at `xhigh`); the writing specialists run on GPT-6.1 Terra at `xhigh`, the highest level Pi runs it at; the light specialists run on Sol at medium, the best AA points per subscription dollar of a runnable row above the quality floor (GPT-6 Luna scores below it, so no row uses it; it remains the flash model of the `fast` profile). No row runs at low. Sol ranks above GLM-5.4 in the maintainer's ranking, and visual work stays on Sol so that GLM-5.4 keeps its place above Terra there. The evidence per role is in [routing-evidence.md](../routing-evidence.md#per-role-records). The table is the default of the `pi.routes` rows of a config that selects Codex (`CODEX_ROUTES`); a row that a file overrides keeps the table's value for the key it leaves out:
 
-| Row                                                                                                   | Model           | Effort |
-| ----------------------------------------------------------------------------------------------------- | --------------- | ------ |
-| `root`                                                                                                | `gpt-6.2-sol`   | high   |
-| `Explorer.map`, `Explorer.lookup`, `Librarian.lookup`, `Worker.validation`                            | `gpt-6-luna`    | low    |
-| `Worker.mechanical`, `Worker.operations`                                                              | `gpt-6-luna`    | medium |
-| `Reviewer.audit`                                                                                      | `gpt-6-luna`    | high   |
-| `Explorer.trace`, `Librarian.research`, `Worker.integration`, `Reviewer.testing`, `Reviewer.artifact` | `gpt-6.1-terra` | medium |
-| `Worker.implementation`, `Reviewer.code`, `Worker.visual`, `Reviewer.visual`                          | `gpt-6.1-terra` | high   |
-| `Worker.debugging`, `Reviewer.security`                                                               | `gpt-6.1-terra` | xhigh  |
+| Row                                                                                                                                                                                                         | Model           | Effort |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- | ------ |
+| `Explorer.map`, `Explorer.lookup`, `Librarian.lookup`, `Worker.validation`, `Worker.mechanical`, `Worker.operations`                                                                                        | `gpt-6.2-sol`   | medium |
+| `root`, `Explorer.trace`, `Worker.implementation`, `Worker.integration`, `Worker.debugging`, `Worker.visual`, `Reviewer.visual`, `Reviewer.code`, `Reviewer.testing`, `Reviewer.audit`, `Reviewer.security` | `gpt-6.2-sol`   | xhigh  |
+| `Librarian.research`, `Reviewer.artifact`                                                                                                                                                                   | `gpt-6.1-terra` | xhigh  |
 
 An Assignment that carries the screen capability runs on Terra at medium or above, whatever its role ([screen.md](screen.md#the-route)); no row of this table applies it. The launch-time catalog check validates these ids against `pi --list-models` like the Kimi ones.
 
@@ -197,6 +193,51 @@ An Assignment that carries the screen capability runs on Terra at medium or abov
 
 **Not in this provider.** The other 0.3.1 modules are separate changes. Web tools come from `pi-web-kit`, since the provider has none: the package reads one agent file per specialist whatever the provider, so a role with Search lists the web tools of every provider's source (`ext:pi-provider-kimi-code/moonshot_*` and `ext:pi-web-kit/web_*`), and the entries of the extension a session did not load match nothing.
 
+## MiniMax
+
+Pi id `minimax`; credential `MINIMAX_API_KEY` (a Token Plan key, `sk-cp-` prefix) or `/login minimax`. Pi supports it natively, so no package is installed: `pi --provider minimax --model MiniMax-M4` ([MiniMax's Pi guide](https://platform.minimax.io/docs/token-plan/pi.md)). The route table uses only the two models the maintainer chose, and `pi.routes` can override any row.
+
+| Model                | Context | Thinking                                                                              | Source                                                                                                                                                                 |
+| -------------------- | ------- | ------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `MiniMax-M4`         | 1M      | always on, depth by `effort` (low, medium, high, xhigh, max); it cannot be turned off | [text generation guide](https://platform.minimax.io/docs/guides/text-generation.md), [Pi catalog entry](https://pi.dev/models/minimax/MiniMax-M4) (262,144 max output) |
+| `MiniMax-M3.1-Flash` | 1M      | same effort levels                                                                    | [text generation guide](https://platform.minimax.io/docs/guides/text-generation.md)                                                                                    |
+
+The table runs the root on M4 at high; Worker.implementation, Worker.integration, Worker.debugging, Reviewer.code and Reviewer.security on M4 at max; the other heavy roles (Explorer.trace, Librarian.research, Reviewer.testing, Reviewer.audit, Reviewer.artifact) on M4 at high; both visual specialists on M4 at medium, since M4 takes images; and the light roles (Explorer.map, Explorer.lookup, Librarian.lookup, Worker.mechanical, Worker.operations, Worker.validation) on M3.1 Flash at medium. No route is below `medium`, the floor for every Pi provider (`MINIMAX_THINKING` in `packages/core/src/pi/minimax/routes.ts`).
+
+Inference: the Pi 1.5.0 and 1.8.0 generated catalogs checked during development do not list `MiniMax-M4`; the id comes from MiniMax's documentation. A catalog that lacks it is handled by the launch gate and by failover ([Mixed providers](#mixed-providers)), and `pi update --models` refreshes the catalog.
+
+**MCP.** MiniMax's official Token Plan MCP server provides `web_search` and `understand_image` ([guide](https://platform.minimax.io/docs/guides/token-plan-mcp-guide), [repository](https://github.com/MiniMax-AI/MiniMax-Coding-Plan-MCP)). HolyAgent registers the PyPI package `minimax-coding-plan-mcp` through `uvx` at the pinned version, with `MINIMAX_API_KEY` taken from the environment of Pi; see [Provider MCP servers](extensions.md#provider-mcp-servers). It is not the community wrapper.
+
+## Z.ai
+
+Pi id `zai`; credential `ZAI_API_KEY` or `/login zai` ([Z.ai's Pi guide](https://docs.z.ai/devpack/tool/pi), [plans and models](https://docs.z.ai/devpack/overview)). Pi supports it natively. The Coding Plan lists GLM-5.4, GLM-5.3 and GLM-5.3-Flash; the table uses two of them.
+
+| Model           | Context / output | Thinking                                                       | Source                                                                                                                                  |
+| --------------- | ---------------- | -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `glm-5.4`       | 1M / 128K        | forced on, cannot be disabled; Pi maps `low`, `high` and `max` | [GLM-5.4 guide](https://docs.z.ai/guides/llm/glm-5.4), [thinking mode](https://docs.z.ai/guides/capabilities/thinking-mode)             |
+| `glm-5.3-flash` | multimodal       | forced on; the same levels                                     | [GLM-5.3-Flash guide](https://docs.z.ai/guides/vlm/glm-5.3-flash), [thinking mode](https://docs.z.ai/guides/capabilities/thinking-mode) |
+
+GLM has no `medium` level in Pi, so the floor is `high` (`ZAI_THINKING` in `packages/core/src/pi/zai/routes.ts`). The table runs the root on GLM-5.4 at high; the same implementers and reviewers as MiniMax at max; the other heavy and the visual roles on GLM-5.4 at high; and the light roles on GLM-5.3-Flash at high.
+
+**MCP.** Z.ai's official MCP servers come with every Coding Plan: [Vision](https://docs.z.ai/devpack/mcp/vision-mcp-server) (npm package `@z_ai/mcp-server`, run through `npx` at the pinned version), and the remote [Web Search](https://docs.z.ai/devpack/mcp/search-mcp-server), [Web Reader](https://docs.z.ai/devpack/mcp/reader-mcp-server) and [Zread](https://docs.z.ai/devpack/mcp/zread-mcp-server) servers at `https://api.z.ai/api/mcp/<name>/mcp`, authorised with `Authorization: Bearer ${ZAI_API_KEY}`. See [Provider MCP servers](extensions.md#provider-mcp-servers).
+
+## OpenCode Go
+
+Pi id `opencode-go`; credential `OPENCODE_API_KEY` (shared with the `opencode` Zen provider) or `/login opencode-go` ([OpenCode Go](https://opencode.ai/docs/go), which lists Pi as a validated client; [Pi's providers page](https://docs.pi.dev/latest/providers)). One subscription gives one key for many models behind shared 5-hour, weekly and monthly allowances. The table uses only MiniMax's and Z.ai's strong and flash models that the subscription lists: `minimax-m4`, `minimax-m3.1-flash`, `glm-5.4` and `glm-5.3-flash`, as `https://opencode.ai/inference/go/v1/models` names them ([Pi's entry for `minimax-m4`](https://pi.dev/models/opencode-go/minimax-m4)).
+
+The root, the writers, the explorers and the research role run on `minimax-m4`, the light roles on `minimax-m3.1-flash` at medium, and every reviewer, `Reviewer.visual` included, on `glm-5.4` at high or max, so that on this one subscription a change is judged by another model family than the one that wrote it. MiniMax rows take `medium` to `max`; GLM rows `high` and `max` (`openCodeGoThinking` in `packages/core/src/pi/opencode-go/routes.ts`). The MCP servers of MiniMax and Z.ai are not registered for this provider: they belong to the providers `minimax` and `zai`, whose keys they read.
+
+## Mixed providers
+
+`pi.providers` lists the providers HolyAgent may use. The first provider of the routing order is the root's provider, the one `rootModelSettings`, the readiness check and the catalog check follow; the legacy `pi.provider` is read only when `pi.providers` is absent. The order does not follow the written one: each role takes the providers in the order of its domain, which lives as data in `packages/core/src/pi/domains.ts`:
+
+- **The order is per domain, as data.** `DOMAIN_ORDER` in `packages/core/src/pi/domains.ts` orders the providers for orchestration (the root), visual, light, writing and engineering work, and each entry names its basis, the maintainer's ranking or a cited row of [the evidence page](../routing-evidence.md). The root follows the orchestration order: Codex's `gpt-6.2-sol` when Codex is enabled, otherwise MiniMax M4, then GLM-5.4, then Kimi K3.1 Pro, then OpenCode Go. Visual work goes to MiniMax M4 first, light work to MiniMax M3.1 Flash first, writing to Kimi K3.1 Pro first, and engineering work to Codex first, then GLM-5.4 (below Sol, and below Terra outside visual work). A role takes the first enabled provider of its domain whose model the catalog lists and that is not cooling down; the written order of `pi.providers` no longer decides, and the role-name hash is gone.
+- **A reviewer takes a different provider from its writer.** Each reviewer has the writers whose work it judges (`REVIEWS`); when its first provider runs one of them and another provider is eligible, it takes the next provider of its order. Light writers (mechanical, operations) are chosen for cost and sit outside the relation. With one eligible provider, writer and reviewer share it.
+- **The fast profile never changes the root.** `fast` moves specialists only: light and visual roles keep their rows, a heavy reviewer keeps its model one level lower, and every other heavy role moves to the provider's flash model (`FAST_PROFILES` in `packages/core/src/pi/fast.ts`); Kimi has no flash model and steps one level down.
+- **A missing catalog is not a failure.** When `pi --list-models` cannot be read, dispatch uses the deterministic route and says so in its reason; the launch gate, which reads the catalog Pi holds, checks the exact model.
+- **Failover.** Dispatch returns the selected route with the other eligible routes as ordered `fallbacks` and the passed-over providers as `skipped`, each with its reason. A provider whose model the catalog lacks is skipped. A provider that answered 401 (credentials, one hour), 402 (a usage limit, 30 minutes) or 429 (a rate limit, 15 minutes) is cooled down: the extension records it from Pi's `after_provider_response` event in `local/cooldowns/<provider>.json`, honours `Retry-After` up to six hours, and the next dispatch puts that provider last. The launch gate accepts the first eligible route only, so a launch on a cooled provider is refused with the route to use instead.
+- **Session start** reports each enabled provider's readiness and its missing models in one notice (`mixedProviderCheck`), and reports an unreadable catalog as such. Roles that need a provider that is not ready fail over to the next one.
+
 ## Provider model in one paragraph
 
 A _provider_ is the service/account, a _model_ is what it serves. Users connect with `/login` (OAuth or API key, stored in `auth.json`) or with environment variables, then pick a model with `/model` ([models.md L5-L35](https://github.com/earendil-works/pi/blob/4a080252f06caf63a525d7873c5d94d3c23887e0/packages/coding-agent/docs/models.md#L5-L35), [providers.md L10-L18](https://github.com/earendil-works/pi/blob/4a080252f06caf63a525d7873c5d94d3c23887e0/packages/coding-agent/docs/providers.md#L10-L18)). Pi ships a bundled model catalog and overlays newer data from pi.dev; `pi update --models` forces a refresh ([models.md L15](https://github.com/earendil-works/pi/blob/4a080252f06caf63a525d7873c5d94d3c23887e0/packages/coding-agent/docs/models.md#L15)). The catalog is also browsable at [pi.dev/models](https://pi.dev/models).
@@ -207,7 +248,7 @@ Provider ids in the 1.4.0 generated catalog: `amazon-bedrock`, `ant-ling`, `anth
 
 ## Other providers
 
-Other providers are not supported beyond Kimi for Coding and Codex. The earlier research on the Codex and ChatGPT subscription providers and on `gpt-6-luna` was for the auto-mode reviewer, which was dropped ([auto-mode.md](auto-mode.md)), so it is no longer kept here. Pi itself ships more providers, and its catalog is data that can change without a Pi upgrade ([models.md L15](https://github.com/earendil-works/pi/blob/4a080252f06caf63a525d7873c5d94d3c23887e0/packages/coding-agent/docs/models.md#L15)).
+Other providers are not supported beyond Kimi for Coding, Codex, MiniMax, Z.ai and OpenCode Go. The earlier research on the Codex and ChatGPT subscription providers and on `gpt-6-luna` was for the auto-mode reviewer, which was dropped ([auto-mode.md](auto-mode.md)), so it is no longer kept here. Pi itself ships more providers, and its catalog is data that can change without a Pi upgrade ([models.md L15](https://github.com/earendil-works/pi/blob/4a080252f06caf63a525d7873c5d94d3c23887e0/packages/coding-agent/docs/models.md#L15)).
 
 ## Selecting models from a host
 

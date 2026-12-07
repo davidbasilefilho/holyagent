@@ -1,79 +1,74 @@
 import type { RouteChoice, RouteKey, Thinking } from "../../config/schema.ts"
+import { THINKING_RANK } from "../thinking.ts"
 
 /** Pi's provider id for the ChatGPT-subscription Codex backend, the `<provider>` of `--model`. */
 export const CODEX_PROVIDER_ID = "openai-codex"
 
-/** GPT-6.2 Sol, the root's model. */
+/**
+ * GPT-6.2 Sol, the model of the root, the engineering, visual and light specialists
+ * (docs/routing-evidence.md).
+ */
 export const SOL = "gpt-6.2-sol"
-/** GPT-6.1 Terra, the model of the specialists that write, trace, review and see. */
+/** GPT-6.1 Terra, the model of the specialists that write prose, and of screen Assignments. */
 export const TERRA = "gpt-6.1-terra"
-/** GPT-6 Luna, the model of the light specialists; it never runs at `xhigh`. */
+/** GPT-6 Luna, the flash model of the `fast` profile; it never runs at `xhigh`. */
 export const LUNA = "gpt-6-luna"
 
 const choice = (model: string, thinking: Thinking): RouteChoice => ({ model, thinking })
 
 /**
- * The default route table of the Codex provider, as the maintainer approved it: the root on Sol at
- * high; the light specialists (map, lookup, validation, mechanical, operations and the audit) on
- * Luna from low to high, never `xhigh`; every other specialist on Terra from medium to `xhigh`, the
- * visual ones and computer use included. An Assignment that carries the screen capability runs on
- * Terra at medium or above ({@link screenRoute}).
+ * The default route table of the Codex provider, from the per-role records of
+ * docs/routing-evidence.md: the root and every engineering, review and visual specialist on Sol at
+ * `xhigh`, its best measured level (AA index 45 at medium, 47 at high, 50 at xhigh); the writing
+ * specialists on Terra at `xhigh`, the highest level Pi runs it at; the light specialists on Sol at
+ * medium, the best AA points per subscription dollar of a runnable row above the quality floor
+ * (Luna scores below it). No row runs at low. Luna remains the flash model of the `fast` profile.
+ * An Assignment that carries the screen capability runs on Terra at medium or above ({@link
+ * screenRoute}).
  */
 export const CODEX_ROUTES: Readonly<Record<RouteKey, RouteChoice>> = {
   // plans, decides and makes the final pass
-  root: choice(SOL, "high"),
+  root: choice(SOL, "xhigh"),
   // reads and reports the layout
-  "Explorer.map": choice(LUNA, "low"),
+  "Explorer.map": choice(SOL, "medium"),
   // answers a narrow question from files
-  "Explorer.lookup": choice(LUNA, "low"),
+  "Explorer.lookup": choice(SOL, "medium"),
   // follows one flow through the code
-  "Explorer.trace": choice(TERRA, "medium"),
+  "Explorer.trace": choice(SOL, "xhigh"),
   // fetches one fact from documentation
-  "Librarian.lookup": choice(LUNA, "low"),
+  "Librarian.lookup": choice(SOL, "medium"),
   // gathers and compares sources
-  "Librarian.research": choice(TERRA, "medium"),
+  "Librarian.research": choice(TERRA, "xhigh"),
   // bounded edits with a known recipe
-  "Worker.mechanical": choice(LUNA, "medium"),
+  "Worker.mechanical": choice(SOL, "medium"),
   // writes the change that gets merged
-  "Worker.implementation": choice(TERRA, "high"),
+  "Worker.implementation": choice(SOL, "xhigh"),
   // spans several systems and contracts
-  "Worker.integration": choice(TERRA, "medium"),
+  "Worker.integration": choice(SOL, "xhigh"),
   // runs commands along a documented procedure
-  "Worker.operations": choice(LUNA, "medium"),
+  "Worker.operations": choice(SOL, "medium"),
   // runs the gates and reports their output
-  "Worker.validation": choice(LUNA, "low"),
+  "Worker.validation": choice(SOL, "medium"),
   // root-cause work needs the deepest reasoning
-  "Worker.debugging": choice(TERRA, "xhigh"),
-  // visual work runs on Terra
-  "Worker.visual": choice(TERRA, "high"),
-  // visual work runs on Terra
-  "Reviewer.visual": choice(TERRA, "high"),
+  "Worker.debugging": choice(SOL, "xhigh"),
+  // visual work: Sol leads Terra on WebDev and 3D
+  "Worker.visual": choice(SOL, "xhigh"),
+  // visual work: Sol leads Terra on WebDev and 3D
+  "Reviewer.visual": choice(SOL, "xhigh"),
   // a missed defect costs more than the tokens
-  "Reviewer.code": choice(TERRA, "high"),
+  "Reviewer.code": choice(SOL, "xhigh"),
   // judges whether the tests prove the behavior
-  "Reviewer.testing": choice(TERRA, "medium"),
+  "Reviewer.testing": choice(SOL, "xhigh"),
   // checks records against evidence
-  "Reviewer.audit": choice(LUNA, "high"),
+  "Reviewer.audit": choice(SOL, "xhigh"),
   // judges trust boundaries
-  "Reviewer.security": choice(TERRA, "xhigh"),
+  "Reviewer.security": choice(SOL, "xhigh"),
   // judges instruction text against its requirements
-  "Reviewer.artifact": choice(TERRA, "medium"),
+  "Reviewer.artifact": choice(TERRA, "xhigh"),
 }
 
 /** The lowest reasoning level a screen Assignment runs at under Codex. */
 export const SCREEN_MINIMUM_THINKING: Thinking = "medium"
-
-// The reasoning levels from the least to the most; a record, so a level added to `Thinking` fails
-// the type-check here until it has a rank.
-const THINKING_RANK: Readonly<Record<Thinking, number>> = {
-  off: 0,
-  minimal: 1,
-  low: 2,
-  medium: 3,
-  high: 4,
-  xhigh: 5,
-  max: 6,
-}
 
 /**
  * The route of an Assignment that carries the screen capability, from the route-table row of its

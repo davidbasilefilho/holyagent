@@ -58,6 +58,39 @@ const bareHolyAgentCli = (files: ReadonlyArray<string>) => {
     }).toEqual({ path, found: undefined })
 }
 
+/**
+ * The checks of how a Pi family's text starts the bundled CLI: Pi fills the CLI placeholder with
+ * the absolute path and the isolated Bun invocation, and the family's text names it in that form
+ * only.
+ */
+const piHolyAgentCli = (files: ReadonlyArray<string>) => {
+  const mentions = files.flatMap((path) =>
+    [...read(path).matchAll(/\S*scripts\/holyagent\S*/g)].map((match) => ({
+      path,
+      form: match[0].replace(/^["'`(]+|[`"').,;:]+$/g, ""),
+    })),
+  )
+  expect(mentions.length).toBeGreaterThanOrEqual(2)
+  for (const { path, form } of mentions) expect({ path, form }).toEqual({ path, form: PI_CLI })
+  // Skills are shipped as written and nothing fills a placeholder in them; the wrapper's own
+  // flags and Claude's path variable have no place in this text.
+  for (const path of files) {
+    const text = read(path)
+    expect({
+      path,
+      found: /holyagent\.js|--no-env-file|CLAUDE_PLUGIN_ROOT/.exec(text)?.[0],
+    }).toEqual({
+      path,
+      found: undefined,
+    })
+    if (path.includes("/skills/"))
+      expect({ path, placeholder: text.includes("HOLYAGENT_PI_ROOT") }).toEqual({
+        path,
+        placeholder: false,
+      })
+  }
+}
+
 const CLI_CHECKS: Record<Family, (files: ReadonlyArray<string>) => void> = {
   "claude-5.5": (files) => {
     const invocations = files.flatMap((path) =>
@@ -87,36 +120,11 @@ const CLI_CHECKS: Record<Family, (files: ReadonlyArray<string>) => void> = {
         mentions: invocations.filter((invocation) => invocation.path === path).length,
       })
   },
-  "kimi-k3.1": (files) => {
-    // Pi fills the CLI placeholder with the absolute path and the isolated Bun invocation.
-    const mentions = files.flatMap((path) =>
-      [...read(path).matchAll(/\S*scripts\/holyagent\S*/g)].map((match) => ({
-        path,
-        form: match[0].replace(/^["'`(]+|[`"').,;:]+$/g, ""),
-      })),
-    )
-    expect(mentions.length).toBeGreaterThanOrEqual(2)
-    for (const { path, form } of mentions) expect({ path, form }).toEqual({ path, form: PI_CLI })
-    // Skills are shipped as written and nothing fills a placeholder in them; the wrapper's own
-    // flags and Claude's path variable have no place in this text.
-    for (const path of files) {
-      const text = read(path)
-      expect({
-        path,
-        found: /holyagent\.js|--no-env-file|CLAUDE_PLUGIN_ROOT/.exec(text)?.[0],
-      }).toEqual({
-        path,
-        found: undefined,
-      })
-      if (path.includes("/skills/"))
-        expect({ path, placeholder: text.includes("HOLYAGENT_PI_ROOT") }).toEqual({
-          path,
-          placeholder: false,
-        })
-    }
-  },
+  "kimi-k3.1": piHolyAgentCli,
   "gpt-6": bareHolyAgentCli,
   "gpt-6.2": bareHolyAgentCli,
+  "minimax-m4": piHolyAgentCli,
+  "glm-5.4": piHolyAgentCli,
 }
 
 describe.each(FAMILIES)("instruction sources of family %s", (family) => {

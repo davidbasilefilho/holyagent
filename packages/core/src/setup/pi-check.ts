@@ -18,6 +18,7 @@ import { loadConfigWithSource } from "../config/load.ts"
 import { piPackages } from "../config/packages.ts"
 import { piPackageSource } from "../config/pi-packages.ts"
 import { Config, type PiProviderSelection } from "../config/schema.ts"
+import { enabledPiProviders } from "../pi/provider.ts"
 import { fileSystem } from "../ports/filesystem.ts"
 import { stateDirectory } from "../state/layout.ts"
 import { describeBrowseState, readBrowseState } from "./browse.ts"
@@ -477,6 +478,8 @@ export const unmetNeed = (env: Env, need: SystemNeed, platform: string = process
         : undefined
     }
     if (need.kind === "node") return yield* unmetNode(env, need)
+    if (need.kind === "env")
+      return (env[need.name] ?? "").trim() === "" ? `needs ${need.name}; ${need.fix}` : undefined
     const found = yield* (yield* Shell).which(need.command)
     return Option.isSome(found) ? undefined : `needs ${need.command} on PATH; ${need.fix}`
   })
@@ -613,7 +616,7 @@ const checkCapabilities = (
     const files = piPresenceFiles(env, cwd, scope)
     const headless = choice.form === "headless" ? headlessBrowserRoute(config, surface) : undefined
     const lines = yield* Effect.forEach(
-      enabledCapabilities(config.pi.features, { provider: config.pi.provider }).filter(
+      enabledCapabilities(config.pi.features, { providers: enabledPiProviders(config) }).filter(
         ({ feature }) => feature !== "browserUse" || headless?.probe !== false,
       ),
       (capability) =>

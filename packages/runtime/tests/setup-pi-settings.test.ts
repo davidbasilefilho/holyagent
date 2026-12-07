@@ -352,8 +352,8 @@ describe("holyagent setup, Pi tool settings", () => {
     await runSetup(withPi())
     expect(await read(globalSettings())).toMatchObject({
       defaultProvider: "openai-codex",
-      defaultModel: "gpt-6.1-terra",
-      defaultThinkingLevel: "high",
+      defaultModel: "gpt-6.2-sol",
+      defaultThinkingLevel: "xhigh",
     })
   })
 

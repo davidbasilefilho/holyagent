@@ -25,7 +25,7 @@ The draft of an Assignment takes `screen: true` (`assignment create` and `assign
 
 ## The route
 
-Under Codex a screen Assignment runs on `gpt-6.1-terra` at the higher of its row's effort and `medium`, whatever its role: a role on Luna moves to Terra (`Explorer.lookup`: Luna `low`, so Terra `medium`), and a row above `medium` keeps its effort (`Worker.debugging` stays at `xhigh`). Under Kimi the row stands, model and effort. The rule is `screenRoute` of the Codex provider profile, applied by `routeModel(config, key, { screen: true })` and printed by the dispatch like any other launch. The form does not change it.
+Under Codex a screen Assignment runs on `gpt-6.1-terra` at the higher of its row's effort and `medium`, whatever its role: a role on Sol moves to Terra (`Explorer.lookup`: Sol `medium`, so Terra `medium`), and a row above `medium` keeps its effort (`Worker.debugging` stays at `xhigh`). Under Kimi the row stands, model and effort. The rule is `screenRoute` of the Codex provider profile, applied by `routeModel(config, key, { screen: true })` and printed by the dispatch like any other launch. The form does not change it.
 
 ## The MCP servers and their pins
 

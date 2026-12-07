@@ -28,7 +28,7 @@ const DECIDED: Readonly<Record<string, string>> = {
   "Reviewer.code": "kimi-coding/kimi-for-coding:max",
   "Reviewer.security": "kimi-coding/kimi-for-coding:max",
   "Reviewer.testing": "kimi-coding/kimi-for-coding:max",
-  "Reviewer.artifact": "kimi-coding/kimi-for-coding:max",
+  "Reviewer.artifact": "kimi-coding/k3.1-pro:max",
   "Worker.mechanical": "kimi-coding/kimi-for-coding:high",
   "Worker.validation": "kimi-coding/kimi-for-coding:high",
   "Worker.operations": "kimi-coding/kimi-for-coding:high",
@@ -36,10 +36,10 @@ const DECIDED: Readonly<Record<string, string>> = {
   "Explorer.lookup": "kimi-coding/kimi-for-coding:high",
   "Explorer.trace": "kimi-coding/kimi-for-coding:high",
   "Librarian.lookup": "kimi-coding/kimi-for-coding:high",
-  "Librarian.research": "kimi-coding/kimi-for-coding:high",
+  "Librarian.research": "kimi-coding/k3.1-pro:high",
   "Reviewer.audit": "kimi-coding/kimi-for-coding:high",
-  "Worker.visual": "kimi-coding/k3.1-pro:low",
-  "Reviewer.visual": "kimi-coding/k3.1-pro:low",
+  "Worker.visual": "kimi-coding/k3.1-pro:high",
+  "Reviewer.visual": "kimi-coding/k3.1-pro:high",
 }
 
 describe("routeModel", () => {
@@ -56,8 +56,8 @@ describe("routeModel", () => {
       key: "Worker.visual",
       provider: "kimi-coding",
       model: "k3.1-pro",
-      thinking: "low",
-      spec: "kimi-coding/k3.1-pro:low",
+      thinking: "high",
+      spec: "kimi-coding/k3.1-pro:high",
     })
   })
 
@@ -88,9 +88,16 @@ describe("routeModel", () => {
 })
 
 describe("the provider profile", () => {
-  test("Kimi for Coding (global) is the default of the two providers the config accepts", () => {
-    expect(PiProvider.literals).toEqual(["kimi-coding-global", "openai-codex"])
-    expect(Object.keys(PROVIDERS)).toEqual(["kimi-coding-global", "openai-codex"])
+  test("Kimi for Coding (global) is the default of the five providers the config accepts", () => {
+    const all: Array<string> = [
+      "kimi-coding-global",
+      "openai-codex",
+      "minimax",
+      "zai",
+      "opencode-go",
+    ]
+    expect(PiProvider.literals.map(String)).toEqual(all)
+    expect(Object.keys(PROVIDERS)).toEqual(all)
     expect(DEFAULT_CONFIG.pi.provider).toBe("kimi-coding-global")
   })
 

@@ -135,7 +135,7 @@ describe("the capability registry", () => {
     expect(file).toEqual(written)
     const config = await Effect.runPromise(Schema.decodeUnknownEffect(Config)(written))
     // Only the keys a later release added (the Codex provider's Luna Reserve, context_management and auto-review,
-    // the just-bash shell, fff and browser use) take their default.
+    // the just-bash shell, fff, browser use and the MiniMax and Z.ai MCP servers) take their default.
     expect(config.pi.features).toEqual({
       ...written.pi.features,
       lunaReserve: true,
@@ -144,6 +144,8 @@ describe("the capability registry", () => {
       justBash: true,
       fff: true,
       browserUse: true,
+      minimaxMcp: true,
+      zaiMcp: true,
     })
     const unknown = Schema.decodeUnknownEffect(ConfigFile, { onExcessProperty: "error" })({
       pi: { features: { notACapability: true } },

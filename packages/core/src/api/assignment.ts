@@ -25,6 +25,7 @@ import { findAssignment, findIntent, type Project } from "../domain/project.ts"
 import { agentFor, routeFor } from "../domain/route.ts"
 import { routeModel, subagentModel } from "../pi/provider.ts"
 import { piRoutingProfile, selectConfiguredRoute } from "../routing/selection.ts"
+import { activeCooldowns } from "../state/cooldowns.ts"
 import { commitFile, io } from "../state/files.ts"
 import { stateDirectory } from "../state/layout.ts"
 import { workTreeKey } from "../state/local.ts"
@@ -170,6 +171,10 @@ export const dispatch = (context: Context, input: typeof schemas.dispatch.Encode
             context.piModels !== undefined
               ? yield* context.piModels(source.config)
               : undefined
+          const cooldowns =
+            context.host === "pi" && profile !== undefined
+              ? yield* activeCooldowns(directory, new Date(at))
+              : undefined
           return yield* update((snapshot) =>
             Effect.gen(function* () {
               const id = "id" in request ? request.id : generated
@@ -198,6 +203,7 @@ export const dispatch = (context: Context, input: typeof schemas.dispatch.Encode
                       profile,
                       at,
                       available,
+                      cooldowns === undefined ? {} : { cooldowns },
                     )
               if (selected?.error !== undefined)
                 return yield* new InvalidDraft({ message: selected.error })

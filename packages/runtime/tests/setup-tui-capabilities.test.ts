@@ -142,8 +142,10 @@ describe("the setup interface, capability rows", () => {
       capabilities: capabilityOffers(HEADLESS),
     })
     // Up first reaches the Review choices button, then the last option (fff), then back through just-bash,
-    // auto-review, context-management, luna-reserve and browser-use to computer-use. Browser use
-    // is offered headless (the browser-use server), so only computer use says it is not.
+    // auto-review, context-management, luna-reserve, zai-mcp, minimax-mcp and browser-use to computer-use.
+    // Browser use is offered headless (the browser-use server), so only computer use says it is not.
+    await screen.keys("k")
+    await screen.keys("k")
     await screen.keys("k")
     await screen.keys("k")
     await screen.keys("k")
@@ -193,6 +195,8 @@ describe("the capability helpers of the setup session", () => {
       justBash: true,
       fff: true,
       browserUse: true,
+      minimaxMcp: true,
+      zaiMcp: true,
     })
     expect(initial["computerUse"]).toBe(false)
     expect(changedSwitches(initial, initial)).toEqual({})

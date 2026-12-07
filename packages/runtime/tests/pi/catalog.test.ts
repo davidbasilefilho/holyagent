@@ -87,7 +87,16 @@ describe("checkModelCatalog", () => {
     expect(error).toBeInstanceOf(ModelsNotInCatalog)
     expect(error.provider).toBe("kimi-coding")
     expect(error.missing).toEqual([
-      { model: "k3.1-pro", routes: ["root", "Worker.visual", "Reviewer.visual"] },
+      {
+        model: "k3.1-pro",
+        routes: [
+          "root",
+          "Librarian.research",
+          "Worker.visual",
+          "Reviewer.visual",
+          "Reviewer.artifact",
+        ],
+      },
     ])
     expect(error.message).toContain("k3.1-pro")
   })

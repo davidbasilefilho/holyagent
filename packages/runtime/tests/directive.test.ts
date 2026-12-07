@@ -19,7 +19,7 @@ describe("execution directive", () => {
       action: "spawn",
       agent: "worker-implementation",
       model: "sonnet",
-      effort: "high",
+      effort: "xhigh",
     })
   })
 

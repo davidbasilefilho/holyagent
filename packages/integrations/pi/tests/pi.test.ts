@@ -351,7 +351,7 @@ describe("the other families the package carries", () => {
   const expectedAgents = AGENT_TYPES.map((name) => `${name}.md`).toSorted()
 
   test("the package's own agents stay the default family's; others sit below families/", () => {
-    expect(EXTRA_PI_FAMILIES).toEqual(["gpt-6", "gpt-6.2"])
+    expect(EXTRA_PI_FAMILIES).toEqual(["gpt-6", "gpt-6.2", "minimax-m4", "glm-5.4"])
     expect(PI_FAMILY).toBe(DEFAULT_PI_FAMILY)
     expect(PACKAGE_FILES).toContain(FAMILIES_FOLDER)
     expect(names(folder("agents"))).toEqual(expectedAgents)
@@ -383,7 +383,9 @@ describe("the other families the package carries", () => {
           (file) => file.path === `${DIST_DIRECTORY}/${familyAgents(family)}/${name}.md`,
         )
         expect(gpt?.content, name).toContain(`instructions/${family}/${roleFolder(name)}`)
-        expect(promptBody(gpt?.content ?? ""), name).not.toBe(promptBody(own?.content ?? ""))
+        // MiniMax and GLM start from the default family's text, so most prompts match it.
+        if (family !== "minimax-m4" && family !== "glm-5.4")
+          expect(promptBody(gpt?.content ?? ""), name).not.toBe(promptBody(own?.content ?? ""))
       }
     }
   })
@@ -694,6 +696,7 @@ describe("the extension", () => {
         "events.on subagents:failed",
         "events.on subagents:ready",
         "events.on subagents:started",
+        "on after_provider_response",
         "on agent_start",
         "on before_agent_start",
         "on before_agent_start",
