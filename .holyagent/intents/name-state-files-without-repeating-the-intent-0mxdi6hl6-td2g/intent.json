@@ -1,0 +1,27 @@
+{
+  "id": "intent-0mxdi6hl6-td2g",
+  "slug": "name-state-files-without-repeating-the",
+  "objective": "Name state files without repeating the record kind the folder already names, and migrate existing state automatically",
+  "requirements": [],
+  "revision": 1,
+  "state": "Open",
+  "goal": {
+    "criteria": [
+      {
+        "id": "c1",
+        "text": "tirar a parte de -intent- ou -assignment- de cada arquivo de intent e assignments porque é desnecessário, já vai estar dentro de uma pasta de nome intents ou assignments, então não precisa repetir",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c2",
+        "text": "cuide da migração automatica e imediata também",
+        "source": "user",
+        "kind": "check"
+      }
+    ],
+    "issued": 2,
+    "assumptions": []
+  },
+  "createdAt": "2026-12-07T16:47:03.307Z"
+}
