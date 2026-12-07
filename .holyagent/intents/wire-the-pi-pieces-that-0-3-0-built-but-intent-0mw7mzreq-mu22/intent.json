@@ -17,6 +17,7 @@
     "Default (root, 2026-11-09; research assignment-0mw8td52p-27ab): the root model on Pi follows the route table through Pi's own settings: holyagent setup writes defaultProvider, defaultModel and defaultThinkingLevel in Pi's settings to the root route only where each is unset and differs from Pi's default, with undo; the extension never calls setModel, because T3 owns the launch arguments and its model picker stays manual (T3 Intent), and a user's own choice wins."
   ],
   "revision": 2,
-  "state": "Open",
+  "state": "Closed",
+  "closeReason": "Audit 2026-12-07: landed ( PRs #83, #84, #85 (in main via #98) )",
   "createdAt": "2026-11-08T09:35:28.130Z"
 }
