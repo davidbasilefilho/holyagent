@@ -4,7 +4,8 @@
   "objective": "Make the hillclimb skill and its iteration workflow more efficient and adaptive, so it loads only for iterative work against a checkable criterion and costs little when it does",
   "requirements": [],
   "revision": 2,
-  "state": "Open",
+  "state": "Closed",
+  "closeReason": "Merged as e8ab084 via PR 236: adaptive hillclimb, pi-holyagent-skills rename, release glob fix",
   "goal": {
     "criteria": [
       {
