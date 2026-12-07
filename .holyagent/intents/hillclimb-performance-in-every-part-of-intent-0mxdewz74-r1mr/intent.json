@@ -3,7 +3,7 @@
   "slug": "hillclimb-performance-in-every-part-of",
   "objective": "Hillclimb performance in every part of HolyAgent that can become a bottleneck: hooks, the CLI, and anything else on a hot path",
   "requirements": [],
-  "revision": 1,
+  "revision": 2,
   "state": "Open",
   "goal": {
     "criteria": [
@@ -34,9 +34,30 @@
         "source": "addition",
         "why": "checkable",
         "kind": "check"
+      },
+      {
+        "id": "c5",
+        "text": "do CI também. delete testes desnecessários, etapas repetidas, etapas desnecessárias, etc. no CI deixe apenas o que dá valor ao processo. além de otimizar aquelees que dão valor",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c6",
+        "text": "CI wall time per PR (critical path of the required checks) and total runner minutes, measured on recent runs against a baseline",
+        "source": "addition",
+        "why": "checkable",
+        "kind": "metric",
+        "threshold": "-30%"
+      },
+      {
+        "id": "c7",
+        "text": "The required check job ids (check, windows, installers, branch-model, version) stay, the SHA pinning and least-permission rules stay, and every deleted test is shown redundant with the test that still covers its behavior",
+        "source": "addition",
+        "why": "guardrail",
+        "kind": "check"
       }
     ],
-    "issued": 4,
+    "issued": 7,
     "assumptions": [
       "The user is away; open choices take the recommended default and are reported"
     ]
