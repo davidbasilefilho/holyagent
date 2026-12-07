@@ -5,7 +5,7 @@
   "roleTask": "Worker.implementation",
   "slug": "add-a-holyagent-migrate-command-that",
   "objective": "Add a `holyagent migrate` command that converts legacy `.holyclaude/` and `.holycodex/` state into `.holyagent/` records the current CLI loads, with a dry run, refusal to overwrite, a stop on running work and a reload check.",
-  "state": "Ready",
+  "state": "Cancelled",
   "scope": [
     "Repository: /home/user/holyagent, branch claude/friendly-carson-g8dudb. Runtime sources are in packages/runtime/src (domain/, state/, cli/); the command table is packages/runtime/src/cli/commands.ts; the existing writers are state/store.ts (persist/updateState), state/files.ts (encodeJson, commitFile, readJson), state/layout.ts (intentFolder, intentFile, assignmentFile), state/local.ts (ensureLocalDirectory), domain/slug.ts (slugOf), domain/paths.ts (pathProblem), domain/intent.ts and domain/assignment.ts (schemas). `@toon-format/toon` is already a runtime dependency.",
     "HOLYCLAUDE LEGACY FORMAT (as observed): `.holyclaude/intents/<slug>-<intent-id>/intent.json`: {id, objective, requirements: string, revision}, with no state, slug or createdAt. `.holyclaude/intents/<…>/assignments/<slug>-<assignment-id>.json` (no role prefix): {id, intent_id, intent_revision, role: \"<Role.task>\", objective, scope: [text], constraints: [text], acceptance_criteria: [text], required_evidence: [label], mutability, metadata: {ownership_paths, symbols, domains, dependencies, related_assignments, independent_from}, clone_id?, state, result?, acceptance?: {intent_revision, rationale, criteria_evidence: {criterion: support}, required_evidence: [label]}}. States seen: Succeeded, Ready, Failed, Cancelled (Running possible). Intent folders may also hold free-form notes (resume-notes.md, root-followups.md, notes/…). `.holyclaude/.gitignore`: /local/, *.tmp, /state.json*, /state.observations.jsonl. Ids already match intent-… and assignment-…; the first id segment is the base-36 creation time in milliseconds. holyclaude's source is cloned at /tmp/claude-0/-home-user-holyagent/ac2d8da5-c3d9-5d08-bb8b-cad6d748431d/scratchpad/ref/holyclaude for reference (read only).",
@@ -79,5 +79,6 @@
   ],
   "dependencies": [],
   "independentFrom": [],
+  "result": "work landed",
   "createdAt": "2026-10-26T12:02:31.298Z"
 }
