@@ -1,0 +1,64 @@
+{
+  "id": "assignment-0mxdi7lyk-3337",
+  "intentId": "intent-0mxdhjgpv-w5re",
+  "intentRevision": 3,
+  "roleTask": "Worker.implementation",
+  "slug": "change-holyagent-s-instructions-so-the",
+  "objective": "Change HolyAgent's instructions so the root orchestrates in parallel by default, delivers PRs end to end, writes briefs and reports in the new format, asks about other sessions' open Intents at the start, and keeps the state-durability rules without the handoff command",
+  "state": "Running",
+  "scope": [],
+  "constraints": [
+    "Six specialists work in parallel on this 4-core machine, each in its own worktree. Run gates as PATH=$HOME/.local/bin:$PATH bunx --no-install mise run <task>. Run only the tests of the files you change (bun test <paths>), plus mise run check and mise run lint, and mise run build when plugin or instruction sources change. Never run mise run verify or the full mise run test: the root runs the full suite once per branch, one at a time. Leave no background process.",
+    "Load the requirements and instruction-writing skills. Do not edit packages/runtime/src/instructions/*/skills/hillclimb (an open PR changes it). Other specialists own, in parallel: packages/core and packages/runtime/src/cli (CLI and hooks), docs/handoff.md, docs/hooks.md and docs/telemetry.md; report any change you need there instead of making it."
+  ],
+  "criteria": [
+    {
+      "text": "A new requirement (R-PARALLEL or similar, in a root requirements file) says: independent Assignments start at the same time, each writer in its own git worktree created from the intended base at dispatch and removed by the root after its PR merges; work is serialized only for a real dependency, overlapping ownership in the same worktree, the same operational resource, or the machine budget the CLI reports (over budget stays Ready); specialists run targeted checks and the full suite runs once per branch under the CLI's heavy-check lease or in remote CI; at planning the root lists each Assignment's predicted paths and the hot shared files, gives each hand-written hot file one owner per wave, never merges generated files but rebuilds them after merging, and merges in dependency order with one rebuild and one full verify. It weighs minimal latency, not overloading the machine and zero conflicts together",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The babysit skill covers end-to-end delivery: prove the change, open the PR and bring it to merge-ready; merge only when the user's words authorize it; take over someone else's PR with credit to its author. Its description says what it does and when to use it so it loads on its own and when named, with no code words",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Briefs state the goal, what done means and when to stop; in multi-phase work, questions for the user go at the end of a phase, not in the middle; the final report to the user has three sections in the user's language: what needs the user, what changed, what was found; the instructions never ask a model to think carefully or to use maximum effort",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "When the SessionStart notice lists open Intents not in use by this session, the root, before its first work step, reads each one, checks whether its work landed or was superseded and closes those itself with the evidence, continues without asking one that is the same work as the request, and asks about the rest in one question through the host's question tool naming each Intent's objective and last activity and recommending continue, park or close. The hook only notifies; it closes nothing",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The rules to push the state branch and keep the Intent status current remain, renamed state durability (R-HANDOFF and R-HANDOFF-ROUTE get new ids and text) with no mention of a handoff command, which is being removed in parallel; other uses of the word handoff stay",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Every new or changed requirement is translated in all four families per each guide.md and covered in coverage.ts; mise run build passes and the requirements and instruction tests pass",
+      "blocking": true,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "packages/runtime/src/instructions",
+    "packages/runtime/tests",
+    "packages/integrations",
+    "docs/decisions.md",
+    "docs/owned-skills.md",
+    "packages/runtime/src/setup/codex"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "agentId": "a580cab066e13091b",
+    "model": "sonnet",
+    "effort": "high",
+    "startedAt": "2026-12-07T16:47:55.629Z"
+  },
+  "createdAt": "2026-12-07T16:47:55.629Z"
+}
