@@ -1,0 +1,53 @@
+{
+  "id": "assignment-0mxd6d2sw-scwf",
+  "intentId": "intent-0mxd5ybqd-b24a",
+  "intentRevision": 7,
+  "roleTask": "Reviewer.artifact",
+  "slug": "review-every-holyagent-instruction-the",
+  "objective": "Review every HolyAgent instruction (the model-agnostic requirements and the claude-5.5 translations: root, specialist, roles, shared, design-core, skills, session-reminder, session-cloud-identity, root-core.ts) for rules a model can ignore or misread, and for the observed failures, and propose exact clearer wording.",
+  "state": "Running",
+  "scope": [
+    "Read-only, at /home/user/holyagent-fix-orchestration/packages/runtime/src/instructions (requirements/ and claude-5.5/), on dev 12ef606. Observed failures in a real claude.ai cloud session to explain from the text: (B1) the root asked the user decision questions in prose instead of AskUserQuestion; (B2) the main thread was not the holyagent agent and did not Read agents/holyagent.md before acting though SessionStart said so; (B4) it delegated a documentation lookup to the non-HolyAgent claude-code-guide agent instead of a holyagent librarian; (B5) it told the user setup was fine in a cloud session where doctor reported it incomplete; (B6) it attributed a root rule to the repository's AGENTS.md; (B7) Intent and Assignment records were not kept current or pushed across several sessions (an Assignment stayed Running for three days; merged PRs left no records); (B8) it answered user questions in text written between tool calls, which the app shows condensed to one line, so the user never saw the answer; (B9) it left its task list stale (all pending while working)."
+  ],
+  "constraints": [
+    "Skip search.md and specialist/working.md search lines: another writer is removing holyagent-cli rg/fd. Do not edit files; report findings.",
+    "Judge with the instruction-writing skill (packages/runtime/src/instructions/claude-5.5/skills/instruction-writing/SKILL.md) and the claude-5.5 guide.md."
+  ],
+  "criteria": [
+    {
+      "text": "For each observed failure B1, B2, B4-B9, the requirement ids and claude-5.5 lines that should have prevented it, quoted with path:line, and why the text failed (absent, buried, ambiguous, contradicted, or only in a skill that was not loaded)",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Every other rule found ambiguous, contradictory, duplicated with drift, or easy to skip, quoted with path:line, ranked by severity, each with exact replacement wording for the requirement and the claude-5.5 translation",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Findings cover every file under requirements/ and claude-5.5/ except the excluded search lines; list the files read",
+      "blocking": true,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "serves": [
+    "c5",
+    "c3",
+    "c6",
+    "c7",
+    "c8",
+    "c11",
+    "c12",
+    "c13"
+  ],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "high",
+    "startedAt": "2026-12-07T11:16:15.344Z"
+  },
+  "createdAt": "2026-12-07T11:16:15.344Z"
+}
