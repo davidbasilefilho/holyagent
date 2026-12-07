@@ -1,0 +1,86 @@
+{
+  "id": "assignment-0mxd74jft-m53i",
+  "intentId": "intent-0mxd5ybqd-b24a",
+  "intentRevision": 11,
+  "roleTask": "Worker.implementation",
+  "slug": "make-holyagent-setup-work-for-claude-ai",
+  "objective": "Make holyagent setup work for claude.ai cloud sessions through the cloud environment's setup script, make every HolyAgent session use the new compaction default, and stop the cloud SessionStart from staying silent about incomplete setup.",
+  "state": "Running",
+  "scope": [
+    "Work only in the git worktree /home/user/holyagent-wip-cloud-setup (branch wip/cloud-setup); paths are relative to it. Make no commits. Facts measured on 2026-12-07 with Claude Code 2.1.337 in claude.ai cloud sessions on the same environment: (1) a cloud environment setup script runs as root before Claude Code starts, and a ~/.claude/settings.json it writes is read by the session (an env probe in settings reached the shell); (2) the published package works there headless: bunx --bun holyagent@latest setup claude --non-interactive writes the settings; (3) its extraKnownMarketplaces.holyagent and enabledPlugins.holyagent@holyagent entries must not be written in the cloud, because claude.ai syncs the plugin itself and a second install from the GitHub marketplace is redundant (a probe session with them listed the GitHub install in installed_plugins.json); (4) compaction: a session on the Auto experiment reports max_tokens 400000, effective_window 380000, threshold 367000; a new session without it uses the model default (window 980000, threshold 784000); autoCompactWindow: 380000 gave threshold 288000; autoCompactWindow: 400000 plus env CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=97 in settings reproduced 400000/380000/367000 exactly (source: settings). Work: (a) a --cloud flag for holyagent setup claude (also chosen when CLAUDE_CODE_REMOTE=true) that writes the user settings without the marketplace and plugin entries and never prompts; (b) setup writes autoCompactWindow 400000 and env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE \"97\" in every scope and mode as the HolyAgent default (the user wants the new default in every HolyAgent session), recorded so --undo removes them only while unchanged, never changing a value the user set, keeping the existing retirement of the old 450000 window; update the code comments that say no window is written; (c) holyagent doctor and the SessionStart setup notice (packages/core/src/setup/check.ts) in a cloud session report incomplete setup instead of staying silent, naming the fix: add the line bunx --bun holyagent@latest setup claude --cloud --non-interactive as the claude.ai environment's setup script, effective from the next new session; (d) the setup skill source packages/integrations/claude/src/setup-skill.md covers the cloud route and says settings written during a running cloud session take effect only in sessions started after the environment script writes them; (e) fix packages/runtime/tests/public-terminal-output.test.ts 'one q closes setup...' which fails only when the ambient environment has CLAUDE_CODE_REMOTE=true (it passes in CI): the pty child must not inherit cloud markers; (f) docs: the cloud route in docs/usage.md, docs/setup-surfaces.md and docs/install pages that cover Claude Code, and a draft entry for docs/decisions.md written to /home/user/holyagent-wip-cloud-setup/.decision-draft.md (do not edit decisions.md) explaining the reversal from 'setup writes no window'."
+  ],
+  "constraints": [
+    "Never write a value over one the user set; --undo removes only what setup recorded and still holds its value.",
+    "Use Effect and Effect Schema per AGENTS.md (decode with onExcessProperty error), JSDoc on exported items, Bun APIs.",
+    "Do not edit packages/runtime/src/instructions, packages/runtime/src/cli/sessioncontext.ts, packages/integrations/claude/src/agents.ts or packages/integrations/claude/tests: another writer owns them. If the notice text must change in a test there, report the needed change instead.",
+    "Gates: PATH=$HOME/.local/bin:$PATH bunx --no-install mise run build, then mise run verify, in this worktree; all tests must pass, the public-terminal-output test included."
+  ],
+  "criteria": [
+    {
+      "text": "holyagent setup claude --cloud --non-interactive in an empty HOME writes attribution, subagentPromptCacheTtl, autoCompactWindow 400000 and env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE 97 and no extraKnownMarketplaces or enabledPlugins entry, without prompting",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Local setup also writes autoCompactWindow 400000 and the 97 percent override when unset, keeps any user value, and --undo removes only unchanged recorded values",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "In a cloud session (CLAUDE_CODE_REMOTE=true) the SessionStart setup notice and holyagent doctor report incomplete setup with the environment-script fix instead of staying silent",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Tests cover the cloud flag, the compaction keys and undo, the cloud notice and doctor lines, and public-terminal-output passes with CLAUDE_CODE_REMOTE=true in the ambient environment",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "mise run build and mise run verify pass with no failing test",
+      "blocking": true,
+      "dimension": "repo-standards"
+    },
+    {
+      "text": "Docs describe the cloud route and the decision draft explains the compaction reversal with the measured numbers",
+      "blocking": false,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "packages/core/src/setup",
+    "packages/core/src/api/setup.ts",
+    "packages/core/tests",
+    "packages/runtime/src/cli/setup.ts",
+    "packages/runtime/src/setup",
+    "packages/runtime/tests/setup.test.ts",
+    "packages/runtime/tests/setup-cli.test.ts",
+    "packages/runtime/tests/setup-check.test.ts",
+    "packages/runtime/tests/setup-scope.test.ts",
+    "packages/runtime/tests/setup-files.test.ts",
+    "packages/runtime/tests/setup-fixture.ts",
+    "packages/runtime/tests/setup-tui-cli.test.ts",
+    "packages/runtime/tests/setup-tui.test.ts",
+    "packages/runtime/tests/setup-tui-harness.ts",
+    "packages/runtime/tests/public-terminal-output.test.ts",
+    "packages/runtime/tests/setup-cloud.test.ts",
+    "packages/integrations/claude/src/setup-skill.md",
+    "docs/usage.md",
+    "docs/setup-surfaces.md",
+    "docs/install"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "serves": [
+    "c4",
+    "c8",
+    "c9"
+  ],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "high",
+    "startedAt": "2026-12-07T11:37:36.618Z"
+  },
+  "createdAt": "2026-12-07T11:37:36.618Z"
+}
