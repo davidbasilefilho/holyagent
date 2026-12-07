@@ -1,0 +1,51 @@
+{
+  "id": "assignment-0mxdlyv2p-qmxr",
+  "intentId": "intent-0mxdhjgpv-w5re",
+  "intentRevision": 4,
+  "roleTask": "Worker.integration",
+  "slug": "bring-pr-243-branch-perf-hooks-cli",
+  "objective": "Bring PR #243 (branch perf/hooks-cli-startup, worktree /home/user/holyagent-perf-hot) up to date with origin/dev, which gained the heavy-check lease and writer budget (#240), the open-Intents notice and hook/CLI telemetry (#241) and instruction changes (#237, #244 pending). Merge origin/dev into the branch (no rebase), and carry dev's new behavior into the split bundles: register the lease and telemetry commands in the right command profiles (engine/profiles, agent-commands, hook-commands), keep the open-Intents notice in the session-start hook path of hook.js, and make telemetry record each command and hook from whichever entry (holyagent.js, holyagent-cli.js, hook.js, root-rules.js) runs it, without loading the telemetry git sync on the hot hook path.",
+  "state": "Running",
+  "scope": [],
+  "constraints": [
+    "No version-control writes except: none. Leave the merge staged and uncommitted with conflicts resolved; report changed paths. The root commits.",
+    "4-core machine shared with another writer: run only targeted tests, one suite at a time, never the full suite or mise run verify; gates as PATH=$HOME/.local/bin:$PATH bunx --no-install mise run <task>",
+    "Each worktree needs bun install --frozen-lockfile after the merge if bun.lock changed"
+  ],
+  "criteria": [
+    {
+      "text": "Every command and hook that dev's full CLI supports answers identically through the split entries (lease run, telemetry and its subcommands, the open-Intents notice at session start), checked by extending the existing parity test to cover them",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Telemetry records commands and hooks run through each split entry, and the hot hooks (root-rules and the cloud gate) do not import the git sync or spawn git",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The cloud gate and root-rules hook stay within 10 ms of the PR's measured medians (51 and 49 ms), measured with the PR's method, before and after numbers in the report",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "The targeted tests pass: integrations/claude, runtime/tests (hooks, cli, telemetry, lease-cli, readiness, budget, reminder), native catalog, entry profiles; mise run build has no drift; mise run check, lint and fmt:check pass",
+      "blocking": true,
+      "dimension": "tests"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "packages",
+    "scripts",
+    "docs"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "medium",
+    "startedAt": "2026-12-07T18:33:06.001Z"
+  },
+  "createdAt": "2026-12-07T18:33:06.001Z"
+}
