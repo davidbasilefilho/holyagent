@@ -605,10 +605,7 @@ describe("goals in the state files", () => {
       serves: ["c1"],
       acceptance: { goal: [{ criterion: "c1", support: "p95 460ms" }] },
     })
-    const file = await readFile(
-      join(directory, "intents/make-search-faster-intent-a/intent.json"),
-      "utf8",
-    )
+    const file = await readFile(join(directory, "intents/make-search-faster-a/intent.json"), "utf8")
     expect(Object.keys(JSON.parse(file) as object)).toContain("goal")
   })
 })
