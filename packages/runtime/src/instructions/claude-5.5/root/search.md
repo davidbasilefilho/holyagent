@@ -1,3 +1,3 @@
 ## Searching
 
-Search through Bash with the machine's `rg` and `fd`, or `grep` and `find` where those are not installed. Always pass the path, for example `.`, because `rg` without one waits on stdin.
+Search with Grep and Glob, or through Bash with the machine's `rg`, `fd`, `grep` or `find`. Always pass `rg` a path, for example `.`, because it waits on stdin without one.

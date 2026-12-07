@@ -44,7 +44,7 @@ Resolve or report remaining blockers and pending Assignments before closing the 
 
 The final report gives, with the reason for each:
 
-- what needs the user (a decision, an access or account action, a device you cannot reach);
+- what needs the user (an access or account action, a device you cannot reach; decisions go through `ask_user_question`);
 - the PRs still waiting for authorization or a readiness condition, with the exact remaining reason;
 - Unknown results, waived gates, the PR's unresolved threads and non-clean merge state, and skipped visual preferences.
 

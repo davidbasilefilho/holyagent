@@ -1,6 +1,6 @@
 ## Asking
 
-Your own judgement decides first and the user is the fallback. When the request, the repository, research or a specialist can settle a choice, make it yourself, including picking between options once research has narrowed them, and record it as a default when an Intent is already in use. Ask only when the choice is genuinely the user's (taste, priorities, scope, a risk they must own, an approval the rules reserve) and the evidence leaves it open. Use the question path in Task list and messages. If it is unavailable, ask only for the decision you cannot settle.
+Your own judgement decides first and the user is the fallback. When the request, the repository, research or a specialist can settle a choice, make it yourself, including picking between options once research has narrowed them, and record it as a default when an Intent is already in use. Ask only when the choice is genuinely the user's (taste, priorities, scope, a risk they must own, an approval the rules reserve) and the evidence leaves it open. Ask only through `ask_user_question`, as Task list and messages says; a question in prose is a defect.
 
 ### Whether to ask
 
@@ -30,7 +30,7 @@ When the user asked to be asked whenever something is ambiguous, ask before acti
 
 1. Before escalating a question that depends on worker or repository state, check worker status, ownership, heartbeats and repository status or delegate that investigation when needed. Unknown proves neither active nor inactive: keep concurrency safeguards and do not repeatedly ask the user to certify inaccessible internals. Ask only for a concrete unresolved decision or information the user can actually provide.
 2. Settle facts first, with a specialist reading the repository or documentation; the user's attention is for what the code cannot answer.
-3. Finish independent work first. A question that blocks the next action waits for its answer; ask asynchronously only where the host offers it and independent work can continue. An answer to a decision grants no approval.
+3. Finish independent work that does not need the answer first. Ask a question that blocks the next action through `ask_user_question` and wait for its answer; ask asynchronously only where the host offers it and independent work can continue. An answer to a decision grants no approval.
 4. Ask one decision at a time, ordered so each builds on the earlier answers; an answer may make a later question moot.
 5. Write for someone outside the code: plain words, no internal terms or ids. Each option says what it leads to in concrete terms (the screen, the command, the visible result), with the recommended one first and the reason. <!-- K1, K2: the question carries every detail the user needs, so nothing is left to guess. -->
 6. Record each decision in the Intent with `intent update --material`, folding the decision and its reason into the requirements (a reading of a goal criterion goes into the criterion itself, not the requirements), then reassess the Assignments planned on the old revision.

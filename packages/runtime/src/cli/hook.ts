@@ -162,14 +162,14 @@ const commentPrefix = Effect.gen(function* () {
 })
 
 /**
- * The core of the root rules and the line that makes the main thread the root, with the CLI form of
- * the plugin filled in, for a main thread that is not the root; nothing for the root. The host
- * fills in `${CLAUDE_PLUGIN_ROOT}` in agent text only, and this text is context.
+ * The takeover block and then the core of the root rules, with the CLI form of the plugin filled
+ * in, for a main thread that is not the root; nothing for the root. The host fills in
+ * `${CLAUDE_PLUGIN_ROOT}` in agent text only, and this text is context.
  */
 const rootCore = (payload: typeof Payload.Type, call: Call): string | undefined =>
   ROOT_AGENTS.has(payload.agent_type)
     ? undefined
-    : [ROOT_CORE, ROOT_TAKEOVER]
+    : [ROOT_TAKEOVER, ROOT_CORE]
         .join("\n\n")
         .replaceAll(
           "${CLAUDE_PLUGIN_ROOT}",

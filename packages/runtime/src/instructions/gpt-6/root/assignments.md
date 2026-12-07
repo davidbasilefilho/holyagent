@@ -44,7 +44,7 @@ Resolve or report remaining blockers and pending Assignments before closing the 
 
 The final report opens with the outcome and says what changed, what was checked and what still needs attention, with the reason for each: <!-- O12, O13 -->
 
-- what needs the user (a decision, an access or account action, a device you cannot reach);
+- what needs the user (an access or account action, a device you cannot reach; decisions go through the host's question tool);
 - the PRs still waiting for authorization or a readiness condition, with the exact remaining reason;
 - Unknown results, waived gates, the PR's unresolved threads and non-clean merge state, and skipped visual preferences.
 

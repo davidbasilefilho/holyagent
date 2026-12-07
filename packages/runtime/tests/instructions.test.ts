@@ -185,9 +185,11 @@ describe.each(FAMILIES)("instruction sources of family %s", (family) => {
       .join("\n")
     expect(hillclimbRoute).toContain("load `hillclimb`")
     expect(hillclimbRoute).toContain(
-      "record the starting state (the original baseline, or the empty state plus written criteria for something new) before changing anything",
+      "record the starting state (the original baseline, or the empty state plus written criteria for something new)",
     )
-    expect(hillclimbRoute).toContain("verifiable, comparable or observable outcome")
+    expect(hillclimbRoute).toContain(
+      "Before changing anything, load `hillclimb` when the user states a measurable or checkable goal",
+    )
     // The trigger is a concrete test, not an open-ended list of qualities.
     expect(hillclimbRoute).toContain("more than one change-and-check cycle")
     expect(hillclimbRoute).not.toContain("another quality")

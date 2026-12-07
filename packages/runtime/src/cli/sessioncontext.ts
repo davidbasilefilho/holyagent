@@ -17,12 +17,14 @@ export const CONTEXT_BUDGET = 9400
 export const SESSION_REMINDER: string = reminder.trim()
 
 /**
- * The line that tells a main thread that is not the holyagent agent that it is the root and to read
- * the agent file with the Read tool; it is the only place an output says so. The
- * `${CLAUDE_PLUGIN_ROOT}` in it is for the caller to fill in, as the host does in agent text only.
+ * The block that opens the root rules for a main thread that is not the holyagent agent (the hook
+ * adds nothing for the root): its first tool call is Read of the agent file, because the core after
+ * it is only a fragment of the root rules. It leads the core so it is read first, and no other line
+ * says so. The `${CLAUDE_PLUGIN_ROOT}` in it is for the caller to fill in, as the host does in
+ * agent text only.
  */
 export const ROOT_TAKEOVER =
-  "The default, user-facing agent of this session is the holyagent root, whatever agent it started as: read `${CLAUDE_PLUGIN_ROOT}/agents/holyagent.md` with the Read tool before acting."
+  "Your first tool call in this session is Read of `${CLAUDE_PLUGIN_ROOT}/agents/holyagent.md`, before any answer, search or edit. The rules below are only the core; asking, replying, version control, records and skills are in that file only."
 
 /**
  * How the commit author is set in a claude.ai cloud session, from the GitHub connector. A

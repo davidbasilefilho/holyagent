@@ -1072,7 +1072,7 @@ describe("hook session-start", () => {
       const text = additional(result.stdout)
       expect(result.stdout).toBe(
         context(
-          `${core}\n\n${ROOT_TAKEOVER}\n\n${SESSION_REMINDER}`.replaceAll(
+          `${ROOT_TAKEOVER}\n\n${core}\n\n${SESSION_REMINDER}`.replaceAll(
             "${CLAUDE_PLUGIN_ROOT}",
             "/opt/plugin",
           ),
@@ -1082,7 +1082,7 @@ describe("hook session-start", () => {
         '`holyagent-cli <command>` means `bun --no-env-file --config="/opt/plugin/scripts/empty-bunfig.toml" "/opt/plugin/scripts/holyagent-cli.js" <command>`',
       )
       expect(text).toContain(
-        "read `/opt/plugin/agents/holyagent.md` with the Read tool before acting",
+        "Your first tool call in this session is Read of `/opt/plugin/agents/holyagent.md`, before any answer, search or edit",
       )
       expect(text).not.toContain("${CLAUDE_PLUGIN_ROOT}")
     }
@@ -1108,7 +1108,7 @@ describe("hook session-start", () => {
       for (const agent of [undefined, "general-purpose"])
         expect(await hook("session-start", start(agent), stated)).toEqual({
           stdout: context(
-            `${core}\n\n${ROOT_TAKEOVER}\n\n${CORE_TAIL}\n\n${state}\n\n${SESSION_REMINDER}`,
+            `${ROOT_TAKEOVER}\n\n${core}\n\n${CORE_TAIL}\n\n${state}\n\n${SESSION_REMINDER}`,
           ),
           stderr: "",
           code: 0,
@@ -1146,14 +1146,14 @@ describe("hook session-start", () => {
         )
         expect(text).toContain("You are the root.")
         expect(text).toContain(
-          "read `/opt/plugin/agents/holyagent.md` with the Read tool before acting",
+          "Your first tool call in this session is Read of `/opt/plugin/agents/holyagent.md`, before any answer, search or edit",
         )
         expect(text).toContain("Handle small, low-risk work directly")
         expect(text).not.toMatch(/run all work through an Intent|never implement/i)
-        expect(text).toContain("whatever agent it started as")
+        expect(text).toContain("whatever it started as")
         expect(text).not.toContain("${CLAUDE_PLUGIN_ROOT}")
         // The takeover line is stated once, and the reminder does not say it again.
-        expect(text.split("agent of this session is the holyagent root")).toHaveLength(2)
+        expect(text.split("Your first tool call in this session is Read of")).toHaveLength(2)
         expect(text.split("agents/holyagent.md")).toHaveLength(2)
       }
       for (const agent of ["holyagent", "holyagent:holyagent"]) {
@@ -1184,7 +1184,7 @@ describe("hook session-start", () => {
           const result = await hook("session-start", payload, legacyOnly)
           expect({ code: result.code, stderr: result.stderr }).toEqual({ code: 0, stderr: "" })
           const text = additional(result.stdout)
-          expect(text).toStartWith(`${core}\n\n${ROOT_TAKEOVER}\n\nThis project holds the legacy`)
+          expect(text).toStartWith(`${ROOT_TAKEOVER}\n\n${core}\n\nThis project holds the legacy`)
           expect(text).toContain(`\`${legacy}/\``)
           expect(text).toContain("holyagent-cli migrate --dry-run")
           expect(text).toContain("`holyagent-cli migrate`")
@@ -1403,7 +1403,7 @@ describe("hook session-start, after a resume or compaction", () => {
         )
         const text = additional(result.stdout)
         expect(text.length).toBeLessThanOrEqual(CONTEXT_BUDGET)
-        expect(text).toStartWith(core)
+        expect(text).toStartWith(`${ROOT_TAKEOVER}\n\n${core}`)
         expect(text.indexOf("holyagent status:")).toBeLessThan(text.indexOf("holyagent reconcile:"))
       }
     } finally {
@@ -1784,7 +1784,7 @@ describe("hook session-start, size", () => {
 
 describe("hook root-rules, a main thread whose SessionStart output never arrived", () => {
   const PLUGIN = { CLAUDE_PLUGIN_ROOT: "/opt/plugin" }
-  const rules = `${core}\n\n${ROOT_TAKEOVER}\n\n${SESSION_REMINDER}`.replaceAll(
+  const rules = `${ROOT_TAKEOVER}\n\n${core}\n\n${SESSION_REMINDER}`.replaceAll(
     "${CLAUDE_PLUGIN_ROOT}",
     "/opt/plugin",
   )
@@ -2093,7 +2093,7 @@ describe("hook session-start, when the project state cannot be read", () => {
       const text = additionalOf(result.stdout)
       expect(text).toContain("You are the root.")
       expect(text).toContain(
-        "read `/opt/plugin/agents/holyagent.md` with the Read tool before acting",
+        "Your first tool call in this session is Read of `/opt/plugin/agents/holyagent.md`, before any answer, search or edit",
       )
       expect(text).toContain("the project state could not be read (CorruptRecord)")
       expect(text).toContain("Run `holyagent-cli status`")

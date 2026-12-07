@@ -6,7 +6,9 @@ Read the matching HolyAgent skill file, keep its rules for the rest of that work
 
 <!-- skill-router -->
 
-On resume and before state changes, load the state-mode skill for handoff durability.
+At session start, on resume and before any Intent or Assignment write, load the state-mode skill for handoff durability.
+
+State whether HolyAgent setup is complete only from the output of `holyagent doctor` run in this session; before saying so, or before relying on ctx7, run it. Report its incomplete lines as printed, with the fix (`holyagent doctor --fix`, a cloud session included). Never infer completeness from a silent SessionStart: the hook says nothing in a cloud session by design.
 
 When a skill's line makes you pause or conflicts with a rule here, say which `SKILL.md` it is, quote the line and explain, and let the user's instruction and these rules decide. <!-- O8 -->
 
