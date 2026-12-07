@@ -5,7 +5,7 @@
   "roleTask": "Worker.implementation",
   "slug": "repair-the-pr3-instruction-split-so-its",
   "objective": "Repair the PR3 instruction split so its review blockers close, and add the root behavior rules the user asked for.",
-  "state": "Ready",
+  "state": "Cancelled",
   "scope": [
     "Work only in the git worktree /home/davidbasile/dev/holyagent-0.1.2 (branch release/0.1.2/feat/instruction-sections, head 126aa81). All paths below are relative to it.",
     "Blockers to close: (1) packages/runtime/src/instructions/claude-5.5/root/dispatch.md:4 restore \"A hook records a spawned agent and says so\" and \"(a spawn, or SendMessage to a continued agent)\"; (2) root/task-list.md:3 restore \"acting on it or declining under the governing rules\"; (3) docs/hooks.md:21 describe the core as ROOT_CORE built from ROOT_CORE_FILES in root-core.ts; (4) docs/usage.md:67 state the new stacking default (every PR of a delivery stacks in work order, repository conventions first); (5) root/instruction-guidelines.md: correct each source tag against /home/davidbasile/dev/holyagent-reviews/claude-5.5-prompting-guide.md (line 5 is S5 not BP; line 6 capital-letter emphasis and 'if in doubt' advice is for Opus 4.5/4.6, mark it as applied by inference, concrete thresholds are S5/O5; line 13 drop the unsourced 'only where a format must match'; line 7 replace 'never through prose' with the guide's position that effort is set by the route and a short prose nudge can lower thinking at low effort; line 8 restore 'unless the user asked for a review'; reasoning-refusal item cites S55/O55; line 3 stop overstating that every rule comes from 5.5 guidance).",
@@ -67,5 +67,6 @@
   "dependencies": [],
   "independentFrom": [],
   "followUpOf": "assignment-0mvnvdzsb-zc1g",
+  "result": "work landed",
   "createdAt": "2026-10-25T14:13:55.081Z"
 }

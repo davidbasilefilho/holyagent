@@ -53,6 +53,7 @@
     "Decision (user, this session, verbatim): eu tinha falado para um agente remover o guard por completo e só utilizar instruções mesmo ou hooks que colocam essas instruções no momento certo para os subagentes. The Bash vcs-redirect guard (deny of Git commit and force push by reading command text) is removed entirely; version-control rules live in the instructions, and hooks only inject those instructions at the right moment (for example to subagents), never deny."
   ],
   "revision": 13,
-  "state": "Open",
+  "state": "Closed",
+  "closeReason": "Audit 2026-12-07: landed ( PRs #15, #16 (prebuilt workflows removed; test \"ships no prebuilt workflow\" in packages/integrations/claude/tests/plugin.test.ts:133), #17, #18, #19, #22 (main 2026-10-25) )",
   "createdAt": "2026-10-25T13:28:12.572Z"
 }
