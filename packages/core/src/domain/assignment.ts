@@ -71,9 +71,10 @@ export const Specialist = Schema.Struct({
   startedAt: Timestamp,
   finishedAt: Schema.optionalKey(Timestamp),
   /**
-   * The key of the work tree it was dispatched from. The ownership of paths is exclusive within a
-   * work tree only, since two work trees hold separate copies of the files; an Assignment
-   * dispatched without one (an older record) counts for every work tree.
+   * The work tree it was dispatched from: its key, followed by `@` and its top folder when that is
+   * known (see `workTreeValue`). The ownership of paths is exclusive within a work tree only, since
+   * two work trees hold separate copies of the files; an Assignment dispatched without one (an
+   * older record) counts for every work tree. It is kept in the clone's local files.
    */
   workTree: Schema.optionalKey(Text),
 })

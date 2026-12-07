@@ -60,12 +60,12 @@ bunx --no-install mise run verify
 | Task                    | Does                                                            |
 | ----------------------- | --------------------------------------------------------------- |
 | `prepare`               | Installs the git hooks; skips outside a git work tree           |
-| `check`                 | `tsrs --noEmit`: type-check the entire TypeScript project       |
-| `lint`                  | Oxlint with tsrs: type-aware lint, no fixing                    |
+| `check`                 | `tsrs --noEmit`: type-check the whole project, under the lease  |
+| `lint`                  | Oxlint with tsrs: type-aware lint, no fixing, under the lease   |
 | `lint:fix`              | `oxlint --fix`; accepts selected files                          |
 | `fmt`                   | `oxfmt`: format in place; accepts selected files                |
 | `fmt:check`             | `oxfmt --check`                                                 |
-| `test`                  | `bun test --timeout 30000`: the suite with a 30 second default  |
+| `test`                  | The suite (`test:run`: `bun test --parallel`), under the lease  |
 | `build`                 | Generates the Claude plugin and the Pi package                  |
 | `instructions:scaffold` | Adds the requirements tree to every family as empty files       |
 | `bump:patch`            | Raises the root version by a patch, then `build` (Versioning)   |
@@ -77,6 +77,20 @@ bunx --no-install mise run verify
 The root `prepare` script is `bun scripts/prepare-dev.ts`, which runs the `prepare` task only when local Oxlint and native mise are available, so a consumer install that omits dev dependencies (what Pi runs on a release tag) succeeds without hooks and a development install still installs them.
 
 Done means `mise run verify` passes; after changing plugin sources, run `mise run build`. `scripts/repo-paths.test.ts` (part of `test`) fails on a tracked path over 120 characters, which overruns Windows MAX_PATH in the marketplace clone, or under `.holyagent/`, which lives on the `holyagent/state` branch.
+
+## Parallel work on one machine
+
+HolyAgent sizes local parallel work to the machine it runs on, automatically. Nothing about the machine is written to a config, a report or the state branch: a number read here is used and dropped, so state that moves between machines never carries one.
+
+**Writer budget.** `assignment dispatch` reads the machine when it runs: logical cores, free memory, the one-minute load average and the heavy checks holding the lease. It takes the least of half the cores not held by heavy checks, free memory at 1.5 GiB a writer and the cores the load average leaves idle, and never less than 1. That many writers may be Running on this machine, counting those this clone dispatched. A dispatch over the budget starts nothing: the Assignment stays Ready in the shared state (a new draft is saved as Ready first, under the id the message names), the command exits 3 with `OverBudget`, and the message gives the readings and what to wait for (a running writer to close, a heavy check to finish or the load to fall), so a session on any machine can dispatch it later by id. A reviewer is never held back, and with no writer Running a dispatch always proceeds. A 4-core machine with 8 GB runs about two writers.
+
+**Heavy-check lease.** `holyagent-cli lease run -- <command>` runs a command, such as the full suite, under a lease: it waits for a free slot, runs the command with the terminal of the caller and exits with the command's exit code. The slots are a quarter of the cores, and as many as free memory carries at 2 GiB each, at least one, so a 4-core machine runs one heavy check at a time. A waiter sleeps until a lease changes and polls only on a slow timer, to find a holder that died. The lease is one file per slot in `holyagent-lease-<user>` in the OS temp folder (`TMPDIR`, `TEMP` or `TMP` if set), holding the process id of the holder, which touches it every few seconds. The command runs as the leader of its own process group where the system has one, and a signal that ends `lease run` (SIGINT, SIGTERM, SIGHUP) stops that whole group, removes the lease only if its file still names this process, and exits 130, 143 or 129. A holder killed without a chance to clean up leaves a file that the next contender clears once its process id is gone or its heartbeat is older than 30 seconds. Contenders that find the same stale file queue on a `heavy-<n>.lease.cleanup` lock, and only the one holding it removes the file and creates its own, so at most one of them takes the slot. The `check`, `lint` and `test` tasks run under it (`test` runs `test:run`, the bare suite, once it holds the lease), so `verify` queues its heavy parts behind other work trees' instead of adding to them.
+
+**Operator override.** `HOLYAGENT_WRITER_BUDGET=<n>` replaces the derived writer budget for one process, for an operator who knows the machine better; the lease is unaffected. `bun test` sets it to 64 through `bunfig.toml` and `scripts/test-setup.ts`, so tests that dispatch several writers do not depend on how busy the host is; the tests of the budget itself pass their own value.
+
+Write targeted checks while you work (`bun test <files>`) and leave the full suite to `mise run test` or to CI, and leave no background process behind: a check that outlives its task holds memory the budget counted as free.
+
+**Which work tree.** The brief of a dispatched Assignment names the absolute path and branch of the work tree the dispatch ran from as the only place to read, edit and run commands, and gives the ownership paths as absolute paths under it, so a specialist whose session starts in another checkout does not edit it. A Running writer keeps its work tree's folder next to its key in the clone's local files, so a writer with operational targets, which are absolute paths, is refused when a target lies in the files a Running writer owns in another work tree; where the folder was not recorded the two wait for each other.
 
 ## Instruction text
 

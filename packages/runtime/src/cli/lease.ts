@@ -1,0 +1,133 @@
+import { tmpdir } from "node:os"
+
+import {
+  type Lease,
+  leaseDirectory,
+  releaseLeaseSync,
+  signalGroup,
+  withLease,
+} from "@holyagent/core/lease/lease.ts"
+import { spawn } from "@holyagent/core/state/process.ts"
+import { Effect } from "effect"
+
+import { definedEnv } from "../setup/environment.ts"
+import { Usage } from "./errors.ts"
+import { type Command, Verbatim } from "./types.ts"
+
+/**
+ * The signals that end this process while the command runs; the command, everything it started and
+ * the lease go with it.
+ */
+const SIGNALS = [
+  ["SIGINT", 130],
+  ["SIGTERM", 143],
+  ["SIGHUP", 129],
+] as const
+
+/**
+ * Runs the command with this process's terminal; the exit code is the command's. Where the system
+ * has process groups the command leads its own, so that a signal reaches what it started too and
+ * not the command alone.
+ */
+const inherited = (
+  argv: ReadonlyArray<string>,
+  call: { cwd: string; env: Record<string, string> },
+  lease: Lease,
+) =>
+  Effect.callback<number>((resume) => {
+    const grouped = process.platform !== "win32"
+    const child = Bun.spawn([...argv], {
+      cwd: call.cwd,
+      env: call.env,
+      stdin: "inherit",
+      stdout: "inherit",
+      stderr: "inherit",
+      detached: grouped,
+    })
+    // SIGTERM for every ending: a command started in the background of a script ignores SIGINT.
+    const stop = () => (grouped ? signalGroup(child.pid, "SIGTERM") : child.kill("SIGTERM"))
+    const handlers = SIGNALS.map(([signal, code]) => {
+      const handler = () => {
+        // Neither step throws, so the exit below always comes, even for a lease already gone.
+        stop()
+        releaseLeaseSync(lease)
+        process.exit(code)
+      }
+      process.once(signal, handler)
+      return [signal, handler] as const
+    })
+    void child.exited.then((code) => resume(Effect.succeed(code)))
+    return Effect.sync(() => {
+      for (const [signal, handler] of handlers) process.removeListener(signal, handler)
+      // A command that already ended has nothing to stop, and its group id may be another's by now.
+      if (child.exitCode === null) stop()
+    })
+  }).pipe(
+    Effect.catchDefect((cause) =>
+      Effect.sync(() => {
+        process.stderr.write(`holyagent: cannot run ${argv[0]}: ${String(cause)}\n`)
+        return 127
+      }),
+    ),
+  )
+
+const leaseRun: Command = {
+  path: ["lease", "run"],
+  usage: "lease run <command> [arguments…]",
+  summary:
+    "Run a heavy check (a full test suite, a build) under the machine's heavy-check lease and return its exit code",
+  notes: [
+    "write `lease run -- <command>` so that the command's own flags (such as --help) reach it. The command runs in the current folder with this environment",
+    "waits for a free slot without polling and says why it waits; the slot count is derived from the machine's cores and free memory when the command asks (a 4-core machine runs one heavy check at a time)",
+    "the lease is a file in the OS temp folder, removed when the command ends or a SIGINT, SIGTERM or SIGHUP stops this process, which stops the command's whole process group too; a process that dies without releasing it leaves a file the next contender clears, because its process id or heartbeat is dead. Nothing is written to the repository, the config or the state branch",
+    "the exit code is the command's (127 when it cannot start). On the agent CLI the command's stdout and stderr come back in the TOON result",
+  ],
+  flags: {},
+  stateless: true,
+  raw: true,
+  positionals: 0,
+  run: (call) =>
+    Effect.gen(function* () {
+      const argv =
+        call.args.positionals[0] === "--" ? call.args.positionals.slice(1) : call.args.positionals
+      if (argv.length === 0)
+        return yield* new Usage({
+          message: "lease run needs a command to run",
+          hint: "Usage: holyagent lease run -- <command> [arguments…]",
+        })
+      const waited: Array<string> = []
+      const onWait = (text: string) =>
+        Effect.sync(() => {
+          if (call.surface === "agent") waited.push(`${text}\n`)
+          else process.stderr.write(`holyagent: ${text}\n`)
+        })
+      const env = definedEnv(call.env)
+      return yield* withLease(
+        leaseDirectory(call.env, tmpdir()),
+        (lease) =>
+          call.surface === "agent"
+            ? spawn(argv[0] ?? "", argv.slice(1), { cwd: call.cwd, env }).pipe(
+                Effect.map(
+                  (result) =>
+                    new Verbatim(
+                      new TextDecoder().decode(result.stdout),
+                      `${waited.join("")}${result.stderr}`,
+                      result.code,
+                    ),
+                ),
+                Effect.catchDefect((cause) =>
+                  Effect.succeed(
+                    new Verbatim("", `holyagent: cannot run ${argv[0]}: ${String(cause)}\n`, 127),
+                  ),
+                ),
+              )
+            : inherited(argv, { cwd: call.cwd, env }, lease).pipe(
+                Effect.map((code) => new Verbatim("", "", code)),
+              ),
+        { onWait },
+      )
+    }),
+}
+
+/** The `lease` commands: the heavy-check lease that keeps one machine from running too many at once. */
+export const LEASE_COMMANDS: ReadonlyArray<Command> = [leaseRun]

@@ -1,4 +1,5 @@
 import { readFile, realpath, stat } from "node:fs/promises"
+import { tmpdir } from "node:os"
 import { basename, resolve } from "node:path"
 
 import { Clock, Data, Effect, Schema } from "effect"
@@ -11,6 +12,7 @@ import {
   AssignmentState,
   createAssignment,
 } from "../domain/assignment.ts"
+import { BUDGET_VARIABLE, pinnedBudget, writerBudget } from "../domain/budget.ts"
 import { InvalidDraft } from "../domain/errors.ts"
 import { wordsFor } from "../domain/host.ts"
 import { AssignmentId, IntentId, newId } from "../domain/ids.ts"
@@ -23,6 +25,8 @@ import {
 import { Revision } from "../domain/primitives.ts"
 import { findAssignment, findIntent, type Project } from "../domain/project.ts"
 import { agentFor, routeFor } from "../domain/route.ts"
+import { leaseDirectory, readMachine } from "../lease/lease.ts"
+import { workTreeBranch } from "../lease/worktree.ts"
 import { routeModel, subagentModel } from "../pi/provider.ts"
 import { piRoutingProfile, selectConfiguredRoute } from "../routing/selection.ts"
 import { commitFile, io } from "../state/files.ts"
@@ -170,7 +174,12 @@ export const dispatch = (context: Context, input: typeof schemas.dispatch.Encode
             context.piModels !== undefined
               ? yield* context.piModels(source.config)
               : undefined
-          return yield* update((snapshot) =>
+          // The machine is read now, at dispatch time, and the numbers are used and dropped.
+          const budget =
+            pinnedBudget(context.env[BUDGET_VARIABLE] ?? process.env[BUDGET_VARIABLE]) ??
+            writerBudget(yield* readMachine(leaseDirectory(context.env, tmpdir())))
+          const branch = yield* workTreeBranch(root, context.env)
+          const result = yield* update((snapshot) =>
             Effect.gen(function* () {
               const id = "id" in request ? request.id : generated
               let project: Project = snapshot.project
@@ -229,14 +238,24 @@ export const dispatch = (context: Context, input: typeof schemas.dispatch.Encode
                           : { evidenceRevision: selected.evidenceRevision }),
                       },
                     }
-              const started = yield* dispatchDomain(
+              const attempt = yield* dispatchDomain(
                 project,
                 snapshot.specialists,
                 id,
                 at,
                 execution,
                 workTreeKey(root),
+                { workTreeRoot: root, budget },
+              ).pipe(
+                Effect.map((started) => ({ started })),
+                // A new draft that does not fit is kept Ready, so the id in the refusal exists and
+                // `dispatch {id}` starts it later; a Ready Assignment is already kept.
+                Effect.catchTag("OverBudget", (over) =>
+                  "id" in request ? Effect.fail(over) : Effect.succeed({ over }),
+                ),
               )
+              if ("over" in attempt) return { over: attempt.over, assignments: [assignment] }
+              const started = attempt.started
               const agentName = agentFor(
                 routeFor(assignment.roleTask),
                 assignment.screen,
@@ -256,6 +275,7 @@ export const dispatch = (context: Context, input: typeof schemas.dispatch.Encode
                 context.host,
                 firstPass,
                 yield* servedGoal(project, started.assignment),
+                { root, branch },
               )
               const path = yield* artifactFile(context, root, directory, "briefs", id)
               yield* requireCapability(context, "assignment.dispatch")
@@ -269,6 +289,8 @@ export const dispatch = (context: Context, input: typeof schemas.dispatch.Encode
               }
             }),
           )
+          // The refusal comes after the kept draft is committed.
+          return "over" in result ? yield* result.over : result
         }),
     )
   })
@@ -290,7 +312,7 @@ export const start = (context: Context, input: typeof schemas.start.Encoded) =>
             root,
             yield* findAssignment(snapshot.project, request.id),
           )
-          return yield* startDirect(snapshot.project, request.id, at, workTreeKey(root))
+          return yield* startDirect(snapshot.project, request.id, at, workTreeKey(root), root)
         }),
       ).pipe(Effect.map(({ assignment }) => assignment)),
     )

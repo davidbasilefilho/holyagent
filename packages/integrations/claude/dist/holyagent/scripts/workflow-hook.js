@@ -5917,6 +5917,12 @@ class OwnershipConflict extends TaggedError2("OwnershipConflict") {
   }
 }
 
+class OverBudget extends TaggedError2("OverBudget") {
+  get message() {
+    return `${this.id} stays Ready: ${this.running} writers are already Running on this machine and its budget is ${this.writers}, limited by ${this.limit} (${this.detail}). Wait for ${this.waitFor}, then dispatch it again by id`;
+  }
+}
+
 class DependencyNotAccepted extends TaggedError2("DependencyNotAccepted") {
   get message() {
     return `${this.id} cannot start: dependency ${this.dependency} ${this.reason}`;
@@ -6427,6 +6433,7 @@ var REFUSED_ERRORS = new Set([
   "InvalidTransition",
   "DirectStartRefused",
   "OwnershipConflict",
+  "OverBudget",
   "DependencyNotAccepted",
   "InsufficientAcceptance",
   "CriterionLocked",
@@ -6456,6 +6463,7 @@ var HINTS = {
   InvalidTransition: "Check the state with `holyagent assignment show <id>` and use the command that fits it.",
   DirectStartRefused: "Dispatch it to a specialist with `holyagent assignment dispatch <id>`; direct work is for the root's own writing.",
   OwnershipConflict: "Wait for the Running writer to close, or narrow the ownership paths.",
+  OverBudget: "The Assignment is still Ready. Wait for what the message names, then dispatch it again; a session on any machine can resume it.",
   DependencyNotAccepted: "Close and accept the dependency first (`holyagent assignment accept <id>`), then dispatch.",
   UnknownCriterion: "List the goal criterion ids with `holyagent intent show`; an Intent without a goal holds none.",
   AdditionWithoutWhy: "Say why the addition is there: checkable (the user's words imply a check) or guardrail (it guards against harm).",
