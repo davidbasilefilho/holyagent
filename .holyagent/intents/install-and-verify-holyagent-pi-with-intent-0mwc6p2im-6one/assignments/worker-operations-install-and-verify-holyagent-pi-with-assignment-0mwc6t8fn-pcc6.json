@@ -5,7 +5,7 @@
   "roleTask": "Worker.operations",
   "slug": "install-and-verify-holyagent-pi-with",
   "objective": "Install and verify HolyAgent Pi with Codex and Kimi and every Windows-supported capability on the local system.",
-  "state": "Ready",
+  "state": "Cancelled",
   "scope": [
     "Operational user configuration only, no repository source changes. User requests both providers, computer use, browser use, all capabilities.",
     "Canonical local source C:/Users/david.basile/dev/holyagent main271bfa02 contains unpushed Windows tooling fixes; installed generated dist copied from there. Preserve that installation, do not update from older remote build.",
@@ -51,5 +51,6 @@
   "dependencies": [],
   "independentFrom": [],
   "screen": true,
+  "result": "stale",
   "createdAt": "2026-11-11T14:01:20.627Z"
 }
