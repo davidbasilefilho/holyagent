@@ -20,6 +20,7 @@
     "User direction: no hooks. Levers are behavior only: (1) rule text that names the tempting exceptions (transcribing pasted content, handoff notes, scratch files and just prep all count as writing and get delegated); (2) make delegating cheaper than doing it yourself, e.g. a one-step CLI route from content or dispatch output to a running specialist, so the correct path is the path of least resistance. Removing Write and Edit does not help since Bash writes remain. The user asks for a better fix if one exists."
   ],
   "revision": 3,
-  "state": "Open",
+  "state": "Closed",
+  "closeReason": "Audit 2026-12-07: landed ( pipeline() rule in packages/integrations/claude/dist/holyagent/agents/holyagent.md:99; acknowledge-every-message rule in packages/runtime/src/instructions/coverage.ts (R-ACK); task-list rule in packa)",
   "createdAt": "2026-10-27T20:34:04.901Z"
 }
