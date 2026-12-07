@@ -1,0 +1,37 @@
+{
+  "id": "assignment-0mxdazydy-lv1q",
+  "intentId": "intent-0mxd5ybqd-b24a",
+  "intentRevision": 14,
+  "roleTask": "Librarian.research",
+  "slug": "find-from-official-sources-how-a-process",
+  "objective": "Find, from official sources, how a process can tell it runs inside a Codex Cloud task or its environment setup script, and what the current stable Pi coding agent release is with how its extension API changed since 1.5.0.",
+  "state": "Running",
+  "scope": [
+    "Codex Cloud: OpenAI's Codex docs (developers.openai.com/codex, the openai/codex repository docs and source). Look for environment variables or files set in Codex Cloud containers and setup scripts, and where CODEX_HOME points there. Pi: the npm registry for @earendil-works/pi-coding-agent and its repository changelog; report the latest stable version and changes to extension events used by HolyAgent (agent_settled, input, session_start, the event bus, getVersion or similar)."
+  ],
+  "constraints": [
+    "Separate sourced facts (with URL and quote) from inference. Make no edits."
+  ],
+  "criteria": [
+    {
+      "text": "Reports a Codex Cloud detection signal with an official source, or states that none is documented and what the closest documented signal is",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Reports the latest stable Pi coding agent version with its source, and whether the extension events HolyAgent's reminder uses exist with the same shape in it",
+      "blocking": true,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "medium",
+    "startedAt": "2026-12-07T13:26:01.174Z"
+  },
+  "createdAt": "2026-12-07T13:26:01.174Z"
+}
