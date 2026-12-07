@@ -14,7 +14,7 @@ Deliver a change end to end: prove it, open the pull request and bring it to mer
 - Open the pull request ready for review against the intended base. Say what changed, why and how it was checked.
 - Bring it to merge-ready: the required checks, reviews and threads on its current head hold and nothing blocks the merge. Use the procedure below for the checks and reviews.
 - Merge only when the user's words authorize it, and leave an unauthorized pull request open with the head and what remains. A standing request to merge when ready covers each later pull request of the same delivery.
-- Take over a pull request someone else opened only when the user asks. Continue on its branch when you can push there, otherwise on a follow-up branch that keeps its commits. Keep its commits and authorship in the history without rewriting them, and credit the original author in the pull request text.
+- Take over a pull request someone else opened only when the user asks. Continue on its branch when you can push there, otherwise on a follow-up branch started from its head. Import the original commits intact: fetch the pull request head (`git fetch origin pull/<n>/head` on GitHub) and build on it, with no rebase, squash or amend of those commits and no copy of their diff into a new commit. Put each correction in a separate commit of its own on top, never folded into an original one. Preserve the original authorship and co-authors: the commit authors and every `Co-authored-by` trailer stay as they are, a squash merge message keeps those trailers, and the pull request text credits the original author.
 
 ## Follow it through
 

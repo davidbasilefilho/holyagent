@@ -1351,8 +1351,8 @@ const ANSWER_COVERAGE = {
 } as const satisfies Record<string, Coverage>
 
 /**
- * Parallel orchestration, briefs, the final report, open Intents, delivery, state durability and
- * effort wording, worded the same way in every family.
+ * Parallel orchestration, briefs, incremental review, the final report, open Intents, delivery,
+ * state durability and effort wording, worded the same way in every family.
  */
 const ORCHESTRATION_COVERAGE = {
   "R-PARALLEL": { section: "root/assignments.md", phrase: "each writer in its own git worktree" },
@@ -1368,7 +1368,34 @@ const ORCHESTRATION_COVERAGE = {
     section: "root/recover-work.md",
     phrase: "open Intents not in use by this session",
   },
-  "R-DELIVER": { section: "root/version-control.md", phrase: "with credit to its author" },
+  "R-DELIVER": {
+    section: "root/version-control.md",
+    phrase: "with credit to its author",
+  },
+  "R-PR-TAKEOVER": {
+    carriedBy: "packages/runtime/src/instructions/babysit.md",
+    phrase: "Put each correction in a separate commit of its own on top",
+  },
+  "R-REVIEW-INCREMENTAL": {
+    section: "root/assignments.md",
+    phrase: "Review incrementally, with no cap on rounds",
+  },
+  "R-REPORT-MISSING": {
+    section: "root/assignments.md",
+    phrase: "tools, access or checks that were missing",
+  },
+  "R-S-FINDING-BASIS": {
+    section: "specialist/report.md",
+    phrase: "verified by running something",
+  },
+  "R-VISUAL-AVOID": {
+    section: "root/skills.md",
+    phrase: "concrete list of patterns to avoid in each of those briefs",
+  },
+  "R-DESIGN-AVOID": {
+    section: "design-core/core.md",
+    phrase: "concrete list of patterns to avoid, stated for this brief",
+  },
   "R-STATE-DURABILITY": {
     section: "skills/state-mode/SKILL.md",
     phrase: "after each Assignment close and merge",

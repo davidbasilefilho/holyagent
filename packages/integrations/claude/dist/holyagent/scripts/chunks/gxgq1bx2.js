@@ -11,7 +11,7 @@ import {
 import {
   CODEX_ASSET_VERSION,
   codexSkillFiles
-} from "./gkfhv4gk.js";
+} from "./a3ka8js8.js";
 import {
   tryPromise,
   succeed3,
