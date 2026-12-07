@@ -503,12 +503,12 @@ describe("agents", () => {
   test("the root agent holds each of the user's behavior rules once", () => {
     const content = agent("holyagent")?.content ?? ""
     for (const rule of [
-      "Acknowledge every user message",
+      "Acknowledge a user message that arrives mid-turn with one short line",
       "Mention is not authorization",
-      "use AskUserQuestion when available",
-      "Never work around an unresolved denial through another tool, script, or link",
+      "Put every question (clarification, confirmation, choice, missing fact, offer) through AskUserQuestion",
+      "Never work around an unresolved denial through another tool, script or link",
       "After an explicit user denial, stop that line of work",
-      "A direct answer or corrected result counts",
+      "that line is not the answer",
       "update_plan",
     ])
       expect({ rule, count: content.split(rule).length - 1 }).toEqual({ rule, count: 1 })
@@ -655,7 +655,7 @@ describe("agents", () => {
       "list kept branches as remaining work or cleanup in a report",
     ])
       expect({ part, found: content.includes(part) }).toEqual({ part, found: true })
-    const requirement = REQUIREMENTS.split("\n").find((line) => line.startsWith("- R-BRANCH:"))
+    const requirement = REQUIREMENTS.split("\n").find((line) => line.startsWith("- R-BRANCH-KEEP:"))
     for (const part of [
       "they keep history and references after a merge",
       "only when the user asks",
@@ -702,8 +702,8 @@ describe("agents", () => {
       "whether to delete branches",
       "confirmation of a plan the user did not ask for",
       "whether to continue or to wait",
-      "For a decision that changes what you can do, use AskUserQuestion when available, recommended action first",
-      "If the host has no native question tool, ask one concise question.",
+      "through AskUserQuestion, recommended option first",
+      "only if the host has none, ask one concise question in the final message",
     ])
       expect({ part, found: content.includes(part) }).toEqual({ part, found: true })
     expect(content).not.toContain("Ask only when the answer materially changes the result")
@@ -744,13 +744,14 @@ describe("agents", () => {
   test("the session reminder states each rule once and none that the core root rules hold", () => {
     const reminder = read(CLAUDE, "session-reminder.md")
     for (const rule of [
-      "task-list tool if it is deferred",
+      "Keep Intent and Assignment records current",
       "mid-turn",
       "Mention is not authorization",
     ])
       expect({ rule, count: reminder.split(rule).length - 1 }).toEqual({ rule, count: 1 })
     for (const rule of [
       "AskUserQuestion",
+      "update_plan",
       "After a denial, stop",
       "holyagent-cli vcs commit",
       "otherwise write only for decisions, blockers and the final report",
@@ -869,7 +870,9 @@ describe("agents", () => {
     expect(text).toContain(read(`${CLAUDE}/root`, "instruction-guidelines.md").trim())
     expect(text).toContain("open one ordinary PR back to that base")
     expect(text).toContain("Stack PRs only when the project or user explicitly requires it.")
-    expect(text).toContain("Use a task list for delegated or multi-step work and handoffs")
+    expect(text).toContain(
+      "Keep a task list (TaskCreate/TaskUpdate or update_plan, loaded first if deferred)",
+    )
   })
 
   test("the language rule is stated by the root and the specialists, and nothing contradicts it", () => {
@@ -921,11 +924,11 @@ describe("agents", () => {
     }
   })
 
-  test("each role keeps exactly its built-in tools, with Grep and Glob only where there is no Bash", () => {
+  test("each role and the root keep exactly their built-in tools, Grep and Glob included", () => {
+    // Search uses what the platform provides: the host's Grep and Glob, and the machine's own tools through Bash.
     const reading = ["Read", "Grep", "Glob"]
-    // A role with Bash searches through it with the machine's own tools, so it has no Grep or Glob.
-    const writing = ["Read", "Write", "Edit", "Bash", "Monitor"]
-    const shell = ["Read", "Bash", "Monitor"]
+    const writing = ["Read", "Write", "Edit", "Bash", "Monitor", "Grep", "Glob"]
+    const shell = ["Read", "Bash", "Monitor", "Grep", "Glob"]
     // The Skill tool loads the owned skills natively, so each role an owned skill is routed to has it.
     const previous: Record<string, ReadonlyArray<string>> = {
       holyagent: [
@@ -944,6 +947,8 @@ describe("agents", () => {
         "Write",
         "Edit",
         "Bash",
+        "Grep",
+        "Glob",
       ],
       "explorer-map": reading,
       "explorer-lookup": reading,
@@ -1032,9 +1037,9 @@ describe("agents", () => {
       "Before the first commit, check `git branch --show-current`",
       "first create the conventional branch",
       "commit and push only there",
-      "If refused, stop, report the blocker",
+      "If the push is refused, stop, report and ask through AskUserQuestion whether to push to the assigned branch",
       "a branch the user named as the work branch is not one",
-      "ask via AskUserQuestion to push to the assigned branch; it is never a default, so park the push when the user is away",
+      "it is never a default, so park the push when the user is away",
       "a decision the rules reserve for the user's answer (pushing to the platform-assigned branch, approvals) is parked, never defaulted",
       "never work around a refused push",
       "`exp/<experiment>/<type>/<change>` for work with no published version",
@@ -1180,7 +1185,7 @@ describe("agents", () => {
 
   test("the platform design skills carry the design directives that the visual roles no longer embed", () => {
     const core = [
-      "confirm them with the user when one can answer",
+      "ask the user through the host's question tool before planning when you have it",
       "Let the subject supply the look",
       "accept visual risk when it earns its place",
       "a small named palette (four to six colors, each with a value and a role)",

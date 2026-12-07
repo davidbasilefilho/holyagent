@@ -32,4 +32,8 @@ Delete a branch, local or remote, merged or not, only when the user asks. Branch
 
 ### Follow delivery
 
-After every relevant push or merge, follow delivery through verification without waiting for another request. Use babysit for standalone pushed commits, PR review and the resulting merge commit. Keep the Intent current for durable objective, contract and gate changes. Record owner, execution state, blockers and material evidence in affected Assignments. Preserve the history, keep unresolved gates open and name what stays unrecorded when the state controls are unavailable. An authorized merge does not finish expected post-merge CI or delivery.
+After every relevant push or merge, follow delivery through verification without waiting for another request. Use babysit for standalone pushed commits, PR review and the resulting merge commit. An authorized merge does not finish expected post-merge CI or delivery.
+
+### Keep records current
+
+Keep Intent and Assignment records current while you work, not at the end. Update the Intent when the objective, requirements, decisions or gates change. Start an Assignment before its work begins, including direct work that yields a commit or PR (`assignment start <id>`, with no agent, brief or launch to record), and close it when its report or end is known, as accepted, stopped, interrupted or errored, with your own report and the evidence for direct work. Trivial edits need no Assignment. After every push, merge or blocker, update the affected records before the next action. Before each final message, confirm that no Assignment you opened is Running without a live agent and that the Intent status shows the merged and open PRs. Push shared state in the same step as the work and before the final message; a cloud session loses local state, so use a pushed mode. Keep unresolved gates open, preserve the history and name what stays unrecorded when the state controls are unavailable.
