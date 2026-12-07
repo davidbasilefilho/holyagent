@@ -236,12 +236,12 @@ const holyclaudeTree = async () => {
   })
 }
 
-const NEW_A = `.holyagent/intents/take-over-legacy-state-${INTENT_A}`
+const NEW_A = `.holyagent/intents/take-over-legacy-state-${INTENT_A.replace("intent-", "")}`
 
 /** The path of a migrated Assignment record, found by its id. */
 const recordPath = async (folder: string, id: string) => {
   const name = (await filesBelow(`${folder}/assignments`)).find((file) =>
-    file.endsWith(`-${id}.json`),
+    file.endsWith(`-${id.replace("assignment-", "")}.json`),
   )
   expect(name).toBeDefined()
   return `${folder}/assignments/${name}`
@@ -297,9 +297,13 @@ describe("migrating .holyclaude", () => {
       state: "Open",
       createdAt: new Date(Number.parseInt("0mvp7hcqf", 36)).toISOString(),
     })
-    const blank = await readJson(`.holyagent/intents/second-intent-${INTENT_B}/intent.json`)
+    const blank = await readJson(
+      `.holyagent/intents/second-intent-${INTENT_B.replace("intent-", "")}/intent.json`,
+    )
     expect(blank.requirements).toEqual([])
-    const closed = await readJson(`.holyagent/intents/old-and-closed-${INTENT_C}/intent.json`)
+    const closed = await readJson(
+      `.holyagent/intents/old-and-closed-${INTENT_C.replace("intent-", "")}/intent.json`,
+    )
     expect(closed).toMatchObject({
       state: "Closed",
       closeReason: "Shipped",
@@ -503,7 +507,7 @@ const holycodexTree = async () => {
   await putToon(codexFile("login-form"), codexAssignment("login-form", { status: "pending" }))
 }
 
-const CODEX_NEW = `.holyagent/intents/add-login-${CODEX_INTENT}`
+const CODEX_NEW = `.holyagent/intents/add-login-${CODEX_INTENT.replace("intent-", "")}`
 
 describe("migrating .holycodex", () => {
   test("converts every status and the project reloads through the CLI", async () => {

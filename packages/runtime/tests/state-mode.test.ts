@@ -127,7 +127,9 @@ describe("the work mode", () => {
 
     const files = await filesOf(dir, "HEAD")
     expect(files).toContain("a.txt")
-    expect(files.some((file) => file.includes(`${intent}/intent.json`))).toBe(true)
+    expect(
+      files.some((file) => file.includes(`${intent.replace(/^intent-/, "")}/intent.json`)),
+    ).toBe(true)
     expect(files.some((file) => file.startsWith(".holyagent/local/"))).toBe(false)
     // Recording the commit on the Intent changes state again; that change waits for the next commit.
     expect(await sh(dir, ["git", "status", "--porcelain"])).toContain(".holyagent")
@@ -285,7 +287,9 @@ describe("a repository that tracks only the project's config.json", () => {
     toon(await holy(dir, ["vcs", "commit", "-m", "Change a", "--", "a.txt"]))
 
     const files = await filesOf(dir, "HEAD")
-    expect(files.some((file) => file.includes(`${intent}/intent.json`))).toBe(true)
+    expect(
+      files.some((file) => file.includes(`${intent.replace(/^intent-/, "")}/intent.json`)),
+    ).toBe(true)
     expect(files).not.toContain(".holyagent/config.json")
     expect(await sh(dir, ["git", "status", "--porcelain"])).toContain(".holyagent/config.json")
   })
