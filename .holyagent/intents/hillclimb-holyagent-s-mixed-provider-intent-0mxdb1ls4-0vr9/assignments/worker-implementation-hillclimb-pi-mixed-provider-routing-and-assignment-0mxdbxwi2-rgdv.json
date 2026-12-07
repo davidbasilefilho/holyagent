@@ -1,0 +1,87 @@
+{
+  "id": "assignment-0mxdbxwi2-rgdv",
+  "intentId": "intent-0mxdb1ls4-0vr9",
+  "intentRevision": 3,
+  "roleTask": "Worker.implementation",
+  "slug": "hillclimb-pi-mixed-provider-routing-and",
+  "objective": "Hillclimb Pi mixed-provider routing and add the MiniMax, Z.ai and OpenCode Go providers, measuring each increment against the recorded baseline.",
+  "state": "Running",
+  "scope": [
+    "Work in /home/user/holyagent-pi-providers (branch feat/pi-providers, from origin/dev). Inputs: the routing trace /tmp/claude-0/s/241117338394/scratchpad/report-pt.md (end-to-end flow, 11 weaknesses, the file list a new provider touches), the provider research /tmp/claude-0/s/241117338394/scratchpad/report-pr.md, the Go model list /tmp/claude-0/s/241117338394/scratchpad/base/go-models.json, and the baseline script /tmp/claude-0/s/241117338394/scratchpad/base/baseline-routing.ts with its output /tmp/claude-0/s/241117338394/scratchpad/base/routing-baseline.json (run it from packages/runtime).",
+    "Providers (strong/flash pair only, user's rule): minimax (Pi id minimax, MINIMAX_API_KEY; MiniMax-M4 and MiniMax-M3.1-Flash; M4 thinking cannot be turned off), zai (Pi id zai, ZAI_API_KEY or /login zai; GLM-5.4 and GLM-5.3-Flash; confirm the exact Pi catalog ids from the installed Pi package's generated model data before using them), opencode-go (Pi id opencode-go, OPENCODE_API_KEY; only minimax-m4, minimax-m3.1-flash, glm-5.4, glm-5.3-flash). Each gets a route table for root and the 18 roles, PROVIDERS entry, setup and TUI rows, docs (docs/pi/providers.md, configuration.md, docs/routing.md) with the official sources. Use instruction family kimi-k3.1 for the new providers for now: another writer adds the minimax and glm families and switches them, and owns packages/runtime/src/instructions/** and packages/integrations/pi/src/families.ts.",
+    "MCP: add the official MiniMax Token Plan MCP (web_search, understand_image) and the official Z.ai MCP servers (vision, web search, web reader, zread) as capabilities through Pi's built-in MCP, the way T3 Code and Cua Driver are wired (packages/core/src/config/capabilities.ts, docs/pi/extensions.md), active only when that provider is enabled, with its key from the provider's env; no community wrapper.",
+    "Routing improvements, one measured increment at a time against the baseline: (a) role-based choice replaces the role-name hash: light roles (map, lookups, mechanical, validation) on the flash/cheap model, heavy roles on the strong one, and a writer and its reviewers on different providers when more than one is enabled, deterministic and explained in the routing output; (b) failover: dispatch returns an ordered fallback list, the launch gate accepts the next eligible route when the first is not in the catalog, and a provider that returned 401, 429 or a usage-limit error (Pi's after_provider_response fires for 4xx/5xx since 1.6.1) is cooled down in local state so the next dispatch picks the next provider, with the reason shown; (c) mixed config: the root, readiness and the catalog check follow pi.providers (first entry is the root's provider) instead of legacy pi.provider, mixed sessions get readiness and catalog notices, a catalog read error is reported as such, and a missing catalog no longer fails every mixed dispatch when a deterministic route exists; (d) the fast profile no longer touches the root and moves specialists to cheaper routes (flash models, lower effort) on every provider."
+  ],
+  "constraints": [
+    "Hillclimb: before each increment state the hypothesis, after it rerun the measurement and keep it only if the counts improve with no guardrail broken. Turn the baseline measurement into a test (for example packages/runtime/tests/routing-quality.test.ts) that pins the improved numbers: same-provider writer/reviewer pairs, roles that differ between fast and normal, root provider in a mixed config, dispatch failures with no catalog, failover outcome with a provider error.",
+    "No exact Pi host version pin may be added. Follow AGENTS.md (Effect, Effect Schema with onExcessProperty error, Bun APIs, JSDoc, dependency rule: new Pi package pins only through mise run deps:update). Run PATH=$HOME/.local/bin:$PATH bunx --no-install mise run build and mise run verify. No version-control writes, no edits under .git/ or .holyagent/; report changed paths and a table of each increment's before/after numbers."
+  ],
+  "criteria": [
+    {
+      "text": "MiniMax, Z.ai and OpenCode Go each have a route table for the root and all 18 roles using only their strong and flash models, selectable alone or mixed through pi.providers, with tests",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The official MiniMax and Z.ai MCP servers are wired through Pi's built-in MCP as provider-scoped capabilities, with no community wrapper",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Role-based selection replaces the role-name hash: light roles take the flash model, heavy roles the strong one, and with two or more providers no writer shares a provider with its reviewer, measured over every provider combination",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "A provider error (401, 429, usage limit) or a missing catalog model fails over to the next eligible provider instead of aborting, with the reason shown, measured in a test",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "In a mixed config the root, readiness and catalog checks follow pi.providers, and the fast profile changes only specialists, never the root",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "A routing-quality test pins the before and after numbers of each increment against the recorded baseline",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "mise run build and mise run verify pass, and the docs cite an official source for every provider, model id and MCP server",
+      "blocking": true,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "packages/core",
+    "packages/runtime/src/routing",
+    "packages/runtime/src/pi",
+    "packages/runtime/src/setup",
+    "packages/runtime/src/cli",
+    "packages/runtime/tests",
+    "packages/integrations/pi/src",
+    "packages/integrations/pi/tests",
+    "docs"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "serves": [
+    "c1",
+    "c2",
+    "c7",
+    "c8",
+    "c9",
+    "c10",
+    "c11",
+    "c13",
+    "c14"
+  ],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "high",
+    "startedAt": "2026-12-07T13:52:25.034Z"
+  },
+  "createdAt": "2026-12-07T13:52:25.034Z"
+}
