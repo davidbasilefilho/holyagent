@@ -13,6 +13,7 @@
     "Artifacts in English; follow .claude/CLAUDE.md and AGENTS.md; mise run verify passes; conventional branch with atomic Conventional Commits; PR merges by squash"
   ],
   "revision": 3,
-  "state": "Open",
+  "state": "Closed",
+  "closeReason": "Audit 2026-12-07: landed ( PR #55 merged to main 2026-11-03 (commit a8ab6c81); HEAD rule test at packages/integrations/claude/tests/plugin.test.ts:736 )",
   "createdAt": "2026-11-03T16:21:00.320Z"
 }
