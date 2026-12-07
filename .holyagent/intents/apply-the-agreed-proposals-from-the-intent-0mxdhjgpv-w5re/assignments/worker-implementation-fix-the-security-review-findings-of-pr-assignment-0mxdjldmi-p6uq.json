@@ -5,7 +5,7 @@
   "roleTask": "Worker.implementation",
   "slug": "fix-the-security-review-findings-of-pr",
   "objective": "Fix the security review findings of PR #241 in the telemetry remote validation and the open-Intents notice.",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [],
   "constraints": [
     "Paths are relative to /home/user/holyagent-hooks; work only there. 4-core machine shared with other agents: run only the tests of changed files plus mise run check, lint, fmt:check and build (PATH=$HOME/.local/bin:$PATH bunx --no-install mise run <task>). Never the full suite or verify. No version-control writes. Leave no background process."
@@ -55,7 +55,9 @@
     "agentId": "a5a98cbcd4cb1f6e4",
     "model": "sonnet",
     "effort": "high",
-    "startedAt": "2026-12-07T17:26:37.626Z"
+    "startedAt": "2026-12-07T17:26:37.626Z",
+    "finishedAt": "2026-12-07T17:33:56.939Z"
   },
+  "result": "result: F1-F4 fixed in faa94c4 on feat/open-intents-telemetry: remotes limited to https, ssh and scp-style; dash hosts, userinfo, query and fragment refused; push with protocol.file.allow=never; control, format and tag characters stripped from notice objectives.\nchecks: telemetry, reminder and open-intents tests 52 pass (rerun by root); each new test fails on the base; check, lint, fmt:check and build pass.\n",
   "createdAt": "2026-12-07T17:26:37.626Z"
 }
