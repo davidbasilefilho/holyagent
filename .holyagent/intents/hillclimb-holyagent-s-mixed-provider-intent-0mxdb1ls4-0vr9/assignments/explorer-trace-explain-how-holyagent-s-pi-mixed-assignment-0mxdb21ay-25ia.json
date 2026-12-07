@@ -1,0 +1,42 @@
+{
+  "id": "assignment-0mxdb21ay-25ia",
+  "intentId": "intent-0mxdb1ls4-0vr9",
+  "intentRevision": 1,
+  "roleTask": "Explorer.trace",
+  "slug": "explain-how-holyagent-s-pi-mixed",
+  "objective": "Explain how HolyAgent's Pi mixed-provider routing chooses a provider, model and thinking level for the root and each specialist today, and where it is weak.",
+  "state": "Running",
+  "scope": [
+    "Read-only, in /home/user/holyagent-pi-providers (origin/dev). Start from docs/routing.md (mixed Pi routing), docs/pi/providers.md and configuration.md, then the code: packages/core/src/config (capabilities, packages, schema, pi-packages.json), packages/integrations/pi/src (families, profile-gate, codex, agents, extension) and the runtime dispatch that picks a route. Include the routing tests."
+  ],
+  "constraints": [
+    "Cite path:line for every claim. Make no edits."
+  ],
+  "criteria": [
+    {
+      "text": "Describes end to end how a role gets its provider, model and thinking with one provider and with several, including the profile, fallbacks, eligibility and what the root sees, with path:line",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Lists the concrete weaknesses of the current routing (wrong or costly model for a role, no fallback when a provider fails or is rate-limited, hard-coded tables, untested cases, mismatches between docs and code), each with evidence and a way it could be measured",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Names every file and table that adding a new provider must touch, with the existing Kimi and Codex additions as the template",
+      "blocking": true,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "medium",
+    "startedAt": "2026-12-07T13:27:38.266Z"
+  },
+  "createdAt": "2026-12-07T13:27:38.266Z"
+}
