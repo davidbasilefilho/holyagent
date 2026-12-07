@@ -13,6 +13,7 @@
     "Default (maintainer's standing instruction from 0.2.1, \"merge whenever merge ready\"): the root squash-merges each reviewed, green PR, the integration to main PR included, once it is merge-ready."
   ],
   "revision": 1,
-  "state": "Open",
+  "state": "Closed",
+  "closeReason": "Audit 2026-12-07: landed ( PR #68 merged; release PR #69 merged to main 2026-11-07; plugin.test.ts:198 asserts no frontend-design file )",
   "createdAt": "2026-11-07T16:19:14.902Z"
 }
