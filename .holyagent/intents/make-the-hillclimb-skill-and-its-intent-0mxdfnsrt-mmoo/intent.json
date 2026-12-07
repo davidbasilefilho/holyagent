@@ -3,7 +3,7 @@
   "slug": "make-the-hillclimb-skill-and-its",
   "objective": "Make the hillclimb skill and its iteration workflow more efficient and adaptive, so it loads only for iterative work against a checkable criterion and costs little when it does",
   "requirements": [],
-  "revision": 1,
+  "revision": 2,
   "state": "Open",
   "goal": {
     "criteria": [
@@ -22,10 +22,10 @@
       },
       {
         "id": "c3",
-        "text": "Line count of each family's hillclimb SKILL.md body, with domain detail moved to references loaded only when the domain applies",
+        "text": "Cost per use scales with the task: the body sends the model to domain references only when that domain applies, so an ordinary use reads less, without a length target for the body",
         "source": "addition",
         "why": "checkable",
-        "kind": "metric",
+        "kind": "observation",
         "threshold": "-40% or more"
       },
       {
@@ -48,9 +48,15 @@
         "source": "addition",
         "why": "guardrail",
         "kind": "check"
+      },
+      {
+        "id": "c7",
+        "text": "hillclimb não necessariamente enxuto, mas adaptativo e eficiente sim",
+        "source": "user",
+        "kind": "check"
       }
     ],
-    "issued": 6,
+    "issued": 7,
     "assumptions": []
   },
   "createdAt": "2026-12-07T15:36:32.105Z"
