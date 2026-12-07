@@ -1,0 +1,35 @@
+{
+  "id": "assignment-0mxdnquth-8bib",
+  "intentId": "intent-0mxdhjgpv-w5re",
+  "intentRevision": 4,
+  "roleTask": "Reviewer.code",
+  "slug": "incremental-review-round-2-of-pr-245",
+  "objective": "Incremental review round 2 of PR #245 (worktree /home/user/holyagent-pi-providers): examine only the change since the reviewed revision 9d05560, excluding dev's own content brought by the merge — review 'git diff 9d05560 6f012b2' restricted to packages/core/src/routing, packages/core/src/state, packages/core/src/api/assignment.ts, packages/integrations/pi/src/profile-gate.ts, the changed tests and docs/pi/providers.md and docs/routing-evidence.md. Findings ledger from round 1: B1 (ranked reason/outcome contradict the chosen route) and B2 (ranked affinity lost when the candidate model differs from the table row, gate refuses) are marked fixed; N1-N6 marked fixed. Confirm or reopen each ledger entry with evidence, and report any new defect the fixes introduced (for example the launch gate now writing the affinity record).",
+  "state": "Running",
+  "scope": [],
+  "constraints": [
+    "Read-only; targeted tests one at a time only"
+  ],
+  "criteria": [
+    {
+      "text": "Each ledger entry B1, B2, N1-N6 is confirmed fixed or reopened with file, line and its basis (run or read only); the reproduction scripts in /tmp/claude-0/s/241117338394/scratchpad/rv/ are rerun",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Any new defect in the round-2 diff is reported with file, line, a concrete failing scenario and its basis",
+      "blocking": true,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "high",
+    "startedAt": "2026-12-07T19:22:51.653Z"
+  },
+  "createdAt": "2026-12-07T19:22:51.653Z"
+}
