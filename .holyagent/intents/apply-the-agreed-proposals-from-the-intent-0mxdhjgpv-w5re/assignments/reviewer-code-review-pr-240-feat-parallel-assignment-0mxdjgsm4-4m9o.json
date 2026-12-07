@@ -1,0 +1,30 @@
+{
+  "id": "assignment-0mxdjgsm4-4m9o",
+  "intentId": "intent-0mxdhjgpv-w5re",
+  "intentRevision": 3,
+  "roleTask": "Reviewer.code",
+  "slug": "review-pr-240-feat-parallel",
+  "objective": "Review PR #240 (feat/parallel-orchestration-budget, diff vs origin/dev) for correctness and regressions: writer budget derivation and OverBudget refusal, worktree-aware readiness, the heavy-check lease (stale detection, races between waiters, signal cleanup, exit-code passthrough, Windows behavior) and the brief's work-tree line. Report blocking findings with file:line and a concrete failure scenario.",
+  "state": "Running",
+  "scope": [],
+  "constraints": [
+    "Read only. Diff: git -C /home/user/holyagent-orch diff origin/dev...HEAD. Run only targeted tests if needed; never the full suite."
+  ],
+  "criteria": [
+    {
+      "text": "Every blocking defect in the PR diff is reported with file:line and a failure scenario",
+      "blocking": true,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "high",
+    "startedAt": "2026-12-07T17:23:03.772Z"
+  },
+  "createdAt": "2026-12-07T17:23:03.772Z"
+}
