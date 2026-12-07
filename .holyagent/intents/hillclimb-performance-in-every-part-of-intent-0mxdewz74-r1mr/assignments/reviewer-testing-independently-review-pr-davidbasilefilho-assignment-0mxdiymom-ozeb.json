@@ -1,0 +1,35 @@
+{
+  "id": "assignment-0mxdiymom-ozeb",
+  "intentId": "intent-0mxdewz74-r1mr",
+  "intentRevision": 5,
+  "roleTask": "Reviewer.testing",
+  "slug": "independently-review-pr-davidbasilefilho",
+  "objective": "Independently review PR davidbasilefilho/holyagent#239 (branch test/purge-no-signal at 1d459ab, worktree /home/user/holyagent-purge): check that no behavior lost its only test",
+  "state": "Running",
+  "scope": [],
+  "constraints": [
+    "Read-only. Work only in /home/user/holyagent-purge (absolute paths). Run only targeted tests (bun test <files>), one command at a time: the machine is loaded. The worker's notes with the claimed covering test per deletion are in /tmp/claude-0/s/241117338394/scratchpad/rep-purge-full.md if present, else derive them from the diff."
+  ],
+  "criteria": [
+    {
+      "text": "For each deleted test or removed row in git diff origin/dev...HEAD (merge-base d5f5f289), the covering test the commit relies on exists on the branch and asserts the same behavior, or the deleted test asserted nothing the product depends on; list any deletion that removed the only check of a behavior, with file and line",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "Flag deletions whose covering test is weaker (for example the pi/bash overlapping-calls end-to-end race and the applyEnvironment direct test)",
+      "blocking": false,
+      "dimension": "tests"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "medium",
+    "startedAt": "2026-12-07T17:08:56.278Z"
+  },
+  "createdAt": "2026-12-07T17:08:56.278Z"
+}
