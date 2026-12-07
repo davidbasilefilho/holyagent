@@ -1,0 +1,61 @@
+{
+  "id": "assignment-0mxdlyvmb-qkt5",
+  "intentId": "intent-0mxdhjgpv-w5re",
+  "intentRevision": 4,
+  "roleTask": "Worker.implementation",
+  "slug": "add-the-library-code-and-tests-for-four",
+  "objective": "Add the library code and tests for four visibility features, without touching packages/runtime/src/cli or packages/runtime/src/native (a concurrent change rewrites those; the CLI wiring comes after): (1) a telemetry report over the local telemetry records: slowest commands and hooks by p50 and p95, failures by exit code, and a comparison between HolyAgent versions; (2) token accounting read from usage the host already records — Claude Code session transcripts (~/.claude/projects/**/*.jsonl, message.usage with input, output, cache read and cache creation tokens and message.model) and Pi session files (find the format in the @earendil-works/pi-coding-agent package in node_modules) — giving cumulative and per-model/provider totals split into uncached input, cache read, cache write and output, counts of image and video inputs, and per-turn averages and cumulative per-turn series; (3) a context meter computing the size of each injected part (root core, takeover, cloud identity, session reminder, Pi context parts) per family and harness against its budget, reusing the sizing the budget tests already use; (4) stale Intents: in packages/core/src/domain/reminder.ts mark each open Intent whose last activity is 7 days or more before a given now as stale in openIntentsNotice, recommending close or park for it.",
+  "state": "Running",
+  "scope": [],
+  "constraints": [
+    "No version-control writes; report changed paths and the exported functions the CLI wiring should call",
+    "No network, no other provider or subscription; read only local files the host already writes",
+    "Follow AGENTS.md: Effect for effects and errors, Effect Schema at data boundaries with onExcessProperty error (tolerate unknown transcript fields by decoding only the fields used), Bun APIs, JSDoc on exports",
+    "4-core machine shared with another writer: run only your new and changed tests, never the full suite or verify; gates as PATH=$HOME/.local/bin:$PATH bunx --no-install mise run <task>"
+  ],
+  "criteria": [
+    {
+      "text": "The telemetry report gives p50 and p95 per command and hook, failure counts by exit code and a per-version comparison, from fixture records, as a pure function plus a text and JSON rendering",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Token accounting reads Claude Code transcripts and Pi session files from fixtures and reports totals per model and provider split into uncached input, cache read, cache write and output, image and video input counts, per-turn averages and cumulative per-turn series; unknown fields are tolerated and secrets or message text never appear in the output",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The context meter lists each injected part's size per family and harness and its budget, and its numbers equal what the existing budget tests measure",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "openIntentsNotice marks an Intent idle for 7 days or more as stale with a close-or-park recommendation, takes now as a parameter, and leaves the notice unchanged when none is stale",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "New unit tests cover each feature with fixtures, including a stale boundary at exactly 7 days, and pass; mise run check, lint and fmt:check pass",
+      "blocking": true,
+      "dimension": "tests"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "packages/runtime/src/telemetry",
+    "packages/runtime/src/usage",
+    "packages/runtime/src/instructions/meter.ts",
+    "packages/core/src/domain/reminder.ts",
+    "packages/core/tests",
+    "packages/runtime/tests"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "agentId": "a1f3c1b376be79187",
+    "model": "sonnet",
+    "effort": "high",
+    "startedAt": "2026-12-07T18:33:06.707Z"
+  },
+  "createdAt": "2026-12-07T18:33:06.707Z"
+}
