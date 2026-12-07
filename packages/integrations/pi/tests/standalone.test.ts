@@ -5,6 +5,7 @@ import { join } from "node:path"
 import { Effect } from "effect"
 
 import { STANDALONE_SKILLS } from "../../../runtime/src/instructions/skills.ts"
+import { HILLCLIMB_REFERENCES } from "../../../runtime/tests/fixtures.ts"
 import packageJson from "../package.json" with { type: "json" }
 import { verifyPiStandaloneDistribution } from "../src/distribution.ts"
 import { PI_FAMILY, REPOSITORY, STANDALONE_DIRECTORY } from "../src/files.ts"
@@ -18,7 +19,15 @@ const manifest = JSON.parse(
 describe("the Pi standalone skills package", () => {
   test("holds a manifest and the standalone skills of the package's family, nothing else", () => {
     expect(generated.map(({ path }) => path.slice(STANDALONE_DIRECTORY.length + 1))).toEqual(
-      ["package.json", ...STANDALONE_SKILLS.map((skill) => `skills/${skill}/SKILL.md`)].toSorted(),
+      [
+        "package.json",
+        ...STANDALONE_SKILLS.flatMap((skill) => [
+          `skills/${skill}/SKILL.md`,
+          ...(skill === "hillclimb"
+            ? HILLCLIMB_REFERENCES.map((reference) => `skills/${skill}/references/${reference}.md`)
+            : []),
+        ]),
+      ].toSorted(),
     )
     expect(PI_FAMILY).toBe("kimi-k3.1")
   })

@@ -1,5 +1,5 @@
 {
-  "name": "holyagent-skills",
+  "name": "pi-holyagent-skills",
   "version": "0.4.5",
   "description": "Skills for any Pi session, with no HolyAgent extension: design and iteration checklists and loops.",
   "license": "Apache-2.0",

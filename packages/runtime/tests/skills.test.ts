@@ -122,7 +122,7 @@ describe("stripCitations", () => {
     expect(stripCitations(text)).toBe(text)
   })
 
-  test("strips the citations of a SKILL.md in the generated skills, embeds the marker's text and leaves other files as they are", async () => {
+  test("strips the citations of a SKILL.md in the generated skills, embeds the marker's text, resolves a reference file and leaves other files as they are", async () => {
     const root = await makeRoot()
     const skills = join(root, "claude-5.5", "skills")
     await mkdir(join(skills, "a"), { recursive: true })
@@ -131,6 +131,11 @@ describe("stripCitations", () => {
       `---\nname: a\n---\n<!-- K1: why -->\nbody <!-- K2 -->\n\n${MATERIALITY_MARKER}\n`,
     )
     await writeFile(join(skills, "a", "notes.md"), "kept <!-- K3 -->\n")
+    await mkdir(join(skills, "a", "references"), { recursive: true })
+    await writeFile(
+      join(skills, "a", "references", "deep.md"),
+      "# Deep\n\n<!-- K4 -->\n<!-- holyagent-only -->root<!-- /holyagent-only --><!-- standalone-only -->plain<!-- /standalone-only --> <!-- K5 -->\n",
+    )
 
     const files = await Effect.runPromise(skillFiles("claude-5.5", (source) => source, root))
 
@@ -141,6 +146,11 @@ describe("stripCitations", () => {
           "---\n# packages/runtime/src/instructions/claude-5.5/skills/a/SKILL.md\nname: a\n---\nbody\n\ndefinition\n",
       },
       { path: "a/notes.md", content: "kept <!-- K3 -->\n" },
+      {
+        path: "a/references/deep.md",
+        content:
+          "<!-- packages/runtime/src/instructions/claude-5.5/skills/a/references/deep.md -->\n# Deep\n\nroot\n",
+      },
     ])
   })
 
