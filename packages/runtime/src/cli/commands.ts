@@ -3,6 +3,7 @@ import { ASSIGNMENT_COMMANDS } from "./assignment.ts"
 import { BROWSER_SERVER_COMMANDS } from "./browser-server.ts"
 import { HOOK_COMMANDS } from "./hook.ts"
 import { ASSIGNMENT_SNOOZE_COMMANDS, INTENT_COMMANDS } from "./intent.ts"
+import { LEASE_COMMANDS } from "./lease.ts"
 import { MIGRATE_COMMANDS } from "./migrate.ts"
 import { OVERVIEW_COMMANDS } from "./overview.ts"
 import { SETUP_COMMANDS } from "./setup.ts"
@@ -13,6 +14,7 @@ import type { Command } from "./types.ts"
 export const COMMANDS: ReadonlyArray<Command> = [
   ...INTENT_COMMANDS,
   ...ASSIGNMENT_COMMANDS,
+  ...LEASE_COMMANDS,
   ...ASSIGNMENT_SNOOZE_COMMANDS,
   ...OVERVIEW_COMMANDS,
   ...MIGRATE_COMMANDS,

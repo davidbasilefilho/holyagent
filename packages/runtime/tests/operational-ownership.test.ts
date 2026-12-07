@@ -256,7 +256,7 @@ describe.each(["claude", "pi"])("%s host", (host) => {
       }),
     )
 
-  test("dispatches external-only work and blocks a repository writer", async () => {
+  test("dispatches external-only work, starts a repository writer beside it and blocks one on the same files", async () => {
     expect((await cli(["intent", "create"], { objective: "Operate" })).code).toBe(0)
     const target = join(home, ".pi", "agent")
     const draft = {
@@ -277,16 +277,24 @@ describe.each(["claude", "pi"])("%s host", (host) => {
     const briefPath = /at (.+?\.md) with/.exec(started.stdout)?.[1]
     expect(briefPath).toBeDefined()
     expect(await Bun.file(briefPath ?? "").text()).toContain(target)
-    const blocked = await cli(["assignment", "dispatch"], {
+    const beside = await cli(["assignment", "dispatch"], {
       ...draft,
       objective: "Code",
       ownershipPaths: ["src/a.ts"],
       operationalResources: [],
     })
+    expect(beside.code).toBe(0)
+    const blocked = await cli(["assignment", "dispatch"], {
+      ...draft,
+      objective: "Edit the same file",
+      ownershipPaths: [],
+      operationalResources: resource(join(root, "src", "a.ts")),
+    })
     expect(blocked.stderr).toContain("OwnershipConflict")
+    expect(blocked.code).toBe(3)
   })
 
-  test("an external writer waits for a repository writer", async () => {
+  test("an external writer starts beside a repository writer and waits for one on the same files", async () => {
     expect((await cli(["intent", "create"], { objective: "Operate" })).code).toBe(0)
     const draft = {
       roleTask: "Worker.implementation",
@@ -295,13 +303,17 @@ describe.each(["claude", "pi"])("%s host", (host) => {
       ownershipPaths: ["src/a.ts"],
     }
     expect((await cli(["assignment", "dispatch"], draft)).code).toBe(0)
-    const blocked = await cli(["assignment", "dispatch"], {
-      ...draft,
-      objective: "External",
-      ownershipPaths: [],
-      operationalResources: resource(join(home, "agent")),
-    })
+    const external = (target: string) =>
+      cli(["assignment", "dispatch"], {
+        ...draft,
+        objective: "External",
+        ownershipPaths: [],
+        operationalResources: resource(target),
+      })
+    expect((await external(join(home, "agent"))).code).toBe(0)
+    const blocked = await external(join(root, "src"))
     expect(blocked.stderr).toContain("OwnershipConflict")
+    expect(blocked.stderr).toContain(join(root, "src"))
   })
 
   test.skipIf(process.platform === "win32")(

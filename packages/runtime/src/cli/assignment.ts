@@ -23,6 +23,11 @@ const DRAFT_NOTES: ReadonlyArray<string> = [
   "a writer needs ownershipPaths or operationalResources; an operational target is an absolute local path outside known worktrees, or a worktree's root or files (a linked worktree of the repository; the root itself is allowed, never .git, which holds the state worktree, or .holyagent), and an operational writer waits for every Running writer in the shared state",
 ]
 
+const DISPATCH_NOTES: ReadonlyArray<string> = [
+  "the brief names the absolute path and branch of the work tree the dispatch ran from as the only place to read, edit and run commands, and gives ownership paths as absolute paths under it; dispatch from the work tree the Assignment's work belongs in",
+  "a writer is dispatched only within the machine's budget, which the command derives when it runs from the logical cores, free memory, the load average and the heavy checks under the lease; over it the Assignment stays Ready, the command exits 3 with OverBudget and says why and what to wait for, and a session on any machine can dispatch it later. Reviews are never held back. Nothing about the machine is stored",
+]
+
 const dispatchOutput = (words: HostWords) => ({
   output: `TOON fields (id, state, agent/model/effort or continue, reason), then a line \`prompt:\` alone, then a two-line specialist prompt that names the brief file the full Assignment was written to; pass that text as it is: as the prompt of its agent() in your inline workflow script first, to the ${words.agentTool} tool only when the ${words.workflowTool} tool is disabled or unavailable, and by ${words.message} only for a warm continuation. The brief itself is never printed: the specialist reads it with the ${words.readTool} tool${words.launchNote === undefined ? "" : `. ${words.launchNote}`}`,
 })
@@ -128,7 +133,11 @@ export const ASSIGNMENT_COMMANDS: ReadonlyArray<Command> = [
     input: `{id} for a Ready Assignment, or a new draft ${DRAFT_SHAPE}`,
     ...dispatchOutput(CLAUDE_WORDS),
     forHost: dispatchOutput,
-    notes: [...DRAFT_NOTES, 'dispatching a Ready Assignment takes {"id": "<id>"}'],
+    notes: [
+      ...DRAFT_NOTES,
+      'dispatching a Ready Assignment takes {"id": "<id>"}',
+      ...DISPATCH_NOTES,
+    ],
     flags: { input: "string" },
     positionals: 0,
     core: true,

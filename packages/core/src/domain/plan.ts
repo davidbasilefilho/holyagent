@@ -1,9 +1,8 @@
 import type { Assignment } from "./assignment.ts"
 import { directiveFor, type ExecutionConfig } from "./directive.ts"
 import { wordsFor } from "./host.ts"
-import { firstOverlap } from "./paths.ts"
 import type { Project } from "./project.ts"
-import { dispatchBlock } from "./readiness.ts"
+import { dispatchBlock, writersConflict } from "./readiness.ts"
 import { isReviewer, isWriter } from "./route.ts"
 import type { Registry } from "./specialists.ts"
 
@@ -56,8 +55,7 @@ const independent = (a: Assignment, b: Assignment) =>
   !(
     isWriter(a.roleTask) &&
     isWriter(b.roleTask) &&
-    (Boolean(a.operationalResources?.length || b.operationalResources?.length) ||
-      firstOverlap(a.ownershipPaths, b.ownershipPaths) !== undefined)
+    writersConflict(a, b, { sameTree: true }) !== undefined
   )
 
 /** The Assignments of a kind that can all run side by side, taken in order. */

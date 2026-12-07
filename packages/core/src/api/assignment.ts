@@ -1,4 +1,5 @@
 import { readFile, realpath, stat } from "node:fs/promises"
+import { tmpdir } from "node:os"
 import { basename, resolve } from "node:path"
 
 import { Clock, Data, Effect, Schema } from "effect"
@@ -11,6 +12,7 @@ import {
   AssignmentState,
   createAssignment,
 } from "../domain/assignment.ts"
+import { BUDGET_VARIABLE, pinnedBudget, writerBudget } from "../domain/budget.ts"
 import { InvalidDraft } from "../domain/errors.ts"
 import { wordsFor } from "../domain/host.ts"
 import { AssignmentId, IntentId, newId } from "../domain/ids.ts"
@@ -23,6 +25,8 @@ import {
 import { Revision } from "../domain/primitives.ts"
 import { findAssignment, findIntent, type Project } from "../domain/project.ts"
 import { agentFor, routeFor } from "../domain/route.ts"
+import { leaseDirectory, readMachine } from "../lease/lease.ts"
+import { workTreeBranch } from "../lease/worktree.ts"
 import { routeModel, subagentModel } from "../pi/provider.ts"
 import { piRoutingProfile, selectConfiguredRoute } from "../routing/selection.ts"
 import { commitFile, io } from "../state/files.ts"
@@ -170,6 +174,11 @@ export const dispatch = (context: Context, input: typeof schemas.dispatch.Encode
             context.piModels !== undefined
               ? yield* context.piModels(source.config)
               : undefined
+          // The machine is read now, at dispatch time, and the numbers are used and dropped.
+          const budget =
+            pinnedBudget(context.env[BUDGET_VARIABLE] ?? process.env[BUDGET_VARIABLE]) ??
+            writerBudget(yield* readMachine(leaseDirectory(context.env, tmpdir())))
+          const branch = yield* workTreeBranch(root, context.env)
           return yield* update((snapshot) =>
             Effect.gen(function* () {
               const id = "id" in request ? request.id : generated
@@ -236,6 +245,7 @@ export const dispatch = (context: Context, input: typeof schemas.dispatch.Encode
                 at,
                 execution,
                 workTreeKey(root),
+                { workTreeRoot: root, budget },
               )
               const agentName = agentFor(
                 routeFor(assignment.roleTask),
@@ -256,6 +266,7 @@ export const dispatch = (context: Context, input: typeof schemas.dispatch.Encode
                 context.host,
                 firstPass,
                 yield* servedGoal(project, started.assignment),
+                { root, branch },
               )
               const path = yield* artifactFile(context, root, directory, "briefs", id)
               yield* requireCapability(context, "assignment.dispatch")
@@ -290,7 +301,7 @@ export const start = (context: Context, input: typeof schemas.start.Encoded) =>
             root,
             yield* findAssignment(snapshot.project, request.id),
           )
-          return yield* startDirect(snapshot.project, request.id, at, workTreeKey(root))
+          return yield* startDirect(snapshot.project, request.id, at, workTreeKey(root), root)
         }),
       ).pipe(Effect.map(({ assignment }) => assignment)),
     )
