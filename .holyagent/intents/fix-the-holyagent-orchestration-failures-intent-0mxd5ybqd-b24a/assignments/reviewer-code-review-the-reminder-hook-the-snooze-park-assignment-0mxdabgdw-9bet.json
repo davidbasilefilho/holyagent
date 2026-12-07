@@ -1,0 +1,37 @@
+{
+  "id": "assignment-0mxdabgdw-9bet",
+  "intentId": "intent-0mxd5ybqd-b24a",
+  "intentRevision": 12,
+  "roleTask": "Reviewer.code",
+  "slug": "review-the-reminder-hook-the-snooze-park",
+  "objective": "Review the reminder hook, the snooze/park commands and the claude.ai cloud setup on fix/orchestration-and-cloud-setup at 7c1791f against dev for correctness and regressions.",
+  "state": "Running",
+  "scope": [
+    "Read-only review of /home/user/holyagent-fix-orchestration (git diff origin/dev...7c1791f). Focus: packages/core/src/domain/reminder.ts, packages/core/src/state/{reminders,idle-reminder,store}.ts, packages/runtime/src/cli/{hook,hook-payload,intent,commands,views,core}.ts, packages/integrations/pi/src/extension.ts, packages/core/src/setup/{settings,check,doctor,steps}.ts, packages/core/src/api/setup.ts, packages/runtime/src/cli/setup.ts."
+  ],
+  "constraints": [
+    "Report each finding with path:line, the failing scenario and severity; separate substantiated findings from suspicions. Make no edits."
+  ],
+  "criteria": [
+    {
+      "text": "Every substantiated correctness or regression finding in the reminder and cloud setup code is reported with path:line and a concrete failing scenario",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The review states whether the Stop reminder can fire while a task, cron, subagent or child session still runs, or loop, and whether cloud setup can write marketplace or plugin entries or overwrite a user value",
+      "blocking": true,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "high",
+    "startedAt": "2026-12-07T13:06:58.100Z"
+  },
+  "createdAt": "2026-12-07T13:06:58.100Z"
+}
