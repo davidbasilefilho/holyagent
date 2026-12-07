@@ -396,7 +396,10 @@ test.each(["0.172.0-alpha.2", "0.180.1", "1.3.0"])(
     try {
       const p = await profile(await realpath(fixture.directory), "fresh profile", { version })
       expect(await p.apply()).toMatchObject({ ok: true })
-      expect(Bun.TOML.parse(await Bun.file(p.config).text())).not.toHaveProperty("features")
+      const config = Bun.TOML.parse(await Bun.file(p.config).text())
+      // Question input follows the minimum audited release: prereleases stay out, newer stable in.
+      if (version.includes("-")) expect(config).not.toHaveProperty("features")
+      else expect(config).toMatchObject({ features: { default_mode_request_user_input: true } })
       expect(p.shell.calls.map(({ args }) => args)).toEqual([
         ...preflight,
         ["plugin", "marketplace", "add", p.market, "--json"],
@@ -1031,7 +1034,7 @@ const configAcl = (file: string, protect: boolean) => {
   }
 }
 
-test("only the positively owned profile migrates after an exact Codex 0.172.0 check", async () => {
+test("only the positively owned profile migrates after a minimum Codex 0.172.0 check", async () => {
   const fixture = await scratch("holyagent-codex-legacy-delegation-")
   try {
     const root = await realpath(fixture.directory)
@@ -1044,7 +1047,7 @@ test("only the positively owned profile migrates after an exact Codex 0.172.0 ch
     const syntheticAuth = join(p.home, "auth.json")
     await Bun.write(syntheticAuth, '{"synthetic":"unchanged"}\n')
     const preview = await p.apply({ dryRun: true, force: true })
-    expect(preview.lines.join("\n")).toContain("after verifying Codex 0.172.0")
+    expect(preview.lines.join("\n")).toContain("after verifying Codex 0.172.0 or newer")
     expect(await Bun.file(p.config).text()).toBe(before)
     expect(p.shell.calls).toEqual([])
     const result = await p.apply({ expectedPlan: preview.fingerprint, force: true })
@@ -1064,6 +1067,37 @@ test("only the positively owned profile migrates after an exact Codex 0.172.0 ch
     await fixture.remove()
   }
 }, 15_000)
+
+test.each([
+  { version: "0.180.1", migrates: true },
+  { version: "0.171.9", migrates: false },
+  { version: "0.172.0-alpha.2", migrates: false },
+])(
+  "config repair on Codex $version follows the 0.172.0 minimum",
+  async ({ version, migrates }) => {
+    const fixture = await scratch("holyagent-codex-minimum-delegation-")
+    try {
+      const p = await profile(await realpath(fixture.directory), "minimum " + version, { version })
+      const before = await seedLegacyConfig(p)
+      const preview = await p.apply({ dryRun: true, force: true })
+      const applied = p.apply({ expectedPlan: preview.fingerprint, force: true })
+      if (migrates) {
+        expect((await applied).lines.join("\n")).toContain("removed the two legacy")
+        expect(await Bun.file(p.config).text()).toBe(
+          before.replace("enabled = false\n", "").replace("multi_agent_v2 = false\n", ""),
+        )
+      } else {
+        await expect(applied).rejects.toMatchObject({
+          detail: expect.stringContaining("needs stable Codex 0.172.0 or newer"),
+        })
+        expect(await Bun.file(p.config).text()).toBe(before)
+      }
+    } finally {
+      await fixture.remove()
+    }
+  },
+  15_000,
+)
 
 test.each([
   { name: "new receipt", version: "0.172.0", owned: false, extra: "" },
@@ -1158,27 +1192,31 @@ test("initial setup does not adopt an unowned legacy-looking off policy as its o
 })
 
 test.skipIf(rootOnlyCatalog === undefined)(
-  "explicit root-only mode accepts the reviewed runtime, but rejects a merely capability-compatible version",
+  "explicit root-only mode accepts the audited minimum and newer stable releases, but rejects older and prerelease builds",
   async () => {
     if (rootOnlyCatalog === undefined) throw new Error("Expected the Codex 0.172.0 catalog fixture")
     const fixture = await scratch("holyagent-codex-root-only-capability-")
     try {
       const root = await realpath(fixture.directory)
-      const approved = await profile(root, "verified runtime", { version: "0.172.0" })
-      expect(await approved.apply({ catalog: rootOnlyCatalog })).toMatchObject({ ok: true })
-      expect(Bun.TOML.parse(await Bun.file(approved.config).text())).toMatchObject({
-        agents: { enabled: true, max_depth: 1 },
-      })
-      const later = await profile(root, "unverified runtime", { version: "0.180.1" })
-      const { fingerprint } = await later.apply({ catalog: rootOnlyCatalog, dryRun: true })
-      expect(later.shell.calls).toEqual([])
-      await expect(
-        later.apply({ catalog: rootOnlyCatalog, expectedPlan: fingerprint }),
-      ).rejects.toMatchObject({
-        detail: expect.stringMatching(/root.only|verified runtime/i),
-      })
-      await expect(readdir(later.home)).rejects.toMatchObject({ code: "ENOENT" })
-      for (const call of later.shell.calls) expect(preflightLines).toContain(call.line)
+      for (const version of ["0.172.0", "0.180.1"]) {
+        const approved = await profile(root, `verified runtime ${version}`, { version })
+        expect(await approved.apply({ catalog: rootOnlyCatalog })).toMatchObject({ ok: true })
+        expect(Bun.TOML.parse(await Bun.file(approved.config).text())).toMatchObject({
+          agents: { enabled: true, max_depth: 1 },
+        })
+      }
+      for (const version of ["0.171.9", "0.172.0-alpha.2"]) {
+        const older = await profile(root, `unverified runtime ${version}`, { version })
+        const { fingerprint } = await older.apply({ catalog: rootOnlyCatalog, dryRun: true })
+        expect(older.shell.calls).toEqual([])
+        await expect(
+          older.apply({ catalog: rootOnlyCatalog, expectedPlan: fingerprint }),
+        ).rejects.toMatchObject({
+          detail: expect.stringMatching(/root.only.*0\.172\.0 or newer/i),
+        })
+        await expect(readdir(older.home)).rejects.toMatchObject({ code: "ENOENT" })
+        for (const call of older.shell.calls) expect(preflightLines).toContain(call.line)
+      }
     } finally {
       await fixture.remove()
     }

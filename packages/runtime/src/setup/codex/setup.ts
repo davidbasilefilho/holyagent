@@ -115,9 +115,14 @@ const startCodex = (home: string, alternate: boolean) => {
   return `${prompt}${note} To select this profile explicitly, ${windows ? "PowerShell" : "Shell"} command: ${command}`
 }
 const codexVersion = /^codex-cli (\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?)\s*$/m
-// An audited behavioral result for the experimental native delegation mode, not an installation
-// requirement. Plugin API capability alone cannot establish enforcement of the native depth limit.
+// The oldest release with an audited behavioral result for the experimental native delegation
+// mode, not an installation requirement. Plugin API capability alone cannot establish enforcement
+// of the native depth limit, so older and prerelease builds stay out; newer stable ones are kept.
 const verifiedRootOnlyRelease = "0.172.0"
+const verifiedRootOnly = (release: string | undefined): boolean =>
+  release !== undefined &&
+  !release.includes("-") &&
+  Bun.semver.order(release, verifiedRootOnlyRelease) >= 0
 const nativeQueries = [
   { path: ["plugin", "marketplace", "add"], flags: ["json"] },
   { path: ["plugin", "add"], flags: ["json"] },
@@ -1324,14 +1329,14 @@ export const setupCodex = Effect.fn("setupCodex")(function* (env: Env, options: 
           "+ Codex config: initialize the selected profile",
           ...(options.dryRun && freshProfile && rootOnlyPolicy === undefined
             ? [
-                "~ Codex config: the optional question input is enabled only for a fresh config on verified Codex 0.172.0.",
+                "~ Codex config: the optional question input is enabled only for a fresh config on stable Codex 0.172.0 or newer.",
               ]
             : []),
         ]
       : ["= Codex config: keeping existing settings"]),
     ...(migration !== undefined && options.dryRun
       ? [
-          "+ Codex delegation: would remove only legacy agents.enabled and features.multi_agent_v2 after verifying Codex 0.172.0",
+          "+ Codex delegation: would remove only legacy agents.enabled and features.multi_agent_v2 after verifying Codex 0.172.0 or newer",
         ]
       : rootOnlyPolicy === undefined &&
           migration === undefined &&
@@ -1455,13 +1460,13 @@ export const setupCodex = Effect.fn("setupCodex")(function* (env: Env, options: 
       label: "Codex runtime",
       run: Effect.gen(function* () {
         nativeRelease = yield* checkNativeCodex(run, options.managedCloud)
-        if (migration !== undefined && nativeRelease !== verifiedRootOnlyRelease)
+        if (migration !== undefined && !verifiedRootOnly(nativeRelease))
           return yield* fail(
-            `Config repair was verified only for Codex ${verifiedRootOnlyRelease}; no profile files were changed.`,
+            `Config repair needs stable Codex ${verifiedRootOnlyRelease} or newer; no profile files were changed.`,
           )
-        if (rootOnlyPolicy !== undefined && nativeRelease !== verifiedRootOnlyRelease)
+        if (rootOnlyPolicy !== undefined && !verifiedRootOnly(nativeRelease))
           return yield* fail(
-            `Codex ${nativeRelease} supports plugin setup, but native root-only delegation has not been verified on this build. Remove --root-only-catalog to keep this profile's native delegation settings. No profile files were changed.`,
+            `Codex ${nativeRelease} supports plugin setup, but native root-only delegation needs stable Codex ${verifiedRootOnlyRelease} or newer. Remove --root-only-catalog to keep this profile's native delegation settings. No profile files were changed.`,
           )
         lines.push(`= Codex CLI ${nativeRelease}: marketplace and plugin commands verified`)
       }),
@@ -1517,9 +1522,7 @@ export const setupCodex = Effect.fn("setupCodex")(function* (env: Env, options: 
         yield* io(home, () => mkdir(home, { recursive: true, mode: 0o700 }))
         if (beforeConfig === undefined) {
           const questions =
-            freshProfile &&
-            rootOnlyPolicy === undefined &&
-            nativeRelease === verifiedRootOnlyRelease
+            freshProfile && rootOnlyPolicy === undefined && verifiedRootOnly(nativeRelease)
           yield* store(
             home,
             "config.toml",
@@ -1527,7 +1530,9 @@ export const setupCodex = Effect.fn("setupCodex")(function* (env: Env, options: 
             questions ? auditableCodexQuestionConfig : config,
           )
           if (questions)
-            lines.push("+ Codex config: enabled question input for this new Codex 0.172.0 profile")
+            lines.push(
+              `+ Codex config: enabled question input for this new Codex ${nativeRelease} profile`,
+            )
         }
         for (const asset of assets) {
           if (
