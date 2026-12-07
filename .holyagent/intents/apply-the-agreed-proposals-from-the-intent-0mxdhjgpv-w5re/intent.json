@@ -3,7 +3,7 @@
   "slug": "apply-the-agreed-proposals-from-the",
   "objective": "Apply the agreed proposals from the reviewed videos and make open work from other sessions visible at session start: end-to-end delivery in babysit, briefs and final report format, telemetry in a tracked repository outside the work, cache affinity in Pi mixed routing, and continuation of open Intents",
   "requirements": [],
-  "revision": 3,
+  "revision": 4,
   "state": "Open",
   "goal": {
     "criteria": [
@@ -68,10 +68,67 @@
         "text": "se conseguir fazer em paralelo na sua vm de forma não conflitante e com worktrees significa que as instruções que você tem do holyagent estão erradas, no sentido de que não tá reforçando direito a orquestra com base na mistura de: minima latencia; não sobrecarregar a máquina em que está rodando; sem números de conflitos",
         "source": "user",
         "kind": "check"
+      },
+      {
+        "id": "c11",
+        "text": "como disse, qualquer coisa que usa outra assinatura não deve entrar. quanto as rodadas limitadas, discordo de serem limitadas mas concordo de ser incremental/diff-based",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c12",
+        "text": "3 Marca o não confirmado: cada achado diz se foi verificado rodando ou só lendo, e qual ferramenta faltou",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c13",
+        "text": "4 telemetry report: comandos e hooks mais lentos (p50/p95), falhas e comparação entre versões",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c14",
+        "text": "também a quantidade acumulada e distribuida de tokens de cada modelo/provider, discernindo cache/uncached/cache-write se tiver, images, videos, etc. além desse quantidade média por turn, quantidade acumulada por turn, etc",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c15",
+        "text": "5 Medidor de contexto: tamanho de cada parte injetada por família e harness, contra o orçamento",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c16",
+        "text": "6 'O que faltou': o relatório final lista as ferramentas, os acessos ou as checagens que faltaram",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c17",
+        "text": "7 Intents paradas: paradas há 7 dias ou mais aparecem marcadas no aviso, com recomendação de fechar ou estacionar",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c18",
+        "text": "8 Takeover preciso: commits originais importados intactos, correções em commits separados, autoria e co-autores preservados",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c19",
+        "text": "9 Design: o que evitar: briefs de design com uma lista concreta de padrões a não usar",
+        "source": "user",
+        "kind": "check"
       }
     ],
-    "issued": 10,
-    "assumptions": []
+    "issued": 19,
+    "assumptions": [
+      "Incremental review keeps a findings ledger in the Assignment so each round sees which findings are open; there is no cap on rounds",
+      "Token accounting reads usage the host already records (Claude Code transcripts, Pi session data) at turn end; no other subscription or provider is added"
+    ]
   },
   "createdAt": "2026-12-07T16:29:09.091Z"
 }
