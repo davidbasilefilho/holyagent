@@ -47,7 +47,6 @@
     "packages/runtime/tests/state-consent.test.ts": 3552,
     "packages/runtime/tests/operational-ownership.test.ts": 3477,
     "packages/runtime/tests/setup-t3-settings.test.ts": 3259,
-    "packages/runtime/tests/handoff.test.ts": 3196,
     "packages/integrations/claude/tests/standalone.test.ts": 3176,
     "packages/runtime/tests/vcs-pr.test.ts": 3164,
     "packages/runtime/tests/state-hook-locks.test.ts": 3077,

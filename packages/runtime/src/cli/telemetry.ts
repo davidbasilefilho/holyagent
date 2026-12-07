@@ -1,15 +1,13 @@
 import { Effect } from "effect"
 
 import { harnessOf, telemetryFolder } from "../telemetry/folder.ts"
-import {
-  setRecording,
-  setRemote,
-  statusOf,
-  sync,
-  type TelemetryStatus,
-} from "../telemetry/repository.ts"
+import type { TelemetryStatus } from "../telemetry/repository.ts"
 import { Usage } from "./errors.ts"
 import type { Call, Command } from "./types.ts"
+
+// The repository runs git, so a command loads it when it runs, not with the commands that list it:
+// the bundle of a hook that only records a run never loads it.
+const repository = () => Effect.promise(() => import("../telemetry/repository.ts"))
 
 const folderOf = (call: Call) => telemetryFolder(harnessOf(call.env), call.env, Bun.main)
 
@@ -69,7 +67,11 @@ const show = (status: TelemetryStatus) => ({
       }),
 })
 
-const status = (call: Call) => statusOf(folderOf(call), call.env).pipe(Effect.map(show))
+const status = (call: Call) =>
+  repository().pipe(
+    Effect.flatMap(({ statusOf }) => statusOf(folderOf(call), call.env)),
+    Effect.map(show),
+  )
 
 /** The `telemetry` commands. */
 export const TELEMETRY_COMMANDS: ReadonlyArray<Command> = [
@@ -94,6 +96,7 @@ export const TELEMETRY_COMMANDS: ReadonlyArray<Command> = [
             message: `Not a usable remote: ${problem}`,
             hint: "Give an https or ssh git URL without credentials, or user@host:path.",
           })
+        const { setRemote } = yield* repository()
         yield* setRemote(folderOf(call), call.env, url)
         return yield* status(call)
       }),
@@ -105,7 +108,11 @@ export const TELEMETRY_COMMANDS: ReadonlyArray<Command> = [
     flags: {},
     stateless: true,
     positionals: 0,
-    run: (call) => setRecording(folderOf(call), false).pipe(Effect.andThen(() => status(call))),
+    run: (call) =>
+      repository().pipe(
+        Effect.flatMap(({ setRecording }) => setRecording(folderOf(call), false)),
+        Effect.andThen(() => status(call)),
+      ),
   },
   {
     path: ["telemetry", "on"],
@@ -114,7 +121,11 @@ export const TELEMETRY_COMMANDS: ReadonlyArray<Command> = [
     flags: {},
     stateless: true,
     positionals: 0,
-    run: (call) => setRecording(folderOf(call), true).pipe(Effect.andThen(() => status(call))),
+    run: (call) =>
+      repository().pipe(
+        Effect.flatMap(({ setRecording }) => setRecording(folderOf(call), true)),
+        Effect.andThen(() => status(call)),
+      ),
   },
   {
     path: ["telemetry", "sync"],
@@ -125,7 +136,8 @@ export const TELEMETRY_COMMANDS: ReadonlyArray<Command> = [
     stateless: true,
     positionals: 0,
     run: (call) =>
-      sync(folderOf(call), call.env).pipe(
+      repository().pipe(
+        Effect.flatMap(({ sync }) => sync(folderOf(call), call.env)),
         Effect.flatMap(({ committed, pushed }) =>
           status(call).pipe(Effect.map((shown) => ({ committed, pushed, ...shown }))),
         ),

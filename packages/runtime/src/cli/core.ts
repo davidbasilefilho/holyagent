@@ -1,6 +1,5 @@
 import {
   assignment,
-  handoff,
   intent,
   makeContext,
   migrate,
@@ -322,48 +321,6 @@ export const coreCommand = (name: string) => (call: Call) =>
       }
       case "reconcile":
         return reconcileRows(yield* reconcile(context, {}), wordsFor(host))
-      case "handoff": {
-        const selected = stringFlag(call.args, "intent")
-        const result = yield* handoff(context, selected === undefined ? {} : { intent: selected })
-        return {
-          source: result.source,
-          intents: result.intents.map((item) => ({
-            id: item.id,
-            revision: item.revision,
-            state: item.state,
-            objective: item.objective,
-            requirements: item.requirements,
-            ...(item.goal === undefined ? {} : { goal: item.goal }),
-            ...(item.snooze === undefined ? {} : { snooze: item.snooze }),
-            ...(item.parked === undefined ? {} : { parked: item.parked }),
-            assignments: item.assignments.map((row) => ({
-              id: row.id,
-              revision: row.intentRevision,
-              role: row.roleTask,
-              objective: row.objective,
-              state: row.state,
-              outcome: row.result ?? null,
-              acceptance: row.acceptance ?? null,
-              scope: row.scope,
-              constraints: row.constraints,
-              criteria: row.criteria,
-              evidence: row.evidence,
-              ownershipPaths: row.ownershipPaths,
-              dependencies: row.dependencies,
-              independentFrom: row.independentFrom,
-              followUpOf: row.followUpOf ?? null,
-              ...(row.serves === undefined ? {} : { serves: row.serves }),
-              ...(row.snooze === undefined ? {} : { snooze: row.snooze }),
-              recordedAgent: row.specialist?.agentId ?? null,
-              ...(row.operationalResources === undefined
-                ? {}
-                : { recordedOperationalResources: row.operationalResources }),
-            })),
-            recordedBranches: item.recordedBranches,
-            recordedPullRequests: item.recordedPullRequests,
-          })),
-        }
-      }
       case "state mode": {
         const given = call.args.positionals[0]
         const scope = booleanFlag(call.args, "clone") ? "clone" : "user"

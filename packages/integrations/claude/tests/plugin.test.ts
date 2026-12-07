@@ -113,6 +113,60 @@ describe("the generated plugin is in step with its sources", () => {
     expect(committed).toEqual(generated.map((file) => file.path))
   })
 
+  test("the agent CLI keeps the Codex cloud setup out of its start and loads it from its chunks when a mode needs it", async () => {
+    const scripts = join(await freshPlugin, "scripts")
+    const entry = await Bun.file(join(scripts, "holyagent-cli.js")).text()
+    const imports = [...entry.matchAll(/from "\.\/chunks\/([\w-]+\.js)"/g)].map((m) => m[1])
+    const lazy = [...entry.matchAll(/import\("\.\/chunks\/([\w-]+\.js)"\)/g)].map((m) => m[1])
+    // The modules of the cloud setup are behind dynamic imports, so no start loads them.
+    expect(lazy.length).toBeGreaterThan(0)
+    for (const chunk of lazy) expect(imports).not.toContain(chunk)
+    // The files still work where they were copied to: the chunks are found beside the entry.
+    const copy = await mkdtemp(join(tmpdir(), "holyagent-agent-chunks-"))
+    try {
+      await $`cp -R ${scripts} ${join(copy, "scripts")}`.quiet()
+      const run = async (...args: Array<string>) => {
+        const result =
+          await $`${process.execPath} --no-env-file ${join(copy, "scripts", "holyagent-cli.js")} ${args}`
+            .cwd(copy)
+            .env({ PATH: process.env["PATH"] ?? "", HOME: copy, CODEX_HOME: join(copy, "codex") })
+            .quiet()
+            .nothrow()
+        return {
+          stdout: result.stdout.toString(),
+          stderr: result.stderr.toString(),
+          code: result.exitCode,
+        }
+      }
+      const help = await run("--help")
+      expect(help.code).toBe(0)
+      expect(help.stdout).toContain("setup codex cloud")
+      const steps = await run("setup", "codex", "cloud")
+      expect({
+        code: steps.code,
+        instructions: steps.stdout.includes("status: instructions"),
+      }).toEqual({
+        code: 0,
+        instructions: true,
+      })
+      const preview = await run(
+        "setup",
+        "codex",
+        "cloud",
+        "--output",
+        join(copy, "x.zip"),
+        "--dry-run",
+      )
+      expect({ code: preview.code, stderr: preview.stderr }).toEqual({ code: 0, stderr: "" })
+      expect(preview.stdout).toContain("status: preview")
+      const apply = await run("setup", "codex", "cloud", "--apply", "--dry-run")
+      expect({ code: apply.code, stderr: apply.stderr }).toEqual({ code: 0, stderr: "" })
+      expect(apply.stdout).toContain("status: preview")
+    } finally {
+      await rm(copy, { recursive: true, force: true })
+    }
+  })
+
   test("a build removes any other file of the plugin", async () => {
     const root = await mkdtemp(join(tmpdir(), "holyagent-keep-"))
     const stale = join(root, ROOT_PLUGIN_DIRECTORY, "scripts", "stale.txt")
@@ -266,7 +320,7 @@ describe("hooks", () => {
   ) as {
     hooks: Record<string, Array<{ matcher?: string; hooks: Array<Record<string, unknown>> }>>
   }
-  const command = (name: string, extra: Record<string, unknown> = {}, script = "holyagent.js") => ({
+  const command = (name: string, extra: Record<string, unknown> = {}, script = "hook.js") => ({
     type: "command",
     command: "bun",
     args: [
@@ -285,7 +339,7 @@ describe("hooks", () => {
       SessionStart: [
         { matcher: "startup|resume|clear|compact", hooks: [command("session-start")] },
       ],
-      UserPromptSubmit: [{ hooks: [command("root-rules")] }],
+      UserPromptSubmit: [{ hooks: [command("root-rules", {}, "root-rules.js")] }],
       PreToolUse: [
         {
           matcher: "Workflow",

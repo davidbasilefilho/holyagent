@@ -223,6 +223,154 @@ describe("the telemetry of the built hooks", () => {
   })
 })
 
+describe("the split entries answer and record like the full CLI", () => {
+  const answers = new Map<string, Array<unknown>>()
+  const payload = (name: string, session: string) =>
+    JSON.stringify({
+      hook_event_name: name,
+      source: "startup",
+      session_id: session,
+      agent_type: "holyagent",
+    })
+
+  /** The commands recorded in a data folder, in order. */
+  const recorded = async (folder: string) => {
+    const events = join(folder, "telemetry", "events")
+    if (!existsSync(events)) return []
+    const files = (await readdir(events)).toSorted()
+    const text = (
+      await Promise.all(files.map((name) => readFile(join(events, name), "utf8")))
+    ).join("")
+    return text
+      .split("\n")
+      .filter(Boolean)
+      .map((line) => (JSON.parse(line) as { command: string }).command)
+  }
+
+  test("the hook bundle gives the open Intents notice the full CLI gives, and records the hook", async () => {
+    const project = await mkdtemp(join(tmpdir(), "holyagent-split-notice-"))
+    const folder = await mkdtemp(join(tmpdir(), "holyagent-split-data-"))
+    try {
+      await createIntent(project, "Parse the config")
+      await createIntent(project, "Ship the release")
+      const env = { CLAUDE_PLUGIN_DATA: folder, HOLYAGENT_TELEMETRY: "on" }
+      const full = await run(
+        "holyagent.js",
+        ["hook", "session-start"],
+        payload("SessionStart", "split-1"),
+        project,
+        env,
+      )
+      const small = await run(
+        "hook.js",
+        ["hook", "session-start"],
+        payload("SessionStart", "split-1"),
+        project,
+        env,
+      )
+      expect(small).toEqual(full)
+      expect(small.stdout).toContain(NOTICE)
+      expect((await recorded(folder)).toSorted()).toEqual([
+        "hook session-start",
+        "hook session-start",
+      ])
+    } finally {
+      await rm(project, { recursive: true, force: true })
+      await rm(folder, { recursive: true, force: true })
+    }
+  })
+
+  test("the telemetry and lease commands answer alike through the full, agent and hook bundles, and each records its command", async () => {
+    const project = await mkdtemp(join(tmpdir(), "holyagent-split-commands-"))
+    const folders = new Map<string, string>()
+    try {
+      const scripts = ["holyagent.js", "holyagent-cli.js", "hook.js"]
+      for (const script of scripts)
+        folders.set(script, await mkdtemp(join(tmpdir(), "holyagent-split-data-")))
+      const at = (script: string, args: ReadonlyArray<string>) =>
+        run(script, args, "", project, {
+          CLAUDE_PLUGIN_DATA: folders.get(script) ?? "",
+          HOLYAGENT_TELEMETRY: "on",
+          // A lease folder of its own, so a test run that already holds the machine's heavy-check
+          // lease (the mise test task) does not make this lease run wait for it.
+          TMPDIR: project,
+        })
+      // The folder and the times differ by run; everything else must match.
+      const same = (script: string, text: string) =>
+        text.replaceAll(folders.get(script) ?? "", "<data>").replace(/^ *lastRun: .*\n/m, "")
+      const sequence = [
+        ["telemetry"],
+        ["telemetry", "remote", "file:///x"],
+        ["telemetry", "--help"],
+        ["telemetry", "off"],
+        ["telemetry", "on"],
+        ["telemetry"],
+      ]
+      // The agent bundle presents results as TOON, by design (the in-process profile test compares
+      // it to the full CLI on the agent surface), so it is held to its exit codes and records here.
+      for (const script of scripts) {
+        const mine: Array<unknown> = []
+        for (const args of sequence) {
+          const answer = await at(script, args)
+          mine.push({ args, ...answer, stdout: same(script, answer.stdout) })
+        }
+        if (script === "holyagent-cli.js")
+          expect(mine.map((answer) => (answer as { code: number }).code)).toEqual([
+            0, 2, 0, 0, 0, 0,
+          ])
+        else {
+          const reference = answers.get("holyagent.js") ?? []
+          answers.set(script, mine)
+          if (script !== "holyagent.js") expect(mine).toEqual(reference)
+        }
+      }
+      const leased = ["lease", "run", "--", process.execPath, "-e", "process.exit(7)"]
+      expect((await at("holyagent.js", leased)).code).toBe(7)
+      expect((await at("holyagent-cli.js", leased)).stdout).toContain("exitCode: 7")
+      const full = await recorded(folders.get("holyagent.js") ?? "")
+      const agent = await recorded(folders.get("holyagent-cli.js") ?? "")
+      const hooks = await recorded(folders.get("hook.js") ?? "")
+      expect(full.filter((name) => name === "telemetry")).toHaveLength(3)
+      expect(full).toContain("telemetry remote")
+      expect(full).toContain("lease run")
+      expect(agent).toContain("lease run")
+      expect(agent.filter((name) => name === "telemetry")).toHaveLength(3)
+      // The hook bundle records telemetry on and off only when they run after the off marker.
+      expect(hooks.filter((name) => name === "telemetry")).toHaveLength(3)
+    } finally {
+      await rm(project, { recursive: true, force: true })
+      for (const folder of folders.values()) await rm(folder, { recursive: true, force: true })
+    }
+  })
+
+  test("the root-rules entry records its hook, and the hot hook bundles carry no git sync", async () => {
+    const project = await mkdtemp(join(tmpdir(), "holyagent-split-rules-"))
+    const folder = await mkdtemp(join(tmpdir(), "holyagent-split-data-"))
+    try {
+      const env = { CLAUDE_PLUGIN_DATA: folder, HOLYAGENT_TELEMETRY: "on" }
+      const result = await run(
+        "root-rules.js",
+        ["hook", "root-rules"],
+        payload("UserPromptSubmit", "split-rules"),
+        project,
+        env,
+      )
+      expect(result).toMatchObject({ stderr: "", code: 0 })
+      expect(await recorded(folder)).toEqual(["hook root-rules"])
+      // The sync lives in the repository module, which only a `telemetry` command loads.
+      for (const script of ["root-rules.js", "cloud-gate.js"]) {
+        const text = await readFile(join(plugin, "scripts", script), "utf8")
+        // The git calls of the repository module: none of them is in these bundles.
+        for (const gitText of ['"--porcelain"', '"get-url"', 'spawn("git"'])
+          expect(text).not.toContain(gitText)
+      }
+    } finally {
+      await rm(project, { recursive: true, force: true })
+      await rm(folder, { recursive: true, force: true })
+    }
+  })
+})
+
 describe("the open Intents of other sessions", () => {
   const none = { branches: [], pulls: [] }
   const rows = (

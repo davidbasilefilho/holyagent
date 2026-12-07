@@ -1,7 +1,6 @@
 import {
   assignment,
   type Context,
-  handoff,
   intent,
   migrate,
   migrationSchema,
@@ -82,7 +81,6 @@ export const CAPABILITIES: Readonly<Record<string, Capability>> = {
         Effect.map((rows) => reconcileRows(rows, wordsFor(context.host))),
       ),
   ),
-  handoff: supported(overviewSchemas.handoff, handoff),
   migrate: supported(migrationSchema, migrate),
   "state mode": supported(overviewSchemas.stateMode, stateMode),
   "state branch": supported(overviewSchemas.stateBranch, stateBranch),
