@@ -259,7 +259,7 @@ describe("packed npm publication", () => {
 
 describe("the standalone skills package", () => {
   const manifest = {
-    name: "holyagent-skills",
+    name: "pi-holyagent-skills",
     version: "1.2.3",
     repository: {
       type: "git",
@@ -274,7 +274,7 @@ describe("the standalone skills package", () => {
     expect(Bun.spawnSync(["bun", "pm", "pack", "--destination", dir], { cwd: dir }).exitCode).toBe(
       0,
     )
-    return join(dir, "holyagent-skills-1.2.3.tgz")
+    return join(dir, "pi-holyagent-skills-1.2.3.tgz")
   }
   const run = async (path: string, responses: NpmResult[], tag = "latest") => {
     const calls: string[][] = []
@@ -304,7 +304,7 @@ describe("the standalone skills package", () => {
       const published = await run(path, [missing, ok()])
       expect(Exit.isSuccess(published.result)).toBe(true)
       expect(published.calls).toEqual([
-        ["view", "holyagent-skills@1.2.3", "--json"],
+        ["view", "pi-holyagent-skills@1.2.3", "--json"],
         ["publish", path, "--tag", "latest", "--provenance"],
       ])
       const again = await run(path, [
@@ -335,7 +335,7 @@ describe("the standalone skills package", () => {
       const integrity = `sha512-${new Bun.CryptoHasher("sha512").update(await Bun.file(path).arrayBuffer()).digest("base64")}`
       const staged = fail(
         "",
-        'npm error code E409\nnpm error 409 Conflict - PUT https://registry.npmjs.org/holyagent-skills - Cannot publish over previously staged version "1.2.3".\n',
+        'npm error code E409\nnpm error 409 Conflict - PUT https://registry.npmjs.org/pi-holyagent-skills - Cannot publish over previously staged version "1.2.3".\n',
       )
       const listed = ok(
         JSON.stringify({ name: manifest.name, version: manifest.version, dist: { integrity } }),
