@@ -13,6 +13,7 @@
     "HolyAgent default: PRs merge by squash, while branches carry atomic, semantic (Conventional Commits) commits; the target repository conventions (mergeability) come first"
   ],
   "revision": 1,
-  "state": "Open",
+  "state": "Closed",
+  "closeReason": "Audit 2026-12-07: landed ( PR #50 (scope, undo, reasons) merged to main 2026-11-03; PR #52 (Windows tests) )",
   "createdAt": "2026-11-03T11:48:48.157Z"
 }
