@@ -5,7 +5,7 @@
   "roleTask": "Reviewer.security",
   "slug": "reverify-npm-preview-trust-and-required",
   "objective": "Reverify npm preview trust and required CI on the exact protected dev integration tuple",
-  "state": "Ready",
+  "state": "Cancelled",
   "scope": [],
   "constraints": [
     "No merge, publish, infrastructure activation or protection change. An open clean PR and an earlier passing attempt for another base are insufficient. Reviewer security scope is defensive."
@@ -29,5 +29,6 @@
   "dependencies": [],
   "independentFrom": [],
   "followUpOf": "assignment-0mx1x5rr9-eaph",
+  "result": "work landed",
   "createdAt": "2026-11-30T16:36:57.137Z"
 }
