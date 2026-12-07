@@ -1,0 +1,99 @@
+{
+  "id": "assignment-0mxd69vnm-dzt0",
+  "intentId": "intent-0mxd5ybqd-b24a",
+  "intentRevision": 5,
+  "roleTask": "Worker.implementation",
+  "slug": "remove-holyagent-cli-rg-and-fd-and-every",
+  "objective": "Remove holyagent-cli rg and fd, and every rg/fd distribution, check and instruction from HolyAgent, so agents search with whatever the platform provides.",
+  "state": "Running",
+  "scope": [
+    "Work in the git worktree /home/user/holyagent-fix-orchestration (branch fix/orchestration-and-cloud-setup); all paths below are relative to it. The holyagent-cli rg and fd commands and their errors (packages/runtime/src/cli/tools.ts, program.ts, errors.ts ToolMissing if only used there), setup and doctor search-tool steps (packages/core/src/setup/search-tools.ts, steps.ts, doctor.ts, packages/runtime/src/setup/search-tools.ts), the ripgrep and fd pins in mise.toml and their updater/pin handling and tests where they exist only for this, the search instructions (requirements/root/search.md and requirements/specialist/working.md and their translations in claude-5.5, kimi-k3.1, gpt-6, gpt-6.2, plus kimi-k3.1 session-reminder.md and specialist/interface-inspection.md mentions), coverage.ts entries, packages/integrations/claude/src/agents.ts comments, and docs (decisions.md, development.md, components.md, requirements.md, attributions.md, docs/pi/*.md mentions of holyagent-cli rg/fd), README.md and AGENTS.md mentions."
+  ],
+  "constraints": [
+    "Agents must search with what the platform provides: system rg, fd, grep, find or the host's own search tools. Ship no rg or fd, check none in setup or doctor, and give no instruction that names holyagent-cli rg or fd.",
+    "Keep the Pi fff capability (pi.features.fff) and Pi's own find/grep tools; they are not rg/fd distribution. Keep the Codex auto-review classifier's ripgrep flag rules (classify.ts), which judge commands, and the native catalog's rg entry unless it only served holyagent-cli rg.",
+    "Behavior changes start in requirements/ and reach every family listed in FAMILIES with REQUIREMENT_COVERAGE entries; follow .claude/skills/requirements/SKILL.md and read each family guide.md before translating. Removing a requirement deletes its line, translations and coverage entry; if the root search file becomes empty, replace it with one requirement that agents use the platform's search tools, or remove the file per the requirements skill.",
+    "README.md keeps exactly its required sections (AGENTS.md, The README); only remove rg/fd mentions there.",
+    "Do not touch requirements/root files other than search.md, nor setup code other than the search-tool steps: other writers own them.",
+    "Baseline on dev: tests 4532 pass, 14 skip, 1 fail (public-terminal-output.test.ts 'one q closes setup and leaves a colored copyable report link in scrollback'). If that test fails because of the search-tool setup step, fix it as part of this work; otherwise report it as a baseline failure, not a regression.",
+    "Use Effect and Effect Schema per AGENTS.md; JSDoc on exported items. Run gates as PATH=$HOME/.local/bin:$PATH bunx --no-install mise run build, then the same with mise run verify."
+  ],
+  "criteria": [
+    {
+      "text": "holyagent-cli has no rg or fd command, and running holyagent-cli rg reports an unknown command",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "holyagent setup and holyagent doctor neither install, check nor mention rg or fd",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "No shipped instruction (requirements, every family, generated Claude plugin and Pi package) names holyagent-cli rg or holyagent-cli fd; instructions that mention search let agents use the platform's rg, fd, grep, find or host search tools",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The Pi fff capability, the Codex auto-review classifier and unrelated setup steps behave as before",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "Tests that covered rg/fd are removed or rewritten, and a test asserts the CLI no longer offers rg or fd",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "mise run build and mise run verify pass, with the regenerated plugin",
+      "blocking": true,
+      "dimension": "repo-standards"
+    },
+    {
+      "text": "Docs, README and AGENTS.md no longer describe rg/fd as installed, checked or pinned by HolyAgent",
+      "blocking": false,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "packages/runtime/src/cli",
+    "packages/runtime/src/setup/search-tools.ts",
+    "packages/core/src/setup/search-tools.ts",
+    "packages/core/src/setup/steps.ts",
+    "packages/core/src/setup/doctor.ts",
+    "packages/runtime/tests",
+    "packages/core/tests",
+    "mise.toml",
+    "scripts",
+    "packages/runtime/src/instructions/requirements/root/search.md",
+    "packages/runtime/src/instructions/requirements/specialist",
+    "packages/runtime/src/instructions/claude-5.5/root/search.md",
+    "packages/runtime/src/instructions/claude-5.5/specialist",
+    "packages/runtime/src/instructions/kimi-k3.1",
+    "packages/runtime/src/instructions/gpt-6/root/search.md",
+    "packages/runtime/src/instructions/gpt-6/specialist",
+    "packages/runtime/src/instructions/gpt-6.2/root/search.md",
+    "packages/runtime/src/instructions/gpt-6.2/specialist",
+    "packages/runtime/src/instructions/coverage.ts",
+    "packages/integrations/claude/src/agents.ts",
+    "packages/integrations/claude/dist",
+    "packages/integrations/pi",
+    "docs",
+    "README.md",
+    "AGENTS.md"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "serves": [
+    "c2",
+    "c10",
+    "c9"
+  ],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "high",
+    "startedAt": "2026-12-07T11:13:46.115Z"
+  },
+  "createdAt": "2026-12-07T11:13:46.115Z"
+}
