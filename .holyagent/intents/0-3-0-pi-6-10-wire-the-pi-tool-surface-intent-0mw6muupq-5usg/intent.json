@@ -22,6 +22,7 @@
     "Decided (maintainer): Billion Context is installed in the pi integration only: the billion-context package, pinned, compressing the root and specialist sessions with its own acp_delegate subagents off, set as {\"pi\":{\"subagents\":false}} in ~/.config/billion-context/billion-context.json, which its README says keeps compression on (no delegate.forceEnable); it replaces pi's compaction. Maintainer, 2026-11-07: codemode runs in mode only for the root and every specialist, with PI_CODEMODE_MAX_WORKERS=4."
   ],
   "revision": 4,
-  "state": "Open",
+  "state": "Closed",
+  "closeReason": "Audit 2026-12-07: landed ( PRs #80, #90; in main via #98 )",
   "createdAt": "2026-11-07T16:43:52.958Z"
 }
