@@ -11,6 +11,7 @@
     "Artifacts in English; follow .claude/CLAUDE.md and AGENTS.md; mise run verify passes; work on conventional branches with atomic Conventional Commits; PRs merge by squash"
   ],
   "revision": 2,
-  "state": "Open",
+  "state": "Closed",
+  "closeReason": "Audit 2026-12-07: landed ( PRs #53, #54 merged to main 2026-11-03; mise through Bun in PR #46 (commit a4cb2ad8) )",
   "createdAt": "2026-11-03T15:33:27.419Z"
 }
