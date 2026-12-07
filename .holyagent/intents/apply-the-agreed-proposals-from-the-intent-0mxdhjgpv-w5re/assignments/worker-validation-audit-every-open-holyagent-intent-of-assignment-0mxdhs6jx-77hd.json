@@ -29,6 +29,7 @@
     "c7"
   ],
   "specialist": {
+    "agentId": "aea1586f94386cd75",
     "model": "haiku",
     "effort": "medium",
     "startedAt": "2026-12-07T16:35:55.821Z"
