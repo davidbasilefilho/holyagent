@@ -12,6 +12,7 @@
     "Done means mise run verify passes; rebuild the plugin with mise run build when plugin sources change."
   ],
   "revision": 2,
-  "state": "Open",
+  "state": "Closed",
+  "closeReason": "Audit 2026-12-07: landed ( PR #27 merged to main 2026-10-26 )",
   "createdAt": "2026-10-26T17:11:32.251Z"
 }
