@@ -1,0 +1,79 @@
+{
+  "id": "assignment-0mxddri4w-dzrp",
+  "intentId": "intent-0mxdb1ls4-0vr9",
+  "intentRevision": 6,
+  "roleTask": "Worker.implementation",
+  "slug": "continue-the-pi-routing-work-in-home",
+  "objective": "Continue the Pi routing work in /home/user/holyagent-pi-providers (branch feat/pi-providers, uncommitted; your previous report is /tmp/claude-0/s/241117338394/scratchpad/report-RW.md and its diff /tmp/claude-0/s/241117338394/scratchpad/assignment-0mxdbxwi2-rgdv.diff). The hold is released: replace the role-name hash with domain-based role selection, enforce no low thinking, and ground every preference in the collected data, on Pi and also on the Claude Code and Codex harnesses. The maintainer's ranking, which wins over data where they conflict (report each conflict): (1) with openai-codex enabled the root uses gpt-6.2-sol; otherwise MiniMax-M4 leads orchestration (above GLM-5.4), and the root follows the orchestration order. (2) MiniMax M4 beats Kimi K3.1 Pro in everything except writing, but not Codex in everything: visual work and cheap or light work go to MiniMax first (M4 for visual, M3.1 Flash for light), writing goes to Kimi K3.1 Pro first, and everything else goes to Codex first. (3) GLM-5.4 serves debugging, reviewing and some implementation, ranked above gpt-6.1-terra and below gpt-6.2-sol; MiniMax M4 beats GLM-5.4 in visual and orchestration. Replace the absolute PROVIDER_PREFERENCE pair [minimax over kimi-coding-global] with these per-domain orders. Suggested domains, to refine with evidence: visual (Worker.visual, Reviewer.visual), writing (Librarian.research, Reviewer.artifact), light (Explorer.map, Explorer.lookup, Librarian.lookup, Worker.mechanical, Worker.validation, Worker.operations), heavy (Explorer.trace, Worker.implementation, Worker.integration, Worker.debugging, Reviewer.code, Reviewer.security, Reviewer.testing, Reviewer.audit). With two or more providers, a reviewer takes the next provider in its order when its writer's provider is first, so no writer shares a provider with its reviewer when another is eligible. Thinking: no route on any provider, role or profile uses low; medium floor, high where a model has no medium; the fast profile changes only specialists, never the root. Data: /tmp/claude-0/s/241117338394/scratchpad/routing-data.md (AA Coding Agent Index v2.1 for all 67 entries, MyPriors subscription cost per task by effort, plan values, the combined index-per-subscription-dollar table, whichai.dev, arena.ai blocked) with raw page dumps in /tmp/claude-0/s/241117338394/scratchpad/web. Put the per-domain orders in one data module where each entry names its basis (maintainer ranking or a cited evidence row), and pin the selection with tests over every provider combination (the routing-quality test already pins the earlier increments). For Claude Code (packages/core/src/domain/route.ts role specs) and native Codex roles, review the defaults against the same data and change a default only where the data supports it (for example GPT-6.1 Terra max scores 49 at a lower subscription cost than GPT-6.2 Sol high at 47, and GPT-6 Luna scores 26), stating each change and each kept default with its evidence. Also: update the 9 tests your report lists, the stale Kimi low-visual text in docs/pi/providers.md, and the PyPI pin expectation for minimax-coding-plan-mcp in scripts/update-dependencies.test.ts. Document everything in a structured docs page (sources with URLs and retrieval date, data tables, the per-domain orders per harness, the maintainer ranking against the data, conflicts and the sources not yet readable such as arena.ai), linked from docs/routing.md. Finish with mise run build and mise run verify.",
+  "state": "Running",
+  "scope": [],
+  "constraints": [],
+  "criteria": [
+    {
+      "text": "With openai-codex enabled the root uses gpt-6.2-sol, and fast never changes the root, tested over every provider combination",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Role selection follows the per-domain orders (visual to MiniMax M4 first, light to MiniMax M3.1 Flash first, writing to Kimi K3.1 Pro first, everything else to Codex first, GLM-5.4 above gpt-6.1-terra and below gpt-6.2-sol for debugging, review and implementation, MiniMax M4 above GLM-5.4 for visual and orchestration), replacing the role-name hash, tested over every provider combination",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "With two or more eligible providers no writer shares a provider with its reviewer, measured against the baseline of 14 same-provider pairs",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "No route on any provider, role or profile uses low thinking, enforced by a test",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Each preference entry names its basis (maintainer ranking or a cited evidence row), and each conflict between the ranking and the data is listed",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Claude Code and native Codex role defaults are reviewed against the same data, each change and kept default stated with its evidence",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "A structured docs page holds the sources, data tables, per-domain orders per harness and conflicts, linked from docs/routing.md",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "mise run build and mise run verify pass",
+      "blocking": true,
+      "dimension": "regressions"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "packages",
+    "docs",
+    "scripts/update-dependencies.test.ts"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "followUpOf": "assignment-0mxdbxwi2-rgdv",
+  "serves": [
+    "c8",
+    "c16",
+    "c17",
+    "c18",
+    "c19",
+    "c20",
+    "c21",
+    "c22"
+  ],
+  "specialist": {
+    "agentId": "a580cab066e13091b",
+    "model": "sonnet",
+    "effort": "high",
+    "startedAt": "2026-12-07T14:43:25.712Z"
+  },
+  "createdAt": "2026-12-07T14:43:25.712Z"
+}
