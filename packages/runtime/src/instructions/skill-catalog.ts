@@ -1,7 +1,7 @@
 /** Discovery descriptions shared by every integration. Skill bodies may be tailored to a family. */
 export const SKILL_DESCRIPTIONS: Readonly<Record<string, string>> = {
   babysit:
-    "Use right after pushing commits that trigger CI, opening or updating a pull request, or merging one, without waiting to be asked. Follow CI and reviews on that exact revision, resolve actionable failures and feedback, and verify the required checks and expected outputs after an authorized merge (a release or package included). Not for running local tests before a push.",
+    "Use when a finished change must reach its destination, and right after pushing it, opening or updating its pull request, or merging it, without waiting to be asked. Proves the change, opens the pull request and brings it to merge-ready, following its automated checks and reviews, and takes over a pull request someone else opened with credit to its author. It merges only when the user's words authorize it, then confirms that the merge produced what was expected, such as a release or package. Not for running tests while the change is still being written.",
   "desktop-design":
     "Use when building, changing or reviewing a native desktop app on Windows, macOS or GNOME: window layout and resizing, menus and toolbars, keyboard and pointer interaction, theming and accessibility. Holds the desktop checklist and visual acceptance criteria, judged on captures that keep the native window chrome. A website is web-design, a terminal app is tui-design and a phone or tablet app is mobile-design.",
   "dev-server":

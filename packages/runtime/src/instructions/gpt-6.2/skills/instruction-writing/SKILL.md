@@ -12,7 +12,7 @@ Consult [OpenAI's GPT-6.2 prompting guidance](https://learn.chatgpt.com/guides/p
 - Put the full task with its reasons in every brief: the outcome, audience, context, constraints and evidence to accept it. Order steps only when their order matters.
 - For a general-purpose agent, say to keep going until the authorized work is complete, run a check that exercises the result, and stop and report once checked. An existing HolyAgent specialist already has those rules.
 - Separate routine choices the agent owns from decisions and approvals the user owns. Allow a reversible assumption within scope when evidence cannot settle a detail. Finish independent work before returning a blocker. A clarification updates the task it addresses; it does not authorize an unrelated action.
-- Route effort and choose parallel Assignments in the host, not in the wording of the brief. Say what each specialist owns and which evidence its report must contain.
+- Route effort and choose parallel Assignments in the host, not in the wording of the brief, and never ask a model to think carefully, think harder or use maximum effort. Say what each specialist owns and which evidence its report must contain.
 
 ## Style and context
 

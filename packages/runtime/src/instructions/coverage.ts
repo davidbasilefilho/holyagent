@@ -20,14 +20,6 @@ export type Coverage =
  */
 const EXISTING_COVERAGE = {
   "claude-5.5": {
-    "R-HANDOFF": {
-      section: "skills/state-mode/SKILL.md",
-      phrase: "after each Assignment close and merge",
-    },
-    "R-HANDOFF-ROUTE": {
-      section: "root/skills.md",
-      phrase: "load the state-mode skill for handoff durability",
-    },
     "R-DESIGN-QUALITY": {
       section: "design-core/core.md",
       phrase: "fluid component and route animation",
@@ -393,14 +385,6 @@ const EXISTING_COVERAGE = {
     },
   },
   "kimi-k3.1": {
-    "R-HANDOFF": {
-      section: "skills/state-mode/SKILL.md",
-      phrase: "after each Assignment close and merge",
-    },
-    "R-HANDOFF-ROUTE": {
-      section: "root/skills.md",
-      phrase: "load the state-mode skill for handoff durability",
-    },
     "R-DESIGN-QUALITY": {
       section: "design-core/core.md",
       phrase: "fluid component and route animation",
@@ -785,14 +769,6 @@ const EXISTING_COVERAGE = {
     },
   },
   "gpt-6": {
-    "R-HANDOFF": {
-      section: "skills/state-mode/SKILL.md",
-      phrase: "after each Assignment close and merge",
-    },
-    "R-HANDOFF-ROUTE": {
-      section: "root/skills.md",
-      phrase: "load the state-mode skill for handoff durability",
-    },
     "R-DESIGN-QUALITY": {
       section: "design-core/core.md",
       phrase: "fluid component and route animation",
@@ -1375,6 +1351,39 @@ const ANSWER_COVERAGE = {
 } as const satisfies Record<string, Coverage>
 
 /**
+ * Parallel orchestration, briefs, the final report, open Intents, delivery, state durability and
+ * effort wording, worded the same way in every family.
+ */
+const ORCHESTRATION_COVERAGE = {
+  "R-PARALLEL": { section: "root/assignments.md", phrase: "each writer in its own git worktree" },
+  "R-PARALLEL-PLAN": { section: "root/stack-plan.md", phrase: "one owner per wave" },
+  "R-PARALLEL-CHECKS": { section: "root/assignments.md", phrase: "heavy-check lease" },
+  "R-BRIEF": { section: "root/assignments.md", phrase: "what done means" },
+  "R-FINAL-REPORT": {
+    section: "root/assignments.md",
+    phrase: "A section with nothing in it says none",
+  },
+  "R-PHASE-QUESTIONS": { section: "root/asking.md", phrase: "for the end of a phase" },
+  "R-OPEN-INTENTS": {
+    section: "root/recover-work.md",
+    phrase: "open Intents not in use by this session",
+  },
+  "R-DELIVER": { section: "root/version-control.md", phrase: "with credit to its author" },
+  "R-STATE-DURABILITY": {
+    section: "skills/state-mode/SKILL.md",
+    phrase: "after each Assignment close and merge",
+  },
+  "R-STATE-DURABILITY-ROUTE": {
+    section: "root/skills.md",
+    phrase: "before any Intent or Assignment write",
+  },
+  "R-EFFORT-TEXT": {
+    section: "skills/instruction-writing/SKILL.md",
+    phrase: "never ask a model to think carefully",
+  },
+} as const satisfies Record<string, Coverage>
+
+/**
  * Requirements the instruction review redefined, split or added. An entry here overrides any
  * earlier one for the same id, and each phrase is specific to the new wording, so the old text
  * fails it.
@@ -1437,10 +1446,6 @@ const REVISED: Readonly<Record<Family, Readonly<Record<string, Coverage>>>> = {
       phrase: "doctor --fix`) to install it, then continue",
     },
     "R-FINAL": { section: "root/user-messages.md", phrase: "condensed to one line" },
-    "R-HANDOFF-ROUTE": {
-      section: "root/skills.md",
-      phrase: "before any Intent or Assignment write",
-    },
     "R-INTERPRET-REQUEST": {
       section: "root/evidence-and-steering.md",
       phrase: "asks for no information",
@@ -1570,10 +1575,6 @@ const REVISED: Readonly<Record<Family, Readonly<Record<string, Coverage>>>> = {
       phrase: "doctor --fix` to install it, then continue",
     },
     "R-FINAL": { section: "root/user-messages.md", phrase: "condenses text between tool calls" },
-    "R-HANDOFF-ROUTE": {
-      section: "root/skills.md",
-      phrase: "before any Intent or Assignment write",
-    },
     "R-INTERPRET-REQUEST": {
       section: "root/evidence-and-steering.md",
       phrase: "asks for no information",
@@ -1694,10 +1695,6 @@ const REVISED: Readonly<Record<Family, Readonly<Record<string, Coverage>>>> = {
       phrase: "doctor --fix` to install it, then continue",
     },
     "R-FINAL": { section: "root/user-messages.md", phrase: "condenses text between tool calls" },
-    "R-HANDOFF-ROUTE": {
-      section: "root/skills.md",
-      phrase: "before any Intent or Assignment write",
-    },
     "R-INTERPRET-REQUEST": {
       section: "root/evidence-and-steering.md",
       phrase: "asks for no information",
@@ -1818,10 +1815,6 @@ const REVISED: Readonly<Record<Family, Readonly<Record<string, Coverage>>>> = {
       phrase: "doctor --fix` to install it, then continue",
     },
     "R-FINAL": { section: "root/user-messages.md", phrase: "condenses text between tool calls" },
-    "R-HANDOFF-ROUTE": {
-      section: "root/skills.md",
-      phrase: "before any Intent or Assignment write",
-    },
     "R-INTERPRET-REQUEST": {
       section: "root/evidence-and-steering.md",
       phrase: "asks for no information",
@@ -1911,6 +1904,7 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     },
     ...DELIVERY_COVERAGE,
     ...ANSWER_COVERAGE,
+    ...ORCHESTRATION_COVERAGE,
     ...LIBRARIAN_WEB["claude-5.5"],
     ...reminder("claude-5.5"),
     ...REVISED["claude-5.5"],
@@ -1921,6 +1915,7 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     ...CONSOLIDATED,
     ...DELIVERY_COVERAGE,
     ...ANSWER_COVERAGE,
+    ...ORCHESTRATION_COVERAGE,
     ...LIBRARIAN_WEB["gpt-6"],
     ...reminder("gpt-6"),
     ...REVISED["gpt-6"],
@@ -1931,6 +1926,7 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     ...CONSOLIDATED,
     ...DELIVERY_COVERAGE,
     ...ANSWER_COVERAGE,
+    ...ORCHESTRATION_COVERAGE,
     ...LIBRARIAN_WEB["gpt-6"],
     ...reminder("gpt-6.2"),
     ...REVISED["gpt-6.2"],
@@ -1954,6 +1950,7 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     },
     ...DELIVERY_COVERAGE,
     ...ANSWER_COVERAGE,
+    ...ORCHESTRATION_COVERAGE,
     ...LIBRARIAN_WEB["kimi-k3.1"],
     ...reminder("kimi-k3.1"),
     ...REVISED["kimi-k3.1"],

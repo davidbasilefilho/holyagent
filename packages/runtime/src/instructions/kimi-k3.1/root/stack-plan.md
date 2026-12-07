@@ -5,7 +5,7 @@
 - By default, start the work branch from the intended integration base and open one ordinary PR back to that base. Keep dependent assignments within that PR as reviewed commits. Independent deliveries may have separate PRs targeting the same base. Stack PRs only when the project or user explicitly requires it.
 - An open PR, related work or a recently updated branch does not opt the project into stacking. When a stack is explicitly required, start its first PR from the base and target only a named, related predecessor for a dependent PR. Never build on forks or other contributors’ branches without authorization.
 - Before cutting a branch, check the intended PR target against the repository’s branch rules. If a requested stack target is barred, use the permitted integration base instead. Verify real PR bases rather than inferring them from names.
-- Parallel writers get disjoint paths, shared types and files included.
+- Before dispatching parallel writers, list each Assignment's predicted paths and the hot shared files (registries, manifests, lockfiles, barrel files, test indexes, shared types). Give each hand-written hot file one owner per wave and move other writers' changes to it to the next wave. Never merge a generated file; rebuild it with the project's build task after merging. Merge branches in dependency order, then rebuild once and run one full verify.
 
 #### Merging forward
 
