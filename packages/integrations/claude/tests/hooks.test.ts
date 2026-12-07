@@ -25,7 +25,7 @@ import {
 import { toPosix } from "../../../runtime/src/domain/paths.ts"
 import { ROUTES } from "../../../runtime/src/domain/route.ts"
 import { ROOT_CORE } from "../../../runtime/src/instructions/claude-5.5/root-core.ts"
-import { PROCESS_TIMEOUT_MS } from "../../../runtime/tests/fixtures.ts"
+import { PROCESS_TIMEOUT_MS, TELEMETRY_OFF } from "../../../runtime/tests/fixtures.ts"
 import { completeSetup } from "../../../runtime/tests/setup-fixture.ts"
 import { freshPlugin } from "./built.ts"
 import { BUN_FOLDER, hostMatches, pathEnv, posixShell, searchPath, systemEnv } from "./host.ts"
@@ -66,7 +66,16 @@ const cli = async (
   const result =
     await $`${process.execPath} --no-env-file ${bundle} ${args} < ${new Response(stdin)}`
       .cwd(cwd)
-      .env({ ...pathEnv([BUN_FOLDER]), HOME: home, USERPROFILE: home, ...env })
+      .env({
+        ...TELEMETRY_OFF,
+        ...pathEnv([BUN_FOLDER]),
+        HOME: home,
+        USERPROFILE: home,
+        // The test run's writer budget (scripts/test-setup.ts), so a busy machine does not refuse
+        // the writers a test dispatches.
+        HOLYAGENT_WRITER_BUDGET: process.env.HOLYAGENT_WRITER_BUDGET ?? "64",
+        ...env,
+      })
       .quiet()
       .nothrow()
   return {
@@ -2193,6 +2202,7 @@ describe("the built wrapper", () => {
   const script = toPosix(wrapper)
   /** The environment of a wrapper run: Bun first on the search path. */
   const withBun = (): Record<string, string> => ({
+    ...TELEMETRY_OFF,
     ...pathEnv([BUN_FOLDER]),
     ...systemEnv(),
     HOME: home,

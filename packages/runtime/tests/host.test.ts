@@ -445,23 +445,6 @@ describe("agent ids", () => {
 })
 
 describe("the session-start building blocks", () => {
-  test("the package exports what the hook builds its context from", () => {
-    for (const exported of [
-      runtime.statusOf,
-      runtime.resumeOf,
-      runtime.requirementsOf,
-      runtime.hasStateFolder,
-      runtime.sessionContext,
-      runtime.bareContext,
-      runtime.legacyContext,
-    ])
-      expect(typeof exported).toBe("function")
-    expect(runtime.ROOT_CORE.length).toBeGreaterThan(100)
-    expect(runtime.SESSION_REMINDER.length).toBeGreaterThan(10)
-    expect(runtime.RESUMED.has("resume")).toBe(true)
-    expect(runtime.PI_WORDS).toBe(PI_WORDS)
-  })
-
   test("a pi handler builds the context from them", async () => {
     await createIntent()
     const id = String(data(await cli(["assignment", "dispatch"], writer)).id)

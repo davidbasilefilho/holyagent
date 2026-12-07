@@ -83,6 +83,7 @@ const REFUSED_ERRORS = new Set([
   "InvalidTransition",
   "DirectStartRefused",
   "OwnershipConflict",
+  "OverBudget",
   "DependencyNotAccepted",
   "InsufficientAcceptance",
   "CriterionLocked",
@@ -123,6 +124,8 @@ const HINTS: Readonly<Record<string, string>> = {
   DirectStartRefused:
     "Dispatch it to a specialist with `holyagent assignment dispatch <id>`; direct work is for the root's own writing.",
   OwnershipConflict: "Wait for the Running writer to close, or narrow the ownership paths.",
+  OverBudget:
+    "The Assignment is still Ready. Wait for what the message names, then dispatch it again; a session on any machine can resume it.",
   DependencyNotAccepted:
     "Close and accept the dependency first (`holyagent assignment accept <id>`), then dispatch.",
   UnknownCriterion:

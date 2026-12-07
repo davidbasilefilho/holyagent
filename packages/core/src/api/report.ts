@@ -1,4 +1,4 @@
-import { basename } from "node:path"
+import { basename, join } from "node:path"
 
 import { Effect, Schema } from "effect"
 
@@ -9,6 +9,7 @@ import { InsufficientAcceptance, InvalidDraft } from "../domain/errors.ts"
 import type { GoalCriterion } from "../domain/goal.ts"
 import { type AgentHost, CLAUDE_WORDS, type HostWords, PI_WORDS } from "../domain/host.ts"
 import { normalizedKey } from "../domain/key.ts"
+import { WHOLE_TREE } from "../domain/paths.ts"
 import { agentFor, isHeadlessScreenAgent, routeFor, type ScreenForm } from "../domain/route.ts"
 import {
   decodePiJournal,
@@ -238,26 +239,47 @@ const SCREEN_LINE =
 export const HEADLESS_SCREEN_LINE =
   "Screen capability: this Assignment carries it, and this machine is headless: you have a headless browser (outside T3 the mcp__browser_use__browser_exec and mcp__browser_use__browser_screenshot tools, a temporary profile; where T3 hosts the session, T3's preview tools, and browser-use is not available) and no desktop, so computer use and the user's real browser are not available. Report a tool that is missing instead of working around it."
 
+/** The work tree a brief sends its specialist to: its top folder and, when it has one, its branch. */
+export interface BriefWorkTree {
+  readonly root: string
+  readonly branch?: string | undefined
+}
+
 /**
  * The Assignment as the specialist reads it, in a fixed order: the role line (the marker
  * {@link dispatchedAssignment} reads back), objective, scope, constraints, ownership paths, the
  * screen capability when it carries one, acceptance criteria, required evidence and the closing
  * line that asks for the `evidence:` block {@link acceptanceFrom} reads. The goal criteria the
  * Assignment serves (`goal`) are listed after the evidence labels, each to be supported by its id.
- * It is the text of the brief file, which the root never reads or re-emits: it sends
+ * With `workTree`, the work tree line follows the objective and the ownership paths are absolute
+ * under it, so a specialist whose session starts elsewhere still works in the right checkout. It is
+ * the text of the brief file, which the root never reads or re-emits: it sends
  * {@link dispatchPrompt}.
  */
 export const renderPrompt = (
   assignment: Assignment,
   agent: string,
   goal: ReadonlyArray<GoalCriterion> = [],
+  workTree?: BriefWorkTree,
 ): string =>
   [
     `Role: ${assignment.roleTask} (${agent}). Assignment: ${assignment.id}.`,
     `Objective: ${assignment.objective}`,
+    ...(workTree === undefined
+      ? []
+      : [
+          `Work tree: ${workTree.root}${workTree.branch === undefined ? "" : ` (branch ${workTree.branch})`}. This is the only place to read, edit and run commands, whatever folder your session starts in. Another checkout of the repository must stay untouched; use absolute paths under this one.`,
+        ]),
     ...section("Scope", assignment.scope),
     ...section("Constraints", assignment.constraints),
-    ...section("Ownership paths (write only here)", assignment.ownershipPaths),
+    ...section(
+      "Ownership paths (write only here)",
+      workTree === undefined
+        ? assignment.ownershipPaths
+        : assignment.ownershipPaths.map((path) =>
+            path === WHOLE_TREE ? workTree.root : join(workTree.root, path),
+          ),
+    ),
     ...(assignment.screen === true
       ? [isHeadlessScreenAgent(agent) ? HEADLESS_SCREEN_LINE : SCREEN_LINE]
       : []),
@@ -308,9 +330,10 @@ export const briefText = (
   host: AgentHost,
   firstPass?: string,
   goal: ReadonlyArray<GoalCriterion> = [],
+  workTree?: BriefWorkTree,
 ): string => {
   const resources = assignment.operationalResources?.map(({ target }) => `- ${target}`).join("\n")
-  const body = `${renderPrompt(assignment, agent, goal)}${resources ? `\nOperational resources (write only here):\n${resources}` : ""}`
+  const body = `${renderPrompt(assignment, agent, goal, workTree)}${resources ? `\nOperational resources (write only here):\n${resources}` : ""}`
   return host === "pi" && firstPass !== undefined
     ? `${firstPass}\n\n## Assignment\n\n${body}`
     : body

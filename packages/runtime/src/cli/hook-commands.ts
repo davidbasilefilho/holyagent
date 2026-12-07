@@ -1,5 +1,10 @@
 import type { Profile } from "./engine.ts"
 import { HOOK_COMMANDS } from "./hook.ts"
+import { TELEMETRY_COMMANDS } from "./telemetry.ts"
 
-/** What the plugin's hook entry runs: the `hook` commands alone, with none of the rest of the CLI. */
-export const HOOK_PROFILE: Profile = { commands: HOOK_COMMANDS }
+/**
+ * What the plugin's hook entry runs: the `hook` commands, and the `telemetry` commands because the
+ * session-start hook starts `telemetry sync` through the bundle that runs it. The telemetry
+ * repository, which runs git, loads only when a `telemetry` command needs it.
+ */
+export const HOOK_PROFILE: Profile = { commands: [...TELEMETRY_COMMANDS, ...HOOK_COMMANDS] }

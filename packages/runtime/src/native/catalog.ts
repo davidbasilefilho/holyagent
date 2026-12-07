@@ -97,6 +97,32 @@ export const CAPABILITIES: Readonly<Record<string, Capability>> = {
     kind: "unsupported",
     reason: "A long-lived stdio server is not a model tool call.",
   },
+  telemetry: {
+    kind: "unsupported",
+    reason: "Telemetry settings are the owner's to change through the CLI, not a model tool call.",
+  },
+  "telemetry remote": {
+    kind: "unsupported",
+    reason:
+      "Setting where telemetry is pushed needs the owner's own choice; a native call has no approval contract for it.",
+  },
+  "telemetry on": {
+    kind: "unsupported",
+    reason: "Telemetry settings are the owner's to change through the CLI, not a model tool call.",
+  },
+  "telemetry off": {
+    kind: "unsupported",
+    reason: "Telemetry settings are the owner's to change through the CLI, not a model tool call.",
+  },
+  "telemetry sync": {
+    kind: "unsupported",
+    reason: "Pushing telemetry is a remote publication without a native approval contract.",
+  },
+  "lease run": {
+    kind: "unsupported",
+    reason:
+      "Running an arbitrary command under the heavy-check lease belongs to the host's shell, not a model tool call.",
+  },
   "vcs commit": {
     kind: "unsupported",
     reason: "Writing repository history lacks a proven equivalent native approval contract.",

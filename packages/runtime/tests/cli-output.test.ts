@@ -9,6 +9,7 @@ import { Effect } from "effect"
 import { StdinMissing } from "../src/cli/errors.ts"
 import { encodeRecord, renderRecord, run } from "../src/cli/program.ts"
 import { WithTrailer } from "../src/cli/types.ts"
+import "./fixtures.ts"
 
 test("TOON escapes terminal controls without changing nested records, keys or tables", () => {
   const record = {

@@ -6,4 +6,9 @@ import { mainWith } from "./entry-core.ts"
 
 process.env[HOST_VARIABLE] = "claude"
 // The agent CLI runs the agent commands alone, not the setup screen or the hooks.
-await mainWith((argv, host, surface) => runWith(argv, host, surface, AGENT_PROFILE), false, "agent")
+await mainWith(
+  (argv, host, surface) => runWith(argv, host, surface, AGENT_PROFILE),
+  AGENT_PROFILE.commands,
+  false,
+  "agent",
+)

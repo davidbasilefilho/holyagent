@@ -1,8 +1,14 @@
+import {
+  NOTICE_SHAPES,
+  openIntentsNotice,
+  otherOpenIntents,
+} from "@holyagent/core/domain/reminder.ts"
 import { idleReminder } from "@holyagent/core/state/idle-reminder.ts"
-import { endChild, recordChild } from "@holyagent/core/state/reminders.ts"
+import { endChild, readTouched, recordChild } from "@holyagent/core/state/reminders.ts"
 import { Clock, Effect, Schema } from "effect"
 
 import { InvalidTransition } from "../domain/errors.ts"
+import { CLAUDE_WORDS } from "../domain/host.ts"
 import { hasStateFolder } from "../hooks/state-folder.ts"
 import stateChanges from "../instructions/claude-5.5/specialist/state-changes.md" with { type: "text" }
 import { setupNotice } from "../setup/check.ts"
@@ -12,7 +18,7 @@ import { writeLaunchNote } from "../state/launches.ts"
 import { stateDirectory } from "../state/layout.ts"
 import { legacyFoldersWithState } from "../state/legacy.ts"
 import { deadlineIn, HOOK_WAIT_MS } from "../state/lock.ts"
-import { readOpenState } from "../state/store.ts"
+import { readOpenState, type Snapshot } from "../state/store.ts"
 import { resolveState } from "../state/tree.ts"
 import { MessageRefused } from "../vcs/errors.ts"
 import { gitMaybe } from "../vcs/git.ts"
@@ -23,17 +29,18 @@ import { launchTransition } from "./assignment.ts"
 import { createdChild, endedChildren, isCreateSession, UNIDENTIFIED } from "./cloud-children.ts"
 import { AgentIdMissing, describeFailure, StateFolderMissing } from "./errors.ts"
 import { Payload } from "./hook-payload.ts"
-import { resolveIntent } from "./intent.ts"
-import { resumeOf, statusOf } from "./overview.ts"
+import { intentInUse, resolveIntent } from "./intent.ts"
 import { dispatchedAssignment } from "./report.ts"
 import { isMainThread, isSpecialist, rootCore, rootRulesReply } from "./root-rules-hook.ts"
 import {
   bareContext,
   CLOUD_IDENTITY,
+  CONTEXT_BUDGET,
   type IntentRequirements,
   legacyContext,
   sessionContext,
 } from "./sessioncontext.ts"
+import { reconcileRows, statusFrom } from "./status-views.ts"
 import { cloudCheckoutNotice } from "./status.ts"
 import { type Call, type Command, Verbatim } from "./types.ts"
 import { workflowReply } from "./workflow-hook.ts"
@@ -89,8 +96,13 @@ export const RESUMED: ReadonlySet<string | undefined> = new Set(["resume", "comp
 export const requirementsOf = (
   directory: string,
 ): Effect.Effect<IntentRequirements | undefined, unknown> =>
-  readOpenState(directory).pipe(
-    Effect.flatMap(resolveIntent),
+  readOpenState(directory).pipe(Effect.flatMap(requirementsFrom))
+
+/** The requirements of the Intent in use in a snapshot already read; see {@link requirementsOf}. */
+const requirementsFrom = (
+  snapshot: Snapshot,
+): Effect.Effect<IntentRequirements | undefined, unknown> =>
+  resolveIntent(snapshot).pipe(
     Effect.map(({ id, revision, requirements }) => ({ id, revision, requirements })),
     Effect.catchTag("NoActiveIntent", () => Effect.succeed(undefined)),
   )
@@ -211,20 +223,39 @@ export const HOOK_COMMANDS: ReadonlyArray<Command> = [
             additionalContext: legacyContext(found, core, cloud, notice),
           })
         }
-        const { status, reconcile } = RESUMED.has(payload.source)
-          ? yield* resumeOf(call.directory)
-          : { status: yield* statusOf(call.directory), reconcile: undefined }
-        return output({
-          hookEventName: "SessionStart",
-          additionalContext: sessionContext(
-            status,
+        // One read of the state serves the status, the reconcile result, the requirements and the
+        // notice of other sessions' Intents.
+        const snapshot = yield* readOpenState(call.directory)
+        const resumed = RESUMED.has(payload.source)
+        const touched = isSessionId(payload.session_id)
+          ? yield* readTouched(call.directory, payload.session_id).pipe(
+              Effect.orElseSucceed(() => ({ intents: [] as ReadonlyArray<string> })),
+            )
+          : { intents: [] as ReadonlyArray<string> }
+        const used = new Set(
+          [intentInUse(snapshot), ...touched.intents].filter((id) => id !== undefined),
+        )
+        const others = otherOpenIntents(snapshot.project, snapshot.links, used)
+        const reconcile = resumed
+          ? reconcileRows(snapshot.project.assignments, CLAUDE_WORDS)
+          : undefined
+        const requirements = resumed ? yield* requirementsFrom(snapshot) : undefined
+        const build = (listed: string | undefined) =>
+          sessionContext(
+            statusFrom(snapshot),
             core,
             reconcile,
-            RESUMED.has(payload.source) ? yield* requirementsOf(call.directory) : undefined,
+            requirements,
             cloud,
-            notice,
-          ),
-        })
+            [notice, listed].filter((text) => text !== undefined).join("\n\n") || undefined,
+          )
+        // The notice is narrowed, then dropped, before the context passes the budget: the status
+        // gives way to the notice's counts first, never the notice to the status.
+        const additionalContext =
+          NOTICE_SHAPES.map((shape) => build(openIntentsNotice(others, shape))).find(
+            (text) => text.length <= CONTEXT_BUDGET,
+          ) ?? build(undefined)
+        return output({ hookEventName: "SessionStart", additionalContext })
       }).pipe(
         // A main thread that is not the root still gets the rules and is told what failed, since
         // exit 1 would leave it with nothing; the root has the rules in its prompt, so it keeps the

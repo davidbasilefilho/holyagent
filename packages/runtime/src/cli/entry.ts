@@ -1,3 +1,4 @@
+import { COMMANDS } from "./commands.ts"
 import { mainWith, type OutputPresentation } from "./entry-core.ts"
 import { run } from "./program.ts"
 import type { CliSurface } from "./types.ts"
@@ -10,4 +11,4 @@ export const main = (
   surface: CliSurface = "host",
   installedPackageRoot?: string,
   present?: OutputPresentation,
-) => mainWith(run, interactiveSetup, surface, installedPackageRoot, present)
+) => mainWith(run, COMMANDS, interactiveSetup, surface, installedPackageRoot, present)

@@ -29,6 +29,7 @@ import {
   skillRouter,
   SKILL_CATEGORIES,
 } from "../../../runtime/src/instructions/skills.ts"
+import { HILLCLIMB_REFERENCES } from "../../../runtime/tests/fixtures.ts"
 import { build } from "../build.ts"
 import packageJson from "../package.json" with { type: "json" }
 import {
@@ -50,6 +51,7 @@ import { DIST_DIRECTORY, ROOT_PLUGIN_DIRECTORY } from "../src/files.ts"
 import { DESCRIPTION, generate, GENERATED_PATHS, MARKETPLACE_PATH } from "../src/generate.ts"
 import { field, fresh, freshPlugin, PLUGIN, ROOT } from "./built.ts"
 import { hostMatches, isExecutable } from "./host.ts"
+import "../../../runtime/tests/fixtures.ts"
 
 const read = (...path: Array<string>) => readFileSync(join(ROOT, ...path), "utf8")
 const CLAUDE = "packages/runtime/src/instructions/claude-5.5"
@@ -752,7 +754,7 @@ describe("agents", () => {
       "Otherwise leave it unmerged and report what is missing",
       "Choose the repository method first",
       "retarget the next PR to the base, since its commits are no longer in the base's history: if the base's tree equals the merged PR's head tree, reconcile the next branch with `git merge -s ours <base>`",
-      "the PRs still waiting for authorization or a readiness condition, with the exact remaining reason",
+      "a PR waiting for authorization or a readiness condition with its exact reason",
     ])
       expect({ part, found: content.includes(part) }).toEqual({ part, found: true })
     const babysit = ownedSkill("babysit")?.content
@@ -843,6 +845,7 @@ describe("agents", () => {
 
     const assembled = [
       ...SKILLS.map((name) => `skills/${name}/SKILL.md`),
+      ...HILLCLIMB_REFERENCES.map((reference) => `skills/hillclimb/references/${reference}.md`),
       ...ROOT_SECTIONS.map((name) => toPosix(normalize(`root/${name}`))),
       ...SPECIALIST_SECTIONS.map((name) => toPosix(normalize(`specialist/${name}`))),
       ...CONDITIONAL_SECTIONS.map(({ file }) => `specialist/${file}`),
@@ -1800,9 +1803,12 @@ test("Claude roles name owned skills for the Skill tool and the host lists them 
       .filter((file) => file.path.startsWith(`${ROOT_PLUGIN_DIRECTORY}/skills/`))
       .map((f) => f.path),
   ).toEqual(
-    [...SKILLS, "setup"]
+    [
+      ...[...SKILLS, "setup"].map((name) => `skills/${name}/SKILL.md`),
+      ...HILLCLIMB_REFERENCES.map((reference) => `skills/hillclimb/references/${reference}.md`),
+    ]
       .toSorted()
-      .map((name) => `${ROOT_PLUGIN_DIRECTORY}/skills/${name}/SKILL.md`),
+      .map((path) => `${ROOT_PLUGIN_DIRECTORY}/${path}`),
   )
   for (const name of [...SKILLS, "setup"])
     expect({

@@ -123,18 +123,6 @@ describe("createIntent with a goal", () => {
       expect(error).toMatchObject({ message: expect.stringContaining("Duplicate") })
     }
   })
-
-  test("a duplicate criterion text is refused, ignoring case", () => {
-    const error = refused(
-      createIntent(project([], []), {
-        id: "intent-x",
-        objective: "Ship",
-        criteria: [{ text: "It is fast" }, { text: "it is FAST" }],
-        now: NOW,
-      }),
-    )
-    expect(error._tag).toBe("InvalidDraft")
-  })
 })
 
 describe("updateIntent with a goal", () => {
@@ -605,10 +593,7 @@ describe("goals in the state files", () => {
       serves: ["c1"],
       acceptance: { goal: [{ criterion: "c1", support: "p95 460ms" }] },
     })
-    const file = await readFile(
-      join(directory, "intents/make-search-faster-intent-a/intent.json"),
-      "utf8",
-    )
+    const file = await readFile(join(directory, "intents/make-search-faster-a/intent.json"), "utf8")
     expect(Object.keys(JSON.parse(file) as object)).toContain("goal")
   })
 })

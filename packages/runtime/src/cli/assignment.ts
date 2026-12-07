@@ -20,7 +20,12 @@ const DRAFT_NOTES: ReadonlyArray<string> = [
   "evidence labels are answered by the specialist by name; keep them few and observable (checks-run, changed-paths, diff-file)",
   "screen: true when the Assignment needs to see or drive a screen (a desktop app, a real browser, the page shown in T3); its specialist then gets the computer-use, browser-use and T3 preview tools, and under the Codex provider runs on GPT-6.1 Terra at medium or higher effort. Pi host only; the dispatch prints the agent to launch, whose name ends in -screen",
   'ownershipPaths: relative portable paths, or "." for the whole work tree, that must not overlap a Running writer\'s in the same work tree; dependencies must be accepted at the live revision; a review names the work it must be independent from in independentFrom; a repair or follow-up sets followUpOf',
-  "a writer needs ownershipPaths or operationalResources; an operational target is an absolute local path outside known worktrees, or a worktree's root or files (a linked worktree of the repository; the root itself is allowed, never .git, which holds the state worktree, or .holyagent), and an operational writer waits for every Running writer in the shared state",
+  "a writer needs ownershipPaths or operationalResources; an operational target is an absolute local path outside known worktrees, or a worktree's root or files (a linked worktree of the repository; the root itself is allowed, never .git, which holds the state worktree, or .holyagent), and an operational writer waits only for a Running writer whose operational targets or owned files, in any work tree, overlap its targets",
+]
+
+const DISPATCH_NOTES: ReadonlyArray<string> = [
+  "the brief names the absolute path and branch of the work tree the dispatch ran from as the only place to read, edit and run commands, and gives ownership paths as absolute paths under it; dispatch from the work tree the Assignment's work belongs in",
+  "a writer is dispatched only within the machine's budget, which the command derives when it runs from the logical cores, free memory, the load average and the heavy checks under the lease; over it the Assignment stays Ready (a new draft is saved as Ready under the id the message names), the command exits 3 with OverBudget and says why and what to wait for, and a session on any machine can dispatch it later by id. Reviews are never held back. Nothing about the machine is stored",
 ]
 
 const dispatchOutput = (words: HostWords) => ({
@@ -128,7 +133,11 @@ export const ASSIGNMENT_COMMANDS: ReadonlyArray<Command> = [
     input: `{id} for a Ready Assignment, or a new draft ${DRAFT_SHAPE}`,
     ...dispatchOutput(CLAUDE_WORDS),
     forHost: dispatchOutput,
-    notes: [...DRAFT_NOTES, 'dispatching a Ready Assignment takes {"id": "<id>"}'],
+    notes: [
+      ...DRAFT_NOTES,
+      'dispatching a Ready Assignment takes {"id": "<id>"}',
+      ...DISPATCH_NOTES,
+    ],
     flags: { input: "string" },
     positionals: 0,
     core: true,

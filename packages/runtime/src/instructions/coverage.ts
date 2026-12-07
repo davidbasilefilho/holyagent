@@ -20,14 +20,6 @@ export type Coverage =
  */
 const EXISTING_COVERAGE = {
   "claude-5.5": {
-    "R-HANDOFF": {
-      section: "skills/state-mode/SKILL.md",
-      phrase: "after each Assignment close and merge",
-    },
-    "R-HANDOFF-ROUTE": {
-      section: "root/skills.md",
-      phrase: "load the state-mode skill for handoff durability",
-    },
     "R-DESIGN-QUALITY": {
       section: "design-core/core.md",
       phrase: "fluid component and route animation",
@@ -50,7 +42,7 @@ const EXISTING_COVERAGE = {
         "complete and accept baseline collection before dispatching any task source-writing Assignment",
     },
     "R-HILLCLIMB-BASELINE": {
-      section: "skills/hillclimb/SKILL.md",
+      section: "skills/hillclimb/references/evidence.md",
       phrase: "smallest reproducible baseline",
     },
     "R-HILLCLIMB-TRIAL": {
@@ -59,18 +51,18 @@ const EXISTING_COVERAGE = {
     },
     "R-HILLCLIMB-STOP": {
       section: "skills/hillclimb/SKILL.md",
-      phrase: "no meaningful gain",
+      phrase: "after two consecutive trials without a meaningful gain",
     },
     "R-HILLCLIMB-VISUAL": {
-      section: "skills/hillclimb/SKILL.md",
+      section: "skills/hillclimb/references/visual.md",
       phrase: "A pixel difference alone does not establish improvement",
     },
     "R-HILLCLIMB-SCENARIOS": {
-      section: "skills/hillclimb/SKILL.md",
+      section: "skills/hillclimb/references/security-operational.md",
       phrase: "separate installation from use",
     },
     "R-HILLCLIMB-EVIDENCE": {
-      section: "skills/hillclimb/SKILL.md",
+      section: "skills/hillclimb/references/evidence.md",
       phrase: "Check that the treatment ran",
     },
     "R-GPT-PROSE": {
@@ -393,14 +385,6 @@ const EXISTING_COVERAGE = {
     },
   },
   "kimi-k3.1": {
-    "R-HANDOFF": {
-      section: "skills/state-mode/SKILL.md",
-      phrase: "after each Assignment close and merge",
-    },
-    "R-HANDOFF-ROUTE": {
-      section: "root/skills.md",
-      phrase: "load the state-mode skill for handoff durability",
-    },
     "R-DESIGN-QUALITY": {
       section: "design-core/core.md",
       phrase: "fluid component and route animation",
@@ -423,7 +407,7 @@ const EXISTING_COVERAGE = {
         "complete and accept baseline collection before dispatching any task source-writing Assignment",
     },
     "R-HILLCLIMB-BASELINE": {
-      section: "skills/hillclimb/SKILL.md",
+      section: "skills/hillclimb/references/evidence.md",
       phrase: "smallest reproducible baseline",
     },
     "R-HILLCLIMB-TRIAL": {
@@ -432,18 +416,18 @@ const EXISTING_COVERAGE = {
     },
     "R-HILLCLIMB-STOP": {
       section: "skills/hillclimb/SKILL.md",
-      phrase: "no meaningful gain",
+      phrase: "after two consecutive trials without a meaningful gain",
     },
     "R-HILLCLIMB-VISUAL": {
-      section: "skills/hillclimb/SKILL.md",
+      section: "skills/hillclimb/references/visual.md",
       phrase: "A pixel difference alone does not establish improvement",
     },
     "R-HILLCLIMB-SCENARIOS": {
-      section: "skills/hillclimb/SKILL.md",
+      section: "skills/hillclimb/references/security-operational.md",
       phrase: "separate installation from use",
     },
     "R-HILLCLIMB-EVIDENCE": {
-      section: "skills/hillclimb/SKILL.md",
+      section: "skills/hillclimb/references/evidence.md",
       phrase: "Check that the treatment ran",
     },
     "R-GPT-PROSE": {
@@ -785,14 +769,6 @@ const EXISTING_COVERAGE = {
     },
   },
   "gpt-6": {
-    "R-HANDOFF": {
-      section: "skills/state-mode/SKILL.md",
-      phrase: "after each Assignment close and merge",
-    },
-    "R-HANDOFF-ROUTE": {
-      section: "root/skills.md",
-      phrase: "load the state-mode skill for handoff durability",
-    },
     "R-DESIGN-QUALITY": {
       section: "design-core/core.md",
       phrase: "fluid component and route animation",
@@ -815,7 +791,7 @@ const EXISTING_COVERAGE = {
         "complete and accept baseline collection before dispatching any task source-writing Assignment",
     },
     "R-HILLCLIMB-BASELINE": {
-      section: "skills/hillclimb/SKILL.md",
+      section: "skills/hillclimb/references/evidence.md",
       phrase: "smallest reproducible baseline",
     },
     "R-HILLCLIMB-TRIAL": {
@@ -824,18 +800,18 @@ const EXISTING_COVERAGE = {
     },
     "R-HILLCLIMB-STOP": {
       section: "skills/hillclimb/SKILL.md",
-      phrase: "no meaningful gain",
+      phrase: "after two consecutive trials without a meaningful gain",
     },
     "R-HILLCLIMB-VISUAL": {
-      section: "skills/hillclimb/SKILL.md",
+      section: "skills/hillclimb/references/visual.md",
       phrase: "A pixel difference alone does not establish improvement",
     },
     "R-HILLCLIMB-SCENARIOS": {
-      section: "skills/hillclimb/SKILL.md",
+      section: "skills/hillclimb/references/security-operational.md",
       phrase: "separate installation from use",
     },
     "R-HILLCLIMB-EVIDENCE": {
-      section: "skills/hillclimb/SKILL.md",
+      section: "skills/hillclimb/references/evidence.md",
       phrase: "Check that the treatment ran",
     },
     "R-GPT-PROSE": {
@@ -1207,6 +1183,7 @@ const EVIDENCE_AND_STEERING = {
 } as const satisfies Record<string, Coverage>
 
 const HILLCLIMB = "skills/hillclimb/SKILL.md"
+const HILLCLIMB_REFERENCE = (name: string) => `skills/hillclimb/references/${name}.md`
 
 const CONSOLIDATED = {
   "R-QUESTION-MODE": {
@@ -1228,7 +1205,7 @@ const CONSOLIDATED = {
   "R-PERFORMANCE-ROUTE": {
     section: "root/delegating.md",
     phrase:
-      "record the starting state (the original baseline, or the empty state plus written criteria for something new) before changing anything",
+      "record the starting state (the original baseline, or the empty state plus written criteria for something new)",
   },
   "R-HILLCLIMB-ORCHESTRATE": {
     section: "root/delegating.md",
@@ -1242,22 +1219,51 @@ const CONSOLIDATED = {
     section: "specialist/report.md",
     phrase: "When the brief lists goal criteria the Assignment serves",
   },
-  "R-PERFORMANCE": { section: HILLCLIMB, phrase: "Include cold and warm runs when relevant" },
+  "R-PERFORMANCE": {
+    section: HILLCLIMB_REFERENCE("performance"),
+    phrase: "Include cold and warm runs when relevant",
+  },
   "R-PERFORMANCE-ORDER": {
-    section: HILLCLIMB,
+    section: HILLCLIMB_REFERENCE("performance"),
     phrase: "Link evidence and handoff to the measured SHA",
   },
-  "R-VISUAL-ITERATION": { section: HILLCLIMB, phrase: "bind acceptance to the tested revision" },
-  "R-HILLCLIMB-SCOPE": { section: HILLCLIMB, phrase: "not a closed list" },
+  "R-VISUAL-ITERATION": {
+    section: HILLCLIMB_REFERENCE("visual"),
+    phrase: "bind acceptance to the tested revision",
+  },
+  "R-HILLCLIMB-SCOPE": {
+    section: HILLCLIMB,
+    phrase: "not for ordinary building, fixing, writing or research",
+  },
+  "R-HILLCLIMB-REFERENCES": {
+    section: HILLCLIMB,
+    phrase: "Read a reference only when its domain applies",
+  },
   "R-HILLCLIMB-OBJECTIVE": {
     section: HILLCLIMB,
     phrase: "it is the primary criterion, used as stated",
   },
   "R-HILLCLIMB-ADAPT": {
     section: HILLCLIMB,
-    phrase: "apply the loop when the work needs more than one change-and-check cycle",
+    phrase:
+      "Apply the full baseline, noise and evidence procedure only to material, risky or noisy work",
   },
-  "R-HILLCLIMB-BUILD": { section: HILLCLIMB, phrase: "a named next increment needs it" },
+  "R-HILLCLIMB-BUILD": {
+    section: HILLCLIMB_REFERENCE("building"),
+    phrase: "a named next increment needs it",
+  },
+  "R-HILLCLIMB-UNBLOCK": {
+    section: HILLCLIMB_REFERENCE("unblock"),
+    phrase: "ask what blocks the work",
+  },
+  "R-HILLCLIMB-HISTORY": {
+    section: HILLCLIMB_REFERENCE("history-evals"),
+    phrase: "take them from real history",
+  },
+  "R-HILLCLIMB-EXPLORE": {
+    section: HILLCLIMB_REFERENCE("exploration"),
+    phrase: "an unmerged branch or pull request",
+  },
   "R-CODEX-SKILLS": {
     carriedBy: "packages/runtime/src/setup/codex/assets.ts",
     phrase: "load the HolyAgent hillclimb skill and orchestrate it",
@@ -1266,13 +1272,16 @@ const CONSOLIDATED = {
     section: HILLCLIMB,
     phrase: "Judge each delivery against the locked criteria with evidence",
   },
-  "R-HILLCLIMB-SOURCES": { section: HILLCLIMB, phrase: "authoritative sources" },
+  "R-HILLCLIMB-SOURCES": {
+    section: HILLCLIMB_REFERENCE("factual-written"),
+    phrase: "authoritative sources",
+  },
   "R-HILLCLIMB-INTENT": {
     section: HILLCLIMB,
     phrase: "enter the starting state with `intent baseline`",
   },
   "R-HILLCLIMB-REUSE": {
-    section: HILLCLIMB,
+    section: HILLCLIMB_REFERENCE("visual"),
     phrase: "the root's procedures for visual acceptance and evidence arbitration",
   },
   "R-VISUAL": { section: "root/skills.md", phrase: "Your final pass decides visual acceptance" },
@@ -1342,6 +1351,39 @@ const ANSWER_COVERAGE = {
 } as const satisfies Record<string, Coverage>
 
 /**
+ * Parallel orchestration, briefs, the final report, open Intents, delivery, state durability and
+ * effort wording, worded the same way in every family.
+ */
+const ORCHESTRATION_COVERAGE = {
+  "R-PARALLEL": { section: "root/assignments.md", phrase: "each writer in its own git worktree" },
+  "R-PARALLEL-PLAN": { section: "root/stack-plan.md", phrase: "one owner per wave" },
+  "R-PARALLEL-CHECKS": { section: "root/assignments.md", phrase: "heavy-check lease" },
+  "R-BRIEF": { section: "root/assignments.md", phrase: "what done means" },
+  "R-FINAL-REPORT": {
+    section: "root/assignments.md",
+    phrase: "A section with nothing in it says none",
+  },
+  "R-PHASE-QUESTIONS": { section: "root/asking.md", phrase: "for the end of a phase" },
+  "R-OPEN-INTENTS": {
+    section: "root/recover-work.md",
+    phrase: "open Intents not in use by this session",
+  },
+  "R-DELIVER": { section: "root/version-control.md", phrase: "with credit to its author" },
+  "R-STATE-DURABILITY": {
+    section: "skills/state-mode/SKILL.md",
+    phrase: "after each Assignment close and merge",
+  },
+  "R-STATE-DURABILITY-ROUTE": {
+    section: "root/skills.md",
+    phrase: "before any Intent or Assignment write",
+  },
+  "R-EFFORT-TEXT": {
+    section: "skills/instruction-writing/SKILL.md",
+    phrase: "never ask a model to think carefully",
+  },
+} as const satisfies Record<string, Coverage>
+
+/**
  * Requirements the instruction review redefined, split or added. An entry here overrides any
  * earlier one for the same id, and each phrase is specific to the new wording, so the old text
  * fails it.
@@ -1404,10 +1446,6 @@ const REVISED: Readonly<Record<Family, Readonly<Record<string, Coverage>>>> = {
       phrase: "doctor --fix`) to install it, then continue",
     },
     "R-FINAL": { section: "root/user-messages.md", phrase: "condensed to one line" },
-    "R-HANDOFF-ROUTE": {
-      section: "root/skills.md",
-      phrase: "before any Intent or Assignment write",
-    },
     "R-INTERPRET-REQUEST": {
       section: "root/evidence-and-steering.md",
       phrase: "asks for no information",
@@ -1436,7 +1474,8 @@ const REVISED: Readonly<Record<Family, Readonly<Record<string, Coverage>>>> = {
     "R-NUDGE": { section: "root/user-messages.md", phrase: "are instructions, not noise" },
     "R-PERFORMANCE-ROUTE": {
       section: "root/skills.md",
-      phrase: "when the user states a measurable or checkable goal",
+      phrase:
+        "record the starting state (the original baseline, or the empty state plus written criteria for something new)",
     },
     "R-QUESTION-MODE": { section: "root/asking.md", phrase: "does not need the answer" },
     "R-RECORDS": {
@@ -1536,10 +1575,6 @@ const REVISED: Readonly<Record<Family, Readonly<Record<string, Coverage>>>> = {
       phrase: "doctor --fix` to install it, then continue",
     },
     "R-FINAL": { section: "root/user-messages.md", phrase: "condenses text between tool calls" },
-    "R-HANDOFF-ROUTE": {
-      section: "root/skills.md",
-      phrase: "before any Intent or Assignment write",
-    },
     "R-INTERPRET-REQUEST": {
       section: "root/evidence-and-steering.md",
       phrase: "asks for no information",
@@ -1568,7 +1603,8 @@ const REVISED: Readonly<Record<Family, Readonly<Record<string, Coverage>>>> = {
     "R-NUDGE": { section: "root/user-messages.md", phrase: "instructions to carry out, not noise" },
     "R-PERFORMANCE-ROUTE": {
       section: "root/skills.md",
-      phrase: "when the user states a measurable or checkable goal",
+      phrase:
+        "record the starting state (the original baseline, or the empty state plus written criteria for something new)",
     },
     "R-QUESTION-MODE": { section: "root/asking.md", phrase: "does not need the answer" },
     "R-RECORDS": {
@@ -1659,10 +1695,6 @@ const REVISED: Readonly<Record<Family, Readonly<Record<string, Coverage>>>> = {
       phrase: "doctor --fix` to install it, then continue",
     },
     "R-FINAL": { section: "root/user-messages.md", phrase: "condenses text between tool calls" },
-    "R-HANDOFF-ROUTE": {
-      section: "root/skills.md",
-      phrase: "before any Intent or Assignment write",
-    },
     "R-INTERPRET-REQUEST": {
       section: "root/evidence-and-steering.md",
       phrase: "asks for no information",
@@ -1691,7 +1723,8 @@ const REVISED: Readonly<Record<Family, Readonly<Record<string, Coverage>>>> = {
     "R-NUDGE": { section: "root/user-messages.md", phrase: "instructions to carry out, not noise" },
     "R-PERFORMANCE-ROUTE": {
       section: "root/delegating.md",
-      phrase: "when the user states a measurable or checkable goal",
+      phrase:
+        "record the starting state (the original baseline, or the empty state plus written criteria for something new)",
     },
     "R-QUESTION-MODE": { section: "root/asking.md", phrase: "does not need the answer" },
     "R-RECORDS": {
@@ -1782,10 +1815,6 @@ const REVISED: Readonly<Record<Family, Readonly<Record<string, Coverage>>>> = {
       phrase: "doctor --fix` to install it, then continue",
     },
     "R-FINAL": { section: "root/user-messages.md", phrase: "condenses text between tool calls" },
-    "R-HANDOFF-ROUTE": {
-      section: "root/skills.md",
-      phrase: "before any Intent or Assignment write",
-    },
     "R-INTERPRET-REQUEST": {
       section: "root/evidence-and-steering.md",
       phrase: "asks for no information",
@@ -1814,7 +1843,8 @@ const REVISED: Readonly<Record<Family, Readonly<Record<string, Coverage>>>> = {
     "R-NUDGE": { section: "root/user-messages.md", phrase: "instructions to carry out, not noise" },
     "R-PERFORMANCE-ROUTE": {
       section: "root/delegating.md",
-      phrase: "when the user states a measurable or checkable goal",
+      phrase:
+        "record the starting state (the original baseline, or the empty state plus written criteria for something new)",
     },
     "R-QUESTION-MODE": { section: "root/asking.md", phrase: "does not need the answer" },
     "R-RECORDS": {
@@ -1862,7 +1892,7 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     "R-PERFORMANCE-ROUTE": {
       section: "root/skills.md",
       phrase:
-        "record the starting state (the original baseline, or the empty state plus written criteria for something new) before changing anything",
+        "record the starting state (the original baseline, or the empty state plus written criteria for something new)",
     },
     "R-HILLCLIMB-ORCHESTRATE": {
       section: "root/skills.md",
@@ -1874,6 +1904,7 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     },
     ...DELIVERY_COVERAGE,
     ...ANSWER_COVERAGE,
+    ...ORCHESTRATION_COVERAGE,
     ...LIBRARIAN_WEB["claude-5.5"],
     ...reminder("claude-5.5"),
     ...REVISED["claude-5.5"],
@@ -1884,6 +1915,7 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     ...CONSOLIDATED,
     ...DELIVERY_COVERAGE,
     ...ANSWER_COVERAGE,
+    ...ORCHESTRATION_COVERAGE,
     ...LIBRARIAN_WEB["gpt-6"],
     ...reminder("gpt-6"),
     ...REVISED["gpt-6"],
@@ -1894,6 +1926,7 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     ...CONSOLIDATED,
     ...DELIVERY_COVERAGE,
     ...ANSWER_COVERAGE,
+    ...ORCHESTRATION_COVERAGE,
     ...LIBRARIAN_WEB["gpt-6"],
     ...reminder("gpt-6.2"),
     ...REVISED["gpt-6.2"],
@@ -1905,7 +1938,7 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     "R-PERFORMANCE-ROUTE": {
       section: "root/skills.md",
       phrase:
-        "record the starting state (the original baseline, or the empty state plus written criteria for something new) before changing anything",
+        "record the starting state (the original baseline, or the empty state plus written criteria for something new)",
     },
     "R-HILLCLIMB-ORCHESTRATE": {
       section: "root/skills.md",
@@ -1917,6 +1950,7 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     },
     ...DELIVERY_COVERAGE,
     ...ANSWER_COVERAGE,
+    ...ORCHESTRATION_COVERAGE,
     ...LIBRARIAN_WEB["kimi-k3.1"],
     ...reminder("kimi-k3.1"),
     ...REVISED["kimi-k3.1"],

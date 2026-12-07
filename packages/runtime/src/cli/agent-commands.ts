@@ -4,9 +4,11 @@ import { ASSIGNMENT_COMMANDS } from "./assignment.ts"
 import { CODEX_CLOUD_SETUP } from "./codex-cloud.ts"
 import type { Profile } from "./engine.ts"
 import { ASSIGNMENT_SNOOZE_COMMANDS, INTENT_COMMANDS } from "./intent.ts"
+import { LEASE_COMMANDS } from "./lease.ts"
 import { MIGRATE_COMMANDS } from "./migrate.ts"
 import { OVERVIEW_COMMANDS } from "./overview.ts"
 import { STATE_COMMANDS } from "./state.ts"
+import { TELEMETRY_COMMANDS } from "./telemetry.ts"
 import type { Command } from "./types.ts"
 
 /**
@@ -18,11 +20,13 @@ import type { Command } from "./types.ts"
 export const AGENT_COMMANDS: ReadonlyArray<Command> = [
   ...INTENT_COMMANDS,
   ...ASSIGNMENT_COMMANDS,
+  ...LEASE_COMMANDS,
   ...ASSIGNMENT_SNOOZE_COMMANDS,
   ...OVERVIEW_COMMANDS,
   ...MIGRATE_COMMANDS,
   ...STATE_COMMANDS,
   ...VCS_COMMANDS,
+  ...TELEMETRY_COMMANDS,
   CODEX_CLOUD_SETUP,
 ]
 

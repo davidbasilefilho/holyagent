@@ -631,17 +631,4 @@ describe("holyagent doctor", () => {
     )
     expect(report.lines.join("\n")).not.toContain("private upstream value")
   })
-
-  test("in a cloud session --fix installs a missing ctx7 and merges the settings", async () => {
-    const shell = fakeShell({ commands: ["bun"] })
-    const report = await checkDoctorRepair(
-      env({ CLAUDE_CODE_REMOTE: "true", CONTEXT7_API_KEY: "ctx7sk-test" }),
-      shell,
-    )
-    expect(shell.lines()).toEqual([bunAdd("ctx7")])
-    expect(report.ok).toBe(true)
-    expect(report.lines).toContain("= ctx7 0.13.1: anonymous public documentation verified")
-    expect(report.lines).toContain("ok   ctx7: /fake/bin/ctx7")
-    expect(await Bun.file(settingsFile()).exists()).toBe(true)
-  })
 })

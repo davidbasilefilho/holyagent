@@ -11,7 +11,7 @@ import { generatedNote, type GeneratedFile, PI_FAMILY, STANDALONE_DIRECTORY } fr
  * The name of the standalone package on npm. It is not `holyagent`: the package holds no extension,
  * specialist or CLI, so installing it never brings HolyAgent along.
  */
-export const STANDALONE_PACKAGE = "holyagent-skills"
+export const STANDALONE_PACKAGE = "pi-holyagent-skills"
 
 /** The description of the standalone package in its manifest, from the categories it carries. */
 export const STANDALONE_DESCRIPTION = `Skills for any Pi session, with no HolyAgent extension: ${SKILL_CATEGORIES.map(({ name }) => name).join(" and ")} checklists and loops.`
@@ -46,8 +46,9 @@ export const standaloneManifest = (): GeneratedFile => ({
 
 /**
  * Every generated file of the standalone package, in path order: the manifest and the standalone
- * skills of `family` (the package's own family by default) below `skills/<name>/SKILL.md`. With no
- * extension to pick a family from the model, the package carries one family's text.
+ * skills of `family` (the package's own family by default) below `skills/<name>/` (`SKILL.md` and
+ * any `references/*.md`). With no extension to pick a family from the model, the package carries
+ * one family's text.
  */
 export const generateStandalone = async (
   family: Family = PI_FAMILY,

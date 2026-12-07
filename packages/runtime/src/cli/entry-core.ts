@@ -1,6 +1,8 @@
 import { Effect } from "effect"
 
 import { hasCode } from "../state/files.ts"
+import { harnessOf } from "../telemetry/folder.ts"
+import { commandName, recordRun } from "../telemetry/record.ts"
 import type { Result } from "./engine.ts"
 import { StdinMissing } from "./errors.ts"
 import { stdin } from "./stdin.ts"
@@ -41,11 +43,13 @@ export type Runner = (
 
 /**
  * Runs one CLI entry with the commands of its `runner`, and sets the exit code of the process. Only
- * the public entry can display the interactive setup screen. Each entry passes its own runner, so
- * it loads only the commands of its surface.
+ * the public entry can display the interactive setup screen. Each entry passes its own runner and
+ * the `commands` that runner runs, so it loads only the commands of its surface and still records
+ * the run by name (see `recordRun`); the public installer is not recorded.
  */
 export const mainWith = (
   runner: Runner,
+  commands: ReadonlyArray<{ readonly path: ReadonlyArray<string> }>,
   interactiveSetup = false,
   surface: CliSurface = "host",
   installedPackageRoot?: string,
@@ -92,5 +96,14 @@ export const mainWith = (
       yield* write(process.stdout, stdout)
       yield* write(process.stderr, stderr)
       process.exitCode = result.code
+      // The public installer is not a hook or agent run, and has no plugin data folder.
+      if (surface !== "public")
+        yield* recordRun({
+          command: commandName(argv, commands),
+          durationMs: performance.now(),
+          exitCode: result.code,
+          harness: harnessOf(process.env),
+          env: process.env,
+        })
     }),
   )

@@ -1,5 +1,6 @@
 import { Effect, Schema } from "effect"
 
+import { recordRun } from "../telemetry/record.ts"
 import { describeFailure, plainText } from "./errors.ts"
 import { Payload } from "./hook-payload.ts"
 import { nonBlank, stdin } from "./stdin.ts"
@@ -9,7 +10,8 @@ import { nonBlank, stdin } from "./stdin.ts"
  * gives for it and sets the exit code. It answers exactly as `holyagent hook <name>` does (the same
  * payload, the same stdout, the same failure line on stderr and exit code 1), but the entry loads
  * only what its `reply` needs, not the whole CLI, which is most of what a start of the bundle
- * costs.
+ * costs. The run is recorded as `hook <name>` once the reply is written, through the record module
+ * alone: the telemetry repository and its git sync are not loaded here.
  */
 export const runHookEntry = (
   name: string,
@@ -32,6 +34,16 @@ export const runHookEntry = (
         process.stdout.write(result.stdout)
         process.stderr.write(result.stderr)
         process.exitCode = result.code
+        return result.code
       }),
+      Effect.flatMap((exitCode) =>
+        recordRun({
+          command: `hook ${name}`,
+          durationMs: performance.now(),
+          exitCode,
+          harness: "claude",
+          env: process.env,
+        }),
+      ),
     ),
   )

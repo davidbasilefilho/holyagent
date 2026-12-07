@@ -22,10 +22,13 @@ import {
   AGENT_HOSTS,
   CLAUDE_WORDS,
   wordsFor,
-  providerEnv,
+  leaseDirectory,
+  releaseLeaseSync,
+  signalGroup,
+  withLease,
   WorkTree,
-  spawn,
   resolveState,
+  providerEnv,
   branchesOf,
   pullsOf,
   updateState,
@@ -84,38 +87,8 @@ import {
   WithTrailer,
   Verbatim,
   Streamed
-} from "./chunks/wqttrmze.js";
+} from "./chunks/3vgh2zdf.js";
 import {
-  isNone,
-  isSome,
-  TaggedError,
-  pretty,
-  merge,
-  forEach,
-  promise,
-  tryPromise,
-  succeed2,
-  suspend,
-  sync,
-  void_,
-  gen,
-  fail2,
-  die,
-  try_,
-  flatMap,
-  map,
-  catch_,
-  catchTag,
-  catchCause,
-  mapError,
-  ignore,
-  orElseSucceed,
-  timeoutOrElse,
-  filterOrFail,
-  provide,
-  provideService,
-  acquireUseRelease,
-  runPromise,
   decodeUnknownEffect,
   decodeUnknownOption,
   Literal,
@@ -130,14 +103,58 @@ import {
   RoleTask,
   nativeEnvValue,
   definedEnv,
-  homeDirectory,
+  homeDirectory
+} from "./chunks/b3tahrxm.js";
+import {
+  harnessOf,
+  telemetryFolder,
+  commandName,
+  recordRun
+} from "./chunks/tgwtm6ds.js";
+import {
+  spawn
+} from "./chunks/0d6427w5.js";
+import {
+  isNone,
+  isSome,
+  TaggedError,
+  pretty,
+  merge,
+  forEach,
+  promise,
+  tryPromise,
+  succeed3,
+  suspend,
+  sync2,
+  void_,
+  callback,
+  gen,
+  fail3,
+  die2,
+  try_,
+  flatMap,
+  andThen,
+  map3,
+  catch_,
+  catchTag,
+  catchCause,
+  catchDefect,
+  mapError,
+  ignore,
+  orElseSucceed,
+  timeoutOrElse,
+  filterOrFail,
+  provide,
+  provideService,
+  acquireUseRelease,
+  runPromise,
   version
-} from "./chunks/qb08pa39.js";
+} from "./chunks/br4r30rc.js";
 
 var HOST_VARIABLE = "HOLYAGENT_HOST";
 var agentHostOf = (env) => {
   const value = env[HOST_VARIABLE]?.trim();
-  return value === undefined || value === "" ? succeed2("claude") : decodeUnknownEffect(Literals(AGENT_HOSTS))(value).pipe(mapError(() => new Usage({
+  return value === undefined || value === "" ? succeed3("claude") : decodeUnknownEffect(Literals(AGENT_HOSTS))(value).pipe(mapError(() => new Usage({
     message: `${HOST_VARIABLE} must be ${AGENT_HOSTS.join(" or ")}, not "${value}"`,
     hint: `Unset ${HOST_VARIABLE} for the default of claude.`
   })));
@@ -285,12 +302,12 @@ var byId2 = (rows) => rows.toSorted((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1
 var valueOf = (args, name) => args.values[name]?.[0];
 var requiredValue = (args, name, usage) => {
   const value = valueOf(args, name);
-  return value === undefined ? fail2(new Usage({
+  return value === undefined ? fail3(new Usage({
     message: `Missing --${name}`,
     hint: `Usage: holyagent ${usage}`
-  })) : succeed2(value);
+  })) : succeed3(value);
 };
-var coreContext = (call) => agentHostOf(call.env).pipe(map((host) => ({
+var coreContext = (call) => agentHostOf(call.env).pipe(map3((host) => ({
   cwd: call.cwd,
   env: call.env,
   host,
@@ -460,7 +477,7 @@ var value = (args, name) => args.values[name]?.[0];
 var invalid = (usage, message) => new Usage({ message, hint: `Usage: holyagent-cli ${usage}` });
 var readAgentFlags = (argv, flags, usage) => readFlags(argv, flags, usage).pipe(mapError((error) => invalid(usage, error.message)));
 var decode = (schema, input, usage) => decodeUnknownEffect(schema, { onExcessProperty: "error" })(input).pipe(mapError((error) => invalid(usage, error.message)));
-var withoutPositionals = (args, usage) => args.positionals.length === 0 ? void_ : fail2(invalid(usage, "Unexpected positional arguments. Pass values with named flags."));
+var withoutPositionals = (args, usage) => args.positionals.length === 0 ? void_ : fail3(invalid(usage, "Unexpected positional arguments. Pass values with named flags."));
 var CRITERION_MARKER = /^\[(metric|check|rubric|observation)(?:\|([^\]]*))?\]\s*([\s\S]*)$/;
 var ADDITION_WHY = /^([\s\S]*\S)\s*:\s*(checkable|guardrail)\s*$/;
 var CRITERION_EDIT = /^(c[1-9]\d*)=([\s\S]*)$/;
@@ -583,7 +600,7 @@ var draftFlags = {
 };
 var decodeCriterion = (raw, usage) => {
   const parts = /^(blocking|advisory):([^:]+):([\s\S]+)$/.exec(raw);
-  return parts === null ? fail2(invalid(usage, "--criterion expects blocking:dimension:text or advisory:dimension:text")) : decode(Criterion, { blocking: parts[1] === "blocking", dimension: parts[2], text: parts[3] }, usage);
+  return parts === null ? fail3(invalid(usage, "--criterion expects blocking:dimension:text or advisory:dimension:text")) : decode(Criterion, { blocking: parts[1] === "blocking", dimension: parts[2], text: parts[3] }, usage);
 };
 var assignmentInput = (command, argv, usage) => gen(function* () {
   const args = yield* readAgentFlags(argv, { ...draftFlags, ...command === "assignment dispatch" ? { id: one } : {} }, usage);
@@ -687,7 +704,7 @@ var adaptAgentInput = (path, argv) => {
   const command = path.join(" ");
   const help = agentInputHelp(path);
   if (help === undefined)
-    return succeed2({ argv });
+    return succeed3({ argv });
   if (command === "intent baseline")
     return baselineInput(argv, help.usage);
   if (path[0] === "intent")
@@ -761,13 +778,13 @@ var isEmptyListing = (text) => {
 };
 var listModelCatalog = (run) => run("pi", ["--list-models"]).pipe(flatMap((result) => {
   if (result.exitCode !== 0)
-    return fail2(new CatalogUnavailable({
+    return fail3(new CatalogUnavailable({
       detail: outputDetail(result, `pi exited with code ${result.exitCode}`)
     }));
   const catalog = parseModelCatalog(result.stdout);
   if (catalog.length > 0)
-    return succeed2(catalog);
-  return fail2(isEmptyListing(result.stdout) ? new NoModelsListed : new ListingNotRecognised({
+    return succeed3(catalog);
+  return fail3(isEmptyListing(result.stdout) ? new NoModelsListed : new ListingNotRecognised({
     detail: result.stdout.trim().slice(0, DETAIL_CHARS)
   }));
 }));
@@ -781,13 +798,13 @@ var cliPiModelCatalog = (cwd, env) => (config) => gen(function* () {
   return yield* listModelCatalog((_command, args) => spawn(executable.value, args, {
     cwd: homeDirectory(env),
     env: definedEnv({ ...env, ...providerEnv(config), PI_OFFLINE: "1" })
-  }).pipe(map(({ code, stdout, stderr }) => ({
+  }).pipe(map3(({ code, stdout, stderr }) => ({
     exitCode: code,
     stdout: new TextDecoder().decode(stdout),
     stderr
-  })), catchCause(() => succeed2({ exitCode: 127, stdout: "", stderr: "" })))).pipe(map((entries) => entries.map(({ provider, model }) => ({ provider, id: model }))), catchTag("NoModelsListed", () => succeed2([])), orElseSucceed(() => {
+  })), catchCause(() => succeed3({ exitCode: 127, stdout: "", stderr: "" })))).pipe(map3((entries) => entries.map(({ provider, model }) => ({ provider, id: model }))), catchTag("NoModelsListed", () => succeed3([])), orElseSucceed(() => {
     return;
-  }), timeoutOrElse({ duration: 2000, orElse: () => succeed2(undefined) }));
+  }), timeoutOrElse({ duration: 2000, orElse: () => succeed3(undefined) }));
 });
 
 var code_review_default = `---
@@ -881,7 +898,7 @@ var firstPassPrompt = (roleTask) => FIRST_PASS[roleTask]?.body.replace(ARGUMENTS
 var REFLOG_MOVE = /^checkout: moving from (\S+) to (\S+)$/;
 var FULL_ID = /^[0-9a-f]{40}([0-9a-f]{24})?$/;
 var SAFE_BRANCH = /^[A-Za-z0-9][A-Za-z0-9._/-]*$/;
-var safeBranch = (name) => SAFE_BRANCH.test(name) ? gitMaybe(["check-ref-format", "--branch", name]).pipe(map((out) => out === name)) : succeed2(false);
+var safeBranch = (name) => SAFE_BRANCH.test(name) ? gitMaybe(["check-ref-format", "--branch", name]).pipe(map3((out) => out === name)) : succeed3(false);
 var startBranch = gen(function* () {
   const log = (yield* gitMaybe(["reflog", "show", "--format=%gs", "HEAD"])) ?? "";
   const moves = log.split(`
@@ -924,14 +941,14 @@ var cloudCheckoutNotice = (call) => inCloudSession(call.env) ? gen(function* () 
     return;
   const moved = current === undefined ? "is on a detached HEAD" : "moved off the branch it started on";
   return `The primary checkout of this cloud session ${moved}, so the session panel shows its diff against the assigned branch as a stray change and offers a PR for it. Return it with \`git switch ${branch}\`, and do work and review checkouts in a git worktree.`;
-}).pipe(provide(call.vcs)) : succeed2(undefined);
+}).pipe(provide(call.vcs)) : succeed3(undefined);
 
 var settingNotes = (changed, scope, setting, value) => ({
   written: scope === "clone" ? "this clone's git config" : "your global git config, for this project",
   ...changed.overridden ? { overridden: "this clone's own setting outranks it" } : {},
   projectFile: `for everyone, set "${setting}": "${value}" under "vcs" in .holyagent/config.json on the default branch through a PR`
 });
-var readBack = (scope) => (error) => scope === "clone" ? succeed2({ unresolved: error.message }) : fail2(error);
+var readBack = (scope) => (error) => scope === "clone" ? succeed3({ unresolved: error.message }) : fail3(error);
 var coreCommand = (name) => (call) => gen(function* () {
   const needsHost = [
     "assignment dispatch",
@@ -1181,7 +1198,11 @@ var DRAFT_NOTES2 = [
   "evidence labels are answered by the specialist by name; keep them few and observable (checks-run, changed-paths, diff-file)",
   "screen: true when the Assignment needs to see or drive a screen (a desktop app, a real browser, the page shown in T3); its specialist then gets the computer-use, browser-use and T3 preview tools, and under the Codex provider runs on GPT-6.1 Terra at medium or higher effort. Pi host only; the dispatch prints the agent to launch, whose name ends in -screen",
   `ownershipPaths: relative portable paths, or "." for the whole work tree, that must not overlap a Running writer's in the same work tree; dependencies must be accepted at the live revision; a review names the work it must be independent from in independentFrom; a repair or follow-up sets followUpOf`,
-  "a writer needs ownershipPaths or operationalResources; an operational target is an absolute local path outside known worktrees, or a worktree's root or files (a linked worktree of the repository; the root itself is allowed, never .git, which holds the state worktree, or .holyagent), and an operational writer waits for every Running writer in the shared state"
+  "a writer needs ownershipPaths or operationalResources; an operational target is an absolute local path outside known worktrees, or a worktree's root or files (a linked worktree of the repository; the root itself is allowed, never .git, which holds the state worktree, or .holyagent), and an operational writer waits only for a Running writer whose operational targets or owned files, in any work tree, overlap its targets"
+];
+var DISPATCH_NOTES = [
+  "the brief names the absolute path and branch of the work tree the dispatch ran from as the only place to read, edit and run commands, and gives ownership paths as absolute paths under it; dispatch from the work tree the Assignment's work belongs in",
+  "a writer is dispatched only within the machine's budget, which the command derives when it runs from the logical cores, free memory, the load average and the heavy checks under the lease; over it the Assignment stays Ready (a new draft is saved as Ready under the id the message names), the command exits 3 with OverBudget and says why and what to wait for, and a session on any machine can dispatch it later by id. Reviews are never held back. Nothing about the machine is stored"
 ];
 var dispatchOutput = (words) => ({
   output: `TOON fields (id, state, agent/model/effort or continue, reason), then a line \`prompt:\` alone, then a two-line specialist prompt that names the brief file the full Assignment was written to; pass that text as it is: as the prompt of its agent() in your inline workflow script first, to the ${words.agentTool} tool only when the ${words.workflowTool} tool is disabled or unavailable, and by ${words.message} only for a warm continuation. The brief itself is never printed: the specialist reads it with the ${words.readTool} tool${words.launchNote === undefined ? "" : `. ${words.launchNote}`}`
@@ -1230,7 +1251,11 @@ var ASSIGNMENT_COMMANDS = [
     input: `{id} for a Ready Assignment, or a new draft ${DRAFT_SHAPE}`,
     ...dispatchOutput(CLAUDE_WORDS),
     forHost: dispatchOutput,
-    notes: [...DRAFT_NOTES2, 'dispatching a Ready Assignment takes {"id": "<id>"}'],
+    notes: [
+      ...DRAFT_NOTES2,
+      'dispatching a Ready Assignment takes {"id": "<id>"}',
+      ...DISPATCH_NOTES
+    ],
     flags: { input: "string" },
     positionals: 0,
     core: true,
@@ -1321,7 +1346,7 @@ var ASSIGNMENT_COMMANDS = [
 import { isAbsolute } from "path";
 
 var PackageIdentity = Struct({ name: Literal("holyagent"), version: String2 });
-var cliVersion = (manifest) => manifest === undefined ? succeed2(version) : tryPromise(() => Bun.file(manifest).json()).pipe(flatMap(decodeUnknownEffect(PackageIdentity)), map(({ version: version2 }) => Bun.semver.satisfies(version2, version2) ? version2 : version), orElseSucceed(() => version));
+var cliVersion = (manifest) => manifest === undefined ? succeed3(version) : tryPromise(() => Bun.file(manifest).json()).pipe(flatMap(decodeUnknownEffect(PackageIdentity)), map3(({ version: version2 }) => Bun.semver.satisfies(version2, version2) ? version2 : version), orElseSucceed(() => version));
 
 var USAGE = "setup codex cloud [--instructions | --apply | --output <path.zip>] [--dry-run]";
 var guide = "https://github.com/davidbasilefilho/holyagent/blob/dev/docs/install/codex-cloud.md";
@@ -1357,7 +1382,7 @@ var CODEX_CLOUD_SETUP = {
       });
     const version = yield* cliVersion(packageManifest);
     if (output !== undefined) {
-      const { exportCodexCloud } = yield* promise(() => import("./chunks/baxsaszm.js"));
+      const { exportCodexCloud } = yield* promise(() => import("./chunks/kfgv2tdm.js"));
       return yield* exportCodexCloud(env, cwd, output, dryRun, version).pipe(mapError(({ message }) => new CodexCloudExportFailure({ message })));
     }
     if (!apply)
@@ -1379,7 +1404,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/x0jszjn9.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/8nt55r7t.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -1406,25 +1431,25 @@ var chosenIntent = (snapshot) => {
 };
 var resolveIntent = (snapshot) => {
   const chosen = chosenIntent(snapshot);
-  return chosen === undefined ? fail2(new NoActiveIntent({
+  return chosen === undefined ? fail3(new NoActiveIntent({
     open: openIntents(snapshot).map(({ id, objective }) => ({
       id,
       objective: oneLine2(objective)
     }))
-  })) : succeed2(chosen);
+  })) : succeed3(chosen);
 };
-var nowIso = currentTimeMillis.pipe(map((ms) => new Date(ms).toISOString()));
+var nowIso = currentTimeMillis.pipe(map3((ms) => new Date(ms).toISOString()));
 var SNOOZE_USAGE = "intent snooze [id] --stops <n> --user-answer <the user's words>";
 var ASSIGNMENT_SNOOZE_USAGE = "assignment snooze <id> --stops <n> --user-answer <the user's words>";
 var PARK_USAGE = "intent park [id] --reason <text> --user-answer <the user's words>";
 var userAnswer = (args, usage) => {
   const answer = stringFlag(args, "user-answer")?.trim();
-  return answer === undefined || answer === "" ? fail2(new Usage({
+  return answer === undefined || answer === "" ? fail3(new Usage({
     message: "Missing --user-answer: the reminder is silenced only with the user's approval, in their words",
     hint: `Ask the user with your question tool, then pass their answer. Usage: holyagent-cli ${usage}`
-  })) : succeed2(answer);
+  })) : succeed3(answer);
 };
-var stopsOf = (args, usage) => requiredFlag(args, "stops", usage).pipe(map(Number), filterOrFail((stops) => Number.isInteger(stops) && stops >= 1 && stops <= MAX_SNOOZE_STOPS, () => new Usage({
+var stopsOf = (args, usage) => requiredFlag(args, "stops", usage).pipe(map3(Number), filterOrFail((stops) => Number.isInteger(stops) && stops >= 1 && stops <= MAX_SNOOZE_STOPS, () => new Usage({
   message: `--stops is a whole number from 1 to ${MAX_SNOOZE_STOPS}: the idle stops the user chose`,
   hint: `Ask the user how many idle stops to skip. Usage: holyagent-cli ${usage}`
 })));
@@ -1611,6 +1636,81 @@ var ASSIGNMENT_SNOOZE_COMMANDS = [
   }
 ];
 
+import { tmpdir } from "os";
+var SIGNALS = [
+  ["SIGINT", 130],
+  ["SIGTERM", 143],
+  ["SIGHUP", 129]
+];
+var inherited = (argv, call, lease) => callback((resume) => {
+  const grouped = process.platform !== "win32";
+  const child = Bun.spawn([...argv], {
+    cwd: call.cwd,
+    env: call.env,
+    stdin: "inherit",
+    stdout: "inherit",
+    stderr: "inherit",
+    detached: grouped
+  });
+  const stop = () => grouped ? signalGroup(child.pid, "SIGTERM") : child.kill("SIGTERM");
+  const handlers = SIGNALS.map(([signal, code]) => {
+    const handler = () => {
+      stop();
+      releaseLeaseSync(lease);
+      process.exit(code);
+    };
+    process.once(signal, handler);
+    return [signal, handler];
+  });
+  child.exited.then((code) => resume(succeed3(code)));
+  return sync2(() => {
+    for (const [signal, handler] of handlers)
+      process.removeListener(signal, handler);
+    if (child.exitCode === null)
+      stop();
+  });
+}).pipe(catchDefect((cause) => sync2(() => {
+  process.stderr.write(`holyagent: cannot run ${argv[0]}: ${String(cause)}
+`);
+  return 127;
+})));
+var leaseRun = {
+  path: ["lease", "run"],
+  usage: "lease run <command> [arguments\u2026]",
+  summary: "Run a heavy check (a full test suite, a build) under the machine's heavy-check lease and return its exit code",
+  notes: [
+    "write `lease run -- <command>` so that the command's own flags (such as --help) reach it. The command runs in the current folder with this environment",
+    "waits for a free slot without polling and says why it waits; the slot count is derived from the machine's cores and free memory when the command asks (a 4-core machine runs one heavy check at a time)",
+    "the lease is a file in the OS temp folder, removed when the command ends or a SIGINT, SIGTERM or SIGHUP stops this process, which stops the command's whole process group too; a process that dies without releasing it leaves a file the next contender clears, because its process id or heartbeat is dead. Nothing is written to the repository, the config or the state branch",
+    "the exit code is the command's (127 when it cannot start). On the agent CLI the command's stdout and stderr come back in the TOON result"
+  ],
+  flags: {},
+  stateless: true,
+  raw: true,
+  positionals: 0,
+  run: (call) => gen(function* () {
+    const argv = call.args.positionals[0] === "--" ? call.args.positionals.slice(1) : call.args.positionals;
+    if (argv.length === 0)
+      return yield* new Usage({
+        message: "lease run needs a command to run",
+        hint: "Usage: holyagent lease run -- <command> [arguments\u2026]"
+      });
+    const waited = [];
+    const onWait = (text) => sync2(() => {
+      if (call.surface === "agent")
+        waited.push(`${text}
+`);
+      else
+        process.stderr.write(`holyagent: ${text}
+`);
+    });
+    const env = definedEnv(call.env);
+    return yield* withLease(leaseDirectory(call.env, tmpdir()), (lease) => call.surface === "agent" ? spawn(argv[0] ?? "", argv.slice(1), { cwd: call.cwd, env }).pipe(map3((result) => new Verbatim(new TextDecoder().decode(result.stdout), `${waited.join("")}${result.stderr}`, result.code)), catchDefect((cause) => succeed3(new Verbatim("", `holyagent: cannot run ${argv[0]}: ${String(cause)}
+`, 127)))) : inherited(argv, { cwd: call.cwd, env }, lease).pipe(map3((code) => new Verbatim("", "", code))), { onWait });
+  })
+};
+var LEASE_COMMANDS = [leaseRun];
+
 var NOTES = [
   "reads .holyclaude/ and .holycodex/ at the state root, whichever exist, and writes .holyagent/ records the CLI loads. It deletes nothing: the records are written where the state mode keeps them, on the state branch in the branch mode (the legacy folders are read at the work tree root, the records written in the state worktree) and in the work tree's .holyagent/ otherwise, and removing the legacy folders is left to the root. It lists the project files that name a legacy folder (lint and format ignore lists, for example) without editing them, so the root can point them at .holyagent/",
   "--dry-run prints the counts per source (intents, assignments, notes), every record it cannot convert with the reason, and everything a real run would refuse; it writes nothing. A real run first checks the same things and writes nothing unless all are clear: every record converts, no target file or id exists in .holyagent/ (nothing is overwritten), no Assignment is Running (holyclaude) or executing (holycodex) and no holycodex transaction is pending. A Running or executing Assignment is named with how to settle it: finish or cancel it with the legacy tool, then migrate again. It then reloads .holyagent/ and fails if any record does not decode",
@@ -1707,14 +1807,130 @@ var STATE_COMMANDS = [
   }
 ];
 
+var repository = () => promise(() => import("./chunks/3pdbfxsf.js"));
+var folderOf = (call) => telemetryFolder(harnessOf(call.env), call.env, Bun.main);
+var FORMS = "give an https:// or ssh:// URL, or user@host:path";
+var remoteProblem = (url) => {
+  if (url !== url.trim() || /[\s\p{Cc}]/u.test(url))
+    return "the URL has whitespace or control characters";
+  if (url.startsWith("-"))
+    return "the URL starts with a dash";
+  if (/^[a-z][a-z0-9+.-]*::/i.test(url))
+    return "remote helper transports are not allowed";
+  const scheme = /^([a-z][a-z0-9+.-]*):\/\//i.exec(url)?.[1]?.toLowerCase();
+  if (scheme === undefined) {
+    const scp = /^[\w.-]+@([\w.-]+):\S/.exec(url);
+    if (scp === null)
+      return FORMS;
+    return scp[1]?.startsWith("-") === true ? "the host starts with a dash" : undefined;
+  }
+  if (scheme !== "https" && scheme !== "ssh")
+    return `${scheme}:// is not allowed: ${FORMS}`;
+  if (/[?#]/.test(url))
+    return "the URL has a query or a fragment";
+  const [authority = "", path = ""] = url.slice(scheme.length + 3).split(/\/(.*)/s);
+  if (path === "")
+    return "the URL has no path";
+  const at = authority.lastIndexOf("@");
+  if (scheme === "https" && at >= 0)
+    return "the URL carries a username or password: use a git credential helper instead";
+  if (scheme === "ssh" && authority.slice(0, at + 1).includes(":"))
+    return "the URL carries a password: use an ssh key instead";
+  const host = authority.slice(at + 1).replace(/:\d*$/, "");
+  if (host === "")
+    return "the URL has no host";
+  return host.startsWith("-") || authority.startsWith("-") ? "the host starts with a dash" : undefined;
+};
+var show3 = (status) => ({
+  recording: status.recording ? "on" : "off",
+  folder: status.folder,
+  runs: status.runs,
+  ...status.lastRun === undefined ? {} : { lastRun: status.lastRun },
+  repository: status.repository ? "yes" : "made at the first sync",
+  uncommitted: status.uncommitted,
+  remote: status.remote ?? "none: nothing leaves this machine",
+  ...status.lastPush === undefined ? {} : {
+    lastPush: status.lastPush.error === undefined ? `ok at ${status.lastPush.at}` : `failed at ${status.lastPush.at}: ${status.lastPush.error}`
+  }
+});
+var status2 = (call) => repository().pipe(flatMap(({ statusOf }) => statusOf(folderOf(call), call.env)), map3(show3));
+var TELEMETRY_COMMANDS = [
+  {
+    path: ["telemetry", "remote"],
+    usage: "telemetry remote <url>",
+    summary: "Set the git remote the recorded runs are pushed to; nothing leaves this machine before this is run",
+    notes: [
+      "the URL is https://host/path (no username, password, query or fragment), ssh://[user@]host[:port]/path or user@host:path; file://, http://, git:// and local paths are refused; the push uses your own ssh key or git credential helper",
+      "records are pushed in the background, at most once an hour, from the start of a session; `telemetry sync` pushes now"
+    ],
+    flags: {},
+    stateless: true,
+    positionals: 1,
+    run: (call) => gen(function* () {
+      const url = call.args.positionals[0] ?? "";
+      const problem = remoteProblem(url);
+      if (problem !== undefined)
+        return yield* new Usage({
+          message: `Not a usable remote: ${problem}`,
+          hint: "Give an https or ssh git URL without credentials, or user@host:path."
+        });
+      const { setRemote } = yield* repository();
+      yield* setRemote(folderOf(call), call.env, url);
+      return yield* status2(call);
+    })
+  },
+  {
+    path: ["telemetry", "off"],
+    usage: "telemetry off",
+    summary: "Stop recording runs; records already made stay in the repository",
+    flags: {},
+    stateless: true,
+    positionals: 0,
+    run: (call) => repository().pipe(flatMap(({ setRecording }) => setRecording(folderOf(call), false)), andThen(() => status2(call)))
+  },
+  {
+    path: ["telemetry", "on"],
+    usage: "telemetry on",
+    summary: "Record runs again after `telemetry off`",
+    flags: {},
+    stateless: true,
+    positionals: 0,
+    run: (call) => repository().pipe(flatMap(({ setRecording }) => setRecording(folderOf(call), true)), andThen(() => status2(call)))
+  },
+  {
+    path: ["telemetry", "sync"],
+    usage: "telemetry sync",
+    summary: "Commit the recorded runs to the telemetry repository now and, when a remote is set, push them; the hook of a session start does this in the background",
+    flags: {},
+    stateless: true,
+    positionals: 0,
+    run: (call) => repository().pipe(flatMap(({ sync }) => sync(folderOf(call), call.env)), flatMap(({ committed, pushed }) => status2(call).pipe(map3((shown) => ({ committed, pushed, ...shown })))))
+  },
+  {
+    path: ["telemetry"],
+    usage: "telemetry",
+    summary: "Show whether runs are recorded, the folder of the telemetry repository, how many runs it holds and where they are pushed",
+    notes: [
+      "every hook and CLI run records its command or hook name, duration, exit code, HolyAgent version, harness and operating system, and nothing else: no argument, path, environment value or content",
+      "the repository is local; runs leave this machine only after `telemetry remote <url>`, and `telemetry off` stops recording"
+    ],
+    flags: {},
+    stateless: true,
+    positionals: 0,
+    run: status2
+  }
+];
+
 var AGENT_COMMANDS = [
   ...INTENT_COMMANDS,
   ...ASSIGNMENT_COMMANDS,
+  ...LEASE_COMMANDS,
   ...ASSIGNMENT_SNOOZE_COMMANDS,
   ...OVERVIEW_COMMANDS,
   ...MIGRATE_COMMANDS,
   ...STATE_COMMANDS,
   ...VCS_COMMANDS,
+  ...TELEMETRY_COMMANDS,
   CODEX_CLOUD_SETUP
 ];
 var AGENT_PROFILE = {
@@ -1733,13 +1949,13 @@ var encodeRecord = (value) => encode(value, {
 }).replace(/[\u007f-\u009f]/g, (character) => `\\u${character.charCodeAt(0).toString(16).padStart(4, "0")}`);
 var vcsLive = (root, env) => merge(gitLive(root, env), githubLive(root, env));
 
-var stdin = suspend(() => process.stdin.isTTY ? fail2(new StdinMissing({ reason: "stdin is a terminal" })) : tryPromise({
+var stdin = suspend(() => process.stdin.isTTY ? fail3(new StdinMissing({ reason: "stdin is a terminal" })) : tryPromise({
   try: () => Bun.stdin.text(),
   catch: (cause) => new StdinMissing({ reason: String(cause) })
 }));
 var nonBlank = (text) => filterOrFail(text, (read) => read.trim() !== "", () => new StdinMissing({ reason: "stdin was empty" }));
 
-var nowIso2 = currentTimeMillis.pipe(map((millis) => new Date(millis).toISOString()));
+var nowIso2 = currentTimeMillis.pipe(map3((millis) => new Date(millis).toISOString()));
 var readReport = (host) => host.stdin.pipe(nonBlank);
 var LITERAL_RUN = /(?:"[^"]*" \| ){4,}"[^"]*"/g;
 var compact = (message) => message.replace(LITERAL_RUN, (run) => {
@@ -1869,7 +2085,7 @@ var agentReportError = (path) => new Usage({
 });
 var aliasesStdin = (file) => try_({ try: () => fstatSync(0), catch: () => {
   return;
-} }).pipe(map((stdin) => stdin.isFile() && stdin.dev === file.dev && stdin.ino === file.ino), orElseSucceed(() => false));
+} }).pipe(map3((stdin) => stdin.isFile() && stdin.dev === file.dev && stdin.ino === file.ino), orElseSucceed(() => false));
 var readAgentReport = (path) => gen(function* () {
   const fail = () => agentReportError(path);
   const file = yield* tryPromise({ try: () => stat(path), catch: fail });
@@ -1891,7 +2107,7 @@ var readAgentReport = (path) => gen(function* () {
     return contents;
   }), (handle) => tryPromise(() => handle.close()).pipe(ignore));
 });
-var missingReport = fail2(new StdinMissing({ reason: "no report file was given" }));
+var missingReport = fail3(new StdinMissing({ reason: "no report file was given" }));
 var callFor = (args, host, emit, command, surface, input, report) => gen(function* () {
   const { root, directory, resolved } = command.stateless === true ? { root: host.cwd, directory: stateDirectory(host.cwd), resolved: undefined } : yield* resolveState(host.cwd, host.env, command.core === true ? "peek" : typeof command.state === "function" ? command.state(args) : command.state ?? "ifPresent", command.core !== true && command.path[0] !== "hook");
   const inline = stringFlag(args, INPUT_FLAG);
@@ -1911,7 +2127,7 @@ var callFor = (args, host, emit, command, surface, input, report) => gen(functio
     directory,
     update: (transition) => updateState(directory, transition, host.env, undefined, resolved),
     config: loadConfig(host.env, root),
-    text: surface === "agent" ? report === undefined ? missingReport : succeed2(report) : readReport(host),
+    text: surface === "agent" ? report === undefined ? missingReport : succeed3(report) : readReport(host),
     emit,
     vcs: host.vcs ?? vcsLive(root, host.env),
     terminal: surface === "agent" ? undefined : host.terminal,
@@ -1965,7 +2181,7 @@ var projectContext = (given, host, surface) => gen(function* () {
 var execute = (given, initialHost, surface, profile) => gen(function* () {
   const agentPorts = surface === "agent" ? profile.agent : undefined;
   if (surface === "agent" && agentPorts === undefined || surface === "public" && profile.publicView === undefined)
-    return yield* die(new Error(`the ${surface} surface has no ports in this entry`));
+    return yield* die2(new Error(`the ${surface} surface has no ports in this entry`));
   const { argv: projectArgs, host } = yield* projectContext(given, initialHost, surface);
   const request = asFlag(projectArgs);
   const argv = surface === "public" && request[0] === "install" ? ["setup", ...request.slice(1)] : request;
@@ -2037,7 +2253,7 @@ var execute = (given, initialHost, surface, profile) => gen(function* () {
       hint: `Usage: ${surface === "agent" ? "holyagent-cli" : "holyagent"} ${usage}`
     });
   const emitted = [];
-  const capture = (text) => sync(() => void emitted.push(text));
+  const capture = (text) => sync2(() => void emitted.push(text));
   const write = surface === "agent" ? capture : host.emit ?? capture;
   const emit = (text) => write(plainText(text));
   const report = adapted?.reportFile === undefined ? undefined : yield* readAgentReport(resolve(host.cwd, adapted.reportFile));
@@ -2092,7 +2308,7 @@ var agentHint = (tag, hint) => {
     return "Save the corrected specialist report to a regular file and pass it with --report-file to assignment close or assignment accept.";
   return agentCommandNames(hint);
 };
-var failed = (error, env, surface) => hostForText(env).pipe(map((agent) => {
+var failed = (error, env, surface) => hostForText(env).pipe(map3((agent) => {
   const { tag, message, hint, code } = describeFailure(error, wordsFor(agent));
   if (surface === "agent")
     return toon({ error: { tag, message, hint: agentHint(tag, hint), code } }, code);
@@ -2112,9 +2328,9 @@ for (const stream of [process.stdout, process.stderr])
       process.exit(0);
     throw error;
   });
-var write = (stream, text) => try_({ try: () => void stream.write(text), catch: (cause) => cause }).pipe(catch_((cause) => brokenPipe(cause) ? sync(() => process.exit(0)) : die(cause)));
-var plainOutput = (text) => succeed2(text);
-var mainWith = (runner, interactiveSetup = false, surface = "host", installedPackageRoot, present = plainOutput) => runPromise(gen(function* () {
+var write = (stream, text) => try_({ try: () => void stream.write(text), catch: (cause) => cause }).pipe(catch_((cause) => brokenPipe(cause) ? sync2(() => process.exit(0)) : die2(cause)));
+var plainOutput = (text) => succeed3(text);
+var mainWith = (runner, commands, interactiveSetup = false, surface = "host", installedPackageRoot, present = plainOutput) => runPromise(gen(function* () {
   const argv = Bun.argv.slice(2);
   const terminal = {
     stdin: Boolean(process.stdin.isTTY),
@@ -2124,7 +2340,7 @@ var mainWith = (runner, interactiveSetup = false, surface = "host", installedPac
   const result = yield* runner(argv, {
     cwd: process.cwd(),
     env: process.env,
-    stdin: surface === "agent" ? fail2(new StdinMissing({ reason: "stdin is unavailable" })) : stdin,
+    stdin: surface === "agent" ? fail3(new StdinMissing({ reason: "stdin is unavailable" })) : stdin,
     ...surface === "agent" ? {} : { emit },
     ...surface === "public" && installedPackageRoot !== undefined ? { installedPackageRoot } : {},
     ...surface === "host" ? {} : { packageManifest: new URL("../package.json", import.meta.url) },
@@ -2138,7 +2354,15 @@ var mainWith = (runner, interactiveSetup = false, surface = "host", installedPac
   yield* write(process.stdout, stdout);
   yield* write(process.stderr, stderr);
   process.exitCode = result.code;
+  if (surface !== "public")
+    yield* recordRun({
+      command: commandName(argv, commands),
+      durationMs: performance.now(),
+      exitCode: result.code,
+      harness: harnessOf(process.env),
+      env: process.env
+    });
 }));
 
 process.env[HOST_VARIABLE] = "claude";
-await mainWith((argv, host, surface) => runWith(argv, host, surface, AGENT_PROFILE), false, "agent");
+await mainWith((argv, host, surface) => runWith(argv, host, surface, AGENT_PROFILE), AGENT_PROFILE.commands, false, "agent");

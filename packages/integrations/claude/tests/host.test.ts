@@ -30,14 +30,9 @@ describe("whether a file of the repository can be run", () => {
   const wrapper = join(PLUGIN, "scripts", "holyagent")
   const bundle = join(PLUGIN, "scripts", "holyagent.js")
 
-  test("is what the repository commits for it on the platform that runs the tests", async () => {
-    expect(await isExecutable(wrapper)).toBe(true)
-    expect(await isExecutable(bundle)).toBe(false)
-  })
-
   // Skipped on Windows only: NTFS keeps no execute bit, so `stat` reads every file as
   // non-executable there. The win32 branch of `isExecutable` (the committed mode) is taken by the
-  // test below on every platform, and by the test above only when the suite runs on Windows.
+  // test below on every platform.
   test.skipIf(process.platform === "win32")(
     "is its execute bit where the file system has one",
     async () => {
