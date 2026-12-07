@@ -45,6 +45,7 @@
     "c13"
   ],
   "specialist": {
+    "agentId": "ab6b07ddbf0f20b34",
     "model": "sonnet",
     "effort": "high",
     "startedAt": "2026-12-07T11:16:15.344Z"
