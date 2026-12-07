@@ -5,7 +5,7 @@
   "roleTask": "Librarian.research",
   "slug": "establish-from-the-official-claude-code",
   "objective": "Establish from the official Claude Code docs (code.claude.com) how a plugin hook can tell, at the end of a main-thread turn, that nothing is still running (no subagent, background agent, background shell or workflow), so a reminder fires only when the session is really idle, and how such a hook should return its reminder.",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [
     "Official Claude Code documentation: hooks reference (Stop, SubagentStop, SessionEnd, Notification and any idle or background-task events; their input fields such as stop_hook_active, background task or agent lists), plugin hooks, background tasks and agents. Also the Pi coding agent (@earendil-works/pi-coding-agent) extension events and Codex hooks if documented, for parity."
   ],
@@ -40,7 +40,9 @@
     "agentId": "a3d473ddab43396d3",
     "model": "sonnet",
     "effort": "medium",
-    "startedAt": "2026-12-07T11:16:31.889Z"
+    "startedAt": "2026-12-07T11:16:31.889Z",
+    "finishedAt": "2026-12-07T11:18:55.790Z"
   },
+  "result": "result: Claude Code's Stop hook input carries background_tasks and session_crons (https://code.claude.com/docs/en/hooks.md): idle only when both are present and empty; their entries cover shell, subagent, monitor, workflow, teammate, cloud session and MCP task. SessionEnd has only reason, discards output and has a 1.5 s budget. Stop channels: decision block + reason, hookSpecificOutput.additionalContext (continues the conversation), exit 2; guard with stop_hook_active and an own per-session marker; an 8-continuation cap applies. systemMessage on Stop unverified. Pi: agent_end (not final), agent_settled (final, notification-only), session_shutdown, ctx.isIdle(); no background-work list. Codex: Stop with stop_hook_active, decision block, reason, systemMessage as warning; SubagentStart/SubagentStop; SessionEnd advisory; no background-task field.\nblockers: none\nquestions: none\nevidence:\n[blocking] Which hook event fires when the main agent finishes a turn and which when the session ends, with their documented input fields, and whether any field or event reveals running background tasks, subagents or workflows: Stop (fields stop_hook_active, last_assistant_message, background_tasks, session_crons) and SessionEnd (reason only) per https://code.claude.com/docs/en/hooks.md; background_tasks[].type covers shell, subagent, monitor, workflow, teammate, cloud session and MCP task.\n[blocking] How a Stop-type hook can show text to the model or the user without blocking the stop or looping (decision block, additionalContext, systemMessage, stop_hook_active), with quoted docs: decision block plus reason, additionalContext (\"The conversation continues\"), exit 2, stop_hook_active guard and the 8-continuation cap; all continue the turn; systemMessage on Stop is unverified.\n[blocking] The equivalent events for Pi extensions and Codex hooks, or a plain statement that none is documented: Pi agent_end, agent_settled (final, notification-only), session_shutdown, ctx.isIdle(); Codex Stop with stop_hook_active, SubagentStart/SubagentStop, advisory SessionEnd; neither exposes a background-task list.\nc15: Partly: Claude Code's Stop hook can check background_tasks and session_crons for emptiness; showing the reminder costs an extra model turn unless systemMessage works on Stop; Pi and Codex lack a background-work field.\n",
   "createdAt": "2026-12-07T11:16:31.889Z"
 }
