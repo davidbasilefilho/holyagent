@@ -127,7 +127,8 @@
     "issued": 19,
     "assumptions": [
       "Incremental review keeps a findings ledger in the Assignment so each round sees which findings are open; there is no cap on rounds",
-      "Token accounting reads usage the host already records (Claude Code transcripts, Pi session data) at turn end; no other subscription or provider is added"
+      "Token accounting reads usage the host already records (Claude Code transcripts, Pi session data) at turn end; no other subscription or provider is added",
+      "c4 (cache affinity and soonest-reset routing in Pi's mixed routing) is consistent with c11: it reorders only providers the owner already subscribes to and configured in Pi; the owner confirmed it goes in"
     ]
   },
   "createdAt": "2026-12-07T16:29:09.091Z"
