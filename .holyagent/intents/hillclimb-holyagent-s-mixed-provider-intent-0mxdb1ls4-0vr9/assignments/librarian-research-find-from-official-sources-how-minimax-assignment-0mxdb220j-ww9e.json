@@ -1,0 +1,42 @@
+{
+  "id": "assignment-0mxdb220j-ww9e",
+  "intentId": "intent-0mxdb1ls4-0vr9",
+  "intentRevision": 1,
+  "roleTask": "Librarian.research",
+  "slug": "find-from-official-sources-how-minimax",
+  "objective": "Find, from official sources, how MiniMax, OpenCode Go and Z.ai are supported in the Pi coding agent, with exact provider ids, model ids, packages and extensions.",
+  "state": "Running",
+  "scope": [
+    "MiniMax: does MiniMax publish official Pi support (a Pi package, provider extension, docs page)? Exact model ids for MiniMax M4 and MiniMax M3.1 Flash, context and thinking support, API base URL and auth variable, coding plan. Any MiniMax extensions for Pi (tools such as search or vision). OpenCode Go: what it is (OpenCode's subscription), its models and whether Pi supports it as a provider and how. Z.ai: GLM models and the coding plan, Pi provider id and auth. For Pi itself: the built-in provider list and how extensions register providers, in the @earendil-works/pi-coding-agent repository docs."
+  ],
+  "constraints": [
+    "Separate sourced facts (URL and quote) from inference; say plainly when no official Pi support exists. Make no edits."
+  ],
+  "criteria": [
+    {
+      "text": "For each of MiniMax, OpenCode Go and Z.ai, states whether official Pi support exists, with the provider id, auth variable, model ids and package or extension names, each with an official source",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "States the exact model ids for MiniMax M4 and MiniMax M3.1 Flash with their limits and thinking support, or that a named model does not exist",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Lists each provider's relative strengths, limits and pricing tier that matter for assigning roles, with sources",
+      "blocking": false,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "medium",
+    "startedAt": "2026-12-07T13:27:39.188Z"
+  },
+  "createdAt": "2026-12-07T13:27:39.188Z"
+}
