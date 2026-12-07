@@ -1,0 +1,94 @@
+{
+  "id": "assignment-0mxd8fdrw-t3nx",
+  "intentId": "intent-0mxd5ybqd-b24a",
+  "intentRevision": 11,
+  "roleTask": "Worker.implementation",
+  "slug": "remind-the-owner-of-open-intents",
+  "objective": "Remind the owner of open Intents, Assignments and goals at the real end of a session's work, never while anything still runs, with user-approved snooze and park for items the user chooses to leave open.",
+  "state": "Running",
+  "scope": [
+    "Work only in the git worktree /home/user/holyagent-wip-reminder (branch wip/reminder); paths are relative to it. Make no commits. Research on the hook surfaces is at /home/user/holyagent-wip-reminder/.hook-research.md (sourced from code.claude.com/docs/en/hooks.md): Claude Code's Stop hook input carries background_tasks (types shell, subagent, monitor, workflow, teammate, cloud session, MCP task) and session_crons; both present and empty means nothing runs; either absent means unknown. Stop output: decision block with reason, or hookSpecificOutput.additionalContext, both continue the turn; guard with stop_hook_active and an own per-session marker; an 8-continuation cap exists. SessionEnd cannot show output. Pi: agent_end (not final), agent_settled (final, notification-only), session_shutdown, ctx.isIdle(). Codex: Stop with stop_hook_active and no background field; SubagentStart and SubagentStop exist. Build: (1) a Claude Code Stop hook in the generated plugin (packages/integrations/claude/src/generate.ts writes hooks/hooks.json; the hook entry point is packages/runtime/src/cli/hook.ts) that, only when background_tasks and session_crons are both present and empty and stop_hook_active is false, lists the Intents, Assignments and goal criteria opened or used in this session that are still open, not snoozed and not parked, and makes the root act on them (close or update them, or ask the user through the question tool whether to snooze or park each); it fires at most once per idle stop and never loops; (2) the record of which items a session opened or used (design it from the existing hook state, such as the PostToolUse Agent hook that records spawns and the session ids in hook payloads; Intents and Assignments created, dispatched, updated or put in use count); (3) holyagent-cli commands to snooze an item for N idle stops (N chosen when asked) and to park an Intent with the user's reason and resume it, each refusing without a --user-answer quoting the user's approval, recorded in state so the record survives sessions and handoffs, with parked items shown in intent show and list; (4) the same reminder on Pi through the extension when Pi can tell that no agent work runs (ctx.isIdle and the extension's own specialist tracking), and on Codex only if the Codex integration ships hooks and can track subagents through SubagentStart and SubagentStop; otherwise document the gap."
+  ],
+  "constraints": [
+    "User's words, binding: 'tem como fazer um hook pra lembrar que tem intent/assignment/goal aberto que foi aberto na sessão que o agente está? tipo, lembrar o dono do item que não fechou ainda as coisas. mas só quando realmente termina a sessão e não tem subagente ou tarefa rodando no segundo plano ou primeiro plano sla'; 'não só ao hillclimb, no holyagent geral. para não ter como esquecer de fechar. e se puder colocar uma função de snooze que o agente pede permissão para o usuário colocar esse snooze. que daí deixa mais N paradas de sessão (N decidido na hora) sem o lembrete. ou isso ou uma solução melhor para problemas realmente não resolvidos que o usuário deixa deixarem em aberto'; 'é importante não dar esse lembrete quando tem tarefa rodando no segundo ou primeiro ou sla plano'; 'mas naquela sessão ou sendo filho dessa sessão' (work running in the session or as its children suppresses the reminder).",
+    "When the hook cannot tell that nothing runs (fields absent, unreadable state), it stays silent. A failure in the hook never blocks the stop or breaks the session.",
+    "Do not edit packages/runtime/src/instructions, packages/runtime/src/cli/sessioncontext.ts, packages/integrations/claude/src/agents.ts or packages/integrations/claude/tests (another writer owns them). Put your tests in new files under packages/runtime/tests and packages/integrations/pi/tests, and report the exact changes needed in packages/integrations/claude/tests (for example hooks.test.ts and plugin.test.ts expectations for the new Stop hook) and the root instruction lines that should name the new commands.",
+    "Use Effect and Effect Schema per AGENTS.md (decode with onExcessProperty error, tagged errors, no try/catch or async functions in runtime and CLI source), JSDoc on exported items, Bun APIs. Keep existing state files readable (add fields as optional with defaults).",
+    "Gates: PATH=$HOME/.local/bin:$PATH bunx --no-install mise run build, then mise run verify, in this worktree. Tests in packages/integrations/claude/tests that pin hooks.json may fail only because of the new Stop hook; list each such failure with the needed change."
+  ],
+  "criteria": [
+    {
+      "text": "With open Intents or Assignments opened or used in this session, the Stop hook reminds the root only when background_tasks and session_crons are present and empty and stop_hook_active is false; with any running task, cron, child cloud session or absent field it prints nothing",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Items opened in other sessions, closed items, snoozed items (until their N idle stops pass) and parked Intents are not in the reminder",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Snooze and park commands refuse without a --user-answer, record the answer, count snoozed idle stops down per idle stop, and park lasts until resume; parked items are visible in intent show and list",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The reminder fires at most once per idle stop, never loops, and a hook error never blocks the stop",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Pi gets the same reminder when it can tell no agent work runs, and Codex either gets it or the gap is documented with the reason",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Tests cover idle versus each kind of running task, absent fields, session scoping, snooze countdown, park and resume, the user-answer refusal and the no-loop guard",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "mise run build and mise run verify pass except failures in packages/integrations/claude/tests caused only by the new Stop hook, each reported with its needed change",
+      "blocking": true,
+      "dimension": "repo-standards"
+    },
+    {
+      "text": "docs/hooks.md and docs/handoff.md describe the reminder, snooze and park",
+      "blocking": false,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "packages/core/src/state",
+    "packages/core/src/domain",
+    "packages/core/src/index.ts",
+    "packages/runtime/src/cli/hook.ts",
+    "packages/runtime/src/cli/hook-payload.ts",
+    "packages/runtime/src/cli/intent.ts",
+    "packages/runtime/src/cli/commands.ts",
+    "packages/runtime/src/cli/views.ts",
+    "packages/runtime/src/cli/status-views.ts",
+    "packages/runtime/tests/intent.test.ts",
+    "packages/runtime/tests/reminder.test.ts",
+    "packages/runtime/tests/reminder-cli.test.ts",
+    "packages/integrations/claude/src/generate.ts",
+    "packages/integrations/pi/src/extension.ts",
+    "packages/integrations/pi/tests/reminder.test.ts",
+    "packages/integrations/codex/src",
+    "docs/hooks.md",
+    "docs/handoff.md"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "serves": [
+    "c15",
+    "c16"
+  ],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "high",
+    "startedAt": "2026-12-07T12:14:02.108Z"
+  },
+  "createdAt": "2026-12-07T12:14:02.108Z"
+}
