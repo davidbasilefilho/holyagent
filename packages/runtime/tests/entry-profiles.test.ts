@@ -48,7 +48,14 @@ describe("the entries that load only the commands of their surface", () => {
     const names = AGENT_PROFILE.commands.map(({ path }) => path.join(" "))
     expect(names).toContain("lease run")
     expect(names).toContain("telemetry")
-    for (const sub of ["remote", "on", "off", "sync"]) expect(names).toContain(`telemetry ${sub}`)
+    for (const sub of ["remote", "on", "off", "sync", "report"])
+      expect(names).toContain(`telemetry ${sub}`)
+    for (const name of ["usage", "context"]) expect(names).toContain(name)
+    // The hook entry carries the telemetry report, which loads its modules when it runs, and no more.
+    const hooks = HOOK_PROFILE.commands.map(({ path }) => path.join(" "))
+    expect(hooks).toContain("telemetry report")
+    expect(hooks).not.toContain("usage")
+    expect(hooks).not.toContain("context")
   })
 
   test("the hook profile answers help and an unknown hook exactly as the full command set does", async () => {

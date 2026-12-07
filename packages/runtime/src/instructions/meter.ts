@@ -4,13 +4,9 @@ import {
   ROOT_TAKEOVER,
   SESSION_REMINDER,
 } from "../cli/sessioncontext.ts"
-import { piRootCore } from "../hooks/pi-context.ts"
+import { PI_REMINDERS, piRootCore } from "../hooks/pi-context.ts"
 import { ROOT_CORE } from "./claude-5.5/root-core.ts"
 import type { Family, PiFamily } from "./families.ts"
-import gpt62Reminder from "./gpt-6.2/session-reminder.md" with { type: "text" }
-import gptReminder from "./gpt-6/session-reminder.md" with { type: "text" }
-import kimiReminder from "./kimi-k3.1/session-reminder.md" with { type: "text" }
-import { stripCitations } from "./skills.ts"
 
 /** The harnesses that inject text at session start: Claude Code's hook and Pi's extension. */
 export type MeterHarness = "claude" | "pi"
@@ -73,12 +69,6 @@ const row = (
   }
 }
 
-const piReminders: Readonly<Record<PiFamily, string>> = {
-  "kimi-k3.1": stripCitations(kimiReminder).trim(),
-  "gpt-6": stripCitations(gptReminder).trim(),
-  "gpt-6.2": stripCitations(gpt62Reminder).trim(),
-}
-
 const PI_FAMILIES: ReadonlyArray<PiFamily> = ["kimi-k3.1", "gpt-6", "gpt-6.2"]
 
 /**
@@ -103,7 +93,7 @@ export const contextMeter = (piRoot: string): ContextMeter => ({
     ...PI_FAMILIES.map((family) =>
       row(family, "pi", [
         ["root core", piRootCore(piRoot, family)],
-        ["session reminder", piReminders[family]],
+        ["session reminder", PI_REMINDERS[family]],
       ]),
     ),
   ],

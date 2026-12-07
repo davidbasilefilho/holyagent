@@ -5,10 +5,10 @@ import {
   OFF_FILE,
   SYNCED_FILE,
   EVENTS_FOLDER
-} from "./tgwtm6ds.js";
+} from "./6t27vq5j.js";
 import {
   spawn
-} from "./0d6427w5.js";
+} from "./gq3g4dwy.js";
 import {
   TaggedError,
   succeed3,
@@ -22,11 +22,11 @@ import {
   ignore,
   orElseSucceed,
   timeoutOrElse
-} from "./br4r30rc.js";
+} from "./vp6545rf.js";
 
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "fs";
 import { join } from "path";
-class TelemetryFailed extends TaggedError("TelemetryFailed") {
+class TelemetryFailed2 extends TaggedError("TelemetryFailed") {
   get message() {
     return `Telemetry ${this.step} failed: ${this.detail}`;
   }
@@ -55,29 +55,29 @@ var git = (folder, env, args) => spawn("git", [...IDENTITY, ...args], { cwd: fol
   stdout: new TextDecoder().decode(stdout).trim(),
   stderr: stderr.trim()
 })));
-var gitOk = (step, folder, env, args) => git(folder, env, args).pipe(flatMap((result) => result.code === 0 ? succeed3(result.stdout) : fail3(new TelemetryFailed({ step, detail: result.stderr || `exit ${result.code}` }))));
+var gitOk = (step, folder, env, args) => git(folder, env, args).pipe(flatMap((result) => result.code === 0 ? succeed3(result.stdout) : fail3(new TelemetryFailed2({ step, detail: result.stderr || `exit ${result.code}` }))));
 var ensureFolder = (folder) => try_({
   try: () => void mkdirSync(folder, { recursive: true }),
-  catch: (cause) => new TelemetryFailed({ step: "folder", detail: String(cause) })
+  catch: (cause) => new TelemetryFailed2({ step: "folder", detail: String(cause) })
 });
 var ensureRepository = (folder, env) => existsSync(join(folder, ".git")) ? void_ : ensureFolder(folder).pipe(andThen(gitOk("init", folder, env, ["init", "-q"])));
-var isRecording = (folder) => !existsSync(join(folder, OFF_FILE));
-var setRecording = (folder, on) => ensureFolder(folder).pipe(andThen(try_({
+var isRecording2 = (folder) => !existsSync(join(folder, OFF_FILE));
+var setRecording2 = (folder, on) => ensureFolder(folder).pipe(andThen(try_({
   try: () => on ? rmSync(join(folder, OFF_FILE), { force: true }) : writeFileSync(join(folder, OFF_FILE), ""),
-  catch: (cause) => new TelemetryFailed({ step: "setting", detail: String(cause) })
+  catch: (cause) => new TelemetryFailed2({ step: "setting", detail: String(cause) })
 })));
-var setRemote = (folder, env, url) => gen(function* () {
+var setRemote2 = (folder, env, url) => gen(function* () {
   yield* ensureRepository(folder, env);
   const known = (yield* git(folder, env, ["remote", "get-url", "origin"])).code === 0;
   yield* gitOk("remote", folder, env, ["remote", known ? "set-url" : "add", "origin", url]);
   rmSync(join(folder, SYNCED_FILE), { force: true });
 });
-var remoteOf = (folder, env) => existsSync(join(folder, ".git")) ? git(folder, env, ["remote", "get-url", "origin"]).pipe(map3(({ code, stdout }) => code === 0 && stdout !== "" ? stdout.replace(/\/\/[^/@]*@/, "//") : undefined)) : succeed3(undefined);
+var remoteOf2 = (folder, env) => existsSync(join(folder, ".git")) ? git(folder, env, ["remote", "get-url", "origin"]).pipe(map3(({ code, stdout }) => code === 0 && stdout !== "" ? stdout.replace(/\/\/[^/@]*@/, "//") : undefined)) : succeed3(undefined);
 var eventFiles = (folder) => existsSync(join(folder, EVENTS_FOLDER)) ? readdirSync(join(folder, EVENTS_FOLDER)).filter((name) => name.endsWith(".jsonl")).toSorted() : [];
 var readJson = (file) => try_(() => JSON.parse(readFileSync(file, "utf8"))).pipe(orElseSucceed(() => {
   return;
 }));
-var statusOf = (folder, env) => gen(function* () {
+var statusOf2 = (folder, env) => gen(function* () {
   const files = eventFiles(folder);
   const lines = files.flatMap((name) => readFileSync(join(folder, EVENTS_FOLDER, name), "utf8").split(`
 `).filter(Boolean));
@@ -87,19 +87,19 @@ var statusOf = (folder, env) => gen(function* () {
   const repository = existsSync(join(folder, ".git"));
   const dirty = repository ? (yield* git(folder, env, ["status", "--porcelain", "--", EVENTS_FOLDER])).stdout : "";
   return {
-    recording: isRecording(folder) && !optedOut(env),
+    recording: isRecording2(folder) && !optedOut(env),
     folder,
     runs: lines.length,
     lastRun: last?.at,
     repository,
     uncommitted: repository ? dirty.split(`
 `).filter(Boolean).length : files.length,
-    remote: yield* remoteOf(folder, env),
+    remote: yield* remoteOf2(folder, env),
     lastPush: yield* readJson(join(folder, PUSH_FILE))
   };
 });
-var sync = (folder, env) => gen(function* () {
-  if (optedOut(env) || !isRecording(folder) || eventFiles(folder).length === 0)
+var sync2 = (folder, env) => gen(function* () {
+  if (optedOut(env) || !isRecording2(folder) || eventFiles(folder).length === 0)
     return { committed: false, pushed: false };
   yield* ensureRepository(folder, env);
   yield* gitOk("add", folder, env, ["add", "-A", "--", EVENTS_FOLDER]);
@@ -112,7 +112,7 @@ var sync = (folder, env) => gen(function* () {
       "-m",
       `telemetry: runs up to ${new Date().toISOString()}`
     ]);
-  if ((yield* remoteOf(folder, env)) === undefined)
+  if ((yield* remoteOf2(folder, env)) === undefined)
     return { committed: changed, pushed: false };
   const pushed = yield* git(folder, env, [
     "-c",
@@ -128,18 +128,11 @@ var sync = (folder, env) => gen(function* () {
   const at = new Date().toISOString();
   yield* try_(() => writeFileSync(join(folder, PUSH_FILE), JSON.stringify(pushed.code === 0 ? { at } : { at, error: pushed.stderr || `exit ${pushed.code}` }))).pipe(ignore);
   if (pushed.code !== 0)
-    return yield* new TelemetryFailed({
+    return yield* new TelemetryFailed2({
       step: "push",
       detail: pushed.stderr || `exit ${pushed.code}`
     });
   return { committed: changed, pushed: true };
 });
-export {
-  TelemetryFailed,
-  isRecording,
-  remoteOf,
-  setRecording,
-  setRemote,
-  statusOf,
-  sync
-};
+
+export { TelemetryFailed2, isRecording2, setRecording2, setRemote2, remoteOf2, statusOf2, sync2 };

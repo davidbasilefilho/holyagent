@@ -67,9 +67,6 @@ import {
   reconcile,
   stateMode,
   stateBranch,
-  escapeString,
-  rawString,
-  encode,
   migrate,
   executionConfig,
   makeContext,
@@ -87,7 +84,32 @@ import {
   WithTrailer,
   Verbatim,
   Streamed
-} from "./chunks/q20nhdbt.js";
+} from "./chunks/sz8rwc78.js";
+import {
+  StateIo,
+  hasCode,
+  RoleTask,
+  nativeEnvValue,
+  definedEnv,
+  homeDirectory
+} from "./chunks/y5jzk47w.js";
+import"./chunks/w7cenmkw.js";
+import {
+  harnessOf,
+  telemetryFolder,
+  commandName,
+  recordRun
+} from "./chunks/6t27vq5j.js";
+import {
+  PI_ROOT_PLACEHOLDER,
+  encodeRecord
+} from "./chunks/as3jj5ga.js";
+import {
+  spawn
+} from "./chunks/gq3g4dwy.js";
+import {
+  version
+} from "./chunks/e9sjzrvw.js";
 import {
   decodeUnknownEffect,
   decodeUnknownOption,
@@ -97,35 +119,21 @@ import {
   Struct,
   Literals,
   isPattern,
-  fromJsonString,
-  StateIo,
-  hasCode,
-  RoleTask,
-  nativeEnvValue,
-  definedEnv,
-  homeDirectory
-} from "./chunks/b3tahrxm.js";
-import {
-  harnessOf,
-  telemetryFolder,
-  commandName,
-  recordRun
-} from "./chunks/tgwtm6ds.js";
-import {
-  spawn
-} from "./chunks/0d6427w5.js";
+  fromJsonString
+} from "./chunks/b4n271qb.js";
 import {
   isNone,
   isSome,
   TaggedError,
   pretty,
   merge,
+  all,
   forEach,
   promise,
   tryPromise,
   succeed3,
   suspend,
-  sync2,
+  sync3,
   void_,
   callback,
   gen,
@@ -147,9 +155,8 @@ import {
   provide,
   provideService,
   acquireUseRelease,
-  runPromise,
-  version
-} from "./chunks/br4r30rc.js";
+  runPromise
+} from "./chunks/vp6545rf.js";
 
 var HOST_VARIABLE = "HOLYAGENT_HOST";
 var agentHostOf = (env) => {
@@ -1382,7 +1389,7 @@ var CODEX_CLOUD_SETUP = {
       });
     const version = yield* cliVersion(packageManifest);
     if (output !== undefined) {
-      const { exportCodexCloud } = yield* promise(() => import("./chunks/gxgq1bx2.js"));
+      const { exportCodexCloud } = yield* promise(() => import("./chunks/p8kjnzh5.js"));
       return yield* exportCodexCloud(env, cwd, output, dryRun, version).pipe(mapError(({ message }) => new CodexCloudExportFailure({ message })));
     }
     if (!apply)
@@ -1404,7 +1411,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/g8zkdzav.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/jnyt9mfj.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -1663,13 +1670,13 @@ var inherited = (argv, call, lease) => callback((resume) => {
     return [signal, handler];
   });
   child.exited.then((code) => resume(succeed3(code)));
-  return sync2(() => {
+  return sync3(() => {
     for (const [signal, handler] of handlers)
       process.removeListener(signal, handler);
     if (child.exitCode === null)
       stop();
   });
-}).pipe(catchDefect((cause) => sync2(() => {
+}).pipe(catchDefect((cause) => sync3(() => {
   process.stderr.write(`holyagent: cannot run ${argv[0]}: ${String(cause)}
 `);
   return 127;
@@ -1696,7 +1703,7 @@ var leaseRun = {
         hint: "Usage: holyagent lease run -- <command> [arguments\u2026]"
       });
     const waited = [];
-    const onWait = (text) => sync2(() => {
+    const onWait = (text) => sync3(() => {
       if (call.surface === "agent")
         waited.push(`${text}
 `);
@@ -1807,8 +1814,24 @@ var STATE_COMMANDS = [
   }
 ];
 
-var repository = () => promise(() => import("./chunks/3pdbfxsf.js"));
+var repository = () => promise(() => import("./chunks/jmg7ky3y.js"));
 var folderOf = (call) => telemetryFolder(harnessOf(call.env), call.env, Bun.main);
+var reporting = () => all([
+  promise(() => import("./chunks/7w5pn00k.js")),
+  promise(() => import("./chunks/txzvwdg7.js"))
+]);
+var topOf = (call) => gen(function* () {
+  const given = stringFlag(call.args, "top");
+  if (given === undefined)
+    return;
+  const top = /^[1-9]\d*$/.test(given) ? Number(given) : Number.NaN;
+  if (!Number.isSafeInteger(top))
+    return yield* new Usage({
+      message: `--top needs a whole number of one or more, got ${given}`,
+      hint: "Usage: telemetry report [--json] [--top N]"
+    });
+  return top;
+});
 var FORMS = "give an https:// or ssh:// URL, or user@host:path";
 var remoteProblem = (url) => {
   if (url !== url.trim() || /[\s\p{Cc}]/u.test(url))
@@ -1855,6 +1878,31 @@ var show3 = (status) => ({
 });
 var status2 = (call) => repository().pipe(flatMap(({ statusOf }) => statusOf(folderOf(call), call.env)), map3(show3));
 var TELEMETRY_COMMANDS = [
+  {
+    path: ["telemetry", "report"],
+    usage: "telemetry report [--json] [--top N]",
+    summary: "Report the recorded runs: the slowest commands and hooks by p50 and p95, failures by exit code and a comparison between HolyAgent versions",
+    output: "the report as text, or with --json as indented JSON; both are the text of stdout (on the agent CLI, inside the TOON result)",
+    notes: [
+      "--top N lists the N slowest commands and N slowest hooks (10 by default)",
+      "reads only the run records in the local telemetry folder; a line that cannot be read is counted as skipped, and nothing is sent anywhere"
+    ],
+    flags: { json: "boolean", top: "string" },
+    stateless: true,
+    positionals: 0,
+    run: (call) => gen(function* () {
+      const top = yield* topOf(call);
+      const [{ loadRecords }, report] = yield* reporting();
+      const { records, skipped } = yield* loadRecords(folderOf(call));
+      const made = report.telemetryReport(records, {
+        skipped,
+        ...top === undefined ? {} : { top }
+      });
+      const text = booleanFlag(call.args, "json") ? report.renderReportJson(made) : report.renderReportText(made);
+      return new Verbatim(`${text}
+`, "", 0);
+    })
+  },
   {
     path: ["telemetry", "remote"],
     usage: "telemetry remote <url>",
@@ -1921,6 +1969,65 @@ var TELEMETRY_COMMANDS = [
   }
 ];
 
+import { dirname } from "path";
+import { fileURLToPath } from "url";
+var usageModules = () => all([
+  promise(() => import("./chunks/38t7p7k1.js")),
+  promise(() => import("./chunks/r6t068xm.js"))
+]);
+var meterModule = () => promise(() => import("./chunks/dc5krkgg.js"));
+var piRootOf = (call) => gen(function* () {
+  if (call.installedPackageRoot !== undefined)
+    return call.installedPackageRoot;
+  const manifest = call.packageManifest;
+  if (manifest === undefined)
+    return PI_ROOT_PLACEHOLDER;
+  const present = yield* promise(() => Bun.file(manifest).exists());
+  return present ? dirname(fileURLToPath(manifest)) : PI_ROOT_PLACEHOLDER;
+});
+var USAGE_COMMANDS = [
+  {
+    path: ["usage"],
+    usage: "usage [--json]",
+    summary: "Total the tokens the Claude Code and Pi session files on this machine record, per provider and model, with per-turn averages and cumulative series",
+    output: "the report as text, or with --json as indented JSON; both are the text of stdout (on the agent CLI, inside the TOON result)",
+    notes: [
+      "reads the local session files of the current user (`CLAUDE_CONFIG_DIR` or ~/.claude, `PI_CODING_AGENT_DIR` or ~/.pi/agent); nothing is sent anywhere and no provider is called",
+      "the output holds counts, timestamps and provider and model names only: no message text, path or other content of a session"
+    ],
+    flags: { json: "boolean" },
+    stateless: true,
+    positionals: 0,
+    run: (call) => gen(function* () {
+      const [{ loadSessions }, report] = yield* usageModules();
+      const { sessions, unreadable } = yield* loadSessions(call.env);
+      const made = report.usageReport(sessions, unreadable);
+      const text = booleanFlag(call.args, "json") ? report.renderUsageJson(made) : report.renderUsageText(made);
+      return new Verbatim(`${text}
+`, "", 0);
+    })
+  },
+  {
+    path: ["context"],
+    usage: "context [--json]",
+    summary: "Measure the text a session start injects for each model family and harness against the context budget",
+    output: "the meter as text, or with --json as indented JSON; both are the text of stdout (on the agent CLI, inside the TOON result)",
+    notes: [
+      "Pi's sizes use the installed package folder when this CLI runs from one (its length changes the size of the core), else the unfilled placeholder"
+    ],
+    flags: { json: "boolean" },
+    stateless: true,
+    positionals: 0,
+    run: (call) => gen(function* () {
+      const meter = yield* meterModule();
+      const measured = meter.contextMeter(yield* piRootOf(call));
+      const text = booleanFlag(call.args, "json") ? meter.renderMeterJson(measured) : meter.renderMeterText(measured);
+      return new Verbatim(`${text}
+`, "", 0);
+    })
+  }
+];
+
 var AGENT_COMMANDS = [
   ...INTENT_COMMANDS,
   ...ASSIGNMENT_COMMANDS,
@@ -1931,6 +2038,7 @@ var AGENT_COMMANDS = [
   ...STATE_COMMANDS,
   ...VCS_COMMANDS,
   ...TELEMETRY_COMMANDS,
+  ...USAGE_COMMANDS,
   CODEX_CLOUD_SETUP
 ];
 var AGENT_PROFILE = {
@@ -1944,9 +2052,6 @@ import { resolve } from "path";
 
 var PI_PROJECT_FLAG = "--project";
 var projectOf = (args) => args[0] === PI_PROJECT_FLAG && args[1] !== undefined ? { directory: args[1], rest: args.slice(2) } : { directory: undefined, rest: args };
-var encodeRecord = (value) => encode(value, {
-  replacer: (_key, item) => typeof item === "string" && /[\u007f-\u009f]/.test(item) ? rawString(`"${escapeString(item)}"`) : item
-}).replace(/[\u007f-\u009f]/g, (character) => `\\u${character.charCodeAt(0).toString(16).padStart(4, "0")}`);
 var vcsLive = (root, env) => merge(gitLive(root, env), githubLive(root, env));
 
 var stdin = suspend(() => process.stdin.isTTY ? fail3(new StdinMissing({ reason: "stdin is a terminal" })) : tryPromise({
@@ -2253,7 +2358,7 @@ var execute = (given, initialHost, surface, profile) => gen(function* () {
       hint: `Usage: ${surface === "agent" ? "holyagent-cli" : "holyagent"} ${usage}`
     });
   const emitted = [];
-  const capture = (text) => sync2(() => void emitted.push(text));
+  const capture = (text) => sync3(() => void emitted.push(text));
   const write = surface === "agent" ? capture : host.emit ?? capture;
   const emit = (text) => write(plainText(text));
   const report = adapted?.reportFile === undefined ? undefined : yield* readAgentReport(resolve(host.cwd, adapted.reportFile));
@@ -2328,7 +2433,7 @@ for (const stream of [process.stdout, process.stderr])
       process.exit(0);
     throw error;
   });
-var write = (stream, text) => try_({ try: () => void stream.write(text), catch: (cause) => cause }).pipe(catch_((cause) => brokenPipe(cause) ? sync2(() => process.exit(0)) : die2(cause)));
+var write = (stream, text) => try_({ try: () => void stream.write(text), catch: (cause) => cause }).pipe(catch_((cause) => brokenPipe(cause) ? sync3(() => process.exit(0)) : die2(cause)));
 var plainOutput = (text) => succeed3(text);
 var mainWith = (runner, commands, interactiveSetup = false, surface = "host", installedPackageRoot, present = plainOutput) => runPromise(gen(function* () {
   const argv = Bun.argv.slice(2);

@@ -236,6 +236,8 @@ export const HOOK_COMMANDS: ReadonlyArray<Command> = [
           [intentInUse(snapshot), ...touched.intents].filter((id) => id !== undefined),
         )
         const others = otherOpenIntents(snapshot.project, snapshot.links, used)
+        // The current time lets the notice mark an Intent idle for seven days or more as stale.
+        const now = new Date(yield* Clock.currentTimeMillis).toISOString()
         const reconcile = resumed
           ? reconcileRows(snapshot.project.assignments, CLAUDE_WORDS)
           : undefined
@@ -252,7 +254,7 @@ export const HOOK_COMMANDS: ReadonlyArray<Command> = [
         // The notice is narrowed, then dropped, before the context passes the budget: the status
         // gives way to the notice's counts first, never the notice to the status.
         const additionalContext =
-          NOTICE_SHAPES.map((shape) => build(openIntentsNotice(others, shape))).find(
+          NOTICE_SHAPES.map((shape) => build(openIntentsNotice(others, shape, now))).find(
             (text) => text.length <= CONTEXT_BUDGET,
           ) ?? build(undefined)
         return output({ hookEventName: "SessionStart", additionalContext })

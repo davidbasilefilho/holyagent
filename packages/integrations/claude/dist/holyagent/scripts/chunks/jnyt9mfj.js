@@ -75,7 +75,28 @@ import {
   choiceFlag,
   shellLive,
   Verbatim
-} from "./q20nhdbt.js";
+} from "./sz8rwc78.js";
+import {
+  firstNonEmpty,
+  nativeEnvValue,
+  definedEnv,
+  homeDirectory,
+  nativeUserHome,
+  SetupFailure
+} from "./y5jzk47w.js";
+import"./w7cenmkw.js";
+import {
+  CODEX_ASSET_VERSION,
+  CODEX_MARKETPLACE,
+  CODEX_PLUGIN,
+  CODEX_MODEL,
+  CODEX_DEFAULT_EFFORT,
+  CODEX_STARTUP_NOTE,
+  codexHolyAgentOnlyMarketplaceFiles,
+  codexMarketplaceFiles,
+  codexRoleFiles
+} from "./26v5bkrg.js";
+import"./q768as0g.js";
 import {
   is,
   decodeUnknownEffect,
@@ -98,25 +119,8 @@ import {
   Literals,
   isPattern,
   Int,
-  fromJsonString,
-  firstNonEmpty,
-  nativeEnvValue,
-  definedEnv,
-  homeDirectory,
-  nativeUserHome,
-  SetupFailure
-} from "./b3tahrxm.js";
-import {
-  CODEX_ASSET_VERSION,
-  CODEX_MARKETPLACE,
-  CODEX_PLUGIN,
-  CODEX_MODEL,
-  CODEX_DEFAULT_EFFORT,
-  CODEX_STARTUP_NOTE,
-  codexHolyAgentOnlyMarketplaceFiles,
-  codexMarketplaceFiles,
-  codexRoleFiles
-} from "./a3ka8js8.js";
+  fromJsonString
+} from "./b4n271qb.js";
 import {
   isNone,
   isSome,
@@ -132,7 +136,7 @@ import {
   tryPromise,
   succeed3,
   suspend,
-  sync2,
+  sync3,
   void_,
   callback,
   never,
@@ -167,7 +171,7 @@ import {
   uninterruptible,
   runPromise,
   fn
-} from "./br4r30rc.js";
+} from "./vp6545rf.js";
 
 import { join as join8 } from "path";
 import { realpath, stat as stat2 } from "fs/promises";
@@ -937,7 +941,7 @@ var liveHost = {
     catch: (cause) => failed(`cannot create ${path}: ${reason(cause)}`)
   }).pipe(asVoid),
   removeDirectory: (path) => tryPromise(() => rm(path, { recursive: true, force: true, maxRetries: 5 })).pipe(ignore),
-  signals: acquireRelease(sync2(() => {
+  signals: acquireRelease(sync3(() => {
     const received = makeUnsafe();
     const handlers = SIGNALS.map(([name, code]) => {
       const handler = () => void doneUnsafe(received, succeed3(code));
@@ -945,7 +949,7 @@ var liveHost = {
       return [name, handler];
     });
     return { received, handlers };
-  }), ({ handlers }) => sync2(() => {
+  }), ({ handlers }) => sync3(() => {
     for (const [name, handler] of handlers)
       process.off(name, handler);
   })).pipe(map3(({ received }) => _await(received))),
@@ -980,7 +984,7 @@ var browseRelaySafe = (port) => callback((resume) => {
     });
   });
   request.once("error", (error) => resume(succeed3(error.code === "ECONNREFUSED")));
-  return sync2(() => {
+  return sync3(() => {
     request.destroy();
   });
 }).pipe(timeoutOption(800), map3(getOrElse(() => false)));
@@ -3161,13 +3165,13 @@ var replaceWindowsConfig = fn("replaceWindowsCodexConfig")(function* (path, stag
         args: [FFIType.ptr, FFIType.ptr, FFIType.ptr, FFIType.u32, FFIType.ptr, FFIType.ptr],
         returns: FFIType.i32
       }
-    })), (library) => sync2(() => library.close()));
+    })), (library) => sync3(() => library.close()));
     const { symbols: security } = yield* acquireRelease(try_(() => dlopen("advapi32.dll", {
       GetKernelObjectSecurity: {
         args: [FFIType.u64, FFIType.u32, FFIType.ptr, FFIType.u32, FFIType.ptr],
         returns: FFIType.i32
       }
-    })), (library) => sync2(() => library.close()));
+    })), (library) => sync3(() => library.close()));
     const information = 21;
     const access = (query) => {
       const length = new Uint32Array(1);
@@ -3207,7 +3211,7 @@ var replaceWindowsConfig = fn("replaceWindowsCodexConfig")(function* (path, stag
     if (!plain(kernel.GetFileAttributesW(ptr(originalPath))))
       return false;
     let sourceOpen = true;
-    const sourceHandle = yield* acquireRelease(try_(() => readonlyGuard(originalPath)), (handle) => sync2(() => {
+    const sourceHandle = yield* acquireRelease(try_(() => readonlyGuard(originalPath)), (handle) => sync3(() => {
       if (sourceOpen && validHandle(handle))
         kernel.CloseHandle(handle);
     }));
@@ -3255,13 +3259,13 @@ var replaceWindowsConfig = fn("replaceWindowsCodexConfig")(function* (path, stag
       const bytes = new Uint32Array(1);
       if (kernel.WriteFile(handle, ptr(data), data.length, ptr(bytes), null) !== 0 && bytes[0] === data.length && kernel.FlushFileBuffers(handle) !== 0)
         return identity;
-    }), (handle) => handle === undefined ? void_ : sync2(() => {
+    }), (handle) => handle === undefined ? void_ : sync3(() => {
       kernel.CloseHandle(handle);
     }));
     if (stagedId === undefined || !(yield* stillExpected))
       return false;
     let stageOpen = true;
-    const stageGuard = yield* acquireRelease(try_(() => readonlyGuard(stagePath)), (handle) => sync2(() => {
+    const stageGuard = yield* acquireRelease(try_(() => readonlyGuard(stagePath)), (handle) => sync3(() => {
       if (stageOpen && validHandle(handle))
         kernel.CloseHandle(handle);
     }));
@@ -4715,7 +4719,7 @@ var runInteractive = fn("runInteractive")(function* (options) {
         const replace = target === "pi" && replacement !== undefined;
         const run = combined.run(target, chosen, changed, options.dryRun, index > 0, replace);
         const perform = observed(replace ? authorizedPi(run) : run, harness);
-        return sync2(() => reportProgress?.({ harness })).pipe(andThen(perform));
+        return sync3(() => reportProgress?.({ harness })).pipe(andThen(perform));
       }).pipe(map3((reports) => ({
         ok: reports.every(({ ok }) => ok),
         lines: [

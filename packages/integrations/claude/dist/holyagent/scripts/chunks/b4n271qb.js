@@ -63,20 +63,14 @@ import {
   try_,
   fromResult,
   flatMap,
-  andThen,
   exit,
-  map3,
   catchCause,
-  catchIf,
-  mapError,
-  tapError,
-  ignore,
   runSyncExit,
   mapEager,
   mapErrorEager,
   flatMapEager,
   fnUntracedEager
-} from "./br4r30rc.js";
+} from "./vp6545rf.js";
 
 var EncodingErrorTypeId = "~effect/encoding/EncodingError";
 
@@ -3219,6 +3213,7 @@ function isBase64(annotations) {
     ...annotations
   });
 }
+var Finite = /* @__PURE__ */ make3(finite);
 var isFinite = isFinite2;
 function makeIsGreaterThanOrEqualTo(options) {
   const gte = isGreaterThanOrEqualTo2(options.order);
@@ -3475,193 +3470,4 @@ var arbitraryMaximumZonedDateTimeTimestamp = arbitraryMaximumDateTimestamp - 14 
 var arbitraryMinimumTimeZoneOffset = -12 * 60 * 60 * 1000;
 var arbitraryMaximumTimeZoneOffset = 14 * 60 * 60 * 1000;
 
-import { mkdir, readFile, rename, rm, writeFile } from "fs/promises";
-import { dirname } from "path";
-
-class StateIo extends TaggedError("StateIo") {
-  get message() {
-    return `State I/O failed for ${this.path}: ${String(this.cause)}`;
-  }
-}
-
-class CorruptRecord extends TaggedError("CorruptRecord") {
-  get message() {
-    return `${this.path} is not a valid state file: ${this.reason}`;
-  }
-}
-
-class StateLocked extends TaggedError("StateLocked") {
-  get message() {
-    return `State is locked by another process. If none is running, delete ${this.lockFile}`;
-  }
-}
-
-class StateModeRefused extends TaggedError("StateModeRefused") {
-  get message() {
-    return `The state mode stays as it is: ${this.reason}`;
-  }
-}
-
-var io = (path, run) => tryPromise({ try: run, catch: (cause) => new StateIo({ path, cause }) });
-var hasCode = (cause, code) => typeof cause === "object" && cause !== null && ("code" in cause) && cause.code === code;
-var readText = (path) => io(path, () => readFile(path, "utf8")).pipe(catchIf((error) => hasCode(error.cause, "ENOENT"), () => succeed3(undefined)));
-var strict = { onExcessProperty: "error" };
-var readJson = (schema, path) => readText(path).pipe(flatMap((text) => text === undefined ? succeed3(undefined) : decodeUnknownEffect(fromJsonString(schema), strict)(text).pipe(mapError((error) => new CorruptRecord({ path, reason: error.message })))));
-var encodeJson = (schema, value) => encodeEffect(schema)(value).pipe(map3((encoded) => `${JSON.stringify(encoded, null, 2)}
-`));
-var commitFile = (path, content) => {
-  const temporary = `${path}.${process.pid}.${crypto.randomUUID()}.tmp`;
-  const write = io(path, () => mkdir(dirname(temporary), { recursive: true })).pipe(andThen(io(path, () => writeFile(temporary, content))));
-  return write.pipe(andThen(io(path, () => rename(temporary, path))), tapError(() => io(temporary, () => rm(temporary, { force: true })).pipe(ignore)));
-};
-
-var Role = Literals(["Explorer", "Librarian", "Worker", "Reviewer"]);
-var Task = Literals([
-  "map",
-  "lookup",
-  "trace",
-  "research",
-  "mechanical",
-  "implementation",
-  "integration",
-  "operations",
-  "validation",
-  "debugging",
-  "visual",
-  "code",
-  "testing",
-  "audit",
-  "security",
-  "artifact"
-]);
-var RoleTask = Literals([
-  "Explorer.map",
-  "Explorer.lookup",
-  "Explorer.trace",
-  "Librarian.lookup",
-  "Librarian.research",
-  "Worker.mechanical",
-  "Worker.implementation",
-  "Worker.integration",
-  "Worker.operations",
-  "Worker.validation",
-  "Worker.debugging",
-  "Worker.visual",
-  "Reviewer.visual",
-  "Reviewer.code",
-  "Reviewer.testing",
-  "Reviewer.audit",
-  "Reviewer.security",
-  "Reviewer.artifact"
-]);
-var Model = Literals(["haiku", "sonnet"]);
-var Effort = Literals(["medium", "high", "xhigh"]);
-var IntendedLaunch = Struct({
-  host: Literals(["pi", "claude"]),
-  provider: String2,
-  model: String2,
-  effort: String2,
-  profile: Literals(["normal", "fast"]),
-  evidenceRevision: optionalKey(String2)
-});
-var Mutability = Literals(["ReadOnly", "ScopedWrite"]);
-var Independence = Literals([
-  "DisjointWrites",
-  "DependenciesTerminal",
-  "IndependentReview"
-]);
-var Capability = Literals(["Search", "Shell", "VisualInspection", "Write"]);
-var spec = (role, task, model, effort, mutability, independence, capabilities = []) => ({ role, task, model, effort, mutability, independence, capabilities });
-var SPECS = {
-  "Explorer.map": spec("Explorer", "map", "haiku", "medium", "ReadOnly", "DisjointWrites"),
-  "Explorer.lookup": spec("Explorer", "lookup", "haiku", "medium", "ReadOnly", "DisjointWrites"),
-  "Explorer.trace": spec("Explorer", "trace", "sonnet", "medium", "ReadOnly", "DependenciesTerminal"),
-  "Librarian.lookup": spec("Librarian", "lookup", "haiku", "medium", "ReadOnly", "DisjointWrites", [
-    "Search"
-  ]),
-  "Librarian.research": spec("Librarian", "research", "sonnet", "medium", "ReadOnly", "DependenciesTerminal", ["Search"]),
-  "Worker.mechanical": spec("Worker", "mechanical", "haiku", "medium", "ScopedWrite", "DisjointWrites", ["Write"]),
-  "Worker.implementation": spec("Worker", "implementation", "sonnet", "high", "ScopedWrite", "DisjointWrites", ["Write"]),
-  "Worker.integration": spec("Worker", "integration", "sonnet", "medium", "ScopedWrite", "DependenciesTerminal", ["Write"]),
-  "Worker.operations": spec("Worker", "operations", "haiku", "medium", "ScopedWrite", "DisjointWrites", ["Shell"]),
-  "Worker.validation": spec("Worker", "validation", "haiku", "medium", "ReadOnly", "DependenciesTerminal", ["Shell"]),
-  "Worker.debugging": spec("Worker", "debugging", "sonnet", "high", "ScopedWrite", "DependenciesTerminal", ["Write"]),
-  "Worker.visual": spec("Worker", "visual", "sonnet", "high", "ScopedWrite", "DisjointWrites", [
-    "Write",
-    "VisualInspection"
-  ]),
-  "Reviewer.visual": spec("Reviewer", "visual", "sonnet", "high", "ReadOnly", "IndependentReview", [
-    "VisualInspection"
-  ]),
-  "Reviewer.code": spec("Reviewer", "code", "sonnet", "high", "ReadOnly", "IndependentReview"),
-  "Reviewer.testing": spec("Reviewer", "testing", "sonnet", "medium", "ReadOnly", "IndependentReview", ["Shell"]),
-  "Reviewer.audit": spec("Reviewer", "audit", "haiku", "high", "ReadOnly", "IndependentReview"),
-  "Reviewer.security": spec("Reviewer", "security", "sonnet", "high", "ReadOnly", "IndependentReview"),
-  "Reviewer.artifact": spec("Reviewer", "artifact", "sonnet", "high", "ReadOnly", "IndependentReview")
-};
-var routeFor = (roleTask) => ({
-  roleTask,
-  agent: `${SPECS[roleTask].role}-${SPECS[roleTask].task}`.toLowerCase(),
-  ...SPECS[roleTask]
-});
-var SCREEN_AGENT_SUFFIX = "-screen";
-var HEADLESS_SCREEN_AGENT_SUFFIX = `-headless${SCREEN_AGENT_SUFFIX}`;
-var agentFor = (route, screen, form = "normal") => screen === true ? `${route.agent}${form === "headless" ? HEADLESS_SCREEN_AGENT_SUFFIX : SCREEN_AGENT_SUFFIX}` : route.agent;
-var isHeadlessScreenAgent = (agent) => agent?.endsWith(HEADLESS_SCREEN_AGENT_SUFFIX) === true;
-var ROUTES = RoleTask.literals.map(routeFor);
-var isWriter = (roleTask) => SPECS[roleTask].mutability === "ScopedWrite";
-var isReviewer = (roleTask) => SPECS[roleTask].role === "Reviewer";
-
-import { sep } from "path";
-var UNSAFE_CHARACTERS = /[\\:*?"<>|\p{Cc}]/u;
-var pathProblem = (path) => {
-  if (path.startsWith("/"))
-    return "absolute path";
-  if (UNSAFE_CHARACTERS.test(path))
-    return "character that is not portable";
-  for (const segment of path.split("/")) {
-    if (segment === "")
-      return "empty segment";
-    if (segment === "." || segment === "..")
-      return `"${segment}" segment`;
-    if (segment.endsWith(".") || segment.endsWith(" "))
-      return "trailing dot or space";
-  }
-  return;
-};
-var PortablePath = String2.check(makeFilter((path) => pathProblem(path) ?? undefined));
-var WHOLE_TREE = ".";
-var ownershipProblem = (path) => path === WHOLE_TREE ? undefined : pathProblem(path);
-var OwnershipPath = String2.check(makeFilter((path) => ownershipProblem(path) ?? undefined));
-var pathsOverlap = (a, b) => {
-  if (a === WHOLE_TREE || b === WHOLE_TREE)
-    return true;
-  const left = a.toLowerCase();
-  const right = b.toLowerCase();
-  return left === right || left.startsWith(`${right}/`) || right.startsWith(`${left}/`);
-};
-var firstOverlap = (a, b) => a.find((left) => b.some((right) => pathsOverlap(left, right)));
-var toPosix = (path, separator = sep) => separator === "/" ? path : path.replaceAll(separator, "/");
-var fromGitPath = (path, separator = sep) => separator === "/" ? path : path.replaceAll("/", separator);
-
-import { homedir } from "os";
-import { join } from "path";
-var firstNonEmpty = (...values) => values.find((value) => value !== undefined && value !== "");
-var nativeEnvValue = (env, key, platform = process.platform) => env[key] ?? (platform === "win32" ? Object.entries(env).find(([name]) => name.toUpperCase() === key.toUpperCase())?.[1] : undefined);
-var definedEnv = (env, omit = new Set) => Object.fromEntries(Object.entries(env).filter((entry) => entry[1] !== undefined && !omit.has(entry[0])));
-var homeDirectory = (env, fallback = homedir) => firstNonEmpty(env.HOME, env.USERPROFILE) ?? fallback();
-var nativeUserHome = (env, fallback = homedir) => (process.platform === "win32" ? firstNonEmpty(nativeEnvValue(env, "USERPROFILE"), nativeEnvValue(env, "HOME")) : firstNonEmpty(env.HOME)) ?? fallback();
-var claudeConfigDirectory = (env, home = homedir) => firstNonEmpty(nativeEnvValue(env, "CLAUDE_CONFIG_DIR")) ?? join(nativeUserHome(env, home), ".claude");
-var userFiles = (env) => {
-  const home = homeDirectory(env);
-  const claudeDir = claudeConfigDirectory(env);
-  return {
-    claudeDir,
-    settings: join(claudeDir, "settings.json"),
-    ctx7Credentials: join(home, ".config", "context7", "credentials.json")
-  };
-};
-
-class SetupFailure extends TaggedError("SetupFailure") {
-}
-export { transform, is, decodeUnknownEffect, decodeUnknownOption, decodeUnknownSync, encodeEffect, optionalKey, optional, toType, toEncoded, Literal, Never, Unknown, String2, Number2, Boolean2, Struct, Record, StructWithRest, Tuple, TupleWithRest, ArraySchema, NonEmptyArray, Union, Literals, NullOr, decodeTo, withDecodingDefaultKey, makeFilter, isPattern, isFinite, isGreaterThanOrEqualTo, isBetween, Int, NonEmptyString, fromJsonString, NumberFromString, StateIo, CorruptRecord, StateLocked, StateModeRefused, io, hasCode, readText, readJson, encodeJson, commitFile, RoleTask, Model, Effort, IntendedLaunch, routeFor, agentFor, isHeadlessScreenAgent, ROUTES, isWriter, isReviewer, pathProblem, WHOLE_TREE, ownershipProblem, OwnershipPath, pathsOverlap, firstOverlap, toPosix, fromGitPath, firstNonEmpty, nativeEnvValue, definedEnv, homeDirectory, nativeUserHome, claudeConfigDirectory, userFiles, SetupFailure };
+export { transform, is, decodeUnknownEffect, decodeUnknownOption, decodeUnknownSync, encodeEffect, optionalKey, optional, toType, toEncoded, Literal, Never, Unknown, String2, Number2, Boolean2, Struct, Record, StructWithRest, Tuple, TupleWithRest, ArraySchema, NonEmptyArray, Union, Literals, NullOr, decodeTo, withDecodingDefaultKey, makeFilter, isPattern, Finite, isFinite, isGreaterThanOrEqualTo, isBetween, Int, NonEmptyString, fromJsonString, NumberFromString };

@@ -10,6 +10,7 @@ import { OVERVIEW_COMMANDS } from "./overview.ts"
 import { STATE_COMMANDS } from "./state.ts"
 import { TELEMETRY_COMMANDS } from "./telemetry.ts"
 import type { Command } from "./types.ts"
+import { USAGE_COMMANDS } from "./usage.ts"
 
 /**
  * The commands of the agent surface, in the order of {@link COMMANDS}: every command except the
@@ -27,6 +28,7 @@ export const AGENT_COMMANDS: ReadonlyArray<Command> = [
   ...STATE_COMMANDS,
   ...VCS_COMMANDS,
   ...TELEMETRY_COMMANDS,
+  ...USAGE_COMMANDS,
   CODEX_CLOUD_SETUP,
 ]
 

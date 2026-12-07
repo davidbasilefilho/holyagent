@@ -3,14 +3,14 @@
 import {
   succeed3,
   suspend,
-  sync2,
+  sync3,
   void_,
   callback,
   die2,
   andThen,
   asVoid,
   timeoutOption
-} from "./br4r30rc.js";
+} from "./vp6545rf.js";
 
 import { spawn as spawnChild } from "child_process";
 var spawn = (program, args, options) => callback((resume) => {
@@ -36,7 +36,7 @@ var spawn = (program, args, options) => callback((resume) => {
   return suspend(() => {
     if (child.exitCode !== null || child.signalCode !== null || child.pid === undefined)
       return void_;
-    const killed = process.platform === "win32" ? options.singleProcess === true ? sync2(() => {
+    const killed = process.platform === "win32" ? options.singleProcess === true ? sync3(() => {
       child.kill("SIGKILL");
     }) : callback((done) => {
       const killer = spawnChild("taskkill", ["/pid", String(child.pid), "/T", "/F"], {
@@ -48,7 +48,7 @@ var spawn = (program, args, options) => callback((resume) => {
         done(void_);
       });
       killer.once("close", () => done(void_));
-    }) : sync2(() => {
+    }) : sync3(() => {
       try {
         if (child.pid !== undefined)
           process.kill(-child.pid, "SIGKILL");
@@ -61,7 +61,7 @@ var spawn = (program, args, options) => callback((resume) => {
       child.once("exit", finish);
       if (child.exitCode !== null || child.signalCode !== null)
         finish();
-      return sync2(() => {
+      return sync3(() => {
         child.removeListener("exit", finish);
       });
     });

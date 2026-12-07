@@ -49,5 +49,27 @@ Set `HOLYAGENT_TELEMETRY=off` in the environment (case and surrounding spaces do
 | `holyagent-cli telemetry remote <url>` | Set the remote; nothing is sent before this. Accepted forms: `https://host/path` (no username, password, query or fragment), `ssh://[user@]host[:port]/path` and `user@host:path`. `file://`, `http://`, `git://`, local and relative paths, `ext::` transports and a host that starts with `-` are refused, and the push never uses the `file` transport. The push uses your own ssh key or credential helper |
 | `holyagent-cli telemetry off` / `on`   | Stop or resume recording; records already made stay                                                                                                                                                                                                                                                                                                                                                            |
 | `holyagent-cli telemetry sync`         | Commit now and push when a remote is set; exits 4 when the push fails                                                                                                                                                                                                                                                                                                                                          |
+| `holyagent-cli telemetry report`       | Report the recorded runs (see [The report](#the-report))                                                                                                                                                                                                                                                                                                                                                       |
+| `holyagent-cli usage`                  | Total the tokens the hosts record (see [Token usage](#token-usage))                                                                                                                                                                                                                                                                                                                                            |
+| `holyagent-cli context`                | Measure what a session start injects (see [Context size](#context-size))                                                                                                                                                                                                                                                                                                                                       |
 
 To share the records, set the remote to a repository you control. To remove them, delete the folder.
+
+## The report
+
+`holyagent-cli telemetry report` reads the run files in the folder above and prints, over every record: the slowest commands and the slowest hooks by p95 with their p50 (nearest-rank percentiles), the failures by exit code with the commands that failed most, and a comparison between HolyAgent versions (each version's runs and p50 and p95, and the commands that appear in two or more versions with the change in p95). `--top N` lists N commands and N hooks instead of 10; `--json` prints the same report as JSON. A line of a run file that cannot be read is counted as skipped and never stops the report. The command only reads local files; it is also available as `holyagent telemetry report` and through the hook bundle.
+
+## Token usage
+
+`holyagent-cli usage` (and `holyagent usage`) totals the usage the hosts already write to their own session files, and calls no provider and no network:
+
+- Claude Code: the transcripts below `projects` in `CLAUDE_CONFIG_DIR`, else `~/.claude`.
+- Pi: the session files below `sessions` in `PI_CODING_AGENT_DIR`, else `~/.pi/agent`.
+
+The report gives the total and, for each provider and model, the uncached input, cache read, cache write and output tokens, the model responses ("turns") and the per-turn averages, the images and videos the inputs carried, and the cumulative total by turn (the text shows a sample of the points). A response or input that two files both hold, such as a subagent transcript that repeats its parent's, counts once, and a file that cannot be read is counted and skipped. `--json` prints the full report, series included.
+
+The output holds counts, timestamps and provider and model names only. No message text, path, command, tool input or other content of a session reaches it, and a model name is kept only when it is a plain identifier. The command writes nothing.
+
+## Context size
+
+`holyagent-cli context` measures the text a session start injects, for each model family and harness, against the context budget: Claude Code's hook adds the root core, the takeover line, the cloud identity and the session reminder; Pi's extension adds a family's core and its reminder. Each part's size is in characters, with the static total, what the budget leaves for the status (the static parts keep 1,000 characters free) and whether the total is within it. Pi's core carries the path of the installed package, so the command uses the package folder it runs from when that is a Pi install, and the unfilled placeholder otherwise. `--json` prints the same measurements as JSON. The command reads only the instruction text shipped with HolyAgent.

@@ -11003,6 +11003,182 @@ var init_repository = __esm(() => {
   ];
 });
 
+var exports_report = {};
+__export(exports_report, {
+  DEFAULT_TOP: () => DEFAULT_TOP,
+  decodeRecords: () => decodeRecords,
+  percentile: () => percentile,
+  renderReportJson: () => renderReportJson,
+  renderReportText: () => renderReportText,
+  telemetryReport: () => telemetryReport
+});
+var RecordFields, decodeLine, decodeRecords = (lines) => {
+  const records = [];
+  let skipped = 0;
+  for (const line of lines) {
+    if (line.trim() === "")
+      continue;
+    const decoded = decodeLine(line);
+    if (decoded._tag === "None") {
+      skipped += 1;
+      continue;
+    }
+    const { at, command, ms, exit, version } = decoded.value;
+    records.push({ at, command, ms, exit, version });
+  }
+  return { records, skipped };
+}, DEFAULT_TOP = 10, FAILED_COMMANDS = 3, isHook = (command) => command.startsWith("hook "), percentile = (sorted, p) => {
+  const value = sorted[Math.max(0, Math.ceil(p / 100 * sorted.length) - 1)] ?? 0;
+  return Math.round(value * 10) / 10;
+}, durations = (rows) => {
+  const sorted = rows.map(({ ms }) => ms).toSorted((a, b) => a - b);
+  return { count: sorted.length, p50: percentile(sorted, 50), p95: percentile(sorted, 95) };
+}, groupBy = (rows, key) => {
+  const groups = new Map;
+  for (const row of rows) {
+    const group = groups.get(key(row));
+    if (group === undefined)
+      groups.set(key(row), [row]);
+    else
+      group.push(row);
+  }
+  return groups;
+}, bySlowest = (a, b) => b.p95 - a.p95 || b.p50 - a.p50 || b.count - a.count || a.command.localeCompare(b.command), earliest = (rows) => rows.reduce((first, { at }) => Date.parse(at) < Date.parse(first) ? at : first, rows[0]?.at ?? ""), telemetryReport = (records, options = {}) => {
+  const top = options.top ?? DEFAULT_TOP;
+  const byCommand = [...groupBy(records, ({ command }) => command)].map(([command, rows]) => ({
+    command,
+    ...durations(rows),
+    failures: rows.filter(({ exit }) => exit !== 0).length
+  }));
+  const slowest = byCommand.toSorted(bySlowest);
+  const failed = records.filter(({ exit }) => exit !== 0);
+  const failures = [...groupBy(failed, ({ exit }) => String(exit))].map(([code, rows]) => {
+    const named = [...groupBy(rows, ({ command }) => command)].toSorted(([a, x], [b, y]) => y.length - x.length || a.localeCompare(b)).slice(0, FAILED_COMMANDS).map(([command]) => command);
+    return { exit: Number(code), count: rows.length, commands: named };
+  }).toSorted((a, b) => b.count - a.count || a.exit - b.exit);
+  const sortedVersions = [...groupBy(records, ({ version }) => version)].map(([version, rows]) => ({ version, rows, firstSeen: earliest(rows) })).toSorted((a, b) => Date.parse(a.firstSeen) - Date.parse(b.firstSeen) || a.version.localeCompare(b.version));
+  const order = new Map(sortedVersions.map(({ version }, index) => [version, index]));
+  const comparison = byCommand.flatMap(({ command }) => {
+    const versions = [
+      ...groupBy(records.filter((row) => row.command === command), ({ version }) => version)
+    ].map(([version, rows]) => ({ version, ...durations(rows) })).toSorted((a, b) => (order.get(a.version) ?? 0) - (order.get(b.version) ?? 0));
+    const newest = versions.at(-1);
+    const before = versions.at(-2);
+    return newest === undefined || before === undefined ? [] : [
+      {
+        command,
+        versions,
+        p95Delta: Math.round((newest.p95 - before.p95) * 10) / 10
+      }
+    ];
+  }).toSorted((a, b) => b.p95Delta - a.p95Delta || a.command.localeCompare(b.command));
+  const times = records.map(({ at }) => at).toSorted((a, b) => Date.parse(a) - Date.parse(b));
+  return {
+    runs: records.length,
+    skipped: options.skipped ?? 0,
+    first: times[0],
+    last: times.at(-1),
+    commands: slowest.filter(({ command }) => !isHook(command)).slice(0, top),
+    hooks: slowest.filter(({ command }) => isHook(command)).slice(0, top),
+    failures,
+    versions: sortedVersions.map(({ version, rows, firstSeen }) => ({
+      version,
+      firstSeen,
+      ...durations(rows),
+      failures: rows.filter(({ exit }) => exit !== 0).length
+    })),
+    comparison
+  };
+}, renderReportJson = (report) => JSON.stringify(report, null, 2), ms = (value) => `${value}ms`, signed = (value) => `${value > 0 ? "+" : ""}${value}ms`, table = (rows) => {
+  const widths = (rows[0] ?? []).map((_, column) => Math.max(...rows.map((row) => (row[column] ?? "").length)));
+  return rows.map((row) => row.map((cell, column) => column === 0 ? cell.padEnd(widths[column] ?? 0) : cell.padStart(widths[column] ?? 0)).join("  ").trimEnd());
+}, statRows = (stats) => table([
+  ["command", "runs", "p50", "p95", "failed"],
+  ...stats.map(({ command, count, p50, p95, failures }) => [
+    command,
+    String(count),
+    ms(p50),
+    ms(p95),
+    String(failures)
+  ])
+]), renderReportText = (report) => {
+  if (report.runs === 0)
+    return [
+      "No telemetry runs recorded.",
+      ...report.skipped > 0 ? [`${report.skipped} lines could not be read.`] : []
+    ].join(`
+`);
+  const head = `${report.runs} runs from ${report.first} to ${report.last}${report.skipped > 0 ? `; ${report.skipped} lines could not be read` : ""}`;
+  return [
+    head,
+    "",
+    "Slowest commands (by p95):",
+    ...report.commands.length === 0 ? ["  none"] : statRows(report.commands).map((l) => `  ${l}`),
+    "",
+    "Slowest hooks (by p95):",
+    ...report.hooks.length === 0 ? ["  none"] : statRows(report.hooks).map((l) => `  ${l}`),
+    "",
+    "Failures by exit code:",
+    ...report.failures.length === 0 ? ["  none"] : report.failures.map(({ exit, count, commands }) => `  exit ${exit}: ${count} (${commands.join(", ")})`),
+    "",
+    "Versions (oldest first):",
+    ...table([
+      ["version", "runs", "p50", "p95", "failed"],
+      ...report.versions.map(({ version, count, p50, p95, failures }) => [
+        version,
+        String(count),
+        ms(p50),
+        ms(p95),
+        String(failures)
+      ])
+    ]).map((l) => `  ${l}`),
+    "",
+    "Commands in two or more versions (p95 change, newest against the one before):",
+    ...report.comparison.length === 0 ? ["  none"] : report.comparison.map(({ command, versions, p95Delta }) => `  ${command}: ${versions.map(({ version, p95 }) => `${version} ${ms(p95)}`).join(" -> ")} (${signed(p95Delta)})`)
+  ].join(`
+`);
+};
+var init_report = __esm(() => {
+  init_dist();
+  RecordFields = Struct({
+    at: String6,
+    command: String6,
+    ms: Finite,
+    exit: Int,
+    version: String6
+  });
+  decodeLine = decodeUnknownOption2(fromJsonString2(RecordFields));
+});
+
+var exports_load = {};
+__export(exports_load, {
+  loadRecords: () => loadRecords
+});
+import { existsSync as existsSync5 } from "fs";
+import { readdir as readdir9 } from "fs/promises";
+import { join as join37 } from "path";
+var loadRecords = (folder) => gen2(function* () {
+  const events = join37(folder, EVENTS_FOLDER);
+  if (!existsSync5(events))
+    return { records: [], skipped: 0 };
+  const names = yield* tryPromise2({
+    try: () => readdir9(events),
+    catch: (cause) => new TelemetryFailed({ step: "read", detail: String(cause) })
+  });
+  const texts = yield* forEach2(names.filter((name) => name.endsWith(".jsonl")).toSorted(), (name) => tryPromise2({
+    try: () => Bun.file(join37(events, name)).text(),
+    catch: (cause) => new TelemetryFailed({ step: "read", detail: String(cause) })
+  }));
+  return decodeRecords(texts.flatMap((text) => text.split(`
+`)));
+});
+var init_load = __esm(() => {
+  init_dist();
+  init_record();
+  init_report();
+  init_repository();
+});
+
 init_dist();
 import { constants as constants8, fstatSync } from "fs";
 import { open as open8, stat as stat7 } from "fs/promises";
@@ -34370,12 +34546,13 @@ var HOOK_COMMANDS = [
       const touched = isSessionId(payload.session_id) ? yield* readTouched(call.directory, payload.session_id).pipe(orElseSucceed2(() => ({ intents: [] }))) : { intents: [] };
       const used = new Set([intentInUse(snapshot), ...touched.intents].filter((id) => id !== undefined));
       const others = otherOpenIntents(snapshot.project, snapshot.links, used);
+      const now = new Date(yield* currentTimeMillis2).toISOString();
       const reconcile = resumed ? reconcileRows(snapshot.project.assignments, CLAUDE_WORDS) : undefined;
       const requirements = resumed ? yield* requirementsFrom(snapshot) : undefined;
       const build = (listed) => sessionContext(statusFrom(snapshot), core, reconcile, requirements, cloud, [notice, listed].filter((text) => text !== undefined).join(`
 
 `) || undefined);
-      const additionalContext = NOTICE_SHAPES.map((shape) => build(openIntentsNotice(others, shape))).find((text) => text.length <= CONTEXT_BUDGET) ?? build(undefined);
+      const additionalContext = NOTICE_SHAPES.map((shape) => build(openIntentsNotice(others, shape, now))).find((text) => text.length <= CONTEXT_BUDGET) ?? build(undefined);
       return output2({ hookEventName: "SessionStart", additionalContext });
     }).pipe(core === undefined ? (effect) => effect : catch_2((error) => succeed6(output2({
       hookEventName: "SessionStart",
@@ -34506,6 +34683,22 @@ init_dist();
 init_folder();
 var repository = () => promise2(() => Promise.resolve().then(() => (init_repository(), exports_repository)));
 var folderOf = (call) => telemetryFolder(harnessOf(call.env), call.env, Bun.main);
+var reporting = () => all2([
+  promise2(() => Promise.resolve().then(() => (init_load(), exports_load))),
+  promise2(() => Promise.resolve().then(() => (init_report(), exports_report)))
+]);
+var topOf = (call) => gen2(function* () {
+  const given = stringFlag(call.args, "top");
+  if (given === undefined)
+    return;
+  const top = /^[1-9]\d*$/.test(given) ? Number(given) : Number.NaN;
+  if (!Number.isSafeInteger(top))
+    return yield* new Usage({
+      message: `--top needs a whole number of one or more, got ${given}`,
+      hint: "Usage: telemetry report [--json] [--top N]"
+    });
+  return top;
+});
 var FORMS = "give an https:// or ssh:// URL, or user@host:path";
 var remoteProblem = (url) => {
   if (url !== url.trim() || /[\s\p{Cc}]/u.test(url))
@@ -34552,6 +34745,31 @@ var show4 = (status) => ({
 });
 var status2 = (call) => repository().pipe(flatMap2(({ statusOf }) => statusOf(folderOf(call), call.env)), map5(show4));
 var TELEMETRY_COMMANDS = [
+  {
+    path: ["telemetry", "report"],
+    usage: "telemetry report [--json] [--top N]",
+    summary: "Report the recorded runs: the slowest commands and hooks by p50 and p95, failures by exit code and a comparison between HolyAgent versions",
+    output: "the report as text, or with --json as indented JSON; both are the text of stdout (on the agent CLI, inside the TOON result)",
+    notes: [
+      "--top N lists the N slowest commands and N slowest hooks (10 by default)",
+      "reads only the run records in the local telemetry folder; a line that cannot be read is counted as skipped, and nothing is sent anywhere"
+    ],
+    flags: { json: "boolean", top: "string" },
+    stateless: true,
+    positionals: 0,
+    run: (call) => gen2(function* () {
+      const top = yield* topOf(call);
+      const [{ loadRecords }, report] = yield* reporting();
+      const { records, skipped } = yield* loadRecords(folderOf(call));
+      const made = report.telemetryReport(records, {
+        skipped,
+        ...top === undefined ? {} : { top }
+      });
+      const text = booleanFlag(call.args, "json") ? report.renderReportJson(made) : report.renderReportText(made);
+      return new Verbatim(`${text}
+`, "", 0);
+    })
+  },
   {
     path: ["telemetry", "remote"],
     usage: "telemetry remote <url>",

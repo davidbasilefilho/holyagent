@@ -10,6 +10,7 @@ import { SETUP_COMMANDS } from "./setup.ts"
 import { STATE_COMMANDS } from "./state.ts"
 import { TELEMETRY_COMMANDS } from "./telemetry.ts"
 import type { Command } from "./types.ts"
+import { USAGE_COMMANDS } from "./usage.ts"
 
 /** Every command, in the order the help lists them. */
 export const COMMANDS: ReadonlyArray<Command> = [
@@ -24,5 +25,6 @@ export const COMMANDS: ReadonlyArray<Command> = [
   ...BROWSER_SERVER_COMMANDS,
   ...VCS_COMMANDS,
   ...TELEMETRY_COMMANDS,
+  ...USAGE_COMMANDS,
   ...HOOK_COMMANDS,
 ]
