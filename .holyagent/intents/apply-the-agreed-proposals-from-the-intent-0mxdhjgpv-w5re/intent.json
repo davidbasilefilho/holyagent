@@ -3,7 +3,7 @@
   "slug": "apply-the-agreed-proposals-from-the",
   "objective": "Apply the agreed proposals from the reviewed videos and make open work from other sessions visible at session start: end-to-end delivery in babysit, briefs and final report format, telemetry in a tracked repository outside the work, cache affinity in Pi mixed routing, and continuation of open Intents",
   "requirements": [],
-  "revision": 2,
+  "revision": 3,
   "state": "Open",
   "goal": {
     "criteria": [
@@ -62,9 +62,15 @@
         "text": "descrevendo o que é e quando usar já faz a parte explícita também",
         "source": "user",
         "kind": "check"
+      },
+      {
+        "id": "c10",
+        "text": "se conseguir fazer em paralelo na sua vm de forma não conflitante e com worktrees significa que as instruções que você tem do holyagent estão erradas, no sentido de que não tá reforçando direito a orquestra com base na mistura de: minima latencia; não sobrecarregar a máquina em que está rodando; sem números de conflitos",
+        "source": "user",
+        "kind": "check"
       }
     ],
-    "issued": 9,
+    "issued": 10,
     "assumptions": []
   },
   "createdAt": "2026-12-07T16:29:09.091Z"
