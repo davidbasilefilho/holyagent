@@ -27,6 +27,7 @@
     "Decided (maintainer: \"in the holyagent setup for pi it should set bun as the npmcommand\"): holyagent setup for pi sets pi's npmCommand to bun."
   ],
   "revision": 6,
-  "state": "Open",
+  "state": "Closed",
+  "closeReason": "Audit 2026-12-07: landed ( PR #78; in main via #98 )",
   "createdAt": "2026-11-07T16:43:52.519Z"
 }
