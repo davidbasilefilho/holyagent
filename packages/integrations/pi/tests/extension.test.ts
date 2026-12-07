@@ -38,6 +38,7 @@ import { toolArgs } from "../../../runtime/src/pi/tools.ts"
 import { PROCESS_TIMEOUT_MS } from "../../../runtime/tests/fixtures.ts"
 import {
   AGENT_TOOL,
+  applyEnvironment,
   type BunSearch,
   CACHE_RETENTION_ENV,
   childAgent,
@@ -572,6 +573,16 @@ describe("the factory", () => {
     expect(api.calls).toEqual([])
     expect(api.sent).toEqual([])
     expect(timers).toEqual([])
+  })
+
+  test("the built default export does the same", async () => {
+    const loaded = (await import(join(PACKAGE_ROOT, "extensions", "holyagent.js"))) as {
+      default: (pi: ExtensionAPI) => unknown
+    }
+    const api = fakeApi(healthy("/none"))
+    expect(loaded.default(api.pi)).toBeUndefined()
+    expect(api.flags.has(ROLE_FLAG)).toBe(true)
+    expect(api.calls).toEqual([])
   })
 })
 
@@ -2183,6 +2194,14 @@ describe("the host and process variables", () => {
     expect(hostEnvironment(TOOLS)).toEqual({ HOLYAGENT_HOST: "pi", HOLYAGENT_WORKFLOWS: "1" })
     for (const tools of [["read", "codemode"], ["read", "SubagentWorkflow"], ["read"], []])
       expect(hostEnvironment(tools)).toEqual({ HOLYAGENT_HOST: "pi", HOLYAGENT_WORKFLOWS: "0" })
+  })
+
+  test("applyEnvironment replaces, or with keep leaves what is set", () => {
+    const target: Record<string, string | undefined> = { A: "1", B: undefined }
+    applyEnvironment(target, { A: "2", B: "2", C: "2" }, true)
+    expect(target).toEqual({ A: "1", B: "2", C: "2" })
+    applyEnvironment(target, { A: "3" }, false)
+    expect(target.A).toBe("3")
   })
 
   test("before the root's run: host pi, workflows from the active tools, the worker cap and the long cache", async () => {

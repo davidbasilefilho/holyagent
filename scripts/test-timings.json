@@ -198,6 +198,7 @@
     "scripts/install-revision.test.ts": 4,
     "packages/runtime/tests/generated.test.ts": 3,
     "scripts/installers.test.ts": 3,
-    "scripts/search-policy.test.ts": 2
+    "scripts/search-policy.test.ts": 2,
+    "packages/runtime/tests/public-help-columns.test.ts": 348
   }
 }
