@@ -3,7 +3,7 @@
   "slug": "hillclimb-performance-in-every-part-of",
   "objective": "Hillclimb performance in every part of HolyAgent that can become a bottleneck: hooks, the CLI, and anything else on a hot path",
   "requirements": [],
-  "revision": 2,
+  "revision": 3,
   "state": "Open",
   "goal": {
     "criteria": [
@@ -55,9 +55,15 @@
         "source": "addition",
         "why": "guardrail",
         "kind": "check"
+      },
+      {
+        "id": "c8",
+        "text": "pode remover os testes duplicados entre check, macos e windows",
+        "source": "user",
+        "kind": "check"
       }
     ],
-    "issued": 7,
+    "issued": 8,
     "assumptions": [
       "The user is away; open choices take the recommended default and are reported"
     ]

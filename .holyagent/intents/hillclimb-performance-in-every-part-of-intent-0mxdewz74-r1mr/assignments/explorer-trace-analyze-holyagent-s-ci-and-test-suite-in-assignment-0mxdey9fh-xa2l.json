@@ -38,6 +38,7 @@
     "c4"
   ],
   "specialist": {
+    "agentId": "a6f8f451c94d3f971",
     "model": "sonnet",
     "effort": "medium",
     "startedAt": "2026-12-07T15:16:40.637Z"
