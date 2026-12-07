@@ -6,35 +6,10 @@ import { basename as basename11, dirname as dirname19 } from "path";
 import { fileURLToPath as fileURLToPath3 } from "url";
 
 var pipeArguments = (self, args) => {
-  switch (args.length) {
-    case 0:
-      return self;
-    case 1:
-      return args[0](self);
-    case 2:
-      return args[1](args[0](self));
-    case 3:
-      return args[2](args[1](args[0](self)));
-    case 4:
-      return args[3](args[2](args[1](args[0](self))));
-    case 5:
-      return args[4](args[3](args[2](args[1](args[0](self)))));
-    case 6:
-      return args[5](args[4](args[3](args[2](args[1](args[0](self))))));
-    case 7:
-      return args[6](args[5](args[4](args[3](args[2](args[1](args[0](self)))))));
-    case 8:
-      return args[7](args[6](args[5](args[4](args[3](args[2](args[1](args[0](self))))))));
-    case 9:
-      return args[8](args[7](args[6](args[5](args[4](args[3](args[2](args[1](args[0](self)))))))));
-    default: {
-      let ret = self;
-      for (let i = 0, len = args.length;i < len; i++) {
-        ret = args[i](ret);
-      }
-      return ret;
-    }
-  }
+  let ret = self;
+  for (let i = 0;i < args.length; i++)
+    ret = args[i](ret);
+  return ret;
 };
 var Prototype = {
   pipe() {
@@ -48,11 +23,6 @@ var Class = /* @__PURE__ */ function() {
 }();
 
 var dual = function(arity, body) {
-  if (typeof arity === "function") {
-    return function() {
-      return arity(arguments) ? body.apply(this, arguments) : (self) => body(self, ...arguments);
-    };
-  }
   switch (arity) {
     case 0:
     case 1:
@@ -75,17 +45,14 @@ var dual = function(arity, body) {
           return body(self, a, b);
         };
       };
-    default:
-      return function() {
-        if (arguments.length >= arity) {
-          return body.apply(this, arguments);
-        }
-        const args = arguments;
-        return function(self) {
-          return body(self, ...args);
-        };
-      };
   }
+  return function() {
+    if (typeof arity === "function" ? arity(arguments) : arguments.length >= arity) {
+      return body.apply(this, arguments);
+    }
+    const args = Array.prototype.slice.call(arguments);
+    return (self) => body(self, ...args);
+  };
 };
 var identity = (a) => a;
 var constant = (value) => () => value;
@@ -150,6 +117,13 @@ var getAllObjectKeys = (obj) => {
   return keys;
 };
 var byReferenceInstances = /* @__PURE__ */ new WeakSet;
+var isDomReference = (u) => {
+  for (let p = Object.getPrototypeOf(u);p !== null; p = Object.getPrototypeOf(p)) {
+    if (Object.hasOwn(p, "DOCUMENT_NODE") && Object.hasOwn(p, "nodeType") || Object.getOwnPropertyDescriptor(p, Symbol.toStringTag)?.value === "AbstractRange" || Object.hasOwn(p, "compareBoundaryPoints") && Object.hasOwn(p, "startOffset"))
+      return true;
+  }
+  return false;
+};
 var objectKind = (u) => Array.isArray(u) ? 5 : ArrayBuffer.isView(u) ? u instanceof DataView ? 7 : 6 : Object.getPrototypeOf(u) === Object.prototype ? 0 : u instanceof Date ? 1 : u instanceof RegExp ? 2 : u instanceof Map ? 3 : u instanceof Set ? 4 : u instanceof ArrayBuffer ? 8 : typeof SharedArrayBuffer !== "undefined" && u instanceof SharedArrayBuffer ? 9 : 0;
 var toBytes = (u, kind) => {
   try {
@@ -158,82 +132,21 @@ var toBytes = (u, kind) => {
     return;
   }
 };
-
 var backEdges = 0;
 var addBackEdge = () => {
   backEdges++;
 };
 var hashCache = /* @__PURE__ */ new WeakMap;
+var mix = (h) => {
+  h ^= h >>> 16;
+  h = Math.imul(h, 2246822507);
+  h ^= h >>> 13;
+  h = Math.imul(h, 3266489909);
+  return h ^ h >>> 16;
+};
+var combine = (self, b) => mix(Math.imul(self, 2654435761) + Math.imul(b, 2246822507));
 
-function ownEnumerableKeys(self) {
-  const keys = Object.keys(self);
-  for (const key of Object.getOwnPropertySymbols(self)) {
-    if (Object.prototype.propertyIsEnumerable.call(self, key)) {
-      keys.push(key);
-    }
-  }
-  return keys;
-}
-function assignProperty(self, key, value) {
-  if (key === "__proto__") {
-    Object.defineProperty(self, key, {
-      value,
-      writable: true,
-      enumerable: true,
-      configurable: true
-    });
-  } else {
-    self[key] = value;
-  }
-}
-function assignProperties(self, source) {
-  if (!Object.hasOwn(source, "__proto__")) {
-    Object.assign(self, source);
-    return;
-  }
-  for (const key of ownEnumerableKeys(source)) {
-    assignProperty(self, key, source[key]);
-  }
-}
-
-function isString(input) {
-  return typeof input === "string";
-}
-function isNumber(input) {
-  return typeof input === "number";
-}
-function isBoolean(input) {
-  return typeof input === "boolean";
-}
-function isSymbol(input) {
-  return typeof input === "symbol";
-}
-function isPropertyKey(u) {
-  return isString(u) || isNumber(u) || isSymbol(u);
-}
-function isFunction(input) {
-  return typeof input === "function";
-}
-function isNotUndefined(input) {
-  return input !== undefined;
-}
-function isNotNullish(input) {
-  return input != null;
-}
-function isNever(_) {
-  return false;
-}
-function isUnknown(_) {
-  return true;
-}
-function isObjectKeyword(input) {
-  return typeof input === "object" && input !== null || isFunction(input);
-}
-var hasProperty = /* @__PURE__ */ dual(2, (self, property) => isObjectKeyword(self) && (property in self));
-var isTagged = /* @__PURE__ */ dual(2, (self, tag) => hasProperty(self, "_tag") && self["_tag"] === tag);
-function isIterable(input) {
-  return hasProperty(input, Symbol.iterator) || isString(input);
-}
+var hasProperty = (self, property) => (typeof self === "object" && self !== null || typeof self === "function") && (property in self);
 
 var symbol = "~effect/Hash";
 var hash = (self) => {
@@ -283,11 +196,11 @@ var hash = (self) => {
           } else if (kind >= 5) {
             h = hashIndexed(self);
           } else if (kind === 3) {
-            h = hashMap(self);
+            h = hashUnordered(mapSeed, self, hashMapEntry);
           } else if (kind === 4) {
-            h = hashSet(self);
+            h = hashUnordered(setSeed, self, hashSetElement);
           } else {
-            h = structure(self);
+            h = isDomReference(self) ? random(self) : structure(self);
           }
         } finally {
           visitedObjects.delete(self);
@@ -308,14 +221,7 @@ var random = (self) => {
   }
   return h;
 };
-var mix = (h) => {
-  h ^= h >>> 16;
-  h = Math.imul(h, 2246822507);
-  h ^= h >>> 13;
-  h = Math.imul(h, 3266489909);
-  return h ^ h >>> 16;
-};
-var combine = /* @__PURE__ */ dual(2, (self, b) => mix(Math.imul(self, 2654435761) + Math.imul(b, 2246822507)));
+var combine2 = /* @__PURE__ */ dual(2, combine);
 var optimize = (n) => n & 3221225471 | n >>> 1 & 1073741824;
 var isHash = (u) => hasProperty(u, symbol) && typeof u[symbol] === "function";
 var float64 = /* @__PURE__ */ new DataView(/* @__PURE__ */ new ArrayBuffer(8));
@@ -334,15 +240,9 @@ var string = (str) => {
   }
   return optimize(h);
 };
-var structureKeys = (o, keys) => {
-  let h = 12289;
-  for (const key of keys) {
-    h ^= combine(hash(key), hash(o[key]));
-  }
-  return optimize(h);
-};
+var structureKeys = (o, keys) => hashUnordered(12289, keys, (key) => combine(hash(key), hash(o[key])));
 var structure = (o) => structureKeys(o, getAllObjectKeys(o));
-var unordered = (seed, f) => (iter) => {
+var hashUnordered = (seed, iter, f) => {
   let h = seed;
   for (const element of iter) {
     h ^= f(element);
@@ -363,9 +263,10 @@ var hashIndexed = (arr) => {
   }
   return optimize(h);
 };
-var hashMap = /* @__PURE__ */ unordered(/* @__PURE__ */ string("Map"), ([k, v]) => combine(hash(k), hash(v)));
+var mapSeed = /* @__PURE__ */ string("Map");
 var setSeed = /* @__PURE__ */ string("Set");
-var hashSet = /* @__PURE__ */ unordered(setSeed, (element) => combine(setSeed, hash(element)));
+var hashMapEntry = ([k, v]) => combine(hash(k), hash(v));
+var hashSetElement = (element) => combine(setSeed, hash(element));
 var randomHashCache = /* @__PURE__ */ new WeakMap;
 var visitedObjects = /* @__PURE__ */ new WeakSet;
 
@@ -487,7 +388,7 @@ function compareStructure(self, that) {
   } else if (kind === 4) {
     return self.size === that.size && compareHashed(self, that, hash, compareBoth);
   }
-  return compareRecords(self, that);
+  return !isDomReference(self) && !isDomReference(that) && compareRecords(self, that);
 }
 function compareArrays(self, that) {
   if (self.length !== that.length) {
@@ -558,8 +459,75 @@ var entryHash = (entry) => hash(entry[0]);
 var equalEntries = (self, that) => compareBoth(self[0], that[0]) && compareBoth(self[1], that[1]);
 var isEqual = (u) => hasProperty(u, symbol2) && typeof u[symbol2] === "function";
 
+function ownEnumerableKeys(self) {
+  const keys = Object.keys(self);
+  for (const key of Object.getOwnPropertySymbols(self)) {
+    if (Object.prototype.propertyIsEnumerable.call(self, key)) {
+      keys.push(key);
+    }
+  }
+  return keys;
+}
+function assignProperty(self, key, value) {
+  if (key === "__proto__") {
+    Object.defineProperty(self, key, {
+      value,
+      writable: true,
+      enumerable: true,
+      configurable: true
+    });
+  } else {
+    self[key] = value;
+  }
+}
+function assignProperties(self, source) {
+  if (!Object.hasOwn(source, "__proto__")) {
+    Object.assign(self, source);
+    return;
+  }
+  for (const key of ownEnumerableKeys(source)) {
+    assignProperty(self, key, source[key]);
+  }
+}
+
+function isString(input) {
+  return typeof input === "string";
+}
+function isNumber(input) {
+  return typeof input === "number";
+}
+function isBoolean(input) {
+  return typeof input === "boolean";
+}
+function isSymbol(input) {
+  return typeof input === "symbol";
+}
+function isPropertyKey(u) {
+  return isString(u) || isNumber(u) || isSymbol(u);
+}
+function isFunction(input) {
+  return typeof input === "function";
+}
+function isNotNullish(input) {
+  return input != null;
+}
+function isNever(_) {
+  return false;
+}
+function isUnknown(_) {
+  return true;
+}
+function isObjectKeyword(input) {
+  return typeof input === "object" && input !== null || isFunction(input);
+}
+var hasProperty2 = /* @__PURE__ */ dual(2, hasProperty);
+var isTagged = /* @__PURE__ */ dual(2, (self, tag) => hasProperty2(self, "_tag") && self["_tag"] === tag);
+function isIterable(input) {
+  return hasProperty2(input, Symbol.iterator) || isString(input);
+}
+
 var symbolRedactable = /* @__PURE__ */ Symbol.for("~effect/Redactable");
-var isRedactable = (u) => hasProperty(u, symbolRedactable);
+var isRedactable = (u) => hasProperty2(u, symbolRedactable);
 function redact(u) {
   if (isRedactable(u))
     return getRedacted(u);
@@ -682,9 +650,9 @@ function safeGet(input, key) {
 }
 function formatJson(input, options) {
   const ancestors = [];
-  const sources = new WeakMap;
+  let sources;
   return JSON.stringify(input, function(key, value) {
-    const original = Object.getOwnPropertyDescriptor(sources.get(this) ?? this, key)?.value;
+    const original = Object.getOwnPropertyDescriptor(sources?.get(this) ?? this, key)?.value;
     const redacted = hasProperty(original, symbolRedactable) ? redact(original) : redact(value);
     if (typeof redacted === "bigint") {
       return format(redacted);
@@ -711,14 +679,17 @@ function formatJson(input, options) {
       return current;
     }
     const view = redactingView(current);
-    sources.set(view, current);
+    (sources ??= new WeakMap).set(view, current);
     ancestors.push(view);
     return view;
   }, options?.space) ?? "null";
 }
+var lookupGetter = Object.prototype.__lookupGetter__;
 function hasGetter(object) {
-  for (const key of Object.getOwnPropertyNames(object)) {
-    if (Object.getOwnPropertyDescriptor(object, key)?.get !== undefined) {
+  const keys = Object.getOwnPropertyNames(object);
+  for (let i = 0;i < keys.length; i++) {
+    const getter = lookupGetter !== undefined ? lookupGetter.call(object, keys[i]) : Object.getOwnPropertyDescriptor(object, keys[i])?.get;
+    if (getter !== undefined) {
       return true;
     }
   }
@@ -754,7 +725,7 @@ var NodeInspectSymbol = /* @__PURE__ */ Symbol.for("nodejs.util.inspect.custom")
 var toJson = (input) => {
   try {
     input = redact(input);
-    if (hasProperty(input, "toJSON") && isFunction(input["toJSON"]) && input["toJSON"].length === 0) {
+    if (hasProperty2(input, "toJSON") && isFunction(input["toJSON"]) && input["toJSON"].length === 0) {
       return input.toJSON();
     } else if (Array.isArray(input)) {
       return input.map(toJson);
@@ -900,15 +871,6 @@ var EffectProto = {
   ...PipeInspectableProto,
   [Symbol.iterator]() {
     return new SingleShotGen(this);
-  },
-  toJSON() {
-    return {
-      _id: "Effect",
-      op: this[identifier],
-      ...args in this ? {
-        args: this[args]
-      } : undefined
-    };
   }
 };
 var isEffect = (u) => hasProperty(u, EffectTypeId);
@@ -944,14 +906,25 @@ class CauseImpl {
   }
 }
 var annotationsMap = /* @__PURE__ */ new WeakMap;
+var annotateReasonMap = (reason, annotations, options) => {
+  if (annotations.size === 0)
+    return reason;
+  const overwrite = options?.overwrite === true;
+  const newAnnotations = new Map(reason.annotations);
+  for (const [key, value] of annotations) {
+    if (overwrite || !newAnnotations.has(key)) {
+      newAnnotations.set(key, value);
+    }
+  }
+  if (!overwrite && newAnnotations.size === reason.annotations.size)
+    return reason;
+  const self = Object.assign(Object.create(Object.getPrototypeOf(reason)), reason);
+  self.annotations = newAnnotations;
+  return self;
+};
 
 class ReasonBase {
-  [CauseReasonTypeId];
-  annotations;
-  _tag;
   constructor(_tag, annotations, originalError) {
-    this[CauseReasonTypeId] = CauseReasonTypeId;
-    this._tag = _tag;
     if (annotations !== constEmptyAnnotations && typeof originalError === "object" && originalError !== null && annotations.size > 0) {
       const prevAnnotations = annotationsMap.get(originalError);
       if (prevAnnotations) {
@@ -959,28 +932,15 @@ class ReasonBase {
       }
       annotationsMap.set(originalError, annotations);
     }
+    this[CauseReasonTypeId] = CauseReasonTypeId;
     this.annotations = annotations;
+    this._tag = _tag;
   }
   annotate(annotations, options) {
-    if (annotations.mapUnsafe.size === 0)
-      return this;
-    const newAnnotations = new Map(this.annotations);
-    annotations.mapUnsafe.forEach((value, key) => {
-      if (options?.overwrite !== true && newAnnotations.has(key))
-        return;
-      newAnnotations.set(key, value);
-    });
-    if (options?.overwrite !== true && newAnnotations.size === this.annotations.size)
-      return this;
-    const self = Object.assign(Object.create(Object.getPrototypeOf(this)), this);
-    self.annotations = newAnnotations;
-    return self;
+    return annotateReasonMap(this, annotations.mapUnsafe, options);
   }
   pipe() {
     return pipeArguments(this, arguments);
-  }
-  toString() {
-    return format(this);
   }
   [NodeInspectSymbol]() {
     return this.toString();
@@ -1006,7 +966,8 @@ class Fail extends ReasonBase {
     return isFailReason(that) && equals(this.error, that.error) && equals(this.annotations, that.annotations);
   }
   [symbol]() {
-    return combine(string(this._tag))(combine(hash(this.error))(hash(this.annotations)));
+    const error = hash(this.error);
+    return combine(combine(hash(this.annotations), error), string(this._tag));
   }
 }
 var causeFromReasons = (reasons) => new CauseImpl(reasons);
@@ -1033,8 +994,8 @@ var causeCombine = /* @__PURE__ */ dual(2, (self, that) => {
   } else if (that.reasons.length === 0) {
     return self;
   }
-  const newCause = new CauseImpl(dedupeReasons(self.reasons, that.reasons));
-  return equals(self, newCause) ? self : newCause;
+  const reasons = dedupeReasons(self.reasons, that.reasons);
+  return reasons.length === self.reasons.length && reasons.every((reason, i) => reason === self.reasons[i]) ? self : new CauseImpl(reasons);
 });
 var causeAddInterrupts = (self, interrupts) => {
   const reasons = self.reasons.slice();
@@ -1066,15 +1027,16 @@ class Die extends ReasonBase {
     return isDieReason(that) && equals(this.defect, that.defect) && equals(this.annotations, that.annotations);
   }
   [symbol]() {
-    return combine(string(this._tag))(combine(hash(this.defect))(hash(this.annotations)));
+    const defect = hash(this.defect);
+    return combine(combine(hash(this.annotations), defect), string(this._tag));
   }
 }
 var causeDie = (defect) => new CauseImpl([new Die(defect)]);
-var causeAnnotate = /* @__PURE__ */ dual((args) => isCause(args[0]), (self, annotations, options) => {
-  if (annotations.mapUnsafe.size === 0)
+var causeAnnotateMap = (self, annotations, options) => {
+  if (annotations.size === 0)
     return self;
-  return new CauseImpl(self.reasons.map((f) => f.annotate(annotations, options)));
-});
+  return new CauseImpl(self.reasons.map((f) => annotateReasonMap(f, annotations, options)));
+};
 var isFailReason = (self) => self._tag === "Fail";
 var isDieReason = (self) => self._tag === "Die";
 var isInterruptReason = (self) => self._tag === "Interrupt";
@@ -1083,6 +1045,15 @@ function defaultEvaluate(_fiber) {
 }
 var makePrimitiveProto = (options) => ({
   ...EffectProto,
+  toJSON() {
+    return {
+      _id: "Effect",
+      op: this[identifier],
+      ...args in this ? {
+        args: this[args]
+      } : undefined
+    };
+  },
   [identifier]: options.op,
   [evaluate]: options[evaluate] ?? defaultEvaluate,
   [contA]: options[contA],
@@ -1100,13 +1071,16 @@ var makePrimitive = (options) => {
   };
 };
 var makeExit = (options) => {
+  const opHash = string(options.op);
   const Proto = {
     [ExitTypeId]: ExitTypeId,
     _tag: options.op,
     get [options.prop]() {
       return this[args];
     },
-    ...makePrimitiveProto(options),
+    ...EffectProto,
+    [identifier]: options.op,
+    [evaluate]: options[evaluate],
     toString() {
       return `${options.op}(${format(this[args])})`;
     },
@@ -1121,7 +1095,7 @@ var makeExit = (options) => {
       return isExit(that) && that._tag === this._tag && equals(this[args], that[args]);
     },
     [symbol]() {
-      return combine(string(options.op), hash(this[args]));
+      return combine(opHash, hash(this[args]));
     }
   };
   const ExitPrimitive = function(value) {
@@ -1140,11 +1114,16 @@ var exitSucceed = /* @__PURE__ */ makeExit({
     return cont ? cont[contA](this[args], fiber, this) : fiber.yieldWith(this);
   }
 });
-var StackTraceKey = {
-  key: "effect/Cause/StackTrace"
-};
+var StackTraceKey = "effect/Cause/StackTrace";
 var InterruptorStackTrace = {
   key: "effect/Cause/InterruptorStackTrace"
+};
+var needsStackFrame = (cause) => {
+  for (let i = 0;i < cause.reasons.length; i++) {
+    if (!cause.reasons[i].annotations.has(StackTraceKey))
+      return true;
+  }
+  return false;
 };
 var exitFailCause = /* @__PURE__ */ makeExit({
   op: "Failure",
@@ -1152,10 +1131,8 @@ var exitFailCause = /* @__PURE__ */ makeExit({
   [evaluate](fiber) {
     let cause = this[args];
     let annotated = false;
-    if (fiber.cache.stackFrame) {
-      cause = causeAnnotate(cause, {
-        mapUnsafe: new Map([[StackTraceKey.key, fiber.cache.stackFrame]])
-      });
+    if (fiber.cache.stackFrame && needsStackFrame(cause)) {
+      cause = causeAnnotateMap(cause, new Map([[StackTraceKey, fiber.cache.stackFrame]]));
       annotated = true;
     }
     let cont = fiber.getCont(contE);
@@ -1273,6 +1250,25 @@ var Prototype2 = (options) => makePrimitiveProto({
   [evaluate]: options.evaluate
 });
 
+var SchedulerKey = "effect/Scheduler";
+var MaxOpsBeforeYieldKey = "effect/Scheduler/MaxOpsBeforeYield";
+var PreventSchedulerYieldKey = "effect/Scheduler/PreventSchedulerYield";
+var TracerKey = "effect/Tracer";
+var ParentSpanKey = "effect/Tracer/ParentSpan";
+var TracerEnabledKey = "effect/References/TracerEnabled";
+var CurrentStackFrameKey = "effect/References/CurrentStackFrame";
+var CurrentLogLevelKey = "effect/References/CurrentLogLevel";
+var MinimumLogLevelKey = "effect/References/MinimumLogLevel";
+var FiberRuntimeMetricsKey = "effect/Metric/FiberRuntimeMetrics";
+var SupervisorKey = "effect/Supervisor";
+var defaultMaxOpsBeforeYield = 2048;
+var defaultPreventSchedulerYield = false;
+var defaultTracerEnabled = true;
+var defaultCurrentLogLevel = "Info";
+var defaultMinimumLogLevel = "Info";
+var runtimeKeys = [SchedulerKey, TracerKey, TracerEnabledKey, ParentSpanKey, CurrentLogLevelKey, MinimumLogLevelKey, CurrentStackFrameKey, FiberRuntimeMetricsKey, SupervisorKey, MaxOpsBeforeYieldKey, PreventSchedulerYieldKey];
+var fiberCachedKeys = /* @__PURE__ */ new Set(runtimeKeys);
+
 var TypeId = "~effect/Option";
 var CommonProto = {
   [TypeId]: {
@@ -1290,7 +1286,7 @@ var SomeProto = /* @__PURE__ */ Object.defineProperty(/* @__PURE__ */ Object.ass
     return isOption(that) && isSome(that) && equals(this.value, that.value);
   },
   [symbol]() {
-    return combine(hash(this._tag))(hash(this.value));
+    return combine2(hash(this._tag))(hash(this.value));
   },
   toString() {
     return `some(${format(this.value)})`;
@@ -1328,7 +1324,7 @@ var NoneProto = /* @__PURE__ */ Object.assign(/* @__PURE__ */ Object.create(Comm
     };
   }
 });
-var isOption = (input) => hasProperty(input, TypeId);
+var isOption = (input) => hasProperty2(input, TypeId);
 var isNone = (fa) => fa._tag === "None";
 var isSome = (fa) => fa._tag === "Some";
 var none = /* @__PURE__ */ Object.create(NoneProto);
@@ -1356,7 +1352,7 @@ var SuccessProto = /* @__PURE__ */ Object.assign(/* @__PURE__ */ Object.create(C
     return isResult(that) && isSuccess(that) && equals(this.success, that.success);
   },
   [symbol]() {
-    return combine(hash(this._tag))(hash(this.success));
+    return combine2(hash(this._tag))(hash(this.success));
   },
   toString() {
     return `success(${format(this.success)})`;
@@ -1376,7 +1372,7 @@ var FailureProto = /* @__PURE__ */ Object.assign(/* @__PURE__ */ Object.create(C
     return isResult(that) && isFailure(that) && equals(this.failure, that.failure);
   },
   [symbol]() {
-    return combine(hash(this._tag))(hash(this.failure));
+    return combine2(hash(this._tag))(hash(this.failure));
   },
   toString() {
     return `failure(${format(this.failure)})`;
@@ -1389,7 +1385,7 @@ var FailureProto = /* @__PURE__ */ Object.assign(/* @__PURE__ */ Object.create(C
     };
   }
 });
-var isResult = (input) => hasProperty(input, TypeId2);
+var isResult = (input) => hasProperty2(input, TypeId2);
 var isFailure = (result) => result._tag === "Failure";
 var isSuccess = (result) => result._tag === "Success";
 var FailureImpl = function(failure) {
@@ -1430,7 +1426,6 @@ var orElse = /* @__PURE__ */ dual(2, (self, that) => isNone2(self) ? that() : se
 var fromNullishOr = (a) => a == null ? none2() : some2(a);
 var getOrUndefined = /* @__PURE__ */ getOrElse(constUndefined);
 var toArray = (self) => isNone2(self) ? [] : [self.value];
-var filter = /* @__PURE__ */ dual(2, (self, predicate) => isNone2(self) ? none2() : predicate(self.value) ? some2(self.value) : none2());
 
 var ServiceTypeId = "~effect/Context/Service";
 var Service = function() {
@@ -1447,20 +1442,20 @@ var Service = function() {
       self.make = options.make;
     }
     if (options?.fiberCached) {
-      cacheKeys.add(key);
+      fiberCachedKeys.add(key);
     }
     return self;
   };
   return arguments.length > 0 ? init(arguments[0], arguments[1]) : init;
 };
-var ServiceProto = {
-  [ServiceTypeId]: ServiceTypeId,
-  .../* @__PURE__ */ Prototype2({
-    label: "Service",
-    evaluate(fiber) {
-      return exitSucceed(get(fiber.context, this));
-    }
-  }),
+var ServiceProto = /* @__PURE__ */ Object.assign({
+  [ServiceTypeId]: ServiceTypeId
+}, /* @__PURE__ */ Prototype2({
+  label: "Service",
+  evaluate(fiber) {
+    return exitSucceed(get(fiber.context, this));
+  }
+}), {
   toJSON() {
     return {
       _id: "Service",
@@ -1479,14 +1474,21 @@ var ServiceProto = {
   useSync(f) {
     return withFiber((fiber) => exitSucceed(f(get(fiber.context, this))));
   }
-};
-var cacheKeys = /* @__PURE__ */ new Set;
+});
 var ReferenceTypeId = "~effect/Context/Reference";
 var TypeId3 = "~effect/Context";
 var FlattenAfterBaseHits = 8;
-var makeImpl = (cacheRoot, base, overlay, depth, maxDepth) => {
+var makeFlat = (cacheRoot, base, maxDepth) => {
   const self = Object.create(Proto);
-  self.cacheRoot = cacheRoot ?? self;
+  self.cacheRoot = cacheRoot ?? {};
+  self.base = base;
+  self.depth = 0;
+  self.maxDepth = maxDepth;
+  return self;
+};
+var makeOverlay = (cacheRoot, base, overlay, depth, maxDepth) => {
+  const self = Object.create(OverlayProto);
+  self.cacheRoot = cacheRoot ?? {};
   self.base = base;
   self.overlay = overlay;
   self.depth = depth;
@@ -1501,6 +1503,33 @@ var applyOverlays = (map, overlay) => {
   applyOverlays(map, overlay.parent);
   map.set(overlay.key, overlay.value);
 };
+var replaceOverlay = (overlay, key, value) => {
+  let target = overlay;
+  while (target !== undefined && target.key !== key)
+    target = target.parent;
+  if (target === undefined)
+    return;
+  const replaced = {
+    key,
+    value,
+    parent: target.parent
+  };
+  let head;
+  let tail;
+  for (let node = overlay;node !== target; node = node.parent) {
+    const copy = {
+      key: node.key,
+      value: node.value,
+      parent: replaced
+    };
+    if (tail === undefined)
+      head = copy;
+    else
+      tail.parent = copy;
+    tail = copy;
+  }
+  return head ?? replaced;
+};
 var flatten = (self) => {
   if (self._flat)
     return self._flat;
@@ -1510,44 +1539,51 @@ var flatten = (self) => {
   applyOverlays(map, self.overlay);
   return self._flat = map;
 };
-var withFlat = (self, f) => {
-  const map = new Map(self.mapUnsafe);
-  f(map);
-  return makeImpl(undefined, map, undefined, 0, self.maxDepth);
+var copyMap = (self) => {
+  const map = new Map(self._flat ?? self.base);
+  if (!self._flat)
+    applyOverlays(map, self.overlay);
+  return map;
 };
 var notFound = /* @__PURE__ */ Symbol();
 var lookup = (self, key) => {
   const impl = self;
-  for (let overlay = impl.overlay;overlay; overlay = overlay.parent) {
+  if (impl.overlay !== undefined)
+    return overlayLookup(impl, key);
+  const value = impl.base.get(key);
+  return value === undefined && !impl.base.has(key) ? notFound : value;
+};
+var overlayLookup = (self, key) => {
+  for (let overlay = self.overlay;overlay; overlay = overlay.parent) {
     if (overlay.key === key)
       return overlay.value;
   }
-  const value = impl.base.get(key);
-  if (value === undefined && !impl.base.has(key))
+  const value = self.base.get(key);
+  if (value === undefined && !self.base.has(key))
     return notFound;
-  if (impl.overlay && ++impl.baseHits >= impl.base.size && impl.baseHits >= FlattenAfterBaseHits) {
-    impl.base = flatten(impl);
-    impl.overlay = undefined;
-    impl.depth = 0;
+  if (++self.baseHits >= self.base.size && self.baseHits >= FlattenAfterBaseHits) {
+    self.base = self.mapUnsafe;
+    self.overlay = undefined;
+    self.depth = 0;
   }
   return value;
 };
 var makeUnsafe = (mapUnsafe, options) => {
   const maxDepth = options?.maxDepth;
-  return makeImpl(undefined, mapUnsafe, undefined, 0, Number.isInteger(maxDepth) && maxDepth >= 0 ? maxDepth : 8);
+  return makeFlat(undefined, mapUnsafe, Number.isInteger(maxDepth) && maxDepth >= 0 ? maxDepth : 8);
 };
 var Proto = {
   get mapUnsafe() {
-    return flatten(this);
+    return this.base;
   },
   ...PipeInspectableProto,
   [TypeId3]: {
-    _Services: (_) => _
+    _Services: identity
   },
   toJSON() {
     return {
       _id: "Context",
-      services: Array.from(this.mapUnsafe).map(([key, value]) => ({
+      services: Array.from(this.mapUnsafe, ([key, value]) => ({
         key,
         value
       }))
@@ -1570,6 +1606,15 @@ var Proto = {
     return number(this.mapUnsafe.size);
   }
 };
+var OverlayProto = /* @__PURE__ */ Object.create(Proto, {
+  mapUnsafe: {
+    get() {
+      return flatten(this);
+    },
+    enumerable: true,
+    configurable: true
+  }
+});
 var hasSameCache = (self, that) => self.cacheRoot === that.cacheRoot;
 var isContext = (u) => hasProperty(u, TypeId3);
 var isReference = (u) => !!u[ReferenceTypeId];
@@ -1579,15 +1624,17 @@ var make2 = (key, service) => makeUnsafe(new Map([[key.key, service]]));
 var add = /* @__PURE__ */ dual(3, (self, key, service) => addUnsafe(self, key.key, service));
 var addUnsafe = (self, key, service) => {
   const impl = self;
-  const cacheRoot = cacheKeys.has(key) ? undefined : impl.cacheRoot;
-  if (impl.depth >= impl.maxDepth) {
-    const map = new Map(impl._flat ?? impl.base);
-    if (!impl._flat)
-      applyOverlays(map, impl.overlay);
-    map.set(key, service);
-    return makeImpl(cacheRoot, map, undefined, 0, impl.maxDepth);
+  const cacheRoot = fiberCachedKeys.has(key) ? undefined : impl.cacheRoot;
+  const overlay = replaceOverlay(impl.overlay, key, service);
+  if (overlay !== undefined) {
+    return makeOverlay(cacheRoot, impl.base, overlay, impl.depth, impl.maxDepth);
   }
-  return makeImpl(cacheRoot, impl.base, {
+  if (impl.depth >= impl.maxDepth) {
+    const map = copyMap(impl);
+    map.set(key, service);
+    return makeFlat(cacheRoot, map, impl.maxDepth);
+  }
+  return makeOverlay(cacheRoot, impl.base, {
     key,
     value: service,
     parent: impl.overlay
@@ -1615,8 +1662,18 @@ var getDefaultValue = (ref) => {
   }
   return ref[defaultValueCacheKey] = ref.defaultValue();
 };
+var getReferenceUnsafe = (self, ref) => {
+  const value = lookup(self, ref.key);
+  return value === notFound ? getDefaultValue(ref) : value;
+};
+var ServiceNotFoundErrorTypeId = "~effect/Context/ServiceNotFoundError";
 var serviceNotFoundError = (service) => {
-  const error = new Error(`Service not found${service.key ? `: ${String(service.key)}` : ""}`);
+  const error = Object.assign(new Error(`Service not found${service.key ? `: ${service.key}` : ""}`), {
+    key: service.key
+  });
+  Object.defineProperty(error, ServiceNotFoundErrorTypeId, {
+    value: ServiceNotFoundErrorTypeId
+  });
   if (error.stack) {
     const lines = error.stack.split(`
 `);
@@ -1633,11 +1690,39 @@ var getOption = /* @__PURE__ */ dual(2, (self, service) => {
   return isReference(service) ? some2(getDefaultValue(service)) : none2();
 });
 var merge = /* @__PURE__ */ dual(2, (self, that) => {
-  if (self.mapUnsafe.size === 0)
+  const impl = self;
+  if (impl.overlay === undefined && impl.base.size === 0)
     return that;
-  if (that.mapUnsafe.size === 0)
+  const right = that.mapUnsafe;
+  if (right.size === 0)
     return self;
-  return withFlat(self, (map) => that.mapUnsafe.forEach((value, key) => map.set(key, value)));
+  let cacheRoot = isContext(impl.cacheRoot) ? undefined : impl.cacheRoot;
+  right.forEach((_, key) => {
+    if (fiberCachedKeys.has(key))
+      cacheRoot = undefined;
+  });
+  if (right.size <= impl.maxDepth) {
+    const entries = new Map;
+    applyOverlays(entries, impl.overlay);
+    right.forEach((value, key) => entries.set(key, value));
+    let overlay;
+    for (const [key, value] of entries) {
+      if (entries.size > impl.maxDepth || impl.base.has(key)) {
+        overlay = undefined;
+        break;
+      }
+      overlay = {
+        key,
+        value,
+        parent: overlay
+      };
+    }
+    if (overlay)
+      return makeOverlay(cacheRoot, impl.base, overlay, entries.size, impl.maxDepth);
+  }
+  const map = copyMap(impl);
+  right.forEach((value, key) => map.set(key, value));
+  return makeFlat(cacheRoot, map, impl.maxDepth);
 });
 var mergeAll = (...ctxs) => {
   const map = new Map;
@@ -1662,7 +1747,6 @@ var match = /* @__PURE__ */ dual(2, (self, {
 
 var Array2 = globalThis.Array;
 var fromIterable = (collection) => Array2.isArray(collection) ? collection : Array2.from(collection);
-var append = /* @__PURE__ */ dual(2, (self, last) => [...self, last]);
 var isArray = Array2.isArray;
 var isArrayNonEmpty2 = isArrayNonEmpty;
 var isReadonlyArrayNonEmpty = isArrayNonEmpty;
@@ -1940,7 +2024,7 @@ var make3 = (input) => {
   }
   return duration;
 };
-var isDuration = (u) => hasProperty(u, TypeId4);
+var isDuration = (u) => hasProperty2(u, TypeId4);
 var zero = /* @__PURE__ */ make3(0);
 var infinity = /* @__PURE__ */ make3(Infinity);
 var negativeInfinity = /* @__PURE__ */ make3(-Infinity);
@@ -1992,10 +2076,8 @@ var Equivalence = (self, that) => matchPair(self, that, {
 });
 var equals2 = /* @__PURE__ */ dual(2, (self, that) => Equivalence(self, that));
 
-var Scheduler = /* @__PURE__ */ Reference("effect/Scheduler", {
-  fiberCached: true,
-  defaultValue: () => new MixedScheduler
-});
+var defaultScheduler;
+var getDefaultScheduler = () => defaultScheduler ??= new MixedScheduler;
 var setMicrotask = (f) => {
   let cancelled = false;
   Promise.resolve().then(() => {
@@ -2006,10 +2088,48 @@ var setMicrotask = (f) => {
     cancelled = true;
   };
 };
-var setTimer = "setImmediate" in globalThis ? (f) => {
+var postTask = (scheduler, f) => {
+  let cancelled = false;
+  scheduler.postTask(() => {
+    if (cancelled)
+      return;
+    try {
+      f();
+    } catch (error) {
+      setTimeout(() => {
+        throw error;
+      }, 0);
+    }
+  });
+  return () => {
+    cancelled = true;
+  };
+};
+var channel;
+var makeChannel = () => {
+  const tasks = [];
+  const {
+    port1,
+    port2
+  } = new MessageChannel;
+  port1.onmessage = () => tasks.shift()();
+  return {
+    postTask(task) {
+      port2.postMessage(0);
+      tasks.push(task);
+    }
+  };
+};
+var setTimer = typeof globalThis.setImmediate === "function" ? (f) => {
   const timer = globalThis.setImmediate(f);
   return () => globalThis.clearImmediate(timer);
 } : (f) => {
+  const scheduler = globalThis.scheduler;
+  if (typeof scheduler?.postTask === "function")
+    return postTask(scheduler, f);
+  if ("onmessage" in globalThis && typeof MessageChannel === "function") {
+    return postTask(channel ??= makeChannel(), f);
+  }
   const timer = setTimeout(f, 0);
   return () => clearTimeout(timer);
 };
@@ -2020,33 +2140,6 @@ var setImmediate = (f) => {
     return setMicrotask(f);
   }
 };
-
-class PriorityBuckets {
-  buckets = [];
-  scheduleTask(task, priority) {
-    const buckets = this.buckets;
-    const len = buckets.length;
-    let bucket;
-    let index = 0;
-    for (;index < len; index++) {
-      if (buckets[index][0] > priority)
-        break;
-      bucket = buckets[index];
-    }
-    if (bucket && bucket[0] === priority) {
-      bucket[1].push(task);
-    } else if (index === len) {
-      buckets.push([priority, [task]]);
-    } else {
-      buckets.splice(index, 0, [priority, [task]]);
-    }
-  }
-  drain() {
-    const buckets = this.buckets;
-    this.buckets = [];
-    return buckets;
-  }
-}
 
 class MixedScheduler {
   executionMode;
@@ -2064,24 +2157,33 @@ class MixedScheduler {
 }
 
 class MixedSchedulerDispatcher {
-  tasks = /* @__PURE__ */ new PriorityBuckets;
+  buckets = [];
   running = undefined;
   setImmediate;
-  constructor(setImmediateFn = setImmediate) {
+  constructor(setImmediateFn) {
     this.setImmediate = setImmediateFn;
   }
   scheduleTask(task, priority) {
-    this.tasks.scheduleTask(task, priority);
-    if (this.running === undefined) {
-      this.running = this.setImmediate(this.afterScheduled);
+    const buckets = this.buckets;
+    let index = 0;
+    while (index < buckets.length && buckets[index][0] < priority)
+      index++;
+    if (index === buckets.length) {
+      buckets.push([priority, [task]]);
+    } else if (buckets[index][0] === priority) {
+      buckets[index][1].push(task);
+    } else {
+      buckets.splice(index, 0, [priority, [task]]);
     }
+    this.running ??= this.setImmediate(this.afterScheduled);
   }
   afterScheduled = () => {
     this.running = undefined;
     this.runTasks();
   };
   runTasks() {
-    const buckets = this.tasks.drain();
+    const buckets = this.buckets;
+    this.buckets = [];
     for (let i = 0;i < buckets.length; i++) {
       const toRun = buckets[i][1];
       for (let j = 0;j < toRun.length; j++) {
@@ -2090,23 +2192,13 @@ class MixedSchedulerDispatcher {
     }
   }
   flush() {
-    while (this.tasks.buckets.length > 0) {
-      if (this.running !== undefined) {
-        this.running();
-        this.running = undefined;
-      }
+    while (this.buckets.length > 0) {
+      this.running?.();
+      this.running = undefined;
       this.runTasks();
     }
   }
 }
-var MaxOpsBeforeYield = /* @__PURE__ */ Reference("effect/Scheduler/MaxOpsBeforeYield", {
-  fiberCached: true,
-  defaultValue: () => 2048
-});
-var PreventSchedulerYield = /* @__PURE__ */ Reference("effect/Scheduler/PreventSchedulerYield", {
-  fiberCached: true,
-  defaultValue: () => false
-});
 
 var TaggedError2 = TaggedError;
 
@@ -2149,17 +2241,10 @@ var random32 = () => {
   const d = randomWord();
   return String.fromCharCode(hexCharCodes[a >>> 28], hexCharCodes[a >>> 24 & 15], hexCharCodes[a >>> 20 & 15], hexCharCodes[a >>> 16 & 15], hexCharCodes[a >>> 12 & 15], hexCharCodes[a >>> 8 & 15], hexCharCodes[a >>> 4 & 15], hexCharCodes[a & 15], hexCharCodes[b >>> 28], hexCharCodes[b >>> 24 & 15], hexCharCodes[b >>> 20 & 15], hexCharCodes[b >>> 16 & 15], hexCharCodes[b >>> 12 & 15], hexCharCodes[b >>> 8 & 15], hexCharCodes[b >>> 4 & 15], hexCharCodes[b & 15], hexCharCodes[c >>> 28], hexCharCodes[c >>> 24 & 15], hexCharCodes[c >>> 20 & 15], hexCharCodes[c >>> 16 & 15], hexCharCodes[c >>> 12 & 15], hexCharCodes[c >>> 8 & 15], hexCharCodes[c >>> 4 & 15], hexCharCodes[c & 15], hexCharCodes[d >>> 28], hexCharCodes[d >>> 24 & 15], hexCharCodes[d >>> 20 & 15], hexCharCodes[d >>> 16 & 15], hexCharCodes[d >>> 12 & 15], hexCharCodes[d >>> 8 & 15], hexCharCodes[d >>> 4 & 15], hexCharCodes[d & 15]);
 };
-var hexCodes = /* @__PURE__ */ new Uint8Array(256).fill(255);
-for (let i = 0;i < 16; i++) {
-  hexCodes[/* @__PURE__ */ "0123456789abcdef".charCodeAt(i)] = i;
-  hexCodes[/* @__PURE__ */ "0123456789ABCDEF".charCodeAt(i)] = i;
-}
 
-var ParentSpanKey = "effect/Tracer/ParentSpan";
+var ParentSpanKey2 = "effect/Tracer/ParentSpan";
 
-class ParentSpan extends (/* @__PURE__ */ Service()(ParentSpanKey, {
-  fiberCached: true
-})) {
+class ParentSpan extends (/* @__PURE__ */ Service()(ParentSpanKey2)) {
 }
 var make4 = (options) => options;
 var DisablePropagation = /* @__PURE__ */ Reference("effect/Tracer/DisablePropagation", {
@@ -2171,7 +2256,6 @@ var CurrentTraceLevel = /* @__PURE__ */ Reference("effect/Tracer/CurrentTraceLev
 var MinimumTraceLevel = /* @__PURE__ */ Reference("effect/Tracer/MinimumTraceLevel", {
   defaultValue: () => "All"
 });
-var TracerKey = "effect/Tracer";
 var nativeTracer = /* @__PURE__ */ make4({
   span: (options) => new NativeSpan(options)
 });
@@ -2242,15 +2326,8 @@ class NativeSpan {
   }
 }
 
-var FiberRuntimeMetricsKey = "effect/Metric/FiberRuntimeMetrics";
-
-var CurrentStackFrame = /* @__PURE__ */ Reference("effect/References/CurrentStackFrame", {
-  fiberCached: true,
+var CurrentStackFrame = /* @__PURE__ */ Reference(CurrentStackFrameKey, {
   defaultValue: constUndefined
-});
-var TracerEnabled = /* @__PURE__ */ Reference("effect/References/TracerEnabled", {
-  fiberCached: true,
-  defaultValue: constTrue
 });
 var TracerTimingEnabled = /* @__PURE__ */ Reference("effect/References/TracerTimingEnabled", {
   defaultValue: constTrue
@@ -2263,14 +2340,6 @@ var TracerSpanLinks = /* @__PURE__ */ Reference("effect/References/TracerSpanLin
 });
 var CurrentLogAnnotations = /* @__PURE__ */ Reference("effect/References/CurrentLogAnnotations", {
   defaultValue: () => ({})
-});
-var CurrentLogLevel = /* @__PURE__ */ Reference("effect/References/CurrentLogLevel", {
-  fiberCached: true,
-  defaultValue: () => "Info"
-});
-var MinimumLogLevel = /* @__PURE__ */ Reference("effect/References/MinimumLogLevel", {
-  fiberCached: true,
-  defaultValue: () => "Info"
 });
 var UnhandledLogLevel = /* @__PURE__ */ Reference("effect/References/UnhandledLogLevel", {
   defaultValue: () => "Error"
@@ -2454,7 +2523,7 @@ var cleanErrorStack = (stack, error, annotations) => {
 `);
 };
 var addStackAnnotations = (stack, annotations) => {
-  const frame = annotations?.get(StackTraceKey.key);
+  const frame = annotations?.get(StackTraceKey);
   if (frame) {
     stack = `${stack}
 ${currentStackTrace(frame)}`;
@@ -2523,9 +2592,7 @@ var fiberVariance = {
   _A: identity,
   _E: identity
 };
-var fiberIdStore = {
-  id: 0
-};
+var nextFiberId = 0;
 var AsyncResource = /* @__PURE__ */ (() => {
   try {
     return globalThis.process?.getBuiltinModule?.("node:async_hooks")?.AsyncResource;
@@ -2537,9 +2604,9 @@ var captureAsyncContext = () => AsyncResource === undefined ? undefined : new As
 var getCurrentFiber = () => globalThis[currentFiberTypeId];
 
 class FiberImpl {
-  constructor(context, interruptible = true) {
+  constructor(context, interruptible = true, parent) {
     this.setContext(context);
-    this.id = ++fiberIdStore.id;
+    this.id = ++nextFiberId;
     this.currentOpCount = 0;
     this.interruptible = interruptible;
     this._stack = [];
@@ -2554,6 +2621,8 @@ class FiberImpl {
     this._parent = undefined;
     this._asyncContext = undefined;
     this.cache.runtimeMetrics?.recordFiberStart(this.context);
+    this.supervisor = this.cache.supervisor;
+    this.supervisor?.onStart(this, parent);
   }
   get [FiberTypeId]() {
     return fiberVariance;
@@ -2562,18 +2631,14 @@ class FiberImpl {
     return this._dispatcher ??= this.cache.scheduler.makeDispatcher();
   }
   getRef(ref) {
-    return get(this.context, ref);
+    return getReferenceUnsafe(this.context, ref);
   }
   addObserver(cb) {
     if (this._exit) {
       cb(this._exit);
       return constVoid;
     }
-    if (this._observers === undefined) {
-      this._observers = [cb];
-    } else {
-      this._observers.push(cb);
-    }
+    (this._observers ??= []).push(cb);
     return () => this.removeObserver(cb);
   }
   removeObserver(cb) {
@@ -2590,10 +2655,10 @@ class FiberImpl {
     }
     let cause = causeInterrupt(fiberId);
     if (this.cache.stackFrame) {
-      cause = causeAnnotate(cause, make2(StackTraceKey, this.cache.stackFrame));
+      cause = causeAnnotateMap(cause, new Map([[StackTraceKey, this.cache.stackFrame]]));
     }
     if (annotations) {
-      cause = causeAnnotate(cause, annotations);
+      cause = causeAnnotateMap(cause, annotations.mapUnsafe);
     }
     this._interruptedCause = this._interruptedCause ? causeAddInterrupts(this._interruptedCause, cause) : cause;
     if (this.interruptible) {
@@ -2613,11 +2678,19 @@ class FiberImpl {
     } else if (this._asyncContext !== undefined) {
       const asyncContext = this._asyncContext;
       this._asyncContext = undefined;
+      let entered = false;
       try {
-        return asyncContext.runInAsyncScope(this.evaluate, this, effect);
+        return asyncContext.runInAsyncScope(() => {
+          entered = true;
+          return this.evaluate(effect);
+        });
+      } catch (error) {
+        if (entered)
+          throw error;
       } finally {
         asyncContext.emitDestroy();
       }
+      return this.evaluate(effect);
     } else if (this._yielded !== undefined) {
       const yielded = this._yielded;
       this._yielded = undefined;
@@ -2628,17 +2701,18 @@ class FiberImpl {
       this._asyncContext = captureAsyncContext();
       return;
     }
-    const interruptChildren = fiberMiddleware.interruptChildren && fiberMiddleware.interruptChildren(this);
+    const interruptChildren = fiberMiddleware.interruptChildren && fiberMiddleware.interruptChildren(this, exit);
     if (interruptChildren !== undefined) {
       this.interruptible = false;
-      return this.evaluate(flatMap(interruptChildren, () => exit));
+      return this.evaluate(interruptChildren);
     }
     this._exit = exit;
-    this.cache.runtimeMetrics?.recordFiberEnd(this.context, this._exit);
+    this.cache.runtimeMetrics?.recordFiberEnd(this.context, exit);
     if (this._parent) {
       this._parent._children?.delete(this);
       this._parent = undefined;
     }
+    this.supervisor?.onEnd(this, exit);
     if (this._observers !== undefined) {
       const observers = this._observers;
       this._observers = undefined;
@@ -2646,7 +2720,6 @@ class FiberImpl {
         observers[i](exit);
       }
     }
-    this._stack.length = 0;
     this._children = undefined;
     this.context = empty();
     const cache = this.cache;
@@ -2699,6 +2772,7 @@ class FiberImpl {
           }
         } catch (error) {
           if (!hasProperty(current, evaluate)) {
+            this._stack.length = 0;
             return exitDie(`Fiber.runLoop: Not a valid effect: ${String(current)}`);
           }
           current = exitDie(error);
@@ -2741,9 +2815,9 @@ class FiberImpl {
     this._yielded = value;
     return Yield;
   }
-  yieldNow(effect, priority = 0, automatic = false) {
+  yieldNow(effect, priority = 0, automatic = false, dispatcher = this.currentDispatcher) {
     let resumed = false;
-    this.currentDispatcher.scheduleTask(() => {
+    dispatcher.scheduleTask(() => {
       if (resumed)
         return;
       this._autoYielded = automatic;
@@ -2765,7 +2839,7 @@ class FiberImpl {
     if (previous !== undefined && hasSameCache(previous, context))
       return;
     const root = context.cacheRoot;
-    const cache = root._fiberCache ??= makeFiberContextCache(context);
+    const cache = root._fiberCache ??= deriveFiberContextCache(previous, context) ?? makeFiberContextCache(context);
     if (this.cache?.scheduler !== cache.scheduler) {
       this._dispatcher = undefined;
     }
@@ -2776,20 +2850,38 @@ class FiberImpl {
     return span?._tag === "Span" ? span : undefined;
   }
 }
+var deriveFiberContextCache = (previous, context) => {
+  const overlay = context.overlay;
+  const cache = previous?.cacheRoot._fiberCache;
+  if (cache === undefined || overlay === undefined || overlay.parent !== previous.overlay || context.base !== previous.base)
+    return;
+  if (overlay.key === ParentSpanKey)
+    return {
+      ...cache,
+      span: overlay.value
+    };
+  if (overlay.key === CurrentStackFrameKey)
+    return {
+      ...cache,
+      stackFrame: overlay.value
+    };
+};
 var makeFiberContextCache = (context) => {
-  const currentTracer = getOrUndefinedUnsafe(context, TracerKey);
+  const get = (key) => getOrUndefinedUnsafe(context, key);
+  const currentTracer = get(TracerKey);
   return {
-    scheduler: get(context, Scheduler),
+    scheduler: get(SchedulerKey) ?? getDefaultScheduler(),
     tracer: currentTracer,
-    tracerContext: currentTracer ? currentTracer["context"] : undefined,
-    tracerEnabled: get(context, TracerEnabled),
-    span: getOrUndefinedUnsafe(context, ParentSpanKey),
-    logLevel: get(context, CurrentLogLevel),
-    minimumLogLevel: get(context, MinimumLogLevel),
-    stackFrame: get(context, CurrentStackFrame),
-    runtimeMetrics: getOrUndefinedUnsafe(context, FiberRuntimeMetricsKey),
-    maxOpsBeforeYield: get(context, MaxOpsBeforeYield),
-    preventYield: get(context, PreventSchedulerYield)
+    tracerContext: currentTracer?.["context"],
+    tracerEnabled: get(TracerEnabledKey) ?? defaultTracerEnabled,
+    span: get(ParentSpanKey),
+    logLevel: get(CurrentLogLevelKey) ?? defaultCurrentLogLevel,
+    minimumLogLevel: get(MinimumLogLevelKey) ?? defaultMinimumLogLevel,
+    stackFrame: get(CurrentStackFrameKey),
+    runtimeMetrics: get(FiberRuntimeMetricsKey),
+    supervisor: get(SupervisorKey),
+    maxOpsBeforeYield: get(MaxOpsBeforeYieldKey) ?? defaultMaxOpsBeforeYield,
+    preventYield: get(PreventSchedulerYieldKey) ?? defaultPreventSchedulerYield
   };
 };
 var deferredInterruptCont = {
@@ -2811,28 +2903,29 @@ var fiberStackAnnotations = (fiber) => {
   annotations.set(InterruptorStackTrace.key, fiber.cache.stackFrame);
   return makeUnsafe(annotations);
 };
-var fiberAwaitAll = (self) => callback((resume) => {
-  const iter = self[Symbol.iterator]();
-  const exits = [];
-  let cancel = undefined;
-  function loop() {
-    let result = iter.next();
-    while (!result.done) {
-      if (result.value._exit) {
-        exits.push(result.value._exit);
-        result = iter.next();
-        continue;
+var fiberAwaitAll = (self) => suspend(() => {
+  const fibers = Array.from(self);
+  return callbackNoSignal((resume) => {
+    const exits = [];
+    let cancel = undefined;
+    function loop() {
+      while (exits.length < fibers.length) {
+        const fiber = fibers[exits.length];
+        if (fiber._exit) {
+          exits.push(fiber._exit);
+          continue;
+        }
+        cancel = fiber.addObserver((exit) => {
+          exits.push(exit);
+          loop();
+        });
+        return;
       }
-      cancel = result.value.addObserver((exit) => {
-        exits.push(exit);
-        loop();
-      });
-      return;
+      resume(succeed3(exits));
     }
-    resume(succeed3(exits));
-  }
-  loop();
-  return sync(() => cancel?.());
+    loop();
+    return sync(() => cancel?.());
+  }, fibers);
 });
 var fiberInterruptAll = (fibers) => withFiber((parent) => {
   const annotations = fiberStackAnnotations(parent);
@@ -2928,27 +3021,28 @@ var callbackOptions = /* @__PURE__ */ function() {
       if (yielded !== false)
         return yielded;
       yielded = true;
+      fiber.supervisor?.onBlock(fiber, this.blockedOn);
       fiber.yieldWith(() => {
         resumed = true;
+        fiber.supervisor?.onUnblock(fiber);
       });
-      if (controller === undefined && onCancel === undefined) {
-        return Yield;
-      }
-      fiber._stack.push(asyncFinalizer(() => {
-        resumed = true;
-        controller?.abort();
+      const cancel = controller === undefined ? onCancel : suspend(() => {
+        controller.abort();
         return onCancel ?? exitVoid;
-      }));
+      });
+      if (cancel !== undefined)
+        fiber._stack.push(asyncFinalizer(cancel));
       return Yield;
     }
   });
-  const AsyncImpl = function(register, withSignal) {
+  const AsyncImpl = function(register, withSignal, blockedOn) {
     this.register = register;
     this.withSignal = withSignal;
+    this.blockedOn = blockedOn;
   };
   AsyncImpl.prototype = Proto;
-  return function(register, withSignal) {
-    return new AsyncImpl(register, withSignal);
+  return function(register, withSignal, blockedOn) {
+    return new AsyncImpl(register, withSignal, blockedOn);
   };
 }();
 var asyncFinalizer = /* @__PURE__ */ makePrimitive({
@@ -2960,11 +3054,16 @@ var asyncFinalizer = /* @__PURE__ */ makePrimitive({
     }
   },
   [contE](cause, _fiber) {
-    return hasInterrupts(cause) ? flatMap(combineFinalizerCause(exitFailCause(cause), this[args]()), () => failCause(cause)) : failCause(cause);
+    return hasInterrupts(cause) ? new ContImpl(combineFinalizerCause(exitFailCause(cause), this[args]), returnPayload, failCause(cause)) : failCause(cause);
   }
 });
-var callback = (register) => callbackOptions(register, register.length >= 2);
-var never = /* @__PURE__ */ callback(constVoid);
+var callback = (register, options) => callbackOptions(register, register.length >= 2, options?.blockedOn);
+var callbackNoSignal = (register, blockedOn) => callbackOptions(register, false, blockedOn);
+var never = /* @__PURE__ */ (() => {
+  const self = /* @__PURE__ */ callback(constVoid);
+  self.blockedOn = self;
+  return self;
+})();
 var gen = (...args) => {
   if (args.length === 1) {
     const body = args[0];
@@ -2978,10 +3077,10 @@ var fnUntraced = (bodyOrOptions, ...pipeables) => {
   const body = fnBody(bodyOrOptions, pipeables);
   const fn = pipeables.length === 0 ? function() {
     return suspend(() => fromIteratorUnsafe(body.apply(this, arguments)));
-  } : function() {
-    let effect = suspend(() => fromIteratorUnsafe(body.apply(this, arguments)));
+  } : function(...args) {
+    let effect = suspend(() => fromIteratorUnsafe(body.apply(this, args)));
     for (let i = 0;i < pipeables.length; i++) {
-      effect = pipeables[i](effect, ...arguments);
+      effect = pipeables[i](effect, ...args);
     }
     return effect;
   };
@@ -2994,8 +3093,9 @@ var defineFunctionLength = (length, fn) => Object.defineProperty(fn, "length", {
 var fnStackCleaner = /* @__PURE__ */ makeStackCleaner(2);
 var fn = function() {
   const nameFirst = typeof arguments[0] === "string";
+  const curried = nameFirst || arguments.length === 1 && typeof arguments[0] === "object";
   const name = nameFirst ? arguments[0] : "Effect.fn";
-  const spanOptions = nameFirst ? arguments[1] : undefined;
+  const options = nameFirst ? arguments[1] : curried ? arguments[0] : undefined;
   const prevLimit = getStackTraceLimit();
   let defError;
   if (prevLimit !== 0) {
@@ -3003,27 +3103,29 @@ var fn = function() {
     defError = new globalThis.Error;
     setStackTraceLimit(prevLimit);
   }
-  if (nameFirst) {
-    return (body, ...pipeables) => makeFn(name, body, defError, pipeables, nameFirst, spanOptions);
+  if (curried) {
+    return (body, ...pipeables) => makeFn(name, body, defError, pipeables, nameFirst, options);
   }
-  return makeFn(name, arguments[0], defError, Array.prototype.slice.call(arguments, 1), nameFirst, spanOptions);
+  return makeFn(name, arguments[0], defError, Array.prototype.slice.call(arguments, 1), nameFirst, options);
 };
-var makeFn = (name, bodyOrOptions, defError, pipeables, addSpan, spanOptions) => {
+var makeFn = (name, bodyOrOptions, defError, pipeables, addSpan, options) => {
   const body = fnBody(bodyOrOptions, pipeables);
   const definitionName = `${name} (definition)`;
   const definitionStack = defError ? fnStackCleaner(() => defError.stack) : constUndefined;
+  const definitionFrame = (prev) => ({
+    name: definitionName,
+    stack: definitionStack,
+    parent: prev
+  });
   const makeCallFrame = (callError) => (prev) => ({
     name,
     stack: callError ? fnStackCleaner(() => callError.stack) : constUndefined,
-    parent: {
-      name: definitionName,
-      stack: definitionStack,
-      parent: prev
-    }
+    parent: definitionFrame(prev)
   });
+  const captureCallSite = options?.captureStackTrace !== false;
   return defineFunctionLength(body.length, function(...args) {
     let result = suspend(() => {
-      const iter = body.apply(this, arguments);
+      const iter = body.apply(this, args);
       return isEffect(iter) ? iter : fromIteratorUnsafe(iter);
     });
     for (let i = 0;i < pipeables.length; i++) {
@@ -3032,24 +3134,28 @@ var makeFn = (name, bodyOrOptions, defError, pipeables, addSpan, spanOptions) =>
     if (!isEffect(result)) {
       return result;
     }
-    const prevLimit = getStackTraceLimit();
-    let callError;
-    if (prevLimit !== 0) {
-      setStackTraceLimit(2);
-      callError = new globalThis.Error;
-      setStackTraceLimit(prevLimit);
+    let frame = definitionFrame;
+    if (captureCallSite) {
+      const prevLimit = getStackTraceLimit();
+      let callError;
+      if (prevLimit !== 0) {
+        setStackTraceLimit(2);
+        callError = new globalThis.Error;
+        setStackTraceLimit(prevLimit);
+      }
+      frame = makeCallFrame(callError);
     }
-    return updateService(addSpan ? useSpan(name, spanOptions, (span) => provideParentSpan(result, span)) : result, CurrentStackFrame, makeCallFrame(callError));
+    return addSpan ? withSpanAndFrame(result, name, options, frame) : updateService(result, CurrentStackFrame, frame);
   });
 };
 var fnUntracedEager = (bodyOrOptions, ...pipeables) => {
   const body = fnBody(bodyOrOptions, pipeables);
   return defineFunctionLength(body.length, pipeables.length === 0 ? function() {
     return fromIteratorEagerUnsafe(() => body.apply(this, arguments));
-  } : function() {
-    let effect = fromIteratorEagerUnsafe(() => body.apply(this, arguments));
+  } : function(...args) {
+    let effect = fromIteratorEagerUnsafe(() => body.apply(this, args));
     for (const pipeable of pipeables) {
-      effect = pipeable(effect, ...arguments);
+      effect = pipeable(effect, ...args);
     }
     return effect;
   });
@@ -3093,7 +3199,7 @@ var fromIteratorUnsafe = /* @__PURE__ */ function() {
       while (true) {
         const state = iter.next(value);
         if (state.done)
-          return succeed3(state.value);
+          return fiber.succeedWith(state.value);
         if (!effectIsExit(state.value)) {
           fiber._stack.push(this);
           return state.value;
@@ -3174,7 +3280,7 @@ var asVoid = (self) => new ContImpl(self, returnPayload, exitVoid);
 var raceAllFirst = (all, options) => withFiber((parent) => {
   const fibers = new Set;
   onExitUnsafe(parent, () => fibers.size === 0 ? undefined : fiberInterruptAll(fibers));
-  return callback((resume) => {
+  return callbackNoSignal((resume) => {
     let done = false;
     let i = 0;
     for (const effect of all) {
@@ -3204,7 +3310,7 @@ var raceAllFirst = (all, options) => withFiber((parent) => {
       if (done)
         break;
     }
-  });
+  }, fibers);
 });
 var interruptRaceLosers = (fibers, parent) => {
   const annotations = fiberStackAnnotations(parent);
@@ -3268,11 +3374,14 @@ var provideContext = /* @__PURE__ */ dual(2, (self, context) => {
     return self;
   return updateContext(self, merge(context));
 });
-var provideService = function() {
-  if (arguments.length === 1) {
-    return dual(2, (self, impl) => provideServiceImpl(self, arguments[0], impl));
+var provideService = function(first, second, third) {
+  switch (arguments.length) {
+    case 1:
+      return dual(2, (self, implementation) => provideServiceImpl(self, first, implementation));
+    case 2:
+      return (self) => provideServiceImpl(self, first, second);
   }
-  return dual(3, (self, service, impl) => provideServiceImpl(self, service, impl)).apply(this, arguments);
+  return provideServiceImpl(first, second, third);
 };
 var provideServiceImpl = (self, service, implementation) => updateContext(self, add(service, implementation));
 var zip = /* @__PURE__ */ dual((args) => isEffect(args[1]), (self, that, options) => zipWith(self, that, (a, a2) => [a, a2], options));
@@ -3280,7 +3389,8 @@ var zipWith = /* @__PURE__ */ dual((args) => isEffect(args[1]), (self, that, f, 
   concurrency: 2
 }), ([a, a2]) => f(a, a2)) : flatMap(self, (a) => map2(that, (a2) => f(a, a2))));
 var filterOrFail = /* @__PURE__ */ dual((args) => isEffect(args[0]), (self, predicate, orFailWith) => filterOrElse(self, predicate, orFailWith ? (a) => fail3(orFailWith(a)) : () => fail3(new NoSuchElementError)));
-var catchCause = /* @__PURE__ */ dual(2, (self, f) => new OnFailureImpl(self, f.length !== 1 ? (cause) => f(cause) : f));
+var catchCause = /* @__PURE__ */ dual(2, (self, f) => catchCauseUnary(self, f.length !== 1 ? (cause) => f(cause) : f));
+var catchCauseUnary = (self, f) => new OnFailureImpl(self, f);
 var OnFailureProto = /* @__PURE__ */ makePrimitiveProto({
   op: "OnFailure",
   [evaluate]: evaluateCont
@@ -3290,13 +3400,13 @@ var OnFailureImpl = function(self, f) {
   this[contE] = f;
 };
 OnFailureImpl.prototype = OnFailureProto;
-var catchCauseFilter = /* @__PURE__ */ dual(3, (self, filter, f) => catchCause(self, (cause) => {
+var catchCauseFilter = /* @__PURE__ */ dual(3, (self, filter, f) => catchCauseUnary(self, (cause) => {
   const eb = filter(cause);
   return isFailure2(eb) ? failCause(eb.failure) : f(eb.success, cause);
 }));
 var catch_ = /* @__PURE__ */ dual(2, (self, f) => catchCauseFilter(self, findRecoverableError, (e) => f(e)));
 var catchDefect = /* @__PURE__ */ dual(2, (self, f) => catchCauseFilter(self, findDefect, f));
-var tapCauseFilter = /* @__PURE__ */ dual(3, (self, filter, f) => catchCause(self, (cause) => {
+var tapCauseFilter = /* @__PURE__ */ dual(3, (self, filter, f) => catchCauseUnary(self, (cause) => {
   const result = filter(cause);
   if (isFailure2(result)) {
     return failCause(cause);
@@ -3304,7 +3414,7 @@ var tapCauseFilter = /* @__PURE__ */ dual(3, (self, filter, f) => catchCause(sel
   return andThen(f(result.success, cause), failCause(cause));
 }));
 var tapError = /* @__PURE__ */ dual(2, (self, f) => tapCauseFilter(self, findError, (e) => f(e)));
-var catchIf = /* @__PURE__ */ dual((args) => isEffect(args[0]), (self, predicate, f, orElse) => catchCause(self, (cause) => {
+var catchIf = /* @__PURE__ */ dual((args) => isEffect(args[0]), (self, predicate, f, orElse) => catchCauseUnary(self, (cause) => {
   const error = findRecoverableError(cause);
   if (isFailure2(error))
     return failCause(error.failure);
@@ -3317,7 +3427,7 @@ var catchTag = /* @__PURE__ */ dual((args) => isEffect(args[0]), (self, k, f, or
   const pred = Array.isArray(k) ? (e) => hasProperty(e, "_tag") && k.includes(e._tag) : isTagged(k);
   return catchIf(self, pred, f, orElse);
 });
-var mapError = /* @__PURE__ */ dual(2, (self, f) => catchCause(self, (cause) => failCause(causeMap(cause, f))));
+var mapError = /* @__PURE__ */ dual(2, (self, f) => catchCauseUnary(self, (cause) => failCause(causeMap(cause, f))));
 var orDie = (self) => catch_(self, die);
 var orElseSucceed = /* @__PURE__ */ dual(2, (self, f) => catch_(self, (error) => sync(() => f(error))));
 var ignoreCauseLogger = (log) => log === "Unhandled" ? (...message) => withFiber((fiber) => {
@@ -3455,7 +3565,7 @@ var runFinalizer = (finalizer, exit_) => {
     return exitDie(defect);
   }
 };
-var combineFinalizerCause = (exit_, finalizer) => exitIsSuccess(exit_) ? finalizer : catchCause(finalizer, (cause) => failCause(causeElectDefects(causeCombine(exit_.cause, cause))));
+var combineFinalizerCause = (exit_, finalizer) => exitIsSuccess(exit_) ? finalizer : catchCauseUnary(finalizer, (cause) => failCause(causeElectDefects(causeCombine(exit_.cause, cause))));
 var scopeCloseFinalizers = /* @__PURE__ */ fnUntraced(function* (self, finalizers, exit_) {
   let exits = [];
   const fibers = [];
@@ -3573,7 +3683,7 @@ var OnExitImpl = /* @__PURE__ */ function() {
       } catch (defect) {
         eff = exitDie(defect);
       }
-      return eff ? flatMap(eff, (_) => exit) : exit;
+      return eff ? new ContImpl(eff, returnPayload, exit) : exit;
     },
     [contE](cause, _, exit) {
       exit ??= exitFailCause(cause);
@@ -3583,7 +3693,7 @@ var OnExitImpl = /* @__PURE__ */ function() {
       } catch (defect) {
         eff = exitDie(defect);
       }
-      return eff ? flatMap(combineFinalizerCause(exit, eff), (_) => exit) : exit;
+      return eff ? new ContImpl(combineFinalizerCause(exit, eff), returnPayload, exit) : exit;
     }
   });
   const OnExitImpl = function(effect, onExit, interruptible) {
@@ -3651,16 +3761,36 @@ var uninterruptibleMask = (f) => withFiber((fiber) => {
 });
 var all = (arg, options) => {
   if (isIterable(arg)) {
-    return options?.mode === "result" ? forEach(arg, result, options) : forEach(arg, identity, options);
+    return forEach(arg, options?.mode === "result" ? result : identity, options);
   }
   const fields = arg;
   if (options?.discard) {
     const effects = ownEnumerableKeys(fields).map((key) => fields[key]);
-    return options.mode === "result" ? forEach(effects, result, options) : forEach(effects, identity, options);
+    return forEach(effects, options.mode === "result" ? result : identity, options);
   }
-  return suspend(() => map2(forEach(ownEnumerableKeys(fields).map((key) => [key, fields[key]]), ([key, effect]) => map2(options?.mode === "result" ? result(effect) : effect, (value) => [key, value]), {
-    concurrency: options?.concurrency
-  }), Object.fromEntries));
+  const f = (effect) => options?.mode === "result" ? result(effect) : effect;
+  return suspend(() => {
+    const keys = ownEnumerableKeys(fields);
+    return map2(forEach(keys.map((key) => fields[key]), f, {
+      concurrency: options?.concurrency
+    }), (values) => {
+      const out = {};
+      for (let i = 0;i < keys.length; i++) {
+        const key = keys[i];
+        if (key in out) {
+          Object.defineProperty(out, key, {
+            value: values[i],
+            writable: true,
+            enumerable: true,
+            configurable: true
+          });
+        } else {
+          out[key] = values[i];
+        }
+      }
+      return out;
+    });
+  });
 };
 var findFirst = /* @__PURE__ */ dual((args) => isIterable(args[0]) && !isEffect(args[0]), (elements, predicate) => suspend(() => {
   const iterator = elements[Symbol.iterator]();
@@ -3717,21 +3847,42 @@ var forEach = /* @__PURE__ */ dual((args) => typeof args[1] === "function", (ite
   });
   return eff ? as(eff, out) : succeed3(out);
 }));
-var forEachSequential = (iterable, f, options) => suspend(() => {
+var arrayValues = Array.prototype[Symbol.iterator];
+var noArgs = [];
+var forEachSequential = (iterable, f, options) => {
   const out = options?.discard ? undefined : [];
-  const iterator = iterable[Symbol.iterator]();
-  let state = iterator.next();
+  const iterate = iterable[Symbol.iterator];
   let index = 0;
-  return as(whileLoop({
-    while: () => !state.done,
-    body: () => f(state.value, index++),
-    step: (b) => {
-      if (out)
-        out.push(b);
-      state = iterator.next();
-    }
-  }), out);
-});
+  let loop;
+  if (iterate === arrayValues && Array.isArray(iterable)) {
+    const items = iterable;
+    let length = Math.trunc(items.length);
+    if (!(length > 0))
+      return out ? succeed3(out) : void_;
+    loop = whileLoop({
+      while: () => index < length,
+      body: () => f(items[index], index++),
+      step: (b) => {
+        if (out)
+          out.push(b);
+        length = Math.trunc(items.length);
+      }
+    });
+  } else {
+    const iterator = Reflect.apply(iterate, iterable, noArgs);
+    let state = iterator.next();
+    loop = whileLoop({
+      while: () => !state.done,
+      body: () => f(state.value, index++),
+      step: (b) => {
+        if (out)
+          out.push(b);
+        state = iterator.next();
+      }
+    });
+  }
+  return out ? as(loop, out) : loop;
+};
 var resolveConcurrency = (concurrency) => concurrency === "unbounded" ? Number.POSITIVE_INFINITY : Math.max(1, concurrency ?? 1);
 var iterateEager = () => (options) => {
   const onItem = options.onItem;
@@ -3780,9 +3931,9 @@ var iterateConcurrentImpl = (options) => {
           if (terminal)
             break;
         } else if (!parentFiber) {
-          return callback((cb) => {
+          fibers = new Set;
+          return callbackNoSignal((cb) => {
             parentFiber = getCurrentFiber();
-            fibers = new Set;
             effect = eff;
             resume = cb;
             let result;
@@ -3797,7 +3948,7 @@ var iterateConcurrentImpl = (options) => {
               terminal ??= exitVoid;
               return flatMap(fibers ? fiberInterruptAll(fibers) : void_, () => terminal?._tag === "Failure" ? terminal : void_);
             });
-          });
+          }, fibers);
         } else {
           effect = undefined;
           const fiber = forkUnsafe(parentFiber, eff, true, true, "inherit");
@@ -3880,7 +4031,7 @@ var forEachConcurrent = /* @__PURE__ */ iterateConcurrentImpl({
   }
 });
 var filterOrElse = /* @__PURE__ */ dual(3, (self, predicate, orElse) => flatMap(self, (a) => predicate(a) ? succeed3(a) : orElse(a)));
-var filter2 = /* @__PURE__ */ dual((args) => isIterable(args[0]) && !isEffect(args[0]), (elements, predicate, options) => map2(forEach(elements, (a, i) => {
+var filter = /* @__PURE__ */ dual((args) => isIterable(args[0]) && !isEffect(args[0]), (elements, predicate, options) => map2(forEach(elements, (a, i) => {
   const result = predicate(a, i);
   if (typeof result === "boolean") {
     return succeed3(result ? some2(a) : none2());
@@ -3890,7 +4041,7 @@ var filter2 = /* @__PURE__ */ dual((args) => isIterable(args[0]) && !isEffect(ar
 var forkUnsafe = (parent, effect, immediate = false, daemon = false, uninterruptible = false) => {
   const parentRuntime = parent;
   const interruptible = uninterruptible === "inherit" ? parentRuntime.interruptible : !uninterruptible;
-  const child = new FiberImpl(parentRuntime.context, interruptible);
+  const child = new FiberImpl(parentRuntime.context, interruptible, parentRuntime);
   if (!daemon) {
     parentRuntime.children().add(child);
     child._parent = parentRuntime;
@@ -3899,39 +4050,31 @@ var forkUnsafe = (parent, effect, immediate = false, daemon = false, uninterrupt
     child.evaluate(effect);
   } else {
     child._asyncContext = captureAsyncContext();
-    let resumed = false;
-    child.yieldWith(() => {
-      resumed = true;
-    });
-    parentRuntime.currentDispatcher.scheduleTask(() => {
-      if (resumed)
-        return;
-      child.evaluate(effect);
-    }, 0);
+    child.yieldNow(effect, 0, false, parentRuntime.currentDispatcher);
   }
   return child;
 };
-var runForkWith = (context) => (effect, options) => {
-  const fiber = new FiberImpl(options?.scheduler ? add(context, Scheduler, options.scheduler) : context, options?.uninterruptible !== true);
+var runFiber = (context, effect, options) => {
+  const fiber = new FiberImpl(context, options?.uninterruptible !== true);
   fiber.evaluate(effect);
-  if (fiber._exit)
-    return fiber;
-  if (options?.signal) {
-    if (options.signal.aborted) {
-      fiber.interruptUnsafe();
-    } else {
-      const abort = () => fiber.interruptUnsafe();
-      options.signal.addEventListener("abort", abort, {
-        once: true
-      });
-      fiber.addObserver(() => options.signal.removeEventListener("abort", abort));
+  if (!fiber._exit) {
+    const signal = options?.signal;
+    if (signal) {
+      if (signal.aborted) {
+        fiber.interruptUnsafe();
+      } else {
+        const abort = () => fiber.interruptUnsafe();
+        signal.addEventListener("abort", abort, {
+          once: true
+        });
+        fiber.addObserver(() => signal.removeEventListener("abort", abort));
+      }
     }
-  }
-  if (options?.onFiberStart) {
-    options.onFiberStart(fiber);
+    options?.onFiberStart?.(fiber);
   }
   return fiber;
 };
+var runForkWith = (context) => (effect, options) => runFiber(options?.scheduler ? addUnsafe(context, SchedulerKey, options.scheduler) : context, effect, options);
 var runPromiseExitWith = (context) => {
   const runFork = runForkWith(context);
   return (effect, options) => {
@@ -4040,23 +4183,26 @@ var makeSpanUnsafe = (fiber, name, options) => {
   }
   return span;
 };
-var endSpan = (span, exit, clock, timingEnabled) => sync(() => {
+var endSpanUnsafe = (span, exit, clock, timingEnabled) => {
   if (span.status._tag === "Ended")
     return;
   span.end(timingEnabled ? clock.currentTimeNanosUnsafe() : bigint02, exit);
-});
-var useSpan = (name, ...args) => {
-  const options = args.length === 1 ? undefined : args[0];
-  const evaluate = args[args.length - 1];
-  return withFiber((fiber) => {
-    const span = makeSpanUnsafe(fiber, name, options);
-    const clock = fiber.getRef(ClockRef);
-    const timingEnabled = fiber.getRef(TracerTimingEnabled);
-    onExitUnsafe(fiber, (exit) => endSpan(span, exit, clock, timingEnabled));
-    return evaluate(span);
-  });
 };
-var provideParentSpan = /* @__PURE__ */ provideService(ParentSpan);
+var endSpan = (span, exit, clock, timingEnabled) => sync(() => endSpanUnsafe(span, exit, clock, timingEnabled));
+var withSpanAndFrame = (self, name, options, frame) => withFiber((fiber) => {
+  const span = makeSpanUnsafe(fiber, name, options);
+  const clock = fiber.getRef(ClockRef);
+  const timingEnabled = fiber.getRef(TracerTimingEnabled);
+  const context = fiber.context;
+  onExitUnsafe(fiber, (exit) => {
+    fiber.setContext(context);
+    if (fiber.cache.tracerContext)
+      return endSpan(span, exit, clock, timingEnabled);
+    endSpanUnsafe(span, exit, clock, timingEnabled);
+  });
+  fiber.setContext(add(add(context, ParentSpan, span), CurrentStackFrame, frame(fiber.cache.stackFrame, span)));
+  return self;
+});
 var ClockRef = /* @__PURE__ */ Reference("effect/Clock", {
   defaultValue: () => new ClockImpl
 });
@@ -4083,7 +4229,7 @@ class ClockImpl {
       return yieldNow;
     else if (!Number.isFinite(millis))
       return never;
-    return callback((resume) => {
+    return callbackNoSignal((resume) => {
       const continuation = millis > MAX_TIMER_MILLIS ? this.sleepMillis(millis - MAX_TIMER_MILLIS) : void_;
       const handle = setTimeout(() => resume(continuation), Math.min(millis, MAX_TIMER_MILLIS));
       return sync(() => clearTimeout(handle));
@@ -4340,7 +4486,7 @@ var DeferredImpl = function() {
 };
 DeferredImpl.prototype = DeferredProto;
 var makeUnsafe2 = () => new DeferredImpl;
-var _await = (self) => callback((resume) => {
+var _await = (self) => callbackNoSignal((resume) => {
   if (self.effect)
     return resume(self.effect);
   self.resumes ??= [];
@@ -4353,7 +4499,7 @@ var _await = (self) => callback((resume) => {
     if (index >= 0)
       resumes.splice(index, 1);
   });
-});
+}, self);
 var doneUnsafe = (self, effect) => {
   if (self.effect)
     return false;
@@ -4424,8 +4570,10 @@ class MemoMapImpl {
     return MemoMapTypeId;
   }
   parent;
-  constructor(parent) {
+  fresh;
+  constructor(parent, fresh) {
     this.parent = parent;
+    this.fresh = fresh;
   }
   map = /* @__PURE__ */ new Map;
   get(layer, scope) {
@@ -4434,6 +4582,8 @@ class MemoMapImpl {
       memoMapObserve(local, scope);
       return local.deferred.effect ?? _await(local.deferred);
     }
+    if (this.fresh?.has(layer))
+      return;
     return this.parent?.get(layer, scope);
   }
   getOrElseMemoize(layer, scope, build) {
@@ -4457,11 +4607,11 @@ class MemoMapImpl {
   }
 }
 var makeMemoMapUnsafe = () => new MemoMapImpl;
-var forkMemoMapUnsafe = (parent) => new MemoMapImpl(parent);
+var forkMemoMapUnsafe = (parent, options) => new MemoMapImpl(parent, options?.fresh ? new Set(options.fresh) : undefined);
 class CurrentMemoMap extends (/* @__PURE__ */ Service()("effect/Layer/CurrentMemoMap")) {
-  static forkOrCreate(self) {
+  static forkOrCreate(self, options) {
     const current = getOrUndefined2(self, CurrentMemoMap);
-    return current ? forkMemoMapUnsafe(current) : makeMemoMapUnsafe();
+    return current ? forkMemoMapUnsafe(current, options) : makeMemoMapUnsafe();
   }
 }
 var buildWithMemoMap = /* @__PURE__ */ dual(3, (self, memoMap, scope) => provideService(map2(suspend(() => self.build(memoMap, scope)), add(CurrentMemoMap, memoMap)), CurrentMemoMap, memoMap));
@@ -4550,7 +4700,7 @@ var ScheduleProto = {
     return pipeArguments(this, arguments);
   }
 };
-var isSchedule = (u) => hasProperty(u, TypeId7);
+var isSchedule = (u) => hasProperty2(u, TypeId7);
 var fromStep = (step) => {
   const self = Object.create(ScheduleProto);
   self.step = step;
@@ -4705,7 +4855,7 @@ var timeoutOption2 = timeoutOption;
 var timeoutOrElse2 = timeoutOrElse;
 var sleep2 = sleep;
 var raceFirst2 = raceFirst;
-var filter3 = filter2;
+var filter2 = filter;
 var filterOrFail2 = filterOrFail;
 var match4 = match3;
 var matchEffect3 = matchEffect;
@@ -4939,7 +5089,7 @@ var fromOptionExit = (option) => option._tag === "None" ? missingExit : succeed7
 
 var TypeId8 = "~effect/SchemaIssue/Issue";
 function isIssue(u) {
-  return hasProperty(u, TypeId8) && u[TypeId8] === TypeId8;
+  return hasProperty2(u, TypeId8) && u[TypeId8] === TypeId8;
 }
 function hasInput(issue) {
   return Object.hasOwn(issue, "input");
@@ -5229,12 +5379,6 @@ function transformOptionalEffect(f) {
 function omit() {
   return transformOptional(() => none2());
 }
-function withDefault(defaultValue) {
-  return transformOptionalEffect((o) => {
-    const filtered = filter(o, isNotUndefined);
-    return isSome2(filtered) ? succeed6(filtered) : mapEager2(defaultValue, some2);
-  });
-}
 function Number3() {
   return transform(globalThis.Number);
 }
@@ -5298,7 +5442,7 @@ var Transformation = class extends Class {
   }
 };
 function isTransformation(u) {
-  return hasProperty(u, TypeId9) && u[TypeId9] === TypeId9;
+  return hasProperty2(u, TypeId9) && u[TypeId9] === TypeId9;
 }
 var makeTransformation = (options) => {
   if (isTransformation(options)) {
@@ -5380,6 +5524,13 @@ class ASTNodeImpl {
     return `<${this._tag}>`;
   }
 }
+function flipChecks(ast) {
+  return ast.checks === ast.encodingChecks ? ast : copy(ast, {
+    checks: ast.encodingChecks,
+    encodingChecks: ast.checks,
+    encoding: undefined
+  });
+}
 var Declaration = class extends ASTNodeImpl {
   _tag = "Declaration";
   typeParameters;
@@ -5406,15 +5557,20 @@ var Declaration = class extends ASTNodeImpl {
       }
     };
   }
-  _rebuild(recur, checks, encodingChecks, run, encodingRun) {
-    const tps = mapOrSame(this.typeParameters, recur);
-    return tps === this.typeParameters && checks === this.checks && encodingChecks === this.encodingChecks && run === this.run && encodingRun === this.encodingRun ? this : new Declaration(tps, run, this.annotations, checks, undefined, this.context, encodingChecks, encodingRun);
-  }
   recur(recur) {
-    return this._rebuild(recur, this.checks, this.encodingChecks, this.run, this.encodingRun);
+    const typeParameters = mapOrSame(this.typeParameters, recur);
+    return typeParameters === this.typeParameters ? this : copy(this, {
+      typeParameters,
+      encoding: undefined
+    });
   }
   flip(recur) {
-    return this._rebuild(recur, this.encodingChecks, this.checks, this.encodingRun ?? this.run, this.run);
+    const out = flipChecks(this.recur(recur));
+    return this.run === this.encodingRun ? out : copy(out, {
+      run: this.encodingRun ?? this.run,
+      encodingRun: this.run,
+      encoding: undefined
+    });
   }
   getExpected() {
     const expected = this.annotations?.expected;
@@ -5471,7 +5627,6 @@ var Unknown = class extends ASTNodeImpl {
 var unknown = /* @__PURE__ */ new Unknown;
 var Literal = class extends ASTNodeImpl {
   _tag = "Literal";
-  literal;
   constructor(literal, annotations, checks, encoding, context) {
     super(annotations, checks, encoding, context);
     if (typeof literal === "number" && !globalThis.Number.isFinite(literal)) {
@@ -5480,7 +5635,8 @@ var Literal = class extends ASTNodeImpl {
     this.literal = literal;
   }
   getParser() {
-    return fromConst(this, this.literal);
+    const literal = this.literal;
+    return fromRefinement(this, (input) => input === literal);
   }
   matchPart(s, _options) {
     return s === globalThis.String(this.literal) ? this.literal : undefined;
@@ -5523,6 +5679,10 @@ var Number4 = class extends ASTNodeImpl {
   }
   matchPart(s, options) {
     return this._match(isStringFiniteRegExp, s, options);
+  }
+  getPrefixEnd(input, pos) {
+    templateNumberPrefix.lastIndex = pos;
+    return templateNumberPrefix.test(input) ? templateNumberPrefix.lastIndex : pos - 1;
   }
   _match(regexp, s, options) {
     if (!regexp.test(s))
@@ -5595,6 +5755,7 @@ var Arrays = class extends ASTNodeImpl {
     const ast = this;
     let elements;
     let rest;
+    let itemRefinement;
     const elementLen = ast.elements.length;
     const tailLen = Math.max(0, ast.rest.length - 1);
     function getParser(tailThreshold, index) {
@@ -5614,15 +5775,9 @@ var Arrays = class extends ASTNodeImpl {
       if (ast.rest.length === 0 && len > elementLen) {
         for (let i = elementLen;i < len; i++) {
           const unexpected = new UnexpectedKey(ast, input[i], options);
-          const issue = new Pointer([i], unexpected);
-          if (options.errors === "all") {
-            if (state.issues)
-              state.issues.push(issue);
-            else
-              state.issues = [issue];
-          } else {
-            return fail5(new Composite(ast, [issue], input, options));
-          }
+          const failure = addIssue(state, ast, new Pointer([i], unexpected));
+          if (failure)
+            return failure;
         }
       }
       if (state.issues) {
@@ -5632,19 +5787,35 @@ var Arrays = class extends ASTNodeImpl {
     };
     const parse = (input, options) => {
       const len = input.length;
+      const concurrency = options.concurrency === undefined ? 1 : resolveConcurrency(options.concurrency);
+      const output = [];
+      const refinement = concurrency === 1 ? itemRefinement : undefined;
+      let start = 0;
+      let item;
+      if (refinement !== undefined) {
+        while (start < len && refinement(item = input[start]))
+          output[start++] = item;
+        if (start === len)
+          return succeed7(output);
+      }
       const state = {
         ast,
         getParser,
         input,
         len,
         tailThreshold: Math.max(elementLen, len - tailLen),
-        output: [],
+        output,
         issues: undefined,
         options
       };
+      if (refinement !== undefined) {
+        const exit = rest[0].parser(item, options);
+        const terminal = stepArray(state, item, exit, start++);
+        if (terminal)
+          return terminal;
+      }
       const end = ast.rest.length === 0 ? elementLen : Math.max(len, elementLen + tailLen);
-      const concurrency = options.concurrency === undefined ? 1 : resolveConcurrency(options.concurrency);
-      const eff = concurrency === 1 ? parseArray(state, input, 0, end) : parseArrayConcurrent(state, input, {
+      const eff = concurrency === 1 ? parseArray(state, input, start, end) : parseArrayConcurrent(state, input, {
         concurrency,
         end
       });
@@ -5676,6 +5847,8 @@ var Arrays = class extends ASTNodeImpl {
             ast,
             parser: compileField(ast)
           }));
+          if (elementLen === 0 && rest.length === 1)
+            itemRefinement = refinements.get(rest[0].parser);
         }
         return parse(input, options);
       } catch (error) {
@@ -5683,16 +5856,13 @@ var Arrays = class extends ASTNodeImpl {
       }
     };
   }
-  _rebuild(recur, checks, encodingChecks) {
+  recur(recur) {
     const elements = mapOrSame(this.elements, recur);
     const rest = mapOrSame(this.rest, recur);
-    return elements === this.elements && rest === this.rest && checks === this.checks && encodingChecks === this.encodingChecks ? this : new Arrays(this.isMutable, elements, rest, this.annotations, checks, undefined, this.context, encodingChecks);
-  }
-  recur(recur) {
-    return this._rebuild(recur, this.checks, this.encodingChecks);
+    return elements === this.elements && rest === this.rest ? this : new Arrays(this.isMutable, elements, rest, this.annotations, this.checks, undefined, this.context, this.encodingChecks);
   }
   flip(recur) {
-    return this._rebuild(recur, this.encodingChecks, this.checks);
+    return flipChecks(this.recur(recur));
   }
   getExpected() {
     return "array";
@@ -5709,15 +5879,7 @@ function stepArray(s, item, exit, i) {
     const p = s.getParser(s.tailThreshold, i);
     if (isOptional(p.ast))
       return;
-    const issue = new Pointer([i], new MissingKey(p.ast.context?.annotations));
-    if (s.options.errors === "all") {
-      if (s.issues)
-        s.issues.push(issue);
-      else
-        s.issues = [issue];
-    } else {
-      return fail4(new Composite(s.ast, [issue], s.input, s.options));
-    }
+    return addIssue(s, s.ast, new Pointer([i], new MissingKey(p.ast.context?.annotations)));
   }
 }
 var parseArrayOptions = {
@@ -5737,15 +5899,16 @@ var wrapPropertyKeyIssue = (s, ast, key, exit) => {
   if (issue === undefined) {
     return failCause2(map3(exit.cause, (issue) => new Composite(ast, [new Pointer([key], issue)], s.input, s.options)));
   }
-  const pointer = new Pointer([key], issue);
-  if (s.options.errors === "all") {
-    if (s.issues)
-      s.issues.push(pointer);
-    else
-      s.issues = [pointer];
-  } else {
-    return fail4(new Composite(ast, [pointer], s.input, s.options));
+  return addIssue(s, ast, new Pointer([key], issue));
+};
+var addIssue = (s, ast, issue) => {
+  if (s.options.errors !== "all") {
+    return fail4(new Composite(ast, [issue], s.input, s.options));
   }
+  if (s.issues)
+    s.issues.push(issue);
+  else
+    s.issues = [issue];
 };
 var FINITE_PATTERN = "[+-]?(?:\\d+(?:\\.\\d+)?|\\.\\d+)(?:[Ee][+-]?\\d+)?";
 function getIndexSignatureKeys(input, parameter, options = defaultParseOptions) {
@@ -5912,7 +6075,6 @@ var Objects = class extends ASTNodeImpl {
           issues: undefined,
           options
         };
-        const errorsAllOption = options.errors === "all";
         const onExcessPropertyError = options.onExcessProperty === "error";
         const concurrency = options.concurrency === undefined ? 1 : resolveConcurrency(options.concurrency);
         const indexKeys = indexCount && onExcessPropertyError ? ast.indexSignatures.map((index) => getIndexSignatureKeys(record, index.parameter, options)) : undefined;
@@ -5929,17 +6091,9 @@ var Objects = class extends ASTNodeImpl {
             const key = inputKeys[i];
             if (!coveredKeys.has(key)) {
               const unexpected = new UnexpectedKey(ast, record[key], options);
-              const issue = new Pointer([key], unexpected);
-              if (errorsAllOption) {
-                if (state.issues) {
-                  state.issues.push(issue);
-                } else {
-                  state.issues = [issue];
-                }
-                continue;
-              } else {
-                return yield* fail5(new Composite(ast, [issue], input, options));
-              }
+              const failure = addIssue(state, ast, new Pointer([key], unexpected));
+              if (failure)
+                return yield* failure;
             }
           }
         }
@@ -6048,7 +6202,7 @@ var Objects = class extends ASTNodeImpl {
       return succeed7(out);
     };
   }
-  _rebuild(recur, recurParameter, checks, encodingChecks) {
+  recur(recur, recurParameter = recur) {
     const props = mapOrSame(this.propertySignatures, (ps) => {
       const t = recur(ps.type);
       return t === ps.type ? ps : new PropertySignature(ps.name, t);
@@ -6058,13 +6212,14 @@ var Objects = class extends ASTNodeImpl {
       const t = recur(is.type);
       return p === is.parameter && t === is.type ? is : new IndexSignature(p, t);
     });
-    return props === this.propertySignatures && indexes === this.indexSignatures && checks === this.checks && encodingChecks === this.encodingChecks ? this : new Objects(props, indexes, this.annotations, checks, undefined, this.context, encodingChecks);
+    return props === this.propertySignatures && indexes === this.indexSignatures ? this : copy(this, {
+      propertySignatures: props,
+      indexSignatures: indexes,
+      encoding: undefined
+    });
   }
   flip(recur) {
-    return this._rebuild(recur, recur, this.encodingChecks, this.checks);
-  }
-  recur(recur, recurParameter = recur) {
-    return this._rebuild(recur, recurParameter, this.checks, this.encodingChecks);
+    return flipChecks(this.recur(recur));
   }
   getExpected() {
     if (this.propertySignatures.length === 0 && this.indexSignatures.length === 0)
@@ -6085,16 +6240,7 @@ function stepProperty(s, p, exit) {
   }
   delete s.out[p.name];
   if (!isOptional(p.type)) {
-    const issue = new Pointer([p.name], new MissingKey(p.type.context?.annotations));
-    if (s.options.errors === "all") {
-      if (s.issues)
-        s.issues.push(issue);
-      else
-        s.issues = [issue];
-      return;
-    } else {
-      return fail4(new Composite(s.ast, [issue], s.input, s.options));
-    }
+    return addIssue(s, s.ast, new Pointer([p.name], new MissingKey(p.type.context?.annotations)));
   }
 }
 var parsePropertiesOptions = {
@@ -6436,15 +6582,15 @@ var Union = class extends ASTNodeImpl {
       return parseUnionCandidates(ast, parser, candidates, input, options);
     };
   }
-  _rebuild(recur, checks, encodingChecks) {
-    const types = mapOrSame(this.types, recur);
-    return types === this.types && checks === this.checks && encodingChecks === this.encodingChecks ? this : new Union(types, this.options, this.annotations, checks, undefined, this.context, encodingChecks);
-  }
   recur(recur) {
-    return this._rebuild(recur, this.checks, this.encodingChecks);
+    const types = mapOrSame(this.types, recur);
+    return types === this.types ? this : copy(this, {
+      types,
+      encoding: undefined
+    });
   }
   flip(recur) {
-    return this._rebuild(recur, this.encodingChecks, this.checks);
+    return flipChecks(this.recur(recur));
   }
   matchPart(s, options) {
     for (const type of this.types) {
@@ -6560,6 +6706,10 @@ function formatIsMutable(isMutable) {
 function formatIsOptional(isOptional) {
   return isOptional ? "?" : "";
 }
+function memoizeThunk(thunk) {
+  let ast;
+  return () => ast ??= thunk();
+}
 var Filter2 = class extends Class {
   _tag = "Filter";
   run;
@@ -6648,10 +6798,11 @@ function isPattern(regExp, annotations) {
 }
 var bodyOwners = /* @__PURE__ */ new WeakMap;
 function copy(ast, changes) {
-  const out = Object.assign(Object.create(Object.getPrototypeOf(ast)), ast, changes);
-  if (Reflect.ownKeys(changes).every((key) => key === "context" || key === "encoding")) {
-    bodyOwners.set(out, getContextOwner(ast));
-  }
+  return Object.assign(Object.create(Object.getPrototypeOf(ast)), ast, changes);
+}
+function copyBody(ast, changes) {
+  const out = copy(ast, changes);
+  bodyOwners.set(out, getContextOwner(ast));
   return out;
 }
 function getContextOwner(ast) {
@@ -6660,14 +6811,14 @@ function getContextOwner(ast) {
     return existing;
   if (ast.encoding === undefined)
     return ast;
-  const owner = Object.assign(Object.create(Object.getPrototypeOf(ast)), ast, {
+  const owner = copy(ast, {
     encoding: undefined
   });
   bodyOwners.set(ast, owner);
   return owner;
 }
 function replaceEncoding(ast, encoding) {
-  return ast.encoding === encoding ? ast : copy(ast, {
+  return ast.encoding === encoding ? ast : copyBody(ast, {
     encoding
   });
 }
@@ -6679,7 +6830,7 @@ function replaceContext(ast, context) {
   if (owner.context === context && owner.encoding === ast.encoding) {
     return owner;
   }
-  return copy(ast, {
+  return copyBody(ast, {
     context
   });
 }
@@ -6688,8 +6839,7 @@ function getLastEncoding(ast) {
 }
 function annotate(ast, annotations) {
   if (ast.checks) {
-    const last = ast.checks[ast.checks.length - 1];
-    return replaceChecks(ast, append(ast.checks.slice(0, -1), last.annotate(annotations)));
+    return replaceChecks(ast, mapLast(ast.checks, (check) => check.annotate(annotations)));
   }
   return copy(ast, {
     annotations: {
@@ -6716,11 +6866,17 @@ function mapLink(link, f) {
   const to = f(link.to);
   return to === link.to ? link : new Link(to, link.transformation);
 }
+function mapLast(items, f) {
+  const last = items[items.length - 1];
+  const out = f(last);
+  if (last === out)
+    return items;
+  const copy = [...items];
+  copy[copy.length - 1] = out;
+  return copy;
+}
 function updateLastLink(encoding, f) {
-  const links = encoding;
-  const last = links[links.length - 1];
-  const out = mapLink(last, f);
-  return out === last ? encoding : append(encoding.slice(0, encoding.length - 1), out);
+  return mapLast(encoding, (link) => mapLink(link, f));
 }
 function applyToLastLink(f) {
   return (ast) => ast.encoding ? replaceEncoding(ast, updateLastLink(ast.encoding, f)) : ast;
@@ -6756,18 +6912,23 @@ function mapOrSame(as, f) {
   }
   return out ?? as;
 }
+function updateContext2(ast, optional = isOptional(ast), mutable = isMutable(ast), constructorDefault = ast.context?.constructorDefault, annotations = ast.context?.annotations) {
+  return replaceContext(ast, new Context(optional, mutable, constructorDefault, annotations));
+}
+function setContextFlag(key) {
+  const optional = key === "isOptional" ? true : undefined;
+  const mutable = key === "isMutable" ? true : undefined;
+  const set = memoizeIdempotent((ast) => last(ast.context?.[key] ? ast : updateContext2(ast, optional, mutable)));
+  const last = applyToLastLink(set);
+  return set;
+}
 function annotateKey(ast, annotations) {
-  const context = ast.context ? new Context(ast.context.isOptional, ast.context.isMutable, ast.context.constructorDefault, {
+  return updateContext2(ast, undefined, undefined, undefined, ast.context ? {
     ...ast.context.annotations,
     ...annotations
-  }) : new Context(false, false, undefined, annotations);
-  return replaceContext(ast, context);
+  } : annotations);
 }
-var optionalKey = /* @__PURE__ */ memoizeIdempotent((ast) => {
-  const context = ast.context ? ast.context.isOptional === false ? new Context(true, ast.context.isMutable, ast.context.constructorDefault, ast.context.annotations) : ast.context : new Context(true, false);
-  return optionalKeyLastLink(replaceContext(ast, context));
-});
-var optionalKeyLastLink = /* @__PURE__ */ applyToLastLink(optionalKey);
+var optionalKey = /* @__PURE__ */ setContextFlag("isOptional");
 var optional = /* @__PURE__ */ memoize((ast) => optionalKey(new Union([ast, undefined_2])));
 function decodeTo(from, to, transformation) {
   return appendTransformation(from, transformation, to);
@@ -6822,6 +6983,9 @@ function record(key, value) {
 function isOptional(ast) {
   return ast.context?.isOptional ?? false;
 }
+function isMutable(ast) {
+  return ast.context?.isMutable ?? false;
+}
 function isStructuralCheck(check) {
   return check.annotations?.[STRUCTURAL_ANNOTATION_KEY] === true || check._tag === "FilterGroup" && check.checks.every(isStructuralCheck);
 }
@@ -6834,63 +6998,159 @@ function extractStructuralChecks(checks) {
   const out = checks.flatMap(extract);
   return isArrayNonEmpty2(out) ? out : undefined;
 }
-function canPreserveEncodingChecks(ast) {
-  let preserve = true;
+function everyNode(root, predicate, proven) {
+  const nodes = new Set([root]);
+  for (const ast of nodes) {
+    if (proven?.has(ast))
+      continue;
+    if (!predicate(ast))
+      return false;
+    if (!isSuspend(ast) && "recur" in ast)
+      ast.recur(visit);
+  }
+  if (proven) {
+    for (const ast of nodes) {
+      proven.add(ast);
+    }
+  }
+  return true;
   function visit(child) {
-    preserve = preserve && !child.encoding && !isSuspend(child);
-    if (preserve && "recur" in child)
-      child.recur(visit);
+    nodes.add(child);
     return child;
   }
-  if ("recur" in ast)
-    ast.recur(visit);
-  return preserve;
 }
-var toType = /* @__PURE__ */ memoizeIdempotent((ast) => {
+var preservesShape = /* @__PURE__ */ new WeakSet;
+function projectChecks(ast, checks) {
+  const structural = isArrays(ast) || isObjects(ast) || isDeclaration(ast) && ast.typeParameters.length > 0;
+  if (structural && checks.every(isStructuralCheck) || everyNode(ast, (node) => !node.encoding && !isSuspend(node), preservesShape)) {
+    return checks;
+  }
+  if (structural)
+    return extractStructuralChecks(checks);
+}
+function hasDirectionalParser(ast) {
+  return isDeclaration(ast) && ast.encodingRun !== undefined && ast.encodingRun !== ast.run;
+}
+function canReuse(root, edge) {
+  function same(ast) {
+    if (isSuspend(ast))
+      return ast.thunk === edge;
+    return !hasDirectionalParser(ast) && !(("encodingChecks" in ast) && ast.checks && projectChecks(ast, ast.checks) !== ast.checks);
+  }
+  return everyNode(root, same);
+}
+var types = /* @__PURE__ */ new WeakMap;
+var reversed = /* @__PURE__ */ new WeakMap;
+var encoded = /* @__PURE__ */ new WeakSet;
+var reprojected = /* @__PURE__ */ new WeakSet;
+var flippedFrom = /* @__PURE__ */ new WeakMap;
+var flippedThunks = /* @__PURE__ */ new WeakMap;
+var toType = (ast) => flippedFrom.has(ast) ? toFlippedType(ast) : stripEncoding(ast);
+var toFlippedType = /* @__PURE__ */ memoize((ast) => {
+  const source = flippedFrom.get(ast);
+  if (source && encoded.has(source))
+    return source;
+  const out = stripEncoding(ast);
+  if (source)
+    encoded.add(out);
+  return out;
+});
+function stripEncoding(ast) {
+  const cached = types.get(ast);
+  if (cached)
+    return cached;
+  const source = flippedFrom.get(ast);
+  const wasProjected = source && types.get(source) === source;
+  const out = source && reversed.get(source) || projectType(ast);
+  if (wasProjected)
+    reversed.set(source, out);
+  types.set(ast, out);
+  if (out !== ast)
+    types.set(out, out);
+  return out;
+}
+function projectOwner(ast, project) {
   const owner = getContextOwner(ast);
   if (owner !== ast) {
-    const type = toType(owner);
-    return type === owner && ast.encoding === undefined ? ast : replaceContext(type, ast.context);
-  }
-  const type = "recur" in ast ? ast.recur(toType) : ast;
-  if ("encodingChecks" in type && type.encodingChecks) {
-    const checks = canPreserveEncodingChecks(ast) ? type.encodingChecks : isArrays(type) || isObjects(type) || isDeclaration(type) && type.typeParameters.length > 0 ? extractStructuralChecks(type.encodingChecks) : undefined;
-    return copy(type, {
-      encodingChecks: undefined,
-      checks: combineChecks(checks, type.checks)
-    });
-  }
-  return type;
-});
-var toEncoded = /* @__PURE__ */ memoizeIdempotent((ast) => {
-  return toType(flip2(ast));
-});
-function flipEncoding(ast, encoding) {
-  const links = encoding;
-  const len = links.length;
-  const last = links[len - 1];
-  const ls = [new Link(flip2(replaceEncoding(ast, undefined)), links[0].transformation.flip())];
-  for (let i = 1;i < len; i++) {
-    ls.unshift(new Link(flip2(links[i - 1].to), links[i].transformation.flip()));
-  }
-  const to = flip2(last.to);
-  if (to.encoding) {
-    return replaceEncoding(to, [...to.encoding, ...ls]);
-  } else {
-    return replaceEncoding(to, ls);
+    const out = project(owner);
+    return out === owner && !ast.encoding ? ast : replaceContext(out, ast.context);
   }
 }
+function projectType(ast) {
+  const owned = projectOwner(ast, stripEncoding);
+  if (owned)
+    return owned;
+  if (isSuspend(ast))
+    return flippedThunks.get(ast.thunk)?.project(ast) ?? ast.recur(stripEncoding);
+  const type = "recur" in ast ? ast.recur(stripEncoding) : ast;
+  if ("encodingChecks" in type && type.encodingChecks) {
+    return copy(type, {
+      encodingChecks: undefined,
+      checks: combineChecks(projectChecks(ast, type.encodingChecks), type.checks)
+    });
+  }
+  return type === ast && hasDirectionalParser(type) && flippedFrom.has(ast) ? copy(type, {}) : type;
+}
+var toEncoded = (ast) => toType(flip2(ast));
+function flipEncoding(ast, encoding) {
+  let from = replaceEncoding(ast, undefined);
+  const reversed = encoding.map((link) => {
+    const out = new Link(flip2(from), link.transformation.flip());
+    from = link.to;
+    return out;
+  }).reverse();
+  const to = flip2(from);
+  return replaceEncoding(to, to.encoding ? [...to.encoding, ...reversed] : reversed);
+}
 var flip2 = /* @__PURE__ */ memoize((ast) => {
+  const out = flipAST(ast);
+  if (out !== ast)
+    flippedFrom.set(out, ast);
+  return out;
+});
+function flipAST(ast) {
   if (ast.encoding) {
     return flipEncoding(ast, ast.encoding);
   }
-  const owner = getContextOwner(ast);
-  if (owner !== ast) {
-    const flipped = flip2(owner);
-    return flipped === owner ? ast : replaceContext(flipped, ast.context);
+  const owned = projectOwner(ast, flip2);
+  if (owned)
+    return owned;
+  if (isSuspend(ast)) {
+    const previous = flippedThunks.get(ast.thunk);
+    if (previous)
+      return copy(ast, {
+        thunk: previous.source.thunk
+      });
+    const flipped = ast.recur(flip2);
+    flippedThunks.set(flipped.thunk, {
+      source: ast,
+      project(node) {
+        const thunk = memoizeThunk(() => reverseBody(ast.thunk(), thunk));
+        return copy(node, {
+          thunk
+        });
+      }
+    });
+    return flipped;
   }
-  return "flip" in ast ? ast.flip(flip2) : ("recur" in ast) ? ast.recur(flip2) : ast;
-});
+  return "flip" in ast ? ast.flip(flip2) : ast;
+}
+function reverseBody(body, edge) {
+  if (types.get(body) !== body)
+    return stripEncoding(flip2(body));
+  const existing = reversed.get(body);
+  if (existing)
+    return existing;
+  if (canReuse(body, edge)) {
+    reversed.set(body, body);
+    return body;
+  }
+  const out = stripEncoding(flip2(body));
+  if (reprojected.has(body) && !reversed.has(out))
+    reversed.set(out, body);
+  reprojected.add(out);
+  return out;
+}
 function fromConst(ast, value) {
   const succeed = value === 0 ? sameExit : succeed7(value);
   return (input, options) => {
@@ -6901,15 +7161,19 @@ function fromConst(ast, value) {
     return fail5(new InvalidType(ast, input, options));
   };
 }
+var refinements = /* @__PURE__ */ new WeakMap;
 function fromRefinement(ast, refinement) {
-  return (input, options) => {
+  const parser = (input, options) => {
     if (input === missing)
       return missingExit;
     if (refinement(input))
       return sameExit;
     return fail5(new InvalidType(ast, input, options));
   };
+  refinements.set(parser, refinement);
+  return parser;
 }
+var templateNumberPrefix = /* @__PURE__ */ new globalThis.RegExp(FINITE_PATTERN, "y");
 var parameterFromPropertyKey = /* @__PURE__ */ applyToSelfOrLastLinkEncodingIdempotent((ast) => {
   switch (ast._tag) {
     default:
@@ -7023,7 +7287,7 @@ function makeConstructorParser(descriptor, compile) {
     return transform(result, input, options);
   };
 }
-function withDefault2(ast, parser) {
+function withDefault(ast, parser) {
   const defaultValue = ast.context.constructorDefault;
   return (input, options) => {
     if (input !== missing && input !== undefined)
@@ -7041,7 +7305,7 @@ function withDefault2(ast, parser) {
 }
 function compileField(ast, compile) {
   const parser = compile(ast);
-  return ast.context?.constructorDefault === undefined ? parser : withDefault2(ast, parser);
+  return ast.context?.constructorDefault === undefined ? parser : withDefault(ast, parser);
 }
 function compile(ast, compile, compileField, base, specialize) {
   if (ast._tag === "Declaration") {
@@ -7251,26 +7515,12 @@ function resolve2(ast) {
 
 function makeEffect(schema) {
   const ast = schema.ast;
-  let parser;
-  return (input, options) => {
-    return (parser ??= runWithCompiler(constructorCompiler, toType(ast)))(input, options?.disableChecks ? options?.parseOptions ? {
-      ...options.parseOptions,
-      disableChecks: true
-    } : {
-      disableChecks: true
-    } : options?.parseOptions);
-  };
+  let entry;
+  return (input, options) => constructEffect(entry ??= resolve2(toType(ast)), input, constructorParseOptions(options));
 }
 function makeOption(schema) {
   const parser = makeEffect(schema);
-  return (input, options) => {
-    const exit = runSyncExit2(parser(input, options));
-    if (isSuccess3(exit)) {
-      return some2(exit.value);
-    }
-    getSchemaIssueOrThrow(exit.cause, "Option adapter can only return none for schema issues");
-    return none2();
-  };
+  return (input, options) => exitToOption(runSyncExit2(parser(input, options)));
 }
 function make5(schema) {
   return makeConstructorSync(toType(schema.ast));
@@ -7322,19 +7572,21 @@ function _is(ast) {
 }
 function decodeUnknownEffect(schema, options) {
   const parser = run(schema.ast);
-  return options === undefined ? parser : (input, overrideOptions) => parser(input, mergeParseOptions(options, overrideOptions));
+  return withParseOptions(parser, options);
 }
 function decodeUnknownOption(schema, options) {
   return asOption(decodeUnknownEffect(schema, options));
 }
 function encodeUnknownEffect(schema, options) {
   const parser = run(flip2(schema.ast));
-  return options === undefined ? parser : (input, overrideOptions) => parser(input, mergeParseOptions(options, overrideOptions));
+  return withParseOptions(parser, options);
 }
-var mergeParseOptions = (options, overrideOptions) => overrideOptions ? {
-  ...options,
-  ...overrideOptions
-} : options;
+function withParseOptions(parse, options) {
+  return options === undefined ? parse : (input, overrides) => parse(input, overrides ? {
+    ...options,
+    ...overrides
+  } : options);
+}
 var getValue = (value) => {
   if (value === missing) {
     return fail5(new InvalidValue);
@@ -7356,14 +7608,7 @@ function parserResult(result, input) {
 function runWithCompiler(compiler, ast) {
   let parser;
   return (input, options) => {
-    const result = (parser ??= compiler(ast))(input, options ?? defaultParseOptions);
-    if (isSameExit(result)) {
-      return succeed6(input);
-    }
-    if (!effectIsExit(result)) {
-      return flatMapEager2(result, getValue);
-    }
-    return result[args] === missing ? getValue(missing) : result;
+    return parserResult((parser ??= compiler(ast))(input, options ?? defaultParseOptions), input);
   };
 }
 function asExit(parser) {
@@ -7379,6 +7624,12 @@ function asOption(parser) {
     getSchemaIssueOrThrow(exit.cause, "Option adapter can only return none for schema issues");
     return none2();
   };
+}
+function exitToOption(exit) {
+  if (isSuccess3(exit))
+    return some2(exit.value);
+  getSchemaIssueOrThrow(exit.cause, "Option adapter can only return none for schema issues");
+  return none2();
 }
 function runSync3(effect, message) {
   const exit = runSyncExit2(effect);
@@ -7400,14 +7651,18 @@ function makeConstructorSync(ast) {
   let entry;
   return (input, options) => constructSync(entry ??= resolve2(ast), input, options);
 }
-function constructSync(entry, input, options) {
-  const parseOptions = options?.disableChecks ? options.parseOptions ? {
+function constructorParseOptions(options) {
+  return options?.disableChecks ? {
     ...options.parseOptions,
     disableChecks: true
-  } : {
-    disableChecks: true
   } : options?.parseOptions ?? defaultParseOptions;
-  const make = entry.make;
+}
+function constructEffect(entry, input, options) {
+  return parserResult(entry.makeEffect(input, options), input);
+}
+function constructSync(entry, input, options) {
+  const parseOptions = constructorParseOptions(options);
+  const make = compilerAdaptersEnabled ? entry.make : undefined;
   if (make !== undefined && input !== missing) {
     let output;
     try {
@@ -7418,10 +7673,9 @@ function constructSync(entry, input, options) {
     if (output !== invalid2 && output !== missing)
       return output;
   }
-  return runSync3(parserResult(entry.makeEffect(input, parseOptions), input), constructorDefectMessage);
+  return runSync3(constructEffect(entry, input, parseOptions), constructorDefectMessage);
 }
 var normalCompiler = (ast) => resolve2(ast).parser;
-var constructorCompiler = (ast) => resolve2(ast).makeEffect;
 
 var TypeId11 = "~effect/Schema/Schema";
 var RebuildOptions = /* @__PURE__ */ Symbol();
@@ -7486,7 +7740,7 @@ var lambda = (f) => f;
 
 var SchemaErrorTypeId = "~effect/Schema/SchemaError";
 function isSchemaError(u) {
-  return hasProperty(u, SchemaErrorTypeId) && u[SchemaErrorTypeId] === SchemaErrorTypeId;
+  return hasProperty2(u, SchemaErrorTypeId) && u[SchemaErrorTypeId] === SchemaErrorTypeId;
 }
 
 function declareConstructor() {
@@ -7711,13 +7965,13 @@ function toIssueEffect(self) {
   return catchCause2(self, (cause) => failCauseSync2(() => map3(cause, (error) => error.issue)));
 }
 function withDecodingDefaultKey(defaultValue, options) {
+  const fallback = mapEager2(toIssueEffect(defaultValue), some2);
+  const decode = transformOptionalEffect((input) => isSome2(input) ? succeed6(input) : fallback);
   const encode = options?.encodingStrategy === "omit" ? omit() : passthrough2();
-  return (self) => {
-    return optionalKey2(toEncoded2(self)).pipe(decodeTo2(self, {
-      decode: withDefault(toIssueEffect(defaultValue)),
-      encode
-    }));
-  };
+  return (self) => optionalKey2(toEncoded2(self)).pipe(decodeTo2(self, {
+    decode,
+    encode
+  }));
 }
 function instanceOf(constructor, annotations) {
   return declare((u) => u instanceof constructor, annotations);
@@ -11330,7 +11584,7 @@ var syncDirectory = async (location) => {
     await directory.close();
   }
 };
-var encoded = (location, record) => {
+var encoded2 = (location, record) => {
   validate2(location, record);
   const contents = `${JSON.stringify(record)}
 `;
@@ -11339,7 +11593,7 @@ var encoded = (location, record) => {
   return contents;
 };
 var write = async (location, record, create) => {
-  const contents = encoded(location, record);
+  const contents = encoded2(location, record);
   const temporary = `${location.path}.${crypto.randomUUID()}.tmp`;
   let handle;
   try {
@@ -11381,7 +11635,7 @@ var beginMigrationJournal = (location, record, authorize) => gen2(function* () {
   if (record.phase !== "prepared")
     return yield* invalid3(location, "a new journal must be prepared");
   yield* operation(location, async () => {
-    encoded(location, record);
+    encoded2(location, record);
     if (await read(location) !== undefined)
       throw invalid3(location, "a journal already exists; recover it first");
   });
@@ -16528,7 +16782,7 @@ var commit = (request) => gen2(function* () {
   const outside = alreadyStaged.filter((path) => !inScope(scope, path, ignoreCase));
   if (outside.length > 0)
     return yield* new StagedOutsideScope({ paths: outside });
-  const addable = yield* filter3(scope, (path) => gen2(function* () {
+  const addable = yield* filter2(scope, (path) => gen2(function* () {
     return (yield* inWorkTree(path)) || !(yield* inHead(path));
   }));
   const forced = addable.filter((path) => path === CONFIG_PATH);
@@ -20942,7 +21196,7 @@ var registrationEntry = (settings, source) => {
   const matching = settings.packages.filter((entry) => entrySource(entry) === source);
   return matching.length === 1 ? matching[0] : undefined;
 };
-var matchingEntries = (env, file, packages, target) => filter3(packages, (entry) => gen2(function* () {
+var matchingEntries = (env, file, packages, target) => filter2(packages, (entry) => gen2(function* () {
   const source = entrySource(entry);
   if (typeof source !== "string")
     return false;
@@ -22009,7 +22263,7 @@ var byFolder = (paths) => {
   return folders;
 };
 var convertibleFolders = (source, files) => byFolder(source === "holyclaude" ? files.filter((path) => path.startsWith("intents/")).map((path) => path.slice(8)) : files.filter((path) => !path.startsWith(".")));
-var legacyFoldersWithState = (root) => filter3(["holyclaude", "holycodex"], (source) => listFiles(join30(root, LEGACY_FOLDERS[source])).pipe(map4((files) => convertibleFolders(source, files).size > 0))).pipe(map4((sources) => sources.map((source) => LEGACY_FOLDERS[source])));
+var legacyFoldersWithState = (root) => filter2(["holyclaude", "holycodex"], (source) => listFiles(join30(root, LEGACY_FOLDERS[source])).pipe(map4((files) => convertibleFolders(source, files).size > 0))).pipe(map4((sources) => sources.map((source) => LEGACY_FOLDERS[source])));
 var isoOf = (millis) => {
   const date = new Date(millis);
   return Number.isNaN(date.getTime()) ? undefined : date.toISOString();
@@ -25555,7 +25809,7 @@ var matchingBrowser = fn2("matchingBrowser")(function* (target, candidates, iden
   const realKey = real === undefined ? undefined : normalize(real);
   if (realKey === undefined)
     return;
-  const matches = yield* filter3(candidates, (candidate) => gen2(function* () {
+  const matches = yield* filter2(candidates, (candidate) => gen2(function* () {
     const path = identity(candidate);
     if (path === undefined || normalize(path) === undefined)
       return false;
@@ -28845,7 +29099,7 @@ var readProfiles = fn2("readCodexBrowserProfiles")(function* (root, platform) {
   const text = yield* readMetadata(path.join(root, "Local State"), 2 * 1024 * 1024);
   const decoded = decodeUnknownOption2(ProfileIndex)(text, { onExcessProperty: "error" });
   const paths = isSome2(decoded) ? Object.keys(decoded.value.profile.info_cache) : [];
-  return yield* filter3(paths.filter((name) => isSome2(decodeProfileName(name))).toSorted((left, right) => left.localeCompare(right, "en", { numeric: true })).slice(0, 32), (name) => existingProfile(root, name, platform));
+  return yield* filter2(paths.filter((name) => isSome2(decodeProfileName(name))).toSorted((left, right) => left.localeCompare(right, "en", { numeric: true })).slice(0, 32), (name) => existingProfile(root, name, platform));
 });
 var storeFor = (id) => id === "edge" ? CODEX_EDGE_STORE : CODEX_CHROME_STORE;
 var openObject = (fields) => StructWithRest(Struct(fields), [UnusedMetadata]);
@@ -33862,7 +34116,7 @@ var TokContext = function TokContext(token, isExpr, preserveSpace, override, gen
   this.override = override;
   this.generator = !!generator;
 };
-var types = {
+var types2 = {
   b_stat: new TokContext("{", false),
   b_expr: new TokContext("{", true),
   b_tmpl: new TokContext("${", false),
@@ -33878,17 +34132,17 @@ var types = {
 };
 var pp$6 = Parser.prototype;
 pp$6.initialContext = function() {
-  return [types.b_stat];
+  return [types2.b_stat];
 };
 pp$6.curContext = function() {
   return this.context[this.context.length - 1];
 };
 pp$6.braceIsBlock = function(prevType) {
   var parent = this.curContext();
-  if (parent === types.f_expr || parent === types.f_stat) {
+  if (parent === types2.f_expr || parent === types2.f_stat) {
     return true;
   }
-  if (prevType === types$1.colon && (parent === types.b_stat || parent === types.b_expr)) {
+  if (prevType === types$1.colon && (parent === types2.b_stat || parent === types2.b_expr)) {
     return !parent.isExpr;
   }
   if (prevType === types$1._return || prevType === types$1.name && this.exprAllowed) {
@@ -33898,7 +34152,7 @@ pp$6.braceIsBlock = function(prevType) {
     return true;
   }
   if (prevType === types$1.braceL) {
-    return parent === types.b_stat;
+    return parent === types2.b_stat;
   }
   if (prevType === types$1._var || prevType === types$1._const || prevType === types$1.name) {
     return false;
@@ -33935,30 +34189,30 @@ types$1.parenR.updateContext = types$1.braceR.updateContext = function() {
     return;
   }
   var out = this.context.pop();
-  if (out === types.b_stat && this.curContext().token === "function") {
+  if (out === types2.b_stat && this.curContext().token === "function") {
     out = this.context.pop();
   }
   this.exprAllowed = !out.isExpr;
 };
 types$1.braceL.updateContext = function(prevType) {
-  this.context.push(this.braceIsBlock(prevType) ? types.b_stat : types.b_expr);
+  this.context.push(this.braceIsBlock(prevType) ? types2.b_stat : types2.b_expr);
   this.exprAllowed = true;
 };
 types$1.dollarBraceL.updateContext = function() {
-  this.context.push(types.b_tmpl);
+  this.context.push(types2.b_tmpl);
   this.exprAllowed = true;
 };
 types$1.parenL.updateContext = function(prevType) {
   var statementParens = prevType === types$1._if || prevType === types$1._for || prevType === types$1._with || prevType === types$1._while;
-  this.context.push(statementParens ? types.p_stat : types.p_expr);
+  this.context.push(statementParens ? types2.p_stat : types2.p_expr);
   this.exprAllowed = true;
 };
 types$1.incDec.updateContext = function() {};
 types$1._function.updateContext = types$1._class.updateContext = function(prevType) {
-  if (prevType.beforeExpr && prevType !== types$1._else && !(prevType === types$1.semi && this.curContext() !== types.p_stat) && !(prevType === types$1._return && lineBreak.test(this.input.slice(this.lastTokEnd, this.start))) && !((prevType === types$1.colon || prevType === types$1.braceL) && this.curContext() === types.b_stat)) {
-    this.context.push(types.f_expr);
+  if (prevType.beforeExpr && prevType !== types$1._else && !(prevType === types$1.semi && this.curContext() !== types2.p_stat) && !(prevType === types$1._return && lineBreak.test(this.input.slice(this.lastTokEnd, this.start))) && !((prevType === types$1.colon || prevType === types$1.braceL) && this.curContext() === types2.b_stat)) {
+    this.context.push(types2.f_expr);
   } else {
-    this.context.push(types.f_stat);
+    this.context.push(types2.f_stat);
   }
   this.exprAllowed = false;
 };
@@ -33969,20 +34223,20 @@ types$1.colon.updateContext = function() {
   this.exprAllowed = true;
 };
 types$1.backQuote.updateContext = function() {
-  if (this.curContext() === types.q_tmpl) {
+  if (this.curContext() === types2.q_tmpl) {
     this.context.pop();
   } else {
-    this.context.push(types.q_tmpl);
+    this.context.push(types2.q_tmpl);
   }
   this.exprAllowed = false;
 };
 types$1.star.updateContext = function(prevType) {
   if (prevType === types$1._function) {
     var index = this.context.length - 1;
-    if (this.context[index] === types.f_expr) {
-      this.context[index] = types.f_expr_gen;
+    if (this.context[index] === types2.f_expr) {
+      this.context[index] = types2.f_expr_gen;
     } else {
-      this.context[index] = types.f_gen;
+      this.context[index] = types2.f_gen;
     }
   }
   this.exprAllowed = true;
@@ -34403,7 +34657,7 @@ pp$5.parseExprAtom = function(refDestructuringErrors, forInit, forNew) {
       var startPos = this.start, startLoc = this.startLoc, containsEsc = this.containsEsc;
       var id = this.parseIdent(false);
       if (this.options.ecmaVersion >= 8 && !containsEsc && id.name === "async" && !this.canInsertSemicolon() && this.eat(types$1._function)) {
-        this.overrideContext(types.f_expr);
+        this.overrideContext(types2.f_expr);
         return this.parseFunction(this.startNodeAt(startPos, startLoc), 0, false, true, forInit);
       }
       if (canBeArrow && !this.canInsertSemicolon()) {
@@ -34452,7 +34706,7 @@ pp$5.parseExprAtom = function(refDestructuringErrors, forInit, forNew) {
       node.elements = this.parseExprList(types$1.bracketR, true, true, refDestructuringErrors);
       return this.finishNode(node, "ArrayExpression");
     case types$1.braceL:
-      this.overrideContext(types.b_expr);
+      this.overrideContext(types2.b_expr);
       return this.parseObj(false, refDestructuringErrors);
     case types$1._function:
       node = this.startNode();
@@ -37188,7 +37442,7 @@ Parser.acorn = {
   tokTypes: types$1,
   keywordTypes: keywords,
   TokContext,
-  tokContexts: types,
+  tokContexts: types2,
   isIdentifierChar,
   isIdentifierStart,
   Token,

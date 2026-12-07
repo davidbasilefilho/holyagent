@@ -6,43 +6,13 @@ import { createCliRenderer } from "@opentui/core";
 import { render as render2 } from "@opentui/solid";
 
 var pipeArguments = (self, args) => {
-  switch (args.length) {
-    case 0:
-      return self;
-    case 1:
-      return args[0](self);
-    case 2:
-      return args[1](args[0](self));
-    case 3:
-      return args[2](args[1](args[0](self)));
-    case 4:
-      return args[3](args[2](args[1](args[0](self))));
-    case 5:
-      return args[4](args[3](args[2](args[1](args[0](self)))));
-    case 6:
-      return args[5](args[4](args[3](args[2](args[1](args[0](self))))));
-    case 7:
-      return args[6](args[5](args[4](args[3](args[2](args[1](args[0](self)))))));
-    case 8:
-      return args[7](args[6](args[5](args[4](args[3](args[2](args[1](args[0](self))))))));
-    case 9:
-      return args[8](args[7](args[6](args[5](args[4](args[3](args[2](args[1](args[0](self)))))))));
-    default: {
-      let ret = self;
-      for (let i = 0, len = args.length;i < len; i++) {
-        ret = args[i](ret);
-      }
-      return ret;
-    }
-  }
+  let ret = self;
+  for (let i = 0;i < args.length; i++)
+    ret = args[i](ret);
+  return ret;
 };
 
 var dual = function(arity, body) {
-  if (typeof arity === "function") {
-    return function() {
-      return arity(arguments) ? body.apply(this, arguments) : (self) => body(self, ...arguments);
-    };
-  }
   switch (arity) {
     case 0:
     case 1:
@@ -65,21 +35,17 @@ var dual = function(arity, body) {
           return body(self, a, b);
         };
       };
-    default:
-      return function() {
-        if (arguments.length >= arity) {
-          return body.apply(this, arguments);
-        }
-        const args = arguments;
-        return function(self) {
-          return body(self, ...args);
-        };
-      };
   }
+  return function() {
+    if (typeof arity === "function" ? arity(arguments) : arguments.length >= arity) {
+      return body.apply(this, arguments);
+    }
+    const args = Array.prototype.slice.call(arguments);
+    return (self) => body(self, ...args);
+  };
 };
 var identity = (a) => a;
 var constant = (value) => () => value;
-var constTrue = /* @__PURE__ */ constant(true);
 var constFalse = /* @__PURE__ */ constant(false);
 var constUndefined = /* @__PURE__ */ constant(undefined);
 var constVoid = constUndefined;
@@ -115,6 +81,13 @@ var getAllObjectKeys = (obj) => {
   return keys;
 };
 var byReferenceInstances = /* @__PURE__ */ new WeakSet;
+var isDomReference = (u) => {
+  for (let p = Object.getPrototypeOf(u);p !== null; p = Object.getPrototypeOf(p)) {
+    if (Object.hasOwn(p, "DOCUMENT_NODE") && Object.hasOwn(p, "nodeType") || Object.getOwnPropertyDescriptor(p, Symbol.toStringTag)?.value === "AbstractRange" || Object.hasOwn(p, "compareBoundaryPoints") && Object.hasOwn(p, "startOffset"))
+      return true;
+  }
+  return false;
+};
 var objectKind = (u) => Array.isArray(u) ? 5 : ArrayBuffer.isView(u) ? u instanceof DataView ? 7 : 6 : Object.getPrototypeOf(u) === Object.prototype ? 0 : u instanceof Date ? 1 : u instanceof RegExp ? 2 : u instanceof Map ? 3 : u instanceof Set ? 4 : u instanceof ArrayBuffer ? 8 : typeof SharedArrayBuffer !== "undefined" && u instanceof SharedArrayBuffer ? 9 : 0;
 var toBytes = (u, kind) => {
   try {
@@ -123,54 +96,21 @@ var toBytes = (u, kind) => {
     return;
   }
 };
-
 var backEdges = 0;
 var addBackEdge = () => {
   backEdges++;
 };
 var hashCache = /* @__PURE__ */ new WeakMap;
+var mix = (h) => {
+  h ^= h >>> 16;
+  h = Math.imul(h, 2246822507);
+  h ^= h >>> 13;
+  h = Math.imul(h, 3266489909);
+  return h ^ h >>> 16;
+};
+var combine = (self, b) => mix(Math.imul(self, 2654435761) + Math.imul(b, 2246822507));
 
-function ownEnumerableKeys(self) {
-  const keys = Object.keys(self);
-  for (const key of Object.getOwnPropertySymbols(self)) {
-    if (Object.prototype.propertyIsEnumerable.call(self, key)) {
-      keys.push(key);
-    }
-  }
-  return keys;
-}
-function assignProperty(self, key, value) {
-  if (key === "__proto__") {
-    Object.defineProperty(self, key, {
-      value,
-      writable: true,
-      enumerable: true,
-      configurable: true
-    });
-  } else {
-    self[key] = value;
-  }
-}
-function assignProperties(self, source) {
-  if (!Object.hasOwn(source, "__proto__")) {
-    Object.assign(self, source);
-    return;
-  }
-  for (const key of ownEnumerableKeys(source)) {
-    assignProperty(self, key, source[key]);
-  }
-}
-
-function isNumber(input) {
-  return typeof input === "number";
-}
-function isFunction(input) {
-  return typeof input === "function";
-}
-function isObjectKeyword(input) {
-  return typeof input === "object" && input !== null || isFunction(input);
-}
-var hasProperty = /* @__PURE__ */ dual(2, (self, property) => isObjectKeyword(self) && (property in self));
+var hasProperty = (self, property) => (typeof self === "object" && self !== null || typeof self === "function") && (property in self);
 
 var symbol = "~effect/Hash";
 var hash = (self) => {
@@ -220,11 +160,11 @@ var hash = (self) => {
           } else if (kind >= 5) {
             h = hashIndexed(self);
           } else if (kind === 3) {
-            h = hashMap(self);
+            h = hashUnordered(mapSeed, self, hashMapEntry);
           } else if (kind === 4) {
-            h = hashSet(self);
+            h = hashUnordered(setSeed, self, hashSetElement);
           } else {
-            h = structure(self);
+            h = isDomReference(self) ? random(self) : structure(self);
           }
         } finally {
           visitedObjects.delete(self);
@@ -245,14 +185,7 @@ var random = (self) => {
   }
   return h;
 };
-var mix = (h) => {
-  h ^= h >>> 16;
-  h = Math.imul(h, 2246822507);
-  h ^= h >>> 13;
-  h = Math.imul(h, 3266489909);
-  return h ^ h >>> 16;
-};
-var combine = /* @__PURE__ */ dual(2, (self, b) => mix(Math.imul(self, 2654435761) + Math.imul(b, 2246822507)));
+var combine2 = /* @__PURE__ */ dual(2, combine);
 var optimize = (n) => n & 3221225471 | n >>> 1 & 1073741824;
 var isHash = (u) => hasProperty(u, symbol) && typeof u[symbol] === "function";
 var float64 = /* @__PURE__ */ new DataView(/* @__PURE__ */ new ArrayBuffer(8));
@@ -271,15 +204,9 @@ var string = (str) => {
   }
   return optimize(h);
 };
-var structureKeys = (o, keys) => {
-  let h = 12289;
-  for (const key of keys) {
-    h ^= combine(hash(key), hash(o[key]));
-  }
-  return optimize(h);
-};
+var structureKeys = (o, keys) => hashUnordered(12289, keys, (key) => combine(hash(key), hash(o[key])));
 var structure = (o) => structureKeys(o, getAllObjectKeys(o));
-var unordered = (seed, f) => (iter) => {
+var hashUnordered = (seed, iter, f) => {
   let h = seed;
   for (const element of iter) {
     h ^= f(element);
@@ -300,9 +227,10 @@ var hashIndexed = (arr) => {
   }
   return optimize(h);
 };
-var hashMap = /* @__PURE__ */ unordered(/* @__PURE__ */ string("Map"), ([k, v]) => combine(hash(k), hash(v)));
+var mapSeed = /* @__PURE__ */ string("Map");
 var setSeed = /* @__PURE__ */ string("Set");
-var hashSet = /* @__PURE__ */ unordered(setSeed, (element) => combine(setSeed, hash(element)));
+var hashMapEntry = ([k, v]) => combine(hash(k), hash(v));
+var hashSetElement = (element) => combine(setSeed, hash(element));
 var randomHashCache = /* @__PURE__ */ new WeakMap;
 var visitedObjects = /* @__PURE__ */ new WeakSet;
 
@@ -424,7 +352,7 @@ function compareStructure(self, that) {
   } else if (kind === 4) {
     return self.size === that.size && compareHashed(self, that, hash, compareBoth);
   }
-  return compareRecords(self, that);
+  return !isDomReference(self) && !isDomReference(that) && compareRecords(self, that);
 }
 function compareArrays(self, that) {
   if (self.length !== that.length) {
@@ -495,8 +423,47 @@ var entryHash = (entry) => hash(entry[0]);
 var equalEntries = (self, that) => compareBoth(self[0], that[0]) && compareBoth(self[1], that[1]);
 var isEqual = (u) => hasProperty(u, symbol2) && typeof u[symbol2] === "function";
 
+function ownEnumerableKeys(self) {
+  const keys = Object.keys(self);
+  for (const key of Object.getOwnPropertySymbols(self)) {
+    if (Object.prototype.propertyIsEnumerable.call(self, key)) {
+      keys.push(key);
+    }
+  }
+  return keys;
+}
+function assignProperty(self, key, value) {
+  if (key === "__proto__") {
+    Object.defineProperty(self, key, {
+      value,
+      writable: true,
+      enumerable: true,
+      configurable: true
+    });
+  } else {
+    self[key] = value;
+  }
+}
+function assignProperties(self, source) {
+  if (!Object.hasOwn(source, "__proto__")) {
+    Object.assign(self, source);
+    return;
+  }
+  for (const key of ownEnumerableKeys(source)) {
+    assignProperty(self, key, source[key]);
+  }
+}
+
+function isNumber(input) {
+  return typeof input === "number";
+}
+function isFunction(input) {
+  return typeof input === "function";
+}
+var hasProperty2 = /* @__PURE__ */ dual(2, hasProperty);
+
 var symbolRedactable = /* @__PURE__ */ Symbol.for("~effect/Redactable");
-var isRedactable = (u) => hasProperty(u, symbolRedactable);
+var isRedactable = (u) => hasProperty2(u, symbolRedactable);
 function redact(u) {
   if (isRedactable(u))
     return getRedacted(u);
@@ -616,9 +583,9 @@ function safeGet(input, key) {
 }
 function formatJson(input, options) {
   const ancestors = [];
-  const sources = new WeakMap;
+  let sources;
   return JSON.stringify(input, function(key, value) {
-    const original = Object.getOwnPropertyDescriptor(sources.get(this) ?? this, key)?.value;
+    const original = Object.getOwnPropertyDescriptor(sources?.get(this) ?? this, key)?.value;
     const redacted = hasProperty(original, symbolRedactable) ? redact(original) : redact(value);
     if (typeof redacted === "bigint") {
       return format(redacted);
@@ -645,14 +612,17 @@ function formatJson(input, options) {
       return current;
     }
     const view = redactingView(current);
-    sources.set(view, current);
+    (sources ??= new WeakMap).set(view, current);
     ancestors.push(view);
     return view;
   }, options?.space) ?? "null";
 }
+var lookupGetter = Object.prototype.__lookupGetter__;
 function hasGetter(object) {
-  for (const key of Object.getOwnPropertyNames(object)) {
-    if (Object.getOwnPropertyDescriptor(object, key)?.get !== undefined) {
+  const keys = Object.getOwnPropertyNames(object);
+  for (let i = 0;i < keys.length; i++) {
+    const getter = lookupGetter !== undefined ? lookupGetter.call(object, keys[i]) : Object.getOwnPropertyDescriptor(object, keys[i])?.get;
+    if (getter !== undefined) {
       return true;
     }
   }
@@ -688,7 +658,7 @@ var NodeInspectSymbol = /* @__PURE__ */ Symbol.for("nodejs.util.inspect.custom")
 var toJson = (input) => {
   try {
     input = redact(input);
-    if (hasProperty(input, "toJSON") && isFunction(input["toJSON"]) && input["toJSON"].length === 0) {
+    if (hasProperty2(input, "toJSON") && isFunction(input["toJSON"]) && input["toJSON"].length === 0) {
       return input.toJSON();
     } else if (Array.isArray(input)) {
       return input.map(toJson);
@@ -834,15 +804,6 @@ var EffectProto = {
   ...PipeInspectableProto,
   [Symbol.iterator]() {
     return new SingleShotGen(this);
-  },
-  toJSON() {
-    return {
-      _id: "Effect",
-      op: this[identifier],
-      ...args in this ? {
-        args: this[args]
-      } : undefined
-    };
   }
 };
 var isEffect = (u) => hasProperty(u, EffectTypeId);
@@ -878,14 +839,25 @@ class CauseImpl {
   }
 }
 var annotationsMap = /* @__PURE__ */ new WeakMap;
+var annotateReasonMap = (reason, annotations, options) => {
+  if (annotations.size === 0)
+    return reason;
+  const overwrite = options?.overwrite === true;
+  const newAnnotations = new Map(reason.annotations);
+  for (const [key, value] of annotations) {
+    if (overwrite || !newAnnotations.has(key)) {
+      newAnnotations.set(key, value);
+    }
+  }
+  if (!overwrite && newAnnotations.size === reason.annotations.size)
+    return reason;
+  const self = Object.assign(Object.create(Object.getPrototypeOf(reason)), reason);
+  self.annotations = newAnnotations;
+  return self;
+};
 
 class ReasonBase {
-  [CauseReasonTypeId];
-  annotations;
-  _tag;
   constructor(_tag, annotations, originalError) {
-    this[CauseReasonTypeId] = CauseReasonTypeId;
-    this._tag = _tag;
     if (annotations !== constEmptyAnnotations && typeof originalError === "object" && originalError !== null && annotations.size > 0) {
       const prevAnnotations = annotationsMap.get(originalError);
       if (prevAnnotations) {
@@ -893,28 +865,15 @@ class ReasonBase {
       }
       annotationsMap.set(originalError, annotations);
     }
+    this[CauseReasonTypeId] = CauseReasonTypeId;
     this.annotations = annotations;
+    this._tag = _tag;
   }
   annotate(annotations, options) {
-    if (annotations.mapUnsafe.size === 0)
-      return this;
-    const newAnnotations = new Map(this.annotations);
-    annotations.mapUnsafe.forEach((value, key) => {
-      if (options?.overwrite !== true && newAnnotations.has(key))
-        return;
-      newAnnotations.set(key, value);
-    });
-    if (options?.overwrite !== true && newAnnotations.size === this.annotations.size)
-      return this;
-    const self = Object.assign(Object.create(Object.getPrototypeOf(this)), this);
-    self.annotations = newAnnotations;
-    return self;
+    return annotateReasonMap(this, annotations.mapUnsafe, options);
   }
   pipe() {
     return pipeArguments(this, arguments);
-  }
-  toString() {
-    return format(this);
   }
   [NodeInspectSymbol]() {
     return this.toString();
@@ -940,7 +899,8 @@ class Fail extends ReasonBase {
     return isFailReason(that) && equals(this.error, that.error) && equals(this.annotations, that.annotations);
   }
   [symbol]() {
-    return combine(string(this._tag))(combine(hash(this.error))(hash(this.annotations)));
+    const error = hash(this.error);
+    return combine(combine(hash(this.annotations), error), string(this._tag));
   }
 }
 var causeFromReasons = (reasons) => new CauseImpl(reasons);
@@ -967,8 +927,8 @@ var causeCombine = /* @__PURE__ */ dual(2, (self, that) => {
   } else if (that.reasons.length === 0) {
     return self;
   }
-  const newCause = new CauseImpl(dedupeReasons(self.reasons, that.reasons));
-  return equals(self, newCause) ? self : newCause;
+  const reasons = dedupeReasons(self.reasons, that.reasons);
+  return reasons.length === self.reasons.length && reasons.every((reason, i) => reason === self.reasons[i]) ? self : new CauseImpl(reasons);
 });
 var causeAddInterrupts = (self, interrupts) => {
   const reasons = self.reasons.slice();
@@ -1000,15 +960,16 @@ class Die extends ReasonBase {
     return isDieReason(that) && equals(this.defect, that.defect) && equals(this.annotations, that.annotations);
   }
   [symbol]() {
-    return combine(string(this._tag))(combine(hash(this.defect))(hash(this.annotations)));
+    const defect = hash(this.defect);
+    return combine(combine(hash(this.annotations), defect), string(this._tag));
   }
 }
 var causeDie = (defect) => new CauseImpl([new Die(defect)]);
-var causeAnnotate = /* @__PURE__ */ dual((args) => isCause(args[0]), (self, annotations, options) => {
-  if (annotations.mapUnsafe.size === 0)
+var causeAnnotateMap = (self, annotations, options) => {
+  if (annotations.size === 0)
     return self;
-  return new CauseImpl(self.reasons.map((f) => f.annotate(annotations, options)));
-});
+  return new CauseImpl(self.reasons.map((f) => annotateReasonMap(f, annotations, options)));
+};
 var isFailReason = (self) => self._tag === "Fail";
 var isDieReason = (self) => self._tag === "Die";
 var isInterruptReason = (self) => self._tag === "Interrupt";
@@ -1017,6 +978,15 @@ function defaultEvaluate(_fiber) {
 }
 var makePrimitiveProto = (options) => ({
   ...EffectProto,
+  toJSON() {
+    return {
+      _id: "Effect",
+      op: this[identifier],
+      ...args in this ? {
+        args: this[args]
+      } : undefined
+    };
+  },
   [identifier]: options.op,
   [evaluate]: options[evaluate] ?? defaultEvaluate,
   [contA]: options[contA],
@@ -1034,13 +1004,16 @@ var makePrimitive = (options) => {
   };
 };
 var makeExit = (options) => {
+  const opHash = string(options.op);
   const Proto = {
     [ExitTypeId]: ExitTypeId,
     _tag: options.op,
     get [options.prop]() {
       return this[args];
     },
-    ...makePrimitiveProto(options),
+    ...EffectProto,
+    [identifier]: options.op,
+    [evaluate]: options[evaluate],
     toString() {
       return `${options.op}(${format(this[args])})`;
     },
@@ -1055,7 +1028,7 @@ var makeExit = (options) => {
       return isExit(that) && that._tag === this._tag && equals(this[args], that[args]);
     },
     [symbol]() {
-      return combine(string(options.op), hash(this[args]));
+      return combine(opHash, hash(this[args]));
     }
   };
   const ExitPrimitive = function(value) {
@@ -1074,11 +1047,16 @@ var exitSucceed = /* @__PURE__ */ makeExit({
     return cont ? cont[contA](this[args], fiber, this) : fiber.yieldWith(this);
   }
 });
-var StackTraceKey = {
-  key: "effect/Cause/StackTrace"
-};
+var StackTraceKey = "effect/Cause/StackTrace";
 var InterruptorStackTrace = {
   key: "effect/Cause/InterruptorStackTrace"
+};
+var needsStackFrame = (cause) => {
+  for (let i = 0;i < cause.reasons.length; i++) {
+    if (!cause.reasons[i].annotations.has(StackTraceKey))
+      return true;
+  }
+  return false;
 };
 var exitFailCause = /* @__PURE__ */ makeExit({
   op: "Failure",
@@ -1086,10 +1064,8 @@ var exitFailCause = /* @__PURE__ */ makeExit({
   [evaluate](fiber) {
     let cause = this[args];
     let annotated = false;
-    if (fiber.cache.stackFrame) {
-      cause = causeAnnotate(cause, {
-        mapUnsafe: new Map([[StackTraceKey.key, fiber.cache.stackFrame]])
-      });
+    if (fiber.cache.stackFrame && needsStackFrame(cause)) {
+      cause = causeAnnotateMap(cause, new Map([[StackTraceKey, fiber.cache.stackFrame]]));
       annotated = true;
     }
     let cont = fiber.getCont(contE);
@@ -1183,6 +1159,25 @@ var Prototype = (options) => makePrimitiveProto({
   [evaluate]: options.evaluate
 });
 
+var SchedulerKey = "effect/Scheduler";
+var MaxOpsBeforeYieldKey = "effect/Scheduler/MaxOpsBeforeYield";
+var PreventSchedulerYieldKey = "effect/Scheduler/PreventSchedulerYield";
+var TracerKey = "effect/Tracer";
+var ParentSpanKey = "effect/Tracer/ParentSpan";
+var TracerEnabledKey = "effect/References/TracerEnabled";
+var CurrentStackFrameKey = "effect/References/CurrentStackFrame";
+var CurrentLogLevelKey = "effect/References/CurrentLogLevel";
+var MinimumLogLevelKey = "effect/References/MinimumLogLevel";
+var FiberRuntimeMetricsKey = "effect/Metric/FiberRuntimeMetrics";
+var SupervisorKey = "effect/Supervisor";
+var defaultMaxOpsBeforeYield = 2048;
+var defaultPreventSchedulerYield = false;
+var defaultTracerEnabled = true;
+var defaultCurrentLogLevel = "Info";
+var defaultMinimumLogLevel = "Info";
+var runtimeKeys = [SchedulerKey, TracerKey, TracerEnabledKey, ParentSpanKey, CurrentLogLevelKey, MinimumLogLevelKey, CurrentStackFrameKey, FiberRuntimeMetricsKey, SupervisorKey, MaxOpsBeforeYieldKey, PreventSchedulerYieldKey];
+var fiberCachedKeys = /* @__PURE__ */ new Set(runtimeKeys);
+
 var TypeId = "~effect/Option";
 var CommonProto = {
   [TypeId]: {
@@ -1200,7 +1195,7 @@ var SomeProto = /* @__PURE__ */ Object.defineProperty(/* @__PURE__ */ Object.ass
     return isOption(that) && isSome(that) && equals(this.value, that.value);
   },
   [symbol]() {
-    return combine(hash(this._tag))(hash(this.value));
+    return combine2(hash(this._tag))(hash(this.value));
   },
   toString() {
     return `some(${format(this.value)})`;
@@ -1238,7 +1233,7 @@ var NoneProto = /* @__PURE__ */ Object.assign(/* @__PURE__ */ Object.create(Comm
     };
   }
 });
-var isOption = (input) => hasProperty(input, TypeId);
+var isOption = (input) => hasProperty2(input, TypeId);
 var isNone = (fa) => fa._tag === "None";
 var isSome = (fa) => fa._tag === "Some";
 var none = /* @__PURE__ */ Object.create(NoneProto);
@@ -1266,7 +1261,7 @@ var SuccessProto = /* @__PURE__ */ Object.assign(/* @__PURE__ */ Object.create(C
     return isResult(that) && isSuccess(that) && equals(this.success, that.success);
   },
   [symbol]() {
-    return combine(hash(this._tag))(hash(this.success));
+    return combine2(hash(this._tag))(hash(this.success));
   },
   toString() {
     return `success(${format(this.success)})`;
@@ -1286,7 +1281,7 @@ var FailureProto = /* @__PURE__ */ Object.assign(/* @__PURE__ */ Object.create(C
     return isResult(that) && isFailure(that) && equals(this.failure, that.failure);
   },
   [symbol]() {
-    return combine(hash(this._tag))(hash(this.failure));
+    return combine2(hash(this._tag))(hash(this.failure));
   },
   toString() {
     return `failure(${format(this.failure)})`;
@@ -1299,7 +1294,7 @@ var FailureProto = /* @__PURE__ */ Object.assign(/* @__PURE__ */ Object.create(C
     };
   }
 });
-var isResult = (input) => hasProperty(input, TypeId2);
+var isResult = (input) => hasProperty2(input, TypeId2);
 var isFailure = (result) => result._tag === "Failure";
 var isSuccess = (result) => result._tag === "Success";
 var FailureImpl = function(failure) {
@@ -1347,20 +1342,20 @@ var Service = function() {
       self.make = options.make;
     }
     if (options?.fiberCached) {
-      cacheKeys.add(key);
+      fiberCachedKeys.add(key);
     }
     return self;
   };
   return arguments.length > 0 ? init(arguments[0], arguments[1]) : init;
 };
-var ServiceProto = {
-  [ServiceTypeId]: ServiceTypeId,
-  .../* @__PURE__ */ Prototype({
-    label: "Service",
-    evaluate(fiber) {
-      return exitSucceed(get(fiber.context, this));
-    }
-  }),
+var ServiceProto = /* @__PURE__ */ Object.assign({
+  [ServiceTypeId]: ServiceTypeId
+}, /* @__PURE__ */ Prototype({
+  label: "Service",
+  evaluate(fiber) {
+    return exitSucceed(get(fiber.context, this));
+  }
+}), {
   toJSON() {
     return {
       _id: "Service",
@@ -1379,14 +1374,21 @@ var ServiceProto = {
   useSync(f) {
     return withFiber((fiber) => exitSucceed(f(get(fiber.context, this))));
   }
-};
-var cacheKeys = /* @__PURE__ */ new Set;
+});
 var ReferenceTypeId = "~effect/Context/Reference";
 var TypeId3 = "~effect/Context";
 var FlattenAfterBaseHits = 8;
-var makeImpl = (cacheRoot, base, overlay, depth, maxDepth) => {
+var makeFlat = (cacheRoot, base, maxDepth) => {
   const self = Object.create(Proto);
-  self.cacheRoot = cacheRoot ?? self;
+  self.cacheRoot = cacheRoot ?? {};
+  self.base = base;
+  self.depth = 0;
+  self.maxDepth = maxDepth;
+  return self;
+};
+var makeOverlay = (cacheRoot, base, overlay, depth, maxDepth) => {
+  const self = Object.create(OverlayProto);
+  self.cacheRoot = cacheRoot ?? {};
   self.base = base;
   self.overlay = overlay;
   self.depth = depth;
@@ -1401,6 +1403,33 @@ var applyOverlays = (map, overlay) => {
   applyOverlays(map, overlay.parent);
   map.set(overlay.key, overlay.value);
 };
+var replaceOverlay = (overlay, key, value) => {
+  let target = overlay;
+  while (target !== undefined && target.key !== key)
+    target = target.parent;
+  if (target === undefined)
+    return;
+  const replaced = {
+    key,
+    value,
+    parent: target.parent
+  };
+  let head;
+  let tail;
+  for (let node = overlay;node !== target; node = node.parent) {
+    const copy = {
+      key: node.key,
+      value: node.value,
+      parent: replaced
+    };
+    if (tail === undefined)
+      head = copy;
+    else
+      tail.parent = copy;
+    tail = copy;
+  }
+  return head ?? replaced;
+};
 var flatten = (self) => {
   if (self._flat)
     return self._flat;
@@ -1410,39 +1439,51 @@ var flatten = (self) => {
   applyOverlays(map, self.overlay);
   return self._flat = map;
 };
+var copyMap = (self) => {
+  const map = new Map(self._flat ?? self.base);
+  if (!self._flat)
+    applyOverlays(map, self.overlay);
+  return map;
+};
 var notFound = /* @__PURE__ */ Symbol();
 var lookup = (self, key) => {
   const impl = self;
-  for (let overlay = impl.overlay;overlay; overlay = overlay.parent) {
+  if (impl.overlay !== undefined)
+    return overlayLookup(impl, key);
+  const value = impl.base.get(key);
+  return value === undefined && !impl.base.has(key) ? notFound : value;
+};
+var overlayLookup = (self, key) => {
+  for (let overlay = self.overlay;overlay; overlay = overlay.parent) {
     if (overlay.key === key)
       return overlay.value;
   }
-  const value = impl.base.get(key);
-  if (value === undefined && !impl.base.has(key))
+  const value = self.base.get(key);
+  if (value === undefined && !self.base.has(key))
     return notFound;
-  if (impl.overlay && ++impl.baseHits >= impl.base.size && impl.baseHits >= FlattenAfterBaseHits) {
-    impl.base = flatten(impl);
-    impl.overlay = undefined;
-    impl.depth = 0;
+  if (++self.baseHits >= self.base.size && self.baseHits >= FlattenAfterBaseHits) {
+    self.base = self.mapUnsafe;
+    self.overlay = undefined;
+    self.depth = 0;
   }
   return value;
 };
 var makeUnsafe = (mapUnsafe, options) => {
   const maxDepth = options?.maxDepth;
-  return makeImpl(undefined, mapUnsafe, undefined, 0, Number.isInteger(maxDepth) && maxDepth >= 0 ? maxDepth : 8);
+  return makeFlat(undefined, mapUnsafe, Number.isInteger(maxDepth) && maxDepth >= 0 ? maxDepth : 8);
 };
 var Proto = {
   get mapUnsafe() {
-    return flatten(this);
+    return this.base;
   },
   ...PipeInspectableProto,
   [TypeId3]: {
-    _Services: (_) => _
+    _Services: identity
   },
   toJSON() {
     return {
       _id: "Context",
-      services: Array.from(this.mapUnsafe).map(([key, value]) => ({
+      services: Array.from(this.mapUnsafe, ([key, value]) => ({
         key,
         value
       }))
@@ -1465,24 +1506,34 @@ var Proto = {
     return number(this.mapUnsafe.size);
   }
 };
+var OverlayProto = /* @__PURE__ */ Object.create(Proto, {
+  mapUnsafe: {
+    get() {
+      return flatten(this);
+    },
+    enumerable: true,
+    configurable: true
+  }
+});
 var hasSameCache = (self, that) => self.cacheRoot === that.cacheRoot;
 var isContext = (u) => hasProperty(u, TypeId3);
 var isReference = (u) => !!u[ReferenceTypeId];
 var empty = () => emptyContext2;
 var emptyContext2 = /* @__PURE__ */ makeUnsafe(/* @__PURE__ */ new Map);
 var make2 = (key, service) => makeUnsafe(new Map([[key.key, service]]));
-var add = /* @__PURE__ */ dual(3, (self, key, service) => addUnsafe(self, key.key, service));
 var addUnsafe = (self, key, service) => {
   const impl = self;
-  const cacheRoot = cacheKeys.has(key) ? undefined : impl.cacheRoot;
-  if (impl.depth >= impl.maxDepth) {
-    const map = new Map(impl._flat ?? impl.base);
-    if (!impl._flat)
-      applyOverlays(map, impl.overlay);
-    map.set(key, service);
-    return makeImpl(cacheRoot, map, undefined, 0, impl.maxDepth);
+  const cacheRoot = fiberCachedKeys.has(key) ? undefined : impl.cacheRoot;
+  const overlay = replaceOverlay(impl.overlay, key, service);
+  if (overlay !== undefined) {
+    return makeOverlay(cacheRoot, impl.base, overlay, impl.depth, impl.maxDepth);
   }
-  return makeImpl(cacheRoot, impl.base, {
+  if (impl.depth >= impl.maxDepth) {
+    const map = copyMap(impl);
+    map.set(key, service);
+    return makeFlat(cacheRoot, map, impl.maxDepth);
+  }
+  return makeOverlay(cacheRoot, impl.base, {
     key,
     value: service,
     parent: impl.overlay
@@ -1509,8 +1560,18 @@ var getDefaultValue = (ref) => {
   }
   return ref[defaultValueCacheKey] = ref.defaultValue();
 };
+var getReferenceUnsafe = (self, ref) => {
+  const value = lookup(self, ref.key);
+  return value === notFound ? getDefaultValue(ref) : value;
+};
+var ServiceNotFoundErrorTypeId = "~effect/Context/ServiceNotFoundError";
 var serviceNotFoundError = (service) => {
-  const error = new Error(`Service not found${service.key ? `: ${String(service.key)}` : ""}`);
+  const error = Object.assign(new Error(`Service not found${service.key ? `: ${service.key}` : ""}`), {
+    key: service.key
+  });
+  Object.defineProperty(error, ServiceNotFoundErrorTypeId, {
+    value: ServiceNotFoundErrorTypeId
+  });
   if (error.stack) {
     const lines = error.stack.split(`
 `);
@@ -1794,7 +1855,7 @@ var make3 = (input) => {
   }
   return duration;
 };
-var isDuration = (u) => hasProperty(u, TypeId4);
+var isDuration = (u) => hasProperty2(u, TypeId4);
 var isZero = (self) => {
   switch (self.value._tag) {
     case "Millis":
@@ -1954,10 +2015,8 @@ var format2 = (self) => {
   return pieces.join(" ");
 };
 
-var Scheduler = /* @__PURE__ */ Reference("effect/Scheduler", {
-  fiberCached: true,
-  defaultValue: () => new MixedScheduler
-});
+var defaultScheduler;
+var getDefaultScheduler = () => defaultScheduler ??= new MixedScheduler;
 var setMicrotask = (f) => {
   let cancelled = false;
   Promise.resolve().then(() => {
@@ -1968,10 +2027,48 @@ var setMicrotask = (f) => {
     cancelled = true;
   };
 };
-var setTimer = "setImmediate" in globalThis ? (f) => {
+var postTask = (scheduler, f) => {
+  let cancelled = false;
+  scheduler.postTask(() => {
+    if (cancelled)
+      return;
+    try {
+      f();
+    } catch (error) {
+      setTimeout(() => {
+        throw error;
+      }, 0);
+    }
+  });
+  return () => {
+    cancelled = true;
+  };
+};
+var channel;
+var makeChannel = () => {
+  const tasks = [];
+  const {
+    port1,
+    port2
+  } = new MessageChannel;
+  port1.onmessage = () => tasks.shift()();
+  return {
+    postTask(task) {
+      port2.postMessage(0);
+      tasks.push(task);
+    }
+  };
+};
+var setTimer = typeof globalThis.setImmediate === "function" ? (f) => {
   const timer = globalThis.setImmediate(f);
   return () => globalThis.clearImmediate(timer);
 } : (f) => {
+  const scheduler = globalThis.scheduler;
+  if (typeof scheduler?.postTask === "function")
+    return postTask(scheduler, f);
+  if ("onmessage" in globalThis && typeof MessageChannel === "function") {
+    return postTask(channel ??= makeChannel(), f);
+  }
   const timer = setTimeout(f, 0);
   return () => clearTimeout(timer);
 };
@@ -1982,33 +2079,6 @@ var setImmediate = (f) => {
     return setMicrotask(f);
   }
 };
-
-class PriorityBuckets {
-  buckets = [];
-  scheduleTask(task, priority) {
-    const buckets = this.buckets;
-    const len = buckets.length;
-    let bucket;
-    let index = 0;
-    for (;index < len; index++) {
-      if (buckets[index][0] > priority)
-        break;
-      bucket = buckets[index];
-    }
-    if (bucket && bucket[0] === priority) {
-      bucket[1].push(task);
-    } else if (index === len) {
-      buckets.push([priority, [task]]);
-    } else {
-      buckets.splice(index, 0, [priority, [task]]);
-    }
-  }
-  drain() {
-    const buckets = this.buckets;
-    this.buckets = [];
-    return buckets;
-  }
-}
 
 class MixedScheduler {
   executionMode;
@@ -2026,24 +2096,33 @@ class MixedScheduler {
 }
 
 class MixedSchedulerDispatcher {
-  tasks = /* @__PURE__ */ new PriorityBuckets;
+  buckets = [];
   running = undefined;
   setImmediate;
-  constructor(setImmediateFn = setImmediate) {
+  constructor(setImmediateFn) {
     this.setImmediate = setImmediateFn;
   }
   scheduleTask(task, priority) {
-    this.tasks.scheduleTask(task, priority);
-    if (this.running === undefined) {
-      this.running = this.setImmediate(this.afterScheduled);
+    const buckets = this.buckets;
+    let index = 0;
+    while (index < buckets.length && buckets[index][0] < priority)
+      index++;
+    if (index === buckets.length) {
+      buckets.push([priority, [task]]);
+    } else if (buckets[index][0] === priority) {
+      buckets[index][1].push(task);
+    } else {
+      buckets.splice(index, 0, [priority, [task]]);
     }
+    this.running ??= this.setImmediate(this.afterScheduled);
   }
   afterScheduled = () => {
     this.running = undefined;
     this.runTasks();
   };
   runTasks() {
-    const buckets = this.tasks.drain();
+    const buckets = this.buckets;
+    this.buckets = [];
     for (let i = 0;i < buckets.length; i++) {
       const toRun = buckets[i][1];
       for (let j = 0;j < toRun.length; j++) {
@@ -2052,47 +2131,16 @@ class MixedSchedulerDispatcher {
     }
   }
   flush() {
-    while (this.tasks.buckets.length > 0) {
-      if (this.running !== undefined) {
-        this.running();
-        this.running = undefined;
-      }
+    while (this.buckets.length > 0) {
+      this.running?.();
+      this.running = undefined;
       this.runTasks();
     }
   }
 }
-var MaxOpsBeforeYield = /* @__PURE__ */ Reference("effect/Scheduler/MaxOpsBeforeYield", {
-  fiberCached: true,
-  defaultValue: () => 2048
-});
-var PreventSchedulerYield = /* @__PURE__ */ Reference("effect/Scheduler/PreventSchedulerYield", {
-  fiberCached: true,
-  defaultValue: () => false
-});
 
-var ParentSpanKey = "effect/Tracer/ParentSpan";
-var TracerKey = "effect/Tracer";
-
-var FiberRuntimeMetricsKey = "effect/Metric/FiberRuntimeMetrics";
-
-var CurrentStackFrame = /* @__PURE__ */ Reference("effect/References/CurrentStackFrame", {
-  fiberCached: true,
-  defaultValue: constUndefined
-});
-var TracerEnabled = /* @__PURE__ */ Reference("effect/References/TracerEnabled", {
-  fiberCached: true,
-  defaultValue: constTrue
-});
 var CurrentLogAnnotations = /* @__PURE__ */ Reference("effect/References/CurrentLogAnnotations", {
   defaultValue: () => ({})
-});
-var CurrentLogLevel = /* @__PURE__ */ Reference("effect/References/CurrentLogLevel", {
-  fiberCached: true,
-  defaultValue: () => "Info"
-});
-var MinimumLogLevel = /* @__PURE__ */ Reference("effect/References/MinimumLogLevel", {
-  fiberCached: true,
-  defaultValue: () => "Info"
 });
 var UnhandledLogLevel = /* @__PURE__ */ Reference("effect/References/UnhandledLogLevel", {
   defaultValue: () => "Error"
@@ -2244,7 +2292,7 @@ var cleanErrorStack = (stack, error, annotations) => {
 `);
 };
 var addStackAnnotations = (stack, annotations) => {
-  const frame = annotations?.get(StackTraceKey.key);
+  const frame = annotations?.get(StackTraceKey);
   if (frame) {
     stack = `${stack}
 ${currentStackTrace(frame)}`;
@@ -2313,9 +2361,7 @@ var fiberVariance = {
   _A: identity,
   _E: identity
 };
-var fiberIdStore = {
-  id: 0
-};
+var nextFiberId = 0;
 var AsyncResource = /* @__PURE__ */ (() => {
   try {
     return globalThis.process?.getBuiltinModule?.("node:async_hooks")?.AsyncResource;
@@ -2325,9 +2371,9 @@ var AsyncResource = /* @__PURE__ */ (() => {
 })();
 var captureAsyncContext = () => AsyncResource === undefined ? undefined : new AsyncResource("effect/Fiber");
 class FiberImpl {
-  constructor(context, interruptible = true) {
+  constructor(context, interruptible = true, parent) {
     this.setContext(context);
-    this.id = ++fiberIdStore.id;
+    this.id = ++nextFiberId;
     this.currentOpCount = 0;
     this.interruptible = interruptible;
     this._stack = [];
@@ -2342,6 +2388,8 @@ class FiberImpl {
     this._parent = undefined;
     this._asyncContext = undefined;
     this.cache.runtimeMetrics?.recordFiberStart(this.context);
+    this.supervisor = this.cache.supervisor;
+    this.supervisor?.onStart(this, parent);
   }
   get [FiberTypeId]() {
     return fiberVariance;
@@ -2350,18 +2398,14 @@ class FiberImpl {
     return this._dispatcher ??= this.cache.scheduler.makeDispatcher();
   }
   getRef(ref) {
-    return get(this.context, ref);
+    return getReferenceUnsafe(this.context, ref);
   }
   addObserver(cb) {
     if (this._exit) {
       cb(this._exit);
       return constVoid;
     }
-    if (this._observers === undefined) {
-      this._observers = [cb];
-    } else {
-      this._observers.push(cb);
-    }
+    (this._observers ??= []).push(cb);
     return () => this.removeObserver(cb);
   }
   removeObserver(cb) {
@@ -2378,10 +2422,10 @@ class FiberImpl {
     }
     let cause = causeInterrupt(fiberId);
     if (this.cache.stackFrame) {
-      cause = causeAnnotate(cause, make2(StackTraceKey, this.cache.stackFrame));
+      cause = causeAnnotateMap(cause, new Map([[StackTraceKey, this.cache.stackFrame]]));
     }
     if (annotations) {
-      cause = causeAnnotate(cause, annotations);
+      cause = causeAnnotateMap(cause, annotations.mapUnsafe);
     }
     this._interruptedCause = this._interruptedCause ? causeAddInterrupts(this._interruptedCause, cause) : cause;
     if (this.interruptible) {
@@ -2401,11 +2445,19 @@ class FiberImpl {
     } else if (this._asyncContext !== undefined) {
       const asyncContext = this._asyncContext;
       this._asyncContext = undefined;
+      let entered = false;
       try {
-        return asyncContext.runInAsyncScope(this.evaluate, this, effect);
+        return asyncContext.runInAsyncScope(() => {
+          entered = true;
+          return this.evaluate(effect);
+        });
+      } catch (error) {
+        if (entered)
+          throw error;
       } finally {
         asyncContext.emitDestroy();
       }
+      return this.evaluate(effect);
     } else if (this._yielded !== undefined) {
       const yielded = this._yielded;
       this._yielded = undefined;
@@ -2416,17 +2468,18 @@ class FiberImpl {
       this._asyncContext = captureAsyncContext();
       return;
     }
-    const interruptChildren = fiberMiddleware.interruptChildren && fiberMiddleware.interruptChildren(this);
+    const interruptChildren = fiberMiddleware.interruptChildren && fiberMiddleware.interruptChildren(this, exit);
     if (interruptChildren !== undefined) {
       this.interruptible = false;
-      return this.evaluate(flatMap(interruptChildren, () => exit));
+      return this.evaluate(interruptChildren);
     }
     this._exit = exit;
-    this.cache.runtimeMetrics?.recordFiberEnd(this.context, this._exit);
+    this.cache.runtimeMetrics?.recordFiberEnd(this.context, exit);
     if (this._parent) {
       this._parent._children?.delete(this);
       this._parent = undefined;
     }
+    this.supervisor?.onEnd(this, exit);
     if (this._observers !== undefined) {
       const observers = this._observers;
       this._observers = undefined;
@@ -2434,7 +2487,6 @@ class FiberImpl {
         observers[i](exit);
       }
     }
-    this._stack.length = 0;
     this._children = undefined;
     this.context = empty();
     const cache = this.cache;
@@ -2487,6 +2539,7 @@ class FiberImpl {
           }
         } catch (error) {
           if (!hasProperty(current, evaluate)) {
+            this._stack.length = 0;
             return exitDie(`Fiber.runLoop: Not a valid effect: ${String(current)}`);
           }
           current = exitDie(error);
@@ -2529,9 +2582,9 @@ class FiberImpl {
     this._yielded = value;
     return Yield;
   }
-  yieldNow(effect, priority = 0, automatic = false) {
+  yieldNow(effect, priority = 0, automatic = false, dispatcher = this.currentDispatcher) {
     let resumed = false;
-    this.currentDispatcher.scheduleTask(() => {
+    dispatcher.scheduleTask(() => {
       if (resumed)
         return;
       this._autoYielded = automatic;
@@ -2553,7 +2606,7 @@ class FiberImpl {
     if (previous !== undefined && hasSameCache(previous, context))
       return;
     const root = context.cacheRoot;
-    const cache = root._fiberCache ??= makeFiberContextCache(context);
+    const cache = root._fiberCache ??= deriveFiberContextCache(previous, context) ?? makeFiberContextCache(context);
     if (this.cache?.scheduler !== cache.scheduler) {
       this._dispatcher = undefined;
     }
@@ -2564,20 +2617,38 @@ class FiberImpl {
     return span?._tag === "Span" ? span : undefined;
   }
 }
+var deriveFiberContextCache = (previous, context) => {
+  const overlay = context.overlay;
+  const cache = previous?.cacheRoot._fiberCache;
+  if (cache === undefined || overlay === undefined || overlay.parent !== previous.overlay || context.base !== previous.base)
+    return;
+  if (overlay.key === ParentSpanKey)
+    return {
+      ...cache,
+      span: overlay.value
+    };
+  if (overlay.key === CurrentStackFrameKey)
+    return {
+      ...cache,
+      stackFrame: overlay.value
+    };
+};
 var makeFiberContextCache = (context) => {
-  const currentTracer = getOrUndefinedUnsafe(context, TracerKey);
+  const get = (key) => getOrUndefinedUnsafe(context, key);
+  const currentTracer = get(TracerKey);
   return {
-    scheduler: get(context, Scheduler),
+    scheduler: get(SchedulerKey) ?? getDefaultScheduler(),
     tracer: currentTracer,
-    tracerContext: currentTracer ? currentTracer["context"] : undefined,
-    tracerEnabled: get(context, TracerEnabled),
-    span: getOrUndefinedUnsafe(context, ParentSpanKey),
-    logLevel: get(context, CurrentLogLevel),
-    minimumLogLevel: get(context, MinimumLogLevel),
-    stackFrame: get(context, CurrentStackFrame),
-    runtimeMetrics: getOrUndefinedUnsafe(context, FiberRuntimeMetricsKey),
-    maxOpsBeforeYield: get(context, MaxOpsBeforeYield),
-    preventYield: get(context, PreventSchedulerYield)
+    tracerContext: currentTracer?.["context"],
+    tracerEnabled: get(TracerEnabledKey) ?? defaultTracerEnabled,
+    span: get(ParentSpanKey),
+    logLevel: get(CurrentLogLevelKey) ?? defaultCurrentLogLevel,
+    minimumLogLevel: get(MinimumLogLevelKey) ?? defaultMinimumLogLevel,
+    stackFrame: get(CurrentStackFrameKey),
+    runtimeMetrics: get(FiberRuntimeMetricsKey),
+    supervisor: get(SupervisorKey),
+    maxOpsBeforeYield: get(MaxOpsBeforeYieldKey) ?? defaultMaxOpsBeforeYield,
+    preventYield: get(PreventSchedulerYieldKey) ?? defaultPreventSchedulerYield
   };
 };
 var deferredInterruptCont = {
@@ -2599,28 +2670,29 @@ var fiberStackAnnotations = (fiber) => {
   annotations.set(InterruptorStackTrace.key, fiber.cache.stackFrame);
   return makeUnsafe(annotations);
 };
-var fiberAwaitAll = (self) => callback((resume) => {
-  const iter = self[Symbol.iterator]();
-  const exits = [];
-  let cancel = undefined;
-  function loop() {
-    let result = iter.next();
-    while (!result.done) {
-      if (result.value._exit) {
-        exits.push(result.value._exit);
-        result = iter.next();
-        continue;
+var fiberAwaitAll = (self) => suspend(() => {
+  const fibers = Array.from(self);
+  return callbackNoSignal((resume) => {
+    const exits = [];
+    let cancel = undefined;
+    function loop() {
+      while (exits.length < fibers.length) {
+        const fiber = fibers[exits.length];
+        if (fiber._exit) {
+          exits.push(fiber._exit);
+          continue;
+        }
+        cancel = fiber.addObserver((exit) => {
+          exits.push(exit);
+          loop();
+        });
+        return;
       }
-      cancel = result.value.addObserver((exit) => {
-        exits.push(exit);
-        loop();
-      });
-      return;
+      resume(succeed3(exits));
     }
-    resume(succeed3(exits));
-  }
-  loop();
-  return sync(() => cancel?.());
+    loop();
+    return sync(() => cancel?.());
+  }, fibers);
 });
 var fiberInterruptAll = (fibers) => withFiber((parent) => {
   const annotations = fiberStackAnnotations(parent);
@@ -2708,27 +2780,28 @@ var callbackOptions = /* @__PURE__ */ function() {
       if (yielded !== false)
         return yielded;
       yielded = true;
+      fiber.supervisor?.onBlock(fiber, this.blockedOn);
       fiber.yieldWith(() => {
         resumed = true;
+        fiber.supervisor?.onUnblock(fiber);
       });
-      if (controller === undefined && onCancel === undefined) {
-        return Yield;
-      }
-      fiber._stack.push(asyncFinalizer(() => {
-        resumed = true;
-        controller?.abort();
+      const cancel = controller === undefined ? onCancel : suspend(() => {
+        controller.abort();
         return onCancel ?? exitVoid;
-      }));
+      });
+      if (cancel !== undefined)
+        fiber._stack.push(asyncFinalizer(cancel));
       return Yield;
     }
   });
-  const AsyncImpl = function(register, withSignal) {
+  const AsyncImpl = function(register, withSignal, blockedOn) {
     this.register = register;
     this.withSignal = withSignal;
+    this.blockedOn = blockedOn;
   };
   AsyncImpl.prototype = Proto;
-  return function(register, withSignal) {
-    return new AsyncImpl(register, withSignal);
+  return function(register, withSignal, blockedOn) {
+    return new AsyncImpl(register, withSignal, blockedOn);
   };
 }();
 var asyncFinalizer = /* @__PURE__ */ makePrimitive({
@@ -2740,11 +2813,16 @@ var asyncFinalizer = /* @__PURE__ */ makePrimitive({
     }
   },
   [contE](cause, _fiber) {
-    return hasInterrupts(cause) ? flatMap(combineFinalizerCause(exitFailCause(cause), this[args]()), () => failCause(cause)) : failCause(cause);
+    return hasInterrupts(cause) ? new ContImpl(combineFinalizerCause(exitFailCause(cause), this[args]), returnPayload, failCause(cause)) : failCause(cause);
   }
 });
-var callback = (register) => callbackOptions(register, register.length >= 2);
-var never = /* @__PURE__ */ callback(constVoid);
+var callback = (register, options) => callbackOptions(register, register.length >= 2, options?.blockedOn);
+var callbackNoSignal = (register, blockedOn) => callbackOptions(register, false, blockedOn);
+var never = /* @__PURE__ */ (() => {
+  const self = /* @__PURE__ */ callback(constVoid);
+  self.blockedOn = self;
+  return self;
+})();
 var as = /* @__PURE__ */ dual(2, (self, value) => new ContImpl(self, returnPayload, succeed3(value)));
 var evaluateCont = function(fiber) {
   fiber._stack.push(this);
@@ -2792,7 +2870,7 @@ var asVoid = (self) => new ContImpl(self, returnPayload, exitVoid);
 var raceAllFirst = (all, options) => withFiber((parent) => {
   const fibers = new Set;
   onExitUnsafe(parent, () => fibers.size === 0 ? undefined : fiberInterruptAll(fibers));
-  return callback((resume) => {
+  return callbackNoSignal((resume) => {
     let done = false;
     let i = 0;
     for (const effect of all) {
@@ -2822,7 +2900,7 @@ var raceAllFirst = (all, options) => withFiber((parent) => {
       if (done)
         break;
     }
-  });
+  }, fibers);
 });
 var interruptRaceLosers = (fibers, parent) => {
   const annotations = fiberStackAnnotations(parent);
@@ -2835,7 +2913,7 @@ var flatMap = /* @__PURE__ */ dual(2, (self, f) => new ContImpl(self, andThenCon
 var map = /* @__PURE__ */ dual(2, (self, f) => new ContImpl(self, mapCont, f));
 var exitIsSuccess = (self) => self._tag === "Success";
 var exitVoid = /* @__PURE__ */ exitSucceed(undefined);
-var catchCause = /* @__PURE__ */ dual(2, (self, f) => new OnFailureImpl(self, f.length !== 1 ? (cause) => f(cause) : f));
+var catchCauseUnary = (self, f) => new OnFailureImpl(self, f);
 var OnFailureProto = /* @__PURE__ */ makePrimitiveProto({
   op: "OnFailure",
   [evaluate]: evaluateCont
@@ -2845,7 +2923,7 @@ var OnFailureImpl = function(self, f) {
   this[contE] = f;
 };
 OnFailureImpl.prototype = OnFailureProto;
-var catchCauseFilter = /* @__PURE__ */ dual(3, (self, filter, f) => catchCause(self, (cause) => {
+var catchCauseFilter = /* @__PURE__ */ dual(3, (self, filter, f) => catchCauseUnary(self, (cause) => {
   const eb = filter(cause);
   return isFailure2(eb) ? failCause(eb.failure) : f(eb.success, cause);
 }));
@@ -2937,7 +3015,7 @@ var timeout = /* @__PURE__ */ dual(2, (self, duration) => {
   });
 });
 var timeoutOption = /* @__PURE__ */ dual(2, (self, duration) => raceFirst(asSome(self), as(sleep(duration), none2())));
-var combineFinalizerCause = (exit_, finalizer) => exitIsSuccess(exit_) ? finalizer : catchCause(finalizer, (cause) => failCause(causeElectDefects(causeCombine(exit_.cause, cause))));
+var combineFinalizerCause = (exit_, finalizer) => exitIsSuccess(exit_) ? finalizer : catchCauseUnary(finalizer, (cause) => failCause(causeElectDefects(causeCombine(exit_.cause, cause))));
 var OnExitImpl = /* @__PURE__ */ function() {
   const Proto = /* @__PURE__ */ makePrimitiveProto({
     op: "OnExit",
@@ -2959,7 +3037,7 @@ var OnExitImpl = /* @__PURE__ */ function() {
       } catch (defect) {
         eff = exitDie(defect);
       }
-      return eff ? flatMap(eff, (_) => exit) : exit;
+      return eff ? new ContImpl(eff, returnPayload, exit) : exit;
     },
     [contE](cause, _, exit) {
       exit ??= exitFailCause(cause);
@@ -2969,7 +3047,7 @@ var OnExitImpl = /* @__PURE__ */ function() {
       } catch (defect) {
         eff = exitDie(defect);
       }
-      return eff ? flatMap(combineFinalizerCause(exit, eff), (_) => exit) : exit;
+      return eff ? new ContImpl(combineFinalizerCause(exit, eff), returnPayload, exit) : exit;
     }
   });
   const OnExitImpl = function(effect, onExit, interruptible) {
@@ -3032,28 +3110,29 @@ var whileLoop = /* @__PURE__ */ makePrimitive({
     return exitVoid;
   }
 });
-var runForkWith = (context) => (effect, options) => {
-  const fiber = new FiberImpl(options?.scheduler ? add(context, Scheduler, options.scheduler) : context, options?.uninterruptible !== true);
+var arrayValues = Array.prototype[Symbol.iterator];
+var runFiber = (context, effect, options) => {
+  const fiber = new FiberImpl(context, options?.uninterruptible !== true);
   fiber.evaluate(effect);
-  if (fiber._exit)
-    return fiber;
-  if (options?.signal) {
-    if (options.signal.aborted) {
-      fiber.interruptUnsafe();
-    } else {
-      const abort = () => fiber.interruptUnsafe();
-      options.signal.addEventListener("abort", abort, {
-        once: true
-      });
-      fiber.addObserver(() => options.signal.removeEventListener("abort", abort));
+  if (!fiber._exit) {
+    const signal = options?.signal;
+    if (signal) {
+      if (signal.aborted) {
+        fiber.interruptUnsafe();
+      } else {
+        const abort = () => fiber.interruptUnsafe();
+        signal.addEventListener("abort", abort, {
+          once: true
+        });
+        fiber.addObserver(() => signal.removeEventListener("abort", abort));
+      }
     }
-  }
-  if (options?.onFiberStart) {
-    options.onFiberStart(fiber);
+    options?.onFiberStart?.(fiber);
   }
   return fiber;
 };
-var runFork = /* @__PURE__ */ runForkWith(/* @__PURE__ */ empty());
+var runForkWith = (context) => (effect, options) => runFiber(options?.scheduler ? addUnsafe(context, SchedulerKey, options.scheduler) : context, effect, options);
+var runFork = (effect, options) => runFiber(options?.scheduler ? makeUnsafe(new Map([[SchedulerKey, options.scheduler]])) : empty(), effect, options);
 var runPromiseExitWith = (context) => {
   const runFork = runForkWith(context);
   return (effect, options) => {
@@ -3099,7 +3178,7 @@ class ClockImpl {
       return yieldNow;
     else if (!Number.isFinite(millis))
       return never;
-    return callback((resume) => {
+    return callbackNoSignal((resume) => {
       const continuation = millis > MAX_TIMER_MILLIS ? this.sleepMillis(millis - MAX_TIMER_MILLIS) : void_;
       const handle = setTimeout(() => resume(continuation), Math.min(millis, MAX_TIMER_MILLIS));
       return sync(() => clearTimeout(handle));
