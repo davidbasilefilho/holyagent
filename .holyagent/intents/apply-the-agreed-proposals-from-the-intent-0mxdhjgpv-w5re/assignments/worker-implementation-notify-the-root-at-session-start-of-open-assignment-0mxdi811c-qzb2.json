@@ -5,7 +5,7 @@
   "roleTask": "Worker.implementation",
   "slug": "notify-the-root-at-session-start-of-open",
   "objective": "Notify the root at session start of open Intents from other sessions, and record hook and CLI telemetry in a local git repository the user can push",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [],
   "constraints": [
     "Six specialists work in parallel on this 4-core machine, each in its own worktree. Run gates as PATH=$HOME/.local/bin:$PATH bunx --no-install mise run <task>. Run only the tests of the files you change (bun test <paths>), plus mise run check and mise run lint, and mise run build when plugin or instruction sources change. Never run mise run verify or the full mise run test: the root runs the full suite once per branch, one at a time. Leave no background process.",
@@ -50,7 +50,9 @@
     "agentId": "a87be91bacd71944a",
     "model": "sonnet",
     "effort": "high",
-    "startedAt": "2026-12-07T16:48:15.168Z"
+    "startedAt": "2026-12-07T16:48:15.168Z",
+    "finishedAt": "2026-12-07T17:22:36.319Z"
   },
+  "result": "result: SessionStart open-Intents notice, local usage telemetry with remote-only sync and HOLYAGENT_TELEMETRY=off opt-out implemented in feat/open-intents-telemetry (PR #241, commit 472950c).\nchecks: telemetry+open-intents 29 pass, hooks 368, hook-locks 3, stdin/cli-output/agent-cli-state/plugin 96; check, lint, format and build pass. Full suite runs in CI.\n",
   "createdAt": "2026-12-07T16:48:15.168Z"
 }
