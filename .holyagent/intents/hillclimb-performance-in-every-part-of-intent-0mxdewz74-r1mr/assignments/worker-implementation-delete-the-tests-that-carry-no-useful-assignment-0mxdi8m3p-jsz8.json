@@ -1,0 +1,45 @@
+{
+  "id": "assignment-0mxdi8m3p-jsz8",
+  "intentId": "intent-0mxdewz74-r1mr",
+  "intentRevision": 5,
+  "roleTask": "Worker.implementation",
+  "slug": "delete-the-tests-that-carry-no-useful",
+  "objective": "Delete the tests that carry no useful signal, from the candidates in /home/user/holyagent-perf-bench/purge-candidates.json",
+  "state": "Running",
+  "scope": [],
+  "constraints": [
+    "Six specialists work in parallel on this 4-core machine, each in its own worktree. Run gates as PATH=$HOME/.local/bin:$PATH bunx --no-install mise run <task>. Run only the tests of the files you change (bun test <paths>), plus mise run check and mise run lint, and mise run build when plugin or instruction sources change. Never run mise run verify or the full mise run test: the root runs the full suite once per branch, one at a time. Leave no background process.",
+    "Leave to their owners, and list as skipped: packages/runtime/tests/handoff.test.ts, instruction, requirements and coverage tests, hook and reminder tests, dispatch, readiness and ownership tests, state layout and migration tests. The candidates file has 196 entries with reasons; the classifications are hints, not proof: read each test and its neighbors."
+  ],
+  "criteria": [
+    {
+      "text": "Each deleted test is either an exact or near duplicate of another test that still asserts the same behavior, or asserts nothing the product depends on; the report names, for each deletion, the test that still covers it or why it has no signal, and lists candidates kept with the reason",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "No behavior loses its only test; the changed test files pass, mise run check and mise run lint pass",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "The report gives the number of tests and expect() calls removed, file by file",
+      "blocking": false,
+      "dimension": "tests"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "packages",
+    "scripts"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "agentId": "a97f135e07270532e",
+    "model": "sonnet",
+    "effort": "high",
+    "startedAt": "2026-12-07T16:48:42.469Z"
+  },
+  "createdAt": "2026-12-07T16:48:42.469Z"
+}
