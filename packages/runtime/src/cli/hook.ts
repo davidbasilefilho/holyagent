@@ -1,6 +1,14 @@
-import { Effect, Schema } from "effect"
+import {
+  NOTICE_SHAPES,
+  openIntentsNotice,
+  otherOpenIntents,
+} from "@holyagent/core/domain/reminder.ts"
+import { idleReminder } from "@holyagent/core/state/idle-reminder.ts"
+import { endChild, readTouched, recordChild } from "@holyagent/core/state/reminders.ts"
+import { Clock, Effect, Schema } from "effect"
 
 import { InvalidTransition } from "../domain/errors.ts"
+import { CLAUDE_WORDS } from "../domain/host.ts"
 import { hasStateFolder } from "../hooks/state-folder.ts"
 import { ROOT_CORE } from "../instructions/claude-5.5/root-core.ts"
 import stateChanges from "../instructions/claude-5.5/specialist/state-changes.md" with { type: "text" }
@@ -10,7 +18,8 @@ import { io } from "../state/files.ts"
 import { writeLaunchNote } from "../state/launches.ts"
 import { stateDirectory } from "../state/layout.ts"
 import { legacyFoldersWithState } from "../state/legacy.ts"
-import { readOpenState } from "../state/store.ts"
+import { deadlineIn, HOOK_WAIT_MS } from "../state/lock.ts"
+import { readOpenState, type Snapshot } from "../state/store.ts"
 import { resolveState } from "../state/tree.ts"
 import { MessageRefused } from "../vcs/errors.ts"
 import { gitMaybe } from "../vcs/git.ts"
@@ -18,19 +27,21 @@ import { inCloudSession } from "../vcs/identity.ts"
 import { cleanMessage, forbiddenPhrases } from "../vcs/message.ts"
 import { readSettings } from "../vcs/settings.ts"
 import { launchTransition } from "./assignment.ts"
+import { createdChild, endedChildren, isCreateSession, UNIDENTIFIED } from "./cloud-children.ts"
 import { AgentIdMissing, describeFailure, StateFolderMissing } from "./errors.ts"
 import { Payload } from "./hook-payload.ts"
-import { resolveIntent } from "./intent.ts"
-import { resumeOf, statusOf } from "./overview.ts"
+import { intentInUse, resolveIntent } from "./intent.ts"
 import { dispatchedAssignment } from "./report.ts"
 import {
   bareContext,
   CLOUD_IDENTITY,
+  CONTEXT_BUDGET,
   type IntentRequirements,
   legacyContext,
   ROOT_TAKEOVER,
   sessionContext,
 } from "./sessioncontext.ts"
+import { reconcileRows, statusFrom } from "./status-views.ts"
 import { cloudCheckoutNotice } from "./status.ts"
 import { type Call, type Command, Verbatim } from "./types.ts"
 import { workflowReply } from "./workflow-hook.ts"
@@ -89,8 +100,13 @@ export const RESUMED: ReadonlySet<string | undefined> = new Set(["resume", "comp
 export const requirementsOf = (
   directory: string,
 ): Effect.Effect<IntentRequirements | undefined, unknown> =>
-  readOpenState(directory).pipe(
-    Effect.flatMap(resolveIntent),
+  readOpenState(directory).pipe(Effect.flatMap(requirementsFrom))
+
+/** The requirements of the Intent in use in a snapshot already read; see {@link requirementsOf}. */
+const requirementsFrom = (
+  snapshot: Snapshot,
+): Effect.Effect<IntentRequirements | undefined, unknown> =>
+  resolveIntent(snapshot).pipe(
     Effect.map(({ id, revision, requirements }) => ({ id, revision, requirements })),
     Effect.catchTag("NoActiveIntent", () => Effect.succeed(undefined)),
   )
@@ -162,14 +178,14 @@ const commentPrefix = Effect.gen(function* () {
 })
 
 /**
- * The core of the root rules and the line that makes the main thread the root, with the CLI form of
- * the plugin filled in, for a main thread that is not the root; nothing for the root. The host
- * fills in `${CLAUDE_PLUGIN_ROOT}` in agent text only, and this text is context.
+ * The takeover block and then the core of the root rules, with the CLI form of the plugin filled
+ * in, for a main thread that is not the root; nothing for the root. The host fills in
+ * `${CLAUDE_PLUGIN_ROOT}` in agent text only, and this text is context.
  */
 const rootCore = (payload: typeof Payload.Type, call: Call): string | undefined =>
   ROOT_AGENTS.has(payload.agent_type)
     ? undefined
-    : [ROOT_CORE, ROOT_TAKEOVER]
+    : [ROOT_TAKEOVER, ROOT_CORE]
         .join("\n\n")
         .replaceAll(
           "${CLAUDE_PLUGIN_ROOT}",
@@ -182,6 +198,28 @@ const rootCore = (payload: typeof Payload.Type, call: Call): string | undefined 
  */
 const isMainThread = (payload: typeof Payload.Type): boolean =>
   payload.agent_id === undefined && !isSpecialist(payload.agent_type)
+
+/**
+ * How long after a reminder the same session gets none, whatever the host says about continuations:
+ * the second guard behind `stop_hook_active`, so a host that misreports it cannot make the reminder
+ * loop.
+ */
+const REMINDER_GAP_MS = 30_000
+
+const isEmptyList = (value: unknown): boolean => Array.isArray(value) && value.length === 0
+
+/**
+ * True when a Stop payload shows the session is idle: the main thread stopped and both task lists
+ * are present and empty, so no shell, subagent, monitor, workflow, teammate, cloud session, MCP
+ * task or scheduled wakeup is left, and the stop does not end a turn that a stop hook started. A
+ * field that is absent or has another shape means the host did not say, which reads as not idle.
+ */
+export const isIdleStop = (payload: typeof Payload.Type): boolean =>
+  payload.hook_event_name === "Stop" &&
+  payload.stop_hook_active === false &&
+  isEmptyList(payload.background_tasks) &&
+  isEmptyList(payload.session_crons) &&
+  isMainThread(payload)
 
 /** The `hook` commands the plugin's hooks call. */
 export const HOOK_COMMANDS: ReadonlyArray<Command> = [
@@ -215,20 +253,39 @@ export const HOOK_COMMANDS: ReadonlyArray<Command> = [
             additionalContext: legacyContext(found, core, cloud, notice),
           })
         }
-        const { status, reconcile } = RESUMED.has(payload.source)
-          ? yield* resumeOf(call.directory)
-          : { status: yield* statusOf(call.directory), reconcile: undefined }
-        return output({
-          hookEventName: "SessionStart",
-          additionalContext: sessionContext(
-            status,
+        // One read of the state serves the status, the reconcile result, the requirements and the
+        // notice of other sessions' Intents.
+        const snapshot = yield* readOpenState(call.directory)
+        const resumed = RESUMED.has(payload.source)
+        const touched = isSessionId(payload.session_id)
+          ? yield* readTouched(call.directory, payload.session_id).pipe(
+              Effect.orElseSucceed(() => ({ intents: [] as ReadonlyArray<string> })),
+            )
+          : { intents: [] as ReadonlyArray<string> }
+        const used = new Set(
+          [intentInUse(snapshot), ...touched.intents].filter((id) => id !== undefined),
+        )
+        const others = otherOpenIntents(snapshot.project, snapshot.links, used)
+        const reconcile = resumed
+          ? reconcileRows(snapshot.project.assignments, CLAUDE_WORDS)
+          : undefined
+        const requirements = resumed ? yield* requirementsFrom(snapshot) : undefined
+        const build = (listed: string | undefined) =>
+          sessionContext(
+            statusFrom(snapshot),
             core,
             reconcile,
-            RESUMED.has(payload.source) ? yield* requirementsOf(call.directory) : undefined,
+            requirements,
             cloud,
-            notice,
-          ),
-        })
+            [notice, listed].filter((text) => text !== undefined).join("\n\n") || undefined,
+          )
+        // The notice is narrowed, then dropped, before the context passes the budget: the status
+        // gives way to the notice's counts first, never the notice to the status.
+        const additionalContext =
+          NOTICE_SHAPES.map((shape) => build(openIntentsNotice(others, shape))).find(
+            (text) => text.length <= CONTEXT_BUDGET,
+          ) ?? build(undefined)
+        return output({ hookEventName: "SessionStart", additionalContext })
       }).pipe(
         // A main thread that is not the root still gets the rules and is told what failed, since
         // exit 1 would leave it with nothing; the root has the rules in its prompt, so it keeps the
@@ -334,6 +391,64 @@ export const HOOK_COMMANDS: ReadonlyArray<Command> = [
           )
         }),
       )
+    },
+    true,
+  ),
+  hook(
+    "cloud-child",
+    "PostToolUse for the host's cloud-session tools (create_session, archive_session, get_session, list_sessions): record each child cloud session the session creates as running, and forget one that was archived or that a result shows completed or failed, so the Stop reminder stays silent while a child works; nothing is said to the model, nothing for a session with no id or a project with no state folder, and every failure is silent",
+    (payload, call) => {
+      const tool = payload.tool_name
+      const sessionId = payload.session_id
+      if (tool === undefined || !isSessionId(sessionId)) return Effect.succeed(NOTHING)
+      const create = isCreateSession(tool)
+      const ended = create ? [] : endedChildren(tool, payload.tool_input, payload.tool_response)
+      const child = create ? createdChild(payload.tool_response) : undefined
+      if (child === undefined && ended.length === 0) return Effect.succeed(NOTHING)
+      return Effect.gen(function* () {
+        const { directory } = yield* resolveState(
+          call.cwd,
+          call.env,
+          "peek",
+          false,
+          yield* deadlineIn(HOOK_WAIT_MS),
+        )
+        if (!(yield* hasStateFolder(directory))) return NOTHING
+        if (child !== undefined) {
+          // A child the result did not name still keeps the reminder quiet, under an id of its own.
+          const name =
+            child === UNIDENTIFIED
+              ? `unidentified-${yield* Clock.currentTimeMillis}-${crypto.randomUUID().slice(0, 8)}`
+              : child
+          yield* recordChild(directory, sessionId, name)
+        }
+        yield* Effect.forEach(ended, (id) => endChild(directory, id), { discard: true })
+        return NOTHING
+      }).pipe(Effect.catchCause(() => Effect.succeed(NOTHING)))
+    },
+    true,
+  ),
+  hook(
+    "stop-reminder",
+    "Stop: when the session is idle (background_tasks and session_crons present and empty, stop_hook_active false, and no child cloud session it created is still taken to be running) and the Intents and Assignments it opened or used are still open, not snoozed and not parked, add a reminder that makes the root settle them or ask the user to snooze or park them; at most one reminder per idle stop; nothing otherwise, and nothing when a field is absent or the state cannot be read",
+    (payload, call) => {
+      const sessionId = payload.session_id
+      if (!isIdleStop(payload) || !isSessionId(sessionId)) return Effect.succeed(NOTHING)
+      // Nothing here may stop the session from ending: every failure reads as nothing to say.
+      return Effect.gen(function* () {
+        const { directory } = yield* resolveState(
+          call.cwd,
+          call.env,
+          "peek",
+          false,
+          yield* deadlineIn(HOOK_WAIT_MS),
+        )
+        if (!(yield* hasStateFolder(directory))) return NOTHING
+        const text = yield* idleReminder(directory, sessionId, REMINDER_GAP_MS)
+        return text === undefined
+          ? NOTHING
+          : output({ hookEventName: "Stop", additionalContext: text })
+      }).pipe(Effect.catchCause(() => Effect.succeed(NOTHING)))
     },
     true,
   ),

@@ -34,6 +34,21 @@ const DevTag = open({ dev: Schema.optionalKey(Schema.String) })
  */
 export const readbackAttempts = 40
 
+/** The folder of the main package, `holyagent`, relative to the repository root. */
+export const MAIN_PACKAGE_DIRECTORY = "packages/integrations/pi/dist"
+
+/**
+ * The folder of the standalone skills package, relative to the repository root. It is published in
+ * the same run as the main package, and unlike it has no dev channel history to resume from, so a
+ * repeated run accepts an exact copy of what the registry already holds.
+ */
+export const STANDALONE_PACKAGE_DIRECTORY = "packages/integrations/pi/dist-standalone"
+
+const PACKAGE_DIRECTORIES: ReadonlyArray<string> = [
+  MAIN_PACKAGE_DIRECTORY,
+  STANDALONE_PACKAGE_DIRECTORY,
+]
+
 /** A publication cannot safely proceed. */
 export class PublishError extends Data.TaggedError("PublishError")<{ readonly detail: string }> {}
 
@@ -211,12 +226,12 @@ const isDevArtifact = (name: string, version: string, tag: string, context: TagC
   ) &&
   version.endsWith(`.g${context.commit.slice(0, 7)}`)
 
-const exactStagedConflict = (result: NpmResult, version: string) => {
+const exactStagedConflict = (result: NpmResult, name: string, version: string) => {
   const lines = result.stderr.split(/\r?\n/)
   return (
     lines.includes("npm error code E409") &&
     lines.includes(
-      `npm error 409 Conflict - PUT https://registry.npmjs.org/holyagent - Cannot publish over previously staged version "${version}".`,
+      `npm error 409 Conflict - PUT https://registry.npmjs.org/${name} - Cannot publish over previously staged version "${version}".`,
     )
   )
 }
@@ -291,6 +306,28 @@ const observeDevPublication = (
     })
   })
 
+// A staged version is not visible at once: wait for the registry to list it, then check that it is
+// the packed artifact.
+const observeStandalone = (
+  path: string,
+  spec: string,
+  manifest: { readonly name: string; readonly version: string },
+  run: NpmRunner,
+  waitForReadback: Effect.Effect<void>,
+) =>
+  Effect.gen(function* () {
+    for (let attempt = 0; attempt < readbackAttempts; attempt++) {
+      if (attempt > 0) yield* waitForReadback
+      const lookup = yield* run(["view", spec, "--json"])
+      if (lookup.exitCode !== 0) continue
+      const found = yield* decode(Schema.fromJsonString(RegistryVersion), lookup.stdout)
+      return yield* confirmExistingPackage(path, manifest.name, manifest.version, found)
+    }
+    return yield* new PublishError({
+      detail: `Staged ${spec} was not listed by the registry within the readback window`,
+    })
+  })
+
 /** Publishes a fresh packed artifact or verifies an immutable publication on the current dev head. */
 export const publishArtifact = (
   path: string,
@@ -315,7 +352,7 @@ export const publishArtifact = (
     if (
       manifest.repository?.type !== "git" ||
       manifest.repository.url !== `https://github.com/${context.repository}` ||
-      manifest.repository.directory !== "packages/integrations/pi/dist"
+      !PACKAGE_DIRECTORIES.includes(manifest.repository.directory)
     )
       return yield* new PublishError({
         detail:
@@ -323,7 +360,8 @@ export const publishArtifact = (
       })
     yield* preflightTag(context, request)
     const spec = `${manifest.name}@${manifest.version}`
-    const canResume = isDevArtifact(manifest.name, manifest.version, tag, context)
+    const standalone = manifest.repository.directory === STANDALONE_PACKAGE_DIRECTORY
+    const canResume = !standalone && isDevArtifact(manifest.name, manifest.version, tag, context)
     const lookup = yield* run(["view", spec, "--json"])
     if (lookup.exitCode !== 0) {
       const missing = yield* Effect.option(
@@ -343,7 +381,9 @@ export const publishArtifact = (
         ...(tag === "dev" ? ["--ignore-scripts"] : []),
       ])
       if (published.exitCode !== 0) {
-        if (canResume && exactStagedConflict(published, manifest.version))
+        if (standalone && exactStagedConflict(published, manifest.name, manifest.version))
+          return yield* observeStandalone(path, spec, manifest, run, waitForReadback)
+        if (canResume && exactStagedConflict(published, manifest.name, manifest.version))
           return yield* observeDevPublication(
             path,
             manifest.version,
@@ -385,6 +425,10 @@ export const publishArtifact = (
       return
     }
     const found = yield* decode(Schema.fromJsonString(RegistryVersion), lookup.stdout)
+    // A repeated run finds the standalone package already published: it is the same artifact when the
+    // registry's integrity is the tarball's.
+    if (standalone)
+      return yield* confirmExistingPackage(path, manifest.name, manifest.version, found)
     if (canResume) {
       yield* confirmExistingPackage(path, manifest.name, manifest.version, found)
       return yield* observeDevPublication(

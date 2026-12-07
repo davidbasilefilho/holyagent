@@ -26,7 +26,7 @@ test("each root receives one recovery rule without giving it additional authorit
 test("effective root guidance keeps independent work moving while rejecting overlapping authority", async () => {
   const prompts = [await Bun.file(claude).text(), ...Object.values(PI_ROOT_PROMPTS)]
   for (const text of prompts) {
-    expect(text).toContain("Keep simultaneous edits on disjoint paths")
+    expect(text).toContain("Serialize only for a real dependency")
     expect(text).toContain("stop that dispatch")
     expect(text).toContain("Proceed with authorized direct or independent work")
     expect(text).toContain("Use native steering for a material correction or handoff")
@@ -36,6 +36,40 @@ test("effective root guidance keeps independent work moving while rejecting over
   expect(CODEX_STARTUP_NOTE).toContain("keep each review independent of the work it reviews")
   expect(CODEX_STARTUP_NOTE).toContain(
     "Recheck head, approvals, checks and protections before an authorized merge",
+  )
+})
+
+test("parallel orchestration, briefs, the final report and open Intents reach every root", async () => {
+  const prompts = [await Bun.file(claude).text(), ...Object.values(PI_ROOT_PROMPTS)]
+  for (const text of prompts) {
+    expect(text).toContain("each writer in its own git worktree")
+    expect(text).toContain("removed by you after its PR merges")
+    expect(text).toContain("the machine budget the CLI reports")
+    expect(text).toContain("work over budget stays Ready")
+    expect(text).toContain("heavy-check lease")
+    expect(text).toContain("one owner per wave")
+    expect(text).toContain("Never merge a generated file")
+    expect(text).toContain("then rebuild once and run one full verify")
+    expect(text).toContain("what done means")
+    expect(text).toContain("when to stop")
+    expect(text).toContain("for the end of a phase")
+    expect(text).toContain("open Intents not in use by this session")
+    expect(text).toContain("recommending continue, park or close")
+    expect(text).toContain("The hook only notifies; it closes nothing")
+    const lower = text.toLowerCase()
+    for (const section of ["what needs the user", "what changed", "what was found"])
+      expect(lower).toContain(section)
+    expect(lower).toContain("merge only when the user's words authorize it")
+    expect(text).toContain("with credit to its author")
+    // Effort comes from the route: no root text asks a model to think hard or at maximum effort.
+    expect(text).not.toMatch(/think (carefully|hard|harder|deeply)|maximum effort|max effort/i)
+  }
+  expect(CODEX_STARTUP_NOTE).toContain("each writer in its own git worktree")
+  expect(CODEX_STARTUP_NOTE).toContain("heavy-check lease")
+  expect(CODEX_STARTUP_NOTE).toContain("open Intents not in use by this session")
+  expect(CODEX_STARTUP_NOTE).toContain("what needs the user, what changed, what was found")
+  expect(CODEX_STARTUP_NOTE).not.toMatch(
+    /think (carefully|hard|harder|deeply)|maximum effort|max effort/i,
   )
 })
 
@@ -72,7 +106,7 @@ test.each([
   [
     "requested action versus mention or verification",
     [
-      /polite request.*question/i,
+      /question as a request to act only when it names a change/i,
       /mention.*not approval/i,
       /single fact or a comparison.*without changing/i,
     ],

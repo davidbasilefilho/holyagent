@@ -42,6 +42,7 @@ export const schemas = {
   setup: Schema.Struct({
     subagentCacheTtl: Schema.Literals(CACHE_TTLS),
     claude: Schema.optionalKey(ClaudeChoices),
+    cloud: Schema.optionalKey(Schema.Boolean),
     t3Workflow: Schema.optionalKey(Schema.Boolean),
     target: Schema.optionalKey(Schema.Literals(SETUP_TARGETS)),
     installedPackageRoot: Schema.optionalKey(Schema.String),
@@ -51,7 +52,6 @@ export const schemas = {
     dryRun: Schema.Boolean,
     skipCtx7: Schema.Boolean,
     verifyAnonymousCtx7: Schema.optionalKey(Schema.Boolean),
-    searchPreparation: Schema.optionalKey(Schema.Boolean),
     scope: Schema.optionalKey(Schema.Literals(SCOPES)),
     undo: Schema.optionalKey(Schema.Boolean),
     worktrees: Schema.optionalKey(Schema.Boolean),

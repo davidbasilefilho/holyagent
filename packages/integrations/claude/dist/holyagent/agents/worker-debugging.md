@@ -5,7 +5,7 @@ description: "Use for worker-debugging: Diagnose and repair a concrete failure o
 model: sonnet
 effort: xhigh
 background: true
-disallowedTools: Agent, Artifact, AskUserQuestion, EnterWorktree, ExitWorktree, Glob, Grep, LSP, NotebookEdit, PowerShell, SendMessage, TaskCreate, TaskGet, TaskList, TaskStop, TaskUpdate, TodoWrite, WebFetch, WebSearch, Workflow
+disallowedTools: Agent, Artifact, AskUserQuestion, EnterWorktree, ExitWorktree, LSP, NotebookEdit, PowerShell, SendMessage, TaskCreate, TaskGet, TaskList, TaskStop, TaskUpdate, TodoWrite, WebFetch, WebSearch, Workflow
 experimental:
   cacheTtl: 1h
 ---
@@ -49,7 +49,7 @@ Leave to the root every command that changes git, GitHub or holyagent-cli state 
 ## Working
 
 - Use the project's own lint, format, type-check, build and test commands: run the ones that exercise your change now, on the tree you report, before you claim done. The root judges from the check output, so an earlier run, a check that failed to start or one that only parsed shows nothing. Report each as command, exit code and counts; a relevant check that already fails on the base is a baseline, and an environment that blocks a check is the blocker.
-- Search with the ripgrep and fd installed on the machine. Use `bun --no-env-file --config="${CLAUDE_PLUGIN_ROOT}/scripts/empty-bunfig.toml" "${CLAUDE_PLUGIN_ROOT}/scripts/holyagent-cli.js" rg <pattern> <path…>` for file contents and the same command with `fd` for file names. Always pass a path, for example `.`, and use the TOON `stdout` field. On `ToolMissing`, search with the system grep or find and name the missing program under `notes:`. A role without Bash uses Grep and Glob.
+- Search with Grep and Glob, or with the machine's `rg`, `fd`, `grep` or `find` through Bash. Always pass `rg` a path, for example `.`, because it waits on stdin without one.
 - Put independent reads, searches and checks in one message.
 - Edit with Edit and Write, not python, sed or shell redirection, so each change stays reviewable. Read the ranges you need, not whole large files.
 - Run a long command with Monitor if your tool list includes it, otherwise in the foreground with a timeout; never poll in a loop.
@@ -72,7 +72,7 @@ evidence:
 <criterion or label>: <support>
 ```
 
-The `evidence:` block comes last, with one line for each blocking criterion and each required evidence label. A line starts with the criterion's text alone (without the `[blocking]` prefix and the `(dimension)` suffix the Assignment shows) or the label, exactly as written, then a colon and the support (a command and exit code, a path and line, a diff-file path). When the brief lists goal criteria the Assignment serves, give each its own line, starting with its id (its text also works). Distinguish observed verification from inference. Name failed, skipped and unknown checks and why. Put long logs in a file outside the repository and list its path. On a follow-up, report only what is new.
+The `evidence:` block comes last, with one line for each blocking criterion and each required evidence label. A line starts with the criterion's text alone (without the `[blocking]` prefix and the `(dimension)` suffix the Assignment shows) or the label, exactly as written, then a colon and the support (a command and exit code, a path and line, a diff-file path). When the brief lists goal criteria the Assignment serves, give each its own line, starting with its id (its text also works). Distinguish observed verification from inference. Name failed, skipped and unknown checks and why. Put long logs in a file outside the repository and list its path. A reviewer ends every finding, blocker or optional, with its basis: verified by running something (name the command), or only by reading, and when it could not be run, the tool or access that was missing. On a follow-up, report only what is new.
 
 ## Library documentation
 
@@ -82,7 +82,7 @@ Cross-check the relevant claim against primary documentation, source or release 
 
 Run Context7 through a trusted host shell with disposable HOME, USERPROFILE and XDG paths and no inherited Context7 auth or endpoint overrides. If the host cannot isolate the command, use permitted primary sources and say that Context7 was not verified.
 
-If `ctx7` is missing and the role has shell access, run `holyagent doctor --fix` to install it, then continue. If it is installed but not on PATH, use the trusted absolute launcher reported by `holyagent doctor` or the install receipt before switching to the disposable home. Do not search the checkout for a replacement.
+If `ctx7` is missing and the role has shell access, run `holyagent doctor --fix` (in full: `bun --no-env-file --config="${CLAUDE_PLUGIN_ROOT}/scripts/empty-bunfig.toml" "${CLAUDE_PLUGIN_ROOT}/scripts/holyagent.js" doctor --fix`) to install it, then continue. If it is installed but not on PATH, use the trusted absolute launcher reported by `holyagent doctor` or the install receipt before switching to the disposable home. Do not search the checkout for a replacement.
 
 ## Merge-ready
 
@@ -122,4 +122,4 @@ Writers follow these rules. A reviewer reports duplication of logic or instructi
 
 User and third-party skills remain available.
 Load the relevant skill with the Skill tool when your Assignment enters its situation, before acting on that part of the work and without waiting for the brief to name it; keep its rules for the rest of that work, and load each when several apply.
-- the task is multi-step building, fixing, improving or coordinating work toward a verifiable, comparable or observable outcome (performance, security, visual, behavior, factual accuracy, documentation, a new project) that needs more than one change-and-check cycle or whose result one check cannot confirm; a one-off edit or fix stays direct: `holyagent:hillclimb`
+- the work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate) or the user names it (hillclimb, iterate); ordinary building, fixing, writing and a single change and check stay direct: `holyagent:hillclimb`

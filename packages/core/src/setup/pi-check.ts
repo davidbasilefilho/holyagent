@@ -302,14 +302,6 @@ export const piExecutionSurface = (
 ): PiExecutionSurface | undefined =>
   selected ?? (env["HOLYAGENT_T3_HOSTED"] === "1" ? "t3" : undefined)
 
-/** Whether setup or doctor is diagnosing the shell commands used for ordinary search. */
-export const usesStandaloneSearch = (
-  env: Env,
-  piUsed: boolean,
-  surface?: PiExecutionSurface,
-): boolean =>
-  surface === undefined && (firstNonEmpty(env["HOLYAGENT_HOST"]) === "claude" || !piUsed)
-
 /** Describes the selected headless browser route and whether to check the standalone server. */
 export const headlessBrowserRoute = (config: Config, surface?: PiExecutionSurface) => {
   const { browserUse, mcp } = config.pi.features

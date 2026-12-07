@@ -3,15 +3,16 @@ import { join } from "node:path"
 import { Effect } from "effect"
 
 import {
-  type DistributionError,
+  DistributionError,
   type ExpectedFile,
   expectedSkillFiles,
   verifyDistribution,
 } from "../../../runtime/src/instructions/distribution.ts"
 import { type InstructionsError, listTree } from "../../../runtime/src/instructions/requirements.ts"
+import { STANDALONE_SKILLS } from "../../../runtime/src/instructions/skills.ts"
 import { PI_SKILLS_FOLDER } from "../../../runtime/src/pi/skills.ts"
 import { EXTRA_PI_FAMILIES, familySkills } from "./families.ts"
-import { DIST_DIRECTORY, PI_FAMILY } from "./files.ts"
+import { DIST_DIRECTORY, PI_FAMILY, STANDALONE_DIRECTORY } from "./files.ts"
 
 /**
  * The skill files of the built package that the instruction sources account for, as paths relative
@@ -34,4 +35,45 @@ export const verifyPiDistribution = (
     const expected = yield* expectedPiFiles()
     const { files } = yield* listTree(join(root, DIST_DIRECTORY))
     yield* verifyDistribution("Pi and T3", expected, files, [PI_SKILLS_FOLDER])
+  })
+
+/**
+ * The files of the built standalone package that the instruction sources account for, as paths
+ * relative to the package folder: its manifest and each standalone skill of the package's family
+ * below `skills/<name>/`.
+ */
+export const expectedPiStandaloneFiles = (): Effect.Effect<
+  ReadonlyArray<ExpectedFile>,
+  InstructionsError
+> =>
+  expectedSkillFiles(PI_FAMILY, PI_SKILLS_FOLDER).pipe(
+    Effect.map((skills) => [
+      { path: "package.json" },
+      ...skills.filter(({ skill = "" }) => STANDALONE_SKILLS.includes(skill.split("/")[0] ?? "")),
+    ]),
+  )
+
+/**
+ * Checks the standalone package built below `root` (a repository root): it fails when a skill file
+ * is missing, sits in another place or is left over, which includes any skill that is not
+ * standalone, and when the package holds a file that is neither its manifest nor a skill.
+ */
+export const verifyPiStandaloneDistribution = (
+  root: string,
+): Effect.Effect<void, DistributionError | InstructionsError> =>
+  Effect.gen(function* () {
+    const expected = yield* expectedPiStandaloneFiles()
+    const { files } = yield* listTree(join(root, STANDALONE_DIRECTORY))
+    const wanted = new Set(expected.map(({ path }) => path))
+    const stray = files.filter(
+      (path) => !wanted.has(path) && !path.startsWith(`${PI_SKILLS_FOLDER}/`),
+    )
+    if (stray.length > 0)
+      return yield* Effect.fail(
+        new DistributionError({
+          harness: "Pi standalone",
+          problems: stray.toSorted().map((path) => `left over: ${path}`),
+        }),
+      )
+    yield* verifyDistribution("Pi standalone", expected, files, [PI_SKILLS_FOLDER])
   })

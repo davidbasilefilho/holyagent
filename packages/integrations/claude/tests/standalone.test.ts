@@ -8,6 +8,7 @@ import { Effect } from "effect"
 
 import { DistributionError } from "../../../runtime/src/instructions/distribution.ts"
 import {
+  checkStandaloneSkills,
   DESIGN_SKILLS,
   OWNED_SKILLS,
   SKILL_CATEGORIES,
@@ -16,6 +17,7 @@ import {
   STANDALONE_SKILLS,
   standaloneSkillFiles,
 } from "../../../runtime/src/instructions/skills.ts"
+import { HILLCLIMB_REFERENCES } from "../../../runtime/tests/fixtures.ts"
 import packageJson from "../package.json" with { type: "json" }
 import { layoutProblems, verifyClaudeDistribution } from "../src/distribution.ts"
 import { DIST_DIRECTORY, generatedNote, PLUGIN_NAME, ROOT_PLUGIN_DIRECTORY } from "../src/files.ts"
@@ -64,7 +66,14 @@ describe("standalone skills", () => {
         name,
         files: [
           ".claude-plugin/plugin.json",
-          ...skills.map((skill) => `skills/${skill}/SKILL.md`),
+          ...skills.flatMap((skill) => [
+            `skills/${skill}/SKILL.md`,
+            ...(skill === "hillclimb"
+              ? HILLCLIMB_REFERENCES.map(
+                  (reference) => `skills/${skill}/references/${reference}.md`,
+                )
+              : []),
+          ]),
         ].toSorted(),
       })
   })
@@ -166,26 +175,39 @@ describe("standaloneSkillFiles", () => {
   const owned = Effect.runPromise(skillFiles("claude-5.5", generatedNote))
 
   test("returns exactly the standalone skills", async () => {
-    const files = await Effect.runPromise(standaloneSkillFiles(await owned))
-    expect(files.map(({ path }) => path.split("/")[0] ?? "").toSorted()).toEqual(
+    const files = await Effect.runPromise(standaloneSkillFiles("claude-5.5", generatedNote))
+    expect([...new Set(files.map(({ path }) => path.split("/")[0] ?? ""))].toSorted()).toEqual(
       [...STANDALONE_SKILLS].toSorted(),
     )
-  })
-
-  test("fails when a standalone skill names a root-internal skill", async () => {
-    const files = (await owned).map((file) =>
-      file.path === "hillclimb/SKILL.md"
-        ? { ...file, content: `${file.content}\nThen load \`state-mode\`.\n` }
-        : file,
+    expect(files.map(({ path }) => path).filter((path) => !path.endsWith("/SKILL.md"))).toEqual(
+      HILLCLIMB_REFERENCES.map((name) => `hillclimb/references/${name}.md`),
     )
-    const failure = await Effect.runPromise(Effect.flip(standaloneSkillFiles(files)))
-    expect(String(failure.cause)).toContain("names the root: state-mode")
   })
 
-  test("fails when a source edit leaves a rewrite with no text to rewrite", async () => {
-    const files = (await owned).filter(({ path }) => path === "hillclimb/SKILL.md")
-    const failure = await Effect.runPromise(Effect.flip(standaloneSkillFiles(files)))
-    expect(String(failure.cause)).toContain("standalone rewrite matches no text")
+  test("fails when a standalone skill names a root-internal skill or a specialist", async () => {
+    for (const [leak, word] of [
+      ["Then load `state-mode`.", "state-mode"],
+      ["Hand it to a specialist.", "specialist"],
+    ] as const) {
+      const standalone = await Effect.runPromise(standaloneSkillFiles("claude-5.5", generatedNote))
+      const files = standalone.map((file) =>
+        file.path === "hillclimb/SKILL.md"
+          ? { ...file, content: `${file.content}\n${leak}\n` }
+          : file,
+      )
+      const failure = await Effect.runPromise(Effect.flip(checkStandaloneSkills(files)))
+      expect(String(failure.cause)).toContain(`names the root: ${word}`)
+    }
+  })
+
+  test("drops the HolyAgent-only text that the HolyAgent copy keeps", async () => {
+    const standalone = await Effect.runPromise(standaloneSkillFiles("claude-5.5", generatedNote))
+    const hillclimb = (files: ReadonlyArray<{ path: string; content: string }>) =>
+      files.find(({ path }) => path === "hillclimb/SKILL.md")?.content ?? ""
+    expect(hillclimb(await owned)).toContain("intent baseline")
+    expect(hillclimb(await owned)).toContain("AskUserQuestion")
+    expect(hillclimb(standalone)).not.toContain("intent baseline")
+    expect(hillclimb(standalone)).not.toContain("AskUserQuestion")
   })
 })
 

@@ -31,7 +31,7 @@ The tag after each rule names where it comes from: a Z.ai page (the Coding Plan 
 
 ## Reasoning and tools
 
-- Leave thinking effort to the route: thinking is forced on and cannot be disabled, and `reasoning_effort` (low, high or max, default max) is set with the request. Do not rely on prose such as "think harder" or "think less" to change it. (Z.ai thinking-mode page; GLM-5.4 migration page)
+- Leave thinking effort to the route: thinking is forced on and cannot be disabled, and `reasoning_effort` (low, high or max, default max) is set with the request, so never ask a model to think carefully, think harder, think less or use maximum effort, in a prompt or a brief: prose does not change it. (Z.ai thinking-mode page; GLM-5.4 migration page)
 - Ask for a short explanation or summary of actions, not the reasoning. The reasoning arrives in its own `reasoning_content` field, and the answer carries the conclusion and its evidence. (Z.ai thinking-mode page; the refusal risk of asking for reasoning is from the Claude set, by inference)
 - Require a real check before "done" for runnable changes, not a syntax-only check or one that failed to start, and have the reader name any check it did not run. (house; Z.ai best-practice page lists failing build and test commands among the causes that look like poor model output)
 - Leave out text that discourages tool use. `tool_choice` supports only `auto`, so no request setting can force a lookup: tell the reader to look up facts that may have changed (versions, flags, limits, prices) even when it feels sure, without searching every question. (Z.ai function-calling page "tool_choice"; the instruction as the stand-in is inference)

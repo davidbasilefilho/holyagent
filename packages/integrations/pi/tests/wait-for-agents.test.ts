@@ -34,14 +34,20 @@ const enabledFixture = (pi: ExtensionAPI) => {
   pi.on("session_start", () => guard.enable())
 }
 
-test("an unknown host version does not register the wait tool", () => {
+test("without an event bus, or with an Agent tool from another package, the wait tool is not registered", () => {
   const registered: string[] = []
-  const pi = {
-    events: createEventBus(),
-    registerTool: (tool: { readonly name: string }) => registered.push(tool.name),
-  } as unknown as ExtensionAPI
-  const wait = registerAgentWait(pi, () => true, false, "unknown")
-  wait.enable()
+  const hostWith = (events: unknown, tools: ReadonlyArray<unknown>) =>
+    ({
+      events,
+      getFlag: () => true,
+      getAllTools: () => tools,
+      getActiveTools: () => [],
+      on: () => undefined,
+      registerTool: (tool: { readonly name: string }) => registered.push(tool.name),
+    }) as unknown as ExtensionAPI
+  const foreign = { name: "Agent", sourceInfo: { origin: "package", source: "npm:other" } }
+  registerAgentWait(hostWith(undefined, []), () => true, false).enable()
+  registerAgentWait(hostWith(createEventBus(), [foreign]), () => true, false).enable()
   expect(registered).toEqual([])
 })
 
@@ -351,7 +357,7 @@ test("malformed callable buses cannot crash registration or repeated session shu
         tool = value
       },
     } as unknown as ExtensionAPI
-    const guard = registerAgentWait(pi, () => true, false, "1.5.0")
+    const guard = registerAgentWait(pi, () => true, false)
     guard.enable()
     expect(tool).toBeUndefined()
     if (tool !== undefined)
@@ -387,7 +393,7 @@ test("absent or unreadable event buses remain unavailable and safe to dispose", 
   ]) {
     const pi = { events } as unknown as ExtensionAPI
     expect(() => {
-      const guard = registerAgentWait(pi, () => true, false, "1.5.0")
+      const guard = registerAgentWait(pi, () => true, false)
       guard.enable()
       guard.disable()
       guard.disable()
@@ -418,7 +424,7 @@ test("a restarted session suppresses a registered wait when its bus breaks and r
       active.push("wait_for_agents")
     },
   } as unknown as ExtensionAPI
-  const guard = registerAgentWait(pi, () => true, false, "1.5.0")
+  const guard = registerAgentWait(pi, () => true, false)
   guard.enable()
   expect(active).toContain("wait_for_agents")
   handlers.get("session_shutdown")?.()
@@ -470,7 +476,7 @@ test("untrusted workflow events do not establish workflow completion", async () 
       tool = value
     },
   } as unknown as ExtensionAPI
-  const guard = registerAgentWait(pi, () => true, false, "1.5.0")
+  const guard = registerAgentWait(pi, () => true, false)
   guard.enable()
   bus.emit("subagents:ready", {})
   bus.emit("subagents:started", { id: "top-level" })

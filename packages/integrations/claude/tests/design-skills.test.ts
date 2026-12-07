@@ -11,6 +11,7 @@ import {
   DESIGN_CORE_MARKER,
   DESIGN_SKILLS,
   embedMateriality,
+  forVariant,
   MATERIALITY_MARKER,
   skillBody,
 } from "../../../runtime/src/instructions/skills.ts"
@@ -41,7 +42,9 @@ const familySources = (family: string) =>
   )
 const materiality = read(MATERIALITY_FILE).trim()
 const core = Effect.runSync(
-  embedMateriality(read(DESIGN_CORE_FILE), materiality, DESIGN_CORE_FILE),
+  embedMateriality(read(DESIGN_CORE_FILE), materiality, DESIGN_CORE_FILE).pipe(
+    Effect.flatMap((text) => forVariant(text, "holyagent", DESIGN_CORE_FILE)),
+  ),
 ).trim()
 const run = Effect.runSync
 const skill = (name: string) =>

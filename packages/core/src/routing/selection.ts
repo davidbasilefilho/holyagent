@@ -5,11 +5,14 @@ import { REVIEWS, ROLE_DOMAIN, providersFor } from "../pi/domains.ts"
 import {
   enabledPiProviders,
   enabledProviderRoute,
+  type ModelRoute,
   PROVIDERS,
   routeModel,
   subagentModel,
 } from "../pi/provider.ts"
+import type { RouteBinding } from "../state/affinity.ts"
 import type { ProviderCooldown } from "../state/cooldowns.ts"
+import type { ProviderQuota } from "../state/quota.ts"
 import { AA_PI_COMPARISON, type Candidate, selectRoute } from "./evidence.ts"
 
 /** One route a launch can use, in the terms the `Agent` call takes. */
@@ -28,6 +31,17 @@ export interface SkippedProvider {
   readonly provider: string
   /** Why it was not chosen: a cooldown after a provider error, or a model the catalog lacks. */
   readonly reason: string
+}
+
+/**
+ * What happened to a thread's earlier route: kept, or left for a reason. `from` is the route the
+ * thread ran on, so a move names both ends with the other fields of the selection.
+ */
+export interface ThreadOutcome {
+  readonly state: "kept" | "moved"
+  readonly from: RouteBinding
+  /** Why the thread left `from`: ineligible, unavailable or exhausted, with the detail. */
+  readonly reason?: string
 }
 
 /** The role launch selected from declared configuration and its evidence diagnostics. */
@@ -53,6 +67,8 @@ export interface RoutingSelection {
   readonly fallbacks: ReadonlyArray<RouteOption>
   /** The providers passed over, each with its reason, so the output shows why a route is missing. */
   readonly skipped: ReadonlyArray<SkippedProvider>
+  /** The thread's earlier route and whether this selection kept it; absent for a first run. */
+  readonly thread?: ThreadOutcome
   /** The call must not be launched if the explicit route conflicts with a screen policy. */
   readonly error?: string
 }
@@ -67,6 +83,62 @@ export type PiRoutingAvailability = ReadonlyArray<{
 export interface SelectionOptions {
   /** Providers cooling down after a 401, 429 or usage-limit error; see `activeCooldowns`. */
   readonly cooldowns?: ReadonlyArray<ProviderCooldown>
+  /**
+   * When each provider's quota window resets, from the rate-limit headers of its own responses (see
+   * `activeQuotas`). Between providers that serve a role with the same model at the same thinking
+   * level, the one that resets soonest goes first, and the existing order holds for any that has no
+   * known reset.
+   */
+  readonly quotas?: ReadonlyArray<ProviderQuota>
+  /**
+   * The route this thread (an Assignment) ran on last. While that provider stays eligible and
+   * available the selection keeps it, because its model's prompt cache is warm there; it moves only
+   * when the provider is ineligible, unavailable or exhausted, and the selection says why.
+   */
+  readonly affinity?: RouteBinding
+}
+
+/** What serves a role the same way on two providers: one model at one thinking level. */
+const serviceKey = (route: { model: string; thinking: string }) =>
+  `${route.model.toLowerCase()}@${route.thinking}`
+
+/**
+ * Puts the providers that serve a role equally (see {@link serviceKey}) in the order of their quota
+ * resets, soonest first. Within each such group the members with a known reset take the group's
+ * places in reset order and the others keep theirs, and a group with fewer than two known resets is
+ * left alone, so the existing order holds wherever no reset is known. Other routes never move: the
+ * order between different models is the domain's.
+ */
+const reorderByReset = <T extends { provider: string; model: string; thinking: string }>(
+  routes: ReadonlyArray<T>,
+  resetOf: (route: T) => number | undefined,
+): { readonly routes: ReadonlyArray<T>; readonly notes: ReadonlyArray<string> } => {
+  const placed = [...routes]
+  const notes: Array<string> = []
+  const groups = Map.groupBy(
+    routes.map((route, index) => ({ route, index })),
+    ({ route }) => serviceKey(route),
+  )
+  for (const members of groups.values()) {
+    const known = members.filter(({ route }) => resetOf(route) !== undefined)
+    if (known.length < 2) continue
+    const soonest = known.toSorted((a, b) => (resetOf(a.route) ?? 0) - (resetOf(b.route) ?? 0))
+    if (soonest.every(({ index }, position) => index === known[position]?.index)) continue
+    known.forEach(({ index }, position) => {
+      const next = soonest[position]
+      if (next !== undefined) placed[index] = next.route
+    })
+    const first = soonest[0]?.route
+    notes.push(
+      `${first?.model} at ${first?.thinking} is served by ${soonest
+        .map(
+          ({ route }) =>
+            `${route.provider} (quota resets ${new Date(resetOf(route) ?? 0).toISOString()})`,
+        )
+        .join(", ")}; the soonest reset goes first.`,
+    )
+  }
+  return { routes: placed, notes }
 }
 
 /** Explicit provider enablement takes the exact-launch path even without a selected cost profile. */
@@ -99,6 +171,14 @@ export const selectConfiguredRoute = (
     catalogRead && !hasModel(route.provider, route.model)
   const cooldownOf = (route: ReturnType<typeof routeModel>) =>
     options.cooldowns?.find((entry) => entry.provider === route.provider)
+  const nowMs = Date.parse(now)
+  // The reset of a provider's quota window, while it is still ahead.
+  const resetOf = (route: Pick<ModelRoute, "provider">) => {
+    const reset = Date.parse(
+      options.quotas?.find((entry) => entry.provider === route.provider)?.resetAt ?? "",
+    )
+    return Number.isFinite(reset) && reset > nowMs ? reset : undefined
+  }
   const excludedByDeclaration = (target: RoleTask, route: ReturnType<typeof routeModel>) =>
     settings?.candidates.some(
       (candidate) =>
@@ -144,18 +224,25 @@ export const selectConfiguredRoute = (
         !missingFromCatalog(route),
     )
     // Providers that failed recently go last, not out: when every eligible provider is cooling down
-    // the dispatch still names one (the first in order) instead of aborting.
+    // the dispatch still names one (the first in order) instead of aborting. Among the others, a
+    // provider that serves the role like another one goes first when its quota resets sooner.
+    const live = usable.filter(({ route }) => cooldownOf(route) === undefined)
+    const byReset = reorderByReset(
+      live.map(({ route }) => route),
+      resetOf,
+    )
     return {
       pool: entries.map(({ route }) => route),
       screenCompatible,
       eligible: usable.map(({ route }) => route),
       ordered: [
-        ...usable.filter(({ route }) => cooldownOf(route) === undefined),
-        ...usable.filter(({ route }) => cooldownOf(route) !== undefined),
-      ].map(({ route }) => route),
+        ...byReset.routes,
+        ...usable.filter(({ route }) => cooldownOf(route) !== undefined).map(({ route }) => route),
+      ],
+      resetNotes: byReset.notes,
     }
   }
-  const { pool, screenCompatible, eligible, ordered: byDomain } = routesOf(role, screen)
+  const { pool, screenCompatible, eligible, ordered: byDomain, resetNotes } = routesOf(role, screen)
   // A reviewer takes the next provider of its order when the first is the provider of a writer
   // whose work it judges, so no writer shares a provider with its reviewer while another provider
   // is eligible.
@@ -171,8 +258,52 @@ export const selectConfiguredRoute = (
           (route) => !writerProviders.has(route.provider) && cooldownOf(route) === undefined,
         )
       : undefined
-  const ordered =
+  // Why the thread's earlier route cannot be kept, if it cannot: the provider is no longer eligible
+  // for the role, unavailable (credentials, or no model in the catalog) or exhausted (a limit hit).
+  const leaveReason = (binding: RouteBinding): string | undefined => {
+    const route = pool.find((entry) => entry.provider === binding.provider)
+    if (route === undefined)
+      return `ineligible: ${binding.provider} is no longer among the providers this role may use`
+    if (route.model !== binding.model)
+      return `ineligible: the route of ${binding.provider} for this role now uses ${route.model}, not ${binding.model}`
+    if (!screenCompatible(route))
+      return `ineligible: ${binding.provider} conflicts with the screen model or minimum thinking`
+    if (explicit && excludedByDeclaration(role, route))
+      return `ineligible: ${binding.provider} is excluded by the routing declarations`
+    if (missingFromCatalog(route))
+      return `unavailable: ${route.model} is not in the authenticated Pi model catalog`
+    const cooling = cooldownOf(route)
+    if (cooling !== undefined)
+      return `${cooling.status === 401 ? "unavailable" : "exhausted"}: cooling down until ${cooling.until}: ${cooling.reason}`
+    // The independence rule outranks the warm cache: a reviewer does not stay on its writer's provider.
+    return explicit &&
+      writerProviders.has(route.provider) &&
+      byDomain.some(
+        (other) =>
+          other.provider !== route.provider &&
+          !writerProviders.has(other.provider) &&
+          cooldownOf(other) === undefined,
+      )
+      ? `ineligible: ${binding.provider} runs the writer this role reviews while another provider is eligible`
+      : undefined
+  }
+  // Affinity matters between providers only, so it applies to mixed routing.
+  const previous = mixed ? options.affinity : undefined
+  const left = previous === undefined ? undefined : leaveReason(previous)
+  const kept =
+    previous === undefined || left !== undefined
+      ? undefined
+      : byDomain.find((route) => route.provider === previous.provider)
+  const thread: ThreadOutcome | undefined =
+    previous === undefined
+      ? undefined
+      : left === undefined
+        ? { state: "kept", from: previous }
+        : { state: "moved", from: previous, reason: left }
+  const withApart =
     apart === undefined ? byDomain : [apart, ...byDomain.filter((route) => route !== apart)]
+  const ordered =
+    kept === undefined ? withApart : [kept, ...withApart.filter((route) => route !== kept)]
   const base = ordered[0]
   const asOption = (route: ReturnType<typeof routeModel>): RouteOption => ({
     provider: route.provider,
@@ -203,14 +334,22 @@ export const selectConfiguredRoute = (
       : undefined
   const domainNote = mixed
     ? `Provider order for ${ROLE_DOMAIN[role]} work${
-        apart === undefined
+        apart === undefined || kept !== undefined
           ? ""
           : `; ${apart.provider} rather than ${byDomain[0]?.provider}, which runs the writer this role reviews`
       }.`
     : undefined
+  const threadNote =
+    thread === undefined
+      ? undefined
+      : thread.state === "kept"
+        ? `Kept ${thread.from.provider}, where this Assignment ran before, so its prompt cache stays warm.`
+        : `Moved from ${thread.from.provider} (${thread.from.model}): ${thread.reason}.`
   const failoverNote = (chosen: string | undefined) =>
     [
       domainNote,
+      threadNote,
+      ...resetNotes,
       ordered.some((route) => route.provider !== chosen)
         ? `Fallbacks in order: ${ordered
             .filter((route) => route.provider !== chosen)
@@ -250,6 +389,7 @@ export const selectConfiguredRoute = (
     reason: withNotes(reason),
     fallbacks: ordered.slice(1).map(asOption),
     skipped,
+    ...(thread === undefined ? {} : { thread }),
     ...(fallbackError === undefined ? {} : { error: fallbackError }),
   })
   // Evidence cannot establish that a model is available, so while the catalog is unreadable the
@@ -314,6 +454,10 @@ export const selectConfiguredRoute = (
         !explicit ||
         route === undefined ||
         (route.model === candidate.model && route.thinking === candidate.effort)
+      // A thread that keeps its route competes with that route alone.
+      const onKeptRoute =
+        kept === undefined ||
+        (route !== undefined && route.provider === kept.provider && route.model === kept.model)
       return {
         ...candidate,
         availability:
@@ -325,7 +469,11 @@ export const selectConfiguredRoute = (
         capabilities: {
           ...candidate.capabilities,
           "configured-route":
-            compatibleProvider && compatibleEffort && compatibleOverride && compatibleScreen
+            compatibleProvider &&
+            compatibleEffort &&
+            compatibleOverride &&
+            compatibleScreen &&
+            onKeptRoute
               ? "yes"
               : "no",
         },
@@ -368,7 +516,29 @@ export const selectConfiguredRoute = (
       `No eligible comparable ${evidenceName} evidence; routing policy is unscored${reasons.length === 0 ? "; no declared candidates" : `; ${reasons.join(", ")}`}.`,
     )
   }
-  const selected = decision.candidate
+  // Candidates that tie on the score and serve the role with the same model at the same thinking
+  // level differ only in whose quota they spend: the one that resets soonest goes first.
+  const tied = decision.diagnostics
+    .filter(
+      (item) =>
+        item.eligibility === "eligible" &&
+        item.score === decision.score &&
+        item.candidate !== decision.candidate &&
+        item.candidate.model.toLowerCase() === decision.candidate.model.toLowerCase() &&
+        item.candidate.effort === decision.candidate.effort,
+    )
+    .map((item) => item.candidate)
+  const viaProvider = (candidate: Candidate) => ({
+    provider: PROVIDERS[candidate.provider as PiProvider].id,
+    model: candidate.model,
+    thinking: candidate.effort,
+    candidate,
+  })
+  const tieBreak =
+    host === "pi"
+      ? reorderByReset([decision.candidate, ...tied].map(viaProvider), resetOf)
+      : { routes: [], notes: [] }
+  const selected = tieBreak.routes[0]?.candidate ?? decision.candidate
   const evidence = settings.evidence.rows.find(
     (row) =>
       (mixed ? row.costKind === "quality-only" : row.costKind !== "quality-only") &&
@@ -403,13 +573,17 @@ export const selectConfiguredRoute = (
             ? {}
             : { monthlyUsd: evidence.monthlyUsd, taskCostUsd: evidence.taskCostUsd }),
         }),
-    reason: withNotes(
-      mixed
-        ? `Exact ${evidenceName} v${benchmark.benchmarkVersion} quality; no comparable subscription cost.`
-        : `Configured declarations; entitlement unknown; benchmark proxy ${benchmark.benchmarkHarness}.`,
-      provider,
-    ),
+    reason: [
+      withNotes(
+        mixed
+          ? `Exact ${evidenceName} v${benchmark.benchmarkVersion} quality; no comparable subscription cost.`
+          : `Configured declarations; entitlement unknown; benchmark proxy ${benchmark.benchmarkHarness}.`,
+        provider,
+      ),
+      ...(resetNotes.length === 0 ? tieBreak.notes : []),
+    ].join(" "),
     fallbacks: ordered.filter((route) => route.provider !== provider).map(asOption),
     skipped,
+    ...(thread === undefined ? {} : { thread }),
   }
 }

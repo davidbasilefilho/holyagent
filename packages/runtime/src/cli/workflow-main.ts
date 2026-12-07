@@ -1,6 +1,7 @@
 #!/usr/bin/env bun
 import { Effect, Schema } from "effect"
 
+import { recordRun } from "../telemetry/record.ts"
 import { describeFailure } from "./errors.ts"
 import { Payload } from "./hook-payload.ts"
 import { nonBlank, stdin } from "./stdin.ts"
@@ -28,3 +29,12 @@ const reply = await Effect.runPromise(
 process.stdout.write(reply.stdout)
 process.stderr.write(reply.stderr)
 process.exitCode = reply.code
+Effect.runSync(
+  recordRun({
+    command: "hook workflow",
+    durationMs: performance.now(),
+    exitCode: reply.code,
+    harness: "claude",
+    env: process.env,
+  }),
+)

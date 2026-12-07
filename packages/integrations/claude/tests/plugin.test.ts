@@ -8,6 +8,8 @@ import { $ } from "bun"
 import { Effect } from "effect"
 
 import { LOCKFILE, VERSION_COPIES } from "../../../../scripts/bump-version.ts"
+import { CLOUD_SETUP_COMMAND } from "../../../core/src/setup/settings.ts"
+import { CHILD_TOOL_MATCHER } from "../../../runtime/src/cli/cloud-children.ts"
 import { Dimension } from "../../../runtime/src/domain/assignment.ts"
 import { toPosix } from "../../../runtime/src/domain/paths.ts"
 import { ROUTES } from "../../../runtime/src/domain/route.ts"
@@ -27,6 +29,7 @@ import {
   skillRouter,
   SKILL_CATEGORIES,
 } from "../../../runtime/src/instructions/skills.ts"
+import { HILLCLIMB_REFERENCES } from "../../../runtime/tests/fixtures.ts"
 import { build } from "../build.ts"
 import packageJson from "../package.json" with { type: "json" }
 import {
@@ -48,6 +51,7 @@ import { DIST_DIRECTORY, ROOT_PLUGIN_DIRECTORY } from "../src/files.ts"
 import { DESCRIPTION, generate, GENERATED_PATHS, MARKETPLACE_PATH } from "../src/generate.ts"
 import { field, fresh, freshPlugin, PLUGIN, ROOT } from "./built.ts"
 import { hostMatches, isExecutable } from "./host.ts"
+import "../../../runtime/tests/fixtures.ts"
 
 const read = (...path: Array<string>) => readFileSync(join(ROOT, ...path), "utf8")
 const CLAUDE = "packages/runtime/src/instructions/claude-5.5"
@@ -164,7 +168,11 @@ describe("the generated plugin is in step with its sources", () => {
       (match) => match[1],
     )
     expect(step).toContain('"git", "add", "-A", "--"')
-    expect(paths).toEqual([...GENERATED_PATHS, "packages/integrations/pi/dist"])
+    expect(paths).toEqual([
+      ...GENERATED_PATHS,
+      "packages/integrations/pi/dist",
+      "packages/integrations/pi/dist-standalone",
+    ])
   })
 
   test("the commit hook stages the copies of the version and the lockfile that the build rewrites", () => {
@@ -272,7 +280,7 @@ describe("hooks", () => {
     ...extra,
   })
 
-  test("are exactly the session, rules, workflow and launch hooks, in exec form that runs bun on the bundle, with no shell", () => {
+  test("are exactly the session, rules, workflow, launch, cloud-child and stop-reminder hooks, in exec form that runs bun on the bundle, with no shell", () => {
     expect(hooks).toEqual({
       SessionStart: [
         { matcher: "startup|resume|clear|compact", hooks: [command("session-start")] },
@@ -289,13 +297,22 @@ describe("hooks", () => {
           hooks: [command("root-rules", {}, "cloud-gate.js")],
         },
       ],
-      PostToolUse: [{ matcher: "Agent", hooks: [command("agent-launch")] }],
+      PostToolUse: [
+        { matcher: "Agent", hooks: [command("agent-launch")] },
+        { matcher: CHILD_TOOL_MATCHER, hooks: [command("cloud-child")] },
+      ],
+      Stop: [{ hooks: [command("stop-reminder")] }],
     })
   })
 
-  test("the launch hook runs only for the Agent tool and never blocks", () => {
+  test("the launch hooks run only for the Agent tool and the cloud-session tools, and never block", () => {
     const launch = hooks.PostToolUse ?? []
-    expect(launch.map((group) => group.matcher)).toEqual(["Agent"])
+    expect(launch.map((group) => group.matcher)).toEqual(["Agent", CHILD_TOOL_MATCHER])
+    const matcher = new RegExp(CHILD_TOOL_MATCHER)
+    for (const tool of ["create_session", "archive_session", "get_session", "list_sessions"])
+      expect(matcher.test(`mcp__claude-code-remote__${tool}`)).toBe(true)
+    for (const tool of ["send_message", "mcp__other__create_session", "create_session"])
+      expect(matcher.test(tool)).toBe(false)
     for (const hook of launch.flatMap((group) => group.hooks))
       expect(hook).not.toHaveProperty("onFailure")
   })
@@ -448,6 +465,13 @@ describe("the setup skill", () => {
     expect(allowed).not.toContain(",")
   })
 
+  test("the cloud route names the command of this build's version, not a placeholder or latest", () => {
+    expect(text).toContain(`\`${CLOUD_SETUP_COMMAND}\``)
+    expect(text).not.toContain("{{")
+    expect(text).not.toContain("@latest")
+    expect(CLOUD_SETUP_COMMAND).toContain(`holyagent@${packageJson.version}`)
+  })
+
   test("the setup command separates its scoped writes from local and cloud startup", () => {
     expect(text).toContain('"${CLAUDE_PLUGIN_ROOT}/scripts/holyagent.js" setup $ARGUMENTS')
     expect(text).toContain('--config="${CLAUDE_PLUGIN_ROOT}/scripts/empty-bunfig.toml"')
@@ -503,12 +527,12 @@ describe("agents", () => {
   test("the root agent holds each of the user's behavior rules once", () => {
     const content = agent("holyagent")?.content ?? ""
     for (const rule of [
-      "Acknowledge every user message",
+      "Acknowledge a user message that arrives mid-turn with one short line",
       "Mention is not authorization",
-      "use AskUserQuestion when available",
-      "Never work around an unresolved denial through another tool, script, or link",
+      "Put every question (clarification, confirmation, choice, missing fact, offer) through AskUserQuestion",
+      "Never work around an unresolved denial through another tool, script or link",
       "After an explicit user denial, stop that line of work",
-      "A direct answer or corrected result counts",
+      "that line is not the answer",
       "update_plan",
     ])
       expect({ rule, count: content.split(rule).length - 1 }).toEqual({ rule, count: 1 })
@@ -655,7 +679,7 @@ describe("agents", () => {
       "list kept branches as remaining work or cleanup in a report",
     ])
       expect({ part, found: content.includes(part) }).toEqual({ part, found: true })
-    const requirement = REQUIREMENTS.split("\n").find((line) => line.startsWith("- R-BRANCH:"))
+    const requirement = REQUIREMENTS.split("\n").find((line) => line.startsWith("- R-BRANCH-KEEP:"))
     for (const part of [
       "they keep history and references after a merge",
       "only when the user asks",
@@ -676,7 +700,7 @@ describe("agents", () => {
       "Otherwise leave it unmerged and report what is missing",
       "Choose the repository method first",
       "retarget the next PR to the base, since its commits are no longer in the base's history: if the base's tree equals the merged PR's head tree, reconcile the next branch with `git merge -s ours <base>`",
-      "the PRs still waiting for authorization or a readiness condition, with the exact remaining reason",
+      "a PR waiting for authorization or a readiness condition with its exact reason",
     ])
       expect({ part, found: content.includes(part) }).toEqual({ part, found: true })
     const babysit = ownedSkill("babysit")?.content
@@ -702,8 +726,8 @@ describe("agents", () => {
       "whether to delete branches",
       "confirmation of a plan the user did not ask for",
       "whether to continue or to wait",
-      "For a decision that changes what you can do, use AskUserQuestion when available, recommended action first",
-      "If the host has no native question tool, ask one concise question.",
+      "through AskUserQuestion, recommended option first",
+      "only if the host has none, ask one concise question in the final message",
     ])
       expect({ part, found: content.includes(part) }).toEqual({ part, found: true })
     expect(content).not.toContain("Ask only when the answer materially changes the result")
@@ -744,13 +768,14 @@ describe("agents", () => {
   test("the session reminder states each rule once and none that the core root rules hold", () => {
     const reminder = read(CLAUDE, "session-reminder.md")
     for (const rule of [
-      "task-list tool if it is deferred",
+      "Keep Intent and Assignment records current",
       "mid-turn",
       "Mention is not authorization",
     ])
       expect({ rule, count: reminder.split(rule).length - 1 }).toEqual({ rule, count: 1 })
     for (const rule of [
       "AskUserQuestion",
+      "update_plan",
       "After a denial, stop",
       "holyagent-cli vcs commit",
       "otherwise write only for decisions, blockers and the final report",
@@ -766,6 +791,7 @@ describe("agents", () => {
 
     const assembled = [
       ...SKILLS.map((name) => `skills/${name}/SKILL.md`),
+      ...HILLCLIMB_REFERENCES.map((reference) => `skills/hillclimb/references/${reference}.md`),
       ...ROOT_SECTIONS.map((name) => toPosix(normalize(`root/${name}`))),
       ...SPECIALIST_SECTIONS.map((name) => toPosix(normalize(`specialist/${name}`))),
       ...CONDITIONAL_SECTIONS.map(({ file }) => `specialist/${file}`),
@@ -869,7 +895,9 @@ describe("agents", () => {
     expect(text).toContain(read(`${CLAUDE}/root`, "instruction-guidelines.md").trim())
     expect(text).toContain("open one ordinary PR back to that base")
     expect(text).toContain("Stack PRs only when the project or user explicitly requires it.")
-    expect(text).toContain("Use a task list for delegated or multi-step work and handoffs")
+    expect(text).toContain(
+      "Keep a task list (TaskCreate/TaskUpdate or update_plan, loaded first if deferred)",
+    )
   })
 
   test("the language rule is stated by the root and the specialists, and nothing contradicts it", () => {
@@ -921,11 +949,11 @@ describe("agents", () => {
     }
   })
 
-  test("each role keeps exactly its built-in tools, with Grep and Glob only where there is no Bash", () => {
+  test("each role and the root keep exactly their built-in tools, Grep and Glob included", () => {
+    // Search uses what the platform provides: the host's Grep and Glob, and the machine's own tools through Bash.
     const reading = ["Read", "Grep", "Glob"]
-    // A role with Bash searches with `holyagent rg` and `holyagent fd`, so it has no Grep or Glob.
-    const writing = ["Read", "Write", "Edit", "Bash", "Monitor"]
-    const shell = ["Read", "Bash", "Monitor"]
+    const writing = ["Read", "Write", "Edit", "Bash", "Monitor", "Grep", "Glob"]
+    const shell = ["Read", "Bash", "Monitor", "Grep", "Glob"]
     // The Skill tool loads the owned skills natively, so each role an owned skill is routed to has it.
     const previous: Record<string, ReadonlyArray<string>> = {
       holyagent: [
@@ -944,6 +972,8 @@ describe("agents", () => {
         "Write",
         "Edit",
         "Bash",
+        "Grep",
+        "Glob",
       ],
       "explorer-map": reading,
       "explorer-lookup": reading,
@@ -1032,9 +1062,9 @@ describe("agents", () => {
       "Before the first commit, check `git branch --show-current`",
       "first create the conventional branch",
       "commit and push only there",
-      "If refused, stop, report the blocker",
+      "If the push is refused, stop, report and ask through AskUserQuestion whether to push to the assigned branch",
       "a branch the user named as the work branch is not one",
-      "ask via AskUserQuestion to push to the assigned branch; it is never a default, so park the push when the user is away",
+      "it is never a default, so park the push when the user is away",
       "a decision the rules reserve for the user's answer (pushing to the platform-assigned branch, approvals) is parked, never defaulted",
       "never work around a refused push",
       "`exp/<experiment>/<type>/<change>` for work with no published version",
@@ -1180,7 +1210,7 @@ describe("agents", () => {
 
   test("the platform design skills carry the design directives that the visual roles no longer embed", () => {
     const core = [
-      "confirm them with the user when one can answer",
+      "ask the user through the host's question tool before planning when you have it",
       "Let the subject supply the look",
       "accept visual risk when it earns its place",
       "a small named palette (four to six colors, each with a value and a role)",
@@ -1719,9 +1749,12 @@ test("Claude roles name owned skills for the Skill tool and the host lists them 
       .filter((file) => file.path.startsWith(`${ROOT_PLUGIN_DIRECTORY}/skills/`))
       .map((f) => f.path),
   ).toEqual(
-    [...SKILLS, "setup"]
+    [
+      ...[...SKILLS, "setup"].map((name) => `skills/${name}/SKILL.md`),
+      ...HILLCLIMB_REFERENCES.map((reference) => `skills/hillclimb/references/${reference}.md`),
+    ]
       .toSorted()
-      .map((name) => `${ROOT_PLUGIN_DIRECTORY}/skills/${name}/SKILL.md`),
+      .map((path) => `${ROOT_PLUGIN_DIRECTORY}/${path}`),
   )
   for (const name of [...SKILLS, "setup"])
     expect({

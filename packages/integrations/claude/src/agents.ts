@@ -93,9 +93,8 @@ export const CLAUDE_SKILLS: SkillAccess = {
 
 /**
  * The built-in tools of the root: dispatch, ask, tasks (TaskStop stops a running agent or workflow
- * when new information conflicts with it), reading and ordinary file edits. It has no Grep or Glob,
- * since a role with a shell searches with `holyagent-cli rg` and `holyagent-cli fd` (the ripgrep
- * and fd installed on the machine) and falls back to the system grep or find through Bash.
+ * when new information conflicts with it), reading, searching with Grep and Glob, and ordinary file
+ * edits.
  */
 const ROOT_BUILTINS = [
   "Agent",
@@ -113,6 +112,8 @@ const ROOT_BUILTINS = [
   "Edit",
   "Write",
   "Bash",
+  "Grep",
+  "Glob",
 ]
 
 /** The `disallowedTools` value of an agent that is granted `granted`: every built-in tool left over. */
@@ -282,9 +283,8 @@ const hasRoutedSkills = (roleTask: string): boolean =>
  * Search capability grants the native web tools. Reviewer.code keeps Bash without a Shell
  * capability, since it reads diffs with git. The roles of {@link BUILTIN_REVIEW} and the roles an
  * owned skill is routed to get Skill, which loads the skills natively, and a role with Bash gets
- * Monitor for its long commands. A role with Bash searches with `holyagent rg` and `holyagent fd`,
- * or the system grep or find when those programs are missing, and so gets neither Grep nor Glob; a
- * role without it keeps both.
+ * Monitor for its long commands. Every role searches with the host's Grep and Glob, and one with
+ * Bash may also use the machine's rg, fd, grep or find.
  */
 const builtinsOf = (route: Route): ReadonlyArray<string> => {
   const shell = route.capabilities.includes("Shell") || route.roleTask === "Reviewer.code"
@@ -296,7 +296,7 @@ const builtinsOf = (route: Route): ReadonlyArray<string> => {
     ...(BUILTIN_REVIEW.has(route.roleTask) || hasRoutedSkills(route.roleTask) ? ["Skill"] : []),
   ]
   const unique = [...new Set(granted)]
-  return unique.includes("Bash") ? [...unique, "Monitor"] : [...unique, "Grep", "Glob"]
+  return [...unique, ...(unique.includes("Bash") ? ["Monitor"] : []), "Grep", "Glob"]
 }
 
 const firstSentence = (text: string): string => {

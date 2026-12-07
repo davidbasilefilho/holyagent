@@ -175,11 +175,6 @@ export interface Command {
   readonly state?: Ensure | ((args: Parsed) => Ensure)
   /** True when the command reads its own arguments: they arrive unparsed in `args.positionals`. */
   readonly raw?: true
-  /**
-   * True when the command hands its arguments to another program, so `--help` and `-h` reach that
-   * program instead of showing the help of the command. Only for a `raw` command.
-   */
-  readonly passthrough?: true
   /** How many positional arguments the command takes. */
   readonly positionals: number
   /** True when the last positional may be left out. */

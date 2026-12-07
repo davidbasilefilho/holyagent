@@ -122,6 +122,7 @@ Failed fetches retry up to three times: tests/fetch.test.ts "retries three times
 - When the brief lists goal criteria the Assignment serves, give each its own line, starting with its id (its text also works).
 - Report checks by command, exit code and counts. Distinguish observed verification from inference. Name failed, skipped and unknown checks and why. Leave routine passes at that.
 - Put long logs in a file outside the repository and list its path; quote CLI output (TOON) only by the lines that support a claim.
+- A reviewer ends every finding, blocker or optional, with its basis: verified by running something (name the command), or only by reading, and when it could not be run, the tool or access that was missing.
 - On a follow-up, report only what is new.
 
 ## Merge-ready
@@ -203,7 +204,7 @@ Stay on the page under test: navigate only to the pages the Assignment names, ev
 
 User and third-party skills remain available.
 Read the relevant skill file when your Assignment enters its situation, before acting on that part of the work and without waiting for the brief to name it; keep its rules for the rest of that work, and load each when several apply.
-- the task is multi-step building, fixing, improving or coordinating work toward a verifiable, comparable or observable outcome (performance, security, visual, behavior, factual accuracy, documentation, a new project) that needs more than one change-and-check cycle or whose result one check cannot confirm; a one-off edit or fix stays direct: `${HOLYAGENT_PI_ROOT}/skills/gpt-6.2/hillclimb/SKILL.md`
+- the work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate) or the user names it (hillclimb, iterate); ordinary building, fixing, writing and a single change and check stay direct: `${HOLYAGENT_PI_ROOT}/skills/gpt-6.2/hillclimb/SKILL.md`
 - the work builds, changes or reviews a website or web app: `${HOLYAGENT_PI_ROOT}/skills/gpt-6.2/web-design/SKILL.md`
 - the work builds, changes or reviews an iOS, iPadOS or Android app: `${HOLYAGENT_PI_ROOT}/skills/gpt-6.2/mobile-design/SKILL.md`
 - the work builds, changes or reviews a native desktop app: `${HOLYAGENT_PI_ROOT}/skills/gpt-6.2/desktop-design/SKILL.md`

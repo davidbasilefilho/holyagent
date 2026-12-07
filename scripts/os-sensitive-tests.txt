@@ -1,0 +1,64 @@
+# Test files whose result can depend on the host OS. The macOS and Windows jobs run only these
+# (mise run test:os); the Linux check job runs every test once. One repository-relative path per
+# line, with forward slashes; a line starting with # is a comment. See docs/development.md.
+#
+# List a file when its assertions exercise host behavior (real paths, junctions and symlinks, file
+# modes and ACLs, .cmd shims, shells and pty, process spawning, file locks, or an expectation that
+# branches on process.platform). Leave a file out when it only injects a fake platform or path module.
+
+# A line may end in ` :: <pattern>` to run only the tests of that file whose full name matches it.
+
+# Paths, separators and long paths
+packages/runtime/tests/windows-paths.test.ts
+packages/runtime/tests/state-long-path.test.ts
+packages/runtime/tests/strict-lookup.test.ts
+packages/integrations/claude/tests/host.test.ts
+scripts/prepare-dev.test.ts
+scripts/bump-version.test.ts
+
+# Launchers, shims and the PATH lookup
+packages/runtime/tests/setup-chromium.test.ts
+packages/runtime/tests/setup-context7.test.ts
+packages/runtime/tests/setup-check.test.ts
+packages/runtime/tests/setup-ctx7-anonymous.test.ts
+packages/runtime/tests/setup-pi-launchers.test.ts
+packages/runtime/tests/setup-codex-tui-profile.test.ts
+
+# Setup on the host: files, modes, symlinks and junctions, packaged CLI, capabilities
+packages/core/tests/android-sdk-archive.test.ts
+packages/runtime/tests/setup-device-toolchains.test.ts
+packages/runtime/tests/setup-t3-no-clobber.test.ts
+packages/runtime/tests/setup-files.test.ts
+packages/runtime/tests/setup-scope.test.ts
+packages/runtime/tests/setup-cli.test.ts
+packages/runtime/tests/setup-pi.test.ts
+packages/runtime/tests/setup-pi-registration.test.ts
+packages/runtime/tests/setup-tui-cli.test.ts
+packages/runtime/tests/setup-tui-load.test.ts
+packages/runtime/tests/setup-tui-capabilities.test.ts
+packages/runtime/tests/setup-codex-marketplace-upgrade.test.ts
+packages/runtime/tests/setup-codex-cloud.test.ts
+packages/integrations/codex/tests/setup.test.ts
+
+# Shells, process spawning, pty and terminal output
+packages/runtime/tests/pi/browser-launch.test.ts
+packages/runtime/tests/pi/bash-shell.test.ts
+packages/integrations/pi/tests/bash.test.ts
+packages/integrations/pi/tests/extension.test.ts
+packages/runtime/tests/public-terminal-output.test.ts
+packages/runtime/tests/public-help.test.ts
+packages/runtime/tests/cli-output.test.ts
+
+# File locking, permissions and git worktrees
+packages/core/tests/migration-journal.test.ts
+packages/core/tests/migration-files.test.ts
+packages/core/src/state/migration-files.test.ts
+packages/core/src/state/migration-worktrees.test.ts
+packages/core/tests/revocation.test.ts
+packages/runtime/tests/state-hook-locks.test.ts
+packages/integrations/claude/tests/hook-locks.test.ts
+# The rest of hooks.test.ts (about 160 s on Linux) is hook logic that does not depend on the OS.
+packages/integrations/claude/tests/hooks.test.ts :: the hooks as the host runs them|marker folder
+packages/runtime/tests/state-branch.test.ts
+packages/runtime/tests/state-mode.test.ts
+packages/runtime/tests/operational-ownership.test.ts

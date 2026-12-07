@@ -175,12 +175,6 @@ describe("the mise tools of this repository", () => {
   const tools = async () =>
     parseMiseTools(await Bun.file(join(import.meta.dir, "..", "mise.toml")).text())
 
-  test("provide ripgrep and fd at exact versions, for holyagent rg and holyagent fd", async () => {
-    const versions = new Map((await tools()).map(({ name, version }) => [name, version]))
-    expect(versions.get("aqua:BurntSushi/ripgrep")).toMatch(/^\d+\.\d+\.\d+$/)
-    expect(versions.get("aqua:sharkdp/fd")).toMatch(/^\d+\.\d+\.\d+$/)
-  })
-
   test("keeps the hk Pkl import synced with the installed release", async () => {
     const version = (await tools()).find(({ name }) => name === "hk")?.version ?? ""
     expect(version).toMatch(/^\d+\.\d+\.\d+$/)
@@ -191,7 +185,7 @@ describe("the mise tools of this repository", () => {
 
   test("have a release source for every pinned version, so the updater moves them", async () => {
     const pinned = (await tools()).filter(({ version }) => /^\d+\.\d+\.\d+$/.test(version))
-    expect(pinned.length).toBeGreaterThanOrEqual(3)
+    expect(pinned.length).toBeGreaterThanOrEqual(2)
     for (const { name } of pinned) expect(MISE_SOURCES[name]).toBeDefined()
   })
 })

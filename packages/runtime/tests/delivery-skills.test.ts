@@ -23,7 +23,7 @@ test("the generated catalog has one babysit and identical descriptions for each 
     const root = await read(`packages/runtime/src/instructions/${family}/root/version-control.md`)
     expect(root).toContain("After every relevant push or merge")
     expect(root).toContain("without waiting for another request")
-    expect(root).toContain("Record owner, execution state, blockers and material evidence")
+    expect(root).toContain("Keep Intent and Assignment records current while you work")
     const access = family === "claude-5.5" ? CLAUDE_SKILLS : piSkillAccess(family, "/fixture")
     expect(skillRouter("root", access)).toContain(access.reference("babysit"))
     const files = (
@@ -61,11 +61,14 @@ test("the generated catalog has one babysit and identical descriptions for each 
     )
   }
   const discovery = description(BABYSIT_SKILL.content) as string
-  expect(discovery).toContain("pushing commits that trigger CI")
-  expect(discovery).toContain("opening or updating a pull request")
-  expect(discovery).toContain("Follow CI and reviews")
-  expect(discovery).toContain("expected outputs after an authorized merge")
-  expect(CODEX_STARTUP_NOTE).toContain("After every relevant push or merge")
+  expect(discovery).toContain("a finished change must reach its destination")
+  expect(discovery).toContain("opening or updating its pull request")
+  expect(discovery).toContain("brings it to merge-ready")
+  expect(discovery).toContain("with credit to its author")
+  expect(discovery).toContain("only when the user's words authorize it")
+  expect(discovery).toContain("confirms that the merge produced what was expected")
+  expect(discovery).not.toMatch(/\bCI\b|\bSHA\b|\bCLI\b|babysit/i)
+  expect(CODEX_STARTUP_NOTE).toContain("Use it after every relevant push or merge")
   expect(CODEX_STARTUP_NOTE).toContain("verify the expected outputs after any authorized merge")
 })
 

@@ -257,6 +257,98 @@ describe("packed npm publication", () => {
   })
 })
 
+describe("the standalone skills package", () => {
+  const manifest = {
+    name: "pi-holyagent-skills",
+    version: "1.2.3",
+    repository: {
+      type: "git",
+      url: "https://github.com/owner/repo",
+      directory: "packages/integrations/pi/dist-standalone",
+    },
+  }
+  const missing = fail(JSON.stringify({ error: { code: "E404" } }))
+  const absent = () => [new Response("{}"), new Response("", { status: 404 })]
+  const pack = async (dir: string) => {
+    writeFileSync(join(dir, "package.json"), JSON.stringify(manifest))
+    expect(Bun.spawnSync(["bun", "pm", "pack", "--destination", dir], { cwd: dir }).exitCode).toBe(
+      0,
+    )
+    return join(dir, "pi-holyagent-skills-1.2.3.tgz")
+  }
+  const run = async (path: string, responses: NpmResult[], tag = "latest") => {
+    const calls: string[][] = []
+    const runner: NpmRunner = (args) => {
+      calls.push([...args])
+      return Effect.succeed(responses.shift() ?? fail("", "unexpected command"))
+    }
+    const github = absent()
+    const result = await Effect.runPromiseExit(
+      publishArtifact(
+        path,
+        tag,
+        { ...context, tag: "holyagent-1.2.3" },
+        runner,
+        () => Promise.resolve(github.shift() ?? new Response("", { status: 500 })),
+        Effect.void,
+      ),
+    )
+    return { result, calls }
+  }
+
+  test("is published from its own folder, and a repeated run accepts only an identical copy", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "npm-standalone-"))
+    try {
+      const path = await pack(dir)
+      const integrity = `sha512-${new Bun.CryptoHasher("sha512").update(await Bun.file(path).arrayBuffer()).digest("base64")}`
+      const published = await run(path, [missing, ok()])
+      expect(Exit.isSuccess(published.result)).toBe(true)
+      expect(published.calls).toEqual([
+        ["view", "pi-holyagent-skills@1.2.3", "--json"],
+        ["publish", path, "--tag", "latest", "--provenance"],
+      ])
+      const again = await run(path, [
+        ok(JSON.stringify({ name: manifest.name, version: manifest.version, dist: { integrity } })),
+      ])
+      expect(Exit.isSuccess(again.result)).toBe(true)
+      expect(again.calls.map(([command]) => command)).toEqual(["view"])
+      const changed = await run(path, [
+        ok(
+          JSON.stringify({
+            name: manifest.name,
+            version: manifest.version,
+            dist: { integrity: "sha512-other" },
+          }),
+        ),
+      ])
+      expect(Exit.isFailure(changed.result)).toBe(true)
+      expect(changed.calls.map(([command]) => command)).toEqual(["view"])
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  test("waits for a staged version to be listed, then checks it is the packed artifact", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "npm-standalone-staged-"))
+    try {
+      const path = await pack(dir)
+      const integrity = `sha512-${new Bun.CryptoHasher("sha512").update(await Bun.file(path).arrayBuffer()).digest("base64")}`
+      const staged = fail(
+        "",
+        'npm error code E409\nnpm error 409 Conflict - PUT https://registry.npmjs.org/pi-holyagent-skills - Cannot publish over previously staged version "1.2.3".\n',
+      )
+      const listed = ok(
+        JSON.stringify({ name: manifest.name, version: manifest.version, dist: { integrity } }),
+      )
+      const waited = await run(path, [missing, staged, missing, listed])
+      expect(Exit.isSuccess(waited.result)).toBe(true)
+      expect(waited.calls.map(([command]) => command)).toEqual(["view", "publish", "view", "view"])
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+})
+
 describe("protected dev publication recovery", () => {
   const version = "0.4.0-dev.2026-11-27.20-54-33.ga371bbd"
   const devCommit = `a371bbd${"a".repeat(33)}`

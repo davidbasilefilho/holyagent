@@ -1,4 +1,5 @@
 import { readFile, realpath, stat } from "node:fs/promises"
+import { tmpdir } from "node:os"
 import { basename, resolve } from "node:path"
 
 import { Clock, Data, Effect, Schema } from "effect"
@@ -11,6 +12,7 @@ import {
   AssignmentState,
   createAssignment,
 } from "../domain/assignment.ts"
+import { BUDGET_VARIABLE, pinnedBudget, writerBudget } from "../domain/budget.ts"
 import { InvalidDraft } from "../domain/errors.ts"
 import { wordsFor } from "../domain/host.ts"
 import { AssignmentId, IntentId, newId } from "../domain/ids.ts"
@@ -23,13 +25,21 @@ import {
 import { Revision } from "../domain/primitives.ts"
 import { findAssignment, findIntent, type Project } from "../domain/project.ts"
 import { agentFor, routeFor } from "../domain/route.ts"
+import { leaseDirectory, readMachine } from "../lease/lease.ts"
+import { workTreeBranch } from "../lease/worktree.ts"
 import { routeModel, subagentModel } from "../pi/provider.ts"
-import { piRoutingProfile, selectConfiguredRoute } from "../routing/selection.ts"
+import {
+  piRoutingProfile,
+  type RoutingSelection,
+  selectConfiguredRoute,
+} from "../routing/selection.ts"
+import { readThreadAffinity, recordThreadRun } from "../state/affinity.ts"
 import { activeCooldowns } from "../state/cooldowns.ts"
 import { commitFile, io } from "../state/files.ts"
 import { stateDirectory } from "../state/layout.ts"
 import { workTreeKey } from "../state/local.ts"
 import { validateOperationalResources } from "../state/operational.ts"
+import { activeQuotas } from "../state/quota.ts"
 import type { Snapshot } from "../state/store.ts"
 import { operationalGitDirectory, operationalWorktrees } from "../state/tree.ts"
 import { artifactFile } from "./artifacts.ts"
@@ -171,11 +181,20 @@ export const dispatch = (context: Context, input: typeof schemas.dispatch.Encode
             context.piModels !== undefined
               ? yield* context.piModels(source.config)
               : undefined
-          const cooldowns =
-            context.host === "pi" && profile !== undefined
-              ? yield* activeCooldowns(directory, new Date(at))
-              : undefined
-          return yield* update((snapshot) =>
+          const routed = context.host === "pi" && profile !== undefined
+          const cooldowns = routed ? yield* activeCooldowns(directory, new Date(at)) : undefined
+          const quotas = routed ? yield* activeQuotas(directory, new Date(at)) : undefined
+          // The thread of a Pi specialist is its Assignment: a dispatch of one that ran before
+          // starts from the route it ran on.
+          const earlier =
+            routed && "id" in request ? yield* readThreadAffinity(directory, request.id) : undefined
+          let chosen: RoutingSelection | undefined
+          // The machine is read now, at dispatch time, and the numbers are used and dropped.
+          const budget =
+            pinnedBudget(context.env[BUDGET_VARIABLE] ?? process.env[BUDGET_VARIABLE]) ??
+            writerBudget(yield* readMachine(leaseDirectory(context.env, tmpdir())))
+          const branch = yield* workTreeBranch(root, context.env)
+          const result = yield* update((snapshot) =>
             Effect.gen(function* () {
               const id = "id" in request ? request.id : generated
               let project: Project = snapshot.project
@@ -203,7 +222,11 @@ export const dispatch = (context: Context, input: typeof schemas.dispatch.Encode
                       profile,
                       at,
                       available,
-                      cooldowns === undefined ? {} : { cooldowns },
+                      {
+                        ...(cooldowns === undefined ? {} : { cooldowns }),
+                        ...(quotas === undefined ? {} : { quotas }),
+                        ...(earlier === undefined ? {} : { affinity: earlier.route }),
+                      },
                     )
               if (selected?.error !== undefined)
                 return yield* new InvalidDraft({ message: selected.error })
@@ -218,6 +241,7 @@ export const dispatch = (context: Context, input: typeof schemas.dispatch.Encode
                   ? routeFor(assignment.roleTask)
                   : { model: subagentModel(route), effort: route.thinking }
               const launch = selected ?? fallback
+              chosen = selected !== undefined && selected.provider !== "" ? selected : undefined
               const execution =
                 selected === undefined
                   ? context.execution
@@ -235,14 +259,24 @@ export const dispatch = (context: Context, input: typeof schemas.dispatch.Encode
                           : { evidenceRevision: selected.evidenceRevision }),
                       },
                     }
-              const started = yield* dispatchDomain(
+              const attempt = yield* dispatchDomain(
                 project,
                 snapshot.specialists,
                 id,
                 at,
                 execution,
                 workTreeKey(root),
+                { workTreeRoot: root, budget },
+              ).pipe(
+                Effect.map((started) => ({ started })),
+                // A new draft that does not fit is kept Ready, so the id in the refusal exists and
+                // `dispatch {id}` starts it later; a Ready Assignment is already kept.
+                Effect.catchTag("OverBudget", (over) =>
+                  "id" in request ? Effect.fail(over) : Effect.succeed({ over }),
+                ),
               )
+              if ("over" in attempt) return { over: attempt.over, assignments: [assignment] }
+              const started = attempt.started
               const agentName = agentFor(
                 routeFor(assignment.roleTask),
                 assignment.screen,
@@ -262,6 +296,7 @@ export const dispatch = (context: Context, input: typeof schemas.dispatch.Encode
                 context.host,
                 firstPass,
                 yield* servedGoal(project, started.assignment),
+                { root, branch },
               )
               const path = yield* artifactFile(context, root, directory, "briefs", id)
               yield* requireCapability(context, "assignment.dispatch")
@@ -275,6 +310,26 @@ export const dispatch = (context: Context, input: typeof schemas.dispatch.Encode
               }
             }),
           )
+          // The refusal comes after the kept draft is committed.
+          if ("over" in result) return yield* result.over
+          // The route the thread now runs on is what its next dispatch starts from. A failed
+          // write forgets the route, never the dispatch.
+          if (chosen !== undefined)
+            yield* recordThreadRun(
+              directory,
+              result.assignment.id,
+              {
+                provider: chosen.provider,
+                model: chosen.model.startsWith(`${chosen.provider}/`)
+                  ? chosen.model.slice(chosen.provider.length + 1)
+                  : chosen.model,
+              },
+              chosen.effort,
+              new Date(at),
+              chosen.thread?.reason ??
+                "the configured providers no longer include its earlier route",
+            ).pipe(Effect.ignore)
+          return result
         }),
     )
   })
@@ -296,7 +351,7 @@ export const start = (context: Context, input: typeof schemas.start.Encoded) =>
             root,
             yield* findAssignment(snapshot.project, request.id),
           )
-          return yield* startDirect(snapshot.project, request.id, at, workTreeKey(root))
+          return yield* startDirect(snapshot.project, request.id, at, workTreeKey(root), root)
         }),
       ).pipe(Effect.map(({ assignment }) => assignment)),
     )

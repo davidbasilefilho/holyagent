@@ -27,6 +27,8 @@ export const intentView = (intent: Intent, links?: Links) =>
     requirements: intent.requirements,
     goal: intent.goal === undefined ? undefined : goalView(intent.goal),
     closeReason: intent.closeReason,
+    snooze: intent.snooze,
+    parked: intent.parked,
     branches: links === undefined ? undefined : branchesOf(links, intent.id),
     pulls:
       links === undefined
@@ -60,6 +62,7 @@ export const assignmentView = (assignment: Assignment) =>
     startedAt: assignment.specialist?.startedAt,
     finishedAt: assignment.specialist?.finishedAt,
     result: assignment.result,
+    snooze: assignment.snooze,
     acceptance:
       assignment.acceptance === undefined
         ? undefined
@@ -91,6 +94,7 @@ export const intentRow = (intent: Intent, inUse: boolean) => ({
   revision: intent.revision,
   inUse,
   objective: oneLine(intent.objective),
+  ...(intent.parked === undefined ? {} : { parked: oneLine(intent.parked.reason) }),
 })
 
 /** Orders records by id; generated ids start with their creation time, so this is creation order. */

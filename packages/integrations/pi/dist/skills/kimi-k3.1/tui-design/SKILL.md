@@ -27,7 +27,8 @@ Apply the skill's capture checklist on the final captures: the worker before rep
 
 ### Direction before code
 
-- When the brief leaves out the subject, the audience or the main job, confirm them with the user when one can answer, and otherwise state them as a proposal in the plan; remembered preferences or project context are a starting hint. The brief's own words outrank every avoid list below.
+- When the brief leaves out the subject, the audience or the main job, the root asks the user through `ask_user_question` before dispatching; a specialist, which cannot ask, states them as a proposal at the top of its plan and lists them under `questions:`. Remembered preferences or project context are a starting hint. The brief's own words outrank every avoid list below.
+- Work from a concrete list of patterns to avoid, stated for this brief, with three kinds of entry: the clichés the subject and platform invite, the matching entries of the skill's refuse list and the user's own dislikes. When the brief carries none, propose one at the top of your plan. The brief's own words outrank it.
 - Let the subject supply the look: its trade, materials and idiom decide the visual choices, and the brief's real content stays in the work from start to finish. A ferry timetable and a toddler's game should look nothing alike.
 - Choose palette, type and layout on purpose and for this brief alone, accept visual risk when it earns its place, and treat each project as a chance to try something new instead of repeating what you do best.
 - Sketch a plan before building, in this order:

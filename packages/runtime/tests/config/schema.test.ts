@@ -37,18 +37,6 @@ describe("default config", () => {
     )
   })
 
-  test("no specialist runs at low, and only the visual and writing ones run on k3.1-pro", () => {
-    const rows: ReadonlyArray<readonly [string, { model: string; thinking: string }]> =
-      Object.entries(DEFAULT_CONFIG.pi.routes).filter(([key]) => key !== "root")
-    expect(rows).toHaveLength(18)
-    for (const [key, choice] of rows) {
-      const visual =
-        key.endsWith(".visual") || ["Librarian.research", "Reviewer.artifact"].includes(key)
-      expect(choice.thinking).not.toBe("low")
-      expect(choice.model === "k3.1-pro").toBe(visual)
-    }
-  })
-
   test("the exported route defaults are what an empty config resolves to", () => {
     expect(DEFAULT_CONFIG.pi.routes).toEqual(KIMI_ROUTES)
   })

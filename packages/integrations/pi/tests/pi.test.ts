@@ -52,6 +52,7 @@ import {
   SCREEN_DESCRIPTION,
 } from "../src/screen.ts"
 import { AGENT_TYPES, SCREEN_SPECIALIST_NAMES, SPECIALIST_NAMES } from "../src/specialists.ts"
+import { generateStandalone } from "../src/standalone.ts"
 import { removeTemporary } from "./temp-folder.ts"
 
 const read = (...path: Array<string>) => readFileSync(join(REPOSITORY, ...path), "utf8")
@@ -63,7 +64,8 @@ const filesBelow = async (path: string): Promise<ReadonlyArray<string>> =>
     .map((file) => toPosix(join(path, file)))
     .toSorted()
 
-const generated = await generate()
+// The package and the standalone skills package, which one build writes together.
+const generated = [...(await generate()), ...(await generateStandalone())]
 const config = await Effect.runPromise(defaultConfig)
 const sourceSkills = (await filesBelow(`${instructionsDirectory(PI_FAMILY)}/skills`)).map((path) =>
   path.slice(`${instructionsDirectory(PI_FAMILY)}/skills/`.length),
@@ -102,7 +104,7 @@ describe("the generated Pi package is in step with its sources", () => {
   })
 
   test("the build is deterministic", async () => {
-    expect(await generate()).toEqual(generated)
+    expect([...(await generate()), ...(await generateStandalone())]).toEqual(generated)
   })
 
   test("generated files carry the note where their format allows one", () => {
@@ -691,12 +693,18 @@ describe("the extension", () => {
       expect(flags.get("holyagent-native-root")).not.toHaveProperty("default")
       expect(used.toSorted()).toEqual([
         "events.on subagents:completed",
+        "events.on subagents:completed",
+        "events.on subagents:created",
         "events.on subagents:created",
         "events.on subagents:disposed",
+        "events.on subagents:disposed",
+        "events.on subagents:failed",
         "events.on subagents:failed",
         "events.on subagents:ready",
         "events.on subagents:started",
+        "events.on subagents:started",
         "on after_provider_response",
+        "on agent_settled",
         "on agent_start",
         "on before_agent_start",
         "on before_agent_start",
@@ -707,6 +715,7 @@ describe("the extension", () => {
         "on before_provider_request",
         "on context_with_system",
         "on input",
+        "on input",
         "on message_end",
         "on message_end",
         "on provider_stream_event",
@@ -715,12 +724,15 @@ describe("the extension", () => {
         "on session_compact",
         "on session_shutdown",
         "on session_shutdown",
+        "on session_shutdown",
+        "on session_start",
         "on session_start",
         "on session_start",
         "on session_start",
         "on session_start",
         "on session_tree",
         "on session_tree",
+        "on tool_call",
         "on tool_call",
         "on tool_call",
         "on tool_call",

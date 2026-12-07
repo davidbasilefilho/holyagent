@@ -5,6 +5,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 
 import { assignment, intent, makeContext } from "@holyagent/core"
+import { readThreadAffinity } from "@holyagent/core/state/affinity.ts"
 import { Effect } from "effect"
 
 import { MINIMAX_MCP_SERVER, ZAI_MCP_SERVERS } from "../../../runtime/src/config/capabilities.ts"
@@ -12,6 +13,7 @@ import {
   authenticatedPiModels,
   checkProfileLaunch,
   recordProviderFailure,
+  recordProviderQuota,
 } from "../src/profile-gate.ts"
 import { registerProviderServers } from "../src/provider-mcp.ts"
 
@@ -23,7 +25,11 @@ const CATALOG = [
   { provider: "openai-codex", id: "gpt-6-luna" },
 ]
 
-const fixture = async () => {
+const fixture = async (
+  providers: ReadonlyArray<string> = ["kimi-coding-global", "openai-codex"],
+  catalog: typeof CATALOG = CATALOG,
+  role: "Reviewer.testing" | "Worker.implementation" = "Reviewer.testing",
+) => {
   const cwd = await mkdtemp(join(tmpdir(), "holyagent-failover-"))
   if (spawnSync("git", ["-C", cwd, "rev-parse", "--show-toplevel"]).status === 0)
     throw new Error("fixture is inside a git worktree")
@@ -32,22 +38,35 @@ const fixture = async () => {
     makeContext({ cwd, env, host: "pi", authorize: () => true, deferRouting: true }),
   )
   await Effect.runPromise(intent.create(context, { objective: "failover fixture" }))
-  await writeFile(
-    join(cwd, ".holyagent", "config.json"),
-    JSON.stringify({ pi: { providers: ["kimi-coding-global", "openai-codex"] } }),
-  )
+  await writeFile(join(cwd, ".holyagent", "config.json"), JSON.stringify({ pi: { providers } }))
+  const piContext = { ...context, piModels: () => Effect.succeed(catalog) }
   const dispatch = (objective: string) =>
     Effect.runPromise(
-      assignment.dispatch(
-        { ...context, piModels: () => Effect.succeed(CATALOG) },
-        {
-          roleTask: "Reviewer.testing",
-          objective,
-          criteria: [{ text: "checked", blocking: true, dimension: "behavior" }],
-        },
-      ),
+      assignment.dispatch(piContext, {
+        roleTask: role,
+        objective,
+        ...(role.startsWith("Worker.")
+          ? { ownershipPaths: [`src/${objective.replaceAll(" ", "-")}`] }
+          : {}),
+        criteria: [{ text: "checked", blocking: true, dimension: "behavior" }],
+      }),
     )
-  return { cwd, env, dispatch, close: () => rm(cwd, { recursive: true, force: true }) }
+  // The next turn of an Assignment: a failed launch returns it to Ready, and it is dispatched again.
+  const redispatch = (id: string) =>
+    Effect.runPromise(
+      assignment
+        .record(context, { id, failed: true })
+        .pipe(Effect.andThen(assignment.dispatch(piContext, { id }))),
+    )
+  const state = join(cwd, ".holyagent")
+  return {
+    cwd,
+    env,
+    dispatch,
+    redispatch,
+    state,
+    close: () => rm(cwd, { recursive: true, force: true }),
+  }
 }
 
 const providerOf = (launch: unknown) => (launch as { provider: string }).provider
@@ -191,4 +210,145 @@ test("provider MCP servers register for the roles granted them, with the key var
   )
   expect(missing.registered).toEqual([])
   expect(missing.failures).toEqual(["holyagent_minimax: MINIMAX_API_KEY is not set"])
+})
+
+const callOf = (launch: unknown, dispatched: { prompt: string; agent: string }) => ({
+  prompt: dispatched.prompt,
+  subagent_type: dispatched.agent,
+  model: (launch as { model: string }).model,
+  thinking: (launch as { effort: string }).effort,
+})
+
+test("a redispatched Assignment keeps the provider it ran on, the gate accepts it, and it moves with a recorded reason once the provider is exhausted", async () => {
+  const f = await fixture(undefined, undefined, "Worker.implementation")
+  try {
+    // The order's own first provider is cooling down, so the Assignment starts on the other one.
+    const probe = await f.dispatch("probe")
+    const preferred = providerOf(probe.launch)
+    const other = preferred === "kimi-coding" ? "openai-codex" : "kimi-coding"
+    await Effect.runPromise(
+      recordProviderFailure(f.cwd, f.env, preferred, { status: 429, headers: {} }),
+    )
+    const first = await f.dispatch("the thread")
+    expect(providerOf(first.launch)).toBe(other)
+    const id = first.assignment.id
+    const record = async () => await Effect.runPromise(readThreadAffinity(f.state, id))
+    expect((await record())?.route.provider).toBe(other)
+    expect((await record())?.moves).toEqual([])
+
+    // The cooldown ends, so a fresh Assignment would go back to the first provider of the order.
+    await rm(join(f.state, "local", "cooldowns", `${preferred}.json`))
+    expect(providerOf((await f.dispatch("a new thread")).launch)).toBe(preferred)
+
+    // The next turn of the thread stays where its cache is, and the gate accepts that launch.
+    const second = await f.redispatch(id)
+    expect(providerOf(second.launch)).toBe(other)
+    expect((second.launch as { thread: unknown }).thread).toMatchObject({ state: "kept" })
+    expect(
+      await Effect.runPromise(
+        checkProfileLaunch(callOf(second.launch, second), f.cwd, f.env, CATALOG),
+      ),
+    ).toBeUndefined()
+    expect((await record())?.moves).toEqual([])
+
+    // The provider hits its limit: the thread moves, and the record keeps where from, to and why.
+    await Effect.runPromise(
+      recordProviderFailure(f.cwd, f.env, other, { status: 429, headers: {} }),
+    )
+    const third = await f.redispatch(id)
+    expect(providerOf(third.launch)).toBe(preferred)
+    const outcome = (third.launch as { thread: { state: string; reason: string } }).thread
+    expect(outcome.state).toBe("moved")
+    expect(outcome.reason).toMatch(/^exhausted: cooling down until .*HTTP 429/)
+    const moves = (await record())?.moves
+    expect(moves).toHaveLength(1)
+    expect(moves?.[0]).toMatchObject({
+      from: { provider: other },
+      to: { provider: preferred },
+      reason: outcome.reason,
+    })
+    expect(
+      await Effect.runPromise(
+        checkProfileLaunch(callOf(third.launch, third), f.cwd, f.env, CATALOG),
+      ),
+    ).toBeUndefined()
+  } finally {
+    await f.close()
+  }
+})
+
+const GO_CATALOG = [
+  { provider: "minimax", id: "MiniMax-M4" },
+  { provider: "opencode-go", id: "minimax-m4" },
+]
+
+test("the provider whose quota window resets soonest goes first among equal providers, from the headers the provider sent, and the gate follows", async () => {
+  const f = await fixture(["minimax", "opencode-go"], GO_CATALOG, "Worker.implementation")
+  try {
+    expect(providerOf((await f.dispatch("no reset known")).launch)).toBe("minimax")
+
+    const seen = new Map<string, number>()
+    const now = new Date()
+    const at = (minutes: number) => String(Math.floor(now.getTime() / 1000) + minutes * 60)
+    expect(
+      await Effect.runPromise(
+        recordProviderQuota(
+          f.cwd,
+          f.env,
+          "minimax",
+          { headers: { "x-codex-primary-reset-at": at(240) } },
+          seen,
+          now,
+        ),
+      ),
+    ).toBe(true)
+    // One known reset says nothing about the other provider, so the order still holds.
+    expect(providerOf((await f.dispatch("one reset known")).launch)).toBe("minimax")
+    expect(
+      await Effect.runPromise(
+        recordProviderQuota(
+          f.cwd,
+          f.env,
+          "opencode-go",
+          { headers: { "x-ratelimit-reset-requests": "60m0s" } },
+          seen,
+          now,
+        ),
+      ),
+    ).toBe(true)
+
+    const soonest = await f.dispatch("both resets known")
+    expect(providerOf(soonest.launch)).toBe("opencode-go")
+    expect((soonest.launch as { reason: string }).reason).toContain("the soonest reset goes first")
+    expect(
+      await Effect.runPromise(
+        checkProfileLaunch(callOf(soonest.launch, soonest), f.cwd, f.env, GO_CATALOG),
+      ),
+    ).toBeUndefined()
+  } finally {
+    await f.close()
+  }
+})
+
+test("a quota note is written once per reset, and not at all without profile routing or a reset header", async () => {
+  const f = await fixture(["minimax", "opencode-go"], GO_CATALOG, "Worker.implementation")
+  try {
+    const seen = new Map<string, number>()
+    const now = new Date()
+    const headers = { "x-codex-primary-reset-after-seconds": "3600" }
+    const record = (provider: string | undefined, sent: Record<string, string>) =>
+      Effect.runPromise(recordProviderQuota(f.cwd, f.env, provider, { headers: sent }, seen, now))
+    expect(await record("minimax", headers)).toBe(true)
+    expect(await record("minimax", headers)).toBe(false)
+    expect(await record("minimax", { "content-type": "application/json" })).toBe(false)
+    expect(await record(undefined, headers)).toBe(false)
+    expect(await Bun.file(join(f.state, "local", "quota", "minimax.json")).json()).toMatchObject({
+      provider: "minimax",
+      source: "x-codex-primary-reset-after-seconds",
+    })
+    await writeFile(join(f.cwd, ".holyagent", "config.json"), JSON.stringify({ pi: {} }))
+    expect(await record("opencode-go", headers)).toBe(false)
+  } finally {
+    await f.close()
+  }
 })

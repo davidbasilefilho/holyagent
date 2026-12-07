@@ -1,4 +1,4 @@
-import { type ExtensionAPI, VERSION } from "@earendil-works/pi-coding-agent"
+import type { ExtensionAPI } from "@earendil-works/pi-coding-agent"
 import { makeContext } from "@holyagent/core"
 import { Cause, Effect, Schema } from "effect"
 import { type TSchema, Type } from "typebox"
@@ -7,6 +7,7 @@ import { canonicalPiToolName } from "../../../runtime/src/domain/host.ts"
 import { CAPABILITIES, executeNative, inventory } from "../../../runtime/src/native/catalog.ts"
 import { firstPassPrompt } from "../../../runtime/src/prompts/index.ts"
 import { encodeRecord } from "../../../runtime/src/toon.ts"
+import { reportsToolExposure } from "./host-features.ts"
 import { authenticatedPiModels } from "./profile-gate.ts"
 
 /** Explicit root capability; child sessions do not inherit extension flags on pinned Pi. */
@@ -39,7 +40,7 @@ export const registerNativeTools = (pi: ExtensionAPI, host: NativeHost): NativeT
   const active = new Map<AbortController, Promise<unknown>>()
   const rootFlag = () => {
     try {
-      return VERSION === "1.5.0" && pi.getFlag(NATIVE_ROOT_FLAG) === true && host.isRoot()
+      return reportsToolExposure(pi) && pi.getFlag(NATIVE_ROOT_FLAG) === true && host.isRoot()
     } catch {
       return false
     }

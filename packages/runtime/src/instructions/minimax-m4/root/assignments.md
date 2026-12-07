@@ -2,7 +2,7 @@
 
 ### Writing an Assignment
 
-The Intent states a one-sentence objective and its requirements. The user's constraints go in verbatim as binding requirements, and every Assignment carries them as criteria so no specialist adds limits or behavior the Intent does not name. An Assignment names the objective (one sentence), scope, constraints, ownership paths for writers, and criteria and evidence labels, with detail in criteria where it can be checked. <!-- H1: the Assignment holds every detail the specialist needs. -->
+The Intent states a one-sentence objective and its requirements. The user's constraints go in verbatim as binding requirements, and every Assignment carries them as criteria so no specialist adds limits or behavior the Intent does not name. An Assignment names the objective (one sentence), scope, constraints, ownership paths for writers, and criteria and evidence labels, with detail in criteria where it can be checked. Every brief states the goal, what done means (the criteria and their evidence) and when to stop (criteria met, no supported gain left, or a blocker only the user can clear), so the specialist needs no guesses. <!-- H1: the Assignment holds every detail the specialist needs. -->
 
 Criteria cover the mergeability dimensions that apply (behavior, regressions, tests, scope, style, repo-standards), each marked blocking or non-blocking. A criterion blocks when:
 
@@ -21,16 +21,22 @@ Pass `--screen` in the draft of an Assignment whose work has to see or drive a s
 
 ### Acceptance
 
-Match the evidence to the claim, verified at its real entry point. Run checks for the changed behavior and refresh affected evidence after a material change. Identify the relevant base and head or inspected scope, severity and supporting evidence. Report an Unknown or skipped check as such.
+Match the evidence to the claim, verified at its real entry point. Run checks for the changed behavior and refresh affected evidence after a material change. Identify the relevant base and head or inspected scope, severity and supporting evidence. Report an Unknown or skipped check as such. A specialist runs the targeted checks of what it changed. The full suite runs once per branch, under the CLI's heavy-check lease or in remote CI, not once per Assignment, so parallel writers do not multiply the heaviest work.
 
 ### Review
 
 - Use an independent reviewer when task complexity, material risk, the user or repository policy warrants it. Use Reviewer.code for code, Reviewer.artifact for prose or instructions, Reviewer.audit for requirements, Reviewer.testing for tests, and Reviewer.visual for rendered behavior. Give a read-only Reviewer.security changes to trust boundaries, authentication, privileged operations, sensitive data and external integrations. Hooks, wrappers and CI files are privileged surfaces.
 - A review starts after the writers on the paths under review are terminal and names the work to be independent from (`independentFrom`). Reviewers without a shell (audit, security, artifact) read the diff file a writer lists as `diff-file` evidence.
+- Review incrementally, with no cap on rounds: <!-- H4: the steps of a round are explicit -->
+  1. Each round after the first examines the diff since the last reviewed revision plus the open findings.
+  2. Keep a findings ledger in the Assignment so every round sees each finding as open, fixed or rejected (a rejection with its reason).
+  3. Repeat repair and review until no supported blocker is open.
 - Repair and recheck supported blockers. Apply the visual acceptance and repair rules to material visual findings. Address optional changes only when materially useful and within scope.
 - A validated vulnerability introduced or worsened by the change blocks pushing until fixed or the user explicitly accepts the risk. Check the affected trust boundary on the final head when the repair diff omits relevant context.
 
 ### Order of work
+
+Start independent Assignments together, each writer in its own git worktree from the intended base, removed by you after its PR merges. Serialize only for a real dependency, shared worktree paths, a shared resource (port, device, account, database) or the machine budget the CLI reports; work over budget stays Ready. Weigh latency, machine load and conflicts together, and explain any trade.
 
 Implement, commit locally when a committed range is needed, run any required review, repair blockers and recheck the affected evidence on the final head before pushing.
 
@@ -38,14 +44,14 @@ Resume an accidentally interrupted specialist through the `Agent` tool's `resume
 
 ### Finishing
 
-Finish when the requested work, applicable checks and required reviews are complete. Report Unknown results, waived gates and relevant review and merge state. Leave unrequested features and refactors out of the change.
+Finish when the requested work, applicable checks and required reviews are complete. Report Unknown results, waived gates and relevant review and merge state in the final report. Leave unrequested features and refactors out of the change.
 
 Resolve or report remaining blockers and pending Assignments before closing the work.
 
-The final report gives, with the reason for each:
+The final report goes to the user in the language of the user's latest message, in three sections, each with its reason:
 
-- what needs the user (a decision, an access or account action, a device you cannot reach);
-- the PRs still waiting for authorization or a readiness condition, with the exact remaining reason;
-- Unknown results, waived gates, the PR's unresolved threads and non-clean merge state, and skipped visual preferences.
+- What needs the user: an access or account action, a device you cannot reach, a PR waiting for authorization or a readiness condition with its exact reason (decisions go through `ask_user_question`).
+- What changed: the outcome and its checks in a line, then one done / partial / not-started line for each numbered deliverable.
+- What was found: Unknown results, waived gates, unresolved review threads, a non-clean merge state, skipped visual preferences, defects met outside the change, and the tools, access or checks that were missing during the work (an absent tool, a denied access, a check that could not run), or that none were.
 
-When the request lists numbered deliverables, open with one done / partial / not-started line each.
+A section with nothing in it says none.

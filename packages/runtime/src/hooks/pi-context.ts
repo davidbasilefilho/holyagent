@@ -132,5 +132,15 @@ export const piContext = (
   const closing = role === "specialist" ? undefined : reminders[family]
   if (state === undefined)
     return core === undefined ? undefined : withReminder(bareContext(core), closing)
-  return withReminder(sessionContext(state.status, core, state.reconcile), closing)
+  // Sized against the reminder it ends with, so a family reminder longer than Claude's cannot push
+  // the whole past the budget.
+  return sessionContext(
+    state.status,
+    core,
+    state.reconcile,
+    undefined,
+    undefined,
+    undefined,
+    closing ?? "",
+  )
 }

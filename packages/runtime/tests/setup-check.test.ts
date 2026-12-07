@@ -8,6 +8,7 @@ import { run } from "../src/cli/program.ts"
 import { CONTEXT_BUDGET, SESSION_REMINDER } from "../src/cli/sessioncontext.ts"
 import { setupNotice } from "../src/setup/check.ts"
 import { recordGitAnswer } from "../src/setup/record.ts"
+import { CLOUD_SETUP_COMMAND } from "../src/setup/settings.ts"
 import { completeSetup, installPrograms, scratch, writeCompleteSettings } from "./setup-fixture.ts"
 
 let home: string
@@ -155,10 +156,52 @@ describe("the setup check of the SessionStart hook", () => {
     })
   })
 
-  test("says nothing in a claude.ai cloud session, whatever is missing", async () => {
-    expect(
-      await Effect.runPromise(setupNotice(env({ CLAUDE_CODE_REMOTE: "true" }))),
-    ).toBeUndefined()
+  describe("in a claude.ai cloud session", () => {
+    const cloud = () => env({ CLAUDE_CODE_REMOTE: "true" })
+    const SCRIPT = CLOUD_SETUP_COMMAND
+
+    test("reports incomplete setup and names the environment setup script, effective from the next new session", async () => {
+      const notice = await Effect.runPromise(setupNotice(cloud()))
+      expect(notice).toContain("setup is incomplete (missing ctx7, user settings keys)")
+      expect(notice).toContain(
+        `add the line \`${SCRIPT}\` as the claude.ai environment's setup script`,
+      )
+      expect(notice).toContain("takes effect from the next new session")
+      expect(notice).toContain("holyagent:setup skill before the user's task")
+      expect(notice).not.toContain("\n")
+    })
+
+    test("does not ask for an answer on includeGitInstructions, which the environment script cannot give", async () => {
+      await installPrograms(home)
+      await writeCompleteSettings(join(home, ".claude"), { gitAnswered: false, cloud: true })
+      expect(await Effect.runPromise(setupNotice(cloud()))).toBeUndefined()
+      // Outside a cloud session the same files still lack the answer.
+      expect(await Effect.runPromise(setupNotice(env()))).toContain(
+        "an answer on includeGitInstructions",
+      )
+    })
+
+    test("needs no marketplace or plugin entry, and stops once the settings the script writes are there", async () => {
+      await installPrograms(home)
+      const file = await writeCompleteSettings(join(home, ".claude"), { cloud: true })
+      const settings = (await Bun.file(file).json()) as Record<string, unknown>
+      expect(settings).not.toHaveProperty("enabledPlugins")
+      expect(settings).not.toHaveProperty("extraKnownMarketplaces")
+      expect(await Effect.runPromise(setupNotice(cloud()))).toBeUndefined()
+      // A local session still requires the plugin entries.
+      expect(await Effect.runPromise(setupNotice(env()))).toContain("user settings keys")
+    })
+
+    test("still reports a missing compaction default", async () => {
+      await installPrograms(home)
+      const file = await writeCompleteSettings(join(home, ".claude"), { cloud: true })
+      const { autoCompactWindow: _window, ...rest } = (await Bun.file(file).json()) as Record<
+        string,
+        unknown
+      >
+      await writeFile(file, JSON.stringify(rest))
+      expect(await Effect.runPromise(setupNotice(cloud()))).toContain("user settings keys")
+    })
   })
 
   test("leaves a settings file that is not a JSON object to setup, which reports it", async () => {
@@ -237,15 +280,24 @@ describe("hook session-start with the setup check", () => {
     })
   })
 
-  test("prints nothing in a cloud session, and writes no file", async () => {
+  test("in a cloud session names the environment setup script when setup is incomplete, then prints nothing, and writes no file", async () => {
     const before = [...(await files(home)), ...(await files(project))]
+    const incomplete = await sessionStart({ CLAUDE_CODE_REMOTE: "true" })
+    expect(incomplete.code).toBe(0)
+    const text = context(incomplete.stdout)
+    expect(text).toContain("setup is incomplete")
+    expect(text).toContain(CLOUD_SETUP_COMMAND)
+    expect(text).toContain("takes effect from the next new session")
+    expect(await sessionStart({})).toMatchObject({ code: 0 })
+    expect([...(await files(home)), ...(await files(project))]).toEqual(before)
+    // What the environment script writes (no plugin entries) completes setup there.
+    await installPrograms(home)
+    await writeCompleteSettings(join(home, ".claude"), { cloud: true })
     expect(await sessionStart({ CLAUDE_CODE_REMOTE: "true" })).toEqual({
       stdout: "",
       stderr: "",
       code: 0,
     })
-    expect(await sessionStart({})).toMatchObject({ code: 0 })
-    expect([...(await files(home)), ...(await files(project))]).toEqual(before)
   })
 
   test("sits between the root rules and the reminder for another main thread, once", async () => {

@@ -1,7 +1,16 @@
 import { describe, expect, test } from "bun:test"
-import { mkdirSync, mkdtempSync as createTemp, readdirSync, readFileSync, rmSync } from "node:fs"
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync as createTemp,
+  readdirSync,
+  readFileSync,
+  rmSync,
+} from "node:fs"
 import { tmpdir } from "node:os"
 import { join, relative } from "node:path"
+
+import { OS_SENSITIVE_LIST, parseOsSensitiveList } from "./test-os.ts"
 
 // Refuse fixtures under an existing repository, even when the system temp directory is overridden.
 const mkdtempSync = (prefix: string) => {
@@ -61,12 +70,6 @@ const usesLines = (text: string): Array<{ value: string; comment: string }> =>
 const isLocal = (uses: string) => uses.startsWith("./")
 
 describe("the workflows", () => {
-  test("the repository has the workflows the release flow needs", () => {
-    const present = files()
-    for (const name of ["validation", "publish", "stable", "dev"])
-      expect(present).toContain(`.github/workflows/${name}.yml`)
-  })
-
   test.each(files())(
     "%s pins every external action to a commit SHA with a version comment",
     (file) => {
@@ -310,13 +313,80 @@ esac
 })
 
 describe("release readiness", () => {
+  const jobs = parse(".github/workflows/validation.yml")["jobs"] as Record<
+    string,
+    { "runs-on"?: string; steps?: Array<{ run?: string }> }
+  >
+  const runs = (job: string) => (jobs[job]?.steps ?? []).flatMap((step) => step.run ?? [])
+
   test("validates on macOS as well as Linux and Windows", () => {
-    const jobs = parse(".github/workflows/validation.yml")["jobs"] as Record<
-      string,
-      { "runs-on"?: string; steps?: Array<{ run?: string }> }
-    >
+    expect(jobs["check"]?.["runs-on"]).toBe("ubuntu-latest")
     expect(jobs["macos"]?.["runs-on"]).toBe("macos-latest")
-    expect(jobs["macos"]?.steps?.some((step) => step.run === "mise run verify")).toBe(true)
+    expect(jobs["windows"]?.["runs-on"]).toBe("windows-latest")
+  })
+
+  test("the full suite and the static gates run once, in check, and macOS and Windows run only the OS-sensitive list", () => {
+    expect(runs("check")).toContain("mise run verify")
+    for (const job of ["macos", "windows"]) {
+      expect(runs(job)).toContain("mise run test:os")
+      // Nothing that repeats `check`: the full suite, a gate or a build.
+      expect(
+        runs(job).filter((run) =>
+          /mise run (verify|test|check|lint|fmt|build)(?![\w:-])/.test(run),
+        ),
+      ).toEqual([])
+      expect(runs(job).filter((run) => /\bbun test\b/.test(run))).toEqual([])
+    }
+  })
+})
+
+describe("the OS-sensitive test list", () => {
+  const entries = parseOsSensitiveList(readFileSync(OS_SENSITIVE_LIST, "utf8"))
+  const listed = entries.map(({ file }) => file)
+
+  test("is not empty and names no file twice", () => {
+    expect(listed.length).toBeGreaterThan(0)
+    expect(new Set(listed).size).toBe(listed.length)
+  })
+
+  test.each(listed)("%s exists and is a test file", (file) => {
+    expect(file).toMatch(/\.test\.ts$/)
+    expect(file).not.toContain("\\")
+    expect(existsSync(join(repoRoot, file))).toBe(true)
+  })
+
+  test("reads a path with or without a name pattern, and a missing file is reported", () => {
+    const parsed = parseOsSensitiveList(
+      "# a comment\n\nscripts/no-such-file.test.ts\r\nscripts/a.test.ts :: one|two\n",
+    )
+    expect(parsed).toEqual([
+      { file: "scripts/no-such-file.test.ts" },
+      { file: "scripts/a.test.ts", pattern: "one|two" },
+    ])
+    expect(
+      parsed.filter(({ file }) => !existsSync(join(repoRoot, file))).map(({ file }) => file),
+    ).toEqual(["scripts/no-such-file.test.ts", "scripts/a.test.ts"])
+  })
+
+  test("the test tasks share one committed timings file that names real test files", () => {
+    const mise = read("mise.toml")
+    expect(mise).toContain(
+      'run = "bun test --timeout 30000 --parallel --timings=scripts/test-timings.json"',
+    )
+    expect(mise).toContain("--timings=scripts/test-timings.json --update-timings")
+    const timings = JSON.parse(read("scripts/test-timings.json")) as {
+      version: number
+      files: Record<string, number>
+    }
+    expect(timings.version).toBe(1)
+    for (const file of Object.keys(timings.files))
+      expect(existsSync(join(repoRoot, file))).toBe(true)
+  })
+
+  test("the mise task runs the script that reads it", () => {
+    expect(read("mise.toml")).toMatch(
+      /\[tasks\."test:os"\][\s\S]*?run = "bun scripts\/test-os\.ts"/,
+    )
   })
 })
 

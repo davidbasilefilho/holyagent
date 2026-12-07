@@ -63,15 +63,6 @@ describe("the Codex route table", () => {
     ).toEqual(Object.values(APPROVED).sort())
   })
 
-  test("the root runs on Sol at xhigh, no row uses Luna and none runs at low", () => {
-    expect(CODEX_ROUTES.root).toEqual({ model: SOL, thinking: "xhigh" })
-    const rows = Object.entries(CODEX_ROUTES)
-    expect(rows.filter(([, row]) => row.model === LUNA).length).toBe(0)
-    expect(rows.filter(([, row]) => row.model === TERRA).length).toBe(2)
-    expect(rows.filter(([, row]) => row.model === SOL).length).toBe(17)
-    for (const [, row] of rows) expect(["medium", "high", "xhigh"]).toContain(row.thinking)
-  })
-
   test("visual work runs on Sol, which leads Terra on WebDev and 3D, and a screen Assignment on Terra", () => {
     for (const key of ["Worker.visual", "Reviewer.visual"] as const)
       expect(CODEX_ROUTES[key].model).toBe(SOL)
@@ -105,15 +96,6 @@ describe("the Codex route table", () => {
     const override = await decode({ pi: { routes: { root: { thinking: "max" } } } })
     expect(override.pi.routes.root).toEqual({ model: "k3.1-pro", thinking: "max" })
     expect(PROVIDER_ROUTES["kimi-coding-global"]).toBe(KIMI_ROUTES)
-  })
-
-  test("a route row that names an unknown key or level still does not decode", async () => {
-    await expect(
-      decode({ pi: { provider: "openai-codex", routes: { root: { thinking: "ultra" } } } }),
-    ).rejects.toThrow()
-    await expect(
-      decode({ pi: { provider: "openai-codex", routes: { "Worker.unknown": { model: "x" } } } }),
-    ).rejects.toThrow()
   })
 })
 

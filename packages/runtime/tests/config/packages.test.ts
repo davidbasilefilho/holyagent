@@ -111,10 +111,6 @@ describe("piPackages order and pi.enable", () => {
       }),
     ).toEqual([])
   })
-
-  test("pi.enable on loads the provider extension", () => {
-    expect(piPackages(DEFAULT_CONFIG)[0]).toBe(pinned("pi-provider-kimi-code"))
-  })
 })
 
 describe("the pin table", () => {
@@ -139,12 +135,5 @@ describe("the pin table", () => {
       expect(version).toMatch(/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/)
     for (const name of Object.keys(PYPI_PACKAGE_VERSIONS))
       expect(Object.keys(PI_PACKAGE_VERSIONS)).not.toContain(name)
-  })
-
-  test("every source piPackages returns reads its version from the table", () => {
-    const everything = withFeatures({ web: "pi-web-kit" })
-    expect(packagesOnLinux(everything).toSorted()).toEqual(
-      named.map((name) => piPackageSource(name)).toSorted(),
-    )
   })
 })

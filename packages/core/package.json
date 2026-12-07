@@ -1,6 +1,6 @@
 {
   "name": "@holyagent/core",
-  "version": "0.4.4",
+  "version": "0.4.5",
   "private": true,
   "description": "Portable HolyAgent domain and application operations.",
   "license": "Apache-2.0",
@@ -8,6 +8,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./domain/*": "./src/domain/*",
+    "./lease/*": "./src/lease/*",
     "./state/*": "./src/state/*",
     "./config/*": "./src/config/*",
     "./pi/*": "./src/pi/*",

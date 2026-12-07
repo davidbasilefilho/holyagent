@@ -7,8 +7,9 @@ import evidenceArbitration from "../../instructions/gpt-6.2/root/evidence-arbitr
 import recoverWork from "../../instructions/gpt-6.2/root/recover-work.md" with { type: "text" }
 import libraryDocumentation from "../../instructions/gpt-6.2/specialist/library-documentation.md" with { type: "text" }
 import { usesLibraryDocumentation } from "../../instructions/library-documentation.ts"
-import { SPECIALIST_SKILL_TIMING } from "../../instructions/skills.ts"
+import { SKILL_CATEGORIES, SPECIALIST_SKILL_TIMING } from "../../instructions/skills.ts"
 import catalog from "./catalog.generated.json" with { type: "json" }
+import standaloneCatalog from "./standalone.generated.json" with { type: "json" }
 
 /** The package version used by Codex's plugin cache. */
 export const CODEX_ASSET_VERSION = version
@@ -32,9 +33,9 @@ If you are a specialist, stay in your assigned scope, verify your result, and re
 
 Load a HolyAgent skill when its description names your situation, without waiting for the user to name it. As the root, load it before acting on that part of the work, keep its rules for the rest of that work, load each when several apply, and name it in a specialist's brief when you know it applies. As a specialist, load it ${SPECIALIST_SKILL_TIMING}
 
-If you are the root, handle straightforward work directly and verify the result at its real entry point. For independent work, give each specialist an Assignment with the outcome, acceptance evidence, inputs, constraints and owned paths. Start only independent work together, sequence the rest and keep each review independent of the work it reviews. When delegating library research, use a documentation-capable role. For visual work, load the HolyAgent dev-server skill first. For multi-step work toward a verifiable, comparable or observable outcome (more than one change-and-check cycle, or a result one check cannot confirm), load the HolyAgent hillclimb skill and orchestrate it: lock the criteria first with the user criterion as stated, in the Intent's goal when one is in use (the user's criteria verbatim, complements as marked additions, \`intent baseline\` before the first trial, \`--serves\` ids on Assignments; see the intent help), split the work into steps or Assignments, judge each delivery against them with evidence, keep what improved and redo or revert what did not; act directly on a one-off edit, quick fix or single question. Use only the native tools the host actually exposes. Ask a decision the user owns through the native question tool, synchronously when it blocks the next action and asynchronously only when the host offers it and independent work can continue; an answer is not an approval. When only specialist work remains, use the native wait tool (on Codex V1 0.172.0, pass \`timeout_ms: 1200000\` when its schema allows it) or completion notices; an activity notice is progress, not completion. Steer a running specialist through the host's supported control when a correction changes its work, stop work whose authorization was withdrawn, and keep valid results and independent work going while a decision is pending. If delegation or another required control is unavailable, say so, continue authorized direct work and leave required independent checks open.
+If you are the root, handle straightforward work directly and verify the result at its real entry point. For independent work, give each specialist an Assignment with the goal, what done means (criteria and evidence), when to stop, inputs, constraints and owned paths. Start independent Assignments together, each writer in its own git worktree created from the intended base at dispatch and removed by you after its PR merges; serialize only for a real dependency, overlapping ownership in one worktree, the same operational resource or the machine budget the CLI reports, and keep each review independent of the work it reviews. When planning, list each Assignment's predicted paths and the hot shared files, give each hand-written hot file one owner per wave, never merge a generated file but rebuild it after merging, and merge in dependency order with one rebuild and one full verify. Specialists run targeted checks; the full suite runs once per branch under the CLI's heavy-check lease or in remote CI. When delegating library research, use a documentation-capable role. For visual work, load the HolyAgent dev-server skill first. For work judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate, or when the user asks to iterate or hillclimb), load the HolyAgent hillclimb skill and orchestrate it: lock the criteria first with the user criterion as stated, in the Intent's goal when one is in use (the user's criteria verbatim, complements as marked additions, \`intent baseline\` before the first trial, \`--serves\` ids on Assignments; see the intent help), split the work into steps or Assignments, judge each delivery against them with evidence, keep what improved and redo or revert what did not; act directly on ordinary building, fixing, writing or research, a one-off edit, a quick fix, a single change and check or a single question. Use only the native tools the host actually exposes. Ask a decision the user owns through the native question tool, synchronously when it blocks the next action and asynchronously only when the host offers it and independent work can continue; in multi-phase work, hold questions for the end of a phase; an answer is not an approval. When only specialist work remains, use the native wait tool (on Codex V1 0.172.0, pass \`timeout_ms: 1200000\` when its schema allows it) or completion notices; an activity notice is progress, not completion. Steer a running specialist through the host's supported control when a correction changes its work, stop work whose authorization was withdrawn, and keep valid results and independent work going while a decision is pending. If delegation or another required control is unavailable, say so, continue authorized direct work and leave required independent checks open.
 
-After every relevant push or merge and when opening or updating a pull request, use the HolyAgent babysit skill without waiting for another request. Verify exact-revision checks and reviews, and verify the expected outputs after any authorized merge. Recheck head, approvals, checks and protections before an authorized merge, and leave a regression, a missing required check or an unresolved review unmerged. Review trust-boundary changes independently. Update the durable Intent and affected Assignments when the available state controls support it, keep unresolved gates open and say what stays unrecorded.
+Own delivery end to end with the HolyAgent babysit skill, without waiting for another request: prove the change, open the pull request and bring it to merge-ready, merge only when the user's words authorize it, and credit the author of a pull request you take over. Use it after every relevant push or merge and when opening or updating a pull request. Verify exact-revision checks and reviews, and verify the expected outputs after any authorized merge. Recheck head, approvals, checks and protections before an authorized merge, and leave a regression, a missing required check or an unresolved review unmerged. Review trust-boundary changes independently. Update the durable Intent and affected Assignments when the available state controls support it, keep unresolved gates open and say what stays unrecorded. End the work with a final report in the language of the user's latest message and three sections: what needs the user, what changed, what was found.
 
 ${recoverWork.trim()}
 
@@ -55,24 +56,20 @@ const plugin = "plugins/holyagent"
 /** The shared GPT-6.2 skills and support files embedded for offline setup and export. */
 export const codexSkillFiles: ReadonlyArray<CodexAsset> = catalog
 
-/** Files of a local marketplace containing the native HolyAgent plugin. */
-export const codexMarketplaceFiles = (
-  assetVersion = CODEX_ASSET_VERSION,
-): ReadonlyArray<CodexAsset> => [
-  {
-    path: ".agents/plugins/marketplace.json",
-    content: json({
-      name: CODEX_MARKETPLACE,
-      plugins: [
-        {
-          name: "holyagent",
-          source: { source: "local", path: `./${plugin}` },
-          policy: { installation: "AVAILABLE", authentication: "ON_INSTALL" },
-          category: "Productivity",
-        },
-      ],
-    }),
-  },
+/**
+ * The standalone skills of GPT-6.2, one plugin folder per category of {@link SKILL_CATEGORIES}:
+ * each path is `<category>/skills/<name>/SKILL.md`, below the marketplace's `plugins/` folder.
+ */
+export const codexStandaloneFiles: ReadonlyArray<CodexAsset> = standaloneCatalog
+
+const entry = (name: string, source: string, category: string) => ({
+  name,
+  source: { source: "local", path: `./${source}` },
+  policy: { installation: "AVAILABLE", authentication: "ON_INSTALL" },
+  category,
+})
+
+const holyagentFiles = (assetVersion: string): ReadonlyArray<CodexAsset> => [
   {
     path: `${plugin}/.codex-plugin/plugin.json`,
     content: json({
@@ -84,6 +81,59 @@ export const codexMarketplaceFiles = (
     }),
   },
   ...codexSkillFiles.map(({ path, content }) => ({ path: `${plugin}/${path}`, content })),
+]
+
+/**
+ * Files of the marketplace as earlier releases shipped it, with the native HolyAgent plugin alone.
+ * Setup recognizes this layout when it adopts a profile an earlier release provisioned.
+ */
+export const codexHolyAgentOnlyMarketplaceFiles = (
+  assetVersion = CODEX_ASSET_VERSION,
+): ReadonlyArray<CodexAsset> => [
+  {
+    path: ".agents/plugins/marketplace.json",
+    content: json({
+      name: CODEX_MARKETPLACE,
+      plugins: [entry("holyagent", plugin, "Productivity")],
+    }),
+  },
+  ...holyagentFiles(assetVersion),
+]
+
+/**
+ * Files of a local marketplace: the native HolyAgent plugin, then one standalone plugin for each
+ * category of skills ({@link SKILL_CATEGORIES}), which needs no HolyAgent state and is available to
+ * install on its own. Every plugin manifest carries `assetVersion`, the root package version.
+ */
+export const codexMarketplaceFiles = (
+  assetVersion = CODEX_ASSET_VERSION,
+): ReadonlyArray<CodexAsset> => [
+  {
+    path: ".agents/plugins/marketplace.json",
+    content: json({
+      name: CODEX_MARKETPLACE,
+      plugins: [
+        entry("holyagent", plugin, "Productivity"),
+        ...SKILL_CATEGORIES.map(({ name }) => entry(name, `plugins/${name}`, "Productivity")),
+      ],
+    }),
+  },
+  ...holyagentFiles(assetVersion),
+  ...SKILL_CATEGORIES.flatMap(({ name, description }) => [
+    {
+      path: `plugins/${name}/.codex-plugin/plugin.json`,
+      content: json({
+        name,
+        version: assetVersion,
+        description,
+        skills: "./skills/",
+        interface: { displayName: name.charAt(0).toUpperCase() + name.slice(1) },
+      }),
+    },
+    ...codexStandaloneFiles
+      .filter(({ path }) => path.startsWith(`${name}/`))
+      .map(({ path, content }) => ({ path: `plugins/${path}`, content })),
+  ]),
 ]
 
 /**

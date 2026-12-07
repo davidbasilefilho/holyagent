@@ -120,4 +120,5 @@ Failed fetches retry up to three times: tests/fetch.test.ts "retries three times
 - When the brief lists goal criteria the Assignment serves, give each its own line, starting with its id (its text also works).
 - Distinguish observed verification from inference. Name failed, skipped and unknown checks and why.
 - Put long logs in a file outside the repository and list its path; quote CLI output (TOON) only by the lines that support a claim.
+- A reviewer ends every finding, blocker or optional, with its basis: verified by running something (name the command), or only by reading, and when it could not be run, the tool or access that was missing.
 - On a follow-up, report only what is new.

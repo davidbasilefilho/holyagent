@@ -18,6 +18,12 @@ import {
   classifyProviderFailure,
   writeProviderCooldown,
 } from "@holyagent/core/state/cooldowns.ts"
+import {
+  activeQuotas,
+  parseQuotaReset,
+  type ProviderQuota,
+  writeProviderQuota,
+} from "@holyagent/core/state/quota.ts"
 import { Effect } from "effect"
 
 import { AGENT_TYPES } from "./specialists.ts"
@@ -147,6 +153,14 @@ export const checkProfileLaunch = (
       return "The current routing profile is unavailable. Redispatch the Assignment."
     const now = new Date()
     const cooldowns = yield* activeCooldowns(stateDirectory(root), now)
+    const quotas = yield* activeQuotas(stateDirectory(root), now)
+    const saved = found.specialist.intendedLaunch
+    // The dispatched route is the thread's earlier route: it stays the launch while it is eligible
+    // and available, so a quota reset or a provider that became first in order after the dispatch
+    // does not refuse a launch that is still good.
+    const dispatched = saved.model.startsWith(`${saved.provider}/`)
+      ? { provider: saved.provider, model: saved.model.slice(saved.provider.length + 1) }
+      : undefined
     const selected = selectConfiguredRoute(
       config,
       written,
@@ -156,9 +170,8 @@ export const checkProfileLaunch = (
       profile,
       now.toISOString(),
       available,
-      { cooldowns },
+      { cooldowns, quotas, ...(dispatched === undefined ? {} : { affinity: dispatched }) },
     )
-    const saved = found.specialist.intendedLaunch
     if (
       selected.error !== undefined ||
       saved.host !== "pi" ||
@@ -204,5 +217,43 @@ export const recordProviderFailure = (
     })
     if (piRoutingProfile(config.pi) === undefined) return false
     yield* writeProviderCooldown(stateDirectory(root), cooldown)
+    return true
+  }).pipe(Effect.catch(() => Effect.succeed(false)))
+
+/** How far a provider's reset may move before it is written again: a reset seen twice is one note. */
+const QUOTA_SLACK_MS = 60_000
+
+/**
+ * Records when a provider's quota window resets, from the rate-limit headers of a response it
+ * already sent (see `parseQuotaReset`), so dispatch can put the provider whose window resets
+ * soonest first among providers that serve a role equally. `seen` holds the reset last looked at
+ * for each provider: a response that names the same reset again, within a minute, costs no read and
+ * no write, since Pi fires the event for every model request. Like a cooldown it writes only while
+ * profile routing is active and swallows its own failure. The result says whether a note was
+ * written.
+ */
+export const recordProviderQuota = (
+  cwd: string,
+  env: Readonly<Record<string, string | undefined>>,
+  provider: string | undefined,
+  response: { readonly headers: Readonly<Record<string, string>> },
+  seen: Map<string, number>,
+  now: Date = new Date(),
+) =>
+  Effect.gen(function* () {
+    if (provider === undefined) return false
+    const quota: ProviderQuota | undefined = parseQuotaReset(provider, response.headers, now)
+    if (quota === undefined) return false
+    const reset = Date.parse(quota.resetAt)
+    const last = seen.get(provider)
+    if (last !== undefined && Math.abs(reset - last) < QUOTA_SLACK_MS) return false
+    seen.set(provider, reset)
+    const { root } = yield* resolveState(cwd, env, "peek", false)
+    const { config } = yield* loadConfigWithSource({
+      projectDirectories: [stateDirectory(root)],
+      env,
+    })
+    if (piRoutingProfile(config.pi) === undefined) return false
+    yield* writeProviderQuota(stateDirectory(root), quota)
     return true
   }).pipe(Effect.catch(() => Effect.succeed(false)))
