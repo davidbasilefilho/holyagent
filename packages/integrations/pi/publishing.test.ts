@@ -147,7 +147,7 @@ describe("npm publication", () => {
       }
       expect(publish.steps.some((step) => step.run === "bun install --frozen-lockfile")).toBe(true)
       expect(upload.with?.["name"]).toBe(download.with?.["name"])
-      expect(upload.with?.["path"]).toBe("${{ runner.temp }}/holyagent-*.tgz")
+      expect(upload.with?.["path"]).toBe("${{ runner.temp }}/*holyagent-*.tgz")
       expect(download.with?.["path"]).toBe("${{ runner.temp }}")
       mkdirSync(join(dir, "packages/integrations/pi/dist"), { recursive: true })
       mkdirSync(join(dir, "packages/integrations/pi/dist-standalone"), { recursive: true })
@@ -169,7 +169,7 @@ describe("npm publication", () => {
       writeFileSync(join(dir, "packages/integrations/pi/dist/index.js"), "export default 1\n")
       writeFileSync(
         join(dir, "packages/integrations/pi/dist-standalone/package.json"),
-        JSON.stringify({ name: "holyagent-skills", version: "0.3.3", files: ["index.js"] }),
+        JSON.stringify({ name: "pi-holyagent-skills", version: "0.3.3", files: ["index.js"] }),
       )
       writeFileSync(
         join(dir, "packages/integrations/pi/dist-standalone/index.js"),
@@ -203,6 +203,7 @@ fi
         `#!/bin/sh
 printf '%s\\n' "$@" > "$RUNNER_TEMP/gh-args"
 cp "$4" "$RUNNER_TEMP/attached.tgz"
+if [ "$5" != "--clobber" ]; then cp "$5" "$RUNNER_TEMP/attached-skills.tgz" || exit 1; fi
 `,
         { mode: 0o755 },
       )
@@ -215,8 +216,8 @@ ${pack.run}
 )
 ${npm.run}
 mkdir "$PWD/transfer"
-cp "$RUNNER_TEMP"/holyagent-*.tgz "$PWD/transfer/"
-rm "$RUNNER_TEMP"/holyagent-*.tgz
+cp ${String(upload.with?.["path"]).replace("${{ runner.temp }}", '"$RUNNER_TEMP"')} "$PWD/transfer/"
+rm "$RUNNER_TEMP"/holyagent-*.tgz "$RUNNER_TEMP"/pi-holyagent-skills-*.tgz
 cp "$PWD/transfer/"*.tgz "$RUNNER_TEMP/"
 ${attach.run}
 `
@@ -251,17 +252,22 @@ ${attach.run}
         expect(readFileSync(join(dir, "runner/gh-args"), "utf8")).toContain(
           `holyagent-${version}\n`,
         )
+        // The release job runs on a fresh runner, so the skills tarball must survive the artifact
+        // transfer to be attached.
+        expect(readFileSync(join(dir, "runner/attached-skills.tgz"))).toEqual(
+          readFileSync(join(dir, "runner", `pi-holyagent-skills-${version}.tgz`)),
+        )
       }
       const manifest = Bun.spawnSync(["tar", "-xOzf", archive, "package/package.json"])
       expect(manifest.exitCode).toBe(0)
       expect(JSON.parse(manifest.stdout.toString())).toMatchObject({ name: "holyagent", version })
       // The standalone skills package is packed at the same version and published first, so a
       // repeated run still reaches the main package, which refuses a version that already exists.
-      const skills = join(dir, "runner", `holyagent-skills-${version}.tgz`)
+      const skills = join(dir, "runner", `pi-holyagent-skills-${version}.tgz`)
       const skillsManifest = Bun.spawnSync(["tar", "-xOzf", skills, "package/package.json"])
       expect(skillsManifest.exitCode).toBe(0)
       expect(JSON.parse(skillsManifest.stdout.toString())).toMatchObject({
-        name: "holyagent-skills",
+        name: "pi-holyagent-skills",
         version,
       })
       expect(
@@ -269,7 +275,7 @@ ${attach.run}
           .trim()
           .split("\n")
           .map((path) => path.replaceAll("\\", "/").split("/").at(-1)),
-      ).toEqual([`holyagent-skills-${version}.tgz`, `holyagent-${version}.tgz`])
+      ).toEqual([`pi-holyagent-skills-${version}.tgz`, `holyagent-${version}.tgz`])
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }

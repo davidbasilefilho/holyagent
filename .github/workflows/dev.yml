@@ -49,13 +49,13 @@ jobs:
           tag="holyagent-$version"
           # The standalone package first: a rerun accepts it when it is already published, while the
           # main package refuses an existing version, so it must be the last step that can fail.
-          bun scripts/npm-publishing.ts "$RUNNER_TEMP/holyagent-skills-$version.tgz" dev "$tag"
+          bun scripts/npm-publishing.ts "$RUNNER_TEMP/pi-holyagent-skills-$version.tgz" dev "$tag"
           bun scripts/npm-publishing.ts "$RUNNER_TEMP/holyagent-$version.tgz" dev "$tag"
       - name: Transfer published package
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: npm-package
-          path: ${{ runner.temp }}/holyagent-*.tgz
+          path: ${{ runner.temp }}/*holyagent-*.tgz
           if-no-files-found: error
 
   prerelease:

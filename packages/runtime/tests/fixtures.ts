@@ -112,3 +112,16 @@ export const ok = <A, E>(effect: Effect.Effect<A, E>): A => Effect.runSync(effec
 
 /** Runs a transition that must be refused and returns the tagged error. */
 export const refused = <A, E>(effect: Effect.Effect<A, E>): E => Effect.runSync(Effect.flip(effect))
+
+/** The reference files of `hillclimb`, which its body loads only when their domain applies. */
+export const HILLCLIMB_REFERENCES = [
+  "building",
+  "evidence",
+  "exploration",
+  "factual-written",
+  "history-evals",
+  "performance",
+  "security-operational",
+  "unblock",
+  "visual",
+]

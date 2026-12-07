@@ -259,9 +259,10 @@ export const BABYSIT_SKILL: SkillFile = {
  * which the root loads for visual work, rather than in its startup. `note(source)` uses the file's
  * path from the repository root and becomes a frontmatter comment after {@link stripCitations} drops
  * maintainer notes. The `variant` picks the HolyAgent copy (the default) or the standalone copy
- * (see {@link forVariant}). Other files are carried as they are, except dotfiles and symbolic links.
- * `root` is the folder of the family folders. A failed read or an invalid marker is an
- * `InstructionsError`.
+ * (see {@link forVariant}). Other Markdown files, such as a skill's `references/`, get the same
+ * variant and citation handling without a catalog description or note; every other file is carried
+ * as it is, except dotfiles and symbolic links. `root` is the folder of the family folders. A
+ * failed read or an invalid marker is an `InstructionsError`.
  */
 export const skillFiles = (
   family: Family,
@@ -306,6 +307,13 @@ export const skillFiles = (
       Effect.gen(function* () {
         const source = `${directory}/${SKILLS_PATH}/${path}`
         const text = yield* read(`${SKILLS_PATH}/${path}`)
+        if (/\/references\/[^/]+\.md$/.test(path))
+          // A reference file has no frontmatter or catalog description: the copy's variant blocks
+          // and the maintainers' notes are resolved, and the note sits in a comment on line one.
+          return {
+            path,
+            content: `<!-- ${note(source)} -->\n${stripCitations(yield* forVariant(text, variant, source))}`,
+          }
         if (!path.endsWith("SKILL.md")) return { path, content: text }
         const composed =
           path === CODEX_VISUAL_PATH && options.host === "codex"
@@ -354,7 +362,7 @@ export const SKILL_CATEGORIES: ReadonlyArray<{
   {
     name: "iteration",
     description:
-      "Build, fix, improve or coordinate multi-step work toward any verifiable, comparable or observable outcome (performance, security, visual, behavior, factual accuracy, documentation, a new project) with small reversible steps judged against fixed criteria and a baseline, keeping only gains the evidence supports.",
+      "Iterate on work judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate): a light check, try, keep-or-revert loop by default, with the full baseline and evidence procedure for material, risky or noisy work. Not for ordinary building, fixing or writing.",
   },
 ]
 
@@ -383,7 +391,7 @@ export const OWNED_SKILLS: ReadonlyArray<{
   {
     name: "hillclimb",
     standalone: "iteration",
-    when: "the task is multi-step building, fixing, improving or coordinating work toward a verifiable, comparable or observable outcome (performance, security, visual, behavior, factual accuracy, documentation, a new project) that needs more than one change-and-check cycle or whose result one check cannot confirm; a one-off edit or fix stays direct",
+    when: "the work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate) or the user names it (hillclimb, iterate); ordinary building, fixing, writing and a single change and check stay direct",
     roles: [
       "root",
       "Worker.implementation",
