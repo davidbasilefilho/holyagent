@@ -1,0 +1,59 @@
+{
+  "id": "intent-0mxdhjgpv-w5re",
+  "slug": "apply-the-agreed-proposals-from-the",
+  "objective": "Apply the agreed proposals from the reviewed videos and make open work from other sessions visible at session start: end-to-end delivery in babysit, briefs and final report format, telemetry in a tracked repository outside the work, cache affinity in Pi mixed routing, and continuation of open Intents",
+  "requirements": [],
+  "revision": 1,
+  "state": "Open",
+  "goal": {
+    "criteria": [
+      {
+        "id": "c1",
+        "text": "1. Entrega ponta a ponta: amplia o babysit (prova a mudança, abre o PR e deixa pronto para merge; só mergeia quando as palavras do usuário autorizam; assume PR alheio com crédito), carregando sozinha e também pelo nome; o agente deve saber pela descrição o que isso faz e quando usar",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c2",
+        "text": "4. Briefs com objetivo, o que é pronto e quando parar; perguntas no fim em tarefas de várias fases; relatório Depende de você / Mudou / Encontrado; sem think carefully e sem max",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c3",
+        "text": "5. Telemetria de hooks e CLI fora do trabalho real, num repositório git na instalação que o usuário pode rastrear num git server",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c4",
+        "text": "6. Afinidade de cache e cota que renova antes no mixed-routing do Pi",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c5",
+        "text": "o ponto de uma branch de estado é para continuação e colaboração: se eu começar um trabalho e continuar outro trabalho em outro lugar, esse agente deve ver esse trabalho em aberto e perguntar se pode continuar, ou se for o mesmo trabalho já notar e continuar ele; e perguntar logo no começo, não no meio da tarefa",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c6",
+        "text": "Telemetry lives in the plugin's persistent data folder, which survives plugin updates, not in the versioned install folder, records metadata only with secrets removed, and leaves the machine only after the user sets a remote",
+        "source": "addition",
+        "why": "guardrail",
+        "kind": "check"
+      },
+      {
+        "id": "c7",
+        "text": "The continuation question goes through the host's question tool before the first work step, names each open Intent not used by this session with its objective and last activity, and recommends continue, park or close",
+        "source": "addition",
+        "why": "checkable",
+        "kind": "check"
+      }
+    ],
+    "issued": 7,
+    "assumptions": []
+  },
+  "createdAt": "2026-12-07T16:29:09.091Z"
+}
