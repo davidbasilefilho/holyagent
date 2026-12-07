@@ -1,0 +1,37 @@
+{
+  "id": "assignment-0mxdhs6jx-77hd",
+  "intentId": "intent-0mxdhjgpv-w5re",
+  "intentRevision": 2,
+  "roleTask": "Worker.validation",
+  "slug": "audit-every-open-holyagent-intent-of",
+  "objective": "Audit every open HolyAgent Intent of this project and say, for each, whether its work has landed, been superseded, or is still pending. The list (id, state, revision, inUse, objective) is /tmp/claude-0/s/241117338394/scratchpad/open-intents.txt (56 rows). Read each Intent with the CLI (read-only commands only: intent show <id>, assignment list --all --full) using: bun --no-env-file --config=/root/.claude/plugins/synced/03eb801d-6ff6-4373-b5b1-f94edf359a3e_0f3e6ee9-af2e-4c2c-8d3c-9be25ca27713/holyagent/scripts/empty-bunfig.toml /root/.claude/plugins/synced/03eb801d-6ff6-4373-b5b1-f94edf359a3e_0f3e6ee9-af2e-4c2c-8d3c-9be25ca27713/holyagent/scripts/holyagent-cli.js, run from /home/user/holyagent. Compare each objective and requirements with the repository history (git log origin/dev and origin/main in /home/user/holyagent after git fetch; gh api for merged pull requests of davidbasilefilho/holyagent; the current source) and with later Intents that replaced it. Do not change any record or file. Skip these Intents, which are current work: intent-0mxdb1ls4-0vr9, intent-0mxdewz74-r1mr, intent-0mxdfnsrt-mmoo, intent-0mxdhjgpv-w5re. Write the result to /home/user/holyagent-perf-bench/intent-audit.md as a table: id, objective (short), verdict (landed | superseded | pending | unclear), evidence (PR number, commit SHA, or the later Intent id), and for pending ones what remains.",
+  "state": "Running",
+  "scope": [],
+  "constraints": [],
+  "criteria": [
+    {
+      "text": "Every one of the 52 non-current open Intents has a verdict of landed, superseded, pending or unclear with concrete evidence (merged PR number, commit SHA on dev or main, or the superseding Intent id)",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "No record, state file or repository file is changed; only the audit file is written",
+      "blocking": true,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "serves": [
+    "c5",
+    "c7"
+  ],
+  "specialist": {
+    "model": "haiku",
+    "effort": "medium",
+    "startedAt": "2026-12-07T16:35:55.821Z"
+  },
+  "createdAt": "2026-12-07T16:35:55.821Z"
+}
