@@ -5,11 +5,14 @@
   "requirements": [
     "Every question to the user goes through the host's question tool (AskUserQuestion in Claude Code); prose questions are not allowed where the tool exists.",
     "Remove holyagent-cli rg and fd and every rg/fd distribution, check and instruction from HolyAgent; agents search with whatever the platform provides (rg, fd, grep, find, host search tools).",
-    "Cloud setup: test with an environment setup script whether a cloud session reads ~/.claude/settings.json written before Claude Code starts, then implement it in holyagent setup and its skill, not in this repository's files.",
-    "Auto compaction stays Claude Code's default; setup writes no window.",
+    "Cloud setup: a claude.ai cloud environment setup script runs holyagent setup before Claude Code starts; probes showed cloud sessions read ~/.claude/settings.json written there. In cloud mode setup writes no marketplace or enabledPlugins entry (the platform syncs the plugin). Implemented in holyagent setup, its skill and docs, not in this repository's files.",
+    "Compaction: new cloud sessions got Claude Code's model default (window 980000, threshold 784000) while Auto's ~400K came from an experiment (window 380000, threshold 367000). The user wants the new default in every HolyAgent session, so setup writes the window that matches Auto (probe 3 checks the value).",
+    "Standalone plugins (design, iteration) carry no Intent, Assignment, holyagent-cli, root or specialist wording on every host; the holyagent copies of the same skills integrate with Intents and Assignments; one generator produces both with a parity test. Default taken while the user was busy (unanswered question): Codex gets design and iteration plugins in its marketplace and Pi gets a second git-installable package in the repository, with no new npm package.",
+    "A Stop hook reminds the root of Intents, Assignments and goals opened or used in the session and still open, only when Claude Code reports no background task and no session cron (subagents, workflows, shells, child cloud sessions included); absent fields mean no reminder. Snooze for N stops and park with a reason are recorded only after the user approves them through the question tool.",
+    "user-busy announces on entry that pending questions will be asked when the user says they are back, and asks them all through the question tool when the user returns.",
     "Work on a dev-based branch in a worktree with one PR to dev; behavior changes start in requirements/ and reach every family with coverage."
   ],
-  "revision": 8,
+  "revision": 9,
   "state": "Open",
   "goal": {
     "criteria": [
@@ -120,18 +123,18 @@
         "source": "addition",
         "why": "checkable",
         "kind": "check"
+      },
+      {
+        "id": "c18",
+        "text": "no user busy quando o user disser que não está mais ocupado deve fazer as perguntas. e quando o agente rodar o user busy ele deve mencionar que ele irá fazer qualquer pergunta que tiver quando o usuário falar que está de volta ou não está mais ocupado",
+        "source": "user",
+        "kind": "check"
       }
     ],
-    "issued": 17,
+    "issued": 18,
     "assumptions": [
       "Running work that suppresses the reminder includes the session's own foreground and background tasks and its children (subagents, workflows, child cloud sessions); user: 'mas naquela sessão ou sendo filho dessa sessão' and 'é importante não dar esse lembrete quando tem tarefa rodando'."
-    ],
-    "baseline": {
-      "summary": "dev 12ef606 plugin 0.4.4: observed failures B1-B7, one failing test, no end-of-session reminder, snooze or park",
-      "evidence": "/tmp/claude-0/s/241117338394/scratchpad/baseline.md",
-      "revision": 8,
-      "at": "2026-12-07T11:18:01.107Z"
-    }
+    ]
   },
   "createdAt": "2026-12-07T11:04:47.078Z"
 }
