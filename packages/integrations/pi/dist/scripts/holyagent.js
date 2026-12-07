@@ -25897,7 +25897,7 @@ Deliver a change end to end: prove it, open the pull request and bring it to mer
 - Open the pull request ready for review against the intended base. Say what changed, why and how it was checked.
 - Bring it to merge-ready: the required checks, reviews and threads on its current head hold and nothing blocks the merge. Use the procedure below for the checks and reviews.
 - Merge only when the user's words authorize it, and leave an unauthorized pull request open with the head and what remains. A standing request to merge when ready covers each later pull request of the same delivery.
-- Take over a pull request someone else opened only when the user asks. Continue on its branch when you can push there, otherwise on a follow-up branch that keeps its commits. Keep its commits and authorship in the history without rewriting them, and credit the original author in the pull request text.
+- Take over a pull request someone else opened only when the user asks. Continue on its branch when you can push there, otherwise on a follow-up branch started from its head. Import the original commits intact: fetch the pull request head (\`git fetch origin pull/<n>/head\` on GitHub) and build on it, with no rebase, squash or amend of those commits and no copy of their diff into a new commit. Put each correction in a separate commit of its own on top, never folded into an original one. Preserve the original authorship and co-authors: the commit authors and every \`Co-authored-by\` trailer stay as they are, a squash merge message keeps those trailers, and the pull request text credits the original author.
 
 ## Follow it through
 
@@ -26100,7 +26100,7 @@ Deliver a change end to end: prove it, open the pull request and bring it to mer
 - Open the pull request ready for review against the intended base. Say what changed, why and how it was checked.
 - Bring it to merge-ready: the required checks, reviews and threads on its current head hold and nothing blocks the merge. Use the procedure below for the checks and reviews.
 - Merge only when the user's words authorize it, and leave an unauthorized pull request open with the head and what remains. A standing request to merge when ready covers each later pull request of the same delivery.
-- Take over a pull request someone else opened only when the user asks. Continue on its branch when you can push there, otherwise on a follow-up branch that keeps its commits. Keep its commits and authorship in the history without rewriting them, and credit the original author in the pull request text.
+- Take over a pull request someone else opened only when the user asks. Continue on its branch when you can push there, otherwise on a follow-up branch started from its head. Import the original commits intact: fetch the pull request head (\`git fetch origin pull/<n>/head\` on GitHub) and build on it, with no rebase, squash or amend of those commits and no copy of their diff into a new commit. Put each correction in a separate commit of its own on top, never folded into an original one. Preserve the original authorship and co-authors: the commit authors and every \`Co-authored-by\` trailer stay as they are, a squash merge message keeps those trailers, and the pull request text credits the original author.
 
 ## Follow it through
 
@@ -26171,6 +26171,7 @@ Apply the skill's capture checklist on the final captures: the worker before rep
 ### Direction before code
 
 - When the brief leaves out the subject, the audience or the main job, the root asks the user through the host's native question tool before dispatching; a specialist, which cannot ask, states them as a proposal at the top of its plan and lists them under \`questions:\`. Remembered preferences or project context are a starting hint. The brief's own words outrank every avoid list below.
+- Work from a concrete list of patterns to avoid, stated for this brief: the clich\xE9s its subject and platform invite, the matching entries of the skill's refuse list and the user's own dislikes. When the brief carries none, propose one at the top of your plan. The brief's own words outrank it.
 - Let the subject supply the look: its trade, materials and idiom decide the visual choices, and the brief's real content stays in the work from start to finish. A ferry timetable and a toddler's game should look nothing alike.
 - Choose palette, type and layout on purpose and for this brief alone, accept visual risk when it earns its place, and treat each project as a chance to try something new instead of repeating what you do best.
 - Sketch a plan before building. It holds:
@@ -26353,7 +26354,7 @@ Only the owner stops a target. When the visual work ends (the review accepted, o
 
 ## Visual work
 
-Inspect bounded rendered work directly when authorized. Use independent visual review when the task, risk or project requires it. Pick the platform design skill for each target (\`web-design\`, \`mobile-design\`, \`desktop-design\` or \`tui-design\`). Give Worker.visual and Reviewer.visual its absolute path, or its native identifier if the host does not expose a file, and require its checklist and capture list. For delegated work, complete and accept baseline collection before dispatching any task source-writing Assignment; you may dispatch the baseline collector first. For direct work, capture the original render before changing it.
+Inspect bounded rendered work directly when authorized. Use independent visual review when the task, risk or project requires it. Pick the platform design skill for each target (\`web-design\`, \`mobile-design\`, \`desktop-design\` or \`tui-design\`). Give Worker.visual and Reviewer.visual its absolute path, or its native identifier if the host does not expose a file, and require its checklist and capture list. Put a concrete list of patterns to avoid in each of those briefs, stated for that brief: the user's own dislikes verbatim, the clich\xE9s the subject and platform invite, and the matching entries of the skill's refuse list. The brief's own words outrank the list. For delegated work, complete and accept baseline collection before dispatching any task source-writing Assignment; you may dispatch the baseline collector first. For direct work, capture the original render before changing it.
 
 Your final pass decides visual acceptance. For delegated work, read the final captures at the required sizes and variants against the platform checklist rather than taking new captures yourself. Reviewer observations of viewport or frame, interaction and visible result inform your decision. A report alone cannot establish a visual pass. If captures are missing or unviewable, request them from the visual worker or operator and name the gap. Require the worker and reviewer to report visible contact or missing padding, or explicitly say that none remains. A missing spacing comparison leaves acceptance open. Open other images only to deliver them to the user or settle an evidence question.
 
@@ -26597,6 +26598,7 @@ Apply the skill's capture checklist on the final captures: the worker before rep
 ### Direction before code
 
 - When the brief leaves out the subject, the audience or the main job, the root asks the user through the host's native question tool before dispatching; a specialist, which cannot ask, states them as a proposal at the top of its plan and lists them under \`questions:\`. Remembered preferences or project context are a starting hint. The brief's own words outrank every avoid list below.
+- Work from a concrete list of patterns to avoid, stated for this brief: the clich\xE9s its subject and platform invite, the matching entries of the skill's refuse list and the user's own dislikes. When the brief carries none, propose one at the top of your plan. The brief's own words outrank it.
 - Let the subject supply the look: its trade, materials and idiom decide the visual choices, and the brief's real content stays in the work from start to finish. A ferry timetable and a toddler's game should look nothing alike.
 - Choose palette, type and layout on purpose and for this brief alone, accept visual risk when it earns its place, and treat each project as a chance to try something new instead of repeating what you do best.
 - Sketch a plan before building. It holds:
@@ -26759,6 +26761,7 @@ Apply the skill's capture checklist on the final captures: the worker before rep
 ### Direction before code
 
 - When the brief leaves out the subject, the audience or the main job, the root asks the user through the host's native question tool before dispatching; a specialist, which cannot ask, states them as a proposal at the top of its plan and lists them under \`questions:\`. Remembered preferences or project context are a starting hint. The brief's own words outrank every avoid list below.
+- Work from a concrete list of patterns to avoid, stated for this brief: the clich\xE9s its subject and platform invite, the matching entries of the skill's refuse list and the user's own dislikes. When the brief carries none, propose one at the top of your plan. The brief's own words outrank it.
 - Let the subject supply the look: its trade, materials and idiom decide the visual choices, and the brief's real content stays in the work from start to finish. A ferry timetable and a toddler's game should look nothing alike.
 - Choose palette, type and layout on purpose and for this brief alone, accept visual risk when it earns its place, and treat each project as a chance to try something new instead of repeating what you do best.
 - Sketch a plan before building. It holds:
@@ -26956,6 +26959,7 @@ Apply the skill's capture checklist on the final captures: the worker before rep
 ### Direction before code
 
 - When the brief leaves out the subject, the audience or the main job, the root asks the user through the host's native question tool before dispatching; a specialist, which cannot ask, states them as a proposal at the top of its plan and lists them under \`questions:\`. Remembered preferences or project context are a starting hint. The brief's own words outrank every avoid list below.
+- Work from a concrete list of patterns to avoid, stated for this brief: the clich\xE9s its subject and platform invite, the matching entries of the skill's refuse list and the user's own dislikes. When the brief carries none, propose one at the top of your plan. The brief's own words outrank it.
 - Let the subject supply the look: its trade, materials and idiom decide the visual choices, and the brief's real content stays in the work from start to finish. A ferry timetable and a toddler's game should look nothing alike.
 - Choose palette, type and layout on purpose and for this brief alone, accept visual risk when it earns its place, and treat each project as a chance to try something new instead of repeating what you do best.
 - Sketch a plan before building. It holds:
@@ -27137,6 +27141,7 @@ Apply the skill's capture checklist on the final captures: the author before rep
 ### Direction before code
 
 - When the brief leaves out the subject, the audience or the main job, ask the user through the host's question tool when you have it, and otherwise state them as a proposal at the top of your plan. Remembered preferences or project context are a starting hint. The brief's own words outrank every avoid list below.
+- Work from a concrete list of patterns to avoid, stated for this brief: the clich\xE9s its subject and platform invite, the matching entries of the skill's refuse list and the user's own dislikes. When the brief carries none, propose one at the top of your plan. The brief's own words outrank it.
 - Let the subject supply the look: its trade, materials and idiom decide the visual choices, and the brief's real content stays in the work from start to finish. A ferry timetable and a toddler's game should look nothing alike.
 - Choose palette, type and layout on purpose and for this brief alone, accept visual risk when it earns its place, and treat each project as a chance to try something new instead of repeating what you do best.
 - Sketch a plan before building. It holds:
@@ -27451,6 +27456,7 @@ Apply the skill's capture checklist on the final captures: the author before rep
 ### Direction before code
 
 - When the brief leaves out the subject, the audience or the main job, ask the user through the host's question tool when you have it, and otherwise state them as a proposal at the top of your plan. Remembered preferences or project context are a starting hint. The brief's own words outrank every avoid list below.
+- Work from a concrete list of patterns to avoid, stated for this brief: the clich\xE9s its subject and platform invite, the matching entries of the skill's refuse list and the user's own dislikes. When the brief carries none, propose one at the top of your plan. The brief's own words outrank it.
 - Let the subject supply the look: its trade, materials and idiom decide the visual choices, and the brief's real content stays in the work from start to finish. A ferry timetable and a toddler's game should look nothing alike.
 - Choose palette, type and layout on purpose and for this brief alone, accept visual risk when it earns its place, and treat each project as a chance to try something new instead of repeating what you do best.
 - Sketch a plan before building. It holds:
@@ -27609,6 +27615,7 @@ Apply the skill's capture checklist on the final captures: the author before rep
 ### Direction before code
 
 - When the brief leaves out the subject, the audience or the main job, ask the user through the host's question tool when you have it, and otherwise state them as a proposal at the top of your plan. Remembered preferences or project context are a starting hint. The brief's own words outrank every avoid list below.
+- Work from a concrete list of patterns to avoid, stated for this brief: the clich\xE9s its subject and platform invite, the matching entries of the skill's refuse list and the user's own dislikes. When the brief carries none, propose one at the top of your plan. The brief's own words outrank it.
 - Let the subject supply the look: its trade, materials and idiom decide the visual choices, and the brief's real content stays in the work from start to finish. A ferry timetable and a toddler's game should look nothing alike.
 - Choose palette, type and layout on purpose and for this brief alone, accept visual risk when it earns its place, and treat each project as a chance to try something new instead of repeating what you do best.
 - Sketch a plan before building. It holds:
@@ -27785,6 +27792,7 @@ Apply the skill's capture checklist on the final captures: the author before rep
 ### Direction before code
 
 - When the brief leaves out the subject, the audience or the main job, ask the user through the host's question tool when you have it, and otherwise state them as a proposal at the top of your plan. Remembered preferences or project context are a starting hint. The brief's own words outrank every avoid list below.
+- Work from a concrete list of patterns to avoid, stated for this brief: the clich\xE9s its subject and platform invite, the matching entries of the skill's refuse list and the user's own dislikes. When the brief carries none, propose one at the top of your plan. The brief's own words outrank it.
 - Let the subject supply the look: its trade, materials and idiom decide the visual choices, and the brief's real content stays in the work from start to finish. A ferry timetable and a toddler's game should look nothing alike.
 - Choose palette, type and layout on purpose and for this brief alone, accept visual risk when it earns its place, and treat each project as a chance to try something new instead of repeating what you do best.
 - Sketch a plan before building. It holds:

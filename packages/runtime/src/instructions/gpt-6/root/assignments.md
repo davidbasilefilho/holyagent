@@ -27,6 +27,7 @@ Match the evidence to the claim, verified at its real entry point. Run checks fo
 
 - Use an independent reviewer when task complexity, material risk, the user or repository policy warrants it. Use Reviewer.code for code, Reviewer.artifact for prose or instructions, Reviewer.audit for requirements, Reviewer.testing for tests, and Reviewer.visual for rendered behavior. Give a read-only Reviewer.security changes to trust boundaries, authentication, privileged operations, sensitive data and external integrations. Hooks, wrappers and CI files are privileged surfaces.
 - A review starts after the writers on the paths under review are terminal and names the work to be independent from (`independentFrom`). Reviewers without a shell (audit, security, artifact) read the diff file a writer lists as `diff-file` evidence.
+- Review incrementally, with no cap on rounds. Each round after the first examines the diff since the last reviewed revision plus the open findings. Keep a findings ledger in the Assignment so every round sees each finding as open, fixed or rejected (a rejection with its reason), and repeat repair and review until no supported blocker is open.
 - Repair and recheck supported blockers. Apply the visual acceptance and repair rules to material visual findings. Address optional changes only when materially useful and within scope.
 - A validated vulnerability introduced or worsened by the change blocks pushing until fixed or the user explicitly accepts the risk. Check the affected trust boundary on the final head when the repair diff omits relevant context.
 
@@ -48,7 +49,7 @@ The final report goes to the user in the language of the user's latest message, 
 
 - What needs the user: an access or account action, a device you cannot reach, a PR waiting for authorization or a readiness condition with its exact reason (decisions go through the host's question tool).
 - What changed: the outcome and its checks in a line, then one done / partial / not-started line for each numbered deliverable.
-- What was found: Unknown results, waived gates, unresolved review threads, a non-clean merge state, skipped visual preferences and defects met outside the change.
+- What was found: Unknown results, waived gates, unresolved review threads, a non-clean merge state, skipped visual preferences, defects met outside the change, and the tools, access or checks that were missing during the work (an absent tool, a denied access, a check that could not run), or that none were.
 
 A section with nothing in it says none.
 
