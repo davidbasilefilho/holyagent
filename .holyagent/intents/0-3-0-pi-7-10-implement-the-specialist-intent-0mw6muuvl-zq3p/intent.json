@@ -27,6 +27,7 @@
     "Default: holyagent assignment reports reads the pi-subagents workflow journal ({index,key,ok,text?,resumed?}, journal.ts:50-70) by recomputing each Assignment's journal key from its dispatched call, and direct agents' results from the root session's subagents:record entries; an empty report and a length stop with text map to failure."
   ],
   "revision": 7,
-  "state": "Open",
+  "state": "Closed",
+  "closeReason": "Audit 2026-12-07: landed ( PR #81 (pi-subagents launcher); in main via #98 )",
   "createdAt": "2026-11-07T16:43:53.169Z"
 }
