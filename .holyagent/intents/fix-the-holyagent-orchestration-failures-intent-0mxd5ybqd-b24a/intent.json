@@ -3,13 +3,9 @@
   "slug": "fix-the-holyagent-orchestration-failures",
   "objective": "Fix the HolyAgent orchestration failures seen in a claude.ai cloud session (questions asked in prose, the takeover file not read, search and research routing, setup that does nothing in the cloud) and clarify every instruction so it cannot be ignored or misread.",
   "requirements": [
-    "Every question to the user goes through the host's question tool (AskUserQuestion in Claude Code); prose questions are not allowed where the tool exists.",
-    "holyagent-cli rg and fd are a fallback for environments without rg or fd; the system rg, fd, grep or find are fine.",
-    "Cloud setup: test with an environment setup script whether a cloud session reads ~/.claude/settings.json written before Claude Code starts, then implement it in holyagent setup and its skill, not in this repository's files.",
-    "Auto compaction stays Claude Code's default; setup writes no window.",
-    "Work on a dev-based branch in a worktree with one PR to dev; behavior changes start in requirements/ and reach every family with coverage."
+    "Remove holyagent-cli rg and fd and every rg/fd distribution, check and instruction from HolyAgent; agents search with whatever the platform provides (rg, fd, grep, find, host search tools)."
   ],
-  "revision": 1,
+  "revision": 2,
   "state": "Open",
   "goal": {
     "criteria": [
@@ -70,9 +66,15 @@
         "source": "addition",
         "why": "guardrail",
         "kind": "check"
+      },
+      {
+        "id": "c10",
+        "text": "na verdade se puder remover o holyagent-cli rg/fd completamente e deixar usar o que tem na plataforma. não é para ter rg/fd distribuido",
+        "source": "user",
+        "kind": "check"
       }
     ],
-    "issued": 9,
+    "issued": 10,
     "assumptions": []
   },
   "createdAt": "2026-12-07T11:04:47.078Z"
