@@ -169,7 +169,7 @@ describe("npm publication", () => {
       writeFileSync(join(dir, "packages/integrations/pi/dist/index.js"), "export default 1\n")
       writeFileSync(
         join(dir, "packages/integrations/pi/dist-standalone/package.json"),
-        JSON.stringify({ name: "holyagent-skills", version: "0.3.3", files: ["index.js"] }),
+        JSON.stringify({ name: "pi-holyagent-skills", version: "0.3.3", files: ["index.js"] }),
       )
       writeFileSync(
         join(dir, "packages/integrations/pi/dist-standalone/index.js"),
@@ -257,11 +257,11 @@ ${attach.run}
       expect(JSON.parse(manifest.stdout.toString())).toMatchObject({ name: "holyagent", version })
       // The standalone skills package is packed at the same version and published first, so a
       // repeated run still reaches the main package, which refuses a version that already exists.
-      const skills = join(dir, "runner", `holyagent-skills-${version}.tgz`)
+      const skills = join(dir, "runner", `pi-holyagent-skills-${version}.tgz`)
       const skillsManifest = Bun.spawnSync(["tar", "-xOzf", skills, "package/package.json"])
       expect(skillsManifest.exitCode).toBe(0)
       expect(JSON.parse(skillsManifest.stdout.toString())).toMatchObject({
-        name: "holyagent-skills",
+        name: "pi-holyagent-skills",
         version,
       })
       expect(
@@ -269,7 +269,7 @@ ${attach.run}
           .trim()
           .split("\n")
           .map((path) => path.replaceAll("\\", "/").split("/").at(-1)),
-      ).toEqual([`holyagent-skills-${version}.tgz`, `holyagent-${version}.tgz`])
+      ).toEqual([`pi-holyagent-skills-${version}.tgz`, `holyagent-${version}.tgz`])
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }

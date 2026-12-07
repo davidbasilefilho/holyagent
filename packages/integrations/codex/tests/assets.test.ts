@@ -18,6 +18,7 @@ import {
   SPECIALIST_SKILL_TIMING,
   standaloneSkillFiles,
 } from "../../../runtime/src/instructions/skills.ts"
+import { HILLCLIMB_REFERENCES } from "../../../runtime/tests/fixtures.ts"
 import {
   CODEX_MARKETPLACE,
   CODEX_PLUGIN,
@@ -90,13 +91,13 @@ test("the startup note loads skills proactively and routes multi-step work to hi
   expect(CODEX_STARTUP_NOTE).toContain(SPECIALIST_SKILL_TIMING)
   expect(CODEX_STARTUP_NOTE).toContain("name it in a specialist's brief")
   expect(CODEX_STARTUP_NOTE).toContain("load the HolyAgent hillclimb skill and orchestrate it")
-  expect(CODEX_STARTUP_NOTE).toContain("more than one change-and-check cycle")
+  expect(CODEX_STARTUP_NOTE).toContain("judged against a baseline over several trials")
   expect(CODEX_STARTUP_NOTE).toContain("with the user criterion as stated")
   expect(CODEX_STARTUP_NOTE).toContain(
     "in the Intent's goal when one is in use (the user's criteria verbatim, complements as marked additions, `intent baseline` before the first trial, `--serves` ids on Assignments; see the intent help)",
   )
   expect(CODEX_STARTUP_NOTE).toContain(
-    "act directly on a one-off edit, quick fix or single question",
+    "act directly on ordinary building, fixing, writing or research, a one-off edit, a quick fix, a single change and check or a single question",
   )
 })
 
@@ -267,7 +268,16 @@ test("the local marketplace lists a standalone plugin for each category beside t
       .filter((path) => path.startsWith(`plugins/${name}/skills/`))
       .map((path) => path.slice(`plugins/${name}/skills/`.length))
       .sort()
-    expect(shipped).toEqual(skills.map((skill) => `${skill}/SKILL.md`).sort())
+    expect(shipped).toEqual(
+      skills
+        .flatMap((skill) => [
+          `${skill}/SKILL.md`,
+          ...(skill === "hillclimb"
+            ? HILLCLIMB_REFERENCES.map((reference) => `${skill}/references/${reference}.md`)
+            : []),
+        ])
+        .sort(),
+    )
     for (const { path, content } of standalone)
       if (skills.includes(path.split("/")[0] ?? ""))
         expect(files.get(`plugins/${name}/skills/${path}`), path).toBe(content)
@@ -276,6 +286,6 @@ test("the local marketplace lists a standalone plugin for each category beside t
   for (const path of files.keys())
     if (SKILL_CATEGORIES.some(({ name }) => path.startsWith(`plugins/${name}/`)))
       expect(path).toMatch(
-        /^plugins\/[^/]+\/(?:\.codex-plugin\/plugin\.json|skills\/[^/]+\/SKILL\.md)$/,
+        /^plugins\/[^/]+\/(?:\.codex-plugin\/plugin\.json|skills\/[^/]+\/(?:SKILL\.md|references\/[^/]+\.md))$/,
       )
 })

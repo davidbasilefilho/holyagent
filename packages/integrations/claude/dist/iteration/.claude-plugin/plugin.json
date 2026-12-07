@@ -1,7 +1,7 @@
 {
   "name": "iteration",
   "version": "0.4.5",
-  "description": "Build, fix, improve or coordinate multi-step work toward any verifiable, comparable or observable outcome (performance, security, visual, behavior, factual accuracy, documentation, a new project) with small reversible steps judged against fixed criteria and a baseline, keeping only gains the evidence supports.",
+  "description": "Iterate on work judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate): a light check, try, keep-or-revert loop by default, with the full baseline and evidence procedure for material, risky or noisy work. Not for ordinary building, fixing or writing.",
   "author": {
     "name": "davidbasilefilho"
   },
