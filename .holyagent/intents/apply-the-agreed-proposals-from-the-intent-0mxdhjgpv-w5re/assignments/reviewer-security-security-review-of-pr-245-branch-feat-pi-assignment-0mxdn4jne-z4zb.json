@@ -1,0 +1,30 @@
+{
+  "id": "assignment-0mxdn4jne-z4zb",
+  "intentId": "intent-0mxdhjgpv-w5re",
+  "intentRevision": 4,
+  "roleTask": "Reviewer.security",
+  "slug": "security-review-of-pr-245-branch-feat-pi",
+  "objective": "Security review of PR #245 (branch feat/pi-providers, worktree /home/user/holyagent-pi-providers) against origin/dev: the new provider configurations and credentials handling for MiniMax, Z.ai and OpenCode Go, the quota header parsing from provider responses (state/quota.ts, extension after_provider_response), the affinity records written under local/affinity, and any new file, process or network surface. Exclude dev's own content brought in by the merge.",
+  "state": "Running",
+  "scope": [],
+  "constraints": [
+    "Read-only"
+  ],
+  "criteria": [
+    {
+      "text": "Every finding traces a source to a sink with file and line, a concrete exploit or leak scenario and its basis (run or read only); secrets in records or logs, path traversal in affinity ids, and header-driven denial of service are checked explicitly",
+      "blocking": true,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "high",
+    "startedAt": "2026-12-07T19:05:30.746Z"
+  },
+  "createdAt": "2026-12-07T19:05:30.746Z"
+}
