@@ -38,6 +38,7 @@
     "Default (root judgement, revisitable; research assignment-0mw94x3k2-3wq5): the OpenTUI native renderer cannot be bundled into the platform-neutral holyagent.js, and neither the Claude plugin nor the Pi package ships node_modules. The setup TUI is therefore its own bundle, built at HolyAgent build time with the @opentui/solid Bun plugin and with @opentui/*, solid-js external, and on first interactive use setup installs those packages at the exact versions the build resolved from bun.lock (embedded by the build, so deps:update keeps them current and there is no second pin table) into a HolyAgent-owned cache with the Bun Shell, then imports the TUI from there. Setup falls back to the existing line-based flow, with one line saying why, when stdout or stdin is not a TTY, CI is set, TERM is dumb, --no-tui is passed, a choice flag is given, or the install or import fails (offline). @opentui/solid, @opentui/core and solid-js enter as caret-range devDependencies with bun.lock."
   ],
   "revision": 13,
-  "state": "Open",
+  "state": "Closed",
+  "closeReason": "Audit 2026-12-07: landed ( PRs #84, #87, #90, #91, #96 (in main via #98); official Cua driver PR #154 merged to dev 2026-11-25 )",
   "createdAt": "2026-11-07T18:48:47.925Z"
 }
