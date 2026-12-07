@@ -5,7 +5,7 @@
   "roleTask": "Worker.debugging",
   "slug": "make-pr-237-branch-feat-delivery-briefs",
   "objective": "Make PR 237 (branch feat/delivery-briefs-orchestration, worktree /home/user/holyagent-instr) pass the Pi integration tests that fail in CI after the new root requirements",
-  "state": "Running",
+  "state": "Cancelled",
   "scope": [],
   "constraints": [
     "Six specialists work in parallel on this 4-core machine, each in its own worktree. Run gates as PATH=$HOME/.local/bin:$PATH bunx --no-install mise run <task>. Run only the tests of the files you change (bun test <paths>), plus mise run check and mise run lint, and mise run build when plugin or instruction sources change. Never run mise run verify or the full mise run test: the root runs the full suite once per branch, one at a time. Leave no background process.",
@@ -38,7 +38,9 @@
     "agentId": "a2f7c3eeb513b0f83",
     "model": "sonnet",
     "effort": "high",
-    "startedAt": "2026-12-07T17:06:07.630Z"
+    "startedAt": "2026-12-07T17:06:07.630Z",
+    "finishedAt": "2026-12-07T18:33:30.274Z"
   },
+  "result": "stopped",
   "createdAt": "2026-12-07T17:06:07.630Z"
 }
