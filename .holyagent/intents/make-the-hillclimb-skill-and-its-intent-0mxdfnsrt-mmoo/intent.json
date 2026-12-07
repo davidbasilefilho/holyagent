@@ -1,0 +1,57 @@
+{
+  "id": "intent-0mxdfnsrt-mmoo",
+  "slug": "make-the-hillclimb-skill-and-its",
+  "objective": "Make the hillclimb skill and its iteration workflow more efficient and adaptive, so it loads only for iterative work against a checkable criterion and costs little when it does",
+  "requirements": [],
+  "revision": 1,
+  "state": "Open",
+  "goal": {
+    "criteria": [
+      {
+        "id": "c1",
+        "text": "se puder deixar o próprio workflow do hillclimb mais eficiente e adaptativo",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c2",
+        "text": "The skill description no longer triggers for ordinary building, fixing or writing; it triggers for work that is compared against a baseline over several trials (optimize, tune, harden, reduce, raise a score) or when the user asks to iterate",
+        "source": "addition",
+        "why": "checkable",
+        "kind": "check"
+      },
+      {
+        "id": "c3",
+        "text": "Line count of each family's hillclimb SKILL.md body, with domain detail moved to references loaded only when the domain applies",
+        "source": "addition",
+        "why": "checkable",
+        "kind": "metric",
+        "threshold": "-40% or more"
+      },
+      {
+        "id": "c4",
+        "text": "A light path is the default (criterion, check, trial, report) and the full baseline/evidence procedure applies only to material, risky or noisy work",
+        "source": "addition",
+        "why": "checkable",
+        "kind": "check"
+      },
+      {
+        "id": "c5",
+        "text": "Every requirement id stays translated and covered in all four families; build and verify pass",
+        "source": "addition",
+        "why": "guardrail",
+        "kind": "check"
+      },
+      {
+        "id": "c6",
+        "text": "The standalone plugin keeps its current name, iteration, so install commands do not change again",
+        "source": "addition",
+        "why": "guardrail",
+        "kind": "check"
+      }
+    ],
+    "issued": 6,
+    "assumptions": []
+  },
+  "createdAt": "2026-12-07T15:36:32.105Z"
+}
