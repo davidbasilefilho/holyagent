@@ -5,7 +5,7 @@
   "roleTask": "Worker.implementation",
   "slug": "add-the-library-code-and-tests-for-four",
   "objective": "Add the library code and tests for four visibility features, without touching packages/runtime/src/cli or packages/runtime/src/native (a concurrent change rewrites those; the CLI wiring comes after): (1) a telemetry report over the local telemetry records: slowest commands and hooks by p50 and p95, failures by exit code, and a comparison between HolyAgent versions; (2) token accounting read from usage the host already records — Claude Code session transcripts (~/.claude/projects/**/*.jsonl, message.usage with input, output, cache read and cache creation tokens and message.model) and Pi session files (find the format in the @earendil-works/pi-coding-agent package in node_modules) — giving cumulative and per-model/provider totals split into uncached input, cache read, cache write and output, counts of image and video inputs, and per-turn averages and cumulative per-turn series; (3) a context meter computing the size of each injected part (root core, takeover, cloud identity, session reminder, Pi context parts) per family and harness against its budget, reusing the sizing the budget tests already use; (4) stale Intents: in packages/core/src/domain/reminder.ts mark each open Intent whose last activity is 7 days or more before a given now as stale in openIntentsNotice, recommending close or park for it.",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [],
   "constraints": [
     "No version-control writes; report changed paths and the exported functions the CLI wiring should call",
@@ -55,7 +55,9 @@
     "agentId": "aed025d7297670636",
     "model": "sonnet",
     "effort": "high",
-    "startedAt": "2026-12-07T18:33:06.707Z"
+    "startedAt": "2026-12-07T18:33:06.707Z",
+    "finishedAt": "2026-12-07T18:40:39.460Z"
   },
+  "result": "Library code and tests for the telemetry report, token accounting, the context meter and stale Intents, in /home/user/holyagent-tele2; CLI wiring follows after the perf merge.\nevidence:\nThe telemetry report gives p50 and p95 per command and hook, failure counts by exit code and a per-version comparison, from fixture records, as a pure function plus a text and JSON rendering: telemetry-report.test.ts, 13 pass; telemetryReport in packages/runtime/src/telemetry/report.ts.\nToken accounting reads Claude Code transcripts and Pi session files from fixtures and reports totals per model and provider split into uncached input, cache read, cache write and output, image and video input counts, per-turn averages and cumulative per-turn series; unknown fields are tolerated and secrets or message text never appear in the output: usage.test.ts, 24 pass and 1 skip (unreadable-file case cannot run as root); planted-secret test passes.\nThe context meter lists each injected part's size per family and harness and its budget, and its numbers equal what the existing budget tests measure: context-meter.test.ts, 7 pass; the Claude row equals the sessioncontext.test.ts measure and each Pi row equals piContext(\"session\", ...).length.\nopenIntentsNotice marks an Intent idle for 7 days or more as stale with a close-or-park recommendation, takes now as a parameter, and leaves the notice unchanged when none is stale: stale-intents.test.ts, 7 pass; byte-identical notice for fresh Intents and with now omitted.\nNew unit tests cover each feature with fixtures, including a stale boundary at exactly 7 days, and pass; mise run check, lint and fmt:check pass: the boundary test asserts 7 days is stale and 7 days minus 1 ms is not; check, lint and fmt:check exit 0.\n",
   "createdAt": "2026-12-07T18:33:06.707Z"
 }
