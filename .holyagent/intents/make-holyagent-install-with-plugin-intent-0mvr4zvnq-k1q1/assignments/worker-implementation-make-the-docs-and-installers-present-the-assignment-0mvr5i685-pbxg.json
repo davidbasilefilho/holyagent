@@ -5,7 +5,7 @@
   "roleTask": "Worker.implementation",
   "slug": "make-the-docs-and-installers-present-the",
   "objective": "Make the docs and installers present the three plugin commands as the only install path, shrink the installers to prerequisites, and keep packages/cli untouched for the future pi port.",
-  "state": "Ready",
+  "state": "Cancelled",
   "scope": [
     "Worktree C:/Users/david.basile/dev/holyagent-feat-plugin-only-install (branch feat/plugin-only-install). Another specialist adds `holyagent setup` and `holyagent doctor [--fix]` to the plugin runtime and the /holyagent:setup command in parallel; packages/runtime, packages/integrations/claude, .claude-plugin/marketplace.json and docs/hooks.md are theirs, do not edit them.",
     "packages/cli stays: the user said to leave it, it will be needed for the future pi port. Do not edit or delete packages/cli, bun.lock, bunfig.toml or scripts/bump-version*. Docs may still describe packages/cli as a component kept for the pi port, but must not tell users to run it to install or set up Claude Code.",
@@ -63,5 +63,6 @@
   ],
   "dependencies": [],
   "independentFrom": [],
+  "result": "work landed",
   "createdAt": "2026-10-27T20:41:35.237Z"
 }

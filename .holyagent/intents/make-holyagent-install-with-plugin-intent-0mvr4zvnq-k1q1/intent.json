@@ -19,6 +19,7 @@
     "Default: stack is PR1 fix/state-off-main (state removal, .gitignore, path-length and no-state test) on main, then PR2 feat/plugin-only-install on PR1."
   ],
   "revision": 4,
-  "state": "Open",
+  "state": "Closed",
+  "closeReason": "Audit 2026-12-07: landed ( PRs #35, #36, #37 merged to main 2026-10-30; packages/cli absent from origin/dev )",
   "createdAt": "2026-10-27T20:27:21.735Z"
 }
