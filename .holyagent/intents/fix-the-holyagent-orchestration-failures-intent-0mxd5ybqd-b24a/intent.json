@@ -7,12 +7,12 @@
     "Remove holyagent-cli rg and fd and every rg/fd distribution, check and instruction from HolyAgent; agents search with whatever the platform provides (rg, fd, grep, find, host search tools).",
     "Cloud setup: a claude.ai cloud environment setup script runs holyagent setup before Claude Code starts; probes showed cloud sessions read ~/.claude/settings.json written there. In cloud mode setup writes no marketplace or enabledPlugins entry (the platform syncs the plugin). Implemented in holyagent setup, its skill and docs, not in this repository's files.",
     "Compaction: new cloud sessions got Claude Code's model default (window 980000, threshold 784000) while Auto's ~400K came from an experiment (window 380000, threshold 367000). The user wants the new default in every HolyAgent session, so setup writes the window that matches Auto (probe 3 checks the value).",
-    "Standalone plugins (design, iteration) carry no Intent, Assignment, holyagent-cli, root or specialist wording on every host; the holyagent copies of the same skills integrate with Intents and Assignments; one generator produces both with a parity test. Default taken while the user was busy (unanswered question): Codex gets design and iteration plugins in its marketplace and Pi gets a second git-installable package in the repository, with no new npm package.",
+    "Standalone plugins (design, iteration) carry no Intent, Assignment, holyagent-cli, root or specialist wording on every host; the holyagent copies of the same skills integrate with Intents and Assignments; one generator produces both with a parity test. User's choice: Codex gets design and iteration plugins in its marketplace, and Pi gets a standalone package that is also published to npm under its own name through the release workflow (the publish itself happens only in an approved release).",
     "A Stop hook reminds the root of Intents, Assignments and goals opened or used in the session and still open, only when Claude Code reports no background task and no session cron (subagents, workflows, shells, child cloud sessions included); absent fields mean no reminder. Snooze for N stops and park with a reason are recorded only after the user approves them through the question tool.",
     "user-busy announces on entry that pending questions will be asked when the user says they are back, and asks them all through the question tool when the user returns.",
     "Work on a dev-based branch in a worktree with one PR to dev; behavior changes start in requirements/ and reach every family with coverage."
   ],
-  "revision": 9,
+  "revision": 10,
   "state": "Open",
   "goal": {
     "criteria": [
