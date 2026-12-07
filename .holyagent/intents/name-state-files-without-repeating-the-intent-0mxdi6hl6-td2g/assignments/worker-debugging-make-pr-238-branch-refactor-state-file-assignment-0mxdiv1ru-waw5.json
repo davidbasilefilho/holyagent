@@ -1,0 +1,44 @@
+{
+  "id": "assignment-0mxdiv1ru-waw5",
+  "intentId": "intent-0mxdi6hl6-td2g",
+  "intentRevision": 1,
+  "roleTask": "Worker.debugging",
+  "slug": "make-pr-238-branch-refactor-state-file",
+  "objective": "Make PR 238 (branch refactor/state-file-names, worktree /home/user/holyagent-state-names) pass the full test suite after the state file rename",
+  "state": "Running",
+  "scope": [],
+  "constraints": [
+    "Six specialists work in parallel on this 4-core machine, each in its own worktree. Run gates as PATH=$HOME/.local/bin:$PATH bunx --no-install mise run <task>. Run only the tests of the files you change (bun test <paths>), plus mise run check and mise run lint, and mise run build when plugin or instruction sources change. Never run mise run verify or the full mise run test: the root runs the full suite once per branch, one at a time. Leave no background process.",
+    "Work only in /home/user/holyagent-state-names: every ownership path is relative to it; use absolute paths and cd there in every Bash call. Never touch /home/user/holyagent, the primary checkout. Find the test files with rg in that worktree."
+  ],
+  "criteria": [
+    {
+      "text": "Each of these tests passes in /home/user/holyagent-state-names: 'the state branch > the work tree of a Running writer is kept...', 'a base branch that ignores the state folder' (2 tests), 'the first commit on a state branch that tracks nothing yet', 'staging the state files of a long history', 'the work mode > vcs commit stages...', 'a repository that tracks only the project's config.json', 'migrating .holyclaude' (2), 'migrating .holycodex' (3), 'refusals > never overwrites', and 'the packed npm package installs distinct human and structured agent CLIs' (say if this one is unrelated: it took 36 s)",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Each fix either updates a test that encodes the old file names to the new names, or fixes the product when the test shows a real defect of the rename or the migration; the report says which for each",
+      "blocking": true,
+      "dimension": "scope"
+    },
+    {
+      "text": "The tests of the changed files, mise run check and mise run lint pass",
+      "blocking": true,
+      "dimension": "regressions"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "packages",
+    "scripts"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "high",
+    "startedAt": "2026-12-07T17:06:09.210Z"
+  },
+  "createdAt": "2026-12-07T17:06:09.210Z"
+}
