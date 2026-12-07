@@ -13,7 +13,7 @@ var addTokens = (a, b) => ({
 });
 var totalTokens = (tokens) => tokens.uncachedInput + tokens.cacheRead + tokens.cacheWrite + tokens.output;
 var UNKNOWN = "unknown";
-var MODEL_ID = /^(?!.*:.*@)(?:[A-Za-z0-9_-]{1,32}\/){0,3}[A-Za-z0-9][A-Za-z0-9._:@+-]{0,63}$/;
+var MODEL_ID = /^(?=.{1,96}$)(?:[A-Za-z0-9_-]{1,32}\/){0,3}[A-Za-z0-9][A-Za-z0-9._:+-]{0,63}(?:@(?:\d{3,8}|latest|default))?$/;
 var safeName = (value) => value !== undefined && value !== null && MODEL_ID.test(value) && !looksLikeCredential(value) ? value : UNKNOWN;
 var count = (value) => typeof value === "number" && Number.isFinite(value) && value > 0 ? value : 0;
 var safeTime = (value) => {

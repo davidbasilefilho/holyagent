@@ -1978,8 +1978,8 @@ var TELEMETRY_COMMANDS = [
 import { dirname, join } from "path";
 import { fileURLToPath } from "url";
 var usageModules = () => all([
-  promise(() => import("./chunks/0a7rf475.js")),
-  promise(() => import("./chunks/admy4p5m.js"))
+  promise(() => import("./chunks/s99k5zyq.js")),
+  promise(() => import("./chunks/szc4gtcn.js"))
 ]);
 var meterModule = () => promise(() => import("./chunks/x3c82gnv.js"));
 var piRootOf = (call) => gen(function* () {

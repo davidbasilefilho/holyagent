@@ -34532,7 +34532,7 @@ var NO_TOKENS, addTokens = (a, b) => ({
 var init_event = __esm(() => {
   init_credential();
   NO_TOKENS = { uncachedInput: 0, cacheRead: 0, cacheWrite: 0, output: 0 };
-  MODEL_ID = /^(?!.*:.*@)(?:[A-Za-z0-9_-]{1,32}\/){0,3}[A-Za-z0-9][A-Za-z0-9._:@+-]{0,63}$/;
+  MODEL_ID = /^(?=.{1,96}$)(?:[A-Za-z0-9_-]{1,32}\/){0,3}[A-Za-z0-9][A-Za-z0-9._:+-]{0,63}(?:@(?:\d{3,8}|latest|default))?$/;
   MEDIA = new Set(["image", "video"]);
 });
 
@@ -34701,7 +34701,7 @@ var sessionFolders = (env) => ({
   pi: join50(piAgentDirectory(env), "sessions")
 }), MAX_SESSION_BYTES, files2 = (folder) => existsSync6(folder) ? try_2(() => [
   ...new Bun.Glob("**/*.jsonl").scanSync({ cwd: folder, absolute: true, onlyFiles: false })
-].filter((file) => statSync3(file, { throwIfNoEntry: false })?.isDirectory() !== true)).pipe(orElseSucceed2(() => [])) : succeed6([]), readText3 = (file, maxBytes) => gen2(function* () {
+]).pipe(orElseSucceed2(() => []), flatMap2((found) => filter2(found, (file) => try_2(() => statSync3(file, { throwIfNoEntry: false })?.isDirectory() !== true).pipe(orElseSucceed2(() => true))))) : succeed6([]), readText3 = (file, maxBytes) => gen2(function* () {
   const stat = yield* tryPromise2(() => Bun.file(file).stat());
   if (!stat.isFile() || stat.size > maxBytes)
     return;

@@ -39,11 +39,20 @@ export interface LoadedSessions {
 // directory with that name is no session file, so it is left out rather than counted unreadable.
 const files = (folder: string): Effect.Effect<ReadonlyArray<string>> =>
   existsSync(folder)
-    ? Effect.try(() =>
-        [
-          ...new Bun.Glob("**/*.jsonl").scanSync({ cwd: folder, absolute: true, onlyFiles: false }),
-        ].filter((file) => statSync(file, { throwIfNoEntry: false })?.isDirectory() !== true),
-      ).pipe(Effect.orElseSucceed((): ReadonlyArray<string> => []))
+    ? Effect.try(() => [
+        ...new Bun.Glob("**/*.jsonl").scanSync({ cwd: folder, absolute: true, onlyFiles: false }),
+      ]).pipe(
+        Effect.orElseSucceed((): ReadonlyArray<string> => []),
+        // Each path is checked on its own: one that cannot be measured (a symlink loop, a denied
+        // path) stays in the list for the reader to count unreadable, and leaves the rest intact.
+        Effect.flatMap((found) =>
+          Effect.filter(found, (file) =>
+            Effect.try(
+              () => statSync(file, { throwIfNoEntry: false })?.isDirectory() !== true,
+            ).pipe(Effect.orElseSucceed(() => true)),
+          ),
+        ),
+      )
     : Effect.succeed([])
 
 /**

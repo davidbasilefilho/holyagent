@@ -555,6 +555,9 @@ describe("what the files can put into the output", () => {
       "../etc/passwd",
       "https://h/x",
       "a#b",
+      "user@host",
+      "alice@corp.example.com",
+      "a@b@c",
       "a?b=c",
       "sk-abc",
       "\u001b[31mred",
@@ -637,6 +640,19 @@ describe("loading the session files of this machine", () => {
     expect(loaded.unreadable).toBe(0)
     expect(loaded.sessions).toHaveLength(1)
   })
+
+  test.skipIf(process.platform === "win32")(
+    "counts a symlink loop as unreadable and still reads the other sessions",
+    async () => {
+      const project = join(home, ".claude", "projects", "-work")
+      await mkdir(project, { recursive: true })
+      await symlink(join(project, "loop.jsonl"), join(project, "loop.jsonl"))
+      await writeFile(join(project, "ok.jsonl"), claudeFixture)
+      const loaded = await Effect.runPromise(loadSessions({ HOME: home }))
+      expect(loaded.sessions).toHaveLength(1)
+      expect(loaded.unreadable).toBe(1)
+    },
+  )
 
   test("counts a file over the size cap as unreadable and reads the others", async () => {
     const project = join(home, ".claude", "projects", "-work")

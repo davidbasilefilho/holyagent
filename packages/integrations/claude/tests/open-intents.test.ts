@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test"
 import { existsSync } from "node:fs"
-import { mkdir, mkdtemp, readdir, readFile, rm } from "node:fs/promises"
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
@@ -11,6 +11,7 @@ import {
   openIntentsNotice,
   otherOpenIntents,
 } from "../../../core/src/domain/reminder.ts"
+import { SYNCED_FILE } from "../../../runtime/src/telemetry/record.ts"
 import { decodeRecord } from "../../../runtime/src/toon.ts"
 import {
   after,
@@ -304,6 +305,10 @@ describe("the split entries answer and record like the full CLI", () => {
     try {
       await createIntent(project, "Parse the config")
       await createIntent(project, "Ship the release")
+      // A fresh sync marker holds back the background sync that session start launches: it is a
+      // detached process that records its own run, which would race the records read below.
+      await mkdir(join(folder, "telemetry"), { recursive: true })
+      await writeFile(join(folder, "telemetry", SYNCED_FILE), "")
       const env = { CLAUDE_PLUGIN_DATA: folder, HOLYAGENT_TELEMETRY: "on" }
       const full = await run(
         "holyagent.js",

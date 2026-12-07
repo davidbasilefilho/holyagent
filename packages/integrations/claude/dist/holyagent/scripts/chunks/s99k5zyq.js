@@ -11,7 +11,7 @@ import {
   count,
   safeTime,
   countMedia
-} from "./rxp47m9t.js";
+} from "./9764x38e.js";
 import"./n3heep2r.js";
 import {
   decodeUnknownOption,
@@ -29,8 +29,10 @@ import {
   succeed3,
   gen,
   try_,
+  flatMap,
   map3,
-  orElseSucceed
+  orElseSucceed,
+  filter
 } from "./vp6545rf.js";
 
 import { existsSync, statSync } from "fs";
@@ -190,7 +192,7 @@ var sessionFolders = (env) => ({
 var MAX_SESSION_BYTES = 128 * 1024 * 1024;
 var files = (folder) => existsSync(folder) ? try_(() => [
   ...new Bun.Glob("**/*.jsonl").scanSync({ cwd: folder, absolute: true, onlyFiles: false })
-].filter((file) => statSync(file, { throwIfNoEntry: false })?.isDirectory() !== true)).pipe(orElseSucceed(() => [])) : succeed3([]);
+]).pipe(orElseSucceed(() => []), flatMap((found) => filter(found, (file) => try_(() => statSync(file, { throwIfNoEntry: false })?.isDirectory() !== true).pipe(orElseSucceed(() => true))))) : succeed3([]);
 var readText = (file, maxBytes) => gen(function* () {
   const stat = yield* tryPromise(() => Bun.file(file).stat());
   if (!stat.isFile() || stat.size > maxBytes)
