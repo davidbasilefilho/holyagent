@@ -3,7 +3,7 @@
   "slug": "apply-the-agreed-proposals-from-the",
   "objective": "Apply the agreed proposals from the reviewed videos and make open work from other sessions visible at session start: end-to-end delivery in babysit, briefs and final report format, telemetry in a tracked repository outside the work, cache affinity in Pi mixed routing, and continuation of open Intents",
   "requirements": [],
-  "revision": 4,
+  "revision": 5,
   "state": "Open",
   "goal": {
     "criteria": [
@@ -122,9 +122,15 @@
         "text": "9 Design: o que evitar: briefs de design com uma lista concreta de padrões a não usar",
         "source": "user",
         "kind": "check"
+      },
+      {
+        "id": "c20",
+        "text": "usage e context deviam estar em telemetry",
+        "source": "user",
+        "kind": "check"
       }
     ],
-    "issued": 19,
+    "issued": 20,
     "assumptions": [
       "Incremental review keeps a findings ledger in the Assignment so each round sees which findings are open; there is no cap on rounds",
       "Token accounting reads usage the host already records (Claude Code transcripts, Pi session data) at turn end; no other subscription or provider is added",
