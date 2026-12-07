@@ -1,0 +1,40 @@
+{
+  "id": "assignment-0mxdi8w2c-h5m4",
+  "intentId": "intent-0mxdfnsrt-mmoo",
+  "intentRevision": 2,
+  "roleTask": "Reviewer.code",
+  "slug": "independently-review-pr-davidbasilefilho",
+  "objective": "Independently review PR davidbasilefilho/holyagent#236 (branch feat/adaptive-hillclimb at 958dc82, worktree /home/user/holyagent-hillclimb) against origin/dev for merge readiness",
+  "state": "Running",
+  "scope": [],
+  "constraints": [
+    "Read-only. Run only targeted tests (bun test <paths>); the full suite already passed in CI. Report findings with file, line and evidence, ranked by severity."
+  ],
+  "criteria": [
+    {
+      "text": "The hillclimb skill loads for work judged against a baseline over several trials or when named, takes a light path by default and loads each reference only when its domain applies, in all four families, with no rule lost from the dev version except as moved into a reference",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The npm package rename to pi-holyagent-skills is complete and consistent across the generator, workflows, tests and docs, and publishing still works for both packages; the generated outputs match a fresh build",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "The changes to scripts/standalone-parity.test.ts, packages/runtime/src/setup/codex/assets.ts and the generated JSON are correct and needed",
+      "blocking": true,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "high",
+    "startedAt": "2026-12-07T16:48:55.380Z"
+  },
+  "createdAt": "2026-12-07T16:48:55.380Z"
+}
