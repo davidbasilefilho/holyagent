@@ -5,7 +5,7 @@ The full transcript text was read in full for every video that has one, but it i
 (the videos' spoken text is copyrighted). Each section instead gives timestamped notes that paraphrase what is said
 at that point, at roughly 30–90 second granularity, with the key numbers, names, commands and steps kept.
 Each section also lists the upload date, the description's links, chapters, and the still frames captured
-from the video (40 PNGs in the `screenshots/` folder next to this file, named `v<n>_<mm>m<ss>_<topic>.png`).
+from the video (named `v<n>_<mm>m<ss>_<topic>.png`). The frames are not published; [notes.md](notes.md) describes each one.
 
 ---
 
@@ -29,6 +29,7 @@ from the video (40 PNGs in the `screenshots/` folder next to this file, named `v
 - Transcript: available, read complete (0:00 → 38:37, 299 segments)
 
 ### Notes
+
 - [0:00] Opus 5.5 has "one-shotted" him: its mix of capability, focus and price is addicting. Usually his advice is practical; this video indulges the "token furnace" side, going further than his token-maxing video.
 - [0:39] Normal projects (T3 Code, T3 OS) cost about $2–8 per prompt. This video is about three projects where one prompt burns hundreds of dollars and runs for weeks, sometimes costing more in compute than tokens.
 - [1:29] Projects: TS Rust (TypeScript compiler rewritten in Rust, 4–10x faster builds) and Lust (a cargo drop-in compiling a subset of Rust 100x+ faster). Topic: the strategies that let Claude run "forever" on things that seemed impossible weeks ago.
@@ -86,6 +87,7 @@ from the video (40 PNGs in the `screenshots/` folder next to this file, named `v
 - Transcript: available, read complete (0:00 → 30:34, 242 segments)
 
 ### Notes
+
 - [0:00] A whole video about three markdown files that changed how he builds: sol loop, full send, full stop. They codify behaviors he kept repeating; about half his T3 Code threads use one, and nearly every merged one does.
 - [1:01] Sponsor segment (WorkOS): auth is what even OpenAI and Anthropic buy from a vendor; enterprise SSO admin portal, built-in MCP auth, an agent sign-up standard built with Cloudflare and Firecrawl, one-click with AuthKit.
 - [2:24] Skill management: a "fleet" repo (the only repo he opens in VS Code) tracks all machines he controls via T3 Code and syncs auth, skills and MCPs. Folders split skills by scope: Claude-only, this-machine-only ("command center"), everywhere. Most used: sol loop, full send, full stop, plus PR skills (file PR, babysit PR, leave PR comments — agents must state their model and that they comment on his behalf). Occasionally Matt Pocock's "grilling" skill.
@@ -147,6 +149,7 @@ from the video (40 PNGs in the `screenshots/` folder next to this file, named `v
 - Transcript: available, read complete (0:00 → 28:34, 219 segments)
 
 ### Notes
+
 - [0:00] Opus 5.5 keeps impressing him (code quality, pleasant to work with, stays on task) as long as you avoid Max reasoning. He reads a guide by Addy Osmani (ex-Chrome team, now at Anthropic) on getting the most from it.
 - [0:57] Sponsor segment (Browserbase): agents lack most web data; search and fetch APIs, real browsing for signed-in actions, CAPTCHAs, auth; says Google's computer-use demo repo recommends it.
 - [2:28] The guide: Opus 5.5 works for longer alone, reports plainly what it did, and thinks before every reply. Three things to try first: (1) hand over the whole task with a defined done state (his "prompt wider"): e.g., build it with these three things, verify with a screenshot, then file a PR; (2) delete "think carefully" lines; (3) when long runs end, first read what it needs from you.
@@ -198,6 +201,7 @@ from the video (40 PNGs in the `screenshots/` folder next to this file, named `v
 - Transcript: available, read complete (0:00 → 31:35, 244 segments)
 
 ### Notes
+
 - [0:00] "Prompt engineering" hype was wrong. Engineers prompt badly not from too little engineering but from over-engineering, and from not stepping back to rethink what the computer can do for them. Most people don't ask agents for enough. Prompted by a conversation with a recent YC founder.
 - [1:47] Sponsor segment (Macroscope): code review plus a team dashboard (who ships what, per-contributor merge stats); custom review agents defined as markdown in a `macroscope` folder, e.g. a "UI consistency" agent that runs on PRs touching certain files (excluding tests) to stop duplicate components.
 - [3:37] The "normie mindset": XKCD "is the photo in a national park" (easy) vs "is it a bird" (needed research, pre-AI). Engineers now have the opposite problem: thinking in code, they don't realize what they can simply ask an agent for.
@@ -250,6 +254,7 @@ from the video (40 PNGs in the `screenshots/` folder next to this file, named `v
 - Transcript: available, read complete (0:00 → 1:06:31, 522 segments). Note: the video is a long, partly drunk-on-camera stream edit with some crude jokes; notes keep the substance.
 
 ### Notes
+
 - [0:00] Opening question: how many agent threads are running right now? Under five means you're missing out. Calls it the video Anthropic doesn't want you to see. Ban experience: across 30+ Claude accounts among him and friends, one friend was banned twice (registered on a VPN with someone else's business card), reinstated quickly.
 - [1:31] Sponsor segment (Parallel): fast, accurate search API (~1 s vs 6+ s for OpenAI's in his demo), monitors for page changes, synthesized responses, extract endpoint (handles JS-heavy pages), MCP; 5,000 free requests/month and $80 sign-up credit.
 - [2:43] Plan: getting more tokens, accessing them, using them well, using them "poorly", and using them while asleep. Goal is to show how he thinks (he does 100+ PRs/day part-time), not a formula. Pre-empts critics: these strategies are used at large companies (friends at AWS, Microsoft, Fortune 500s use personal subs); worst case he puts in ~$1,000 per ~$50,000 of tokens.
@@ -322,6 +327,7 @@ from the video (40 PNGs in the `screenshots/` folder next to this file, named `v
 - Transcript: available, read complete (0:00 → 23:31, 181 segments)
 
 ### Notes
+
 - [0:00] Instead of fighting hallucination, push agents to do things that seem impossible. Prompted by a tweet from Lauren (@poteto): prompts should feel a little delusional — e.g., make it 100x faster, delete half the codebase without breaking anything, turn every past bug into a property test, find all implicit invariants and prove them or find counterexamples.
 - [0:44] He had Neon review his agent history and score his "psychosis": 7.5/10 overall, up to 9.5 in some categories, plus a jab at his sleep schedule. The video shows real, practical examples.
 - [1:27] Sponsor segment (Blacksmith): don't self-host CI; CI load is bursty (T3 Code CI peaks ~550 vCPUs, e.g. on Nov 30) so you either queue slowly or pay for idle machines; customer data shows queue P95s and jobs waiting >1 min dropping sharply after moving.
