@@ -5,7 +5,7 @@
   "roleTask": "Worker.implementation",
   "slug": "change-holyagent-s-instructions-so-the",
   "objective": "Change HolyAgent's instructions so the root orchestrates in parallel by default, delivers PRs end to end, writes briefs and reports in the new format, asks about other sessions' open Intents at the start, and keeps the state-durability rules without the handoff command",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [],
   "constraints": [
     "Six specialists work in parallel on this 4-core machine, each in its own worktree. Run gates as PATH=$HOME/.local/bin:$PATH bunx --no-install mise run <task>. Run only the tests of the files you change (bun test <paths>), plus mise run check and mise run lint, and mise run build when plugin or instruction sources change. Never run mise run verify or the full mise run test: the root runs the full suite once per branch, one at a time. Leave no background process.",
@@ -58,7 +58,9 @@
     "agentId": "add55580a428f2ba9",
     "model": "sonnet",
     "effort": "high",
-    "startedAt": "2026-12-07T16:47:55.629Z"
+    "startedAt": "2026-12-07T16:47:55.629Z",
+    "finishedAt": "2026-12-07T17:01:13.023Z"
   },
+  "result": "result: all six criteria met in /home/user/holyagent-instr: R-PARALLEL, R-PARALLEL-PLAN, R-PARALLEL-CHECKS, R-DELIVER, R-BRIEF, R-FINAL-REPORT, R-PHASE-QUESTIONS, R-EFFORT-TEXT, R-OPEN-INTENTS, R-STATE-DURABILITY(-ROUTE) in four families and coverage; build, check, lint, fmt pass; 1109 targeted tests pass.\n",
   "createdAt": "2026-12-07T16:47:55.629Z"
 }
