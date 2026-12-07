@@ -37,6 +37,8 @@ beforeEach(async () => {
     NO_COLOR: "",
     FORCE_COLOR: "1",
     CI: "",
+    // A claude.ai cloud session skips the interactive screens; the child is a local terminal.
+    CLAUDE_CODE_REMOTE: "",
   }
 })
 afterEach(() => remove())

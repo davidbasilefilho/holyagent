@@ -225,7 +225,7 @@ describe("holyagent setup --undo", () => {
     expect(report.lines).toContain("- includeGitInstructions: removed false")
     expect(report.lines).toContain('- permissions.deny: removed ["WebSearch","WebFetch"]')
     expect(report.lines).toContain('- modelSettings.claude-opus-5-5.effortLevel: removed "high"')
-    expect(report.lines.at(-1)).toBe("removed 9")
+    expect(report.lines.at(-1)).toBe("removed 11")
     // Every parent setup filled is dropped; the user's own key stays.
     expect(await readJson(projectFile())).toEqual({ theme: "dark" })
     // The user scope still holds its keys.
@@ -323,7 +323,7 @@ describe("holyagent setup --undo", () => {
     expect(again.lines.at(-1)).toBe("no changes")
     expect(await readJson(projectFile())).toEqual({ includeGitInstructions: false })
     // The local record survived.
-    expect((await runSetup("local", { undo: true })).lines.at(-1)).toBe("removed 7")
+    expect((await runSetup("local", { undo: true })).lines.at(-1)).toBe("removed 9")
   })
 
   test("clears a recorded git answer with the rest of the record, so the question is open again", async () => {
@@ -363,7 +363,7 @@ describe("holyagent setup --undo", () => {
     await runSetup("local")
     const before = await Bun.file(localFile()).text()
     const report = await runSetup("local", { undo: true, dryRun: true })
-    expect(report.lines.at(-1)).toBe("dry run: would remove 7, nothing written")
+    expect(report.lines.at(-1)).toBe("dry run: would remove 9, nothing written")
     expect(await Bun.file(localFile()).text()).toBe(before)
   })
 
@@ -383,7 +383,7 @@ describe("holyagent setup --undo", () => {
   test("undoing the user scope removes the same set that setup added", async () => {
     await runSetup("user")
     const report = await runSetup("user", { undo: true })
-    expect(report.lines.at(-1)).toBe("removed 7")
+    expect(report.lines.at(-1)).toBe("removed 9")
     expect(await readJson(userFile())).toEqual({})
   })
 
@@ -628,7 +628,7 @@ describe("--scope as a command flag", () => {
 
     const undone = await cli(["setup", "--scope", "project", "--undo"], nested())
     expect(undone.code).toBe(0)
-    expect(undone.stdout).toEndWith("removed 6\n")
+    expect(undone.stdout).toEndWith("removed 8\n")
     expect(await readJson(file)).toEqual({})
   })
 
@@ -1254,10 +1254,13 @@ describe("holyagent setup and the compaction window earlier versions wrote", () 
     }
   }
 
-  test("a fresh setup writes no window", async () => {
+  test("a fresh setup writes the top-level window and no per-model window", async () => {
     const report = await runSetup("project")
-    expect(report.lines.some((line) => line.includes("autoCompactWindow"))).toBe(false)
-    expect(JSON.stringify(await readJson(projectFile()))).not.toContain("autoCompactWindow")
+    expect(report.lines).toContain("+ autoCompactWindow: added 400000")
+    expect(report.lines.some((line) => line.includes(WINDOW))).toBe(false)
+    const written = await readJson(projectFile())
+    expect(written["autoCompactWindow"]).toBe(400000)
+    expect(written).not.toHaveProperty("modelSettings")
     expect(await recordsWindow()).toBe(false)
   })
 
@@ -1265,7 +1268,7 @@ describe("holyagent setup and the compaction window earlier versions wrote", () 
     await seed({})
     const report = await runSetup("project", PLAIN)
     expect(report.lines).toContain(
-      `- ${WINDOW}: removed 450000 (Claude Code's Auto compaction applies)`,
+      `- ${WINDOW}: removed 450000 (the top-level autoCompactWindow applies)`,
     )
     expect(report.lines.at(-1)).toBe("removed 1")
     expect(await readJson(projectFile())).not.toHaveProperty("modelSettings")
@@ -1335,7 +1338,7 @@ describe("holyagent setup and the compaction window earlier versions wrote", () 
     const record = await Bun.file(recordFile()).text()
     const report = await runSetup("project", { ...PLAIN, dryRun: true })
     expect(report.lines).toContain(
-      `- ${WINDOW}: removed 450000 (Claude Code's Auto compaction applies)`,
+      `- ${WINDOW}: removed 450000 (the top-level autoCompactWindow applies)`,
     )
     expect(report.lines.at(-1)).toBe("dry run: would remove 1, nothing written")
     expect(await Bun.file(projectFile()).text()).toBe(file)

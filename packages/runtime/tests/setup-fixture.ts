@@ -26,18 +26,21 @@ export const installPrograms = async (home: string): Promise<string> => {
 
 /**
  * Writes the user settings of a Claude Code folder with every required key set, and the git
- * recommendation answered with `includeGitInstructions: false` unless `gitAnswered` is false.
+ * recommendation answered with `includeGitInstructions: false` unless `gitAnswered` is false. With
+ * `cloud`, the keys of a claude.ai cloud session: no marketplace and plugin entries.
  */
 export const writeCompleteSettings = async (
   claudeDirectory: string,
-  options: { readonly gitAnswered?: boolean } = {},
+  options: { readonly gitAnswered?: boolean; readonly cloud?: boolean } = {},
 ): Promise<string> => {
   await mkdir(claudeDirectory, { recursive: true })
   const file = join(claudeDirectory, "settings.json")
   const choices = options.gitAnswered === false ? {} : { gitInstructions: "apply" as const }
   await writeFile(
     file,
-    JSON.stringify(applyDefaults({}, userSettingsDefaults("1h", choices)).merged),
+    JSON.stringify(
+      applyDefaults({}, userSettingsDefaults("1h", choices, options.cloud === true)).merged,
+    ),
   )
   return file
 }

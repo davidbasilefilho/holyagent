@@ -104,6 +104,8 @@ const SETTINGS_KEYS = [
   "attribution.sessionUrl",
   "includeGitInstructions",
   "subagentPromptCacheTtl",
+  "autoCompactWindow",
+  "env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE",
   "extraKnownMarketplaces.holyagent",
   "enabledPlugins.holyagent@holyagent",
 ]
@@ -130,7 +132,8 @@ describe("holyagent setup", () => {
     expect(settings.enabledPlugins).toEqual({ "holyagent@holyagent": true })
     expect(settings).not.toHaveProperty("permissions")
     expect(settings).not.toHaveProperty("modelSettings")
-    expect(report.lines.some((line) => line.includes("autoCompactWindow"))).toBe(false)
+    expect(settings.autoCompactWindow).toBe(400000)
+    expect(settings.env).toEqual({ CLAUDE_AUTOCOMPACT_PCT_OVERRIDE: "97" })
   })
 
   test("without an answer, the git recommendation is a note, not a missing key, and nothing is written for it", async () => {
@@ -236,9 +239,9 @@ describe("holyagent setup", () => {
     )
     expect(report.ok).toBe(true)
     expect(report.lines).toContain("~ includeGitInstructions: kept true (recommended false)")
-    expect(
-      report.lines.some((line) => /permissions|effortLevel|autoCompactWindow/.test(line)),
-    ).toBe(false)
+    expect(report.lines.some((line) => /permissions|effortLevel|modelSettings/.test(line))).toBe(
+      false,
+    )
     const settings = await readJson(settingsFile())
     expect(settings).toMatchObject({
       includeGitInstructions: true,
@@ -405,10 +408,11 @@ describe("holyagent setup", () => {
     expect(shell.lines()).toEqual([bunAdd("ctx7")])
     expect(report.ok).toBe(true)
     expect(report.lines.filter((line) => line.startsWith("- "))).toEqual([])
+    // claude.ai syncs the plugin itself, so no marketplace or plugin entry is written.
     expect(Object.keys(await readJson(settingsFile())).toSorted()).toEqual([
       "attribution",
-      "enabledPlugins",
-      "extraKnownMarketplaces",
+      "autoCompactWindow",
+      "env",
       "includeGitInstructions",
       "subagentPromptCacheTtl",
     ])
@@ -422,8 +426,10 @@ describe("this repository's settings", () => {
     ).json()) as Record<string, unknown>
     const { merged } = applyDefaults({}, userSettingsDefaults("1h", APPLY_GIT))
     const install = ["extraKnownMarketplaces", "enabledPlugins"]
+    // The compaction defaults reach this repository's sessions through each developer's user settings.
+    const compaction = ["autoCompactWindow", "env"]
     for (const key of Object.keys(merged))
-      if (!install.includes(key)) expect(project[key]).toEqual(merged[key])
+      if (![...install, ...compaction].includes(key)) expect(project[key]).toEqual(merged[key])
     // A plugin installed by the repository would shadow the one each developer installs.
     for (const key of install) expect(project).not.toHaveProperty(key)
   })

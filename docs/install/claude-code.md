@@ -30,7 +30,21 @@ For an explicit local root launch, use `claude --agent holyagent:holyagent` in t
 
 Anthropic documents account-level plugin access for its hosted sessions. If the account permits adding a marketplace, add `davidbasilefilho/holyagent` in [Claude plugin settings](https://claude.ai/customize/plugins), enable HolyAgent there, and start a fresh Claude Code cloud session. An existing local or user-scope installation does not carry over. Repository settings may supply documented project configuration where the session reads them, but a settings entry alone is not an installation receipt. Do not change account or organization controls to get around a disallowed marketplace. [Plugins in cloud sessions](https://code.claude.com/docs/en/plugins/install#cloud-session) · [Cloud sessions](https://code.claude.com/docs/en/claude-code-on-the-web)
 
-Use the existing cloud environment's Bun to run the plugin's hooks. Where the session reads the intended settings scope, review `/holyagent:setup --dry-run` from the loaded plugin before applying it. The bundled cloud route does not provision ctx7. Verify documentation-tool readiness separately and report it as unverified if unavailable. A setup script or a project settings file does not by itself enable an account plugin or verify native discovery. Follow the same account marketplace for updates and verify the selected version in a new session.
+Use the existing cloud environment's Bun to run the plugin's hooks. A setup script or a project settings file does not by itself enable an account plugin or verify native discovery. Follow the same account marketplace for updates and verify the selected version in a new session.
+
+### The environment's setup script
+
+The plugin cannot set the user settings HolyAgent needs, and a running cloud session cannot change the ones it already read. The claude.ai environment can: its setup script runs as root before Claude Code starts, and the `~/.claude/settings.json` it writes is read by every session started afterwards (measured on 2026-12-07 with Claude Code 2.1.337). In the environment's settings, add this line as the setup script:
+
+```sh
+bunx --bun holyagent@latest setup claude --cloud --non-interactive
+```
+
+`--cloud` is chosen automatically when `CLAUDE_CODE_REMOTE=true`. The command never prompts. It writes `attribution`, `subagentPromptCacheTtl`, `autoCompactWindow: 400000` and `env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE: "97"` where they are unset and never over a value you set, and it installs ctx7 and checks anonymous documentation like any other setup. It writes no `extraKnownMarketplaces` or `enabledPlugins`: claude.ai syncs the plugin itself, and a second install from the GitHub marketplace is redundant. Add `--git-instructions apply` or `--git-instructions keep` to answer the git recommendation, which the script cannot ask.
+
+- A session that is already running keeps the settings it started with. Settings written during it, by `holyagent setup` or `holyagent doctor --fix`, apply only to sessions started afterwards.
+- While setup is incomplete, the SessionStart notice and `holyagent doctor` say so and name this line. They stop once the settings and ctx7 are in place, and a cloud check does not ask for the plugin entries.
+- A setup script that exits non-zero stops the session from starting, and `setup` exits 1 when any step fails. If the environment's network blocks the package registry or Context7, add `--skip-ctx7` (readiness stays unverified) or end the line with `|| true`.
 
 ## Standalone skills
 

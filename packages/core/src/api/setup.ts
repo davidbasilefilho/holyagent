@@ -40,6 +40,7 @@ export const schemas = {
   setup: Schema.Struct({
     subagentCacheTtl: Schema.Literals(CACHE_TTLS),
     claude: Schema.optionalKey(ClaudeChoices),
+    cloud: Schema.optionalKey(Schema.Boolean),
     t3Workflow: Schema.optionalKey(Schema.Boolean),
     target: Schema.optionalKey(Schema.Literals(SETUP_TARGETS)),
     installedPackageRoot: Schema.optionalKey(Schema.String),

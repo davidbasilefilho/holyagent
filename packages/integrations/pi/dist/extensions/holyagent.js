@@ -17483,19 +17483,28 @@ var removeRecorded = fn2("removeRecorded")(function* (env, file, removed) {
 
 var MARKETPLACE = { name: "holyagent", repo: "davidbasilefilho/holyagent" };
 var PLUGIN_ID = `${MARKETPLACE.name}@${MARKETPLACE.name}`;
+var CLOUD_SETUP_COMMAND = "bunx --bun holyagent@latest setup claude --cloud --non-interactive";
+var CLOUD_FIX = `add the line \`${CLOUD_SETUP_COMMAND}\` as the claude.ai environment's setup script; it takes effect from the next new session`;
 var CACHE_TTLS = ["1h", "5m"];
+var COMPACT_WINDOW = 400000;
+var COMPACT_PERCENT_VARIABLE = "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE";
+var COMPACT_PERCENT = "97";
 var LEGACY_ROOT_MODEL = "claude-opus-5-5";
-var userSettingsDefaults = (subagentCacheTtl, choices = {}) => [
+var userSettingsDefaults = (subagentCacheTtl, choices = {}, cloud = false) => [
   { path: ["attribution", "commit"], value: "" },
   { path: ["attribution", "pr"], value: "" },
   { path: ["attribution", "sessionUrl"], value: false },
   ...choices.gitInstructions === "apply" ? [{ path: ["includeGitInstructions"], value: false }] : [],
   { path: ["subagentPromptCacheTtl"], value: subagentCacheTtl },
-  {
-    path: ["extraKnownMarketplaces", MARKETPLACE.name],
-    value: { source: { source: "github", repo: MARKETPLACE.repo } }
-  },
-  { path: ["enabledPlugins", PLUGIN_ID], value: true }
+  { path: ["autoCompactWindow"], value: COMPACT_WINDOW },
+  { path: ["env", COMPACT_PERCENT_VARIABLE], value: COMPACT_PERCENT },
+  ...cloud ? [] : [
+    {
+      path: ["extraKnownMarketplaces", MARKETPLACE.name],
+      value: { source: { source: "github", repo: MARKETPLACE.repo } }
+    },
+    { path: ["enabledPlugins", PLUGIN_ID], value: true }
+  ]
 ];
 var gitInstructionsPending = fn2("gitInstructionsPending")(function* (env, file) {
   return yield* gitRecommendationOpen(env, file, yield* readJsonObject(file));
@@ -17538,7 +17547,7 @@ var retireWindow = fn2("retireWindow")(function* (env, file, existing) {
   const [settings] = take(existing, path, 0, value);
   return {
     settings,
-    line: `- ${name}: removed ${show3(current)} (Claude Code's Auto compaction applies)`,
+    line: `- ${name}: removed ${show3(current)} (the top-level autoCompactWindow applies)`,
     removed: true,
     forget: true
   };
@@ -17548,7 +17557,7 @@ var mergeUserSettings = fn2("mergeUserSettings")(function* (options) {
   const read = yield* readJsonObject(file);
   const retirement = yield* retireWindow(env, file, read);
   const choice = options.choices?.gitInstructions;
-  const defaults = userSettingsDefaults(options.subagentCacheTtl, options.choices);
+  const defaults = userSettingsDefaults(options.subagentCacheTtl, options.choices, options.cloud === true);
   const { merged, entries } = applyDefaults(retirement.settings, defaults);
   const names = new Set(entries.filter((entry) => entry.status === "added").map((entry) => entry.path));
   const added = names.size;
@@ -17664,9 +17673,9 @@ var undoUserSettings = fn2("undoUserSettings")(function* (options) {
   const summary = removed === 0 ? "no changes" : options.dryRun ? `dry run: would remove ${removed}, nothing written` : `removed ${removed}`;
   return [file, ...removals.map(describeRemoval), summary];
 });
-var missingSettingKeys = fn2("missingSettingKeys")(function* (file) {
+var missingSettingKeys = fn2("missingSettingKeys")(function* (file, cloud = false) {
   const existing = yield* readJsonObject(file);
-  return applyDefaults(existing, userSettingsDefaults("1h")).entries.filter((entry) => entry.status === "added").map((entry) => entry.path);
+  return applyDefaults(existing, userSettingsDefaults("1h", {}, cloud)).entries.filter((entry) => entry.status === "added").map((entry) => entry.path);
 });
 
 var T3_STORAGE_CLEANUP = {
@@ -19807,6 +19816,7 @@ var setup = fn2("setup")(function* (sourceEnv, options) {
     return { lines, ok: !lines.some((line) => line.startsWith("! ")) };
   }
   const cloud = inCloudSession(env);
+  const cloudSettings = cloud || options.cloud === true;
   const piLauncher = {
     cwd: piOptions.cwd,
     ...piOnly ? { t3Settings: t3SettingsFile(env) } : {},
@@ -19942,8 +19952,13 @@ var setup = fn2("setup")(function* (sourceEnv, options) {
         file,
         subagentCacheTtl: options.subagentCacheTtl,
         ...options.claude === undefined ? {} : { choices: options.claude },
+        cloud: cloudSettings,
         dryRun: options.dryRun
-      })))
+      }).pipe(map4((lines) => cloudSettings ? [
+        ...lines.slice(0, 1),
+        hint("cloud: marketplace and plugin entries are not written, because claude.ai installs the plugin"),
+        ...lines.slice(1)
+      ] : lines))))
     ]
   ];
   const total = plan.filter((step) => ("run" in step)).length;
@@ -19985,15 +20000,15 @@ var checkCtx7 = (env, fix = FIX) => gen2(function* () {
       return fail9("ctx7", `not found on PATH, in Bun's bin directory, or installed by mise; ${fix}`);
   }
 });
-var fixFor2 = (scope) => scope === "user" ? FIX : `run /holyagent:setup --scope ${scope}, or \`holyagent doctor --fix --scope ${scope}\``;
-var checkSettings = (file, scope) => missingSettingKeys(file).pipe(map4((missing) => missing.length === 0 ? pass("settings", file) : fail9("settings", `${file} lacks ${missing.join(", ")}; ${fixFor2(scope)}`)), catchTag2("SetupFailure", (error) => succeed6(fail9("settings", error.message))));
+var fixFor2 = (scope, cloud) => scope === "user" ? cloud ? CLOUD_FIX : FIX : `run /holyagent:setup --scope ${scope}, or \`holyagent doctor --fix --scope ${scope}\``;
+var checkSettings = (file, scope, cloud) => missingSettingKeys(file, cloud).pipe(map4((missing) => missing.length === 0 ? pass("settings", file) : fail9("settings", `${file} lacks ${missing.join(", ")}; ${fixFor2(scope, cloud)}`)), catchTag2("SetupFailure", (error) => succeed6(fail9("settings", error.message))));
 var checkGitRecommendation = (env, file, scope) => gitInstructionsPending(env, file).pipe(map4((open) => open ? [
   gitNote(scope === "user" ? "answer it with /holyagent:setup" : `answer it with /holyagent:setup --scope ${scope}`)
 ] : []), orElseSucceed2(() => []));
 var checks = (env, file, scope) => all2([
   checkBun,
-  checkCtx7(env),
-  checkSettings(file, scope),
+  checkCtx7(env, inCloudSession(env) ? `run holyagent doctor --fix here, and ${CLOUD_FIX}` : FIX),
+  checkSettings(file, scope, inCloudSession(env)),
   checkGitRecommendation(env, file, scope)
 ]).pipe(map4(([bun, ctx7, settings, git]) => [bun, ctx7, settings, ...git]));
 var doctor = fn2("doctor")(function* (env, options) {
@@ -20049,7 +20064,14 @@ var doctor = fn2("doctor")(function* (env, options) {
   const before = yield* checks(env, file, scope);
   const failing = (name) => before.some((line) => line.startsWith(`FAIL ${name}:`));
   const fixes = options.fix && failing("ctx7") ? yield* asStep("ctx7", installCtx7(env, false, true, cwd)) : [];
-  const settingsFixes = options.fix && failing("settings") ? yield* asStep(`${scope} settings`, mergeUserSettings({ env, file, subagentCacheTtl: "1h", recommend: false, dryRun: false })) : [];
+  const settingsFixes = options.fix && failing("settings") ? yield* asStep(`${scope} settings`, mergeUserSettings({
+    env,
+    file,
+    subagentCacheTtl: "1h",
+    recommend: false,
+    cloud,
+    dryRun: false
+  })) : [];
   const ran = [...fixes, ...settingsFixes];
   const lines = noted([
     ...ran.length === 0 ? before : [...ran, ...yield* checks(env, file, scope)],
@@ -20086,6 +20108,7 @@ var schemas4 = {
   setup: Struct({
     subagentCacheTtl: Literals(CACHE_TTLS),
     claude: optionalKey2(ClaudeChoices),
+    cloud: optionalKey2(Boolean3),
     t3Workflow: optionalKey2(Boolean3),
     target: optionalKey2(Literals(SETUP_TARGETS)),
     installedPackageRoot: optionalKey2(String5),
@@ -20095,7 +20118,6 @@ var schemas4 = {
     dryRun: Boolean3,
     skipCtx7: Boolean3,
     verifyAnonymousCtx7: optionalKey2(Boolean3),
-    searchPreparation: optionalKey2(Boolean3),
     scope: optionalKey2(Literals(SCOPES)),
     undo: optionalKey2(Boolean3),
     worktrees: optionalKey2(Boolean3),

@@ -27,6 +27,20 @@ export const MARKETPLACE = { name: "holyagent", repo: "davidbasilefilho/holyagen
 /** The plugin id Claude Code uses, `plugin@marketplace`. */
 export const PLUGIN_ID = `${MARKETPLACE.name}@${MARKETPLACE.name}`
 
+/**
+ * The command a claude.ai environment runs as its setup script: it runs as root before Claude Code
+ * starts, and the user settings it writes are read by every session started afterwards.
+ */
+export const CLOUD_SETUP_COMMAND =
+  "bunx --bun holyagent@latest setup claude --cloud --non-interactive"
+
+/**
+ * What to do about incomplete setup in a claude.ai cloud session, where nothing a running session
+ * writes reaches that session: set the environment's setup script. One line, so it joins a notice
+ * or a doctor line as it is.
+ */
+export const CLOUD_FIX = `add the line \`${CLOUD_SETUP_COMMAND}\` as the claude.ai environment's setup script; it takes effect from the next new session`
+
 /** Prompt cache lifetimes Claude Code accepts for `subagentPromptCacheTtl`. */
 export const CACHE_TTLS = ["1h", "5m"] as const
 
@@ -34,9 +48,26 @@ export const CACHE_TTLS = ["1h", "5m"] as const
 export type CacheTtl = (typeof CACHE_TTLS)[number]
 
 /**
+ * HolyAgent's default compaction window in tokens, written as the top-level `autoCompactWindow`.
+ * With {@link COMPACT_PERCENT} it reproduces the window, effective window and threshold of Claude
+ * Code's Auto experiment (400000, 380000 and 367000 tokens) in every session.
+ */
+export const COMPACT_WINDOW = 400000
+
+const COMPACT_PERCENT_VARIABLE = "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE"
+
+/**
+ * HolyAgent's default `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE`, the percent of the effective window at
+ * which Claude Code compacts, written under the settings' `env`. A string, as Claude Code reads
+ * environment variables.
+ */
+export const COMPACT_PERCENT = "97"
+
+/**
  * The model Claude Code keyed the `modelSettings` entry of the root by, `claude-opus-5-5`. Earlier
- * versions of setup wrote `effortLevel` and `autoCompactWindow` there; setup no longer writes
- * either and only takes back what its record shows it added.
+ * versions of setup wrote `effortLevel` and a 450000 `autoCompactWindow` there; setup no longer
+ * writes either (the window is now the top-level {@link COMPACT_WINDOW}) and only takes back what
+ * its record shows it added.
  */
 const LEGACY_ROOT_MODEL = "claude-opus-5-5"
 
@@ -51,13 +82,17 @@ export interface ClaudeChoices {
 }
 
 /**
- * The user settings `holyagent setup` makes sure exist: the keys a plugin cannot set itself, plus
- * `includeGitInstructions: false` once the user chose to apply it. No compaction window is written:
- * Claude Code's Auto default applies (see {@link retireWindow}).
+ * The user settings `holyagent setup` makes sure exist: the keys a plugin cannot set itself, the
+ * compaction defaults ({@link COMPACT_WINDOW} and {@link COMPACT_PERCENT}, which hold HolyAgent's
+ * window in every session and never replace a value the user set), plus `includeGitInstructions:
+ * false` once the user chose to apply it. In a claude.ai cloud session (`cloud`) the marketplace
+ * and plugin entries are left out: claude.ai syncs the plugin itself, and a second install from the
+ * GitHub marketplace is redundant.
  */
 export const userSettingsDefaults = (
   subagentCacheTtl: CacheTtl,
   choices: ClaudeChoices = {},
+  cloud = false,
 ): ReadonlyArray<Default> => [
   { path: ["attribution", "commit"], value: "" },
   { path: ["attribution", "pr"], value: "" },
@@ -66,11 +101,17 @@ export const userSettingsDefaults = (
     ? [{ path: ["includeGitInstructions"], value: false } satisfies Default]
     : []),
   { path: ["subagentPromptCacheTtl"], value: subagentCacheTtl },
-  {
-    path: ["extraKnownMarketplaces", MARKETPLACE.name],
-    value: { source: { source: "github", repo: MARKETPLACE.repo } },
-  },
-  { path: ["enabledPlugins", PLUGIN_ID], value: true },
+  { path: ["autoCompactWindow"], value: COMPACT_WINDOW },
+  { path: ["env", COMPACT_PERCENT_VARIABLE], value: COMPACT_PERCENT },
+  ...(cloud
+    ? []
+    : [
+        {
+          path: ["extraKnownMarketplaces", MARKETPLACE.name],
+          value: { source: { source: "github", repo: MARKETPLACE.repo } },
+        } satisfies Default,
+        { path: ["enabledPlugins", PLUGIN_ID], value: true } satisfies Default,
+      ]),
 ]
 
 /**
@@ -114,9 +155,10 @@ const describe = ({ path, status, value, wanted }: Entry): string => {
 }
 
 /**
- * The root's compaction window that earlier versions of setup wrote. Claude Code now defaults to
- * Auto compaction, so setup no longer writes it and takes back the value it recorded adding
- * (docs/decisions.md, "The root compacts at Claude Code's Auto default").
+ * The root's per-model compaction window that earlier versions of setup wrote. Setup no longer
+ * writes it (the top-level {@link COMPACT_WINDOW} replaces it) and takes back the value it recorded
+ * adding (docs/decisions.md, "The root compacts at Claude Code's Auto default", reversed by "Setup
+ * writes HolyAgent's compaction window again").
  */
 const RETIRED_WINDOW = {
   path: ["modelSettings", LEGACY_ROOT_MODEL, "autoCompactWindow"],
@@ -170,7 +212,7 @@ const retireWindow = Effect.fn("retireWindow")(function* (
   const [settings] = take(existing, path, 0, value)
   return {
     settings,
-    line: `- ${name}: removed ${show(current)} (Claude Code's Auto compaction applies)`,
+    line: `- ${name}: removed ${show(current)} (the top-level autoCompactWindow applies)`,
     removed: true,
     forget: true,
   } satisfies Retirement
@@ -178,15 +220,16 @@ const retireWindow = Effect.fn("retireWindow")(function* (
 
 /**
  * Adds the missing keys to the settings file `file` (the user, project or local settings, see
- * `settingsFile`), creating it when needed. Existing keys and values are never changed, with one
- * exception: the retired 450000 compaction window is removed when the record shows setup added it
- * and it is unchanged (see {@link retireWindow}). The file is written only when something was added
- * or removed (and not at all on a dry run). The keys it added are recorded outside the project (see
- * `recordPath`), which is what `--undo` removes. Returns the report lines: the file, one line per
- * key and a summary. An open git recommendation adds a `~` note naming `--git-instructions`, and a
- * `choices.gitInstructions` answer is recorded for the file, so the question is never asked again.
- * Fails with SetupFailure when the file or the record cannot be read or written; a record that
- * cannot be read fails before anything is written.
+ * `settingsFile`), creating it when needed. With `cloud`, the marketplace and plugin entries are
+ * not written (see {@link userSettingsDefaults}). Existing keys and values are never changed, with
+ * one exception: the retired 450000 compaction window is removed when the record shows setup added
+ * it and it is unchanged (see {@link retireWindow}). The file is written only when something was
+ * added or removed (and not at all on a dry run). The keys it added are recorded outside the
+ * project (see `recordPath`), which is what `--undo` removes. Returns the report lines: the file,
+ * one line per key and a summary. An open git recommendation adds a `~` note naming
+ * `--git-instructions`, and a `choices.gitInstructions` answer is recorded for the file, so the
+ * question is never asked again. Fails with SetupFailure when the file or the record cannot be read
+ * or written; a record that cannot be read fails before anything is written.
  */
 export const mergeUserSettings = Effect.fn("mergeUserSettings")(function* (options: {
   readonly env: Env
@@ -196,13 +239,19 @@ export const mergeUserSettings = Effect.fn("mergeUserSettings")(function* (optio
   readonly choices?: ClaudeChoices
   /** Whether to add the note for an open git recommendation; true when absent. */
   readonly recommend?: boolean
+  /** A claude.ai cloud session: write no marketplace and plugin entries; false when absent. */
+  readonly cloud?: boolean
   readonly dryRun: boolean
 }) {
   const { file, env } = options
   const read = yield* readJsonObject(file)
   const retirement = yield* retireWindow(env, file, read)
   const choice = options.choices?.gitInstructions
-  const defaults = userSettingsDefaults(options.subagentCacheTtl, options.choices)
+  const defaults = userSettingsDefaults(
+    options.subagentCacheTtl,
+    options.choices,
+    options.cloud === true,
+  )
   const { merged, entries } = applyDefaults(retirement.settings, defaults)
   const names = new Set(
     entries.filter((entry) => entry.status === "added").map((entry) => entry.path),
@@ -339,13 +388,15 @@ const describeRemoval = ({ path, status, value, wanted }: Removal): string => {
  * removed only while its value still equals what setup wrote (from a list such as
  * `permissions.deny`, only the entries setup added), so a changed value stays and is reported as
  * kept; recorded values of keys that setup no longer writes (`permissions.deny` entries,
- * `effortLevel`, `autoCompactWindow`) go the same way, so earlier versions' additions can be taken
- * back. A key that setup has no record of adding, such as one that was there before setup or was
- * added by an earlier version, stays and is reported with a hint. A parent object left empty is
- * dropped. The file is rewritten only when something was removed (and not on a dry run), a missing
- * file is not created, and the record of the file, the git answer included, is cleared after a real
- * run. Returns the report lines: the file, one line per key and a summary. Fails with SetupFailure
- * when the file or the record cannot be read as JSON or written.
+ * `effortLevel`, the per-model `autoCompactWindow`) go the same way, so earlier versions' additions
+ * can be taken back. The compaction defaults ({@link COMPACT_WINDOW}, {@link COMPACT_PERCENT}) are
+ * ordinary recorded keys: a value the user changed stays. A key that setup has no record of adding,
+ * such as one that was there before setup or was added by an earlier version, stays and is reported
+ * with a hint. A parent object left empty is dropped. The file is rewritten only when something was
+ * removed (and not on a dry run), a missing file is not created, and the record of the file, the
+ * git answer included, is cleared after a real run. Returns the report lines: the file, one line
+ * per key and a summary. Fails with SetupFailure when the file or the record cannot be read as JSON
+ * or written.
  */
 export const undoUserSettings = Effect.fn("undoUserSettings")(function* (options: {
   readonly env: Env
@@ -391,13 +442,17 @@ export const undoUserSettings = Effect.fn("undoUserSettings")(function* (options
 })
 
 /**
- * The key paths the settings file `file` lacks, without writing anything. An open git
+ * The key paths the settings file `file` lacks, without writing anything; with `cloud`, the
+ * marketplace and plugin entries do not count (see {@link userSettingsDefaults}). An open git
  * recommendation is no key and never counts. Fails with SetupFailure when the file cannot be read
  * as a JSON object.
  */
-export const missingSettingKeys = Effect.fn("missingSettingKeys")(function* (file: string) {
+export const missingSettingKeys = Effect.fn("missingSettingKeys")(function* (
+  file: string,
+  cloud = false,
+) {
   const existing = yield* readJsonObject(file)
-  return applyDefaults(existing, userSettingsDefaults("1h"))
+  return applyDefaults(existing, userSettingsDefaults("1h", {}, cloud))
     .entries.filter((entry) => entry.status === "added")
     .map((entry) => entry.path)
 })

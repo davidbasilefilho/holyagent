@@ -16831,19 +16831,28 @@ var removeRecorded = fn2("removeRecorded")(function* (env, file, removed) {
 
 var MARKETPLACE = { name: "holyagent", repo: "davidbasilefilho/holyagent" };
 var PLUGIN_ID = `${MARKETPLACE.name}@${MARKETPLACE.name}`;
+var CLOUD_SETUP_COMMAND = "bunx --bun holyagent@latest setup claude --cloud --non-interactive";
+var CLOUD_FIX = `add the line \`${CLOUD_SETUP_COMMAND}\` as the claude.ai environment's setup script; it takes effect from the next new session`;
 var CACHE_TTLS = ["1h", "5m"];
+var COMPACT_WINDOW = 400000;
+var COMPACT_PERCENT_VARIABLE = "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE";
+var COMPACT_PERCENT = "97";
 var LEGACY_ROOT_MODEL = "claude-opus-5-5";
-var userSettingsDefaults = (subagentCacheTtl, choices = {}) => [
+var userSettingsDefaults = (subagentCacheTtl, choices = {}, cloud = false) => [
   { path: ["attribution", "commit"], value: "" },
   { path: ["attribution", "pr"], value: "" },
   { path: ["attribution", "sessionUrl"], value: false },
   ...choices.gitInstructions === "apply" ? [{ path: ["includeGitInstructions"], value: false }] : [],
   { path: ["subagentPromptCacheTtl"], value: subagentCacheTtl },
-  {
-    path: ["extraKnownMarketplaces", MARKETPLACE.name],
-    value: { source: { source: "github", repo: MARKETPLACE.repo } }
-  },
-  { path: ["enabledPlugins", PLUGIN_ID], value: true }
+  { path: ["autoCompactWindow"], value: COMPACT_WINDOW },
+  { path: ["env", COMPACT_PERCENT_VARIABLE], value: COMPACT_PERCENT },
+  ...cloud ? [] : [
+    {
+      path: ["extraKnownMarketplaces", MARKETPLACE.name],
+      value: { source: { source: "github", repo: MARKETPLACE.repo } }
+    },
+    { path: ["enabledPlugins", PLUGIN_ID], value: true }
+  ]
 ];
 var gitInstructionsPending = fn2("gitInstructionsPending")(function* (env, file) {
   return yield* gitRecommendationOpen(env, file, yield* readJsonObject(file));
@@ -16886,7 +16895,7 @@ var retireWindow = fn2("retireWindow")(function* (env, file, existing) {
   const [settings] = take(existing, path, 0, value);
   return {
     settings,
-    line: `- ${name}: removed ${show3(current)} (Claude Code's Auto compaction applies)`,
+    line: `- ${name}: removed ${show3(current)} (the top-level autoCompactWindow applies)`,
     removed: true,
     forget: true
   };
@@ -16896,7 +16905,7 @@ var mergeUserSettings = fn2("mergeUserSettings")(function* (options) {
   const read = yield* readJsonObject(file);
   const retirement = yield* retireWindow(env, file, read);
   const choice = options.choices?.gitInstructions;
-  const defaults = userSettingsDefaults(options.subagentCacheTtl, options.choices);
+  const defaults = userSettingsDefaults(options.subagentCacheTtl, options.choices, options.cloud === true);
   const { merged, entries } = applyDefaults(retirement.settings, defaults);
   const names = new Set(entries.filter((entry) => entry.status === "added").map((entry) => entry.path));
   const added = names.size;
@@ -17012,9 +17021,9 @@ var undoUserSettings = fn2("undoUserSettings")(function* (options) {
   const summary = removed === 0 ? "no changes" : options.dryRun ? `dry run: would remove ${removed}, nothing written` : `removed ${removed}`;
   return [file, ...removals.map(describeRemoval), summary];
 });
-var missingSettingKeys = fn2("missingSettingKeys")(function* (file) {
+var missingSettingKeys = fn2("missingSettingKeys")(function* (file, cloud = false) {
   const existing = yield* readJsonObject(file);
-  return applyDefaults(existing, userSettingsDefaults("1h")).entries.filter((entry) => entry.status === "added").map((entry) => entry.path);
+  return applyDefaults(existing, userSettingsDefaults("1h", {}, cloud)).entries.filter((entry) => entry.status === "added").map((entry) => entry.path);
 });
 
 var T3_STORAGE_CLEANUP = {
@@ -19087,6 +19096,7 @@ var setup = fn2("setup")(function* (sourceEnv, options) {
     return { lines, ok: !lines.some((line) => line.startsWith("! ")) };
   }
   const cloud = inCloudSession(env);
+  const cloudSettings = cloud || options.cloud === true;
   const piLauncher = {
     cwd: piOptions.cwd,
     ...piOnly ? { t3Settings: t3SettingsFile(env) } : {},
@@ -19222,8 +19232,13 @@ var setup = fn2("setup")(function* (sourceEnv, options) {
         file,
         subagentCacheTtl: options.subagentCacheTtl,
         ...options.claude === undefined ? {} : { choices: options.claude },
+        cloud: cloudSettings,
         dryRun: options.dryRun
-      })))
+      }).pipe(map4((lines) => cloudSettings ? [
+        ...lines.slice(0, 1),
+        hint("cloud: marketplace and plugin entries are not written, because claude.ai installs the plugin"),
+        ...lines.slice(1)
+      ] : lines))))
     ]
   ];
   const total = plan.filter((step) => ("run" in step)).length;
@@ -19265,15 +19280,15 @@ var checkCtx7 = (env, fix = FIX) => gen2(function* () {
       return fail9("ctx7", `not found on PATH, in Bun's bin directory, or installed by mise; ${fix}`);
   }
 });
-var fixFor2 = (scope) => scope === "user" ? FIX : `run /holyagent:setup --scope ${scope}, or \`holyagent doctor --fix --scope ${scope}\``;
-var checkSettings = (file, scope) => missingSettingKeys(file).pipe(map4((missing) => missing.length === 0 ? pass("settings", file) : fail9("settings", `${file} lacks ${missing.join(", ")}; ${fixFor2(scope)}`)), catchTag2("SetupFailure", (error) => succeed6(fail9("settings", error.message))));
+var fixFor2 = (scope, cloud) => scope === "user" ? cloud ? CLOUD_FIX : FIX : `run /holyagent:setup --scope ${scope}, or \`holyagent doctor --fix --scope ${scope}\``;
+var checkSettings = (file, scope, cloud) => missingSettingKeys(file, cloud).pipe(map4((missing) => missing.length === 0 ? pass("settings", file) : fail9("settings", `${file} lacks ${missing.join(", ")}; ${fixFor2(scope, cloud)}`)), catchTag2("SetupFailure", (error) => succeed6(fail9("settings", error.message))));
 var checkGitRecommendation = (env, file, scope) => gitInstructionsPending(env, file).pipe(map4((open) => open ? [
   gitNote(scope === "user" ? "answer it with /holyagent:setup" : `answer it with /holyagent:setup --scope ${scope}`)
 ] : []), orElseSucceed2(() => []));
 var checks = (env, file, scope) => all2([
   checkBun,
-  checkCtx7(env),
-  checkSettings(file, scope),
+  checkCtx7(env, inCloudSession(env) ? `run holyagent doctor --fix here, and ${CLOUD_FIX}` : FIX),
+  checkSettings(file, scope, inCloudSession(env)),
   checkGitRecommendation(env, file, scope)
 ]).pipe(map4(([bun, ctx7, settings, git]) => [bun, ctx7, settings, ...git]));
 var doctor = fn2("doctor")(function* (env, options) {
@@ -19329,7 +19344,14 @@ var doctor = fn2("doctor")(function* (env, options) {
   const before = yield* checks(env, file, scope);
   const failing = (name) => before.some((line) => line.startsWith(`FAIL ${name}:`));
   const fixes = options.fix && failing("ctx7") ? yield* asStep("ctx7", installCtx7(env, false, true, cwd)) : [];
-  const settingsFixes = options.fix && failing("settings") ? yield* asStep(`${scope} settings`, mergeUserSettings({ env, file, subagentCacheTtl: "1h", recommend: false, dryRun: false })) : [];
+  const settingsFixes = options.fix && failing("settings") ? yield* asStep(`${scope} settings`, mergeUserSettings({
+    env,
+    file,
+    subagentCacheTtl: "1h",
+    recommend: false,
+    cloud,
+    dryRun: false
+  })) : [];
   const ran = [...fixes, ...settingsFixes];
   const lines = noted([
     ...ran.length === 0 ? before : [...ran, ...yield* checks(env, file, scope)],
@@ -19366,6 +19388,7 @@ var schemas4 = {
   setup: Struct({
     subagentCacheTtl: Literals(CACHE_TTLS),
     claude: optionalKey2(ClaudeChoices),
+    cloud: optionalKey2(Boolean3),
     t3Workflow: optionalKey2(Boolean3),
     target: optionalKey2(Literals(SETUP_TARGETS)),
     installedPackageRoot: optionalKey2(String5),
@@ -19375,7 +19398,6 @@ var schemas4 = {
     dryRun: Boolean3,
     skipCtx7: Boolean3,
     verifyAnonymousCtx7: optionalKey2(Boolean3),
-    searchPreparation: optionalKey2(Boolean3),
     scope: optionalKey2(Literals(SCOPES)),
     undo: optionalKey2(Boolean3),
     worktrees: optionalKey2(Boolean3),
@@ -28659,7 +28681,7 @@ var resolveScope = fn2("resolveScope")(function* (flag, usage, cwd, t3Workflow) 
 });
 var CLAUDE_CHOICE_USAGE = " [--git-instructions apply|keep]";
 var SETUP_USAGE = "setup [--scope user|project|local] [--undo] [--dry-run] [--subagent-cache-ttl 1h|5m]" + CLAUDE_CHOICE_USAGE + " [--skip-ctx7] [--<capability> on|off] [--form headless|normal] [--worktrees on|off] [--device-access on|off] [--no-tui]";
-var CLAUDE_USAGE = "setup claude [--scope user|project|local] [--undo] [--dry-run] [--subagent-cache-ttl 1h|5m]" + CLAUDE_CHOICE_USAGE + " [--skip-ctx7] [--no-tui|--non-interactive]";
+var CLAUDE_USAGE = "setup claude [--scope user|project|local] [--undo] [--dry-run] [--subagent-cache-ttl 1h|5m]" + CLAUDE_CHOICE_USAGE + " [--skip-ctx7] [--cloud] [--no-tui|--non-interactive]";
 var PI_USAGE = SETUP_USAGE.replace(" [--subagent-cache-ttl 1h|5m]", "").replace(CLAUDE_CHOICE_USAGE, "").replace("[--no-tui]", "[--no-tui|--non-interactive] [--no-open-browse|--browse-browser <id>] [--android-sdk-tools-zip <absolute-file>]");
 var CODEX_USAGE = "setup codex [--codex-home <absolute-directory>] [--root-only-catalog <absolute-file>] [--force|-f] [--form headless|normal] [--dry-run] [--non-interactive] [--skip-ctx7]";
 var PublicManifest = Struct({ name: Literal2("holyagent"), version: String5 });
@@ -28830,13 +28852,13 @@ var setupCommand = (target, usage = SETUP_USAGE) => {
       "Pi setup uses user scope by default and checks that T3 Code was opened at least once. It does not change Claude Code settings unless you also select Claude Code in bare interactive setup",
       "installs or reuses the required ctx7 CLI and checks public documentation without signing in. Setup no longer installs external Context7 skills or rules; existing files are left in place",
       "when Pi is in use (HOLYAGENT_HOST=pi, or pi on PATH; not in a cloud session), makes Pi's packages match the HolyAgent config: `pi install npm:<name>@<pin>` for each package the config enables that Pi's settings do not list at that pin, and `pi remove npm:<name>` for each feature package the settings list but the config turns off; scope user works on Pi's global settings, project and local on the project's .pi/settings.json with -l; nothing runs while pi.enable is off; re-run setup after changing pi.features or pi.web in the config",
-      "internal Claude entry only: merges these keys into the settings file of --scope without changing any value already set: attribution, subagentPromptCacheTtl, extraKnownMarketplaces and enabledPlugins; it writes no compaction window, leaving it to Claude Code's Auto compaction default, and it removes the autoCompactWindow 450000 that earlier versions wrote for the Opus 5.5 root when the record shows setup added it and the value is unchanged (any other value stays)",
+      "internal Claude entry only: merges these keys into the settings file of --scope without changing any value already set: attribution, subagentPromptCacheTtl, autoCompactWindow 400000 and env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE 97 (HolyAgent's compaction default, which with them reproduces Claude Code's Auto experiment window in every session), extraKnownMarketplaces and enabledPlugins; it removes the modelSettings autoCompactWindow 450000 that earlier versions wrote for the Opus 5.5 root when the record shows setup added it and the value is unchanged (any other value stays)",
       "internal Claude entry only: includeGitInstructions false is a recommendation, because HolyAgent's root carries its own git rules and Claude Code's add co-author lines and a second set; while the key is unset and unanswered, setup prints a `~` note and treats nothing as missing; --git-instructions apply writes includeGitInstructions false (never over a value already set) and records the answer, --git-instructions keep leaves Claude Code's instructions in force and records the answer; once the answer is recorded for the settings file, or the key holds any value, nothing asks again",
       "internal Claude entry only: --scope picks the file like Claude Code's scopes: user is CLAUDE_CONFIG_DIR/settings.json, else ~/.claude/settings.json; project is .claude/settings.json and local is .claude/settings.local.json, both in the git top-level of the current directory when that is the current directory or above it and holds a .git entry, else in the current directory (a `~` line says so, outside a repository too); project and local refuse a symlinked settings file or .claude folder with a `!` line; ctx7 is installed for the user whatever the scope",
       "internal Claude entry only: without --scope the scope is user, for the Claude Code settings and the Pi packages alike, unless your own uncommitted .claude/settings.local.json sets holyagent@holyagent to true under enabledPlugins, in a git work tree where git does not track that file, which makes both local (a tracked file, or a folder that is not a trusted git work tree, keeps user and a `~ scope:` line names the file and says --scope local targets it); an explicit false there stops the search and keeps user; a committed .claude/settings.json that enables the plugin never changes the scope, and a `~ scope:` line names the file and says --scope project targets it; the output starts with a `~ scope:` line naming the scope and, when inferred, the file; a symlinked local or project file is not read (a `~ scope:` line says so for local); a local file that is not a JSON object fails with a `!` line naming it and nothing runs",
       "internal Claude settings: setup records their keys, per settings file, in holyagent/setup-records.json under CLAUDE_CONFIG_DIR (else ~/.claude), outside the project",
       "--undo removes from the --scope file only what that record says setup added, and only while the value still equals what setup wrote: a changed value, and a key with no record (set before setup or by an earlier version), is kept and reported with `~`, so remove it by hand; permissions.deny loses only the entries setup added (earlier versions recorded WebSearch and WebFetch there, and an Opus 5.5 effortLevel, which --undo still takes back), and parent objects left empty are dropped; removed keys print `-` lines (`= nothing to remove` when absent); the file's record is cleared; ctx7 and the Pi packages stay installed; honors --dry-run",
-      "a failed step is reported and the rest still run; in a claude.ai cloud session (CLAUDE_CODE_REMOTE=true) ctx7 is installed like anywhere else, while the Pi steps are skipped and settings are merged",
+      "a failed step is reported and the rest still run; in a claude.ai cloud session (CLAUDE_CODE_REMOTE=true) ctx7 is installed like anywhere else, while the Pi steps are skipped and settings are merged without extraKnownMarketplaces and enabledPlugins, which claude.ai syncs itself (so does --cloud outside one)",
       `capabilities: ${CAPABILITY_NAMES}; each is one switch of pi.features with the packages, tool settings and doctor check that follow from it (docs/pi/configuration.md); \`--<capability> on|off\` turns one on or off by writing pi.features.<key> to the HolyAgent config of the scope (the user's config.json for user, the project's .holyagent/config.json for project and local), only for a value that differs from what the config decides, and the Pi step then installs or removes its packages in the same run; a capability flag applies directly, without the screen, and is refused with --undo`,
       "--form headless|normal picks the form every capability is applied in; without it setup detects the machine (CI set, a claude.ai cloud session, or no DISPLAY or WAYLAND_DISPLAY on Linux means headless, else normal) and prints a `~ form:` line; the headless form does not offer the desktop capability; the normal form uses the official Cua Driver on PATH and does not install a Pi desktop package",
       "the T3 Code part of setup (the Pi provider, device access, new threads in worktrees and the keys it always applies) has two choices, new threads in worktrees and agent device access; the Pi provider is always on while pi.enable is true; public local setup offers simulator preparation even when prerequisites are missing, without selecting it for you",
@@ -28945,6 +28967,7 @@ var setupCommand = (target, usage = SETUP_USAGE) => {
           undo: booleanFlag(args, "undo"),
           subagentCacheTtl,
           ...Object.keys(claude).length === 0 ? {} : { claude },
+          ...selectedTarget === "claude" && booleanFlag(args, "cloud") ? { cloud: true } : {},
           dryRun: selected?.dryRun ?? booleanFlag(args, "dry-run"),
           skipCtx7: selected?.skipSharedPrerequisites === true || booleanFlag(args, "skip-ctx7"),
           verifyAnonymousCtx7: selected?.skipSharedPrerequisites !== true,
@@ -29172,13 +29195,16 @@ var PUBLIC_SETUP_COMMANDS = [
       "subagent-cache-ttl": "string",
       ...CLAUDE_CHOICE_FLAGS,
       "skip-ctx7": "boolean",
+      cloud: "boolean",
       "no-tui": "boolean",
       "non-interactive": "boolean"
     },
     notes: [
       "Install the Claude Code plugin separately. Setup adds missing settings and keeps existing values.",
+      "setup also writes HolyAgent's compaction default where unset: autoCompactWindow 400000 and env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE 97, in every scope. A value you set stays, and --undo removes these only while they still hold what setup wrote.",
+      "--cloud (chosen automatically when CLAUDE_CODE_REMOTE=true) writes the settings for a claude.ai cloud session: no extraKnownMarketplaces and enabledPlugins, because claude.ai syncs the plugin itself. Add `bunx --bun holyagent@latest setup claude --cloud --non-interactive` as the claude.ai environment's setup script; it runs before Claude Code starts, so every new session reads the settings. A session that is already running does not.",
       "includeGitInstructions false is a recommendation, asked once: --git-instructions apply writes it where unset and --git-instructions keep leaves Claude Code's git instructions in force. Either answer is recorded, and an unanswered recommendation is a note, never a missing setting.",
-      "--scope defaults to local when untracked local settings enable the plugin, and user otherwise. --subagent-cache-ttl defaults to 1h. Standard setup reuses or installs ctx7 and checks anonymous documentation. --skip-ctx7 and the claude.ai cloud route leave that check unverified.",
+      "--scope defaults to local when untracked local settings enable the plugin, and user otherwise. --subagent-cache-ttl defaults to 1h. Standard setup reuses or installs ctx7 and checks anonymous documentation. --skip-ctx7 leaves that check unverified.",
       "--undo removes only values recorded by setup that are still unchanged. --dry-run previews without writing. Both are off by default.",
       "Claude Code setup runs without a TUI or stdin prompts. --non-interactive and --no-tui are accepted for scripts.",
       "Manage native browser access with Claude Code's /chrome and macOS computer-use with /mcp. Setup never selects a browser, grants OS permissions, or registers OpenCode Browse for Claude Code."
@@ -30253,13 +30279,12 @@ var ROOT_CORE = [identity_default, precedence_default, delegating_default, dispa
 var state_changes_default = "## Leave state changes to the root\n\nLeave to the root every command that changes git, GitHub or holyagent-cli state (`git commit`, `branch`, `push`, `checkout`, `stash`, `merge`, `reset`, `gh` writes, and `holyagent-cli vcs`, `assignment` and `intent` commands) and anything under `.git/` or `.holyagent/`. The root owns the branch, PR and state records and records your changed paths from the report; a stray write corrupts the shared tree, and nothing blocks one, so it rests on you. When you need such a change, say so in the report. Read-only commands are open: `git status`, `diff`, `log`, `show`, `blame`, `fetch`, and `holyagent-cli status`, `plan`, `assignment show` and `assignment list`. Never change HEAD, a branch, the index or the working tree of a checkout other workers share with git commands (`switch`, `restore`, `clean`, `add`, `rebase`, `cherry-pick`): they would find their tree changed under them. To read or test a commit, use `git show <sha>:<path>`, `git diff`, or `git archive <sha>` extracted into the scratchpad. To undo your own edit, edit the file back.\n";
 
 var setupNotice2 = (env, cwd) => {
-  if (inCloudSession(env))
-    return succeed6(undefined);
+  const cloud = inCloudSession(env);
   const ctx7 = orElse(findCommand(env, "ctx7", { includeBunBin: true }), () => findCommand(env, "ctx7", { directory: managedCtx7Bin(env) }));
   const gaps = fn2("gaps")(function* (file) {
     return {
-      keys: yield* missingSettingKeys(file),
-      git: yield* gitInstructionsPending(env, file).pipe(orElseSucceed2(() => false))
+      keys: yield* missingSettingKeys(file, cloud),
+      git: cloud ? false : yield* gitInstructionsPending(env, file).pipe(orElseSucceed2(() => false))
     };
   });
   const lacking = (file) => gaps(file).pipe(map4((found) => found), orElseSucceed2(() => {
@@ -30281,7 +30306,10 @@ var setupNotice2 = (env, cwd) => {
       ...keys.length === 0 ? [] : ["user settings keys"],
       ...git ? ["an answer on includeGitInstructions"] : []
     ];
-    return lacks.length === 0 ? undefined : `holyagent: setup is incomplete (missing ${lacks.join(", ")}). Load the holyagent:setup skill before the user's task.`;
+    if (lacks.length === 0)
+      return;
+    const skill = "Load the holyagent:setup skill before the user's task.";
+    return cloud ? `holyagent: setup is incomplete (missing ${lacks.join(", ")}). In this claude.ai cloud session, ${CLOUD_FIX}. ${skill}` : `holyagent: setup is incomplete (missing ${lacks.join(", ")}). ${skill}`;
   }));
 };
 import { lstat as lstat13, mkdir as mkdir13, open as open8 } from "fs/promises";
@@ -38088,6 +38116,7 @@ var switches = {
   worktrees: "Enable or disable new threads in worktrees (on|off).",
   "device-access": "Enable or disable device setup (on|off).",
   "skip-ctx7": "Skip Context7 preparation.",
+  cloud: "Write settings for a claude.ai cloud session: no plugin entries.",
   "codex-home": "Choose an explicit absolute Codex profile.",
   "root-only-catalog": "Select the reviewed native root-only catalog.",
   "browser-executable": "Add a portable browser executable to the graphical chooser.",

@@ -140,6 +140,11 @@ export interface SetupOptions {
   readonly subagentCacheTtl: CacheTtl
   /** The answer to the Claude Code git recommendation (see {@link ClaudeChoices}); none when absent. */
   readonly claude?: ClaudeChoices
+  /**
+   * Write the Claude Code settings for a claude.ai cloud session: no marketplace and plugin
+   * entries. Implied by `CLAUDE_CODE_REMOTE=true`.
+   */
+  readonly cloud?: boolean
   readonly dryRun: boolean
   readonly skipCtx7: boolean
   /** Standard host setup verifies a read-only documentation query from a disposable profile. */
@@ -185,19 +190,20 @@ export interface SetupOptions {
  * Sets up HolyAgent for the current user: ctx7, the capability choices of the run (written to the
  * HolyAgent config, {@link applyCapabilityChoices}), the Pi packages the config enables in the form
  * in force, the Pi tool settings, a report on browser use (the form, the unmet needs and whether a
- * browser is paired with browse; it changes nothing, {@link reportBrowserUse}) and, at scope `user`,
- * T3 Code's server settings ({@link installPiPackages}, {@link installPiToolSettings} and
- * {@link installT3Settings}; all only when Pi is in use, never in a cloud session), and the required
- * keys of the settings of the chosen scope (`user` unless set; and the git answer, once given).
- * Every step checks its own result first, and a step that fails does not stop the next one, except
- * that when the capability choices cannot be saved the Pi packages, tool settings and T3 steps are
- * not run, so no package changes without the config that explains it. On a dry run nothing is
- * installed or written, and the lines say what would be. In a claude.ai cloud session ctx7 is
- * installed like anywhere else, and the settings are merged. With `undo` only settings change: the
- * values setup recorded adding are removed from the chosen scope's file and from the Pi tool
- * settings files ({@link undoPiToolSettings}) and T3's ({@link undoT3Settings}); ctx7 and the Pi
- * packages stay installed. A `project` or `local` target that is a symlink is refused with a `!`
- * line and nothing is written to the settings.
+ * browser is paired with browse; it changes nothing, {@link reportBrowserUse}) and, at scope
+ * `user`, T3 Code's server settings ({@link installPiPackages}, {@link installPiToolSettings} and
+ * {@link installT3Settings}; all only when Pi is in use, never in a cloud session), and the
+ * required keys of the settings of the chosen scope (`user` unless set; and the git answer, once
+ * given). Every step checks its own result first, and a step that fails does not stop the next one,
+ * except that when the capability choices cannot be saved the Pi packages, tool settings and T3
+ * steps are not run, so no package changes without the config that explains it. On a dry run
+ * nothing is installed or written, and the lines say what would be. In a claude.ai cloud session
+ * (or with `cloud`) ctx7 is installed like anywhere else and the settings are merged without the
+ * marketplace and plugin entries, which claude.ai syncs itself; a `~` line says so. With `undo`
+ * only settings change: the values setup recorded adding are removed from the chosen scope's file
+ * and from the Pi tool settings files ({@link undoPiToolSettings}) and T3's
+ * ({@link undoT3Settings}); ctx7 and the Pi packages stay installed. A `project` or `local` target
+ * that is a symlink is refused with a `!` line and nothing is written to the settings.
  */
 export const setup = Effect.fn("setup")(function* (sourceEnv: Env, options: SetupOptions) {
   const scope = options.scope ?? "user"
@@ -291,6 +297,7 @@ export const setup = Effect.fn("setup")(function* (sourceEnv: Env, options: Setu
     return { lines, ok: !lines.some((line) => line.startsWith("! ")) } satisfies Report
   }
   const cloud = inCloudSession(env)
+  const cloudSettings = cloud || options.cloud === true
   const piLauncher = {
     cwd: piOptions.cwd,
     ...(piOnly ? { t3Settings: t3SettingsFile(env) } : {}),
@@ -554,8 +561,21 @@ export const setup = Effect.fn("setup")(function* (sourceEnv: Env, options: Setu
                 file,
                 subagentCacheTtl: options.subagentCacheTtl,
                 ...(options.claude === undefined ? {} : { choices: options.claude }),
+                cloud: cloudSettings,
                 dryRun: options.dryRun,
-              }),
+              }).pipe(
+                Effect.map((lines) =>
+                  cloudSettings
+                    ? [
+                        ...lines.slice(0, 1),
+                        hint(
+                          "cloud: marketplace and plugin entries are not written, because claude.ai installs the plugin",
+                        ),
+                        ...lines.slice(1),
+                      ]
+                    : lines,
+                ),
+              ),
             ),
           ),
         ]),
