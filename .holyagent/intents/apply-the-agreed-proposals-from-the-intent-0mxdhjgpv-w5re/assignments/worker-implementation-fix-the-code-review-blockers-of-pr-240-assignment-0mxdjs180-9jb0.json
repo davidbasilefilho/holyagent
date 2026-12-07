@@ -1,0 +1,59 @@
+{
+  "id": "assignment-0mxdjs180-9jb0",
+  "intentId": "intent-0mxdhjgpv-w5re",
+  "intentRevision": 3,
+  "roleTask": "Worker.implementation",
+  "slug": "fix-the-code-review-blockers-of-pr-240",
+  "objective": "Fix the code review blockers of PR #240 (heavy-check lease, over-budget drafts, cross-worktree readiness).",
+  "state": "Running",
+  "scope": [],
+  "constraints": [
+    "Paths are relative to /home/user/holyagent-orch; work only there. 4-core machine shared with other agents: run only targeted tests one at a time plus mise run check, lint and fmt:check (PATH=$HOME/.local/bin:$PATH bunx --no-install mise run <task>; they run under the lease). Never the full suite or verify. No version-control writes. Leave no background process, and end your turn when done instead of waiting on background work."
+  ],
+  "criteria": [
+    {
+      "text": "stale lease takeover in packages/core/src/lease/lease.ts is atomic: at most one live holder per slot even when several contenders find the same stale file (for example rename the stale file to a unique name and verify, or a second exclusive lock for cleanup); a stress test with several contenders on a dead-pid lease file never shows two holders, run enough rounds to be meaningful",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "a new draft dispatched over budget is either persisted as Ready before the budget check, so the id in the message exists and dispatch --id starts it later, or the message says the draft was not saved and must be resubmitted; a test covers the draft case",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "an operational writer whose targets fall inside a Running writer's ownership paths in another work tree is refused: record the work tree root next to its key and compare against it, or keep the conservative block when the trees differ and the root is unknown; a test covers it",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "the lease run signal handler releases only its own lease, tolerates a missing file and always exits with the right code, and stops the child's whole process group, not only the direct child; a liveness check of the holder pid comes before the mtime staleness rule",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "changed-file tests, readiness, budget, lease, lease-cli, state-branch and cli tests pass; mise run check, lint and fmt:check pass",
+      "blocking": true,
+      "dimension": "tests"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "packages/core/src/lease",
+    "packages/core/src/domain",
+    "packages/core/src/api/assignment.ts",
+    "packages/runtime/src/cli",
+    "packages/core/tests",
+    "packages/runtime/tests",
+    "docs/development.md"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "agentId": "a87be91bacd71944a",
+    "model": "sonnet",
+    "effort": "high",
+    "startedAt": "2026-12-07T17:31:48.144Z"
+  },
+  "createdAt": "2026-12-07T17:31:48.144Z"
+}
