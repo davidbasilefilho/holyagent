@@ -1,0 +1,129 @@
+{
+  "id": "assignment-0mxd73ugc-2ajf",
+  "intentId": "intent-0mxd5ybqd-b24a",
+  "intentRevision": 11,
+  "roleTask": "Worker.implementation",
+  "slug": "rewrite-holyagent-s-instructions-so-the",
+  "objective": "Rewrite HolyAgent's instructions so the observed orchestration failures cannot recur and no rule can be ignored or misread, in the requirements and every model family.",
+  "state": "Running",
+  "scope": [
+    "Work only in the git worktree /home/user/holyagent-wip-instructions (branch wip/instructions); paths are relative to it. Make no commits. Input: the independent review at /home/user/holyagent-wip-instructions/.review-findings.md (Part 1 B1, B2, B4-B9 and Part 2 F1-F16, each with exact replacement wording; it reviewed requirements/ and claude-5.5/). Apply its replacements to requirements/ and translate every changed or new requirement into claude-5.5, kimi-k3.1, gpt-6 and gpt-6.2 per each family's guide.md, with REQUIREMENT_COVERAGE entries (follow .claude/skills/requirements/SKILL.md and the instruction-writing skill at packages/runtime/src/instructions/claude-5.5/skills/instruction-writing/SKILL.md). Also: (1) ROOT_TAKEOVER in packages/runtime/src/cli/sessioncontext.ts per B2, placed before the core, within the context budget; (2) the user-busy skill in every family: on entry, tell the user in the final message that every pending question will be asked when they say they are back or no longer busy; while busy call no tool that opens an approval prompt (environment updates, credential forms, permission-gated actions) and park every action that needs the user's explicit permission; when the user says they are back or no longer busy, ask all parked questions through the question tool; (3) Grep and Glob: the root and every role with Bash get the host's Grep and Glob tools back (search with whatever the platform provides; the reason they were denied, holyagent-cli rg/fd, is gone), in packages/integrations/claude/src/agents.ts and its tests, and the Pi/Codex equivalents only if they deny them for the same reason."
+  ],
+  "constraints": [
+    "User's words, binding: 'qualquer pergunta deve utilizar a ferramenta de pergunta'; 'não tinha listado nada para mim. se puder arrumar esse tipo de comportamento' (answers to the user appear in full in the turn's final message, because the app condenses text written between tool calls); 'tem que reforçar a atualização dos intents/assignments'; 'no hillclimb também revise todas as instruções e esclareça de forma que não possam ser ignoradas ou desentendidas'; 'no user busy quando o user disser que não está mais ocupado deve fazer as perguntas. e quando o agente rodar o user busy ele deve mencionar que ele irá fazer qualquer pergunta que tiver quando o usuário falar que está de volta ou não está mais ocupado'; 'esse tipo de coisa mata o modo ocupado' (an approval prompt while busy); 'qualquer coisa que precisa unicamente e explicitamente permissão do usuário deve ser deixada para quando ele voltar'.",
+    "Do not edit the hillclimb skill (skills/hillclimb in any family) or packages/runtime/src/instructions/skills.ts, distribution.ts or skill-catalog.ts: another writer owns them. Do not add instructions for an end-of-session reminder, snooze or park: another writer adds those with their commands. R-SETUP-STATE may say that setup state comes only from holyagent doctor output; the cloud setup mechanics belong to another writer.",
+    "Search guidance stays as it is now (the machine's rg, fd, grep, find or host tools); no holyagent-cli rg/fd.",
+    "Keep each family's own guide.md wording rules; translate meaning, not sentences. Keep the SessionStart context within the budget its tests enforce; if a budget test fails, shorten text rather than raise the budget unless the review says otherwise.",
+    "Gates: PATH=$HOME/.local/bin:$PATH bunx --no-install mise run build, then mise run verify, in this worktree. Baseline: verify fails only on public-terminal-output 'one q closes setup...' (an env leak another writer fixes); any other failure is yours."
+  ],
+  "criteria": [
+    {
+      "text": "Every question to the user goes through the host's question tool in every family: the root rules, session reminder, asking, task-list and user-messages text say so with a load step for a deferred tool and no prose-question path where the tool exists (review B1, F3, F5, F13 except hillclimb)",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Answers to user questions, mid-turn ones included, go in full in the turn's final message; mid-turn text is at most a one-line acknowledgment (review B8, F10)",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "A main thread that is not the holyagent agent is told before the core that its first tool call is Read of agents/holyagent.md and that the core is a fragment (review B2, ROOT_TAKEOVER)",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Documentation lookups route to holyagent librarians and no non-holyagent agent does work (review B4)",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Setup state is stated only from holyagent doctor output (review B5 R-SETUP-STATE) and rule sources are attributed truthfully (review B6)",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Intent and Assignment records are kept current during work, direct work that yields a commit or PR is recorded, stale Running Assignments are closed, state is pushed before the final message and local mode is never recommended in a cloud session (review B7)",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The task list is created before the first work step of any multi-tool request, items move to in progress and completed as work happens, waits on the user get items, and it is reconciled before the final message (review B9)",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "user-busy announces on entry that pending questions are asked on return, parks every action needing explicit user permission including approval prompts, and asks all parked questions through the question tool when the user says they are back",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Review findings F1-F16 are applied or each one not applied is listed with the reason",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The root and Bash roles have Grep and Glob again on Claude, with tests",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Requirement mirror, coverage and instruction tests pass, with coverage phrases specific to each new or split requirement",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "mise run build and mise run verify pass except the known baseline test",
+      "blocking": true,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "packages/runtime/src/instructions/requirements",
+    "packages/runtime/src/instructions/claude-5.5",
+    "packages/runtime/src/instructions/kimi-k3.1",
+    "packages/runtime/src/instructions/gpt-6",
+    "packages/runtime/src/instructions/gpt-6.2",
+    "packages/runtime/src/instructions/coverage.ts",
+    "packages/runtime/src/instructions/babysit.md",
+    "packages/runtime/src/cli/sessioncontext.ts",
+    "packages/integrations/claude/src/agents.ts",
+    "packages/integrations/claude/tests",
+    "packages/integrations/pi/src/agents.ts",
+    "packages/integrations/pi/src/specialists.ts",
+    "packages/runtime/tests/instructions",
+    "packages/runtime/tests/instructions.test.ts",
+    "packages/runtime/tests/instruction-behavior.test.ts",
+    "packages/runtime/tests/requirements.test.ts",
+    "packages/runtime/tests/sessioncontext.test.ts",
+    "packages/runtime/tests/skills.test.ts",
+    "packages/runtime/tests/scoped-skills.test.ts",
+    "packages/runtime/tests/delivery-skills.test.ts",
+    "docs/requirements.md",
+    "docs/instruction-audit.md",
+    "docs/routing.md",
+    "docs/owned-skills.md"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "serves": [
+    "c3",
+    "c5",
+    "c6",
+    "c7",
+    "c8",
+    "c11",
+    "c12",
+    "c13",
+    "c17",
+    "c18"
+  ],
+  "specialist": {
+    "agentId": "a12d9cb14268a9011",
+    "model": "sonnet",
+    "effort": "high",
+    "startedAt": "2026-12-07T11:37:04.236Z"
+  },
+  "createdAt": "2026-12-07T11:37:04.236Z"
+}
