@@ -1,0 +1,55 @@
+{
+  "id": "assignment-0mxdi811c-qzb2",
+  "intentId": "intent-0mxdhjgpv-w5re",
+  "intentRevision": 3,
+  "roleTask": "Worker.implementation",
+  "slug": "notify-the-root-at-session-start-of-open",
+  "objective": "Notify the root at session start of open Intents from other sessions, and record hook and CLI telemetry in a local git repository the user can push",
+  "state": "Running",
+  "scope": [],
+  "constraints": [
+    "Six specialists work in parallel on this 4-core machine, each in its own worktree. Run gates as PATH=$HOME/.local/bin:$PATH bunx --no-install mise run <task>. Run only the tests of the files you change (bun test <paths>), plus mise run check and mise run lint, and mise run build when plugin or instruction sources change. Never run mise run verify or the full mise run test: the root runs the full suite once per branch, one at a time. Leave no background process.",
+    "The root's instruction text for the notice is written in parallel by another specialist: keep the notice factual (Open Intents from other sessions: id, objective, last activity). Another specialist optimizes hook and CLI startup in parallel and removes the handoff command; keep your changes in hook.ts and reminder.ts localized, and register the telemetry command in its own hunk."
+  ],
+  "criteria": [
+    {
+      "text": "The SessionStart hook adds a notice listing each open Intent not in use by this session (id, objective, last activity), only when there is one; it reads state once without extra git processes and closes or changes nothing",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Each hook and CLI run records metadata only (command or hook name, duration, exit code, HolyAgent version, harness, OS; no arguments, paths, environment or content) in a git repository in the plugin's persistent data folder, which survives plugin updates (CLAUDE_PLUGIN_DATA in Claude Code, the equivalent per harness), never in the versioned install folder or the project",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Telemetry leaves the machine only after the user runs holyagent-cli telemetry remote <url>; holyagent-cli telemetry shows status and the folder, and telemetry off disables recording; a push failure never fails or slows the hook or command it records",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Recording adds under 5 ms per call, measured; existing hook output is unchanged except for the new notice; the tests of the changed files, mise run check and mise run lint pass",
+      "blocking": true,
+      "dimension": "regressions"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "packages/runtime/src/cli/hook.ts",
+    "packages/core/src/domain/reminder.ts",
+    "packages/runtime/src/telemetry",
+    "packages/runtime/src/cli/telemetry.ts",
+    "docs/hooks.md",
+    "docs/telemetry.md",
+    "packages/runtime/tests/telemetry.test.ts",
+    "packages/integrations/claude/tests"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "high",
+    "startedAt": "2026-12-07T16:48:15.168Z"
+  },
+  "createdAt": "2026-12-07T16:48:15.168Z"
+}
