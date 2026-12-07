@@ -4,5 +4,5 @@
 
 var inCloudSession = (env) => env["CLAUDE_CODE_REMOTE"] === "true";
 if (inCloudSession(process.env)) {
-  await import(new URL("./holyagent.js", import.meta.url).href);
+  await import(new URL("./root-rules.js", import.meta.url).href);
 }

@@ -1,0 +1,33 @@
+import { VCS_COMMANDS } from "../vcs/commands.ts"
+import { adaptAgentInput, agentInputHelp } from "./agent-input.ts"
+import { ASSIGNMENT_COMMANDS } from "./assignment.ts"
+import { CODEX_CLOUD_SETUP } from "./codex-cloud.ts"
+import type { Profile } from "./engine.ts"
+import { ASSIGNMENT_SNOOZE_COMMANDS, INTENT_COMMANDS } from "./intent.ts"
+import { MIGRATE_COMMANDS } from "./migrate.ts"
+import { OVERVIEW_COMMANDS } from "./overview.ts"
+import { STATE_COMMANDS } from "./state.ts"
+import type { Command } from "./types.ts"
+
+/**
+ * The commands of the agent surface, in the order of {@link COMMANDS}: every command except the
+ * setup, doctor, hook and browser-server groups, which the agent CLI never runs, and then the Codex
+ * cloud setup. Listed from the groups themselves, so the agent CLI never loads the setup screen or
+ * the hooks to find them; a test keeps the list equal to the filtered {@link COMMANDS}.
+ */
+export const AGENT_COMMANDS: ReadonlyArray<Command> = [
+  ...INTENT_COMMANDS,
+  ...ASSIGNMENT_COMMANDS,
+  ...ASSIGNMENT_SNOOZE_COMMANDS,
+  ...OVERVIEW_COMMANDS,
+  ...MIGRATE_COMMANDS,
+  ...STATE_COMMANDS,
+  ...VCS_COMMANDS,
+  CODEX_CLOUD_SETUP,
+]
+
+/** What the agent CLI runs: its commands and the adapters of its flag input. */
+export const AGENT_PROFILE: Profile = {
+  commands: AGENT_COMMANDS,
+  agent: { adapt: adaptAgentInput, help: agentInputHelp },
+}

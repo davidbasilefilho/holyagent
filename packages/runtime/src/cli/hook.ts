@@ -4,10 +4,9 @@ import { Clock, Effect, Schema } from "effect"
 
 import { InvalidTransition } from "../domain/errors.ts"
 import { hasStateFolder } from "../hooks/state-folder.ts"
-import { ROOT_CORE } from "../instructions/claude-5.5/root-core.ts"
 import stateChanges from "../instructions/claude-5.5/specialist/state-changes.md" with { type: "text" }
 import { setupNotice } from "../setup/check.ts"
-import { claimRulesDelivery, isSessionId, markRulesDelivered } from "../state/delivery.ts"
+import { isSessionId, markRulesDelivered } from "../state/delivery.ts"
 import { io } from "../state/files.ts"
 import { writeLaunchNote } from "../state/launches.ts"
 import { stateDirectory } from "../state/layout.ts"
@@ -27,12 +26,12 @@ import { Payload } from "./hook-payload.ts"
 import { resolveIntent } from "./intent.ts"
 import { resumeOf, statusOf } from "./overview.ts"
 import { dispatchedAssignment } from "./report.ts"
+import { isMainThread, isSpecialist, rootCore, rootRulesReply } from "./root-rules-hook.ts"
 import {
   bareContext,
   CLOUD_IDENTITY,
   type IntentRequirements,
   legacyContext,
-  ROOT_TAKEOVER,
   sessionContext,
 } from "./sessioncontext.ts"
 import { cloudCheckoutNotice } from "./status.ts"
@@ -79,9 +78,6 @@ const hook = (
       ),
     ),
 })
-
-/** The agent types of the root: the plugin's `agent` setting applied, with or without namespace. */
-const ROOT_AGENTS: ReadonlySet<string | undefined> = new Set(["holyagent", "holyagent:holyagent"])
 
 /** The SessionStart sources after which pending notices are lost and the Running rows need a check. */
 export const RESUMED: ReadonlySet<string | undefined> = new Set(["resume", "compact"])
@@ -137,10 +133,6 @@ const postToolUse = (additionalContext: string) =>
  */
 const SPECIALIST_RULES: string = stateChanges.trim()
 
-/** The agent types of the plugin's specialists: namespaced by the plugin, the root excepted. */
-const isSpecialist = (type: string | undefined): boolean =>
-  type !== undefined && type.startsWith("holyagent:") && !ROOT_AGENTS.has(type)
-
 /**
  * The value of a git setting from the repository's own files, not from a `-c` on the command line
  * (or `GIT_CONFIG_PARAMETERS`), which the caller of `git commit` could set to hide text.
@@ -164,28 +156,6 @@ const commentPrefix = Effect.gen(function* () {
     (yield* fileSetting("core.commentString")) ?? (yield* fileSetting("core.commentChar"))
   return configured === undefined || configured === "" || configured === "auto" ? "#" : configured
 })
-
-/**
- * The takeover block and then the core of the root rules, with the CLI form of the plugin filled
- * in, for a main thread that is not the root; nothing for the root. The host fills in
- * `${CLAUDE_PLUGIN_ROOT}` in agent text only, and this text is context.
- */
-const rootCore = (payload: typeof Payload.Type, call: Call): string | undefined =>
-  ROOT_AGENTS.has(payload.agent_type)
-    ? undefined
-    : [ROOT_TAKEOVER, ROOT_CORE]
-        .join("\n\n")
-        .replaceAll(
-          "${CLAUDE_PLUGIN_ROOT}",
-          () => call.env.CLAUDE_PLUGIN_ROOT ?? "${CLAUDE_PLUGIN_ROOT}",
-        )
-
-/**
- * True for the main thread: the payload of a subagent carries an `agent_id`, and its `agent_type`
- * is a specialist of the plugin.
- */
-const isMainThread = (payload: typeof Payload.Type): boolean =>
-  payload.agent_id === undefined && !isSpecialist(payload.agent_type)
 
 /**
  * How long after a reminder the same session gets none, whatever the host says about continuations:
@@ -215,7 +185,7 @@ export const HOOK_COMMANDS: ReadonlyArray<Command> = [
     "session-start",
     "SessionStart: add the status of the open Intents as context, with the reconcile result and the requirements of the Intent in use after a resume or compaction (and the core root rules with a line that makes the main thread the root, when the holyagent agent is not the main thread, and in a claude.ai cloud session, `CLAUDE_CODE_REMOTE=true`, the steps that set the commit author to the user, and one line when the primary checkout is on a detached HEAD or on a branch other than the one it started on), always ending with a short block of the rules the core root rules leave out; one line that tells the root setup is incomplete and to load the holyagent:setup skill before the user's task, when ctx7 or a required settings key is missing, or the includeGitInstructions recommendation is unanswered, in the user settings and in the project and local settings of the session's folder (nothing otherwise, nothing in a cloud session, nothing installed or written); for a project with no .holyagent and a .holyclaude or .holycodex folder that holds state to convert, a notice naming the folder and `holyagent-cli migrate`, with the same rules; for a project with none of the three, the core root rules with that line and the reminder when the holyagent agent is not the main thread, otherwise nothing",
     (payload, call) => {
-      const core = rootCore(payload, call)
+      const core = rootCore(payload, call.env)
       // How the commit author is set matters only where git's committer is the platform's.
       const cloud = inCloudSession(call.env) ? CLOUD_IDENTITY : undefined
       return Effect.gen(function* () {
@@ -285,28 +255,10 @@ export const HOOK_COMMANDS: ReadonlyArray<Command> = [
   hook(
     "root-rules",
     "UserPromptSubmit, and PreToolUse in a claude.ai cloud session (`CLAUDE_CODE_REMOTE=true`): on the first event of a main thread that is not the root and has not been given the rules (its SessionStart output never came, or came late), add the core root rules with the takeover line as context, once per session; nothing for later events, the root, a subagent, a PreToolUse outside a cloud session or a payload with no usable session id",
-    (payload, call) => {
-      const core = rootCore(payload, call)
-      const event = payload.hook_event_name
-      const cloud = inCloudSession(call.env) ? CLOUD_IDENTITY : undefined
-      if (
-        core === undefined ||
-        !(event === "UserPromptSubmit" || (event === "PreToolUse" && cloud !== undefined)) ||
-        !isMainThread(payload) ||
-        !isSessionId(payload.session_id)
-      )
-        return Effect.succeed(NOTHING)
-      return claimRulesDelivery(payload.session_id).pipe(
-        Effect.map((first) =>
-          first
-            ? output({ hookEventName: event, additionalContext: bareContext(core, cloud) })
-            : NOTHING,
-        ),
-        // This can run on every tool call, so a marker folder that cannot be used (another account's,
-        // a link, read-only or full) must not fail each call: the late delivery is skipped quietly.
-        Effect.catch(() => Effect.succeed(NOTHING)),
-      )
-    },
+    (payload, call) =>
+      rootRulesReply(payload, call.env).pipe(
+        Effect.map((stdout) => (stdout === "" ? NOTHING : new Verbatim(stdout, "", 0))),
+      ),
     true,
   ),
   hook(

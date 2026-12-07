@@ -3,10 +3,8 @@ import { isAbsolute } from "node:path"
 import { Data, Effect } from "effect"
 
 import { nativeEnvValue } from "../../../core/src/setup/environment.ts"
-import { exportCodexCloud } from "../setup/codex/cloud.ts"
 import { booleanFlag, stringFlag } from "./args.ts"
 import { Usage } from "./errors.ts"
-import { codexPlan } from "./setup.ts"
 import type { Command } from "./types.ts"
 import { cliVersion } from "./version.ts"
 
@@ -21,7 +19,11 @@ class CodexCloudProfileFailure extends Data.TaggedError("CodexCloudProfileFailur
   readonly message: string
 }> {}
 
-/** Instructions, explicit profile setup, or a portable skills archive for Codex Cloud. */
+/**
+ * Instructions, explicit profile setup, or a portable skills archive for Codex Cloud. The setup
+ * modules load when a mode needs them, not when the command is listed: the agent CLI lists it in
+ * its help, and the plugin's build keeps those modules in chunks that a start does not load.
+ */
 export const CODEX_CLOUD_SETUP: Command = {
   path: ["setup", "codex", "cloud"],
   usage: USAGE,
@@ -52,10 +54,12 @@ export const CODEX_CLOUD_SETUP: Command = {
           hint: `Usage: holyagent-cli ${USAGE}`,
         })
       const version = yield* cliVersion(packageManifest)
-      if (output !== undefined)
+      if (output !== undefined) {
+        const { exportCodexCloud } = yield* Effect.promise(() => import("../setup/codex/cloud.ts"))
         return yield* exportCodexCloud(env, cwd, output, dryRun, version).pipe(
           Effect.mapError(({ message }) => new CodexCloudExportFailure({ message })),
         )
+      }
       if (!apply)
         return {
           status: "instructions",
@@ -76,6 +80,7 @@ export const CODEX_CLOUD_SETUP: Command = {
             "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
           hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home.",
         })
+      const { codexPlan } = yield* Effect.promise(() => import("./setup.ts"))
       const report = yield* codexPlan(
         args,
         env,

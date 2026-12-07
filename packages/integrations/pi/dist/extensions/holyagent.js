@@ -13434,7 +13434,6 @@ var ensureWorktree = (top, common, env, branch, path, options, patience = WORKTR
   return { kind: "ready", path, created: true };
 }), patience, authorize);
 var LOCAL_FILES = new Set(["local/specialists.json"]);
-var sameBytes = (a, b) => all2([io(a, () => readFile4(a)), io(b, () => readFile4(b))]).pipe(map4(([left, right]) => Buffer.from(left).equals(Buffer.from(right))));
 var fileExists = (path) => io(path, () => stat3(path)).pipe(as2(true), catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6(false)));
 var kindAt = (path) => io(path, () => lstat7(path)).pipe(map4((info) => info.isSymbolicLink() ? "link" : info.isFile() ? "file" : info.isDirectory() ? "directory" : "other"), catchIf2((error) => hasCode(error.cause, "ENOENT") || hasCode(error.cause, "ENOTDIR"), () => succeed6(undefined)));
 var realStateFolder = (root) => canonical2(dirname6(root)).pipe(map4((parent) => join9(parent, basename3(root))));
@@ -13962,64 +13961,6 @@ function resolveState(cwd, env, ensure, online = true, patience, authorize = voi
     return { root: top, directory, resolved };
   });
 }
-var requireHandoffState = (cwd, env, directory) => gen2(function* () {
-  const repository = yield* locate(cwd, env);
-  if (repository === undefined)
-    return;
-  const settings = yield* stateSettings(repository.top, env);
-  if ((yield* stateModeOf(repository.top, env, settings)) !== "branch")
-    return;
-  const { top, common } = repository;
-  const branch = yield* stateBranch(top, env, settings);
-  const listed = yield* listWorktrees(top, env);
-  const stateWorktree = yield* checkedOut(listed, branch);
-  if (stateWorktree === undefined && ((yield* refExists(top, env, `refs/heads/${branch}`)) || (yield* refExists(top, env, `refs/remotes/origin/${branch}`))))
-    return yield* new StateIo({
-      path: directory,
-      cause: `the recorded state branch ${branch} is not checked out; run a state command to make it available, then retry handoff`
-    });
-  const own = join9(common, "holyagent");
-  for (const entry of listed) {
-    if (entry.prunable || stateWorktree !== undefined && (yield* samePath(entry.path, stateWorktree)) || entry.path.startsWith(`${own}${sep3}`))
-      continue;
-    const source = stateDirectory(entry.path);
-    yield* requireStateFolder(source);
-    const records = join9(source, "intents");
-    const kind = yield* kindAt(records);
-    if (kind === undefined)
-      continue;
-    if (kind !== "directory")
-      return yield* new StateIo({
-        path: records,
-        cause: "recorded state is not a directory; inspect it before retrying handoff"
-      });
-    const marker = yield* migrationMarker(common, entry.path);
-    if (!(yield* fileExists(marker)))
-      return yield* new StateIo({
-        path: source,
-        cause: "recorded state awaits migration; run a state command from this worktree, then retry handoff"
-      });
-    const entries = yield* workTreeEntries(entry.path, { ...env, GIT_OPTIONAL_LOCKS: "0" });
-    const trackedResult = yield* git2(entry.path, { ...env, GIT_OPTIONAL_LOCKS: "0" }, [
-      "ls-files",
-      "--cached",
-      "-z",
-      "--",
-      `${STATE_DIRECTORY}/intents`
-    ]);
-    if (trackedResult.code !== 0)
-      return yield* failed(entry.path, ["ls-files", "--cached", "-z", "--", `${STATE_DIRECTORY}/intents`], trackedResult);
-    const tracked = new Set(trackedResult.stdout.split("\x00").map((path) => path.slice(STATE_DIRECTORY.length + 1)));
-    for (const file of entries.filter((item) => item.path.startsWith("intents/"))) {
-      const target = join9(directory, file.path);
-      if (!(yield* isPlainFile(source, file.path)) || !(yield* isPlainFile(directory, file.path)) || (file.status !== undefined || !tracked.has(file.path)) && !(yield* sameBytes(join9(source, file.path), target)))
-        return yield* new StateIo({
-          path: source,
-          cause: "recorded state differs from the shared state; inspect and reconcile this worktree before retrying handoff"
-        });
-    }
-  }
-});
 var requireRepository = (cwd, env) => locate(cwd, env).pipe(flatMap2((repository) => repository === undefined ? fail5(new StateIo({
   path: cwd,
   cause: "not a git repository; the state modes apply inside one, and outside it the state is the .holyagent folder of the project"
@@ -20670,23 +20611,6 @@ var status = (context, input) => gen2(function* () {
 var reconcile = (context, input) => gen2(function* () {
   yield* decode3(schemas5.reconcile, input);
   return yield* withState(context, "reconcile", "ifPresent", ({ directory }) => readOpenState(directory).pipe(map4(({ project }) => project.assignments.filter((row) => row.state === "Running"))));
-});
-var handoff = (context, input) => gen2(function* () {
-  const request = yield* decode3(schemas5.handoff, input);
-  return yield* withState(context, "handoff", "peek", ({ directory }) => gen2(function* () {
-    yield* requireHandoffState(context.cwd, context.env, directory);
-    const snapshot = yield* readOpenState(directory);
-    const intents = request.intent === undefined ? snapshot.project.intents : [yield* findIntent(snapshot.project, request.intent)];
-    return {
-      source: "recorded local state; live PR and CI status unknown",
-      intents: intents.toSorted((a, b) => a.id.localeCompare(b.id)).map((intent) => ({
-        ...intent,
-        assignments: snapshot.project.assignments.filter((row) => row.intentId === intent.id).toSorted((a, b) => a.id.localeCompare(b.id)),
-        recordedBranches: snapshot.links.branches.filter((row) => row.intentId === intent.id).toSorted((a, b) => a.id.localeCompare(b.id)),
-        recordedPullRequests: snapshot.links.pulls.filter((row) => row.intentId === intent.id).toSorted((a, b) => a.id.localeCompare(b.id))
-      }))
-    };
-  }));
 });
 var stateMode2 = (context, input) => gen2(function* () {
   const request = yield* decode3(schemas5.stateMode, input);
@@ -33819,7 +33743,6 @@ var CAPABILITIES2 = {
   plan: supported(schemas5.plan, plan),
   status: supported(schemas5.status, (context, input) => status(context, input).pipe(map4(statusFrom))),
   reconcile: supported(schemas5.reconcile, (context, input) => reconcile(context, input).pipe(map4((rows) => reconcileRows(rows, wordsFor(context.host))))),
-  handoff: supported(schemas5.handoff, handoff),
   migrate: supported(schema, migrate),
   "state mode": supported(schemas5.stateMode, stateMode2),
   "state branch": supported(schemas5.stateBranch, stateBranch2),

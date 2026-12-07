@@ -30,7 +30,7 @@ describe("direct native operation boundaries", () => {
   test("the complete CLI inventory is explicitly classified", () => {
     for (const command of COMMANDS) expect(CAPABILITIES[command.path.join(" ")]).toBeDefined()
     expect(inventory(false)).toEqual([])
-    expect(inventory(true)).toContain("handoff")
+    expect(inventory(true)).toContain("status")
   })
 
   test("actual SDK and codemode invoke direct core, revoke, and deny child flags", async () => {
