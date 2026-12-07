@@ -9,6 +9,7 @@
     "Ships in 0.3.0 as its own PR into release/0.3.0/integration."
   ],
   "revision": 1,
-  "state": "Open",
+  "state": "Closed",
+  "closeReason": "Audit 2026-12-07: landed ( PR #72 (in main via #98) )",
   "createdAt": "2026-11-07T20:03:36.891Z"
 }
