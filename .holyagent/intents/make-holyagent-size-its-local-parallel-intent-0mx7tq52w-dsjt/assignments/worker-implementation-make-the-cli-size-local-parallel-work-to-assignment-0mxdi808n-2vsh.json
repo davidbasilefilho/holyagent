@@ -1,0 +1,56 @@
+{
+  "id": "assignment-0mxdi808n-2vsh",
+  "intentId": "intent-0mx7tq52w-dsjt",
+  "intentRevision": 1,
+  "roleTask": "Worker.implementation",
+  "slug": "make-the-cli-size-local-parallel-work-to",
+  "objective": "Make the CLI size local parallel work to the machine automatically, and stop operational paths from blocking writers in other worktrees",
+  "state": "Running",
+  "scope": [],
+  "constraints": [
+    "Six specialists work in parallel on this 4-core machine, each in its own worktree. Run gates as PATH=$HOME/.local/bin:$PATH bunx --no-install mise run <task>. Run only the tests of the files you change (bun test <paths>), plus mise run check and mise run lint, and mise run build when plugin or instruction sources change. Never run mise run verify or the full mise run test: the root runs the full suite once per branch, one at a time. Leave no background process.",
+    "Read the Intent's requirements (holyagent-cli intent show intent-0mx7tq52w-dsjt): they are the owner's binding words. The instruction text for these rules is written in parallel by another specialist; write the CLI help and docs/development.md text only. Other specialists own in parallel: packages/runtime/src/instructions, packages/runtime/src/cli/hook.ts, packages/core/src/domain/reminder.ts, packages/core/src/state (except what dispatch needs to read), the handoff command; report any change you need there."
+  ],
+  "criteria": [
+    {
+      "text": "readiness.ts reports an operational OwnershipConflict only when the new Assignment's operational targets overlap a Running writer's operational targets, or overlap its ownership paths in the same worktree; writers in different worktrees with unrelated operational targets both start; tests cover both cases",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "assignment dispatch reads the machine at use time (logical cores, free memory, load average, heavy checks under the lease) and derives a budget of concurrent writers; a dispatch over budget leaves the Assignment Ready and says why and what to wait for; nothing machine-specific is written to config, reports or the state branch",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "A heavy-check lease lives only in the OS temp folder and dies with its process: a CLI command runs a given command under the lease (one heavy check at a time per machine, or a count derived from the budget), waits for a free slot without busy polling, and passes the command's exit code through; the repository's mise verify and test tasks run under it",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Existing dispatch, readiness and ownership behavior stays the same otherwise; the tests of the changed files, mise run check and mise run lint pass",
+      "blocking": true,
+      "dimension": "regressions"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "packages/core/src/domain",
+    "packages/runtime/src/cli/assignment.ts",
+    "packages/runtime/src/cli/lease.ts",
+    "packages/core/src/lease",
+    "mise.toml",
+    "docs/development.md",
+    "packages/core/tests",
+    "packages/runtime/tests"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "agentId": "a580cab066e13091b",
+    "model": "sonnet",
+    "effort": "high",
+    "startedAt": "2026-12-07T16:48:14.135Z"
+  },
+  "createdAt": "2026-12-07T16:48:14.135Z"
+}
