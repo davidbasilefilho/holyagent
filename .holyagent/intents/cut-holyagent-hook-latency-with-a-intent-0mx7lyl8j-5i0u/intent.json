@@ -8,6 +8,7 @@
     "Part of intent-0mx7kpcry-wq5e (0.4.0 review); weigh efficiency (cost, cache, latency), precision and review, security, performance and adaptation without inefficient ceremony."
   ],
   "revision": 2,
-  "state": "Open",
+  "state": "Closed",
+  "closeReason": "Audit 2026-12-07: landed ( PR #209 (faster hooks) merged to dev 2026-12-04; PR #221 (skip rules gate for read-only tools) merged to dev 2026-12-05 )",
   "createdAt": "2026-12-03T13:46:16.195Z"
 }
