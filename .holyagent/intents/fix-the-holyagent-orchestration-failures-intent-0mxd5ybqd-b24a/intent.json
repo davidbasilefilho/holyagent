@@ -147,7 +147,8 @@
     "issued": 20,
     "assumptions": [
       "Running work that suppresses the reminder includes the session's own foreground and background tasks and its children (subagents, workflows, child cloud sessions); user: 'mas naquela sessão ou sendo filho dessa sessão' and 'é importante não dar esse lembrete quando tem tarefa rodando'.",
-      "User, binding: 'os pacotes desse repo devem ter todos a mesma versão sempre vindo de one source of truth' - every new package or plugin (the standalone Pi npm package and Codex plugins included) takes its version from the root package.json through mise run build, and scripts/bump-version.test.ts covers it."
+      "User, binding: 'os pacotes desse repo devem ter todos a mesma versão sempre vindo de one source of truth' - every new package or plugin (the standalone Pi npm package and Codex plugins included) takes its version from the root package.json through mise run build, and scripts/bump-version.test.ts covers it.",
+      "User, binding for user-busy: 'qualquer coisa que precisa unicamente e explicitamente permissão do usuário deve ser deixada para quando ele voltar' - while busy, every action that needs the user's explicit permission (approval prompts, reserved approvals) is parked for the return."
     ],
     "baseline": {
       "summary": "dev 12ef606 plugin 0.4.4: observed failures B1-B7, one failing test, no idle reminder, snooze, park, user-busy return questions or approval-prompt parking, standalone split only on Claude",
