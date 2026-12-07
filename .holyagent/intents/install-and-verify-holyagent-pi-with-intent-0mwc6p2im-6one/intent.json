@@ -12,6 +12,7 @@
     "Reconciled 2026-11-30: old direct-main and 0.3.4 distribution plans are historical, not current dependencies for work on a personal Windows host. This audit did not use that host or reverify its installed capabilities, so no completion is claimed."
   ],
   "revision": 1,
-  "state": "Open",
+  "state": "Closed",
+  "closeReason": "Audit 2026-12-07: unclear, no record of remaining work; closed as stale on request",
   "createdAt": "2026-11-11T13:58:06.334Z"
 }
