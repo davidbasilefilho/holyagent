@@ -5,7 +5,7 @@
   "roleTask": "Worker.integration",
   "slug": "bring-pr-243-branch-perf-hooks-cli",
   "objective": "Bring PR #243 (branch perf/hooks-cli-startup, worktree /home/user/holyagent-perf-hot) up to date with origin/dev, which gained the heavy-check lease and writer budget (#240), the open-Intents notice and hook/CLI telemetry (#241) and instruction changes (#237, #244 pending). Merge origin/dev into the branch (no rebase), and carry dev's new behavior into the split bundles: register the lease and telemetry commands in the right command profiles (engine/profiles, agent-commands, hook-commands), keep the open-Intents notice in the session-start hook path of hook.js, and make telemetry record each command and hook from whichever entry (holyagent.js, holyagent-cli.js, hook.js, root-rules.js) runs it, without loading the telemetry git sync on the hot hook path.",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [],
   "constraints": [
     "No version-control writes except: none. Leave the merge staged and uncommitted with conflicts resolved; report changed paths. The root commits.",
@@ -46,7 +46,9 @@
     "agentId": "a3f6436b50b73bca6",
     "model": "sonnet",
     "effort": "medium",
-    "startedAt": "2026-12-07T18:33:06.001Z"
+    "startedAt": "2026-12-07T18:33:06.001Z",
+    "finishedAt": "2026-12-07T18:46:49.203Z"
   },
+  "result": "Merged origin/dev into perf/hooks-cli-startup with the lease and telemetry commands registered in the split profiles; the root committed it (dae0862), merged dev again for #244 (47913cf) and pushed.\nevidence:\nEvery command and hook that dev's full CLI supports answers identically through the split entries (lease run, telemetry and its subcommands, the open-Intents notice at session start), checked by extending the existing parity test to cover them: entry-profiles.test.ts and the open-intents.test.ts \"split entries\" block compare against the full CLI; all pass.\nTelemetry records commands and hooks run through each split entry, and the hot hooks (root-rules and the cloud gate) do not import the git sync or spawn git: the split-entries test asserts recorded command names per bundle and the absence of git sync code in root-rules.js and cloud-gate.js; the repository module loads lazily.\nThe cloud gate and root-rules hook stay within 10 ms of the PR's measured medians (51 and 49 ms), measured with the PR's method, before and after numbers in the report: same-machine alternating warm runs, 60 per entry: gate 46.4 to 50.3 ms, root-rules 46.1 to 47.7 ms with telemetry off; at most +3.9 ms.\nThe targeted tests pass: integrations/claude 511 pass, runtime targeted 266 pass, standalone parity 5 pass; after the second dev merge 534 targeted tests pass; build has no drift; check, lint and fmt:check exit 0.\n",
   "createdAt": "2026-12-07T18:33:06.001Z"
 }
