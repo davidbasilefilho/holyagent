@@ -29,6 +29,7 @@
     "Decided (maintainer): input-token cache hit rate targets 95% or more and aims for 98% or more, measured as cached input tokens over all input tokens per session and per Assignment. Kimi caches by exact content prefix in 256-token chunks with a 300 to 1800 s TTL, and changing model or effort invalidates it, so prompts keep a byte-stable prefix, each session keeps one model and effort, and the rate is reported from provider usage."
   ],
   "revision": 9,
-  "state": "Open",
+  "state": "Closed",
+  "closeReason": "Audit 2026-12-07: landed ( PR #79; in main via #98 )",
   "createdAt": "2026-11-07T16:43:52.730Z"
 }
