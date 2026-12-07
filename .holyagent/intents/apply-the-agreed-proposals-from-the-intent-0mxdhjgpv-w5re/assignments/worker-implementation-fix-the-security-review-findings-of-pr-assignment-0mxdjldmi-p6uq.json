@@ -1,0 +1,61 @@
+{
+  "id": "assignment-0mxdjldmi-p6uq",
+  "intentId": "intent-0mxdhjgpv-w5re",
+  "intentRevision": 3,
+  "roleTask": "Worker.implementation",
+  "slug": "fix-the-security-review-findings-of-pr",
+  "objective": "Fix the security review findings of PR #241 in the telemetry remote validation and the open-Intents notice.",
+  "state": "Running",
+  "scope": [],
+  "constraints": [
+    "Paths are relative to /home/user/holyagent-hooks; work only there. 4-core machine shared with other agents: run only the tests of changed files plus mise run check, lint, fmt:check and build (PATH=$HOME/.local/bin:$PATH bunx --no-install mise run <task>). Never the full suite or verify. No version-control writes. Leave no background process."
+  ],
+  "criteria": [
+    {
+      "text": "telemetry remote accepts only https:// and ssh:// URLs and scp-like user@host:path; file://, http://, git://, local and relative paths are refused with a clear usage error, and the push also runs with -c protocol.file.allow=never",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "any userinfo in an https URL (a bare token username, percent-encoded colon) and any query string or fragment are refused, so no credential reaches .git/config",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "a host that starts with '-' in ssh:// or scp-like URLs is refused",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "text from Intent objectives shown in session-start context (oneLine and reminderText in packages/core/src/domain/reminder.ts) has Unicode control, format (Cf, including bidi and zero-width) and tag characters (U+E0000-U+E007F) removed",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "each rule above has a test that fails before the fix and passes after; telemetry, open-intents and reminder tests, mise run check, lint and format check pass; docs/telemetry.md states the accepted remote forms",
+      "blocking": true,
+      "dimension": "tests"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "packages/runtime/src/cli/telemetry.ts",
+    "packages/runtime/src/telemetry",
+    "packages/core/src/domain/reminder.ts",
+    "packages/runtime/tests/telemetry.test.ts",
+    "packages/integrations/claude/tests/open-intents.test.ts",
+    "packages/runtime/tests/reminder.test.ts",
+    "docs/telemetry.md",
+    "packages/integrations/claude/dist",
+    "packages/integrations/pi/dist"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "agentId": "a87be91bacd71944a",
+    "model": "sonnet",
+    "effort": "high",
+    "startedAt": "2026-12-07T17:26:37.626Z"
+  },
+  "createdAt": "2026-12-07T17:26:37.626Z"
+}
