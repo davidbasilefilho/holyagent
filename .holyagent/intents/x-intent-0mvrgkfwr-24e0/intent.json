@@ -4,6 +4,7 @@
   "objective": "x",
   "requirements": [],
   "revision": 1,
-  "state": "Open",
+  "state": "Closed",
+  "closeReason": "Audit 2026-12-07: unclear, no record of remaining work; closed as stale on request",
   "createdAt": "2026-10-28T01:51:16.875Z"
 }
