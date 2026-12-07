@@ -1,0 +1,43 @@
+{
+  "id": "assignment-0mxdiv0jx-yr1v",
+  "intentId": "intent-0mxdhjgpv-w5re",
+  "intentRevision": 3,
+  "roleTask": "Worker.debugging",
+  "slug": "make-pr-237-branch-feat-delivery-briefs",
+  "objective": "Make PR 237 (branch feat/delivery-briefs-orchestration, worktree /home/user/holyagent-instr) pass the Pi integration tests that fail in CI after the new root requirements",
+  "state": "Running",
+  "scope": [],
+  "constraints": [
+    "Six specialists work in parallel on this 4-core machine, each in its own worktree. Run gates as PATH=$HOME/.local/bin:$PATH bunx --no-install mise run <task>. Run only the tests of the files you change (bun test <paths>), plus mise run check and mise run lint, and mise run build when plugin or instruction sources change. Never run mise run verify or the full mise run test: the root runs the full suite once per branch, one at a time. Leave no background process.",
+    "Work only in /home/user/holyagent-instr: every ownership path is relative to it; use absolute paths and cd there in every Bash call. Never touch /home/user/holyagent, the primary checkout."
+  ],
+  "criteria": [
+    {
+      "text": "bun test packages/integrations/pi/tests passes in /home/user/holyagent-instr; the failures were: extension.test.ts context budget (received 9621 and 9443 against 9400), 'root and specialist get the status without the core' (status text missing) and 'a session role gets the core and the status'",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The fix keeps every new requirement's behavior and each family's coverage; prefer tightening the new instruction text over raising the budget, and if the budget must change, the report says why with the measured sizes",
+      "blocking": true,
+      "dimension": "scope"
+    },
+    {
+      "text": "mise run build, check and lint pass, and the requirements, instruction and instruction-behavior tests still pass",
+      "blocking": true,
+      "dimension": "regressions"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "packages"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "high",
+    "startedAt": "2026-12-07T17:06:07.630Z"
+  },
+  "createdAt": "2026-12-07T17:06:07.630Z"
+}
