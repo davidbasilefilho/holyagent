@@ -1,0 +1,37 @@
+{
+  "id": "assignment-0mxdabh0a-t91s",
+  "intentId": "intent-0mxd5ybqd-b24a",
+  "intentRevision": 12,
+  "roleTask": "Reviewer.security",
+  "slug": "assess-the-new-stop-hook-the-snooze-park",
+  "objective": "Assess the new Stop hook, the snooze/park state files and the cloud setup path on fix/orchestration-and-cloud-setup at 7c1791f for security vulnerabilities.",
+  "state": "Running",
+  "scope": [
+    "Read-only review of /home/user/holyagent-fix-orchestration (git diff origin/dev...7c1791f). Sources: the Stop hook payload (stdin JSON), CLAUDE_CODE_SESSION_ID and PI_SESSION_ID, the local reminders files under the state worktree's local/ folder, CLAUDE_CODE_REMOTE, settings files written by setup. Sinks: file paths built from session ids, files written, text injected into model context, settings written."
+  ],
+  "constraints": [
+    "Trace each finding from source to sink and substantiate it; make no edits."
+  ],
+  "criteria": [
+    {
+      "text": "Every substantiated vulnerability in the Stop hook, reminder state files and cloud setup path is reported with source, sink, path:line and severity",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The review states whether a crafted session id or payload can write outside the reminders folder, and whether repository content can steer what setup writes into user settings",
+      "blocking": true,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "high",
+    "startedAt": "2026-12-07T13:06:58.907Z"
+  },
+  "createdAt": "2026-12-07T13:06:58.907Z"
+}
