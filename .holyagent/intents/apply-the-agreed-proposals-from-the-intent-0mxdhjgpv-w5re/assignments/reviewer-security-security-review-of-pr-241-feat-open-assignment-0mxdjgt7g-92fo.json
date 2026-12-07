@@ -1,0 +1,30 @@
+{
+  "id": "assignment-0mxdjgt7g-92fo",
+  "intentId": "intent-0mxdhjgpv-w5re",
+  "intentRevision": 3,
+  "roleTask": "Reviewer.security",
+  "slug": "security-review-of-pr-241-feat-open",
+  "objective": "Security review of PR #241 (feat/open-intents-telemetry, diff vs origin/dev): the telemetry recorder, the detached sync process started from session-start, telemetry remote URL validation (credentials in URLs, ext:: and other transports, argument injection into git), what data is recorded, the data-folder derivation and the open-Intents notice (untrusted Intent text injected into model context). Trace sources to sinks and substantiate each finding.",
+  "state": "Running",
+  "scope": [],
+  "constraints": [
+    "Read only. Diff: git -C /home/user/holyagent-hooks diff origin/dev...HEAD."
+  ],
+  "criteria": [
+    {
+      "text": "Every exploitable or data-exposing defect in the PR diff is reported with file:line and a concrete scenario",
+      "blocking": true,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "high",
+    "startedAt": "2026-12-07T17:23:04.540Z"
+  },
+  "createdAt": "2026-12-07T17:23:04.540Z"
+}
