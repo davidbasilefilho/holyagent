@@ -1,0 +1,49 @@
+{
+  "id": "assignment-0mxdc1sov-x76q",
+  "intentId": "intent-0mxdb1ls4-0vr9",
+  "intentRevision": 4,
+  "roleTask": "Worker.implementation",
+  "slug": "add-the-minimax-m4-and-glm-5-4",
+  "objective": "Add the minimax-m4 and glm-5.4 instruction families for Pi, translated from the requirements per a guide built on the vendors' official guidance, and report the Pi wiring that selects them for MiniMax and GLM models.",
+  "state": "Running",
+  "scope": [
+    "Work in /home/user/holyagent-pi-providers, only under packages/runtime/src/instructions/** (new folders minimax-m4/ and glm-5.4/ with guide.md and every requirements file translated, families.ts, coverage.ts tables). Vendor research: /tmp/claude-0/s/241117338394/scratchpad/report-fam.md. Follow .claude/skills/requirements/SKILL.md (scaffold, translate per family guide, coverage for every id) and the instruction-writing skill.",
+    "Each guide.md states only what the vendor documents (always-on thinking, effort levels, returning reasoning unchanged, tool_choice auto only, fixed sampling, context advice) with the source, and marks generic prompt-style choices as HolyAgent's own, not the vendor's. Start each family's text from kimi-k3.1 and adapt where the guide says so.",
+    "The routing worker owns packages/integrations/pi/src, packages/core and packages/runtime/tests. Do not edit them: report as a patch in your report the exact change Pi needs so a MiniMax model (minimax provider, or opencode-go minimax-*) gets minimax-m4 and a GLM model (zai, or opencode-go glm-*) gets glm-5.4, any generator change a new family needs, and any test change."
+  ],
+  "constraints": [
+    "Run PATH=$HOME/.local/bin:$PATH bunx --no-install mise run build and the requirements and instructions tests; report mise run verify results, noting failures from the concurrent routing work. No version-control writes, no edits under .git/ or .holyagent/."
+  ],
+  "criteria": [
+    {
+      "text": "minimax-m4 and glm-5.4 families exist with a guide.md citing the official vendor guidance and a translation of every requirements file, listed in FAMILIES, with coverage for every id",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The report gives the exact Pi wiring so MiniMax and GLM models get their families on the direct providers and on OpenCode Go",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "mise run build and the requirements and instructions tests pass",
+      "blocking": true,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "packages/runtime/src/instructions"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "serves": [
+    "c12"
+  ],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "high",
+    "startedAt": "2026-12-07T13:55:26.719Z"
+  },
+  "createdAt": "2026-12-07T13:55:26.719Z"
+}
