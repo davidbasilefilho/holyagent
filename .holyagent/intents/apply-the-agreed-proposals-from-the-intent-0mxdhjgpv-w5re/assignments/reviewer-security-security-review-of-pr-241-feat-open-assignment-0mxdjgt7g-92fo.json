@@ -5,7 +5,7 @@
   "roleTask": "Reviewer.security",
   "slug": "security-review-of-pr-241-feat-open",
   "objective": "Security review of PR #241 (feat/open-intents-telemetry, diff vs origin/dev): the telemetry recorder, the detached sync process started from session-start, telemetry remote URL validation (credentials in URLs, ext:: and other transports, argument injection into git), what data is recorded, the data-folder derivation and the open-Intents notice (untrusted Intent text injected into model context). Trace sources to sinks and substantiate each finding.",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [],
   "constraints": [
     "Read only. Diff: git -C /home/user/holyagent-hooks diff origin/dev...HEAD."
@@ -22,9 +22,12 @@
   "dependencies": [],
   "independentFrom": [],
   "specialist": {
+    "agentId": "ac8126627d6902ad2",
     "model": "sonnet",
     "effort": "high",
-    "startedAt": "2026-12-07T17:23:04.540Z"
+    "startedAt": "2026-12-07T17:23:04.540Z",
+    "finishedAt": "2026-12-07T17:26:26.571Z"
   },
+  "result": "result: No injection blocker; two defects to fix before merge and two hardening gaps.\nF1 (medium): telemetry remote accepts file:// and local paths (packages/runtime/src/cli/telemetry.ts:29,31); the detached sync's git push to a local repository runs that repository's receive hooks (repository.ts:132-133,235; record.ts:90-97), so an injected `telemetry remote /abs/evil.git` gives code execution within an hour.\nF2 (low-medium): only user:password userinfo is refused (telemetry.ts:27); https://TOKEN@host, %3A-encoded pairs and ?token= query strings are written to .git/config in clear.\nF3 (low): a host starting with '-' in ssh:// or scp-like URLs is not refused (telemetry.ts:29-30).\nF4 (low-medium): open-Intent objectives reach session-start context without stripping control, format, bidi or tag characters (reminder.ts:220,304,348).\n",
   "createdAt": "2026-12-07T17:23:04.540Z"
 }
