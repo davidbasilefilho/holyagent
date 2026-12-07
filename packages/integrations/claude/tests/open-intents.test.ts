@@ -290,6 +290,15 @@ describe("the open Intents of other sessions", () => {
     expect(lines.at(-1)).toBe("+2 more open Intents")
   })
 
+  test("removes control, format and tag characters from the objective of another session", () => {
+    const hidden = "\u0007\u202E\u200B\u2066\uFEFF\u{E0041}\u{E007F}"
+    const notice = openIntentsNotice(
+      rows([intent({ objective: `Ship${hidden}\nit${hidden} now` })]),
+    )
+    expect(notice).toContain("- intent-a: Ship it now (last activity")
+    for (const char of hidden) expect(notice).not.toContain(char)
+  })
+
   test("narrows in steps to a count, so a context that is full can still carry it", () => {
     const many = Array.from({ length: 7 }, (_, index) =>
       intent({ id: `intent-${index}`, objective: "y".repeat(300), createdAt: after(index) }),

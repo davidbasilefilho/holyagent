@@ -11140,7 +11140,7 @@ var MAX_SNOOZE_STOPS = 100, Snooze, Parked, SnoozeInput, ParkInput, isOpenAssign
     assignments: byId(project.assignments.filter((row) => assignments.has(row.id) && isOpenAssignment(row) && eligible.has(row.intentId))).filter((row) => listed(row.id, row.snooze)),
     snoozed
   };
-}, oneLine = (text, limit) => clip(text.replace(/\s+/g, " ").trim(), limit), reminderText = (reminder) => [
+}, INVISIBLE, oneLine = (text, limit) => clip(text.replace(INVISIBLE, (char) => /[\t-\r]/.test(char) ? " " : "").replace(/\s+/g, " ").trim(), limit), reminderText = (reminder) => [
   "holyagent: this session opened or used work that is still open, and nothing runs now (no subagent, background task or scheduled wakeup).",
   "Settle each item before you stop: close or accept it, or update it. If the user wants it left open, ask them with your question tool, one question per item, whether to snooze it (they choose how many idle stops pass without this reminder) or, for an Intent, park it (they give the reason; it stays out until resumed). Record only an answer the user gave, quoting their words:",
   '  holyagent-cli intent snooze <id> --stops <n> --user-answer "<their words>"',
@@ -11198,6 +11198,7 @@ var init_reminder = __esm(() => {
   });
   SnoozeInput = Struct({ stops: Snooze.fields.stops, userAnswer: Text });
   ParkInput = Struct({ reason: Text, userAnswer: Text });
+  INVISIBLE = /[\p{Cc}\p{Cf}\u{E0000}-\u{E007F}]/gu;
   NOTICE_SHAPES = [
     { rows: NOTICE_ROWS, chars: NOTICE_OBJECTIVE_CHARS },
     { rows: 3, chars: 80 },
@@ -42131,6 +42132,8 @@ var TelemetryFailed, PUSH_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRANC
   if ((yield* remoteOf(folder, env)) === undefined)
     return { committed: changed, pushed: false };
   const pushed = yield* git5(folder, env, [
+    "-c",
+    "protocol.file.allow=never",
     "push",
     "-q",
     "origin",
@@ -42169,20 +42172,36 @@ var init_repository = __esm(() => {
   ];
 });
 
-var folderOf2 = (call) => telemetryFolder(harnessOf(call.env), call.env, Bun.main), remoteProblem = (url) => {
+var folderOf2 = (call) => telemetryFolder(harnessOf(call.env), call.env, Bun.main), FORMS = "give an https:// or ssh:// URL, or user@host:path", remoteProblem = (url) => {
   if (url !== url.trim() || /[\s\p{Cc}]/u.test(url))
     return "the URL has whitespace or control characters";
   if (url.startsWith("-"))
     return "the URL starts with a dash";
   if (/^[a-z][a-z0-9+.-]*::/i.test(url))
     return "remote helper transports are not allowed";
-  if (/^[a-z][a-z0-9+.-]*:\/\/[^/@]*:[^/@]*@/i.test(url))
-    return "the URL carries a password: use an ssh key or a git credential helper instead";
-  if (/^(https?|ssh|git|file):\/\/\S/i.test(url))
-    return;
-  if (/^[\w.-]+@[\w.-]+:\S/.test(url))
-    return;
-  return /^(\/|\.{1,2}\/|[a-z]:[\\/])/i.test(url) ? undefined : "give an https, ssh, git or file URL, or a path";
+  const scheme = /^([a-z][a-z0-9+.-]*):\/\//i.exec(url)?.[1]?.toLowerCase();
+  if (scheme === undefined) {
+    const scp = /^[\w.-]+@([\w.-]+):\S/.exec(url);
+    if (scp === null)
+      return FORMS;
+    return scp[1]?.startsWith("-") === true ? "the host starts with a dash" : undefined;
+  }
+  if (scheme !== "https" && scheme !== "ssh")
+    return `${scheme}:// is not allowed: ${FORMS}`;
+  if (/[?#]/.test(url))
+    return "the URL has a query or a fragment";
+  const [authority = "", path = ""] = url.slice(scheme.length + 3).split(/\/(.*)/s);
+  if (path === "")
+    return "the URL has no path";
+  const at = authority.lastIndexOf("@");
+  if (scheme === "https" && at >= 0)
+    return "the URL carries a username or password: use a git credential helper instead";
+  if (scheme === "ssh" && authority.slice(0, at + 1).includes(":"))
+    return "the URL carries a password: use an ssh key instead";
+  const host = authority.slice(at + 1).replace(/:\d*$/, "");
+  if (host === "")
+    return "the URL has no host";
+  return host.startsWith("-") || authority.startsWith("-") ? "the host starts with a dash" : undefined;
 }, show4 = (status) => ({
   recording: status.recording ? "on" : "off",
   folder: status.folder,
@@ -42206,7 +42225,7 @@ var init_telemetry = __esm(() => {
       usage: "telemetry remote <url>",
       summary: "Set the git remote the recorded runs are pushed to; nothing leaves this machine before this is run",
       notes: [
-        "the URL is an https, ssh, git or file URL or a path, and carries no password; the push uses your own ssh key or git credential helper",
+        "the URL is https://host/path (no username, password, query or fragment), ssh://[user@]host[:port]/path or user@host:path; file://, http://, git:// and local paths are refused; the push uses your own ssh key or git credential helper",
         "records are pushed in the background, at most once an hour, from the start of a session; `telemetry sync` pushes now"
       ],
       flags: {},
@@ -42218,7 +42237,7 @@ var init_telemetry = __esm(() => {
         if (problem !== undefined)
           return yield* new Usage({
             message: `Not a usable remote: ${problem}`,
-            hint: "Give an https or ssh git URL without a password, or a path."
+            hint: "Give an https or ssh git URL without credentials, or user@host:path."
           });
         yield* setRemote(folderOf2(call), call.env, url);
         return yield* status2(call);

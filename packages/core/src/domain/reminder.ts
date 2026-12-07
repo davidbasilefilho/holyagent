@@ -217,8 +217,22 @@ export const remind = (project: Project, touched: Touched, counts: SnoozeCounts)
   }
 }
 
+/** Unicode control, format (bidi and zero-width included) and tag characters. */
+const INVISIBLE = /[\p{Cc}\p{Cf}\u{E0000}-\u{E007F}]/gu
+
+/**
+ * One line of record text for the session context: the objectives come from the shared state
+ * branch, so control, format and tag characters, which can hide text from a reader or reorder it,
+ * are removed; tab and line breaks become spaces first, and runs of whitespace collapse.
+ */
 const oneLine = (text: string, limit: number): string =>
-  clip(text.replace(/\s+/g, " ").trim(), limit)
+  clip(
+    text
+      .replace(INVISIBLE, (char) => (/[\t-\r]/.test(char) ? " " : ""))
+      .replace(/\s+/g, " ")
+      .trim(),
+    limit,
+  )
 
 /**
  * The text that makes the root settle what is listed: close or update it, or ask the user whether

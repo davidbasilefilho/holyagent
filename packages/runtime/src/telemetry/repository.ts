@@ -232,7 +232,11 @@ export const sync = (folder: string, env: Readonly<Record<string, string | undef
         `telemetry: runs up to ${new Date().toISOString()}`,
       ])
     if ((yield* remoteOf(folder, env)) === undefined) return { committed: changed, pushed: false }
+    // The remote is the user's to choose but never a local path: `file` is off even for a remote
+    // set by other means than `telemetry remote`.
     const pushed = yield* git(folder, env, [
+      "-c",
+      "protocol.file.allow=never",
       "push",
       "-q",
       "origin",

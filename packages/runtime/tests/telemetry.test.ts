@@ -8,7 +8,7 @@ import {
   test,
 } from "bun:test"
 import { existsSync } from "node:fs"
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises"
+import { chmod, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
@@ -87,6 +87,20 @@ const bare = async () => {
   await $`git init -q --bare ${path}`.quiet()
   return path
 }
+
+/**
+ * An ssh stand-in that runs the remote command on this machine, so the tests push over the one
+ * transport `telemetry remote` accepts without a server: `ssh://localhost/<path>` reaches `path`.
+ */
+const fakeSsh = async () => {
+  const path = join(root, "ssh")
+  await writeFile(path, '#!/bin/sh\nfor last; do :; done\nexec sh -c "$last"\n')
+  await chmod(path, 0o755)
+  return { GIT_SSH_COMMAND: path }
+}
+
+/** The `ssh://` URL of a path on this machine, to be used with {@link fakeSsh}. */
+const sshUrl = (path: string) => `ssh://localhost${path}`
 
 describe("the telemetry folder", () => {
   const home = "/home/u"
@@ -254,6 +268,66 @@ describe("the telemetry commands", () => {
     expect(existsSync(join(telemetry(), ".git"))).toBe(false)
   })
 
+  test("`remote` accepts https, ssh and scp-style remotes", async () => {
+    for (const url of [
+      "https://example.test/team/r.git",
+      "https://example.test:8443/r.git",
+      "ssh://git@example.test/team/r.git",
+      "ssh://example.test:2222/team/r.git",
+      "git@example.test:team/r.git",
+    ]) {
+      const set = await cli(["telemetry", "remote", url])
+      expect(set.code).toBe(0)
+      expect(await git(telemetry(), "remote", "get-url", "origin")).toBe(url)
+    }
+  })
+
+  test("`remote` refuses file, http and git URLs and local and relative paths", async () => {
+    const refused = [
+      `file://${root}/remote.git`,
+      "http://example.test/r.git",
+      "git://example.test/r.git",
+      join(root, "remote.git"),
+      "./remote.git",
+      "../remote.git",
+      "remote.git",
+      "C:\\remote.git",
+    ]
+    for (const url of refused) {
+      const result = await cli(["telemetry", "remote", url])
+      expect(result.code).toBe(2)
+      expect(result.stderr).toContain("Not a usable remote")
+    }
+    expect(existsSync(join(telemetry(), ".git"))).toBe(false)
+  })
+
+  test("`remote` refuses any userinfo in an https URL, a query and a fragment", async () => {
+    const refused = [
+      "https://token@example.test/r.git",
+      "https://user:pass@example.test/r.git",
+      "https://user%3Apass@example.test/r.git",
+      "https://%3Atoken@example.test/r.git",
+      "https://@example.test/r.git",
+      "https://example.test/r.git?token=abc",
+      "https://example.test/r.git#frag",
+      "ssh://git@example.test/r.git?x=1",
+      "ssh://user:pass@example.test/r.git",
+    ]
+    for (const url of refused) expect((await cli(["telemetry", "remote", url])).code).toBe(2)
+    expect(existsSync(join(telemetry(), ".git"))).toBe(false)
+  })
+
+  test("`remote` refuses an ssh or scp-style host that starts with a dash", async () => {
+    const refused = [
+      "ssh://-oProxyCommand=touch%20x/r.git",
+      "ssh://git@-oProxyCommand=x/r.git",
+      "ssh://-oProxyCommand=x:22/r.git",
+      "git@-oProxyCommand=x:r.git",
+    ]
+    for (const url of refused) expect((await cli(["telemetry", "remote", url])).code).toBe(2)
+    expect(existsSync(join(telemetry(), ".git"))).toBe(false)
+  })
+
   test("nothing is committed or pushed without a remote, and `sync` commits locally", async () => {
     await cli(["telemetry"])
     const synced = await cli(["telemetry", "sync"])
@@ -268,13 +342,14 @@ describe("the telemetry commands", () => {
 
   test("`remote <url>` sets the remote and `sync` pushes the records, metadata only", async () => {
     const remote = await bare()
-    const set = await cli(["telemetry", "remote", remote])
+    const ssh = await fakeSsh()
+    const set = await cli(["telemetry", "remote", sshUrl(remote)], "", ssh)
     expect(set.code).toBe(0)
-    expect(set.stdout).toContain(`remote: ${remote}`)
+    expect(set.stdout).toContain(`remote: ${JSON.stringify(sshUrl(remote))}`)
     // Setting the remote sends nothing.
     expect(await git(remote, "branch", "--list")).toBe("")
 
-    const synced = await cli(["telemetry", "sync"])
+    const synced = await cli(["telemetry", "sync"], "", ssh)
     expect(synced.code).toBe(0)
     expect(synced.stdout).toContain("pushed: true")
     expect(await git(remote, "ls-tree", "-r", "--name-only", "main")).toMatch(
@@ -296,13 +371,24 @@ describe("the telemetry commands", () => {
   })
 
   test("a failing push fails `sync` visibly and never the run it records", async () => {
-    await cli(["telemetry", "remote", join(root, "missing.git")])
-    const synced = await cli(["telemetry", "sync"])
+    const ssh = await fakeSsh()
+    await cli(["telemetry", "remote", sshUrl(join(root, "missing.git"))], "", ssh)
+    const synced = await cli(["telemetry", "sync"], "", ssh)
     expect(synced.code).toBe(4)
     expect(synced.stderr).toContain("TelemetryFailed")
     const shown = await cli(["telemetry"])
     expect(shown.code).toBe(0)
     expect(shown.stdout).toContain('lastPush: "failed at')
+  })
+
+  test("a push never goes to a local path, even one set without `telemetry remote`", async () => {
+    const remote = await bare()
+    await cli(["telemetry"])
+    await git(telemetry(), "init", "-q")
+    await git(telemetry(), "remote", "add", "origin", remote)
+    const synced = await cli(["telemetry", "sync"])
+    expect(synced.code).toBe(4)
+    expect(await git(remote, "branch", "--list")).toBe("")
   })
 })
 
@@ -328,9 +414,13 @@ describe("the session-start hook", () => {
 
   test("records itself and starts the sync in the background, which pushes once a remote is set", async () => {
     const remote = await bare()
-    await cli(["telemetry", "remote", remote])
+    const ssh = await fakeSsh()
+    await cli(["telemetry", "remote", sshUrl(remote)], "", ssh)
     const started = performance.now()
-    const result = await cli(["hook", "session-start"], payload, { HOLYAGENT_HOST: "claude" })
+    const result = await cli(["hook", "session-start"], payload, {
+      HOLYAGENT_HOST: "claude",
+      ...ssh,
+    })
     expect(result.code).toBe(0)
     expect(performance.now() - started).toBeLessThan(PROCESS_TIMEOUT_MS)
     expect((await records()).map((record) => record.command)).toContain("hook session-start")
@@ -345,8 +435,9 @@ describe("the session-start hook", () => {
   })
 
   test("is not delayed or failed by a remote that cannot be reached", async () => {
-    await cli(["telemetry", "remote", join(root, "missing.git")])
-    const result = await cli(["hook", "session-start"], payload)
+    const ssh = await fakeSsh()
+    await cli(["telemetry", "remote", sshUrl(join(root, "missing.git"))], "", ssh)
+    const result = await cli(["hook", "session-start"], payload, ssh)
     expect(result).toMatchObject({ stderr: "", code: 0 })
   })
 })
