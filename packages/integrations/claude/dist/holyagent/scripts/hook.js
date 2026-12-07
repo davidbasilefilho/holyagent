@@ -11003,6 +11003,12 @@ var init_repository = __esm(() => {
   ];
 });
 
+var CREDENTIAL_PREFIX, OPAQUE_RUN, looksLikeCredential = (value) => CREDENTIAL_PREFIX.test(value) || OPAQUE_RUN.test(value);
+var init_credential = __esm(() => {
+  CREDENTIAL_PREFIX = /^(?:(?:sk|pk|rk)-|gh[pousr]_|github_pat_|xox[a-z]-|(?:AKIA|ASIA)[A-Z0-9]{12}|AIza|eyJ)/i;
+  OPAQUE_RUN = /[A-Za-z0-9]{24,}/;
+});
+
 var exports_report = {};
 __export(exports_report, {
   DEFAULT_TOP: () => DEFAULT_TOP,
@@ -11012,7 +11018,7 @@ __export(exports_report, {
   renderReportText: () => renderReportText,
   telemetryReport: () => telemetryReport
 });
-var RecordFields, decodeLine, decodeRecords = (lines) => {
+var RecordFields, decodeLine, UNKNOWN = "unknown", SAFE_LABEL, labelOf2 = (value) => SAFE_LABEL.test(value) && !looksLikeCredential(value) ? value : UNKNOWN, decodeRecords = (lines) => {
   const records = [];
   let skipped = 0;
   for (const line of lines) {
@@ -11024,7 +11030,18 @@ var RecordFields, decodeLine, decodeRecords = (lines) => {
       continue;
     }
     const { at, command, ms, exit, version } = decoded.value;
-    records.push({ at, command, ms, exit, version });
+    const time = Date.parse(at);
+    if (Number.isNaN(time)) {
+      skipped += 1;
+      continue;
+    }
+    records.push({
+      at: new Date(time).toISOString(),
+      command: labelOf2(command),
+      ms,
+      exit,
+      version: labelOf2(version)
+    });
   }
   return { records, skipped };
 }, DEFAULT_TOP = 10, FAILED_COMMANDS = 3, isHook = (command) => command.startsWith("hook "), percentile = (sorted, p) => {
@@ -11033,40 +11050,55 @@ var RecordFields, decodeLine, decodeRecords = (lines) => {
 }, durations = (rows) => {
   const sorted = rows.map(({ ms }) => ms).toSorted((a, b) => a - b);
   return { count: sorted.length, p50: percentile(sorted, 50), p95: percentile(sorted, 95) };
+}, push = (groups, key, row) => {
+  const group = groups.get(key);
+  if (group === undefined)
+    groups.set(key, [row]);
+  else
+    group.push(row);
 }, groupBy = (rows, key) => {
   const groups = new Map;
-  for (const row of rows) {
-    const group = groups.get(key(row));
-    if (group === undefined)
-      groups.set(key(row), [row]);
-    else
-      group.push(row);
-  }
+  for (const row of rows)
+    push(groups, key(row), row);
   return groups;
 }, bySlowest = (a, b) => b.p95 - a.p95 || b.p50 - a.p50 || b.count - a.count || a.command.localeCompare(b.command), earliest = (rows) => rows.reduce((first, { at }) => Date.parse(at) < Date.parse(first) ? at : first, rows[0]?.at ?? ""), telemetryReport = (records, options = {}) => {
   const top = options.top ?? DEFAULT_TOP;
-  const byCommand = [...groupBy(records, ({ command }) => command)].map(([command, rows]) => ({
-    command,
-    ...durations(rows),
-    failures: rows.filter(({ exit }) => exit !== 0).length
-  }));
-  const slowest = byCommand.toSorted(bySlowest);
-  const failed = records.filter(({ exit }) => exit !== 0);
-  const failures = [...groupBy(failed, ({ exit }) => String(exit))].map(([code, rows]) => {
+  const commandRows = new Map;
+  const failed = new Map;
+  const versionRows = new Map;
+  for (const row of records) {
+    const versions = commandRows.get(row.command) ?? new Map;
+    commandRows.set(row.command, versions);
+    push(versions, row.version, row);
+    push(versionRows, row.version, row);
+    if (row.exit !== 0)
+      push(failed, String(row.exit), row);
+  }
+  const byCommand = [...commandRows].map(([command, versions]) => {
+    const rows = [...versions.values()].flat();
+    return {
+      versions,
+      stat: {
+        command,
+        ...durations(rows),
+        failures: rows.filter(({ exit }) => exit !== 0).length
+      }
+    };
+  });
+  const slowest = byCommand.map(({ stat }) => stat).toSorted(bySlowest);
+  const failures = [...failed].map(([code, rows]) => {
     const named = [...groupBy(rows, ({ command }) => command)].toSorted(([a, x], [b, y]) => y.length - x.length || a.localeCompare(b)).slice(0, FAILED_COMMANDS).map(([command]) => command);
     return { exit: Number(code), count: rows.length, commands: named };
   }).toSorted((a, b) => b.count - a.count || a.exit - b.exit);
-  const sortedVersions = [...groupBy(records, ({ version }) => version)].map(([version, rows]) => ({ version, rows, firstSeen: earliest(rows) })).toSorted((a, b) => Date.parse(a.firstSeen) - Date.parse(b.firstSeen) || a.version.localeCompare(b.version));
+  const sortedVersions = [...versionRows].map(([version, rows]) => ({ version, rows, firstSeen: earliest(rows) })).toSorted((a, b) => Date.parse(a.firstSeen) - Date.parse(b.firstSeen) || a.version.localeCompare(b.version));
   const order = new Map(sortedVersions.map(({ version }, index) => [version, index]));
-  const comparison = byCommand.flatMap(({ command }) => {
-    const versions = [
-      ...groupBy(records.filter((row) => row.command === command), ({ version }) => version)
-    ].map(([version, rows]) => ({ version, ...durations(rows) })).toSorted((a, b) => (order.get(a.version) ?? 0) - (order.get(b.version) ?? 0));
+  const comparison = byCommand.flatMap(({ stat, versions: byVersion }) => {
+    const versions = [...byVersion].map(([version, rows]) => ({ version, ...durations(rows) })).toSorted((a, b) => (order.get(a.version) ?? 0) - (order.get(b.version) ?? 0));
     const newest = versions.at(-1);
     const before = versions.at(-2);
     return newest === undefined || before === undefined ? [] : [
       {
-        command,
+        command: stat.command,
         versions,
         p95Delta: Math.round((newest.p95 - before.p95) * 10) / 10
       }
@@ -11090,7 +11122,7 @@ var RecordFields, decodeLine, decodeRecords = (lines) => {
     comparison
   };
 }, renderReportJson = (report) => JSON.stringify(report, null, 2), ms = (value) => `${value}ms`, signed = (value) => `${value > 0 ? "+" : ""}${value}ms`, table = (rows) => {
-  const widths = (rows[0] ?? []).map((_, column) => Math.max(...rows.map((row) => (row[column] ?? "").length)));
+  const widths = (rows[0] ?? []).map((_, column) => rows.reduce((widest, row) => Math.max(widest, (row[column] ?? "").length), 0));
   return rows.map((row) => row.map((cell, column) => column === 0 ? cell.padEnd(widths[column] ?? 0) : cell.padStart(widths[column] ?? 0)).join("  ").trimEnd());
 }, statRows = (stats) => table([
   ["command", "runs", "p50", "p95", "failed"],
@@ -11140,6 +11172,7 @@ var RecordFields, decodeLine, decodeRecords = (lines) => {
 };
 var init_report = __esm(() => {
   init_dist();
+  init_credential();
   RecordFields = Struct({
     at: String6,
     command: String6,
@@ -11148,6 +11181,7 @@ var init_report = __esm(() => {
     version: String6
   });
   decodeLine = decodeUnknownOption2(fromJsonString2(RecordFields));
+  SAFE_LABEL = /^[A-Za-z0-9 ._:@-]{1,100}$/;
 });
 
 var exports_load = {};
@@ -34744,7 +34778,7 @@ var show4 = (status) => ({
   }
 });
 var status2 = (call) => repository().pipe(flatMap2(({ statusOf }) => statusOf(folderOf(call), call.env)), map5(show4));
-var TELEMETRY_COMMANDS = [
+var TELEMETRY_SUBCOMMANDS = [
   {
     path: ["telemetry", "report"],
     usage: "telemetry report [--json] [--top N]",
@@ -34820,20 +34854,24 @@ var TELEMETRY_COMMANDS = [
     stateless: true,
     positionals: 0,
     run: (call) => repository().pipe(flatMap2(({ sync }) => sync(folderOf(call), call.env)), flatMap2(({ committed, pushed }) => status2(call).pipe(map5((shown) => ({ committed, pushed, ...shown })))))
-  },
-  {
-    path: ["telemetry"],
-    usage: "telemetry",
-    summary: "Show whether runs are recorded, the folder of the telemetry repository, how many runs it holds and where they are pushed",
-    notes: [
-      "every hook and CLI run records its command or hook name, duration, exit code, HolyAgent version, harness and operating system, and nothing else: no argument, path, environment value or content",
-      "the repository is local; runs leave this machine only after `telemetry remote <url>`, and `telemetry off` stops recording"
-    ],
-    flags: {},
-    stateless: true,
-    positionals: 0,
-    run: status2
   }
+];
+var TELEMETRY_STATUS = {
+  path: ["telemetry"],
+  usage: "telemetry",
+  summary: "Show whether runs are recorded, the folder of the telemetry repository, how many runs it holds and where they are pushed",
+  notes: [
+    "every hook and CLI run records its command or hook name, duration, exit code, HolyAgent version, harness and operating system, and nothing else: no argument, path, environment value or content",
+    "the repository is local; runs leave this machine only after `telemetry remote <url>`, and `telemetry off` stops recording"
+  ],
+  flags: {},
+  stateless: true,
+  positionals: 0,
+  run: status2
+};
+var TELEMETRY_COMMANDS = [
+  ...TELEMETRY_SUBCOMMANDS,
+  TELEMETRY_STATUS
 ];
 
 var HOOK_PROFILE = { commands: [...TELEMETRY_COMMANDS, ...HOOK_COMMANDS] };

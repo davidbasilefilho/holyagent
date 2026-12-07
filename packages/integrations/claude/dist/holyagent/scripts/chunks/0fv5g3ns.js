@@ -1235,6 +1235,7 @@ var ROOT_CORE = [identity_default4, precedence_default4, delegating_default4, di
 `);
 
 var STATUS_HEADROOM = 1000;
+var CLAUDE_ROOT_PLACEHOLDER = "${CLAUDE_PLUGIN_ROOT}";
 var SEPARATOR = `
 
 `;
@@ -1253,26 +1254,33 @@ var row = (family, harness, parts) => {
   };
 };
 var PI_FAMILIES = ["kimi-k3.1", "gpt-6", "gpt-6.2"];
-var contextMeter = (piRoot) => ({
-  budget: CONTEXT_BUDGET,
-  headroom: STATUS_HEADROOM,
-  rows: [
-    row("claude-5.5", "claude", [
-      ["root core", ROOT_CORE],
-      ["takeover", ROOT_TAKEOVER],
-      ["cloud identity", CLOUD_IDENTITY],
-      ["session reminder", SESSION_REMINDER]
-    ]),
-    ...PI_FAMILIES.map((family) => row(family, "pi", [
-      ["root core", piRootCore(piRoot, family)],
-      ["session reminder", PI_REMINDERS[family]]
-    ]))
-  ]
-});
+var contextMeter = (piRoot, claudeRoot) => {
+  const fill = (text) => claudeRoot === undefined ? text : text.replaceAll(CLAUDE_ROOT_PLACEHOLDER, () => claudeRoot);
+  return {
+    budget: CONTEXT_BUDGET,
+    headroom: STATUS_HEADROOM,
+    claudeRootFilled: claudeRoot !== undefined,
+    rows: [
+      row("claude-5.5", "claude", [
+        ["root core", fill(ROOT_CORE)],
+        ["takeover", fill(ROOT_TAKEOVER)],
+        ["cloud identity", CLOUD_IDENTITY],
+        ["session reminder", SESSION_REMINDER]
+      ]),
+      ...PI_FAMILIES.map((family) => row(family, "pi", [
+        ["root core", piRootCore(piRoot, family)],
+        ["session reminder", PI_REMINDERS[family]]
+      ]))
+    ]
+  };
+};
 var renderMeterJson = (meter) => JSON.stringify(meter, null, 2);
 var n = (value) => value.toLocaleString("en-US");
 var renderMeterText = (meter) => [
   `Context budget ${n(meter.budget)} characters; the static parts keep ${n(meter.headroom)} free for the status.`,
+  ...meter.claudeRootFilled ? [] : [
+    "The Claude row is measured with ${CLAUDE_PLUGIN_ROOT} unfilled (set CLAUDE_PLUGIN_ROOT to the plugin folder to measure the path the hook fills in)."
+  ],
   ...meter.rows.flatMap((entry) => [
     "",
     `${entry.family} on ${entry.harness}:`,

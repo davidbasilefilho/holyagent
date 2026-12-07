@@ -33603,6 +33603,12 @@ var init_repository = __esm(() => {
   ];
 });
 
+var CREDENTIAL_PREFIX, OPAQUE_RUN, looksLikeCredential = (value) => CREDENTIAL_PREFIX.test(value) || OPAQUE_RUN.test(value);
+var init_credential = __esm(() => {
+  CREDENTIAL_PREFIX = /^(?:(?:sk|pk|rk)-|gh[pousr]_|github_pat_|xox[a-z]-|(?:AKIA|ASIA)[A-Z0-9]{12}|AIza|eyJ)/i;
+  OPAQUE_RUN = /[A-Za-z0-9]{24,}/;
+});
+
 var exports_report = {};
 __export(exports_report, {
   DEFAULT_TOP: () => DEFAULT_TOP,
@@ -33612,7 +33618,7 @@ __export(exports_report, {
   renderReportText: () => renderReportText,
   telemetryReport: () => telemetryReport
 });
-var RecordFields, decodeLine, decodeRecords = (lines) => {
+var RecordFields, decodeLine, UNKNOWN = "unknown", SAFE_LABEL, labelOf2 = (value) => SAFE_LABEL.test(value) && !looksLikeCredential(value) ? value : UNKNOWN, decodeRecords = (lines) => {
   const records = [];
   let skipped = 0;
   for (const line of lines) {
@@ -33624,7 +33630,18 @@ var RecordFields, decodeLine, decodeRecords = (lines) => {
       continue;
     }
     const { at, command, ms, exit, version } = decoded.value;
-    records.push({ at, command, ms, exit, version });
+    const time = Date.parse(at);
+    if (Number.isNaN(time)) {
+      skipped += 1;
+      continue;
+    }
+    records.push({
+      at: new Date(time).toISOString(),
+      command: labelOf2(command),
+      ms,
+      exit,
+      version: labelOf2(version)
+    });
   }
   return { records, skipped };
 }, DEFAULT_TOP = 10, FAILED_COMMANDS = 3, isHook = (command) => command.startsWith("hook "), percentile = (sorted, p) => {
@@ -33633,40 +33650,55 @@ var RecordFields, decodeLine, decodeRecords = (lines) => {
 }, durations = (rows) => {
   const sorted = rows.map(({ ms }) => ms).toSorted((a, b) => a - b);
   return { count: sorted.length, p50: percentile(sorted, 50), p95: percentile(sorted, 95) };
+}, push = (groups, key, row) => {
+  const group = groups.get(key);
+  if (group === undefined)
+    groups.set(key, [row]);
+  else
+    group.push(row);
 }, groupBy = (rows, key) => {
   const groups = new Map;
-  for (const row of rows) {
-    const group = groups.get(key(row));
-    if (group === undefined)
-      groups.set(key(row), [row]);
-    else
-      group.push(row);
-  }
+  for (const row of rows)
+    push(groups, key(row), row);
   return groups;
 }, bySlowest = (a, b) => b.p95 - a.p95 || b.p50 - a.p50 || b.count - a.count || a.command.localeCompare(b.command), earliest = (rows) => rows.reduce((first, { at }) => Date.parse(at) < Date.parse(first) ? at : first, rows[0]?.at ?? ""), telemetryReport = (records, options = {}) => {
   const top = options.top ?? DEFAULT_TOP;
-  const byCommand = [...groupBy(records, ({ command }) => command)].map(([command, rows]) => ({
-    command,
-    ...durations(rows),
-    failures: rows.filter(({ exit }) => exit !== 0).length
-  }));
-  const slowest = byCommand.toSorted(bySlowest);
-  const failed = records.filter(({ exit }) => exit !== 0);
-  const failures = [...groupBy(failed, ({ exit }) => String(exit))].map(([code, rows]) => {
+  const commandRows = new Map;
+  const failed = new Map;
+  const versionRows = new Map;
+  for (const row of records) {
+    const versions = commandRows.get(row.command) ?? new Map;
+    commandRows.set(row.command, versions);
+    push(versions, row.version, row);
+    push(versionRows, row.version, row);
+    if (row.exit !== 0)
+      push(failed, String(row.exit), row);
+  }
+  const byCommand = [...commandRows].map(([command, versions]) => {
+    const rows = [...versions.values()].flat();
+    return {
+      versions,
+      stat: {
+        command,
+        ...durations(rows),
+        failures: rows.filter(({ exit }) => exit !== 0).length
+      }
+    };
+  });
+  const slowest = byCommand.map(({ stat }) => stat).toSorted(bySlowest);
+  const failures = [...failed].map(([code, rows]) => {
     const named = [...groupBy(rows, ({ command }) => command)].toSorted(([a, x], [b, y]) => y.length - x.length || a.localeCompare(b)).slice(0, FAILED_COMMANDS).map(([command]) => command);
     return { exit: Number(code), count: rows.length, commands: named };
   }).toSorted((a, b) => b.count - a.count || a.exit - b.exit);
-  const sortedVersions = [...groupBy(records, ({ version }) => version)].map(([version, rows]) => ({ version, rows, firstSeen: earliest(rows) })).toSorted((a, b) => Date.parse(a.firstSeen) - Date.parse(b.firstSeen) || a.version.localeCompare(b.version));
+  const sortedVersions = [...versionRows].map(([version, rows]) => ({ version, rows, firstSeen: earliest(rows) })).toSorted((a, b) => Date.parse(a.firstSeen) - Date.parse(b.firstSeen) || a.version.localeCompare(b.version));
   const order = new Map(sortedVersions.map(({ version }, index) => [version, index]));
-  const comparison = byCommand.flatMap(({ command }) => {
-    const versions = [
-      ...groupBy(records.filter((row) => row.command === command), ({ version }) => version)
-    ].map(([version, rows]) => ({ version, ...durations(rows) })).toSorted((a, b) => (order.get(a.version) ?? 0) - (order.get(b.version) ?? 0));
+  const comparison = byCommand.flatMap(({ stat, versions: byVersion }) => {
+    const versions = [...byVersion].map(([version, rows]) => ({ version, ...durations(rows) })).toSorted((a, b) => (order.get(a.version) ?? 0) - (order.get(b.version) ?? 0));
     const newest = versions.at(-1);
     const before = versions.at(-2);
     return newest === undefined || before === undefined ? [] : [
       {
-        command,
+        command: stat.command,
         versions,
         p95Delta: Math.round((newest.p95 - before.p95) * 10) / 10
       }
@@ -33690,7 +33722,7 @@ var RecordFields, decodeLine, decodeRecords = (lines) => {
     comparison
   };
 }, renderReportJson = (report) => JSON.stringify(report, null, 2), ms = (value) => `${value}ms`, signed = (value) => `${value > 0 ? "+" : ""}${value}ms`, table = (rows) => {
-  const widths = (rows[0] ?? []).map((_, column) => Math.max(...rows.map((row) => (row[column] ?? "").length)));
+  const widths = (rows[0] ?? []).map((_, column) => rows.reduce((widest, row) => Math.max(widest, (row[column] ?? "").length), 0));
   return rows.map((row) => row.map((cell, column) => column === 0 ? cell.padEnd(widths[column] ?? 0) : cell.padStart(widths[column] ?? 0)).join("  ").trimEnd());
 }, statRows = (stats) => table([
   ["command", "runs", "p50", "p95", "failed"],
@@ -33740,6 +33772,7 @@ var RecordFields, decodeLine, decodeRecords = (lines) => {
 };
 var init_report3 = __esm(() => {
   init_dist();
+  init_credential();
   RecordFields = Struct({
     at: String6,
     command: String6,
@@ -33748,6 +33781,7 @@ var init_report3 = __esm(() => {
     version: String6
   });
   decodeLine = decodeUnknownOption2(fromJsonString2(RecordFields));
+  SAFE_LABEL = /^[A-Za-z0-9 ._:@-]{1,100}$/;
 });
 
 var exports_load = {};
@@ -33802,7 +33836,12 @@ var NO_TOKENS, addTokens = (a, b) => ({
   cacheRead: a.cacheRead + b.cacheRead,
   cacheWrite: a.cacheWrite + b.cacheWrite,
   output: a.output + b.output
-}), totalTokens = (tokens) => tokens.uncachedInput + tokens.cacheRead + tokens.cacheWrite + tokens.output, UNKNOWN = "unknown", SAFE_NAME, safeName = (value) => value !== undefined && value !== null && SAFE_NAME.test(value) ? value : UNKNOWN, count = (value) => typeof value === "number" && Number.isFinite(value) && value > 0 ? value : 0, safeTime = (value) => typeof value === "string" && !Number.isNaN(Date.parse(value)) ? value : undefined, MEDIA, countMedia = (content) => {
+}), totalTokens = (tokens) => tokens.uncachedInput + tokens.cacheRead + tokens.cacheWrite + tokens.output, UNKNOWN2 = "unknown", MODEL_ID, safeName = (value) => value !== undefined && value !== null && MODEL_ID.test(value) && !looksLikeCredential(value) ? value : UNKNOWN2, count = (value) => typeof value === "number" && Number.isFinite(value) && value > 0 ? value : 0, safeTime = (value) => {
+  if (typeof value !== "string")
+    return;
+  const time = Date.parse(value);
+  return Number.isNaN(time) ? undefined : new Date(time).toISOString();
+}, MEDIA, countMedia = (content) => {
   const found = { images: 0, videos: 0 };
   const walk = (value, depth) => {
     if (!Array.isArray(value) || depth > 3)
@@ -33821,8 +33860,9 @@ var NO_TOKENS, addTokens = (a, b) => ({
   return found;
 };
 var init_event = __esm(() => {
+  init_credential();
   NO_TOKENS = { uncachedInput: 0, cacheRead: 0, cacheWrite: 0, output: 0 };
-  SAFE_NAME = /^[A-Za-z0-9][A-Za-z0-9._:/@+-]{0,99}$/;
+  MODEL_ID = /^(?:[A-Za-z0-9_-]{1,32}\/)?[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/;
   MEDIA = new Set(["image", "video"]);
 });
 
@@ -33980,36 +34020,35 @@ var init_pi = __esm(() => {
 
 var exports_load2 = {};
 __export(exports_load2, {
+  MAX_SESSION_BYTES: () => MAX_SESSION_BYTES,
   loadSessions: () => loadSessions,
   sessionFolders: () => sessionFolders
 });
 import { existsSync as existsSync6 } from "fs";
-import { homedir as homedir4 } from "os";
-import { join as join47, resolve as resolve17 } from "path";
-var set2 = (value) => {
-  const trimmed = value?.trim();
-  return trimmed === undefined || trimmed === "" ? undefined : trimmed;
-}, sessionFolders = (env) => {
-  const home = set2(env.HOME) ?? homedir4();
-  const pi = set2(env.PI_CODING_AGENT_DIR);
-  return {
-    claude: join47(set2(env.CLAUDE_CONFIG_DIR) ?? join47(home, ".claude"), "projects"),
-    pi: join47(pi === undefined ? join47(home, ".pi", "agent") : resolve17(pi), "sessions")
-  };
-}, files2 = (folder) => existsSync6(folder) ? try_2(() => [
-  ...new Bun.Glob("**/*.jsonl").scanSync({ cwd: folder, absolute: true })
-]).pipe(orElseSucceed2(() => [])) : succeed6([]), readSessions = (folder, parse) => gen2(function* () {
-  const read = yield* forEach2(yield* files2(folder), (file) => tryPromise2(() => Bun.file(file).text()).pipe(map5((text) => parse(text)), orElseSucceed2(() => {
+import { join as join47 } from "path";
+var sessionFolders = (env) => ({
+  claude: join47(claudeConfigDirectory(env), "projects"),
+  pi: join47(piAgentDirectory(env), "sessions")
+}), MAX_SESSION_BYTES, files2 = (folder) => existsSync6(folder) ? try_2(() => [
+  ...new Bun.Glob("**/*.jsonl").scanSync({ cwd: folder, absolute: true, onlyFiles: false })
+]).pipe(orElseSucceed2(() => [])) : succeed6([]), readText3 = (file, maxBytes) => gen2(function* () {
+  const stat = yield* tryPromise2(() => Bun.file(file).stat());
+  if (!stat.isFile() || stat.size > maxBytes)
     return;
-  })));
+  const bytes = yield* tryPromise2(() => Bun.file(file).slice(0, maxBytes + 1).bytes());
+  return bytes.byteLength > maxBytes ? undefined : new TextDecoder().decode(bytes);
+}).pipe(orElseSucceed2(() => {
+  return;
+})), readSessions = (folder, parse, maxBytes) => gen2(function* () {
+  const read = yield* forEach2(yield* files2(folder), (file) => readText3(file, maxBytes).pipe(map5((text) => text === undefined ? undefined : parse(text))));
   return {
     sessions: read.filter((session) => session !== undefined),
     unreadable: read.filter((session) => session === undefined).length
   };
-}), loadSessions = (env) => gen2(function* () {
+}), loadSessions = (env, maxBytes = MAX_SESSION_BYTES) => gen2(function* () {
   const folders = sessionFolders(env);
-  const claude = yield* readSessions(folders.claude, parseClaudeTranscript);
-  const pi = yield* readSessions(folders.pi, parsePiSession);
+  const claude = yield* readSessions(folders.claude, parseClaudeTranscript, maxBytes);
+  const pi = yield* readSessions(folders.pi, parsePiSession, maxBytes);
   return {
     sessions: [...claude.sessions, ...pi.sessions],
     unreadable: claude.unreadable + pi.unreadable
@@ -34017,8 +34056,11 @@ var set2 = (value) => {
 });
 var init_load5 = __esm(() => {
   init_dist();
+  init_environment3();
+  init_pi_check2();
   init_claude();
   init_pi();
+  MAX_SESSION_BYTES = 128 * 1024 * 1024;
 });
 
 var exports_report2 = {};
@@ -34103,10 +34145,21 @@ var summary = (tokens) => ({ tokens, total: totalTokens(tokens) }), mean = (toke
   const picks = new Set(Array.from({ length: SERIES_POINTS }, (_, index) => Math.round(index * (series.length - 1) / (SERIES_POINTS - 1))));
   return series.filter((_, index) => picks.has(index));
 }, renderUsageText = (report) => {
+  const unreadable = report.unreadableFiles > 0 ? [
+    `${n(report.unreadableFiles)} session files could not be read (not a regular file, too large or denied)`
+  ] : [];
+  const skipped = report.skippedLines > 0 ? [`${n(report.skippedLines)} lines could not be read and were skipped`] : [];
   if (report.turns === 0 && report.total === 0)
-    return `No token usage found in ${report.sessions} session files.`;
+    return [
+      `No token usage found in ${n(report.sessions)} session files.`,
+      ...unreadable,
+      ...skipped
+    ].join(`
+`);
   return [
     `${n(report.turns)} turns in ${n(report.sessions)} session files; ${n(report.total)} tokens`,
+    ...unreadable,
+    ...skipped,
     `Total: ${parts(report.tokens)}`,
     `Per turn: ${parts(report.perTurn)}`,
     "",
@@ -35437,7 +35490,7 @@ __export(exports_meter, {
   renderMeterJson: () => renderMeterJson,
   renderMeterText: () => renderMeterText
 });
-var STATUS_HEADROOM = 1000, SEPARATOR = `
+var STATUS_HEADROOM = 1000, CLAUDE_ROOT_PLACEHOLDER = "${CLAUDE_PLUGIN_ROOT}", SEPARATOR = `
 
 `, row = (family, harness, parts) => {
   const total = parts.map(([, text]) => text).join(SEPARATOR).length;
@@ -35452,23 +35505,30 @@ var STATUS_HEADROOM = 1000, SEPARATOR = `
     remaining: staticLimit - total,
     withinLimit: total <= staticLimit
   };
-}, PI_FAMILIES, contextMeter = (piRoot) => ({
-  budget: CONTEXT_BUDGET,
-  headroom: STATUS_HEADROOM,
-  rows: [
-    row("claude-5.5", "claude", [
-      ["root core", ROOT_CORE],
-      ["takeover", ROOT_TAKEOVER],
-      ["cloud identity", CLOUD_IDENTITY],
-      ["session reminder", SESSION_REMINDER]
-    ]),
-    ...PI_FAMILIES.map((family) => row(family, "pi", [
-      ["root core", piRootCore(piRoot, family)],
-      ["session reminder", PI_REMINDERS[family]]
-    ]))
-  ]
-}), renderMeterJson = (meter) => JSON.stringify(meter, null, 2), n2 = (value) => value.toLocaleString("en-US"), renderMeterText = (meter) => [
+}, PI_FAMILIES, contextMeter = (piRoot, claudeRoot) => {
+  const fill = (text) => claudeRoot === undefined ? text : text.replaceAll(CLAUDE_ROOT_PLACEHOLDER, () => claudeRoot);
+  return {
+    budget: CONTEXT_BUDGET,
+    headroom: STATUS_HEADROOM,
+    claudeRootFilled: claudeRoot !== undefined,
+    rows: [
+      row("claude-5.5", "claude", [
+        ["root core", fill(ROOT_CORE)],
+        ["takeover", fill(ROOT_TAKEOVER)],
+        ["cloud identity", CLOUD_IDENTITY],
+        ["session reminder", SESSION_REMINDER]
+      ]),
+      ...PI_FAMILIES.map((family) => row(family, "pi", [
+        ["root core", piRootCore(piRoot, family)],
+        ["session reminder", PI_REMINDERS[family]]
+      ]))
+    ]
+  };
+}, renderMeterJson = (meter) => JSON.stringify(meter, null, 2), n2 = (value) => value.toLocaleString("en-US"), renderMeterText = (meter) => [
   `Context budget ${n2(meter.budget)} characters; the static parts keep ${n2(meter.headroom)} free for the status.`,
+  ...meter.claudeRootFilled ? [] : [
+    "The Claude row is measured with ${CLAUDE_PLUGIN_ROOT} unfilled (set CLAUDE_PLUGIN_ROOT to the plugin folder to measure the path the hook fills in)."
+  ],
   ...meter.rows.flatMap((entry) => [
     "",
     `${entry.family} on ${entry.harness}:`,
@@ -35489,7 +35549,7 @@ __export(exports_cloud, {
   exportCodexCloud: () => exportCodexCloud
 });
 import { lstat as lstat15, realpath as realpath10, stat as stat10, writeFile as writeFile10 } from "fs/promises";
-import { basename as basename10, dirname as dirname20, extname, isAbsolute as isAbsolute16, join as join48, relative as relative8, resolve as resolve18, sep as sep10 } from "path";
+import { basename as basename10, dirname as dirname20, extname, isAbsolute as isAbsolute16, join as join49, relative as relative8, resolve as resolve17, sep as sep10 } from "path";
 var failed5 = (message) => new SetupFailure({ message }), portableFiles = (version) => [
   {
     path: "plugin.json",
@@ -35559,7 +35619,7 @@ var init_cloud = __esm(() => {
         catch: (cause) => cause
       }).pipe(catch_2((cause) => hasCode(cause, "ENOENT") ? succeed6(undefined) : fail5(failed5(failure))));
       if (canonical !== undefined)
-        return join48(canonical, ...missing);
+        return join49(canonical, ...missing);
       if (yield* existsAt(ancestor, failure))
         return yield* failed5(failure);
       const parent = dirname20(ancestor);
@@ -35572,7 +35632,7 @@ var init_cloud = __esm(() => {
   destination = fn2("codexCloudArchiveDestination")(function* (env, cwd, output) {
     if (!isOrdinaryZip(output))
       return yield* failed5("Choose a local .zip file after --output.");
-    const requested = resolve18(cwd, output);
+    const requested = resolve17(cwd, output);
     if (!isOrdinaryZip(requested))
       return yield* failed5("Choose a local directory for the plugin ZIP.");
     const directory = yield* tryPromise2({
@@ -35587,13 +35647,13 @@ var init_cloud = __esm(() => {
       return yield* failed5("The output parent must be a directory.");
     if (process.platform === "win32" && directory.startsWith("\\\\"))
       return yield* failed5("Choose a local directory for the plugin ZIP.");
-    const target = join48(directory, basename10(requested));
+    const target = join49(directory, basename10(requested));
     const configuredHome = firstNonEmpty2(nativeEnvValue(env, "CODEX_HOME"));
     const homes = new Set([
-      join48(homeDirectory2(env), ".codex"),
-      join48(nativeUserHome(env), ".codex"),
-      resolve18(env["HOLYAGENT_HOME"] || join48(homeDirectory2(env), ".holyagent"), "codex"),
-      ...configuredHome === undefined ? [] : [resolve18(cwd, configuredHome)]
+      join49(homeDirectory2(env), ".codex"),
+      join49(nativeUserHome(env), ".codex"),
+      resolve17(env["HOLYAGENT_HOME"] || join49(homeDirectory2(env), ".holyagent"), "codex"),
+      ...configuredHome === undefined ? [] : [resolve17(cwd, configuredHome)]
     ]);
     for (const home of homes) {
       if (inside4(home, requested))
@@ -44738,7 +44798,7 @@ var show4 = (status) => ({
   }
 });
 var status2 = (call) => repository().pipe(flatMap2(({ statusOf }) => statusOf(folderOf2(call), call.env)), map5(show4));
-var TELEMETRY_COMMANDS = [
+var TELEMETRY_SUBCOMMANDS = [
   {
     path: ["telemetry", "report"],
     usage: "telemetry report [--json] [--top N]",
@@ -44814,26 +44874,30 @@ var TELEMETRY_COMMANDS = [
     stateless: true,
     positionals: 0,
     run: (call) => repository().pipe(flatMap2(({ sync }) => sync(folderOf2(call), call.env)), flatMap2(({ committed, pushed }) => status2(call).pipe(map5((shown) => ({ committed, pushed, ...shown })))))
-  },
-  {
-    path: ["telemetry"],
-    usage: "telemetry",
-    summary: "Show whether runs are recorded, the folder of the telemetry repository, how many runs it holds and where they are pushed",
-    notes: [
-      "every hook and CLI run records its command or hook name, duration, exit code, HolyAgent version, harness and operating system, and nothing else: no argument, path, environment value or content",
-      "the repository is local; runs leave this machine only after `telemetry remote <url>`, and `telemetry off` stops recording"
-    ],
-    flags: {},
-    stateless: true,
-    positionals: 0,
-    run: status2
   }
+];
+var TELEMETRY_STATUS = {
+  path: ["telemetry"],
+  usage: "telemetry",
+  summary: "Show whether runs are recorded, the folder of the telemetry repository, how many runs it holds and where they are pushed",
+  notes: [
+    "every hook and CLI run records its command or hook name, duration, exit code, HolyAgent version, harness and operating system, and nothing else: no argument, path, environment value or content",
+    "the repository is local; runs leave this machine only after `telemetry remote <url>`, and `telemetry off` stops recording"
+  ],
+  flags: {},
+  stateless: true,
+  positionals: 0,
+  run: status2
+};
+var TELEMETRY_COMMANDS = [
+  ...TELEMETRY_SUBCOMMANDS,
+  TELEMETRY_STATUS
 ];
 
 init_dist();
 init_bun_flags();
 init_args();
-import { dirname as dirname19 } from "path";
+import { dirname as dirname19, join as join48 } from "path";
 import { fileURLToPath as fileURLToPath3 } from "url";
 var usageModules = () => all2([
   promise2(() => Promise.resolve().then(() => (init_load5(), exports_load2))),
@@ -44849,14 +44913,23 @@ var piRootOf = (call) => gen2(function* () {
   const present = yield* promise2(() => Bun.file(manifest).exists());
   return present ? dirname19(fileURLToPath3(manifest)) : PI_ROOT_PLACEHOLDER;
 });
+var claudeRootOf = (call) => gen2(function* () {
+  const given = call.env.CLAUDE_PLUGIN_ROOT?.trim();
+  if (given !== undefined && given !== "")
+    return given;
+  const root = dirname19(dirname19(Bun.main));
+  const present = yield* promise2(() => Bun.file(join48(root, "agents", "holyagent.md")).exists());
+  return present ? root : undefined;
+});
 var USAGE_COMMANDS = [
   {
-    path: ["usage"],
-    usage: "usage [--json]",
+    path: ["telemetry", "usage"],
+    usage: "telemetry usage [--json]",
     summary: "Total the tokens the Claude Code and Pi session files on this machine record, per provider and model, with per-turn averages and cumulative series",
     output: "the report as text, or with --json as indented JSON; both are the text of stdout (on the agent CLI, inside the TOON result)",
     notes: [
       "reads the local session files of the current user (`CLAUDE_CONFIG_DIR` or ~/.claude, `PI_CODING_AGENT_DIR` or ~/.pi/agent); nothing is sent anywhere and no provider is called",
+      "a session file that is not a regular file (a FIFO or device) or is over 128 MiB is not read and is counted as unreadable",
       "the output holds counts, timestamps and provider and model names only: no message text, path or other content of a session"
     ],
     flags: { json: "boolean" },
@@ -44872,19 +44945,20 @@ var USAGE_COMMANDS = [
     })
   },
   {
-    path: ["context"],
-    usage: "context [--json]",
+    path: ["telemetry", "context"],
+    usage: "telemetry context [--json]",
     summary: "Measure the text a session start injects for each model family and harness against the context budget",
     output: "the meter as text, or with --json as indented JSON; both are the text of stdout (on the agent CLI, inside the TOON result)",
     notes: [
-      "Pi's sizes use the installed package folder when this CLI runs from one (its length changes the size of the core), else the unfilled placeholder"
+      "Pi's sizes use the installed package folder when this CLI runs from one (its length changes the size of the core), else the unfilled placeholder",
+      "the Claude row uses the plugin folder (`CLAUDE_PLUGIN_ROOT`, or the folder of the bundle when it is the plugin's) in place of ${CLAUDE_PLUGIN_ROOT}, else it is measured unfilled and the output says so"
     ],
     flags: { json: "boolean" },
     stateless: true,
     positionals: 0,
     run: (call) => gen2(function* () {
       const meter = yield* meterModule();
-      const measured = meter.contextMeter(yield* piRootOf(call));
+      const measured = meter.contextMeter(yield* piRootOf(call), yield* claudeRootOf(call));
       const text = booleanFlag(call.args, "json") ? meter.renderMeterJson(measured) : meter.renderMeterText(measured);
       return new Verbatim(`${text}
 `, "", 0);
@@ -44903,8 +44977,9 @@ var COMMANDS = [
   ...STATE_COMMANDS,
   ...BROWSER_SERVER_COMMANDS,
   ...VCS_COMMANDS,
-  ...TELEMETRY_COMMANDS,
+  ...TELEMETRY_SUBCOMMANDS,
   ...USAGE_COMMANDS,
+  TELEMETRY_STATUS,
   ...HOOK_COMMANDS
 ];
 
@@ -45365,8 +45440,9 @@ var AGENT_COMMANDS = [
   ...MIGRATE_COMMANDS,
   ...STATE_COMMANDS,
   ...VCS_COMMANDS,
-  ...TELEMETRY_COMMANDS,
+  ...TELEMETRY_SUBCOMMANDS,
   ...USAGE_COMMANDS,
+  TELEMETRY_STATUS,
   CODEX_CLOUD_SETUP
 ];
 var AGENT_PROFILE = {
@@ -45378,7 +45454,7 @@ init_dist();
 init_host2();
 import { constants as constants11, fstatSync } from "fs";
 import { open as open9, stat as stat11 } from "fs/promises";
-import { resolve as resolve19 } from "path";
+import { resolve as resolve18 } from "path";
 
 var PI_PROJECT_FLAG = "--project";
 var projectOf = (args) => args[0] === PI_PROJECT_FLAG && args[1] !== undefined ? { directory: args[1], rest: args.slice(2) } : { directory: undefined, rest: args };
@@ -45613,7 +45689,7 @@ var projectContext = (given, host, surface) => gen2(function* () {
       message: "Missing project directory",
       hint: `Give a directory after ${PI_PROJECT_FLAG}.`
     });
-  const cwd = resolve19(host.cwd, directory);
+  const cwd = resolve18(host.cwd, directory);
   const location = yield* tryPromise2({
     try: () => stat11(cwd),
     catch: (cause) => new StateIo({ path: cwd, cause })
@@ -45703,9 +45779,9 @@ var execute = (given, initialHost, surface, profile) => gen2(function* () {
   const capture = (text) => sync2(() => void emitted.push(text));
   const write = surface === "agent" ? capture : host.emit ?? capture;
   const emit = (text) => write(plainText(text));
-  const report = adapted?.reportFile === undefined ? undefined : yield* readAgentReport(resolve19(host.cwd, adapted.reportFile));
+  const report = adapted?.reportFile === undefined ? undefined : yield* readAgentReport(resolve18(host.cwd, adapted.reportFile));
   if (surface === "agent" && command.path.join(" ") === "assignment reports") {
-    const path = resolve19(host.cwd, args.positionals[0] ?? "");
+    const path = resolve18(host.cwd, args.positionals[0] ?? "");
     const source = yield* tryPromise2(() => stat11(path)).pipe(orElseSucceed2(() => {
       return;
     }));
@@ -45833,7 +45909,7 @@ init_dist();
 init_package();
 init_pi_install();
 init_environment3();
-import { isAbsolute as isAbsolute18, join as join49, relative as relative9 } from "path";
+import { isAbsolute as isAbsolute18, join as join50, relative as relative9 } from "path";
 
 init_json_file();
 
@@ -45886,7 +45962,7 @@ var updateInstallation = fn2("updateInstallation")(function* (env, requested, dr
     if (root.exitCode !== 0)
       return failure2("Could not verify npm's global installation path.", root);
     const location = root.stdout.trim();
-    if (!isAbsolute18(location) || relative9(registeredRoot, join49(location, "holyagent")) !== "")
+    if (!isAbsolute18(location) || relative9(registeredRoot, join50(location, "holyagent")) !== "")
       return failure2("Pi is loading the installed HolyAgent from a different location than npm's global path. Update it with the package manager that installed it.");
   }
   const selected = yield* shell.run("npm", ["view", `holyagent@${target ?? "latest"}`, "version", "--json", "--registry", REGISTRY], { cwd });
@@ -45924,7 +46000,7 @@ var updateInstallation = fn2("updateInstallation")(function* (env, requested, dr
     source
   ], { cwd });
   if (registeredRoot !== undefined) {
-    const manifest = yield* readJsonObject(join49(registeredRoot, "package.json")).pipe(option2);
+    const manifest = yield* readJsonObject(join50(registeredRoot, "package.json")).pipe(option2);
     if (npm.exitCode !== 0 || isNone2(manifest) || manifest.value.name !== "holyagent" || manifest.value.version !== version2)
       return failure2(`Could not verify HolyAgent ${version2} at the registered npm path. Reinstall that release in the same npm global prefix and check holyagent --version.`, npm);
   } else if (npm.exitCode !== 0)
@@ -45982,11 +46058,11 @@ init_session();
 
 init_form2();
 var BOLD_TONES = new Set(["heading", "focus"]);
-var set3 = (value) => value !== undefined && value !== "";
+var set2 = (value) => value !== undefined && value !== "";
 var colorEnabled = (env, tty) => {
-  if (set3(env["NO_COLOR"]) || env["TERM"] === "dumb")
+  if (set2(env["NO_COLOR"]) || env["TERM"] === "dumb")
     return false;
-  if (set3(env["FORCE_COLOR"]) && env["FORCE_COLOR"] !== "0")
+  if (set2(env["FORCE_COLOR"]) && env["FORCE_COLOR"] !== "0")
     return true;
   if (inCi(env))
     return false;

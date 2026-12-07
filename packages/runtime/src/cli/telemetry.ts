@@ -95,8 +95,12 @@ const status = (call: Call) =>
     Effect.map(show),
   )
 
-/** The `telemetry` commands. */
-export const TELEMETRY_COMMANDS: ReadonlyArray<Command> = [
+/**
+ * The `telemetry` subcommands that run on every surface that has the group. The command list is
+ * matched first to last, so the bare `telemetry` status command ({@link TELEMETRY_STATUS}) comes
+ * after every subcommand, including the ones other modules add to the group.
+ */
+export const TELEMETRY_SUBCOMMANDS: ReadonlyArray<Command> = [
   {
     path: ["telemetry", "report"],
     usage: "telemetry report [--json] [--top N]",
@@ -194,18 +198,26 @@ export const TELEMETRY_COMMANDS: ReadonlyArray<Command> = [
         ),
       ),
   },
-  {
-    path: ["telemetry"],
-    usage: "telemetry",
-    summary:
-      "Show whether runs are recorded, the folder of the telemetry repository, how many runs it holds and where they are pushed",
-    notes: [
-      "every hook and CLI run records its command or hook name, duration, exit code, HolyAgent version, harness and operating system, and nothing else: no argument, path, environment value or content",
-      "the repository is local; runs leave this machine only after `telemetry remote <url>`, and `telemetry off` stops recording",
-    ],
-    flags: {},
-    stateless: true,
-    positionals: 0,
-    run: status,
-  },
+]
+
+/** The bare `telemetry` command: whether runs are recorded, and where. */
+export const TELEMETRY_STATUS: Command = {
+  path: ["telemetry"],
+  usage: "telemetry",
+  summary:
+    "Show whether runs are recorded, the folder of the telemetry repository, how many runs it holds and where they are pushed",
+  notes: [
+    "every hook and CLI run records its command or hook name, duration, exit code, HolyAgent version, harness and operating system, and nothing else: no argument, path, environment value or content",
+    "the repository is local; runs leave this machine only after `telemetry remote <url>`, and `telemetry off` stops recording",
+  ],
+  flags: {},
+  stateless: true,
+  positionals: 0,
+  run: status,
+}
+
+/** The `telemetry` commands: every subcommand, then the status command. */
+export const TELEMETRY_COMMANDS: ReadonlyArray<Command> = [
+  ...TELEMETRY_SUBCOMMANDS,
+  TELEMETRY_STATUS,
 ]

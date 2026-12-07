@@ -1,5 +1,6 @@
 import { Schema } from "effect"
 
+import { looksLikeCredential } from "./credential.ts"
 import type { RunRecord } from "./record.ts"
 
 /**
@@ -14,6 +15,9 @@ const RecordFields = Schema.Struct({
   version: Schema.String,
 })
 
+// Excess properties are accepted on purpose, unlike at the other data boundaries of this repository
+// (which decode with `onExcessProperty: "error"`): a record written by a newer version carries
+// fields this report does not read, and refusing them would skip every run of that version.
 const decodeLine = Schema.decodeUnknownOption(Schema.fromJsonString(RecordFields))
 
 /** A run record as the report reads it: the subset of {@link RunRecord} that it uses. */
@@ -25,9 +29,23 @@ export interface DecodedRecords {
   readonly skipped: number
 }
 
+/** The name a command or version gets when the file has none that is safe to print. */
+const UNKNOWN = "unknown"
+
+/** The shape of a command, hook or version name the report prints: short and plain. */
+const SAFE_LABEL = /^[A-Za-z0-9 ._:@-]{1,100}$/
+
+const labelOf = (value: string): string =>
+  SAFE_LABEL.test(value) && !looksLikeCredential(value) ? value : UNKNOWN
+
 /**
- * Decodes the lines of run files into records. A blank line is ignored; a line that is not JSON or
- * lacks a field the report needs is counted in `skipped` and never stops the others.
+ * Decodes the lines of run files into records. A blank line is ignored; a line that is not JSON,
+ * lacks a field the report needs or has a time that is not a date is counted in `skipped` and never
+ * stops the others. The files are plain text a person or another tool can edit, so what reaches the
+ * report is normalized: the time as an ISO timestamp, and a command or version that is not a short
+ * plain name (letters, digits, space and `._:@-`), or that looks like a credential, as `unknown`.
+ * That keeps control characters, escape sequences and long or secret-shaped text out of the text
+ * and JSON output.
  */
 export const decodeRecords = (lines: ReadonlyArray<string>): DecodedRecords => {
   const records: Array<ReportRecord> = []
@@ -40,7 +58,18 @@ export const decodeRecords = (lines: ReadonlyArray<string>): DecodedRecords => {
       continue
     }
     const { at, command, ms, exit, version } = decoded.value
-    records.push({ at, command, ms, exit, version })
+    const time = Date.parse(at)
+    if (Number.isNaN(time)) {
+      skipped += 1
+      continue
+    }
+    records.push({
+      at: new Date(time).toISOString(),
+      command: labelOf(command),
+      ms,
+      exit,
+      version: labelOf(version),
+    })
   }
   return { records, skipped }
 }
@@ -142,13 +171,15 @@ const durations = (rows: ReadonlyArray<ReportRecord>): DurationStat => {
   return { count: sorted.length, p50: percentile(sorted, 50), p95: percentile(sorted, 95) }
 }
 
+const push = <T>(groups: Map<string, Array<T>>, key: string, row: T): void => {
+  const group = groups.get(key)
+  if (group === undefined) groups.set(key, [row])
+  else group.push(row)
+}
+
 const groupBy = <T>(rows: ReadonlyArray<T>, key: (row: T) => string): Map<string, Array<T>> => {
   const groups = new Map<string, Array<T>>()
-  for (const row of rows) {
-    const group = groups.get(key(row))
-    if (group === undefined) groups.set(key(row), [row])
-    else group.push(row)
-  }
+  for (const row of rows) push(groups, key(row), row)
   return groups
 }
 
@@ -171,16 +202,31 @@ export const telemetryReport = (
   options: ReportOptions = {},
 ): TelemetryReport => {
   const top = options.top ?? DEFAULT_TOP
-  const byCommand = [...groupBy(records, ({ command }) => command)].map(
-    ([command, rows]): CommandStat => ({
-      command,
-      ...durations(rows),
-      failures: rows.filter(({ exit }) => exit !== 0).length,
-    }),
-  )
-  const slowest = byCommand.toSorted(bySlowest)
-  const failed = records.filter(({ exit }) => exit !== 0)
-  const failures = [...groupBy(failed, ({ exit }) => String(exit))]
+  // One pass over the records: each command's rows, split by version, and the failures by exit code.
+  // Looking the rows of each command up again in the whole list would cost commands x records.
+  const commandRows = new Map<string, Map<string, Array<ReportRecord>>>()
+  const failed = new Map<string, Array<ReportRecord>>()
+  const versionRows = new Map<string, Array<ReportRecord>>()
+  for (const row of records) {
+    const versions = commandRows.get(row.command) ?? new Map<string, Array<ReportRecord>>()
+    commandRows.set(row.command, versions)
+    push(versions, row.version, row)
+    push(versionRows, row.version, row)
+    if (row.exit !== 0) push(failed, String(row.exit), row)
+  }
+  const byCommand = [...commandRows].map(([command, versions]) => {
+    const rows = [...versions.values()].flat()
+    return {
+      versions,
+      stat: {
+        command,
+        ...durations(rows),
+        failures: rows.filter(({ exit }) => exit !== 0).length,
+      } satisfies CommandStat,
+    }
+  })
+  const slowest = byCommand.map(({ stat }) => stat).toSorted(bySlowest)
+  const failures = [...failed]
     .map(([code, rows]): FailureStat => {
       const named = [...groupBy(rows, ({ command }) => command)]
         .toSorted(([a, x], [b, y]) => y.length - x.length || a.localeCompare(b))
@@ -189,7 +235,7 @@ export const telemetryReport = (
       return { exit: Number(code), count: rows.length, commands: named }
     })
     .toSorted((a, b) => b.count - a.count || a.exit - b.exit)
-  const sortedVersions = [...groupBy(records, ({ version }) => version)]
+  const sortedVersions = [...versionRows]
     .map(([version, rows]) => ({ version, rows, firstSeen: earliest(rows) }))
     .toSorted(
       (a, b) =>
@@ -197,13 +243,8 @@ export const telemetryReport = (
     )
   const order = new Map(sortedVersions.map(({ version }, index) => [version, index]))
   const comparison = byCommand
-    .flatMap(({ command }): Array<VersionComparison> => {
-      const versions = [
-        ...groupBy(
-          records.filter((row) => row.command === command),
-          ({ version }) => version,
-        ),
-      ]
+    .flatMap(({ stat, versions: byVersion }): Array<VersionComparison> => {
+      const versions = [...byVersion]
         .map(([version, rows]): VersionDuration => ({ version, ...durations(rows) }))
         .toSorted((a, b) => (order.get(a.version) ?? 0) - (order.get(b.version) ?? 0))
       const newest = versions.at(-1)
@@ -212,7 +253,7 @@ export const telemetryReport = (
         ? []
         : [
             {
-              command,
+              command: stat.command,
               versions,
               p95Delta: Math.round((newest.p95 - before.p95) * 10) / 10,
             },
@@ -246,8 +287,9 @@ const ms = (value: number): string => `${value}ms`
 const signed = (value: number): string => `${value > 0 ? "+" : ""}${value}ms`
 
 const table = (rows: ReadonlyArray<ReadonlyArray<string>>): ReadonlyArray<string> => {
+  // A fold, not Math.max(...): spreading thousands of rows into arguments can throw a RangeError.
   const widths = (rows[0] ?? []).map((_, column) =>
-    Math.max(...rows.map((row) => (row[column] ?? "").length)),
+    rows.reduce((widest, row) => Math.max(widest, (row[column] ?? "").length), 0),
   )
   return rows.map((row) =>
     row

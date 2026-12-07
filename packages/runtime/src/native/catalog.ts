@@ -123,12 +123,12 @@ export const CAPABILITIES: Readonly<Record<string, Capability>> = {
     reason:
       "The telemetry report is the owner's diagnostic of local run records, printed as text or JSON by the CLI; a native call has no schema for it.",
   },
-  usage: {
+  "telemetry usage": {
     kind: "unsupported",
     reason:
       "Token usage reads the host's own session files for the owner; the CLI prints it, and a native call has no schema for it.",
   },
-  context: {
+  "telemetry context": {
     kind: "unsupported",
     reason:
       "The context meter measures the instruction text the CLI ships for the owner; a native call has no schema for it.",

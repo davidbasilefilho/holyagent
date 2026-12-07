@@ -45,6 +45,10 @@ const Entry = Schema.Struct({
   ),
 })
 
+// Excess properties are accepted on purpose, unlike at the other data boundaries of this repository
+// (which decode with `onExcessProperty: "error"`): the file belongs to the host, which writes many
+// fields and adds more between versions, and the decode names only the few the accounting reads, so
+// refusing the rest would skip every line of a newer host.
 const decodeEntry = Schema.decodeUnknownOption(Schema.fromJsonString(Entry))
 
 const tokensOf = (usage: typeof Usage.Type): TokenCounts => ({

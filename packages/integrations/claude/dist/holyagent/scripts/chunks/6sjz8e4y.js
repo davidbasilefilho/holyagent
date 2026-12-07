@@ -7,7 +7,7 @@ import {
   telemetryReport2,
   renderReportJson2,
   renderReportText2
-} from "./0avsqrbb.js";
+} from "./pexff8k4.js";
 export {
   DEFAULT_TOP2 as DEFAULT_TOP,
   decodeRecords2 as decodeRecords,

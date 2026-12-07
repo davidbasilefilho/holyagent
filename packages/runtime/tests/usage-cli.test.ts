@@ -225,19 +225,19 @@ describe("usage through the CLI", () => {
     for (const wanted of ["claude-opus-5-5", "gpt-6.2-sol", "openai-codex", "57,228"])
       expect(text).toContain(wanted)
 
-    expect(await full(["usage"])).toEqual({ stdout: `${text}\n`, stderr: "", code: 0 })
-    expect((await full(["usage", "--json"])).stdout).toBe(`${json}\n`)
-    expect(await agentStdout(["usage"])).toBe(`${text}\n`)
-    expect(await agentStdout(["usage", "--json"])).toBe(`${json}\n`)
+    expect(await full(["telemetry", "usage"])).toEqual({ stdout: `${text}\n`, stderr: "", code: 0 })
+    expect((await full(["telemetry", "usage", "--json"])).stdout).toBe(`${json}\n`)
+    expect(await agentStdout(["telemetry", "usage"])).toBe(`${text}\n`)
+    expect(await agentStdout(["telemetry", "usage", "--json"])).toBe(`${json}\n`)
   })
 
   test("holds only counts, timestamps and provider and model names: a planted secret and message text never appear", async () => {
     await plant()
     const outputs = [
-      (await full(["usage"])).stdout,
-      (await full(["usage", "--json"])).stdout,
-      await agentStdout(["usage"]),
-      await agentStdout(["usage", "--json"]),
+      (await full(["telemetry", "usage"])).stdout,
+      (await full(["telemetry", "usage", "--json"])).stdout,
+      await agentStdout(["telemetry", "usage"]),
+      await agentStdout(["telemetry", "usage", "--json"]),
     ]
     for (const output of outputs) {
       expect(output).toContain("claude-opus-5-5")
@@ -247,14 +247,14 @@ describe("usage through the CLI", () => {
   })
 
   test("a machine with neither host reports no usage and exits 0", async () => {
-    const result = await full(["usage"])
+    const result = await full(["telemetry", "usage"])
     expect(result).toMatchObject({ code: 0, stderr: "" })
     expect(result.stdout).toContain("No token usage found")
   })
 
   test("takes no argument and refuses an unknown flag", async () => {
-    expect((await full(["usage", "extra"])).code).toBe(2)
-    expect((await full(["usage", "--nope"])).code).toBe(2)
+    expect((await full(["telemetry", "usage", "extra"])).code).toBe(2)
+    expect((await full(["telemetry", "usage", "--nope"])).code).toBe(2)
   })
 })
 
@@ -266,10 +266,30 @@ describe("context through the CLI", () => {
     expect(text).toContain("claude-5.5 on claude:")
     expect(text).toContain("on pi:")
 
-    expect(await full(["context"])).toEqual({ stdout: `${text}\n`, stderr: "", code: 0 })
-    expect((await full(["context", "--json"])).stdout).toBe(`${json}\n`)
-    expect(await agentStdout(["context"])).toBe(`${text}\n`)
-    expect(await agentStdout(["context", "--json"])).toBe(`${json}\n`)
+    expect(await full(["telemetry", "context"])).toEqual({
+      stdout: `${text}\n`,
+      stderr: "",
+      code: 0,
+    })
+    expect((await full(["telemetry", "context", "--json"])).stdout).toBe(`${json}\n`)
+    expect(await agentStdout(["telemetry", "context"])).toBe(`${text}\n`)
+    expect(await agentStdout(["telemetry", "context", "--json"])).toBe(`${json}\n`)
+  })
+
+  test("fills the Claude row with CLAUDE_PLUGIN_ROOT when set, and says it is unfilled when not", async () => {
+    const root = "/opt/claude/plugins/holyagent"
+    const filled = renderMeterText(contextMeter(PI_ROOT_PLACEHOLDER, root))
+    const unfilled = renderMeterText(contextMeter(PI_ROOT_PLACEHOLDER))
+    expect(filled).not.toBe(unfilled)
+    expect(unfilled).toContain("unfilled")
+    const env = { HOME: home, CLAUDE_PLUGIN_DATA: data, HOLYAGENT_TELEMETRY: "off" }
+    expect(
+      (await full(["telemetry", "context"], { env: { ...env, CLAUDE_PLUGIN_ROOT: root } })).stdout,
+    ).toBe(`${filled}\n`)
+    expect(
+      await agentStdout(["telemetry", "context"], { env: { ...env, CLAUDE_PLUGIN_ROOT: root } }),
+    ).toBe(`${filled}\n`)
+    expect((await full(["telemetry", "context"], { env })).stdout).toBe(`${unfilled}\n`)
   })
 
   test("measures Pi with the installed package folder when the CLI runs from one", async () => {
@@ -282,12 +302,16 @@ describe("context through the CLI", () => {
     const manifest = pathToFileURL(join(root, "package.json"))
     const text = renderMeterText(contextMeter(root))
     expect(text).not.toBe(renderMeterText(contextMeter(PI_ROOT_PLACEHOLDER)))
-    expect(await agentStdout(["context"], { packageManifest: manifest })).toBe(`${text}\n`)
-    expect((await full(["context"], { packageManifest: manifest })).stdout).toBe(`${text}\n`)
+    expect(await agentStdout(["telemetry", "context"], { packageManifest: manifest })).toBe(
+      `${text}\n`,
+    )
+    expect((await full(["telemetry", "context"], { packageManifest: manifest })).stdout).toBe(
+      `${text}\n`,
+    )
     // A manifest that is not there leaves the placeholder.
     expect(
       (
-        await full(["context"], {
+        await full(["telemetry", "context"], {
           packageManifest: pathToFileURL(join(home, "missing", "package.json")),
         })
       ).stdout,
@@ -298,10 +322,11 @@ describe("context through the CLI", () => {
 describe("the new commands in every profile", () => {
   test("the agent profile lists them and answers help like the full CLI", async () => {
     const names = AGENT_PROFILE.commands.map(({ path }) => path.join(" "))
-    for (const name of ["telemetry report", "usage", "context"]) expect(names).toContain(name)
+    for (const name of ["telemetry report", "telemetry usage", "telemetry context"])
+      expect(names).toContain(name)
     for (const argv of [
-      ["usage", "--help"],
-      ["context", "--help"],
+      ["telemetry", "usage", "--help"],
+      ["telemetry", "context", "--help"],
       ["telemetry", "report", "--help"],
       ["help", "telemetry"],
     ]) {
@@ -311,5 +336,18 @@ describe("the new commands in every profile", () => {
         ...(await Effect.runPromise(run(argv, host(), "agent"))),
       })
     }
+  })
+  test("the top-level usage and context commands are gone, with no alias", async () => {
+    for (const argv of [["usage"], ["context"], ["usage", "--json"], ["context", "--json"]]) {
+      for (const surface of ["host", "agent"] as const) {
+        const result = await Effect.runPromise(run(argv, host(), surface))
+        expect({ argv, surface, ok: result.code === 0 }).toEqual({ argv, surface, ok: false })
+      }
+    }
+    const help = (await full(["help"])).stdout
+    expect(help).toContain("telemetry usage")
+    expect(help).toContain("telemetry context")
+    expect(help).not.toMatch(/^\s*usage\b/m)
+    expect(help).not.toMatch(/^\s*context\b/m)
   })
 })

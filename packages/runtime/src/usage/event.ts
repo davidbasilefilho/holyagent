@@ -1,3 +1,5 @@
+import { looksLikeCredential } from "../telemetry/credential.ts"
+
 /** The host whose session files a usage event was read from. */
 export type UsageSource = "claude" | "pi"
 
@@ -57,29 +59,47 @@ export interface MediaEvent {
 export interface ParsedSession {
   readonly usage: ReadonlyArray<UsageEvent>
   readonly media: ReadonlyArray<MediaEvent>
-  /** Lines that were not JSON. A line of another kind is not counted: it is just not used. */
+  /**
+   * Lines that could not be read: not JSON, or without the fields the host always writes. A line of
+   * another kind is not counted: it is just not used.
+   */
   readonly skipped: number
 }
 
 /** The name a provider or model gets when the file has none that is safe to print. */
 export const UNKNOWN = "unknown"
 
-const SAFE_NAME = /^[A-Za-z0-9][A-Za-z0-9._:/@+-]{0,99}$/
+/**
+ * The shape of a provider or model id: an optional one-level namespace (`openai/gpt-oss-120b`),
+ * then letters, digits and `._:-` (`claude-opus-5-5`, `gpt-6.2-sol`, `llama3:8b`, `...-v1:0`), at
+ * most 64 characters. A URL, a host, a path, a query, userinfo and whitespace do not fit.
+ */
+const MODEL_ID = /^(?:[A-Za-z0-9_-]{1,32}\/)?[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/
 
 /**
- * A provider or model name for the output. A value that is not a short identifier is replaced by
- * {@link UNKNOWN}, so a field that holds anything else (text, a secret) never reaches a report.
+ * A provider or model name for the output: kept only when it has the shape of a model id (see
+ * `MODEL_ID`) and does not look like a credential (see {@link looksLikeCredential}). Anything else,
+ * a URL or a key included, becomes {@link UNKNOWN}, so a field that holds something other than an
+ * id never reaches a report. A heuristic for the fields the hosts write, not a secret scanner.
  */
 export const safeName = (value: string | undefined | null): string =>
-  value !== undefined && value !== null && SAFE_NAME.test(value) ? value : UNKNOWN
+  value !== undefined && value !== null && MODEL_ID.test(value) && !looksLikeCredential(value)
+    ? value
+    : UNKNOWN
 
 /** A token count from a file: a finite, non-negative number, else 0. */
 export const count = (value: number | undefined | null): number =>
   typeof value === "number" && Number.isFinite(value) && value > 0 ? value : 0
 
-/** A timestamp for the output: the value when it parses as a date, else undefined. */
-export const safeTime = (value: string | undefined | null): string | undefined =>
-  typeof value === "string" && !Number.isNaN(Date.parse(value)) ? value : undefined
+/**
+ * A timestamp for the output: the value as an ISO timestamp when it parses as a date, else
+ * undefined. The text is rebuilt from the parsed date, so none of the file's own text is echoed.
+ */
+export const safeTime = (value: string | undefined | null): string | undefined => {
+  if (typeof value !== "string") return undefined
+  const time = Date.parse(value)
+  return Number.isNaN(time) ? undefined : new Date(time).toISOString()
+}
 
 const MEDIA = new Set(["image", "video"])
 

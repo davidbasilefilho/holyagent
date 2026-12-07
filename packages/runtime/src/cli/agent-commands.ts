@@ -8,7 +8,7 @@ import { LEASE_COMMANDS } from "./lease.ts"
 import { MIGRATE_COMMANDS } from "./migrate.ts"
 import { OVERVIEW_COMMANDS } from "./overview.ts"
 import { STATE_COMMANDS } from "./state.ts"
-import { TELEMETRY_COMMANDS } from "./telemetry.ts"
+import { TELEMETRY_STATUS, TELEMETRY_SUBCOMMANDS } from "./telemetry.ts"
 import type { Command } from "./types.ts"
 import { USAGE_COMMANDS } from "./usage.ts"
 
@@ -27,8 +27,9 @@ export const AGENT_COMMANDS: ReadonlyArray<Command> = [
   ...MIGRATE_COMMANDS,
   ...STATE_COMMANDS,
   ...VCS_COMMANDS,
-  ...TELEMETRY_COMMANDS,
+  ...TELEMETRY_SUBCOMMANDS,
   ...USAGE_COMMANDS,
+  TELEMETRY_STATUS,
   CODEX_CLOUD_SETUP,
 ]
 

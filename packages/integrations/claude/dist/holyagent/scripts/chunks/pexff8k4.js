@@ -8,6 +8,9 @@ import {
   Int,
   fromJsonString
 } from "./b4n271qb.js";
+import {
+  looksLikeCredential
+} from "./rd93cs5k.js";
 
 var RecordFields = Struct({
   at: String2,
@@ -17,6 +20,9 @@ var RecordFields = Struct({
   version: String2
 });
 var decodeLine = decodeUnknownOption(fromJsonString(RecordFields));
+var UNKNOWN = "unknown";
+var SAFE_LABEL = /^[A-Za-z0-9 ._:@-]{1,100}$/;
+var labelOf = (value) => SAFE_LABEL.test(value) && !looksLikeCredential(value) ? value : UNKNOWN;
 var decodeRecords2 = (lines) => {
   const records = [];
   let skipped = 0;
@@ -29,7 +35,18 @@ var decodeRecords2 = (lines) => {
       continue;
     }
     const { at, command, ms, exit, version } = decoded.value;
-    records.push({ at, command, ms, exit, version });
+    const time = Date.parse(at);
+    if (Number.isNaN(time)) {
+      skipped += 1;
+      continue;
+    }
+    records.push({
+      at: new Date(time).toISOString(),
+      command: labelOf(command),
+      ms,
+      exit,
+      version: labelOf(version)
+    });
   }
   return { records, skipped };
 };
@@ -44,43 +61,59 @@ var durations = (rows) => {
   const sorted = rows.map(({ ms }) => ms).toSorted((a, b) => a - b);
   return { count: sorted.length, p50: percentile2(sorted, 50), p95: percentile2(sorted, 95) };
 };
+var push = (groups, key, row) => {
+  const group = groups.get(key);
+  if (group === undefined)
+    groups.set(key, [row]);
+  else
+    group.push(row);
+};
 var groupBy = (rows, key) => {
   const groups = new Map;
-  for (const row of rows) {
-    const group = groups.get(key(row));
-    if (group === undefined)
-      groups.set(key(row), [row]);
-    else
-      group.push(row);
-  }
+  for (const row of rows)
+    push(groups, key(row), row);
   return groups;
 };
 var bySlowest = (a, b) => b.p95 - a.p95 || b.p50 - a.p50 || b.count - a.count || a.command.localeCompare(b.command);
 var earliest = (rows) => rows.reduce((first, { at }) => Date.parse(at) < Date.parse(first) ? at : first, rows[0]?.at ?? "");
 var telemetryReport2 = (records, options = {}) => {
   const top = options.top ?? DEFAULT_TOP2;
-  const byCommand = [...groupBy(records, ({ command }) => command)].map(([command, rows]) => ({
-    command,
-    ...durations(rows),
-    failures: rows.filter(({ exit }) => exit !== 0).length
-  }));
-  const slowest = byCommand.toSorted(bySlowest);
-  const failed = records.filter(({ exit }) => exit !== 0);
-  const failures = [...groupBy(failed, ({ exit }) => String(exit))].map(([code, rows]) => {
+  const commandRows = new Map;
+  const failed = new Map;
+  const versionRows = new Map;
+  for (const row of records) {
+    const versions = commandRows.get(row.command) ?? new Map;
+    commandRows.set(row.command, versions);
+    push(versions, row.version, row);
+    push(versionRows, row.version, row);
+    if (row.exit !== 0)
+      push(failed, String(row.exit), row);
+  }
+  const byCommand = [...commandRows].map(([command, versions]) => {
+    const rows = [...versions.values()].flat();
+    return {
+      versions,
+      stat: {
+        command,
+        ...durations(rows),
+        failures: rows.filter(({ exit }) => exit !== 0).length
+      }
+    };
+  });
+  const slowest = byCommand.map(({ stat }) => stat).toSorted(bySlowest);
+  const failures = [...failed].map(([code, rows]) => {
     const named = [...groupBy(rows, ({ command }) => command)].toSorted(([a, x], [b, y]) => y.length - x.length || a.localeCompare(b)).slice(0, FAILED_COMMANDS).map(([command]) => command);
     return { exit: Number(code), count: rows.length, commands: named };
   }).toSorted((a, b) => b.count - a.count || a.exit - b.exit);
-  const sortedVersions = [...groupBy(records, ({ version }) => version)].map(([version, rows]) => ({ version, rows, firstSeen: earliest(rows) })).toSorted((a, b) => Date.parse(a.firstSeen) - Date.parse(b.firstSeen) || a.version.localeCompare(b.version));
+  const sortedVersions = [...versionRows].map(([version, rows]) => ({ version, rows, firstSeen: earliest(rows) })).toSorted((a, b) => Date.parse(a.firstSeen) - Date.parse(b.firstSeen) || a.version.localeCompare(b.version));
   const order = new Map(sortedVersions.map(({ version }, index) => [version, index]));
-  const comparison = byCommand.flatMap(({ command }) => {
-    const versions = [
-      ...groupBy(records.filter((row) => row.command === command), ({ version }) => version)
-    ].map(([version, rows]) => ({ version, ...durations(rows) })).toSorted((a, b) => (order.get(a.version) ?? 0) - (order.get(b.version) ?? 0));
+  const comparison = byCommand.flatMap(({ stat, versions: byVersion }) => {
+    const versions = [...byVersion].map(([version, rows]) => ({ version, ...durations(rows) })).toSorted((a, b) => (order.get(a.version) ?? 0) - (order.get(b.version) ?? 0));
     const newest = versions.at(-1);
     const before = versions.at(-2);
     return newest === undefined || before === undefined ? [] : [
       {
-        command,
+        command: stat.command,
         versions,
         p95Delta: Math.round((newest.p95 - before.p95) * 10) / 10
       }
@@ -108,7 +141,7 @@ var renderReportJson2 = (report) => JSON.stringify(report, null, 2);
 var ms = (value) => `${value}ms`;
 var signed = (value) => `${value > 0 ? "+" : ""}${value}ms`;
 var table = (rows) => {
-  const widths = (rows[0] ?? []).map((_, column) => Math.max(...rows.map((row) => (row[column] ?? "").length)));
+  const widths = (rows[0] ?? []).map((_, column) => rows.reduce((widest, row) => Math.max(widest, (row[column] ?? "").length), 0));
   return rows.map((row) => row.map((cell, column) => column === 0 ? cell.padEnd(widths[column] ?? 0) : cell.padStart(widths[column] ?? 0)).join("  ").trimEnd());
 };
 var statRows = (stats) => table([

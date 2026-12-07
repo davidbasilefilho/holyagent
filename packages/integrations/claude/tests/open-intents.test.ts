@@ -536,12 +536,17 @@ describe("the report, usage and context commands in the built entries", () => {
       expect(
         (await run("holyagent.js", ["telemetry", "report"], "", project, env)).stdout,
       ).toContain("intent show")
-      for (const args of [["usage"], ["usage", "--json"], ["context"], ["context", "--json"]]) {
+      for (const args of [
+        ["telemetry", "usage"],
+        ["telemetry", "usage", "--json"],
+        ["telemetry", "context"],
+        ["telemetry", "context", "--json"],
+      ]) {
         const fullAnswer = await run("holyagent.js", args, "", project, env)
         expect(fullAnswer).toMatchObject({ stderr: "", code: 0 })
         expect(fullAnswer.stdout.length).toBeGreaterThan(100)
         expect(await agentText(args)).toBe(fullAnswer.stdout)
-        if (args[0] === "usage") {
+        if (args[1] === "usage") {
           expect(fullAnswer.stdout).toContain("claude-opus-5-5")
           for (const planted of ["hunter2", "SECRET-TOKEN", "/work"])
             expect(fullAnswer.stdout).not.toContain(planted)

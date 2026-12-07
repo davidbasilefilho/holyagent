@@ -164,6 +164,80 @@ describe("rendering", () => {
   })
 })
 
+describe("a report over hostile or very large record files", () => {
+  const line = (over: Record<string, unknown>) =>
+    JSON.stringify({ ...run("status", 3), harness: "claude", os: "linux", ...over })
+
+  test("a control-character, URL or key-shaped command or version and a non-ISO time never reach the output", () => {
+    const hostile = [
+      "status\u001b[31m\u0007",
+      "https://evil.example/leak?token=abc",
+      "sk-ant-api03-SECRET-TOKEN-SECRET-TOKEN",
+      "x".repeat(101),
+      "line\nbreak",
+    ]
+    const decoded = decodeRecords([
+      ...hostile.map((command) => line({ command })),
+      ...hostile.map((version) => line({ version })),
+      line({ at: "March 1, 2026 10:00:00 UTC", command: "dated" }),
+      line({ at: "2026-03-01T12:00:00+02:00", command: "offset" }),
+      line({ at: "yesterday", command: "undated" }),
+      line({ command: "hook session-start", version: "0.5.0-dev.20261207.abc1234" }),
+    ])
+    // The time that is no date is skipped; every other record counts.
+    expect(decoded.skipped).toBe(1)
+    expect(decoded.records).toHaveLength(hostile.length * 2 + 3)
+    const made = telemetryReport(decoded.records, { skipped: decoded.skipped })
+    const outputs = [renderReportText(made), renderReportJson(made)]
+    for (const output of outputs) {
+      for (const planted of [...hostile, "evil", "SECRET", "March 1", "yesterday", "+02:00"])
+        expect(output).not.toContain(planted)
+      // Nothing but printable text and the newlines of the layout.
+      const controls = Array.from({ length: output.length }, (_, at) =>
+        output.charCodeAt(at),
+      ).filter((code) => (code < 32 && code !== 10) || code === 127)
+      expect(controls).toEqual([])
+      expect(output).toContain("unknown")
+      expect(output).toContain("hook session-start")
+      expect(output).toContain("0.5.0-dev.20261207.abc1234")
+    }
+    expect(made.first).toBe("2026-03-01T10:00:00.000Z")
+    expect(decoded.records.find(({ command }) => command === "dated")?.at).toBe(
+      "2026-03-01T10:00:00.000Z",
+    )
+    expect(decoded.records.find(({ command }) => command === "offset")?.at).toBe(
+      "2026-03-01T10:00:00.000Z",
+    )
+  })
+
+  test("finishes over many distinct commands and versions and does not throw", () => {
+    const many = 70_000
+    const records = [
+      ...Array.from({ length: many }, (_, index) =>
+        run(`cmd ${index}`, (index % 97) + 1, {
+          version: `1.${index}`,
+          at: new Date(Date.UTC(2026, 0, 1, 0, 0, index)).toISOString(),
+        }),
+      ),
+      // One command in two versions, so the comparison has a row.
+      run("shared", 10, { version: "1.0" }),
+      run("shared", 90, { version: `1.${many - 1}` }),
+    ]
+    const started = performance.now()
+    const made = telemetryReport(records, { top: 3 })
+    const text = renderReportText(made)
+    const json = renderReportJson(made)
+    expect(made.runs).toBe(many + 2)
+    expect(made.versions).toHaveLength(many)
+    expect(made.commands).toHaveLength(3)
+    expect(made.comparison.map(({ command }) => command)).toEqual(["shared"])
+    expect(text.split("\n").length).toBeGreaterThan(many)
+    expect(JSON.parse(json).runs).toBe(many + 2)
+    // Quadratic work over this many commands takes minutes; the single pass takes well under this.
+    expect(performance.now() - started).toBeLessThan(15_000)
+  }, 30_000)
+})
+
 describe("loadRecords", () => {
   let folder: string
   beforeEach(async () => {

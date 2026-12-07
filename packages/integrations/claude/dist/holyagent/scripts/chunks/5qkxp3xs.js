@@ -4,7 +4,7 @@ import {
   NO_TOKENS,
   addTokens,
   totalTokens
-} from "./yj921p7b.js";
+} from "./dq3h189r.js";
 
 var summary = (tokens) => ({ tokens, total: totalTokens(tokens) });
 var mean = (tokens, turns) => turns === 0 ? NO_TOKENS : {
@@ -93,10 +93,21 @@ var sampled = (series) => {
   return series.filter((_, index) => picks.has(index));
 };
 var renderUsageText = (report) => {
+  const unreadable = report.unreadableFiles > 0 ? [
+    `${n(report.unreadableFiles)} session files could not be read (not a regular file, too large or denied)`
+  ] : [];
+  const skipped = report.skippedLines > 0 ? [`${n(report.skippedLines)} lines could not be read and were skipped`] : [];
   if (report.turns === 0 && report.total === 0)
-    return `No token usage found in ${report.sessions} session files.`;
+    return [
+      `No token usage found in ${n(report.sessions)} session files.`,
+      ...unreadable,
+      ...skipped
+    ].join(`
+`);
   return [
     `${n(report.turns)} turns in ${n(report.sessions)} session files; ${n(report.total)} tokens`,
+    ...unreadable,
+    ...skipped,
     `Total: ${parts(report.tokens)}`,
     `Per turn: ${parts(report.perTurn)}`,
     "",

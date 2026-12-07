@@ -98,4 +98,33 @@ describe("the context meter", () => {
     expect(text).toContain(`static total: ${claude.total.toLocaleString("en-US")} of 8,400`)
     expect(text).toContain("Context budget 9,400 characters")
   })
+
+  test("fills the plugin folder into the Claude row as the hook does, or says the row is unfilled", () => {
+    const claudeRoot = "/home/someone/.claude/plugins/cache/holyagent/holyagent/0.4.4"
+    const placeholder = "${CLAUDE_PLUGIN_ROOT}"
+    const claudeTotal = (m: typeof meter) =>
+      m.rows.find((r) => r.family === "claude-5.5")?.total ?? 0
+    // The text the hook injects, filled from the environment as `rootCore` fills it.
+    const injected = [ROOT_TAKEOVER, ROOT_CORE]
+      .join("\n\n")
+      .replaceAll(placeholder, () => claudeRoot)
+    const filled = contextMeter(ROOT, claudeRoot)
+    const row = filled.rows.find((r) => r.family === "claude-5.5")
+    expect(filled.claudeRootFilled).toBe(true)
+    expect(row?.parts.find(({ part }) => part === "root core")?.chars).toBe(
+      ROOT_CORE.replaceAll(placeholder, () => claudeRoot).length,
+    )
+    expect((row?.parts[0]?.chars ?? 0) + (row?.parts[1]?.chars ?? 0) + 2).toBe(injected.length)
+    expect(claudeTotal(filled)).toBeGreaterThan(claudeTotal(meter))
+    expect(renderMeterText(filled)).not.toContain("unfilled")
+    // Pi rows do not depend on it.
+    expect(filled.rows.filter((r) => r.harness === "pi")).toEqual(
+      meter.rows.filter((r) => r.harness === "pi"),
+    )
+    // Without a folder the placeholder is measured and the output says so, in text and JSON.
+    expect(meter.claudeRootFilled).toBe(false)
+    expect(renderMeterText(meter)).toContain("${CLAUDE_PLUGIN_ROOT} unfilled")
+    expect(JSON.parse(renderMeterJson(meter))).toMatchObject({ claudeRootFilled: false })
+    expect(JSON.parse(renderMeterJson(filled))).toMatchObject({ claudeRootFilled: true })
+  })
 })

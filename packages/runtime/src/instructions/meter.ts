@@ -41,10 +41,22 @@ export interface MeterRow {
   readonly withinLimit: boolean
 }
 
+/**
+ * The placeholder of the plugin folder in Claude Code's text, which the hook fills from the
+ * environment.
+ */
+const CLAUDE_ROOT_PLACEHOLDER = "${CLAUDE_PLUGIN_ROOT}"
+
 /** What {@link contextMeter} returns. */
 export interface ContextMeter {
   readonly budget: number
   readonly headroom: number
+  /**
+   * True when the Claude row was measured with the installed plugin folder in place of
+   * `${CLAUDE_PLUGIN_ROOT}`, as the hook fills it; false when the folder is not known and the
+   * placeholder was measured as it stands, which is shorter than any real path.
+   */
+  readonly claudeRootFilled: boolean
   readonly rows: ReadonlyArray<MeterRow>
 }
 
@@ -78,26 +90,34 @@ const PI_FAMILIES: ReadonlyArray<PiFamily> = ["kimi-k3.1", "gpt-6", "gpt-6.2"]
  * does for its headroom check. Pi's extension adds a family's core, with its CLI command filled in
  * for `piRoot` (the installed package folder, whose length changes the size), and that family's
  * reminder; its `session` role gets both, so that is the row. The status and the open-Intents
- * notice come on top and are what the headroom is for. Pure: reads the same text the builders use.
+ * notice come on top and are what the headroom is for. The hook fills `${CLAUDE_PLUGIN_ROOT}` in
+ * the root core and the takeover line with the plugin folder, so the Claude row uses `claudeRoot`
+ * for it when given and otherwise measures the placeholder, which `claudeRootFilled` records. Pure:
+ * reads the same text the builders use.
  */
-export const contextMeter = (piRoot: string): ContextMeter => ({
-  budget: CONTEXT_BUDGET,
-  headroom: STATUS_HEADROOM,
-  rows: [
-    row("claude-5.5", "claude", [
-      ["root core", ROOT_CORE],
-      ["takeover", ROOT_TAKEOVER],
-      ["cloud identity", CLOUD_IDENTITY],
-      ["session reminder", SESSION_REMINDER],
-    ]),
-    ...PI_FAMILIES.map((family) =>
-      row(family, "pi", [
-        ["root core", piRootCore(piRoot, family)],
-        ["session reminder", PI_REMINDERS[family]],
+export const contextMeter = (piRoot: string, claudeRoot?: string): ContextMeter => {
+  const fill = (text: string): string =>
+    claudeRoot === undefined ? text : text.replaceAll(CLAUDE_ROOT_PLACEHOLDER, () => claudeRoot)
+  return {
+    budget: CONTEXT_BUDGET,
+    headroom: STATUS_HEADROOM,
+    claudeRootFilled: claudeRoot !== undefined,
+    rows: [
+      row("claude-5.5", "claude", [
+        ["root core", fill(ROOT_CORE)],
+        ["takeover", fill(ROOT_TAKEOVER)],
+        ["cloud identity", CLOUD_IDENTITY],
+        ["session reminder", SESSION_REMINDER],
       ]),
-    ),
-  ],
-})
+      ...PI_FAMILIES.map((family) =>
+        row(family, "pi", [
+          ["root core", piRootCore(piRoot, family)],
+          ["session reminder", PI_REMINDERS[family]],
+        ]),
+      ),
+    ],
+  }
+}
 
 /** The meter as indented JSON, for a machine reader. */
 export const renderMeterJson = (meter: ContextMeter): string => JSON.stringify(meter, null, 2)
@@ -108,6 +128,11 @@ const n = (value: number): string => value.toLocaleString("en-US")
 export const renderMeterText = (meter: ContextMeter): string =>
   [
     `Context budget ${n(meter.budget)} characters; the static parts keep ${n(meter.headroom)} free for the status.`,
+    ...(meter.claudeRootFilled
+      ? []
+      : [
+          "The Claude row is measured with ${CLAUDE_PLUGIN_ROOT} unfilled (set CLAUDE_PLUGIN_ROOT to the plugin folder to measure the path the hook fills in).",
+        ]),
     ...meter.rows.flatMap((entry) => [
       "",
       `${entry.family} on ${entry.harness}:`,

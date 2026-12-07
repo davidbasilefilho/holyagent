@@ -53,7 +53,7 @@ export interface MediaCounts {
 export interface UsageReport extends TokenSummary {
   /** The session files read. */
   readonly sessions: number
-  /** Lines that were not JSON. */
+  /** Lines that could not be read: not JSON, or not the shape of a host's record. */
   readonly skippedLines: number
   /** Session files that could not be read. */
   readonly unreadableFiles: number
@@ -215,10 +215,26 @@ const sampled = (series: ReadonlyArray<SeriesPoint>): ReadonlyArray<SeriesPoint>
  * inputs and a sample of the cumulative series (the whole series is in the JSON).
  */
 export const renderUsageText = (report: UsageReport): string => {
+  const unreadable =
+    report.unreadableFiles > 0
+      ? [
+          `${n(report.unreadableFiles)} session files could not be read (not a regular file, too large or denied)`,
+        ]
+      : []
+  const skipped =
+    report.skippedLines > 0
+      ? [`${n(report.skippedLines)} lines could not be read and were skipped`]
+      : []
   if (report.turns === 0 && report.total === 0)
-    return `No token usage found in ${report.sessions} session files.`
+    return [
+      `No token usage found in ${n(report.sessions)} session files.`,
+      ...unreadable,
+      ...skipped,
+    ].join("\n")
   return [
     `${n(report.turns)} turns in ${n(report.sessions)} session files; ${n(report.total)} tokens`,
+    ...unreadable,
+    ...skipped,
     `Total: ${parts(report.tokens)}`,
     `Per turn: ${parts(report.perTurn)}`,
     "",

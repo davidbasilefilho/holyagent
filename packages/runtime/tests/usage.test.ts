@@ -1,13 +1,13 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
-import { chmod, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
+import { chmod, mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
 import { Effect } from "effect"
 
 import { parseClaudeTranscript } from "../src/usage/claude.ts"
-import { countMedia } from "../src/usage/event.ts"
-import { loadSessions, sessionFolders } from "../src/usage/load.ts"
+import { countMedia, safeName, safeTime } from "../src/usage/event.ts"
+import { loadSessions, MAX_SESSION_BYTES, sessionFolders } from "../src/usage/load.ts"
 import { parsePiSession } from "../src/usage/pi.ts"
 import { renderUsageJson, renderUsageText, usageReport } from "../src/usage/report.ts"
 
@@ -495,6 +495,89 @@ describe("the usage report across files and in output", () => {
   })
 })
 
+describe("what the files can put into the output", () => {
+  const assistant = (model: string, timestamp: string, id: string) => ({
+    type: "assistant",
+    uuid: `u-${id}`,
+    timestamp,
+    message: { id, model, usage: { input_tokens: 5, output_tokens: 5 } },
+  })
+
+  test("a URL- or key-shaped model name and a non-ISO timestamp never reach the text or JSON", () => {
+    const hostile = [
+      "https://evil.example/leak/path",
+      "sk-ant-api03-SECRET-TOKEN",
+      "ghp_0123456789abcdefghijklmnopqrstuvwxyz",
+      "AKIAIOSFODNN7EXAMPLE",
+      "eyJhbGciOiJIUzI1NiJ9",
+      "user:pass@host",
+      "a".repeat(80),
+    ]
+    const transcript = jsonl(
+      ...hostile.map((model, index) =>
+        assistant(model, "March 1, 2026 10:00:0" + (index % 10) + " UTC", `m${index}`),
+      ),
+      assistant("claude-opus-5-5", "2026-03-01T11:00:00+02:00", "mok"),
+    )
+    const made = usageReport([parseClaudeTranscript(transcript)])
+    expect(made.models.map(({ model }) => model).toSorted()).toEqual(["claude-opus-5-5", "unknown"])
+    const outputs = [renderUsageText(made), renderUsageJson(made)]
+    for (const output of outputs)
+      for (const planted of [...hostile, "March 1", "evil", "SECRET", "+02:00"])
+        expect(output).not.toContain(planted)
+    // The timestamps are rebuilt as ISO text from the parsed date.
+    const stamps = made.series.map(({ at }) => at)
+    for (const at of stamps) expect(at).toMatch(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/)
+    expect(stamps).toContain("2026-03-01T09:00:00.000Z")
+    expect(stamps).toContain("2026-03-01T10:00:00.000Z")
+  })
+
+  test("keeps the ids the hosts write, namespaced and versioned ones included", () => {
+    for (const id of [
+      "claude-opus-5-5",
+      "gpt-6.2-sol",
+      "k3.1-pro",
+      "openai-codex",
+      "openai/gpt-oss-120b",
+      "llama3:8b",
+      "anthropic.claude-3-sonnet-20240229-v1:0",
+      "Qwen3-235B-A22B",
+    ])
+      expect(safeName(id)).toBe(id)
+    for (const bad of [
+      "",
+      " claude",
+      "a b",
+      "x/y/z",
+      "https://h/x",
+      "a?b=c",
+      "sk-abc",
+      "\u001b[31mred",
+    ])
+      expect(safeName(bad)).toBe("unknown")
+    expect(safeName(undefined)).toBe("unknown")
+    expect(safeTime("not a date")).toBeUndefined()
+    expect(safeTime("2026-03-01T10:00:00Z")).toBe("2026-03-01T10:00:00.000Z")
+  })
+
+  test("text names the unreadable files and skipped lines when there are some, and none when there are not", () => {
+    const parsed = parseClaudeTranscript(`${claudeFixture}\nnot json`)
+    const clean = renderUsageText(
+      usageReport([
+        parseClaudeTranscript(jsonl(assistant("claude-opus-5-5", "2026-03-01T10:00:00Z", "m1"))),
+      ]),
+    )
+    expect(clean).not.toContain("could not be read")
+    const text = renderUsageText(usageReport([parsed], 3))
+    expect(text).toContain("3 session files could not be read")
+    expect(text).toContain("2 lines could not be read and were skipped")
+    // An empty result still says why it is empty.
+    expect(renderUsageText(usageReport([], 2))).toBe(
+      "No token usage found in 0 session files.\n2 session files could not be read (not a regular file, too large or denied)",
+    )
+  })
+})
+
 describe("loading the session files of this machine", () => {
   let home: string
   beforeEach(async () => {
@@ -510,6 +593,53 @@ describe("loading the session files of this machine", () => {
     expect(
       sessionFolders({ HOME: "/home/a", CLAUDE_CONFIG_DIR: "/c", PI_CODING_AGENT_DIR: "/p" }),
     ).toEqual({ claude: "/c/projects", pi: "/p/sessions" })
+  })
+
+  test("expands a tilde in PI_CODING_AGENT_DIR as the setup commands do", async () => {
+    const env = { HOME: home, PI_CODING_AGENT_DIR: "~/pi" }
+    expect(sessionFolders(env).pi).toBe(join(home, "pi", "sessions"))
+    const sessions = join(home, "pi", "sessions", "--work--")
+    await mkdir(sessions, { recursive: true })
+    await writeFile(join(sessions, "2026_s1.jsonl"), piFixture)
+    const loaded = await Effect.runPromise(loadSessions(env))
+    expect(loaded.unreadable).toBe(0)
+    expect(loaded.sessions).toHaveLength(1)
+    expect(usageReport(loaded.sessions).models.map(({ model }) => model)).toContain("gpt-6.2-sol")
+  })
+
+  // A FIFO has no end until a writer closes it, so reading one blocks: the test times out if the
+  // loader opens it.
+  test.skipIf(process.platform === "win32")(
+    "counts a session file that is a symlink to a FIFO as unreadable without opening it",
+    async () => {
+      const project = join(home, ".claude", "projects", "-work")
+      await mkdir(project, { recursive: true })
+      expect(Bun.spawnSync(["mkfifo", join(project, "pipe")]).exitCode).toBe(0)
+      await symlink(join(project, "pipe"), join(project, "link.jsonl"))
+      await writeFile(join(project, "ok.jsonl"), claudeFixture)
+      const loaded = await Effect.runPromise(loadSessions({ HOME: home }))
+      expect(loaded.sessions).toHaveLength(1)
+      expect(loaded.unreadable).toBe(1)
+    },
+    10_000,
+  )
+
+  test("counts a file over the size cap as unreadable and reads the others", async () => {
+    const project = join(home, ".claude", "projects", "-work")
+    await mkdir(project, { recursive: true })
+    await writeFile(join(project, "big.jsonl"), claudeFixture)
+    await writeFile(join(project, "small.jsonl"), "{}\n")
+    const loaded = await Effect.runPromise(
+      loadSessions({ HOME: home }, Buffer.byteLength(claudeFixture) - 1),
+    )
+    expect(loaded.unreadable).toBe(1)
+    expect(loaded.sessions).toHaveLength(1)
+    // At the cap it is read.
+    const exact = await Effect.runPromise(
+      loadSessions({ HOME: home }, Buffer.byteLength(claudeFixture)),
+    )
+    expect(exact.unreadable).toBe(0)
+    expect(MAX_SESSION_BYTES).toBeGreaterThan(1024 * 1024)
   })
 
   test("reads Claude transcripts, subagent transcripts and Pi sessions from their folders", async () => {
