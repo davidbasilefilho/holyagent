@@ -5,7 +5,7 @@
   "roleTask": "Reviewer.security",
   "slug": "security-and-privacy-review-of-pr-246",
   "objective": "Security and privacy review of PR #246 (branch feat/telemetry-report-tokens, worktree /home/user/holyagent-tele2, diff vs origin/dev excluding generated dist): holyagent-cli usage reads Claude Code transcripts (~/.claude/projects/**/*.jsonl) and Pi session files; telemetry report reads local telemetry records; context reads instruction sizes. Check that no message text, tool input, path, key or other secret can reach the output or any file, that hostile or huge session files cannot hang or exhaust memory, that symlinks or paths outside the expected folders are not followed, and that nothing is sent over the network.",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [],
   "constraints": [
     "Read-only"
@@ -25,7 +25,9 @@
     "agentId": "a186a75f58e448867",
     "model": "sonnet",
     "effort": "high",
-    "startedAt": "2026-12-07T19:24:34.983Z"
+    "startedAt": "2026-12-07T19:24:34.983Z",
+    "finishedAt": "2026-12-07T20:32:17.568Z"
   },
+  "result": "No blocker in PR #246; nothing reaches the network and message text, tool input and paths cannot reach the output. Three low hardening gaps that need write access to local session or telemetry files: no size or file-type check on session files, an O(commands x records) report step with a Math.max spread that can throw, and raw text fields (timestamps, loosely checked names, telemetry command and version) echoed to output.\nevidence:\nEvery finding traces a source to a sink with file and line, a concrete leak or denial-of-service scenario and its basis (run or read only); leaks of message text or secrets through model or provider names, path following, and file size handling are checked explicitly: read only; usage/load.ts:38-54 (size and file type), telemetry/report.ts:199-208 and 249-251 (quadratic step and spread), usage/event.ts:67-81 and telemetry/report.ts:9-15, 275-317 (unsanitized fields); claude.ts:19-38, pi.ts:28-46 and event.ts:90-104 keep message text out.\n",
   "createdAt": "2026-12-07T19:24:34.983Z"
 }
