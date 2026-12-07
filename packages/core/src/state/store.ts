@@ -13,6 +13,7 @@ import { discardLaunchNotes, overlayLaunches, type Overlaid, pendingLaunches } f
 import { assignmentFile, branchFile, intentFile, intentFolder, pullFile } from "./layout.ts"
 import { encodeLocal, type Local, type LocalChange, readLocal } from "./local.ts"
 import { type Patience, STATE_PATIENCE, withStateLock } from "./lock.ts"
+import { recordTouched } from "./reminders.ts"
 import { scanMatching } from "./scan.ts"
 import { commitState, type Environment, type Resolved } from "./tree.ts"
 
@@ -390,6 +391,8 @@ export const updateState = <A extends StateChange, E>(
             yield* commitState(directory, env, describe(written), [], resolved)
           // Only now are the notes in the records, so a failure above keeps them for the next try.
           yield* discardLaunchNotes(directory, overlaid.seen)
+          // The session that made this change is the one the end-of-work reminder speaks to.
+          yield* recordTouched(directory, env, result)
           if (after !== undefined) yield* after(result)
         }),
       )

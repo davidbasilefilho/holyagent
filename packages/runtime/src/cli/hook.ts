@@ -1,3 +1,4 @@
+import { idleReminder } from "@holyagent/core/state/idle-reminder.ts"
 import { Effect, Schema } from "effect"
 
 import { InvalidTransition } from "../domain/errors.ts"
@@ -10,6 +11,7 @@ import { io } from "../state/files.ts"
 import { writeLaunchNote } from "../state/launches.ts"
 import { stateDirectory } from "../state/layout.ts"
 import { legacyFoldersWithState } from "../state/legacy.ts"
+import { deadlineIn, HOOK_WAIT_MS } from "../state/lock.ts"
 import { readOpenState } from "../state/store.ts"
 import { resolveState } from "../state/tree.ts"
 import { MessageRefused } from "../vcs/errors.ts"
@@ -183,6 +185,28 @@ const rootCore = (payload: typeof Payload.Type, call: Call): string | undefined 
 const isMainThread = (payload: typeof Payload.Type): boolean =>
   payload.agent_id === undefined && !isSpecialist(payload.agent_type)
 
+/**
+ * How long after a reminder the same session gets none, whatever the host says about continuations:
+ * the second guard behind `stop_hook_active`, so a host that misreports it cannot make the reminder
+ * loop.
+ */
+const REMINDER_GAP_MS = 30_000
+
+const isEmptyList = (value: unknown): boolean => Array.isArray(value) && value.length === 0
+
+/**
+ * True when a Stop payload shows the session is idle: the main thread stopped and both task lists
+ * are present and empty, so no shell, subagent, monitor, workflow, teammate, cloud session, MCP
+ * task or scheduled wakeup is left, and the stop does not end a turn that a stop hook started. A
+ * field that is absent or has another shape means the host did not say, which reads as not idle.
+ */
+export const isIdleStop = (payload: typeof Payload.Type): boolean =>
+  payload.hook_event_name === "Stop" &&
+  payload.stop_hook_active === false &&
+  isEmptyList(payload.background_tasks) &&
+  isEmptyList(payload.session_crons) &&
+  isMainThread(payload)
+
 /** The `hook` commands the plugin's hooks call. */
 export const HOOK_COMMANDS: ReadonlyArray<Command> = [
   hook(
@@ -334,6 +358,30 @@ export const HOOK_COMMANDS: ReadonlyArray<Command> = [
           )
         }),
       )
+    },
+    true,
+  ),
+  hook(
+    "stop-reminder",
+    "Stop: when the session is idle (background_tasks and session_crons present and empty, stop_hook_active false) and the Intents and Assignments it opened or used are still open, not snoozed and not parked, add a reminder that makes the root settle them or ask the user to snooze or park them; at most one reminder per idle stop; nothing otherwise, and nothing when a field is absent or the state cannot be read",
+    (payload, call) => {
+      const sessionId = payload.session_id
+      if (!isIdleStop(payload) || !isSessionId(sessionId)) return Effect.succeed(NOTHING)
+      // Nothing here may stop the session from ending: every failure reads as nothing to say.
+      return Effect.gen(function* () {
+        const { directory } = yield* resolveState(
+          call.cwd,
+          call.env,
+          "peek",
+          false,
+          yield* deadlineIn(HOOK_WAIT_MS),
+        )
+        if (!(yield* hasStateFolder(directory))) return NOTHING
+        const text = yield* idleReminder(directory, sessionId, REMINDER_GAP_MS)
+        return text === undefined
+          ? NOTHING
+          : output({ hookEventName: "Stop", additionalContext: text })
+      }).pipe(Effect.catchCause(() => Effect.succeed(NOTHING)))
     },
     true,
   ),

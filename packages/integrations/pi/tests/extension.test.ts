@@ -552,10 +552,12 @@ describe("the factory", () => {
     }
     expect(api.flags.get(ROLE_FLAG)).toMatchObject({ type: "string", default: "root" })
     expect([...api.handlers.keys()].toSorted()).toEqual([
+      "agent_settled",
       "agent_start",
       "before_agent_start",
       "before_provider_request",
       "context_with_system",
+      "input",
       "message_end",
       "provider_stream_event",
       "resources_discover",

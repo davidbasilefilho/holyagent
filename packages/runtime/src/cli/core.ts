@@ -334,6 +334,8 @@ export const coreCommand = (name: string) => (call: Call) =>
             objective: item.objective,
             requirements: item.requirements,
             ...(item.goal === undefined ? {} : { goal: item.goal }),
+            ...(item.snooze === undefined ? {} : { snooze: item.snooze }),
+            ...(item.parked === undefined ? {} : { parked: item.parked }),
             assignments: item.assignments.map((row) => ({
               id: row.id,
               revision: row.intentRevision,
@@ -351,6 +353,7 @@ export const coreCommand = (name: string) => (call: Call) =>
               independentFrom: row.independentFrom,
               followUpOf: row.followUpOf ?? null,
               ...(row.serves === undefined ? {} : { serves: row.serves }),
+              ...(row.snooze === undefined ? {} : { snooze: row.snooze }),
               recordedAgent: row.specialist?.agentId ?? null,
               ...(row.operationalResources === undefined
                 ? {}
