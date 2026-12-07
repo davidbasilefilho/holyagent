@@ -2,7 +2,6 @@ import { afterEach, beforeEach, expect, test } from "bun:test"
 import { copyFile, mkdir, readdir, writeFile } from "node:fs/promises"
 import { delimiter, dirname, join } from "node:path"
 
-import { decode } from "@toon-format/toon"
 import { Effect } from "effect"
 
 import { version } from "../../../package.json" with { type: "json" }
@@ -38,6 +37,8 @@ beforeEach(async () => {
     NO_COLOR: "",
     FORCE_COLOR: "1",
     CI: "",
+    // A claude.ai cloud session skips the interactive screens; the child is a local terminal.
+    CLAUDE_CODE_REMOTE: "",
   }
 })
 afterEach(() => remove())
@@ -201,38 +202,6 @@ test.skipIf(!posix)(
     const interactive = await pty(command)
     expect(interactive.code).toBe(1)
     expect(interactive.output.replace(terminalCodes, "")).toBe(redirected.stderr)
-  },
-  15_000,
-)
-
-test.skipIf(!posix || !Bun.which("rg") || !(Bun.which("fd") || Bun.which("fdfind")))(
-  "structured search results retain the agent and private host contracts in a terminal",
-  async () => {
-    await Bun.write(join(directory, "fixture.txt"), "fixture match\n")
-    const agent = join(scripts, "holyagent-cli-bin.js")
-    const rg = await pty([node, agent, "rg", "--json", "fixture match", "fixture.txt"])
-    expect(rg.code).toBe(0)
-    expect(rg.output).not.toContain("\x1b")
-    expect(decode(rg.output)).toMatchObject({
-      exitCode: 0,
-      stdout: expect.stringContaining('"type":"match"'),
-      stderr: "",
-    })
-
-    const args = ["fd", "--print0", "--type", "f", "fixture.txt", "."]
-    const fd = await pty([node, agent, ...args])
-    expect(fd.code).toBe(0)
-    expect(fd.output).not.toContain("\x1b")
-    expect(decode(fd.output)).toMatchObject({
-      exitCode: 0,
-      stdout: expect.stringContaining("fixture.txt\0"),
-      stderr: "",
-    })
-
-    const host = await pty([process.execPath, join(scripts, "holyagent.js"), ...args])
-    expect(host.code).toBe(0)
-    expect(host.output).toContain("fixture.txt\\u0000")
-    expect(host.output).not.toContain("\x1b")
   },
   15_000,
 )

@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "bun:test"
-import { chmod, mkdtemp, rm } from "node:fs/promises"
+import { mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
@@ -83,7 +83,7 @@ test("the agent program emits one TOON document for help, version, errors and a 
   const help = await cli("-h")
   expect(help).toEqual(await cli("--help"))
   expect(decode(help.stdout)).toMatchObject({ usage: "holyagent-cli <command> [flags]" })
-  for (const group of [["intent"], ["assignment", "dispatch"], ["rg"], ["fd"], ["setup"]]) {
+  for (const group of [["intent"], ["assignment", "dispatch"], ["setup"]]) {
     const short = await cli(...group, "-h")
     expect(short).toEqual(await cli(...group, "--help"))
     expect(decode(short.stdout)).toMatchObject({ usage: `holyagent-cli ${group.join(" ")} --help` })
@@ -279,60 +279,3 @@ test("CLI guidance is plain under forced color and keeps its structured records 
     expect(decode(shown.stdout)).toMatchObject({ objective, requirements: ["first", "last"] })
   }
 }, 60_000)
-
-test("search displays forced colors and control bytes as plain text", async () => {
-  root = await fixture("holyagent-plain-search-")
-  const file = join(root, "sample.txt")
-  await Bun.write(file, "needle \u001b[31m data\n")
-  const main = join(import.meta.dir, "../src/cli/main.ts")
-  const child = Bun.spawnSync([process.execPath, main, "rg", "--color=always", "needle", file], {
-    cwd: root,
-    env: { ...process.env, FORCE_COLOR: "3", CLICOLOR_FORCE: "1" },
-  })
-  expect(child.exitCode).toBe(0)
-  expect(child.stdout.toString()).toContain("needle")
-  expect(child.stdout.toString()).toContain("\\u001b[31m data")
-  expect(child.stdout.includes(0x1b)).toBe(false)
-  const absent = Bun.spawnSync([process.execPath, main, "rg", "--color=always", "missing", file], {
-    cwd: root,
-    env: { ...process.env, FORCE_COLOR: "3", CLICOLOR_FORCE: "1" },
-  })
-  expect(absent.exitCode).toBe(1)
-  expect(await Bun.file(file).text()).toBe("needle \u001b[31m data\n")
-  const rg = Bun.which("rg")
-  expect(rg).not.toBeNull()
-  if (rg === null) return
-  for (const args of [["-e"], ["--glob"]]) {
-    const direct = Bun.spawnSync([rg, ...args], { cwd: root })
-    const wrapped = Bun.spawnSync([process.execPath, main, "rg", ...args], { cwd: root })
-    expect(direct.exitCode).toBe(2)
-    expect(wrapped.exitCode).toBe(direct.exitCode)
-    expect(wrapped.stderr.toString()).toContain(args[0] ?? "")
-  }
-}, 60_000)
-
-test.skipIf(process.platform === "win32")(
-  "search handles controls split across subprocess chunks on both streams",
-  async () => {
-    root = await fixture("holyagent-search-chunks-")
-    const bin = await fixture("holyagent-search-bin-")
-    try {
-      const fake = join(bin, "fd")
-      await Bun.write(
-        fake,
-        "#!/bin/sh\nprintf '\\302'\n/bin/sleep 0.1\nprintf '\\233 UTF8 π \\233\\n'\nprintf '\\033[31m error\\n' >&2\nexit 7\n",
-      )
-      await chmod(fake, 0o755)
-      const main = join(import.meta.dir, "../src/cli/main.ts")
-      const result = Bun.spawnSync([process.execPath, main, "fd", "x"], {
-        cwd: root,
-        env: { ...process.env, PATH: bin, FORCE_COLOR: "3" },
-      })
-      expect(result.exitCode).toBe(7)
-      expect(result.stdout.toString()).toBe("\\u009b UTF8 π \\u009b\n")
-      expect(result.stderr.toString()).toBe("\\u001b[31m error\n")
-    } finally {
-      await rm(bin, { recursive: true, force: true })
-    }
-  },
-)

@@ -68,7 +68,7 @@ jobs:
 
       - name: Set up tools
         if: github.base_ref != 'main'
-        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
 
       - name: Install dependencies
         if: github.base_ref != 'main'
@@ -111,7 +111,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up tools
-        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
 
       - name: Install dependencies
         run: bun install --frozen-lockfile --ignore-scripts
@@ -129,7 +129,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up tools
-        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
 
       - name: Install dependencies
         run: bun install --frozen-lockfile
@@ -148,8 +148,10 @@ jobs:
           status="$(git status --porcelain --ignored -- \
             .claude-plugin/marketplace.json \
             packages/runtime/src/setup/codex/catalog.generated.json \
+            packages/runtime/src/setup/codex/standalone.generated.json \
             packages/integrations/claude/dist \
-            packages/integrations/pi/dist)"
+            packages/integrations/pi/dist \
+            packages/integrations/pi/dist-standalone)"
           if [ -n "$status" ]; then
             echo "$status"
             echo "::error::Generated integrations are stale. Run 'mise run build' and commit the files it writes."
@@ -192,7 +194,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up tools
-        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
 
       # Use the native mise supplied above; exercise trusted lifecycle scripts on Windows too.
       - name: Install dependencies
@@ -234,7 +236,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up tools
-        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
 
       - name: Install dependencies
         run: bun install --frozen-lockfile

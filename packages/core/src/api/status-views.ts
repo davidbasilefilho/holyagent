@@ -68,10 +68,12 @@ export const statusFrom = (snapshot: Snapshot) => {
   // the root sees that work waits there without reading it.
   const mine = live.filter((row) => row.intentId === inUse)
   return {
-    intents: open.map(({ id, revision, objective }) => ({
+    intents: open.map(({ id, revision, objective, parked }) => ({
       id,
       revision,
       objective: oneLine(objective),
+      // A parked Intent is open on purpose: the user left it unsolved, with this reason.
+      ...(parked === undefined ? {} : { parked: oneLine(parked.reason) }),
       ...(id === inUse
         ? {}
         : {

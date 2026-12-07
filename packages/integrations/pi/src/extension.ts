@@ -2,16 +2,16 @@ import { statSync } from "node:fs"
 import nodePath, { join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 
-import type {
-  BeforeAgentStartEventResult,
-  ExecResult,
-  ExtensionAPI,
-  ExtensionContext,
-  MessageEndEvent,
-  MessageEndEventResult,
-  Theme,
-  ToolCallEventResult,
-  ToolRenderers,
+import {
+  type BeforeAgentStartEventResult,
+  type ExecResult,
+  type ExtensionAPI,
+  type ExtensionContext,
+  type MessageEndEvent,
+  type MessageEndEventResult,
+  type Theme,
+  type ToolCallEventResult,
+  type ToolRenderers,
 } from "@earendil-works/pi-coding-agent"
 import { Text } from "@earendil-works/pi-tui"
 import {
@@ -23,6 +23,8 @@ import {
 } from "@holyagent/core"
 import { reconcileRows, statusFrom } from "@holyagent/core/api/status-views.ts"
 import { piRoutingProfile } from "@holyagent/core/routing/selection.ts"
+import { isSessionId } from "@holyagent/core/state/delivery.ts"
+import { idleReminder } from "@holyagent/core/state/idle-reminder.ts"
 import { Cause, Data, Effect, Exit, Fiber, Schema } from "effect"
 
 import { literalWorkflowName, workflowRefusal } from "../../../runtime/src/cli/workflow-check.ts"
@@ -80,6 +82,7 @@ import {
 import { createBash, type ShellLaunch } from "./bash.ts"
 import { type CodexSettings, codexSettings, registerCodex } from "./codex.ts"
 import { activePiFamily, DEFAULT_PI_FAMILY, familyAgentPrompt, familySkills } from "./families.ts"
+import { subagentEventsKnown } from "./host-features.ts"
 import { NATIVE_ROOT_FLAG, registerNativeTools } from "./native-tools.ts"
 import {
   authenticatedPiModels,
@@ -942,6 +945,146 @@ const exited = (settled: Promise<unknown>, graceMs: number): Effect.Effect<void>
     })
     return Effect.sync(() => clearTimeout(timer))
   })
+
+/** The custom message that carries the end-of-work reminder, which the model and the user read. */
+export const REMINDER_MESSAGE = "holyagent-reminder"
+
+/** What {@link createWorkTracker} needs from Pi's event bus. */
+export interface WorkBus {
+  on(channel: string, handler: (payload: unknown) => void): () => void
+}
+
+/**
+ * Follows the agents the subagent package reports on the event bus (`subagents:created` and
+ * `started` add one, `completed` and `failed` remove it) and the workflows the root started. `idle`
+ * is true only when the tracker can tell that no agent work runs: the host has an event bus that
+ * accepts subscriptions, none of the lifecycle events left an agent running, and no workflow was
+ * called, since workflows publish no completion event. Anything else, a bus that fails or a
+ * disposed package included, reads as not idle, so the reminder stays silent.
+ */
+export const createWorkTracker = (bus: WorkBus | undefined) => {
+  const active = new Set<string>()
+  let workflows = false
+  let healthy = bus !== undefined
+  const unsubscribe: Array<() => void> = []
+  const idOf = (payload: unknown): string | undefined =>
+    typeof payload === "object" &&
+    payload !== null &&
+    "id" in payload &&
+    typeof payload.id === "string"
+      ? payload.id
+      : undefined
+  const on = (channel: string, handler: (id: string | undefined) => void) => {
+    if (bus === undefined || !healthy) return
+    try {
+      const off: unknown = bus.on(channel, (payload) => handler(idOf(payload)))
+      if (typeof off !== "function") throw new Error("event subscription has no unsubscribe")
+      unsubscribe.push(off as () => void)
+    } catch {
+      healthy = false
+    }
+  }
+  const add = (id: string | undefined) => {
+    if (id !== undefined) active.add(id)
+  }
+  const remove = (id: string | undefined) => {
+    if (id !== undefined) active.delete(id)
+  }
+  on("subagents:created", add)
+  on("subagents:started", add)
+  on("subagents:completed", remove)
+  on("subagents:failed", remove)
+  on("subagents:disposed", () => {
+    healthy = false
+  })
+  return {
+    /** True when no agent or workflow is known to run, and the tracker could tell. */
+    idle: (): boolean => healthy && !workflows && active.size === 0,
+    /** Notes a tool call: a workflow cannot be followed once started. */
+    toolCalled: (name: string): void => {
+      if (canonicalPiToolName(name) === "SubagentWorkflow") workflows = true
+    },
+    /** Stops listening. */
+    dispose: (): void => {
+      healthy = false
+      for (const off of unsubscribe.splice(0)) {
+        try {
+          off()
+        } catch {
+          /* A broken host must not stop the remaining cleanup. */
+        }
+      }
+    },
+  }
+}
+
+/** What {@link registerReminder} needs from the extension. */
+export interface ReminderOptions {
+  /** The environment the state is found with. */
+  readonly env: Readonly<Record<string, string | undefined>>
+  /** True for a session that is a specialist the package launched. */
+  readonly isChild: () => boolean
+  /** True while HolyAgent is switched off for the session, which gets no reminder. */
+  readonly off: () => boolean
+}
+
+/**
+ * Registers the end-of-work reminder. When a run settles with nothing left (the agent idle, no
+ * queued message, no running subagent or workflow the extension can see, not aborted) and the
+ * session opened or used Intents or Assignments that are still open, not snoozed and not parked, it
+ * sends the reminder as a message that starts one more turn. That turn's own settle sends none; the
+ * next input from the user allows one again. The handler never throws into Pi: any failure is no
+ * reminder.
+ */
+export const registerReminder = (pi: ExtensionAPI, options: ReminderOptions): void => {
+  const bus = ((): WorkBus | undefined => {
+    try {
+      const events = pi.events
+      return typeof events?.on === "function" ? events : undefined
+    } catch {
+      return undefined
+    }
+  })()
+  let work = createWorkTracker(bus)
+  let reminded = false
+  // No agent work runs, and the lifecycle events the tracker reads cover every agent Pi has.
+  const quiet = () => work.idle() && subagentEventsKnown(pi)
+  // A session that follows a shutdown (new, resume, fork) starts with a tracker of its own.
+  pi.on("session_start", () => {
+    work.dispose()
+    work = createWorkTracker(bus)
+    reminded = false
+  })
+  pi.on("input", (event) => {
+    if (event.source !== "extension") reminded = false
+    return { action: "continue" }
+  })
+  pi.on("tool_call", (event) => {
+    work.toolCalled(event.toolName)
+    return undefined
+  })
+  pi.on("agent_settled", (event, ctx) => {
+    if (options.isChild() || options.off() || reminded || event.aborted) return undefined
+    if (!ctx.isIdle() || ctx.hasPendingMessages() || !quiet()) return undefined
+    const sessionId = ctx.sessionManager.getSessionId()
+    if (!isSessionId(sessionId)) return undefined
+    return Effect.runPromise(
+      resolveState(resolve(ctx.cwd), options.env, "peek", false).pipe(
+        Effect.flatMap(({ directory }) => idleReminder(directory, sessionId, 0)),
+        Effect.orElseSucceed((): string | undefined => undefined),
+      ),
+    ).then((text) => {
+      // A run that started while the state was read is working, not idle.
+      if (text === undefined || !ctx.isIdle() || ctx.hasPendingMessages() || !quiet()) return
+      reminded = true
+      pi.sendMessage(
+        { customType: REMINDER_MESSAGE, content: text, display: true },
+        { triggerTurn: true },
+      )
+    })
+  })
+  pi.on("session_shutdown", () => work.dispose())
+}
 
 /**
  * Builds the extension factory. Pi calls the factory with the extension API once per load; the
@@ -1941,6 +2084,10 @@ export const createExtension =
     // then: it settles only after every child has exited or its stop grace (STOP_GRACE_MS, 2 s,
     // the graceMs option) has passed.
     pi.on("session_shutdown", () => release())
+
+    // The end-of-work reminder: a session that left Intents or Assignments open is reminded once
+    // nothing runs, unless the user switched HolyAgent off.
+    registerReminder(pi, { env, isChild, off: () => held?.gatesOff === true })
 
     // Last, so the handlers above keep their places in each event's order, and the module's own
     // handlers see the state they leave. The Codex provider's module is inert while the config

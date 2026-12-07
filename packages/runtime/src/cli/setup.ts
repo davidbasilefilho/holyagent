@@ -35,38 +35,22 @@ import {
   scopeNotices,
   SCOPES,
 } from "../setup/scope.ts"
+import { CLOUD_SETUP_COMMAND } from "../setup/settings.ts"
 import { CACHE_TTLS, type ClaudeChoices } from "../setup/settings.ts"
 import { Shell, shellLive } from "../setup/shell.ts"
 import { asStep, installCtx7, type SetupTarget } from "../setup/steps.ts"
 import { t3SettingsFile } from "../setup/t3-settings.ts"
 import { saveSetupResult } from "../setup/tui/result-file.ts"
-import { runInteractive, type Terminal } from "../setup/tui/session.ts"
+import { runInteractive } from "../setup/tui/session.ts"
 import type { Choices } from "../setup/tui/types.ts"
 import { booleanFlag, choiceFlag, stringFlag } from "./args.ts"
 import { Usage } from "./errors.ts"
-import { type CliSurface, type Command, Verbatim } from "./types.ts"
+import { type Command, Verbatim } from "./types.ts"
 
 const CacheTtlFlag = Schema.Literals(CACHE_TTLS)
 const SwitchFlag = Schema.Literals(["on", "off"])
 const ScopeFlag = Schema.Literals(SCOPES)
 const FormFlag = Schema.Literals(FORM_CHOICES)
-
-/** Only an explicit Claude selection in a local public Windows terminal can prepare search tools. */
-export const allowSearchToolPreparation = (
-  env: Env,
-  surface: CliSurface,
-  terminal: Terminal | undefined,
-  selected: boolean,
-  unattended: boolean,
-  platform = process.platform,
-): boolean =>
-  platform === "win32" &&
-  surface === "public" &&
-  selected &&
-  !unattended &&
-  terminal?.stdin === true &&
-  terminal.stdout &&
-  localGraphicalHostUnavailable(env, platform) === undefined
 
 const coreContext = (cwd: string, env: Context["env"]): Context => ({
   cwd,
@@ -110,10 +94,14 @@ const SETUP_USAGE =
   CLAUDE_CHOICE_USAGE +
   " [--skip-ctx7] [--<capability> on|off] [--form headless|normal] [--worktrees on|off] [--device-access on|off] [--no-tui]"
 
+// The internal Claude entry (`/holyagent:setup`) also takes --cloud; the public bare and Pi forms do
+// not, since a cloud session is Claude Code's.
+const INTERNAL_USAGE = SETUP_USAGE.replace(" [--skip-ctx7]", " [--skip-ctx7] [--cloud]")
+
 const CLAUDE_USAGE =
   "setup claude [--scope user|project|local] [--undo] [--dry-run] [--subagent-cache-ttl 1h|5m]" +
   CLAUDE_CHOICE_USAGE +
-  " [--skip-ctx7] [--no-tui|--non-interactive]"
+  " [--skip-ctx7] [--cloud] [--no-tui|--non-interactive]"
 const PI_USAGE = SETUP_USAGE.replace(" [--subagent-cache-ttl 1h|5m]", "")
   .replace(CLAUDE_CHOICE_USAGE, "")
   .replace(
@@ -392,7 +380,7 @@ const formOf = Effect.fn("formOf")(function* (
 })
 const DOCTOR_USAGE = "doctor [--scope user|project|local] [--form headless|normal] [--fix]"
 
-const setupCommand = (target?: SetupTarget, usage = SETUP_USAGE): Command => {
+const setupCommand = (target?: SetupTarget, usage = INTERNAL_USAGE): Command => {
   return {
     path: target === undefined ? ["setup"] : ["setup", target],
     usage,
@@ -406,13 +394,13 @@ const setupCommand = (target?: SetupTarget, usage = SETUP_USAGE): Command => {
       "Pi setup uses user scope by default and checks that T3 Code was opened at least once. It does not change Claude Code settings unless you also select Claude Code in bare interactive setup",
       "installs or reuses the required ctx7 CLI and checks public documentation without signing in. Setup no longer installs external Context7 skills or rules; existing files are left in place",
       "when Pi is in use (HOLYAGENT_HOST=pi, or pi on PATH; not in a cloud session), makes Pi's packages match the HolyAgent config: `pi install npm:<name>@<pin>` for each package the config enables that Pi's settings do not list at that pin, and `pi remove npm:<name>` for each feature package the settings list but the config turns off; scope user works on Pi's global settings, project and local on the project's .pi/settings.json with -l; nothing runs while pi.enable is off; re-run setup after changing pi.features or pi.web in the config",
-      "internal Claude entry only: merges these keys into the settings file of --scope without changing any value already set: attribution, subagentPromptCacheTtl, extraKnownMarketplaces and enabledPlugins; it writes no compaction window, leaving it to Claude Code's Auto compaction default, and it removes the autoCompactWindow 450000 that earlier versions wrote for the Opus 5.5 root when the record shows setup added it and the value is unchanged (any other value stays)",
+      "internal Claude entry only: merges these keys into the settings file of --scope without changing any value already set: attribution, subagentPromptCacheTtl, autoCompactWindow 400000 and env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE 97 (HolyAgent's compaction default, which with them reproduces Claude Code's Auto experiment window in every session), extraKnownMarketplaces and enabledPlugins; it removes the modelSettings autoCompactWindow 450000 that earlier versions wrote for the Opus 5.5 root when the record shows setup added it and the value is unchanged (any other value stays)",
       "internal Claude entry only: includeGitInstructions false is a recommendation, because HolyAgent's root carries its own git rules and Claude Code's add co-author lines and a second set; while the key is unset and unanswered, setup prints a `~` note and treats nothing as missing; --git-instructions apply writes includeGitInstructions false (never over a value already set) and records the answer, --git-instructions keep leaves Claude Code's instructions in force and records the answer; once the answer is recorded for the settings file, or the key holds any value, nothing asks again",
       "internal Claude entry only: --scope picks the file like Claude Code's scopes: user is CLAUDE_CONFIG_DIR/settings.json, else ~/.claude/settings.json; project is .claude/settings.json and local is .claude/settings.local.json, both in the git top-level of the current directory when that is the current directory or above it and holds a .git entry, else in the current directory (a `~` line says so, outside a repository too); project and local refuse a symlinked settings file or .claude folder with a `!` line; ctx7 is installed for the user whatever the scope",
       "internal Claude entry only: without --scope the scope is user, for the Claude Code settings and the Pi packages alike, unless your own uncommitted .claude/settings.local.json sets holyagent@holyagent to true under enabledPlugins, in a git work tree where git does not track that file, which makes both local (a tracked file, or a folder that is not a trusted git work tree, keeps user and a `~ scope:` line names the file and says --scope local targets it); an explicit false there stops the search and keeps user; a committed .claude/settings.json that enables the plugin never changes the scope, and a `~ scope:` line names the file and says --scope project targets it; the output starts with a `~ scope:` line naming the scope and, when inferred, the file; a symlinked local or project file is not read (a `~ scope:` line says so for local); a local file that is not a JSON object fails with a `!` line naming it and nothing runs",
       "internal Claude settings: setup records their keys, per settings file, in holyagent/setup-records.json under CLAUDE_CONFIG_DIR (else ~/.claude), outside the project",
       "--undo removes from the --scope file only what that record says setup added, and only while the value still equals what setup wrote: a changed value, and a key with no record (set before setup or by an earlier version), is kept and reported with `~`, so remove it by hand; permissions.deny loses only the entries setup added (earlier versions recorded WebSearch and WebFetch there, and an Opus 5.5 effortLevel, which --undo still takes back), and parent objects left empty are dropped; removed keys print `-` lines (`= nothing to remove` when absent); the file's record is cleared; ctx7 and the Pi packages stay installed; honors --dry-run",
-      "a failed step is reported and the rest still run; in a claude.ai cloud session (CLAUDE_CODE_REMOTE=true) ctx7 is installed like anywhere else, while the Pi steps are skipped and settings are merged",
+      "a failed step is reported and the rest still run; in a claude.ai cloud session (CLAUDE_CODE_REMOTE=true) ctx7 is installed like anywhere else, while the Pi steps are skipped and settings are merged without extraKnownMarketplaces and enabledPlugins, which claude.ai syncs itself (so does --cloud outside one)",
       `capabilities: ${CAPABILITY_NAMES}; each is one switch of pi.features with the packages, tool settings and doctor check that follow from it (docs/pi/configuration.md); \`--<capability> on|off\` turns one on or off by writing pi.features.<key> to the HolyAgent config of the scope (the user's config.json for user, the project's .holyagent/config.json for project and local), only for a value that differs from what the config decides, and the Pi step then installs or removes its packages in the same run; a capability flag applies directly, without the screen, and is refused with --undo`,
       "--form headless|normal picks the form every capability is applied in; without it setup detects the machine (CI set, a claude.ai cloud session, or no DISPLAY or WAYLAND_DISPLAY on Linux means headless, else normal) and prints a `~ form:` line; the headless form does not offer the desktop capability; the normal form uses the official Cua Driver on PATH and does not install a Pi desktop package",
       "the T3 Code part of setup (the Pi provider, device access, new threads in worktrees and the keys it always applies) has two choices, new threads in worktrees and agent device access; the Pi provider is always on while pi.enable is true; public local setup offers simulator preparation even when prerequisites are missing, without selecting it for you",
@@ -427,6 +415,7 @@ const setupCommand = (target?: SetupTarget, usage = SETUP_USAGE): Command => {
       "subagent-cache-ttl": "string",
       ...CLAUDE_CHOICE_FLAGS,
       "skip-ctx7": "boolean",
+      cloud: "boolean",
       worktrees: "string",
       "device-access": "string",
       "no-tui": "boolean",
@@ -583,17 +572,6 @@ const setupCommand = (target?: SetupTarget, usage = SETUP_USAGE): Command => {
                     (selected !== undefined || flagged.deviceAccess === true)
                   ? "apply"
                   : "inspect"
-            const searchPreparation =
-              resolved.scope === "user" &&
-              form.form === "normal" &&
-              !booleanFlag(args, "undo") &&
-              allowSearchToolPreparation(
-                env,
-                surface,
-                terminal,
-                selectedTarget === "claude",
-                booleanFlag(args, "non-interactive"),
-              )
             const report = yield* coreSetup.setup(coreContext(cwd, env), {
               scope: resolved.scope,
               ...(selectedTarget === undefined ? { t3Workflow } : { target: selectedTarget }),
@@ -607,11 +585,16 @@ const setupCommand = (target?: SetupTarget, usage = SETUP_USAGE): Command => {
               undo: booleanFlag(args, "undo"),
               subagentCacheTtl,
               ...(Object.keys(claude).length === 0 ? {} : { claude }),
+              // The Claude entries take --cloud: `setup claude`, and the plugin's own `setup`, which has
+              // no target. A flag the public bare and Pi forms do not declare never reaches here.
+              ...((selectedTarget === "claude" || selectedTarget === undefined) &&
+              booleanFlag(args, "cloud")
+                ? { cloud: true }
+                : {}),
               dryRun: selected?.dryRun ?? booleanFlag(args, "dry-run"),
               skipCtx7:
                 selected?.skipSharedPrerequisites === true || booleanFlag(args, "skip-ctx7"),
               verifyAnonymousCtx7: selected?.skipSharedPrerequisites !== true,
-              ...(searchPreparation ? { searchPreparation } : {}),
               ...(choices.worktrees === undefined ? {} : { worktrees: choices.worktrees }),
               ...(devicePreparation !== undefined
                 ? { deviceAccess: true, devicePreparation }
@@ -905,6 +888,7 @@ const publicPiSetup = (target?: "pi"): Command => {
   const {
     "subagent-cache-ttl": _claudeOnly,
     "git-instructions": _gitInstructions,
+    cloud: _cloud,
     ...flags
   } = command.flags
   return {
@@ -961,13 +945,16 @@ export const PUBLIC_SETUP_COMMANDS: ReadonlyArray<Command> = [
       "subagent-cache-ttl": "string",
       ...CLAUDE_CHOICE_FLAGS,
       "skip-ctx7": "boolean",
+      cloud: "boolean",
       "no-tui": "boolean",
       "non-interactive": "boolean",
     },
     notes: [
       "Install the Claude Code plugin separately. Setup adds missing settings and keeps existing values.",
+      "setup also writes HolyAgent's compaction default where unset: autoCompactWindow 400000 and env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE 97, in every scope. A value you set stays, and --undo removes these only while they still hold what setup wrote.",
+      `--cloud (chosen automatically when CLAUDE_CODE_REMOTE=true) writes the settings for a claude.ai cloud session: no extraKnownMarketplaces and enabledPlugins, because claude.ai syncs the plugin itself. Add \`${CLOUD_SETUP_COMMAND}\` as the claude.ai environment's setup script (it names this build's version and runs from the home directory); it runs before Claude Code starts, so every new session reads the settings. A session that is already running does not.`,
       "includeGitInstructions false is a recommendation, asked once: --git-instructions apply writes it where unset and --git-instructions keep leaves Claude Code's git instructions in force. Either answer is recorded, and an unanswered recommendation is a note, never a missing setting.",
-      "--scope defaults to local when untracked local settings enable the plugin, and user otherwise. --subagent-cache-ttl defaults to 1h. Standard setup reuses or installs ctx7 and checks anonymous documentation. --skip-ctx7 and the claude.ai cloud route leave that check unverified.",
+      "--scope defaults to local when untracked local settings enable the plugin, and user otherwise. --subagent-cache-ttl defaults to 1h. Standard setup reuses or installs ctx7 and checks anonymous documentation. --skip-ctx7 leaves that check unverified.",
       "--undo removes only values recorded by setup that are still unchanged. --dry-run previews without writing. Both are off by default.",
       "Claude Code setup runs without a TUI or stdin prompts. --non-interactive and --no-tui are accepted for scripts.",
       "Manage native browser access with Claude Code's /chrome and macOS computer-use with /mcp. Setup never selects a browser, grants OS permissions, or registers OpenCode Browse for Claude Code.",

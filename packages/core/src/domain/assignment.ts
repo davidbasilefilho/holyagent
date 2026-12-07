@@ -16,6 +16,7 @@ import { decodeInput } from "./input.ts"
 import { OwnershipPath, ownershipProblem } from "./paths.ts"
 import { Revision, Text, TextList, Timestamp } from "./primitives.ts"
 import { type Change, findIntent, type Project, requireLive, requireOpen } from "./project.ts"
+import { Snooze } from "./reminder.ts"
 import { Effort, IntendedLaunch, isWriter, Model, RoleTask } from "./route.ts"
 import { Slug, slugOf } from "./slug.ts"
 
@@ -150,6 +151,8 @@ const fields = {
   specialist: Schema.optionalKey(Specialist),
   result: Schema.optionalKey(Text),
   acceptance: Schema.optionalKey(Acceptance),
+  /** The user's approved snooze of the end-of-work reminder; absent when there is none. */
+  snooze: Schema.optionalKey(Snooze),
   createdAt: Timestamp,
 }
 

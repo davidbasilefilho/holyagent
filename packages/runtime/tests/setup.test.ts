@@ -10,7 +10,7 @@ import { applyDefaults } from "../src/setup/json-file.ts"
 import { userSettingsDefaults } from "../src/setup/settings.ts"
 import { EMPTY_BUNFIG, Shell } from "../src/setup/shell.ts"
 import { setup, type SetupOptions } from "../src/setup/steps.ts"
-import { fakeShell, scratch, withoutSearchTools, writeCompleteSettings } from "./setup-fixture.ts"
+import { fakeShell, scratch, writeCompleteSettings } from "./setup-fixture.ts"
 
 /** The command line of a global install: no env file, the plugin's empty config, then the add. */
 const bunAdd = (packageName: string) =>
@@ -104,6 +104,8 @@ const SETTINGS_KEYS = [
   "attribution.sessionUrl",
   "includeGitInstructions",
   "subagentPromptCacheTtl",
+  "autoCompactWindow",
+  "env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE",
   "extraKnownMarketplaces.holyagent",
   "enabledPlugins.holyagent@holyagent",
 ]
@@ -130,7 +132,8 @@ describe("holyagent setup", () => {
     expect(settings.enabledPlugins).toEqual({ "holyagent@holyagent": true })
     expect(settings).not.toHaveProperty("permissions")
     expect(settings).not.toHaveProperty("modelSettings")
-    expect(report.lines.some((line) => line.includes("autoCompactWindow"))).toBe(false)
+    expect(settings.autoCompactWindow).toBe(400000)
+    expect(settings.env).toEqual({ CLAUDE_AUTOCOMPACT_PCT_OVERRIDE: "97" })
   })
 
   test("without an answer, the git recommendation is a note, not a missing key, and nothing is written for it", async () => {
@@ -236,9 +239,9 @@ describe("holyagent setup", () => {
     )
     expect(report.ok).toBe(true)
     expect(report.lines).toContain("~ includeGitInstructions: kept true (recommended false)")
-    expect(
-      report.lines.some((line) => /permissions|effortLevel|autoCompactWindow/.test(line)),
-    ).toBe(false)
+    expect(report.lines.some((line) => /permissions|effortLevel|modelSettings/.test(line))).toBe(
+      false,
+    )
     const settings = await readJson(settingsFile())
     expect(settings).toMatchObject({
       includeGitInstructions: true,
@@ -268,9 +271,7 @@ describe("holyagent setup", () => {
     const settingsAfterFirst = await read(settingsFile())
 
     const second = fakeShell({ commands: ["bun", "ctx7"] })
-    const run2 = withoutSearchTools(
-      await Effect.runPromise(setup(env(), BOTH).pipe(Effect.provide(second.layer))),
-    )
+    const run2 = await Effect.runPromise(setup(env(), BOTH).pipe(Effect.provide(second.layer)))
     expect(second.calls).toEqual([])
     expect(run2.ok).toBe(true)
     expect(run2.lines.filter((line) => /^[+!~-] /.test(line))).toEqual([])
@@ -407,10 +408,11 @@ describe("holyagent setup", () => {
     expect(shell.lines()).toEqual([bunAdd("ctx7")])
     expect(report.ok).toBe(true)
     expect(report.lines.filter((line) => line.startsWith("- "))).toEqual([])
+    // claude.ai syncs the plugin itself, so no marketplace or plugin entry is written.
     expect(Object.keys(await readJson(settingsFile())).toSorted()).toEqual([
       "attribution",
-      "enabledPlugins",
-      "extraKnownMarketplaces",
+      "autoCompactWindow",
+      "env",
       "includeGitInstructions",
       "subagentPromptCacheTtl",
     ])
@@ -424,8 +426,10 @@ describe("this repository's settings", () => {
     ).json()) as Record<string, unknown>
     const { merged } = applyDefaults({}, userSettingsDefaults("1h", APPLY_GIT))
     const install = ["extraKnownMarketplaces", "enabledPlugins"]
+    // The compaction defaults reach this repository's sessions through each developer's user settings.
+    const compaction = ["autoCompactWindow", "env"]
     for (const key of Object.keys(merged))
-      if (!install.includes(key)) expect(project[key]).toEqual(merged[key])
+      if (![...install, ...compaction].includes(key)) expect(project[key]).toEqual(merged[key])
     // A plugin installed by the repository would shadow the one each developer installs.
     for (const key of install) expect(project).not.toHaveProperty(key)
   })
@@ -438,7 +442,7 @@ const NOT_IN_USE =
 describe("holyagent doctor", () => {
   test("passes when bun, ctx7 and the settings keys are in place", async () => {
     await writeCompleteSettings(claudeDirectory())
-    const shell = fakeShell({ commands: ["bun", "ctx7", "rg", "fd"] })
+    const shell = fakeShell({ commands: ["bun", "ctx7"] })
     const report = await Effect.runPromise(
       doctor(env(), { fix: false }).pipe(Effect.provide(shell.layer)),
     )
@@ -448,8 +452,6 @@ describe("holyagent doctor", () => {
       "ok   ctx7: /fake/bin/ctx7",
       `ok   settings: ${settingsFile()}`,
       NOT_IN_USE,
-      "ok   rg: /fake/bin/rg",
-      "ok   fd: /fake/bin/fd",
     ])
     expect(shell.calls).toEqual([])
   })
@@ -470,7 +472,7 @@ describe("holyagent doctor", () => {
   describe("the git recommendation", () => {
     const note = (lines: ReadonlyArray<string>) =>
       lines.filter((line) => line.startsWith("~ includeGitInstructions:"))
-    const readyShell = () => fakeShell({ commands: ["bun", "ctx7", "rg", "fd"] })
+    const readyShell = () => fakeShell({ commands: ["bun", "ctx7"] })
     const diagnose = (fix: boolean) =>
       Effect.runPromise(doctor(env(), { fix }).pipe(Effect.provide(readyShell().layer)))
 
@@ -563,8 +565,6 @@ describe("holyagent doctor", () => {
       "FAIL setti",
       "~ includeG",
       "~ pi: not ",
-      "~ rg: rg n",
-      "~ fd: fd o",
     ])
     expect(report.lines[2]).toContain(settingsFile())
     expect(report.lines[2]).not.toContain(cwdSettings)
@@ -592,7 +592,7 @@ describe("holyagent doctor", () => {
     expect(shell.lines()).toEqual([bunAdd("ctx7")])
     expect(report.ok).toBe(true)
     expect(report.lines).toContain("= ctx7 0.13.1: anonymous public documentation verified")
-    const lines = withoutSearchTools(report).lines
+    const lines = report.lines
     expect(lines.slice(-5, -2)).toEqual([
       "ok   bun: /fake/bin/bun",
       "ok   ctx7: /fake/bin/ctx7",

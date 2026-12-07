@@ -9,10 +9,9 @@ import { Effect } from "effect"
 import { StdinMissing } from "../src/cli/errors.ts"
 import { run } from "../src/cli/program.ts"
 import { doctor } from "../src/setup/doctor.ts"
-import type { Report } from "../src/setup/report.ts"
 import { installedScope, type Scope, scopeNotices } from "../src/setup/scope.ts"
 import { setup } from "../src/setup/steps.ts"
-import { fakeShell, scratch, withoutSearchTools } from "./setup-fixture.ts"
+import { fakeShell, scratch } from "./setup-fixture.ts"
 import { GIT_ENV } from "./vcs-fixtures.ts"
 
 let home: string
@@ -76,9 +75,7 @@ const options = (scope: Scope, extra: Extra = {}) => ({
 })
 
 const runSetup = (scope: Scope, extra: Extra = {}) =>
-  Effect.runPromise(
-    setup(env(), options(scope, extra)).pipe(Effect.provide(insideRepo().layer)),
-  ).then(withoutSearchTools)
+  Effect.runPromise(setup(env(), options(scope, extra)).pipe(Effect.provide(insideRepo().layer)))
 
 const recordFile = () => join(home, "claude", "holyagent", "setup-records.json")
 const fileOf = (scope: Scope) =>
@@ -228,7 +225,7 @@ describe("holyagent setup --undo", () => {
     expect(report.lines).toContain("- includeGitInstructions: removed false")
     expect(report.lines).toContain('- permissions.deny: removed ["WebSearch","WebFetch"]')
     expect(report.lines).toContain('- modelSettings.claude-opus-5-5.effortLevel: removed "high"')
-    expect(report.lines.at(-1)).toBe("removed 9")
+    expect(report.lines.at(-1)).toBe("removed 11")
     // Every parent setup filled is dropped; the user's own key stays.
     expect(await readJson(projectFile())).toEqual({ theme: "dark" })
     // The user scope still holds its keys.
@@ -326,7 +323,7 @@ describe("holyagent setup --undo", () => {
     expect(again.lines.at(-1)).toBe("no changes")
     expect(await readJson(projectFile())).toEqual({ includeGitInstructions: false })
     // The local record survived.
-    expect((await runSetup("local", { undo: true })).lines.at(-1)).toBe("removed 7")
+    expect((await runSetup("local", { undo: true })).lines.at(-1)).toBe("removed 9")
   })
 
   test("clears a recorded git answer with the rest of the record, so the question is open again", async () => {
@@ -366,7 +363,7 @@ describe("holyagent setup --undo", () => {
     await runSetup("local")
     const before = await Bun.file(localFile()).text()
     const report = await runSetup("local", { undo: true, dryRun: true })
-    expect(report.lines.at(-1)).toBe("dry run: would remove 7, nothing written")
+    expect(report.lines.at(-1)).toBe("dry run: would remove 9, nothing written")
     expect(await Bun.file(localFile()).text()).toBe(before)
   })
 
@@ -386,7 +383,7 @@ describe("holyagent setup --undo", () => {
   test("undoing the user scope removes the same set that setup added", async () => {
     await runSetup("user")
     const report = await runSetup("user", { undo: true })
-    expect(report.lines.at(-1)).toBe("removed 7")
+    expect(report.lines.at(-1)).toBe("removed 9")
     expect(await readJson(userFile())).toEqual({})
   })
 
@@ -399,10 +396,6 @@ describe("holyagent setup --undo", () => {
     expect(await Bun.file(projectFile()).text()).toBe("[1]")
   })
 })
-
-/** Runs a setup effect and returns its report without the `rg` and `fd` lines. */
-const runWithoutSearch = (effect: Effect.Effect<Report>) =>
-  Effect.runPromise(effect).then(withoutSearchTools)
 
 describe("holyagent setup --scope guards", () => {
   /** A fake shell whose git names `top` as the top-level. */
@@ -417,7 +410,7 @@ describe("holyagent setup --scope guards", () => {
     // A crafted core.worktree makes git name a directory the working directory is not in.
     const elsewhere = join(home, "elsewhere")
     await mkdir(elsewhere, { recursive: true })
-    const report = await runWithoutSearch(
+    const report = await Effect.runPromise(
       setup(env(), options("project")).pipe(Effect.provide(namingTop(elsewhere).layer)),
     )
     expect(report.ok).toBe(true)
@@ -434,7 +427,7 @@ describe("holyagent setup --scope guards", () => {
     const ancestor = join(home, "plain")
     const inside = join(ancestor, "work")
     await mkdir(inside, { recursive: true })
-    const report = await runWithoutSearch(
+    const report = await Effect.runPromise(
       setup(env(), { ...options("project"), cwd: inside }).pipe(
         Effect.provide(namingTop(ancestor).layer),
       ),
@@ -454,21 +447,21 @@ describe("holyagent setup --scope guards", () => {
           ? { exitCode: 128, stderr: "fatal: not a git repository" }
           : undefined,
     })
-    const report = await runWithoutSearch(
+    const report = await Effect.runPromise(
       setup(env(), options("local")).pipe(Effect.provide(shell.layer)),
     )
     expect(report.lines[1]).toBe(`~ local settings: not inside a git repository; using ${nested()}`)
   })
 
   test("a git top-level that does not exist is ignored too", async () => {
-    const report = await runWithoutSearch(
+    const report = await Effect.runPromise(
       setup(env(), options("local")).pipe(Effect.provide(namingTop(join(home, "missing")).layer)),
     )
     expect(report.lines[2]).toBe(join(nested(), ".claude", "settings.local.json"))
   })
 
   test("the git top-level may be the working directory itself", async () => {
-    const report = await runWithoutSearch(
+    const report = await Effect.runPromise(
       setup(env(), { ...options("project"), cwd: repo() }).pipe(
         Effect.provide(namingTop(repo()).layer),
       ),
@@ -525,7 +518,7 @@ describe("holyagent setup --scope guards", () => {
         respond: (line) =>
           line === "git rev-parse --show-toplevel" ? { stdout: `${repo()}\n` } : undefined,
       })
-      const report = await runWithoutSearch(
+      const report = await Effect.runPromise(
         doctor(env(), { fix: true, scope: "local", cwd: nested() }).pipe(
           Effect.provide(shell.layer),
         ),
@@ -562,7 +555,7 @@ describe("holyagent doctor --scope", () => {
       respond: (line) =>
         line === "git rev-parse --show-toplevel" ? { stdout: `${elsewhere}\n` } : undefined,
     })
-    const report = await runWithoutSearch(
+    const report = await Effect.runPromise(
       doctor(env(), { fix: false, scope: "project", cwd: nested() }).pipe(
         Effect.provide(shell.layer),
       ),
@@ -635,7 +628,7 @@ describe("--scope as a command flag", () => {
 
     const undone = await cli(["setup", "--scope", "project", "--undo"], nested())
     expect(undone.code).toBe(0)
-    expect(undone.stdout).toEndWith("removed 6\n")
+    expect(undone.stdout).toEndWith("removed 8\n")
     expect(await readJson(file)).toEqual({})
   })
 
@@ -1261,10 +1254,13 @@ describe("holyagent setup and the compaction window earlier versions wrote", () 
     }
   }
 
-  test("a fresh setup writes no window", async () => {
+  test("a fresh setup writes the top-level window and no per-model window", async () => {
     const report = await runSetup("project")
-    expect(report.lines.some((line) => line.includes("autoCompactWindow"))).toBe(false)
-    expect(JSON.stringify(await readJson(projectFile()))).not.toContain("autoCompactWindow")
+    expect(report.lines).toContain("+ autoCompactWindow: added 400000")
+    expect(report.lines.some((line) => line.includes(WINDOW))).toBe(false)
+    const written = await readJson(projectFile())
+    expect(written["autoCompactWindow"]).toBe(400000)
+    expect(written).not.toHaveProperty("modelSettings")
     expect(await recordsWindow()).toBe(false)
   })
 
@@ -1272,7 +1268,7 @@ describe("holyagent setup and the compaction window earlier versions wrote", () 
     await seed({})
     const report = await runSetup("project", PLAIN)
     expect(report.lines).toContain(
-      `- ${WINDOW}: removed 450000 (Claude Code's Auto compaction applies)`,
+      `- ${WINDOW}: removed 450000 (the top-level autoCompactWindow applies)`,
     )
     expect(report.lines.at(-1)).toBe("removed 1")
     expect(await readJson(projectFile())).not.toHaveProperty("modelSettings")
@@ -1342,7 +1338,7 @@ describe("holyagent setup and the compaction window earlier versions wrote", () 
     const record = await Bun.file(recordFile()).text()
     const report = await runSetup("project", { ...PLAIN, dryRun: true })
     expect(report.lines).toContain(
-      `- ${WINDOW}: removed 450000 (Claude Code's Auto compaction applies)`,
+      `- ${WINDOW}: removed 450000 (the top-level autoCompactWindow applies)`,
     )
     expect(report.lines.at(-1)).toBe("dry run: would remove 1, nothing written")
     expect(await Bun.file(projectFile()).text()).toBe(file)

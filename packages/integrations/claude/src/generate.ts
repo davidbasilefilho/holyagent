@@ -2,7 +2,9 @@ import { join } from "node:path"
 
 import { Effect } from "effect"
 
+import { CLOUD_SETUP_COMMAND } from "../../../core/src/setup/settings.ts"
 import { bundleModule } from "../../../runtime/src/bundle.ts"
+import { CHILD_TOOL_MATCHER } from "../../../runtime/src/cli/cloud-children.ts"
 import { ROUTES } from "../../../runtime/src/domain/route.ts"
 import {
   DESIGN_CORE_PATH,
@@ -191,16 +193,19 @@ export const RULES_GATE_SKIPPED_TOOLS: ReadonlyArray<string> = [
 export const RULES_GATE_MATCHER = `^(?!(?:${RULES_GATE_SKIPPED_TOOLS.join("|")})$)`
 
 /**
- * The four hooks. The session hook adds the state of the project (and, after a resume or
- * compaction, the reconcile result). The rules hook, on the first prompt of a main thread that did
- * not get the rules at its start (the session hook's output can arrive late or never), adds them
- * once; in a claude.ai cloud session, where the plugin's hooks can join after the first prompt, it
- * also runs before each tool that can act (the matcher leaves out the read-only ones), through the
- * gate that exits elsewhere without loading the CLI. Specialists already receive the
- * version-control rules in their agent file. The workflow hook runs `onFailure: block`, because a
- * failure there would let an unvetted workflow through unexamined. The PostToolUse hook records the
- * agent of a dispatched launch, runs only for the Agent tool, and reports its own failures to the
- * root as context, since it authorizes nothing.
+ * The six hooks. The session hook adds the state of the project (and, after a resume or compaction,
+ * the reconcile result). The rules hook, on the first prompt of a main thread that did not get the
+ * rules at its start (the session hook's output can arrive late or never), adds them once; in a
+ * claude.ai cloud session, where the plugin's hooks can join after the first prompt, it also runs
+ * before each tool that can act (the matcher leaves out the read-only ones), through the gate that
+ * exits elsewhere without loading the CLI. Specialists already receive the version-control rules in
+ * their agent file. The workflow hook runs `onFailure: block`, because a failure there would let an
+ * unvetted workflow through unexamined. The PostToolUse hook for Agent records the agent of a
+ * dispatched launch and reports its own failures to the root as context, since it authorizes
+ * nothing; the one for the host's cloud-session tools notes each child cloud session the root
+ * creates, and says nothing, so the Stop hook can wait for it. The Stop hook reminds the root of
+ * the Intents and Assignments its session left open, only when the host reports nothing running; it
+ * blocks nothing and a failure in it is silent, so it has no `onFailure`.
  */
 const hooks = (): GeneratedFile => ({
   path: inPlugin("hooks/hooks.json"),
@@ -223,7 +228,11 @@ const hooks = (): GeneratedFile => ({
           hooks: [hookCommand("root-rules", {}, "cloud-gate.js")],
         },
       ],
-      PostToolUse: [{ matcher: "Agent", hooks: [hookCommand("agent-launch")] }],
+      PostToolUse: [
+        { matcher: "Agent", hooks: [hookCommand("agent-launch")] },
+        { matcher: CHILD_TOOL_MATCHER, hooks: [hookCommand("cloud-child")] },
+      ],
+      Stop: [{ hooks: [hookCommand("stop-reminder")] }],
     },
   }),
 })
@@ -241,7 +250,10 @@ const setupSkill = async (): Promise<ReadonlyArray<GeneratedFile>> => {
   return [
     {
       path: inPlugin(`${SKILLS_FOLDER}/setup/SKILL.md`),
-      content: noteInFrontmatter(await readSource(source), source),
+      content: noteInFrontmatter(
+        (await readSource(source)).replaceAll("{{CLOUD_SETUP_COMMAND}}", CLOUD_SETUP_COMMAND),
+        source,
+      ),
     },
   ]
 }
@@ -272,16 +284,14 @@ const skills = (files: ReadonlyArray<SkillFile>): ReadonlyArray<GeneratedFile> =
  * installing one never brings the root or its state along. The marketplace lists these plugins
  * after the root plugin.
  */
-const categoryPlugins = async (
-  files: ReadonlyArray<SkillFile>,
-): Promise<{
+const categoryPlugins = async (): Promise<{
   readonly plugins: ReadonlyArray<Plugin>
   readonly files: ReadonlyArray<GeneratedFile>
 }> => {
   const categories = await Effect.runPromise(skillCategories())
   if (categories.some(({ name }) => name === PLUGIN_NAME))
     throw new Error(`a skill category cannot share the root plugin's name: ${PLUGIN_NAME}`)
-  const own = await Effect.runPromise(standaloneSkillFiles(files))
+  const own = await Effect.runPromise(standaloneSkillFiles("claude-5.5", generatedNote))
   const categoryOf = (skill: string): string =>
     categories.find(({ skills: members }) => members.includes(skill))?.name ?? ""
   return {
@@ -332,7 +342,7 @@ const scripts = async (): Promise<ReadonlyArray<GeneratedFile>> => {
 /** Every generated file, in path order. The same sources always give the same files. */
 export const generate = async (): Promise<ReadonlyArray<GeneratedFile>> => {
   const owned = await ownedSkills()
-  const categories = await categoryPlugins(owned)
+  const categories = await categoryPlugins()
   return [
     ...manifests(categories.plugins),
     hooks(),

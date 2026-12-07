@@ -1,7 +1,8 @@
-import { type ExtensionAPI, type ToolInfo, VERSION } from "@earendil-works/pi-coding-agent"
+import type { ExtensionAPI, ToolInfo } from "@earendil-works/pi-coding-agent"
 
 import { piPackageSource } from "../../../runtime/src/config/pi-packages.ts"
 import { PI_TOOL_ALIASES } from "../../../runtime/src/domain/host.ts"
+import { reportsToolExposure } from "./host-features.ts"
 
 const PINNED_SOURCES: Readonly<Record<string, string>> = {
   Agent: piPackageSource("@tintinweb/pi-subagents"),
@@ -25,11 +26,10 @@ export const registerToolAliases = (
   pi: ExtensionAPI,
   allowed: () => boolean = () => true,
   isSupported: (target: ToolInfo) => boolean = isPinnedAliasTarget,
-  hostVersion = VERSION,
 ): ReadonlyArray<string> => {
-  // Keep the existing 1.5 compatibility path. Newer Pi's codemode-only loadout
-  // advertises both names even when hiddenDeclarations hides the original's standalone declaration.
-  if (hostVersion !== "1.5.0") return []
+  // An alias hides its original's declaration through the loadout, which only a host that reports
+  // tool exposure supports; any other host gets no alias.
+  if (!reportsToolExposure(pi)) return []
   const registered: Array<string> = []
   for (const [alias, original] of Object.entries(PI_TOOL_ALIASES)) {
     const tools = pi.getAllTools()

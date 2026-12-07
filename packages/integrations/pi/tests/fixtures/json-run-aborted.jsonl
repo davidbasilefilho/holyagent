@@ -1,4 +1,4 @@
-{"holyagentFixture":{"package":"@earendil-works/pi-coding-agent","piVersion":"1.5.0","name":"json-run-aborted","source":"json-mode","description":"A run that was aborted (the package's hard abort after the turn limit): the final message stops on aborted and agent_settled has aborted true."}}
+{"holyagentFixture":{"package":"@earendil-works/pi-coding-agent","piVersion":"1.8.0","name":"json-run-aborted","source":"json-mode","description":"A run that was aborted (the package's hard abort after the turn limit): the final message stops on aborted and agent_settled has aborted true."}}
 {"type":"session","version":3,"id":"0198a2b0-0000-7000-8000-000000000001","timestamp":"2026-01-01T00:00:00.000Z","cwd":"/work/project"}
 {"type":"agent_start"}
 {"type":"turn_start"}

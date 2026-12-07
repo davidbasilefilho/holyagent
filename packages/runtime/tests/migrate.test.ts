@@ -19,6 +19,7 @@ import { describeFailure, StdinMissing } from "../src/cli/errors.ts"
 import { MigrationUnverified } from "../src/cli/migrate.ts"
 import { run } from "../src/cli/program.ts"
 import { loadProject } from "../src/state/store.ts"
+import { completeSetup } from "./setup-fixture.ts"
 
 // Tests that run git processes: process creation on Windows is slow enough on the CI runner to pass
 // Bun's 5 second default, and a slow test there is not a hung one. Linux and macOS keep the default.
@@ -49,17 +50,19 @@ const cli = (argv: ReadonlyArray<string>) =>
   )
 
 /**
- * What the SessionStart hook prints for the project. It runs as in a cloud session, where the setup
- * check says nothing, so that only the migration text is under test.
+ * What the SessionStart hook prints for the project. Setup is complete in the home directory, so
+ * that only the migration text is under test.
  */
-const sessionStart = () =>
-  Effect.runPromise(
+const sessionStart = async () => {
+  await completeSetup(home)
+  return Effect.runPromise(
     run(["hook", "session-start"], {
       cwd: project,
       env: { HOME: home, CLAUDE_CODE_REMOTE: "true" },
       stdin: Effect.succeed('{"agent_type":"holyagent"}'),
     }),
   ).then((result) => result.stdout)
+}
 
 type Result = Awaited<ReturnType<typeof cli>>
 

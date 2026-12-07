@@ -1,11 +1,20 @@
-import { Effect } from "effect"
+import {
+  MAX_SNOOZE_STOPS,
+  parkIntent,
+  resumeIntent,
+  snoozeAssignment,
+  snoozeIntent,
+} from "@holyagent/core/domain/reminder.ts"
+import { Clock, Effect } from "effect"
 
 import type { Intent } from "../domain/intent.ts"
+import { findIntent } from "../domain/project.ts"
 import type { Snapshot } from "../state/store.ts"
+import { type Parsed, requiredFlag, stringFlag } from "./args.ts"
 import { coreCommand } from "./core.ts"
-import { NoActiveIntent } from "./errors.ts"
+import { NoActiveIntent, Usage } from "./errors.ts"
 import type { Command } from "./types.ts"
-import { byId, oneLine } from "./views.ts"
+import { assignmentView, byId, intentView, oneLine } from "./views.ts"
 
 const openIntents = (snapshot: Snapshot) =>
   byId(snapshot.project.intents.filter((intent) => intent.state === "Open"))
@@ -43,6 +52,48 @@ export const resolveIntent = (snapshot: Snapshot): Effect.Effect<Intent, NoActiv
       )
     : Effect.succeed(chosen)
 }
+
+const nowIso = Clock.currentTimeMillis.pipe(Effect.map((ms) => new Date(ms).toISOString()))
+
+const SNOOZE_USAGE = "intent snooze [id] --stops <n> --user-answer <the user's words>"
+const ASSIGNMENT_SNOOZE_USAGE =
+  "assignment snooze <id> --stops <n> --user-answer <the user's words>"
+const PARK_USAGE = "intent park [id] --reason <text> --user-answer <the user's words>"
+
+/**
+ * The user's own words that approved a snooze or a park. The command refuses without them, so the
+ * root cannot silence the reminder on its own: it has to ask the user and quote the answer.
+ */
+const userAnswer = (args: Parsed, usage: string) => {
+  const answer = stringFlag(args, "user-answer")?.trim()
+  return answer === undefined || answer === ""
+    ? Effect.fail(
+        new Usage({
+          message:
+            "Missing --user-answer: the reminder is silenced only with the user's approval, in their words",
+          hint: `Ask the user with your question tool, then pass their answer. Usage: holyagent-cli ${usage}`,
+        }),
+      )
+    : Effect.succeed(answer)
+}
+
+/** The number of idle stops the user chose: a whole number from 1 to {@link MAX_SNOOZE_STOPS}. */
+const stopsOf = (args: Parsed, usage: string) =>
+  requiredFlag(args, "stops", usage).pipe(
+    Effect.map(Number),
+    Effect.filterOrFail(
+      (stops) => Number.isInteger(stops) && stops >= 1 && stops <= MAX_SNOOZE_STOPS,
+      () =>
+        new Usage({
+          message: `--stops is a whole number from 1 to ${MAX_SNOOZE_STOPS}: the idle stops the user chose`,
+          hint: `Ask the user how many idle stops to skip. Usage: holyagent-cli ${usage}`,
+        }),
+    ),
+  )
+
+const REMINDER_NOTES: ReadonlyArray<string> = [
+  "the end-of-work reminder lists the open Intents and Assignments this session opened or used, when nothing runs; snoozing or parking is for items the user chooses to leave open, and needs their answer in --user-answer",
+]
 
 const GOAL_DRAFT_SHAPE =
   "criteria?: [{text, kind?: metric|check|rubric|observation, threshold?}], additions?: [{text, why: checkable|guardrail, kind?, threshold?}], assumptions?: [text]"
@@ -137,6 +188,99 @@ export const INTENT_COMMANDS: ReadonlyArray<Command> = [
     run: coreCommand("intent reopen"),
   },
   {
+    path: ["intent", "snooze"],
+    usage: SNOOZE_USAGE,
+    summary:
+      "Leave the Intent named, else the one in use, out of the end-of-work reminder for N idle stops, with the user's approval",
+    notes: [
+      "N is the user's choice, asked at the time; the reminder is back after that many idle stops. A repeat replaces the snooze",
+      ...REMINDER_NOTES,
+    ],
+    flags: { stops: "string", "user-answer": "string" },
+    positionals: 1,
+    optional: true,
+    run: (call) =>
+      Effect.gen(function* () {
+        const answer = yield* userAnswer(call.args, SNOOZE_USAGE)
+        const stops = yield* stopsOf(call.args, SNOOZE_USAGE)
+        const at = yield* nowIso
+        const id = call.args.positionals[0]
+        const { intent } = yield* call.update((snapshot) =>
+          Effect.gen(function* () {
+            const target =
+              id === undefined
+                ? yield* resolveIntent(snapshot)
+                : yield* findIntent(snapshot.project, id)
+            return yield* snoozeIntent(
+              snapshot.project,
+              target.id,
+              { stops, userAnswer: answer },
+              at,
+            )
+          }),
+        )
+        return intentView(intent)
+      }),
+  },
+  {
+    path: ["intent", "park"],
+    usage: PARK_USAGE,
+    summary:
+      "Park the Intent named, else the one in use: it and its Assignments stay out of the end-of-work reminder until resumed, with the user's approval",
+    notes: [
+      "for a problem the user leaves unsolved on purpose; --reason is the user's reason, and the park shows in intent show and intent list until `intent resume`",
+      ...REMINDER_NOTES,
+    ],
+    flags: { reason: "string", "user-answer": "string" },
+    positionals: 1,
+    optional: true,
+    run: (call) =>
+      Effect.gen(function* () {
+        const answer = yield* userAnswer(call.args, PARK_USAGE)
+        const reason = yield* requiredFlag(call.args, "reason", PARK_USAGE)
+        const at = yield* nowIso
+        const id = call.args.positionals[0]
+        const { intent } = yield* call.update((snapshot) =>
+          Effect.gen(function* () {
+            const target =
+              id === undefined
+                ? yield* resolveIntent(snapshot)
+                : yield* findIntent(snapshot.project, id)
+            return yield* parkIntent(
+              snapshot.project,
+              target.id,
+              { reason, userAnswer: answer },
+              at,
+            )
+          }),
+        )
+        return intentView(intent)
+      }),
+  },
+  {
+    path: ["intent", "resume"],
+    usage: "intent resume [id]",
+    summary:
+      "Resume a parked Intent, the one named, else the one in use, so the end-of-work reminder lists it again",
+    flags: {},
+    positionals: 1,
+    optional: true,
+    run: (call) =>
+      Effect.gen(function* () {
+        const id = call.args.positionals[0]
+        const { intent } = yield* call.update((snapshot) =>
+          Effect.gen(function* () {
+            const target =
+              id === undefined
+                ? yield* resolveIntent(snapshot)
+                : yield* findIntent(snapshot.project, id)
+            return yield* resumeIntent(snapshot.project, target.id)
+          }),
+        )
+        return intentView(intent)
+      }),
+  },
+  {
     path: ["intent", "use"],
     usage: "intent use <id>",
     summary: "Put an open Intent in use in this work tree",
@@ -144,5 +288,32 @@ export const INTENT_COMMANDS: ReadonlyArray<Command> = [
     positionals: 1,
     core: true,
     run: coreCommand("intent use"),
+  },
+]
+
+/** The `assignment snooze` command: the Assignment half of the end-of-work reminder's snooze. */
+export const ASSIGNMENT_SNOOZE_COMMANDS: ReadonlyArray<Command> = [
+  {
+    path: ["assignment", "snooze"],
+    usage: ASSIGNMENT_SNOOZE_USAGE,
+    summary:
+      "Leave an open Assignment out of the end-of-work reminder for N idle stops, with the user's approval",
+    notes: [
+      "N is the user's choice, asked at the time; a repeat replaces the snooze. Only a Ready, Running or unaccepted Succeeded Assignment of an open Intent can be snoozed",
+      ...REMINDER_NOTES,
+    ],
+    flags: { stops: "string", "user-answer": "string" },
+    positionals: 1,
+    run: (call) =>
+      Effect.gen(function* () {
+        const answer = yield* userAnswer(call.args, ASSIGNMENT_SNOOZE_USAGE)
+        const stops = yield* stopsOf(call.args, ASSIGNMENT_SNOOZE_USAGE)
+        const at = yield* nowIso
+        const id = call.args.positionals[0] ?? ""
+        const { assignment } = yield* call.update((snapshot) =>
+          snoozeAssignment(snapshot.project, id, { stops, userAnswer: answer }, at),
+        )
+        return assignmentView(assignment)
+      }),
   },
 ]

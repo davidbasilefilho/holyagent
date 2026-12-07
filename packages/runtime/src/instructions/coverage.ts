@@ -141,7 +141,7 @@ const EXISTING_COVERAGE = {
     "R-LEAN": { section: "root/context.md", phrase: "Keep long logs in files" },
     "R-SEARCH": {
       section: "root/search.md",
-      phrase: "Search file contents with `holyagent-cli rg`",
+      phrase: "Search through Bash with the machine's `rg` and `fd`",
     },
     "R-NORESOLVE": { section: "root/delegating.md", phrase: "stop that dispatch" },
     "R-ROUTE": {
@@ -200,10 +200,6 @@ const EXISTING_COVERAGE = {
     "R-GIT": {
       section: "root/identity.md",
       phrase: "Never force-push or push to the base, default or a protected branch",
-    },
-    "R-BRANCH": {
-      section: "root/identity.md",
-      phrase: "AGENTS.md or CONTRIBUTING, else `git ls-remote --heads`",
     },
     "R-CLOUD-CHECKOUT": {
       section: "root/version-control.md",
@@ -270,7 +266,7 @@ const EXISTING_COVERAGE = {
     },
     "R-S-SEARCH": {
       section: "specialist/working.md",
-      phrase: "Search with the ripgrep and fd installed on the machine",
+      phrase: "Search with the machine's `rg` and `fd`",
     },
     "R-S-RULES": { section: "specialist/conduct.md", phrase: "without being reminded" },
     "R-S-REPORT": { section: "specialist/report.md", phrase: "End with one compact report" },
@@ -475,10 +471,6 @@ const EXISTING_COVERAGE = {
     "R-GIT": {
       section: "root/identity.md",
       phrase: "Never force-push, and never push to the base, default or a protected branch",
-    },
-    "R-BRANCH": {
-      section: "root/identity.md",
-      phrase: "AGENTS.md or CONTRIBUTING, else `git ls-remote --heads`",
     },
     "R-CLOUD-CHECKOUT": {
       section: "root/version-control.md",
@@ -871,10 +863,6 @@ const EXISTING_COVERAGE = {
     "R-GIT": {
       section: "root/identity.md",
       phrase: "Never force-push, and never push to the base, default or a protected branch",
-    },
-    "R-BRANCH": {
-      section: "root/identity.md",
-      phrase: "AGENTS.md or CONTRIBUTING, else `git ls-remote --heads`",
     },
     "R-CLOUD-CHECKOUT": {
       section: "root/version-control.md",
@@ -1279,6 +1267,10 @@ const CONSOLIDATED = {
     phrase: "Judge each delivery against the locked criteria with evidence",
   },
   "R-HILLCLIMB-SOURCES": { section: HILLCLIMB, phrase: "authoritative sources" },
+  "R-HILLCLIMB-INTENT": {
+    section: HILLCLIMB,
+    phrase: "enter the starting state with `intent baseline`",
+  },
   "R-HILLCLIMB-REUSE": {
     section: HILLCLIMB,
     phrase: "the root's procedures for visual acceptance and evidence arbitration",
@@ -1339,11 +1331,527 @@ const DELIVERY_COVERAGE = {
     carriedBy: "packages/runtime/src/instructions/babysit.md",
     phrase: "Use that exact merge or squash SHA for post-merge CI",
   },
-  "R-DELIVERY-STATE": {
-    section: "root/version-control.md",
-    phrase: "Record owner, execution state, blockers and material evidence in affected Assignments",
+} as const satisfies Record<string, Coverage>
+
+/** The answer-what-was-asked rule, worded the same way in every family. */
+const ANSWER_COVERAGE = {
+  "R-ANSWER": {
+    section: "root/user-messages.md",
+    phrase: "the final message delivers that thing itself",
   },
 } as const satisfies Record<string, Coverage>
+
+/**
+ * Requirements the instruction review redefined, split or added. An entry here overrides any
+ * earlier one for the same id, and each phrase is specific to the new wording, so the old text
+ * fails it.
+ */
+const REVISED: Readonly<Record<Family, Readonly<Record<string, Coverage>>>> = {
+  "claude-5.5": {
+    "R-ACK": { section: "root/user-messages.md", phrase: "mid-turn with one short line" },
+    "R-BRANCH-ASSIGNED": {
+      section: "root/identity.md",
+      phrase: "Never work on a branch the platform assigns",
+    },
+    "R-BRANCH-KEEP": {
+      section: "root/version-control.md",
+      phrase: "a branch, local or remote, merged or not, only when the user asks",
+    },
+    "R-BRANCH-NAMING": {
+      section: "root/identity.md",
+      phrase: "AGENTS.md or CONTRIBUTING, else `git ls-remote --heads`",
+    },
+    "R-BUSY-DENIAL": {
+      section: "skills/user-busy/SKILL.md",
+      phrase: "Never reach a denial, or an action the user's rules refuse, another way",
+    },
+    "R-BUSY-ENTRY": {
+      section: "skills/user-busy/SKILL.md",
+      phrase: "you will ask every pending question when they say they are back or no longer busy",
+    },
+    "R-BUSY-PARK": {
+      section: "skills/user-busy/SKILL.md",
+      phrase: "call no tool that opens an approval prompt",
+    },
+    "R-BUSY-RECORD": {
+      section: "skills/user-busy/SKILL.md",
+      phrase: "Put each default, parked action and blocker in the task list as it happens",
+    },
+    "R-BUSY-RETURN": {
+      section: "skills/user-busy/SKILL.md",
+      phrase: "ask every parked question through",
+    },
+    "R-BUSY-SETTLE": {
+      section: "skills/user-busy/SKILL.md",
+      phrase: "Settle a decision you would have asked on the recommended default",
+    },
+    "R-DECIDE": { section: "root/task-list.md", phrase: "select:AskUserQuestion" },
+    "R-DELEGATE": {
+      section: "root/delegating.md",
+      phrase: "Record direct work as Version control says",
+    },
+    "R-DESIGN-BRIEF": {
+      section: "design-core/core.md",
+      phrase: "state them as a proposal at the top of your plan",
+    },
+    "R-DIRECT-EVIDENCE": {
+      section: "root/evidence-and-steering.md",
+      phrase: "in the final message of that turn",
+    },
+    "R-DOCDELEGATE": { section: "root/routing.md", phrase: "Librarian.lookup" },
+    "R-DOCLOOKUP": {
+      section: "specialist/library-documentation.md",
+      phrase: "doctor --fix`) to install it, then continue",
+    },
+    "R-FINAL": { section: "root/user-messages.md", phrase: "condensed to one line" },
+    "R-HANDOFF-ROUTE": {
+      section: "root/skills.md",
+      phrase: "before any Intent or Assignment write",
+    },
+    "R-INTERPRET-REQUEST": {
+      section: "root/evidence-and-steering.md",
+      phrase: "asks for no information",
+    },
+    "R-LL-PURPOSE": {
+      section: "roles/librarian/lookup/purpose.md",
+      phrase: "project, library, tool or product documentation",
+    },
+    "R-LR-PURPOSE": {
+      section: "roles/librarian/research/purpose.md",
+      phrase: "separate sourced facts from inference",
+    },
+    "R-NOASK": { section: "root/asking.md", phrase: "Ask only through" },
+    "R-NOASK-RESERVED": {
+      section: "root/asking.md",
+      phrase: "a recommendation never stands in for the user's approval",
+    },
+    "R-NOASK-TEST": {
+      section: "root/asking.md",
+      phrase: "A question whose recommended option you would take anyway is not asked",
+    },
+    "R-NORESOLVE": {
+      section: "root/delegating.md",
+      phrase: "no agent outside the holyagent specialists",
+    },
+    "R-NUDGE": { section: "root/user-messages.md", phrase: "are instructions, not noise" },
+    "R-PERFORMANCE-ROUTE": {
+      section: "root/skills.md",
+      phrase: "when the user states a measurable or checkable goal",
+    },
+    "R-QUESTION-MODE": { section: "root/asking.md", phrase: "does not need the answer" },
+    "R-RECORDS": {
+      section: "root/version-control.md",
+      phrase: "Keep Intent and Assignment records current while you work",
+    },
+    "R-REMIND": {
+      section: "root/version-control.md",
+      phrase: "Never snooze or park without the user's answer",
+    },
+    "R-REMINDER": {
+      carriedBy: "packages/runtime/src/instructions/claude-5.5/session-reminder.md",
+      phrase: "Keep Intent and Assignment records current",
+    },
+    "R-RESUME": { section: "root/dispatch.md", phrase: "with no live agent" },
+    "R-S-SEARCH": {
+      section: "specialist/working.md",
+      phrase: "Search with Grep and Glob, or with the machine's",
+    },
+    "R-SCREEN": {
+      carriedBy: "packages/runtime/src/instructions/kimi-k3.1/root/assignments.md",
+      phrase: "Pass `--screen` in the draft",
+    },
+    "R-SEARCH": { section: "root/search.md", phrase: "Search with Grep and Glob, or through Bash" },
+    "R-SETUP-STATE": {
+      section: "root/skills.md",
+      phrase:
+        "State whether HolyAgent setup is complete only from the output of `holyagent doctor`",
+    },
+    "R-SOURCE": { section: "root/identity.md", phrase: "never the repository's" },
+    "R-TAKEOVER": {
+      carriedBy: "packages/runtime/src/cli/sessioncontext.ts",
+      phrase: "Your first tool call in this session is Read of",
+    },
+    "R-TASKLIST": { section: "root/task-list.md", phrase: "before the first work step" },
+    "R-TURN": { section: "root/task-list.md", phrase: "announces a doable next step" },
+    "R-TURN-BLOCKED": {
+      section: "root/task-list.md",
+      phrase: "preserve unfinished work and name the blocker",
+    },
+    "R-TURN-FIX": {
+      section: "root/task-list.md",
+      phrase: "Fix a bug, warning or stale local state you meet",
+    },
+  },
+  "kimi-k3.1": {
+    "R-ACK": { section: "root/user-messages.md", phrase: "mid-turn with one short line" },
+    "R-BRANCH-ASSIGNED": {
+      section: "root/identity.md",
+      phrase: "Never work on a branch the platform assigns",
+    },
+    "R-BRANCH-KEEP": {
+      section: "root/version-control.md",
+      phrase: "a branch, local or remote, merged or not, only when the user asks",
+    },
+    "R-BRANCH-NAMING": {
+      section: "root/identity.md",
+      phrase: "AGENTS.md or CONTRIBUTING, else `git ls-remote --heads`",
+    },
+    "R-BUSY-DENIAL": {
+      section: "skills/user-busy/SKILL.md",
+      phrase: "Never reach a denial, or an action the user's rules refuse, another way",
+    },
+    "R-BUSY-ENTRY": {
+      section: "skills/user-busy/SKILL.md",
+      phrase: "you will ask every pending question when they say they are back or no longer busy",
+    },
+    "R-BUSY-PARK": {
+      section: "skills/user-busy/SKILL.md",
+      phrase: "call no tool that opens an approval prompt",
+    },
+    "R-BUSY-RECORD": {
+      section: "skills/user-busy/SKILL.md",
+      phrase: "Put each default, parked action and blocker in the task list as it happens",
+    },
+    "R-BUSY-RETURN": {
+      section: "skills/user-busy/SKILL.md",
+      phrase: "ask every parked question through",
+    },
+    "R-BUSY-SETTLE": {
+      section: "skills/user-busy/SKILL.md",
+      phrase: "Settle a decision you would have asked on the recommended default",
+    },
+    "R-DECIDE": { section: "root/task-list.md", phrase: "never in prose or as a closing offer" },
+    "R-DELEGATE": { section: "root/delegating.md", phrase: "that yields a commit or PR" },
+    "R-DESIGN-BRIEF": {
+      section: "design-core/core.md",
+      phrase: "states them as a proposal at the top of its plan",
+    },
+    "R-DIRECT-EVIDENCE": {
+      section: "root/evidence-and-steering.md",
+      phrase: "in the final message of that turn",
+    },
+    "R-DOCDELEGATE": { section: "root/routing.md", phrase: "Librarian.lookup" },
+    "R-DOCLOOKUP": {
+      section: "specialist/library-documentation.md",
+      phrase: "doctor --fix` to install it, then continue",
+    },
+    "R-FINAL": { section: "root/user-messages.md", phrase: "condenses text between tool calls" },
+    "R-HANDOFF-ROUTE": {
+      section: "root/skills.md",
+      phrase: "before any Intent or Assignment write",
+    },
+    "R-INTERPRET-REQUEST": {
+      section: "root/evidence-and-steering.md",
+      phrase: "asks for no information",
+    },
+    "R-LL-PURPOSE": {
+      section: "roles/librarian/lookup/purpose.md",
+      phrase: "project, library, tool or product documentation",
+    },
+    "R-LR-PURPOSE": {
+      section: "roles/librarian/research/purpose.md",
+      phrase: "separate sourced facts from inference",
+    },
+    "R-NOASK": { section: "root/asking.md", phrase: "Ask only through" },
+    "R-NOASK-RESERVED": {
+      section: "root/asking.md",
+      phrase: "a recommendation never stands in for the user's approval",
+    },
+    "R-NOASK-TEST": {
+      section: "root/asking.md",
+      phrase: "A question whose recommended option you would take anyway is not asked",
+    },
+    "R-NORESOLVE": {
+      section: "root/delegating.md",
+      phrase: "no agent outside the holyagent specialists",
+    },
+    "R-NUDGE": { section: "root/user-messages.md", phrase: "instructions to carry out, not noise" },
+    "R-PERFORMANCE-ROUTE": {
+      section: "root/skills.md",
+      phrase: "when the user states a measurable or checkable goal",
+    },
+    "R-QUESTION-MODE": { section: "root/asking.md", phrase: "does not need the answer" },
+    "R-RECORDS": {
+      section: "root/version-control.md",
+      phrase: "Keep Intent and Assignment records current while you work",
+    },
+    "R-REMIND": {
+      section: "root/version-control.md",
+      phrase: "Never snooze or park without the user's answer",
+    },
+    "R-REMINDER": {
+      carriedBy: "packages/runtime/src/instructions/kimi-k3.1/session-reminder.md",
+      phrase: "Keep Intent and Assignment records current",
+    },
+    "R-RESUME": { section: "root/dispatch.md", phrase: "with no live agent" },
+    "R-SETUP-STATE": {
+      section: "root/skills.md",
+      phrase:
+        "State whether HolyAgent setup is complete only from the output of `holyagent doctor`",
+    },
+    "R-SOURCE": { section: "root/identity.md", phrase: "never the repository's" },
+    "R-TAKEOVER": {
+      carriedBy: "packages/runtime/src/cli/sessioncontext.ts",
+      phrase: "Your first tool call in this session is Read of",
+    },
+    "R-TASKLIST": { section: "root/task-list.md", phrase: "before the first work step" },
+    "R-TURN": { section: "root/task-list.md", phrase: "announces a doable next step" },
+    "R-TURN-BLOCKED": {
+      section: "root/task-list.md",
+      phrase: "name the real blocker and preserve unfinished work",
+    },
+    "R-TURN-FIX": {
+      section: "root/task-list.md",
+      phrase: "Fix a bug, warning or stale local state you meet",
+    },
+  },
+  "gpt-6": {
+    "R-ACK": { section: "root/user-messages.md", phrase: "mid-turn with one short line" },
+    "R-BRANCH-ASSIGNED": {
+      section: "root/identity.md",
+      phrase: "Never work on a branch the platform assigns",
+    },
+    "R-BRANCH-KEEP": {
+      section: "root/version-control.md",
+      phrase: "a branch, local or remote, merged or not, only when the user asks",
+    },
+    "R-BRANCH-NAMING": {
+      section: "root/identity.md",
+      phrase: "AGENTS.md or CONTRIBUTING, else `git ls-remote --heads`",
+    },
+    "R-BUSY-DENIAL": {
+      section: "skills/user-busy/SKILL.md",
+      phrase: "Never reach a denial, or an action the user's rules refuse, another way",
+    },
+    "R-BUSY-ENTRY": {
+      section: "skills/user-busy/SKILL.md",
+      phrase: "you will ask every pending question when they say they are back or no longer busy",
+    },
+    "R-BUSY-PARK": {
+      section: "skills/user-busy/SKILL.md",
+      phrase: "call no tool that opens an approval prompt",
+    },
+    "R-BUSY-RECORD": {
+      section: "skills/user-busy/SKILL.md",
+      phrase: "Put each default, parked action and blocker in the task list as it happens",
+    },
+    "R-BUSY-RETURN": {
+      section: "skills/user-busy/SKILL.md",
+      phrase: "ask every parked question through",
+    },
+    "R-BUSY-SETTLE": {
+      section: "skills/user-busy/SKILL.md",
+      phrase: "Settle a decision you would have asked on the recommended default",
+    },
+    "R-DECIDE": { section: "root/task-list.md", phrase: "never in prose or as a closing offer" },
+    "R-DELEGATE": { section: "root/delegating.md", phrase: "that yields a commit or PR" },
+    "R-DESIGN-BRIEF": {
+      section: "design-core/core.md",
+      phrase: "states them as a proposal at the top of its plan",
+    },
+    "R-DIRECT-EVIDENCE": {
+      section: "root/evidence-and-steering.md",
+      phrase: "in the final message of that turn",
+    },
+    "R-DOCDELEGATE": { section: "root/routing.md", phrase: "Librarian.lookup" },
+    "R-DOCLOOKUP": {
+      section: "specialist/library-documentation.md",
+      phrase: "doctor --fix` to install it, then continue",
+    },
+    "R-FINAL": { section: "root/user-messages.md", phrase: "condenses text between tool calls" },
+    "R-HANDOFF-ROUTE": {
+      section: "root/skills.md",
+      phrase: "before any Intent or Assignment write",
+    },
+    "R-INTERPRET-REQUEST": {
+      section: "root/evidence-and-steering.md",
+      phrase: "asks for no information",
+    },
+    "R-LL-PURPOSE": {
+      section: "roles/librarian/lookup/purpose.md",
+      phrase: "project, library, tool or product documentation",
+    },
+    "R-LR-PURPOSE": {
+      section: "roles/librarian/research/purpose.md",
+      phrase: "separate sourced facts from inference",
+    },
+    "R-NOASK": { section: "root/asking.md", phrase: "Ask only through" },
+    "R-NOASK-RESERVED": {
+      section: "root/asking.md",
+      phrase: "a recommendation never stands in for the user's approval",
+    },
+    "R-NOASK-TEST": {
+      section: "root/asking.md",
+      phrase: "A question whose recommended option you would take anyway is not asked",
+    },
+    "R-NORESOLVE": {
+      section: "root/delegating.md",
+      phrase: "no agent outside the holyagent specialists",
+    },
+    "R-NUDGE": { section: "root/user-messages.md", phrase: "instructions to carry out, not noise" },
+    "R-PERFORMANCE-ROUTE": {
+      section: "root/delegating.md",
+      phrase: "when the user states a measurable or checkable goal",
+    },
+    "R-QUESTION-MODE": { section: "root/asking.md", phrase: "does not need the answer" },
+    "R-RECORDS": {
+      section: "root/version-control.md",
+      phrase: "Keep Intent and Assignment records current while you work",
+    },
+    "R-REMIND": {
+      section: "root/version-control.md",
+      phrase: "Never snooze or park without the user's answer",
+    },
+    "R-REMINDER": {
+      carriedBy: "packages/runtime/src/instructions/gpt-6/session-reminder.md",
+      phrase: "Keep Intent and Assignment records current",
+    },
+    "R-RESUME": { section: "root/dispatch.md", phrase: "with no live agent" },
+    "R-SETUP-STATE": {
+      section: "root/skills.md",
+      phrase:
+        "State whether HolyAgent setup is complete only from the output of `holyagent doctor`",
+    },
+    "R-SOURCE": { section: "root/identity.md", phrase: "never the repository's" },
+    "R-TAKEOVER": {
+      carriedBy: "packages/runtime/src/cli/sessioncontext.ts",
+      phrase: "Your first tool call in this session is Read of",
+    },
+    "R-TASKLIST": { section: "root/task-list.md", phrase: "before the first work step" },
+    "R-TURN": { section: "root/task-list.md", phrase: "announces a doable next step" },
+    "R-TURN-BLOCKED": {
+      section: "root/task-list.md",
+      phrase: "name the real blocker and preserve unfinished work",
+    },
+    "R-TURN-FIX": {
+      section: "root/task-list.md",
+      phrase: "Fix a bug, warning or stale local state you meet",
+    },
+  },
+  "gpt-6.2": {
+    "R-ACK": { section: "root/user-messages.md", phrase: "mid-turn with one short line" },
+    "R-BRANCH-ASSIGNED": {
+      section: "root/identity.md",
+      phrase: "Never work on a branch the platform assigns",
+    },
+    "R-BRANCH-KEEP": {
+      section: "root/version-control.md",
+      phrase: "a branch, local or remote, merged or not, only when the user asks",
+    },
+    "R-BRANCH-NAMING": {
+      section: "root/identity.md",
+      phrase: "AGENTS.md or CONTRIBUTING, else `git ls-remote --heads`",
+    },
+    "R-BUSY-DENIAL": {
+      section: "skills/user-busy/SKILL.md",
+      phrase: "Never reach a denial, or an action the user's rules refuse, another way",
+    },
+    "R-BUSY-ENTRY": {
+      section: "skills/user-busy/SKILL.md",
+      phrase: "you will ask every pending question when they say they are back or no longer busy",
+    },
+    "R-BUSY-PARK": {
+      section: "skills/user-busy/SKILL.md",
+      phrase: "call no tool that opens an approval prompt",
+    },
+    "R-BUSY-RECORD": {
+      section: "skills/user-busy/SKILL.md",
+      phrase: "Put each default, parked action and blocker in the task list as it happens",
+    },
+    "R-BUSY-RETURN": {
+      section: "skills/user-busy/SKILL.md",
+      phrase: "ask every parked question through",
+    },
+    "R-BUSY-SETTLE": {
+      section: "skills/user-busy/SKILL.md",
+      phrase: "Settle a decision you would have asked on the recommended default",
+    },
+    "R-DECIDE": { section: "root/task-list.md", phrase: "never in prose or as a closing offer" },
+    "R-DELEGATE": { section: "root/delegating.md", phrase: "that yields a commit or PR" },
+    "R-DESIGN-BRIEF": {
+      section: "design-core/core.md",
+      phrase: "states them as a proposal at the top of its plan",
+    },
+    "R-DIRECT-EVIDENCE": {
+      section: "root/evidence-and-steering.md",
+      phrase: "in the final message of that turn",
+    },
+    "R-DOCDELEGATE": { section: "root/routing.md", phrase: "Librarian.lookup" },
+    "R-DOCLOOKUP": {
+      section: "specialist/library-documentation.md",
+      phrase: "doctor --fix` to install it, then continue",
+    },
+    "R-FINAL": { section: "root/user-messages.md", phrase: "condenses text between tool calls" },
+    "R-HANDOFF-ROUTE": {
+      section: "root/skills.md",
+      phrase: "before any Intent or Assignment write",
+    },
+    "R-INTERPRET-REQUEST": {
+      section: "root/evidence-and-steering.md",
+      phrase: "asks for no information",
+    },
+    "R-LL-PURPOSE": {
+      section: "roles/librarian/lookup/purpose.md",
+      phrase: "project, library, tool or product documentation",
+    },
+    "R-LR-PURPOSE": {
+      section: "roles/librarian/research/purpose.md",
+      phrase: "separate sourced facts from inference",
+    },
+    "R-NOASK": { section: "root/asking.md", phrase: "Ask only through" },
+    "R-NOASK-RESERVED": {
+      section: "root/asking.md",
+      phrase: "a recommendation never stands in for the user's approval",
+    },
+    "R-NOASK-TEST": {
+      section: "root/asking.md",
+      phrase: "A question whose recommended option you would take anyway is not asked",
+    },
+    "R-NORESOLVE": {
+      section: "root/delegating.md",
+      phrase: "no agent outside the holyagent specialists",
+    },
+    "R-NUDGE": { section: "root/user-messages.md", phrase: "instructions to carry out, not noise" },
+    "R-PERFORMANCE-ROUTE": {
+      section: "root/delegating.md",
+      phrase: "when the user states a measurable or checkable goal",
+    },
+    "R-QUESTION-MODE": { section: "root/asking.md", phrase: "does not need the answer" },
+    "R-RECORDS": {
+      section: "root/version-control.md",
+      phrase: "Keep Intent and Assignment records current while you work",
+    },
+    "R-REMIND": {
+      section: "root/version-control.md",
+      phrase: "Never snooze or park without the user's answer",
+    },
+    "R-REMINDER": {
+      carriedBy: "packages/runtime/src/instructions/gpt-6.2/session-reminder.md",
+      phrase: "Keep Intent and Assignment records current",
+    },
+    "R-RESUME": { section: "root/dispatch.md", phrase: "with no live agent" },
+    "R-SETUP-STATE": {
+      section: "root/skills.md",
+      phrase:
+        "State whether HolyAgent setup is complete only from the output of `holyagent doctor`",
+    },
+    "R-SOURCE": { section: "root/identity.md", phrase: "never the repository's" },
+    "R-TAKEOVER": {
+      carriedBy: "packages/runtime/src/cli/sessioncontext.ts",
+      phrase: "Your first tool call in this session is Read of",
+    },
+    "R-TASKLIST": { section: "root/task-list.md", phrase: "before the first work step" },
+    "R-TURN": { section: "root/task-list.md", phrase: "announces a doable next step" },
+    "R-TURN-BLOCKED": {
+      section: "root/task-list.md",
+      phrase: "name the real blocker and preserve unfinished work",
+    },
+    "R-TURN-FIX": {
+      section: "root/task-list.md",
+      phrase: "Fix a bug, warning or stale local state you meet",
+    },
+  },
+}
 
 /** Requirement anchors for each family; GPT-6.2 reuses unchanged anchors from GPT-6. */
 export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<string, Coverage>>>> = {
@@ -1365,24 +1873,30 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
       phrase: "with `intent baseline` (a summary, and the record's path as `--evidence`)",
     },
     ...DELIVERY_COVERAGE,
+    ...ANSWER_COVERAGE,
     ...LIBRARIAN_WEB["claude-5.5"],
     ...reminder("claude-5.5"),
+    ...REVISED["claude-5.5"],
   },
   "gpt-6": {
     ...EXISTING_COVERAGE["gpt-6"],
     ...EVIDENCE_AND_STEERING,
     ...CONSOLIDATED,
     ...DELIVERY_COVERAGE,
+    ...ANSWER_COVERAGE,
     ...LIBRARIAN_WEB["gpt-6"],
     ...reminder("gpt-6"),
+    ...REVISED["gpt-6"],
   },
   "gpt-6.2": {
     ...EXISTING_COVERAGE["gpt-6"],
     ...EVIDENCE_AND_STEERING,
     ...CONSOLIDATED,
     ...DELIVERY_COVERAGE,
+    ...ANSWER_COVERAGE,
     ...LIBRARIAN_WEB["gpt-6"],
     ...reminder("gpt-6.2"),
+    ...REVISED["gpt-6.2"],
   },
   "kimi-k3.1": {
     ...EXISTING_COVERAGE["kimi-k3.1"],
@@ -1402,7 +1916,9 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
       phrase: "with `intent baseline` (a summary, and the record's path as `--evidence`)",
     },
     ...DELIVERY_COVERAGE,
+    ...ANSWER_COVERAGE,
     ...LIBRARIAN_WEB["kimi-k3.1"],
     ...reminder("kimi-k3.1"),
+    ...REVISED["kimi-k3.1"],
   },
 }

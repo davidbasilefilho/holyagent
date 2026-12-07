@@ -126,15 +126,12 @@ const agentCommandHelp = (entry: Command, words: HostWords, detailed: boolean) =
   const path = command.path.join(" ")
   const flags = agentInputHelp(command.path)
   const usage = flags?.usage ?? command.usage
-  const search = command.path[0] === "rg" || command.path[0] === "fd"
-  const output = search
-    ? "One TOON document with exitCode, stdout and stderr."
-    : path === "assignment dispatch"
+  const output =
+    path === "assignment dispatch"
       ? "One TOON document. Use the decoded prompt field as the specialist prompt."
       : command.output
-  const notes = search
-    ? ["Uses the installed search program and its exit code. It does not read stdin."]
-    : path === "assignment reports"
+  const notes =
+    path === "assignment reports"
       ? [
           "Pass the path of a regular workflow journal or supported session file.",
           "The returned paths can be passed as --report-file to assignment close.",
@@ -446,7 +443,7 @@ const execute = (given: ReadonlyArray<string>, initialHost: Host, surface: CliSu
         hint: "Choose pi, claude or codex. Run `holyagent setup --help` for options.",
       })
     const provided = argv.slice(command.path.length)
-    if ((surface === "agent" || command.passthrough !== true) && requestsHelp(provided)) {
+    if (requestsHelp(provided)) {
       const agent = yield* hostForText(host.env)
       return showHelp([command], agent, surface, command.path)
     }

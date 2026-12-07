@@ -1,4 +1,4 @@
-{"holyagentFixture":{"package":"@earendil-works/pi-coding-agent","piVersion":"1.5.0","name":"extension-events","source":"extension-api","description":"The events the extension registers handlers for: session_start (every reason), before_agent_start, message_end, tool_call, session_compact and session_shutdown."}}
+{"holyagentFixture":{"package":"@earendil-works/pi-coding-agent","piVersion":"1.8.0","name":"extension-events","source":"extension-api","description":"The events the extension registers handlers for: session_start (every reason), before_agent_start, message_end, tool_call, session_compact and session_shutdown."}}
 {"type":"session_start","reason":"startup"}
 {"type":"session_start","reason":"reload"}
 {"type":"session_start","reason":"new"}

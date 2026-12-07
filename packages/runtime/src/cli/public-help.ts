@@ -11,6 +11,7 @@ const switches: Readonly<Record<string, string>> = {
   worktrees: "Enable or disable new threads in worktrees (on|off).",
   "device-access": "Enable or disable device setup (on|off).",
   "skip-ctx7": "Skip Context7 preparation.",
+  cloud: "Write settings for a claude.ai cloud session: no plugin entries.",
   "codex-home": "Choose an explicit absolute Codex profile.",
   "root-only-catalog": "Select the reviewed native root-only catalog.",
   "browser-executable": "Add a portable browser executable to the graphical chooser.",

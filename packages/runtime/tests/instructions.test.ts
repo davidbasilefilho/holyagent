@@ -7,7 +7,7 @@ import { Effect } from "effect"
 import { ROUTES } from "../src/domain/route.ts"
 import { FAMILIES, type Family, roleFolder } from "../src/instructions/families.ts"
 import { SKILL_DESCRIPTIONS } from "../src/instructions/skill-catalog.ts"
-import { OWNED_SKILLS, skillFiles } from "../src/instructions/skills.ts"
+import { OWNED_SKILLS, skillFiles, standaloneSkillFiles } from "../src/instructions/skills.ts"
 
 const INSTRUCTIONS = join(import.meta.dir, "../src/instructions")
 
@@ -44,9 +44,7 @@ const PI_CLI = "${HOLYAGENT_PI_ROOT}/scripts/holyagent-cli.js"
  */
 const bareHolyAgentCli = (files: ReadonlyArray<string>) => {
   // GPT source text uses the bare CLI without wrappers or other hosts’ placeholders.
-  const invoking = files.filter((path) =>
-    /`holyagent-cli (?:rg|fd|vcs|assignment)\b/.test(read(path)),
-  )
+  const invoking = files.filter((path) => /`holyagent-cli (?:vcs|assignment)\b/.test(read(path)))
   expect(invoking.length).toBeGreaterThanOrEqual(2)
   for (const path of files)
     expect({
@@ -66,7 +64,7 @@ const CLI_CHECKS: Record<Family, (files: ReadonlyArray<string>) => void> = {
         flags: match[1] ?? "",
       })),
     )
-    expect(invocations.length).toBeGreaterThanOrEqual(2)
+    expect(invocations.length).toBeGreaterThanOrEqual(1)
     for (const { path, flags } of invocations) {
       expect({ path, noEnvFile: flags.includes("--no-env-file") }).toEqual({
         path,
@@ -187,9 +185,11 @@ describe.each(FAMILIES)("instruction sources of family %s", (family) => {
       .join("\n")
     expect(hillclimbRoute).toContain("load `hillclimb`")
     expect(hillclimbRoute).toContain(
-      "record the starting state (the original baseline, or the empty state plus written criteria for something new) before changing anything",
+      "record the starting state (the original baseline, or the empty state plus written criteria for something new)",
     )
-    expect(hillclimbRoute).toContain("verifiable, comparable or observable outcome")
+    expect(hillclimbRoute).toContain(
+      "Before changing anything, load `hillclimb` when the user states a measurable or checkable goal",
+    )
     // The trigger is a concrete test, not an open-ended list of qualities.
     expect(hillclimbRoute).toContain("more than one change-and-check cycle")
     expect(hillclimbRoute).not.toContain("another quality")
@@ -270,11 +270,18 @@ describe.each(FAMILIES)("instruction sources of family %s", (family) => {
     expect(read(join(FAMILY, "specialist/report.md"))).toContain(
       "When the brief lists goal criteria the Assignment serves, give each its own line, starting with its id (its text also works).",
     )
-    // The standalone iteration skill names no root or CLI, so the goal fields live in the root text only.
-    const skills = await Effect.runPromise(skillFiles(family, () => "test source"))
-    const hillclimb = skills.find((skill) => skill.path === "hillclimb/SKILL.md")?.content ?? ""
-    for (const usage of ["intent baseline", "--serves", "--criterion", "--addition"])
-      expect(hillclimb).not.toContain(usage)
+    // The HolyAgent copy of the iteration skill carries the goal fields too; the standalone copy
+    // names no root or CLI, so it has none.
+    const hillclimb = (files: ReadonlyArray<{ path: string; content: string }>) =>
+      files.find((skill) => skill.path === "hillclimb/SKILL.md")?.content ?? ""
+    const owned = hillclimb(await Effect.runPromise(skillFiles(family, () => "test source")))
+    const standalone = hillclimb(
+      await Effect.runPromise(standaloneSkillFiles(family, () => "test source")),
+    )
+    for (const usage of ["intent baseline", "--serves", "--criterion", "--addition"]) {
+      expect(owned).toContain(usage)
+      expect(standalone).not.toContain(usage)
+    }
   })
 
   test("start the bundled CLI only in the form the family documents", () => {

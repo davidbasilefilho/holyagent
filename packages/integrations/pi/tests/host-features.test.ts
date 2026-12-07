@@ -1,0 +1,59 @@
+import { describe, expect, test } from "bun:test"
+import { readdirSync, readFileSync } from "node:fs"
+import { join } from "node:path"
+
+import type { ExtensionAPI } from "@earendil-works/pi-coding-agent"
+
+import { piPackageSource } from "../../../runtime/src/config/pi-packages.ts"
+import { reportsToolExposure, subagentEventsKnown } from "../src/host-features.ts"
+
+const hostWith = (getAllTools: () => unknown) => ({ getAllTools }) as unknown as ExtensionAPI
+
+describe("the Pi features the extension asks for", () => {
+  test("tool exposure is reported by a host whose tools carry one, and by no other", () => {
+    expect(reportsToolExposure(hostWith(() => [{ name: "read", exposure: "direct" }]))).toBe(true)
+    expect(reportsToolExposure(hostWith(() => [{ name: "read" }]))).toBe(false)
+    expect(reportsToolExposure(hostWith(() => []))).toBe(false)
+    expect(
+      reportsToolExposure(
+        hostWith(() => {
+          throw new Error("not bound yet")
+        }),
+      ),
+    ).toBe(false)
+  })
+
+  test("subagent events are known with no Agent tool or the pinned package's, and unknown otherwise", () => {
+    const agent = (source: string, origin = "package") => ({
+      name: "Agent",
+      sourceInfo: { origin, source },
+    })
+    expect(subagentEventsKnown(hostWith(() => []))).toBe(true)
+    expect(
+      subagentEventsKnown(hostWith(() => [agent(piPackageSource("@tintinweb/pi-subagents"))])),
+    ).toBe(true)
+    expect(subagentEventsKnown(hostWith(() => [agent("npm:@tintinweb/pi-subagents@0.0.1")]))).toBe(
+      false,
+    )
+    expect(subagentEventsKnown(hostWith(() => [agent("./local-agent", "top-level")]))).toBe(false)
+    expect(subagentEventsKnown(hostWith(() => [{ name: "Agent" }]))).toBe(false)
+  })
+})
+
+describe("no exact Pi version check", () => {
+  test("no source of the Pi integration reads Pi's VERSION", () => {
+    // A version comparison fails closed on every Pi but one, and nothing fails when Pi moves; the
+    // extension asks the host for each feature instead (host-features.ts).
+    const folder = join(import.meta.dir, "..", "src")
+    for (const name of readdirSync(folder).filter((file) => file.endsWith(".ts"))) {
+      const text = readFileSync(join(folder, name), "utf8")
+      expect({
+        name,
+        importsVersion: /import\s*\{[^}]*\bVERSION\b[^}]*\}\s*from\s*"@earendil/.test(text),
+      }).toEqual({
+        name,
+        importsVersion: false,
+      })
+    }
+  })
+})

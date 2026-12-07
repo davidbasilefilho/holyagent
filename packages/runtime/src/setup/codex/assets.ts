@@ -6,8 +6,9 @@ import evidenceArbitration from "../../instructions/gpt-6.2/root/evidence-arbitr
 import recoverWork from "../../instructions/gpt-6.2/root/recover-work.md" with { type: "text" }
 import libraryDocumentation from "../../instructions/gpt-6.2/specialist/library-documentation.md" with { type: "text" }
 import { usesLibraryDocumentation } from "../../instructions/library-documentation.ts"
-import { SPECIALIST_SKILL_TIMING } from "../../instructions/skills.ts"
+import { SKILL_CATEGORIES, SPECIALIST_SKILL_TIMING } from "../../instructions/skills.ts"
 import catalog from "./catalog.generated.json" with { type: "json" }
+import standaloneCatalog from "./standalone.generated.json" with { type: "json" }
 
 /** The package version used by Codex's plugin cache. */
 export const CODEX_ASSET_VERSION = version
@@ -54,24 +55,20 @@ const plugin = "plugins/holyagent"
 /** The shared GPT-6.2 skills and support files embedded for offline setup and export. */
 export const codexSkillFiles: ReadonlyArray<CodexAsset> = catalog
 
-/** Files of a local marketplace containing the native HolyAgent plugin. */
-export const codexMarketplaceFiles = (
-  assetVersion = CODEX_ASSET_VERSION,
-): ReadonlyArray<CodexAsset> => [
-  {
-    path: ".agents/plugins/marketplace.json",
-    content: json({
-      name: CODEX_MARKETPLACE,
-      plugins: [
-        {
-          name: "holyagent",
-          source: { source: "local", path: `./${plugin}` },
-          policy: { installation: "AVAILABLE", authentication: "ON_INSTALL" },
-          category: "Productivity",
-        },
-      ],
-    }),
-  },
+/**
+ * The standalone skills of GPT-6.2, one plugin folder per category of {@link SKILL_CATEGORIES}:
+ * each path is `<category>/skills/<name>/SKILL.md`, below the marketplace's `plugins/` folder.
+ */
+export const codexStandaloneFiles: ReadonlyArray<CodexAsset> = standaloneCatalog
+
+const entry = (name: string, source: string, category: string) => ({
+  name,
+  source: { source: "local", path: `./${source}` },
+  policy: { installation: "AVAILABLE", authentication: "ON_INSTALL" },
+  category,
+})
+
+const holyagentFiles = (assetVersion: string): ReadonlyArray<CodexAsset> => [
   {
     path: `${plugin}/.codex-plugin/plugin.json`,
     content: json({
@@ -83,6 +80,59 @@ export const codexMarketplaceFiles = (
     }),
   },
   ...codexSkillFiles.map(({ path, content }) => ({ path: `${plugin}/${path}`, content })),
+]
+
+/**
+ * Files of the marketplace as earlier releases shipped it, with the native HolyAgent plugin alone.
+ * Setup recognizes this layout when it adopts a profile an earlier release provisioned.
+ */
+export const codexHolyAgentOnlyMarketplaceFiles = (
+  assetVersion = CODEX_ASSET_VERSION,
+): ReadonlyArray<CodexAsset> => [
+  {
+    path: ".agents/plugins/marketplace.json",
+    content: json({
+      name: CODEX_MARKETPLACE,
+      plugins: [entry("holyagent", plugin, "Productivity")],
+    }),
+  },
+  ...holyagentFiles(assetVersion),
+]
+
+/**
+ * Files of a local marketplace: the native HolyAgent plugin, then one standalone plugin for each
+ * category of skills ({@link SKILL_CATEGORIES}), which needs no HolyAgent state and is available to
+ * install on its own. Every plugin manifest carries `assetVersion`, the root package version.
+ */
+export const codexMarketplaceFiles = (
+  assetVersion = CODEX_ASSET_VERSION,
+): ReadonlyArray<CodexAsset> => [
+  {
+    path: ".agents/plugins/marketplace.json",
+    content: json({
+      name: CODEX_MARKETPLACE,
+      plugins: [
+        entry("holyagent", plugin, "Productivity"),
+        ...SKILL_CATEGORIES.map(({ name }) => entry(name, `plugins/${name}`, "Productivity")),
+      ],
+    }),
+  },
+  ...holyagentFiles(assetVersion),
+  ...SKILL_CATEGORIES.flatMap(({ name, description }) => [
+    {
+      path: `plugins/${name}/.codex-plugin/plugin.json`,
+      content: json({
+        name,
+        version: assetVersion,
+        description,
+        skills: "./skills/",
+        interface: { displayName: name.charAt(0).toUpperCase() + name.slice(1) },
+      }),
+    },
+    ...codexStandaloneFiles
+      .filter(({ path }) => path.startsWith(`${name}/`))
+      .map(({ path, content }) => ({ path: `plugins/${path}`, content })),
+  ]),
 ]
 
 const roleProfiles = {

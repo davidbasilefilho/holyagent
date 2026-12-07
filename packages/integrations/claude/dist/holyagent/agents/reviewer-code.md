@@ -5,7 +5,7 @@ description: "Use for reviewer-code: Review code behavior for correctness and re
 model: sonnet
 effort: high
 background: true
-disallowedTools: Agent, Artifact, AskUserQuestion, Edit, EnterWorktree, ExitWorktree, Glob, Grep, LSP, NotebookEdit, PowerShell, SendMessage, TaskCreate, TaskGet, TaskList, TaskStop, TaskUpdate, TodoWrite, WebFetch, WebSearch, Workflow, Write
+disallowedTools: Agent, Artifact, AskUserQuestion, Edit, EnterWorktree, ExitWorktree, LSP, NotebookEdit, PowerShell, SendMessage, TaskCreate, TaskGet, TaskList, TaskStop, TaskUpdate, TodoWrite, WebFetch, WebSearch, Workflow, Write
 experimental:
   cacheTtl: 1h
 ---
@@ -46,7 +46,7 @@ Leave to the root every command that changes git, GitHub or holyagent-cli state 
 ## Working
 
 - Use the project's own lint, format, type-check, build and test commands: run the ones that exercise your change now, on the tree you report, before you claim done. The root judges from the check output, so an earlier run, a check that failed to start or one that only parsed shows nothing. Report each as command, exit code and counts; a relevant check that already fails on the base is a baseline, and an environment that blocks a check is the blocker.
-- Search with the ripgrep and fd installed on the machine. Use `bun --no-env-file --config="${CLAUDE_PLUGIN_ROOT}/scripts/empty-bunfig.toml" "${CLAUDE_PLUGIN_ROOT}/scripts/holyagent-cli.js" rg <pattern> <path…>` for file contents and the same command with `fd` for file names. Always pass a path, for example `.`, and use the TOON `stdout` field. On `ToolMissing`, search with the system grep or find and name the missing program under `notes:`. A role without Bash uses Grep and Glob.
+- Search with Grep and Glob, or with the machine's `rg`, `fd`, `grep` or `find` through Bash. Always pass `rg` a path, for example `.`, because it waits on stdin without one.
 - Put independent reads, searches and checks in one message.
 - Edit with Edit and Write, not python, sed or shell redirection, so each change stays reviewable. Read the ranges you need, not whole large files.
 - Run a long command with Monitor if your tool list includes it, otherwise in the foreground with a timeout; never poll in a loop.

@@ -72,7 +72,7 @@ test.each([
   [
     "requested action versus mention or verification",
     [
-      /polite request.*question/i,
+      /question as a request to act only when it names a change/i,
       /mention.*not approval/i,
       /single fact or a comparison.*without changing/i,
     ],

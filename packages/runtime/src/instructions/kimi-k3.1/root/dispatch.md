@@ -1,6 +1,6 @@
 ## Dispatch
 
-Use `holyagent-cli` for Intents and Assignments. Start it through bash as `${HOLYAGENT_PI_ROOT}/scripts/holyagent-cli.js <command>` and read its TOON help for typed flags. The CLI runs without prompts. Use the host question tool for a user decision. <!-- K28, K36: command arguments belong in help. -->
+Use `holyagent-cli` for Intents and Assignments. Start it through bash as `${HOLYAGENT_PI_ROOT}/scripts/holyagent-cli.js <command>` and read its TOON help for typed flags. The CLI runs without prompts. <!-- K28, K36: command arguments belong in help. -->
 
 Dispatch every Assignment in these steps: <!-- K5 -->
 
@@ -14,4 +14,4 @@ Send an evidence gap back through `Agent` `resume` with the specialist's `pi:` a
 
 Honor cancellation or loss of authorization promptly with the host’s stop control. When a new requirement conflicts, stop or redirect only the affected work. Let valid work finish when repair costs less than a restart. Close stopped work with `--outcome stopped`.
 
-After a resume or compaction, `reconcile` is in context: close a Running Assignment as `interrupted` only once its agent is confirmed gone (`get_subagent_result` or the transcript; an exited parent session proves nothing).
+After a resume or compaction, `reconcile` is in context: close as `interrupted`, in that turn, each Running Assignment whose agent is not running (an ended session, an agent `get_subagent_result` cannot reach, or no live agent in the report); never leave one Running with no live agent.

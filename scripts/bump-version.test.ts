@@ -40,6 +40,26 @@ const repository = join(import.meta.dir, "..")
 const CATEGORY_MANIFESTS = SKILL_CATEGORIES.map(
   ({ name }) => `packages/integrations/claude/dist/${name}/.claude-plugin/plugin.json`,
 )
+/**
+ * The Pi package that holds the standalone skills, which the Pi build writes as a sibling of the
+ * main package's `dist`.
+ */
+const PI_STANDALONE_MANIFEST = "packages/integrations/pi/dist-standalone/package.json"
+/**
+ * The versions of every Codex plugin manifest (the HolyAgent plugin and each category plugin) that
+ * the sources below `root` generate, which read the root package.json when they load, so a fresh
+ * process shows the version a bump left.
+ */
+const codexManifestVersions = async (root: string): Promise<ReadonlyArray<string>> => {
+  const printed = await $`${process.execPath} -e ${`
+    const { codexMarketplaceFiles } = await import(${JSON.stringify(join(root, "packages/runtime/src/setup/codex/assets.ts"))})
+    const versions = codexMarketplaceFiles().filter(({ path }) => path.endsWith(".codex-plugin/plugin.json")).map(({ content }) => JSON.parse(content).version)
+    console.log(JSON.stringify(versions))
+  `}`
+    .cwd(root)
+    .quiet()
+  return JSON.parse(printed.text()) as ReadonlyArray<string>
+}
 const readJson = async <T>(file: string): Promise<T> =>
   (await Bun.file(join(repository, file)).json()) as T
 interface Versioned {
@@ -357,9 +377,10 @@ describe("a bump followed by one build", () => {
   // installed dependencies are linked, not copied, and the built plugin and Pi package are left
   // out: the build makes them again.
   const SKIPPED = ["node_modules", ".git", ".holyagent"]
-  const BUILT = ["claude", "pi"].map((name) =>
-    join(repository, `packages/integrations/${name}/dist`),
-  )
+  const BUILT = [
+    ...["claude", "pi"].map((name) => join(repository, `packages/integrations/${name}/dist`)),
+    join(repository, "packages/integrations/pi/dist-standalone"),
+  ]
 
   test("leaves every copy, the plugin and marketplace manifests included, at the new version", async () => {
     const copy = mkdtempSync(join(tmpdir(), "holyagent-build-bump-"))
@@ -428,15 +449,18 @@ describe("a bump followed by one build", () => {
             "packages/integrations/claude/dist/holyagent/.claude-plugin/plugin.json",
             ...CATEGORY_MANIFESTS,
             "packages/integrations/pi/dist/package.json",
+            PI_STANDALONE_MANIFEST,
           ].map(versionOf),
         ),
+        codex: await codexManifestVersions(copy),
         marketplace: marketplace.plugins.map(({ version }) => version),
         lockfile: Object.values(lock.workspaces).flatMap(({ version }) => version ?? []),
       }).toEqual({
         files: Array.from(
-          { length: VERSION_COPIES.length + 3 + CATEGORY_MANIFESTS.length },
+          { length: VERSION_COPIES.length + 4 + CATEGORY_MANIFESTS.length },
           () => to,
         ),
+        codex: Array.from({ length: 1 + SKILL_CATEGORIES.length }, () => to),
         marketplace: Array.from({ length: 1 + CATEGORY_MANIFESTS.length }, () => to),
         lockfile: Array.from({ length: VERSION_COPIES.length }, () => to),
       })
@@ -511,6 +535,10 @@ describe("the repository's versions", () => {
         CATEGORY_MANIFESTS.map(async (file) => (await readJson<Versioned>(file)).version),
       ),
       "marketplace.json": marketplace.plugins.map(({ version }) => version),
+      "Pi package.json": (await readJson<Versioned>("packages/integrations/pi/dist/package.json"))
+        .version,
+      "Pi standalone package.json": (await readJson<Versioned>(PI_STANDALONE_MANIFEST)).version,
+      "Codex plugin.json": await codexManifestVersions(repository),
     }
     const expected: typeof copies = {
       ...Object.fromEntries(VERSION_COPIES.map((file) => [file, source])),
@@ -518,6 +546,9 @@ describe("the repository's versions", () => {
       "plugin.json": source,
       "category plugin.json": CATEGORY_MANIFESTS.map(() => source),
       "marketplace.json": [source, ...CATEGORY_MANIFESTS.map(() => source)],
+      "Pi package.json": source,
+      "Pi standalone package.json": source,
+      "Codex plugin.json": [source, ...SKILL_CATEGORIES.map(() => source)],
     }
     expect(copies).toEqual(expected)
   })

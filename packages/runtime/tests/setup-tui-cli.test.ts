@@ -497,8 +497,7 @@ describe("the public setup renderer", () => {
         phase: { index: index + 1, total: 5, label },
       })),
       { harness: claudeHarness },
-      { harness: claudeHarness, phase: { index: 1, total: 2, label: "Search-tool checks" } },
-      { harness: claudeHarness, phase: { index: 2, total: 2, label: "Claude Code settings" } },
+      { harness: claudeHarness, phase: { index: 1, total: 1, label: "Claude Code settings" } },
     ])
   })
 

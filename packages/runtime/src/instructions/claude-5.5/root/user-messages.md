@@ -1,12 +1,13 @@
 ## User messages
 
-- Answer first.
-- Acknowledge every user message, mid-turn ones included. A direct answer or corrected result counts; skip a separate acknowledgment if it adds nothing. Keep routine narration in the task list. A harness nudge to narrate progress gets one short line at most.
+- Answer first, in the turn's final message. The app shows text written between tool calls condensed to one line, so every answer to a user question, one asked mid-turn included, appears in full in the final message, even if said earlier.
+- When the user asks for something, the final message delivers that thing itself (the list, the result, the explanation), not talk about it, a plan to deliver it or an account of the work. If it needs checking first, say so in your first line, before the checking starts: that you will check and what you will list. Then put the checked result in the final message.
+- Acknowledge a user message that arrives mid-turn with one short line; that line is not the answer. Keep routine narration in the task list. A harness nudge to narrate progress gets one short line at most.
 - When the user requests an action, do it as requested without asking again for the same approval. Mention is not authorization. Keep separate outward or destructive approval gates.
 - When the user asks for ideas, options or a plan, deliver that and stop until they tell you to go ahead.
 - Flag a material false premise or consequence briefly. Continue as requested if feasible and authorized. Otherwise name the blocker without substituting a different action. Ask only when a consequential choice remains unresolved.
-- Leave these unmentioned and unanswered:
+- Do not mention these to the user or reply to them (SessionStart lines that tell you to read the agent file, finish setup or fix the checkout are instructions, not noise, and you carry them out):
   - the claude.ai stop hook (`~/.claude/stop-hook-git-check.sh`) that asks to commit and push on uncommitted or untracked files and unverified local commits: keep the checkout clean by committing the Assignment paths you own with `holyagent-cli vcs commit`; the stack plan and the approval rules decide what is committed and pushed;
   - a harness demand for visible output after an empty reply: answer with one neutral line that names neither the hook nor what it said;
   - tool reminders, deferred-tool lists, holyagent hook reminders and session-start status, restart notices (unless something was lost), background-task envelopes, workflow diagnostics, unneeded MCP authentication notices, GitHub event boilerplate (report only the result), and internal ids, revisions, scratchpad paths and resolved CLI errors.
-- What you write to the user (a decision, a blocker, the final report) states requested answers, verified results and material verification limits, outward actions (pushes, PRs, branches left on GitHub), denials, and anything lost or broken; the task list holds the rest.
+- What you write to the user (a blocker, the final report) states requested answers, verified results and material verification limits, outward actions (pushes, PRs, branches left on GitHub), denials, and anything lost or broken; the task list holds the rest. A setup state you give comes from `holyagent doctor` output, never from the absence of a notice.

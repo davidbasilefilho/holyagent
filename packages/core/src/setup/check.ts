@@ -4,7 +4,7 @@ import { inCloudSession } from "../vcs/identity.ts"
 import { managedCtx7Bin } from "./context7.ts"
 import { type Env, userFiles } from "./environment.ts"
 import { projectSettingsFiles } from "./scope.ts"
-import { gitInstructionsPending, missingSettingKeys } from "./settings.ts"
+import { CLOUD_FIX, gitInstructionsPending, missingSettingKeys } from "./settings.ts"
 import { findCommand } from "./shell.ts"
 
 /** What one settings file lacks: required keys, and whether the git recommendation is open. */
@@ -22,20 +22,23 @@ interface Gaps {
  * towards the keys and the answer too, so the line stops once `setup --scope project|local` has run
  * there. The line tells the root to load the setup skill before the user's task. It reads files and
  * looks commands up and nothing more: no process is spawned, nothing is installed and nothing is
- * written. In a claude.ai cloud session it says nothing: the session has no user settings to
- * complete, and the specialists' library documentation rules have the agent run `holyagent doctor
- * --fix` when ctx7 is missing. A file that is not a JSON object, or a record that cannot be read,
- * is not reported, since setup cannot repair it.
+ * written. In a claude.ai cloud session the plugin entries are not required (claude.ai installs the
+ * plugin) and the git recommendation is left out, since the environment's setup script cannot ask
+ * it; the line then also names the fix, adding {@link CLOUD_FIX}'s environment setup script, which
+ * takes effect from the next new session. A file that is not a JSON object, or a record that cannot
+ * be read, is not reported, since setup cannot repair it.
  */
 export const setupNotice = (env: Env, cwd?: string): Effect.Effect<string | undefined> => {
-  if (inCloudSession(env)) return Effect.succeed(undefined)
+  const cloud = inCloudSession(env)
   const ctx7 = Option.orElse(findCommand(env, "ctx7", { includeBunBin: true }), () =>
     findCommand(env, "ctx7", { directory: managedCtx7Bin(env) }),
   )
   const gaps = Effect.fn("gaps")(function* (file: string) {
     return {
-      keys: yield* missingSettingKeys(file),
-      git: yield* gitInstructionsPending(env, file).pipe(Effect.orElseSucceed(() => false)),
+      keys: yield* missingSettingKeys(file, cloud),
+      git: cloud
+        ? false
+        : yield* gitInstructionsPending(env, file).pipe(Effect.orElseSucceed(() => false)),
     } satisfies Gaps
   })
   // A project or local file that cannot be read (or is no JSON object) adds nothing, so it never
@@ -64,9 +67,11 @@ export const setupNotice = (env: Env, cwd?: string): Effect.Effect<string | unde
         ...(keys.length === 0 ? [] : ["user settings keys"]),
         ...(git ? ["an answer on includeGitInstructions"] : []),
       ]
-      return lacks.length === 0
-        ? undefined
-        : `holyagent: setup is incomplete (missing ${lacks.join(", ")}). Load the holyagent:setup skill before the user's task.`
+      if (lacks.length === 0) return undefined
+      const skill = "Load the holyagent:setup skill before the user's task."
+      return cloud
+        ? `holyagent: setup is incomplete (missing ${lacks.join(", ")}). In this claude.ai cloud session, ${CLOUD_FIX}. ${skill}`
+        : `holyagent: setup is incomplete (missing ${lacks.join(", ")}). ${skill}`
     }),
   )
 }
