@@ -3,7 +3,7 @@
   "slug": "hillclimb-holyagent-s-mixed-provider",
   "objective": "Hillclimb HolyAgent's mixed-provider routing on Pi and add the MiniMax (MiniMax M4 and M3.1 Flash, through MiniMax's official Pi support and its provider extensions where they exist), OpenCode Go and Z.ai providers.",
   "requirements": [],
-  "revision": 5,
+  "revision": 6,
   "state": "Open",
   "goal": {
     "criteria": [
@@ -106,13 +106,51 @@
         "text": "pode seguir com essa proposta, sem o uso de raciocinio low em geral",
         "source": "user",
         "kind": "check"
+      },
+      {
+        "id": "c17",
+        "text": "With MiniMax, Kimi and Codex configured, the root uses GPT-6.2 Sol",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c18",
+        "text": "MiniMax M4 beats Kimi K3.1 Pro in everything except writing, but not Codex in everything: MiniMax wins visual and cheap work, Kimi K3.1 Pro wins writing, and Codex models win the rest",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c19",
+        "text": "GLM-5.4 goes to debugging, reviewing and some implementation, ranked above GPT-6.1 Terra and below the Sol models; MiniMax M4 beats GLM-5.4 in visual and orchestration",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c20",
+        "text": "Complement the stated ranking with benchmarks relating subscription cost to quality: subscription cost per reasoning effort for each supported provider and model from mypriors.com (subscription cost only), quality from the AA Coding Agent Index, and frontend and other judgments from whichai.dev or arena.ai leaderboards (webdev, webdev 3D, agent task-feedback, agent steerability, chat vision and others)",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c21",
+        "text": "Use all those sources (arena.ai, whichai.dev, AA Coding Agent Index, mypriors.com) for the routing of the other harnesses too",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c22",
+        "text": "Document the sources, data and routing decisions in a structured way",
+        "source": "user",
+        "kind": "check"
       }
     ],
-    "issued": 16,
+    "issued": 22,
     "assumptions": [
       "Pi has built-in MCP (builtin:mcp, /mcp, --no-mcp; docs/pi/extensions.md:100,133), which HolyAgent already uses for T3 Code and Cua Driver, so the official MiniMax Coding Plan MCP (and Z.ai's official MCPs, for parity) go in through it with no community wrapper.",
       "OpenCode Go routes only minimax-m4, minimax-m3.1-flash, glm-5.4 and glm-5.3-flash (ids from opencode.ai/inference/go/v1/models, 2026-12-07).",
-      "No route on any Pi provider uses low thinking; where a model has no medium (Kimi K3.1 Pro, GLM: low/high/max) the floor is high."
+      "No route on any Pi provider uses low thinking; where a model has no medium (Kimi K3.1 Pro, GLM: low/high/max) the floor is high.",
+      "The hold on the role-class proposal and the no-low reasoning rule is released: the pause was so these preferences could be given",
+      "Where benchmark data contradicts the user's stated ranking, the user's ranking wins and the conflict is reported"
     ]
   },
   "createdAt": "2026-12-07T13:27:18.148Z"
