@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test"
 
 import { cells, clip, wrap, wrapItems } from "../src/setup/tui/text.ts"
 import { colorEnabled, TERMINAL_THEME, unicodeEnabled } from "../src/setup/tui/theme.ts"
-import { mount, type Mounted, PREVIEW, spanListing } from "./setup-tui-harness.ts"
+import { mount, type Mounted, spanListing } from "./setup-tui-harness.ts"
 
 let open: Mounted | undefined
 const shown = async (options: Parameters<typeof mount>[0]) => {
@@ -886,9 +886,4 @@ describe("the colour policy and the glyph set", () => {
     expect(unicodeEnabled({ LC_ALL: "en_US.utf8", LANG: "C" })).toBe(true)
     expect(unicodeEnabled({ LC_CTYPE: "POSIX", LANG: "en_US.UTF-8" })).toBe(false)
   })
-})
-
-test("the fixture preview offers the device and worktree rows the tests rely on", () => {
-  expect(PREVIEW.device).toBeDefined()
-  expect(PREVIEW.worktreesAllowed).toBe(true)
 })

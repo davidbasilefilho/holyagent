@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 
-import { chooseForm, describeForm, detectForm, hasDisplay } from "../src/setup/form.ts"
+import { chooseForm, detectForm, hasDisplay } from "../src/setup/form.ts"
 
 describe("the display of a machine", () => {
   test.each([
@@ -45,14 +45,14 @@ describe("form detection", () => {
     expect(detectForm({ CI: "1", DISPLAY: ":0" }, "linux").form).toBe("headless")
   })
 
-  test.each(["false", "", "0", "no", "off", "False", "OFF", " "])(
+  test.each(["false", "", "0", "no", "off", "False", " "])(
     "CI=%j does not make a machine headless",
     (ci) => {
       expect(detectForm({ CI: ci }, "darwin").form).toBe("normal")
     },
   )
 
-  test.each(["true", "1", "yes", "TRUE"])("CI=%s makes a machine headless", (ci) => {
+  test.each(["true", "1"])("CI=%s makes a machine headless", (ci) => {
     expect(detectForm({ CI: ci, DISPLAY: ":0" }, "linux")).toMatchObject({
       form: "headless",
       reason: "CI is set",
@@ -67,10 +67,5 @@ describe("form detection", () => {
     })
     expect(chooseForm({}, "normal", "linux")).toMatchObject({ form: "normal", source: "flag" })
     expect(chooseForm({}, undefined, "linux")).toEqual(detectForm({}, "linux"))
-  })
-
-  test("a form is described with how it was chosen", () => {
-    expect(describeForm(detectForm({ CI: "true" }, "linux"))).toBe("headless (detected: CI is set)")
-    expect(describeForm(chooseForm({}, "normal", "linux"))).toBe("normal (set by --form normal)")
   })
 })

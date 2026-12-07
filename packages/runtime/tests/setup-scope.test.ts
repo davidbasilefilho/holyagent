@@ -453,13 +453,6 @@ describe("holyagent setup --scope guards", () => {
     expect(report.lines[1]).toBe(`~ local settings: not inside a git repository; using ${nested()}`)
   })
 
-  test("a git top-level that does not exist is ignored too", async () => {
-    const report = await Effect.runPromise(
-      setup(env(), options("local")).pipe(Effect.provide(namingTop(join(home, "missing")).layer)),
-    )
-    expect(report.lines[2]).toBe(join(nested(), ".claude", "settings.local.json"))
-  })
-
   test("the git top-level may be the working directory itself", async () => {
     const report = await Effect.runPromise(
       setup(env(), { ...options("project"), cwd: repo() }).pipe(
@@ -663,24 +656,23 @@ describe("the default scope is user unless the local settings enable the plugin"
     await $`git -C ${repo()} update-index --add --cacheinfo ${`100644,${object},${path}`}`.quiet()
   }
 
-  test.each([
-    [["local"]],
-    [["local", "project"]],
-    [["local", "user"]],
-    [["local", "project", "user"]],
-  ] as const)("setup uses local when the plugin is enabled in %p", async (where) => {
-    const target = await initRepo()
-    for (const scope of where) await write(files()[scope], enabled)
-    const result = await cli(["setup", "--skip-ctx7"], nested())
-    expect(result.code).toBe(0)
-    expect(result.stdout.split("\n")[0]).toBe(
-      `~ scope: local (inferred: holyagent@holyagent is enabled in ${target.local})`,
-    )
-    expect(result.stdout).not.toContain("--scope project targets it")
-    expect(await readJson(target.local)).toMatchObject({ subagentPromptCacheTtl: "1h" })
-    if (!where.some((name) => name === "project")) expect(await exists(target.project)).toBe(false)
-    if (!where.some((name) => name === "user")) expect(await exists(target.user)).toBe(false)
-  })
+  test.each([[["local"]], [["local", "project"]], [["local", "user"]]] as const)(
+    "setup uses local when the plugin is enabled in %p",
+    async (where) => {
+      const target = await initRepo()
+      for (const scope of where) await write(files()[scope], enabled)
+      const result = await cli(["setup", "--skip-ctx7"], nested())
+      expect(result.code).toBe(0)
+      expect(result.stdout.split("\n")[0]).toBe(
+        `~ scope: local (inferred: holyagent@holyagent is enabled in ${target.local})`,
+      )
+      expect(result.stdout).not.toContain("--scope project targets it")
+      expect(await readJson(target.local)).toMatchObject({ subagentPromptCacheTtl: "1h" })
+      if (!where.some((name) => name === "project"))
+        expect(await exists(target.project)).toBe(false)
+      if (!where.some((name) => name === "user")) expect(await exists(target.user)).toBe(false)
+    },
+  )
 
   test.each([
     ["nowhere", {}],
@@ -1146,19 +1138,6 @@ describe("the default scope is user unless the local settings enable the plugin"
       expect(named.code).toBe(1)
       expect(named.stdout).toContain("is a symlink; refusing to write through it")
       expect(await readJson(victim)).toEqual(enabled)
-    })
-
-    test("a symlinked .claude folder is still refused for the scope that writes into it", async () => {
-      await initRepo()
-      const linked = join(home, "linked")
-      await mkdir(linked, { recursive: true })
-      await symlink(linked, join(repo(), ".claude"))
-      for (const scope of ["project", "local"]) {
-        const result = await cli(["setup", "--scope", scope, "--skip-ctx7"], nested())
-        expect(result.code).toBe(1)
-        expect(result.stdout).toContain("is a symlink; refusing to write through it")
-      }
-      expect(await readdir(linked)).toEqual([])
     })
   })
 

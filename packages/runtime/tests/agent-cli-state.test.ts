@@ -267,15 +267,23 @@ test("the packed npm package installs distinct human and structured agent CLIs",
       state: "Open",
       createdAt: "2026-11-23T11:07:33.227Z",
     }
-    const file = join(
+    // That release named the folder with the whole id; this one drops the `intent-` prefix.
+    const legacy = join(
       directory,
       ".holyagent",
       "intents",
       `${previous.slug}-${previous.id}`,
       "intent.json",
     )
-    await mkdir(dirname(file), { recursive: true })
-    await Bun.write(file, `${JSON.stringify(previous, null, 2)}\n`)
+    const file = join(
+      directory,
+      ".holyagent",
+      "intents",
+      `${previous.slug}-${previous.id.replace("intent-", "")}`,
+      "intent.json",
+    )
+    await mkdir(dirname(legacy), { recursive: true })
+    await Bun.write(legacy, `${JSON.stringify(previous, null, 2)}\n`)
     expect(
       toon(await agentCli("--project", directory, "intent", "show", previous.id)),
     ).toMatchObject({
@@ -283,7 +291,10 @@ test("the packed npm package installs distinct human and structured agent CLIs",
       objective: previous.objective,
       requirements: previous.requirements,
     })
-    const updated = { ...previous, objective: "Leave the original path in place", revision: 2 }
+    // The first access renamed the record to the new name.
+    expect(await Bun.file(legacy).exists()).toBe(false)
+    expect(await Bun.file(file).json()).toEqual(previous)
+    const updated = { ...previous, objective: "Update the record at its new path", revision: 2 }
     expect(
       toon(await agentCli("intent", "update", "--objective", updated.objective, "--material")),
     ).toMatchObject({ id: previous.id, objective: updated.objective, revision: 2 })
