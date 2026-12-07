@@ -9,7 +9,7 @@
     "Auto compaction stays Claude Code's default; setup writes no window.",
     "Work on a dev-based branch in a worktree with one PR to dev; behavior changes start in requirements/ and reach every family with coverage."
   ],
-  "revision": 4,
+  "revision": 5,
   "state": "Open",
   "goal": {
     "criteria": [
@@ -89,16 +89,16 @@
         "source": "addition",
         "why": "checkable",
         "kind": "check"
+      },
+      {
+        "id": "c13",
+        "text": "tem que reforçar a atualização dos intents/assignments",
+        "source": "user",
+        "kind": "check"
       }
     ],
-    "issued": 12,
-    "assumptions": [],
-    "baseline": {
-      "summary": "dev 12ef606 plugin 0.4.4: six observed orchestration failures (B1-B6, plus mid-turn answers condensed) and gates with one failing test",
-      "evidence": "/tmp/claude-0/s/241117338394/scratchpad/baseline.md",
-      "revision": 4,
-      "at": "2026-12-07T11:13:12.343Z"
-    }
+    "issued": 13,
+    "assumptions": []
   },
   "createdAt": "2026-12-07T11:04:47.078Z"
 }
