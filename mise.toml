@@ -6,17 +6,23 @@ bun = "1.4.5"
 hk = "2.15.0"
 # Package scripts and hk delegate to these tasks. Tools resolve from the frozen lockfile.
 
+# The heavy gates (type-check, lint, the full suite) run under the machine's heavy-check lease, so
+# parallel work trees queue them instead of running them all at once. The lease is a file in the OS
+# temp folder that dies with its process; `lease run` passes the command's exit code through.
+[vars]
+lease = "bun packages/runtime/src/cli/main.ts lease run --"
+
 [tasks.prepare]
 description = "Install the git hooks (skipped outside a git work tree, e.g. a `git archive` export)"
 run = "bun scripts/prepare.ts"
 
 [tasks.check]
 description = "Type-check the repository"
-run = "bunx --no-install tsrs --noEmit"
+run = "{{vars.lease}} bunx --no-install tsrs --noEmit"
 
 [tasks.lint]
 description = "Lint the repository with type-aware rules, without fixing"
-run = "bunx --no-install oxlint"
+run = "{{vars.lease}} bunx --no-install oxlint"
 
 [tasks."lint:fix"]
 description = "Lint the repository and write fixes (extra arguments go to Oxlint)"
@@ -31,15 +37,20 @@ description = "Check formatting without writing"
 run = "bunx --no-install oxfmt --check"
 
 [tasks.test]
+description = "Run the test suite under the heavy-check lease"
+run = "{{vars.lease}} bunx --no-install mise run test:run"
+
+[tasks."test:run"]
 # A 30 second default: git- and process-heavy tests run close to Bun's 5 second default on the CI
 # runners, and a slow test there is not a hung one. Files that set their own default restore this one.
 # Files run in parallel worker processes, slowest first by the committed per-file timings.
-description = "Run the test suite"
+# What `test` runs once it holds the lease; run it directly only where nothing else shares the machine.
+description = "Run the test suite without taking the lease"
 run = "bun test --timeout 30000 --parallel --timings=scripts/test-timings.json"
 
 [tasks."test:timings"]
 description = "Run the test suite and rewrite scripts/test-timings.json with the measured per-file durations"
-run = "bun test --timeout 30000 --parallel --timings=scripts/test-timings.json --update-timings"
+run = "{{vars.lease}} bun test --timeout 30000 --parallel --timings=scripts/test-timings.json --update-timings"
 
 [tasks."test:os"]
 # The macOS and Windows jobs run this instead of `test`; the Linux `check` job runs the full suite.

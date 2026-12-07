@@ -116,6 +116,24 @@ export class OwnershipConflict extends Data.TaggedError("OwnershipConflict")<{
   }
 }
 
+/**
+ * The writers already Running on this machine fill its budget (see `writerBudget`), so the
+ * Assignment stays Ready until one closes or the limit eases. The message names what to wait for.
+ */
+export class OverBudget extends Data.TaggedError("OverBudget")<{
+  readonly id: string
+  readonly running: number
+  readonly writers: number
+  readonly limit: "cores" | "memory" | "load" | "pinned"
+  readonly detail: string
+  readonly waitFor: string
+}> {
+  /** The description shown to the user. */
+  override get message() {
+    return `${this.id} stays Ready: ${this.running} writers are already Running on this machine and its budget is ${this.writers}, limited by ${this.limit} (${this.detail}). Wait for ${this.waitFor}, then dispatch it again by id`
+  }
+}
+
 /** A dependency is not Succeeded and accepted at the Assignment's Intent revision. */
 export class DependencyNotAccepted extends Data.TaggedError("DependencyNotAccepted")<{
   readonly id: string

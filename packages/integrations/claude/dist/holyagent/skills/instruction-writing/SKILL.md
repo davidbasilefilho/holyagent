@@ -13,7 +13,7 @@ The tag after each rule names its page of prompting guidance: S55 Sonnet 5.5, O5
 - Keep each prompt section in its own file, so a change touches one section and the assembled order stays fixed.
 - Give the full task, intent and constraints with the reason beside each rule, so the reader can apply it beyond the example. Say what to do rather than what to avoid, and scope each broad rule. (S5 by inference; BP)
 - Write calmly in imperative verbs, with no capital-letter emphasis or "if in doubt" defaults, which push models to overreach. Give a concrete threshold instead of "important" or "minor". (emphasis: BP, Opus 4.5 and 4.6, by inference; thresholds: S5 and O5, by inference)
-- Set effort through the route, the main control for how much the model thinks: "think less" does not reliably change it on Sonnet and Haiku 5.5, and "think carefully" is unneeded on Opus 5.5. (S55, H55, O55)
+- Set effort through the route, the main control for how much the model thinks, and never ask a model to think carefully, think hard or use maximum effort, in a prompt or a brief: "think less" does not reliably change it on Sonnet and Haiku 5.5, and "think carefully" is unneeded on Opus 5.5. (S55, H55, O55)
 - Ask for a short explanation or summary of actions, not the reasoning, which can trigger a refusal. (S55, O55)
 - Require a real check before "done" for runnable changes, not a syntax-only check or one that failed to start, and have the reader name any check it did not run. (S55, H55)
 - Leave out text that discourages tool use. Tell the reader to look up facts that may have changed (versions, flags, limits, prices) even when it feels sure, without searching every question. (S55, H55)

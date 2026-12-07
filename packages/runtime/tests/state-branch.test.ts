@@ -385,6 +385,87 @@ describe("the state branch", () => {
     }
   })
 
+  test("the brief names the work tree and branch the dispatch ran from and gives absolute ownership paths", async () => {
+    const dir = await seeded.create()
+    await createIntent(dir, "Ship the parser")
+    const tree = join(await scratch("holyagent-worktree-"), "tree")
+    await sh(dir, ["git", "worktree", "add", "-q", "-b", "feature", tree])
+    const id = await planAssignment(dir, "Build the parser", "src/parser.ts")
+
+    const started = await holy(tree, ["assignment", "dispatch"], { id })
+    expect(started.code).toBe(0)
+    const briefPath = /at (.+?\.md) with/.exec(started.stdout)?.[1]
+    expect(briefPath).toBeDefined()
+    const brief = await readFile(briefPath ?? "", "utf8")
+    const root = fromGitPath((await sh(tree, ["git", "rev-parse", "--show-toplevel"])).trim())
+    expect(brief).toContain(
+      `Work tree: ${root} (branch feature). This is the only place to read, edit and run commands`,
+    )
+    expect(brief).toContain(`- ${join(root, "src", "parser.ts")}`)
+    expect(brief).not.toContain("- src/parser.ts")
+    // The primary checkout is another tree: its path is not a place to work.
+    expect(brief).not.toContain(dir)
+  })
+
+  test("a dispatch over the writer budget stays Ready and says what to wait for; raising the budget starts it", async () => {
+    const dir = await seeded.create()
+    await createIntent(dir, "Ship the parser")
+    const first = await planAssignment(dir, "Build the parser", "src/parser.ts")
+    const second = await planAssignment(dir, "Build the lexer", "src/lexer.ts")
+    const pinned = (budget: string) => ({ HOLYAGENT_WRITER_BUDGET: budget })
+    const dispatchWith = (id: string, budget: string) =>
+      vcs(dir, ["assignment", "dispatch"], fakeGitHub({}).layer, { id }, pinned(budget))
+    expect((await dispatchWith(first, "1")).code).toBe(0)
+
+    const held = await dispatchWith(second, "1")
+    expect(held.code).toBe(3)
+    expect(held.stderr).toContain("OverBudget")
+    expect(held.stderr).toContain("stays Ready")
+    expect(held.stderr).toContain("HOLYAGENT_WRITER_BUDGET")
+    expect(held.stderr).toContain("a Running writer to close")
+    const shown = await holy(dir, ["assignment", "show", second])
+    expect(shown.stdout).toContain("Ready")
+    // The shared state holds no number of this machine.
+    const state = join(await stateTree(dir), ".holyagent")
+    for (const name of await readdir(state, { recursive: true })) {
+      const file = join(state, name)
+      if (!(await stat(file)).isFile()) continue
+      expect(await readFile(file, "utf8")).not.toMatch(/GiB|load average|HOLYAGENT_WRITER_BUDGET/)
+    }
+
+    // Any session can dispatch it once the budget allows.
+    expect((await dispatchWith(second, "2")).code).toBe(0)
+  })
+
+  test("a new draft dispatched over the writer budget is kept Ready under the id the refusal names", async () => {
+    const dir = await seeded.create()
+    await createIntent(dir, "Ship the parser")
+    const first = await planAssignment(dir, "Build the parser", "src/parser.ts")
+    const pinned = (budget: string) => ({ HOLYAGENT_WRITER_BUDGET: budget })
+    const dispatchWith = (input: object, budget: string) =>
+      vcs(dir, ["assignment", "dispatch"], fakeGitHub({}).layer, input, pinned(budget))
+    expect((await dispatchWith({ id: first }, "1")).code).toBe(0)
+
+    const held = await dispatchWith(
+      {
+        roleTask: "Worker.implementation",
+        objective: "Build the lexer",
+        criteria: [{ text: "works", blocking: true, dimension: "behavior" }],
+        evidence: ["tests"],
+        ownershipPaths: ["src/lexer.ts"],
+      },
+      "1",
+    )
+    expect(held.code).toBe(3)
+    const named = /(assignment-[a-z0-9-]+) stays Ready/.exec(held.stderr)?.[1]
+    expect(named).toBeDefined()
+    // The id in the refusal exists, Ready, so a later dispatch by id starts it.
+    expect((await holy(dir, ["assignment", "show", String(named)])).stdout).toContain("Ready")
+    const later = await dispatchWith({ id: String(named) }, "2")
+    expect(later.code).toBe(0)
+    expect((await holy(dir, ["assignment", "show", String(named)])).stdout).toContain("Running")
+  })
+
   test("the work tree of a Running writer is kept in the clone's local files, not in the shared record", async () => {
     const dir = await seeded.create()
     await createIntent(dir, "Ship the parser")

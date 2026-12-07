@@ -17,6 +17,6 @@ Before the first Intent of an unset project, ask the user once through `ask_user
 
 Then set the mode with `holyagent-cli state mode <mode>` through bash: it writes your global git config for this project (`--clone` for this clone only) and prints how to set the project file. Offer that file too, a change to the default branch through a PR, so the choice holds across machines and for everyone; if the user prefers not to touch the repository, keep the global entry. A mode moves no records, so change it only while the project holds none.
 
-## Handoff durability
+## State durability
 
-In branch state mode, push the state branch (`holyagent/state` by default) after each Assignment close and merge and before turn end, even without a source push. After each merge, on a new blocker and before the final response, replace the current status and open-items requirement in the Intent in place: include merged and open PRs and CI, the next concrete action, residuals and untried real-service checks. Write enough for a different harness to resume. The shared handoff command reads recorded state without changing it.
+In branch state mode, push the state branch (`holyagent/state` by default) after each Assignment close and merge and before turn end, even without a source push. After each merge, on a new blocker and before the final response, replace the current status and open-items requirement in the Intent in place: include merged and open PRs and CI, the next concrete action, residuals and untried real-service checks. Write enough for a different harness to resume.

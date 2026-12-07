@@ -2,15 +2,27 @@ import { Effect, Schema } from "effect"
 
 import { AcceptanceInput, acceptOn } from "./acceptance.ts"
 import { type Assignment, Outcome, settle } from "./assignment.ts"
+import { budgetBlock, type WriterBudget } from "./budget.ts"
 import { type Directive, directiveFor, type ExecutionConfig } from "./directive.ts"
 import { DirectStartRefused, InvalidTransition, SpecialistNotRecorded } from "./errors.ts"
 import { AgentId } from "./ids.ts"
 import { decodeInput } from "./input.ts"
 import { Text, Timestamp } from "./primitives.ts"
 import { type Change, findAssignment, findIntent, type Project } from "./project.ts"
-import { dispatchBlock } from "./readiness.ts"
+import { dispatchBlock, workTreeValue } from "./readiness.ts"
 import { Effort, Model, routeFor } from "./route.ts"
 import { bindSpecialist, pruneRegistry, type Registry, releaseSpecialist } from "./specialists.ts"
+
+/** Where a dispatch happens: what it needs beyond the records, read by the caller at use time. */
+export interface DispatchSite {
+  /**
+   * The top folder of the work tree it is dispatched from, to tell operational targets from its
+   * files.
+   */
+  readonly workTreeRoot?: string
+  /** The machine's writer budget; a writer over it is refused and stays Ready. */
+  readonly budget?: WriterBudget
+}
 
 /** The result of {@link dispatch}: the Running Assignment and how to run it. */
 export interface Dispatched extends Change {
@@ -22,10 +34,12 @@ export interface Dispatched extends Change {
  * Validates an Assignment (see {@link dispatchBlock}) and reserves it: Ready becomes Running and,
  * when the directive continues a warm specialist, that specialist is bound to it at once, so a
  * second dispatch cannot take it and its history is complete even if the launch is never recorded.
- * `workTree` is the key of the work tree it is dispatched from: it is recorded with the run, and
- * only Running writers of that work tree (or of an unknown one) can hold its paths. Specialists
- * that are idle past the cache window are dropped from the registry (see {@link pruneRegistry}). A
- * refusal changes nothing.
+ * `workTree` is the key of the work tree it is dispatched from: it is recorded with the run, with
+ * the work tree's root (`site.workTreeRoot`) next to it, and only Running writers of that work tree
+ * (or of an unknown one) can hold its paths. Specialists that are idle past the cache window are
+ * dropped from the registry (see {@link pruneRegistry}). With a `budget` in `site`, a writer that
+ * would exceed it is refused with OverBudget, after the other rules, and stays Ready. A refusal
+ * changes nothing.
  */
 export const dispatch = (
   project: Project,
@@ -34,14 +48,18 @@ export const dispatch = (
   now: string,
   config: ExecutionConfig,
   workTree?: string,
+  site: DispatchSite = {},
 ) =>
   Effect.gen(function* () {
     yield* decodeInput(Timestamp, now)
     const assignment = yield* findAssignment(project, assignmentId)
     // Specialists past the cache window can never be chosen again, so each dispatch drops them.
     const warm = pruneRegistry(registry, now, config.ttlMinutes)
-    const block = dispatchBlock(project, assignment, new Set(), workTree)
+    const block = dispatchBlock(project, assignment, new Set(), workTree, site.workTreeRoot)
     if (block !== undefined) return yield* block
+    const over =
+      site.budget === undefined ? undefined : budgetBlock(project, assignment, site.budget)
+    if (over !== undefined) return yield* over
     const directive = directiveFor(assignment, warm, now, config)
     const route = routeFor(assignment.roleTask)
     const running: Assignment = {
@@ -53,7 +71,7 @@ export const dispatch = (
         effort: route.effort,
         ...(config.intendedLaunch === undefined ? {} : { intendedLaunch: config.intendedLaunch }),
         startedAt: now,
-        ...(workTree === undefined ? {} : { workTree }),
+        ...(workTree === undefined ? {} : { workTree: workTreeValue(workTree, site.workTreeRoot) }),
       },
     }
     return {
@@ -87,6 +105,7 @@ export const startDirect = (
   assignmentId: string,
   now: string,
   workTree?: string,
+  workTreeRoot?: string,
 ) =>
   Effect.gen(function* () {
     yield* decodeInput(Timestamp, now)
@@ -98,7 +117,7 @@ export const startDirect = (
           ? `${assignment.roleTask} is a review, which an independent specialist gives`
           : "it names independentFrom, which an independent specialist must judge",
       })
-    const block = dispatchBlock(project, assignment, new Set(), workTree)
+    const block = dispatchBlock(project, assignment, new Set(), workTree, workTreeRoot)
     if (block !== undefined) return yield* block
     const { model, effort } = routeFor(assignment.roleTask)
     const running: Assignment = {
@@ -109,7 +128,7 @@ export const startDirect = (
         model,
         effort,
         startedAt: now,
-        ...(workTree === undefined ? {} : { workTree }),
+        ...(workTree === undefined ? {} : { workTree: workTreeValue(workTree, workTreeRoot) }),
       },
     }
     return { assignment: running, assignments: [running] } satisfies Change & {

@@ -147,7 +147,9 @@ const renderRequirements = (intent: IntentRequirements, shown: number) =>
  * until the whole stays within {@link CONTEXT_BUDGET}; the requirements stay whole while the status
  * can still give way, and only then are cut to the first ones that fit, with a note naming
  * `holyagent-cli intent show`. The `cloud` text, when given, is static and follows the core, and
- * the setup `notice`, when given, follows that; both count against the budget.
+ * the setup `notice`, when given, follows that; both count against the budget. `reminder` replaces
+ * the closing {@link SESSION_REMINDER} (an empty text leaves it out), so a harness with its own
+ * reminder is sized against the text it actually delivers.
  */
 export const sessionContext = (
   status: Readonly<Record<string, unknown>>,
@@ -156,6 +158,7 @@ export const sessionContext = (
   intent?: IntentRequirements,
   cloud?: string,
   notice?: string,
+  reminder: string = SESSION_REMINDER,
 ): string => {
   const head = [
     ...(core === undefined ? [] : [core]),
@@ -174,7 +177,7 @@ export const sessionContext = (
       render("holyagent status", status, rows, chars),
       ...(running === undefined ? [] : [render("holyagent reconcile", { running }, rows, chars)]),
       ...(wanted === undefined ? [] : [renderRequirements(wanted, shown)]),
-      SESSION_REMINDER,
+      ...(reminder === "" ? [] : [reminder]),
     ].join("\n\n")
   const fits = (text: string) => text.length <= CONTEXT_BUDGET
   const all = wanted?.requirements.length ?? 0

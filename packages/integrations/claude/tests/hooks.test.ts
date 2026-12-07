@@ -66,7 +66,16 @@ const cli = async (
   const result =
     await $`${process.execPath} --no-env-file ${bundle} ${args} < ${new Response(stdin)}`
       .cwd(cwd)
-      .env({ ...TELEMETRY_OFF, ...pathEnv([BUN_FOLDER]), HOME: home, USERPROFILE: home, ...env })
+      .env({
+        ...TELEMETRY_OFF,
+        ...pathEnv([BUN_FOLDER]),
+        HOME: home,
+        USERPROFILE: home,
+        // The test run's writer budget (scripts/test-setup.ts), so a busy machine does not refuse
+        // the writers a test dispatches.
+        HOLYAGENT_WRITER_BUDGET: process.env.HOLYAGENT_WRITER_BUDGET ?? "64",
+        ...env,
+      })
       .quiet()
       .nothrow()
   return {

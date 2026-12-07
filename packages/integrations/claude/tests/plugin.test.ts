@@ -700,7 +700,7 @@ describe("agents", () => {
       "Otherwise leave it unmerged and report what is missing",
       "Choose the repository method first",
       "retarget the next PR to the base, since its commits are no longer in the base's history: if the base's tree equals the merged PR's head tree, reconcile the next branch with `git merge -s ours <base>`",
-      "the PRs still waiting for authorization or a readiness condition, with the exact remaining reason",
+      "a PR waiting for authorization or a readiness condition with its exact reason",
     ])
       expect({ part, found: content.includes(part) }).toEqual({ part, found: true })
     const babysit = ownedSkill("babysit")?.content

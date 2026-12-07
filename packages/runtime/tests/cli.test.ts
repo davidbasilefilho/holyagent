@@ -733,9 +733,10 @@ describe("report and prompt", () => {
     const order = [
       "Role: Worker.implementation",
       "Objective: Build the parser",
+      `Work tree: ${project}`,
       "Scope:\n- the parser",
       "Constraints:\n- no deps",
-      "Ownership paths (write only here):\n- src/parser.ts",
+      `Ownership paths (write only here):\n- ${join(project, "src", "parser.ts")}`,
       "Acceptance criteria:\n- [blocking] parses (behavior)",
       "Required evidence:\n- tests",
       "End your report with an `evidence:` line",
