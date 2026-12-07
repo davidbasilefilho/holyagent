@@ -1,0 +1,52 @@
+{
+  "id": "assignment-0mxdnhxvr-rd8v",
+  "intentId": "intent-0mxdhjgpv-w5re",
+  "intentRevision": 4,
+  "roleTask": "Worker.implementation",
+  "slug": "fix-the-code-review-findings-of-pr-245",
+  "objective": "Fix the code review findings of PR #245 (branch feat/pi-providers, worktree /home/user/holyagent-pi-providers) and merge origin/dev (which gained the split hook and agent bundles of #243) into it. The review's reproduction scripts are /tmp/claude-0/s/241117338394/scratchpad/rv/a.ts and b.ts. Findings ledger: B1 open, B2 open, N1-N6 open (optional, fix them too, they are small).",
+  "state": "Running",
+  "scope": [],
+  "constraints": [
+    "No version-control writes: leave the merge and fixes staged and uncommitted; report changed paths and, per ledger entry, fixed or rejected with the reason",
+    "Do not edit packages/runtime/src/cli, packages/runtime/src/telemetry or packages/runtime/src/usage beyond what the dev merge requires; another change wires CLI commands there",
+    "4-core machine shared with another writer: targeted tests one suite at a time, never the full suite or verify; gates as PATH=$HOME/.local/bin:$PATH bunx --no-install mise run <task>; tests that call lease run use their own TMPDIR"
+  ],
+  "criteria": [
+    {
+      "text": "B1: on the evidence-ranked path the selection reason and the thread outcome agree with the chosen route: either the writer-independence rule applies to the ranked candidates, or the writer clause and its note are left out when the path is ranked, matching docs/routing-evidence.md; a test reproduces a.ts's case (Reviewer.code, codex+zai, evidence ranks Codex first, affinity on Codex) and fails before the fix",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "B2: on the ranked path a thread whose dispatched candidate model differs from the provider's table-row model keeps its affinity while still eligible, and the launch gate accepts that launch after an order shift; a test reproduces b.ts's case and fails before the fix",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Optional findings fixed with tests: N1 a non-string header value cannot throw in quota parsing; N2 a later cooldown never shortens an earlier, longer one; N3 Retry-After in HTTP-date form is parsed; N4 per-minute rate-limit resets (under a few minutes) are not recorded as quota resets; N5 a failover launch the gate accepts updates the thread's affinity record; N6 a non-routed (Claude host) dispatch writes no affinity file",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "origin/dev is merged with no conflict markers; routing, routing-affinity, failover, provider, Pi, instructions, coverage and budget tests pass; mise run build has no drift; mise run check, lint and fmt:check pass",
+      "blocking": true,
+      "dimension": "tests"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "packages",
+    "docs",
+    "scripts"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "agentId": "af7012cf2744ec4dc",
+    "model": "sonnet",
+    "effort": "high",
+    "startedAt": "2026-12-07T19:15:55.719Z"
+  },
+  "createdAt": "2026-12-07T19:15:55.719Z"
+}
