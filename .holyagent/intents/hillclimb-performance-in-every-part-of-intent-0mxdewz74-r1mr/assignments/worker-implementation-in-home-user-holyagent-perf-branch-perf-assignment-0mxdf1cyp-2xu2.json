@@ -1,0 +1,59 @@
+{
+  "id": "assignment-0mxdf1cyp-2xu2",
+  "intentId": "intent-0mxdewz74-r1mr",
+  "intentRevision": 3,
+  "roleTask": "Worker.implementation",
+  "slug": "in-home-user-holyagent-perf-branch-perf",
+  "objective": "In /home/user/holyagent-perf (branch perf/hooks-and-cli at origin/dev), stop running the same tests in CI three times. The maintainer decided: the full suite runs once, in the check job (Linux); macos and windows run only the tests whose result can depend on the OS. The analysis is in /tmp/claude-0/s/241117338394/scratchpad/report-CI.md and the measured CI baseline is in /home/user/holyagent-perf-bench/ci/ci-baseline.md: windows median 1391 s (Test 1294 s), macos 430 s, check 288 s, over 9 runs. Build the OS list from that report's candidates, but read each test file and keep a file only when its assertions really depend on the host OS. Drop files that only inject a fake platform. When in doubt keep the file, so Windows-only breakage still gets caught. Implement: (1) a tracked list file, scripts/os-sensitive-tests.txt; (2) a mise task test:os that runs a Bun script reading the list and calling bun test --timeout 30000 on those files, with no shell globbing so Windows quoting is safe; (3) validation.yml: macos runs mise run test:os instead of mise run verify, since type-check, lint and format are platform-independent and check runs them; windows runs test:os, and the subset step and the T3 no-clobber step fold into the list; keep the Windows SDK Manager observation step; add a bun install cache keyed on bun.lock to the windows job if it is safe and SHA-pinned; (4) a test in scripts/workflows.test.ts that every listed file exists and that the job ids check, windows, installers, branch-model and version still exist; (5) docs/development.md describing the split. Do not change publish.yml's re-validation on push; that waits for the maintainer. Keep every external action SHA-pinned with its version comment, and keep contents: write only where it is now. Run mise run test:os locally and report its duration, and run mise run verify.",
+  "state": "Running",
+  "scope": [],
+  "constraints": [],
+  "criteria": [
+    {
+      "text": "check runs the full suite once; macos and windows run only test:os from scripts/os-sensitive-tests.txt, and no full-suite or static-gate step repeats on them",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Each listed file is justified by a real OS-dependent assertion read in its body, and each candidate left out names why",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Required job ids, SHA pinning and permissions are unchanged, guarded by a test, and mise run verify passes",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "A test fails when a listed file is missing",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "Local test:os duration is reported next to the full-suite duration",
+      "blocking": false,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    ".github/workflows",
+    "mise.toml",
+    "scripts/os-sensitive-tests.txt",
+    "scripts/test-os.ts",
+    "scripts/workflows.test.ts",
+    "docs/development.md"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "serves": [
+    "c4",
+    "c5"
+  ],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "high",
+    "startedAt": "2026-12-07T15:19:05.185Z"
+  },
+  "createdAt": "2026-12-07T15:19:05.185Z"
+}
