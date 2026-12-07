@@ -98,7 +98,13 @@
       }
     ],
     "issued": 13,
-    "assumptions": []
+    "assumptions": [],
+    "baseline": {
+      "summary": "dev 12ef606 plugin 0.4.4: observed orchestration failures B1-B7 and gates with one failing test",
+      "evidence": "/tmp/claude-0/s/241117338394/scratchpad/baseline.md",
+      "revision": 5,
+      "at": "2026-12-07T11:13:19.932Z"
+    }
   },
   "createdAt": "2026-12-07T11:04:47.078Z"
 }
