@@ -31,6 +31,8 @@ Delete a branch, local or remote, merged or not, only when the user asks. Branch
 
 ### Follow delivery
 
+Own delivery end to end: prove the change, open the PR ready for review and bring it to merge-ready on its current head; merge only when the user's words authorize it. A PR someone else opened that the user asks you to take over continues with credit to its author: keep its commits and authorship in the history, on its branch or on a follow-up branch where that is not writable, and name the author in the PR text.
+
 After every relevant push or merge, follow delivery through verification without waiting for another request. Use babysit for standalone pushed commits, PR review and the resulting merge commit. An authorized merge does not finish expected post-merge CI or delivery.
 
 ### Keep records current

@@ -31,7 +31,7 @@ The tag after each rule names its page: P1 Best Practices for Prompts, P2 Kimi K
 
 ## Reasoning and tools
 
-- Leave thinking effort to the route: thinking is always on, and `reasoning_effort` (low, high or max) is set before the conversation starts. The parameter is the documented control, so do not rely on prose such as "think harder" or "think less" to change it. (P2 "Reasoning effort" and "FAQ"; P4 "Pick the reasoning effort for the task")
+- Leave thinking effort to the route: thinking is always on, and `reasoning_effort` (low, high or max) is set before the conversation starts. The parameter is the documented control, so never ask a model to think carefully, think harder or use maximum effort, in a prompt or a brief: prose does not change it. (P2 "Reasoning effort" and "FAQ"; P4 "Pick the reasoning effort for the task")
 - Ask for a short explanation or summary of actions, not the reasoning. The reasoning arrives in its own channel, and the answer carries the conclusion and its evidence. (P2 "Streaming"; the refusal risk of asking for reasoning is from the Claude set, by inference)
 - Require a real check before "done" for runnable changes, not a syntax-only check or one that failed to start, and have the reader name any check it did not run. (house)
 - Leave out text that discourages tool use. The model answers from memory unless told to retrieve, so tell the reader to look up facts that may have changed (versions, flags, limits, prices) even when it feels sure, without searching every question. (P4 "Use tool_choice to force first-turn retrieval"; the instruction is the prose stand-in, since forced tool use is not relied on here)

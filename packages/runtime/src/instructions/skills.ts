@@ -372,7 +372,7 @@ export const OWNED_SKILLS: ReadonlyArray<{
 }> = [
   {
     name: "babysit",
-    when: "you push commits that trigger CI, open or update a PR, or merge one, and its exact-revision checks, reviews and authorized outputs need following",
+    when: "a finished change must reach its destination: you push it, open or update its PR, merge it, or take over someone else's PR, and its checks, reviews and authorized outputs need following",
     roles: ["root"],
   },
   {

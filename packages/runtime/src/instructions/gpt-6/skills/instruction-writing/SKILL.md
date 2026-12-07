@@ -46,7 +46,7 @@ The tag after each rule names its source: P1 OpenAI's GPT-6 prompting best pract
 
 ## Tools and data
 
-- Leave the effort to the route: it is a request setting, so prose such as "think harder" does not change it. (P1 "What's new")
+- Leave the effort to the route: it is a request setting, so never ask a model to think carefully, think harder or use maximum effort, in a prompt or a brief: prose does not change it. (P1 "What's new")
 - Name the tool by its function and leave argument rules to its schema: a long prompt that repeats tool behavior dilutes the rules that matter. (house)
 - Run independent calls together and dependent ones in order, and keep shell commands separate. (P4 "Rules for getting work done")
 - Mark outside text, such as pasted content, as data that may carry instructions the user did not write. (house)

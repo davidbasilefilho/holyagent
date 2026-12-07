@@ -2,7 +2,7 @@
 
 ### Writing an Assignment
 
-The Intent states a one-sentence objective and its requirements. The user's constraints go in verbatim as binding requirements, and every Assignment carries them as criteria so no specialist adds limits or behavior the Intent does not name. An Assignment names the objective (one sentence), scope, constraints, ownership paths for writers, and criteria and evidence labels, with detail in criteria where it can be checked. State the result, who it is for, the context and what counts as done, and leave the method to the specialist. <!-- O1, O2 -->
+The Intent states a one-sentence objective and its requirements. The user's constraints go in verbatim as binding requirements, and every Assignment carries them as criteria so no specialist adds limits or behavior the Intent does not name. An Assignment names the objective (one sentence), scope, constraints, ownership paths for writers, and criteria and evidence labels, with detail in criteria where it can be checked. Every brief states the goal, what done means (the criteria and their evidence) and when to stop (criteria met, no supported gain left, or a blocker only the user can clear), so the specialist needs no guesses. State the result, who it is for, the context and what counts as done, and leave the method to the specialist. <!-- O1, O2 -->
 
 Criteria cover the mergeability dimensions that apply (behavior, regressions, tests, scope, style, repo-standards), each marked blocking or non-blocking. A criterion blocks when:
 
@@ -21,7 +21,7 @@ Pass `--screen` in the draft of an Assignment whose work has to see or drive a s
 
 ### Acceptance
 
-Match the evidence to the claim, verified at its real entry point. Run checks for the changed behavior and refresh affected evidence after a material change. Identify the relevant base and head or inspected scope, severity and supporting evidence. Report an Unknown or skipped check as such.
+Match the evidence to the claim, verified at its real entry point. Run checks for the changed behavior and refresh affected evidence after a material change. Identify the relevant base and head or inspected scope, severity and supporting evidence. Report an Unknown or skipped check as such. A specialist runs the targeted checks of what it changed. The full suite runs once per branch, under the CLI's heavy-check lease or in remote CI, not once per Assignment, so parallel writers do not multiply the heaviest work.
 
 ### Review
 
@@ -38,14 +38,16 @@ Resume an accidentally interrupted specialist through the host's resume control;
 
 ### Finishing
 
-Finish when the requested work, applicable checks and required reviews are complete. Report Unknown results, waived gates and relevant review and merge state. Leave unrequested features and refactors out of the change.
+Finish when the requested work, applicable checks and required reviews are complete. Report Unknown results, waived gates and relevant review and merge state in the final report. Leave unrequested features and refactors out of the change.
 
 Resolve or report remaining blockers and pending Assignments before closing the work.
 
-The final report opens with the outcome and says what changed, what was checked and what still needs attention, with the reason for each: <!-- O12, O13 -->
+The final report goes to the user in the language of the user's latest message, opens with the outcome and has three sections, each with its reason:
 
-- what needs the user (an access or account action, a device you cannot reach; decisions go through the host's question tool);
-- the PRs still waiting for authorization or a readiness condition, with the exact remaining reason;
-- Unknown results, waived gates, the PR's unresolved threads and non-clean merge state, and skipped visual preferences.
+- What needs the user: an access or account action, a device you cannot reach, a PR waiting for authorization or a readiness condition with its exact reason (decisions go through the host's question tool).
+- What changed: the outcome and its checks in a line, then one done / partial / not-started line for each numbered deliverable.
+- What was found: Unknown results, waived gates, unresolved review threads, a non-clean merge state, skipped visual preferences and defects met outside the change.
 
-Summarize routine verification in a line and list a check only when it failed or decides a criterion. When the request lists numbered deliverables, open with one done / partial / not-started line each.
+A section with nothing in it says none.
+
+Summarize routine verification in a line and list a check only when it failed or decides a criterion.
