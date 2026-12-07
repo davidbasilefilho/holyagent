@@ -9,6 +9,7 @@
     "Ships in 0.3.0 as release/0.3.0/fix/cloud-session-branch, stacked on release/0.3.0/feat/root-own-judgement."
   ],
   "revision": 1,
-  "state": "Open",
+  "state": "Closed",
+  "closeReason": "Audit 2026-12-07: landed ( PRs #95, #100 (in main via #98) )",
   "createdAt": "2026-11-09T12:01:35.470Z"
 }
