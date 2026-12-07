@@ -5,7 +5,7 @@
   "roleTask": "Worker.implementation",
   "slug": "fix-the-code-review-findings-of-pr-245",
   "objective": "Fix the code review findings of PR #245 (branch feat/pi-providers, worktree /home/user/holyagent-pi-providers) and merge origin/dev (which gained the split hook and agent bundles of #243) into it. The review's reproduction scripts are /tmp/claude-0/s/241117338394/scratchpad/rv/a.ts and b.ts. Findings ledger: B1 open, B2 open, N1-N6 open (optional, fix them too, they are small).",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [],
   "constraints": [
     "No version-control writes: leave the merge and fixes staged and uncommitted; report changed paths and, per ledger entry, fixed or rejected with the reason",
@@ -43,10 +43,12 @@
   "dependencies": [],
   "independentFrom": [],
   "specialist": {
-    "agentId": "af7012cf2744ec4dc",
+    "agentId": "a204fe13ccd4a442e",
     "model": "sonnet",
     "effort": "high",
-    "startedAt": "2026-12-07T19:15:55.719Z"
+    "startedAt": "2026-12-07T19:15:55.719Z",
+    "finishedAt": "2026-12-07T19:22:50.907Z"
   },
+  "result": "Merged origin/dev and fixed B1, B2 and N1-N6 of the #245 review; the root committed it as 6f012b2.\nevidence:\nB1: routing-affinity.test.ts \"a reviewer's reason and thread outcome agree with the evidence winner, with no writer clause\" failed before the fix and passes; a.ts shows the ranked Codex route kept with no writer clause.\nB2: routing-affinity.test.ts \"a thread dispatched on a candidate model other than its provider's table row keeps its route\" failed before and passes; b.ts shows the gate keeping opencode-go/minimax-m3.1-flash after the order shift.\nOptional findings fixed with tests: N1 and N4 in routing-affinity.test.ts, N2 and N3 in pi/new-providers.test.ts, N5 and N6 in failover.test.ts; each failed before its fix and passes.\norigin/dev is merged with no conflict markers; routing, routing-affinity, failover, provider, Pi, instructions, coverage and budget tests pass; mise run build has no drift; mise run check, lint and fmt:check pass: no unmerged paths; all listed suites exit 0; the gates exit 0.\n",
   "createdAt": "2026-12-07T19:15:55.719Z"
 }
