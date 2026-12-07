@@ -33,8 +33,19 @@ run = "bunx --no-install oxfmt --check"
 [tasks.test]
 # A 30 second default: git- and process-heavy tests run close to Bun's 5 second default on the CI
 # runners, and a slow test there is not a hung one. Files that set their own default restore this one.
+# Files run in parallel worker processes, slowest first by the committed per-file timings.
 description = "Run the test suite"
-run = "bun test --timeout 30000"
+run = "bun test --timeout 30000 --parallel --timings=scripts/test-timings.json"
+
+[tasks."test:timings"]
+description = "Run the test suite and rewrite scripts/test-timings.json with the measured per-file durations"
+run = "bun test --timeout 30000 --parallel --timings=scripts/test-timings.json --update-timings"
+
+[tasks."test:os"]
+# The macOS and Windows jobs run this instead of `test`; the Linux `check` job runs the full suite.
+# The script passes the listed files to `bun test` as arguments, so no shell globs or quotes them.
+description = "Run only the test files whose result can depend on the host OS (scripts/os-sensitive-tests.txt)"
+run = "bun scripts/test-os.ts"
 
 [tasks.build]
 description = "Generate integrations and the Codex skill payload from the instruction and runtime sources"
