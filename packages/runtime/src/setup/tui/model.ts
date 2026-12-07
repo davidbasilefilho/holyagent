@@ -1,4 +1,4 @@
-import type { PiProvider } from "../../config/schema.ts"
+import { PiProvider } from "../../config/schema.ts"
 import { resultHeadline, summarizeResult } from "./result.ts"
 import { cells, clip, pad, wrap, wrapItems } from "./text.ts"
 import { glyphs, type Look, type Tone } from "./theme.ts"
@@ -133,6 +133,9 @@ const capabilityOf = (row: RowId, offer: Offer) =>
 const providerName: Record<PiProvider, string> = {
   "kimi-coding-global": "Kimi for Coding (global)",
   "openai-codex": "OpenAI Codex (ChatGPT)",
+  minimax: "MiniMax (M4 and M3.1 Flash)",
+  zai: "Z.ai (GLM-5.4 and GLM-5.3-Flash)",
+  "opencode-go": "OpenCode Go (MiniMax and GLM)",
 }
 
 const providerOf = (row: RowId, offer: Offer) =>
@@ -258,11 +261,8 @@ const toggleProvider = (choices: Choices, id: PiProvider): Choices => {
 }
 
 const toggled = (choices: Choices, row: RowId): Choices => {
-  if (row === "provider:kimi-coding-global" || row === "provider:openai-codex")
-    return toggleProvider(
-      choices,
-      row === "provider:openai-codex" ? "openai-codex" : "kimi-coding-global",
-    )
+  const provider = PiProvider.literals.find((id) => row === `provider:${id}`)
+  if (provider !== undefined) return toggleProvider(choices, provider)
   if (
     choices.harnesses !== undefined &&
     (row === "enablePi" || row === "enableClaude" || row === "enableCodex")

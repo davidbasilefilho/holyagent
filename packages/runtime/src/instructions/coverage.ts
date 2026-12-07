@@ -1152,7 +1152,9 @@ const EXISTING_COVERAGE = {
       phrase: "Include only necessary, durable and non-obvious constraints",
     },
   },
-} satisfies Readonly<Record<Exclude<Family, "gpt-6.2">, Readonly<Record<string, Coverage>>>>
+} satisfies Readonly<
+  Record<Exclude<Family, "gpt-6.2" | "minimax-m4" | "glm-5.4">, Readonly<Record<string, Coverage>>>
+>
 
 const EVIDENCE_AND_STEERING = {
   "R-INTERPRET-REQUEST": {
@@ -1315,6 +1317,17 @@ const LIBRARIAN_WEB = {
   },
 } as const satisfies Record<string, Record<string, Coverage>>
 
+/**
+ * The librarians' web tools in the Pi families whose providers offer none (MiniMax and Z.ai), which
+ * read `pi-web-kit`'s tools.
+ */
+const LIBRARIAN_WEB_KIT = {
+  "R-LIBRARIAN-WEB": {
+    section: "roles/librarian/lookup/method.md",
+    phrase: "the search tool (`web_search` from `pi-web-kit`)",
+  },
+} as const satisfies Record<string, Coverage>
+
 /** The session reminder each family's hook adds at session start. */
 const reminder = (family: Family): Record<string, Coverage> => ({
   "R-REMINDER": {
@@ -1415,7 +1428,9 @@ const ORCHESTRATION_COVERAGE = {
  * earlier one for the same id, and each phrase is specific to the new wording, so the old text
  * fails it.
  */
-const REVISED: Readonly<Record<Family, Readonly<Record<string, Coverage>>>> = {
+const REVISED: Readonly<
+  Record<Exclude<Family, "minimax-m4" | "glm-5.4">, Readonly<Record<string, Coverage>>>
+> = {
   "claude-5.5": {
     "R-ACK": { section: "root/user-messages.md", phrase: "mid-turn with one short line" },
     "R-BRANCH-ASSIGNED": {
@@ -1910,7 +1925,36 @@ const REVISED: Readonly<Record<Family, Readonly<Record<string, Coverage>>>> = {
   },
 }
 
-/** Requirement anchors for each family; GPT-6.2 reuses unchanged anchors from GPT-6. */
+/**
+ * The anchors of the families that start from Kimi K3.1's text, before their own web tools and
+ * reminder. The review's revised entries of Kimi K3.1 are added where each family is listed.
+ */
+const KIMI_BASED = {
+  ...EXISTING_COVERAGE["kimi-k3.1"],
+  ...EVIDENCE_AND_STEERING,
+  ...CONSOLIDATED,
+  ...DELIVERY_COVERAGE,
+  ...ANSWER_COVERAGE,
+  ...ORCHESTRATION_COVERAGE,
+  "R-PERFORMANCE-ROUTE": {
+    section: "root/skills.md",
+    phrase:
+      "record the starting state (the original baseline, or the empty state plus written criteria for something new)",
+  },
+  "R-HILLCLIMB-ORCHESTRATE": {
+    section: "root/skills.md",
+    phrase: "judge each delivery against the locked criteria with evidence",
+  },
+  "R-GOAL-RECORD": {
+    section: "root/skills.md",
+    phrase: "with `intent baseline` (a summary, and the record's path as `--evidence`)",
+  },
+} as const satisfies Record<string, Coverage>
+
+/**
+ * Requirement anchors for each family; GPT-6.2 reuses unchanged anchors from GPT-6, and MiniMax M4
+ * and GLM-5.4 reuse those of Kimi K3.1, whose text they start from.
+ */
 export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<string, Coverage>>>> = {
   "claude-5.5": {
     ...EXISTING_COVERAGE["claude-5.5"],
@@ -1980,6 +2024,18 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     ...ORCHESTRATION_COVERAGE,
     ...LIBRARIAN_WEB["kimi-k3.1"],
     ...reminder("kimi-k3.1"),
+    ...REVISED["kimi-k3.1"],
+  },
+  "minimax-m4": {
+    ...KIMI_BASED,
+    ...LIBRARIAN_WEB_KIT,
+    ...reminder("minimax-m4"),
+    ...REVISED["kimi-k3.1"],
+  },
+  "glm-5.4": {
+    ...KIMI_BASED,
+    ...LIBRARIAN_WEB_KIT,
+    ...reminder("glm-5.4"),
     ...REVISED["kimi-k3.1"],
   },
 }

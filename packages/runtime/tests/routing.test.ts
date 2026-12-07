@@ -176,13 +176,13 @@ describe("Pi policy routes", () => {
         routes: { "Explorer.map": { provider: "openai-codex" } },
       },
     })
-    expect(routeModel(config, "Explorer.map").spec).toBe("openai-codex/gpt-6-luna:low")
+    expect(routeModel(config, "Explorer.map").spec).toBe("openai-codex/gpt-6.2-sol:medium")
     expect(routeModel(config, "Explorer.map", { screen: true }).spec).toBe(
       "openai-codex/gpt-6.1-terra:medium",
     )
     expect(routeModel(config, "root").provider).toBe("kimi-coding")
   })
-  test("activates fast root only on explicit profile and honors row overrides", async () => {
+  test("the fast profile never changes the root and honors row overrides", async () => {
     const normal = await decode({ pi: { provider: "openai-codex" } })
     const fast = await decode({ pi: { provider: "openai-codex", profile: "fast" } })
     const overridden = await decode({
@@ -193,7 +193,8 @@ describe("Pi policy routes", () => {
       },
     })
     expect(routeModel(normal, "root").model).toBe("gpt-6.2-sol")
-    expect(routeModel(fast, "root").model).toBe("gpt-6.1-terra")
+    expect(routeModel(fast, "root").model).toBe("gpt-6.2-sol")
+    expect(routeModel(fast, "root").spec).toBe(routeModel(normal, "root").spec)
     expect(routeModel(overridden, "root").spec).toBe("openai-codex/gpt-6.1-sol:medium")
   })
   test("distinguishes exposed, disabled and unobserved native search", () => {

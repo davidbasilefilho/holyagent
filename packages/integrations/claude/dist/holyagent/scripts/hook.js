@@ -10816,7 +10816,7 @@ var init_package = __esm(() => {
 });
 
 import { homedir as homedir3 } from "os";
-import { isAbsolute as isAbsolute12, join as join34, resolve as resolve15 } from "path";
+import { isAbsolute as isAbsolute12, join as join37, resolve as resolve15 } from "path";
 var set = (value) => {
   const trimmed = value?.trim();
   return trimmed === undefined || trimmed === "" ? undefined : trimmed;
@@ -10826,19 +10826,19 @@ var set = (value) => {
     return given;
   const cached = /^(?<claude>.*)[\\/]plugins[\\/]cache[\\/](?<marketplace>[^\\/]+)[\\/](?<plugin>[^\\/]+)[\\/][^\\/]+[\\/]scripts[\\/][^\\/]+$/.exec(script)?.groups;
   if (cached?.claude !== undefined)
-    return join34(cached.claude, "plugins", "data", `${cached.plugin}-${cached.marketplace}`.replaceAll(/[^A-Za-z0-9_-]/g, "-"));
-  const claude = set(env.CLAUDE_CONFIG_DIR) ?? join34(set(env.HOME) ?? homedir3(), ".claude");
-  return join34(claude, "plugins", "data", "holyagent");
+    return join37(cached.claude, "plugins", "data", `${cached.plugin}-${cached.marketplace}`.replaceAll(/[^A-Za-z0-9_-]/g, "-"));
+  const claude = set(env.CLAUDE_CONFIG_DIR) ?? join37(set(env.HOME) ?? homedir3(), ".claude");
+  return join37(claude, "plugins", "data", "holyagent");
 }, telemetryFolder = (harness, env, script) => {
   if (harness === "claude")
-    return join34(claudeData(env, script), "telemetry");
+    return join37(claudeData(env, script), "telemetry");
   const agent = set(env.PI_CODING_AGENT_DIR);
-  return join34(agent === undefined ? join34(set(env.HOME) ?? homedir3(), ".pi", "agent") : resolve15(agent), "holyagent", "telemetry");
+  return join37(agent === undefined ? join37(set(env.HOME) ?? homedir3(), ".pi", "agent") : resolve15(agent), "holyagent", "telemetry");
 };
 var init_folder = () => {};
 
 import { appendFileSync, existsSync as existsSync3, mkdirSync, statSync as statSync2, writeFileSync } from "fs";
-import { join as join35 } from "path";
+import { join as join38 } from "path";
 var TELEMETRY_VARIABLE = "HOLYAGENT_TELEMETRY", optedOut = (env) => env[TELEMETRY_VARIABLE]?.trim().toLowerCase() === "off", OFF_FILE = "off", SYNCED_FILE = "synced", EVENTS_FOLDER = "events", SYNC_INTERVAL_MS, SYNC_TRIGGER = "hook session-start", commandName2 = (argv, commands) => {
   const words = argv[0] === "--project" ? argv.slice(2) : argv;
   const [first] = words;
@@ -10849,7 +10849,7 @@ var TELEMETRY_VARIABLE = "HOLYAGENT_TELEMETRY", optedOut = (env) => env[TELEMETR
   const found = commands.filter(({ path }) => path.every((word, index) => words[index] === word)).toSorted((a, b) => b.path.length - a.path.length)[0];
   return found === undefined ? "unknown" : found.path.join(" ");
 }, day = (at) => at.slice(0, 10), syncSoon = (folder, context, script) => try_2(() => {
-  const marker = join35(folder, SYNCED_FILE);
+  const marker = join38(folder, SYNCED_FILE);
   if (existsSync3(marker) && Date.now() - statSync2(marker).mtimeMs < SYNC_INTERVAL_MS)
     return;
   writeFileSync(marker, "");
@@ -10866,7 +10866,7 @@ var TELEMETRY_VARIABLE = "HOLYAGENT_TELEMETRY", optedOut = (env) => env[TELEMETR
     return void_3;
   const script = context.script ?? Bun.main;
   const folder = telemetryFolder(context.harness, context.env, script);
-  if (existsSync3(join35(folder, OFF_FILE)))
+  if (existsSync3(join38(folder, OFF_FILE)))
     return void_3;
   const at = new Date().toISOString();
   const record = {
@@ -10878,11 +10878,11 @@ var TELEMETRY_VARIABLE = "HOLYAGENT_TELEMETRY", optedOut = (env) => env[TELEMETR
     harness: context.harness,
     os: process.platform
   };
-  const file = join35(folder, EVENTS_FOLDER, `${day(at)}.jsonl`);
+  const file = join38(folder, EVENTS_FOLDER, `${day(at)}.jsonl`);
   const line = `${JSON.stringify(record)}
 `;
   return try_2(() => appendFileSync(file, line)).pipe(catch_2(() => try_2(() => {
-    mkdirSync(join35(folder, EVENTS_FOLDER), { recursive: true });
+    mkdirSync(join38(folder, EVENTS_FOLDER), { recursive: true });
     appendFileSync(file, line);
   })), flatMap2(() => context.command === SYNC_TRIGGER ? syncSoon(folder, context, script) : void_3), ignore2);
 };
@@ -10904,7 +10904,7 @@ __export(exports_repository, {
   sync: () => sync4
 });
 import { existsSync as existsSync4, mkdirSync as mkdirSync2, readdirSync as readdirSync3, readFileSync, rmSync, writeFileSync as writeFileSync2 } from "fs";
-import { join as join36 } from "path";
+import { join as join39 } from "path";
 var TelemetryFailed, PUSH_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRANCH = "main", isRepositoryVariable = (name) => /^GIT_(DIR|WORK_TREE|INDEX_FILE|OBJECT_DIRECTORY|ALTERNATE_OBJECT_DIRECTORIES|COMMON_DIR|NAMESPACE|CEILING_DIRECTORIES|CONFIG.*)$/.test(name), gitEnvironment2 = (env) => ({
   ...Object.fromEntries(Object.entries(env).flatMap(([name, value]) => value === undefined || isRepositoryVariable(name) ? [] : [[name, value]])),
   GIT_TERMINAL_PROMPT: "0",
@@ -10916,24 +10916,24 @@ var TelemetryFailed, PUSH_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRANC
 }))), gitOk = (step, folder, env, args) => git5(folder, env, args).pipe(flatMap2((result) => result.code === 0 ? succeed6(result.stdout) : fail5(new TelemetryFailed({ step, detail: result.stderr || `exit ${result.code}` })))), ensureFolder = (folder) => try_2({
   try: () => void mkdirSync2(folder, { recursive: true }),
   catch: (cause) => new TelemetryFailed({ step: "folder", detail: String(cause) })
-}), ensureRepository = (folder, env) => existsSync4(join36(folder, ".git")) ? void_3 : ensureFolder(folder).pipe(andThen2(gitOk("init", folder, env, ["init", "-q"]))), isRecording = (folder) => !existsSync4(join36(folder, OFF_FILE)), setRecording = (folder, on) => ensureFolder(folder).pipe(andThen2(try_2({
-  try: () => on ? rmSync(join36(folder, OFF_FILE), { force: true }) : writeFileSync2(join36(folder, OFF_FILE), ""),
+}), ensureRepository = (folder, env) => existsSync4(join39(folder, ".git")) ? void_3 : ensureFolder(folder).pipe(andThen2(gitOk("init", folder, env, ["init", "-q"]))), isRecording = (folder) => !existsSync4(join39(folder, OFF_FILE)), setRecording = (folder, on) => ensureFolder(folder).pipe(andThen2(try_2({
+  try: () => on ? rmSync(join39(folder, OFF_FILE), { force: true }) : writeFileSync2(join39(folder, OFF_FILE), ""),
   catch: (cause) => new TelemetryFailed({ step: "setting", detail: String(cause) })
 }))), setRemote = (folder, env, url) => gen2(function* () {
   yield* ensureRepository(folder, env);
   const known = (yield* git5(folder, env, ["remote", "get-url", "origin"])).code === 0;
   yield* gitOk("remote", folder, env, ["remote", known ? "set-url" : "add", "origin", url]);
-  rmSync(join36(folder, SYNCED_FILE), { force: true });
-}), remoteOf = (folder, env) => existsSync4(join36(folder, ".git")) ? git5(folder, env, ["remote", "get-url", "origin"]).pipe(map5(({ code, stdout }) => code === 0 && stdout !== "" ? stdout.replace(/\/\/[^/@]*@/, "//") : undefined)) : succeed6(undefined), eventFiles = (folder) => existsSync4(join36(folder, EVENTS_FOLDER)) ? readdirSync3(join36(folder, EVENTS_FOLDER)).filter((name) => name.endsWith(".jsonl")).toSorted() : [], readJson2 = (file) => try_2(() => JSON.parse(readFileSync(file, "utf8"))).pipe(orElseSucceed2(() => {
+  rmSync(join39(folder, SYNCED_FILE), { force: true });
+}), remoteOf = (folder, env) => existsSync4(join39(folder, ".git")) ? git5(folder, env, ["remote", "get-url", "origin"]).pipe(map5(({ code, stdout }) => code === 0 && stdout !== "" ? stdout.replace(/\/\/[^/@]*@/, "//") : undefined)) : succeed6(undefined), eventFiles = (folder) => existsSync4(join39(folder, EVENTS_FOLDER)) ? readdirSync3(join39(folder, EVENTS_FOLDER)).filter((name) => name.endsWith(".jsonl")).toSorted() : [], readJson2 = (file) => try_2(() => JSON.parse(readFileSync(file, "utf8"))).pipe(orElseSucceed2(() => {
   return;
 })), statusOf = (folder, env) => gen2(function* () {
   const files = eventFiles(folder);
-  const lines = files.flatMap((name) => readFileSync(join36(folder, EVENTS_FOLDER, name), "utf8").split(`
+  const lines = files.flatMap((name) => readFileSync(join39(folder, EVENTS_FOLDER, name), "utf8").split(`
 `).filter(Boolean));
   const last = yield* try_2(() => JSON.parse(lines.at(-1) ?? "")).pipe(orElseSucceed2(() => {
     return;
   }));
-  const repository = existsSync4(join36(folder, ".git"));
+  const repository = existsSync4(join39(folder, ".git"));
   const dirty = repository ? (yield* git5(folder, env, ["status", "--porcelain", "--", EVENTS_FOLDER])).stdout : "";
   return {
     recording: isRecording(folder) && !optedOut(env),
@@ -10944,7 +10944,7 @@ var TelemetryFailed, PUSH_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRANC
     uncommitted: repository ? dirty.split(`
 `).filter(Boolean).length : files.length,
     remote: yield* remoteOf(folder, env),
-    lastPush: yield* readJson2(join36(folder, PUSH_FILE))
+    lastPush: yield* readJson2(join39(folder, PUSH_FILE))
   };
 }), sync4 = (folder, env) => gen2(function* () {
   if (optedOut(env) || !isRecording(folder) || eventFiles(folder).length === 0)
@@ -10974,7 +10974,7 @@ var TelemetryFailed, PUSH_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRANC
     orElse: () => succeed6({ code: -1, stdout: "", stderr: "timed out" })
   }));
   const at = new Date().toISOString();
-  yield* try_2(() => writeFileSync2(join36(folder, PUSH_FILE), JSON.stringify(pushed.code === 0 ? { at } : { at, error: pushed.stderr || `exit ${pushed.code}` }))).pipe(ignore2);
+  yield* try_2(() => writeFileSync2(join39(folder, PUSH_FILE), JSON.stringify(pushed.code === 0 ? { at } : { at, error: pushed.stderr || `exit ${pushed.code}` }))).pipe(ignore2);
   if (pushed.code !== 0)
     return yield* new TelemetryFailed({
       step: "push",
@@ -11571,31 +11571,29 @@ var Independence = Literals([
 var Capability = Literals(["Search", "Shell", "VisualInspection", "Write"]);
 var spec = (role, task, model, effort, mutability, independence, capabilities = []) => ({ role, task, model, effort, mutability, independence, capabilities });
 var SPECS = {
-  "Explorer.map": spec("Explorer", "map", "haiku", "medium", "ReadOnly", "DisjointWrites"),
-  "Explorer.lookup": spec("Explorer", "lookup", "haiku", "medium", "ReadOnly", "DisjointWrites"),
-  "Explorer.trace": spec("Explorer", "trace", "sonnet", "medium", "ReadOnly", "DependenciesTerminal"),
-  "Librarian.lookup": spec("Librarian", "lookup", "haiku", "medium", "ReadOnly", "DisjointWrites", [
+  "Explorer.map": spec("Explorer", "map", "haiku", "xhigh", "ReadOnly", "DisjointWrites"),
+  "Explorer.lookup": spec("Explorer", "lookup", "haiku", "xhigh", "ReadOnly", "DisjointWrites"),
+  "Explorer.trace": spec("Explorer", "trace", "sonnet", "xhigh", "ReadOnly", "DependenciesTerminal"),
+  "Librarian.lookup": spec("Librarian", "lookup", "haiku", "xhigh", "ReadOnly", "DisjointWrites", [
     "Search"
   ]),
-  "Librarian.research": spec("Librarian", "research", "sonnet", "medium", "ReadOnly", "DependenciesTerminal", ["Search"]),
-  "Worker.mechanical": spec("Worker", "mechanical", "haiku", "medium", "ScopedWrite", "DisjointWrites", ["Write"]),
-  "Worker.implementation": spec("Worker", "implementation", "sonnet", "high", "ScopedWrite", "DisjointWrites", ["Write"]),
-  "Worker.integration": spec("Worker", "integration", "sonnet", "medium", "ScopedWrite", "DependenciesTerminal", ["Write"]),
-  "Worker.operations": spec("Worker", "operations", "haiku", "medium", "ScopedWrite", "DisjointWrites", ["Shell"]),
-  "Worker.validation": spec("Worker", "validation", "haiku", "medium", "ReadOnly", "DependenciesTerminal", ["Shell"]),
-  "Worker.debugging": spec("Worker", "debugging", "sonnet", "high", "ScopedWrite", "DependenciesTerminal", ["Write"]),
-  "Worker.visual": spec("Worker", "visual", "sonnet", "high", "ScopedWrite", "DisjointWrites", [
+  "Librarian.research": spec("Librarian", "research", "sonnet", "xhigh", "ReadOnly", "DependenciesTerminal", ["Search"]),
+  "Worker.mechanical": spec("Worker", "mechanical", "haiku", "xhigh", "ScopedWrite", "DisjointWrites", ["Write"]),
+  "Worker.implementation": spec("Worker", "implementation", "sonnet", "xhigh", "ScopedWrite", "DisjointWrites", ["Write"]),
+  "Worker.integration": spec("Worker", "integration", "sonnet", "xhigh", "ScopedWrite", "DependenciesTerminal", ["Write"]),
+  "Worker.operations": spec("Worker", "operations", "haiku", "xhigh", "ScopedWrite", "DisjointWrites", ["Shell"]),
+  "Worker.validation": spec("Worker", "validation", "haiku", "xhigh", "ReadOnly", "DependenciesTerminal", ["Shell"]),
+  "Worker.debugging": spec("Worker", "debugging", "sonnet", "xhigh", "ScopedWrite", "DependenciesTerminal", ["Write"]),
+  "Worker.visual": spec("Worker", "visual", "sonnet", "xhigh", "ScopedWrite", "DisjointWrites", [
     "Write",
     "VisualInspection"
   ]),
-  "Reviewer.visual": spec("Reviewer", "visual", "sonnet", "high", "ReadOnly", "IndependentReview", [
-    "VisualInspection"
-  ]),
-  "Reviewer.code": spec("Reviewer", "code", "sonnet", "high", "ReadOnly", "IndependentReview"),
-  "Reviewer.testing": spec("Reviewer", "testing", "sonnet", "medium", "ReadOnly", "IndependentReview", ["Shell"]),
-  "Reviewer.audit": spec("Reviewer", "audit", "haiku", "high", "ReadOnly", "IndependentReview"),
-  "Reviewer.security": spec("Reviewer", "security", "sonnet", "high", "ReadOnly", "IndependentReview"),
-  "Reviewer.artifact": spec("Reviewer", "artifact", "sonnet", "high", "ReadOnly", "IndependentReview")
+  "Reviewer.visual": spec("Reviewer", "visual", "sonnet", "xhigh", "ReadOnly", "IndependentReview", ["VisualInspection"]),
+  "Reviewer.code": spec("Reviewer", "code", "sonnet", "xhigh", "ReadOnly", "IndependentReview"),
+  "Reviewer.testing": spec("Reviewer", "testing", "sonnet", "xhigh", "ReadOnly", "IndependentReview", ["Shell"]),
+  "Reviewer.audit": spec("Reviewer", "audit", "haiku", "xhigh", "ReadOnly", "IndependentReview"),
+  "Reviewer.security": spec("Reviewer", "security", "sonnet", "xhigh", "ReadOnly", "IndependentReview"),
+  "Reviewer.artifact": spec("Reviewer", "artifact", "sonnet", "xhigh", "ReadOnly", "IndependentReview")
 };
 var routeFor = (roleTask) => ({
   roleTask,
@@ -17528,33 +17526,6 @@ class ConfigInvalid extends TaggedError2("ConfigInvalid") {
 
 init_dist();
 
-var CODEX_PROVIDER_ID = "openai-codex";
-var SOL = "gpt-6.2-sol";
-var TERRA = "gpt-6.1-terra";
-var LUNA = "gpt-6-luna";
-var choice = (model, thinking) => ({ model, thinking });
-var CODEX_ROUTES = {
-  root: choice(SOL, "high"),
-  "Explorer.map": choice(LUNA, "low"),
-  "Explorer.lookup": choice(LUNA, "low"),
-  "Explorer.trace": choice(TERRA, "medium"),
-  "Librarian.lookup": choice(LUNA, "low"),
-  "Librarian.research": choice(TERRA, "medium"),
-  "Worker.mechanical": choice(LUNA, "medium"),
-  "Worker.implementation": choice(TERRA, "high"),
-  "Worker.integration": choice(TERRA, "medium"),
-  "Worker.operations": choice(LUNA, "medium"),
-  "Worker.validation": choice(LUNA, "low"),
-  "Worker.debugging": choice(TERRA, "xhigh"),
-  "Worker.visual": choice(TERRA, "high"),
-  "Reviewer.visual": choice(TERRA, "high"),
-  "Reviewer.code": choice(TERRA, "high"),
-  "Reviewer.testing": choice(TERRA, "medium"),
-  "Reviewer.audit": choice(LUNA, "high"),
-  "Reviewer.security": choice(TERRA, "xhigh"),
-  "Reviewer.artifact": choice(TERRA, "medium")
-};
-var SCREEN_MINIMUM_THINKING = "medium";
 var THINKING_RANK = {
   off: 0,
   minimal: 1,
@@ -17564,9 +17535,275 @@ var THINKING_RANK = {
   xhigh: 5,
   max: 6
 };
+var stepDown = (thinking, levels) => {
+  const below = levels.filter((level) => THINKING_RANK[level] < THINKING_RANK[thinking]);
+  return below.at(-1) ?? levels[0] ?? thinking;
+};
+
+var CODEX_PROVIDER_ID = "openai-codex";
+var SOL = "gpt-6.2-sol";
+var TERRA = "gpt-6.1-terra";
+var LUNA = "gpt-6-luna";
+var choice = (model, thinking) => ({ model, thinking });
+var CODEX_ROUTES = {
+  root: choice(SOL, "xhigh"),
+  "Explorer.map": choice(SOL, "medium"),
+  "Explorer.lookup": choice(SOL, "medium"),
+  "Explorer.trace": choice(SOL, "xhigh"),
+  "Librarian.lookup": choice(SOL, "medium"),
+  "Librarian.research": choice(TERRA, "xhigh"),
+  "Worker.mechanical": choice(SOL, "medium"),
+  "Worker.implementation": choice(SOL, "xhigh"),
+  "Worker.integration": choice(SOL, "xhigh"),
+  "Worker.operations": choice(SOL, "medium"),
+  "Worker.validation": choice(SOL, "medium"),
+  "Worker.debugging": choice(SOL, "xhigh"),
+  "Worker.visual": choice(SOL, "xhigh"),
+  "Reviewer.visual": choice(SOL, "xhigh"),
+  "Reviewer.code": choice(SOL, "xhigh"),
+  "Reviewer.testing": choice(SOL, "xhigh"),
+  "Reviewer.audit": choice(SOL, "xhigh"),
+  "Reviewer.security": choice(SOL, "xhigh"),
+  "Reviewer.artifact": choice(TERRA, "xhigh")
+};
+var SCREEN_MINIMUM_THINKING = "medium";
 var screenRoute = (row) => {
   const higher = THINKING_RANK[row.thinking] >= THINKING_RANK[SCREEN_MINIMUM_THINKING] ? row.thinking : SCREEN_MINIMUM_THINKING;
   return choice(TERRA, higher);
+};
+
+var ROLE_DOMAIN = {
+  "Explorer.map": "light",
+  "Explorer.lookup": "light",
+  "Explorer.trace": "engineering",
+  "Librarian.lookup": "light",
+  "Librarian.research": "writing",
+  "Worker.mechanical": "light",
+  "Worker.implementation": "engineering",
+  "Worker.integration": "engineering",
+  "Worker.operations": "light",
+  "Worker.validation": "light",
+  "Worker.debugging": "engineering",
+  "Worker.visual": "visual",
+  "Reviewer.visual": "visual",
+  "Reviewer.code": "engineering",
+  "Reviewer.testing": "engineering",
+  "Reviewer.audit": "engineering",
+  "Reviewer.security": "engineering",
+  "Reviewer.artifact": "writing"
+};
+var maintainer = (point, evidence) => evidence === undefined ? { kind: "maintainer", point } : { kind: "maintainer", point, evidence };
+var evidence = (row) => ({ kind: "evidence", row });
+var GLM_OVER_KIMI = evidence("E7, E8: arena Agent Task Outcome GLM-5.4 1170 over Kimi K3.1 Pro 1153 and Agent Steering 1153 over 1132; E5, E6: WebDev 1691 over 1681, WebDev 3D 1731 over 1706");
+var GO_LAST = evidence("E3: MyPriors plan value, OpenCode Go 1.8x against Token Plan Plus 5.6x and Kimi Pro 7.8x, with the same models behind it");
+var DOMAIN_ORDER = {
+  orchestration: [
+    {
+      provider: "openai-codex",
+      basis: maintainer("(1) the root uses gpt-6.2-sol when Codex is enabled", "E7: GPT-6.1 Sol max 1282 is above Sol 1244 on Agent Task Outcome, and E1 has GPT-6.1 Sol 52 above Sol xhigh 50: a conflict")
+    },
+    {
+      provider: "minimax",
+      basis: maintainer("(1) MiniMax M4 leads orchestration; (3) above GLM-5.4; (2) above Kimi", "E7, E8: Agent Task Outcome M4 1226 over GLM-5.4 1170 and Kimi 1153; Agent Steering 1207 over 1153 and 1132")
+    },
+    { provider: "zai", basis: GLM_OVER_KIMI },
+    { provider: "kimi-coding-global", basis: GLM_OVER_KIMI },
+    { provider: "opencode-go", basis: GO_LAST }
+  ],
+  visual: [
+    {
+      provider: "minimax",
+      basis: maintainer("(2) visual work goes to MiniMax M4 first; (3) M4 beats GLM-5.4 in visual", "E5: WebDev M4 1731 over GLM-5.4 1691 and Kimi 1681 (AutoEval, unranked, 697 votes); no M4 row in E6 or E9")
+    },
+    {
+      provider: "openai-codex",
+      basis: maintainer("(2) MiniMax does not beat Codex in everything; the visual rows run on gpt-6.2-sol, so GLM-5.4 stays above gpt-6.1-terra and below Sol on visual work", "E5, E6: WebDev Sol 1752 over M4 1731 and 3D Sol 1865 over GLM-5.4 1731; WebDev GLM-5.4 and Terra tie at 1691")
+    },
+    { provider: "zai", basis: GLM_OVER_KIMI },
+    { provider: "kimi-coding-global", basis: GLM_OVER_KIMI },
+    { provider: "opencode-go", basis: GO_LAST }
+  ],
+  light: [
+    {
+      provider: "minimax",
+      basis: maintainer("(2) cheap work goes to MiniMax M3.1 Flash first", "E5, E7, E8: M3.1 Flash is below GLM-5.3-Flash on WebDev (1584 against 1613) and Task Outcome (1038 against 1078) and above it on Steering (1056 against 1030): mixed")
+    },
+    {
+      provider: "openai-codex",
+      basis: evidence("E1, E2, E4: GPT-6.2 Sol medium 45 / 0.020 = 2,250 points per dollar, the best measured runnable row above the quality floor of 30; GPT-6 Luna scores 26 (Codex) or 21 (Pi), below it")
+    },
+    {
+      provider: "zai",
+      basis: evidence("E2: MyPriors GLM-5.3-Flash $0.02 per task; Kimi has one tier and no published task cost")
+    },
+    {
+      provider: "kimi-coding-global",
+      basis: evidence("E2: no flash tier and no published per-task cost, so after the providers that have one")
+    },
+    { provider: "opencode-go", basis: GO_LAST }
+  ],
+  writing: [
+    {
+      provider: "kimi-coding-global",
+      basis: maintainer("(2) writing goes to Kimi K3.1 Pro first", "E10: Creative Writing Kimi 1451 over GPT-6.2 Sol 1436 and level with GPT-6.1 Sol 1452 and Terra 1450; MiniMax and GLM-5.4 are absent")
+    },
+    {
+      provider: "openai-codex",
+      basis: maintainer("(2) everything but visual, light and writing goes to Codex first", "E10: Terra 1450 and GPT-6.1 Sol 1452 level with Kimi")
+    },
+    {
+      provider: "minimax",
+      basis: maintainer("(3) M4 beats GLM-5.4 in orchestration and visual; no writing data for either")
+    },
+    {
+      provider: "zai",
+      basis: maintainer("(3) GLM-5.4 serves debugging, reviewing and implementation, not writing")
+    },
+    { provider: "opencode-go", basis: GO_LAST }
+  ],
+  engineering: [
+    {
+      provider: "openai-codex",
+      basis: maintainer("(2) everything else goes to Codex first; (3) gpt-6.2-sol above GLM-5.4", "E11: Text Coding GPT-6.1 Sol 1544 and Terra 1541 are above GPT-6.2 Sol 1514: a conflict with Sol first")
+    },
+    {
+      provider: "zai",
+      basis: maintainer("(3) GLM-5.4 serves debugging, reviewing and implementation, below gpt-6.2-sol; gpt-6.1-terra may rank above it outside visual work", "E6 to E8: Terra max is at or above GLM-5.4 max on 3D (1742 over 1731), Task Outcome (1240 over 1170) and Steering (1219 over 1153), which agrees")
+    },
+    {
+      provider: "minimax",
+      basis: maintainer("(2) M4 beats Kimi K3.1 Pro outside writing; M4 above GLM-5.4 only in visual and orchestration", "E5, E7, E8: M4 is above GLM-5.4 on WebDev, Task Outcome and Steering too: a conflict with GLM-5.4 second")
+    },
+    {
+      provider: "kimi-coding-global",
+      basis: maintainer("(2) below M4 outside writing", "E7, E8: Kimi 1153 and 1132 are below M4 1226 and 1207")
+    },
+    { provider: "opencode-go", basis: GO_LAST }
+  ]
+};
+var providersFor = (domain, enabled) => {
+  const named = DOMAIN_ORDER[domain].map((entry) => entry.provider);
+  const present = new Set(enabled);
+  return [
+    ...named.filter((provider) => present.has(provider)),
+    ...[...present].filter((provider) => !named.includes(provider))
+  ];
+};
+var orchestrationOrder = (written) => providersFor("orchestration", written);
+var REVIEWS = {
+  "Reviewer.code": ["Worker.implementation", "Worker.integration", "Worker.debugging"],
+  "Reviewer.testing": ["Worker.implementation", "Worker.integration", "Worker.debugging"],
+  "Reviewer.audit": ["Worker.implementation", "Worker.integration", "Worker.debugging"],
+  "Reviewer.security": ["Worker.implementation", "Worker.integration", "Worker.debugging"],
+  "Reviewer.artifact": ["Worker.implementation", "Worker.integration", "Worker.debugging"],
+  "Reviewer.visual": ["Worker.visual"]
+};
+
+var MINIMAX_PROVIDER_ID = "minimax";
+var MINIMAX_STRONG = "MiniMax-M4";
+var MINIMAX_FLASH = "MiniMax-M3.1-Flash";
+var MINIMAX_THINKING = ["medium", "high", "xhigh", "max"];
+var choice2 = (model, thinking) => ({ model, thinking });
+var MINIMAX_ROUTES = {
+  root: choice2(MINIMAX_STRONG, "high"),
+  "Explorer.map": choice2(MINIMAX_FLASH, "medium"),
+  "Explorer.lookup": choice2(MINIMAX_FLASH, "medium"),
+  "Explorer.trace": choice2(MINIMAX_STRONG, "high"),
+  "Librarian.lookup": choice2(MINIMAX_FLASH, "medium"),
+  "Librarian.research": choice2(MINIMAX_STRONG, "high"),
+  "Worker.mechanical": choice2(MINIMAX_FLASH, "medium"),
+  "Worker.implementation": choice2(MINIMAX_STRONG, "max"),
+  "Worker.integration": choice2(MINIMAX_STRONG, "max"),
+  "Worker.operations": choice2(MINIMAX_FLASH, "medium"),
+  "Worker.validation": choice2(MINIMAX_FLASH, "medium"),
+  "Worker.debugging": choice2(MINIMAX_STRONG, "max"),
+  "Worker.visual": choice2(MINIMAX_STRONG, "medium"),
+  "Reviewer.visual": choice2(MINIMAX_STRONG, "medium"),
+  "Reviewer.code": choice2(MINIMAX_STRONG, "max"),
+  "Reviewer.testing": choice2(MINIMAX_STRONG, "high"),
+  "Reviewer.audit": choice2(MINIMAX_STRONG, "high"),
+  "Reviewer.security": choice2(MINIMAX_STRONG, "max"),
+  "Reviewer.artifact": choice2(MINIMAX_STRONG, "high")
+};
+
+var ZAI_PROVIDER_ID = "zai";
+var ZAI_STRONG = "glm-5.4";
+var ZAI_FLASH = "glm-5.3-flash";
+var ZAI_THINKING = ["high", "max"];
+var choice3 = (model, thinking) => ({ model, thinking });
+var ZAI_ROUTES = {
+  root: choice3(ZAI_STRONG, "high"),
+  "Explorer.map": choice3(ZAI_FLASH, "high"),
+  "Explorer.lookup": choice3(ZAI_FLASH, "high"),
+  "Explorer.trace": choice3(ZAI_STRONG, "high"),
+  "Librarian.lookup": choice3(ZAI_FLASH, "high"),
+  "Librarian.research": choice3(ZAI_STRONG, "high"),
+  "Worker.mechanical": choice3(ZAI_FLASH, "high"),
+  "Worker.implementation": choice3(ZAI_STRONG, "max"),
+  "Worker.integration": choice3(ZAI_STRONG, "max"),
+  "Worker.operations": choice3(ZAI_FLASH, "high"),
+  "Worker.validation": choice3(ZAI_FLASH, "high"),
+  "Worker.debugging": choice3(ZAI_STRONG, "max"),
+  "Worker.visual": choice3(ZAI_STRONG, "high"),
+  "Reviewer.visual": choice3(ZAI_STRONG, "high"),
+  "Reviewer.code": choice3(ZAI_STRONG, "max"),
+  "Reviewer.testing": choice3(ZAI_STRONG, "high"),
+  "Reviewer.audit": choice3(ZAI_STRONG, "high"),
+  "Reviewer.security": choice3(ZAI_STRONG, "max"),
+  "Reviewer.artifact": choice3(ZAI_STRONG, "high")
+};
+
+var OPENCODE_GO_PROVIDER_ID = "opencode-go";
+var GO_MINIMAX_STRONG = "minimax-m4";
+var GO_MINIMAX_FLASH = "minimax-m3.1-flash";
+var GO_GLM_STRONG = "glm-5.4";
+var openCodeGoThinking = (model) => model.startsWith("glm-") ? ZAI_THINKING : MINIMAX_THINKING;
+var choice4 = (model, thinking) => ({ model, thinking });
+var OPENCODE_GO_ROUTES = {
+  root: choice4(GO_MINIMAX_STRONG, "high"),
+  "Explorer.map": choice4(GO_MINIMAX_FLASH, "medium"),
+  "Explorer.lookup": choice4(GO_MINIMAX_FLASH, "medium"),
+  "Explorer.trace": choice4(GO_MINIMAX_STRONG, "high"),
+  "Librarian.lookup": choice4(GO_MINIMAX_FLASH, "medium"),
+  "Librarian.research": choice4(GO_MINIMAX_STRONG, "high"),
+  "Worker.mechanical": choice4(GO_MINIMAX_FLASH, "medium"),
+  "Worker.implementation": choice4(GO_MINIMAX_STRONG, "max"),
+  "Worker.integration": choice4(GO_MINIMAX_STRONG, "max"),
+  "Worker.operations": choice4(GO_MINIMAX_FLASH, "medium"),
+  "Worker.validation": choice4(GO_MINIMAX_FLASH, "medium"),
+  "Worker.debugging": choice4(GO_MINIMAX_STRONG, "max"),
+  "Worker.visual": choice4(GO_MINIMAX_STRONG, "medium"),
+  "Reviewer.visual": choice4(GO_GLM_STRONG, "high"),
+  "Reviewer.code": choice4(GO_GLM_STRONG, "max"),
+  "Reviewer.testing": choice4(GO_GLM_STRONG, "high"),
+  "Reviewer.audit": choice4(GO_GLM_STRONG, "high"),
+  "Reviewer.security": choice4(GO_GLM_STRONG, "max"),
+  "Reviewer.artifact": choice4(GO_GLM_STRONG, "high")
+};
+
+var ROLE_CLASS = Object.fromEntries(Object.entries(ROLE_DOMAIN).map(([role, domain]) => [
+  role,
+  domain === "light" ? "light" : domain === "visual" ? "visual" : "heavy"
+]));
+
+var FAST_PROFILES = {
+  "kimi-coding-global": { levels: () => ["high", "max"] },
+  "openai-codex": {
+    flash: LUNA,
+    levels: (model) => model === LUNA ? ["medium", "high"] : ["medium", "high", "xhigh"]
+  },
+  minimax: { flash: MINIMAX_FLASH, levels: () => MINIMAX_THINKING },
+  zai: { flash: ZAI_FLASH, levels: () => ZAI_THINKING },
+  "opencode-go": { flash: GO_MINIMAX_FLASH, levels: openCodeGoThinking }
+};
+var clamp2 = (thinking, levels) => levels.findLast((level) => THINKING_RANK[level] <= THINKING_RANK[thinking]) ?? levels[0] ?? thinking;
+var fastRoute = (provider, role, row) => {
+  if (ROLE_CLASS[role] !== "heavy")
+    return row;
+  const { flash, levels } = FAST_PROFILES[provider];
+  if (flash === undefined || isReviewer(role))
+    return { ...row, thinking: stepDown(row.thinking, levels(row.model)) };
+  return { ...row, model: flash, thinking: clamp2(row.thinking, levels(flash)) };
 };
 
 init_dist();
@@ -17728,14 +17965,16 @@ var pi_packages_default = {
   "@aliou/pi-processes": "0.14.0",
   "pi-web-kit": "0.5.0",
   "@ff-labs/pi-fff": "0.11.0",
-  "@opencode/browse": "0.3.1"
+  "@opencode/browse": "0.3.1",
+  "@z_ai/mcp-server": "0.1.6"
 };
 
 var PI_PACKAGE_VERSIONS = pi_packages_default;
 var piPackageSource = (name) => `npm:${name}@${PI_PACKAGE_VERSIONS[name]}`;
 
 var pypi_packages_default = {
-  "browser-use": "1.0.9"
+  "browser-use": "1.0.9",
+  "minimax-coding-plan-mcp": "0.0.5"
 };
 
 var PYPI_PACKAGE_VERSIONS = pypi_packages_default;
@@ -17827,6 +18066,60 @@ var BROWSER_USE_MCP_SERVER = {
 };
 var BROWSE_MINIMUM_NODE = [22, 19, 0];
 var CHROMIUM_FIX = "set HOLYAGENT_CHROMIUM_PATH to a Chromium executable, or put a Playwright Chromium build in the folder PLAYWRIGHT_BROWSERS_PATH names (PLAYWRIGHT_BROWSERS_PATH=<folder> uvx playwright install chromium)";
+var MINIMAX_MCP_PACKAGE = "minimax-coding-plan-mcp";
+var MINIMAX_KEY_ENV = "MINIMAX_API_KEY";
+var MINIMAX_MCP_SERVER = {
+  name: "holyagent_minimax",
+  description: "MiniMax Token Plan: web_search for the live web and understand_image for JPEG, PNG and WebP images",
+  grantedTo: ["search", "visual"],
+  keyEnv: MINIMAX_KEY_ENV,
+  transport: {
+    type: "stdio",
+    command: "uvx",
+    args: uvxServerArgs(MINIMAX_MCP_PACKAGE, [MINIMAX_MCP_PACKAGE]),
+    env: { MINIMAX_API_KEY: `\${${MINIMAX_KEY_ENV}}`, MINIMAX_API_HOST: "https://api.minimax.io" }
+  }
+};
+var ZAI_VISION_PACKAGE = "@z_ai/mcp-server";
+var ZAI_KEY_ENV = "ZAI_API_KEY";
+var ZAI_VISION_MINIMUM_NODE = [22, 0, 0];
+var zaiRemote = (name, path, description) => ({
+  name,
+  description,
+  grantedTo: ["search"],
+  keyEnv: ZAI_KEY_ENV,
+  transport: {
+    type: "http",
+    url: `https://api.z.ai/api/mcp/${path}/mcp`,
+    headers: { Authorization: `Bearer \${${ZAI_KEY_ENV}}` }
+  }
+});
+var ZAI_VISION_MCP_SERVER = {
+  name: "holyagent_zai_vision",
+  description: "Z.ai Vision: screenshots to code, OCR, error diagnosis, diagrams, charts, UI diffs, image and video analysis",
+  grantedTo: ["visual"],
+  keyEnv: ZAI_KEY_ENV,
+  transport: {
+    type: "stdio",
+    command: "npx",
+    args: npxServerArgs(ZAI_VISION_PACKAGE, []),
+    env: { Z_AI_API_KEY: `\${${ZAI_KEY_ENV}}`, Z_AI_MODE: "ZAI" }
+  }
+};
+var ZAI_REMOTE_MCP_SERVERS = [
+  zaiRemote("holyagent_zai_search", "web_search_prime", "Z.ai Web Search: webSearchPrime returns titles, URLs and summaries of live web results"),
+  zaiRemote("holyagent_zai_reader", "web_reader", "Z.ai Web Reader: webReader fetches a page's title, main content, metadata and links"),
+  zaiRemote("holyagent_zai_zread", "zread", "Z.ai Zread: search_doc, get_repo_structure and read_file for public GitHub repositories")
+];
+var ZAI_MCP_SERVERS = [
+  ZAI_VISION_MCP_SERVER,
+  ...ZAI_REMOTE_MCP_SERVERS
+];
+var keyNeed = (name, plan) => ({
+  kind: "env",
+  name,
+  fix: `set ${name} to the ${plan} key in the environment of Pi (a key saved with /login stays in Pi's own store, which an MCP server cannot read)`
+});
 var nodeNeed = (minimum) => ({
   kind: "node",
   minimum,
@@ -17836,6 +18129,10 @@ var sameForm = (packages) => ({
   headless: { packages, mcpServers: [] },
   normal: { packages, mcpServers: [] }
 });
+var providerServerForm = (servers, needs) => {
+  const form = { packages: [], mcpServers: [], providerMcpServers: servers, needs };
+  return { headless: form, normal: form };
+};
 var CAPABILITIES = [
   {
     name: "subagents",
@@ -17991,6 +18288,59 @@ var CAPABILITIES = [
     health: ["needs"]
   },
   {
+    name: "minimax-mcp",
+    feature: "minimaxMcp",
+    description: "Gives specialists MiniMax's official web_search and understand_image tools (MiniMax provider only)",
+    provider: "minimax",
+    skills: [],
+    applicability: "specialists",
+    defaultOn: true,
+    needs: [],
+    forms: providerServerForm([MINIMAX_MCP_SERVER], [
+      {
+        kind: "command",
+        command: "uvx",
+        fix: "install uv from https://docs.astral.sh/uv/, which ships uvx"
+      },
+      keyNeed(MINIMAX_KEY_ENV, "MiniMax Token Plan")
+    ]),
+    tools: {
+      rootExclude: [`mcp__${MINIMAX_MCP_SERVER.name}__*`],
+      visual: [`mcp__${MINIMAX_MCP_SERVER.name}__understand_image`],
+      screen: [],
+      search: [`mcp__${MINIMAX_MCP_SERVER.name}__web_search`]
+    },
+    settings: [],
+    health: ["needs"]
+  },
+  {
+    name: "zai-mcp",
+    feature: "zaiMcp",
+    description: "Gives specialists Z.ai's official vision, web search, web reader and Zread MCP servers (Z.ai provider only)",
+    provider: "zai",
+    skills: [],
+    applicability: "specialists",
+    defaultOn: true,
+    needs: [],
+    forms: providerServerForm(ZAI_MCP_SERVERS, [
+      {
+        kind: "command",
+        command: "npx",
+        fix: "install Node.js from https://nodejs.org, which ships npx"
+      },
+      nodeNeed(ZAI_VISION_MINIMUM_NODE),
+      keyNeed(ZAI_KEY_ENV, "Z.ai Coding Plan")
+    ]),
+    tools: {
+      rootExclude: ZAI_MCP_SERVERS.map((server) => `mcp__${server.name}__*`),
+      visual: [`mcp__${ZAI_VISION_MCP_SERVER.name}__*`],
+      screen: [],
+      search: ZAI_REMOTE_MCP_SERVERS.map((server) => `mcp__${server.name}__*`)
+    },
+    settings: [],
+    health: ["needs"]
+  },
+  {
     name: "luna-reserve",
     feature: "lunaReserve",
     description: "Falls back to Codex's Luna Reserve allowance when the usage limit is reached (Codex provider only)",
@@ -18097,7 +18447,7 @@ var unavailableIn = (capability, form, platform = hostPlatform()) => {
     return `its package does not support ${system}, only ${capability.supportedPlatforms.join(", ")}`;
   return capability.nativeHosts === undefined || capability.nativeHosts.includes(platform) ? undefined : `its native library does not cover ${platform}, only ${capability.nativeHosts.join(", ")}`;
 };
-var enabledCapabilities = (features, options = {}) => (options.definitions ?? CAPABILITIES).filter((capability) => features[capability.feature] === true && (options.form === undefined || unavailableIn(capability, options.form, options.platform) === undefined) && (options.provider === undefined || capability.provider === undefined || capability.provider === options.provider));
+var enabledCapabilities = (features, options = {}) => (options.definitions ?? CAPABILITIES).filter((capability) => features[capability.feature] === true && (options.form === undefined || unavailableIn(capability, options.form, options.platform) === undefined) && (capability.provider === undefined || options.provider === undefined && options.providers === undefined || options.provider === capability.provider || options.providers?.includes(capability.provider) === true));
 var capabilityPackages = (features, form, definitions = CAPABILITIES, platform) => enabledCapabilities(features, { form, platform, definitions }).flatMap((capability) => formContent(capability, form)?.packages ?? []);
 var managedCapabilityPackages = (definitions = CAPABILITIES) => [
   ...new Set(definitions.flatMap((capability) => CAPABILITY_FORMS.flatMap((form) => formContent(capability, form)?.packages ?? [])))
@@ -18110,7 +18460,13 @@ var VcsSettings = Struct({
   stateMode: optionalKey2(StateMode),
   stateBranch: optionalKey2(String6)
 });
-var PiProvider = Literals(["kimi-coding-global", "openai-codex"]);
+var PiProvider = Literals([
+  "kimi-coding-global",
+  "openai-codex",
+  "minimax",
+  "zai",
+  "opencode-go"
+]);
 var Thinking = Literals(["off", "minimal", "low", "medium", "high", "xhigh", "max"]);
 var ModelId = String6.check(isPattern2(/^[A-Za-z0-9][A-Za-z0-9._:/@+-]{0,127}$/));
 var KIMI_ROOT = "k3.1-pro";
@@ -18122,29 +18478,30 @@ var KIMI_ROUTES = {
   "Explorer.lookup": kimi(KIMI_SPECIALIST, "high"),
   "Explorer.trace": kimi(KIMI_SPECIALIST, "high"),
   "Librarian.lookup": kimi(KIMI_SPECIALIST, "high"),
-  "Librarian.research": kimi(KIMI_SPECIALIST, "high"),
+  "Librarian.research": kimi(KIMI_ROOT, "high"),
   "Worker.mechanical": kimi(KIMI_SPECIALIST, "high"),
   "Worker.implementation": kimi(KIMI_SPECIALIST, "max"),
   "Worker.integration": kimi(KIMI_SPECIALIST, "max"),
   "Worker.operations": kimi(KIMI_SPECIALIST, "high"),
   "Worker.validation": kimi(KIMI_SPECIALIST, "high"),
   "Worker.debugging": kimi(KIMI_SPECIALIST, "max"),
-  "Worker.visual": kimi(KIMI_ROOT, "low"),
-  "Reviewer.visual": kimi(KIMI_ROOT, "low"),
+  "Worker.visual": kimi(KIMI_ROOT, "high"),
+  "Reviewer.visual": kimi(KIMI_ROOT, "high"),
   "Reviewer.code": kimi(KIMI_SPECIALIST, "max"),
   "Reviewer.testing": kimi(KIMI_SPECIALIST, "max"),
   "Reviewer.audit": kimi(KIMI_SPECIALIST, "high"),
   "Reviewer.security": kimi(KIMI_SPECIALIST, "max"),
-  "Reviewer.artifact": kimi(KIMI_SPECIALIST, "max")
+  "Reviewer.artifact": kimi(KIMI_ROOT, "max")
 };
 var PROVIDER_ROUTES = {
   "kimi-coding-global": KIMI_ROUTES,
-  "openai-codex": CODEX_ROUTES
+  "openai-codex": CODEX_ROUTES,
+  minimax: MINIMAX_ROUTES,
+  zai: ZAI_ROUTES,
+  "opencode-go": OPENCODE_GO_ROUTES
 };
-var defaultRootRoute = (provider, profile) => {
-  const baseline = PROVIDER_ROUTES[provider].root;
-  return profile === "fast" && provider === "openai-codex" ? { ...baseline, model: "gpt-6.1-terra" } : baseline;
-};
+var defaultRootRoute = (provider) => PROVIDER_ROUTES[provider].root;
+var profileRoute = (provider, key, profile) => key === "root" || profile !== "fast" ? PROVIDER_ROUTES[provider][key] : fastRoute(provider, key, PROVIDER_ROUTES[provider][key]);
 var route = () => defaulted(Struct({
   provider: optionalKey2(PiProvider),
   model: optionalKey2(ModelId),
@@ -18200,8 +18557,8 @@ var withProviderRoutes = (pi) => {
     key,
     (() => {
       const override = pi.routes[key];
-      const provider = override.provider ?? (pi.providers?.length === 1 ? pi.providers[0] : pi.provider);
-      const baseline = key === "root" ? defaultRootRoute(provider, pi.profile) : PROVIDER_ROUTES[provider][key];
+      const provider = override.provider ?? (pi.providers === undefined ? pi.provider : orchestrationOrder(pi.providers)[0] ?? pi.provider);
+      const baseline = profileRoute(provider, key, pi.profile);
       return {
         ...override.provider === undefined ? {} : { provider: override.provider },
         model: override.model ?? baseline.model,
@@ -18218,7 +18575,7 @@ var PiSection = defaulted(PiAsWritten.pipe(decodeTo2(PiResolved, {
 var DeclaredCandidate = Struct({
   role: RoleTask,
   harness: Literals(["pi", "claude"]),
-  provider: Literals(["kimi-coding-global", "openai-codex", "anthropic"]),
+  provider: Literals([...PiProvider.literals, "anthropic"]),
   model: ModelId,
   effort: Thinking,
   plan: String6,
@@ -18387,15 +18744,40 @@ var PROVIDERS = {
     loginFix: "Run /login openai-codex in Pi and sign in with the ChatGPT account that has Codex",
     webTools: [],
     screenRoute
+  },
+  minimax: {
+    id: MINIMAX_PROVIDER_ID,
+    family: "minimax-m4",
+    writeTools: [],
+    env: {},
+    loginFix: "Run /login minimax in Pi, or set MINIMAX_API_KEY to the Token Plan key (sk-cp-...)",
+    webTools: []
+  },
+  zai: {
+    id: ZAI_PROVIDER_ID,
+    family: "glm-5.4",
+    writeTools: [],
+    env: {},
+    loginFix: "Run /login zai in Pi, or set ZAI_API_KEY to the Coding Plan key",
+    webTools: []
+  },
+  "opencode-go": {
+    id: OPENCODE_GO_PROVIDER_ID,
+    family: "kimi-k3.1",
+    writeTools: [],
+    env: {},
+    loginFix: "Run /login opencode-go in Pi, or set OPENCODE_API_KEY",
+    webTools: []
   }
 };
-var providerProfile = (config) => PROVIDERS[config.pi.providers?.length === 1 ? config.pi.providers[0] : config.pi.provider];
+var primaryProvider = (config) => config.pi.providers === undefined ? config.pi.provider : orchestrationOrder(config.pi.providers)[0] ?? config.pi.provider;
+var providerProfile = (config) => PROVIDERS[config.pi.routes.root.provider ?? primaryProvider(config)];
 var routeModel = (config, key, options = {}) => {
   const row = config.pi.routes[key];
-  return resolvedRoute(key, row.provider ?? (config.pi.providers?.length === 1 ? config.pi.providers[0] : config.pi.provider), row, options.screen === true);
+  return resolvedRoute(key, row.provider ?? primaryProvider(config), row, options.screen === true);
 };
-var enabledProviderRoute = (key, provider, override, screen) => {
-  const baseline = PROVIDER_ROUTES[provider][key];
+var enabledProviderRoute = (key, provider, override, screen, profile) => {
+  const baseline = profileRoute(provider, key, profile);
   return resolvedRoute(key, provider, { model: override?.model ?? baseline.model, thinking: override?.thinking ?? baseline.thinking }, screen);
 };
 var resolvedRoute = (key, provider, row, screen) => {
@@ -18420,19 +18802,19 @@ var rootModelSettings = (config) => {
     provider,
     model: id,
     thinking
-  } = enabled.some((candidate) => PROVIDERS[candidate].id === configured.provider) ? configured : resolvedRoute("root", fallback, defaultRootRoute(fallback, config.pi.profile), false);
+  } = enabled.some((candidate) => PROVIDERS[candidate].id === configured.provider) ? configured : resolvedRoute("root", fallback, defaultRootRoute(fallback), false);
   const prefix = `${provider}/`;
   const model = id.startsWith(prefix) && id.length > prefix.length ? id.slice(prefix.length) : id;
   return { defaultProvider: provider, defaultModel: model, defaultThinkingLevel: thinking };
 };
 var ROOT_MODEL_KEYS = [...ROOT_MODEL_PAIR, "defaultThinkingLevel"];
 var subagentModel = ({ provider, model }) => `${provider}/${model}`;
-var enabledPiProviders = (config) => [
-  ...new Set(config.pi.providers ?? [
+var enabledPiProviders = (config) => config.pi.providers === undefined ? [
+  ...new Set([
     config.pi.provider,
     ...Object.values(config.pi.routes).flatMap(({ provider }) => provider === undefined ? [] : [provider])
   ])
-];
+] : orchestrationOrder(config.pi.providers);
 var providerEnv = (config) => Object.fromEntries(enabledPiProviders(config).flatMap((provider) => Object.entries(PROVIDERS[provider].env)));
 var WEB_KIT_TOOLS = ["web_search", "web_fetch"];
 var webChoice = (_profile, mode) => mode === "off" ? { source: "off", tools: [] } : mode === "provider" ? { source: "provider", tools: PROVIDERS["kimi-coding-global"].webTools } : {
@@ -18440,38 +18822,163 @@ var webChoice = (_profile, mode) => mode === "off" ? { source: "off", tools: [] 
   tools: [...PROVIDERS["kimi-coding-global"].webTools, ...WEB_KIT_TOOLS]
 };
 
+var serviceKey = (route) => `${route.model.toLowerCase()}@${route.thinking}`;
+var reorderByReset = (routes, resetOf) => {
+  const placed = [...routes];
+  const notes = [];
+  const groups = Map.groupBy(routes.map((route, index) => ({ route, index })), ({ route }) => serviceKey(route));
+  for (const members of groups.values()) {
+    const known = members.filter(({ route }) => resetOf(route) !== undefined);
+    if (known.length < 2)
+      continue;
+    const soonest = known.toSorted((a, b) => (resetOf(a.route) ?? 0) - (resetOf(b.route) ?? 0));
+    if (soonest.every(({ index }, position) => index === known[position]?.index))
+      continue;
+    known.forEach(({ index }, position) => {
+      const next = soonest[position];
+      if (next !== undefined)
+        placed[index] = next.route;
+    });
+    const first = soonest[0]?.route;
+    notes.push(`${first?.model} at ${first?.thinking} is served by ${soonest.map(({ route }) => `${route.provider} (quota resets ${new Date(resetOf(route) ?? 0).toISOString()})`).join(", ")}; the soonest reset goes first.`);
+  }
+  return { routes: placed, notes };
+};
 var piRoutingProfile = (pi) => pi.profile ?? (pi.providers === undefined ? undefined : "normal");
-var selectConfiguredRoute = (config, written, host, role, screen, profile, now, available) => {
+var selectConfiguredRoute = (config, written, host, role, screen, profile, now, available, options = {}) => {
   const settings = config.routing;
-  const override = host === "pi" ? written.pi?.routes?.[role] : undefined;
+  const overrideOf = (target) => host === "pi" ? written.pi?.routes?.[target] : undefined;
+  const override = overrideOf(role);
   const explicit = host === "pi" && config.pi.providers !== undefined;
   const enabled = enabledPiProviders(config);
   const mixed = explicit && enabled.length > 1;
   const hasModel = (provider, id) => available?.some((entry) => entry.provider === provider && entry.id === id);
-  const screenCompatible = (route) => !screen || (override?.model === undefined || override.model === route.model) && (override?.thinking === undefined || override.thinking === route.thinking);
-  const pool = !explicit ? host === "pi" ? [routeModel(config, role, { screen })] : [] : enabled.filter((provider) => override?.provider === undefined || override.provider === provider).toSorted().map((provider) => enabledProviderRoute(role, provider, override, screen));
-  const excludedByDeclaration = (route) => settings?.candidates.some((candidate) => candidate.availability === "no" && candidate.harness === host && candidate.role === role && candidate.tier === profile && candidate.provider !== "anthropic" && PROVIDERS[candidate.provider].id === route.provider && candidate.model === route.model && candidate.effort === route.thinking) ?? false;
-  const eligible = pool.filter((route) => screenCompatible(route) && (!explicit || !excludedByDeclaration(route)) && (available === undefined || hasModel(route.provider, route.model)));
-  const roleOffset = Array.from(role).reduce((sum, char) => sum + char.charCodeAt(0), 0);
-  const ambiguousOffline = mixed && available === undefined && override?.provider === undefined;
-  const base = ambiguousOffline || eligible.length === 0 ? undefined : eligible[roleOffset % eligible.length];
+  const catalogRead = available !== undefined;
+  const missingFromCatalog = (route) => catalogRead && !hasModel(route.provider, route.model);
+  const cooldownOf = (route) => options.cooldowns?.find((entry) => entry.provider === route.provider);
+  const nowMs = Date.parse(now);
+  const resetOf = (route) => {
+    const reset = Date.parse(options.quotas?.find((entry) => entry.provider === route.provider)?.resetAt ?? "");
+    return Number.isFinite(reset) && reset > nowMs ? reset : undefined;
+  };
+  const excludedByDeclaration = (target, route) => settings?.candidates.some((candidate) => candidate.availability === "no" && candidate.harness === host && candidate.role === target && candidate.tier === profile && candidate.provider !== "anthropic" && PROVIDERS[candidate.provider].id === route.provider && candidate.model === route.model && candidate.effort === route.thinking) ?? false;
+  const routesOf = (target, screened) => {
+    const targetOverride = overrideOf(target);
+    const screenCompatible = (route) => !screened || (targetOverride?.model === undefined || targetOverride.model === route.model) && (targetOverride?.thinking === undefined || targetOverride.thinking === route.thinking);
+    const entries = !explicit ? host === "pi" ? [
+      {
+        provider: config.pi.provider,
+        route: routeModel(config, target, { screen: screened })
+      }
+    ] : [] : providersFor(ROLE_DOMAIN[target], enabled).filter((provider) => targetOverride?.provider === undefined || targetOverride.provider === provider).map((provider) => ({
+      provider,
+      route: enabledProviderRoute(target, provider, targetOverride, screened, profile)
+    }));
+    const usable = entries.filter(({ route }) => screenCompatible(route) && (!explicit || !excludedByDeclaration(target, route)) && !missingFromCatalog(route));
+    const live = usable.filter(({ route }) => cooldownOf(route) === undefined);
+    const byReset = reorderByReset(live.map(({ route }) => route), resetOf);
+    return {
+      pool: entries.map(({ route }) => route),
+      screenCompatible,
+      eligible: usable.map(({ route }) => route),
+      ordered: [
+        ...byReset.routes,
+        ...usable.filter(({ route }) => cooldownOf(route) !== undefined).map(({ route }) => route)
+      ],
+      resetNotes: byReset.notes
+    };
+  };
+  const { pool, screenCompatible, eligible, ordered: byDomain, resetNotes } = routesOf(role, screen);
+  const asOption = (route) => ({
+    provider: route.provider,
+    model: subagentModel(route),
+    effort: route.thinking
+  });
+  const skipped = pool.flatMap((route) => {
+    const cooling = cooldownOf(route);
+    return missingFromCatalog(route) ? [
+      {
+        provider: route.provider,
+        reason: `${route.model} is not in the authenticated Pi model catalog`
+      }
+    ] : cooling === undefined || !eligible.includes(route) ? [] : [
+      {
+        provider: route.provider,
+        reason: `cooling down until ${cooling.until}: ${cooling.reason}`
+      }
+    ];
+  });
+  const catalogNote = mixed && !catalogRead ? "The Pi model catalog could not be read; providers follow their order and the launch gate checks availability." : undefined;
+  const writerProviders = new Set((REVIEWS[role] ?? []).flatMap((writer) => {
+    const first = routesOf(writer, false).ordered[0];
+    return first === undefined ? [] : [first.provider];
+  }));
+  const declaredModels = (provider) => settings?.candidates.filter((candidate) => candidate.role === role && candidate.harness === host && candidate.tier === profile && candidate.provider !== "anthropic" && PROVIDERS[candidate.provider].id === provider) ?? [];
+  const planFor = (ranked) => {
+    const apart = !ranked && explicit && byDomain.length > 1 && writerProviders.has(byDomain[0]?.provider ?? "") ? byDomain.find((route) => !writerProviders.has(route.provider) && cooldownOf(route) === undefined) : undefined;
+    const leaveReason = (binding) => {
+      const row = pool.find((entry) => entry.provider === binding.provider);
+      if (row === undefined)
+        return `ineligible: ${binding.provider} is no longer among the providers this role may use`;
+      const route = ranked && row.model !== binding.model && declaredModels(binding.provider).some((candidate) => candidate.model === binding.model) ? { ...row, model: binding.model } : row;
+      if (route.model !== binding.model)
+        return `ineligible: the route of ${binding.provider} for this role now uses ${route.model}, not ${binding.model}`;
+      if (!screenCompatible(route))
+        return `ineligible: ${binding.provider} conflicts with the screen model or minimum thinking`;
+      if (explicit && excludedByDeclaration(role, route))
+        return `ineligible: ${binding.provider} is excluded by the routing declarations`;
+      if (missingFromCatalog(route))
+        return `unavailable: ${route.model} is not in the authenticated Pi model catalog`;
+      const cooling = cooldownOf(route);
+      if (cooling !== undefined)
+        return `${cooling.status === 401 ? "unavailable" : "exhausted"}: cooling down until ${cooling.until}: ${cooling.reason}`;
+      return !ranked && explicit && writerProviders.has(route.provider) && byDomain.some((other) => other.provider !== route.provider && !writerProviders.has(other.provider) && cooldownOf(other) === undefined) ? `ineligible: ${binding.provider} runs the writer this role reviews while another provider is eligible` : undefined;
+    };
+    const previous = mixed ? options.affinity : undefined;
+    const left = previous === undefined ? undefined : leaveReason(previous);
+    const kept = previous === undefined || left !== undefined ? undefined : byDomain.find((route) => route.provider === previous.provider);
+    const thread = previous === undefined ? undefined : left === undefined ? { state: "kept", from: previous } : { state: "moved", from: previous, reason: left };
+    const withApart = apart === undefined ? byDomain : [apart, ...byDomain.filter((route) => route !== apart)];
+    const ordered = kept === undefined ? withApart : [kept, ...withApart.filter((route) => route !== kept)];
+    const base = ordered[0];
+    const domainNote = mixed ? `Provider order for ${ROLE_DOMAIN[role]} work${apart === undefined || kept !== undefined ? "" : `; ${apart.provider} rather than ${byDomain[0]?.provider}, which runs the writer this role reviews`}.` : undefined;
+    const threadNote = thread === undefined ? undefined : thread.state === "kept" ? `Kept ${thread.from.provider}, where this Assignment ran before, so its prompt cache stays warm.` : `Moved from ${thread.from.provider} (${thread.from.model}): ${thread.reason}.`;
+    const failoverNote = (chosen) => [
+      domainNote,
+      threadNote,
+      ...resetNotes,
+      ordered.some((route) => route.provider !== chosen) ? `Fallbacks in order: ${ordered.filter((route) => route.provider !== chosen).map((route) => route.provider).join(", ")}.` : undefined,
+      skipped.length === 0 ? undefined : `Skipped: ${skipped.map((entry) => `${entry.provider} (${entry.reason})`).join("; ")}.`,
+      catalogNote
+    ].filter((note) => note !== undefined).join(" ");
+    const withNotes = (reason, chosen = base?.provider) => {
+      const notes = failoverNote(chosen);
+      return notes === "" ? reason : `${reason} ${notes}`;
+    };
+    return { previous, kept, thread, ordered, base, withNotes };
+  };
+  const { thread, ordered, base, withNotes } = planFor(false);
   const fallback = {
     provider: base?.provider ?? (host === "pi" ? "" : "anthropic"),
     model: base === undefined ? host === "pi" ? "" : routeFor(role).model : subagentModel(base),
     effort: base?.thinking ?? (host === "pi" ? "" : routeFor(role).effort)
   };
-  const fallbackError = host !== "pi" || base !== undefined ? undefined : override?.provider !== undefined && !enabled.includes(override.provider) ? "The explicit Pi route uses a disabled provider; enable it or change the route." : pool.length > 0 && pool.every((route) => !screenCompatible(route)) ? "The explicit Pi route conflicts with the screen model or minimum thinking; choose a screen-compatible route." : ambiguousOffline ? "Several Pi providers are enabled but the current Pi model catalog could not be read. Dispatch through Pi or set an explicit role provider." : "No enabled Pi provider has the exact role model available with configured authentication. Check the route and sign in through Pi.";
+  const fallbackError = host !== "pi" || base !== undefined ? undefined : override?.provider !== undefined && !enabled.includes(override.provider) ? "The explicit Pi route uses a disabled provider; enable it or change the route." : pool.length > 0 && pool.every((route) => !screenCompatible(route)) ? "The explicit Pi route conflicts with the screen model or minimum thinking; choose a screen-compatible route." : `No enabled Pi provider has the exact role model available with configured authentication. Check the route and sign in through Pi.${skipped.length === 0 ? "" : ` Skipped: ${skipped.map((entry) => `${entry.provider} (${entry.reason})`).join("; ")}.`}`;
   const policy = (reason) => ({
     ...fallback,
     profile,
     kind: "unscored-policy",
     coverage: "pending",
     ...config.routing === undefined ? {} : { evidenceRevision: config.routing.evidence.revision },
-    reason,
+    reason: withNotes(reason),
+    fallbacks: ordered.slice(1).map(asOption),
+    skipped,
+    ...thread === undefined ? {} : { thread },
     ...fallbackError === undefined ? {} : { error: fallbackError }
   });
-  if (ambiguousOffline)
+  if (mixed && !catalogRead && override?.provider === undefined)
     return policy("Benchmark evidence cannot establish current Pi model availability.");
+  const rankedPlan = planFor(true);
   const benchmarks = settings?.benchmarks.filter((item) => item.role === role && item.harness === host) ?? [];
   const declared = benchmarks[0];
   const benchmark = mixed ? {
@@ -18490,13 +18997,14 @@ var selectConfiguredRoute = (config, written, host, role, screen, profile, now, 
     const compatibleOverride = override === undefined || (override.provider === undefined || override.provider === candidate.provider) && (override.model === undefined || override.model === candidate.model) && (override.thinking === undefined || override.thinking === candidate.effort);
     const route = host === "pi" && compatibleProvider && candidate.provider !== "anthropic" ? enabledProviderRoute(role, candidate.provider, { model: candidate.model, thinking: candidate.effort }, screen) : undefined;
     const compatibleScreen = !explicit || route === undefined || route.model === candidate.model && route.thinking === candidate.effort;
+    const onKeptRoute = rankedPlan.kept === undefined || route !== undefined && route.provider === rankedPlan.kept.provider && route.model === rankedPlan.previous?.model;
     return {
       ...candidate,
-      availability: route !== undefined && hasModel(route.provider, candidate.model) === false ? "no" : candidate.availability,
+      availability: route !== undefined && (hasModel(route.provider, candidate.model) === false || cooldownOf(route) !== undefined) ? "no" : candidate.availability,
       requiredCapabilities: [...candidate.requiredCapabilities, "configured-route"],
       capabilities: {
         ...candidate.capabilities,
-        "configured-route": compatibleProvider && compatibleEffort && compatibleOverride && compatibleScreen ? "yes" : "no"
+        "configured-route": compatibleProvider && compatibleEffort && compatibleOverride && compatibleScreen && onKeptRoute ? "yes" : "no"
       }
     };
   });
@@ -18532,7 +19040,15 @@ var selectConfiguredRoute = (config, written, host, role, screen, profile, now, 
     const reasons = decision.diagnostics.flatMap((item) => item.reasons.map((reason) => `${item.candidate.model}:${reason}`)).slice(0, 3);
     return policy(`No eligible comparable ${evidenceName} evidence; routing policy is unscored${reasons.length === 0 ? "; no declared candidates" : `; ${reasons.join(", ")}`}.`);
   }
-  const selected = decision.candidate;
+  const tied = decision.diagnostics.filter((item) => item.eligibility === "eligible" && item.score === decision.score && item.candidate !== decision.candidate && item.candidate.model.toLowerCase() === decision.candidate.model.toLowerCase() && item.candidate.effort === decision.candidate.effort).map((item) => item.candidate);
+  const viaProvider = (candidate) => ({
+    provider: PROVIDERS[candidate.provider].id,
+    model: candidate.model,
+    thinking: candidate.effort,
+    candidate
+  });
+  const tieBreak = host === "pi" ? reorderByReset([decision.candidate, ...tied].map(viaProvider), resetOf) : { routes: [], notes: [] };
+  const selected = tieBreak.routes[0]?.candidate ?? decision.candidate;
   const evidence = settings.evidence.rows.find((row) => (mixed ? row.costKind === "quality-only" : row.costKind !== "quality-only") && row.role === role && row.harness === host && row.tier === profile && row.provider === selected.provider && row.model === selected.model && row.effort === selected.effort && row.plan === selected.plan && row.benchmark === benchmark.benchmark && row.benchmarkVersion === benchmark.benchmarkVersion && row.benchmarkHarness === benchmark.benchmarkHarness && row.qualityUnit === benchmark.qualityUnit);
   const provider = host === "pi" ? PROVIDERS[selected.provider].id : "anthropic";
   return {
@@ -18549,13 +19065,92 @@ var selectConfiguredRoute = (config, written, host, role, screen, profile, now, 
       measuredAt: evidence.measuredAt,
       ...evidence.costKind === "quality-only" ? {} : { monthlyUsd: evidence.monthlyUsd, taskCostUsd: evidence.taskCostUsd }
     },
-    reason: mixed ? `Exact ${evidenceName} v${benchmark.benchmarkVersion} quality; no comparable subscription cost.` : `Configured declarations; entitlement unknown; benchmark proxy ${benchmark.benchmarkHarness}.`
+    reason: [
+      rankedPlan.withNotes(mixed ? `Exact ${evidenceName} v${benchmark.benchmarkVersion} quality; no comparable subscription cost.` : `Configured declarations; entitlement unknown; benchmark proxy ${benchmark.benchmarkHarness}.`, provider),
+      ...resetNotes.length === 0 ? tieBreak.notes : []
+    ].join(" "),
+    fallbacks: rankedPlan.ordered.filter((route) => route.provider !== provider).map(asOption),
+    skipped,
+    ...rankedPlan.thread === undefined ? {} : { thread: rankedPlan.thread }
   };
 };
 
 init_dist();
+import { join as join14 } from "path";
+var RouteBinding = Struct({
+  provider: String6,
+  model: String6
+});
+var ThreadMove = Struct({
+  at: String6,
+  from: RouteBinding,
+  to: RouteBinding,
+  reason: String6
+});
+var ThreadAffinity = Struct({
+  thread: String6,
+  route: RouteBinding,
+  effort: String6,
+  at: String6,
+  moves: ArraySchema(ThreadMove)
+});
+var MAX_MOVES = 20;
+var affinityFolder = (directory) => localFile(directory, "affinity");
+var affinityFile = (directory, thread) => join14(affinityFolder(directory), `${thread.replace(/[^A-Za-z0-9._-]/g, "_")}.json`);
+var readThreadAffinity = (directory, thread) => readText(affinityFile(directory, thread)).pipe(flatMap2((text) => text === undefined ? succeed6(undefined) : decodeUnknownEffect2(fromJsonString2(ThreadAffinity), {
+  onExcessProperty: "error"
+})(text)), orElseSucceed2(() => {
+  return;
+}));
+var recordThreadRun = (directory, thread, route, effort, now, reason) => gen2(function* () {
+  const previous = yield* readThreadAffinity(directory, thread);
+  const moved = previous !== undefined && (previous.route.provider !== route.provider || previous.route.model !== route.model);
+  const moves = [
+    ...previous?.moves ?? [],
+    ...moved ? [
+      {
+        at: now.toISOString(),
+        from: previous.route,
+        to: route,
+        reason: reason ?? "moved without a stated reason"
+      }
+    ] : []
+  ].slice(-MAX_MOVES);
+  const record = { thread, route, effort, at: now.toISOString(), moves };
+  yield* ensureLocalDirectory(directory);
+  yield* commitFile(affinityFile(directory, thread), yield* encodeJson(ThreadAffinity, record));
+  return record;
+});
+
+init_dist();
+import { readdir as readdir8, rm as rm11 } from "fs/promises";
+import { join as join15 } from "path";
+var ProviderCooldown = Struct({
+  provider: String6,
+  at: String6,
+  until: String6,
+  status: Int,
+  reason: String6
+});
+var MAX_COOLDOWN_MINUTES = 6 * 60;
+var cooldownsFolder = (directory) => localFile(directory, "cooldowns");
+var activeCooldowns = (directory, now) => gen2(function* () {
+  const folder = cooldownsFolder(directory);
+  const names = yield* io(folder, () => readdir8(folder)).pipe(catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6([])), orElseSucceed2(() => []));
+  const found = yield* forEach2(names.filter((name) => name.endsWith(".json")), (name) => {
+    const file = join15(folder, name);
+    return readText(file).pipe(flatMap2((text) => text === undefined ? succeed6(undefined) : decodeUnknownEffect2(fromJsonString2(ProviderCooldown), {
+      onExcessProperty: "error"
+    })(text)), flatMap2((entry) => entry === undefined || Date.parse(entry.until) > now.getTime() ? succeed6(entry) : io(file, () => rm11(file, { force: true })).pipe(as2(undefined))), orElseSucceed2(() => {
+      return;
+    }));
+  });
+  return found.filter((entry) => entry !== undefined).toSorted((left, right) => left.at.localeCompare(right.at));
+});
+
+init_dist();
 import { lstat as lstat9, realpath as realpath5 } from "fs/promises";
-import { basename as basename3, dirname as dirname7, isAbsolute as isAbsolute5, join as join14, resolve as resolve6, sep as sep4 } from "path";
+import { basename as basename3, dirname as dirname7, isAbsolute as isAbsolute5, join as join16, resolve as resolve6, sep as sep4 } from "path";
 var canonical2 = (path) => io(path, () => realpath5(path)).pipe(catch_2((error) => {
   if (!hasCode(error.cause, "ENOENT"))
     return fail5(new InvalidDraft({
@@ -18570,7 +19165,7 @@ var canonical2 = (path) => io(path, () => realpath5(path)).pipe(catch_2((error) 
       return fail5(new InvalidDraft({
         message: `Cannot inspect operational target ${path}: ${problem.message}`
       }));
-    return canonical2(dirname7(path)).pipe(map5((parent) => join14(parent, basename3(path))));
+    return canonical2(dirname7(path)).pipe(map5((parent) => join16(parent, basename3(path))));
   }));
 }));
 var comparable2 = (path) => resolve6(path).split(sep4).join("/").toLowerCase();
@@ -18616,14 +19211,48 @@ var validateOperationalResources = (resources, worktrees, gitDirectory) => gen2(
 });
 
 init_dist();
-import { isAbsolute as isAbsolute6, join as join15, resolve as resolve7 } from "path";
+import { readdir as readdir9, rm as rm12 } from "fs/promises";
+import { join as join17 } from "path";
+var ProviderQuota = Struct({
+  provider: String6,
+  at: String6,
+  resetAt: String6,
+  source: String6
+});
+var RESET_HEADERS = new Set([
+  "x-codex-primary-reset-at",
+  "x-codex-secondary-reset-at",
+  "x-codex-primary-reset-after-seconds",
+  "x-codex-secondary-reset-after-seconds",
+  "x-ratelimit-reset",
+  "ratelimit-reset",
+  "x-ratelimit-reset-requests",
+  "x-ratelimit-reset-tokens"
+]);
+var quotaFolder = (directory) => localFile(directory, "quota");
+var activeQuotas = (directory, now) => gen2(function* () {
+  const folder = quotaFolder(directory);
+  const names = yield* io(folder, () => readdir9(folder)).pipe(catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6([])), orElseSucceed2(() => []));
+  const found = yield* forEach2(names.filter((name) => name.endsWith(".json")).toSorted(), (name) => {
+    const file = join17(folder, name);
+    return readText(file).pipe(flatMap2((text) => text === undefined ? succeed6(undefined) : decodeUnknownEffect2(fromJsonString2(ProviderQuota), {
+      onExcessProperty: "error"
+    })(text)), flatMap2((entry) => entry === undefined || Date.parse(entry.resetAt) > now.getTime() ? succeed6(entry) : io(file, () => rm12(file, { force: true })).pipe(as2(undefined))), orElseSucceed2(() => {
+      return;
+    }));
+  });
+  return found.filter((entry) => entry !== undefined);
+});
+
+init_dist();
+import { isAbsolute as isAbsolute6, join as join18, resolve as resolve7 } from "path";
 init_process();
 var artifactFile = (context, root, directory, kind, id) => spawn("git", ["rev-parse", "--path-format=absolute", "--git-common-dir"], {
   cwd: root,
   env: gitEnvironment(context.env)
 }).pipe(catchDefect2(() => succeed6({ code: -1, stdout: new Uint8Array, stderr: "" })), map5(({ code, stdout }) => {
   const common = new TextDecoder().decode(stdout).trim();
-  return code === 0 && isAbsolute6(common) ? join15(resolve7(common), "holyagent", kind, `${id}.md`) : localFile(directory, `${kind}/${id}.md`);
+  return code === 0 && isAbsolute6(common) ? join18(resolve7(common), "holyagent", kind, `${id}.md`) : localFile(directory, `${kind}/${id}.md`);
 }));
 
 init_dist();
@@ -18717,7 +19346,7 @@ var renderJsonReport = (report) => [
 `);
 
 init_dist();
-import { basename as basename4, join as join16 } from "path";
+import { basename as basename4, join as join19 } from "path";
 
 init_dist();
 import { createHash as createHash6 } from "crypto";
@@ -19021,7 +19650,7 @@ var renderPrompt = (assignment, agent, goal = [], workTree) => [
   ],
   ...section2("Scope", assignment.scope),
   ...section2("Constraints", assignment.constraints),
-  ...section2("Ownership paths (write only here)", workTree === undefined ? assignment.ownershipPaths : assignment.ownershipPaths.map((path) => path === WHOLE_TREE ? workTree.root : join16(workTree.root, path))),
+  ...section2("Ownership paths (write only here)", workTree === undefined ? assignment.ownershipPaths : assignment.ownershipPaths.map((path) => path === WHOLE_TREE ? workTree.root : join19(workTree.root, path))),
   ...assignment.screen === true ? [isHeadlessScreenAgent(agent) ? HEADLESS_SCREEN_LINE : SCREEN_LINE] : [],
   ...section2("Acceptance criteria", assignment.criteria.map(({ text, blocking, dimension }) => `[${blocking ? "blocking" : "non-blocking"}] ${text} (${dimension})`)),
   ...section2("Required evidence", assignment.evidence),
@@ -19203,6 +19832,11 @@ var dispatch2 = (context, input) => gen2(function* () {
     }) : undefined;
     const profile = requested ?? (context.host === "pi" && source !== undefined ? piRoutingProfile(source.config.pi) : undefined);
     const available = context.host === "pi" && source !== undefined && profile !== undefined && context.piModels !== undefined ? yield* context.piModels(source.config) : undefined;
+    const routed = context.host === "pi" && profile !== undefined;
+    const cooldowns = routed ? yield* activeCooldowns(directory, new Date(at)) : undefined;
+    const quotas = routed ? yield* activeQuotas(directory, new Date(at)) : undefined;
+    const earlier = routed && "id" in request ? yield* readThreadAffinity(directory, request.id) : undefined;
+    let chosen;
     const budget = pinnedBudget(context.env[BUDGET_VARIABLE] ?? process.env[BUDGET_VARIABLE]) ?? writerBudget(yield* readMachine(leaseDirectory(context.env, tmpdir3())));
     const branch = yield* workTreeBranch(root, context.env);
     const result = yield* update((snapshot) => gen2(function* () {
@@ -19220,7 +19854,11 @@ var dispatch2 = (context, input) => gen2(function* () {
         return yield* new InvalidDraft({
           message: `The screen capability is available under the pi host only; this is the ${context.host} host. Dispatch the Assignment without screen`
         });
-      const selected = profile === undefined || source === undefined ? undefined : selectConfiguredRoute(source.config, source.written, context.host, assignment.roleTask, assignment.screen === true, profile, at, available);
+      const selected = profile === undefined || source === undefined ? undefined : selectConfiguredRoute(source.config, source.written, context.host, assignment.roleTask, assignment.screen === true, profile, at, available, {
+        ...cooldowns === undefined ? {} : { cooldowns },
+        ...quotas === undefined ? {} : { quotas },
+        ...earlier === undefined ? {} : { affinity: earlier.route }
+      });
       if (selected?.error !== undefined)
         return yield* new InvalidDraft({ message: selected.error });
       const route = context.host === "pi" && source !== undefined ? routeModel(source.config, assignment.roleTask, {
@@ -19228,6 +19866,7 @@ var dispatch2 = (context, input) => gen2(function* () {
       }) : undefined;
       const fallback = route === undefined ? routeFor(assignment.roleTask) : { model: subagentModel(route), effort: route.thinking };
       const launch = selected ?? fallback;
+      chosen = routed && selected !== undefined && selected.provider !== "" ? selected : undefined;
       const execution = selected === undefined ? context.execution : {
         ...context.execution,
         profileRouting: true,
@@ -19262,7 +19901,14 @@ var dispatch2 = (context, input) => gen2(function* () {
         launch: context.host === "pi" && source?.config.pi.enable === false ? {} : launch
       };
     }));
-    return "over" in result ? yield* result.over : result;
+    if ("over" in result)
+      return yield* result.over;
+    if (chosen !== undefined)
+      yield* recordThreadRun(directory, result.assignment.id, {
+        provider: chosen.provider,
+        model: chosen.model.startsWith(`${chosen.provider}/`) ? chosen.model.slice(chosen.provider.length + 1) : chosen.model
+      }, chosen.effort, new Date(at), chosen.thread?.reason ?? "the configured providers no longer include its earlier route").pipe(ignore2);
+    return result;
   }));
 });
 var start = (context, input) => gen2(function* () {
@@ -19388,7 +20034,7 @@ var reports = (context, input) => gen2(function* () {
   }));
 });
 init_dist();
-import { rm as rm11 } from "fs/promises";
+import { rm as rm13 } from "fs/promises";
 init_dist();
 var schemas2 = {
   create: Struct({
@@ -19462,7 +20108,7 @@ var close3 = (context, input) => gen2(function* () {
     const change = yield* apply((snapshot) => resolveIntent(snapshot).pipe(flatMap2((current) => closeIntent(snapshot.project, snapshot.specialists, current.id, request, at).pipe(map5((closed) => ({
       ...closed,
       owned: snapshot.project.assignments.filter((row) => row.intentId === current.id).map((row) => row.id)
-    }))))), (closed) => forEach2(closed.owned, (id) => forEach2(["briefs", "reports"], (kind) => artifactFile(context, root, directory, kind, id).pipe(flatMap2((path) => io(path, () => rm11(path, { force: true })).pipe(catch_2((error) => sync2(() => {
+    }))))), (closed) => forEach2(closed.owned, (id) => forEach2(["briefs", "reports"], (kind) => artifactFile(context, root, directory, kind, id).pipe(flatMap2((path) => io(path, () => rm13(path, { force: true })).pipe(catch_2((error) => sync2(() => {
       unremoved.push(error.message);
     }))))))).pipe(asVoid2));
     return { ...change, unremoved };
@@ -19633,26 +20279,26 @@ init_dist();
 import { posix as posix2, win32 as win322 } from "path";
 
 import { homedir as homedir2 } from "os";
-import { join as join17 } from "path";
+import { join as join20 } from "path";
 var firstNonEmpty2 = (...values) => values.find((value) => value !== undefined && value !== "");
 var nativeEnvValue = (env, key, platform = process.platform) => env[key] ?? (platform === "win32" ? Object.entries(env).find(([name]) => name.toUpperCase() === key.toUpperCase())?.[1] : undefined);
 var definedEnv2 = (env, omit = new Set) => Object.fromEntries(Object.entries(env).filter((entry) => entry[1] !== undefined && !omit.has(entry[0])));
 var homeDirectory2 = (env, fallback = homedir2) => firstNonEmpty2(env.HOME, env.USERPROFILE) ?? fallback();
 var nativeUserHome = (env, fallback = homedir2) => (process.platform === "win32" ? firstNonEmpty2(nativeEnvValue(env, "USERPROFILE"), nativeEnvValue(env, "HOME")) : firstNonEmpty2(env.HOME)) ?? fallback();
-var claudeConfigDirectory = (env, home = homedir2) => firstNonEmpty2(nativeEnvValue(env, "CLAUDE_CONFIG_DIR")) ?? join17(nativeUserHome(env, home), ".claude");
+var claudeConfigDirectory = (env, home = homedir2) => firstNonEmpty2(nativeEnvValue(env, "CLAUDE_CONFIG_DIR")) ?? join20(nativeUserHome(env, home), ".claude");
 var userFiles = (env) => {
   const home = homeDirectory2(env);
   const claudeDir = claudeConfigDirectory(env);
   return {
     claudeDir,
-    settings: join17(claudeDir, "settings.json"),
-    ctx7Credentials: join17(home, ".config", "context7", "credentials.json")
+    settings: join20(claudeDir, "settings.json"),
+    ctx7Credentials: join20(home, ".config", "context7", "credentials.json")
   };
 };
 
 init_dist();
 import { constants as constants4, realpathSync as realpathSync2 } from "fs";
-import { delimiter, dirname as dirname8, isAbsolute as isAbsolute7, join as join18, posix, win32 } from "path";
+import { delimiter, dirname as dirname8, isAbsolute as isAbsolute7, join as join21, posix, win32 } from "path";
 import { fileURLToPath } from "url";
 
 var UNQUOTABLE = /["%^!]|\p{Cc}/u;
@@ -19678,7 +20324,7 @@ init_process();
 var whichInDirectory = (fs, command, directory) => {
   const names = process.platform === "win32" && !/\.[^\\/]+$/.test(command) ? [".exe", ".cmd", ".bat", ""].map((suffix) => `${command}${suffix}`) : [command];
   for (const name of names) {
-    const candidate = join18(directory || ".", name);
+    const candidate = join21(directory || ".", name);
     try {
       fs.accessSync(candidate, process.platform === "win32" ? constants4.F_OK : constants4.X_OK);
       if (fs.statSync(candidate).isFile())
@@ -19703,8 +20349,8 @@ var pathKey = (env, insensitive = process.platform === "win32") => {
 };
 var pathWithBunBin = (env, options) => {
   const key = pathKey(env, options.insensitive);
-  const root = options.bunInstall ? options.bunInstall : join18(options.home, ".bun");
-  const bunBin = join18(root, "bin");
+  const root = options.bunInstall ? options.bunInstall : join21(options.home, ".bun");
+  const bunBin = join21(root, "bin");
   return { key, value: `${env[key] ?? ""}${options.delimiter ?? delimiter}${bunBin}`, bunBin };
 };
 var shellRunEnvironment = (env, child, path, searchPath) => {
@@ -19826,7 +20472,7 @@ var findCommand = (env, command, options, lookup = which) => {
   const path = options?.includeBunBin ? bunBin.value : env[bunBin.key] ?? "";
   return fromNullishOr(options?.directory !== undefined ? isAbsolute7(options.directory) ? whichInDirectory(nodeFileSystem, command, options.directory) : null : options?.strict === undefined ? lookup(command, { PATH: path }) : strictWhich(command, path, options.strict, lookup));
 };
-var EMPTY_BUNFIG = join18(dirname8(fileURLToPath(import.meta.url)), "empty-bunfig.toml");
+var EMPTY_BUNFIG = join21(dirname8(fileURLToPath(import.meta.url)), "empty-bunfig.toml");
 
 class Shell extends Service()("holyagent/Shell") {
   static live = (env) => {
@@ -19978,7 +20624,7 @@ var describeForm = (choice) => choice.source === "flag" ? `${choice.form} (set b
 
 init_dist();
 init_package();
-import { join as join24, resolve as resolve10 } from "path";
+import { join as join27, resolve as resolve10 } from "path";
 
 var WEB_KIT_PACKAGE = "pi-web-kit";
 var piPackages = (config, profile = providerProfile(config), form = "normal", definitions = CAPABILITIES, platform) => {
@@ -19997,10 +20643,10 @@ var piPackages = (config, profile = providerProfile(config), form = "normal", de
 };
 
 init_dist();
-import { isAbsolute as isAbsolute8, join as join20 } from "path";
+import { isAbsolute as isAbsolute8, join as join23 } from "path";
 
 init_dist();
-import { basename as basename6, dirname as dirname9, join as join19 } from "path";
+import { basename as basename6, dirname as dirname9, join as join22 } from "path";
 var JsonObjectText = fromJsonString2(Record(String6, Unknown2), {
   space: 2
 });
@@ -20047,7 +20693,7 @@ var replaceJsonObject = (path, value, options, snapshot) => gen2(function* () {
   const mode = options?.mode ?? (exists ? (yield* fileOperation(target, "write", () => fs.stat(target))).mode & 511 : undefined);
   const text = (yield* encodeEffect(JsonObjectText)(value, strict2).pipe(mapError2((error) => new SetupFailure({ message: `cannot encode ${path}: ${error.message}` })))) + `
 `;
-  const temporary = join19(dirname9(target), `.${basename6(target)}.${process.pid}.tmp`);
+  const temporary = join22(dirname9(target), `.${basename6(target)}.${process.pid}.tmp`);
   yield* fileOperation(dirname9(target), "write", () => fs.mkdir(dirname9(target), { recursive: true }));
   yield* tryPromise2({
     try: () => fs.writeFile(temporary, text, { flag: "wx", ...mode === undefined ? {} : { mode } }),
@@ -20126,9 +20772,9 @@ var browseDataDirectory = (env) => {
   if (home !== undefined)
     return home;
   const data = firstNonEmpty2(env["XDG_DATA_HOME"]);
-  return join20(data !== undefined && isAbsolute8(data) ? data : join20(homeDirectory2(env), ".local", "share"), "browse");
+  return join23(data !== undefined && isAbsolute8(data) ? data : join23(homeDirectory2(env), ".local", "share"), "browse");
 };
-var browsePairingFile = (env) => join20(browseDataDirectory(env), "browser-tokens.json");
+var browsePairingFile = (env) => join23(browseDataDirectory(env), "browser-tokens.json");
 var Open = Record(String6, Unknown2);
 var Pairing = StructWithRest(Struct({
   token: String6.check(isPattern2(/^[A-Za-z0-9_-]{43}$/)),
@@ -20177,7 +20823,7 @@ var BROWSE_EXTENSION_IDS = [
 var browserDirectories = (env, platform = process.platform) => {
   const home = homeDirectory2(env);
   if (platform === "darwin") {
-    const support = join20(home, "Library", "Application Support");
+    const support = join23(home, "Library", "Application Support");
     return [
       ["Google Chrome", "Google/Chrome"],
       ["Google Chrome Beta", "Google/Chrome Beta"],
@@ -20189,22 +20835,22 @@ var browserDirectories = (env, platform = process.platform) => {
       ["Vivaldi", "Vivaldi"],
       ["Helium", "net.imput.helium"],
       ["Arc", "Arc/User Data"]
-    ].map(([name = "", folder = ""]) => ({ name, directory: join20(support, folder) }));
+    ].map(([name = "", folder = ""]) => ({ name, directory: join23(support, folder) }));
   }
   if (platform === "win32") {
-    const local = firstNonEmpty2(env["LOCALAPPDATA"]) ?? join20(home, "AppData", "Local");
-    const roaming = firstNonEmpty2(env["APPDATA"]) ?? join20(home, "AppData", "Roaming");
+    const local = firstNonEmpty2(env["LOCALAPPDATA"]) ?? join23(home, "AppData", "Local");
+    const roaming = firstNonEmpty2(env["APPDATA"]) ?? join23(home, "AppData", "Roaming");
     return [
-      { name: "Google Chrome", directory: join20(local, "Google", "Chrome", "User Data") },
-      { name: "Microsoft Edge", directory: join20(local, "Microsoft", "Edge", "User Data") },
-      { name: "Brave", directory: join20(local, "BraveSoftware", "Brave-Browser", "User Data") },
-      { name: "Vivaldi", directory: join20(local, "Vivaldi", "User Data") },
-      { name: "Helium", directory: join20(local, "imput", "Helium", "User Data") },
-      { name: "Opera", directory: join20(roaming, "Opera Software", "Opera Stable") }
+      { name: "Google Chrome", directory: join23(local, "Google", "Chrome", "User Data") },
+      { name: "Microsoft Edge", directory: join23(local, "Microsoft", "Edge", "User Data") },
+      { name: "Brave", directory: join23(local, "BraveSoftware", "Brave-Browser", "User Data") },
+      { name: "Vivaldi", directory: join23(local, "Vivaldi", "User Data") },
+      { name: "Helium", directory: join23(local, "imput", "Helium", "User Data") },
+      { name: "Opera", directory: join23(roaming, "Opera Software", "Opera Stable") }
     ];
   }
   const configured = firstNonEmpty2(env["XDG_CONFIG_HOME"]);
-  const config = configured !== undefined && isAbsolute8(configured) ? configured : join20(home, ".config");
+  const config = configured !== undefined && isAbsolute8(configured) ? configured : join23(home, ".config");
   return [
     ["Google Chrome", "google-chrome"],
     ["Google Chrome Beta", "google-chrome-beta"],
@@ -20215,7 +20861,7 @@ var browserDirectories = (env, platform = process.platform) => {
     ["Opera", "opera"],
     ["Vivaldi", "vivaldi"],
     ["Helium", "net.imput.helium"]
-  ].map(([name = "", folder = ""]) => ({ name, directory: join20(config, folder) }));
+  ].map(([name = "", folder = ""]) => ({ name, directory: join23(config, folder) }));
 };
 var LocalState = fromJsonString2(StructWithRest(Struct({
   profile: optionalKey2(StructWithRest(Struct({ info_cache: optionalKey2(Record(String6, Open)) }), [Open]))
@@ -20231,14 +20877,14 @@ var isDisabled = (setting) => {
   return Array.isArray(reasons) ? reasons.length > 0 : typeof reasons === "number" && reasons !== 0;
 };
 var findBrowseProfiles = (env, platform = process.platform, includeExtensionId = false) => forEach2(browserDirectories(env, platform), ({ name, directory }) => gen2(function* () {
-  const state = yield* readOptional(join20(directory, "Local State"));
+  const state = yield* readOptional(join23(directory, "Local State"));
   const decoded = state === undefined ? undefined : decodeUnknownOption2(LocalState)(state, { onExcessProperty: "error" });
   const cached = decoded?._tag === "Some" ? decoded.value.profile?.info_cache : undefined;
   const profiles = cached === undefined ? ["Default"] : Object.keys(cached);
   const found = yield* forEach2(profiles, (profile) => gen2(function* () {
     if (profile === "." || profile === ".." || /[/\\]/.test(profile) || profile.includes("\x00"))
       return [];
-    const settings = yield* forEach2(["Secure Preferences", "Preferences"], (file) => readOptional(join20(directory, profile, file)).pipe(map5((text) => {
+    const settings = yield* forEach2(["Secure Preferences", "Preferences"], (file) => readOptional(join23(directory, profile, file)).pipe(map5((text) => {
       if (text === undefined)
         return;
       const parsed = decodeUnknownOption2(Preferences)(text, {
@@ -20349,9 +20995,9 @@ var chromiumFixFor = (env, fix, exists = existsSync2, which = onPath) => {
 
 init_dist();
 import { constants as constants5 } from "fs";
-import { mkdtemp as mkdtemp2, rm as rm12, writeFile as writeFile6 } from "fs/promises";
+import { mkdtemp as mkdtemp2, rm as rm14, writeFile as writeFile6 } from "fs/promises";
 import { tmpdir as tmpdir4 } from "os";
-import { join as join21, posix as posix5, win32 as win325 } from "path";
+import { join as join24, posix as posix5, win32 as win325 } from "path";
 init_process();
 
 import { posix as posix4, win32 as win324 } from "path";
@@ -20771,7 +21417,7 @@ var hasRpc = (text) => {
   return hasState(state?.data) && hasCommands(commands) && commands.commands.some(({ name }) => name === PROBE_COMMAND);
 };
 var probeLauncher = (path, env, searchPath, windows, requireAgentDir, run) => acquireUseRelease2(tryPromise2({
-  try: () => mkdtemp2(join21(tmpdir4(), "holyagent-pi-probe-")),
+  try: () => mkdtemp2(join24(tmpdir4(), "holyagent-pi-probe-")),
   catch: () => fail8("could not create a disposable Pi probe profile")
 }), (directory) => gen2(function* () {
   const childEnv = isolatedEnv(env, directory, searchPath, windows);
@@ -20795,7 +21441,7 @@ var probeLauncher = (path, env, searchPath, windows, requireAgentDir, run) => ac
     return yield* fail8(`${version} at ${path} does not advertise isolated RPC and extension options`);
   if (requireAgentDir && !options.has("--agent-dir"))
     return yield* fail8(`${version} at ${path} does not advertise --agent-dir required by T3 Code\u2019s Pi profile`);
-  const extension = join21(directory, "probe.mjs");
+  const extension = join24(directory, "probe.mjs");
   yield* tryPromise2({
     try: () => writeFile6(extension, PROBE_EXTENSION, { mode: 384, flag: "wx" }),
     catch: () => fail8("could not stage the disposable Pi probe extension")
@@ -20804,7 +21450,7 @@ var probeLauncher = (path, env, searchPath, windows, requireAgentDir, run) => ac
   if (rpc.exitCode !== 0 || !hasRpc(rpc.stdout))
     return yield* fail8(`${version} at ${path} did not complete the isolated RPC/extension capability check`);
   return version;
-}), (directory) => tryPromise2(() => rm12(directory, { force: true, recursive: true, maxRetries: 3 })).pipe(ignore2));
+}), (directory) => tryPromise2(() => rm14(directory, { force: true, recursive: true, maxRetries: 3 })).pipe(ignore2));
 var probePiHost = fn2("probePiHost")(function* (env, options = {}) {
   const { candidates, notes, explicit, path: searchPath } = yield* discoverLaunchers(env, options);
   const rejected = [...notes];
@@ -20847,7 +21493,7 @@ var pass = (name, detail) => `ok   ${name}: ${detail}`;
 var fail9 = (name, detail) => `FAIL ${name}: ${detail}`;
 
 init_dist();
-import { join as join23 } from "path";
+import { join as join26 } from "path";
 
 init_dist();
 import { constants as constants7 } from "fs";
@@ -21746,7 +22392,7 @@ var deviceToolchains = fn2("deviceToolchains")(function* (env, options) {
 });
 
 init_dist();
-import { join as join22, resolve as resolve9 } from "path";
+import { join as join25, resolve as resolve9 } from "path";
 var GIT_ANSWERS = ["apply", "keep"];
 var RecordedKey = Struct({
   path: NonEmptyArray(String6),
@@ -21758,7 +22404,7 @@ var RecordFile = Struct({
     gitInstructions: optionalKey2(Literals(GIT_ANSWERS))
   }))
 });
-var recordPath = (env) => join22(userFiles(env).claudeDir, "holyagent", "setup-records.json");
+var recordPath = (env) => join25(userFiles(env).claudeDir, "holyagent", "setup-records.json");
 var keyOf = (file) => resolve9(file);
 var load = (env) => gen2(function* () {
   const path = recordPath(env);
@@ -22079,8 +22725,8 @@ var checkT3Prerequisites = (env, piUsed) => gen2(function* () {
     ...piUsed ? [] : ["pi: install the Pi backend from https://pi.dev and put pi on PATH"]
   ];
 });
-var t3Home = (env) => firstNonEmpty2(nativeEnvValue(env, "T3CODE_HOME")) ?? join23(nativeUserHome(env), ".t3");
-var t3SettingsFile = (env) => join23(t3Home(env), "userdata", "settings.json");
+var t3Home = (env) => firstNonEmpty2(nativeEnvValue(env, "T3CODE_HOME")) ?? join26(nativeUserHome(env), ".t3");
+var t3SettingsFile = (env) => join26(t3Home(env), "userdata", "settings.json");
 var refusedDeviceSettings = (settings) => {
   for (const key of ["enableDeviceSupport", "enableAgentDeviceAccess"]) {
     if (settings[key] !== undefined && settings[key] !== true)
@@ -22114,7 +22760,7 @@ var initializedT3Home = fn2("initializedT3Home")(function* (path) {
 var deviceHost = fn2("t3DeviceHost")(function* (env, platform) {
   if (platform === "darwin") {
     const developer = firstNonEmpty2(env["DEVELOPER_DIR"]) ?? "/Applications/Xcode.app/Contents/Developer";
-    const simulator = join23(developer, "Platforms", "iPhoneSimulator.platform");
+    const simulator = join26(developer, "Platforms", "iPhoneSimulator.platform");
     if (yield* isDirectory2(simulator))
       return `Xcode (${developer})`;
   }
@@ -22537,7 +23183,7 @@ var piAgentDirectory = (env, cwd = process.cwd()) => {
   const home = nativeUserHome(env);
   const set = firstNonEmpty2(nativeEnvValue(env, "PI_CODING_AGENT_DIR"));
   if (set === undefined)
-    return join24(home, ".pi", "agent");
+    return join27(home, ".pi", "agent");
   return resolve10(cwd, normalizePiProfilePath(set, home));
 };
 var verifyPiAgentDirectory = (env, cwd) => try_2({
@@ -22564,7 +23210,7 @@ var piSettingsSources = (file) => gen2(function* () {
   }).pipe(mapError2((error) => new SetupFailure({ message: `${file} is not valid Pi settings: ${error.message}` })));
   return (settings.packages ?? []).map((entry) => typeof entry === "string" ? entry : entry.source);
 });
-var piSettingsFiles = (env, cwd) => [join24(piAgentDirectory(env, cwd), "settings.json"), join24(cwd, ".pi", "settings.json")];
+var piSettingsFiles = (env, cwd) => [join27(piAgentDirectory(env, cwd), "settings.json"), join27(cwd, ".pi", "settings.json")];
 var piPresenceFiles = (env, cwd, scope) => {
   const [globalFile, projectFile] = piSettingsFiles(env, cwd);
   return scope === "user" ? [globalFile] : [globalFile, projectFile];
@@ -22658,6 +23304,8 @@ var unmetNeed = (env, need, platform = process.platform) => gen2(function* () {
   }
   if (need.kind === "node")
     return yield* unmetNode(env, need);
+  if (need.kind === "env")
+    return (env[need.name] ?? "").trim() === "" ? `needs ${need.name}; ${need.fix}` : undefined;
   const found = yield* (yield* Shell).which(need.command);
   return isSome2(found) ? undefined : `needs ${need.command} on PATH; ${need.fix}`;
 });
@@ -22719,7 +23367,7 @@ var checkServers = (capability, form, config) => {
 var checkCapabilities = (env, cwd, scope, config, choice, listed, surface) => gen2(function* () {
   const files = piPresenceFiles(env, cwd, scope);
   const headless = choice.form === "headless" ? headlessBrowserRoute(config, surface) : undefined;
-  const lines = yield* forEach2(enabledCapabilities(config.pi.features, { provider: config.pi.provider }).filter(({ feature }) => feature !== "browserUse" || headless?.probe !== false), (capability) => gen2(function* () {
+  const lines = yield* forEach2(enabledCapabilities(config.pi.features, { providers: enabledPiProviders(config) }).filter(({ feature }) => feature !== "browserUse" || headless?.probe !== false), (capability) => gen2(function* () {
     return [
       yield* checkCapability(env, scope, capability, choice.form, listed, files),
       ...yield* checkPairing(env, capability, choice.form),
@@ -22759,7 +23407,7 @@ var piChecks = (env, cwd, scope, choice = DEFAULT_FORM_CHOICE, surface = piExecu
 });
 
 init_dist();
-import { join as join26, resolve as resolve12 } from "path";
+import { join as join29, resolve as resolve12 } from "path";
 
 var escapeRegExp = (text) => text.replace(/[.+?^${}()|[\]\\]/g, "\\$&");
 var patternRegExp = (pattern) => new RegExp(`^${pattern.split("*").map(escapeRegExp).join(".*")}$`);
@@ -22771,12 +23419,12 @@ var toolSettings = (config, _profile = providerProfile(config), form = "normal",
     return [];
   return [
     { file: PI_SETTINGS_FILE, content: { codemode: { mode: config.pi.codemode.mode } } },
-    ...enabledCapabilities(features, { form, platform, provider: config.pi.provider }).flatMap((capability) => capability.settings).filter((patch) => patch.whileOn === undefined || features[patch.whileOn] === true)
+    ...enabledCapabilities(features, { form, platform, providers: enabledPiProviders(config) }).flatMap((capability) => capability.settings).filter((patch) => patch.whileOn === undefined || features[patch.whileOn] === true)
   ];
 };
 
 init_dist();
-import { dirname as dirname10, isAbsolute as isAbsolute9, join as join25, relative as relative3, resolve as resolve11, sep as sep5 } from "path";
+import { dirname as dirname10, isAbsolute as isAbsolute9, join as join28, relative as relative3, resolve as resolve11, sep as sep5 } from "path";
 var SCOPES = ["user", "project", "local"];
 var within = (parent, child) => {
   const path = relative3(parent, child);
@@ -22798,7 +23446,7 @@ var refuseLinks = fn2("refuseProjectLinks")(function* (cwd, scope, file, action)
     return;
   const parts = relative3(cwd, file).split(sep5);
   for (let depth = 1;depth <= parts.length; depth++) {
-    const path = join25(cwd, ...parts.slice(0, depth));
+    const path = join28(cwd, ...parts.slice(0, depth));
     if (yield* isSymlink(path)) {
       return yield* new SetupFailure({
         message: `${path} is a symlink; refusing to ${action} through it in the ${scope} scope. Replace it with a real ${depth === parts.length ? "file" : "folder"} and run again`
@@ -22813,17 +23461,17 @@ var claudeFolder = fn2("claudeFolder")(function* (cwd) {
   const named = top.exitCode === 0 && line !== "" ? resolve11(line) : undefined;
   const realTop = named === undefined ? undefined : yield* real(named);
   const realCwd = yield* real(cwd);
-  const trusted = named !== undefined && realTop !== undefined && realCwd !== undefined && within(realTop, realCwd) && (yield* present2(join25(named, ".git")));
+  const trusted = named !== undefined && realTop !== undefined && realCwd !== undefined && within(realTop, realCwd) && (yield* present2(join28(named, ".git")));
   const root = trusted ? named : cwd;
   const notice = trusted ? undefined : named === undefined ? `not inside a git repository; using ${cwd}` : `git names ${named} as the top-level, which is not the current directory or an ancestor holding a .git entry; using ${cwd}`;
-  return { folder: join25(root, ".claude"), root, trusted, notice };
+  return { folder: join28(root, ".claude"), root, trusted, notice };
 });
 var fileName = (scope) => scope === "project" ? "settings.json" : "settings.local.json";
 var settingsFile = fn2("settingsFile")(function* (env, scope, cwd) {
   if (scope === "user")
     return { file: userFiles(env).settings };
   const { folder, notice } = yield* claudeFolder(cwd);
-  const file = join25(folder, fileName(scope));
+  const file = join28(folder, fileName(scope));
   for (const path of [folder, file]) {
     if (yield* isSymlink(path)) {
       return yield* new SetupFailure({
@@ -22836,7 +23484,7 @@ var settingsFile = fn2("settingsFile")(function* (env, scope, cwd) {
 var projectSettingsFiles = fn2("projectSettingsFiles")(function* (cwd) {
   const roots = [resolve11(cwd)];
   for (let folder = resolve11(cwd);; folder = dirname10(folder)) {
-    if (yield* present2(join25(folder, ".git"))) {
+    if (yield* present2(join28(folder, ".git"))) {
       if (folder !== roots[0])
         roots.push(folder);
       break;
@@ -22845,8 +23493,8 @@ var projectSettingsFiles = fn2("projectSettingsFiles")(function* (cwd) {
       break;
   }
   return roots.flatMap((root) => [
-    join25(root, ".claude", "settings.json"),
-    join25(root, ".claude", "settings.local.json")
+    join28(root, ".claude", "settings.json"),
+    join28(root, ".claude", "settings.local.json")
   ]);
 });
 var enablement = fn2("enablement")(function* (folder, file) {
@@ -22877,7 +23525,7 @@ var repositoryControl = fn2("repositoryControl")(function* (root, folder, file) 
   const own = yield* identity2(file);
   if (own !== undefined) {
     for (const entry of tracked) {
-      if ((yield* identity2(join25(root, entry))) === own)
+      if ((yield* identity2(join28(root, entry))) === own)
         return "git tracks it";
     }
   }
@@ -22889,7 +23537,7 @@ var repositoryControl = fn2("repositoryControl")(function* (root, folder, file) 
       if (component === folderName || seen.has(component))
         continue;
       seen.add(component);
-      if ((yield* identity2(join25(root, component))) === home)
+      if ((yield* identity2(join28(root, component))) === home)
         return `git tracks ${component} as ${folderName}`;
     }
   }
@@ -22902,8 +23550,8 @@ var repositoryControl = fn2("repositoryControl")(function* (root, folder, file) 
 });
 var installedScope = fn2("installedScope")(function* (cwd) {
   const { folder, root, trusted } = yield* claudeFolder(cwd);
-  const local = join25(folder, fileName("local"));
-  const project = join25(folder, fileName("project"));
+  const local = join28(folder, fileName("local"));
+  const project = join28(folder, fileName("project"));
   const notices = [];
   const found = yield* enablement(folder, local);
   if (found === "enabled") {
@@ -22966,20 +23614,20 @@ var locate2 = (env, cwd, scope, logical) => {
     const explicit = firstNonEmpty2(env["BILI_CONFIG_FILE"]);
     if (explicit !== undefined)
       return resolve12(cwd, explicit);
-    const base = firstNonEmpty2(env["XDG_CONFIG_HOME"]) ?? join26(home, ".config");
-    return join26(base, "billion-context", "billion-context.json");
+    const base = firstNonEmpty2(env["XDG_CONFIG_HOME"]) ?? join29(home, ".config");
+    return join29(base, "billion-context", "billion-context.json");
   }
   if (logical === PI_FFF_FILE)
-    return project ? undefined : join26(piAgentDirectory(env, cwd), "pi-fff.json");
+    return project ? undefined : join29(piAgentDirectory(env, cwd), "pi-fff.json");
   if (logical.startsWith(AGENT_PREFIX)) {
     const name = logical.slice(AGENT_PREFIX.length);
-    return project ? join26(cwd, ".pi", name) : join26(piAgentDirectory(env, cwd), name);
+    return project ? join29(cwd, ".pi", name) : join29(piAgentDirectory(env, cwd), name);
   }
   if (logical.startsWith(PI_PREFIX)) {
     const name = logical.slice(PI_PREFIX.length);
-    return project ? join26(cwd, ".pi", name) : join26(home, ".pi", name);
+    return project ? join29(cwd, ".pi", name) : join29(home, ".pi", name);
   }
-  return project || !logical.startsWith("~/") ? undefined : join26(home, logical.slice(2));
+  return project || !logical.startsWith("~/") ? undefined : join29(home, logical.slice(2));
 };
 var keyName = ({ path }) => path.join(".");
 var inPair = (leaf) => ROOT_MODEL_PAIR.includes(keyName(leaf));
@@ -23205,7 +23853,7 @@ init_dist();
 
 init_dist();
 
-import { join as join27 } from "path";
+import { join as join30 } from "path";
 var portable = (value) => value.replaceAll("\\", "/").replace(/\/+$/, "");
 var bunxRootPattern = /(?:^|\/)(?:bunx-\d+-holyagent|\.bunx-\d+\/holyagent)(?:@([^/]+))?\/node_modules\/holyagent$/i;
 var isBunxPackageRoot = (root) => bunxRootPattern.test(portable(root));
@@ -23226,7 +23874,7 @@ var packageRunner = (root, env) => {
     return "bunx";
   if (/\/installs\/npm-holyagent\/[^/]+\/(?:lib\/)?node_modules\/holyagent$/i.test(path))
     return "mise";
-  const bun = portable(env.BUN_INSTALL ?? join27(homeDirectory2(env), ".bun"));
+  const bun = portable(env.BUN_INSTALL ?? join30(homeDirectory2(env), ".bun"));
   if (path === `${bun}/install/global/node_modules/holyagent`)
     return "bunx";
   if (isNpmExecPackageRoot(path))
@@ -23273,15 +23921,15 @@ var reportBrowserUse = fn2("reportBrowserUse")(function* (env, options, platform
     return [];
   const headless = options.form === "headless" ? headlessBrowserRoute(config, piExecutionSurface(env, options.surface)) : undefined;
   const reporting = enabledCapabilities(config.pi.features, {
-    provider: config.pi.provider
+    providers: enabledPiProviders(config)
   }).filter((capability) => capability.feature === "browserUse" && headless?.probe !== false && Object.values(capability.forms).some((form) => ("mcpServers" in form) && form.mcpServers.length > 0));
   const lines = yield* forEach2(reporting, (capability) => reportOne(env, capability, config.pi.features, options, platform));
   return [...headless?.lines ?? [], ...lines.flat()];
 });
 
 init_dist();
-import { join as join28 } from "path";
-var capabilityConfigFile = (env, cwd, scope) => scope === "user" ? userConfigFile(env) : join28(stateDirectory(cwd), CONFIG_FILE);
+import { join as join31 } from "path";
+var capabilityConfigFile = (env, cwd, scope) => scope === "user" ? userConfigFile(env) : join31(stateDirectory(cwd), CONFIG_FILE);
 var objectAt = (parent, key, file, path) => {
   const value = parent[key];
   if (value === undefined)
@@ -23374,9 +24022,9 @@ var applyCapabilityChoices = fn2("applyCapabilityChoices")(function* (env, optio
 
 init_dist();
 import { execFile as execFile2 } from "child_process";
-import { lstat as lstat10, mkdir as mkdir10, mkdtemp as mkdtemp3, realpath as realpath7, rm as rm13 } from "fs/promises";
+import { lstat as lstat10, mkdir as mkdir10, mkdtemp as mkdtemp3, realpath as realpath7, rm as rm15 } from "fs/promises";
 import { tmpdir as tmpdir5 } from "os";
-import { delimiter as delimiter2, dirname as dirname11, isAbsolute as isAbsolute10, join as join29, posix as posix8, relative as relative4, win32 as win3210 } from "path";
+import { delimiter as delimiter2, dirname as dirname11, isAbsolute as isAbsolute10, join as join32, posix as posix8, relative as relative4, win32 as win3210 } from "path";
 import { promisify as promisify2 } from "util";
 var fail10 = (message) => new SetupFailure({ message });
 var knownLibrary = "/reactjs/react.dev";
@@ -23495,14 +24143,14 @@ var smokeEnvironment = (env, directory, search) => {
     ...windowsRoot === undefined ? {} : { SystemRoot: windowsRoot, WINDIR: windowsRoot, NoDefaultCurrentDirectoryInExePath: "1" }
   };
 };
-var inScratch = (work) => acquireUseRelease2(tryPromise2(() => mkdtemp3(join29(tmpdir5(), "holyagent-ctx7-"))).pipe(mapError2(() => fail10("could not isolate the ctx7 operation"))), work, (directory) => tryPromise2(() => rm13(directory, { recursive: true, force: true })).pipe(ignore2));
+var inScratch = (work) => acquireUseRelease2(tryPromise2(() => mkdtemp3(join32(tmpdir5(), "holyagent-ctx7-"))).pipe(mapError2(() => fail10("could not isolate the ctx7 operation"))), work, (directory) => tryPromise2(() => rm15(directory, { recursive: true, force: true })).pipe(ignore2));
 var createManagedPrefix = async (prefix) => {
   const tools = dirname11(prefix);
   const state = dirname11(tools);
   const root = dirname11(state);
   const pathApi = process.platform === "win32" ? win3210 : posix8;
   const physical = await realpath7(root);
-  if (!isOutsideToolCheckouts(pathApi, [prefix, join29(physical, relative4(root, prefix))]))
+  if (!isOutsideToolCheckouts(pathApi, [prefix, join32(physical, relative4(root, prefix))]))
     throw new Error("outside the user-owned installation boundary");
   for (const directory of [state, tools]) {
     await mkdir10(directory, { mode: 448 }).catch((error) => {
@@ -23544,7 +24192,7 @@ var installCtx7Anonymously = fn2("installCtx7Anonymously")(function* (env, bunCo
   if (isSome2(transport))
     return yield* install;
   yield* tryPromise2(() => createManagedPrefix(prefix)).pipe(mapError2(() => fail10("could not create a fresh user-owned ctx7 install directory; check the setup destination")));
-  return yield* install.pipe(onError2(() => tryPromise2(() => rm13(prefix, { recursive: true, force: true })).pipe(ignore2)));
+  return yield* install.pipe(onError2(() => tryPromise2(() => rm15(prefix, { recursive: true, force: true })).pipe(ignore2)));
 });
 var verifyCtx7Anonymous = fn2("verifyCtx7Anonymous")(function* (env, executable, cwd) {
   const shell = yield* Shell;
@@ -23606,7 +24254,7 @@ var verifyCtx7Anonymous = fn2("verifyCtx7Anonymous")(function* (env, executable,
 init_dist();
 init_package();
 import { createHash as createHash7, randomUUID as randomUUID4 } from "crypto";
-import { basename as basename7, dirname as dirname12, isAbsolute as isAbsolute11, join as join30, relative as relative5, resolve as resolve13 } from "path";
+import { basename as basename7, dirname as dirname12, isAbsolute as isAbsolute11, join as join33, relative as relative5, resolve as resolve13 } from "path";
 var MANAGED_NAMES = new Set([
   ...managedCapabilityPackages(),
   WEB_KIT_PACKAGE,
@@ -23635,8 +24283,8 @@ var installedPackage = fn2("installedPiPackage")(function* (path) {
   const physical = yield* realPath(root);
   if (physical === undefined || !installedLayout(physical))
     return yield* invalid;
-  const manifest = yield* readJsonObject(join30(root, "package.json"));
-  if (manifest.name !== "holyagent" || manifest.version !== package_default.version && !(typeof manifest.version === "string" && manifest.version.startsWith(`${package_default.version}-dev.`)) || manifest.private === true || !isJsonObject2(manifest.pi) || !Array.isArray(manifest.pi.extensions) || !manifest.pi.extensions.includes("./extensions") || !(yield* fileExists2(join30(root, "extensions", "holyagent.js"))))
+  const manifest = yield* readJsonObject(join33(root, "package.json"));
+  if (manifest.name !== "holyagent" || manifest.version !== package_default.version && !(typeof manifest.version === "string" && manifest.version.startsWith(`${package_default.version}-dev.`)) || manifest.private === true || !isJsonObject2(manifest.pi) || !Array.isArray(manifest.pi.extensions) || !manifest.pi.extensions.includes("./extensions") || !(yield* fileExists2(join33(root, "extensions", "holyagent.js"))))
     return yield* invalid;
   return { root, physical, version: String(manifest.version) };
 });
@@ -23650,7 +24298,7 @@ var piLocalSourcePath = (env, file, source) => {
   return resolve13(dirname12(file), source);
 };
 var sourcePackageRoot = (path) => basename7(path) === "holyagent.js" && basename7(dirname12(path)) === "extensions" ? dirname12(dirname12(path)) : path;
-var localHolyagentPackageAt = (path) => readJsonObject(join30(sourcePackageRoot(path), "package.json")).pipe(map5((manifest) => manifest.name === "holyagent"), orElseSucceed2(() => false));
+var localHolyagentPackageAt = (path) => readJsonObject(join33(sourcePackageRoot(path), "package.json")).pipe(map5((manifest) => manifest.name === "holyagent"), orElseSucceed2(() => false));
 var matchesRegistration = (target, source, physical) => target.physical === undefined ? source === target.source : physical !== undefined && relative5(target.physical, physical) === "";
 var exactHolyagentPin = /^npm:holyagent@(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-(?:0|[1-9]\d*|\d*[A-Za-z-][\dA-Za-z-]*)(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][\dA-Za-z-]*))*)?(?:\+[\dA-Za-z-]+(?:\.[\dA-Za-z-]+)*)?$/;
 var registration = fn2("planPiPackageRegistration")(function* (env, path, settings, replace) {
@@ -23687,7 +24335,7 @@ var registration = fn2("planPiPackageRegistration")(function* (env, path, settin
   return listedIn === undefined ? { target, running } : { listedIn, running };
 });
 var channelReport = fn2("piReleaseChannelReport")(function* (file, source, setupVersion) {
-  const installed = yield* readJsonObject(join30(dirname12(file), "npm", "node_modules", "holyagent", "package.json")).pipe(option2);
+  const installed = yield* readJsonObject(join33(dirname12(file), "npm", "node_modules", "holyagent", "package.json")).pipe(option2);
   const manifest = getOrUndefined(installed);
   const version = manifest?.name === "holyagent" && typeof manifest.version === "string" && exactHolyagentPin.test(`npm:holyagent@${manifest.version}`) ? manifest.version : undefined;
   return [
@@ -24373,6 +25021,8 @@ var Choices = Struct({
   mcp: optionalKey2(Boolean3),
   computerUse: optionalKey2(Boolean3),
   browserUse: optionalKey2(Boolean3),
+  minimaxMcp: optionalKey2(Boolean3),
+  zaiMcp: optionalKey2(Boolean3),
   lunaReserve: optionalKey2(Boolean3),
   contextManagement: optionalKey2(Boolean3),
   autoReview: optionalKey2(Boolean3),
@@ -24585,10 +25235,10 @@ var stateBranch2 = (context, input) => gen2(function* () {
   }));
 });
 init_dist();
-import { copyFile as copyFile2, lstat as lstat11, mkdir as mkdir11, readdir as readdir8 } from "fs/promises";
-import { dirname as dirname13, join as join32, relative as relative6 } from "path";
+import { copyFile as copyFile2, lstat as lstat11, mkdir as mkdir11, readdir as readdir10 } from "fs/promises";
+import { dirname as dirname13, join as join35, relative as relative6 } from "path";
 
-import { join as join31 } from "path";
+import { join as join34 } from "path";
 init_dist();
 var LEGACY_FOLDERS = {
   holyclaude: ".holyclaude",
@@ -24745,7 +25395,7 @@ var byFolder = (paths) => {
   return folders;
 };
 var convertibleFolders = (source, files) => byFolder(source === "holyclaude" ? files.filter((path) => path.startsWith("intents/")).map((path) => path.slice(8)) : files.filter((path) => !path.startsWith(".")));
-var legacyFoldersWithState = (root) => filter2(["holyclaude", "holycodex"], (source) => listFiles(join31(root, LEGACY_FOLDERS[source])).pipe(map5((files) => convertibleFolders(source, files).size > 0))).pipe(map5((sources) => sources.map((source) => LEGACY_FOLDERS[source])));
+var legacyFoldersWithState = (root) => filter2(["holyclaude", "holycodex"], (source) => listFiles(join34(root, LEGACY_FOLDERS[source])).pipe(map5((files) => convertibleFolders(source, files).size > 0))).pipe(map5((sources) => sources.map((source) => LEGACY_FOLDERS[source])));
 var isoOf = (millis) => {
   const date = new Date(millis);
   return Number.isNaN(date.getTime()) ? undefined : date.toISOString();
@@ -24866,13 +25516,13 @@ var holyclaudeAssignment = (legacy, roleTask, siblings) => {
 };
 var gatherHolyclaude = (root, directory) => gen2(function* () {
   const folderName = LEGACY_FOLDERS.holyclaude;
-  const legacy = join31(root, folderName);
+  const legacy = join34(root, folderName);
   const intents = convertibleFolders("holyclaude", yield* listFiles(legacy));
   if (intents.size === 0)
     return;
   const state = collector("holyclaude");
   for (const [folder, inside] of intents) {
-    const base = join31(legacy, "intents", folder);
+    const base = join34(legacy, "intents", folder);
     const shown = (relative) => `${folderName}/intents/${folder}/${relative}`;
     if (!inside.includes("intent.json")) {
       unconvertible(state, shown("").slice(0, -1), "the folder has no intent.json");
@@ -24880,7 +25530,7 @@ var gatherHolyclaude = (root, directory) => gen2(function* () {
     }
     const assignmentFiles = inside.filter((path) => /^assignments\/[^/]+\.json$/.test(path));
     const notes = inside.filter((path) => path !== "intent.json" && !assignmentFiles.includes(path) && !path.endsWith(".tmp"));
-    const read = yield* readLegacy(() => HolyclaudeIntent, "json", join31(base, "intent.json"));
+    const read = yield* readLegacy(() => HolyclaudeIntent, "json", join34(base, "intent.json"));
     const intent = yield* intentRecord(directory, shown("intent.json"), "problem" in read ? read : holyclaudeIntent(read.value));
     if ("problem" in intent) {
       unconvertible(state, shown("intent.json"), intent.problem);
@@ -24891,10 +25541,10 @@ var gatherHolyclaude = (root, directory) => gen2(function* () {
     state.records.push(intent.value.record);
     const target = intentFolder(directory, intent.value.intent);
     for (const path of notes)
-      state.notes.push({ from: join31(base, path), to: join31(target, path) });
+      state.notes.push({ from: join34(base, path), to: join34(target, path) });
     const decoded = [];
     for (const path of assignmentFiles) {
-      const assignment = yield* readLegacy(() => HolyclaudeAssignment, "json", join31(base, path));
+      const assignment = yield* readLegacy(() => HolyclaudeAssignment, "json", join34(base, path));
       if ("problem" in assignment)
         unconvertible(state, shown(path), assignment.problem);
       else if (assignment.value.intent_id !== intent.value.intent.id)
@@ -24996,13 +25646,13 @@ var holycodexAssignment = (legacy, roleTask, intent, siblings) => {
 var TRANSACTION_FILE = ".holycodex-transaction.toon";
 var gatherHolycodex = (root, directory) => gen2(function* () {
   const folderName = LEGACY_FOLDERS.holycodex;
-  const legacy = join31(root, folderName);
+  const legacy = join34(root, folderName);
   const folders = convertibleFolders("holycodex", yield* listFiles(legacy));
   if (folders.size === 0)
     return;
   const state = collector("holycodex");
   for (const [folder, inside] of folders) {
-    const base = join31(legacy, folder);
+    const base = join34(legacy, folder);
     const shown = (relative) => `${folderName}/${folder}/${relative}`;
     if (!inside.includes("intent.toon")) {
       unconvertible(state, `${folderName}/${folder}`, "the folder has no intent.toon");
@@ -25016,7 +25666,7 @@ var gatherHolycodex = (root, directory) => gen2(function* () {
       });
     const assignmentFiles = inside.filter((path) => /^assignments\/[^/]+\.toon$/.test(path));
     const notes = inside.filter((path) => path !== "intent.toon" && path !== TRANSACTION_FILE && !assignmentFiles.includes(path) && !path.endsWith(".tmp"));
-    const read = yield* readLegacy((raw) => typeof raw === "object" && raw !== null && ("schema_version" in raw) && raw.schema_version === "holycodex-intent-0" ? HolycodexIntentV0 : HolycodexIntent, "toon", join31(base, "intent.toon"));
+    const read = yield* readLegacy((raw) => typeof raw === "object" && raw !== null && ("schema_version" in raw) && raw.schema_version === "holycodex-intent-0" ? HolycodexIntentV0 : HolycodexIntent, "toon", join34(base, "intent.toon"));
     const intent = yield* intentRecord(directory, shown("intent.toon"), "problem" in read ? read : holycodexIntent(read.value));
     if ("problem" in intent) {
       unconvertible(state, shown("intent.toon"), intent.problem);
@@ -25027,10 +25677,10 @@ var gatherHolycodex = (root, directory) => gen2(function* () {
     state.records.push(intent.value.record);
     const target = intentFolder(directory, intent.value.intent);
     for (const path of notes)
-      state.notes.push({ from: join31(base, path), to: join31(target, path) });
+      state.notes.push({ from: join34(base, path), to: join34(target, path) });
     const decoded = [];
     for (const path of assignmentFiles) {
-      const assignment = yield* readLegacy(() => HolycodexAssignment, "toon", join31(base, path));
+      const assignment = yield* readLegacy(() => HolycodexAssignment, "toon", join34(base, path));
       if ("problem" in assignment)
         unconvertible(state, shown(path), assignment.problem);
       else if (mapId("intent", assignment.value.intent_id) !== intent.value.intent.id)
@@ -25157,10 +25807,10 @@ var mentionsOf = (root, folders) => gen2(function* () {
   if (output.code === 0 || output.code === 1)
     return new TextDecoder().decode(output.stdout).split(`
 `).filter((line) => line !== "").toSorted();
-  const names = yield* io(root, () => readdir8(root, { withFileTypes: true }).then((entries) => entries.filter((entry) => entry.isFile()).map((entry) => entry.name)));
+  const names = yield* io(root, () => readdir10(root, { withFileTypes: true }).then((entries) => entries.filter((entry) => entry.isFile()).map((entry) => entry.name)));
   const hits = [];
   for (const name of names.toSorted()) {
-    const text = yield* readText(join32(root, name));
+    const text = yield* readText(join35(root, name));
     if (text !== undefined && folders.some((folder) => text.includes(folder)))
       hits.push(name);
   }
@@ -25203,7 +25853,7 @@ var migrate = (context, input) => gen2(function* () {
   }));
 });
 init_dist();
-import { join as join33 } from "path";
+import { join as join36 } from "path";
 var setting = (raw) => raw?.trim() || undefined;
 var WorkflowSettings = Struct({
   disableWorkflows: optionalKey2(Boolean3),
@@ -25231,9 +25881,9 @@ var workflowAvailability = (options, root) => gen2(function* () {
     return false;
   const claudeDir = claudeConfigDirectory(env);
   return !(yield* forEach2([
-    join33(claudeDir, "settings.json"),
-    join33(root, ".claude", "settings.json"),
-    join33(root, ".claude", "settings.local.json")
+    join36(claudeDir, "settings.json"),
+    join36(root, ".claude", "settings.json"),
+    join36(root, ".claude", "settings.local.json")
   ], disables)).includes(true);
 });
 var executionConfig = (options, root) => gen2(function* () {

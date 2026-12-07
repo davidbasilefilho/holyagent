@@ -1,5 +1,6 @@
 import { version } from "../../../../../package.json" with { type: "json" }
 import { type RoleTask, ROUTES } from "../../../../core/src/domain/route.ts"
+import { CODEX_ROUTES } from "../../../../core/src/pi/codex/routes.ts"
 import visualCaptures from "../../instructions/gpt-6.2/roles/reviewer/visual/captures.md" with { type: "text" }
 import evidenceAndSteering from "../../instructions/gpt-6.2/root/evidence-and-steering.md" with { type: "text" }
 import evidenceArbitration from "../../instructions/gpt-6.2/root/evidence-arbitration.md" with { type: "text" }
@@ -19,11 +20,11 @@ export const CODEX_MARKETPLACE = "holyagent-local"
 /** The selector accepted by `codex plugin add`. */
 export const CODEX_PLUGIN = `holyagent@${CODEX_MARKETPLACE}`
 
-/** The default model of the native Codex integration. */
-export const CODEX_MODEL = "gpt-6.2-sol"
+/** The default model of the native Codex integration: the root's row of the Codex route table. */
+export const CODEX_MODEL = CODEX_ROUTES.root.model
 
-/** The ordinary root reasoning effort for native Codex. */
-export const CODEX_DEFAULT_EFFORT = "medium"
+/** The root reasoning effort for native Codex: the root's row of the Codex route table. */
+export const CODEX_DEFAULT_EFFORT = CODEX_ROUTES.root.thinking
 
 /** Native startup note: the root rules Codex has no agent file to carry. Skills hold the rest. */
 export const CODEX_STARTUP_NOTE = `# HolyAgent
@@ -135,26 +136,30 @@ export const codexMarketplaceFiles = (
   ]),
 ]
 
-const roleProfiles = {
-  "Explorer.map": ["low", "Map the requested code paths and point to the files that own them."],
-  "Explorer.lookup": ["low", "Find a specific fact in the codebase and cite its source."],
-  "Explorer.trace": ["medium", "Trace how the target behavior reaches its callers and effects."],
-  "Librarian.lookup": ["low", "Find the requested fact in authoritative documentation."],
-  "Librarian.research": ["medium", "Reconcile primary sources and identify unresolved questions."],
-  "Worker.mechanical": ["low", "Apply the specified mechanical change and check its coverage."],
-  "Worker.implementation": ["medium", "Implement the scoped change and verify its behavior."],
-  "Worker.integration": ["medium", "Connect the components and exercise their normal entry point."],
-  "Worker.operations": ["medium", "Run the scoped operation and report its observed result."],
-  "Worker.validation": ["low", "Exercise the stated acceptance criteria and record the outcomes."],
-  "Worker.debugging": ["high", "Isolate the cause of ambiguous behavior and verify the repair."],
-  "Worker.visual": ["medium", "Implement the visual change and inspect it at the intended size."],
-  "Reviewer.visual": ["high", "Review the rendered artifact and reproduce material visual issues."],
-  "Reviewer.code": ["medium", "Find and prioritize actionable correctness regressions."],
-  "Reviewer.testing": ["medium", "Find material coverage gaps and unreliable verification."],
-  "Reviewer.audit": ["high", "Check the substantive requirements against observable evidence."],
-  "Reviewer.security": ["high", "Review security boundaries and substantiate material findings."],
-  "Reviewer.artifact": ["medium", "Review the artifact against its audience and requirements."],
-} as const satisfies Record<RoleTask, readonly ["low" | "medium" | "high", string]>
+/**
+ * What each native role file tells its agent to do; the model and effort come from the Codex route
+ * table.
+ */
+const rolePurposes = {
+  "Explorer.map": "Map the requested code paths and point to the files that own them.",
+  "Explorer.lookup": "Find a specific fact in the codebase and cite its source.",
+  "Explorer.trace": "Trace how the target behavior reaches its callers and effects.",
+  "Librarian.lookup": "Find the requested fact in authoritative documentation.",
+  "Librarian.research": "Reconcile primary sources and identify unresolved questions.",
+  "Worker.mechanical": "Apply the specified mechanical change and check its coverage.",
+  "Worker.implementation": "Implement the scoped change and verify its behavior.",
+  "Worker.integration": "Connect the components and exercise their normal entry point.",
+  "Worker.operations": "Run the scoped operation and report its observed result.",
+  "Worker.validation": "Exercise the stated acceptance criteria and record the outcomes.",
+  "Worker.debugging": "Isolate the cause of ambiguous behavior and verify the repair.",
+  "Worker.visual": "Implement the visual change and inspect it at the intended size.",
+  "Reviewer.visual": "Review the rendered artifact and reproduce material visual issues.",
+  "Reviewer.code": "Find and prioritize actionable correctness regressions.",
+  "Reviewer.testing": "Find material coverage gaps and unreliable verification.",
+  "Reviewer.audit": "Check the substantive requirements against observable evidence.",
+  "Reviewer.security": "Review security boundaries and substantiate material findings.",
+  "Reviewer.artifact": "Review the artifact against its audience and requirements.",
+} as const satisfies Record<RoleTask, string>
 
 const nativeVisualReview = [
   "Use only the available, authorized read-only capture and inspection tools. Do not edit the target or use another tool to bypass a restriction.",
@@ -164,7 +169,8 @@ const nativeVisualReview = [
 /** Standalone role files for `agents/` under Codex home, separate from the plugin. */
 export const codexRoleFiles = (): ReadonlyArray<CodexAsset> =>
   ROUTES.map(({ roleTask, agent, mutability, independence }) => {
-    const [effort, purpose] = roleProfiles[roleTask]
+    const { model, thinking: effort } = CODEX_ROUTES[roleTask]
+    const purpose = rolePurposes[roleTask]
     const name = `holyagent-${agent}`
     const scope =
       mutability === "ReadOnly"
@@ -184,7 +190,7 @@ export const codexRoleFiles = (): ReadonlyArray<CodexAsset> =>
       content: [
         `name = ${JSON.stringify(name)}`,
         `description = ${JSON.stringify(purpose)}`,
-        `model = ${JSON.stringify(CODEX_MODEL)}`,
+        `model = ${JSON.stringify(model)}`,
         `model_reasoning_effort = ${JSON.stringify(effort)}`,
         `developer_instructions = ${JSON.stringify(instructions)}`,
         "",

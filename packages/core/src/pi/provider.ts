@@ -1,9 +1,13 @@
 import { type PiPackageName, piPackageSource } from "../config/pi-packages.ts"
 import type { Config, PiProvider, RouteChoice, RouteKey, Thinking } from "../config/schema.ts"
-import { defaultRootRoute, PROVIDER_ROUTES } from "../config/schema.ts"
-type PiFamily = "kimi-k3.1" | "gpt-6"
+import { defaultRootRoute, profileRoute } from "../config/schema.ts"
+type PiFamily = "kimi-k3.1" | "gpt-6" | "minimax-m4" | "glm-5.4"
 import { APPLY_PATCH_TOOL } from "./codex/names.ts"
 import { CODEX_PROVIDER_ID, screenRoute } from "./codex/routes.ts"
+import { orchestrationOrder } from "./domains.ts"
+import { MINIMAX_PROVIDER_ID } from "./minimax/routes.ts"
+import { OPENCODE_GO_PROVIDER_ID } from "./opencode-go/routes.ts"
+import { ZAI_PROVIDER_ID } from "./zai/routes.ts"
 
 /** What the integration knows about one model provider: the only place a provider is named. */
 export interface ProviderProfile {
@@ -53,7 +57,13 @@ export interface ProviderProfile {
  * top: it needs no package, its models are in Pi's catalog, and what HolyAgent adds (`apply_patch`,
  * `context_management`, Luna Reserve) is the extension's `pi/codex` module. The GPT-6 instruction
  * family is the fallback for Codex, and its web tools come from `pi-web-kit`, since the provider
- * has none.
+ * has none. MiniMax, Z.ai and OpenCode Go are Pi's built-in `minimax`, `zai` and `opencode-go`
+ * providers: they need no package and sign in with `/login` or their key variable. MiniMax uses the
+ * `minimax-m4` instruction family and Z.ai the `glm-5.4` one; OpenCode Go has no family of its own,
+ * since the family follows the active model there (`minimax-*` and `glm-*`, see the Pi
+ * integration's `hostedFamily`), so its field is the default Kimi family. Their official MCP
+ * servers are the provider-scoped capabilities `minimax-mcp` and `zai-mcp` (see
+ * `capabilities.ts`).
  */
 export const PROVIDERS: Readonly<Record<PiProvider, ProviderProfile>> = {
   "kimi-coding-global": {
@@ -75,6 +85,30 @@ export const PROVIDERS: Readonly<Record<PiProvider, ProviderProfile>> = {
     webTools: [],
     screenRoute,
   },
+  minimax: {
+    id: MINIMAX_PROVIDER_ID,
+    family: "minimax-m4",
+    writeTools: [],
+    env: {},
+    loginFix: "Run /login minimax in Pi, or set MINIMAX_API_KEY to the Token Plan key (sk-cp-...)",
+    webTools: [],
+  },
+  zai: {
+    id: ZAI_PROVIDER_ID,
+    family: "glm-5.4",
+    writeTools: [],
+    env: {},
+    loginFix: "Run /login zai in Pi, or set ZAI_API_KEY to the Coding Plan key",
+    webTools: [],
+  },
+  "opencode-go": {
+    id: OPENCODE_GO_PROVIDER_ID,
+    family: "kimi-k3.1",
+    writeTools: [],
+    env: {},
+    loginFix: "Run /login opencode-go in Pi, or set OPENCODE_API_KEY",
+    webTools: [],
+  },
 }
 
 /** The model one route-table row resolves to, in the terms Pi takes. */
@@ -91,9 +125,19 @@ export interface ModelRoute {
   readonly spec: string
 }
 
-/** The profile of the provider that the config selects. */
+/**
+ * The provider of the root and of every row that names none: the first of the routing order when
+ * `pi.providers` is set (the orchestration order of `domains.ts`, which names Codex first, then
+ * MiniMax, Kimi, Z.ai and OpenCode Go), else the legacy `pi.provider`.
+ */
+export const primaryProvider = (config: Config): PiProvider =>
+  config.pi.providers === undefined
+    ? config.pi.provider
+    : (orchestrationOrder(config.pi.providers)[0] ?? config.pi.provider)
+
+/** The profile of the provider that the config selects: the root's. */
 export const providerProfile = (config: Config): ProviderProfile =>
-  PROVIDERS[config.pi.providers?.length === 1 ? config.pi.providers[0] : config.pi.provider]
+  PROVIDERS[config.pi.routes.root.provider ?? primaryProvider(config)]
 
 /**
  * Turns a route-table row into the Pi model and thinking level to launch, with the provider the
@@ -107,23 +151,21 @@ export const routeModel = (
   options: { readonly screen?: boolean } = {},
 ): ModelRoute => {
   const row = config.pi.routes[key]
-  return resolvedRoute(
-    key,
-    row.provider ??
-      (config.pi.providers?.length === 1 ? config.pi.providers[0] : config.pi.provider),
-    row,
-    options.screen === true,
-  )
+  return resolvedRoute(key, row.provider ?? primaryProvider(config), row, options.screen === true)
 }
 
-/** Model policy for one enabled provider without borrowing another provider's defaults. */
+/**
+ * Model policy for one enabled provider without borrowing another provider's defaults. The
+ * `profile` picks the table row (`fast` moves specialists to cheaper rows, never the root).
+ */
 export const enabledProviderRoute = (
   key: RouteKey,
   provider: PiProvider,
   override: Partial<RouteChoice> | undefined,
   screen: boolean,
+  profile?: "normal" | "fast",
 ): ModelRoute => {
-  const baseline = PROVIDER_ROUTES[provider][key]
+  const baseline = profileRoute(provider, key, profile)
   return resolvedRoute(
     key,
     provider,
@@ -172,7 +214,7 @@ export const rootModelSettings = (config: Config) => {
     thinking,
   } = enabled.some((candidate) => PROVIDERS[candidate].id === configured.provider)
     ? configured
-    : resolvedRoute("root", fallback, defaultRootRoute(fallback, config.pi.profile), false)
+    : resolvedRoute("root", fallback, defaultRootRoute(fallback), false)
   const prefix = `${provider}/`
   const model = id.startsWith(prefix) && id.length > prefix.length ? id.slice(prefix.length) : id
   return { defaultProvider: provider, defaultModel: model, defaultThinkingLevel: thinking } as const
@@ -188,21 +230,44 @@ export const ROOT_MODEL_KEYS: ReadonlyArray<string> = [...ROOT_MODEL_PAIR, "defa
  */
 export const subagentModel = ({ provider, model }: ModelRoute): string => `${provider}/${model}`
 
+/**
+ * The rows of one enabled provider's route table as launched, the root first: the config's row
+ * where it names this provider (or names none and this is the root's provider), the provider's own
+ * table row under the config's profile otherwise. What the catalog check of a mixed config asks of
+ * each provider.
+ */
+export const providerRoutedModels = (
+  config: Config,
+  provider: PiProvider,
+): ReadonlyArray<ModelRoute> =>
+  (Object.keys(config.pi.routes) as Array<RouteKey>).map((key) => {
+    const { provider: named } = config.pi.routes[key]
+    return (named ?? primaryProvider(config)) === provider
+      ? routeModel(config, key)
+      : enabledProviderRoute(key, provider, undefined, false, config.pi.profile)
+  })
+
 /** Every row of the route table, the root first, resolved with {@link routeModel}. */
 export const routedModels = (config: Config): ReadonlyArray<ModelRoute> =>
   (Object.keys(config.pi.routes) as Array<RouteKey>).map((key) => routeModel(config, key))
 
-/** The Pi model providers available from setup selections, the default and explicit role routes. */
-export const enabledPiProviders = (config: Config): ReadonlyArray<PiProvider> => [
-  ...new Set(
-    config.pi.providers ?? [
-      config.pi.provider,
-      ...Object.values(config.pi.routes).flatMap(({ provider }) =>
-        provider === undefined ? [] : [provider],
-      ),
-    ],
-  ),
-]
+/**
+ * The Pi model providers available from setup selections, the default and explicit role routes, in
+ * routing order: with `pi.providers` set, the written order adjusted by the provider preference
+ * (the first is the root's provider), else the legacy `pi.provider` and the providers of explicit
+ * role routes.
+ */
+export const enabledPiProviders = (config: Config): ReadonlyArray<PiProvider> =>
+  config.pi.providers === undefined
+    ? [
+        ...new Set([
+          config.pi.provider,
+          ...Object.values(config.pi.routes).flatMap(({ provider }) =>
+            provider === undefined ? [] : [provider],
+          ),
+        ]),
+      ]
+    : orchestrationOrder(config.pi.providers)
 
 /** The variables the launcher sets on a Pi process for the configured providers. */
 export const providerEnv = (config: Config): Readonly<Record<string, string>> =>

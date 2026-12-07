@@ -1,8 +1,8 @@
 import { Data, Effect } from "effect"
 
-import type { Config } from "../config/schema.ts"
+import type { Config, PiProvider } from "../config/schema.ts"
 import type { ShellResult } from "../setup/shell.ts"
-import { providerProfile } from "./provider.ts"
+import { providerProfile, PROVIDERS } from "./provider.ts"
 
 /**
  * Runs a command to completion and captures its output; a command that cannot start has exit code
@@ -66,11 +66,16 @@ export const outputDetail = ({ stdout, stderr }: ShellResult, fallback: string):
 /**
  * Asks Pi whether the selected provider has working credentials, with `pi auth check --provider
  * <id> --json`: exit 0 is ready, 1 is not ready with the login fix, and 2 is invalid, as is any
- * other exit code or a Pi that did not start. It checks the one provider the config selects and
- * never falls back to another. It does not ask for the credential and never reads it.
+ * other exit code or a Pi that did not start. It checks one provider, the root's unless `provider`
+ * names another, and never falls back to a different one. It does not ask for the credential and
+ * never reads it.
  */
-export const providerReadiness = (run: CommandRunner, config: Config): Effect.Effect<Readiness> => {
-  const { id, loginFix } = providerProfile(config)
+export const providerReadiness = (
+  run: CommandRunner,
+  config: Config,
+  provider?: PiProvider,
+): Effect.Effect<Readiness> => {
+  const { id, loginFix } = provider === undefined ? providerProfile(config) : PROVIDERS[provider]
   return run("pi", ["auth", "check", "--provider", id, "--json"]).pipe(
     Effect.map((result): Readiness => {
       switch (result.exitCode) {

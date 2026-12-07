@@ -15,7 +15,7 @@ const DOCUMENTED_ROUTES = {
   "Reviewer.code": { model: "kimi-for-coding", thinking: "max" },
   "Reviewer.security": { model: "kimi-for-coding", thinking: "max" },
   "Reviewer.testing": { model: "kimi-for-coding", thinking: "max" },
-  "Reviewer.artifact": { model: "kimi-for-coding", thinking: "max" },
+  "Reviewer.artifact": { model: "k3.1-pro", thinking: "max" },
   "Worker.mechanical": { model: "kimi-for-coding", thinking: "high" },
   "Worker.validation": { model: "kimi-for-coding", thinking: "high" },
   "Worker.operations": { model: "kimi-for-coding", thinking: "high" },
@@ -23,10 +23,10 @@ const DOCUMENTED_ROUTES = {
   "Explorer.lookup": { model: "kimi-for-coding", thinking: "high" },
   "Explorer.trace": { model: "kimi-for-coding", thinking: "high" },
   "Librarian.lookup": { model: "kimi-for-coding", thinking: "high" },
-  "Librarian.research": { model: "kimi-for-coding", thinking: "high" },
+  "Librarian.research": { model: "k3.1-pro", thinking: "high" },
   "Reviewer.audit": { model: "kimi-for-coding", thinking: "high" },
-  "Worker.visual": { model: "k3.1-pro", thinking: "low" },
-  "Reviewer.visual": { model: "k3.1-pro", thinking: "low" },
+  "Worker.visual": { model: "k3.1-pro", thinking: "high" },
+  "Reviewer.visual": { model: "k3.1-pro", thinking: "high" },
 } as const
 
 describe("default config", () => {
@@ -59,6 +59,8 @@ describe("default config", () => {
       justBash: true,
       fff: true,
       browserUse: true,
+      minimaxMcp: true,
+      zaiMcp: true,
     })
     expect(DEFAULT_CONFIG.pi.autoReview).toEqual({})
     expect(DEFAULT_CONFIG.pi.codemode).toEqual({ mode: "only", maxWorkers: 4 })

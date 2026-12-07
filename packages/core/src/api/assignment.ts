@@ -28,11 +28,18 @@ import { agentFor, routeFor } from "../domain/route.ts"
 import { leaseDirectory, readMachine } from "../lease/lease.ts"
 import { workTreeBranch } from "../lease/worktree.ts"
 import { routeModel, subagentModel } from "../pi/provider.ts"
-import { piRoutingProfile, selectConfiguredRoute } from "../routing/selection.ts"
+import {
+  piRoutingProfile,
+  type RoutingSelection,
+  selectConfiguredRoute,
+} from "../routing/selection.ts"
+import { readThreadAffinity, recordThreadRun } from "../state/affinity.ts"
+import { activeCooldowns } from "../state/cooldowns.ts"
 import { commitFile, io } from "../state/files.ts"
 import { stateDirectory } from "../state/layout.ts"
 import { workTreeKey } from "../state/local.ts"
 import { validateOperationalResources } from "../state/operational.ts"
+import { activeQuotas } from "../state/quota.ts"
 import type { Snapshot } from "../state/store.ts"
 import { operationalGitDirectory, operationalWorktrees } from "../state/tree.ts"
 import { artifactFile } from "./artifacts.ts"
@@ -174,6 +181,14 @@ export const dispatch = (context: Context, input: typeof schemas.dispatch.Encode
             context.piModels !== undefined
               ? yield* context.piModels(source.config)
               : undefined
+          const routed = context.host === "pi" && profile !== undefined
+          const cooldowns = routed ? yield* activeCooldowns(directory, new Date(at)) : undefined
+          const quotas = routed ? yield* activeQuotas(directory, new Date(at)) : undefined
+          // The thread of a Pi specialist is its Assignment: a dispatch of one that ran before
+          // starts from the route it ran on.
+          const earlier =
+            routed && "id" in request ? yield* readThreadAffinity(directory, request.id) : undefined
+          let chosen: RoutingSelection | undefined
           // The machine is read now, at dispatch time, and the numbers are used and dropped.
           const budget =
             pinnedBudget(context.env[BUDGET_VARIABLE] ?? process.env[BUDGET_VARIABLE]) ??
@@ -207,6 +222,11 @@ export const dispatch = (context: Context, input: typeof schemas.dispatch.Encode
                       profile,
                       at,
                       available,
+                      {
+                        ...(cooldowns === undefined ? {} : { cooldowns }),
+                        ...(quotas === undefined ? {} : { quotas }),
+                        ...(earlier === undefined ? {} : { affinity: earlier.route }),
+                      },
                     )
               if (selected?.error !== undefined)
                 return yield* new InvalidDraft({ message: selected.error })
@@ -221,6 +241,9 @@ export const dispatch = (context: Context, input: typeof schemas.dispatch.Encode
                   ? routeFor(assignment.roleTask)
                   : { model: subagentModel(route), effort: route.thinking }
               const launch = selected ?? fallback
+              // Only a Pi dispatch routes between providers, so only its route is a thread's route.
+              chosen =
+                routed && selected !== undefined && selected.provider !== "" ? selected : undefined
               const execution =
                 selected === undefined
                   ? context.execution
@@ -290,7 +313,25 @@ export const dispatch = (context: Context, input: typeof schemas.dispatch.Encode
             }),
           )
           // The refusal comes after the kept draft is committed.
-          return "over" in result ? yield* result.over : result
+          if ("over" in result) return yield* result.over
+          // The route the thread now runs on is what its next dispatch starts from. A failed
+          // write forgets the route, never the dispatch.
+          if (chosen !== undefined)
+            yield* recordThreadRun(
+              directory,
+              result.assignment.id,
+              {
+                provider: chosen.provider,
+                model: chosen.model.startsWith(`${chosen.provider}/`)
+                  ? chosen.model.slice(chosen.provider.length + 1)
+                  : chosen.model,
+              },
+              chosen.effort,
+              new Date(at),
+              chosen.thread?.reason ??
+                "the configured providers no longer include its earlier route",
+            ).pipe(Effect.ignore)
+          return result
         }),
     )
   })

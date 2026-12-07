@@ -33,6 +33,7 @@ import {
   type CapabilityForm,
   CUA_DRIVER_NAME,
   type McpServer,
+  type ProviderMcpServer,
 } from "../../../runtime/src/config/capabilities.ts"
 import { type Config, defaultConfig } from "../../../runtime/src/config/schema.ts"
 import { canonicalPiToolName, wordsFor } from "../../../runtime/src/domain/host.ts"
@@ -53,6 +54,7 @@ import { justBashOn } from "../../../runtime/src/pi/bash/settings.ts"
 import { bunFlags, fillPackageRoot } from "../../../runtime/src/pi/bun-flags.ts"
 import { validateModelCatalog } from "../../../runtime/src/pi/catalog.ts"
 import { APPLY_PATCH_TOOL } from "../../../runtime/src/pi/codex/apply-patch.ts"
+import { mixedProviderCheck } from "../../../runtime/src/pi/mixed-check.ts"
 import {
   enabledPiProviders,
   nativeSearchInventory,
@@ -90,8 +92,11 @@ import {
   currentProfileRouting,
   currentUserDisabled,
   isManagedProfileAgent,
+  recordProviderFailure,
+  recordProviderQuota,
   refuseProfileLaunch,
 } from "./profile-gate.ts"
+import { providerServers, registerProviderServers } from "./provider-mcp.ts"
 export { refuseProfileLaunch } from "./profile-gate.ts"
 import {
   isScreenAgent,
@@ -513,6 +518,12 @@ interface Collected {
    * the machine offers.
    */
   readonly screenServers?: ReadonlyArray<McpServer>
+  /**
+   * The official provider MCP servers (MiniMax, Z.ai) a specialist registers for its role, present
+   * for a specialist once the config is read and `pi.enable` is on (see
+   * `registerProviderServers`).
+   */
+  readonly providerServers?: ReadonlyArray<ProviderMcpServer>
   /** True for the root once the config is read and `pi.enable` is on: it gets the root prompt. */
   readonly rootPrompt?: true
   /** The root's tool selection, present for the root once the config is read and `pi.enable` is on. */
@@ -629,7 +640,12 @@ const settingsFor = (
       ? { uniformCodex: true as const }
       : {}),
     ...(justBashOn(config) ? { justBash: true as const } : {}),
-    ...(role === "specialist" ? { screenServers: screenServers(config, form) } : {}),
+    ...(role === "specialist"
+      ? {
+          screenServers: screenServers(config, form),
+          providerServers: providerServers(config, form),
+        }
+      : {}),
     ...(role === "root"
       ? {
           rootPrompt: true,
@@ -1533,7 +1549,13 @@ export const createExtension =
             return Effect.succeed({ exitCode: 127, stdout: "", stderr: "" })
           }),
         )
-      if ((config.pi.providers?.length ?? 0) > 1) return Effect.succeed(undefined)
+      if (enabledPiProviders(config).length > 1 && config.pi.providers !== undefined)
+        return mixedProviderCheck(run, config).pipe(
+          Effect.map((lines): Delivery | undefined =>
+            unanswered || lines.length === 0 ? undefined : notice(lines.join(" ")),
+          ),
+          Effect.timeoutOrElse({ duration: deadlineMs, orElse: () => Effect.succeed(undefined) }),
+        )
       return requireProviderReady(run, config).pipe(
         Effect.andThen(validateModelCatalog(run, config)),
         Effect.as<Delivery | undefined>(undefined),
@@ -1804,6 +1826,21 @@ export const createExtension =
               taken.specialistNotice,
               registerScreen(result.screenServers, taken),
             )
+          if (result?.providerServers !== undefined && isChild()) {
+            const { failures } = registerProviderServers(
+              (name, server) => pi.registerMcpServer(name, server),
+              childAgent(pi.getSessionName()),
+              result.providerServers,
+              env,
+            )
+            if (failures.length > 0)
+              taken.specialistNotice = joinOptional(
+                taken.specialistNotice,
+                notice(
+                  `a provider MCP server was not registered (${failures.join("; ")}); work without its tools and report that they are missing`,
+                ),
+              )
+          }
           if (result?.config !== undefined) startProviderCheck(taken, result.config)
           if (result?.tools !== undefined) {
             const notApplied = applyRootTools(result.tools, taken.t3)
@@ -2079,6 +2116,22 @@ export const createExtension =
         ),
       )
     })
+
+    // A provider that answers 401, 402 or 429 (Pi fires this for every 4xx and 5xx response) cools
+    // down in the clone's local state, so the next dispatch picks the next provider of the
+    // Assignment's fallback chain and shows why. The provider is the active model's, the session's
+    // own: a child's response is its child's provider.
+    // The same response names when the provider's quota window resets, which orders providers that
+    // serve a role equally.
+    const quotaSeen = new Map<string, number>()
+    pi.on("after_provider_response", (event, ctx) =>
+      Effect.runPromise(
+        recordProviderFailure(ctx.cwd, env, ctx.model?.provider, event).pipe(
+          Effect.andThen(recordProviderQuota(ctx.cwd, env, ctx.model?.provider, event, quotaSeen)),
+          Effect.asVoid,
+        ),
+      ),
+    )
 
     // Pi finishes the shutdown when the handler's promise settles, and the folder may be removed
     // then: it settles only after every child has exited or its stop grace (STOP_GRACE_MS, 2 s,

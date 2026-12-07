@@ -11,6 +11,16 @@ var pipeArguments = (self, args) => {
     ret = args[i](ret);
   return ret;
 };
+var Prototype = {
+  pipe() {
+    return pipeArguments(this, arguments);
+  }
+};
+var Class = /* @__PURE__ */ function() {
+  function PipeableBase() {}
+  PipeableBase.prototype = Prototype;
+  return PipeableBase;
+}();
 
 var dual = function(arity, body) {
   switch (arity) {
@@ -49,6 +59,31 @@ var constant = (value) => () => value;
 var constFalse = /* @__PURE__ */ constant(false);
 var constUndefined = /* @__PURE__ */ constant(undefined);
 var constVoid = constUndefined;
+function memoize(f) {
+  const cache = new WeakMap;
+  return (a) => {
+    const cached = cache.get(a);
+    if (cached !== undefined)
+      return cached;
+    const result = f(a);
+    cache.set(a, result);
+    return result;
+  };
+}
+function memoizeIdempotent(f) {
+  const cache = new WeakMap;
+  return (a) => {
+    const cached = cache.get(a);
+    if (cached !== undefined)
+      return cached;
+    const result = f(a);
+    cache.set(a, result);
+    if (result !== a) {
+      cache.set(result, result);
+    }
+    return result;
+  };
+}
 
 var errorSiteKeys = ["line", "column", "sourceURL", "originalLine", "originalColumn"];
 var ownKeys = (obj) => {
@@ -454,11 +489,35 @@ function assignProperties(self, source) {
   }
 }
 
+function isString(input) {
+  return typeof input === "string";
+}
 function isNumber(input) {
   return typeof input === "number";
 }
+function isBoolean(input) {
+  return typeof input === "boolean";
+}
+function isSymbol(input) {
+  return typeof input === "symbol";
+}
+function isPropertyKey(u) {
+  return isString(u) || isNumber(u) || isSymbol(u);
+}
 function isFunction(input) {
   return typeof input === "function";
+}
+function isNotNullish(input) {
+  return input != null;
+}
+function isNever(_) {
+  return false;
+}
+function isUnknown(_) {
+  return true;
+}
+function isObjectKeyword(input) {
+  return typeof input === "object" && input !== null || isFunction(input);
 }
 var hasProperty2 = /* @__PURE__ */ dual(2, hasProperty);
 
@@ -558,6 +617,9 @@ ${ind(d)}}`;
 var CIRCULAR = "[Circular]";
 function formatPropertyKey(name) {
   return typeof name === "string" ? JSON.stringify(name) : String(name);
+}
+function formatPath(path) {
+  return path.map((key) => `[${formatPropertyKey(key)}]`).join("");
 }
 function formatDate(date) {
   try {
@@ -1154,7 +1216,7 @@ var DoneVoid = {
   value: undefined
 };
 
-var Prototype = (options) => makePrimitiveProto({
+var Prototype2 = (options) => makePrimitiveProto({
   op: options.label,
   [evaluate]: options.evaluate
 });
@@ -1321,11 +1383,15 @@ var Number2 = /* @__PURE__ */ make((self, that) => {
   return self < that ? -1 : 1;
 });
 var mapInput = /* @__PURE__ */ dual(2, (self, f) => make((b1, b2) => self(f(b1), f(b2))));
+var isLessThan = (O) => dual(2, (self, that) => O(self, that) === -1);
 var isGreaterThan = (O) => dual(2, (self, that) => O(self, that) === 1);
+var isLessThanOrEqualTo = (O) => dual(2, (self, that) => O(self, that) !== 1);
+var isGreaterThanOrEqualTo = (O) => dual(2, (self, that) => O(self, that) !== -1);
 
 var none2 = () => none;
 var some2 = some;
 var isNone2 = isNone;
+var isSome2 = isSome;
 
 var ServiceTypeId = "~effect/Context/Service";
 var Service = function() {
@@ -1350,7 +1416,7 @@ var Service = function() {
 };
 var ServiceProto = /* @__PURE__ */ Object.assign({
   [ServiceTypeId]: ServiceTypeId
-}, /* @__PURE__ */ Prototype({
+}, /* @__PURE__ */ Prototype2({
   label: "Service",
   evaluate(fiber) {
     return exitSucceed(get(fiber.context, this));
@@ -1583,13 +1649,22 @@ var serviceNotFoundError = (service) => {
 };
 var Reference = Service;
 
+var isArrayNonEmpty = (self) => self.length > 0;
+
 var succeed2 = succeed;
 var fail2 = fail;
 var isFailure2 = isFailure;
+var match = /* @__PURE__ */ dual(2, (self, {
+  onFailure,
+  onSuccess
+}) => isFailure2(self) ? onFailure(self.failure) : onSuccess(self.success));
 
 var Array2 = globalThis.Array;
 var isArray = Array2.isArray;
+var isArrayNonEmpty2 = isArrayNonEmpty;
+var isReadonlyArrayNonEmpty = isArrayNonEmpty;
 var empty2 = () => [];
+var map = /* @__PURE__ */ dual(2, (self, f) => self.map(f));
 
 var TypeId4 = "~effect/Duration";
 var bigint0 = /* @__PURE__ */ BigInt(0);
@@ -1895,7 +1970,7 @@ var infinity = /* @__PURE__ */ make3(Infinity);
 var negativeInfinity = /* @__PURE__ */ make3(-Infinity);
 var nanos = (nanos) => make3(nanos);
 var millis = (millis) => make3(millis);
-var toMillis = (self) => match(fromInputUnsafe(self), {
+var toMillis = (self) => match2(fromInputUnsafe(self), {
   onMillis: identity,
   onNanos: (nanos) => nanosToUnit(nanos, 1e6),
   onInfinity: () => Infinity,
@@ -1913,7 +1988,7 @@ var toNanosUnsafe = (input) => {
       return roundMillisToNanos(self.value.millis);
   }
 };
-var match = /* @__PURE__ */ dual(2, (self, options) => {
+var match2 = /* @__PURE__ */ dual(2, (self, options) => {
   switch (self.value._tag) {
     case "Millis":
       return options.onMillis(self.value.millis);
@@ -2139,6 +2214,14 @@ class MixedSchedulerDispatcher {
   }
 }
 
+var TaggedError2 = TaggedError;
+
+var EncodingErrorTypeId = "~effect/encoding/EncodingError";
+
+class EncodingError extends (/* @__PURE__ */ TaggedError2("EncodingError")) {
+  [EncodingErrorTypeId] = EncodingErrorTypeId;
+}
+
 var CurrentLogAnnotations = /* @__PURE__ */ Reference("effect/References/CurrentLogAnnotations", {
   defaultValue: () => ({})
 });
@@ -2185,6 +2268,17 @@ var hasDies = (self) => self.reasons.some(isDieReason);
 var causeElectDefects = (self) => hasDies(self) && hasFails(self) ? causeFromReasons(self.reasons.map((reason) => reason._tag === "Fail" && !isDone(reason.error) ? new Die(reason.error, reason.annotations) : reason)) : self;
 var findRecoverableError = (self) => hasDies(self) ? fail2(causeElectDefects(self)) : findError(self);
 var hasInterrupts = (self) => self.reasons.some(isInterruptReason);
+var causeMap = /* @__PURE__ */ dual(2, (self, f) => {
+  let hasFail = false;
+  const failures = self.reasons.map((failure) => {
+    if (isFailReason(failure)) {
+      hasFail = true;
+      return new Fail(f(failure.error), failure.annotations);
+    }
+    return failure;
+  });
+  return hasFail ? causeFromReasons(failures) : self;
+});
 var causeSquash = (self) => {
   let die;
   for (const reason of self.reasons) {
@@ -2370,6 +2464,8 @@ var AsyncResource = /* @__PURE__ */ (() => {
   }
 })();
 var captureAsyncContext = () => AsyncResource === undefined ? undefined : new AsyncResource("effect/Fiber");
+var getCurrentFiber = () => globalThis[currentFiberTypeId];
+
 class FiberImpl {
   constructor(context, interruptible = true, parent) {
     this.setContext(context);
@@ -2722,6 +2818,10 @@ var suspend = /* @__PURE__ */ makePrimitive({
     return thunk();
   }
 });
+var fromResult = /* @__PURE__ */ match({
+  onFailure: fail3,
+  onSuccess: succeed3
+});
 var yieldNowWith = /* @__PURE__ */ makePrimitive({
   op: "Yield",
   [evaluate](fiber) {
@@ -2729,6 +2829,7 @@ var yieldNowWith = /* @__PURE__ */ makePrimitive({
   }
 });
 var yieldNow = /* @__PURE__ */ yieldNowWith(0);
+var failCauseSync = (evaluate) => suspend(() => failCause(evaluate()));
 var die = (defect) => exitDie(defect);
 var void_ = /* @__PURE__ */ succeed3(undefined);
 var try_ = (options) => {
@@ -2823,6 +2924,85 @@ var never = /* @__PURE__ */ (() => {
   self.blockedOn = self;
   return self;
 })();
+var fnBody = (bodyOrOptions, pipeables) => typeof bodyOrOptions === "function" ? bodyOrOptions : pipeables.shift().bind(bodyOrOptions.self);
+var defineFunctionLength = (length, fn) => Object.defineProperty(fn, "length", {
+  value: length,
+  configurable: true
+});
+var fnUntracedEager = (bodyOrOptions, ...pipeables) => {
+  const body = fnBody(bodyOrOptions, pipeables);
+  return defineFunctionLength(body.length, pipeables.length === 0 ? function() {
+    return fromIteratorEagerUnsafe(() => body.apply(this, arguments));
+  } : function(...args) {
+    let effect = fromIteratorEagerUnsafe(() => body.apply(this, args));
+    for (const pipeable of pipeables) {
+      effect = pipeable(effect, ...args);
+    }
+    return effect;
+  });
+};
+var fromIteratorEagerUnsafe = (evaluate) => {
+  try {
+    const iterator = evaluate();
+    let value = undefined;
+    while (true) {
+      const state = iterator.next(value);
+      if (state.done) {
+        return succeed3(state.value);
+      }
+      const primitive = state.value;
+      if (primitive && primitive._tag === "Success") {
+        value = primitive.value;
+        continue;
+      } else if (primitive && primitive._tag === "Failure") {
+        return state.value;
+      } else {
+        let isFirstExecution = true;
+        return suspend(() => {
+          if (isFirstExecution) {
+            isFirstExecution = false;
+            return flatMap(state.value, (value) => fromIteratorUnsafe(iterator, value));
+          } else {
+            return suspend(() => fromIteratorUnsafe(evaluate()));
+          }
+        });
+      }
+    }
+  } catch (error) {
+    return die(error);
+  }
+};
+var fromIteratorUnsafe = /* @__PURE__ */ function() {
+  const Proto = /* @__PURE__ */ makePrimitiveProto({
+    op: "Iterator",
+    [contA](value, fiber) {
+      const iter = this.iterator;
+      while (true) {
+        const state = iter.next(value);
+        if (state.done)
+          return fiber.succeedWith(state.value);
+        if (!effectIsExit(state.value)) {
+          fiber._stack.push(this);
+          return state.value;
+        } else if (state.value._tag === "Failure") {
+          return state.value;
+        }
+        value = state.value.value;
+      }
+    },
+    [evaluate](fiber) {
+      return this[contA](this.initial, fiber);
+    }
+  });
+  const IteratorImpl = function(iterator, initial) {
+    this.iterator = iterator;
+    this.initial = initial;
+  };
+  IteratorImpl.prototype = Proto;
+  return function(iterator, initial) {
+    return new IteratorImpl(iterator, initial);
+  };
+}();
 var as = /* @__PURE__ */ dual(2, (self, value) => new ContImpl(self, returnPayload, succeed3(value)));
 var evaluateCont = function(fiber) {
   fiber._stack.push(this);
@@ -2864,7 +3044,7 @@ var andThenCont = function(value) {
   const f = this.payload;
   return f(value);
 };
-var asSome = (self) => map(self, some2);
+var asSome = (self) => map2(self, some2);
 var andThen = /* @__PURE__ */ dual(2, (self, f) => new ContImpl(self, isEffect(f) ? returnPayload : andThenCont, f));
 var asVoid = (self) => new ContImpl(self, returnPayload, exitVoid);
 var raceAllFirst = (all, options) => withFiber((parent) => {
@@ -2910,9 +3090,25 @@ var interruptRaceLosers = (fibers, parent) => {
 };
 var raceFirst = /* @__PURE__ */ dual((args) => isEffect(args[1]), (self, that, options) => raceAllFirst([self, that], options));
 var flatMap = /* @__PURE__ */ dual(2, (self, f) => new ContImpl(self, andThenCont, f));
-var map = /* @__PURE__ */ dual(2, (self, f) => new ContImpl(self, mapCont, f));
+var effectIsExit = (effect) => effect[ExitTypeId] !== undefined;
+var flatMapEager = /* @__PURE__ */ dual(2, (self, f) => {
+  if (effectIsExit(self)) {
+    return self._tag === "Success" ? f(self.value) : self;
+  }
+  return flatMap(self, f);
+});
+var map2 = /* @__PURE__ */ dual(2, (self, f) => new ContImpl(self, mapCont, f));
+var mapEager = /* @__PURE__ */ dual(2, (self, f) => effectIsExit(self) ? exitMap(self, f) : map2(self, f));
+var mapErrorEager = /* @__PURE__ */ dual(2, (self, f) => effectIsExit(self) ? exitMapError(self, f) : mapError(self, f));
 var exitIsSuccess = (self) => self._tag === "Success";
 var exitVoid = /* @__PURE__ */ exitSucceed(undefined);
+var exitMap = /* @__PURE__ */ dual(2, (self, f) => self._tag === "Success" ? exitSucceed(f(self.value)) : self);
+var exitMapError = /* @__PURE__ */ dual(2, (self, f) => {
+  if (self._tag === "Success")
+    return self;
+  return exitFailCause(causeMap(self.cause, f));
+});
+var catchCause = /* @__PURE__ */ dual(2, (self, f) => catchCauseUnary(self, f.length !== 1 ? (cause) => f(cause) : f));
 var catchCauseUnary = (self, f) => new OnFailureImpl(self, f);
 var OnFailureProto = /* @__PURE__ */ makePrimitiveProto({
   op: "OnFailure",
@@ -2928,6 +3124,7 @@ var catchCauseFilter = /* @__PURE__ */ dual(3, (self, filter, f) => catchCauseUn
   return isFailure2(eb) ? failCause(eb.failure) : f(eb.success, cause);
 }));
 var catch_ = /* @__PURE__ */ dual(2, (self, f) => catchCauseFilter(self, findRecoverableError, (e) => f(e)));
+var mapError = /* @__PURE__ */ dual(2, (self, f) => catchCauseUnary(self, (cause) => failCause(causeMap(cause, f))));
 var ignoreCauseLogger = (log) => log === "Unhandled" ? (...message) => withFiber((fiber) => {
   const level = fiber.getRef(UnhandledLogLevel);
   return level === undefined ? void_ : logWithLevel(level)(...message);
@@ -2992,6 +3189,7 @@ var matchEffect = /* @__PURE__ */ dual(2, (self, options) => matchCauseEffect(se
   onSuccess: options.onSuccess
 }));
 var match3 = /* @__PURE__ */ dual(2, (self, options) => new MatchImpl(self, options));
+var exit = (self) => effectIsExit(self) ? exitSucceed(self) : exitPrimitive(self);
 var exitPrimitive = /* @__PURE__ */ makePrimitive({
   op: "Exit",
   [evaluate](fiber) {
@@ -3063,6 +3261,13 @@ var onExitUnsafe = (fiber, f) => {
   fiber._stack.push(new OnExitImpl(undefined, f, undefined));
 };
 var acquireUseRelease = (acquire, use, release) => uninterruptibleMask((restore) => flatMap(acquire, (a) => onExitPrimitive(suspend(() => restore(use(a))), (exit) => release(a, exit), true)));
+var uninterruptible = (self) => withFiber((fiber) => {
+  if (!fiber.interruptible)
+    return self;
+  fiber.interruptible = false;
+  fiber._stack.push(setInterruptibleTrue);
+  return self;
+});
 var setInterruptible = /* @__PURE__ */ makePrimitive({
   op: "SetInterruptible",
   [contAll](fiber) {
@@ -3111,6 +3316,157 @@ var whileLoop = /* @__PURE__ */ makePrimitive({
   }
 });
 var arrayValues = Array.prototype[Symbol.iterator];
+var resolveConcurrency = (concurrency) => concurrency === "unbounded" ? Number.POSITIVE_INFINITY : Math.max(1, concurrency ?? 1);
+var iterateEager = () => (options) => {
+  const onItem = options.onItem;
+  const step = options.step;
+  const resumeSequential = (state, items, index, end, effect) => flatMap(exit(effect), (itemExit) => step(state, items[index], itemExit, index) ?? runSequential(state, items, index + 1, end) ?? void_);
+  const runSequential = (state, items, index = 0, end = items.length) => {
+    for (;index < end; index++) {
+      const item = items[index];
+      const effect = onItem(state, item, index);
+      if (!effectIsExit(effect)) {
+        return resumeSequential(state, items, index, end, effect);
+      }
+      const terminal = step(state, item, effect, index);
+      if (terminal)
+        return terminal._tag === "Failure" ? terminal : undefined;
+    }
+  };
+  return runSequential;
+};
+var iterateConcurrentImpl = (options) => {
+  const onItem = options.onItem;
+  const step = options.step;
+  return (state, items, opts) => {
+    let index = 0;
+    const end = opts.end ?? items.length;
+    const concurrency = opts.concurrency;
+    let done = false;
+    let parentFiber;
+    let fibers;
+    let resume;
+    let terminal;
+    let effect;
+    const failDefect = (error) => {
+      const defect = exitDie(error);
+      terminal = defect;
+      done = true;
+      return fibers && fibers.size > 0 ? flatMap(uninterruptible(fiberInterruptAll(Array.from(fibers))), () => terminal ?? defect) : defect;
+    };
+    const go = () => {
+      let paused = false;
+      for (;!terminal && index < end; index++) {
+        const item = items[index];
+        const eff = effect ?? onItem(state, item, index);
+        if (effectIsExit(eff)) {
+          terminal = step(state, item, eff, index);
+          if (terminal)
+            break;
+        } else if (!parentFiber) {
+          fibers = new Set;
+          return callbackNoSignal((cb) => {
+            parentFiber = getCurrentFiber();
+            effect = eff;
+            resume = cb;
+            let result;
+            try {
+              result = go();
+            } catch (error) {
+              return cb(failDefect(error));
+            }
+            if (result)
+              return cb(result);
+            return suspend(() => {
+              terminal ??= exitVoid;
+              return flatMap(fibers ? fiberInterruptAll(fibers) : void_, () => terminal?._tag === "Failure" ? terminal : void_);
+            });
+          }, fibers);
+        } else {
+          effect = undefined;
+          const fiber = forkUnsafe(parentFiber, eff, true, true, "inherit");
+          if (fiber._exit) {
+            terminal = step(state, item, fiber._exit, index);
+            if (terminal)
+              break;
+            continue;
+          }
+          fibers.add(fiber);
+          const currentIndex = index;
+          fiber.addObserver((exit) => {
+            fibers.delete(fiber);
+            try {
+              if (terminal) {
+                if (exit._tag === "Failure") {
+                  const reasons = exit.cause.reasons.filter((reason) => reason._tag !== "Interrupt");
+                  if (reasons.length > 0) {
+                    const cause = causeFromReasons(reasons);
+                    terminal = exitFailCause(terminal._tag === "Failure" ? causeElectDefects(causeCombine(terminal.cause, cause)) : cause);
+                  }
+                }
+              } else {
+                const result = step(state, item, exit, currentIndex);
+                if (result) {
+                  terminal = result;
+                  go();
+                }
+              }
+              if (paused) {
+                const eff = go();
+                if (eff)
+                  resume(eff);
+              } else if (done && fibers.size === 0) {
+                resume(terminal ?? void_);
+              }
+            } catch (error) {
+              resume(failDefect(error));
+            }
+          });
+          if (fibers.size < concurrency)
+            continue;
+          paused = true;
+          index++;
+          return;
+        }
+      }
+      done = true;
+      if (terminal) {
+        if (fibers && fibers.size > 0) {
+          const annotations = fiberStackAnnotations(parentFiber);
+          fibers.forEach((f) => f.interruptUnsafe(parentFiber.id, annotations));
+          return;
+        }
+        if (resume || terminal._tag === "Failure") {
+          return terminal;
+        }
+      } else if (resume) {
+        if (!fibers) {
+          return exitVoid;
+        } else if (fibers.size === 0) {
+          resume(void_);
+        }
+      }
+    };
+    return go();
+  };
+};
+var iterateConcurrent = () => (options) => iterateConcurrentImpl(options);
+var forkUnsafe = (parent, effect, immediate = false, daemon = false, uninterruptible = false) => {
+  const parentRuntime = parent;
+  const interruptible = uninterruptible === "inherit" ? parentRuntime.interruptible : !uninterruptible;
+  const child = new FiberImpl(parentRuntime.context, interruptible, parentRuntime);
+  if (!daemon) {
+    parentRuntime.children().add(child);
+    child._parent = parentRuntime;
+  }
+  if (immediate) {
+    child.evaluate(effect);
+  } else {
+    child._asyncContext = captureAsyncContext();
+    child.yieldNow(effect, 0, false, parentRuntime.currentDispatcher);
+  }
+  return child;
+};
 var runFiber = (context, effect, options) => {
   const fiber = new FiberImpl(context, options?.uninterruptible !== true);
   fiber.evaluate(effect);
@@ -3152,6 +3508,20 @@ var runPromiseWith = (context) => {
   });
 };
 var runPromise = /* @__PURE__ */ runPromiseWith(/* @__PURE__ */ empty());
+var runSyncExitWith = (context) => {
+  const runFork = runForkWith(context);
+  return (effect) => {
+    if (effectIsExit(effect))
+      return effect;
+    const scheduler = new MixedScheduler("sync");
+    const fiber = runFork(effect, {
+      scheduler
+    });
+    fiber._dispatcher?.flush();
+    return fiber._exit ?? exitDie(new AsyncFiberError(fiber));
+  };
+};
+var runSyncExit = /* @__PURE__ */ runSyncExitWith(/* @__PURE__ */ empty());
 var ClockRef = /* @__PURE__ */ Reference("effect/Clock", {
   defaultValue: () => new ClockImpl
 });
@@ -3229,6 +3599,16 @@ class TimeoutError extends (/* @__PURE__ */ TaggedError("TimeoutError")) {
   constructor(message) {
     super({
       message
+    });
+  }
+}
+var AsyncFiberErrorTypeId = "~effect/Cause/AsyncFiberError";
+class AsyncFiberError extends (/* @__PURE__ */ TaggedError("AsyncFiberError")) {
+  [AsyncFiberErrorTypeId] = AsyncFiberErrorTypeId;
+  constructor(fiber) {
+    super({
+      message: "An asynchronous Effect was executed with Effect.runSync",
+      fiber
     });
   }
 }
@@ -3403,22 +3783,3110 @@ var tracerLogger = /* @__PURE__ */ loggerMake(({
   span.event(toStringUnknown(Array.isArray(message) && message.length === 1 ? message[0] : message), clock.currentTimeNanosUnsafe(), attributes);
 });
 
+var isFailReason2 = isFailReason;
+var die2 = causeDie;
+var map3 = causeMap;
+
+var succeed4 = exitSucceed;
+var failCause2 = exitFailCause;
+var fail4 = exitFail;
+var void_2 = exitVoid;
+var isSuccess3 = exitIsSuccess;
+
+var String2 = globalThis.String;
+var loneSurrogate = /[\uD800-\uDFFF]/u;
+var isWellFormed = (self) => self.isWellFormed?.() ?? !loneSurrogate.test(self);
+
 var tryPromise2 = tryPromise;
-var succeed4 = succeed3;
+var succeed5 = succeed3;
+var suspend2 = suspend;
 var sync2 = sync;
 var callback2 = callback;
-var die2 = die;
+var fail5 = fail3;
+var failCauseSync2 = failCauseSync;
+var die3 = die;
 var try_2 = try_;
+var fromResult2 = fromResult;
 var flatMap2 = flatMap;
 var andThen2 = andThen;
-var map2 = map;
+var exit2 = exit;
+var map4 = map2;
 var catch_2 = catch_;
+var catchCause2 = catchCause;
 var ignore2 = ignore;
 var timeout2 = timeout;
 var match4 = match3;
 var acquireUseRelease2 = acquireUseRelease;
 var runFork2 = runFork;
 var runPromise2 = runPromise;
+var runSyncExit2 = runSyncExit;
+var mapEager2 = mapEager;
+var mapErrorEager2 = mapErrorEager;
+var flatMapEager2 = flatMapEager;
+var fnUntracedEager2 = fnUntracedEager;
+
+var decodeNative = (str, decodedLength, options) => {
+  if (str.length < 128)
+    return;
+  const NativeUint8Array = Uint8Array;
+  if (typeof NativeUint8Array.fromBase64 !== "function") {
+    const Buffer = getBuffer();
+    if (Buffer === undefined)
+      return;
+    const encoding = options?.alphabet ?? "base64";
+    const bytes = new Uint8Array(decodedLength);
+    const buffer = Buffer.from(bytes.buffer);
+    const canonical = options !== undefined && str.endsWith("=") ? str.slice(0, str.indexOf("=")) : str;
+    return buffer.write(str, encoding) === decodedLength && buffer.toString(encoding) === canonical ? bytes : null;
+  }
+  try {
+    const bytes = NativeUint8Array.fromBase64(str, options);
+    return bytes.length === decodedLength ? bytes : null;
+  } catch {
+    return null;
+  }
+};
+var typedArrayPrototype = /* @__PURE__ */ Object.getPrototypeOf(Uint8Array.prototype);
+var typedArrayBuffer = Object.getOwnPropertyDescriptor(typedArrayPrototype, "buffer").get;
+var typedArrayByteOffset = Object.getOwnPropertyDescriptor(typedArrayPrototype, "byteOffset").get;
+var typedArrayByteLength = Object.getOwnPropertyDescriptor(typedArrayPrototype, "byteLength").get;
+var getBuffer = () => {
+  const global = globalThis;
+  return typeof global.process?.versions?.node === "string" && typeof global.Buffer === "function" ? global.Buffer : undefined;
+};
+var encodeBuffer = (bytes, encoding) => {
+  const Buffer = getBuffer();
+  if (Buffer === undefined)
+    return;
+  const byteLength = typedArrayByteLength.call(bytes);
+  if (byteLength < 32)
+    return;
+  return Buffer.from(typedArrayBuffer.call(bytes), typedArrayByteOffset.call(bytes), byteLength).toString(encoding);
+};
+var stripCrlf = (str) => str.indexOf(`
+`) === -1 && str.indexOf("\r") === -1 ? str : str.replace(/[\n\r]/g, "");
+
+var encode = (input) => encodeBytes(typeof input === "string" ? encoder.encode(input) : input);
+var decode = (str) => {
+  const stripped = stripCrlf(str);
+  const length = stripped.length;
+  if (length % 4 !== 0) {
+    return fail2(new EncodingError({
+      kind: "Decode",
+      module: "Base64",
+      input: stripped,
+      message: `Length must be a multiple of 4, but is ${length}`
+    }));
+  }
+  const index = stripped.indexOf("=");
+  if (index !== -1 && (index < length - 2 || index === length - 2 && stripped[length - 1] !== "=")) {
+    return fail2(new EncodingError({
+      kind: "Decode",
+      module: "Base64",
+      input: stripped,
+      message: "Found a '=' character, but it is not at the end"
+    }));
+  }
+  const missingOctets = stripped.endsWith("==") ? 2 : stripped.endsWith("=") ? 1 : 0;
+  const decodedLength = 3 * (length / 4) - missingOctets;
+  const native = decodeNative(stripped, decodedLength, undefined);
+  if (native)
+    return succeed2(native);
+  if (native === null) {
+    const invalid = invalidCharacter.exec(stripped);
+    if (invalid !== null) {
+      return fail2(new EncodingError({
+        kind: "Decode",
+        module: "Base64",
+        input: stripped,
+        message: `Invalid character ${invalid[0]}`
+      }));
+    }
+  }
+  try {
+    const result = new Uint8Array(decodedLength);
+    for (let i = 0, j = 0;i < length; i += 4, j += 3) {
+      const buffer = getCode(stripped.charCodeAt(i)) << 18 | getCode(stripped.charCodeAt(i + 1)) << 12 | getCode(stripped.charCodeAt(i + 2)) << 6 | getCode(stripped.charCodeAt(i + 3));
+      result[j] = buffer >> 16;
+      result[j + 1] = buffer >> 8 & 255;
+      result[j + 2] = buffer & 255;
+    }
+    return succeed2(result);
+  } catch (cause) {
+    return fail2(new EncodingError({
+      kind: "Decode",
+      module: "Base64",
+      input: stripped,
+      message: cause instanceof Error ? cause.message : "Invalid input"
+    }));
+  }
+};
+var encodeBytes = (bytes) => {
+  const length = bytes.length;
+  const toBase64 = Uint8Array.prototype.toBase64;
+  if (length >= 32) {
+    if (typeof toBase64 === "function")
+      return toBase64.call(bytes);
+    const encoded = encodeBuffer(bytes, "base64");
+    if (encoded !== undefined)
+      return encoded;
+  }
+  return length < 128 ? encodeShort(bytes) : encodeLong(bytes);
+};
+var encodeShort = (bytes) => {
+  const length = bytes.length;
+  let result = "";
+  let i;
+  for (i = 2;i < length; i += 3) {
+    result += alphabet[bytes[i - 2] >> 2];
+    result += alphabet[(bytes[i - 2] & 3) << 4 | bytes[i - 1] >> 4];
+    result += alphabet[(bytes[i - 1] & 15) << 2 | bytes[i] >> 6];
+    result += alphabet[bytes[i] & 63];
+  }
+  if (i === length + 1) {
+    result += alphabet[bytes[i - 2] >> 2];
+    result += alphabet[(bytes[i - 2] & 3) << 4];
+    result += "==";
+  }
+  if (i === length) {
+    result += alphabet[bytes[i - 2] >> 2];
+    result += alphabet[(bytes[i - 2] & 3) << 4 | bytes[i - 1] >> 4];
+    result += alphabet[(bytes[i - 1] & 15) << 2];
+    result += "=";
+  }
+  return result;
+};
+var encodeLong = (bytes) => {
+  const length = bytes.length;
+  const result = new Uint8Array(Math.ceil(length / 3) * 4);
+  let i;
+  let j = 0;
+  for (i = 2;i < length; i += 3, j += 4) {
+    result[j] = alphabetCodes[bytes[i - 2] >> 2];
+    result[j + 1] = alphabetCodes[(bytes[i - 2] & 3) << 4 | bytes[i - 1] >> 4];
+    result[j + 2] = alphabetCodes[(bytes[i - 1] & 15) << 2 | bytes[i] >> 6];
+    result[j + 3] = alphabetCodes[bytes[i] & 63];
+  }
+  if (i === length + 1) {
+    result[j] = alphabetCodes[bytes[i - 2] >> 2];
+    result[j + 1] = alphabetCodes[(bytes[i - 2] & 3) << 4];
+    result[j + 2] = paddingCode;
+    result[j + 3] = paddingCode;
+  }
+  if (i === length) {
+    result[j] = alphabetCodes[bytes[i - 2] >> 2];
+    result[j + 1] = alphabetCodes[(bytes[i - 2] & 3) << 4 | bytes[i - 1] >> 4];
+    result[j + 2] = alphabetCodes[(bytes[i - 1] & 15) << 2];
+    result[j + 3] = paddingCode;
+  }
+  return decoder.decode(result);
+};
+var encoder = /* @__PURE__ */ new TextEncoder;
+var decoder = /* @__PURE__ */ new TextDecoder("utf-8", {
+  ignoreBOM: true
+});
+var alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+var alphabetCodes = /* @__PURE__ */ encoder.encode(alphabet);
+var paddingCode = 61;
+var invalidCharacter = /[^A-Za-z0-9+/=]/;
+var codes = /* @__PURE__ */ new Uint8Array(123).fill(255);
+for (let i = 0;i < alphabet.length; i++)
+  codes[/* @__PURE__ */ alphabet.charCodeAt(i)] = i;
+codes[61] = 0;
+var getCode = (charCode) => {
+  if (charCode >= codes.length || codes[charCode] === 255) {
+    throw new TypeError(`Invalid character ${String.fromCharCode(charCode)}`);
+  }
+  return codes[charCode];
+};
+
+function resolve(ast) {
+  return ast.checks ? ast.checks[ast.checks.length - 1].annotations : ast.annotations;
+}
+var STRUCTURAL_ANNOTATION_KEY = "~structural";
+var SENTINELS_ANNOTATION_KEY = "~sentinels";
+var CONSTRUCTOR_ANNOTATION_KEY = "~constructor";
+var getExpected = /* @__PURE__ */ memoize((ast) => {
+  const identifier = resolve(ast)?.identifier;
+  if (typeof identifier === "string")
+    return identifier;
+  return ast.getExpected(getExpected);
+});
+
+var missing = /* @__PURE__ */ Symbol.for("effect/schema/parser/missing");
+var succeed6 = succeed4;
+var missingExit = /* @__PURE__ */ succeed6(missing);
+var sameExit = /* @__PURE__ */ Object.assign(/* @__PURE__ */ succeed6(missing), {
+  [missing]: true
+});
+var isSameExit = (result) => result[missing] === true;
+var toOption = (value) => value === missing ? none2() : some2(value);
+var fromOptionExit = (option) => option._tag === "None" ? missingExit : succeed6(option.value);
+
+var TypeId5 = "~effect/SchemaIssue/Issue";
+function isIssue(u) {
+  return hasProperty2(u, TypeId5) && u[TypeId5] === TypeId5;
+}
+function hasInput(issue) {
+  return Object.hasOwn(issue, "input");
+}
+
+class IssueNodeImpl {
+  [TypeId5] = TypeId5;
+  constructor(input, options) {
+    if (options?.reportInput === true && input !== missing) {
+      this.input = input;
+    }
+  }
+}
+var Filter = class extends IssueNodeImpl {
+  _tag = "Filter";
+  filter;
+  issue;
+  constructor(filter, issue, input, options) {
+    super(input, options);
+    this.filter = filter;
+    this.issue = issue;
+  }
+};
+var Encoding = class extends IssueNodeImpl {
+  _tag = "Encoding";
+  ast;
+  issue;
+  constructor(ast, issue, input, options) {
+    super(input, options);
+    this.ast = ast;
+    this.issue = issue;
+  }
+};
+var Pointer = class extends IssueNodeImpl {
+  _tag = "Pointer";
+  path;
+  issue;
+  constructor(path, issue) {
+    super();
+    this.path = path;
+    this.issue = issue;
+  }
+};
+var MissingKey = class extends IssueNodeImpl {
+  _tag = "MissingKey";
+  annotations;
+  constructor(annotations) {
+    super();
+    this.annotations = annotations;
+  }
+};
+var UnexpectedKey = class extends IssueNodeImpl {
+  _tag = "UnexpectedKey";
+  ast;
+  constructor(ast, input, options) {
+    super(input, options);
+    this.ast = ast;
+  }
+};
+var Composite = class extends IssueNodeImpl {
+  _tag = "Composite";
+  ast;
+  issues;
+  constructor(ast, issues, input, options) {
+    super(input, options);
+    this.ast = ast;
+    this.issues = issues;
+  }
+};
+var InvalidType = class extends IssueNodeImpl {
+  _tag = "InvalidType";
+  ast;
+  constructor(ast, input, options) {
+    super(input, options);
+    this.ast = ast;
+  }
+};
+var InvalidValue = class extends IssueNodeImpl {
+  _tag = "InvalidValue";
+  annotations;
+  constructor(annotations, input, options) {
+    super(input, options);
+    this.annotations = annotations;
+  }
+};
+var AnyOf = class extends IssueNodeImpl {
+  _tag = "AnyOf";
+  ast;
+  issues;
+  constructor(ast, issues, input, options) {
+    super(input, options);
+    this.ast = ast;
+    this.issues = issues;
+  }
+};
+var OneOf = class extends IssueNodeImpl {
+  _tag = "OneOf";
+  ast;
+  successes;
+  constructor(ast, successes, input, options) {
+    super(input, options);
+    this.ast = ast;
+    this.successes = successes;
+  }
+};
+function makeFilterIssue(entry, input, options) {
+  if (isIssue(entry)) {
+    return entry;
+  }
+  if (typeof entry === "string") {
+    return new InvalidValue({
+      message: entry
+    }, input, options);
+  }
+  const inner = typeof entry.issue === "string" ? new InvalidValue({
+    message: entry.issue
+  }, input, options) : entry.issue;
+  return new Pointer(entry.path, inner);
+}
+function makeSingle(out, input, options) {
+  if (out === undefined) {
+    return;
+  }
+  if (typeof out === "boolean") {
+    return out ? undefined : new InvalidValue(undefined, input, options);
+  }
+  return makeFilterIssue(out, input, options);
+}
+function normalizeFilterOutput(ast, out, input, options) {
+  if (Array.isArray(out)) {
+    if (!isReadonlyArrayNonEmpty(out)) {
+      return;
+    }
+    return out.length === 1 ? makeFilterIssue(out[0], input, options) : new Composite(ast, map(out, (entry) => makeFilterIssue(entry, input, options)), input, options);
+  }
+  return makeSingle(out, input, options);
+}
+var defaultLeafHook = (issue) => {
+  const message = findMessage(issue);
+  if (message !== undefined)
+    return message;
+  switch (issue._tag) {
+    case "InvalidType":
+      return getExpectedMessage(getExpected(issue.ast), issue);
+    case "InvalidValue": {
+      const expected = findExpected(issue);
+      if (expected !== undefined)
+        return getExpectedMessage(expected, issue);
+      const input = formatInput(issue);
+      return input === undefined ? "Expected a valid value" : `Invalid data ${input}`;
+    }
+    case "MissingKey":
+      return "Missing key";
+    case "UnexpectedKey": {
+      const input = formatInput(issue);
+      return input === undefined ? "Expected no excess property" : `Unexpected key with value ${input}`;
+    }
+    case "Forbidden":
+      return "Forbidden operation";
+    case "OneOf": {
+      const input = formatInput(issue);
+      return input === undefined ? "Expected exactly one member to match" : `Expected exactly one member to match the input ${input}`;
+    }
+  }
+};
+var defaultCheckHook = (issue) => findMessage(issue) ?? findMessage(issue.issue);
+function formatInput(issue) {
+  return hasInput(issue) ? format(issue.input) : undefined;
+}
+function findExpected(issue) {
+  const expected = issue.annotations?.expected;
+  return typeof expected === "string" ? expected : undefined;
+}
+function getExpectedMessage(expected, issue) {
+  const input = formatInput(issue);
+  return input === undefined ? `Expected ${expected}` : `Expected ${expected}, got ${input}`;
+}
+function getFilterMessage(issue, checkHook) {
+  const message = checkHook(issue);
+  if (message !== undefined || issue.issue._tag !== "InvalidValue")
+    return message;
+  const expected = findExpected(issue.issue);
+  return expected === undefined ? getExpectedMessage(formatCheck(issue.filter), issue) : getExpectedMessage(expected, issue.issue);
+}
+function formatCheck(check) {
+  const expected = check.annotations?.expected;
+  if (typeof expected === "string")
+    return expected;
+  switch (check._tag) {
+    case "Filter":
+      return "<filter>";
+    case "FilterGroup":
+      return check.checks.map((check) => formatCheck(check)).join(" & ");
+  }
+}
+function makeFormatterDefault() {
+  return (issue) => formatIssue(issue, "");
+}
+var defaultFormatter = /* @__PURE__ */ makeFormatterDefault();
+function formatIssue(issue, path, messageOverride) {
+  let message;
+  switch (issue._tag) {
+    case "Filter":
+      return formatIssue(issue.issue, path, messageOverride ?? getFilterMessage(issue, defaultCheckHook));
+    case "Encoding":
+      return formatIssue(issue.issue, path, messageOverride);
+    case "Pointer":
+      return formatIssue(issue.issue, path + formatPath(issue.path), messageOverride);
+    case "Composite":
+    case "AnyOf": {
+      if (issue._tag === "Composite" || issue.issues.length > 0) {
+        return issue.issues.map((issue) => formatIssue(issue, path, messageOverride)).join(`
+`);
+      }
+      message = messageOverride ?? findMessage(issue) ?? getExpectedMessage(getExpected(issue.ast), issue);
+      break;
+    }
+    default:
+      message = messageOverride ?? defaultLeafHook(issue);
+      break;
+  }
+  return path ? `${message}
+  at ${path}` : message;
+}
+function findMessage(issue) {
+  if (issue._tag === "Pointer" || issue._tag === "Composite")
+    return;
+  if (issue._tag === "Encoding")
+    return findMessage(issue.issue);
+  const annotations = issue._tag === "Filter" ? issue.filter.annotations : ("annotations" in issue) ? issue.annotations : issue.ast.annotations;
+  const message = annotations?.[issue._tag === "MissingKey" ? "messageMissingKey" : issue._tag === "UnexpectedKey" ? "messageUnexpectedKey" : "message"];
+  if (typeof message === "string")
+    return message;
+}
+
+function getSchemaIssue(cause) {
+  let issue;
+  for (const reason of cause.reasons) {
+    if (!isFailReason2(reason) || !isIssue(reason.error)) {
+      return;
+    }
+    issue ??= reason.error;
+  }
+  return issue;
+}
+function getSchemaIssueOrThrow(cause, message) {
+  const issue = getSchemaIssue(cause);
+  if (issue === undefined) {
+    throw new Error(message, {
+      cause
+    });
+  }
+  return issue;
+}
+
+var makeGetter = (fields) => Object.assign(Object.create(Prototype), fields);
+var passthrough_ = /* @__PURE__ */ makeGetter({
+  _tag: "Passthrough"
+});
+function passthrough() {
+  return passthrough_;
+}
+function transform(f) {
+  return makeGetter({
+    _tag: "Transform",
+    transform: f
+  });
+}
+function transformEffect(f) {
+  return makeGetter({
+    _tag: "TransformEffect",
+    transform: f
+  });
+}
+function transformOptional(f) {
+  return makeGetter({
+    _tag: "TransformOptional",
+    transform: f
+  });
+}
+function transformOptionalEffect(f) {
+  return makeGetter({
+    _tag: "TransformOptionalEffect",
+    transform: f
+  });
+}
+function omit() {
+  return transformOptional(() => none2());
+}
+function Number3() {
+  return transform(globalThis.Number);
+}
+function encodeWithWellFormedString(encode) {
+  return transformEffect((input, options) => typeof input === "string" && !isWellFormed(input) ? fail5(new InvalidValue({
+    expected: "a well-formed Unicode string"
+  }, input, options)) : succeed5(encode(input)));
+}
+function encodeBase64() {
+  return encodeWithWellFormedString(encode);
+}
+function decodeBase64() {
+  return transformEffect((input, options) => mapErrorEager2(fromResult2(decode(input)), () => new InvalidValue({
+    expected: "a valid Base64 string"
+  }, input, options)));
+}
+
+var TypeId6 = "~effect/SchemaTransformation/Transformation";
+var Transformation = class extends Class {
+  [TypeId6] = TypeId6;
+  _tag = "Transformation";
+  decode;
+  encode;
+  constructor(decode, encode) {
+    super();
+    this.decode = decode;
+    this.encode = encode;
+  }
+  flip() {
+    return new Transformation(this.encode, this.decode);
+  }
+};
+function isTransformation(u) {
+  return hasProperty2(u, TypeId6) && u[TypeId6] === TypeId6;
+}
+var makeTransformation = (options) => {
+  if (isTransformation(options)) {
+    return options;
+  }
+  return new Transformation(options.decode, options.encode);
+};
+function transformEffect2(options) {
+  return new Transformation(transformEffect(options.decode), transformEffect(options.encode));
+}
+function transform2(options) {
+  return new Transformation(transform(options.decode), transform(options.encode));
+}
+var passthrough_2 = /* @__PURE__ */ new Transformation(/* @__PURE__ */ passthrough(), /* @__PURE__ */ passthrough());
+function passthrough2() {
+  return passthrough_2;
+}
+var numberFromString = /* @__PURE__ */ new Transformation(/* @__PURE__ */ Number3(), /* @__PURE__ */ transform((n) => Object.is(n, -0) ? "-0" : globalThis.String(n)));
+var urlFromString = /* @__PURE__ */ transformEffect2({
+  decode: (s, options) => URL.canParse(s) ? succeed5(new URL(s)) : fail5(new InvalidValue({
+    expected: "a valid URL string"
+  }, s, options)),
+  encode: (url) => succeed5(url.href)
+});
+var uint8ArrayFromBase64String = /* @__PURE__ */ new Transformation(/* @__PURE__ */ decodeBase64(), /* @__PURE__ */ encodeBase64());
+
+function makeGuard(tag) {
+  return (ast) => ast._tag === tag;
+}
+var isDeclaration = /* @__PURE__ */ makeGuard("Declaration");
+var isNever2 = /* @__PURE__ */ makeGuard("Never");
+var isLiteral = /* @__PURE__ */ makeGuard("Literal");
+var isUniqueSymbol = /* @__PURE__ */ makeGuard("UniqueSymbol");
+var isArrays = /* @__PURE__ */ makeGuard("Arrays");
+var isObjects = /* @__PURE__ */ makeGuard("Objects");
+var isSuspend = /* @__PURE__ */ makeGuard("Suspend");
+var Link = class {
+  to;
+  transformation;
+  constructor(to, transformation) {
+    this.to = to;
+    this.transformation = transformation;
+  }
+};
+var defaultParseOptions = {};
+var Context = class {
+  isOptional;
+  isMutable;
+  constructorDefault;
+  annotations;
+  constructor(isOptional, isMutable, constructorDefault = undefined, annotations = undefined) {
+    this.isOptional = isOptional;
+    this.isMutable = isMutable;
+    this.constructorDefault = constructorDefault;
+    this.annotations = annotations;
+  }
+};
+var TypeId7 = "~effect/Schema";
+
+class ASTNodeImpl {
+  [TypeId7] = TypeId7;
+  annotations;
+  checks;
+  encoding;
+  context;
+  constructor(annotations = undefined, checks = undefined, encoding = undefined, context = undefined) {
+    this.annotations = annotations;
+    this.checks = checks;
+    this.encoding = encoding;
+    this.context = context;
+  }
+  toString() {
+    return `<${this._tag}>`;
+  }
+}
+function flipChecks(ast) {
+  return ast.checks === ast.encodingChecks ? ast : copy(ast, {
+    checks: ast.encodingChecks,
+    encodingChecks: ast.checks,
+    encoding: undefined
+  });
+}
+var Declaration = class extends ASTNodeImpl {
+  _tag = "Declaration";
+  typeParameters;
+  run;
+  encodingChecks;
+  encodingRun;
+  constructor(typeParameters, run, annotations, checks, encoding, context, encodingChecks, encodingRun) {
+    super(annotations, checks, encoding, context);
+    this.typeParameters = typeParameters;
+    this.run = run;
+    this.encodingChecks = encodingChecks;
+    this.encodingRun = encodingRun;
+  }
+  getParser() {
+    let run;
+    return (input, options) => {
+      if (input === missing)
+        return missingExit;
+      run ??= this.run(this.typeParameters);
+      try {
+        return run(input, this, options);
+      } catch (error) {
+        return die3(error);
+      }
+    };
+  }
+  recur(recur) {
+    const typeParameters = mapOrSame(this.typeParameters, recur);
+    return typeParameters === this.typeParameters ? this : copy(this, {
+      typeParameters,
+      encoding: undefined
+    });
+  }
+  flip(recur) {
+    const out = flipChecks(this.recur(recur));
+    return this.run === this.encodingRun ? out : copy(out, {
+      run: this.encodingRun ?? this.run,
+      encodingRun: this.run,
+      encoding: undefined
+    });
+  }
+  getExpected() {
+    const expected = this.annotations?.expected;
+    if (typeof expected === "string")
+      return expected;
+    return "<Declaration>";
+  }
+};
+var Never = class extends ASTNodeImpl {
+  _tag = "Never";
+  getParser() {
+    return fromRefinement(this, isNever);
+  }
+  getExpected() {
+    return "never";
+  }
+};
+var never2 = /* @__PURE__ */ new Never;
+var Unknown = class extends ASTNodeImpl {
+  _tag = "Unknown";
+  getParser() {
+    return fromRefinement(this, isUnknown);
+  }
+  getExpected() {
+    return "unknown";
+  }
+};
+var unknown = /* @__PURE__ */ new Unknown;
+var Literal = class extends ASTNodeImpl {
+  _tag = "Literal";
+  constructor(literal, annotations, checks, encoding, context) {
+    super(annotations, checks, encoding, context);
+    if (typeof literal === "number" && !globalThis.Number.isFinite(literal)) {
+      throw new Error(`A numeric literal must be finite, got ${format(literal)}`);
+    }
+    this.literal = literal;
+  }
+  getParser() {
+    const literal = this.literal;
+    return fromRefinement(this, (input) => input === literal);
+  }
+  matchPart(s, _options) {
+    return s === globalThis.String(this.literal) ? this.literal : undefined;
+  }
+  toCodecJson() {
+    return typeof this.literal === "bigint" ? literalToString(this) : this;
+  }
+  toCodecStringTree() {
+    return typeof this.literal === "string" ? this : literalToString(this);
+  }
+  getExpected() {
+    return typeof this.literal === "string" ? JSON.stringify(this.literal) : globalThis.String(this.literal);
+  }
+};
+function literalToString(ast) {
+  const literalAsString = globalThis.String(ast.literal);
+  return replaceEncoding(ast, [new Link(new Literal(literalAsString), new Transformation(transform(() => ast.literal), transform(() => literalAsString)))]);
+}
+var String4 = class extends ASTNodeImpl {
+  _tag = "String";
+  getParser() {
+    return fromRefinement(this, isString);
+  }
+  matchPart(s, options) {
+    const checks = this.checks;
+    return checks && !options.disableChecks && collectIssues(checks, s, undefined, this, options) ? undefined : s;
+  }
+  getExpected() {
+    return "string";
+  }
+};
+var string2 = /* @__PURE__ */ new String4;
+var Number4 = class extends ASTNodeImpl {
+  _tag = "Number";
+  getParser() {
+    return fromRefinement(this, isNumber);
+  }
+  matchKey(s, options) {
+    return this._match(isStringNumberRegExp, s, options);
+  }
+  matchPart(s, options) {
+    return this._match(isStringFiniteRegExp, s, options);
+  }
+  getPrefixEnd(input, pos) {
+    templateNumberPrefix.lastIndex = pos;
+    return templateNumberPrefix.test(input) ? templateNumberPrefix.lastIndex : pos - 1;
+  }
+  _match(regexp, s, options) {
+    if (!regexp.test(s))
+      return;
+    const value = globalThis.Number(s);
+    if (options.disableChecks || !this.checks)
+      return value;
+    return collectIssues(this.checks, value, undefined, this, options) ? undefined : value;
+  }
+  toCodecJson() {
+    if (this.checks && (hasCheck(this.checks, "effect/schema/isFinite") || hasCheck(this.checks, "effect/schema/isInt"))) {
+      return this;
+    }
+    return replaceEncoding(this, [numberToJson]);
+  }
+  toCodecStringTree() {
+    if (this.toCodecJson() === this) {
+      return replaceEncoding(this, [finiteToString]);
+    }
+    return replaceEncoding(this, [numberToString]);
+  }
+  getExpected() {
+    return "number";
+  }
+};
+function hasCheck(checks, id) {
+  return checks.some((check) => check.annotations?.representation?.id === id || check._tag === "FilterGroup" && hasCheck(check.checks, id));
+}
+var number2 = /* @__PURE__ */ new Number4;
+var Boolean2 = class extends ASTNodeImpl {
+  _tag = "Boolean";
+  getParser() {
+    return fromRefinement(this, isBoolean);
+  }
+  getExpected() {
+    return "boolean";
+  }
+};
+var boolean = /* @__PURE__ */ new Boolean2;
+var Arrays = class extends ASTNodeImpl {
+  _tag = "Arrays";
+  isMutable;
+  elements;
+  rest;
+  encodingChecks;
+  constructor(isMutable, elements, rest, annotations, checks, encoding, context, encodingChecks) {
+    super(annotations, checks, encoding, context);
+    this.isMutable = isMutable;
+    this.elements = elements;
+    this.rest = rest;
+    this.encodingChecks = encodingChecks;
+    let hasOptional = false;
+    for (let i = 0;i < elements.length; i++) {
+      if (isOptional(elements[i])) {
+        hasOptional = true;
+      } else if (hasOptional) {
+        throw new Error("A required element cannot follow an optional element. ts(1257)");
+      }
+    }
+    if (hasOptional && rest.length > 1) {
+      throw new Error("A required element cannot follow an optional element. ts(1257)");
+    }
+    for (let i = 1;i < rest.length; i++) {
+      if (isOptional(rest[i])) {
+        throw new Error("An optional element cannot follow a rest element. ts(1266)");
+      }
+    }
+  }
+  getParser(compile, compileField = compile) {
+    const ast = this;
+    let elements;
+    let rest;
+    let itemRefinement;
+    const elementLen = ast.elements.length;
+    const tailLen = Math.max(0, ast.rest.length - 1);
+    function getParser(tailThreshold, index) {
+      if (index < elementLen) {
+        return elements[index];
+      } else if (index >= tailThreshold) {
+        return rest[index - tailThreshold + 1];
+      }
+      return rest[0];
+    }
+    const finish = (state) => {
+      const {
+        input,
+        len,
+        options
+      } = state;
+      if (ast.rest.length === 0 && len > elementLen) {
+        for (let i = elementLen;i < len; i++) {
+          const unexpected = new UnexpectedKey(ast, input[i], options);
+          const failure = addIssue(state, ast, new Pointer([i], unexpected));
+          if (failure)
+            return failure;
+        }
+      }
+      if (state.issues) {
+        return fail5(new Composite(ast, state.issues, input, options));
+      }
+      return succeed6(state.output);
+    };
+    const parse = (input, options) => {
+      const len = input.length;
+      const concurrency = options.concurrency === undefined ? 1 : resolveConcurrency(options.concurrency);
+      const output = [];
+      const refinement = concurrency === 1 ? itemRefinement : undefined;
+      let start = 0;
+      let item;
+      if (refinement !== undefined) {
+        while (start < len && refinement(item = input[start]))
+          output[start++] = item;
+        if (start === len)
+          return succeed6(output);
+      }
+      const state = {
+        ast,
+        getParser,
+        input,
+        len,
+        tailThreshold: Math.max(elementLen, len - tailLen),
+        output,
+        issues: undefined,
+        options
+      };
+      if (refinement !== undefined) {
+        const exit = rest[0].parser(item, options);
+        const terminal = stepArray(state, item, exit, start++);
+        if (terminal)
+          return terminal;
+      }
+      const end = ast.rest.length === 0 ? elementLen : Math.max(len, elementLen + tailLen);
+      const eff = concurrency === 1 ? parseArray(state, input, start, end) : parseArrayConcurrent(state, input, {
+        concurrency,
+        end
+      });
+      if (!eff)
+        return finish(state);
+      if (effectIsExit(eff))
+        return flatMapEager2(eff, () => finish(state));
+      let first = true;
+      return suspend2(() => {
+        if (!first)
+          return parse(input, options);
+        first = false;
+        return flatMap2(eff, () => finish(state));
+      });
+    };
+    return (input, options) => {
+      if (input === missing)
+        return missingExit;
+      try {
+        if (!Array.isArray(input)) {
+          return fail5(new InvalidType(ast, input, options));
+        }
+        if (!elements) {
+          elements = ast.elements.map((ast) => ({
+            ast,
+            parser: compileField(ast)
+          }));
+          rest = ast.rest.map((ast) => ({
+            ast,
+            parser: compileField(ast)
+          }));
+          if (elementLen === 0 && rest.length === 1)
+            itemRefinement = refinements.get(rest[0].parser);
+        }
+        return parse(input, options);
+      } catch (error) {
+        return die3(error);
+      }
+    };
+  }
+  recur(recur) {
+    const elements = mapOrSame(this.elements, recur);
+    const rest = mapOrSame(this.rest, recur);
+    return elements === this.elements && rest === this.rest ? this : new Arrays(this.isMutable, elements, rest, this.annotations, this.checks, undefined, this.context, this.encodingChecks);
+  }
+  flip(recur) {
+    return flipChecks(this.recur(recur));
+  }
+  getExpected() {
+    return "array";
+  }
+};
+function stepArray(s, item, exit, i) {
+  if (exit._tag === "Failure") {
+    return wrapPropertyKeyIssue(s, s.ast, i, exit);
+  }
+  const value = isSameExit(exit) ? item : exit[args];
+  if (value !== missing) {
+    s.output[i] = value;
+  } else {
+    const p = s.getParser(s.tailThreshold, i);
+    if (isOptional(p.ast))
+      return;
+    return addIssue(s, s.ast, new Pointer([i], new MissingKey(p.ast.context?.annotations)));
+  }
+}
+var parseArrayOptions = {
+  onItem(s, item, i) {
+    const value = i < s.len ? item : missing;
+    return s.getParser(s.tailThreshold, i).parser(value, s.options);
+  },
+  step: stepArray
+};
+var parseArray = /* @__PURE__ */ iterateEager()(parseArrayOptions);
+var parseArrayConcurrent = /* @__PURE__ */ iterateConcurrent()(parseArrayOptions);
+var wrapPropertyKeyIssue = (s, ast, key, exit) => {
+  if (exit.cause.reasons.length === 0) {
+    return exit;
+  }
+  const issue = getSchemaIssue(exit.cause);
+  if (issue === undefined) {
+    return failCause2(map3(exit.cause, (issue) => new Composite(ast, [new Pointer([key], issue)], s.input, s.options)));
+  }
+  return addIssue(s, ast, new Pointer([key], issue));
+};
+var addIssue = (s, ast, issue) => {
+  if (s.options.errors !== "all") {
+    return fail4(new Composite(ast, [issue], s.input, s.options));
+  }
+  if (s.issues)
+    s.issues.push(issue);
+  else
+    s.issues = [issue];
+};
+var FINITE_PATTERN = "[+-]?(?:\\d+(?:\\.\\d+)?|\\.\\d+)(?:[Ee][+-]?\\d+)?";
+function getIndexSignatureKeys(input, parameter, options = defaultParseOptions) {
+  let stringKeys;
+  let symbolKeys;
+  function go(parameter) {
+    switch (parameter._tag) {
+      case "String":
+      case "TemplateLiteral":
+        return (stringKeys ??= Object.keys(input)).filter((k) => parameter.matchPart(k, options) !== undefined);
+      case "Number":
+        return (stringKeys ??= Object.keys(input)).filter((k) => parameter.matchKey(k, options) !== undefined);
+      case "Symbol":
+        return (symbolKeys ??= Object.getOwnPropertySymbols(input)).filter((k) => Object.prototype.propertyIsEnumerable.call(input, k) && parameter.matchKey(k, options) !== undefined);
+      case "Union":
+        return [...new Set(parameter.types.flatMap(go))];
+      default:
+        return [];
+    }
+  }
+  return go(parameterFromPropertyKey(toEncoded(parameter)));
+}
+var PropertySignature = class {
+  name;
+  type;
+  constructor(name, type) {
+    this.name = name;
+    this.type = type;
+  }
+};
+function isIndexSignatureParameterSide(ast) {
+  switch (ast._tag) {
+    case "String":
+    case "Number":
+    case "Symbol":
+    case "TemplateLiteral":
+      return true;
+    case "Union":
+      return ast.types.every(isIndexSignatureParameterSide);
+    default:
+      return false;
+  }
+}
+function isIndexSignatureParameterEncodedSide(ast) {
+  const encoded = getLastEncoding(ast);
+  switch (encoded._tag) {
+    case "String":
+    case "Number":
+    case "Symbol":
+    case "TemplateLiteral":
+      return true;
+    case "Union":
+      return encoded.types.every(isIndexSignatureParameterEncodedSide);
+    default:
+      return false;
+  }
+}
+function isIndexSignatureParameter(ast) {
+  return isIndexSignatureParameterSide(ast) && isIndexSignatureParameterEncodedSide(ast);
+}
+var IndexSignature = class {
+  parameter;
+  type;
+  constructor(parameter, type) {
+    if (!isIndexSignatureParameter(parameter)) {
+      throw new Error(`Invalid index signature parameter ${parameter._tag}`);
+    }
+    this.parameter = parameter;
+    this.type = type;
+    if (isOptional(type) || type.encoding !== undefined && isOptional(toEncoded(type))) {
+      throw new Error("Cannot use `Schema.optionalKey` or `Schema.optional` with index signatures. Index signatures already allow keys to be absent; use `Schema.UndefinedOr` to allow `undefined` values.");
+    }
+  }
+};
+var Objects = class extends ASTNodeImpl {
+  _tag = "Objects";
+  propertySignatures;
+  indexSignatures;
+  encodingChecks;
+  constructor(propertySignatures, indexSignatures, annotations, checks, encoding, context, encodingChecks) {
+    super(annotations, checks, encoding, context);
+    this.propertySignatures = propertySignatures;
+    this.indexSignatures = indexSignatures;
+    this.encodingChecks = encodingChecks;
+  }
+  getParser(compile, compileField = compile) {
+    const ast = this;
+    const hasProperties = ast.propertySignatures.length;
+    const indexCount = ast.indexSignatures.length;
+    if (!hasProperties && !indexCount) {
+      return fromRefinement(ast, isNotNullish);
+    }
+    let properties;
+    let indexes;
+    const compileMembers = () => {
+      if (!properties) {
+        properties = ast.propertySignatures.map((ps) => ({
+          parser: compileField(ps.type),
+          name: ps.name,
+          type: ps.type,
+          ownOnly: requiresOwnProperty(ps.name)
+        }));
+        indexes = indexCount ? ast.indexSignatures.map((is) => ({
+          is,
+          parserKey: compile(parameterFromPropertyKey(is.parameter)),
+          parserValue: compileField(is.type)
+        })) : undefined;
+      }
+      return properties;
+    };
+    const makeFallback = () => {
+      const expectedKeys = new Set(ast.propertySignatures.map((ps) => typeof ps.name === "number" ? globalThis.String(ps.name) : ps.name));
+      const finishIndex = (s, key, k2, inputValue, exitValue) => {
+        if (exitValue._tag === "Failure") {
+          return wrapPropertyKeyIssue(s, ast, key, exitValue) ?? void_2;
+        }
+        const value = isSameExit(exitValue) ? inputValue : exitValue[args];
+        if (k2 !== missing && value !== missing) {
+          if (hasProperties && (expectedKeys.has(key) || expectedKeys.has(typeof k2 === "number" ? globalThis.String(k2) : k2)))
+            return void_2;
+          assignProperty(s.out, k2, value);
+        }
+        return void_2;
+      };
+      const parseIndex = (s, key, index, exitKey) => {
+        if (!exitKey) {
+          const eff = index.parserKey(key, s.options);
+          if (!effectIsExit(eff)) {
+            return flatMap2(exit2(eff), (exit) => parseIndex(s, key, index, exit));
+          }
+          exitKey = eff;
+        }
+        if (exitKey._tag === "Failure") {
+          return wrapPropertyKeyIssue(s, ast, key, exitKey) ?? void_2;
+        }
+        const k2 = isSameExit(exitKey) ? key : exitKey[args];
+        const inputValue = s.input[key];
+        const result = index.parserValue(inputValue, s.options);
+        return effectIsExit(result) ? finishIndex(s, key, k2, inputValue, result) : flatMap2(exit2(result), (exit) => finishIndex(s, key, k2, inputValue, exit));
+      };
+      const parseStringIndex = (s, key, index) => {
+        const inputValue = s.input[key];
+        const result = index.parserValue(inputValue, s.options);
+        return effectIsExit(result) ? finishIndex(s, key, key, inputValue, result) : flatMap2(exit2(result), (exit) => finishIndex(s, key, key, inputValue, exit));
+      };
+      const parseIndexes = indexCount ? iterateConcurrent()({
+        onItem: (s, [key, index]) => index.is.parameter === string2 ? parseStringIndex(s, key, index) : parseIndex(s, key, index),
+        step: (_s, _item, exit) => exit._tag === "Failure" ? exit : undefined
+      }) : undefined;
+      return fnUntracedEager2(function* (input, options) {
+        if (input === missing) {
+          return missing;
+        }
+        if (!(typeof input === "object" && input !== null && !Array.isArray(input))) {
+          return yield* fail5(new InvalidType(ast, input, options));
+        }
+        compileMembers();
+        const record = input;
+        const out = {};
+        const state = {
+          ast,
+          input: record,
+          out,
+          issues: undefined,
+          options
+        };
+        const onExcessPropertyError = options.onExcessProperty === "error";
+        const concurrency = options.concurrency === undefined ? 1 : resolveConcurrency(options.concurrency);
+        const indexKeys = indexCount && onExcessPropertyError ? ast.indexSignatures.map((index) => getIndexSignatureKeys(record, index.parameter, options)) : undefined;
+        if (onExcessPropertyError) {
+          const coveredKeys = indexKeys ? new Set(expectedKeys) : expectedKeys;
+          if (indexKeys) {
+            for (const keys of indexKeys) {
+              for (const key of keys)
+                coveredKeys.add(key);
+            }
+          }
+          const inputKeys = ownEnumerableKeys(record);
+          for (let i = 0;i < inputKeys.length; i++) {
+            const key = inputKeys[i];
+            if (!coveredKeys.has(key)) {
+              const unexpected = new UnexpectedKey(ast, record[key], options);
+              const failure = addIssue(state, ast, new Pointer([key], unexpected));
+              if (failure)
+                return yield* failure;
+            }
+          }
+        }
+        if (hasProperties) {
+          const eff = concurrency === 1 ? parseProperties(state, properties) : parsePropertiesConcurrent(state, properties, {
+            concurrency
+          });
+          if (eff)
+            yield* eff;
+        }
+        if (indexCount && concurrency === 1) {
+          for (let i = 0;i < indexCount; i++) {
+            const index = indexes[i];
+            const parse = index.is.parameter === string2 ? parseStringIndex : parseIndex;
+            const keys = indexKeys?.[i] ?? (index.is.parameter === string2 ? Object.keys(record) : getIndexSignatureKeys(record, index.is.parameter, options));
+            for (let j = 0;j < keys.length; j++) {
+              const eff = parse(state, keys[j], index);
+              if (!effectIsExit(eff))
+                yield* eff;
+              else if (eff._tag === "Failure")
+                return yield* eff;
+            }
+          }
+        } else if (parseIndexes) {
+          const keyPairs = empty2();
+          for (let i = 0;i < indexCount; i++) {
+            const index = indexes[i];
+            const keys = indexKeys?.[i] ?? (index.is.parameter === string2 ? Object.keys(record) : getIndexSignatureKeys(record, index.is.parameter, options));
+            for (let j = 0;j < keys.length; j++) {
+              keyPairs.push([keys[j], index]);
+            }
+          }
+          const eff = parseIndexes(state, keyPairs, {
+            concurrency
+          });
+          if (eff)
+            yield* eff;
+        }
+        if (state.issues) {
+          return yield* fail5(new Composite(ast, state.issues, input, options));
+        }
+        return out;
+      });
+    };
+    if (indexCount)
+      return makeFallback();
+    let fallback;
+    const resume = (snapshot, index, pending) => {
+      const property = properties[index];
+      return flatMap2(exit2(pending), (exit) => {
+        const state = {
+          ...snapshot,
+          out: {
+            ...snapshot.out
+          }
+        };
+        const terminal = stepProperty(state, property, exit);
+        if (terminal)
+          return terminal;
+        const done = () => succeed6(state.out);
+        const eff = parseProperties(state, properties.slice(index + 1));
+        return eff ? flatMapEager2(eff, done) : done();
+      });
+    };
+    return (input, options) => {
+      if (input === missing)
+        return missingExit;
+      if (options.errors === "all" || options.onExcessProperty !== undefined || options.concurrency !== undefined && resolveConcurrency(options.concurrency) !== 1) {
+        return (fallback ??= makeFallback())(input, options);
+      }
+      if (!(typeof input === "object" && input !== null && !Array.isArray(input))) {
+        return fail5(new InvalidType(ast, input, options));
+      }
+      const props = compileMembers();
+      const record = input;
+      const out = {};
+      const state = {
+        ast,
+        input: record,
+        out,
+        issues: undefined,
+        options
+      };
+      try {
+        for (let index = 0;index < props.length; index++) {
+          const property = props[index];
+          const name = property.name;
+          const hasKey = property.ownOnly ? Object.hasOwn(record, name) : (name in record);
+          const value = hasKey ? record[name] : missing;
+          const exit = property.parser(value, options);
+          if (!effectIsExit(exit)) {
+            return resume(state, index, exit);
+          }
+          if (isSameExit(exit)) {
+            if (hasKey)
+              assignProperty(out, name, value);
+            continue;
+          }
+          const terminal = stepProperty(state, property, exit);
+          if (terminal)
+            return terminal;
+        }
+      } catch (error) {
+        return die3(error);
+      }
+      return succeed6(out);
+    };
+  }
+  recur(recur, recurParameter = recur) {
+    const props = mapOrSame(this.propertySignatures, (ps) => {
+      const t = recur(ps.type);
+      return t === ps.type ? ps : new PropertySignature(ps.name, t);
+    });
+    const indexes = mapOrSame(this.indexSignatures, (is) => {
+      const p = recurParameter(is.parameter);
+      const t = recur(is.type);
+      return p === is.parameter && t === is.type ? is : new IndexSignature(p, t);
+    });
+    return props === this.propertySignatures && indexes === this.indexSignatures ? this : copy(this, {
+      propertySignatures: props,
+      indexSignatures: indexes,
+      encoding: undefined
+    });
+  }
+  flip(recur) {
+    return flipChecks(this.recur(recur));
+  }
+  getExpected() {
+    if (this.propertySignatures.length === 0 && this.indexSignatures.length === 0)
+      return "object | array";
+    return "object";
+  }
+};
+function stepProperty(s, p, exit) {
+  if (exit._tag === "Failure") {
+    return wrapPropertyKeyIssue(s, s.ast, p.name, exit);
+  }
+  if (isSameExit(exit))
+    return;
+  const value = exit[args];
+  if (value !== missing) {
+    assignProperty(s.out, p.name, value);
+    return;
+  }
+  delete s.out[p.name];
+  if (!isOptional(p.type)) {
+    return addIssue(s, s.ast, new Pointer([p.name], new MissingKey(p.type.context?.annotations)));
+  }
+}
+var parsePropertiesOptions = {
+  onItem(s, p) {
+    if (!(p.ownOnly ? Object.hasOwn(s.input, p.name) : (p.name in s.input))) {
+      return p.parser(missing, s.options);
+    }
+    const value = s.input[p.name];
+    assignProperty(s.out, p.name, value);
+    return p.parser(value, s.options);
+  },
+  step: stepProperty
+};
+var parseProperties = /* @__PURE__ */ iterateEager()(parsePropertiesOptions);
+var parsePropertiesConcurrent = /* @__PURE__ */ iterateConcurrent()(parsePropertiesOptions);
+function combineChecks(a, b) {
+  if (!a)
+    return b;
+  if (!b)
+    return a;
+  return [...a, ...b];
+}
+function struct(fields, checks, annotations) {
+  return new Objects(ownEnumerableKeys(fields).map((key) => {
+    return new PropertySignature(key, fields[key].ast);
+  }), [], annotations, checks);
+}
+function getAST(self) {
+  return self.ast;
+}
+function union(members, options, checks) {
+  return new Union(members.map(getAST), options, undefined, checks);
+}
+var toCandidate = /* @__PURE__ */ memoizeIdempotent((ast) => {
+  while (true) {
+    if (isSuspend(ast))
+      return unknown;
+    const encoding = ast.encoding;
+    if (!encoding) {
+      return ast.recur?.(toCandidate, identity) ?? ast;
+    }
+    if (encoding.some((link) => link.transformation._tag === "Middleware" && link.transformation.decode !== identity))
+      return unknown;
+    ast = encoding[encoding.length - 1].to;
+  }
+});
+function getCandidateTypes(ast) {
+  switch (ast._tag) {
+    case "Null":
+      return ["null"];
+    case "Undefined":
+      return ["undefined"];
+    case "String":
+    case "TemplateLiteral":
+      return ["string"];
+    case "Number":
+      return ["number"];
+    case "Boolean":
+      return ["boolean"];
+    case "Symbol":
+    case "UniqueSymbol":
+      return ["symbol"];
+    case "BigInt":
+      return ["bigint"];
+    case "Arrays":
+      return ["array"];
+    case "ObjectKeyword":
+      return ["object", "array", "function"];
+    case "Objects":
+      return ast.propertySignatures.length || ast.indexSignatures.length ? ["object"] : ["string", "number", "boolean", "symbol", "bigint", "object", "array", "function"];
+    case "Enum":
+      return Array.from(new Set(ast.enums.map(([, v]) => typeof v)));
+    case "Literal":
+      return [typeof ast.literal];
+    case "Union":
+      return Array.from(new Set(ast.types.flatMap(getCandidateTypes)));
+    default:
+      return ["null", "undefined", "string", "number", "boolean", "symbol", "bigint", "object", "array", "function"];
+  }
+}
+function collectSentinels(ast) {
+  switch (ast._tag) {
+    default:
+      return [];
+    case "Declaration": {
+      const s = ast.annotations?.[SENTINELS_ANNOTATION_KEY];
+      return Array.isArray(s) ? s : [];
+    }
+    case "Objects":
+      return ast.propertySignatures.flatMap((ps) => {
+        const type = ps.type;
+        if (!isOptional(type)) {
+          if (isLiteral(type)) {
+            return [{
+              key: ps.name,
+              literal: type.literal
+            }];
+          }
+          if (isUniqueSymbol(type)) {
+            return [{
+              key: ps.name,
+              literal: type.symbol
+            }];
+          }
+        }
+        return [];
+      });
+    case "Arrays":
+      return ast.elements.flatMap((e, i) => {
+        if (!isOptional(e)) {
+          if (isLiteral(e)) {
+            return [{
+              key: i,
+              literal: e.literal
+            }];
+          }
+          if (isUniqueSymbol(e)) {
+            return [{
+              key: i,
+              literal: e.symbol
+            }];
+          }
+        }
+        return [];
+      });
+    case "Union": {
+      if (ast.types.length === 0)
+        return [];
+      const members = ast.types.map((type) => collectSentinels(toCandidate(type)));
+      return members[0].filter((s) => members.every((sentinels) => sentinels.some((o) => o.key === s.key && o.literal === s.literal)));
+    }
+    case "Suspend":
+      return collectSentinels(ast.thunk());
+  }
+}
+var candidateIndexCache = /* @__PURE__ */ new WeakMap;
+var emptyCandidates = /* @__PURE__ */ Object.freeze([]);
+var getRuntimeType = (input) => input === null ? "null" : Array.isArray(input) ? "array" : typeof input;
+var objectPrototypeKeys = /* @__PURE__ */ new Set(Reflect.ownKeys(Object.prototype)).add("__proto__");
+var requiresOwnProperty = (key) => objectPrototypeKeys.has(typeof key === "number" ? globalThis.String(key) : key);
+var hasPropertySignature = (input, key) => Object.hasOwn(input, key) || (key in input) && !requiresOwnProperty(key);
+function getCandidateIndex(types) {
+  let index = candidateIndexCache.get(types);
+  if (index)
+    return index;
+  let bySentinel;
+  let sentinelCandidateCount = 0;
+  let otherwise;
+  let literalCandidates;
+  let onlyLiterals = true;
+  const literalOf = [];
+  for (let i = 0;i < types.length; i++) {
+    const a = types[i];
+    const encoded = toCandidate(a);
+    if (isNever2(encoded))
+      continue;
+    if (isLiteral(encoded) || isUniqueSymbol(encoded)) {
+      literalCandidates ??= new Map;
+      const literal = isLiteral(encoded) ? encoded.literal : encoded.symbol;
+      literalOf[i] = literal;
+      let arr = literalCandidates.get(literal);
+      if (!arr)
+        literalCandidates.set(literal, arr = []);
+      arr.push(i);
+    } else {
+      onlyLiterals = false;
+    }
+    const sentinels = collectSentinels(encoded);
+    if (sentinels.length) {
+      bySentinel ??= new Map;
+      sentinelCandidateCount++;
+      for (const {
+        key,
+        literal
+      } of sentinels) {
+        let entry = bySentinel.get(key);
+        if (!entry)
+          bySentinel.set(key, entry = [new Map, new Set]);
+        entry[1].add(i);
+        let indexes = entry[0].get(literal);
+        if (!indexes)
+          entry[0].set(literal, indexes = new Set);
+        indexes.add(i);
+      }
+    } else {
+      otherwise ??= {};
+      const candidateTypes = getCandidateTypes(encoded);
+      for (const t of candidateTypes)
+        (otherwise[t] ??= []).push(i);
+    }
+  }
+  const fallbacks = {};
+  const getFallback = (type) => fallbacks[type] ??= Object.freeze(otherwise?.[type] ?? emptyCandidates);
+  if (onlyLiterals && literalCandidates) {
+    literalCandidates.forEach(Object.freeze);
+    index = (input) => literalCandidates.get(input) ?? emptyCandidates;
+  } else if (bySentinel?.size === 1 && !otherwise) {
+    const [key, [byValue]] = bySentinel.entries().next().value;
+    const candidates = new Map;
+    for (const [literal, indexes] of byValue) {
+      candidates.set(literal, Object.freeze(Array.from(indexes)));
+    }
+    const all = Object.freeze(types.map((_, i) => i));
+    index = (input, isConstructor) => {
+      if (isObjectKeyword(input)) {
+        const value = hasPropertySignature(input, key) ? input[key] : undefined;
+        if (value !== undefined)
+          return candidates.get(value) ?? emptyCandidates;
+        if (isConstructor)
+          return all;
+      }
+      return emptyCandidates;
+    };
+  } else if (bySentinel) {
+    let commonSentinel;
+    for (const entry of bySentinel) {
+      if ((!commonSentinel || entry[1][0].size > commonSentinel[1][0].size) && entry[1][1].size === sentinelCandidateCount) {
+        commonSentinel = entry;
+      }
+    }
+    index = (input, isConstructor) => {
+      const runtimeType = getRuntimeType(input);
+      if (!isObjectKeyword(input))
+        return getFallback(runtimeType);
+      const selected = new Set(otherwise?.[runtimeType]);
+      let directKey;
+      if (commonSentinel) {
+        const [key, [byValue]] = commonSentinel;
+        const hasKey = hasPropertySignature(input, key);
+        const value = hasKey ? input[key] : undefined;
+        if (hasKey && (!isConstructor || value !== undefined)) {
+          const match = byValue.get(value);
+          if (!match)
+            return getFallback(runtimeType);
+          for (const i of match)
+            selected.add(i);
+          directKey = key;
+        }
+      }
+      if (directKey === undefined) {
+        for (const [key, [byValue, all]] of bySentinel) {
+          const hasKey = hasPropertySignature(input, key);
+          const value = hasKey ? input[key] : undefined;
+          if (hasKey && (!isConstructor || value !== undefined)) {
+            const match = byValue.get(value);
+            if (match) {
+              for (const i of match)
+                selected.add(i);
+            }
+          } else if (isConstructor) {
+            for (const i of all)
+              selected.add(i);
+          }
+        }
+      }
+      for (const [key, [byValue, all]] of bySentinel) {
+        if (key === directKey)
+          continue;
+        const hasKey = hasPropertySignature(input, key);
+        const value = hasKey ? input[key] : undefined;
+        if (hasKey && (!isConstructor || value !== undefined)) {
+          const match = byValue.get(value);
+          for (const i of selected) {
+            if (all.has(i) && !match?.has(i))
+              selected.delete(i);
+          }
+        }
+      }
+      return Array.from(selected).sort((a, b) => a - b);
+    };
+  } else {
+    index = (input) => {
+      const fallback = getFallback(getRuntimeType(input));
+      return literalCandidates ? fallback.filter((i) => literalOf[i] === undefined || literalOf[i] === input) : fallback;
+    };
+  }
+  candidateIndexCache.set(types, index);
+  return index;
+}
+var Union = class extends ASTNodeImpl {
+  _tag = "Union";
+  types;
+  options;
+  encodingChecks;
+  constructor(types, options, annotations, checks, encoding, context, encodingChecks) {
+    super(annotations, checks, encoding, context);
+    this.types = types;
+    this.options = options;
+    this.encodingChecks = encodingChecks;
+  }
+  getParser(compile, compileField) {
+    const ast = this;
+    const isConstructor = compileField !== undefined;
+    const parsers = [];
+    const parser = (i) => parsers[i] ??= compile(ast.types[i]);
+    let index;
+    return (input, options) => {
+      if (input === missing) {
+        return missingExit;
+      }
+      const candidates = (index ??= getCandidateIndex(ast.types))(input, isConstructor);
+      if (candidates.length === 0) {
+        return fail5(new AnyOf(ast, [], input, options));
+      }
+      if (candidates.length === 1) {
+        const result = parser(candidates[0])(input, options);
+        if (result._tag === "Success")
+          return result;
+        return effectIsExit(result) ? failSingleUnionCandidate(ast, result.cause, input, options) : catchSingleUnionCandidate(ast, result, input, options);
+      }
+      return parseUnionCandidates(ast, parser, candidates, input, options);
+    };
+  }
+  recur(recur) {
+    const types = mapOrSame(this.types, recur);
+    return types === this.types ? this : copy(this, {
+      types,
+      encoding: undefined
+    });
+  }
+  flip(recur) {
+    return flipChecks(this.recur(recur));
+  }
+  matchPart(s, options) {
+    for (const type of this.types) {
+      const out = type.matchPart(s, options);
+      if (out !== undefined)
+        return out;
+    }
+    return;
+  }
+  getExpected(getExpected) {
+    const expected = this.annotations?.expected;
+    if (typeof expected === "string")
+      return expected;
+    if (this.types.length === 0)
+      return "never";
+    const types = this.types.map((type) => {
+      const encoded = toEncoded(type);
+      switch (encoded._tag) {
+        case "Arrays": {
+          const literals = encoded.elements.filter(isLiteral);
+          if (literals.length > 0) {
+            return `${formatIsMutable(encoded.isMutable)}[ ${literals.map((e) => getExpected(e) + formatIsOptional(e.context?.isOptional)).join(", ")}, ... ]`;
+          }
+          break;
+        }
+        case "Objects": {
+          const literals = encoded.propertySignatures.filter((ps) => isLiteral(ps.type));
+          if (literals.length > 0) {
+            return `{ ${literals.map((ps) => `${formatIsMutable(ps.type.context?.isMutable)}${formatPropertyKey(ps.name)}${formatIsOptional(ps.type.context?.isOptional)}: ${getExpected(ps.type)}`).join(", ")}, ... }`;
+          }
+          break;
+        }
+      }
+      return getExpected(encoded);
+    });
+    return Array.from(new Set(types)).join(" | ");
+  }
+};
+function failSingleUnionCandidate(ast, cause, input, options) {
+  const issue = getSchemaIssue(cause);
+  if (!issue)
+    return failCause2(cause);
+  return fail4(new AnyOf(ast, [issue], input, options));
+}
+function catchSingleUnionCandidate(ast, result, input, options) {
+  return catchCause2(result, (cause) => failSingleUnionCandidate(ast, cause, input, options));
+}
+function parseUnionCandidates(ast, parser, candidates, input, options) {
+  const state = {
+    ast,
+    parser,
+    input,
+    out: undefined,
+    successes: ast.options?.mode === "oneOf" ? [] : undefined,
+    issues: undefined,
+    options
+  };
+  const eff = parseUnion(state, candidates);
+  if (!eff) {
+    if (state.out)
+      return state.out;
+    return fail5(new AnyOf(ast, state.issues ?? [], input, options));
+  }
+  if (effectIsExit(eff))
+    return resumeUnion(eff, state);
+  let first = true;
+  return suspend2(() => {
+    if (!first)
+      return parseUnionCandidates(ast, parser, candidates, input, options);
+    first = false;
+    return resumeUnion(eff, state);
+  });
+}
+function resumeUnion(eff, state) {
+  return flatMapEager2(eff, (_) => {
+    if (state.out)
+      return isSameExit(state.out) ? succeed5(state.input) : state.out;
+    return fail5(new AnyOf(state.ast, state.issues ?? [], state.input, state.options));
+  });
+}
+var parseUnion = /* @__PURE__ */ iterateEager()({
+  onItem(s, i) {
+    return s.parser(i)(s.input, s.options);
+  },
+  step(s, i, exit) {
+    if (exit._tag === "Failure") {
+      const issue = getSchemaIssue(exit.cause);
+      if (issue === undefined) {
+        return exit;
+      }
+      if (s.issues)
+        s.issues.push(issue);
+      else
+        s.issues = [issue];
+    } else {
+      if (s.out && s.successes) {
+        s.successes.push(s.ast.types[i]);
+        return fail4(new OneOf(s.ast, s.successes, s.input, s.options));
+      }
+      s.out = exit;
+      if (s.successes) {
+        s.successes.push(s.ast.types[i]);
+      } else {
+        return void_2;
+      }
+    }
+  }
+});
+var nonFiniteLiterals = /* @__PURE__ */ new Union([/* @__PURE__ */ new Literal("Infinity"), /* @__PURE__ */ new Literal("-Infinity"), /* @__PURE__ */ new Literal("NaN")]);
+function formatIsMutable(isMutable) {
+  return isMutable ? "" : "readonly ";
+}
+function formatIsOptional(isOptional) {
+  return isOptional ? "?" : "";
+}
+function memoizeThunk(thunk) {
+  let ast;
+  return () => ast ??= thunk();
+}
+var Filter2 = class extends Class {
+  _tag = "Filter";
+  run;
+  annotations;
+  aborted;
+  constructor(run, annotations = undefined, aborted = false) {
+    super();
+    this.run = run;
+    this.annotations = annotations;
+    this.aborted = aborted;
+  }
+  annotate(annotations) {
+    return new Filter2(this.run, {
+      ...this.annotations,
+      ...annotations
+    }, this.aborted);
+  }
+  abort() {
+    return new Filter2(this.run, this.annotations, true);
+  }
+  and(other, annotations) {
+    return new FilterGroup([this, other], annotations);
+  }
+};
+var FilterGroup = class extends Class {
+  _tag = "FilterGroup";
+  checks;
+  annotations;
+  constructor(checks, annotations = undefined) {
+    super();
+    this.checks = checks;
+    this.annotations = annotations;
+  }
+  annotate(annotations) {
+    return new FilterGroup(this.checks, {
+      ...this.annotations,
+      ...annotations
+    });
+  }
+  and(other, annotations) {
+    return new FilterGroup([this, other], annotations);
+  }
+};
+function makeFilter(filter, annotations, aborted = false) {
+  return new Filter2((input, ast, options) => normalizeFilterOutput(ast, filter(input, ast, options), input, options), annotations, aborted);
+}
+function isFinite(annotations) {
+  return makeFilter((n) => globalThis.Number.isFinite(n), {
+    expected: "a finite number",
+    representation: {
+      id: "effect/schema/isFinite",
+      payload: null
+    },
+    toJsonSchema: () => ({
+      type: "number"
+    }),
+    arbitraryConstraint: {
+      number: "finite"
+    },
+    ...annotations
+  });
+}
+var finite = /* @__PURE__ */ appendChecks(number2, [/* @__PURE__ */ isFinite()]);
+var numberToJson = /* @__PURE__ */ new Link(/* @__PURE__ */ new Union([finite, nonFiniteLiterals]), /* @__PURE__ */ new Transformation(/* @__PURE__ */ Number3(), /* @__PURE__ */ transform((n) => globalThis.Number.isFinite(n) ? n : globalThis.String(n))));
+function isPattern(regExp, annotations) {
+  const copy = new globalThis.RegExp(regExp);
+  const payload = {
+    source: copy.source,
+    flags: copy.flags
+  };
+  return makeFilter((s) => {
+    copy.lastIndex = 0;
+    return copy.test(s);
+  }, {
+    expected: `a string matching the RegExp ${payload.source}`,
+    representation: {
+      id: "effect/schema/isPattern",
+      payload
+    },
+    toJsonSchema: () => [{}, true],
+    arbitraryConstraint: {
+      patterns: [payload]
+    },
+    ...annotations
+  });
+}
+var bodyOwners = /* @__PURE__ */ new WeakMap;
+function copy(ast, changes) {
+  return Object.assign(Object.create(Object.getPrototypeOf(ast)), ast, changes);
+}
+function copyBody(ast, changes) {
+  const out = copy(ast, changes);
+  bodyOwners.set(out, getContextOwner(ast));
+  return out;
+}
+function getContextOwner(ast) {
+  const existing = bodyOwners.get(ast);
+  if (existing !== undefined)
+    return existing;
+  if (ast.encoding === undefined)
+    return ast;
+  const owner = copy(ast, {
+    encoding: undefined
+  });
+  bodyOwners.set(ast, owner);
+  return owner;
+}
+function replaceEncoding(ast, encoding) {
+  return ast.encoding === encoding ? ast : copyBody(ast, {
+    encoding
+  });
+}
+function replaceContext(ast, context) {
+  if (ast.context === context) {
+    return ast;
+  }
+  const owner = getContextOwner(ast);
+  if (owner.context === context && owner.encoding === ast.encoding) {
+    return owner;
+  }
+  return copyBody(ast, {
+    context
+  });
+}
+function getLastEncoding(ast) {
+  return ast.encoding ? getLastEncoding(ast.encoding[ast.encoding.length - 1].to) : ast;
+}
+function annotate(ast, annotations) {
+  if (ast.checks) {
+    return replaceChecks(ast, mapLast(ast.checks, (check) => check.annotate(annotations)));
+  }
+  return copy(ast, {
+    annotations: {
+      ...ast.annotations,
+      ...annotations
+    }
+  });
+}
+function replaceChecks(ast, checks) {
+  if (ast._tag === "Suspend" && checks) {
+    throw new Error("Cannot add checks to Suspend");
+  }
+  if (ast.checks === checks) {
+    return ast;
+  }
+  return copy(ast, {
+    checks
+  });
+}
+function appendChecks(ast, checks) {
+  return replaceChecks(ast, combineChecks(ast.checks, checks));
+}
+function mapLink(link, f) {
+  const to = f(link.to);
+  return to === link.to ? link : new Link(to, link.transformation);
+}
+function mapLast(items, f) {
+  const last = items[items.length - 1];
+  const out = f(last);
+  if (last === out)
+    return items;
+  const copy = [...items];
+  copy[copy.length - 1] = out;
+  return copy;
+}
+function updateLastLink(encoding, f) {
+  return mapLast(encoding, (link) => mapLink(link, f));
+}
+function applyToLastLink(f) {
+  return (ast) => ast.encoding ? replaceEncoding(ast, updateLastLink(ast.encoding, f)) : ast;
+}
+function applyToSelfOrLastLinkEncodingIdempotent(f, options) {
+  function out(ast) {
+    if (ast.encoding) {
+      const last = ast.encoding[ast.encoding.length - 1];
+      return options?.stopAt?.(last) ? ast : replaceEncoding(ast, updateLastLink(ast.encoding, out));
+    }
+    return f(ast);
+  }
+  return memoizeIdempotent(out);
+}
+function appendTransformation(from, transformation, to) {
+  const link = new Link(from, transformation);
+  return replaceEncoding(to, to.encoding ? [...to.encoding, link] : [link]);
+}
+function mapOrSame(as, f) {
+  let out;
+  for (let i = 0;i < as.length; i++) {
+    const a = as[i];
+    const fa = f(a);
+    if (out) {
+      out[i] = fa;
+    } else if (fa !== a) {
+      out = new Array(as.length);
+      for (let j = 0;j < i; j++) {
+        out[j] = as[j];
+      }
+      out[i] = fa;
+    }
+  }
+  return out ?? as;
+}
+function updateContext2(ast, optional = isOptional(ast), mutable = isMutable(ast), constructorDefault = ast.context?.constructorDefault, annotations = ast.context?.annotations) {
+  return replaceContext(ast, new Context(optional, mutable, constructorDefault, annotations));
+}
+function setContextFlag(key) {
+  const optional = key === "isOptional" ? true : undefined;
+  const mutable = key === "isMutable" ? true : undefined;
+  const set = memoizeIdempotent((ast) => last(ast.context?.[key] ? ast : updateContext2(ast, optional, mutable)));
+  const last = applyToLastLink(set);
+  return set;
+}
+function annotateKey(ast, annotations) {
+  return updateContext2(ast, undefined, undefined, undefined, ast.context ? {
+    ...ast.context.annotations,
+    ...annotations
+  } : annotations);
+}
+var optionalKey = /* @__PURE__ */ setContextFlag("isOptional");
+function decodeTo(from, to, transformation) {
+  return appendTransformation(from, transformation, to);
+}
+function parseParameter(ast) {
+  const literals = [];
+  const parameters = [];
+  function addLiteral(literal) {
+    if (!literals.includes(literal)) {
+      literals.push(literal);
+    }
+  }
+  function go(ast) {
+    switch (ast._tag) {
+      case "Literal":
+        if (isPropertyKey(ast.literal)) {
+          addLiteral(ast.literal);
+        }
+        return;
+      case "UniqueSymbol":
+        addLiteral(ast.symbol);
+        return;
+      case "Enum":
+        for (const [, value] of ast.enums) {
+          addLiteral(value);
+        }
+        return;
+      case "Never":
+        return;
+      case "Union":
+        for (let i = 0;i < ast.types.length; i++) {
+          go(ast.types[i]);
+        }
+        return;
+      default:
+        parameters.push(ast);
+    }
+  }
+  go(ast);
+  return {
+    literals,
+    parameters
+  };
+}
+function record(key, value) {
+  const {
+    literals,
+    parameters: indexSignatures
+  } = parseParameter(key);
+  return new Objects(literals.map((literal) => new PropertySignature(literal, value)), indexSignatures.map((parameter) => new IndexSignature(parameter, value)));
+}
+function isOptional(ast) {
+  return ast.context?.isOptional ?? false;
+}
+function isMutable(ast) {
+  return ast.context?.isMutable ?? false;
+}
+function isStructuralCheck(check) {
+  return check.annotations?.[STRUCTURAL_ANNOTATION_KEY] === true || check._tag === "FilterGroup" && check.checks.every(isStructuralCheck);
+}
+function extractStructuralChecks(checks) {
+  function extract(check) {
+    if (isStructuralCheck(check))
+      return [check];
+    return check._tag === "FilterGroup" ? check.checks.flatMap(extract) : [];
+  }
+  const out = checks.flatMap(extract);
+  return isArrayNonEmpty2(out) ? out : undefined;
+}
+function everyNode(root, predicate, proven) {
+  const nodes = new Set([root]);
+  for (const ast of nodes) {
+    if (proven?.has(ast))
+      continue;
+    if (!predicate(ast))
+      return false;
+    if (!isSuspend(ast) && "recur" in ast)
+      ast.recur(visit);
+  }
+  if (proven) {
+    for (const ast of nodes) {
+      proven.add(ast);
+    }
+  }
+  return true;
+  function visit(child) {
+    nodes.add(child);
+    return child;
+  }
+}
+var preservesShape = /* @__PURE__ */ new WeakSet;
+function projectChecks(ast, checks) {
+  const structural = isArrays(ast) || isObjects(ast) || isDeclaration(ast) && ast.typeParameters.length > 0;
+  if (structural && checks.every(isStructuralCheck) || everyNode(ast, (node) => !node.encoding && !isSuspend(node), preservesShape)) {
+    return checks;
+  }
+  if (structural)
+    return extractStructuralChecks(checks);
+}
+function hasDirectionalParser(ast) {
+  return isDeclaration(ast) && ast.encodingRun !== undefined && ast.encodingRun !== ast.run;
+}
+function canReuse(root, edge) {
+  function same(ast) {
+    if (isSuspend(ast))
+      return ast.thunk === edge;
+    return !hasDirectionalParser(ast) && !(("encodingChecks" in ast) && ast.checks && projectChecks(ast, ast.checks) !== ast.checks);
+  }
+  return everyNode(root, same);
+}
+var types = /* @__PURE__ */ new WeakMap;
+var reversed = /* @__PURE__ */ new WeakMap;
+var encoded = /* @__PURE__ */ new WeakSet;
+var reprojected = /* @__PURE__ */ new WeakSet;
+var flippedFrom = /* @__PURE__ */ new WeakMap;
+var flippedThunks = /* @__PURE__ */ new WeakMap;
+var toType = (ast) => flippedFrom.has(ast) ? toFlippedType(ast) : stripEncoding(ast);
+var toFlippedType = /* @__PURE__ */ memoize((ast) => {
+  const source = flippedFrom.get(ast);
+  if (source && encoded.has(source))
+    return source;
+  const out = stripEncoding(ast);
+  if (source)
+    encoded.add(out);
+  return out;
+});
+function stripEncoding(ast) {
+  const cached = types.get(ast);
+  if (cached)
+    return cached;
+  const source = flippedFrom.get(ast);
+  const wasProjected = source && types.get(source) === source;
+  const out = source && reversed.get(source) || projectType(ast);
+  if (wasProjected)
+    reversed.set(source, out);
+  types.set(ast, out);
+  if (out !== ast)
+    types.set(out, out);
+  return out;
+}
+function projectOwner(ast, project) {
+  const owner = getContextOwner(ast);
+  if (owner !== ast) {
+    const out = project(owner);
+    return out === owner && !ast.encoding ? ast : replaceContext(out, ast.context);
+  }
+}
+function projectType(ast) {
+  const owned = projectOwner(ast, stripEncoding);
+  if (owned)
+    return owned;
+  if (isSuspend(ast))
+    return flippedThunks.get(ast.thunk)?.project(ast) ?? ast.recur(stripEncoding);
+  const type = "recur" in ast ? ast.recur(stripEncoding) : ast;
+  if ("encodingChecks" in type && type.encodingChecks) {
+    return copy(type, {
+      encodingChecks: undefined,
+      checks: combineChecks(projectChecks(ast, type.encodingChecks), type.checks)
+    });
+  }
+  return type === ast && hasDirectionalParser(type) && flippedFrom.has(ast) ? copy(type, {}) : type;
+}
+var toEncoded = (ast) => toType(flip2(ast));
+function flipEncoding(ast, encoding) {
+  let from = replaceEncoding(ast, undefined);
+  const reversed = encoding.map((link) => {
+    const out = new Link(flip2(from), link.transformation.flip());
+    from = link.to;
+    return out;
+  }).reverse();
+  const to = flip2(from);
+  return replaceEncoding(to, to.encoding ? [...to.encoding, ...reversed] : reversed);
+}
+var flip2 = /* @__PURE__ */ memoize((ast) => {
+  const out = flipAST(ast);
+  if (out !== ast)
+    flippedFrom.set(out, ast);
+  return out;
+});
+function flipAST(ast) {
+  if (ast.encoding) {
+    return flipEncoding(ast, ast.encoding);
+  }
+  const owned = projectOwner(ast, flip2);
+  if (owned)
+    return owned;
+  if (isSuspend(ast)) {
+    const previous = flippedThunks.get(ast.thunk);
+    if (previous)
+      return copy(ast, {
+        thunk: previous.source.thunk
+      });
+    const flipped = ast.recur(flip2);
+    flippedThunks.set(flipped.thunk, {
+      source: ast,
+      project(node) {
+        const thunk = memoizeThunk(() => reverseBody(ast.thunk(), thunk));
+        return copy(node, {
+          thunk
+        });
+      }
+    });
+    return flipped;
+  }
+  return "flip" in ast ? ast.flip(flip2) : ast;
+}
+function reverseBody(body, edge) {
+  if (types.get(body) !== body)
+    return stripEncoding(flip2(body));
+  const existing = reversed.get(body);
+  if (existing)
+    return existing;
+  if (canReuse(body, edge)) {
+    reversed.set(body, body);
+    return body;
+  }
+  const out = stripEncoding(flip2(body));
+  if (reprojected.has(body) && !reversed.has(out))
+    reversed.set(out, body);
+  reprojected.add(out);
+  return out;
+}
+var refinements = /* @__PURE__ */ new WeakMap;
+function fromRefinement(ast, refinement) {
+  const parser = (input, options) => {
+    if (input === missing)
+      return missingExit;
+    if (refinement(input))
+      return sameExit;
+    return fail5(new InvalidType(ast, input, options));
+  };
+  refinements.set(parser, refinement);
+  return parser;
+}
+var templateNumberPrefix = /* @__PURE__ */ new globalThis.RegExp(FINITE_PATTERN, "y");
+var parameterFromPropertyKey = /* @__PURE__ */ applyToSelfOrLastLinkEncodingIdempotent((ast) => {
+  switch (ast._tag) {
+    default:
+      return ast;
+    case "Number":
+      return ast.toCodecStringTree();
+    case "Union":
+      return ast.recur(parameterFromPropertyKey);
+  }
+});
+var isStringFiniteRegExp = /* @__PURE__ */ new globalThis.RegExp(`^${FINITE_PATTERN}$`);
+var isStringNumberRegExp = /* @__PURE__ */ new globalThis.RegExp(`^(?:${FINITE_PATTERN}|Infinity|-Infinity|NaN)$`);
+function isStringFinite(annotations) {
+  return isPattern(isStringFiniteRegExp, {
+    expected: "a string representing a finite number",
+    representation: {
+      id: "effect/schema/isStringFinite",
+      payload: null
+    },
+    toJsonSchema: () => ({
+      pattern: isStringFiniteRegExp.source
+    }),
+    ...annotations
+  });
+}
+var finiteString = /* @__PURE__ */ appendChecks(string2, [/* @__PURE__ */ isStringFinite()]);
+var finiteToString = /* @__PURE__ */ new Link(finiteString, numberFromString);
+var numberToString = /* @__PURE__ */ new Link(/* @__PURE__ */ new Union([finiteString, nonFiniteLiterals]), numberFromString);
+var BIGINT_PATTERN = "-?\\d+";
+var isStringBigIntRegExp = /* @__PURE__ */ new globalThis.RegExp(`^${BIGINT_PATTERN}$`);
+var REGEXP_PATTERN = "Symbol\\(([\\s\\S]*)\\)";
+var isStringSymbolRegExp = /* @__PURE__ */ new globalThis.RegExp(`^${REGEXP_PATTERN}$`);
+function collectIssues(checks, value, issues, ast, options) {
+  for (let i = 0;i < checks.length; i++) {
+    const check = checks[i];
+    if (check._tag === "FilterGroup") {
+      issues = collectIssues(check.checks, value, issues, ast, options);
+      if (issues && (options.errors !== "all" || issues[issues.length - 1].filter.aborted)) {
+        return issues;
+      }
+    } else {
+      const issue = check.run(value, ast, options);
+      if (issue) {
+        const filter = new Filter(check, issue, value, options);
+        if (issues)
+          issues.push(filter);
+        else
+          issues = [filter];
+        if (options.errors !== "all" || check.aborted) {
+          return issues;
+        }
+      }
+    }
+  }
+  return issues;
+}
+function getConstructorDescriptor(ast) {
+  if (!isDeclaration(ast))
+    return;
+  const getDescriptor = ast.annotations?.[CONSTRUCTOR_ANNOTATION_KEY];
+  return isFunction(getDescriptor) ? getDescriptor(ast.typeParameters) : undefined;
+}
+
+var flatMapTransformation = (result, current, f) => isSameExit(result) ? f(current) : flatMapEager2(result, f);
+function compileTransformation(transformation) {
+  const apply = compileTransformationUnsafe(transformation);
+  return (result, current, options) => {
+    try {
+      return apply(result, current, options);
+    } catch (error) {
+      return die3(error);
+    }
+  };
+}
+function compileTransformationUnsafe(transformation) {
+  if (transformation._tag === "Middleware") {
+    return (result, current, options) => {
+      const transformed = isSameExit(result) ? transformation.decode(succeed6(toOption(current)), options) : transformation.decode(mapEager2(result, toOption), options);
+      return fromOptionalEffect(transformed);
+    };
+  }
+  const getter = transformation.decode;
+  switch (getter._tag) {
+    case "Passthrough":
+      return (result, current) => isSameExit(result) ? succeed6(current) : result;
+    case "Transform": {
+      const transform = (value) => value === missing ? missingExit : succeed6(getter.transform(value));
+      return (result, current) => flatMapTransformation(result, current, transform);
+    }
+    case "TransformOptional": {
+      const transform = (value) => fromOptionExit(getter.transform(toOption(value)));
+      return (result, current) => flatMapTransformation(result, current, transform);
+    }
+    case "TransformEffect":
+      return (result, current, options) => flatMapTransformation(result, current, (value) => value === missing ? missingExit : getter.transform(value, options));
+    case "TransformOptionalEffect":
+      return (result, current, options) => flatMapTransformation(result, current, (value) => fromOptionalEffect(getter.transform(toOption(value), options)));
+  }
+}
+var fromOptionalEffect = (effect) => flatMapEager2(effect, fromOptionExit);
+var wrapEncoding = (ast, input, options, effect) => catchCause2(effect, (cause) => failCauseSync2(() => map3(cause, (issue) => new Encoding(ast, issue, input, options))));
+function makeConstructorParser(descriptor, compile) {
+  const transform = compileTransformation(descriptor.link.transformation);
+  let sourceParser;
+  return (input, options) => {
+    if (input === missing)
+      return missingExit;
+    if (descriptor.isConstructed(input))
+      return sameExit;
+    const result = (sourceParser ??= compile(descriptor.link.to))(input, options);
+    return transform(result, input, options);
+  };
+}
+function withDefault(ast, parser) {
+  const defaultValue = ast.context.constructorDefault;
+  return (input, options) => {
+    if (input !== missing && input !== undefined)
+      return parser(input, options);
+    const result = defaultValue;
+    if (effectIsExit(result) && result._tag === "Success") {
+      const local = parser(result[args], options);
+      return isSameExit(local) ? result : local;
+    }
+    return flatMapEager2(wrapEncoding(ast, input, options, result), (value) => {
+      const local = parser(value, options);
+      return isSameExit(local) ? succeed6(value) : local;
+    });
+  };
+}
+function compileField(ast, compile) {
+  const parser = compile(ast);
+  return ast.context?.constructorDefault === undefined ? parser : withDefault(ast, parser);
+}
+function compile(ast, compile, compileField, base, specialize) {
+  if (ast._tag === "Declaration") {
+    for (const parameter of ast.typeParameters)
+      compile(parameter);
+  }
+  const descriptor = compileField ? getConstructorDescriptor(ast) : undefined;
+  const parser = descriptor ? makeConstructorParser(descriptor, compile) : base ?? ast.getParser(compile, compileField);
+  const checks = ast.checks;
+  const links = ast.encoding;
+  const transformations = links?.map((link) => compileTransformation(link.transformation));
+  const encodingChecks = ast.encodingChecks;
+  if (!links && !checks && !encodingChecks) {
+    return parser;
+  }
+  let encodingParsers;
+  const parseChecks = (input, options) => {
+    let result = parser(input, options);
+    try {
+      if (encodingChecks && !options.disableChecks) {
+        if (effectIsExit(result)) {
+          if (result._tag === "Success") {
+            const output = isSameExit(result) ? input : result[args];
+            if (input !== missing && output !== missing) {
+              const issues = collectIssues(encodingChecks, input, undefined, ast, options);
+              if (issues) {
+                result = fail5(new Composite(ast, issues, input, options));
+              }
+            }
+          }
+        } else {
+          result = flatMap2(result, (value) => {
+            if (input !== missing && value !== missing) {
+              const issues = collectIssues(encodingChecks, input, undefined, ast, options);
+              if (issues) {
+                return fail5(new Composite(ast, issues, input, options));
+              }
+            }
+            return succeed5(value);
+          });
+        }
+      }
+      if (checks && !options.disableChecks) {
+        if (effectIsExit(result)) {
+          if (result._tag === "Success") {
+            const value = isSameExit(result) ? input : result[args];
+            if (value === missing)
+              return result;
+            const issues = collectIssues(checks, value, undefined, ast, options);
+            if (issues) {
+              result = fail5(new Composite(ast, issues, value, options));
+            }
+          }
+        } else {
+          result = flatMap2(result, (value) => {
+            if (value !== missing) {
+              const issues = collectIssues(checks, value, undefined, ast, options);
+              if (issues) {
+                return fail5(new Composite(ast, issues, value, options));
+              }
+            }
+            return succeed5(value);
+          });
+        }
+      }
+      return result;
+    } catch (error) {
+      return die3(error);
+    }
+  };
+  const parseLocal = specialize === undefined ? parseChecks : specialize(parseChecks);
+  if (!links) {
+    return parseLocal;
+  }
+  return (input, options) => {
+    const parsers = encodingParsers ??= links.map((link) => compile(link.to));
+    let current = input;
+    let result = parsers[parsers.length - 1](input, options);
+    for (let i = links.length - 1;i >= 0; i--) {
+      result = transformations[i](result, current, options);
+      if (i !== 0) {
+        const next = parsers[i - 1];
+        if (result._tag === "Success") {
+          current = result[args];
+          result = next(current, options);
+        } else {
+          result = flatMapEager2(result, (value) => {
+            const nextResult = next(value, options);
+            return isSameExit(nextResult) ? succeed6(value) : nextResult;
+          });
+        }
+      }
+    }
+    if (result._tag === "Success") {
+      const value = result[args];
+      const local = parseLocal(value, options);
+      return isSameExit(local) ? result : local;
+    }
+    result = wrapEncoding(ast, input, options, result);
+    return flatMapEager2(result, (value) => {
+      const local = parseLocal(value, options);
+      return isSameExit(local) ? succeed6(value) : local;
+    });
+  };
+}
+
+var invalid2 = /* @__PURE__ */ Symbol();
+var cache = /* @__PURE__ */ new WeakMap;
+var compiler;
+var compilerAdaptersEnabled = false;
+var decodeChild = (ast) => compilerAdaptersEnabled ? lazyParser(resolve2, ast, "parser") : resolve2(ast).parser;
+var makeChild = (ast) => compilerAdaptersEnabled ? lazyParser(resolve2, ast, "makeEffect") : resolve2(ast).makeEffect;
+var makeField = (ast) => compileField(ast, makeChild);
+
+class InterpretedEntry {
+  ast;
+  constructor(ast) {
+    this.ast = ast;
+  }
+  get decodeEffect() {
+    return this.cachedDecodeEffect ??= compile(this.ast, decodeChild);
+  }
+  get parser() {
+    return this.decodeEffect;
+  }
+  get makeEffect() {
+    return this.cachedMakeEffect ??= compile(this.ast, makeChild, makeField);
+  }
+}
+
+class CompilerEntry extends InterpretedEntry {
+  compiled;
+  resolve;
+  constructor(ast, compiled, resolve) {
+    super(ast);
+    this.compiled = compiled;
+    this.resolve = resolve;
+  }
+  save(key, value) {
+    Object.defineProperty(this, key, {
+      value
+    });
+    return value;
+  }
+  operation(key) {
+    const compiled = this.compiled;
+    return typeof compiled === "function" ? compiled(this.ast, this.resolve, key) : compiled?.[key];
+  }
+  get is() {
+    return this.save("is", this.operation("is"));
+  }
+  get decode() {
+    return this.save("decode", this.operation("decode"));
+  }
+  get make() {
+    return this.save("make", this.operation("make"));
+  }
+  get compiledMakeEffect() {
+    return this.save("compiledMakeEffect", this.operation("makeEffect"));
+  }
+  get decodeEffect() {
+    return this.save("decodeEffect", this.operation("decodeEffect") ?? compile(this.ast, (ast) => lazyParser(this.resolve, ast, "parser")));
+  }
+  get parser() {
+    const decode = this.decode;
+    return decode === undefined ? this.decodeEffect : this.save("parser", withDecode(decode, () => this.decodeEffect));
+  }
+  get makeEffect() {
+    const makeEffect = this.compiledMakeEffect;
+    if (makeEffect !== undefined)
+      return this.save("makeEffect", makeEffect);
+    const child = (ast) => lazyParser(this.resolve, ast, "makeEffect");
+    return this.save("makeEffect", compile(this.ast, child, (ast) => compileField(ast, child)));
+  }
+}
+function withDecode(fastDecode, decodeEffect) {
+  let detailed;
+  return (input, options) => {
+    if (input !== missing) {
+      try {
+        const value = fastDecode(input, options);
+        if (value !== invalid2)
+          return value === input ? sameExit : succeed6(value);
+      } catch (error) {
+        return die3(error);
+      }
+    }
+    return (detailed ??= decodeEffect())(input, options);
+  };
+}
+function lazyParser(resolve, ast, operation) {
+  const entry = resolve(ast);
+  if (entry.compiled === undefined || Object.hasOwn(entry, operation)) {
+    return entry[operation];
+  }
+  let parser;
+  return (input, options) => (parser ??= entry[operation])(input, options);
+}
+function resolve2(ast) {
+  const cached = cache.get(ast);
+  if (cached !== undefined)
+    return cached;
+  const entry = compiler === undefined ? new InterpretedEntry(ast) : new CompilerEntry(ast, compiler(ast, resolve2), resolve2);
+  cache.set(ast, entry);
+  return entry;
+}
+
+function makeEffect(schema) {
+  const ast = schema.ast;
+  let entry;
+  return (input, options) => constructEffect(entry ??= resolve2(toType(ast)), input, constructorParseOptions(options));
+}
+function makeOption(schema) {
+  const parser = makeEffect(schema);
+  return (input, options) => exitToOption(runSyncExit2(parser(input, options)));
+}
+function make4(schema) {
+  return makeConstructorSync(toType(schema.ast));
+}
+function decodeUnknownEffect(schema, options) {
+  const parser = run(schema.ast);
+  return withParseOptions(parser, options);
+}
+function withParseOptions(parse, options) {
+  return options === undefined ? parse : (input, overrides) => parse(input, overrides ? {
+    ...options,
+    ...overrides
+  } : options);
+}
+var getValue = (value) => {
+  if (value === missing) {
+    return fail5(new InvalidValue);
+  }
+  return succeed5(value);
+};
+function run(ast) {
+  return runWithCompiler(normalCompiler, ast);
+}
+function parserResult(result, input) {
+  if (isSameExit(result)) {
+    return succeed5(input);
+  }
+  if (!effectIsExit(result)) {
+    return flatMapEager2(result, getValue);
+  }
+  return result[args] === missing ? getValue(missing) : result;
+}
+function runWithCompiler(compiler, ast) {
+  let parser;
+  return (input, options) => {
+    return parserResult((parser ??= compiler(ast))(input, options ?? defaultParseOptions), input);
+  };
+}
+function exitToOption(exit) {
+  if (isSuccess3(exit))
+    return some2(exit.value);
+  getSchemaIssueOrThrow(exit.cause, "Option adapter can only return none for schema issues");
+  return none2();
+}
+function runSync2(effect, message) {
+  const exit = runSyncExit2(effect);
+  if (isSuccess3(exit)) {
+    return exit.value;
+  }
+  const issue = getSchemaIssueOrThrow(exit.cause, message);
+  throw new Error("Schema validation failed", {
+    cause: issue
+  });
+}
+var constructorDefectMessage = "Constructor adapter can only throw schema issues";
+function throwConstructorDefect(error) {
+  throw new Error(constructorDefectMessage, {
+    cause: die2(error)
+  });
+}
+function makeConstructorSync(ast) {
+  let entry;
+  return (input, options) => constructSync(entry ??= resolve2(ast), input, options);
+}
+function constructorParseOptions(options) {
+  return options?.disableChecks ? {
+    ...options.parseOptions,
+    disableChecks: true
+  } : options?.parseOptions ?? defaultParseOptions;
+}
+function constructEffect(entry, input, options) {
+  return parserResult(entry.makeEffect(input, options), input);
+}
+function constructSync(entry, input, options) {
+  const parseOptions = constructorParseOptions(options);
+  const make = compilerAdaptersEnabled ? entry.make : undefined;
+  if (make !== undefined && input !== missing) {
+    let output;
+    try {
+      output = make(input, parseOptions);
+    } catch (error) {
+      throwConstructorDefect(error);
+    }
+    if (output !== invalid2 && output !== missing)
+      return output;
+  }
+  return runSync2(constructEffect(entry, input, parseOptions), constructorDefectMessage);
+}
+var normalCompiler = (ast) => resolve2(ast).parser;
+
+var TypeId8 = "~effect/Schema/Schema";
+var RebuildOptions = /* @__PURE__ */ Symbol();
+var SchemaProto = {
+  [TypeId8]: TypeId8,
+  get make() {
+    const value = make4(this);
+    Object.defineProperty(this, "make", {
+      value,
+      enumerable: true
+    });
+    return value;
+  },
+  get makeEffect() {
+    const value = makeEffect(this);
+    Object.defineProperty(this, "makeEffect", {
+      value,
+      enumerable: true
+    });
+    return value;
+  },
+  get makeOption() {
+    const value = makeOption(this);
+    Object.defineProperty(this, "makeOption", {
+      value,
+      enumerable: true
+    });
+    return value;
+  },
+  pipe() {
+    return pipeArguments(this, arguments);
+  },
+  annotate(annotations) {
+    return this.rebuild(annotate(this.ast, annotations));
+  },
+  annotateKey(annotations) {
+    return this.rebuild(annotateKey(this.ast, annotations));
+  },
+  check(...checks) {
+    return this.rebuild(appendChecks(this.ast, checks));
+  },
+  rebuild(ast) {
+    return make5(ast, this[RebuildOptions]);
+  }
+};
+function make5(ast, options) {
+  function Schema() {}
+  const self = Object.setPrototypeOf(Schema, SchemaProto);
+  if (options && (Object.hasOwn(options, "name") || Object.hasOwn(options, "length") || Object.hasOwn(options, "__proto__"))) {
+    Object.defineProperties(self, Object.getOwnPropertyDescriptors({
+      ...options
+    }));
+  } else {
+    Object.assign(self, options);
+  }
+  self[RebuildOptions] = options;
+  self.ast = ast;
+  return self;
+}
+
+var lambda = (f) => f;
+
+var SchemaErrorTypeId = "~effect/Schema/SchemaError";
+
+function declareConstructor() {
+  return (typeParameters, run, annotations) => {
+    return make6(new Declaration(typeParameters.map(getAST), (typeParameters) => run(typeParameters.map((ast) => make6(ast))), annotations));
+  };
+}
+function declare(is, annotations) {
+  return declareConstructor()([], () => (input, ast, options) => is(input) ? succeed5(input) : fail5(new InvalidType(ast, input, options)), annotations);
+}
+class SchemaError extends (/* @__PURE__ */ TaggedError2("SchemaError")) {
+  [SchemaErrorTypeId] = SchemaErrorTypeId;
+  constructor(issue) {
+    const stackTraceLimit = getStackTraceLimit();
+    setStackTraceLimit(0);
+    try {
+      super({
+        issue
+      });
+    } finally {
+      setStackTraceLimit(stackTraceLimit);
+    }
+  }
+  get message() {
+    return defaultFormatter(this.issue);
+  }
+  toJSON() {
+    return {
+      _tag: this._tag,
+      message: this.message
+    };
+  }
+  [NodeInspectSymbol]() {
+    return this.toJSON();
+  }
+  toString() {
+    return `SchemaError(${this.message})`;
+  }
+}
+function fromIssueEffect(self) {
+  if (effectIsExit(self)) {
+    return fromIssueExit(self);
+  }
+  return catchCause2(self, (cause) => failCauseSync2(() => map3(cause, (issue) => new SchemaError(issue))));
+}
+function fromIssueExit(exit) {
+  return isSuccess3(exit) ? exit : failCause2(map3(exit.cause, (issue) => new SchemaError(issue)));
+}
+function decodeUnknownEffect2(schema, options) {
+  const parser = decodeUnknownEffect(schema, options);
+  return (input, options) => {
+    return fromIssueEffect(parser(input, options));
+  };
+}
+var make6 = make5;
+var optionalKey2 = /* @__PURE__ */ lambda((schema) => make6(optionalKey(schema.ast), {
+  schema
+}));
+var toType2 = /* @__PURE__ */ lambda((schema) => make6(toType(schema.ast), {
+  schema
+}));
+var toEncoded2 = /* @__PURE__ */ lambda((schema) => make6(toEncoded(schema.ast), {
+  schema
+}));
+function Literal2(literal) {
+  const out = make6(new Literal(literal), {
+    literal,
+    transform(to) {
+      return out.pipe(decodeTo2(Literal2(to), {
+        decode: transform(() => to),
+        encode: transform(() => literal)
+      }));
+    }
+  });
+  return out;
+}
+var Never2 = /* @__PURE__ */ make6(never2);
+var String5 = /* @__PURE__ */ make6(string2);
+var Number5 = /* @__PURE__ */ make6(number2);
+var Boolean3 = /* @__PURE__ */ make6(boolean);
+function makeStruct(ast, fields) {
+  return make6(ast, {
+    fields,
+    mapFields(f, options) {
+      const fields = f(this.fields);
+      return makeStruct(struct(fields, options?.unsafePreserveChecks ? this.ast.checks : undefined), fields);
+    }
+  });
+}
+function Struct(fields) {
+  return makeStruct(struct(fields, undefined), fields);
+}
+function Record(key, value) {
+  return make6(record(key.ast, value.ast), {
+    key,
+    value
+  });
+}
+var ArraySchema = /* @__PURE__ */ lambda((schema) => make6(new Arrays(false, [], [schema.ast]), {
+  value: schema
+}));
+var NonEmptyArray = /* @__PURE__ */ lambda((schema) => make6(new Arrays(false, [schema.ast], [schema.ast]), {
+  value: schema
+}));
+function makeUnion(ast, members) {
+  return make6(ast, {
+    members,
+    mapMembers(f, options) {
+      const members = f(this.members);
+      return makeUnion(union(members, this.ast.options, options?.unsafePreserveChecks ? this.ast.checks : undefined), members);
+    }
+  });
+}
+function Union2(members, options) {
+  return makeUnion(union(members, options, undefined), members);
+}
+function Literals(literals) {
+  const members = literals.map(Literal2);
+  return make6(union(members, undefined, undefined), {
+    literals,
+    members,
+    mapMembers(f) {
+      return Union2(f(this.members));
+    },
+    pick(literals) {
+      return Literals(literals);
+    },
+    transform(to) {
+      return Union2(members.map((member, index) => member.transform(to[index])));
+    }
+  });
+}
+function decodeTo2(to, transformation) {
+  return (from) => {
+    return make6(decodeTo(from.ast, to.ast, transformation ? makeTransformation(transformation) : passthrough2()), {
+      from,
+      to
+    });
+  };
+}
+function toIssueEffect(self) {
+  if (effectIsExit(self) && self._tag === "Success") {
+    return self;
+  }
+  return catchCause2(self, (cause) => failCauseSync2(() => map3(cause, (error) => error.issue)));
+}
+function withDecodingDefaultKey(defaultValue, options) {
+  const fallback = mapEager2(toIssueEffect(defaultValue), some2);
+  const decode = transformOptionalEffect((input) => isSome2(input) ? succeed5(input) : fallback);
+  const encode = options?.encodingStrategy === "omit" ? omit() : passthrough();
+  return (self) => optionalKey2(toEncoded2(self)).pipe(decodeTo2(self, {
+    decode,
+    encode
+  }));
+}
+function instanceOf(constructor, annotations) {
+  return declare((u) => u instanceof constructor, annotations);
+}
+function link() {
+  return (encodeTo, transformation) => {
+    return new Link(encodeTo.ast, makeTransformation(transformation));
+  };
+}
+var makeFilter2 = makeFilter;
+function isPattern2(regExp, annotations) {
+  const source = regExp.source;
+  const flags = regExp.flags;
+  const canExport = /^[dg]*uy?$/.test(flags);
+  return isPattern(regExp, {
+    toJsonSchema: () => canExport ? {
+      pattern: flags.endsWith("y") ? `^(?:${source})` : source
+    } : [{}, true],
+    ...annotations
+  });
+}
+function isBase64(annotations) {
+  const pattern = "^([0-9a-zA-Z+/]{4})*(([0-9a-zA-Z+/]{2}==)|([0-9a-zA-Z+/]{3}=))?$";
+  const regExp = /^[0-9a-zA-Z+/]*={0,2}$/;
+  return makeFilter2((s) => s.length % 4 === 0 && regExp.test(s), {
+    expected: "a base64 encoded string",
+    representation: {
+      id: "effect/schema/isBase64",
+      payload: null
+    },
+    toJsonSchema: () => ({
+      pattern
+    }),
+    arbitraryConstraint: {
+      patterns: [{
+        source: pattern,
+        flags: ""
+      }]
+    },
+    ...annotations
+  });
+}
+function makeIsBetween(deriveOptions) {
+  const greaterThanOrEqualTo = isGreaterThanOrEqualTo(deriveOptions.order);
+  const greaterThan = isGreaterThan(deriveOptions.order);
+  const lessThanOrEqualTo = isLessThanOrEqualTo(deriveOptions.order);
+  const lessThan = isLessThan(deriveOptions.order);
+  const formatter = deriveOptions.formatter ?? format;
+  return (options, annotations) => {
+    const gte = options.exclusiveMinimum ? greaterThan : greaterThanOrEqualTo;
+    const lte = options.exclusiveMaximum ? lessThan : lessThanOrEqualTo;
+    return makeFilter2((input) => gte(input, options.minimum) && lte(input, options.maximum), {
+      expected: `a value between ${formatter(options.minimum)}${options.exclusiveMinimum ? " (excluded)" : ""} and ${formatter(options.maximum)}${options.exclusiveMaximum ? " (excluded)" : ""}`,
+      arbitraryConstraint: {
+        order: deriveOptions.order,
+        minimum: options.minimum,
+        maximum: options.maximum,
+        ...options.exclusiveMinimum && {
+          exclusiveMinimum: true
+        },
+        ...options.exclusiveMaximum && {
+          exclusiveMaximum: true
+        }
+      },
+      ...deriveOptions.annotate?.(options),
+      ...annotations
+    });
+  };
+}
+function encodeNumberPayload(number) {
+  if (!globalThis.Number.isFinite(number)) {
+    throw new globalThis.RangeError(`Expected a finite number, got ${format(number)}`);
+  }
+  return number;
+}
+var isBetween = /* @__PURE__ */ makeIsBetween({
+  order: Number2,
+  annotate: (options) => {
+    const exclusiveMinimum = options.exclusiveMinimum ? true : undefined;
+    const exclusiveMaximum = options.exclusiveMaximum ? true : undefined;
+    const payload = {
+      minimum: encodeNumberPayload(options.minimum),
+      maximum: encodeNumberPayload(options.maximum),
+      ...exclusiveMinimum && {
+        exclusiveMinimum
+      },
+      ...exclusiveMaximum && {
+        exclusiveMaximum
+      }
+    };
+    return {
+      representation: {
+        id: "effect/schema/isBetween",
+        payload
+      },
+      toJsonSchema: () => ({
+        [exclusiveMinimum ? "exclusiveMinimum" : "minimum"]: options.minimum,
+        [exclusiveMaximum ? "exclusiveMaximum" : "maximum"]: options.maximum
+      })
+    };
+  }
+});
+function isInt(annotations) {
+  return makeFilter2((n) => globalThis.Number.isSafeInteger(n), {
+    expected: "an integer",
+    representation: {
+      id: "effect/schema/isInt",
+      payload: null
+    },
+    toJsonSchema: () => ({
+      type: "integer",
+      minimum: globalThis.Number.MIN_SAFE_INTEGER,
+      maximum: globalThis.Number.MAX_SAFE_INTEGER
+    }),
+    arbitraryConstraint: {
+      number: "integer"
+    },
+    ...annotations
+  });
+}
+var Int = /* @__PURE__ */ Number5.check(/* @__PURE__ */ isInt());
+var RegExp2 = /* @__PURE__ */ instanceOf(globalThis.RegExp, {
+  representation: {
+    id: "effect/schema/RegExp",
+    payload: null
+  },
+  expected: "RegExp",
+  toCodecJson: () => link()(Struct({
+    source: String5,
+    flags: String5
+  }), transformEffect2({
+    decode: (e, options) => try_2({
+      try: () => new globalThis.RegExp(e.source, e.flags),
+      catch: () => new InvalidValue({
+        expected: "valid RegExp source and flags"
+      }, e, options)
+    }),
+    encode: (regExp) => succeed5({
+      source: regExp.source,
+      flags: regExp.flags
+    })
+  }))
+});
+var URLString = /* @__PURE__ */ String5.annotate({
+  expected: "a string that will be decoded as a URL"
+});
+var URL2 = /* @__PURE__ */ instanceOf(globalThis.URL, {
+  representation: {
+    id: "effect/schema/URL",
+    payload: null
+  },
+  expected: "URL",
+  toCodecJson: () => link()(URLString, urlFromString)
+});
+var File = /* @__PURE__ */ instanceOf(globalThis.File, {
+  representation: {
+    id: "effect/schema/File",
+    payload: null
+  },
+  expected: "File",
+  toCodecJson: () => link()(Struct({
+    data: String5.check(isBase64()),
+    type: String5,
+    name: String5,
+    lastModified: Int
+  }), transformEffect2({
+    decode: (e, options) => match(decode(e.data), {
+      onFailure: () => fail5(new InvalidValue({
+        expected: "a valid Base64 string"
+      }, e.data, options)),
+      onSuccess: (bytes) => {
+        const buffer = new globalThis.Uint8Array(bytes);
+        return succeed5(new globalThis.File([buffer], e.name, {
+          type: e.type,
+          lastModified: e.lastModified
+        }));
+      }
+    }),
+    encode: (file, options) => tryPromise2({
+      try: async () => {
+        const bytes = new globalThis.Uint8Array(await file.arrayBuffer());
+        return {
+          data: encode(bytes),
+          type: file.type,
+          name: file.name,
+          lastModified: file.lastModified
+        };
+      },
+      catch: () => new InvalidValue({
+        expected: "a readable File"
+      }, file, options)
+    })
+  }))
+});
+var URLSearchParams2 = /* @__PURE__ */ instanceOf(globalThis.URLSearchParams, {
+  representation: {
+    id: "effect/schema/URLSearchParams",
+    payload: null
+  },
+  expected: "URLSearchParams",
+  toCodecJson: () => link()(String5.annotate({
+    expected: "a query string that will be decoded as URLSearchParams"
+  }), transform2({
+    decode: (e) => new globalThis.URLSearchParams(e),
+    encode: (params) => params.toString()
+  }))
+});
+var Base64String = /* @__PURE__ */ String5.annotate({
+  expected: "a base64 encoded string that will be decoded as Uint8Array",
+  format: "byte",
+  contentEncoding: "base64"
+});
+var Uint8Array2 = /* @__PURE__ */ instanceOf(globalThis.Uint8Array, {
+  representation: {
+    id: "effect/schema/Uint8Array",
+    payload: null
+  },
+  expected: "Uint8Array",
+  toCodecJson: () => link()(Base64String, uint8ArrayFromBase64String)
+});
+var arbitraryMinimumDateTimestamp = -8640000000000000;
+var arbitraryMaximumDateTimestamp = 8640000000000000;
+var arbitraryMinimumZonedDateTimeTimestamp = arbitraryMinimumDateTimestamp + 14 * 60 * 60 * 1000;
+var arbitraryMaximumZonedDateTimeTimestamp = arbitraryMaximumDateTimestamp - 14 * 60 * 60 * 1000;
+var arbitraryMinimumTimeZoneOffset = -12 * 60 * 60 * 1000;
+var arbitraryMaximumTimeZoneOffset = 14 * 60 * 60 * 1000;
 // packages/runtime/src/setup/tui/app.tsx
 import { insertNode as _$insertNode } from "@opentui/solid";
 import { effect as _$effect } from "@opentui/solid";
@@ -3431,6 +6899,1072 @@ import { RGBA } from "@opentui/core";
 import { useKeyboard, useTerminalDimensions } from "@opentui/solid";
 import { createMemo, createSignal, For, onCleanup, Show } from "solid-js";
 
+var Role = Literals(["Explorer", "Librarian", "Worker", "Reviewer"]);
+var Task = Literals([
+  "map",
+  "lookup",
+  "trace",
+  "research",
+  "mechanical",
+  "implementation",
+  "integration",
+  "operations",
+  "validation",
+  "debugging",
+  "visual",
+  "code",
+  "testing",
+  "audit",
+  "security",
+  "artifact"
+]);
+var RoleTask = Literals([
+  "Explorer.map",
+  "Explorer.lookup",
+  "Explorer.trace",
+  "Librarian.lookup",
+  "Librarian.research",
+  "Worker.mechanical",
+  "Worker.implementation",
+  "Worker.integration",
+  "Worker.operations",
+  "Worker.validation",
+  "Worker.debugging",
+  "Worker.visual",
+  "Reviewer.visual",
+  "Reviewer.code",
+  "Reviewer.testing",
+  "Reviewer.audit",
+  "Reviewer.security",
+  "Reviewer.artifact"
+]);
+var Model = Literals(["haiku", "sonnet"]);
+var Effort = Literals(["medium", "high", "xhigh"]);
+var IntendedLaunch = Struct({
+  host: Literals(["pi", "claude"]),
+  provider: String5,
+  model: String5,
+  effort: String5,
+  profile: Literals(["normal", "fast"]),
+  evidenceRevision: optionalKey2(String5)
+});
+var Mutability = Literals(["ReadOnly", "ScopedWrite"]);
+var Independence = Literals([
+  "DisjointWrites",
+  "DependenciesTerminal",
+  "IndependentReview"
+]);
+var Capability = Literals(["Search", "Shell", "VisualInspection", "Write"]);
+var spec = (role, task, model, effort, mutability, independence, capabilities = []) => ({ role, task, model, effort, mutability, independence, capabilities });
+var SPECS = {
+  "Explorer.map": spec("Explorer", "map", "haiku", "xhigh", "ReadOnly", "DisjointWrites"),
+  "Explorer.lookup": spec("Explorer", "lookup", "haiku", "xhigh", "ReadOnly", "DisjointWrites"),
+  "Explorer.trace": spec("Explorer", "trace", "sonnet", "xhigh", "ReadOnly", "DependenciesTerminal"),
+  "Librarian.lookup": spec("Librarian", "lookup", "haiku", "xhigh", "ReadOnly", "DisjointWrites", [
+    "Search"
+  ]),
+  "Librarian.research": spec("Librarian", "research", "sonnet", "xhigh", "ReadOnly", "DependenciesTerminal", ["Search"]),
+  "Worker.mechanical": spec("Worker", "mechanical", "haiku", "xhigh", "ScopedWrite", "DisjointWrites", ["Write"]),
+  "Worker.implementation": spec("Worker", "implementation", "sonnet", "xhigh", "ScopedWrite", "DisjointWrites", ["Write"]),
+  "Worker.integration": spec("Worker", "integration", "sonnet", "xhigh", "ScopedWrite", "DependenciesTerminal", ["Write"]),
+  "Worker.operations": spec("Worker", "operations", "haiku", "xhigh", "ScopedWrite", "DisjointWrites", ["Shell"]),
+  "Worker.validation": spec("Worker", "validation", "haiku", "xhigh", "ReadOnly", "DependenciesTerminal", ["Shell"]),
+  "Worker.debugging": spec("Worker", "debugging", "sonnet", "xhigh", "ScopedWrite", "DependenciesTerminal", ["Write"]),
+  "Worker.visual": spec("Worker", "visual", "sonnet", "xhigh", "ScopedWrite", "DisjointWrites", [
+    "Write",
+    "VisualInspection"
+  ]),
+  "Reviewer.visual": spec("Reviewer", "visual", "sonnet", "xhigh", "ReadOnly", "IndependentReview", ["VisualInspection"]),
+  "Reviewer.code": spec("Reviewer", "code", "sonnet", "xhigh", "ReadOnly", "IndependentReview"),
+  "Reviewer.testing": spec("Reviewer", "testing", "sonnet", "xhigh", "ReadOnly", "IndependentReview", ["Shell"]),
+  "Reviewer.audit": spec("Reviewer", "audit", "haiku", "xhigh", "ReadOnly", "IndependentReview"),
+  "Reviewer.security": spec("Reviewer", "security", "sonnet", "xhigh", "ReadOnly", "IndependentReview"),
+  "Reviewer.artifact": spec("Reviewer", "artifact", "sonnet", "xhigh", "ReadOnly", "IndependentReview")
+};
+var routeFor = (roleTask) => ({
+  roleTask,
+  agent: `${SPECS[roleTask].role}-${SPECS[roleTask].task}`.toLowerCase(),
+  ...SPECS[roleTask]
+});
+var SCREEN_AGENT_SUFFIX = "-screen";
+var HEADLESS_SCREEN_AGENT_SUFFIX = `-headless${SCREEN_AGENT_SUFFIX}`;
+var ROUTES = RoleTask.literals.map(routeFor);
+var isReviewer = (roleTask) => SPECS[roleTask].role === "Reviewer";
+
+var THINKING_RANK = {
+  off: 0,
+  minimal: 1,
+  low: 2,
+  medium: 3,
+  high: 4,
+  xhigh: 5,
+  max: 6
+};
+var stepDown = (thinking, levels) => {
+  const below = levels.filter((level) => THINKING_RANK[level] < THINKING_RANK[thinking]);
+  return below.at(-1) ?? levels[0] ?? thinking;
+};
+
+var SOL = "gpt-6.2-sol";
+var TERRA = "gpt-6.1-terra";
+var LUNA = "gpt-6-luna";
+var choice = (model, thinking) => ({ model, thinking });
+var CODEX_ROUTES = {
+  root: choice(SOL, "xhigh"),
+  "Explorer.map": choice(SOL, "medium"),
+  "Explorer.lookup": choice(SOL, "medium"),
+  "Explorer.trace": choice(SOL, "xhigh"),
+  "Librarian.lookup": choice(SOL, "medium"),
+  "Librarian.research": choice(TERRA, "xhigh"),
+  "Worker.mechanical": choice(SOL, "medium"),
+  "Worker.implementation": choice(SOL, "xhigh"),
+  "Worker.integration": choice(SOL, "xhigh"),
+  "Worker.operations": choice(SOL, "medium"),
+  "Worker.validation": choice(SOL, "medium"),
+  "Worker.debugging": choice(SOL, "xhigh"),
+  "Worker.visual": choice(SOL, "xhigh"),
+  "Reviewer.visual": choice(SOL, "xhigh"),
+  "Reviewer.code": choice(SOL, "xhigh"),
+  "Reviewer.testing": choice(SOL, "xhigh"),
+  "Reviewer.audit": choice(SOL, "xhigh"),
+  "Reviewer.security": choice(SOL, "xhigh"),
+  "Reviewer.artifact": choice(TERRA, "xhigh")
+};
+
+var ROLE_DOMAIN = {
+  "Explorer.map": "light",
+  "Explorer.lookup": "light",
+  "Explorer.trace": "engineering",
+  "Librarian.lookup": "light",
+  "Librarian.research": "writing",
+  "Worker.mechanical": "light",
+  "Worker.implementation": "engineering",
+  "Worker.integration": "engineering",
+  "Worker.operations": "light",
+  "Worker.validation": "light",
+  "Worker.debugging": "engineering",
+  "Worker.visual": "visual",
+  "Reviewer.visual": "visual",
+  "Reviewer.code": "engineering",
+  "Reviewer.testing": "engineering",
+  "Reviewer.audit": "engineering",
+  "Reviewer.security": "engineering",
+  "Reviewer.artifact": "writing"
+};
+var maintainer = (point, evidence) => evidence === undefined ? { kind: "maintainer", point } : { kind: "maintainer", point, evidence };
+var evidence = (row) => ({ kind: "evidence", row });
+var GLM_OVER_KIMI = evidence("E7, E8: arena Agent Task Outcome GLM-5.4 1170 over Kimi K3.1 Pro 1153 and Agent Steering 1153 over 1132; E5, E6: WebDev 1691 over 1681, WebDev 3D 1731 over 1706");
+var GO_LAST = evidence("E3: MyPriors plan value, OpenCode Go 1.8x against Token Plan Plus 5.6x and Kimi Pro 7.8x, with the same models behind it");
+var DOMAIN_ORDER = {
+  orchestration: [
+    {
+      provider: "openai-codex",
+      basis: maintainer("(1) the root uses gpt-6.2-sol when Codex is enabled", "E7: GPT-6.1 Sol max 1282 is above Sol 1244 on Agent Task Outcome, and E1 has GPT-6.1 Sol 52 above Sol xhigh 50: a conflict")
+    },
+    {
+      provider: "minimax",
+      basis: maintainer("(1) MiniMax M4 leads orchestration; (3) above GLM-5.4; (2) above Kimi", "E7, E8: Agent Task Outcome M4 1226 over GLM-5.4 1170 and Kimi 1153; Agent Steering 1207 over 1153 and 1132")
+    },
+    { provider: "zai", basis: GLM_OVER_KIMI },
+    { provider: "kimi-coding-global", basis: GLM_OVER_KIMI },
+    { provider: "opencode-go", basis: GO_LAST }
+  ],
+  visual: [
+    {
+      provider: "minimax",
+      basis: maintainer("(2) visual work goes to MiniMax M4 first; (3) M4 beats GLM-5.4 in visual", "E5: WebDev M4 1731 over GLM-5.4 1691 and Kimi 1681 (AutoEval, unranked, 697 votes); no M4 row in E6 or E9")
+    },
+    {
+      provider: "openai-codex",
+      basis: maintainer("(2) MiniMax does not beat Codex in everything; the visual rows run on gpt-6.2-sol, so GLM-5.4 stays above gpt-6.1-terra and below Sol on visual work", "E5, E6: WebDev Sol 1752 over M4 1731 and 3D Sol 1865 over GLM-5.4 1731; WebDev GLM-5.4 and Terra tie at 1691")
+    },
+    { provider: "zai", basis: GLM_OVER_KIMI },
+    { provider: "kimi-coding-global", basis: GLM_OVER_KIMI },
+    { provider: "opencode-go", basis: GO_LAST }
+  ],
+  light: [
+    {
+      provider: "minimax",
+      basis: maintainer("(2) cheap work goes to MiniMax M3.1 Flash first", "E5, E7, E8: M3.1 Flash is below GLM-5.3-Flash on WebDev (1584 against 1613) and Task Outcome (1038 against 1078) and above it on Steering (1056 against 1030): mixed")
+    },
+    {
+      provider: "openai-codex",
+      basis: evidence("E1, E2, E4: GPT-6.2 Sol medium 45 / 0.020 = 2,250 points per dollar, the best measured runnable row above the quality floor of 30; GPT-6 Luna scores 26 (Codex) or 21 (Pi), below it")
+    },
+    {
+      provider: "zai",
+      basis: evidence("E2: MyPriors GLM-5.3-Flash $0.02 per task; Kimi has one tier and no published task cost")
+    },
+    {
+      provider: "kimi-coding-global",
+      basis: evidence("E2: no flash tier and no published per-task cost, so after the providers that have one")
+    },
+    { provider: "opencode-go", basis: GO_LAST }
+  ],
+  writing: [
+    {
+      provider: "kimi-coding-global",
+      basis: maintainer("(2) writing goes to Kimi K3.1 Pro first", "E10: Creative Writing Kimi 1451 over GPT-6.2 Sol 1436 and level with GPT-6.1 Sol 1452 and Terra 1450; MiniMax and GLM-5.4 are absent")
+    },
+    {
+      provider: "openai-codex",
+      basis: maintainer("(2) everything but visual, light and writing goes to Codex first", "E10: Terra 1450 and GPT-6.1 Sol 1452 level with Kimi")
+    },
+    {
+      provider: "minimax",
+      basis: maintainer("(3) M4 beats GLM-5.4 in orchestration and visual; no writing data for either")
+    },
+    {
+      provider: "zai",
+      basis: maintainer("(3) GLM-5.4 serves debugging, reviewing and implementation, not writing")
+    },
+    { provider: "opencode-go", basis: GO_LAST }
+  ],
+  engineering: [
+    {
+      provider: "openai-codex",
+      basis: maintainer("(2) everything else goes to Codex first; (3) gpt-6.2-sol above GLM-5.4", "E11: Text Coding GPT-6.1 Sol 1544 and Terra 1541 are above GPT-6.2 Sol 1514: a conflict with Sol first")
+    },
+    {
+      provider: "zai",
+      basis: maintainer("(3) GLM-5.4 serves debugging, reviewing and implementation, below gpt-6.2-sol; gpt-6.1-terra may rank above it outside visual work", "E6 to E8: Terra max is at or above GLM-5.4 max on 3D (1742 over 1731), Task Outcome (1240 over 1170) and Steering (1219 over 1153), which agrees")
+    },
+    {
+      provider: "minimax",
+      basis: maintainer("(2) M4 beats Kimi K3.1 Pro outside writing; M4 above GLM-5.4 only in visual and orchestration", "E5, E7, E8: M4 is above GLM-5.4 on WebDev, Task Outcome and Steering too: a conflict with GLM-5.4 second")
+    },
+    {
+      provider: "kimi-coding-global",
+      basis: maintainer("(2) below M4 outside writing", "E7, E8: Kimi 1153 and 1132 are below M4 1226 and 1207")
+    },
+    { provider: "opencode-go", basis: GO_LAST }
+  ]
+};
+var providersFor = (domain, enabled) => {
+  const named = DOMAIN_ORDER[domain].map((entry) => entry.provider);
+  const present = new Set(enabled);
+  return [
+    ...named.filter((provider) => present.has(provider)),
+    ...[...present].filter((provider) => !named.includes(provider))
+  ];
+};
+var orchestrationOrder = (written) => providersFor("orchestration", written);
+
+var MINIMAX_STRONG = "MiniMax-M4";
+var MINIMAX_FLASH = "MiniMax-M3.1-Flash";
+var MINIMAX_THINKING = ["medium", "high", "xhigh", "max"];
+var choice2 = (model, thinking) => ({ model, thinking });
+var MINIMAX_ROUTES = {
+  root: choice2(MINIMAX_STRONG, "high"),
+  "Explorer.map": choice2(MINIMAX_FLASH, "medium"),
+  "Explorer.lookup": choice2(MINIMAX_FLASH, "medium"),
+  "Explorer.trace": choice2(MINIMAX_STRONG, "high"),
+  "Librarian.lookup": choice2(MINIMAX_FLASH, "medium"),
+  "Librarian.research": choice2(MINIMAX_STRONG, "high"),
+  "Worker.mechanical": choice2(MINIMAX_FLASH, "medium"),
+  "Worker.implementation": choice2(MINIMAX_STRONG, "max"),
+  "Worker.integration": choice2(MINIMAX_STRONG, "max"),
+  "Worker.operations": choice2(MINIMAX_FLASH, "medium"),
+  "Worker.validation": choice2(MINIMAX_FLASH, "medium"),
+  "Worker.debugging": choice2(MINIMAX_STRONG, "max"),
+  "Worker.visual": choice2(MINIMAX_STRONG, "medium"),
+  "Reviewer.visual": choice2(MINIMAX_STRONG, "medium"),
+  "Reviewer.code": choice2(MINIMAX_STRONG, "max"),
+  "Reviewer.testing": choice2(MINIMAX_STRONG, "high"),
+  "Reviewer.audit": choice2(MINIMAX_STRONG, "high"),
+  "Reviewer.security": choice2(MINIMAX_STRONG, "max"),
+  "Reviewer.artifact": choice2(MINIMAX_STRONG, "high")
+};
+
+var ZAI_STRONG = "glm-5.4";
+var ZAI_FLASH = "glm-5.3-flash";
+var ZAI_THINKING = ["high", "max"];
+var choice3 = (model, thinking) => ({ model, thinking });
+var ZAI_ROUTES = {
+  root: choice3(ZAI_STRONG, "high"),
+  "Explorer.map": choice3(ZAI_FLASH, "high"),
+  "Explorer.lookup": choice3(ZAI_FLASH, "high"),
+  "Explorer.trace": choice3(ZAI_STRONG, "high"),
+  "Librarian.lookup": choice3(ZAI_FLASH, "high"),
+  "Librarian.research": choice3(ZAI_STRONG, "high"),
+  "Worker.mechanical": choice3(ZAI_FLASH, "high"),
+  "Worker.implementation": choice3(ZAI_STRONG, "max"),
+  "Worker.integration": choice3(ZAI_STRONG, "max"),
+  "Worker.operations": choice3(ZAI_FLASH, "high"),
+  "Worker.validation": choice3(ZAI_FLASH, "high"),
+  "Worker.debugging": choice3(ZAI_STRONG, "max"),
+  "Worker.visual": choice3(ZAI_STRONG, "high"),
+  "Reviewer.visual": choice3(ZAI_STRONG, "high"),
+  "Reviewer.code": choice3(ZAI_STRONG, "max"),
+  "Reviewer.testing": choice3(ZAI_STRONG, "high"),
+  "Reviewer.audit": choice3(ZAI_STRONG, "high"),
+  "Reviewer.security": choice3(ZAI_STRONG, "max"),
+  "Reviewer.artifact": choice3(ZAI_STRONG, "high")
+};
+
+var GO_MINIMAX_STRONG = "minimax-m4";
+var GO_MINIMAX_FLASH = "minimax-m3.1-flash";
+var GO_GLM_STRONG = "glm-5.4";
+var openCodeGoThinking = (model) => model.startsWith("glm-") ? ZAI_THINKING : MINIMAX_THINKING;
+var choice4 = (model, thinking) => ({ model, thinking });
+var OPENCODE_GO_ROUTES = {
+  root: choice4(GO_MINIMAX_STRONG, "high"),
+  "Explorer.map": choice4(GO_MINIMAX_FLASH, "medium"),
+  "Explorer.lookup": choice4(GO_MINIMAX_FLASH, "medium"),
+  "Explorer.trace": choice4(GO_MINIMAX_STRONG, "high"),
+  "Librarian.lookup": choice4(GO_MINIMAX_FLASH, "medium"),
+  "Librarian.research": choice4(GO_MINIMAX_STRONG, "high"),
+  "Worker.mechanical": choice4(GO_MINIMAX_FLASH, "medium"),
+  "Worker.implementation": choice4(GO_MINIMAX_STRONG, "max"),
+  "Worker.integration": choice4(GO_MINIMAX_STRONG, "max"),
+  "Worker.operations": choice4(GO_MINIMAX_FLASH, "medium"),
+  "Worker.validation": choice4(GO_MINIMAX_FLASH, "medium"),
+  "Worker.debugging": choice4(GO_MINIMAX_STRONG, "max"),
+  "Worker.visual": choice4(GO_MINIMAX_STRONG, "medium"),
+  "Reviewer.visual": choice4(GO_GLM_STRONG, "high"),
+  "Reviewer.code": choice4(GO_GLM_STRONG, "max"),
+  "Reviewer.testing": choice4(GO_GLM_STRONG, "high"),
+  "Reviewer.audit": choice4(GO_GLM_STRONG, "high"),
+  "Reviewer.security": choice4(GO_GLM_STRONG, "max"),
+  "Reviewer.artifact": choice4(GO_GLM_STRONG, "high")
+};
+
+var ROLE_CLASS = Object.fromEntries(Object.entries(ROLE_DOMAIN).map(([role, domain]) => [
+  role,
+  domain === "light" ? "light" : domain === "visual" ? "visual" : "heavy"
+]));
+
+var FAST_PROFILES = {
+  "kimi-coding-global": { levels: () => ["high", "max"] },
+  "openai-codex": {
+    flash: LUNA,
+    levels: (model) => model === LUNA ? ["medium", "high"] : ["medium", "high", "xhigh"]
+  },
+  minimax: { flash: MINIMAX_FLASH, levels: () => MINIMAX_THINKING },
+  zai: { flash: ZAI_FLASH, levels: () => ZAI_THINKING },
+  "opencode-go": { flash: GO_MINIMAX_FLASH, levels: openCodeGoThinking }
+};
+var clamp = (thinking, levels) => levels.findLast((level) => THINKING_RANK[level] <= THINKING_RANK[thinking]) ?? levels[0] ?? thinking;
+var fastRoute = (provider, role, row) => {
+  if (ROLE_CLASS[role] !== "heavy")
+    return row;
+  const { flash, levels } = FAST_PROFILES[provider];
+  if (flash === undefined || isReviewer(role))
+    return { ...row, thinking: stepDown(row.thinking, levels(row.model)) };
+  return { ...row, model: flash, thinking: clamp(row.thinking, levels(flash)) };
+};
+
+var observation = {
+  role: String5,
+  harness: String5,
+  provider: String5,
+  model: String5,
+  effort: String5,
+  plan: String5,
+  tier: Literals(["normal", "fast"]),
+  benchmark: String5,
+  benchmarkVersion: String5,
+  benchmarkHarness: String5,
+  qualityUnit: String5,
+  direction: Literals(["higher", "lower"]),
+  quality: Number5,
+  measuredAt: String5,
+  sourceUrl: String5,
+  confidence: String5
+};
+var EvidenceDataset = Struct({
+  version: Literal2(1),
+  revision: String5,
+  retrievedAt: String5,
+  generatedAt: String5,
+  rows: ArraySchema(Union2([
+    Struct({
+      ...observation,
+      costKind: Literal2("quality-only")
+    }),
+    Struct({
+      ...observation,
+      region: String5,
+      monthlyUsd: Number5,
+      allowance: String5,
+      utilization: String5,
+      cacheAssumptions: String5,
+      taskCostUsd: Number5,
+      costKind: Literals(["subscription", "api-fallback"]),
+      planSourceUrl: String5,
+      planSourceDate: String5
+    })
+  ]))
+});
+
+class StateIo extends TaggedError2("StateIo") {
+  get message() {
+    return `State I/O failed for ${this.path}: ${String(this.cause)}`;
+  }
+}
+
+class CorruptRecord extends TaggedError2("CorruptRecord") {
+  get message() {
+    return `${this.path} is not a valid state file: ${this.reason}`;
+  }
+}
+
+class StateLocked extends TaggedError2("StateLocked") {
+  get message() {
+    return `State is locked by another process. If none is running, delete ${this.lockFile}`;
+  }
+}
+
+class StateModeRefused extends TaggedError2("StateModeRefused") {
+  get message() {
+    return `The state mode stays as it is: ${this.reason}`;
+  }
+}
+
+var StateMode = Literals(["branch", "work", "local"]);
+
+var BILLION_CONTEXT_GUARDRAILS_FILE = {
+  guardrails: { bashTimeout: 0, maxOutputBytes: 0, repetition: false }
+};
+
+var FFF_OVERRIDE_SETTINGS = { mode: "override", enableHomeDirScanning: false };
+var FFF_NATIVE_HOSTS = [
+  "darwin-arm64",
+  "darwin-x64",
+  "linux-arm64",
+  "linux-x64",
+  "win32-arm64",
+  "win32-x64",
+  "android-arm64"
+];
+
+var pi_packages_default = {
+  "pi-provider-kimi-code": "0.6.14",
+  "@tintinweb/pi-subagents": "0.26.3",
+  "billion-context": "0.1.219",
+  "@juicesharp/rpiv-todo": "2.16.0",
+  "@juicesharp/rpiv-ask-user-question": "2.16.0",
+  "@aliou/pi-processes": "0.14.0",
+  "pi-web-kit": "0.5.0",
+  "@ff-labs/pi-fff": "0.11.0",
+  "@opencode/browse": "0.3.1",
+  "@z_ai/mcp-server": "0.1.6"
+};
+
+var PI_PACKAGE_VERSIONS = pi_packages_default;
+
+var pypi_packages_default = {
+  "browser-use": "1.0.9",
+  "minimax-coding-plan-mcp": "0.0.5"
+};
+
+var PYPI_PACKAGE_VERSIONS = pypi_packages_default;
+
+var BILLION_CONTEXT_FILE = "~/.config/billion-context/billion-context.json";
+var SUBAGENTS_SETTINGS_FILE = "~/.pi/agent/subagents.json";
+var SUBAGENTS_ONLY_SPECIALISTS = {
+  disableDefaultAgents: true,
+  fallbackSubagent: "none"
+};
+var PI_FFF_FILE = "~/.pi/agent/pi-fff.json";
+var T3_PREFIX = "mcp__t3*code__";
+var T3_PREVIEW_TOOLS = [
+  `${T3_PREFIX}preview_*`,
+  `${T3_PREFIX}t3_preview_*`,
+  `${T3_PREFIX}html_render`,
+  `${T3_PREFIX}html_preview`
+];
+var T3_VISUAL_TOOLS = [...T3_PREVIEW_TOOLS, `${T3_PREFIX}device_*`];
+var CUA_DRIVER_NAME = "holyagent_cua_driver";
+var CUA_DRIVER_NAMESPACE = `mcp__${CUA_DRIVER_NAME}__*`;
+var CUA_DRIVER_TOOLS = [
+  "list_apps",
+  "list_windows",
+  "get_window_state",
+  "get_accessibility_tree",
+  "verify_state",
+  "launch_app",
+  "set_window_frame",
+  "click",
+  "double_click",
+  "right_click",
+  "drag",
+  "type_text",
+  "press_key",
+  "hotkey",
+  "set_value",
+  "scroll"
+];
+var COMPUTER_USE_TOOLS = CUA_DRIVER_TOOLS.map((name) => `mcp__${CUA_DRIVER_NAME}__${name}`);
+var LEGACY_COMPUTER_USE_TOOLS = ["computer_use_*"];
+var CUA_DRIVER_SERVER = {
+  name: CUA_DRIVER_NAME,
+  command: "cua-driver",
+  args: ["mcp"]
+};
+var BROWSE_PACKAGE = "@opencode/browse";
+var BROWSE_SERVER = "browse";
+var BROWSE_TOOLS = [`mcp__${BROWSE_SERVER}__*`];
+var NPM_REGISTRY = "https://registry.npmjs.org/";
+var npxServerArgs = (name, rest) => [
+  `--registry=${NPM_REGISTRY}`,
+  ...name.startsWith("@") ? [`--${name.slice(0, name.indexOf("/"))}:registry=${NPM_REGISTRY}`] : [],
+  "-y",
+  `${name}@${PI_PACKAGE_VERSIONS[name]}`,
+  ...rest
+];
+var BROWSE_MCP_SERVER = {
+  name: BROWSE_SERVER,
+  command: "npx",
+  args: npxServerArgs(BROWSE_PACKAGE, ["mcp"])
+};
+var BROWSER_USE_PACKAGE = "browser-use";
+var BROWSER_USE_SERVER = "browser_use";
+var BROWSER_USE_TOOLS = [
+  `mcp__${BROWSER_USE_SERVER}__browser_exec`,
+  `mcp__${BROWSER_USE_SERVER}__browser_screenshot`
+];
+var BROWSER_USE_ALL_TOOLS = [`mcp__${BROWSER_USE_SERVER}__*`];
+var PYPI_INDEX = "https://pypi.org/simple";
+var uvxServerArgs = (name, rest) => [
+  "--no-config",
+  "--default-index",
+  PYPI_INDEX,
+  "--from",
+  `${name}==${PYPI_PACKAGE_VERSIONS[name]}`,
+  ...rest
+];
+var BROWSER_USE_MCP_SERVER = {
+  name: BROWSER_USE_SERVER,
+  command: "uvx",
+  args: uvxServerArgs(BROWSER_USE_PACKAGE, ["browser-use", "--cli-mcp"]),
+  launchesChromium: true
+};
+var BROWSE_MINIMUM_NODE = [22, 19, 0];
+var CHROMIUM_FIX = "set HOLYAGENT_CHROMIUM_PATH to a Chromium executable, or put a Playwright Chromium build in the folder PLAYWRIGHT_BROWSERS_PATH names (PLAYWRIGHT_BROWSERS_PATH=<folder> uvx playwright install chromium)";
+var MINIMAX_MCP_PACKAGE = "minimax-coding-plan-mcp";
+var MINIMAX_KEY_ENV = "MINIMAX_API_KEY";
+var MINIMAX_MCP_SERVER = {
+  name: "holyagent_minimax",
+  description: "MiniMax Token Plan: web_search for the live web and understand_image for JPEG, PNG and WebP images",
+  grantedTo: ["search", "visual"],
+  keyEnv: MINIMAX_KEY_ENV,
+  transport: {
+    type: "stdio",
+    command: "uvx",
+    args: uvxServerArgs(MINIMAX_MCP_PACKAGE, [MINIMAX_MCP_PACKAGE]),
+    env: { MINIMAX_API_KEY: `\${${MINIMAX_KEY_ENV}}`, MINIMAX_API_HOST: "https://api.minimax.io" }
+  }
+};
+var ZAI_VISION_PACKAGE = "@z_ai/mcp-server";
+var ZAI_KEY_ENV = "ZAI_API_KEY";
+var ZAI_VISION_MINIMUM_NODE = [22, 0, 0];
+var zaiRemote = (name, path, description) => ({
+  name,
+  description,
+  grantedTo: ["search"],
+  keyEnv: ZAI_KEY_ENV,
+  transport: {
+    type: "http",
+    url: `https://api.z.ai/api/mcp/${path}/mcp`,
+    headers: { Authorization: `Bearer \${${ZAI_KEY_ENV}}` }
+  }
+});
+var ZAI_VISION_MCP_SERVER = {
+  name: "holyagent_zai_vision",
+  description: "Z.ai Vision: screenshots to code, OCR, error diagnosis, diagrams, charts, UI diffs, image and video analysis",
+  grantedTo: ["visual"],
+  keyEnv: ZAI_KEY_ENV,
+  transport: {
+    type: "stdio",
+    command: "npx",
+    args: npxServerArgs(ZAI_VISION_PACKAGE, []),
+    env: { Z_AI_API_KEY: `\${${ZAI_KEY_ENV}}`, Z_AI_MODE: "ZAI" }
+  }
+};
+var ZAI_REMOTE_MCP_SERVERS = [
+  zaiRemote("holyagent_zai_search", "web_search_prime", "Z.ai Web Search: webSearchPrime returns titles, URLs and summaries of live web results"),
+  zaiRemote("holyagent_zai_reader", "web_reader", "Z.ai Web Reader: webReader fetches a page's title, main content, metadata and links"),
+  zaiRemote("holyagent_zai_zread", "zread", "Z.ai Zread: search_doc, get_repo_structure and read_file for public GitHub repositories")
+];
+var ZAI_MCP_SERVERS = [
+  ZAI_VISION_MCP_SERVER,
+  ...ZAI_REMOTE_MCP_SERVERS
+];
+var keyNeed = (name, plan) => ({
+  kind: "env",
+  name,
+  fix: `set ${name} to the ${plan} key in the environment of Pi (a key saved with /login stays in Pi's own store, which an MCP server cannot read)`
+});
+var nodeNeed = (minimum) => ({
+  kind: "node",
+  minimum,
+  fix: `install Node.js ${minimum.join(".")} or newer from https://nodejs.org, which ships npx`
+});
+var sameForm = (packages) => ({
+  headless: { packages, mcpServers: [] },
+  normal: { packages, mcpServers: [] }
+});
+var providerServerForm = (servers, needs) => {
+  const form = { packages: [], mcpServers: [], providerMcpServers: servers, needs };
+  return { headless: form, normal: form };
+};
+var CAPABILITIES = [
+  {
+    name: "subagents",
+    feature: "subagents",
+    description: "Runs the 18 specialists as subagents (@tintinweb/pi-subagents)",
+    skills: [],
+    applicability: "root",
+    defaultOn: true,
+    needs: [],
+    forms: sameForm(["@tintinweb/pi-subagents"]),
+    tools: { rootExclude: [], visual: [], screen: [] },
+    settings: [{ file: SUBAGENTS_SETTINGS_FILE, content: SUBAGENTS_ONLY_SPECIALISTS }],
+    health: ["needs", "packages"]
+  },
+  {
+    name: "context-compression",
+    feature: "contextCompression",
+    description: "Compresses the context of long sessions (Billion Context)",
+    skills: [],
+    applicability: "both",
+    defaultOn: true,
+    needs: [],
+    forms: sameForm(["billion-context"]),
+    tools: { rootExclude: [], visual: [], screen: [] },
+    settings: [{ file: BILLION_CONTEXT_FILE, content: { pi: { subagents: false } } }],
+    health: ["needs", "packages"]
+  },
+  {
+    name: "todo",
+    feature: "todo",
+    description: "Gives the root a todo list tool (@juicesharp/rpiv-todo)",
+    skills: [],
+    applicability: "root",
+    defaultOn: true,
+    needs: [],
+    forms: sameForm(["@juicesharp/rpiv-todo"]),
+    tools: { rootExclude: [], visual: [], screen: [] },
+    settings: [],
+    health: ["needs", "packages"]
+  },
+  {
+    name: "ask",
+    feature: "ask",
+    description: "Lets the root ask the user a question mid-run (@juicesharp/rpiv-ask-user-question)",
+    skills: [],
+    applicability: "root",
+    defaultOn: true,
+    needs: [],
+    forms: sameForm(["@juicesharp/rpiv-ask-user-question"]),
+    tools: { rootExclude: [], visual: [], screen: [] },
+    settings: [],
+    health: ["needs", "packages"]
+  },
+  {
+    name: "processes",
+    feature: "processes",
+    supportedPlatforms: ["darwin", "linux"],
+    description: "Gives the root tools for background processes (@aliou/pi-processes)",
+    skills: [],
+    applicability: "root",
+    defaultOn: true,
+    needs: [],
+    forms: sameForm(["@aliou/pi-processes"]),
+    tools: { rootExclude: [], visual: [], screen: [] },
+    settings: [],
+    health: ["needs", "packages"]
+  },
+  {
+    name: "mcp",
+    feature: "mcp",
+    description: "Pi's built-in MCP extension, which brings T3 Code's browser, render and device tools",
+    skills: [],
+    applicability: "both",
+    defaultOn: true,
+    needs: [],
+    forms: sameForm([]),
+    tools: { rootExclude: [], visual: T3_VISUAL_TOOLS, screen: T3_PREVIEW_TOOLS },
+    settings: [],
+    health: ["needs"]
+  },
+  {
+    name: "computer-use",
+    feature: "computerUse",
+    description: "Lets the visual specialists drive the desktop through the official Cua Driver",
+    skills: [],
+    applicability: "specialists",
+    defaultOn: true,
+    needs: [{ kind: "display" }],
+    forms: {
+      headless: { unavailable: "it drives a graphical session and this machine has none" },
+      normal: {
+        packages: [],
+        mcpServers: [CUA_DRIVER_SERVER],
+        needs: [
+          {
+            kind: "command",
+            command: CUA_DRIVER_SERVER.command,
+            fix: "install the official Cua Driver from https://github.com/trycua/cua/releases and reopen Pi"
+          }
+        ]
+      }
+    },
+    settings: [],
+    tools: {
+      rootExclude: [CUA_DRIVER_NAMESPACE, ...LEGACY_COMPUTER_USE_TOOLS],
+      visual: COMPUTER_USE_TOOLS,
+      screen: []
+    },
+    health: ["needs"]
+  },
+  {
+    name: "browser-use",
+    feature: "browserUse",
+    description: "Lets screen specialists use a browser: the user's real one through opencode browse (@opencode/browse), or a headless Chromium through the browser-use MCP server (browser-use) where there is no desktop",
+    skills: [],
+    applicability: "specialists",
+    defaultOn: true,
+    needs: [],
+    forms: {
+      headless: {
+        packages: [],
+        mcpServers: [BROWSER_USE_MCP_SERVER],
+        needs: [
+          {
+            kind: "command",
+            command: "uvx",
+            fix: "install uv from https://docs.astral.sh/uv/, which ships uvx and provides the Python 3.11 or newer that browser-use needs"
+          },
+          { kind: "chromium", fix: CHROMIUM_FIX }
+        ]
+      },
+      normal: {
+        packages: [],
+        mcpServers: [BROWSE_MCP_SERVER],
+        needs: [
+          {
+            kind: "command",
+            command: "npx",
+            fix: "install Node.js from https://nodejs.org, which ships npx"
+          },
+          { kind: "display" },
+          nodeNeed(BROWSE_MINIMUM_NODE)
+        ],
+        pairing: true
+      }
+    },
+    tools: {
+      rootExclude: [...BROWSE_TOOLS, ...BROWSER_USE_ALL_TOOLS],
+      visual: [],
+      screen: [...BROWSE_TOOLS, ...BROWSER_USE_TOOLS]
+    },
+    settings: [],
+    health: ["needs"]
+  },
+  {
+    name: "minimax-mcp",
+    feature: "minimaxMcp",
+    description: "Gives specialists MiniMax's official web_search and understand_image tools (MiniMax provider only)",
+    provider: "minimax",
+    skills: [],
+    applicability: "specialists",
+    defaultOn: true,
+    needs: [],
+    forms: providerServerForm([MINIMAX_MCP_SERVER], [
+      {
+        kind: "command",
+        command: "uvx",
+        fix: "install uv from https://docs.astral.sh/uv/, which ships uvx"
+      },
+      keyNeed(MINIMAX_KEY_ENV, "MiniMax Token Plan")
+    ]),
+    tools: {
+      rootExclude: [`mcp__${MINIMAX_MCP_SERVER.name}__*`],
+      visual: [`mcp__${MINIMAX_MCP_SERVER.name}__understand_image`],
+      screen: [],
+      search: [`mcp__${MINIMAX_MCP_SERVER.name}__web_search`]
+    },
+    settings: [],
+    health: ["needs"]
+  },
+  {
+    name: "zai-mcp",
+    feature: "zaiMcp",
+    description: "Gives specialists Z.ai's official vision, web search, web reader and Zread MCP servers (Z.ai provider only)",
+    provider: "zai",
+    skills: [],
+    applicability: "specialists",
+    defaultOn: true,
+    needs: [],
+    forms: providerServerForm(ZAI_MCP_SERVERS, [
+      {
+        kind: "command",
+        command: "npx",
+        fix: "install Node.js from https://nodejs.org, which ships npx"
+      },
+      nodeNeed(ZAI_VISION_MINIMUM_NODE),
+      keyNeed(ZAI_KEY_ENV, "Z.ai Coding Plan")
+    ]),
+    tools: {
+      rootExclude: ZAI_MCP_SERVERS.map((server) => `mcp__${server.name}__*`),
+      visual: [`mcp__${ZAI_VISION_MCP_SERVER.name}__*`],
+      screen: [],
+      search: ZAI_REMOTE_MCP_SERVERS.map((server) => `mcp__${server.name}__*`)
+    },
+    settings: [],
+    health: ["needs"]
+  },
+  {
+    name: "luna-reserve",
+    feature: "lunaReserve",
+    description: "Falls back to Codex's Luna Reserve allowance when the usage limit is reached (Codex provider only)",
+    provider: "openai-codex",
+    skills: [],
+    applicability: "both",
+    defaultOn: true,
+    needs: [],
+    forms: sameForm([]),
+    tools: { rootExclude: [], visual: [], screen: [] },
+    settings: [],
+    health: ["needs"]
+  },
+  {
+    name: "context-management",
+    feature: "contextManagement",
+    description: "Lets the server compact the history with context_management while Billion Context is off (Codex provider only)",
+    provider: "openai-codex",
+    skills: [],
+    applicability: "both",
+    defaultOn: true,
+    needs: [],
+    forms: sameForm([]),
+    tools: { rootExclude: [], visual: [], screen: [] },
+    settings: [],
+    health: ["needs"]
+  },
+  {
+    name: "auto-review",
+    feature: "autoReview",
+    description: "Optionally reviews risky tool calls before they run (Codex provider only)",
+    provider: "openai-codex",
+    skills: [],
+    applicability: "both",
+    defaultOn: false,
+    needs: [],
+    forms: sameForm([]),
+    tools: { rootExclude: [], visual: [], screen: [] },
+    settings: [],
+    health: ["needs"]
+  },
+  {
+    name: "just-bash",
+    feature: "justBash",
+    description: "Runs the bash tool on just-bash, with the host's programs, TypeScript first and JavaScript as the fallback; turns Billion Context's bash guardrails off",
+    skills: [],
+    applicability: "both",
+    defaultOn: true,
+    needs: [
+      {
+        kind: "command",
+        command: "bun",
+        fix: "install Bun from https://bun.sh, since the shell runs on it"
+      }
+    ],
+    forms: sameForm([]),
+    tools: { rootExclude: [], visual: [], screen: [] },
+    settings: [
+      {
+        file: BILLION_CONTEXT_FILE,
+        content: BILLION_CONTEXT_GUARDRAILS_FILE,
+        whileOn: "contextCompression",
+        revertWhenOff: true
+      }
+    ],
+    health: ["needs"]
+  },
+  {
+    name: "fff",
+    feature: "fff",
+    description: "Replaces Pi's find and grep with fff, a fast indexed file and content search (@ff-labs/pi-fff)",
+    skills: [],
+    applicability: "both",
+    defaultOn: true,
+    needs: [],
+    nativeHosts: FFF_NATIVE_HOSTS,
+    forms: sameForm(["@ff-labs/pi-fff"]),
+    tools: { rootExclude: [], visual: [], screen: [] },
+    settings: [{ file: PI_FFF_FILE, content: FFF_OVERRIDE_SETTINGS, revertWhenOff: true }],
+    health: ["needs", "packages"]
+  }
+];
+var FEATURE_DEFAULTS = Object.fromEntries(CAPABILITIES.map((capability) => [capability.feature, capability.defaultOn]));
+var formContent = (capability, form) => {
+  const entry = capability.forms[form];
+  return "unavailable" in entry ? undefined : entry;
+};
+var FEATURE_PACKAGES = Object.fromEntries(CAPABILITIES.flatMap((capability) => {
+  const [first] = formContent(capability, "normal")?.packages ?? [];
+  return first === undefined ? [] : [[capability.feature, first]];
+}));
+
+var defaulted = (schema, value) => schema.pipe(withDecodingDefaultKey(succeed5(value)));
+var VcsSettings = Struct({
+  api: optionalKey2(Boolean3),
+  allowWords: optionalKey2(ArraySchema(String5)),
+  stateMode: optionalKey2(StateMode),
+  stateBranch: optionalKey2(String5)
+});
+var PiProvider = Literals([
+  "kimi-coding-global",
+  "openai-codex",
+  "minimax",
+  "zai",
+  "opencode-go"
+]);
+var Thinking = Literals(["off", "minimal", "low", "medium", "high", "xhigh", "max"]);
+var ModelId = String5.check(isPattern2(/^[A-Za-z0-9][A-Za-z0-9._:/@+-]{0,127}$/));
+var KIMI_ROOT = "k3.1-pro";
+var KIMI_SPECIALIST = "kimi-for-coding";
+var kimi = (model, thinking) => ({ model, thinking });
+var KIMI_ROUTES = {
+  root: kimi(KIMI_ROOT, "high"),
+  "Explorer.map": kimi(KIMI_SPECIALIST, "high"),
+  "Explorer.lookup": kimi(KIMI_SPECIALIST, "high"),
+  "Explorer.trace": kimi(KIMI_SPECIALIST, "high"),
+  "Librarian.lookup": kimi(KIMI_SPECIALIST, "high"),
+  "Librarian.research": kimi(KIMI_ROOT, "high"),
+  "Worker.mechanical": kimi(KIMI_SPECIALIST, "high"),
+  "Worker.implementation": kimi(KIMI_SPECIALIST, "max"),
+  "Worker.integration": kimi(KIMI_SPECIALIST, "max"),
+  "Worker.operations": kimi(KIMI_SPECIALIST, "high"),
+  "Worker.validation": kimi(KIMI_SPECIALIST, "high"),
+  "Worker.debugging": kimi(KIMI_SPECIALIST, "max"),
+  "Worker.visual": kimi(KIMI_ROOT, "high"),
+  "Reviewer.visual": kimi(KIMI_ROOT, "high"),
+  "Reviewer.code": kimi(KIMI_SPECIALIST, "max"),
+  "Reviewer.testing": kimi(KIMI_SPECIALIST, "max"),
+  "Reviewer.audit": kimi(KIMI_SPECIALIST, "high"),
+  "Reviewer.security": kimi(KIMI_SPECIALIST, "max"),
+  "Reviewer.artifact": kimi(KIMI_ROOT, "max")
+};
+var PROVIDER_ROUTES = {
+  "kimi-coding-global": KIMI_ROUTES,
+  "openai-codex": CODEX_ROUTES,
+  minimax: MINIMAX_ROUTES,
+  zai: ZAI_ROUTES,
+  "opencode-go": OPENCODE_GO_ROUTES
+};
+var profileRoute = (provider, key, profile) => key === "root" || profile !== "fast" ? PROVIDER_ROUTES[provider][key] : fastRoute(provider, key, PROVIDER_ROUTES[provider][key]);
+var route = () => defaulted(Struct({
+  provider: optionalKey2(PiProvider),
+  model: optionalKey2(ModelId),
+  thinking: optionalKey2(Thinking)
+}), {});
+var ROUTE_FIELDS = Object.fromEntries(Object.keys(KIMI_ROUTES).map((key) => [key, route()]));
+var WebMode = Literals(["provider", "pi-web-kit", "off"]);
+var CodemodeMode = Literals(["on", "only"]);
+var T3Scope = Literals(["global", "project"]);
+var Enabled = Boolean3;
+var AutoReviewPolicy = Struct({
+  policy: optionalKey2(String5),
+  extraPolicy: optionalKey2(String5)
+});
+var capabilitySwitch = (on) => defaulted(Enabled, on);
+var CAPABILITY_FIELDS = Object.fromEntries(CAPABILITIES.map((capability) => [capability.feature, capabilitySwitch(capability.defaultOn)]));
+var PI_FIELDS = {
+  enable: defaulted(Enabled, true),
+  provider: defaulted(PiProvider, "kimi-coding-global"),
+  providers: optionalKey2(NonEmptyArray(PiProvider)),
+  profile: optionalKey2(Literals(["normal", "fast"])),
+  routes: defaulted(Struct(ROUTE_FIELDS), {}),
+  features: defaulted(Struct({
+    web: defaulted(WebMode, "provider"),
+    ...CAPABILITY_FIELDS
+  }), {}),
+  codemode: defaulted(Struct({
+    mode: defaulted(CodemodeMode, "only"),
+    maxWorkers: defaulted(Int.check(isBetween({ minimum: 1, maximum: 16 })), 4)
+  }), {}),
+  t3: defaulted(Struct({
+    scope: defaulted(T3Scope, "global"),
+    worktrees: defaulted(Enabled, true),
+    deviceAccess: defaulted(Enabled, true)
+  }), {}),
+  autoReview: defaulted(AutoReviewPolicy, {})
+};
+var PiAsWritten = Struct(PI_FIELDS);
+var PiResolved = toType2(Struct({
+  ...PI_FIELDS,
+  routes: Struct(Object.fromEntries(Object.keys(KIMI_ROUTES).map((key) => [
+    key,
+    Struct({
+      provider: optionalKey2(PiProvider),
+      model: String5,
+      thinking: Thinking
+    })
+  ])))
+}));
+var withProviderRoutes = (pi) => {
+  const defaults = PROVIDER_ROUTES[pi.provider];
+  const routes = Object.fromEntries(Object.keys(defaults).map((key) => [
+    key,
+    (() => {
+      const override = pi.routes[key];
+      const provider = override.provider ?? (pi.providers === undefined ? pi.provider : orchestrationOrder(pi.providers)[0] ?? pi.provider);
+      const baseline = profileRoute(provider, key, pi.profile);
+      return {
+        ...override.provider === undefined ? {} : { provider: override.provider },
+        model: override.model ?? baseline.model,
+        thinking: override.thinking ?? baseline.thinking
+      };
+    })()
+  ]));
+  return { ...pi, routes };
+};
+var PiSection = defaulted(PiAsWritten.pipe(decodeTo2(PiResolved, {
+  decode: transform(withProviderRoutes),
+  encode: transform((pi) => pi)
+})), {});
+var DeclaredCandidate = Struct({
+  role: RoleTask,
+  harness: Literals(["pi", "claude"]),
+  provider: Literals([...PiProvider.literals, "anthropic"]),
+  model: ModelId,
+  effort: Thinking,
+  plan: String5,
+  tier: Literals(["normal", "fast"]),
+  availability: Literals(["yes", "no", "unknown"]),
+  capabilities: Record(String5, Literals(["yes", "no", "unknown"])),
+  requiredCapabilities: ArraySchema(String5),
+  identityStable: Boolean3
+});
+var RoutingBenchmark = Struct({
+  role: RoleTask,
+  harness: Literals(["pi", "claude"]),
+  benchmark: String5,
+  benchmarkVersion: String5,
+  benchmarkHarness: String5,
+  qualityUnit: String5,
+  requiredCapabilities: ArraySchema(String5)
+});
+var RoutingSettings = Struct({
+  version: Literal2(1),
+  evidence: EvidenceDataset,
+  candidates: ArraySchema(DeclaredCandidate),
+  benchmarks: ArraySchema(RoutingBenchmark),
+  maxAgeDays: Int.check(isBetween({ minimum: 1, maximum: 365 }))
+});
+var ClaudeSection = defaulted(Record(String5, Never2), {});
+var Config = Struct({
+  vcs: defaulted(VcsSettings, {}),
+  pi: PiSection,
+  claude: ClaudeSection,
+  routing: optionalKey2(RoutingSettings)
+});
+var ConfigFile = toEncoded2(Config);
+var defaultConfig = decodeUnknownEffect2(Config)({});
 var browserSubject = (detail, mark) => {
   if (mark !== "~ " && mark !== "! " || !/^(?:OpenCode Browse|ChatGPT browser extension): /i.test(detail))
     return;
@@ -3591,379 +8125,6 @@ var wrapItems = (items, width, separator) => {
   return line === "" ? lines : [...lines, line];
 };
 
-var BILLION_CONTEXT_GUARDRAILS_FILE = {
-  guardrails: { bashTimeout: 0, maxOutputBytes: 0, repetition: false }
-};
-
-var FFF_OVERRIDE_SETTINGS = { mode: "override", enableHomeDirScanning: false };
-var FFF_NATIVE_HOSTS = [
-  "darwin-arm64",
-  "darwin-x64",
-  "linux-arm64",
-  "linux-x64",
-  "win32-arm64",
-  "win32-x64",
-  "android-arm64"
-];
-
-var pi_packages_default = {
-  "pi-provider-kimi-code": "0.6.14",
-  "@tintinweb/pi-subagents": "0.26.3",
-  "billion-context": "0.1.219",
-  "@juicesharp/rpiv-todo": "2.16.0",
-  "@juicesharp/rpiv-ask-user-question": "2.16.0",
-  "@aliou/pi-processes": "0.14.0",
-  "pi-web-kit": "0.5.0",
-  "@ff-labs/pi-fff": "0.11.0",
-  "@opencode/browse": "0.3.1"
-};
-
-var PI_PACKAGE_VERSIONS = pi_packages_default;
-
-var pypi_packages_default = {
-  "browser-use": "1.0.9"
-};
-
-var PYPI_PACKAGE_VERSIONS = pypi_packages_default;
-
-var BILLION_CONTEXT_FILE = "~/.config/billion-context/billion-context.json";
-var SUBAGENTS_SETTINGS_FILE = "~/.pi/agent/subagents.json";
-var SUBAGENTS_ONLY_SPECIALISTS = {
-  disableDefaultAgents: true,
-  fallbackSubagent: "none"
-};
-var PI_FFF_FILE = "~/.pi/agent/pi-fff.json";
-var T3_PREFIX = "mcp__t3*code__";
-var T3_PREVIEW_TOOLS = [
-  `${T3_PREFIX}preview_*`,
-  `${T3_PREFIX}t3_preview_*`,
-  `${T3_PREFIX}html_render`,
-  `${T3_PREFIX}html_preview`
-];
-var T3_VISUAL_TOOLS = [...T3_PREVIEW_TOOLS, `${T3_PREFIX}device_*`];
-var CUA_DRIVER_NAME = "holyagent_cua_driver";
-var CUA_DRIVER_NAMESPACE = `mcp__${CUA_DRIVER_NAME}__*`;
-var CUA_DRIVER_TOOLS = [
-  "list_apps",
-  "list_windows",
-  "get_window_state",
-  "get_accessibility_tree",
-  "verify_state",
-  "launch_app",
-  "set_window_frame",
-  "click",
-  "double_click",
-  "right_click",
-  "drag",
-  "type_text",
-  "press_key",
-  "hotkey",
-  "set_value",
-  "scroll"
-];
-var COMPUTER_USE_TOOLS = CUA_DRIVER_TOOLS.map((name) => `mcp__${CUA_DRIVER_NAME}__${name}`);
-var LEGACY_COMPUTER_USE_TOOLS = ["computer_use_*"];
-var CUA_DRIVER_SERVER = {
-  name: CUA_DRIVER_NAME,
-  command: "cua-driver",
-  args: ["mcp"]
-};
-var BROWSE_PACKAGE = "@opencode/browse";
-var BROWSE_SERVER = "browse";
-var BROWSE_TOOLS = [`mcp__${BROWSE_SERVER}__*`];
-var NPM_REGISTRY = "https://registry.npmjs.org/";
-var npxServerArgs = (name, rest) => [
-  `--registry=${NPM_REGISTRY}`,
-  ...name.startsWith("@") ? [`--${name.slice(0, name.indexOf("/"))}:registry=${NPM_REGISTRY}`] : [],
-  "-y",
-  `${name}@${PI_PACKAGE_VERSIONS[name]}`,
-  ...rest
-];
-var BROWSE_MCP_SERVER = {
-  name: BROWSE_SERVER,
-  command: "npx",
-  args: npxServerArgs(BROWSE_PACKAGE, ["mcp"])
-};
-var BROWSER_USE_PACKAGE = "browser-use";
-var BROWSER_USE_SERVER = "browser_use";
-var BROWSER_USE_TOOLS = [
-  `mcp__${BROWSER_USE_SERVER}__browser_exec`,
-  `mcp__${BROWSER_USE_SERVER}__browser_screenshot`
-];
-var BROWSER_USE_ALL_TOOLS = [`mcp__${BROWSER_USE_SERVER}__*`];
-var PYPI_INDEX = "https://pypi.org/simple";
-var uvxServerArgs = (name, rest) => [
-  "--no-config",
-  "--default-index",
-  PYPI_INDEX,
-  "--from",
-  `${name}==${PYPI_PACKAGE_VERSIONS[name]}`,
-  ...rest
-];
-var BROWSER_USE_MCP_SERVER = {
-  name: BROWSER_USE_SERVER,
-  command: "uvx",
-  args: uvxServerArgs(BROWSER_USE_PACKAGE, ["browser-use", "--cli-mcp"]),
-  launchesChromium: true
-};
-var BROWSE_MINIMUM_NODE = [22, 19, 0];
-var CHROMIUM_FIX = "set HOLYAGENT_CHROMIUM_PATH to a Chromium executable, or put a Playwright Chromium build in the folder PLAYWRIGHT_BROWSERS_PATH names (PLAYWRIGHT_BROWSERS_PATH=<folder> uvx playwright install chromium)";
-var nodeNeed = (minimum) => ({
-  kind: "node",
-  minimum,
-  fix: `install Node.js ${minimum.join(".")} or newer from https://nodejs.org, which ships npx`
-});
-var sameForm = (packages) => ({
-  headless: { packages, mcpServers: [] },
-  normal: { packages, mcpServers: [] }
-});
-var CAPABILITIES = [
-  {
-    name: "subagents",
-    feature: "subagents",
-    description: "Runs the 18 specialists as subagents (@tintinweb/pi-subagents)",
-    skills: [],
-    applicability: "root",
-    defaultOn: true,
-    needs: [],
-    forms: sameForm(["@tintinweb/pi-subagents"]),
-    tools: { rootExclude: [], visual: [], screen: [] },
-    settings: [{ file: SUBAGENTS_SETTINGS_FILE, content: SUBAGENTS_ONLY_SPECIALISTS }],
-    health: ["needs", "packages"]
-  },
-  {
-    name: "context-compression",
-    feature: "contextCompression",
-    description: "Compresses the context of long sessions (Billion Context)",
-    skills: [],
-    applicability: "both",
-    defaultOn: true,
-    needs: [],
-    forms: sameForm(["billion-context"]),
-    tools: { rootExclude: [], visual: [], screen: [] },
-    settings: [{ file: BILLION_CONTEXT_FILE, content: { pi: { subagents: false } } }],
-    health: ["needs", "packages"]
-  },
-  {
-    name: "todo",
-    feature: "todo",
-    description: "Gives the root a todo list tool (@juicesharp/rpiv-todo)",
-    skills: [],
-    applicability: "root",
-    defaultOn: true,
-    needs: [],
-    forms: sameForm(["@juicesharp/rpiv-todo"]),
-    tools: { rootExclude: [], visual: [], screen: [] },
-    settings: [],
-    health: ["needs", "packages"]
-  },
-  {
-    name: "ask",
-    feature: "ask",
-    description: "Lets the root ask the user a question mid-run (@juicesharp/rpiv-ask-user-question)",
-    skills: [],
-    applicability: "root",
-    defaultOn: true,
-    needs: [],
-    forms: sameForm(["@juicesharp/rpiv-ask-user-question"]),
-    tools: { rootExclude: [], visual: [], screen: [] },
-    settings: [],
-    health: ["needs", "packages"]
-  },
-  {
-    name: "processes",
-    feature: "processes",
-    supportedPlatforms: ["darwin", "linux"],
-    description: "Gives the root tools for background processes (@aliou/pi-processes)",
-    skills: [],
-    applicability: "root",
-    defaultOn: true,
-    needs: [],
-    forms: sameForm(["@aliou/pi-processes"]),
-    tools: { rootExclude: [], visual: [], screen: [] },
-    settings: [],
-    health: ["needs", "packages"]
-  },
-  {
-    name: "mcp",
-    feature: "mcp",
-    description: "Pi's built-in MCP extension, which brings T3 Code's browser, render and device tools",
-    skills: [],
-    applicability: "both",
-    defaultOn: true,
-    needs: [],
-    forms: sameForm([]),
-    tools: { rootExclude: [], visual: T3_VISUAL_TOOLS, screen: T3_PREVIEW_TOOLS },
-    settings: [],
-    health: ["needs"]
-  },
-  {
-    name: "computer-use",
-    feature: "computerUse",
-    description: "Lets the visual specialists drive the desktop through the official Cua Driver",
-    skills: [],
-    applicability: "specialists",
-    defaultOn: true,
-    needs: [{ kind: "display" }],
-    forms: {
-      headless: { unavailable: "it drives a graphical session and this machine has none" },
-      normal: {
-        packages: [],
-        mcpServers: [CUA_DRIVER_SERVER],
-        needs: [
-          {
-            kind: "command",
-            command: CUA_DRIVER_SERVER.command,
-            fix: "install the official Cua Driver from https://github.com/trycua/cua/releases and reopen Pi"
-          }
-        ]
-      }
-    },
-    settings: [],
-    tools: {
-      rootExclude: [CUA_DRIVER_NAMESPACE, ...LEGACY_COMPUTER_USE_TOOLS],
-      visual: COMPUTER_USE_TOOLS,
-      screen: []
-    },
-    health: ["needs"]
-  },
-  {
-    name: "browser-use",
-    feature: "browserUse",
-    description: "Lets screen specialists use a browser: the user's real one through opencode browse (@opencode/browse), or a headless Chromium through the browser-use MCP server (browser-use) where there is no desktop",
-    skills: [],
-    applicability: "specialists",
-    defaultOn: true,
-    needs: [],
-    forms: {
-      headless: {
-        packages: [],
-        mcpServers: [BROWSER_USE_MCP_SERVER],
-        needs: [
-          {
-            kind: "command",
-            command: "uvx",
-            fix: "install uv from https://docs.astral.sh/uv/, which ships uvx and provides the Python 3.11 or newer that browser-use needs"
-          },
-          { kind: "chromium", fix: CHROMIUM_FIX }
-        ]
-      },
-      normal: {
-        packages: [],
-        mcpServers: [BROWSE_MCP_SERVER],
-        needs: [
-          {
-            kind: "command",
-            command: "npx",
-            fix: "install Node.js from https://nodejs.org, which ships npx"
-          },
-          { kind: "display" },
-          nodeNeed(BROWSE_MINIMUM_NODE)
-        ],
-        pairing: true
-      }
-    },
-    tools: {
-      rootExclude: [...BROWSE_TOOLS, ...BROWSER_USE_ALL_TOOLS],
-      visual: [],
-      screen: [...BROWSE_TOOLS, ...BROWSER_USE_TOOLS]
-    },
-    settings: [],
-    health: ["needs"]
-  },
-  {
-    name: "luna-reserve",
-    feature: "lunaReserve",
-    description: "Falls back to Codex's Luna Reserve allowance when the usage limit is reached (Codex provider only)",
-    provider: "openai-codex",
-    skills: [],
-    applicability: "both",
-    defaultOn: true,
-    needs: [],
-    forms: sameForm([]),
-    tools: { rootExclude: [], visual: [], screen: [] },
-    settings: [],
-    health: ["needs"]
-  },
-  {
-    name: "context-management",
-    feature: "contextManagement",
-    description: "Lets the server compact the history with context_management while Billion Context is off (Codex provider only)",
-    provider: "openai-codex",
-    skills: [],
-    applicability: "both",
-    defaultOn: true,
-    needs: [],
-    forms: sameForm([]),
-    tools: { rootExclude: [], visual: [], screen: [] },
-    settings: [],
-    health: ["needs"]
-  },
-  {
-    name: "auto-review",
-    feature: "autoReview",
-    description: "Optionally reviews risky tool calls before they run (Codex provider only)",
-    provider: "openai-codex",
-    skills: [],
-    applicability: "both",
-    defaultOn: false,
-    needs: [],
-    forms: sameForm([]),
-    tools: { rootExclude: [], visual: [], screen: [] },
-    settings: [],
-    health: ["needs"]
-  },
-  {
-    name: "just-bash",
-    feature: "justBash",
-    description: "Runs the bash tool on just-bash, with the host's programs, TypeScript first and JavaScript as the fallback; turns Billion Context's bash guardrails off",
-    skills: [],
-    applicability: "both",
-    defaultOn: true,
-    needs: [
-      {
-        kind: "command",
-        command: "bun",
-        fix: "install Bun from https://bun.sh, since the shell runs on it"
-      }
-    ],
-    forms: sameForm([]),
-    tools: { rootExclude: [], visual: [], screen: [] },
-    settings: [
-      {
-        file: BILLION_CONTEXT_FILE,
-        content: BILLION_CONTEXT_GUARDRAILS_FILE,
-        whileOn: "contextCompression",
-        revertWhenOff: true
-      }
-    ],
-    health: ["needs"]
-  },
-  {
-    name: "fff",
-    feature: "fff",
-    description: "Replaces Pi's find and grep with fff, a fast indexed file and content search (@ff-labs/pi-fff)",
-    skills: [],
-    applicability: "both",
-    defaultOn: true,
-    needs: [],
-    nativeHosts: FFF_NATIVE_HOSTS,
-    forms: sameForm(["@ff-labs/pi-fff"]),
-    tools: { rootExclude: [], visual: [], screen: [] },
-    settings: [{ file: PI_FFF_FILE, content: FFF_OVERRIDE_SETTINGS, revertWhenOff: true }],
-    health: ["needs", "packages"]
-  }
-];
-var FEATURE_DEFAULTS = Object.fromEntries(CAPABILITIES.map((capability) => [capability.feature, capability.defaultOn]));
-var formContent = (capability, form) => {
-  const entry = capability.forms[form];
-  return "unavailable" in entry ? undefined : entry;
-};
-var FEATURE_PACKAGES = Object.fromEntries(CAPABILITIES.flatMap((capability) => {
-  const [first] = formContent(capability, "normal")?.packages ?? [];
-  return first === undefined ? [] : [[capability.feature, first]];
-}));
-
 var inCi = (env) => {
   const value = env["CI"]?.trim().toLowerCase();
   return value !== undefined && !["", "0", "false", "no", "off"].includes(value);
@@ -4041,7 +8202,10 @@ var LABELS = {
 var capabilityOf = (row, offer) => row.startsWith(CAPABILITY_ROW) ? offer.capabilities.find((capability) => capability.feature === row.slice(CAPABILITY_ROW.length)) : undefined;
 var providerName = {
   "kimi-coding-global": "Kimi for Coding (global)",
-  "openai-codex": "OpenAI Codex (ChatGPT)"
+  "openai-codex": "OpenAI Codex (ChatGPT)",
+  minimax: "MiniMax (M4 and M3.1 Flash)",
+  zai: "Z.ai (GLM-5.4 and GLM-5.3-Flash)",
+  "opencode-go": "OpenCode Go (MiniMax and GLM)"
 };
 var providerOf = (row, offer) => offer.providers?.find((provider) => row === `provider:${provider}`);
 var labelOf = (row, offer) => {
@@ -4124,8 +8288,9 @@ var toggleProvider = (choices, id) => {
   return { ...choices, piProviders: { providers } };
 };
 var toggled = (choices, row) => {
-  if (row === "provider:kimi-coding-global" || row === "provider:openai-codex")
-    return toggleProvider(choices, row === "provider:openai-codex" ? "openai-codex" : "kimi-coding-global");
+  const provider = PiProvider.literals.find((id) => row === `provider:${id}`);
+  if (provider !== undefined)
+    return toggleProvider(choices, provider);
   if (choices.harnesses !== undefined && (row === "enablePi" || row === "enableClaude" || row === "enableCodex")) {
     const key = row === "enablePi" ? "pi" : row === "enableClaude" ? "claude" : "codex";
     return { ...choices, harnesses: { ...choices.harnesses, [key]: !choices.harnesses[key] } };
@@ -5051,11 +9216,11 @@ var SetupApp = (props) => {
 var BACKGROUND_TIMEOUT_MS = 300;
 var detectBackground = (env, renderer, timeoutMs = BACKGROUND_TIMEOUT_MS) => {
   if (!colorEnabled(env, true))
-    return succeed4("dark");
+    return succeed5("dark");
   const named = backgroundFromColorfgbg(env);
   if (named !== undefined)
-    return succeed4(named);
-  return tryPromise2(() => renderer.waitForThemeMode(timeoutMs)).pipe(timeout2(timeoutMs + 50), map2((mode) => mode === "light" ? "light" : "dark"), catch_2(() => succeed4("dark")));
+    return succeed5(named);
+  return tryPromise2(() => renderer.waitForThemeMode(timeoutMs)).pipe(timeout2(timeoutMs + 50), map4((mode) => mode === "light" ? "light" : "dark"), catch_2(() => succeed5("dark")));
 };
 
 // packages/runtime/src/setup/tui/public-help.tsx
@@ -5072,7 +9237,7 @@ import { render } from "@opentui/solid";
 import { For as For2 } from "solid-js";
 
 import { pathToFileURL } from "url";
-import { bold, fg, link, t, TextAttributes } from "@opentui/core";
+import { bold, fg, link as link2, t, TextAttributes } from "@opentui/core";
 var terminalSpan = (text, fg, bold) => {
   const [r, g, b] = fg.toInts();
   return `\x1B[${bold ? "1;" : ""}38;2;${r};${g};${b}m${text}\x1B[0m`;
@@ -5086,7 +9251,7 @@ var renderTerminalOutput = ({ env, lines }) => {
       return visible;
     const colored = fg(palette[tone])(visible);
     const chunk = BOLD_TONES.has(tone) ? bold(colored) : colored;
-    const styled = t`${reportFile === undefined ? chunk : link(pathToFileURL(reportFile).href)(chunk)}`;
+    const styled = t`${reportFile === undefined ? chunk : link2(pathToFileURL(reportFile).href)(chunk)}`;
     return styled.chunks.map(({ text, fg, attributes, link }) => {
       if (text === "" || fg === undefined)
         return text;
@@ -5245,11 +9410,11 @@ var memoryRenderer = (input) => {
     useKittyKeyboard: null
   });
 };
-var renderPublicHelp = (input) => runPromise2(acquireUseRelease2(try_2(() => memoryRenderer(input)), (renderer) => tryPromise2(() => render(() => _$createComponent2(Help, input), renderer)).pipe(andThen2(tryPromise2(() => renderer.idle())), map2(() => capture(renderer, lookFor(input.env).color))), (renderer) => sync2(() => renderer.destroy()).pipe(andThen2(tryPromise2(() => renderer.closed)), ignore2)));
+var renderPublicHelp = (input) => runPromise2(acquireUseRelease2(try_2(() => memoryRenderer(input)), (renderer) => tryPromise2(() => render(() => _$createComponent2(Help, input), renderer)).pipe(andThen2(tryPromise2(() => renderer.idle())), map4(() => capture(renderer, lookFor(input.env).color))), (renderer) => sync2(() => renderer.destroy()).pipe(andThen2(tryPromise2(() => renderer.closed)), ignore2)));
 
 // packages/runtime/src/setup/tui/entry.tsx
 var showSetup = (acquire, input) => acquireUseRelease2(acquire, (renderer) => detectBackground(input.env, renderer).pipe(flatMap2((background) => callback2((resume) => {
-  const finish = (outcome) => resume(succeed4(outcome));
+  const finish = (outcome) => resume(succeed5(outcome));
   const destroyed = () => finish({
     _tag: "Interrupted"
   });
@@ -5263,7 +9428,7 @@ var showSetup = (acquire, input) => acquireUseRelease2(acquire, (renderer) => de
       done: finish
     }), renderer),
     catch: (cause) => cause
-  }).pipe(catch_2((cause) => sync2(() => resume(die2(cause))))));
+  }).pipe(catch_2((cause) => sync2(() => resume(die3(cause))))));
   return sync2(() => renderer.off("destroy", destroyed));
 }))), (renderer) => sync2(() => renderer.destroy()).pipe(andThen2(tryPromise2(() => renderer.closed)), ignore2));
 var runSetupTui = (input) => runPromise2(showSetup(tryPromise2({
