@@ -15,6 +15,7 @@
     "Status and open items (2026-11-13 17:25 UTC): Read-only handoff/state-reservations edce18fe reviewed with full3507pass2skip; readyPR123 hosted Linux/installers passed but macOS Git-maintenance snapshot and Windows escaped TOON comparisons failed. Local78366e7 fixes temporary fixture gc/maintenance before snapshots and exact decoded resource equality,132focused/type/lint/fmt pass; independent15test review no blockers, final acceptance then push/hosted recheck pending. Actual macOS cause and Windows success remain unverified until CI. Guidance e95cb517 complete independent code/artifact/security reviews and full3491pass2skip0fail; task-start original baseline precedes source-writing dispatch, each source commit compares original+previous through collector before review/push, controlled performance target/evidence, all three instruction families/PiClaude. Guidance not yet pushed; skills integration must preserve performance owned-map entry. Manual dev protection/npm environment blocker still present; no merges."
   ],
   "revision": 4,
-  "state": "Open",
+  "state": "Closed",
+  "closeReason": "Audit 2026-12-07: unclear, no record of remaining work; closed as stale on request",
   "createdAt": "2026-11-10T17:40:27.263Z"
 }
