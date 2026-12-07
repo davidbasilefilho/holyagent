@@ -1,0 +1,59 @@
+{
+  "id": "assignment-0mxdi8mq4-enkq",
+  "intentId": "intent-0mxdi6hl6-td2g",
+  "intentRevision": 1,
+  "roleTask": "Worker.implementation",
+  "slug": "name-state-files-without-repeating-the",
+  "objective": "Name state files without repeating the record kind that their folder already names, and migrate existing state automatically on first use",
+  "state": "Running",
+  "scope": [],
+  "constraints": [
+    "Six specialists work in parallel on this 4-core machine, each in its own worktree. Run gates as PATH=$HOME/.local/bin:$PATH bunx --no-install mise run <task>. Run only the tests of the files you change (bun test <paths>), plus mise run check and mise run lint, and mise run build when plugin or instruction sources change. Never run mise run verify or the full mise run test: the root runs the full suite once per branch, one at a time. Leave no background process.",
+    "Use the existing migration runner and journal in packages/core/src/state (migration-*.ts) if they fit. Another specialist owns packages/core/src/state/tree.ts and lock.ts in parallel (git and lock performance): report any change you need there instead of making it."
+  ],
+  "criteria": [
+    {
+      "text": "An Intent folder is named <slug>-<id without the intent- prefix> and an Assignment file <role>-<slug>-<id without the assignment- prefix>.json; the same holds for any other record folder whose name repeats its records' kind (branches, pulls); the ids inside records and in every CLI input and output stay unchanged",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The first state access by the new CLI renames every old-named folder and file in place, under the state lock, idempotently; in branch state mode the rename is one commit on the state branch; readers find a record under either name, so a half-migrated tree still loads",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "A test builds a fixture with old names (nested assignments included), runs the migration and checks the new names, unchanged contents and a second run that changes nothing",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "The tests of the changed files, mise run check and mise run lint pass",
+      "blocking": true,
+      "dimension": "regressions"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "packages/core/src/state/layout.ts",
+    "packages/core/src/state/scan.ts",
+    "packages/core/src/state/store.ts",
+    "packages/core/src/state/files.ts",
+    "packages/core/src/state/migration-runner.ts",
+    "packages/core/src/state/migration-files.ts",
+    "packages/core/src/state/migration-index.ts",
+    "packages/core/src/state/migration-journal.ts",
+    "packages/core/src/state/migration-names.ts",
+    "packages/core/src/state/migration-names.test.ts",
+    "packages/core/tests",
+    "docs/state.md"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "high",
+    "startedAt": "2026-12-07T16:48:43.276Z"
+  },
+  "createdAt": "2026-12-07T16:48:43.276Z"
+}
