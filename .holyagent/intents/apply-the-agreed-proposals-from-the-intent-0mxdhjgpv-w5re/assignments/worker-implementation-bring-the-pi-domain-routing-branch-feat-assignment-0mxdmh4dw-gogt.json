@@ -5,7 +5,7 @@
   "roleTask": "Worker.implementation",
   "slug": "bring-the-pi-domain-routing-branch-feat",
   "objective": "Bring the Pi domain-routing branch feat/pi-providers (worktree /home/user/holyagent-pi-providers, one commit 08d29b0 adding the minimax-m4 family, MiniMax, OpenCode Go and Z.ai providers and domain routing) up to date with origin/dev, then add cache affinity and soonest-reset preference to Pi's mixed routing. First merge origin/dev (no rebase) and resolve conflicts: translate every requirement dev added since the branch point (for example R-PARALLEL, R-DELIVER, R-PR-TAKEOVER, R-REVIEW-INCREMENTAL, R-S-FINDING-BASIS, R-REPORT-MISSING, R-DESIGN-AVOID, R-VISUAL-AVOID, the hillclimb references) into every family the branch adds, following the requirements skill in .claude/skills/requirements and each family's guide.md, with coverage entries. Then implement: (a) cache affinity — once a session or Assignment has run on a provider and model, consecutive turns of that same thread stay on it while it stays eligible and available, so its prompt cache stays warm; (b) soonest reset — when several eligible providers among those the owner configured can serve a role equally, prefer the one whose quota window resets soonest, using reset times the providers already return (rate-limit response headers) or the Pi host already records, and fall back to the existing order when no reset time is known.",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [],
   "constraints": [
     "No version-control writes: leave the merge and changes staged and uncommitted with conflicts resolved; report changed paths. The root commits.",
@@ -47,7 +47,9 @@
     "agentId": "af7012cf2744ec4dc",
     "model": "sonnet",
     "effort": "high",
-    "startedAt": "2026-12-07T18:47:17.876Z"
+    "startedAt": "2026-12-07T18:47:17.876Z",
+    "finishedAt": "2026-12-07T19:05:20.592Z"
   },
+  "result": "Merged origin/dev into feat/pi-providers, translated dev's requirements into minimax-m4 and glm-5.4, and added cache affinity and soonest-reset preference; the root committed it (9d05560) and opened PR #245.\nevidence:\norigin/dev is merged with no conflict markers, and every requirement id in packages/runtime/src/instructions/requirements is translated and covered for every family in FAMILIES, including the families this branch adds: no conflict markers; requirements.test.ts 25 pass, instructions.test.ts 60 pass, scaffold.test.ts 5 pass over all six families; build has no drift.\nA thread that already ran on an eligible, available provider and model keeps it on its next turn: routing-affinity.test.ts covers keep, exhausted, unavailable and ineligible moves and the record file; failover.test.ts drives the real dispatch and gate twice and records the move reason.\nAmong equally eligible configured providers for a role, the one with the soonest known quota reset is chosen: routing-affinity.test.ts covers sooner-first, no known reset, one known reset, passed reset and cooling provider; reset times come only from headers via after_provider_response; no request is made.\nThe routing, provider, mixed-check, Pi, instructions, coverage, mirror and budget tests pass, including the Pi session-context budget: all listed suites exit 0; sessioncontext 29 pass, Pi session-context 17 pass; check, lint and fmt:check exit 0.\n",
   "createdAt": "2026-12-07T18:47:17.876Z"
 }
