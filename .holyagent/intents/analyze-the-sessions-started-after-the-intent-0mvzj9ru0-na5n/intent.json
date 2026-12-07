@@ -46,6 +46,7 @@
     "User (verbatim, pt-BR): depois pode dar merge — the root merges the ZeroVer and 0.2.0 PR once review accepts and CI is green."
   ],
   "revision": 11,
-  "state": "Open",
+  "state": "Closed",
+  "closeReason": "Audit 2026-12-07: landed ( PR #47 (stack rule) and PR #48 (high-effort root) merged to main 2026-10-30 and 2026-11-03 )",
   "createdAt": "2026-11-02T17:29:07.369Z"
 }
