@@ -3,7 +3,7 @@
   "slug": "hillclimb-performance-in-every-part-of",
   "objective": "Hillclimb performance in every part of HolyAgent that can become a bottleneck: hooks, the CLI, and anything else on a hot path",
   "requirements": [],
-  "revision": 4,
+  "revision": 5,
   "state": "Open",
   "goal": {
     "criteria": [
@@ -67,9 +67,22 @@
         "text": "Test purge like the maintainer's reference: remove every test that does not give a useful, clear signal (slow ones, ones using timers, ones testing trivial JS logic, ones confirming what types already confirm, duplicates), identified by a swarm of Haiku subagents per category, delivered as a ready PR with a massive reduction that makes tests run much faster with fewer useless failures and more signal",
         "source": "user",
         "kind": "check"
+      },
+      {
+        "id": "c10",
+        "text": "drop a skill de handoff, não tem por que se um agente consegue criar uma sessão nova",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c11",
+        "text": "The holyagent-cli handoff command, docs/handoff.md, its tests and every mention are removed; the state-branch push and the status kept in the Intent stay, renamed as state durability without the word handoff",
+        "source": "addition",
+        "why": "checkable",
+        "kind": "check"
       }
     ],
-    "issued": 9,
+    "issued": 11,
     "assumptions": [
       "The user is away; open choices take the recommended default and are reported"
     ]
