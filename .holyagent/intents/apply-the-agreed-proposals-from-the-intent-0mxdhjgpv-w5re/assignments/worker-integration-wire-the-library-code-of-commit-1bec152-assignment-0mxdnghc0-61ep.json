@@ -1,0 +1,57 @@
+{
+  "id": "assignment-0mxdnghc0-61ep",
+  "intentId": "intent-0mxdhjgpv-w5re",
+  "intentRevision": 4,
+  "roleTask": "Worker.integration",
+  "slug": "wire-the-library-code-of-commit-1bec152",
+  "objective": "Wire the library code of commit 1bec152 (branch feat/telemetry-report-tokens, worktree /home/user/holyagent-tele2, now on top of dev with the split bundles of #243) into the CLI and hooks: add 'holyagent-cli telemetry report' (text by default, --json, --top N) over loadRecords/telemetryReport; add 'holyagent-cli usage' (text, --json) over loadSessions/usageReport reading the Claude and Pi session files of the current user; add 'holyagent-cli context' (text, --json) over contextMeter with the installed Pi package folder when present; pass the current time to openIntentsNotice in the session-start hook so stale Intents are marked. Register each command in the right split profiles (engine/profiles, agent-commands, hook-commands as fits), the CLI help, the native catalog (packages/runtime/src/native/catalog.ts), docs (docs/telemetry.md and a usage/context section) and the parity tests. Export the Pi reminders from hooks/pi-context.ts and use them in meter.ts instead of its copy.",
+  "state": "Running",
+  "scope": [],
+  "constraints": [
+    "No version-control writes; report changed paths",
+    "No network, no other provider or subscription; read only local files the hosts already write",
+    "4-core machine shared with another writer: run only targeted tests one suite at a time, never the full suite or mise run verify; gates as PATH=$HOME/.local/bin:$PATH bunx --no-install mise run <task>; tests that call lease run must use their own TMPDIR"
+  ],
+  "criteria": [
+    {
+      "text": "telemetry report, usage and context run through holyagent-cli and the full CLI with text and --json output, matching the library renderings, covered by CLI tests and the split-entry parity tests",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The session-start notice marks an Intent idle for 7 days or more as stale through the real hook, covered by a hook test with a fixture Intent older than 7 days and one younger",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "usage output contains only counts, timestamps and provider and model names; a CLI test plants a secret and message text in fixture session files and checks neither appears",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The cloud gate and root-rules bundles do not load the new report, usage or meter modules (checked by the existing bundle-content test pattern), and every new command has a native catalog entry",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "Targeted tests pass (runtime cli, entry-profiles, telemetry, usage, context-meter, stale-intents, native-direct, integrations/claude open-intents and hooks); mise run build has no drift; mise run check, lint and fmt:check pass",
+      "blocking": true,
+      "dimension": "tests"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "packages",
+    "docs",
+    "scripts"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "agentId": "a3f6436b50b73bca6",
+    "model": "sonnet",
+    "effort": "medium",
+    "startedAt": "2026-12-07T19:14:47.617Z"
+  },
+  "createdAt": "2026-12-07T19:14:47.617Z"
+}
