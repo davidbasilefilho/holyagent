@@ -1,0 +1,62 @@
+{
+  "id": "assignment-0mxdd4uch-bxqj",
+  "intentId": "intent-0mxdb1ls4-0vr9",
+  "intentRevision": 6,
+  "roleTask": "Librarian.research",
+  "slug": "collect-from-four-named-public-sources",
+  "objective": "Collect, from four named public sources, the cost and quality data that HolyAgent's per-role model routing will use on Pi, Claude Code and Codex, and relate subscription cost to quality per model and reasoning effort. Models: OpenAI Codex gpt-6.2-sol, gpt-6.1-sol if it exists, gpt-6.2-astra if it exists, gpt-6.1-terra, gpt-6-luna; Kimi K3.1 Pro and kimi-for-coding; MiniMax M4 and MiniMax M3.1 Flash; GLM-5.4 and GLM-5.3-Flash; Claude Fable 5.2, Opus 5.5, Sonnet 5.5 and Haiku 5.5. Sources: (1) mypriors.com — ONLY the subscription cost per task by reasoning effort and plan for each provider and model (no API prices, no MyPriors quality leaderboards); (2) Artificial Analysis Coding Agent Index (artificialanalysis.ai/agents/coding-agents and its per-harness pages: Pi, Codex, Claude Code, Kimi Code CLI, others) — index score per model, effort and harness with version; (3) whichai.dev — frontend/visual judgments; (4) arena.ai leaderboards: https://arena.ai/leaderboard/code/webdev, https://arena.ai/leaderboard/code/webdev/3d, https://arena.ai/leaderboard/agent/task-feedback, https://arena.ai/leaderboard/agent/steerability, https://arena.ai/leaderboard/chat/vision, plus any other arena.ai leaderboard relevant to coding, writing/creative writing, debugging or agentic work. Context, not a hypothesis to confirm: the maintainer's own ranking is MiniMax M4 beats Kimi K3.1 Pro except in writing; MiniMax wins visual and cheap work; Kimi K3.1 Pro wins writing; Codex models win the rest; GLM-5.4 sits above gpt-6.1-terra and below the Sol models for debugging, reviewing and some implementation; MiniMax M4 beats GLM-5.4 in visual and orchestration. Report where data agrees or disagrees with each point, without bending data toward it.",
+  "state": "Running",
+  "scope": [],
+  "constraints": [],
+  "criteria": [
+    {
+      "text": "Every number cites the exact source URL, the leaderboard or index version where shown, the retrieval date, and for costs the plan, tier and region",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "mypriors.com data is limited to subscription cost per task by reasoning effort and plan; API prices and other MyPriors metrics are excluded",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "A table per source lists every listed model found, with model, effort, harness and score or cost, and each model the source lacks is marked absent",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "A combined table relates subscription cost per task to AA index quality (quality per dollar) for each model and effort where both exist, with the arithmetic shown",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Each point of the maintainer's ranking is marked supported, contradicted or not covered, with the evidence",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "A per-domain summary (visual or frontend, writing, debugging, review, implementation, orchestration or steerability, cheap or light work) names the best model per harness by the data, separating sourced facts from inference",
+      "blocking": false,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Read-only: no repository edits; fetch failures and blocked sites are named, never filled with estimates or memory",
+      "blocking": true,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "serves": [
+    "c20",
+    "c21"
+  ],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "medium",
+    "startedAt": "2026-12-07T14:25:48.450Z"
+  },
+  "createdAt": "2026-12-07T14:25:48.450Z"
+}
