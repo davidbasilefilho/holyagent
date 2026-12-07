@@ -29,6 +29,7 @@
     "User (2026-10-26): \"merge once ready\" for the docs and tool-policy PR — merge it once CI is green on its head and no review blocker is open."
   ],
   "revision": 7,
-  "state": "Open",
+  "state": "Closed",
+  "closeReason": "Audit 2026-12-07: landed ( PRs #24, #25, #26 merged to main 2026-10-26 )",
   "createdAt": "2026-10-26T12:01:23.896Z"
 }

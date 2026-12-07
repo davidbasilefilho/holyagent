@@ -5,7 +5,7 @@
   "roleTask": "Worker.implementation",
   "slug": "make-the-sessionstart-hook-give-the-root",
   "objective": "Make the SessionStart hook give the root rules to a session on legacy-only state and tell a main thread that is not the holyagent agent to read the root prompt and run all work through Intents and Assignments, and reinforce that rule wherever a session reliably reads it.",
-  "state": "Ready",
+  "state": "Cancelled",
   "scope": [
     "Repository: /home/user/holyagent, branch claude/friendly-carson-g8dudb. The hook is packages/runtime/src/cli/hook.ts (`session-start`: today it returns nothing without a .holyagent folder, and prepends ROOT_CORE when payload.agent_type is not holyagent / holyagent:holyagent); the context builder is packages/runtime/src/cli/sessioncontext.ts (CONTEXT_BUDGET 9000, SESSION_REMINDER last); the core is packages/runtime/src/instructions/claude-5.5/root-core.ts (capped at 4,000 characters by a test); the reminder is packages/runtime/src/instructions/claude-5.5/session-reminder.md; requirements.md is the model-agnostic source every instruction set is written from (change a behavior there first). Docs: docs/hooks.md describes session-start.",
     "Reproduction this fixes: a cloud session on a project with `.holyclaude/` (4 Intents, 1104 Assignments) and no `.holyagent/` started as the default agent, not as holyagent; the hook printed nothing, so the session got no root rules and committed with raw git, implemented in the main thread and opened no Intent until the user complained. The same happened in the session that is writing this brief, on this repository with `.holyagent/` present: the main thread was not the holyagent agent and acted without the root rules until the user said so twice ('não POSSO sempre ter que falar para o root seguir as regras dele mesmo').",
@@ -80,5 +80,6 @@
   ],
   "dependencies": [],
   "independentFrom": [],
+  "result": "work landed",
   "createdAt": "2026-10-26T12:02:31.464Z"
 }
