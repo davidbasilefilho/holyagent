@@ -32,7 +32,7 @@ import {
   ROOT_PLUGIN_DIRECTORY,
   SKILLS_FOLDER,
 } from "./files.ts"
-import { bundleSplit } from "./split.ts"
+import { bundleSplit, CHUNK_FOLDER } from "./split.ts"
 
 /** The marketplace file at the repository root. */
 export const MARKETPLACE_PATH = ".claude-plugin/marketplace.json"
@@ -344,10 +344,11 @@ const scripts = async (): Promise<ReadonlyArray<GeneratedFile>> => {
       content: [shebang, `# ${generatedNote(`${SOURCES}/wrapper.sh`)}`, ...wrapper].join("\n"),
       executable: true,
     },
-    {
-      path: inPlugin("scripts/empty-bunfig.toml"),
+    // A chunk finds the empty config in its own folder, as the entries do in theirs.
+    ...["scripts/empty-bunfig.toml", `scripts/${CHUNK_FOLDER}/empty-bunfig.toml`].map((path) => ({
+      path: inPlugin(path),
       content: `# ${generatedNote(`${SOURCES}/empty-bunfig.toml`)}\n${toml}`,
-    },
+    })),
     { path: inPlugin("scripts/holyagent.js"), content: await bundle(CLI_SOURCE) },
     ...(await agentCli()),
     { path: inPlugin("scripts/hook.js"), content: await bundle(HOOK_SOURCE) },
