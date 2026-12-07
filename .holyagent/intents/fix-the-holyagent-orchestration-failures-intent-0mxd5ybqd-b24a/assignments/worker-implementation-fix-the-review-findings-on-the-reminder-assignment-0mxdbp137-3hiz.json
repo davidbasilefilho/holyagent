@@ -1,0 +1,76 @@
+{
+  "id": "assignment-0mxdbp137-3hiz",
+  "intentId": "intent-0mxd5ybqd-b24a",
+  "intentRevision": 15,
+  "roleTask": "Worker.implementation",
+  "slug": "fix-the-review-findings-on-the-reminder",
+  "objective": "Fix the review findings on the reminder and cloud setup, make cloud setup per harness, add the answer-what-was-asked rule, update every dependency and stop pinning exact host versions.",
+  "state": "Running",
+  "scope": [
+    "Work only in /home/user/holyagent-wip-fixround (branch wip/fixround). Findings to fix are in /tmp/claude-0/s/241117338394/scratchpad/report-sec.md (security) and /tmp/claude-0/s/241117338394/scratchpad/report-code.md (code review); the Codex Cloud and Pi facts are in /tmp/claude-0/s/241117338394/scratchpad/report-lr.md.",
+    "Reminder: reminderText marks state text as project data (reuse DATA_NOTICE) and caps each objective like sessioncontext.ts; readCounts falls back to {} on a corrupt snoozes.json; --stops gets an upper bound; the native catalog reason for intent resume is right; one shared real-directory (no symlink) check guards the state worktree's local/ folder for every writer. The Stop hook stays silent while a child cloud session created through mcp__claude-code-remote__create_session is still running: record each child from a PostToolUse hook on that tool and treat it as running until a later check shows it ended (archived, or a status the payload or a cheap local signal can prove), erring toward silence, with tests and docs/hooks.md.",
+    "Cloud setup per harness: Claude Code cloud uses setup claude (fix /holyagent:setup --cloud, which the plugin's internal setup command rejects: packages/runtime/src/cli/setup.ts flags near 406-418 and the target condition near 582); pin CLOUD_SETUP_COMMAND to the built version and guard bunx against a repository bunfig/.npmrc. Codex Cloud has no documented detection signal, so the Codex route stays the explicit setup codex cloud --apply in the environment's setup script; document both routes side by side. Pi has no cloud.",
+    "Instructions (requirements skill, all four families, coverage.ts): when the user asks for something, the final message answers exactly that, not only talk about it; when the answer needs checking first, say right away that you will check and list it, then deliver it in a later final message. User's words: 'eu pedi um negócio, você falou sobre mas não respondeu o que pedi nem falou ah vou verificar e listar aqui'.",
+    "Dependencies and host versions: run mise run deps:update (the documented updater only). Replace every exact Pi host version check (packages/integrations/pi/src/extension.ts TRACKED_HOST_VERSION, native-tools.ts:42, wait-for-agents.ts:202, tool-aliases.ts:32) with feature detection or a range that works on the latest Pi (1.8.0), keeping fail-closed behavior where the feature is missing, with tests. Audit Claude Code and Codex integrations for exact host version pins and remove any (documented minimum versions are fine)."
+  ],
+  "constraints": [
+    "Follow AGENTS.md (Effect, Effect Schema, Bun APIs, JSDoc, version rule, dependency rule). Do not bump the version. Run PATH=$HOME/.local/bin:$PATH bunx --no-install mise run build and mise run verify. No version-control writes, no edits under .git/ or .holyagent/; report changed paths."
+  ],
+  "criteria": [
+    {
+      "text": "Every security and code review finding listed in the scope is fixed with a test, or reported with the reason it was not",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The Stop reminder stays silent while a child cloud session this session created is still running, with tests",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "/holyagent:setup --cloud works in the Claude plugin, the cloud command is version-pinned and guarded, and the docs describe the Claude Code and Codex Cloud routes per harness",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Every family's instructions require the final message to answer exactly what the user asked, or to say up front that it will check and list it and then deliver it",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "mise run deps:update has run, no exact Pi, Claude Code or Codex host version check remains, and the Pi features work on Pi 1.8.0 per tests",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "mise run build and mise run verify pass",
+      "blocking": true,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "packages",
+    "scripts",
+    "docs",
+    "mise.toml",
+    "package.json",
+    "bun.lock",
+    ".github/workflows"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "serves": [
+    "c22",
+    "c23",
+    "c24",
+    "c25"
+  ],
+  "specialist": {
+    "agentId": "a12d9cb14268a9011",
+    "model": "sonnet",
+    "effort": "high",
+    "startedAt": "2026-12-07T13:45:31.076Z"
+  },
+  "createdAt": "2026-12-07T13:45:31.076Z"
+}
