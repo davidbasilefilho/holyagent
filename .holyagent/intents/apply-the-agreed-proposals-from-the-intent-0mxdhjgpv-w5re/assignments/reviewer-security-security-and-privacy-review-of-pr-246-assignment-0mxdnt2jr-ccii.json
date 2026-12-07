@@ -1,0 +1,30 @@
+{
+  "id": "assignment-0mxdnt2jr-ccii",
+  "intentId": "intent-0mxdhjgpv-w5re",
+  "intentRevision": 4,
+  "roleTask": "Reviewer.security",
+  "slug": "security-and-privacy-review-of-pr-246",
+  "objective": "Security and privacy review of PR #246 (branch feat/telemetry-report-tokens, worktree /home/user/holyagent-tele2, diff vs origin/dev excluding generated dist): holyagent-cli usage reads Claude Code transcripts (~/.claude/projects/**/*.jsonl) and Pi session files; telemetry report reads local telemetry records; context reads instruction sizes. Check that no message text, tool input, path, key or other secret can reach the output or any file, that hostile or huge session files cannot hang or exhaust memory, that symlinks or paths outside the expected folders are not followed, and that nothing is sent over the network.",
+  "state": "Running",
+  "scope": [],
+  "constraints": [
+    "Read-only"
+  ],
+  "criteria": [
+    {
+      "text": "Every finding traces a source to a sink with file and line, a concrete leak or denial-of-service scenario and its basis (run or read only); leaks of message text or secrets through model or provider names, path following, and file size handling are checked explicitly",
+      "blocking": true,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "high",
+    "startedAt": "2026-12-07T19:24:34.983Z"
+  },
+  "createdAt": "2026-12-07T19:24:34.983Z"
+}
