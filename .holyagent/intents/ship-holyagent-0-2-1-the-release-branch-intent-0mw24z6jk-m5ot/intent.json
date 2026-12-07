@@ -30,6 +30,7 @@
     "Decision (maintainer, later): fix every remaining fixable review leftover on a follow-up branch into integration, and merge every PR, the integration to main PR included, as soon as it is merge-ready."
   ],
   "revision": 5,
-  "state": "Open",
+  "state": "Closed",
+  "closeReason": "Audit 2026-12-07: landed ( PRs #57 to #65 into release/0.2.1; release PR #66 merged to main 2026-11-05 )",
   "createdAt": "2026-11-04T13:12:17.120Z"
 }
