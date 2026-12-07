@@ -1,0 +1,45 @@
+{
+  "id": "intent-0mxdewz74-r1mr",
+  "slug": "hillclimb-performance-in-every-part-of",
+  "objective": "Hillclimb performance in every part of HolyAgent that can become a bottleneck: hooks, the CLI, and anything else on a hot path",
+  "requirements": [],
+  "revision": 1,
+  "state": "Open",
+  "goal": {
+    "criteria": [
+      {
+        "id": "c1",
+        "text": "faça também hillclimb de desempenho em cada parte do projeto: hooks, cli, qualquer coisa que possa virar gargalo",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c2",
+        "text": "Wall time per hook invocation (SessionStart, PreToolUse, PostToolUse, Stop and the others) and per common CLI command (status, assignment dispatch/close, intent update, vcs commit), measured cold and warm over repeated runs against a recorded baseline",
+        "source": "addition",
+        "why": "checkable",
+        "kind": "metric",
+        "threshold": "p50 -20%"
+      },
+      {
+        "id": "c3",
+        "text": "Behavior unchanged: mise run verify passes and outputs of the measured commands and hooks match the baseline",
+        "source": "addition",
+        "why": "guardrail",
+        "kind": "check"
+      },
+      {
+        "id": "c4",
+        "text": "Each kept change carries its before and after numbers, sample count and noise, and a regression check where one is practical",
+        "source": "addition",
+        "why": "checkable",
+        "kind": "check"
+      }
+    ],
+    "issued": 4,
+    "assumptions": [
+      "The user is away; open choices take the recommended default and are reported"
+    ]
+  },
+  "createdAt": "2026-12-07T15:15:40.721Z"
+}
