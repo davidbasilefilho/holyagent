@@ -1,6 +1,6 @@
 {
   "name": "iteration",
-  "version": "0.4.4",
+  "version": "0.4.5",
   "description": "Build, fix, improve or coordinate multi-step work toward any verifiable, comparable or observable outcome (performance, security, visual, behavior, factual accuracy, documentation, a new project) with small reversible steps judged against fixed criteria and a baseline, keeping only gains the evidence supports.",
   "author": {
     "name": "davidbasilefilho"
