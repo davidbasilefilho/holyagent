@@ -134,7 +134,13 @@
     "issued": 18,
     "assumptions": [
       "Running work that suppresses the reminder includes the session's own foreground and background tasks and its children (subagents, workflows, child cloud sessions); user: 'mas naquela sessão ou sendo filho dessa sessão' and 'é importante não dar esse lembrete quando tem tarefa rodando'."
-    ]
+    ],
+    "baseline": {
+      "summary": "dev 12ef606 plugin 0.4.4: observed failures B1-B7, one failing test, no idle reminder, snooze, park, user-busy return questions",
+      "evidence": "/tmp/claude-0/s/241117338394/scratchpad/baseline.md",
+      "revision": 9,
+      "at": "2026-12-07T11:20:46.013Z"
+    }
   },
   "createdAt": "2026-12-07T11:04:47.078Z"
 }
