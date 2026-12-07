@@ -3,7 +3,7 @@
   "slug": "hillclimb-holyagent-s-mixed-provider",
   "objective": "Hillclimb HolyAgent's mixed-provider routing on Pi and add the MiniMax (MiniMax M4 and M3.1 Flash, through MiniMax's official Pi support and its provider extensions where they exist), OpenCode Go and Z.ai providers.",
   "requirements": [],
-  "revision": 1,
+  "revision": 2,
   "state": "Open",
   "goal": {
     "criteria": [
@@ -46,10 +46,54 @@
         "source": "addition",
         "why": "guardrail",
         "kind": "check"
+      },
+      {
+        "id": "c7",
+        "text": "fast não devia trocar o root, mas sim os especialistas",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c8",
+        "text": "Escolha por papel",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c9",
+        "text": "Failover",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c10",
+        "text": "Config misto correto",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c11",
+        "text": "não dá pra incluir o mcp? o holyagent no pi não tem plugin pra suporte a mcp? se não tiver pega o mais robusto, moderno, e ergonomico/eficiente",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c12",
+        "text": "Famílias novas",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c13",
+        "text": "o glm também suportaria só o glm 5.3 flash e o glm 5.4, assim como minimax somente o m3.1 flash e m4 e etc.",
+        "source": "user",
+        "kind": "check"
       }
     ],
-    "issued": 6,
-    "assumptions": []
+    "issued": 13,
+    "assumptions": [
+      "Pi has built-in MCP (builtin:mcp, /mcp, --no-mcp; docs/pi/extensions.md:100,133), which HolyAgent already uses for T3 Code and Cua Driver, so the official MiniMax Coding Plan MCP (and Z.ai's official MCPs, for parity) go in through it with no community wrapper."
+    ]
   },
   "createdAt": "2026-12-07T13:27:18.148Z"
 }
