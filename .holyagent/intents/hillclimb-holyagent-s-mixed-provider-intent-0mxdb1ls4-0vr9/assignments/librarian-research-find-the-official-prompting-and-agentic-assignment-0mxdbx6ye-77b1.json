@@ -1,0 +1,37 @@
+{
+  "id": "assignment-0mxdbx6ye-77b1",
+  "intentId": "intent-0mxdb1ls4-0vr9",
+  "intentRevision": 3,
+  "roleTask": "Librarian.research",
+  "slug": "find-the-official-prompting-and-agentic",
+  "objective": "Find the official prompting and agentic-coding guidance for MiniMax M4 / M3.1 Flash and for GLM-5.4 / GLM-5.3-Flash, so HolyAgent can write a minimax and a glm instruction family guide.",
+  "state": "Running",
+  "scope": [
+    "Official sources only: MiniMax platform docs (platform.minimax.io), MiniMax blog and GitHub (MiniMax-AI), Z.ai docs (docs.z.ai) and Zhipu/Z.ai GitHub. Look for system prompt guidance, tool-calling behavior and format, reasoning or thinking control (interleaved thinking, effort levels, how thinking content must be passed back), known failure modes in agentic coding, recommended sampling, instruction-following style (literal vs inferential, emphasis, XML tags or markdown), context handling, and anything the vendor says about Pi, Claude Code or other coding agents. Also read packages/runtime/src/instructions/kimi-k3.1/guide.md and gpt-6.2/guide.md in /home/user/holyagent-pi-providers to see what a family guide covers, and map each guide point to what the vendor says."
+  ],
+  "constraints": [
+    "Separate sourced facts (URL and quote) from inference. Make no edits."
+  ],
+  "criteria": [
+    {
+      "text": "For each of MiniMax M4 and GLM-5.4 (and their flash models), reports the vendor's guidance on system prompts, tool calling, thinking control and agentic-coding failure modes, each with an official source, or states that none is published",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Maps every point of the existing family guides (kimi-k3.1, gpt-6.2) to what each vendor says, marking points with no vendor guidance",
+      "blocking": true,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "medium",
+    "startedAt": "2026-12-07T13:51:51.926Z"
+  },
+  "createdAt": "2026-12-07T13:51:51.926Z"
+}
