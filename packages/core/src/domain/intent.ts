@@ -13,6 +13,7 @@ import { IntentId } from "./ids.ts"
 import { decodeInput } from "./input.ts"
 import { Revision, Text, TextList, Timestamp } from "./primitives.ts"
 import { type Change, findIntent, type Project, requireOpen } from "./project.ts"
+import { Parked, Snooze } from "./reminder.ts"
 import { Slug, slugOf } from "./slug.ts"
 import { type Registry, releaseSpecialist } from "./specialists.ts"
 
@@ -36,6 +37,10 @@ export const Intent = Schema.Struct({
   state: IntentState,
   closeReason: Schema.optionalKey(Text),
   goal: Schema.optionalKey(Goal),
+  /** The user's approved snooze of the end-of-work reminder; absent when there is none. */
+  snooze: Schema.optionalKey(Snooze),
+  /** The user's approval to leave the Intent open with no reminder until resumed. */
+  parked: Schema.optionalKey(Parked),
   createdAt: Timestamp,
 }).check(
   Schema.makeFilter((intent) =>
@@ -186,7 +191,9 @@ export const closeIntent = (
         : own
             .filter((row) => row.state === "Ready" || row.state === "Running")
             .map((row) => settle(row, "Cancelled", closing.drop ?? "", now))
-    const intent: Intent = { ...current, state: "Closed", closeReason: closing.reason }
+    // A closed Intent needs no reminder, so what the user approved for it goes with it.
+    const { snooze: _snooze, parked: _parked, ...kept } = current
+    const intent: Intent = { ...kept, state: "Closed", closeReason: closing.reason }
     return {
       intent,
       intents: [intent],

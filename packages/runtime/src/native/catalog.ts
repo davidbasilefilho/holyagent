@@ -34,6 +34,12 @@ const hook = {
   reason: "Host hook payloads require the host lifecycle, not a model tool call.",
 } as const
 
+const reminderApproval = {
+  kind: "unsupported",
+  reason:
+    "Silencing the end-of-work reminder needs the user's own answer in --user-answer, which the CLI takes; a native call has no equivalent approval contract.",
+} as const
+
 /** Every CLI identity is classified, with unknown operations denied. */
 export const CAPABILITIES: Readonly<Record<string, Capability>> = {
   "intent create": supported(intent.schemas.create, intent.create),
@@ -44,6 +50,9 @@ export const CAPABILITIES: Readonly<Record<string, Capability>> = {
   "intent close": supported(intent.schemas.close, intent.close),
   "intent reopen": supported(intent.schemas.reopen, intent.reopen),
   "intent use": supported(intent.schemas.use, intent.use),
+  "intent snooze": reminderApproval,
+  "intent park": reminderApproval,
+  "intent resume": reminderApproval,
   "assignment create": supported(assignment.schemas.create, assignment.create),
   "assignment dispatch": supported(assignment.schemas.dispatch, assignment.dispatch),
   "assignment start": supported(assignment.schemas.start, assignment.start),
@@ -53,6 +62,7 @@ export const CAPABILITIES: Readonly<Record<string, Capability>> = {
   "assignment reports": supported(assignment.schemas.reports, assignment.reports),
   "assignment show": supported(assignment.schemas.show, assignment.show),
   "assignment list": supported(assignment.schemas.list, assignment.list),
+  "assignment snooze": reminderApproval,
   plan: supported(overviewSchemas.plan, plan),
   status: supported(
     overviewSchemas.status,
@@ -98,6 +108,7 @@ export const CAPABILITIES: Readonly<Record<string, Capability>> = {
   "hook session-start": hook,
   "hook root-rules": hook,
   "hook agent-launch": hook,
+  "hook stop-reminder": hook,
   "hook subagent-start": hook,
   "hook commit-msg": hook,
   "hook workflow": hook,

@@ -92,6 +92,24 @@
           }
         ]
       }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bun",
+            "args": [
+              "--no-env-file",
+              "--config=${CLAUDE_PLUGIN_ROOT}/scripts/empty-bunfig.toml",
+              "${CLAUDE_PLUGIN_ROOT}/scripts/holyagent.js",
+              "hook",
+              "stop-reminder"
+            ],
+            "timeout": 10
+          }
+        ]
+      }
     ]
   }
 }

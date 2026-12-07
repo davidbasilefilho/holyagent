@@ -191,7 +191,7 @@ export const RULES_GATE_SKIPPED_TOOLS: ReadonlyArray<string> = [
 export const RULES_GATE_MATCHER = `^(?!(?:${RULES_GATE_SKIPPED_TOOLS.join("|")})$)`
 
 /**
- * The four hooks. The session hook adds the state of the project (and, after a resume or
+ * The five hooks. The session hook adds the state of the project (and, after a resume or
  * compaction, the reconcile result). The rules hook, on the first prompt of a main thread that did
  * not get the rules at its start (the session hook's output can arrive late or never), adds them
  * once; in a claude.ai cloud session, where the plugin's hooks can join after the first prompt, it
@@ -200,7 +200,9 @@ export const RULES_GATE_MATCHER = `^(?!(?:${RULES_GATE_SKIPPED_TOOLS.join("|")})
  * version-control rules in their agent file. The workflow hook runs `onFailure: block`, because a
  * failure there would let an unvetted workflow through unexamined. The PostToolUse hook records the
  * agent of a dispatched launch, runs only for the Agent tool, and reports its own failures to the
- * root as context, since it authorizes nothing.
+ * root as context, since it authorizes nothing. The Stop hook reminds the root of the Intents and
+ * Assignments its session left open, only when the host reports nothing running; it blocks nothing
+ * and a failure in it is silent, so it has no `onFailure`.
  */
 const hooks = (): GeneratedFile => ({
   path: inPlugin("hooks/hooks.json"),
@@ -224,6 +226,7 @@ const hooks = (): GeneratedFile => ({
         },
       ],
       PostToolUse: [{ matcher: "Agent", hooks: [hookCommand("agent-launch")] }],
+      Stop: [{ hooks: [hookCommand("stop-reminder")] }],
     },
   }),
 })

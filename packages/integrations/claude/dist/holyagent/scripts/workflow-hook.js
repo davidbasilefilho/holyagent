@@ -5891,6 +5891,19 @@ var WHOLE_TREE = ".";
 var ownershipProblem = (path) => path === WHOLE_TREE ? undefined : pathProblem(path);
 var OwnershipPath = String5.check(makeFilter2((path) => ownershipProblem(path) ?? undefined));
 
+var Snooze = Struct({
+  stops: Int.check(isGreaterThanOrEqualTo2(1)),
+  userAnswer: Text,
+  at: Timestamp
+});
+var Parked = Struct({
+  reason: Text,
+  userAnswer: Text,
+  at: Timestamp
+});
+var SnoozeInput = Struct({ stops: Snooze.fields.stops, userAnswer: Text });
+var ParkInput = Struct({ reason: Text, userAnswer: Text });
+
 var Role = Literals(["Explorer", "Librarian", "Worker", "Reviewer"]);
 var Task = Literals([
   "map",
@@ -6067,6 +6080,7 @@ var fields = {
   specialist: optionalKey2(Specialist),
   result: optionalKey2(Text),
   acceptance: optionalKey2(Acceptance),
+  snooze: optionalKey2(Snooze),
   createdAt: Timestamp
 };
 var coherenceProblem = (row) => {
@@ -6302,7 +6316,10 @@ var Payload = Struct({
   session_id: optionalKey2(String5),
   hook_event_name: optionalKey2(String5),
   source: optionalKey2(String5),
-  tool_response: optionalKey2(Unknown2)
+  tool_response: optionalKey2(Unknown2),
+  stop_hook_active: optionalKey2(Unknown2),
+  background_tasks: optionalKey2(Unknown2),
+  session_crons: optionalKey2(Unknown2)
 });
 
 var stdin = suspend2(() => process.stdin.isTTY ? fail5(new StdinMissing({ reason: "stdin is a terminal" })) : tryPromise2({
