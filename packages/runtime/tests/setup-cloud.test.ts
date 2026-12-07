@@ -5,6 +5,7 @@ import { Effect } from "effect"
 
 import { StdinMissing } from "../src/cli/errors.ts"
 import { run } from "../src/cli/program.ts"
+import { CLOUD_SETUP_COMMAND } from "../src/setup/settings.ts"
 import { installPrograms, scratch } from "./setup-fixture.ts"
 
 let home: string
@@ -61,7 +62,7 @@ const BASE = {
   attribution: { commit: "", pr: "", sessionUrl: false },
   subagentPromptCacheTtl: "1h",
 }
-const SCRIPT = "bunx --bun holyagent@latest setup claude --cloud --non-interactive"
+const SCRIPT = CLOUD_SETUP_COMMAND
 
 describe("holyagent setup claude --cloud", () => {
   test("in an empty HOME writes the keys and the compaction default, no marketplace or plugin entry, and never prompts", async () => {
@@ -235,5 +236,42 @@ describe("holyagent doctor in a claude.ai cloud session", () => {
     const result = await internalCli(["doctor"])
     expect(result.stdout).toContain("run /holyagent:setup, or `holyagent doctor --fix`")
     expect(result.stdout).not.toContain(SCRIPT)
+  })
+})
+
+describe("the cloud command the environment runs", () => {
+  test("names the version this build ships, never latest, and runs from the home directory", () => {
+    const { version } = require("../../../package.json") as { version: string }
+    expect(CLOUD_SETUP_COMMAND).toContain(`holyagent@${version} setup claude --cloud`)
+    expect(CLOUD_SETUP_COMMAND).not.toContain("@latest")
+    // bunx reads bunfig.toml and .npmrc from the working directory, which may be a checkout.
+    expect(CLOUD_SETUP_COMMAND).toMatch(/^\(cd ~ && bunx /)
+    expect(CLOUD_SETUP_COMMAND).toEndWith(")")
+  })
+})
+
+describe("/holyagent:setup --cloud, the plugin's own setup command", () => {
+  test("is accepted, implies the cloud settings and writes no plugin entries", async () => {
+    const result = await internalCli(["setup", "--cloud", "--skip-ctx7"])
+    expect(result.code, result.stdout + result.stderr).toBe(0)
+    expect(await readSettings()).toEqual({ ...BASE, ...COMPACTION })
+    expect(result.stdout).toContain("~ cloud: marketplace and plugin entries are not written")
+  })
+
+  test("without the flag, still writes the plugin entries", async () => {
+    const result = await internalCli(["setup", "--skip-ctx7"])
+    expect(result.code, result.stdout + result.stderr).toBe(0)
+    expect(await readSettings()).toHaveProperty("enabledPlugins", { "holyagent@holyagent": true })
+  })
+
+  test("the public bare and Pi setup do not take it", async () => {
+    for (const argv of [
+      ["setup", "--cloud", "--non-interactive", "--dry-run"],
+      ["setup", "pi", "--cloud", "--non-interactive", "--dry-run"],
+    ]) {
+      const result = await publicCli(argv)
+      expect(result.code, argv.join(" ")).not.toBe(0)
+      expect(result.stdout + result.stderr).toContain("--cloud")
+    }
   })
 })

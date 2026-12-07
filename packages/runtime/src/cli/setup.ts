@@ -35,6 +35,7 @@ import {
   scopeNotices,
   SCOPES,
 } from "../setup/scope.ts"
+import { CLOUD_SETUP_COMMAND } from "../setup/settings.ts"
 import { CACHE_TTLS, type ClaudeChoices } from "../setup/settings.ts"
 import { Shell, shellLive } from "../setup/shell.ts"
 import { asStep, installCtx7, type SetupTarget } from "../setup/steps.ts"
@@ -92,6 +93,10 @@ const SETUP_USAGE =
   "setup [--scope user|project|local] [--undo] [--dry-run] [--subagent-cache-ttl 1h|5m]" +
   CLAUDE_CHOICE_USAGE +
   " [--skip-ctx7] [--<capability> on|off] [--form headless|normal] [--worktrees on|off] [--device-access on|off] [--no-tui]"
+
+// The internal Claude entry (`/holyagent:setup`) also takes --cloud; the public bare and Pi forms do
+// not, since a cloud session is Claude Code's.
+const INTERNAL_USAGE = SETUP_USAGE.replace(" [--skip-ctx7]", " [--skip-ctx7] [--cloud]")
 
 const CLAUDE_USAGE =
   "setup claude [--scope user|project|local] [--undo] [--dry-run] [--subagent-cache-ttl 1h|5m]" +
@@ -375,7 +380,7 @@ const formOf = Effect.fn("formOf")(function* (
 })
 const DOCTOR_USAGE = "doctor [--scope user|project|local] [--form headless|normal] [--fix]"
 
-const setupCommand = (target?: SetupTarget, usage = SETUP_USAGE): Command => {
+const setupCommand = (target?: SetupTarget, usage = INTERNAL_USAGE): Command => {
   return {
     path: target === undefined ? ["setup"] : ["setup", target],
     usage,
@@ -410,6 +415,7 @@ const setupCommand = (target?: SetupTarget, usage = SETUP_USAGE): Command => {
       "subagent-cache-ttl": "string",
       ...CLAUDE_CHOICE_FLAGS,
       "skip-ctx7": "boolean",
+      cloud: "boolean",
       worktrees: "string",
       "device-access": "string",
       "no-tui": "boolean",
@@ -579,7 +585,12 @@ const setupCommand = (target?: SetupTarget, usage = SETUP_USAGE): Command => {
               undo: booleanFlag(args, "undo"),
               subagentCacheTtl,
               ...(Object.keys(claude).length === 0 ? {} : { claude }),
-              ...(selectedTarget === "claude" && booleanFlag(args, "cloud") ? { cloud: true } : {}),
+              // The Claude entries take --cloud: `setup claude`, and the plugin's own `setup`, which has
+              // no target. A flag the public bare and Pi forms do not declare never reaches here.
+              ...((selectedTarget === "claude" || selectedTarget === undefined) &&
+              booleanFlag(args, "cloud")
+                ? { cloud: true }
+                : {}),
               dryRun: selected?.dryRun ?? booleanFlag(args, "dry-run"),
               skipCtx7:
                 selected?.skipSharedPrerequisites === true || booleanFlag(args, "skip-ctx7"),
@@ -877,6 +888,7 @@ const publicPiSetup = (target?: "pi"): Command => {
   const {
     "subagent-cache-ttl": _claudeOnly,
     "git-instructions": _gitInstructions,
+    cloud: _cloud,
     ...flags
   } = command.flags
   return {
@@ -940,7 +952,7 @@ export const PUBLIC_SETUP_COMMANDS: ReadonlyArray<Command> = [
     notes: [
       "Install the Claude Code plugin separately. Setup adds missing settings and keeps existing values.",
       "setup also writes HolyAgent's compaction default where unset: autoCompactWindow 400000 and env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE 97, in every scope. A value you set stays, and --undo removes these only while they still hold what setup wrote.",
-      "--cloud (chosen automatically when CLAUDE_CODE_REMOTE=true) writes the settings for a claude.ai cloud session: no extraKnownMarketplaces and enabledPlugins, because claude.ai syncs the plugin itself. Add `bunx --bun holyagent@latest setup claude --cloud --non-interactive` as the claude.ai environment's setup script; it runs before Claude Code starts, so every new session reads the settings. A session that is already running does not.",
+      `--cloud (chosen automatically when CLAUDE_CODE_REMOTE=true) writes the settings for a claude.ai cloud session: no extraKnownMarketplaces and enabledPlugins, because claude.ai syncs the plugin itself. Add \`${CLOUD_SETUP_COMMAND}\` as the claude.ai environment's setup script (it names this build's version and runs from the home directory); it runs before Claude Code starts, so every new session reads the settings. A session that is already running does not.`,
       "includeGitInstructions false is a recommendation, asked once: --git-instructions apply writes it where unset and --git-instructions keep leaves Claude Code's git instructions in force. Either answer is recorded, and an unanswered recommendation is a note, never a missing setting.",
       "--scope defaults to local when untracked local settings enable the plugin, and user otherwise. --subagent-cache-ttl defaults to 1h. Standard setup reuses or installs ctx7 and checks anonymous documentation. --skip-ctx7 leaves that check unverified.",
       "--undo removes only values recorded by setup that are still unchanged. --dry-run previews without writing. Both are off by default.",

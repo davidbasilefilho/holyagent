@@ -8,6 +8,7 @@ import { Effect } from "effect"
 
 import { StdinMissing } from "../../../runtime/src/cli/errors.ts"
 import { run } from "../../../runtime/src/cli/program.ts"
+import { piPackageSource } from "../../../runtime/src/config/pi-packages.ts"
 import { PROCESS_TIMEOUT_MS } from "../../../runtime/tests/fixtures.ts"
 import {
   createWorkTracker,
@@ -58,7 +59,11 @@ type Handler = (event: unknown, ctx: unknown) => unknown
 
 /** A session of the extension with the Pi parts it uses; `state` is what the fake host reports. */
 const session = (
-  options: Partial<ReminderOptions> & { readonly id?: string; readonly bus?: unknown } = {},
+  options: Partial<ReminderOptions> & {
+    readonly id?: string
+    readonly bus?: unknown
+    readonly tools?: unknown
+  } = {},
 ) => {
   const handlers = new Map<string, Array<Handler>>()
   const sent: Array<{ message: Record<string, unknown>; options: unknown }> = []
@@ -66,6 +71,10 @@ const session = (
   const env: Record<string, string | undefined> = { HOME: home, HOLYAGENT_HOST: "pi" }
   const pi = {
     events: bus,
+    getAllTools: () => {
+      if (options.tools instanceof Error) throw options.tools
+      return options.tools ?? []
+    },
     on: (event: string, handler: Handler) => {
       handlers.set(event, [...(handlers.get(event) ?? []), handler])
       return () => undefined
@@ -78,7 +87,6 @@ const session = (
     env,
     isChild: options.isChild ?? (() => false),
     off: options.off ?? (() => false),
-    hostVersion: options.hostVersion ?? "1.5.0",
   })
   const state = { idle: true, pending: false, id: options.id ?? "pi-session-a" }
   const ctx = {
@@ -139,12 +147,14 @@ describe("the Pi reminder", () => {
     expect(pi.sent).toHaveLength(0)
   })
 
-  test("when Pi cannot tell what runs (no bus, another version, a disposed package) it is silent", async () => {
+  test("when Pi cannot tell what runs (no bus, a subscription that fails, a disposed package, an Agent tool from another package, an unreadable tool list) it is silent", async () => {
     await openIntent("pi-session-a")
+    const foreignAgent = { name: "Agent", sourceInfo: { origin: "package", source: "npm:other" } }
     for (const options of [
       { bus: undefined },
-      { hostVersion: "1.4.0" },
       { bus: { on: () => 1 } },
+      { tools: [foreignAgent] },
+      { tools: new Error("tools are not available yet") },
     ]) {
       const pi = session(options)
       await pi.settle()
@@ -154,6 +164,17 @@ describe("the Pi reminder", () => {
     disposed.bus.emit("subagents:disposed", {})
     await disposed.settle()
     expect(disposed.sent).toHaveLength(0)
+  })
+
+  test("an Agent tool from the pinned subagent package, or none, leaves the events trusted", async () => {
+    await openIntent("pi-session-a")
+    const pinned = {
+      name: "Agent",
+      sourceInfo: { origin: "package", source: piPackageSource("@tintinweb/pi-subagents") },
+    }
+    const withPinned = session({ tools: [pinned] })
+    await withPinned.settle()
+    expect(withPinned.sent).toHaveLength(1)
   })
 
   test("a run that is not idle, has queued messages or was aborted gets none", async () => {
@@ -247,7 +268,7 @@ describe("the Pi reminder", () => {
 describe("the work tracker", () => {
   test("is idle only after every started agent ended", () => {
     const bus = createEventBus()
-    const tracker = createWorkTracker(bus, "1.5.0")
+    const tracker = createWorkTracker(bus)
     expect(tracker.idle()).toBe(true)
     bus.emit("subagents:started", { id: "a" })
     bus.emit("subagents:started", { id: "b" })
@@ -259,7 +280,7 @@ describe("the work tracker", () => {
 
   test("stops listening once disposed and then cannot tell", () => {
     const bus = createEventBus()
-    const tracker = createWorkTracker(bus, "1.5.0")
+    const tracker = createWorkTracker(bus)
     tracker.dispose()
     expect(tracker.idle()).toBe(false)
   })

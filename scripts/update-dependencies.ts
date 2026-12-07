@@ -619,11 +619,12 @@ export const applySurvey = (root: string, found: Survey) =>
     for (const [file, text] of ranges) yield* writeText(root, file, text)
     yield* writeText(root, PI_PACKAGE_PINS, piPins)
     yield* writeText(root, PYPI_PACKAGE_PINS, pypiPins)
-    // `bun update` moves the lockfile to the newest release within each range, but it also writes
-    // that release into package.json as the range. The ranges are written back, and `bun install`
+    // `bun update --recursive` moves the lockfile to the newest release within each range of every
+    // workspace (without it the Pi host, a devDependency of a workspace, stays where it was), but
+    // it also writes that release into package.json as the range. The ranges are written back, and `bun install`
     // then records them in the lockfile.
-    yield* run("bun update --ignore-scripts", () =>
-      $`bun update --ignore-scripts`.cwd(root).nothrow(),
+    yield* run("bun update --recursive --ignore-scripts", () =>
+      $`bun update --recursive --ignore-scripts`.cwd(root).nothrow(),
     )
     for (const [file, text] of ranges) yield* writeText(root, file, text)
     yield* run("bun install --ignore-scripts", () =>

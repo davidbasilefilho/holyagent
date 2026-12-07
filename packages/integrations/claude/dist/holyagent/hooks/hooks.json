@@ -91,6 +91,23 @@
             "timeout": 10
           }
         ]
+      },
+      {
+        "matcher": "^mcp__claude-code-remote__(?:create_session|archive_session|get_session|list_sessions)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bun",
+            "args": [
+              "--no-env-file",
+              "--config=${CLAUDE_PLUGIN_ROOT}/scripts/empty-bunfig.toml",
+              "${CLAUDE_PLUGIN_ROOT}/scripts/holyagent.js",
+              "hook",
+              "cloud-child"
+            ],
+            "timeout": 10
+          }
+        ]
       }
     ],
     "Stop": [

@@ -1333,6 +1333,14 @@ const DELIVERY_COVERAGE = {
   },
 } as const satisfies Record<string, Coverage>
 
+/** The answer-what-was-asked rule, worded the same way in every family. */
+const ANSWER_COVERAGE = {
+  "R-ANSWER": {
+    section: "root/user-messages.md",
+    phrase: "the final message delivers that thing itself",
+  },
+} as const satisfies Record<string, Coverage>
+
 /**
  * Requirements the instruction review redefined, split or added. An entry here overrides any
  * earlier one for the same id, and each phrase is specific to the new wording, so the old text
@@ -1865,6 +1873,7 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
       phrase: "with `intent baseline` (a summary, and the record's path as `--evidence`)",
     },
     ...DELIVERY_COVERAGE,
+    ...ANSWER_COVERAGE,
     ...LIBRARIAN_WEB["claude-5.5"],
     ...reminder("claude-5.5"),
     ...REVISED["claude-5.5"],
@@ -1874,6 +1883,7 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     ...EVIDENCE_AND_STEERING,
     ...CONSOLIDATED,
     ...DELIVERY_COVERAGE,
+    ...ANSWER_COVERAGE,
     ...LIBRARIAN_WEB["gpt-6"],
     ...reminder("gpt-6"),
     ...REVISED["gpt-6"],
@@ -1883,6 +1893,7 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     ...EVIDENCE_AND_STEERING,
     ...CONSOLIDATED,
     ...DELIVERY_COVERAGE,
+    ...ANSWER_COVERAGE,
     ...LIBRARIAN_WEB["gpt-6"],
     ...reminder("gpt-6.2"),
     ...REVISED["gpt-6.2"],
@@ -1905,6 +1916,7 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
       phrase: "with `intent baseline` (a summary, and the record's path as `--evidence`)",
     },
     ...DELIVERY_COVERAGE,
+    ...ANSWER_COVERAGE,
     ...LIBRARIAN_WEB["kimi-k3.1"],
     ...reminder("kimi-k3.1"),
     ...REVISED["kimi-k3.1"],

@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto"
+import { lstat } from "node:fs/promises"
 
 import { Context, Effect, Schema } from "effect"
 
@@ -6,7 +7,7 @@ import { AssignmentId, IntentId } from "../domain/ids.ts"
 import { Text } from "../domain/primitives.ts"
 import { type Registry, SpecialistEntry } from "../domain/specialists.ts"
 import { StateIo } from "./errors.ts"
-import { commitFile, encodeJson, type File, readJson, readText } from "./files.ts"
+import { commitFile, encodeJson, type File, hasCode, io, readJson, readText } from "./files.ts"
 import { localFile } from "./layout.ts"
 
 // Per-clone state: files under `local/` that version control never sees. They hold what means
@@ -58,15 +59,44 @@ export interface Local {
 }
 
 /**
+ * Refuses a `local/` folder that is not a real directory. The folder sits in the state worktree,
+ * and a state branch fetched from a remote could commit it as a link, which would send every
+ * per-clone write (the lock, the reminder records, the launch notes, the Intent in use) to wherever
+ * the link points. A folder that does not exist yet is fine: it is created as a real one.
+ */
+export const requireRealLocalDirectory = (directory: string) => {
+  const folder = localFile(directory, "")
+  return io(folder, () => lstat(folder)).pipe(
+    Effect.flatMap((info) =>
+      info.isDirectory() && !info.isSymbolicLink()
+        ? Effect.void
+        : Effect.fail(
+            new StateIo({
+              path: folder,
+              cause:
+                "the per-clone folder must be a real directory, not a link or a file, because writes into it would leave the state worktree; remove it",
+            }),
+          ),
+    ),
+    Effect.catchIf(
+      (error) => hasCode(error.cause, "ENOENT") || hasCode(error.cause, "ENOTDIR"),
+      () => Effect.void,
+    ),
+  )
+}
+
+/**
  * Makes the `local/` folder and, on first use, its `.gitignore` holding `*`, so nothing in it is
- * ever committed (the ignore file ignores itself too).
+ * ever committed (the ignore file ignores itself too). Every writer of the folder comes through
+ * here, so {@link requireRealLocalDirectory} guards them all.
  */
 export const ensureLocalDirectory = <E = never>(
   directory: string,
   authorize: Effect.Effect<void, E> = Effect.void,
 ) => {
   const ignore = localFile(directory, ".gitignore")
-  return readText(ignore).pipe(
+  return requireRealLocalDirectory(directory).pipe(
+    Effect.andThen(readText(ignore)),
     Effect.flatMap((text) =>
       text !== undefined ? Effect.void : authorize.pipe(Effect.andThen(commitFile(ignore, "*\n"))),
     ),

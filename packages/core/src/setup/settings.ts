@@ -1,5 +1,6 @@
 import { Effect, Equal } from "effect"
 
+import manifest from "../../../../package.json" with { type: "json" }
 import { type Env } from "./environment.ts"
 import {
   applyDefaults,
@@ -29,10 +30,14 @@ export const PLUGIN_ID = `${MARKETPLACE.name}@${MARKETPLACE.name}`
 
 /**
  * The command a claude.ai environment runs as its setup script: it runs as root before Claude Code
- * starts, and the user settings it writes are read by every session started afterwards.
+ * starts, and the user settings it writes are read by every session started afterwards. It names
+ * the version this build ships, not `latest`, so the environment runs the release the plugin came
+ * from and a later release cannot change what runs as root unreviewed. It runs from the home
+ * directory in a subshell, because `bunx` reads `bunfig.toml` and `.npmrc` from the working
+ * directory, which a setup script may share with a repository checkout whose files could redirect
+ * the package registry.
  */
-export const CLOUD_SETUP_COMMAND =
-  "bunx --bun holyagent@latest setup claude --cloud --non-interactive"
+export const CLOUD_SETUP_COMMAND = `(cd ~ && bunx --bun holyagent@${manifest.version} setup claude --cloud --non-interactive)`
 
 /**
  * What to do about incomplete setup in a claude.ai cloud session, where nothing a running session

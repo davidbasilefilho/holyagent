@@ -1,8 +1,9 @@
-import { type ExtensionAPI, VERSION } from "@earendil-works/pi-coding-agent"
+import type { ExtensionAPI } from "@earendil-works/pi-coding-agent"
 import { Type } from "typebox"
 
 import { canonicalPiToolName } from "../../../runtime/src/domain/host.ts"
 import { encodeRecord } from "../../../runtime/src/toon.ts"
+import { subagentEventsKnown } from "./host-features.ts"
 import { NATIVE_ROOT_FLAG } from "./native-tools.ts"
 
 /** A wait result; completion details remain with the host's ordinary notification. */
@@ -183,7 +184,6 @@ export const registerAgentWait = (
   pi: ExtensionAPI,
   isRoot: () => boolean,
   registerRootFlag = true,
-  hostVersion = VERSION,
 ): { readonly enable: () => void; readonly disable: () => void } => {
   if (registerRootFlag)
     pi.registerFlag(NATIVE_ROOT_FLAG, {
@@ -199,8 +199,7 @@ export const registerAgentWait = (
     }
   }
   const initialBus = eventBus()
-  if (hostVersion !== "1.5.0" || initialBus === undefined)
-    return { enable: () => {}, disable: () => {} }
+  if (initialBus === undefined) return { enable: () => {}, disable: () => {} }
   let waiting = createAgentWait(initialBus)
   let closed = false
   let registered = false
@@ -231,7 +230,7 @@ export const registerAgentWait = (
     }
   }
   const enable = () => {
-    if (!allowed() || !waiting.available()) {
+    if (!allowed() || !waiting.available() || !subagentEventsKnown(pi)) {
       disable()
       return
     }

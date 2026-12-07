@@ -8,6 +8,7 @@ import { run } from "../src/cli/program.ts"
 import { CONTEXT_BUDGET, SESSION_REMINDER } from "../src/cli/sessioncontext.ts"
 import { setupNotice } from "../src/setup/check.ts"
 import { recordGitAnswer } from "../src/setup/record.ts"
+import { CLOUD_SETUP_COMMAND } from "../src/setup/settings.ts"
 import { completeSetup, installPrograms, scratch, writeCompleteSettings } from "./setup-fixture.ts"
 
 let home: string
@@ -157,7 +158,7 @@ describe("the setup check of the SessionStart hook", () => {
 
   describe("in a claude.ai cloud session", () => {
     const cloud = () => env({ CLAUDE_CODE_REMOTE: "true" })
-    const SCRIPT = "bunx --bun holyagent@latest setup claude --cloud --non-interactive"
+    const SCRIPT = CLOUD_SETUP_COMMAND
 
     test("reports incomplete setup and names the environment setup script, effective from the next new session", async () => {
       const notice = await Effect.runPromise(setupNotice(cloud()))
@@ -285,7 +286,7 @@ describe("hook session-start with the setup check", () => {
     expect(incomplete.code).toBe(0)
     const text = context(incomplete.stdout)
     expect(text).toContain("setup is incomplete")
-    expect(text).toContain("bunx --bun holyagent@latest setup claude --cloud --non-interactive")
+    expect(text).toContain(CLOUD_SETUP_COMMAND)
     expect(text).toContain("takes effect from the next new session")
     expect(await sessionStart({})).toMatchObject({ code: 0 })
     expect([...(await files(home)), ...(await files(project))]).toEqual(before)

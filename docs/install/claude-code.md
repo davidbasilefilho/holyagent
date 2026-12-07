@@ -37,8 +37,10 @@ Use the existing cloud environment's Bun to run the plugin's hooks. A setup scri
 The plugin cannot set the user settings HolyAgent needs, and a running cloud session cannot change the ones it already read. The claude.ai environment can: its setup script runs as root before Claude Code starts, and the `~/.claude/settings.json` it writes is read by every session started afterwards (measured on 2026-12-07 with Claude Code 2.1.337). In the environment's settings, add this line as the setup script:
 
 ```sh
-bunx --bun holyagent@latest setup claude --cloud --non-interactive
+(cd ~ && bunx --bun holyagent@<version> setup claude --cloud --non-interactive)
 ```
+
+Use the line exactly as the SessionStart notice, `holyagent doctor` and the `/holyagent:setup` skill print it: `<version>` is the release this plugin shipped with, so the environment runs the setup of the plugin it loads and a later release cannot change what runs as root. The `cd ~` in a subshell keeps `bunx` away from a `bunfig.toml` or `.npmrc` in the working directory, which can be a repository checkout whose files could redirect the package registry. `/holyagent:setup --cloud` runs the same setup from inside a session through the plugin's own CLI; the settings it writes apply from the next session. Codex Cloud has its own route ([Managed Codex Cloud](codex-cloud.md)); the two are side by side in [Cloud setup by harness](../setup-surfaces.md#cloud-setup-by-harness).
 
 `--cloud` is chosen automatically when `CLAUDE_CODE_REMOTE=true`. The command never prompts. It writes `attribution`, `subagentPromptCacheTtl`, `autoCompactWindow: 400000` and `env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE: "97"` where they are unset and never over a value you set, and it installs ctx7 and checks anonymous documentation like any other setup. It writes no `extraKnownMarketplaces` or `enabledPlugins`: claude.ai syncs the plugin itself, and a second install from the GitHub marketplace is redundant. Add `--git-instructions apply` or `--git-instructions keep` to answer the git recommendation, which the script cannot ask.
 

@@ -8,6 +8,8 @@ import { $ } from "bun"
 import { Effect } from "effect"
 
 import { LOCKFILE, VERSION_COPIES } from "../../../../scripts/bump-version.ts"
+import { CLOUD_SETUP_COMMAND } from "../../../core/src/setup/settings.ts"
+import { CHILD_TOOL_MATCHER } from "../../../runtime/src/cli/cloud-children.ts"
 import { Dimension } from "../../../runtime/src/domain/assignment.ts"
 import { toPosix } from "../../../runtime/src/domain/paths.ts"
 import { ROUTES } from "../../../runtime/src/domain/route.ts"
@@ -276,7 +278,7 @@ describe("hooks", () => {
     ...extra,
   })
 
-  test("are exactly the session, rules, workflow, launch and stop-reminder hooks, in exec form that runs bun on the bundle, with no shell", () => {
+  test("are exactly the session, rules, workflow, launch, cloud-child and stop-reminder hooks, in exec form that runs bun on the bundle, with no shell", () => {
     expect(hooks).toEqual({
       SessionStart: [
         { matcher: "startup|resume|clear|compact", hooks: [command("session-start")] },
@@ -293,14 +295,22 @@ describe("hooks", () => {
           hooks: [command("root-rules", {}, "cloud-gate.js")],
         },
       ],
-      PostToolUse: [{ matcher: "Agent", hooks: [command("agent-launch")] }],
+      PostToolUse: [
+        { matcher: "Agent", hooks: [command("agent-launch")] },
+        { matcher: CHILD_TOOL_MATCHER, hooks: [command("cloud-child")] },
+      ],
       Stop: [{ hooks: [command("stop-reminder")] }],
     })
   })
 
-  test("the launch hook runs only for the Agent tool and never blocks", () => {
+  test("the launch hooks run only for the Agent tool and the cloud-session tools, and never block", () => {
     const launch = hooks.PostToolUse ?? []
-    expect(launch.map((group) => group.matcher)).toEqual(["Agent"])
+    expect(launch.map((group) => group.matcher)).toEqual(["Agent", CHILD_TOOL_MATCHER])
+    const matcher = new RegExp(CHILD_TOOL_MATCHER)
+    for (const tool of ["create_session", "archive_session", "get_session", "list_sessions"])
+      expect(matcher.test(`mcp__claude-code-remote__${tool}`)).toBe(true)
+    for (const tool of ["send_message", "mcp__other__create_session", "create_session"])
+      expect(matcher.test(tool)).toBe(false)
     for (const hook of launch.flatMap((group) => group.hooks))
       expect(hook).not.toHaveProperty("onFailure")
   })
@@ -451,6 +461,13 @@ describe("the setup skill", () => {
     const allowed = field(text, "allowed-tools") ?? ""
     expect(allowed).toMatch(/^Bash\(bun [^)]*holyagent\.js\*? setup\*\)$/)
     expect(allowed).not.toContain(",")
+  })
+
+  test("the cloud route names the command of this build's version, not a placeholder or latest", () => {
+    expect(text).toContain(`\`${CLOUD_SETUP_COMMAND}\``)
+    expect(text).not.toContain("{{")
+    expect(text).not.toContain("@latest")
+    expect(CLOUD_SETUP_COMMAND).toContain(`holyagent@${packageJson.version}`)
   })
 
   test("the setup command separates its scoped writes from local and cloud startup", () => {

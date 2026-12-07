@@ -1,5 +1,6 @@
 import { idleReminder } from "@holyagent/core/state/idle-reminder.ts"
-import { Effect, Schema } from "effect"
+import { endChild, recordChild } from "@holyagent/core/state/reminders.ts"
+import { Clock, Effect, Schema } from "effect"
 
 import { InvalidTransition } from "../domain/errors.ts"
 import { hasStateFolder } from "../hooks/state-folder.ts"
@@ -20,6 +21,7 @@ import { inCloudSession } from "../vcs/identity.ts"
 import { cleanMessage, forbiddenPhrases } from "../vcs/message.ts"
 import { readSettings } from "../vcs/settings.ts"
 import { launchTransition } from "./assignment.ts"
+import { createdChild, endedChildren, isCreateSession, UNIDENTIFIED } from "./cloud-children.ts"
 import { AgentIdMissing, describeFailure, StateFolderMissing } from "./errors.ts"
 import { Payload } from "./hook-payload.ts"
 import { resolveIntent } from "./intent.ts"
@@ -362,8 +364,42 @@ export const HOOK_COMMANDS: ReadonlyArray<Command> = [
     true,
   ),
   hook(
+    "cloud-child",
+    "PostToolUse for the host's cloud-session tools (create_session, archive_session, get_session, list_sessions): record each child cloud session the session creates as running, and forget one that was archived or that a result shows completed or failed, so the Stop reminder stays silent while a child works; nothing is said to the model, nothing for a session with no id or a project with no state folder, and every failure is silent",
+    (payload, call) => {
+      const tool = payload.tool_name
+      const sessionId = payload.session_id
+      if (tool === undefined || !isSessionId(sessionId)) return Effect.succeed(NOTHING)
+      const create = isCreateSession(tool)
+      const ended = create ? [] : endedChildren(tool, payload.tool_input, payload.tool_response)
+      const child = create ? createdChild(payload.tool_response) : undefined
+      if (child === undefined && ended.length === 0) return Effect.succeed(NOTHING)
+      return Effect.gen(function* () {
+        const { directory } = yield* resolveState(
+          call.cwd,
+          call.env,
+          "peek",
+          false,
+          yield* deadlineIn(HOOK_WAIT_MS),
+        )
+        if (!(yield* hasStateFolder(directory))) return NOTHING
+        if (child !== undefined) {
+          // A child the result did not name still keeps the reminder quiet, under an id of its own.
+          const name =
+            child === UNIDENTIFIED
+              ? `unidentified-${yield* Clock.currentTimeMillis}-${crypto.randomUUID().slice(0, 8)}`
+              : child
+          yield* recordChild(directory, sessionId, name)
+        }
+        yield* Effect.forEach(ended, (id) => endChild(directory, id), { discard: true })
+        return NOTHING
+      }).pipe(Effect.catchCause(() => Effect.succeed(NOTHING)))
+    },
+    true,
+  ),
+  hook(
     "stop-reminder",
-    "Stop: when the session is idle (background_tasks and session_crons present and empty, stop_hook_active false) and the Intents and Assignments it opened or used are still open, not snoozed and not parked, add a reminder that makes the root settle them or ask the user to snooze or park them; at most one reminder per idle stop; nothing otherwise, and nothing when a field is absent or the state cannot be read",
+    "Stop: when the session is idle (background_tasks and session_crons present and empty, stop_hook_active false, and no child cloud session it created is still taken to be running) and the Intents and Assignments it opened or used are still open, not snoozed and not parked, add a reminder that makes the root settle them or ask the user to snooze or park them; at most one reminder per idle stop; nothing otherwise, and nothing when a field is absent or the state cannot be read",
     (payload, call) => {
       const sessionId = payload.session_id
       if (!isIdleStop(payload) || !isSessionId(sessionId)) return Effect.succeed(NOTHING)

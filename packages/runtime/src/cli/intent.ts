@@ -1,4 +1,5 @@
 import {
+  MAX_SNOOZE_STOPS,
   parkIntent,
   resumeIntent,
   snoozeAssignment,
@@ -76,15 +77,15 @@ const userAnswer = (args: Parsed, usage: string) => {
     : Effect.succeed(answer)
 }
 
-/** The number of idle stops the user chose: a whole number of at least 1. */
+/** The number of idle stops the user chose: a whole number from 1 to {@link MAX_SNOOZE_STOPS}. */
 const stopsOf = (args: Parsed, usage: string) =>
   requiredFlag(args, "stops", usage).pipe(
     Effect.map(Number),
     Effect.filterOrFail(
-      (stops) => Number.isInteger(stops) && stops >= 1,
+      (stops) => Number.isInteger(stops) && stops >= 1 && stops <= MAX_SNOOZE_STOPS,
       () =>
         new Usage({
-          message: "--stops is a whole number of at least 1: the idle stops the user chose",
+          message: `--stops is a whole number from 1 to ${MAX_SNOOZE_STOPS}: the idle stops the user chose`,
           hint: `Ask the user how many idle stops to skip. Usage: holyagent-cli ${usage}`,
         }),
     ),

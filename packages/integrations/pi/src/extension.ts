@@ -12,7 +12,6 @@ import {
   type Theme,
   type ToolCallEventResult,
   type ToolRenderers,
-  VERSION,
 } from "@earendil-works/pi-coding-agent"
 import { Text } from "@earendil-works/pi-tui"
 import {
@@ -83,6 +82,7 @@ import {
 import { createBash, type ShellLaunch } from "./bash.ts"
 import { type CodexSettings, codexSettings, registerCodex } from "./codex.ts"
 import { activePiFamily, DEFAULT_PI_FAMILY, familyAgentPrompt, familySkills } from "./families.ts"
+import { subagentEventsKnown } from "./host-features.ts"
 import { NATIVE_ROOT_FLAG, registerNativeTools } from "./native-tools.ts"
 import {
   authenticatedPiModels,
@@ -949,9 +949,6 @@ const exited = (settled: Promise<unknown>, graceMs: number): Effect.Effect<void>
 /** The custom message that carries the end-of-work reminder, which the model and the user read. */
 export const REMINDER_MESSAGE = "holyagent-reminder"
 
-/** The Pi version whose `subagents:*` lifecycle events {@link createWorkTracker} reads. */
-const TRACKED_HOST_VERSION = "1.5.0"
-
 /** What {@link createWorkTracker} needs from Pi's event bus. */
 export interface WorkBus {
   on(channel: string, handler: (payload: unknown) => void): () => void
@@ -960,15 +957,15 @@ export interface WorkBus {
 /**
  * Follows the agents the subagent package reports on the event bus (`subagents:created` and
  * `started` add one, `completed` and `failed` remove it) and the workflows the root started. `idle`
- * is true only when the tracker can tell that no agent work runs: it saw the lifecycle events of a
- * host version it knows, none of them left an agent running, and no workflow was called, since
- * workflows publish no completion event. Anything else, a bus that fails or a disposed package
- * included, reads as not idle, so the reminder stays silent.
+ * is true only when the tracker can tell that no agent work runs: the host has an event bus that
+ * accepts subscriptions, none of the lifecycle events left an agent running, and no workflow was
+ * called, since workflows publish no completion event. Anything else, a bus that fails or a
+ * disposed package included, reads as not idle, so the reminder stays silent.
  */
-export const createWorkTracker = (bus: WorkBus | undefined, hostVersion: string = VERSION) => {
+export const createWorkTracker = (bus: WorkBus | undefined) => {
   const active = new Set<string>()
   let workflows = false
-  let healthy = bus !== undefined && hostVersion === TRACKED_HOST_VERSION
+  let healthy = bus !== undefined
   const unsubscribe: Array<() => void> = []
   const idOf = (payload: unknown): string | undefined =>
     typeof payload === "object" &&
@@ -1029,8 +1026,6 @@ export interface ReminderOptions {
   readonly isChild: () => boolean
   /** True while HolyAgent is switched off for the session, which gets no reminder. */
   readonly off: () => boolean
-  /** The Pi version, for the lifecycle events the tracker reads. */
-  readonly hostVersion?: string
 }
 
 /**
@@ -1050,12 +1045,14 @@ export const registerReminder = (pi: ExtensionAPI, options: ReminderOptions): vo
       return undefined
     }
   })()
-  let work = createWorkTracker(bus, options.hostVersion)
+  let work = createWorkTracker(bus)
   let reminded = false
+  // No agent work runs, and the lifecycle events the tracker reads cover every agent Pi has.
+  const quiet = () => work.idle() && subagentEventsKnown(pi)
   // A session that follows a shutdown (new, resume, fork) starts with a tracker of its own.
   pi.on("session_start", () => {
     work.dispose()
-    work = createWorkTracker(bus, options.hostVersion)
+    work = createWorkTracker(bus)
     reminded = false
   })
   pi.on("input", (event) => {
@@ -1068,7 +1065,7 @@ export const registerReminder = (pi: ExtensionAPI, options: ReminderOptions): vo
   })
   pi.on("agent_settled", (event, ctx) => {
     if (options.isChild() || options.off() || reminded || event.aborted) return undefined
-    if (!ctx.isIdle() || ctx.hasPendingMessages() || !work.idle()) return undefined
+    if (!ctx.isIdle() || ctx.hasPendingMessages() || !quiet()) return undefined
     const sessionId = ctx.sessionManager.getSessionId()
     if (!isSessionId(sessionId)) return undefined
     return Effect.runPromise(
@@ -1078,7 +1075,7 @@ export const registerReminder = (pi: ExtensionAPI, options: ReminderOptions): vo
       ),
     ).then((text) => {
       // A run that started while the state was read is working, not idle.
-      if (text === undefined || !ctx.isIdle() || ctx.hasPendingMessages() || !work.idle()) return
+      if (text === undefined || !ctx.isIdle() || ctx.hasPendingMessages() || !quiet()) return
       reminded = true
       pi.sendMessage(
         { customType: REMINDER_MESSAGE, content: text, display: true },

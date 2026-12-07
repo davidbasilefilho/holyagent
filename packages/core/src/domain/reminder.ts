@@ -6,7 +6,15 @@ import type { CriterionId } from "./goal.ts"
 import { decodeInput } from "./input.ts"
 import type { Intent } from "./intent.ts"
 import { Text, Timestamp } from "./primitives.ts"
+import { clip, DATA_NOTICE, OBJECTIVE_CHARS } from "./project-data.ts"
 import { type Change, findAssignment, findIntent, type Project, requireOpen } from "./project.ts"
+
+/**
+ * The most idle stops one snooze can skip. A snooze is a short pause, so a number past this reads
+ * as a mistake, and a record that carries one is refused; for work the user leaves open on purpose,
+ * an Intent is parked.
+ */
+export const MAX_SNOOZE_STOPS = 100
 
 /**
  * The user's approval to leave an Intent or Assignment out of the end-of-work reminder for a number
@@ -15,7 +23,7 @@ import { type Change, findAssignment, findIntent, type Project, requireOpen } fr
  */
 export const Snooze = Schema.Struct({
   /** How many idle stops pass without the reminder, as the user chose when asked. */
-  stops: Schema.Int.check(Schema.isGreaterThanOrEqualTo(1)),
+  stops: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: MAX_SNOOZE_STOPS })),
   /** The user's words that approved the snooze. */
   userAnswer: Text,
   at: Timestamp,
@@ -208,11 +216,14 @@ export const remind = (project: Project, touched: Touched, counts: SnoozeCounts)
   }
 }
 
-const oneLine = (text: string): string => text.replace(/\s+/g, " ").trim()
+const oneLine = (text: string, limit: number): string =>
+  clip(text.replace(/\s+/g, " ").trim(), limit)
 
 /**
  * The text that makes the root settle what is listed: close or update it, or ask the user whether
- * to snooze or park it. It names the commands and says an answer must be the user's own.
+ * to snooze or park it. It names the commands and says an answer must be the user's own. The
+ * objectives come from records on the shared state branch, so each is cut to the length the session
+ * context allows and the list is marked as project data, not instructions.
  */
 export const reminderText = (reminder: Reminder): string =>
   [
@@ -222,13 +233,14 @@ export const reminderText = (reminder: Reminder): string =>
     '  holyagent-cli assignment snooze <id> --stops <n> --user-answer "<their words>"',
     '  holyagent-cli intent park <id> --reason "<their reason>" --user-answer "<their words>"; holyagent-cli intent resume <id>',
     "Never snooze or park on your own, and never stop with these open without having asked.",
+    DATA_NOTICE,
     ...(reminder.intents.length === 0
       ? []
       : [
           "Open Intents:",
           ...reminder.intents.map(
             ({ intent, criteria }) =>
-              `- ${intent.id} (revision ${intent.revision}): ${oneLine(intent.objective)}${criteria.length === 0 ? "" : `; goal criteria without accepted support: ${criteria.join(", ")}`}`,
+              `- ${intent.id} (revision ${intent.revision}): ${oneLine(intent.objective, OBJECTIVE_CHARS)}${criteria.length === 0 ? "" : `; goal criteria without accepted support: ${criteria.join(", ")}`}`,
           ),
         ]),
     ...(reminder.assignments.length === 0
@@ -237,7 +249,7 @@ export const reminderText = (reminder: Reminder): string =>
           "Open Assignments:",
           ...reminder.assignments.map(
             (row) =>
-              `- ${row.id} [${row.state === "Succeeded" ? "Succeeded, not accepted" : row.state}] ${row.roleTask}: ${oneLine(row.objective)}`,
+              `- ${row.id} [${row.state === "Succeeded" ? "Succeeded, not accepted" : row.state}] ${row.roleTask}: ${oneLine(row.objective, OBJECTIVE_CHARS)}`,
           ),
         ]),
   ].join("\n")

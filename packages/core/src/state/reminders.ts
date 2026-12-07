@@ -6,7 +6,7 @@ import { Clock, Effect, Schema } from "effect"
 import { AssignmentId, IntentId } from "../domain/ids.ts"
 import type { SnoozeCounts, Touched } from "../domain/reminder.ts"
 import { isSessionId } from "./delivery.ts"
-import { commitFile, encodeJson, io, readJson } from "./files.ts"
+import { commitFile, encodeJson, hasCode, io, readJson } from "./files.ts"
 import { localFile } from "./layout.ts"
 import { ensureLocalDirectory } from "./local.ts"
 
@@ -40,6 +40,7 @@ const TouchedFile = Schema.Struct({
   assignments: Schema.Array(AssignmentId),
 })
 const FiredFile = Schema.Struct({ at: Schema.Number })
+const ChildFile = Schema.Struct({ at: Schema.Number })
 const CountsFile = Schema.Struct({ counts: Schema.Record(Schema.String, Schema.Int) })
 
 const folder = (directory: string) => localFile(directory, "reminders")
@@ -55,12 +56,21 @@ export const firedFile = (directory: string, sessionId: string) =>
 /** The file that holds the idle stops counted against each snooze. */
 export const countsFile = (directory: string) => join(folder(directory), "snoozes.json")
 
+/**
+ * How long a child cloud session counts as running after the last sign of it (its creation, or a
+ * check that still showed it working). A child is meant to end through an archive or a status the
+ * session saw, but a root that never checks it again must not stay silent for good, so a record
+ * older than this stops holding the reminder back. The bound errs toward silence: a cloud session
+ * can work for hours.
+ */
+export const CHILD_WINDOW_MS = 12 * 60 * 60 * 1000
+
 /** Files nobody has written for this long belong to sessions that ended, and are removed. */
 const STALE_MS = 30 * 24 * 60 * 60 * 1000
 
 const prune = (directory: string, now: number) =>
   Effect.forEach(
-    ["touched", "fired"],
+    ["touched", "fired", "children"],
     (name) => {
       const where = join(folder(directory), name)
       return io(where, () => readdir(where)).pipe(
@@ -70,7 +80,9 @@ const prune = (directory: string, now: number) =>
             (file) =>
               io(file, () => stat(join(where, file))).pipe(
                 Effect.filterOrFail((found) => now - found.mtimeMs > STALE_MS),
-                Effect.flatMap(() => io(file, () => rm(join(where, file), { force: true }))),
+                Effect.flatMap(() =>
+                  io(file, () => rm(join(where, file), { force: true, recursive: true })),
+                ),
                 Effect.ignore,
               ),
             { discard: true },
@@ -171,4 +183,72 @@ export const markFired = (directory: string, sessionId: string) =>
       firedFile(directory, sessionId),
       yield* encodeJson(FiredFile, { at: yield* Clock.currentTimeMillis }),
     )
+  })
+
+/** The file that marks a child cloud session, created by `parent`, as running. */
+export const childFile = (directory: string, parent: string, child: string) =>
+  join(folder(directory), "children", parent, `${child}.json`)
+
+/**
+ * Records that the session `parent` created the child cloud session `child`, which counts as
+ * running until {@link endChild} or {@link CHILD_WINDOW_MS}. One file per child, written by a
+ * rename, so parallel launches never overwrite each other. Both ids must be usable as file names.
+ */
+export const recordChild = (directory: string, parent: string, child: string) =>
+  isSessionId(parent) && isSessionId(child)
+    ? Effect.gen(function* () {
+        yield* ensureLocalDirectory(directory)
+        yield* commitFile(
+          childFile(directory, parent, child),
+          yield* encodeJson(ChildFile, { at: yield* Clock.currentTimeMillis }),
+        )
+        yield* prune(directory, yield* Clock.currentTimeMillis)
+      })
+    : Effect.void
+
+/**
+ * Forgets a child cloud session in every parent's record, because it ended (archived, or a status
+ * that shows it completed or failed): whichever session saw that, it is true for the creator too.
+ */
+export const endChild = (directory: string, child: string) => {
+  if (!isSessionId(child)) return Effect.void
+  const root = join(folder(directory), "children")
+  return io(root, () => readdir(root)).pipe(
+    Effect.flatMap((parents) =>
+      Effect.forEach(
+        parents,
+        (parent) => io(parent, () => rm(join(root, parent, `${child}.json`), { force: true })),
+        { discard: true },
+      ),
+    ),
+    Effect.catchIf(
+      (error) => hasCode(error.cause, "ENOENT"),
+      () => Effect.void,
+    ),
+  )
+}
+
+/**
+ * The child cloud sessions `parent` created that are still taken to be running: recorded, not
+ * ended, and not older than {@link CHILD_WINDOW_MS}. A folder that was never written has none; any
+ * other read failure is an error, which the reminder reads as silence.
+ */
+export const runningChildren = (directory: string, parent: string) =>
+  Effect.gen(function* () {
+    if (!isSessionId(parent)) return [] as ReadonlyArray<string>
+    const where = join(folder(directory), "children", parent)
+    const names = yield* io(where, () => readdir(where)).pipe(
+      Effect.catchIf(
+        (error) => hasCode(error.cause, "ENOENT"),
+        () => Effect.succeed([] as Array<string>),
+      ),
+    )
+    const now = yield* Clock.currentTimeMillis
+    const running: Array<string> = []
+    for (const name of names) {
+      const found = yield* readJson(ChildFile, join(where, name))
+      if (found !== undefined && now - found.at < CHILD_WINDOW_MS)
+        running.push(name.replace(/\.json$/, ""))
+    }
+    return running
   })

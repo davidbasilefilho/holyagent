@@ -66,23 +66,28 @@ const host = (initial: ToolInfo[], active: string[], allowed: () => boolean = ()
   return { definitions, tools, active }
 }
 
-test("Pi versions without verified alias compatibility leave original names untouched", () => {
+test("a host that reports no tool exposure leaves original names untouched", () => {
   const registered: string[] = []
-  const pi = {
-    getAllTools: () => [info("Agent")],
-    getActiveTools: () => ["Agent"],
-    registerTool: (tool: ToolDefinition) => registered.push(tool.name),
-  } as unknown as ExtensionAPI
-  for (const version of ["1.6.1", "1.7.0", "unknown"]) {
+  const hostWith = (getAllTools: () => unknown) =>
+    ({
+      getAllTools,
+      getActiveTools: () => ["Agent"],
+      registerTool: (tool: ToolDefinition) => registered.push(tool.name),
+    }) as unknown as ExtensionAPI
+  const { exposure: _exposure, ...withoutExposure } = info("Agent")
+  for (const getAllTools of [
+    () => [withoutExposure],
+    () => {
+      throw new Error("tools are not available yet")
+    },
+  ])
     expect(
       registerToolAliases(
-        pi,
+        hostWith(getAllTools),
         () => true,
         () => true,
-        version,
       ),
     ).toEqual([])
-  }
   expect(registered).toEqual([])
 })
 

@@ -40,6 +40,12 @@ const reminderApproval = {
     "Silencing the end-of-work reminder needs the user's own answer in --user-answer, which the CLI takes; a native call has no equivalent approval contract.",
 } as const
 
+const reminderResume = {
+  kind: "unsupported",
+  reason:
+    "Resuming a parked Intent takes no user answer, but the reminder controls (snooze, park and resume) stay together in the CLI; the native tools expose none of them.",
+} as const
+
 /** Every CLI identity is classified, with unknown operations denied. */
 export const CAPABILITIES: Readonly<Record<string, Capability>> = {
   "intent create": supported(intent.schemas.create, intent.create),
@@ -52,7 +58,7 @@ export const CAPABILITIES: Readonly<Record<string, Capability>> = {
   "intent use": supported(intent.schemas.use, intent.use),
   "intent snooze": reminderApproval,
   "intent park": reminderApproval,
-  "intent resume": reminderApproval,
+  "intent resume": reminderResume,
   "assignment create": supported(assignment.schemas.create, assignment.create),
   "assignment dispatch": supported(assignment.schemas.dispatch, assignment.dispatch),
   "assignment start": supported(assignment.schemas.start, assignment.start),
@@ -108,6 +114,7 @@ export const CAPABILITIES: Readonly<Record<string, Capability>> = {
   "hook session-start": hook,
   "hook root-rules": hook,
   "hook agent-launch": hook,
+  "hook cloud-child": hook,
   "hook stop-reminder": hook,
   "hook subagent-start": hook,
   "hook commit-msg": hook,

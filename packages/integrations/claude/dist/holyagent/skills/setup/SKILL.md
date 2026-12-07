@@ -17,7 +17,9 @@ When SessionStart reported setup incomplete, repair it and go back to the user's
 
 The cloud route: a cloud session reads its settings once, when it starts, and claude.ai syncs the plugin itself. Settings that setup writes during a running cloud session therefore take effect only in sessions started after them, and only the environment can write them before Claude Code starts. Tell the user to add this line as the claude.ai environment's setup script, which runs as root before Claude Code starts:
 
-`bunx --bun holyagent@latest setup claude --cloud --non-interactive`
+`(cd ~ && bunx --bun holyagent@0.4.4 setup claude --cloud --non-interactive)`
+
+It names the release this plugin shipped with and runs from the home directory, so a later release and the files of a repository checkout cannot change what runs as root. Pass it as written.
 
 `--cloud` (implied by `CLAUDE_CODE_REMOTE=true`) never prompts and writes the user settings without `extraKnownMarketplaces` and `enabledPlugins`. It takes effect from the next new session; this one keeps the settings it started with. Running step 1 here is still useful for what works at once (ctx7); report that the settings it wrote apply to the next session, and name the script as the fix for the notice and for `holyagent doctor`'s `FAIL settings` line. The script cannot ask the git question: append `--git-instructions apply` or `--git-instructions keep` to its line when the user answers it.
 

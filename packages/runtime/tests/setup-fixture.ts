@@ -5,12 +5,16 @@ import { join } from "node:path"
 import { Effect, Layer, Option } from "effect"
 
 import { PiProbeTransport, type PiProbeRequest } from "../../core/src/setup/pi-host.ts"
+import { installedPiVersion } from "../../integrations/pi/tests/fixtures/record.ts"
 import { applyDefaults } from "../src/setup/json-file.ts"
 import { userSettingsDefaults } from "../src/setup/settings.ts"
 import { Shell, type ShellResult } from "../src/setup/shell.ts"
 
-/** The reproducible Pi host in bun.lock. This is not a production compatibility requirement. */
-export const PI_TEST_HOST_VERSION = "1.5.0"
+/**
+ * The reproducible Pi host in bun.lock, read from the installed package so that an update of the
+ * lockfile moves it. This is not a production compatibility requirement.
+ */
+export const PI_TEST_HOST_VERSION = await installedPiVersion()
 
 /** The file name a program has in a bin directory: Windows finds programs by extension. */
 export const programName = (name: string): string =>
