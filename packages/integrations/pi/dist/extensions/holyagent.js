@@ -10885,7 +10885,8 @@ var remind = (project, touched, counts) => {
     snoozed
   };
 };
-var oneLine = (text, limit) => clip(text.replace(/\s+/g, " ").trim(), limit);
+var INVISIBLE = /[\p{Cc}\p{Cf}\u{E0000}-\u{E007F}]/gu;
+var oneLine = (text, limit) => clip(text.replace(INVISIBLE, (char) => /[\t-\r]/.test(char) ? " " : "").replace(/\s+/g, " ").trim(), limit);
 var reminderText = (reminder) => [
   "holyagent: this session opened or used work that is still open, and nothing runs now (no subagent, background task or scheduled wakeup).",
   "Settle each item before you stop: close or accept it, or update it. If the user wants it left open, ask them with your question tool, one question per item, whether to snooze it (they choose how many idle stops pass without this reminder) or, for an Intent, park it (they give the reason; it stays out until resumed). Record only an answer the user gave, quoting their words:",
@@ -32837,8 +32838,8 @@ var isAssistant = is2(AssistantMessage);
 var isToolResult = is2(ToolResultMessage);
 var textOf = (content) => typeof content === "string" ? content : content.filter(isText).map((block) => block.text).join(`
 `);
-var INVISIBLE = "[\\p{Cf}\\u034F\\uFE00-\\uFE0F]";
-var APPROVAL_MARKER = new RegExp(MANUAL_APPROVAL_PREFIX.split(/\s+/).map((word) => Array.from(word, (char) => char.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&")).join(`${INVISIBLE}*`)).join(`(?:\\s|${INVISIBLE})+`), "giu");
+var INVISIBLE2 = "[\\p{Cf}\\u034F\\uFE00-\\uFE0F]";
+var APPROVAL_MARKER = new RegExp(MANUAL_APPROVAL_PREFIX.split(/\s+/).map((word) => Array.from(word, (char) => char.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&")).join(`${INVISIBLE2}*`)).join(`(?:\\s|${INVISIBLE2})+`), "giu");
 var nonEmpty2 = (entry) => entry.text.trim() === "" ? [] : [
   {
     ...entry,
@@ -34137,6 +34138,26 @@ var CAPABILITIES2 = {
   "browser-server": {
     kind: "unsupported",
     reason: "A long-lived stdio server is not a model tool call."
+  },
+  telemetry: {
+    kind: "unsupported",
+    reason: "Telemetry settings are the owner's to change through the CLI, not a model tool call."
+  },
+  "telemetry remote": {
+    kind: "unsupported",
+    reason: "Setting where telemetry is pushed needs the owner's own choice; a native call has no approval contract for it."
+  },
+  "telemetry on": {
+    kind: "unsupported",
+    reason: "Telemetry settings are the owner's to change through the CLI, not a model tool call."
+  },
+  "telemetry off": {
+    kind: "unsupported",
+    reason: "Telemetry settings are the owner's to change through the CLI, not a model tool call."
+  },
+  "telemetry sync": {
+    kind: "unsupported",
+    reason: "Pushing telemetry is a remote publication without a native approval contract."
   },
   "lease run": {
     kind: "unsupported",
