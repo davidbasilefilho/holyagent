@@ -32,6 +32,7 @@ import {
   ROOT_PLUGIN_DIRECTORY,
   SKILLS_FOLDER,
 } from "./files.ts"
+import { bundleSplit } from "./split.ts"
 
 /** The marketplace file at the repository root. */
 export const MARKETPLACE_PATH = ".claude-plugin/marketplace.json"
@@ -48,8 +49,13 @@ const SOURCES = `${PLUGIN_DIRECTORY}/src`
 // Private host entry for hooks and the retained plugin setup command.
 const CLI_SOURCE = "packages/runtime/src/cli/main.ts"
 const AGENT_CLI_SOURCE = "packages/runtime/src/cli/agent-main.ts"
-// The entry of the PreToolUse rules hook: it exits outside a cloud session before loading the CLI.
+// The entry of the PreToolUse rules hook: it exits outside a cloud session before loading anything.
 const CLOUD_GATE_SOURCE = "packages/runtime/src/cli/cloud-gate.ts"
+// What the gate starts in a cloud session: the rules hook alone, not the CLI. The prompt hook of the
+// rules runs it directly.
+const ROOT_RULES_SOURCE = "packages/runtime/src/cli/root-rules-main.ts"
+// The entry of the hooks that read the project: the hook commands of the CLI, without the rest.
+const HOOK_SOURCE = "packages/runtime/src/cli/hook-main.ts"
 // The entry of the PreToolUse workflow hook: the same answer as the CLI's, with only what it needs.
 const WORKFLOW_HOOK_SOURCE = "packages/runtime/src/cli/workflow-main.ts"
 
@@ -146,7 +152,7 @@ const SCRIPTS = "${CLAUDE_PLUGIN_ROOT}/scripts"
 const hookCommand = (
   name: string,
   extra: Readonly<Record<string, unknown>> = {},
-  script = "holyagent.js",
+  script = "hook.js",
 ) => ({
   type: "command",
   command: "bun",
@@ -217,7 +223,7 @@ const hooks = (): GeneratedFile => ({
           hooks: [hookCommand("session-start")],
         },
       ],
-      UserPromptSubmit: [{ hooks: [hookCommand("root-rules")] }],
+      UserPromptSubmit: [{ hooks: [hookCommand("root-rules", {}, "root-rules.js")] }],
       PreToolUse: [
         {
           matcher: "Workflow",
@@ -315,6 +321,20 @@ const bundle = (source: string): Promise<string> =>
     }),
   )
 
+/**
+ * The agent CLI as an entry and the chunks it loads on demand (see {@link bundleSplit}): the Codex
+ * cloud setup that its help lists keeps the setup screen out of every start.
+ */
+const agentCli = async (): Promise<ReadonlyArray<GeneratedFile>> => {
+  const { entry, chunks } = await Effect.runPromise(
+    bundleSplit(join(REPOSITORY, AGENT_CLI_SOURCE), generatedNote(AGENT_CLI_SOURCE)),
+  )
+  return [
+    { path: inPlugin("scripts/holyagent-cli.js"), content: entry },
+    ...chunks.map(({ path, content }) => ({ path: inPlugin(`scripts/${path}`), content })),
+  ]
+}
+
 const scripts = async (): Promise<ReadonlyArray<GeneratedFile>> => {
   const [shebang = "", ...wrapper] = (await readSource(`${SOURCES}/wrapper.sh`)).split("\n")
   const toml = await readSource(`${SOURCES}/empty-bunfig.toml`)
@@ -329,8 +349,10 @@ const scripts = async (): Promise<ReadonlyArray<GeneratedFile>> => {
       content: `# ${generatedNote(`${SOURCES}/empty-bunfig.toml`)}\n${toml}`,
     },
     { path: inPlugin("scripts/holyagent.js"), content: await bundle(CLI_SOURCE) },
-    { path: inPlugin("scripts/holyagent-cli.js"), content: await bundle(AGENT_CLI_SOURCE) },
+    ...(await agentCli()),
+    { path: inPlugin("scripts/hook.js"), content: await bundle(HOOK_SOURCE) },
     { path: inPlugin("scripts/cloud-gate.js"), content: await bundle(CLOUD_GATE_SOURCE) },
+    { path: inPlugin("scripts/root-rules.js"), content: await bundle(ROOT_RULES_SOURCE) },
     { path: inPlugin("scripts/workflow-hook.js"), content: await bundle(WORKFLOW_HOOK_SOURCE) },
     {
       path: inPlugin(`scripts/${TUI_BUNDLE}`),

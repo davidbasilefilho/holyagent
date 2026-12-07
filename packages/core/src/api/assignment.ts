@@ -241,7 +241,9 @@ export const dispatch = (context: Context, input: typeof schemas.dispatch.Encode
                   ? routeFor(assignment.roleTask)
                   : { model: subagentModel(route), effort: route.thinking }
               const launch = selected ?? fallback
-              chosen = selected !== undefined && selected.provider !== "" ? selected : undefined
+              // Only a Pi dispatch routes between providers, so only its route is a thread's route.
+              chosen =
+                routed && selected !== undefined && selected.provider !== "" ? selected : undefined
               const execution =
                 selected === undefined
                   ? context.execution

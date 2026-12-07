@@ -18,7 +18,7 @@ One line of JSON per hook run or CLI run, appended to `events/<UTC day>.jsonl`:
 
 No argument, path, environment value, payload or output is recorded. The name is the command path only, so a mistyped word becomes `unknown`.
 
-Recording covers `holyagent` hook and CLI runs (`scripts/holyagent.js`, `scripts/holyagent-cli.js`, `scripts/cloud-gate.js` in a cloud session and `scripts/workflow-hook.js`). It does not cover the public `holyagent` installer or Pi's in-process extension hooks.
+Recording covers `holyagent` hook and CLI runs, from every entry of the plugin: `scripts/holyagent.js`, `scripts/holyagent-cli.js`, `scripts/hook.js`, `scripts/root-rules.js` (which `scripts/cloud-gate.js` starts in a cloud session; outside one the gate exits before loading anything and records nothing) and `scripts/workflow-hook.js`. The small entries import only the record module, never the repository module that runs git, so `root-rules.js` and the gate neither load the sync nor start git; `hook.js` carries the `telemetry` commands, because the background sync the session-start hook starts runs `hook.js telemetry sync`, and loads the repository module only when one of them runs. It does not cover the public `holyagent` installer or Pi's in-process extension hooks.
 
 ## Where it lives
 

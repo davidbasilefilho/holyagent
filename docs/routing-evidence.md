@@ -316,7 +316,7 @@ The visual rows of Codex run `gpt-6.2-sol`, never Terra, so GLM-5.4 stays above 
 
 A reviewer's first provider is skipped for the next one of its order when the first runs a writer whose work it judges (`REVIEWS`): the code, testing, audit, security and artifact reviews against Worker.implementation, integration and debugging, and Reviewer.visual against Worker.visual. A provider that is cooling down after a 401, 402 or 429 does not count as eligible, so independence never routes to a failed provider. The light writers (Worker.mechanical, Worker.operations) are chosen for cost and sit outside the relation.
 
-Measured over every combination of two or more providers (320), the 16 reviewed pairs never share a provider (0 of 5,120), against 6 of the 16 reviewed pairs in the recorded baseline (Kimi plus Codex). Over all 36 pairs of the six writers and six reviewers the baseline had 14 sharing a provider; on the same Kimi plus Codex configuration none does now. With a single provider, writer and reviewer share it. The ranked-evidence path does not apply the relation.
+Measured over every combination of two or more providers (320), the 16 reviewed pairs never share a provider (0 of 5,120), against 6 of the 16 reviewed pairs in the recorded baseline (Kimi plus Codex). Over all 36 pairs of the six writers and six reviewers the baseline had 14 sharing a provider; on the same Kimi plus Codex configuration none does now. With a single provider, writer and reviewer share it. The ranked-evidence path does not apply the relation, so its selection reason and thread outcome carry no writer clause.
 
 ### Thinking floor
 

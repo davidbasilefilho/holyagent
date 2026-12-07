@@ -13668,7 +13668,6 @@ var ensureWorktree = (top, common, env, branch, path, options, patience = WORKTR
   return { kind: "ready", path, created: true };
 }), patience, authorize);
 var LOCAL_FILES = new Set(["local/specialists.json"]);
-var sameBytes = (a, b) => all2([io(a, () => readFile5(a)), io(b, () => readFile5(b))]).pipe(map4(([left, right]) => Buffer.from(left).equals(Buffer.from(right))));
 var fileExists = (path) => io(path, () => stat4(path)).pipe(as2(true), catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6(false)));
 var kindAt = (path) => io(path, () => lstat6(path)).pipe(map4((info) => info.isSymbolicLink() ? "link" : info.isFile() ? "file" : info.isDirectory() ? "directory" : "other"), catchIf2((error) => hasCode(error.cause, "ENOENT") || hasCode(error.cause, "ENOTDIR"), () => succeed6(undefined)));
 var realStateFolder = (root) => canonical(dirname5(root)).pipe(map4((parent) => join9(parent, basename2(root))));
@@ -14196,64 +14195,6 @@ function resolveState(cwd, env, ensure, online = true, patience, authorize = voi
     return { root: top, directory, resolved };
   });
 }
-var requireHandoffState = (cwd, env, directory) => gen2(function* () {
-  const repository = yield* locate(cwd, env);
-  if (repository === undefined)
-    return;
-  const settings = yield* stateSettings(repository.top, env);
-  if ((yield* stateModeOf(repository.top, env, settings)) !== "branch")
-    return;
-  const { top, common } = repository;
-  const branch = yield* stateBranch(top, env, settings);
-  const listed = yield* listWorktrees(top, env);
-  const stateWorktree = yield* checkedOut(listed, branch);
-  if (stateWorktree === undefined && ((yield* refExists(top, env, `refs/heads/${branch}`)) || (yield* refExists(top, env, `refs/remotes/origin/${branch}`))))
-    return yield* new StateIo({
-      path: directory,
-      cause: `the recorded state branch ${branch} is not checked out; run a state command to make it available, then retry handoff`
-    });
-  const own = join9(common, "holyagent");
-  for (const entry of listed) {
-    if (entry.prunable || stateWorktree !== undefined && (yield* samePath(entry.path, stateWorktree)) || entry.path.startsWith(`${own}${sep2}`))
-      continue;
-    const source = stateDirectory(entry.path);
-    yield* requireStateFolder(source);
-    const records = join9(source, "intents");
-    const kind = yield* kindAt(records);
-    if (kind === undefined)
-      continue;
-    if (kind !== "directory")
-      return yield* new StateIo({
-        path: records,
-        cause: "recorded state is not a directory; inspect it before retrying handoff"
-      });
-    const marker = yield* migrationMarker(common, entry.path);
-    if (!(yield* fileExists(marker)))
-      return yield* new StateIo({
-        path: source,
-        cause: "recorded state awaits migration; run a state command from this worktree, then retry handoff"
-      });
-    const entries = yield* workTreeEntries(entry.path, { ...env, GIT_OPTIONAL_LOCKS: "0" });
-    const trackedResult = yield* git2(entry.path, { ...env, GIT_OPTIONAL_LOCKS: "0" }, [
-      "ls-files",
-      "--cached",
-      "-z",
-      "--",
-      `${STATE_DIRECTORY}/intents`
-    ]);
-    if (trackedResult.code !== 0)
-      return yield* failed(entry.path, ["ls-files", "--cached", "-z", "--", `${STATE_DIRECTORY}/intents`], trackedResult);
-    const tracked = new Set(trackedResult.stdout.split("\x00").map((path) => path.slice(STATE_DIRECTORY.length + 1)));
-    for (const file of entries.filter((item) => item.path.startsWith("intents/"))) {
-      const target = join9(directory, file.path);
-      if (!(yield* isPlainFile(source, file.path)) || !(yield* isPlainFile(directory, file.path)) || (file.status !== undefined || !tracked.has(file.path)) && !(yield* sameBytes(join9(source, file.path), target)))
-        return yield* new StateIo({
-          path: source,
-          cause: "recorded state differs from the shared state; inspect and reconcile this worktree before retrying handoff"
-        });
-    }
-  }
-});
 var requireRepository = (cwd, env) => locate(cwd, env).pipe(flatMap2((repository) => repository === undefined ? fail5(new StateIo({
   path: cwd,
   cause: "not a git repository; the state modes apply inside one, and outside it the state is the .holyagent folder of the project"
@@ -14538,35 +14479,6 @@ var selectConfiguredRoute = (config, written, host, role, screen, profile, now, 
     };
   };
   const { pool, screenCompatible, eligible, ordered: byDomain, resetNotes } = routesOf(role, screen);
-  const writerProviders = new Set((REVIEWS[role] ?? []).flatMap((writer) => {
-    const first = routesOf(writer, false).ordered[0];
-    return first === undefined ? [] : [first.provider];
-  }));
-  const apart = explicit && byDomain.length > 1 && writerProviders.has(byDomain[0]?.provider ?? "") ? byDomain.find((route) => !writerProviders.has(route.provider) && cooldownOf(route) === undefined) : undefined;
-  const leaveReason = (binding) => {
-    const route = pool.find((entry) => entry.provider === binding.provider);
-    if (route === undefined)
-      return `ineligible: ${binding.provider} is no longer among the providers this role may use`;
-    if (route.model !== binding.model)
-      return `ineligible: the route of ${binding.provider} for this role now uses ${route.model}, not ${binding.model}`;
-    if (!screenCompatible(route))
-      return `ineligible: ${binding.provider} conflicts with the screen model or minimum thinking`;
-    if (explicit && excludedByDeclaration(role, route))
-      return `ineligible: ${binding.provider} is excluded by the routing declarations`;
-    if (missingFromCatalog(route))
-      return `unavailable: ${route.model} is not in the authenticated Pi model catalog`;
-    const cooling = cooldownOf(route);
-    if (cooling !== undefined)
-      return `${cooling.status === 401 ? "unavailable" : "exhausted"}: cooling down until ${cooling.until}: ${cooling.reason}`;
-    return explicit && writerProviders.has(route.provider) && byDomain.some((other) => other.provider !== route.provider && !writerProviders.has(other.provider) && cooldownOf(other) === undefined) ? `ineligible: ${binding.provider} runs the writer this role reviews while another provider is eligible` : undefined;
-  };
-  const previous = mixed ? options.affinity : undefined;
-  const left = previous === undefined ? undefined : leaveReason(previous);
-  const kept = previous === undefined || left !== undefined ? undefined : byDomain.find((route) => route.provider === previous.provider);
-  const thread = previous === undefined ? undefined : left === undefined ? { state: "kept", from: previous } : { state: "moved", from: previous, reason: left };
-  const withApart = apart === undefined ? byDomain : [apart, ...byDomain.filter((route) => route !== apart)];
-  const ordered = kept === undefined ? withApart : [kept, ...withApart.filter((route) => route !== kept)];
-  const base = ordered[0];
   const asOption = (route) => ({
     provider: route.provider,
     model: subagentModel(route),
@@ -14587,20 +14499,55 @@ var selectConfiguredRoute = (config, written, host, role, screen, profile, now, 
     ];
   });
   const catalogNote = mixed && !catalogRead ? "The Pi model catalog could not be read; providers follow their order and the launch gate checks availability." : undefined;
-  const domainNote = mixed ? `Provider order for ${ROLE_DOMAIN[role]} work${apart === undefined || kept !== undefined ? "" : `; ${apart.provider} rather than ${byDomain[0]?.provider}, which runs the writer this role reviews`}.` : undefined;
-  const threadNote = thread === undefined ? undefined : thread.state === "kept" ? `Kept ${thread.from.provider}, where this Assignment ran before, so its prompt cache stays warm.` : `Moved from ${thread.from.provider} (${thread.from.model}): ${thread.reason}.`;
-  const failoverNote = (chosen) => [
-    domainNote,
-    threadNote,
-    ...resetNotes,
-    ordered.some((route) => route.provider !== chosen) ? `Fallbacks in order: ${ordered.filter((route) => route.provider !== chosen).map((route) => route.provider).join(", ")}.` : undefined,
-    skipped.length === 0 ? undefined : `Skipped: ${skipped.map((entry) => `${entry.provider} (${entry.reason})`).join("; ")}.`,
-    catalogNote
-  ].filter((note) => note !== undefined).join(" ");
-  const withNotes = (reason, chosen = base?.provider) => {
-    const notes = failoverNote(chosen);
-    return notes === "" ? reason : `${reason} ${notes}`;
+  const writerProviders = new Set((REVIEWS[role] ?? []).flatMap((writer) => {
+    const first = routesOf(writer, false).ordered[0];
+    return first === undefined ? [] : [first.provider];
+  }));
+  const declaredModels = (provider) => settings?.candidates.filter((candidate) => candidate.role === role && candidate.harness === host && candidate.tier === profile && candidate.provider !== "anthropic" && PROVIDERS[candidate.provider].id === provider) ?? [];
+  const planFor = (ranked) => {
+    const apart = !ranked && explicit && byDomain.length > 1 && writerProviders.has(byDomain[0]?.provider ?? "") ? byDomain.find((route) => !writerProviders.has(route.provider) && cooldownOf(route) === undefined) : undefined;
+    const leaveReason = (binding) => {
+      const row = pool.find((entry) => entry.provider === binding.provider);
+      if (row === undefined)
+        return `ineligible: ${binding.provider} is no longer among the providers this role may use`;
+      const route = ranked && row.model !== binding.model && declaredModels(binding.provider).some((candidate) => candidate.model === binding.model) ? { ...row, model: binding.model } : row;
+      if (route.model !== binding.model)
+        return `ineligible: the route of ${binding.provider} for this role now uses ${route.model}, not ${binding.model}`;
+      if (!screenCompatible(route))
+        return `ineligible: ${binding.provider} conflicts with the screen model or minimum thinking`;
+      if (explicit && excludedByDeclaration(role, route))
+        return `ineligible: ${binding.provider} is excluded by the routing declarations`;
+      if (missingFromCatalog(route))
+        return `unavailable: ${route.model} is not in the authenticated Pi model catalog`;
+      const cooling = cooldownOf(route);
+      if (cooling !== undefined)
+        return `${cooling.status === 401 ? "unavailable" : "exhausted"}: cooling down until ${cooling.until}: ${cooling.reason}`;
+      return !ranked && explicit && writerProviders.has(route.provider) && byDomain.some((other) => other.provider !== route.provider && !writerProviders.has(other.provider) && cooldownOf(other) === undefined) ? `ineligible: ${binding.provider} runs the writer this role reviews while another provider is eligible` : undefined;
+    };
+    const previous = mixed ? options.affinity : undefined;
+    const left = previous === undefined ? undefined : leaveReason(previous);
+    const kept = previous === undefined || left !== undefined ? undefined : byDomain.find((route) => route.provider === previous.provider);
+    const thread = previous === undefined ? undefined : left === undefined ? { state: "kept", from: previous } : { state: "moved", from: previous, reason: left };
+    const withApart = apart === undefined ? byDomain : [apart, ...byDomain.filter((route) => route !== apart)];
+    const ordered = kept === undefined ? withApart : [kept, ...withApart.filter((route) => route !== kept)];
+    const base = ordered[0];
+    const domainNote = mixed ? `Provider order for ${ROLE_DOMAIN[role]} work${apart === undefined || kept !== undefined ? "" : `; ${apart.provider} rather than ${byDomain[0]?.provider}, which runs the writer this role reviews`}.` : undefined;
+    const threadNote = thread === undefined ? undefined : thread.state === "kept" ? `Kept ${thread.from.provider}, where this Assignment ran before, so its prompt cache stays warm.` : `Moved from ${thread.from.provider} (${thread.from.model}): ${thread.reason}.`;
+    const failoverNote = (chosen) => [
+      domainNote,
+      threadNote,
+      ...resetNotes,
+      ordered.some((route) => route.provider !== chosen) ? `Fallbacks in order: ${ordered.filter((route) => route.provider !== chosen).map((route) => route.provider).join(", ")}.` : undefined,
+      skipped.length === 0 ? undefined : `Skipped: ${skipped.map((entry) => `${entry.provider} (${entry.reason})`).join("; ")}.`,
+      catalogNote
+    ].filter((note) => note !== undefined).join(" ");
+    const withNotes = (reason, chosen = base?.provider) => {
+      const notes = failoverNote(chosen);
+      return notes === "" ? reason : `${reason} ${notes}`;
+    };
+    return { previous, kept, thread, ordered, base, withNotes };
   };
+  const { thread, ordered, base, withNotes } = planFor(false);
   const fallback = {
     provider: base?.provider ?? (host === "pi" ? "" : "anthropic"),
     model: base === undefined ? host === "pi" ? "" : routeFor(role).model : subagentModel(base),
@@ -14621,6 +14568,7 @@ var selectConfiguredRoute = (config, written, host, role, screen, profile, now, 
   });
   if (mixed && !catalogRead && override?.provider === undefined)
     return policy("Benchmark evidence cannot establish current Pi model availability.");
+  const rankedPlan = planFor(true);
   const benchmarks = settings?.benchmarks.filter((item) => item.role === role && item.harness === host) ?? [];
   const declared = benchmarks[0];
   const benchmark = mixed ? {
@@ -14639,7 +14587,7 @@ var selectConfiguredRoute = (config, written, host, role, screen, profile, now, 
     const compatibleOverride = override === undefined || (override.provider === undefined || override.provider === candidate.provider) && (override.model === undefined || override.model === candidate.model) && (override.thinking === undefined || override.thinking === candidate.effort);
     const route = host === "pi" && compatibleProvider && candidate.provider !== "anthropic" ? enabledProviderRoute(role, candidate.provider, { model: candidate.model, thinking: candidate.effort }, screen) : undefined;
     const compatibleScreen = !explicit || route === undefined || route.model === candidate.model && route.thinking === candidate.effort;
-    const onKeptRoute = kept === undefined || route !== undefined && route.provider === kept.provider && route.model === kept.model;
+    const onKeptRoute = rankedPlan.kept === undefined || route !== undefined && route.provider === rankedPlan.kept.provider && route.model === rankedPlan.previous?.model;
     return {
       ...candidate,
       availability: route !== undefined && (hasModel(route.provider, candidate.model) === false || cooldownOf(route) !== undefined) ? "no" : candidate.availability,
@@ -14708,12 +14656,12 @@ var selectConfiguredRoute = (config, written, host, role, screen, profile, now, 
       ...evidence.costKind === "quality-only" ? {} : { monthlyUsd: evidence.monthlyUsd, taskCostUsd: evidence.taskCostUsd }
     },
     reason: [
-      withNotes(mixed ? `Exact ${evidenceName} v${benchmark.benchmarkVersion} quality; no comparable subscription cost.` : `Configured declarations; entitlement unknown; benchmark proxy ${benchmark.benchmarkHarness}.`, provider),
+      rankedPlan.withNotes(mixed ? `Exact ${evidenceName} v${benchmark.benchmarkVersion} quality; no comparable subscription cost.` : `Configured declarations; entitlement unknown; benchmark proxy ${benchmark.benchmarkHarness}.`, provider),
       ...resetNotes.length === 0 ? tieBreak.notes : []
     ].join(" "),
-    fallbacks: ordered.filter((route) => route.provider !== provider).map(asOption),
+    fallbacks: rankedPlan.ordered.filter((route) => route.provider !== provider).map(asOption),
     skipped,
-    ...thread === undefined ? {} : { thread }
+    ...rankedPlan.thread === undefined ? {} : { thread: rankedPlan.thread }
   };
 };
 
@@ -14774,13 +14722,22 @@ var ProviderCooldown = Struct({
 });
 var COOLDOWN_MINUTES = { 401: 60, 402: 30, 429: 15 };
 var MAX_COOLDOWN_MINUTES = 6 * 60;
+var retryAfterSeconds = (value, now) => {
+  if (typeof value !== "string")
+    return;
+  const text = value.trim();
+  if (/^\d+$/.test(text))
+    return Number(text);
+  const date = /[a-z]/i.test(text) ? Date.parse(text) : Number.NaN;
+  return Number.isFinite(date) ? (date - now.getTime()) / 1000 : undefined;
+};
 var classifyProviderFailure = (provider, response, now) => {
   const base = COOLDOWN_MINUTES[response.status];
   if (base === undefined)
     return;
   const retryAfter = Object.entries(response.headers).find(([name]) => name.toLowerCase() === "retry-after")?.[1];
-  const seconds = retryAfter === undefined ? Number.NaN : Number.parseInt(retryAfter, 10);
-  const minutes = Number.isFinite(seconds) && seconds > 0 ? Math.min(Math.ceil(seconds / 60), MAX_COOLDOWN_MINUTES) : base;
+  const seconds = retryAfterSeconds(retryAfter, now);
+  const minutes = seconds !== undefined && seconds > 0 ? Math.min(Math.ceil(seconds / 60), MAX_COOLDOWN_MINUTES) : base;
   const meaning = response.status === 401 ? "unauthorized; sign in again" : response.status === 402 ? "payment required or usage limit reached" : "rate limit or usage limit reached";
   return {
     provider,
@@ -14792,7 +14749,18 @@ var classifyProviderFailure = (provider, response, now) => {
 };
 var cooldownsFolder = (directory) => localFile(directory, "cooldowns");
 var cooldownFile = (directory, provider) => join11(cooldownsFolder(directory), `${provider.replace(/[^A-Za-z0-9._-]/g, "_")}.json`);
-var writeProviderCooldown = (directory, cooldown) => ensureLocalDirectory(directory).pipe(andThen2(encodeJson(ProviderCooldown, cooldown)), flatMap2((text) => commitFile(cooldownFile(directory, cooldown.provider), text)));
+var writeProviderCooldown = (directory, cooldown) => gen2(function* () {
+  const file = cooldownFile(directory, cooldown.provider);
+  const earlier = yield* readText(file).pipe(flatMap2((text) => text === undefined ? succeed6(undefined) : decodeUnknownEffect2(fromJsonString2(ProviderCooldown), {
+    onExcessProperty: "error"
+  })(text)), orElseSucceed2(() => {
+    return;
+  }));
+  if (earlier !== undefined && Date.parse(earlier.until) > Date.parse(cooldown.until))
+    return;
+  yield* ensureLocalDirectory(directory);
+  yield* commitFile(file, yield* encodeJson(ProviderCooldown, cooldown));
+});
 var activeCooldowns = (directory, now) => gen2(function* () {
   const folder = cooldownsFolder(directory);
   const names = yield* io(folder, () => readdir5(folder)).pipe(catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6([])), orElseSucceed2(() => []));
@@ -14877,6 +14845,7 @@ var ProviderQuota = Struct({
   source: String5
 });
 var MAX_RESET_DAYS = 31;
+var MIN_RESET_MINUTES = 5;
 var RESET_HEADERS = new Set([
   "x-codex-primary-reset-at",
   "x-codex-secondary-reset-at",
@@ -14916,14 +14885,17 @@ var instantOf = (value, now) => {
 };
 var parseQuotaReset = (provider, headers, now) => {
   const at = now.getTime();
+  const earliest = at + MIN_RESET_MINUTES * 60000;
   const limit = at + MAX_RESET_DAYS * 86400000;
   let best;
   for (const [name, value] of Object.entries(headers)) {
     const source = name.toLowerCase();
     if (!RESET_HEADERS.has(source) && !anthropicReset.test(source))
       continue;
+    if (typeof value !== "string")
+      continue;
     const instant = instantOf(value, at);
-    if (instant === undefined || instant <= at || instant > limit)
+    if (instant === undefined || instant < earliest || instant > limit)
       continue;
     if (best === undefined || instant > best.instant)
       best = { instant, source };
@@ -16178,7 +16150,7 @@ var dispatch2 = (context, input) => gen2(function* () {
       }) : undefined;
       const fallback = route === undefined ? routeFor(assignment.roleTask) : { model: subagentModel(route), effort: route.thinking };
       const launch = selected ?? fallback;
-      chosen = selected !== undefined && selected.provider !== "" ? selected : undefined;
+      chosen = routed && selected !== undefined && selected.provider !== "" ? selected : undefined;
       const execution = selected === undefined ? context.execution : {
         ...context.execution,
         profileRouting: true,
@@ -21659,23 +21631,6 @@ var status = (context, input) => gen2(function* () {
 var reconcile = (context, input) => gen2(function* () {
   yield* decode3(schemas5.reconcile, input);
   return yield* withState(context, "reconcile", "ifPresent", ({ directory }) => readOpenState(directory).pipe(map4(({ project }) => project.assignments.filter((row) => row.state === "Running"))));
-});
-var handoff = (context, input) => gen2(function* () {
-  const request = yield* decode3(schemas5.handoff, input);
-  return yield* withState(context, "handoff", "peek", ({ directory }) => gen2(function* () {
-    yield* requireHandoffState(context.cwd, context.env, directory);
-    const snapshot = yield* readOpenState(directory);
-    const intents = request.intent === undefined ? snapshot.project.intents : [yield* findIntent(snapshot.project, request.intent)];
-    return {
-      source: "recorded local state; live PR and CI status unknown",
-      intents: intents.toSorted((a, b) => a.id.localeCompare(b.id)).map((intent) => ({
-        ...intent,
-        assignments: snapshot.project.assignments.filter((row) => row.intentId === intent.id).toSorted((a, b) => a.id.localeCompare(b.id)),
-        recordedBranches: snapshot.links.branches.filter((row) => row.intentId === intent.id).toSorted((a, b) => a.id.localeCompare(b.id)),
-        recordedPullRequests: snapshot.links.pulls.filter((row) => row.intentId === intent.id).toSorted((a, b) => a.id.localeCompare(b.id))
-      }))
-    };
-  }));
 });
 var stateMode2 = (context, input) => gen2(function* () {
   const request = yield* decode3(schemas5.stateMode, input);
@@ -35582,7 +35537,6 @@ var CAPABILITIES2 = {
   plan: supported(schemas5.plan, plan),
   status: supported(schemas5.status, (context, input) => status(context, input).pipe(map4(statusFrom))),
   reconcile: supported(schemas5.reconcile, (context, input) => reconcile(context, input).pipe(map4((rows) => reconcileRows(rows, wordsFor(context.host))))),
-  handoff: supported(schemas5.handoff, handoff),
   migrate: supported(schema, migrate),
   "state mode": supported(schemas5.stateMode, stateMode2),
   "state branch": supported(schemas5.stateBranch, stateBranch2),
@@ -35850,6 +35804,12 @@ var checkProfileLaunch = (input, cwd, env, available) => gen2(function* () {
     return "The Assignment routing selection is stale or conflicts with current configuration. Redispatch it.";
   if (input["model"] !== selected.model || input["thinking"] !== selected.effort)
     return `The Agent model or thinking does not match the first eligible route ${selected.model} at ${selected.effort}. ${selected.reason} Launch that route, or redispatch the Assignment.`;
+  const launched = {
+    provider: selected.provider,
+    model: selected.model.startsWith(`${selected.provider}/`) ? selected.model.slice(selected.provider.length + 1) : selected.model
+  };
+  if (dispatched !== undefined && (dispatched.provider !== launched.provider || dispatched.model !== launched.model))
+    yield* recordThreadRun(stateDirectory(root), id, launched, selected.effort, now, selected.thread?.reason ?? "the dispatched route was no longer the first eligible one").pipe(ignore2);
   return;
 }).pipe(catch_2(() => succeed6("Trusted Assignment routing state is unavailable. Redispatch the Assignment and retry.")));
 var recordProviderFailure = (cwd, env, provider, response, now = new Date) => gen2(function* () {

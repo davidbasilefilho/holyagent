@@ -338,6 +338,136 @@ describe("evidence-ranked routing keeps the same two behaviours", () => {
   })
 })
 
+describe("the evidence-ranked path is judged by the evidence alone", () => {
+  const rowOf = (
+    role: RoleTask,
+    provider: string,
+    model: string,
+    effort: string,
+    plan: string,
+  ) => ({
+    role,
+    harness: "pi",
+    provider,
+    model,
+    effort,
+    plan,
+    tier: "normal",
+    ...AA_PI_COMPARISON,
+    direction: "higher",
+    quality: provider === "zai" ? 0.5 : 0.8,
+    costKind: "quality-only",
+    sourceUrl: "https://artificialanalysis.ai/agents/coding-agents",
+    confidence: "test fixture",
+    measuredAt: NOW,
+  })
+  const candidateOf = (
+    role: RoleTask,
+    provider: string,
+    model: string,
+    effort: string,
+    plan: string,
+  ) => ({
+    role,
+    harness: "pi",
+    provider,
+    model,
+    effort,
+    plan,
+    tier: "normal",
+    availability: "yes",
+    capabilities: { tools: "yes" },
+    requiredCapabilities: [],
+    identityStable: true,
+  })
+  const declare = (
+    role: RoleTask,
+    routes: ReadonlyArray<readonly [provider: string, model: string, effort: string, plan: string]>,
+  ) => ({
+    routing: {
+      version: 1,
+      maxAgeDays: 30,
+      evidence: {
+        version: 1,
+        revision: "fixture-v1",
+        retrievedAt: NOW,
+        generatedAt: NOW,
+        rows: routes.map(([provider, model, effort, plan]) =>
+          rowOf(role, provider, model, effort, plan),
+        ),
+      },
+      benchmarks: [],
+      candidates: routes.map(([provider, model, effort, plan]) =>
+        candidateOf(role, provider, model, effort, plan),
+      ),
+    },
+  })
+
+  test("a reviewer's reason and thread outcome agree with the evidence winner, with no writer clause", async () => {
+    const { select } = await prepare({
+      providers: ["openai-codex", "zai"],
+      role: "Reviewer.code",
+      extra: declare("Reviewer.code", [
+        ["openai-codex", "gpt-6.2-sol", "xhigh", "p"],
+        ["zai", "glm-5.4", "high", "p"],
+      ]),
+    })
+    // Codex runs the writers, yet the evidence ranks it first and the ranked path does not apply the
+    // writer relation: the route, the reason and the thread outcome say the same thing.
+    const first = select()
+    expect(first).toMatchObject({ kind: "ranked", provider: "openai-codex" })
+    expect(first.reason).not.toContain("runs the writer")
+    expect(first.reason).not.toContain("rather than")
+    const kept = select({ affinity: binding("openai-codex", "gpt-6.2-sol") })
+    expect(kept).toMatchObject({
+      kind: "ranked",
+      provider: "openai-codex",
+      thread: { state: "kept" },
+    })
+    expect(kept.reason).toContain("Kept openai-codex")
+    expect(kept.reason).not.toContain("runs the writer")
+  })
+
+  test("a thread dispatched on a candidate model other than its provider's table row keeps its route", async () => {
+    // The declared candidates name MiniMax-M3.1-Flash, while the provider tables name MiniMax-M4.
+    const flash = { minimax: "MiniMax-M3.1-Flash", go: "minimax-m3.1-flash" }
+    const { select, catalog } = await prepare({
+      providers: ["minimax", "opencode-go"],
+      role: "Worker.implementation",
+      extra: declare("Worker.implementation", [
+        ["minimax", flash.minimax, "medium", "minimax"],
+        ["opencode-go", flash.go, "medium", "opencode-go"],
+      ]),
+    })
+    const available = [
+      ...catalog,
+      { provider: "minimax", id: flash.minimax },
+      { provider: "opencode-go", id: flash.go },
+    ]
+    const dispatched = select(
+      { quotas: [quota("minimax", 240), quota("opencode-go", 60)] },
+      available,
+    )
+    expect(dispatched).toMatchObject({ kind: "ranked", provider: "opencode-go" })
+    // The order shifts after the dispatch (minimax now resets first); the thread's cache stays warm.
+    const affinity = binding("opencode-go", flash.go)
+    const gate = select(
+      { quotas: [quota("minimax", 30), quota("opencode-go", 60)], affinity },
+      available,
+    )
+    expect(gate).toMatchObject({
+      kind: "ranked",
+      provider: "opencode-go",
+      model: `opencode-go/${flash.go}`,
+      thread: { state: "kept", from: affinity },
+    })
+    // A model the declarations never name for the provider is still not its route.
+    expect(
+      select({ affinity: binding("opencode-go", "minimax-m3-old") }, available).thread,
+    ).toMatchObject({ state: "moved" })
+  })
+})
+
 describe("the affinity record", () => {
   const withDirectory = async (run: (directory: string) => Promise<void>) => {
     const directory = await mkdtemp(join(tmpdir(), "holyagent-affinity-"))
@@ -422,9 +552,8 @@ describe("quota resets read from response headers", () => {
     )
     expect(reset({ "x-codex-secondary-reset-after-seconds": "600" })?.resetAt).toBe(in10m)
     expect(reset({ "X-RateLimit-Reset-Requests": "10m0s" })?.resetAt).toBe(in10m)
-    expect(reset({ "x-ratelimit-reset-tokens": "1.5s" })?.resetAt).toBe("2026-12-07T12:00:01.500Z")
-    expect(reset({ "x-ratelimit-reset-requests": "20ms" })?.resetAt).toBe(
-      "2026-12-07T12:00:00.020Z",
+    expect(reset({ "x-ratelimit-reset-tokens": "1h0m30.5s" })?.resetAt).toBe(
+      "2026-12-07T13:00:30.500Z",
     )
     expect(reset({ "anthropic-ratelimit-tokens-reset": in10m })?.resetAt).toBe(in10m)
     expect(reset({ "ratelimit-reset": String(Date.parse(in10m)) })?.resetAt).toBe(in10m)
@@ -445,6 +574,33 @@ describe("quota resets read from response headers", () => {
     expect(reset({ "x-codex-primary-reset-at": String(now.getTime() / 1000 - 60) })).toBeUndefined()
     expect(reset({ "x-ratelimit-reset-requests": `${(MAX_RESET_DAYS + 1) * 24}h` })).toBeUndefined()
     expect(reset({})).toBeUndefined()
+  })
+
+  test("a per-minute rate limit is not a quota reset, however many headers name it", () => {
+    expect(reset({ "x-ratelimit-reset-tokens": "1.5s" })).toBeUndefined()
+    expect(reset({ "x-ratelimit-reset-requests": "20ms" })).toBeUndefined()
+    expect(reset({ "x-ratelimit-reset": "60" })).toBeUndefined()
+    expect(reset({ "x-ratelimit-reset-requests": "4m59s" })).toBeUndefined()
+    expect(reset({ "x-ratelimit-reset-requests": "5m0s" })?.resetAt).toBe(
+      "2026-12-07T12:05:00.000Z",
+    )
+    // The longer window of the same response is the one recorded.
+    expect(
+      reset({ "x-ratelimit-reset-requests": "1s", "x-codex-secondary-reset-after-seconds": "3600" })
+        ?.resetAt,
+    ).toBe("2026-12-07T13:00:00.000Z")
+  })
+
+  test("a header value that is not text cannot throw", () => {
+    const odd = (value: unknown) =>
+      parseQuotaReset(
+        "minimax",
+        { "x-ratelimit-reset": value as string, "x-codex-primary-reset-after-seconds": "600" },
+        now,
+      )
+    for (const value of [600, null, undefined, ["600"], { a: 1 }, true])
+      expect(odd(value)?.source).toBe("x-codex-primary-reset-after-seconds")
+    expect(reset({ "x-ratelimit-reset": 600 as unknown as string })).toBeUndefined()
   })
 
   test("a recorded reset is read until it passes, and a damaged file blocks nothing", async () => {

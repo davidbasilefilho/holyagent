@@ -2330,7 +2330,7 @@ describe("the hooks as the host runs them", () => {
     if (program === null) throw new Error(`${entry.command} is not on PATH`)
     const child = Bun.spawn([program, ...entry.args.map(fill)], {
       cwd: project,
-      env: { PATH: path, HOME: home, ...extraEnv },
+      env: { PATH: path, HOME: home, USERPROFILE: home, ...extraEnv },
       stdin: new Response(typeof payload === "string" ? payload : JSON.stringify(payload)),
       stdout: "pipe",
       stderr: "pipe",
@@ -2346,7 +2346,13 @@ describe("the hooks as the host runs them", () => {
   test("each hook is bun with arguments and runs from a plugin root with spaces, without a shell", async () => {
     const root = await mkdtemp(join(tmpdir(), "holyagent plugin root "))
     try {
-      for (const name of ["holyagent.js", "cloud-gate.js", "workflow-hook.js", "empty-bunfig.toml"])
+      for (const name of [
+        "hook.js",
+        "cloud-gate.js",
+        "root-rules.js",
+        "workflow-hook.js",
+        "empty-bunfig.toml",
+      ])
         await Bun.write(
           join(root, "scripts", name),
           Bun.file(join(await freshPlugin, "scripts", name)),
@@ -2400,7 +2406,79 @@ describe("the hooks as the host runs them", () => {
     expect(broken.stderr).toStartWith("holyagent hook workflow: ")
   })
 
-  test("the PreToolUse rules hook exits before loading the CLI outside a cloud session, and runs it in one", async () => {
+  test("each hook entry that is not the CLI answers exactly as the full CLI does, for every payload", async () => {
+    const small = (await entries()).filter(
+      (entry) =>
+        ["session-start", "root-rules", "agent-launch", "cloud-child", "stop-reminder"].includes(
+          entry.name,
+        ) && !entry.args.some((arg) => arg.endsWith("/cloud-gate.js")),
+    )
+    // Every hook of hooks.json that reads the project or the rules runs from its own bundle.
+    expect(small.map((entry) => entry.name).toSorted()).toEqual([
+      "agent-launch",
+      "cloud-child",
+      "root-rules",
+      "session-start",
+      "stop-reminder",
+    ])
+    for (const entry of small)
+      expect(entry.args.some((arg) => arg.endsWith("/holyagent.js"))).toBe(false)
+    const payloads: ReadonlyArray<unknown> = [
+      { hook_event_name: "UserPromptSubmit", session_id: "same-1", prompt: "x" },
+      { hook_event_name: "UserPromptSubmit", session_id: "../escape" },
+      { hook_event_name: "UserPromptSubmit", agent_type: "holyagent", session_id: "same-2" },
+      { hook_event_name: "UserPromptSubmit", agent_id: "sub", session_id: "same-3" },
+      { hook_event_name: "SessionStart", source: "startup", session_id: "same-4" },
+      {
+        hook_event_name: "Stop",
+        session_id: "same-5",
+        stop_hook_active: false,
+        background_tasks: [],
+        session_crons: [],
+      },
+      {
+        hook_event_name: "PostToolUse",
+        session_id: "same-6",
+        tool_name: "Agent",
+        tool_input: { prompt: "Role: Worker.implementation. Assignment: assignment-0abc-defg." },
+        tool_response: { agentId: "agent-1" },
+      },
+      {
+        hook_event_name: "PostToolUse",
+        session_id: "same-7",
+        tool_name: "mcp__claude-code-remote__create_session",
+        tool_response: { id: "session_1" },
+      },
+      "not json",
+      "[]",
+      "",
+    ]
+    for (const entry of small)
+      for (const payload of payloads) {
+        const markers = await mkdtemp(join(tmpdir(), "holyagent-hook-same-markers-"))
+        const again = await mkdtemp(join(tmpdir(), "holyagent-hook-same-markers-"))
+        const env = (folder: string) => ({
+          CLAUDE_PLUGIN_ROOT: "/opt/plugin",
+          TMPDIR: folder,
+          TEMP: folder,
+          TMP: folder,
+        })
+        try {
+          const own = await spawnLikeHost(entry, await freshPlugin, payload, env(markers))
+          const full = await hook(entry.name, payload, project, env(again))
+          expect({ name: entry.name, payload, ...own }).toEqual({
+            name: entry.name,
+            payload,
+            ...full,
+          })
+        } finally {
+          await rm(markers, { recursive: true, force: true })
+          await rm(again, { recursive: true, force: true })
+        }
+      }
+  })
+
+  test("the PreToolUse rules hook exits before loading anything outside a cloud session, and answers from its own small entry in one", async () => {
     const entry = (await entries()).find((candidate) =>
       candidate.args.some((arg) => arg.endsWith("cloud-gate.js")),
     )
@@ -2425,7 +2503,7 @@ describe("the hooks as the host runs them", () => {
         join(root, "scripts", "empty-bunfig.toml"),
         Bun.file(join(scripts, "empty-bunfig.toml")),
       )
-      // No CLI bundle beside the gate: whatever answers here did not load one.
+      // Nothing beside the gate: whatever answers here did not load anything else.
       for (const outside of [{}, { CLAUDE_CODE_REMOTE: "false" }])
         expect(await spawnLikeHost(entry, root, payload, outside)).toEqual({
           stdout: "",
@@ -2438,9 +2516,10 @@ describe("the hooks as the host runs them", () => {
       })
       expect(lost.code).not.toBe(0)
 
+      // The rules entry alone, no CLI bundle: the cloud answer does not need one.
       await Bun.write(
-        join(root, "scripts", "holyagent.js"),
-        Bun.file(join(scripts, "holyagent.js")),
+        join(root, "scripts", "root-rules.js"),
+        Bun.file(join(scripts, "root-rules.js")),
       )
       const cloud = await spawnLikeHost(entry, root, payload, {
         CLAUDE_CODE_REMOTE: "true",

@@ -352,3 +352,80 @@ test("a quota note is written once per reset, and not at all without profile rou
     await f.close()
   }
 })
+
+test("a failover launch the gate accepts becomes the thread's route, so its next dispatch stays there", async () => {
+  const f = await fixture(undefined, undefined, "Worker.implementation")
+  try {
+    const first = await f.dispatch("the thread")
+    const preferred = providerOf(first.launch)
+    const [next] = (first.launch as { fallbacks: ReadonlyArray<{ provider: string }> }).fallbacks
+    if (next === undefined) throw new Error("no fallback")
+    const id = first.assignment.id
+    const record = async () => await Effect.runPromise(readThreadAffinity(f.state, id))
+    expect((await record())?.route.provider).toBe(preferred)
+
+    // The provider hits its limit after the dispatch; Pi launches the next route of the chain.
+    await Effect.runPromise(
+      recordProviderFailure(f.cwd, f.env, preferred, { status: 429, headers: {} }),
+    )
+    expect(
+      await Effect.runPromise(checkProfileLaunch(callOf(next, first), f.cwd, f.env, CATALOG)),
+    ).toBeUndefined()
+    const moved = await record()
+    expect(moved?.route.provider).toBe(next.provider)
+    expect(moved?.moves).toHaveLength(1)
+    expect(moved?.moves[0]).toMatchObject({
+      from: { provider: preferred },
+      to: { provider: next.provider },
+      reason: expect.stringMatching(/^exhausted: cooling down until .*HTTP 429/),
+    })
+
+    // The cooldown ends: the thread stays where the launch put it, not on the order's first.
+    await rm(join(f.state, "local", "cooldowns", `${preferred}.json`))
+    const again = await f.redispatch(id)
+    expect(providerOf(again.launch)).toBe(next.provider)
+    expect((again.launch as { thread: unknown }).thread).toMatchObject({ state: "kept" })
+
+    // A launch the gate refuses writes nothing.
+    await Effect.runPromise(
+      recordProviderFailure(f.cwd, f.env, next.provider, { status: 429, headers: {} }),
+    )
+    const before = await record()
+    expect(
+      await Effect.runPromise(checkProfileLaunch(callOf(next, again), f.cwd, f.env, CATALOG)),
+    ).toContain("does not match the first eligible route")
+    expect(await record()).toEqual(before)
+  } finally {
+    await f.close()
+  }
+})
+
+test("a dispatch under the Claude host, which routes nothing, writes no affinity record", async () => {
+  const f = await fixture(undefined, undefined, "Worker.implementation")
+  try {
+    const context = await Effect.runPromise(
+      makeContext({
+        cwd: f.cwd,
+        env: { ...f.env, HOLYAGENT_ROUTING_PROFILE: "normal" },
+        host: "claude",
+        authorize: () => true,
+        deferRouting: true,
+      }),
+    )
+    const dispatched = await Effect.runPromise(
+      assignment.dispatch(context, {
+        roleTask: "Worker.implementation",
+        objective: "claude host",
+        ownershipPaths: ["src/claude-host"],
+        criteria: [{ text: "checked", blocking: true, dimension: "behavior" }],
+      }),
+    )
+    expect(dispatched.assignment.id).toBeDefined()
+    expect(await Effect.runPromise(readThreadAffinity(f.state, dispatched.assignment.id))).toBe(
+      undefined,
+    )
+    expect(await Bun.file(join(f.state, "local", "affinity")).exists()).toBe(false)
+  } finally {
+    await f.close()
+  }
+})

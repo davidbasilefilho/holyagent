@@ -10,7 +10,7 @@
             "args": [
               "--no-env-file",
               "--config=${CLAUDE_PLUGIN_ROOT}/scripts/empty-bunfig.toml",
-              "${CLAUDE_PLUGIN_ROOT}/scripts/holyagent.js",
+              "${CLAUDE_PLUGIN_ROOT}/scripts/hook.js",
               "hook",
               "session-start"
             ],
@@ -28,7 +28,7 @@
             "args": [
               "--no-env-file",
               "--config=${CLAUDE_PLUGIN_ROOT}/scripts/empty-bunfig.toml",
-              "${CLAUDE_PLUGIN_ROOT}/scripts/holyagent.js",
+              "${CLAUDE_PLUGIN_ROOT}/scripts/root-rules.js",
               "hook",
               "root-rules"
             ],
@@ -84,7 +84,7 @@
             "args": [
               "--no-env-file",
               "--config=${CLAUDE_PLUGIN_ROOT}/scripts/empty-bunfig.toml",
-              "${CLAUDE_PLUGIN_ROOT}/scripts/holyagent.js",
+              "${CLAUDE_PLUGIN_ROOT}/scripts/hook.js",
               "hook",
               "agent-launch"
             ],
@@ -101,7 +101,7 @@
             "args": [
               "--no-env-file",
               "--config=${CLAUDE_PLUGIN_ROOT}/scripts/empty-bunfig.toml",
-              "${CLAUDE_PLUGIN_ROOT}/scripts/holyagent.js",
+              "${CLAUDE_PLUGIN_ROOT}/scripts/hook.js",
               "hook",
               "cloud-child"
             ],
@@ -119,7 +119,7 @@
             "args": [
               "--no-env-file",
               "--config=${CLAUDE_PLUGIN_ROOT}/scripts/empty-bunfig.toml",
-              "${CLAUDE_PLUGIN_ROOT}/scripts/holyagent.js",
+              "${CLAUDE_PLUGIN_ROOT}/scripts/hook.js",
               "hook",
               "stop-reminder"
             ],

@@ -33,6 +33,12 @@ export type ProviderQuota = typeof ProviderQuota.Type
  */
 export const MAX_RESET_DAYS = 31
 
+/**
+ * The nearest a reset must be to count as a quota window: a per-minute rate limit resets within
+ * seconds and says nothing about how much of the plan is left, so it never orders providers.
+ */
+export const MIN_RESET_MINUTES = 5
+
 /** The headers that name when a window resets. Anthropic-style names are matched by pattern. */
 const RESET_HEADERS = new Set([
   "x-codex-primary-reset-at",
@@ -88,7 +94,8 @@ const instantOf = (value: string, now: number): number | undefined => {
 /**
  * When the quota window a response describes resets: the latest future instant its reset headers
  * name, since the window that bounds a provider is the longest one it reports. `undefined` when no
- * header names a reset that is still ahead and within {@link MAX_RESET_DAYS}.
+ * header names a reset that is at least {@link MIN_RESET_MINUTES} ahead and within
+ * {@link MAX_RESET_DAYS}. A header value that is not text (a number or a list) names nothing.
  */
 export const parseQuotaReset = (
   provider: string,
@@ -96,13 +103,15 @@ export const parseQuotaReset = (
   now: Date,
 ): ProviderQuota | undefined => {
   const at = now.getTime()
+  const earliest = at + MIN_RESET_MINUTES * 60_000
   const limit = at + MAX_RESET_DAYS * 86_400_000
   let best: { readonly instant: number; readonly source: string } | undefined
   for (const [name, value] of Object.entries(headers)) {
     const source = name.toLowerCase()
     if (!RESET_HEADERS.has(source) && !anthropicReset.test(source)) continue
+    if (typeof value !== "string") continue
     const instant = instantOf(value, at)
-    if (instant === undefined || instant <= at || instant > limit) continue
+    if (instant === undefined || instant < earliest || instant > limit) continue
     if (best === undefined || instant > best.instant) best = { instant, source }
   }
   return best === undefined

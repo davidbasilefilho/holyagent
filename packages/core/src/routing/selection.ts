@@ -243,68 +243,6 @@ export const selectConfiguredRoute = (
     }
   }
   const { pool, screenCompatible, eligible, ordered: byDomain, resetNotes } = routesOf(role, screen)
-  // A reviewer takes the next provider of its order when the first is the provider of a writer
-  // whose work it judges, so no writer shares a provider with its reviewer while another provider
-  // is eligible.
-  const writerProviders = new Set(
-    (REVIEWS[role] ?? []).flatMap((writer) => {
-      const first = routesOf(writer, false).ordered[0]
-      return first === undefined ? [] : [first.provider]
-    }),
-  )
-  const apart =
-    explicit && byDomain.length > 1 && writerProviders.has(byDomain[0]?.provider ?? "")
-      ? byDomain.find(
-          (route) => !writerProviders.has(route.provider) && cooldownOf(route) === undefined,
-        )
-      : undefined
-  // Why the thread's earlier route cannot be kept, if it cannot: the provider is no longer eligible
-  // for the role, unavailable (credentials, or no model in the catalog) or exhausted (a limit hit).
-  const leaveReason = (binding: RouteBinding): string | undefined => {
-    const route = pool.find((entry) => entry.provider === binding.provider)
-    if (route === undefined)
-      return `ineligible: ${binding.provider} is no longer among the providers this role may use`
-    if (route.model !== binding.model)
-      return `ineligible: the route of ${binding.provider} for this role now uses ${route.model}, not ${binding.model}`
-    if (!screenCompatible(route))
-      return `ineligible: ${binding.provider} conflicts with the screen model or minimum thinking`
-    if (explicit && excludedByDeclaration(role, route))
-      return `ineligible: ${binding.provider} is excluded by the routing declarations`
-    if (missingFromCatalog(route))
-      return `unavailable: ${route.model} is not in the authenticated Pi model catalog`
-    const cooling = cooldownOf(route)
-    if (cooling !== undefined)
-      return `${cooling.status === 401 ? "unavailable" : "exhausted"}: cooling down until ${cooling.until}: ${cooling.reason}`
-    // The independence rule outranks the warm cache: a reviewer does not stay on its writer's provider.
-    return explicit &&
-      writerProviders.has(route.provider) &&
-      byDomain.some(
-        (other) =>
-          other.provider !== route.provider &&
-          !writerProviders.has(other.provider) &&
-          cooldownOf(other) === undefined,
-      )
-      ? `ineligible: ${binding.provider} runs the writer this role reviews while another provider is eligible`
-      : undefined
-  }
-  // Affinity matters between providers only, so it applies to mixed routing.
-  const previous = mixed ? options.affinity : undefined
-  const left = previous === undefined ? undefined : leaveReason(previous)
-  const kept =
-    previous === undefined || left !== undefined
-      ? undefined
-      : byDomain.find((route) => route.provider === previous.provider)
-  const thread: ThreadOutcome | undefined =
-    previous === undefined
-      ? undefined
-      : left === undefined
-        ? { state: "kept", from: previous }
-        : { state: "moved", from: previous, reason: left }
-  const withApart =
-    apart === undefined ? byDomain : [apart, ...byDomain.filter((route) => route !== apart)]
-  const ordered =
-    kept === undefined ? withApart : [kept, ...withApart.filter((route) => route !== kept)]
-  const base = ordered[0]
   const asOption = (route: ReturnType<typeof routeModel>): RouteOption => ({
     provider: route.provider,
     model: subagentModel(route),
@@ -332,41 +270,130 @@ export const selectConfiguredRoute = (
     mixed && !catalogRead
       ? "The Pi model catalog could not be read; providers follow their order and the launch gate checks availability."
       : undefined
-  const domainNote = mixed
-    ? `Provider order for ${ROLE_DOMAIN[role]} work${
-        apart === undefined || kept !== undefined
-          ? ""
-          : `; ${apart.provider} rather than ${byDomain[0]?.provider}, which runs the writer this role reviews`
-      }.`
-    : undefined
-  const threadNote =
-    thread === undefined
-      ? undefined
-      : thread.state === "kept"
-        ? `Kept ${thread.from.provider}, where this Assignment ran before, so its prompt cache stays warm.`
-        : `Moved from ${thread.from.provider} (${thread.from.model}): ${thread.reason}.`
-  const failoverNote = (chosen: string | undefined) =>
-    [
-      domainNote,
-      threadNote,
-      ...resetNotes,
-      ordered.some((route) => route.provider !== chosen)
-        ? `Fallbacks in order: ${ordered
-            .filter((route) => route.provider !== chosen)
-            .map((route) => route.provider)
-            .join(", ")}.`
-        : undefined,
-      skipped.length === 0
+  // A reviewer takes the next provider of its order when the first is the provider of a writer
+  // whose work it judges, so no writer shares a provider with its reviewer while another provider
+  // is eligible. The rule orders the unscored policy; the evidence-ranked path does not apply it.
+  const writerProviders = new Set(
+    (REVIEWS[role] ?? []).flatMap((writer) => {
+      const first = routesOf(writer, false).ordered[0]
+      return first === undefined ? [] : [first.provider]
+    }),
+  )
+  // The models the declarations give a provider for this role: on the ranked path a thread runs on
+  // one of them, which may differ from the model of the provider's table row.
+  const declaredModels = (provider: string) =>
+    settings?.candidates.filter(
+      (candidate) =>
+        candidate.role === role &&
+        candidate.harness === host &&
+        candidate.tier === profile &&
+        candidate.provider !== "anthropic" &&
+        PROVIDERS[candidate.provider].id === provider,
+    ) ?? []
+  // The thread's earlier route and the order of the routes for it, for the unscored policy
+  // (`ranked` false: the writer relation applies, and the route is the provider's table row) or the
+  // evidence-ranked path (`ranked` true: no writer relation, and the route may be a declared
+  // candidate's model). The reason and the thread outcome follow the path that chose the route.
+  const planFor = (ranked: boolean) => {
+    const apart =
+      !ranked && explicit && byDomain.length > 1 && writerProviders.has(byDomain[0]?.provider ?? "")
+        ? byDomain.find(
+            (route) => !writerProviders.has(route.provider) && cooldownOf(route) === undefined,
+          )
+        : undefined
+    // Why the thread's earlier route cannot be kept, if it cannot: the provider is no longer
+    // eligible for the role, unavailable (credentials, or no model in the catalog) or exhausted (a
+    // limit hit).
+    const leaveReason = (binding: RouteBinding): string | undefined => {
+      const row = pool.find((entry) => entry.provider === binding.provider)
+      if (row === undefined)
+        return `ineligible: ${binding.provider} is no longer among the providers this role may use`
+      const route =
+        ranked &&
+        row.model !== binding.model &&
+        declaredModels(binding.provider).some((candidate) => candidate.model === binding.model)
+          ? { ...row, model: binding.model }
+          : row
+      if (route.model !== binding.model)
+        return `ineligible: the route of ${binding.provider} for this role now uses ${route.model}, not ${binding.model}`
+      if (!screenCompatible(route))
+        return `ineligible: ${binding.provider} conflicts with the screen model or minimum thinking`
+      if (explicit && excludedByDeclaration(role, route))
+        return `ineligible: ${binding.provider} is excluded by the routing declarations`
+      if (missingFromCatalog(route))
+        return `unavailable: ${route.model} is not in the authenticated Pi model catalog`
+      const cooling = cooldownOf(route)
+      if (cooling !== undefined)
+        return `${cooling.status === 401 ? "unavailable" : "exhausted"}: cooling down until ${cooling.until}: ${cooling.reason}`
+      // The independence rule outranks the warm cache: a reviewer does not stay on its writer's provider.
+      return !ranked &&
+        explicit &&
+        writerProviders.has(route.provider) &&
+        byDomain.some(
+          (other) =>
+            other.provider !== route.provider &&
+            !writerProviders.has(other.provider) &&
+            cooldownOf(other) === undefined,
+        )
+        ? `ineligible: ${binding.provider} runs the writer this role reviews while another provider is eligible`
+        : undefined
+    }
+    // Affinity matters between providers only, so it applies to mixed routing.
+    const previous = mixed ? options.affinity : undefined
+    const left = previous === undefined ? undefined : leaveReason(previous)
+    const kept =
+      previous === undefined || left !== undefined
         ? undefined
-        : `Skipped: ${skipped.map((entry) => `${entry.provider} (${entry.reason})`).join("; ")}.`,
-      catalogNote,
-    ]
-      .filter((note) => note !== undefined)
-      .join(" ")
-  const withNotes = (reason: string, chosen: string | undefined = base?.provider) => {
-    const notes = failoverNote(chosen)
-    return notes === "" ? reason : `${reason} ${notes}`
+        : byDomain.find((route) => route.provider === previous.provider)
+    const thread: ThreadOutcome | undefined =
+      previous === undefined
+        ? undefined
+        : left === undefined
+          ? { state: "kept", from: previous }
+          : { state: "moved", from: previous, reason: left }
+    const withApart =
+      apart === undefined ? byDomain : [apart, ...byDomain.filter((route) => route !== apart)]
+    const ordered =
+      kept === undefined ? withApart : [kept, ...withApart.filter((route) => route !== kept)]
+    const base = ordered[0]
+    const domainNote = mixed
+      ? `Provider order for ${ROLE_DOMAIN[role]} work${
+          apart === undefined || kept !== undefined
+            ? ""
+            : `; ${apart.provider} rather than ${byDomain[0]?.provider}, which runs the writer this role reviews`
+        }.`
+      : undefined
+    const threadNote =
+      thread === undefined
+        ? undefined
+        : thread.state === "kept"
+          ? `Kept ${thread.from.provider}, where this Assignment ran before, so its prompt cache stays warm.`
+          : `Moved from ${thread.from.provider} (${thread.from.model}): ${thread.reason}.`
+    const failoverNote = (chosen: string | undefined) =>
+      [
+        domainNote,
+        threadNote,
+        ...resetNotes,
+        ordered.some((route) => route.provider !== chosen)
+          ? `Fallbacks in order: ${ordered
+              .filter((route) => route.provider !== chosen)
+              .map((route) => route.provider)
+              .join(", ")}.`
+          : undefined,
+        skipped.length === 0
+          ? undefined
+          : `Skipped: ${skipped.map((entry) => `${entry.provider} (${entry.reason})`).join("; ")}.`,
+        catalogNote,
+      ]
+        .filter((note) => note !== undefined)
+        .join(" ")
+    const withNotes = (reason: string, chosen: string | undefined = base?.provider) => {
+      const notes = failoverNote(chosen)
+      return notes === "" ? reason : `${reason} ${notes}`
+    }
+    return { previous, kept, thread, ordered, base, withNotes }
   }
+  const { thread, ordered, base, withNotes } = planFor(false)
   const fallback = {
     provider: base?.provider ?? (host === "pi" ? "" : "anthropic"),
     model: base === undefined ? (host === "pi" ? "" : routeFor(role).model) : subagentModel(base),
@@ -396,6 +423,8 @@ export const selectConfiguredRoute = (
   // deterministic route stands (the launch gate checks it against the catalog it reads).
   if (mixed && !catalogRead && override?.provider === undefined)
     return policy("Benchmark evidence cannot establish current Pi model availability.")
+  // The evidence picks the route from here on: its plan has no writer relation.
+  const rankedPlan = planFor(true)
   const benchmarks =
     settings?.benchmarks.filter((item) => item.role === role && item.harness === host) ?? []
   const declared = benchmarks[0]
@@ -456,8 +485,10 @@ export const selectConfiguredRoute = (
         (route.model === candidate.model && route.thinking === candidate.effort)
       // A thread that keeps its route competes with that route alone.
       const onKeptRoute =
-        kept === undefined ||
-        (route !== undefined && route.provider === kept.provider && route.model === kept.model)
+        rankedPlan.kept === undefined ||
+        (route !== undefined &&
+          route.provider === rankedPlan.kept.provider &&
+          route.model === rankedPlan.previous?.model)
       return {
         ...candidate,
         availability:
@@ -574,7 +605,7 @@ export const selectConfiguredRoute = (
             : { monthlyUsd: evidence.monthlyUsd, taskCostUsd: evidence.taskCostUsd }),
         }),
     reason: [
-      withNotes(
+      rankedPlan.withNotes(
         mixed
           ? `Exact ${evidenceName} v${benchmark.benchmarkVersion} quality; no comparable subscription cost.`
           : `Configured declarations; entitlement unknown; benchmark proxy ${benchmark.benchmarkHarness}.`,
@@ -582,8 +613,8 @@ export const selectConfiguredRoute = (
       ),
       ...(resetNotes.length === 0 ? tieBreak.notes : []),
     ].join(" "),
-    fallbacks: ordered.filter((route) => route.provider !== provider).map(asOption),
+    fallbacks: rankedPlan.ordered.filter((route) => route.provider !== provider).map(asOption),
     skipped,
-    ...(thread === undefined ? {} : { thread }),
+    ...(rankedPlan.thread === undefined ? {} : { thread: rankedPlan.thread }),
   }
 }

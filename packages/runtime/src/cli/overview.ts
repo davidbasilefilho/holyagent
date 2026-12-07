@@ -41,20 +41,6 @@ const planNotes = (words: HostWords): ReadonlyArray<string> => [
 /** The `plan`, `status` and `reconcile` commands. */
 export const OVERVIEW_COMMANDS: ReadonlyArray<Command> = [
   {
-    path: ["handoff"],
-    usage: "handoff [--intent <id>]",
-    summary: "Summarize recorded open work for another session, without changing state",
-    notes: [
-      "By default includes every open Intent and all its Assignments; --intent selects one open Intent by id.",
-      "Branches, pull requests, requirements and outcomes are recorded facts, not live checks; current PR and CI status are unknown.",
-    ],
-    flags: { intent: "string" },
-    positionals: 0,
-    state: "peek",
-    core: true,
-    run: coreCommand("handoff"),
-  },
-  {
     path: ["plan"],
     usage: "plan",
     summary:

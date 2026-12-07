@@ -36,9 +36,23 @@ const COOLDOWN_MINUTES: Readonly<Record<number, number>> = { 401: 60, 402: 30, 4
 export const MAX_COOLDOWN_MINUTES = 6 * 60
 
 /**
+ * The wait a `Retry-After` value names, in seconds from `now`: whole seconds, or an HTTP date.
+ * `undefined` for anything else, a header that is not text included; a date that has passed is a
+ * wait of zero or less.
+ */
+const retryAfterSeconds = (value: unknown, now: Date): number | undefined => {
+  if (typeof value !== "string") return undefined
+  const text = value.trim()
+  if (/^\d+$/.test(text)) return Number(text)
+  // A date names its month in letters; a bare number such as `30.5` is not one, whatever Date makes of it.
+  const date = /[a-z]/i.test(text) ? Date.parse(text) : Number.NaN
+  return Number.isFinite(date) ? (date - now.getTime()) / 1000 : undefined
+}
+
+/**
  * What a provider response means for routing: a cooldown for 401 (credentials, an hour), 402 or 429
- * (a usage or rate limit, thirty and fifteen minutes unless `Retry-After` gives the wait in
- * seconds, capped at {@link MAX_COOLDOWN_MINUTES}), and nothing for any other status.
+ * (a usage or rate limit, thirty and fifteen minutes unless `Retry-After` gives the wait in seconds
+ * or as an HTTP date, capped at {@link MAX_COOLDOWN_MINUTES}), and nothing for any other status.
  */
 export const classifyProviderFailure = (
   provider: string,
@@ -50,9 +64,9 @@ export const classifyProviderFailure = (
   const retryAfter = Object.entries(response.headers).find(
     ([name]) => name.toLowerCase() === "retry-after",
   )?.[1]
-  const seconds = retryAfter === undefined ? Number.NaN : Number.parseInt(retryAfter, 10)
+  const seconds = retryAfterSeconds(retryAfter, now)
   const minutes =
-    Number.isFinite(seconds) && seconds > 0
+    seconds !== undefined && seconds > 0
       ? Math.min(Math.ceil(seconds / 60), MAX_COOLDOWN_MINUTES)
       : base
   const meaning =
@@ -75,12 +89,28 @@ const cooldownsFolder = (directory: string) => localFile(directory, "cooldowns")
 const cooldownFile = (directory: string, provider: string) =>
   join(cooldownsFolder(directory), `${provider.replace(/[^A-Za-z0-9._-]/g, "_")}.json`)
 
-/** Records a provider's cooldown without taking any lock, replacing an earlier one. */
+/**
+ * Records a provider's cooldown without taking any lock, replacing an earlier one unless that one
+ * lasts longer: a later, shorter failure (a default fifteen minutes after a `Retry-After` of hours)
+ * never lets the provider back in before the longer wait ends.
+ */
 export const writeProviderCooldown = (directory: string, cooldown: ProviderCooldown) =>
-  ensureLocalDirectory(directory).pipe(
-    Effect.andThen(encodeJson(ProviderCooldown, cooldown)),
-    Effect.flatMap((text) => commitFile(cooldownFile(directory, cooldown.provider), text)),
-  )
+  Effect.gen(function* () {
+    const file = cooldownFile(directory, cooldown.provider)
+    const earlier = yield* readText(file).pipe(
+      Effect.flatMap((text) =>
+        text === undefined
+          ? Effect.succeed(undefined)
+          : Schema.decodeUnknownEffect(Schema.fromJsonString(ProviderCooldown), {
+              onExcessProperty: "error",
+            })(text),
+      ),
+      Effect.orElseSucceed((): ProviderCooldown | undefined => undefined),
+    )
+    if (earlier !== undefined && Date.parse(earlier.until) > Date.parse(cooldown.until)) return
+    yield* ensureLocalDirectory(directory)
+    yield* commitFile(file, yield* encodeJson(ProviderCooldown, cooldown))
+  })
 
 /**
  * The cooldowns still in force at `now`, oldest failure first. An unreadable or expired file is

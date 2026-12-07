@@ -470,7 +470,7 @@ describe("park", () => {
     ).toBe(3)
   })
 
-  test("the park is part of the Intent's record, so it survives another session and a handoff", async () => {
+  test("the park is part of the Intent's record, so it survives another session", async () => {
     const intent = await openIntent("session-a")
     await holy("session-a", "intent", "park", intent, "--reason=r", `--user-answer=${APPROVAL}`)
     expect(data(await holy("session-z", "intent", "show", intent))["parked"]).toMatchObject({
@@ -483,7 +483,7 @@ describe("park", () => {
     expect(record.parked).toMatchObject({ reason: "r", userAnswer: APPROVAL })
   })
 
-  test("status and handoff show the park and the snooze, so a parked Intent is not read as active", async () => {
+  test("status and the show commands show the park and the snooze, so a parked Intent is not read as active", async () => {
     const intent = await openIntent("session-a")
     const other = await openIntent("session-a", "Second")
     const work = await openAssignment("session-a")
@@ -501,18 +501,16 @@ describe("park", () => {
     >
     expect(status.find((row) => row["id"] === intent)?.["parked"]).toBe("blocked on legal")
     expect(status.find((row) => row["id"] === other)?.["parked"]).toBeUndefined()
-    const handoff = data(await holy("session-a", "handoff"))["intents"] as Array<
-      Record<string, unknown>
-    >
-    expect(handoff.find((row) => row["id"] === intent)?.["parked"]).toMatchObject({
+    expect(data(await holy("session-a", "intent", "show", intent))["parked"]).toMatchObject({
       reason: "blocked on legal",
       userAnswer: APPROVAL,
     })
-    expect(handoff.find((row) => row["id"] === other)?.["parked"]).toBeUndefined()
-    const assignments = handoff.flatMap(
-      (row) => row["assignments"] as Array<Record<string, unknown>>,
-    )
-    expect(assignments.find((row) => row["id"] === work)?.["snooze"]).toMatchObject({ stops: 3 })
+    expect(data(await holy("session-a", "intent", "show", other))["parked"]).toBeUndefined()
+    expect(
+      data(await holy("session-a", "assignment", "show", work, "--full"))["snooze"],
+    ).toMatchObject({
+      stops: 3,
+    })
   })
 
   test("closing a parked Intent drops the park with it", async () => {

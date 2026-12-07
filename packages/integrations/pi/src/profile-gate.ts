@@ -13,6 +13,7 @@ import {
   piRoutingProfile,
   selectConfiguredRoute,
 } from "@holyagent/core/routing/selection.ts"
+import { recordThreadRun } from "@holyagent/core/state/affinity.ts"
 import {
   activeCooldowns,
   classifyProviderFailure,
@@ -184,6 +185,26 @@ export const checkProfileLaunch = (
     // provider is cooling down, so a failover launch is accepted and a skipped provider is not.
     if (input["model"] !== selected.model || input["thinking"] !== selected.effort)
       return `The Agent model or thinking does not match the first eligible route ${selected.model} at ${selected.effort}. ${selected.reason} Launch that route, or redispatch the Assignment.`
+    // A failover launch is where the thread runs now, so its next dispatch starts from that route and
+    // its record shows the move. A failed write forgets the route, never the launch.
+    const launched = {
+      provider: selected.provider,
+      model: selected.model.startsWith(`${selected.provider}/`)
+        ? selected.model.slice(selected.provider.length + 1)
+        : selected.model,
+    }
+    if (
+      dispatched !== undefined &&
+      (dispatched.provider !== launched.provider || dispatched.model !== launched.model)
+    )
+      yield* recordThreadRun(
+        stateDirectory(root),
+        id,
+        launched,
+        selected.effort,
+        now,
+        selected.thread?.reason ?? "the dispatched route was no longer the first eligible one",
+      ).pipe(Effect.ignore)
     return undefined
   }).pipe(
     Effect.catch(() =>
