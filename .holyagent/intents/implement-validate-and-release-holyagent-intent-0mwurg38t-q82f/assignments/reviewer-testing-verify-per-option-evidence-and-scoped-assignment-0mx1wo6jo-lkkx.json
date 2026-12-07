@@ -5,7 +5,7 @@
   "roleTask": "Reviewer.testing",
   "slug": "verify-per-option-evidence-and-scoped",
   "objective": "Verify per-option evidence and scoped corrections in root and Codex guidance",
-  "state": "Ready",
+  "state": "Cancelled",
   "scope": [
     "Root prompt assembly, native Codex startup/plugin assets and the generic comparison fixture under the work PR exact head."
   ],
@@ -30,5 +30,6 @@
   "ownershipPaths": [],
   "dependencies": [],
   "independentFrom": [],
+  "result": "work landed",
   "createdAt": "2026-11-29T13:59:29.316Z"
 }

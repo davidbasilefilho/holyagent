@@ -24,6 +24,7 @@
     "PR #186 merged to dev at 8c789abf9c5d48471327064a6cce80f679ffe276 for the root request/verification regression; PR #187 merged to dev at 3d6365ab94556fe0bc0e73409fbf16841758e288 for release source validation. Landing code does not prove live model behavior or an independently PR-bound main ruleset. Do not infer source enforcement from a passing same-SHA check on another PR. Keep the exact protected source/no bypass gate in assignment-0mx1woaa3-dcfb and owner authorization in assignment-0mx1woaxc-9ek4. The single Cloud cold check is tracked by assignment-0mx3hq9cj-qny2 in its own Intent."
   ],
   "revision": 2,
-  "state": "Open",
+  "state": "Closed",
+  "closeReason": "Audit 2026-12-07: landed ( PRs #143 to #167 into dev; release PR #210 merged to main 2026-12-04 )",
   "createdAt": "2026-11-24T13:58:50.477Z"
 }
