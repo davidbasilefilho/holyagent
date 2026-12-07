@@ -16,6 +16,7 @@
     "Found (research assignment-0mw8td52p-27ab): Pi specialists run in-process as AgentSessions of @tintinweb/pi-subagents, so they share the root process and its resolved project trust; there is no child pi command line and no --approve to pass. The docs (docs/pi/approval.md, docs/pi/installation.md) say so, and setup or doctor tells a project-local install under RPC mode (T3) that an unknown project resolves untrusted without a prompt unless defaultProjectTrust or a stored trust decision allows it."
   ],
   "revision": 5,
-  "state": "Open",
+  "state": "Closed",
+  "closeReason": "Audit 2026-12-07: landed ( PRs #74, #89 (in main via #98) )",
   "createdAt": "2026-11-07T19:06:29.608Z"
 }
