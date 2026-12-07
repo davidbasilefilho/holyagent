@@ -16,6 +16,7 @@
     "Decided: the commit-message cleaner also strips pi's attribution lines."
   ],
   "revision": 4,
-  "state": "Open",
+  "state": "Closed",
+  "closeReason": "Audit 2026-12-07: landed ( PR #73 into release/0.3.0; in main via release PR #98 (2026-11-09) )",
   "createdAt": "2026-11-07T16:43:52.104Z"
 }
