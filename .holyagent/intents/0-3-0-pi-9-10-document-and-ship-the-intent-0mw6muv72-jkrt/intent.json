@@ -21,6 +21,7 @@
     "Default: setup scopes project and local both map to the project .pi/settings.json (pi install -l), since Pi has no local scope; user maps to the global settings."
   ],
   "revision": 5,
-  "state": "Open",
+  "state": "Closed",
+  "closeReason": "Audit 2026-12-07: landed ( PRs #82, #97; in main via #98 )",
   "createdAt": "2026-11-07T16:43:53.582Z"
 }
