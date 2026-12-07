@@ -5,7 +5,7 @@
   "roleTask": "Worker.integration",
   "slug": "wire-the-library-code-of-commit-1bec152",
   "objective": "Wire the library code of commit 1bec152 (branch feat/telemetry-report-tokens, worktree /home/user/holyagent-tele2, now on top of dev with the split bundles of #243) into the CLI and hooks: add 'holyagent-cli telemetry report' (text by default, --json, --top N) over loadRecords/telemetryReport; add 'holyagent-cli usage' (text, --json) over loadSessions/usageReport reading the Claude and Pi session files of the current user; add 'holyagent-cli context' (text, --json) over contextMeter with the installed Pi package folder when present; pass the current time to openIntentsNotice in the session-start hook so stale Intents are marked. Register each command in the right split profiles (engine/profiles, agent-commands, hook-commands as fits), the CLI help, the native catalog (packages/runtime/src/native/catalog.ts), docs (docs/telemetry.md and a usage/context section) and the parity tests. Export the Pi reminders from hooks/pi-context.ts and use them in meter.ts instead of its copy.",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [],
   "constraints": [
     "No version-control writes; report changed paths",
@@ -51,7 +51,9 @@
     "agentId": "a812edefe442dc91f",
     "model": "sonnet",
     "effort": "medium",
-    "startedAt": "2026-12-07T19:14:47.617Z"
+    "startedAt": "2026-12-07T19:14:47.617Z",
+    "finishedAt": "2026-12-07T19:24:25.456Z"
   },
+  "result": "Wired telemetry report, usage and context into the CLI and the stale marking into the session-start hook; the root committed it as aac6047 and opened PR #246.\nevidence:\ntelemetry report, usage and context run through holyagent-cli and the full CLI with text and --json output, matching the library renderings, covered by CLI tests and the split-entry parity tests: usage-cli.test.ts 10 pass, entry-profiles.test.ts 6 pass, open-intents.test.ts 16 pass on the built bundles.\nThe session-start notice marks an Intent idle for 7 days or more as stale through the real hook, covered by a hook test with a fixture Intent older than 7 days and one younger: open-intents.test.ts backdates one Intent 10 days and one 2 days; only the 10-day row is marked stale.\nusage output contains only counts, timestamps and provider and model names; a CLI test plants a secret and message text in fixture session files and checks neither appears: usage-cli.test.ts and open-intents.test.ts plant a key, a password phrase and a working path; none appears.\nThe cloud gate and root-rules bundles do not load the new report, usage or meter modules (checked by the existing bundle-content test pattern), and every new command has a native catalog entry: open-intents.test.ts checks the gate, root-rules and workflow entries; native-direct.test.ts 6 pass.\nTargeted tests pass (runtime cli, entry-profiles, telemetry, usage, context-meter, stale-intents, native-direct, integrations/claude open-intents and hooks); mise run build has no drift; mise run check, lint and fmt:check pass: cli.test.ts 120 pass when run from the repository root by the root (the worker's single failure came from running without the test preload); the other suites pass; the gates exit 0.\n",
   "createdAt": "2026-12-07T19:14:47.617Z"
 }
