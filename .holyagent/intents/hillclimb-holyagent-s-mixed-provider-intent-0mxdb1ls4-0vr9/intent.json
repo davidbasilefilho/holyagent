@@ -1,0 +1,55 @@
+{
+  "id": "intent-0mxdb1ls4-0vr9",
+  "slug": "hillclimb-holyagent-s-mixed-provider",
+  "objective": "Hillclimb HolyAgent's mixed-provider routing on Pi and add the MiniMax (MiniMax M4 and M3.1 Flash, through MiniMax's official Pi support and its provider extensions where they exist), OpenCode Go and Z.ai providers.",
+  "requirements": [],
+  "revision": 1,
+  "state": "Open",
+  "goal": {
+    "criteria": [
+      {
+        "id": "c1",
+        "text": "faz um hillclimb no mixed-provider routing do pi",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c2",
+        "text": "adiciona os provedores: minimax (com minimax m4 e minimax m3.1 flash via o suporte oficial deles a pi se tiver, com extensões para esse provedor se tiver), opencode go, z.ai",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c3",
+        "text": "Each new provider has a routing table for the root and all 18 specialists, selectable through pi.providers alone or mixed with the existing ones, with tests",
+        "source": "addition",
+        "why": "checkable",
+        "kind": "check"
+      },
+      {
+        "id": "c4",
+        "text": "Existing Kimi and Codex routing, single-provider and mixed, behaves as before unless a measured improvement says otherwise, and mise run verify passes",
+        "source": "addition",
+        "why": "guardrail",
+        "kind": "check"
+      },
+      {
+        "id": "c5",
+        "text": "Every model id, package and extension name for the new providers comes from an official source cited in the docs",
+        "source": "addition",
+        "why": "checkable",
+        "kind": "check"
+      },
+      {
+        "id": "c6",
+        "text": "No exact Pi host version pin is added (c24/c25 of intent-0mxd5ybqd-b24a)",
+        "source": "addition",
+        "why": "guardrail",
+        "kind": "check"
+      }
+    ],
+    "issued": 6,
+    "assumptions": []
+  },
+  "createdAt": "2026-12-07T13:27:18.148Z"
+}
