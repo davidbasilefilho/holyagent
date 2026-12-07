@@ -91,6 +91,7 @@
     "c9"
   ],
   "specialist": {
+    "agentId": "a12d9cb14268a9011",
     "model": "sonnet",
     "effort": "high",
     "startedAt": "2026-12-07T11:13:46.115Z"
