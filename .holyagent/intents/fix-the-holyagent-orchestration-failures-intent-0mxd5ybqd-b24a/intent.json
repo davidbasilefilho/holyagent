@@ -123,7 +123,13 @@
       }
     ],
     "issued": 17,
-    "assumptions": []
+    "assumptions": [],
+    "baseline": {
+      "summary": "dev 12ef606 plugin 0.4.4: observed failures B1-B7, one failing test, no end-of-session reminder, snooze or park",
+      "evidence": "/tmp/claude-0/s/241117338394/scratchpad/baseline.md",
+      "revision": 8,
+      "at": "2026-12-07T11:18:01.107Z"
+    }
   },
   "createdAt": "2026-12-07T11:04:47.078Z"
 }
