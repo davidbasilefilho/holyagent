@@ -5,7 +5,7 @@
   "roleTask": "Reviewer.code",
   "slug": "code-review-of-pr-246-branch-feat",
   "objective": "Code review of PR #246 (branch feat/telemetry-report-tokens, worktree /home/user/holyagent-tele2, diff vs origin/dev excluding generated dist): telemetry report percentiles and version comparison, token accounting from Claude and Pi session files (dedupe by message id, cache read/write split, per-turn series, image and video counts), the context meter's equality with the budget tests, the stale-Intent marking in the session-start notice, and the CLI wiring and lazy loading in the split entries.",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [],
   "constraints": [
     "Read-only; targeted tests one at a time only"
@@ -25,7 +25,9 @@
     "agentId": "a7b58e9c0aa55b87a",
     "model": "sonnet",
     "effort": "high",
-    "startedAt": "2026-12-07T19:24:35.752Z"
+    "startedAt": "2026-12-07T19:24:35.752Z",
+    "finishedAt": "2026-12-07T20:32:18.381Z"
   },
+  "result": "One blocker in PR #246: usage/load.ts sessionFolders resolves PI_CODING_AGENT_DIR without tilde expansion, so a ~/pi setting reads no Pi sessions, diverging from piAgentDirectory in core/src/setup/pi-check.ts. Four optional findings: the usage text hides unreadable and skipped counts; the meter's Claude row counts the unfilled plugin-root placeholder; a long Running Assignment reads as stale; strict token-field decoding drops whole lines.\nevidence:\nEvery finding is a substantiated defect in behavior, integration, error paths, performance or compatibility, with file, line, a concrete failing scenario and its basis (run or read only): the blocker was run (sessionFolders returns a path under the working tree with a literal ~); the optional findings are read only except the meter figures, which came from running context.\n",
   "createdAt": "2026-12-07T19:24:35.752Z"
 }
