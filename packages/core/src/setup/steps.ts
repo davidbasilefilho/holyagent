@@ -17,7 +17,6 @@ import {
   PI_HOST_GUIDANCE,
   piExecutionSurface,
   piInUse,
-  usesStandaloneSearch,
   verifyPiAgentDirectory,
 } from "./pi-check.ts"
 import {
@@ -32,7 +31,6 @@ import { installPiToolSettings, undoPiToolSettings } from "./pi-settings.ts"
 import { reportSetupActivity, withSetupPhase } from "./progress.ts"
 import { added, failed, hint, present, type Report, skipped } from "./report.ts"
 import { type Scope, settingsFile } from "./scope.ts"
-import { prepareSearchToolLines } from "./search-tools.ts"
 import {
   type CacheTtl,
   type ClaudeChoices,
@@ -146,8 +144,6 @@ export interface SetupOptions {
   readonly skipCtx7: boolean
   /** Standard host setup verifies a read-only documentation query from a disposable profile. */
   readonly verifyAnonymousCtx7?: boolean
-  /** Only the public local Claude user setup entry may opt into missing search tool preparation. */
-  readonly searchPreparation?: boolean
   /** Run public T3 Code onboarding, not the internal Claude settings step. */
   readonly t3Workflow?: boolean
   /** Limit setup and undo to one harness. Omitted for legacy callers. */
@@ -192,9 +188,7 @@ export interface SetupOptions {
  * browser is paired with browse; it changes nothing, {@link reportBrowserUse}) and, at scope `user`,
  * T3 Code's server settings ({@link installPiPackages}, {@link installPiToolSettings} and
  * {@link installT3Settings}; all only when Pi is in use, never in a cloud session), and the required
- * keys of the settings of the chosen scope (`user` unless set; and the git answer, once given); a
- * report on the `rg` and `fd` ({@link prepareSearchToolLines}) comes before the settings lines.
- * Local Windows user setup for Claude can reuse an existing mise to install missing search tools.
+ * keys of the settings of the chosen scope (`user` unless set; and the git answer, once given).
  * Every step checks its own result first, and a step that fails does not stop the next one, except
  * that when the capability choices cannot be saved the Pi packages, tool settings and T3 steps are
  * not run, so no package changes without the config that explains it. On a dry run nothing is
@@ -549,26 +543,6 @@ export const setup = Effect.fn("setup")(function* (sourceEnv: Env, options: Setu
               skipped("capabilities: Pi is not in use, so the capability choices were not applied"),
             ]),
           ]),
-    ...(usesStandaloneSearch(env, piUsed, surface)
-      ? [
-          phase(
-            "Search-tool checks",
-            prepareSearchToolLines(
-              env,
-              piOptions.cwd,
-              options.searchPreparation === true &&
-                options.target === "claude" &&
-                scope === "user" &&
-                !cloud &&
-                form.form === "normal"
-                ? options.dryRun
-                  ? "preview"
-                  : "apply"
-                : "check",
-            ),
-          ),
-        ]
-      : []),
     ...(piOnly
       ? []
       : [

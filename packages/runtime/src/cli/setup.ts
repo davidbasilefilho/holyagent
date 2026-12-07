@@ -40,33 +40,16 @@ import { Shell, shellLive } from "../setup/shell.ts"
 import { asStep, installCtx7, type SetupTarget } from "../setup/steps.ts"
 import { t3SettingsFile } from "../setup/t3-settings.ts"
 import { saveSetupResult } from "../setup/tui/result-file.ts"
-import { runInteractive, type Terminal } from "../setup/tui/session.ts"
+import { runInteractive } from "../setup/tui/session.ts"
 import type { Choices } from "../setup/tui/types.ts"
 import { booleanFlag, choiceFlag, stringFlag } from "./args.ts"
 import { Usage } from "./errors.ts"
-import { type CliSurface, type Command, Verbatim } from "./types.ts"
+import { type Command, Verbatim } from "./types.ts"
 
 const CacheTtlFlag = Schema.Literals(CACHE_TTLS)
 const SwitchFlag = Schema.Literals(["on", "off"])
 const ScopeFlag = Schema.Literals(SCOPES)
 const FormFlag = Schema.Literals(FORM_CHOICES)
-
-/** Only an explicit Claude selection in a local public Windows terminal can prepare search tools. */
-export const allowSearchToolPreparation = (
-  env: Env,
-  surface: CliSurface,
-  terminal: Terminal | undefined,
-  selected: boolean,
-  unattended: boolean,
-  platform = process.platform,
-): boolean =>
-  platform === "win32" &&
-  surface === "public" &&
-  selected &&
-  !unattended &&
-  terminal?.stdin === true &&
-  terminal.stdout &&
-  localGraphicalHostUnavailable(env, platform) === undefined
 
 const coreContext = (cwd: string, env: Context["env"]): Context => ({
   cwd,
@@ -583,17 +566,6 @@ const setupCommand = (target?: SetupTarget, usage = SETUP_USAGE): Command => {
                     (selected !== undefined || flagged.deviceAccess === true)
                   ? "apply"
                   : "inspect"
-            const searchPreparation =
-              resolved.scope === "user" &&
-              form.form === "normal" &&
-              !booleanFlag(args, "undo") &&
-              allowSearchToolPreparation(
-                env,
-                surface,
-                terminal,
-                selectedTarget === "claude",
-                booleanFlag(args, "non-interactive"),
-              )
             const report = yield* coreSetup.setup(coreContext(cwd, env), {
               scope: resolved.scope,
               ...(selectedTarget === undefined ? { t3Workflow } : { target: selectedTarget }),
@@ -611,7 +583,6 @@ const setupCommand = (target?: SetupTarget, usage = SETUP_USAGE): Command => {
               skipCtx7:
                 selected?.skipSharedPrerequisites === true || booleanFlag(args, "skip-ctx7"),
               verifyAnonymousCtx7: selected?.skipSharedPrerequisites !== true,
-              ...(searchPreparation ? { searchPreparation } : {}),
               ...(choices.worktrees === undefined ? {} : { worktrees: choices.worktrees }),
               ...(devicePreparation !== undefined
                 ? { deviceAccess: true, devicePreparation }

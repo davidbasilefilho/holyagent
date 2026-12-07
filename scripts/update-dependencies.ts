@@ -138,8 +138,6 @@ const GITHUB = "https://github.com"
 export const MISE_SOURCES: Record<string, { repository: string; prefix: string }> = {
   bun: { repository: "oven-sh/bun", prefix: "bun-v" },
   hk: { repository: "jdx/hk", prefix: "v" },
-  "aqua:BurntSushi/ripgrep": { repository: "BurntSushi/ripgrep", prefix: "" },
-  "aqua:sharkdp/fd": { repository: "sharkdp/fd", prefix: "v" },
 }
 
 /** The file that holds the exact version of every Pi package HolyAgent enables. */

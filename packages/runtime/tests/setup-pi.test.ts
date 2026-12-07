@@ -30,7 +30,6 @@ import {
   fakeShell,
   PI_TEST_HOST_VERSION,
   scratch,
-  withoutSearchTools,
   writeBrowsePairing,
   writeCompleteSettings,
 } from "./setup-fixture.ts"
@@ -131,9 +130,7 @@ const check = (
  * settings hints are left out here; setup-pi-settings.test.ts covers them.
  */
 const piLines = (report: { readonly lines: ReadonlyArray<string> }) =>
-  withoutSearchTools(report)
-    .lines.slice(3)
-    .filter((line) => !line.startsWith("~ tool settings "))
+  report.lines.slice(3).filter((line) => !line.startsWith("~ tool settings "))
 
 /** The Pi lines of a project or local scope report, which a notice line may shift; found by name. */
 const lineNamed = (report: { readonly lines: ReadonlyArray<string> }, name: string) =>
@@ -452,7 +449,7 @@ describe("holyagent doctor, Pi checks", () => {
   test("pi.enable off in the config runs no Pi check and no process", async () => {
     await setConfig({ pi: { enable: false } })
     const shell = fakeShell({ commands: ["bun", "ctx7", "pi"] })
-    const report = withoutSearchTools(await check(shell))
+    const report = await check(shell)
     expect(report.ok).toBe(true)
     expect(report.lines).toHaveLength(3)
     expect(shell.calls).toEqual([])
@@ -658,9 +655,7 @@ describe("holyagent doctor, capabilities", () => {
       "~ T3 Preview: T3 Code provides the headless browser through the Preview tools in its Pi threads",
     )
     expect(lineNamed(result, "pi capability fff")).toStartWith("ok   pi capability fff:")
-    expect(result.lines.some((line) => /browser-use|uvx|Chromium|\b(rg|fd):/.test(line))).toBe(
-      false,
-    )
+    expect(result.lines.some((line) => /browser-use|uvx|Chromium/.test(line))).toBe(false)
     expect(shell.calls.map(({ command, args }) => [command, args[0]])).toEqual([
       ["pi", "--version"],
       ["pi", "--help"],

@@ -49,7 +49,6 @@ export const schemas = {
     dryRun: Schema.Boolean,
     skipCtx7: Schema.Boolean,
     verifyAnonymousCtx7: Schema.optionalKey(Schema.Boolean),
-    searchPreparation: Schema.optionalKey(Schema.Boolean),
     scope: Schema.optionalKey(Schema.Literals(SCOPES)),
     undo: Schema.optionalKey(Schema.Boolean),
     worktrees: Schema.optionalKey(Schema.Boolean),

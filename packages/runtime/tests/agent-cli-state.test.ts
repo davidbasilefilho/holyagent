@@ -377,17 +377,6 @@ test("the packed npm package installs distinct human and structured agent CLIs",
         await agentCli("assignment", "close", id, "--outcome", "success", "--report-file", report),
       ),
     ).toMatchObject({ id, state: "Succeeded", accepted: false })
-
-    if (Bun.which("rg") !== null) {
-      await Bun.write(join(directory, "search.txt"), "needle in the candidate\n")
-      const found = await agentCli("rg", "--color=always", "needle", "search.txt")
-      expect(toon(found)).toMatchObject({ exitCode: 0, stdout: expect.stringContaining("needle") })
-      const notFound = await agentCli("rg", "absent", "search.txt")
-      expect(toon(notFound, 1)).toMatchObject({ exitCode: 1, stdout: "", stderr: "" })
-      expect(
-        toon(await agentCli("rg", "--pre", "forbidden-preprocessor", "needle", "search.txt"), 2),
-      ).toMatchObject({ error: { code: 2 } })
-    }
   } finally {
     await rm(directory, { recursive: true, force: true, maxRetries: 5 })
   }

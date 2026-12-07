@@ -79,8 +79,6 @@ export const CAPABILITIES: Readonly<Record<string, Capability>> = {
     reason:
       "Doctor --fix changes installation settings without an equivalent native approval contract.",
   },
-  rg: { kind: "unsupported", reason: "Raw ripgrep passthrough is not a typed native tool." },
-  fd: { kind: "unsupported", reason: "Raw fd passthrough is not a typed native tool." },
   "browser-server": {
     kind: "unsupported",
     reason: "A long-lived stdio server is not a model tool call.",

@@ -18233,7 +18233,6 @@ var piInUse = (env, options = {}) => gen2(function* () {
   return yield* hasPiLauncher(env, options);
 });
 var piExecutionSurface = (env, selected) => selected ?? (env["HOLYAGENT_T3_HOSTED"] === "1" ? "t3" : undefined);
-var usesStandaloneSearch = (env, piUsed, surface) => surface === undefined && (firstNonEmpty2(env["HOLYAGENT_HOST"]) === "claude" || !piUsed);
 var headlessBrowserRoute = (config, surface) => {
   const { browserUse, mcp } = config.pi.features;
   if (surface === "t3") {
@@ -18923,273 +18922,6 @@ var checkPiToolSettings = (env, cwd, scope, form, t3Settings) => gen2(function* 
   return lines;
 });
 
-import { posix as posix8, win32 as win3210 } from "node:path";
-var TOOLS = ["rg", "fd"];
-var SEARCH_TOOLS = {
-  rg: { title: "ripgrep", commands: ["rg"] },
-  fd: { title: "fd", commands: ["fd", "fdfind"] }
-};
-var INSTALL_COMMANDS = [
-  ["macOS", "brew install ripgrep fd"],
-  ["Debian/Ubuntu", "sudo apt install ripgrep fd-find"],
-  ["Fedora", "sudo dnf install ripgrep fd-find"],
-  ["Arch", "sudo pacman -S ripgrep fd"],
-  ["Windows", "winget install BurntSushi.ripgrep.MSVC", "winget install sharkdp.fd"]
-];
-var installAdvice = `install ripgrep and fd with your package manager (${INSTALL_COMMANDS.map(([platform, ...commands]) => `${platform}: ${commands.map((command) => `\`${command}\``).join(" and ")}`).join("; ")}), then open a new terminal so PATH picks them up`;
-var stopsWithout = (tool) => `\`holyagent-cli ${tool}\` (the agents' search) cannot run`;
-var miseTools = { rg: "aqua:BurntSushi/ripgrep", fd: "aqua:sharkdp/fd" };
-var wingetPackages = { rg: "BurntSushi.ripgrep.MSVC", fd: "sharkdp.fd" };
-var discoveryEnv = {
-  MISE_OFFLINE: "1",
-  MISE_AUTO_INSTALL: "0",
-  MISE_NOT_FOUND_AUTO_INSTALL: "0"
-};
-var versionNumber2 = /^\d{1,8}\.\d{1,8}\.\d{1,8}$/;
-var Inventory2 = fromJsonString2(ArraySchema(Struct({
-  version: String5,
-  install_path: String5,
-  installed: Boolean3,
-  active: Boolean3,
-  requested_version: optional2(String5),
-  source: optional2(Record(String5, String5)),
-  sources: optional2(ArraySchema(Record(String5, String5))),
-  symlinked_to: optional2(String5),
-  broken: optional2(Boolean3),
-  scheduled_for_pruning: optional2(Boolean3),
-  prune_after: optional2(String5)
-})));
-var Bins2 = fromJsonString2(ArraySchema(Struct({ name: String5, path: String5, symlink: Boolean3 })));
-var localWindowsPath = (path) => !/\p{Cc}/u.test(path) && /^[a-z]:[\\/]/i.test(path);
-var windowsEnv = (env, name) => firstNonEmpty2(env[name], Object.entries(env).find(([key]) => key.toUpperCase() === name)?.[1]);
-var searchHome = (env, platform) => (platform === "win32" ? windowsEnv(env, "USERPROFILE") : undefined) ?? homeDirectory2(env);
-var insideWindows = (root, path) => {
-  const relative = win3210.relative(comparableToolPath(win3210, root), comparableToolPath(win3210, path));
-  return relative !== ".." && !relative.startsWith("..\\") && !win3210.isAbsolute(relative);
-};
-var verifyInstalledBin = fn2("verifyInstalledSearchBin")(function* (env, cwd, platform, installation, binary, name) {
-  const fs = yield* fileSystem;
-  const shell = yield* Shell;
-  const windows = platform === "win32";
-  const api = windows ? win3210 : posix8;
-  const normal = (path) => comparableToolPath(api, api.normalize(path));
-  const absolute = (path) => !/\p{Cc}/u.test(path) && (windows ? localWindowsPath(normal(path)) : api.isAbsolute(path));
-  const inside = (root, child) => {
-    const path = api.relative(normal(root), normal(child));
-    return path !== ".." && !path.startsWith(`..${api.sep}`) && !api.isAbsolute(path);
-  };
-  const isNamed = (path) => windows ? api.basename(path).toLowerCase() === `${name}.exe` : api.basename(path) === name;
-  if (!absolute(installation) || !absolute(binary) || !inside(installation, binary) || api.relative(normal(installation), normal(binary)) === "" || !isNamed(binary))
-    return;
-  const excluded = toolPathExclusions(api, cwd, { includeCheckout: true, home: searchHome(env, platform) }, fs);
-  if (excluded === undefined || excluded.some((path) => inside(path, binary)))
-    return;
-  const checked = yield* try_2(() => ({
-    installation: fs.realpathSync(installation),
-    binary: fs.realpathSync(binary)
-  })).pipe(option2);
-  if (isNone2(checked))
-    return;
-  const resolved = checked.value;
-  if (!absolute(resolved.installation) || !absolute(resolved.binary) || !inside(resolved.installation, resolved.binary) || !isNamed(resolved.binary) || excluded.some((path) => inside(path, resolved.installation) || inside(path, resolved.binary)))
-    return;
-  const found = yield* shell.which(name, { directory: api.dirname(resolved.binary) });
-  return isSome2(found) && api.relative(normal(found.value), normal(resolved.binary)) === "" ? resolved.binary : undefined;
-});
-var windowsSearchBin = fn2("windowsSearchBin")(function* (env, cwd, name) {
-  const profile = windowsEnv(env, "USERPROFILE");
-  const appData = windowsEnv(env, "LOCALAPPDATA") ?? (profile !== undefined && localWindowsPath(profile) ? win3210.join(profile, "AppData", "Local") : undefined);
-  if (appData !== undefined && localWindowsPath(appData)) {
-    const winget = win3210.join(appData, "Microsoft", "WinGet");
-    const linked = yield* verifyInstalledBin(env, cwd, "win32", winget, win3210.join(winget, "Links", `${name}.exe`), name);
-    if (linked !== undefined || name !== "mise")
-      return linked;
-    const mise = win3210.join(appData, "mise");
-    const installed = yield* verifyInstalledBin(env, cwd, "win32", mise, win3210.join(mise, "bin", "mise.exe"), name);
-    if (installed !== undefined)
-      return installed;
-  }
-  if (name !== "mise" || profile === undefined || !localWindowsPath(profile))
-    return;
-  const local = win3210.join(profile, ".local");
-  return yield* verifyInstalledBin(env, cwd, "win32", local, win3210.join(local, "bin", "mise.exe"), "mise");
-});
-var findMise = fn2("findSearchMise")(function* (env, cwd, platform) {
-  const shell = yield* Shell;
-  const onPath = yield* shell.which("mise", { strict: { cwd, platform, excludeCheckout: true } });
-  if (isSome2(onPath))
-    return onPath.value;
-  if (platform === "win32")
-    return yield* windowsSearchBin(env, cwd, "mise");
-  return;
-});
-var lookupMiseTool = fn2("lookupMiseSearchTool")(function* (env, cwd, platform, tool) {
-  const shell = yield* Shell;
-  const mise = yield* findMise(env, cwd, platform);
-  if (mise === undefined)
-    return { kind: "missing" };
-  const options = { cwd: searchHome(env, platform), env: discoveryEnv };
-  const identity = miseTools[tool];
-  const inventory = yield* shell.run(mise, ["--no-config", "ls", "--installed", "--json", identity], options).pipe(timeoutOption2("3 seconds"));
-  if (isNone2(inventory) || inventory.value.exitCode !== 0 || inventory.value.stdout.length > 256000)
-    return { kind: "mise-unverified" };
-  const records = decodeUnknownOption2(Inventory2)(inventory.value.stdout, {
-    onExcessProperty: "error"
-  });
-  if (isNone2(records))
-    return { kind: "mise-unverified" };
-  if (records.value.length === 0)
-    return { kind: inventory.value.stderr.trim() === "" ? "missing" : "mise-unverified" };
-  for (const record of records.value.slice(-4).toReversed()) {
-    if (!record.installed || record.broken || !versionNumber2.test(record.version))
-      continue;
-    const output = yield* shell.run(mise, ["--no-config", "bin-paths", "--json", `${identity}@${record.version}`], options).pipe(timeoutOption2("3 seconds"));
-    if (isNone2(output) || output.value.exitCode !== 0 || output.value.stdout.length > 64000)
-      continue;
-    const bins = decodeUnknownOption2(Bins2)(output.value.stdout, {
-      onExcessProperty: "error"
-    });
-    if (isNone2(bins))
-      continue;
-    for (const bin of bins.value.slice(0, 16)) {
-      const name = platform === "win32" ? bin.name.toLowerCase().replace(/\.exe$/, "") : bin.name;
-      if (!SEARCH_TOOLS[tool].commands.includes(name))
-        continue;
-      const found = yield* verifyInstalledBin(env, cwd, platform, record.install_path, bin.path, name);
-      if (found !== undefined)
-        return { kind: "mise", path: found };
-    }
-  }
-  return { kind: "mise-unverified" };
-});
-var lookupSearchTool = fn2("lookupSearchTool")(function* (env, cwd, tool, platform = process.platform) {
-  const shell = yield* Shell;
-  const path = yield* locateTool(tool, cwd, (name, options) => shell.which(name, { ...options, strict: { cwd, platform, excludeCheckout: true } }));
-  if (isSome2(path))
-    return { kind: "path", path: path.value };
-  if (platform === "win32") {
-    const found = yield* windowsSearchBin(env, cwd, tool);
-    if (found !== undefined)
-      return { kind: "windows", path: found };
-  }
-  const mise = yield* lookupMiseTool(env, cwd, platform, tool);
-  if (mise.kind !== "missing")
-    return mise;
-  for (const name of SEARCH_TOOLS[tool].commands)
-    if (isSome2(yield* shell.which(name)))
-      return { kind: "path-rejected" };
-  return mise;
-});
-var locateTool = (tool, cwd, which) => gen2(function* () {
-  for (const command of SEARCH_TOOLS[tool].commands) {
-    const found = yield* which(command, { strict: { cwd } });
-    if (isSome2(found))
-      return found;
-  }
-  return none2();
-});
-var searchToolAdvice = (tool, kind, platform = process.platform) => {
-  const usePath = platform === "win32" ? `a native ${tool}.exe` : `the ${tool} executable`;
-  if (kind === "path-rejected")
-    return `a PATH entry is not usable from this checkout; put ${usePath} in a trusted absolute directory outside the checkout`;
-  if (kind === "mise-unverified")
-    return `could not verify mise's installed ${miseTools[tool]} executable; put a verified installation on PATH or check mise's installed tools`;
-  return platform === "win32" ? `if installed, put ${usePath} on PATH; otherwise review the user-scope portable install \`winget install --exact --id ${wingetPackages[tool]} --scope user --installer-type portable --source winget\` (do not approve elevation); open a new terminal and rerun setup` : installAdvice;
-};
-var notFound2 = (tool, platform, kind) => kind === "missing" ? `${SEARCH_TOOLS[tool].commands.join(" or ")} not found on PATH${platform === "win32" ? ", in the user's WinGet links," : ""} or in the installed mise inventory, so ${stopsWithout(tool)}; ${searchToolAdvice(tool, kind, platform)}` : `${searchToolAdvice(tool, kind, platform)}; ${stopsWithout(tool)}`;
-var doctorToolLine = (tool, found, platform) => ("path" in found) ? pass(tool, `${found.path}${found.kind === "mise" ? " (reusing mise)" : ""}`) : hint(`${tool}: ${notFound2(tool, platform, found.kind)}`);
-var setupToolLine = (tool, found, platform) => ("path" in found) ? present(`${tool}: ${found.kind === "mise" ? "reusing mise at" : "found at"} ${found.path}`) : hint(`${tool}: ${notFound2(tool, platform, found.kind)}`);
-var searchToolLines = (env, cwd, format, platform = process.platform) => forEach2(TOOLS, (tool) => lookupSearchTool(env, cwd, tool, platform).pipe(map4((found) => format(tool, found, platform))), { concurrency: 2 });
-var customMiseLocation = /^(?:MISE_.*(?:_DIRS?|_ROOT|_PATHS?|_FILE)|XDG_[A-Z_]+_HOME)$/i;
-var offline = /^(?:1|true|yes|on)$/i;
-var tokens = /^(?:(?:MISE_)?GITHUB_(?:API_)?TOKEN|GH_TOKEN)$/i;
-var localMiseDefaults = fn2("localMiseDefaults")(function* (env, cwd) {
-  const profile = windowsEnv(env, "USERPROFILE");
-  const temp = windowsEnv(env, "TEMP") ?? windowsEnv(env, "TMP");
-  if (profile === undefined || !localWindowsPath(profile) || win3210.dirname(profile) === profile || temp === undefined || Object.entries(env).some(([key, value]) => customMiseLocation.test(key) && firstNonEmpty2(value) !== undefined))
-    return;
-  const fs = yield* fileSystem;
-  const appData = windowsEnv(env, "LOCALAPPDATA") ?? win3210.join(profile, "AppData", "Local");
-  const home = windowsEnv(env, "HOME") ?? profile;
-  const paths = [
-    win3210.join(appData, "mise", "installs"),
-    win3210.join(appData, "mise", "i"),
-    win3210.join(appData, "mise", "downloads"),
-    win3210.join(appData, "mise", "shims"),
-    win3210.join(home, ".local", "state", "mise"),
-    win3210.join(temp, "mise"),
-    win3210.join(temp, "mise-tmp"),
-    appData,
-    home,
-    temp,
-    windowsEnv(env, "TMP") ?? temp
-  ];
-  const result = yield* try_2(() => {
-    const physical = fs.realpathSync(profile);
-    const excluded = toolPathExclusions(win3210, cwd, { home: profile, includeCheckout: true }, fs);
-    if (excluded === undefined || excluded.some((path) => insideWindows(path, physical)))
-      return false;
-    return paths.every((path) => {
-      if (!localWindowsPath(path) || !insideWindows(profile, path))
-        return false;
-      let parent = path;
-      while (true) {
-        try {
-          const resolved = fs.realpathSync(parent);
-          return insideWindows(physical, resolved) && !excluded.some((root) => insideWindows(root, resolved));
-        } catch (error) {
-          if (!(error instanceof Error && ("code" in error) && error.code === "ENOENT"))
-            throw error;
-          try {
-            if (fs.lstatSync(parent).isSymbolicLink())
-              return false;
-          } catch (statError) {
-            if (!(statError instanceof Error && ("code" in statError) && statError.code === "ENOENT"))
-              throw statError;
-          }
-          const outer = win3210.dirname(parent);
-          if (outer === parent)
-            return false;
-          parent = outer;
-        }
-      }
-    });
-  }).pipe(option2);
-  return isSome2(result) && result.value ? profile : undefined;
-});
-var prepareWindowsSearchTool = fn2("prepareWindowsSearchTool")(function* (env, cwd, tool, mode) {
-  const original = yield* lookupSearchTool(env, cwd, tool, "win32");
-  if (original.kind !== "missing")
-    return setupToolLine(tool, original, "win32");
-  const fallback = setupToolLine(tool, original, "win32");
-  if (offline.test(windowsEnv(env, "MISE_OFFLINE") ?? ""))
-    return `${fallback}; automatic setup respects MISE_OFFLINE`;
-  const mise = yield* findMise(env, cwd, "win32");
-  if (mise === undefined || !localWindowsPath(mise))
-    return fallback;
-  const profile = yield* localMiseDefaults(env, cwd);
-  if (profile === undefined)
-    return `${fallback}; automatic setup skipped because mise's default user locations are not confirmed`;
-  const identity = miseTools[tool];
-  if (mode === "preview")
-    return added(`${tool}: would install ${identity} with the existing mise; no PATH changes`);
-  const shell = yield* Shell;
-  const result = yield* shell.run(mise, ["--no-config", "--no-env", "--no-hooks", "install", `${identity}@latest`], {
-    cwd: profile,
-    env: {
-      ...Object.fromEntries(Object.keys(env).filter((key) => tokens.test(key)).map((key) => [key, undefined])),
-      MISE_AUTO_INSTALL: "0",
-      MISE_NOT_FOUND_AUTO_INSTALL: "0"
-    }
-  }).pipe(timeoutOption2("90 seconds"));
-  const found = yield* lookupSearchTool(env, cwd, tool, "win32");
-  if ("path" in found)
-    return added(`${tool}: available at ${found.path} after mise setup`);
-  const failure = isNone2(result) ? "did not finish in time" : result.value.exitCode === 0 ? "did not produce a verifiable executable" : `exited with code ${result.value.exitCode}`;
-  return hint(`${tool}: mise setup ${failure}; ${notFound2(tool, "win32", found.kind)}`);
-});
-var prepareSearchToolLines = (env, cwd, mode, platform = process.platform) => platform !== "win32" || mode === "check" || localGraphicalHostUnavailable(env, platform) !== undefined ? searchToolLines(env, cwd, setupToolLine, platform) : forEach2(TOOLS, (tool) => prepareWindowsSearchTool(env, cwd, tool, mode));
-
 import { join as join23 } from "node:path";
 var portable = (value) => value.replaceAll("\\", "/").replace(/\/+$/, "");
 var bunxRootPattern = /(?:^|\/)(?:bunx-\d+-holyagent|\.bunx-\d+\/holyagent)(?:@([^/]+))?\/node_modules\/holyagent$/i;
@@ -19359,7 +19091,7 @@ var applyCapabilityChoices = fn2("applyCapabilityChoices")(function* (env, optio
 import { execFile as execFile2 } from "node:child_process";
 import { lstat as lstat7, mkdir as mkdir7, mkdtemp as mkdtemp3, realpath as realpath7, rm as rm11 } from "node:fs/promises";
 import { tmpdir as tmpdir3 } from "node:os";
-import { delimiter as delimiter2, dirname as dirname10, isAbsolute as isAbsolute10, join as join25, posix as posix9, relative as relative4, win32 as win3211 } from "node:path";
+import { delimiter as delimiter2, dirname as dirname10, isAbsolute as isAbsolute10, join as join25, posix as posix8, relative as relative4, win32 as win3210 } from "node:path";
 import { promisify as promisify2 } from "node:util";
 var fail10 = (message) => new SetupFailure({ message });
 var knownLibrary = "/reactjs/react.dev";
@@ -19408,7 +19140,7 @@ var liveRun2 = ({ executable, args, cwd, env, timeoutMs = 7000 }) => {
   if (batch && (cmd?.ok !== true || !systemTools))
     return succeed6(unavailable);
   return acquireUseRelease2(try_2(() => Bun.spawn({
-    cmd: cmd?.ok === true ? [win3211.join(systemRoot, "System32", "cmd.exe"), ...cmd.args] : [executable, ...args],
+    cmd: cmd?.ok === true ? [win3210.join(systemRoot, "System32", "cmd.exe"), ...cmd.args] : [executable, ...args],
     cwd,
     env,
     stdin: "ignore",
@@ -19426,7 +19158,7 @@ var liveRun2 = ({ executable, args, cwd, env, timeoutMs = 7000 }) => {
     if (child.exitCode !== null)
       return;
     if (systemTools && Number.isInteger(child.pid) && child.pid > 1) {
-      yield* tryPromise2(() => exec(win3211.join(systemRoot, "System32", "taskkill.exe"), ["/pid", String(child.pid), "/T", "/F"], {
+      yield* tryPromise2(() => exec(win3210.join(systemRoot, "System32", "taskkill.exe"), ["/pid", String(child.pid), "/T", "/F"], {
         cwd,
         env,
         timeout: 1000,
@@ -19483,7 +19215,7 @@ var createManagedPrefix = async (prefix) => {
   const tools = dirname10(prefix);
   const state = dirname10(tools);
   const root = dirname10(state);
-  const pathApi = process.platform === "win32" ? win3211 : posix9;
+  const pathApi = process.platform === "win32" ? win3210 : posix8;
   const physical = await realpath7(root);
   if (!isOutsideToolCheckouts(pathApi, [prefix, join25(physical, relative4(root, prefix))]))
     throw new Error("outside the user-owned installation boundary");
@@ -19538,7 +19270,7 @@ var verifyCtx7Anonymous = fn2("verifyCtx7Anonymous")(function* (env, executable,
   if (isNone2(transport)) {
     if (!absolute(command))
       return yield* fail10("ctx7 is not at a verified absolute path");
-    const pathApi = process.platform === "win32" ? win3211 : posix9;
+    const pathApi = process.platform === "win32" ? win3210 : posix8;
     const paths = [
       command,
       yield* tryPromise2(() => realpath7(command)).pipe(mapError2(() => fail10("could not verify the ctx7 launcher path")))
@@ -20204,9 +19936,6 @@ var setup = fn2("setup")(function* (sourceEnv, options) {
         skipped("capabilities: Pi is not in use, so the capability choices were not applied")
       ])
     ],
-    ...usesStandaloneSearch(env, piUsed, surface) ? [
-      phase("Search-tool checks", prepareSearchToolLines(env, piOptions.cwd, options.searchPreparation === true && options.target === "claude" && scope === "user" && !cloud && form.form === "normal" ? options.dryRun ? "preview" : "apply" : "check"))
-    ] : [],
     ...piOnly ? [] : [
       phase("Claude Code settings", onSettings((file) => mergeUserSettings({
         env,
@@ -20284,7 +20013,6 @@ var doctor = fn2("doctor")(function* (env, options) {
     if (verified._tag === "Failure")
       return { ok: false, lines: [fail9("Pi profile", verified.failure.message)] };
   }
-  const search = usesStandaloneSearch(env, piUsed, surface) ? searchToolLines(env, cwd, doctorToolLine) : succeed6([]);
   const pi = cloud ? [] : [
     ...yield* piChecks(piEnv, cwd, scope, form, surface),
     ...yield* checkPiToolSettings(piEnv, cwd, scope, form.form, t3Settings),
@@ -20312,7 +20040,7 @@ var doctor = fn2("doctor")(function* (env, options) {
       succeed6(fail9("settings", located.message))
     ]);
     return {
-      lines: [...lines, ...pi, ...yield* search],
+      lines: [...lines, ...pi],
       ok: false
     };
   }
@@ -20325,8 +20053,7 @@ var doctor = fn2("doctor")(function* (env, options) {
   const ran = [...fixes, ...settingsFixes];
   const lines = noted([
     ...ran.length === 0 ? before : [...ran, ...yield* checks(env, file, scope)],
-    ...pi,
-    ...yield* search
+    ...pi
   ]);
   return { lines, ok: lines.every(doctorLineOk) };
 });
@@ -32163,7 +31890,7 @@ var applyPatch = (text, cwd, fs) => gen2(function* () {
 });
 import { lstatSync as lstatSync2, realpathSync as realpathSync3 } from "node:fs";
 import { homedir as homedir3 } from "node:os";
-import { posix as posix10, win32 as win3212 } from "node:path";
+import { posix as posix9, win32 as win3211 } from "node:path";
 import { fileURLToPath as fileURLToPath3 } from "node:url";
 var REVIEW_MODEL = "gpt-6-luna";
 var REVIEW_TIMEOUT_MS = 90000;
@@ -32555,7 +32282,7 @@ var PROTECTED_FOLDERS = [
   ".agents"
 ];
 var currentHost = () => ({ platform: process.platform, home: homedir3() });
-var pathsOf2 = (host) => host.platform === "win32" ? win3212 : posix10;
+var pathsOf2 = (host) => host.platform === "win32" ? win3211 : posix9;
 var UNICODE_SPACES = /[  -   　]/g;
 var SHELL_DRIVE_PATH = /^\/(?:mnt\/|cygdrive\/)?([a-z])(?:\/(.*))?$/i;
 var shellDrivePath = (path) => {
@@ -33614,8 +33341,6 @@ var CAPABILITIES2 = {
     kind: "unsupported",
     reason: "Doctor --fix changes installation settings without an equivalent native approval contract."
   },
-  rg: { kind: "unsupported", reason: "Raw ripgrep passthrough is not a typed native tool." },
-  fd: { kind: "unsupported", reason: "Raw fd passthrough is not a typed native tool." },
   "browser-server": {
     kind: "unsupported",
     reason: "A long-lived stdio server is not a model tool call."

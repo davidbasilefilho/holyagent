@@ -10,14 +10,12 @@ import {
   type PiExecutionSurface,
   piExecutionSurface,
   piInUse,
-  usesStandaloneSearch,
   verifyPiAgentDirectory,
 } from "./pi-check.ts"
 import { resolveT3PiProfile, withT3PiProfile } from "./pi-host.ts"
 import { checkPiToolSettings } from "./pi-settings.ts"
 import { fail, hint, pass, type Report } from "./report.ts"
 import { type Scope, settingsFile } from "./scope.ts"
-import { doctorToolLine, searchToolLines } from "./search-tools.ts"
 import {
   gitInstructionsPending,
   gitNote,
@@ -122,10 +120,7 @@ const checks = (env: Env, file: string, scope: Scope) =>
  * Code's settings when T3 is installed ({@link checkT3Settings}). With `fix`, the setup steps
  * behind a failing check run first, their lines come before the checks, and the checks then run
  * again; Bun, Pi, Node and the Pi packages are never installed, so the Pi lines are read once and
- * name the command that fixes them. When diagnosing standalone shell search, the last lines
- * describe the user-installed `rg` and `fd` ({@link searchToolLines}). Pi resolves its own search
- * tools. A missing standalone command produces a `~` warning and `--fix` installs neither. The
- * report is ok when no check fails.
+ * name the command that fixes them. The report is ok when no check fails.
  */
 export const doctor = Effect.fn("doctor")(function* (
   env: Env,
@@ -163,9 +158,6 @@ export const doctor = Effect.fn("doctor")(function* (
     if (verified._tag === "Failure")
       return { ok: false, lines: [fail("Pi profile", verified.failure.message)] } satisfies Report
   }
-  const search = usesStandaloneSearch(env, piUsed, surface)
-    ? searchToolLines(env, cwd, doctorToolLine)
-    : Effect.succeed<ReadonlyArray<string>>([])
   const pi = cloud
     ? []
     : [
@@ -203,7 +195,7 @@ export const doctor = Effect.fn("doctor")(function* (
       Effect.succeed(fail("settings", located.message)),
     ])
     return {
-      lines: [...lines, ...pi, ...(yield* search)],
+      lines: [...lines, ...pi],
       ok: false,
     } satisfies Report
   }
@@ -227,7 +219,6 @@ export const doctor = Effect.fn("doctor")(function* (
   const lines = noted([
     ...(ran.length === 0 ? before : [...ran, ...(yield* checks(env, file, scope))]),
     ...pi,
-    ...(yield* search),
   ])
   return { lines, ok: lines.every(doctorLineOk) } satisfies Report
 })

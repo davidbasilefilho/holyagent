@@ -44,9 +44,7 @@ const PI_CLI = "${HOLYAGENT_PI_ROOT}/scripts/holyagent-cli.js"
  */
 const bareHolyAgentCli = (files: ReadonlyArray<string>) => {
   // GPT source text uses the bare CLI without wrappers or other hosts’ placeholders.
-  const invoking = files.filter((path) =>
-    /`holyagent-cli (?:rg|fd|vcs|assignment)\b/.test(read(path)),
-  )
+  const invoking = files.filter((path) => /`holyagent-cli (?:vcs|assignment)\b/.test(read(path)))
   expect(invoking.length).toBeGreaterThanOrEqual(2)
   for (const path of files)
     expect({
@@ -66,7 +64,7 @@ const CLI_CHECKS: Record<Family, (files: ReadonlyArray<string>) => void> = {
         flags: match[1] ?? "",
       })),
     )
-    expect(invocations.length).toBeGreaterThanOrEqual(2)
+    expect(invocations.length).toBeGreaterThanOrEqual(1)
     for (const { path, flags } of invocations) {
       expect({ path, noEnvFile: flags.includes("--no-env-file") }).toEqual({
         path,

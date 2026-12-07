@@ -10,7 +10,7 @@ import { applyDefaults } from "../src/setup/json-file.ts"
 import { userSettingsDefaults } from "../src/setup/settings.ts"
 import { EMPTY_BUNFIG, Shell } from "../src/setup/shell.ts"
 import { setup, type SetupOptions } from "../src/setup/steps.ts"
-import { fakeShell, scratch, withoutSearchTools, writeCompleteSettings } from "./setup-fixture.ts"
+import { fakeShell, scratch, writeCompleteSettings } from "./setup-fixture.ts"
 
 /** The command line of a global install: no env file, the plugin's empty config, then the add. */
 const bunAdd = (packageName: string) =>
@@ -268,9 +268,7 @@ describe("holyagent setup", () => {
     const settingsAfterFirst = await read(settingsFile())
 
     const second = fakeShell({ commands: ["bun", "ctx7"] })
-    const run2 = withoutSearchTools(
-      await Effect.runPromise(setup(env(), BOTH).pipe(Effect.provide(second.layer))),
-    )
+    const run2 = await Effect.runPromise(setup(env(), BOTH).pipe(Effect.provide(second.layer)))
     expect(second.calls).toEqual([])
     expect(run2.ok).toBe(true)
     expect(run2.lines.filter((line) => /^[+!~-] /.test(line))).toEqual([])
@@ -438,7 +436,7 @@ const NOT_IN_USE =
 describe("holyagent doctor", () => {
   test("passes when bun, ctx7 and the settings keys are in place", async () => {
     await writeCompleteSettings(claudeDirectory())
-    const shell = fakeShell({ commands: ["bun", "ctx7", "rg", "fd"] })
+    const shell = fakeShell({ commands: ["bun", "ctx7"] })
     const report = await Effect.runPromise(
       doctor(env(), { fix: false }).pipe(Effect.provide(shell.layer)),
     )
@@ -448,8 +446,6 @@ describe("holyagent doctor", () => {
       "ok   ctx7: /fake/bin/ctx7",
       `ok   settings: ${settingsFile()}`,
       NOT_IN_USE,
-      "ok   rg: /fake/bin/rg",
-      "ok   fd: /fake/bin/fd",
     ])
     expect(shell.calls).toEqual([])
   })
@@ -470,7 +466,7 @@ describe("holyagent doctor", () => {
   describe("the git recommendation", () => {
     const note = (lines: ReadonlyArray<string>) =>
       lines.filter((line) => line.startsWith("~ includeGitInstructions:"))
-    const readyShell = () => fakeShell({ commands: ["bun", "ctx7", "rg", "fd"] })
+    const readyShell = () => fakeShell({ commands: ["bun", "ctx7"] })
     const diagnose = (fix: boolean) =>
       Effect.runPromise(doctor(env(), { fix }).pipe(Effect.provide(readyShell().layer)))
 
@@ -563,8 +559,6 @@ describe("holyagent doctor", () => {
       "FAIL setti",
       "~ includeG",
       "~ pi: not ",
-      "~ rg: rg n",
-      "~ fd: fd o",
     ])
     expect(report.lines[2]).toContain(settingsFile())
     expect(report.lines[2]).not.toContain(cwdSettings)
@@ -592,7 +586,7 @@ describe("holyagent doctor", () => {
     expect(shell.lines()).toEqual([bunAdd("ctx7")])
     expect(report.ok).toBe(true)
     expect(report.lines).toContain("= ctx7 0.13.1: anonymous public documentation verified")
-    const lines = withoutSearchTools(report).lines
+    const lines = report.lines
     expect(lines.slice(-5, -2)).toEqual([
       "ok   bun: /fake/bin/bun",
       "ok   ctx7: /fake/bin/ctx7",

@@ -466,10 +466,7 @@ describe("holyagent setup and doctor as commands", () => {
     expect(written.subagentPromptCacheTtl).toBe("5m")
     const second = await cli(flags)
     expect(second.code).toBe(0)
-    // Whether rg and fd are installed depends on the machine, so their lines are left out.
-    const changes = second.stdout
-      .split("\n")
-      .filter((line) => /^[+!~-] /.test(line) && !/^~ (?:rg|fd): /.test(line))
+    const changes = second.stdout.split("\n").filter((line) => /^[+!~-] /.test(line))
     expect(changes).toHaveLength(3)
     expect(changes.slice(0, 2)).toEqual([
       "~ scope: user (default)",

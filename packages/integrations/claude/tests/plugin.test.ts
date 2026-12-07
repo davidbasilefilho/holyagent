@@ -923,7 +923,7 @@ describe("agents", () => {
 
   test("each role keeps exactly its built-in tools, with Grep and Glob only where there is no Bash", () => {
     const reading = ["Read", "Grep", "Glob"]
-    // A role with Bash searches with `holyagent rg` and `holyagent fd`, so it has no Grep or Glob.
+    // A role with Bash searches through it with the machine's own tools, so it has no Grep or Glob.
     const writing = ["Read", "Write", "Edit", "Bash", "Monitor"]
     const shell = ["Read", "Bash", "Monitor"]
     // The Skill tool loads the owned skills natively, so each role an owned skill is routed to has it.

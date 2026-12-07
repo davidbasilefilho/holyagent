@@ -141,7 +141,7 @@ const EXISTING_COVERAGE = {
     "R-LEAN": { section: "root/context.md", phrase: "Keep long logs in files" },
     "R-SEARCH": {
       section: "root/search.md",
-      phrase: "Search file contents with `holyagent-cli rg`",
+      phrase: "Search through Bash with the machine's `rg` and `fd`",
     },
     "R-NORESOLVE": { section: "root/delegating.md", phrase: "stop that dispatch" },
     "R-ROUTE": {
@@ -270,7 +270,7 @@ const EXISTING_COVERAGE = {
     },
     "R-S-SEARCH": {
       section: "specialist/working.md",
-      phrase: "Search with the ripgrep and fd installed on the machine",
+      phrase: "Search with the machine's `rg` and `fd`",
     },
     "R-S-RULES": { section: "specialist/conduct.md", phrase: "without being reminded" },
     "R-S-REPORT": { section: "specialist/report.md", phrase: "End with one compact report" },

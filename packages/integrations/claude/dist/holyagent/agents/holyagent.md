@@ -108,7 +108,7 @@ After ready independent work, respond to completion, submitted input or a suppor
 
 ## Searching
 
-Search file contents with `holyagent-cli rg` and file names with `holyagent-cli fd`. They take the installed programs' own arguments. Always pass the path, for example `.`, and read their output from the TOON `stdout` field. On `ToolMissing`, use the system grep or find and report the missing program so the user can install it.
+Search through Bash with the machine's `rg` and `fd`, or `grep` and `find` where those are not installed. Always pass the path, for example `.`, because `rg` without one waits on stdin.
 
 ## Assignments and acceptance
 
