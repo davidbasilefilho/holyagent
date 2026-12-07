@@ -5,7 +5,7 @@
   "roleTask": "Worker.implementation",
   "slug": "make-the-cli-size-local-parallel-work-to",
   "objective": "Make the CLI size local parallel work to the machine automatically, and stop operational paths from blocking writers in other worktrees",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [],
   "constraints": [
     "Six specialists work in parallel on this 4-core machine, each in its own worktree. Run gates as PATH=$HOME/.local/bin:$PATH bunx --no-install mise run <task>. Run only the tests of the files you change (bun test <paths>), plus mise run check and mise run lint, and mise run build when plugin or instruction sources change. Never run mise run verify or the full mise run test: the root runs the full suite once per branch, one at a time. Leave no background process.",
@@ -50,7 +50,9 @@
     "agentId": "ab3c61593c8aa0774",
     "model": "sonnet",
     "effort": "high",
-    "startedAt": "2026-12-07T16:48:14.135Z"
+    "startedAt": "2026-12-07T16:48:14.135Z",
+    "finishedAt": "2026-12-07T17:22:35.640Z"
   },
+  "result": "result: Writer budget at dispatch, worktree-aware readiness, heavy-check lease and worktree-named briefs implemented in feat/parallel-orchestration-budget (PR #240, commit f67bb47).\nchecks: targeted tests pass (readiness/budget/lease/plan/lifecycle 77, lease-cli 7, operational-ownership+cli 138, state-branch 64, host+cli-output 33, others 98+22); mise run check and lint pass under the lease; format clean. Full suite runs in CI.\n",
   "createdAt": "2026-12-07T16:48:14.135Z"
 }
