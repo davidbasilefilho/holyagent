@@ -18,6 +18,7 @@
     "A repository skill .claude/skills/write-skills/ (not distributed) guides writing the skills HolyAgent ships: it follows the Agent Skills standard (SKILL.md frontmatter name and description, directory layout, progressive disclosure, references/ scripts/ assets/), with the relevant parts of the standard in its own reference files, and takes the guidance shared by and complementary between the model guides (claude-5.5/guide.md, kimi-k3.1/guide.md) so a distributed skill works on every supported family. The repository rule that a skill description starts with the situation, then what the skill does, holds."
   ],
   "revision": 4,
-  "state": "Open",
+  "state": "Closed",
+  "closeReason": "Audit 2026-12-07: landed ( PR #75 (in main via #98); packages/runtime/AGENTS.md present on origin/dev )",
   "createdAt": "2026-11-07T20:31:16.693Z"
 }
