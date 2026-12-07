@@ -5,7 +5,7 @@
   "roleTask": "Reviewer.code",
   "slug": "review-pr-240-feat-parallel",
   "objective": "Review PR #240 (feat/parallel-orchestration-budget, diff vs origin/dev) for correctness and regressions: writer budget derivation and OverBudget refusal, worktree-aware readiness, the heavy-check lease (stale detection, races between waiters, signal cleanup, exit-code passthrough, Windows behavior) and the brief's work-tree line. Report blocking findings with file:line and a concrete failure scenario.",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [],
   "constraints": [
     "Read only. Diff: git -C /home/user/holyagent-orch diff origin/dev...HEAD. Run only targeted tests if needed; never the full suite."
@@ -25,7 +25,9 @@
     "agentId": "a5ad280624abbe81f",
     "model": "sonnet",
     "effort": "high",
-    "startedAt": "2026-12-07T17:23:03.772Z"
+    "startedAt": "2026-12-07T17:23:03.772Z",
+    "finishedAt": "2026-12-07T17:31:47.227Z"
   },
+  "result": "result: 3 blockers in PR #240.\n1. packages/core/src/lease/lease.ts:122-131 tryAcquire: stale takeover (holder check, unlink, create) is not atomic; two contenders that both see a stale file can both hold one slot. Reproduced 1 of 25 rounds (scratchpad/race/drive.ts).\n2. packages/core/src/api/assignment.ts:253-272 with domain/errors.ts:126 and cli/errors.ts:127: a new draft dispatched over budget is never persisted (the update aborts), yet the message says it stays Ready and to dispatch it again; dispatching that id then gives UnknownRecord.\n3. packages/core/src/domain/readiness.ts ~76-80 writersConflict: an operational writer's targets are not compared with a Running writer's ownership paths in another work tree (root unknown, key is a hash), so a target inside another worktree's owned files is accepted.\nNotes: cli/lease.ts signal handler unlinks without ENOENT tolerance or pid check (can throw before exit, can remove another holder's lease); SIGTERM kills only the direct child; mtime staleness is checked before pid liveness.\n",
   "createdAt": "2026-12-07T17:23:03.772Z"
 }
