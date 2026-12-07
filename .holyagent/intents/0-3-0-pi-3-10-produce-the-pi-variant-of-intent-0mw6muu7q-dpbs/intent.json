@@ -25,6 +25,7 @@
     "Decided (maintainer rule: \"whichever is more relevant ... it depends on how the model behaves\"; research assignment-0mw6qfair-ykt4): the kimi-for-coding (K2.8 Preview) specialists load the same Kimi instruction set, written to the K3/K3.1 guides plus Moonshot's K3 tool-calling best-practice guide, because K2.8 Preview behaves like K3 (reasoning_effort low/high/max, 1M context, described by Moonshot as close to K3); no K2.6/K2.7 guide applies. The text does not rely on tool_choice required, which K2.8 Preview does not support per a secondary source."
   ],
   "revision": 5,
-  "state": "Open",
+  "state": "Closed",
+  "closeReason": "Audit 2026-12-07: landed ( PRs #75, #77, #85; in main via #98 )",
   "createdAt": "2026-11-07T16:43:52.310Z"
 }
