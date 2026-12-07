@@ -291,6 +291,9 @@ describe("the split entries answer and record like the full CLI", () => {
         run(script, args, "", project, {
           CLAUDE_PLUGIN_DATA: folders.get(script) ?? "",
           HOLYAGENT_TELEMETRY: "on",
+          // A lease folder of its own, so a test run that already holds the machine's heavy-check
+          // lease (the mise test task) does not make this lease run wait for it.
+          TMPDIR: project,
         })
       // The folder and the times differ by run; everything else must match.
       const same = (script: string, text: string) =>

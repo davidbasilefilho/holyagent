@@ -2330,7 +2330,7 @@ describe("the hooks as the host runs them", () => {
     if (program === null) throw new Error(`${entry.command} is not on PATH`)
     const child = Bun.spawn([program, ...entry.args.map(fill)], {
       cwd: project,
-      env: { PATH: path, HOME: home, ...extraEnv },
+      env: { PATH: path, HOME: home, USERPROFILE: home, ...extraEnv },
       stdin: new Response(typeof payload === "string" ? payload : JSON.stringify(payload)),
       stdout: "pipe",
       stderr: "pipe",

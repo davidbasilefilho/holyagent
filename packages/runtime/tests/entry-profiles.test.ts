@@ -106,7 +106,11 @@ describe("the entries that load only the commands of their surface", () => {
     ]
     try {
       for (const [profile, surface, argv] of cases) {
-        const given = (): Host => ({ cwd: home, env: { HOME: home }, stdin: Effect.succeed("") })
+        const given = (): Host => ({
+          cwd: home,
+          env: { HOME: home, TMPDIR: home },
+          stdin: Effect.succeed(""),
+        })
         const lean = await Effect.runPromise(runWith(argv, given(), surface, profile))
         const full = await Effect.runPromise(run(argv, given(), surface))
         expect({ argv, ...lean }).toEqual({ argv, ...full })
@@ -122,7 +126,7 @@ describe("the entries that load only the commands of their surface", () => {
             "-e",
             "process.stdout.write('out');process.exit(3)",
           ],
-          { cwd: home, env: { HOME: home }, stdin: Effect.succeed("") },
+          { cwd: home, env: { HOME: home, TMPDIR: home }, stdin: Effect.succeed("") },
           "agent",
           AGENT_PROFILE,
         ),
