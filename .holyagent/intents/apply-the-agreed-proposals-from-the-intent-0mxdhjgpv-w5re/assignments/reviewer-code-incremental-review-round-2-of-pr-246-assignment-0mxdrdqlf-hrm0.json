@@ -1,0 +1,41 @@
+{
+  "id": "assignment-0mxdrdqlf-hrm0",
+  "intentId": "intent-0mxdhjgpv-w5re",
+  "intentRevision": 5,
+  "roleTask": "Reviewer.code",
+  "slug": "incremental-review-round-2-of-pr-246",
+  "objective": "Incremental review round 2 of PR #246 (worktree /home/user/holyagent-tele2, branch feat/telemetry-report-tokens): check that commit ecb4270 fixes the round-1 findings (B1 tilde expansion, S1 size and file-type caps, S2 single-pass grouping, S3 sanitized output, O1 unreadable and skipped counts, O2 plugin root in the context meter, O3 comments) and moves usage and context under telemetry without new defects",
+  "state": "Running",
+  "scope": [],
+  "constraints": [
+    "Read-only on the repository; run tests only from the repository root /home/user/holyagent-tele2 so the root preload applies",
+    "Review only the round-2 diff and what it touches; round-1 findings already fixed need no re-review beyond confirming the fix"
+  ],
+  "criteria": [
+    {
+      "text": "Each round-1 finding (B1, S1, S2, S3, O1, O2, O3) is either fixed on ecb4270 with a test that fails without the fix, or reported open with file and line",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The round-2 diff (aac6047..ecb4270, source only in /tmp/claude-0/s/241117338394/scratchpad/tele2-r2.diff) adds no correctness, security or performance defect; each new finding names file, line, a concrete failure scenario and whether it was verified by running or only by reading",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "telemetry usage and telemetry context are the only entry points; no top-level usage or context command remains in any profile, help text, native catalog or docs",
+      "blocking": true,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "high",
+    "startedAt": "2026-12-07T21:04:38.115Z"
+  },
+  "createdAt": "2026-12-07T21:04:38.115Z"
+}
