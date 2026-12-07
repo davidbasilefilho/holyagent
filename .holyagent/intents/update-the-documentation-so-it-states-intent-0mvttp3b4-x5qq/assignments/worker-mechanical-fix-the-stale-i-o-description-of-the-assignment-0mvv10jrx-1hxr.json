@@ -5,7 +5,7 @@
   "roleTask": "Worker.mechanical",
   "slug": "fix-the-stale-i-o-description-of-the",
   "objective": "Fix the stale I/O description of the session-start check in PR 37's docs/hooks.md.",
-  "state": "Ready",
+  "state": "Cancelled",
   "scope": [
     "In /home/user/holyagent-plugin-only-install/docs/hooks.md line 26, the sentence bounding the session-start check's work ('only `Bun.which` lookups and reads' or similar) must also name the `stat` of each recorded project or local install folder. Edit only that sentence.",
     "Run the canary Bun /tmp/claude-0/-home-user-holyagent/1d4ee015-2de1-5dc0-aa17-15643c104828/scratchpad/canary/x/bun-linux-x64/bun fmt --no-script --check docs/hooks.md in that worktree, then git add docs/hooks.md. Write the before/after diff to /tmp/claude-0/-home-user-holyagent/1d4ee015-2de1-5dc0-aa17-15643c104828/scratchpad/p37.diff."
@@ -29,5 +29,6 @@
   ],
   "dependencies": [],
   "independentFrom": [],
+  "result": "work landed",
   "createdAt": "2026-10-30T13:46:59.230Z"
 }

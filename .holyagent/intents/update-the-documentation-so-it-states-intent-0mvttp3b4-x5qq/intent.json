@@ -18,6 +18,7 @@
     "User: the root can also be switched with /model in the session, though the environment variable is more reliable; document both."
   ],
   "revision": 5,
-  "state": "Open",
+  "state": "Closed",
+  "closeReason": "Audit 2026-12-07: landed ( PR #46 merged to main 2026-10-30 )",
   "createdAt": "2026-10-29T17:34:21.186Z"
 }
