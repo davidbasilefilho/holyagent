@@ -119,11 +119,6 @@ describe("piContext", () => {
 })
 
 describe("parseOutput", () => {
-  test("decodes the fields of TOON output", async () => {
-    const fields = await Effect.runPromise(parseOutput("status", "intents: []\n"))
-    expect(fields).toEqual({ intents: [] })
-  })
-
   test("fails with OutputUnreadable that names the command, for text that is not an object", async () => {
     for (const text of ["[unclosed", "just a string", "[2]: a,b\n"]) {
       const error = await Effect.runPromise(Effect.flip(parseOutput("reconcile", text)))

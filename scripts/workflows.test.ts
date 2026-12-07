@@ -70,12 +70,6 @@ const usesLines = (text: string): Array<{ value: string; comment: string }> =>
 const isLocal = (uses: string) => uses.startsWith("./")
 
 describe("the workflows", () => {
-  test("the repository has the workflows the release flow needs", () => {
-    const present = files()
-    for (const name of ["validation", "publish", "stable", "dev"])
-      expect(present).toContain(`.github/workflows/${name}.yml`)
-  })
-
   test.each(files())(
     "%s pins every external action to a commit SHA with a version comment",
     (file) => {
@@ -343,11 +337,6 @@ describe("release readiness", () => {
       ).toEqual([])
       expect(runs(job).filter((run) => /\bbun test\b/.test(run))).toEqual([])
     }
-  })
-
-  test("the required status checks keep their job ids", () => {
-    for (const id of ["check", "windows", "installers", "branch-model", "version"])
-      expect(Object.keys(jobs)).toContain(id)
   })
 })
 

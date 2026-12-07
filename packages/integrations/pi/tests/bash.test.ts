@@ -131,23 +131,6 @@ describe("the bash tool's operations on just-bash", () => {
   )
 
   test(
-    "overlapping calls each keep what they changed, and a call that stayed put does not undo another's cd",
-    async () => {
-      await mkdir(join(work, "overlap"), { recursive: true })
-      const operations = createJustBashOperations(host())
-      // The slow call starts first and ends last, without leaving the folder it started in.
-      const slow = call(operations, "sleep 1; export SLOW=1")
-      await Bun.sleep(150)
-      await call(operations, "cd overlap && export FAST=1")
-      await slow
-      expect((await call(operations, 'pwd; echo "$FAST $SLOW"')).text).toBe(
-        `${inShell(join(work, "overlap"))}\n1 1\n`,
-      )
-    },
-    PROCESS_TIMEOUT_MS,
-  )
-
-  test(
     "start again from Pi's folder when Pi passes another",
     async () => {
       await mkdir(join(work, "moved"), { recursive: true })

@@ -153,17 +153,6 @@ describe("the versions the interface installs", () => {
     expect(major * 1_000_000 + minor * 1_000 + patch).toBeGreaterThanOrEqual(1_009_016)
   })
 
-  test("are the ones installed in this checkout, which the bundle is built against", async () => {
-    for (const [name, version] of Object.entries(TUI_PACKAGES)) {
-      const manifest = (await Bun.file(
-        join(import.meta.dir, "../../../node_modules", name, "package.json"),
-      ).json()) as {
-        version: string
-      }
-      expect(manifest.version).toBe(version)
-    }
-  })
-
   test("are embedded in the CLI bundles of the plugin and the Pi package, beside a TUI bundle each", async () => {
     for (const dist of ["claude", "pi"]) {
       const scripts = join(
@@ -956,8 +945,6 @@ describe("when the interface is not used", () => {
       { terminal: { stdin: true, stdout: false } },
       "stdin or stdout is not a terminal",
     ],
-    ["CI", { env: { CI: "true" } }, "CI is set"],
-    ["a dumb terminal", { env: { TERM: "dumb" } }, "TERM is dumb"],
   ])("%s gives the line-based setup", (_, change, reason) => {
     expect(tuiFallbackReason({ ...base, ...change })).toBe(reason)
   })

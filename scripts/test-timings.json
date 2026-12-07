@@ -114,7 +114,6 @@
     "packages/core/tests/migration-files.test.ts": 371,
     "packages/runtime/tests/pi/codex-auto-review-gate.test.ts": 364,
     "packages/integrations/pi/tests/auto-review.test.ts": 349,
-    "packages/runtime/tests/public-help-columns.test.ts": 348,
     "packages/runtime/tests/pi/devices.test.ts": 342,
     "packages/integrations/codex/tests/assets.test.ts": 335,
     "packages/core/tests/android-video.test.ts": 316,

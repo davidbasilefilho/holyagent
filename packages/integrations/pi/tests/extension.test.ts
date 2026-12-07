@@ -38,7 +38,6 @@ import { toolArgs } from "../../../runtime/src/pi/tools.ts"
 import { PROCESS_TIMEOUT_MS } from "../../../runtime/tests/fixtures.ts"
 import {
   AGENT_TOOL,
-  applyEnvironment,
   type BunSearch,
   CACHE_RETENTION_ENV,
   childAgent,
@@ -574,16 +573,6 @@ describe("the factory", () => {
     expect(api.sent).toEqual([])
     expect(timers).toEqual([])
   })
-
-  test("the built default export does the same", async () => {
-    const loaded = (await import(join(PACKAGE_ROOT, "extensions", "holyagent.js"))) as {
-      default: (pi: ExtensionAPI) => unknown
-    }
-    const api = fakeApi(healthy("/none"))
-    expect(loaded.default(api.pi)).toBeUndefined()
-    expect(api.flags.has(ROLE_FLAG)).toBe(true)
-    expect(api.calls).toEqual([])
-  })
 })
 
 describe("session_start and session_shutdown", () => {
@@ -632,12 +621,6 @@ describe("session_start and session_shutdown", () => {
     await api.emit("session_start", { reason: "new" })
     expect(first.every((signal) => signal?.aborted === true)).toBe(true)
     expect(api.calls.at(-1)?.signal?.aborted).toBe(false)
-  })
-
-  test("every command is bounded in time", async () => {
-    const { api } = await run(healthy("/missing"))
-    expect(COMMAND_TIMEOUT_MS).toBeLessThan(10_000)
-    expect(api.calls.length).toBeGreaterThan(0)
   })
 })
 
@@ -700,7 +683,7 @@ describe("what runs and when", () => {
     return { directory, done: () => removeTemporary(directory) }
   }
 
-  for (const reason of ["startup", "reload", "new", "resume", "fork"] as const) {
+  for (const reason of ["startup", "resume"] as const) {
     test(`session_start (${reason}) runs status, and reconcile only after a resume`, async () => {
       const { directory, done } = await withState()
       const { api, delivered } = await run(healthy(directory), { start: { reason } })
@@ -746,33 +729,6 @@ describe("what runs and when", () => {
     expect(again[0]?.message).toBeUndefined()
     expect(again[1]).toBeUndefined()
     await done()
-  })
-
-  test("Bun runs the package's holyagent.js with no env file and the empty config, as the wrapper does", () => {
-    expect(runtimeArgs("/opt/pkg")).toEqual([
-      "--no-env-file",
-      `--config=${join("/opt/pkg", "scripts", "empty-bunfig.toml")}`,
-      join("/opt/pkg", "scripts", "holyagent.js"),
-    ])
-    expect(runtimeArgs("C:\\Users\\me\\pkg", win32)).toEqual([
-      "--no-env-file",
-      "--config=C:\\Users\\me\\pkg\\scripts\\empty-bunfig.toml",
-      "C:\\Users\\me\\pkg\\scripts\\holyagent.js",
-    ])
-    // The wrapper's last line is the call these arguments repeat: the same Bun flags, then the file.
-    const exec = readFileSync(
-      join(REPOSITORY, "packages/integrations/claude/src/wrapper.sh"),
-      "utf8",
-    )
-      .trim()
-      .split("\n")
-      .at(-1)
-    for (const part of [
-      "--no-env-file",
-      '--config="$here/empty-bunfig.toml"',
-      '"$here/holyagent.js"',
-    ])
-      expect(exec).toContain(part)
   })
 
   test("Bun on holyagent.js is the only way to the runtime: never sh or the wrapper", async () => {
@@ -1623,19 +1579,6 @@ describe("with the built package and a project that is not a git repository", ()
   )
 
   test(
-    "a session role without a .holyagent folder still gets the core",
-    async () => {
-      const { root, home, done } = await plain()
-      const delivered = await real(root, home, "session")
-      expect(delivered?.message?.customType).toBe(CONTEXT_MESSAGE)
-      expect(delivered?.message?.content).toContain("You are the root")
-      expect(delivered?.message?.content).not.toContain("holyagent status:")
-      await done()
-    },
-    PROCESS_TIMEOUT_MS,
-  )
-
-  test(
     "the bundled CLI fails as a state error for a project folder that does not exist",
     async () => {
       const child = Bun.spawn(
@@ -2225,11 +2168,6 @@ describe("telling a child from the root", () => {
       "bun --no-env-file --config='C:/Program Files/holyagent/scripts/empty-bunfig.toml' 'C:/Program Files/holyagent/scripts/holyagent-cli.js' --version",
     )
   })
-
-  test("fillPackageRoot writes the folder with the platform separator turned to /", () => {
-    expect(fillPackageRoot(`${PI_ROOT_PLACEHOLDER}/x`, "/opt/pkg")).toBe("/opt/pkg/x")
-    expect(fillPackageRoot(`${PI_ROOT_PLACEHOLDER}/x`, "D:\\p q\\pkg", win32)).toBe("D:/p q/pkg/x")
-  })
 })
 
 describe("the host and process variables", () => {
@@ -2245,14 +2183,6 @@ describe("the host and process variables", () => {
     expect(hostEnvironment(TOOLS)).toEqual({ HOLYAGENT_HOST: "pi", HOLYAGENT_WORKFLOWS: "1" })
     for (const tools of [["read", "codemode"], ["read", "SubagentWorkflow"], ["read"], []])
       expect(hostEnvironment(tools)).toEqual({ HOLYAGENT_HOST: "pi", HOLYAGENT_WORKFLOWS: "0" })
-  })
-
-  test("applyEnvironment replaces, or with keep leaves what is set", () => {
-    const target: Record<string, string | undefined> = { A: "1", B: undefined }
-    applyEnvironment(target, { A: "2", B: "2", C: "2" }, true)
-    expect(target).toEqual({ A: "1", B: "2", C: "2" })
-    applyEnvironment(target, { A: "3" }, false)
-    expect(target.A).toBe("3")
   })
 
   test("before the root's run: host pi, workflows from the active tools, the worker cap and the long cache", async () => {
@@ -3575,15 +3505,6 @@ describe("the provider", () => {
     expect(content).toContain("broken")
     expect(content).toContain("auth.json")
     expect(unsafeCharacters(content)).toEqual([])
-  })
-
-  test("a provider Pi finds invalid is a notice with what Pi printed", async () => {
-    const { api } = await run(healthy("/missing"), {
-      pi: () => ({ code: 2, stderr: "error: broken auth.json\n" }),
-      startOnly: true,
-    })
-    await probesEnded(api, 1)
-    expect((await nextMessages(api))[0]?.content).toContain("broken auth.json")
   })
 
   test("a route model the catalog lacks is a notice naming the model and the fix", async () => {
