@@ -1,0 +1,30 @@
+{
+  "id": "assignment-0mxdnt354-42i6",
+  "intentId": "intent-0mxdhjgpv-w5re",
+  "intentRevision": 4,
+  "roleTask": "Reviewer.code",
+  "slug": "code-review-of-pr-246-branch-feat",
+  "objective": "Code review of PR #246 (branch feat/telemetry-report-tokens, worktree /home/user/holyagent-tele2, diff vs origin/dev excluding generated dist): telemetry report percentiles and version comparison, token accounting from Claude and Pi session files (dedupe by message id, cache read/write split, per-turn series, image and video counts), the context meter's equality with the budget tests, the stale-Intent marking in the session-start notice, and the CLI wiring and lazy loading in the split entries.",
+  "state": "Running",
+  "scope": [],
+  "constraints": [
+    "Read-only; targeted tests one at a time only"
+  ],
+  "criteria": [
+    {
+      "text": "Every finding is a substantiated defect in behavior, integration, error paths, performance or compatibility, with file, line, a concrete failing scenario and its basis (run or read only)",
+      "blocking": true,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "high",
+    "startedAt": "2026-12-07T19:24:35.752Z"
+  },
+  "createdAt": "2026-12-07T19:24:35.752Z"
+}
