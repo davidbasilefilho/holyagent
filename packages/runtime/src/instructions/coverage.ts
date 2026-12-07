@@ -1431,6 +1431,10 @@ const REVISED: Readonly<Record<Family, Readonly<Record<string, Coverage>>>> = {
       section: "root/version-control.md",
       phrase: "Keep Intent and Assignment records current while you work",
     },
+    "R-REMIND": {
+      section: "root/version-control.md",
+      phrase: "Never snooze or park without the user's answer",
+    },
     "R-REMINDER": {
       carriedBy: "packages/runtime/src/instructions/claude-5.5/session-reminder.md",
       phrase: "Keep Intent and Assignment records current",
@@ -1559,6 +1563,10 @@ const REVISED: Readonly<Record<Family, Readonly<Record<string, Coverage>>>> = {
       section: "root/version-control.md",
       phrase: "Keep Intent and Assignment records current while you work",
     },
+    "R-REMIND": {
+      section: "root/version-control.md",
+      phrase: "Never snooze or park without the user's answer",
+    },
     "R-REMINDER": {
       carriedBy: "packages/runtime/src/instructions/kimi-k3.1/session-reminder.md",
       phrase: "Keep Intent and Assignment records current",
@@ -1678,6 +1686,10 @@ const REVISED: Readonly<Record<Family, Readonly<Record<string, Coverage>>>> = {
       section: "root/version-control.md",
       phrase: "Keep Intent and Assignment records current while you work",
     },
+    "R-REMIND": {
+      section: "root/version-control.md",
+      phrase: "Never snooze or park without the user's answer",
+    },
     "R-REMINDER": {
       carriedBy: "packages/runtime/src/instructions/gpt-6/session-reminder.md",
       phrase: "Keep Intent and Assignment records current",
@@ -1796,6 +1808,10 @@ const REVISED: Readonly<Record<Family, Readonly<Record<string, Coverage>>>> = {
     "R-RECORDS": {
       section: "root/version-control.md",
       phrase: "Keep Intent and Assignment records current while you work",
+    },
+    "R-REMIND": {
+      section: "root/version-control.md",
+      phrase: "Never snooze or park without the user's answer",
     },
     "R-REMINDER": {
       carriedBy: "packages/runtime/src/instructions/gpt-6.2/session-reminder.md",

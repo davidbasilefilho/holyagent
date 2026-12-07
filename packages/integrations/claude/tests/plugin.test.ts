@@ -272,7 +272,7 @@ describe("hooks", () => {
     ...extra,
   })
 
-  test("are exactly the session, rules, workflow and launch hooks, in exec form that runs bun on the bundle, with no shell", () => {
+  test("are exactly the session, rules, workflow, launch and stop-reminder hooks, in exec form that runs bun on the bundle, with no shell", () => {
     expect(hooks).toEqual({
       SessionStart: [
         { matcher: "startup|resume|clear|compact", hooks: [command("session-start")] },
@@ -290,6 +290,7 @@ describe("hooks", () => {
         },
       ],
       PostToolUse: [{ matcher: "Agent", hooks: [command("agent-launch")] }],
+      Stop: [{ hooks: [command("stop-reminder")] }],
     })
   })
 
