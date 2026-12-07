@@ -13,7 +13,8 @@
     "Work on a dev-based branch in a worktree with one PR to dev; behavior changes start in requirements/ and reach every family with coverage."
   ],
   "revision": 15,
-  "state": "Open",
+  "state": "Closed",
+  "closeReason": "Audit 2026-12-07: landed ( PR #234 merged to dev 2026-12-07 (for 0.4.5) )",
   "goal": {
     "criteria": [
       {
