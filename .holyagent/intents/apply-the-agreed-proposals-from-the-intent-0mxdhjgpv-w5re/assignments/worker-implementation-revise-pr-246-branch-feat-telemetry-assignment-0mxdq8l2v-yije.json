@@ -1,0 +1,56 @@
+{
+  "id": "assignment-0mxdq8l2v-yije",
+  "intentId": "intent-0mxdhjgpv-w5re",
+  "intentRevision": 4,
+  "roleTask": "Worker.implementation",
+  "slug": "revise-pr-246-branch-feat-telemetry",
+  "objective": "Revise PR #246 (branch feat/telemetry-report-tokens, worktree /home/user/holyagent-tele2): move the top-level 'usage' and 'context' commands under telemetry as 'holyagent-cli telemetry usage' and 'holyagent-cli telemetry context' (owner's request; no top-level aliases), and fix the review findings. Findings ledger: B1 open (code): usage/load.ts sessionFolders resolves PI_CODING_AGENT_DIR without tilde expansion and duplicates piAgentDirectory in packages/core/src/setup/pi-check.ts; reuse that function. S1 open (security, low): session files are read whole with no size or file-type check; skip non-regular files (FIFO, device, symlink to one) and files over a size cap, counting them as unreadable, and stream or cap memory. S2 open (security, low): telemetry report filters records once per command (O(commands x records)) and spreads Math.max over rows, which can throw on many versions; group in one pass and avoid the spread. S3 open (security, low): timestamps are echoed raw (normalize to toISOString), safeName accepts URL- and key-shaped text (tighten to model-id shapes; replace others with unknown), and telemetry command and version are printed raw (validate against ^[A-Za-z0-9 ._:@-]{1,100}$ or replace). O1 open (optional): the usage text output shows non-zero unreadable and skipped counts, and the empty message mentions unreadable files. O2 open (optional): the context meter's Claude row fills the plugin-root placeholder with the installed plugin root when known (CLAUDE_PLUGIN_ROOT or the bundle's folder) or says the row is measured unfilled. O3 open (optional): a comment records why the host-file decoders tolerate excess properties, and docs no longer call skipped lines only 'not JSON'.",
+  "state": "Running",
+  "scope": [],
+  "constraints": [
+    "No version-control writes; report changed paths and, per ledger entry, fixed or rejected with the reason",
+    "Run bun test from the repository root so the test preload applies; tests that call lease run use their own TMPDIR",
+    "4-core machine: targeted tests one suite at a time, never the full suite or verify; gates as PATH=$HOME/.local/bin:$PATH bunx --no-install mise run <task>"
+  ],
+  "criteria": [
+    {
+      "text": "holyagent-cli telemetry usage and telemetry context replace the top-level usage and context commands in every entry, help text, the native catalog, docs and tests; the old top-level names are gone",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "B1: PI_CODING_AGENT_DIR=~/pi makes telemetry usage read the sessions under the home folder's pi/sessions, through piAgentDirectory; a test fails before the fix",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "S1, S2 and S3 fixed with tests: a FIFO or oversized session file is counted unreadable without hanging; a report over many distinct commands and versions finishes and does not throw; a URL- or key-shaped model name, a non-ISO timestamp and a control-character command never reach text or JSON output",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "O1, O2 and O3 fixed, each covered by a test or, for O3, the comment and docs line",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Targeted tests pass (usage, usage-cli, telemetry-report, context-meter, stale-intents, entry-profiles, native-direct, cli from the repository root, integrations/claude open-intents and plugin); mise run build has no drift; mise run check, lint and fmt:check pass",
+      "blocking": true,
+      "dimension": "tests"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "packages",
+    "docs",
+    "scripts"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "high",
+    "startedAt": "2026-12-07T20:32:38.071Z"
+  },
+  "createdAt": "2026-12-07T20:32:38.071Z"
+}
