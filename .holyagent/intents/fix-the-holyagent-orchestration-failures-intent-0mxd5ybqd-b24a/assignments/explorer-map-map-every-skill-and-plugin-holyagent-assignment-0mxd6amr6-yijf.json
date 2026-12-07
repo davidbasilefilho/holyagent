@@ -54,5 +54,39 @@
     "finishedAt": "2026-12-07T11:18:53.827Z"
   },
   "result": "result: HolyAgent ships 3 Claude plugins (holyagent, design, iteration), 1 Codex plugin and 1 Pi package. Only the Claude standalone copies are separated from HolyAgent orchestration, and the holyagent-plugin copy of hillclimb has no Intent integration. Codex and Pi have no standalone copies and no parity gate on content.\nchanged: none (read-only)\nchecks: none executed; Read/Grep/Glob only\ngaps: G1 separation only on Claude (standaloneSkillFiles/categoryPlugins called only from packages/integrations/claude/src/generate.ts:281-284); G2 Codex dev-server root-only sections (skills.ts:237-260) absent in Pi; G3 family skill bodies hand-forked, no content-equality gate (skills.ts:215-286, distribution.ts:64-104); G4 hillclimb has no Intent integration in any copy (root/skills.md:9-11 holds it); G5 leak gate ROOT_DEPENDENCY (skills.ts:457-458) misses \"specialist\"; iteration/hillclimb/SKILL.md:26 leaks it; G6 legacy Codex skill names in runtime/src/setup/codex/setup.ts:76-88; G7 Pi has no claude-5.5 copy by design.\noptions: A host-neutral split in Codex and Pi generators; B Claude-only split plus content-parity gate and wider leak gate; C holyagent-only marker blocks stripped for standalone copies across all families.\n\nevidence:\nA table of every distributed skill and plugin per host (Claude holyagent plugin, Claude standalone plugins, Codex plugin(s), Pi package), with where each is generated from: claude/src/generate.ts:256-297, runtime/scripts/codex-repository-skills.ts:13-17, pi/src/generate.ts:287-321.\nFor each standalone copy, every line that refers to Intents, Assignments, holyagent-cli, the root, specialists or other HolyAgent-only skills, quoted with path:line: design copies clean by grep; claude/dist/iteration/skills/hillclimb/SKILL.md:26 \"Use a qualified or independent specialist when required.\"; :11 \"report the ambiguity and your assumption to whoever assigned the work\".\nFor each holyagent-plugin copy, whether it integrates with Intents, Assignments and holyagent-cli where the skill's work calls for it (for example hillclimb recording criteria and baseline on the Intent, babysit updating the Intent), quoted with path:line: babysit :39/:41 integrate; state-mode integrates with holyagent-cli; user-busy and dev-server via Assignments; hillclimb has none (root/skills.md:9-11 holds it); instruction-writing differs by family (gpt-6.2 :14,:16).\nParity gaps: skills or plugins present on one host but not another, or with different content beyond the host-specific parts, with the generator code that causes each gap: G1-G7 above.\nTwo or three short options for the generator change that would enforce the separation and parity, with trade-offs: A, B, C above.\nc14: Partly met. Claude standalone copies are clean except the \"specialist\" leak; Codex and Pi have no separation; hillclimb's holyagent copy lacks Intent integration; no content-parity gate.\n",
+  "acceptance": {
+    "revision": 8,
+    "carriedFrom": 6,
+    "rationale": "Findings do not depend on the criteria added since dispatch; checked against the live revision.",
+    "criteria": [
+      {
+        "criterion": "A table of every distributed skill and plugin per host (Claude holyagent plugin, Claude standalone plugins, Codex plugin(s), Pi package), with where each is generated from",
+        "support": "claude/src/generate.ts:256-297, runtime/scripts/codex-repository-skills.ts:13-17, pi/src/generate.ts:287-321."
+      },
+      {
+        "criterion": "For each standalone copy, every line that refers to Intents, Assignments, holyagent-cli, the root, specialists or other HolyAgent-only skills, quoted with path:line",
+        "support": "design copies clean by grep; claude/dist/iteration/skills/hillclimb/SKILL.md:26 \"Use a qualified or independent specialist when required.\"; :11 \"report the ambiguity and your assumption to whoever assigned the work\"."
+      },
+      {
+        "criterion": "For each holyagent-plugin copy, whether it integrates with Intents, Assignments and holyagent-cli where the skill's work calls for it (for example hillclimb recording criteria and baseline on the Intent, babysit updating the Intent), quoted with path:line",
+        "support": "babysit :39/:41 integrate; state-mode integrates with holyagent-cli; user-busy and dev-server via Assignments; hillclimb has none (root/skills.md:9-11 holds it); instruction-writing differs by family (gpt-6.2 :14,:16)."
+      },
+      {
+        "criterion": "Parity gaps: skills or plugins present on one host but not another, or with different content beyond the host-specific parts, with the generator code that causes each gap",
+        "support": "G1-G7 above."
+      },
+      {
+        "criterion": "Two or three short options for the generator change that would enforce the separation and parity, with trade-offs",
+        "support": "A, B, C above."
+      }
+    ],
+    "evidence": [],
+    "goal": [
+      {
+        "criterion": "c14",
+        "support": "Partly met. Claude standalone copies are clean except the \"specialist\" leak; Codex and Pi have no separation; hillclimb's holyagent copy lacks Intent integration; no content-parity gate."
+      }
+    ]
+  },
   "createdAt": "2026-12-07T11:14:21.234Z"
 }
