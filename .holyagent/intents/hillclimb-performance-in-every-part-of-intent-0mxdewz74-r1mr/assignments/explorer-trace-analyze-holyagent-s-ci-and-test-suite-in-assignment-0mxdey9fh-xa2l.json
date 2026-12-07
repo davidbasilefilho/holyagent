@@ -1,0 +1,46 @@
+{
+  "id": "assignment-0mxdey9fh-xa2l",
+  "intentId": "intent-0mxdewz74-r1mr",
+  "intentRevision": 2,
+  "roleTask": "Explorer.trace",
+  "slug": "analyze-holyagent-s-ci-and-test-suite-in",
+  "objective": "Analyze HolyAgent's CI and test suite in /home/user/holyagent-perf (origin/dev dfd55de) to find what to delete and what to speed up, without changing anything. Read .github/workflows/*.yml (validation, dev, publish, stable, npm-preview), mise.toml tasks they call, hk.pkl hooks, scripts/workflows.test.ts and AGENTS.md (required check job ids check, windows, installers, branch-model and version on main must keep their names; external actions stay SHA-pinned; contents: write only on tagging jobs). The full test suite takes about 450 s locally (4635 tests, 191 files); the last run log is /tmp/claude-0/s/241117338394/scratchpad/verify-final.log. Find: (1) steps or jobs that repeat work (the same build, install, test or check run twice in one pipeline or across jobs), (2) steps that add no value to the process (no failure mode they would catch that another step does not), (3) tests that are redundant (assert the same behavior as another test), trivially tautological, or slow out of proportion to what they protect, naming the test that still covers each one, (4) the slowest tests and files and why (real network waits, sleeps, retries such as the npm 'Waiting for npm' loops, real installs, pty), and (5) optimizations for what stays (caching bun and mise, sharding, concurrency, path filters, job ordering, matrix trimming, avoiding rebuilds). For CI timing use the GitHub API through the shell ('gh api repos/davidbasilefilho/holyagent/actions/runs?per_page=30' and the jobs endpoint of each run, which gives per-step start and end times) to report median job and step durations over recent PR and dev runs. Report a ranked list of concrete changes, each with the file and line, the expected time saved, and the risk.",
+  "state": "Running",
+  "scope": [],
+  "constraints": [],
+  "criteria": [
+    {
+      "text": "Median duration per job and per step over recent runs, with the run ids used",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Each proposed deletion names what it would remove and the remaining test or step that still covers its behavior, or why nothing needs to",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Each proposed optimization names file, line, expected saving and risk, ranked by saving",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Read-only; no edits and no workflow runs triggered",
+      "blocking": true,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "serves": [
+    "c4"
+  ],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "medium",
+    "startedAt": "2026-12-07T15:16:40.637Z"
+  },
+  "createdAt": "2026-12-07T15:16:40.637Z"
+}
