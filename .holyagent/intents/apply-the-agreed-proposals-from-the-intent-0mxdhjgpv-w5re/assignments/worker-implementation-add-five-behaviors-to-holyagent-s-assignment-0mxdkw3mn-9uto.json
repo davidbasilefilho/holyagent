@@ -1,0 +1,69 @@
+{
+  "id": "assignment-0mxdkw3mn-9uto",
+  "intentId": "intent-0mxdhjgpv-w5re",
+  "intentRevision": 4,
+  "roleTask": "Worker.implementation",
+  "slug": "add-five-behaviors-to-holyagent-s",
+  "objective": "Add five behaviors to HolyAgent's instructions through the requirements tree, translated into every family in FAMILIES (follow the repository's requirements skill and each family guide.md): incremental review with a findings ledger and no round cap; reviewers mark each finding as verified by running or by reading only and name the missing tool; the final report lists the tools, access or checks that were missing; a precise takeover of another author's PR in babysit; design briefs that carry a concrete list of patterns to avoid.",
+  "state": "Running",
+  "scope": [],
+  "constraints": [
+    "No version-control writes; report changed paths",
+    "Nothing may depend on another provider subscription",
+    "Put new text in skills and role files rather than the root core where possible: the Claude root core has 19 tokens of headroom; if root text must grow, trim existing root text without losing behavior",
+    "Run only targeted tests (instructions, integrations/claude, integrations/pi session-context); do not run the full suite or mise run verify",
+    "Run gates as PATH=$HOME/.local/bin:$PATH bunx --no-install mise run <task>"
+  ],
+  "criteria": [
+    {
+      "text": "Review is incremental: each review round after the first examines the diff since the last reviewed revision plus the open findings, keeps a findings ledger in the Assignment so every round sees which findings are open, fixed or rejected, and has no cap on the number of rounds",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Every reviewer finding says whether it was verified by running something or only by reading, and when it could not be run, which tool or access was missing",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The root's final report lists the tools, access or checks that were missing during the work, or says none were",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Taking over another author's PR in babysit imports the original commits intact, puts each correction in a separate commit, and preserves the original authorship and co-authors",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Design briefs (web, desktop, mobile, TUI design skills and the root's brief guidance for visual work) carry a concrete list of patterns to avoid, stated per brief",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Requirement ids are covered in REQUIREMENT_COVERAGE for every family, and the instruction, coverage, mirror and budget tests pass, including the Claude root budget of 8400 (ROOT_CORE + ROOT_TAKEOVER + CLOUD_IDENTITY + SESSION_REMINDER, currently 8381) and the Pi session-context budget",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "mise run build regenerates the plugins and the committed output matches; mise run check, lint and fmt:check pass",
+      "blocking": true,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "packages/runtime/src/instructions",
+    "packages/integrations",
+    "docs"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "agentId": "a5a98cbcd4cb1f6e4",
+    "model": "sonnet",
+    "effort": "high",
+    "startedAt": "2026-12-07T18:02:57.503Z"
+  },
+  "createdAt": "2026-12-07T18:02:57.503Z"
+}
