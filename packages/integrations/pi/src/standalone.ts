@@ -46,8 +46,9 @@ export const standaloneManifest = (): GeneratedFile => ({
 
 /**
  * Every generated file of the standalone package, in path order: the manifest and the standalone
- * skills of `family` (the package's own family by default) below `skills/<name>/SKILL.md`. With no
- * extension to pick a family from the model, the package carries one family's text.
+ * skills of `family` (the package's own family by default) below `skills/<name>/` (`SKILL.md` and
+ * any `references/*.md`). With no extension to pick a family from the model, the package carries
+ * one family's text.
  */
 export const generateStandalone = async (
   family: Family = PI_FAMILY,

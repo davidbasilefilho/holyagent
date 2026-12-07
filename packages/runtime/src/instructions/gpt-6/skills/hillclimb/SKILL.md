@@ -14,7 +14,7 @@ Take the light path by default. State the criterion and the check that judges it
 1. Run the check once to learn where you start.
 2. State a testable hypothesis and test it with the smallest reversible change.
 3. Run the same check under the same conditions and judge the candidate with the same kind of evidence, against the best verified result and the guardrails (correctness, security, accessibility and others). Keep it only when that evidence supports a gain and nothing that held before fails; a candidate that cannot be judged is not kept. Otherwise undo only the rejected trial and preserve unrelated work.
-4. Repeat while trials gain, then report where you started, the best verified result, the change and the uncertainty.
+4. Repeat until a stop condition below holds, then report where you started, the best verified result, the change and the uncertainty.
 
 Apply the full baseline, noise and evidence procedure only to material, risky or noisy work: a change whose failure is costly or hard to undo, a gain that rests on a measurement that varies, or a result others will rely on. Keep the record proportional: a small increment needs a line of evidence, not a log.
 

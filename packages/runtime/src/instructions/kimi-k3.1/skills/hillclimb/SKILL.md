@@ -14,7 +14,7 @@ Take the light path by default:
 1. **State the check.** Name the criterion, the check that judges it (a command, a count, a rubric item or an observable behavior) and the gain worth keeping. Run the check once to see where you start.
 2. **Run a trial.** State a testable hypothesis and make the smallest reversible change that tests it.
 3. **Keep or revert.** Run the same check under the same conditions and judge the candidate with the same kind of evidence, against the best verified result and the guardrails (correctness, security, accessibility and others). Keep it only when the evidence supports a gain and nothing that held before fails; a candidate that cannot be judged is not kept. Otherwise undo just the rejected trial and leave unrelated work intact.
-4. **Report.** Repeat while trials gain, then report where you started, the best verified result, the observed change and the uncertainty.
+4. **Report.** Repeat until a stop condition below holds, then report where you started, the best verified result, the observed change and the uncertainty.
 
 Apply the full baseline, noise and evidence procedure only to material, risky or noisy work: a change whose failure is costly or hard to undo, a gain that rests on a measurement that varies, or a result others will rely on. Keep the record proportional: a small increment needs a line of evidence, not a log.
 

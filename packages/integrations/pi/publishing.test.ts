@@ -147,7 +147,7 @@ describe("npm publication", () => {
       }
       expect(publish.steps.some((step) => step.run === "bun install --frozen-lockfile")).toBe(true)
       expect(upload.with?.["name"]).toBe(download.with?.["name"])
-      expect(upload.with?.["path"]).toBe("${{ runner.temp }}/holyagent-*.tgz")
+      expect(upload.with?.["path"]).toBe("${{ runner.temp }}/*holyagent-*.tgz")
       expect(download.with?.["path"]).toBe("${{ runner.temp }}")
       mkdirSync(join(dir, "packages/integrations/pi/dist"), { recursive: true })
       mkdirSync(join(dir, "packages/integrations/pi/dist-standalone"), { recursive: true })
@@ -203,6 +203,7 @@ fi
         `#!/bin/sh
 printf '%s\\n' "$@" > "$RUNNER_TEMP/gh-args"
 cp "$4" "$RUNNER_TEMP/attached.tgz"
+if [ "$5" != "--clobber" ]; then cp "$5" "$RUNNER_TEMP/attached-skills.tgz" || exit 1; fi
 `,
         { mode: 0o755 },
       )
@@ -215,8 +216,8 @@ ${pack.run}
 )
 ${npm.run}
 mkdir "$PWD/transfer"
-cp "$RUNNER_TEMP"/holyagent-*.tgz "$PWD/transfer/"
-rm "$RUNNER_TEMP"/holyagent-*.tgz
+cp ${String(upload.with?.["path"]).replace("${{ runner.temp }}", '"$RUNNER_TEMP"')} "$PWD/transfer/"
+rm "$RUNNER_TEMP"/holyagent-*.tgz "$RUNNER_TEMP"/pi-holyagent-skills-*.tgz
 cp "$PWD/transfer/"*.tgz "$RUNNER_TEMP/"
 ${attach.run}
 `
@@ -250,6 +251,11 @@ ${attach.run}
       } else {
         expect(readFileSync(join(dir, "runner/gh-args"), "utf8")).toContain(
           `holyagent-${version}\n`,
+        )
+        // The release job runs on a fresh runner, so the skills tarball must survive the artifact
+        // transfer to be attached.
+        expect(readFileSync(join(dir, "runner/attached-skills.tgz"))).toEqual(
+          readFileSync(join(dir, "runner", `pi-holyagent-skills-${version}.tgz`)),
         )
       }
       const manifest = Bun.spawnSync(["tar", "-xOzf", archive, "package/package.json"])
