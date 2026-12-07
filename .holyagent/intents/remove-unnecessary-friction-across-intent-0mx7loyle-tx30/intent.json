@@ -7,6 +7,7 @@
     "Part of intent-0mx7kpcry-wq5e (0.4.0 review); weigh efficiency (cost, cache, latency), precision and review, security, performance and adaptation without inefficient ceremony."
   ],
   "revision": 1,
-  "state": "Open",
+  "state": "Closed",
+  "closeReason": "Audit 2026-12-07: unclear, no record of remaining work; closed as stale on request",
   "createdAt": "2026-12-03T13:38:46.946Z"
 }
