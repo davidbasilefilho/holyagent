@@ -1522,6 +1522,7 @@ var resumeIntent = (project, intentId) => gen(function* () {
   const intent = current;
   return { intent, intents: [intent] };
 });
+var DAY_MS = 24 * 60 * 60 * 1000;
 
 var Dimension = Literals([
   "behavior",

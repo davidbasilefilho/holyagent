@@ -10905,6 +10905,7 @@ var reminderText = (reminder) => [
   ]
 ].join(`
 `);
+var DAY_MS = 24 * 60 * 60 * 1000;
 
 var Dimension = Literals([
   "behavior",

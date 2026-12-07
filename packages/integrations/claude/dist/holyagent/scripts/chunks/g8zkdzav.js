@@ -75,7 +75,7 @@ import {
   choiceFlag,
   shellLive,
   Verbatim
-} from "./3vgh2zdf.js";
+} from "./q20nhdbt.js";
 import {
   is,
   decodeUnknownEffect,

@@ -1,0 +1,193 @@
+import { afterEach, beforeEach, describe, expect, test } from "bun:test"
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+
+import { Effect } from "effect"
+
+import { loadRecords } from "../src/telemetry/load.ts"
+import {
+  decodeRecords,
+  percentile,
+  renderReportJson,
+  renderReportText,
+  type ReportRecord,
+  telemetryReport,
+} from "../src/telemetry/report.ts"
+
+const run = (command: string, ms: number, over: Partial<ReportRecord> = {}): ReportRecord => ({
+  at: "2026-03-01T10:00:00.000Z",
+  command,
+  ms,
+  exit: 0,
+  version: "0.4.0",
+  ...over,
+})
+
+/** Twenty runs of `intent show` at 1..20 ms, then a version that is slower. */
+const fixture: ReadonlyArray<ReportRecord> = [
+  ...Array.from({ length: 20 }, (_, index) =>
+    run("intent show", index + 1, {
+      at: `2026-03-01T10:00:${String(index).padStart(2, "0")}.000Z`,
+    }),
+  ),
+  run("intent show", 100, { version: "0.5.0", at: "2026-03-05T10:00:00.000Z" }),
+  run("intent show", 200, { version: "0.5.0", at: "2026-03-05T10:00:01.000Z" }),
+  run("hook session-start", 300, { exit: 0 }),
+  run("hook session-start", 500, { exit: 2 }),
+  run("hook session-start", 900, { exit: 2, version: "0.5.0", at: "2026-03-05T11:00:00.000Z" }),
+  run("hook stop", 40),
+  run("assignment close", 50, { exit: 1 }),
+  run("assignment close", 60, { exit: 1, version: "0.5.0", at: "2026-03-05T12:00:00.000Z" }),
+  run("status", 5, { exit: 127 }),
+]
+
+describe("telemetryReport", () => {
+  test("percentiles are nearest-rank over the sorted durations", () => {
+    const sorted = Array.from({ length: 20 }, (_, index) => index + 1)
+    expect(percentile(sorted, 50)).toBe(10)
+    expect(percentile(sorted, 95)).toBe(19)
+    expect(percentile([7], 95)).toBe(7)
+    expect(percentile([], 50)).toBe(0)
+    expect(percentile([1, 2, 3, 4], 50)).toBe(2)
+  })
+
+  test("gives p50 and p95 per command, slowest first, and per hook apart from commands", () => {
+    const report = telemetryReport(fixture)
+    const show = report.commands.find(({ command }) => command === "intent show")
+    // 22 runs: 1..20, 100, 200. Rank ceil(.5*22)=11 -> 11; rank ceil(.95*22)=21 -> 100.
+    expect(show).toMatchObject({ count: 22, p50: 11, p95: 100, failures: 0 })
+    expect(report.commands.map(({ command }) => command)).toEqual([
+      "intent show",
+      "assignment close",
+      "status",
+    ])
+    expect(report.hooks.map(({ command }) => command)).toEqual(["hook session-start", "hook stop"])
+    expect(report.hooks[0]).toMatchObject({ count: 3, p50: 500, p95: 900, failures: 2 })
+  })
+
+  test("limits the lists to the top entries", () => {
+    const report = telemetryReport(fixture, { top: 1 })
+    expect(report.commands).toHaveLength(1)
+    expect(report.hooks).toHaveLength(1)
+  })
+
+  test("counts failures by non-zero exit code with the commands that failed", () => {
+    const report = telemetryReport(fixture)
+    expect(report.failures).toEqual([
+      { exit: 1, count: 2, commands: ["assignment close"] },
+      { exit: 2, count: 2, commands: ["hook session-start"] },
+      { exit: 127, count: 1, commands: ["status"] },
+    ])
+    expect(telemetryReport([run("status", 3)]).failures).toEqual([])
+  })
+
+  test("compares versions overall and per command, oldest first by first record", () => {
+    const report = telemetryReport(fixture)
+    expect(report.versions.map(({ version }) => version)).toEqual(["0.4.0", "0.5.0"])
+    expect(report.versions[0]).toMatchObject({ count: 25, failures: 3 })
+    expect(report.versions[1]).toMatchObject({ count: 4, failures: 2, p50: 100, p95: 900 })
+    const show = report.comparison.find(({ command }) => command === "intent show")
+    expect(show?.versions).toEqual([
+      { version: "0.4.0", count: 20, p50: 10, p95: 19 },
+      { version: "0.5.0", count: 2, p50: 100, p95: 200 },
+    ])
+    expect(show?.p95Delta).toBe(181)
+    // `status` ran in one version only, so it has no comparison.
+    expect(report.comparison.map(({ command }) => command)).not.toContain("status")
+    expect(report.comparison[0]?.command).toBe("hook session-start")
+  })
+
+  test("is independent of the order of the records", () => {
+    expect(telemetryReport(fixture.toReversed())).toEqual(telemetryReport(fixture))
+  })
+
+  test("an empty set of records gives an empty report", () => {
+    const report = telemetryReport([])
+    expect(report).toMatchObject({
+      runs: 0,
+      first: undefined,
+      last: undefined,
+      commands: [],
+      versions: [],
+    })
+    expect(renderReportText(report)).toBe("No telemetry runs recorded.")
+  })
+})
+
+describe("decodeRecords", () => {
+  test("keeps records with the needed fields, tolerates extra ones, and counts the unreadable lines", () => {
+    const good = JSON.stringify({
+      ...run("intent show", 12.5),
+      harness: "claude",
+      os: "linux",
+      future: { field: 1 },
+    })
+    const { records, skipped } = decodeRecords([
+      good,
+      "",
+      "not json",
+      JSON.stringify({ at: "x", command: "c" }),
+      JSON.stringify({ ...run("status", 1), ms: "slow" }),
+      JSON.stringify({ ...run("status", 1), exit: 1.5 }),
+    ])
+    expect(records).toEqual([run("intent show", 12.5)])
+    expect(skipped).toBe(4)
+  })
+})
+
+describe("rendering", () => {
+  test("text lists the slowest commands and hooks, the failures and the version comparison", () => {
+    const text = renderReportText(telemetryReport(fixture))
+    expect(text).toContain("29 runs from 2026-03-01T10:00:00.000Z to 2026-03-05T12:00:00.000Z")
+    expect(text).toContain("Slowest commands (by p95):")
+    expect(text).toMatch(/intent show\s+22\s+11ms\s+100ms\s+0/)
+    expect(text).toMatch(/hook session-start\s+3\s+500ms\s+900ms\s+2/)
+    expect(text).toContain("exit 2: 2 (hook session-start)")
+    expect(text).toContain("intent show: 0.4.0 19ms -> 0.5.0 200ms (+181ms)")
+  })
+
+  test("text says so when nothing failed and notes the lines it could not read", () => {
+    const text = renderReportText(telemetryReport([run("status", 2)], { skipped: 3 }))
+    expect(text).toContain("Failures by exit code:\n  none")
+    expect(text).toContain("3 lines could not be read")
+  })
+
+  test("JSON is the report itself", () => {
+    const report = telemetryReport(fixture)
+    expect(JSON.parse(renderReportJson(report))).toEqual(JSON.parse(JSON.stringify(report)))
+    expect(JSON.parse(renderReportJson(report)).failures[0]).toEqual({
+      exit: 1,
+      count: 2,
+      commands: ["assignment close"],
+    })
+  })
+})
+
+describe("loadRecords", () => {
+  let folder: string
+  beforeEach(async () => {
+    folder = await mkdtemp(join(tmpdir(), "holyagent-telemetry-report-"))
+  })
+  afterEach(() => rm(folder, { recursive: true, force: true }))
+
+  test("reads every day file below events and skips damaged lines", async () => {
+    await mkdir(join(folder, "events"))
+    await writeFile(
+      join(folder, "events", "2026-03-01.jsonl"),
+      `${JSON.stringify(run("status", 3))}\n{broken\n`,
+    )
+    await writeFile(
+      join(folder, "events", "2026-03-02.jsonl"),
+      `${JSON.stringify(run("hook stop", 9))}\n`,
+    )
+    await writeFile(join(folder, "events", "notes.txt"), "ignored")
+    const loaded = await Effect.runPromise(loadRecords(folder))
+    expect(loaded.records.map(({ command }) => command)).toEqual(["status", "hook stop"])
+    expect(loaded.skipped).toBe(1)
+  })
+
+  test("a folder with no events has no records", async () => {
+    expect(await Effect.runPromise(loadRecords(folder))).toEqual({ records: [], skipped: 0 })
+  })
+})

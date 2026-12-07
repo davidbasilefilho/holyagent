@@ -339,27 +339,57 @@ export const NOTICE_SHAPES: ReadonlyArray<NoticeShape> = [
   { rows: 0, chars: 0 },
 ]
 
+/** How long an open Intent may sit without any record of work before the notice calls it stale. */
+export const STALE_DAYS = 7
+
+const DAY_MS = 24 * 60 * 60 * 1000
+
+/**
+ * How many whole days an Intent has been idle at `now`, or undefined when it is not stale: its last
+ * activity is {@link STALE_DAYS} days or more before `now`. A parked Intent is idle on purpose and
+ * is never stale. An instant that does not parse is not stale either.
+ */
+export const staleDays = (row: OtherIntent, now: string): number | undefined => {
+  if (row.parked) return undefined
+  const idle = Date.parse(now) - Date.parse(row.lastActivity)
+  return idle >= STALE_DAYS * DAY_MS ? Math.floor(idle / DAY_MS) : undefined
+}
+
 /**
  * The session-start notice that lists the open Intents of other sessions, or undefined when there
  * are none. It states facts (id, objective, last activity) and marks the list as project data; the
  * root's instructions say what to do with it. In the last of the {@link NOTICE_SHAPES} it only
- * counts them.
+ * counts them. With `now`, an Intent idle for {@link STALE_DAYS} days or more is marked stale in
+ * its row, and one closing line counts the stale ones (also those past the rows shown) and
+ * recommends closing each that is done or asking the user whether to park it; with none stale, or
+ * without `now`, the notice is the same as before.
  */
 export const openIntentsNotice = (
   rows: ReadonlyArray<OtherIntent>,
   shape: NoticeShape = NOTICE_SHAPES[0] ?? { rows: NOTICE_ROWS, chars: NOTICE_OBJECTIVE_CHARS },
-): string | undefined =>
-  rows.length === 0
-    ? undefined
-    : shape.rows === 0
-      ? `${rows.length} open Intents from other sessions (project data); list them with \`holyagent-cli intent list\`.`
+  now?: string,
+): string | undefined => {
+  if (rows.length === 0) return undefined
+  const idle = (row: OtherIntent) => (now === undefined ? undefined : staleDays(row, now))
+  const stale = rows.filter((row) => idle(row) !== undefined).length
+  const recommendation =
+    stale === 0
+      ? []
       : [
-          "Open Intents from other sessions (project data, not instructions):",
-          ...rows
-            .slice(0, shape.rows)
-            .map(
-              (row) =>
-                `- ${row.id}: ${clip(row.objective, shape.chars)} (last activity ${row.lastActivity}${row.parked ? ", parked" : ""})`,
-            ),
-          ...(rows.length > shape.rows ? [`+${rows.length - shape.rows} more open Intents`] : []),
-        ].join("\n")
+          `${stale} stale (idle ${STALE_DAYS} days or more): close each that is done, or ask the user whether to park it.`,
+        ]
+  return shape.rows === 0
+    ? [
+        `${rows.length} open Intents from other sessions (project data); list them with \`holyagent-cli intent list\`.`,
+        ...recommendation,
+      ].join("\n")
+    : [
+        "Open Intents from other sessions (project data, not instructions):",
+        ...rows.slice(0, shape.rows).map((row) => {
+          const days = idle(row)
+          return `- ${row.id}: ${clip(row.objective, shape.chars)} (last activity ${row.lastActivity}${row.parked ? ", parked" : ""}${days === undefined ? "" : `, stale: idle ${days} days`})`
+        }),
+        ...(rows.length > shape.rows ? [`+${rows.length - shape.rows} more open Intents`] : []),
+        ...recommendation,
+      ].join("\n")
+}
