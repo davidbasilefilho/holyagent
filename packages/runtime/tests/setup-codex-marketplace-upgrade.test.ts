@@ -593,6 +593,9 @@ test.each(["current", "dev-build", "three-skill", "previous-way"])(
           // Remove only emptied synthetic skill folders; a support file is still checked above.
           for (const name of await readdir(join(old.home, source))) {
             const directory = join(old.home, source, name)
+            const references = join(directory, "references")
+            if ((await readdir(references).catch(() => ["kept"])).length === 0)
+              await rm(references, { recursive: true })
             if ((await readdir(directory)).length === 0) await rm(directory, { recursive: true })
           }
         }

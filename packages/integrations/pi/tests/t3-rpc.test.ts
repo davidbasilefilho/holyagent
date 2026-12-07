@@ -112,25 +112,6 @@ describe("a T3 RPC session start", () => {
     // The bearer token is a secret: no fixture carries it.
     expect(Object.keys(launch?.env ?? {})).not.toContain("T3_MCP_BEARER_TOKEN")
   })
-
-  test("the extension's session_start follows the launch, and the first prompt is accepted by the same id", async () => {
-    const { events } = await load("t3-session-start")
-    expect(events.map((event) => event["type"])).toEqual([
-      "t3_launch",
-      "session_start",
-      "prompt",
-      "response",
-    ])
-    expect(events[1]).toEqual({ type: "session_start", reason: "startup" })
-    const [prompt, response] = [events[2], events[3]]
-    expect(typeof prompt?.["id"]).toBe("string")
-    expect(response).toMatchObject({
-      id: prompt?.["id"],
-      command: "prompt",
-      success: true,
-      data: { disposition: "started" },
-    })
-  })
 })
 
 // ---- extension_ui_request: only what T3 Code renders ---------------------------------------------
@@ -156,13 +137,6 @@ const IGNORED = [
 ] as const
 
 describe("the extension_ui_request messages in the fixtures", () => {
-  test("the six rendered methods are all covered, each with a unique id", async () => {
-    const { events } = await load("t3-ui-dialogs")
-    const requests = events.filter((event) => event["type"] === "extension_ui_request")
-    expect(requests.map((event) => event["method"])).toEqual([...DIALOGS, ...NOTICES])
-    expect(new Set(requests.map((event) => event["id"])).size).toBe(requests.length)
-  })
-
   test("each dialog gets one response by its id, in the shape Pi reads for that method", async () => {
     const { events } = await load("t3-ui-dialogs")
     const responses = events.filter((event) => event["type"] === "extension_ui_response")

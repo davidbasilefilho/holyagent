@@ -17,6 +17,7 @@ import {
   STANDALONE_SKILLS,
   standaloneSkillFiles,
 } from "../../../runtime/src/instructions/skills.ts"
+import { HILLCLIMB_REFERENCES } from "../../../runtime/tests/fixtures.ts"
 import packageJson from "../package.json" with { type: "json" }
 import { layoutProblems, verifyClaudeDistribution } from "../src/distribution.ts"
 import { DIST_DIRECTORY, generatedNote, PLUGIN_NAME, ROOT_PLUGIN_DIRECTORY } from "../src/files.ts"
@@ -65,7 +66,14 @@ describe("standalone skills", () => {
         name,
         files: [
           ".claude-plugin/plugin.json",
-          ...skills.map((skill) => `skills/${skill}/SKILL.md`),
+          ...skills.flatMap((skill) => [
+            `skills/${skill}/SKILL.md`,
+            ...(skill === "hillclimb"
+              ? HILLCLIMB_REFERENCES.map(
+                  (reference) => `skills/${skill}/references/${reference}.md`,
+                )
+              : []),
+          ]),
         ].toSorted(),
       })
   })
@@ -168,8 +176,11 @@ describe("standaloneSkillFiles", () => {
 
   test("returns exactly the standalone skills", async () => {
     const files = await Effect.runPromise(standaloneSkillFiles("claude-5.5", generatedNote))
-    expect(files.map(({ path }) => path.split("/")[0] ?? "").toSorted()).toEqual(
+    expect([...new Set(files.map(({ path }) => path.split("/")[0] ?? ""))].toSorted()).toEqual(
       [...STANDALONE_SKILLS].toSorted(),
+    )
+    expect(files.map(({ path }) => path).filter((path) => !path.endsWith("/SKILL.md"))).toEqual(
+      HILLCLIMB_REFERENCES.map((name) => `hillclimb/references/${name}.md`),
     )
   })
 

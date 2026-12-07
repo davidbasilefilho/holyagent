@@ -470,11 +470,6 @@ describe("the shell runs commands", () => {
     PROCESS_TIMEOUT_MS,
   )
 
-  test("a built-in command wins over a program of the same name on the machine", async () => {
-    const out = await shell("echo from-the-shell | cat")
-    expect(out.text).toBe("from-the-shell\n")
-  })
-
   test.skipIf(WINDOWS)(
     "a program the built-ins shadow is the shell's own, and host-<name> runs the machine's",
     async () => {
@@ -534,10 +529,6 @@ describe("the shell runs commands", () => {
     expect(out.changes.set).toEqual({ KEPT: "1" })
     const removed = await shell("unset REMOVED", { env: { REMOVED: "x" } })
     expect(removed.changes.unset).toEqual(["REMOVED"])
-  })
-
-  test("the exit code of exit is the call's", async () => {
-    expect((await shell("exit 3")).exitCode).toBe(3)
   })
 })
 

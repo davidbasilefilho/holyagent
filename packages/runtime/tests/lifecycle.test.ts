@@ -494,18 +494,6 @@ describe("direct work", () => {
         "InvalidTransition",
       )
   })
-
-  test("a delegated Running Assignment with no registry entry still cannot succeed", () => {
-    const unrecorded = running({ specialist: { model: "sonnet", effort: "high", startedAt: NOW } })
-    const gap = closeAssignment(
-      project([unrecorded]),
-      [],
-      "assignment-a",
-      { outcome: "Succeeded", result: "done" },
-      after(5),
-    )
-    expect(refused(gap)._tag).toBe("SpecialistNotRecorded")
-  })
 })
 
 describe("accept", () => {

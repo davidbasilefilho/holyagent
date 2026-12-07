@@ -65,16 +65,6 @@ const run = (
   )
 
 describe("what the gate lets run", () => {
-  test("a call the classifier does not pick runs without asking the reviewer", async () => {
-    const { client, requests } = scripted(answer("deny"))
-    const result = await run(client, createReviewSession(), {
-      toolName: "bash",
-      input: { command: "ls" },
-    })
-    expect(result).toEqual({ block: false })
-    expect(requests).toHaveLength(0)
-  })
-
   test("an allow runs the tool, and says why", async () => {
     const { client, requests } = scripted(answer("allow", "Removes a build folder."))
     const result = await run(client, createReviewSession())

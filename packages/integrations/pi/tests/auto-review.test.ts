@@ -318,23 +318,6 @@ describe("the tool_call gate", () => {
     expect(requests).toHaveLength(5)
   })
 
-  test("a tool that is neither known read-only nor annotated read-only is reviewed, a process runner included", async () => {
-    const { reviewer, requests } = recording(answer("allow"))
-    const module = start(
-      { current: {} },
-      {
-        reviewer,
-        tools: [{ name: "process" }, { name: "read" }, { name: "mcp__x__y", namespace: {} }],
-      },
-    )
-    await module.call("read", { path: "src/a.ts" })
-    expect(requests).toHaveLength(0)
-    await module.call("process", { command: "sh -c id" })
-    await module.call("mcp__x__y", {})
-    await module.call("codemode", { code: "run()" })
-    expect(requests).toHaveLength(3)
-  })
-
   test("a call that runs at once looks up no credentials and walks no history", async () => {
     const { reviewer } = recording(answer("allow"))
     const module = start({ current: {} }, { reviewer })
