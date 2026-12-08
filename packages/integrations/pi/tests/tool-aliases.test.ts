@@ -25,7 +25,7 @@ import { Type } from "typebox"
 
 import piPins from "../../../core/src/config/pi-packages.json" with { type: "json" }
 import { refuseNonSpecialist, refuseNonSpecialistWorkflow } from "../src/extension.ts"
-import { registerToolAliases } from "../src/tool-aliases.ts"
+import { aliasFallbackNote, registerToolAliases } from "../src/tool-aliases.ts"
 
 let fixtureRoot: string
 beforeEach(async () => {
@@ -160,6 +160,25 @@ test("an alias refuses a new schema even at the same pinned target and path", as
   )
   expect(result.isError).toBe(true)
   expect(JSON.stringify(result.content)).toContain("no longer callable with its registered schema")
+})
+
+test("the fallback note names the original of each alias the session lacks that the text names", () => {
+  const text = "call `agent`, `subagent_workflow` and `fff_multi_grep`"
+  expect(aliasFallbackNote(["read", "Agent", "SubagentWorkflow", "fff-multi-grep"], text)).toBe(
+    "Tool names in this session: call `Agent` where HolyAgent's text says `agent`, `SubagentWorkflow` where HolyAgent's text says `subagent_workflow`, `fff-multi-grep` where HolyAgent's text says `fff_multi_grep`.",
+  )
+  expect(aliasFallbackNote(["Agent", "agent", "SubagentWorkflow"], text)).toBe(
+    "Tool names in this session: call `SubagentWorkflow` where HolyAgent's text says `subagent_workflow`.",
+  )
+  // A name the text does not use needs no note; no original listed means nothing to call.
+  expect(aliasFallbackNote(["Agent", "SubagentWorkflow"], "call `fff_multi_grep`")).toBeUndefined()
+  expect(aliasFallbackNote(["read", "bash"], text)).toBeUndefined()
+  expect(
+    aliasFallbackNote(
+      ["Agent", "agent", "SubagentWorkflow", "subagent_workflow", "fff_multi_grep"],
+      text,
+    ),
+  ).toBeUndefined()
 })
 
 test("canonical gates apply to aliases and originals", async () => {

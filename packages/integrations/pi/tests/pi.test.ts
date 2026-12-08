@@ -376,6 +376,23 @@ describe("the other families the package carries", () => {
     }
   })
 
+  test("every specialist prompt of every family names the FFF tool in Pi's snake_case scheme", () => {
+    const prompts = [
+      ...folder("agents"),
+      ...EXTRA_PI_FAMILIES.flatMap((family) => folder(familyAgents(family))),
+    ]
+    expect(prompts.length).toBe(AGENT_TYPES.length * (EXTRA_PI_FAMILIES.length + 1))
+    // The `tools:` line of an agent file is the package's allowlist and keeps the package's names.
+    for (const { path, content } of prompts) {
+      const body = promptBody(content)
+      expect({ path, snake: body.includes("`fff_multi_grep`") }).toEqual({ path, snake: true })
+      expect({ path, original: body.includes("fff-multi-grep") }).toEqual({
+        path,
+        original: false,
+      })
+    }
+  })
+
   test("a family's prompt is written from that family's sources, not copied from the default's", () => {
     for (const name of SPECIALIST_NAMES) {
       const own = generated.find((file) => file.path === `${DIST_DIRECTORY}/agents/${name}.md`)

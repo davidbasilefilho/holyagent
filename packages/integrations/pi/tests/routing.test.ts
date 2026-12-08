@@ -452,7 +452,7 @@ test("real Pi codemode nested calls cannot use wrong-provider fallback", async (
             "try { await tools.subagent_workflow({}) } catch (error) { text(String(error)) }",
           ),
         ),
-      ).toContain("requires direct Agent")
+      ).toContain("requires direct agent")
     } finally {
       session.dispose()
     }

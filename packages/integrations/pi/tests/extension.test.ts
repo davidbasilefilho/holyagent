@@ -2485,6 +2485,9 @@ describe("the gates and pi.enable", () => {
   const refusing = [
     { toolName: AGENT_TOOL, input: { subagent_type: "general-purpose" } },
     { toolName: WORKFLOW_TOOL, input: { script: workflowScript(undefined) } },
+    // The snake_case names the instructions give reach the same gates.
+    { toolName: "agent", input: { subagent_type: "general-purpose" } },
+    { toolName: "subagent_workflow", input: { script: workflowScript(undefined) } },
   ]
 
   const withUserOff = async (use: (cwd: string) => Promise<void>) => {
@@ -2850,6 +2853,24 @@ describe("the root's system prompt", () => {
     expect(delivered?.systemPrompt).toBe(`${filledPrompt}\n\n${PI_PROMPT}`)
     expect(delivered?.systemPrompt).not.toContain(PI_ROOT_PLACEHOLDER)
     expect(delivered?.systemPrompt).toContain(`${toPosix(PACKAGE_ROOT)}/scripts/holyagent-cli.js`)
+  })
+
+  test("tells a session that lists an original without its alias which name to call", async () => {
+    const { delivered } = await run(healthy("/missing"), {
+      systemPrompt: PI_PROMPT,
+      allTools: ["read", "bash", "codemode", "Agent", "SubagentWorkflow", "subagent_workflow"],
+    })
+    expect(delivered?.systemPrompt).toBe(
+      `${filledPrompt}\n\n${PI_PROMPT}\n\nTool names in this session: call \`Agent\` where HolyAgent's text says \`agent\`.`,
+    )
+  })
+
+  test("adds no note when every listed original has its alias", async () => {
+    const { delivered } = await run(healthy("/missing"), {
+      systemPrompt: PI_PROMPT,
+      allTools: ["read", "Agent", "agent", "SubagentWorkflow", "subagent_workflow", "codemode"],
+    })
+    expect(delivered?.systemPrompt).toBe(`${filledPrompt}\n\n${PI_PROMPT}`)
   })
 
   test("is returned on every run, since Pi starts each run from its own prompt", async () => {

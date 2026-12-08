@@ -9,7 +9,13 @@ export const AGENT_HOSTS = ["claude", "pi"] as const
 /** The agent host a command runs under. */
 export type AgentHost = (typeof AGENT_HOSTS)[number]
 
-/** The known external Pi names and their optional snake_case aliases. */
+/**
+ * The snake_case names HolyAgent's Pi text gives the model, each mapped to the tool name the
+ * external package registers. Pi's own tools are snake_case (`read`, `bash`,
+ * `get_subagent_result`), so the text names these the same way; the extension registers the alias
+ * where the host allows it, and a session that lacks one is told the original (see
+ * `aliasFallbackNote`).
+ */
 export const PI_TOOL_ALIASES: Readonly<Record<string, string>> = {
   agent: "Agent",
   subagent_workflow: "SubagentWorkflow",
@@ -73,28 +79,29 @@ export const CLAUDE_WORDS: HostWords = {
 }
 
 /**
- * The words of pi with `@tintinweb/pi-subagents`: its `SubagentWorkflow` and `Agent` tools, `read`
- * for the brief, and the `Agent` tool's `resume` (a finished agent's id) for a warm specialist,
- * with `get_subagent_result` to see whether an agent is still there.
+ * The words of pi with `@tintinweb/pi-subagents`: its `subagent_workflow` and `agent` tools (the
+ * snake_case names of `SubagentWorkflow` and `Agent`), `read` for the brief, and the `agent` tool's
+ * `resume` (a finished agent's id) for a warm specialist, with `get_subagent_result` to see whether
+ * an agent is still there.
  */
 export const PI_WORDS: HostWords = {
-  workflowTool: "SubagentWorkflow",
-  agentTool: "Agent",
+  workflowTool: "subagent_workflow",
+  agentTool: "agent",
   readTool: "read",
-  message: "the Agent tool's resume",
+  message: "the agent tool's resume",
   confirmGone: "get_subagent_result or transcript",
-  askForSupport: "Resume the subagent with the Agent tool",
-  askAgain: "resume the same subagent with the Agent tool and ask for the missing support",
+  askForSupport: "Resume the subagent with the agent tool",
+  askAgain: "resume the same subagent with the agent tool and ask for the missing support",
   workflowAgentPrefix: PI_WORKFLOW_AGENT_PREFIX,
   journal: "workflow run's journal",
   recordNote:
-    "the pi launcher records no agent by hook: the launcher glue or the root records each agent, with the ID the Agent tool returns, including a continued one",
+    "the pi launcher records no agent by hook: the launcher glue or the root records each agent, with the ID the agent tool returns, including a continued one",
   reportsNote:
     "under the pi host the file is a <run id>.workflow.jsonl of @tintinweb/pi-subagents, whose entries are matched to Assignments by the key of their dispatched call, or the root session file, which holds the record of each Assignment recorded as pi:<agent-id>; an entry that failed, has no text or matches no call is listed with the run and its index",
   agentIdNote:
-    "under the pi host an agent is recorded as pi:<agent-id>, the ID the Agent tool returns (strip pi: to message it), and a workflow's agent as pi-workflow:<run-id>/<id>, with the run ID and the label the script gave the agent (the Assignment id); any other form is refused",
+    "under the pi host an agent is recorded as pi:<agent-id>, the ID the agent tool returns (strip pi: to message it), and a workflow's agent as pi-workflow:<run-id>/<id>, with the run ID and the label the script gave the agent (the Assignment id); any other form is refused",
   launchNote:
-    "under the pi host model is the Pi route table's `<provider>/<id>` and effort its thinking level for the specialist (pi.routes in config.json), as @tintinweb/pi-subagents takes them: pass model as it is, and effort as agent()'s effort or the Agent tool's thinking. With pi.enable off both are left out and the specialist inherits the session's",
+    "under the pi host model is the Pi route table's `<provider>/<id>` and effort its thinking level for the specialist (pi.routes in config.json), as @tintinweb/pi-subagents takes them: pass model as it is, and effort as agent()'s effort or the agent tool's thinking. With pi.enable off both are left out and the specialist inherits the session's",
 }
 
 /** The words of a host. */

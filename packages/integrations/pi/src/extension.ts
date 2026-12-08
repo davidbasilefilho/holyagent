@@ -119,7 +119,7 @@ import {
   T3_ACCESS_STATUS,
   T3_STATUS_KEY,
 } from "./t3.ts"
-import { registerToolAliases } from "./tool-aliases.ts"
+import { aliasFallbackNote, registerToolAliases } from "./tool-aliases.ts"
 import { registerAgentWait } from "./wait-for-agents.ts"
 
 /** The launch flag that tells the extension what the session is for: root, specialist or session. */
@@ -1960,7 +1960,21 @@ export const createExtension =
             !child && taken?.rootPrompt === true
               ? `${fillPackageRoot(family === undefined ? PI_ROOT_PROMPT : PI_ROOT_PROMPTS[family], packageRoot, platformPath)}\n\n${event.systemPrompt}`
               : undefined
-          const prompt = rooted ?? filled
+          const given = rooted ?? filled
+          // HolyAgent's text names the snake_case tools; a session that lacks an alias is told the
+          // original, and only when HolyAgent's text is in the prompt.
+          const note =
+            given === undefined || given === event.systemPrompt
+              ? undefined
+              : aliasFallbackNote(
+                  Effect.runSync(
+                    Effect.try(() => pi.getAllTools().map(({ name }) => name)).pipe(
+                      Effect.orElseSucceed((): ReadonlyArray<string> => []),
+                    ),
+                  ),
+                  given,
+                )
+          const prompt = note === undefined || given === undefined ? given : `${given}\n\n${note}`
           const override =
             prompt === undefined || prompt === event.systemPrompt ? {} : { systemPrompt: prompt }
           const message = collected?.delivery
