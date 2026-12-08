@@ -5,7 +5,7 @@
   "roleTask": "Worker.implementation",
   "slug": "in-worktree-home-user-holyagent-minver",
   "objective": "In worktree /home/user/holyagent-minver (branch chore/minimum-versions), fix the review blocker and stale prose. Diff to /tmp/claude-0/s/241117338394/scratchpad/minver-fix.diff. Review report: /home/user/holyagent/.git/holyagent/reports/assignment-0mxeow9yv-rzd8.md",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [],
   "constraints": [
     "Make no git writes (no commit, checkout, stash or reset); report changed paths and leave a diff of your changes at the scratchpad path named in the objective. Generated dist output is rebuilt by the root at commit time: run mise run build to check, but dist files are not yours to own"
@@ -44,7 +44,28 @@
     "agentId": "workflow:wf_faf82973-2de/assignment-0mxepco4m-s81k",
     "model": "sonnet",
     "effort": "high",
-    "startedAt": "2026-12-08T12:55:50.057Z"
+    "startedAt": "2026-12-08T12:55:50.057Z",
+    "finishedAt": "2026-12-08T13:03:29.318Z"
+  },
+  "result": "result: Blocker fixed. `isStateOnlyTool` and `subagentEventsKnown` now match with `piPackageSourceMatches`, new tests cover both, and the stale prose now describes the range.\nchanged (mine):\n- packages/runtime/src/pi/codex/auto-review/classify.ts\n- packages/integrations/pi/src/host-features.ts\n- packages/runtime/tests/pi/codex-auto-review-classify.test.ts\n- packages/integrations/pi/tests/host-features.test.ts\n- docs/pi/screen.md, docs/pi/extensions.md, docs/pi/configuration.md, docs/pi/README.md\n- packages/runtime/src/cli/browser-server.ts (the comment is here, not at the `browser-server.ts` paths in the ownership list: `packages/core/src/setup/browser-server.ts` and `packages/runtime/src/setup/browser-server.ts` do not exist)\n- Not mine, for the root to commit: `mise run build` regenerated packages/integrations/claude/dist/holyagent/scripts/holyagent.js and packages/integrations/pi/dist/{extensions/holyagent.js,scripts/holyagent-cli.js,scripts/holyagent-public.js,scripts/holyagent.js}.\ndiff: /tmp/claude-0/s/241117338394/scratchpad/minver-fix.diff (sources, tests, docs; no dist)\nchecks:\n- `bunx --no-install mise run build` -> exit 0. The regenerated dist files above are the only dist change, and they come from my source edits.\n- `mise run check` -> exit 0.\n- `mise run lint` -> exit 0.\n- `mise run fmt:check` -> exit 0.\n- `bun test packages/runtime/tests/pi packages/integrations/pi/tests packages/runtime/tests/cli` -> 1254 pass, 0 fail.\n- Regression check: with the two src files temporarily restored to HEAD, the 2 new tests fail (\"state-only tools > a tool of its package inside the package's range…\", \"subagent events are known for the package at any release inside its range…\") and 68 pass. With the fix, 70 pass, 0 fail. The fix is restored.\nblockers: none\nquestions: none\nnotes:\n- A search of runtime, core and integrations source for `=== piPackageSource` and `source ===` found no other Pi-package comparison. `packages/core/src/setup/pi-install.ts:144` compares a registration source, not a Pi package range. `packages/core/src/setup/pi-check.ts:543` and `packages/core/src/pi/provider.ts:284` build sources and do not compare them.\n- `isStateOnlyTool` now also returns false for an `undefined` source (it did before, because the equality failed).\n- `docs/pi/screen.md:73` now shows `--from 'browser-use>=1.0.0,<2.0.0'`, quoted as a shell example of what `uvxServerArgs` passes as one argument.\n- Prose I changed beyond the five listed locations: `docs/pi/screen.md:76` (\"fetches the pinned release\") and `docs/pi/extensions.md:152` (the minimax row's \"pinned version\"). I left other uses of \"pinned\" or \"pins\" in docs/pi alone (for example the Pi 1.5.0 host pin, `extensions.md:86`, and the kimi and compression rows in `README.md`), which were outside the listed scope.\nevidence:\nisStateOnlyTool in packages/runtime/src/pi/codex/auto-review/classify.ts and subagentEventsKnown in packages/integrations/pi/src/host-features.ts match package sources with piPackageSourceMatches, accepting the range spelling and an exact in-range release and refusing the next line, an unversioned source, another package and a git source; any other === comparison against piPackageSource found by search is fixed the same way (report it if outside your paths): classify.ts:488 and host-features.ts:34 now call `piPackageSourceMatches`. The new tests exercise the accepted and refused sources. Search found no other comparison (see notes).\nTests for both functions cover those accepted and refused sources and fail without the fix: `describe(\"state-only tools\")` in packages/runtime/tests/pi/codex-auto-review-classify.test.ts and the new range test in packages/integrations/pi/tests/host-features.test.ts. Both fail on the HEAD src (2 fail, 68 pass) and pass with the fix (70 pass).\nProse that still says exact or pinned for these packages (docs/pi/screen.md:73, docs/pi/extensions.md:153, docs/pi/configuration.md:15, docs/pi/README.md:72, the browser-server.ts:26 comment) describes the range; mise run build leaves no drift; mise run check, lint, fmt:check and the touched tests pass: all five locations edited (see the diff). build, check, lint and fmt:check each exit 0. The 1254-test run has 0 fail. The build leaves only the regenerated dist files listed above, for the root to commit.\n",
+  "acceptance": {
+    "revision": 1,
+    "rationale": "Repair checked against the blocker; negative controls reported; re-review follows",
+    "criteria": [
+      {
+        "criterion": "isStateOnlyTool in packages/runtime/src/pi/codex/auto-review/classify.ts and subagentEventsKnown in packages/integrations/pi/src/host-features.ts match package sources with piPackageSourceMatches, accepting the range spelling and an exact in-range release and refusing the next line, an unversioned source, another package and a git source; any other === comparison against piPackageSource found by search is fixed the same way (report it if outside your paths)",
+        "support": "classify.ts:488 and host-features.ts:34 now call `piPackageSourceMatches`. The new tests exercise the accepted and refused sources. Search found no other comparison (see notes)."
+      },
+      {
+        "criterion": "Tests for both functions cover those accepted and refused sources and fail without the fix",
+        "support": "`describe(\"state-only tools\")` in packages/runtime/tests/pi/codex-auto-review-classify.test.ts and the new range test in packages/integrations/pi/tests/host-features.test.ts. Both fail on the HEAD src (2 fail, 68 pass) and pass with the fix (70 pass)."
+      },
+      {
+        "criterion": "Prose that still says exact or pinned for these packages (docs/pi/screen.md:73, docs/pi/extensions.md:153, docs/pi/configuration.md:15, docs/pi/README.md:72, the browser-server.ts:26 comment) describes the range; mise run build leaves no drift; mise run check, lint, fmt:check and the touched tests pass",
+        "support": "all five locations edited (see the diff). build, check, lint and fmt:check each exit 0. The 1254-test run has 0 fail. The build leaves only the regenerated dist files listed above, for the root to commit."
+      }
+    ],
+    "evidence": []
   },
   "createdAt": "2026-12-08T12:55:35.206Z"
 }
