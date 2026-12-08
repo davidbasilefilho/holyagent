@@ -221,12 +221,15 @@ rm "$RUNNER_TEMP"/holyagent-*.tgz "$RUNNER_TEMP"/pi-holyagent-skills-*.tgz
 cp "$PWD/transfer/"*.tgz "$RUNNER_TEMP/"
 ${attach.run}
 `
+      writeFileSync(join(dir, "github-output"), "")
       const result = Bun.spawnSync(["bash", "-c", script], {
         cwd: dir,
         env: {
           ...process.env,
           GITHUB_SHA: "0123456789abcdef0123456789abcdef01234567",
           GITHUB_REF: "refs/heads/dev",
+          // Actions sets it for every step; the dev publish step reads it between its packages.
+          GITHUB_OUTPUT: join(dir, "github-output"),
         },
         stdout: "pipe",
         stderr: "pipe",
