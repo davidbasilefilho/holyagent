@@ -1,0 +1,35 @@
+{
+  "id": "assignment-0mxeow794-ru0d",
+  "intentId": "intent-0mxdhjgpv-w5re",
+  "intentRevision": 7,
+  "roleTask": "Reviewer.code",
+  "slug": "review-pr-250-branch-feat-pi-snake-case",
+  "objective": "Review PR #250 (branch feat/pi-snake-case-tools, worktree /home/user/holyagent-pinames, diff vs origin/dev) for correctness and regressions: Pi text names agent, subagent_workflow and fff_multi_grep; aliasFallbackNote names the original only where an alias is missing",
+  "state": "Ready",
+  "scope": [
+    "git diff origin/dev...HEAD in /home/user/holyagent-pinames, excluding generated dist"
+  ],
+  "constraints": [],
+  "criteria": [
+    {
+      "text": "Every name the Pi model is told to call exists in its session: the alias where registered, the original via aliasFallbackNote where not; no path (child sessions, project-disabled root, host without tool exposure) leaves the model a name it cannot call",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Gates that match tool calls by name (workflow script validation, launch and profile gates, wait tracking, record) still apply to both the alias and the original; Claude Code and Codex wording is unchanged",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "The new tests fail without the change and cover the fallback note's presence and absence",
+      "blocking": true,
+      "dimension": "tests"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-12-08T12:42:46.840Z"
+}
