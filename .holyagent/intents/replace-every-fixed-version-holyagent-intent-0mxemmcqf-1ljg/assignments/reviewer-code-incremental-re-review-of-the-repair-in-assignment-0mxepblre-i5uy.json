@@ -1,0 +1,32 @@
+{
+  "id": "assignment-0mxepblre-i5uy",
+  "intentId": "intent-0mxemmcqf-1ljg",
+  "intentRevision": 1,
+  "roleTask": "Reviewer.code",
+  "slug": "incremental-re-review-of-the-repair-in",
+  "objective": "Incremental re-review of the repair in /home/user/holyagent-minver (uncommitted working-tree diff, also at /tmp/claude-0/s/241117338394/scratchpad/minver-fix.diff) against the open blocker in /home/user/holyagent/.git/holyagent/reports/assignment-0mxeow9yv-rzd8.md; check only that it is closed and the repair adds no regression",
+  "state": "Ready",
+  "scope": [],
+  "constraints": [],
+  "criteria": [
+    {
+      "text": "No consumer still compares a Pi package source with === against piPackageSource; classify.ts and host-features.ts accept in-range exact releases and refuse out-of-range ones, with tests that fail without the fix",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The repair breaks no earlier passing behavior or test",
+      "blocking": true,
+      "dimension": "regressions"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [],
+  "dependencies": [
+    "assignment-0mxepb9y0-vw5e"
+  ],
+  "independentFrom": [
+    "assignment-0mxepb9y0-vw5e"
+  ],
+  "createdAt": "2026-12-08T12:54:45.482Z"
+}
