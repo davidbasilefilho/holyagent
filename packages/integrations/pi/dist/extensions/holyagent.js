@@ -37280,11 +37280,13 @@ var createExtension = ({
       const family = activePiFamily(ctx.model, taken?.uniformCodex === true ? child ? "gpt-6" : taken.codex?.rootFamily : undefined);
       const own = child ? family === undefined ? event.systemPrompt : familyAgentPrompt(event.systemPrompt, childAgent(pi.getSessionName()) ?? "", family, packageRoot) : undefined;
       const filled = own === undefined ? undefined : fillPackageRoot(own, packageRoot, platformPath);
-      const rooted = !child && taken?.rootPrompt === true ? `${fillPackageRoot(family === undefined ? PI_ROOT_PROMPT : PI_ROOT_PROMPTS[family], packageRoot, platformPath)}
+      const rootText = !child && taken?.rootPrompt === true ? fillPackageRoot(family === undefined ? PI_ROOT_PROMPT : PI_ROOT_PROMPTS[family], packageRoot, platformPath) : undefined;
+      const rooted = rootText === undefined ? undefined : `${rootText}
 
-${event.systemPrompt}` : undefined;
+${event.systemPrompt}`;
       const given = rooted ?? filled;
-      const note = given === undefined || given === event.systemPrompt ? undefined : aliasFallbackNote(runSync2(try_2(() => pi.getAllTools().map(({ name }) => name)).pipe(orElseSucceed2(() => []))), given);
+      const named = rootText ?? (given === event.systemPrompt ? undefined : given);
+      const note = named === undefined ? undefined : aliasFallbackNote(runSync2(try_2(() => pi.getAllTools().map(({ name }) => name).filter((name) => aliasesAllowed || !ownedAliases.includes(name))).pipe(orElseSucceed2(() => []))), named);
       const prompt = note === undefined || given === undefined ? given : `${given}
 
 ${note}`;

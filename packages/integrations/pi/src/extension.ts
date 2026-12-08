@@ -1956,23 +1956,34 @@ export const createExtension =
             : undefined
           const filled =
             own === undefined ? undefined : fillPackageRoot(own, packageRoot, platformPath)
-          const rooted =
+          const rootText =
             !child && taken?.rootPrompt === true
-              ? `${fillPackageRoot(family === undefined ? PI_ROOT_PROMPT : PI_ROOT_PROMPTS[family], packageRoot, platformPath)}\n\n${event.systemPrompt}`
+              ? fillPackageRoot(
+                  family === undefined ? PI_ROOT_PROMPT : PI_ROOT_PROMPTS[family],
+                  packageRoot,
+                  platformPath,
+                )
               : undefined
+          const rooted = rootText === undefined ? undefined : `${rootText}\n\n${event.systemPrompt}`
           const given = rooted ?? filled
-          // HolyAgent's text names the snake_case tools; a session that lacks an alias is told the
-          // original, and only when HolyAgent's text is in the prompt.
+          // HolyAgent's text names the snake_case tools; a session where an alias is missing or
+          // suspended is told the original. The root's own fragment is scanned, so a backticked
+          // name in the user's AGENTS.md cannot trigger the note; a specialist's prompt is Pi's
+          // around the agent text and cannot be split.
+          const named = rootText ?? (given === event.systemPrompt ? undefined : given)
           const note =
-            given === undefined || given === event.systemPrompt
+            named === undefined
               ? undefined
               : aliasFallbackNote(
                   Effect.runSync(
-                    Effect.try(() => pi.getAllTools().map(({ name }) => name)).pipe(
-                      Effect.orElseSucceed((): ReadonlyArray<string> => []),
-                    ),
+                    Effect.try(() =>
+                      pi
+                        .getAllTools()
+                        .map(({ name }) => name)
+                        .filter((name) => aliasesAllowed || !ownedAliases.includes(name)),
+                    ).pipe(Effect.orElseSucceed((): ReadonlyArray<string> => [])),
                   ),
-                  given,
+                  named,
                 )
           const prompt = note === undefined || given === undefined ? given : `${given}\n\n${note}`
           const override =
