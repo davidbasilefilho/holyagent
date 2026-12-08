@@ -5,7 +5,7 @@
   "roleTask": "Reviewer.artifact",
   "slug": "review-the-standalone-skill-texts-and",
   "objective": "Review the standalone skill texts and descriptions added in PR #251 (dev-server, babysit, user-busy, instruction-writing standalone copies, the four plugin descriptions and the Codex setup skill) as text a model reads",
-  "state": "Ready",
+  "state": "Running",
   "scope": [
     "Read the generated copies under /home/user/holyagent-skills/packages/integrations/pi/dist-standalone/skills, /home/user/holyagent-skills/packages/integrations/claude/dist/{design,iteration,delivery,prompting}, and packages/runtime/src/setup/codex/setup-skill.md"
   ],
@@ -26,5 +26,10 @@
   "ownershipPaths": [],
   "dependencies": [],
   "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "high",
+    "startedAt": "2026-12-08T12:43:01.949Z"
+  },
   "createdAt": "2026-12-08T12:42:49.208Z"
 }
