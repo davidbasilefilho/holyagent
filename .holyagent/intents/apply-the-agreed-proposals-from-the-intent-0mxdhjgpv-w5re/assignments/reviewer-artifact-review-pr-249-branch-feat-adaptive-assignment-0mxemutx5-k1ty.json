@@ -1,0 +1,40 @@
+{
+  "id": "assignment-0mxemutx5-k1ty",
+  "intentId": "intent-0mxdhjgpv-w5re",
+  "intentRevision": 7,
+  "roleTask": "Reviewer.artifact",
+  "slug": "review-pr-249-branch-feat-adaptive",
+  "objective": "Review PR #249 (branch feat/adaptive-workflows, head c4bc8ef, source diff in /tmp/claude-0/s/241117338394/scratchpad/pr249.diff): the root's new rules for choosing a workflow or direct launches and the adaptive orchestration rules, across every model family's translation and the Codex startup note",
+  "state": "Running",
+  "scope": [],
+  "constraints": [
+    "Read-only; judge each family's text against its guide.md in packages/runtime/src/instructions/<family>/guide.md"
+  ],
+  "criteria": [
+    {
+      "text": "The rules tell the root to run two or more related Assignments as one workflow only on a host with a workflow tool (Claude harness, Pi through its agent package) and to launch directly otherwise, with Codex never told to use a workflow; o holyagent deve encorajar a usar workflows dinâmicos corretamente e eficientemente nas novas regras de orquestração",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "de forma adaptativa também — the adaptive rules (per-item flow, review as writers finish, fan-out sized to the list and the writer budget and heavy-check lease, loops until a condition holds, reports read before the next round) are stated clearly and consistently in every family and agree with the requirements tree",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Nothing in the new text contradicts the existing workflow mechanics (literal meta, one agent() per Assignment, permission-free script shape, record and close by label) or R-PARALLEL, R-PARALLEL-CHECKS, R-PARALLEL-PLAN, R-REVIEW-INCREMENTAL; each finding names file, line, the concrete misreading a model could make, and whether it was checked against the source or only read in the diff",
+      "blocking": true,
+      "dimension": "regressions"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "high",
+    "startedAt": "2026-12-08T11:45:43.673Z"
+  },
+  "createdAt": "2026-12-08T11:45:43.673Z"
+}
