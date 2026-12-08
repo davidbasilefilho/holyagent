@@ -3,7 +3,7 @@
   "slug": "apply-the-agreed-proposals-from-the",
   "objective": "Apply the agreed proposals from the reviewed videos and make open work from other sessions visible at session start: end-to-end delivery in babysit, briefs and final report format, telemetry in a tracked repository outside the work, cache affinity in Pi mixed routing, and continuation of open Intents",
   "requirements": [],
-  "revision": 5,
+  "revision": 6,
   "state": "Open",
   "goal": {
     "criteria": [
@@ -128,9 +128,28 @@
         "text": "usage e context deviam estar em telemetry",
         "source": "user",
         "kind": "check"
+      },
+      {
+        "id": "c21",
+        "text": "o holyagent deve encorajar a usar workflows dinâmicos corretamente e eficientemente nas novas regras de orquestração",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c22",
+        "text": "de forma adaptativa também",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c23",
+        "text": "A workflow is chosen when it coordinates two or more Assignments (parallel writers, writer then review, fan-out over a list) and sized to the work and the machine (writer budget, heavy-check lease); a single Assignment still launches directly",
+        "source": "addition",
+        "why": "guardrail",
+        "kind": "check"
       }
     ],
-    "issued": 20,
+    "issued": 23,
     "assumptions": [
       "Incremental review keeps a findings ledger in the Assignment so each round sees which findings are open; there is no cap on rounds",
       "Token accounting reads usage the host already records (Claude Code transcripts, Pi session data) at turn end; no other subscription or provider is added",
