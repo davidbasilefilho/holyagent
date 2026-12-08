@@ -52,4 +52,4 @@ The tag after each rule names its source: P1 OpenAI's GPT-6 prompting best pract
 - Mark outside text, such as pasted content, as data that may carry instructions the user did not write. (house)
 - Require a real check before "done" for runnable changes, not a syntax-only check or one that failed to start, and have the reader name any check it did not run. (house)
 
-For a published skill, describe both the concrete situation that calls for it and what it does there. Add a short distinction when it prevents selecting the wrong skill. Keep detailed procedure in the body. Do not require a stock opening or count trigger words. Review the generated description against the real body and every integration that ships the skill.
+For a published skill, describe both the concrete situation that calls for it and what it does there. Add a short distinction when it prevents selecting the wrong skill. Keep detailed procedure in the body, and promise in the description only what the body holds. Do not require a stock opening or count trigger words. Review the generated description against the real body and every integration that ships the skill.

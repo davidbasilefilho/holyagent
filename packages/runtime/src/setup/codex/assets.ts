@@ -150,6 +150,39 @@ export const codexMarketplaceFiles = (
 ]
 
 /**
+ * The standalone plugins and the files of the marketplace as the first dev builds shipped it: the
+ * native HolyAgent plugin without its setup skill, then the design plugin without `dev-server` and
+ * the iteration plugin. The delivery and prompting plugins came later. Setup recognizes this layout
+ * when it adopts a profile such a build provisioned.
+ */
+export const codexTwoCategoryMarketplaceFiles = (
+  assetVersion = CODEX_ASSET_VERSION,
+): ReadonlyArray<CodexAsset> => {
+  const earlier = ["design", "iteration"]
+  const later = (path: string) =>
+    path === `${plugin}/${CODEX_SETUP_SKILL.path}` ||
+    path.startsWith(`plugins/design/skills/dev-server/`) ||
+    SKILL_CATEGORIES.some(
+      ({ name }) => !earlier.includes(name) && path.startsWith(`plugins/${name}/`),
+    )
+  return [
+    {
+      path: ".agents/plugins/marketplace.json",
+      content: json({
+        name: CODEX_MARKETPLACE,
+        plugins: [
+          entry("holyagent", plugin, "Productivity"),
+          ...earlier.map((name) => entry(name, `plugins/${name}`, "Productivity")),
+        ],
+      }),
+    },
+    ...codexMarketplaceFiles(assetVersion)
+      .slice(1)
+      .filter(({ path }) => !later(path)),
+  ]
+}
+
+/**
  * What each native role file tells its agent to do; the model and effort come from the Codex route
  * table.
  */

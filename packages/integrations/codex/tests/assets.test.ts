@@ -285,8 +285,10 @@ test("the HolyAgent plugin ships a setup skill that previews and applies the Cod
   const frontmatter = /^---\nname: setup\ndescription: (.+)\n---\n/.exec(skill)
   expect(frontmatter).not.toBeNull()
   const description = frontmatter?.[1] ?? ""
-  expect(description).toContain("HolyAgent setup is incomplete")
-  expect(description).toContain("review or undo HolyAgent's Codex settings")
+  expect(description).toContain("finish, repair or review HolyAgent's Codex setup")
+  expect(description).toContain("undo HolyAgent's Codex settings")
+  // The skill ships inside the HolyAgent plugin, so it cannot load when that plugin is missing.
+  expect(description).not.toContain("does not show the HolyAgent plugin")
   expect(description).toContain("`holyagent setup codex`")
   expect(skill).toContain("holyagent setup codex --non-interactive --dry-run")
   expect(skill).toContain("setup has no undo command for Codex")

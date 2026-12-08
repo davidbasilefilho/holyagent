@@ -28,7 +28,7 @@ Give every socket, session, display, device and port a name unique to this work,
 
 1. Check your notes for a target for this work. If one is there, run its readiness probe and reuse it; start a second only after the first is confirmed gone.
 2. Start the target in the background per the record and wait for the probe. Complete the record and note whether you started the target or reused one.
-3. Capture and inspect from that target, and tell anyone else who inspects the work to use it and start none of their own. A reviewer without a shell judges your captures (or for web inspects the URL through its browser tools) and lists the captures it judged from. Anyone who finds the target down, or has no record, reports the inspection as blocked until the target is restarted.
+3. Capture and inspect from that target, and tell anyone else who inspects the work to use it and start none of their own. Someone without a shell judges your captures (or for web inspects the URL through its browser tools) and lists the captures it judged from. Anyone who finds the target down, or has no record, reports the inspection as blocked until the target is restarted.
 
 ## Platforms
 

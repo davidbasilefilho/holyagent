@@ -37,6 +37,7 @@ import {
   CODEX_PLUGIN,
   codexHolyAgentOnlyMarketplaceFiles,
   codexMarketplaceFiles,
+  codexTwoCategoryMarketplaceFiles,
 } from "./assets.ts"
 import {
   auditableCodexQuestionConfig,
@@ -339,9 +340,10 @@ const priorMarketplaceProof = Effect.fn("priorCodexMarketplaceProof")(function* 
     path: join(pluginRoot, "skills", "holyagent-workflow", "SKILL.md"),
     content: "",
   }
-  // Known older catalog layouts, for the marketplace as it ships now and as releases before the
-  // standalone plugins shipped it. Never treat a similarly named marketplace or unknown sibling
-  // as owned. Each matching receipt below still has to name and hash every file in the layout.
+  // Known older catalog layouts, for the marketplace as it ships now, as the first dev builds
+  // shipped it (two standalone plugins) and as releases before the standalone plugins shipped it.
+  // Never treat a similarly named marketplace or unknown sibling as owned. Each matching receipt
+  // below still has to name and hash every file in the layout.
   const layoutsOf = (files: ReadonlyArray<CodexAsset>) => {
     const current = files.map(({ path, content }) => ({
       path: join(CODEX_STARTUP_MARKETPLACE, path),
@@ -374,6 +376,7 @@ const priorMarketplaceProof = Effect.fn("priorCodexMarketplaceProof")(function* 
   // files, so the layout counts only when the manifest on disk is the one it ships.
   const named = [
     ...layoutsOf(codexMarketplaceFiles()),
+    ...layoutsOf(codexTwoCategoryMarketplaceFiles()).slice(0, 2),
     ...layoutsOf(codexHolyAgentOnlyMarketplaceFiles()),
   ].filter(
     (layout) =>
