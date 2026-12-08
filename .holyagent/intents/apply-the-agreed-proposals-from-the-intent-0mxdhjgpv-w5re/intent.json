@@ -3,7 +3,7 @@
   "slug": "apply-the-agreed-proposals-from-the",
   "objective": "Apply the agreed proposals from the reviewed videos and make open work from other sessions visible at session start: end-to-end delivery in babysit, briefs and final report format, telemetry in a tracked repository outside the work, cache affinity in Pi mixed routing, and continuation of open Intents",
   "requirements": [],
-  "revision": 6,
+  "revision": 7,
   "state": "Open",
   "goal": {
     "criteria": [
@@ -147,9 +147,15 @@
         "source": "addition",
         "why": "guardrail",
         "kind": "check"
+      },
+      {
+        "id": "c24",
+        "text": "no pi se puder deixar tudo com o mesmo naming scheme. creio que SubagentWorkflow não segue o naming scheme do resto dos seus equivalentes no pi",
+        "source": "user",
+        "kind": "check"
       }
     ],
-    "issued": 23,
+    "issued": 24,
     "assumptions": [
       "Incremental review keeps a findings ledger in the Assignment so each round sees which findings are open; there is no cap on rounds",
       "Token accounting reads usage the host already records (Claude Code transcripts, Pi session data) at turn end; no other subscription or provider is added",
