@@ -12,6 +12,7 @@
     "Starts after the consolidated 0.4.0 fixes PR merges (same dispatch and instruction files). Part of intent-0mx7kpcry-wq5e."
   ],
   "revision": 1,
-  "state": "Open",
+  "state": "Closed",
+  "closeReason": "Landed in PR #240: the writer budget reads the machine at use time and stores nothing, with the heavy-check lease under TMPDIR.",
   "createdAt": "2026-12-03T17:23:38.936Z"
 }
