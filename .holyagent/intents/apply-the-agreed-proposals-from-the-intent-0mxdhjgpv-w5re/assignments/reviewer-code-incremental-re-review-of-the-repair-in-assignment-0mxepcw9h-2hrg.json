@@ -5,7 +5,7 @@
   "roleTask": "Reviewer.code",
   "slug": "incremental-re-review-of-the-repair-in",
   "objective": "Incremental re-review of the repair in /home/user/holyagent-pinames (uncommitted working-tree diff, also at /tmp/claude-0/s/241117338394/scratchpad/pinames-fix.diff) against the open blocker in /home/user/holyagent/.git/holyagent/reports/assignment-0mxeow794-ru0d.md; check only that the blocker is closed and the repair adds no regression",
-  "state": "Ready",
+  "state": "Running",
   "scope": [],
   "constraints": [],
   "criteria": [
@@ -28,5 +28,10 @@
   "independentFrom": [
     "assignment-0mxepcmv6-btqz"
   ],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "high",
+    "startedAt": "2026-12-08T13:03:38.334Z"
+  },
   "createdAt": "2026-12-08T12:55:45.750Z"
 }
