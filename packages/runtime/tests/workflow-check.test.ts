@@ -15,7 +15,7 @@ const refusal = (...lines: ReadonlyArray<string>) =>
 const refusalOf = (script: string) => Effect.runPromise(workflowRefusal(script))
 
 test("both Pi workflow instruction examples pass the literal specialist validator", async () => {
-  for (const family of ["gpt-6", "kimi-k3.1"]) {
+  for (const family of ["gpt-6", "gpt-6.2", "kimi-k3.1", "glm-5.4", "minimax-m4"]) {
     const text = await Bun.file(
       `packages/runtime/src/instructions/${family}/root/workflows.md`,
     ).text()
