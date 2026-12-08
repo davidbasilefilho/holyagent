@@ -5,7 +5,7 @@
   "roleTask": "Reviewer.code",
   "slug": "incremental-re-review-of-the-repair-in",
   "objective": "Incremental re-review of the repair in /home/user/holyagent-minver (uncommitted working-tree diff, also at /tmp/claude-0/s/241117338394/scratchpad/minver-fix.diff) against the open blocker in /home/user/holyagent/.git/holyagent/reports/assignment-0mxeow9yv-rzd8.md; check only that it is closed and the repair adds no regression",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [],
   "constraints": [],
   "criteria": [
@@ -32,7 +32,24 @@
     "agentId": "workflow:wf_5d5930c3-af1/assignment-0mxepcxm5-sc4c",
     "model": "sonnet",
     "effort": "high",
-    "startedAt": "2026-12-08T13:03:39.814Z"
+    "startedAt": "2026-12-08T13:03:39.814Z",
+    "finishedAt": "2026-12-08T13:46:34.902Z"
+  },
+  "result": "result: The blocker is closed. `classify.ts` and `host-features.ts` now use `piPackageSourceMatches`, and no Pi-package `===` comparison against `piPackageSource` is left. I found no regression and no new blocker.\n\nchanged: none (checker). Scratch copy at /tmp/claude-0/s/241117338394/scratchpad/base is outside the repo.\n\nbuilt-in review: `/code-review HEAD` ran first and reviewed the 0.4.4 release commit in the main checkout, not the repair, so I discarded it. A second run with the worktree stated, on the uncommitted diff, returned 5 findings. I checked each against the code:\n- classify.ts:489 (auto-review exemption now covers any in-range release of `rpiv-todo` and `rpiv-ask-user-question`): rejected as a defect. This is the stated minimum-version design and the earlier review already rejected the same trust-widening point. Optional: the owner may want a test or deps-check gate that a range move keeps `readOnlyHint` and no process spawning.\n- docs/native-tools.md:9,11,13 and docs/hooks.md:99 still say \"pinned subagent package\": optional nit, confirmed as stale prose.\n- The `nextLine = major + 1` computation in the classify test is only valid while the major version is above 0: optional nit. `host-features.test.ts` has the 3-way `nextLineOf`. Shared-helper duplication is optional.\n- Stale \"pinned\" or \"exact release\" wording in `core/src/pi/provider.ts:279`, `pi/fff/settings.ts:2,36` and `setup.ts`: optional nit.\n- `browser-launch.test.ts` default `readyTimeoutMs` raised from 50 to 5000 (flakiness fix): optional. It is a test-only budget change, and the tests of the timeout itself set their own value. The timeout tests at lines 405 and 433 stay tight.\n\nblockers: none\n\nquestions: none\n\nnotes:\n- Not run: `mise run verify` as one command, and the live registries.\n- `bun test packages/runtime` as one directory run (and the full `bun test`) exits 143, killed by a signal, with no summary. Every runtime test file passes when run on its own (exit 0 for each). I read this as an environment or signal-test artifact, not something the repair caused, but I did not run it on the base.\n- Evidence is from the uncommitted worktree /home/user/holyagent-minver on HEAD d2fb0b1a, with `dist/` artifacts modified. I read the 4 `dist` diffs only as generated output (6 lines changed) and did not review them.\n\nchecks (all in /home/user/holyagent-minver, uncommitted tree):\n- `bun test` on the six affected files (classify, host-features, tool-aliases, auto-review, browser-launch, version-range) -> exit 0, 164 pass, 0 fail.\n- `bun test packages/core` -> exit 0, 189 pass, 2 skip, 0 fail.\n- `bun test packages/integrations` -> exit 0, 1175 pass, 2 skip, 0 fail.\n- `bun test packages/runtime`, each test file on its own -> exit 0 for every file.\n- `bun test` on 5 scripts tests (dependency-pins, dependency-ranges, update-dependencies, workflows, bump-version) -> exit 0, 348 pass, 0 fail.\n- `bunx --no-install oxfmt --check` -> exit 0.\n- `bunx --no-install tsrs --noEmit` -> exit 0.\n- `bunx --no-install oxlint` -> exit 0.\n- Base check: the repaired test files on a `git archive HEAD` copy with the original `classify.ts` and `host-features.ts` -> 2 fail (the new in-range state-only test and the new subagent-events-in-range test), 45 pass.\n\nevidence:\nNo consumer still compares a Pi package source with === against piPackageSource; classify.ts and host-features.ts accept in-range exact releases and refuse out-of-range ones, with tests that fail without the fix: PASS.\n- `rg` over `packages/*/src` finds no `=== piPackageSource` comparison.\n- The remaining `piPackageSource` uses build or emit a source: `packages/core/src/config/packages.ts:52`, `setup/pi-check.ts:543`, `pi/provider.ts:284`.\n- `classify.ts:489` and `host-features.ts:36` call `piPackageSourceMatches`. `tool-aliases.ts:25` already did.\n- `pi-install.ts:144` compares the exact `npm:holyagent@x` source, not a version table.\n- New tests in `packages/runtime/tests/pi/codex-auto-review-classify.test.ts` and `packages/integrations/pi/tests/host-features.test.ts` accept the range spelling, the floor, an exact in-range release and `${major}.99.0` where applicable.\n- The same tests refuse the next line, an unversioned source, `@latest`, another package, a git source, undefined, an MCP tool and a stranger tool name.\n- On the base source both fail (2 fail, 45 pass), and on the repair all pass.\nThe repair breaks no earlier passing behavior or test: PASS. core 189/0, integrations 1175/0, runtime files each exit 0, scripts 348/0, 6 affected files 164/0; oxfmt, tsrs and oxlint exit 0. The only caveat is the directory-level runtime run exiting 143, listed under notes.\n",
+  "acceptance": {
+    "revision": 1,
+    "rationale": "Re-review found the blockers closed with no regression",
+    "criteria": [
+      {
+        "criterion": "No consumer still compares a Pi package source with === against piPackageSource; classify.ts and host-features.ts accept in-range exact releases and refuse out-of-range ones, with tests that fail without the fix",
+        "support": "PASS."
+      },
+      {
+        "criterion": "The repair breaks no earlier passing behavior or test",
+        "support": "PASS. core 189/0, integrations 1175/0, runtime files each exit 0, scripts 348/0, 6 affected files 164/0; oxfmt, tsrs and oxlint exit 0. The only caveat is the directory-level runtime run exiting 143, listed under notes."
+      }
+    ],
+    "evidence": []
   },
   "createdAt": "2026-12-08T12:55:47.501Z"
 }
