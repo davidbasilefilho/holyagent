@@ -144,7 +144,7 @@ const EXISTING_COVERAGE = {
     "R-DISPATCH": { section: "root/dispatch.md", phrase: "`assignment dispatch`" },
     "R-WORKFLOW": {
       section: "root/workflows.md",
-      phrase: "Use a workflow when it helps coordinate multiple Assignments",
+      phrase: "Use `assignment create`, then `plan`",
     },
     "R-WAIT": {
       section: "root/workflows.md",
@@ -602,7 +602,7 @@ const EXISTING_COVERAGE = {
     },
     "R-WORKFLOW": {
       section: "root/workflows.md",
-      phrase: "Use a workflow when it helps coordinate multiple Assignments",
+      phrase: "Use `assignment create`, then `plan`",
     },
     "R-WAIT": { section: "root/workflows.md", phrase: "use `wait_for_agents` if available" },
     "R-QUALITY": {
@@ -986,7 +986,7 @@ const EXISTING_COVERAGE = {
     },
     "R-WORKFLOW": {
       section: "root/workflows.md",
-      phrase: "Use a workflow when it helps coordinate multiple Assignments",
+      phrase: "Use `assignment create`, then `plan`",
     },
     "R-WAIT": { section: "root/workflows.md", phrase: "use `wait_for_agents` if offered" },
     "R-QUALITY": {
@@ -1383,6 +1383,16 @@ const ORCHESTRATION_COVERAGE = {
   "R-PARALLEL": { section: "root/assignments.md", phrase: "each writer in its own git worktree" },
   "R-PARALLEL-PLAN": { section: "root/stack-plan.md", phrase: "one owner per wave" },
   "R-PARALLEL-CHECKS": { section: "root/assignments.md", phrase: "heavy-check lease" },
+  "R-WORKFLOW-WHEN": { section: "root/workflows.md", phrase: "take the route it recommends" },
+  "R-ADAPT-FLOW": {
+    section: "root/assignments.md",
+    phrase: "only where a stage needs all of them",
+  },
+  "R-ADAPT-SIZE": {
+    section: "root/assignments.md",
+    phrase: "dispatch no more writers than the budget accepts",
+  },
+  "R-ADAPT-LOOP": { section: "root/assignments.md", phrase: "never for a fixed count" },
   "R-BRIEF": { section: "root/assignments.md", phrase: "what done means" },
   "R-FINAL-REPORT": {
     section: "root/assignments.md",
