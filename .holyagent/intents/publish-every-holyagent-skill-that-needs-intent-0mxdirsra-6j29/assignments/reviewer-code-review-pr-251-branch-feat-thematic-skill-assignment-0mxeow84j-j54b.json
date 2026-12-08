@@ -1,0 +1,35 @@
+{
+  "id": "assignment-0mxeow84j-j54b",
+  "intentId": "intent-0mxdirsra-6j29",
+  "intentRevision": 1,
+  "roleTask": "Reviewer.code",
+  "slug": "review-pr-251-branch-feat-thematic-skill",
+  "objective": "Review PR #251 (branch feat/thematic-skill-plugins, worktree /home/user/holyagent-skills, diff vs origin/dev) for correctness and regressions: four thematic skill plugins, nine standalone skills on every host, Codex setup skill",
+  "state": "Ready",
+  "scope": [
+    "git diff origin/dev...HEAD in /home/user/holyagent-skills, excluding generated dist"
+  ],
+  "constraints": [],
+  "criteria": [
+    {
+      "text": "Claude, Codex and Pi each ship the same nine standalone skills in the four categories from SKILL_CATEGORIES, and no standalone copy depends on the CLI, HolyAgent state or a skill outside its theme",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The HolyAgent plugin's own skill copies keep their behavior; existing installs of the old standalone plugins upgrade cleanly (marketplace names, Codex marketplace upgrade path)",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "The new and changed tests fail without the change; the instruction-writing exemption in scripts/standalone-parity.test.ts is limited to per-family section structure and leaves name, description and same-family comparisons in force",
+      "blocking": true,
+      "dimension": "tests"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-12-08T12:42:47.972Z"
+}
