@@ -174,8 +174,14 @@ export const reconcileDevRelease = (expected: DevReleaseTarget, io: DevReleaseIO
     yield* io.confirmCurrentDev
   })
 
-/** How often the current dev publication is read again while npm has not served it yet. */
-export const publicationAttempts = 12
+/**
+ * How often the current dev publication is read again, 15 seconds apart, while npm has not served
+ * it yet. npm listed `0.4.5-dev.2026-12-07.21-12-59.g826ca7a` at 21:33:33 UTC and still answered
+ * 404 for its tarball 3.4 minutes later, so 12 attempts (2.75 minutes) failed an accepted
+ * publication. 40 attempts wait about 10 minutes, as the publish job's readback does, and fit the
+ * prerelease job's timeout.
+ */
+export const publicationAttempts = 40
 
 /**
  * Verify a fresh publication again while npm reports it as pending. The registry can list a

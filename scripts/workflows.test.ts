@@ -10,6 +10,7 @@ import {
 import { tmpdir } from "node:os"
 import { join, relative } from "node:path"
 
+import { publicationAttempts } from "./dev-prerelease-recovery.ts"
 import { OS_SENSITIVE_LIST, parseOsSensitiveList } from "./test-os.ts"
 
 // Refuse fixtures under an existing repository, even when the system temp directory is overridden.
@@ -237,11 +238,15 @@ describe("publication authority", () => {
     )
     expect(previous?.env?.PREVIOUS_DEV).toBe("${{ github.event.before }}")
     expect(previous?.run).toBe('bun scripts/dev-prerelease-recovery.ts previous "$PREVIOUS_DEV"')
+    // It requires the run's commit to be the dev head, which a superseded run's commit is not.
+    expect(previous?.if).toBe("${{ needs.publish.outputs.superseded != 'true' }}")
     const current = release?.steps?.find(
       ({ name }) => name === "Reconcile the current protected dev prerelease",
     )
     const download = release?.steps?.find(({ name }) => name === "Download published package")
-    expect(download?.if).toBe("${{ !cancelled() && needs.publish.result == 'success' }}")
+    expect(download?.if).toBe(
+      "${{ !cancelled() && needs.publish.result == 'success' && needs.publish.outputs.superseded != 'true' }}",
+    )
     expect(current?.if).toBe(
       "${{ !cancelled() && needs.publish.result == 'success' && steps.current-package.outcome == 'success' }}",
     )
@@ -254,6 +259,37 @@ describe("publication authority", () => {
     expect(release?.steps?.map(({ run }) => run).join("\n")).not.toMatch(
       /npm (publish|dist-tag)|--clobber/,
     )
+  })
+
+  test("only the first package of the dev publish step may end the run as superseded", () => {
+    const dev = parse(".github/workflows/dev.yml") as {
+      jobs: Record<
+        string,
+        { outputs?: Record<string, string>; steps?: Array<{ id?: string; run?: string }> }
+      >
+    }
+    const publish = dev.jobs["publish"]
+    expect(publish?.outputs?.["superseded"]).toBe("${{ steps.publish.outputs.superseded }}")
+    const lines = (publish?.steps?.find(({ id }) => id === "publish")?.run ?? "")
+      .split("\n")
+      .map((line) => line.trim())
+      .filter((line) => line.startsWith("bun ") || line.startsWith("if "))
+    expect(lines).toEqual([
+      'bun scripts/npm-publishing.ts "$RUNNER_TEMP/pi-holyagent-skills-$version.tgz" dev "$tag"',
+      "if grep -qx 'superseded=true' \"$GITHUB_OUTPUT\"; then exit 0; fi",
+      'bun scripts/npm-publishing.ts "$RUNNER_TEMP/holyagent-$version.tgz" dev "$tag" --after-write',
+    ])
+  })
+
+  test("the prerelease job outlasts npm serving a fresh dev tarball late", () => {
+    const dev = parse(".github/workflows/dev.yml") as {
+      jobs: Record<string, { "timeout-minutes"?: number }>
+    }
+    // npm served one accepted tarball more than 3.4 minutes after listing it.
+    const waitMinutes = ((publicationAttempts - 1) * 15) / 60
+    expect(waitMinutes).toBeGreaterThanOrEqual(8)
+    // Setup, the previous-commit reconciliation and the release writes need room beside the wait.
+    expect(dev.jobs["prerelease"]?.["timeout-minutes"]).toBeGreaterThanOrEqual(waitMinutes + 8)
   })
 })
 
