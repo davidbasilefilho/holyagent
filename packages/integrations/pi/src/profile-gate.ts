@@ -63,13 +63,13 @@ export const refuseProfileLaunch = (
     return {
       block: true,
       reason:
-        "Profile routing requires direct Agent calls: this workflow host may substitute a different provider. Run plan and use its direct-agent fallback.",
+        "Profile routing requires direct agent calls: this workflow host may substitute a different provider. Run plan and use its direct-agent fallback.",
     }
   if (event.toolName !== "Agent" && event.toolName !== "agent") return undefined
   if (typeof event.input["resume"] === "string" && event.input["resume"] !== "")
     return {
       block: true,
-      reason: "Profile routing cannot verify a resumed Agent. Redispatch the Assignment.",
+      reason: "Profile routing cannot verify a resumed agent. Redispatch the Assignment.",
     }
   if (!isManagedProfileAgent(event.input["subagent_type"])) return undefined
   const model = event.input["model"]
