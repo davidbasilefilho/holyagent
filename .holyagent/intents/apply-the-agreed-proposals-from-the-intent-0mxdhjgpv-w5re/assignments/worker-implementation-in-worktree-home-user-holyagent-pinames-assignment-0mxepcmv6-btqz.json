@@ -5,7 +5,7 @@
   "roleTask": "Worker.implementation",
   "slug": "in-worktree-home-user-holyagent-pinames",
   "objective": "In worktree /home/user/holyagent-pinames (branch feat/pi-snake-case-tools), fix the review blocker: aliasFallbackNote must treat an owned alias as missing while aliases are suspended (aliasesAllowed false after a failed or project-disabled collect), so the model is told to call the original; also scan only HolyAgent's own prompt fragment, not event.systemPrompt. Diff to /tmp/claude-0/s/241117338394/scratchpad/pinames-fix.diff. Review report: /home/user/holyagent/.git/holyagent/reports/assignment-0mxeow794-ru0d.md",
-  "state": "Ready",
+  "state": "Running",
   "scope": [],
   "constraints": [
     "Make no git writes (no commit, checkout, stash or reset); report changed paths and leave a diff of your changes at the scratchpad path named in the objective. Generated dist output is rebuilt by the root at commit time: run mise run build to check, but dist files are not yours to own"
@@ -37,5 +37,11 @@
   "dependencies": [],
   "independentFrom": [],
   "followUpOf": "assignment-0mxeow794-ru0d",
+  "specialist": {
+    "agentId": "acbb5b63f04d0f6ad",
+    "model": "sonnet",
+    "effort": "high",
+    "startedAt": "2026-12-08T12:55:48.428Z"
+  },
   "createdAt": "2026-12-08T12:55:33.570Z"
 }
