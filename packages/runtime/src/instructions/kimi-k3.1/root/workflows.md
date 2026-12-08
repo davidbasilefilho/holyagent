@@ -4,7 +4,7 @@ Use `assignment create`, then `plan`, and take the route it recommends. When `pl
 
 - It opens with a literal `export const meta = { name, description }`: no variables, calls or interpolation.
 - It calls `agent()` once per Assignment with the `prompt` value from `assignment dispatch` and `{ agentType, model, effort, label: "<Assignment id>" }`, the `agentType`, model and effort as printed. Model and effort are identical within a phase. It passes no `schema`, so the call returns the specialist's own report.
-- It runs each Assignment through `pipeline()` as its own item, which has no barrier, so a review starts when its writer ends; use `parallel()` only where a stage needs every earlier result (a dedup or a decision over the whole set). A review stage follows the writers it reviews, as `plan` pairs them.
+- It runs the Assignments through `pipeline()`, one item per entry: a writer and its review, as `plan` pairs them, are one item with two stages, `pipeline(entries, writer, (report, entry) => review)`, so the review starts when its writer ends and no other item holds it up. Use `parallel()` only for a stage that needs every earlier agent done; the root dedups and decides over a whole set between rounds.
 - It uses nothing that could hang or exhaust memory.
 - It returns only `{ done: [ids] }`; `assignment reports` reads the completed Pi workflow journal and writes each report to a file.
 
@@ -14,32 +14,44 @@ Use `assignment create`, then `plan`, and take the route it recommends. When `pl
 export const meta = { name: "ready-work", description: "Run the ready Assignments" }
 const entries = [
   {
-    id: "<id>",
-    model: "<model>",
-    effort: "<effort>",
-    prompt: "<dispatch prompt>",
+    writer: { id: "<id>", model: "<model>", effort: "<effort>", prompt: "<dispatch prompt>" },
+    review: { id: "<id>", model: "<model>", effort: "<effort>", prompt: "<dispatch prompt>" },
   },
 ]
 const done = []
-await pipeline(entries, async (e) => {
-  const report = await agent(e.prompt, {
-    agentType: "worker-implementation",
-    model: e.model,
-    effort: e.effort,
-    label: e.id,
-  })
-  if (report) done.push(e.id)
-})
+await pipeline(
+  entries,
+  async (e) => {
+    const report = await agent(e.writer.prompt, {
+      agentType: "worker-implementation",
+      model: e.writer.model,
+      effort: e.writer.effort,
+      label: e.writer.id,
+    })
+    if (report) done.push(e.writer.id)
+    return report
+  },
+  async (report, e) => {
+    if (!report) return
+    const review = await agent(e.review.prompt, {
+      agentType: "reviewer-code",
+      model: e.review.model,
+      effort: e.review.effort,
+      label: e.review.id,
+    })
+    if (review) done.push(e.review.id)
+  },
+)
 return { done }
 ```
 
-The script holds only Assignments that `assignment dispatch` accepted within the writer budget, so an `OverBudget` Assignment waits for a later workflow. Run each round of a loop as its own workflow and read its returned ids and reports before creating the next round's Assignments; a loop inside the script is not permission-free.
+Put in the script only the Assignments `assignment dispatch` dispatched; a writer it held `OverBudget`, and the review of its work, wait for a later workflow. A script with a `while`, `do` or uncounted loop is refused, so a loop that repeats until a condition holds runs one round per workflow: read the returned ids, then the report files `assignment reports` writes, before creating the next round's Assignments.
 
 Right after launch, take the run id from the `SubagentWorkflow` result and record each entry with `assignment record <id> --agent pi-workflow:<run-id>/<id>`. The completion notice identifies the journal; `assignment reports <journal>` writes reports by label. Close each Assignment with `--report-file`. Once the run completes, an Assignment it does not list returned no result and has no running agent; close it errored without further confirmation because workflow agents cannot be resumed.
 
-Launch directly, with the host's agent tool, a single specialist and every ready Assignment when `plan` recommends no workflow or a route requires direct launches: start the ready writers together and launch each review as its writers finish. Keep work that continues a warm specialist out of the workflow, since a workflow agent cannot be resumed; resume the specialist when `plan` names it in `continues`.
+Launch directly, with the host's agent tool, a single specialist and the ready writers `plan` lists when it recommends no workflow or a route requires direct launches. Keep work that continues a warm specialist out of the workflow, since a workflow agent cannot be resumed; resume the specialist when `plan` names it in `continues`.
 
-The example's literal type is for worker-implementation; put the dispatched specialist's name as a literal in each call. Use `agent` and `subagent_workflow` when offered, else their original names. After ready root work, use `wait_for_agents` if available for top-level agents or submitted input. Workflow completion has no public wait event: return to host notifications. When wait is unavailable, use host notifications.
+The example's literal types are for a worker-implementation writer and a reviewer-code review; put each dispatched specialist's name as a literal in its call. An Assignment with no review keeps the writer stage alone. Use `agent` and `subagent_workflow` when offered, else their original names. After ready root work, use `wait_for_agents` if available for top-level agents or submitted input. Workflow completion has no public wait event: return to host notifications. When wait is unavailable, use host notifications.
 
 A progress or activity notice from a running specialist is not its completion: an Assignment is done when its report arrives.
 

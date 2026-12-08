@@ -1374,7 +1374,7 @@ const ORCHESTRATION_COVERAGE = {
   "R-WORKFLOW-WHEN": { section: "root/workflows.md", phrase: "take the route it recommends" },
   "R-ADAPT-FLOW": {
     section: "root/assignments.md",
-    phrase: "start a review as soon as the writers it reviews finish",
+    phrase: "only where a stage needs all of them",
   },
   "R-ADAPT-SIZE": {
     section: "root/assignments.md",
