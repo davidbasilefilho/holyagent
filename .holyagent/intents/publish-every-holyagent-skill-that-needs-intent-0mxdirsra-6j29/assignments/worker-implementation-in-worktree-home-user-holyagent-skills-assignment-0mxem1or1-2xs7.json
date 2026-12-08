@@ -1,0 +1,70 @@
+{
+  "id": "assignment-0mxem1or1-2xs7",
+  "intentId": "intent-0mxdirsra-6j29",
+  "intentRevision": 1,
+  "roleTask": "Worker.implementation",
+  "slug": "in-worktree-home-user-holyagent-skills",
+  "objective": "In worktree /home/user/holyagent-skills (branch feat/thematic-skill-plugins, from origin/dev), publish every HolyAgent skill that needs no HolyAgent CLI or state as standalone skills: four thematic plugins for Claude Code and Codex (design = the four design skills + dev-server; iteration = hillclimb; delivery = babysit + user-busy; prompting = instruction-writing), all of them in pi-holyagent-skills, and a setup skill in the Codex HolyAgent plugin",
+  "state": "Running",
+  "scope": [],
+  "constraints": [
+    "Run bun install --frozen-lockfile in the worktree first if node_modules is missing; run gates as bunx --no-install mise run <task> with PATH including $HOME/.local/bin, and tests from the worktree root so the root preload applies",
+    "Load the repository skills requirements and write-skills (/home/user/holyagent-skills/.claude/skills) and holyagent:instruction-writing before changing skill or instruction text",
+    "Add no other subscription, provider or external service; change no version, workflow or dependency",
+    "Make no git writes; report every changed path"
+  ],
+  "criteria": [
+    {
+      "text": "SKILL_CATEGORIES in packages/runtime/src/instructions/skills.ts lists design, iteration, delivery and prompting; OWNED_SKILLS marks dev-server as design, babysit and user-busy as delivery, instruction-writing as prompting; state-mode stays root-internal because it needs HolyAgent state",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Each new standalone skill (dev-server, babysit, user-busy, instruction-writing) has a standalone copy that passes checkStandaloneSkills: the HolyAgent-only parts sit in HolyAgent-only blocks and the standalone copy still reads as a complete, usable skill on its own; the HolyAgent plugin's own copies keep their current behavior",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The Claude marketplace (.claude-plugin/marketplace.json) and the Codex standalone marketplace each list holyagent plus the four thematic plugins with generated descriptions, and pi-holyagent-skills (packages/integrations/pi/dist-standalone) ships all nine standalone skills with a package description that names all four themes",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The Codex HolyAgent plugin ships a setup skill whose description says what it does and when to load it (setup incomplete, or the user asks to review or undo HolyAgent's Codex settings), matching what the Claude plugin's setup skill does for Claude Code and pointing at the existing Codex setup commands",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Tests cover the category membership, each host's standalone output (Claude, Codex, Pi) including the new plugins and skills, the standalone dependency check on the new skills, and the Codex setup skill; each new test fails without the change",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "Every published skill description says what the skill does and the concrete situations to load it, distinguishing neighbouring skills where useful (AGENTS.md); instruction text follows the requirements skill (requirements tree, every family in FAMILIES, coverage table) where a behavior requirement changes",
+      "blocking": true,
+      "dimension": "repo-standards"
+    },
+    {
+      "text": "mise run build leaves no drift, and mise run check, lint, fmt:check and the targeted tests of the touched areas pass, run from the worktree root",
+      "blocking": true,
+      "dimension": "regressions"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "packages/runtime/src/instructions",
+    "packages/runtime/src/setup/codex",
+    "packages/integrations",
+    ".claude-plugin",
+    "docs",
+    "packages/runtime/tests"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "high",
+    "startedAt": "2026-12-08T11:23:03.950Z"
+  },
+  "createdAt": "2026-12-08T11:23:03.950Z"
+}
