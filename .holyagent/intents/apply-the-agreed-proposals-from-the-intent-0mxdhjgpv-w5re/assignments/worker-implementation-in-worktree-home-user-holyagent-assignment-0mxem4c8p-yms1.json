@@ -1,0 +1,62 @@
+{
+  "id": "assignment-0mxem4c8p-yms1",
+  "intentId": "intent-0mxdhjgpv-w5re",
+  "intentRevision": 6,
+  "roleTask": "Worker.implementation",
+  "slug": "in-worktree-home-user-holyagent",
+  "objective": "In worktree /home/user/holyagent-workflows (branch feat/adaptive-workflows, from origin/dev), change HolyAgent's orchestration instructions so the root uses dynamic workflows correctly, efficiently and adaptively when it coordinates several Assignments, through the requirements tree and every family in FAMILIES",
+  "state": "Running",
+  "scope": [],
+  "constraints": [
+    "Load the repository skill requirements (/home/user/holyagent-workflows/.claude/skills/requirements) and holyagent:instruction-writing before writing; the workflow-authoring reference describes the host API",
+    "Change only the root orchestration rules and their translations and coverage; leave skills and skills.ts alone, another branch owns them",
+    "Run gates as bunx --no-install mise run <task> with PATH including $HOME/.local/bin; tests from the worktree root; make no git writes and report every changed path"
+  ],
+  "criteria": [
+    {
+      "text": "o holyagent deve encorajar a usar workflows dinâmicos corretamente e eficientemente nas novas regras de orquestração — the root instructions tell it to run two or more ready Assignments that belong together (parallel writers, writers followed by their reviews, a fan-out over a discovered list, review then repair rounds) as one workflow when the host offers one, and a single Assignment through the direct launcher",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "de forma adaptativa também — the instructions make the workflow adapt to the work: per-item pipelines rather than barriers unless a stage needs every earlier result; fan-out sized to the list and to the CLI's writer budget and heavy-check lease; loops that continue until a condition holds (incremental review rounds until no blocking finding, discovery until a round finds nothing new) instead of fixed counts; and the root reads each workflow's result before deciding the next one",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The existing workflow mechanics (R-WORKFLOW: literal meta, one agent() per Assignment with the dispatched prompt, agent type, model, effort and label, record and close by label, permission-free script shape) stay correct and consistent with the new guidance; nothing contradicts R-PARALLEL, R-PARALLEL-CHECKS or R-PARALLEL-PLAN",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The change starts in packages/runtime/src/instructions/requirements (new or adjusted R- ids), is translated per each family's guide.md, and every id has its REQUIREMENT_COVERAGE entry; static context stays within the budget tests",
+      "blocking": true,
+      "dimension": "repo-standards"
+    },
+    {
+      "text": "mise run build leaves no drift; mise run check, lint, fmt:check and the instruction, coverage, mirror and budget tests pass, run from the worktree root",
+      "blocking": true,
+      "dimension": "regressions"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "packages/runtime/src/instructions/requirements/root",
+    "packages/runtime/src/instructions/coverage.ts",
+    "packages/runtime/src/instructions/claude-5.5/root",
+    "packages/runtime/src/instructions/gpt-6",
+    "packages/runtime/src/instructions/gpt-6.2",
+    "packages/runtime/src/instructions/kimi-k3.1",
+    "packages/runtime/src/instructions/minimax-m4",
+    "packages/runtime/src/instructions/glm-5.4",
+    "packages/integrations"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "high",
+    "startedAt": "2026-12-08T11:25:07.705Z"
+  },
+  "createdAt": "2026-12-08T11:25:07.705Z"
+}
