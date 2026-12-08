@@ -1,0 +1,32 @@
+{
+  "id": "assignment-0mxepbl4e-fml9",
+  "intentId": "intent-0mxdirsra-6j29",
+  "intentRevision": 1,
+  "roleTask": "Reviewer.code",
+  "slug": "incremental-re-review-of-the-repair-in",
+  "objective": "Incremental re-review of the repair in /home/user/holyagent-skills (uncommitted working-tree diff, also at /tmp/claude-0/s/241117338394/scratchpad/skills-fix.diff) against the open findings in /home/user/holyagent/.git/holyagent/reports/assignment-0mxeow84j-j54b.md and assignment-0mxeow92w-fhka.md; check only that they are closed and the repair adds no regression",
+  "state": "Ready",
+  "scope": [],
+  "constraints": [],
+  "criteria": [
+    {
+      "text": "The two-category Codex relink blocker and the instruction-writing description mismatch are closed, each with evidence (a failing-without-fix test for the relink)",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The repair breaks no earlier passing behavior or test; standalone copies still pass the dependency check",
+      "blocking": true,
+      "dimension": "regressions"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [],
+  "dependencies": [
+    "assignment-0mxepb9d2-vkvb"
+  ],
+  "independentFrom": [
+    "assignment-0mxepb9d2-vkvb"
+  ],
+  "createdAt": "2026-12-08T12:54:44.654Z"
+}
