@@ -4,7 +4,8 @@
   "objective": "Name state files without repeating the record kind the folder already names, and migrate existing state automatically",
   "requirements": [],
   "revision": 1,
-  "state": "Open",
+  "state": "Closed",
+  "closeReason": "Landed in PR #238 with automatic migration of existing state file names.",
   "goal": {
     "criteria": [
       {
