@@ -5,7 +5,7 @@
   "roleTask": "Reviewer.code",
   "slug": "incremental-re-review-of-the-repair-in",
   "objective": "Incremental re-review of the repair in /home/user/holyagent-pinames (uncommitted working-tree diff, also at /tmp/claude-0/s/241117338394/scratchpad/pinames-fix.diff) against the open blocker in /home/user/holyagent/.git/holyagent/reports/assignment-0mxeow794-ru0d.md; check only that the blocker is closed and the repair adds no regression",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [],
   "constraints": [],
   "criteria": [
@@ -32,7 +32,24 @@
     "agentId": "workflow:wf_5d5930c3-af1/assignment-0mxepcw9h-2hrg",
     "model": "sonnet",
     "effort": "high",
-    "startedAt": "2026-12-08T13:03:38.334Z"
+    "startedAt": "2026-12-08T13:03:38.334Z",
+    "finishedAt": "2026-12-08T13:46:33.116Z"
+  },
+  "result": "result: The suspended-alias blocker is closed and no regression found. Nothing blocks merge; optional notes below.\n\nchanged: none (read-only). Scratch copy at /tmp/claude-0/s/241117338394/scratchpad/rr and src.diff in the same directory.\n\nchecks:\n- Built-in `/code-review`, target = the diff file /tmp/claude-0/s/241117338394/scratchpad/pinames-fix.diff. It ran forked, so I could not confirm the skill text is the built-in's. It returned 4 findings, classified below.\n- `bun test packages/integrations/pi` in /home/user/holyagent-pinames (with the repair) -> exit 0, 649 pass, 0 fail.\n- New test against the pre-repair `extension.ts`, in a scratch copy with only the src reverted -> FAILS at extension.test.ts:2901. The `Tool names in this session: call Agent...` note is missing, which is the old behavior. With the repair it passes.\n- `oxfmt --check` and `oxlint` on the two changed src/test files -> exit 0.\n- Not run: `mise run verify` (full type-check, full lint), real Pi behavior.\n\nblockers: none\n\nquestions: none\n\nnotes (all optional):\n- Fix verified by reading and test: the repair filters `ownedAliases` out of the listed names while `aliasesAllowed` is false. `suspendAliases()` runs at collect start, and `aliasesAllowed` is set only by a successful collect with `aliases === true`. A suspended alias therefore counts as missing and the note appears, and it goes once a collect succeeds again. The new test asserts both, with a direct-exposure target.\n- Built-in finding 1 (codemode or deferred target while the alias is suspended): the claim is that the suspended alias's `prepareLoadout` still hides the original's declaration. It depends on whether Pi applies `prepareLoadout` for an inactive tool. I could not verify that without a real Pi, and the same behavior existed before this repair. Pre-existing, not a blocker. No test covers a non-direct target.\n- Built-in finding 2 (specialist path scans the whole `given`, so a backticked `agent` in the user's AGENTS.md can trigger the note): nit. The new code comment states this limit. The root path, which was the optional finding 3 of the earlier review, is now fixed.\n- Built-in finding 3 (no test pins the root-fragment-only scan or the specialist fallback): nit. The repair adds no test for either.\n- Built-in finding 4 (dist not rebuilt): rejected. `git status` shows `dist/extensions/holyagent.js` modified in the working tree, and its diff carries the same change as src (`rootText`, `named`, the `aliasesAllowed` filter). The root still has to commit it.\n\nevidence:\nThe suspended-alias blocker is closed: the note appears while aliases are suspended and not while active, with a test that fails without the fix: PASS. The src change is in `packages/integrations/pi/src/extension.ts` around lines 1959-1990. The new test is at `packages/integrations/pi/tests/extension.test.ts:2868`. The test fails on the reverted src (scratch run, exit 1, note missing) and passes with the repair. The note being absent while the alias is active is asserted in the same test after recollect and in the existing \"adds no note when every listed original has its alias\" test. The unit tests for `aliasFallbackNote` are unchanged.\nThe repair breaks no earlier passing behavior or test in the Pi integration: PASS. `bun test packages/integrations/pi` -> exit 0, 649 pass, 0 fail. The diff touches only the note computation in `before_agent_start`, plus the matching dist bundle and the new test. The prompt text itself is unchanged, since `rooted` and `given` are computed as before. The note is added only when `named` is defined, which for a root now means the root fragment alone. Gates and alias registration are untouched.\n",
+  "acceptance": {
+    "revision": 7,
+    "rationale": "Re-review found the blockers closed with no regression",
+    "criteria": [
+      {
+        "criterion": "The suspended-alias blocker is closed: the note appears while aliases are suspended and not while active, with a test that fails without the fix",
+        "support": "PASS. The src change is in `packages/integrations/pi/src/extension.ts` around lines 1959-1990. The new test is at `packages/integrations/pi/tests/extension.test.ts:2868`. The test fails on the reverted src (scratch run, exit 1, note missing) and passes with the repair. The note being absent while the alias is active is asserted in the same test after recollect and in the existing \"adds no note when every listed original has its alias\" test. The unit tests for `aliasFallbackNote` are unchanged."
+      },
+      {
+        "criterion": "The repair breaks no earlier passing behavior or test in the Pi integration",
+        "support": "PASS. `bun test packages/integrations/pi` -> exit 0, 649 pass, 0 fail. The diff touches only the note computation in `before_agent_start`, plus the matching dist bundle and the new test. The prompt text itself is unchanged, since `rooted` and `given` are computed as before. The note is added only when `named` is defined, which for a root now means the root fragment alone. Gates and alias registration are untouched."
+      }
+    ],
+    "evidence": []
   },
   "createdAt": "2026-12-08T12:55:45.750Z"
 }
