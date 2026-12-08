@@ -5,7 +5,7 @@
   "roleTask": "Reviewer.code",
   "slug": "incremental-re-review-of-the-repair-in",
   "objective": "Incremental re-review of the repair in /home/user/holyagent-minver (uncommitted working-tree diff, also at /tmp/claude-0/s/241117338394/scratchpad/minver-fix.diff) against the open blocker in /home/user/holyagent/.git/holyagent/reports/assignment-0mxeow9yv-rzd8.md; check only that it is closed and the repair adds no regression",
-  "state": "Ready",
+  "state": "Running",
   "scope": [],
   "constraints": [],
   "criteria": [
@@ -28,5 +28,10 @@
   "independentFrom": [
     "assignment-0mxepco4m-s81k"
   ],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "high",
+    "startedAt": "2026-12-08T13:03:39.814Z"
+  },
   "createdAt": "2026-12-08T12:55:47.501Z"
 }
