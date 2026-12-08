@@ -118,7 +118,9 @@ const options = (overrides: Partial<BrowserServerOptions> = {}): BrowserServerOp
   chromium: "/opt/pw-browsers/chromium",
   chromiumFix: CHROMIUM_FIX,
   server: BROWSER_USE_MCP_SERVER,
-  readyTimeoutMs: 50,
+  // A wall-clock budget: the fakes answer at once, but a loaded runner (Windows CI) can take more
+  // than tens of milliseconds to schedule the polls. Tests of the timeout itself set their own.
+  readyTimeoutMs: 5_000,
   pollMs: 1,
   ...overrides,
 })

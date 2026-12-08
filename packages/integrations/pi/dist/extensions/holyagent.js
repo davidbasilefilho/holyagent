@@ -34613,7 +34613,7 @@ var STATE_ONLY_TOOLS = new Map([
 ]);
 var isStateOnlyTool = (toolName, source, mcp) => {
   const name = STATE_ONLY_TOOLS.get(toolName);
-  return !mcp && name !== undefined && source === piPackageSource(name);
+  return !mcp && name !== undefined && source !== undefined && piPackageSourceMatches(name, source);
 };
 var classify = (call, root, traits = {}, host = currentHost()) => {
   if (SHELL_TOOLS2.has(call.toolName)) {
@@ -35539,7 +35539,7 @@ var registerCodex = (pi, host) => {
   });
 };
 
-var SUBAGENT_SOURCE = piPackageSource("@tintinweb/pi-subagents");
+var SUBAGENT_PACKAGE = "@tintinweb/pi-subagents";
 var reportsToolExposure = (pi) => {
   try {
     return pi.getAllTools().some((tool) => tool.exposure !== undefined);
@@ -35550,7 +35550,7 @@ var reportsToolExposure = (pi) => {
 var subagentEventsKnown = (pi) => {
   try {
     const agent = pi.getAllTools().find((tool) => tool.name === "Agent");
-    return agent === undefined || agent.sourceInfo?.origin === "package" && agent.sourceInfo.source === SUBAGENT_SOURCE;
+    return agent === undefined || agent.sourceInfo?.origin === "package" && piPackageSourceMatches(SUBAGENT_PACKAGE, agent.sourceInfo.source);
   } catch {
     return false;
   }

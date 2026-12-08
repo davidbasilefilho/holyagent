@@ -1,9 +1,9 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent"
 
-import { piPackageSource } from "../../../runtime/src/config/pi-packages.ts"
+import { piPackageSourceMatches } from "../../../runtime/src/config/pi-packages.ts"
 
 /** The package whose `subagents:*` lifecycle events the reminder and the wait tool read. */
-const SUBAGENT_SOURCE = piPackageSource("@tintinweb/pi-subagents")
+const SUBAGENT_PACKAGE = "@tintinweb/pi-subagents"
 
 /**
  * Whether Pi reports a loadout exposure (`direct`, `codemode`, `hidden` and the like) for its
@@ -22,16 +22,18 @@ export const reportsToolExposure = (pi: ExtensionAPI): boolean => {
 
 /**
  * Whether the `subagents:*` lifecycle events can be trusted to cover every agent. They come from
- * the pinned subagent package, not from Pi, so the events are known when no `Agent` tool exists (no
- * agent can run) or when it comes from that package. An `Agent` tool from another source, or a tool
- * list that cannot be read, may run agents that publish nothing here, so it counts as unknown.
+ * the subagent package, not from Pi, so the events are known when no `Agent` tool exists (no agent
+ * can run) or when it comes from that package at a release inside its range. An `Agent` tool from
+ * another source, or a tool list that cannot be read, may run agents that publish nothing here, so
+ * it counts as unknown.
  */
 export const subagentEventsKnown = (pi: ExtensionAPI): boolean => {
   try {
     const agent = pi.getAllTools().find((tool) => tool.name === "Agent")
     return (
       agent === undefined ||
-      (agent.sourceInfo?.origin === "package" && agent.sourceInfo.source === SUBAGENT_SOURCE)
+      (agent.sourceInfo?.origin === "package" &&
+        piPackageSourceMatches(SUBAGENT_PACKAGE, agent.sourceInfo.source))
     )
   } catch {
     return false

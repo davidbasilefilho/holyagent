@@ -70,10 +70,10 @@ Add `--device-access on` to the same local user setup to prepare the [T3 Device 
 [browser-use](https://github.com/browser-use/browser-use) (`browser-use` on PyPI, MIT, required as `>=1.0.0,<2.0.0`, 1.0.0 being the newest stable release when it was chosen; Python 3.11 or newer) ships a stdio MCP server, `browser-use --cli-mcp`, with direct browser tools and no agent of its own: no LLM key is needed. HolyAgent launches it as
 
 ```
-uvx --no-config --default-index https://pypi.org/simple --from browser-use==1.0.0 browser-use --cli-mcp
+uvx --no-config --default-index https://pypi.org/simple --from 'browser-use>=1.0.0,<2.0.0' browser-use --cli-mcp
 ```
 
-- **What it needs.** [uv](https://docs.astral.sh/uv/) (`uvx`), which fetches the pinned release and provides the Python 3.11 or newer it requires, and a Chromium on the machine. Node.js, `npx` and a display are not needed.
+- **What it needs.** [uv](https://docs.astral.sh/uv/) (`uvx`), which fetches the newest release in that range and provides the Python 3.11 or newer it requires, and a Chromium on the machine. Node.js, `npx` and a display are not needed.
 - **It attaches to a browser; it does not start one.** `--cli-mcp` drives a Chrome that is already running and reachable on a DevTools URL (`BU_CDP_URL`). So the extension registers `holyagent browser-server` and not `uvx` itself: Pi's MCP configuration takes a fixed command, and the browser has to exist, with its own port and profile, before the server starts and be gone after it ends. The command (`cli/browser-server.ts`, `pi/browser-launch.ts`) does, in order:
   1. installs handlers for `SIGINT`, `SIGTERM` and `SIGHUP`, which stay until cleanup is done;
   2. creates a temporary directory for the run;

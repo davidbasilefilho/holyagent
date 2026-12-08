@@ -12,7 +12,7 @@ HolyAgent reads `.holyagent/config.json` in the project and `~/.holyagent/config
 - a `claude` section, read only by the Claude plugin (it holds no option yet, and an empty object is valid);
 - settings common to both hosts, outside both sections: today the `vcs` section ([commit-authorship.md](../commit-authorship.md)).
 
-The file is the one place that sets the Pi integration's options, which functionality is on, and the model provider. Turning a function or the provider on or off turns on or off the existing Pi extensions and packages that supply it, and a disabled one is neither loaded nor required. The schema is `packages/runtime/src/config/schema.ts` (the `Config` schema, with every default in it); `piPackages(config)` in `packages/runtime/src/config/packages.ts` returns the package sources a config must load, each `npm:<name>@<version>` at the exact release pinned in `packages/core/src/config/pi-packages.json`.
+The file is the one place that sets the Pi integration's options, which functionality is on, and the model provider. Turning a function or the provider on or off turns on or off the existing Pi extensions and packages that supply it, and a disabled one is neither loaded nor required. The schema is `packages/runtime/src/config/schema.ts` (the `Config` schema, with every default in it); `piPackages(config)` in `packages/runtime/src/config/packages.ts` returns the package sources a config must load, each `npm:<name>@<range>` at the minimum-version range recorded in `packages/core/src/config/pi-packages.json`.
 
 Rules for the file:
 

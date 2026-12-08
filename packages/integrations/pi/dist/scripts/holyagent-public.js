@@ -38216,7 +38216,7 @@ var BROWSER_SERVER_COMMANDS = [
     summary: "Run the headless screen capability's browser-use MCP server against a headless Chromium this command starts, then remove the Chromium and its temporary directories",
     notes: [
       "stdin, stdout and stderr are the MCP server's own, so a host runs this command as a stdio MCP server; the exit code is the server's",
-      "the server is `uvx` at the pin of pypi-packages.json with no uv config and the public PyPI index (see docs/pi/screen.md); telemetry is off and its state is temporary"
+      "the server is `uvx` at the version range of pypi-packages.json with no uv config and the public PyPI index (see docs/pi/screen.md); telemetry is off and its state is temporary"
     ],
     flags: {},
     stateless: true,
