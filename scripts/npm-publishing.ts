@@ -523,8 +523,30 @@ export const reportSuperseded = (error: Superseded, output: string | undefined) 
     })
   })
 
+/**
+ * Settle a publication for the workflow. A superseded run is reported as skipped only when
+ * `allowSuperseded` holds, which the workflow grants to the first package of a step alone: once
+ * that package is written, a head that moves before the next one is a partial write and fails.
+ */
+export const settlePublication = (
+  publication: Effect.Effect<void, PublishError | Superseded | Schema.SchemaError>,
+  allowSuperseded: boolean,
+  output: string | undefined,
+) =>
+  publication.pipe(
+    Effect.catchTag("Superseded", (error) =>
+      allowSuperseded
+        ? reportSuperseded(error, output)
+        : Effect.fail(
+            new PublishError({
+              detail: `The dev head moved to ${error.head} after this run wrote an earlier package; inspect before retrying`,
+            }),
+          ),
+    ),
+  )
+
 if (import.meta.main) {
-  const [path = "", tag = "", releaseTag = ""] = Bun.argv.slice(2)
+  const [path = "", tag = "", releaseTag = "", mode = ""] = Bun.argv.slice(2)
   const context = {
     repository: process.env["GITHUB_REPOSITORY"] ?? "",
     commit: process.env["GITHUB_SHA"] ?? "",
@@ -532,10 +554,11 @@ if (import.meta.main) {
     tag: releaseTag,
   }
   await Effect.runPromise(
-    publishArtifact(path, tag, context).pipe(
-      Effect.catchTag("Superseded", (error) =>
-        reportSuperseded(error, process.env["GITHUB_OUTPUT"]),
-      ),
+    settlePublication(
+      publishArtifact(path, tag, context),
+      mode !== "--after-write",
+      process.env["GITHUB_OUTPUT"],
+    ).pipe(
       Effect.catch((error) =>
         Console.error(
           `npm publication failed: ${error instanceof PublishError ? error.detail : String(error)}`,

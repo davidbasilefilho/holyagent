@@ -54,7 +54,10 @@ jobs:
           # The standalone package first: a rerun accepts it when it is already published, while the
           # main package refuses an existing version, so it must be the last step that can fail.
           bun scripts/npm-publishing.ts "$RUNNER_TEMP/pi-holyagent-skills-$version.tgz" dev "$tag"
-          bun scripts/npm-publishing.ts "$RUNNER_TEMP/holyagent-$version.tgz" dev "$tag"
+          # Only the first package may end the run as superseded, before anything is written; after
+          # it, a moved head is a partial write and fails.
+          if grep -qx 'superseded=true' "$GITHUB_OUTPUT"; then exit 0; fi
+          bun scripts/npm-publishing.ts "$RUNNER_TEMP/holyagent-$version.tgz" dev "$tag" --after-write
       - name: Transfer published package
         if: ${{ steps.publish.outputs.superseded != 'true' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -83,6 +86,9 @@ jobs:
       - name: Install verification dependencies
         run: bun install --frozen-lockfile --ignore-scripts
       - name: Reconcile the previous protected dev prerelease
+        # A superseded run's commit is no longer the dev head, which this reconciliation requires;
+        # the newer head's run reconciles its own predecessor.
+        if: ${{ needs.publish.outputs.superseded != 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}
           PREVIOUS_DEV: ${{ github.event.before }}

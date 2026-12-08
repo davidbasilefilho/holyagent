@@ -12,6 +12,7 @@ import {
   PublishError,
   readbackAttempts,
   reportSuperseded,
+  settlePublication,
   Superseded,
 } from "./npm-publishing.ts"
 import { DevPublicationError, type verifyDevPublication } from "./verify-dev-publication.ts"
@@ -623,6 +624,40 @@ describe("protected dev publication recovery", () => {
     }
   })
 
+  test("a run is superseded only before its first package is written", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "npm-settle-"))
+    try {
+      const output = join(dir, "github-output")
+      const superseded = Effect.fail(new Superseded({ head: other }))
+      await Effect.runPromise(settlePublication(superseded, true, output))
+      expect(await Bun.file(output).text()).toBe("superseded=true\n")
+      const partial = await Effect.runPromiseExit(settlePublication(superseded, false, output))
+      expect(partial).toMatchObject({
+        _tag: "Failure",
+        cause: {
+          reasons: [
+            {
+              error: {
+                _tag: "PublishError",
+                detail: expect.stringContaining("after this run wrote an earlier package"),
+              },
+            },
+          ],
+        },
+      })
+      expect(await Bun.file(output).text()).toBe("superseded=true\n")
+      const failed = await Effect.runPromiseExit(
+        settlePublication(Effect.fail(new PublishError({ detail: "denied" })), true, output),
+      )
+      expect(failed).toMatchObject({
+        _tag: "Failure",
+        cause: { reasons: [{ error: { _tag: "PublishError", detail: "denied" } }] },
+      })
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
   test("records a superseded run as a step output beside the outputs already written", async () => {
     const dir = mkdtempSync(join(tmpdir(), "npm-superseded-"))
     try {
@@ -632,6 +667,7 @@ describe("protected dev publication recovery", () => {
       await Effect.runPromise(reportSuperseded(new Superseded({ head: other }), output))
       expect(await Bun.file(output).text()).toBe("earlier=1\nsuperseded=true\nsuperseded=true\n")
       await Effect.runPromise(reportSuperseded(new Superseded({ head: other }), undefined))
+      expect(await Bun.file(output).text()).toBe("earlier=1\nsuperseded=true\nsuperseded=true\n")
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
