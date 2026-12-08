@@ -1,0 +1,67 @@
+{
+  "id": "assignment-0mxent577-m0k0",
+  "intentId": "intent-0mxdhjgpv-w5re",
+  "intentRevision": 7,
+  "roleTask": "Worker.implementation",
+  "slug": "in-worktree-home-user-holyagent-pinames",
+  "objective": "In worktree /home/user/holyagent-pinames (branch feat/pi-snake-case-tools, from origin/dev), make every tool name HolyAgent's Pi instructions, CLI output and extension name follow Pi's own snake_case scheme (read, bash, edit, get_subagent_result, steer_subagent), so the root and specialists call agent, subagent_workflow and fff_multi_grep instead of Agent, SubagentWorkflow and fff-multi-grep",
+  "state": "Running",
+  "scope": [],
+  "constraints": [
+    "qualquer coisa que usa outra assinatura não deve entrar",
+    "Make no git writes; report changed paths and leave a diff file at /tmp/claude-0/s/241117338394/scratchpad/pinames.diff"
+  ],
+  "criteria": [
+    {
+      "text": "no pi se puder deixar tudo com o mesmo naming scheme. creio que SubagentWorkflow não segue o naming scheme do resto dos seus equivalentes no pi — every tool name the Pi root prompt, the Pi family instructions (root/dispatch.md, root/workflows.md and any other file naming them), PI_WORDS and the Pi extension's own guidance give the model is snake_case: agent, subagent_workflow, get_subagent_result, steer_subagent, fff_multi_grep",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The names given to the model are names it can call: the snake_case aliases are registered wherever HolyAgent's Pi integration runs with its required packages (today registerToolAliases in packages/integrations/pi/src/tool-aliases.ts registers them only when the host reports tool exposure); either make the alias always available on supported Pi hosts or make the prompt name the original only when the alias is not registered, and say which in the report with the reason",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Every check that matches a tool call by name (the workflow script validator interception in the Pi extension, record and reconcile, the agent prefix, alias canonicalization through canonicalPiToolName) accepts both the alias and the original, so a call through either name is still validated and recorded",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "Tests cover the snake_case names in the generated Pi prompt and PI_WORDS output, and the interception of a workflow script submitted through subagent_workflow; each new test fails without the change",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "Behavior text changes go through the requirements tree for every family in FAMILIES with coverage entries (repository requirements skill); Effect and Schema rules of AGENTS.md hold; mise run build leaves no drift and mise run check, lint, fmt:check and the touched tests pass from the worktree root",
+      "blocking": true,
+      "dimension": "repo-standards"
+    },
+    {
+      "text": "No change to the external packages' own tool names or to Claude Code or Codex wording",
+      "blocking": false,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "packages/integrations/pi",
+    "packages/runtime/src",
+    "packages/core/src",
+    "packages/runtime/tests",
+    "packages/core/tests",
+    "docs"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "serves": [
+    "c24"
+  ],
+  "specialist": {
+    "agentId": "ad6199438742ca77e",
+    "model": "sonnet",
+    "effort": "high",
+    "startedAt": "2026-12-08T12:12:24.595Z"
+  },
+  "createdAt": "2026-12-08T12:12:24.595Z"
+}
