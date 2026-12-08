@@ -242,7 +242,9 @@ describe("publication authority", () => {
       ({ name }) => name === "Reconcile the current protected dev prerelease",
     )
     const download = release?.steps?.find(({ name }) => name === "Download published package")
-    expect(download?.if).toBe("${{ !cancelled() && needs.publish.result == 'success' }}")
+    expect(download?.if).toBe(
+      "${{ !cancelled() && needs.publish.result == 'success' && needs.publish.outputs.superseded != 'true' }}",
+    )
     expect(current?.if).toBe(
       "${{ !cancelled() && needs.publish.result == 'success' && steps.current-package.outcome == 'success' }}",
     )

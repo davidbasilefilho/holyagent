@@ -15,6 +15,9 @@ jobs:
     permissions:
       contents: read
       id-token: write
+    outputs:
+      # A newer protected dev head replaced this commit before any npm write, so nothing was published.
+      superseded: ${{ steps.publish.outputs.superseded }}
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -41,6 +44,7 @@ jobs:
             )
           done
       - name: Publish package
+        id: publish
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -52,6 +56,7 @@ jobs:
           bun scripts/npm-publishing.ts "$RUNNER_TEMP/pi-holyagent-skills-$version.tgz" dev "$tag"
           bun scripts/npm-publishing.ts "$RUNNER_TEMP/holyagent-$version.tgz" dev "$tag"
       - name: Transfer published package
+        if: ${{ steps.publish.outputs.superseded != 'true' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: npm-package
@@ -84,7 +89,7 @@ jobs:
         run: bun scripts/dev-prerelease-recovery.ts previous "$PREVIOUS_DEV"
       - name: Download published package
         id: current-package
-        if: ${{ !cancelled() && needs.publish.result == 'success' }}
+        if: ${{ !cancelled() && needs.publish.result == 'success' && needs.publish.outputs.superseded != 'true' }}
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: npm-package

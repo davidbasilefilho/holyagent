@@ -11,6 +11,8 @@ import {
   publishArtifact,
   PublishError,
   readbackAttempts,
+  reportSuperseded,
+  Superseded,
 } from "./npm-publishing.ts"
 import { DevPublicationError, type verifyDevPublication } from "./verify-dev-publication.ts"
 
@@ -176,6 +178,45 @@ describe("packed npm publication", () => {
           ["view", "test-publish-artifact@1.2.3-dev-0123456", "--json"],
         ])
       }
+      // A newer push to dev supersedes the run before it writes: it publishes nothing and is not an
+      // error. A head that does not descend from the run's commit, or cannot be compared, still is.
+      const superseded = await exercise(
+        [...absent(), devHead(other), Response.json({ status: "ahead" })],
+        [missing, ok()],
+      )
+      expect(superseded.result).toMatchObject({
+        _tag: "Failure",
+        cause: { reasons: [{ error: { _tag: "Superseded", head: other } }] },
+      })
+      expect(superseded.calls.map(([command]) => command)).toEqual(["view"])
+      expect(superseded.urls.at(-1)).toEndWith(`/compare/${commit}...${other}`)
+      for (const comparison of [
+        Response.json({ status: "diverged" }),
+        Response.json({ status: "behind" }),
+        new Response("", { status: 404 }),
+      ]) {
+        const result = await exercise([...absent(), devHead(other), comparison], [missing, ok()])
+        expect(result.result).toMatchObject({
+          _tag: "Failure",
+          cause: {
+            reasons: [
+              {
+                error: {
+                  _tag: "PublishError",
+                  detail: expect.stringContaining("The dev head moved"),
+                },
+              },
+            ],
+          },
+        })
+        expect(result.calls.map(([command]) => command)).toEqual(["view"])
+      }
+      const latest = await exercise(
+        [...absent(), devHead(other), Response.json({ status: "ahead" })],
+        [missing, ok()],
+        "latest",
+      )
+      expect(latest.calls.map(([command]) => command)).toEqual(["view", "publish"])
       for (const after of [
         [devTag("unexpected"), devHead()],
         [devTag(), devHead(other)],
@@ -577,6 +618,20 @@ describe("protected dev publication recovery", () => {
       expect(drift.calls).toEqual([view, publish])
       expect(drift.verified).toEqual([])
       expect(drift.waits).toBe(1)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  test("records a superseded run as a step output beside the outputs already written", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "npm-superseded-"))
+    try {
+      const output = join(dir, "github-output")
+      writeFileSync(output, "earlier=1\n")
+      await Effect.runPromise(reportSuperseded(new Superseded({ head: other }), output))
+      await Effect.runPromise(reportSuperseded(new Superseded({ head: other }), output))
+      expect(await Bun.file(output).text()).toBe("earlier=1\nsuperseded=true\nsuperseded=true\n")
+      await Effect.runPromise(reportSuperseded(new Superseded({ head: other }), undefined))
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
