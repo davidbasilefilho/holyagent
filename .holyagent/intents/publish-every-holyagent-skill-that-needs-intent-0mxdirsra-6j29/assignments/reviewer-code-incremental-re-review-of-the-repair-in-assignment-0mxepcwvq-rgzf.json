@@ -5,7 +5,7 @@
   "roleTask": "Reviewer.code",
   "slug": "incremental-re-review-of-the-repair-in",
   "objective": "Incremental re-review of the repair in /home/user/holyagent-skills (uncommitted working-tree diff, also at /tmp/claude-0/s/241117338394/scratchpad/skills-fix.diff) against the open findings in /home/user/holyagent/.git/holyagent/reports/assignment-0mxeow84j-j54b.md and assignment-0mxeow92w-fhka.md; check only that they are closed and the repair adds no regression",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [],
   "constraints": [],
   "criteria": [
@@ -32,7 +32,24 @@
     "agentId": "workflow:wf_5d5930c3-af1/assignment-0mxepcwvq-rgzf",
     "model": "sonnet",
     "effort": "high",
-    "startedAt": "2026-12-08T13:03:39.106Z"
+    "startedAt": "2026-12-08T13:03:39.106Z",
+    "finishedAt": "2026-12-08T13:46:33.984Z"
+  },
+  "result": "result: Both blockers are closed and the repair adds no regression. `mise run verify` passes on the working tree, and the new relink test fails without the fix. No new blockers.\n\nchanged: none. I only read the repair in /home/user/holyagent-skills. Scratch copies are under /tmp/claude-0/s/241117338394/scratchpad (wt2, dev0).\n\nchecks:\n- Built-in `/code-review medium <diff path>` ran through the Skill tool.\n  - It loaded as the built-in. It could only see the diff file, not the checkout. It returned 2 findings rated important and 3 rated nit.\n  - assets.ts:152, \"missing import\" (important): REJECTED. `SKILL_CATEGORIES` is imported at assets.ts:10 and `entry` is defined at line 66. `slice(1)` drops only the manifest, which is index 0 of `codexMarketplaceFiles`. The tests pass.\n  - setup.ts:379, \"magic `slice(0, 2)`\" (important): rated optional. `layoutsOf` returns `[current, current+retiredWorkflow, legacy, previousWay]`. The first two are the right pair for this layout. The last two would be meaningless for it.\n  - setup-skill.md, \"no longer proactive\" (nit): optional. This was my own earlier finding, since the skill cannot load when the plugin is not visible.\n  - skill-catalog.ts, \"dropped briefing workflow\" (nit): REJECTED. The body never held that workflow, and `grep -r \"briefing workflow\"` now finds no match anywhere in the tree.\n  - Test fixture, `rm` without `force` (nit): optional. The fixture passes, and the layout is checked by the code's own exact path-count match.\n- `bun test packages/runtime/tests/setup-codex-marketplace-upgrade.test.ts` in the worktree: exit 0, 47 pass, 3 skip, 0 fail. This includes the new `two-category` case.\n- Fail-without-fix: I copied the worktree to scratch and deleted only the `...layoutsOf(codexTwoCategoryMarketplaceFiles()).slice(0, 2),` line from `setup.ts`.\n  - Result: 46 pass, 1 fail. The only failure is \"a verified two-category HolyAgent marketplace is relinked...\", with \"Codex already has a different marketplace named holyagent-local ... kept it unchanged\".\n- `bunx --no-install mise run verify` in the worktree: exit 0, 4949 pass, 15 skip, 0 fail across 218 files. This covers check, lint, fmt:check and test.\n  - The tree still has the same 51 changed paths afterwards.\n- Layout fidelity: I extracted origin/dev and compared its `codexMarketplaceFiles()` with the new `codexTwoCategoryMarketplaceFiles()`.\n  - The file path sets are identical, and `marketplace.json` is byte-identical.\n  - The only content differences are the holyagent plugin's `dev-server` and `instruction-writing` skills, which this repair changes on purpose. The proof matches on path set and manifest only.\n  - On origin/dev, `dev-server` was not in the design plugin (it was root-internal). Dropping it, the setup skill, and the delivery and prompting plugins therefore matches the old two-category layout.\n- Not run: a real `codex` install against the old layout. The upgrade fixture is reconstructed with the current code, not a real 0.4.5-dev install.\n\nblockers: none\n\nquestions: none\n\nnotes:\n- Optional: `setup.ts:379` `.slice(0, 2)` has no comment saying why it takes only the first two layouts. Naming the two layouts would be clearer.\n- Optional: `setup-skill.md` no longer says to load the skill when setup is incomplete. It now triggers only when the user asks to finish, repair or review setup. This is a deliberate trade-off, since the skill cannot load when the plugin is missing.\n- Optional: the other doc findings from the earlier round are fixed, at the lines I checked. `docs/decisions.md` no longer says \"byte for byte\" and now names the `dev-server` description change. The \"not published on their own\" wording was updated.\n\nevidence:\nThe two-category Codex relink blocker and the instruction-writing description mismatch are closed, each with evidence (a failing-without-fix test for the relink): Closed.\n- Relink: `setup.ts` `priorMarketplaceProof` now includes `layoutsOf(codexTwoCategoryMarketplaceFiles()).slice(0, 2)`. The new `two-category` case in `setup-codex-marketplace-upgrade.test.ts` passes (47 pass, 0 fail). Without the one line it fails with the `marketplaceConflict` message (46 pass, 1 fail, scratch copy /tmp/claude-0/s/241117338394/scratchpad/wt2).\n- Description: the `SKILL_DESCRIPTIONS[\"instruction-writing\"]` entry in `skill-catalog.ts` now ends \"Holds the writing rules for that text.\" The \"briefing workflow for individual assignments\" clause is gone from the whole tree (grep finds no match). The `requirements` source adds \"promise in the description only what the body holds\".\nThe repair breaks no earlier passing behavior or test; standalone copies still pass the dependency check: Met.\n- `bunx --no-install mise run verify` -> exit 0, 4949 pass, 0 fail. This includes `scripts/standalone-parity.test.ts`, the standalone dependency check, the Codex `assets.test.ts` and the runtime upgrade tests.\n- The existing `current`, `dev-build`, `three-skill` and `previous-way` upgrade cases are unchanged and still pass.\n",
+  "acceptance": {
+    "revision": 1,
+    "rationale": "Re-review found the blockers closed with no regression",
+    "criteria": [
+      {
+        "criterion": "The two-category Codex relink blocker and the instruction-writing description mismatch are closed, each with evidence (a failing-without-fix test for the relink)",
+        "support": "Closed."
+      },
+      {
+        "criterion": "The repair breaks no earlier passing behavior or test; standalone copies still pass the dependency check",
+        "support": "Met."
+      }
+    ],
+    "evidence": []
   },
   "createdAt": "2026-12-08T12:55:46.551Z"
 }
