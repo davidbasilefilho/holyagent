@@ -1,0 +1,50 @@
+{
+  "id": "assignment-0mxepcnhf-d8nw",
+  "intentId": "intent-0mxdirsra-6j29",
+  "intentRevision": 1,
+  "roleTask": "Worker.implementation",
+  "slug": "in-worktree-home-user-holyagent-skills",
+  "objective": "In worktree /home/user/holyagent-skills (branch feat/thematic-skill-plugins), fix the review findings. Diff to /tmp/claude-0/s/241117338394/scratchpad/skills-fix.diff. Reports: /home/user/holyagent/.git/holyagent/reports/assignment-0mxeow84j-j54b.md and assignment-0mxeow92w-fhka.md",
+  "state": "Ready",
+  "scope": [],
+  "constraints": [
+    "Make no git writes (no commit, checkout, stash or reset); report changed paths and leave a diff of your changes at the scratchpad path named in the objective. Generated dist output is rebuilt by the root at commit time: run mise run build to check, but dist files are not yours to own"
+  ],
+  "criteria": [
+    {
+      "text": "Codex setup relinks or adopts a verified earlier HolyAgent marketplace with the two-category layout origin/dev builds (marketplace.json listing holyagent, design and iteration; no setup skill, no delivery or prompting plugins), with an upgrade-test case that fails without the fix",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "instruction-writing's description in every family promises only what its body holds (no briefing workflow for individual assignments, no HolyAgent word 'assignments'), changed through the requirements tree and each family's source, with the generated copies rebuilt",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The standalone dev-server copy names no reviewer role (for example: anyone else who inspects the work uses this target; someone without a shell judges your captures), and the Codex setup skill's description names only cases where the skill can load",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "docs/install/claude-code.md, docs/development.md and docs/decisions.md describe the four plugins and the dev-server description change accurately; mise run build leaves no drift; mise run check, lint, fmt:check, scripts/standalone-parity.test.ts and the skill, codex and integration tests pass",
+      "blocking": true,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "packages/runtime/src/setup/codex",
+    "packages/runtime/src/instructions",
+    "packages/runtime/tests/setup-codex-marketplace-upgrade.test.ts",
+    "packages/integrations/codex/tests",
+    "packages/integrations/claude/tests",
+    "docs/install",
+    "docs/development.md",
+    "docs/decisions.md"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "followUpOf": "assignment-0mxeow84j-j54b",
+  "createdAt": "2026-12-08T12:55:34.371Z"
+}
