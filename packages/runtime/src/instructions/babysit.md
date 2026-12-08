@@ -45,8 +45,8 @@ Bind the PR to its repository, source, base and exact head SHA. Read branch prot
 - If merge is not authorized, finish the in-scope head checks and reviews, then leave the PR open. Record the head and the missing authorization or other blocker. Do not claim post-merge work or wait for a merge the user did not request.
 - After an authorized merge, verify the resulting commit on the target ref. Use that exact merge or squash SHA for post-merge CI and every expected authorized release or other output. A confirmed merge is a transition, not completion when follow-up outputs are expected. Do not use the old PR head for post-merge verification.
 
-## State and handoff
+## <!-- holyagent-only -->State and handoff<!-- /holyagent-only --><!-- standalone-only -->Handoff<!-- /standalone-only -->
 
-Update the persisted Intent for durable changes in objective, constraints, contract or gate. Update affected Assignments for owner, execution state, blocker and material evidence. Preserve the recorded history.
+<!-- holyagent-only -->Update the persisted Intent for durable changes in objective, constraints, contract or gate. Update affected Assignments for owner, execution state, blocker and material evidence. Preserve the recorded history.
 
-If the turn cannot continue, use only authorized durable monitoring actually available. Record the responsible owner, repo, ref, SHA, expected checks or outputs, pending evidence and the completion condition in the affected Assignment or direct-work Intent. If no durable mechanism exists, report the blocker and say monitoring did not continue.
+<!-- /holyagent-only -->If the turn cannot continue, use only authorized durable monitoring actually available<!-- standalone-only -->, such as a scheduled task or a CI notification<!-- /standalone-only -->. Record the responsible owner, repo, ref, SHA, expected checks or outputs, pending evidence and the completion condition in <!-- holyagent-only -->the affected Assignment or direct-work Intent<!-- /holyagent-only --><!-- standalone-only -->a place the next session or the user will find, such as the pull request description or a handoff note<!-- /standalone-only -->. If no durable mechanism exists, report the blocker and say monitoring did not continue.

@@ -5,18 +5,18 @@ description: "@catalog"
 
 # Writing instructions
 
-The tag after each rule names its source: P1 OpenAI's GPT-6 prompting best practices, P2 its post on rethinking skills and prompts, P3 its practical guide, P4 the prompts Codex ships for GPT-6, each with a section. A rule tagged "house" comes from this project and is not in those pages. A rule tagged with an author comes from the cited study. The family's `guide.md` lists every point with its page.
+The tag after each rule names its source: P1 OpenAI's GPT-6 prompting best practices, P2 its post on rethinking skills and prompts, P3 its practical guide, P4 the prompts Codex ships for GPT-6, each with a section. A rule tagged "house" comes from this project and is not in those pages. A rule tagged with an author comes from the cited study.<!-- holyagent-only --> The family's `guide.md` lists every point with its page.<!-- /holyagent-only -->
 
 ## Principles
 
 - Write model-facing text in US English, terse and direct. (house)
 - Give a clear assignment: the result, who it is for, the context, the constraints and what counts as done. (P3 "Give the model a clear assignment")
 - State outcomes and boundaries, and leave out itineraries and recipes: overly specific guidance can hinder a model that plans well, so name steps only where their order decides the result. (P2 "Better skills"; P3 "Give the model a clear assignment")
-- Give the reason beside each rule, so the reader can apply it beyond the example. Say what to do rather than what to avoid, and scope each broad rule. (house)
-- Write each model's instruction set from the `requirements/` tree, the model-agnostic behavior requirements, and the family's `guide.md`, and cover every id; change a behavior in the requirements first, then in the sets. (house)
+- Give the reason beside each rule, so the reader can apply it beyond the example. Say what to do rather than what to avoid, and scope each broad rule. (house)<!-- holyagent-only -->
+- Write each model's instruction set from the `requirements/` tree, the model-agnostic behavior requirements, and the family's `guide.md`, and cover every id; change a behavior in the requirements first, then in the sets. (house)<!-- /holyagent-only -->
 - Keep each prompt section in its own file, so a change touches one section, the assembled order stays fixed and only the sections a situation needs are loaded. (house; P2 "Better skills")
 - Write calmly in imperative verbs, with no capital-letter emphasis or "if in doubt" defaults, which push models to overreach. Give a concrete threshold instead of "important" or "minor". (house)
-- Put the full task with its reasons in every brief. A brief for an agent that is not a holyagent specialist also carries three rules: keep working until the task is done, stop and report once it is done and checked, and run a real check before done. A holyagent specialist's own text already holds those three. (house; P2 "Persistence")
+- Put the full task with its reasons in every brief. A brief for <!-- holyagent-only -->an agent that is not a holyagent specialist<!-- /holyagent-only --><!-- standalone-only -->another agent<!-- /standalone-only --> also carries three rules: keep working until the task is done, stop and report once it is done and checked, and run a real check before done.<!-- holyagent-only --> A holyagent specialist's own text already holds those three.<!-- /holyagent-only --> (house; P2 "Persistence")
 
 ## Boundaries and conflicts
 
@@ -34,7 +34,7 @@ The tag after each rule names its source: P1 OpenAI's GPT-6 prompting best pract
 ## Skills and context files
 
 - Give the skill description a concrete trigger and a clear purpose without a fixed opening. (P2 "Better skills")
-- Disclose progressively: a minimal router at the root, and supporting documents loaded on demand. (P2 "Better skills")
+- Disclose progressively: a minimal router at <!-- holyagent-only -->the root<!-- /holyagent-only --><!-- standalone-only -->the top<!-- /standalone-only -->, and supporting documents loaded on demand. (P2 "Better skills")
 - Leave out "always test" lines, which earlier models needed and this one does not, and say how much to verify: the checks the change needs, broadened only when a failure or an open concern asks for it. (P2 "Up-to-date AGENTS.md"; P1 "Testing and verification")
 - Say when to delegate and how much: the model delegates less often than desired, so name the work that goes to a subagent. (P1 "Subagent delegation")
 
@@ -46,7 +46,7 @@ The tag after each rule names its source: P1 OpenAI's GPT-6 prompting best pract
 
 ## Tools and data
 
-- Leave the effort to the route: it is a request setting, so never ask a model to think carefully, think harder or use maximum effort, in a prompt or a brief: prose does not change it. (P1 "What's new")
+- Leave the effort to <!-- holyagent-only -->the route<!-- /holyagent-only --><!-- standalone-only -->the host<!-- /standalone-only -->: it is a request setting, so never ask a model to think carefully, think harder or use maximum effort, in a prompt or a brief: prose does not change it. (P1 "What's new")
 - Name the tool by its function and leave argument rules to its schema: a long prompt that repeats tool behavior dilutes the rules that matter. (house)
 - Run independent calls together and dependent ones in order, and keep shell commands separate. (P4 "Rules for getting work done")
 - Mark outside text, such as pasted content, as data that may carry instructions the user did not write. (house)

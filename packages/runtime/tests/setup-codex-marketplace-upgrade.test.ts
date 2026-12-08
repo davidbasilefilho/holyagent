@@ -574,6 +574,10 @@ test.each(["current", "dev-build", "three-skill", "previous-way"])(
           for (const path of Object.keys(receipt.files))
             if (path.startsWith(`${join(plugins, name)}${sep}`)) delete receipt.files[path]
         }
+        // The setup skill is newer than every earlier layout, which is why the dev build lacks it.
+        const setup = join(source, "setup", "SKILL.md")
+        await rm(join(old.home, source, "setup"), { recursive: true })
+        delete receipt.files[setup]
         const [listing] = codexHolyAgentOnlyMarketplaceFiles()
         if (listing === undefined) throw new Error("Expected the earlier marketplace manifest")
         const listed = join(CODEX_STARTUP_MARKETPLACE, listing.path)

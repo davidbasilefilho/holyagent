@@ -52,17 +52,19 @@ Use the line exactly as the SessionStart notice, `holyagent doctor` and the `/ho
 
 A skill that needs no root agent, CLI or HolyAgent state installs on its own, without the root, its hooks, its settings or the rest of HolyAgent. The marketplace groups these skills into one plugin per category:
 
-| Plugin      | Skills                                                        |
-| ----------- | ------------------------------------------------------------- |
-| `design`    | `web-design`, `mobile-design`, `desktop-design`, `tui-design` |
-| `iteration` | `hillclimb`                                                   |
+| Plugin      | Skills                                                                      |
+| ----------- | --------------------------------------------------------------------------- |
+| `design`    | `web-design`, `mobile-design`, `desktop-design`, `tui-design`, `dev-server` |
+| `iteration` | `hillclimb`                                                                 |
+| `delivery`  | `babysit`, `user-busy`                                                      |
+| `prompting` | `instruction-writing`                                                       |
 
 ```sh
 claude plugin marketplace add davidbasilefilho/holyagent
 claude plugin install design@holyagent --scope user
 ```
 
-Claude loads each skill by its description, and `/design:web-design` (or `/iteration:hillclimb`) invokes one by hand. Install only the categories you want: each installed skill adds its description to every session. The `holyagent` plugin does not need to be installed, and installing it does not install these plugins; the root plugin ships its own copies of the same skills, which keep the orchestration (a design brief goes to the user through the question tool and checks go to specialists, and `hillclimb` records the criteria and baseline on the Intent), while these plugins' copies name no root, specialist, Intent, Assignment or CLI. The other skills (`babysit`, `dev-server`, `instruction-writing`, `state-mode`, `user-busy`) depend on the root and are not published on their own. If you installed one of the earlier single-skill plugins (such as `hillclimb@holyagent`), uninstall it with `claude plugin uninstall <name>@holyagent` and install its category instead. The plugin formerly named `optimization` is now `iteration`; install it under the new name. [Which skill is which](../owned-skills.md#standalone-skills)
+Claude loads each skill by its description, and `/design:web-design` (or `/iteration:hillclimb`, `/delivery:babysit`) invokes one by hand. Install only the categories you want: each installed skill adds its description to every session. The `holyagent` plugin does not need to be installed, and installing it does not install these plugins; the root plugin ships its own copies of the same skills, which keep the orchestration (a design brief goes to the user through the question tool and checks go to specialists, and `hillclimb` records the criteria and baseline on the Intent), while these plugins' copies name no root, specialist, Intent, Assignment or CLI. The other skills (`babysit`, `dev-server`, `instruction-writing`, `state-mode`, `user-busy`) depend on the root and are not published on their own. If you installed one of the earlier single-skill plugins (such as `hillclimb@holyagent`), uninstall it with `claude plugin uninstall <name>@holyagent` and install its category instead. The plugin formerly named `optimization` is now `iteration`; install it under the new name. [Which skill is which](../owned-skills.md#standalone-skills)
 
 ## Verify the integration
 

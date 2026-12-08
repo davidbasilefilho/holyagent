@@ -10,12 +10,12 @@ The tag after each rule names where it comes from: a Z.ai page (the Coding Plan 
 ## Principles
 
 - Write model-facing text in US English, terse and direct. (house)
-- Say what you want explicitly: name the action, the format and the threshold, so the reader does not have to guess. State the task as goal, context, constraints and what done looks like: structured input reduces guesswork. (Z.ai best-practice page "Context Matters More Than Prompting Tricks"; the rest is house)
-- Write each model's instruction set from the `requirements/` tree, the model-agnostic behavior requirements, and the family's `guide.md`, and cover every id; change a behavior in the requirements first, then in the sets. (house)
+- Say what you want explicitly: name the action, the format and the threshold, so the reader does not have to guess. State the task as goal, context, constraints and what done looks like: structured input reduces guesswork. (Z.ai best-practice page "Context Matters More Than Prompting Tricks"; the rest is house)<!-- holyagent-only -->
+- Write each model's instruction set from the `requirements/` tree, the model-agnostic behavior requirements, and the family's `guide.md`, and cover every id; change a behavior in the requirements first, then in the sets. (house)<!-- /holyagent-only -->
 - Keep each prompt section in its own file, so a change touches one section, the assembled order stays fixed and only the sections a situation needs are loaded. (house)
 - Give the full task, intent and constraints, with the reason beside each rule, so the reader can apply it beyond the example. Say what to do rather than what to avoid, and scope each broad rule. (Z.ai best-practice page, for the full context; the positive phrasing is house)
 - Write calmly in imperative verbs, with no capital-letter emphasis or "if in doubt" defaults, which push models to overreach. Give a concrete threshold instead of "important" or "minor". (house)
-- Put the full task with its reasons in every brief. A brief for an agent that is not a holyagent specialist also carries three rules: keep working until the task is done, stop and report once it is done and checked, and run a real check before done. A holyagent specialist's own text already holds those three. (house)
+- Put the full task with its reasons in every brief. A brief for <!-- holyagent-only -->an agent that is not a holyagent specialist<!-- /holyagent-only --><!-- standalone-only -->another agent<!-- /standalone-only --> also carries three rules: keep working until the task is done, stop and report once it is done and checked, and run a real check before done.<!-- holyagent-only --> A holyagent specialist's own text already holds those three.<!-- /holyagent-only --> (house)
 
 ## Prompt shape
 
@@ -31,7 +31,7 @@ The tag after each rule names where it comes from: a Z.ai page (the Coding Plan 
 
 ## Reasoning and tools
 
-- Leave thinking effort to the route: thinking is forced on and cannot be disabled, and `reasoning_effort` (low, high or max, default max) is set with the request, so never ask a model to think carefully, think harder, think less or use maximum effort, in a prompt or a brief: prose does not change it. (Z.ai thinking-mode page; GLM-5.4 migration page)
+- Leave thinking effort to <!-- holyagent-only -->the route<!-- /holyagent-only --><!-- standalone-only -->the request setting<!-- /standalone-only -->: thinking is forced on and cannot be disabled, and `reasoning_effort` (low, high or max, default max) is set with the request, so never ask a model to think carefully, think harder, think less or use maximum effort, in a prompt or a brief: prose does not change it. (Z.ai thinking-mode page; GLM-5.4 migration page)
 - Ask for a short explanation or summary of actions, not the reasoning. The reasoning arrives in its own `reasoning_content` field, and the answer carries the conclusion and its evidence. (Z.ai thinking-mode page; the refusal risk of asking for reasoning is from the Claude set, by inference)
 - Require a real check before "done" for runnable changes, not a syntax-only check or one that failed to start, and have the reader name any check it did not run. (house; Z.ai best-practice page lists failing build and test commands among the causes that look like poor model output)
 - Leave out text that discourages tool use. `tool_choice` supports only `auto`, so no request setting can force a lookup: tell the reader to look up facts that may have changed (versions, flags, limits, prices) even when it feels sure, without searching every question. (Z.ai function-calling page "tool_choice"; the instruction as the stand-in is inference)

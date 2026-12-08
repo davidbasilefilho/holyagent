@@ -5,15 +5,15 @@ description: "@catalog"
 
 # Render targets
 
-Visual specialists that each start their own app collide on ports, sockets and emulators and waste minutes on startup, so one target per platform serves the whole piece of visual work. Detect the platform, never assume it. Every tool named below is an interchangeable example: use what the project and the machine provide. The host's browser, preview and device tools belong to the visual specialists and exist only when the host enables them.
+<!-- holyagent-only -->Visual specialists that each start<!-- /holyagent-only --><!-- standalone-only -->Parallel sessions that each start<!-- /standalone-only --> their own app collide on ports, sockets and emulators and waste minutes on startup, so one target per platform serves the whole piece of visual work. Detect the platform, never assume it. Every tool named below is an interchangeable example: use what the project and the machine provide. The host's browser, preview and device tools belong to <!-- holyagent-only -->the visual specialists<!-- /holyagent-only --><!-- standalone-only -->whoever captures or reviews the visual work<!-- /standalone-only --> and exist only when the host enables them.
 
 ## Detect
 
-Have Worker.operations find the platform and stack from the project (manifests, build files, the documented run command) and record the signal it used. A project with several platforms gets one target each.
+<!-- holyagent-only -->Have Worker.operations find<!-- /holyagent-only --><!-- standalone-only -->Find<!-- /standalone-only --> the platform and stack from the project (manifests, build files, the documented run command) and record the signal <!-- holyagent-only -->it<!-- /holyagent-only --><!-- standalone-only -->you<!-- /standalone-only --> used. A project with several platforms gets one target each.
 
 ## Target record
 
-Keep one record per target in the task list under the visual work, so a resume or compaction still finds it. Put the record, not a bare URL, in the criteria of every Worker.visual and Reviewer.visual Assignment for the work. It holds:
+Keep one record per target in <!-- holyagent-only -->the task list under<!-- /holyagent-only --><!-- standalone-only -->your task list or notes for<!-- /standalone-only --> the visual work, so a resume or compaction still finds it. <!-- holyagent-only -->Put the record, not a bare URL, in the criteria of every Worker.visual and Reviewer.visual Assignment for the work.<!-- /holyagent-only --><!-- standalone-only -->Give the record, not a bare URL, to anyone else who captures or reviews the work.<!-- /standalone-only --> It holds:
 
 - the id, the platform, and the detected stack with its signal;
 - the working directory, the start command with its environment, the readiness probe and the address (URL, session, display or device);
@@ -25,10 +25,10 @@ Give every socket, session, display, device and port a name unique to this work,
 
 ## Start and share
 
-- Check the task list for a target for this work. If one is there, run its readiness probe and reuse it; start a second only after the first is confirmed gone.
-- Dispatch Worker.operations to start the target in the background per the record and wait for the probe. It reads this file, so put the record and this file's absolute path in its brief: the record carries the values, and this file's "Target record" section is the only list of its fields. Its report carries the completed record and says whether it started the target or reused one. Record that in the task list.
-- Tell every visual specialist, as a constraint, to use that target and start none of its own. Worker.visual and Worker.operations produce the captures; Reviewer.visual has no shell, judges those captures (or for web inspects the URL through the host's browser tools, when enabled) and lists the captures it judged from.
-- A specialist that finds the target down, or no record in its criteria, reports the inspection as blocked; have Worker.operations restart it.
+- <!-- holyagent-only -->Check the task list for a target for this work. If one is there, run its readiness probe and reuse it; start a second only after the first is confirmed gone.<!-- /holyagent-only --><!-- standalone-only -->Check your notes for a target for this work. If one is there, run its readiness probe and reuse it; start a second only after the first is confirmed gone.<!-- /standalone-only -->
+- <!-- holyagent-only -->Dispatch Worker.operations to start the target in the background per the record and wait for the probe. It reads this file, so put the record and this file's absolute path in its brief: the record carries the values, and this file's "Target record" section is the only list of its fields. Its report carries the completed record and says whether it started the target or reused one. Record that in the task list.<!-- /holyagent-only --><!-- standalone-only -->Start the target in the background per the record and wait for the probe. Complete the record and note whether you started the target or reused one.<!-- /standalone-only -->
+- <!-- holyagent-only -->Tell every visual specialist, as a constraint, to use that target and start none of its own. Worker.visual and Worker.operations produce the captures; Reviewer.visual has no shell, judges those captures (or for web inspects the URL through the host's browser tools, when enabled) and lists the captures it judged from.<!-- /holyagent-only --><!-- standalone-only -->Capture and inspect from that target, and tell anyone else who inspects the work to use it and start none of their own. A reviewer without a shell judges your captures (or for web inspects the URL through its browser tools) and lists the captures it judged from.<!-- /standalone-only -->
+- <!-- holyagent-only -->A specialist that finds the target down, or no record in its criteria, reports the inspection as blocked; have Worker.operations restart it.<!-- /holyagent-only --><!-- standalone-only -->Anyone who finds the target down, or has no record, reports the inspection as blocked until the target is restarted.<!-- /standalone-only -->
 
 ## Platforms
 
@@ -43,8 +43,8 @@ Flags change between versions, so verify each against the installed one before r
 
 ## Environment and blocked targets
 
-A headless Linux machine or container fully supports web and terminal UI, supports Linux desktop with software rendering, supports Android only with KVM, and cannot run iOS, macOS or Windows targets. When a target cannot run, Worker.operations reports it blocked with the reason and what would unblock it (an interactive desktop session, KVM, a device). You then judge from the closest honest substitute, if any, and say so in the report: a web build of a native app is not the native render.
+A headless Linux machine or container fully supports web and terminal UI, supports Linux desktop with software rendering, supports Android only with KVM, and cannot run iOS, macOS or Windows targets. When a target cannot run, <!-- holyagent-only -->Worker.operations reports<!-- /holyagent-only --><!-- standalone-only -->report<!-- /standalone-only --> it blocked with the reason and what would unblock it (an interactive desktop session, KVM, a device). <!-- holyagent-only -->You then judge<!-- /holyagent-only --><!-- standalone-only -->Then judge<!-- /standalone-only --> from the closest honest substitute, if any, and say so in the report: a web build of a native app is not the native render.
 
 ## Stop
 
-Only the owner stops a target. When the visual work ends (the review accepted, or the work abandoned), dispatch Worker.operations to stop it, naming the record. It stops the recorded process group only when it started it for this work, confirms the port, socket, session or device is released and reports; a target someone else started, which the start report marks as reused, stays running. Record that the target is stopped.
+<!-- holyagent-only -->Only the owner stops a target. When the visual work ends (the review accepted, or the work abandoned), dispatch Worker.operations to stop it, naming the record. It stops the recorded process group only when it started it for this work, confirms the port, socket, session or device is released and reports; a target someone else started, which the start report marks as reused, stays running. Record that the target is stopped.<!-- /holyagent-only --><!-- standalone-only -->Only the owner stops a target. When the visual work ends (the review accepted, or the work abandoned), stop it per the record. Stop the recorded process group only when you started it for this work, confirm the port, socket, session or device is released and report; a target someone else started, which your notes mark as reused, stays running. Record that the target is stopped.<!-- /standalone-only -->

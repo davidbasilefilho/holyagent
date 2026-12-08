@@ -5,14 +5,14 @@ description: "@catalog"
 
 # Writing instructions
 
-Consult [OpenAI's GPT-6.2 prompting guidance](https://learn.chatgpt.com/guides/prompting-gpt-6-2-astra) for model-specific choices. When editing HolyAgent itself, use the family's `guide.md` and change shared behavior in `requirements/` before translating it into the model set.
+Consult [OpenAI's GPT-6.2 prompting guidance](https://learn.chatgpt.com/guides/prompting-gpt-6-2-astra) for model-specific choices.<!-- holyagent-only --> When editing HolyAgent itself, use the family's `guide.md` and change shared behavior in `requirements/` before translating it into the model set.<!-- /holyagent-only -->
 
 ## Briefs and boundaries
 
 - Put the full task with its reasons in every brief: the outcome, audience, context, constraints and evidence to accept it. Order steps only when their order matters.
-- For a general-purpose agent, say to keep going until the authorized work is complete, run a check that exercises the result, and stop and report once checked. An existing HolyAgent specialist already has those rules.
+- For a general-purpose agent, say to keep going until the authorized work is complete, run a check that exercises the result, and stop and report once checked.<!-- holyagent-only --> An existing HolyAgent specialist already has those rules.<!-- /holyagent-only -->
 - Separate routine choices the agent owns from decisions and approvals the user owns. Allow a reversible assumption within scope when evidence cannot settle a detail. Finish independent work before returning a blocker. A clarification updates the task it addresses; it does not authorize an unrelated action.
-- Route effort and choose parallel Assignments in the host, not in the wording of the brief, and never ask a model to think carefully, think harder or use maximum effort. Say what each specialist owns and which evidence its report must contain.
+- <!-- holyagent-only -->Route effort and choose parallel Assignments<!-- /holyagent-only --><!-- standalone-only -->Set effort and choose parallelism<!-- /standalone-only --> in the host, not in the wording of the brief, and never ask a model to think carefully, think harder or use maximum effort. Say what each <!-- holyagent-only -->specialist<!-- /holyagent-only --><!-- standalone-only -->agent<!-- /standalone-only --> owns and which evidence its report must contain.
 
 ## Style and context
 

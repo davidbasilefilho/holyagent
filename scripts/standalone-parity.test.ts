@@ -99,6 +99,10 @@ const frontmatter = (text: string) => {
 // A section that one model family's guide adds on purpose and the others lack: the GPT families
 // carry a spacing section that corrects a habit of those models.
 const FAMILY_SECTIONS: ReadonlyArray<string> = ["### Spacing and alignment"]
+// A skill whose section structure each family's guide sets for its own model: instruction-writing
+// teaches how to write for that family, so its sections differ by family on purpose. Its name and
+// description still match across hosts, and same-family copies are compared byte for byte below.
+const FAMILY_STRUCTURE: ReadonlyArray<string> = ["instruction-writing"]
 const headings = (text: string) =>
   withoutNote(text)
     .split("\n")
@@ -153,6 +157,7 @@ describe("standalone skills on every host", () => {
           host: other.host,
           frontmatter: frontmatter(first?.text ?? ""),
         })
+        if (FAMILY_STRUCTURE.includes(skill)) continue
         expect({ skill, host: other.host, headings: headings(other.text) }).toEqual({
           skill,
           host: other.host,
