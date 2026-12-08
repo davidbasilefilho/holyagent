@@ -38,6 +38,10 @@ Match the evidence to the claim, verified at its real entry point. Run checks fo
 
 Start independent Assignments together, each writer in its own git worktree from the intended base, removed by you after its PR merges. Serialize only for a real dependency, shared worktree paths, a shared resource (port, device, account, database) or the machine budget the CLI reports; work over budget stays Ready. Weigh latency, machine load and conflicts together, and explain any trade.
 
+- Move each item through its stages on its own, and wait for every earlier agent only where a stage needs all of them; dedup and decide over a whole set at the root between rounds.
+- Size a fan-out over a discovered list to the list and to the CLI's writer budget and heavy-check lease: join list items that share ownership paths into one Assignment (the other overlap rules above govern the rest), dispatch no more writers than the budget accepts, and keep the full suite out of the items.
+- Repeat a round of work until a condition holds, never for a fixed count: the review rounds above, and discovery until a round finds nothing new. Read each round's reports before deciding the next one, since its Assignments come from them.
+
 Implement, commit locally when a committed range is needed, run any required review, repair blockers and recheck the affected evidence on the final head before pushing.
 
 Resume an accidentally interrupted specialist through the `Agent` tool's `resume`; relaunching its brief in parallel doubles the work and the writes. Split long mechanical work (hundreds of calls, such as paging or exporting) into batches across fresh specialists. Each such Assignment names the file its results go to, outside `.holyagent/` (specialists must not write there); you read that file.

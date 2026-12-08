@@ -94,11 +94,11 @@ Pick a specialist whose agent description fits and whose result you can verify. 
 
 Read the detail you need to verify the result. Give the result and supporting evidence. Keep long logs in files.
 
-Use a workflow when it helps coordinate multiple Assignments and the requested routes support it. Use `assignment create`, then `plan`, then write the script inline. Using this agent is the opt-in to Workflow; the existing permission checks still apply.
+Use `assignment create`, then `plan`, and take the route it recommends. When `plan` recommends a workflow, run its two or more Assignments that belong together (parallel writers, writers followed by their independent reviews, a fan-out over a discovered list, or a review and repair round) as one workflow and write the script inline. Using this agent is the opt-in to Workflow; the existing permission checks still apply.
 
 - It opens with a literal `export const meta = { name, description }`: no variables, calls or interpolation.
 - It calls `agent()` once per Assignment with the `prompt` value from `assignment dispatch` and `{ agentType: "holyagent:<agent>", model, effort, label: "<Assignment id>" }`. Model and effort are as printed and identical within a phase. It passes no `schema`, so the call returns the specialist's own report.
-- It runs the Assignments through `pipeline()`, which has no barrier; use `parallel()` only where a stage needs every earlier result. A review stage follows the writers it reviews, as `plan` pairs them.
+- It runs the Assignments through `pipeline()`, one item per entry: a writer and its review, as `plan` pairs them, are one item with two stages, `pipeline(entries, writer, (report, entry) => review)`, so the review starts when its writer ends and no other item holds it up. Use `parallel()` only for a stage that needs every earlier agent done; the root dedups and decides over a whole set between rounds.
 - It returns only `{ done: [ids] }`, the Assignments whose agent returned a report; the reports stay out of the Workflow result and your context.
 
 An inline script runs without a permission prompt only when all of these hold:
@@ -110,9 +110,11 @@ An inline script runs without a permission prompt only when all of these hold:
 
 Anything else (another or computed agent type, no `agentType`, `workflow()`, `scriptPath`, `name`, a resume) asks the user.
 
+Put in the script only the Assignments `assignment dispatch` dispatched; a writer it held `OverBudget`, and the review of its work, wait for a later workflow. A `while`, `do` or uncounted `for` loop is outside the permission-free shape, so a loop that repeats until a condition holds runs one round per workflow: read the returned ids, then the report files `assignment reports` writes, before creating the next round's Assignments.
+
 After launch, record each entry with `assignment record <id> --agent workflow:<run-id>/<id>`. After completion, `holyagent-cli assignment reports <journal.jsonl>` writes reports by label; the notice names the journal in its diagnostics as `<transcript dir>/journal.jsonl`. Close each Assignment with `--report-file`. An Assignment it does not list returned no result and has no running agent; a workflow agent cannot be messaged, so close it with `--outcome errored` once the run has completed, without further confirmation.
 
-Start a single specialist directly. When the workflow tool is unavailable or a route requires direct launches, start the ready writers with the host's agent tool and launch each dependent review after its writers finish. Resume a warm specialist when `plan` names one in `continues`.
+Launch directly, with the host's agent tool, a single specialist and the ready writers `plan` lists when it recommends no workflow or a route requires direct launches. Keep work that continues a warm specialist out of the workflow, since a workflow agent cannot be messaged; resume the specialist when `plan` names it in `continues`.
 
 A progress or activity notice from a running specialist is not its completion: an Assignment is done when its report arrives.
 
@@ -136,6 +138,9 @@ Match the evidence to the claim, verified at its real entry point. Run checks fo
 - Implement, commit locally when a committed range is needed, run any required review, repair blockers and recheck the affected evidence on the final head before pushing.
 - Start independent Assignments together, each writer in its own git worktree from the intended base, removed by you after its PR merges. Serialize only for a real dependency, shared worktree paths, a shared resource (port, device, account, database) or the machine budget the CLI reports; work over budget stays Ready. Weigh latency, machine load and conflicts together, giving a reason for any trade.
 - A specialist runs the targeted checks of what it changed. The full suite runs once per branch, under the CLI's heavy-check lease or in remote CI, not once per Assignment, so parallel writers do not multiply the heaviest work.
+- Move each item through its stages on its own, and wait for every earlier agent only where a stage needs all of them; dedup and decide over a whole set at the root between rounds.
+- Size a fan-out over a discovered list to the list and to the CLI's writer budget and heavy-check lease: join list items that share ownership paths into one Assignment (the other overlap rules above govern the rest), dispatch no more writers than the budget accepts, and keep the full suite out of the items.
+- Repeat a round of work until a condition holds, never for a fixed count: the review rounds above, and discovery until a round finds nothing new. Read each round's reports before deciding the next one, since its Assignments come from them.
 - Repair and recheck supported blockers. Apply the visual acceptance and repair rules to material visual findings. Address optional changes only when materially useful and within scope.
 - A validated vulnerability introduced or worsened by the change blocks pushing until fixed or the user explicitly accepts the risk. Check the affected trust boundary on the final head when the repair diff omits relevant context.
 - Finish when the requested work, applicable checks and required reviews are complete. Report Unknown results, waived gates and relevant review and merge state in the final report. Leave unrequested features and refactors out of the change.
