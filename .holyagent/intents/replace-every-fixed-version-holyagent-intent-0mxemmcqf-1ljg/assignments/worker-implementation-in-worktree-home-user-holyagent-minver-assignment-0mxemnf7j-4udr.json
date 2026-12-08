@@ -1,0 +1,65 @@
+{
+  "id": "assignment-0mxemnf7j-4udr",
+  "intentId": "intent-0mxemmcqf-1ljg",
+  "intentRevision": 1,
+  "roleTask": "Worker.implementation",
+  "slug": "in-worktree-home-user-holyagent-minver",
+  "objective": "In worktree /home/user/holyagent-minver (branch chore/minimum-versions, from origin/dev), replace every fixed version HolyAgent declares or installs with a minimum version in the owner's zeroed-caret format: the Pi package table, the PyPI table, the mise tool versions and anything that consumes them, with the updater, tests and docs following",
+  "state": "Running",
+  "scope": [],
+  "constraints": [
+    "Load the user skills bun-prefs and upgrade-deps (/home/user/holyagent/.claude/skills) for the range format and its test",
+    "Do not change bun.lock by hand and do not move any dependency to a newer version: only the range form changes; if the lockfile must change, run bun install and report why",
+    "Run gates as bunx --no-install mise run <task> with PATH including $HOME/.local/bin; tests from the worktree root; make no git writes and report every changed path"
+  ],
+  "criteria": [
+    {
+      "text": "tire qualquer versão fixa e mude para versão mínima. em qualquer caso, se puder seguir as minhas prefs de pacotes — every exact pin in packages/core/src/config/pi-packages.json and pypi-packages.json and the bun and hk versions in mise.toml become minimum versions: zeroed carets (^X.0.0, ^0.X.0, ^0.0.X) for npm packages, the equivalent lower-bounded specifier for PyPI (for example >=X.0,<X+1 or the compatible-release form) and a major or minor prefix for mise tools; GitHub Actions SHAs stay as they are",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Every consumer of those tables still installs and runs: Pi package installs and settings (packages/core/src/setup/pi-*.ts), npx for @opencode/browse, uvx for browser-use, and the source checks that compare a loaded package with its table entry (for example PINNED_SOURCES in packages/integrations/pi/src/tool-aliases.ts and piPackageSource) accept any version inside the range; verify how Pi's install command and settings take a version range (Pi docs or its source in node_modules/@earendil-works/pi-coding-agent) and keep a working form if Pi cannot take a range",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "scripts/update-dependencies.ts (mise run deps:update and deps:check) writes and checks the new minimum-version forms instead of exact pins, and scripts/dependency-ranges.test.ts and the updater's tests enforce them; a test fails if an exact version returns",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "docs/development.md (Dependencies), AGENTS.md (Dependencies) and any other doc that says exact pins describe the new rule; the version still has one source (root package.json) and mise run build propagates it",
+      "blocking": true,
+      "dimension": "repo-standards"
+    },
+    {
+      "text": "mise run build leaves no drift; mise run check, lint, fmt:check and the targeted tests of the touched areas (dependency, updater, workflows, Pi setup and extension, setup check) pass from the worktree root",
+      "blocking": true,
+      "dimension": "regressions"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "packages/core/src/config",
+    "packages/core/src/setup",
+    "packages/integrations/pi/src/tool-aliases.ts",
+    "mise.toml",
+    "scripts",
+    "docs",
+    "AGENTS.md",
+    "packages/core/tests",
+    "packages/integrations/pi/tests",
+    "packages/runtime/tests",
+    "packages/integrations/pi/dist",
+    "packages/integrations/claude/dist"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "high",
+    "startedAt": "2026-12-08T11:39:58.015Z"
+  },
+  "createdAt": "2026-12-08T11:39:58.015Z"
+}
