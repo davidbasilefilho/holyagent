@@ -8,8 +8,9 @@ import { MIGRATE_COMMANDS } from "./migrate.ts"
 import { OVERVIEW_COMMANDS } from "./overview.ts"
 import { SETUP_COMMANDS } from "./setup.ts"
 import { STATE_COMMANDS } from "./state.ts"
-import { TELEMETRY_COMMANDS } from "./telemetry.ts"
+import { TELEMETRY_STATUS, TELEMETRY_SUBCOMMANDS } from "./telemetry.ts"
 import type { Command } from "./types.ts"
+import { USAGE_COMMANDS } from "./usage.ts"
 
 /** Every command, in the order the help lists them. */
 export const COMMANDS: ReadonlyArray<Command> = [
@@ -23,6 +24,8 @@ export const COMMANDS: ReadonlyArray<Command> = [
   ...STATE_COMMANDS,
   ...BROWSER_SERVER_COMMANDS,
   ...VCS_COMMANDS,
-  ...TELEMETRY_COMMANDS,
+  ...TELEMETRY_SUBCOMMANDS,
+  ...USAGE_COMMANDS,
+  TELEMETRY_STATUS,
   ...HOOK_COMMANDS,
 ]

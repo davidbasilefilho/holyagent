@@ -11262,6 +11262,7 @@ var reminderText = (reminder) => [
   ]
 ].join(`
 `);
+var DAY_MS = 24 * 60 * 60 * 1000;
 
 var Dimension = Literals([
   "behavior",
@@ -33570,7 +33571,7 @@ var coreSections = [
 var coreOf = (family) => coreSections.map((file) => piRootSection(family, file)).join(`
 
 `);
-var reminders = {
+var PI_REMINDERS = {
   "kimi-k3.1": stripCitations(session_reminder_default5).trim(),
   "gpt-6": stripCitations(session_reminder_default4).trim(),
   "gpt-6.2": stripCitations(session_reminder_default3).trim(),
@@ -33578,7 +33579,7 @@ var reminders = {
   "glm-5.4": stripCitations(session_reminder_default2).trim()
 };
 var PI_ROOT_CORE = coreOf(defaultFamily);
-var PI_SESSION_REMINDER = reminders[defaultFamily];
+var PI_SESSION_REMINDER = PI_REMINDERS[defaultFamily];
 var piRootCore = (piRoot, family = defaultFamily) => fillPackageRoot(coreOf(family), piRoot);
 
 class OutputUnreadable extends TaggedError2("OutputUnreadable") {
@@ -33597,7 +33598,7 @@ ${replacement}`;
 };
 var piContext = (role, piRoot, state, family = defaultFamily) => {
   const core = role === "session" ? piRootCore(piRoot, family) : undefined;
-  const closing = role === "specialist" ? undefined : reminders[family];
+  const closing = role === "specialist" ? undefined : PI_REMINDERS[family];
   if (state === undefined)
     return core === undefined ? undefined : withReminder(bareContext(core), closing);
   return sessionContext(state.status, core, state.reconcile, undefined, undefined, undefined, closing ?? "");
@@ -35571,6 +35572,18 @@ var CAPABILITIES2 = {
   "telemetry sync": {
     kind: "unsupported",
     reason: "Pushing telemetry is a remote publication without a native approval contract."
+  },
+  "telemetry report": {
+    kind: "unsupported",
+    reason: "The telemetry report is the owner's diagnostic of local run records, printed as text or JSON by the CLI; a native call has no schema for it."
+  },
+  "telemetry usage": {
+    kind: "unsupported",
+    reason: "Token usage reads the host's own session files for the owner; the CLI prints it, and a native call has no schema for it."
+  },
+  "telemetry context": {
+    kind: "unsupported",
+    reason: "The context meter measures the instruction text the CLI ships for the owner; a native call has no schema for it."
   },
   "lease run": {
     kind: "unsupported",

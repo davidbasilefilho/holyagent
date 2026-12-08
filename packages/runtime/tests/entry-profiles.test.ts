@@ -35,8 +35,10 @@ describe("the entries that load only the commands of their surface", () => {
   })
 
   test("the hook profile is the telemetry and hook groups of the full command set, in its order", () => {
+    // `telemetry usage` and `telemetry context` load heavier modules and stay out of the hook entry.
     const expected = COMMANDS.filter(
-      ({ path: [group] }) => group === "hook" || group === "telemetry",
+      ({ path: [group, sub] }) =>
+        group === "hook" || (group === "telemetry" && sub !== "usage" && sub !== "context"),
     )
     expect(expected.filter(({ path: [group] }) => group === "hook").length).toBeGreaterThan(0)
     expect(expected.filter(({ path: [group] }) => group === "telemetry").length).toBeGreaterThan(0)
@@ -48,7 +50,17 @@ describe("the entries that load only the commands of their surface", () => {
     const names = AGENT_PROFILE.commands.map(({ path }) => path.join(" "))
     expect(names).toContain("lease run")
     expect(names).toContain("telemetry")
-    for (const sub of ["remote", "on", "off", "sync"]) expect(names).toContain(`telemetry ${sub}`)
+    for (const sub of ["remote", "on", "off", "sync", "report"])
+      expect(names).toContain(`telemetry ${sub}`)
+    for (const name of ["telemetry usage", "telemetry context"]) expect(names).toContain(name)
+    // The hook entry carries the telemetry report, which loads its modules when it runs, and no more.
+    const hooks = HOOK_PROFILE.commands.map(({ path }) => path.join(" "))
+    expect(hooks).toContain("telemetry report")
+    expect(hooks).not.toContain("telemetry usage")
+    expect(hooks).not.toContain("telemetry context")
+    // The top-level names are gone from every profile.
+    for (const list of [names, hooks, COMMANDS.map(({ path }) => path.join(" "))])
+      for (const old of ["usage", "context"]) expect(list).not.toContain(old)
   })
 
   test("the hook profile answers help and an unknown hook exactly as the full command set does", async () => {

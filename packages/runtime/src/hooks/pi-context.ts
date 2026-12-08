@@ -45,7 +45,8 @@ const coreSections = [
 const coreOf = (family: PiFamily): string =>
   coreSections.map((file) => piRootSection(family, file)).join("\n\n")
 
-const reminders: Readonly<Record<PiFamily, string>> = {
+/** The session reminder of each Pi family, with its citations stripped. */
+export const PI_REMINDERS: Readonly<Record<PiFamily, string>> = {
   "kimi-k3.1": stripCitations(kimiReminder).trim(),
   "gpt-6": stripCitations(gptReminder).trim(),
   "gpt-6.2": stripCitations(gpt62Reminder).trim(),
@@ -57,7 +58,7 @@ const reminders: Readonly<Record<PiFamily, string>> = {
 export const PI_ROOT_CORE: string = coreOf(defaultFamily)
 
 /** The Kimi reminder restated with a root or session role’s context. */
-export const PI_SESSION_REMINDER: string = reminders[defaultFamily]
+export const PI_SESSION_REMINDER: string = PI_REMINDERS[defaultFamily]
 
 /** The family’s core rules with its installed agent CLI command and paths filled in. */
 export const piRootCore = (piRoot: string, family: PiFamily = defaultFamily): string =>
@@ -129,7 +130,7 @@ export const piContext = (
   family: PiFamily = defaultFamily,
 ): string | undefined => {
   const core = role === "session" ? piRootCore(piRoot, family) : undefined
-  const closing = role === "specialist" ? undefined : reminders[family]
+  const closing = role === "specialist" ? undefined : PI_REMINDERS[family]
   if (state === undefined)
     return core === undefined ? undefined : withReminder(bareContext(core), closing)
   // Sized against the reminder it ends with, so a family reminder longer than Claude's cannot push

@@ -2,14 +2,36 @@ import { Effect } from "effect"
 
 import { harnessOf, telemetryFolder } from "../telemetry/folder.ts"
 import type { TelemetryStatus } from "../telemetry/repository.ts"
+import { booleanFlag, stringFlag } from "./args.ts"
 import { Usage } from "./errors.ts"
-import type { Call, Command } from "./types.ts"
+import { type Call, type Command, Verbatim } from "./types.ts"
 
 // The repository runs git, so a command loads it when it runs, not with the commands that list it:
 // the bundle of a hook that only records a run never loads it.
 const repository = () => Effect.promise(() => import("../telemetry/repository.ts"))
 
 const folderOf = (call: Call) => telemetryFolder(harnessOf(call.env), call.env, Bun.main)
+
+// The report modules load only when `telemetry report` runs, so no bundle that merely lists the
+// command carries them.
+const reporting = () =>
+  Effect.all([
+    Effect.promise(() => import("../telemetry/load.ts")),
+    Effect.promise(() => import("../telemetry/report.ts")),
+  ])
+
+const topOf = (call: Call) =>
+  Effect.gen(function* () {
+    const given = stringFlag(call.args, "top")
+    if (given === undefined) return undefined
+    const top = /^[1-9]\d*$/.test(given) ? Number(given) : Number.NaN
+    if (!Number.isSafeInteger(top))
+      return yield* new Usage({
+        message: `--top needs a whole number of one or more, got ${given}`,
+        hint: "Usage: telemetry report [--json] [--top N]",
+      })
+    return top
+  })
 
 const FORMS = "give an https:// or ssh:// URL, or user@host:path"
 
@@ -73,8 +95,41 @@ const status = (call: Call) =>
     Effect.map(show),
   )
 
-/** The `telemetry` commands. */
-export const TELEMETRY_COMMANDS: ReadonlyArray<Command> = [
+/**
+ * The `telemetry` subcommands that run on every surface that has the group. The command list is
+ * matched first to last, so the bare `telemetry` status command ({@link TELEMETRY_STATUS}) comes
+ * after every subcommand, including the ones other modules add to the group.
+ */
+export const TELEMETRY_SUBCOMMANDS: ReadonlyArray<Command> = [
+  {
+    path: ["telemetry", "report"],
+    usage: "telemetry report [--json] [--top N]",
+    summary:
+      "Report the recorded runs: the slowest commands and hooks by p50 and p95, failures by exit code and a comparison between HolyAgent versions",
+    output:
+      "the report as text, or with --json as indented JSON; both are the text of stdout (on the agent CLI, inside the TOON result)",
+    notes: [
+      "--top N lists the N slowest commands and N slowest hooks (10 by default)",
+      "reads only the run records in the local telemetry folder; a line that cannot be read is counted as skipped, and nothing is sent anywhere",
+    ],
+    flags: { json: "boolean", top: "string" },
+    stateless: true,
+    positionals: 0,
+    run: (call) =>
+      Effect.gen(function* () {
+        const top = yield* topOf(call)
+        const [{ loadRecords }, report] = yield* reporting()
+        const { records, skipped } = yield* loadRecords(folderOf(call))
+        const made = report.telemetryReport(records, {
+          skipped,
+          ...(top === undefined ? {} : { top }),
+        })
+        const text = booleanFlag(call.args, "json")
+          ? report.renderReportJson(made)
+          : report.renderReportText(made)
+        return new Verbatim(`${text}\n`, "", 0)
+      }),
+  },
   {
     path: ["telemetry", "remote"],
     usage: "telemetry remote <url>",
@@ -143,18 +198,26 @@ export const TELEMETRY_COMMANDS: ReadonlyArray<Command> = [
         ),
       ),
   },
-  {
-    path: ["telemetry"],
-    usage: "telemetry",
-    summary:
-      "Show whether runs are recorded, the folder of the telemetry repository, how many runs it holds and where they are pushed",
-    notes: [
-      "every hook and CLI run records its command or hook name, duration, exit code, HolyAgent version, harness and operating system, and nothing else: no argument, path, environment value or content",
-      "the repository is local; runs leave this machine only after `telemetry remote <url>`, and `telemetry off` stops recording",
-    ],
-    flags: {},
-    stateless: true,
-    positionals: 0,
-    run: status,
-  },
+]
+
+/** The bare `telemetry` command: whether runs are recorded, and where. */
+export const TELEMETRY_STATUS: Command = {
+  path: ["telemetry"],
+  usage: "telemetry",
+  summary:
+    "Show whether runs are recorded, the folder of the telemetry repository, how many runs it holds and where they are pushed",
+  notes: [
+    "every hook and CLI run records its command or hook name, duration, exit code, HolyAgent version, harness and operating system, and nothing else: no argument, path, environment value or content",
+    "the repository is local; runs leave this machine only after `telemetry remote <url>`, and `telemetry off` stops recording",
+  ],
+  flags: {},
+  stateless: true,
+  positionals: 0,
+  run: status,
+}
+
+/** The `telemetry` commands: every subcommand, then the status command. */
+export const TELEMETRY_COMMANDS: ReadonlyArray<Command> = [
+  ...TELEMETRY_SUBCOMMANDS,
+  TELEMETRY_STATUS,
 ]

@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test"
 import { existsSync } from "node:fs"
-import { mkdtemp, readdir, readFile, rm } from "node:fs/promises"
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
@@ -11,6 +11,8 @@ import {
   openIntentsNotice,
   otherOpenIntents,
 } from "../../../core/src/domain/reminder.ts"
+import { SYNCED_FILE } from "../../../runtime/src/telemetry/record.ts"
+import { decodeRecord } from "../../../runtime/src/toon.ts"
 import {
   after,
   assignment,
@@ -160,6 +162,56 @@ describe("the open Intents notice of the session-start hook", () => {
     }
   })
 
+  test("marks an Intent idle for 7 days or more as stale and recommends closing or parking it, through the real hooks", async () => {
+    const project = await mkdtemp(join(tmpdir(), "holyagent-open-stale-"))
+    try {
+      const old = await createIntent(project, "Left behind")
+      const young = await createIntent(project, "Still warm")
+      await createIntent(project, "In use")
+      const ago = (days: number) => new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString()
+      for (const [id, days] of [
+        [old, 10],
+        [young, 2],
+      ] as const) {
+        const file = (await readdir(join(project, ".holyagent", "intents"))).find((name) =>
+          name.endsWith(id.replace(/^intent-/, "")),
+        )
+        const path = join(project, ".holyagent", "intents", file ?? "", "intent.json")
+        const stored = JSON.parse(await readFile(path, "utf8")) as Record<string, unknown>
+        await Bun.write(path, JSON.stringify({ ...stored, createdAt: ago(days) }, null, 2))
+      }
+      for (const script of ["holyagent.js", "hook.js"]) {
+        const result = await run(
+          script,
+          ["hook", "session-start"],
+          JSON.stringify({
+            hook_event_name: "SessionStart",
+            source: "startup",
+            session_id: `stale-${script}`,
+            agent_type: "holyagent",
+          }),
+          project,
+        )
+        expect(result).toMatchObject({ stderr: "", code: 0 })
+        const text = (
+          JSON.parse(result.stdout) as { hookSpecificOutput: { additionalContext: string } }
+        ).hookSpecificOutput.additionalContext
+        const lines = text.split("\n")
+        const oldRow = lines.find((line) => line.startsWith(`- ${old}:`)) ?? ""
+        const youngRow = lines.find((line) => line.startsWith(`- ${young}:`)) ?? ""
+        expect(oldRow).toContain("Left behind")
+        expect(oldRow).toMatch(/, stale: idle 10 days\)$/)
+        expect(youngRow).toContain("Still warm")
+        expect(youngRow).not.toContain("stale")
+        expect(lines).toContain(
+          "1 stale (idle 7 days or more): close each that is done, or ask the user whether to park it.",
+        )
+      }
+    } finally {
+      await rm(project, { recursive: true, force: true })
+    }
+  })
+
   test("leaves out the Intents this session opened or used, and reads without changing anything", async () => {
     const project = await mkdtemp(join(tmpdir(), "holyagent-open-used-"))
     try {
@@ -253,6 +305,10 @@ describe("the split entries answer and record like the full CLI", () => {
     try {
       await createIntent(project, "Parse the config")
       await createIntent(project, "Ship the release")
+      // A fresh sync marker holds back the background sync that session start launches: it is a
+      // detached process that records its own run, which would race the records read below.
+      await mkdir(join(folder, "telemetry"), { recursive: true })
+      await writeFile(join(folder, "telemetry", SYNCED_FILE), "")
       const env = { CLAUDE_PLUGIN_DATA: folder, HOLYAGENT_TELEMETRY: "on" }
       const full = await run(
         "holyagent.js",
@@ -367,6 +423,142 @@ describe("the split entries answer and record like the full CLI", () => {
     } finally {
       await rm(project, { recursive: true, force: true })
       await rm(folder, { recursive: true, force: true })
+    }
+  })
+})
+
+describe("the report, usage and context commands in the built entries", () => {
+  // Strings only the new modules carry: the telemetry report, the usage report and the meter.
+  const REPORT = "No telemetry runs recorded."
+  const USAGE = "No token usage found"
+  const METER = "the static parts keep"
+
+  /** An entry's text with the text of every chunk it loads at start (a static import). */
+  const loadedAtStart = async (script: string) => {
+    const scripts = join(plugin, "scripts")
+    const text = await readFile(join(scripts, script), "utf8")
+    const chunks = [...text.matchAll(/from "\.\/chunks\/([\w-]+\.js)"/g)].map((m) => m[1] ?? "")
+    return [
+      text,
+      ...(await Promise.all(
+        chunks.map((chunk) => readFile(join(scripts, "chunks", chunk), "utf8")),
+      )),
+    ].join("\n")
+  }
+
+  test("the gate, root-rules and workflow entries load none of the report, usage or meter modules", async () => {
+    for (const script of ["cloud-gate.js", "root-rules.js", "workflow-hook.js"]) {
+      const text = await loadedAtStart(script)
+      for (const marker of [REPORT, USAGE, METER]) expect(text, script).not.toContain(marker)
+    }
+    // The hook entry carries the small telemetry report, and neither of the heavier modules.
+    const hook = await loadedAtStart("hook.js")
+    expect(hook).toContain(REPORT)
+    expect(hook).not.toContain(USAGE)
+    expect(hook).not.toContain(METER)
+    // The agent CLI has them, in chunks it loads only when the command runs.
+    const agent = await loadedAtStart("holyagent-cli.js")
+    for (const marker of [REPORT, USAGE, METER]) expect(agent).not.toContain(marker)
+    // Following the lazy imports from the entry finds all three.
+    const scripts = join(plugin, "scripts")
+    const seen = new Set<string>()
+    const queue = ["holyagent-cli.js"]
+    let reachable = ""
+    for (let next = queue.pop(); next !== undefined; next = queue.pop()) {
+      if (seen.has(next)) continue
+      seen.add(next)
+      const text = await readFile(
+        join(scripts, next === "holyagent-cli.js" ? next : join("chunks", next)),
+        "utf8",
+      )
+      reachable += text
+      for (const [, chunk] of text.matchAll(/(?:from |import\()"\.\/(?:chunks\/)?([\w-]+\.js)"/g))
+        queue.push(chunk ?? "")
+    }
+    for (const marker of [REPORT, USAGE, METER]) expect(reachable).toContain(marker)
+  })
+
+  test("the full, agent and hook bundles print what the library renders, with text and --json", async () => {
+    const project = await mkdtemp(join(tmpdir(), "holyagent-report-bundles-"))
+    try {
+      const folder = join(project, "plugin-data")
+      const events = join(folder, "telemetry", "events")
+      await mkdir(events, { recursive: true })
+      const record = (command: string, ms: number, exit = 0) =>
+        JSON.stringify({
+          at: "2026-03-01T10:00:00.000Z",
+          command,
+          ms,
+          exit,
+          version: "0.4.0",
+          harness: "claude",
+          os: "linux",
+        })
+      await Bun.write(
+        join(events, "2026-03-01.jsonl"),
+        [record("intent show", 4), record("intent show", 8), record("hook stop", 30, 2)].join("\n"),
+      )
+      // Session files in a home of their own: a planted secret must not reach the output.
+      const sessions = join(project, "home", ".claude", "projects", "-work")
+      await mkdir(sessions, { recursive: true })
+      await Bun.write(
+        join(sessions, "s1.jsonl"),
+        [
+          JSON.stringify({
+            type: "assistant",
+            uuid: "a1",
+            timestamp: "2026-03-01T10:00:05.000Z",
+            message: {
+              id: "msg_1",
+              model: "claude-opus-5-5",
+              content: [{ type: "text", text: "hunter2 SECRET-TOKEN" }],
+              usage: { input_tokens: 2, output_tokens: 604, cache_read_input_tokens: 57228 },
+            },
+          }),
+        ].join("\n"),
+      )
+      const env = {
+        CLAUDE_PLUGIN_DATA: folder,
+        HOME: join(project, "home"),
+        HOLYAGENT_TELEMETRY: "off",
+        TMPDIR: project,
+      }
+      const agentText = async (args: ReadonlyArray<string>) => {
+        const answer = await run("holyagent-cli.js", args, "", project, env)
+        expect(answer).toMatchObject({ stderr: "", code: 0 })
+        return (decodeRecord(answer.stdout) as { stdout: string }).stdout
+      }
+      for (const args of [
+        ["telemetry", "report"],
+        ["telemetry", "report", "--json"],
+        ["telemetry", "report", "--top", "1"],
+      ]) {
+        const fullAnswer = await run("holyagent.js", args, "", project, env)
+        expect(fullAnswer).toMatchObject({ stderr: "", code: 0 })
+        expect(await run("hook.js", args, "", project, env)).toEqual(fullAnswer)
+        expect(await agentText(args)).toBe(fullAnswer.stdout)
+      }
+      expect(
+        (await run("holyagent.js", ["telemetry", "report"], "", project, env)).stdout,
+      ).toContain("intent show")
+      for (const args of [
+        ["telemetry", "usage"],
+        ["telemetry", "usage", "--json"],
+        ["telemetry", "context"],
+        ["telemetry", "context", "--json"],
+      ]) {
+        const fullAnswer = await run("holyagent.js", args, "", project, env)
+        expect(fullAnswer).toMatchObject({ stderr: "", code: 0 })
+        expect(fullAnswer.stdout.length).toBeGreaterThan(100)
+        expect(await agentText(args)).toBe(fullAnswer.stdout)
+        if (args[1] === "usage") {
+          expect(fullAnswer.stdout).toContain("claude-opus-5-5")
+          for (const planted of ["hunter2", "SECRET-TOKEN", "/work"])
+            expect(fullAnswer.stdout).not.toContain(planted)
+        }
+      }
+    } finally {
+      await rm(project, { recursive: true, force: true })
     }
   })
 })

@@ -4785,7 +4785,7 @@ var promise = promise2;
 var tryPromise = tryPromise2;
 var succeed3 = succeed5;
 var suspend = suspend2;
-var sync2 = sync;
+var sync3 = sync;
 var void_ = void_2;
 var callback = callback2;
 var never = never2;
@@ -4843,63 +4843,4 @@ var mapEager = mapEager2;
 var mapErrorEager = mapErrorEager2;
 var flatMapEager = flatMapEager2;
 var fnUntracedEager = fnUntracedEager2;
-var version = "0.4.5";
-var package_default = {
-  name: "holyagent",
-  version,
-  private: true,
-  description: "HolyAgent: a root agent that plans work as Intents and Assignments and delegates it to specialists.",
-  license: "Apache-2.0",
-  bin: {
-    holyagent: "./packages/integrations/pi/dist/scripts/holyagent-public-bin.js",
-    "holyagent-cli": "./packages/integrations/pi/dist/scripts/holyagent-cli-bin.js"
-  },
-  workspaces: [
-    "packages/*",
-    "packages/integrations/*"
-  ],
-  type: "module",
-  scripts: {
-    "bump:minor": "mise run bump:minor",
-    "bump:patch": "mise run bump:patch",
-    prepare: "bun scripts/prepare-dev.ts",
-    build: "mise run build",
-    check: "mise run check",
-    fmt: "mise run fmt",
-    "fmt:check": "mise run fmt:check",
-    lint: "mise run lint",
-    "lint:fix": "mise run lint:fix",
-    test: "mise run test",
-    verify: "mise run verify"
-  },
-  devDependencies: {
-    "@anthropic-ai/claude-code": "^2.0.0",
-    "@opentui/core": "^0.9.0",
-    "@opentui/solid": "^0.9.0",
-    "@types/bun": "^1.0.0",
-    effect: "^4.0.0",
-    "eslint-plugin-jsdoc": "^65.0.0",
-    oxfmt: "^0.82.0",
-    oxlint: "^1.0.0",
-    "solid-js": "^1.0.0",
-    tsrs: "^7.1.0-beta.tsrs3"
-  },
-  pi: {
-    extensions: [
-      "./packages/integrations/pi/dist/extensions"
-    ],
-    prompts: [
-      "./packages/integrations/pi/dist/prompts"
-    ],
-    subagents: {
-      agents: [
-        "./packages/integrations/pi/dist/agents"
-      ]
-    }
-  },
-  trustedDependencies: [
-    "@anthropic-ai/claude-code"
-  ]
-};
-
-export { pipeArguments, Prototype, Class, identity2, memoize, memoizeIdempotent, equals, ownEnumerableKeys, assignProperty, isString, isNumber, isBoolean, isPropertyKey, isFunction, isNotNullish, isNever, isUnknown, isObjectKeyword, hasProperty, format, formatPropertyKey, formatPath, NodeInspectSymbol, getStackTraceLimit, setStackTraceLimit, args, exitSucceed, exitFailCause, exitFail, Number3, isLessThan, isGreaterThan, isLessThanOrEqualTo, isGreaterThanOrEqualTo2, none, some, isNone, isSome, getOrElse, fromNullishOr, getOrUndefined, toArray, Service, Reference, succeed, fail2, match, isArrayNonEmpty, isReadonlyArrayNonEmpty, empty, map, TaggedError, effectIsExit, exitIsSuccess, exitVoid, resolveConcurrency, iterateEager, iterateConcurrent, currentTimeMillis2, isFailReason, die, map2, pretty, makeUnsafe, _await, doneUnsafe, succeed2, merge, spaced, all, findFirst, forEach, promise, tryPromise, succeed3, suspend, sync2, void_, callback, never, gen, fail3, failCauseSync, die2, try_, withFiber, fromResult, flatMap, andThen, tap, result, option, exit, map3, as, asVoid, catch_, catchTag, catchCause, catchDefect, catchIf, mapError, orDie, tapError, retry, ignore, orElseSucceed, timeoutOption, timeoutOrElse, sleep, raceFirst, filter, filterOrFail, match2, matchEffect, provide, serviceOption, provideService, scoped, acquireRelease, acquireUseRelease, ensuring, onError, uninterruptible, forever, runPromise, runSync, runSyncExit, fnUntraced, fn, mapEager, mapErrorEager, flatMapEager, fnUntracedEager, version, package_default };
+export { pipeArguments, Prototype, Class, identity2, memoize, memoizeIdempotent, equals, ownEnumerableKeys, assignProperty, isString, isNumber, isBoolean, isPropertyKey, isFunction, isNotNullish, isNever, isUnknown, isObjectKeyword, hasProperty, format, formatPropertyKey, formatPath, NodeInspectSymbol, getStackTraceLimit, setStackTraceLimit, args, exitSucceed, exitFailCause, exitFail, Number3, isLessThan, isGreaterThan, isLessThanOrEqualTo, isGreaterThanOrEqualTo2, none, some, isNone, isSome, getOrElse, fromNullishOr, getOrUndefined, toArray, Service, Reference, succeed, fail2, match, isArrayNonEmpty, isReadonlyArrayNonEmpty, empty, map, TaggedError, effectIsExit, exitIsSuccess, exitVoid, resolveConcurrency, iterateEager, iterateConcurrent, currentTimeMillis2, isFailReason, die, map2, pretty, makeUnsafe, _await, doneUnsafe, succeed2, merge, spaced, all, findFirst, forEach, promise, tryPromise, succeed3, suspend, sync3, void_, callback, never, gen, fail3, failCauseSync, die2, try_, withFiber, fromResult, flatMap, andThen, tap, result, option, exit, map3, as, asVoid, catch_, catchTag, catchCause, catchDefect, catchIf, mapError, orDie, tapError, retry, ignore, orElseSucceed, timeoutOption, timeoutOrElse, sleep, raceFirst, filter, filterOrFail, match2, matchEffect, provide, serviceOption, provideService, scoped, acquireRelease, acquireUseRelease, ensuring, onError, uninterruptible, forever, runPromise, runSync, runSyncExit, fnUntraced, fn, mapEager, mapErrorEager, flatMapEager, fnUntracedEager };

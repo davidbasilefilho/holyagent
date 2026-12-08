@@ -6999,6 +6999,7 @@ var Parked = Struct({
 });
 var SnoozeInput = Struct({ stops: Snooze.fields.stops, userAnswer: Text });
 var ParkInput = Struct({ reason: Text, userAnswer: Text });
+var DAY_MS = 24 * 60 * 60 * 1000;
 
 var Role = Literals(["Explorer", "Librarian", "Worker", "Reviewer"]);
 var Task = Literals([

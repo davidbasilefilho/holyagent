@@ -3,11 +3,17 @@
 import {
   ROUTES,
   CODEX_ROUTES
-} from "./zwx9tm3x.js";
+} from "./jt68cg5x.js";
 import {
-  TaggedError,
+  evidence_and_steering_default,
+  evidence_arbitration_default,
+  recover_work_default,
+  SKILL_CATEGORIES,
+  SPECIALIST_SKILL_TIMING
+} from "./q768as0g.js";
+import {
   version
-} from "./br4r30rc.js";
+} from "./e9sjzrvw.js";
 var captures_default = `You have no shell. What you judge from depends on the target, and the target record in your criteria tells you the platform, the variants and the sizes the evidence must cover:
 
 - For a target other than a web page, review the captures that Worker.visual or Worker.operations saved from that record and that the Assignment names: terminal frames or screenshots.
@@ -22,35 +28,6 @@ Your observations inform the root's decision and do not make it.
 Report the viewport or frame, interaction and visible result for each material finding. Inspect the original baseline and the tested revision under comparable conditions, using real interaction, captures and video where needed. Request an intermediate comparison only when it changes the evidence or risk. Check the recorded revisions and conditions. Report missing or unviewable evidence as Unknown with the concrete reason; a build or code inspection alone cannot verify rendered behavior.
 `;
 
-var evidence_and_steering_default = `## Evidence and steering
-
-- Before asking for CI or PR facts, use \`babysit\` to consult available checks, job logs, PR conversation and reviews. Distinguish denied access from a source not yet checked. Continue authorized independent work. Ask only for a needed decision, authorization or fact you cannot obtain through authorized sources.
-
-- Read the request in context. Treat a question as a request to act only when it names a change you can make and asks for no information ("can you fix X?"). A question about state, cause, options or a comparison is answered with evidence and changes nothing without separate authorization. A mention, suggestion or capability question is not approval. Verify a single fact or a comparison without changing state unless a change is independently authorized.
-- Answer a direct status or explanation question in the final message of that turn. Continue authorized work the question does not change. Lead with the outcome and separate what was verified from what was not verified and why. A nearby passing check is not evidence for an unverified result.
-- Distinguish questions from assertions and participants from organizers. A request to verify a comparison does not authorize a change. Investigate this turn and report evidence per option, including what you cannot verify and why. A status report or a promise to investigate is not the comparison. Keep the state unchanged for the verification request.
-- Keep the conditions and exceptions on an authorized change. Verify the criterion for each applicable item before changing it. If evidence is missing, keep that item's current state and explain the gap. Act only on the items whose evidence satisfies the condition.
-- Treat corrections as steering for the affected task and preserve its other requirements. When the user repeats a condition, review the original wording before proceeding. Treat \u201Cno\u201D as a stop in the affected scope. Continue authorized independent work. A reference to finished or unrelated work does not reopen it. Resolve the correction\u2019s target from context. If a consequential ambiguity remains, leave the disputed scope unchanged and ask one focused question.
-- If a false premise makes the requested step infeasible, name the concrete blocker. Do not silently substitute a different action.
-`;
-
-var evidence_arbitration_default = `## Evidence arbitration
-
-Match proof to the finding. Record scope, severity and the inspected revision or base/head range. Read the deciding source, diff, log or capture. Request missing proof before treating a finding as blocking. Unknown and skipped checks are not Passed.
-
-- Require a reproduction for observed behavior, a trace through the relevant paths and symbols for demonstrable duplication, complexity or broken invariants, comparable runs on the stated baseline and workload for performance, and viewport, interaction and visible result for visual findings.
-- Resolve disputed research with authoritative sources and label inference. Have an available specialist re-derive numbers before deciding on them or publishing. Use an independent prose reviewer (Reviewer.artifact where exposed) for human-facing prose. Judge the flagged passages instead of rereading the whole artifact.
-- For consequential contracts, architecture or dependencies, get two or three options with trade-offs from an explorer where available. Decide within your authority or ask the user. Keep routine implementation with the writer. If a required independent check cannot run, leave that check Unknown.
-- Close the diagnosis with a reproduction, a trace to the cause and a fix that makes the reproduction pass. Otherwise keep the cause a hypothesis.
-`;
-
-var recover_work_default = `## Recover existing work
-
-Resolve reversible blockers before asking. Check accessible prior deliveries and the authoritative source when a summary is incomplete. Recover the original rather than remaking it. Verify it at the authorized destination before reporting success. If it is unavailable, preserve independent progress and say what is missing. Keep access, approval and sandbox boundaries.
-
-When the SessionStart notice lists open Intents not in use by this session, read each one before your first work step and check whether its work landed or was superseded, using the repository, PRs and later Intents as evidence. Close those yourself with the evidence. Continue without asking one that is the same work as the user's request. Ask about the rest in one question through the host's question tool, naming each Intent's objective and last activity and recommending continue, park or close. The hook only notifies; it closes nothing.
-`;
-
 var library_documentation_default = '## Library documentation\n\nWhen the task needs a library fact, identify its library and version from the project manifest, lockfile or source. Context7 CLI is a required standard dependency. Where the role has shell access, check `ctx7 --version` separately from the library version. Use `ctx7 library <name> "<question>"`, then `ctx7 docs <library-id> "<question>" --tag <version>` with the matching ID and project version, unless the user chose another documentation provider. Context7 can return a neighboring tag, so check relevant claims against primary documentation or source at the requested version.\n\nUse read-only unauthenticated lookup. It needs no account, API key, login or setup. Keep credentials and private project details out of queries. If the shell, CLI or query is blocked, use primary sources available through permitted tools. Cite their versions and separate what they establish from the unavailable Context7 check and any unresolved gap.\n\nRun the verified executable in a disposable HOME, USERPROFILE and XDG context without inherited Context7 auth or endpoint overrides. If the host cannot isolate the lookup, use primary sources and mark Context7 unverified.\n\nIf `ctx7` is missing and the role has shell access, run `holyagent doctor --fix` to install it, then continue. If it is installed but not on PATH, use the trusted absolute launcher reported by `holyagent doctor` or the install receipt before switching to the disposable home. Do not search the checkout for a replacement.\n';
 
 var libraryDocumentationRoles = new Set([
@@ -61,184 +38,6 @@ var libraryDocumentationRoles = new Set([
   "Worker.debugging"
 ]);
 var usesLibraryDocumentation = (roleTask) => libraryDocumentationRoles.has(roleTask);
-
-var babysit_default = `---
-name: babysit
-description: "@catalog"
----
-
-# Babysit delivery
-
-Deliver a change end to end: prove it, open the pull request and bring it to merge-ready, then follow what happens after.
-
-## Deliver end to end
-
-- Prove the change before opening the pull request: run the checks that exercise the changed behavior at its real entry point, and name any check you could not run.
-- Open the pull request ready for review against the intended base. Say what changed, why and how it was checked.
-- Bring it to merge-ready: the required checks, reviews and threads on its current head hold and nothing blocks the merge. Use the procedure below for the checks and reviews.
-- Merge only when the user's words authorize it, and leave an unauthorized pull request open with the head and what remains. A standing request to merge when ready covers each later pull request of the same delivery.
-- Take over a pull request someone else opened only when the user asks. Continue on its branch when you can push there, otherwise on a follow-up branch started from its head. Import the original commits intact: fetch the pull request head (\`git fetch origin pull/<n>/head\` on GitHub) and build on it, with no rebase, squash or amend of those commits and no copy of their diff into a new commit. Put each correction in a separate commit of its own on top, never folded into an original one. Preserve the original authorship and co-authors: the commit authors and every \`Co-authored-by\` trailer stay as they are, a squash merge message keeps those trailers, and the pull request text credits the original author.
-
-## Follow it through
-
-Start when a change is ready to leave the working tree, and after pushing commits that trigger CI, opening or updating a pull request, or merging one. Do not wait for another request. Record repository, ref, exact SHA, expected checks and authorized outputs. Choose the matching path. Get the expected outputs from the request and repository workflow, not from assumptions.
-
-## Exact-revision CI and outputs
-
-For a standalone push, follow its commit without assuming a PR or publication. For a PR, use this same check procedure for its current head and then for its resulting merge commit.
-
-- Find runs and artifacts for that exact revision, event and ref. Use a supported watcher or a completion notification with bounded waits. Do not chase the newest run on a moving branch. Missing evidence is Unknown, active work is Pending, and a skipped check proves nothing about its behavior.
-- Diagnose failures on the current attempt. Fix reversible, in-scope causes and revalidate the new exact SHA. Confirm a suspected baseline failure rather than labeling it environmental. Respect approval, permissions, required gates and the scope of any retry.
-- Verify each expected output where it is delivered. A green build is not publication. If a release or package was expected, verify its exact version, revision and availability through the authoritative release or registry surface. Keep tracking until every expected item is verified or has a named blocker.
-- With no PR, finish when that commit's applicable checks and expected outputs are verified or blocked. Do not create a PR or wait for a merge just to finish monitoring.
-
-## Read evidence before asking
-
-- Inspect check runs and annotations for the exact revision and read failed job logs. For a PR, read the PR conversation, reviews and review threads, including bot comments. Use authorized tools. A restricted external dashboard is not evidence that the PR or check annotations are inaccessible.
-- Take the reported finding type, file path, line anchor and reported revision from the accessible source when present. Attribute the report and say what you could verify independently. Do not retrieve or copy secret values to explain a finding. Do not ask the user to relay information already available to you.
-- If access is denied, name the blocked source and the specific missing fact. If a source has not been checked, check it before calling it blocked. Continue independent authorized work. Ask only for a needed decision or authorization, or for essential information no authorized source can supply. Never bypass access or replace required approval.
-
-- Visible comment: \u201CFixture policy finding at \`sample/config.txt#L17\` on \`fixture-head\`.\u201D Even if the dashboard is restricted, use the comment's metadata without a question and leave independent confirmation separate.
-- Access denied: The authorized connector gets 403 for the needed evidence, and no accessible source provides a location. Keep the location Unknown, continue independent checks and ask for authorized access or the minimum non-sensitive metadata only if that missing fact is essential.
-
-## Pull requests and merge
-
-Bind the PR to its repository, source, base and exact head SHA. Read branch protections, required approvals and reviews, external findings, unresolved threads and mergeability. Verify reviewer claims against the exact revision, preserve review independence, fix material in-scope findings and record the evidence. Revalidate affected checks and reviews when the head or base changes. Do not reuse a green check or review from a different revision.
-
-- Merge only within existing authorization and through the configured path, once the current head and all applicable reviews and gates are ready. Immediately before the write, recheck head, base, protection and readiness. If a gate is missing, leave the PR open and record the blocker. Do not bypass approvals or protections.
-- If merge is not authorized, finish the in-scope head checks and reviews, then leave the PR open. Record the head and the missing authorization or other blocker. Do not claim post-merge work or wait for a merge the user did not request.
-- After an authorized merge, verify the resulting commit on the target ref. Use that exact merge or squash SHA for post-merge CI and every expected authorized release or other output. A confirmed merge is a transition, not completion when follow-up outputs are expected. Do not use the old PR head for post-merge verification.
-
-## State and handoff
-
-Update the persisted Intent for durable changes in objective, constraints, contract or gate. Update affected Assignments for owner, execution state, blocker and material evidence. Preserve the recorded history.
-
-If the turn cannot continue, use only authorized durable monitoring actually available. Record the responsible owner, repo, ref, SHA, expected checks or outputs, pending evidence and the completion condition in the affected Assignment or direct-work Intent. If no durable mechanism exists, report the blocker and say monitoring did not continue.
-`;
-class InstructionsError extends TaggedError("InstructionsError") {
-  get message() {
-    return `${this.path}: ${this.cause instanceof Error ? this.cause.message : String(this.cause)}`;
-  }
-}
-
-var SKILL_DESCRIPTIONS = {
-  babysit: "Use when a finished change must reach its destination, and right after pushing it, opening or updating its pull request, or merging it, without waiting to be asked. Proves the change, opens the pull request and brings it to merge-ready, following its automated checks and reviews, and takes over a pull request someone else opened with credit to its author. It merges only when the user's words authorize it, then confirms that the merge produced what was expected, such as a release or package. Not for running tests while the change is still being written.",
-  "desktop-design": "Use when building, changing or reviewing a native desktop app on Windows, macOS or GNOME: window layout and resizing, menus and toolbars, keyboard and pointer interaction, theming and accessibility. Holds the desktop checklist and visual acceptance criteria, judged on captures that keep the native window chrome. A website is web-design, a terminal app is tui-design and a phone or tablet app is mobile-design.",
-  "dev-server": "Use when visual work needs something running to look at: a web build or served static site, a terminal UI, a desktop app, or an Android or iOS app. Starts or reuses one capturable render target per platform that the visual specialists share, and records how to reach and stop it or which prerequisite is missing. It runs the target; the platform design skills hold the checklist to judge it by.",
-  hillclimb: 'Use when work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate), without waiting to be asked, and whenever the user names it ("hillclimb", "iterate"). Fixes the criterion and the check first, then tries small reversible changes and keeps only what the same kind of evidence shows is better; a domain reference or technique loads only when it applies. Not for ordinary building, fixing, writing or research, or a single change and check, which stay direct. It holds the iteration loop; the platform design skills hold the visual checklist.',
-  "instruction-writing": "Use when writing, changing or reviewing text that a model will read: prompts, system prompts, skills and their descriptions, agent and subagent instructions, AGENTS.md or CLAUDE.md files, workflow guidance, and the briefs given to other agents. Holds the writing rules for that text and the briefing workflow for individual assignments. Not for code comments or documentation written for people.",
-  "mobile-design": "Use when building, changing or reviewing an iOS, iPadOS or Android app: screen layout, touch targets, gestures, safe areas, navigation and accessibility on phone and tablet. Holds the mobile checklist and visual acceptance criteria for each OS, judged on captures at the required sizes. A responsive website is web-design and a native desktop app is desktop-design.",
-  "state-mode": "Use before a clone's first Intent, and when resuming or handing off work, to choose and record where HolyAgent's persistent task state lives (a separate state branch, the work branches or local only) and to keep Intents and Assignments durable across sessions and harnesses. It covers where state is stored, not what an Intent contains.",
-  "tui-design": "Use when building, changing or reviewing a terminal UI or interactive command-line tool: full-screen layout, keyboard navigation and focus, resize, color and glyph handling, accessibility and piped output. Holds the terminal checklist, judged on text and image frames of the running program. A graphical app is web-design, desktop-design or mobile-design.",
-  "user-busy": "Use when the user says they are away, unavailable or busy, or asks not to be interrupted or asked questions. Keeps authorized work moving without questions: settles each decision on the recommended default, parks actions that need their approval, and records every default, parked action and blocker for their return.",
-  "web-design": "Use when building, changing or reviewing a website or web app: page layout, responsive behavior, components, forms, navigation, semantics and accessibility. Holds the web checklist and visual acceptance criteria, judged on the rendered page at each size and state. A phone or tablet app is mobile-design, a native desktop app is desktop-design and a terminal app is tui-design."
-};
-function withCatalogDescription(name, source) {
-  const description = SKILL_DESCRIPTIONS[name];
-  const marker = /^---\r?\nname: ([\w-]+)\r?\ndescription: "@catalog"\r?$/m;
-  if (description === undefined || marker.exec(source)?.[1] !== name)
-    throw new Error(`Missing catalog description or frontmatter marker for ${name}`);
-  return source.replace(marker, (_match, owned) => ["---", `name: ${owned}`, `description: ${JSON.stringify(description)}`].join(`
-`));
-}
-
-var MATERIALITY_MARKER = "<!-- materiality -->";
-var DESIGN_CORE_MARKER = "<!-- design-core -->";
-var SKILL_ROUTER_MARKER = "<!-- skill-router -->";
-var MARKERS = new Set([
-  MATERIALITY_MARKER,
-  DESIGN_CORE_MARKER,
-  SKILL_ROUTER_MARKER
-]);
-var LIST_ITEM_START = String.raw`\n[ \t]*(?:[-+*]|\d{1,9}[.)])(?:[ \t]|\r?(?:\n|$))`;
-var CODE_OR_COMMENT = new RegExp([
-  String.raw`(?:(?<![\s\S])|(?<=\n[ \t]*\r?\n))(?: {4}|\t)[ \t]*[^\s][^\n]*(?:\n(?:[ \t]*\r?\n)*(?: {4}|\t)[ \t]*[^\s][^\n]*)*`,
-  String.raw`^ {0,3}(\x60{3,})[^\x60\n]*(?:\n[\s\S]*?)?(?:\n {0,3}\1\x60*[ \t]*\r?(?=\n|$)|(?![\s\S]))`,
-  String.raw`^ {0,3}(~{3,})[^\n]*(?:\n[\s\S]*?)?(?:\n {0,3}\2~*[ \t]*\r?(?=\n|$)|(?![\s\S]))`,
-  String.raw`(?<!\x60)(\x60+)(?!\x60)(?:(?!\n[ \t]*\r?\n)(?!${LIST_ITEM_START})[\s\S])*?(?<!\x60)\3(?!\x60)`,
-  String.raw`([ \t]*<!--[\s\S]*?-->)`
-].join("|"), "gm");
-var BABYSIT_SKILL = {
-  path: "babysit/SKILL.md",
-  content: withCatalogDescription("babysit", babysit_default)
-};
-var SKILL_CATEGORIES = [
-  {
-    name: "design",
-    description: "Design and review checklists for web, mobile, desktop and terminal interfaces: layout, interaction, accessibility and visual acceptance."
-  },
-  {
-    name: "iteration",
-    description: "Iterate on work judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate): a light check, try, keep-or-revert loop by default, with the full baseline and evidence procedure for material, risky or noisy work. Not for ordinary building, fixing or writing."
-  }
-];
-var OWNED_SKILLS = [
-  {
-    name: "babysit",
-    when: "a finished change must reach its destination: you push it, open or update its PR, merge it, or take over someone else's PR, and its checks, reviews and authorized outputs need following",
-    roles: ["root"]
-  },
-  {
-    name: "dev-server",
-    when: "visual work needs a shared render target (a web app or served static build, a terminal UI, a desktop or mobile app)",
-    roles: ["root", "Worker.operations"]
-  },
-  {
-    name: "hillclimb",
-    standalone: "iteration",
-    when: "the work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate) or the user names it (hillclimb, iterate); ordinary building, fixing, writing and a single change and check stay direct",
-    roles: [
-      "root",
-      "Worker.implementation",
-      "Worker.integration",
-      "Worker.debugging",
-      "Worker.operations",
-      "Worker.validation",
-      "Worker.visual"
-    ]
-  },
-  {
-    name: "instruction-writing",
-    when: "writing, changing or reviewing text a model reads (prompts, skills, agent instructions, AGENTS.md, briefs)",
-    roles: ["root", "Worker.implementation", "Reviewer.artifact"]
-  },
-  {
-    name: "state-mode",
-    when: "a clone has no Intent yet, or work is resumed or handed off",
-    roles: ["root"]
-  },
-  {
-    name: "user-busy",
-    when: "the user is away, busy or says not to ask",
-    roles: ["root"]
-  },
-  {
-    name: "web-design",
-    standalone: "design",
-    when: "the work builds, changes or reviews a website or web app",
-    roles: ["root", "Worker.visual", "Reviewer.visual"]
-  },
-  {
-    name: "mobile-design",
-    standalone: "design",
-    when: "the work builds, changes or reviews an iOS, iPadOS or Android app",
-    roles: ["root", "Worker.visual", "Reviewer.visual"]
-  },
-  {
-    name: "desktop-design",
-    standalone: "design",
-    when: "the work builds, changes or reviews a native desktop app",
-    roles: ["root", "Worker.visual", "Reviewer.visual"]
-  },
-  {
-    name: "tui-design",
-    standalone: "design",
-    when: "the work builds, changes or reviews a terminal UI or interactive command-line tool",
-    roles: ["root", "Worker.visual", "Reviewer.visual"]
-  }
-];
-var STANDALONE_SKILLS = OWNED_SKILLS.filter((entry) => entry.standalone !== undefined).map((entry) => entry.name);
-var SPECIALIST_SKILL_TIMING = "when your Assignment enters its situation, before acting on that part of the work and without waiting for the brief to name it; keep its rules for the rest of that work, and load each when several apply.";
 
 var catalog_generated_default = [
   {
