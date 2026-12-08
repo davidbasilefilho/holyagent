@@ -1,0 +1,30 @@
+{
+  "id": "assignment-0mxeow92w-fhka",
+  "intentId": "intent-0mxdirsra-6j29",
+  "intentRevision": 1,
+  "roleTask": "Reviewer.artifact",
+  "slug": "review-the-standalone-skill-texts-and",
+  "objective": "Review the standalone skill texts and descriptions added in PR #251 (dev-server, babysit, user-busy, instruction-writing standalone copies, the four plugin descriptions and the Codex setup skill) as text a model reads",
+  "state": "Ready",
+  "scope": [
+    "Read the generated copies under /home/user/holyagent-skills/packages/integrations/pi/dist-standalone/skills, /home/user/holyagent-skills/packages/integrations/claude/dist/{design,iteration,delivery,prompting}, and packages/runtime/src/setup/codex/setup-skill.md"
+  ],
+  "constraints": [],
+  "criteria": [
+    {
+      "text": "Each standalone copy reads as a complete, usable skill with no reference to HolyAgent's root, specialists, Intents, Assignments, CLI or state, and each description says what the skill does and when to load it, distinguishing neighbouring skills",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The Codex setup skill's description and body match what the Codex setup commands actually do, with no claim of an undo the CLI lacks",
+      "blocking": true,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-12-08T12:42:49.208Z"
+}
