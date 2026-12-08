@@ -5,7 +5,7 @@
   "roleTask": "Worker.validation",
   "slug": "audit-these-open-holyagent-intents-of",
   "objective": "Audit these open HolyAgent Intents of this repository against origin/dev and say for each whether its work has landed, been superseded or is still open: intent-0mx1woc7w-cm7s, intent-0mx36yiac-nmod, intent-0mx7tq52w-dsjt, intent-0mx7wgtof-lxa2, intent-0mx975yx2-gcic, intent-0mxdb1ls4-0vr9, intent-0mxdewz74-r1mr, intent-0mxdi6hl6-td2g",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [],
   "constraints": [
     "Read Intents with holyagent-cli intent show <id> (the CLI path is in the brief's environment notes, or run: bun --no-env-file --config=/root/.claude/plugins/synced/03eb801d-6ff6-4373-b5b1-f94edf359a3e_0f3e6ee9-af2e-4c2c-8d3c-9be25ca27713/holyagent/scripts/empty-bunfig.toml /root/.claude/plugins/synced/03eb801d-6ff6-4373-b5b1-f94edf359a3e_0f3e6ee9-af2e-4c2c-8d3c-9be25ca27713/holyagent/scripts/holyagent-cli.js); read-only: no git writes, no state writes",
@@ -31,7 +31,25 @@
     "agentId": "a0aac8351b25482e2",
     "model": "haiku",
     "effort": "medium",
-    "startedAt": "2026-12-08T11:23:18.329Z"
+    "startedAt": "2026-12-08T11:23:18.329Z",
+    "finishedAt": "2026-12-08T11:26:04.472Z"
+  },
+  "result": "result: Audit of 8 Intents against origin/dev (b56549d7). 2 landed, 1 mostly landed but still open, 2 partly landed, 3 open. No superseded verdicts.\n\nchanged: none (read-only)\n\nVerdicts:\n1. intent-0mx1woc7w-cm7s: OPEN, planning-only, unstarted; no turndev reference on dev. Basis: code reading.\n2. intent-0mx36yiac-nmod: OPEN. PR #197 closed unmerged; Context7 pieces on dev (core/setup/context7.ts, check.ts); unified catalog, anonymous lookup gate and Windows validation missing. Basis: code reading.\n3. intent-0mx7tq52w-dsjt: LANDED via PR #240 (54ca6ba4): core/domain/budget.ts reads the machine at use time; lease under TMPDIR; assignment.ts keeps over-budget drafts Ready. Basis: code reading.\n4. intent-0mx7wgtof-lxa2: OPEN. Only single-PR previews (scripts/npm-preview-live.ts:84-89). Basis: code reading.\n5. intent-0mx975yx2-gcic: OPEN. core/state/tree.ts:486 baseStart still starts a state branch from the project base; no cleanup. Basis: code reading.\n6. intent-0mxdb1ls4-0vr9: largely landed via PR #245 (826ca7a5): MiniMax, Z.ai, OpenCode Go routes, domains, routing-evidence.md. Gates not evidenced on dev beyond merge. Basis: code and doc reading.\n7. intent-0mxdewz74-r1mr: PARTLY LANDED (#235, #239, #243, #221). Missing: before/after metrics; core handoff remnants (core/api/overview.ts:111, api/context.ts:37,123,135, index.ts:15, docs/core-api.md:21-32). Basis: code reading.\n8. intent-0mxdi6hl6-td2g: LANDED via PR #238 (225f5d28): layout.ts, migration-names.ts and its test. Basis: code reading.\n\nevidence:\n- Each listed Intent gets a verdict (landed, superseded, open) with its objective, the merged PR numbers or commits on origin/dev that carry it (git log origin/dev and gh api repos/davidbasilefilho/holyagent/pulls?state=closed), and for open ones the concrete part still missing: verdicts above with PR numbers and commits on origin/dev b56549d7.\n- Each verdict says whether it was verified by reading code or tests on origin/dev, or only by matching commit and PR titles: every verdict states its basis; code reading for all, titles and stat only for the test purge and CI parts of 7.\n",
+  "acceptance": {
+    "revision": 6,
+    "carriedFrom": 5,
+    "rationale": "Spot-checked: PRs #240, #238 and #245 are merged on dev; #197 closed unmerged",
+    "criteria": [
+      {
+        "criterion": "Each listed Intent gets a verdict (landed, superseded, open) with its objective, the merged PR numbers or commits on origin/dev that carry it (git log origin/dev and gh api repos/davidbasilefilho/holyagent/pulls?state=closed), and for open ones the concrete part still missing",
+        "support": "verdicts above with PR numbers and commits on origin/dev b56549d7."
+      },
+      {
+        "criterion": "Each verdict says whether it was verified by reading code or tests on origin/dev, or only by matching commit and PR titles",
+        "support": "every verdict states its basis; code reading for all, titles and stat only for the test purge and CI parts of 7."
+      }
+    ],
+    "evidence": []
   },
   "createdAt": "2026-12-08T11:23:18.329Z"
 }
