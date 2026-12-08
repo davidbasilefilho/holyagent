@@ -1,0 +1,35 @@
+{
+  "id": "assignment-0mxeow9yv-rzd8",
+  "intentId": "intent-0mxemmcqf-1ljg",
+  "intentRevision": 1,
+  "roleTask": "Reviewer.code",
+  "slug": "review-branch-chore-minimum-versions",
+  "objective": "Review branch chore/minimum-versions (worktree /home/user/holyagent-minver, diff vs origin/dev) for correctness and regressions: exact version pins replaced by minimum versions per the owner's package preferences",
+  "state": "Ready",
+  "scope": [
+    "git diff origin/dev...HEAD in /home/user/holyagent-minver, excluding generated dist"
+  ],
+  "constraints": [],
+  "criteria": [
+    {
+      "text": "Every consumer of the Pi, PyPI and mise version tables still installs and runs: Pi package sources, npx and uvx command lines (Windows cmd.exe included), the browse setup receipt and version check, and alias package matching accept in-range releases and refuse out-of-range ones",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The updater (deps:update, deps:check) writes and checks the new forms; GitHub Actions stay pinned to SHAs; the version still has one source",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "New tests fail without the change and cover in-range and out-of-range acceptance",
+      "blocking": true,
+      "dimension": "tests"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-12-08T12:42:50.360Z"
+}
