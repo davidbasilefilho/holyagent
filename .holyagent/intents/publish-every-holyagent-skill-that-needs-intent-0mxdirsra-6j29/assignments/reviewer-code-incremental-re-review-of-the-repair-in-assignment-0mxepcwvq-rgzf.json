@@ -29,6 +29,7 @@
     "assignment-0mxepcnhf-d8nw"
   ],
   "specialist": {
+    "agentId": "workflow:wf_5d5930c3-af1/assignment-0mxepcwvq-rgzf",
     "model": "sonnet",
     "effort": "high",
     "startedAt": "2026-12-08T13:03:39.106Z"
