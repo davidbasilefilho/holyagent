@@ -5,7 +5,7 @@
   "roleTask": "Worker.implementation",
   "slug": "in-worktree-home-user-holyagent-pinames",
   "objective": "In worktree /home/user/holyagent-pinames (branch feat/pi-snake-case-tools), fix the review blocker: aliasFallbackNote must treat an owned alias as missing while aliases are suspended (aliasesAllowed false after a failed or project-disabled collect), so the model is told to call the original; also scan only HolyAgent's own prompt fragment, not event.systemPrompt. Diff to /tmp/claude-0/s/241117338394/scratchpad/pinames-fix.diff. Review report: /home/user/holyagent/.git/holyagent/reports/assignment-0mxeow794-ru0d.md",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [],
   "constraints": [
     "Make no git writes (no commit, checkout, stash or reset); report changed paths and leave a diff of your changes at the scratchpad path named in the objective. Generated dist output is rebuilt by the root at commit time: run mise run build to check, but dist files are not yours to own"
@@ -41,7 +41,28 @@
     "agentId": "workflow:wf_faf82973-2de/assignment-0mxepcmv6-btqz",
     "model": "sonnet",
     "effort": "high",
-    "startedAt": "2026-12-08T12:55:48.428Z"
+    "startedAt": "2026-12-08T12:55:48.428Z",
+    "finishedAt": "2026-12-08T13:03:27.709Z"
+  },
+  "result": "result: Fixed. The fallback note now treats an owned alias as missing while aliases are suspended, and the root's note scans only HolyAgent's root fragment. One gap: a specialist's prompt still scans the whole prompt (see notes).\nchanged: packages/integrations/pi/src/extension.ts, packages/integrations/pi/tests/extension.test.ts. `mise run build` also regenerated packages/integrations/pi/dist/extensions/holyagent.js (not mine to own; the root commits it). `tool-aliases.ts` and `tool-aliases.test.ts` are unchanged.\ndiff: /tmp/claude-0/s/241117338394/scratchpad/pinames-fix.diff (src and tests only)\nchecks:\n- `bunx --no-install mise run build` -> exit 0. The only generated change is the dist file above.\n- `bunx --no-install mise run check` -> 0\n- `bunx --no-install mise run lint` -> 0\n- `bunx --no-install mise run fmt:check` -> 0\n- `bun test packages/integrations/pi` -> exit 0, 649 pass, 0 fail\n- New test `-t \"suspended\"` fails without the fix (the `expect(...).toBe` on the prompt fails) and passes with it. I temporarily replaced the filter with `.filter(() => true)` for that run, then restored it.\nblockers: none\nquestions: none\nnotes:\n- Mechanism: in the `before_agent_start` handler in `extension.ts`, the listed names passed to `aliasFallbackNote` drop `ownedAliases` while `aliasesAllowed` is false. The original is still listed, so the note names it. The project-disabled `pi.enable` case takes the same path (`aliasesAllowed` false), but I did not test it separately.\n- For the root, the scanned text is now `rootText`, the filled root prompt alone. `event.systemPrompt` is no longer scanned, so a backticked name in the user's AGENTS.md cannot trigger the note.\n- I wrote no test for \"AGENTS.md alone never triggers\". Every family's root prompt names all three snake_case aliases, so a root session cannot show that case. The behavior holds by construction (the scan no longer sees `event.systemPrompt`) and is not covered by a test.\n- A specialist's prompt is Pi's prompt with the agent text inside, and `familyAgentPrompt` in `families.ts` (outside my ownership paths) does the replacement. I cannot separate the agent text from `event.systemPrompt` there, so a specialist's note still scans its whole prompt. Splitting it would mean exporting the agent-body read from `families.ts`.\n- The new test is in `extension.test.ts`, \"tells a session whose registered alias is suspended by a failed collection to call the original\". The first collect registers the `agent` alias. Then `Agent` and `agent` are both listed and the reload collect fails (status exit 3). The prompt must then carry the note. After a successful reload the note must be gone.\n\nevidence:\nWhen an alias registered in an earlier collect is suspended (a later collect fails or the project turns pi.enable off) the system prompt carries the note naming the original; when aliases are active it carries none; a backticked name in the user's own AGENTS.md alone never triggers the note: Suspended case and active case observed in the new `extension.test.ts` test (note present after the failed reload, absent after the recovered reload; the existing \"adds no note when every listed original has its alias\" test still passes). AGENTS.md case holds by construction: the root scan uses `rootText` only (`extension.ts`, `before_agent_start` handler), and no test covers it for the reason in notes. The project-disabled variant shares the `aliasesAllowed` false path and is inferred, not run.\nA test where the first collect registers aliases and the next does not asserts the note appears, and fails without the fix: `bun test packages/integrations/pi/tests/extension.test.ts -t \"suspended\"` fails with the filter neutralised (0 pass, 1 fail) and passes with the fix (1 pass, 0 fail).\nmise run build leaves no drift; mise run check, lint, fmt:check and the Pi integration tests pass from the worktree root: build exit 0 with only `packages/integrations/pi/dist/extensions/holyagent.js` regenerated (for the root to commit); check 0, lint 0, fmt:check 0; `bun test packages/integrations/pi` 649 pass, 0 fail.\n",
+  "acceptance": {
+    "revision": 7,
+    "rationale": "Repair checked against the blocker; negative controls reported; re-review follows",
+    "criteria": [
+      {
+        "criterion": "When an alias registered in an earlier collect is suspended (a later collect fails or the project turns pi.enable off) the system prompt carries the note naming the original; when aliases are active it carries none; a backticked name in the user's own AGENTS.md alone never triggers the note",
+        "support": "Suspended case and active case observed in the new `extension.test.ts` test (note present after the failed reload, absent after the recovered reload; the existing \"adds no note when every listed original has its alias\" test still passes). AGENTS.md case holds by construction: the root scan uses `rootText` only (`extension.ts`, `before_agent_start` handler), and no test covers it for the reason in notes. The project-disabled variant shares the `aliasesAllowed` false path and is inferred, not run."
+      },
+      {
+        "criterion": "A test where the first collect registers aliases and the next does not asserts the note appears, and fails without the fix",
+        "support": "`bun test packages/integrations/pi/tests/extension.test.ts -t \"suspended\"` fails with the filter neutralised (0 pass, 1 fail) and passes with the fix (1 pass, 0 fail)."
+      },
+      {
+        "criterion": "mise run build leaves no drift; mise run check, lint, fmt:check and the Pi integration tests pass from the worktree root",
+        "support": "build exit 0 with only `packages/integrations/pi/dist/extensions/holyagent.js` regenerated (for the root to commit); check 0, lint 0, fmt:check 0; `bun test packages/integrations/pi` 649 pass, 0 fail."
+      }
+    ],
+    "evidence": []
   },
   "createdAt": "2026-12-08T12:55:33.570Z"
 }
