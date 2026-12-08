@@ -1,0 +1,36 @@
+{
+  "id": "assignment-0mxem1zuh-u87q",
+  "intentId": "intent-0mxdhjgpv-w5re",
+  "intentRevision": 5,
+  "roleTask": "Worker.validation",
+  "slug": "audit-these-open-holyagent-intents-of",
+  "objective": "Audit these open HolyAgent Intents of this repository against origin/dev and say for each whether its work has landed, been superseded or is still open: intent-0mx1woc7w-cm7s, intent-0mx36yiac-nmod, intent-0mx7tq52w-dsjt, intent-0mx7wgtof-lxa2, intent-0mx975yx2-gcic, intent-0mxdb1ls4-0vr9, intent-0mxdewz74-r1mr, intent-0mxdi6hl6-td2g",
+  "state": "Running",
+  "scope": [],
+  "constraints": [
+    "Read Intents with holyagent-cli intent show <id> (the CLI path is in the brief's environment notes, or run: bun --no-env-file --config=/root/.claude/plugins/synced/03eb801d-6ff6-4373-b5b1-f94edf359a3e_0f3e6ee9-af2e-4c2c-8d3c-9be25ca27713/holyagent/scripts/empty-bunfig.toml /root/.claude/plugins/synced/03eb801d-6ff6-4373-b5b1-f94edf359a3e_0f3e6ee9-af2e-4c2c-8d3c-9be25ca27713/holyagent/scripts/holyagent-cli.js); read-only: no git writes, no state writes",
+    "intent-0mxdirsra-6j29 is being worked now and is out of scope"
+  ],
+  "criteria": [
+    {
+      "text": "Each listed Intent gets a verdict (landed, superseded, open) with its objective, the merged PR numbers or commits on origin/dev that carry it (git log origin/dev and gh api repos/davidbasilefilho/holyagent/pulls?state=closed), and for open ones the concrete part still missing",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Each verdict says whether it was verified by reading code or tests on origin/dev, or only by matching commit and PR titles",
+      "blocking": true,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "haiku",
+    "effort": "medium",
+    "startedAt": "2026-12-08T11:23:18.329Z"
+  },
+  "createdAt": "2026-12-08T11:23:18.329Z"
+}
