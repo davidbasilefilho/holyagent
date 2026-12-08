@@ -1,0 +1,44 @@
+{
+  "id": "assignment-0mxepco4m-s81k",
+  "intentId": "intent-0mxemmcqf-1ljg",
+  "intentRevision": 1,
+  "roleTask": "Worker.implementation",
+  "slug": "in-worktree-home-user-holyagent-minver",
+  "objective": "In worktree /home/user/holyagent-minver (branch chore/minimum-versions), fix the review blocker and stale prose. Diff to /tmp/claude-0/s/241117338394/scratchpad/minver-fix.diff. Review report: /home/user/holyagent/.git/holyagent/reports/assignment-0mxeow9yv-rzd8.md",
+  "state": "Ready",
+  "scope": [],
+  "constraints": [
+    "Make no git writes (no commit, checkout, stash or reset); report changed paths and leave a diff of your changes at the scratchpad path named in the objective. Generated dist output is rebuilt by the root at commit time: run mise run build to check, but dist files are not yours to own"
+  ],
+  "criteria": [
+    {
+      "text": "isStateOnlyTool in packages/runtime/src/pi/codex/auto-review/classify.ts and subagentEventsKnown in packages/integrations/pi/src/host-features.ts match package sources with piPackageSourceMatches, accepting the range spelling and an exact in-range release and refusing the next line, an unversioned source, another package and a git source; any other === comparison against piPackageSource found by search is fixed the same way (report it if outside your paths)",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Tests for both functions cover those accepted and refused sources and fail without the fix",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "Prose that still says exact or pinned for these packages (docs/pi/screen.md:73, docs/pi/extensions.md:153, docs/pi/configuration.md:15, docs/pi/README.md:72, the browser-server.ts:26 comment) describes the range; mise run build leaves no drift; mise run check, lint, fmt:check and the touched tests pass",
+      "blocking": true,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "packages/runtime/src/pi/codex/auto-review/classify.ts",
+    "packages/integrations/pi/src/host-features.ts",
+    "packages/runtime/tests/pi",
+    "packages/integrations/pi/tests/host-features.test.ts",
+    "docs/pi",
+    "packages/core/src/setup/browser-server.ts",
+    "packages/runtime/src/setup/browser-server.ts"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "followUpOf": "assignment-0mxeow9yv-rzd8",
+  "createdAt": "2026-12-08T12:55:35.206Z"
+}
