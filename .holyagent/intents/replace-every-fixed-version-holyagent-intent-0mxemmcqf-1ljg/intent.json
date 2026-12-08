@@ -1,0 +1,25 @@
+{
+  "id": "intent-0mxemmcqf-1ljg",
+  "slug": "replace-every-fixed-version-holyagent",
+  "objective": "Replace every fixed version HolyAgent declares or installs with a minimum version, following the owner's package preferences",
+  "requirements": [
+    "Owner's words, binding: 'tire qualquer versão fixa e mude para versão mínima. em qualquer caso, se puder seguir as minhas prefs de pacotes'",
+    "The owner's package preferences (bun-prefs): declared ranges are zeroed carets (^X.0.0, ^0.X.0, ^0.0.X, prerelease suffix allowed for prerelease-only packages), with the peer-range tilde exception; the range format is tested",
+    "GitHub Actions stay pinned to full commit SHAs: AGENTS.md requires it for security, scripts/workflows.test.ts enforces it, and an action reference has no version range"
+  ],
+  "revision": 1,
+  "state": "Open",
+  "goal": {
+    "criteria": [
+      {
+        "id": "c1",
+        "text": "tire qualquer versão fixa e mude para versão mínima. em qualquer caso, se puder seguir as minhas prefs de pacotes",
+        "source": "user",
+        "kind": "check"
+      }
+    ],
+    "issued": 1,
+    "assumptions": []
+  },
+  "createdAt": "2026-12-08T11:39:08.151Z"
+}
