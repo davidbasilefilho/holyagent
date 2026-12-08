@@ -35,7 +35,7 @@ const dispatchOutput = (words: HostWords) => ({
 const recordHelp = (words: HostWords) => ({
   summary: `Record the launch of a dispatched Assignment (a workflow's agent as ${words.workflowAgentPrefix}<run-id>/<id>), or roll it back when the launch failed`,
   notes: [
-    "the agent id is in the Agent result, or is the continued agent's; --failed returns the Assignment to Ready",
+    `the agent id is in the ${words.agentTool} result, or is the continued agent's; --failed returns the Assignment to Ready`,
     words.recordNote,
     ...(words.agentIdNote === undefined ? [] : [words.agentIdNote]),
   ],

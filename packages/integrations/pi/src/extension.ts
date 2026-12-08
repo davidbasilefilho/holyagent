@@ -119,7 +119,7 @@ import {
   T3_ACCESS_STATUS,
   T3_STATUS_KEY,
 } from "./t3.ts"
-import { registerToolAliases } from "./tool-aliases.ts"
+import { aliasFallbackNote, registerToolAliases } from "./tool-aliases.ts"
 import { registerAgentWait } from "./wait-for-agents.ts"
 
 /** The launch flag that tells the extension what the session is for: root, specialist or session. */
@@ -1956,11 +1956,36 @@ export const createExtension =
             : undefined
           const filled =
             own === undefined ? undefined : fillPackageRoot(own, packageRoot, platformPath)
-          const rooted =
+          const rootText =
             !child && taken?.rootPrompt === true
-              ? `${fillPackageRoot(family === undefined ? PI_ROOT_PROMPT : PI_ROOT_PROMPTS[family], packageRoot, platformPath)}\n\n${event.systemPrompt}`
+              ? fillPackageRoot(
+                  family === undefined ? PI_ROOT_PROMPT : PI_ROOT_PROMPTS[family],
+                  packageRoot,
+                  platformPath,
+                )
               : undefined
-          const prompt = rooted ?? filled
+          const rooted = rootText === undefined ? undefined : `${rootText}\n\n${event.systemPrompt}`
+          const given = rooted ?? filled
+          // HolyAgent's text names the snake_case tools; a session where an alias is missing or
+          // suspended is told the original. The root's own fragment is scanned, so a backticked
+          // name in the user's AGENTS.md cannot trigger the note; a specialist's prompt is Pi's
+          // around the agent text and cannot be split.
+          const named = rootText ?? (given === event.systemPrompt ? undefined : given)
+          const note =
+            named === undefined
+              ? undefined
+              : aliasFallbackNote(
+                  Effect.runSync(
+                    Effect.try(() =>
+                      pi
+                        .getAllTools()
+                        .map(({ name }) => name)
+                        .filter((name) => aliasesAllowed || !ownedAliases.includes(name)),
+                    ).pipe(Effect.orElseSucceed((): ReadonlyArray<string> => [])),
+                  ),
+                  named,
+                )
+          const prompt = note === undefined || given === undefined ? given : `${given}\n\n${note}`
           const override =
             prompt === undefined || prompt === event.systemPrompt ? {} : { systemPrompt: prompt }
           const message = collected?.delivery
