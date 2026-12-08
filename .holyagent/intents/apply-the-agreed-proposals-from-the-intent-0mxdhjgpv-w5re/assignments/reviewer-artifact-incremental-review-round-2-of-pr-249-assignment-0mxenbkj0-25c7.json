@@ -1,0 +1,35 @@
+{
+  "id": "assignment-0mxenbkj0-25c7",
+  "intentId": "intent-0mxdhjgpv-w5re",
+  "intentRevision": 7,
+  "roleTask": "Reviewer.artifact",
+  "slug": "incremental-review-round-2-of-pr-249",
+  "objective": "Incremental review round 2 of PR #249 (worktree /home/user/holyagent-workflows, head 14d9f7c; round-2 diff c4bc8ef..14d9f7c in /tmp/claude-0/s/241117338394/scratchpad/pr249-r2.diff): confirm the round-1 findings G1-G4 and N1-N5 are fixed and the fix adds no new contradiction",
+  "state": "Running",
+  "scope": [],
+  "constraints": [
+    "Read-only; review only the round-2 diff and what it touches"
+  ],
+  "criteria": [
+    {
+      "text": "Each round-1 finding (G1 reports from files, G2 loop wording, G3 writer and review as one two-stage item, G4 Codex note sizing and discovery loop, N1-N5) is fixed in every family, the requirements, docs and the Codex note, or reported open with file and line",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The round-2 diff adds no contradiction with the workflow mechanics, the script validator (packages/runtime/src/cli/workflow-check.ts) or R-PARALLEL, R-PARALLEL-CHECKS, R-PARALLEL-PLAN, R-REVIEW-INCREMENTAL; each finding names file, line, the misreading and whether it was checked against source or read in the diff",
+      "blocking": true,
+      "dimension": "regressions"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "high",
+    "startedAt": "2026-12-08T11:58:44.653Z"
+  },
+  "createdAt": "2026-12-08T11:58:44.653Z"
+}
