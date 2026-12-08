@@ -5,7 +5,7 @@
   "roleTask": "Worker.implementation",
   "slug": "in-worktree-home-user-holyagent",
   "objective": "In worktree /home/user/holyagent-workflows (branch feat/adaptive-workflows, from origin/dev), change HolyAgent's orchestration instructions so the root uses dynamic workflows correctly, efficiently and adaptively when it coordinates several Assignments, through the requirements tree and every family in FAMILIES",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [],
   "constraints": [
     "Load the repository skill requirements (/home/user/holyagent-workflows/.claude/skills/requirements) and holyagent:instruction-writing before writing; the workflow-authoring reference describes the host API",
@@ -57,7 +57,9 @@
     "agentId": "a4a8dbbad6be59e4b",
     "model": "sonnet",
     "effort": "high",
-    "startedAt": "2026-12-08T11:25:07.705Z"
+    "startedAt": "2026-12-08T11:25:07.705Z",
+    "finishedAt": "2026-12-08T11:45:42.493Z"
   },
+  "result": "result: The root instructions now route related Assignments to a workflow when `plan` recommends one, and launch them directly otherwise. The adaptive rules (per-item pipelines, budget-sized fan-out, loops until a condition holds, read results before the next round) apply on both routes. The Codex startup note carries the direct-launch adaptive sentence with no workflow instruction; docs/cache-and-workflows.md describes the route choice.\n\nchanged:\n- packages/runtime/src/instructions/requirements/root/{workflows,assignments}.md (R-WORKFLOW-WHEN, R-ADAPT-FLOW, R-ADAPT-SIZE, R-ADAPT-LOOP; R-WORKFLOW reworded, mechanics unchanged)\n- packages/runtime/src/instructions/coverage.ts\n- the six families' root/{workflows,assignments}.md\n- packages/runtime/src/setup/codex/assets.ts (CODEX_STARTUP_NOTE only)\n- docs/cache-and-workflows.md\n- generated Claude and Pi dist files\n\nchecks:\n- mise run build exit 0, idempotent; fmt:check, check, lint exit 0.\n- Targeted tests (codex, delivery-skills, instruction-behavior, instructions, requirements, tests/instructions, budget, context-meter): 136 pass, 2 skip, 0 fail.\n- Full mise run test earlier: 4923 pass, 1 fail (lease-cli SIGTERM test, passes alone: 10 pass).\n\nblockers: none\n\nevidence:\n- The root instructions tell it to run two or more ready Assignments that belong together as one workflow when the host offers one, and a single Assignment through the direct launcher: R-WORKFLOW-WHEN in requirements/root/workflows.md and each family's root/workflows.md; coverage entry R-WORKFLOW-WHEN; instruction and coverage tests pass.\n- The instructions make the workflow adapt to the work: R-ADAPT-FLOW, R-ADAPT-SIZE and R-ADAPT-LOOP in requirements/root/assignments.md and each family's root/assignments.md and workflows.md; Codex note sentence; coverage entries; tests pass.\n- The existing workflow mechanics (R-WORKFLOW: literal meta, one agent() per Assignment with the dispatched prompt, agent type, model, effort and label, record and close by label, permission-free script shape) stay correct and consistent with the new guidance; nothing contradicts R-PARALLEL, R-PARALLEL-CHECKS or R-PARALLEL-PLAN: mechanics unchanged, R-PARALLEL* untouched; coverage test passes.\n- The change starts in packages/runtime/src/instructions/requirements (new or adjusted R- ids), is translated per each family's guide.md, and every id has its REQUIREMENT_COVERAGE entry; static context stays within the budget tests: four new ids in requirements, six families and ORCHESTRATION_COVERAGE; mirror, coverage and budget tests pass.\n- mise run build leaves no drift; mise run check, lint, fmt:check and the instruction, coverage, mirror and budget tests pass, run from the worktree root: build idempotent; gates exit 0; 136 targeted tests pass.\n",
   "createdAt": "2026-12-08T11:25:07.705Z"
 }
