@@ -10,6 +10,7 @@ import {
 import { tmpdir } from "node:os"
 import { join, relative } from "node:path"
 
+import { publicationAttempts } from "./dev-prerelease-recovery.ts"
 import { OS_SENSITIVE_LIST, parseOsSensitiveList } from "./test-os.ts"
 
 // Refuse fixtures under an existing repository, even when the system temp directory is overridden.
@@ -254,6 +255,17 @@ describe("publication authority", () => {
     expect(release?.steps?.map(({ run }) => run).join("\n")).not.toMatch(
       /npm (publish|dist-tag)|--clobber/,
     )
+  })
+
+  test("the prerelease job outlasts npm serving a fresh dev tarball late", () => {
+    const dev = parse(".github/workflows/dev.yml") as {
+      jobs: Record<string, { "timeout-minutes"?: number }>
+    }
+    // npm served one accepted tarball more than 3.4 minutes after listing it.
+    const waitMinutes = ((publicationAttempts - 1) * 15) / 60
+    expect(waitMinutes).toBeGreaterThanOrEqual(8)
+    // Setup, the previous-commit reconciliation and the release writes need room beside the wait.
+    expect(dev.jobs["prerelease"]?.["timeout-minutes"]).toBeGreaterThanOrEqual(waitMinutes + 8)
   })
 })
 
