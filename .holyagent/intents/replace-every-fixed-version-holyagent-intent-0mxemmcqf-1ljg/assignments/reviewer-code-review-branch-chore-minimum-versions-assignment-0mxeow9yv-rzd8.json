@@ -5,7 +5,7 @@
   "roleTask": "Reviewer.code",
   "slug": "review-branch-chore-minimum-versions",
   "objective": "Review branch chore/minimum-versions (worktree /home/user/holyagent-minver, diff vs origin/dev) for correctness and regressions: exact version pins replaced by minimum versions per the owner's package preferences",
-  "state": "Ready",
+  "state": "Running",
   "scope": [
     "git diff origin/dev...HEAD in /home/user/holyagent-minver, excluding generated dist"
   ],
@@ -31,5 +31,10 @@
   "ownershipPaths": [],
   "dependencies": [],
   "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "high",
+    "startedAt": "2026-12-08T12:43:03.200Z"
+  },
   "createdAt": "2026-12-08T12:42:50.360Z"
 }
