@@ -62,6 +62,20 @@ export const caretRange = (release: string): string => {
 }
 
 /**
+ * The first release a line admits and the first release of the next line, for the line a stable
+ * release is on: `1.4.5` gives `1.0.0` and `2.0.0`, `0.6.14` gives `0.6.0` and `0.7.0`, and `0.0.5`
+ * gives `0.0.5` and `0.0.6`. It is the interval every minimum-version specifier of the repository
+ * (a zeroed caret, a PyPI range, a mise prefix) denotes.
+ */
+export const lineBounds = (release: string): { readonly from: string; readonly to: string } => {
+  const parsed = parseRelease(release)
+  if (parsed === undefined) throw new Error(`${release} is not a stable release`)
+  if (parsed.major >= 1) return { from: `${parsed.major}.0.0`, to: `${parsed.major + 1}.0.0` }
+  if (parsed.minor >= 1) return { from: `0.${parsed.minor}.0`, to: `0.${parsed.minor + 1}.0` }
+  return { from: `0.0.${parsed.patch}`, to: `0.0.${parsed.patch + 1}` }
+}
+
+/**
  * Keep the newest line between the registry's stable release and the current range. Normalize the
  * floor within that line; a backport published last must not move a dependency down a line.
  */
@@ -251,21 +265,101 @@ export const rewriteMiseTools = (text: string, versions: ReadonlyMap<string, str
   )
 
 /**
- * The release a pin of an exact version (a Pi package, a PyPI package) moves to: `release`, unless
- * the pin is already above it, which is kept, because a registry whose `latest` tag points at an
- * older line must not move an exact pin down. A `release` that is not stable keeps `current`; a
- * `current` that is not stable is replaced.
+ * The mise version a `[tools]` entry holds for a release: the major (`1`) for a major of 1 or more,
+ * `0.X` for a `0.x` release and `0.0.X` for a `0.0.x` one. Mise reads it as a prefix, so it
+ * installs the newest release of the line and admits nothing outside it, as a zeroed caret does.
  */
-export const nextPiVersion = (current: string, release: string): string => {
-  const from = parseRelease(current)
-  const to = parseRelease(release)
-  if (to === undefined) return current
-  return from !== undefined && compareReleases(from, to) > 0 ? current : release
+export const miseVersion = (release: string): string => {
+  const { from } = lineBounds(release)
+  const [major = "0", minor = "0"] = from.split(".")
+  return major !== "0" ? major : minor !== "0" ? `0.${minor}` : from
+}
+
+const MISE_VERSION = /^(?:[1-9]\d*|0\.[1-9]\d*|0\.0\.\d+)$/
+
+/**
+ * Whether a `[tools]` version is a major or minor prefix at its line boundary ({@link
+ * miseVersion}).
+ */
+export const isMiseVersion = (version: string): boolean => MISE_VERSION.test(version)
+
+/** The release a mise version prefix starts at (`1` is `1.0.0`, `0.6` is `0.6.0`), else `undefined`. */
+const miseFloor = (version: string): string | undefined => {
+  const parts = version.split(".")
+  return parts.length <= 3 && parts.every((part) => /^\d+$/.test(part))
+    ? [...parts, "0", "0"].slice(0, 3).join(".")
+    : undefined
 }
 
 /**
- * A pin table (`pi-packages.json` or `pypi-packages.json`) with its versions set from `versions`,
- * by package name, keeping the key order; packages not in the map keep their version.
+ * The mise version a `[tools]` entry moves to: {@link miseVersion} of `release`, unless the entry is
+ * already on a newer line, which stays, so a source that is behind never moves a tool down. An
+ * exact release (`1.4.5`) is replaced by the prefix of its line. Anything that is not a version,
+ * such as the `lts` channel, is kept.
+ */
+export const nextMiseVersion = (current: string, release: string): string => {
+  const next = miseVersion(release)
+  const floor = miseFloor(current)
+  if (floor === undefined) return current
+  const from = parseRelease(lineBounds(floor).from)
+  const to = parseRelease(lineBounds(release).from)
+  return from !== undefined && to !== undefined && compareReleases(from, to) > 0
+    ? miseVersion(floor)
+    : next
+}
+
+/**
+ * The PyPI specifier of the line a release is on, `>=X.0.0,<X+1.0.0` (`>=0.X.0,<0.X+1.0` and
+ * `>=0.0.X,<0.0.X+1` below 1.0): the lower bound is the minimum version and the upper one is the
+ * next line, the interval of the zeroed caret. The compatible-release form `~=` cannot say it for
+ * `0.0.X` (`~=0.0.5` admits every later `0.0.x`), so the pair of bounds is used for every line.
+ */
+export const pypiRange = (release: string): string => {
+  const { from, to } = lineBounds(release)
+  return `>=${from},<${to}`
+}
+
+const PYPI_RANGE = /^>=(\d+\.\d+\.\d+),<(\d+\.\d+\.\d+)$/
+
+/**
+ * The release a PyPI specifier starts at when it is exactly the {@link pypiRange} of that release's
+ * line. Any other specifier (an exact `==` or bare version, a wider or narrower interval, an
+ * unbounded one) gives `undefined`.
+ */
+export const parsePypiRange = (specifier: string): string | undefined => {
+  const from = PYPI_RANGE.exec(specifier)?.[1]
+  return from !== undefined && parseRelease(from) !== undefined && pypiRange(from) === specifier
+    ? from
+    : undefined
+}
+
+/** Whether a PyPI specifier is a minimum-version range at a line boundary ({@link pypiRange}). */
+export const isPypiRange = (specifier: string): boolean => parsePypiRange(specifier) !== undefined
+
+/**
+ * The PyPI specifier a project moves to: {@link pypiRange} of `release`, unless the current one is
+ * already on a newer line, which stays. A current value that is not a {@link pypiRange}, such as a
+ * bare exact version of an older table, starts at its own release.
+ */
+export const nextPypiRange = (current: string, release: string): string => {
+  const next = pypiRange(release)
+  const floor =
+    parsePypiRange(current) ?? (parseRelease(current) === undefined ? undefined : current)
+  if (floor === undefined) return next
+  const from = parseRelease(lineBounds(floor).from)
+  const to = parseRelease(lineBounds(release).from)
+  return from !== undefined && to !== undefined && compareReleases(from, to) > 0
+    ? pypiRange(floor)
+    : next
+}
+
+/** Whether a Pi package range is a zeroed caret: `^X.0.0` for X of 1 or more, `^0.X.0` or `^0.0.X`. */
+export const isCaretBoundary = (range: string): boolean =>
+  /^\^(?:[1-9]\d*\.0\.0|0\.[1-9]\d*\.0|0\.0\.\d+)$/.test(range)
+
+/**
+ * A package table (`pi-packages.json` or `pypi-packages.json`) with its specifiers set from
+ * `versions`, by package name, keeping the key order; packages not in the map keep theirs.
  */
 export const withPiPackageVersions = (
   table: Readonly<Record<string, string>>,
@@ -283,19 +377,6 @@ export const renderPiPackages = (table: Readonly<Record<string, string>>): strin
   `${JSON.stringify(table, null, 2)}\n`
 
 /**
- * The registry packages whose `package.json` entry is an exact version, not a caret range. Each is
- * bundled into generated output and decides how a shipped feature behaves, so a move is one
- * deliberate step of `mise run deps:update`, with the lockfile and the generated bundle moving with
- * it, and never a range that a plain install could widen. Empty today: every dependency range is a
- * caret range at its line boundary, on the newest release line of its major.
- */
-export const EXACT_PACKAGES: ReadonlyArray<string> = []
-
-/** Whether a dependency is an {@link EXACT_PACKAGES} entry with a stable exact version. */
-export const isExactPin = (name: string, range: unknown): boolean =>
-  EXACT_PACKAGES.includes(name) && typeof range === "string" && parseRelease(range) !== undefined
-
-/**
  * The newest release line (by major version) a registry package may move to. solid-js is held at
  * major 1: the newest @opentui/solid (0.9.2) declares a peer dependency on solid-js ^1.9.12, and
  * solid-js 2.0 fails at import time (it removed onMount), so 1.x is the newest usable line. The cap
@@ -305,18 +386,15 @@ export const isExactPin = (name: string, range: unknown): boolean =>
 export const MAJOR_CAP: Readonly<Record<string, number>> = { "solid-js": 1 }
 
 /**
- * The version specifier a package dependency moves to: the exact release for an
- * {@link EXACT_PACKAGES} entry (never down, like a Pi package pin); otherwise the caret range of
- * {@link nextRange}, except that a package with a {@link MAJOR_CAP} whose current range is on a
- * higher line moves down to the caret range of the capped release.
+ * The version specifier a package dependency moves to: the caret range of {@link nextRange}, except
+ * that a package with a {@link MAJOR_CAP} whose current range is on a higher line moves down to the
+ * caret range of the capped release. No dependency is held at an exact version.
  */
 export const nextPackageRange = (name: string, current: string, release: string): string => {
   const cap = MAJOR_CAP[name]
   const from = parseRelease(current.startsWith("^") ? current.slice(1) : "")
   if (cap !== undefined && from !== undefined && from.major > cap) return caretRange(release)
-  return EXACT_PACKAGES.includes(name)
-    ? nextPiVersion(current, release)
-    : nextRange(current, release)
+  return nextRange(current, release)
 }
 
 /** The dependency fields of a `package.json` whose values are version ranges by package name. */

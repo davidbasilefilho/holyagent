@@ -155,7 +155,7 @@ MiniMax and Z.ai publish official MCP servers, and Pi's built-in `builtin:mcp` c
 | `holyagent_zai_reader` | `zai`     | [Web Reader MCP](https://docs.z.ai/devpack/mcp/reader-mcp-server): `webReader`                                   | HTTP `https://api.z.ai/api/mcp/web_reader/mcp`, bearer `ZAI_API_KEY`       | Search roles            |
 | `holyagent_zai_zread`  | `zai`     | [Zread MCP](https://docs.z.ai/devpack/mcp/zread-mcp-server): `search_doc`, `get_repo_structure`, `read_file`     | HTTP `https://api.z.ai/api/mcp/zread/mcp`, bearer `ZAI_API_KEY`            | Search roles            |
 
-The root's allowlist excludes these tools (`rootExclude`), as it does the web tools: research goes to the Librarian roles and image inspection to the visual specialists. Pinned versions live in `pi-packages.json` and `pypi-packages.json` and move only through `mise run deps:update`. Setup and doctor check the needs (Node.js for the npm package, `uvx` for the PyPI package, the key variable) like those of the other capabilities.
+The root's allowlist excludes these tools (`rootExclude`), as it does the web tools: research goes to the Librarian roles and image inspection to the visual specialists. Minimum versions live in `pi-packages.json` and `pypi-packages.json` and move only through `mise run deps:update`. Setup and doctor check the needs (Node.js for the npm package, `uvx` for the PyPI package, the key variable) like those of the other capabilities.
 
 ### Settings that setup writes
 

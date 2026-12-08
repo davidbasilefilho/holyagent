@@ -2,9 +2,8 @@ import { describe, expect, test } from "bun:test"
 
 import { Effect, Schema } from "effect"
 
-import piPins from "../../../core/src/config/pi-packages.json" with { type: "json" }
 import { piPackages } from "../../src/config/packages.ts"
-import { PI_PACKAGE_VERSIONS } from "../../src/config/pi-packages.ts"
+import { piPackageSource } from "../../src/config/pi-packages.ts"
 import { Config, PiProvider } from "../../src/config/schema.ts"
 import { RoleTask } from "../../src/domain/route.ts"
 import {
@@ -105,13 +104,9 @@ describe("the provider profile", () => {
     expect(providerEnv(DEFAULT_CONFIG)).toEqual({ KIMI_CODE_REGION: "global" })
   })
 
-  test("the extension is pinned to an exact release, the one the pin table holds", () => {
-    expect(providerSource(DEFAULT_CONFIG)).toBe(
-      `npm:pi-provider-kimi-code@${PI_PACKAGE_VERSIONS["pi-provider-kimi-code"]}`,
-    )
-    expect(providerSource(DEFAULT_CONFIG)).toBe(
-      `npm:pi-provider-kimi-code@${piPins["pi-provider-kimi-code"]}`,
-    )
+  test("the extension is at the range the package table holds, written as the prefix of its line", () => {
+    expect(providerSource(DEFAULT_CONFIG)).toBe(piPackageSource("pi-provider-kimi-code"))
+    expect(providerSource(DEFAULT_CONFIG)).not.toContain("^")
   })
 
   test("selecting the provider loads its pinned extension; pi.enable off loads nothing", () => {

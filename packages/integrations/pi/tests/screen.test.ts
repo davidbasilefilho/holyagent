@@ -2,12 +2,12 @@ import { describe, expect, test } from "bun:test"
 
 import { Effect } from "effect"
 
-import piPins from "../../../core/src/config/pi-packages.json" with { type: "json" }
 import {
   BROWSER_USE_MCP_SERVER,
   CUA_DRIVER_NAME,
   CUA_DRIVER_SERVER,
 } from "../../../runtime/src/config/capabilities.ts"
+import { piPackageSpecifier } from "../../../runtime/src/config/pi-packages.ts"
 import { defaultConfig } from "../../../runtime/src/config/schema.ts"
 import {
   HEADLESS_SCREEN_AGENT_SUFFIX,
@@ -39,7 +39,7 @@ const BROWSE = {
     ...REGISTRY,
     "--@opencode:registry=https://registry.npmjs.org/",
     "-y",
-    `@opencode/browse@${piPins["@opencode/browse"]}`,
+    `@opencode/browse@${piPackageSpecifier("@opencode/browse")}`,
     "mcp",
   ],
 }

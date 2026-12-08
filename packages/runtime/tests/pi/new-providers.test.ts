@@ -101,7 +101,7 @@ describe("provider MCP capabilities", () => {
     const args =
       MINIMAX_MCP_SERVER.transport.type === "stdio" ? MINIMAX_MCP_SERVER.transport.args : []
     expect(args.join(" ")).toMatch(
-      /--from minimax-coding-plan-mcp==\d+\.\d+\.\d+ minimax-coding-plan-mcp$/,
+      /--from minimax-coding-plan-mcp>=\d+\.\d+\.\d+,<\d+\.\d+\.\d+ minimax-coding-plan-mcp$/,
     )
   })
 
@@ -126,7 +126,7 @@ describe("provider MCP capabilities", () => {
     const vision = ZAI_MCP_SERVERS[0]?.transport
     expect(vision).toMatchObject({ command: "npx", env: { Z_AI_MODE: "ZAI" } })
     expect(vision?.type === "stdio" ? vision.args.join(" ") : "").toMatch(
-      /@z_ai\/mcp-server@\d+\.\d+\.\d+$/,
+      /@z_ai\/mcp-server@\d+(?:\.\d+){0,2}$/,
     )
   })
 

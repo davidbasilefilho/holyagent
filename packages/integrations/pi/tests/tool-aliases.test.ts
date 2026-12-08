@@ -24,6 +24,7 @@ import { Effect } from "effect"
 import { Type } from "typebox"
 
 import piPins from "../../../core/src/config/pi-packages.json" with { type: "json" }
+import { piPackageSource } from "../../../runtime/src/config/pi-packages.ts"
 import { refuseNonSpecialist, refuseNonSpecialistWorkflow } from "../src/extension.ts"
 import { registerToolAliases } from "../src/tool-aliases.ts"
 
@@ -37,7 +38,7 @@ afterEach(() => rm(fixtureRoot, { recursive: true, force: true }))
 
 const sourceInfo = {
   path: "<fixture>",
-  source: `npm:@tintinweb/pi-subagents@${piPins["@tintinweb/pi-subagents"]}`,
+  source: piPackageSource("@tintinweb/pi-subagents"),
   scope: "temporary" as const,
   origin: "package" as const,
 }
@@ -48,9 +49,18 @@ const info = (name: string, exposure: ToolInfo["exposure"] = "direct"): ToolInfo
   exposure,
   sourceInfo:
     name === "fff-multi-grep"
-      ? { ...sourceInfo, source: "npm:@ff-labs/pi-fff@0.11.0" }
+      ? { ...sourceInfo, source: piPackageSource("@ff-labs/pi-fff") }
       : sourceInfo,
 })
+
+/** The first release of the line a package's range admits, as `pi-packages.json` records it. */
+const floorOf = (name: keyof typeof piPins): string => piPins[name].slice(1)
+
+/** The first release of the line after the one a package's range admits. */
+const nextLineOf = (name: keyof typeof piPins): string => {
+  const [major = 0, minor = 0, patch = 0] = floorOf(name).split(".").map(Number)
+  return major > 0 ? `${major + 1}.0.0` : minor > 0 ? `0.${minor + 1}.0` : `0.0.${patch + 1}`
+}
 const host = (initial: ToolInfo[], active: string[], allowed: () => boolean = () => true) => {
   const tools = [...initial]
   const definitions: ToolDefinition[] = []
@@ -145,6 +155,28 @@ test("collision, model-only, inactive direct and a disappearing target fail clos
   source.tools.shift()
   const result = await alias!.execute("1", {}, undefined, undefined, {} as ExtensionToolContext)
   expect(result.isError).toBe(true)
+})
+
+test("an alias is registered for the package at any release inside its range, and for nothing outside it", () => {
+  const name = "@tintinweb/pi-subagents"
+  const from = (source: string) => ({ ...info("Agent"), sourceInfo: { ...sourceInfo, source } })
+  const aliased = (source: string) => host([from(source)], ["Agent"]).definitions.length
+  // The range as setup writes it, in its caret spelling, and exact releases inside it.
+  for (const source of [
+    piPackageSource(name),
+    `npm:${name}@${piPins[name]}`,
+    `npm:${name}@${floorOf(name)}`,
+  ])
+    expect(aliased(source)).toBe(1)
+  // The next line, an unversioned source, another package and another kind of source.
+  for (const source of [
+    `npm:${name}@${nextLineOf(name)}`,
+    `npm:${name}`,
+    `npm:${name}@latest`,
+    `npm:@ff-labs/pi-fff@${floorOf("@ff-labs/pi-fff")}`,
+    `git:github.com/tintinweb/pi-subagents@${floorOf(name)}`,
+  ])
+    expect(aliased(source)).toBe(0)
 })
 
 test("an alias refuses a new schema even at the same pinned target and path", async () => {

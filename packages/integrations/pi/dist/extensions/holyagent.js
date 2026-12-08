@@ -10045,24 +10045,61 @@ var FFF_NATIVE_HOSTS = [
 ];
 
 var pi_packages_default = {
-  "pi-provider-kimi-code": "0.6.14",
-  "@tintinweb/pi-subagents": "0.26.3",
-  "billion-context": "0.1.219",
-  "@juicesharp/rpiv-todo": "2.16.0",
-  "@juicesharp/rpiv-ask-user-question": "2.16.0",
-  "@aliou/pi-processes": "0.14.0",
-  "pi-web-kit": "0.5.0",
-  "@ff-labs/pi-fff": "0.11.0",
-  "@opencode/browse": "0.3.1",
-  "@z_ai/mcp-server": "0.1.6"
+  "pi-provider-kimi-code": "^0.6.0",
+  "@tintinweb/pi-subagents": "^0.26.0",
+  "billion-context": "^0.1.0",
+  "@juicesharp/rpiv-todo": "^2.0.0",
+  "@juicesharp/rpiv-ask-user-question": "^2.0.0",
+  "@aliou/pi-processes": "^0.14.0",
+  "pi-web-kit": "^0.5.0",
+  "@ff-labs/pi-fff": "^0.11.0",
+  "@opencode/browse": "^0.3.0",
+  "@z_ai/mcp-server": "^0.1.0"
+};
+
+var CARET = /^\^(\d+\.\d+\.\d+)$/;
+var RELEASE = /^\d+\.\d+\.\d+$/;
+var numbers = (text) => text.split(".").map(Number);
+var sharedParts = ([major = 0, minor = 0]) => major > 0 ? 1 : minor > 0 ? 2 : 3;
+var commandSpecifier = (range) => {
+  const version = CARET.exec(range)?.[1];
+  if (version === undefined)
+    return range;
+  const floor = numbers(version);
+  const shared = sharedParts(floor);
+  return floor.slice(shared).some((part) => part !== 0) ? range : floor.slice(0, shared).join(".");
+};
+var inRange = (version, range) => {
+  if (!RELEASE.test(version))
+    return false;
+  const caret = CARET.exec(range)?.[1];
+  const text = caret ?? range;
+  if (!/^\d+(?:\.\d+){0,2}$/.test(text))
+    return false;
+  const parts = numbers(text);
+  const floor = [...parts, 0, 0].slice(0, 3);
+  const shared = caret === undefined ? parts.length : sharedParts(floor);
+  const release = numbers(version);
+  const differs = release.findIndex((part, index) => part !== floor[index]);
+  const sameLine = floor.slice(0, shared).every((part, index) => release[index] === part);
+  return sameLine && (differs === -1 || (release[differs] ?? 0) > (floor[differs] ?? 0));
+};
+var npmSourceInRange = (source, name, range) => {
+  const prefix = `npm:${name}@`;
+  if (!source.startsWith(prefix))
+    return false;
+  const version = source.slice(prefix.length);
+  return version === range || version === commandSpecifier(range) || inRange(version, range);
 };
 
 var PI_PACKAGE_VERSIONS = pi_packages_default;
-var piPackageSource = (name) => `npm:${name}@${PI_PACKAGE_VERSIONS[name]}`;
+var piPackageSpecifier = (name) => commandSpecifier(PI_PACKAGE_VERSIONS[name]);
+var piPackageSource = (name) => `npm:${name}@${piPackageSpecifier(name)}`;
+var piPackageSourceMatches = (name, source) => npmSourceInRange(source, name, PI_PACKAGE_VERSIONS[name]);
 
 var pypi_packages_default = {
-  "browser-use": "1.0.9",
-  "minimax-coding-plan-mcp": "0.0.5"
+  "browser-use": ">=1.0.0,<2.0.0",
+  "minimax-coding-plan-mcp": ">=0.0.5,<0.0.6"
 };
 
 var PYPI_PACKAGE_VERSIONS = pypi_packages_default;
@@ -10122,7 +10159,7 @@ var npxServerArgs = (name, rest) => [
   `--registry=${NPM_REGISTRY}`,
   ...name.startsWith("@") ? [`--${name.slice(0, name.indexOf("/"))}:registry=${NPM_REGISTRY}`] : [],
   "-y",
-  `${name}@${PI_PACKAGE_VERSIONS[name]}`,
+  `${name}@${piPackageSpecifier(name)}`,
   ...rest
 ];
 var BROWSE_MCP_SERVER = {
@@ -10143,7 +10180,7 @@ var uvxServerArgs = (name, rest) => [
   "--default-index",
   PYPI_INDEX,
   "--from",
-  `${name}==${PYPI_PACKAGE_VERSIONS[name]}`,
+  `${name}${PYPI_PACKAGE_VERSIONS[name]}`,
   ...rest
 ];
 var BROWSER_SERVER_COMMAND = "browser-server";
@@ -17107,10 +17144,11 @@ var applyDefaults = (existing, defaults) => {
   return { merged, entries: [...entries.values()] };
 };
 
-var BROWSE_VERSION = PI_PACKAGE_VERSIONS[BROWSE_PACKAGE];
-var BROWSE_COMMAND = `npx -y ${BROWSE_PACKAGE}@${BROWSE_VERSION}`;
+var BROWSE_RANGE = PI_PACKAGE_VERSIONS[BROWSE_PACKAGE];
+var BROWSE_SPECIFIER = piPackageSpecifier(BROWSE_PACKAGE);
+var BROWSE_COMMAND = `npx -y ${BROWSE_PACKAGE}@${BROWSE_SPECIFIER}`;
 var browseRunnerCommand = (runner, operation) => {
-  const spec = `${BROWSE_PACKAGE}@${BROWSE_VERSION}`;
+  const spec = `${BROWSE_PACKAGE}@${BROWSE_SPECIFIER}`;
   switch (runner) {
     case "bunx":
       return ["bunx", "--package", spec, "browse", operation];
@@ -17125,7 +17163,7 @@ var browseRunnerCommand = (runner, operation) => {
 var browsePairCommand = (runner) => browseRunnerCommand(runner, "pair");
 var browsePairFix = (runner) => {
   const command = browsePairCommand(runner);
-  return command === undefined ? `use your package manager to run browse pair from ${BROWSE_PACKAGE}@${BROWSE_VERSION} (setup could not identify the runner)` : `run \`${command.join(" ")}\` and enter the code in the extension's options`;
+  return command === undefined ? `use your package manager to run browse pair from ${BROWSE_PACKAGE}@${BROWSE_SPECIFIER} (setup could not identify the runner)` : `run \`${command.join(" ")}\` and enter the code in the extension's options`;
 };
 var BROWSE_EXTENSION_STORE = "https://chromewebstore.google.com/detail/opencode-browse/mfnicocicmmlkpjnaffgihfjhdgjkdjg";
 var BROWSE_PAIR_FIX = browsePairFix("npm");
@@ -19577,7 +19615,7 @@ var listsAtPin = (listed, wanted) => {
   const want = parseNpmSource(wanted);
   return listed.some((source) => {
     const found = parseNpmSource(source);
-    return found !== undefined && found.name === want?.name && found.version === want.version;
+    return found !== undefined && want !== undefined && found.name === want.name && found.version !== undefined && want.version !== undefined && (commandSpecifier(found.version) === want.version || inRange(found.version, want.version));
   });
 };
 var piInUse = (env, options = {}) => gen2(function* () {
@@ -36116,12 +36154,15 @@ var hideDeactivatedT3SearchResults = (details, descriptions) => {
   return { content: [{ type: "text", text }], details: { loaded } };
 };
 
-var PINNED_SOURCES = {
-  Agent: piPackageSource("@tintinweb/pi-subagents"),
-  SubagentWorkflow: piPackageSource("@tintinweb/pi-subagents"),
-  "fff-multi-grep": piPackageSource("@ff-labs/pi-fff")
+var ALIAS_PACKAGES = {
+  Agent: "@tintinweb/pi-subagents",
+  SubagentWorkflow: "@tintinweb/pi-subagents",
+  "fff-multi-grep": "@ff-labs/pi-fff"
 };
-var isPinnedAliasTarget = (target) => target.sourceInfo?.origin === "package" && target.sourceInfo.source === PINNED_SOURCES[target.name];
+var isPinnedAliasTarget = (target) => {
+  const name = ALIAS_PACKAGES[target.name];
+  return name !== undefined && target.sourceInfo?.origin === "package" && piPackageSourceMatches(name, target.sourceInfo.source);
+};
 var aliasTargetCallable = (target, active) => target.exposure === "direct" ? active.includes(target.name) : target.exposure === "codemode" || target.exposure === "deferred";
 var registerToolAliases = (pi, allowed = () => true, isSupported = isPinnedAliasTarget) => {
   if (!reportsToolExposure(pi))

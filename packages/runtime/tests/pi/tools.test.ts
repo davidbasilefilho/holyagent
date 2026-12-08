@@ -9,6 +9,7 @@ import {
   T3_PREVIEW_TOOLS,
 } from "../../src/config/capabilities.ts"
 import { piPackages } from "../../src/config/packages.ts"
+import { piPackageSource } from "../../src/config/pi-packages.ts"
 import type { Config } from "../../src/config/schema.ts"
 import { RoleTask, routeFor } from "../../src/domain/route.ts"
 import {
@@ -226,7 +227,7 @@ describe("the web tools of the Librarian roles", () => {
       ...MOONSHOT,
       "codemode",
     ])
-    expect(piPackages(DEFAULT_CONFIG)).not.toContain("npm:pi-web-kit@0.5.0")
+    expect(piPackages(DEFAULT_CONFIG)).not.toContain(piPackageSource("pi-web-kit"))
   })
 
   test("a root provider without native search does not silently select fallback", () => {
@@ -235,7 +236,7 @@ describe("the web tools of the Librarian roles", () => {
       ...MOONSHOT,
       "codemode",
     ])
-    expect(piPackages(DEFAULT_CONFIG, NO_WEB_PROVIDER)).not.toContain("npm:pi-web-kit@0.5.0")
+    expect(piPackages(DEFAULT_CONFIG, NO_WEB_PROVIDER)).not.toContain(piPackageSource("pi-web-kit"))
   })
 
   test("pi-web-kit selected in config.json is loaded and its tools are named", () => {
@@ -246,13 +247,13 @@ describe("the web tools of the Librarian roles", () => {
       ...WEB_KIT,
       "codemode",
     ])
-    expect(piPackages(config)).toContain("npm:pi-web-kit@0.5.0")
+    expect(piPackages(config)).toContain(piPackageSource("pi-web-kit"))
   })
 
   test("web off gives the Librarian roles no web tool and loads no web package", () => {
     const config = withFeatures({ web: "off" })
     expect(toolArgs(config, "Librarian.research").tools).toEqual([...READ, "codemode"])
-    expect(piPackages(config)).not.toContain("npm:pi-web-kit@0.5.0")
+    expect(piPackages(config)).not.toContain(piPackageSource("pi-web-kit"))
   })
 
   test("webChoice: off has none, and fallback requires explicit configuration", () => {

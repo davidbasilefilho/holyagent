@@ -7339,23 +7339,36 @@ var FFF_NATIVE_HOSTS = [
 ];
 
 var pi_packages_default = {
-  "pi-provider-kimi-code": "0.6.14",
-  "@tintinweb/pi-subagents": "0.26.3",
-  "billion-context": "0.1.219",
-  "@juicesharp/rpiv-todo": "2.16.0",
-  "@juicesharp/rpiv-ask-user-question": "2.16.0",
-  "@aliou/pi-processes": "0.14.0",
-  "pi-web-kit": "0.5.0",
-  "@ff-labs/pi-fff": "0.11.0",
-  "@opencode/browse": "0.3.1",
-  "@z_ai/mcp-server": "0.1.6"
+  "pi-provider-kimi-code": "^0.6.0",
+  "@tintinweb/pi-subagents": "^0.26.0",
+  "billion-context": "^0.1.0",
+  "@juicesharp/rpiv-todo": "^2.0.0",
+  "@juicesharp/rpiv-ask-user-question": "^2.0.0",
+  "@aliou/pi-processes": "^0.14.0",
+  "pi-web-kit": "^0.5.0",
+  "@ff-labs/pi-fff": "^0.11.0",
+  "@opencode/browse": "^0.3.0",
+  "@z_ai/mcp-server": "^0.1.0"
+};
+
+var CARET = /^\^(\d+\.\d+\.\d+)$/;
+var numbers = (text) => text.split(".").map(Number);
+var sharedParts = ([major = 0, minor = 0]) => major > 0 ? 1 : minor > 0 ? 2 : 3;
+var commandSpecifier = (range) => {
+  const version = CARET.exec(range)?.[1];
+  if (version === undefined)
+    return range;
+  const floor = numbers(version);
+  const shared = sharedParts(floor);
+  return floor.slice(shared).some((part) => part !== 0) ? range : floor.slice(0, shared).join(".");
 };
 
 var PI_PACKAGE_VERSIONS = pi_packages_default;
+var piPackageSpecifier = (name) => commandSpecifier(PI_PACKAGE_VERSIONS[name]);
 
 var pypi_packages_default = {
-  "browser-use": "1.0.9",
-  "minimax-coding-plan-mcp": "0.0.5"
+  "browser-use": ">=1.0.0,<2.0.0",
+  "minimax-coding-plan-mcp": ">=0.0.5,<0.0.6"
 };
 
 var PYPI_PACKAGE_VERSIONS = pypi_packages_default;
@@ -7410,7 +7423,7 @@ var npxServerArgs = (name, rest) => [
   `--registry=${NPM_REGISTRY}`,
   ...name.startsWith("@") ? [`--${name.slice(0, name.indexOf("/"))}:registry=${NPM_REGISTRY}`] : [],
   "-y",
-  `${name}@${PI_PACKAGE_VERSIONS[name]}`,
+  `${name}@${piPackageSpecifier(name)}`,
   ...rest
 ];
 var BROWSE_MCP_SERVER = {
@@ -7431,7 +7444,7 @@ var uvxServerArgs = (name, rest) => [
   "--default-index",
   PYPI_INDEX,
   "--from",
-  `${name}==${PYPI_PACKAGE_VERSIONS[name]}`,
+  `${name}${PYPI_PACKAGE_VERSIONS[name]}`,
   ...rest
 ];
 var BROWSER_USE_MCP_SERVER = {

@@ -5,9 +5,11 @@ import { Effect, Schema } from "effect"
 
 import {
   DEPENDENCY_FIELDS,
-  EXACT_PACKAGES,
-  isExactPin,
+  isCaretBoundary,
+  isMiseVersion,
   isPiHostPeer,
+  isPypiRange,
+  parseMiseTools,
   PI_HOST_PACKAGES,
 } from "./dependency-pins.ts"
 import { manifestFiles } from "./update-dependencies.ts"
@@ -109,16 +111,15 @@ const problems = (
   peers: ReadonlyMap<string, ReadonlyArray<string>> = new Map(),
 ): Array<string> =>
   uses(manifest).flatMap(({ field, name, range }) => {
-    const ok = EXACT_PACKAGES.includes(name)
-      ? isExactPin(name, range)
-      : typeof range === "string" &&
-        ((DEPENDENCY_FIELDS.slice(0, 4).includes(field) && workspaces.has(name)
-          ? range === "workspace:*"
-          : boundary(range) ||
-            PROTOCOL.test(range) ||
-            peerNarrows(range, peers.get(name) ?? []) ||
-            tsrsPrerelease(file, field, name, range)) ||
-          isPiHostPeer(field, name, range))
+    const ok =
+      typeof range === "string" &&
+      ((DEPENDENCY_FIELDS.slice(0, 4).includes(field) && workspaces.has(name)
+        ? range === "workspace:*"
+        : boundary(range) ||
+          PROTOCOL.test(range) ||
+          peerNarrows(range, peers.get(name) ?? []) ||
+          tsrsPrerelease(file, field, name, range)) ||
+        isPiHostPeer(field, name, range))
     return ok ? [] : [`${file} ${field} ${name}: ${JSON.stringify(range)}`]
   })
 
@@ -296,6 +297,47 @@ describe("the runtime manifest", () => {
         new Set(["@holyagent/runtime", "@holyagent/core"]),
       ),
     ).toEqual([])
+  })
+})
+
+/** A table of strings by package name, as `pi-packages.json` and `pypi-packages.json` are. */
+const readTable = async (file: string) =>
+  Effect.runSync(
+    Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Record(Schema.String, Schema.String)))(
+      await Bun.file(join(repository, file)).text(),
+    ),
+  )
+
+describe("the package tables", () => {
+  test("pi-packages.json holds only zeroed carets, so an exact version fails here", async () => {
+    const table = await readTable("packages/core/src/config/pi-packages.json")
+    expect(Object.keys(table).length).toBeGreaterThanOrEqual(1)
+    const violations = Object.entries(table).filter(([, range]) => !isCaretBoundary(range))
+    expect(violations).toEqual([])
+  })
+
+  test("pypi-packages.json holds only bounds pairs at a line boundary, so an exact version fails here", async () => {
+    const table = await readTable("packages/core/src/config/pypi-packages.json")
+    expect(Object.keys(table).length).toBeGreaterThanOrEqual(1)
+    const violations = Object.entries(table).filter(([, range]) => !isPypiRange(range))
+    expect(violations).toEqual([])
+  })
+
+  test("the mise tools hold a major or minor prefix, so an exact version fails here", async () => {
+    const tools = parseMiseTools(await Bun.file(join(repository, "mise.toml")).text())
+    // A channel such as `lts` is not a version; every tool that is one is a prefix at a line boundary.
+    const versioned = tools.filter(({ version }) => /^\d/.test(version))
+    expect(versioned.map(({ name }) => name)).toEqual(["bun", "hk"])
+    expect(versioned.filter(({ version }) => !isMiseVersion(version))).toEqual([])
+  })
+
+  test("the tables refuse the exact versions they held before", () => {
+    for (const exact of ["0.6.14", "1.0.9", "2.15.0"]) {
+      expect(isCaretBoundary(exact)).toBe(false)
+      expect(isPypiRange(exact)).toBe(false)
+      expect(isPypiRange(`==${exact}`)).toBe(false)
+      expect(isMiseVersion(exact)).toBe(false)
+    }
   })
 })
 
