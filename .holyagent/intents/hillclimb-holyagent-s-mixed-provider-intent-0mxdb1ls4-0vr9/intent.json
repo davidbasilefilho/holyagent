@@ -4,7 +4,8 @@
   "objective": "Hillclimb HolyAgent's mixed-provider routing on Pi and add the MiniMax (MiniMax M4 and M3.1 Flash, through MiniMax's official Pi support and its provider extensions where they exist), OpenCode Go and Z.ai providers.",
   "requirements": [],
   "revision": 8,
-  "state": "Open",
+  "state": "Closed",
+  "closeReason": "Landed in PR #245 (MiniMax, Z.ai, OpenCode Go, domain routing, cache affinity and soonest reset); its full suite passed in CI on the merged head.",
   "goal": {
     "criteria": [
       {
