@@ -5,7 +5,7 @@
   "roleTask": "Reviewer.code",
   "slug": "review-pr-251-branch-feat-thematic-skill",
   "objective": "Review PR #251 (branch feat/thematic-skill-plugins, worktree /home/user/holyagent-skills, diff vs origin/dev) for correctness and regressions: four thematic skill plugins, nine standalone skills on every host, Codex setup skill",
-  "state": "Ready",
+  "state": "Running",
   "scope": [
     "git diff origin/dev...HEAD in /home/user/holyagent-skills, excluding generated dist"
   ],
@@ -31,5 +31,10 @@
   "ownershipPaths": [],
   "dependencies": [],
   "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "high",
+    "startedAt": "2026-12-08T12:43:00.707Z"
+  },
   "createdAt": "2026-12-08T12:42:47.972Z"
 }
