@@ -1,0 +1,28 @@
+{
+  "id": "assignment-0mxg1330k-878c",
+  "intentId": "intent-0mxemmcqf-1ljg",
+  "intentRevision": 1,
+  "roleTask": "Reviewer.code",
+  "slug": "review-the-conflict-resolution-in-merge",
+  "objective": "Review the conflict resolution in merge commit 4c01be1e on chore/minimum-versions (worktree /home/user/holyagent-minver): run git show --remerge-diff 4c01be1e there and check that tool-aliases.ts keeps both aliasFallbackNote from dev and the range-matching isPinnedAliasTarget, and that the extension.test.ts fixture fix is correct",
+  "state": "Ready",
+  "scope": [],
+  "constraints": [],
+  "criteria": [
+    {
+      "text": "The resolution keeps the behavior of both sides: dev's suspended-alias fallback note and the branch's range matching of alias package sources; nothing from either side is lost or duplicated",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The resolution adds no regression; generated dist matches a fresh mise run build",
+      "blocking": true,
+      "dimension": "regressions"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-12-09T11:11:49.508Z"
+}
