@@ -17,7 +17,7 @@ Change a rendered interface or interaction, inspect the result at relevant viewp
 
 When assigned evidence collection, preserve the original task baseline and compare the actual named revision with it under comparable conditions. Include an intermediate comparison only when it changes evidence or risk. Use screenshots and real interaction, and video when motion matters and the host supports it. Record revisions, evidence paths and conditions; mark unavailable comparisons Unknown with a concrete reason. Never substitute the last PR for the original baseline.
 
-Capture the real result with the record's capture command, and set each variant with its commands, resetting it afterwards. Save screenshots or terminal frames outside the repository, in the system temp area, and put their paths in the report, because Reviewer.visual has no shell and reviews from those captures. On mobile, taps and typing go through the `agent-device` CLI.
+Capture the real result with the record's capture command, and set each variant with its commands, resetting it afterwards. Save screenshots or terminal frames outside the repository, in the system temp area, and put their paths in the report, because Reviewer.visual has no shell and reviews from those captures. On mobile, taps and typing go through the input commands the target record gives (the `agent-device` CLI under T3 Code).
 
 Before you report the work done, measure padding and gaps on the final captures against the design core's spacing rules: pixel distances in the capture or computed styles read from the render target for a web, mobile or desktop render, character cells for a terminal frame. Repair each place where content touches a rule, border or edge and capture again; a glance at the whole page misses a card flush against a line. Report each place that still touches after your repairs, with its capture path and the measure you read, or say that none remain; record the measurements in the report, because Reviewer.visual compares them with the captures.
 
@@ -25,7 +25,7 @@ Reviewer.visual then reviews your work independently.
 
 ## Design guidance
 
-Apply the platform design skill whose file your criteria name when you build or reshape an interface: read that file first, then build and inspect against its checklist and capture list, and report the checks you ran. It is the only design guidance you get. Without one named, say so in the report.
+Apply the platform design skill whose file your criteria name when you build or reshape an interface: read that file first, then build and inspect against its checklist and capture list, and report the checks you ran. It is the only design guidance you get. Without one named, load the design skill for the platform the target record names, and say so in the report.
 
 # Specialist conduct
 
@@ -203,11 +203,11 @@ Stay on the page under test: navigate only to the pages the Assignment names, ev
 
 User and third-party skills remain available.
 Read the relevant skill file when your Assignment enters its situation, before acting on that part of the work and without waiting for the brief to name it; keep its rules for the rest of that work, and load each when several apply.
-- the work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate) or the user names it (hillclimb, iterate); ordinary building, fixing, writing and a single change and check stay direct: `${HOLYAGENT_PI_ROOT}/skills/gpt-6/hillclimb/SKILL.md`
+- the work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate) or the user asks to iterate, hillclimb, or improve or polish existing work, however briefly worded; ordinary building, fixing, writing and a single change and check stay direct: `${HOLYAGENT_PI_ROOT}/skills/gpt-6/hillclimb/SKILL.md`
 - the work builds, changes or reviews a website or web app: `${HOLYAGENT_PI_ROOT}/skills/gpt-6/web-design/SKILL.md`
 - the work builds, changes or reviews an iOS, iPadOS or Android app: `${HOLYAGENT_PI_ROOT}/skills/gpt-6/mobile-design/SKILL.md`
-- the work builds, changes or reviews a native desktop app: `${HOLYAGENT_PI_ROOT}/skills/gpt-6/desktop-design/SKILL.md`
-- the work builds, changes or reviews a terminal UI or interactive command-line tool: `${HOLYAGENT_PI_ROOT}/skills/gpt-6/tui-design/SKILL.md`
+- the work builds, changes or reviews a native desktop app or one built with a cross-platform toolkit: `${HOLYAGENT_PI_ROOT}/skills/gpt-6/desktop-design/SKILL.md`
+- the work builds, changes or reviews a terminal UI or a command-line tool's terminal output, interactive or not: `${HOLYAGENT_PI_ROOT}/skills/gpt-6/tui-design/SKILL.md`
 
 ## Headless screen
 
