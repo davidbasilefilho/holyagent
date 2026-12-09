@@ -5,7 +5,7 @@
   "roleTask": "Reviewer.code",
   "slug": "review-the-merge-of-origin-dev-88245881",
   "objective": "Review the merge of origin/dev 88245881 into feat/thematic-skill-plugins (worktree /home/user/holyagent-skills, the HEAD merge commit): run git show --remerge-diff HEAD there and check that the only conflicts were generated dist files, rebuilt with mise run build, and that dev's Pi snake_case text and the branch's skill packaging both survive",
-  "state": "Ready",
+  "state": "Running",
   "scope": [],
   "constraints": [],
   "criteria": [
@@ -24,5 +24,10 @@
   "ownershipPaths": [],
   "dependencies": [],
   "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "high",
+    "startedAt": "2026-12-09T11:12:50.015Z"
+  },
   "createdAt": "2026-12-09T11:12:04.511Z"
 }
