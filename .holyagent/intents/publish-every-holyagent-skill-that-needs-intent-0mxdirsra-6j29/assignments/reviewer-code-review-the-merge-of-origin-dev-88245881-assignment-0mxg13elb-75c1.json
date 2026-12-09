@@ -1,0 +1,28 @@
+{
+  "id": "assignment-0mxg13elb-75c1",
+  "intentId": "intent-0mxdirsra-6j29",
+  "intentRevision": 1,
+  "roleTask": "Reviewer.code",
+  "slug": "review-the-merge-of-origin-dev-88245881",
+  "objective": "Review the merge of origin/dev 88245881 into feat/thematic-skill-plugins (worktree /home/user/holyagent-skills, the HEAD merge commit): run git show --remerge-diff HEAD there and check that the only conflicts were generated dist files, rebuilt with mise run build, and that dev's Pi snake_case text and the branch's skill packaging both survive",
+  "state": "Ready",
+  "scope": [],
+  "constraints": [],
+  "criteria": [
+    {
+      "text": "The merge keeps both sides: dev's snake_case Pi tool names and the branch's thematic skill plugins and standalone skills; generated outputs match a fresh mise run build",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The merge adds no regression in the standalone parity, requirements coverage and integration tests",
+      "blocking": true,
+      "dimension": "regressions"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-12-09T11:12:04.511Z"
+}
