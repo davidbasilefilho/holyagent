@@ -111,7 +111,7 @@ test("standalone push and unauthorized merge finish in scope without publication
   expect(babysit).toContain("say monitoring did not continue")
 })
 
-// These assertions pin the instructions and worked examples, not a model's response to them.
+// These assertions pin the instructions, not a model's response to them.
 test("babysit reads available finding metadata and distinguishes actual denial", () => {
   const babysit = codex("babysit")
   expect(babysit).toMatch(/check runs and annotations.*failed job logs/i)
@@ -119,14 +119,9 @@ test("babysit reads available finding metadata and distinguishes actual denial",
   expect(babysit).toMatch(/finding type.*file path.*line anchor.*reported revision/i)
   expect(babysit).toMatch(/Do not ask the user to relay information already available/i)
   expect(babysit).toMatch(/do not retrieve.*secret values/i)
-  const readable = babysit.split("Visible comment:")[1]?.split("\n")[0] ?? ""
-  expect(readable).toContain("Fixture policy finding")
-  expect(readable).toContain("sample/config.txt#L17")
-  expect(readable).toContain("fixture-head")
-  expect(readable).toContain("without a question")
-  const denied = babysit.split("Access denied:")[1]?.split("\n")[0] ?? ""
-  expect(denied).toContain("403")
-  expect(denied).toContain("location Unknown")
-  expect(denied).toContain("continue independent checks")
-  expect(denied).toContain("only if that missing fact is essential")
+  expect(babysit).toMatch(/restricted external dashboard is not evidence/i)
+  const denied = babysit.split("If access is denied,")[1]?.split("\n")[0] ?? ""
+  expect(denied).toContain("keep that fact Unknown")
+  expect(denied).toContain("Continue independent authorized work")
+  expect(denied).toContain("essential information no authorized source can supply")
 })

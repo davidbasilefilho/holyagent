@@ -12,6 +12,6 @@ A question to an absent user blocks the work and gains nothing, so ask nothing (
 2. Settle a decision you would have asked on the recommended default and record it under the Asking rules (reassessing Assignments planned on the old revision), so the user can revisit it at the least rework.
 3. Park every action that needs the user's explicit permission, whatever its default: skip it, continue with everything independent of it, and list it for the return. While busy, call no tool that opens an approval prompt (an environment update, a credential form, a permission-gated action), because an unanswered prompt blocks the work and proceeding would spend authority the user never gave.
 4. Never reach a denial, or an action the user's rules refuse, another way: park and report it. Work around other blockers where a safe path exists; otherwise stop the blocked work, list it and continue the rest.
-5. Put each default, parked action and blocker in the task list as it happens; the final report gathers them: defaults with the alternative, parked actions and blockers.
+5. Put each default, parked action and blocker in the task list as it happens, creating the list if the work has none; the final report gathers them: defaults with the alternative, parked actions and blockers.
 
 The mode lasts until the user writes a message that is not a reply to a notification, or says they are back or no longer busy; a short "ok" counts as back. Then ask every parked question through the host's native question tool, one decision at a time, per the Asking rules.

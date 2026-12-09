@@ -1045,11 +1045,11 @@ export interface ReminderOptions {
 }
 
 /**
- * Registers the end-of-work reminder. When a run settles with nothing left (the agent idle, no
- * queued message, no running subagent or workflow the extension can see, not aborted) and the
- * session opened or used Intents or Assignments that are still open, not snoozed and not parked, it
- * sends the reminder as a message that starts one more turn. That turn's own settle sends none; the
- * next input from the user allows one again. The handler never throws into Pi: any failure is no
+ * Registers the Stop reminder. When a run settles with nothing left (the agent idle, no queued
+ * message, no running subagent or workflow the extension can see, not aborted) and the session
+ * dispatched or used Assignments that are still Running, not snoozed and not parked, it sends the
+ * reminder as a message that starts one more turn. That turn's own settle sends none; the next
+ * input from the user allows one again. The handler never throws into Pi: any failure is no
  * reminder.
  */
 export const registerReminder = (pi: ExtensionAPI, options: ReminderOptions): void => {
@@ -2163,8 +2163,8 @@ export const createExtension =
     // the graceMs option) has passed.
     pi.on("session_shutdown", () => release())
 
-    // The end-of-work reminder: a session that left Intents or Assignments open is reminded once
-    // nothing runs, unless the user switched HolyAgent off.
+    // The Stop reminder: a session that left Assignments Running is reminded once nothing runs,
+    // unless the user switched HolyAgent off.
     registerReminder(pi, { env, isChild, off: () => held?.gatesOff === true })
 
     // Last, so the handlers above keep their places in each event's order, and the module's own

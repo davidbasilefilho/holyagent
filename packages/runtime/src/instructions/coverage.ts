@@ -36,6 +36,14 @@ const EXISTING_COVERAGE = {
       section: "design-core/core.md",
       phrase: "after layout and states are stable",
     },
+    "R-DESIGN-SCALE": {
+      section: "design-core/core.md",
+      phrase: "A local change to an existing design needs no plan",
+    },
+    "R-DESIGN-RECORD": {
+      section: "design-core/core.md",
+      phrase: "Create one only when the brief or the project's conventions ask for it",
+    },
     "R-SKILLS": {
       section: "root/skills.md",
       phrase:
@@ -93,7 +101,7 @@ const EXISTING_COVERAGE = {
       phrase: "Fix a bug, warning or stale local state you meet",
     },
     "R-ACK": { section: "root/user-messages.md", phrase: "Acknowledge every user message" },
-    "R-NUDGE": { section: "root/user-messages.md", phrase: "one short line at most" },
+    "R-NUDGE": { section: "root/user-messages.md", phrase: "gets a status that says what changed" },
     "R-MERGEREVIEW": {
       section: "root/stack-plan.md",
       phrase: "gets a review of that head before any push",
@@ -118,7 +126,7 @@ const EXISTING_COVERAGE = {
     },
     "R-NOBYPASS": {
       section: "root/identity.md",
-      phrase: "recommending a retry first",
+      phrase: "recommending a retry",
     },
     "R-LANG": {
       section: "root/identity.md",
@@ -129,7 +137,10 @@ const EXISTING_COVERAGE = {
       phrase: "free of filler, redundant summaries and boilerplate",
     },
     "R-OUTWARD": { section: "root/identity.md", phrase: "need user approval" },
-    "R-DELEGATE": { section: "root/delegating.md", phrase: "Handle small, low-risk work directly" },
+    "R-DELEGATE": {
+      section: "root/delegating.md",
+      phrase: "Delegate when the work splits into independent pieces",
+    },
     "R-LEAN": { section: "root/context.md", phrase: "Keep long logs in files" },
     "R-SEARCH": {
       section: "root/search.md",
@@ -212,10 +223,13 @@ const EXISTING_COVERAGE = {
     "R-ASK": { section: "root/asking.md", phrase: "Ask one decision at a time" },
     "R-MERGEWAIT": {
       section: "root/version-control.md",
-      phrase: "covers every later PR of the same delivery",
+      phrase: "the reviews that the work’s risk, the user or repository policy call for",
     },
     "R-GUIDE": { section: "skills/instruction-writing/SKILL.md", phrase: "prompting guidance" },
-    "R-SECTIONS": { section: "skills/instruction-writing/SKILL.md", phrase: "in its own file" },
+    "R-SECTIONS": {
+      carriedBy: ".claude/skills/requirements/SKILL.md",
+      phrase: "Keep each prompt section in its own file",
+    },
     "R-CONTEXT": {
       section: "skills/instruction-writing/SKILL.md",
       phrase: "Include only necessary, durable and non-obvious constraints",
@@ -229,8 +243,20 @@ const EXISTING_COVERAGE = {
       phrase: "Read the CLAUDE.md and AGENTS.md files",
     },
     "R-S-SCOPE": {
-      section: "specialist/scope.md",
+      section: "specialist/writers.md",
       phrase: "Write only inside your ownership paths",
+    },
+    "R-S-WRITER": {
+      section: "specialist/writers.md",
+      phrase: "End by saving `git diff -- <ownership paths>`",
+    },
+    "R-S-BUGFIX": {
+      section: "specialist/writers.md",
+      phrase: "A bug you meet while working is not an extra",
+    },
+    "R-S-ENV": {
+      section: "specialist/working.md",
+      phrase: "Never work around it silently",
     },
     "R-S-DECIDE": { section: "specialist/scope.md", phrase: "Make routine choices yourself" },
     "R-S-FLAG": {
@@ -239,7 +265,7 @@ const EXISTING_COVERAGE = {
     },
     "R-S-STOP": {
       section: "specialist/scope.md",
-      phrase: "A bug you meet while working is not an extra",
+      phrase: "Work until every criterion is met and checked",
     },
     "R-S-LANG": { section: "specialist/scope.md", phrase: "in English unless" },
     "R-S-INDEP": { section: "specialist/scope.md", phrase: "independence rule" },
@@ -401,6 +427,14 @@ const EXISTING_COVERAGE = {
       section: "design-core/core.md",
       phrase: "stabilize layout and states before tuning motion",
     },
+    "R-DESIGN-SCALE": {
+      section: "design-core/core.md",
+      phrase: "a local change to an existing design needs none",
+    },
+    "R-DESIGN-RECORD": {
+      section: "design-core/core.md",
+      phrase: "Create one only when the brief or the project's conventions ask for it",
+    },
     "R-SKILLS": {
       section: "root/skills.md",
       phrase:
@@ -506,7 +540,10 @@ const EXISTING_COVERAGE = {
       section: "root/context.md",
       phrase: "Read the detail you need to verify the result",
     },
-    "R-DELEGATE": { section: "root/delegating.md", phrase: "Handle small, low-risk work directly" },
+    "R-DELEGATE": {
+      section: "root/delegating.md",
+      phrase: "Delegate when the work splits into independent pieces",
+    },
     "R-NORESOLVE": { section: "root/delegating.md", phrase: "stop that dispatch" },
     "R-AGENT-CLI": { section: "root/dispatch.md", phrase: "The CLI runs without prompts" },
     "R-DISPATCH": { section: "root/dispatch.md", phrase: "`assignment dispatch`" },
@@ -573,7 +610,7 @@ const EXISTING_COVERAGE = {
       phrase: "recommended action first",
     },
     "R-ACK": { section: "root/user-messages.md", phrase: "Acknowledge every user message" },
-    "R-NUDGE": { section: "root/user-messages.md", phrase: "one short line at most" },
+    "R-NUDGE": { section: "root/user-messages.md", phrase: "gets a status that says what changed" },
     "R-NAMED": { section: "root/user-messages.md", phrase: "Mention is not authorization" },
     "R-IDEAS": { section: "root/user-messages.md", phrase: "asks for ideas, options or a plan" },
     "R-FLAG": {
@@ -586,7 +623,7 @@ const EXISTING_COVERAGE = {
     },
     "R-MERGEWAIT": {
       section: "root/version-control.md",
-      phrase: "covers every later PR of the same delivery",
+      phrase: "the reviews that the work’s risk, the user or repository policy call for",
     },
     "R-COMMIT-OWNER": {
       section: "root/version-control.md",
@@ -641,14 +678,26 @@ const EXISTING_COVERAGE = {
       phrase: "Read the CLAUDE.md and AGENTS.md files that apply to your paths",
     },
     "R-S-SCOPE": {
-      section: "specialist/scope.md",
+      section: "specialist/writers.md",
       phrase: "Write only inside your ownership paths",
+    },
+    "R-S-WRITER": {
+      section: "specialist/writers.md",
+      phrase: "End by saving `git diff -- <ownership paths>`",
+    },
+    "R-S-BUGFIX": {
+      section: "specialist/writers.md",
+      phrase: "A bug you meet while working is not an extra",
+    },
+    "R-S-ENV": {
+      section: "specialist/working.md",
+      phrase: "Never work around it silently",
     },
     "R-S-DECIDE": { section: "specialist/scope.md", phrase: "Make routine choices yourself" },
     "R-S-FLAG": { section: "specialist/scope.md", phrase: "say so in one sentence under `notes:`" },
     "R-S-STOP": {
       section: "specialist/scope.md",
-      phrase: "A bug you meet while working is not an extra",
+      phrase: "Work until every criterion is met and checked",
     },
     "R-S-LANG": { section: "specialist/scope.md", phrase: "in English unless" },
     "R-S-INDEP": { section: "specialist/scope.md", phrase: "independence rule" },
@@ -760,7 +809,7 @@ const EXISTING_COVERAGE = {
       phrase: "Put the full task with its reasons in every brief",
     },
     "R-SECTIONS": {
-      section: "skills/instruction-writing/SKILL.md",
+      carriedBy: ".claude/skills/requirements/SKILL.md",
       phrase: "Keep each prompt section in its own file",
     },
     "R-CONTEXT": {
@@ -784,6 +833,14 @@ const EXISTING_COVERAGE = {
     "R-DESIGN-DEPENDENCIES": {
       section: "design-core/core.md",
       phrase: "motion follows stable layout and states",
+    },
+    "R-DESIGN-SCALE": {
+      section: "design-core/core.md",
+      phrase: "a local change to an existing design needs none",
+    },
+    "R-DESIGN-RECORD": {
+      section: "design-core/core.md",
+      phrase: "Create one only when the brief or the project's conventions ask for it",
     },
     "R-SKILLS": {
       section: "root/skills.md",
@@ -890,7 +947,10 @@ const EXISTING_COVERAGE = {
       section: "root/context.md",
       phrase: "Read the detail you need to verify the result",
     },
-    "R-DELEGATE": { section: "root/delegating.md", phrase: "Handle small, low-risk work directly" },
+    "R-DELEGATE": {
+      section: "root/delegating.md",
+      phrase: "Delegate when the work splits into independent pieces",
+    },
     "R-NORESOLVE": { section: "root/delegating.md", phrase: "stop that dispatch" },
     "R-AGENT-CLI": { section: "root/dispatch.md", phrase: "The CLI runs without prompts" },
     "R-DISPATCH": { section: "root/dispatch.md", phrase: "`assignment dispatch`" },
@@ -957,7 +1017,7 @@ const EXISTING_COVERAGE = {
       phrase: "recommended action first",
     },
     "R-ACK": { section: "root/user-messages.md", phrase: "Acknowledge every user message" },
-    "R-NUDGE": { section: "root/user-messages.md", phrase: "one short line at most" },
+    "R-NUDGE": { section: "root/user-messages.md", phrase: "gets a status that says what changed" },
     "R-NAMED": { section: "root/user-messages.md", phrase: "Mention is not authorization" },
     "R-IDEAS": { section: "root/user-messages.md", phrase: "asks for ideas, options or a plan" },
     "R-FLAG": {
@@ -970,7 +1030,7 @@ const EXISTING_COVERAGE = {
     },
     "R-MERGEWAIT": {
       section: "root/version-control.md",
-      phrase: "covers every later PR of the same delivery",
+      phrase: "the reviews that the work’s risk, the user or repository policy call for",
     },
     "R-COMMIT-OWNER": {
       section: "root/version-control.md",
@@ -1025,14 +1085,26 @@ const EXISTING_COVERAGE = {
       phrase: "Read the CLAUDE.md and AGENTS.md files that apply to your paths",
     },
     "R-S-SCOPE": {
-      section: "specialist/scope.md",
+      section: "specialist/writers.md",
       phrase: "Write only inside your ownership paths",
+    },
+    "R-S-WRITER": {
+      section: "specialist/writers.md",
+      phrase: "End by saving `git diff -- <ownership paths>`",
+    },
+    "R-S-BUGFIX": {
+      section: "specialist/writers.md",
+      phrase: "A bug you meet while working is not an extra",
+    },
+    "R-S-ENV": {
+      section: "specialist/working.md",
+      phrase: "Never work around it silently",
     },
     "R-S-DECIDE": { section: "specialist/scope.md", phrase: "Make routine choices yourself" },
     "R-S-FLAG": { section: "specialist/scope.md", phrase: "say so in one sentence under `notes:`" },
     "R-S-STOP": {
       section: "specialist/scope.md",
-      phrase: "A bug you meet while working is not an extra",
+      phrase: "Work until every criterion is met and checked",
     },
     "R-S-LANG": { section: "specialist/scope.md", phrase: "in English unless" },
     "R-S-INDEP": { section: "specialist/scope.md", phrase: "independence rule" },
@@ -1144,7 +1216,7 @@ const EXISTING_COVERAGE = {
       phrase: "Put the full task with its reasons in every brief",
     },
     "R-SECTIONS": {
-      section: "skills/instruction-writing/SKILL.md",
+      carriedBy: ".claude/skills/requirements/SKILL.md",
       phrase: "Keep each prompt section in its own file",
     },
     "R-CONTEXT": {
@@ -1210,12 +1282,24 @@ const CONSOLIDATED = {
       "record the starting state (the original baseline, or the empty state plus written criteria for something new)",
   },
   "R-HILLCLIMB-ORCHESTRATE": {
-    section: "root/delegating.md",
-    phrase: "judge each delivery against the locked criteria with evidence",
+    section: HILLCLIMB,
+    phrase: "Judge each delivery against the locked criteria with evidence",
   },
   "R-GOAL-RECORD": {
-    section: "root/delegating.md",
-    phrase: "with `intent baseline` (a summary, and the record's path as `--evidence`)",
+    section: HILLCLIMB,
+    phrase: "enter the starting state with `intent baseline`",
+  },
+  "R-ENV-PROBLEM": {
+    section: "root/user-messages.md",
+    phrase: "A harness or environment problem that blocks or changes the work",
+  },
+  "R-NO-PRESSURE": {
+    section: "root/context.md",
+    phrase: "Put no token counts, budgets, cache targets, deadlines or pressure to finish early",
+  },
+  "R-BATCH-MECHANICAL": {
+    section: "root/assignments.md",
+    phrase: "Give long mechanical work (paging, exporting) to fresh specialists",
   },
   "R-S-GOAL-EVIDENCE": {
     section: "specialist/report.md",
@@ -1287,7 +1371,10 @@ const CONSOLIDATED = {
     phrase: "the root's procedures for visual acceptance and evidence arbitration",
   },
   "R-VISUAL": { section: "root/skills.md", phrase: "Your final pass decides visual acceptance" },
-  "R-EVIDENCE": { section: "root/evidence-arbitration.md", phrase: "Match proof to the finding" },
+  "R-EVIDENCE": {
+    section: "root/evidence-arbitration.md",
+    phrase: "When human-facing prose needs an independent read",
+  },
   "R-DOCLOOKUP": {
     section: "specialist/library-documentation.md",
     phrase: "run `holyagent doctor --fix` to install it, then continue",
@@ -1493,15 +1580,23 @@ const ORCHESTRATION_COVERAGE = {
   },
   "R-STATE-DURABILITY": {
     section: "skills/state-mode/SKILL.md",
-    phrase: "after each Assignment close and merge",
-  },
-  "R-STATE-DURABILITY-ROUTE": {
-    section: "root/skills.md",
-    phrase: "before any Intent or Assignment write",
+    phrase: "when its records changed",
   },
   "R-EFFORT-TEXT": {
     section: "skills/instruction-writing/SKILL.md",
     phrase: "never ask a model to think carefully",
+  },
+  "R-UNHOBBLE": {
+    section: "skills/instruction-writing/SKILL.md",
+    phrase: "Leave out steps a capable model takes on its own",
+  },
+  "R-NO-FRICTION": {
+    section: "skills/instruction-writing/SKILL.md",
+    phrase: "Length, token and time budgets belong to the harness",
+  },
+  "R-INSTRUCTION-AUDIT": {
+    section: "skills/instruction-writing/SKILL.md",
+    phrase: "Audit text a model reads, from any harness or project",
   },
 } as const satisfies Record<string, Coverage>
 
@@ -1537,7 +1632,7 @@ const REVISED: Readonly<
     },
     "R-BRANCH-NAMING": {
       section: "root/identity.md",
-      phrase: "AGENTS.md or CONTRIBUTING, else `git ls-remote --heads`",
+      phrase: "Name it by the repository's convention, no platform or random name",
     },
     "R-BUSY-DENIAL": {
       section: "skills/user-busy/SKILL.md",
@@ -1566,7 +1661,7 @@ const REVISED: Readonly<
     "R-DECIDE": { section: "root/task-list.md", phrase: "select:AskUserQuestion" },
     "R-DELEGATE": {
       section: "root/delegating.md",
-      phrase: "Record direct work as Version control says",
+      phrase: "Delegate when the work splits into independent pieces",
     },
     "R-DESIGN-BRIEF": {
       section: "design-core/core.md",
@@ -1584,7 +1679,7 @@ const REVISED: Readonly<
     "R-FINAL": { section: "root/user-messages.md", phrase: "condensed to one line" },
     "R-INTERPRET-REQUEST": {
       section: "root/evidence-and-steering.md",
-      phrase: "asks for no information",
+      phrase: "A polite request phrased as a question can ask you to act",
     },
     "R-LL-PURPOSE": {
       section: "roles/librarian/lookup/purpose.md",
@@ -1607,7 +1702,7 @@ const REVISED: Readonly<
       section: "root/delegating.md",
       phrase: "no agent outside the holyagent specialists",
     },
-    "R-NUDGE": { section: "root/user-messages.md", phrase: "are instructions, not noise" },
+    "R-NUDGE": { section: "root/user-messages.md", phrase: "gets a status that says what changed" },
     "R-PERFORMANCE-ROUTE": {
       section: "root/skills.md",
       phrase:
@@ -1646,8 +1741,8 @@ const REVISED: Readonly<
       carriedBy: "packages/runtime/src/cli/sessioncontext.ts",
       phrase: "Your first tool call in this session is Read of",
     },
-    "R-TASKLIST": { section: "root/task-list.md", phrase: "before the first work step" },
-    "R-TURN": { section: "root/task-list.md", phrase: "announces a doable next step" },
+    "R-TASKLIST": { section: "root/task-list.md", phrase: "a short or simple request needs none" },
+    "R-TURN": { section: "root/task-list.md", phrase: "announcing a doable next step" },
     "R-TURN-BLOCKED": {
       section: "root/task-list.md",
       phrase: "preserve unfinished work and name the blocker",
@@ -1696,7 +1791,10 @@ const REVISED: Readonly<
       phrase: "Settle a decision you would have asked on the recommended default",
     },
     "R-DECIDE": { section: "root/task-list.md", phrase: "never in prose or as a closing offer" },
-    "R-DELEGATE": { section: "root/delegating.md", phrase: "that yields a commit or PR" },
+    "R-DELEGATE": {
+      section: "root/delegating.md",
+      phrase: "Delegate when the work splits into independent pieces",
+    },
     "R-DESIGN-BRIEF": {
       section: "design-core/core.md",
       phrase: "states them as a proposal at the top of its plan",
@@ -1713,7 +1811,7 @@ const REVISED: Readonly<
     "R-FINAL": { section: "root/user-messages.md", phrase: "condenses text between tool calls" },
     "R-INTERPRET-REQUEST": {
       section: "root/evidence-and-steering.md",
-      phrase: "asks for no information",
+      phrase: "A polite request phrased as a question can ask you to act",
     },
     "R-LL-PURPOSE": {
       section: "roles/librarian/lookup/purpose.md",
@@ -1736,7 +1834,7 @@ const REVISED: Readonly<
       section: "root/delegating.md",
       phrase: "no agent outside the holyagent specialists",
     },
-    "R-NUDGE": { section: "root/user-messages.md", phrase: "instructions to carry out, not noise" },
+    "R-NUDGE": { section: "root/user-messages.md", phrase: "gets a status that says what changed" },
     "R-PERFORMANCE-ROUTE": {
       section: "root/skills.md",
       phrase:
@@ -1766,7 +1864,7 @@ const REVISED: Readonly<
       carriedBy: "packages/runtime/src/cli/sessioncontext.ts",
       phrase: "Your first tool call in this session is Read of",
     },
-    "R-TASKLIST": { section: "root/task-list.md", phrase: "before the first work step" },
+    "R-TASKLIST": { section: "root/task-list.md", phrase: "a short or simple request needs none" },
     "R-TURN": { section: "root/task-list.md", phrase: "announces a doable next step" },
     "R-TURN-BLOCKED": {
       section: "root/task-list.md",
@@ -1816,7 +1914,10 @@ const REVISED: Readonly<
       phrase: "Settle a decision you would have asked on the recommended default",
     },
     "R-DECIDE": { section: "root/task-list.md", phrase: "never in prose or as a closing offer" },
-    "R-DELEGATE": { section: "root/delegating.md", phrase: "that yields a commit or PR" },
+    "R-DELEGATE": {
+      section: "root/delegating.md",
+      phrase: "Delegate when the work splits into independent pieces",
+    },
     "R-DESIGN-BRIEF": {
       section: "design-core/core.md",
       phrase: "states them as a proposal at the top of its plan",
@@ -1833,7 +1934,7 @@ const REVISED: Readonly<
     "R-FINAL": { section: "root/user-messages.md", phrase: "condenses text between tool calls" },
     "R-INTERPRET-REQUEST": {
       section: "root/evidence-and-steering.md",
-      phrase: "asks for no information",
+      phrase: "A polite request phrased as a question can ask you to act",
     },
     "R-LL-PURPOSE": {
       section: "roles/librarian/lookup/purpose.md",
@@ -1856,7 +1957,7 @@ const REVISED: Readonly<
       section: "root/delegating.md",
       phrase: "no agent outside the holyagent specialists",
     },
-    "R-NUDGE": { section: "root/user-messages.md", phrase: "instructions to carry out, not noise" },
+    "R-NUDGE": { section: "root/user-messages.md", phrase: "gets a status that says what changed" },
     "R-PERFORMANCE-ROUTE": {
       section: "root/delegating.md",
       phrase:
@@ -1886,7 +1987,7 @@ const REVISED: Readonly<
       carriedBy: "packages/runtime/src/cli/sessioncontext.ts",
       phrase: "Your first tool call in this session is Read of",
     },
-    "R-TASKLIST": { section: "root/task-list.md", phrase: "before the first work step" },
+    "R-TASKLIST": { section: "root/task-list.md", phrase: "a short or simple request needs none" },
     "R-TURN": { section: "root/task-list.md", phrase: "announces a doable next step" },
     "R-TURN-BLOCKED": {
       section: "root/task-list.md",
@@ -1936,7 +2037,10 @@ const REVISED: Readonly<
       phrase: "Settle a decision you would have asked on the recommended default",
     },
     "R-DECIDE": { section: "root/task-list.md", phrase: "never in prose or as a closing offer" },
-    "R-DELEGATE": { section: "root/delegating.md", phrase: "that yields a commit or PR" },
+    "R-DELEGATE": {
+      section: "root/delegating.md",
+      phrase: "Delegate when the work splits into independent pieces",
+    },
     "R-DESIGN-BRIEF": {
       section: "design-core/core.md",
       phrase: "states them as a proposal at the top of its plan",
@@ -1953,7 +2057,7 @@ const REVISED: Readonly<
     "R-FINAL": { section: "root/user-messages.md", phrase: "condenses text between tool calls" },
     "R-INTERPRET-REQUEST": {
       section: "root/evidence-and-steering.md",
-      phrase: "asks for no information",
+      phrase: "A polite request phrased as a question can ask you to act",
     },
     "R-LL-PURPOSE": {
       section: "roles/librarian/lookup/purpose.md",
@@ -1976,7 +2080,7 @@ const REVISED: Readonly<
       section: "root/delegating.md",
       phrase: "no agent outside the holyagent specialists",
     },
-    "R-NUDGE": { section: "root/user-messages.md", phrase: "instructions to carry out, not noise" },
+    "R-NUDGE": { section: "root/user-messages.md", phrase: "gets a status that says what changed" },
     "R-PERFORMANCE-ROUTE": {
       section: "root/delegating.md",
       phrase:
@@ -2006,7 +2110,7 @@ const REVISED: Readonly<
       carriedBy: "packages/runtime/src/cli/sessioncontext.ts",
       phrase: "Your first tool call in this session is Read of",
     },
-    "R-TASKLIST": { section: "root/task-list.md", phrase: "before the first work step" },
+    "R-TASKLIST": { section: "root/task-list.md", phrase: "a short or simple request needs none" },
     "R-TURN": { section: "root/task-list.md", phrase: "announces a doable next step" },
     "R-TURN-BLOCKED": {
       section: "root/task-list.md",
@@ -2056,14 +2160,6 @@ const KIMI_BASED = {
     phrase:
       "record the starting state (the original baseline, or the empty state plus written criteria for something new)",
   },
-  "R-HILLCLIMB-ORCHESTRATE": {
-    section: "root/skills.md",
-    phrase: "judge each delivery against the locked criteria with evidence",
-  },
-  "R-GOAL-RECORD": {
-    section: "root/skills.md",
-    phrase: "with `intent baseline` (a summary, and the record's path as `--evidence`)",
-  },
 } as const satisfies Record<string, Coverage>
 
 /**
@@ -2080,14 +2176,6 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
       section: "root/skills.md",
       phrase:
         "record the starting state (the original baseline, or the empty state plus written criteria for something new)",
-    },
-    "R-HILLCLIMB-ORCHESTRATE": {
-      section: "root/skills.md",
-      phrase: "judge each delivery against the locked criteria with evidence",
-    },
-    "R-GOAL-RECORD": {
-      section: "root/skills.md",
-      phrase: "with `intent baseline` (a summary, and the record's path as `--evidence`)",
     },
     ...DELIVERY_COVERAGE,
     ...ANSWER_COVERAGE,
@@ -2135,14 +2223,6 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
       section: "root/skills.md",
       phrase:
         "record the starting state (the original baseline, or the empty state plus written criteria for something new)",
-    },
-    "R-HILLCLIMB-ORCHESTRATE": {
-      section: "root/skills.md",
-      phrase: "judge each delivery against the locked criteria with evidence",
-    },
-    "R-GOAL-RECORD": {
-      section: "root/skills.md",
-      phrase: "with `intent baseline` (a summary, and the record's path as `--evidence`)",
     },
     ...DELIVERY_COVERAGE,
     ...ANSWER_COVERAGE,

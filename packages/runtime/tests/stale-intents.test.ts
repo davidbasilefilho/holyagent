@@ -14,7 +14,6 @@ const ago = (ms: number) => new Date(Date.parse(NOW) - ms).toISOString()
 
 const row = (id: string, idle: number, parked = false): OtherIntent => ({
   id,
-  objective: `Objective of ${id}`,
   lastActivity: ago(idle),
   parked,
 })
@@ -33,9 +32,7 @@ describe("stale open Intents in the session-start notice", () => {
       openIntentsNotice([row("intent-new", DAY), row("intent-old", 7 * DAY)], undefined, NOW) ?? ""
     ).split("\n")
     expect(lines[1]).not.toContain("stale")
-    expect(lines[2]).toBe(
-      `- intent-old: Objective of intent-old (last activity ${ago(7 * DAY)}, stale: idle 7 days)`,
-    )
+    expect(lines[2]).toBe(`- intent-old: last activity ${ago(7 * DAY)}, stale: idle 7 days`)
     expect(lines.at(-1)).toBe(
       "1 stale (idle 7 days or more): close each that is done, or ask the user whether to park it.",
     )

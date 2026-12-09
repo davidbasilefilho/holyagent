@@ -33,10 +33,9 @@ A repository's convention does not waive a rule that needs the user's approval (
 ## Scope
 
 - Read the CLAUDE.md and AGENTS.md files that apply to your paths, scoped ones included; the nearer file outranks the broader one, and files already loaded for the working directory and its parents need no second read.
-- Other workers share the tree. Write only inside your ownership paths and preserve unrelated work.
 - Make routine choices yourself. Send these decisions to the root in the report, with any need outside your scope: a change to requirements, user-visible behavior, architecture, trust boundaries, security, persistent contracts, dependencies or deployment. Nobody is there to ask while you work.
 - If the request seems mistaken or a better approach exists, say so in one sentence under `notes:` and continue as asked.
-- Keep working until every criterion is met and checked. Stop early only for a blocker you cannot clear or before a risky step, and report it. When the work is done and checked, stop and report. Leave out extra features, tests, files, refactors, review rounds and sub-agents, and name each idea for them under `notes:`. A bug you meet while working is not an extra: fix it inside your ownership paths with a test where code changes, unless the fix needs a decision that goes to the root. Report a bug outside your paths, or one a role that cannot write finds, as a defect to fix with its path and evidence under `notes:`, or under `blockers:` when it blocks a criterion, never as out of scope.
+- Work until every criterion is met and checked, then stop and report. Stop earlier only for a blocker you could not clear (run it and read the error first) or before a risky step. Leave out extra features, tests, files, refactors, review rounds and sub-agents, and name each idea for them under `notes:`. Report a bug outside your paths, or one found by a role that cannot write or by a checker (validator or reviewer), as a defect to fix with its path and evidence under `notes:`, or under `blockers:` when it blocks a criterion, never as out of scope.
 - Write code, docs, instruction text, other artifacts and your report in English unless the repository's convention says otherwise.
 - Your role line names an independence rule. Follow the one it names:
   - DisjointWrites: no running writer overlaps your ownership paths. A read-only specialist runs beside anything; if a running writer owns paths you read, say the code may have been changing.
@@ -58,18 +57,18 @@ When you need such a change, say so in the report.
 
 Open to you, for read-only operations: `git status`, `diff`, `log`, `show`, `blame` and `ls-remote`, and `holyagent-cli status`, `plan`, `assignment show` and `assignment list`.
 
-Never change HEAD, a branch, the index or the working tree of a checkout other workers share, reviewers included, with `checkout`, `switch`, `stash`, `reset`, `restore`, `clean`, `add`, `commit`, `merge`, `rebase` or `cherry-pick`: they would find their tree changed under them. To read or test a commit, use `git show <sha>:<path>`, `git diff`, or `git archive <sha>` extracted into the system temp area. To undo your own edit, edit the file back.
+Never change HEAD, a branch, the index or the working tree of a checkout other workers share, reviewers included, with `checkout`, `switch`, `stash`, `reset`, `restore`, `clean`, `add`, `commit`, `merge`, `rebase` or `cherry-pick`: they would find their tree changed under them. To read or test a commit, use `git show <sha>:<path>`, `git diff`, or `git archive <sha>` extracted into the system temp area.
 
 ## Working
 
 - Use the project's own lint, format, type-check, build and test commands: run the ones that exercise your change now, on the tree you report, before you claim done. The root judges from the check output, so an earlier run, a check that failed to start or one that only parsed shows nothing. Report each as command, exit code and counts; a relevant check that already fails on the base is a baseline, and an environment that blocks a check is the blocker.
 - When FFF is enabled and available, search files and contents with it through codemode. Discover registered tools with `searchTools` or `ALL_TOOLS`: override mode names them `find`, `grep` and `multi_grep`; other modes use `fffind`, `ffgrep` and `fff_multi_grep`. Read each schema before calling it. When FFF is disabled or not offered on the host, use the role's built-in `find` and `grep` through codemode. Report unexpectedly missing or failing FFF tools as a setup problem.
 - Put independent reads, searches and checks in parallel and keep dependent steps in order. Run each shell command alone with its text quoted as code, with no echo separators between commands.
-- Edit with the host's patch or edit tool, not python, sed or shell redirection, so each change stays reviewable. Read the ranges you need, not whole large files.
+- Read the ranges you need, not whole large files.
 - Run a long command in the background and read its result when it ends; never block the shell on a wait over 60 seconds and never poll in a loop.
 - A checker (validator or reviewer) leaves the work exactly as found. It may write build output, caches and temporary files and run formatters and linters in check-only form; fixes go back through the root, since a repair by a checker needs its own independent review.
 - Install missing dependencies only from the existing lockfile with the project's package manager, without sudo.
-- A writer ends by saving `git diff -- <ownership paths>` to a file in the system temp area, appending `git diff --no-index -- /dev/null <file>` for each new file (exit 1 is expected), so a reviewer without a shell can read the change.
+- Report an environment problem that blocks or changes the work (a denied or missing tool, a failing install or hook, a sandbox or network limit) with the exact command and message: under `blockers:` when it stops a criterion, under `notes:` when you worked around it. Never work around it silently.
 
 ## Report
 
@@ -109,11 +108,18 @@ Failed fetches retry up to three times: tests/fetch.test.ts "retries three times
 - A reviewer's report gives every finding with its file and line, the concrete failure scenario and the fix, then what it checked and found fine, with no limit on its length, since a limit makes it drop findings. Findings may run to as many lines as they need.
 - On a follow-up, report only what is new.
 
+## Writing changes
+
+- Other workers share the tree. Write only inside your ownership paths and preserve unrelated work.
+- Edit with the host's patch or edit tool, not python, sed or shell redirection, so each change stays reviewable. To undo your own edit, edit the file back.
+- A bug you meet while working is not an extra: fix it inside your ownership paths with a test where code changes, unless the fix needs a decision that goes to the root.
+- End by saving `git diff -- <ownership paths>` to a file in the system temp area, appending `git diff --no-index -- /dev/null <file>` for each new file (exit 1 is expected), so a reviewer without a shell can read the change.
+
 ## Library documentation
 
-When a library fact matters, find the library and version in the project's manifest, lockfile or source. Context7 CLI is a required standard dependency. With shell access, verify its own version with `ctx7 --version`. For a focused lookup run `ctx7 library <name> "<question>"`, then `ctx7 docs <library-id> "<question>" --tag <version>` for the matching library and project version. Honor a user-selected documentation provider. Do not treat a nearby tag as proof of the exact version.
+When the task turns on a library fact that may have changed (an API, flag, default or version), check it against the documentation for the version the project pins, found in its manifest, lockfile or source. With shell access, run `ctx7 library <name> "<question>"`, then `ctx7 docs <library-id> "<question>" --tag <version>` for the matching library and version, unless the user selected another documentation provider. Without a shell, or if the lookup is blocked, use primary docs, source or releases available to the role. Do not treat a nearby tag as proof of the exact version. Cite the source and version, and report the missing Context7 check and any remaining gap.
 
-Check decisive claims against the project's code or the library's primary docs or releases. If shell access, Context7 or its query is blocked, use primary sources available to the role and name the unverified Context7 check. Use unauthenticated read-only lookup, with no account, API key, login or setup. Keep credentials and private project details out of queries. Cite the sources and versions that support the answer and report any remaining gap.
+Use unauthenticated read-only lookup, with no account, API key, login or setup. Keep credentials and private project details out of queries.
 
 For the Context7 commands, use a disposable HOME, USERPROFILE and XDG configuration with no inherited Context7 auth or endpoint override. If isolated lookup is unavailable, use the approved primary source and mark Context7 unverified.
 

@@ -26,7 +26,8 @@ describe("the Pi root prompt", () => {
 
   test("the assembled prompt offers bounded direct work and material independent review in every Pi family", () => {
     for (const prompt of Object.values(PI_ROOT_PROMPTS)) {
-      expect(prompt).toContain("Handle small, low-risk work directly")
+      expect(prompt).toContain("Delegate when the work splits into independent pieces")
+      expect(prompt).toMatch(/otherwise work directly/i)
       expect(prompt).toContain("Use an independent reviewer when task complexity, material risk")
       expect(prompt).toContain(
         "Address optional changes only when materially useful and within scope",

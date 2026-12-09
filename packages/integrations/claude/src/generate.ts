@@ -210,8 +210,8 @@ export const RULES_GATE_MATCHER = `^(?!(?:${RULES_GATE_SKIPPED_TOOLS.join("|")})
  * dispatched launch and reports its own failures to the root as context, since it authorizes
  * nothing; the one for the host's cloud-session tools notes each child cloud session the root
  * creates, and says nothing, so the Stop hook can wait for it. The Stop hook reminds the root of
- * the Intents and Assignments its session left open, only when the host reports nothing running; it
- * blocks nothing and a failure in it is silent, so it has no `onFailure`.
+ * the Assignments its session left Running, only when the host reports nothing running; it blocks
+ * nothing and a failure in it is silent, so it has no `onFailure`.
  */
 const hooks = (): GeneratedFile => ({
   path: inPlugin("hooks/hooks.json"),

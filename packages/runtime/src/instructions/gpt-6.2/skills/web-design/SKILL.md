@@ -75,6 +75,8 @@ The brief's own words win over this list. Unless the brief asks for it, and with
 
 ## Capture checklist
 
+For a new page or a redesign, capture the full set below; for a local change, capture the states and sizes it can affect.
+
 Capture at phone, tablet and desktop widths. At each width capture:
 
 - light and dark;

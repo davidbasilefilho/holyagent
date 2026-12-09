@@ -155,7 +155,6 @@ export const CAPABILITIES: Readonly<Record<string, Capability>> = {
   "hook agent-launch": hook,
   "hook cloud-child": hook,
   "hook stop-reminder": hook,
-  "hook subagent-start": hook,
   "hook commit-msg": hook,
   "hook workflow": hook,
 }
