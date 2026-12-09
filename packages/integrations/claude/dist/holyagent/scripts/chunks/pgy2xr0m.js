@@ -102,6 +102,7 @@ import {
   reportSetupActivity,
   deviceToolchains,
   GIT_ANSWERS,
+  COMPACTION_ANSWERS,
   readRecorded,
   addRecorded,
   clearRecorded,
@@ -115,6 +116,7 @@ import {
   take,
   undoUserSettings,
   missingSettingKeys,
+  compactionOverride,
   checkT3Prerequisites,
   t3SettingsFile,
   devicePreparationRefusal,
@@ -136,7 +138,7 @@ import {
   loadPiConfig,
   unmetNeed,
   piChecks
-} from "./cwj9d36s.js";
+} from "./w0yavy79.js";
 import {
   StateIo,
   CorruptRecord,
@@ -7939,12 +7941,13 @@ var setup2 = fn("setup")(function* (sourceEnv, options) {
         subagentCacheTtl: options.subagentCacheTtl,
         ...options.claude === undefined ? {} : { choices: options.claude },
         cloud: cloudSettings,
+        shared: scope === "project",
         dryRun: options.dryRun
       }).pipe(map3((lines) => cloudSettings ? [
         ...lines.slice(0, 1),
         hint("cloud: marketplace and plugin entries are not written, because claude.ai installs the plugin"),
         ...lines.slice(1)
-      ] : lines))))
+      ] : lines), flatMap((lines) => compactionOverride(userFiles(env).settings).pipe(map3((note) => note === undefined ? lines : [...lines, hint(note)]), orElseSucceed(() => lines))))))
     ]
   ];
   const total = plan.filter((step) => ("run" in step)).length;
@@ -7987,7 +7990,7 @@ var checkCtx7 = (env, fix = FIX) => gen(function* () {
   }
 });
 var fixFor2 = (scope, cloud) => scope === "user" ? cloud ? CLOUD_FIX : FIX : `run /holyagent:setup --scope ${scope}, or \`holyagent doctor --fix --scope ${scope}\``;
-var checkSettings = (file, scope, cloud) => missingSettingKeys(file, cloud).pipe(map3((missing) => missing.length === 0 ? pass("settings", file) : fail("settings", `${file} lacks ${missing.join(", ")}; ${fixFor2(scope, cloud)}`)), catchTag("SetupFailure", (error) => succeed3(fail("settings", error.message))));
+var checkSettings = (file, scope, cloud) => missingSettingKeys(file, cloud, scope === "project").pipe(map3((missing) => missing.length === 0 ? pass("settings", file) : fail("settings", `${file} lacks ${missing.join(", ")}; ${fixFor2(scope, cloud)}`)), catchTag("SetupFailure", (error) => succeed3(fail("settings", error.message))));
 var checkGitRecommendation = (env, file, scope) => gitInstructionsPending(env, file).pipe(map3((open) => open ? [
   gitNote(scope === "user" ? "answer it with /holyagent:setup" : `answer it with /holyagent:setup --scope ${scope}`)
 ] : []), orElseSucceed(() => []));
@@ -8056,6 +8059,7 @@ var doctor2 = fn("doctor")(function* (env, options) {
     subagentCacheTtl: "1h",
     recommend: false,
     cloud,
+    shared: scope === "project",
     dryRun: false
   })) : [];
   const ran = [...fixes, ...settingsFixes];
@@ -8090,7 +8094,8 @@ var Choices = Struct({
   fff: optionalKey(Boolean2)
 });
 var ClaudeChoices = Struct({
-  gitInstructions: optionalKey(Literals(GIT_ANSWERS))
+  gitInstructions: optionalKey(Literals(GIT_ANSWERS)),
+  compaction: optionalKey(Literals(COMPACTION_ANSWERS))
 });
 var schemas4 = {
   setup: Struct({

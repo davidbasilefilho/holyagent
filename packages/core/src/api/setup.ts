@@ -3,7 +3,7 @@ import { Effect, Schema } from "effect"
 import { PiProvider } from "../config/schema.ts"
 import { doctor as runDoctor } from "../setup/doctor.ts"
 import { FORM_CHOICES } from "../setup/form.ts"
-import { GIT_ANSWERS } from "../setup/record.ts"
+import { COMPACTION_ANSWERS, GIT_ANSWERS } from "../setup/record.ts"
 import { SCOPES } from "../setup/scope.ts"
 import { CACHE_TTLS } from "../setup/settings.ts"
 import { setup as runSetup, SETUP_TARGETS } from "../setup/steps.ts"
@@ -35,6 +35,7 @@ const Choices = Schema.Struct({
 
 const ClaudeChoices = Schema.Struct({
   gitInstructions: Schema.optionalKey(Schema.Literals(GIT_ANSWERS)),
+  compaction: Schema.optionalKey(Schema.Literals(COMPACTION_ANSWERS)),
 })
 
 /** Strict operation inputs; host environment and process access remain trusted services. */

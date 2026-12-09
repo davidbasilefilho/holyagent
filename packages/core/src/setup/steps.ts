@@ -8,7 +8,7 @@ import { applyCapabilityChoices } from "./capabilities.ts"
 import { CTX7_MISE_UNVERIFIED, findManagedCtx7, lookupCtx7 } from "./context7.ts"
 import { installCtx7Anonymously, verifyCtx7Anonymous } from "./ctx7-anonymous.ts"
 import { deviceToolchains } from "./device-toolchains.ts"
-import { type Env, firstNonEmpty, homeDirectory, nativeEnvValue } from "./environment.ts"
+import { type Env, firstNonEmpty, homeDirectory, nativeEnvValue, userFiles } from "./environment.ts"
 import type { SetupFailure } from "./errors.ts"
 import { DEFAULT_FORM_CHOICE, describeForm, type FormChoice } from "./form.ts"
 import {
@@ -34,6 +34,7 @@ import { type Scope, settingsFile } from "./scope.ts"
 import {
   type CacheTtl,
   type ClaudeChoices,
+  compactionOverride,
   mergeUserSettings,
   undoUserSettings,
 } from "./settings.ts"
@@ -562,6 +563,7 @@ export const setup = Effect.fn("setup")(function* (sourceEnv: Env, options: Setu
                 subagentCacheTtl: options.subagentCacheTtl,
                 ...(options.claude === undefined ? {} : { choices: options.claude }),
                 cloud: cloudSettings,
+                shared: scope === "project",
                 dryRun: options.dryRun,
               }).pipe(
                 Effect.map((lines) =>
@@ -574,6 +576,13 @@ export const setup = Effect.fn("setup")(function* (sourceEnv: Env, options: Setu
                         ...lines.slice(1),
                       ]
                     : lines,
+                ),
+                // The user settings decide the compaction of every session, whatever scope ran.
+                Effect.flatMap((lines) =>
+                  compactionOverride(userFiles(env).settings).pipe(
+                    Effect.map((note) => (note === undefined ? lines : [...lines, hint(note)])),
+                    Effect.orElseSucceed(() => lines),
+                  ),
                 ),
               ),
             ),

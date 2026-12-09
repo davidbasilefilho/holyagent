@@ -20,6 +20,8 @@ const switches: Readonly<Record<string, string>> = {
   "no-open-browse": "Skip the Browse handoff.",
   "subagent-cache-ttl": "Choose the subagent cache window (1h|5m).",
   "git-instructions": "Answer the Claude Code git recommendation: apply or keep (apply|keep).",
+  compaction:
+    "Answer the compaction question: write HolyAgent's keys to the shared project settings, or keep a larger window you chose (apply|keep).",
 }
 
 const commandUsage = (command: Command) =>

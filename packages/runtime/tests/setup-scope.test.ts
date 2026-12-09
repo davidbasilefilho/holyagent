@@ -61,7 +61,11 @@ const APPLY_GIT = { gitInstructions: "apply" } as const
 type Extra = {
   undo?: boolean
   dryRun?: boolean
-  claude?: typeof APPLY_GIT | { gitInstructions: "keep" } | {}
+  claude?:
+    | typeof APPLY_GIT
+    | { gitInstructions: "keep" }
+    | { gitInstructions?: "apply" | "keep"; compaction: "apply" | "keep" }
+    | {}
 }
 
 const options = (scope: Scope, extra: Extra = {}) => ({
@@ -225,7 +229,7 @@ describe("holyagent setup --undo", () => {
     expect(report.lines).toContain("- includeGitInstructions: removed false")
     expect(report.lines).toContain('- permissions.deny: removed ["WebSearch","WebFetch"]')
     expect(report.lines).toContain('- modelSettings.claude-opus-5-5.effortLevel: removed "high"')
-    expect(report.lines.at(-1)).toBe("removed 11")
+    expect(report.lines.at(-1)).toBe("removed 9")
     // Every parent setup filled is dropped; the user's own key stays.
     expect(await readJson(projectFile())).toEqual({ theme: "dark" })
     // The user scope still holds its keys.
@@ -580,6 +584,8 @@ describe("holyagent doctor --scope", () => {
     const fixed = await check(true)
     expect(fixed.ok).toBe(true)
     expect(fixed.lines).toContain(`ok   settings: ${projectFile()}`)
+    // The compaction keys wait for an answer in the shared file, so neither check nor fix needs them.
+    expect(await readJson(projectFile())).not.toHaveProperty("autoCompactWindow")
     expect(await exists(userFile())).toBe(false)
   })
 })
@@ -621,7 +627,7 @@ describe("--scope as a command flag", () => {
 
     const undone = await cli(["setup", "--scope", "project", "--undo"], nested())
     expect(undone.code).toBe(0)
-    expect(undone.stdout).toEndWith("removed 8\n")
+    expect(undone.stdout).toEndWith("removed 6\n")
     expect(await readJson(file)).toEqual({})
   })
 
@@ -1234,7 +1240,7 @@ describe("holyagent setup and the compaction window earlier versions wrote", () 
   }
 
   test("a fresh setup writes the top-level window and no per-model window", async () => {
-    const report = await runSetup("project")
+    const report = await runSetup("project", { claude: { ...APPLY_GIT, compaction: "apply" } })
     expect(report.lines).toContain("+ autoCompactWindow: added 400000")
     expect(report.lines.some((line) => line.includes(WINDOW))).toBe(false)
     const written = await readJson(projectFile())
@@ -1346,5 +1352,256 @@ describe("holyagent setup and the compaction window earlier versions wrote", () 
     const report = await runSetup("project", PLAIN)
     expect(report.ok).toBe(false)
     expect(await Bun.file(projectFile()).text()).toBe(before)
+  })
+})
+
+describe("compaction in the project's shared settings", () => {
+  const WINDOW = 400000
+  const OVERRIDE = '"97"'
+  const note = (lines: ReadonlyArray<string>) =>
+    lines.filter((line) => line.startsWith("~ compaction:"))
+  const compactionKeys = (settings: Record<string, unknown>) => ({
+    window: settings["autoCompactWindow"],
+    percent: (settings["env"] as Record<string, unknown> | undefined)?.[
+      "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE"
+    ],
+  })
+  const recordOf = async () =>
+    (await Bun.file(recordFile()).json()) as {
+      files: {
+        [file: string]: { compaction?: string; keys: Array<{ path: Array<string> }> }
+      }
+    }
+  const recordedFor = async (file: string) => (await recordOf()).files[resolve(file)]
+
+  test("--scope project writes no compaction key without an answer, and says how to answer", async () => {
+    const report = await runSetup("project")
+    expect(report.ok).toBe(true)
+    expect(compactionKeys(await readJson(projectFile()))).toEqual({
+      window: undefined,
+      percent: undefined,
+    })
+    expect(note(report.lines)).toHaveLength(1)
+    expect(note(report.lines)[0]).toContain(`autoCompactWindow ${WINDOW}`)
+    expect(note(report.lines)[0]).toContain("--compaction apply|keep")
+    expect((await recordedFor(projectFile()))?.compaction).toBeUndefined()
+    // The note is no missing key: the file is complete, so a second run has nothing to add.
+    expect((await runSetup("project")).lines.at(-1)).toBe("no changes")
+  })
+
+  test("--compaction apply writes both keys and records them with the answer", async () => {
+    const report = await runSetup("project", { claude: { ...APPLY_GIT, compaction: "apply" } })
+    expect(report.lines).toContain(`+ autoCompactWindow: added ${WINDOW}`)
+    expect(report.lines).toContain(`+ env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE: added ${OVERRIDE}`)
+    expect(note(report.lines)).toEqual([])
+    expect(compactionKeys(await readJson(projectFile()))).toEqual({ window: WINDOW, percent: "97" })
+    const recorded = await recordedFor(projectFile())
+    expect(recorded?.compaction).toBe("apply")
+    expect(recorded?.keys.map(({ path }) => path.join("."))).toContain("autoCompactWindow")
+  })
+
+  test("--compaction keep writes nothing, records the answer and stops the note", async () => {
+    const kept = await runSetup("project", { claude: { compaction: "keep" } })
+    expect(kept.lines).toContain(
+      "= compaction: not written to the shared project settings; answer recorded",
+    )
+    expect(compactionKeys(await readJson(projectFile()))).toEqual({
+      window: undefined,
+      percent: undefined,
+    })
+    expect((await recordedFor(projectFile()))?.compaction).toBe("keep")
+    expect(note((await runSetup("project")).lines)).toEqual([])
+  })
+
+  test("--dry-run with an answer writes and records nothing", async () => {
+    const report = await runSetup("project", { dryRun: true, claude: { compaction: "apply" } })
+    expect(report.lines.at(-1)).toMatch(/^dry run: would add \d+, nothing written$/)
+    expect(await exists(projectFile())).toBe(false)
+    expect(await exists(recordFile())).toBe(false)
+  })
+
+  test("the answer belongs to the shared file: user and local settings take the keys without it", async () => {
+    await runSetup("project", { claude: { compaction: "keep" } })
+    const user = await runSetup("user")
+    expect(compactionKeys(await readJson(userFile()))).toEqual({ window: WINDOW, percent: "97" })
+    expect(note(user.lines)).toEqual([])
+    await runSetup("local")
+    expect(compactionKeys(await readJson(localFile()))).toEqual({ window: WINDOW, percent: "97" })
+  })
+
+  test("--undo removes the applied keys and the answer, and nothing the user set", async () => {
+    await runSetup("project", { claude: { ...APPLY_GIT, compaction: "apply" } })
+    await write(projectFile(), { ...(await readJson(projectFile())), theme: "dark" })
+    const report = await runSetup("project", { undo: true })
+    expect(report.lines).toContain(`- autoCompactWindow: removed ${WINDOW}`)
+    expect(report.lines).toContain(`- env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE: removed ${OVERRIDE}`)
+    expect(await readJson(projectFile())).toEqual({ theme: "dark" })
+    expect(await recordedFor(projectFile())).toBeUndefined()
+  })
+
+  test("--undo leaves a compaction key the user set, even with --compaction apply, and an unrecorded one with a ~ line", async () => {
+    await write(projectFile(), { autoCompactWindow: WINDOW, env: { KEEP: "me" } })
+    const applied = await runSetup("project", { claude: { compaction: "apply" } })
+    expect(applied.lines).toContain(`= autoCompactWindow: already ${WINDOW}`)
+    const report = await runSetup("project", { undo: true })
+    expect(report.lines.some((line) => line.startsWith("~ autoCompactWindow: kept"))).toBe(true)
+    expect(report.lines).toContain(`- env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE: removed ${OVERRIDE}`)
+    expect(await readJson(projectFile())).toEqual({
+      autoCompactWindow: WINDOW,
+      env: { KEEP: "me" },
+    })
+  })
+
+  test("--undo without the answer ever given removes only what was recorded", async () => {
+    await runSetup("project")
+    const report = await runSetup("project", { undo: true })
+    expect(report.lines.some((line) => line.includes("autoCompactWindow: removed"))).toBe(false)
+    expect(await readJson(projectFile())).toEqual({})
+  })
+
+  test("the command line takes --compaction apply|keep and refuses another value", async () => {
+    await $`git init -q ${repo()}`.quiet()
+    const file = join(await realpath(repo()), ".claude", "settings.json")
+    const bad = await cli(
+      ["setup", "--scope", "project", "--skip-ctx7", "--compaction", "on"],
+      nested(),
+    )
+    expect(bad.code).not.toBe(0)
+    expect(bad.stderr).toContain("compaction")
+    const none = await cli(["setup", "--scope", "project", "--skip-ctx7"], nested())
+    expect(none.stdout).toContain("~ compaction:")
+    expect(await readJson(file)).not.toHaveProperty("autoCompactWindow")
+    const applied = await cli(
+      ["setup", "--scope", "project", "--skip-ctx7", "--compaction", "apply"],
+      nested(),
+    )
+    expect(applied.code).toBe(0)
+    expect(await readJson(file)).toMatchObject({ autoCompactWindow: WINDOW })
+  })
+})
+
+describe("the compaction answer in the user and local scopes", () => {
+  const OVERRIDE = { autoCompactEnabled: false }
+  const answerOf = async (file: string) =>
+    (
+      (await Bun.file(recordFile()).json()) as {
+        files: { [file: string]: { compaction?: string } }
+      }
+    ).files[resolve(file)]?.compaction
+
+  test("--compaction keep records the answer for the file, still writes the defaults and leaves the override", async () => {
+    await write(userFile(), OVERRIDE)
+    const report = await runSetup("user", { claude: { compaction: "keep" } })
+    expect(report.lines).toContain(
+      "= compaction: keeping a larger window than HolyAgent's; answer recorded",
+    )
+    expect(report.lines).toContain("+ autoCompactWindow: added 400000")
+    expect(await readJson(userFile())).toMatchObject({ autoCompactEnabled: false })
+    expect(await answerOf(userFile())).toBe("keep")
+    // The report may still state the override once.
+    expect(report.lines.filter((line) => line.includes("is overridden"))).toHaveLength(1)
+  })
+
+  test("local takes the answer for the local file alone", async () => {
+    await runSetup("local", { claude: { compaction: "keep" } })
+    expect(await answerOf(localFile())).toBe("keep")
+    expect(await answerOf(userFile())).toBeUndefined()
+  })
+
+  test("--compaction apply writes the defaults where unset, records nothing and keeps suggesting /autocompact auto all", async () => {
+    await write(userFile(), OVERRIDE)
+    const report = await runSetup("user", { claude: { compaction: "apply" } })
+    expect(report.lines).toContain("+ autoCompactWindow: added 400000")
+    expect(await readJson(userFile())).toMatchObject({ autoCompactEnabled: false })
+    expect(await answerOf(userFile())).toBeUndefined()
+    const again = await runSetup("user", { claude: {} })
+    expect(again.lines.filter((line) => line.includes("/autocompact auto all"))).toHaveLength(1)
+  })
+
+  test("--dry-run records nothing", async () => {
+    await runSetup("user", { dryRun: true, claude: { compaction: "keep" } })
+    expect(await exists(recordFile())).toBe(false)
+  })
+
+  test("--undo clears the answer", async () => {
+    await runSetup("user", { claude: { compaction: "keep" } })
+    expect(await answerOf(userFile())).toBe("keep")
+    await runSetup("user", { undo: true })
+    expect(await Bun.file(recordFile()).text()).not.toContain("compaction")
+    expect(await Bun.file(recordFile()).json()).toEqual({ files: {} })
+  })
+})
+
+describe("setup reports an override of the compaction window", () => {
+  const overrideLines = (lines: ReadonlyArray<string>) =>
+    lines.filter((line) => line.includes("is overridden"))
+  const withUser = async (extra: Record<string, unknown>) => {
+    await write(userFile(), extra)
+    return runSetup("user")
+  }
+
+  test("prints nothing while the default holds", async () => {
+    expect(overrideLines((await runSetup("user")).lines)).toEqual([])
+    expect(overrideLines((await runSetup("user")).lines)).toEqual([])
+  })
+
+  test("prints nothing for settings that do not enlarge the window", async () => {
+    const report = await withUser({
+      autoCompactWindow: 1000000,
+      autoCompactEnabled: true,
+      modelSettings: {
+        "claude-opus-5-5": { autoCompactWindow: 400000 },
+        "claude-sonnet-5-5": { autoCompactWindow: 250000, effortLevel: "high" },
+      },
+      env: { CLAUDE_CODE_AUTO_COMPACT_WINDOW: "300000" },
+    })
+    expect(overrideLines(report.lines)).toEqual([])
+  })
+
+  test.each([
+    [
+      "a larger per-model window",
+      { modelSettings: { "claude-opus-5-5": { autoCompactWindow: 1000000 } } },
+      "modelSettings.claude-opus-5-5.autoCompactWindow 1000000",
+    ],
+    ["autoCompactEnabled false", { autoCompactEnabled: false }, "autoCompactEnabled false"],
+    [
+      "a larger CLAUDE_CODE_AUTO_COMPACT_WINDOW",
+      { env: { CLAUDE_CODE_AUTO_COMPACT_WINDOW: "900000" } },
+      "env.CLAUDE_CODE_AUTO_COMPACT_WINDOW 900000",
+    ],
+  ])(
+    "prints one line that suggests /autocompact auto all for %s",
+    async (_name, settings, reason) => {
+      const report = await withUser(settings)
+      const lines = overrideLines(report.lines)
+      expect(lines).toHaveLength(1)
+      expect(lines[0]).toStartWith("~ compaction:")
+      expect(lines[0]).toContain(reason)
+      expect(lines[0]).toContain("/autocompact auto all")
+      expect(lines[0]).not.toContain("\n")
+      expect(report.ok).toBe(true)
+    },
+  )
+
+  test("joins several overrides in the same one line", async () => {
+    const report = await withUser({
+      autoCompactEnabled: false,
+      modelSettings: { "claude-opus-5-5": { autoCompactWindow: 1000000 } },
+    })
+    const lines = overrideLines(report.lines)
+    expect(lines).toHaveLength(1)
+    expect(lines[0]).toContain("autoCompactEnabled false")
+    expect(lines[0]).toContain("autoCompactWindow 1000000")
+  })
+
+  test("is judged on the user settings, also when another scope runs", async () => {
+    await write(userFile(), { autoCompactEnabled: false })
+    expect(overrideLines((await runSetup("project")).lines)).toHaveLength(1)
+  })
+
+  test("--undo prints no such line", async () => {
+    await write(userFile(), { autoCompactEnabled: false })
+    expect(overrideLines((await runSetup("user", { undo: true })).lines)).toEqual([])
   })
 })
