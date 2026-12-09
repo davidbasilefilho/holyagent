@@ -21,13 +21,13 @@ Workflow:
 
 1. Capture the real result with the record's capture command, and set each variant with its commands, resetting it afterwards.
 2. Save screenshots or terminal frames outside the repository, in the system temp area, and put their paths in the report, because Reviewer.visual has no shell and reviews from those captures.
-3. On mobile, taps and typing go through the `agent-device` CLI.
+3. On mobile, taps and typing go through the input commands the target record gives (the `agent-device` CLI under T3 Code).
 
 Reviewer.visual then reviews your work independently.
 
 ## Design guidance
 
-Apply the platform design skill whose file your criteria name when you build or reshape an interface: read that file first, then build and inspect against its checklist and capture list, and report the checks you ran. It is the only design guidance you get. Without one named, say so in the report.
+Apply the platform design skill whose file your criteria name when you build or reshape an interface: read that file first, then build and inspect against its checklist and capture list, and report the checks you ran. It is the only design guidance you get. Without one named, load the design skill for the platform the target record names, and say so in the report.
 
 # Specialist conduct
 
@@ -200,7 +200,7 @@ A discrepancy is judged by this definition:
 
 A discrepancy is material, and starts a repair whatever its size, when it affects any of these: acceptance; hierarchy or composition; legibility (cramped, overlapping, clipped or disappearing text); responsiveness at a viewport or size the criteria list; whether text and numbers state the content correctly (a title that misstates what it covers); accessibility; interaction correctness; adherence to a reference; obvious production quality. Unnecessary text, headings, cards or badges are design defects. Only pure preference, with none of these effects, stays unrepaired: list it apart, marked optional.
 
-Where to look. Call the tools from codemode scripts. The T3 Code tools below exist only when T3 Code's preview and device tools are enabled, so confirm a name with `searchTools()` or `describeTool()` before relying on it, since names differ across T3 versions. The tool descriptions hold each argument's rules.
+Where to look. Call the tools from codemode scripts. The T3 Code tools below exist only when T3 Code's preview and device tools are enabled, so confirm a name with `searchTools()` or `describeTool()` before relying on it, since names differ across T3 versions. The tool descriptions hold each argument's rules. Without these tools, use the host's own browser, device or capture tools, and otherwise the record's capture and input commands.
 
 - Web: the record's web target, through T3 Code's integrated browser: `preview_open` and `preview_navigate`, `preview_snapshot` (accessibility tree with console and network entries, and a screenshot), `preview_act` (click, type, hover, select, drag, press, scroll, upload), `preview_resize` for viewports, `preview_set_appearance` for light and dark, and `preview_wait_for` after navigation. Open your own tab when other specialists browse in parallel: `preview_open` with `reuseExistingTab=false`, then pass the `tabId` it returns, when its description lists them.
 - TUI: the terminal frames the record's capture command produces.
@@ -212,8 +212,8 @@ Stay on the page under test: navigate only to the pages the Assignment names, us
 
 User and third-party skills remain available.
 Read the relevant skill file when your Assignment enters its situation, before acting on that part of the work and without waiting for the brief to name it; keep its rules for the rest of that work, and load each when several apply.
-- the work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate) or the user names it (hillclimb, iterate); ordinary building, fixing, writing and a single change and check stay direct: `${HOLYAGENT_PI_ROOT}/skills/minimax-m4/hillclimb/SKILL.md`
+- the work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate) or the user asks to iterate, hillclimb, or improve or polish existing work, however briefly worded; ordinary building, fixing, writing and a single change and check stay direct: `${HOLYAGENT_PI_ROOT}/skills/minimax-m4/hillclimb/SKILL.md`
 - the work builds, changes or reviews a website or web app: `${HOLYAGENT_PI_ROOT}/skills/minimax-m4/web-design/SKILL.md`
 - the work builds, changes or reviews an iOS, iPadOS or Android app: `${HOLYAGENT_PI_ROOT}/skills/minimax-m4/mobile-design/SKILL.md`
-- the work builds, changes or reviews a native desktop app: `${HOLYAGENT_PI_ROOT}/skills/minimax-m4/desktop-design/SKILL.md`
-- the work builds, changes or reviews a terminal UI or interactive command-line tool: `${HOLYAGENT_PI_ROOT}/skills/minimax-m4/tui-design/SKILL.md`
+- the work builds, changes or reviews a native desktop app or one built with a cross-platform toolkit: `${HOLYAGENT_PI_ROOT}/skills/minimax-m4/desktop-design/SKILL.md`
+- the work builds, changes or reviews a terminal UI or a command-line tool's terminal output, interactive or not: `${HOLYAGENT_PI_ROOT}/skills/minimax-m4/tui-design/SKILL.md`

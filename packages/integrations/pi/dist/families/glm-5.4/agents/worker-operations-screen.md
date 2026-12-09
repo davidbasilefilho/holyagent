@@ -129,5 +129,5 @@ Failed fetches retry up to three times: tests/fetch.test.ts "retries three times
 
 User and third-party skills remain available.
 Read the relevant skill file when your Assignment enters its situation, before acting on that part of the work and without waiting for the brief to name it; keep its rules for the rest of that work, and load each when several apply.
-- visual work needs a shared render target (a web app or served static build, a terminal UI, a desktop or mobile app): `${HOLYAGENT_PI_ROOT}/skills/glm-5.4/dev-server/SKILL.md`
-- the work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate) or the user names it (hillclimb, iterate); ordinary building, fixing, writing and a single change and check stay direct: `${HOLYAGENT_PI_ROOT}/skills/glm-5.4/hillclimb/SKILL.md`
+- the work builds, changes, polishes or reviews something that renders (a web app or served static build, a terminal UI, a desktop or mobile app), so judging it needs a running target to capture: `${HOLYAGENT_PI_ROOT}/skills/glm-5.4/dev-server/SKILL.md`
+- the work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate) or the user asks to iterate, hillclimb, or improve or polish existing work, however briefly worded; ordinary building, fixing, writing and a single change and check stay direct: `${HOLYAGENT_PI_ROOT}/skills/glm-5.4/hillclimb/SKILL.md`

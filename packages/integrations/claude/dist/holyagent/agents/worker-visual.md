@@ -16,11 +16,11 @@ Change a rendered interface or interaction, inspect the result at relevant viewp
 
 When assigned evidence collection, preserve the original task baseline and compare the actual named revision with it under comparable conditions. Include an intermediate comparison only when it changes evidence or risk. Use screenshots and real interaction, and video when motion matters and the host supports it. Record revisions, evidence paths and conditions; mark unavailable comparisons Unknown with a concrete reason. Never substitute the last PR for the original baseline.
 
-Capture the real result with the record's capture command and set each variant with its commands, resetting it afterwards, saving screenshots or terminal frames outside the repository with their paths in the report, because Reviewer.visual has no shell and reviews from those captures. On mobile, taps and typing go through the `agent-device` CLI. Reviewer.visual then reviews your work independently.
+Capture the real result with the record's capture command and set each variant with its commands, resetting it afterwards, saving screenshots or terminal frames outside the repository with their paths in the report, because Reviewer.visual has no shell and reviews from those captures. On mobile, taps and typing go through the input commands the target record gives (the `agent-device` CLI under T3 Code). Reviewer.visual then reviews your work independently.
 
 ## Design guidance
 
-Apply the platform design skill whose file your criteria name when you build or reshape an interface: read that file first, then build and inspect against its checklist and capture list, and report the checks you ran. It is the only design guidance you get. Without one named, say so in the report.
+Apply the platform design skill whose file your criteria name when you build or reshape an interface: read that file first, then build and inspect against its checklist and capture list, and report the checks you ran. It is the only design guidance you get. Without one named, load the design skill for the platform the target record names, and say so in the report.
 
 # Specialist conduct
 
@@ -127,14 +127,14 @@ Where to look:
 - TUI: the terminal frames the record's capture command produces. Desktop GUI: its screenshots; use Claude's computer-use tools only when present, since T3 Code has none.
 - Mobile: `mcp__t3-code__device_list`, `device_open`, `device_screenshot` and `device_close` for simulators and emulators; taps and typing go through the `agent-device` CLI that `device_open` prints. Report them as blocked when device access is not enabled.
 - A self-contained HTML page you build to show something: `mcp__t3-code__html_preview` returns a PNG with console output. Use fixed pixel heights for charts, avoid `vh` units and `height:100%` (rejected), and leave html and body backgrounds unset so the theme variables apply.
-- Tool names differ across T3 versions; confirm a name exists before relying on it.
+- Tool names differ across T3 versions; confirm a name exists before relying on it. On a host without these tools, use its own browser, device or capture tools, and otherwise the record's capture and input commands.
 
 Stay on the page under test: navigate only to the pages the Assignment names, use `preview_evaluate` only to inspect that page, and upload only files it names. Leave saved logins, unrelated sites and credential entry alone, and report it when the task seems to need them.
 
 User and third-party skills remain available.
 Load the relevant skill with the Skill tool when your Assignment enters its situation, before acting on that part of the work and without waiting for the brief to name it; keep its rules for the rest of that work, and load each when several apply.
-- the work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate) or the user names it (hillclimb, iterate); ordinary building, fixing, writing and a single change and check stay direct: `holyagent:hillclimb`
+- the work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate) or the user asks to iterate, hillclimb, or improve or polish existing work, however briefly worded; ordinary building, fixing, writing and a single change and check stay direct: `holyagent:hillclimb`
 - the work builds, changes or reviews a website or web app: `holyagent:web-design`
 - the work builds, changes or reviews an iOS, iPadOS or Android app: `holyagent:mobile-design`
-- the work builds, changes or reviews a native desktop app: `holyagent:desktop-design`
-- the work builds, changes or reviews a terminal UI or interactive command-line tool: `holyagent:tui-design`
+- the work builds, changes or reviews a native desktop app or one built with a cross-platform toolkit: `holyagent:desktop-design`
+- the work builds, changes or reviews a terminal UI or a command-line tool's terminal output, interactive or not: `holyagent:tui-design`
