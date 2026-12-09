@@ -306,6 +306,12 @@ describe.each(FAMILIES)("instruction sources of family %s", (family) => {
     ])
       expect(hillclimb).toContain(check)
     expect(references).toContain("A surface named without a narrower scope means all of it")
+    // The scope follows what the request points at: the expansion adds criteria to it, never parts
+    // outside it, so "improve this button" stays the button.
+    expect(references).toContain(
+      "What the request points at sets the size, and the expansion never widens it",
+    )
+    expect(references).toContain("keep the expansion in proportion to the scope")
     expect(references).toContain("named quality axes")
     // The design core makes composition, layout, spacing, reactive data and assistive input
     // checkable, and every finding names its axis so the next pass knows what to change.
