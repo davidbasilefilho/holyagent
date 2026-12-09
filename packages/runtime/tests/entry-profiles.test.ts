@@ -68,7 +68,7 @@ describe("the entries that load only the commands of their surface", () => {
       ["hook"],
       ["hook", "--help"],
       ["hook", "nonsense"],
-      ["hook", "subagent-start", "--help"],
+      ["hook", "stop-reminder", "--help"],
     ]) {
       const lean = await Effect.runPromise(runWith(argv, host(process.cwd()), "host", HOOK_PROFILE))
       const full = await Effect.runPromise(run(argv, host(process.cwd()), "host"))

@@ -1,8 +1,8 @@
 ## Library documentation
 
-When the task needs a library fact, identify its library and version from the project manifest, lockfile or source. Context7 CLI is a required standard dependency. Where the role has shell access, check `ctx7 --version` separately from the library version. Use `ctx7 library <name> "<question>"`, then `ctx7 docs <library-id> "<question>" --tag <version>` with the matching ID and project version, unless the user chose another documentation provider. Context7 can return a neighboring tag, so check relevant claims against primary documentation or source at the requested version.
+When the task turns on a library fact that may have changed (an API, flag, default or version), check it against the documentation for the version the project pins, found in its manifest, lockfile or source. Where the role has shell access, use `ctx7 library <name> "<question>"`, then `ctx7 docs <library-id> "<question>" --tag <version>` with the matching ID and version, unless the user chose another documentation provider. Without a shell, or if the lookup is blocked, use primary documentation, source or release notes available through permitted tools. Context7 can return a neighboring tag, so check relevant claims against the project's pinned version. Cite the source and version, and separate what they establish from the missing Context7 check and any unresolved gap.
 
-Use read-only unauthenticated lookup. It needs no account, API key, login or setup. Keep credentials and private project details out of queries. If the shell, CLI or query is blocked, use primary sources available through permitted tools. Cite their versions and separate what they establish from the unavailable Context7 check and any unresolved gap.
+Use read-only unauthenticated lookup. It needs no account, API key, login or setup. Keep credentials and private project details out of queries.
 
 Run the verified executable in a disposable HOME, USERPROFILE and XDG context without inherited Context7 auth or endpoint overrides. If the host cannot isolate the lookup, use primary sources and mark Context7 unverified.
 

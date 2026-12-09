@@ -201,10 +201,8 @@ test("the packed public setup installs the evidence-first root rule and babysit 
       "SKILL.md",
     ),
   ).text()
-  expect(babysit).toMatch(
-    /Visible comment:.*Fixture policy finding.*sample\/config.txt#L17.*without a question/,
-  )
-  expect(babysit).toMatch(/Access denied:.*403.*location Unknown.*continue independent checks/)
+  expect(babysit).toMatch(/restricted external dashboard is not evidence/)
+  expect(babysit).toMatch(/If access is denied,.*keep that fact Unknown.*Continue independent/)
 }, 25_000)
 
 test("default-profile TUI lists both conflicts and cancels without writing", async () => {

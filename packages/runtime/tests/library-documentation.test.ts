@@ -34,10 +34,10 @@ test("only documentation roles receive the required read-only lookup instruction
         expect(lookup, subject).toBeUndefined()
         continue
       }
-      expect(lookup, subject).toContain("Context7 CLI is a required standard dependency")
       expect(lookup, subject).toMatch(
-        /`ctx7 --version`[\s\S]+?`ctx7 library [^`]+`[\s\S]+?`ctx7 docs [^`]+--tag <version>`/,
+        /`ctx7 library [^`]+`[\s\S]+?`ctx7 docs [^`]+--tag <version>`/,
       )
+      expect(lookup, subject).not.toContain("`ctx7 --version`")
       expect(lookup, subject).toMatch(/primary (?:documentation|docs|sources)/)
       expect(lookup, subject).toMatch(
         /blocked[\s\S]+?(?:missing|unavailable|unverified) Context7 check/,
@@ -65,7 +65,7 @@ test("root prompts arbitrate evidence without loading a standalone skill", async
       "baseline and workload",
       "viewport, interaction and visible result",
       "Reviewer.artifact",
-      "two or three",
+      "options",
       "hypothesis",
     ])
       expect(arbitration, name).toContain(clue)

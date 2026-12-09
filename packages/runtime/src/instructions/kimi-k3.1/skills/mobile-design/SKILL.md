@@ -58,6 +58,8 @@ Unless the brief asks for it, avoid:
 
 ## Capture checklist
 
+For a new screen or a redesign, capture the full set below; for a local change, capture the states and sizes it can affect.
+
 Capture each size class the brief targets (at least compact and one wider class). For each class capture:
 
 - light and dark;

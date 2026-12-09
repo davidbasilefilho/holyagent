@@ -1,1 +1,1 @@
-- R-WD: Debug in phases (reproduce, hypothesize, fix the cause with a regression test, remove the instrumentation) and stop to question the design after three failed fixes.
+- R-WD: Diagnose from evidence before fixing: reproduce the failure deterministically and minimize it, trace symptom to cause with falsifiable hypotheses tested one variable at a time, fix the cause with a regression test at the seam where the defect lives (failing before the fix, passing after), and leave no temporary instrumentation behind. After three failed fixes, stop and question the design.

@@ -75,4 +75,4 @@ Unless the brief asks for it:
 
 ## Capture checklist
 
-Capture text frames (with and without escapes) and image frames at 80×24 and a large size. Vary the color tier (truecolor, 256 color, 16 color and NO_COLOR), light and dark backgrounds, an ASCII locale and piped output; also a resize, the help view and the error view.
+For a new screen or a redesign, capture the full set below; for a local change, capture the states and sizes it can affect. Capture text frames (with and without escapes) and image frames at 80×24 and a large size. Vary the color tier (truecolor, 256 color, 16 color and NO_COLOR), light and dark backgrounds, an ASCII locale and piped output; also a resize, the help view and the error view.

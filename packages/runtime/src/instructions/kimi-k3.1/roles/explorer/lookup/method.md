@@ -5,4 +5,4 @@ Workflow: <!-- K5: explicit steps -->
 3. List several matches with what distinguishes each.
 4. When nothing matches, say so and list what you searched, so the root can tell absence from a weak search. <!-- K8: say the answer is absent -->
 
-When the Assignment asks for options, return them short, each with its trade-offs.
+When the Assignment asks for options, give each with its trade-offs.

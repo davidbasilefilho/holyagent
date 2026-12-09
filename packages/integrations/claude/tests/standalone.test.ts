@@ -236,7 +236,7 @@ describe("standaloneSkillFiles", () => {
       ["babysit", "persisted Intent", "pull request description or a handoff note"],
       ["dev-server", "Worker.operations", "Start the target in the background per the record"],
       ["user-busy", "AskUserQuestion", "The host's and the user's rules"],
-      ["instruction-writing", "`requirements/` tree", "the host's effort setting"],
+      ["instruction-writing", "the route", "the host's effort setting"],
     ] as const) {
       expect(pick(await owned, skill)).toContain(holyagentOnly)
       expect(pick(standalone, skill)).not.toContain(holyagentOnly)

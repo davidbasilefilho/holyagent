@@ -55,6 +55,26 @@ const openIntent = async (session: string, objective = "Ship the report") => {
   return id ?? ""
 }
 
+/** An Intent of the session with one Assignment dispatched and so Running: work in flight. */
+const runningWork = async (session: string, objective = "Ship the report") => {
+  const intent = await openIntent(session, objective)
+  const created = await holy(
+    session,
+    "assignment",
+    "create",
+    "--role-task=Worker.implementation",
+    "--objective=Build the report",
+    "--criterion=blocking:behavior:it works",
+    "--ownership-path=src",
+  )
+  expect(created.code, created.stdout).toBe(0)
+  const work = /^id: (assignment-\S+)$/m.exec(created.stdout)?.[1] ?? ""
+  expect(work).not.toBe("")
+  const dispatched = await holy(session, "assignment", "dispatch", `--id=${work}`)
+  expect(dispatched.code, dispatched.stdout).toBe(0)
+  return { intent, work }
+}
+
 type Handler = (event: unknown, ctx: unknown) => unknown
 
 /** A session of the extension with the Pi parts it uses; `state` is what the fake host reports. */
@@ -109,18 +129,25 @@ const session = (
 }
 
 describe("the Pi reminder", () => {
-  test("a settled root with its own open Intent gets one reminder that starts a turn", async () => {
-    const intent = await openIntent("pi-session-a")
+  test("a settled root with its own Running Assignment gets one reminder that starts a turn", async () => {
+    const { work } = await runningWork("pi-session-a")
     const pi = session()
     await pi.settle()
     expect(pi.sent).toHaveLength(1)
     expect(pi.sent[0]?.message).toMatchObject({ customType: REMINDER_MESSAGE, display: true })
-    expect(String(pi.sent[0]?.message["content"])).toContain(intent)
+    expect(String(pi.sent[0]?.message["content"])).toContain(work)
     expect(pi.sent[0]?.options).toEqual({ triggerTurn: true })
   })
 
-  test("a running subagent keeps it silent until the subagent completes", async () => {
+  test("an open Intent with nothing Running gets no reminder", async () => {
     await openIntent("pi-session-a")
+    const pi = session()
+    await pi.settle()
+    expect(pi.sent).toHaveLength(0)
+  })
+
+  test("a running subagent keeps it silent until the subagent completes", async () => {
+    await runningWork("pi-session-a")
     const pi = session()
     pi.bus.emit("subagents:started", { id: "agent-1" })
     await pi.settle()
@@ -131,7 +158,7 @@ describe("the Pi reminder", () => {
   })
 
   test("a failed subagent no longer counts as running", async () => {
-    await openIntent("pi-session-a")
+    await runningWork("pi-session-a")
     const pi = session()
     pi.bus.emit("subagents:created", { id: "agent-1" })
     pi.bus.emit("subagents:failed", { id: "agent-1" })
@@ -140,7 +167,7 @@ describe("the Pi reminder", () => {
   })
 
   test("a workflow has no completion event, so it keeps the session silent", async () => {
-    await openIntent("pi-session-a")
+    await runningWork("pi-session-a")
     const pi = session()
     await pi.fire("tool_call", { toolName: "SubagentWorkflow", input: {} })
     await pi.settle()
@@ -148,7 +175,7 @@ describe("the Pi reminder", () => {
   })
 
   test("when Pi cannot tell what runs (no bus, a subscription that fails, a disposed package, an Agent tool from another package, an unreadable tool list) it is silent", async () => {
-    await openIntent("pi-session-a")
+    await runningWork("pi-session-a")
     const foreignAgent = { name: "Agent", sourceInfo: { origin: "package", source: "npm:other" } }
     for (const options of [
       { bus: undefined },
@@ -167,7 +194,7 @@ describe("the Pi reminder", () => {
   })
 
   test("an Agent tool from the pinned subagent package, or none, leaves the events trusted", async () => {
-    await openIntent("pi-session-a")
+    await runningWork("pi-session-a")
     const pinned = {
       name: "Agent",
       sourceInfo: { origin: "package", source: piPackageSource("@tintinweb/pi-subagents") },
@@ -178,7 +205,7 @@ describe("the Pi reminder", () => {
   })
 
   test("a run that is not idle, has queued messages or was aborted gets none", async () => {
-    await openIntent("pi-session-a")
+    await runningWork("pi-session-a")
     const pi = session()
     pi.state.idle = false
     await pi.settle()
@@ -193,7 +220,7 @@ describe("the Pi reminder", () => {
   })
 
   test("a specialist session, or one with HolyAgent off, gets none", async () => {
-    await openIntent("pi-session-a")
+    await runningWork("pi-session-a")
     for (const options of [{ isChild: () => true }, { off: () => true }]) {
       const pi = session(options)
       await pi.settle()
@@ -202,14 +229,14 @@ describe("the Pi reminder", () => {
   })
 
   test("only the session that opened the item is reminded", async () => {
-    await openIntent("pi-session-a")
+    await runningWork("pi-session-a")
     const other = session({ id: "pi-session-b" })
     await other.settle()
     expect(other.sent).toHaveLength(0)
   })
 
   test("the turn the reminder starts gets none; the next input from the user allows one", async () => {
-    await openIntent("pi-session-a")
+    await runningWork("pi-session-a")
     const pi = session()
     await pi.settle()
     await pi.settle()
@@ -223,12 +250,12 @@ describe("the Pi reminder", () => {
   })
 
   test("a snooze counts down one per settled idle run and ends", async () => {
-    const intent = await openIntent("pi-session-a")
+    const { work } = await runningWork("pi-session-a")
     const snoozed = await holy(
       "pi-session-a",
-      "intent",
+      "assignment",
       "snooze",
-      intent,
+      work,
       "--stops=2",
       "--user-answer=skip it twice",
     )
@@ -241,8 +268,8 @@ describe("the Pi reminder", () => {
     expect(pi.sent).toHaveLength(1)
   })
 
-  test("a parked Intent is never reminded of", async () => {
-    const intent = await openIntent("pi-session-a")
+  test("a parked Intent's Running Assignments are never reminded of", async () => {
+    const { intent } = await runningWork("pi-session-a")
     const parked = await holy(
       "pi-session-a",
       "intent",
