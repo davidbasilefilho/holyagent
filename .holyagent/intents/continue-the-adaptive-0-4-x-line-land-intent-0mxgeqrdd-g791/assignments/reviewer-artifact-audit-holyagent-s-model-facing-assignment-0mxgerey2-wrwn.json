@@ -5,7 +5,7 @@
   "roleTask": "Reviewer.artifact",
   "slug": "audit-holyagent-s-model-facing",
   "objective": "Audit HolyAgent's model-facing instruction sources for dated patterns and friction, following the claude-api prompt-audit guide, and propose concrete edits.",
-  "state": "Ready",
+  "state": "Running",
   "scope": [
     "packages/runtime/src/instructions/claude-5.5/** and packages/runtime/src/instructions/requirements/** (sources); generated output in packages/integrations/claude/dist/holyagent/ only to see what the model reads"
   ],
@@ -38,5 +38,10 @@
   "serves": [
     "c1"
   ],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "high",
+    "startedAt": "2026-12-09T17:34:48.988Z"
+  },
   "createdAt": "2026-12-09T17:34:39.723Z"
 }
