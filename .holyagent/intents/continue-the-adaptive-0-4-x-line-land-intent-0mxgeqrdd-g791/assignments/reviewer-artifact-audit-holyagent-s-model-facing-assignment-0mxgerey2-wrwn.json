@@ -1,0 +1,42 @@
+{
+  "id": "assignment-0mxgerey2-wrwn",
+  "intentId": "intent-0mxgeqrdd-g791",
+  "intentRevision": 1,
+  "roleTask": "Reviewer.artifact",
+  "slug": "audit-holyagent-s-model-facing",
+  "objective": "Audit HolyAgent's model-facing instruction sources for dated patterns and friction, following the claude-api prompt-audit guide, and propose concrete edits.",
+  "state": "Ready",
+  "scope": [
+    "packages/runtime/src/instructions/claude-5.5/** and packages/runtime/src/instructions/requirements/** (sources); generated output in packages/integrations/claude/dist/holyagent/ only to see what the model reads"
+  ],
+  "constraints": [
+    "Read-only. Follow /tmp/claude-0/bundled-skills/2.1.340/86e48af0181b44524e5dfecfbb3f46a2/claude-api/shared/prompt-audit.md in order (Step 0 assumptions stated, inventory, provenance, pattern scan) with target model Claude Opus 5.5 for the root and Sonnet 5.5 / Haiku 5.5 for specialists; also judge against these principles from the user: no rituals of re-checking or a reviewer after every step (prefer one final check against clear criteria); do not prescribe steps a capable model takes anyway; a kept rule says when it applies and why; delegation offered, not mandatory; no text that makes an agent check or manage usage limits, tokens or word counts during the task (harness logic outside the agent's context is fine); no boosters; give the agent a way to report an environment problem.",
+    "Also sweep for mandatory steps, records or reviews that a simple request would have to go through without gain, and for any word, token or length cap on a report or message.",
+    "Keep what dev already decided unless it fails a principle above; do not propose rewriting from scratch."
+  ],
+  "criteria": [
+    {
+      "text": "Each finding gives file:line in a source under packages/runtime/src/instructions, the pattern, why it costs quality or time, confidence, and a proposed replacement text or deletion",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Findings are split into: dated or prescriptive text; friction (limit, token, word checks or mandatory steps); contradictions; and a keep list of rules that look prescriptive but earn their place, with the reason",
+      "blocking": true,
+      "dimension": "scope"
+    },
+    {
+      "text": "A short count summary: findings per category and per file",
+      "blocking": false,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "serves": [
+    "c1"
+  ],
+  "createdAt": "2026-12-09T17:34:39.723Z"
+}
