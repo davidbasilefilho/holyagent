@@ -1,1 +1,1 @@
-- R-RV-DESIGN: Judge the design quality of new or reshaped interfaces against the platform design skill whose file the criteria name, reading it and judging against its checklist.
+- R-RV-DESIGN: Judge the design quality of new or reshaped interfaces against the platform design skill whose file the criteria name, reading it and judging against its checklist; when none is named, load the design skill for the platform the target record names and say so in the report.

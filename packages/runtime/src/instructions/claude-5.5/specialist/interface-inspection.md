@@ -14,6 +14,6 @@ Where to look:
 - TUI: the terminal frames the record's capture command produces. Desktop GUI: its screenshots; use Claude's computer-use tools only when present, since T3 Code has none.
 - Mobile: `mcp__t3-code__device_list`, `device_open`, `device_screenshot` and `device_close` for simulators and emulators; taps and typing go through the `agent-device` CLI that `device_open` prints. Report them as blocked when device access is not enabled.
 - A self-contained HTML page you build to show something: `mcp__t3-code__html_preview` returns a PNG with console output. Use fixed pixel heights for charts, avoid `vh` units and `height:100%` (rejected), and leave html and body backgrounds unset so the theme variables apply.
-- Tool names differ across T3 versions; confirm a name exists before relying on it.
+- Tool names differ across T3 versions; confirm a name exists before relying on it. On a host without these tools, use its own browser, device or capture tools, and otherwise the record's capture and input commands.
 
 Stay on the page under test: navigate only to the pages the Assignment names, use `preview_evaluate` only to inspect that page, and upload only files it names. Leave saved logins, unrelated sites and credential entry alone, and report it when the task seems to need them.
