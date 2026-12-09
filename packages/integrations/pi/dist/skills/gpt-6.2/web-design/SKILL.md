@@ -10,7 +10,7 @@ Rules for pages and web apps, judged on what renders: the visual direction, the 
 
 ## Shared core
 
-Judge every rule on the rendered result, from the captures. The one exception is the rules under Direction before code, which are checked as a plan in the worker's report or `DESIGN.md`, not on a render.
+Judge every rule on the rendered result, from the captures. The one exception is the rules under Direction before code, which are checked as a plan in the worker's report or the project's `DESIGN.md`, not on a render.
 
 Two tags mark rules that are not judged from a capture:
 
@@ -23,7 +23,7 @@ A discrepancy is material, and starts a repair whatever its size, when it affect
 
 A number is binding only where a platform guideline fixes it; every other number is a default, marked `(default)`, that the design may override with a stated reason.
 
-Apply the skill's capture checklist on the final captures: the worker before reporting, the reviewer in its findings and the root in its own final pass. Before visual work is reported done, the worker also measures the padding and gaps on those captures against the spacing rules (in pixels or computed styles on a web, mobile or desktop render, in character cells on a terminal frame), repairs what it finds, captures again and names each place where content still touches a rule, border or edge, or says none remain. The reviewer compares the same captures and any measurements the worker recorded against the spacing rules and names each visible contact or missing padding by its location, or says it found none; it gives no number it did not read from a capture or a record. Check your own work as it takes shape, from captures wherever the environment can produce them. Report only checks actually run, and name each check not run.
+Apply the skill's capture checklist on the final captures: the worker before reporting, the reviewer in its findings and the root in its own final pass, each once. Before visual work is reported done, the worker also measures the padding and gaps on those captures against the spacing rules (in pixels or computed styles on a web, mobile or desktop render, in character cells on a terminal frame), repairs what it finds, captures again and names each place where content still touches a rule, border or edge, or says none remain. The reviewer compares the same captures and any measurements the worker recorded against the spacing rules and names each visible contact or missing padding by its location, or says it found none; it gives no number it did not read from a capture or a record. Scale the captures to the change as the checklist says. Report only checks actually run, and name each check not run.
 
 ### Direction before code
 
@@ -31,13 +31,11 @@ Apply the skill's capture checklist on the final captures: the worker before rep
 - Work from a concrete list of patterns to avoid, stated for this brief: the clichés its subject and platform invite, the matching entries of the skill's refuse list and the user's own dislikes. When the brief carries none, propose one at the top of your plan. The brief's own words outrank it.
 - Let the subject supply the look: its trade, materials and idiom decide the visual choices, and the brief's real content stays in the work from start to finish. A ferry timetable and a toddler's game should look nothing alike.
 - Choose palette, type and layout on purpose and for this brief alone, accept visual risk when it earns its place, and treat each project as a chance to try something new instead of repeating what you do best.
-- Sketch a plan before building. It holds:
-  - a small named palette: four to six colors, each with a value and a role;
+- For a new or reshaped interface, sketch a short plan before building; a local change to an existing design needs none. It holds:
+  - a small named palette, each color with a role;
   - the type roles;
-  - a layout idea in one sentence, compared through rough ASCII wireframes, with how the content aligns (left, centered or justified);
-  - two or three principles;
-  - an audit with two questions, "would I make this for any similar product?" and the competitor test (drop an idea that still works with a competitor's name on it);
-  - a rewrite of what fails, with a note of what changed and why.
+  - a layout idea in one sentence, with how the content aligns (left, centered or justified);
+  - an audit with two questions, "would I make this for any similar product?" and the competitor test (drop an idea that still works with a competitor's name on it), and a rewrite of what fails.
 
   Write code only from the revised plan.
 
@@ -51,7 +49,7 @@ Apply the skill's capture checklist on the final captures: the worker before rep
 
 ### Design record
 
-- Read `DESIGN.md` at the project root before UI work and create or update it after. It holds: platform and stack, direction, color roles, type roles, spacing and shape, components and states, do and don't, and a brief log of the options already tried, so later passes explore new ground. Note a changed decision instead of silently overwriting it. (behavior check)
+- When the project has a `DESIGN.md`, read it before UI work and update it when a decision changes, noting the change instead of silently overwriting it. Create one only when the brief or the project's conventions ask for it. (behavior check)
 
 ### Focus expressive detail
 
@@ -162,6 +160,8 @@ The brief's own words win over this list. Unless the brief asks for it, and with
 - a warm paper-cream ground with a high-contrast serif and a terracotta accent, which has become a generated-page signature, or a near-black ground with one lone neon or red-orange accent (preference)
 
 ## Capture checklist
+
+For a new page or a redesign, capture the full set below; for a local change, capture the states and sizes it can affect.
 
 Capture at phone, tablet and desktop widths. At each width capture:
 

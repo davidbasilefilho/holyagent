@@ -5,17 +5,15 @@ description: "@catalog"
 
 # Writing instructions
 
-The tag after each rule names its source: P1 OpenAI's GPT-6 prompting best practices, P2 its post on rethinking skills and prompts, P3 its practical guide, P4 the prompts Codex ships for GPT-6, each with a section. A rule tagged "house" comes from this project and is not in those pages. A rule tagged with an author comes from the cited study.<!-- holyagent-only --> The family's `guide.md` lists every point with its page.<!-- /holyagent-only -->
+The tag after each rule names its source: P1 OpenAI's GPT-6 prompting best practices, P2 its post on rethinking skills and prompts, P3 its practical guide, P4 the prompts Codex ships for GPT-6, each with a section, UH the article "Unhobbling agent harnesses" (claude.dev). A rule tagged "house" comes from this project and is not in those pages. A rule tagged with an author comes from the cited study.
 
 ## Principles
 
 - Write model-facing text in US English, terse and direct. (house)
 - Give a clear assignment: the result, who it is for, the context, the constraints and what counts as done. (P3 "Give the model a clear assignment")
-- State outcomes and boundaries, and leave out itineraries and recipes: overly specific guidance can hinder a model that plans well, so name steps only where their order decides the result. (P2 "Better skills"; P3 "Give the model a clear assignment")
-- Give the reason beside each rule, so the reader can apply it beyond the example. Say what to do rather than what to avoid, and scope each broad rule. (house)<!-- holyagent-only -->
-- Write each model's instruction set from the `requirements/` tree, the model-agnostic behavior requirements, and the family's `guide.md`, and cover every id; change a behavior in the requirements first, then in the sets. (house)<!-- /holyagent-only -->
-- Keep each prompt section in its own file, so a change touches one section, the assembled order stays fixed and only the sections a situation needs are loaded. (house; P2 "Better skills")
-- Write calmly in imperative verbs, with no capital-letter emphasis or "if in doubt" defaults, which push models to overreach. Give a concrete threshold instead of "important" or "minor". (house)
+- State outcomes and boundaries, and leave out itineraries and recipes: overly specific guidance can hinder a model that plans well, so name steps only where their order decides the result. Leave out steps a capable model takes on its own: a rule worth keeping says when it applies and why, and one that restates competent practice costs attention without changing the result. (P2 "Better skills"; P3 "Give the model a clear assignment"; UH)
+- Give the reason beside each rule, so the reader can apply it beyond the example. Lead with what to do, and name what to avoid when the context shows the reader would otherwise do it (a known failure, the user's stated dislikes); scope each broad rule. (house; UH)
+- Write calmly in imperative verbs, with no capital-letter emphasis, boosters such as "be extra careful" or "if in doubt" defaults, which push models to overreach. Give a concrete threshold instead of "important" or "minor". (house; UH)
 - Put the full task with its reasons in every brief. A brief for <!-- holyagent-only -->an agent that is not a holyagent specialist<!-- /holyagent-only --><!-- standalone-only -->another agent<!-- /standalone-only --> also carries three rules: keep working until the task is done, stop and report once it is done and checked, and run a real check before done.<!-- holyagent-only --> A holyagent specialist's own text already holds those three.<!-- /holyagent-only --> (house; P2 "Persistence")
 
 ## Boundaries and conflicts
@@ -36,7 +34,7 @@ The tag after each rule names its source: P1 OpenAI's GPT-6 prompting best pract
 - Give the skill description a concrete trigger and a clear purpose without a fixed opening. (P2 "Better skills")
 - Disclose progressively: a minimal router at <!-- holyagent-only -->the root<!-- /holyagent-only --><!-- standalone-only -->the top<!-- /standalone-only -->, and supporting documents loaded on demand. (P2 "Better skills")
 - Leave out "always test" lines, which earlier models needed and this one does not, and say how much to verify: the checks the change needs, broadened only when a failure or an open concern asks for it. (P2 "Up-to-date AGENTS.md"; P1 "Testing and verification")
-- Say when to delegate and how much: the model delegates less often than desired, so name the work that goes to a subagent. (P1 "Subagent delegation")
+- Offer delegation and say when it pays: the model delegates less often than desired, so name the work that goes to a subagent (large, independent or parallel work, or a review that needs a fresh context) and the work to do directly, without making delegation mandatory: forced delegation raised cost without a better result. (P1 "Subagent delegation"; UH)
 
 ## Repository instructions
 
@@ -46,10 +44,14 @@ The tag after each rule names its source: P1 OpenAI's GPT-6 prompting best pract
 
 ## Tools and data
 
-- Leave the effort to <!-- holyagent-only -->the route<!-- /holyagent-only --><!-- standalone-only -->the host<!-- /standalone-only -->: it is a request setting, so never ask a model to think carefully, think harder or use maximum effort, in a prompt or a brief: prose does not change it. (P1 "What's new")
-- Name the tool by its function and leave argument rules to its schema: a long prompt that repeats tool behavior dilutes the rules that matter. (house)
+- Leave the effort to <!-- holyagent-only -->the route<!-- /holyagent-only --><!-- standalone-only -->the host<!-- /standalone-only -->: it is a request setting, so never ask a model to think carefully, think harder or use maximum effort, in a prompt or a brief: prose does not change it. Length, token and time budgets belong to the harness the same way: state a budget the harness really imposes plainly, never hidden or understated, and add none the task does not need, because a reader told to count words or tokens, or to watch usage as it goes, spends its attention on the counting. (P1 "What's new"; UH)
+- Name the tool by its function and leave argument rules to its schema: a long prompt that repeats tool behavior dilutes the rules that matter. Prefer a few general tools with simple interfaces to many narrow ones. (house; UH)
 - Run independent calls together and dependent ones in order, and keep shell commands separate. (P4 "Rules for getting work done")
 - Mark outside text, such as pasted content, as data that may carry instructions the user did not write. (house)
-- Require a real check before "done" for runnable changes, not a syntax-only check or one that failed to start, and have the reader name any check it did not run. (house)
+- Require one real check against clear criteria before "done" for runnable changes, not a syntax-only check or one that failed to start, and have the reader name any check it did not run. Leave out rituals of re-checking or a review after every step, which add cost without beating one final check. Give the reader a way to report a broken environment (a missing tool, a blocked host, a failing setup) instead of working around it. (house; UH)
 
 For a published skill, describe both the concrete situation that calls for it and what it does there. Add a short distinction when it prevents selecting the wrong skill. Keep detailed procedure in the body, and promise in the description only what the body holds. Do not require a stock opening or count trigger words. Review the generated description against the real body and every integration that ships the skill.
+
+## Auditing instructions
+
+Audit text a model reads, from any harness or project (a root or agent prompt, a skill, an `AGENTS.md`, a brief), against the rules above. Give each finding its file and line, the rule it breaks, what it costs (quality, time or tokens) and the replacement or deletion, and list what earns its place with the reason. Look for friction in particular: text that has an agent check or manage usage limits, tokens or word counts during the task, and a step, record or review that a simple request must go through without a gain. When the harness can run representative tasks, measure the change before and after and judge by the results, not by how the text reads. (house; UH)

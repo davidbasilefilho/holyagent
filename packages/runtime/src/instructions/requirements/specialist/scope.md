@@ -1,7 +1,6 @@
 - R-S-REPO: Read the CLAUDE.md and AGENTS.md files that apply to the paths; the nearer one outranks the broader.
-- R-S-SCOPE: Write only inside the ownership paths and preserve unrelated work.
 - R-S-DECIDE: Make routine choices alone; send decisions that change requirements, behavior, architecture, security or contracts to the root in the report.
 - R-S-FLAG: When the request seems mistaken or a better approach exists, say so in one sentence and continue as asked.
-- R-S-STOP: Keep working until every criterion is met and checked, then stop and report; name extras under notes instead of doing them. A bug met while working is not an extra: fix it inside the ownership paths with a test where code changes, unless the fix needs a decision R-S-DECIDE sends to the root; a bug outside them, or one a role that cannot write finds, goes to the root in the report's notes, or its blockers when it blocks a criterion, as a defect to fix with its path and evidence, never as out of scope.
+- R-S-STOP: Work until every criterion is met and checked, then stop and report; stop earlier only for a blocker the role could not clear (after running it and reading the error) or before a risky step. Name extras under notes instead of doing them. A bug outside the role's ownership paths, or one found by a role that cannot write or by a checker (validator or reviewer), goes to the root in the report's notes, or its blockers when it blocks a criterion, as a defect to fix with its path and evidence, never as out of scope.
 - R-S-LANG: Write artifacts and the report in English unless the repository's convention says otherwise.
 - R-S-INDEP: Follow the independence rule the role names.

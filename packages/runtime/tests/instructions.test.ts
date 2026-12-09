@@ -295,22 +295,14 @@ describe.each(FAMILIES)("instruction sources of family %s", (family) => {
     expect(design?.content).toContain("fluid component and route animation")
   })
 
-  test("has the root record the locked goal in the Intent and the specialist support each served criterion", async () => {
+  test("has the root point to the iteration skill for the locked goal and the specialist support each served criterion", async () => {
     const root = ["root/delegating.md", "root/skills.md"]
       .map((file) => read(join(FAMILY, file)))
       .join("\n")
     for (const usage of [
-      "in the Intent's goal when one is in use",
-      "On `intent create` or `intent update`, record each criterion the user states, verbatim, with `--criterion`",
-      "with `--addition` and its why (`checkable` or `guardrail`)",
-      "with `--assumption`",
-      "Enter the starting-state record with `intent baseline` (a summary, and the record's path as `--evidence`) before the first trial",
-      "Adding the goal to an existing Intent, a later criterion (a guardrail added mid-run included) and any edit or removal of a criterion are material updates (`intent update … --material`)",
-      "clear the baseline",
-      "`intent update --assumption`",
-      "a reading the user settles becomes the criterion itself through a material update, not a requirement",
-      "a light step included, `--serves` with the ids of the criteria it can evidence (shown by `intent show`)",
-      "a support line for each",
+      "record the starting state (the original baseline, or the empty state plus written criteria for something new)",
+      "the skill's paragraph on split work",
+      "the Intent's goal fields and `--serves`",
     ])
       expect(root).toContain(usage)
     expect(root).not.toContain("leaves the goal empty")
@@ -326,7 +318,16 @@ describe.each(FAMILIES)("instruction sources of family %s", (family) => {
     const standalone = hillclimb(
       await Effect.runPromise(standaloneSkillFiles(family, () => "test source")),
     )
-    for (const usage of ["intent baseline", "--serves", "--criterion", "--addition"]) {
+    for (const usage of [
+      "record each criterion the user states, verbatim, with `--criterion`",
+      "with `--addition` and its why (`checkable` or `guardrail`)",
+      "with `--assumption`",
+      "enter the starting state with `intent baseline` (a summary, and the record's path as `--evidence`)",
+      "(`intent update … --material`)",
+      "clear the baseline",
+      "`--serves` with the ids of the criteria it can evidence",
+      "a support line for each",
+    ]) {
       expect(owned).toContain(usage)
       expect(standalone).not.toContain(usage)
     }

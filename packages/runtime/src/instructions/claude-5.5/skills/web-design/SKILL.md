@@ -75,4 +75,4 @@ The brief's own words win over this list. Unless the brief asks for it, and with
 
 ## Capture checklist
 
-Capture at phone, tablet and desktop widths. For each, capture light and dark, reduced motion on, and 200% text zoom; also a keyboard-only focus traversal, each state of the key control, the confirmation of a destructive action and a failed form submit.
+For a new page or a redesign, capture the full set below; for a local change, capture the states and sizes it can affect. Capture at phone, tablet and desktop widths. For each, capture light and dark, reduced motion on, and 200% text zoom; also a keyboard-only focus traversal, each state of the key control, the confirmation of a destructive action and a failed form submit.

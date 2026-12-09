@@ -33,10 +33,7 @@ For a standalone push, follow its commit without assuming a PR or publication. F
 
 - Inspect check runs and annotations for the exact revision and read failed job logs. For a PR, read the PR conversation, reviews and review threads, including bot comments. Use authorized tools. A restricted external dashboard is not evidence that the PR or check annotations are inaccessible.
 - Take the reported finding type, file path, line anchor and reported revision from the accessible source when present. Attribute the report and say what you could verify independently. Do not retrieve or copy secret values to explain a finding. Do not ask the user to relay information already available to you.
-- If access is denied, name the blocked source and the specific missing fact. If a source has not been checked, check it before calling it blocked. Continue independent authorized work. Ask only for a needed decision or authorization, or for essential information no authorized source can supply. Never bypass access or replace required approval.
-
-- Visible comment: “Fixture policy finding at `sample/config.txt#L17` on `fixture-head`.” Even if the dashboard is restricted, use the comment's metadata without a question and leave independent confirmation separate.
-- Access denied: The authorized connector gets 403 for the needed evidence, and no accessible source provides a location. Keep the location Unknown, continue independent checks and ask for authorized access or the minimum non-sensitive metadata only if that missing fact is essential.
+- If access is denied, name the blocked source and the specific missing fact, and keep that fact Unknown. If a source has not been checked, check it before calling it blocked. Continue independent authorized work. Ask only for a needed decision or authorization, or for essential information no authorized source can supply. Never bypass access or replace required approval.
 
 ## Pull requests and merge
 

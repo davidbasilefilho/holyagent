@@ -41,7 +41,7 @@ Start independent Assignments together, each writer in its own git worktree from
 
 Implement, commit locally when a committed range is needed, run any required review, repair blockers and recheck the affected evidence on the final head before pushing.
 
-Resume an accidentally interrupted specialist through the host's resume control; relaunching its brief in parallel doubles the work and the writes. Split long mechanical work (hundreds of calls, such as paging or exporting) into batches across fresh specialists. Each such Assignment names the file its results go to, outside `.holyagent/` (specialists must not write there); you read that file.
+Resume an accidentally interrupted specialist through the host's resume control; relaunching its brief in parallel doubles the work and the writes. Give long mechanical work (paging, exporting) to fresh specialists in independent batches. Each such Assignment names the file its results go to, outside `.holyagent/` (specialists must not write there); you read that file.
 
 ### Finishing
 

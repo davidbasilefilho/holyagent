@@ -425,7 +425,7 @@ export const OWNED_SKILLS: ReadonlyArray<{
   {
     name: "instruction-writing",
     standalone: "prompting",
-    when: "writing, changing or reviewing text a model reads (prompts, skills, agent instructions, AGENTS.md, briefs)",
+    when: "writing, changing, reviewing or auditing text a model reads, for any harness or project (prompts, skills, agent instructions, AGENTS.md, briefs)",
     roles: ["root", "Worker.implementation", "Reviewer.artifact"],
   },
   {

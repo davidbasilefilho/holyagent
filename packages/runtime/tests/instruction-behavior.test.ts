@@ -83,15 +83,16 @@ test("comparison and steering guidance reaches each root", async () => {
     const sections = text.split(/^## Evidence and steering$/m)
     expect(sections, surface).toHaveLength(2)
     const guidance = sections[1]?.split(/^## /m)[0] ?? ""
-    expect(guidance, surface).toMatch(/question.*assertion/i)
-    expect(guidance, surface).toMatch(/participant.*organizer/i)
-    const comparison =
-      guidance.split("\n").find((line) => /comparison.*does not authorize/i.test(line)) ?? ""
-    expect(comparison, surface).toMatch(/evidence.*per option/i)
-    expect(comparison, surface).toMatch(/this turn/i)
-    expect(comparison, surface).toMatch(/(?:cannot|could not) (?:be verified|verify).*why/i)
+    expect(guidance, surface).toMatch(/question.*(?:ask you to act|request to act)/i)
+    expect(guidance, surface).toMatch(/mention.*not approval/i)
+    const comparison = guidance.split("\n").find((line) => /evidence.*per option/i.test(line)) ?? ""
+    expect(comparison, surface).toMatch(/comparison/i)
+    expect(comparison, surface).toMatch(/(?:this|that) turn/i)
+    expect(comparison, surface).toMatch(/(?:cannot|could not) (?:be verified|verify)/i)
+    expect(comparison, surface).toMatch(/verified.*not.*why/i)
     expect(comparison, surface).toMatch(/(?:status|state) (?:report|recap).*promise/i)
-    expect(comparison, surface).toMatch(/leave the (?:state|settings)|state unchanged|no changes/i)
+    expect(guidance, surface).toMatch(/without changing|unchanged|no changes/i)
+    expect(guidance, surface).toMatch(/independently authorized/i)
     expect(guidance, surface).toMatch(/missing.*keep.*current state/i)
     expect(guidance, surface).toMatch(/condition.*exception/i)
     expect(guidance, surface).toMatch(/each.*before changing/i)
@@ -106,17 +107,17 @@ test.each([
   [
     "requested action versus mention or verification",
     [
-      /question as a request to act only when it names a change/i,
+      /question.*(?:ask you to act|request to act)/i,
       /mention.*not approval/i,
-      /single fact or a comparison.*without changing/i,
+      /single fact or a comparison.*(?:without changing|unchanged)/i,
     ],
   ],
   [
     "direct follow-up without abandoning authorized work",
     [
-      /answer.*status or explanation.*turn/i,
+      /answer.*status, explanation or comparison.*turn/i,
       /continue authorized work.*not change/i,
-      /outcome.*verified.*not verified/i,
+      /outcome.*verified.*not.*why/i,
     ],
   ],
   [

@@ -136,7 +136,7 @@ const NEW_SKILLS: ReadonlyArray<{
   },
   {
     skill: "instruction-writing",
-    holyagent: /`requirements\/`/,
+    holyagent: /\broute\b/i,
     standalone: ["# Writing instructions", "## Repository instructions"],
   },
 ]

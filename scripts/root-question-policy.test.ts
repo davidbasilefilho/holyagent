@@ -79,7 +79,7 @@ describe.each(sets)("root question policy: %s", (set) => {
     )
     expect(text).toMatch(/ask once for fresh scoped approval/i)
     expect(text).toMatch(
-      /retrying the same action as the recommended first option|recommending a retry first/i,
+      /retrying the same action as the recommended first option|recommending a retry/i,
     )
     expect(text).toMatch(/never work around an unresolved denial/i)
   })
@@ -106,7 +106,9 @@ describe.each(sets)("root question policy: %s", (set) => {
     expect(text).toMatch(
       /(?:decision reserved for the user|user-reserved decision)[^.]*waits as a question/i,
     )
-    expect(text).toMatch(/(?:install or hook )?warning (?:that )?documented steps resolve/i)
+    expect(text).toMatch(
+      /(?:install or hook )?warning (?:that )?documented steps resolve|Fix a bug, warning/i,
+    )
     expect(text).toMatch(
       /(?:out-of-date|stale) local base(?: checkout)?(?: a (?:failing )?gate (?:depends on|needs))?/i,
     )
@@ -124,8 +126,10 @@ describe.each(sets)("root question policy: %s", (set) => {
   })
 
   test("tells a specialist to fix a bug it meets instead of reporting it as out of scope", async () => {
-    const text = await Bun.file(join(INSTRUCTIONS_ROOT, set, "specialist", "scope.md")).text()
-    expect(text).toMatch(/A bug (?:you )?(?:met|meet) while working is not an extra/i)
+    const scope = await Bun.file(join(INSTRUCTIONS_ROOT, set, "specialist", "scope.md")).text()
+    const writers = await Bun.file(join(INSTRUCTIONS_ROOT, set, "specialist", "writers.md")).text()
+    const text = `${scope}\n${writers}`
+    expect(writers).toMatch(/A bug (?:you )?(?:met|meet) while working is not an extra/i)
     expect(text).toMatch(/test where code changes/i)
     expect(text).toMatch(/never as out of scope/i)
     expect(text).toMatch(/notes/i)

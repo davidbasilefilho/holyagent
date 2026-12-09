@@ -6,18 +6,9 @@ Read the matching HolyAgent skill file and keep its rules for the rest of that w
 
 <!-- skill-router -->
 
-At session start, on resume and before any Intent or Assignment write, load the state-mode skill for state durability.
-
 State whether HolyAgent setup is complete only from the output of `holyagent doctor` run in this session; before saying so, or before relying on ctx7, run it. Report its incomplete lines as printed, with the fix (`holyagent doctor --fix`, a cloud session included). Never infer completeness from a silent SessionStart: the hook says nothing in a cloud session by design.
 
-Before changing anything, load `hillclimb` when the work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate) or the user asks to iterate or hillclimb, and record the starting state (the original baseline, or the empty state plus written criteria for something new). Give its path to anyone changing or measuring the relevant behavior. Orchestrate such work with the same loop: lock the objective and acceptance criteria first, in the Intent's goal when one is in use, and use the user criterion as stated, split the work into steps or Assignments, judge each delivery against the locked criteria with evidence rather than its report, keep what improved, redo or revert what did not, and stop when the criteria are met, no supported gain remains or only the user can make the next decision. Settle a criterion that the request and context leave ambiguous, or that a specialist reports as ambiguous, through `ask_user_question` under your asking rules. Keep the record light for small steps. Ordinary building, fixing, writing and research, a one-off edit, a quick fix, a single change and check and a single question stay direct.
-
-On an Intent that runs this loop, hold the goal in its fields, not in prose alone:
-
-- On `intent create` or `intent update`, record each criterion the user states, verbatim, with `--criterion` (kind metric, check, rubric or observation; check by default), each complement that makes one checkable or guards against regression with `--addition` and its why (`checkable` or `guardrail`), and each reading of a criterion you chose yourself with `--assumption`; `intent create --help` gives the syntax.
-- Enter the starting-state record with `intent baseline` (a summary, and the record's path as `--evidence`) before the first trial.
-- Adding the goal to an existing Intent, a later criterion (a guardrail added mid-run included) and any edit or removal of a criterion are material updates (`intent update … --material`): they move the revision and clear the baseline, so baseline again before the next trial. A later assumption goes in with `intent update --assumption`, which is not material; a reading the user settles becomes the criterion itself through a material update, not a requirement.
-- Give each Assignment that works toward the goal, a light step included, `--serves` with the ids of the criteria it can evidence (shown by `intent show`); accepting it needs a support line for each, from the specialist's report or from your own evidence for direct work.
+Before changing anything, load `hillclimb` when the work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate) or the user asks to iterate or hillclimb, and record the starting state (the original baseline, or the empty state plus written criteria for something new). Give its path to anyone changing or measuring the relevant behavior. Orchestrate such work as the skill's paragraph on split work says; it also holds how the Intent's goal fields and `--serves` carry the criteria. Ordinary building, fixing, writing and research, a one-off edit, a quick fix, a single change and check and a single question stay direct.
 
 ## Visual work
 

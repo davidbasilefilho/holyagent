@@ -1,6 +1,6 @@
 ## Shared core
 
-Judge every rule on the rendered result, from the captures. The one exception is the rules under Direction before code, which are checked as a plan in <!-- holyagent-only -->the worker's report<!-- /holyagent-only --><!-- standalone-only -->your report<!-- /standalone-only --> or `DESIGN.md`, not on a render. <!-- K1: the exception named explicitly -->
+Judge every rule on the rendered result, from the captures. The one exception is the rules under Direction before code, which are checked as a plan in <!-- holyagent-only -->the worker's report<!-- /holyagent-only --><!-- standalone-only -->your report<!-- /standalone-only --> or the project's `DESIGN.md`, not on a render. <!-- K1: the exception named explicitly -->
 
 Two tags mark rules that are not judged from a capture:
 
@@ -13,7 +13,7 @@ A violation of any other rule is judged by this definition:
 
 A number is binding only where a platform guideline fixes it; every other number is a default, marked `(default)`, that the design may override with a stated reason.
 
-Apply the skill's capture checklist on the final captures: <!-- holyagent-only -->the worker before reporting, the reviewer in its findings and the root in its own final pass.<!-- /holyagent-only --><!-- standalone-only -->the author before reporting, any reviewer in its findings and whoever accepts the work in the final pass.<!-- /standalone-only --> Check your own work as it takes shape, from captures wherever the environment can produce them. Report only checks actually run, and name each check not run.
+Apply the skill's capture checklist on the final captures: <!-- holyagent-only -->the worker before reporting, the reviewer in its findings and the root in its own final pass, each once.<!-- /holyagent-only --><!-- standalone-only -->the author before reporting, any reviewer in its findings and whoever accepts the work in the final pass, each once.<!-- /standalone-only --> Scale the captures to the change as the checklist says. Report only checks actually run, and name each check not run.
 
 ### Direction before code
 
@@ -21,14 +21,12 @@ Apply the skill's capture checklist on the final captures: <!-- holyagent-only -
 - Work from a concrete list of patterns to avoid, stated for this brief, with three kinds of entry: the clichés the subject and platform invite, the matching entries of the skill's refuse list and the user's own dislikes. <!-- K1: the list is named, not implied --> When the brief carries none, propose one at the top of your plan. The brief's own words outrank it.
 - Let the subject supply the look: its trade, materials and idiom decide the visual choices, and the brief's real content stays in the work from start to finish. A ferry timetable and a toddler's game should look nothing alike.
 - Choose palette, type and layout on purpose and for this brief alone, accept visual risk when it earns its place, and treat each project as a chance to try something new instead of repeating what you do best.
-- Sketch a plan before building, in this order: <!-- K5: the plan's steps numbered -->
-  1. A small named palette: four to six colors, each with a value and a role.
+- For a new or reshaped interface, sketch a short plan before building, in this order; a local change to an existing design needs none. <!-- K5: the plan's steps numbered -->
+  1. A small named palette, each color with a role.
   2. The type roles.
-  3. A layout idea in one sentence, compared through rough ASCII wireframes, with how the content aligns (left, centered or justified).
-  4. Two or three principles.
-  5. An audit with two questions: "would I make this for any similar product?" and the competitor test (drop an idea that still works with a competitor's name on it).
-  6. A rewrite of what fails, with a note of what changed and why.
-  7. Code only from the revised plan.
+  3. A layout idea in one sentence, with how the content aligns (left, centered or justified).
+  4. An audit with two questions: "would I make this for any similar product?" and the competitor test (drop an idea that still works with a competitor's name on it), and a rewrite of what fails.
+  5. Code only from the revised plan.
 - For an existing interface, choose the scope from the original render and the brief:
   1. Record the named component and state, what works there and what needs repair. When the original cannot be rendered, report that limit and label code-only observations.
   2. Choose leave unchanged if nothing material needs repair, targeted polish if the failures are local, or redesign if the problems are systemic and a new direction is in scope. Follow an explicit request for a new direction even if nothing needs repair.
@@ -42,7 +40,7 @@ Apply the skill's capture checklist on the final captures: <!-- holyagent-only -
 
 ### Design record
 
-- Read `DESIGN.md` at the project root before UI work and create or update it after. It holds: platform and stack, direction, color roles, type roles, spacing and shape, components and states, do and don't, and a brief log of the options already tried, so later passes explore new ground. Note a changed decision instead of silently overwriting it. (behavior check)
+- When the project has a `DESIGN.md`, read it before UI work and update it when a decision changes, noting the change instead of silently overwriting it. Create one only when the brief or the project's conventions ask for it. (behavior check)
 
 ### Focus expressive detail
 

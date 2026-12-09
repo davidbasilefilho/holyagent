@@ -185,6 +185,13 @@ export const SPECIALIST_SECTIONS: ReadonlyArray<string> = [
 ]
 
 /**
+ * The rules for changing files (ownership paths, edit tools, bugs met, the saved diff), a file of
+ * `specialist/` that only the write-capable roles get, after the conduct. The read-only roles have
+ * no use for them, so they stay out of those prompts.
+ */
+export const WRITER_SECTION = "writers.md"
+
+/**
  * The writing bar, a file of `specialist/` that only the roles of {@link WRITING_BAR} get, after
  * the conduct.
  */
@@ -216,6 +223,7 @@ export const CONDITIONAL_SECTIONS: ReadonlyArray<{
   readonly file: string
   readonly applies: (route: Route) => boolean
 }> = [
+  { file: WRITER_SECTION, applies: (route) => route.mutability === "ScopedWrite" },
   {
     file: "library-documentation.md",
     applies: (route) => usesLibraryDocumentation(route.roleTask),

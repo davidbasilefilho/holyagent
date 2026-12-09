@@ -10,13 +10,13 @@ Rules for desktop apps, judged on what renders. Apply the shared part and the se
 
 ## Shared core
 
-Judge every rule on the rendered result, from the captures; the rules under Direction before code are the exception, checked as a plan in the worker's report or `DESIGN.md`, not on a render. `(behavior check)` marks a rule no capture can show (a file, a process, an input sequence): Worker.operations runs it and reports it, and nobody infers it from a still. `(preference)` marks taste: list it, do not repair it. A violation of any other rule is judged by this definition:
+Judge every rule on the rendered result, from the captures; the rules under Direction before code are the exception, checked as a plan in the worker's report or the project's `DESIGN.md`, not on a render. `(behavior check)` marks a rule no capture can show (a file, a process, an input sequence): Worker.operations runs it and reports it, and nobody infers it from a still. `(preference)` marks taste: list it, do not repair it. A violation of any other rule is judged by this definition:
 
 A discrepancy is material, and starts a repair whatever its size, when it affects acceptance, hierarchy or composition, legibility (cramped, overlapping, clipped or disappearing text), responsiveness at a viewport or size the criteria list, whether text and numbers state the content correctly (a title that misstates what it covers), accessibility, interaction correctness, adherence to a reference or obvious production quality; unnecessary text, headings, cards or badges are design defects. Only pure preference, with none of these effects, stays unrepaired: list it apart, marked optional.
 
 A number is binding only where a platform guideline fixes it; every other number is a default, marked `(default)`, that the design may override with a stated reason.
 
-Apply the skill's capture checklist on the final captures: the worker before reporting, the reviewer in its findings and the root in its own final pass. Check your own work as it takes shape, from captures wherever the environment can produce them. Report only checks actually run, and name each check not run.
+Apply the skill's capture checklist on the final captures: the worker before reporting, the reviewer in its findings and the root in its own final pass, each once. Scale the captures to the change as the checklist says. Report only checks actually run, and name each check not run.
 
 ### Direction before code
 
@@ -24,7 +24,7 @@ Apply the skill's capture checklist on the final captures: the worker before rep
 - Work from a concrete list of patterns to avoid, stated for this brief: the clichés its subject and platform invite, the matching entries of the skill's refuse list and the user's own dislikes. When the brief carries none, propose one at the top of your plan. The brief's own words outrank it.
 - Let the subject supply the look: its trade, materials and idiom decide the visual choices, and the brief's real content stays in the work from start to finish. A ferry timetable and a toddler's game should look nothing alike.
 - Choose palette, type and layout on purpose and for this brief alone, accept visual risk when it earns its place, and treat each project as a chance to try something new instead of repeating what you do best.
-- Sketch a plan before building: a small named palette (four to six colors, each with a value and a role), the type roles, a layout idea in a sentence, compared through rough ASCII wireframes, with how the content aligns (left, centered or justified), and two or three principles. Audit it with "would I make this for any similar product?" and the competitor test: drop an idea that still works with a competitor's name on it. Rewrite what fails, note what changed and why, and start coding only from the revised plan.
+- For a new or reshaped interface, settle the palette (a small named set, each color with a role), the type roles, the layout and how the content aligns in a short plan before building, and drop any choice that would fit any similar product (the competitor test: an idea that still works with a competitor's name on it goes). A local change to an existing design needs no plan.
 - For an existing design, inspect the original render and name the component and state behind each finding, including what already works. Leave it alone when the findings show no material problem; polish locally when the issues are local; redesign when the issues run through the design and a new direction is in scope, or when the brief explicitly asks for one. Keep working flows, real content and deliberate visual choices unless changing them is in scope. If you cannot render the original, say so and separate code observations from visual evidence.
 
 ### Platform fidelity over invention
@@ -35,7 +35,7 @@ Apply the skill's capture checklist on the final captures: the worker before rep
 
 ### Design record
 
-- Read `DESIGN.md` at the project root before UI work and create or update it after: platform and stack, direction, color roles, type roles, spacing and shape, components and states, do and don't, and a brief log of the options already tried, so later passes explore new ground. Note a changed decision instead of silently overwriting it. (behavior check)
+- When the project has a `DESIGN.md`, read it before UI work and update it when a decision changes, noting the change instead of silently overwriting it. Create one only when the brief or the project's conventions ask for it. (behavior check)
 
 ### Focus expressive detail
 
@@ -121,4 +121,4 @@ Unless the brief asks for it:
 
 ## Capture checklist
 
-Capture narrow, default and wide window widths, each in light, dark and high contrast, and, where the platform has a text scale, at 150% or 200%. Add a keyboard-only focus traversal, the open menus, an inactive window and a dialog or sheet. Show the native window chrome in every capture.
+For a new window or a redesign, capture the full set below; for a local change, capture the states and sizes it can affect. Capture narrow, default and wide window widths, each in light, dark and high contrast, and, where the platform has a text scale, at 150% or 200%. Add a keyboard-only focus traversal, the open menus, an inactive window and a dialog or sheet. Show the native window chrome in every capture.

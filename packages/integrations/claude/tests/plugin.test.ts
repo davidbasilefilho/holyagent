@@ -45,6 +45,7 @@ import {
   ROLE_SECTIONS,
   ROOT_SECTIONS,
   SPECIALIST_SECTIONS,
+  WRITER_SECTION,
   WRITING_BAR_SECTION,
 } from "../src/agents.ts"
 import { DIST_DIRECTORY, ROOT_PLUGIN_DIRECTORY } from "../src/files.ts"
@@ -616,7 +617,7 @@ describe("agents", () => {
   test("the root text states the rules that two sections once shared in one section only", () => {
     const content = agent("holyagent")?.content ?? ""
     for (const rule of [
-      "Handle small, low-risk work directly",
+      "Delegate when the work splits into independent pieces",
       "Keep the brief out of context",
       "Do not poll or send status nudges",
       "Never force-push",
@@ -769,7 +770,7 @@ describe("agents", () => {
   test("the root checks the current head, required protections and authorization before merging", () => {
     const content = (agent("holyagent")?.content ?? "").replace(/\s+/g, " ")
     for (const part of [
-      "Call a PR merge-ready only after independent review and applicable gates pass for its current head",
+      "Call a PR merge-ready once its current head passes the applicable gates and the reviews that the work’s risk, the user or repository policy call for are done",
       "Merge only within authorization already given or newly granted",
       "Recheck head, approvals, checks and protections before merging",
       "Otherwise leave it unmerged and report what is missing",
@@ -1105,7 +1106,7 @@ describe("agents", () => {
   test("the root can act directly, avoids polling and uses the specialist routes when needed", () => {
     const text = agent("holyagent")?.content ?? ""
     for (const part of [
-      "Handle small, low-risk work directly",
+      "Delegate when the work splits into independent pieces",
       "Keep the brief out of context",
       "`assignment close <id> --outcome <o> --report-file <path>`",
       "Start a single specialist with Agent",
@@ -1114,7 +1115,7 @@ describe("agents", () => {
       "Address optional changes only when materially useful and within scope",
       "A validated vulnerability introduced or worsened",
       "Do not poll or send status nudges",
-      "A wake that changes nothing needs no more than a short status",
+      "A wake that changes nothing needs only a status",
       "The route table, not the brief, sets model and effort",
       "data, list or count corrections",
       "resolving conflicts in tests or generated files",
@@ -1288,9 +1289,8 @@ describe("agents", () => {
       "ask the user through the host's question tool before planning when you have it",
       "Let the subject supply the look",
       "accept visual risk when it earns its place",
-      "a small named palette (four to six colors, each with a value and a role)",
-      "rough ASCII wireframes",
-      "start coding only from the revised plan",
+      "settle the palette (a small named set, each color with a role)",
+      "A local change to an existing design needs no plan",
       "Keep expressive elements that already serve the brief",
       "remove decoration when it competes with the user’s task",
       "Numbers mark a real sequence",
@@ -1303,7 +1303,7 @@ describe("agents", () => {
       "an empty state invites the first action",
       "keep the tone conversational and in step with the brand and its readers",
       "under reduced motion, movement becomes a fade or nothing",
-      "Check your own work as it takes shape",
+      "Scale the captures to the change as the checklist says",
     ]
     const web = [
       "Fill the hero with what is most distinctive about the subject",
@@ -1513,10 +1513,9 @@ describe("agents", () => {
       ],
       "instruction-writing": [
         "US English",
-        "the `requirements/` tree",
-        "the family's `guide.md`",
         "prompting guidance",
-        "in its own file",
+        "Length, token and time budgets belong to the harness",
+        "Audit text a model reads",
         "`<example>` tags",
       ],
       "state-mode": [
@@ -1655,6 +1654,29 @@ describe("agents", () => {
     const requirements = REQUIREMENTS
     expect(requirements).toContain("- R-FLAG:")
     expect(requirements).toContain("- R-NOFILLER:")
+  })
+
+  test("the rules for changing files reach the write-capable roles only, and every specialist can report a broken environment", () => {
+    const rules = read(`${CLAUDE}/specialist`, WRITER_SECTION).trim()
+    for (const route of ROUTES) {
+      const text = agent(route.agent)?.content ?? ""
+      expect({ agent: route.agent, copies: text.split(rules).length - 1 }).toEqual({
+        agent: route.agent,
+        copies: route.mutability === "ScopedWrite" ? 1 : 0,
+      })
+      // What only a writer can use stays out of the read-only prompts, wherever it was written.
+      if (route.mutability === "ReadOnly")
+        for (const rule of ["Write only inside your ownership paths", "End by saving `git diff"])
+          expect({ agent: route.agent, rule, found: text.includes(rule) }).toEqual({
+            agent: route.agent,
+            rule,
+            found: false,
+          })
+      expect({ agent: route.agent, env: text.includes("Never work around it silently") }).toEqual({
+        agent: route.agent,
+        env: true,
+      })
+    }
   })
 
   test("the writing bar is in the implementation writer and the artifact reviewer once, and nowhere else", () => {
@@ -1809,14 +1831,12 @@ test("Claude roles name owned skills for the Skill tool and the host lists them 
       "Worker.integration",
       "Worker.debugging",
     ].some((role) => role === route.roleTask)
-    expect(prompt.includes("Context7 CLI is a required standard dependency")).toBe(
-      needsDocumentation,
-    )
+    expect(prompt.includes("## Library documentation")).toBe(needsDocumentation)
     expect(prompt).not.toContain("# HolyAgent workflow")
   }
   expect(root).not.toContain("holyagent-workflow")
   expect(root).not.toContain("/SKILL.md")
-  expect(root).not.toContain("Context7 CLI is a required standard dependency")
+  expect(root).not.toContain("## Library documentation")
   // The host lists every skill of the plugin's `skills/` folder, setup included; the model can load
   // each of them.
   expect(

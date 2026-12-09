@@ -5,7 +5,7 @@ description: Use when a behavior requirement of HolyAgent's instructions is crea
 
 # Requirements
 
-`packages/runtime/src/instructions/requirements/` holds the model-agnostic behavior requirements. It mirrors each family tree (`claude-5.5/`, and every family in `FAMILIES` in `packages/runtime/src/instructions/families.ts`) file for file: `requirements/<path>.md` holds the id-led requirements that become `<family>/<path>.md`. A behavior change starts in the requirements and then reaches every listed family, so no family drifts from the others. Run all commands from the repository root through `mise`, the single source of commands.
+`packages/runtime/src/instructions/requirements/` holds the model-agnostic behavior requirements. It mirrors each family tree (`claude-5.5/`, and every family in `FAMILIES` in `packages/runtime/src/instructions/families.ts`) file for file: `requirements/<path>.md` holds the id-led requirements that become `<family>/<path>.md`. A behavior change starts in the requirements and then reaches every listed family, so no family drifts from the others. Each family's set is written from its requirements file and its `guide.md` and covers every id. Run all commands from the repository root through `mise`, the single source of commands.
 
 ## Requirement format
 
@@ -13,6 +13,10 @@ description: Use when a behavior requirement of HolyAgent's instructions is crea
 - State the behavior and its boundary in plain prose with no model, wording or tag detail: each family's translation owns those, and a requirement that carries them cannot be translated freely.
 - Refer to another requirement by its id, never by a copy of its text: one owner per rule keeps the copies from drifting. In a file that a requirement defined elsewhere also governs, add a line `- See: R-A, R-B` (comma-separated ids); `requirements.ts` parses it, and a test fails when a listed id is not defined in exactly one other file. Any other line is prose and is not read.
 - Put a requirement in the file whose family counterpart holds its translation; a new topic gets a new file. File names are lower-case kebab words.
+
+## Prompt files
+
+Keep each prompt section in its own file (R-SECTIONS), so a change touches one section, the assembled order stays fixed and a situation loads only the sections it needs.
 
 ## Create
 

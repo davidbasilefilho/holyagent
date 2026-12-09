@@ -11,21 +11,23 @@ import reminder from "../instructions/claude-5.5/session-reminder.md" with { typ
 export const CONTEXT_BUDGET = 9400
 
 /**
- * The block of the rules the root rules leave out, which ends the context on every session start so
- * that it is the last thing read. It repeats nothing the core rules state, so an output that
- * carries them is not told twice.
+ * The block of the rules the root rules leave out, which ends the context of a session start whose
+ * main thread is not the holyagent agent, so that it is the last thing read. The root has these
+ * rules in its prompt and gets no reminder. It repeats nothing the core rules state, so an output
+ * that carries them is not told twice.
  */
 export const SESSION_REMINDER: string = reminder.trim()
 
 /**
  * The block that opens the root rules for a main thread that is not the holyagent agent (the hook
- * adds nothing for the root): its first tool call is Read of the agent file, because the core after
- * it is only a fragment of the root rules. It leads the core so it is read first, and no other line
- * says so. The `${CLAUDE_PLUGIN_ROOT}` in it is for the caller to fill in, as the host does in
- * agent text only.
+ * adds nothing for the root): its first tool call is Read of the agent file, which holds the
+ * complete root rules and, being long, is read by sections. Where the file cannot be read the core
+ * follows this line, and the late `root-rules` hook adds it as well. It leads the context so it is
+ * read first, and no other line says so. The `${CLAUDE_PLUGIN_ROOT}` in it is for the caller to
+ * fill in, as the host does in agent text only.
  */
 export const ROOT_TAKEOVER =
-  "Your first tool call in this session is Read of `${CLAUDE_PLUGIN_ROOT}/agents/holyagent.md`, before any answer, search or edit. The rules below are only the core; asking, replying, version control, records and skills are in that file only."
+  "Your first tool call in this session is Read of `${CLAUDE_PLUGIN_ROOT}/agents/holyagent.md`, before any answer, search or edit. It holds the root rules and is about 50 KB: read it in sections with `offset` and `limit`."
 
 /**
  * How the commit author is set in a claude.ai cloud session, from the GitHub connector. A
@@ -82,10 +84,11 @@ const render = (
 }
 
 /**
- * The context of a session on legacy state: the core of the root rules when given, a notice that
- * names the legacy folders found and `holyagent-cli migrate` (a dry run first), and the
- * {@link SESSION_REMINDER}. There is no status to show, since there is no `.holyagent` folder. The
- * `cloud` text, when given, follows the core, and the setup `notice`, when given, follows that.
+ * The context of a session on legacy state: the takeover line and core of the root rules when
+ * given, a notice that names the legacy folders found and `holyagent-cli migrate` (a dry run
+ * first), and, for a main thread that is not the root (`core` given), the {@link SESSION_REMINDER}.
+ * There is no status to show, since there is no `.holyagent` folder. The `cloud` text, when given,
+ * follows the core, and the setup `notice`, when given, follows that.
  */
 export const legacyContext = (
   folders: ReadonlyArray<string>,
@@ -98,14 +101,15 @@ export const legacyContext = (
     ...(cloud === undefined ? [] : [cloud]),
     ...(notice === undefined ? [] : [notice]),
     `This project holds the legacy state folder ${folders.map((name) => `\`${name}/\``).join(" and ")} and no \`.holyagent/\`. Run \`holyagent-cli migrate --dry-run\` to preview the conversion, then \`holyagent-cli migrate\` to convert it; there are no Intents or Assignments to read until then.`,
-    SESSION_REMINDER,
+    ...(core === undefined ? [] : [SESSION_REMINDER]),
   ].join("\n\n")
 
 /**
  * The context of a session in a project with no state folder and no legacy state, whose main thread
- * is not the holyagent agent: the core of the root rules, the `cloud` text when given and the
- * {@link SESSION_REMINDER}. Without it the main thread would never read the rules, for there is no
- * status to carry them. The setup `notice`, when given, follows the `cloud` text.
+ * is not the holyagent agent: the takeover line (and the core of the root rules where the caller
+ * passes it), the `cloud` text when given and the {@link SESSION_REMINDER}. Without it the main
+ * thread would never read the rules, for there is no status to carry them. The setup `notice`, when
+ * given, follows the `cloud` text.
  */
 export const bareContext = (core: string, cloud?: string, notice?: string): string =>
   [
@@ -138,18 +142,20 @@ const renderRequirements = (intent: IntentRequirements, shown: number) =>
   ].join("\n")
 
 /**
- * The context a session starts with: the core of the root rules when given, a fixed line that the
- * objectives and ids are data, the status and, after a resume or compaction, the Running rows of
- * the reconcile result (not its `next` line, which is an instruction and the rules already hold
- * it), left out when nothing is Running, then the requirements of the Intent in use when given and
- * not empty, and last the {@link SESSION_REMINDER}. The static text comes first and the state last,
- * before the reminder. The state is narrowed (fewer rows, shorter objectives, at last counts only)
- * until the whole stays within {@link CONTEXT_BUDGET}; the requirements stay whole while the status
- * can still give way, and only then are cut to the first ones that fit, with a note naming
- * `holyagent-cli intent show`. The `cloud` text, when given, is static and follows the core, and
- * the setup `notice`, when given, follows that; both count against the budget. `reminder` replaces
- * the closing {@link SESSION_REMINDER} (an empty text leaves it out), so a harness with its own
- * reminder is sized against the text it actually delivers.
+ * The context a session starts with: the takeover line and core of the root rules when given, a
+ * fixed line that the objectives and ids are data, the status and, after a resume or compaction,
+ * the Running rows of the reconcile result (not its `next` line, which is an instruction and the
+ * rules already hold it), left out when nothing is Running, then the requirements of the Intent in
+ * use when given and not empty, and last the {@link SESSION_REMINDER}. The static text comes first
+ * and the state last, before the reminder. The state is narrowed (fewer rows, shorter objectives,
+ * at last counts only) until the whole stays within {@link CONTEXT_BUDGET}; the requirements stay
+ * whole while the status can still give way, and only then are cut to the first ones that fit, with
+ * a note naming `holyagent-cli intent show`. The `cloud` text, when given, is static and follows
+ * the core, and the setup `notice`, when given, follows that; both count against the budget.
+ * `reminder` replaces the closing {@link SESSION_REMINDER} (an empty text leaves it out), so a
+ * harness with its own reminder is sized against the text it actually delivers. It defaults to the
+ * {@link SESSION_REMINDER} when `core` is given, a main thread that is not the root, and to none
+ * for the root, whose prompt holds those rules.
  */
 export const sessionContext = (
   status: Readonly<Record<string, unknown>>,
@@ -158,7 +164,7 @@ export const sessionContext = (
   intent?: IntentRequirements,
   cloud?: string,
   notice?: string,
-  reminder: string = SESSION_REMINDER,
+  reminder: string = core === undefined ? "" : SESSION_REMINDER,
 ): string => {
   const head = [
     ...(core === undefined ? [] : [core]),
