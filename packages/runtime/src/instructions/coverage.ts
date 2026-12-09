@@ -1410,6 +1410,38 @@ const ANSWER_COVERAGE = {
 const ORCHESTRATION_COVERAGE = {
   "R-PARALLEL": { section: "root/assignments.md", phrase: "each writer in its own git worktree" },
   "R-PARALLEL-PLAN": { section: "root/stack-plan.md", phrase: "one owner per wave" },
+  "R-RC-WHOLE": {
+    section: "roles/reviewer/code/range.md",
+    phrase: "A whole-codebase review names an explicit range",
+  },
+  "R-RC-LIBRARY-CHECK": {
+    section: "roles/reviewer/code/range.md",
+    phrase: "throwaway script under `/tmp`",
+  },
+  "R-RS-WHOLE": {
+    section: "roles/reviewer/security/builtin-review.md",
+    phrase: "A whole-codebase review names an explicit range",
+  },
+  "R-RAU-WHOLE": {
+    section: "roles/reviewer/audit/method.md",
+    phrase: "A whole-codebase audit names an explicit range",
+  },
+  "R-S-REVIEW-REPORT": {
+    section: "specialist/report.md",
+    phrase: "with no limit on its length",
+  },
+  "R-REVIEW-BRIEF": {
+    section: "root/assignments.md",
+    phrase: "names the reviewer's working directory (cwd)",
+  },
+  "R-CTX-SECTIONS": {
+    section: "root/context.md",
+    phrase: "by sections with an offset and a limit",
+  },
+  "R-CTX-LOGS": {
+    section: "root/context.md",
+    phrase: "to a file and read a summary of it",
+  },
   "R-PARALLEL-CHECKS": { section: "root/assignments.md", phrase: "heavy-check lease" },
   "R-WORKFLOW-WHEN": { section: "root/workflows.md", phrase: "take the route it recommends" },
   "R-ADAPT-FLOW": {

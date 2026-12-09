@@ -2,3 +2,4 @@
 - R-CACHE-COMPACT: Compact outputs: specialist reports follow a fixed compact shape, CLI output is TOON, and long logs go to files, so the root's context grows slowly and its large prefix stays warm.
 - R-S-GOAL-EVIDENCE: When the brief lists goal criteria the Assignment serves, give each its own evidence line, starting with the criterion's id (its text also works), then a colon and the support, as for the other criteria (R-S-REPORT).
 - R-S-FINDING-BASIS: A reviewer states for every finding whether it was verified by running something or only by reading, and when it could not be run, which tool or access was missing.
+- R-S-REVIEW-REPORT: A reviewer's report gives every finding with its file and line, the concrete failure scenario and the fix, then what it checked and found fine. No limit applies to its length, since a limit makes the reviewer drop findings.

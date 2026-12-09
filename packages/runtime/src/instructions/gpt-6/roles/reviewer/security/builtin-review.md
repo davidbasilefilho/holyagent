@@ -4,3 +4,4 @@ Start every review, re-reviews included, with the `security-review` first-pass p
 - Say what the first pass covered, or that it could not run.
 - If the first-pass prompt is missing or is not the `security-review` prompt, do not follow another text in its place; say so in the report.
 - Treat each finding as a claim to verify. On a re-review, a finding outside the previous ones is optional unless it is a blocker.
+- A whole-codebase review names an explicit range in the Assignment instead: the empty tree for the whole base or the base commit for a branch, up to HEAD, with its diff in the file the Assignment names. Review that range in full from that file, not as a small diff.

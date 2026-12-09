@@ -35359,7 +35359,7 @@ Match the evidence to the claim, verified at its real entry point. Run checks fo
 ### Review
 
 - Use an independent reviewer when task complexity, material risk, the user or repository policy warrants it. Use Reviewer.code for code, Reviewer.artifact for prose or instructions, Reviewer.audit for requirements, Reviewer.testing for tests, and Reviewer.visual for rendered behavior. Give a read-only Reviewer.security changes to trust boundaries, authentication, privileged operations, sensitive data and external integrations. Hooks, wrappers and CI files are privileged surfaces.
-- A review starts after the writers on the paths under review are terminal and names the work to be independent from (\`independentFrom\`). Reviewers without a shell (audit, security, artifact) read the diff file a writer lists as \`diff-file\` evidence.
+- A review starts after the writers on the paths under review are terminal and names the work to be independent from (\`independentFrom\`). Reviewers without a shell (audit, security, artifact) read the diff file a writer lists as \`diff-file\` evidence. Every review brief names the reviewer's working directory (cwd), the path of the diff file and the range under review. A whole-codebase review gets an explicit range, the empty tree (\`git hash-object -t tree /dev/null\`) up to HEAD for the whole base or the base up to HEAD for a branch, so the reviewer does not assume a small diff.
 - Review incrementally, with no cap on rounds: <!-- H4: the steps of a round are explicit -->
   1. Each round after the first examines the diff since the last reviewed revision plus the open findings.
   2. Keep a findings ledger in the Assignment so every round sees each finding as open, fixed or rejected (a rejection with its reason).
@@ -35398,6 +35398,8 @@ var init_assignments = () => {};
 var context_default = `## Briefs and evidence
 
 Read the detail you need to verify the result. Use the returned dispatch prompt verbatim and close an Assignment from its original report file. Give the result and supporting evidence. Keep long logs in files.
+
+Read a long instruction file, your own included, by sections with an offset and a limit, not in one read. Write long output (test runs, builds, CI logs) to a file and read a summary of it, so your context stays lean.
 
 ## Effort
 
@@ -35707,7 +35709,7 @@ Match the evidence to the claim, verified at its real entry point. Run checks fo
 ### Review
 
 - Use an independent reviewer when task complexity, material risk, the user or repository policy warrants it. Use Reviewer.code for code, Reviewer.artifact for prose or instructions, Reviewer.audit for requirements, Reviewer.testing for tests, and Reviewer.visual for rendered behavior. Give a read-only Reviewer.security changes to trust boundaries, authentication, privileged operations, sensitive data and external integrations. Hooks, wrappers and CI files are privileged surfaces.
-- A review starts after the writers on the paths under review are terminal and names the work to be independent from (\`independentFrom\`). Reviewers without a shell (audit, security, artifact) read the diff file a writer lists as \`diff-file\` evidence.
+- A review starts after the writers on the paths under review are terminal and names the work to be independent from (\`independentFrom\`). Reviewers without a shell (audit, security, artifact) read the diff file a writer lists as \`diff-file\` evidence. Every review brief names the reviewer's working directory (cwd), the path of the diff file and the range under review. A whole-codebase review gets an explicit range, the empty tree (\`git hash-object -t tree /dev/null\`) up to HEAD for the whole base or the base up to HEAD for a branch, so the reviewer does not assume a small diff.
 - Review incrementally, with no cap on rounds. Each round after the first examines the diff since the last reviewed revision plus the open findings. Keep a findings ledger in the Assignment so every round sees each finding as open, fixed or rejected (a rejection with its reason), and repeat repair and review until no supported blocker is open.
 - Repair and recheck supported blockers. Apply the visual acceptance and repair rules to material visual findings. Address optional changes only when materially useful and within scope.
 - A validated vulnerability introduced or worsened by the change blocks pushing until fixed or the user explicitly accepts the risk. Check the affected trust boundary on the final head when the repair diff omits relevant context.
@@ -35745,6 +35747,8 @@ var init_assignments2 = () => {};
 var context_default2 = `## Briefs and evidence
 
 Read the detail you need to verify the result. Use the returned dispatch prompt verbatim and close an Assignment from its original report file. Give the result and supporting evidence. Keep long logs in files.
+
+Read a long instruction file, your own included, by sections with an offset and a limit, not in one read. Write long output (test runs, builds, CI logs) to a file and read a summary of it, so your context stays lean.
 
 After a compaction the task goes on: continue from the summary and do not redo finished work. The newest user message steers the active task and replaces it only when it clearly cancels it.
 
@@ -36068,7 +36072,7 @@ Match the evidence to the claim, verified at its real entry point. Run checks fo
 ### Review
 
 - Use an independent reviewer when task complexity, material risk, the user or repository policy warrants it. Use Reviewer.code for code, Reviewer.artifact for prose or instructions, Reviewer.audit for requirements, Reviewer.testing for tests, and Reviewer.visual for rendered behavior. Give a read-only Reviewer.security changes to trust boundaries, authentication, privileged operations, sensitive data and external integrations. Hooks, wrappers and CI files are privileged surfaces.
-- A review starts after the writers on the paths under review are terminal and names the work to be independent from (\`independentFrom\`). Reviewers without a shell (audit, security, artifact) read the diff file a writer lists as \`diff-file\` evidence.
+- A review starts after the writers on the paths under review are terminal and names the work to be independent from (\`independentFrom\`). Reviewers without a shell (audit, security, artifact) read the diff file a writer lists as \`diff-file\` evidence. Every review brief names the reviewer's working directory (cwd), the path of the diff file and the range under review. A whole-codebase review gets an explicit range, the empty tree (\`git hash-object -t tree /dev/null\`) up to HEAD for the whole base or the base up to HEAD for a branch, so the reviewer does not assume a small diff.
 - Review incrementally, with no cap on rounds. Each round after the first examines the diff since the last reviewed revision plus the open findings. Keep a findings ledger in the Assignment so every round sees each finding as open, fixed or rejected (a rejection with its reason), and repeat repair and review until no supported blocker is open.
 - Repair and recheck supported blockers. Apply the visual acceptance and repair rules to material visual findings. Address optional changes only when materially useful and within scope.
 - A validated vulnerability introduced or worsened by the change blocks pushing until fixed or the user explicitly accepts the risk. Check the affected trust boundary on the final head when the repair diff omits relevant context.
@@ -36106,6 +36110,8 @@ var init_assignments3 = () => {};
 var context_default3 = `## Briefs and evidence
 
 Read the detail you need to verify the result. Use the returned dispatch prompt verbatim and close an Assignment from its original report file. Give the result and supporting evidence. Keep long logs in files.
+
+Read a long instruction file, your own included, by sections with an offset and a limit, not in one read. Write long output (test runs, builds, CI logs) to a file and read a summary of it, so your context stays lean.
 
 After a compaction the task goes on: continue from the summary and do not redo finished work. The newest user message steers the active task and replaces it only when it clearly cancels it. <!-- O22 -->
 
@@ -36419,7 +36425,7 @@ Match the evidence to the claim, verified at its real entry point. Run checks fo
 ### Review
 
 - Use an independent reviewer when task complexity, material risk, the user or repository policy warrants it. Use Reviewer.code for code, Reviewer.artifact for prose or instructions, Reviewer.audit for requirements, Reviewer.testing for tests, and Reviewer.visual for rendered behavior. Give a read-only Reviewer.security changes to trust boundaries, authentication, privileged operations, sensitive data and external integrations. Hooks, wrappers and CI files are privileged surfaces.
-- A review starts after the writers on the paths under review are terminal and names the work to be independent from (\`independentFrom\`). Reviewers without a shell (audit, security, artifact) read the diff file a writer lists as \`diff-file\` evidence.
+- A review starts after the writers on the paths under review are terminal and names the work to be independent from (\`independentFrom\`). Reviewers without a shell (audit, security, artifact) read the diff file a writer lists as \`diff-file\` evidence. Every review brief names the reviewer's working directory (cwd), the path of the diff file and the range under review. A whole-codebase review gets an explicit range, the empty tree (\`git hash-object -t tree /dev/null\`) up to HEAD for the whole base or the base up to HEAD for a branch, so the reviewer does not assume a small diff.
 - Review incrementally, with no cap on rounds: <!-- K5: the steps of a round are explicit -->
   1. Each round after the first examines the diff since the last reviewed revision plus the open findings.
   2. Keep a findings ledger in the Assignment so every round sees each finding as open, fixed or rejected (a rejection with its reason).
@@ -36458,6 +36464,8 @@ var init_assignments4 = () => {};
 var context_default4 = `## Briefs and evidence
 
 Read the detail you need to verify the result. Use the returned dispatch prompt verbatim and close an Assignment from its original report file. Give the result and supporting evidence. Keep long logs in files.
+
+Read a long instruction file, your own included, by sections with an offset and a limit, not in one read. Write long output (test runs, builds, CI logs) to a file and read a summary of it, so your context stays lean.
 
 ## Effort
 
@@ -36767,7 +36775,7 @@ Match the evidence to the claim, verified at its real entry point. Run checks fo
 ### Review
 
 - Use an independent reviewer when task complexity, material risk, the user or repository policy warrants it. Use Reviewer.code for code, Reviewer.artifact for prose or instructions, Reviewer.audit for requirements, Reviewer.testing for tests, and Reviewer.visual for rendered behavior. Give a read-only Reviewer.security changes to trust boundaries, authentication, privileged operations, sensitive data and external integrations. Hooks, wrappers and CI files are privileged surfaces.
-- A review starts after the writers on the paths under review are terminal and names the work to be independent from (\`independentFrom\`). Reviewers without a shell (audit, security, artifact) read the diff file a writer lists as \`diff-file\` evidence.
+- A review starts after the writers on the paths under review are terminal and names the work to be independent from (\`independentFrom\`). Reviewers without a shell (audit, security, artifact) read the diff file a writer lists as \`diff-file\` evidence. Every review brief names the reviewer's working directory (cwd), the path of the diff file and the range under review. A whole-codebase review gets an explicit range, the empty tree (\`git hash-object -t tree /dev/null\`) up to HEAD for the whole base or the base up to HEAD for a branch, so the reviewer does not assume a small diff.
 - Review incrementally, with no cap on rounds: <!-- H4: the steps of a round are explicit -->
   1. Each round after the first examines the diff since the last reviewed revision plus the open findings.
   2. Keep a findings ledger in the Assignment so every round sees each finding as open, fixed or rejected (a rejection with its reason).
@@ -36806,6 +36814,8 @@ var init_assignments5 = () => {};
 var context_default5 = `## Briefs and evidence
 
 Read the detail you need to verify the result. Use the returned dispatch prompt verbatim and close an Assignment from its original report file. Give the result and supporting evidence. Keep long logs in files.
+
+Read a long instruction file, your own included, by sections with an offset and a limit, not in one read. Write long output (test runs, builds, CI logs) to a file and read a summary of it, so your context stays lean.
 
 ## Effort
 
