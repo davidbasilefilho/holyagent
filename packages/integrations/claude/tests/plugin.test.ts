@@ -85,14 +85,20 @@ const agent = (name: string) => generated.find((file) => file.path.endsWith(`age
 const ownedSkill = (name: string) =>
   generated.find((file) => file.path === `${ROOT_PLUGIN_DIRECTORY}/skills/${name}/SKILL.md`)
 const frontmatter = (text: string) => text.split("\n---\n")[0] ?? ""
-/** The tools an agent's `disallowedTools` line lists, found by the agent file's path. */
-const deniedTools = (path: string): ReadonlyArray<string> =>
-  (
-    field(generated.find((file) => file.path.endsWith(path))?.content ?? "", "disallowedTools") ??
-    ""
-  )
+/** The tools an agent's frontmatter lists under `key`, found by the agent file's path. */
+const toolList = (path: string, key: "tools" | "disallowedTools"): ReadonlyArray<string> =>
+  (field(generated.find((file) => file.path.endsWith(path))?.content ?? "", key) ?? "")
     .split(", ")
     .filter(Boolean)
+/** The tools an agent's `disallowedTools` line lists, found by the agent file's path. */
+const deniedTools = (path: string): ReadonlyArray<string> => toolList(path, "disallowedTools")
+/** The tools an agent's `tools` allowlist names, found by the agent file's path. */
+const allowedTools = (path: string): ReadonlyArray<string> => toolList(path, "tools")
+/** Whether the agent at `path` cannot use the built-in `tool`, by its allowlist or its denylist. */
+const withholds = (path: string, tool: string): boolean =>
+  allowedTools(path).length > 0
+    ? !allowedTools(path).includes(tool)
+    : deniedTools(path).includes(tool)
 
 describe("the generated plugin is in step with its sources", () => {
   test("every committed generated file equals a fresh build, byte for byte", async () => {
@@ -1005,7 +1011,7 @@ describe("agents", () => {
     }
   })
 
-  test("no agent has a tools line, and every one inherits MCP tools while only the librarians keep the native web tools", () => {
+  test("only the reviewers list their tools, so they inherit no MCP tool schemas; every other agent denies built-ins and inherits MCP tools; only the librarians keep the native web tools", () => {
     const searching = ROUTES.filter((route) => route.capabilities.includes("Search")).map(
       (route) => `agents/${route.agent}.md`,
     )
@@ -1015,14 +1021,83 @@ describe("agents", () => {
     ])
     for (const file of generated.filter((f) => f.path.includes("/agents/"))) {
       const head = frontmatter(file.content)
-      expect(head).not.toMatch(/^tools:/m)
       expect(head).not.toMatch(/Agent\(/)
+      const reviewer = /\/agents\/reviewer-/.test(file.path)
+      // A reviewer states an allowlist and no denylist; every other agent the reverse.
+      expect(/^tools:/m.test(head)).toBe(reviewer)
+      expect(/^disallowedTools:/m.test(head)).toBe(!reviewer)
       const denied = deniedTools(file.path)
       const keeps = searching.some((path) => file.path.endsWith(path))
-      for (const web of NATIVE_WEB_TOOLS) expect(denied.includes(web)).toBe(!keeps)
+      for (const web of NATIVE_WEB_TOOLS) expect(withholds(file.path, web)).toBe(!keeps)
       expect(denied.some((tool) => tool.startsWith("mcp__"))).toBe(false)
       for (const tool of denied) expect(BUILTIN_TOOLS).toContain(tool)
     }
+  })
+
+  test("a reviewer's allowlist names its built-ins and no more: Bash for reading everywhere but the visual reviewer, which adds the MCP servers it inspects through", () => {
+    const reading = ["Read", "Grep", "Glob"]
+    const shell = ["Read", "Bash", "Monitor", "Grep", "Glob"]
+    const expected: Record<string, ReadonlyArray<string>> = {
+      "reviewer-artifact": [...shell, "Skill"],
+      "reviewer-audit": shell,
+      "reviewer-code": [...shell, "Skill"],
+      "reviewer-security": [...shell, "Skill"],
+      "reviewer-testing": shell,
+      "reviewer-visual": [
+        ...reading,
+        "Skill",
+        "ToolSearch",
+        "mcp__t3-code__*",
+        "mcp__computer-use__*",
+        "mcp__claude-in-chrome__*",
+        "mcp__Claude_Browser__*",
+      ],
+    }
+    expect(Object.keys(expected).toSorted()).toEqual(
+      ROUTES.filter((route) => route.role === "Reviewer")
+        .map((route) => route.agent)
+        .toSorted(),
+    )
+    for (const [name, tools] of Object.entries(expected))
+      expect({ name, tools: allowedTools(`agents/${name}.md`).toSorted() }).toEqual({
+        name,
+        tools: tools.toSorted(),
+      })
+  })
+
+  test("the reviewers audit a whole codebase from an explicit range, report every finding without a length limit, and Reviewer.code checks library claims with a script", () => {
+    for (const name of ["reviewer-code", "reviewer-security"])
+      expect(agent(name)?.content).toContain("A whole-codebase review names an explicit range")
+    expect(agent("reviewer-audit")?.content).toContain(
+      "A whole-codebase audit names an explicit range",
+    )
+    for (const name of ["reviewer-code", "reviewer-security", "reviewer-audit"])
+      expect(agent(name)?.content).toContain("git hash-object -t tree /dev/null")
+    expect(agent("reviewer-code")?.content).toContain("throwaway script under `/tmp`")
+    for (const route of ROUTES.filter((route) => route.role === "Reviewer"))
+      expect(agent(route.agent)?.content).toContain(
+        "every finding with its file and line, the concrete failure scenario and the fix, then what it checked and found fine, with no limit on its length",
+      )
+  })
+
+  test("the root briefs a review with cwd, diff file and range, reads long files by sections and sends long logs to a file", () => {
+    const root = agent("holyagent")?.content ?? ""
+    expect(root).toContain(
+      "names the reviewer's working directory (cwd), the path of the diff file",
+    )
+    expect(root).toContain("by sections with an offset and a limit")
+    expect(root).toContain("to a file and read a summary of it")
+  })
+
+  test("the security reviewer can search without Grep and Glob: it has Bash and is told to use it for reading", () => {
+    const tools = allowedTools("agents/reviewer-security.md")
+    expect(tools).toContain("Bash")
+    expect(tools).toContain("Monitor")
+    expect(agent("reviewer-security")?.content).toContain(
+      "A reviewer's Bash is for reading: git read commands, search, and checks that write only build output, caches and `/tmp`. On a host without Grep and Glob it is the way to search.",
+    )
+    // Without the route, a host that builds Grep and Glob out would leave only Read.
+    expect(allowedTools("agents/reviewer-visual.md")).not.toContain("Bash")
   })
 
   test("each role and the root keep exactly their built-in tools, Grep and Glob included", () => {
@@ -1056,12 +1131,6 @@ describe("agents", () => {
       "explorer-trace": reading,
       "librarian-lookup": [...reading, ...NATIVE_WEB_TOOLS],
       "librarian-research": [...reading, ...NATIVE_WEB_TOOLS],
-      "reviewer-artifact": [...reading, "Skill"],
-      "reviewer-audit": reading,
-      "reviewer-visual": [...reading, "Skill"],
-      "reviewer-security": [...reading, "Skill"],
-      "reviewer-code": [...shell, "Skill"],
-      "reviewer-testing": shell,
       "worker-operations": [...shell, "Skill"],
       "worker-validation": [...shell, "Skill"],
       "worker-mechanical": writing,
@@ -1071,9 +1140,13 @@ describe("agents", () => {
       "worker-visual": [...writing, "Skill"],
     }
     expect(Object.keys(previous).toSorted()).toEqual(
-      ["holyagent", ...ROUTES.map((route) => route.agent)].toSorted(),
+      [
+        "holyagent",
+        ...ROUTES.filter((route) => route.role !== "Reviewer").map((route) => route.agent),
+      ].toSorted(),
     )
     for (const [name, builtins] of Object.entries(previous)) {
+      // The reviewers list their tools instead; their own test asserts the allowlists.
       const effective = BUILTIN_TOOLS.filter(
         (tool) => !deniedTools(`agents/${name}.md`).includes(tool),
       )
@@ -1585,9 +1658,8 @@ describe("agents", () => {
   })
 
   test("the root can stop a running agent or workflow, and only the root", () => {
-    expect(deniedTools("agents/holyagent.md")).not.toContain("TaskStop")
-    for (const route of ROUTES)
-      expect(deniedTools(`agents/${route.agent}.md`)).toContain("TaskStop")
+    expect(withholds("agents/holyagent.md", "TaskStop")).toBe(false)
+    for (const route of ROUTES) expect(withholds(`agents/${route.agent}.md`, "TaskStop")).toBe(true)
     const dispatch = read(`${CLAUDE}/root`, "dispatch.md")
     expect(dispatch).toContain("Honor cancellation or loss of authorization promptly")
     expect(dispatch).toContain("Let valid work finish when repair costs less than a restart")
@@ -1820,7 +1892,7 @@ test("Claude roles name owned skills for the Skill tool and the host lists them 
       )
     // A role that is routed a skill has the Skill tool to load it; no other role gains it, but the
     // roles that start with a built-in review.
-    expect(deniedTools(`agents/${route.agent}.md`).includes("Skill")).toBe(
+    expect(withholds(`agents/${route.agent}.md`, "Skill")).toBe(
       !OWNED_SKILLS.some((entry) => entry.roles.includes(route.roleTask)) &&
         !["Reviewer.code", "Reviewer.security"].includes(route.roleTask),
     )

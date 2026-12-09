@@ -22641,6 +22641,7 @@ var deviceToolchains = fn2("deviceToolchains")(function* (env, options) {
 init_dist();
 import { join as join25, resolve as resolve9 } from "path";
 var GIT_ANSWERS = ["apply", "keep"];
+var COMPACTION_ANSWERS = ["apply", "keep"];
 var RecordedKey = Struct({
   path: NonEmptyArray(String6),
   value: Unknown2
@@ -22648,7 +22649,8 @@ var RecordedKey = Struct({
 var RecordFile = Struct({
   files: Record(String6, Struct({
     keys: ArraySchema(RecordedKey),
-    gitInstructions: optionalKey2(Literals(GIT_ANSWERS))
+    gitInstructions: optionalKey2(Literals(GIT_ANSWERS)),
+    compaction: optionalKey2(Literals(COMPACTION_ANSWERS))
   }))
 });
 var recordPath = (env) => join25(userFiles(env).claudeDir, "holyagent", "setup-records.json");
@@ -22667,11 +22669,12 @@ var load = (env) => gen2(function* () {
 });
 var save = (env, files) => {
   const body = {
-    files: Object.fromEntries(Object.entries(files).map(([file, { keys, gitInstructions }]) => [
+    files: Object.fromEntries(Object.entries(files).map(([file, { keys, gitInstructions, compaction }]) => [
       file,
       {
         keys: keys.map((key) => ({ ...key })),
-        ...gitInstructions === undefined ? {} : { gitInstructions }
+        ...gitInstructions === undefined ? {} : { gitInstructions },
+        ...compaction === undefined ? {} : { compaction }
       }
     ]))
   };
@@ -22683,10 +22686,24 @@ var readRecorded = fn2("readRecorded")(function* (env, file) {
 var readGitAnswer = fn2("readGitAnswer")(function* (env, file) {
   return (yield* load(env))[keyOf(file)]?.gitInstructions;
 });
+var readCompactionAnswer = fn2("readCompactionAnswer")(function* (env, file) {
+  return (yield* load(env))[keyOf(file)]?.compaction;
+});
 var recordGitAnswer = fn2("recordGitAnswer")(function* (env, file, answer) {
   const files = yield* load(env);
   const key = keyOf(file);
-  yield* save(env, { ...files, [key]: { keys: files[key]?.keys ?? [], gitInstructions: answer } });
+  yield* save(env, {
+    ...files,
+    [key]: { ...files[key], keys: files[key]?.keys ?? [], gitInstructions: answer }
+  });
+});
+var recordCompactionAnswer = fn2("recordCompactionAnswer")(function* (env, file, answer) {
+  const files = yield* load(env);
+  const key = keyOf(file);
+  yield* save(env, {
+    ...files,
+    [key]: { ...files[key], keys: files[key]?.keys ?? [], compaction: answer }
+  });
 });
 var addRecorded = fn2("addRecorded")(function* (env, file, added) {
   if (added.length === 0)
@@ -22715,7 +22732,7 @@ var removeRecorded = fn2("removeRecorded")(function* (env, file, removed) {
   if (current === undefined || left.length === current.keys.length)
     return;
   const others = Object.entries(files).filter(([name]) => name !== key);
-  const emptied = left.length === 0 && current.gitInstructions === undefined;
+  const emptied = left.length === 0 && current.gitInstructions === undefined && current.compaction === undefined;
   yield* save(env, Object.fromEntries(emptied ? others : [...others, [key, { ...current, keys: left }]]));
 });
 
@@ -22728,16 +22745,20 @@ var CLOUD_FIX = `add the line \`${CLOUD_SETUP_COMMAND}\` as the claude.ai enviro
 var CACHE_TTLS = ["1h", "5m"];
 var COMPACT_WINDOW = 400000;
 var COMPACT_PERCENT_VARIABLE = "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE";
+var COMPACT_WINDOW_VARIABLE = "CLAUDE_CODE_AUTO_COMPACT_WINDOW";
 var COMPACT_PERCENT = "97";
 var LEGACY_ROOT_MODEL = "claude-opus-5-5";
-var userSettingsDefaults = (subagentCacheTtl, choices = {}, cloud = false) => [
+var COMPACTION_DEFAULTS = [
+  { path: ["autoCompactWindow"], value: COMPACT_WINDOW },
+  { path: ["env", COMPACT_PERCENT_VARIABLE], value: COMPACT_PERCENT }
+];
+var userSettingsDefaults = (subagentCacheTtl, choices = {}, cloud = false, shared = false) => [
   { path: ["attribution", "commit"], value: "" },
   { path: ["attribution", "pr"], value: "" },
   { path: ["attribution", "sessionUrl"], value: false },
   ...choices.gitInstructions === "apply" ? [{ path: ["includeGitInstructions"], value: false }] : [],
   { path: ["subagentPromptCacheTtl"], value: subagentCacheTtl },
-  { path: ["autoCompactWindow"], value: COMPACT_WINDOW },
-  { path: ["env", COMPACT_PERCENT_VARIABLE], value: COMPACT_PERCENT },
+  ...shared && choices.compaction !== "apply" ? [] : COMPACTION_DEFAULTS,
   ...cloud ? [] : [
     {
       path: ["extraKnownMarketplaces", MARKETPLACE.name],
@@ -22752,6 +22773,17 @@ var gitInstructionsPending = fn2("gitInstructionsPending")(function* (env, file)
 var gitRecommendationOpen = fn2("gitRecommendationOpen")(function* (env, file, existing) {
   return existing["includeGitInstructions"] === undefined && (yield* readGitAnswer(env, file)) === undefined;
 });
+var compactionQuestionOpen = fn2("compactionQuestionOpen")(function* (env, file, existing) {
+  return COMPACTION_DEFAULTS.some(({ path }) => valueAt2(existing, path) === undefined) && (yield* readCompactionAnswer(env, file)) === undefined;
+});
+var COMPACTION_KEYS = COMPACTION_DEFAULTS.map(({ path }) => path.join("."));
+var compactionAnswered = fn2("compactionAnswered")(function* (env, file) {
+  return (yield* readCompactionAnswer(env, file)) !== undefined;
+});
+var compactionKept = fn2("compactionKept")(function* (env, file) {
+  return (yield* readCompactionAnswer(env, file)) === "keep";
+});
+var compactionNote = (answerWith) => hint(`compaction: recommended autoCompactWindow ${COMPACT_WINDOW} and env.${COMPACT_PERCENT_VARIABLE} ${COMPACT_PERCENT}, not written to the shared project settings that every collaborator reads; ${answerWith}`);
 var gitNote = (answerWith) => hint(`includeGitInstructions: recommended false, not answered yet (HolyAgent's root carries its own git rules, and Claude Code's add co-author lines and a second set); ${answerWith}`);
 var describe3 = ({ path, status, value, wanted }) => {
   switch (status) {
@@ -22797,7 +22829,10 @@ var mergeUserSettings = fn2("mergeUserSettings")(function* (options) {
   const read = yield* readJsonObject(file);
   const retirement = yield* retireWindow(env, file, read);
   const choice = options.choices?.gitInstructions;
-  const defaults = userSettingsDefaults(options.subagentCacheTtl, options.choices, options.cloud === true);
+  const shared = options.shared === true;
+  const answer = options.choices?.compaction;
+  const compaction = shared || answer === "keep" ? answer : undefined;
+  const defaults = userSettingsDefaults(options.subagentCacheTtl, options.choices, options.cloud === true, shared);
   const { merged, entries } = applyDefaults(retirement.settings, defaults);
   const names = new Set(entries.filter((entry) => entry.status === "added").map((entry) => entry.path));
   const added = names.size;
@@ -22812,9 +22847,14 @@ var mergeUserSettings = fn2("mergeUserSettings")(function* (options) {
   }
   if (choice !== undefined && !options.dryRun)
     yield* recordGitAnswer(env, file, choice);
+  if (compaction !== undefined && !options.dryRun)
+    yield* recordCompactionAnswer(env, file, compaction);
   const git = choice === "keep" ? [
     options.dryRun ? hint("includeGitInstructions: would keep Claude Code's git instructions and record the answer") : present("includeGitInstructions: keeping Claude Code's git instructions; answer recorded")
   ] : choice === undefined && options.recommend !== false && (yield* gitRecommendationOpen(env, file, read)) ? [gitNote("answer with --git-instructions apply|keep")] : [];
+  const compactionLines = compaction === "keep" ? [
+    shared ? options.dryRun ? hint("compaction: would leave the shared project settings without it and record the answer") : present("compaction: not written to the shared project settings; answer recorded") : options.dryRun ? hint("compaction: would keep a larger window and record the answer") : present("compaction: keeping a larger window than HolyAgent's; answer recorded")
+  ] : shared && compaction === undefined && options.recommend !== false && (yield* compactionQuestionOpen(env, file, read)) ? [compactionNote("answer with --compaction apply|keep")] : [];
   const changes = [
     ...added > 0 ? [options.dryRun ? `add ${added}` : `added ${added}`] : [],
     ...removed > 0 ? [options.dryRun ? `remove ${removed}` : `removed ${removed}`] : []
@@ -22825,6 +22865,7 @@ var mergeUserSettings = fn2("mergeUserSettings")(function* (options) {
     ...entries.map(describe3),
     ...retirement.line === undefined ? [] : [retirement.line],
     ...git,
+    ...compactionLines,
     summary
   ];
 });
@@ -22913,9 +22954,28 @@ var undoUserSettings = fn2("undoUserSettings")(function* (options) {
   const summary = removed === 0 ? "no changes" : options.dryRun ? `dry run: would remove ${removed}, nothing written` : `removed ${removed}`;
   return [file, ...removals.map(describeRemoval), summary];
 });
-var missingSettingKeys = fn2("missingSettingKeys")(function* (file, cloud = false) {
+var missingSettingKeys = fn2("missingSettingKeys")(function* (file, cloud = false, shared = false) {
   const existing = yield* readJsonObject(file);
-  return applyDefaults(existing, userSettingsDefaults("1h", {}, cloud)).entries.filter((entry) => entry.status === "added").map((entry) => entry.path);
+  return applyDefaults(existing, userSettingsDefaults("1h", {}, cloud, shared)).entries.filter((entry) => entry.status === "added").map((entry) => entry.path);
+});
+var tokens = (value) => typeof value === "number" && Number.isInteger(value) && value >= 0 ? value : typeof value === "string" && /^\d+$/.test(value.trim()) ? Number(value.trim()) : undefined;
+var compactionOverride = fn2("compactionOverride")(function* (file) {
+  const settings = yield* readJsonObject(file);
+  const models = valueAt2(settings, ["modelSettings"]);
+  const perModel = isJsonObject2(models) ? Object.entries(models).flatMap(([model, entry]) => {
+    const window = isJsonObject2(entry) ? tokens(entry["autoCompactWindow"]) : undefined;
+    return window !== undefined && window > COMPACT_WINDOW ? [`modelSettings.${model}.autoCompactWindow ${window}`] : [];
+  }) : [];
+  const environment = tokens(valueAt2(settings, ["env", COMPACT_WINDOW_VARIABLE]));
+  const reasons = [
+    ...perModel,
+    ...settings["autoCompactEnabled"] === false ? ["autoCompactEnabled false"] : [],
+    ...environment !== undefined && environment > COMPACT_WINDOW ? [`env.${COMPACT_WINDOW_VARIABLE} ${environment}`] : []
+  ];
+  if (reasons.length === 0)
+    return;
+  const outranks = environment !== undefined && environment > COMPACT_WINDOW ? ` and remove env.${COMPACT_WINDOW_VARIABLE}, which outranks it` : "";
+  return `compaction: HolyAgent's ${COMPACT_WINDOW}-token window is overridden (${reasons.join("; ")}); type /autocompact auto all to restore it${outranks}, or answer setup with --compaction keep to keep it and stop the SessionStart notice`;
 });
 
 var T3_STORAGE_CLEANUP = {
@@ -25126,12 +25186,13 @@ var setup = fn2("setup")(function* (sourceEnv, options) {
         subagentCacheTtl: options.subagentCacheTtl,
         ...options.claude === undefined ? {} : { choices: options.claude },
         cloud: cloudSettings,
+        shared: scope === "project",
         dryRun: options.dryRun
       }).pipe(map5((lines) => cloudSettings ? [
         ...lines.slice(0, 1),
         hint("cloud: marketplace and plugin entries are not written, because claude.ai installs the plugin"),
         ...lines.slice(1)
-      ] : lines))))
+      ] : lines), flatMap2((lines) => compactionOverride(userFiles(env).settings).pipe(map5((note) => note === undefined ? lines : [...lines, hint(note)]), orElseSucceed2(() => lines))))))
     ]
   ];
   const total = plan.filter((step) => ("run" in step)).length;
@@ -25174,7 +25235,7 @@ var checkCtx7 = (env, fix = FIX) => gen2(function* () {
   }
 });
 var fixFor2 = (scope, cloud) => scope === "user" ? cloud ? CLOUD_FIX : FIX : `run /holyagent:setup --scope ${scope}, or \`holyagent doctor --fix --scope ${scope}\``;
-var checkSettings = (file, scope, cloud) => missingSettingKeys(file, cloud).pipe(map5((missing) => missing.length === 0 ? pass("settings", file) : fail9("settings", `${file} lacks ${missing.join(", ")}; ${fixFor2(scope, cloud)}`)), catchTag2("SetupFailure", (error) => succeed6(fail9("settings", error.message))));
+var checkSettings = (file, scope, cloud) => missingSettingKeys(file, cloud, scope === "project").pipe(map5((missing) => missing.length === 0 ? pass("settings", file) : fail9("settings", `${file} lacks ${missing.join(", ")}; ${fixFor2(scope, cloud)}`)), catchTag2("SetupFailure", (error) => succeed6(fail9("settings", error.message))));
 var checkGitRecommendation = (env, file, scope) => gitInstructionsPending(env, file).pipe(map5((open) => open ? [
   gitNote(scope === "user" ? "answer it with /holyagent:setup" : `answer it with /holyagent:setup --scope ${scope}`)
 ] : []), orElseSucceed2(() => []));
@@ -25243,6 +25304,7 @@ var doctor = fn2("doctor")(function* (env, options) {
     subagentCacheTtl: "1h",
     recommend: false,
     cloud,
+    shared: scope === "project",
     dryRun: false
   })) : [];
   const ran = [...fixes, ...settingsFixes];
@@ -25277,7 +25339,8 @@ var Choices = Struct({
   fff: optionalKey2(Boolean3)
 });
 var ClaudeChoices = Struct({
-  gitInstructions: optionalKey2(Literals(GIT_ANSWERS))
+  gitInstructions: optionalKey2(Literals(GIT_ANSWERS)),
+  compaction: optionalKey2(Literals(COMPACTION_ANSWERS))
 });
 var schemas4 = {
   setup: Struct({
@@ -26666,12 +26729,14 @@ import { stat as stat8 } from "fs/promises";
 var hasStateFolder = (directory) => io(directory, () => stat8(directory)).pipe(as2(true), catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6(false)));
 
 init_dist();
+import { basename as basename8 } from "path";
 var setupNotice = (env, cwd) => {
   const cloud = inCloudSession(env);
   const ctx7 = orElse(findCommand(env, "ctx7", { includeBunBin: true }), () => findCommand(env, "ctx7", { directory: managedCtx7Bin(env) }));
   const gaps = fn2("gaps")(function* (file) {
+    const answered = yield* compactionAnswered(env, file).pipe(orElseSucceed2(() => false));
     return {
-      keys: yield* missingSettingKeys(file, cloud),
+      keys: (yield* missingSettingKeys(file, cloud)).filter((key) => !answered || !COMPACTION_KEYS.includes(key)),
       git: cloud ? false : yield* gitInstructionsPending(env, file).pipe(orElseSucceed2(() => false))
     };
   });
@@ -26688,16 +26753,30 @@ var setupNotice = (env, cwd) => {
       git: user.git && others.every((found) => found === undefined || found.git)
     };
   });
-  return missing.pipe(orElseSucceed2(() => ({ keys: [], git: false })), map5(({ keys, git }) => {
+  const kept = gen2(function* () {
+    const local = cwd === undefined ? [] : yield* projectSettingsFiles(cwd);
+    const files = [
+      userFiles(env).settings,
+      ...local.filter((file) => basename8(file) === "settings.local.json")
+    ];
+    return (yield* all2(files.map((file) => compactionKept(env, file)))).some(Boolean);
+  }).pipe(orElseSucceed2(() => false));
+  const override = flatMap2(kept, (silenced) => silenced ? succeed6(undefined) : compactionOverride(userFiles(env).settings).pipe(orElseSucceed2(() => {
+    return;
+  })));
+  const gapsFound = missing.pipe(orElseSucceed2(() => ({ keys: [], git: false })));
+  return all2([gapsFound, override]).pipe(map5(([{ keys, git }, overridden]) => {
     const lacks = [
       ...isNone2(ctx7) ? ["ctx7"] : [],
       ...keys.length === 0 ? [] : ["user settings keys"],
       ...git ? ["an answer on includeGitInstructions"] : []
     ];
+    const note = overridden === undefined ? undefined : `holyagent: ${overridden}. Tell the user once; to keep the window, load the holyagent:setup skill and run it with --compaction keep.`;
     if (lacks.length === 0)
-      return;
+      return note;
     const skill = "Load the holyagent:setup skill before the user's task.";
-    return cloud ? `holyagent: setup is incomplete (missing ${lacks.join(", ")}). In this claude.ai cloud session, ${CLOUD_FIX}. ${skill}` : `holyagent: setup is incomplete (missing ${lacks.join(", ")}). ${skill}`;
+    const incomplete = cloud ? `holyagent: setup is incomplete (missing ${lacks.join(", ")}). In this claude.ai cloud session, ${CLOUD_FIX}. ${skill}` : `holyagent: setup is incomplete (missing ${lacks.join(", ")}). ${skill}`;
+    return note === undefined ? incomplete : `${incomplete} ${note}`;
   }));
 };
 init_dist();

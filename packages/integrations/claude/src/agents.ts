@@ -36,7 +36,9 @@ const ROOT_DESCRIPTION =
  * background subagent keeps (per the sub-agents documentation) plus the dispatch, ask and task
  * tools the root uses. Each agent's `disallowedTools` is this list minus what its role grants, so a
  * grant and its denial cannot drift. MCP tools are not in it: an agent without a `tools` line
- * inherits every MCP tool of the session, custom servers included.
+ * inherits every MCP tool of the session, custom servers included, with their schemas. The
+ * reviewers therefore list their `tools` instead (see {@link isReviewer}), and only they leave the
+ * MCP tools out.
  */
 export const BUILTIN_TOOLS: ReadonlyArray<string> = [
   "Agent",
@@ -75,10 +77,36 @@ export const BUILTIN_TOOLS: ReadonlyArray<string> = [
 export const NATIVE_WEB_TOOLS: ReadonlyArray<string> = ["WebSearch", "WebFetch"]
 
 /**
- * The built-in tool every agent keeps: with tool search on, Claude Code loads deferred MCP tools
- * through it, so denying it would cut agents off from the MCP servers they inherit.
+ * The built-in tool every denylisted agent keeps: with tool search on, Claude Code loads deferred
+ * MCP tools through it, so denying it would cut agents off from the MCP servers they inherit.
  */
 const MCP_LOADER = "ToolSearch"
+
+/**
+ * The MCP servers a visual reviewer inspects renders through, named whole because an allowlist
+ * excludes every MCP tool it does not list: T3's preview and device tools for web and mobile
+ * targets, Claude's computer-use tools for a desktop GUI, and the browsers Claude drives (Claude in
+ * Chrome and the desktop app's built-in browser) for a page in a real browser.
+ */
+const VISUAL_MCP: ReadonlyArray<string> = [
+  "mcp__t3-code__*",
+  "mcp__computer-use__*",
+  "mcp__claude-in-chrome__*",
+  "mcp__Claude_Browser__*",
+]
+
+/**
+ * The reviewers that get Bash for reading (git, search and checks that write only build output,
+ * caches and temporary files), so that they can search on a host that builds Grep and Glob out.
+ * Reviewer.visual judges captures and live pages and has no shell.
+ */
+const READ_ONLY_SHELL: ReadonlySet<string> = new Set([
+  "Reviewer.code",
+  "Reviewer.artifact",
+  "Reviewer.audit",
+  "Reviewer.security",
+  "Reviewer.testing",
+])
 
 const WRITING = ["Write", "Edit", "Bash"]
 
@@ -288,14 +316,15 @@ const hasRoutedSkills = (roleTask: string): boolean =>
 
 /**
  * The built-in tools of a specialist: reading for all, then what its capabilities call for. The
- * Search capability grants the native web tools. Reviewer.code keeps Bash without a Shell
- * capability, since it reads diffs with git. The roles of {@link BUILTIN_REVIEW} and the roles an
- * owned skill is routed to get Skill, which loads the skills natively, and a role with Bash gets
- * Monitor for its long commands. Every role searches with the host's Grep and Glob, and one with
- * Bash may also use the machine's rg, fd, grep or find.
+ * Search capability grants the native web tools. The reviewers of {@link READ_ONLY_SHELL} get Bash
+ * without a Shell capability, since they read diffs with git and have no other search where the
+ * host builds Grep and Glob out. The roles of {@link BUILTIN_REVIEW} and the roles an owned skill
+ * is routed to get Skill, which loads the skills natively, and a role with Bash gets Monitor for
+ * its long commands. Every role searches with the host's Grep and Glob, and one with Bash may also
+ * use the machine's rg, fd, grep or find.
  */
 const builtinsOf = (route: Route): ReadonlyArray<string> => {
-  const shell = route.capabilities.includes("Shell") || route.roleTask === "Reviewer.code"
+  const shell = route.capabilities.includes("Shell") || READ_ONLY_SHELL.has(route.roleTask)
   const granted = [
     "Read",
     ...(route.capabilities.includes("Write") ? WRITING : []),
@@ -306,6 +335,31 @@ const builtinsOf = (route: Route): ReadonlyArray<string> => {
   const unique = [...new Set(granted)]
   return [...unique, ...(unique.includes("Bash") ? ["Monitor"] : []), "Grep", "Glob"]
 }
+
+/**
+ * Whether the route's agent lists its `tools` (an allowlist) instead of denying built-ins: the
+ * reviewers. An agent with no `tools` line inherits every MCP tool of the session, and a reviewer
+ * that needs none must not carry their schemas (about 130k tokens each, measured). The allowlist
+ * excludes every MCP tool it does not name; Claude Code still gives a background subagent
+ * `SubagentHandback` whatever `tools` says (sub-agents and tools-reference documentation).
+ */
+const isReviewer = (route: Route): boolean => route.role === "Reviewer"
+
+/**
+ * The `tools` value of a reviewer: its built-ins, and for the visual reviewer ToolSearch with the
+ * MCP servers it inspects through, since it is the only reviewer that needs MCP tools.
+ */
+const allowlist = (route: Route): string =>
+  [
+    ...builtinsOf(route),
+    ...(route.roleTask === "Reviewer.visual" ? [MCP_LOADER, ...VISUAL_MCP] : []),
+  ].join(", ")
+
+/** The line of an agent's frontmatter that fixes its tools: an allowlist for reviewers. */
+const toolsLine = (route: Route): string =>
+  isReviewer(route)
+    ? `tools: ${allowlist(route)}`
+    : `disallowedTools: ${denylist(builtinsOf(route))}`
 
 const firstSentence = (text: string): string => {
   const paragraph = text.trim().split("\n")[0] ?? ""
@@ -444,7 +498,7 @@ const CLAUDE_HOST: SpecialistHost = {
       `model: ${route.model}`,
       `effort: ${route.effort}`,
       "background: true",
-      `disallowedTools: ${denylist(builtinsOf(route))}`,
+      toolsLine(route),
       "experimental:",
       "  cacheTtl: 1h",
     ]),

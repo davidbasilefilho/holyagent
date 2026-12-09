@@ -8,7 +8,7 @@ import {
   inCloudSession,
   findCommand,
   detectForm
-} from "./chunks/cwj9d36s.js";
+} from "./chunks/w0yavy79.js";
 import {
   StateIo,
   hasCode,
@@ -94,7 +94,7 @@ import {
   WithTrailer,
   Verbatim,
   Streamed
-} from "./chunks/jdbb7qgf.js";
+} from "./chunks/zg88w9wj.js";
 import"./chunks/w7cenmkw.js";
 import {
   harnessOf,
@@ -1391,7 +1391,7 @@ var CODEX_CLOUD_SETUP = {
       });
     const version = yield* cliVersion(packageManifest);
     if (output !== undefined) {
-      const { exportCodexCloud } = yield* promise(() => import("./chunks/y70b4mxn.js"));
+      const { exportCodexCloud } = yield* promise(() => import("./chunks/ndsb3tjn.js"));
       return yield* exportCodexCloud(env, cwd, output, dryRun, version).pipe(mapError(({ message }) => new CodexCloudExportFailure({ message })));
     }
     if (!apply)
@@ -1413,7 +1413,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/2qthjzbn.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/r6tydy55.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -1978,10 +1978,10 @@ var TELEMETRY_COMMANDS = [
 import { dirname, join } from "path";
 import { fileURLToPath } from "url";
 var usageModules = () => all([
-  promise(() => import("./chunks/e43xf0en.js")),
+  promise(() => import("./chunks/edy50q5r.js")),
   promise(() => import("./chunks/szc4gtcn.js"))
 ]);
-var meterModule = () => promise(() => import("./chunks/bvcn7wq9.js"));
+var meterModule = () => promise(() => import("./chunks/1ad9x8px.js"));
 var piRootOf = (call) => gen(function* () {
   if (call.installedPackageRoot !== undefined)
     return call.installedPackageRoot;

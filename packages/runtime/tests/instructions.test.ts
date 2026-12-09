@@ -209,6 +209,13 @@ describe.each(FAMILIES)("instruction sources of family %s", (family) => {
       "complete and accept baseline collection before dispatching any task source-writing Assignment",
     )
     expect(routing).toContain("may dispatch the baseline collector first")
+    // A short request to improve existing work loads hillclimb, and work whose result renders is
+    // visual work whatever the request calls it, so its design skill and review follow unasked.
+    expect(hillclimbRoute).toContain(
+      "or to improve or polish existing work, however briefly worded",
+    )
+    expect(routing).toContain("is visual work whatever the request calls it")
+    expect(routing).toContain("Give every specialist whose work changes or judges what renders")
     const hillclimb = skills.find((skill) => skill.path === "hillclimb/SKILL.md")?.content
     const references = skills
       .filter((skill) => skill.path.startsWith("hillclimb/references/"))
@@ -217,7 +224,7 @@ describe.each(FAMILIES)("instruction sources of family %s", (family) => {
     // The body holds the light path and the shared rules; the domain procedures live in references.
     for (const check of [
       "Take the light path by default",
-      "after two consecutive trials without a meaningful gain",
+      "when further trials stop bringing a meaningful gain",
       "the request and context do not settle it",
       "report the ambiguity and your assumption to whoever assigned the work",
       "not for ordinary building, fixing, writing or research",
@@ -293,6 +300,34 @@ describe.each(FAMILIES)("instruction sources of family %s", (family) => {
       ).toBe(false)
     const design = skills.find((skill) => skill.path === "web-design/SKILL.md")
     expect(design?.content).toContain("fluid component and route animation")
+    // A named quality is a criterion with its own check, and a short request is expanded from the
+    // qualities reference instead of asking the user to list what to improve.
+    for (const check of [
+      "each named quality is a user criterion with its own check",
+      "Expand a short request into its full criteria yourself",
+      "(references/qualities.md)",
+      "judge each part on every named quality",
+    ])
+      expect(hillclimb).toContain(check)
+    expect(references).toContain("A surface named without a narrower scope means all of it")
+    // The scope follows what the request points at: the expansion adds criteria to it, never parts
+    // outside it, so "improve this button" stays the button.
+    expect(references).toContain(
+      "What the request points at sets the size, and the expansion never widens it",
+    )
+    expect(references).toContain("keep the expansion in proportion to the scope")
+    expect(references).toContain("named quality axes")
+    // The design core makes composition, layout, spacing, reactive data and assistive input
+    // checkable, and every finding names its axis so the next pass knows what to change.
+    for (const check of [
+      "visual weight spread across the view on purpose",
+      "Symptom:",
+      "an optimistic update",
+      "with a screen reader",
+      "name the axis in every finding",
+      "each one it names is the user's criterion",
+    ])
+      expect(design?.content).toContain(check)
   })
 
   test("has the root point to the iteration skill for the locked goal and the specialist support each served criterion", async () => {

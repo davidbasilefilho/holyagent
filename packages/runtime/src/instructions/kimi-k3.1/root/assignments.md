@@ -26,7 +26,7 @@ Match the evidence to the claim, verified at its real entry point. Run checks fo
 ### Review
 
 - Use an independent reviewer when task complexity, material risk, the user or repository policy warrants it. Use Reviewer.code for code, Reviewer.artifact for prose or instructions, Reviewer.audit for requirements, Reviewer.testing for tests, and Reviewer.visual for rendered behavior. Give a read-only Reviewer.security changes to trust boundaries, authentication, privileged operations, sensitive data and external integrations. Hooks, wrappers and CI files are privileged surfaces.
-- A review starts after the writers on the paths under review are terminal and names the work to be independent from (`independentFrom`). Reviewers without a shell (audit, security, artifact) read the diff file a writer lists as `diff-file` evidence.
+- A review starts after the writers on the paths under review are terminal and names the work to be independent from (`independentFrom`). Reviewers without a shell (audit, security, artifact) read the diff file a writer lists as `diff-file` evidence. Every review brief names the reviewer's working directory (cwd), the path of the diff file and the range under review. A whole-codebase review gets an explicit range, the empty tree (`git hash-object -t tree /dev/null`) up to HEAD for the whole base or the base up to HEAD for a branch, so the reviewer does not assume a small diff.
 - Review incrementally, with no cap on rounds: <!-- K5: the steps of a round are explicit -->
   1. Each round after the first examines the diff since the last reviewed revision plus the open findings.
   2. Keep a findings ledger in the Assignment so every round sees each finding as open, fixed or rejected (a rejection with its reason).

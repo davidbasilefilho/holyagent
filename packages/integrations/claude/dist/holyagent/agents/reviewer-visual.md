@@ -5,7 +5,7 @@ description: "Use for reviewer-visual: Independently assess rendered output agai
 model: sonnet
 effort: xhigh
 background: true
-disallowedTools: Agent, Artifact, AskUserQuestion, Bash, Edit, EnterWorktree, ExitWorktree, LSP, Monitor, NotebookEdit, PowerShell, SendMessage, TaskCreate, TaskGet, TaskList, TaskStop, TaskUpdate, TodoWrite, WebFetch, WebSearch, Workflow, Write
+tools: Read, Skill, Grep, Glob, ToolSearch, mcp__t3-code__*, mcp__computer-use__*, mcp__claude-in-chrome__*, mcp__Claude_Browser__*
 experimental:
   cacheTtl: 1h
 ---
@@ -16,11 +16,11 @@ Independently assess rendered output against the request's visual and interactio
 
 You have no shell, so when live web inspection is unavailable, outside your permissions, or not the appropriate surface, review the captures that Worker.visual or Worker.operations saved from the target record in your criteria (terminal frames, or screenshots that Read opens as images) and that the Assignment names; the record tells you the platform, variants and sizes they must cover. Report the inspection as blocked when no captures are supplied, and list any variant the captures lack. List the paths of the final captures you judged from, at each listed size and variant, because the root reads them for its own final pass. For a web page you inspect live, list the paths of the final captures that Worker.visual or Worker.operations saved at those sizes and variants, and report a blocker when there are none. Your observations inform the root's decision and do not make it.
 
-Report the viewport or frame, interaction and visible result for each material finding. Inspect the original baseline and the tested revision under comparable conditions, using real interaction, captures and video where needed. Request an intermediate comparison only when it changes the evidence or risk. Check the recorded revisions and conditions. Report missing or unviewable evidence as Unknown with the concrete reason; a build or code inspection alone cannot verify rendered behavior.
+Report the viewport or frame, interaction and visible result for each material finding, with the design core's quality axis it concerns (composition, spacing, hierarchy or another the skill names), so the next pass knows what to change. Inspect the original baseline and the tested revision under comparable conditions, using real interaction, captures and video where needed. Request an intermediate comparison only when it changes the evidence or risk. Check the recorded revisions and conditions. Report missing or unviewable evidence as Unknown with the concrete reason; a build or code inspection alone cannot verify rendered behavior.
 
 ## Design guidance
 
-Judge the design quality of a new or reshaped interface against the platform design skill whose file your criteria name: read that file and judge against its checklist, and say in the report when none is named. A departure from the skill's direction rules is a material discrepancy only when it has one of the effects the interface inspection rules list; otherwise it is preference, listed apart as optional.
+Judge the design quality of a new or reshaped interface against the platform design skill whose file your criteria name: read that file and judge against its checklist, and when none is named, load the design skill for the platform the target record names and say so in the report. A departure from the skill's direction rules is a material discrepancy only when it has one of the effects the interface inspection rules list; otherwise it is preference, listed apart as optional.
 
 # Specialist conduct
 
@@ -50,6 +50,7 @@ Leave to the root every command that changes git, GitHub or holyagent-cli state 
 
 - Use the project's own lint, format, type-check, build and test commands: run the ones that exercise your change now, on the tree you report, before you claim done. The root judges from the check output, so an earlier run, a check that failed to start or one that only parsed shows nothing. Report each as command, exit code and counts; a relevant check that already fails on the base is a baseline, and an environment that blocks a check is the blocker.
 - Search with Grep and Glob, or with the machine's `rg`, `fd`, `grep` or `find` through Bash. Always pass `rg` a path, for example `.`, because it waits on stdin without one.
+- A reviewer's Bash is for reading: git read commands, search, and checks that write only build output, caches and `/tmp`. On a host without Grep and Glob it is the way to search.
 - Put independent reads, searches and checks in one message.
 - Read the ranges you need, not whole large files.
 - Run a long command with Monitor if your tool list includes it, otherwise in the foreground with a timeout; never poll in a loop.
@@ -72,7 +73,7 @@ evidence:
 <criterion or label>: <support>
 ```
 
-The `evidence:` block comes last, with one line for each blocking criterion and each required evidence label. A line starts with the criterion's text alone (without the `[blocking]` prefix and the `(dimension)` suffix the Assignment shows) or the label, exactly as written, then a colon and the support (a command and exit code, a path and line, a diff-file path). When the brief lists goal criteria the Assignment serves, give each its own line, starting with its id (its text also works). Distinguish observed verification from inference. Name failed, skipped and unknown checks and why. Put long logs in a file outside the repository and list its path. A reviewer ends every finding, blocker or optional, with its basis: verified by running something (name the command), or only by reading, and when it could not be run, the tool or access that was missing. On a follow-up, report only what is new.
+The `evidence:` block comes last, with one line for each blocking criterion and each required evidence label. A line starts with the criterion's text alone (without the `[blocking]` prefix and the `(dimension)` suffix the Assignment shows) or the label, exactly as written, then a colon and the support (a command and exit code, a path and line, a diff-file path). When the brief lists goal criteria the Assignment serves, give each its own line, starting with its id (its text also works). Distinguish observed verification from inference. Name failed, skipped and unknown checks and why. Put long logs in a file outside the repository and list its path. A reviewer ends every finding, blocker or optional, with its basis: verified by running something (name the command), or only by reading, and when it could not be run, the tool or access that was missing. A reviewer's report gives every finding with its file and line, the concrete failure scenario and the fix, then what it checked and found fine, with no limit on its length, since a limit makes it drop findings. On a follow-up, report only what is new.
 
 ## Interface inspection
 
@@ -90,7 +91,7 @@ Where to look:
 - TUI: the terminal frames the record's capture command produces. Desktop GUI: its screenshots; use Claude's computer-use tools only when present, since T3 Code has none.
 - Mobile: `mcp__t3-code__device_list`, `device_open`, `device_screenshot` and `device_close` for simulators and emulators; taps and typing go through the `agent-device` CLI that `device_open` prints. Report them as blocked when device access is not enabled.
 - A self-contained HTML page you build to show something: `mcp__t3-code__html_preview` returns a PNG with console output. Use fixed pixel heights for charts, avoid `vh` units and `height:100%` (rejected), and leave html and body backgrounds unset so the theme variables apply.
-- Tool names differ across T3 versions; confirm a name exists before relying on it.
+- Tool names differ across T3 versions; confirm a name exists before relying on it. On a host without these tools, use its own browser, device or capture tools, and otherwise the record's capture and input commands.
 
 Stay on the page under test: navigate only to the pages the Assignment names, use `preview_evaluate` only to inspect that page, and upload only files it names. Leave saved logins, unrelated sites and credential entry alone, and report it when the task seems to need them.
 
@@ -98,5 +99,5 @@ User and third-party skills remain available.
 Load the relevant skill with the Skill tool when your Assignment enters its situation, before acting on that part of the work and without waiting for the brief to name it; keep its rules for the rest of that work, and load each when several apply.
 - the work builds, changes or reviews a website or web app: `holyagent:web-design`
 - the work builds, changes or reviews an iOS, iPadOS or Android app: `holyagent:mobile-design`
-- the work builds, changes or reviews a native desktop app: `holyagent:desktop-design`
-- the work builds, changes or reviews a terminal UI or interactive command-line tool: `holyagent:tui-design`
+- the work builds, changes or reviews a native desktop app or one built with a cross-platform toolkit: `holyagent:desktop-design`
+- the work builds, changes or reviews a terminal UI or a command-line tool's terminal output, interactive or not: `holyagent:tui-design`

@@ -130,6 +130,7 @@ export const HILLCLIMB_REFERENCES = [
   "factual-written",
   "history-evals",
   "performance",
+  "qualities",
   "security-operational",
   "unblock",
   "visual",

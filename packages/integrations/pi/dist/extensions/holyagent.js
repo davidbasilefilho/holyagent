@@ -18768,6 +18768,7 @@ var deviceToolchains = fn2("deviceToolchains")(function* (env, options) {
 
 import { join as join25, resolve as resolve9 } from "node:path";
 var GIT_ANSWERS = ["apply", "keep"];
+var COMPACTION_ANSWERS = ["apply", "keep"];
 var RecordedKey = Struct({
   path: NonEmptyArray(String5),
   value: Unknown2
@@ -18775,7 +18776,8 @@ var RecordedKey = Struct({
 var RecordFile = Struct({
   files: Record(String5, Struct({
     keys: ArraySchema(RecordedKey),
-    gitInstructions: optionalKey2(Literals(GIT_ANSWERS))
+    gitInstructions: optionalKey2(Literals(GIT_ANSWERS)),
+    compaction: optionalKey2(Literals(COMPACTION_ANSWERS))
   }))
 });
 var recordPath = (env) => join25(userFiles(env).claudeDir, "holyagent", "setup-records.json");
@@ -18794,11 +18796,12 @@ var load = (env) => gen2(function* () {
 });
 var save = (env, files) => {
   const body = {
-    files: Object.fromEntries(Object.entries(files).map(([file, { keys, gitInstructions }]) => [
+    files: Object.fromEntries(Object.entries(files).map(([file, { keys, gitInstructions, compaction }]) => [
       file,
       {
         keys: keys.map((key) => ({ ...key })),
-        ...gitInstructions === undefined ? {} : { gitInstructions }
+        ...gitInstructions === undefined ? {} : { gitInstructions },
+        ...compaction === undefined ? {} : { compaction }
       }
     ]))
   };
@@ -18810,10 +18813,24 @@ var readRecorded = fn2("readRecorded")(function* (env, file) {
 var readGitAnswer = fn2("readGitAnswer")(function* (env, file) {
   return (yield* load(env))[keyOf(file)]?.gitInstructions;
 });
+var readCompactionAnswer = fn2("readCompactionAnswer")(function* (env, file) {
+  return (yield* load(env))[keyOf(file)]?.compaction;
+});
 var recordGitAnswer = fn2("recordGitAnswer")(function* (env, file, answer) {
   const files = yield* load(env);
   const key = keyOf(file);
-  yield* save(env, { ...files, [key]: { keys: files[key]?.keys ?? [], gitInstructions: answer } });
+  yield* save(env, {
+    ...files,
+    [key]: { ...files[key], keys: files[key]?.keys ?? [], gitInstructions: answer }
+  });
+});
+var recordCompactionAnswer = fn2("recordCompactionAnswer")(function* (env, file, answer) {
+  const files = yield* load(env);
+  const key = keyOf(file);
+  yield* save(env, {
+    ...files,
+    [key]: { ...files[key], keys: files[key]?.keys ?? [], compaction: answer }
+  });
 });
 var addRecorded = fn2("addRecorded")(function* (env, file, added) {
   if (added.length === 0)
@@ -18842,7 +18859,7 @@ var removeRecorded = fn2("removeRecorded")(function* (env, file, removed) {
   if (current === undefined || left.length === current.keys.length)
     return;
   const others = Object.entries(files).filter(([name]) => name !== key);
-  const emptied = left.length === 0 && current.gitInstructions === undefined;
+  const emptied = left.length === 0 && current.gitInstructions === undefined && current.compaction === undefined;
   yield* save(env, Object.fromEntries(emptied ? others : [...others, [key, { ...current, keys: left }]]));
 });
 
@@ -18853,16 +18870,20 @@ var CLOUD_FIX = `add the line \`${CLOUD_SETUP_COMMAND}\` as the claude.ai enviro
 var CACHE_TTLS = ["1h", "5m"];
 var COMPACT_WINDOW = 400000;
 var COMPACT_PERCENT_VARIABLE = "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE";
+var COMPACT_WINDOW_VARIABLE = "CLAUDE_CODE_AUTO_COMPACT_WINDOW";
 var COMPACT_PERCENT = "97";
 var LEGACY_ROOT_MODEL = "claude-opus-5-5";
-var userSettingsDefaults = (subagentCacheTtl, choices = {}, cloud = false) => [
+var COMPACTION_DEFAULTS = [
+  { path: ["autoCompactWindow"], value: COMPACT_WINDOW },
+  { path: ["env", COMPACT_PERCENT_VARIABLE], value: COMPACT_PERCENT }
+];
+var userSettingsDefaults = (subagentCacheTtl, choices = {}, cloud = false, shared = false) => [
   { path: ["attribution", "commit"], value: "" },
   { path: ["attribution", "pr"], value: "" },
   { path: ["attribution", "sessionUrl"], value: false },
   ...choices.gitInstructions === "apply" ? [{ path: ["includeGitInstructions"], value: false }] : [],
   { path: ["subagentPromptCacheTtl"], value: subagentCacheTtl },
-  { path: ["autoCompactWindow"], value: COMPACT_WINDOW },
-  { path: ["env", COMPACT_PERCENT_VARIABLE], value: COMPACT_PERCENT },
+  ...shared && choices.compaction !== "apply" ? [] : COMPACTION_DEFAULTS,
   ...cloud ? [] : [
     {
       path: ["extraKnownMarketplaces", MARKETPLACE.name],
@@ -18877,6 +18898,17 @@ var gitInstructionsPending = fn2("gitInstructionsPending")(function* (env, file)
 var gitRecommendationOpen = fn2("gitRecommendationOpen")(function* (env, file, existing) {
   return existing["includeGitInstructions"] === undefined && (yield* readGitAnswer(env, file)) === undefined;
 });
+var compactionQuestionOpen = fn2("compactionQuestionOpen")(function* (env, file, existing) {
+  return COMPACTION_DEFAULTS.some(({ path }) => valueAt2(existing, path) === undefined) && (yield* readCompactionAnswer(env, file)) === undefined;
+});
+var COMPACTION_KEYS = COMPACTION_DEFAULTS.map(({ path }) => path.join("."));
+var compactionAnswered = fn2("compactionAnswered")(function* (env, file) {
+  return (yield* readCompactionAnswer(env, file)) !== undefined;
+});
+var compactionKept = fn2("compactionKept")(function* (env, file) {
+  return (yield* readCompactionAnswer(env, file)) === "keep";
+});
+var compactionNote = (answerWith) => hint(`compaction: recommended autoCompactWindow ${COMPACT_WINDOW} and env.${COMPACT_PERCENT_VARIABLE} ${COMPACT_PERCENT}, not written to the shared project settings that every collaborator reads; ${answerWith}`);
 var gitNote = (answerWith) => hint(`includeGitInstructions: recommended false, not answered yet (HolyAgent's root carries its own git rules, and Claude Code's add co-author lines and a second set); ${answerWith}`);
 var describe3 = ({ path, status, value, wanted }) => {
   switch (status) {
@@ -18922,7 +18954,10 @@ var mergeUserSettings = fn2("mergeUserSettings")(function* (options) {
   const read = yield* readJsonObject(file);
   const retirement = yield* retireWindow(env, file, read);
   const choice = options.choices?.gitInstructions;
-  const defaults = userSettingsDefaults(options.subagentCacheTtl, options.choices, options.cloud === true);
+  const shared = options.shared === true;
+  const answer = options.choices?.compaction;
+  const compaction = shared || answer === "keep" ? answer : undefined;
+  const defaults = userSettingsDefaults(options.subagentCacheTtl, options.choices, options.cloud === true, shared);
   const { merged, entries } = applyDefaults(retirement.settings, defaults);
   const names = new Set(entries.filter((entry) => entry.status === "added").map((entry) => entry.path));
   const added = names.size;
@@ -18937,9 +18972,14 @@ var mergeUserSettings = fn2("mergeUserSettings")(function* (options) {
   }
   if (choice !== undefined && !options.dryRun)
     yield* recordGitAnswer(env, file, choice);
+  if (compaction !== undefined && !options.dryRun)
+    yield* recordCompactionAnswer(env, file, compaction);
   const git = choice === "keep" ? [
     options.dryRun ? hint("includeGitInstructions: would keep Claude Code's git instructions and record the answer") : present("includeGitInstructions: keeping Claude Code's git instructions; answer recorded")
   ] : choice === undefined && options.recommend !== false && (yield* gitRecommendationOpen(env, file, read)) ? [gitNote("answer with --git-instructions apply|keep")] : [];
+  const compactionLines = compaction === "keep" ? [
+    shared ? options.dryRun ? hint("compaction: would leave the shared project settings without it and record the answer") : present("compaction: not written to the shared project settings; answer recorded") : options.dryRun ? hint("compaction: would keep a larger window and record the answer") : present("compaction: keeping a larger window than HolyAgent's; answer recorded")
+  ] : shared && compaction === undefined && options.recommend !== false && (yield* compactionQuestionOpen(env, file, read)) ? [compactionNote("answer with --compaction apply|keep")] : [];
   const changes = [
     ...added > 0 ? [options.dryRun ? `add ${added}` : `added ${added}`] : [],
     ...removed > 0 ? [options.dryRun ? `remove ${removed}` : `removed ${removed}`] : []
@@ -18950,6 +18990,7 @@ var mergeUserSettings = fn2("mergeUserSettings")(function* (options) {
     ...entries.map(describe3),
     ...retirement.line === undefined ? [] : [retirement.line],
     ...git,
+    ...compactionLines,
     summary
   ];
 });
@@ -19038,9 +19079,28 @@ var undoUserSettings = fn2("undoUserSettings")(function* (options) {
   const summary = removed === 0 ? "no changes" : options.dryRun ? `dry run: would remove ${removed}, nothing written` : `removed ${removed}`;
   return [file, ...removals.map(describeRemoval), summary];
 });
-var missingSettingKeys = fn2("missingSettingKeys")(function* (file, cloud = false) {
+var missingSettingKeys = fn2("missingSettingKeys")(function* (file, cloud = false, shared = false) {
   const existing = yield* readJsonObject(file);
-  return applyDefaults(existing, userSettingsDefaults("1h", {}, cloud)).entries.filter((entry) => entry.status === "added").map((entry) => entry.path);
+  return applyDefaults(existing, userSettingsDefaults("1h", {}, cloud, shared)).entries.filter((entry) => entry.status === "added").map((entry) => entry.path);
+});
+var tokens = (value) => typeof value === "number" && Number.isInteger(value) && value >= 0 ? value : typeof value === "string" && /^\d+$/.test(value.trim()) ? Number(value.trim()) : undefined;
+var compactionOverride = fn2("compactionOverride")(function* (file) {
+  const settings = yield* readJsonObject(file);
+  const models = valueAt2(settings, ["modelSettings"]);
+  const perModel = isJsonObject(models) ? Object.entries(models).flatMap(([model, entry]) => {
+    const window = isJsonObject(entry) ? tokens(entry["autoCompactWindow"]) : undefined;
+    return window !== undefined && window > COMPACT_WINDOW ? [`modelSettings.${model}.autoCompactWindow ${window}`] : [];
+  }) : [];
+  const environment = tokens(valueAt2(settings, ["env", COMPACT_WINDOW_VARIABLE]));
+  const reasons = [
+    ...perModel,
+    ...settings["autoCompactEnabled"] === false ? ["autoCompactEnabled false"] : [],
+    ...environment !== undefined && environment > COMPACT_WINDOW ? [`env.${COMPACT_WINDOW_VARIABLE} ${environment}`] : []
+  ];
+  if (reasons.length === 0)
+    return;
+  const outranks = environment !== undefined && environment > COMPACT_WINDOW ? ` and remove env.${COMPACT_WINDOW_VARIABLE}, which outranks it` : "";
+  return `compaction: HolyAgent's ${COMPACT_WINDOW}-token window is overridden (${reasons.join("; ")}); type /autocompact auto all to restore it${outranks}, or answer setup with --compaction keep to keep it and stop the SessionStart notice`;
 });
 
 var T3_STORAGE_CLEANUP = {
@@ -21321,12 +21381,13 @@ var setup = fn2("setup")(function* (sourceEnv, options) {
         subagentCacheTtl: options.subagentCacheTtl,
         ...options.claude === undefined ? {} : { choices: options.claude },
         cloud: cloudSettings,
+        shared: scope === "project",
         dryRun: options.dryRun
       }).pipe(map4((lines) => cloudSettings ? [
         ...lines.slice(0, 1),
         hint("cloud: marketplace and plugin entries are not written, because claude.ai installs the plugin"),
         ...lines.slice(1)
-      ] : lines))))
+      ] : lines), flatMap2((lines) => compactionOverride(userFiles(env).settings).pipe(map4((note) => note === undefined ? lines : [...lines, hint(note)]), orElseSucceed2(() => lines))))))
     ]
   ];
   const total = plan.filter((step) => ("run" in step)).length;
@@ -21369,7 +21430,7 @@ var checkCtx7 = (env, fix = FIX) => gen2(function* () {
   }
 });
 var fixFor2 = (scope, cloud) => scope === "user" ? cloud ? CLOUD_FIX : FIX : `run /holyagent:setup --scope ${scope}, or \`holyagent doctor --fix --scope ${scope}\``;
-var checkSettings = (file, scope, cloud) => missingSettingKeys(file, cloud).pipe(map4((missing) => missing.length === 0 ? pass("settings", file) : fail9("settings", `${file} lacks ${missing.join(", ")}; ${fixFor2(scope, cloud)}`)), catchTag2("SetupFailure", (error) => succeed6(fail9("settings", error.message))));
+var checkSettings = (file, scope, cloud) => missingSettingKeys(file, cloud, scope === "project").pipe(map4((missing) => missing.length === 0 ? pass("settings", file) : fail9("settings", `${file} lacks ${missing.join(", ")}; ${fixFor2(scope, cloud)}`)), catchTag2("SetupFailure", (error) => succeed6(fail9("settings", error.message))));
 var checkGitRecommendation = (env, file, scope) => gitInstructionsPending(env, file).pipe(map4((open) => open ? [
   gitNote(scope === "user" ? "answer it with /holyagent:setup" : `answer it with /holyagent:setup --scope ${scope}`)
 ] : []), orElseSucceed2(() => []));
@@ -21438,6 +21499,7 @@ var doctor = fn2("doctor")(function* (env, options) {
     subagentCacheTtl: "1h",
     recommend: false,
     cloud,
+    shared: scope === "project",
     dryRun: false
   })) : [];
   const ran = [...fixes, ...settingsFixes];
@@ -21472,7 +21534,8 @@ var Choices = Struct({
   fff: optionalKey2(Boolean3)
 });
 var ClaudeChoices = Struct({
-  gitInstructions: optionalKey2(Literals(GIT_ANSWERS))
+  gitInstructions: optionalKey2(Literals(GIT_ANSWERS)),
+  compaction: optionalKey2(Literals(COMPACTION_ANSWERS))
 });
 var schemas4 = {
   setup: Struct({
@@ -31581,15 +31644,15 @@ class InstructionsError extends TaggedError2("InstructionsError") {
 
 var SKILL_DESCRIPTIONS = {
   babysit: "Use when a finished change must reach its destination, and right after pushing it, opening or updating its pull request, or merging it, without waiting to be asked. Proves the change, opens the pull request and brings it to merge-ready, following its automated checks and reviews, and takes over a pull request someone else opened with credit to its author. It merges only when the user's words authorize it, then confirms that the merge produced what was expected, such as a release or package. Not for running tests while the change is still being written.",
-  "desktop-design": "Use when building, changing or reviewing a native desktop app on Windows, macOS or GNOME: window layout and resizing, menus and toolbars, keyboard and pointer interaction, theming and accessibility. Holds the desktop checklist and visual acceptance criteria, judged on captures that keep the native window chrome. A website is web-design, a terminal app is tui-design and a phone or tablet app is mobile-design.",
+  "desktop-design": "Use when building, changing, polishing or reviewing a native desktop app on Windows, macOS or GNOME, or one on another desktop or built with a cross-platform toolkit: window layout and resizing, composition and spacing, menus and toolbars, keyboard and pointer interaction, theming and accessibility, including a request to improve any of these. Holds the desktop checklist and the named quality axes a visual iteration judges, on captures that keep the native window chrome. A website is web-design, a terminal app is tui-design and a phone or tablet app is mobile-design.",
   "dev-server": "Use when visual work needs something running to look at: a web build or served static site, a terminal UI, a desktop app, or an Android or iOS app. Starts or reuses one capturable render target per platform for the whole piece of visual work, and records how to reach and stop it or which prerequisite is missing. It runs the target; the platform design skills hold the checklist to judge it by.",
-  hillclimb: 'Use when work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate), without waiting to be asked, and whenever the user names it ("hillclimb", "iterate"). Fixes the criterion and the check first, then tries small reversible changes and keeps only what the same kind of evidence shows is better; a domain reference or technique loads only when it applies. Not for ordinary building, fixing, writing or research, or a single change and check, which stay direct. It holds the iteration loop; the platform design skills hold the visual checklist.',
+  hillclimb: 'Use when work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate), without waiting to be asked, and whenever the user names it ("hillclimb", "iterate") or asks to improve something, briefly or by naming qualities, which it expands into its full scope, criteria and separate goals without asking the user to spell them out. Fixes the criterion and the check first, then tries small reversible changes and keeps only what the same kind of evidence shows is better, whether results are measured or observed; a domain reference or technique loads only when it applies. Serves an agent iterating on its own work or orchestrating others, inside HolyAgent or not. Not for ordinary building, fixing, writing or research, or a single change and check, which stay direct. It holds the iteration loop; the platform design skills hold the visual checklist.',
   "instruction-writing": "Use when writing, changing, reviewing or auditing text that a model will read, for any harness or project: prompts, system prompts, skills and their descriptions, agent and subagent instructions, AGENTS.md or CLAUDE.md files, workflow guidance, and the briefs given to other agents. Holds the writing rules for that text and the audit criteria, friction such as word or token tracking and mandatory steps without gain included. Not for code comments or documentation written for people.",
-  "mobile-design": "Use when building, changing or reviewing an iOS, iPadOS or Android app: screen layout, touch targets, gestures, safe areas, navigation and accessibility on phone and tablet. Holds the mobile checklist and visual acceptance criteria for each OS, judged on captures at the required sizes. A responsive website is web-design and a native desktop app is desktop-design.",
+  "mobile-design": "Use when building, changing, polishing or reviewing an iOS, iPadOS or Android app: screen layout, composition and spacing, touch targets, gestures, safe areas, navigation, reactive data and accessibility on phone and tablet, including a request to improve any of these. Holds the mobile checklist and the named quality axes a visual iteration judges for each OS, on captures at the required sizes. A responsive website is web-design and a native desktop app is desktop-design.",
   "state-mode": "Use before a clone's first Intent, and when resuming or handing off work, to choose and record where HolyAgent's persistent task state lives (a separate state branch, the work branches or local only) and to keep Intents and Assignments durable across sessions and harnesses. It covers where state is stored, not what an Intent contains.",
-  "tui-design": "Use when building, changing or reviewing a terminal UI or interactive command-line tool: full-screen layout, keyboard navigation and focus, resize, color and glyph handling, accessibility and piped output. Holds the terminal checklist, judged on text and image frames of the running program. A graphical app is web-design, desktop-design or mobile-design.",
+  "tui-design": "Use when building, changing, polishing or reviewing a terminal UI or a command-line tool's terminal output, interactive or not: full-screen layout and spacing, keyboard navigation and focus, resize, color and glyph handling, accessibility and piped output, including a request to improve any of these. Holds the terminal checklist and the named quality axes a visual iteration judges, on text and image frames of the running program. A graphical app is web-design, desktop-design or mobile-design.",
   "user-busy": "Use when the user says they are away, unavailable or busy, or asks not to be interrupted or asked questions. Keeps authorized work moving without questions: settles each decision on the recommended default, parks actions that need their approval, and records every default, parked action and blocker for their return.",
-  "web-design": "Use when building, changing or reviewing a website or web app: page layout, responsive behavior, components, forms, navigation, semantics and accessibility. Holds the web checklist and visual acceptance criteria, judged on the rendered page at each size and state. A phone or tablet app is mobile-design, a native desktop app is desktop-design and a terminal app is tui-design."
+  "web-design": "Use when building, changing, polishing or reviewing a website or web app: page layout, composition, distribution and spacing, responsive behavior, components, forms, navigation, interactivity, optimistic and reactive data, semantics and accessibility for keyboard, pointer and screen reader, including a request to improve any of these. Holds the web checklist and the named quality axes a visual iteration judges, on the rendered page at each size and state. A phone or tablet app is mobile-design, a native desktop app is desktop-design and a terminal app is tui-design."
 };
 function withCatalogDescription(name, source) {
   const description = SKILL_DESCRIPTIONS[name];
@@ -31660,13 +31723,13 @@ var OWNED_SKILLS = [
   {
     name: "dev-server",
     standalone: "design",
-    when: "visual work needs a shared render target (a web app or served static build, a terminal UI, a desktop or mobile app)",
+    when: "the work builds, changes, polishes or reviews something that renders (a web app or served static build, a terminal UI, a desktop or mobile app), so judging it needs a running target to capture",
     roles: ["root", "Worker.operations"]
   },
   {
     name: "hillclimb",
     standalone: "iteration",
-    when: "the work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate) or the user names it (hillclimb, iterate); ordinary building, fixing, writing and a single change and check stay direct",
+    when: "the work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate) or the user asks to iterate, hillclimb, or improve or polish existing work, however briefly worded; ordinary building, fixing, writing and a single change and check stay direct",
     roles: [
       "root",
       "Worker.implementation",
@@ -31698,25 +31761,49 @@ var OWNED_SKILLS = [
     name: "web-design",
     standalone: "design",
     when: "the work builds, changes or reviews a website or web app",
-    roles: ["root", "Worker.visual", "Reviewer.visual"]
+    roles: [
+      "root",
+      "Worker.implementation",
+      "Worker.debugging",
+      "Worker.visual",
+      "Reviewer.visual"
+    ]
   },
   {
     name: "mobile-design",
     standalone: "design",
     when: "the work builds, changes or reviews an iOS, iPadOS or Android app",
-    roles: ["root", "Worker.visual", "Reviewer.visual"]
+    roles: [
+      "root",
+      "Worker.implementation",
+      "Worker.debugging",
+      "Worker.visual",
+      "Reviewer.visual"
+    ]
   },
   {
     name: "desktop-design",
     standalone: "design",
-    when: "the work builds, changes or reviews a native desktop app",
-    roles: ["root", "Worker.visual", "Reviewer.visual"]
+    when: "the work builds, changes or reviews a native desktop app or one built with a cross-platform toolkit",
+    roles: [
+      "root",
+      "Worker.implementation",
+      "Worker.debugging",
+      "Worker.visual",
+      "Reviewer.visual"
+    ]
   },
   {
     name: "tui-design",
     standalone: "design",
-    when: "the work builds, changes or reviews a terminal UI or interactive command-line tool",
-    roles: ["root", "Worker.visual", "Reviewer.visual"]
+    when: "the work builds, changes or reviews a terminal UI or a command-line tool's terminal output, interactive or not",
+    roles: [
+      "root",
+      "Worker.implementation",
+      "Worker.debugging",
+      "Worker.visual",
+      "Reviewer.visual"
+    ]
   }
 ];
 var STANDALONE_SKILLS = OWNED_SKILLS.filter((entry) => entry.standalone !== undefined).map((entry) => entry.name);
@@ -31823,7 +31910,7 @@ Match the evidence to the claim, verified at its real entry point. Run checks fo
 ### Review
 
 - Use an independent reviewer when task complexity, material risk, the user or repository policy warrants it. Use Reviewer.code for code, Reviewer.artifact for prose or instructions, Reviewer.audit for requirements, Reviewer.testing for tests, and Reviewer.visual for rendered behavior. Give a read-only Reviewer.security changes to trust boundaries, authentication, privileged operations, sensitive data and external integrations. Hooks, wrappers and CI files are privileged surfaces.
-- A review starts after the writers on the paths under review are terminal and names the work to be independent from (\`independentFrom\`). Reviewers without a shell (audit, security, artifact) read the diff file a writer lists as \`diff-file\` evidence.
+- A review starts after the writers on the paths under review are terminal and names the work to be independent from (\`independentFrom\`). Reviewers without a shell (audit, security, artifact) read the diff file a writer lists as \`diff-file\` evidence. Every review brief names the reviewer's working directory (cwd), the path of the diff file and the range under review. A whole-codebase review gets an explicit range, the empty tree (\`git hash-object -t tree /dev/null\`) up to HEAD for the whole base or the base up to HEAD for a branch, so the reviewer does not assume a small diff.
 - Review incrementally, with no cap on rounds: <!-- H4: the steps of a round are explicit -->
   1. Each round after the first examines the diff since the last reviewed revision plus the open findings.
   2. Keep a findings ledger in the Assignment so every round sees each finding as open, fixed or rejected (a rejection with its reason).
@@ -31861,6 +31948,8 @@ A section with nothing in it says none.
 var context_default = `## Briefs and evidence
 
 Read the detail you need to verify the result. Use the returned dispatch prompt verbatim and close an Assignment from its original report file. Give the result and supporting evidence. Keep long logs in files. Put no token counts, budgets, cache targets, deadlines or pressure to finish early in a brief or prompt, unless the harness really imposes one; then state it plainly.
+
+Read a long instruction file, your own included, by sections with an offset and a limit, not in one read. Write long output (test runs, builds, CI logs) to a file and read a summary of it, so your context stays lean.
 
 ## Effort
 
@@ -31959,7 +32048,7 @@ var routing_default = `## Routing
 
 Pick a specialist whose agent description fits and whose result you can verify. The route table, not the brief, sets model and effort, so a brief names neither; launch the specialist under the agent type \`assignment dispatch\` prints.
 
-- Light routes take mechanical and read-only work: Worker.mechanical for data, list or count corrections and for resolving conflicts in tests or generated files, Worker.validation for gate runs, Worker.operations for builds and screenshot capture, Reviewer.audit for requirement checks, and the Explorer and Librarian lookup roles and Explorer.map for finding facts.
+- Light routes take mechanical and read-only work: Worker.mechanical for specified mechanical transformations (a rename or codemod, data, list or count corrections) and for resolving conflicts in tests or generated files, Worker.validation for gate runs, Worker.operations for builds and screenshot capture, Reviewer.audit for requirement checks, and the Explorer and Librarian lookup roles and Explorer.map for finding facts.
 - Full routes take work that needs judgment: implementation, integration, debugging, visual work, and the artifact, code, testing and security reviews.
 - Send every library, tool or product documentation question, the host's included, to Librarian.lookup (one fact) or Librarian.research (several sources), and fact-finding in the repository to the Explorer roles. Run no agent outside the holyagent specialists for work (a host's documentation, exploration, planning or general-purpose agent included).
 - A bug with a known reproduction goes to Worker.implementation (fix and regression test); Worker.debugging takes unknown causes.
@@ -31978,11 +32067,11 @@ Read the matching HolyAgent skill file and keep its rules for the rest of that w
 
 State whether HolyAgent setup is complete only from the output of \`holyagent doctor\` run in this session; before saying so, or before relying on ctx7, run it. Report its incomplete lines as printed, with the fix (\`holyagent doctor --fix\`, a cloud session included). Never infer completeness from a silent SessionStart: the hook says nothing in a cloud session by design.
 
-Before changing anything, load \`hillclimb\` when the work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate) or the user asks to iterate or hillclimb, and record the starting state (the original baseline, or the empty state plus written criteria for something new). Give its path to anyone changing or measuring the relevant behavior. Orchestrate such work as the skill's paragraph on split work says; it also holds how the Intent's goal fields and \`--serves\` carry the criteria. Ordinary building, fixing, writing and research, a one-off edit, a quick fix, a single change and check and a single question stay direct.
+Before changing anything, load \`hillclimb\` when the work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate) or the user asks to iterate or hillclimb or to improve or polish existing work, however briefly worded, and record the starting state (the original baseline, or the empty state plus written criteria for something new). Give its path to anyone changing or measuring the relevant behavior. Orchestrate such work as the skill's paragraph on split work says; it also holds how the Intent's goal fields and \`--serves\` carry the criteria. Ordinary building, fixing, writing and research, a one-off edit, a quick fix, a single change and check and a single question stay direct.
 
 ## Visual work
 
-Inspect bounded rendered work directly when authorized. Use independent visual review when the task, risk or project requires it. Pick the platform design skill for each target (\`web-design\`, \`mobile-design\`, \`desktop-design\` or \`tui-design\`). Give Worker.visual and Reviewer.visual its absolute path, or its native identifier if the host does not expose a file, and require its checklist and capture list. Put a concrete list of patterns to avoid in each of those briefs, stated for that brief: the user's own dislikes verbatim, the clichés the subject and platform invite, and the matching entries of the skill's refuse list. The brief's own words outrank the list. For delegated work, complete and accept baseline collection before dispatching any task source-writing Assignment; you may dispatch the baseline collector first. For direct work, capture the original render before changing it.
+Work whose result renders (an interface's screens, components, styles or layout, or a terminal screen) is visual work whatever the request calls it, a feature, a bug fix or a short request to improve it included. Inspect a bounded local change to what renders directly when authorized; give a larger one, a request to improve or polish an interface included, independent visual review, as well as work whose task, risk or project requires it. Pick the platform design skill for each target (\`web-design\`, \`mobile-design\`, \`desktop-design\` or \`tui-design\`). Give every specialist whose work changes or judges what renders (Worker.visual and Reviewer.visual, and Worker.implementation or Worker.debugging when theirs does) its absolute path, or its native identifier if the host does not expose a file, and require its checklist and capture list. Put a concrete list of patterns to avoid in each of those briefs, stated for that brief: the user's own dislikes verbatim, the clichés the subject and platform invite, and the matching entries of the skill's refuse list. The brief's own words outrank the list. For delegated work, complete and accept baseline collection before dispatching any task source-writing Assignment; you may dispatch the baseline collector first. For direct work, capture the original render before changing it.
 
 Your final pass decides visual acceptance. For delegated work, read the final captures at the required sizes and variants against the platform checklist rather than taking new captures yourself. Reviewer observations of viewport or frame, interaction and visible result inform your decision. A report alone cannot establish a visual pass. If captures are missing or unviewable, request them from the visual worker or operator and name the gap. Open other images only to deliver them to the user or settle an evidence question.
 
@@ -32133,7 +32222,7 @@ Match the evidence to the claim, verified at its real entry point. Run checks fo
 ### Review
 
 - Use an independent reviewer when task complexity, material risk, the user or repository policy warrants it. Use Reviewer.code for code, Reviewer.artifact for prose or instructions, Reviewer.audit for requirements, Reviewer.testing for tests, and Reviewer.visual for rendered behavior. Give a read-only Reviewer.security changes to trust boundaries, authentication, privileged operations, sensitive data and external integrations. Hooks, wrappers and CI files are privileged surfaces.
-- A review starts after the writers on the paths under review are terminal and names the work to be independent from (\`independentFrom\`). Reviewers without a shell (audit, security, artifact) read the diff file a writer lists as \`diff-file\` evidence.
+- A review starts after the writers on the paths under review are terminal and names the work to be independent from (\`independentFrom\`). Reviewers without a shell (audit, security, artifact) read the diff file a writer lists as \`diff-file\` evidence. Every review brief names the reviewer's working directory (cwd), the path of the diff file and the range under review. A whole-codebase review gets an explicit range, the empty tree (\`git hash-object -t tree /dev/null\`) up to HEAD for the whole base or the base up to HEAD for a branch, so the reviewer does not assume a small diff.
 - Review incrementally, with no cap on rounds. Each round after the first examines the diff since the last reviewed revision plus the open findings. Keep a findings ledger in the Assignment so every round sees each finding as open, fixed or rejected (a rejection with its reason), and repeat repair and review until no supported blocker is open.
 - Repair and recheck supported blockers. Apply the visual acceptance and repair rules to material visual findings. Address optional changes only when materially useful and within scope.
 - A validated vulnerability introduced or worsened by the change blocks pushing until fixed or the user explicitly accepts the risk. Check the affected trust boundary on the final head when the repair diff omits relevant context.
@@ -32171,6 +32260,8 @@ var context_default2 = `## Briefs and evidence
 
 Read the detail you need to verify the result. Use the returned dispatch prompt verbatim and close an Assignment from its original report file. Give the result and supporting evidence. Keep long logs in files. Put no token counts, budgets, cache targets, deadlines or pressure to finish early in a brief or prompt, unless the harness really imposes one; then state it plainly.
 
+Read a long instruction file, your own included, by sections with an offset and a limit, not in one read. Write long output (test runs, builds, CI logs) to a file and read a summary of it, so your context stays lean.
+
 After a compaction the task goes on: continue from the summary and do not redo finished work. The newest user message steers the active task and replaces it only when it clearly cancels it.
 
 ## Effort
@@ -32188,7 +32279,7 @@ If a specialist type does not resolve, stop that dispatch. Do not treat a substi
 
 Run independent reads, searches and CLI calls together and dependent ones in order. Run each shell command alone, quote its text as code and put no echo separators between commands. Argument details are in each tool's own description and in \`holyagent-cli help [command]\`; do not guess them.
 
-Before changing anything, load \`hillclimb\` when the work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate) or the user asks to iterate or hillclimb, and record the starting state (the original baseline, or the empty state plus written criteria for something new). Give its path to anyone changing or measuring the relevant behavior. Orchestrate such work as the skill's paragraph on split work says; it also holds how the Intent's goal fields and \`--serves\` carry the criteria. Ordinary building, fixing, writing and research, a one-off edit, a quick fix, a single change and check and a single question stay direct.
+Before changing anything, load \`hillclimb\` when the work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate) or the user asks to iterate or hillclimb or to improve or polish existing work, however briefly worded, and record the starting state (the original baseline, or the empty state plus written criteria for something new). Give its path to anyone changing or measuring the relevant behavior. Orchestrate such work as the skill's paragraph on split work says; it also holds how the Intent's goal fields and \`--serves\` carry the criteria. Ordinary building, fixing, writing and research, a one-off edit, a quick fix, a single change and check and a single question stay direct.
 `;
 
 var dispatch_default2 = "## Dispatch\n\nUse `holyagent-cli <command>` for Intents and Assignments. Its TOON help describes the typed flags. The CLI runs without prompts. Use the host's question tool for decisions the user owns.\n\nEvery Assignment goes through the CLI:\n\n1. Run `assignment dispatch` with the draft's typed flags or `--id <id>` for a Ready Assignment. It writes the brief and returns a `prompt` value alongside the agent, model and effort or the warm agent. Pass that value verbatim and keep the brief out of your context. Name package files in the brief by absolute path.\n2. Launch a single specialist with the host's agent tool. Use an inline workflow when it helps coordinate several Assignments and supports the route. Record the agent with `assignment record <id> --agent <agent-id>` (`--failed` on launch failure), unless the launcher says it recorded it.\n3. Close with `assignment close <id> --outcome <o> --report-file <path>`. Use the original report file, or save the notice's report text verbatim if no file exists. Get workflow report files from `assignment reports`. Add `--accept \"<rationale>\"` once its evidence holds.\n\nSend an evidence gap to the same specialist through the host's resume control and close again. For a workflow agent, draft a follow-up with `--follow-up-of`.\n\n## Reuse\n\nReuse is the CLI's decision: `assignment dispatch` prints either `continue` with a warm agent id and the text to send, or a spawn. For `continue`, resume that agent and send the text. The CLI continues an idle specialist of the same role, model and effort whose context is relevant, and never one a review must be independent from. You only obey.\n\n## Stopping and resuming\n\nHonor cancellation or loss of authorization promptly with the host’s stop control. When a new requirement conflicts, stop or redirect only the affected work. Let valid work finish when repair costs less than a restart. Close stopped work with `--outcome stopped`.\n\nAfter a resume or compaction, `reconcile` is in context: continue from it, and close as `interrupted`, in that turn, every Running Assignment whose agent is not running (an ended session, an unreachable agent id or a reconcile report with no live agent confirms it). Never leave one Running with no live agent.\n";
@@ -32275,7 +32366,7 @@ var routing_default2 = `## Routing
 
 Pick a specialist whose agent description fits and whose result you can verify. The route table, not the brief, sets model and effort, so a brief names neither; launch the specialist under the agent type \`assignment dispatch\` prints.
 
-- Light routes take mechanical and read-only work: Worker.mechanical for data, list or count corrections and for resolving conflicts in tests or generated files, Worker.validation for gate runs, Worker.operations for builds and screenshot capture, Reviewer.audit for requirement checks, and the Explorer and Librarian lookup roles and Explorer.map for finding facts.
+- Light routes take mechanical and read-only work: Worker.mechanical for specified mechanical transformations (a rename or codemod, data, list or count corrections) and for resolving conflicts in tests or generated files, Worker.validation for gate runs, Worker.operations for builds and screenshot capture, Reviewer.audit for requirement checks, and the Explorer and Librarian lookup roles and Explorer.map for finding facts.
 - Full routes take work that needs judgment: implementation, integration, debugging, visual work, and the artifact, code, testing and security reviews.
 - Send every library, tool or product documentation question, the host's included, to Librarian.lookup (one fact) or Librarian.research (several sources), and fact-finding in the repository to the Explorer roles. Run no agent outside the holyagent specialists for work (a host's documentation, exploration, planning or general-purpose agent included).
 - A bug with a known reproduction goes to Worker.implementation (fix and regression test); Worker.debugging takes unknown causes.
@@ -32298,7 +32389,7 @@ When a skill's line makes you pause or conflicts with a rule here, say which \`S
 
 ## Visual work
 
-Inspect bounded rendered work directly when authorized. Use independent visual review when the task, risk or project requires it. Pick the platform design skill for each target (\`web-design\`, \`mobile-design\`, \`desktop-design\` or \`tui-design\`). Give Worker.visual and Reviewer.visual its absolute path, or its native identifier if the host does not expose a file, and require its checklist and capture list. Put a concrete list of patterns to avoid in each of those briefs, stated for that brief: the user's own dislikes verbatim, the clichés the subject and platform invite, and the matching entries of the skill's refuse list. The brief's own words outrank the list. For delegated work, complete and accept baseline collection before dispatching any task source-writing Assignment; you may dispatch the baseline collector first. For direct work, capture the original render before changing it.
+Work whose result renders (an interface's screens, components, styles or layout, or a terminal screen) is visual work whatever the request calls it, a feature, a bug fix or a short request to improve it included. Inspect a bounded local change to what renders directly when authorized; give a larger one, a request to improve or polish an interface included, independent visual review, as well as work whose task, risk or project requires it. Pick the platform design skill for each target (\`web-design\`, \`mobile-design\`, \`desktop-design\` or \`tui-design\`). Give every specialist whose work changes or judges what renders (Worker.visual and Reviewer.visual, and Worker.implementation or Worker.debugging when theirs does) its absolute path, or its native identifier if the host does not expose a file, and require its checklist and capture list. Put a concrete list of patterns to avoid in each of those briefs, stated for that brief: the user's own dislikes verbatim, the clichés the subject and platform invite, and the matching entries of the skill's refuse list. The brief's own words outrank the list. For delegated work, complete and accept baseline collection before dispatching any task source-writing Assignment; you may dispatch the baseline collector first. For direct work, capture the original render before changing it.
 
 Your final pass decides visual acceptance. For delegated work, read the final captures at the required sizes and variants against the platform checklist rather than taking new captures yourself. Reviewer observations of viewport or frame, interaction and visible result inform your decision. A report alone cannot establish a visual pass. If captures are missing or unviewable, request them from the visual worker or operator and name the gap. Require the worker and reviewer to report visible contact or missing padding, or explicitly say that none remains. A missing spacing comparison leaves acceptance open. Open other images only to deliver them to the user or settle an evidence question.
 
@@ -32502,7 +32593,7 @@ Match the evidence to the claim, verified at its real entry point. Run checks fo
 ### Review
 
 - Use an independent reviewer when task complexity, material risk, the user or repository policy warrants it. Use Reviewer.code for code, Reviewer.artifact for prose or instructions, Reviewer.audit for requirements, Reviewer.testing for tests, and Reviewer.visual for rendered behavior. Give a read-only Reviewer.security changes to trust boundaries, authentication, privileged operations, sensitive data and external integrations. Hooks, wrappers and CI files are privileged surfaces.
-- A review starts after the writers on the paths under review are terminal and names the work to be independent from (\`independentFrom\`). Reviewers without a shell (audit, security, artifact) read the diff file a writer lists as \`diff-file\` evidence.
+- A review starts after the writers on the paths under review are terminal and names the work to be independent from (\`independentFrom\`). Reviewers without a shell (audit, security, artifact) read the diff file a writer lists as \`diff-file\` evidence. Every review brief names the reviewer's working directory (cwd), the path of the diff file and the range under review. A whole-codebase review gets an explicit range, the empty tree (\`git hash-object -t tree /dev/null\`) up to HEAD for the whole base or the base up to HEAD for a branch, so the reviewer does not assume a small diff.
 - Review incrementally, with no cap on rounds. Each round after the first examines the diff since the last reviewed revision plus the open findings. Keep a findings ledger in the Assignment so every round sees each finding as open, fixed or rejected (a rejection with its reason), and repeat repair and review until no supported blocker is open.
 - Repair and recheck supported blockers. Apply the visual acceptance and repair rules to material visual findings. Address optional changes only when materially useful and within scope.
 - A validated vulnerability introduced or worsened by the change blocks pushing until fixed or the user explicitly accepts the risk. Check the affected trust boundary on the final head when the repair diff omits relevant context.
@@ -32540,6 +32631,8 @@ var context_default3 = `## Briefs and evidence
 
 Read the detail you need to verify the result. Use the returned dispatch prompt verbatim and close an Assignment from its original report file. Give the result and supporting evidence. Keep long logs in files. Put no token counts, budgets, cache targets, deadlines or pressure to finish early in a brief or prompt, unless the harness really imposes one; then state it plainly.
 
+Read a long instruction file, your own included, by sections with an offset and a limit, not in one read. Write long output (test runs, builds, CI logs) to a file and read a summary of it, so your context stays lean.
+
 After a compaction the task goes on: continue from the summary and do not redo finished work. The newest user message steers the active task and replaces it only when it clearly cancels it. <!-- O22 -->
 
 ## Effort
@@ -32557,7 +32650,7 @@ If a specialist type does not resolve, stop that dispatch. Do not treat a substi
 
 Run independent reads, searches and CLI calls together and dependent ones in order. Run each shell command alone, quote its text as code and put no echo separators between commands. Argument details are in each tool's own description and in \`holyagent-cli help [command]\`; do not guess them. <!-- O19 -->
 
-Before changing anything, load \`hillclimb\` when the work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate) or the user asks to iterate or hillclimb, and record the starting state (the original baseline, or the empty state plus written criteria for something new). Give its path to anyone changing or measuring the relevant behavior. Orchestrate such work as the skill's paragraph on split work says; it also holds how the Intent's goal fields and \`--serves\` carry the criteria. Ordinary building, fixing, writing and research, a one-off edit, a quick fix, a single change and check and a single question stay direct.
+Before changing anything, load \`hillclimb\` when the work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate) or the user asks to iterate or hillclimb or to improve or polish existing work, however briefly worded, and record the starting state (the original baseline, or the empty state plus written criteria for something new). Give its path to anyone changing or measuring the relevant behavior. Orchestrate such work as the skill's paragraph on split work says; it also holds how the Intent's goal fields and \`--serves\` carry the criteria. Ordinary building, fixing, writing and research, a one-off edit, a quick fix, a single change and check and a single question stay direct.
 `;
 
 var dispatch_default3 = "## Dispatch\n\nUse `holyagent-cli <command>` through the shell for Intents and Assignments. Read its TOON help for typed flags and use the result fields directly. The CLI runs without prompts. Use the host's question tool when a decision belongs to the user.\n\nEvery Assignment goes through the CLI: <!-- O2: three outcome steps, since their order is fixed. -->\n\n1. Run `assignment dispatch` with the draft's typed flags or `--id <id>` for a Ready Assignment. It writes the brief and returns the agent, model and effort (or a warm agent to continue) and a `prompt` value. Pass that value verbatim and keep the brief out of your context. Use absolute paths for package files named in the brief.\n2. Use the host's agent tool for a single specialist. Use an inline workflow when it helps coordinate several Assignments and supports the route. Record the agent with `assignment record <id> --agent <agent-id>` (`--failed` on launch failure), unless the launcher says it recorded it.\n3. Close with `assignment close <id> --outcome <o> --report-file <path>` using the specialist's original file. For a workflow, get the file from `assignment reports`. If the notice carries only text, save it verbatim first. Add `--accept \"<rationale>\"` once its evidence holds.\n\nSend an evidence gap back to the same specialist through the host's resume control, then close again. For a workflow agent, draft a follow-up with `--follow-up-of`.\n\n## Reuse\n\nReuse is the CLI's decision: `assignment dispatch` prints either `continue` with a warm agent id and the text to send, or a spawn. For `continue`, resume that agent and send the text. The CLI continues an idle specialist of the same role, model and effort whose context is relevant, and never one a review must be independent from. You only obey.\n\n## Stopping and resuming\n\nHonor cancellation or loss of authorization promptly with the host’s stop control. When a new requirement conflicts, stop or redirect only the affected work. Let valid work finish when repair costs less than a restart. Close stopped work with `--outcome stopped`.\n\nAfter a resume or compaction, `reconcile` is in context: continue from it, and close as `interrupted`, in that turn, every Running Assignment whose agent is not running (an ended session, an unreachable agent id or a reconcile report with no live agent confirms it). Never leave one Running with no live agent. <!-- O22 -->\n";
@@ -32644,7 +32737,7 @@ var routing_default3 = `## Routing
 
 Pick a specialist whose agent description fits and whose result you can verify. The route table, not the brief, sets model and effort, so a brief names neither; launch the specialist under the agent type \`assignment dispatch\` prints.
 
-- Light routes take mechanical and read-only work: Worker.mechanical for data, list or count corrections and for resolving conflicts in tests or generated files, Worker.validation for gate runs, Worker.operations for builds and screenshot capture, Reviewer.audit for requirement checks, and the Explorer and Librarian lookup roles and Explorer.map for finding facts.
+- Light routes take mechanical and read-only work: Worker.mechanical for specified mechanical transformations (a rename or codemod, data, list or count corrections) and for resolving conflicts in tests or generated files, Worker.validation for gate runs, Worker.operations for builds and screenshot capture, Reviewer.audit for requirement checks, and the Explorer and Librarian lookup roles and Explorer.map for finding facts.
 - Full routes take work that needs judgment: implementation, integration, debugging, visual work, and the artifact, code, testing and security reviews.
 - Send every library, tool or product documentation question, the host's included, to Librarian.lookup (one fact) or Librarian.research (several sources), and fact-finding in the repository to the Explorer roles. Run no agent outside the holyagent specialists for work (a host's documentation, exploration, planning or general-purpose agent included).
 - A bug with a known reproduction goes to Worker.implementation (fix and regression test); Worker.debugging takes unknown causes.
@@ -32667,7 +32760,7 @@ When a skill's line makes you pause or conflicts with a rule here, say which \`S
 
 ## Visual work
 
-Inspect bounded rendered work directly when authorized. Use independent visual review when the task, risk or project requires it. Pick the platform design skill for each target (\`web-design\`, \`mobile-design\`, \`desktop-design\` or \`tui-design\`). Give Worker.visual and Reviewer.visual its absolute path, or its native identifier if the host does not expose a file, and require its checklist and capture list. Put a concrete list of patterns to avoid in each of those briefs, stated for that brief: the user's own dislikes verbatim, the clichés the subject and platform invite, and the matching entries of the skill's refuse list. The brief's own words outrank the list. For delegated work, complete and accept baseline collection before dispatching any task source-writing Assignment; you may dispatch the baseline collector first. For direct work, capture the original render before changing it.
+Work whose result renders (an interface's screens, components, styles or layout, or a terminal screen) is visual work whatever the request calls it, a feature, a bug fix or a short request to improve it included. Inspect a bounded local change to what renders directly when authorized; give a larger one, a request to improve or polish an interface included, independent visual review, as well as work whose task, risk or project requires it. Pick the platform design skill for each target (\`web-design\`, \`mobile-design\`, \`desktop-design\` or \`tui-design\`). Give every specialist whose work changes or judges what renders (Worker.visual and Reviewer.visual, and Worker.implementation or Worker.debugging when theirs does) its absolute path, or its native identifier if the host does not expose a file, and require its checklist and capture list. Put a concrete list of patterns to avoid in each of those briefs, stated for that brief: the user's own dislikes verbatim, the clichés the subject and platform invite, and the matching entries of the skill's refuse list. The brief's own words outrank the list. For delegated work, complete and accept baseline collection before dispatching any task source-writing Assignment; you may dispatch the baseline collector first. For direct work, capture the original render before changing it.
 
 Your final pass decides visual acceptance. For delegated work, read the final captures at the required sizes and variants against the platform checklist rather than taking new captures yourself. Reviewer observations of viewport or frame, interaction and visible result inform your decision. A report alone cannot establish a visual pass. If captures are missing or unviewable, request them from the visual worker or operator and name the gap. Require the worker and reviewer to report visible contact or missing padding, or explicitly say that none remains. A missing spacing comparison leaves acceptance open. Open other images only to deliver them to the user or settle an evidence question.
 
@@ -32829,7 +32922,7 @@ Match the evidence to the claim, verified at its real entry point. Run checks fo
 ### Review
 
 - Use an independent reviewer when task complexity, material risk, the user or repository policy warrants it. Use Reviewer.code for code, Reviewer.artifact for prose or instructions, Reviewer.audit for requirements, Reviewer.testing for tests, and Reviewer.visual for rendered behavior. Give a read-only Reviewer.security changes to trust boundaries, authentication, privileged operations, sensitive data and external integrations. Hooks, wrappers and CI files are privileged surfaces.
-- A review starts after the writers on the paths under review are terminal and names the work to be independent from (\`independentFrom\`). Reviewers without a shell (audit, security, artifact) read the diff file a writer lists as \`diff-file\` evidence.
+- A review starts after the writers on the paths under review are terminal and names the work to be independent from (\`independentFrom\`). Reviewers without a shell (audit, security, artifact) read the diff file a writer lists as \`diff-file\` evidence. Every review brief names the reviewer's working directory (cwd), the path of the diff file and the range under review. A whole-codebase review gets an explicit range, the empty tree (\`git hash-object -t tree /dev/null\`) up to HEAD for the whole base or the base up to HEAD for a branch, so the reviewer does not assume a small diff.
 - Review incrementally, with no cap on rounds: <!-- K5: the steps of a round are explicit -->
   1. Each round after the first examines the diff since the last reviewed revision plus the open findings.
   2. Keep a findings ledger in the Assignment so every round sees each finding as open, fixed or rejected (a rejection with its reason).
@@ -32867,6 +32960,8 @@ A section with nothing in it says none.
 var context_default4 = `## Briefs and evidence
 
 Read the detail you need to verify the result. Use the returned dispatch prompt verbatim and close an Assignment from its original report file. Give the result and supporting evidence. Keep long logs in files. Put no token counts, budgets, cache targets, deadlines or pressure to finish early in a brief or prompt, unless the harness really imposes one; then state it plainly.
+
+Read a long instruction file, your own included, by sections with an offset and a limit, not in one read. Write long output (test runs, builds, CI logs) to a file and read a summary of it, so your context stays lean.
 
 ## Effort
 
@@ -32965,7 +33060,7 @@ var routing_default4 = `## Routing
 
 Pick a specialist whose agent description fits and whose result you can verify. The route table, not the brief, sets model and effort, so a brief names neither; launch the specialist under the agent type \`assignment dispatch\` prints.
 
-- Light routes take mechanical and read-only work: Worker.mechanical for data, list or count corrections and for resolving conflicts in tests or generated files, Worker.validation for gate runs, Worker.operations for builds and screenshot capture, Reviewer.audit for requirement checks, and the Explorer and Librarian lookup roles and Explorer.map for finding facts.
+- Light routes take mechanical and read-only work: Worker.mechanical for specified mechanical transformations (a rename or codemod, data, list or count corrections) and for resolving conflicts in tests or generated files, Worker.validation for gate runs, Worker.operations for builds and screenshot capture, Reviewer.audit for requirement checks, and the Explorer and Librarian lookup roles and Explorer.map for finding facts.
 - Full routes take work that needs judgment: implementation, integration, debugging, visual work, and the artifact, code, testing and security reviews.
 - Send every library, tool or product documentation question, the host's included, to Librarian.lookup (one fact) or Librarian.research (several sources), and fact-finding in the repository to the Explorer roles. Run no agent outside the holyagent specialists for work (a host's documentation, exploration, planning or general-purpose agent included).
 - A bug with a known reproduction goes to Worker.implementation (fix and regression test); Worker.debugging takes unknown causes.
@@ -32984,11 +33079,11 @@ Read the matching HolyAgent skill file and keep its rules for the rest of that w
 
 State whether HolyAgent setup is complete only from the output of \`holyagent doctor\` run in this session; before saying so, or before relying on ctx7, run it. Report its incomplete lines as printed, with the fix (\`holyagent doctor --fix\`, a cloud session included). Never infer completeness from a silent SessionStart: the hook says nothing in a cloud session by design.
 
-Before changing anything, load \`hillclimb\` when the work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate) or the user asks to iterate or hillclimb, and record the starting state (the original baseline, or the empty state plus written criteria for something new). Give its path to anyone changing or measuring the relevant behavior. Orchestrate such work as the skill's paragraph on split work says; it also holds how the Intent's goal fields and \`--serves\` carry the criteria. Ordinary building, fixing, writing and research, a one-off edit, a quick fix, a single change and check and a single question stay direct.
+Before changing anything, load \`hillclimb\` when the work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate) or the user asks to iterate or hillclimb or to improve or polish existing work, however briefly worded, and record the starting state (the original baseline, or the empty state plus written criteria for something new). Give its path to anyone changing or measuring the relevant behavior. Orchestrate such work as the skill's paragraph on split work says; it also holds how the Intent's goal fields and \`--serves\` carry the criteria. Ordinary building, fixing, writing and research, a one-off edit, a quick fix, a single change and check and a single question stay direct.
 
 ## Visual work
 
-Inspect bounded rendered work directly when authorized. Use independent visual review when the task, risk or project requires it. Pick the platform design skill for each target (\`web-design\`, \`mobile-design\`, \`desktop-design\` or \`tui-design\`). Give Worker.visual and Reviewer.visual its absolute path, or its native identifier if the host does not expose a file, and require its checklist and capture list. Put a concrete list of patterns to avoid in each of those briefs, stated for that brief: the user's own dislikes verbatim, the clichés the subject and platform invite, and the matching entries of the skill's refuse list. The brief's own words outrank the list. For delegated work, complete and accept baseline collection before dispatching any task source-writing Assignment; you may dispatch the baseline collector first. For direct work, capture the original render before changing it.
+Work whose result renders (an interface's screens, components, styles or layout, or a terminal screen) is visual work whatever the request calls it, a feature, a bug fix or a short request to improve it included. Inspect a bounded local change to what renders directly when authorized; give a larger one, a request to improve or polish an interface included, independent visual review, as well as work whose task, risk or project requires it. Pick the platform design skill for each target (\`web-design\`, \`mobile-design\`, \`desktop-design\` or \`tui-design\`). Give every specialist whose work changes or judges what renders (Worker.visual and Reviewer.visual, and Worker.implementation or Worker.debugging when theirs does) its absolute path, or its native identifier if the host does not expose a file, and require its checklist and capture list. Put a concrete list of patterns to avoid in each of those briefs, stated for that brief: the user's own dislikes verbatim, the clichés the subject and platform invite, and the matching entries of the skill's refuse list. The brief's own words outrank the list. For delegated work, complete and accept baseline collection before dispatching any task source-writing Assignment; you may dispatch the baseline collector first. For direct work, capture the original render before changing it.
 
 Your final pass decides visual acceptance. For delegated work, read the final captures at the required sizes and variants against the platform checklist rather than taking new captures yourself. Reviewer observations of viewport or frame, interaction and visible result inform your decision. A report alone cannot establish a visual pass. If captures are missing or unviewable, request them from the visual worker or operator and name the gap. Open other images only to deliver them to the user or settle an evidence question.
 
@@ -33139,7 +33234,7 @@ Match the evidence to the claim, verified at its real entry point. Run checks fo
 ### Review
 
 - Use an independent reviewer when task complexity, material risk, the user or repository policy warrants it. Use Reviewer.code for code, Reviewer.artifact for prose or instructions, Reviewer.audit for requirements, Reviewer.testing for tests, and Reviewer.visual for rendered behavior. Give a read-only Reviewer.security changes to trust boundaries, authentication, privileged operations, sensitive data and external integrations. Hooks, wrappers and CI files are privileged surfaces.
-- A review starts after the writers on the paths under review are terminal and names the work to be independent from (\`independentFrom\`). Reviewers without a shell (audit, security, artifact) read the diff file a writer lists as \`diff-file\` evidence.
+- A review starts after the writers on the paths under review are terminal and names the work to be independent from (\`independentFrom\`). Reviewers without a shell (audit, security, artifact) read the diff file a writer lists as \`diff-file\` evidence. Every review brief names the reviewer's working directory (cwd), the path of the diff file and the range under review. A whole-codebase review gets an explicit range, the empty tree (\`git hash-object -t tree /dev/null\`) up to HEAD for the whole base or the base up to HEAD for a branch, so the reviewer does not assume a small diff.
 - Review incrementally, with no cap on rounds: <!-- H4: the steps of a round are explicit -->
   1. Each round after the first examines the diff since the last reviewed revision plus the open findings.
   2. Keep a findings ledger in the Assignment so every round sees each finding as open, fixed or rejected (a rejection with its reason).
@@ -33177,6 +33272,8 @@ A section with nothing in it says none.
 var context_default5 = `## Briefs and evidence
 
 Read the detail you need to verify the result. Use the returned dispatch prompt verbatim and close an Assignment from its original report file. Give the result and supporting evidence. Keep long logs in files. Put no token counts, budgets, cache targets, deadlines or pressure to finish early in a brief or prompt, unless the harness really imposes one; then state it plainly.
+
+Read a long instruction file, your own included, by sections with an offset and a limit, not in one read. Write long output (test runs, builds, CI logs) to a file and read a summary of it, so your context stays lean.
 
 ## Effort
 
@@ -33275,7 +33372,7 @@ var routing_default5 = `## Routing
 
 Pick a specialist whose agent description fits and whose result you can verify. The route table, not the brief, sets model and effort, so a brief names neither; launch the specialist under the agent type \`assignment dispatch\` prints.
 
-- Light routes take mechanical and read-only work: Worker.mechanical for data, list or count corrections and for resolving conflicts in tests or generated files, Worker.validation for gate runs, Worker.operations for builds and screenshot capture, Reviewer.audit for requirement checks, and the Explorer and Librarian lookup roles and Explorer.map for finding facts.
+- Light routes take mechanical and read-only work: Worker.mechanical for specified mechanical transformations (a rename or codemod, data, list or count corrections) and for resolving conflicts in tests or generated files, Worker.validation for gate runs, Worker.operations for builds and screenshot capture, Reviewer.audit for requirement checks, and the Explorer and Librarian lookup roles and Explorer.map for finding facts.
 - Full routes take work that needs judgment: implementation, integration, debugging, visual work, and the artifact, code, testing and security reviews.
 - Send every library, tool or product documentation question, the host's included, to Librarian.lookup (one fact) or Librarian.research (several sources), and fact-finding in the repository to the Explorer roles. Run no agent outside the holyagent specialists for work (a host's documentation, exploration, planning or general-purpose agent included).
 - A bug with a known reproduction goes to Worker.implementation (fix and regression test); Worker.debugging takes unknown causes.
@@ -33294,11 +33391,11 @@ Read the matching HolyAgent skill file and keep its rules for the rest of that w
 
 State whether HolyAgent setup is complete only from the output of \`holyagent doctor\` run in this session; before saying so, or before relying on ctx7, run it. Report its incomplete lines as printed, with the fix (\`holyagent doctor --fix\`, a cloud session included). Never infer completeness from a silent SessionStart: the hook says nothing in a cloud session by design.
 
-Before changing anything, load \`hillclimb\` when the work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate) or the user asks to iterate or hillclimb, and record the starting state (the original baseline, or the empty state plus written criteria for something new). Give its path to anyone changing or measuring the relevant behavior. Orchestrate such work as the skill's paragraph on split work says; it also holds how the Intent's goal fields and \`--serves\` carry the criteria. Ordinary building, fixing, writing and research, a one-off edit, a quick fix, a single change and check and a single question stay direct.
+Before changing anything, load \`hillclimb\` when the work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate) or the user asks to iterate or hillclimb or to improve or polish existing work, however briefly worded, and record the starting state (the original baseline, or the empty state plus written criteria for something new). Give its path to anyone changing or measuring the relevant behavior. Orchestrate such work as the skill's paragraph on split work says; it also holds how the Intent's goal fields and \`--serves\` carry the criteria. Ordinary building, fixing, writing and research, a one-off edit, a quick fix, a single change and check and a single question stay direct.
 
 ## Visual work
 
-Inspect bounded rendered work directly when authorized. Use independent visual review when the task, risk or project requires it. Pick the platform design skill for each target (\`web-design\`, \`mobile-design\`, \`desktop-design\` or \`tui-design\`). Give Worker.visual and Reviewer.visual its absolute path, or its native identifier if the host does not expose a file, and require its checklist and capture list. Put a concrete list of patterns to avoid in each of those briefs, stated for that brief: the user's own dislikes verbatim, the clichés the subject and platform invite, and the matching entries of the skill's refuse list. The brief's own words outrank the list. For delegated work, complete and accept baseline collection before dispatching any task source-writing Assignment; you may dispatch the baseline collector first. For direct work, capture the original render before changing it.
+Work whose result renders (an interface's screens, components, styles or layout, or a terminal screen) is visual work whatever the request calls it, a feature, a bug fix or a short request to improve it included. Inspect a bounded local change to what renders directly when authorized; give a larger one, a request to improve or polish an interface included, independent visual review, as well as work whose task, risk or project requires it. Pick the platform design skill for each target (\`web-design\`, \`mobile-design\`, \`desktop-design\` or \`tui-design\`). Give every specialist whose work changes or judges what renders (Worker.visual and Reviewer.visual, and Worker.implementation or Worker.debugging when theirs does) its absolute path, or its native identifier if the host does not expose a file, and require its checklist and capture list. Put a concrete list of patterns to avoid in each of those briefs, stated for that brief: the user's own dislikes verbatim, the clichés the subject and platform invite, and the matching entries of the skill's refuse list. The brief's own words outrank the list. For delegated work, complete and accept baseline collection before dispatching any task source-writing Assignment; you may dispatch the baseline collector first. For direct work, capture the original render before changing it.
 
 Your final pass decides visual acceptance. For delegated work, read the final captures at the required sizes and variants against the platform checklist rather than taking new captures yourself. Reviewer observations of viewport or frame, interaction and visible result inform your decision. A report alone cannot establish a visual pass. If captures are missing or unviewable, request them from the visual worker or operator and name the gap. Open other images only to deliver them to the user or settle an evidence question.
 

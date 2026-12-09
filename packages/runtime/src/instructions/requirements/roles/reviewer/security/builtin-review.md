@@ -1,0 +1,1 @@
+- R-RS-WHOLE: When the Assignment gives an explicit range for a whole-codebase review (the empty tree to HEAD for the whole base, or the base to HEAD for a branch), review that range in full rather than assuming a small diff.

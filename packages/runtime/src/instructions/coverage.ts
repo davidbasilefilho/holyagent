@@ -59,7 +59,7 @@ const EXISTING_COVERAGE = {
     },
     "R-HILLCLIMB-STOP": {
       section: "skills/hillclimb/SKILL.md",
-      phrase: "after two consecutive trials without a meaningful gain",
+      phrase: "when further trials stop bringing a meaningful gain",
     },
     "R-HILLCLIMB-VISUAL": {
       section: "skills/hillclimb/references/visual.md",
@@ -450,7 +450,7 @@ const EXISTING_COVERAGE = {
     },
     "R-HILLCLIMB-STOP": {
       section: "skills/hillclimb/SKILL.md",
-      phrase: "after two consecutive trials without a meaningful gain",
+      phrase: "when further trials stop bringing a meaningful gain",
     },
     "R-HILLCLIMB-VISUAL": {
       section: "skills/hillclimb/references/visual.md",
@@ -857,7 +857,7 @@ const EXISTING_COVERAGE = {
     },
     "R-HILLCLIMB-STOP": {
       section: "skills/hillclimb/SKILL.md",
-      phrase: "after two consecutive trials without a meaningful gain",
+      phrase: "when further trials stop bringing a meaningful gain",
     },
     "R-HILLCLIMB-VISUAL": {
       section: "skills/hillclimb/references/visual.md",
@@ -1381,6 +1381,34 @@ const CONSOLIDATED = {
   },
 } as const satisfies Record<string, Coverage>
 
+/** The design core's named quality axes and the hillclimb rules that judge and expand them. */
+const QUALITY_AXES_COVERAGE = {
+  "R-DESIGN-COMPOSITION": {
+    section: "design-core/core.md",
+    phrase: "visual weight spread across the view on purpose",
+  },
+  "R-DESIGN-REACTIVE": {
+    section: "design-core/core.md",
+    phrase: "rolls back with an inline error and a way to retry",
+  },
+  "R-DESIGN-ACCESS": {
+    section: "design-core/core.md",
+    phrase: "by pointer alone where the platform has one, and with a screen reader",
+  },
+  "R-HILLCLIMB-QUALITIES": {
+    section: HILLCLIMB,
+    phrase: "each named quality is a user criterion with its own check",
+  },
+  "R-HILLCLIMB-EXPAND": {
+    section: HILLCLIMB,
+    phrase: "Expand a short request into its full criteria yourself",
+  },
+  "R-HILLCLIMB-QUALITY-LISTS": {
+    section: HILLCLIMB_REFERENCE("qualities"),
+    phrase: "A surface named without a narrower scope means all of it",
+  },
+} as const satisfies Record<string, Coverage>
+
 /** The librarians' web tools, which each harness names in its own words. */
 const LIBRARIAN_WEB = {
   "claude-5.5": {
@@ -1469,6 +1497,38 @@ const ANSWER_COVERAGE = {
 const ORCHESTRATION_COVERAGE = {
   "R-PARALLEL": { section: "root/assignments.md", phrase: "each writer in its own git worktree" },
   "R-PARALLEL-PLAN": { section: "root/stack-plan.md", phrase: "one owner per wave" },
+  "R-RC-WHOLE": {
+    section: "roles/reviewer/code/range.md",
+    phrase: "A whole-codebase review names an explicit range",
+  },
+  "R-RC-LIBRARY-CHECK": {
+    section: "roles/reviewer/code/range.md",
+    phrase: "throwaway script under `/tmp`",
+  },
+  "R-RS-WHOLE": {
+    section: "roles/reviewer/security/builtin-review.md",
+    phrase: "A whole-codebase review names an explicit range",
+  },
+  "R-RAU-WHOLE": {
+    section: "roles/reviewer/audit/method.md",
+    phrase: "A whole-codebase audit names an explicit range",
+  },
+  "R-S-REVIEW-REPORT": {
+    section: "specialist/report.md",
+    phrase: "with no limit on its length",
+  },
+  "R-REVIEW-BRIEF": {
+    section: "root/assignments.md",
+    phrase: "names the reviewer's working directory (cwd)",
+  },
+  "R-CTX-SECTIONS": {
+    section: "root/context.md",
+    phrase: "by sections with an offset and a limit",
+  },
+  "R-CTX-LOGS": {
+    section: "root/context.md",
+    phrase: "to a file and read a summary of it",
+  },
   "R-PARALLEL-CHECKS": { section: "root/assignments.md", phrase: "heavy-check lease" },
   "R-WORKFLOW-WHEN": { section: "root/workflows.md", phrase: "take the route it recommends" },
   "R-ADAPT-FLOW": {
@@ -2093,6 +2153,7 @@ const KIMI_BASED = {
   ...DELIVERY_COVERAGE,
   ...ANSWER_COVERAGE,
   ...ORCHESTRATION_COVERAGE,
+  ...QUALITY_AXES_COVERAGE,
   ...PI_TOOL_NAMES,
   "R-PERFORMANCE-ROUTE": {
     section: "root/skills.md",
@@ -2119,6 +2180,7 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     ...DELIVERY_COVERAGE,
     ...ANSWER_COVERAGE,
     ...ORCHESTRATION_COVERAGE,
+    ...QUALITY_AXES_COVERAGE,
     ...PI_TOOL_NAMES,
     ...LIBRARIAN_WEB["claude-5.5"],
     ...reminder("claude-5.5"),
@@ -2132,6 +2194,7 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     ...DELIVERY_COVERAGE,
     ...ANSWER_COVERAGE,
     ...ORCHESTRATION_COVERAGE,
+    ...QUALITY_AXES_COVERAGE,
     ...PI_TOOL_NAMES,
     ...LIBRARIAN_WEB["gpt-6"],
     ...reminder("gpt-6"),
@@ -2145,6 +2208,7 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     ...DELIVERY_COVERAGE,
     ...ANSWER_COVERAGE,
     ...ORCHESTRATION_COVERAGE,
+    ...QUALITY_AXES_COVERAGE,
     ...PI_TOOL_NAMES,
     ...LIBRARIAN_WEB["gpt-6"],
     ...reminder("gpt-6.2"),
@@ -2163,6 +2227,7 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     ...DELIVERY_COVERAGE,
     ...ANSWER_COVERAGE,
     ...ORCHESTRATION_COVERAGE,
+    ...QUALITY_AXES_COVERAGE,
     ...PI_TOOL_NAMES,
     ...LIBRARIAN_WEB["kimi-k3.1"],
     ...reminder("kimi-k3.1"),

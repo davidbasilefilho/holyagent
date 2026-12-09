@@ -405,13 +405,13 @@ export const OWNED_SKILLS: ReadonlyArray<{
   {
     name: "dev-server",
     standalone: "design",
-    when: "visual work needs a shared render target (a web app or served static build, a terminal UI, a desktop or mobile app)",
+    when: "the work builds, changes, polishes or reviews something that renders (a web app or served static build, a terminal UI, a desktop or mobile app), so judging it needs a running target to capture",
     roles: ["root", "Worker.operations"],
   },
   {
     name: "hillclimb",
     standalone: "iteration",
-    when: "the work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate) or the user names it (hillclimb, iterate); ordinary building, fixing, writing and a single change and check stay direct",
+    when: "the work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate) or the user asks to iterate, hillclimb, or improve or polish existing work, however briefly worded; ordinary building, fixing, writing and a single change and check stay direct",
     roles: [
       "root",
       "Worker.implementation",
@@ -443,25 +443,49 @@ export const OWNED_SKILLS: ReadonlyArray<{
     name: "web-design",
     standalone: "design",
     when: "the work builds, changes or reviews a website or web app",
-    roles: ["root", "Worker.visual", "Reviewer.visual"],
+    roles: [
+      "root",
+      "Worker.implementation",
+      "Worker.debugging",
+      "Worker.visual",
+      "Reviewer.visual",
+    ],
   },
   {
     name: "mobile-design",
     standalone: "design",
     when: "the work builds, changes or reviews an iOS, iPadOS or Android app",
-    roles: ["root", "Worker.visual", "Reviewer.visual"],
+    roles: [
+      "root",
+      "Worker.implementation",
+      "Worker.debugging",
+      "Worker.visual",
+      "Reviewer.visual",
+    ],
   },
   {
     name: "desktop-design",
     standalone: "design",
-    when: "the work builds, changes or reviews a native desktop app",
-    roles: ["root", "Worker.visual", "Reviewer.visual"],
+    when: "the work builds, changes or reviews a native desktop app or one built with a cross-platform toolkit",
+    roles: [
+      "root",
+      "Worker.implementation",
+      "Worker.debugging",
+      "Worker.visual",
+      "Reviewer.visual",
+    ],
   },
   {
     name: "tui-design",
     standalone: "design",
-    when: "the work builds, changes or reviews a terminal UI or interactive command-line tool",
-    roles: ["root", "Worker.visual", "Reviewer.visual"],
+    when: "the work builds, changes or reviews a terminal UI or a command-line tool's terminal output, interactive or not",
+    roles: [
+      "root",
+      "Worker.implementation",
+      "Worker.debugging",
+      "Worker.visual",
+      "Reviewer.visual",
+    ],
   },
 ]
 

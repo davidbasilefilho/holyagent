@@ -20671,7 +20671,7 @@ var init_device_toolchains = __esm(() => {
 });
 
 import { join as join26, resolve as resolve9 } from "path";
-var GIT_ANSWERS, RecordedKey, RecordFile, recordPath = (env) => join26(userFiles(env).claudeDir, "holyagent", "setup-records.json"), keyOf = (file) => resolve9(file), load = (env) => gen2(function* () {
+var GIT_ANSWERS, COMPACTION_ANSWERS, RecordedKey, RecordFile, recordPath = (env) => join26(userFiles(env).claudeDir, "holyagent", "setup-records.json"), keyOf = (file) => resolve9(file), load = (env) => gen2(function* () {
   const path = recordPath(env);
   const raw = yield* readJsonObject(path);
   if (Object.keys(raw).length === 0)
@@ -20684,22 +20684,24 @@ var GIT_ANSWERS, RecordedKey, RecordFile, recordPath = (env) => join26(userFiles
   return decoded.files;
 }), save = (env, files) => {
   const body = {
-    files: Object.fromEntries(Object.entries(files).map(([file, { keys, gitInstructions }]) => [
+    files: Object.fromEntries(Object.entries(files).map(([file, { keys, gitInstructions, compaction }]) => [
       file,
       {
         keys: keys.map((key) => ({ ...key })),
-        ...gitInstructions === undefined ? {} : { gitInstructions }
+        ...gitInstructions === undefined ? {} : { gitInstructions },
+        ...compaction === undefined ? {} : { compaction }
       }
     ]))
   };
   return writeJsonObject(recordPath(env), body, { mode: 384 });
-}, readRecorded, readGitAnswer, recordGitAnswer, addRecorded, clearRecorded, removeRecorded;
+}, readRecorded, readGitAnswer, readCompactionAnswer, recordGitAnswer, recordCompactionAnswer, addRecorded, clearRecorded, removeRecorded;
 var init_record2 = __esm(() => {
   init_dist();
   init_environment2();
   init_errors5();
   init_json_file();
   GIT_ANSWERS = ["apply", "keep"];
+  COMPACTION_ANSWERS = ["apply", "keep"];
   RecordedKey = Struct({
     path: NonEmptyArray(String6),
     value: Unknown2
@@ -20707,7 +20709,8 @@ var init_record2 = __esm(() => {
   RecordFile = Struct({
     files: Record(String6, Struct({
       keys: ArraySchema(RecordedKey),
-      gitInstructions: optionalKey2(Literals(GIT_ANSWERS))
+      gitInstructions: optionalKey2(Literals(GIT_ANSWERS)),
+      compaction: optionalKey2(Literals(COMPACTION_ANSWERS))
     }))
   });
   readRecorded = fn2("readRecorded")(function* (env, file) {
@@ -20716,10 +20719,24 @@ var init_record2 = __esm(() => {
   readGitAnswer = fn2("readGitAnswer")(function* (env, file) {
     return (yield* load(env))[keyOf(file)]?.gitInstructions;
   });
+  readCompactionAnswer = fn2("readCompactionAnswer")(function* (env, file) {
+    return (yield* load(env))[keyOf(file)]?.compaction;
+  });
   recordGitAnswer = fn2("recordGitAnswer")(function* (env, file, answer) {
     const files = yield* load(env);
     const key = keyOf(file);
-    yield* save(env, { ...files, [key]: { keys: files[key]?.keys ?? [], gitInstructions: answer } });
+    yield* save(env, {
+      ...files,
+      [key]: { ...files[key], keys: files[key]?.keys ?? [], gitInstructions: answer }
+    });
+  });
+  recordCompactionAnswer = fn2("recordCompactionAnswer")(function* (env, file, answer) {
+    const files = yield* load(env);
+    const key = keyOf(file);
+    yield* save(env, {
+      ...files,
+      [key]: { ...files[key], keys: files[key]?.keys ?? [], compaction: answer }
+    });
   });
   addRecorded = fn2("addRecorded")(function* (env, file, added) {
     if (added.length === 0)
@@ -20748,19 +20765,18 @@ var init_record2 = __esm(() => {
     if (current === undefined || left.length === current.keys.length)
       return;
     const others = Object.entries(files).filter(([name]) => name !== key);
-    const emptied = left.length === 0 && current.gitInstructions === undefined;
+    const emptied = left.length === 0 && current.gitInstructions === undefined && current.compaction === undefined;
     yield* save(env, Object.fromEntries(emptied ? others : [...others, [key, { ...current, keys: left }]]));
   });
 });
 
-var MARKETPLACE, PLUGIN_ID, CLOUD_SETUP_COMMAND, CLOUD_FIX, CACHE_TTLS, COMPACT_WINDOW = 400000, COMPACT_PERCENT_VARIABLE = "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE", COMPACT_PERCENT = "97", LEGACY_ROOT_MODEL = "claude-opus-5-5", userSettingsDefaults = (subagentCacheTtl, choices = {}, cloud = false) => [
+var MARKETPLACE, PLUGIN_ID, CLOUD_SETUP_COMMAND, CLOUD_FIX, CACHE_TTLS, COMPACT_WINDOW = 400000, COMPACT_PERCENT_VARIABLE = "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE", COMPACT_WINDOW_VARIABLE = "CLAUDE_CODE_AUTO_COMPACT_WINDOW", COMPACT_PERCENT = "97", LEGACY_ROOT_MODEL = "claude-opus-5-5", COMPACTION_DEFAULTS, userSettingsDefaults = (subagentCacheTtl, choices = {}, cloud = false, shared = false) => [
   { path: ["attribution", "commit"], value: "" },
   { path: ["attribution", "pr"], value: "" },
   { path: ["attribution", "sessionUrl"], value: false },
   ...choices.gitInstructions === "apply" ? [{ path: ["includeGitInstructions"], value: false }] : [],
   { path: ["subagentPromptCacheTtl"], value: subagentCacheTtl },
-  { path: ["autoCompactWindow"], value: COMPACT_WINDOW },
-  { path: ["env", COMPACT_PERCENT_VARIABLE], value: COMPACT_PERCENT },
+  ...shared && choices.compaction !== "apply" ? [] : COMPACTION_DEFAULTS,
   ...cloud ? [] : [
     {
       path: ["extraKnownMarketplaces", MARKETPLACE.name],
@@ -20768,7 +20784,7 @@ var MARKETPLACE, PLUGIN_ID, CLOUD_SETUP_COMMAND, CLOUD_FIX, CACHE_TTLS, COMPACT_
     },
     { path: ["enabledPlugins", PLUGIN_ID], value: true }
   ]
-], gitInstructionsPending, gitRecommendationOpen, gitNote = (answerWith) => hint(`includeGitInstructions: recommended false, not answered yet (HolyAgent's root carries its own git rules, and Claude Code's add co-author lines and a second set); ${answerWith}`), describe3 = ({ path, status, value, wanted }) => {
+], gitInstructionsPending, gitRecommendationOpen, compactionQuestionOpen, COMPACTION_KEYS, compactionAnswered, compactionKept, compactionNote = (answerWith) => hint(`compaction: recommended autoCompactWindow ${COMPACT_WINDOW} and env.${COMPACT_PERCENT_VARIABLE} ${COMPACT_PERCENT}, not written to the shared project settings that every collaborator reads; ${answerWith}`), gitNote = (answerWith) => hint(`includeGitInstructions: recommended false, not answered yet (HolyAgent's root carries its own git rules, and Claude Code's add co-author lines and a second set); ${answerWith}`), describe3 = ({ path, status, value, wanted }) => {
   switch (status) {
     case "added":
       return `+ ${path}: added ${show3(value)}`;
@@ -20830,7 +20846,7 @@ var MARKETPLACE, PLUGIN_ID, CLOUD_SETUP_COMMAND, CLOUD_FIX, CACHE_TTLS, COMPACT_
     case "unrecorded":
       return `~ ${path}: kept ${show3(value)} (setup did not record adding it; remove it by hand if you want it gone)`;
   }
-}, undoUserSettings, missingSettingKeys;
+}, undoUserSettings, missingSettingKeys, tokens = (value) => typeof value === "number" && Number.isInteger(value) && value >= 0 ? value : typeof value === "string" && /^\d+$/.test(value.trim()) ? Number(value.trim()) : undefined, compactionOverride;
 var init_settings4 = __esm(() => {
   init_dist();
   init_package();
@@ -20841,11 +20857,25 @@ var init_settings4 = __esm(() => {
   CLOUD_SETUP_COMMAND = `(cd ~ && bunx --bun holyagent@${package_default.version} setup claude --cloud --non-interactive)`;
   CLOUD_FIX = `add the line \`${CLOUD_SETUP_COMMAND}\` as the claude.ai environment's setup script; it takes effect from the next new session`;
   CACHE_TTLS = ["1h", "5m"];
+  COMPACTION_DEFAULTS = [
+    { path: ["autoCompactWindow"], value: COMPACT_WINDOW },
+    { path: ["env", COMPACT_PERCENT_VARIABLE], value: COMPACT_PERCENT }
+  ];
   gitInstructionsPending = fn2("gitInstructionsPending")(function* (env, file) {
     return yield* gitRecommendationOpen(env, file, yield* readJsonObject(file));
   });
   gitRecommendationOpen = fn2("gitRecommendationOpen")(function* (env, file, existing) {
     return existing["includeGitInstructions"] === undefined && (yield* readGitAnswer(env, file)) === undefined;
+  });
+  compactionQuestionOpen = fn2("compactionQuestionOpen")(function* (env, file, existing) {
+    return COMPACTION_DEFAULTS.some(({ path }) => valueAt2(existing, path) === undefined) && (yield* readCompactionAnswer(env, file)) === undefined;
+  });
+  COMPACTION_KEYS = COMPACTION_DEFAULTS.map(({ path }) => path.join("."));
+  compactionAnswered = fn2("compactionAnswered")(function* (env, file) {
+    return (yield* readCompactionAnswer(env, file)) !== undefined;
+  });
+  compactionKept = fn2("compactionKept")(function* (env, file) {
+    return (yield* readCompactionAnswer(env, file)) === "keep";
   });
   RETIRED_WINDOW = {
     path: ["modelSettings", LEGACY_ROOT_MODEL, "autoCompactWindow"],
@@ -20881,7 +20911,10 @@ var init_settings4 = __esm(() => {
     const read = yield* readJsonObject(file);
     const retirement = yield* retireWindow(env, file, read);
     const choice = options.choices?.gitInstructions;
-    const defaults = userSettingsDefaults(options.subagentCacheTtl, options.choices, options.cloud === true);
+    const shared = options.shared === true;
+    const answer = options.choices?.compaction;
+    const compaction = shared || answer === "keep" ? answer : undefined;
+    const defaults = userSettingsDefaults(options.subagentCacheTtl, options.choices, options.cloud === true, shared);
     const { merged, entries } = applyDefaults(retirement.settings, defaults);
     const names = new Set(entries.filter((entry) => entry.status === "added").map((entry) => entry.path));
     const added = names.size;
@@ -20896,9 +20929,14 @@ var init_settings4 = __esm(() => {
     }
     if (choice !== undefined && !options.dryRun)
       yield* recordGitAnswer(env, file, choice);
+    if (compaction !== undefined && !options.dryRun)
+      yield* recordCompactionAnswer(env, file, compaction);
     const git = choice === "keep" ? [
       options.dryRun ? hint("includeGitInstructions: would keep Claude Code's git instructions and record the answer") : present("includeGitInstructions: keeping Claude Code's git instructions; answer recorded")
     ] : choice === undefined && options.recommend !== false && (yield* gitRecommendationOpen(env, file, read)) ? [gitNote("answer with --git-instructions apply|keep")] : [];
+    const compactionLines = compaction === "keep" ? [
+      shared ? options.dryRun ? hint("compaction: would leave the shared project settings without it and record the answer") : present("compaction: not written to the shared project settings; answer recorded") : options.dryRun ? hint("compaction: would keep a larger window and record the answer") : present("compaction: keeping a larger window than HolyAgent's; answer recorded")
+    ] : shared && compaction === undefined && options.recommend !== false && (yield* compactionQuestionOpen(env, file, read)) ? [compactionNote("answer with --compaction apply|keep")] : [];
     const changes = [
       ...added > 0 ? [options.dryRun ? `add ${added}` : `added ${added}`] : [],
       ...removed > 0 ? [options.dryRun ? `remove ${removed}` : `removed ${removed}`] : []
@@ -20909,6 +20947,7 @@ var init_settings4 = __esm(() => {
       ...entries.map(describe3),
       ...retirement.line === undefined ? [] : [retirement.line],
       ...git,
+      ...compactionLines,
       summary
     ];
   });
@@ -20940,9 +20979,27 @@ var init_settings4 = __esm(() => {
     const summary = removed === 0 ? "no changes" : options.dryRun ? `dry run: would remove ${removed}, nothing written` : `removed ${removed}`;
     return [file, ...removals.map(describeRemoval), summary];
   });
-  missingSettingKeys = fn2("missingSettingKeys")(function* (file, cloud = false) {
+  missingSettingKeys = fn2("missingSettingKeys")(function* (file, cloud = false, shared = false) {
     const existing = yield* readJsonObject(file);
-    return applyDefaults(existing, userSettingsDefaults("1h", {}, cloud)).entries.filter((entry) => entry.status === "added").map((entry) => entry.path);
+    return applyDefaults(existing, userSettingsDefaults("1h", {}, cloud, shared)).entries.filter((entry) => entry.status === "added").map((entry) => entry.path);
+  });
+  compactionOverride = fn2("compactionOverride")(function* (file) {
+    const settings = yield* readJsonObject(file);
+    const models = valueAt2(settings, ["modelSettings"]);
+    const perModel = isJsonObject(models) ? Object.entries(models).flatMap(([model, entry]) => {
+      const window = isJsonObject(entry) ? tokens(entry["autoCompactWindow"]) : undefined;
+      return window !== undefined && window > COMPACT_WINDOW ? [`modelSettings.${model}.autoCompactWindow ${window}`] : [];
+    }) : [];
+    const environment = tokens(valueAt2(settings, ["env", COMPACT_WINDOW_VARIABLE]));
+    const reasons = [
+      ...perModel,
+      ...settings["autoCompactEnabled"] === false ? ["autoCompactEnabled false"] : [],
+      ...environment !== undefined && environment > COMPACT_WINDOW ? [`env.${COMPACT_WINDOW_VARIABLE} ${environment}`] : []
+    ];
+    if (reasons.length === 0)
+      return;
+    const outranks = environment !== undefined && environment > COMPACT_WINDOW ? ` and remove env.${COMPACT_WINDOW_VARIABLE}, which outranks it` : "";
+    return `compaction: HolyAgent's ${COMPACT_WINDOW}-token window is overridden (${reasons.join("; ")}); type /autocompact auto all to restore it${outranks}, or answer setup with --compaction keep to keep it and stop the SessionStart notice`;
   });
 });
 
@@ -23197,12 +23254,13 @@ var init_steps = __esm(() => {
           subagentCacheTtl: options.subagentCacheTtl,
           ...options.claude === undefined ? {} : { choices: options.claude },
           cloud: cloudSettings,
+          shared: scope === "project",
           dryRun: options.dryRun
         }).pipe(map5((lines) => cloudSettings ? [
           ...lines.slice(0, 1),
           hint("cloud: marketplace and plugin entries are not written, because claude.ai installs the plugin"),
           ...lines.slice(1)
-        ] : lines))))
+        ] : lines), flatMap2((lines) => compactionOverride(userFiles(env).settings).pipe(map5((note) => note === undefined ? lines : [...lines, hint(note)]), orElseSucceed2(() => lines))))))
       ]
     ];
     const total = plan.filter((step) => ("run" in step)).length;
@@ -23238,7 +23296,7 @@ var FIX = "run /holyagent:setup, or `holyagent doctor --fix`", checkBun, checkCt
     case "missing":
       return fail9("ctx7", `not found on PATH, in Bun's bin directory, or installed by mise; ${fix}`);
   }
-}), fixFor2 = (scope, cloud) => scope === "user" ? cloud ? CLOUD_FIX : FIX : `run /holyagent:setup --scope ${scope}, or \`holyagent doctor --fix --scope ${scope}\``, checkSettings = (file, scope, cloud) => missingSettingKeys(file, cloud).pipe(map5((missing) => missing.length === 0 ? pass("settings", file) : fail9("settings", `${file} lacks ${missing.join(", ")}; ${fixFor2(scope, cloud)}`)), catchTag2("SetupFailure", (error) => succeed6(fail9("settings", error.message)))), checkGitRecommendation = (env, file, scope) => gitInstructionsPending(env, file).pipe(map5((open) => open ? [
+}), fixFor2 = (scope, cloud) => scope === "user" ? cloud ? CLOUD_FIX : FIX : `run /holyagent:setup --scope ${scope}, or \`holyagent doctor --fix --scope ${scope}\``, checkSettings = (file, scope, cloud) => missingSettingKeys(file, cloud, scope === "project").pipe(map5((missing) => missing.length === 0 ? pass("settings", file) : fail9("settings", `${file} lacks ${missing.join(", ")}; ${fixFor2(scope, cloud)}`)), catchTag2("SetupFailure", (error) => succeed6(fail9("settings", error.message)))), checkGitRecommendation = (env, file, scope) => gitInstructionsPending(env, file).pipe(map5((open) => open ? [
   gitNote(scope === "user" ? "answer it with /holyagent:setup" : `answer it with /holyagent:setup --scope ${scope}`)
 ] : []), orElseSucceed2(() => [])), checks = (env, file, scope) => all2([
   checkBun,
@@ -23324,6 +23382,7 @@ var init_doctor = __esm(() => {
       subagentCacheTtl: "1h",
       recommend: false,
       cloud,
+      shared: scope === "project",
       dryRun: false
     })) : [];
     const ran = [...fixes, ...settingsFixes];
@@ -23383,7 +23442,8 @@ var init_setup = __esm(() => {
     fff: optionalKey2(Boolean3)
   });
   ClaudeChoices = Struct({
-    gitInstructions: optionalKey2(Literals(GIT_ANSWERS))
+    gitInstructions: optionalKey2(Literals(GIT_ANSWERS)),
+    compaction: optionalKey2(Literals(COMPACTION_ANSWERS))
   });
   schemas4 = {
     setup: Struct({
@@ -28329,7 +28389,7 @@ var init_text = __esm(() => {
 
 import { lstat as lstat12, mkdir as mkdir13, mkdtemp as mkdtemp5, readdir as readdir11, rename as rename9, rm as rm17, stat as stat8, writeFile as writeFile7 } from "fs/promises";
 import { userInfo as userInfo2 } from "os";
-import { basename as basename8, dirname as dirname14, join as join40, posix as posix11, win32 as win3214 } from "path";
+import { basename as basename9, dirname as dirname14, join as join40, posix as posix11, win32 as win3214 } from "path";
 import { pathToFileURL } from "url";
 var TuiUnavailable, pathModule = (platform) => platform === "win32" ? win3214 : posix11, cacheHome = (env, platform = process.platform) => {
   const home = homeDirectory2(env);
@@ -28443,7 +28503,7 @@ var TuiUnavailable, pathModule = (platform) => platform === "win32" ? win3214 : 
   return Math.max(...times);
 }), sweepStale = (directory, uid) => gen2(function* () {
   const parent = dirname14(directory);
-  const prefix = `.${basename8(directory)}-`;
+  const prefix = `.${basename9(directory)}-`;
   const cutoff = Date.now() - STALE_AFTER_MS;
   const names = yield* tryPromise2(() => readdir11(parent));
   yield* forEach2(names.filter((name) => name.startsWith(prefix)), (name) => gen2(function* () {
@@ -28452,7 +28512,7 @@ var TuiUnavailable, pathModule = (platform) => platform === "win32" ? win3214 : 
     if (found.isDirectory() && (uid === undefined || found.uid === uid) && (yield* newestChange(path)) < cutoff)
       yield* remove(path);
   }).pipe(ignore2));
-}).pipe(ignore2), installAtomically = (directory, packages, lock, install, uid) => acquireUseRelease2(sweepStale(directory, uid).pipe(andThen2(fileSystem2(`cannot create a folder beside ${directory}`, () => mkdtemp5(join40(dirname14(directory), `.${basename8(directory)}-`))))), (temporary) => gen2(function* () {
+}).pipe(ignore2), installAtomically = (directory, packages, lock, install, uid) => acquireUseRelease2(sweepStale(directory, uid).pipe(andThen2(fileSystem2(`cannot create a folder beside ${directory}`, () => mkdtemp5(join40(dirname14(directory), `.${basename9(directory)}-`))))), (temporary) => gen2(function* () {
   yield* install(temporary, packages, lock);
   if (!(yield* hasPackages(temporary, packages)))
     return yield* new TuiUnavailable({
@@ -29002,7 +29062,7 @@ var captures_default = `You have no shell. What you judge from depends on the ta
 
 Your observations inform the root's decision and do not make it.
 
-Report the viewport or frame, interaction and visible result for each material finding. Inspect the original baseline and the tested revision under comparable conditions, using real interaction, captures and video where needed. Request an intermediate comparison only when it changes the evidence or risk. Check the recorded revisions and conditions. Report missing or unviewable evidence as Unknown with the concrete reason; a build or code inspection alone cannot verify rendered behavior.
+Report the viewport or frame, interaction and visible result for each material finding, with the design core's quality axis it concerns (composition, spacing, hierarchy or another the skill names), so the next pass knows what to change. Inspect the original baseline and the tested revision under comparable conditions, using real interaction, captures and video where needed. Request an intermediate comparison only when it changes the evidence or risk. Check the recorded revisions and conditions. Report missing or unviewable evidence as Unknown with the concrete reason; a build or code inspection alone cannot verify rendered behavior.
 `;
 var init_captures = () => {};
 
@@ -29141,15 +29201,15 @@ var SKILL_DESCRIPTIONS;
 var init_skill_catalog = __esm(() => {
   SKILL_DESCRIPTIONS = {
     babysit: "Use when a finished change must reach its destination, and right after pushing it, opening or updating its pull request, or merging it, without waiting to be asked. Proves the change, opens the pull request and brings it to merge-ready, following its automated checks and reviews, and takes over a pull request someone else opened with credit to its author. It merges only when the user's words authorize it, then confirms that the merge produced what was expected, such as a release or package. Not for running tests while the change is still being written.",
-    "desktop-design": "Use when building, changing or reviewing a native desktop app on Windows, macOS or GNOME: window layout and resizing, menus and toolbars, keyboard and pointer interaction, theming and accessibility. Holds the desktop checklist and visual acceptance criteria, judged on captures that keep the native window chrome. A website is web-design, a terminal app is tui-design and a phone or tablet app is mobile-design.",
+    "desktop-design": "Use when building, changing, polishing or reviewing a native desktop app on Windows, macOS or GNOME, or one on another desktop or built with a cross-platform toolkit: window layout and resizing, composition and spacing, menus and toolbars, keyboard and pointer interaction, theming and accessibility, including a request to improve any of these. Holds the desktop checklist and the named quality axes a visual iteration judges, on captures that keep the native window chrome. A website is web-design, a terminal app is tui-design and a phone or tablet app is mobile-design.",
     "dev-server": "Use when visual work needs something running to look at: a web build or served static site, a terminal UI, a desktop app, or an Android or iOS app. Starts or reuses one capturable render target per platform for the whole piece of visual work, and records how to reach and stop it or which prerequisite is missing. It runs the target; the platform design skills hold the checklist to judge it by.",
-    hillclimb: 'Use when work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate), without waiting to be asked, and whenever the user names it ("hillclimb", "iterate"). Fixes the criterion and the check first, then tries small reversible changes and keeps only what the same kind of evidence shows is better; a domain reference or technique loads only when it applies. Not for ordinary building, fixing, writing or research, or a single change and check, which stay direct. It holds the iteration loop; the platform design skills hold the visual checklist.',
+    hillclimb: 'Use when work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate), without waiting to be asked, and whenever the user names it ("hillclimb", "iterate") or asks to improve something, briefly or by naming qualities, which it expands into its full scope, criteria and separate goals without asking the user to spell them out. Fixes the criterion and the check first, then tries small reversible changes and keeps only what the same kind of evidence shows is better, whether results are measured or observed; a domain reference or technique loads only when it applies. Serves an agent iterating on its own work or orchestrating others, inside HolyAgent or not. Not for ordinary building, fixing, writing or research, or a single change and check, which stay direct. It holds the iteration loop; the platform design skills hold the visual checklist.',
     "instruction-writing": "Use when writing, changing, reviewing or auditing text that a model will read, for any harness or project: prompts, system prompts, skills and their descriptions, agent and subagent instructions, AGENTS.md or CLAUDE.md files, workflow guidance, and the briefs given to other agents. Holds the writing rules for that text and the audit criteria, friction such as word or token tracking and mandatory steps without gain included. Not for code comments or documentation written for people.",
-    "mobile-design": "Use when building, changing or reviewing an iOS, iPadOS or Android app: screen layout, touch targets, gestures, safe areas, navigation and accessibility on phone and tablet. Holds the mobile checklist and visual acceptance criteria for each OS, judged on captures at the required sizes. A responsive website is web-design and a native desktop app is desktop-design.",
+    "mobile-design": "Use when building, changing, polishing or reviewing an iOS, iPadOS or Android app: screen layout, composition and spacing, touch targets, gestures, safe areas, navigation, reactive data and accessibility on phone and tablet, including a request to improve any of these. Holds the mobile checklist and the named quality axes a visual iteration judges for each OS, on captures at the required sizes. A responsive website is web-design and a native desktop app is desktop-design.",
     "state-mode": "Use before a clone's first Intent, and when resuming or handing off work, to choose and record where HolyAgent's persistent task state lives (a separate state branch, the work branches or local only) and to keep Intents and Assignments durable across sessions and harnesses. It covers where state is stored, not what an Intent contains.",
-    "tui-design": "Use when building, changing or reviewing a terminal UI or interactive command-line tool: full-screen layout, keyboard navigation and focus, resize, color and glyph handling, accessibility and piped output. Holds the terminal checklist, judged on text and image frames of the running program. A graphical app is web-design, desktop-design or mobile-design.",
+    "tui-design": "Use when building, changing, polishing or reviewing a terminal UI or a command-line tool's terminal output, interactive or not: full-screen layout and spacing, keyboard navigation and focus, resize, color and glyph handling, accessibility and piped output, including a request to improve any of these. Holds the terminal checklist and the named quality axes a visual iteration judges, on text and image frames of the running program. A graphical app is web-design, desktop-design or mobile-design.",
     "user-busy": "Use when the user says they are away, unavailable or busy, or asks not to be interrupted or asked questions. Keeps authorized work moving without questions: settles each decision on the recommended default, parks actions that need their approval, and records every default, parked action and blocker for their return.",
-    "web-design": "Use when building, changing or reviewing a website or web app: page layout, responsive behavior, components, forms, navigation, semantics and accessibility. Holds the web checklist and visual acceptance criteria, judged on the rendered page at each size and state. A phone or tablet app is mobile-design, a native desktop app is desktop-design and a terminal app is tui-design."
+    "web-design": "Use when building, changing, polishing or reviewing a website or web app: page layout, composition, distribution and spacing, responsive behavior, components, forms, navigation, interactivity, optimistic and reactive data, semantics and accessibility for keyboard, pointer and screen reader, including a request to improve any of these. Holds the web checklist and the named quality axes a visual iteration judges, on the rendered page at each size and state. A phone or tablet app is mobile-design, a native desktop app is desktop-design and a terminal app is tui-design."
   };
 });
 
@@ -29242,13 +29302,13 @@ var init_skills = __esm(() => {
     {
       name: "dev-server",
       standalone: "design",
-      when: "visual work needs a shared render target (a web app or served static build, a terminal UI, a desktop or mobile app)",
+      when: "the work builds, changes, polishes or reviews something that renders (a web app or served static build, a terminal UI, a desktop or mobile app), so judging it needs a running target to capture",
       roles: ["root", "Worker.operations"]
     },
     {
       name: "hillclimb",
       standalone: "iteration",
-      when: "the work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate) or the user names it (hillclimb, iterate); ordinary building, fixing, writing and a single change and check stay direct",
+      when: "the work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate) or the user asks to iterate, hillclimb, or improve or polish existing work, however briefly worded; ordinary building, fixing, writing and a single change and check stay direct",
       roles: [
         "root",
         "Worker.implementation",
@@ -29280,25 +29340,49 @@ var init_skills = __esm(() => {
       name: "web-design",
       standalone: "design",
       when: "the work builds, changes or reviews a website or web app",
-      roles: ["root", "Worker.visual", "Reviewer.visual"]
+      roles: [
+        "root",
+        "Worker.implementation",
+        "Worker.debugging",
+        "Worker.visual",
+        "Reviewer.visual"
+      ]
     },
     {
       name: "mobile-design",
       standalone: "design",
       when: "the work builds, changes or reviews an iOS, iPadOS or Android app",
-      roles: ["root", "Worker.visual", "Reviewer.visual"]
+      roles: [
+        "root",
+        "Worker.implementation",
+        "Worker.debugging",
+        "Worker.visual",
+        "Reviewer.visual"
+      ]
     },
     {
       name: "desktop-design",
       standalone: "design",
-      when: "the work builds, changes or reviews a native desktop app",
-      roles: ["root", "Worker.visual", "Reviewer.visual"]
+      when: "the work builds, changes or reviews a native desktop app or one built with a cross-platform toolkit",
+      roles: [
+        "root",
+        "Worker.implementation",
+        "Worker.debugging",
+        "Worker.visual",
+        "Reviewer.visual"
+      ]
     },
     {
       name: "tui-design",
       standalone: "design",
-      when: "the work builds, changes or reviews a terminal UI or interactive command-line tool",
-      roles: ["root", "Worker.visual", "Reviewer.visual"]
+      when: "the work builds, changes or reviews a terminal UI or a command-line tool's terminal output, interactive or not",
+      roles: [
+        "root",
+        "Worker.implementation",
+        "Worker.debugging",
+        "Worker.visual",
+        "Reviewer.visual"
+      ]
     }
   ];
   STANDALONE_SKILLS = OWNED_SKILLS.filter((entry) => entry.standalone !== undefined).map((entry) => entry.name);
@@ -29366,7 +29450,7 @@ If the turn cannot continue, use only authorized durable monitoring actually ava
       content: `---
 # Generated by packages/runtime/scripts/codex-repository-skills.ts from packages/runtime/src/instructions/gpt-6.2/skills/desktop-design/SKILL.md; edit the source and rebuild.
 name: desktop-design
-description: "Use when building, changing or reviewing a native desktop app on Windows, macOS or GNOME: window layout and resizing, menus and toolbars, keyboard and pointer interaction, theming and accessibility. Holds the desktop checklist and visual acceptance criteria, judged on captures that keep the native window chrome. A website is web-design, a terminal app is tui-design and a phone or tablet app is mobile-design."
+description: "Use when building, changing, polishing or reviewing a native desktop app on Windows, macOS or GNOME, or one on another desktop or built with a cross-platform toolkit: window layout and resizing, composition and spacing, menus and toolbars, keyboard and pointer interaction, theming and accessibility, including a request to improve any of these. Holds the desktop checklist and the named quality axes a visual iteration judges, on captures that keep the native window chrome. A website is web-design, a terminal app is tui-design and a phone or tablet app is mobile-design."
 ---
 
 # Desktop design
@@ -29392,7 +29476,7 @@ Apply the skill's capture checklist on the final captures: the worker before rep
 
 ### Direction before code
 
-- When the brief leaves out the subject, the audience or the main job, the root asks the user through the host's native question tool before dispatching; a specialist, which cannot ask, states them as a proposal at the top of its plan and lists them under \`questions:\`. Remembered preferences or project context are a starting hint. The brief's own words outrank every avoid list below.
+- When neither the brief nor the project (its content, existing screens, README and \`DESIGN.md\`) settles the subject, the audience or the main job, the root asks the user through the host's native question tool before dispatching; a specialist, which cannot ask, states them as a proposal at the top of its plan and lists them under \`questions:\`. Remembered preferences or project context are a starting hint. The brief's own words outrank every avoid list below.
 - Work from a concrete list of patterns to avoid, stated for this brief: the clich\xE9s its subject and platform invite, the matching entries of the skill's refuse list and the user's own dislikes. When the brief carries none, propose one at the top of your plan. The brief's own words outrank it.
 - Let the subject supply the look: its trade, materials and idiom decide the visual choices, and the brief's real content stays in the work from start to finish. A ferry timetable and a toddler's game should look nothing alike.
 - Choose palette, type and layout on purpose and for this brief alone, accept visual risk when it earns its place, and treat each project as a chance to try something new instead of repeating what you do best.
@@ -29405,6 +29489,7 @@ Apply the skill's capture checklist on the final captures: the worker before rep
   Write code only from the revised plan.
 
 - Base the scope of work on the original render. Name the component and state and record strengths alongside problems. Keep a sound design as it is, polish isolated defects, and redesign for systemic issues within the brief. An explicit request for a new direction can warrant redesign even when the original works. Preserve working flows, meaningful content and deliberate expressive choices unless the brief puts them in scope. If the original cannot be rendered, disclose the gap and keep code observations distinct from visual findings.
+- When the project has a \`DESIGN.md\`, read it before UI work and update it when a decision changes, noting the change instead of silently overwriting it. Create one only when the brief or the project's conventions ask for it. (behavior check)
 
 ### Platform fidelity over invention
 
@@ -29412,22 +29497,15 @@ Apply the skill's capture checklist on the final captures: the worker before rep
 - Ported-from-a-website test: a fluent user of the platform never pauses at an off-spec control.
 - Rules here are platform concepts. Detect the project's stack and map each rule onto it; never assume one.
 
-### Design record
-
-- When the project has a \`DESIGN.md\`, read it before UI work and update it when a decision changes, noting the change instead of silently overwriting it. Create one only when the brief or the project's conventions ask for it. (behavior check)
-
 ### Focus expressive detail
 
 - Spend expressive effort where it helps someone understand or remember this product: perhaps one or two focal points or a recurring detail, with surrounding chrome supporting their hierarchy. Let the brief, existing expressive elements and the platform guide how quiet or rich the screen should be. (preference)
 - A labeled gray placeholder beats drawn art or emoji used as icons. (preference)
 
-### Structure and content
+### Structure, content and copy
 
 - A border, divider, outline, label, eyebrow or number belongs only where it tells the reader something true about the content. Numbers mark a real sequence (steps, a timeline) and nothing else, so confirm it is one first. An eyebrow over every heading, all-caps labels and labels that say nothing are decoration, not structure.
 - With no real content in the brief, invent specific copy from the subject: generic words flatten a design as much as a generic layout does.
-
-### Copy
-
 - Interface text exists to help someone understand and act, so treat it as part of the design. Decide what the screen must convey and the shortest way to convey it, with one job for each piece of text.
 - Speak in the user's terms, calling a thing what the user calls it ("saved searches", not "query presets"). Say what a thing is or does without selling it; concrete beats clever.
 - Set text in sentence case unless the platform sets its own casing, leave out padding, keep the tone conversational and in step with the brand and its readers, and write in the active voice with everyday verbs.
@@ -29449,12 +29527,18 @@ Models tend to ship cramped or misaligned spacing that a glance at the whole pag
 - Text contrast is at least 4.5:1 and non-text control contrast at least 3:1. Color is never the only signal, and the colors work together as a palette.
 - Every state exists and is captured where reachable: hover or press, focus, disabled, loading, empty, error and long content.
 - The system's reduced-motion, larger-text and high-contrast settings, where the platform has them, change the render; under reduced motion, movement becomes a fade or nothing.
+- Every task completes by keyboard alone, by pointer alone where the platform has one, and with a screen reader: each control has a name and role, focus order follows the reading order, and a result that arrives later (a save, an error, new data) is announced. (behavior check)
+- Where the interface reads or changes remote data, a change the user makes shows at once (an optimistic update), stays marked as pending until the server confirms it and rolls back with an inline error and a way to retry when it fails; data changed elsewhere updates in place without a reload, keeping scroll position, focus and typed input; and a wait shows progress at the size of the content it will fill. (behavior check)
 
 ### Iteration quality
 
 Change dependent decisions in order. Copy that determines type and layout comes before fitting them; motion follows stable layout and states. When the original render is available, compare the affected states with it before claiming the repairs held.
 
-Assess the design system, composition, alignment, contrast, distribution, placement and sizing, and responsiveness. Exercise fluid component and route animation and transitions, including reduced motion. For each interactive element check hover where applicable, press or tap, keyboard focus and disabled appearance where relevant. Follow platform conventions while preserving creative latitude.
+Judge each pass on these named quality axes and name the axis in every finding, so the next pass knows what to change: the design system, composition, distribution and balance, layout and alignment, spacing rhythm, hierarchy, placement and sizing, density, contrast, responsiveness, interactivity (for each interactive element, hover where applicable, press or tap, keyboard focus and disabled appearance where relevant), fluid component and route animation and transitions including reduced motion, accessibility by keyboard, pointer and screen reader, and data feedback where the interface reads or changes remote data. When the request names any of these qualities, in any language or wording, each one it names is the user's criterion: judge every pass against all of them and keep a pass only when no named axis regressed. Follow platform conventions while preserving creative latitude. Judge composition, layout and spacing on every capture at every size, by the symptom that shows each failing:
+
+- **Composition and distribution:** one focal point the eye reaches first, a reading order that follows the task, and visual weight spread across the view on purpose. Symptom: two elements competing for the first look, or a crowded cluster beside a large empty region.
+- **Layout and spacing:** content on a grid or a few shared edges, more space around a group than inside it, and every gap following the rules under Spacing and alignment. Symptom: edges that nearly line up, or near-identical gaps between unrelated groups.
+- **Hierarchy and density:** size, weight, color and position rank the content by importance, and the density fits the job (roomy for reading, tighter for scanning data) and stays consistent across views of the same kind. Symptom: a secondary control as prominent as the primary one.
 
 ### Source credit
 
@@ -29576,7 +29660,7 @@ Only the owner stops a target. When the visual work ends (the review accepted, o
 
 ## Visual work
 
-Inspect bounded rendered work directly when authorized. Use independent visual review when the task, risk or project requires it. Pick the platform design skill for each target (\`web-design\`, \`mobile-design\`, \`desktop-design\` or \`tui-design\`). Give Worker.visual and Reviewer.visual its absolute path, or its native identifier if the host does not expose a file, and require its checklist and capture list. Put a concrete list of patterns to avoid in each of those briefs, stated for that brief: the user's own dislikes verbatim, the clich\xE9s the subject and platform invite, and the matching entries of the skill's refuse list. The brief's own words outrank the list. For delegated work, complete and accept baseline collection before dispatching any task source-writing Assignment; you may dispatch the baseline collector first. For direct work, capture the original render before changing it.
+Work whose result renders (an interface's screens, components, styles or layout, or a terminal screen) is visual work whatever the request calls it, a feature, a bug fix or a short request to improve it included. Inspect a bounded local change to what renders directly when authorized; give a larger one, a request to improve or polish an interface included, independent visual review, as well as work whose task, risk or project requires it. Pick the platform design skill for each target (\`web-design\`, \`mobile-design\`, \`desktop-design\` or \`tui-design\`). Give every specialist whose work changes or judges what renders (Worker.visual and Reviewer.visual, and Worker.implementation or Worker.debugging when theirs does) its absolute path, or its native identifier if the host does not expose a file, and require its checklist and capture list. Put a concrete list of patterns to avoid in each of those briefs, stated for that brief: the user's own dislikes verbatim, the clich\xE9s the subject and platform invite, and the matching entries of the skill's refuse list. The brief's own words outrank the list. For delegated work, complete and accept baseline collection before dispatching any task source-writing Assignment; you may dispatch the baseline collector first. For direct work, capture the original render before changing it.
 
 Your final pass decides visual acceptance. For delegated work, read the final captures at the required sizes and variants against the platform checklist rather than taking new captures yourself. Reviewer observations of viewport or frame, interaction and visible result inform your decision. A report alone cannot establish a visual pass. If captures are missing or unviewable, request them from the visual worker or operator and name the gap. Require the worker and reviewer to report visible contact or missing padding, or explicitly say that none remains. A missing spacing comparison leaves acceptance open. Open other images only to deliver them to the user or settle an evidence question.
 
@@ -29662,6 +29746,26 @@ For performance, measure the representative workload before source changes. The 
 `
     },
     {
+      path: "skills/hillclimb/references/qualities.md",
+      content: `<!-- Generated by packages/runtime/scripts/codex-repository-skills.ts from packages/runtime/src/instructions/gpt-6.2/skills/hillclimb/references/qualities.md; edit the source and rebuild. -->
+# Expanding a short request
+
+A short request carries more than it says: the person expects what a competent practitioner would hold the work to without being told. Build that out yourself from the project and the request, so the result is what a fully spelled-out request would have produced.
+
+1. **Scope.** A surface named without a narrower scope means all of it. Enumerate its parts from the project itself (its screens, components, routes, endpoints, commands, modules or documents, whatever the project is made of) and keep the list, marking each part as checked, so the report shows that none was skipped. What the request points at sets the size, and the expansion never widens it: "improve this button" is that button in each state it shows, "improve the app" is the whole app. The steps below add criteria to that scope, not parts outside it; a problem met outside it goes in the report as a note.
+2. **Implicit criteria.** For each part, take the dimensions its kind of work is judged by: the checklist of an applicable skill (such as a platform design skill for an interface), the project's own gates and conventions, and the established practice of the field for that kind of part. Cover the people the part serves: those who use it (experience), those who build and run it (developer and operator experience) and the machine (performance and cost). Turn each dimension into a check.
+3. **Review passes.** A request to improve always includes finding what is wrong: correctness and logic errors, security issues and unnecessary steps (work done twice, a result nothing uses, a round trip that could be one), because polishing something broken wastes the trial. Each confirmed problem becomes a criterion, met when it is fixed with a test that fails without the fix; a suspicion without a reproduction stays a note.
+4. **Inputs handed over.** Anything the user supplies (sample files, data, references, captures, logs) shows what must work. Each sample becomes an acceptance case, the variations the samples show become cases of their own, and an operation that may be repeated must give the same result when repeated. Keep private data out of the repository: use it locally and commit only synthetic fixtures that reproduce its variations.
+5. **Separate goals.** Split the criteria into separate goals, one per surface and kind of quality, each with its own criteria, check and baseline, so each is measured and reported on its own and a gain in one cannot hide a loss in another.
+
+Leave out a dimension that does not apply to the project, and keep the expansion in proportion to the scope: a single part gets the few dimensions that decide its quality, not every axis of the field. Order the goals by their impact on the people the project serves and the cost of each change, start with the parts used most, and hold every criterion as a guardrail for the others.
+
+## Example
+
+- **Short request:** "Make the command-line tool better" becomes every command in scope; goals for its output and help text, its error messages, its speed on a representative run and the problems a review pass confirms; and, for the sample files the user attached, one acceptance case per file and per variation they show.
+`
+    },
+    {
       path: "skills/hillclimb/references/security-operational.md",
       content: `<!-- Generated by packages/runtime/scripts/codex-repository-skills.ts from packages/runtime/src/instructions/gpt-6.2/skills/hillclimb/references/security-operational.md; edit the source and rebuild. -->
 # Security, operational and experience iteration
@@ -29691,7 +29795,7 @@ When progress stalls, and before building the check that will judge the trials, 
       content: `<!-- Generated by packages/runtime/scripts/codex-repository-skills.ts from packages/runtime/src/instructions/gpt-6.2/skills/hillclimb/references/visual.md; edit the source and rebuild. -->
 # Visual iteration
 
-For visual work, capture the same viewport, state and interaction input before and after. Check contrast, alignment, readability and applicable accessibility or interaction. Explain what changed in the rendered result and why it helps. A pixel difference alone does not establish improvement. For original visuals without a reference image, judge the captures against the brief and design criteria.
+For visual work, capture the same viewport, state and interaction input before and after. Check contrast, alignment, readability and applicable accessibility or interaction. Explain what changed in the rendered result and why it helps. Judge each trial on the platform design skill's named quality axes, say which axis the visible change improves, and confirm that no named axis regressed. A pixel difference alone does not establish improvement. For original visuals without a reference image, judge the captures against the brief and design criteria.
 
 For visual work, preserve the original revision, captures and conditions before editing. Compare the final relevant revision through real interaction and use video when it clarifies motion. Recheck intermediate revisions only when evidence or risk changes. Use a qualified or independent specialist when required. Name unavailable evidence and bind acceptance to the tested revision.
 
@@ -29707,14 +29811,18 @@ For visual work, use the relevant platform design skill's checklist and \`dev-se
       content: `---
 # Generated by packages/runtime/scripts/codex-repository-skills.ts from packages/runtime/src/instructions/gpt-6.2/skills/hillclimb/SKILL.md; edit the source and rebuild.
 name: hillclimb
-description: "Use when work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate), without waiting to be asked, and whenever the user names it (\\"hillclimb\\", \\"iterate\\"). Fixes the criterion and the check first, then tries small reversible changes and keeps only what the same kind of evidence shows is better; a domain reference or technique loads only when it applies. Not for ordinary building, fixing, writing or research, or a single change and check, which stay direct. It holds the iteration loop; the platform design skills hold the visual checklist."
+description: "Use when work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate), without waiting to be asked, and whenever the user names it (\\"hillclimb\\", \\"iterate\\") or asks to improve something, briefly or by naming qualities, which it expands into its full scope, criteria and separate goals without asking the user to spell them out. Fixes the criterion and the check first, then tries small reversible changes and keeps only what the same kind of evidence shows is better, whether results are measured or observed; a domain reference or technique loads only when it applies. Serves an agent iterating on its own work or orchestrating others, inside HolyAgent or not. Not for ordinary building, fixing, writing or research, or a single change and check, which stay direct. It holds the iteration loop; the platform design skills hold the visual checklist."
 ---
 
 # Hillclimb iteration
 
-Use this for work judged against a baseline over several trials: optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate, or work the user asks you to iterate on or hillclimb. It is not for ordinary building, fixing, writing or research, or for a single change and check: do those directly, with ordinary verification. The outcome may be measured (latency, size, score), verifiable (a test, proof, reproduction, exploit or check that passes or fails), comparable (judgment against a stated rubric or reference, such as captures or answers checked against sources) or observable (behavior seen through the real entry point). When no criterion can be stated or judged, say so instead of iterating: without a way to tell better from worse, a trial proves nothing.
+Use this for work judged against a baseline over several trials: optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate, or work the user asks you to iterate on or hillclimb. It is not for ordinary building, fixing, writing or research, or for a single change and check: do those directly, with ordinary verification. The outcome may be measured (latency, size, score), verifiable (a test, proof, reproduction, exploit or check that passes or fails), comparable (judgment against a stated rubric or reference, such as captures or answers checked against sources) or observable (behavior seen through the real entry point). When no criterion can be stated or judged, say so instead of iterating: without a way to tell better from worse, a trial proves nothing. The loop is the same whether you iterate on your own work or orchestrate others through it, and it needs only a check and a place to note results; use a task list, tracker or other agents where the host has them.
 
 Fix the objective and its acceptance criterion before the first trial and keep them fixed while iterating, because trials compare only against a stable target. When the user states a criterion, target or definition of better, it is the primary criterion, used as stated: never replace, narrow, loosen or redirect it. Complement it only to make it checkable (turn a vague goal into an observable check of what the user meant) or to protect what it leaves unmentioned (guardrails against regressions). Record each complement separately, marked as an addition, so the user criterion stays distinguishable; when a complement and the user criterion pull apart, the user criterion wins. When two readings of the criterion would lead to different results and the request and context do not settle it, settle it with the user through the host's native question tool before measuring; when the user is unavailable, take the closest reading, record it as an assumption and report it. If you work for another agent, report the ambiguity and your assumption to whoever assigned the work instead of asking the user. When the user revises the objective mid-run, re-establish the baseline against the new criterion instead of comparing candidates judged under different targets.
+
+Expand a short request into its full criteria yourself instead of asking the user to spell them out. When it names what to improve but not how better is judged, names a surface without narrowing its scope, or hands over inputs the result must handle, read [qualities](references/qualities.md) and build the criteria from it, as checkable complements under the user's words. The user's words stay primary: the expansion never drops or replaces what the user named, and the user is asked only when it leaves two readings that lead to different results.
+
+When the request names qualities to improve, in whatever words, each named quality is a user criterion with its own check, and every trial is judged against all of them, so a gain on one cannot hide a loss on another. Sweep every part in scope and judge each part on every named quality, so no part is left unexamined.
 
 Take the light path by default:
 
@@ -29725,11 +29833,12 @@ Take the light path by default:
 
 Apply the full baseline, noise and evidence procedure only to material, risky or noisy work: a change whose failure is costly or hard to undo, a gain that rests on a measurement that varies, or a result others will rely on. Keep the record proportional: a small increment needs a line of evidence, not a log.
 
-Continue useful trials within the authorized scope. Stop at the target, after two consecutive trials without a meaningful gain, when the evidence cannot settle the result, or before a step that needs a material user decision or approval. Report the baseline, best verified result, observed change, uncertainty and any decision still needed.
+Continue useful trials within the authorized scope. Stop at the target, when further trials stop bringing a meaningful gain, when the evidence cannot settle the result, or before a step that needs a material user decision or approval. Report the baseline, best verified result, observed change, uncertainty and any decision still needed.
 
 Read a reference only when its domain applies to the work, and none otherwise:
 
 - [evidence](references/evidence.md): the full baseline, noise and evidence procedure, for material, risky or noisy work.
+- [qualities](references/qualities.md): expanding a short request into its scope, criteria and goals.
 - [visual](references/visual.md): visual work.
 - [performance](references/performance.md): a performance target.
 - [security-operational](references/security-operational.md): security, defensive, operational and experience changes, and changes checked through scenarios.
@@ -29741,10 +29850,10 @@ Read a reference only when its domain applies to the work, and none otherwise:
 
 Work in none of these domains reads this file alone.
 
-When the work is split across steps or collaborators, lock the criteria first and give each step the part it must meet. Judge each delivery against the locked criteria with evidence, not the collaborator report. Keep what improved and redo or revert what did not.
+When the work is split across steps or collaborators, lock the criteria first and give each step the part it must meet. Judge each delivery against the locked criteria with evidence, not the collaborator report. Keep what improved and redo or revert what did not. In a long loop, keep your own context lean: give parallel trials and the independent review to separate agents, each started with only its part, and judge what they bring back.
 
 
-On an Intent, hold the locked goal in its fields, not in prose alone. On \`intent create\` or \`intent update\`, record each criterion the user states, verbatim, with \`--criterion\`, each complement that makes one checkable or guards against regression with \`--addition\` and its why (\`checkable\` or \`guardrail\`), and each reading you chose yourself with \`--assumption\`. Before the first trial, enter the starting state with \`intent baseline\` (a summary, and the record's path as \`--evidence\`). A later criterion, an edited or removed one and a guardrail added mid-run are material (\`intent update \u2026 --material\`): they move the revision and clear the baseline, so baseline again before the next trial.
+On an Intent, hold the locked goal in its fields, not in prose alone. On \`intent create\` or \`intent update\`, record each criterion the user states, verbatim, with \`--criterion\`, each complement that makes one checkable or guards against regression with \`--addition\` and its why (\`checkable\` or \`guardrail\`), and each reading you chose yourself with \`--assumption\`. A criterion you added by expanding a short request is an addition with the why \`checkable\`, and each separate goal of the expansion gets its own Intent when it can be delivered and judged on its own. Before the first trial, enter the starting state with \`intent baseline\` (a summary, and the record's path as \`--evidence\`). A later criterion, an edited or removed one and a guardrail added mid-run are material (\`intent update \u2026 --material\`): they move the revision and clear the baseline, so baseline again before the next trial.
 
 When you orchestrate, split the work into Assignments and give each \`--serves\` with the ids of the criteria it can evidence. Accept one with \`assignment close --accept\` only when its report holds a support line for each of them and you have judged it against the locked criteria, not against its own claim. Close the Intent with \`intent close --reason\` once each locked criterion is met with evidence set against the recorded baseline, or when no supported gain remains or only the user can make the next decision. A criterion the request and context leave ambiguous, or one that a specialist reports as ambiguous, goes to the user through the host's native question tool before any measurement; the answer becomes the criterion through a material update.
 `
@@ -29800,7 +29909,7 @@ Audit text a model reads, from any harness or project (a root or agent prompt, a
       content: `---
 # Generated by packages/runtime/scripts/codex-repository-skills.ts from packages/runtime/src/instructions/gpt-6.2/skills/mobile-design/SKILL.md; edit the source and rebuild.
 name: mobile-design
-description: "Use when building, changing or reviewing an iOS, iPadOS or Android app: screen layout, touch targets, gestures, safe areas, navigation and accessibility on phone and tablet. Holds the mobile checklist and visual acceptance criteria for each OS, judged on captures at the required sizes. A responsive website is web-design and a native desktop app is desktop-design."
+description: "Use when building, changing, polishing or reviewing an iOS, iPadOS or Android app: screen layout, composition and spacing, touch targets, gestures, safe areas, navigation, reactive data and accessibility on phone and tablet, including a request to improve any of these. Holds the mobile checklist and the named quality axes a visual iteration judges for each OS, on captures at the required sizes. A responsive website is web-design and a native desktop app is desktop-design."
 ---
 
 # Mobile design
@@ -29826,7 +29935,7 @@ Apply the skill's capture checklist on the final captures: the worker before rep
 
 ### Direction before code
 
-- When the brief leaves out the subject, the audience or the main job, the root asks the user through the host's native question tool before dispatching; a specialist, which cannot ask, states them as a proposal at the top of its plan and lists them under \`questions:\`. Remembered preferences or project context are a starting hint. The brief's own words outrank every avoid list below.
+- When neither the brief nor the project (its content, existing screens, README and \`DESIGN.md\`) settles the subject, the audience or the main job, the root asks the user through the host's native question tool before dispatching; a specialist, which cannot ask, states them as a proposal at the top of its plan and lists them under \`questions:\`. Remembered preferences or project context are a starting hint. The brief's own words outrank every avoid list below.
 - Work from a concrete list of patterns to avoid, stated for this brief: the clich\xE9s its subject and platform invite, the matching entries of the skill's refuse list and the user's own dislikes. When the brief carries none, propose one at the top of your plan. The brief's own words outrank it.
 - Let the subject supply the look: its trade, materials and idiom decide the visual choices, and the brief's real content stays in the work from start to finish. A ferry timetable and a toddler's game should look nothing alike.
 - Choose palette, type and layout on purpose and for this brief alone, accept visual risk when it earns its place, and treat each project as a chance to try something new instead of repeating what you do best.
@@ -29839,6 +29948,7 @@ Apply the skill's capture checklist on the final captures: the worker before rep
   Write code only from the revised plan.
 
 - Base the scope of work on the original render. Name the component and state and record strengths alongside problems. Keep a sound design as it is, polish isolated defects, and redesign for systemic issues within the brief. An explicit request for a new direction can warrant redesign even when the original works. Preserve working flows, meaningful content and deliberate expressive choices unless the brief puts them in scope. If the original cannot be rendered, disclose the gap and keep code observations distinct from visual findings.
+- When the project has a \`DESIGN.md\`, read it before UI work and update it when a decision changes, noting the change instead of silently overwriting it. Create one only when the brief or the project's conventions ask for it. (behavior check)
 
 ### Platform fidelity over invention
 
@@ -29846,22 +29956,15 @@ Apply the skill's capture checklist on the final captures: the worker before rep
 - Ported-from-a-website test: a fluent user of the platform never pauses at an off-spec control.
 - Rules here are platform concepts. Detect the project's stack and map each rule onto it; never assume one.
 
-### Design record
-
-- When the project has a \`DESIGN.md\`, read it before UI work and update it when a decision changes, noting the change instead of silently overwriting it. Create one only when the brief or the project's conventions ask for it. (behavior check)
-
 ### Focus expressive detail
 
 - Spend expressive effort where it helps someone understand or remember this product: perhaps one or two focal points or a recurring detail, with surrounding chrome supporting their hierarchy. Let the brief, existing expressive elements and the platform guide how quiet or rich the screen should be. (preference)
 - A labeled gray placeholder beats drawn art or emoji used as icons. (preference)
 
-### Structure and content
+### Structure, content and copy
 
 - A border, divider, outline, label, eyebrow or number belongs only where it tells the reader something true about the content. Numbers mark a real sequence (steps, a timeline) and nothing else, so confirm it is one first. An eyebrow over every heading, all-caps labels and labels that say nothing are decoration, not structure.
 - With no real content in the brief, invent specific copy from the subject: generic words flatten a design as much as a generic layout does.
-
-### Copy
-
 - Interface text exists to help someone understand and act, so treat it as part of the design. Decide what the screen must convey and the shortest way to convey it, with one job for each piece of text.
 - Speak in the user's terms, calling a thing what the user calls it ("saved searches", not "query presets"). Say what a thing is or does without selling it; concrete beats clever.
 - Set text in sentence case unless the platform sets its own casing, leave out padding, keep the tone conversational and in step with the brand and its readers, and write in the active voice with everyday verbs.
@@ -29883,12 +29986,18 @@ Models tend to ship cramped or misaligned spacing that a glance at the whole pag
 - Text contrast is at least 4.5:1 and non-text control contrast at least 3:1. Color is never the only signal, and the colors work together as a palette.
 - Every state exists and is captured where reachable: hover or press, focus, disabled, loading, empty, error and long content.
 - The system's reduced-motion, larger-text and high-contrast settings, where the platform has them, change the render; under reduced motion, movement becomes a fade or nothing.
+- Every task completes by keyboard alone, by pointer alone where the platform has one, and with a screen reader: each control has a name and role, focus order follows the reading order, and a result that arrives later (a save, an error, new data) is announced. (behavior check)
+- Where the interface reads or changes remote data, a change the user makes shows at once (an optimistic update), stays marked as pending until the server confirms it and rolls back with an inline error and a way to retry when it fails; data changed elsewhere updates in place without a reload, keeping scroll position, focus and typed input; and a wait shows progress at the size of the content it will fill. (behavior check)
 
 ### Iteration quality
 
 Change dependent decisions in order. Copy that determines type and layout comes before fitting them; motion follows stable layout and states. When the original render is available, compare the affected states with it before claiming the repairs held.
 
-Assess the design system, composition, alignment, contrast, distribution, placement and sizing, and responsiveness. Exercise fluid component and route animation and transitions, including reduced motion. For each interactive element check hover where applicable, press or tap, keyboard focus and disabled appearance where relevant. Follow platform conventions while preserving creative latitude.
+Judge each pass on these named quality axes and name the axis in every finding, so the next pass knows what to change: the design system, composition, distribution and balance, layout and alignment, spacing rhythm, hierarchy, placement and sizing, density, contrast, responsiveness, interactivity (for each interactive element, hover where applicable, press or tap, keyboard focus and disabled appearance where relevant), fluid component and route animation and transitions including reduced motion, accessibility by keyboard, pointer and screen reader, and data feedback where the interface reads or changes remote data. When the request names any of these qualities, in any language or wording, each one it names is the user's criterion: judge every pass against all of them and keep a pass only when no named axis regressed. Follow platform conventions while preserving creative latitude. Judge composition, layout and spacing on every capture at every size, by the symptom that shows each failing:
+
+- **Composition and distribution:** one focal point the eye reaches first, a reading order that follows the task, and visual weight spread across the view on purpose. Symptom: two elements competing for the first look, or a crowded cluster beside a large empty region.
+- **Layout and spacing:** content on a grid or a few shared edges, more space around a group than inside it, and every gap following the rules under Spacing and alignment. Symptom: edges that nearly line up, or near-identical gaps between unrelated groups.
+- **Hierarchy and density:** size, weight, color and position rank the content by importance, and the density fits the job (roomy for reading, tighter for scanning data) and stays consistent across views of the same kind. Symptom: a secondary control as prominent as the primary one.
 
 ### Source credit
 
@@ -29963,7 +30072,7 @@ Also capture, on iOS, increased contrast; on both, a refresh in progress, a shee
       content: `---
 # Generated by packages/runtime/scripts/codex-repository-skills.ts from packages/runtime/src/instructions/gpt-6.2/skills/tui-design/SKILL.md; edit the source and rebuild.
 name: tui-design
-description: "Use when building, changing or reviewing a terminal UI or interactive command-line tool: full-screen layout, keyboard navigation and focus, resize, color and glyph handling, accessibility and piped output. Holds the terminal checklist, judged on text and image frames of the running program. A graphical app is web-design, desktop-design or mobile-design."
+description: "Use when building, changing, polishing or reviewing a terminal UI or a command-line tool's terminal output, interactive or not: full-screen layout and spacing, keyboard navigation and focus, resize, color and glyph handling, accessibility and piped output, including a request to improve any of these. Holds the terminal checklist and the named quality axes a visual iteration judges, on text and image frames of the running program. A graphical app is web-design, desktop-design or mobile-design."
 ---
 
 # Terminal UI design
@@ -29989,7 +30098,7 @@ Apply the skill's capture checklist on the final captures: the worker before rep
 
 ### Direction before code
 
-- When the brief leaves out the subject, the audience or the main job, the root asks the user through the host's native question tool before dispatching; a specialist, which cannot ask, states them as a proposal at the top of its plan and lists them under \`questions:\`. Remembered preferences or project context are a starting hint. The brief's own words outrank every avoid list below.
+- When neither the brief nor the project (its content, existing screens, README and \`DESIGN.md\`) settles the subject, the audience or the main job, the root asks the user through the host's native question tool before dispatching; a specialist, which cannot ask, states them as a proposal at the top of its plan and lists them under \`questions:\`. Remembered preferences or project context are a starting hint. The brief's own words outrank every avoid list below.
 - Work from a concrete list of patterns to avoid, stated for this brief: the clich\xE9s its subject and platform invite, the matching entries of the skill's refuse list and the user's own dislikes. When the brief carries none, propose one at the top of your plan. The brief's own words outrank it.
 - Let the subject supply the look: its trade, materials and idiom decide the visual choices, and the brief's real content stays in the work from start to finish. A ferry timetable and a toddler's game should look nothing alike.
 - Choose palette, type and layout on purpose and for this brief alone, accept visual risk when it earns its place, and treat each project as a chance to try something new instead of repeating what you do best.
@@ -30002,6 +30111,7 @@ Apply the skill's capture checklist on the final captures: the worker before rep
   Write code only from the revised plan.
 
 - Base the scope of work on the original render. Name the component and state and record strengths alongside problems. Keep a sound design as it is, polish isolated defects, and redesign for systemic issues within the brief. An explicit request for a new direction can warrant redesign even when the original works. Preserve working flows, meaningful content and deliberate expressive choices unless the brief puts them in scope. If the original cannot be rendered, disclose the gap and keep code observations distinct from visual findings.
+- When the project has a \`DESIGN.md\`, read it before UI work and update it when a decision changes, noting the change instead of silently overwriting it. Create one only when the brief or the project's conventions ask for it. (behavior check)
 
 ### Platform fidelity over invention
 
@@ -30009,22 +30119,15 @@ Apply the skill's capture checklist on the final captures: the worker before rep
 - Ported-from-a-website test: a fluent user of the platform never pauses at an off-spec control.
 - Rules here are platform concepts. Detect the project's stack and map each rule onto it; never assume one.
 
-### Design record
-
-- When the project has a \`DESIGN.md\`, read it before UI work and update it when a decision changes, noting the change instead of silently overwriting it. Create one only when the brief or the project's conventions ask for it. (behavior check)
-
 ### Focus expressive detail
 
 - Spend expressive effort where it helps someone understand or remember this product: perhaps one or two focal points or a recurring detail, with surrounding chrome supporting their hierarchy. Let the brief, existing expressive elements and the platform guide how quiet or rich the screen should be. (preference)
 - A labeled gray placeholder beats drawn art or emoji used as icons. (preference)
 
-### Structure and content
+### Structure, content and copy
 
 - A border, divider, outline, label, eyebrow or number belongs only where it tells the reader something true about the content. Numbers mark a real sequence (steps, a timeline) and nothing else, so confirm it is one first. An eyebrow over every heading, all-caps labels and labels that say nothing are decoration, not structure.
 - With no real content in the brief, invent specific copy from the subject: generic words flatten a design as much as a generic layout does.
-
-### Copy
-
 - Interface text exists to help someone understand and act, so treat it as part of the design. Decide what the screen must convey and the shortest way to convey it, with one job for each piece of text.
 - Speak in the user's terms, calling a thing what the user calls it ("saved searches", not "query presets"). Say what a thing is or does without selling it; concrete beats clever.
 - Set text in sentence case unless the platform sets its own casing, leave out padding, keep the tone conversational and in step with the brand and its readers, and write in the active voice with everyday verbs.
@@ -30046,12 +30149,18 @@ Models tend to ship cramped or misaligned spacing that a glance at the whole pag
 - Text contrast is at least 4.5:1 and non-text control contrast at least 3:1. Color is never the only signal, and the colors work together as a palette.
 - Every state exists and is captured where reachable: hover or press, focus, disabled, loading, empty, error and long content.
 - The system's reduced-motion, larger-text and high-contrast settings, where the platform has them, change the render; under reduced motion, movement becomes a fade or nothing.
+- Every task completes by keyboard alone, by pointer alone where the platform has one, and with a screen reader: each control has a name and role, focus order follows the reading order, and a result that arrives later (a save, an error, new data) is announced. (behavior check)
+- Where the interface reads or changes remote data, a change the user makes shows at once (an optimistic update), stays marked as pending until the server confirms it and rolls back with an inline error and a way to retry when it fails; data changed elsewhere updates in place without a reload, keeping scroll position, focus and typed input; and a wait shows progress at the size of the content it will fill. (behavior check)
 
 ### Iteration quality
 
 Change dependent decisions in order. Copy that determines type and layout comes before fitting them; motion follows stable layout and states. When the original render is available, compare the affected states with it before claiming the repairs held.
 
-Assess the design system, composition, alignment, contrast, distribution, placement and sizing, and responsiveness. Exercise fluid component and route animation and transitions, including reduced motion. For each interactive element check hover where applicable, press or tap, keyboard focus and disabled appearance where relevant. Follow platform conventions while preserving creative latitude.
+Judge each pass on these named quality axes and name the axis in every finding, so the next pass knows what to change: the design system, composition, distribution and balance, layout and alignment, spacing rhythm, hierarchy, placement and sizing, density, contrast, responsiveness, interactivity (for each interactive element, hover where applicable, press or tap, keyboard focus and disabled appearance where relevant), fluid component and route animation and transitions including reduced motion, accessibility by keyboard, pointer and screen reader, and data feedback where the interface reads or changes remote data. When the request names any of these qualities, in any language or wording, each one it names is the user's criterion: judge every pass against all of them and keep a pass only when no named axis regressed. Follow platform conventions while preserving creative latitude. Judge composition, layout and spacing on every capture at every size, by the symptom that shows each failing:
+
+- **Composition and distribution:** one focal point the eye reaches first, a reading order that follows the task, and visual weight spread across the view on purpose. Symptom: two elements competing for the first look, or a crowded cluster beside a large empty region.
+- **Layout and spacing:** content on a grid or a few shared edges, more space around a group than inside it, and every gap following the rules under Spacing and alignment. Symptom: edges that nearly line up, or near-identical gaps between unrelated groups.
+- **Hierarchy and density:** size, weight, color and position rank the content by importance, and the density fits the job (roomy for reading, tighter for scanning data) and stays consistent across views of the same kind. Symptom: a secondary control as prominent as the primary one.
 
 ### Source credit
 
@@ -30161,7 +30270,7 @@ The mode lasts until the user writes a message that is not a reply to a notifica
       content: `---
 # Generated by packages/runtime/scripts/codex-repository-skills.ts from packages/runtime/src/instructions/gpt-6.2/skills/web-design/SKILL.md; edit the source and rebuild.
 name: web-design
-description: "Use when building, changing or reviewing a website or web app: page layout, responsive behavior, components, forms, navigation, semantics and accessibility. Holds the web checklist and visual acceptance criteria, judged on the rendered page at each size and state. A phone or tablet app is mobile-design, a native desktop app is desktop-design and a terminal app is tui-design."
+description: "Use when building, changing, polishing or reviewing a website or web app: page layout, composition, distribution and spacing, responsive behavior, components, forms, navigation, interactivity, optimistic and reactive data, semantics and accessibility for keyboard, pointer and screen reader, including a request to improve any of these. Holds the web checklist and the named quality axes a visual iteration judges, on the rendered page at each size and state. A phone or tablet app is mobile-design, a native desktop app is desktop-design and a terminal app is tui-design."
 ---
 
 # Web design
@@ -30187,7 +30296,7 @@ Apply the skill's capture checklist on the final captures: the worker before rep
 
 ### Direction before code
 
-- When the brief leaves out the subject, the audience or the main job, the root asks the user through the host's native question tool before dispatching; a specialist, which cannot ask, states them as a proposal at the top of its plan and lists them under \`questions:\`. Remembered preferences or project context are a starting hint. The brief's own words outrank every avoid list below.
+- When neither the brief nor the project (its content, existing screens, README and \`DESIGN.md\`) settles the subject, the audience or the main job, the root asks the user through the host's native question tool before dispatching; a specialist, which cannot ask, states them as a proposal at the top of its plan and lists them under \`questions:\`. Remembered preferences or project context are a starting hint. The brief's own words outrank every avoid list below.
 - Work from a concrete list of patterns to avoid, stated for this brief: the clich\xE9s its subject and platform invite, the matching entries of the skill's refuse list and the user's own dislikes. When the brief carries none, propose one at the top of your plan. The brief's own words outrank it.
 - Let the subject supply the look: its trade, materials and idiom decide the visual choices, and the brief's real content stays in the work from start to finish. A ferry timetable and a toddler's game should look nothing alike.
 - Choose palette, type and layout on purpose and for this brief alone, accept visual risk when it earns its place, and treat each project as a chance to try something new instead of repeating what you do best.
@@ -30200,6 +30309,7 @@ Apply the skill's capture checklist on the final captures: the worker before rep
   Write code only from the revised plan.
 
 - Base the scope of work on the original render. Name the component and state and record strengths alongside problems. Keep a sound design as it is, polish isolated defects, and redesign for systemic issues within the brief. An explicit request for a new direction can warrant redesign even when the original works. Preserve working flows, meaningful content and deliberate expressive choices unless the brief puts them in scope. If the original cannot be rendered, disclose the gap and keep code observations distinct from visual findings.
+- When the project has a \`DESIGN.md\`, read it before UI work and update it when a decision changes, noting the change instead of silently overwriting it. Create one only when the brief or the project's conventions ask for it. (behavior check)
 
 ### Platform fidelity over invention
 
@@ -30207,22 +30317,15 @@ Apply the skill's capture checklist on the final captures: the worker before rep
 - Ported-from-a-website test: a fluent user of the platform never pauses at an off-spec control.
 - Rules here are platform concepts. Detect the project's stack and map each rule onto it; never assume one.
 
-### Design record
-
-- When the project has a \`DESIGN.md\`, read it before UI work and update it when a decision changes, noting the change instead of silently overwriting it. Create one only when the brief or the project's conventions ask for it. (behavior check)
-
 ### Focus expressive detail
 
 - Spend expressive effort where it helps someone understand or remember this product: perhaps one or two focal points or a recurring detail, with surrounding chrome supporting their hierarchy. Let the brief, existing expressive elements and the platform guide how quiet or rich the screen should be. (preference)
 - A labeled gray placeholder beats drawn art or emoji used as icons. (preference)
 
-### Structure and content
+### Structure, content and copy
 
 - A border, divider, outline, label, eyebrow or number belongs only where it tells the reader something true about the content. Numbers mark a real sequence (steps, a timeline) and nothing else, so confirm it is one first. An eyebrow over every heading, all-caps labels and labels that say nothing are decoration, not structure.
 - With no real content in the brief, invent specific copy from the subject: generic words flatten a design as much as a generic layout does.
-
-### Copy
-
 - Interface text exists to help someone understand and act, so treat it as part of the design. Decide what the screen must convey and the shortest way to convey it, with one job for each piece of text.
 - Speak in the user's terms, calling a thing what the user calls it ("saved searches", not "query presets"). Say what a thing is or does without selling it; concrete beats clever.
 - Set text in sentence case unless the platform sets its own casing, leave out padding, keep the tone conversational and in step with the brand and its readers, and write in the active voice with everyday verbs.
@@ -30244,12 +30347,18 @@ Models tend to ship cramped or misaligned spacing that a glance at the whole pag
 - Text contrast is at least 4.5:1 and non-text control contrast at least 3:1. Color is never the only signal, and the colors work together as a palette.
 - Every state exists and is captured where reachable: hover or press, focus, disabled, loading, empty, error and long content.
 - The system's reduced-motion, larger-text and high-contrast settings, where the platform has them, change the render; under reduced motion, movement becomes a fade or nothing.
+- Every task completes by keyboard alone, by pointer alone where the platform has one, and with a screen reader: each control has a name and role, focus order follows the reading order, and a result that arrives later (a save, an error, new data) is announced. (behavior check)
+- Where the interface reads or changes remote data, a change the user makes shows at once (an optimistic update), stays marked as pending until the server confirms it and rolls back with an inline error and a way to retry when it fails; data changed elsewhere updates in place without a reload, keeping scroll position, focus and typed input; and a wait shows progress at the size of the content it will fill. (behavior check)
 
 ### Iteration quality
 
 Change dependent decisions in order. Copy that determines type and layout comes before fitting them; motion follows stable layout and states. When the original render is available, compare the affected states with it before claiming the repairs held.
 
-Assess the design system, composition, alignment, contrast, distribution, placement and sizing, and responsiveness. Exercise fluid component and route animation and transitions, including reduced motion. For each interactive element check hover where applicable, press or tap, keyboard focus and disabled appearance where relevant. Follow platform conventions while preserving creative latitude.
+Judge each pass on these named quality axes and name the axis in every finding, so the next pass knows what to change: the design system, composition, distribution and balance, layout and alignment, spacing rhythm, hierarchy, placement and sizing, density, contrast, responsiveness, interactivity (for each interactive element, hover where applicable, press or tap, keyboard focus and disabled appearance where relevant), fluid component and route animation and transitions including reduced motion, accessibility by keyboard, pointer and screen reader, and data feedback where the interface reads or changes remote data. When the request names any of these qualities, in any language or wording, each one it names is the user's criterion: judge every pass against all of them and keep a pass only when no named axis regressed. Follow platform conventions while preserving creative latitude. Judge composition, layout and spacing on every capture at every size, by the symptom that shows each failing:
+
+- **Composition and distribution:** one focal point the eye reaches first, a reading order that follows the task, and visual weight spread across the view on purpose. Symptom: two elements competing for the first look, or a crowded cluster beside a large empty region.
+- **Layout and spacing:** content on a grid or a few shared edges, more space around a group than inside it, and every gap following the rules under Spacing and alignment. Symptom: edges that nearly line up, or near-identical gaps between unrelated groups.
+- **Hierarchy and density:** size, weight, color and position rank the content by importance, and the density fits the job (roomy for reading, tighter for scanning data) and stays consistent across views of the same kind. Symptom: a secondary control as prominent as the primary one.
 
 ### Source credit
 
@@ -30398,7 +30507,7 @@ If the turn cannot continue, use only authorized durable monitoring actually ava
       content: `---
 # Generated by packages/runtime/scripts/codex-repository-skills.ts from packages/runtime/src/instructions/gpt-6.2/skills/desktop-design/SKILL.md; edit the source and rebuild.
 name: desktop-design
-description: "Use when building, changing or reviewing a native desktop app on Windows, macOS or GNOME: window layout and resizing, menus and toolbars, keyboard and pointer interaction, theming and accessibility. Holds the desktop checklist and visual acceptance criteria, judged on captures that keep the native window chrome. A website is web-design, a terminal app is tui-design and a phone or tablet app is mobile-design."
+description: "Use when building, changing, polishing or reviewing a native desktop app on Windows, macOS or GNOME, or one on another desktop or built with a cross-platform toolkit: window layout and resizing, composition and spacing, menus and toolbars, keyboard and pointer interaction, theming and accessibility, including a request to improve any of these. Holds the desktop checklist and the named quality axes a visual iteration judges, on captures that keep the native window chrome. A website is web-design, a terminal app is tui-design and a phone or tablet app is mobile-design."
 ---
 
 # Desktop design
@@ -30424,7 +30533,7 @@ Apply the skill's capture checklist on the final captures: the author before rep
 
 ### Direction before code
 
-- When the brief leaves out the subject, the audience or the main job, ask the user through the host's question tool when you have it, and otherwise state them as a proposal at the top of your plan. Remembered preferences or project context are a starting hint. The brief's own words outrank every avoid list below.
+- When neither the brief nor the project (its content, existing screens, README and \`DESIGN.md\`) settles the subject, the audience or the main job, ask the user through the host's question tool when you have it, and otherwise state them as a proposal at the top of your plan. Remembered preferences or project context are a starting hint. The brief's own words outrank every avoid list below.
 - Work from a concrete list of patterns to avoid, stated for this brief: the clich\xE9s its subject and platform invite, the matching entries of the skill's refuse list and the user's own dislikes. When the brief carries none, propose one at the top of your plan. The brief's own words outrank it.
 - Let the subject supply the look: its trade, materials and idiom decide the visual choices, and the brief's real content stays in the work from start to finish. A ferry timetable and a toddler's game should look nothing alike.
 - Choose palette, type and layout on purpose and for this brief alone, accept visual risk when it earns its place, and treat each project as a chance to try something new instead of repeating what you do best.
@@ -30437,6 +30546,7 @@ Apply the skill's capture checklist on the final captures: the author before rep
   Write code only from the revised plan.
 
 - Base the scope of work on the original render. Name the component and state and record strengths alongside problems. Keep a sound design as it is, polish isolated defects, and redesign for systemic issues within the brief. An explicit request for a new direction can warrant redesign even when the original works. Preserve working flows, meaningful content and deliberate expressive choices unless the brief puts them in scope. If the original cannot be rendered, disclose the gap and keep code observations distinct from visual findings.
+- When the project has a \`DESIGN.md\`, read it before UI work and update it when a decision changes, noting the change instead of silently overwriting it. Create one only when the brief or the project's conventions ask for it. (behavior check)
 
 ### Platform fidelity over invention
 
@@ -30444,22 +30554,15 @@ Apply the skill's capture checklist on the final captures: the author before rep
 - Ported-from-a-website test: a fluent user of the platform never pauses at an off-spec control.
 - Rules here are platform concepts. Detect the project's stack and map each rule onto it; never assume one.
 
-### Design record
-
-- When the project has a \`DESIGN.md\`, read it before UI work and update it when a decision changes, noting the change instead of silently overwriting it. Create one only when the brief or the project's conventions ask for it. (behavior check)
-
 ### Focus expressive detail
 
 - Spend expressive effort where it helps someone understand or remember this product: perhaps one or two focal points or a recurring detail, with surrounding chrome supporting their hierarchy. Let the brief, existing expressive elements and the platform guide how quiet or rich the screen should be. (preference)
 - A labeled gray placeholder beats drawn art or emoji used as icons. (preference)
 
-### Structure and content
+### Structure, content and copy
 
 - A border, divider, outline, label, eyebrow or number belongs only where it tells the reader something true about the content. Numbers mark a real sequence (steps, a timeline) and nothing else, so confirm it is one first. An eyebrow over every heading, all-caps labels and labels that say nothing are decoration, not structure.
 - With no real content in the brief, invent specific copy from the subject: generic words flatten a design as much as a generic layout does.
-
-### Copy
-
 - Interface text exists to help someone understand and act, so treat it as part of the design. Decide what the screen must convey and the shortest way to convey it, with one job for each piece of text.
 - Speak in the user's terms, calling a thing what the user calls it ("saved searches", not "query presets"). Say what a thing is or does without selling it; concrete beats clever.
 - Set text in sentence case unless the platform sets its own casing, leave out padding, keep the tone conversational and in step with the brand and its readers, and write in the active voice with everyday verbs.
@@ -30481,12 +30584,18 @@ Models tend to ship cramped or misaligned spacing that a glance at the whole pag
 - Text contrast is at least 4.5:1 and non-text control contrast at least 3:1. Color is never the only signal, and the colors work together as a palette.
 - Every state exists and is captured where reachable: hover or press, focus, disabled, loading, empty, error and long content.
 - The system's reduced-motion, larger-text and high-contrast settings, where the platform has them, change the render; under reduced motion, movement becomes a fade or nothing.
+- Every task completes by keyboard alone, by pointer alone where the platform has one, and with a screen reader: each control has a name and role, focus order follows the reading order, and a result that arrives later (a save, an error, new data) is announced. (behavior check)
+- Where the interface reads or changes remote data, a change the user makes shows at once (an optimistic update), stays marked as pending until the server confirms it and rolls back with an inline error and a way to retry when it fails; data changed elsewhere updates in place without a reload, keeping scroll position, focus and typed input; and a wait shows progress at the size of the content it will fill. (behavior check)
 
 ### Iteration quality
 
 Change dependent decisions in order. Copy that determines type and layout comes before fitting them; motion follows stable layout and states. When the original render is available, compare the affected states with it before claiming the repairs held.
 
-Assess the design system, composition, alignment, contrast, distribution, placement and sizing, and responsiveness. Exercise fluid component and route animation and transitions, including reduced motion. For each interactive element check hover where applicable, press or tap, keyboard focus and disabled appearance where relevant. Follow platform conventions while preserving creative latitude.
+Judge each pass on these named quality axes and name the axis in every finding, so the next pass knows what to change: the design system, composition, distribution and balance, layout and alignment, spacing rhythm, hierarchy, placement and sizing, density, contrast, responsiveness, interactivity (for each interactive element, hover where applicable, press or tap, keyboard focus and disabled appearance where relevant), fluid component and route animation and transitions including reduced motion, accessibility by keyboard, pointer and screen reader, and data feedback where the interface reads or changes remote data. When the request names any of these qualities, in any language or wording, each one it names is the user's criterion: judge every pass against all of them and keep a pass only when no named axis regressed. Follow platform conventions while preserving creative latitude. Judge composition, layout and spacing on every capture at every size, by the symptom that shows each failing:
+
+- **Composition and distribution:** one focal point the eye reaches first, a reading order that follows the task, and visual weight spread across the view on purpose. Symptom: two elements competing for the first look, or a crowded cluster beside a large empty region.
+- **Layout and spacing:** content on a grid or a few shared edges, more space around a group than inside it, and every gap following the rules under Spacing and alignment. Symptom: edges that nearly line up, or near-identical gaps between unrelated groups.
+- **Hierarchy and density:** size, weight, color and position rank the content by importance, and the density fits the job (roomy for reading, tighter for scanning data) and stays consistent across views of the same kind. Symptom: a secondary control as prominent as the primary one.
 
 ### Source credit
 
@@ -30680,6 +30789,26 @@ For performance, measure the representative workload before source changes. The 
 `
     },
     {
+      path: "iteration/skills/hillclimb/references/qualities.md",
+      content: `<!-- Generated by packages/runtime/scripts/codex-repository-skills.ts from packages/runtime/src/instructions/gpt-6.2/skills/hillclimb/references/qualities.md; edit the source and rebuild. -->
+# Expanding a short request
+
+A short request carries more than it says: the person expects what a competent practitioner would hold the work to without being told. Build that out yourself from the project and the request, so the result is what a fully spelled-out request would have produced.
+
+1. **Scope.** A surface named without a narrower scope means all of it. Enumerate its parts from the project itself (its screens, components, routes, endpoints, commands, modules or documents, whatever the project is made of) and keep the list, marking each part as checked, so the report shows that none was skipped. What the request points at sets the size, and the expansion never widens it: "improve this button" is that button in each state it shows, "improve the app" is the whole app. The steps below add criteria to that scope, not parts outside it; a problem met outside it goes in the report as a note.
+2. **Implicit criteria.** For each part, take the dimensions its kind of work is judged by: the checklist of an applicable skill (such as a platform design skill for an interface), the project's own gates and conventions, and the established practice of the field for that kind of part. Cover the people the part serves: those who use it (experience), those who build and run it (developer and operator experience) and the machine (performance and cost). Turn each dimension into a check.
+3. **Review passes.** A request to improve always includes finding what is wrong: correctness and logic errors, security issues and unnecessary steps (work done twice, a result nothing uses, a round trip that could be one), because polishing something broken wastes the trial. Each confirmed problem becomes a criterion, met when it is fixed with a test that fails without the fix; a suspicion without a reproduction stays a note.
+4. **Inputs handed over.** Anything the user supplies (sample files, data, references, captures, logs) shows what must work. Each sample becomes an acceptance case, the variations the samples show become cases of their own, and an operation that may be repeated must give the same result when repeated. Keep private data out of the repository: use it locally and commit only synthetic fixtures that reproduce its variations.
+5. **Separate goals.** Split the criteria into separate goals, one per surface and kind of quality, each with its own criteria, check and baseline, so each is measured and reported on its own and a gain in one cannot hide a loss in another.
+
+Leave out a dimension that does not apply to the project, and keep the expansion in proportion to the scope: a single part gets the few dimensions that decide its quality, not every axis of the field. Order the goals by their impact on the people the project serves and the cost of each change, start with the parts used most, and hold every criterion as a guardrail for the others.
+
+## Example
+
+- **Short request:** "Make the command-line tool better" becomes every command in scope; goals for its output and help text, its error messages, its speed on a representative run and the problems a review pass confirms; and, for the sample files the user attached, one acceptance case per file and per variation they show.
+`
+    },
+    {
       path: "iteration/skills/hillclimb/references/security-operational.md",
       content: `<!-- Generated by packages/runtime/scripts/codex-repository-skills.ts from packages/runtime/src/instructions/gpt-6.2/skills/hillclimb/references/security-operational.md; edit the source and rebuild. -->
 # Security, operational and experience iteration
@@ -30709,7 +30838,7 @@ When progress stalls, and before building the check that will judge the trials, 
       content: `<!-- Generated by packages/runtime/scripts/codex-repository-skills.ts from packages/runtime/src/instructions/gpt-6.2/skills/hillclimb/references/visual.md; edit the source and rebuild. -->
 # Visual iteration
 
-For visual work, capture the same viewport, state and interaction input before and after. Check contrast, alignment, readability and applicable accessibility or interaction. Explain what changed in the rendered result and why it helps. A pixel difference alone does not establish improvement. For original visuals without a reference image, judge the captures against the brief and design criteria.
+For visual work, capture the same viewport, state and interaction input before and after. Check contrast, alignment, readability and applicable accessibility or interaction. Explain what changed in the rendered result and why it helps. Judge each trial on the platform design skill's named quality axes, say which axis the visible change improves, and confirm that no named axis regressed. A pixel difference alone does not establish improvement. For original visuals without a reference image, judge the captures against the brief and design criteria.
 
 For visual work, preserve the original revision, captures and conditions before editing. Compare the final relevant revision through real interaction and use video when it clarifies motion. Recheck intermediate revisions only when evidence or risk changes. Use a qualified or independent reviewer when required. Name unavailable evidence and bind acceptance to the tested revision.
 
@@ -30725,14 +30854,18 @@ For visual work, use the relevant platform design skill's checklist, when instal
       content: `---
 # Generated by packages/runtime/scripts/codex-repository-skills.ts from packages/runtime/src/instructions/gpt-6.2/skills/hillclimb/SKILL.md; edit the source and rebuild.
 name: hillclimb
-description: "Use when work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate), without waiting to be asked, and whenever the user names it (\\"hillclimb\\", \\"iterate\\"). Fixes the criterion and the check first, then tries small reversible changes and keeps only what the same kind of evidence shows is better; a domain reference or technique loads only when it applies. Not for ordinary building, fixing, writing or research, or a single change and check, which stay direct. It holds the iteration loop; the platform design skills hold the visual checklist."
+description: "Use when work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate), without waiting to be asked, and whenever the user names it (\\"hillclimb\\", \\"iterate\\") or asks to improve something, briefly or by naming qualities, which it expands into its full scope, criteria and separate goals without asking the user to spell them out. Fixes the criterion and the check first, then tries small reversible changes and keeps only what the same kind of evidence shows is better, whether results are measured or observed; a domain reference or technique loads only when it applies. Serves an agent iterating on its own work or orchestrating others, inside HolyAgent or not. Not for ordinary building, fixing, writing or research, or a single change and check, which stay direct. It holds the iteration loop; the platform design skills hold the visual checklist."
 ---
 
 # Hillclimb iteration
 
-Use this for work judged against a baseline over several trials: optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate, or work the user asks you to iterate on or hillclimb. It is not for ordinary building, fixing, writing or research, or for a single change and check: do those directly, with ordinary verification. The outcome may be measured (latency, size, score), verifiable (a test, proof, reproduction, exploit or check that passes or fails), comparable (judgment against a stated rubric or reference, such as captures or answers checked against sources) or observable (behavior seen through the real entry point). When no criterion can be stated or judged, say so instead of iterating: without a way to tell better from worse, a trial proves nothing.
+Use this for work judged against a baseline over several trials: optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate, or work the user asks you to iterate on or hillclimb. It is not for ordinary building, fixing, writing or research, or for a single change and check: do those directly, with ordinary verification. The outcome may be measured (latency, size, score), verifiable (a test, proof, reproduction, exploit or check that passes or fails), comparable (judgment against a stated rubric or reference, such as captures or answers checked against sources) or observable (behavior seen through the real entry point). When no criterion can be stated or judged, say so instead of iterating: without a way to tell better from worse, a trial proves nothing. The loop is the same whether you iterate on your own work or orchestrate others through it, and it needs only a check and a place to note results; use a task list, tracker or other agents where the host has them.
 
 Fix the objective and its acceptance criterion before the first trial and keep them fixed while iterating, because trials compare only against a stable target. When the user states a criterion, target or definition of better, it is the primary criterion, used as stated: never replace, narrow, loosen or redirect it. Complement it only to make it checkable (turn a vague goal into an observable check of what the user meant) or to protect what it leaves unmentioned (guardrails against regressions). Record each complement separately, marked as an addition, so the user criterion stays distinguishable; when a complement and the user criterion pull apart, the user criterion wins. When two readings of the criterion would lead to different results and the request and context do not settle it, settle it with the user before measuring; when the user is unavailable, take the closest reading, record it as an assumption and report it. If you work for another agent, report the ambiguity and your assumption to whoever assigned the work instead of asking the user. When the user revises the objective mid-run, re-establish the baseline against the new criterion instead of comparing candidates judged under different targets.
+
+Expand a short request into its full criteria yourself instead of asking the user to spell them out. When it names what to improve but not how better is judged, names a surface without narrowing its scope, or hands over inputs the result must handle, read [qualities](references/qualities.md) and build the criteria from it, as checkable complements under the user's words. The user's words stay primary: the expansion never drops or replaces what the user named, and the user is asked only when it leaves two readings that lead to different results.
+
+When the request names qualities to improve, in whatever words, each named quality is a user criterion with its own check, and every trial is judged against all of them, so a gain on one cannot hide a loss on another. Sweep every part in scope and judge each part on every named quality, so no part is left unexamined.
 
 Take the light path by default:
 
@@ -30743,11 +30876,12 @@ Take the light path by default:
 
 Apply the full baseline, noise and evidence procedure only to material, risky or noisy work: a change whose failure is costly or hard to undo, a gain that rests on a measurement that varies, or a result others will rely on. Keep the record proportional: a small increment needs a line of evidence, not a log.
 
-Continue useful trials within the authorized scope. Stop at the target, after two consecutive trials without a meaningful gain, when the evidence cannot settle the result, or before a step that needs a material user decision or approval. Report the baseline, best verified result, observed change, uncertainty and any decision still needed.
+Continue useful trials within the authorized scope. Stop at the target, when further trials stop bringing a meaningful gain, when the evidence cannot settle the result, or before a step that needs a material user decision or approval. Report the baseline, best verified result, observed change, uncertainty and any decision still needed.
 
 Read a reference only when its domain applies to the work, and none otherwise:
 
 - [evidence](references/evidence.md): the full baseline, noise and evidence procedure, for material, risky or noisy work.
+- [qualities](references/qualities.md): expanding a short request into its scope, criteria and goals.
 - [visual](references/visual.md): visual work.
 - [performance](references/performance.md): a performance target.
 - [security-operational](references/security-operational.md): security, defensive, operational and experience changes, and changes checked through scenarios.
@@ -30759,7 +30893,7 @@ Read a reference only when its domain applies to the work, and none otherwise:
 
 Work in none of these domains reads this file alone.
 
-When the work is split across steps or collaborators, lock the criteria first and give each step the part it must meet. Judge each delivery against the locked criteria with evidence, not the collaborator report. Keep what improved and redo or revert what did not.
+When the work is split across steps or collaborators, lock the criteria first and give each step the part it must meet. Judge each delivery against the locked criteria with evidence, not the collaborator report. Keep what improved and redo or revert what did not. In a long loop, keep your own context lean: give parallel trials and the independent review to separate agents, each started with only its part, and judge what they bring back.
 
 `
     },
@@ -30814,7 +30948,7 @@ Audit text a model reads, from any harness or project (a root or agent prompt, a
       content: `---
 # Generated by packages/runtime/scripts/codex-repository-skills.ts from packages/runtime/src/instructions/gpt-6.2/skills/mobile-design/SKILL.md; edit the source and rebuild.
 name: mobile-design
-description: "Use when building, changing or reviewing an iOS, iPadOS or Android app: screen layout, touch targets, gestures, safe areas, navigation and accessibility on phone and tablet. Holds the mobile checklist and visual acceptance criteria for each OS, judged on captures at the required sizes. A responsive website is web-design and a native desktop app is desktop-design."
+description: "Use when building, changing, polishing or reviewing an iOS, iPadOS or Android app: screen layout, composition and spacing, touch targets, gestures, safe areas, navigation, reactive data and accessibility on phone and tablet, including a request to improve any of these. Holds the mobile checklist and the named quality axes a visual iteration judges for each OS, on captures at the required sizes. A responsive website is web-design and a native desktop app is desktop-design."
 ---
 
 # Mobile design
@@ -30840,7 +30974,7 @@ Apply the skill's capture checklist on the final captures: the author before rep
 
 ### Direction before code
 
-- When the brief leaves out the subject, the audience or the main job, ask the user through the host's question tool when you have it, and otherwise state them as a proposal at the top of your plan. Remembered preferences or project context are a starting hint. The brief's own words outrank every avoid list below.
+- When neither the brief nor the project (its content, existing screens, README and \`DESIGN.md\`) settles the subject, the audience or the main job, ask the user through the host's question tool when you have it, and otherwise state them as a proposal at the top of your plan. Remembered preferences or project context are a starting hint. The brief's own words outrank every avoid list below.
 - Work from a concrete list of patterns to avoid, stated for this brief: the clich\xE9s its subject and platform invite, the matching entries of the skill's refuse list and the user's own dislikes. When the brief carries none, propose one at the top of your plan. The brief's own words outrank it.
 - Let the subject supply the look: its trade, materials and idiom decide the visual choices, and the brief's real content stays in the work from start to finish. A ferry timetable and a toddler's game should look nothing alike.
 - Choose palette, type and layout on purpose and for this brief alone, accept visual risk when it earns its place, and treat each project as a chance to try something new instead of repeating what you do best.
@@ -30853,6 +30987,7 @@ Apply the skill's capture checklist on the final captures: the author before rep
   Write code only from the revised plan.
 
 - Base the scope of work on the original render. Name the component and state and record strengths alongside problems. Keep a sound design as it is, polish isolated defects, and redesign for systemic issues within the brief. An explicit request for a new direction can warrant redesign even when the original works. Preserve working flows, meaningful content and deliberate expressive choices unless the brief puts them in scope. If the original cannot be rendered, disclose the gap and keep code observations distinct from visual findings.
+- When the project has a \`DESIGN.md\`, read it before UI work and update it when a decision changes, noting the change instead of silently overwriting it. Create one only when the brief or the project's conventions ask for it. (behavior check)
 
 ### Platform fidelity over invention
 
@@ -30860,22 +30995,15 @@ Apply the skill's capture checklist on the final captures: the author before rep
 - Ported-from-a-website test: a fluent user of the platform never pauses at an off-spec control.
 - Rules here are platform concepts. Detect the project's stack and map each rule onto it; never assume one.
 
-### Design record
-
-- When the project has a \`DESIGN.md\`, read it before UI work and update it when a decision changes, noting the change instead of silently overwriting it. Create one only when the brief or the project's conventions ask for it. (behavior check)
-
 ### Focus expressive detail
 
 - Spend expressive effort where it helps someone understand or remember this product: perhaps one or two focal points or a recurring detail, with surrounding chrome supporting their hierarchy. Let the brief, existing expressive elements and the platform guide how quiet or rich the screen should be. (preference)
 - A labeled gray placeholder beats drawn art or emoji used as icons. (preference)
 
-### Structure and content
+### Structure, content and copy
 
 - A border, divider, outline, label, eyebrow or number belongs only where it tells the reader something true about the content. Numbers mark a real sequence (steps, a timeline) and nothing else, so confirm it is one first. An eyebrow over every heading, all-caps labels and labels that say nothing are decoration, not structure.
 - With no real content in the brief, invent specific copy from the subject: generic words flatten a design as much as a generic layout does.
-
-### Copy
-
 - Interface text exists to help someone understand and act, so treat it as part of the design. Decide what the screen must convey and the shortest way to convey it, with one job for each piece of text.
 - Speak in the user's terms, calling a thing what the user calls it ("saved searches", not "query presets"). Say what a thing is or does without selling it; concrete beats clever.
 - Set text in sentence case unless the platform sets its own casing, leave out padding, keep the tone conversational and in step with the brand and its readers, and write in the active voice with everyday verbs.
@@ -30897,12 +31025,18 @@ Models tend to ship cramped or misaligned spacing that a glance at the whole pag
 - Text contrast is at least 4.5:1 and non-text control contrast at least 3:1. Color is never the only signal, and the colors work together as a palette.
 - Every state exists and is captured where reachable: hover or press, focus, disabled, loading, empty, error and long content.
 - The system's reduced-motion, larger-text and high-contrast settings, where the platform has them, change the render; under reduced motion, movement becomes a fade or nothing.
+- Every task completes by keyboard alone, by pointer alone where the platform has one, and with a screen reader: each control has a name and role, focus order follows the reading order, and a result that arrives later (a save, an error, new data) is announced. (behavior check)
+- Where the interface reads or changes remote data, a change the user makes shows at once (an optimistic update), stays marked as pending until the server confirms it and rolls back with an inline error and a way to retry when it fails; data changed elsewhere updates in place without a reload, keeping scroll position, focus and typed input; and a wait shows progress at the size of the content it will fill. (behavior check)
 
 ### Iteration quality
 
 Change dependent decisions in order. Copy that determines type and layout comes before fitting them; motion follows stable layout and states. When the original render is available, compare the affected states with it before claiming the repairs held.
 
-Assess the design system, composition, alignment, contrast, distribution, placement and sizing, and responsiveness. Exercise fluid component and route animation and transitions, including reduced motion. For each interactive element check hover where applicable, press or tap, keyboard focus and disabled appearance where relevant. Follow platform conventions while preserving creative latitude.
+Judge each pass on these named quality axes and name the axis in every finding, so the next pass knows what to change: the design system, composition, distribution and balance, layout and alignment, spacing rhythm, hierarchy, placement and sizing, density, contrast, responsiveness, interactivity (for each interactive element, hover where applicable, press or tap, keyboard focus and disabled appearance where relevant), fluid component and route animation and transitions including reduced motion, accessibility by keyboard, pointer and screen reader, and data feedback where the interface reads or changes remote data. When the request names any of these qualities, in any language or wording, each one it names is the user's criterion: judge every pass against all of them and keep a pass only when no named axis regressed. Follow platform conventions while preserving creative latitude. Judge composition, layout and spacing on every capture at every size, by the symptom that shows each failing:
+
+- **Composition and distribution:** one focal point the eye reaches first, a reading order that follows the task, and visual weight spread across the view on purpose. Symptom: two elements competing for the first look, or a crowded cluster beside a large empty region.
+- **Layout and spacing:** content on a grid or a few shared edges, more space around a group than inside it, and every gap following the rules under Spacing and alignment. Symptom: edges that nearly line up, or near-identical gaps between unrelated groups.
+- **Hierarchy and density:** size, weight, color and position rank the content by importance, and the density fits the job (roomy for reading, tighter for scanning data) and stays consistent across views of the same kind. Symptom: a secondary control as prominent as the primary one.
 
 ### Source credit
 
@@ -30973,7 +31107,7 @@ Also capture, on iOS, increased contrast; on both, a refresh in progress, a shee
       content: `---
 # Generated by packages/runtime/scripts/codex-repository-skills.ts from packages/runtime/src/instructions/gpt-6.2/skills/tui-design/SKILL.md; edit the source and rebuild.
 name: tui-design
-description: "Use when building, changing or reviewing a terminal UI or interactive command-line tool: full-screen layout, keyboard navigation and focus, resize, color and glyph handling, accessibility and piped output. Holds the terminal checklist, judged on text and image frames of the running program. A graphical app is web-design, desktop-design or mobile-design."
+description: "Use when building, changing, polishing or reviewing a terminal UI or a command-line tool's terminal output, interactive or not: full-screen layout and spacing, keyboard navigation and focus, resize, color and glyph handling, accessibility and piped output, including a request to improve any of these. Holds the terminal checklist and the named quality axes a visual iteration judges, on text and image frames of the running program. A graphical app is web-design, desktop-design or mobile-design."
 ---
 
 # Terminal UI design
@@ -30999,7 +31133,7 @@ Apply the skill's capture checklist on the final captures: the author before rep
 
 ### Direction before code
 
-- When the brief leaves out the subject, the audience or the main job, ask the user through the host's question tool when you have it, and otherwise state them as a proposal at the top of your plan. Remembered preferences or project context are a starting hint. The brief's own words outrank every avoid list below.
+- When neither the brief nor the project (its content, existing screens, README and \`DESIGN.md\`) settles the subject, the audience or the main job, ask the user through the host's question tool when you have it, and otherwise state them as a proposal at the top of your plan. Remembered preferences or project context are a starting hint. The brief's own words outrank every avoid list below.
 - Work from a concrete list of patterns to avoid, stated for this brief: the clich\xE9s its subject and platform invite, the matching entries of the skill's refuse list and the user's own dislikes. When the brief carries none, propose one at the top of your plan. The brief's own words outrank it.
 - Let the subject supply the look: its trade, materials and idiom decide the visual choices, and the brief's real content stays in the work from start to finish. A ferry timetable and a toddler's game should look nothing alike.
 - Choose palette, type and layout on purpose and for this brief alone, accept visual risk when it earns its place, and treat each project as a chance to try something new instead of repeating what you do best.
@@ -31012,6 +31146,7 @@ Apply the skill's capture checklist on the final captures: the author before rep
   Write code only from the revised plan.
 
 - Base the scope of work on the original render. Name the component and state and record strengths alongside problems. Keep a sound design as it is, polish isolated defects, and redesign for systemic issues within the brief. An explicit request for a new direction can warrant redesign even when the original works. Preserve working flows, meaningful content and deliberate expressive choices unless the brief puts them in scope. If the original cannot be rendered, disclose the gap and keep code observations distinct from visual findings.
+- When the project has a \`DESIGN.md\`, read it before UI work and update it when a decision changes, noting the change instead of silently overwriting it. Create one only when the brief or the project's conventions ask for it. (behavior check)
 
 ### Platform fidelity over invention
 
@@ -31019,22 +31154,15 @@ Apply the skill's capture checklist on the final captures: the author before rep
 - Ported-from-a-website test: a fluent user of the platform never pauses at an off-spec control.
 - Rules here are platform concepts. Detect the project's stack and map each rule onto it; never assume one.
 
-### Design record
-
-- When the project has a \`DESIGN.md\`, read it before UI work and update it when a decision changes, noting the change instead of silently overwriting it. Create one only when the brief or the project's conventions ask for it. (behavior check)
-
 ### Focus expressive detail
 
 - Spend expressive effort where it helps someone understand or remember this product: perhaps one or two focal points or a recurring detail, with surrounding chrome supporting their hierarchy. Let the brief, existing expressive elements and the platform guide how quiet or rich the screen should be. (preference)
 - A labeled gray placeholder beats drawn art or emoji used as icons. (preference)
 
-### Structure and content
+### Structure, content and copy
 
 - A border, divider, outline, label, eyebrow or number belongs only where it tells the reader something true about the content. Numbers mark a real sequence (steps, a timeline) and nothing else, so confirm it is one first. An eyebrow over every heading, all-caps labels and labels that say nothing are decoration, not structure.
 - With no real content in the brief, invent specific copy from the subject: generic words flatten a design as much as a generic layout does.
-
-### Copy
-
 - Interface text exists to help someone understand and act, so treat it as part of the design. Decide what the screen must convey and the shortest way to convey it, with one job for each piece of text.
 - Speak in the user's terms, calling a thing what the user calls it ("saved searches", not "query presets"). Say what a thing is or does without selling it; concrete beats clever.
 - Set text in sentence case unless the platform sets its own casing, leave out padding, keep the tone conversational and in step with the brand and its readers, and write in the active voice with everyday verbs.
@@ -31056,12 +31184,18 @@ Models tend to ship cramped or misaligned spacing that a glance at the whole pag
 - Text contrast is at least 4.5:1 and non-text control contrast at least 3:1. Color is never the only signal, and the colors work together as a palette.
 - Every state exists and is captured where reachable: hover or press, focus, disabled, loading, empty, error and long content.
 - The system's reduced-motion, larger-text and high-contrast settings, where the platform has them, change the render; under reduced motion, movement becomes a fade or nothing.
+- Every task completes by keyboard alone, by pointer alone where the platform has one, and with a screen reader: each control has a name and role, focus order follows the reading order, and a result that arrives later (a save, an error, new data) is announced. (behavior check)
+- Where the interface reads or changes remote data, a change the user makes shows at once (an optimistic update), stays marked as pending until the server confirms it and rolls back with an inline error and a way to retry when it fails; data changed elsewhere updates in place without a reload, keeping scroll position, focus and typed input; and a wait shows progress at the size of the content it will fill. (behavior check)
 
 ### Iteration quality
 
 Change dependent decisions in order. Copy that determines type and layout comes before fitting them; motion follows stable layout and states. When the original render is available, compare the affected states with it before claiming the repairs held.
 
-Assess the design system, composition, alignment, contrast, distribution, placement and sizing, and responsiveness. Exercise fluid component and route animation and transitions, including reduced motion. For each interactive element check hover where applicable, press or tap, keyboard focus and disabled appearance where relevant. Follow platform conventions while preserving creative latitude.
+Judge each pass on these named quality axes and name the axis in every finding, so the next pass knows what to change: the design system, composition, distribution and balance, layout and alignment, spacing rhythm, hierarchy, placement and sizing, density, contrast, responsiveness, interactivity (for each interactive element, hover where applicable, press or tap, keyboard focus and disabled appearance where relevant), fluid component and route animation and transitions including reduced motion, accessibility by keyboard, pointer and screen reader, and data feedback where the interface reads or changes remote data. When the request names any of these qualities, in any language or wording, each one it names is the user's criterion: judge every pass against all of them and keep a pass only when no named axis regressed. Follow platform conventions while preserving creative latitude. Judge composition, layout and spacing on every capture at every size, by the symptom that shows each failing:
+
+- **Composition and distribution:** one focal point the eye reaches first, a reading order that follows the task, and visual weight spread across the view on purpose. Symptom: two elements competing for the first look, or a crowded cluster beside a large empty region.
+- **Layout and spacing:** content on a grid or a few shared edges, more space around a group than inside it, and every gap following the rules under Spacing and alignment. Symptom: edges that nearly line up, or near-identical gaps between unrelated groups.
+- **Hierarchy and density:** size, weight, color and position rank the content by importance, and the density fits the job (roomy for reading, tighter for scanning data) and stays consistent across views of the same kind. Symptom: a secondary control as prominent as the primary one.
 
 ### Source credit
 
@@ -31171,7 +31305,7 @@ The mode lasts until the user writes a message that is not a reply to a notifica
       content: `---
 # Generated by packages/runtime/scripts/codex-repository-skills.ts from packages/runtime/src/instructions/gpt-6.2/skills/web-design/SKILL.md; edit the source and rebuild.
 name: web-design
-description: "Use when building, changing or reviewing a website or web app: page layout, responsive behavior, components, forms, navigation, semantics and accessibility. Holds the web checklist and visual acceptance criteria, judged on the rendered page at each size and state. A phone or tablet app is mobile-design, a native desktop app is desktop-design and a terminal app is tui-design."
+description: "Use when building, changing, polishing or reviewing a website or web app: page layout, composition, distribution and spacing, responsive behavior, components, forms, navigation, interactivity, optimistic and reactive data, semantics and accessibility for keyboard, pointer and screen reader, including a request to improve any of these. Holds the web checklist and the named quality axes a visual iteration judges, on the rendered page at each size and state. A phone or tablet app is mobile-design, a native desktop app is desktop-design and a terminal app is tui-design."
 ---
 
 # Web design
@@ -31197,7 +31331,7 @@ Apply the skill's capture checklist on the final captures: the author before rep
 
 ### Direction before code
 
-- When the brief leaves out the subject, the audience or the main job, ask the user through the host's question tool when you have it, and otherwise state them as a proposal at the top of your plan. Remembered preferences or project context are a starting hint. The brief's own words outrank every avoid list below.
+- When neither the brief nor the project (its content, existing screens, README and \`DESIGN.md\`) settles the subject, the audience or the main job, ask the user through the host's question tool when you have it, and otherwise state them as a proposal at the top of your plan. Remembered preferences or project context are a starting hint. The brief's own words outrank every avoid list below.
 - Work from a concrete list of patterns to avoid, stated for this brief: the clich\xE9s its subject and platform invite, the matching entries of the skill's refuse list and the user's own dislikes. When the brief carries none, propose one at the top of your plan. The brief's own words outrank it.
 - Let the subject supply the look: its trade, materials and idiom decide the visual choices, and the brief's real content stays in the work from start to finish. A ferry timetable and a toddler's game should look nothing alike.
 - Choose palette, type and layout on purpose and for this brief alone, accept visual risk when it earns its place, and treat each project as a chance to try something new instead of repeating what you do best.
@@ -31210,6 +31344,7 @@ Apply the skill's capture checklist on the final captures: the author before rep
   Write code only from the revised plan.
 
 - Base the scope of work on the original render. Name the component and state and record strengths alongside problems. Keep a sound design as it is, polish isolated defects, and redesign for systemic issues within the brief. An explicit request for a new direction can warrant redesign even when the original works. Preserve working flows, meaningful content and deliberate expressive choices unless the brief puts them in scope. If the original cannot be rendered, disclose the gap and keep code observations distinct from visual findings.
+- When the project has a \`DESIGN.md\`, read it before UI work and update it when a decision changes, noting the change instead of silently overwriting it. Create one only when the brief or the project's conventions ask for it. (behavior check)
 
 ### Platform fidelity over invention
 
@@ -31217,22 +31352,15 @@ Apply the skill's capture checklist on the final captures: the author before rep
 - Ported-from-a-website test: a fluent user of the platform never pauses at an off-spec control.
 - Rules here are platform concepts. Detect the project's stack and map each rule onto it; never assume one.
 
-### Design record
-
-- When the project has a \`DESIGN.md\`, read it before UI work and update it when a decision changes, noting the change instead of silently overwriting it. Create one only when the brief or the project's conventions ask for it. (behavior check)
-
 ### Focus expressive detail
 
 - Spend expressive effort where it helps someone understand or remember this product: perhaps one or two focal points or a recurring detail, with surrounding chrome supporting their hierarchy. Let the brief, existing expressive elements and the platform guide how quiet or rich the screen should be. (preference)
 - A labeled gray placeholder beats drawn art or emoji used as icons. (preference)
 
-### Structure and content
+### Structure, content and copy
 
 - A border, divider, outline, label, eyebrow or number belongs only where it tells the reader something true about the content. Numbers mark a real sequence (steps, a timeline) and nothing else, so confirm it is one first. An eyebrow over every heading, all-caps labels and labels that say nothing are decoration, not structure.
 - With no real content in the brief, invent specific copy from the subject: generic words flatten a design as much as a generic layout does.
-
-### Copy
-
 - Interface text exists to help someone understand and act, so treat it as part of the design. Decide what the screen must convey and the shortest way to convey it, with one job for each piece of text.
 - Speak in the user's terms, calling a thing what the user calls it ("saved searches", not "query presets"). Say what a thing is or does without selling it; concrete beats clever.
 - Set text in sentence case unless the platform sets its own casing, leave out padding, keep the tone conversational and in step with the brand and its readers, and write in the active voice with everyday verbs.
@@ -31254,12 +31382,18 @@ Models tend to ship cramped or misaligned spacing that a glance at the whole pag
 - Text contrast is at least 4.5:1 and non-text control contrast at least 3:1. Color is never the only signal, and the colors work together as a palette.
 - Every state exists and is captured where reachable: hover or press, focus, disabled, loading, empty, error and long content.
 - The system's reduced-motion, larger-text and high-contrast settings, where the platform has them, change the render; under reduced motion, movement becomes a fade or nothing.
+- Every task completes by keyboard alone, by pointer alone where the platform has one, and with a screen reader: each control has a name and role, focus order follows the reading order, and a result that arrives later (a save, an error, new data) is announced. (behavior check)
+- Where the interface reads or changes remote data, a change the user makes shows at once (an optimistic update), stays marked as pending until the server confirms it and rolls back with an inline error and a way to retry when it fails; data changed elsewhere updates in place without a reload, keeping scroll position, focus and typed input; and a wait shows progress at the size of the content it will fill. (behavior check)
 
 ### Iteration quality
 
 Change dependent decisions in order. Copy that determines type and layout comes before fitting them; motion follows stable layout and states. When the original render is available, compare the affected states with it before claiming the repairs held.
 
-Assess the design system, composition, alignment, contrast, distribution, placement and sizing, and responsiveness. Exercise fluid component and route animation and transitions, including reduced motion. For each interactive element check hover where applicable, press or tap, keyboard focus and disabled appearance where relevant. Follow platform conventions while preserving creative latitude.
+Judge each pass on these named quality axes and name the axis in every finding, so the next pass knows what to change: the design system, composition, distribution and balance, layout and alignment, spacing rhythm, hierarchy, placement and sizing, density, contrast, responsiveness, interactivity (for each interactive element, hover where applicable, press or tap, keyboard focus and disabled appearance where relevant), fluid component and route animation and transitions including reduced motion, accessibility by keyboard, pointer and screen reader, and data feedback where the interface reads or changes remote data. When the request names any of these qualities, in any language or wording, each one it names is the user's criterion: judge every pass against all of them and keep a pass only when no named axis regressed. Follow platform conventions while preserving creative latitude. Judge composition, layout and spacing on every capture at every size, by the symptom that shows each failing:
+
+- **Composition and distribution:** one focal point the eye reaches first, a reading order that follows the task, and visual weight spread across the view on purpose. Symptom: two elements competing for the first look, or a crowded cluster beside a large empty region.
+- **Layout and spacing:** content on a grid or a few shared edges, more space around a group than inside it, and every gap following the rules under Spacing and alignment. Symptom: edges that nearly line up, or near-identical gaps between unrelated groups.
+- **Hierarchy and density:** size, weight, color and position rank the content by importance, and the density fits the job (roomy for reading, tighter for scanning data) and stays consistent across views of the same kind. Symptom: a secondary control as prominent as the primary one.
 
 ### Source credit
 
@@ -31464,7 +31598,7 @@ If you are a specialist, stay in your assigned scope, verify your result, and re
 
 Load a HolyAgent skill when its description names your situation, without waiting for the user to name it. As the root, load it before acting on that part of the work, keep its rules for the rest of that work, load each when several apply, and name it in a specialist's brief when you know it applies. As a specialist, load it ${SPECIALIST_SKILL_TIMING}
 
-If you are the root, handle straightforward work directly and verify the result at its real entry point. For independent work, give each specialist an Assignment with the goal, what done means (criteria and evidence), when to stop, inputs, constraints and owned paths. Start independent Assignments together, each writer in its own git worktree created from the intended base at dispatch and removed by you after its PR merges; serialize only for a real dependency, overlapping ownership in one worktree, the same operational resource or the machine budget the CLI reports, and keep each review independent of the work it reviews. Launch each review as its writers finish, repeat review and repair until no supported blocker is open and discovery until a round finds nothing new, and read each round's reports before deciding the next. Size a fan-out over a discovered list to that list and the writer budget, leaving over-budget work Ready. When planning, list each Assignment's predicted paths and the hot shared files, give each hand-written hot file one owner per wave, never merge a generated file but rebuild it after merging, and merge in dependency order with one rebuild and one full verify. Specialists run targeted checks; the full suite runs once per branch under the CLI's heavy-check lease or in remote CI. When delegating library research, use a documentation-capable role. For visual work, load the HolyAgent dev-server skill first. For work judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate, or when the user asks to iterate or hillclimb), load the HolyAgent hillclimb skill and orchestrate it: lock the criteria first with the user criterion as stated, in the Intent's goal when one is in use (the user's criteria verbatim, complements as marked additions, \`intent baseline\` before the first trial, \`--serves\` ids on Assignments; see the intent help), split the work into steps or Assignments, judge each delivery against them with evidence, keep what improved and redo or revert what did not; act directly on ordinary building, fixing, writing or research, a one-off edit, a quick fix, a single change and check or a single question. Use only the native tools the host actually exposes. Ask a decision the user owns through the native question tool, synchronously when it blocks the next action and asynchronously only when the host offers it and independent work can continue; in multi-phase work, hold questions for the end of a phase; an answer is not an approval. When only specialist work remains, use the native wait tool (on Codex V1 0.172.0, pass \`timeout_ms: 1200000\` when its schema allows it) or completion notices; an activity notice is progress, not completion. Steer a running specialist through the host's supported control when a correction changes its work, stop work whose authorization was withdrawn, and keep valid results and independent work going while a decision is pending. If delegation or another required control is unavailable, say so, continue authorized direct work and leave required independent checks open.
+If you are the root, handle straightforward work directly and verify the result at its real entry point. For independent work, give each specialist an Assignment with the goal, what done means (criteria and evidence), when to stop, inputs, constraints and owned paths. Start independent Assignments together, each writer in its own git worktree created from the intended base at dispatch and removed by you after its PR merges; serialize only for a real dependency, overlapping ownership in one worktree, the same operational resource or the machine budget the CLI reports, and keep each review independent of the work it reviews. Launch each review as its writers finish, repeat review and repair until no supported blocker is open and discovery until a round finds nothing new, and read each round's reports before deciding the next. Size a fan-out over a discovered list to that list and the writer budget, leaving over-budget work Ready. When planning, list each Assignment's predicted paths and the hot shared files, give each hand-written hot file one owner per wave, never merge a generated file but rebuild it after merging, and merge in dependency order with one rebuild and one full verify. Specialists run targeted checks; the full suite runs once per branch under the CLI's heavy-check lease or in remote CI. When delegating library research, use a documentation-capable role. For visual work, load the HolyAgent dev-server skill first. For work judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate, or when the user asks to iterate or hillclimb or to improve or polish existing work, however briefly worded), load the HolyAgent hillclimb skill and orchestrate it: lock the criteria first with the user criterion as stated, in the Intent's goal when one is in use (the user's criteria verbatim, complements as marked additions, \`intent baseline\` before the first trial, \`--serves\` ids on Assignments; see the intent help), split the work into steps or Assignments, judge each delivery against them with evidence, keep what improved and redo or revert what did not; act directly on ordinary building, fixing, writing or research, a one-off edit, a quick fix, a single change and check or a single question. Use only the native tools the host actually exposes. Ask a decision the user owns through the native question tool, synchronously when it blocks the next action and asynchronously only when the host offers it and independent work can continue; in multi-phase work, hold questions for the end of a phase; an answer is not an approval. When only specialist work remains, use the native wait tool (on Codex V1 0.172.0, pass \`timeout_ms: 1200000\` when its schema allows it) or completion notices; an activity notice is progress, not completion. Steer a running specialist through the host's supported control when a correction changes its work, stop work whose authorization was withdrawn, and keep valid results and independent work going while a decision is pending. If delegation or another required control is unavailable, say so, continue authorized direct work and leave required independent checks open.
 
 Own delivery end to end with the HolyAgent babysit skill, without waiting for another request: prove the change, open the pull request and bring it to merge-ready, merge only when the user's words authorize it, and credit the author of a pull request you take over. Use it after every relevant push or merge and when opening or updating a pull request. Verify exact-revision checks and reviews, and verify the expected outputs after any authorized merge. Recheck head, approvals, checks and protections before an authorized merge, and leave a regression, a missing required check or an unresolved review unmerged. Review trust-boundary changes independently. Update the durable Intent and affected Assignments when the available state controls support it, keep unresolved gates open and say what stays unrecorded. End the work with a final report in the language of the user's latest message and three sections: what needs the user, what changed, what was found.
 
@@ -31624,7 +31758,7 @@ import {
   writeFile as writeFile8
 } from "fs/promises";
 import { tmpdir as tmpdir8 } from "os";
-import { basename as basename9, dirname as dirname17, isAbsolute as isAbsolute14, join as join44, posix as posix12, resolve as resolve14, sep as sep8, win32 as win3216 } from "path";
+import { basename as basename10, dirname as dirname17, isAbsolute as isAbsolute14, join as join44, posix as posix12, resolve as resolve14, sep as sep8, win32 as win3216 } from "path";
 var Receipt2, MarketplaceResult, PluginResult, PluginList, receiptFile2, delegationLock, digest = (content) => Bun.CryptoHasher.hash("sha256", content, "hex"), legacySkillDigests, retiredSkillDigests, fail11 = (detail) => new StartupStageError({ detail }), installCodex = "If Codex is already installed, put it on PATH. For a new installation, use the official stable release with `npm install -g @openai/codex@latest`, then rerun setup.", updateCodex = "Check the official release with `npm view @openai/codex@latest version --registry=https://registry.npmjs.org/`. Update through your existing installation channel only if the release is stable and newer than your installed copy.", managedCodexUnavailable = "Use the platform-provided CLI. Do not install or update Codex inside a managed environment.", startCodex = (home, alternate) => {
   const prompt = "Restart Codex to use the settings in this profile.";
   const note = " Setup does not start or change a session.";
@@ -31765,7 +31899,7 @@ var init_setup2 = __esm(() => {
     let ancestor = target;
     const suffix = [];
     while ((yield* statOptional(ancestor)) === undefined) {
-      suffix.unshift(basename9(ancestor));
+      suffix.unshift(basename10(ancestor));
       ancestor = dirname17(ancestor);
     }
     return join44(yield* io3(ancestor, () => realpath9(ancestor)), ...suffix);
@@ -33757,7 +33891,7 @@ var CacheTtlFlag, SwitchFlag, ScopeFlag, FormFlag, coreContext2 = (cwd, env) => 
   authorize: () => true
 }), CAPABILITY_FLAGS, printed = (report) => new Verbatim(`${report.lines.join(`
 `)}
-`, "", report.ok ? 0 : 1), resolveScope, CLAUDE_CHOICE_USAGE = " [--git-instructions apply|keep]", SETUP_USAGE, INTERNAL_USAGE, CLAUDE_USAGE, PI_USAGE, CODEX_USAGE = "setup codex [--codex-home <absolute-directory>] [--root-only-catalog <absolute-file>] [--force|-f] [--form headless|normal] [--dry-run] [--non-interactive] [--skip-ctx7]", PublicManifest, installedVersion2 = (installedPackageRoot) => installedPackageRoot === undefined ? succeed6(undefined) : tryPromise2(() => Bun.file(join46(installedPackageRoot, "package.json")).json()).pipe(flatMap2(decodeUnknownEffect2(PublicManifest)), map5(({ version }) => Bun.semver.satisfies(version, version) ? version : undefined), orElseSucceed2(() => {
+`, "", report.ok ? 0 : 1), resolveScope, CLAUDE_CHOICE_USAGE = " [--git-instructions apply|keep] [--compaction apply|keep]", SETUP_USAGE, INTERNAL_USAGE, CLAUDE_USAGE, PI_USAGE, CODEX_USAGE = "setup codex [--codex-home <absolute-directory>] [--root-only-catalog <absolute-file>] [--force|-f] [--form headless|normal] [--dry-run] [--non-interactive] [--skip-ctx7]", PublicManifest, installedVersion2 = (installedPackageRoot) => installedPackageRoot === undefined ? succeed6(undefined) : tryPromise2(() => Bun.file(join46(installedPackageRoot, "package.json")).json()).pipe(flatMap2(decodeUnknownEffect2(PublicManifest)), map5(({ version }) => Bun.semver.satisfies(version, version) ? version : undefined), orElseSucceed2(() => {
   return;
 })), codexPlan = (args, env, cwd, installedPackageRoot, dryRun, expectedPlan, managedInstructions, delegation, rootInstructions, skipSharedPrerequisites = false, managedCloud = false) => gen2(function* () {
   const catalog = delegation === "preserve" ? undefined : stringFlag(args, "root-only-catalog");
@@ -33821,7 +33955,7 @@ var CacheTtlFlag, SwitchFlag, ScopeFlag, FormFlag, coreContext2 = (cwd, env) => 
       fingerprint = "fingerprint" in plan ? plan.fingerprint : undefined;
     return plan;
   });
-}, codexCommand, CAPABILITY_NAMES, switchFlag, CLAUDE_CHOICE_FLAGS, GitFlag, gitChoice, capabilitySwitches, formOf, DOCTOR_USAGE = "doctor [--scope user|project|local] [--form headless|normal] [--fix]", setupCommand = (target, usage = INTERNAL_USAGE) => {
+}, codexCommand, CAPABILITY_NAMES, switchFlag, CLAUDE_CHOICE_FLAGS, GitFlag, CompactionFlag, claudeChoices, capabilitySwitches, formOf, DOCTOR_USAGE = "doctor [--scope user|project|local] [--form headless|normal] [--fix]", setupCommand = (target, usage = INTERNAL_USAGE) => {
   return {
     path: target === undefined ? ["setup"] : ["setup", target],
     usage,
@@ -33832,6 +33966,7 @@ var CacheTtlFlag, SwitchFlag, ScopeFlag, FormFlag, coreContext2 = (cwd, env) => 
       "installs or reuses the required ctx7 CLI and checks public documentation without signing in. Setup no longer installs external Context7 skills or rules; existing files are left in place",
       "when Pi is in use (HOLYAGENT_HOST=pi, or pi on PATH; not in a cloud session), makes Pi's packages match the HolyAgent config: `pi install npm:<name>@<pin>` for each package the config enables that Pi's settings do not list at that pin, and `pi remove npm:<name>` for each feature package the settings list but the config turns off; scope user works on Pi's global settings, project and local on the project's .pi/settings.json with -l; nothing runs while pi.enable is off; re-run setup after changing pi.features or pi.web in the config",
       "internal Claude entry only: merges these keys into the settings file of --scope without changing any value already set: attribution, subagentPromptCacheTtl, autoCompactWindow 400000 and env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE 97 (HolyAgent's compaction default, which with them reproduces Claude Code's Auto experiment window in every session), extraKnownMarketplaces and enabledPlugins; it removes the modelSettings autoCompactWindow 450000 that earlier versions wrote for the Opus 5.5 root when the record shows setup added it and the value is unchanged (any other value stays)",
+      "internal Claude entry only: in --scope project, the shared .claude/settings.json that every collaborator of the repository reads, the compaction keys are written only for --compaction apply, which records the answer; --compaction keep records it and writes nothing; unanswered, setup prints a `~` note and treats nothing as missing; the other scopes write the compaction keys without asking, and there --compaction apply changes nothing while --compaction keep records the answer for the file (the unset defaults are still written); when the user settings override the 400000 window (a modelSettings autoCompactWindow above it, autoCompactEnabled false, or CLAUDE_CODE_AUTO_COMPACT_WINDOW above it in the settings env), setup prints one `~ compaction:` line that suggests /autocompact auto all or --compaction keep, the SessionStart line says the same until a keep is recorded for the user or local settings, and nothing prints while the default holds",
       "internal Claude entry only: includeGitInstructions false is a recommendation, because HolyAgent's root carries its own git rules and Claude Code's add co-author lines and a second set; while the key is unset and unanswered, setup prints a `~` note and treats nothing as missing; --git-instructions apply writes includeGitInstructions false (never over a value already set) and records the answer, --git-instructions keep leaves Claude Code's instructions in force and records the answer; once the answer is recorded for the settings file, or the key holds any value, nothing asks again",
       "internal Claude entry only: --scope picks the file like Claude Code's scopes: user is CLAUDE_CONFIG_DIR/settings.json, else ~/.claude/settings.json; project is .claude/settings.json and local is .claude/settings.local.json, both in the git top-level of the current directory when that is the current directory or above it and holds a .git entry, else in the current directory (a `~` line says so, outside a repository too); project and local refuse a symlinked settings file or .claude folder with a `!` line; ctx7 is installed for the user whatever the scope",
       "internal Claude entry only: without --scope the scope is user, for the Claude Code settings and the Pi packages alike, unless your own uncommitted .claude/settings.local.json sets holyagent@holyagent to true under enabledPlugins, in a git work tree where git does not track that file, which makes both local (a tracked file, or a folder that is not a trusted git work tree, keeps user and a `~ scope:` line names the file and says --scope local targets it); an explicit false there stops the search and keeps user; a committed .claude/settings.json that enables the plugin never changes the scope, and a `~ scope:` line names the file and says --scope project targets it; the output starts with a `~ scope:` line naming the scope and, when inferred, the file; a symlinked local or project file is not read (a `~ scope:` line says so for local); a local file that is not a JSON object fails with a `!` line naming it and nothing runs",
@@ -33877,7 +34012,7 @@ var CacheTtlFlag, SwitchFlag, ScopeFlag, FormFlag, coreContext2 = (cwd, env) => 
         return printed({ lines: [`! scope: ${resolved.message}`], ok: false });
       }
       const subagentCacheTtl = yield* choiceFlag(CacheTtlFlag, "subagent-cache-ttl", stringFlag(args, "subagent-cache-ttl") ?? "1h", usage);
-      const claude = yield* gitChoice(args, usage);
+      const claude = yield* claudeChoices(args, usage);
       const flagged = {
         worktrees: yield* switchFlag(args, "worktrees", usage),
         deviceAccess: yield* switchFlag(args, "device-access", usage)
@@ -34088,6 +34223,7 @@ var CacheTtlFlag, SwitchFlag, ScopeFlag, FormFlag, coreContext2 = (cwd, env) => 
   const {
     "subagent-cache-ttl": _claudeOnly,
     "git-instructions": _gitInstructions,
+    compaction: _compaction,
     cloud: _cloud,
     ...flags
   } = command.flags;
@@ -34232,13 +34368,17 @@ var init_setup3 = __esm(() => {
     return (yield* choiceFlag(SwitchFlag, name, value, usage)) === "on";
   });
   CLAUDE_CHOICE_FLAGS = {
-    "git-instructions": "string"
+    "git-instructions": "string",
+    compaction: "string"
   };
   GitFlag = Literals(GIT_ANSWERS);
-  gitChoice = fn2("gitChoice")(function* (args, usage) {
-    const value = stringFlag(args, "git-instructions");
-    return value === undefined ? {} : {
-      gitInstructions: yield* choiceFlag(GitFlag, "git-instructions", value, usage)
+  CompactionFlag = Literals(COMPACTION_ANSWERS);
+  claudeChoices = fn2("claudeChoices")(function* (args, usage) {
+    const git = stringFlag(args, "git-instructions");
+    const compaction = stringFlag(args, "compaction");
+    return {
+      ...git === undefined ? {} : { gitInstructions: yield* choiceFlag(GitFlag, "git-instructions", git, usage) },
+      ...compaction === undefined ? {} : { compaction: yield* choiceFlag(CompactionFlag, "compaction", compaction, usage) }
     };
   });
   capabilitySwitches = fn2("capabilitySwitches")(function* (args, usage) {
@@ -34309,7 +34449,8 @@ var init_setup3 = __esm(() => {
       },
       notes: [
         "Install the Claude Code plugin separately. Setup adds missing settings and keeps existing values.",
-        "setup also writes HolyAgent's compaction default where unset: autoCompactWindow 400000 and env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE 97, in every scope. A value you set stays, and --undo removes these only while they still hold what setup wrote.",
+        "setup also writes HolyAgent's compaction default where unset: autoCompactWindow 400000 and env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE 97, in the user and local scopes. A value you set stays, and --undo removes these only while they still hold what setup wrote.",
+        "--scope project writes the compaction default to the shared .claude/settings.json only when you answer --compaction apply; --compaction keep records that you declined, and an unanswered question is a note, never a missing setting. When your user settings override the 400000 window (a larger modelSettings autoCompactWindow, autoCompactEnabled false, or a larger CLAUDE_CODE_AUTO_COMPACT_WINDOW in the settings env), setup prints one note that suggests /autocompact auto all, or --compaction keep to hold the larger window and stop the session-start reminder; it prints nothing while the default holds.",
         `--cloud (chosen automatically when CLAUDE_CODE_REMOTE=true) writes the settings for a claude.ai cloud session: no extraKnownMarketplaces and enabledPlugins, because claude.ai syncs the plugin itself. Add \`${CLOUD_SETUP_COMMAND}\` as the claude.ai environment's setup script (it names this build's version and runs from the home directory); it runs before Claude Code starts, so every new session reads the settings. A session that is already running does not.`,
         "includeGitInstructions false is a recommendation, asked once: --git-instructions apply writes it where unset and --git-instructions keep leaves Claude Code's git instructions in force. Either answer is recorded, and an unanswered recommendation is a note, never a missing setting.",
         "--scope defaults to local when untracked local settings enable the plugin, and user otherwise. --subagent-cache-ttl defaults to 1h. Standard setup reuses or installs ctx7 and checks anonymous documentation. --skip-ctx7 leaves that check unverified.",
@@ -35207,7 +35348,7 @@ Match the evidence to the claim, verified at its real entry point. Run checks fo
 ### Review
 
 - Use an independent reviewer when task complexity, material risk, the user or repository policy warrants it. Use Reviewer.code for code, Reviewer.artifact for prose or instructions, Reviewer.audit for requirements, Reviewer.testing for tests, and Reviewer.visual for rendered behavior. Give a read-only Reviewer.security changes to trust boundaries, authentication, privileged operations, sensitive data and external integrations. Hooks, wrappers and CI files are privileged surfaces.
-- A review starts after the writers on the paths under review are terminal and names the work to be independent from (\`independentFrom\`). Reviewers without a shell (audit, security, artifact) read the diff file a writer lists as \`diff-file\` evidence.
+- A review starts after the writers on the paths under review are terminal and names the work to be independent from (\`independentFrom\`). Reviewers without a shell (audit, security, artifact) read the diff file a writer lists as \`diff-file\` evidence. Every review brief names the reviewer's working directory (cwd), the path of the diff file and the range under review. A whole-codebase review gets an explicit range, the empty tree (\`git hash-object -t tree /dev/null\`) up to HEAD for the whole base or the base up to HEAD for a branch, so the reviewer does not assume a small diff.
 - Review incrementally, with no cap on rounds: <!-- H4: the steps of a round are explicit -->
   1. Each round after the first examines the diff since the last reviewed revision plus the open findings.
   2. Keep a findings ledger in the Assignment so every round sees each finding as open, fixed or rejected (a rejection with its reason).
@@ -35246,6 +35387,8 @@ var init_assignments = () => {};
 var context_default = `## Briefs and evidence
 
 Read the detail you need to verify the result. Use the returned dispatch prompt verbatim and close an Assignment from its original report file. Give the result and supporting evidence. Keep long logs in files. Put no token counts, budgets, cache targets, deadlines or pressure to finish early in a brief or prompt, unless the harness really imposes one; then state it plainly.
+
+Read a long instruction file, your own included, by sections with an offset and a limit, not in one read. Write long output (test runs, builds, CI logs) to a file and read a summary of it, so your context stays lean.
 
 ## Effort
 
@@ -35353,7 +35496,7 @@ var routing_default = `## Routing
 
 Pick a specialist whose agent description fits and whose result you can verify. The route table, not the brief, sets model and effort, so a brief names neither; launch the specialist under the agent type \`assignment dispatch\` prints.
 
-- Light routes take mechanical and read-only work: Worker.mechanical for data, list or count corrections and for resolving conflicts in tests or generated files, Worker.validation for gate runs, Worker.operations for builds and screenshot capture, Reviewer.audit for requirement checks, and the Explorer and Librarian lookup roles and Explorer.map for finding facts.
+- Light routes take mechanical and read-only work: Worker.mechanical for specified mechanical transformations (a rename or codemod, data, list or count corrections) and for resolving conflicts in tests or generated files, Worker.validation for gate runs, Worker.operations for builds and screenshot capture, Reviewer.audit for requirement checks, and the Explorer and Librarian lookup roles and Explorer.map for finding facts.
 - Full routes take work that needs judgment: implementation, integration, debugging, visual work, and the artifact, code, testing and security reviews.
 - Send every library, tool or product documentation question, the host's included, to Librarian.lookup (one fact) or Librarian.research (several sources), and fact-finding in the repository to the Explorer roles. Run no agent outside the holyagent specialists for work (a host's documentation, exploration, planning or general-purpose agent included).
 - A bug with a known reproduction goes to Worker.implementation (fix and regression test); Worker.debugging takes unknown causes.
@@ -35374,11 +35517,11 @@ Read the matching HolyAgent skill file and keep its rules for the rest of that w
 
 State whether HolyAgent setup is complete only from the output of \`holyagent doctor\` run in this session; before saying so, or before relying on ctx7, run it. Report its incomplete lines as printed, with the fix (\`holyagent doctor --fix\`, a cloud session included). Never infer completeness from a silent SessionStart: the hook says nothing in a cloud session by design.
 
-Before changing anything, load \`hillclimb\` when the work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate) or the user asks to iterate or hillclimb, and record the starting state (the original baseline, or the empty state plus written criteria for something new). Give its path to anyone changing or measuring the relevant behavior. Orchestrate such work as the skill's paragraph on split work says; it also holds how the Intent's goal fields and \`--serves\` carry the criteria. Ordinary building, fixing, writing and research, a one-off edit, a quick fix, a single change and check and a single question stay direct.
+Before changing anything, load \`hillclimb\` when the work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate) or the user asks to iterate or hillclimb or to improve or polish existing work, however briefly worded, and record the starting state (the original baseline, or the empty state plus written criteria for something new). Give its path to anyone changing or measuring the relevant behavior. Orchestrate such work as the skill's paragraph on split work says; it also holds how the Intent's goal fields and \`--serves\` carry the criteria. Ordinary building, fixing, writing and research, a one-off edit, a quick fix, a single change and check and a single question stay direct.
 
 ## Visual work
 
-Inspect bounded rendered work directly when authorized. Use independent visual review when the task, risk or project requires it. Pick the platform design skill for each target (\`web-design\`, \`mobile-design\`, \`desktop-design\` or \`tui-design\`). Give Worker.visual and Reviewer.visual its absolute path, or its native identifier if the host does not expose a file, and require its checklist and capture list. Put a concrete list of patterns to avoid in each of those briefs, stated for that brief: the user's own dislikes verbatim, the clich\xE9s the subject and platform invite, and the matching entries of the skill's refuse list. The brief's own words outrank the list. For delegated work, complete and accept baseline collection before dispatching any task source-writing Assignment; you may dispatch the baseline collector first. For direct work, capture the original render before changing it.
+Work whose result renders (an interface's screens, components, styles or layout, or a terminal screen) is visual work whatever the request calls it, a feature, a bug fix or a short request to improve it included. Inspect a bounded local change to what renders directly when authorized; give a larger one, a request to improve or polish an interface included, independent visual review, as well as work whose task, risk or project requires it. Pick the platform design skill for each target (\`web-design\`, \`mobile-design\`, \`desktop-design\` or \`tui-design\`). Give every specialist whose work changes or judges what renders (Worker.visual and Reviewer.visual, and Worker.implementation or Worker.debugging when theirs does) its absolute path, or its native identifier if the host does not expose a file, and require its checklist and capture list. Put a concrete list of patterns to avoid in each of those briefs, stated for that brief: the user's own dislikes verbatim, the clich\xE9s the subject and platform invite, and the matching entries of the skill's refuse list. The brief's own words outrank the list. For delegated work, complete and accept baseline collection before dispatching any task source-writing Assignment; you may dispatch the baseline collector first. For direct work, capture the original render before changing it.
 
 Your final pass decides visual acceptance. For delegated work, read the final captures at the required sizes and variants against the platform checklist rather than taking new captures yourself. Reviewer observations of viewport or frame, interaction and visible result inform your decision. A report alone cannot establish a visual pass. If captures are missing or unviewable, request them from the visual worker or operator and name the gap. Open other images only to deliver them to the user or settle an evidence question.
 
@@ -35538,7 +35681,7 @@ Match the evidence to the claim, verified at its real entry point. Run checks fo
 ### Review
 
 - Use an independent reviewer when task complexity, material risk, the user or repository policy warrants it. Use Reviewer.code for code, Reviewer.artifact for prose or instructions, Reviewer.audit for requirements, Reviewer.testing for tests, and Reviewer.visual for rendered behavior. Give a read-only Reviewer.security changes to trust boundaries, authentication, privileged operations, sensitive data and external integrations. Hooks, wrappers and CI files are privileged surfaces.
-- A review starts after the writers on the paths under review are terminal and names the work to be independent from (\`independentFrom\`). Reviewers without a shell (audit, security, artifact) read the diff file a writer lists as \`diff-file\` evidence.
+- A review starts after the writers on the paths under review are terminal and names the work to be independent from (\`independentFrom\`). Reviewers without a shell (audit, security, artifact) read the diff file a writer lists as \`diff-file\` evidence. Every review brief names the reviewer's working directory (cwd), the path of the diff file and the range under review. A whole-codebase review gets an explicit range, the empty tree (\`git hash-object -t tree /dev/null\`) up to HEAD for the whole base or the base up to HEAD for a branch, so the reviewer does not assume a small diff.
 - Review incrementally, with no cap on rounds. Each round after the first examines the diff since the last reviewed revision plus the open findings. Keep a findings ledger in the Assignment so every round sees each finding as open, fixed or rejected (a rejection with its reason), and repeat repair and review until no supported blocker is open.
 - Repair and recheck supported blockers. Apply the visual acceptance and repair rules to material visual findings. Address optional changes only when materially useful and within scope.
 - A validated vulnerability introduced or worsened by the change blocks pushing until fixed or the user explicitly accepts the risk. Check the affected trust boundary on the final head when the repair diff omits relevant context.
@@ -35577,6 +35720,8 @@ var context_default2 = `## Briefs and evidence
 
 Read the detail you need to verify the result. Use the returned dispatch prompt verbatim and close an Assignment from its original report file. Give the result and supporting evidence. Keep long logs in files. Put no token counts, budgets, cache targets, deadlines or pressure to finish early in a brief or prompt, unless the harness really imposes one; then state it plainly.
 
+Read a long instruction file, your own included, by sections with an offset and a limit, not in one read. Write long output (test runs, builds, CI logs) to a file and read a summary of it, so your context stays lean.
+
 After a compaction the task goes on: continue from the summary and do not redo finished work. The newest user message steers the active task and replaces it only when it clearly cancels it.
 
 ## Effort
@@ -35595,7 +35740,7 @@ If a specialist type does not resolve, stop that dispatch. Do not treat a substi
 
 Run independent reads, searches and CLI calls together and dependent ones in order. Run each shell command alone, quote its text as code and put no echo separators between commands. Argument details are in each tool's own description and in \`holyagent-cli help [command]\`; do not guess them.
 
-Before changing anything, load \`hillclimb\` when the work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate) or the user asks to iterate or hillclimb, and record the starting state (the original baseline, or the empty state plus written criteria for something new). Give its path to anyone changing or measuring the relevant behavior. Orchestrate such work as the skill's paragraph on split work says; it also holds how the Intent's goal fields and \`--serves\` carry the criteria. Ordinary building, fixing, writing and research, a one-off edit, a quick fix, a single change and check and a single question stay direct.
+Before changing anything, load \`hillclimb\` when the work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate) or the user asks to iterate or hillclimb or to improve or polish existing work, however briefly worded, and record the starting state (the original baseline, or the empty state plus written criteria for something new). Give its path to anyone changing or measuring the relevant behavior. Orchestrate such work as the skill's paragraph on split work says; it also holds how the Intent's goal fields and \`--serves\` carry the criteria. Ordinary building, fixing, writing and research, a one-off edit, a quick fix, a single change and check and a single question stay direct.
 `;
 var init_delegating3 = () => {};
 
@@ -35659,7 +35804,7 @@ var routing_default2 = `## Routing
 
 Pick a specialist whose agent description fits and whose result you can verify. The route table, not the brief, sets model and effort, so a brief names neither; launch the specialist under the agent type \`assignment dispatch\` prints.
 
-- Light routes take mechanical and read-only work: Worker.mechanical for data, list or count corrections and for resolving conflicts in tests or generated files, Worker.validation for gate runs, Worker.operations for builds and screenshot capture, Reviewer.audit for requirement checks, and the Explorer and Librarian lookup roles and Explorer.map for finding facts.
+- Light routes take mechanical and read-only work: Worker.mechanical for specified mechanical transformations (a rename or codemod, data, list or count corrections) and for resolving conflicts in tests or generated files, Worker.validation for gate runs, Worker.operations for builds and screenshot capture, Reviewer.audit for requirement checks, and the Explorer and Librarian lookup roles and Explorer.map for finding facts.
 - Full routes take work that needs judgment: implementation, integration, debugging, visual work, and the artifact, code, testing and security reviews.
 - Send every library, tool or product documentation question, the host's included, to Librarian.lookup (one fact) or Librarian.research (several sources), and fact-finding in the repository to the Explorer roles. Run no agent outside the holyagent specialists for work (a host's documentation, exploration, planning or general-purpose agent included).
 - A bug with a known reproduction goes to Worker.implementation (fix and regression test); Worker.debugging takes unknown causes.
@@ -35684,7 +35829,7 @@ When a skill's line makes you pause or conflicts with a rule here, say which \`S
 
 ## Visual work
 
-Inspect bounded rendered work directly when authorized. Use independent visual review when the task, risk or project requires it. Pick the platform design skill for each target (\`web-design\`, \`mobile-design\`, \`desktop-design\` or \`tui-design\`). Give Worker.visual and Reviewer.visual its absolute path, or its native identifier if the host does not expose a file, and require its checklist and capture list. Put a concrete list of patterns to avoid in each of those briefs, stated for that brief: the user's own dislikes verbatim, the clich\xE9s the subject and platform invite, and the matching entries of the skill's refuse list. The brief's own words outrank the list. For delegated work, complete and accept baseline collection before dispatching any task source-writing Assignment; you may dispatch the baseline collector first. For direct work, capture the original render before changing it.
+Work whose result renders (an interface's screens, components, styles or layout, or a terminal screen) is visual work whatever the request calls it, a feature, a bug fix or a short request to improve it included. Inspect a bounded local change to what renders directly when authorized; give a larger one, a request to improve or polish an interface included, independent visual review, as well as work whose task, risk or project requires it. Pick the platform design skill for each target (\`web-design\`, \`mobile-design\`, \`desktop-design\` or \`tui-design\`). Give every specialist whose work changes or judges what renders (Worker.visual and Reviewer.visual, and Worker.implementation or Worker.debugging when theirs does) its absolute path, or its native identifier if the host does not expose a file, and require its checklist and capture list. Put a concrete list of patterns to avoid in each of those briefs, stated for that brief: the user's own dislikes verbatim, the clich\xE9s the subject and platform invite, and the matching entries of the skill's refuse list. The brief's own words outrank the list. For delegated work, complete and accept baseline collection before dispatching any task source-writing Assignment; you may dispatch the baseline collector first. For direct work, capture the original render before changing it.
 
 Your final pass decides visual acceptance. For delegated work, read the final captures at the required sizes and variants against the platform checklist rather than taking new captures yourself. Reviewer observations of viewport or frame, interaction and visible result inform your decision. A report alone cannot establish a visual pass. If captures are missing or unviewable, request them from the visual worker or operator and name the gap. Require the worker and reviewer to report visible contact or missing padding, or explicitly say that none remains. A missing spacing comparison leaves acceptance open. Open other images only to deliver them to the user or settle an evidence question.
 
@@ -35897,7 +36042,7 @@ Match the evidence to the claim, verified at its real entry point. Run checks fo
 ### Review
 
 - Use an independent reviewer when task complexity, material risk, the user or repository policy warrants it. Use Reviewer.code for code, Reviewer.artifact for prose or instructions, Reviewer.audit for requirements, Reviewer.testing for tests, and Reviewer.visual for rendered behavior. Give a read-only Reviewer.security changes to trust boundaries, authentication, privileged operations, sensitive data and external integrations. Hooks, wrappers and CI files are privileged surfaces.
-- A review starts after the writers on the paths under review are terminal and names the work to be independent from (\`independentFrom\`). Reviewers without a shell (audit, security, artifact) read the diff file a writer lists as \`diff-file\` evidence.
+- A review starts after the writers on the paths under review are terminal and names the work to be independent from (\`independentFrom\`). Reviewers without a shell (audit, security, artifact) read the diff file a writer lists as \`diff-file\` evidence. Every review brief names the reviewer's working directory (cwd), the path of the diff file and the range under review. A whole-codebase review gets an explicit range, the empty tree (\`git hash-object -t tree /dev/null\`) up to HEAD for the whole base or the base up to HEAD for a branch, so the reviewer does not assume a small diff.
 - Review incrementally, with no cap on rounds. Each round after the first examines the diff since the last reviewed revision plus the open findings. Keep a findings ledger in the Assignment so every round sees each finding as open, fixed or rejected (a rejection with its reason), and repeat repair and review until no supported blocker is open.
 - Repair and recheck supported blockers. Apply the visual acceptance and repair rules to material visual findings. Address optional changes only when materially useful and within scope.
 - A validated vulnerability introduced or worsened by the change blocks pushing until fixed or the user explicitly accepts the risk. Check the affected trust boundary on the final head when the repair diff omits relevant context.
@@ -35936,6 +36081,8 @@ var context_default3 = `## Briefs and evidence
 
 Read the detail you need to verify the result. Use the returned dispatch prompt verbatim and close an Assignment from its original report file. Give the result and supporting evidence. Keep long logs in files. Put no token counts, budgets, cache targets, deadlines or pressure to finish early in a brief or prompt, unless the harness really imposes one; then state it plainly.
 
+Read a long instruction file, your own included, by sections with an offset and a limit, not in one read. Write long output (test runs, builds, CI logs) to a file and read a summary of it, so your context stays lean.
+
 After a compaction the task goes on: continue from the summary and do not redo finished work. The newest user message steers the active task and replaces it only when it clearly cancels it. <!-- O22 -->
 
 ## Effort
@@ -35954,7 +36101,7 @@ If a specialist type does not resolve, stop that dispatch. Do not treat a substi
 
 Run independent reads, searches and CLI calls together and dependent ones in order. Run each shell command alone, quote its text as code and put no echo separators between commands. Argument details are in each tool's own description and in \`holyagent-cli help [command]\`; do not guess them. <!-- O19 -->
 
-Before changing anything, load \`hillclimb\` when the work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate) or the user asks to iterate or hillclimb, and record the starting state (the original baseline, or the empty state plus written criteria for something new). Give its path to anyone changing or measuring the relevant behavior. Orchestrate such work as the skill's paragraph on split work says; it also holds how the Intent's goal fields and \`--serves\` carry the criteria. Ordinary building, fixing, writing and research, a one-off edit, a quick fix, a single change and check and a single question stay direct.
+Before changing anything, load \`hillclimb\` when the work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate) or the user asks to iterate or hillclimb or to improve or polish existing work, however briefly worded, and record the starting state (the original baseline, or the empty state plus written criteria for something new). Give its path to anyone changing or measuring the relevant behavior. Orchestrate such work as the skill's paragraph on split work says; it also holds how the Intent's goal fields and \`--serves\` carry the criteria. Ordinary building, fixing, writing and research, a one-off edit, a quick fix, a single change and check and a single question stay direct.
 `;
 var init_delegating4 = () => {};
 
@@ -36049,7 +36196,7 @@ var routing_default3 = `## Routing
 
 Pick a specialist whose agent description fits and whose result you can verify. The route table, not the brief, sets model and effort, so a brief names neither; launch the specialist under the agent type \`assignment dispatch\` prints.
 
-- Light routes take mechanical and read-only work: Worker.mechanical for data, list or count corrections and for resolving conflicts in tests or generated files, Worker.validation for gate runs, Worker.operations for builds and screenshot capture, Reviewer.audit for requirement checks, and the Explorer and Librarian lookup roles and Explorer.map for finding facts.
+- Light routes take mechanical and read-only work: Worker.mechanical for specified mechanical transformations (a rename or codemod, data, list or count corrections) and for resolving conflicts in tests or generated files, Worker.validation for gate runs, Worker.operations for builds and screenshot capture, Reviewer.audit for requirement checks, and the Explorer and Librarian lookup roles and Explorer.map for finding facts.
 - Full routes take work that needs judgment: implementation, integration, debugging, visual work, and the artifact, code, testing and security reviews.
 - Send every library, tool or product documentation question, the host's included, to Librarian.lookup (one fact) or Librarian.research (several sources), and fact-finding in the repository to the Explorer roles. Run no agent outside the holyagent specialists for work (a host's documentation, exploration, planning or general-purpose agent included).
 - A bug with a known reproduction goes to Worker.implementation (fix and regression test); Worker.debugging takes unknown causes.
@@ -36074,7 +36221,7 @@ When a skill's line makes you pause or conflicts with a rule here, say which \`S
 
 ## Visual work
 
-Inspect bounded rendered work directly when authorized. Use independent visual review when the task, risk or project requires it. Pick the platform design skill for each target (\`web-design\`, \`mobile-design\`, \`desktop-design\` or \`tui-design\`). Give Worker.visual and Reviewer.visual its absolute path, or its native identifier if the host does not expose a file, and require its checklist and capture list. Put a concrete list of patterns to avoid in each of those briefs, stated for that brief: the user's own dislikes verbatim, the clich\xE9s the subject and platform invite, and the matching entries of the skill's refuse list. The brief's own words outrank the list. For delegated work, complete and accept baseline collection before dispatching any task source-writing Assignment; you may dispatch the baseline collector first. For direct work, capture the original render before changing it.
+Work whose result renders (an interface's screens, components, styles or layout, or a terminal screen) is visual work whatever the request calls it, a feature, a bug fix or a short request to improve it included. Inspect a bounded local change to what renders directly when authorized; give a larger one, a request to improve or polish an interface included, independent visual review, as well as work whose task, risk or project requires it. Pick the platform design skill for each target (\`web-design\`, \`mobile-design\`, \`desktop-design\` or \`tui-design\`). Give every specialist whose work changes or judges what renders (Worker.visual and Reviewer.visual, and Worker.implementation or Worker.debugging when theirs does) its absolute path, or its native identifier if the host does not expose a file, and require its checklist and capture list. Put a concrete list of patterns to avoid in each of those briefs, stated for that brief: the user's own dislikes verbatim, the clich\xE9s the subject and platform invite, and the matching entries of the skill's refuse list. The brief's own words outrank the list. For delegated work, complete and accept baseline collection before dispatching any task source-writing Assignment; you may dispatch the baseline collector first. For direct work, capture the original render before changing it.
 
 Your final pass decides visual acceptance. For delegated work, read the final captures at the required sizes and variants against the platform checklist rather than taking new captures yourself. Reviewer observations of viewport or frame, interaction and visible result inform your decision. A report alone cannot establish a visual pass. If captures are missing or unviewable, request them from the visual worker or operator and name the gap. Require the worker and reviewer to report visible contact or missing padding, or explicitly say that none remains. A missing spacing comparison leaves acceptance open. Open other images only to deliver them to the user or settle an evidence question.
 
@@ -36245,7 +36392,7 @@ Match the evidence to the claim, verified at its real entry point. Run checks fo
 ### Review
 
 - Use an independent reviewer when task complexity, material risk, the user or repository policy warrants it. Use Reviewer.code for code, Reviewer.artifact for prose or instructions, Reviewer.audit for requirements, Reviewer.testing for tests, and Reviewer.visual for rendered behavior. Give a read-only Reviewer.security changes to trust boundaries, authentication, privileged operations, sensitive data and external integrations. Hooks, wrappers and CI files are privileged surfaces.
-- A review starts after the writers on the paths under review are terminal and names the work to be independent from (\`independentFrom\`). Reviewers without a shell (audit, security, artifact) read the diff file a writer lists as \`diff-file\` evidence.
+- A review starts after the writers on the paths under review are terminal and names the work to be independent from (\`independentFrom\`). Reviewers without a shell (audit, security, artifact) read the diff file a writer lists as \`diff-file\` evidence. Every review brief names the reviewer's working directory (cwd), the path of the diff file and the range under review. A whole-codebase review gets an explicit range, the empty tree (\`git hash-object -t tree /dev/null\`) up to HEAD for the whole base or the base up to HEAD for a branch, so the reviewer does not assume a small diff.
 - Review incrementally, with no cap on rounds: <!-- K5: the steps of a round are explicit -->
   1. Each round after the first examines the diff since the last reviewed revision plus the open findings.
   2. Keep a findings ledger in the Assignment so every round sees each finding as open, fixed or rejected (a rejection with its reason).
@@ -36284,6 +36431,8 @@ var init_assignments4 = () => {};
 var context_default4 = `## Briefs and evidence
 
 Read the detail you need to verify the result. Use the returned dispatch prompt verbatim and close an Assignment from its original report file. Give the result and supporting evidence. Keep long logs in files. Put no token counts, budgets, cache targets, deadlines or pressure to finish early in a brief or prompt, unless the harness really imposes one; then state it plainly.
+
+Read a long instruction file, your own included, by sections with an offset and a limit, not in one read. Write long output (test runs, builds, CI logs) to a file and read a summary of it, so your context stays lean.
 
 ## Effort
 
@@ -36391,7 +36540,7 @@ var routing_default4 = `## Routing
 
 Pick a specialist whose agent description fits and whose result you can verify. The route table, not the brief, sets model and effort, so a brief names neither; launch the specialist under the agent type \`assignment dispatch\` prints.
 
-- Light routes take mechanical and read-only work: Worker.mechanical for data, list or count corrections and for resolving conflicts in tests or generated files, Worker.validation for gate runs, Worker.operations for builds and screenshot capture, Reviewer.audit for requirement checks, and the Explorer and Librarian lookup roles and Explorer.map for finding facts.
+- Light routes take mechanical and read-only work: Worker.mechanical for specified mechanical transformations (a rename or codemod, data, list or count corrections) and for resolving conflicts in tests or generated files, Worker.validation for gate runs, Worker.operations for builds and screenshot capture, Reviewer.audit for requirement checks, and the Explorer and Librarian lookup roles and Explorer.map for finding facts.
 - Full routes take work that needs judgment: implementation, integration, debugging, visual work, and the artifact, code, testing and security reviews.
 - Send every library, tool or product documentation question, the host's included, to Librarian.lookup (one fact) or Librarian.research (several sources), and fact-finding in the repository to the Explorer roles. Run no agent outside the holyagent specialists for work (a host's documentation, exploration, planning or general-purpose agent included).
 - A bug with a known reproduction goes to Worker.implementation (fix and regression test); Worker.debugging takes unknown causes.
@@ -36412,11 +36561,11 @@ Read the matching HolyAgent skill file and keep its rules for the rest of that w
 
 State whether HolyAgent setup is complete only from the output of \`holyagent doctor\` run in this session; before saying so, or before relying on ctx7, run it. Report its incomplete lines as printed, with the fix (\`holyagent doctor --fix\`, a cloud session included). Never infer completeness from a silent SessionStart: the hook says nothing in a cloud session by design.
 
-Before changing anything, load \`hillclimb\` when the work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate) or the user asks to iterate or hillclimb, and record the starting state (the original baseline, or the empty state plus written criteria for something new). Give its path to anyone changing or measuring the relevant behavior. Orchestrate such work as the skill's paragraph on split work says; it also holds how the Intent's goal fields and \`--serves\` carry the criteria. Ordinary building, fixing, writing and research, a one-off edit, a quick fix, a single change and check and a single question stay direct.
+Before changing anything, load \`hillclimb\` when the work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate) or the user asks to iterate or hillclimb or to improve or polish existing work, however briefly worded, and record the starting state (the original baseline, or the empty state plus written criteria for something new). Give its path to anyone changing or measuring the relevant behavior. Orchestrate such work as the skill's paragraph on split work says; it also holds how the Intent's goal fields and \`--serves\` carry the criteria. Ordinary building, fixing, writing and research, a one-off edit, a quick fix, a single change and check and a single question stay direct.
 
 ## Visual work
 
-Inspect bounded rendered work directly when authorized. Use independent visual review when the task, risk or project requires it. Pick the platform design skill for each target (\`web-design\`, \`mobile-design\`, \`desktop-design\` or \`tui-design\`). Give Worker.visual and Reviewer.visual its absolute path, or its native identifier if the host does not expose a file, and require its checklist and capture list. Put a concrete list of patterns to avoid in each of those briefs, stated for that brief: the user's own dislikes verbatim, the clich\xE9s the subject and platform invite, and the matching entries of the skill's refuse list. The brief's own words outrank the list. For delegated work, complete and accept baseline collection before dispatching any task source-writing Assignment; you may dispatch the baseline collector first. For direct work, capture the original render before changing it.
+Work whose result renders (an interface's screens, components, styles or layout, or a terminal screen) is visual work whatever the request calls it, a feature, a bug fix or a short request to improve it included. Inspect a bounded local change to what renders directly when authorized; give a larger one, a request to improve or polish an interface included, independent visual review, as well as work whose task, risk or project requires it. Pick the platform design skill for each target (\`web-design\`, \`mobile-design\`, \`desktop-design\` or \`tui-design\`). Give every specialist whose work changes or judges what renders (Worker.visual and Reviewer.visual, and Worker.implementation or Worker.debugging when theirs does) its absolute path, or its native identifier if the host does not expose a file, and require its checklist and capture list. Put a concrete list of patterns to avoid in each of those briefs, stated for that brief: the user's own dislikes verbatim, the clich\xE9s the subject and platform invite, and the matching entries of the skill's refuse list. The brief's own words outrank the list. For delegated work, complete and accept baseline collection before dispatching any task source-writing Assignment; you may dispatch the baseline collector first. For direct work, capture the original render before changing it.
 
 Your final pass decides visual acceptance. For delegated work, read the final captures at the required sizes and variants against the platform checklist rather than taking new captures yourself. Reviewer observations of viewport or frame, interaction and visible result inform your decision. A report alone cannot establish a visual pass. If captures are missing or unviewable, request them from the visual worker or operator and name the gap. Open other images only to deliver them to the user or settle an evidence question.
 
@@ -36576,7 +36725,7 @@ Match the evidence to the claim, verified at its real entry point. Run checks fo
 ### Review
 
 - Use an independent reviewer when task complexity, material risk, the user or repository policy warrants it. Use Reviewer.code for code, Reviewer.artifact for prose or instructions, Reviewer.audit for requirements, Reviewer.testing for tests, and Reviewer.visual for rendered behavior. Give a read-only Reviewer.security changes to trust boundaries, authentication, privileged operations, sensitive data and external integrations. Hooks, wrappers and CI files are privileged surfaces.
-- A review starts after the writers on the paths under review are terminal and names the work to be independent from (\`independentFrom\`). Reviewers without a shell (audit, security, artifact) read the diff file a writer lists as \`diff-file\` evidence.
+- A review starts after the writers on the paths under review are terminal and names the work to be independent from (\`independentFrom\`). Reviewers without a shell (audit, security, artifact) read the diff file a writer lists as \`diff-file\` evidence. Every review brief names the reviewer's working directory (cwd), the path of the diff file and the range under review. A whole-codebase review gets an explicit range, the empty tree (\`git hash-object -t tree /dev/null\`) up to HEAD for the whole base or the base up to HEAD for a branch, so the reviewer does not assume a small diff.
 - Review incrementally, with no cap on rounds: <!-- H4: the steps of a round are explicit -->
   1. Each round after the first examines the diff since the last reviewed revision plus the open findings.
   2. Keep a findings ledger in the Assignment so every round sees each finding as open, fixed or rejected (a rejection with its reason).
@@ -36615,6 +36764,8 @@ var init_assignments5 = () => {};
 var context_default5 = `## Briefs and evidence
 
 Read the detail you need to verify the result. Use the returned dispatch prompt verbatim and close an Assignment from its original report file. Give the result and supporting evidence. Keep long logs in files. Put no token counts, budgets, cache targets, deadlines or pressure to finish early in a brief or prompt, unless the harness really imposes one; then state it plainly.
+
+Read a long instruction file, your own included, by sections with an offset and a limit, not in one read. Write long output (test runs, builds, CI logs) to a file and read a summary of it, so your context stays lean.
 
 ## Effort
 
@@ -36722,7 +36873,7 @@ var routing_default5 = `## Routing
 
 Pick a specialist whose agent description fits and whose result you can verify. The route table, not the brief, sets model and effort, so a brief names neither; launch the specialist under the agent type \`assignment dispatch\` prints.
 
-- Light routes take mechanical and read-only work: Worker.mechanical for data, list or count corrections and for resolving conflicts in tests or generated files, Worker.validation for gate runs, Worker.operations for builds and screenshot capture, Reviewer.audit for requirement checks, and the Explorer and Librarian lookup roles and Explorer.map for finding facts.
+- Light routes take mechanical and read-only work: Worker.mechanical for specified mechanical transformations (a rename or codemod, data, list or count corrections) and for resolving conflicts in tests or generated files, Worker.validation for gate runs, Worker.operations for builds and screenshot capture, Reviewer.audit for requirement checks, and the Explorer and Librarian lookup roles and Explorer.map for finding facts.
 - Full routes take work that needs judgment: implementation, integration, debugging, visual work, and the artifact, code, testing and security reviews.
 - Send every library, tool or product documentation question, the host's included, to Librarian.lookup (one fact) or Librarian.research (several sources), and fact-finding in the repository to the Explorer roles. Run no agent outside the holyagent specialists for work (a host's documentation, exploration, planning or general-purpose agent included).
 - A bug with a known reproduction goes to Worker.implementation (fix and regression test); Worker.debugging takes unknown causes.
@@ -36743,11 +36894,11 @@ Read the matching HolyAgent skill file and keep its rules for the rest of that w
 
 State whether HolyAgent setup is complete only from the output of \`holyagent doctor\` run in this session; before saying so, or before relying on ctx7, run it. Report its incomplete lines as printed, with the fix (\`holyagent doctor --fix\`, a cloud session included). Never infer completeness from a silent SessionStart: the hook says nothing in a cloud session by design.
 
-Before changing anything, load \`hillclimb\` when the work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate) or the user asks to iterate or hillclimb, and record the starting state (the original baseline, or the empty state plus written criteria for something new). Give its path to anyone changing or measuring the relevant behavior. Orchestrate such work as the skill's paragraph on split work says; it also holds how the Intent's goal fields and \`--serves\` carry the criteria. Ordinary building, fixing, writing and research, a one-off edit, a quick fix, a single change and check and a single question stay direct.
+Before changing anything, load \`hillclimb\` when the work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate) or the user asks to iterate or hillclimb or to improve or polish existing work, however briefly worded, and record the starting state (the original baseline, or the empty state plus written criteria for something new). Give its path to anyone changing or measuring the relevant behavior. Orchestrate such work as the skill's paragraph on split work says; it also holds how the Intent's goal fields and \`--serves\` carry the criteria. Ordinary building, fixing, writing and research, a one-off edit, a quick fix, a single change and check and a single question stay direct.
 
 ## Visual work
 
-Inspect bounded rendered work directly when authorized. Use independent visual review when the task, risk or project requires it. Pick the platform design skill for each target (\`web-design\`, \`mobile-design\`, \`desktop-design\` or \`tui-design\`). Give Worker.visual and Reviewer.visual its absolute path, or its native identifier if the host does not expose a file, and require its checklist and capture list. Put a concrete list of patterns to avoid in each of those briefs, stated for that brief: the user's own dislikes verbatim, the clich\xE9s the subject and platform invite, and the matching entries of the skill's refuse list. The brief's own words outrank the list. For delegated work, complete and accept baseline collection before dispatching any task source-writing Assignment; you may dispatch the baseline collector first. For direct work, capture the original render before changing it.
+Work whose result renders (an interface's screens, components, styles or layout, or a terminal screen) is visual work whatever the request calls it, a feature, a bug fix or a short request to improve it included. Inspect a bounded local change to what renders directly when authorized; give a larger one, a request to improve or polish an interface included, independent visual review, as well as work whose task, risk or project requires it. Pick the platform design skill for each target (\`web-design\`, \`mobile-design\`, \`desktop-design\` or \`tui-design\`). Give every specialist whose work changes or judges what renders (Worker.visual and Reviewer.visual, and Worker.implementation or Worker.debugging when theirs does) its absolute path, or its native identifier if the host does not expose a file, and require its checklist and capture list. Put a concrete list of patterns to avoid in each of those briefs, stated for that brief: the user's own dislikes verbatim, the clich\xE9s the subject and platform invite, and the matching entries of the skill's refuse list. The brief's own words outrank the list. For delegated work, complete and accept baseline collection before dispatching any task source-writing Assignment; you may dispatch the baseline collector first. For direct work, capture the original render before changing it.
 
 Your final pass decides visual acceptance. For delegated work, read the final captures at the required sizes and variants against the platform checklist rather than taking new captures yourself. Reviewer observations of viewport or frame, interaction and visible result inform your decision. A report alone cannot establish a visual pass. If captures are missing or unviewable, request them from the visual worker or operator and name the gap. Open other images only to deliver them to the user or settle an evidence question.
 
@@ -37220,7 +37371,7 @@ __export(exports_cloud, {
   exportCodexCloud: () => exportCodexCloud
 });
 import { lstat as lstat15, realpath as realpath10, stat as stat10, writeFile as writeFile10 } from "fs/promises";
-import { basename as basename10, dirname as dirname20, extname, isAbsolute as isAbsolute16, join as join53, relative as relative8, resolve as resolve17, sep as sep10 } from "path";
+import { basename as basename11, dirname as dirname20, extname, isAbsolute as isAbsolute16, join as join53, relative as relative8, resolve as resolve17, sep as sep10 } from "path";
 var failed5 = (message) => new SetupFailure({ message }), portableFiles = (version) => [
   {
     path: "plugin.json",
@@ -37272,7 +37423,7 @@ var failed5 = (message) => new SetupFailure({ message }), portableFiles = (versi
 }, inside4 = (root, path) => {
   const rest = relative8(root, path);
   return rest !== ".." && !rest.startsWith(`..${sep10}`) && !isAbsolute16(rest);
-}, isOrdinaryZip = (path) => !/\p{Cc}/u.test(path) && !/[/\\]$/.test(path) && extname(path).toLowerCase() === ".zip" && (process.platform !== "win32" || !/^[/\\]{2}/.test(path) && !/^\w:(?![/\\])/.test(path) && !/[:<>|?*"]/.test(path.replace(/^[a-z]:/i, "")) && !/^(?:con|prn|aux|nul|com[1-9\u00B9\u00B2\u00B3]|lpt[1-9\u00B9\u00B2\u00B3])(?:\.|$)/iu.test(basename10(path))), existsAt = (path, failure) => tryPromise2({ try: () => lstat15(path).then(() => true), catch: (cause) => cause }).pipe(catch_2((cause) => hasCode(cause, "ENOENT") ? succeed6(false) : fail5(failed5(failure)))), canonicalHome, destination, exportCodexCloud;
+}, isOrdinaryZip = (path) => !/\p{Cc}/u.test(path) && !/[/\\]$/.test(path) && extname(path).toLowerCase() === ".zip" && (process.platform !== "win32" || !/^[/\\]{2}/.test(path) && !/^\w:(?![/\\])/.test(path) && !/[:<>|?*"]/.test(path.replace(/^[a-z]:/i, "")) && !/^(?:con|prn|aux|nul|com[1-9\u00B9\u00B2\u00B3]|lpt[1-9\u00B9\u00B2\u00B3])(?:\.|$)/iu.test(basename11(path))), existsAt = (path, failure) => tryPromise2({ try: () => lstat15(path).then(() => true), catch: (cause) => cause }).pipe(catch_2((cause) => hasCode(cause, "ENOENT") ? succeed6(false) : fail5(failed5(failure)))), canonicalHome, destination, exportCodexCloud;
 var init_cloud = __esm(() => {
   init_dist();
   init_files();
@@ -37296,7 +37447,7 @@ var init_cloud = __esm(() => {
       const parent = dirname20(ancestor);
       if (parent === ancestor)
         return yield* failed5(failure);
-      missing.unshift(basename10(ancestor));
+      missing.unshift(basename11(ancestor));
       ancestor = parent;
     }
   });
@@ -37318,7 +37469,7 @@ var init_cloud = __esm(() => {
       return yield* failed5("The output parent must be a directory.");
     if (process.platform === "win32" && directory.startsWith("\\\\"))
       return yield* failed5("Choose a local directory for the plugin ZIP.");
-    const target = join53(directory, basename10(requested));
+    const target = join53(directory, basename11(requested));
     const configuredHome = firstNonEmpty2(nativeEnvValue(env, "CODEX_HOME"));
     const homes = new Set([
       join53(homeDirectory2(env), ".codex"),
@@ -38411,12 +38562,14 @@ init_environment2();
 init_scope();
 init_settings4();
 init_shell();
+import { basename as basename8 } from "path";
 var setupNotice = (env, cwd) => {
   const cloud = inCloudSession(env);
   const ctx7 = orElse(findCommand(env, "ctx7", { includeBunBin: true }), () => findCommand(env, "ctx7", { directory: managedCtx7Bin(env) }));
   const gaps = fn2("gaps")(function* (file) {
+    const answered = yield* compactionAnswered(env, file).pipe(orElseSucceed2(() => false));
     return {
-      keys: yield* missingSettingKeys(file, cloud),
+      keys: (yield* missingSettingKeys(file, cloud)).filter((key) => !answered || !COMPACTION_KEYS.includes(key)),
       git: cloud ? false : yield* gitInstructionsPending(env, file).pipe(orElseSucceed2(() => false))
     };
   });
@@ -38433,16 +38586,30 @@ var setupNotice = (env, cwd) => {
       git: user.git && others.every((found) => found === undefined || found.git)
     };
   });
-  return missing.pipe(orElseSucceed2(() => ({ keys: [], git: false })), map5(({ keys, git }) => {
+  const kept = gen2(function* () {
+    const local = cwd === undefined ? [] : yield* projectSettingsFiles(cwd);
+    const files = [
+      userFiles(env).settings,
+      ...local.filter((file) => basename8(file) === "settings.local.json")
+    ];
+    return (yield* all2(files.map((file) => compactionKept(env, file)))).some(Boolean);
+  }).pipe(orElseSucceed2(() => false));
+  const override = flatMap2(kept, (silenced) => silenced ? succeed6(undefined) : compactionOverride(userFiles(env).settings).pipe(orElseSucceed2(() => {
+    return;
+  })));
+  const gapsFound = missing.pipe(orElseSucceed2(() => ({ keys: [], git: false })));
+  return all2([gapsFound, override]).pipe(map5(([{ keys, git }, overridden]) => {
     const lacks = [
       ...isNone2(ctx7) ? ["ctx7"] : [],
       ...keys.length === 0 ? [] : ["user settings keys"],
       ...git ? ["an answer on includeGitInstructions"] : []
     ];
+    const note = overridden === undefined ? undefined : `holyagent: ${overridden}. Tell the user once; to keep the window, load the holyagent:setup skill and run it with --compaction keep.`;
     if (lacks.length === 0)
-      return;
+      return note;
     const skill = "Load the holyagent:setup skill before the user's task.";
-    return cloud ? `holyagent: setup is incomplete (missing ${lacks.join(", ")}). In this claude.ai cloud session, ${CLOUD_FIX}. ${skill}` : `holyagent: setup is incomplete (missing ${lacks.join(", ")}). ${skill}`;
+    const incomplete = cloud ? `holyagent: setup is incomplete (missing ${lacks.join(", ")}). In this claude.ai cloud session, ${CLOUD_FIX}. ${skill}` : `holyagent: setup is incomplete (missing ${lacks.join(", ")}). ${skill}`;
+    return note === undefined ? incomplete : `${incomplete} ${note}`;
   }));
 };
 init_delivery();
@@ -47535,7 +47702,8 @@ var switches = {
   "open-browse": "Open the Browse handoff after an eligible Pi setup.",
   "no-open-browse": "Skip the Browse handoff.",
   "subagent-cache-ttl": "Choose the subagent cache window (1h|5m).",
-  "git-instructions": "Answer the Claude Code git recommendation: apply or keep (apply|keep)."
+  "git-instructions": "Answer the Claude Code git recommendation: apply or keep (apply|keep).",
+  compaction: "Answer the compaction question: write HolyAgent's keys to the shared project settings, or keep a larger window you chose (apply|keep)."
 };
 var commandUsage = (command) => command.path[0] === "setup" ? command.path.length === 1 ? "setup [pi|claude|codex] [options]" : `${command.path.join(" ")} [options]` : command.usage;
 var publicCommandHelp = (command) => {
