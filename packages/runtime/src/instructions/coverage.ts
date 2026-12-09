@@ -1373,6 +1373,18 @@ const DELIVERY_COVERAGE = {
     carriedBy: "packages/integrations/claude/src/setup-skill.md",
     phrase: "Ask only the git question",
   },
+  "R-SETUP-SKILL-CODEX": {
+    carriedBy: "packages/runtime/src/setup/codex/setup-skill.md",
+    phrase: "setup has no undo command for Codex",
+  },
+  "R-STANDALONE-PLUGINS": {
+    carriedBy: "packages/runtime/src/instructions/skills.ts",
+    phrase: 'name: "prompting"',
+  },
+  "R-DELIVERY-STANDALONE": {
+    carriedBy: "packages/runtime/src/instructions/babysit.md",
+    phrase: "such as the pull request description or a handoff note",
+  },
   "R-SKILL-DESCRIPTION": {
     section: "skills/instruction-writing/SKILL.md",
     phrase: "describe both the concrete situation that calls for it and what it does there",
@@ -1976,6 +1988,25 @@ const REVISED: Readonly<
 }
 
 /**
+ * The standalone copies of the dev-server, user-busy and instruction-writing skills, by family. The
+ * first two read the same in every family; the writing guidance names the host's own settings in
+ * the words of each family's text. Their text is marked standalone-only in the family's source, so
+ * the source file carries it and the HolyAgent plugin copy does not.
+ */
+const standaloneSkills = (family: string, writing: string): Record<string, Coverage> => {
+  const source = (skill: string): string =>
+    `packages/runtime/src/instructions/${family}/skills/${skill}/SKILL.md`
+  return {
+    "R-DEVSERVER-STANDALONE": {
+      carriedBy: source("dev-server"),
+      phrase: "Capture and inspect from that target, and tell anyone else who inspects the work",
+    },
+    "R-BUSY-STANDALONE": { carriedBy: source("user-busy"), phrase: "The host's and the user's" },
+    "R-WRITING-STANDALONE": { carriedBy: source("instruction-writing"), phrase: writing },
+  }
+}
+
+/**
  * The anchors of the families that start from Kimi K3.1's text, before their own web tools and
  * reminder. The review's revised entries of Kimi K3.1 are added where each family is listed.
  */
@@ -2010,6 +2041,7 @@ const KIMI_BASED = {
 export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<string, Coverage>>>> = {
   "claude-5.5": {
     ...EXISTING_COVERAGE["claude-5.5"],
+    ...standaloneSkills("claude-5.5", "the host's effort setting"),
     ...EVIDENCE_AND_STEERING,
     ...CONSOLIDATED,
     "R-PERFORMANCE-ROUTE": {
@@ -2036,6 +2068,7 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
   },
   "gpt-6": {
     ...EXISTING_COVERAGE["gpt-6"],
+    ...standaloneSkills("gpt-6", "<!-- standalone-only -->another agent"),
     ...EVIDENCE_AND_STEERING,
     ...CONSOLIDATED,
     ...DELIVERY_COVERAGE,
@@ -2049,6 +2082,7 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
   },
   "gpt-6.2": {
     ...EXISTING_COVERAGE["gpt-6"],
+    ...standaloneSkills("gpt-6.2", "Set effort and choose parallelism"),
     ...EVIDENCE_AND_STEERING,
     ...CONSOLIDATED,
     ...DELIVERY_COVERAGE,
@@ -2062,6 +2096,7 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
   },
   "kimi-k3.1": {
     ...EXISTING_COVERAGE["kimi-k3.1"],
+    ...standaloneSkills("kimi-k3.1", "the request setting"),
     ...EVIDENCE_AND_STEERING,
     ...CONSOLIDATED,
     "R-PERFORMANCE-ROUTE": {
@@ -2088,12 +2123,14 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
   },
   "minimax-m4": {
     ...KIMI_BASED,
+    ...standaloneSkills("minimax-m4", "the request setting"),
     ...LIBRARIAN_WEB_KIT,
     ...reminder("minimax-m4"),
     ...REVISED["kimi-k3.1"],
   },
   "glm-5.4": {
     ...KIMI_BASED,
+    ...standaloneSkills("glm-5.4", "the request setting"),
     ...LIBRARIAN_WEB_KIT,
     ...reminder("glm-5.4"),
     ...REVISED["kimi-k3.1"],

@@ -13,6 +13,7 @@ import {
   CODEX_MARKETPLACE,
   CODEX_PLUGIN,
   codexHolyAgentOnlyMarketplaceFiles,
+  codexTwoCategoryMarketplaceFiles,
 } from "../src/setup/codex/assets.ts"
 import {
   type CodexSetupOptions,
@@ -553,7 +554,7 @@ test.skipIf(process.platform !== "win32")(
   },
 )
 
-test.each(["current", "dev-build", "three-skill", "previous-way"])(
+test.each(["current", "two-category", "dev-build", "three-skill", "previous-way"])(
   "a verified %s HolyAgent marketplace is relinked without changing its profile or unrelated settings",
   async (catalog) => {
     const fixture = await scratch("holyagent-codex-move-marketplace-")
@@ -561,7 +562,32 @@ test.each(["current", "dev-build", "three-skill", "previous-way"])(
       const root = await realpath(fixture.directory)
       const old = await profile(root, "previous profile")
       await old.apply()
-      if (catalog !== "current") {
+      if (catalog === "two-category") {
+        // The first dev builds shipped the HolyAgent plugin without its setup skill, the design
+        // plugin without dev-server and the iteration plugin; delivery and prompting came later.
+        const receipt = (await Bun.file(receiptAt(old.home)).json()) as {
+          files: Record<string, string>
+        }
+        const [listing] = codexTwoCategoryMarketplaceFiles()
+        if (listing === undefined) throw new Error("Expected the dev build marketplace manifest")
+        const plugins = join(CODEX_STARTUP_MARKETPLACE, "plugins")
+        const later = [
+          join(plugins, "holyagent", "skills", "setup"),
+          join(plugins, "design", "skills", "dev-server"),
+          ...SKILL_CATEGORIES.filter(({ name }) => !["design", "iteration"].includes(name)).map(
+            ({ name }) => join(plugins, name),
+          ),
+        ]
+        for (const directory of later) {
+          await rm(join(old.home, directory), { recursive: true })
+          for (const path of Object.keys(receipt.files))
+            if (path.startsWith(`${directory}${sep}`)) delete receipt.files[path]
+        }
+        const listed = join(CODEX_STARTUP_MARKETPLACE, listing.path)
+        await Bun.write(join(old.home, listed), listing.content)
+        receipt.files[listed] = Bun.CryptoHasher.hash("sha256", listing.content, "hex")
+        await Bun.write(receiptAt(old.home), JSON.stringify(receipt))
+      } else if (catalog !== "current") {
         const receipt = (await Bun.file(receiptAt(old.home)).json()) as {
           files: Record<string, string>
         }
@@ -574,6 +600,10 @@ test.each(["current", "dev-build", "three-skill", "previous-way"])(
           for (const path of Object.keys(receipt.files))
             if (path.startsWith(`${join(plugins, name)}${sep}`)) delete receipt.files[path]
         }
+        // The setup skill is newer than every earlier layout, which is why the dev build lacks it.
+        const setup = join(source, "setup", "SKILL.md")
+        await rm(join(old.home, source, "setup"), { recursive: true })
+        delete receipt.files[setup]
         const [listing] = codexHolyAgentOnlyMarketplaceFiles()
         if (listing === undefined) throw new Error("Expected the earlier marketplace manifest")
         const listed = join(CODEX_STARTUP_MARKETPLACE, listing.path)

@@ -40,8 +40,12 @@ test("the generated catalog has one babysit and identical descriptions for each 
       )
       expect(description(shipped)).toBe(SKILL_DESCRIPTIONS[name])
       expect(description(content)).toBe(SKILL_DESCRIPTIONS[name])
-      if (name === "babysit")
-        expect(shipped.replace(/^# [^\n]*\n/m, "")).toBe(BABYSIT_SKILL.content)
+      if (name === "babysit") {
+        const body = (text: string) => text.replace(/^# [^\n]*\n/m, "")
+        expect(body(shipped)).toBe(body(content))
+        expect(body(shipped)).toContain("persisted Intent")
+        expect(body(shipped)).not.toMatch(/<!-- \/?(?:holyagent|standalone)-only -->/)
+      }
     }
   }
   const exposed = codexSkillFiles.map(({ path }) => path.slice("skills/".length))

@@ -97,9 +97,10 @@ import {
   CODEX_STARTUP_NOTE,
   codexHolyAgentOnlyMarketplaceFiles,
   codexMarketplaceFiles,
+  codexTwoCategoryMarketplaceFiles,
   codexRoleFiles
-} from "./f2dpv5j2.js";
-import"./r7n1pa8j.js";
+} from "./vzcg2hfh.js";
+import"./qxz3whv1.js";
 import"./n3heep2r.js";
 import {
   is,
@@ -2971,6 +2972,7 @@ var priorMarketplaceProof = fn("priorCodexMarketplaceProof")(function* (market) 
   const recordedPaths = Object.keys(receipt.files).filter((path) => path.replaceAll("\\", "/").startsWith(`${CODEX_STARTUP_MARKETPLACE}/`));
   const named = [
     ...layoutsOf(codexMarketplaceFiles()),
+    ...layoutsOf(codexTwoCategoryMarketplaceFiles()).slice(0, 2),
     ...layoutsOf(codexHolyAgentOnlyMarketplaceFiles())
   ].filter((layout) => recordedPaths.length === layout.length && layout.every(({ path }) => Object.hasOwn(receipt.files, path)));
   let installed;

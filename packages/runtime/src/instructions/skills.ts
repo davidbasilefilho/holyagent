@@ -122,13 +122,13 @@ const VARIANT_MARKER_LINE = /^[ \t]*(<!-- \/?(?:holyagent|standalone)-only -->)[
 
 /**
  * A skill source for one copy. A block between `<!-- holyagent-only -->` and `<!-- /holyagent-only
- * -->` names the root, specialists, Intents, the CLI or a root-internal skill, so it stays in the
- * `holyagent` copy and goes from every standalone copy. A block between `<!-- standalone-only -->`
- * and `<!-- /standalone-only -->` holds the neutral wording that stands in its place, so it stays
- * in the `standalone` copy and goes from the HolyAgent one. The marker comments themselves always
- * go. A marker alone on its line takes the line; markers also work inside a line. The sources
- * therefore keep both wordings in one place and no copy is a fork. A nested, stray or unclosed
- * marker fails, so a typo cannot ship the other copy's wording or silently drop text.
+ * -->` names the root, specialists, Intents, the CLI or a skill of another plugin, so it stays in
+ * the `holyagent` copy and goes from every standalone copy. A block between `<!-- standalone-only
+ * -->` and `<!-- /standalone-only -->` holds the neutral wording that stands in its place, so it
+ * stays in the `standalone` copy and goes from the HolyAgent one. The marker comments themselves
+ * always go. A marker alone on its line takes the line; markers also work inside a line. The
+ * sources therefore keep both wordings in one place and no copy is a fork. A nested, stray or
+ * unclosed marker fails, so a typo cannot ship the other copy's wording or silently drop text.
  */
 export const forVariant = (
   text: string,
@@ -246,7 +246,11 @@ export interface SkillFile {
   readonly content: string
 }
 
-/** Shared delivery skill for every family guide and the native Codex marketplace. */
+/**
+ * Shared delivery skill for every family guide and the native Codex marketplace. Its content is the
+ * source with the catalog description: {@link skillFiles} resolves the variant blocks of each
+ * copy.
+ */
 export const BABYSIT_SKILL: SkillFile = {
   path: "babysit/SKILL.md",
   content: withCatalogDescription("babysit", babysit),
@@ -255,14 +259,14 @@ export const BABYSIT_SKILL: SkillFile = {
 /**
  * The files below a family's `skills/` folder, in path order, ready to write below a harness's
  * skills folder. Each `SKILL.md` gets the materiality definition and, for a design skill, the
- * shared design core. A native Codex artifact gets the root-only visual sections in `dev-server`,
- * which the root loads for visual work, rather than in its startup. `note(source)` uses the file's
- * path from the repository root and becomes a frontmatter comment after {@link stripCitations} drops
- * maintainer notes. The `variant` picks the HolyAgent copy (the default) or the standalone copy
- * (see {@link forVariant}). Other Markdown files, such as a skill's `references/`, get the same
- * variant and citation handling without a catalog description or note; every other file is carried
- * as it is, except dotfiles and symbolic links. `root` is the folder of the family folders. A
- * failed read or an invalid marker is an `InstructionsError`.
+ * shared design core. A native Codex artifact gets the root-only visual sections in the HolyAgent
+ * copy of `dev-server`, which the root loads for visual work, rather than in its startup.
+ * `note(source)` uses the file's path from the repository root and becomes a frontmatter comment
+ * after {@link stripCitations} drops maintainer notes. The `variant` picks the HolyAgent copy (the
+ * default) or the standalone copy (see {@link forVariant}). Other Markdown files, such as a skill's
+ * `references/`, get the same variant and citation handling without a catalog description or note;
+ * every other file is carried as it is, except dotfiles and symbolic links. `root` is the folder of
+ * the family folders. A failed read or an invalid marker is an `InstructionsError`.
  */
 export const skillFiles = (
   family: Family,
@@ -316,7 +320,7 @@ export const skillFiles = (
           }
         if (!path.endsWith("SKILL.md")) return { path, content: text }
         const composed =
-          path === CODEX_VISUAL_PATH && options.host === "codex"
+          path === CODEX_VISUAL_PATH && options.host === "codex" && variant === "holyagent"
             ? yield* codexVisual(text, source)
             : text
         const body = yield* skillBody(
@@ -336,11 +340,15 @@ export const skillFiles = (
       }),
     )
     if (!ownedCatalog) return familyFiles
+    const babysitSource = `${INSTRUCTIONS_PATH}/babysit.md`
     return [
       ...familyFiles,
       {
         path: BABYSIT_SKILL.path,
-        content: noteInFrontmatter(BABYSIT_SKILL.content, note(`${INSTRUCTIONS_PATH}/babysit.md`)),
+        content: noteInFrontmatter(
+          stripCitations(yield* forVariant(BABYSIT_SKILL.content, variant, babysitSource)),
+          note(babysitSource),
+        ),
       },
     ].toSorted((a, b) => a.path.localeCompare(b.path))
   })
@@ -364,6 +372,16 @@ export const SKILL_CATEGORIES: ReadonlyArray<{
     description:
       "Iterate on work judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate): a light check, try, keep-or-revert loop by default, with the full baseline and evidence procedure for material, risky or noisy work. Not for ordinary building, fixing or writing.",
   },
+  {
+    name: "delivery",
+    description:
+      "Deliver a change and work while the user is away: take a finished change through its pull request, CI and review to a verified merge (babysit), and keep authorized work moving without questions when the user is busy (user-busy).",
+  },
+  {
+    name: "prompting",
+    description:
+      "Write, change and review text a model reads: prompts, skills, agent instructions, AGENTS.md files and briefs for other agents, with the prompting guidance of the model family it targets.",
+  },
 ]
 
 /**
@@ -380,11 +398,13 @@ export const OWNED_SKILLS: ReadonlyArray<{
 }> = [
   {
     name: "babysit",
+    standalone: "delivery",
     when: "a finished change must reach its destination: you push it, open or update its PR, merge it, or take over someone else's PR, and its checks, reviews and authorized outputs need following",
     roles: ["root"],
   },
   {
     name: "dev-server",
+    standalone: "design",
     when: "the work builds, changes, polishes or reviews something that renders (a web app or served static build, a terminal UI, a desktop or mobile app), so judging it needs a running target to capture",
     roles: ["root", "Worker.operations"],
   },
@@ -404,6 +424,7 @@ export const OWNED_SKILLS: ReadonlyArray<{
   },
   {
     name: "instruction-writing",
+    standalone: "prompting",
     when: "writing, changing or reviewing text a model reads (prompts, skills, agent instructions, AGENTS.md, briefs)",
     roles: ["root", "Worker.implementation", "Reviewer.artifact"],
   },
@@ -414,6 +435,7 @@ export const OWNED_SKILLS: ReadonlyArray<{
   },
   {
     name: "user-busy",
+    standalone: "delivery",
     when: "the user is away, busy or says not to ask",
     roles: ["root"],
   },
@@ -510,17 +532,31 @@ export const skillCategories = (
 
 /**
  * What a standalone skill must not name: a specialist role or a worker, the root, an Intent or
- * Assignment, the CLI or HolyAgent itself, the plugin root or a root-internal skill. It is checked
- * on every standalone copy of every host, after the HolyAgent-only blocks are dropped.
+ * Assignment, the CLI or HolyAgent itself, or the plugin root. It is checked on every standalone
+ * copy of every host, after the HolyAgent-only blocks are dropped. A skill of another plugin is
+ * checked apart (see {@link checkStandaloneSkills}).
  */
 const ROOT_DEPENDENCY =
-  /(?:Worker|Reviewer|Explorer|Librarian)\.[a-z]|\bthe root\b|\b(?:Assignments?|Intents?)\b|\bholyagent\b|\bspecialists?\b|\bworkers?\b|AskUserQuestion|ask_user_question|CLAUDE_PLUGIN_ROOT|\b(?:babysit|dev-server|instruction-writing|state-mode|user-busy)\b/
+  /(?:Worker|Reviewer|Explorer|Librarian)\.[a-z]|\bthe root\b|\b(?:Assignments?|Intents?)\b|\bholyagent\b|\bspecialists?\b|\bworkers?\b|AskUserQuestion|ask_user_question|CLAUDE_PLUGIN_ROOT/
+
+/**
+ * The names of the owned skills that a standalone skill cannot rely on: every skill outside its own
+ * plugin, which is a root-internal skill or one of another category. A plugin installs alone, so a
+ * skill may name only the skills it ships with.
+ */
+const foreignSkills = (name: string): RegExp => {
+  const own = OWNED_SKILLS.find((entry) => entry.name === name)?.standalone
+  const names = OWNED_SKILLS.filter((entry) => entry.name !== name && entry.standalone !== own).map(
+    (entry) => entry.name,
+  )
+  return new RegExp(`\\b(?:${names.join("|")})\\b`)
+}
 
 /**
  * The files of {@link STANDALONE_SKILLS} among a family's skills, in path order, if none names the
- * root, a specialist, an Intent or Assignment, the CLI or a root-internal skill. Every host's
- * standalone plugin passes its files through here, so a standalone skill cannot ship with a hidden
- * dependency. A leak is an `InstructionsError` naming the file and the word.
+ * root, a specialist, an Intent or Assignment, the CLI or a skill outside its own plugin. Every
+ * host's standalone plugin passes its files through here, so a standalone skill cannot ship with a
+ * hidden dependency. A leak is an `InstructionsError` naming the file and the word.
  */
 export const checkStandaloneSkills = (
   files: ReadonlyArray<SkillFile>,
@@ -528,7 +564,9 @@ export const checkStandaloneSkills = (
   Effect.gen(function* () {
     const own = files.filter(({ path }) => STANDALONE_SKILLS.includes(path.split("/")[0] ?? ""))
     for (const { path, content } of own) {
-      const leak = ROOT_DEPENDENCY.exec(content)?.[0]
+      const leak =
+        ROOT_DEPENDENCY.exec(content)?.[0] ??
+        foreignSkills(path.split("/")[0] ?? "").exec(content)?.[0]
       if (leak !== undefined)
         return yield* sourceProblem(path, `standalone skill names the root: ${leak}`)
     }
