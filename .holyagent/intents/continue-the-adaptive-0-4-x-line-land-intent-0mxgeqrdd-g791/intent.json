@@ -1,0 +1,42 @@
+{
+  "id": "intent-0mxgeqrdd-g791",
+  "slug": "continue-the-adaptive-0-4-x-line-land",
+  "objective": "Continue the adaptive 0.4.x line: land #253, audit and trim HolyAgent's instructions against the unhobbling principles, remove friction, generalize hillclimb and instruction-writing, small performance tweaks, reviewer fixes H1-H6 (separate PR) and compaction/1M setup for Claude Code.",
+  "requirements": [
+    "Merge, publicação e push no dev/main só com meu sim.",
+    "Nada de etapa, registro ou revisão obrigatória para pedido simples. Delegação a especialistas mais baratos é o ponto do HolyAgent em tarefa complexa (tira peso do root), mas adaptativa.",
+    "O que já está no dev fica; mexa só onde precisar de ajuste.",
+    "Não introduzir fricção que piore resultado ou processo. Nada no contexto dos agentes que os faça checar ou gerenciar limite de uso, tokens ou palavras ao longo da tarefa. Lógica da harness fora do contexto do agente é ok (#245 e #246 ficam como estão).",
+    "Código, docs, commits e PRs em inglês.",
+    "FORA: sol loop e modelos de outros labs como base. Nada de regra do HolyAgent no AGENTS.md dos repos-alvo.",
+    "Revisores H1-H6 em PR separado; H3 sem teto de palavras."
+  ],
+  "revision": 1,
+  "state": "Open",
+  "goal": {
+    "criteria": [
+      {
+        "id": "c1",
+        "text": "Auditorias medindo antes e depois: prompt-audit e harness-audit da skill claude-api; corrigir pelos achados, pela skill claude-api e pelo artigo",
+        "source": "user",
+        "kind": "observation"
+      },
+      {
+        "id": "c2",
+        "text": "Guarda contra reintrodução de fricção na instruction-writing como critério de auditoria e, se der, num teste",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c3",
+        "text": "mise run verify passes on each PR head",
+        "source": "addition",
+        "why": "guardrail",
+        "kind": "check"
+      }
+    ],
+    "issued": 3,
+    "assumptions": []
+  },
+  "createdAt": "2026-12-09T17:34:09.169Z"
+}
