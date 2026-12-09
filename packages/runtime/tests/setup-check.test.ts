@@ -7,7 +7,7 @@ import { Effect } from "effect"
 import { run } from "../src/cli/program.ts"
 import { CONTEXT_BUDGET, SESSION_REMINDER } from "../src/cli/sessioncontext.ts"
 import { setupNotice } from "../src/setup/check.ts"
-import { recordGitAnswer } from "../src/setup/record.ts"
+import { recordCompactionAnswer, recordGitAnswer } from "../src/setup/record.ts"
 import { CLOUD_SETUP_COMMAND } from "../src/setup/settings.ts"
 import { completeSetup, installPrograms, scratch, writeCompleteSettings } from "./setup-fixture.ts"
 
@@ -324,5 +324,133 @@ describe("hook session-start with the setup check", () => {
     }
     await completeSetup(home)
     expect(context((await sessionStart({})).stdout)).not.toContain("holyagent:setup skill")
+  })
+})
+
+describe("the compaction line of the SessionStart hook", () => {
+  const userFile = () => join(home, ".claude", "settings.json")
+  /** The complete user settings plus `extra`, with ctx7 installed, so nothing else is missing. */
+  const complete = async (extra: Record<string, unknown>) => {
+    await installPrograms(home)
+    const file = await writeCompleteSettings(join(home, ".claude"))
+    await writeFile(file, JSON.stringify({ ...(await Bun.file(file).json()), ...extra }))
+  }
+
+  test("adds nothing while the default holds", async () => {
+    await complete({})
+    expect(await Effect.runPromise(setupNotice(env()))).toBeUndefined()
+    await complete({ modelSettings: { "claude-opus-5-5": { autoCompactWindow: 400000 } } })
+    expect(await Effect.runPromise(setupNotice(env()))).toBeUndefined()
+  })
+
+  test.each([
+    [
+      "a larger per-model window",
+      { modelSettings: { "claude-opus-5-5": { autoCompactWindow: 1000000 } } },
+    ],
+    ["autoCompactEnabled false", { autoCompactEnabled: false }],
+    [
+      "a larger CLAUDE_CODE_AUTO_COMPACT_WINDOW in the settings env",
+      {
+        env: { CLAUDE_AUTOCOMPACT_PCT_OVERRIDE: "97", CLAUDE_CODE_AUTO_COMPACT_WINDOW: "1000000" },
+      },
+    ],
+  ])(
+    "is one line suggesting /autocompact auto all and the keep answer for %s, and no setup repair",
+    async (_name, extra) => {
+      await complete(extra)
+      const notice = await Effect.runPromise(setupNotice(env()))
+      expect(notice).toStartWith("holyagent: compaction:")
+      expect(notice).toContain("/autocompact auto all")
+      expect(notice).not.toContain("\n")
+      expect(notice).toContain("--compaction keep")
+      expect(notice).not.toContain("setup is incomplete")
+    },
+  )
+
+  test("joins an incomplete setup in the same line", async () => {
+    await complete({ autoCompactEnabled: false })
+    await Bun.write(userFile(), JSON.stringify({ autoCompactEnabled: false }))
+    const notice = await Effect.runPromise(setupNotice(env()))
+    expect(notice).toContain("setup is incomplete")
+    expect(notice).toContain("/autocompact auto all")
+    expect(notice).not.toContain("\n")
+  })
+
+  describe("a recorded keep answer", () => {
+    const OVERRIDE = { autoCompactEnabled: false }
+    const localFile = () => join(project, ".claude", "settings.local.json")
+    const projectFile = () => join(project, ".claude", "settings.json")
+    const answer = (file: string, value: "apply" | "keep") =>
+      Effect.runPromise(recordCompactionAnswer({ HOME: home }, file, value))
+
+    test("silences the line for the user settings", async () => {
+      await complete(OVERRIDE)
+      expect(await Effect.runPromise(setupNotice(env()))).toContain("/autocompact auto all")
+      await answer(userFile(), "keep")
+      expect(await Effect.runPromise(setupNotice(env()))).toBeUndefined()
+    })
+
+    test("silences the line for the local settings of the session folder", async () => {
+      await complete(OVERRIDE)
+      await mkdir(dirname(localFile()), { recursive: true })
+      await answer(localFile(), "keep")
+      expect(await Effect.runPromise(setupNotice(env(), project))).toBeUndefined()
+      // Another folder has no such answer.
+      expect(await Effect.runPromise(setupNotice(env()))).toContain("/autocompact auto all")
+    })
+
+    test("does not silence it when the answer is apply, or is the shared project file's", async () => {
+      await complete(OVERRIDE)
+      await answer(userFile(), "apply")
+      await answer(projectFile(), "keep")
+      expect(await Effect.runPromise(setupNotice(env(), project))).toContain(
+        "/autocompact auto all",
+      )
+    })
+
+    test("leaves an incomplete setup reported and drops only the compaction sentence", async () => {
+      await installPrograms(home)
+      await mkdir(join(home, ".claude"), { recursive: true })
+      await writeFile(userFile(), JSON.stringify(OVERRIDE))
+      await answer(userFile(), "keep")
+      const notice = await Effect.runPromise(setupNotice(env()))
+      expect(notice).toContain("setup is incomplete")
+      expect(notice).not.toContain("compaction")
+    })
+  })
+
+  test("stays silent when the user settings cannot be read", async () => {
+    await installPrograms(home)
+    await mkdir(join(home, ".claude"), { recursive: true })
+    await writeFile(userFile(), "not json")
+    expect(await Effect.runPromise(setupNotice(env()))).toBeUndefined()
+  })
+
+  describe("the project's compaction question", () => {
+    const projectFile = () => join(project, ".claude", "settings.json")
+    const recordKeep = async () => {
+      await Effect.runPromise(recordCompactionAnswer({ HOME: home }, projectFile(), "keep"))
+    }
+    const withoutCompaction = async () => {
+      await installPrograms(home)
+      const file = await writeCompleteSettings(join(home, ".claude"))
+      const {
+        autoCompactWindow: _w,
+        env: _e,
+        ...rest
+      } = (await Bun.file(file).json()) as Record<string, unknown>
+      await writeFile(file, JSON.stringify(rest))
+      await mkdir(join(project, ".git"), { recursive: true })
+    }
+
+    test("a project file that kept it out of the shared settings satisfies the compaction keys", async () => {
+      await withoutCompaction()
+      expect(await Effect.runPromise(setupNotice(env(), project))).toContain("user settings keys")
+      await mkdir(dirname(projectFile()), { recursive: true })
+      await writeFile(projectFile(), JSON.stringify({}))
+      await recordKeep()
+      expect(await Effect.runPromise(setupNotice(env(), project))).toBeUndefined()
+    })
   })
 })

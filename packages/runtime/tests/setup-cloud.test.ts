@@ -142,15 +142,21 @@ describe("holyagent setup claude --cloud", () => {
 describe("the compaction default in a local setup", () => {
   const LOCAL = ["setup", "claude", "--non-interactive", "--skip-ctx7"] as const
 
-  test("is written when unset, in the project scope as well", async () => {
+  test("is written when unset in the user scope, and in the project scope only for --compaction apply", async () => {
     const user = await publicCli(LOCAL)
     expect(user.code).toBe(0)
     expect(user.stdout).toContain("+ autoCompactWindow: added 400000")
     expect(user.stdout).toContain('+ env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE: added "97"')
     // Outside a git repository the project scope is the current directory's .claude folder.
+    const shared = join(home, ".claude", "settings.json")
     const project = await publicCli([...LOCAL, "--scope", "project"])
     expect(project.code, project.stdout + project.stderr).toBe(0)
-    expect(await Bun.file(join(home, ".claude", "settings.json")).json()).toMatchObject(COMPACTION)
+    expect(await Bun.file(shared).json()).not.toHaveProperty("autoCompactWindow")
+    expect(project.stdout).toContain("~ compaction: recommended autoCompactWindow 400000")
+    expect(project.stdout).toContain("--compaction apply|keep")
+    const applied = await publicCli([...LOCAL, "--scope", "project", "--compaction", "apply"])
+    expect(applied.code, applied.stdout + applied.stderr).toBe(0)
+    expect(await Bun.file(shared).json()).toMatchObject(COMPACTION)
   })
 
   test("--undo removes an unchanged recorded window and override, and the env object it leaves empty", async () => {

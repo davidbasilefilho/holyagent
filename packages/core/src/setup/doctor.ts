@@ -75,7 +75,7 @@ const fixFor = (scope: Scope, cloud: boolean) =>
     : `run /holyagent:setup --scope ${scope}, or \`holyagent doctor --fix --scope ${scope}\``
 
 const checkSettings = (file: string, scope: Scope, cloud: boolean) =>
-  missingSettingKeys(file, cloud).pipe(
+  missingSettingKeys(file, cloud, scope === "project").pipe(
     Effect.map((missing) =>
       missing.length === 0
         ? pass("settings", file)
@@ -227,6 +227,7 @@ export const doctor = Effect.fn("doctor")(function* (
             subagentCacheTtl: "1h",
             recommend: false,
             cloud,
+            shared: scope === "project",
             dryRun: false,
           }),
         )
