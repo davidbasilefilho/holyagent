@@ -5,7 +5,7 @@ description: "@catalog"
 
 # Hillclimb iteration
 
-Use this for work judged against a baseline over several trials: optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate, or work the user asks you to iterate on or hillclimb. It is not for ordinary building, fixing, writing or research, or for a single change and check: do those directly, with ordinary verification. The outcome may be measured (latency, size, score), verifiable (a test, proof, reproduction, exploit or check that passes or fails), comparable (judgment against a stated rubric or reference, such as captures or answers checked against sources) or observable (behavior seen through the real entry point). When no criterion can be stated or judged, say so instead of iterating: without a way to tell better from worse, a trial proves nothing.
+Use this for work judged against a baseline over several trials: optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate, or work the user asks you to iterate on or hillclimb. It is not for ordinary building, fixing, writing or research, or for a single change and check: do those directly, with ordinary verification. The outcome may be measured (latency, size, score), verifiable (a test, proof, reproduction, exploit or check that passes or fails), comparable (judgment against a stated rubric or reference, such as captures or answers checked against sources) or observable (behavior seen through the real entry point). When no criterion can be stated or judged, say so instead of iterating: without a way to tell better from worse, a trial proves nothing. The loop is the same whether you iterate on your own work or orchestrate others through it, and it needs only a check and a place to note results; use a task list, tracker or other agents where the host has them.
 
 Fix the objective and its acceptance criterion before the first trial and keep them fixed while iterating, because trials compare only against a stable target. When the user states a criterion, target or definition of better, it is the primary criterion, used as stated: never replace, narrow, loosen or redirect it. Complement it only to make it checkable (turn a vague goal into an observable check of what the user meant) or to protect what it leaves unmentioned (guardrails against regressions). Record each complement separately, marked as an addition, so the user criterion stays distinguishable; when a complement and the user criterion pull apart, the user criterion wins. When two readings of the criterion would lead to different results and the request and context do not settle it, settle it with the user <!-- holyagent-only -->through `AskUserQuestion` <!-- /holyagent-only -->before measuring; when the user is unavailable, take the closest reading, record it as an assumption and report it. If you work for another agent, report the ambiguity and your assumption to whoever assigned the work instead of asking the user. When the user revises the objective mid-run, re-establish the baseline against the new criterion instead of comparing candidates judged under different targets.
 
@@ -22,7 +22,7 @@ Take the light path by default:
 
 Apply the full baseline, noise and evidence procedure only to material, risky or noisy work: a change whose failure is costly or hard to undo, a gain that rests on a measurement that varies, or a result others will rely on. Keep the record proportional: a small increment needs a line of evidence, not a log.
 
-Continue useful trials within the authorized scope. Stop at the target, after two consecutive trials without a meaningful gain, when the evidence cannot settle the result, or before a step that needs a material user decision or approval. Report the baseline, best verified result, observed change, uncertainty and any decision still needed.
+Continue useful trials within the authorized scope. Stop at the target, when further trials stop bringing a meaningful gain, when the evidence cannot settle the result, or before a step that needs a material user decision or approval. Report the baseline, best verified result, observed change, uncertainty and any decision still needed.
 
 Read a reference only when its domain applies to the work, and none otherwise:
 
@@ -39,7 +39,7 @@ Read a reference only when its domain applies to the work, and none otherwise:
 
 Work in none of these domains reads this file alone.
 
-When the work is split across steps or collaborators, lock the criteria first and give each step the part it must meet. Judge each delivery against the locked criteria with evidence, not the collaborator report. Keep what improved and redo or revert what did not.
+When the work is split across steps or collaborators, lock the criteria first and give each step the part it must meet. Judge each delivery against the locked criteria with evidence, not the collaborator report. Keep what improved and redo or revert what did not. In a long loop, keep your own context lean: give parallel trials and the independent review to separate agents, each started with only its part, and judge what they bring back.
 
 <!-- holyagent-only -->
 

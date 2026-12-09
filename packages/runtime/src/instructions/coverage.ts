@@ -51,7 +51,7 @@ const EXISTING_COVERAGE = {
     },
     "R-HILLCLIMB-STOP": {
       section: "skills/hillclimb/SKILL.md",
-      phrase: "after two consecutive trials without a meaningful gain",
+      phrase: "when further trials stop bringing a meaningful gain",
     },
     "R-HILLCLIMB-VISUAL": {
       section: "skills/hillclimb/references/visual.md",
@@ -416,7 +416,7 @@ const EXISTING_COVERAGE = {
     },
     "R-HILLCLIMB-STOP": {
       section: "skills/hillclimb/SKILL.md",
-      phrase: "after two consecutive trials without a meaningful gain",
+      phrase: "when further trials stop bringing a meaningful gain",
     },
     "R-HILLCLIMB-VISUAL": {
       section: "skills/hillclimb/references/visual.md",
@@ -800,7 +800,7 @@ const EXISTING_COVERAGE = {
     },
     "R-HILLCLIMB-STOP": {
       section: "skills/hillclimb/SKILL.md",
-      phrase: "after two consecutive trials without a meaningful gain",
+      phrase: "when further trials stop bringing a meaningful gain",
     },
     "R-HILLCLIMB-VISUAL": {
       section: "skills/hillclimb/references/visual.md",
