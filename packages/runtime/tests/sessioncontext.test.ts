@@ -243,7 +243,7 @@ describe("the rules block that ends the session context", () => {
     expect(rules.length).toBeGreaterThanOrEqual(1)
     for (const part of [
       "Keep Intent and Assignment records current",
-      "push state before the final message",
+      "push changed state before the final message",
       "mid-turn",
       "without asking again",
     ])

@@ -65,7 +65,7 @@ test("root prompts arbitrate evidence without loading a standalone skill", async
       "baseline and workload",
       "viewport, interaction and visible result",
       "Reviewer.artifact",
-      "two or three",
+      "options",
       "hypothesis",
     ])
       expect(arbitration, name).toContain(clue)

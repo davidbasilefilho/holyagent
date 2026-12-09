@@ -9,7 +9,7 @@ import {
   stripCitations,
   SPECIALIST_SKILL_TIMING,
   skillRouter
-} from "./c2927b7t.js";
+} from "./dyc27k0c.js";
 import {
   fillPackageRoot
 } from "./as3jj5ga.js";
@@ -27,7 +27,7 @@ var session_cloud_identity_default = "This session runs on claude.ai. Its git co
 
 var session_reminder_default = `Rules the core leaves out:
 
-- Keep Intent and Assignment records current while you work, and push state before the final message.
+- Keep Intent and Assignment records current while you work, and push changed state before the final message.
 - Acknowledge a user message that arrives mid-turn too, briefly.
 - Do requested actions within their authorization without asking again for the same approval. Mention is not authorization.
 `;
@@ -40,7 +40,7 @@ var CLOUD_IDENTITY = session_cloud_identity_default.trim();
 var session_reminder_default2 = `Rules the core leaves out:
 
 - Make the \`todo\` tool callable before the first dispatch (when it is not listed, find it with codemode's \`searchTools\`).
-- Keep Intent and Assignment records current while you work, and push state before the final message.
+- Keep Intent and Assignment records current while you work, and push changed state before the final message.
 - Acknowledge a user message that arrives mid-turn too, briefly.
 - Do requested actions within their authorization without asking again for the same approval. Mention is not authorization.
 `;
@@ -48,7 +48,7 @@ var session_reminder_default2 = `Rules the core leaves out:
 var session_reminder_default3 = `Rules the core leaves out:
 
 - Make the task list tool callable before the first dispatch.
-- Keep Intent and Assignment records current while you work, and push state before the final message.
+- Keep Intent and Assignment records current while you work, and push changed state before the final message.
 - Acknowledge a user message that arrives mid-turn too, briefly.
 - Do requested actions within their authorization without asking again for the same approval. Mention is not authorization.
 `;
@@ -56,7 +56,7 @@ var session_reminder_default3 = `Rules the core leaves out:
 var session_reminder_default4 = `Rules the core leaves out:
 
 - Make the task list tool callable before the first dispatch.
-- Keep Intent and Assignment records current while you work, and push state before the final message.
+- Keep Intent and Assignment records current while you work, and push changed state before the final message.
 - Acknowledge a user message that arrives mid-turn too, briefly.
 - Do requested actions within their authorization without asking again for the same approval. Mention is not authorization.
 `;
@@ -64,7 +64,7 @@ var session_reminder_default4 = `Rules the core leaves out:
 var session_reminder_default5 = `Rules the core leaves out:
 
 - Make the \`todo\` tool callable before the first dispatch (when it is not listed, find it with codemode's \`searchTools\`).
-- Keep Intent and Assignment records current while you work, and push state before the final message.
+- Keep Intent and Assignment records current while you work, and push changed state before the final message.
 - Acknowledge a user message that arrives mid-turn too, briefly.
 - Do requested actions within their authorization without asking again for the same approval. Mention is not authorization.
 `;
@@ -72,7 +72,7 @@ var session_reminder_default5 = `Rules the core leaves out:
 var session_reminder_default6 = `Rules the core leaves out:
 
 - Make the \`todo\` tool callable before the first dispatch (when it is not listed, find it with codemode's \`searchTools\`).
-- Keep Intent and Assignment records current while you work, and push state before the final message.
+- Keep Intent and Assignment records current while you work, and push changed state before the final message.
 - Acknowledge a user message that arrives mid-turn too, briefly.
 - Do requested actions within their authorization without asking again for the same approval. Mention is not authorization.
 `;
@@ -227,7 +227,7 @@ Choose proof by claim:
 - Measured performance: comparable runs with the stated baseline and workload.
 - Visual behavior: an observation or capture with viewport, interaction and visible result.
 
-For conflicting research, use authoritative sources, label inference and have a specialist re-derive numbers before publishing or deciding on them. When human-facing prose needs an independent read (a README, user docs, PR text to publish), use Reviewer.artifact and judge the excerpts that decide the finding. For a contract, architecture or dependency change whose options are unclear, an explorer can lay out two or three options with trade-offs; decide within your authority or ask the user. Leave routine choices with the writer.
+For conflicting research, use authoritative sources, label inference and have a specialist re-derive numbers before publishing or deciding on them. When human-facing prose needs an independent read (a README, user docs, PR text to publish), use Reviewer.artifact and judge the excerpts that decide the finding. For a contract, architecture or dependency change whose options are unclear, an explorer can lay out the options with their trade-offs; decide within your authority or ask the user. Leave routine choices with the writer.
 
 Treat a cause as a hypothesis until the reproduction shows it and passes after the fix.
 `;
@@ -876,7 +876,7 @@ Match proof to the finding. Bind the verdict to scope, severity and the inspecte
 
 - For observed behavior, require a reproduction. For demonstrable duplication, complexity or a broken invariant, require a trace through paths and symbols. For performance, compare runs on the stated baseline and workload. For visual findings, require the viewport, interaction and visible result.
 - Resolve disputed facts with authoritative sources, label inference, and have a specialist re-derive a number before it drives a decision or is published. When human-facing prose needs an independent read (a README, user docs, PR text to publish), use Reviewer.artifact and judge the passages that matter.
-- For a contract, architecture or dependency change whose options are unclear, an explorer can lay out two or three options and trade-offs. Decide if authorized and ask the user otherwise. Routine implementation choices stay with the writer.
+- For a contract, architecture or dependency change whose options are unclear, an explorer can lay out the options and trade-offs. Decide if authorized and ask the user otherwise. Routine implementation choices stay with the writer.
 - Treat a suspected cause as a hypothesis until the reproduction shows the chain to the cause and passes after the fix.
 `;
 
@@ -1205,7 +1205,7 @@ Choose proof by claim:
 - Measured performance: comparable runs with the stated baseline and workload.
 - Visual behavior: an observation or capture with viewport, interaction and visible result.
 
-For conflicting research, use authoritative sources, label inference and have a specialist re-derive numbers before publishing or deciding on them. When human-facing prose needs an independent read (a README, user docs, PR text to publish), use Reviewer.artifact and judge the excerpts that decide the finding. For a contract, architecture or dependency change whose options are unclear, an explorer can lay out two or three options with trade-offs; decide within your authority or ask the user. Leave routine choices with the writer.
+For conflicting research, use authoritative sources, label inference and have a specialist re-derive numbers before publishing or deciding on them. When human-facing prose needs an independent read (a README, user docs, PR text to publish), use Reviewer.artifact and judge the excerpts that decide the finding. For a contract, architecture or dependency change whose options are unclear, an explorer can lay out the options with their trade-offs; decide within your authority or ask the user. Leave routine choices with the writer.
 
 Treat a cause as a hypothesis until the reproduction shows it and passes after the fix.
 `;
@@ -1515,7 +1515,7 @@ Choose proof by claim:
 - Measured performance: comparable runs with the stated baseline and workload.
 - Visual behavior: an observation or capture with viewport, interaction and visible result.
 
-For conflicting research, use authoritative sources, label inference and have a specialist re-derive numbers before publishing or deciding on them. When human-facing prose needs an independent read (a README, user docs, PR text to publish), use Reviewer.artifact and judge the excerpts that decide the finding. For a contract, architecture or dependency change whose options are unclear, an explorer can lay out two or three options with trade-offs; decide within your authority or ask the user. Leave routine choices with the writer.
+For conflicting research, use authoritative sources, label inference and have a specialist re-derive numbers before publishing or deciding on them. When human-facing prose needs an independent read (a README, user docs, PR text to publish), use Reviewer.artifact and judge the excerpts that decide the finding. For a contract, architecture or dependency change whose options are unclear, an explorer can lay out the options with their trade-offs; decide within your authority or ask the user. Leave routine choices with the writer.
 
 Treat a cause as a hypothesis until the reproduction shows it and passes after the fix.
 `;

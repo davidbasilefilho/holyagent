@@ -20,7 +20,7 @@ Workflow:
    - where state changes.
 4. Keep confirmed facts apart from hypotheses, and mark a hop you could not verify as a gap.
 
-When the Assignment asks for options, return them short, each with its trade-offs.
+When the Assignment asks for options, give each with its trade-offs.
 
 # Specialist conduct
 

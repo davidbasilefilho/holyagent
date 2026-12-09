@@ -26540,7 +26540,7 @@ var init_session_cloud_identity = () => {};
 
 var session_reminder_default = `Rules the core leaves out:
 
-- Keep Intent and Assignment records current while you work, and push state before the final message.
+- Keep Intent and Assignment records current while you work, and push changed state before the final message.
 - Acknowledge a user message that arrives mid-turn too, briefly.
 - Do requested actions within their authorization without asking again for the same approval. Mention is not authorization.
 `;
@@ -29024,7 +29024,7 @@ Match proof to the finding. Record scope, severity and the inspected revision or
 
 - Require a reproduction for observed behavior, a trace through the relevant paths and symbols for demonstrable duplication, complexity or broken invariants, comparable runs on the stated baseline and workload for performance, and viewport, interaction and visible result for visual findings.
 - Resolve disputed research with authoritative sources and label inference. Have an available specialist re-derive numbers before deciding on them or publishing. When human-facing prose needs an independent read (a README, user docs, PR text to publish), use an independent prose reviewer (Reviewer.artifact where exposed) and judge the flagged passages instead of rereading the whole artifact.
-- For a contract, architecture or dependency change whose options are unclear, an explorer, where available, can lay out two or three options with trade-offs. Decide within your authority or ask the user. Keep routine implementation with the writer. If a required independent check cannot run, leave that check Unknown.
+- For a contract, architecture or dependency change whose options are unclear, an explorer, where available, can lay out the options with their trade-offs. Decide within your authority or ask the user. Keep routine implementation with the writer. If a required independent check cannot run, leave that check Unknown.
 - Close the diagnosis with a reproduction, a trace to the cause and a fix that makes the reproduction pass. Otherwise keep the cause a hypothesis.
 `;
 var init_evidence_arbitration = () => {};
@@ -30151,7 +30151,7 @@ A question to an absent user blocks the work and gains nothing, so ask nothing (
 2. Settle a decision you would have asked on the recommended default and record it under the Asking rules (reassessing Assignments planned on the old revision), so the user can revisit it at the least rework.
 3. Park every action that needs the user's explicit permission, whatever its default: skip it, continue with everything independent of it, and list it for the return. While busy, call no tool that opens an approval prompt (an environment update, a credential form, a permission-gated action), because an unanswered prompt blocks the work and proceeding would spend authority the user never gave.
 4. Never reach a denial, or an action the user's rules refuse, another way: park and report it. Work around other blockers where a safe path exists; otherwise stop the blocked work, list it and continue the rest.
-5. Put each default, parked action and blocker in the task list as it happens; the final report gathers them: defaults with the alternative, parked actions and blockers.
+5. Put each default, parked action and blocker in the task list as it happens, creating the list if the work has none; the final report gathers them: defaults with the alternative, parked actions and blockers.
 
 The mode lasts until the user writes a message that is not a reply to a notification, or says they are back or no longer busy; a short "ok" counts as back. Then ask every parked question through the host's native question tool, one decision at a time, per the Asking rules.
 `
@@ -31161,7 +31161,7 @@ A question to an absent user blocks the work and gains nothing, so ask nothing (
 2. Settle a decision you would have asked on the recommended default and record it in your notes, so the user can revisit it at the least rework.
 3. Park every action that needs the user's explicit permission, whatever its default: skip it, continue with everything independent of it, and list it for the return. While busy, call no tool that opens an approval prompt (an environment update, a credential form, a permission-gated action), because an unanswered prompt blocks the work and proceeding would spend authority the user never gave.
 4. Never reach a denial, or an action the user's rules refuse, another way: park and report it. Work around other blockers where a safe path exists; otherwise stop the blocked work, list it and continue the rest.
-5. Put each default, parked action and blocker in the task list as it happens; the final report gathers them: defaults with the alternative, parked actions and blockers.
+5. Put each default, parked action and blocker in the task list as it happens, creating the list if the work has none; the final report gathers them: defaults with the alternative, parked actions and blockers.
 
 The mode lasts until the user writes a message that is not a reply to a notification, or says they are back or no longer busy; a short "ok" counts as back. Then ask every parked question through the host's native question tool, one decision at a time.
 `
@@ -35093,7 +35093,7 @@ var init_report4 = __esm(() => {
 var session_reminder_default2 = `Rules the core leaves out:
 
 - Make the \`todo\` tool callable before the first dispatch (when it is not listed, find it with codemode's \`searchTools\`).
-- Keep Intent and Assignment records current while you work, and push state before the final message.
+- Keep Intent and Assignment records current while you work, and push changed state before the final message.
 - Acknowledge a user message that arrives mid-turn too, briefly.
 - Do requested actions within their authorization without asking again for the same approval. Mention is not authorization.
 `;
@@ -35102,7 +35102,7 @@ var init_session_reminder2 = () => {};
 var session_reminder_default3 = `Rules the core leaves out:
 
 - Make the task list tool callable before the first dispatch.
-- Keep Intent and Assignment records current while you work, and push state before the final message.
+- Keep Intent and Assignment records current while you work, and push changed state before the final message.
 - Acknowledge a user message that arrives mid-turn too, briefly.
 - Do requested actions within their authorization without asking again for the same approval. Mention is not authorization.
 `;
@@ -35111,7 +35111,7 @@ var init_session_reminder3 = () => {};
 var session_reminder_default4 = `Rules the core leaves out:
 
 - Make the task list tool callable before the first dispatch.
-- Keep Intent and Assignment records current while you work, and push state before the final message.
+- Keep Intent and Assignment records current while you work, and push changed state before the final message.
 - Acknowledge a user message that arrives mid-turn too, briefly.
 - Do requested actions within their authorization without asking again for the same approval. Mention is not authorization.
 `;
@@ -35120,7 +35120,7 @@ var init_session_reminder4 = () => {};
 var session_reminder_default5 = `Rules the core leaves out:
 
 - Make the \`todo\` tool callable before the first dispatch (when it is not listed, find it with codemode's \`searchTools\`).
-- Keep Intent and Assignment records current while you work, and push state before the final message.
+- Keep Intent and Assignment records current while you work, and push changed state before the final message.
 - Acknowledge a user message that arrives mid-turn too, briefly.
 - Do requested actions within their authorization without asking again for the same approval. Mention is not authorization.
 `;
@@ -35129,7 +35129,7 @@ var init_session_reminder5 = () => {};
 var session_reminder_default6 = `Rules the core leaves out:
 
 - Make the \`todo\` tool callable before the first dispatch (when it is not listed, find it with codemode's \`searchTools\`).
-- Keep Intent and Assignment records current while you work, and push state before the final message.
+- Keep Intent and Assignment records current while you work, and push changed state before the final message.
 - Acknowledge a user message that arrives mid-turn too, briefly.
 - Do requested actions within their authorization without asking again for the same approval. Mention is not authorization.
 `;
@@ -35291,7 +35291,7 @@ Choose proof by claim:
 - Measured performance: comparable runs with the stated baseline and workload.
 - Visual behavior: an observation or capture with viewport, interaction and visible result.
 
-For conflicting research, use authoritative sources, label inference and have a specialist re-derive numbers before publishing or deciding on them. When human-facing prose needs an independent read (a README, user docs, PR text to publish), use Reviewer.artifact and judge the excerpts that decide the finding. For a contract, architecture or dependency change whose options are unclear, an explorer can lay out two or three options with trade-offs; decide within your authority or ask the user. Leave routine choices with the writer.
+For conflicting research, use authoritative sources, label inference and have a specialist re-derive numbers before publishing or deciding on them. When human-facing prose needs an independent read (a README, user docs, PR text to publish), use Reviewer.artifact and judge the excerpts that decide the finding. For a contract, architecture or dependency change whose options are unclear, an explorer can lay out the options with their trade-offs; decide within your authority or ask the user. Leave routine choices with the writer.
 
 Treat a cause as a hypothesis until the reproduction shows it and passes after the fix.
 `;
@@ -35979,7 +35979,7 @@ Match proof to the finding. Bind the verdict to scope, severity and the inspecte
 
 - For observed behavior, require a reproduction. For demonstrable duplication, complexity or a broken invariant, require a trace through paths and symbols. For performance, compare runs on the stated baseline and workload. For visual findings, require the viewport, interaction and visible result.
 - Resolve disputed facts with authoritative sources, label inference, and have a specialist re-derive a number before it drives a decision or is published. When human-facing prose needs an independent read (a README, user docs, PR text to publish), use Reviewer.artifact and judge the passages that matter.
-- For a contract, architecture or dependency change whose options are unclear, an explorer can lay out two or three options and trade-offs. Decide if authorized and ask the user otherwise. Routine implementation choices stay with the writer.
+- For a contract, architecture or dependency change whose options are unclear, an explorer can lay out the options and trade-offs. Decide if authorized and ask the user otherwise. Routine implementation choices stay with the writer.
 - Treat a suspected cause as a hypothesis until the reproduction shows the chain to the cause and passes after the fix.
 `;
 var init_evidence_arbitration3 = () => {};
@@ -36329,7 +36329,7 @@ Choose proof by claim:
 - Measured performance: comparable runs with the stated baseline and workload.
 - Visual behavior: an observation or capture with viewport, interaction and visible result.
 
-For conflicting research, use authoritative sources, label inference and have a specialist re-derive numbers before publishing or deciding on them. When human-facing prose needs an independent read (a README, user docs, PR text to publish), use Reviewer.artifact and judge the excerpts that decide the finding. For a contract, architecture or dependency change whose options are unclear, an explorer can lay out two or three options with trade-offs; decide within your authority or ask the user. Leave routine choices with the writer.
+For conflicting research, use authoritative sources, label inference and have a specialist re-derive numbers before publishing or deciding on them. When human-facing prose needs an independent read (a README, user docs, PR text to publish), use Reviewer.artifact and judge the excerpts that decide the finding. For a contract, architecture or dependency change whose options are unclear, an explorer can lay out the options with their trade-offs; decide within your authority or ask the user. Leave routine choices with the writer.
 
 Treat a cause as a hypothesis until the reproduction shows it and passes after the fix.
 `;
@@ -36660,7 +36660,7 @@ Choose proof by claim:
 - Measured performance: comparable runs with the stated baseline and workload.
 - Visual behavior: an observation or capture with viewport, interaction and visible result.
 
-For conflicting research, use authoritative sources, label inference and have a specialist re-derive numbers before publishing or deciding on them. When human-facing prose needs an independent read (a README, user docs, PR text to publish), use Reviewer.artifact and judge the excerpts that decide the finding. For a contract, architecture or dependency change whose options are unclear, an explorer can lay out two or three options with trade-offs; decide within your authority or ask the user. Leave routine choices with the writer.
+For conflicting research, use authoritative sources, label inference and have a specialist re-derive numbers before publishing or deciding on them. When human-facing prose needs an independent read (a README, user docs, PR text to publish), use Reviewer.artifact and judge the excerpts that decide the finding. For a contract, architecture or dependency change whose options are unclear, an explorer can lay out the options with their trade-offs; decide within your authority or ask the user. Leave routine choices with the writer.
 
 Treat a cause as a hypothesis until the reproduction shows it and passes after the fix.
 `;

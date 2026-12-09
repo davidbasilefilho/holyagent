@@ -16,7 +16,7 @@ Workflow:
 2. Cite a path (and a symbol or line where it helps) for each claim, and mark what you inferred rather than read.
 3. Stop once the map answers the Assignment's question; a focused map beats a full inventory.
 
-When the Assignment asks for options, return them short, each with its trade-offs.
+When the Assignment asks for options, give each with its trade-offs.
 
 # Specialist conduct
 
