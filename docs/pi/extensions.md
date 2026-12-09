@@ -149,13 +149,13 @@ MiniMax and Z.ai publish official MCP servers, and Pi's built-in `builtin:mcp` c
 
 | Server name            | Provider  | Official server                                                                                                  | Transport                                                                  | Reaches                 |
 | ---------------------- | --------- | ---------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | ----------------------- |
-| `holyagent_minimax`    | `minimax` | [Token Plan MCP](https://platform.minimax.io/docs/guides/token-plan-mcp-guide): `web_search`, `understand_image` | `uvx minimax-coding-plan-mcp` at the pinned version, `MINIMAX_API_KEY`     | Search and visual roles |
-| `holyagent_zai_vision` | `zai`     | [Vision MCP](https://docs.z.ai/devpack/mcp/vision-mcp-server): `@z_ai/mcp-server` at the pinned version          | `npx`, `Z_AI_API_KEY` from `ZAI_API_KEY`, `Z_AI_MODE=ZAI`                  | Visual roles            |
+| `holyagent_minimax`    | `minimax` | [Token Plan MCP](https://platform.minimax.io/docs/guides/token-plan-mcp-guide): `web_search`, `understand_image` | `uvx minimax-coding-plan-mcp` in its version range, `MINIMAX_API_KEY`      | Search and visual roles |
+| `holyagent_zai_vision` | `zai`     | [Vision MCP](https://docs.z.ai/devpack/mcp/vision-mcp-server): `@z_ai/mcp-server` in its version range           | `npx`, `Z_AI_API_KEY` from `ZAI_API_KEY`, `Z_AI_MODE=ZAI`                  | Visual roles            |
 | `holyagent_zai_search` | `zai`     | [Web Search MCP](https://docs.z.ai/devpack/mcp/search-mcp-server): `webSearchPrime`                              | HTTP `https://api.z.ai/api/mcp/web_search_prime/mcp`, bearer `ZAI_API_KEY` | Search roles            |
 | `holyagent_zai_reader` | `zai`     | [Web Reader MCP](https://docs.z.ai/devpack/mcp/reader-mcp-server): `webReader`                                   | HTTP `https://api.z.ai/api/mcp/web_reader/mcp`, bearer `ZAI_API_KEY`       | Search roles            |
 | `holyagent_zai_zread`  | `zai`     | [Zread MCP](https://docs.z.ai/devpack/mcp/zread-mcp-server): `search_doc`, `get_repo_structure`, `read_file`     | HTTP `https://api.z.ai/api/mcp/zread/mcp`, bearer `ZAI_API_KEY`            | Search roles            |
 
-The root's allowlist excludes these tools (`rootExclude`), as it does the web tools: research goes to the Librarian roles and image inspection to the visual specialists. Pinned versions live in `pi-packages.json` and `pypi-packages.json` and move only through `mise run deps:update`. Setup and doctor check the needs (Node.js for the npm package, `uvx` for the PyPI package, the key variable) like those of the other capabilities.
+The root's allowlist excludes these tools (`rootExclude`), as it does the web tools: research goes to the Librarian roles and image inspection to the visual specialists. Minimum versions live in `pi-packages.json` and `pypi-packages.json` and move only through `mise run deps:update`. Setup and doctor check the needs (Node.js for the npm package, `uvx` for the PyPI package, the key variable) like those of the other capabilities.
 
 ### Settings that setup writes
 

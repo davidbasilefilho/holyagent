@@ -5,12 +5,13 @@ import { join } from "node:path"
 
 import { Effect } from "effect"
 
-import { parseMiseTools } from "./dependency-pins.ts"
+import { isCaretBoundary, isMiseVersion, isPypiRange, parseMiseTools } from "./dependency-pins.ts"
 import {
   execute,
   main,
   manifestFiles,
   MISE_SOURCES,
+  parseHkSchema,
   PI_PACKAGE_PINS,
   type Pin,
   PinsBehind,
@@ -175,18 +176,23 @@ describe("the mise tools of this repository", () => {
   const tools = async () =>
     parseMiseTools(await Bun.file(join(import.meta.dir, "..", "mise.toml")).text())
 
-  test("keeps the hk Pkl import synced with the installed release", async () => {
-    const version = (await tools()).find(({ name }) => name === "hk")?.version ?? ""
-    expect(version).toMatch(/^\d+\.\d+\.\d+$/)
+  test("keeps the hk Pkl import on a release inside the hk version of mise.toml", async () => {
+    const prefix = (await tools()).find(({ name }) => name === "hk")?.version ?? ""
+    expect(isMiseVersion(prefix)).toBe(true)
     const config = await Bun.file(join(import.meta.dir, "..", "hk.pkl")).text()
-    expect(config).toContain(`/download/v${version}/hk@${version}#/Config.pkl`)
+    // A Pkl package URL cannot name a range, so the import is an exact release of that line.
+    const release = parseHkSchema(config) ?? ""
+    expect(release).toMatch(/^\d+\.\d+\.\d+$/)
+    expect(config).toContain(`/download/v${release}/hk@${release}#/Config.pkl`)
+    expect(release === prefix || release.startsWith(`${prefix}.`)).toBe(true)
     expect(rewriteHkSchema(config, "99.2.0")).toContain("/download/v99.2.0/hk@99.2.0#/Config.pkl")
+    expect(parseHkSchema(rewriteHkSchema(config, "99.2.0"))).toBe("99.2.0")
   })
 
-  test("have a release source for every pinned version, so the updater moves them", async () => {
-    const pinned = (await tools()).filter(({ version }) => /^\d+\.\d+\.\d+$/.test(version))
-    expect(pinned.length).toBeGreaterThanOrEqual(2)
-    for (const { name } of pinned) expect(MISE_SOURCES[name]).toBeDefined()
+  test("have a release source for every versioned tool, so the updater moves them", async () => {
+    const versioned = (await tools()).filter(({ version }) => /^\d/.test(version))
+    expect(versioned.length).toBeGreaterThanOrEqual(2)
+    for (const { name } of versioned) expect(MISE_SOURCES[name]).toBeDefined()
   })
 })
 
@@ -281,15 +287,21 @@ describe("Pi package pins", () => {
     "pi-web-kit": packument("0.6.0", ["0.5.0", "0.6.0", "0.7.0-rc.1", "0.7.0"]),
     "@scope%2Fext": packument("1.3.0", ["1.2.0", "1.3.0", "1.4.0", "1.3.1"], ["1.3.1"]),
     "old-line": packument("1.0.0", ["1.0.0", "2.0.0"]),
+    "exact-old": packument("0.4.2", ["0.4.0", "0.4.2"]),
   }
 
   const seed = () =>
     write(
       PI_PACKAGE_PINS,
-      JSON.stringify({ "pi-web-kit": "0.5.0", "@scope/ext": "1.2.0", "old-line": "3.0.0" }),
+      JSON.stringify({
+        "pi-web-kit": "^0.5.0",
+        "@scope/ext": "^1.0.0",
+        "old-line": "^3.0.0",
+        "exact-old": "0.4.0",
+      }),
     )
 
-  test("moves each pin to the newest stable, non-deprecated release at or below latest", async () => {
+  test("moves each range to the line of the newest stable, non-deprecated release at or below latest", async () => {
     await seed()
     const server = registry(FIXTURE)
     try {
@@ -297,15 +309,19 @@ describe("Pi package pins", () => {
         surveyPiPackages(root, `http://127.0.0.1:${server.port}`),
       )
       expect(pins.map(({ kind, name, current, next }) => ({ kind, name, current, next }))).toEqual([
-        { kind: "pi", name: "pi-web-kit", current: "0.5.0", next: "0.6.0" },
-        { kind: "pi", name: "@scope/ext", current: "1.2.0", next: "1.3.0" },
-        // The registry's latest is behind the pin: the pin stays.
-        { kind: "pi", name: "old-line", current: "3.0.0", next: "3.0.0" },
+        { kind: "pi", name: "pi-web-kit", current: "^0.5.0", next: "^0.6.0" },
+        // 1.4.0 is above latest and 1.3.1 is deprecated: the range stays on its line.
+        { kind: "pi", name: "@scope/ext", current: "^1.0.0", next: "^1.0.0" },
+        // The registry's latest is behind the range: the range stays.
+        { kind: "pi", name: "old-line", current: "^3.0.0", next: "^3.0.0" },
+        // An exact version of an older table becomes the range of its line.
+        { kind: "pi", name: "exact-old", current: "0.4.0", next: "^0.4.0" },
       ])
       expect(Object.fromEntries(latest)).toEqual({
-        "pi-web-kit": "0.6.0",
-        "@scope/ext": "1.3.0",
-        "old-line": "3.0.0",
+        "pi-web-kit": "^0.6.0",
+        "@scope/ext": "^1.0.0",
+        "old-line": "^3.0.0",
+        "exact-old": "^0.4.0",
       })
       expect(pins.every(({ file }) => file === PI_PACKAGE_PINS)).toBe(true)
     } finally {
@@ -354,33 +370,37 @@ describe("Pi package pins", () => {
     expect(error._tag).toBe("FileError")
   })
 
-  test("renders the moved versions into the file text, in the file's key order", async () => {
+  test("renders the moved ranges into the file text, in the file's key order", async () => {
     await seed()
     const text = await Effect.runPromise(
       renderPiPins(
         root,
         new Map([
-          ["@scope/ext", "1.3.0"],
-          ["pi-web-kit", "0.6.0"],
+          ["@scope/ext", "^2.0.0"],
+          ["pi-web-kit", "^0.6.0"],
         ]),
       ),
     )
     expect(JSON.parse(text)).toEqual({
-      "pi-web-kit": "0.6.0",
-      "@scope/ext": "1.3.0",
-      "old-line": "3.0.0",
+      "pi-web-kit": "^0.6.0",
+      "@scope/ext": "^2.0.0",
+      "old-line": "^3.0.0",
+      "exact-old": "0.4.0",
     })
     expect(Object.keys(JSON.parse(text) as object)).toEqual([
       "pi-web-kit",
       "@scope/ext",
       "old-line",
+      "exact-old",
     ])
     expect(text.endsWith("}\n")).toBe(true)
   })
 
-  test("the repository's own pin file is already in the form the updater writes", async () => {
+  test("the repository's own table holds minimum versions in the form the updater writes", async () => {
     const repository = join(import.meta.dir, "..")
     const text = await Bun.file(join(repository, PI_PACKAGE_PINS)).text()
+    for (const range of Object.values(JSON.parse(text) as Record<string, string>))
+      expect(isCaretBoundary(range)).toBe(true)
     expect(await Effect.runPromise(renderPiPins(repository, new Map()))).toBe(text)
   })
 })
@@ -419,22 +439,33 @@ describe("PyPI package pins", () => {
       "1.3.0rc1": [false],
       "1.2.1.post1": [false],
       "2.0.0.dev4": [false],
+      "2.1.0": [false],
     }),
     "/pypi/old-line/json": project({ "1.0.0": [false], "2.0.0": [false] }),
+    "/pypi/exact-old/json": project({ "1.0.0": [false], "1.2.0": [false] }),
   }
 
   const seed = () =>
-    write(PYPI_PACKAGE_PINS, JSON.stringify({ "browser-use": "1.0.0", "old-line": "3.0.0" }))
+    write(
+      PYPI_PACKAGE_PINS,
+      JSON.stringify({
+        "browser-use": ">=1.0.0,<2.0.0",
+        "old-line": ">=3.0.0,<4.0.0",
+        "exact-old": "1.0.0",
+      }),
+    )
 
-  test("the repository pins its PyPI packages exactly, in the form the updater writes", async () => {
+  test("the repository's table holds minimum versions in the form the updater writes", async () => {
     const repository = join(import.meta.dir, "..")
     const text = await Bun.file(join(repository, PYPI_PACKAGE_PINS)).text()
-    const exact = expect.stringMatching(/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/)
-    expect(JSON.parse(text)).toEqual({ "browser-use": exact, "minimax-coding-plan-mcp": exact })
+    const range = expect.stringMatching(/^>=\d+\.\d+\.\d+,<\d+\.\d+\.\d+$/)
+    expect(JSON.parse(text)).toEqual({ "browser-use": range, "minimax-coding-plan-mcp": range })
+    for (const value of Object.values(JSON.parse(text) as Record<string, string>))
+      expect(isPypiRange(value)).toBe(true)
     expect(await Effect.runPromise(renderPypiPins(repository, new Map()))).toBe(text)
   })
 
-  test("moves each pin to the newest stable release that is not yanked, never down", async () => {
+  test("moves each range to the line of the newest stable release that is not yanked, never down", async () => {
     await seed()
     const server = index(FIXTURE)
     try {
@@ -442,12 +473,23 @@ describe("PyPI package pins", () => {
         surveyPypiPackages(root, `http://127.0.0.1:${server.port}`),
       )
       expect(pins.map(({ kind, name, current, next }) => ({ kind, name, current, next }))).toEqual([
-        // 1.2.0 is yanked, 1.3.0rc1, 1.2.1.post1 and 2.0.0.dev4 are not stable.
-        { kind: "pypi", name: "browser-use", current: "1.0.0", next: "1.1.0" },
-        // The newest release is behind the pin: the pin stays.
-        { kind: "pypi", name: "old-line", current: "3.0.0", next: "3.0.0" },
+        // 1.2.0 is yanked; 1.3.0rc1, 1.2.1.post1 and 2.0.0.dev4 are not stable; 2.1.0 is.
+        {
+          kind: "pypi",
+          name: "browser-use",
+          current: ">=1.0.0,<2.0.0",
+          next: ">=2.0.0,<3.0.0",
+        },
+        // The newest release is on an older line than the range: the range stays.
+        { kind: "pypi", name: "old-line", current: ">=3.0.0,<4.0.0", next: ">=3.0.0,<4.0.0" },
+        // An exact version of an older table becomes the range of its line.
+        { kind: "pypi", name: "exact-old", current: "1.0.0", next: ">=1.0.0,<2.0.0" },
       ])
-      expect(Object.fromEntries(latest)).toEqual({ "browser-use": "1.1.0", "old-line": "3.0.0" })
+      expect(Object.fromEntries(latest)).toEqual({
+        "browser-use": ">=2.0.0,<3.0.0",
+        "old-line": ">=3.0.0,<4.0.0",
+        "exact-old": ">=1.0.0,<2.0.0",
+      })
       expect(pins.every(({ file }) => file === PYPI_PACKAGE_PINS)).toBe(true)
     } finally {
       await server.stop(true)
@@ -465,7 +507,7 @@ describe("PyPI package pins", () => {
         Effect.flip(execute(["--check", root], steps(survey(...found.pins)).stand)),
       )
       expect(error).toBeInstanceOf(PinsBehind)
-      expect((error as PinsBehind).count).toBe(1)
+      expect((error as PinsBehind).count).toBe(2)
       expect(logged.join("\n")).toContain("browser-use")
 
       const current = survey(...found.pins.map((pin) => ({ ...pin, current: pin.next })))
@@ -520,11 +562,21 @@ describe("PyPI package pins", () => {
     expect(error._tag).toBe("FileError")
   })
 
-  test("renders the moved versions into the file text, keeping the key order", async () => {
+  test("renders the moved ranges into the file text, keeping the key order", async () => {
     await seed()
-    const text = await Effect.runPromise(renderPypiPins(root, new Map([["browser-use", "1.1.0"]])))
-    expect(JSON.parse(text)).toEqual({ "browser-use": "1.1.0", "old-line": "3.0.0" })
-    expect(Object.keys(JSON.parse(text) as object)).toEqual(["browser-use", "old-line"])
+    const text = await Effect.runPromise(
+      renderPypiPins(root, new Map([["browser-use", ">=2.0.0,<3.0.0"]])),
+    )
+    expect(JSON.parse(text)).toEqual({
+      "browser-use": ">=2.0.0,<3.0.0",
+      "old-line": ">=3.0.0,<4.0.0",
+      "exact-old": "1.0.0",
+    })
+    expect(Object.keys(JSON.parse(text) as object)).toEqual([
+      "browser-use",
+      "old-line",
+      "exact-old",
+    ])
     expect(text.endsWith("}\n")).toBe(true)
   })
 })

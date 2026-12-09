@@ -1,13 +1,16 @@
 import type { ExtensionAPI, ToolInfo } from "@earendil-works/pi-coding-agent"
 
-import { piPackageSource } from "../../../runtime/src/config/pi-packages.ts"
+import {
+  type PiPackageName,
+  piPackageSourceMatches,
+} from "../../../runtime/src/config/pi-packages.ts"
 import { PI_TOOL_ALIASES } from "../../../runtime/src/domain/host.ts"
 import { reportsToolExposure } from "./host-features.ts"
 
-const PINNED_SOURCES: Readonly<Record<string, string>> = {
-  Agent: piPackageSource("@tintinweb/pi-subagents"),
-  SubagentWorkflow: piPackageSource("@tintinweb/pi-subagents"),
-  "fff-multi-grep": piPackageSource("@ff-labs/pi-fff"),
+const ALIAS_PACKAGES: Readonly<Record<string, PiPackageName>> = {
+  Agent: "@tintinweb/pi-subagents",
+  SubagentWorkflow: "@tintinweb/pi-subagents",
+  "fff-multi-grep": "@ff-labs/pi-fff",
 }
 
 /**
@@ -34,10 +37,18 @@ export const aliasFallbackNote = (
         .join(", ")}.`
 }
 
-/** Only the inspected pinned package versions have known argument-preparation behavior. */
-export const isPinnedAliasTarget = (target: ToolInfo): boolean =>
-  target.sourceInfo?.origin === "package" &&
-  target.sourceInfo.source === PINNED_SOURCES[target.name]
+/**
+ * Only a tool from the inspected package, at a version inside the range HolyAgent was checked
+ * against, has known argument-preparation behavior.
+ */
+export const isPinnedAliasTarget = (target: ToolInfo): boolean => {
+  const name = ALIAS_PACKAGES[target.name]
+  return (
+    name !== undefined &&
+    target.sourceInfo?.origin === "package" &&
+    piPackageSourceMatches(name, target.sourceInfo.source)
+  )
+}
 
 /** Whether Pi exposes a target to nested tool calls in its current loadout. */
 export const aliasTargetCallable = (target: ToolInfo, active: ReadonlyArray<string>): boolean =>

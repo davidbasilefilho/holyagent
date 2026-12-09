@@ -16,11 +16,11 @@ import type {
 import { assignment, intent, makeContext } from "@holyagent/core"
 import { Effect, Exit, Schema } from "effect"
 
-import piPins from "../../../core/src/config/pi-packages.json" with { type: "json" }
 import { PLUGIN_NAMESPACE } from "../../../runtime/src/cli/assignment.ts"
 import { HOST_VARIABLE, WORKFLOWS_VARIABLE } from "../../../runtime/src/cli/config.ts"
 import { CONTEXT_BUDGET, SESSION_REMINDER } from "../../../runtime/src/cli/sessioncontext.ts"
 import { CLAUDE_SPECIALISTS } from "../../../runtime/src/cli/workflow-check.ts"
+import { piPackageSource, piPackageSpecifier } from "../../../runtime/src/config/pi-packages.ts"
 import { Config, defaultConfig } from "../../../runtime/src/config/schema.ts"
 import { toPosix } from "../../../runtime/src/domain/paths.ts"
 import {
@@ -2873,7 +2873,7 @@ describe("the root's system prompt", () => {
       parameters: { type: "object" },
       sourceInfo: {
         path: "fixture",
-        source: `npm:@tintinweb/pi-subagents@${piPins["@tintinweb/pi-subagents"]}`,
+        source: piPackageSource("@tintinweb/pi-subagents"),
         scope: "temporary",
         origin: "package",
       },
@@ -3242,7 +3242,7 @@ describe("the root's excluded tools", () => {
           parameters: { type: "object" },
           sourceInfo: {
             path: "fixture",
-            source: `npm:@tintinweb/pi-subagents@${piPins["@tintinweb/pi-subagents"]}`,
+            source: piPackageSource("@tintinweb/pi-subagents"),
             scope: "temporary",
             origin: "package",
           },
@@ -4309,7 +4309,12 @@ describe("the MCP servers of the screen capability", () => {
         name: "browse",
         config: {
           command: "npx",
-          args: [...REGISTRY, "-y", `@opencode/browse@${piPins["@opencode/browse"]}`, "mcp"],
+          args: [
+            ...REGISTRY,
+            "-y",
+            `@opencode/browse@${piPackageSpecifier("@opencode/browse")}`,
+            "mcp",
+          ],
           cwd: "/home/neutral",
         },
       },
@@ -4729,7 +4734,7 @@ test("real Core configuration coordinates native tools, aliases and pending wait
             parameters: { type: "object" },
             sourceInfo: {
               path: "fixture",
-              source: `npm:@tintinweb/pi-subagents@${piPins["@tintinweb/pi-subagents"]}`,
+              source: piPackageSource("@tintinweb/pi-subagents"),
               scope: "temporary",
               origin: "package",
             },

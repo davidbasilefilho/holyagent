@@ -9,7 +9,7 @@
 - **TypeScript first, JavaScript as the fallback (maintainer, 2026-11-09).** `js-exec` is just-bash's QuickJS runtime. Inline code (`js-exec -c '...'`) and code on standard input are read as TypeScript and run with the types removed (Bun's transpiler, which also compiles enums); code that TypeScript's grammar refuses, such as repeated parameter names, runs as written. A file is left to `js-exec`, which reads `.ts` and `.mts` as TypeScript by its extension.
 - **`js-exec` waits on a notify that changed nothing.** just-bash's JavaScript runtime (`run` 2.1.3) hands the guest's synchronous calls to the host through a shared cell, and the host reads a wake of `Atomics.waitAsync` as "the guest wrote". The guest stores and then notifies, and under load it can be descheduled between the two, so its notify arrives after the host's next wait has begun and wakes it with the cell unchanged; the host then ends the run with "Synchronous bridge entered an invalid request state." after the program's output (`runSyncBridgeLoop`, `dist/runtime/manager.js`). `runShell` installs a wrapper (`atomics.ts`) that keeps a wait without a timeout pending until the cell differs from the awaited value.
 - **Billion Context's bash guardrails are off (maintainer, 2026-11-09).** See [the guardrails](#billion-contexts-guardrails).
-- **A module of its own (maintainer, 2026-11-09).** The shell is its own capability behind a narrow seam, can be turned off alone, and its one third-party package sits at an exact pin that only `mise run deps:update` moves.
+- **A module of its own (maintainer, 2026-11-09).** The shell is its own capability behind a narrow seam, can be turned off alone, and its one third-party package is a caret range that only `mise run deps:update` moves.
 
 ## How a call runs
 
@@ -44,7 +44,7 @@ The extension registers the tool when a session's config says the capability is 
 
 ## The pin and the bundle
 
-just-bash is an exact `3.6.0` in `packages/runtime/package.json`, not a range: it decides how a shipped feature behaves, so its upgrade is one deliberate step. `mise run deps:update` moves it (and `--check` fails when it is behind) through `EXACT_PACKAGES` in `scripts/dependency-pins.ts`; `scripts/dependency-ranges.test.ts` refuses a range for it. The shell is bundled for Bun into `scripts/just-bash.js` (`packages/runtime/src/pi/bash/entry.ts`), a file of its own, so a move of the pin changes that file and no other. The bundle leaves out `sql.js` (replaced by a stub, since `sqlite3` is not offered) and the optional native add-ons `node-liblzma` and `@mongodb-js/zstd` (`xz` and `zstd` archives report them missing), so that it is the same on every machine and needs nothing beside it.
+just-bash is the caret range `^3.0.0` in `packages/runtime/package.json` like any other dependency: `bun.lock` fixes the release the bundle is built from, and `mise run deps:update` moves the range (and `--check` fails when it is behind); `scripts/dependency-ranges.test.ts` refuses an exact version for it. The shell is bundled for Bun into `scripts/just-bash.js` (`packages/runtime/src/pi/bash/entry.ts`), a file of its own, so a move of the pin changes that file and no other. The bundle leaves out `sql.js` (replaced by a stub, since `sqlite3` is not offered) and the optional native add-ons `node-liblzma` and `@mongodb-js/zstd` (`xz` and `zstd` archives report them missing), so that it is the same on every machine and needs nothing beside it.
 
 ## Not verified
 
