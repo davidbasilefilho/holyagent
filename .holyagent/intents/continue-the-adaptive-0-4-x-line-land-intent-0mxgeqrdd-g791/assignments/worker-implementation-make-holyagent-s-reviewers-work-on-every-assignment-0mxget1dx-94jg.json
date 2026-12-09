@@ -1,0 +1,61 @@
+{
+  "id": "assignment-0mxget1dx-94jg",
+  "intentId": "intent-0mxgeqrdd-g791",
+  "intentRevision": 1,
+  "roleTask": "Worker.implementation",
+  "slug": "make-holyagent-s-reviewers-work-on-every",
+  "objective": "Make HolyAgent's reviewers work on every host and report findings a root can act on, with lean tool schemas (items H1-H6 from an audit of a review run).",
+  "state": "Ready",
+  "scope": [
+    "Work only in the worktree /home/user/holyagent-reviewers (branch fix/reviewer-tools-and-reports, from dev); every path below is relative to it. Sources: packages/integrations/claude/src/agents.ts and its tests, packages/runtime/src/instructions/requirements/** and every family under packages/runtime/src/instructions/*/ that holds the touched role or root text, coverage.ts, the matching tests; regenerate with mise run build."
+  ],
+  "constraints": [
+    "H1: reviewer-security had neither Grep/Glob nor Bash on a host whose build exposes no Grep/Glob tools, so it could only Read. Give every read-only reviewer a working search path on such hosts (Bash for read-only use, as Reviewer.code already has, is the expected route; state read-only use in its text), and have the root's brief for a review name the working directory (cwd) and the diff file path.",
+    "H2: add a whole-codebase audit mode to the code, security and audit reviewers: the root passes an explicit range, the empty tree...HEAD (git hash-object -t tree /dev/null) for the whole base or base...HEAD for a branch, and the reviewer reviews that range instead of assuming a small diff.",
+    "H3: each reviewer report gives every finding with file:line, the concrete failure scenario and the fix, plus a list of what was checked and found fine. Put no word, length or token cap on the report: a cap makes the reviewer drop findings and conflicts with the project rule that nothing in an agent's context makes it manage words or tokens.",
+    "H4: Reviewer.code checks a claim about a library's behavior with a throwaway script under /tmp before asserting it, instead of stating it from memory.",
+    "H5: generate reviewers (all Reviewer.* roles) with a narrow tools: allowlist in the frontmatter instead of disallowedTools, so they do not inherit every MCP server's tool schemas (about 130k tokens per reviewer was measured). Keep exactly what each role needs (Read, Grep, Glob, Bash where granted, Monitor with Bash, Skill where routed, ToolSearch only if still needed). Confirm the tools field semantics (an allowlist excludes MCP tools it does not name) from https://code.claude.com/docs/en/sub-agents if your tools can read it, else state the assumption in the report.",
+    "H6: the root reads its own long instruction file by sections (offset/limit) rather than in one Read, and writes long logs (test runs, builds, CI logs) to a file and reads a summary, so its context stays lean.",
+    "Requirement changes go through the requirements tree and are translated into every family (load the repository's requirements skill); keep each family's wording style. Follow AGENTS.md code rules (Effect, JSDoc on exports). No boosters (MUST, IMPORTANT), no new mandatory step for simple work. Do not commit; report changed paths."
+  ],
+  "criteria": [
+    {
+      "text": "Generated reviewer agents in packages/integrations/claude/dist/holyagent/agents/ carry a tools: allowlist and no disallowedTools, and reviewer-security has a search route without Grep/Glob",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Reviewer text in every family covers the explicit-range audit mode, the report shape (file:line, scenario, fix, checked-and-fine list) with no length cap, and for Reviewer.code the /tmp script check of library behavior",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Root text in every family covers passing cwd, diff file and range to reviewers, reading its own instruction file by sections, and sending long logs to a file",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Tests assert the tools allowlist, the security search route and the new requirement phrases (coverage entries), and fail without the change",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "bunx --no-install mise run verify passes in the worktree (PATH needs $HOME/.local/bin for mise)",
+      "blocking": true,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "packages"
+  ],
+  "operationalResources": [
+    {
+      "kind": "local-path",
+      "target": "/home/user/holyagent-reviewers"
+    }
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-12-09T17:35:55.461Z"
+}
