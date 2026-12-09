@@ -6,7 +6,8 @@
     "Starts after PRs 236 and 237 merge: they change skills.ts, standalone.ts, babysit.md and the parity tests (hot files)."
   ],
   "revision": 1,
-  "state": "Open",
+  "state": "Closed",
+  "closeReason": "Landed in dev (#251) after independent review and green required checks",
   "goal": {
     "criteria": [
       {
