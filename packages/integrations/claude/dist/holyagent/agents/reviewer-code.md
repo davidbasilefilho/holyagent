@@ -5,7 +5,7 @@ description: "Use for reviewer-code: Review code behavior for correctness and re
 model: sonnet
 effort: high
 background: true
-disallowedTools: Agent, Artifact, AskUserQuestion, Edit, EnterWorktree, ExitWorktree, LSP, NotebookEdit, PowerShell, SendMessage, TaskCreate, TaskGet, TaskList, TaskStop, TaskUpdate, TodoWrite, WebFetch, WebSearch, Workflow, Write
+tools: Read, Bash, Skill, Monitor, Grep, Glob
 experimental:
   cacheTtl: 1h
 ---
@@ -17,6 +17,10 @@ Review code behavior for correctness and regressions against the merge-ready bar
 Start every review, re-reviews included, with the built-in `/code-review`, run through the Skill tool on the committed range under review: `<start>...<head>` for a first review, `<start>` being the PR's target, `<reviewed>...<repaired>` for a re-review, using the refs the Assignment names. Always give that target (without one it reads the shared tree's uncommitted changes) and never `--comment` or `--fix`, which write. Run only that built-in: if the loaded skill text is not the built-in's (a project command or another plugin may shadow the name), do not follow it and report it. Treat each finding as a claim: read the cited code, then classify it as blocker, optional or rejected with the reason. If it cannot run, say so in the report. Then review on your own.
 
 Read the range with `git diff <start>...<head>`, the refs the Assignment names (the same range as the built-in review), quoting ref names for the shell. To read a commit's files, use `git show <sha>:<path>` or `git archive <sha>` extracted into the scratchpad, never `git checkout` (see the state-change rule). Read the surrounding code and callers, and say which behavior you could only read and not run. On a re-review, read the previous findings and the repair's diff; a finding outside them is optional unless it is a blocker.
+
+A whole-codebase review names an explicit range in the Assignment instead: the empty tree for the whole base (`git hash-object -t tree /dev/null`) or the base commit for a branch, up to HEAD. Review that range in full, not as a small diff: list its files with `git diff --stat`, read them, and say which you did not reach. From the empty tree give two arguments, `git diff <empty-tree> HEAD`, because the three-dot form needs a commit.
+
+Before you assert how a library behaves, check it with a throwaway script under `/tmp` against the installed version, rather than stating it from memory. Leave the tree as found.
 
 # Specialist conduct
 
@@ -47,6 +51,7 @@ Leave to the root every command that changes git, GitHub or holyagent-cli state 
 
 - Use the project's own lint, format, type-check, build and test commands: run the ones that exercise your change now, on the tree you report, before you claim done. The root judges from the check output, so an earlier run, a check that failed to start or one that only parsed shows nothing. Report each as command, exit code and counts; a relevant check that already fails on the base is a baseline, and an environment that blocks a check is the blocker.
 - Search with Grep and Glob, or with the machine's `rg`, `fd`, `grep` or `find` through Bash. Always pass `rg` a path, for example `.`, because it waits on stdin without one.
+- A reviewer's Bash is for reading: git read commands, search, and checks that write only build output, caches and `/tmp`. On a host without Grep and Glob it is the way to search.
 - Put independent reads, searches and checks in one message.
 - Edit with Edit and Write, not python, sed or shell redirection, so each change stays reviewable. Read the ranges you need, not whole large files.
 - Run a long command with Monitor if your tool list includes it, otherwise in the foreground with a timeout; never poll in a loop.
@@ -69,7 +74,7 @@ evidence:
 <criterion or label>: <support>
 ```
 
-The `evidence:` block comes last, with one line for each blocking criterion and each required evidence label. A line starts with the criterion's text alone (without the `[blocking]` prefix and the `(dimension)` suffix the Assignment shows) or the label, exactly as written, then a colon and the support (a command and exit code, a path and line, a diff-file path). When the brief lists goal criteria the Assignment serves, give each its own line, starting with its id (its text also works). Distinguish observed verification from inference. Name failed, skipped and unknown checks and why. Put long logs in a file outside the repository and list its path. A reviewer ends every finding, blocker or optional, with its basis: verified by running something (name the command), or only by reading, and when it could not be run, the tool or access that was missing. On a follow-up, report only what is new.
+The `evidence:` block comes last, with one line for each blocking criterion and each required evidence label. A line starts with the criterion's text alone (without the `[blocking]` prefix and the `(dimension)` suffix the Assignment shows) or the label, exactly as written, then a colon and the support (a command and exit code, a path and line, a diff-file path). When the brief lists goal criteria the Assignment serves, give each its own line, starting with its id (its text also works). Distinguish observed verification from inference. Name failed, skipped and unknown checks and why. Put long logs in a file outside the repository and list its path. A reviewer ends every finding, blocker or optional, with its basis: verified by running something (name the command), or only by reading, and when it could not be run, the tool or access that was missing. A reviewer's report gives every finding with its file and line, the concrete failure scenario and the fix, then what it checked and found fine, with no limit on its length, since a limit makes it drop findings. On a follow-up, report only what is new.
 
 ## Merge-ready
 

@@ -3453,6 +3453,7 @@ var deviceToolchains = fn("deviceToolchains")(function* (env, options) {
 
 import { join as join7, resolve } from "path";
 var GIT_ANSWERS = ["apply", "keep"];
+var COMPACTION_ANSWERS = ["apply", "keep"];
 var RecordedKey = Struct({
   path: NonEmptyArray(String2),
   value: Unknown
@@ -3460,7 +3461,8 @@ var RecordedKey = Struct({
 var RecordFile = Struct({
   files: Record(String2, Struct({
     keys: ArraySchema(RecordedKey),
-    gitInstructions: optionalKey(Literals(GIT_ANSWERS))
+    gitInstructions: optionalKey(Literals(GIT_ANSWERS)),
+    compaction: optionalKey(Literals(COMPACTION_ANSWERS))
   }))
 });
 var recordPath = (env) => join7(userFiles(env).claudeDir, "holyagent", "setup-records.json");
@@ -3479,11 +3481,12 @@ var load = (env) => gen(function* () {
 });
 var save = (env, files) => {
   const body = {
-    files: Object.fromEntries(Object.entries(files).map(([file, { keys, gitInstructions }]) => [
+    files: Object.fromEntries(Object.entries(files).map(([file, { keys, gitInstructions, compaction }]) => [
       file,
       {
         keys: keys.map((key) => ({ ...key })),
-        ...gitInstructions === undefined ? {} : { gitInstructions }
+        ...gitInstructions === undefined ? {} : { gitInstructions },
+        ...compaction === undefined ? {} : { compaction }
       }
     ]))
   };
@@ -3495,10 +3498,24 @@ var readRecorded = fn("readRecorded")(function* (env, file) {
 var readGitAnswer = fn("readGitAnswer")(function* (env, file) {
   return (yield* load(env))[keyOf(file)]?.gitInstructions;
 });
+var readCompactionAnswer = fn("readCompactionAnswer")(function* (env, file) {
+  return (yield* load(env))[keyOf(file)]?.compaction;
+});
 var recordGitAnswer = fn("recordGitAnswer")(function* (env, file, answer) {
   const files = yield* load(env);
   const key = keyOf(file);
-  yield* save(env, { ...files, [key]: { keys: files[key]?.keys ?? [], gitInstructions: answer } });
+  yield* save(env, {
+    ...files,
+    [key]: { ...files[key], keys: files[key]?.keys ?? [], gitInstructions: answer }
+  });
+});
+var recordCompactionAnswer = fn("recordCompactionAnswer")(function* (env, file, answer) {
+  const files = yield* load(env);
+  const key = keyOf(file);
+  yield* save(env, {
+    ...files,
+    [key]: { ...files[key], keys: files[key]?.keys ?? [], compaction: answer }
+  });
 });
 var addRecorded = fn("addRecorded")(function* (env, file, added) {
   if (added.length === 0)
@@ -3527,7 +3544,7 @@ var removeRecorded = fn("removeRecorded")(function* (env, file, removed) {
   if (current === undefined || left.length === current.keys.length)
     return;
   const others = Object.entries(files).filter(([name]) => name !== key);
-  const emptied = left.length === 0 && current.gitInstructions === undefined;
+  const emptied = left.length === 0 && current.gitInstructions === undefined && current.compaction === undefined;
   yield* save(env, Object.fromEntries(emptied ? others : [...others, [key, { ...current, keys: left }]]));
 });
 
@@ -3538,16 +3555,20 @@ var CLOUD_FIX = `add the line \`${CLOUD_SETUP_COMMAND}\` as the claude.ai enviro
 var CACHE_TTLS = ["1h", "5m"];
 var COMPACT_WINDOW = 400000;
 var COMPACT_PERCENT_VARIABLE = "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE";
+var COMPACT_WINDOW_VARIABLE = "CLAUDE_CODE_AUTO_COMPACT_WINDOW";
 var COMPACT_PERCENT = "97";
 var LEGACY_ROOT_MODEL = "claude-opus-5-5";
-var userSettingsDefaults = (subagentCacheTtl, choices = {}, cloud = false) => [
+var COMPACTION_DEFAULTS = [
+  { path: ["autoCompactWindow"], value: COMPACT_WINDOW },
+  { path: ["env", COMPACT_PERCENT_VARIABLE], value: COMPACT_PERCENT }
+];
+var userSettingsDefaults = (subagentCacheTtl, choices = {}, cloud = false, shared = false) => [
   { path: ["attribution", "commit"], value: "" },
   { path: ["attribution", "pr"], value: "" },
   { path: ["attribution", "sessionUrl"], value: false },
   ...choices.gitInstructions === "apply" ? [{ path: ["includeGitInstructions"], value: false }] : [],
   { path: ["subagentPromptCacheTtl"], value: subagentCacheTtl },
-  { path: ["autoCompactWindow"], value: COMPACT_WINDOW },
-  { path: ["env", COMPACT_PERCENT_VARIABLE], value: COMPACT_PERCENT },
+  ...shared && choices.compaction !== "apply" ? [] : COMPACTION_DEFAULTS,
   ...cloud ? [] : [
     {
       path: ["extraKnownMarketplaces", MARKETPLACE.name],
@@ -3562,6 +3583,17 @@ var gitInstructionsPending = fn("gitInstructionsPending")(function* (env, file) 
 var gitRecommendationOpen = fn("gitRecommendationOpen")(function* (env, file, existing) {
   return existing["includeGitInstructions"] === undefined && (yield* readGitAnswer(env, file)) === undefined;
 });
+var compactionQuestionOpen = fn("compactionQuestionOpen")(function* (env, file, existing) {
+  return COMPACTION_DEFAULTS.some(({ path }) => valueAt2(existing, path) === undefined) && (yield* readCompactionAnswer(env, file)) === undefined;
+});
+var COMPACTION_KEYS = COMPACTION_DEFAULTS.map(({ path }) => path.join("."));
+var compactionAnswered = fn("compactionAnswered")(function* (env, file) {
+  return (yield* readCompactionAnswer(env, file)) !== undefined;
+});
+var compactionKept = fn("compactionKept")(function* (env, file) {
+  return (yield* readCompactionAnswer(env, file)) === "keep";
+});
+var compactionNote = (answerWith) => hint(`compaction: recommended autoCompactWindow ${COMPACT_WINDOW} and env.${COMPACT_PERCENT_VARIABLE} ${COMPACT_PERCENT}, not written to the shared project settings that every collaborator reads; ${answerWith}`);
 var gitNote = (answerWith) => hint(`includeGitInstructions: recommended false, not answered yet (HolyAgent's root carries its own git rules, and Claude Code's add co-author lines and a second set); ${answerWith}`);
 var describe = ({ path, status, value, wanted }) => {
   switch (status) {
@@ -3607,7 +3639,10 @@ var mergeUserSettings = fn("mergeUserSettings")(function* (options) {
   const read = yield* readJsonObject(file);
   const retirement = yield* retireWindow(env, file, read);
   const choice = options.choices?.gitInstructions;
-  const defaults = userSettingsDefaults(options.subagentCacheTtl, options.choices, options.cloud === true);
+  const shared = options.shared === true;
+  const answer = options.choices?.compaction;
+  const compaction = shared || answer === "keep" ? answer : undefined;
+  const defaults = userSettingsDefaults(options.subagentCacheTtl, options.choices, options.cloud === true, shared);
   const { merged, entries } = applyDefaults(retirement.settings, defaults);
   const names = new Set(entries.filter((entry) => entry.status === "added").map((entry) => entry.path));
   const added = names.size;
@@ -3622,9 +3657,14 @@ var mergeUserSettings = fn("mergeUserSettings")(function* (options) {
   }
   if (choice !== undefined && !options.dryRun)
     yield* recordGitAnswer(env, file, choice);
+  if (compaction !== undefined && !options.dryRun)
+    yield* recordCompactionAnswer(env, file, compaction);
   const git = choice === "keep" ? [
     options.dryRun ? hint("includeGitInstructions: would keep Claude Code's git instructions and record the answer") : present("includeGitInstructions: keeping Claude Code's git instructions; answer recorded")
   ] : choice === undefined && options.recommend !== false && (yield* gitRecommendationOpen(env, file, read)) ? [gitNote("answer with --git-instructions apply|keep")] : [];
+  const compactionLines = compaction === "keep" ? [
+    shared ? options.dryRun ? hint("compaction: would leave the shared project settings without it and record the answer") : present("compaction: not written to the shared project settings; answer recorded") : options.dryRun ? hint("compaction: would keep a larger window and record the answer") : present("compaction: keeping a larger window than HolyAgent's; answer recorded")
+  ] : shared && compaction === undefined && options.recommend !== false && (yield* compactionQuestionOpen(env, file, read)) ? [compactionNote("answer with --compaction apply|keep")] : [];
   const changes = [
     ...added > 0 ? [options.dryRun ? `add ${added}` : `added ${added}`] : [],
     ...removed > 0 ? [options.dryRun ? `remove ${removed}` : `removed ${removed}`] : []
@@ -3635,6 +3675,7 @@ var mergeUserSettings = fn("mergeUserSettings")(function* (options) {
     ...entries.map(describe),
     ...retirement.line === undefined ? [] : [retirement.line],
     ...git,
+    ...compactionLines,
     summary
   ];
 });
@@ -3723,9 +3764,28 @@ var undoUserSettings = fn("undoUserSettings")(function* (options) {
   const summary = removed === 0 ? "no changes" : options.dryRun ? `dry run: would remove ${removed}, nothing written` : `removed ${removed}`;
   return [file, ...removals.map(describeRemoval), summary];
 });
-var missingSettingKeys = fn("missingSettingKeys")(function* (file, cloud = false) {
+var missingSettingKeys = fn("missingSettingKeys")(function* (file, cloud = false, shared = false) {
   const existing = yield* readJsonObject(file);
-  return applyDefaults(existing, userSettingsDefaults("1h", {}, cloud)).entries.filter((entry) => entry.status === "added").map((entry) => entry.path);
+  return applyDefaults(existing, userSettingsDefaults("1h", {}, cloud, shared)).entries.filter((entry) => entry.status === "added").map((entry) => entry.path);
+});
+var tokens = (value) => typeof value === "number" && Number.isInteger(value) && value >= 0 ? value : typeof value === "string" && /^\d+$/.test(value.trim()) ? Number(value.trim()) : undefined;
+var compactionOverride = fn("compactionOverride")(function* (file) {
+  const settings = yield* readJsonObject(file);
+  const models = valueAt2(settings, ["modelSettings"]);
+  const perModel = isJsonObject(models) ? Object.entries(models).flatMap(([model, entry]) => {
+    const window = isJsonObject(entry) ? tokens(entry["autoCompactWindow"]) : undefined;
+    return window !== undefined && window > COMPACT_WINDOW ? [`modelSettings.${model}.autoCompactWindow ${window}`] : [];
+  }) : [];
+  const environment = tokens(valueAt2(settings, ["env", COMPACT_WINDOW_VARIABLE]));
+  const reasons = [
+    ...perModel,
+    ...settings["autoCompactEnabled"] === false ? ["autoCompactEnabled false"] : [],
+    ...environment !== undefined && environment > COMPACT_WINDOW ? [`env.${COMPACT_WINDOW_VARIABLE} ${environment}`] : []
+  ];
+  if (reasons.length === 0)
+    return;
+  const outranks = environment !== undefined && environment > COMPACT_WINDOW ? ` and remove env.${COMPACT_WINDOW_VARIABLE}, which outranks it` : "";
+  return `compaction: HolyAgent's ${COMPACT_WINDOW}-token window is overridden (${reasons.join("; ")}); type /autocompact auto all to restore it${outranks}, or answer setup with --compaction keep to keep it and stop the SessionStart notice`;
 });
 
 var T3_STORAGE_CLEANUP = {
@@ -4463,4 +4523,4 @@ var piChecks = (env, cwd, scope, choice = DEFAULT_FORM_CHOICE, surface = piExecu
   }));
 });
 
-export { fileSystem, Slug, slugOf, STATE_DIRECTORY, CONFIG_FILE, TRACKED_STATE_PATHSPEC, stateDirectory, intentFolder, legacyIntentFolder, intentFile, assignmentFile, legacyAssignmentFile, branchFile, legacyBranchFile, pullFile, legacyPullFile, localFile, ROLE_DOMAIN, providersFor, REVIEWS, AA_PI_COMPARISON, selectRoute, StateMode, STATE_MODE_KEY, STATE_BRANCH_KEY, parseStateMode, FFF_RETIRED_SETTINGS, BILLION_CONTEXT_FILE, PI_SETTINGS_FILE, SUBAGENTS_SETTINGS_FILE, PI_FFF_FILE, T3_PREFIX, T3_VISUAL_TOOLS, RETIRED_COMPUTER_USE_SETTINGS, BROWSE_PACKAGE, CAPABILITIES, formContent, formNeeds, serversWithheld, unavailableIn, enabledCapabilities, managedCapabilityPackages, PiProvider, userConfigFile, userLocksOff, isUserOnly, readConfigFile, loadConfigWithSource, loadConfig, PROVIDERS, providerProfile, routeModel, enabledProviderRoute, ROOT_MODEL_PAIR, rootModelSettings, ROOT_MODEL_KEYS, subagentModel, enabledPiProviders, providerEnv, looksLikeAgent, inCloudSession, parseIdent, cmdExeArguments, isBatchFile, pathWithBunBin, shellRunEnvironment, isOutsideToolCheckouts, toolPathExclusions, findCommand, EMPTY_BUNFIG, Shell, FORM_CHOICES, DEFAULT_FORM_CHOICE, hasDisplay, inCi, localGraphicalHostUnavailable, detectForm, chooseForm, describeForm, WEB_KIT_PACKAGE, piPackages, isJsonObject, fileExists, readJsonObject, readJsonObjectSnapshot, writeJsonObject, writeJsonObjectIfUnchanged, applyDefaults, BROWSE_SPECIFIER, browseVersionAccepted, browseRunnerCommand, BROWSE_EXTENSION_STORE, readBrowsePairing, BROWSE_EXTENSION_IDS, browserDirectories, findBrowseProfiles, readBrowseState, describeBrowseState, findChromiumWith, runVerifiedPi, T3_PI_SETTINGS_UNREADABLE, resolveT3PiProfile, withT3PiProfile, probePiHost, added, present, skipped, hint, failed, show3, pass, fail, SetupProgress, withSetupPhase, reportSetupActivity, deviceToolchainSupported, deviceToolchains, GIT_ANSWERS, readRecorded, addRecorded, clearRecorded, removeRecorded, PLUGIN_ID, CLOUD_SETUP_COMMAND, CLOUD_FIX, CACHE_TTLS, gitInstructionsPending, gitNote, mergeUserSettings, take, undoUserSettings, missingSettingKeys, checkT3Prerequisites, t3SettingsFile, devicePreparationRefusal, installT3Settings, previewT3Settings, undoT3Settings, checkT3Settings, PI_HOST_GUIDANCE, isHolyagentSource, piAgentDirectory, verifyPiAgentDirectory, piSettingsSources, piSettingsFiles, piPresenceFiles, parseNpmSource, listsAtPin, piInUse, piExecutionSurface, headlessBrowserRoute, loadPiConfigSource, loadPiConfig, unmetNeed, piChecks };
+export { fileSystem, Slug, slugOf, STATE_DIRECTORY, CONFIG_FILE, TRACKED_STATE_PATHSPEC, stateDirectory, intentFolder, legacyIntentFolder, intentFile, assignmentFile, legacyAssignmentFile, branchFile, legacyBranchFile, pullFile, legacyPullFile, localFile, ROLE_DOMAIN, providersFor, REVIEWS, AA_PI_COMPARISON, selectRoute, StateMode, STATE_MODE_KEY, STATE_BRANCH_KEY, parseStateMode, FFF_RETIRED_SETTINGS, BILLION_CONTEXT_FILE, PI_SETTINGS_FILE, SUBAGENTS_SETTINGS_FILE, PI_FFF_FILE, T3_PREFIX, T3_VISUAL_TOOLS, RETIRED_COMPUTER_USE_SETTINGS, BROWSE_PACKAGE, CAPABILITIES, formContent, formNeeds, serversWithheld, unavailableIn, enabledCapabilities, managedCapabilityPackages, PiProvider, userConfigFile, userLocksOff, isUserOnly, readConfigFile, loadConfigWithSource, loadConfig, PROVIDERS, providerProfile, routeModel, enabledProviderRoute, ROOT_MODEL_PAIR, rootModelSettings, ROOT_MODEL_KEYS, subagentModel, enabledPiProviders, providerEnv, looksLikeAgent, inCloudSession, parseIdent, cmdExeArguments, isBatchFile, pathWithBunBin, shellRunEnvironment, isOutsideToolCheckouts, toolPathExclusions, findCommand, EMPTY_BUNFIG, Shell, FORM_CHOICES, DEFAULT_FORM_CHOICE, hasDisplay, inCi, localGraphicalHostUnavailable, detectForm, chooseForm, describeForm, WEB_KIT_PACKAGE, piPackages, isJsonObject, fileExists, readJsonObject, readJsonObjectSnapshot, writeJsonObject, writeJsonObjectIfUnchanged, applyDefaults, BROWSE_SPECIFIER, browseVersionAccepted, browseRunnerCommand, BROWSE_EXTENSION_STORE, readBrowsePairing, BROWSE_EXTENSION_IDS, browserDirectories, findBrowseProfiles, readBrowseState, describeBrowseState, findChromiumWith, runVerifiedPi, T3_PI_SETTINGS_UNREADABLE, resolveT3PiProfile, withT3PiProfile, probePiHost, added, present, skipped, hint, failed, show3, pass, fail, SetupProgress, withSetupPhase, reportSetupActivity, deviceToolchainSupported, deviceToolchains, GIT_ANSWERS, COMPACTION_ANSWERS, readRecorded, addRecorded, clearRecorded, removeRecorded, PLUGIN_ID, CLOUD_SETUP_COMMAND, CLOUD_FIX, CACHE_TTLS, gitInstructionsPending, gitNote, mergeUserSettings, take, undoUserSettings, missingSettingKeys, compactionOverride, checkT3Prerequisites, t3SettingsFile, devicePreparationRefusal, installT3Settings, previewT3Settings, undoT3Settings, checkT3Settings, PI_HOST_GUIDANCE, isHolyagentSource, piAgentDirectory, verifyPiAgentDirectory, piSettingsSources, piSettingsFiles, piPresenceFiles, parseNpmSource, listsAtPin, piInUse, piExecutionSurface, headlessBrowserRoute, loadPiConfigSource, loadPiConfig, unmetNeed, piChecks };

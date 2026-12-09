@@ -4,3 +4,5 @@
 - R-CTX-EFFORT: Document the Claude Code main-thread effort and context configuration in docs/usage.md. Keep the host's actual settings and behavior intact.
 - R-CTX-ENV: Never set `CLAUDE_CODE_EFFORT_LEVEL`: it overrides the frontmatter effort of every specialist, which the routes set.
 - R-CTX-READ: Use the dispatch prompt verbatim and consult report or repository detail as needed to verify the result.
+- R-CTX-SECTIONS: Read a long instruction file, your own included, by sections (an offset and a limit) rather than in one read, so the context stays lean.
+- R-CTX-LOGS: Write long output (test runs, builds, CI logs) to a file and read a summary of it, not the whole log.

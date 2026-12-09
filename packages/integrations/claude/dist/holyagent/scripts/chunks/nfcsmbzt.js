@@ -47,6 +47,7 @@ import {
   reportSetupActivity,
   deviceToolchainSupported,
   GIT_ANSWERS,
+  COMPACTION_ANSWERS,
   CLOUD_SETUP_COMMAND,
   CACHE_TTLS,
   t3SettingsFile,
@@ -58,7 +59,7 @@ import {
   piInUse,
   loadPiConfigSource,
   loadPiConfig
-} from "./s0yn5szx.js";
+} from "./yar41zyg.js";
 import {
   firstNonEmpty,
   nativeEnvValue,
@@ -86,7 +87,7 @@ import {
   choiceFlag,
   shellLive,
   Verbatim
-} from "./5bzm13y9.js";
+} from "./hpb0h0qs.js";
 import"./w7cenmkw.js";
 import {
   CODEX_ASSET_VERSION,
@@ -4844,7 +4845,7 @@ var resolveScope = fn("resolveScope")(function* (flag, usage, cwd, t3Workflow) {
   const scope = yield* choiceFlag(ScopeFlag, "scope", flag, usage);
   return { scope, source: "flag" };
 });
-var CLAUDE_CHOICE_USAGE = " [--git-instructions apply|keep]";
+var CLAUDE_CHOICE_USAGE = " [--git-instructions apply|keep] [--compaction apply|keep]";
 var SETUP_USAGE = "setup [--scope user|project|local] [--undo] [--dry-run] [--subagent-cache-ttl 1h|5m]" + CLAUDE_CHOICE_USAGE + " [--skip-ctx7] [--<capability> on|off] [--form headless|normal] [--worktrees on|off] [--device-access on|off] [--no-tui]";
 var INTERNAL_USAGE = SETUP_USAGE.replace(" [--skip-ctx7]", " [--skip-ctx7] [--cloud]");
 var CLAUDE_USAGE = "setup claude [--scope user|project|local] [--undo] [--dry-run] [--subagent-cache-ttl 1h|5m]" + CLAUDE_CHOICE_USAGE + " [--skip-ctx7] [--cloud] [--no-tui|--non-interactive]";
@@ -4989,13 +4990,17 @@ var switchFlag = fn("switchFlag")(function* (args, name, usage) {
   return (yield* choiceFlag(SwitchFlag, name, value, usage)) === "on";
 });
 var CLAUDE_CHOICE_FLAGS = {
-  "git-instructions": "string"
+  "git-instructions": "string",
+  compaction: "string"
 };
 var GitFlag = Literals(GIT_ANSWERS);
-var gitChoice = fn("gitChoice")(function* (args, usage) {
-  const value = stringFlag(args, "git-instructions");
-  return value === undefined ? {} : {
-    gitInstructions: yield* choiceFlag(GitFlag, "git-instructions", value, usage)
+var CompactionFlag = Literals(COMPACTION_ANSWERS);
+var claudeChoices = fn("claudeChoices")(function* (args, usage) {
+  const git = stringFlag(args, "git-instructions");
+  const compaction = stringFlag(args, "compaction");
+  return {
+    ...git === undefined ? {} : { gitInstructions: yield* choiceFlag(GitFlag, "git-instructions", git, usage) },
+    ...compaction === undefined ? {} : { compaction: yield* choiceFlag(CompactionFlag, "compaction", compaction, usage) }
   };
 });
 var capabilitySwitches = fn("capabilitySwitches")(function* (args, usage) {
@@ -5019,6 +5024,7 @@ var setupCommand = (target, usage = INTERNAL_USAGE) => {
       "installs or reuses the required ctx7 CLI and checks public documentation without signing in. Setup no longer installs external Context7 skills or rules; existing files are left in place",
       "when Pi is in use (HOLYAGENT_HOST=pi, or pi on PATH; not in a cloud session), makes Pi's packages match the HolyAgent config: `pi install npm:<name>@<pin>` for each package the config enables that Pi's settings do not list at that pin, and `pi remove npm:<name>` for each feature package the settings list but the config turns off; scope user works on Pi's global settings, project and local on the project's .pi/settings.json with -l; nothing runs while pi.enable is off; re-run setup after changing pi.features or pi.web in the config",
       "internal Claude entry only: merges these keys into the settings file of --scope without changing any value already set: attribution, subagentPromptCacheTtl, autoCompactWindow 400000 and env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE 97 (HolyAgent's compaction default, which with them reproduces Claude Code's Auto experiment window in every session), extraKnownMarketplaces and enabledPlugins; it removes the modelSettings autoCompactWindow 450000 that earlier versions wrote for the Opus 5.5 root when the record shows setup added it and the value is unchanged (any other value stays)",
+      "internal Claude entry only: in --scope project, the shared .claude/settings.json that every collaborator of the repository reads, the compaction keys are written only for --compaction apply, which records the answer; --compaction keep records it and writes nothing; unanswered, setup prints a `~` note and treats nothing as missing; the other scopes write the compaction keys without asking, and there --compaction apply changes nothing while --compaction keep records the answer for the file (the unset defaults are still written); when the user settings override the 400000 window (a modelSettings autoCompactWindow above it, autoCompactEnabled false, or CLAUDE_CODE_AUTO_COMPACT_WINDOW above it in the settings env), setup prints one `~ compaction:` line that suggests /autocompact auto all or --compaction keep, the SessionStart line says the same until a keep is recorded for the user or local settings, and nothing prints while the default holds",
       "internal Claude entry only: includeGitInstructions false is a recommendation, because HolyAgent's root carries its own git rules and Claude Code's add co-author lines and a second set; while the key is unset and unanswered, setup prints a `~` note and treats nothing as missing; --git-instructions apply writes includeGitInstructions false (never over a value already set) and records the answer, --git-instructions keep leaves Claude Code's instructions in force and records the answer; once the answer is recorded for the settings file, or the key holds any value, nothing asks again",
       "internal Claude entry only: --scope picks the file like Claude Code's scopes: user is CLAUDE_CONFIG_DIR/settings.json, else ~/.claude/settings.json; project is .claude/settings.json and local is .claude/settings.local.json, both in the git top-level of the current directory when that is the current directory or above it and holds a .git entry, else in the current directory (a `~` line says so, outside a repository too); project and local refuse a symlinked settings file or .claude folder with a `!` line; ctx7 is installed for the user whatever the scope",
       "internal Claude entry only: without --scope the scope is user, for the Claude Code settings and the Pi packages alike, unless your own uncommitted .claude/settings.local.json sets holyagent@holyagent to true under enabledPlugins, in a git work tree where git does not track that file, which makes both local (a tracked file, or a folder that is not a trusted git work tree, keeps user and a `~ scope:` line names the file and says --scope local targets it); an explicit false there stops the search and keeps user; a committed .claude/settings.json that enables the plugin never changes the scope, and a `~ scope:` line names the file and says --scope project targets it; the output starts with a `~ scope:` line naming the scope and, when inferred, the file; a symlinked local or project file is not read (a `~ scope:` line says so for local); a local file that is not a JSON object fails with a `!` line naming it and nothing runs",
@@ -5064,7 +5070,7 @@ var setupCommand = (target, usage = INTERNAL_USAGE) => {
         return printed({ lines: [`! scope: ${resolved.message}`], ok: false });
       }
       const subagentCacheTtl = yield* choiceFlag(CacheTtlFlag, "subagent-cache-ttl", stringFlag(args, "subagent-cache-ttl") ?? "1h", usage);
-      const claude = yield* gitChoice(args, usage);
+      const claude = yield* claudeChoices(args, usage);
       const flagged = {
         worktrees: yield* switchFlag(args, "worktrees", usage),
         deviceAccess: yield* switchFlag(args, "device-access", usage)
@@ -5316,6 +5322,7 @@ var publicPiSetup = (target) => {
   const {
     "subagent-cache-ttl": _claudeOnly,
     "git-instructions": _gitInstructions,
+    compaction: _compaction,
     cloud: _cloud,
     ...flags
   } = command.flags;
@@ -5369,7 +5376,8 @@ var PUBLIC_SETUP_COMMANDS = [
     },
     notes: [
       "Install the Claude Code plugin separately. Setup adds missing settings and keeps existing values.",
-      "setup also writes HolyAgent's compaction default where unset: autoCompactWindow 400000 and env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE 97, in every scope. A value you set stays, and --undo removes these only while they still hold what setup wrote.",
+      "setup also writes HolyAgent's compaction default where unset: autoCompactWindow 400000 and env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE 97, in the user and local scopes. A value you set stays, and --undo removes these only while they still hold what setup wrote.",
+      "--scope project writes the compaction default to the shared .claude/settings.json only when you answer --compaction apply; --compaction keep records that you declined, and an unanswered question is a note, never a missing setting. When your user settings override the 400000 window (a larger modelSettings autoCompactWindow, autoCompactEnabled false, or a larger CLAUDE_CODE_AUTO_COMPACT_WINDOW in the settings env), setup prints one note that suggests /autocompact auto all, or --compaction keep to hold the larger window and stop the session-start reminder; it prints nothing while the default holds.",
       `--cloud (chosen automatically when CLAUDE_CODE_REMOTE=true) writes the settings for a claude.ai cloud session: no extraKnownMarketplaces and enabledPlugins, because claude.ai syncs the plugin itself. Add \`${CLOUD_SETUP_COMMAND}\` as the claude.ai environment's setup script (it names this build's version and runs from the home directory); it runs before Claude Code starts, so every new session reads the settings. A session that is already running does not.`,
       "includeGitInstructions false is a recommendation, asked once: --git-instructions apply writes it where unset and --git-instructions keep leaves Claude Code's git instructions in force. Either answer is recorded, and an unanswered recommendation is a note, never a missing setting.",
       "--scope defaults to local when untracked local settings enable the plugin, and user otherwise. --subagent-cache-ttl defaults to 1h. Standard setup reuses or installs ctx7 and checks anonymous documentation. --skip-ctx7 leaves that check unverified.",
