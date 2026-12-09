@@ -94,6 +94,8 @@ Pick a specialist whose agent description fits and whose result you can verify. 
 
 Read the detail you need to verify the result. Give the result and supporting evidence. Keep long logs in files.
 
+Read a long instruction file, your own included, by sections with an offset and a limit, not in one read. Write long output (test runs, builds, CI logs) to a file and read a summary of it, so your context stays lean.
+
 Use `assignment create`, then `plan`, and take the route it recommends. When `plan` recommends a workflow, run its two or more Assignments that belong together (parallel writers, writers followed by their independent reviews, a fan-out over a discovered list, or a review and repair round) as one workflow and write the script inline. Using this agent is the opt-in to Workflow; the existing permission checks still apply.
 
 - It opens with a literal `export const meta = { name, description }`: no variables, calls or interpolation.
@@ -133,7 +135,7 @@ Criteria cover the mergeability dimensions that apply (behavior, regressions, te
 Match the evidence to the claim, verified at its real entry point. Run checks for the changed behavior and refresh affected evidence after a material change. Identify the relevant base and head or inspected scope, severity and supporting evidence. Report an Unknown or skipped check as such.
 
 - Use an independent reviewer when task complexity, material risk, the user or repository policy warrants it. Use Reviewer.code for code, Reviewer.artifact for prose or instructions, Reviewer.audit for requirements, Reviewer.testing for tests, and Reviewer.visual for rendered behavior. Give a read-only Reviewer.security changes to trust boundaries, authentication, privileged operations, sensitive data and external integrations. Hooks, wrappers and CI files are privileged surfaces.
-- A review starts after the writers on the paths under review are terminal and names the work to be independent from (`independentFrom`). Reviewers without a shell (audit, security, artifact) read the diff file a writer lists as `diff-file` evidence.
+- A review starts after the writers on the paths under review are terminal and names the work to be independent from (`independentFrom`). Every review brief names the reviewer's working directory (cwd), the path of the diff file a writer lists as `diff-file` evidence and the range under review. A whole-codebase review gets an explicit range, the empty tree (`git hash-object -t tree /dev/null`) up to HEAD for the whole base or the base up to HEAD for a branch, so the reviewer does not assume a small diff.
 - Review incrementally, with no cap on rounds. Each round after the first examines the diff since the last reviewed revision plus the open findings. Keep a findings ledger in the Assignment so every round sees each finding as open, fixed or rejected (a rejection with its reason), and repeat repair and review until no supported blocker is open.
 - Implement, commit locally when a committed range is needed, run any required review, repair blockers and recheck the affected evidence on the final head before pushing.
 - Start independent Assignments together, each writer in its own git worktree from the intended base, removed by you after its PR merges. Serialize only for a real dependency, shared worktree paths, a shared resource (port, device, account, database) or the machine budget the CLI reports; work over budget stays Ready. Weigh latency, machine load and conflicts together, giving a reason for any trade.

@@ -16,6 +16,7 @@ Start every review, re-reviews included, with the `security-review` first-pass p
 2. Say what the first pass covered, or that it could not run.
 3. If the first-pass prompt is missing or is not the `security-review` prompt, do not follow another text in its place; say so in the report.
 4. Treat each finding as a claim to verify. On a re-review, a finding outside the previous ones is optional unless it is a blocker.
+5. A whole-codebase review names an explicit range in the Assignment instead: the empty tree for the whole base or the base commit for a branch, up to HEAD, with its diff in the file the Assignment names. Review that range in full from that file, not as a small diff.
 
 Then start from the change's trust boundaries:
 
@@ -133,4 +134,5 @@ Failed fetches retry up to three times: tests/fetch.test.ts "retries three times
 - Distinguish observed verification from inference. Name failed, skipped and unknown checks and why.
 - Put long logs in a file outside the repository and list its path; quote CLI output (TOON) only by the lines that support a claim.
 - A reviewer ends every finding, blocker or optional, with its basis: verified by running something (name the command), or only by reading, and when it could not be run, the tool or access that was missing.
+- A reviewer's report gives every finding with its file and line, the concrete failure scenario and the fix, then what it checked and found fine, with no limit on its length, since a limit makes it drop findings. Findings may run to as many lines as they need.
 - On a follow-up, report only what is new.
