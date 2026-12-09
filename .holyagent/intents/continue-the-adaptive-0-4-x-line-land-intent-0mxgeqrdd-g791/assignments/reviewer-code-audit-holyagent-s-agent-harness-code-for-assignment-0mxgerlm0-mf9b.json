@@ -1,0 +1,41 @@
+{
+  "id": "assignment-0mxgerlm0-mf9b",
+  "intentId": "intent-0mxgeqrdd-g791",
+  "intentRevision": 1,
+  "roleTask": "Reviewer.code",
+  "slug": "audit-holyagent-s-agent-harness-code-for",
+  "objective": "Audit HolyAgent's agent harness code for patterns written for older models, following the claude-api harness-audit guide, and propose concrete edits.",
+  "state": "Ready",
+  "scope": [
+    "packages/runtime/src (hooks, CLI, setup, Pi root prompt assembly in packages/runtime/src/pi, injected session-start and reminder text, agent frontmatter generation including tools and disallowedTools lists, model and effort routing, compaction and context handling) and packages/integrations/{claude,pi}/build.ts"
+  ],
+  "constraints": [
+    "Read-only. Follow /tmp/claude-0/bundled-skills/2.1.340/86e48af0181b44524e5dfecfbb3f46a2/claude-api/shared/harness-audit.md in order, with target models Claude Opus 5.5 (root) and Sonnet 5.5 / Haiku 5.5 (specialists) in Claude Code, plus the Pi host. Also judge against: no injected text that makes an agent check or manage usage limits, tokens or word counts during the task (the Pi routing and telemetry harness logic from #245 and #246 stays as it is, since it runs outside the agent's context); no boosters; reminders injected repeatedly only where they change behavior; delegation offered, not mandatory; a way for the agent to report an environment problem; tool lists narrow (a specialist's tool schema cost).",
+    "Do not modify files; report only."
+  ],
+  "criteria": [
+    {
+      "text": "Each finding gives file:line, the anti-pattern, the cost (tokens, latency, quality), confidence and a proposed change",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "A keep list of harness behavior that looks dated but is still needed, with the reason",
+      "blocking": true,
+      "dimension": "scope"
+    },
+    {
+      "text": "Measure what you can: the size in words or bytes of each text injected per session or per turn (session start, reminders, hook context), and the number of tools each generated agent exposes",
+      "blocking": false,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "serves": [
+    "c1"
+  ],
+  "createdAt": "2026-12-09T17:34:48.360Z"
+}
