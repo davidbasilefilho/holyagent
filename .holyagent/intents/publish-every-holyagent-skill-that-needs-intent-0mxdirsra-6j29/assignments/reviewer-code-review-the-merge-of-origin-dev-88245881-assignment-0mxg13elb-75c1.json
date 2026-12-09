@@ -5,7 +5,7 @@
   "roleTask": "Reviewer.code",
   "slug": "review-the-merge-of-origin-dev-88245881",
   "objective": "Review the merge of origin/dev 88245881 into feat/thematic-skill-plugins (worktree /home/user/holyagent-skills, the HEAD merge commit): run git show --remerge-diff HEAD there and check that the only conflicts were generated dist files, rebuilt with mise run build, and that dev's Pi snake_case text and the branch's skill packaging both survive",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [],
   "constraints": [],
   "criteria": [
@@ -28,7 +28,24 @@
     "agentId": "workflow:wf_0072a3d4-90f/assignment-0mxg13elb-75c1",
     "model": "sonnet",
     "effort": "high",
-    "startedAt": "2026-12-09T11:12:50.015Z"
+    "startedAt": "2026-12-09T11:12:50.015Z",
+    "finishedAt": "2026-12-09T11:20:15.869Z"
+  },
+  "result": "result: Merge 38b0e287 is sound. Both sides survive, the only conflicts were generated dist files, `mise run build` reproduces the committed outputs exactly, and `mise run verify` passes. No blockers.\nchanged: none (read-only; `mise run build` and `verify` left the worktree clean, `git status --short` shows 0 lines)\nchecks:\n- `git merge-tree --write-tree --name-only 5594f50a 88245881`: conflicts only in packages/integrations/claude/dist/holyagent/scripts/ (chunks a4v3cbxd.js and rfgffkzb.js renamed to different names on each side, plus holyagent-cli.js). There were no source conflicts.\n- `git show --remerge-diff HEAD`: only claude dist chunk renames and holyagent-cli.js differ from the auto-merge (5 files, +2/-7424, all generated).\n- `bunx --no-install mise run build`: exit 0. It built 101 Claude files and 398 Pi files, and `git status --short` stayed empty, so committed generated outputs equal a fresh build.\n- `bunx --no-install mise run verify` (type-check, lint, format, tests): exit 0. 4956 pass, 15 skip, 0 fail across 218 files, which includes standalone parity, requirements coverage and the integration tests. Log: /tmp/claude-0/s/241117338394/scratchpad/verify.log\n- Non-dist diff of HEAD against branch parent 5594f50a is only dev's PR #250 content (host.ts, docs, Pi tool-aliases, extension, profile-gate, tests, instruction text).\n- Non-dist diff of HEAD against dev 88245881 is only the branch's skill packaging (skills.ts, skill-catalog.ts, setup/codex, standalone generated json, requirements skills, tests, scripts/standalone-parity.test.ts).\nblockers: none\nquestions: none\nnotes:\n- Built-in `/code-review`: the first run on `5594f50a...HEAD` resolved against the primary checkout's HEAD and returned `[]`. I re-ran it on `5594f50a...38b0e2870fe559175ea6c5af3572ee3b04946f27` and it returned 5 findings, all in dev's PR #250 (snake_case Pi names), not in this merge. I classified all of them as rejected for this review because they are already on dev and not introduced by the merge. The first two are worth a follow-up on dev.\n  1. Important: Pi specialist text says `fff_multi_grep`, but the agent `tools:` allowlist keeps only `ext:pi-fff/fff-multi-grep`. A specialist may be unable to call the name its prompt gives. I confirmed on 88245881 that gpt-6 `working.md` uses `fff_multi_grep` and `pi.test.ts` asserts the original name stays in the allowlist. I did not check whether Pi's tool gating honours the alias. I did not run a Pi session.\n  2. Important: `aliasFallbackNote` in packages/integrations/pi/src/extension.ts is built only from the root prompt text. With HOLYAGENT_HOST=pi, a session that has no root prompt, or has aliases off, would see CLI output naming `agent` and `subagent_workflow` with no note mapping them to `Agent`. Not run.\n  3. Nit: the specialist-side fallback note scans Pi's whole system prompt, and `getAllTools()` includes inactive tools.\n  4. Nit: `launchNote` in packages/core/src/domain/host.ts reads \"agent()'s effort or the agent tool's thinking\", which makes the workflow-script function and the tool name easy to confuse.\n  5. Nit: docs/pi/search.md does not document the allowlist and note-scope behavior.\n- The Pi snake_case behavior was verified only through the test suite and the generated text. I did not run a live Pi session.\nevidence:\nThe merge keeps both sides: dev's snake_case Pi tool names and the branch's thematic skill plugins and standalone skills; generated outputs match a fresh mise run build: The merge-tree conflict list covers only claude dist chunks and holyagent-cli.js. Non-dist diff against dev is only skill packaging and non-dist diff against the branch parent is only #250 content, so neither side was lost. `mise run build` exit 0 with a clean `git status` afterwards.\nThe merge adds no regression in the standalone parity, requirements coverage and integration tests: `mise run verify` exit 0, 4956 pass, 15 skip, 0 fail across 218 files, including scripts/standalone-parity.test.ts and the runtime and Pi integration tests. The 15 skips were not itemised, and none come from this merge's changes. Log at /tmp/claude-0/s/241117338394/scratchpad/verify.log.\n",
+  "acceptance": {
+    "revision": 1,
+    "rationale": "Merge resolution verified with no blockers",
+    "criteria": [
+      {
+        "criterion": "The merge keeps both sides: dev's snake_case Pi tool names and the branch's thematic skill plugins and standalone skills; generated outputs match a fresh mise run build",
+        "support": "The merge-tree conflict list covers only claude dist chunks and holyagent-cli.js. Non-dist diff against dev is only skill packaging and non-dist diff against the branch parent is only #250 content, so neither side was lost. `mise run build` exit 0 with a clean `git status` afterwards."
+      },
+      {
+        "criterion": "The merge adds no regression in the standalone parity, requirements coverage and integration tests",
+        "support": "`mise run verify` exit 0, 4956 pass, 15 skip, 0 fail across 218 files, including scripts/standalone-parity.test.ts and the runtime and Pi integration tests. The 15 skips were not itemised, and none come from this merge's changes. Log at /tmp/claude-0/s/241117338394/scratchpad/verify.log."
+      }
+    ],
+    "evidence": []
   },
   "createdAt": "2026-12-09T11:12:04.511Z"
 }
