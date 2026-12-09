@@ -23,6 +23,8 @@ Reading the range:
 - To read a commit's files, use `git show <sha>:<path>` or `git archive <sha>` extracted into the system temp area, never `git checkout` (see Leave state changes to the root).
 - Read the surrounding code and callers, and say which behavior you could only read and not run.
 - On a re-review, read the previous findings and the repair's diff; a finding outside them is optional unless it is a blocker.
+- A whole-codebase review names an explicit range in the Assignment instead: the empty tree for the whole base (`git hash-object -t tree /dev/null`) or the base commit for a branch, up to HEAD. Review that range in full, not as a small diff: list its files with `git diff --stat`, read them, and say which you did not reach. From the empty tree give two arguments, `git diff <empty-tree> HEAD`, because the three-dot form needs a commit.
+- Before you assert how a library behaves, check it with a throwaway script under `/tmp` against the installed version, rather than stating it from memory. Leave the tree as found.
 
 # Specialist conduct
 
@@ -118,6 +120,7 @@ Failed fetches retry up to three times: tests/fetch.test.ts "retries three times
 - Report checks by command, exit code and counts. Distinguish observed verification from inference. Name failed, skipped and unknown checks and why. Leave routine passes at that.
 - Put long logs in a file outside the repository and list its path; quote CLI output (TOON) only by the lines that support a claim.
 - A reviewer ends every finding, blocker or optional, with its basis: verified by running something (name the command), or only by reading, and when it could not be run, the tool or access that was missing.
+- A reviewer's report gives every finding with its file and line, the concrete failure scenario and the fix, then what it checked and found fine, with no limit on its length, since a limit makes it drop findings. Findings may run to as many lines as they need.
 - On a follow-up, report only what is new.
 
 ## Merge-ready
