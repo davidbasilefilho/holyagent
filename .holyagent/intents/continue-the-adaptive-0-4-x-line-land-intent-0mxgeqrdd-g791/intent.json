@@ -36,7 +36,13 @@
       }
     ],
     "issued": 3,
-    "assumptions": []
+    "assumptions": [],
+    "baseline": {
+      "summary": "dev 11a78eb: root_words=8158 agents_words=41076 all_words=56932 boosters=0 budget_mentions=1; audits not yet run",
+      "evidence": "/tmp/claude-0/s/094037369730/scratchpad/baseline.txt",
+      "revision": 1,
+      "at": "2026-12-09T17:34:39.103Z"
+    }
   },
   "createdAt": "2026-12-09T17:34:09.169Z"
 }
