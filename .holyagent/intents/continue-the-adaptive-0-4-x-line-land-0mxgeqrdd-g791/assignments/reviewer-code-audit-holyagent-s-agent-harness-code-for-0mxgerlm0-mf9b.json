@@ -5,7 +5,7 @@
   "roleTask": "Reviewer.code",
   "slug": "audit-holyagent-s-agent-harness-code-for",
   "objective": "Audit HolyAgent's agent harness code for patterns written for older models, following the claude-api harness-audit guide, and propose concrete edits.",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [
     "packages/runtime/src (hooks, CLI, setup, Pi root prompt assembly in packages/runtime/src/pi, injected session-start and reminder text, agent frontmatter generation including tools and disallowedTools lists, model and effort routing, compaction and context handling) and packages/integrations/{claude,pi}/build.ts"
   ],
@@ -41,7 +41,34 @@
     "agentId": "a5344188f50d8ef08",
     "model": "sonnet",
     "effort": "high",
-    "startedAt": "2026-12-09T17:34:51.154Z"
+    "startedAt": "2026-12-09T17:34:51.154Z",
+    "finishedAt": "2026-12-09T17:45:05.065Z"
+  },
+  "result": "result: Harness audit of origin/dev 11a78ebf done: 11 findings (0 High, 7 Medium, 4 Low), keep list (12) and measurements; nothing edited.\nfindings: 1 mandated task list (task-list.md:3, session-reminder.md); 2 specialists inherit every MCP tool (agents.ts:37-39,:120,:439; owner decision); 3 shared conduct not filtered by capability (~410 unusable words for 9 read-only roles); 4 open Intents listed twice at session start (reminder.ts:273-400 + status block); 5 SESSION_REMINDER repeats root rules; 6 non-root main thread gets the root core injected and then must Read the 51 KB file holding it (sessioncontext.ts:27-28, hook.ts:212-218,:265-272); 7 Stop reminder forces a turn and questions per open record (hook.ts:385-407, idle-reminder.ts); 8 effort xhigh on all specialists incl. Haiku, and root effort: high ignored on main thread (runs at Opus 5.5 default medium); 9 dispatch success note (low); 10 subagent-start hook dead code (hook.ts:409-419); 11 Pi near-duplicate search tools (flag).\nmeasurements: root 8,158 words / 51,155 B; shared specialist conduct 1,123 words; startup context 4,018 chars (non-root main thread 9,272); 0 boosters; 0 usage/token/word-count injections; hooks: session-start 427 ms warm, root-rules 42-65 ms, gate 48-62 ms cloud.\nevidence:\nEach finding gives file:line, the anti-pattern, the cost (tokens, latency, quality), confidence and a proposed change: findings 1-11, each with file:line against /home/user/holyagent-dev (origin/dev 11a78ebf), cost, confidence and proposal.\nA keep list of harness behavior that looks dated but is still needed, with the reason: 12 entries with reasons (auto compaction default, SessionStart status, cloud-gate fallback, Workflow gate, keep-working rule, report contract, librarian-only web tools, Pi routing/telemetry, cache TTL, two-line dispatch prompt, conditional delegation).\nMeasure what you can: the size in words or bytes of each text injected per session or per turn (session start, reminders, hook context), and the number of tools each generated agent exposes: measurements section (sizes from wc and the dev hook run; built-in tool counts per agent 4-18 plus all inherited MCP tools).\nc1: harness-audit pass per shared/harness-audit.md Steps 0-5 with baseline numbers above; proposals given as prose.\n",
+  "acceptance": {
+    "revision": 1,
+    "rationale": "Findings carry file:line, cost and proposals against dev 11a78eb; keep list and measurements present.",
+    "criteria": [
+      {
+        "criterion": "Each finding gives file:line, the anti-pattern, the cost (tokens, latency, quality), confidence and a proposed change",
+        "support": "findings 1-11, each with file:line against /home/user/holyagent-dev (origin/dev 11a78ebf), cost, confidence and proposal."
+      },
+      {
+        "criterion": "A keep list of harness behavior that looks dated but is still needed, with the reason",
+        "support": "12 entries with reasons (auto compaction default, SessionStart status, cloud-gate fallback, Workflow gate, keep-working rule, report contract, librarian-only web tools, Pi routing/telemetry, cache TTL, two-line dispatch prompt, conditional delegation)."
+      },
+      {
+        "criterion": "Measure what you can: the size in words or bytes of each text injected per session or per turn (session start, reminders, hook context), and the number of tools each generated agent exposes",
+        "support": "measurements section (sizes from wc and the dev hook run; built-in tool counts per agent 4-18 plus all inherited MCP tools)."
+      }
+    ],
+    "evidence": [],
+    "goal": [
+      {
+        "criterion": "c1",
+        "support": "harness-audit pass per shared/harness-audit.md Steps 0-5 with baseline numbers above; proposals given as prose."
+      }
+    ]
   },
   "createdAt": "2026-12-09T17:34:48.360Z"
 }
