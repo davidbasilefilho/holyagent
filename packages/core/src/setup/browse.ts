@@ -3,24 +3,38 @@ import { isAbsolute, join } from "node:path"
 import { Effect, Schema } from "effect"
 
 import { BROWSE_PACKAGE } from "../config/capabilities.ts"
-import { PI_PACKAGE_VERSIONS } from "../config/pi-packages.ts"
+import { PI_PACKAGE_VERSIONS, piPackageSpecifier } from "../config/pi-packages.ts"
+import { inRange } from "../config/version-range.ts"
 import { type Env, firstNonEmpty, homeDirectory } from "./environment.ts"
 import type { SetupFailure } from "./errors.ts"
 import { readJsonText } from "./json-file.ts"
 import type { PackageRunner } from "./package-runner.ts"
 
-/** The release of opencode browse the `browser-use` capability runs, from the pin table. */
-export const BROWSE_VERSION = PI_PACKAGE_VERSIONS[BROWSE_PACKAGE]
+/**
+ * The minimum version of opencode browse the `browser-use` capability runs, a zeroed caret from the
+ * table.
+ */
+export const BROWSE_RANGE = PI_PACKAGE_VERSIONS[BROWSE_PACKAGE]
+
+/**
+ * The range as every runner reads it, in its shell-safe form: `0.3` is the newest release of `0.3`.
+ * Release versions of the CLI, which `browse --version` prints, are checked with
+ * {@link browseVersionAccepted}.
+ */
+export const BROWSE_SPECIFIER = piPackageSpecifier(BROWSE_PACKAGE)
+
+/** Whether a CLI release, as `browse --version` prints it, is inside {@link BROWSE_RANGE}. */
+export const browseVersionAccepted = (version: string): boolean => inRange(version, BROWSE_RANGE)
 
 /** The package request used by the existing Browse MCP route. */
-export const BROWSE_COMMAND = `npx -y ${BROWSE_PACKAGE}@${BROWSE_VERSION}`
+export const BROWSE_COMMAND = `npx -y ${BROWSE_PACKAGE}@${BROWSE_SPECIFIER}`
 
-/** The recognized runner and arguments for one operation against the pinned Browse CLI. */
+/** The recognized runner and arguments for one operation against the Browse CLI at its range. */
 export const browseRunnerCommand = (
   runner: PackageRunner,
   operation: "pair" | "--version",
 ): ReadonlyArray<string> | undefined => {
-  const spec = `${BROWSE_PACKAGE}@${BROWSE_VERSION}`
+  const spec = `${BROWSE_PACKAGE}@${BROWSE_SPECIFIER}`
   switch (runner) {
     case "bunx":
       return ["bunx", "--package", spec, "browse", operation]
@@ -40,7 +54,7 @@ export const browsePairCommand = (runner: PackageRunner): ReadonlyArray<string> 
 const browsePairFix = (runner: PackageRunner) => {
   const command = browsePairCommand(runner)
   return command === undefined
-    ? `use your package manager to run browse pair from ${BROWSE_PACKAGE}@${BROWSE_VERSION} (setup could not identify the runner)`
+    ? `use your package manager to run browse pair from ${BROWSE_PACKAGE}@${BROWSE_SPECIFIER} (setup could not identify the runner)`
     : `run \`${command.join(" ")}\` and enter the code in the extension's options`
 }
 

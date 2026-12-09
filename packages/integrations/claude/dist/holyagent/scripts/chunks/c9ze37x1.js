@@ -25,7 +25,8 @@ import {
   readJsonObjectSnapshot,
   writeJsonObject,
   writeJsonObjectIfUnchanged,
-  BROWSE_VERSION,
+  BROWSE_SPECIFIER,
+  browseVersionAccepted,
   browseRunnerCommand,
   BROWSE_EXTENSION_STORE,
   readBrowsePairing,
@@ -57,7 +58,7 @@ import {
   piInUse,
   loadPiConfigSource,
   loadPiConfig
-} from "./f433hc89.js";
+} from "./cwj9d36s.js";
 import {
   firstNonEmpty,
   nativeEnvValue,
@@ -85,7 +86,7 @@ import {
   choiceFlag,
   shellLive,
   Verbatim
-} from "./c9vcc7rx.js";
+} from "./ewhq2j69.js";
 import"./w7cenmkw.js";
 import {
   CODEX_ASSET_VERSION,
@@ -2180,7 +2181,7 @@ var loadSetupTui = (env, options = {}) => gen(function* () {
 });
 
 var NAME = "OpenCode Browse";
-var PACKAGE = `${BROWSE_PACKAGE}@${BROWSE_VERSION}`;
+var PACKAGE = `${BROWSE_PACKAGE}@${BROWSE_SPECIFIER}`;
 var Receipt = Struct({ version: String2.check(isPattern(/^\d+\.\d+\.\d+$/)) });
 var receiptFile = (env) => join3(dirname2(userConfigFile(env)), "browse-setup.json");
 var browseEnv = { OPENCODE_BROWSER_AUTO_UPDATE: "off" };
@@ -2196,7 +2197,7 @@ var planBrowse = fn("planBrowse")(function* (env, packageRoot, platform = proces
     const snapshot = yield* readJsonObjectSnapshot(receiptFile(env));
     const receipt = snapshot.text === undefined ? undefined : is(Receipt)(snapshot.value) ? snapshot.value : yield* new SetupFailure({ message: "Invalid HolyAgent Browse setup receipt" });
     const next = state.state === "paired" ? "paired" : state.state === "installed" && state.installs.some(({ enabled }) => enabled) ? "pair" : "extension";
-    if (next === "paired" && receipt?.version === BROWSE_VERSION)
+    if (next === "paired" && receipt !== undefined && browseVersionAccepted(receipt.version))
       return {
         state: `${status.text}; ${PACKAGE} was previously verified by setup`,
         runner,
@@ -2213,7 +2214,7 @@ var planBrowse = fn("planBrowse")(function* (env, packageRoot, platform = proces
         alreadyPaired: pairing.state === "paired",
         profiles
       };
-    const update = receipt !== undefined && receipt.version !== BROWSE_VERSION;
+    const update = receipt !== undefined && !browseVersionAccepted(receipt.version);
     return {
       state: update ? `${status.text}; previous managed CLI ${receipt.version}` : status.text,
       action: update ? "Update" : "Configure",
@@ -2267,8 +2268,9 @@ var configureBrowse = fn("configureBrowse")(function* (env, plan, pair, notify =
     const detail = versionResult.stderr.split(/\r?\n/).map(plain).find((line) => /\b(?:error|failed|refusing)\b/i.test(line))?.trim().slice(0, 260);
     return failure(`could not run ${PACKAGE} with ${runner} (exit ${versionResult.exitCode})${detail ? `: ${detail}` : ""}`);
   }
-  if (versionResult.stdout.trim() !== BROWSE_VERSION)
-    return failure(`the ${runner} command did not resolve the exact CLI version ${BROWSE_VERSION}`);
+  const resolved = versionResult.stdout.trim();
+  if (!browseVersionAccepted(resolved))
+    return failure(`the ${runner} command did not resolve a CLI version inside ${BROWSE_SPECIFIER}${resolved === "" ? "" : ` (got ${resolved})`}`);
   const versionLine = present(`${NAME}: verified CLI ${PACKAGE} with ${runner}`);
   const prior = yield* readBrowsePairing(env);
   const targetLines = [];
@@ -2369,7 +2371,7 @@ var configureBrowse = fn("configureBrowse")(function* (env, plan, pair, notify =
     };
   const file = receiptFile(env);
   const { text } = plan.receipt;
-  const record = { version: BROWSE_VERSION };
+  const record = { version: resolved };
   const saved = text === undefined ? (yield* readJsonObjectSnapshot(file)).text === undefined && (yield* writeJsonObject(file, record, { mode: 384 }).pipe(as(true))) : yield* writeJsonObjectIfUnchanged(file, record, text, { mode: 384 });
   if (!saved)
     return failure("the HolyAgent Browse receipt changed; review setup again");

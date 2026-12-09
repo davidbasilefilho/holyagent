@@ -17,7 +17,8 @@ import {
   type BrowseState,
   browserDirectories,
   browseRunnerCommand,
-  BROWSE_VERSION,
+  BROWSE_SPECIFIER,
+  browseVersionAccepted,
   describeBrowseState,
   findBrowseProfiles,
   readBrowsePairing,
@@ -29,7 +30,9 @@ import { Shell } from "./shell.ts"
 import { plain } from "./tui/load.ts"
 
 const NAME = "OpenCode Browse"
-const PACKAGE = `${BROWSE_PACKAGE}@${BROWSE_VERSION}`
+const PACKAGE = `${BROWSE_PACKAGE}@${BROWSE_SPECIFIER}`
+// The receipt holds the exact release the runner resolved when setup verified it, which is inside
+// the range of `pi-packages.json`.
 const Receipt = Schema.Struct({ version: Schema.String.check(Schema.isPattern(/^\d+\.\d+\.\d+$/)) })
 const receiptFile = (env: Env) => join(dirname(userConfigFile(env)), "browse-setup.json")
 const browseEnv = { OPENCODE_BROWSER_AUTO_UPDATE: "off" } satisfies Env
@@ -92,7 +95,7 @@ export const planBrowse = Effect.fn("planBrowse")(function* (
         : state.state === "installed" && state.installs.some(({ enabled }) => enabled)
           ? "pair"
           : "extension"
-    if (next === "paired" && receipt?.version === BROWSE_VERSION)
+    if (next === "paired" && receipt !== undefined && browseVersionAccepted(receipt.version))
       return {
         state: `${status.text}; ${PACKAGE} was previously verified by setup`,
         runner,
@@ -109,7 +112,7 @@ export const planBrowse = Effect.fn("planBrowse")(function* (
         alreadyPaired: pairing.state === "paired",
         profiles,
       } satisfies BrowsePlan
-    const update = receipt !== undefined && receipt.version !== BROWSE_VERSION
+    const update = receipt !== undefined && !browseVersionAccepted(receipt.version)
     return {
       state: update ? `${status.text}; previous managed CLI ${receipt.version}` : status.text,
       action: update ? "Update" : "Configure",
@@ -263,9 +266,10 @@ export const configureBrowse = Effect.fn("configureBrowse")(
         `could not run ${PACKAGE} with ${runner} (exit ${versionResult.exitCode})${detail ? `: ${detail}` : ""}`,
       )
     }
-    if (versionResult.stdout.trim() !== BROWSE_VERSION)
+    const resolved = versionResult.stdout.trim()
+    if (!browseVersionAccepted(resolved))
       return failure(
-        `the ${runner} command did not resolve the exact CLI version ${BROWSE_VERSION}`,
+        `the ${runner} command did not resolve a CLI version inside ${BROWSE_SPECIFIER}${resolved === "" ? "" : ` (got ${resolved})`}`,
       )
     const versionLine = present(`${NAME}: verified CLI ${PACKAGE} with ${runner}`)
     const prior = yield* readBrowsePairing(env)
@@ -382,7 +386,7 @@ export const configureBrowse = Effect.fn("configureBrowse")(
       }
     const file = receiptFile(env)
     const { text } = plan.receipt
-    const record = { version: BROWSE_VERSION }
+    const record = { version: resolved }
     const saved =
       text === undefined
         ? (yield* readJsonObjectSnapshot(file)).text === undefined &&

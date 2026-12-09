@@ -11424,30 +11424,58 @@ var init_settings = __esm(() => {
 var pi_packages_default;
 var init_pi_packages = __esm(() => {
   pi_packages_default = {
-    "pi-provider-kimi-code": "0.6.14",
-    "@tintinweb/pi-subagents": "0.26.3",
-    "billion-context": "0.1.219",
-    "@juicesharp/rpiv-todo": "2.16.0",
-    "@juicesharp/rpiv-ask-user-question": "2.16.0",
-    "@aliou/pi-processes": "0.14.0",
-    "pi-web-kit": "0.5.0",
-    "@ff-labs/pi-fff": "0.11.0",
-    "@opencode/browse": "0.3.1",
-    "@z_ai/mcp-server": "0.1.6"
+    "pi-provider-kimi-code": "^0.6.0",
+    "@tintinweb/pi-subagents": "^0.26.0",
+    "billion-context": "^0.1.0",
+    "@juicesharp/rpiv-todo": "^2.0.0",
+    "@juicesharp/rpiv-ask-user-question": "^2.0.0",
+    "@aliou/pi-processes": "^0.14.0",
+    "pi-web-kit": "^0.5.0",
+    "@ff-labs/pi-fff": "^0.11.0",
+    "@opencode/browse": "^0.3.0",
+    "@z_ai/mcp-server": "^0.1.0"
   };
 });
 
-var PI_PACKAGE_VERSIONS, piPackageSource = (name) => `npm:${name}@${PI_PACKAGE_VERSIONS[name]}`;
+var CARET, RELEASE, numbers = (text) => text.split(".").map(Number), sharedParts = ([major = 0, minor = 0]) => major > 0 ? 1 : minor > 0 ? 2 : 3, commandSpecifier = (range) => {
+  const version = CARET.exec(range)?.[1];
+  if (version === undefined)
+    return range;
+  const floor = numbers(version);
+  const shared = sharedParts(floor);
+  return floor.slice(shared).some((part) => part !== 0) ? range : floor.slice(0, shared).join(".");
+}, inRange = (version, range) => {
+  if (!RELEASE.test(version))
+    return false;
+  const caret = CARET.exec(range)?.[1];
+  const text = caret ?? range;
+  if (!/^\d+(?:\.\d+){0,2}$/.test(text))
+    return false;
+  const parts = numbers(text);
+  const floor = [...parts, 0, 0].slice(0, 3);
+  const shared = caret === undefined ? parts.length : sharedParts(floor);
+  const release = numbers(version);
+  const differs = release.findIndex((part, index) => part !== floor[index]);
+  const sameLine = floor.slice(0, shared).every((part, index) => release[index] === part);
+  return sameLine && (differs === -1 || (release[differs] ?? 0) > (floor[differs] ?? 0));
+};
+var init_version_range = __esm(() => {
+  CARET = /^\^(\d+\.\d+\.\d+)$/;
+  RELEASE = /^\d+\.\d+\.\d+$/;
+});
+
+var PI_PACKAGE_VERSIONS, piPackageSpecifier = (name) => commandSpecifier(PI_PACKAGE_VERSIONS[name]), piPackageSource = (name) => `npm:${name}@${piPackageSpecifier(name)}`;
 var init_pi_packages2 = __esm(() => {
   init_pi_packages();
+  init_version_range();
   PI_PACKAGE_VERSIONS = pi_packages_default;
 });
 
 var pypi_packages_default;
 var init_pypi_packages = __esm(() => {
   pypi_packages_default = {
-    "browser-use": "1.0.9",
-    "minimax-coding-plan-mcp": "0.0.5"
+    "browser-use": ">=1.0.0,<2.0.0",
+    "minimax-coding-plan-mcp": ">=0.0.5,<0.0.6"
   };
 });
 
@@ -11461,14 +11489,14 @@ var CAPABILITY_FORMS, BILLION_CONTEXT_FILE = "~/.config/billion-context/billion-
   `--registry=${NPM_REGISTRY}`,
   ...name.startsWith("@") ? [`--${name.slice(0, name.indexOf("/"))}:registry=${NPM_REGISTRY}`] : [],
   "-y",
-  `${name}@${PI_PACKAGE_VERSIONS[name]}`,
+  `${name}@${piPackageSpecifier(name)}`,
   ...rest
 ], BROWSE_MCP_SERVER, BROWSER_USE_PACKAGE = "browser-use", BROWSER_USE_SERVER = "browser_use", BROWSER_USE_TOOLS, BROWSER_USE_ALL_TOOLS, PYPI_INDEX = "https://pypi.org/simple", uvxServerArgs = (name, rest) => [
   "--no-config",
   "--default-index",
   PYPI_INDEX,
   "--from",
-  `${name}==${PYPI_PACKAGE_VERSIONS[name]}`,
+  `${name}${PYPI_PACKAGE_VERSIONS[name]}`,
   ...rest
 ], BROWSER_SERVER_COMMAND = "browser-server", BROWSER_USE_MCP_SERVER, BROWSE_MINIMUM_NODE, CHROMIUM_FIX = "set HOLYAGENT_CHROMIUM_PATH to a Chromium executable, or put a Playwright Chromium build in the folder PLAYWRIGHT_BROWSERS_PATH names (PLAYWRIGHT_BROWSERS_PATH=<folder> uvx playwright install chromium)", MINIMAX_MCP_PACKAGE = "minimax-coding-plan-mcp", MINIMAX_KEY_ENV = "MINIMAX_API_KEY", MINIMAX_MCP_SERVER, ZAI_VISION_PACKAGE = "@z_ai/mcp-server", ZAI_KEY_ENV = "ZAI_API_KEY", ZAI_VISION_MINIMUM_NODE, zaiRemote = (name, path, description) => ({
   name,
@@ -19050,8 +19078,8 @@ var init_json_file = __esm(() => {
 });
 
 import { isAbsolute as isAbsolute8, join as join24 } from "path";
-var BROWSE_VERSION, BROWSE_COMMAND, browseRunnerCommand = (runner, operation) => {
-  const spec = `${BROWSE_PACKAGE}@${BROWSE_VERSION}`;
+var BROWSE_RANGE, BROWSE_SPECIFIER, browseVersionAccepted = (version) => inRange(version, BROWSE_RANGE), BROWSE_COMMAND, browseRunnerCommand = (runner, operation) => {
+  const spec = `${BROWSE_PACKAGE}@${BROWSE_SPECIFIER}`;
   switch (runner) {
     case "bunx":
       return ["bunx", "--package", spec, "browse", operation];
@@ -19064,7 +19092,7 @@ var BROWSE_VERSION, BROWSE_COMMAND, browseRunnerCommand = (runner, operation) =>
   }
 }, browsePairCommand = (runner) => browseRunnerCommand(runner, "pair"), browsePairFix = (runner) => {
   const command = browsePairCommand(runner);
-  return command === undefined ? `use your package manager to run browse pair from ${BROWSE_PACKAGE}@${BROWSE_VERSION} (setup could not identify the runner)` : `run \`${command.join(" ")}\` and enter the code in the extension's options`;
+  return command === undefined ? `use your package manager to run browse pair from ${BROWSE_PACKAGE}@${BROWSE_SPECIFIER} (setup could not identify the runner)` : `run \`${command.join(" ")}\` and enter the code in the extension's options`;
 }, BROWSE_EXTENSION_STORE = "https://chromewebstore.google.com/detail/opencode-browse/mfnicocicmmlkpjnaffgihfjhdgjkdjg", BROWSE_PAIR_FIX, BROWSE_INSTALL_FIX, browseDataDirectory = (env) => {
   const home = firstNonEmpty2(env["OPENCODE_BROWSER_HOME"]);
   if (home !== undefined)
@@ -19201,10 +19229,12 @@ var init_browse = __esm(() => {
   init_dist();
   init_capabilities();
   init_pi_packages2();
+  init_version_range();
   init_environment2();
   init_json_file();
-  BROWSE_VERSION = PI_PACKAGE_VERSIONS[BROWSE_PACKAGE];
-  BROWSE_COMMAND = `npx -y ${BROWSE_PACKAGE}@${BROWSE_VERSION}`;
+  BROWSE_RANGE = PI_PACKAGE_VERSIONS[BROWSE_PACKAGE];
+  BROWSE_SPECIFIER = piPackageSpecifier(BROWSE_PACKAGE);
+  BROWSE_COMMAND = `npx -y ${BROWSE_PACKAGE}@${BROWSE_SPECIFIER}`;
   BROWSE_PAIR_FIX = browsePairFix("npm");
   BROWSE_INSTALL_FIX = `add the browse extension from ${BROWSE_EXTENSION_STORE}, then ${BROWSE_PAIR_FIX}`;
   Open = Record(String6, Unknown2);
@@ -21457,7 +21487,7 @@ ${result.stderr}`;
   const want = parseNpmSource(wanted);
   return listed.some((source) => {
     const found = parseNpmSource(source);
-    return found !== undefined && found.name === want?.name && found.version === want.version;
+    return found !== undefined && want !== undefined && found.name === want.name && found.version !== undefined && want.version !== undefined && (commandSpecifier(found.version) === want.version || inRange(found.version, want.version));
   });
 }, piInUse = (env, options = {}) => gen2(function* () {
   if (firstNonEmpty2(env["HOLYAGENT_HOST"]) === "pi")
@@ -21627,6 +21657,7 @@ var init_pi_check = __esm(() => {
   init_packages();
   init_pi_packages2();
   init_schema();
+  init_version_range();
   init_provider();
   init_filesystem();
   init_layout();
@@ -28526,7 +28557,7 @@ var init_browse_setup = __esm(() => {
   init_report2();
   init_shell2();
   init_load3();
-  PACKAGE = `${BROWSE_PACKAGE}@${BROWSE_VERSION}`;
+  PACKAGE = `${BROWSE_PACKAGE}@${BROWSE_SPECIFIER}`;
   Receipt = Struct({ version: String6.check(isPattern2(/^\d+\.\d+\.\d+$/)) });
   browseEnv = { OPENCODE_BROWSER_AUTO_UPDATE: "off" };
   planBrowse = fn2("planBrowse")(function* (env, packageRoot, platform = process.platform) {
@@ -28541,7 +28572,7 @@ var init_browse_setup = __esm(() => {
       const snapshot = yield* readJsonObjectSnapshot(receiptFile(env));
       const receipt = snapshot.text === undefined ? undefined : is2(Receipt)(snapshot.value) ? snapshot.value : yield* new SetupFailure({ message: "Invalid HolyAgent Browse setup receipt" });
       const next = state.state === "paired" ? "paired" : state.state === "installed" && state.installs.some(({ enabled }) => enabled) ? "pair" : "extension";
-      if (next === "paired" && receipt?.version === BROWSE_VERSION)
+      if (next === "paired" && receipt !== undefined && browseVersionAccepted(receipt.version))
         return {
           state: `${status.text}; ${PACKAGE} was previously verified by setup`,
           runner,
@@ -28558,7 +28589,7 @@ var init_browse_setup = __esm(() => {
           alreadyPaired: pairing.state === "paired",
           profiles
         };
-      const update = receipt !== undefined && receipt.version !== BROWSE_VERSION;
+      const update = receipt !== undefined && !browseVersionAccepted(receipt.version);
       return {
         state: update ? `${status.text}; previous managed CLI ${receipt.version}` : status.text,
         action: update ? "Update" : "Configure",
@@ -28587,8 +28618,9 @@ var init_browse_setup = __esm(() => {
       const detail = versionResult.stderr.split(/\r?\n/).map(plain).find((line) => /\b(?:error|failed|refusing)\b/i.test(line))?.trim().slice(0, 260);
       return failure(`could not run ${PACKAGE} with ${runner} (exit ${versionResult.exitCode})${detail ? `: ${detail}` : ""}`);
     }
-    if (versionResult.stdout.trim() !== BROWSE_VERSION)
-      return failure(`the ${runner} command did not resolve the exact CLI version ${BROWSE_VERSION}`);
+    const resolved = versionResult.stdout.trim();
+    if (!browseVersionAccepted(resolved))
+      return failure(`the ${runner} command did not resolve a CLI version inside ${BROWSE_SPECIFIER}${resolved === "" ? "" : ` (got ${resolved})`}`);
     const versionLine = present(`${NAME}: verified CLI ${PACKAGE} with ${runner}`);
     const prior = yield* readBrowsePairing(env);
     const targetLines = [];
@@ -28689,7 +28721,7 @@ var init_browse_setup = __esm(() => {
       };
     const file = receiptFile(env);
     const { text } = plan.receipt;
-    const record = { version: BROWSE_VERSION };
+    const record = { version: resolved };
     const saved = text === undefined ? (yield* readJsonObjectSnapshot(file)).text === undefined && (yield* writeJsonObject(file, record, { mode: 384 }).pipe(as2(true))) : yield* writeJsonObjectIfUnchanged(file, record, text, { mode: 384 });
     if (!saved)
       return failure("the HolyAgent Browse receipt changed; review setup again");
@@ -38380,7 +38412,7 @@ var BROWSER_SERVER_COMMANDS = [
     summary: "Run the headless screen capability's browser-use MCP server against a headless Chromium this command starts, then remove the Chromium and its temporary directories",
     notes: [
       "stdin, stdout and stderr are the MCP server's own, so a host runs this command as a stdio MCP server; the exit code is the server's",
-      "the server is `uvx` at the pin of pypi-packages.json with no uv config and the public PyPI index (see docs/pi/screen.md); telemetry is off and its state is temporary"
+      "the server is `uvx` at the version range of pypi-packages.json with no uv config and the public PyPI index (see docs/pi/screen.md); telemetry is off and its state is temporary"
     ],
     flags: {},
     stateless: true,
@@ -47610,8 +47642,8 @@ init_json_file();
 init_pi_check2();
 init_shell2();
 init_args();
-var RELEASE = String6.check(isPattern2(/^0\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/));
-var VERSION_RESPONSE = fromJsonString2(RELEASE);
+var RELEASE2 = String6.check(isPattern2(/^0\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/));
+var VERSION_RESPONSE = fromJsonString2(RELEASE2);
 var REGISTRY = "https://registry.npmjs.org/";
 var USAGE2 = "update [--version <0.x.y>] [--dry-run]";
 var failure2 = (message, result) => {
@@ -47622,7 +47654,7 @@ ${details}
 `, 1);
 };
 var updateInstallation = fn2("updateInstallation")(function* (env, requested, dryRun, installedPackageRoot) {
-  const target = requested === undefined ? undefined : yield* choiceFlag(RELEASE, "version", requested, USAGE2);
+  const target = requested === undefined ? undefined : yield* choiceFlag(RELEASE2, "version", requested, USAGE2);
   const shell = yield* Shell;
   if (isNone2(yield* shell.which("npm")))
     return failure2("npm was not found. Install Node.js and reopen your terminal.");

@@ -6,11 +6,14 @@ import { pathToFileURL } from "node:url"
 
 import { Effect } from "effect"
 
+import piPins from "../../../core/src/config/pi-packages.json" with { type: "json" }
+import { piPackageSource } from "../../src/config/pi-packages.ts"
 import { parsePatch } from "../../src/pi/codex/apply-patch.ts"
 import {
   actionJson,
   classify,
   isSafeCommand,
+  isStateOnlyTool,
   patchPaths,
   type PathHost,
   writeTrigger,
@@ -19,6 +22,46 @@ import {
 const ROOT = "/work/project"
 
 const bash = (command: string) => classify({ toolName: "bash", input: { command } }, ROOT)
+
+describe("state-only tools", () => {
+  const todo = "@juicesharp/rpiv-todo"
+  const floor = piPins[todo].slice(1)
+  const [major = 0] = floor.split(".").map(Number)
+  const nextLine = `${major + 1}.0.0`
+
+  test("a tool of its package inside the package's range is state-only, whatever spelling the source has", () => {
+    for (const source of [
+      piPackageSource(todo),
+      `npm:${todo}@${piPins[todo]}`,
+      `npm:${todo}@${floor}`,
+      `npm:${todo}@${major}.99.0`,
+    ])
+      expect(isStateOnlyTool("todo", source, false)).toBe(true)
+    expect(
+      isStateOnlyTool(
+        "ask_user_question",
+        piPackageSource("@juicesharp/rpiv-ask-user-question"),
+        false,
+      ),
+    ).toBe(true)
+  })
+
+  test("the next line, an unversioned source, another package, a git source, an MCP tool and a stranger are not", () => {
+    for (const source of [
+      `npm:${todo}@${nextLine}`,
+      `npm:${todo}`,
+      `npm:${todo}@latest`,
+      `npm:@ff-labs/pi-fff@${floor}`,
+      `git:github.com/juicesharp/rpiv-todo@${floor}`,
+      undefined,
+    ])
+      expect(isStateOnlyTool("todo", source, false)).toBe(false)
+    expect(isStateOnlyTool("todo", piPackageSource(todo), true)).toBe(false)
+    expect(isStateOnlyTool("shell", piPackageSource(todo), false)).toBe(false)
+    // A package's source does not carry over to the other state-only tool.
+    expect(isStateOnlyTool("ask_user_question", piPackageSource(todo), false)).toBe(false)
+  })
+})
 
 describe("shell commands", () => {
   test("a read-only safe command runs without review", () => {

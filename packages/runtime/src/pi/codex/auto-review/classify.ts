@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url"
 
 import { Effect } from "effect"
 
-import { type PiPackageName, piPackageSource } from "../../../config/pi-packages.ts"
+import { type PiPackageName, piPackageSourceMatches } from "../../../config/pi-packages.ts"
 import { READ_TOOLS } from "../../tools.ts"
 import { patchHeaderPaths } from "../apply-patch.ts"
 import { MAX_ACTION_STRING_TOKENS, truncateText } from "./transcript.ts"
@@ -474,10 +474,11 @@ const STATE_ONLY_TOOLS: ReadonlyMap<string, PiPackageName> = new Map([
 /**
  * Whether a registered tool is one of HolyAgent's state-only tools (the todo list and the question
  * to the user), which carry `readOnlyHint` so they are not reviewed. The tool must come from its
- * package at the pinned release (`source` is the package source Pi lists for it,
- * `npm:<name>@<pin>`) and belong to no MCP server, so a tool that merely shares the name earns
- * nothing. Subagents, workflows, process tools and code execution are not among them: they run
- * commands or other agents, whose model need not be the Codex one, and stay reviewed.
+ * package inside its minimum-version range (`source` is the package source Pi lists for it,
+ * `npm:<name>@<version>`: the range or an exact release in it) and belong to no MCP server, so a
+ * tool that merely shares the name earns nothing. Subagents, workflows, process tools and code
+ * execution are not among them: they run commands or other agents, whose model need not be the
+ * Codex one, and stay reviewed.
  */
 export const isStateOnlyTool = (
   toolName: string,
@@ -485,7 +486,7 @@ export const isStateOnlyTool = (
   mcp: boolean,
 ): boolean => {
   const name = STATE_ONLY_TOOLS.get(toolName)
-  return !mcp && name !== undefined && source === piPackageSource(name)
+  return !mcp && name !== undefined && source !== undefined && piPackageSourceMatches(name, source)
 }
 
 /**

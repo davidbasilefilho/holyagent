@@ -21,7 +21,7 @@ import { run } from "../src/cli/program.ts"
 import { HEADLESS_SCREEN_LINE, renderPrompt } from "../src/cli/report.ts"
 import type { Call } from "../src/cli/types.ts"
 import { BROWSE_PACKAGE, CAPABILITIES } from "../src/config/capabilities.ts"
-import { PI_PACKAGE_VERSIONS } from "../src/config/pi-packages.ts"
+import { PI_PACKAGE_VERSIONS, piPackageSpecifier } from "../src/config/pi-packages.ts"
 import { DEFAULT_CONFIG as EXECUTION, directiveFor } from "../src/domain/directive.ts"
 import { RoleTask } from "../src/domain/route.ts"
 import { bindSpecialist } from "../src/domain/specialists.ts"
@@ -481,8 +481,8 @@ describe("a screen specialist is not reused for work without the capability, and
   })
 })
 
-describe("the browse pin", () => {
-  test("is exact, from the table, and in the argument of the MCP server the capability registers", () => {
+describe("the browse range", () => {
+  test("is a minimum version from the table, and in the argument of the MCP server the capability registers", () => {
     const entryOf = CAPABILITIES.find((capability) => capability.name === "browser-use")
     const server = entryOf?.forms.normal
     expect(PI_PACKAGE_VERSIONS[BROWSE_PACKAGE]).toBe(piPins["@opencode/browse"])
@@ -496,7 +496,7 @@ describe("the browse pin", () => {
             "--registry=https://registry.npmjs.org/",
             "--@opencode:registry=https://registry.npmjs.org/",
             "-y",
-            `@opencode/browse@${piPins["@opencode/browse"]}`,
+            `@opencode/browse@${piPackageSpecifier(BROWSE_PACKAGE)}`,
             "mcp",
           ],
         },

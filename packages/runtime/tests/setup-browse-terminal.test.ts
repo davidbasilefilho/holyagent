@@ -19,7 +19,7 @@ import { browseRelaySafe, checkLocalBrowseRelay } from "../src/setup/browse-loca
 import {
   BROWSE_EXTENSION_IDS,
   BROWSE_EXTENSION_STORE,
-  BROWSE_VERSION,
+  BROWSE_RANGE,
   browserDirectories,
   browsePairingFile,
 } from "../src/setup/browse.ts"
@@ -103,7 +103,9 @@ const desktop = (respond?: (line: string) => void, defaultId = "google-chrome.de
     respond: (line) => {
       respond?.(line)
       return {
-        stdout: line.includes("/fake/bin/xdg-settings ") ? defaultId + "\n" : BROWSE_VERSION + "\n",
+        stdout: line.includes("/fake/bin/xdg-settings ")
+          ? defaultId + "\n"
+          : BROWSE_RANGE.slice(1) + "\n",
       }
     },
   })

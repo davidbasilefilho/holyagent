@@ -14,9 +14,11 @@ import {
   BROWSE_INSTALL_FIX,
   browsePairCommand,
   BROWSE_PAIR_FIX,
-  BROWSE_VERSION,
+  BROWSE_RANGE,
+  BROWSE_SPECIFIER,
   browseDataDirectory,
   browsePairingFile,
+  browseVersionAccepted,
   browserDirectories,
   describeBrowseState,
   describePairing,
@@ -140,11 +142,25 @@ describe("where browse keeps its pairings", () => {
     )
   })
 
-  test("the pinned release is the one the commands name", () => {
-    expect(BROWSE_VERSION).toBe(piPins["@opencode/browse"])
-    expect(BROWSE_COMMAND).toBe(`npx -y @opencode/browse@${piPins["@opencode/browse"]}`)
+  test("the minimum version is the range the commands name, without a caret", () => {
+    expect(BROWSE_RANGE).toBe(piPins["@opencode/browse"])
+    expect(BROWSE_SPECIFIER).not.toContain("^")
+    expect(BROWSE_COMMAND).toBe(`npx -y @opencode/browse@${BROWSE_SPECIFIER}`)
     expect(BROWSE_PAIR_FIX).not.toContain("browse install")
-    expect(BROWSE_PAIR_FIX).toContain(`--package=@opencode/browse@${BROWSE_VERSION} -- browse pair`)
+    expect(BROWSE_PAIR_FIX).toContain(
+      `--package=@opencode/browse@${BROWSE_SPECIFIER} -- browse pair`,
+    )
+  })
+
+  test("a release the CLI prints is accepted inside the range and refused outside it", () => {
+    const [major = 0, minor = 0, patch = 0] = BROWSE_RANGE.slice(1).split(".").map(Number)
+    expect(browseVersionAccepted(`${major}.${minor}.${patch}`)).toBe(true)
+    expect(browseVersionAccepted(`${major}.${minor}.${patch + 7}`)).toBe(true)
+    const next = major > 0 ? `${major + 1}.0.0` : `0.${minor + 1}.0`
+    expect(browseVersionAccepted(next)).toBe(false)
+    expect(browseVersionAccepted(`${major}.${minor}.${patch}-rc.1`)).toBe(false)
+    expect(browseVersionAccepted(BROWSE_RANGE)).toBe(false)
+    expect(browseVersionAccepted("")).toBe(false)
   })
 })
 
@@ -460,7 +476,7 @@ describe("holyagent doctor on browse", () => {
 })
 
 describe("holyagent setup on browse", () => {
-  const server = `npx --registry=https://registry.npmjs.org/ --@opencode:registry=https://registry.npmjs.org/ -y @opencode/browse@${piPins["@opencode/browse"]} mcp`
+  const server = `npx --registry=https://registry.npmjs.org/ --@opencode:registry=https://registry.npmjs.org/ -y @opencode/browse@${BROWSE_SPECIFIER} mcp`
 
   test("normal form, paired: says the form, the server the extension registers and the paired browser", async () => {
     await writeBrowsePairing(home)
@@ -563,7 +579,7 @@ describe("holyagent setup on browse", () => {
     await writeBrowsePairing(home)
     const lines = await report("headless", { HOLYAGENT_CHROMIUM_PATH: chromiumPath })
     expect(lines).toEqual([
-      `= browser-use: headless form; the extension registers \`uvx --no-config --default-index https://pypi.org/simple --from browser-use==${pypiPins["browser-use"]} browser-use --cli-mcp\` for screen specialists through \`holyagent browser-server\`, which starts the headless browser and stops it with the server and writes no file for it`,
+      `= browser-use: headless form; the extension registers \`uvx --no-config --default-index https://pypi.org/simple --from browser-use${pypiPins["browser-use"]} browser-use --cli-mcp\` for screen specialists through \`holyagent browser-server\`, which starts the headless browser and stops it with the server and writes no file for it`,
       `= browser-use: the headless browser is the Chromium at ${chromiumPath}`,
     ])
   })
@@ -627,17 +643,17 @@ test.each([
   [
     "C:/Users/person/AppData/Local/Temp/bunx-1275120565-holyagent@dev/node_modules/holyagent",
     "bunx",
-    ["bunx", "--package", `@opencode/browse@${BROWSE_VERSION}`, "browse", "pair"],
+    ["bunx", "--package", `@opencode/browse@${BROWSE_SPECIFIER}`, "browse", "pair"],
   ],
   [
     "/home/person/.bun/install/cache/.bunx-1000/holyagent@dev/node_modules/holyagent",
     "bunx",
-    ["bunx", "--package", `@opencode/browse@${BROWSE_VERSION}`, "browse", "pair"],
+    ["bunx", "--package", `@opencode/browse@${BROWSE_SPECIFIER}`, "browse", "pair"],
   ],
   [
     "/home/person/.bun/install/global/node_modules/holyagent",
     "bunx",
-    ["bunx", "--package", `@opencode/browse@${BROWSE_VERSION}`, "browse", "pair"],
+    ["bunx", "--package", `@opencode/browse@${BROWSE_SPECIFIER}`, "browse", "pair"],
   ],
   [
     "/home/person/.npm/_npx/abc/node_modules/holyagent",
@@ -646,7 +662,7 @@ test.each([
       "npm",
       "exec",
       "--yes",
-      `--package=@opencode/browse@${BROWSE_VERSION}`,
+      `--package=@opencode/browse@${BROWSE_SPECIFIER}`,
       "--",
       "browse",
       "pair",
@@ -655,7 +671,7 @@ test.each([
   [
     "/home/person/.local/share/mise/installs/npm-holyagent/0.4.0/lib/node_modules/holyagent",
     "mise",
-    ["mise", "exec", `npm:@opencode/browse@${BROWSE_VERSION}`, "--", "browse", "pair"],
+    ["mise", "exec", `npm:@opencode/browse@${BROWSE_SPECIFIER}`, "--", "browse", "pair"],
   ],
   ["/custom/location/node_modules/holyagent", "unknown", undefined],
 ] as const)(

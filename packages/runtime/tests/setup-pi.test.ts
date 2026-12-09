@@ -13,7 +13,7 @@ import {
   formNeeds,
 } from "../src/config/capabilities.ts"
 import { piPackages } from "../src/config/packages.ts"
-import { PI_PACKAGE_VERSIONS, piPackageSource } from "../src/config/pi-packages.ts"
+import { piPackageSource } from "../src/config/pi-packages.ts"
 import { defaultConfig } from "../src/config/schema.ts"
 import { doctor } from "../src/setup/doctor.ts"
 import { chooseForm } from "../src/setup/form.ts"
@@ -741,7 +741,7 @@ describe("holyagent doctor, capabilities", () => {
 
     test("a missing command and a missing package are named together, with the way to fix each", async () => {
       expect(await probe(ENTRY, "normal", [], [])).toBe(
-        "FAIL pi capability made-up: needs madeup on PATH; install madeup with your package manager; npm:pi-web-kit@0.5.0 is not listed in the packages of /pi/settings.json; install it with `pi install npm:pi-web-kit@0.5.0`, or re-run `holyagent setup`",
+        `FAIL pi capability made-up: needs madeup on PATH; install madeup with your package manager; ${piPackageSource("pi-web-kit")} is not listed in the packages of /pi/settings.json; install it with \`pi install ${piPackageSource("pi-web-kit")}\`, or re-run \`holyagent setup\``,
       )
     })
 
@@ -759,13 +759,13 @@ describe("holyagent doctor, capabilities", () => {
     test("fff is healthy where its native library has a build, and a note that fails nothing where it has none", async () => {
       const entry = CAPABILITIES.find((capability) => capability.name === "fff")
       if (entry === undefined) throw new Error("no fff capability")
-      const source = "npm:@ff-labs/pi-fff@0.11.0"
+      const source = piPackageSource("@ff-labs/pi-fff")
       for (const form of ["normal", "headless"] as const) {
         expect(await probe(entry, form, [source], [], "linux-arm64")).toBe(
           `ok   pi capability fff: ${form} form, both, 1 package listed at its pin`,
         )
         expect(await probe(entry, form, [], [], "linux-x64")).toStartWith(
-          "FAIL pi capability fff: npm:@ff-labs/pi-fff@0.11.0 is not listed",
+          `FAIL pi capability fff: ${source} is not listed`,
         )
         // Not listed is fine where Pi keeps its own find and grep: nothing is expected of it.
         expect(await probe(entry, form, [], [], "freebsd-x64")).toBe(
@@ -789,7 +789,7 @@ describe("holyagent doctor, capabilities", () => {
     })
 
     test("a present command and a listed package are healthy, and the form decides what is expected", async () => {
-      expect(await probe(ENTRY, "normal", ["npm:pi-web-kit@0.5.0"], ["madeup"])).toBe(
+      expect(await probe(ENTRY, "normal", [piPackageSource("pi-web-kit")], ["madeup"])).toBe(
         "ok   pi capability made-up: normal form, both, 1 package listed at its pin",
       )
       expect(await probe(ENTRY, "headless", [], ["madeup"])).toBe(
@@ -1034,9 +1034,7 @@ describe("holyagent setup, Pi packages", () => {
     await write(globalSettings(), { packages: [SOURCE, ...DEFAULT_SOURCES, legacy] })
     const shell = withPi()
     const report = await runSetup(shell)
-    expect(piCommands(shell)).toEqual([
-      `pi install npm:pi-web-kit@${PI_PACKAGE_VERSIONS["pi-web-kit"]}`,
-    ])
+    expect(piCommands(shell)).toEqual([`pi install ${piPackageSource("pi-web-kit")}`])
     expect(
       piStep(report).some((line) =>
         line.includes("legacy package registration has no ownership receipt"),

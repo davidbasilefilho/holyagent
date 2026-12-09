@@ -1,6 +1,6 @@
 import { BILLION_CONTEXT_GUARDRAILS_FILE } from "../pi/bash/guardrails.ts"
 import { FFF_NATIVE_HOSTS, FFF_OVERRIDE_SETTINGS } from "../pi/fff/settings.ts"
-import { PI_PACKAGE_VERSIONS, type PiPackageName } from "./pi-packages.ts"
+import { type PiPackageName, piPackageSpecifier } from "./pi-packages.ts"
 import { PYPI_PACKAGE_VERSIONS, type PypiPackageName } from "./pypi-packages.ts"
 import type { PiProvider } from "./schema.ts"
 
@@ -15,7 +15,7 @@ export type CapabilityForm = (typeof CAPABILITY_FORMS)[number]
 
 /**
  * An MCP server a capability adds to Pi's own MCP extension. The HolyAgent extension registers it
- * (`pi.registerMcpServer`) in the sessions that use it, so it always runs at the pin of the build
+ * (`pi.registerMcpServer`) in the sessions that use it, so it always runs at the range of the build
  * and writes no file of the user's.
  */
 export interface McpServer {
@@ -68,9 +68,12 @@ export interface ProviderMcpServer {
       }
 }
 
-/** What a capability installs in one form: Pi packages (by npm name, pinned) and MCP servers. */
+/**
+ * What a capability installs in one form: Pi packages (by npm name, with a minimum version) and MCP
+ * servers.
+ */
 export interface FormContent {
-  /** The Pi packages the form loads; their versions are the pins of `pi-packages.json`. */
+  /** The Pi packages the form loads; their versions are the ranges of `pi-packages.json`. */
   readonly packages: ReadonlyArray<PiPackageName>
   /** The MCP servers the form adds, registered by the extension; empty for most capabilities. */
   readonly mcpServers: ReadonlyArray<McpServer>
@@ -317,9 +320,9 @@ export const CUA_DRIVER_SERVER: McpServer = {
 }
 
 /**
- * The npm package of opencode browse, the MCP server of the `browser-use` capability. It is pinned
- * in `pi-packages.json` with the Pi packages, so the updater moves it, but Pi does not install it:
- * the MCP server runs it through `npx` at that exact release.
+ * The npm package of opencode browse, the MCP server of the `browser-use` capability. Its minimum
+ * version is in `pi-packages.json` with the Pi packages, so the updater moves it, but Pi does not
+ * install it: the MCP server runs it through `npx` at the newest release of that range.
  */
 export const BROWSE_PACKAGE = "@opencode/browse" as const satisfies PiPackageName
 
@@ -337,9 +340,11 @@ export const BROWSE_TOOLS: ReadonlyArray<string> = [`mcp__${BROWSE_SERVER}__*`]
 export const NPM_REGISTRY = "https://registry.npmjs.org/"
 
 /**
- * The arguments of `npx` for an exact release of a pinned package: the public registry for the
+ * The arguments of `npx` for a package at its minimum-version range: the public registry for the
  * package's scope and for everything else (a scope's own `@scope:registry` line of an `.npmrc`
- * outranks the plain one), `-y`, the package at its pin, then `rest` for the package.
+ * outranks the plain one), `-y`, the package at the shell-safe form of its range ({@link
+ * piPackageSpecifier}, which `npx` resolves to the newest release inside it), then `rest` for the
+ * package.
  */
 export const npxServerArgs = (
   name: PiPackageName,
@@ -350,11 +355,11 @@ export const npxServerArgs = (
     ? [`--${name.slice(0, name.indexOf("/"))}:registry=${NPM_REGISTRY}`]
     : []),
   "-y",
-  `${name}@${PI_PACKAGE_VERSIONS[name]}`,
+  `${name}@${piPackageSpecifier(name)}`,
   ...rest,
 ]
 
-/** The `browse` MCP server at the pinned release: `npx -y @opencode/browse@<pin> mcp`. */
+/** The `browse` MCP server at its range: `npx -y @opencode/browse@<range> mcp`. */
 export const BROWSE_MCP_SERVER: McpServer = {
   name: BROWSE_SERVER,
   command: "npx",
@@ -363,8 +368,8 @@ export const BROWSE_MCP_SERVER: McpServer = {
 
 /**
  * The PyPI package of the browser-use MCP server, the headless form of the `browser-use`
- * capability. It is pinned in `pypi-packages.json`, so the updater moves it; the MCP server runs it
- * through `uvx` at that exact release.
+ * capability. Its minimum version is in `pypi-packages.json`, so the updater moves it; the MCP
+ * server runs it through `uvx` at the newest release of that range.
  */
 export const BROWSER_USE_PACKAGE = "browser-use" as const satisfies PypiPackageName
 
@@ -396,9 +401,9 @@ export const BROWSER_USE_ALL_TOOLS: ReadonlyArray<string> = [`mcp__${BROWSER_USE
 export const PYPI_INDEX = "https://pypi.org/simple"
 
 /**
- * The arguments of `uvx` for an exact release of a pinned PyPI package: no uv config file, the
- * public index as the only default, the package at its pin, then `rest` (the program of the package
- * and its arguments).
+ * The arguments of `uvx` for a PyPI package at its minimum-version range: no uv config file, the
+ * public index as the only default, the package with both bounds of its range as one argument that
+ * no shell reads, then `rest` (the program of the package and its arguments).
  */
 export const uvxServerArgs = (
   name: PypiPackageName,
@@ -408,7 +413,7 @@ export const uvxServerArgs = (
   "--default-index",
   PYPI_INDEX,
   "--from",
-  `${name}==${PYPI_PACKAGE_VERSIONS[name]}`,
+  `${name}${PYPI_PACKAGE_VERSIONS[name]}`,
   ...rest,
 ]
 
@@ -420,8 +425,8 @@ export const uvxServerArgs = (
 export const BROWSER_SERVER_COMMAND = "browser-server"
 
 /**
- * The browser-use MCP server at the pinned release: `uvx --no-config --default-index <PyPI> --from
- * browser-use==<pin> browser-use --cli-mcp`. It attaches to the Chromium that `holyagent
+ * The browser-use MCP server at its range: `uvx --no-config --default-index <PyPI> --from
+ * browser-use<range> browser-use --cli-mcp`. It attaches to the Chromium that `holyagent
  * browser-server` starts ({@link McpServer.launchesChromium}).
  */
 export const BROWSER_USE_MCP_SERVER: McpServer = {
@@ -443,8 +448,9 @@ export const CHROMIUM_FIX =
 
 /**
  * The PyPI package of MiniMax's official Token Plan MCP server (`web_search`, `understand_image`;
- * https://platform.minimax.io/docs/guides/token-plan-mcp-guide). It is pinned in
- * `pypi-packages.json`, so the updater moves it, and runs through `uvx` at that exact release.
+ * https://platform.minimax.io/docs/guides/token-plan-mcp-guide). Its minimum version is in
+ * `pypi-packages.json`, so the updater moves it, and it runs through `uvx` at the newest release of
+ * that range.
  */
 export const MINIMAX_MCP_PACKAGE = "minimax-coding-plan-mcp" as const satisfies PypiPackageName
 
@@ -454,10 +460,7 @@ export const MINIMAX_MCP_PACKAGE = "minimax-coding-plan-mcp" as const satisfies 
  */
 export const MINIMAX_KEY_ENV = "MINIMAX_API_KEY"
 
-/**
- * MiniMax's official Token Plan MCP server at the pinned release, with the key from the
- * environment.
- */
+/** MiniMax's official Token Plan MCP server at its range, with the key from the environment. */
 export const MINIMAX_MCP_SERVER: ProviderMcpServer = {
   name: "holyagent_minimax",
   description:
@@ -474,7 +477,7 @@ export const MINIMAX_MCP_SERVER: ProviderMcpServer = {
 
 /**
  * The npm package of Z.ai's official Vision MCP server
- * (https://docs.z.ai/devpack/mcp/vision-mcp-server), pinned in `pi-packages.json`.
+ * (https://docs.z.ai/devpack/mcp/vision-mcp-server), versioned in `pi-packages.json`.
  */
 export const ZAI_VISION_PACKAGE = "@z_ai/mcp-server" as const satisfies PiPackageName
 
@@ -500,8 +503,8 @@ const zaiRemote = (name: string, path: string, description: string): ProviderMcp
 })
 
 /**
- * Z.ai's official Vision MCP server (image, screenshot, diagram and video understanding) at the
- * pinned release.
+ * Z.ai's official Vision MCP server (image, screenshot, diagram and video understanding) at its
+ * range.
  */
 export const ZAI_VISION_MCP_SERVER: ProviderMcpServer = {
   name: "holyagent_zai_vision",
@@ -578,7 +581,8 @@ const providerServerForm = (
  * Every optional capability, in the order their packages load. Adding a capability is adding one
  * entry here: `pi.features`, the package selection, the tool settings and tool lists, the setup
  * flag and screen row, and doctor's lines all read this list. Package versions are not written
- * here: a package is named, and `pi-packages.json` (moved by `mise run deps:update`) pins it.
+ * here: a package is named, and `pi-packages.json` (moved by `mise run deps:update`) gives its
+ * minimum version.
  */
 export const CAPABILITIES = [
   {
@@ -640,7 +644,7 @@ export const CAPABILITIES = [
   {
     name: "processes",
     feature: "processes",
-    // The pinned package explicitly supports macOS and Linux, not native Windows.
+    // The package explicitly supports macOS and Linux, not native Windows.
     supportedPlatforms: ["darwin", "linux"],
     description: "Gives the root tools for background processes (@aliou/pi-processes)",
     skills: [],
