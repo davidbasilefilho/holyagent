@@ -5,7 +5,7 @@
   "roleTask": "Reviewer.code",
   "slug": "audit-holyagent-s-agent-harness-code-for",
   "objective": "Audit HolyAgent's agent harness code for patterns written for older models, following the claude-api harness-audit guide, and propose concrete edits.",
-  "state": "Ready",
+  "state": "Running",
   "scope": [
     "packages/runtime/src (hooks, CLI, setup, Pi root prompt assembly in packages/runtime/src/pi, injected session-start and reminder text, agent frontmatter generation including tools and disallowedTools lists, model and effort routing, compaction and context handling) and packages/integrations/{claude,pi}/build.ts"
   ],
@@ -37,5 +37,10 @@
   "serves": [
     "c1"
   ],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "high",
+    "startedAt": "2026-12-09T17:34:51.154Z"
+  },
   "createdAt": "2026-12-09T17:34:48.360Z"
 }
