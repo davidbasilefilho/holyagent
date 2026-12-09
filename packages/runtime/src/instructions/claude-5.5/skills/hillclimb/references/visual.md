@@ -1,6 +1,6 @@
 # Visual iteration
 
-For visual work, compare captures at the same viewport, state and interaction input. Inspect contrast, alignment, readability and applicable accessibility or interaction. Say what the visible change does for the intended result. A pixel difference alone does not establish improvement. For original visuals, use the brief and platform criteria as the target when there is no reference image.
+For visual work, compare captures at the same viewport, state and interaction input. Inspect contrast, alignment, readability and applicable accessibility or interaction. Say what the visible change does for the intended result. Judge each trial on the platform design skill's named quality axes, say which axis the visible change improves, and confirm that no named axis regressed. A pixel difference alone does not establish improvement. For original visuals, use the brief and platform criteria as the target when there is no reference image.
 
 For visual work, preserve the original revision, captures and conditions before editing. Compare the final relevant revision through the real interaction. Use video when it clarifies motion. Recheck intermediate revisions only when evidence or risk changes. Use a qualified or independent <!-- holyagent-only -->specialist<!-- /holyagent-only --><!-- standalone-only -->reviewer<!-- /standalone-only --> when required. Name unavailable evidence and bind acceptance to the tested revision.
 

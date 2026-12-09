@@ -16,7 +16,7 @@ A discrepancy is judged by this definition:
 
 <!-- materiality -->
 
-Where to look. Call the tools from codemode scripts. The T3 Code tools below exist only when T3 Code's preview and device tools are enabled, so confirm a name with `searchTools()` or `describeTool()` before relying on it, since names differ across T3 versions. The tool descriptions hold each argument's rules. <!-- K28, K36 -->
+Where to look. Call the tools from codemode scripts. The T3 Code tools below exist only when T3 Code's preview and device tools are enabled, so confirm a name with `searchTools()` or `describeTool()` before relying on it, since names differ across T3 versions. The tool descriptions hold each argument's rules. Without these tools, use the host's own browser, device or capture tools, and otherwise the record's capture and input commands. <!-- K28, K36 -->
 
 - Web: the record's web target, through T3 Code's integrated browser: `preview_open` and `preview_navigate`, `preview_snapshot` (accessibility tree with console and network entries, and a screenshot), `preview_act` (click, type, hover, select, drag, press, scroll, upload), `preview_resize` for viewports, `preview_set_appearance` for light and dark, and `preview_wait_for` after navigation. Open your own tab when other specialists browse in parallel: `preview_open` with `reuseExistingTab=false`, then pass the `tabId` it returns, when its description lists them.
 - TUI: the terminal frames the record's capture command produces.

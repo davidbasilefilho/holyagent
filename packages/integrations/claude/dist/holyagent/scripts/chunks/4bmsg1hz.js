@@ -95,15 +95,15 @@ class InstructionsError extends TaggedError("InstructionsError") {
 
 var SKILL_DESCRIPTIONS = {
   babysit: "Use when a finished change must reach its destination, and right after pushing it, opening or updating its pull request, or merging it, without waiting to be asked. Proves the change, opens the pull request and brings it to merge-ready, following its automated checks and reviews, and takes over a pull request someone else opened with credit to its author. It merges only when the user's words authorize it, then confirms that the merge produced what was expected, such as a release or package. Not for running tests while the change is still being written.",
-  "desktop-design": "Use when building, changing or reviewing a native desktop app on Windows, macOS or GNOME: window layout and resizing, menus and toolbars, keyboard and pointer interaction, theming and accessibility. Holds the desktop checklist and visual acceptance criteria, judged on captures that keep the native window chrome. A website is web-design, a terminal app is tui-design and a phone or tablet app is mobile-design.",
+  "desktop-design": "Use when building, changing, polishing or reviewing a native desktop app on Windows, macOS or GNOME, or one on another desktop or built with a cross-platform toolkit: window layout and resizing, composition and spacing, menus and toolbars, keyboard and pointer interaction, theming and accessibility, including a request to improve any of these. Holds the desktop checklist and the named quality axes a visual iteration judges, on captures that keep the native window chrome. A website is web-design, a terminal app is tui-design and a phone or tablet app is mobile-design.",
   "dev-server": "Use when visual work needs something running to look at: a web build or served static site, a terminal UI, a desktop app, or an Android or iOS app. Starts or reuses one capturable render target per platform for the whole piece of visual work, and records how to reach and stop it or which prerequisite is missing. It runs the target; the platform design skills hold the checklist to judge it by.",
-  hillclimb: 'Use when work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate), without waiting to be asked, and whenever the user names it ("hillclimb", "iterate"). Fixes the criterion and the check first, then tries small reversible changes and keeps only what the same kind of evidence shows is better; a domain reference or technique loads only when it applies. Not for ordinary building, fixing, writing or research, or a single change and check, which stay direct. It holds the iteration loop; the platform design skills hold the visual checklist.',
+  hillclimb: 'Use when work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate), without waiting to be asked, and whenever the user names it ("hillclimb", "iterate") or asks to improve something, briefly or by naming qualities, which it expands into its full scope, criteria and separate goals without asking the user to spell them out. Fixes the criterion and the check first, then tries small reversible changes and keeps only what the same kind of evidence shows is better, whether results are measured or observed; a domain reference or technique loads only when it applies. Serves an agent iterating on its own work or orchestrating others, inside HolyAgent or not. Not for ordinary building, fixing, writing or research, or a single change and check, which stay direct. It holds the iteration loop; the platform design skills hold the visual checklist.',
   "instruction-writing": "Use when writing, changing or reviewing text that a model will read: prompts, system prompts, skills and their descriptions, agent and subagent instructions, AGENTS.md or CLAUDE.md files, workflow guidance, and the briefs given to other agents. Holds the writing rules for that text. Not for code comments or documentation written for people.",
-  "mobile-design": "Use when building, changing or reviewing an iOS, iPadOS or Android app: screen layout, touch targets, gestures, safe areas, navigation and accessibility on phone and tablet. Holds the mobile checklist and visual acceptance criteria for each OS, judged on captures at the required sizes. A responsive website is web-design and a native desktop app is desktop-design.",
+  "mobile-design": "Use when building, changing, polishing or reviewing an iOS, iPadOS or Android app: screen layout, composition and spacing, touch targets, gestures, safe areas, navigation, reactive data and accessibility on phone and tablet, including a request to improve any of these. Holds the mobile checklist and the named quality axes a visual iteration judges for each OS, on captures at the required sizes. A responsive website is web-design and a native desktop app is desktop-design.",
   "state-mode": "Use before a clone's first Intent, and when resuming or handing off work, to choose and record where HolyAgent's persistent task state lives (a separate state branch, the work branches or local only) and to keep Intents and Assignments durable across sessions and harnesses. It covers where state is stored, not what an Intent contains.",
-  "tui-design": "Use when building, changing or reviewing a terminal UI or interactive command-line tool: full-screen layout, keyboard navigation and focus, resize, color and glyph handling, accessibility and piped output. Holds the terminal checklist, judged on text and image frames of the running program. A graphical app is web-design, desktop-design or mobile-design.",
+  "tui-design": "Use when building, changing, polishing or reviewing a terminal UI or a command-line tool's terminal output, interactive or not: full-screen layout and spacing, keyboard navigation and focus, resize, color and glyph handling, accessibility and piped output, including a request to improve any of these. Holds the terminal checklist and the named quality axes a visual iteration judges, on text and image frames of the running program. A graphical app is web-design, desktop-design or mobile-design.",
   "user-busy": "Use when the user says they are away, unavailable or busy, or asks not to be interrupted or asked questions. Keeps authorized work moving without questions: settles each decision on the recommended default, parks actions that need their approval, and records every default, parked action and blocker for their return.",
-  "web-design": "Use when building, changing or reviewing a website or web app: page layout, responsive behavior, components, forms, navigation, semantics and accessibility. Holds the web checklist and visual acceptance criteria, judged on the rendered page at each size and state. A phone or tablet app is mobile-design, a native desktop app is desktop-design and a terminal app is tui-design."
+  "web-design": "Use when building, changing, polishing or reviewing a website or web app: page layout, composition, distribution and spacing, responsive behavior, components, forms, navigation, interactivity, optimistic and reactive data, semantics and accessibility for keyboard, pointer and screen reader, including a request to improve any of these. Holds the web checklist and the named quality axes a visual iteration judges, on the rendered page at each size and state. A phone or tablet app is mobile-design, a native desktop app is desktop-design and a terminal app is tui-design."
 };
 function withCatalogDescription(name, source) {
   const description = SKILL_DESCRIPTIONS[name];
@@ -192,13 +192,13 @@ var OWNED_SKILLS = [
   {
     name: "dev-server",
     standalone: "design",
-    when: "visual work needs a shared render target (a web app or served static build, a terminal UI, a desktop or mobile app)",
+    when: "the work builds, changes, polishes or reviews something that renders (a web app or served static build, a terminal UI, a desktop or mobile app), so judging it needs a running target to capture",
     roles: ["root", "Worker.operations"]
   },
   {
     name: "hillclimb",
     standalone: "iteration",
-    when: "the work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate) or the user names it (hillclimb, iterate); ordinary building, fixing, writing and a single change and check stay direct",
+    when: "the work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate) or the user asks to iterate, hillclimb, or improve or polish existing work, however briefly worded; ordinary building, fixing, writing and a single change and check stay direct",
     roles: [
       "root",
       "Worker.implementation",
@@ -230,25 +230,49 @@ var OWNED_SKILLS = [
     name: "web-design",
     standalone: "design",
     when: "the work builds, changes or reviews a website or web app",
-    roles: ["root", "Worker.visual", "Reviewer.visual"]
+    roles: [
+      "root",
+      "Worker.implementation",
+      "Worker.debugging",
+      "Worker.visual",
+      "Reviewer.visual"
+    ]
   },
   {
     name: "mobile-design",
     standalone: "design",
     when: "the work builds, changes or reviews an iOS, iPadOS or Android app",
-    roles: ["root", "Worker.visual", "Reviewer.visual"]
+    roles: [
+      "root",
+      "Worker.implementation",
+      "Worker.debugging",
+      "Worker.visual",
+      "Reviewer.visual"
+    ]
   },
   {
     name: "desktop-design",
     standalone: "design",
-    when: "the work builds, changes or reviews a native desktop app",
-    roles: ["root", "Worker.visual", "Reviewer.visual"]
+    when: "the work builds, changes or reviews a native desktop app or one built with a cross-platform toolkit",
+    roles: [
+      "root",
+      "Worker.implementation",
+      "Worker.debugging",
+      "Worker.visual",
+      "Reviewer.visual"
+    ]
   },
   {
     name: "tui-design",
     standalone: "design",
-    when: "the work builds, changes or reviews a terminal UI or interactive command-line tool",
-    roles: ["root", "Worker.visual", "Reviewer.visual"]
+    when: "the work builds, changes or reviews a terminal UI or a command-line tool's terminal output, interactive or not",
+    roles: [
+      "root",
+      "Worker.implementation",
+      "Worker.debugging",
+      "Worker.visual",
+      "Reviewer.visual"
+    ]
   }
 ];
 var STANDALONE_SKILLS = OWNED_SKILLS.filter((entry) => entry.standalone !== undefined).map((entry) => entry.name);

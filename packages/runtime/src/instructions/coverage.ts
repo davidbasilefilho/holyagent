@@ -51,7 +51,7 @@ const EXISTING_COVERAGE = {
     },
     "R-HILLCLIMB-STOP": {
       section: "skills/hillclimb/SKILL.md",
-      phrase: "after two consecutive trials without a meaningful gain",
+      phrase: "when further trials stop bringing a meaningful gain",
     },
     "R-HILLCLIMB-VISUAL": {
       section: "skills/hillclimb/references/visual.md",
@@ -416,7 +416,7 @@ const EXISTING_COVERAGE = {
     },
     "R-HILLCLIMB-STOP": {
       section: "skills/hillclimb/SKILL.md",
-      phrase: "after two consecutive trials without a meaningful gain",
+      phrase: "when further trials stop bringing a meaningful gain",
     },
     "R-HILLCLIMB-VISUAL": {
       section: "skills/hillclimb/references/visual.md",
@@ -800,7 +800,7 @@ const EXISTING_COVERAGE = {
     },
     "R-HILLCLIMB-STOP": {
       section: "skills/hillclimb/SKILL.md",
-      phrase: "after two consecutive trials without a meaningful gain",
+      phrase: "when further trials stop bringing a meaningful gain",
     },
     "R-HILLCLIMB-VISUAL": {
       section: "skills/hillclimb/references/visual.md",
@@ -1291,6 +1291,34 @@ const CONSOLIDATED = {
   "R-DOCLOOKUP": {
     section: "specialist/library-documentation.md",
     phrase: "run `holyagent doctor --fix` to install it, then continue",
+  },
+} as const satisfies Record<string, Coverage>
+
+/** The design core's named quality axes and the hillclimb rules that judge and expand them. */
+const QUALITY_AXES_COVERAGE = {
+  "R-DESIGN-COMPOSITION": {
+    section: "design-core/core.md",
+    phrase: "visual weight spread across the view on purpose",
+  },
+  "R-DESIGN-REACTIVE": {
+    section: "design-core/core.md",
+    phrase: "rolls back with an inline error and a way to retry",
+  },
+  "R-DESIGN-ACCESS": {
+    section: "design-core/core.md",
+    phrase: "by pointer alone where the platform has one, and with a screen reader",
+  },
+  "R-HILLCLIMB-QUALITIES": {
+    section: HILLCLIMB,
+    phrase: "each named quality is a user criterion with its own check",
+  },
+  "R-HILLCLIMB-EXPAND": {
+    section: HILLCLIMB,
+    phrase: "Expand a short request into its full criteria yourself",
+  },
+  "R-HILLCLIMB-QUALITY-LISTS": {
+    section: HILLCLIMB_REFERENCE("qualities"),
+    phrase: "A surface named without a narrower scope means all of it",
   },
 } as const satisfies Record<string, Coverage>
 
@@ -1989,6 +2017,7 @@ const KIMI_BASED = {
   ...DELIVERY_COVERAGE,
   ...ANSWER_COVERAGE,
   ...ORCHESTRATION_COVERAGE,
+  ...QUALITY_AXES_COVERAGE,
   ...PI_TOOL_NAMES,
   "R-PERFORMANCE-ROUTE": {
     section: "root/skills.md",
@@ -2031,6 +2060,7 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     ...DELIVERY_COVERAGE,
     ...ANSWER_COVERAGE,
     ...ORCHESTRATION_COVERAGE,
+    ...QUALITY_AXES_COVERAGE,
     ...PI_TOOL_NAMES,
     ...LIBRARIAN_WEB["claude-5.5"],
     ...reminder("claude-5.5"),
@@ -2044,6 +2074,7 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     ...DELIVERY_COVERAGE,
     ...ANSWER_COVERAGE,
     ...ORCHESTRATION_COVERAGE,
+    ...QUALITY_AXES_COVERAGE,
     ...PI_TOOL_NAMES,
     ...LIBRARIAN_WEB["gpt-6"],
     ...reminder("gpt-6"),
@@ -2057,6 +2088,7 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     ...DELIVERY_COVERAGE,
     ...ANSWER_COVERAGE,
     ...ORCHESTRATION_COVERAGE,
+    ...QUALITY_AXES_COVERAGE,
     ...PI_TOOL_NAMES,
     ...LIBRARIAN_WEB["gpt-6"],
     ...reminder("gpt-6.2"),
@@ -2083,6 +2115,7 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     ...DELIVERY_COVERAGE,
     ...ANSWER_COVERAGE,
     ...ORCHESTRATION_COVERAGE,
+    ...QUALITY_AXES_COVERAGE,
     ...PI_TOOL_NAMES,
     ...LIBRARIAN_WEB["kimi-k3.1"],
     ...reminder("kimi-k3.1"),

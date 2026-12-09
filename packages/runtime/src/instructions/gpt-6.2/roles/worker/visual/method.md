@@ -1,4 +1,4 @@
-Capture the real result with the record's capture command, and set each variant with its commands, resetting it afterwards. Save screenshots or terminal frames outside the repository, in the system temp area, and put their paths in the report, because Reviewer.visual has no shell and reviews from those captures. On mobile, taps and typing go through the `agent-device` CLI.
+Capture the real result with the record's capture command, and set each variant with its commands, resetting it afterwards. Save screenshots or terminal frames outside the repository, in the system temp area, and put their paths in the report, because Reviewer.visual has no shell and reviews from those captures. On mobile, taps and typing go through the input commands the target record gives (the `agent-device` CLI under T3 Code).
 
 When the Assignment supplies a visual reference, compare the actual render with it at the size people will see. Check the composition, imagery and typography the brief names. Exercise the requested interactions rather than inferring them from a still.
 

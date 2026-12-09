@@ -177,7 +177,11 @@ Every other finding is optional, as is anything already on the base.
 
 User and third-party skills remain available.
 Read the relevant skill file when your Assignment enters its situation, before acting on that part of the work and without waiting for the brief to name it; keep its rules for the rest of that work, and load each when several apply.
-- the work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate) or the user names it (hillclimb, iterate); ordinary building, fixing, writing and a single change and check stay direct: `${HOLYAGENT_PI_ROOT}/skills/gpt-6/hillclimb/SKILL.md`
+- the work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate) or the user asks to iterate, hillclimb, or improve or polish existing work, however briefly worded; ordinary building, fixing, writing and a single change and check stay direct: `${HOLYAGENT_PI_ROOT}/skills/gpt-6/hillclimb/SKILL.md`
+- the work builds, changes or reviews a website or web app: `${HOLYAGENT_PI_ROOT}/skills/gpt-6/web-design/SKILL.md`
+- the work builds, changes or reviews an iOS, iPadOS or Android app: `${HOLYAGENT_PI_ROOT}/skills/gpt-6/mobile-design/SKILL.md`
+- the work builds, changes or reviews a native desktop app or one built with a cross-platform toolkit: `${HOLYAGENT_PI_ROOT}/skills/gpt-6/desktop-design/SKILL.md`
+- the work builds, changes or reviews a terminal UI or a command-line tool's terminal output, interactive or not: `${HOLYAGENT_PI_ROOT}/skills/gpt-6/tui-design/SKILL.md`
 
 ## Headless screen
 
