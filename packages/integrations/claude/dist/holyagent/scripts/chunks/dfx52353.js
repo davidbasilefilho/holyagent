@@ -80,11 +80,11 @@ Bind the PR to its repository, source, base and exact head SHA. Read branch prot
 - If merge is not authorized, finish the in-scope head checks and reviews, then leave the PR open. Record the head and the missing authorization or other blocker. Do not claim post-merge work or wait for a merge the user did not request.
 - After an authorized merge, verify the resulting commit on the target ref. Use that exact merge or squash SHA for post-merge CI and every expected authorized release or other output. A confirmed merge is a transition, not completion when follow-up outputs are expected. Do not use the old PR head for post-merge verification.
 
-## State and handoff
+## <!-- holyagent-only -->State and handoff<!-- /holyagent-only --><!-- standalone-only -->Handoff<!-- /standalone-only -->
 
-Update the persisted Intent for durable changes in objective, constraints, contract or gate. Update affected Assignments for owner, execution state, blocker and material evidence. Preserve the recorded history.
+<!-- holyagent-only -->Update the persisted Intent for durable changes in objective, constraints, contract or gate. Update affected Assignments for owner, execution state, blocker and material evidence. Preserve the recorded history.
 
-If the turn cannot continue, use only authorized durable monitoring actually available. Record the responsible owner, repo, ref, SHA, expected checks or outputs, pending evidence and the completion condition in the affected Assignment or direct-work Intent. If no durable mechanism exists, report the blocker and say monitoring did not continue.
+<!-- /holyagent-only -->If the turn cannot continue, use only authorized durable monitoring actually available<!-- standalone-only -->, such as a scheduled task or a CI notification<!-- /standalone-only -->. Record the responsible owner, repo, ref, SHA, expected checks or outputs, pending evidence and the completion condition in <!-- holyagent-only -->the affected Assignment or direct-work Intent<!-- /holyagent-only --><!-- standalone-only -->a place the next session or the user will find, such as the pull request description or a handoff note<!-- /standalone-only -->. If no durable mechanism exists, report the blocker and say monitoring did not continue.
 `;
 
 class InstructionsError extends TaggedError("InstructionsError") {
@@ -96,9 +96,9 @@ class InstructionsError extends TaggedError("InstructionsError") {
 var SKILL_DESCRIPTIONS = {
   babysit: "Use when a finished change must reach its destination, and right after pushing it, opening or updating its pull request, or merging it, without waiting to be asked. Proves the change, opens the pull request and brings it to merge-ready, following its automated checks and reviews, and takes over a pull request someone else opened with credit to its author. It merges only when the user's words authorize it, then confirms that the merge produced what was expected, such as a release or package. Not for running tests while the change is still being written.",
   "desktop-design": "Use when building, changing or reviewing a native desktop app on Windows, macOS or GNOME: window layout and resizing, menus and toolbars, keyboard and pointer interaction, theming and accessibility. Holds the desktop checklist and visual acceptance criteria, judged on captures that keep the native window chrome. A website is web-design, a terminal app is tui-design and a phone or tablet app is mobile-design.",
-  "dev-server": "Use when visual work needs something running to look at: a web build or served static site, a terminal UI, a desktop app, or an Android or iOS app. Starts or reuses one capturable render target per platform that the visual specialists share, and records how to reach and stop it or which prerequisite is missing. It runs the target; the platform design skills hold the checklist to judge it by.",
+  "dev-server": "Use when visual work needs something running to look at: a web build or served static site, a terminal UI, a desktop app, or an Android or iOS app. Starts or reuses one capturable render target per platform for the whole piece of visual work, and records how to reach and stop it or which prerequisite is missing. It runs the target; the platform design skills hold the checklist to judge it by.",
   hillclimb: 'Use when work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate), without waiting to be asked, and whenever the user names it ("hillclimb", "iterate"). Fixes the criterion and the check first, then tries small reversible changes and keeps only what the same kind of evidence shows is better; a domain reference or technique loads only when it applies. Not for ordinary building, fixing, writing or research, or a single change and check, which stay direct. It holds the iteration loop; the platform design skills hold the visual checklist.',
-  "instruction-writing": "Use when writing, changing or reviewing text that a model will read: prompts, system prompts, skills and their descriptions, agent and subagent instructions, AGENTS.md or CLAUDE.md files, workflow guidance, and the briefs given to other agents. Holds the writing rules for that text and the briefing workflow for individual assignments. Not for code comments or documentation written for people.",
+  "instruction-writing": "Use when writing, changing or reviewing text that a model will read: prompts, system prompts, skills and their descriptions, agent and subagent instructions, AGENTS.md or CLAUDE.md files, workflow guidance, and the briefs given to other agents. Holds the writing rules for that text. Not for code comments or documentation written for people.",
   "mobile-design": "Use when building, changing or reviewing an iOS, iPadOS or Android app: screen layout, touch targets, gestures, safe areas, navigation and accessibility on phone and tablet. Holds the mobile checklist and visual acceptance criteria for each OS, judged on captures at the required sizes. A responsive website is web-design and a native desktop app is desktop-design.",
   "state-mode": "Use before a clone's first Intent, and when resuming or handing off work, to choose and record where HolyAgent's persistent task state lives (a separate state branch, the work branches or local only) and to keep Intents and Assignments durable across sessions and harnesses. It covers where state is stored, not what an Intent contains.",
   "tui-design": "Use when building, changing or reviewing a terminal UI or interactive command-line tool: full-screen layout, keyboard navigation and focus, resize, color and glyph handling, accessibility and piped output. Holds the terminal checklist, judged on text and image frames of the running program. A graphical app is web-design, desktop-design or mobile-design.",
@@ -172,16 +172,26 @@ var SKILL_CATEGORIES = [
   {
     name: "iteration",
     description: "Iterate on work judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate): a light check, try, keep-or-revert loop by default, with the full baseline and evidence procedure for material, risky or noisy work. Not for ordinary building, fixing or writing."
+  },
+  {
+    name: "delivery",
+    description: "Deliver a change and work while the user is away: take a finished change through its pull request, CI and review to a verified merge (babysit), and keep authorized work moving without questions when the user is busy (user-busy)."
+  },
+  {
+    name: "prompting",
+    description: "Write, change and review text a model reads: prompts, skills, agent instructions, AGENTS.md files and briefs for other agents, with the prompting guidance of the model family it targets."
   }
 ];
 var OWNED_SKILLS = [
   {
     name: "babysit",
+    standalone: "delivery",
     when: "a finished change must reach its destination: you push it, open or update its PR, merge it, or take over someone else's PR, and its checks, reviews and authorized outputs need following",
     roles: ["root"]
   },
   {
     name: "dev-server",
+    standalone: "design",
     when: "visual work needs a shared render target (a web app or served static build, a terminal UI, a desktop or mobile app)",
     roles: ["root", "Worker.operations"]
   },
@@ -201,6 +211,7 @@ var OWNED_SKILLS = [
   },
   {
     name: "instruction-writing",
+    standalone: "prompting",
     when: "writing, changing or reviewing text a model reads (prompts, skills, agent instructions, AGENTS.md, briefs)",
     roles: ["root", "Worker.implementation", "Reviewer.artifact"]
   },
@@ -211,6 +222,7 @@ var OWNED_SKILLS = [
   },
   {
     name: "user-busy",
+    standalone: "delivery",
     when: "the user is away, busy or says not to ask",
     roles: ["root"]
   },

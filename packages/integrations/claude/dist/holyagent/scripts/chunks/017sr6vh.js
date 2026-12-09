@@ -9,7 +9,7 @@ import {
   stripCitations,
   SPECIALIST_SKILL_TIMING,
   skillRouter
-} from "./q768as0g.js";
+} from "./dfx52353.js";
 import {
   fillPackageRoot
 } from "./as3jj5ga.js";

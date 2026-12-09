@@ -32,6 +32,30 @@ describe("the Pi standalone skills package", () => {
     expect(PI_FAMILY).toBe("kimi-k3.1")
   })
 
+  test("ships all nine standalone skills and a description that names all four themes", () => {
+    const skills = generated.flatMap(
+      ({ path }) => /\/skills\/([^/]+)\/SKILL\.md$/.exec(path)?.[1] ?? [],
+    )
+    expect(skills.toSorted()).toEqual(
+      [
+        "babysit",
+        "desktop-design",
+        "dev-server",
+        "hillclimb",
+        "instruction-writing",
+        "mobile-design",
+        "tui-design",
+        "user-busy",
+        "web-design",
+      ].toSorted(),
+    )
+    for (const theme of ["design", "iteration", "delivery", "prompting"])
+      expect({ theme, named: String(manifest["description"]).includes(theme) }).toEqual({
+        theme,
+        named: true,
+      })
+  })
+
   test("is a Pi package of skills with no extension, agents, prompts, bin or dependency", () => {
     expect(manifest).toMatchObject({
       name: STANDALONE_PACKAGE,

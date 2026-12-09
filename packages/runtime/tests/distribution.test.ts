@@ -15,6 +15,7 @@ import {
   expectedSkillFiles,
   verifyDistribution,
 } from "../src/instructions/distribution.ts"
+import { SKILL_CATEGORIES } from "../src/instructions/skills.ts"
 import { codexSkillFiles } from "../src/setup/codex/assets.ts"
 
 const REPOSITORY = join(import.meta.dir, "../../..")
@@ -136,7 +137,10 @@ const copyOf = async (dist: string, folders: ReadonlyArray<string>): Promise<str
 
 describe("a built output that drifts from its sources fails the check", () => {
   test("Claude Code: a missing, misplaced and left-over skill file", async () => {
-    const root = await copyOf(CLAUDE_DIST, ["holyagent/skills", "design", "iteration"])
+    const root = await copyOf(CLAUDE_DIST, [
+      "holyagent/skills",
+      ...SKILL_CATEGORIES.map(({ name }) => name),
+    ])
     try {
       await Effect.runPromise(verifyClaudeDistribution(root))
       const dist = join(root, CLAUDE_DIST, "holyagent")

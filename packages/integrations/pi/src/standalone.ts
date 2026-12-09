@@ -13,8 +13,11 @@ import { generatedNote, type GeneratedFile, PI_FAMILY, STANDALONE_DIRECTORY } fr
  */
 export const STANDALONE_PACKAGE = "pi-holyagent-skills"
 
-/** The description of the standalone package in its manifest, from the categories it carries. */
-export const STANDALONE_DESCRIPTION = `Skills for any Pi session, with no HolyAgent extension: ${SKILL_CATEGORIES.map(({ name }) => name).join(" and ")} checklists and loops.`
+/**
+ * The description of the standalone package in its manifest. It names every category the package
+ * carries, so it cannot drift from {@link SKILL_CATEGORIES}.
+ */
+export const STANDALONE_DESCRIPTION = `Skills for any Pi session, with no HolyAgent extension, in these themes: ${new Intl.ListFormat("en", { type: "conjunction" }).format(SKILL_CATEGORIES.map(({ name }) => name))}.`
 
 const inPackage = (path: string) => `${STANDALONE_DIRECTORY}/${path}`
 

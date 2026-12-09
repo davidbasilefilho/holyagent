@@ -23,6 +23,7 @@ import { HILLCLIMB_REFERENCES } from "../../../runtime/tests/fixtures.ts"
 import {
   CODEX_MARKETPLACE,
   CODEX_PLUGIN,
+  CODEX_SETUP_SKILL,
   CODEX_STARTUP_NOTE,
   codexMarketplaceFiles,
   codexRoleFiles,
@@ -38,7 +39,7 @@ test("the local marketplace ships the family skills as native skills, not startu
   )
   const note = (path: string) => generatedNote(builder, path)
   const standalone = await Effect.runPromise(standaloneSkillFiles("gpt-6.2", note))
-  expect(files.size).toBe(2 + canonical.length + SKILL_CATEGORIES.length + standalone.length)
+  expect(files.size).toBe(3 + canonical.length + SKILL_CATEGORIES.length + standalone.length)
   const paths = canonical.map(({ path }) => path).sort()
   const names = paths.flatMap((path) => /^([^/]+)\/SKILL\.md$/.exec(path)?.[1] ?? [])
   expect(names).toEqual(OWNED_SKILLS.map(({ name }) => name).sort())
@@ -70,7 +71,7 @@ test("the local marketplace ships the family skills as native skills, not startu
     const staged = [...new Bun.Glob("**/*").scanSync({ cwd: installed, onlyFiles: true })]
       .map((path) => path.replaceAll("\\", "/"))
       .sort()
-    expect(staged).toEqual(paths)
+    expect(staged).toEqual([...paths, "setup/SKILL.md"].sort())
     for (const { path, content } of canonical) {
       expect(files.get(`${plugin}/skills/${path}`), path).toBe(content)
       expect(await Bun.file(join(installed, path)).text(), path).toBe(content)
@@ -249,6 +250,54 @@ test.skipIf(codex === undefined)(
   },
   60_000,
 )
+
+test("the local marketplace lists the HolyAgent plugin and the four thematic plugins with their descriptions", () => {
+  const files = new Map(codexMarketplaceFiles().map(({ path, content }) => [path, content]))
+  const listed = (
+    JSON.parse(files.get(".agents/plugins/marketplace.json") ?? "") as {
+      plugins: ReadonlyArray<{ name: string }>
+    }
+  ).plugins.map(({ name }) => name)
+  expect(listed).toEqual(["holyagent", "design", "iteration", "delivery", "prompting"])
+  for (const { name, description } of SKILL_CATEGORIES)
+    expect(JSON.parse(files.get(`plugins/${name}/.codex-plugin/plugin.json`) ?? "")).toMatchObject({
+      name,
+      description,
+    })
+  const shipped = (name: string) =>
+    [...files.keys()]
+      .flatMap(
+        (path) => new RegExp(`^plugins/${name}/skills/([^/]+)/SKILL\\.md$`).exec(path)?.[1] ?? [],
+      )
+      .sort()
+  expect(shipped("design")).toEqual(
+    ["dev-server", "desktop-design", "mobile-design", "tui-design", "web-design"].sort(),
+  )
+  expect(shipped("iteration")).toEqual(["hillclimb"])
+  expect(shipped("delivery")).toEqual(["babysit", "user-busy"])
+  expect(shipped("prompting")).toEqual(["instruction-writing"])
+})
+
+test("the HolyAgent plugin ships a setup skill that previews and applies the Codex setup and has no undo command", () => {
+  const files = new Map(codexMarketplaceFiles().map(({ path, content }) => [path, content]))
+  const skill = files.get("plugins/holyagent/skills/setup/SKILL.md") ?? ""
+  expect(skill).toBe(CODEX_SETUP_SKILL.content)
+  const frontmatter = /^---\nname: setup\ndescription: (.+)\n---\n/.exec(skill)
+  expect(frontmatter).not.toBeNull()
+  const description = frontmatter?.[1] ?? ""
+  expect(description).toContain("finish, repair or review HolyAgent's Codex setup")
+  expect(description).toContain("undo HolyAgent's Codex settings")
+  // The skill ships inside the HolyAgent plugin, so it cannot load when that plugin is missing.
+  expect(description).not.toContain("does not show the HolyAgent plugin")
+  expect(description).toContain("`holyagent setup codex`")
+  expect(skill).toContain("holyagent setup codex --non-interactive --dry-run")
+  expect(skill).toContain("setup has no undo command for Codex")
+  expect(skill).toContain("--codex-home")
+  // A standalone plugin and the earlier one-plugin layout carry no setup skill.
+  expect([...files.keys()].filter((path) => path.endsWith("/setup/SKILL.md"))).toEqual([
+    "plugins/holyagent/skills/setup/SKILL.md",
+  ])
+})
 
 test("the local marketplace lists a standalone plugin for each category beside the HolyAgent plugin", async () => {
   const files = new Map(codexMarketplaceFiles().map(({ path, content }) => [path, content]))

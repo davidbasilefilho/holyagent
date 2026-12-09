@@ -20,8 +20,8 @@ export const PACKAGE_DIRECTORY = "packages/integrations/pi"
 export const DIST_DIRECTORY = `${PACKAGE_DIRECTORY}/dist`
 
 /**
- * The built standalone skills package, relative to the repository root: the design and iteration
- * skills with no extension, agents, prompts or scripts, published beside the package in
+ * The built standalone skills package, relative to the repository root: the standalone skills of
+ * every category with no extension, agents, prompts or scripts, published beside the package in
  * {@link DIST_DIRECTORY}.
  */
 export const STANDALONE_DIRECTORY = `${PACKAGE_DIRECTORY}/dist-standalone`

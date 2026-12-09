@@ -3,7 +3,12 @@ import { describe, expect, test } from "bun:test"
 import { Effect } from "effect"
 
 import { FAMILIES } from "../src/instructions/families.ts"
-import { forVariant, skillFiles, standaloneSkillFiles } from "../src/instructions/skills.ts"
+import {
+  checkStandaloneSkills,
+  forVariant,
+  skillFiles,
+  standaloneSkillFiles,
+} from "../src/instructions/skills.ts"
 
 const both = [
   "before",
@@ -102,5 +107,87 @@ describe.each(FAMILIES)("the standalone skills of %s", (family) => {
         path,
         markers: false,
       })
+  })
+})
+
+/**
+ * Per new standalone skill: text only the HolyAgent copy keeps, in each family's own words, and
+ * text only the standalone copy has, so the standalone copy reads as a skill of its own.
+ */
+const NEW_SKILLS: ReadonlyArray<{
+  readonly skill: string
+  readonly holyagent: RegExp
+  readonly standalone: ReadonlyArray<string>
+}> = [
+  {
+    skill: "babysit",
+    holyagent: /persisted Intent[\s\S]*affected Assignments/,
+    standalone: ["## Deliver end to end", "## Pull requests and merge", "## Handoff"],
+  },
+  {
+    skill: "dev-server",
+    holyagent: /Worker\.operations/,
+    standalone: ["## Target record", "## Start and share", "## Stop", "start none of their own"],
+  },
+  {
+    skill: "user-busy",
+    holyagent: /Asking rules/,
+    standalone: ["# User busy", "The host's and the user's rules", "in your notes"],
+  },
+  {
+    skill: "instruction-writing",
+    holyagent: /`requirements\/`/,
+    standalone: ["# Writing instructions", "## Repository instructions"],
+  },
+]
+
+describe.each(FAMILIES)("the new standalone skills of %s", (family) => {
+  test("keep the HolyAgent wording in the HolyAgent copy and read as a whole skill without it", async () => {
+    const note = (source: string) => source
+    const standalone = await Effect.runPromise(standaloneSkillFiles(family, note))
+    const holyagent = await Effect.runPromise(skillFiles(family, note))
+    const copy = (files: ReadonlyArray<{ path: string; content: string }>, skill: string) =>
+      files.find(({ path }) => path === `${skill}/SKILL.md`)?.content ?? ""
+    for (const entry of NEW_SKILLS) {
+      expect({
+        skill: entry.skill,
+        holyagent: entry.holyagent.test(copy(holyagent, entry.skill)),
+      }).toEqual({
+        skill: entry.skill,
+        holyagent: true,
+      })
+      expect({
+        skill: entry.skill,
+        held: entry.holyagent.test(copy(standalone, entry.skill)),
+      }).toEqual({
+        skill: entry.skill,
+        held: false,
+      })
+      for (const text of entry.standalone)
+        expect({
+          skill: entry.skill,
+          text,
+          found: copy(standalone, entry.skill).includes(text),
+        }).toEqual({
+          skill: entry.skill,
+          text,
+          found: true,
+        })
+      expect(copy(standalone, entry.skill)).not.toMatch(/<!-- \/?(?:holyagent|standalone)-only -->/)
+    }
+  })
+
+  test("pass the standalone dependency check, which rejects a leak into each of them", async () => {
+    const files = await Effect.runPromise(standaloneSkillFiles(family, (source) => source))
+    for (const { skill } of NEW_SKILLS) {
+      expect(files.some(({ path }) => path === `${skill}/SKILL.md`)).toBe(true)
+      const leaking = files.map((file) =>
+        file.path === `${skill}/SKILL.md`
+          ? { ...file, content: `${file.content}\nAsk the Worker.operations specialist.\n` }
+          : file,
+      )
+      const failure = await Effect.runPromise(Effect.flip(checkStandaloneSkills(leaking)))
+      expect(failure.path).toBe(`${skill}/SKILL.md`)
+    }
   })
 })
