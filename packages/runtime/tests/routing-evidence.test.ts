@@ -9,11 +9,18 @@ import {
   COST,
   costAt,
   dataLeader,
+  derivedEffort,
+  e1At,
+  E1_CURVES,
+  E1_HARNESS,
+  effortChoice,
   LIGHT_ROLES,
   MODEL_NAME,
   pointsPerDollar,
+  proxyCurve,
   QUALITY_FLOOR,
   renderBoards,
+  renderEfforts,
   renderOrders,
   renderRecords,
   ROLE_BOARDS,
@@ -28,6 +35,7 @@ const DOC = new URL("../../../docs/routing-evidence.md", import.meta.url)
 /** The generated regions of docs/routing-evidence.md and what builds each. */
 const REGIONS: Readonly<Record<string, () => string>> = {
   boards: renderBoards,
+  efforts: renderEfforts,
   orders: renderOrders,
   records: renderRecords,
 }
@@ -91,6 +99,7 @@ describe("the Codex rows follow the stated rules over the collected data", () =>
 
   test("a light role takes the best AA points per dollar among runnable rows above the quality floor", () => {
     const candidates = Object.values(MODEL_NAME)
+      .filter((name) => E1_HARNESS[name]?.harness === "Codex")
       .filter((name) => (rowsOf(name, "E1")[0]?.score ?? 0) >= QUALITY_FLOOR)
       .flatMap((name) =>
         efforts.map((effort) => ({ name, effort, value: pointsPerDollar(name, effort) })),
@@ -159,24 +168,109 @@ describe("the Codex rows follow the stated rules over the collected data", () =>
 })
 
 describe("the Claude Code roles follow the same rules", () => {
-  test("light roles and Reviewer.audit (by R-ROUTE) run Haiku, which clears the floor at its top row, and the rest run Sonnet, all at xhigh", () => {
-    expect(rowsOf("Claude Haiku 5.5", "E1")[0]?.score).toBeGreaterThanOrEqual(QUALITY_FLOOR)
-    expect(rowsOf("Claude Sonnet 5.5", "E1")[0]?.score).toBeGreaterThan(
-      rowsOf("Claude Haiku 5.5", "E1")[0]?.score ?? 0,
-    )
-    const light = new Set<RouteKey>(LIGHT_ROLES)
-    for (const { roleTask, model, effort } of ROUTES) {
+  const light = new Set<RouteKey>(LIGHT_ROLES)
+  const sonnet = "Claude Sonnet 5.5"
+  const haiku = "Claude Haiku 5.5"
+
+  test("light roles and Reviewer.audit (by R-ROUTE) run Haiku, which clears the floor at its top row, and the rest run Sonnet", () => {
+    expect(rowsOf(haiku, "E1")[0]?.score).toBeGreaterThanOrEqual(QUALITY_FLOOR)
+    expect(rowsOf(sonnet, "E1")[0]?.score).toBeGreaterThan(rowsOf(haiku, "E1")[0]?.score ?? 0)
+    for (const { roleTask, model } of ROUTES)
       expect(model).toBe(light.has(roleTask) || roleTask === "Reviewer.audit" ? "haiku" : "sonnet")
-      expect(effort).toBe("xhigh")
+  })
+
+  test("AA measured Sonnet and Haiku only at max, so their other efforts scale the Fable 5.2 curve", () => {
+    for (const name of [sonnet, haiku]) {
+      expect(rowsOf(name, "E1").map((row) => row.effort)).toEqual(["max"])
+      expect(proxyCurve(name)?.model).toBe("Fable 5.2")
     }
+    expect(e1At(sonnet, "max")).toEqual({ score: 56, proxy: false })
+    expect(e1At(sonnet, "xhigh")).toEqual({ score: 58, proxy: true })
+    expect(e1At(sonnet, "high")).toEqual({ score: 58, proxy: true })
+    expect(e1At(sonnet, "medium")).toEqual({ score: 53, proxy: true })
+    expect(e1At(haiku, "high")?.score).toBeCloseTo((30 * 58) / 56, 10)
+    expect(e1At(haiku, "medium")?.score).toBeCloseTo((30 * 53) / 56, 10)
+    expect(e1At(haiku, "medium")?.proxy).toBe(true)
+  })
+
+  test("each route's effort is the one the evidence derives for its role and model", () => {
+    for (const { roleTask, model, effort } of ROUTES)
+      expect<string | undefined>(effort).toBe(derivedEffort(roleTask, MODEL_NAME[model] ?? model))
+  })
+
+  test("the derived efforts are medium for the light roles, high for Reviewer.audit and the sonnet roles, and xhigh for the visual roles", () => {
+    const efforts = Object.fromEntries(ROUTES.map((route) => [route.roleTask, route.effort]))
+    for (const key of LIGHT_ROLES) expect(efforts[key]).toBe("medium")
+    expect(efforts["Reviewer.audit"]).toBe("high")
+    for (const key of ["Worker.visual", "Reviewer.visual"] as const)
+      expect(efforts[key]).toBe("xhigh")
+    for (const key of [
+      "Explorer.trace",
+      "Librarian.research",
+      "Worker.implementation",
+      "Worker.integration",
+      "Worker.debugging",
+      "Reviewer.code",
+      "Reviewer.testing",
+      "Reviewer.security",
+      "Reviewer.artifact",
+    ] as const)
+      expect(efforts[key]).toBe("high")
+  })
+
+  test("xhigh ties high on E1 for Sonnet and costs more, and the arena measures the visual boards apart", () => {
+    expect(e1At(sonnet, "xhigh")?.score).toBe(e1At(sonnet, "high")?.score)
+    expect(costAt(sonnet, "xhigh")).toBeGreaterThan(costAt(sonnet, "high") ?? 0)
+    expect(effortChoice("Worker.implementation", sonnet)?.effort).toBe("high")
+    for (const board of ["E5", "E6"] as const) {
+      const [top, next] = rowsOf(sonnet, board)
+      expect(top?.effort).toBe("xhigh")
+      expect(next?.effort).toBe("high")
+      expect(top?.interval?.[0]).toBeGreaterThan(next?.interval?.[1] ?? Infinity)
+    }
+    expect(effortChoice("Worker.visual", sonnet)?.effort).toBe("xhigh")
+  })
+
+  test("Haiku's best points per dollar is medium, though its scaled medium score is under the floor, which only its best measured row must reach", () => {
+    expect(pointsPerDollar(haiku, "medium")).toBeGreaterThan(pointsPerDollar(haiku, "high") ?? 0)
+    expect(pointsPerDollar(haiku, "high")).toBeGreaterThan(pointsPerDollar(haiku, "xhigh") ?? 0)
+    expect(pointsPerDollar(haiku, "xhigh")).toBeGreaterThan(pointsPerDollar(haiku, "max") ?? 0)
+    expect(e1At(haiku, "medium")?.score).toBeLessThan(QUALITY_FLOOR)
+    expect(derivedEffort("Worker.mechanical", haiku)).toBe("medium")
   })
 
   test("Sonnet's measured rows rise with effort where the arena measured two", () => {
     for (const board of ["E5", "E6", "E7", "E8"] as const) {
-      const high = rowsOf("Claude Sonnet 5.5", board).find((row) => row.effort === "high")
-      const top = rowsOf("Claude Sonnet 5.5", board)[0]
+      const high = rowsOf(sonnet, board).find((row) => row.effort === "high")
+      const top = rowsOf(sonnet, board)[0]
       if (high !== undefined && top !== undefined) expect(top.score).toBeGreaterThan(high.score)
     }
+  })
+})
+
+describe("effort derivation leaves every other route as the tables set it", () => {
+  test("only Claude Code has a single same-vendor curve; Codex has two that disagree, and Kimi, GLM and MiniMax none", () => {
+    expect(E1_CURVES.filter((curve) => curve.harness === "Codex")).toHaveLength(2)
+    for (const name of Object.values(MODEL_NAME))
+      expect(proxyCurve(name) !== undefined).toBe(name.startsWith("Claude"))
+  })
+
+  test("the Codex Sol curve of the evidence equals its E1 rows", () => {
+    const sol = E1_CURVES.find((curve) => curve.model === "GPT-6.2 Sol")
+    for (const row of rowsOf("GPT-6.2 Sol", "E1")) expect(sol?.scores[row.effort]).toBe(row.score)
+  })
+
+  test("a Sol route runs the derived effort, and no other Pi route has one to differ from", () => {
+    for (const [provider, routes] of Object.entries(PROVIDER_ROUTES))
+      for (const [key, { model, thinking }] of Object.entries(routes) as ReadonlyArray<
+        [RouteKey, { model: string; thinking: string }]
+      >) {
+        const name = MODEL_NAME[model]
+        const derived = name === undefined ? undefined : derivedEffort(key, name)
+        if (name === "GPT-6.2 Sol")
+          expect<string | undefined>(derived, `${provider} ${key}`).toBe(thinking)
+        else expect(derived, `${provider} ${key}`).toBeUndefined()
+      }
   })
 })
 

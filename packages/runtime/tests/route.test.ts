@@ -16,34 +16,35 @@ describe("route table", () => {
     expect(routeFor("Worker.implementation")).toMatchObject({
       agent: "worker-implementation",
       model: "sonnet",
-      effort: "xhigh",
+      effort: "high",
       mutability: "ScopedWrite",
       independence: "DisjointWrites",
     })
-    expect(routeFor("Explorer.map")).toMatchObject({ model: "haiku", effort: "xhigh" })
+    expect(routeFor("Explorer.map")).toMatchObject({ model: "haiku", effort: "medium" })
     expect(routeFor("Reviewer.testing")).toMatchObject({
       model: "sonnet",
-      effort: "xhigh",
+      effort: "high",
       independence: "IndependentReview",
     })
     expect(routeFor("Worker.validation").mutability).toBe("ReadOnly")
   })
 
-  test("the light roles run haiku and every other role sonnet, all at xhigh, never below medium", () => {
+  test("the light roles run haiku at medium, the visual roles sonnet at xhigh and the other roles sonnet at high", () => {
     for (const roleTask of ["Worker.operations", "Worker.validation", "Worker.mechanical"] as const)
-      expect(routeFor(roleTask)).toMatchObject({ model: "haiku", effort: "xhigh" })
+      expect(routeFor(roleTask)).toMatchObject({ model: "haiku", effort: "medium" })
     for (const roleTask of [
       "Worker.integration",
       "Worker.implementation",
       "Worker.debugging",
-      "Worker.visual",
     ] as const)
+      expect(routeFor(roleTask)).toMatchObject({ model: "sonnet", effort: "high" })
+    for (const roleTask of ["Worker.visual", "Reviewer.visual"] as const)
       expect(routeFor(roleTask)).toMatchObject({ model: "sonnet", effort: "xhigh" })
   })
 
-  test("Reviewer.artifact runs on sonnet at xhigh, Reviewer.audit stays on haiku", () => {
-    expect(routeFor("Reviewer.artifact")).toMatchObject({ model: "sonnet", effort: "xhigh" })
-    expect(routeFor("Reviewer.audit")).toMatchObject({ model: "haiku", effort: "xhigh" })
+  test("Reviewer.artifact runs on sonnet at high, Reviewer.audit stays on haiku at high", () => {
+    expect(routeFor("Reviewer.artifact")).toMatchObject({ model: "sonnet", effort: "high" })
+    expect(routeFor("Reviewer.audit")).toMatchObject({ model: "haiku", effort: "high" })
   })
 
   test("only workers write, and every Reviewer reviews", () => {

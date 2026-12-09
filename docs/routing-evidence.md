@@ -29,7 +29,7 @@ The quality board of each role (`ROLE_BOARDS`): visual work is judged on E5, E6 
 
 - **Light roles** (Explorer.map, Explorer.lookup, Librarian.lookup, Worker.mechanical, Worker.operations, Worker.validation): the best E1 points per E2 dollar among the candidates whose best E1 row reaches a quality floor of 30, the lowest index a routed model has on its harness (Haiku 5.5 and GLM-5.3-Flash on Pi both score 30). A candidate needs an E1 row and a cost at the effort it would run.
 - **Heavy and review roles, the root and the writing and visual roles**: the best quality on the role's boards; cost decides only a near-tie, where E1 is within 2 points or the arena intervals overlap.
-- **Effort**: the effort with the best measured E1 row, from the same cost table. GPT-6.2 Sol measures 45 at medium, 47 at high and 50 at xhigh (49 at max), so a heavy Sol role runs xhigh; a model whose boards measured only max (the arena rows, GPT-6.1 Terra's E1) runs the highest effort the harness runs it at, with the max row shown as a proxy: a `(max)` mark in the tables below. Pi refuses GPT-6.1 Terra above xhigh.
+- **Effort**: chosen per role and model from E1 and E2 by the role's own rule. A light role takes the effort with the best E1 points per E2 dollar; every other role takes the cheapest effort whose E1 score is within 2 points of the model's best. A board of the role where the model has arena rows at two or more efforts decides first, by interval (Sonnet 5.5's xhigh and high rows on E5 and E6). GPT-6.2 Sol measures 45 at medium, 47 at high and 50 at xhigh (49 at max), so a heavy Sol role runs xhigh. A model whose E1 row exists only at max has no curve of its own, so it borrows the measured curve of the same vendor on the same harness, when exactly one exists: for Claude Code, Fable 5.2 (xhigh 58, high 58, max 56, medium 53, low 48). The score at an effort is the model's max row times the curve at that effort over the curve at max, and it is a proxy, marked `(proxy)` in the tables below as the `(max)` mark does for a row from another effort. Codex has two curves that disagree (GPT-6.2 Sol and GPT-6.2 Astra), and Kimi, GLM and MiniMax have none, so a model measured only at max there (the arena rows, GPT-6.1 Terra's E1) keeps the older rule: it runs the highest effort the harness runs it at, with the max row shown as a proxy `(max)`. Pi refuses GPT-6.1 Terra above xhigh. No Pi route changes from the proxy curve: `packages/runtime/tests/routing-evidence.test.ts` derives each Pi route's effort and finds a curve only for Claude.
 - **Unknown cost.** MyPriors publishes no cost per task for MiniMax M4, MiniMax M3.1 Flash, Kimi K3.1 Pro and GLM-5.4 (its single GLM-5.4 figure is API pricing), and has no page for M3.1 Flash. Their cost is marked unknown and never estimated; their order and effort rest on the maintainer's ranking and on the quality rows, so their efforts are unchanged by cost.
 - **The maintainer's ranking decides** where the data is missing or conflicts; each conflict is [listed](#conflicts-between-the-ranking-and-the-data).
 
@@ -354,26 +354,26 @@ Every route of every harness with its model, effort, boards, quality rows, cost 
 
 #### Claude Code (the root is the session's own model, outside the table)
 
-| Role                  | Model  | Effort | Boards     | Quality                      | Cost                | Arithmetic                           |
-| --------------------- | ------ | ------ | ---------- | ---------------------------- | ------------------- | ------------------------------------ |
-| Explorer.map          | haiku  | xhigh  | E1         | E1 (max) 30                  | E2 $0.0006 at xhigh | (max row) 30 / 0.0014 = 21,429 per $ |
-| Explorer.lookup       | haiku  | xhigh  | E1         | E1 (max) 30                  | E2 $0.0006 at xhigh | (max row) 30 / 0.0014 = 21,429 per $ |
-| Explorer.trace        | sonnet | xhigh  | E1, E11    | E1 (max) 56; E11 1516        | E2 $0.0091 at xhigh | (max row) 56 / 0.016 = 3,500 per $   |
-| Librarian.lookup      | haiku  | xhigh  | E1         | E1 (max) 30                  | E2 $0.0006 at xhigh | (max row) 30 / 0.0014 = 21,429 per $ |
-| Librarian.research    | sonnet | xhigh  | E10        | E10 1461                     | E2 $0.0091 at xhigh | n/a                                  |
-| Worker.mechanical     | haiku  | xhigh  | E1         | E1 (max) 30                  | E2 $0.0006 at xhigh | (max row) 30 / 0.0014 = 21,429 per $ |
-| Worker.implementation | sonnet | xhigh  | E1, E11    | E1 (max) 56; E11 1516        | E2 $0.0091 at xhigh | (max row) 56 / 0.016 = 3,500 per $   |
-| Worker.integration    | sonnet | xhigh  | E1, E11    | E1 (max) 56; E11 1516        | E2 $0.0091 at xhigh | (max row) 56 / 0.016 = 3,500 per $   |
-| Worker.operations     | haiku  | xhigh  | E1         | E1 (max) 30                  | E2 $0.0006 at xhigh | (max row) 30 / 0.0014 = 21,429 per $ |
-| Worker.validation     | haiku  | xhigh  | E1         | E1 (max) 30                  | E2 $0.0006 at xhigh | (max row) 30 / 0.0014 = 21,429 per $ |
-| Worker.debugging      | sonnet | xhigh  | E1, E11    | E1 (max) 56; E11 1516        | E2 $0.0091 at xhigh | (max row) 56 / 0.016 = 3,500 per $   |
-| Worker.visual         | sonnet | xhigh  | E5, E6, E9 | E5 1772; E6 1863; E9 1264    | E2 $0.0091 at xhigh | n/a                                  |
-| Reviewer.visual       | sonnet | xhigh  | E5, E6, E9 | E5 1772; E6 1863; E9 1264    | E2 $0.0091 at xhigh | n/a                                  |
-| Reviewer.code         | sonnet | xhigh  | E1, E11    | E1 (max) 56; E11 1516        | E2 $0.0091 at xhigh | (max row) 56 / 0.016 = 3,500 per $   |
-| Reviewer.testing      | sonnet | xhigh  | E1, E11    | E1 (max) 56; E11 1516        | E2 $0.0091 at xhigh | (max row) 56 / 0.016 = 3,500 per $   |
-| Reviewer.audit        | haiku  | xhigh  | E1, E11    | E1 (max) 30; E11 (high) 1488 | E2 $0.0006 at xhigh | (max row) 30 / 0.0014 = 21,429 per $ |
-| Reviewer.security     | sonnet | xhigh  | E1, E11    | E1 (max) 56; E11 1516        | E2 $0.0091 at xhigh | (max row) 56 / 0.016 = 3,500 per $   |
-| Reviewer.artifact     | sonnet | xhigh  | E10        | E10 1461                     | E2 $0.0091 at xhigh | n/a                                  |
+| Role                  | Model  | Effort | Boards     | Quality                         | Cost                  | Arithmetic                              |
+| --------------------- | ------ | ------ | ---------- | ------------------------------- | --------------------- | --------------------------------------- |
+| Explorer.map          | haiku  | medium | E1         | E1 (proxy) 28.39                | E2 $0.00027 at medium | (proxy) 28.39 / 0.00027 = 105,159 per $ |
+| Explorer.lookup       | haiku  | medium | E1         | E1 (proxy) 28.39                | E2 $0.00027 at medium | (proxy) 28.39 / 0.00027 = 105,159 per $ |
+| Explorer.trace        | sonnet | high   | E1, E11    | E1 (proxy) 58; E11 (xhigh) 1516 | E2 $0.0057 at high    | (proxy) 58 / 0.0057 = 10,175 per $      |
+| Librarian.lookup      | haiku  | medium | E1         | E1 (proxy) 28.39                | E2 $0.00027 at medium | (proxy) 28.39 / 0.00027 = 105,159 per $ |
+| Librarian.research    | sonnet | high   | E10        | E10 (xhigh) 1461                | E2 $0.0057 at high    | n/a                                     |
+| Worker.mechanical     | haiku  | medium | E1         | E1 (proxy) 28.39                | E2 $0.00027 at medium | (proxy) 28.39 / 0.00027 = 105,159 per $ |
+| Worker.implementation | sonnet | high   | E1, E11    | E1 (proxy) 58; E11 (xhigh) 1516 | E2 $0.0057 at high    | (proxy) 58 / 0.0057 = 10,175 per $      |
+| Worker.integration    | sonnet | high   | E1, E11    | E1 (proxy) 58; E11 (xhigh) 1516 | E2 $0.0057 at high    | (proxy) 58 / 0.0057 = 10,175 per $      |
+| Worker.operations     | haiku  | medium | E1         | E1 (proxy) 28.39                | E2 $0.00027 at medium | (proxy) 28.39 / 0.00027 = 105,159 per $ |
+| Worker.validation     | haiku  | medium | E1         | E1 (proxy) 28.39                | E2 $0.00027 at medium | (proxy) 28.39 / 0.00027 = 105,159 per $ |
+| Worker.debugging      | sonnet | high   | E1, E11    | E1 (proxy) 58; E11 (xhigh) 1516 | E2 $0.0057 at high    | (proxy) 58 / 0.0057 = 10,175 per $      |
+| Worker.visual         | sonnet | xhigh  | E5, E6, E9 | E5 1772; E6 1863; E9 1264       | E2 $0.0091 at xhigh   | n/a                                     |
+| Reviewer.visual       | sonnet | xhigh  | E5, E6, E9 | E5 1772; E6 1863; E9 1264       | E2 $0.0091 at xhigh   | n/a                                     |
+| Reviewer.code         | sonnet | high   | E1, E11    | E1 (proxy) 58; E11 (xhigh) 1516 | E2 $0.0057 at high    | (proxy) 58 / 0.0057 = 10,175 per $      |
+| Reviewer.testing      | sonnet | high   | E1, E11    | E1 (proxy) 58; E11 (xhigh) 1516 | E2 $0.0057 at high    | (proxy) 58 / 0.0057 = 10,175 per $      |
+| Reviewer.audit        | haiku  | high   | E1, E11    | E1 (proxy) 31.07; E11 1488      | E2 $0.00042 at high   | (proxy) 31.07 / 0.00042 = 73,980 per $  |
+| Reviewer.security     | sonnet | high   | E1, E11    | E1 (proxy) 58; E11 (xhigh) 1516 | E2 $0.0057 at high    | (proxy) 58 / 0.0057 = 10,175 per $      |
+| Reviewer.artifact     | sonnet | high   | E10        | E10 (xhigh) 1461                | E2 $0.0057 at high    | n/a                                     |
 
 #### Pi, provider `minimax`
 
@@ -475,14 +475,54 @@ Every route of every harness with its model, effort, boards, quality rows, cost 
 
 ## Claude Code
 
-Claude Code keeps one model alias and effort per role (`packages/core/src/domain/route.ts`); the alias schema holds `haiku` and `sonnet`, and the effort schema `medium`, `high` and `xhigh`, so `low` cannot occur. The choice per role is between those two models and three efforts, on the E1 rows of the Claude Code harness (Haiku 5.5 max 30, Sonnet 5.5 max 56, the only measured efforts), the arena rows with effort (Sonnet xhigh 1772 against high 1713 on E5, xhigh 1863 against 1818 on E6) and E2 (Haiku $0.00027 at medium to $0.0014 at max; Sonnet $0.0034 to $0.016).
+Claude Code keeps one model alias and effort per role (`packages/core/src/domain/route.ts`); the alias schema holds `haiku` and `sonnet`, and the effort schema `medium`, `high` and `xhigh`, so `low` cannot occur. AA measured Haiku 5.5 (30) and Sonnet 5.5 (56) on the Claude Code harness only at max, so their E1 values at the other efforts are proxies: the max row scaled by the Fable 5.2 curve, the one measured Claude Code curve (see [Effort](#how-a-roles-model-and-effort-are-chosen)). E2 prices each effort (Haiku $0.00027 at medium to $0.0014 at max; Sonnet $0.0034 to $0.016). The arena measured Sonnet at two efforts on E5 and E6 (xhigh 1772 against high 1713; xhigh 1863 against 1818), which the visual roles use directly.
 
-| Roles                                                                                                                        | Before         | Now                                       | Evidence                                                                                                                                                                                                                                                                                                                                                           |
-| ---------------------------------------------------------------------------------------------------------------------------- | -------------- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Explorer.map, Explorer.lookup, Librarian.lookup, Worker.mechanical, Worker.operations, Worker.validation                     | Haiku, medium  | Haiku, xhigh (changed effort)             | Light work. Haiku is the cheapest model above the floor, and only at its top row (30); a lower effort is unmeasured and may fall under it, so the highest runnable effort stays. The cost is $0.0006 against $0.00027 at medium (E2)                                                                                                                               |
-| Reviewer.audit                                                                                                               | Haiku, high    | Haiku, xhigh (changed effort; model kept) | A review role is chosen for quality, and E1 Sonnet 56 against Haiku 30 and E11 1516 against 1488 favour Sonnet, but the requirement R-ROUTE sends the read-only checks of work against requirements to the haiku routes; the model follows it, and the effort follows the light roles. Moving it to Sonnet needs that requirement and its per-family texts changed |
-| Explorer.trace, Librarian.research, Worker.integration, Reviewer.testing                                                     | Sonnet, medium | Sonnet, xhigh (changed effort)            | Quality role; E5 and E6 measure Sonnet xhigh above high, and E2 puts the step at $0.0091 against $0.0034                                                                                                                                                                                                                                                           |
-| Worker.implementation, Worker.debugging, Worker.visual, Reviewer.visual, Reviewer.code, Reviewer.security, Reviewer.artifact | Sonnet, high   | Sonnet, xhigh (changed effort)            | The same evidence: xhigh is the highest effort the schema runs and its cost is $0.0091 against $0.0057 at high                                                                                                                                                                                                                                                     |
+The computation below is generated from the rows, the curve and the costs, and the test locks each route's effort to it. The floor of 30 is checked on a model's best measured row, so Haiku qualifies for the light roles through its max row (30) although its proxy score at medium (28.39) is under it. Within 2 points of Sonnet's best proxy score 58 are xhigh 58, high 58 and max 56, so the cheapest of them, high, wins and xhigh costs $0.0091 against $0.0057 for the same score. `max` is never the cheapest candidate. The root stays `effort: high`; Claude Code ignores that field on the main thread, so the root's level is the user's own.
+
+<!-- generated:efforts start -->
+
+#### Claude Haiku 5.5
+
+E1 measured at max only; the other efforts scale its max row by the Fable 5.2 curve (xhigh 58, high 58, max 56, medium 53, low 48) on Claude Code: score = max row × curve[effort] / curve[max]. Proxy values are marked.
+
+| Effort | E1 score      | E2 cost  | Points per dollar |
+| ------ | ------------- | -------- | ----------------- |
+| max    | 30            | $0.0014  | 21,429            |
+| xhigh  | (proxy) 31.07 | $0.0006  | 51,786            |
+| high   | (proxy) 31.07 | $0.00042 | 73,980            |
+| medium | (proxy) 28.39 | $0.00027 | 105,159           |
+
+#### Claude Sonnet 5.5
+
+E1 measured at max only; the other efforts scale its max row by the Fable 5.2 curve (xhigh 58, high 58, max 56, medium 53, low 48) on Claude Code: score = max row × curve[effort] / curve[max]. Proxy values are marked.
+
+| Effort | E1 score   | E2 cost | Points per dollar |
+| ------ | ---------- | ------- | ----------------- |
+| max    | 56         | $0.016  | 3,500             |
+| xhigh  | (proxy) 58 | $0.0091 | 6,374             |
+| high   | (proxy) 58 | $0.0057 | 10,175            |
+| medium | (proxy) 53 | $0.0034 | 15,588            |
+
+#### Per role
+
+| Roles                                                                                                                                                                  | Model  | Effort | Rule                                                                               |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ | ------ | ---------------------------------------------------------------------------------- |
+| Explorer.map, Explorer.lookup, Librarian.lookup, Worker.mechanical, Worker.operations, Worker.validation                                                               | haiku  | medium | light: best points per dollar (105,159); best measured row 30 reaches the floor 30 |
+| Explorer.trace, Librarian.research, Worker.implementation, Worker.integration, Worker.debugging, Reviewer.code, Reviewer.testing, Reviewer.security, Reviewer.artifact | sonnet | high   | E1 best 58; within 2 of it: max 56, xhigh 58, high 58; cheapest high               |
+| Worker.visual, Reviewer.visual                                                                                                                                         | sonnet | xhigh  | E5, E6 measure Claude Sonnet 5.5's efforts apart: xhigh alone leads                |
+| Reviewer.audit                                                                                                                                                         | haiku  | high   | E1 best 31.07; within 2 of it: max 30, xhigh 31.07, high 31.07; cheapest high      |
+
+<!-- generated:efforts end -->
+
+| Roles                                                                                                                           | Before        | Now                                      | Evidence                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| ------------------------------------------------------------------------------------------------------------------------------- | ------------- | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Explorer.map, Explorer.lookup, Librarian.lookup, Worker.mechanical, Worker.operations, Worker.validation                        | Haiku, xhigh  | Haiku, medium (changed effort)           | Light work: the best E1 points per dollar of Haiku's four efforts, 105,159 at medium against 73,980 at high, 51,786 at xhigh and 21,429 at max, with the floor met by the measured max row (30)                                                                                                                                                                                                                                                                      |
+| Reviewer.audit                                                                                                                  | Haiku, xhigh  | Haiku, high (changed effort; model kept) | A review role is chosen for quality, and E1 Sonnet 56 against Haiku 30 and E11 1516 against 1488 favour Sonnet, but the requirement R-ROUTE sends the read-only checks of work against requirements to the haiku routes, so the model follows it. Haiku's proxy scores are xhigh 31.07, high 31.07, max 30: high is the cheapest within 2 points of the best ($0.00042 against $0.0006). Moving it to Sonnet needs that requirement and its per-family texts changed |
+| Explorer.trace, Worker.implementation, Worker.integration, Worker.debugging, Reviewer.code, Reviewer.testing, Reviewer.security | Sonnet, xhigh | Sonnet, high (changed effort)            | Quality roles on E1 and E11. E11 has one Sonnet row (xhigh), so it separates no effort; E1's proxy scores tie xhigh and high at 58, and high costs $0.0057 against $0.0091                                                                                                                                                                                                                                                                                           |
+| Librarian.research, Reviewer.artifact                                                                                           | Sonnet, xhigh | Sonnet, high (changed effort)            | Writing roles on E10, which has one Sonnet row (xhigh) and so separates no effort; the E1 curve decides as for the other roles. The writing board does not measure effort, so this rests on the proxy alone                                                                                                                                                                                                                                                          |
+| Worker.visual, Reviewer.visual                                                                                                  | Sonnet, xhigh | Sonnet, xhigh (kept)                     | E5 and E6 measure Sonnet at xhigh and high with intervals apart (1772 [1764, 1781] against 1713 [1706, 1721]; 1863 [1843, 1882] against 1818 [1803, 1834]); a measurement on the role's own boards outranks the proxy, and cost decides only a tie                                                                                                                                                                                                                   |
+
+Before the change every Claude role ran xhigh, Haiku included, because the data held no effort contrast for a max-only model and the highest effort the schema runs was the fallback.
 
 Kept: the alias schema. Fable 5.2 (E1 58 at high) and Opus 5.5 (E1 58 at max, E2 $0.0084 at medium) score above Sonnet, but neither alias is in the schema, and widening it is a maintainer decision.
 

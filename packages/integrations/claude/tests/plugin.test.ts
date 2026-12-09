@@ -1096,7 +1096,7 @@ describe("agents", () => {
     }
   })
 
-  test("the root declares high effort, which the specialists' route-set efforts do not follow", () => {
+  test("the root declares high effort and each specialist the effort of its own route", () => {
     expect(field(agent("holyagent")?.content ?? "", "effort")).toBe("high")
     for (const route of ROUTES)
       expect(field(agent(route.agent)?.content ?? "", "effort")).toBe(route.effort)
@@ -1487,7 +1487,7 @@ describe("agents", () => {
 
   test("Reviewer.artifact is a sonnet agent, and the root lists it with the sonnet roles, not the haiku ones", () => {
     expect(field(agent("reviewer-artifact")?.content ?? "", "model")).toBe("sonnet")
-    expect(field(agent("reviewer-artifact")?.content ?? "", "effort")).toBe("xhigh")
+    expect(field(agent("reviewer-artifact")?.content ?? "", "effort")).toBe("high")
     expect(field(agent("reviewer-audit")?.content ?? "", "model")).toBe("haiku")
     const routing = read(`${CLAUDE}/root`, "routing.md")
     const haiku = routing.split("\n").find((line) => line.startsWith("- Haiku")) ?? ""

@@ -120,33 +120,29 @@ const spec = (
 
 /**
  * The Claude Code role table. The model aliases are haiku and sonnet and the efforts medium to
- * xhigh, so the choice per role is between those: the light roles and Reviewer.audit (R-ROUTE sends
- * the read-only checks of work against requirements to the haiku routes) run on haiku and every
- * other role on sonnet, at xhigh. AA scores Sonnet 5.5 56 and Haiku 5.5 30 (both at max, the only
- * measured row), and the arena boards that carry effort rows put Sonnet xhigh above high (WebDev
- * 1772 against 1713); Haiku clears the light-work floor of 30 only at its top row, so the light
- * roles take the highest runnable effort too, at $0.0006 per task against $0.0003 at medium
- * (MyPriors). The per-role records are in docs/routing-evidence.md.
+ * xhigh. The light roles and Reviewer.audit (R-ROUTE sends the read-only checks of work against
+ * requirements to the haiku routes) run on haiku and every other role on sonnet. Each effort is
+ * derived in docs/routing-evidence.md and locked by `effortChoice` in
+ * packages/core/src/pi/role-evidence.ts: AA measured Haiku 5.5 (30) and Sonnet 5.5 (56) only at
+ * max, so their other efforts scale the max row by the Fable 5.2 curve, the one measured Claude
+ * Code curve (a proxy, marked in the docs), and E2 prices each effort. The light roles take the
+ * best points per dollar, medium; Reviewer.audit and the sonnet roles with no arena effort contrast
+ * take the cheapest effort within 2 points of the best, high (xhigh ties it for more cost); the
+ * visual roles take xhigh, where the arena measures Sonnet's WebDev and 3D intervals apart (1772
+ * against 1713, 1863 against 1818).
  */
 const SPECS: Readonly<Record<RoleTask, Spec>> = {
-  "Explorer.map": spec("Explorer", "map", "haiku", "xhigh", "ReadOnly", "DisjointWrites"),
-  "Explorer.lookup": spec("Explorer", "lookup", "haiku", "xhigh", "ReadOnly", "DisjointWrites"),
-  "Explorer.trace": spec(
-    "Explorer",
-    "trace",
-    "sonnet",
-    "xhigh",
-    "ReadOnly",
-    "DependenciesTerminal",
-  ),
-  "Librarian.lookup": spec("Librarian", "lookup", "haiku", "xhigh", "ReadOnly", "DisjointWrites", [
+  "Explorer.map": spec("Explorer", "map", "haiku", "medium", "ReadOnly", "DisjointWrites"),
+  "Explorer.lookup": spec("Explorer", "lookup", "haiku", "medium", "ReadOnly", "DisjointWrites"),
+  "Explorer.trace": spec("Explorer", "trace", "sonnet", "high", "ReadOnly", "DependenciesTerminal"),
+  "Librarian.lookup": spec("Librarian", "lookup", "haiku", "medium", "ReadOnly", "DisjointWrites", [
     "Search",
   ]),
   "Librarian.research": spec(
     "Librarian",
     "research",
     "sonnet",
-    "xhigh",
+    "high",
     "ReadOnly",
     "DependenciesTerminal",
     ["Search"],
@@ -155,7 +151,7 @@ const SPECS: Readonly<Record<RoleTask, Spec>> = {
     "Worker",
     "mechanical",
     "haiku",
-    "xhigh",
+    "medium",
     "ScopedWrite",
     "DisjointWrites",
     ["Write"],
@@ -164,7 +160,7 @@ const SPECS: Readonly<Record<RoleTask, Spec>> = {
     "Worker",
     "implementation",
     "sonnet",
-    "xhigh",
+    "high",
     "ScopedWrite",
     "DisjointWrites",
     ["Write"],
@@ -173,7 +169,7 @@ const SPECS: Readonly<Record<RoleTask, Spec>> = {
     "Worker",
     "integration",
     "sonnet",
-    "xhigh",
+    "high",
     "ScopedWrite",
     "DependenciesTerminal",
     ["Write"],
@@ -182,7 +178,7 @@ const SPECS: Readonly<Record<RoleTask, Spec>> = {
     "Worker",
     "operations",
     "haiku",
-    "xhigh",
+    "medium",
     "ScopedWrite",
     "DisjointWrites",
     ["Shell"],
@@ -191,7 +187,7 @@ const SPECS: Readonly<Record<RoleTask, Spec>> = {
     "Worker",
     "validation",
     "haiku",
-    "xhigh",
+    "medium",
     "ReadOnly",
     "DependenciesTerminal",
     ["Shell"],
@@ -200,7 +196,7 @@ const SPECS: Readonly<Record<RoleTask, Spec>> = {
     "Worker",
     "debugging",
     "sonnet",
-    "xhigh",
+    "high",
     "ScopedWrite",
     "DependenciesTerminal",
     ["Write"],
@@ -218,22 +214,22 @@ const SPECS: Readonly<Record<RoleTask, Spec>> = {
     "IndependentReview",
     ["VisualInspection"],
   ),
-  "Reviewer.code": spec("Reviewer", "code", "sonnet", "xhigh", "ReadOnly", "IndependentReview"),
+  "Reviewer.code": spec("Reviewer", "code", "sonnet", "high", "ReadOnly", "IndependentReview"),
   "Reviewer.testing": spec(
     "Reviewer",
     "testing",
     "sonnet",
-    "xhigh",
+    "high",
     "ReadOnly",
     "IndependentReview",
     ["Shell"],
   ),
-  "Reviewer.audit": spec("Reviewer", "audit", "haiku", "xhigh", "ReadOnly", "IndependentReview"),
+  "Reviewer.audit": spec("Reviewer", "audit", "haiku", "high", "ReadOnly", "IndependentReview"),
   "Reviewer.security": spec(
     "Reviewer",
     "security",
     "sonnet",
-    "xhigh",
+    "high",
     "ReadOnly",
     "IndependentReview",
   ),
@@ -241,7 +237,7 @@ const SPECS: Readonly<Record<RoleTask, Spec>> = {
     "Reviewer",
     "artifact",
     "sonnet",
-    "xhigh",
+    "high",
     "ReadOnly",
     "IndependentReview",
   ),
