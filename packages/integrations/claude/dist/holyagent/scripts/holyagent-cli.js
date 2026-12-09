@@ -94,7 +94,7 @@ import {
   WithTrailer,
   Verbatim,
   Streamed
-} from "./chunks/d5mbyysp.js";
+} from "./chunks/c9vcc7rx.js";
 import"./chunks/w7cenmkw.js";
 import {
   harnessOf,
@@ -1219,7 +1219,7 @@ var dispatchOutput = (words) => ({
 var recordHelp = (words) => ({
   summary: `Record the launch of a dispatched Assignment (a workflow's agent as ${words.workflowAgentPrefix}<run-id>/<id>), or roll it back when the launch failed`,
   notes: [
-    "the agent id is in the Agent result, or is the continued agent's; --failed returns the Assignment to Ready",
+    `the agent id is in the ${words.agentTool} result, or is the continued agent's; --failed returns the Assignment to Ready`,
     words.recordNote,
     ...words.agentIdNote === undefined ? [] : [words.agentIdNote]
   ]
@@ -1413,7 +1413,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/e37zj8pw.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/t1vpgewg.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -1981,7 +1981,7 @@ var usageModules = () => all([
   promise(() => import("./chunks/s99k5zyq.js")),
   promise(() => import("./chunks/szc4gtcn.js"))
 ]);
-var meterModule = () => promise(() => import("./chunks/qgzgbrgs.js"));
+var meterModule = () => promise(() => import("./chunks/017sr6vh.js"));
 var piRootOf = (call) => gen(function* () {
   if (call.installedPackageRoot !== undefined)
     return call.installedPackageRoot;

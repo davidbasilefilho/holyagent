@@ -47,6 +47,27 @@ describe("the Pi root prompt", () => {
     }
   })
 
+  test("the assembled prompt of every Pi family names the package tools in Pi's snake_case scheme", () => {
+    for (const [family, prompt] of Object.entries(PI_ROOT_PROMPTS)) {
+      expect({
+        family,
+        original: /SubagentWorkflow|fff-multi-grep|`Agent`|Agent tool/.test(prompt),
+      }).toEqual({
+        family,
+        original: false,
+      })
+      expect({ family, snake: prompt.includes("`fff_multi_grep`") }).toEqual({
+        family,
+        snake: true,
+      })
+    }
+    for (const family of ["kimi-k3.1", "glm-5.4", "minimax-m4"] as const) {
+      const prompt = PI_ROOT_PROMPTS[family]
+      expect(prompt).toContain("`subagent_workflow`")
+      expect(prompt).toContain("`agent`")
+    }
+  })
+
   test("has no maintainers' notes and the history rules continue the version-control bullets", () => {
     expect(PI_ROOT_PROMPT).not.toContain("<!--")
     expect(PI_ROOT_PROMPT).toMatch(/\n- Never bypass hooks or signing/)

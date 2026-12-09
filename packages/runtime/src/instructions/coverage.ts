@@ -1446,6 +1446,18 @@ const ORCHESTRATION_COVERAGE = {
 } as const satisfies Record<string, Coverage>
 
 /**
+ * The names of Pi's tools in the instructions: the extension registers each snake_case alias, and a
+ * session without one is told the original name, so one note in the extension carries the rule for
+ * every family.
+ */
+const PI_TOOL_NAMES = {
+  "R-PI-TOOL-NAMES": {
+    carriedBy: "packages/integrations/pi/src/tool-aliases.ts",
+    phrase: "aliasFallbackNote",
+  },
+} as const satisfies Record<string, Coverage>
+
+/**
  * Requirements the instruction review redefined, split or added. An entry here overrides any
  * earlier one for the same id, and each phrase is specific to the new wording, so the old text
  * fails it.
@@ -1977,6 +1989,7 @@ const KIMI_BASED = {
   ...DELIVERY_COVERAGE,
   ...ANSWER_COVERAGE,
   ...ORCHESTRATION_COVERAGE,
+  ...PI_TOOL_NAMES,
   "R-PERFORMANCE-ROUTE": {
     section: "root/skills.md",
     phrase:
@@ -2018,6 +2031,7 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     ...DELIVERY_COVERAGE,
     ...ANSWER_COVERAGE,
     ...ORCHESTRATION_COVERAGE,
+    ...PI_TOOL_NAMES,
     ...LIBRARIAN_WEB["claude-5.5"],
     ...reminder("claude-5.5"),
     ...REVISED["claude-5.5"],
@@ -2030,6 +2044,7 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     ...DELIVERY_COVERAGE,
     ...ANSWER_COVERAGE,
     ...ORCHESTRATION_COVERAGE,
+    ...PI_TOOL_NAMES,
     ...LIBRARIAN_WEB["gpt-6"],
     ...reminder("gpt-6"),
     ...REVISED["gpt-6"],
@@ -2042,6 +2057,7 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     ...DELIVERY_COVERAGE,
     ...ANSWER_COVERAGE,
     ...ORCHESTRATION_COVERAGE,
+    ...PI_TOOL_NAMES,
     ...LIBRARIAN_WEB["gpt-6"],
     ...reminder("gpt-6.2"),
     ...REVISED["gpt-6.2"],
@@ -2067,6 +2083,7 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     ...DELIVERY_COVERAGE,
     ...ANSWER_COVERAGE,
     ...ORCHESTRATION_COVERAGE,
+    ...PI_TOOL_NAMES,
     ...LIBRARIAN_WEB["kimi-k3.1"],
     ...reminder("kimi-k3.1"),
     ...REVISED["kimi-k3.1"],

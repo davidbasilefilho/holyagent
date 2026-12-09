@@ -10,6 +10,30 @@ const PINNED_SOURCES: Readonly<Record<string, string>> = {
   "fff-multi-grep": piPackageSource("@ff-labs/pi-fff"),
 }
 
+/**
+ * The note that keeps HolyAgent's text callable in a session where an alias is not registered: the
+ * instructions and the command output name `agent`, `subagent_workflow` and `fff_multi_grep`, but a
+ * host that reports no tool exposure, a project that turns HolyAgent off for its root, or a package
+ * other than the pinned one leaves the original name as the only one the session lists. For each
+ * original the session lists without its alias, and whose alias `text` (the HolyAgent text in the
+ * prompt) names in backticks, the note names the original to call; it is undefined when no such
+ * tool is missing its alias, so the common case adds nothing to the prompt.
+ */
+export const aliasFallbackNote = (
+  listed: ReadonlyArray<string>,
+  text: string,
+): string | undefined => {
+  const missing = Object.entries(PI_TOOL_ALIASES).filter(
+    ([alias, original]) =>
+      listed.includes(original) && !listed.includes(alias) && text.includes(`\`${alias}\``),
+  )
+  return missing.length === 0
+    ? undefined
+    : `Tool names in this session: call ${missing
+        .map(([alias, original]) => `\`${original}\` where HolyAgent's text says \`${alias}\``)
+        .join(", ")}.`
+}
+
 /** Only the inspected pinned package versions have known argument-preparation behavior. */
 export const isPinnedAliasTarget = (target: ToolInfo): boolean =>
   target.sourceInfo?.origin === "package" &&
