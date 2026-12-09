@@ -236,6 +236,10 @@ describe.each(FAMILIES)("instruction sources of family %s", (family) => {
       "measure the representative workload before source changes",
       "Compare the final revision with the original baseline under the same conditions",
       "Include cold and warm runs when relevant",
+      // The measured workload covers the reported case, and several gains go largest first.
+      "The workload includes the case that was reported",
+      "take the largest first",
+      "label its title with the gain it carries",
       "resource consumption and latency",
       "Rerun an intermediate revision only when changed behavior, risk or noise warrants it",
       "measured SHA",
