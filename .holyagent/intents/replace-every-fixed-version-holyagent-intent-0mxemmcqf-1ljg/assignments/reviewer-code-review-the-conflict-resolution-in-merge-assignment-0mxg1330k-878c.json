@@ -5,7 +5,7 @@
   "roleTask": "Reviewer.code",
   "slug": "review-the-conflict-resolution-in-merge",
   "objective": "Review the conflict resolution in merge commit 4c01be1e on chore/minimum-versions (worktree /home/user/holyagent-minver): run git show --remerge-diff 4c01be1e there and check that tool-aliases.ts keeps both aliasFallbackNote from dev and the range-matching isPinnedAliasTarget, and that the extension.test.ts fixture fix is correct",
-  "state": "Ready",
+  "state": "Running",
   "scope": [],
   "constraints": [],
   "criteria": [
@@ -24,5 +24,10 @@
   "ownershipPaths": [],
   "dependencies": [],
   "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "high",
+    "startedAt": "2026-12-09T11:12:49.228Z"
+  },
   "createdAt": "2026-12-09T11:11:49.508Z"
 }
