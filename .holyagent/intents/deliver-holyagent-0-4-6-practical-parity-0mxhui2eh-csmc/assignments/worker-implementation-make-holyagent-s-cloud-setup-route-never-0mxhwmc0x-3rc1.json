@@ -1,0 +1,51 @@
+{
+  "id": "assignment-0mxhwmc0x-3rc1",
+  "intentId": "intent-0mxhui2eh-csmc",
+  "intentRevision": 2,
+  "roleTask": "Worker.implementation",
+  "slug": "make-holyagent-s-cloud-setup-route-never",
+  "objective": "Make HolyAgent's cloud setup route never block a cloud session over the ctx7 check, and report Context7 quota exhaustion accurately.",
+  "state": "Ready",
+  "scope": [
+    "Worktree /home/user/holyagent-fix-cloud-setup on branch fix/cloud-setup-resilience (from dev): packages/runtime/src/cli/setup.ts, packages/core/src/setup/ctx7-anonymous.ts and neighbours, their tests, and the docs that describe the cloud setup line and its exit status (docs/setup-surfaces.md, docs/install/claude-code.md, packages/integrations/claude/src/setup-skill.md). Work only in that worktree."
+  ],
+  "constraints": [
+    "Observed in a claude.ai cloud session on 0.4.5: the line (cd ~ && bunx --bun holyagent@0.4.5 setup claude --cloud --non-interactive) wrote every settings key but exited 1 because the anonymous ctx7 library lookup failed; running the installed ctx7 by hand printed: Monthly quota exceeded. Create a free API key at https://context7.com/dashboard for more requests. The claude.ai environment setup script stops the session from starting when it exits non-zero, so the documented line blocks every cloud session whenever the shared egress quota is spent. holyagent doctor afterwards reported ok for ctx7 (installed).",
+    "Generalize: a --cloud setup run (Claude, and any other --cloud route present on dev) reports failed steps with ! lines but exits 0, because it runs before the agent starts and a non-zero exit costs the whole session; holyagent doctor keeps reporting FAIL for what is missing. Non-cloud runs keep exit 1 on failure.",
+    "Add no Context7 API keys, credentials or MCP configuration; the maintainer's global MCP configuration is not to be changed.",
+    "Follow AGENTS.md: Effect and tagged errors, Schema at boundaries, Bun APIs, JSDoc on exports; run bun install --frozen-lockfile in the worktree first; run gates as bunx --no-install mise run <task>; rebuild generated plugin files with mise run build. Make no commits; report changed paths."
+  ],
+  "criteria": [
+    {
+      "text": "setup claude --cloud exits 0 when a step fails (the ctx7 check included) and still prints the ! line; without --cloud a failed step still exits 1",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "A Context7 quota-exceeded answer is reported as a quota or limit reason, not as the launcher or public endpoint did not respond successfully",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Tests fail without the change for both behaviors",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "Help text, docs and the setup skill state the cloud exit rule, and mise run verify passes",
+      "blocking": true,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [
+    "diff-file",
+    "verify-log"
+  ],
+  "ownershipPaths": [
+    "packages",
+    "docs"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-12-10T18:42:21.921Z"
+}
