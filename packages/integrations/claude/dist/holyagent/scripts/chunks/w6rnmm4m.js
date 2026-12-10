@@ -26,7 +26,7 @@ import {
   COMPACTION_ANSWERS,
   CLOUD_SETUP_COMMAND,
   CACHE_TTLS
-} from "./swgpy8br.js";
+} from "./f3sdcsr3.js";
 import {
   firstNonEmpty,
   nativeEnvValue,
@@ -34,7 +34,7 @@ import {
   homeDirectory,
   nativeUserHome,
   SetupFailure
-} from "./25y7bt7d.js";
+} from "./0g6g4rn3.js";
 import"./2cj7q1bb.js";
 import {
   userConfigFile
@@ -53,7 +53,7 @@ import {
   choiceFlag,
   shellLive,
   Verbatim
-} from "./mgme4zfd.js";
+} from "./7wyzg4cq.js";
 import"./zg88h5jg.js";
 import {
   enabledPiProviders,
@@ -88,14 +88,14 @@ import {
   piInUse,
   loadPiConfigSource,
   loadPiConfig
-} from "./mt734bm3.js";
+} from "./cf0qpkrd.js";
 import {
   Usage,
   SCOPES,
   installedScope,
   scopeNotices,
   describeScope
-} from "./fqmzxryc.js";
+} from "./58d4vt6p.js";
 import {
   CODEX_ASSET_VERSION,
   CODEX_MARKETPLACE,
@@ -107,7 +107,7 @@ import {
   codexMarketplaceFiles,
   codexTwoCategoryMarketplaceFiles,
   codexRoleFiles
-} from "./j0qyca3f.js";
+} from "./r846fjgf.js";
 import"./k8qr349d.js";
 import"./n3heep2r.js";
 import"./6wm1b8am.js";

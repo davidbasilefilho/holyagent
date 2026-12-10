@@ -79,7 +79,7 @@ describe("assignment dispatch under each host", () => {
     }
     const pi = await under("pi", "Worker.implementation", "a")
     expect(pi.model).toBe("kimi-coding/kimi-for-coding")
-    expect(pi.effort).toBe("max")
+    expect(pi.effort).toBe("high")
     const visual = await under("pi", "Reviewer.visual", "b")
     expect(visual.model).toBe("kimi-coding/k3.1-pro")
     expect(visual.effort).toBe("high")
@@ -132,8 +132,8 @@ describe("assignment reports under pi", () => {
     expect(a.agent).toBe("worker-implementation")
     expect(b.agent).toBe("reviewer-code")
     // The model and thinking are the Pi route table's, in the form the package takes.
-    expect([a.model, a.effort]).toEqual(["kimi-coding/kimi-for-coding", "max"])
-    expect([b.model, b.effort]).toEqual(["kimi-coding/kimi-for-coding", "max"])
+    expect([a.model, a.effort]).toEqual(["kimi-coding/kimi-for-coding", "high"])
+    expect([b.model, b.effort]).toEqual(["kimi-coding/kimi-for-coding", "high"])
     expect(a.prompt).toContain("(worker-implementation)")
     const journal = [
       { index: 0, key: key(a), ok: true, text: "first report" },
