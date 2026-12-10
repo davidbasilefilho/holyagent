@@ -48,6 +48,7 @@
   "dependencies": [],
   "independentFrom": [],
   "specialist": {
+    "agentId": "workflow:wf_96c865b8-7b4/assignment-0mxhwmc0x-3rc1",
     "model": "sonnet",
     "effort": "xhigh",
     "startedAt": "2026-12-10T18:42:41.704Z"
