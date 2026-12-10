@@ -5,7 +5,7 @@
   "roleTask": "Worker.implementation",
   "slug": "narrow-the-pi-root-s-default-native-tool",
   "objective": "Narrow the Pi root's default native-tool grant on feat/pi-native-root to sessions a person drives: the TUI and T3 Code.",
-  "state": "Ready",
+  "state": "Running",
   "scope": [
     "Worktree /home/user/holyagent-feat-pi-native-root (branch feat/pi-native-root, dev already merged in): packages/integrations/pi/src (native-tools.ts, extension.ts, t3.ts), its tests, docs/native-tools.md and the Pi docs under docs/pi that describe who gets the tools. Work only in that worktree."
   ],
@@ -52,5 +52,10 @@
   ],
   "dependencies": [],
   "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-10T19:54:51.151Z"
+  },
   "createdAt": "2026-12-10T19:20:35.097Z"
 }
