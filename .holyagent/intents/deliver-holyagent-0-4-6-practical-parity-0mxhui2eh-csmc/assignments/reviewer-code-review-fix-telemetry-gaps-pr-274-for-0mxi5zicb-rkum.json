@@ -1,0 +1,43 @@
+{
+  "id": "assignment-0mxi5zicb-rkum",
+  "intentId": "intent-0mxhui2eh-csmc",
+  "intentRevision": 2,
+  "roleTask": "Reviewer.code",
+  "slug": "review-fix-telemetry-gaps-pr-274-for",
+  "objective": "Review fix/telemetry-gaps (PR #274) for correctness and regressions: the shared machine id and Pi migration, the Pi and Codex sync trigger, per-harness branches, the adoption guard and the new tests.",
+  "state": "Ready",
+  "scope": [
+    "Working directory: /home/user/holyagent-fix-telemetry-gaps. Range under review: 723cdb72..29db785b (the feature commit; 8989983d only merges dev and rebuilds dist). Diff file without generated dist: /home/user/holyagent-work/tg-review.diff. Writer report: /home/user/holyagent-work/reports2/assignment-0mxi4sf34-xzay.md.",
+    "Pay attention to data loss in the migration (records moved, old folder removed, concurrent harnesses, partial failure), that sync never blocks or slows a command, that a shared file under the HolyAgent home cannot be corrupted by concurrent writers, the push and branch behavior against a protected remote, and that the Claude path is unchanged."
+  ],
+  "constraints": [
+    "Read-only: no edits, no git writes, no edits under .git/ or .holyagent/; scratch files only in /tmp/claude-0/s/668644498738/scratchpad. Do not rebuild dist in the worktree."
+  ],
+  "criteria": [
+    {
+      "text": "each finding has a reproduction or source trace, a severity and a fix; blocking findings are separated from optional ones",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "states whether the Claude telemetry path and existing records are unchanged and whether any migration path can lose records",
+      "blocking": true,
+      "dimension": "regressions"
+    }
+  ],
+  "evidence": [
+    "findings"
+  ],
+  "ownershipPaths": [],
+  "operationalResources": [
+    {
+      "kind": "local-path",
+      "target": "/home/user/holyagent-fix-telemetry-gaps"
+    }
+  ],
+  "dependencies": [],
+  "independentFrom": [
+    "assignment-0mxi4sf34-xzay"
+  ],
+  "createdAt": "2026-12-10T23:04:33.179Z"
+}
