@@ -16,12 +16,14 @@ import {
   E1_CURVES,
   E1_HARNESS,
   effortChoice,
+  EFFORT_CHOICES,
   LIGHT_ROLES,
   NEAR_TIE,
   MODEL_NAME,
   pointsPerDollar,
   proxyCurve,
   QUALITY_FLOOR,
+  QUALITY_MODEL,
   renderBoards,
   renderEfforts,
   renderOrders,
@@ -211,20 +213,17 @@ describe("the Claude Code roles follow the same rules", () => {
       expect<string | undefined>(effort).toBe(derivedEffort(roleTask, MODEL_NAME[model] ?? model))
   })
 
-  test("the derived efforts are max for every role but the visual ones, which stay xhigh", () => {
-    const efforts = Object.fromEntries(ROUTES.map((route) => [route.roleTask, route.effort]))
-    for (const { roleTask } of ROUTES)
-      expect(efforts[roleTask]).toBe(
-        roleTask === "Worker.visual" || roleTask === "Reviewer.visual" ? "xhigh" : "max",
-      )
+  test("the derived efforts are xhigh for every Claude role, and no route of any role is derived to max", () => {
+    for (const { roleTask, effort } of ROUTES) expect(effort, roleTask).toBe("xhigh")
+    expect(EFFORT_CHOICES).not.toContain("max")
   })
 
-  test("each model's curve rises to max by more than the near-tie, and the arena measures the visual boards apart", () => {
+  test("each model's curve rises to xhigh by more than the near-tie, and the arena measures the visual boards apart", () => {
     for (const name of [sonnet, haiku])
-      expect((e1At(name, "max")?.score ?? 0) - (e1At(name, "xhigh")?.score ?? 0)).toBeGreaterThan(
+      expect((e1At(name, "xhigh")?.score ?? 0) - (e1At(name, "high")?.score ?? 0)).toBeGreaterThan(
         NEAR_TIE,
       )
-    expect(effortChoice("Worker.implementation", sonnet)?.effort).toBe("max")
+    expect(effortChoice("Worker.implementation", sonnet)?.effort).toBe("xhigh")
     for (const board of ["E5", "E6"] as const) {
       const [top, next] = rowsOf(sonnet, board)
       expect(top?.effort).toBe("xhigh")
@@ -234,21 +233,32 @@ describe("the Claude Code roles follow the same rules", () => {
     expect(effortChoice("Worker.visual", sonnet)?.effort).toBe("xhigh")
   })
 
-  test("only Haiku's max reaches the floor, so the light roles take it though lower efforts return more points per dollar", () => {
-    expect(e1At(haiku, "max")?.score).toBeGreaterThanOrEqual(QUALITY_FLOOR)
-    for (const effort of ["xhigh", "high", "medium"] as const) {
-      expect(e1At(haiku, effort)?.score).toBeLessThan(QUALITY_FLOOR)
-      expect(pointsPerDollar(haiku, effort)).toBeGreaterThan(pointsPerDollar(haiku, "max") ?? 0)
-    }
-    expect(derivedEffort("Worker.mechanical", haiku)).toBe("max")
+  test("a light role steps Haiku up while each step buys points more cheaply than Sonnet's best, so it reaches xhigh", () => {
+    const price = Math.max(
+      ...["xhigh", "high", "medium"].map((effort) => pointsPerDollar(sonnet, effort) ?? 0),
+    )
+    const step = (from: string, to: string) =>
+      ((e1At(haiku, to)?.score ?? 0) - (e1At(haiku, from)?.score ?? 0)) /
+      ((costAt(haiku, to) ?? 0) - (costAt(haiku, from) ?? 0))
+    expect(QUALITY_MODEL[haiku]).toBe(sonnet)
+    expect(step("medium", "high")).toBeGreaterThan(price)
+    expect(step("high", "xhigh")).toBeGreaterThan(price)
+    expect(pointsPerDollar(haiku, "medium")).toBeGreaterThan(pointsPerDollar(haiku, "xhigh") ?? 0)
+    expect(derivedEffort("Worker.mechanical", haiku)).toBe("xhigh")
   })
 
-  test("Sonnet at medium is under the floor and scores below Haiku at xhigh, so the light roles stay on Haiku", () => {
-    expect(e1At(sonnet, "medium")?.score).toBeLessThan(QUALITY_FLOOR)
+  test("a light role on Codex stays at Sol medium, where no step buys points as cheaply as Sol's own best", () => {
+    const sol = "GPT-6.2 Sol"
+    const step =
+      ((e1At(sol, "high")?.score ?? 0) - (e1At(sol, "medium")?.score ?? 0)) /
+      ((costAt(sol, "high") ?? 0) - (costAt(sol, "medium") ?? 0))
+    expect(step).toBeLessThan(pointsPerDollar(sol, "medium") ?? 0)
+    expect(derivedEffort("Worker.mechanical", sol)).toBe("medium")
+  })
+
+  test("Sonnet at medium scores below Haiku at xhigh and costs more, so the light roles stay on Haiku", () => {
     expect(e1At(sonnet, "medium")?.score).toBeLessThan(e1At(haiku, "xhigh")?.score ?? 0)
-    expect(pointsPerDollar(haiku, "max")).toBeGreaterThan(
-      pointsPerDollar(sonnet, "high") ?? Infinity,
-    )
+    expect(costAt(sonnet, "medium")).toBeGreaterThan(costAt(haiku, "xhigh") ?? Infinity)
   })
 
   test("Sonnet's measured rows rise with effort where the arena measured two", () => {

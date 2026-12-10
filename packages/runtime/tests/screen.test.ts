@@ -462,19 +462,19 @@ describe("a screen specialist is not reused for work without the capability, and
       bindSpecialist([], assignment({ screen: true }), {
         agentId: "agent-1",
         model: "sonnet",
-        effort: "max",
+        effort: "high",
       }),
     )
     expect(registry[0]).toMatchObject({ agentId: "agent-1", screen: true })
     const plain = ok(
-      bindSpecialist([], assignment(), { agentId: "agent-2", model: "sonnet", effort: "max" }),
+      bindSpecialist([], assignment(), { agentId: "agent-2", model: "sonnet", effort: "high" }),
     )
     expect(plain[0]?.screen).toBeUndefined()
     const mismatch = refused(
       bindSpecialist(
         [{ ...registry[0]!, running: false }],
         assignment({ id: "assignment-other" }),
-        { agentId: "agent-1", model: "sonnet", effort: "max" },
+        { agentId: "agent-1", model: "sonnet", effort: "high" },
       ),
     )
     expect(mismatch._tag).toBe("SpecialistMismatch")

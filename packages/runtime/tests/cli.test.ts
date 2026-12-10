@@ -140,7 +140,7 @@ describe("lifecycle", () => {
       state: "Running",
       agent: "holyagent:worker-implementation",
       model: "sonnet",
-      effort: "max",
+      effort: "xhigh",
     })
     const id = String(dispatched.id)
 

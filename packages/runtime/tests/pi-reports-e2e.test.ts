@@ -85,7 +85,7 @@ describe("assignment dispatch under each host", () => {
     expect(visual.effort).toBe("high")
     const claude = await under("claude", "Worker.implementation", "c")
     expect(claude.model).toBe("sonnet")
-    expect(claude.effort).toBe("max")
+    expect(claude.effort).toBe("xhigh")
   })
 
   test("takes the model and thinking from the user and project config, and omits them with pi off", async () => {

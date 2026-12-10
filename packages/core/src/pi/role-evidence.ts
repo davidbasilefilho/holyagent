@@ -242,7 +242,7 @@ export const LIGHT_ROLES: ReadonlyArray<RouteKey> = [
   "Worker.validation",
 ]
 
-/** The AA index a light role's effort must reach, measured or proxy, to be a candidate. */
+/** The AA index a light role's model must reach at its best measured row to be a candidate. */
 export const QUALITY_FLOOR = 30
 
 /** Scores this close on E1, or intervals that overlap on an arena board, are a tie; cost decides. */
@@ -533,8 +533,20 @@ export const dataLeader = (
   return costFirst < costSecond ? first : second
 }
 
-/** The efforts E2 prices, from the highest to the lowest: the ones a role's effort is chosen from. */
-export const EFFORT_CHOICES: ReadonlyArray<CostEffort> = ["max", "xhigh", "high", "medium"]
+/**
+ * The efforts a role's effort is chosen from, the highest first. `max` is priced (E2) but never a
+ * candidate: past xhigh the returns diminish, and max takes away a model's room to think less on an
+ * easy step, at several times the cost.
+ */
+export const EFFORT_CHOICES: ReadonlyArray<CostEffort> = ["xhigh", "high", "medium"]
+
+/**
+ * The model whose quality the light roles' cheap model stands in for on its harness: the heavy
+ * roles' model. A model missing here is its own (Codex runs Sol for both).
+ */
+export const QUALITY_MODEL: Readonly<Record<string, string>> = {
+  "Claude Haiku 5.5": "Claude Sonnet 5.5",
+}
 
 /** One effort of a model with its E1 score ({@link e1At}), E2 cost and points per dollar. */
 export interface EffortOption {
@@ -572,9 +584,12 @@ const cheapest = (options: ReadonlyArray<EffortOption>): EffortOption | undefine
  *
  * - A board of the role where the model has arena rows at two or more efforts decides first: the
  *   efforts whose intervals overlap the best row's stay, and the cheapest of them wins.
- * - Otherwise the E1 curve decides. A light role takes the best points per dollar among the efforts
- *   whose score reaches {@link QUALITY_FLOOR}; any other role takes the best score, with the
- *   cheapest effort within {@link NEAR_TIE} of it.
+ * - Otherwise the E1 curve decides, over {@link EFFORT_CHOICES} (never max). A light role, whose
+ *   model's best measured row reaches {@link QUALITY_FLOOR}, starts at the cheapest effort and
+ *   steps up while each step's extra points per extra dollar are at least the best points per
+ *   dollar of its {@link QUALITY_MODEL}: raising the cheap model's effort is then a cheaper way to
+ *   buy quality than handing the work to the stronger model. Any other role takes the best score,
+ *   with the cheapest effort within {@link NEAR_TIE} of it.
  */
 export const effortChoice = (key: RouteKey, model: string): EffortChoice | undefined => {
   const options = effortOptions(model)
@@ -611,14 +626,26 @@ export const effortChoice = (key: RouteKey, model: string): EffortChoice | undef
   }
   if (options.length < 2) return undefined
   if (LIGHT_ROLES.includes(key)) {
-    const [pick] = options
-      .filter(({ score }) => score >= QUALITY_FLOOR)
-      .toSorted((a, b) => b.perDollar - a.perDollar)
+    const floor = Math.max(...rowsOf(model, "E1").map(({ score }) => score))
+    if (floor < QUALITY_FLOOR) return undefined
+    const reference = effortOptions(QUALITY_MODEL[model] ?? model)
+    if (reference.length === 0) return undefined
+    const price = Math.max(...reference.map(({ perDollar }) => perDollar))
+    const ascending = options.toSorted((a, b) => a.cost - b.cost)
+    let pick = ascending[0]
+    const steps: Array<string> = []
+    for (const next of ascending.slice(1)) {
+      if (pick === undefined) break
+      const marginal = (next.score - pick.score) / (next.cost - pick.cost)
+      steps.push(`${pick.effort} to ${next.effort} ${grouped(marginal)}`)
+      if (marginal < price) break
+      pick = next
+    }
     return pick === undefined
       ? undefined
       : {
           effort: pick.effort,
-          rule: `light: best points per dollar (${grouped(pick.perDollar)}) among the efforts at or above the floor ${QUALITY_FLOOR} (${shown(pick.score)})`,
+          rule: `light: step up while a step buys at least ${grouped(price)} points per dollar, ${QUALITY_MODEL[model] ?? model}'s best (${steps.join(", ")}); best measured row ${floor} reaches the floor ${QUALITY_FLOOR}`,
         }
   }
   const best = Math.max(...options.map(({ score }) => score))

@@ -20,7 +20,7 @@ import {
   nativeUserHome,
   userFiles,
   SetupFailure
-} from "./f25sm711.js";
+} from "./jt68cg5x.js";
 import {
   spawn
 } from "./gq3g4dwy.js";
