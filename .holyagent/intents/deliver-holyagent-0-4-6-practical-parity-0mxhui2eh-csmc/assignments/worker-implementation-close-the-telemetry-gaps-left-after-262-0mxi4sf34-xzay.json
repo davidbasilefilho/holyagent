@@ -5,7 +5,7 @@
   "roleTask": "Worker.implementation",
   "slug": "close-the-telemetry-gaps-left-after-262",
   "objective": "Close the telemetry gaps left after #262 and #272 so Claude Code, Pi and Codex each record, identify the machine and sync telemetry consistently, with tests that discriminate each fix.",
-  "state": "Ready",
+  "state": "Running",
   "scope": [
     "Work only in the git worktree /home/user/holyagent-fix-telemetry-gaps (branch fix/telemetry-gaps, from dev, which already has the codex harness from #272). Telemetry lives in packages/runtime/src/telemetry/ (machine.ts, folder.ts, record.ts, remote.ts, repository.ts, setting.ts, limits.ts) with CLI wiring in packages/runtime/src/cli/telemetry.ts, hook-entry.ts and entry-core.ts, and tests in packages/runtime/tests/telemetry*.test.ts.",
     "Known gaps, each to confirm by reproduction or source trace before fixing: (1) Pi uses a separate machine id from Claude on the same machine; (2) automatic sync never starts under Pi, and Codex has no sync trigger; (3) a machine that lost machine.json on an older version can still adopt flat legacy files pushed by other machines; (4) the --literal-pathspecs git flag has no test that fails without it; (5) no integration test for the 256 MiB aggregate cap; (6) Windows-only paths (NUL hooksPath, SystemRoot cwd, taskkill.exe) are covered only by CI. A gap that turns out not to exist is reported with its evidence, not changed."
@@ -80,5 +80,11 @@
   ],
   "dependencies": [],
   "independentFrom": [],
+  "specialist": {
+    "agentId": "ad1ede1f0e1a97474",
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-10T22:31:08.911Z"
+  },
   "createdAt": "2026-12-10T22:31:02.752Z"
 }
