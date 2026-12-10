@@ -52,6 +52,7 @@ This repository's release convention includes CI checks; HolyAgent's instruction
 ## Commits and pull requests
 
 - Never create draft pull requests. Open pull requests ready for review, and leave them unmerged while prerequisites or validation are pending, so every PR is available for review.
+- Make each PR's description the report of its changes: what changed and why, how it was checked, and what remains, clear and detailed but short. The description is what a reviewer reads first and what the squash commit carries, so keep the report there, not in a comment, and update it whenever the PR changes; a release PR from `dev` to `main` reports the whole release.
 - Review the full work PR against its intended base (normally `dev`). Independent changes may use separate PRs to `dev`; another open PR is not a reason to stack.
 - `holyagent-cli vcs` has three commands, `commit`, `pr` and `identity` (the commit author in a cloud session); branches, pushes, merges and CI use plain Git and `gh`. The `commit-msg` hook wired in `hk.pkl` keeps agent attribution out of commits made with plain Git too.
 - Pass `holyagent-cli vcs pr --body-file` an unignored file inside the project. Files outside the project or ignored by git are rejected, so a scratch file will not work.
