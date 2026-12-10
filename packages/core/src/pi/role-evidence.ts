@@ -242,7 +242,7 @@ export const LIGHT_ROLES: ReadonlyArray<RouteKey> = [
   "Worker.validation",
 ]
 
-/** The AA index a light role's model must reach at its best row to be a candidate. */
+/** The AA index a light role's model must reach at its best measured row to be a candidate. */
 export const QUALITY_FLOOR = 30
 
 /** Scores this close on E1, or intervals that overlap on an arena board, are a tie; cost decides. */
@@ -274,12 +274,166 @@ export const rowAt = (
   return first === undefined ? undefined : { row: first, proxy: true }
 }
 
+/** A measured E1 curve: one model's AA index at each effort on one harness. */
+export interface EffortCurve {
+  readonly vendor: string
+  readonly harness: string
+  readonly model: string
+  readonly scores: Readonly<Record<string, number>>
+}
+
+/**
+ * The measured E1 curves of the models AA ran at more than one effort (docs/routing-evidence.md,
+ * E1). A model that AA ran only at max, with no {@link ComponentCurve} of its own, borrows the curve
+ * of its vendor on its harness when exactly one exists ({@link proxyCurve}): Claude Code has Fable
+ * 5.2 alone, while Codex has two that disagree (GPT-6.2 Sol and GPT-6.2 Astra), so Codex models
+ * keep the rule without a curve.
+ */
+export const E1_CURVES: ReadonlyArray<EffortCurve> = [
+  {
+    vendor: "Anthropic",
+    harness: "Claude Code",
+    model: "Fable 5.2",
+    scores: { xhigh: 58, high: 58, max: 56, medium: 53, low: 48 },
+  },
+  {
+    vendor: "OpenAI",
+    harness: "Codex",
+    model: "GPT-6.2 Astra",
+    scores: { max: 53, xhigh: 53, high: 52, medium: 49, low: 36 },
+  },
+  {
+    vendor: "OpenAI",
+    harness: "Codex",
+    model: "GPT-6.2 Sol",
+    scores: { xhigh: 50, max: 49, high: 47, medium: 45, low: 37 },
+  },
+]
+
+/** The vendor and the AA harness each model's E1 rows were measured on. */
+export const E1_HARNESS: Readonly<
+  Record<string, { readonly vendor: string; readonly harness: string }>
+> = {
+  "GPT-6.2 Sol": { vendor: "OpenAI", harness: "Codex" },
+  "GPT-6.1 Sol": { vendor: "OpenAI", harness: "Codex" },
+  "GPT-6.1 Terra": { vendor: "OpenAI", harness: "Codex" },
+  "GPT-6 Luna": { vendor: "OpenAI", harness: "Codex" },
+  "Claude Sonnet 5.5": { vendor: "Anthropic", harness: "Claude Code" },
+  "Claude Haiku 5.5": { vendor: "Anthropic", harness: "Claude Code" },
+  "GLM-5.3-Flash": { vendor: "Z.ai", harness: "Pi" },
+}
+
+/** One effort of a {@link ComponentCurve}: the two index components AA ran at that effort. */
+export interface ComponentScores {
+  /** FrontierCode 2.0, in percent. */
+  readonly frontierCode: number
+  /** Terminal-Bench 4.1, in percent. */
+  readonly terminalBench: number
+}
+
+/**
+ * A model's own effort curve from AA's runs of two of the three Coding Agent Index components,
+ * FrontierCode 2.0 and Terminal-Bench 4.1, at every effort (the model's AA page). The third
+ * component, SWE-Atlas-QnA, is published only at max, so the curve is the mean of the two.
+ */
+export interface ComponentCurve {
+  readonly model: string
+  readonly url: string
+  readonly scores: Readonly<Partial<Record<CostEffort | "low", ComponentScores>>>
+}
+
+/**
+ * The component curves AA publishes for the models it ran on the Claude Code harness only at max
+ * (docs/routing-evidence.md, E1), read 2026-12-10.
+ */
+export const COMPONENT_CURVES: ReadonlyArray<ComponentCurve> = [
+  {
+    model: "Claude Sonnet 5.5",
+    url: "https://artificialanalysis.ai/models/claude-sonnet-5-5",
+    scores: {
+      max: { frontierCode: 41.9, terminalBench: 65.2 },
+      xhigh: { frontierCode: 35.6, terminalBench: 56.6 },
+      high: { frontierCode: 25.5, terminalBench: 43.9 },
+      medium: { frontierCode: 11.0, terminalBench: 30.3 },
+      low: { frontierCode: 7.1, terminalBench: 20.2 },
+    },
+  },
+  {
+    model: "Claude Haiku 5.5",
+    url: "https://artificialanalysis.ai/models/claude-haiku-5-5",
+    scores: {
+      max: { frontierCode: 34.9, terminalBench: 33.3 },
+      xhigh: { frontierCode: 29.9, terminalBench: 28.8 },
+      high: { frontierCode: 23.2, terminalBench: 22.7 },
+      medium: { frontierCode: 16.1, terminalBench: 15.2 },
+      low: { frontierCode: 8.0, terminalBench: 12.6 },
+    },
+  },
+]
+
+/** The mean of the two components at one effort. */
+export const componentMean = (scores: ComponentScores): number =>
+  (scores.frontierCode + scores.terminalBench) / 2
+
+/** A model's own {@link ComponentCurve}, or `undefined` where AA publishes none. */
+export const componentCurve = (model: string): ComponentCurve | undefined =>
+  COMPONENT_CURVES.find((curve) => curve.model === model)
+
+/**
+ * The curve a model measured only at max borrows for its other efforts: the one measured curve of
+ * the same vendor on the same harness. `undefined` where the model has a measured curve of its own
+ * or a {@link ComponentCurve}, or where the harness has none or several (the two Codex curves
+ * disagree).
+ */
+export const proxyCurve = (model: string): EffortCurve | undefined => {
+  if (componentCurve(model) !== undefined) return undefined
+  const on = E1_HARNESS[model]
+  const rows = rowsOf(model, "E1")
+  if (on === undefined || rows.length === 0 || rows.some((candidate) => candidate.effort !== "max"))
+    return undefined
+  const same = E1_CURVES.filter(
+    (curve) => curve.vendor === on.vendor && curve.harness === on.harness && curve.model !== model,
+  )
+  return same.length === 1 ? same[0] : undefined
+}
+
+/**
+ * The E1 score of a model at an effort: its measured row, else (a model measured only at max) its
+ * max row times its own {@link ComponentCurve}'s ratio of that effort to max, else times its
+ * {@link proxyCurve}'s ratio, marked `proxy`.
+ */
+export const e1At = (
+  model: string,
+  effort: string,
+): { readonly score: number; readonly proxy: boolean } | undefined => {
+  const rows = rowsOf(model, "E1")
+  const measured = rows.find((candidate) => candidate.effort === effort)
+  if (measured !== undefined) return { score: measured.score, proxy: false }
+  const own = componentCurve(model)
+  if (own !== undefined) {
+    const [top] = rows
+    const at = own.scores[effort as CostEffort]
+    const max = own.scores.max
+    if (top === undefined || at === undefined || max === undefined || top.effort !== "max")
+      return undefined
+    return { score: (top.score * componentMean(at)) / componentMean(max), proxy: true }
+  }
+  const curve = proxyCurve(model)
+  const [top] = rows
+  const at = curve?.scores[effort]
+  const max = curve?.scores.max
+  if (top === undefined || at === undefined || max === undefined) return undefined
+  return { score: (top.score * at) / max, proxy: true }
+}
+
 /** The MyPriors cost per task of a model at an effort, or `undefined` where none is published. */
 export const costAt = (model: string, effort: string): number | undefined =>
   COST[model]?.[effort as CostEffort]
 
 const dollars = (value: number): string => `$${value}`
 const grouped = (value: number): string => Math.round(value).toLocaleString("en-US")
+/** A score for display: a scaled proxy score keeps two decimals, a measured one is whole. */
+const shown = (value: number): number => Number(value.toFixed(2))
 
 /** The three evidence strings of one route. */
 export interface RouteRecord {
@@ -304,8 +458,11 @@ export const recordFor = (key: RouteKey, model: string, effort: string): RouteRe
       cost: "unknown: no published cost per task",
       arithmetic: "n/a",
     }
+  const e1 = e1At(name, effort)
   const quality = ROLE_BOARDS[key]
     .map((board) => {
+      if (board === "E1" && e1 !== undefined)
+        return `E1 ${e1.proxy ? "(proxy) " : ""}${shown(e1.score)}`
       const found = rowAt(name, board, effort)
       if (found === undefined) return `${board} none`
       return `${board} ${found.proxy ? `(${found.row.effort}) ` : ""}${found.row.score}`
@@ -322,25 +479,33 @@ export const recordFor = (key: RouteKey, model: string, effort: string): RouteRe
         : COST[name] === undefined
           ? "unknown: no published cost per task"
           : `E2 none at ${effort}`,
-    arithmetic:
-      aa === undefined || !ROLE_BOARDS[key].includes("E1")
-        ? "n/a"
-        : aa.proxy
-          ? proxyCost === undefined
-            ? "n/a"
-            : `(${aa.row.effort} row) ${aa.row.score} / ${proxyCost} = ${grouped(aa.row.score / proxyCost)} per $`
-          : cost === undefined
-            ? "n/a"
-            : `${aa.row.score} / ${cost} = ${grouped(aa.row.score / cost)} per $`,
+    arithmetic: !ROLE_BOARDS[key].includes("E1")
+      ? "n/a"
+      : e1 !== undefined
+        ? cost === undefined
+          ? "n/a"
+          : `${e1.proxy ? "(proxy) " : ""}${shown(e1.score)} / ${cost} = ${grouped(e1.score / cost)} per $`
+        : aa === undefined || proxyCost === undefined
+          ? "n/a"
+          : `(${aa.row.effort} row) ${aa.row.score} / ${proxyCost} = ${grouped(aa.row.score / proxyCost)} per $`,
   }
 }
 
-/** AA index points per subscription dollar at an exact effort, or `undefined` without both rows. */
+/**
+ * AA index points per subscription dollar at an effort: the E1 score ({@link e1At}, a proxy where
+ * the model was measured only at max) over the E2 cost, or `undefined` without both.
+ */
 export const pointsPerDollar = (model: string, effort: string): number | undefined => {
-  const aa = rowsOf(model, "E1").find((candidate) => candidate.effort === effort)
+  const aa = e1At(model, effort)
   const cost = costAt(model, effort)
   return aa === undefined || cost === undefined ? undefined : aa.score / cost
 }
+
+/** Whether two rows of a board are apart: E1 by more than {@link NEAR_TIE}, arena rows by interval. */
+const apart = (a: Row, b: Row): boolean =>
+  a.interval === undefined || b.interval === undefined
+    ? Math.abs(a.score - b.score) > NEAR_TIE
+    : a.interval[0] > b.interval[1] || b.interval[0] > a.interval[1]
 
 /**
  * The model that leads the role's boards between two candidates, from their highest-effort rows: a
@@ -358,11 +523,7 @@ export const dataLeader = (
     const a = rowsOf(first, board)[0]
     const b = rowsOf(second, board)[0]
     if (a === undefined || b === undefined) continue
-    const apart =
-      a.interval === undefined || b.interval === undefined
-        ? Math.abs(a.score - b.score) > NEAR_TIE
-        : a.interval[0] > b.interval[1] || b.interval[0] > a.interval[1]
-    if (apart) lead += a.score > b.score ? 1 : -1
+    if (apart(a, b)) lead += a.score > b.score ? 1 : -1
   }
   if (lead !== 0) return lead > 0 ? first : second
   const costFirst = costAt(first, "max")
@@ -371,6 +532,136 @@ export const dataLeader = (
     return undefined
   return costFirst < costSecond ? first : second
 }
+
+/**
+ * The efforts a role's effort is chosen from, the highest first. `max` is priced (E2) but never a
+ * candidate: past xhigh the returns diminish, and max takes away a model's room to think less on an
+ * easy step, at several times the cost.
+ */
+export const EFFORT_CHOICES: ReadonlyArray<CostEffort> = ["xhigh", "high", "medium"]
+
+/**
+ * The model whose quality the light roles' cheap model stands in for on its harness: the heavy
+ * roles' model. A model missing here is its own (Codex runs Sol for both).
+ */
+export const QUALITY_MODEL: Readonly<Record<string, string>> = {
+  "Claude Haiku 5.5": "Claude Sonnet 5.5",
+}
+
+/** One effort of a model with its E1 score ({@link e1At}), E2 cost and points per dollar. */
+export interface EffortOption {
+  readonly effort: CostEffort
+  readonly score: number
+  /** True where the score is scaled from a curve, not measured. */
+  readonly proxy: boolean
+  readonly cost: number
+  readonly perDollar: number
+}
+
+/** The efforts of a model that have both an E1 score and an E2 cost, the highest first. */
+export const effortOptions = (model: string): ReadonlyArray<EffortOption> =>
+  EFFORT_CHOICES.flatMap((effort) => {
+    const aa = e1At(model, effort)
+    const cost = costAt(model, effort)
+    return aa === undefined || cost === undefined
+      ? []
+      : [{ effort, score: aa.score, proxy: aa.proxy, cost, perDollar: aa.score / cost }]
+  })
+
+/** The effort the evidence picks for a role and a model, with the rule that picked it. */
+export interface EffortChoice {
+  readonly effort: CostEffort
+  readonly rule: string
+}
+
+const cheapest = (options: ReadonlyArray<EffortOption>): EffortOption | undefined =>
+  options.toSorted((a, b) => a.cost - b.cost)[0]
+
+/**
+ * The effort of a model for a role, from the evidence, or `undefined` where the data does not
+ * separate efforts (the model has no E1 curve, measured or proxy, or no cost), so the highest
+ * effort the harness runs it at stays.
+ *
+ * - A board of the role where the model has arena rows at two or more efforts decides first: the
+ *   efforts whose intervals overlap the best row's stay, and the cheapest of them wins.
+ * - Otherwise the E1 curve decides, over {@link EFFORT_CHOICES} (never max). A light role, whose
+ *   model's best measured row reaches {@link QUALITY_FLOOR}, starts at the cheapest effort and
+ *   steps up while each step's extra points per extra dollar are at least the best points per
+ *   dollar of its {@link QUALITY_MODEL}: raising the cheap model's effort is then a cheaper way to
+ *   buy quality than handing the work to the stronger model. Any other role takes the best score,
+ *   with the cheapest effort within {@link NEAR_TIE} of it.
+ */
+export const effortChoice = (key: RouteKey, model: string): EffortChoice | undefined => {
+  const options = effortOptions(model)
+  const priced = new Set<string>(options.map((option) => option.effort))
+  const contrasts = ROLE_BOARDS[key]
+    .filter((board) => board !== "E1")
+    .map((board) => ({
+      board,
+      rows: rowsOf(model, board).filter((candidate) => priced.has(candidate.effort)),
+    }))
+    .filter(({ rows }) => rows.length >= 2)
+  if (contrasts.length > 0) {
+    const stay = options.filter(
+      (option) =>
+        contrasts.some(({ rows }) =>
+          rows.some((candidate) => candidate.effort === option.effort),
+        ) &&
+        contrasts.every(({ rows }) => {
+          const own = rows.find((candidate) => candidate.effort === option.effort)
+          const [best] = rows
+          return own === undefined || best === undefined || !apart(own, best)
+        }),
+    )
+    const pick = cheapest(stay)
+    if (pick === undefined) return undefined
+    const boards = contrasts.map(({ board }) => board).join(", ")
+    return {
+      effort: pick.effort,
+      rule:
+        stay.length === 1
+          ? `${boards} measure ${model}'s efforts apart: ${pick.effort} alone leads`
+          : `${boards} overlap at ${stay.map(({ effort }) => effort).join(", ")}: cheapest ${pick.effort}`,
+    }
+  }
+  if (options.length < 2) return undefined
+  if (LIGHT_ROLES.includes(key)) {
+    const floor = Math.max(...rowsOf(model, "E1").map(({ score }) => score))
+    if (floor < QUALITY_FLOOR) return undefined
+    const reference = effortOptions(QUALITY_MODEL[model] ?? model)
+    if (reference.length === 0) return undefined
+    const price = Math.max(...reference.map(({ perDollar }) => perDollar))
+    const ascending = options.toSorted((a, b) => a.cost - b.cost)
+    let pick = ascending[0]
+    const steps: Array<string> = []
+    for (const next of ascending.slice(1)) {
+      if (pick === undefined) break
+      const marginal = (next.score - pick.score) / (next.cost - pick.cost)
+      steps.push(`${pick.effort} to ${next.effort} ${grouped(marginal)}`)
+      if (marginal < price) break
+      pick = next
+    }
+    return pick === undefined
+      ? undefined
+      : {
+          effort: pick.effort,
+          rule: `light: step up while a step buys at least ${grouped(price)} points per dollar, ${QUALITY_MODEL[model] ?? model}'s best (${steps.join(", ")}); best measured row ${floor} reaches the floor ${QUALITY_FLOOR}`,
+        }
+  }
+  const best = Math.max(...options.map(({ score }) => score))
+  const tied = options.filter(({ score }) => score >= best - NEAR_TIE)
+  const pick = cheapest(tied)
+  return pick === undefined
+    ? undefined
+    : {
+        effort: pick.effort,
+        rule: `E1 best ${shown(best)}; within ${NEAR_TIE} of it: ${tied.map(({ effort, score }) => `${effort} ${shown(score)}`).join(", ")}; cheapest ${pick.effort}`,
+      }
+}
+
+/** The effort the evidence picks for a role and a model, or `undefined` ({@link effortChoice}). */
+export const derivedEffort = (key: RouteKey, model: string): CostEffort | undefined =>
+  effortChoice(key, model)?.effort
 
 /** One route to record: a role key with the model and effort it runs. */
 export interface RecordedRoute {
@@ -426,6 +717,64 @@ export const renderCosts = (): string =>
       return `| ${model} | ${cell("max")} | ${cell("xhigh")} | ${cell("high")} | ${cell("medium")} |`
     }),
   ].join("\n")
+
+/**
+ * Markdown for the Claude Code effort computation (E4 per effort for each model, and the effort
+ * each role takes), generated from the rows, each model's component curve and the costs.
+ */
+export const renderEfforts = (): string => {
+  const models = ["haiku", "sonnet"] as const
+  const perModel = models.map((alias) => {
+    const name = MODEL_NAME[alias] ?? alias
+    const curve = proxyCurve(name)
+    const own = componentCurve(name)
+    return [
+      `#### ${name}`,
+      "",
+      own !== undefined
+        ? `E1 measured at max only; the other efforts scale its max row by the model's own curve, the mean of FrontierCode 2.0 and Terminal-Bench 4.1 that AA ran at each effort (${own.url}: ${Object.entries(
+            own.scores,
+          )
+            .map(
+              ([effort, scores]) =>
+                `${effort} ${scores.frontierCode} and ${scores.terminalBench}, mean ${shown(componentMean(scores))}`,
+            )
+            .join(
+              "; ",
+            )}): score = max row × mean[effort] / mean[max]. SWE-Atlas-QnA, the third component, is published at max only. Proxy values are marked.`
+        : curve === undefined
+          ? "No proxy curve."
+          : `E1 measured at max only; the other efforts scale its max row by the ${curve.model} curve (${Object.entries(
+              curve.scores,
+            )
+              .map(([effort, score]) => `${effort} ${score}`)
+              .join(
+                ", ",
+              )}) on ${curve.harness}: score = max row × curve[effort] / curve[max]. Proxy values are marked.`,
+      "",
+      "| Effort | E1 score | E2 cost | Points per dollar |",
+      "| --- | --- | --- | --- |",
+      ...effortOptions(name).map(
+        ({ effort, score, proxy, cost, perDollar }) =>
+          `| ${effort} | ${proxy ? "(proxy) " : ""}${shown(score)} | ${dollars(cost)} | ${grouped(perDollar)} |`,
+      ),
+    ].join("\n")
+  })
+  const groups = new Map<string, { roles: string[]; line: string }>()
+  for (const { roleTask, model } of ROUTES) {
+    const choice = effortChoice(roleTask, MODEL_NAME[model] ?? model)
+    const line = `${model} | ${choice?.effort ?? "none"} | ${choice?.rule ?? "no curve"}`
+    const group = groups.get(line) ?? { roles: [], line }
+    group.roles.push(roleTask)
+    groups.set(line, group)
+  }
+  const perRole = [
+    "| Roles | Model | Effort | Rule |",
+    "| --- | --- | --- | --- |",
+    ...[...groups.values()].map(({ roles, line }) => `| ${roles.join(", ")} | ${line} |`),
+  ].join("\n")
+  return [...perModel, "#### Per role", perRole].join("\n\n")
+}
 
 /** What each provider is called in the docs. */
 const PROVIDER_LABEL: Readonly<Record<PiProvider, string>> = {
