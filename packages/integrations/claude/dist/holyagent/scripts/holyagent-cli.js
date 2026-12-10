@@ -96,7 +96,7 @@ import {
   Verbatim,
   Presented,
   Streamed
-} from "./chunks/ybb87pey.js";
+} from "./chunks/6nqmgj02.js";
 import"./chunks/zg88h5jg.js";
 import {
   inCloudSession,
@@ -1417,7 +1417,7 @@ var CODEX_CLOUD_SETUP = {
       });
     const version = yield* cliVersion(packageManifest);
     if (output !== undefined) {
-      const { exportCodexCloud } = yield* promise(() => import("./chunks/7jqnm7ah.js"));
+      const { exportCodexCloud } = yield* promise(() => import("./chunks/ccs4qj35.js"));
       return yield* exportCodexCloud(env, cwd, output, dryRun, version).pipe(mapError(({ message }) => new CodexCloudExportFailure({ message })));
     }
     if (!apply)
@@ -1440,7 +1440,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/pbeqfeav.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/5ggaz168.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -2443,7 +2443,7 @@ var usageModules = () => all([
   promise(() => import("./chunks/bethrkte.js")),
   promise(() => import("./chunks/1d9p45fv.js"))
 ]);
-var meterModule = () => promise(() => import("./chunks/zhxmqta8.js"));
+var meterModule = () => promise(() => import("./chunks/nyzgvd7y.js"));
 var piRootOf = (call) => gen(function* () {
   if (call.installedPackageRoot !== undefined)
     return call.installedPackageRoot;

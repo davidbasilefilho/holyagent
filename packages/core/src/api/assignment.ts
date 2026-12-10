@@ -397,7 +397,7 @@ export const record = (context: Context, input: typeof schemas.record.Encoded) =
                       ? `Under the pi host an agent is recorded as pi:<agent-id>, or as pi-workflow:<run-id>/${request.id} for a workflow's agent`
                       : prefix !== undefined
                         ? `A workflow agent is recorded as ${prefix}<run-id>/${request.id}`
-                        : agent.startsWith("pi:")
+                        : context.host !== "codex" && agent.startsWith("pi:")
                           ? "A pi agent is recorded as pi:<agent-id>"
                           : context.host === "codex"
                             ? "Under the codex host an agent is recorded as the id spawn_agent returns, as it is"

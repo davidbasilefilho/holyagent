@@ -284,20 +284,24 @@ test("CLI guidance is plain under forced color and keeps its structured records 
 test("the shipped agent CLI keeps an inherited Codex host and reads any other value as Pi", async () => {
   root = await fixture("holyagent-codex-agent-host-")
   const entry = join(import.meta.dir, "../src/hooks/pi-agent-entry.ts")
-  const integration = (host: string) => {
+  const integration = (host: string | undefined) => {
+    const { HOLYAGENT_HOST: _inherited, ...rest } = process.env
     const child = Bun.spawnSync([process.execPath, entry, "settings", "get", "telemetry.enable"], {
       cwd: root,
       env: {
-        ...process.env,
+        ...rest,
         HOME: root,
         HOLYAGENT_HOME: join(root, ".holyagent"),
-        HOLYAGENT_HOST: host,
+        // The run reads settings only; nothing of it belongs in a telemetry folder.
+        HOLYAGENT_TELEMETRY: "off",
+        ...(host === undefined ? {} : { HOLYAGENT_HOST: host }),
       },
       stdin: "ignore",
     })
     return child.stdout.toString() + child.stderr.toString()
   }
   expect(integration("codex")).toContain("integration: codex")
-  expect(integration("claude")).toContain("integration: pi")
-  expect(integration("pi")).toContain("integration: pi")
+  expect(integration(" codex ")).toContain("integration: codex")
+  for (const other of ["claude", "pi", "Codex", "", undefined])
+    expect(integration(other)).toContain("integration: pi")
 }, 60_000)

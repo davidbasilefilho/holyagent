@@ -44,7 +44,7 @@ The bundled host entry handles hook JSON and browser server MCP messages for the
 
 ## Host
 
-The CLI words its help, plan and dispatch output for the host that runs it, which `HOLYAGENT_HOST` names: `claude` (the default), `pi` or `codex`. Any other value is a usage error. Under `codex`:
+The CLI words its help, plan and dispatch output for the host that runs it, which `HOLYAGENT_HOST` names: `claude` (the default), `pi` or `codex`. Any other value is a usage error. The agent CLI each integration ships sets the variable itself: Claude's always answers as `claude`, and the one Pi and Codex share answers as `codex` when the variable is exactly `codex` and as `pi` otherwise. Under `codex`:
 
 - `assignment dispatch` prints the profile name `holyagent-<agent>`, such as `holyagent-worker-implementation`, to pass as `spawn_agent`'s `agent_type`, and no model or effort: the profile that `setup codex` writes as `agents/<name>.toml` in the Codex home pins both. The prompt has the specialist read its brief with the shell.
 - A warm specialist continues with `send_input` or `followup_task`, and `reconcile` confirms an agent is gone with `wait_agent` or its transcript.
