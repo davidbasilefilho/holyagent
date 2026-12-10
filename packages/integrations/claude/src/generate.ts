@@ -244,10 +244,10 @@ const hooks = (): GeneratedFile => ({
 })
 
 /**
- * The `/holyagent:setup` skill, a prompt that runs `holyagent setup`, asks the one git question and
- * reports. It is a skill, not a legacy `commands/` entry, and the model may load it: the
- * SessionStart line asks the root to load it when setup is incomplete, so its short description
- * joins every session's context. `${CLAUDE_PLUGIN_ROOT}` is substituted in the body
+ * The `/holyagent:setup` skill, a prompt that runs `holyagent setup` and reports. It is a skill,
+ * not a legacy `commands/` entry, and the model may load it: the SessionStart line asks the root to
+ * load it when setup is incomplete, so its short description joins every session's context.
+ * `${CLAUDE_PLUGIN_ROOT}` is substituted in the body
  * (https://code.claude.com/docs/en/plugins-reference, "Environment variables"); the docs do not say
  * it is in `allowed-tools`, so that rule matches the bun call by its script names instead.
  */
