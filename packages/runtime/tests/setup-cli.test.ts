@@ -423,7 +423,9 @@ describe("holyagent setup and doctor as commands", () => {
     expect(result.code).toBe(0)
     expect(result.stderr).toBe("")
     expect(result.stdout).toContain('+ subagentPromptCacheTtl: added "1h"\n')
-    expect(result.stdout).toEndWith("dry run: would add 8, nothing written\n")
+    expect(result.stdout).toContain('+ modelSettings.claude-opus-5-5.effortLevel: added "high"\n')
+    expect(result.stdout).toContain('+ modelSettings.claude-fable-5-2.effortLevel: added "high"\n')
+    expect(result.stdout).toEndWith("dry run: would add 10, nothing written\n")
     expect(await Bun.file(settings()).exists()).toBe(false)
   })
 
@@ -434,12 +436,12 @@ describe("holyagent setup and doctor as commands", () => {
     const apply = await cli(["setup", "--dry-run", "--skip-ctx7", "--git-instructions", "apply"])
     expect(apply.code).toBe(0)
     expect(apply.stdout).toContain("+ includeGitInstructions: added false\n")
-    expect(apply.stdout).toEndWith("dry run: would add 9, nothing written\n")
+    expect(apply.stdout).toEndWith("dry run: would add 11, nothing written\n")
     const keep = await cli(["setup", "--dry-run", "--skip-ctx7", "--git-instructions", "keep"])
     expect(keep.stdout).toContain(
       "~ includeGitInstructions: would keep Claude Code's git instructions",
     )
-    expect(keep.stdout).toEndWith("dry run: would add 8, nothing written\n")
+    expect(keep.stdout).toEndWith("dry run: would add 10, nothing written\n")
   })
 
   test("setup no longer accepts the web, git on|off and effort opt-ins", async () => {
@@ -461,7 +463,7 @@ describe("holyagent setup and doctor as commands", () => {
     const flags = ["setup", "--skip-ctx7", "--subagent-cache-ttl", "5m"]
     const first = await cli(flags)
     expect(first.code).toBe(0)
-    expect(first.stdout).toEndWith("added 8\n")
+    expect(first.stdout).toEndWith("added 10\n")
     const written = (await Bun.file(settings()).json()) as { subagentPromptCacheTtl?: string }
     expect(written.subagentPromptCacheTtl).toBe("5m")
     const second = await cli(flags)

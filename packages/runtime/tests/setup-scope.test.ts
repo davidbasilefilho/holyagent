@@ -141,8 +141,19 @@ describe("holyagent setup --scope", () => {
     })
     expect(written).not.toHaveProperty("permissions")
     expect(written).not.toHaveProperty("modelSettings")
+    expect(report.lines.some((line) => line.includes("effortLevel"))).toBe(false)
     expect(await exists(userFile())).toBe(false)
     expect(await exists(localFile())).toBe(false)
+  })
+
+  test("user writes the root's effort for Opus 5.5 and Fable 5.2", async () => {
+    const report = await runSetup("user")
+    expect(report.lines).toContain('+ modelSettings.claude-opus-5-5.effortLevel: added "high"')
+    expect(report.lines).toContain('+ modelSettings.claude-fable-5-2.effortLevel: added "high"')
+    expect((await readJson(userFile()))["modelSettings"]).toEqual({
+      "claude-opus-5-5": { effortLevel: "high" },
+      "claude-fable-5-2": { effortLevel: "high" },
+    })
   })
 
   test.skipIf(process.platform === "win32")(
@@ -327,7 +338,7 @@ describe("holyagent setup --undo", () => {
     expect(again.lines.at(-1)).toBe("no changes")
     expect(await readJson(projectFile())).toEqual({ includeGitInstructions: false })
     // The local record survived.
-    expect((await runSetup("local", { undo: true })).lines.at(-1)).toBe("removed 9")
+    expect((await runSetup("local", { undo: true })).lines.at(-1)).toBe("removed 11")
   })
 
   test("clears a recorded git answer with the rest of the record, so the question is open again", async () => {
@@ -367,7 +378,7 @@ describe("holyagent setup --undo", () => {
     await runSetup("local")
     const before = await Bun.file(localFile()).text()
     const report = await runSetup("local", { undo: true, dryRun: true })
-    expect(report.lines.at(-1)).toBe("dry run: would remove 9, nothing written")
+    expect(report.lines.at(-1)).toBe("dry run: would remove 11, nothing written")
     expect(await Bun.file(localFile()).text()).toBe(before)
   })
 
@@ -387,8 +398,30 @@ describe("holyagent setup --undo", () => {
   test("undoing the user scope removes the same set that setup added", async () => {
     await runSetup("user")
     const report = await runSetup("user", { undo: true })
-    expect(report.lines.at(-1)).toBe("removed 9")
+    expect(report.lines).toContain('- modelSettings.claude-opus-5-5.effortLevel: removed "high"')
+    expect(report.lines).toContain('- modelSettings.claude-fable-5-2.effortLevel: removed "high"')
+    expect(report.lines.at(-1)).toBe("removed 11")
     expect(await readJson(userFile())).toEqual({})
+  })
+
+  test("the root's effort is removed only while it still equals high; a changed value stays with ~", async () => {
+    await runSetup("user")
+    const written = await readJson(userFile())
+    await write(userFile(), {
+      ...written,
+      modelSettings: {
+        "claude-opus-5-5": { effortLevel: "high" },
+        "claude-fable-5-2": { effortLevel: "xhigh" },
+      },
+    })
+    const report = await runSetup("user", { undo: true })
+    expect(report.lines).toContain('- modelSettings.claude-opus-5-5.effortLevel: removed "high"')
+    expect(report.lines).toContain(
+      '~ modelSettings.claude-fable-5-2.effortLevel: kept "xhigh" (setup writes "high")',
+    )
+    expect(await readJson(userFile())).toEqual({
+      modelSettings: { "claude-fable-5-2": { effortLevel: "xhigh" } },
+    })
   })
 
   test("a settings file that is not an object fails the step and stays untouched", async () => {

@@ -333,7 +333,16 @@ describe("the compaction line of the SessionStart hook", () => {
   const complete = async (extra: Record<string, unknown>) => {
     await installPrograms(home)
     const file = await writeCompleteSettings(join(home, ".claude"))
-    await writeFile(file, JSON.stringify({ ...(await Bun.file(file).json()), ...extra }))
+    const written = (await Bun.file(file).json()) as {
+      modelSettings?: { [model: string]: object }
+    }
+    // A per-model entry joins the root's effort setup wrote for that model; it does not replace it.
+    const modelSettings = { ...written.modelSettings }
+    for (const [model, entry] of Object.entries(
+      (extra["modelSettings"] ?? {}) as { [model: string]: object },
+    ))
+      modelSettings[model] = { ...modelSettings[model], ...entry }
+    await writeFile(file, JSON.stringify({ ...written, ...extra, modelSettings }))
   }
 
   test("adds nothing while the default holds", async () => {

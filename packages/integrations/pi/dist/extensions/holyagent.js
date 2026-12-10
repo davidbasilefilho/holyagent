@@ -18873,6 +18873,12 @@ var COMPACT_PERCENT_VARIABLE = "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE";
 var COMPACT_WINDOW_VARIABLE = "CLAUDE_CODE_AUTO_COMPACT_WINDOW";
 var COMPACT_PERCENT = "97";
 var LEGACY_ROOT_MODEL = "claude-opus-5-5";
+var ROOT_EFFORT_MODELS = ["claude-opus-5-5", "claude-fable-5-2"];
+var ROOT_EFFORT = "high";
+var ROOT_EFFORT_DEFAULTS = ROOT_EFFORT_MODELS.map((model) => ({
+  path: ["modelSettings", model, "effortLevel"],
+  value: ROOT_EFFORT
+}));
 var COMPACTION_DEFAULTS = [
   { path: ["autoCompactWindow"], value: COMPACT_WINDOW },
   { path: ["env", COMPACT_PERCENT_VARIABLE], value: COMPACT_PERCENT }
@@ -18884,6 +18890,7 @@ var userSettingsDefaults = (subagentCacheTtl, choices = {}, cloud = false, share
   ...choices.gitInstructions === "apply" ? [{ path: ["includeGitInstructions"], value: false }] : [],
   { path: ["subagentPromptCacheTtl"], value: subagentCacheTtl },
   ...shared && choices.compaction !== "apply" ? [] : COMPACTION_DEFAULTS,
+  ...shared ? [] : ROOT_EFFORT_DEFAULTS,
   ...cloud ? [] : [
     {
       path: ["extraKnownMarketplaces", MARKETPLACE.name],

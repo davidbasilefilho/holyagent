@@ -106,6 +106,8 @@ const SETTINGS_KEYS = [
   "subagentPromptCacheTtl",
   "autoCompactWindow",
   "env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE",
+  "modelSettings.claude-opus-5-5.effortLevel",
+  "modelSettings.claude-fable-5-2.effortLevel",
   "extraKnownMarketplaces.holyagent",
   "enabledPlugins.holyagent@holyagent",
 ]
@@ -131,7 +133,10 @@ describe("holyagent setup", () => {
     expect(settings.subagentPromptCacheTtl).toBe("1h")
     expect(settings.enabledPlugins).toEqual({ "holyagent@holyagent": true })
     expect(settings).not.toHaveProperty("permissions")
-    expect(settings).not.toHaveProperty("modelSettings")
+    expect(settings.modelSettings).toEqual({
+      "claude-opus-5-5": { effortLevel: "high" },
+      "claude-fable-5-2": { effortLevel: "high" },
+    })
     expect(settings.autoCompactWindow).toBe(400000)
     expect(settings.env).toEqual({ CLAUDE_AUTOCOMPACT_PCT_OVERRIDE: "97" })
   })
@@ -150,7 +155,6 @@ describe("holyagent setup", () => {
     const settings = await readJson(settingsFile())
     expect(settings).not.toHaveProperty(GIT_KEY)
     expect(settings).not.toHaveProperty("permissions")
-    expect(settings).not.toHaveProperty("modelSettings")
   })
 
   test("the answer apply writes includeGitInstructions false, and it is never reported again", async () => {
@@ -239,9 +243,11 @@ describe("holyagent setup", () => {
     )
     expect(report.ok).toBe(true)
     expect(report.lines).toContain("~ includeGitInstructions: kept true (recommended false)")
-    expect(report.lines.some((line) => /permissions|effortLevel|modelSettings/.test(line))).toBe(
-      false,
+    expect(report.lines).toContain(
+      '~ modelSettings.claude-opus-5-5.effortLevel: kept "xhigh" (recommended "high")',
     )
+    expect(report.lines).toContain('+ modelSettings.claude-fable-5-2.effortLevel: added "high"')
+    expect(report.lines.some((line) => /permissions/.test(line))).toBe(false)
     const settings = await readJson(settingsFile())
     expect(settings).toMatchObject({
       includeGitInstructions: true,
@@ -249,6 +255,7 @@ describe("holyagent setup", () => {
     })
     expect(settings.modelSettings).toEqual({
       "claude-opus-5-5": { autoCompactWindow: 300000, effortLevel: "xhigh" },
+      "claude-fable-5-2": { effortLevel: "high" },
     })
   })
 
@@ -414,6 +421,7 @@ describe("holyagent setup", () => {
       "autoCompactWindow",
       "env",
       "includeGitInstructions",
+      "modelSettings",
       "subagentPromptCacheTtl",
     ])
   })
@@ -426,10 +434,11 @@ describe("this repository's settings", () => {
     ).json()) as Record<string, unknown>
     const { merged } = applyDefaults({}, userSettingsDefaults("1h", APPLY_GIT))
     const install = ["extraKnownMarketplaces", "enabledPlugins"]
-    // The compaction defaults reach this repository's sessions through each developer's user settings.
-    const compaction = ["autoCompactWindow", "env"]
+    // The compaction defaults and the root's per-model effort reach this repository's sessions
+    // through each developer's user settings; setup writes neither into the shared project file.
+    const perDeveloper = ["autoCompactWindow", "env", "modelSettings"]
     for (const key of Object.keys(merged))
-      if (![...install, ...compaction].includes(key)) expect(project[key]).toEqual(merged[key])
+      if (![...install, ...perDeveloper].includes(key)) expect(project[key]).toEqual(merged[key])
     // A plugin installed by the repository would shadow the one each developer installs.
     for (const key of install) expect(project).not.toHaveProperty(key)
   })
@@ -548,7 +557,8 @@ describe("holyagent doctor", () => {
     expect(report.ok).toBe(true)
     expect(report.lines.find((line) => line.startsWith("ok   settings"))).toBeDefined()
     expect((await readJson(settingsFile())).modelSettings).toEqual({
-      "claude-opus-5-5": { autoCompactWindow: 450000 },
+      "claude-opus-5-5": { autoCompactWindow: 450000, effortLevel: "high" },
+      "claude-fable-5-2": { effortLevel: "high" },
     })
   })
 

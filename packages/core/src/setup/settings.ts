@@ -76,9 +76,8 @@ export const COMPACT_PERCENT = "97"
 
 /**
  * The model Claude Code keyed the `modelSettings` entry of the root by, `claude-opus-5-5`. Earlier
- * versions of setup wrote `effortLevel` and a 450000 `autoCompactWindow` there; setup no longer
- * writes either (the window is now the top-level {@link COMPACT_WINDOW}) and only takes back what
- * its record shows it added.
+ * versions of setup wrote a 450000 `autoCompactWindow` there; setup no longer writes it (the window
+ * is now the top-level {@link COMPACT_WINDOW}) and only takes back what its record shows it added.
  */
 const LEGACY_ROOT_MODEL = "claude-opus-5-5"
 
@@ -99,6 +98,22 @@ export interface ClaudeChoices {
   readonly compaction?: CompactionAnswer
 }
 
+/**
+ * The root's models, Opus 5.5 and Fable 5.2, whose main-thread effort only a per-model
+ * `modelSettings` entry sets: Claude Code ignores the root agent's own `effort` on the main thread,
+ * a plugin cannot ship settings, and a top-level `effortLevel` does not apply to Opus 5.5.
+ */
+export const ROOT_EFFORT_MODELS = ["claude-opus-5-5", "claude-fable-5-2"] as const
+
+/** The root's effort, written per model ({@link ROOT_EFFORT_MODELS}) where the user set none. */
+export const ROOT_EFFORT = "high"
+
+/** The per-model `effortLevel` keys setup writes for the root ({@link ROOT_EFFORT}). */
+const ROOT_EFFORT_DEFAULTS: ReadonlyArray<Default> = ROOT_EFFORT_MODELS.map((model) => ({
+  path: ["modelSettings", model, "effortLevel"],
+  value: ROOT_EFFORT,
+}))
+
 /** The compaction keys setup writes, {@link COMPACT_WINDOW} and {@link COMPACT_PERCENT}. */
 const COMPACTION_DEFAULTS: ReadonlyArray<Default> = [
   { path: ["autoCompactWindow"], value: COMPACT_WINDOW },
@@ -108,9 +123,11 @@ const COMPACTION_DEFAULTS: ReadonlyArray<Default> = [
 /**
  * The user settings `holyagent setup` makes sure exist: the keys a plugin cannot set itself, the
  * compaction defaults ({@link COMPACT_WINDOW} and {@link COMPACT_PERCENT}, which hold HolyAgent's
- * window in every session and never replace a value the user set), plus `includeGitInstructions:
- * false` once the user chose to apply it. In a claude.ai cloud session (`cloud`) the marketplace
- * and plugin entries are left out: claude.ai syncs the plugin itself, and a second install from the
+ * window in every session and never replace a value the user set), the root's per-model effort
+ * ({@link ROOT_EFFORT} for each of {@link ROOT_EFFORT_MODELS}; not in the project's shared
+ * settings, where it would set every collaborator's level), plus `includeGitInstructions: false`
+ * once the user chose to apply it. In a claude.ai cloud session (`cloud`) the marketplace and
+ * plugin entries are left out: claude.ai syncs the plugin itself, and a second install from the
  * GitHub marketplace is redundant. For the project's shared settings (`shared`) the compaction
  * defaults are written only once the user answered `choices.compaction` with `apply`, since they
  * change compaction for everyone who works in the repository.
@@ -129,6 +146,7 @@ export const userSettingsDefaults = (
     : []),
   { path: ["subagentPromptCacheTtl"], value: subagentCacheTtl },
   ...(shared && choices.compaction !== "apply" ? [] : COMPACTION_DEFAULTS),
+  ...(shared ? [] : ROOT_EFFORT_DEFAULTS),
   ...(cloud
     ? []
     : [
@@ -499,16 +517,15 @@ const describeRemoval = ({ path, status, value, wanted }: Removal): string => {
  * Backs out what {@link mergeUserSettings} recorded for the settings file `file`. A recorded key is
  * removed only while its value still equals what setup wrote (from a list such as
  * `permissions.deny`, only the entries setup added), so a changed value stays and is reported as
- * kept; recorded values of keys that setup no longer writes (`permissions.deny` entries,
- * `effortLevel`, the per-model `autoCompactWindow`) go the same way, so earlier versions' additions
- * can be taken back. The compaction defaults ({@link COMPACT_WINDOW}, {@link COMPACT_PERCENT}) are
- * ordinary recorded keys: a value the user changed stays. A key that setup has no record of adding,
- * such as one that was there before setup or was added by an earlier version, stays and is reported
- * with a hint. A parent object left empty is dropped. The file is rewritten only when something was
- * removed (and not on a dry run), a missing file is not created, and the record of the file, the
- * git answer included, is cleared after a real run. Returns the report lines: the file, one line
- * per key and a summary. Fails with SetupFailure when the file or the record cannot be read as JSON
- * or written.
+ * kept; recorded values of keys that setup no longer writes (`permissions.deny` entries, the
+ * per-model `autoCompactWindow`) go the same way, so earlier versions' additions can be taken back.
+ * The compaction defaults ({@link COMPACT_WINDOW}, {@link COMPACT_PERCENT}) are ordinary recorded
+ * keys: a value the user changed stays. A key that setup has no record of adding, such as one that
+ * was there before setup or was added by an earlier version, stays and is reported with a hint. A
+ * parent object left empty is dropped. The file is rewritten only when something was removed (and
+ * not on a dry run), a missing file is not created, and the record of the file, the git answer
+ * included, is cleared after a real run. Returns the report lines: the file, one line per key and a
+ * summary. Fails with SetupFailure when the file or the record cannot be read as JSON or written.
  */
 export const undoUserSettings = Effect.fn("undoUserSettings")(function* (options: {
   readonly env: Env
