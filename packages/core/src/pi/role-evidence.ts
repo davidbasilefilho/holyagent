@@ -310,8 +310,13 @@ export const LIGHT_ROLES: ReadonlyArray<RouteKey> = [
 ]
 
 /**
- * The index at max (E1) a light role's model must reach to be a candidate: above GPT-6 Luna's 29.57
- * and below Haiku 5.5's 43.68, the lowest index a routed model has on its harness.
+ * The index at max (E1) a light role's model must reach to be a candidate. It is a threshold on
+ * this dataset's own computed index, not on AA's published scale (the two differ by up to 14
+ * points, see routing-evidence.md). 30 still works because the computed values nearest to it are
+ * GPT-6 Luna's 29.57 below and Haiku 5.5's 43.68 above, the lowest index a routed model has on its
+ * harness, so any floor above 29.57 and up to 43.68 keeps the same candidates. A refresh that moves
+ * Luna past the floor fails the "GPT-6 Luna is below the index floor" test in
+ * routing-evidence.test.ts; move the floor then.
  */
 export const QUALITY_FLOOR = 30
 

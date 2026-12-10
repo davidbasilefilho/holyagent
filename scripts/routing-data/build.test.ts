@@ -1,24 +1,48 @@
-import { describe, expect, test } from "bun:test"
+import { afterEach, beforeEach, describe, expect, test } from "bun:test"
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+
+import { Effect } from "effect"
 
 import { parseCsv } from "../../packages/core/src/routing/primary-data.ts"
+import type { Dump } from "./browser.ts"
 import { buildCsv, type BuildInputs } from "./build.ts"
 import {
   aaVariants,
   balanced,
   cognitionPayload,
   flightText,
-  scaleVariants,
+  myPriorsCosts,
+  scaleAtlas,
+  SOURCE_NAMES,
   terminalBenchEntries,
 } from "./extract.ts"
+import { execute, refreshFrom, SOURCES, type Pages } from "./refresh.ts"
 
 const flightPage = (...payloads: ReadonlyArray<string>): string =>
   payloads
     .map((payload) => `<script>self.__next_f.push([1,${JSON.stringify(payload)}])</script>`)
     .join("")
 
+const run = <A, E>(effect: Effect.Effect<A, E>): Promise<A> => Effect.runPromise(effect)
+const fails = <A, E>(effect: Effect.Effect<A, E>): Promise<E> =>
+  Effect.runPromise(Effect.flip(effect))
+
+const tbEntry = {
+  id: "e1",
+  rank: 3,
+  metadata: {
+    model_display: { label: "Sonnet 5.5" },
+    agent_display: { label: "Claude Code" },
+    reasoning_effort: "max",
+  },
+  metrics: { accuracy: 63.94 },
+}
+
 describe("the extractors read each source's embedded data", () => {
-  test("flightText joins and unescapes the chunks of a rendered page", () => {
-    expect(flightText(flightPage('{"a":"x', 'y"}'))).toBe('{"a":"xy"}')
+  test("flightText joins and unescapes the chunks of a rendered page", async () => {
+    expect(await run(flightText("test", flightPage('{"a":"x', 'y"}')))).toBe('{"a":"xy"}')
   })
 
   test("balanced skips braces inside strings", () => {
@@ -26,29 +50,98 @@ describe("the extractors read each source's embedded data", () => {
     expect(balanced('{"open":', 0)).toBeUndefined()
   })
 
-  test("the four leaderboards' records are found in their flight text", () => {
-    const entry = {
-      id: "e1",
-      rank: 3,
-      metadata: {
-        model_display: { label: "Sonnet 5.5" },
-        agent_display: { label: "Claude Code" },
-        reasoning_effort: "max",
-      },
-      metrics: { accuracy: 63.94 },
-    }
-    const flight = flightText(
-      flightPage(
-        `noise {"payload":{"models":["m"],"harness":{"m":"Claude Code"},"data":{}}} noise`,
-        `{"rows":[${JSON.stringify(entry)}]}`,
-        `"variants":[{"key":"qna","label":"QnA","entries":[]}]`,
-        `{"agents":[{"id":"v1","displayLabel":"Claude Code - Claude Sonnet 5.5 (Max)","indexScore":0.5633}]}`,
+  test("the four leaderboards' records are found in their flight text", async () => {
+    const flight = await run(
+      flightText(
+        "test",
+        flightPage(
+          `noise {"payload":{"models":["m"],"harness":{"m":"Claude Code"},"data":{}}} noise`,
+          `{"rows":[${JSON.stringify({ ...tbEntry, extra: { kept: true } })}]}`,
+          `"variants":[{"key":"qna","label":"QnA","entries":[]},{"key":"overall","entries":[{"model":"x","score":null}]}]`,
+          `{"agents":[{"id":"v1","displayLabel":"Claude Code - Claude Sonnet 5.5 (Max)","indexScore":0.5633}]}`,
+        ),
       ),
     )
-    expect(cognitionPayload(flight).harness).toEqual({ m: "Claude Code" })
-    expect(terminalBenchEntries(flight)).toEqual([entry])
-    expect(scaleVariants(flight).map(({ key }) => key)).toEqual(["qna"])
-    expect(aaVariants(flight).map(({ id }) => id)).toEqual(["v1"])
+    expect((await run(cognitionPayload(flight))).harness).toEqual({ m: "Claude Code" })
+    expect(await run(terminalBenchEntries(flight))).toEqual([{ ...tbEntry, extra: { kept: true } }])
+    const atlas = await run(scaleAtlas(flight))
+    expect(atlas.tabs.map(({ key }) => key)).toEqual(["qna", "overall"])
+    expect(atlas.qna.entries).toEqual([])
+    expect((await run(aaVariants(flight))).map(({ id }) => id)).toEqual(["v1"])
+  })
+})
+
+describe("a record that does not fit its schema fails the extraction and names the source", () => {
+  const flightOf = (payload: string) => run(flightText("test", flightPage(payload)))
+
+  test("Cognition: a renamed score field", async () => {
+    const flight = await flightOf(
+      `{"payload":{"models":[],"harness":{"m":"Codex"},"data":{"m":{"max":{"main":{"score_new":0.4,"correct":0.5}}}}}}`,
+    )
+    const error = await fails(cognitionPayload(flight))
+    expect(error._tag).toBe("SourceDecodeError")
+    expect(error.message).toContain(SOURCE_NAMES.cognition)
+    expect(error.message).toContain("new_score")
+  })
+
+  test("Cognition: the payload is gone", async () => {
+    const error = await fails(cognitionPayload(await flightOf("{}")))
+    expect(error.message).toContain(SOURCE_NAMES.cognition)
+  })
+
+  test("Terminal-Bench: an entry without its model label", async () => {
+    const broken = {
+      ...tbEntry,
+      metadata: { ...tbEntry.metadata, model_display: { name: "Sonnet 5.5" } },
+    }
+    const error = await fails(
+      terminalBenchEntries(await flightOf(`{"rows":[${JSON.stringify(broken)}]}`)),
+    )
+    expect(error._tag).toBe("SourceDecodeError")
+    expect(error.message).toContain(SOURCE_NAMES.terminalBench)
+    expect(error.message).toContain("label")
+  })
+
+  test("Terminal-Bench: an accuracy that is a string", async () => {
+    const broken = { ...tbEntry, metrics: { accuracy: "63.94" } }
+    const error = await fails(
+      terminalBenchEntries(await flightOf(`{"rows":[${JSON.stringify(broken)}]}`)),
+    )
+    expect(error.message).toContain(SOURCE_NAMES.terminalBench)
+  })
+
+  test("Scale: a QnA entry without a score, and a page without a QnA tab", async () => {
+    const entry = await fails(
+      scaleAtlas(
+        await flightOf(
+          `"variants":[{"key":"qna","label":"QnA","entries":[{"model":"m","rank":1}]}]`,
+        ),
+      ),
+    )
+    expect(entry.message).toContain(SOURCE_NAMES.scale)
+    expect(entry.message).toContain("score")
+    const tab = await fails(
+      scaleAtlas(await flightOf(`"variants":[{"key":"overall","label":"All","entries":[]}]`)),
+    )
+    expect(tab.message).toContain(SOURCE_NAMES.scale)
+    expect(tab.message).toContain("QnA")
+  })
+
+  test("AA: a variant whose index is a string", async () => {
+    const error = await fails(
+      aaVariants(await flightOf(`{"id":"v1","displayLabel":"x","indexScore":"0.5"}`)),
+    )
+    expect(error.message).toContain(SOURCE_NAMES.aa)
+    expect(error.message).toContain("indexScore")
+  })
+
+  test("MyPriors: a cost that is not a number", async () => {
+    const html = flightPage(
+      `{"costBasis":"subscription"}{"id":"m@max","modelId":"m","name":"n","effort":"max","score":1,"costUsd":.`,
+    )
+    const error = await fails(myPriorsCosts("m", "https://example.com", 200, html, ""))
+    expect(error.message).toContain(SOURCE_NAMES.myPriors)
+    expect(error.message).toContain("costUsd")
   })
 })
 
@@ -74,13 +167,11 @@ const inputs: BuildInputs = {
       metrics: { accuracy: 60 },
     },
   ],
-  scale: [
-    {
-      key: "qna",
-      label: "QnA",
-      entries: [{ model: "Claude Sonnet 5.5 (Claude Code) max", score: 75, rank: 1 }],
-    },
-  ],
+  scale: {
+    key: "qna",
+    label: "QnA",
+    entries: [{ model: "Claude Sonnet 5.5 (Claude Code) max", score: 75, rank: 1 }],
+  },
   aa: [
     {
       id: "v1",
@@ -145,5 +236,239 @@ describe("buildCsv applies AA's method to the publishers' numbers", () => {
     expect(() =>
       buildCsv({ ...inputs, costs: [{ ...inputs.costs[0]!, costBasis: "api" }] }),
     ).toThrow("not subscription")
+  })
+
+  test("two rows for one harness, model, effort and benchmark are refused, not overwritten", () => {
+    const entry = inputs.terminalBench[0]!
+    expect(() =>
+      buildCsv({ ...inputs, terminalBench: [entry, { ...entry, id: "e2", rank: 2 }] }),
+    ).toThrow("two rows")
+  })
+
+  test("a row from a covered harness that no target matches is reported, not dropped silently", () => {
+    const entry = inputs.terminalBench[0]!
+    const built = buildCsv({
+      ...inputs,
+      terminalBench: [
+        entry,
+        {
+          ...entry,
+          id: "e9",
+          metadata: { ...entry.metadata, model_display: { label: "Sonnet 5.6" } },
+        },
+        {
+          ...entry,
+          id: "e10",
+          metadata: {
+            ...entry.metadata,
+            model_display: { label: "Other" },
+            agent_display: { label: "Some Other Agent" },
+          },
+        },
+      ],
+      scale: {
+        ...inputs.scale,
+        entries: [
+          ...inputs.scale.entries,
+          { model: "Claude Sonnet 5.6 (Claude Code) max", score: 1, rank: 2 },
+          { model: "Claude Sonnet 5.6 (Other Agent) max", score: 1, rank: 3 },
+          { model: "Claude Sonnet 5.6 (Claude Code)", score: 1, rank: 4 },
+        ],
+      },
+    })
+    expect(built.unmatched).toEqual([
+      'Terminal-Bench 4.1: "Sonnet 5.6" / Claude Code / max (entry id e9) matches no target model',
+      'SWE-Atlas-QnA: "Claude Sonnet 5.6 (Claude Code) max" matches no target model',
+      'SWE-Atlas-QnA: "Claude Sonnet 5.6 (Claude Code)" matches no target model',
+    ])
+  })
+})
+
+/** A page that answered `status` with `html` as its flight data. */
+const page = (html: string, status: number | null = 200): Dump => ({
+  status,
+  error: status === null ? "net::ERR_FAILED" : null,
+  text: "",
+  html,
+  jsonUrls: [],
+})
+
+const goodPages = (): Pages => ({
+  method: page(""),
+  aa: page(
+    flightPage(
+      `{"agents":[{"id":"v1","displayLabel":"Claude Code - Claude Sonnet 5.5 (Max)","indexScore":0.5633}]}`,
+    ),
+  ),
+  cognition: page(
+    flightPage(
+      `{"payload":{"models":["Claude Sonnet 5.5"],"harness":{"Claude Sonnet 5.5":"Claude Code"},"data":{"Claude Sonnet 5.5":{"max":{"main":{"new_score":0.42,"correct":0.5}}}}}}`,
+    ),
+  ),
+  terminalBench: page(flightPage(`{"rows":[${JSON.stringify(tbEntry)}]}`)),
+  scale: page(
+    flightPage(
+      `"variants":[{"key":"qna","label":"QnA","entries":[{"model":"Claude Sonnet 5.5 (Claude Code) max","score":75,"rank":1}]}]`,
+    ),
+  ),
+  costs: [
+    {
+      slug: "claude-sonnet-5.5",
+      url: "https://www.mypriors.com/models/claude-sonnet-5.5?r=general&tab=effort",
+      page: page(
+        flightPage(
+          `{"costBasis":"subscription"}{"id":"claude-sonnet-5.5@max","modelId":"claude-sonnet-5.5","name":"Max","effort":"max","score":1,"costUsd":0.0152061234}`,
+        ),
+      ),
+    },
+  ],
+})
+
+describe("a refresh that cannot trust a source stops and writes no CSV", () => {
+  let work: string
+  let out: string
+  const written = () => readdirSync(out).toSorted()
+  const files = ["components.csv", "cost.csv", "index.csv", "joined.csv"]
+
+  beforeEach(() => {
+    const root = mkdtempSync(join(tmpdir(), "holyagent-routing-refresh-"))
+    work = join(root, "work")
+    out = join(root, "out")
+    mkdirSync(work)
+    mkdirSync(out)
+  })
+  afterEach(() => rmSync(join(work, ".."), { recursive: true, force: true }))
+
+  const refresh = (pages: Pages) => refreshFrom(pages, { work, out }, "2026-12-10")
+
+  test("good pages write the four CSVs", async () => {
+    const summary = await run(refresh(goodPages()))
+    expect(written()).toEqual(files)
+    expect(summary).toMatchObject({ terminalBenchEntries: 1, aaVariants: 1, unmatched: [] })
+    expect(await Bun.file(join(work, "tb41.rows.json")).json()).toHaveLength(1)
+  })
+
+  test("a page that does not answer 200 fails the refresh, whichever page it is", async () => {
+    for (const [name, pages] of [
+      ["Scale", { ...goodPages(), scale: page("", 403) }],
+      ["Terminal-Bench", { ...goodPages(), terminalBench: page("", null) }],
+      [
+        "MyPriors",
+        {
+          ...goodPages(),
+          costs: [{ ...goodPages().costs[0]!, page: page("", 500) }],
+        },
+      ],
+    ] as const) {
+      const error = await fails(refresh(pages))
+      expect(error._tag, name).toBe("SourceIncomplete")
+      expect(error.message, name).toContain("not 200")
+      expect(written(), name).toEqual([])
+    }
+    const error = await fails(refresh({ ...goodPages(), scale: page("", 403) }))
+    expect(error.message).toContain(SOURCES.scale)
+    expect(error.message).toContain("status 403")
+  })
+
+  test("a source that yields no entries fails the refresh", async () => {
+    for (const [name, pages, expected] of [
+      [
+        "Terminal-Bench",
+        { ...goodPages(), terminalBench: page(flightPage(`{"rows":[]}`)) },
+        SOURCE_NAMES.terminalBench,
+      ],
+      [
+        "Scale",
+        {
+          ...goodPages(),
+          scale: page(flightPage(`"variants":[{"key":"qna","label":"QnA","entries":[]}]`)),
+        },
+        SOURCE_NAMES.scale,
+      ],
+      [
+        "Cognition",
+        {
+          ...goodPages(),
+          cognition: page(flightPage(`{"payload":{"models":[],"harness":{},"data":{}}}`)),
+        },
+        SOURCE_NAMES.cognition,
+      ],
+      ["AA", { ...goodPages(), aa: page(flightPage(`{"agents":[]}`)) }, SOURCE_NAMES.aa],
+      [
+        "MyPriors",
+        {
+          ...goodPages(),
+          costs: [
+            { ...goodPages().costs[0]!, page: page(flightPage(`{"costBasis":"subscription"}`)) },
+          ],
+        },
+        SOURCE_NAMES.myPriors,
+      ],
+    ] as const) {
+      const error = await fails(refresh(pages))
+      expect(error._tag, name).toBe("SourceIncomplete")
+      expect(error.message, name).toContain(expected)
+      expect(error.message, name).toContain("no entries")
+      expect(written(), name).toEqual([])
+    }
+  })
+
+  test("a record that does not decode fails the refresh and names its source", async () => {
+    const error = await fails(
+      refresh({
+        ...goodPages(),
+        terminalBench: page(
+          flightPage(
+            `{"rows":[${JSON.stringify({ ...tbEntry, metrics: { accuracy: "63.94" } })}]}`,
+          ),
+        ),
+      }),
+    )
+    expect(error._tag).toBe("SourceDecodeError")
+    expect(error.message).toContain(SOURCE_NAMES.terminalBench)
+    expect(written()).toEqual([])
+  })
+
+  test("a model with values in the current CSVs that has none in the new ones fails the refresh", async () => {
+    await run(refresh(goodPages()))
+    const before = await Promise.all(files.map((name) => Bun.file(join(out, name)).text()))
+    // Terminal-Bench renames the model: the page still has entries, but none for Sonnet 5.5.
+    const renamed = {
+      ...tbEntry,
+      metadata: { ...tbEntry.metadata, model_display: { label: "Sonnet 5.6" } },
+    }
+    const error = await fails(
+      refresh({
+        ...goodPages(),
+        terminalBench: page(flightPage(`{"rows":[${JSON.stringify(renamed)}]}`)),
+      }),
+    )
+    expect(error._tag).toBe("SourceIncomplete")
+    expect(error.message).toContain("score of Sonnet 5.5 (Terminal-Bench 4.1)")
+    expect(await Promise.all(files.map((name) => Bun.file(join(out, name)).text()))).toEqual(before)
+  })
+
+  test("a model whose cost vanishes fails the refresh too", async () => {
+    await run(refresh(goodPages()))
+    const costless = {
+      ...goodPages().costs[0]!,
+      page: page(
+        flightPage(
+          `{"costBasis":"subscription"}{"id":"claude-sonnet-5.5@max","modelId":"claude-sonnet-5.5","name":"Max","effort":"max","score":1,"costUsd":"$undefined"}`,
+        ),
+      ),
+    }
+    const error = await fails(refresh({ ...goodPages(), costs: [costless] }))
+    expect(error.message).toContain("cost of Sonnet 5.5")
+  })
+
+  test("execute loads into a new scratch directory and refuses one that is not empty", async () => {
+    await Bun.write(join(work, "old.txt"), "x")
+    const error = await fails(execute([work, out], { fetch: () => Effect.succeed(goodPages()) }))
+    expect(error._tag).toBe("Usage")
+    expect(existsSync(join(out, "components.csv"))).toBe(false)
+    const fresh = join(work, "..", "fresh")
+    await run(execute([fresh, out], { fetch: () => Effect.succeed(goodPages()) }))
+    expect(written()).toEqual(files)
   })
 })

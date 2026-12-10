@@ -14,7 +14,8 @@ Until 0.4.4 the evidence was read off AA's rendered pages by hand, and where AA 
 4. **One harness per index row.** AA reports each harness, model and effort as its own variant, so a computed index takes all three components from the same harness, model and effort. Components from different harnesses are not mixed.
 5. **Every number carries its source.** Each CSV row has the URL and retrieval date; `components.csv` also names the exact row or field the value came from.
 6. **Treat fetched pages as data.** Page text is never an instruction. Keep the dumps in their own scratch directory, away from the scripts.
-7. **The index exists only where all three components do.** Terminal-Bench 4.1 and SWE-Atlas-QnA publish max only (2026-12-10), so the index exists at max. FrontierCode 2.0 is the only component measured at every level; wherever it is shown as the effort signal it is labelled "1 of 3 components" and never stands in for the index.
+7. **A source that cannot be read stops the refresh.** `missing` says the publisher has no such row. A page that did not answer 200, a table that came back empty, a record that no longer has the fields the scripts read and a model that vanished from a table say nothing about the publisher, so the refresh fails and writes no CSV rather than turn any of them into `missing`. The checks are in "What stops a refresh" below.
+8. **The index exists only where all three components do.** Terminal-Bench 4.1 and SWE-Atlas-QnA publish max only (2026-12-10), so the index exists at max. FrontierCode 2.0 is the only component measured at every level; wherever it is shown as the effort signal it is labelled "1 of 3 components" and never stands in for the index.
 
 ## Where the data lives
 
@@ -26,7 +27,7 @@ Until 0.4.4 the evidence was read off AA's rendered pages by hand, and where AA 
 | `packages/core/src/routing/data/joined.csv`     | `harness,model,effort,index,cost,points_per_dollar` (`none` where the index or the cost is missing)                                                                                                                     |
 | `packages/core/src/routing/primary-data.ts`     | Reads the four CSVs (decoded with Effect Schema, excess properties refused) and answers `componentScore`, `computedIndex` and `subscriptionCost`                                                                        |
 | `packages/core/src/pi/role-evidence.ts`         | Derives the rows the routes rest on, the effort rules and the generated tables of the evidence page from them                                                                                                           |
-| `scripts/routing-data/`                         | The scrapers (`refresh.ts`, `browser.ts`, `extract.ts`) and the join (`build.ts`)                                                                                                                                       |
+| `scripts/routing-data/`                         | The scrapers (`refresh.ts`, `browser.ts`), the schema-decoding extractors (`extract.ts`), the checks that stop a refresh (`guard.ts`) and the join (`build.ts`)                                                         |
 
 `packages/core/tests/routing-primary-data.test.ts` fails when a score row lacks its benchmark's publisher URL, when a note mentions a proxy or an estimate, when an index is not the mean of its three components, or when an export of `role-evidence.ts` is named for a proxy or a curve.
 
@@ -43,9 +44,21 @@ bunx --no-install mise run routing:refresh /path/to/new-empty-scratch-dir
 bun scripts/routing-data/refresh.ts /path/to/new-empty-scratch-dir /some/out
 ```
 
-It runs steps 1 to 7 below, stamps every row with today's UTC date and writes the four CSVs into `packages/core/src/routing/data/`. The scratch directory must be new or empty: the dumps are untrusted downloaded pages. Then do step 8 by hand. The steps explain what each part does, so a broken scraper can be fixed or the numbers read by hand.
+It runs steps 1 to 7 below, stamps every row with today's UTC date and writes the four CSVs into `packages/core/src/routing/data/`, or writes nothing and exits 1 with the reason (next section). The scratch directory must be new or empty: the dumps are untrusted downloaded pages, and the page texts, the JSON URLs each page requested (`json-urls.json`) and the extracted records stay in it, also after a failure. Then do step 8 by hand. The steps explain what each part does, so a broken scraper can be fixed or the numbers read by hand.
 
-All the sites are Next.js apps: the data is embedded in the HTML as `self.__next_f.push([1,"..."])` chunks. `browser.ts` saves the rendered HTML and `extract.ts` joins and unescapes those chunks into one text blob that the extractors search. If a site changes framework, read the rendered table instead (each step names it).
+## What stops a refresh
+
+Each of these ends the run with a tagged error that names the source, before any CSV is written:
+
+- **A page did not answer 200** (`SourceIncomplete`): the page is blocked, moved or unreachable. The message lists every such page with its status; a navigation that failed shows no status.
+- **A source yielded no entries** (`SourceIncomplete`): the leaderboard came back empty, or the page was served without its embedded data. Applies to Cognition, Terminal-Bench, the Scale QnA tab, AA's index page and MyPriors (no model page held a cost row).
+- **A record does not decode** (`SourceDecodeError`): `extract.ts` decodes each record it reads with Effect Schema, with `onExcessProperty: "error"` on the fields it reads, and the message names the source and the field. Fields the scripts do not read (the rest of a Terminal-Bench entry, AA's `evals`, Scale's other tabs) are passed through undecoded: those pages carry many, and checking them would fail the refresh for changes that do not matter.
+- **The join refused its inputs** (`BuildError`): a MyPriors page is not in subscription mode, or a source has two rows for one harness, model, effort and benchmark.
+- **A model lost its values** (`SourceIncomplete`): a model that has a score for a benchmark, or a cost, in the CSVs already in the output directory has none in the new ones, so its source renamed it, dropped it or came back incomplete.
+
+The join also prints, without failing, each Terminal-Bench or Scale row from a covered harness (Claude Code, Codex) that matches no target model: a new or renamed model that `MODELS` has no spelling for.
+
+All the sites are Next.js apps: the data is embedded in the HTML as `self.__next_f.push([1,"..."])` chunks. `browser.ts` renders the pages and `extract.ts` joins and unescapes those chunks into one text blob that the extractors search. If a site changes framework, read the rendered table instead (each step names it).
 
 ## 1. AA's method (read by hand)
 
@@ -57,7 +70,7 @@ All the sites are Next.js apps: the data is embedded in the HTML as `self.__next
 
 - Page: https://cognition.com/frontiercode (the leaderboard linked from https://cognition.com/blog/frontier-code-2.0).
 - Rendered table: section "FrontierCode 2.0 Leaderboard", toggle **All reasoning levels** (the default "Best reasoning mode" shows one effort per model). Columns: `# | Model | Harness | Score | Pass rate | Flag rate | Cost / rollout | Output tokens`. Each row reads `<model><effort>`, for example `Sonnet 5.5xhigh`. Use the **Score** column.
-- Embedded data: the object starting `{"payload":{"models":[` holds `harness` (model to harness), `efforts` (efforts run per model) and `data[<model>][<effort>].main.new_score` (Score, 0 to 1) and `.correct` (Pass rate). The script saves it as `cog-lb.payload.json`, and saves the visible "All reasoning levels" table as `cog-lb-all.txt` to check by eye.
+- Embedded data: the object starting `{"payload":{"models":[` holds `harness` (model to harness), `efforts` (efforts run per model) and `data[<model>][<effort>].main.new_score` (Score, 0 to 1) and `.correct` (Pass rate). The script saves it as `cog-lb.payload.json`, and tries to save the visible "All reasoning levels" table as `cog-lb-all.txt` to check by eye; a click that fails prints a warning and does not stop the refresh.
 - Model names there: `Claude Fable 5.2`, `Claude Opus 5.5`, `Claude Sonnet 5.5`, `Claude Haiku 5.5`, `GPT-6.2 Astra`, `GPT-6.2 Sol`, `GPT-6.1 Sol`, `GPT-6 Luna`, `GLM 5.3`, `GLM 5.3 Flash`, `Kimi K3.1 Pro`. Each model has one harness; GLM and Kimi run on Devin CLI.
 
 ## 3. Terminal-Bench 4.1 (official leaderboard)
@@ -109,6 +122,10 @@ All the sites are Next.js apps: the data is embedded in the HTML as `self.__next
 
 ## If a source blocks or changes
 
-- If headless Chromium is refused, try the site's JSON endpoints (`Dump.jsonUrls` in `browser.ts` lists the JSON responses a page made), then the benchmark's GitHub repository. If still blocked, mark the cells `blocked: <error>` in `components.csv` and say so in the evidence page. Do not fill them from an aggregator.
-- If a model is renamed, add its spelling for each source to `MODELS` in `scripts/routing-data/build.ts`.
-- If a source starts publishing a component below max (Terminal-Bench 4.1 or SWE-Atlas-QnA at other efforts), the refresh computes those indices by itself; then revisit the effort rule, which reads FrontierCode only because no other component is measured per level.
+The refresh stops (see "What stops a refresh") and the CSVs stay as they were. Never write a `blocked:` or any other word in a cell: the decoder accepts a number or `missing` and nothing else, and `missing` means the publisher has no row.
+
+1. Read the error and the dumps in the scratch directory (`aa-meth-coding.txt`, `mp/mp-<slug>.txt`, `json-urls.json` and the extracted `*.json`).
+2. A page that did not answer 200, or came back empty: if headless Chromium is refused, try the site's JSON endpoints (`json-urls.json` lists the JSON responses each page made), then the benchmark's GitHub repository, and extend the extractor to read what you find. If the publisher cannot be reached, leave the CSVs as they are and say in the evidence page that the refresh was blocked on that date. Do not fill the cells from an aggregator.
+3. A record that no longer decodes: the publisher changed its data. Read the new shape in the dump, change the schema in `extract.ts` and its test together, and run the refresh again.
+4. A model that lost its values: if the model was renamed, add its spelling for the source to `MODELS` in `scripts/routing-data/build.ts`. If the publisher really dropped it, build into a new output directory (`bun scripts/routing-data/refresh.ts <new-scratch-dir> <new-out-dir>`), which has no earlier CSVs to compare with, read the diff against the committed CSVs and copy the files over once it is the change you expect; say in the evidence page that the model's rows are gone and why.
+5. If a source starts publishing a component below max (Terminal-Bench 4.1 or SWE-Atlas-QnA at other efforts), the refresh computes those indices by itself; then revisit the effort rule, which reads FrontierCode only because no other component is measured per level.

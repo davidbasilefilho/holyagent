@@ -1,4 +1,4 @@
-import { Schema } from "effect"
+import { Schema, SchemaTransformation } from "effect"
 
 import componentsCsv from "./data/components.csv" with { type: "text" }
 import costCsv from "./data/cost.csv" with { type: "text" }
@@ -26,9 +26,16 @@ export type Benchmark = (typeof BENCHMARKS)[keyof typeof BENCHMARKS]
 const MISSING = "missing"
 const NONE = "none"
 
+/**
+ * A finite number cell. An empty cell is refused: `NumberFromString` alone reads it as 0, which
+ * would turn a blank or hand-edited cell into a real score.
+ */
+const NumberCell = Schema.NonEmptyString.pipe(
+  Schema.decodeTo(Schema.Finite, SchemaTransformation.numberFromString),
+)
+
 /** A number cell, or the literal a source's absence is written as; the literal is tried first. */
-const valueOr = <L extends Schema.Literal<string>>(absent: L) =>
-  Schema.Union([absent, Schema.NumberFromString.check(Schema.isFinite())])
+const valueOr = <L extends Schema.Literal<string>>(absent: L) => Schema.Union([absent, NumberCell])
 
 const ComponentRow = Schema.Struct({
   harness: Schema.String,
@@ -163,20 +170,24 @@ export const parseCsv = (text: string): ReadonlyArray<Readonly<Record<string, st
 const decode = <S extends Schema.Decoder<unknown>>(schema: S, text: string) =>
   Schema.decodeUnknownSync(Schema.Array(schema), { onExcessProperty: "error" })(parseCsv(text))
 
+/**
+ * Decodes the text of a `components.csv`. Throws on a row that does not fit, an empty score cell
+ * and an unknown column included.
+ */
+export const decodeComponentRows = (text: string): ReadonlyArray<ComponentValue> =>
+  decode(ComponentRow, text).map((row) => ({
+    harness: row.harness,
+    model: row.model,
+    effort: row.effort,
+    benchmark: row.benchmark,
+    score: row.score,
+    sourceUrl: row.source_url,
+    retrieved: row.retrieved,
+    note: row.note,
+  }))
+
 /** Every row of `components.csv`: each component benchmark for each harness, model and effort. */
-export const COMPONENT_ROWS: ReadonlyArray<ComponentValue> = decode(
-  ComponentRow,
-  componentsCsv,
-).map((row) => ({
-  harness: row.harness,
-  model: row.model,
-  effort: row.effort,
-  benchmark: row.benchmark,
-  score: row.score,
-  sourceUrl: row.source_url,
-  retrieved: row.retrieved,
-  note: row.note,
-}))
+export const COMPONENT_ROWS: ReadonlyArray<ComponentValue> = decodeComponentRows(componentsCsv)
 
 /** Every row of `index.csv`. */
 export const INDEX_ROWS: ReadonlyArray<IndexValue> = decode(IndexRow, indexCsv).map((row) => ({

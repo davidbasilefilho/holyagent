@@ -23,7 +23,8 @@ export interface Page {
   locator(selector: string): { first(): { click(): Promise<void> } }
 }
 
-interface Browser {
+/** A launched headless Chromium. */
+export interface Browser {
   newPage(options?: { userAgent?: string }): Promise<Page>
   close(): Promise<void>
 }
@@ -60,19 +61,18 @@ export const loadPlaywright = async (): Promise<Playwright> => {
   return module.chromium === undefined && module.default !== undefined ? module.default : module
 }
 
-/** Runs `use` with a launched headless Chromium and closes it afterwards. */
-export const withBrowser = async <T>(use: (browser: Browser) => Promise<T>): Promise<T> => {
-  const browser = await (await loadPlaywright()).chromium.launch()
-  try {
-    return await use(browser)
-  } finally {
-    await browser.close()
-  }
-}
+/** Launches headless Chromium; the caller closes it. */
+export const launchBrowser = async (): Promise<Browser> =>
+  (await loadPlaywright()).chromium.launch()
 
-/** What a rendered page held: its HTTP status, visible text and DOM (which carries the flight data). */
+/**
+ * What a rendered page held: its HTTP status (`null` when the navigation failed, with its message
+ * in `error`), visible text and DOM (which carries the flight data), and the URLs of the JSON
+ * responses the page made.
+ */
 export interface Dump {
   readonly status: number | null
+  readonly error: string | null
   readonly text: string
   readonly html: string
   readonly jsonUrls: ReadonlyArray<string>
@@ -86,14 +86,15 @@ export const dump = (browser: Browser, url: string, waitMs: number): Promise<Dum
       if ((response.headers()["content-type"] ?? "").includes("json")) jsonUrls.push(response.url())
     })
     let status: number | null = null
+    let failure: string | null = null
     try {
       status = (await page.goto(url, { waitUntil: "load", timeout: 120000 }))?.status() ?? null
     } catch (error) {
-      console.error("goto error", error instanceof Error ? error.message : error)
+      failure = error instanceof Error ? error.message : String(error)
     }
     await page.waitForTimeout(waitMs)
     const text = await page.evaluate("document.body ? document.body.innerText : ''")
-    return { status, text, html: await page.content(), jsonUrls }
+    return { status, error: failure, text, html: await page.content(), jsonUrls }
   })
 
 /**
@@ -106,15 +107,5 @@ export const cognitionAllLevels = async (browser: Browser, url: string): Promise
   await page.waitForTimeout(5000)
   await page.locator("text=All reasoning levels >> visible=true").first().click()
   await page.waitForTimeout(2000)
-  return page.evaluate("document.body.innerText")
-}
-
-/** Opens `url` with every `<details>` expanded and returns its visible text (the methodology pages). */
-export const expandedText = async (browser: Browser, url: string): Promise<string> => {
-  const page = await browser.newPage()
-  await page.goto(url, { waitUntil: "load", timeout: 120000 })
-  await page.waitForTimeout(5000)
-  await page.evaluate("document.querySelectorAll('details').forEach(d => d.open = true), ''")
-  await page.waitForTimeout(1000)
   return page.evaluate("document.body.innerText")
 }

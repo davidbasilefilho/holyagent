@@ -16,7 +16,8 @@ import type {
 export interface BuildInputs {
   readonly cognition: CognitionPayload
   readonly terminalBench: ReadonlyArray<TerminalBenchEntry>
-  readonly scale: ReadonlyArray<ScaleVariant>
+  /** Scale's QnA tab. */
+  readonly scale: ScaleVariant
   readonly aa: ReadonlyArray<AaVariant>
   readonly costs: ReadonlyArray<MyPriorsCosts>
   /** The retrieval date, `YYYY-MM-DD`. */
@@ -30,6 +31,12 @@ export interface BuildOutputs {
   readonly cost: string
   readonly joined: string
   readonly aaTargetRows: ReadonlyArray<readonly [string, { index: number; label: string }]>
+  /**
+   * Rows of a source from a harness the dataset covers that matched no target model (or, for Scale,
+   * no `<model> (<harness>) <effort>` pattern): a renamed or a new model that {@link MODELS} has no
+   * spelling for. They are reported, not written.
+   */
+  readonly unmatched: ReadonlyArray<string>
 }
 
 const URL_FC = "https://cognition.com/frontiercode"
@@ -184,6 +191,11 @@ export const MODELS: ReadonlyArray<Target> = [
   },
 ]
 
+/** The harnesses with a grid; a source row from one of them that no target matches is reported. */
+const KNOWN_HARNESSES: ReadonlyArray<string> = [
+  ...new Set(MODELS.flatMap(({ grid }) => (grid === null ? [] : [grid]))),
+]
+
 /** The MyPriors slugs `refresh.ts` reads, one page per model. */
 export const MYPRIORS_SLUGS: ReadonlyArray<string> = MODELS.map(({ mp }) => mp)
 
@@ -217,14 +229,21 @@ const percent = (fraction: number): number => Number((fraction * 100).toFixed(2)
 
 /**
  * Builds the four CSVs from the extracted sources. Throws when a MyPriors page is not in
- * subscription mode.
+ * subscription mode, or when a source has two rows for one harness, model, effort and benchmark.
  */
 export const buildCsv = (inputs: BuildInputs): BuildOutputs => {
   const { retrieved } = inputs
   const components = new Map<string, Component>()
   const put = (c: Component): void => {
-    components.set(`${c.harness}|${c.model}|${c.effort}|${c.bench}`, c)
+    const key = `${c.harness}|${c.model}|${c.effort}|${c.bench}`
+    const earlier = components.get(key)
+    if (earlier !== undefined)
+      throw new Error(
+        `${BENCH[c.bench]} has two rows for ${c.harness} / ${c.model} / ${c.effort}: "${earlier.note}" and "${c.note}"; the source is not one row per model, harness and effort, so the join cannot pick one`,
+      )
+    components.set(key, c)
   }
+  const unmatched: Array<string> = []
 
   // FrontierCode 2.0 (Cognition): data[model][effort].main.new_score is the Score column, 0 to 1.
   for (const target of MODELS) {
@@ -247,7 +266,14 @@ export const buildCsv = (inputs: BuildInputs): BuildOutputs => {
   for (const entry of inputs.terminalBench) {
     const { model_display, agent_display, reasoning_effort } = entry.metadata
     const target = MODELS.find(({ tb }) => tb === model_display.label)
-    if (target === undefined) continue
+    if (entry.metrics.accuracy === null) continue
+    if (target === undefined) {
+      if (KNOWN_HARNESSES.includes(agent_display.label))
+        unmatched.push(
+          `Terminal-Bench 4.1: "${model_display.label}" / ${agent_display.label} / ${reasoning_effort} (entry id ${entry.id}) matches no target model`,
+        )
+      continue
+    }
     put({
       harness: agent_display.label,
       model: target.model,
@@ -260,12 +286,19 @@ export const buildCsv = (inputs: BuildInputs): BuildOutputs => {
   }
 
   // SWE-Atlas-QnA (Scale, SWE Atlas v1.1 leaderboard, QnA tab): entries "<model> (<harness>) <effort>".
-  const qna = inputs.scale.find(({ key }) => key === "qna")
-  if (qna === undefined) throw new Error("Scale's page has no QnA tab")
-  for (const entry of qna.entries) {
+  for (const entry of inputs.scale.entries) {
     const parsed = /^(.*) \(([^)]+)\) (\w+)$/.exec(entry.model)
     const target = MODELS.find(({ qna: name }) => name === parsed?.[1])
-    if (parsed === null || target === undefined) continue
+    if (parsed === null || target === undefined) {
+      const harness = parsed?.[2]
+      if (
+        harness === undefined
+          ? KNOWN_HARNESSES.some((known) => entry.model.includes(`(${known})`))
+          : KNOWN_HARNESSES.includes(harness)
+      )
+        unmatched.push(`SWE-Atlas-QnA: "${entry.model}" matches no target model`)
+      continue
+    }
     put({
       harness: parsed[2] ?? "",
       model: target.model,
@@ -419,5 +452,6 @@ export const buildCsv = (inputs: BuildInputs): BuildOutputs => {
       joinedLines,
     ),
     aaTargetRows: [...aaRows],
+    unmatched,
   }
 }

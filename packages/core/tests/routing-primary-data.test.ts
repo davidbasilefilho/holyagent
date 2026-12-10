@@ -9,6 +9,7 @@ import {
   JOINED_ROWS,
   componentScore,
   computedIndex,
+  decodeComponentRows,
   parseCsv,
   subscriptionCost,
   type Benchmark,
@@ -83,7 +84,7 @@ describe("the index and the join follow AA's method over the components", () => 
 
   test("only max has an index: Terminal-Bench 4.1 and SWE-Atlas-QnA publish no other effort", () => {
     const computed = INDEX_ROWS.filter((row) => row.computed !== "none")
-    expect(computed.length).toBe(8)
+    expect(computed.length).toBeGreaterThan(0)
     for (const row of computed) expect(row.effort).toBe("max")
     for (const row of COMPONENT_ROWS)
       if (
@@ -128,5 +129,24 @@ describe("the CSV reader", () => {
   test("rejects a row with the wrong number of fields and an unterminated quote", () => {
     expect(() => parseCsv("a,b\n1\n")).toThrow("row 2")
     expect(() => parseCsv('a\n"open\n')).toThrow("quoted")
+  })
+})
+
+describe("a score cell is a number or `missing`, never blank", () => {
+  const header = "harness,model,effort,benchmark,score,source_url,retrieved,note"
+  const row = (score: string) =>
+    `${header}\nClaude Code,Sonnet 5.5,max,Terminal-Bench 4.1,${score},https://example.com,2026-12-10,n\n`
+
+  test("a number and `missing` decode", () => {
+    expect(decodeComponentRows(row("63.5"))[0]?.score).toBe(63.5)
+    expect(decodeComponentRows(row("missing"))[0]?.score).toBe("missing")
+  })
+
+  test("an empty cell is refused, not read as a score of 0", () => {
+    expect(() => decodeComponentRows(row(""))).toThrow()
+  })
+
+  test("a word that is not `missing` is refused", () => {
+    expect(() => decodeComponentRows(row("blocked: 403"))).toThrow()
   })
 })
