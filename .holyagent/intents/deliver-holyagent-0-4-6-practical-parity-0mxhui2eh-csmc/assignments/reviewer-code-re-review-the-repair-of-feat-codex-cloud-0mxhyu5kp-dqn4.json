@@ -5,7 +5,7 @@
   "roleTask": "Reviewer.code",
   "slug": "re-review-the-repair-of-feat-codex-cloud",
   "objective": "Re-review the repair of feat/codex-cloud-setup (range 6a337ebb..c2a24b8, cwd /home/user/holyagent-feat-codex-cloud-setup, diff /home/user/holyagent-work/codex-repair.diff) against the first review's findings.",
-  "state": "Ready",
+  "state": "Running",
   "scope": [
     "Findings ledger: /home/user/holyagent-work/reports/.holyagent/local/reports/assignment-0mxhwkj5p-y4yh.md (blockers 1-3 and the optional items). Blocker 1 (version) is resolved by the 0.4.6 bump merged from dev in 6a337ebb. Judge each finding open, fixed or rejected, and whether the repair adds a regression; the new rule that a --cloud run exits 0 beside a failed step (as #266 did for setup claude --cloud) is intended. Review in /home/user/holyagent-feat-codex-cloud-setup, not /home/user/holyagent."
   ],
@@ -37,5 +37,10 @@
   "independentFrom": [
     "assignment-0mxhyc7p3-nz0b"
   ],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-10T19:44:27.070Z"
+  },
   "createdAt": "2026-12-10T19:44:26.042Z"
 }
