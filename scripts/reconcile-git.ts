@@ -77,12 +77,25 @@ export const gitEnv = (
 export const authHeaderSecret = (token: string): string =>
   Buffer.from(`x-access-token:${token}`).toString("base64")
 
-/** Runs `git <args>` in the clone. A non-zero exit is a result, not an error. */
+/**
+ * The inherited variables a Git child never receives. Git authenticates with the scoped header of
+ * `gitEnv`, so the raw token would only let a program Git starts while it handles a branch's tree
+ * read more than it needs.
+ */
+const withheld: ReadonlySet<string> = new Set(["RECONCILE_TOKEN"])
+
+const inherited = () =>
+  Object.fromEntries(Object.entries(process.env).filter(([name]) => !withheld.has(name)))
+
+/**
+ * Runs `git <args>` in the clone, with the process environment minus the withheld variables and
+ * then the clone's own. A non-zero exit is a result, not an error.
+ */
 export const git = (repo: GitRepo, args: ReadonlyArray<string>) =>
   Effect.tryPromise({
     try: async (): Promise<GitResult> => {
       const result = await $`git -C ${repo.dir} ${args}`
-        .env({ ...process.env, ...repo.env })
+        .env({ ...inherited(), ...repo.env })
         .quiet()
         .nothrow()
       return {

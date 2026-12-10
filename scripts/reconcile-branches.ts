@@ -114,8 +114,10 @@ const releasePull = (ctx: Context, main: string) =>
  * Walks the first-parent chain of the reconcile branch down to dev and refuses any commit that is
  * not a content-free merge: each must be a two-parent merge whose tree is one parent's tree and
  * whose second parent is `main` or a commit of dev. The branch then holds no content of its own.
+ * Each step looks neutral next to one parent only, so this alone does not prove that merging the
+ * branch leaves `dev` unchanged; `requireNeutral` does.
  */
-const verifyOwnBranch = (ctx: Context, head: string, main: string, dev: string) =>
+const verifyHistory = (ctx: Context, head: string, main: string, dev: string) =>
   Effect.gen(function* () {
     if (!(yield* isAncestor(ctx.repo, main, head)))
       return yield* fail(`The reconcile branch ${head} does not contain main ${main}`)
@@ -139,6 +141,29 @@ const verifyOwnBranch = (ctx: Context, head: string, main: string, dev: string) 
     }
     return yield* fail("The reconcile branch is longer than a reconcile branch can be")
   })
+
+/**
+ * Fails unless merging `head` into `dev` is a no-op: Git's own merge of the two must be clean and
+ * have exactly `dev`'s tree. This is the invariant the reconcile pull request exists to keep, and
+ * it holds for any history, so a branch someone else pushed under the reconcile name cannot revert
+ * or add content however its commits are arranged.
+ */
+const requireNeutral = (ctx: Context, head: string, dev: string) =>
+  Effect.gen(function* () {
+    const tree = yield* treeOf(ctx.repo, dev)
+    const merged = yield* git(ctx.repo, ["merge-tree", "--write-tree", dev, head])
+    if (merged.code !== 0 || merged.stdout.split("\n")[0] !== tree)
+      return yield* fail(
+        `Merging the reconcile branch ${head} into dev ${dev} would change dev's content; not merging it`,
+      )
+  })
+
+/**
+ * Accepts a reconcile branch only when it is content-free merges and merging it leaves `dev` as it
+ * is.
+ */
+const verifyOwnBranch = (ctx: Context, head: string, main: string, dev: string) =>
+  verifyHistory(ctx, head, main, dev).pipe(Effect.andThen(requireNeutral(ctx, head, dev)))
 
 /** Merges the current dev into the reconcile branch, which must be clean and content-neutral. */
 const updateOwnBranch = (ctx: Context, head: string, branch: string, dev: string) =>
@@ -311,6 +336,10 @@ export const reconcileMainIntoDev = (ctx: Context) =>
       yield* awaitChecks(ctx, head, rules.checks)
       if ((yield* needBranch(ctx, branch)) !== head) continue
 
+      // The checks can take an hour, in which dev may have moved. GitHub merges into the dev of that
+      // instant, so the content check is made again against the latest dev, right before the merge.
+      dev = yield* needBranch(ctx, "dev")
+      yield* requireNeutral(ctx, head, dev)
       const outcome = yield* ctx.api.merge(number, {
         sha: head,
         method: "merge",
@@ -360,6 +389,9 @@ export interface PullOutcome {
 
 const safeBranch = /^[A-Za-z0-9][A-Za-z0-9._/-]{0,199}$/
 
+/** The branch that holds HolyAgent's own state; it is never a pull request's branch to update. */
+const stateBranch = "holyagent/state"
+
 /**
  * Why a pull request is left alone, or undefined when it is a same-repository pull request into
  * dev.
@@ -378,6 +410,7 @@ const ineligible = (pull: Pull): string | undefined => {
     return "its branch name is not a plain branch name"
   if (branch === "main" || branch === "dev" || branch === "HEAD")
     return "its branch is a protected release branch"
+  if (branch === stateBranch) return "its branch is the HolyAgent state branch"
   if (branch.startsWith("reconcile/")) return "it is a reconcile branch"
   if (/^release\/[^/]+\/integration$/.test(branch)) return "its branch is protected"
   return undefined
@@ -427,10 +460,20 @@ const conflictMarker = (files: ReadonlyArray<string>) => {
   return `<!-- reconcile-conflict:${hasher.digest("hex").slice(0, 16)} -->`
 }
 
-const safeName = (name: string) =>
-  Array.from(name, (char) => (char === "`" || char < " " || char === "\u007f" ? "?" : char)).join(
-    "",
+/**
+ * The longest path shown in the comment: with the 30 listed paths it stays far below GitHub's 65536
+ * characters.
+ */
+const maxShownName = 200
+
+const safeName = (name: string) => {
+  const chars = Array.from(name, (char) =>
+    char === "`" || char < " " || char === "\u007f" ? "?" : char,
   )
+  return chars.length > maxShownName
+    ? `${chars.slice(0, maxShownName).join("")}...`
+    : chars.join("")
+}
 
 /** The one comment a conflicting pull request gets; the marker keeps a rerun from posting it again. */
 export const conflictComment = (

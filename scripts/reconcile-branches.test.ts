@@ -8,12 +8,13 @@ import { Effect } from "effect"
 
 import {
   awaitChecks,
+  conflictComment,
   type Context,
   main,
   reconcileDevIntoPulls,
   reconcileMainIntoDev,
 } from "./reconcile-branches.ts"
-import { gitEnv } from "./reconcile-git.ts"
+import { git, gitEnv } from "./reconcile-git.ts"
 import {
   type CheckRun,
   type GitHubApi,
@@ -460,6 +461,72 @@ describe("main into dev", () => {
     expect(state.merges).toHaveLength(0)
   })
 
+  test("refuses a reconcile branch made only of content-free merges that still reverts dev", async () => {
+    const box = await sandbox()
+    const { squash, released, dev } = await releasedHistory(box)
+    const ancient = await g(box.seed, "rev-parse", `${dev}~3`)
+    // M1 merges dev with an ancient dev commit but takes the ancient tree; M2 merges main and keeps
+    // M1's tree. Each commit looks content-free next to one parent, yet the result reverts dev.
+    const m1 = await g(
+      box.seed,
+      "commit-tree",
+      `${ancient}^{tree}`,
+      "-p",
+      dev,
+      "-p",
+      ancient,
+      "-m",
+      "Merge ancient",
+    )
+    const m2 = await g(
+      box.seed,
+      "commit-tree",
+      `${m1}^{tree}`,
+      "-p",
+      m1,
+      "-p",
+      squash,
+      "-m",
+      "Merge main",
+    )
+    await g(box.seed, "branch", `reconcile/main-${squash.slice(0, 12)}`, m2)
+    await publish(box)
+    const { api, state } = fakeGitHub(box)
+    state.commitPulls.set(squash, [releasePull(squash, released)])
+
+    const message = await failsWith(reconcileMainIntoDev(contextFor(box, api)))
+
+    expect(message).toContain("would change dev's content")
+    expect(state.created).toHaveLength(0)
+    expect(state.merges).toHaveLength(0)
+    expect(await remoteSha(box, "dev")).toBe(dev)
+  })
+
+  test("refuses to merge when dev changed under a verified branch while the checks ran", async () => {
+    const box = await sandbox()
+    const { squash, released, dev } = await releasedHistory(box)
+    await publish(box)
+    const { api, state } = fakeGitHub(box)
+    state.commitPulls.set(squash, [releasePull(squash, released)])
+    let rewritten = ""
+    state.onPull = async (read) => {
+      if (read !== 1) return undefined
+      // dev is replaced by a history the verified branch does not hold: the branch passed every
+      // check against the old dev, but merging it now would mix both histories' content.
+      await g(box.seed, "checkout", "-q", "-B", "dev", `${dev}~3`)
+      rewritten = await commit(box.seed, { "e.txt": "e\n" }, "feat: elsewhere")
+      await g(box.seed, "push", "-q", "-f", "origin", "dev")
+      return undefined
+    }
+
+    const message = await failsWith(reconcileMainIntoDev(contextFor(box, api)))
+
+    expect(message).toContain("would change dev's content")
+    expect(rewritten).not.toBe("")
+    expect(state.merges).toHaveLength(0)
+    expect(await remoteSha(box, "dev")).toBe(rewritten)
+  })
+
   test("a pull request closed without merging is not reopened", async () => {
     const box = await sandbox()
     const { squash, released } = await releasedHistory(box)
@@ -588,6 +655,34 @@ describe("dev into open pull requests", () => {
     expect(outcomes.map((entry) => entry.result)).toEqual(Array(7).fill("skipped"))
     expect(await remoteSha(box, "dev")).toBe(before)
     expect(await g(box.remote, "for-each-ref", "--format=%(refname)")).not.toContain("fork-branch")
+  })
+
+  test("never updates the HolyAgent state branch, even from an open pull request", async () => {
+    const box = await sandbox()
+    const base = await devHistory(box)
+    await squashOnDev(box, base, { "a.txt": "1\n2 dev\n3\n" })
+    const tip = await prBranch(box, "holyagent/state", base, { "state.json": "{}\n" })
+    await publish(box)
+    const { api, state } = fakeGitHub(box)
+    state.pulls = [pullOf({ number: 3, head: "holyagent/state", headSha: tip })]
+
+    const outcomes = await succeeds(reconcileDevIntoPulls(contextFor(box, api)))
+
+    expect(outcomes.map((entry) => entry.result)).toEqual(["skipped"])
+    expect(outcomes[0]?.detail).toContain("state branch")
+    expect(await remoteSha(box, "holyagent/state")).toBe(tip)
+  })
+
+  test("caps the conflict comment well below GitHub's comment size limit", async () => {
+    const box = await sandbox()
+    const { api } = fakeGitHub(box)
+    const names = Array.from({ length: 500 }, (_, index) => `${"d/".repeat(1000)}file-${index}.ts`)
+
+    const body = conflictComment(contextFor(box, api), "a".repeat(40), names, "<!-- marker -->")
+
+    expect(body.length).toBeLessThan(10_000)
+    expect(body).toContain("and 470 more")
+    expect(body.endsWith("<!-- marker -->")).toBe(true)
   })
 
   test("a conflict the squash did not cause leaves the branch untouched and comments once", async () => {
@@ -826,6 +921,25 @@ describe("the entry point", () => {
 })
 
 describe("the Git environment", () => {
+  test("a Git child never sees RECONCILE_TOKEN, which the scoped header carries instead", async () => {
+    const box = await sandbox()
+    const leak = {
+      ...env,
+      GIT_CONFIG_COUNT: "1",
+      GIT_CONFIG_KEY_0: "alias.leak",
+      GIT_CONFIG_VALUE_0: '!printf %s "${RECONCILE_TOKEN-unset}"',
+    }
+    const before = process.env["RECONCILE_TOKEN"]
+    process.env["RECONCILE_TOKEN"] = "ghp_not-a-real-token-0123456789"
+    try {
+      const result = await succeeds(git({ dir: box.seed, env: leak }, ["leak"]))
+      expect(result.stdout).toBe("unset")
+    } finally {
+      if (before === undefined) delete process.env["RECONCILE_TOKEN"]
+      else process.env["RECONCILE_TOKEN"] = before
+    }
+  })
+
   test("carries the token only as a header scoped to github.com and turns user config and hooks off", () => {
     const withToken = gitEnv(identity, "tok-123456789012345678901234567890")
     const entries = Object.entries(withToken)
