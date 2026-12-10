@@ -5,7 +5,7 @@
   "roleTask": "Worker.implementation",
   "slug": "keep-claude-code-s-built-in-git",
   "objective": "Keep Claude Code's built-in git instructions by default and make HolyAgent's root rules coexist with them, governing only where they concretely conflict.",
-  "state": "Ready",
+  "state": "Running",
   "scope": [
     "Work tree /home/user/holyagent-feat-git-instructions (branch feat/git-instructions-coexist, from dev). Make no git writes (no commit, stash, checkout, branch or reset); the root commits.",
     "Setup (packages/core/src/setup/{settings,check,doctor,record}.ts, packages/runtime/src/cli/setup.ts, public-help.ts, hook.ts and their tests): stop recommending includeGitInstructions=false and stop asking about it. Default is keep: no '~ not answered' note, nothing reported missing, the SessionStart notice no longer lists it. Keep --git-instructions apply|keep accepted so existing scripts and recorded answers still work: apply still writes false (never over a value already set) for someone who chooses it; keep stays a no-op that records the answer.",
@@ -83,5 +83,11 @@
   ],
   "dependencies": [],
   "independentFrom": [],
+  "specialist": {
+    "agentId": "ad1ede1f0e1a97474",
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-10T20:03:54.106Z"
+  },
   "createdAt": "2026-12-10T19:55:44.615Z"
 }
