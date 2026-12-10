@@ -1,0 +1,82 @@
+{
+  "id": "assignment-0mxi4ryia-h4gq",
+  "intentId": "intent-0mxhui2eh-csmc",
+  "intentRevision": 2,
+  "roleTask": "Worker.implementation",
+  "slug": "give-the-codex-root-and-the-codex",
+  "objective": "Give the Codex root and the Codex specialists the same GPT-6.2 instruction text Pi gives them, worded for the Codex host, instead of the hand-written startup note and one-line role purposes.",
+  "state": "Ready",
+  "scope": [
+    "Work only in the git worktree /home/user/holyagent-feat-codex-instructions (branch feat/codex-instruction-parity, from dev). Today setup codex writes CODEX_STARTUP_NOTE (packages/runtime/src/setup/codex/assets.ts) into the managed block of the profile's AGENTS.md: a hand-written summary plus three gpt-6.2 root files. Each agents/holyagent-<agent>.toml gets one purpose sentence as developer_instructions. Pi assembles the full gpt-6.2 root prompt in packages/runtime/src/pi/root-prompt.ts and full specialist files in packages/integrations/pi/src/agents.ts from packages/runtime/src/instructions/gpt-6.2/{root,specialist,roles,shared}. Codex already has its own host words (packages/core/src/domain/host.ts, merged in #272): spawn_agent with holyagent-<agent> profiles, wait_agent, send_input/followup_task, no Workflow.",
+    "Also find out, from Codex's own source or documentation (github.com/openai/codex), whether Codex exposes lifecycle hooks a plugin or config can register (session start, after a tool call, stop). If it does and the mapping is small, wire the HolyAgent session-start context or the launch record through it; if not, or if it is large, report what exists with sources and leave it."
+  ],
+  "constraints": [
+    "Practical parity, not identical behavior: Codex has no Workflow tool and no hooks unless you find them, so text that names a Claude or Pi control must be worded for Codex's controls or left out, never copied as is.",
+    "Reuse the existing assembly (root-prompt.ts, pi agents.ts, the instruction files) instead of a second hand-written copy; the requirements and coverage tables (packages/runtime/src/instructions/coverage.ts, requirements tests) stay the single source.",
+    "Respect Codex's size limit for AGENTS.md project docs (find it in Codex's source; project_doc_max_bytes) and the context budget telemetry context measures for codex; say what you measured.",
+    "No text in agent context that makes agents track usage, tokens or word limits; no mandatory ceremony that worsens results.",
+    "Make no git commits, checkouts or edits under .git/ or .holyagent/; report changed paths. Run mise run build after source changes (bunx --no-install mise run build, mise is at ~/.local/bin) and targeted tests; the root runs the full verify."
+  ],
+  "criteria": [
+    {
+      "text": "setup codex writes a root text into AGENTS.md assembled from the gpt-6.2 root instruction files with Codex host wording, covering the same rules the Pi gpt-6.2 root gets",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "each agents/holyagent-<agent>.toml carries developer_instructions assembled from the gpt-6.2 specialist and role files for that role, as the Pi specialist of the same role gets",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "no generated Codex text names Workflow, SendMessage, the Agent tool, Pi tools or Claude hooks as available controls",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "tests fail without the change: the root text and each role file hold their assembled sections, Codex wording, and stay within the measured size limit",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "Claude and Pi generated outputs are unchanged, shown by the plugin and Pi generation tests and a dist comparison",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "docs (packages/integrations/codex/README.md, docs/install and docs pages that describe Codex instructions) match the new behavior",
+      "blocking": true,
+      "dimension": "repo-standards"
+    },
+    {
+      "text": "Codex lifecycle hooks: what exists, with sources, and what was wired or why not",
+      "blocking": false,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [
+    "test runs with counts",
+    "size measurement of the AGENTS.md block and the largest role file",
+    "hook findings with source links"
+  ],
+  "ownershipPaths": [
+    "packages/runtime/src/setup/codex",
+    "packages/integrations/codex",
+    "packages/runtime/src/pi/root-prompt.ts",
+    "packages/integrations/pi/src/agents.ts",
+    "packages/runtime/src/instructions",
+    "packages/runtime/tests",
+    "docs",
+    "packages/integrations/claude/dist",
+    "packages/integrations/pi/dist"
+  ],
+  "operationalResources": [
+    {
+      "kind": "local-path",
+      "target": "/home/user/holyagent-feat-codex-instructions"
+    }
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-12-10T22:30:41.266Z"
+}
