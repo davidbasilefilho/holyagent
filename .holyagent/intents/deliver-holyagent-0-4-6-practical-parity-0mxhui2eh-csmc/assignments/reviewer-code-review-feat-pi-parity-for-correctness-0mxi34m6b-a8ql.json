@@ -1,0 +1,35 @@
+{
+  "id": "assignment-0mxi34m6b-a8ql",
+  "intentId": "intent-0mxhui2eh-csmc",
+  "intentRevision": 2,
+  "roleTask": "Reviewer.code",
+  "slug": "review-feat-pi-parity-for-correctness",
+  "objective": "Review feat/pi-parity for correctness and regressions: automatic launch record on Pi, the shared launch module the Claude hook now uses, and Intent requirements in the Pi root context after resume or compaction.",
+  "state": "Ready",
+  "scope": [
+    "cwd /home/user/holyagent-feat-pi-parity (read-only; no git writes). Range: 963ab23a5d04b543493a439d07cc6fa33d45c213..e68e7027. Diff without generated dist: /home/user/holyagent-work/pi-parity.diff. The worker's report is /home/user/holyagent-work/reports2/assignment-0mxi14bi5-a1g5.md; read it, then judge the code yourself.",
+    "Focus: (1) the Claude agent-launch hook moved into packages/runtime/src/cli/agent-launch.ts: Claude behavior, hand-back text and marker test unchanged; (2) the Pi tool_result handler records only the root's own dispatched launches, never a child's, never a resume, never subagent_workflow, and cannot record a wrong id (pi:<id> form, unsafe ids); a failing record must not break the tool result; (3) requirements after resume/compaction stay within CONTEXT_BUDGET in every role and family, and specialists get none; (4) the Pi-family and gpt-6/gpt-6.2 root text still tells the root what to do when the launcher did not record (resume, failure, Codex host)."
+  ],
+  "constraints": [],
+  "criteria": [
+    {
+      "text": "Each finding has a reproduction or a source trace, a severity and a fix; blocking findings are separated from optional ones",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "States whether the Claude agent-launch hook behavior and Pi child sessions are unchanged",
+      "blocking": true,
+      "dimension": "regressions"
+    }
+  ],
+  "evidence": [
+    "findings"
+  ],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [
+    "assignment-0mxi14bi5-a1g5"
+  ],
+  "createdAt": "2026-12-10T21:44:32.579Z"
+}
