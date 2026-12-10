@@ -18902,6 +18902,7 @@ var removeRecorded = fn2("removeRecorded")(function* (env, file, removed) {
 var MARKETPLACE = { name: "holyagent", repo: "davidbasilefilho/holyagent" };
 var PLUGIN_ID = `${MARKETPLACE.name}@${MARKETPLACE.name}`;
 var CLOUD_SETUP_COMMAND = `(cd ~ && bunx --bun holyagent@${package_default.version} setup claude --cloud --non-interactive)`;
+var CODEX_CLOUD_SETUP_COMMAND = `(cd ~ && bunx --bun holyagent@${package_default.version} setup codex --cloud --non-interactive)`;
 var CLOUD_FIX = `add the line \`${CLOUD_SETUP_COMMAND}\` as the claude.ai environment's setup script; it takes effect from the next new session`;
 var CACHE_TTLS = ["1h", "5m"];
 var COMPACT_WINDOW = 400000;

@@ -43,6 +43,15 @@ export const PLUGIN_ID = `${MARKETPLACE.name}@${MARKETPLACE.name}`
 export const CLOUD_SETUP_COMMAND = `(cd ~ && bunx --bun holyagent@${manifest.version} setup claude --cloud --non-interactive)`
 
 /**
+ * The command a Codex Cloud environment runs as its setup script to prepare the native Codex
+ * profile and install the HolyAgent plugin. It is pinned to this build's version and runs from the
+ * home directory in a subshell for the same reasons as {@link CLOUD_SETUP_COMMAND}. It targets
+ * `CODEX_HOME` when the environment sets one, else Codex's default `~/.codex`. That the managed
+ * launcher reads that profile is not verified.
+ */
+export const CODEX_CLOUD_SETUP_COMMAND = `(cd ~ && bunx --bun holyagent@${manifest.version} setup codex --cloud --non-interactive)`
+
+/**
  * What to do about incomplete setup in a claude.ai cloud session, where nothing a running session
  * writes reaches that session: set the environment's setup script. One line, so it joins a notice
  * or a doctor line as it is.

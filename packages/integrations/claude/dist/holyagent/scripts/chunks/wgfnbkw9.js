@@ -12,7 +12,7 @@ import"./2cj7q1bb.js";
 import {
   CODEX_ASSET_VERSION,
   codexSkillFiles
-} from "./0ncv72kh.js";
+} from "./597wc0yf.js";
 import"./zg88h5jg.js";
 import"./k8qr349d.js";
 import"./6wm1b8am.js";
@@ -162,7 +162,7 @@ var exportCodexCloud = fn("exportCodexCloud")(function* (env, cwd, output, dryRu
     cloudActivation: "unverified",
     nextSteps: [
       "Inspect the portable manifest and skill entries in the local archive.",
-      "For managed Cloud setup, use the Install script of the existing personal environment. Run holyagent-cli setup codex cloud --instructions for that procedure.",
+      "For managed Cloud setup, use the Install script of the existing personal environment: the one pinned holyagent setup codex --cloud line or the installer. Run holyagent-cli setup codex cloud --instructions for both procedures.",
       "Export does not install anything or verify native loading in a managed task."
     ]
   };

@@ -23,6 +23,7 @@ packages/runtime/tests/setup-check.test.ts
 packages/runtime/tests/setup-ctx7-anonymous.test.ts
 packages/runtime/tests/setup-pi-launchers.test.ts
 packages/runtime/tests/setup-codex-tui-profile.test.ts
+packages/runtime/tests/setup-codex-cloud-route.test.ts
 
 # Setup on the host: files, modes, symlinks and junctions, packaged CLI, capabilities
 packages/core/tests/android-sdk-archive.test.ts
