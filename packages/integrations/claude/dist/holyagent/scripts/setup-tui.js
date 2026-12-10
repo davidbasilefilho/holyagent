@@ -7808,6 +7808,8 @@ var FEATURE_PACKAGES = Object.fromEntries(CAPABILITIES.flatMap((capability) => {
   return first === undefined ? [] : [[capability.feature, first]];
 }));
 
+var MACHINE_NAME = /^[A-Za-z0-9][A-Za-z0-9 ._-]{0,39}$/;
+
 var defaulted = (schema, value) => schema.pipe(withDecodingDefaultKey(succeed5(value)));
 var VcsSettings = Struct({
   api: optionalKey2(Boolean3),
@@ -7874,7 +7876,8 @@ var capabilitySwitch = (on) => defaulted(Enabled, on);
 var CAPABILITY_FIELDS = Object.fromEntries(CAPABILITIES.map((capability) => [capability.feature, capabilitySwitch(capability.defaultOn)]));
 var TelemetrySettings = Struct({
   enable: defaulted(Enabled, true),
-  autosync: defaulted(Enabled, false)
+  autosync: defaulted(Enabled, false),
+  machineName: optionalKey2(String5.check(isPattern2(MACHINE_NAME)))
 });
 var TelemetryOverride = Struct({
   enable: optionalKey2(Enabled),

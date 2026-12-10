@@ -167,7 +167,14 @@ const DESCRIPTIONS: ReadonlyArray<readonly [string, string]> = [
     "telemetry.enable",
     "Record each hook and CLI run (name, duration, exit code) in the local telemetry repository",
   ],
-  ["telemetry.autosync", "Sync the recorded runs in the background; off until you opt in"],
+  [
+    "telemetry.autosync",
+    "Sync the recorded runs with the telemetry remote in the background; off until you opt in",
+  ],
+  [
+    "telemetry.machineName",
+    "A readable name for this machine in the shared telemetry repository; unset, its short id (letters, digits, space and ._-)",
+  ],
   [
     "*.telemetry.enable",
     "This integration's own value of telemetry.enable; unset inherits the shared one",

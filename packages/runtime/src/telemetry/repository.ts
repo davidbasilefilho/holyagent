@@ -1,12 +1,33 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
-import { join } from "node:path"
+import {
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs"
+import { dirname, join } from "node:path"
 
 import { spawn } from "@holyagent/core/state/process.ts"
-import { Data, Effect } from "effect"
+import { Data, Effect, Option, Schema } from "effect"
 
 import { harnessOf } from "./folder.ts"
+import {
+  ensureMachineId,
+  isMachineId,
+  LEGACY_MACHINE,
+  MACHINE_FILE,
+  MACHINE_META_FILE,
+  readMachineId,
+} from "./machine.ts"
 import { EVENTS_FOLDER, OFF_FILE, optedOut, SYNCED_FILE } from "./record.ts"
-import { telemetryEnabled } from "./setting.ts"
+import { githubRepository, type GithubRepository, remoteProblem } from "./remote.ts"
+import type { MachineInfo } from "./report.ts"
+import { telemetryAutosync, telemetryEnabled, telemetryMachineName } from "./setting.ts"
+
+type Env = Readonly<Record<string, string | undefined>>
 
 /** A git command of the telemetry repository failed, or a push to its remote did. */
 export class TelemetryFailed extends Data.TaggedError("TelemetryFailed")<{
@@ -19,14 +40,20 @@ export class TelemetryFailed extends Data.TaggedError("TelemetryFailed")<{
   }
 }
 
-/** How long a push may take before it is given up. */
-const PUSH_TIMEOUT = "60 seconds"
+/** How long a fetch, a push or a call to GitHub may take before it is given up. */
+const REMOTE_TIMEOUT = "60 seconds"
 
-/** The file that keeps the outcome of the last push, so a silent background failure can be seen. */
+/** The file that keeps the outcome of the last sync, so a silent background failure can be seen. */
 const PUSH_FILE = "push.json"
 
 /** The branch the records are committed on and pushed to. */
 const BRANCH = "main"
+
+/** The remote-tracking ref that holds the fetched `main`. */
+const TRACKING = `refs/remotes/origin/${BRANCH}`
+
+/** The folder of branches below which each machine's own branch lives, `machines/<id>`. */
+const BRANCH_PREFIX = "machines/"
 
 /** Git variables that would point a command at some other repository or change what it reads. */
 const isRepositoryVariable = (name: string) =>
@@ -156,50 +183,111 @@ export const remoteOf = (folder: string, env: Readonly<Record<string, string | u
       )
     : Effect.succeed(undefined)
 
-/** The run files below the events folder, oldest first. */
-const eventFiles = (folder: string): ReadonlyArray<string> =>
-  existsSync(join(folder, EVENTS_FOLDER))
-    ? readdirSync(join(folder, EVENTS_FOLDER))
-        .filter((name) => name.endsWith(".jsonl"))
-        .toSorted()
-    : []
-
-/** The last push recorded by {@link sync}: when it ran and the error, when it failed. */
-interface PushOutcome {
-  readonly at: string
-  readonly error?: string
+/** One run file below the events folder: the machine it belongs to and where it is. */
+interface RunFile {
+  readonly machine: string
+  readonly name: string
+  readonly path: string
 }
 
-/** The parsed JSON of a file the sync wrote, or undefined when it is missing or damaged. */
-const readJson = <A>(file: string) =>
-  Effect.try(() => JSON.parse(readFileSync(file, "utf8")) as A).pipe(
-    Effect.orElseSucceed((): A | undefined => undefined),
+/**
+ * The run files below the events folder, oldest day first within each machine: the flat day files
+ * an older version wrote (the {@link LEGACY_MACHINE}'s) and one folder of day files for each
+ * machine. Only regular files and folders are listed, so a link in the folder is never followed.
+ */
+const runFiles = (folder: string): ReadonlyArray<RunFile> => {
+  const events = join(folder, EVENTS_FOLDER)
+  if (!existsSync(events)) return []
+  const entries = readdirSync(events, { withFileTypes: true })
+  const flat = entries
+    .filter((entry) => entry.isFile() && entry.name.endsWith(".jsonl"))
+    .map((entry) => ({
+      machine: LEGACY_MACHINE,
+      name: entry.name,
+      path: join(events, entry.name),
+    }))
+  const owned = entries
+    .filter((entry) => entry.isDirectory() && isMachineId(entry.name))
+    .flatMap((entry) =>
+      readdirSync(join(events, entry.name), { withFileTypes: true })
+        .filter((file) => file.isFile() && file.name.endsWith(".jsonl"))
+        .map((file) => ({
+          machine: entry.name,
+          name: file.name,
+          path: join(events, entry.name, file.name),
+        })),
+    )
+  return [...flat, ...owned].toSorted(
+    (a, b) => a.machine.localeCompare(b.machine) || a.name.localeCompare(b.name),
+  )
+}
+
+/**
+ * The outcome of the last sync, kept in {@link PUSH_FILE}: when it ran and what it did. A push to
+ * `main` has the time alone; `error` says why a sync failed; `branch` is the machine's own branch
+ * that took the records because `main` refused them, with the `pullRequest` that proposes them when
+ * one was opened or was already open, and a `note` that says why a part did not happen. Files an
+ * older version wrote (`at`, `error`) read the same.
+ */
+const SyncOutcome = Schema.Struct({
+  at: Schema.String,
+  error: Schema.optionalKey(Schema.String),
+  branch: Schema.optionalKey(Schema.String),
+  pullRequest: Schema.optionalKey(Schema.String),
+  note: Schema.optionalKey(Schema.String),
+})
+
+/** The last sync recorded by {@link sync}; see {@link SyncOutcome} for the fields. */
+export type SyncOutcome = typeof SyncOutcome.Type
+
+const decodeOutcome = Schema.decodeUnknownOption(Schema.fromJsonString(SyncOutcome), {
+  onExcessProperty: "error",
+})
+
+const readOutcome = (folder: string) =>
+  Effect.try(() => readFileSync(join(folder, PUSH_FILE), "utf8")).pipe(
+    Effect.map((text) => {
+      const decoded = decodeOutcome(text)
+      return decoded._tag === "Some" ? decoded.value : undefined
+    }),
+    Effect.orElseSucceed((): SyncOutcome | undefined => undefined),
+  )
+
+const saveOutcome = (folder: string, outcome: SyncOutcome) =>
+  Effect.try(() => writeFileSync(join(folder, PUSH_FILE), JSON.stringify(outcome))).pipe(
+    Effect.ignore,
   )
 
 /** What `telemetry` shows: the state of recording and of the repository. */
 export interface TelemetryStatus {
   readonly recording: boolean
   readonly folder: string
+  /** This machine's id and the name it is shown by; undefined until its first recorded run. */
+  readonly machine: MachineInfo | undefined
+  /** The machines that have run files in the folder, this one included. */
+  readonly machines: number
+  /** Whether the background sync is on for this integration (`telemetry.autosync`). */
+  readonly autosync: boolean
+  /** The runs of every machine the folder holds. */
   readonly runs: number
   readonly lastRun: string | undefined
   readonly repository: boolean
   readonly uncommitted: number
   readonly remote: string | undefined
-  readonly lastPush: PushOutcome | undefined
+  readonly lastSync: SyncOutcome | undefined
 }
 
 /** Reads the status of the telemetry folder; a folder that does not exist yet has no runs. */
-export const statusOf = (folder: string, env: Readonly<Record<string, string | undefined>>) =>
+export const statusOf = (folder: string, env: Env) =>
   Effect.gen(function* () {
-    const files = eventFiles(folder)
-    const lines = files.flatMap((name) =>
-      readFileSync(join(folder, EVENTS_FOLDER, name), "utf8")
-        .split("\n")
-        .filter(Boolean),
-    )
-    const last = yield* Effect.try(() => JSON.parse(lines.at(-1) ?? "") as { at: string }).pipe(
-      Effect.orElseSucceed((): { at: string } | undefined => undefined),
-    )
+    const files = runFiles(folder)
+    const id = yield* readMachineId(folder)
+    const linesOf = (list: ReadonlyArray<RunFile>) =>
+      list.flatMap((file) => readFileSync(file.path, "utf8").split("\n").filter(Boolean))
+    const own = files.filter(({ machine }) => machine === id)
+    const last = yield* Effect.try(
+      () => JSON.parse(linesOf(own.length > 0 ? own : files).at(-1) ?? "") as { at: string },
+    ).pipe(Effect.orElseSucceed((): { at: string } | undefined => undefined))
     const repository = existsSync(join(folder, ".git"))
     const dirty = repository
       ? (yield* git(folder, env, ["status", "--porcelain", "--", EVENTS_FOLDER])).stdout
@@ -207,32 +295,368 @@ export const statusOf = (folder: string, env: Readonly<Record<string, string | u
     return {
       recording: yield* recordingAllowed(folder, env),
       folder,
-      runs: lines.length,
+      machine:
+        id === undefined ? undefined : { id, name: (yield* telemetryMachineName(env)) ?? id },
+      machines: new Set(files.map(({ machine }) => machine)).size,
+      autosync: yield* telemetryAutosync(env, harnessOf(env)),
+      runs: linesOf(files).length,
       lastRun: last?.at,
       repository,
       uncommitted: repository ? dirty.split("\n").filter(Boolean).length : files.length,
       remote: yield* remoteOf(folder, env),
-      lastPush: yield* readJson<PushOutcome>(join(folder, PUSH_FILE)),
+      lastSync: yield* readOutcome(folder),
     } satisfies TelemetryStatus
   })
 
 /** What a sync did. */
 export interface SyncResult {
   readonly committed: boolean
+  /** True when the records are on the remote, on `main` or, when it refused them, on `branch`. */
   readonly pushed: boolean
+  /** The machine's own branch that took the records because `main` refused the push. */
+  readonly branch?: string
+  /** The pull request that proposes that branch, opened now or already open. */
+  readonly pullRequest?: string
+  /** Why the records are on a branch, or why no pull request was opened. */
+  readonly note?: string
 }
+
+/** The parts of a sync that reached the remote, beyond a push to `main`. */
+type Published = Omit<SyncResult, "committed" | "pushed">
+
+/** The flat day file of an older version, which belongs to the machine that wrote it. */
+const DAY_FILE = /^\d{4}-\d{2}-\d{2}\.jsonl$/
+
+/**
+ * Moves the flat `events/<day>.jsonl` files this machine wrote before run files had a folder for
+ * each machine into its own folder, once: at the first sync of a version that has machine folders,
+ * which is told by the absence of this machine's `meta.json`. Nothing has been merged from a remote
+ * by then (older versions never fetched), so every flat file is this machine's. Files that arrive
+ * from a remote later stay flat and read as the {@link LEGACY_MACHINE}'s. The old file and the new
+ * one are joined when both exist for a day. Without the move, two machines that each kept a flat
+ * file for one day would conflict at their first merge.
+ */
+const adoptFlatFiles = (folder: string, machine: string) =>
+  Effect.try({
+    try: () => {
+      const events = join(folder, EVENTS_FOLDER)
+      const own = join(events, machine)
+      if (existsSync(join(own, MACHINE_META_FILE))) return
+      for (const entry of readdirSync(events, { withFileTypes: true })) {
+        if (!entry.isFile() || !DAY_FILE.test(entry.name)) continue
+        mkdirSync(own, { recursive: true })
+        const source = join(events, entry.name)
+        const target = join(own, entry.name)
+        if (existsSync(target)) {
+          appendFileSync(target, readFileSync(source))
+          rmSync(source)
+        } else renameSync(source, target)
+      }
+    },
+    catch: (cause) => new TelemetryFailed({ step: "adopt", detail: String(cause) }),
+  })
+
+/** Writes this machine's `meta.json` (its id and name) when it differs from what is there. */
+const writeMeta = (folder: string, machine: string, name: string) =>
+  Effect.try({
+    try: () => {
+      const file = join(folder, EVENTS_FOLDER, machine, MACHINE_META_FILE)
+      const body = `${JSON.stringify({ id: machine, name })}\n`
+      if (existsSync(file) && readFileSync(file, "utf8") === body) return
+      mkdirSync(dirname(file), { recursive: true })
+      writeFileSync(file, body)
+    },
+    catch: (cause) => new TelemetryFailed({ step: "meta", detail: String(cause) }),
+  })
+
+/**
+ * Text that came back from a remote or a tool, made safe to store and print: no control characters,
+ * and short.
+ */
+const clean = (text: string, limit = 300): string =>
+  text
+    .replaceAll(/[\p{Cc}\p{Cf}]/gu, " ")
+    .replaceAll(/\s+/g, " ")
+    .trim()
+    .slice(0, limit)
+
+/** A remote URL for a message, without the credentials it may carry. */
+const shown = (url: string): string => clean(url, 120).replace(/\/\/[^/@]*@/, "//")
+
+const TIMED_OUT = { code: -1, stdout: "", stderr: "timed out" }
+
+/**
+ * Runs git against the remote: with the `file` transport off even for a remote set by other means
+ * than `telemetry remote`, objects checked as they arrive, and {@link REMOTE_TIMEOUT} to finish.
+ */
+const remoteGit = (folder: string, env: Env, args: ReadonlyArray<string>) =>
+  git(folder, env, [
+    "-c",
+    "protocol.file.allow=never",
+    "-c",
+    "transfer.fsckObjects=true",
+    ...args,
+  ]).pipe(
+    Effect.timeoutOrElse({ duration: REMOTE_TIMEOUT, orElse: () => Effect.succeed(TIMED_OUT) }),
+  )
+
+/**
+ * The URL of `origin` as configured, after checking every URL git would use for it (as configured,
+ * with `insteadOf` rewrites applied, and for a push) against {@link remoteProblem}: a remote set by
+ * other means than `telemetry remote`, or rewritten by a git config, is held to the same rule
+ * before anything is fetched, pushed or asked of GitHub.
+ */
+const checkedRemote = (folder: string, env: Env) =>
+  Effect.gen(function* () {
+    const configured = (yield* git(folder, env, ["config", "--get", "remote.origin.url"])).stdout
+    const urls = [
+      configured,
+      (yield* git(folder, env, ["remote", "get-url", "origin"])).stdout,
+      (yield* git(folder, env, ["remote", "get-url", "--push", "origin"])).stdout,
+    ]
+    for (const url of urls) {
+      const problem = remoteProblem(url)
+      if (problem !== undefined)
+        return yield* new TelemetryFailed({
+          step: "remote",
+          detail: `${shown(url)} is not an allowed remote: ${problem}`,
+        })
+    }
+    return configured
+  })
+
+/**
+ * Names in the telemetry folder that the folder keeps for itself; a remote whose `main` holds one
+ * at its top level would write it here at a merge (`off` would stop recording), so it is refused.
+ */
+const RESERVED = new Set([OFF_FILE, SYNCED_FILE, MACHINE_FILE, PUSH_FILE])
+
+/**
+ * Brings the remote's `main` into this repository: fetches it and merges it. Machines write
+ * different files, so the merge is a plain one, and unrelated histories (two machines that each
+ * made their own repository) are joined. A remote without a `main` yet has nothing to bring. A
+ * merge that conflicts is aborted, so the folder stays as it was, and the sync fails with the
+ * reason. Links are never made in the working tree (`core.symlinks=false`), so a link a remote
+ * holds becomes a plain file that no reader follows.
+ */
+const integrate = (folder: string, env: Env) =>
+  Effect.gen(function* () {
+    const fetched = yield* remoteGit(folder, env, [
+      "fetch",
+      "-q",
+      "--no-tags",
+      "--no-recurse-submodules",
+      "origin",
+      `+refs/heads/${BRANCH}:${TRACKING}`,
+    ])
+    if (fetched.code !== 0) {
+      if (/couldn't find remote ref/i.test(fetched.stderr)) return
+      return yield* new TelemetryFailed({ step: "fetch", detail: clean(fetched.stderr) })
+    }
+    const top = yield* gitOk("ls-tree", folder, env, ["ls-tree", "-z", "--name-only", TRACKING])
+    const reserved = top.split("\0").filter((name) => RESERVED.has(name))
+    if (reserved.length > 0)
+      return yield* new TelemetryFailed({
+        step: "merge",
+        detail: `the remote's ${BRANCH} holds ${reserved.join(", ")} at its top level, which the telemetry folder keeps for itself`,
+      })
+    const merged = yield* git(folder, env, [
+      "-c",
+      "core.symlinks=false",
+      "merge",
+      "-q",
+      "--no-edit",
+      "--no-verify",
+      "--allow-unrelated-histories",
+      "-m",
+      `telemetry: merge origin/${BRANCH}`,
+      TRACKING,
+    ])
+    if (merged.code === 0) return
+    yield* git(folder, env, ["merge", "--abort"])
+    return yield* new TelemetryFailed({
+      step: "merge",
+      detail: `merging origin/${BRANCH} conflicted and was aborted: ${clean(merged.stderr || merged.stdout)}`,
+    })
+  })
+
+/** Runs `gh` with prompts and update notices off; a `gh` that cannot be started reads as exit -2. */
+const gh = (folder: string, env: Env, args: ReadonlyArray<string>) =>
+  spawn("gh", args, {
+    cwd: folder,
+    env: { ...gitEnvironment(env), GH_PROMPT_DISABLED: "1", GH_NO_UPDATE_NOTIFIER: "1" },
+  }).pipe(
+    Effect.map(({ code, stdout, stderr }) => ({
+      code,
+      stdout: new TextDecoder().decode(stdout).trim(),
+      stderr: stderr.trim(),
+    })),
+    Effect.timeoutOrElse({ duration: REMOTE_TIMEOUT, orElse: () => Effect.succeed(TIMED_OUT) }),
+    Effect.catchDefect(() =>
+      Effect.succeed({ code: -2, stdout: "", stderr: "gh could not be started" }),
+    ),
+  )
+
+// GitHub's replies carry many fields; only the address of the page is read, and only a pull request
+// page on github.com is accepted.
+const PullRequest = Schema.Struct({ html_url: Schema.String })
+const decodePulls = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Array(PullRequest)))
+const decodePull = Schema.decodeUnknownOption(Schema.fromJsonString(PullRequest))
+const PULL_PAGE = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+$/
+
+/**
+ * The pull request from the machine's branch to `main` on github.com: the one that is already open,
+ * else a new one, through `gh api` (the GitHub API with the person's own `gh` sign-in). Says why
+ * none when `gh` is missing or not signed in, or GitHub refuses.
+ */
+const pullRequest = (
+  folder: string,
+  env: Env,
+  repository: GithubRepository,
+  branch: string,
+  label: string,
+) =>
+  Effect.gen(function* () {
+    const signedIn = yield* gh(folder, env, ["auth", "status", "--hostname", "github.com"])
+    if (signedIn.code !== 0)
+      return {
+        note: `no pull request opened: gh is not installed or not signed in to github.com (run gh auth login); open one from ${branch} to ${BRANCH}`,
+      }
+    const slug = `${repository.owner}/${repository.name}`
+    const head = encodeURIComponent(`${repository.owner}:${branch}`)
+    const open = yield* gh(folder, env, [
+      "api",
+      "--hostname",
+      "github.com",
+      "-X",
+      "GET",
+      `repos/${slug}/pulls?state=open&base=${BRANCH}&head=${head}`,
+    ])
+    const existing =
+      open.code === 0
+        ? Option.getOrUndefined(decodePulls(open.stdout))?.find(({ html_url }) =>
+            PULL_PAGE.test(html_url),
+          )
+        : undefined
+    if (existing !== undefined) return { pullRequest: existing.html_url }
+    const created = yield* gh(folder, env, [
+      "api",
+      "--hostname",
+      "github.com",
+      "-X",
+      "POST",
+      `repos/${slug}/pulls`,
+      "-f",
+      `title=telemetry: runs from ${label}`,
+      "-f",
+      `head=${branch}`,
+      "-f",
+      `base=${BRANCH}`,
+      "-f",
+      "body=HolyAgent telemetry records from one machine, proposed by `holyagent telemetry sync` because the protected main branch refused a direct push. Each machine writes only its own folder below events/, so this merges without conflicts.",
+    ])
+    const page = created.code === 0 ? Option.getOrUndefined(decodePull(created.stdout)) : undefined
+    if (page !== undefined && PULL_PAGE.test(page.html_url)) return { pullRequest: page.html_url }
+    return {
+      note: `no pull request opened: ${clean(created.stderr || created.stdout || "GitHub gave no pull request")}`,
+    }
+  })
+
+/**
+ * Puts the records on the machine's own branch, `machines/<id>`, when `main` refused a direct push
+ * for a reason other than being behind (a protected branch, no permission), and proposes them by
+ * pull request when the remote is on github.com. The branch is never forced: it only grows, because
+ * every sync starts from the last one.
+ */
+const proposeBranch = (
+  folder: string,
+  env: Env,
+  remote: string,
+  machine: string,
+  label: string,
+  refusal: string,
+) =>
+  Effect.gen(function* () {
+    const branch = `${BRANCH_PREFIX}${machine}`
+    const reason = `${BRANCH} refused the push (${clean(refusal, 160)})`
+    const pushed = yield* remoteGit(folder, env, [
+      "push",
+      "-q",
+      "origin",
+      `HEAD:refs/heads/${branch}`,
+    ])
+    if (pushed.code !== 0)
+      return yield* new TelemetryFailed({
+        step: "push",
+        detail: `${reason}; ${branch} refused it too (${clean(pushed.stderr, 160)})`,
+      })
+    const repository = githubRepository(remote)
+    if (repository === undefined)
+      return {
+        branch,
+        note: `${reason}; the remote is not on github.com, so open a pull request from ${branch} to ${BRANCH} yourself`,
+      } satisfies Published
+    const proposed = yield* pullRequest(folder, env, repository, branch, label)
+    const note = "note" in proposed ? `${reason}; ${proposed.note}` : reason
+    return { branch, ...proposed, note } satisfies Published
+  })
+
+/** A push `main` refused only because the remote moved on since the fetch. */
+const BEHIND = /non-fast-forward|fetch first|stale info/i
+
+/** How many times a sync fetches again when the remote moves between its fetch and its push. */
+const ATTEMPTS = 3
+
+/**
+ * Brings the remote in and pushes. The remote is fetched and merged, then `main` is pushed; a push
+ * refused as behind (another machine pushed in between) starts over. A push refused for any other
+ * reason goes to the machine's own branch with a pull request (see {@link proposeBranch}). Each
+ * remote operation first passes {@link checkedRemote}.
+ */
+const publish = (folder: string, env: Env, machine: string, label: string) =>
+  Effect.gen(function* () {
+    const remote = yield* checkedRemote(folder, env)
+    for (let left = ATTEMPTS; left > 0; left -= 1) {
+      yield* integrate(folder, env)
+      const pushed = yield* remoteGit(folder, env, [
+        "push",
+        "-q",
+        "origin",
+        `HEAD:refs/heads/${BRANCH}`,
+      ])
+      if (pushed.code === 0) return {} satisfies Published
+      if (pushed.stderr === TIMED_OUT.stderr)
+        return yield* new TelemetryFailed({ step: "push", detail: "timed out" })
+      if (!BEHIND.test(pushed.stderr))
+        return yield* proposeBranch(folder, env, remote, machine, label, pushed.stderr)
+    }
+    return yield* new TelemetryFailed({
+      step: "push",
+      detail: `origin/${BRANCH} changed on each of ${ATTEMPTS} attempts; the next sync tries again`,
+    })
+  })
 
 /**
  * Commits the recorded runs to the repository (made on the first sync) and, when a remote was set
- * with `telemetry remote`, pushes them. Without a remote nothing leaves the machine. The outcome of
- * the push is kept in the folder; a failed push fails the sync, and the next one tries again. With
- * recording off, by `telemetry off` or by the environment, nothing is done.
+ * with `telemetry remote`, shares them. Without a remote nothing leaves the machine. With one, it
+ * fetches the remote's `main` and merges it (every machine writes only its own folder, so the merge
+ * has nothing to conflict on), then pushes `main`. When `main` refuses the push for a reason other
+ * than being behind, the records go to `machines/<id>` and a pull request is opened for them (see
+ * {@link proposeBranch}). The outcome is kept in the folder and shown by `telemetry`; a failed sync
+ * fails the command, and the next one tries again. With recording off, by `telemetry off` or by the
+ * environment, nothing is done.
  */
-export const sync = (folder: string, env: Readonly<Record<string, string | undefined>>) =>
+export const sync = (folder: string, env: Env) =>
   Effect.gen(function* () {
-    if (!(yield* recordingAllowed(folder, env)) || eventFiles(folder).length === 0)
+    if (!(yield* recordingAllowed(folder, env)) || runFiles(folder).length === 0)
       return { committed: false, pushed: false } satisfies SyncResult
     yield* ensureRepository(folder, env)
+    const machine = yield* ensureMachineId(folder).pipe(
+      Effect.mapError((error) => new TelemetryFailed({ step: "machine", detail: error.detail })),
+    )
+    const name = (yield* telemetryMachineName(env)) ?? machine
+    yield* adoptFlatFiles(folder, machine)
+    yield* writeMeta(folder, machine, name)
     yield* gitOk("add", folder, env, ["add", "-A", "--", EVENTS_FOLDER])
     const changed =
       (yield* gitOk("status", folder, env, ["status", "--porcelain", "--", EVENTS_FOLDER])) !== ""
@@ -245,34 +669,15 @@ export const sync = (folder: string, env: Readonly<Record<string, string | undef
         `telemetry: runs up to ${new Date().toISOString()}`,
       ])
     if ((yield* remoteOf(folder, env)) === undefined) return { committed: changed, pushed: false }
-    // The remote is the user's to choose but never a local path: `file` is off even for a remote
-    // set by other means than `telemetry remote`.
-    const pushed = yield* git(folder, env, [
-      "-c",
-      "protocol.file.allow=never",
-      "push",
-      "-q",
-      "origin",
-      `HEAD:refs/heads/${BRANCH}`,
-    ]).pipe(
-      Effect.timeoutOrElse({
-        duration: PUSH_TIMEOUT,
-        orElse: () => Effect.succeed({ code: -1, stdout: "", stderr: "timed out" }),
-      }),
-    )
-    const at = new Date().toISOString()
-    yield* Effect.try(() =>
-      writeFileSync(
-        join(folder, PUSH_FILE),
-        JSON.stringify(
-          pushed.code === 0 ? { at } : { at, error: pushed.stderr || `exit ${pushed.code}` },
-        ),
+    const label = name === machine ? machine : `${name} (${machine})`
+    const published = yield* publish(folder, env, machine, label).pipe(
+      Effect.tapError((error) =>
+        saveOutcome(folder, {
+          at: new Date().toISOString(),
+          error: `${error.step}: ${error.detail}`,
+        }),
       ),
-    ).pipe(Effect.ignore)
-    if (pushed.code !== 0)
-      return yield* new TelemetryFailed({
-        step: "push",
-        detail: pushed.stderr || `exit ${pushed.code}`,
-      })
-    return { committed: changed, pushed: true } satisfies SyncResult
+    )
+    yield* saveOutcome(folder, { at: new Date().toISOString(), ...published })
+    return { committed: changed, pushed: true, ...published } satisfies SyncResult
   })

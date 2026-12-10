@@ -4,7 +4,7 @@
 import {
   StateMode,
   findCommand
-} from "./chunks/zw31fc1c.js";
+} from "./chunks/rwyyxxh1.js";
 import {
   StateIo,
   hasCode,
@@ -13,13 +13,11 @@ import {
   homeDirectory
 } from "./chunks/9sx0y7ee.js";
 import {
-  RoleTask,
-  version
-} from "./chunks/7j4dbt76.js";
+  RoleTask
+} from "./chunks/bvhsxb9g.js";
 import {
-  stateDirectory,
-  spawn
-} from "./chunks/q55gtsq5.js";
+  stateDirectory
+} from "./chunks/29afd21c.js";
 import {
   currentTimeMillis,
   InvalidDraft,
@@ -97,27 +95,36 @@ import {
   Verbatim,
   Presented,
   Streamed
-} from "./chunks/75k34xmn.js";
+} from "./chunks/p60rzv16.js";
 import"./chunks/ssn201tg.js";
 import {
   providerEnv,
   inCloudSession,
   detectForm
-} from "./chunks/4p0z4hx3.js";
+} from "./chunks/wfvsxt2f.js";
 import {
   Usage
-} from "./chunks/he6tatvk.js";
+} from "./chunks/n3d422se.js";
 import {
   harnessOf,
   telemetryFolder,
+  remoteProblem,
   commandName,
   recordRun
-} from "./chunks/3khc42n6.js";
+} from "./chunks/x643vqjn.js";
+import"./chunks/5kawsd8g.js";
+import"./chunks/67s58txx.js";
 import {
   PI_ROOT_PLACEHOLDER,
   encodeRecord
 } from "./chunks/8002vfkm.js";
 import"./chunks/6wm1b8am.js";
+import {
+  spawn
+} from "./chunks/snpyawc6.js";
+import {
+  version
+} from "./chunks/e9sjzrvw.js";
 import {
   isNone,
   isSome,
@@ -1395,7 +1402,7 @@ var CODEX_CLOUD_SETUP = {
       });
     const version = yield* cliVersion(packageManifest);
     if (output !== undefined) {
-      const { exportCodexCloud } = yield* promise(() => import("./chunks/hsrrt4pq.js"));
+      const { exportCodexCloud } = yield* promise(() => import("./chunks/pyqyw1rw.js"));
       return yield* exportCodexCloud(env, cwd, output, dryRun, version).pipe(mapError(({ message }) => new CodexCloudExportFailure({ message })));
     }
     if (!apply)
@@ -1417,7 +1424,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/zx802rpz.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/hwvsgqv2.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -1785,7 +1792,7 @@ var OVERVIEW_COMMANDS = [
   }
 ];
 
-var core = () => promise(() => import("./chunks/fmsfbhhs.js"));
+var core = () => promise(() => import("./chunks/asnzk7ay.js"));
 var SETTINGS_PERMISSION = "A coding agent must have the user's permission before it changes a setting.";
 var program = (call) => call.surface === "agent" ? "holyagent-cli" : "holyagent";
 var INTEGRATION_HINT = "Choose claude, pi or codex.";
@@ -2217,13 +2224,14 @@ var STATE_COMMANDS = [
   }
 ];
 
-var repository = () => promise(() => import("./chunks/f2dfbb1h.js"));
-var settings = () => promise(() => import("./chunks/fmsfbhhs.js"));
+var repository = () => promise(() => import("./chunks/gybg6hws.js"));
+var settings = () => promise(() => import("./chunks/asnzk7ay.js"));
 var folderOf = (call) => telemetryFolder(harnessOf(call.env), call.env, Bun.main);
 var reporting = () => all([
-  promise(() => import("./chunks/wkpjt17a.js")),
-  promise(() => import("./chunks/7hq34xmq.js"))
+  promise(() => import("./chunks/8r55wgks.js")),
+  promise(() => import("./chunks/mrmgx03b.js"))
 ]);
+var AUTOSYNC_COMMAND = "holyagent settings set telemetry.autosync true";
 var topOf = (call) => gen(function* () {
   const given = stringFlag(call.args, "top");
   if (given === undefined)
@@ -2232,7 +2240,7 @@ var topOf = (call) => gen(function* () {
   if (!Number.isSafeInteger(top))
     return yield* new Usage({
       message: `--top needs a whole number of one or more, got ${given}`,
-      hint: "Usage: telemetry report [--json] [--top N]"
+      hint: "Usage: telemetry report [--json] [--top N] [--machine <id|name>]"
     });
   return top;
 });
@@ -2245,70 +2253,61 @@ var writeEnable = (call, on) => gen(function* () {
   const key = yield* core.requireSetting(overridden ? `${integration}.telemetry.enable` : "telemetry.enable");
   yield* core.setSetting(sources, "user", key, on);
 });
-var FORMS = "give an https:// or ssh:// URL, or user@host:path";
-var remoteProblem = (url) => {
-  if (url !== url.trim() || /[\s\p{Cc}]/u.test(url))
-    return "the URL has whitespace or control characters";
-  if (url.startsWith("-"))
-    return "the URL starts with a dash";
-  if (/^[a-z][a-z0-9+.-]*::/i.test(url))
-    return "remote helper transports are not allowed";
-  const scheme = /^([a-z][a-z0-9+.-]*):\/\//i.exec(url)?.[1]?.toLowerCase();
-  if (scheme === undefined) {
-    const scp = /^[\w.-]+@([\w.-]+):\S/.exec(url);
-    if (scp === null)
-      return FORMS;
-    return scp[1]?.startsWith("-") === true ? "the host starts with a dash" : undefined;
-  }
-  if (scheme !== "https" && scheme !== "ssh")
-    return `${scheme}:// is not allowed: ${FORMS}`;
-  if (/[?#]/.test(url))
-    return "the URL has a query or a fragment";
-  const [authority = "", path = ""] = url.slice(scheme.length + 3).split(/\/(.*)/s);
-  if (path === "")
-    return "the URL has no path";
-  const at = authority.lastIndexOf("@");
-  if (scheme === "https" && at >= 0)
-    return "the URL carries a username or password: use a git credential helper instead";
-  if (scheme === "ssh" && authority.slice(0, at + 1).includes(":"))
-    return "the URL carries a password: use an ssh key instead";
-  const host = authority.slice(at + 1).replace(/:\d*$/, "");
-  if (host === "")
-    return "the URL has no host";
-  return host.startsWith("-") || authority.startsWith("-") ? "the host starts with a dash" : undefined;
+var outcome = (last) => {
+  if (last.error !== undefined)
+    return `failed at ${last.at}: ${last.error}`;
+  if (last.branch === undefined)
+    return `ok at ${last.at}`;
+  const where = last.pullRequest === undefined ? "no pull request" : `pull request ${last.pullRequest}`;
+  return `on ${last.branch} at ${last.at}, ${where}${last.note === undefined ? "" : `: ${last.note}`}`;
 };
 var show3 = (status) => ({
   recording: status.recording ? "on" : "off",
   folder: status.folder,
+  machine: status.machine === undefined ? "made at the first recorded run" : status.machine.name === status.machine.id ? status.machine.id : `${status.machine.name} (${status.machine.id})`,
+  machines: status.machines,
+  autosync: status.autosync ? "on" : "off",
   runs: status.runs,
   ...status.lastRun === undefined ? {} : { lastRun: status.lastRun },
   repository: status.repository ? "yes" : "made at the first sync",
   uncommitted: status.uncommitted,
   remote: status.remote ?? "none: nothing leaves this machine",
-  ...status.lastPush === undefined ? {} : {
-    lastPush: status.lastPush.error === undefined ? `ok at ${status.lastPush.at}` : `failed at ${status.lastPush.at}: ${status.lastPush.error}`
-  }
+  ...status.lastSync === undefined ? {} : { lastSync: outcome(status.lastSync) }
 });
 var status2 = (call) => repository().pipe(flatMap(({ statusOf }) => statusOf(folderOf(call), call.env)), map(show3));
 var TELEMETRY_SUBCOMMANDS = [
   {
     path: ["telemetry", "report"],
-    usage: "telemetry report [--json] [--top N]",
-    summary: "Report the recorded runs: the slowest commands and hooks by p50 and p95, failures by exit code and a comparison between HolyAgent versions",
+    usage: "telemetry report [--json] [--top N] [--machine <id|name>]",
+    summary: "Report the recorded runs of every machine: the slowest commands and hooks by p50 and p95, failures by exit code, a comparison between HolyAgent versions and a breakdown by machine",
     output: "the report as text, or with --json as indented JSON; both are the text of stdout (on the agent CLI, inside the TOON result)",
     notes: [
       "--top N lists the N slowest commands and N slowest hooks (10 by default)",
+      "--machine limits the report to one machine, by its id or by its name (as shown in the Machines section; two machines with one name are both kept); `legacy` names the runs an older version wrote",
       "reads only the run records in the local telemetry folder; a line that cannot be read is counted as skipped, and nothing is sent anywhere"
     ],
-    flags: { json: "boolean", top: "string" },
+    flags: { json: "boolean", top: "string", machine: "string" },
     stateless: true,
     positionals: 0,
     run: (call) => gen(function* () {
       const top = yield* topOf(call);
       const [{ loadRecords }, report] = yield* reporting();
-      const { records, skipped } = yield* loadRecords(folderOf(call));
-      const made = report.telemetryReport(records, {
-        skipped,
+      const folder = folderOf(call);
+      const { readMachineId } = yield* promise(() => import("./chunks/5b27espg.js"));
+      const { telemetryMachineName } = yield* promise(() => import("./chunks/rn9766fd.js"));
+      const id = yield* readMachineId(folder);
+      const self = id === undefined ? undefined : { id, name: (yield* telemetryMachineName(call.env)) ?? id };
+      const loaded = yield* loadRecords(folder, self);
+      const wanted = stringFlag(call.args, "machine");
+      const ids = wanted === undefined ? undefined : report.matchMachines(loaded.machines, wanted);
+      if (wanted !== undefined && ids?.length === 0)
+        return yield* new Usage({
+          message: `No machine has the id or name ${wanted}`,
+          hint: loaded.machines.length === 0 ? "No runs are recorded yet." : `Machines: ${loaded.machines.map(({ id, name }) => name === id ? id : `${name} (${id})`).join(", ")}`
+        });
+      const made = report.telemetryReport(ids === undefined ? loaded.records : loaded.records.filter(({ machine }) => ids.includes(machine ?? "")), {
+        skipped: loaded.skipped,
+        machines: loaded.machines,
         ...top === undefined ? {} : { top }
       });
       const text = booleanFlag(call.args, "json") ? report.renderReportJson(made) : report.renderReportText(made);
@@ -2322,7 +2321,8 @@ var TELEMETRY_SUBCOMMANDS = [
     summary: "Set the git remote the recorded runs are pushed to; nothing leaves this machine before this is run",
     notes: [
       "the URL is https://host/path (no username, password, query or fragment), ssh://[user@]host[:port]/path or user@host:path; file://, http://, git:// and local paths are refused; the push uses your own ssh key or git credential helper",
-      "records are pushed in the background, at most once an hour, from the start of a session; `telemetry sync` pushes now"
+      "the records of every machine that shares the remote are merged on `main` without conflicts, because each machine writes only its own folder; if `main` refuses a direct push, the records go to `machines/<id>` and, on github.com with an authenticated gh, a pull request is opened",
+      "nothing is sent in the background until you opt in with `holyagent settings set telemetry.autosync true` (then at most once an hour, from the start of a session); `telemetry sync` shares now"
     ],
     flags: {},
     stateless: true,
@@ -2337,7 +2337,11 @@ var TELEMETRY_SUBCOMMANDS = [
         });
       const { setRemote } = yield* repository();
       yield* setRemote(folderOf(call), call.env, url);
-      return yield* status2(call);
+      const shown = yield* status2(call);
+      return shown.autosync === "on" ? shown : {
+        ...shown,
+        hint: `Records are shared only when you run \`holyagent telemetry sync\`. To share them in the background at the start of a session, run \`${AUTOSYNC_COMMAND}\`.`
+      };
     })
   },
   {
@@ -2361,20 +2365,24 @@ var TELEMETRY_SUBCOMMANDS = [
   {
     path: ["telemetry", "sync"],
     usage: "telemetry sync",
-    summary: "Commit the recorded runs to the telemetry repository now and, when a remote is set, push them; the hook of a session start does this in the background",
+    summary: "Commit the recorded runs to the telemetry repository now and, when a remote is set, merge the remote's main and push; if main refuses the push, push machines/<id> and open a pull request. Works whether or not telemetry.autosync is on",
+    notes: [
+      "exits 4 when the sync fails (the remote is unreachable, not an allowed remote, or its main conflicts: the merge is then aborted and nothing changes); the outcome is kept and shown by `telemetry`",
+      "with telemetry.autosync on, the hook of a session start does this in the background, at most once an hour"
+    ],
     flags: {},
     stateless: true,
     positionals: 0,
-    run: (call) => repository().pipe(flatMap(({ sync }) => sync(folderOf(call), call.env)), flatMap(({ committed, pushed }) => status2(call).pipe(map((shown) => ({ committed, pushed, ...shown })))))
+    run: (call) => repository().pipe(flatMap(({ sync }) => sync(folderOf(call), call.env)), flatMap((result) => status2(call).pipe(map((shown) => ({ ...result, ...shown })))))
   }
 ];
 var TELEMETRY_STATUS = {
   path: ["telemetry"],
   usage: "telemetry",
-  summary: "Show whether runs are recorded, the folder of the telemetry repository, how many runs it holds and where they are pushed",
+  summary: "Show whether runs are recorded, the folder of the telemetry repository, this machine's id and name, whether the background sync is on, how many runs it holds and the outcome of the last sync",
   notes: [
-    "every hook and CLI run records its command or hook name, duration, exit code, HolyAgent version, harness and operating system, and nothing else: no argument, path, environment value or content",
-    "the repository is local; runs leave this machine only after `telemetry remote <url>`, and `telemetry off` stops recording"
+    "every hook and CLI run records its command or hook name, duration, exit code, HolyAgent version, harness, operating system and a random machine id, and nothing else: no argument, path, host or user name, environment value or content",
+    "the repository is local; runs leave this machine only after `telemetry remote <url>`, by `telemetry sync` or, once you set telemetry.autosync, in the background; `telemetry off` stops recording"
   ],
   flags: {},
   stateless: true,
@@ -2389,7 +2397,7 @@ var TELEMETRY_COMMANDS = [
 import { dirname, join } from "path";
 import { fileURLToPath } from "url";
 var usageModules = () => all([
-  promise(() => import("./chunks/f8nw0qk3.js")),
+  promise(() => import("./chunks/3jzvqazx.js")),
   promise(() => import("./chunks/szc4gtcn.js"))
 ]);
 var meterModule = () => promise(() => import("./chunks/61xwmnpg.js"));

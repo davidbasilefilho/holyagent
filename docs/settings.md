@@ -22,14 +22,14 @@ The same command exists on both CLIs:
 
 A key is a dotted path into the config. The command derives the list, each key's type and its allowed values from the config schema (`packages/core/src/config/schema.ts`), so a key added there is a key here; a test fails for a key without a description or a group. The groups ("menus") are the first word of a key:
 
-| Group       | Holds                                                                                                                                         |
-| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `telemetry` | `telemetry.enable` (default `true`) and `telemetry.autosync` (default `false`, opt-in), shared by every integration                           |
-| `claude`    | `claude.telemetry.enable` and `claude.telemetry.autosync`: Claude Code's overrides of the shared keys                                         |
-| `codex`     | `codex.telemetry.enable` and `codex.telemetry.autosync`: Codex's overrides                                                                    |
-| `pi`        | `pi.enable`, `pi.provider(s)`, `pi.profile`, `pi.routes.*`, `pi.features.*`, `pi.codemode.*`, `pi.t3.*`, `pi.autoReview.*` and Pi's overrides |
-| `vcs`       | `vcs.allowWords`, `vcs.stateMode`, `vcs.stateBranch`                                                                                          |
-| `routing`   | The routing evidence and declared model candidates (`routing.candidates`, `routing.benchmarks`, ... take JSON)                                |
+| Group       | Holds                                                                                                                                                |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `telemetry` | `telemetry.enable` (default `true`), `telemetry.autosync` (default `false`, opt-in) and `telemetry.machineName` (unset), shared by every integration |
+| `claude`    | `claude.telemetry.enable` and `claude.telemetry.autosync`: Claude Code's overrides of the shared keys                                                |
+| `codex`     | `codex.telemetry.enable` and `codex.telemetry.autosync`: Codex's overrides                                                                           |
+| `pi`        | `pi.enable`, `pi.provider(s)`, `pi.profile`, `pi.routes.*`, `pi.features.*`, `pi.codemode.*`, `pi.t3.*`, `pi.autoReview.*` and Pi's overrides        |
+| `vcs`       | `vcs.allowWords`, `vcs.stateMode`, `vcs.stateBranch`                                                                                                 |
+| `routing`   | The routing evidence and declared model candidates (`routing.candidates`, `routing.benchmarks`, ... take JSON)                                       |
 
 There is no key outside a group today: the shared settings live in their own group (`telemetry`). The full list collapses `pi.routes.*` (one row per role and field) to a single line; `settings ls pi.routes` expands it. `vcs.api` is accepted in a file for older installs and not listed.
 
@@ -50,4 +50,6 @@ Values are read by type: booleans as `true`, `false`, `on` or `off`; numbers as 
 
 `telemetry.enable` governs recording: a run is recorded only when the effective value for its integration is true, the `HOLYAGENT_TELEMETRY=off` environment variable is not set and the `off` marker an older `telemetry off` left is absent. `holyagent-cli telemetry on|off` now writes this setting (the integration's own override when your file sets one, else the shared key); `telemetry on` also removes an old marker. See [telemetry.md](telemetry.md).
 
-`telemetry.autosync` is the opt-in for automatic background sync of recorded runs. It is stored and shown today and nothing reads it yet: the background sync the session-start hook starts keeps its current rule (it only pushes once you set a remote with `telemetry remote`).
+`telemetry.autosync` is the opt-in for the background sync of recorded runs with the telemetry remote. It is off by default: the session-start hook starts the sync only when the effective value for the integration in use is true (`claude.telemetry.autosync` over `telemetry.autosync`, and so on). `holyagent telemetry sync` works whatever its value. Anyone who relied on the automatic push after `telemetry remote` now turns it on with `holyagent settings set telemetry.autosync true`; `telemetry remote` prints that hint while it is off.
+
+`telemetry.machineName` is a readable name for this machine in the shared telemetry repository, so a report can tell a laptop from a desktop. It is optional and unset by default, and the machine is then known by its short random id. It holds letters, digits, space and `._-` (at most 40 characters, starting with a letter or digit); another value is refused. It names the machine, not an integration, so no integration overrides it, and it never defaults to the host name or the user name. The name is written to the telemetry repository (and so to the remote) at the next sync; choose one you are willing to share with whoever can read that remote. See [telemetry.md](telemetry.md#machines).

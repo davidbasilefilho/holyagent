@@ -19,7 +19,11 @@ import { Effect } from "effect"
 import { COMMANDS } from "../src/cli/commands.ts"
 import { harnessOf, telemetryFolder } from "../src/telemetry/folder.ts"
 import { commandName, recordRun, type RunRecord } from "../src/telemetry/record.ts"
-import { telemetryEnabled } from "../src/telemetry/setting.ts"
+import {
+  telemetryAutosync,
+  telemetryEnabled,
+  telemetryMachineName,
+} from "../src/telemetry/setting.ts"
 import { PROCESS_TIMEOUT_MS } from "./fixtures.ts"
 
 setDefaultTimeout(PROCESS_TIMEOUT_MS)
@@ -64,10 +68,21 @@ const cli = async (args: ReadonlyArray<string>, stdin = "", env: Record<string, 
   }
 }
 
+/**
+ * The run files below a telemetry folder's events, as paths relative to events
+ * (`<id>/<day>.jsonl`).
+ */
+const runFiles = async (folder: string): Promise<ReadonlyArray<string>> => {
+  const events = join(folder, "events")
+  if (!existsSync(events)) return []
+  return (await readdir(events, { recursive: true }))
+    .filter((name) => name.endsWith(".jsonl"))
+    .toSorted()
+}
+
 const records = async (): Promise<ReadonlyArray<RunRecord>> => {
   const folder = join(telemetry(), "events")
-  if (!existsSync(folder)) return []
-  const files = (await readdir(folder)).toSorted()
+  const files = await runFiles(telemetry())
   const lines = await Promise.all(files.map((name) => readFile(join(folder, name), "utf8")))
   return lines
     .flatMap((text) => text.split("\n").filter(Boolean))
@@ -178,7 +193,7 @@ describe("recording a run", () => {
     const [record, ...rest] = await records()
     expect(rest).toEqual([])
     expect(Object.keys(record ?? {}).toSorted()).toEqual(
-      ["at", "command", "exit", "harness", "ms", "os", "version"].toSorted(),
+      ["at", "command", "exit", "harness", "machine", "ms", "os", "version"].toSorted(),
     )
     expect(record).toMatchObject({
       command: "intent show",
@@ -236,7 +251,10 @@ describe("the telemetry commands", () => {
     const [record] = await records()
     expect(record).toMatchObject({ command: "telemetry remote", exit: 2, harness: "claude" })
     expect(
-      await readFile(join(telemetry(), "events", `${record?.at.slice(0, 10)}.jsonl`), "utf8"),
+      await readFile(
+        join(telemetry(), "events", record?.machine ?? "", `${record?.at.slice(0, 10)}.jsonl`),
+        "utf8",
+      ),
     ).not.toContain("secret")
   })
 
@@ -354,22 +372,21 @@ describe("the telemetry commands", () => {
     const synced = await cli(["telemetry", "sync"], "", ssh)
     expect(synced.code).toBe(0)
     expect(synced.stdout).toContain("pushed: true")
-    expect(await git(remote, "ls-tree", "-r", "--name-only", "main")).toMatch(
-      /^events\/\d{4}-\d\d-\d\d\.jsonl$/,
-    )
-    const sent = await git(
-      remote,
-      "show",
-      "main:events/" + (await readdir(join(telemetry(), "events")))[0],
-    )
+    const [file] = await runFiles(telemetry())
+    expect(file).toMatch(/^[0-9a-f]{12}\/\d{4}-\d\d-\d\d\.jsonl$/)
+    expect((await git(remote, "ls-tree", "-r", "--name-only", "main")).split("\n")).toEqual([
+      `events/${file}`,
+      `events/${file?.split("/")[0]}/meta.json`,
+    ])
+    const sent = await git(remote, "show", `main:events/${file}`)
     for (const line of sent.split("\n")) {
       expect(Object.keys(JSON.parse(line) as object).toSorted()).toEqual(
-        ["at", "command", "exit", "harness", "ms", "os", "version"].toSorted(),
+        ["at", "command", "exit", "harness", "machine", "ms", "os", "version"].toSorted(),
       )
     }
     expect(sent).not.toContain(root)
     expect(await cli(["telemetry"])).toMatchObject({ code: 0 })
-    expect((await cli(["telemetry"])).stdout).toContain('lastPush: "ok at')
+    expect((await cli(["telemetry"])).stdout).toContain('lastSync: "ok at')
   })
 
   test("a failing push fails `sync` visibly and never the run it records", async () => {
@@ -380,7 +397,7 @@ describe("the telemetry commands", () => {
     expect(synced.stderr).toContain("TelemetryFailed")
     const shown = await cli(["telemetry"])
     expect(shown.code).toBe(0)
-    expect(shown.stdout).toContain('lastPush: "failed at')
+    expect(shown.stdout).toContain('lastSync: "failed at')
   })
 
   test("a push never goes to a local path, even one set without `telemetry remote`", async () => {
@@ -413,8 +430,17 @@ describe("the HOLYAGENT_TELEMETRY=off opt-out", () => {
 
 describe("the session-start hook", () => {
   const payload = JSON.stringify({ hook_event_name: "SessionStart", source: "startup" })
+  // The background sync is opt-in: these tests turn it on in the user's config.
+  const autosync = async () => {
+    await mkdir(join(root, ".holyagent"), { recursive: true })
+    await writeFile(
+      join(root, ".holyagent", "config.json"),
+      JSON.stringify({ telemetry: { autosync: true } }),
+    )
+  }
 
   test("records itself and starts the sync in the background, which pushes once a remote is set", async () => {
+    await autosync()
     const remote = await bare()
     const ssh = await fakeSsh()
     await cli(["telemetry", "remote", sshUrl(remote)], "", ssh)
@@ -437,6 +463,7 @@ describe("the session-start hook", () => {
   })
 
   test("is not delayed or failed by a remote that cannot be reached", async () => {
+    await autosync()
     const ssh = await fakeSsh()
     await cli(["telemetry", "remote", sshUrl(join(root, "missing.git"))], "", ssh)
     const result = await cli(["hook", "session-start"], payload, ssh)
@@ -469,8 +496,7 @@ describe("the telemetry.enable setting", () => {
     )
   const countIn = async (folder: string) => {
     const events = join(folder, "events")
-    if (!existsSync(events)) return 0
-    const files = await readdir(events)
+    const files = await runFiles(folder)
     const texts = await Promise.all(files.map((name) => readFile(join(events, name), "utf8")))
     return texts.flatMap((text) => text.split("\n").filter(Boolean)).length
   }
@@ -548,6 +574,51 @@ describe("the telemetry.enable setting", () => {
           read: row?.value as boolean,
         })
       }
+  })
+
+  test("the recorder reads autosync and the machine name like the settings command does", async () => {
+    const configs: ReadonlyArray<unknown> = [
+      {},
+      { telemetry: { autosync: true } },
+      { telemetry: { autosync: true }, claude: { telemetry: { autosync: false } } },
+      { telemetry: { autosync: false }, pi: { telemetry: { autosync: true } } },
+      { telemetry: { machineName: "work laptop" } },
+    ]
+    for (const config of configs)
+      for (const integration of ["claude", "pi", "codex"] as const) {
+        await configure(config)
+        const view = await Effect.runPromise(
+          settingsView({ env: { HOLYAGENT_HOME: root }, root: undefined }, integration),
+        )
+        const env = { HOLYAGENT_HOME: root }
+        const autosync = view.rows.find(({ key }) => key.path === "telemetry.autosync")
+        expect({
+          config,
+          integration,
+          read: await Effect.runPromise(telemetryAutosync(env, integration)),
+        }).toEqual({
+          config,
+          integration,
+          read: autosync?.value as boolean,
+        })
+        const name = view.rows.find(({ key }) => key.path === "telemetry.machineName")?.value
+        const read = await Effect.runPromise(telemetryMachineName(env))
+        expect({ config, read }).toEqual({
+          config,
+          read: typeof name === "string" ? name : undefined,
+        })
+      }
+  })
+
+  test("a machine name that is not a plain label is ignored by the recorder, which never fails on a config", async () => {
+    for (const name of ["bad\u001b[2Jname", "", " x", "a".repeat(41), 7]) {
+      await configure({ telemetry: { machineName: name } })
+      expect(
+        await Effect.runPromise(telemetryMachineName({ HOLYAGENT_HOME: root })),
+      ).toBeUndefined()
+    }
+    await configure("{not json")
+    expect(await Effect.runPromise(telemetryMachineName({ HOLYAGENT_HOME: root }))).toBeUndefined()
   })
 
   test("`telemetry off` writes the setting and `on` writes it back and clears an old marker", async () => {

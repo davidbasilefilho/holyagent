@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs"
 
+import { isMachineName } from "@holyagent/core/config/machine-name.ts"
 import { userConfigFile } from "@holyagent/core/config/user-file.ts"
 import { Effect } from "effect"
 
@@ -43,3 +44,24 @@ export const telemetrySetting = (
 /** Whether the settings let this integration record runs: `telemetry.enable`, on by default. */
 export const telemetryEnabled = (env: Env, integration: string): Effect.Effect<boolean> =>
   telemetrySetting(env, integration, "enable", true)
+
+/**
+ * Whether the settings let this integration sync in the background: `telemetry.autosync`, off until
+ * the person opts in. A manual `telemetry sync` never asks.
+ */
+export const telemetryAutosync = (env: Env, integration: string): Effect.Effect<boolean> =>
+  telemetrySetting(env, integration, "autosync", false)
+
+/**
+ * The machine name the person set in `telemetry.machineName` (user-level config, read like the
+ * flags above), or undefined when it is unset, unreadable or not a plain name (see
+ * {@link isMachineName}): the machine is then known by its id.
+ */
+export const telemetryMachineName = (env: Env): Effect.Effect<string | undefined> =>
+  Effect.try(() => JSON.parse(readFileSync(userConfigFile(env), "utf8")) as unknown).pipe(
+    Effect.map((config) => {
+      const value = objectAt(objectAt(config, "telemetry"), "machineName")
+      return typeof value === "string" && isMachineName(value) ? value : undefined
+    }),
+    Effect.orElseSucceed((): string | undefined => undefined),
+  )

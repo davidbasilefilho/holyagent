@@ -15,14 +15,19 @@ import {
 } from "./9sx0y7ee.js";
 import {
   RoleTask,
-  isReviewer,
-  package_default
-} from "./7j4dbt76.js";
+  isReviewer
+} from "./bvhsxb9g.js";
 import {
   CONFIG_FILE,
-  userConfigFile,
+  MACHINE_NAME,
+  userConfigFile
+} from "./29afd21c.js";
+import {
   spawn
-} from "./q55gtsq5.js";
+} from "./snpyawc6.js";
+import {
+  package_default
+} from "./e9sjzrvw.js";
 import {
   equals,
   getOrElse,
@@ -1126,7 +1131,8 @@ var capabilitySwitch = (on) => defaulted(Enabled, on);
 var CAPABILITY_FIELDS = Object.fromEntries(CAPABILITIES.map((capability) => [capability.feature, capabilitySwitch(capability.defaultOn)]));
 var TelemetrySettings = Struct({
   enable: defaulted(Enabled, true),
-  autosync: defaulted(Enabled, false)
+  autosync: defaulted(Enabled, false),
+  machineName: optionalKey(String2.check(isPattern(MACHINE_NAME)))
 });
 var TelemetryOverride = Struct({
   enable: optionalKey(Enabled),

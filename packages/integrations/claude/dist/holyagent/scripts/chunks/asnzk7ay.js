@@ -3,7 +3,7 @@
 import {
   Usage,
   refuseLinks
-} from "./he6tatvk.js";
+} from "./n3d422se.js";
 import {
   SettingRefused,
   CAPABILITIES,
@@ -20,13 +20,13 @@ import {
   isJsonObject,
   readJsonObject,
   writeJsonObject
-} from "./zw31fc1c.js";
+} from "./rwyyxxh1.js";
 import"./9sx0y7ee.js";
-import"./7j4dbt76.js";
+import"./bvhsxb9g.js";
 import {
   CONFIG_FILE,
   stateDirectory
-} from "./q55gtsq5.js";
+} from "./29afd21c.js";
 import {
   equals,
   succeed2,
@@ -110,7 +110,14 @@ var DESCRIPTIONS = [
     "telemetry.enable",
     "Record each hook and CLI run (name, duration, exit code) in the local telemetry repository"
   ],
-  ["telemetry.autosync", "Sync the recorded runs in the background; off until you opt in"],
+  [
+    "telemetry.autosync",
+    "Sync the recorded runs with the telemetry remote in the background; off until you opt in"
+  ],
+  [
+    "telemetry.machineName",
+    "A readable name for this machine in the shared telemetry repository; unset, its short id (letters, digits, space and ._-)"
+  ],
   [
     "*.telemetry.enable",
     "This integration's own value of telemetry.enable; unset inherits the shared one"

@@ -10,6 +10,7 @@ import { ZAI_ROUTES } from "../pi/zai/routes.ts"
 import { EvidenceDataset } from "../routing/evidence.ts"
 import { StateMode } from "../state/mode.ts"
 import { CAPABILITIES, type CapabilityFeature } from "./capabilities.ts"
+import { MACHINE_NAME } from "./machine-name.ts"
 
 /**
  * An optional key whose absence decodes to the default. The key stays optional on the encoded side,
@@ -245,6 +246,11 @@ export const TelemetrySettings = Schema.Struct({
   enable: defaulted(Enabled, true),
   /** Sync the recorded runs in the background. Off until the user opts in. */
   autosync: defaulted(Enabled, false),
+  /**
+   * A readable name for this machine in the shared telemetry repository; unset, the machine is
+   * known by its short random id. It is a property of the machine, so no integration overrides it.
+   */
+  machineName: Schema.optionalKey(Schema.String.check(Schema.isPattern(MACHINE_NAME))),
 })
 /** The shared telemetry settings. */
 export type TelemetrySettings = typeof TelemetrySettings.Type

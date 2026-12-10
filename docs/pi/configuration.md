@@ -28,14 +28,15 @@ Rules for the file:
 
 Common settings, outside the sections:
 
-| Key                  | Type                        | Default | Meaning                                                                                                                                                            |
-| -------------------- | --------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `vcs.allowWords`     | list of strings             | none    | Phrases of the commit and PR message check that the project's domain uses legitimately                                                                             |
-| `vcs.api`            | boolean                     | none    | No longer used; accepted so an older file still reads                                                                                                              |
-| `vcs.stateMode`      | `branch`, `work` or `local` | none    | Where the project keeps its state; read only from the default branch on `origin/HEAD`, under the clone's and the user's own settings (see [usage.md](../usage.md)) |
-| `vcs.stateBranch`    | string                      | none    | The state branch name, used only in `branch` mode (default `holyagent/state`); resolved like `vcs.stateMode`                                                       |
-| `telemetry.enable`   | boolean                     | `true`  | Record runs in the local telemetry repository; only the user file decides it ([telemetry.md](../telemetry.md))                                                     |
-| `telemetry.autosync` | boolean                     | `false` | Opt-in for automatic background sync; only the user file decides it; stored, not read yet                                                                          |
+| Key                     | Type                        | Default | Meaning                                                                                                                                                                        |
+| ----------------------- | --------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `vcs.allowWords`        | list of strings             | none    | Phrases of the commit and PR message check that the project's domain uses legitimately                                                                                         |
+| `vcs.api`               | boolean                     | none    | No longer used; accepted so an older file still reads                                                                                                                          |
+| `vcs.stateMode`         | `branch`, `work` or `local` | none    | Where the project keeps its state; read only from the default branch on `origin/HEAD`, under the clone's and the user's own settings (see [usage.md](../usage.md))             |
+| `vcs.stateBranch`       | string                      | none    | The state branch name, used only in `branch` mode (default `holyagent/state`); resolved like `vcs.stateMode`                                                                   |
+| `telemetry.enable`      | boolean                     | `true`  | Record runs in the local telemetry repository; only the user file decides it ([telemetry.md](../telemetry.md))                                                                 |
+| `telemetry.autosync`    | boolean                     | `false` | Opt-in for the background sync of runs with the telemetry remote; only the user file decides it ([telemetry.md](../telemetry.md))                                              |
+| `telemetry.machineName` | string                      | unset   | A readable name for this machine in the shared telemetry repository (letters, digits, space and `._-`, at most 40); only the user file decides it; no integration overrides it |
 
 The `claude`, `codex` and `pi` sections may each hold `telemetry.enable` and `telemetry.autosync` as overrides of the shared keys for that integration; a key left out inherits the shared one. Any other key in `claude` or `codex` is refused; `"claude": {}` is valid.
 

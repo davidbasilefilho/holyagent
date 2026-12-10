@@ -127,6 +127,18 @@ describe("the settings catalogue", () => {
     expect(settingNamed("pi.codemode.mode")?.userOnly).toBe(false)
   })
 
+  test("telemetry.machineName is a plain string only the user decides, and no integration overrides it", () => {
+    expect(settingNamed("telemetry.machineName")).toMatchObject({
+      type: { kind: "string" },
+      userOnly: true,
+      group: "telemetry",
+    })
+    expect(settingNamed("telemetry.machineName")?.overrides).toBeUndefined()
+    expect(settingNamed("telemetry.machineName")?.description).toContain("machine")
+    for (const integration of INTEGRATIONS)
+      expect(settingNamed(`${integration}.telemetry.machineName`)).toBeUndefined()
+  })
+
   test("the new config sections decode with their defaults and refuse unknown keys", async () => {
     const config = await Effect.runPromise(Schema.decodeUnknownEffect(Config)({}))
     expect(config.telemetry).toEqual({ enable: true, autosync: false })
@@ -136,6 +148,15 @@ describe("the settings catalogue", () => {
     const strict = Schema.decodeUnknownEffect(ConfigFile, { onExcessProperty: "error" })
     await expect(Effect.runPromise(strict({ codex: { anything: 1 } }))).rejects.toThrow()
     await expect(Effect.runPromise(strict({ telemetry: { enable: "yes" } }))).rejects.toThrow()
+    await expect(
+      Effect.runPromise(strict({ telemetry: { machineName: "work laptop" } })),
+    ).resolves.toBeDefined()
+    await expect(
+      Effect.runPromise(strict({ telemetry: { machineName: "bad\u001b[2Jname" } })),
+    ).rejects.toThrow()
+    await expect(
+      Effect.runPromise(strict({ claude: { telemetry: { machineName: "x" } } })),
+    ).rejects.toThrow()
     await expect(
       Effect.runPromise(strict({ claude: { telemetry: { enable: false } } })),
     ).resolves.toBeDefined()
@@ -183,7 +204,7 @@ describe("settings list", () => {
   test("the agent CLI returns TOON records, grouped and typed", async () => {
     const { data, code, stdout } = await agent(["settings", "ls", "telemetry"])
     expect(code).toBe(0)
-    expect(stdout).toContain("settings[2]{group,key,value,source,description}:")
+    expect(stdout).toContain("settings[3]{group,key,value,source,description}:")
     expect(data["settings"]).toEqual([
       expect.objectContaining({
         group: "telemetry",
@@ -192,6 +213,7 @@ describe("settings list", () => {
         source: "default",
       }),
       expect.objectContaining({ key: "telemetry.autosync", value: false, source: "default" }),
+      expect.objectContaining({ key: "telemetry.machineName", value: null, source: "default" }),
     ])
     expect(data["files"].user).toBe(userFile())
     const all = await agent(["settings", "list"])
@@ -345,6 +367,34 @@ describe("settings set and unset", () => {
     })
     expect(await read(userFile())).toEqual({ telemetry: { autosync: true } })
     expect((await agent(["settings", "get", "telemetry.autosync"])).data["value"]).toBe(true)
+  })
+
+  test("telemetry.machineName is listed unset, set as a plain name and refused as anything else", async () => {
+    const listed = await agent(["settings", "ls", "telemetry"])
+    expect(listed.data["settings"]).toContainEqual(
+      expect.objectContaining({ key: "telemetry.machineName", source: "default" }),
+    )
+    const set = await agent(["settings", "set", "telemetry.machineName", "work laptop"])
+    expect(set.code).toBe(0)
+    expect(await read(userFile())).toEqual({ telemetry: { machineName: "work laptop" } })
+    expect((await agent(["settings", "get", "telemetry.machineName"])).data).toMatchObject({
+      value: "work laptop",
+      source: "user",
+    })
+    for (const bad of ["", " leading", "a".repeat(41), "line\nbreak", "semi;colon"]) {
+      const refused = await cli("public", ["settings", "set", "telemetry.machineName", bad])
+      expect({ bad, code: refused.code }).toEqual({ bad, code: 2 })
+    }
+    expect(await read(userFile())).toEqual({ telemetry: { machineName: "work laptop" } })
+    const project = await cli("public", [
+      "settings",
+      "set",
+      "--project",
+      "telemetry.machineName",
+      "x",
+    ])
+    expect(project.code).toBe(3)
+    expect(project.stderr).toContain("read from the user's config alone")
   })
 
   test("keep the other keys of the file and leave no temporary file", async () => {

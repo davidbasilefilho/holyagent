@@ -3027,6 +3027,51 @@ var exitPrimitive = /* @__PURE__ */ makePrimitive({
   }
 });
 var combineFinalizerCause = (exit_, finalizer) => exitIsSuccess(exit_) ? finalizer : catchCauseUnary(finalizer, (cause) => failCause(causeElectDefects(causeCombine(exit_.cause, cause))));
+var OnExitImpl = /* @__PURE__ */ function() {
+  const Proto = /* @__PURE__ */ makePrimitiveProto({
+    op: "OnExit",
+    [evaluate](fiber) {
+      fiber._stack.push(this);
+      return this.effect;
+    },
+    [contAll](fiber) {
+      if (fiber.interruptible && this.interruptible !== true) {
+        fiber._stack.push(setInterruptibleTrue);
+        fiber.interruptible = false;
+      }
+    },
+    [contA](value, _, exit) {
+      exit ??= exitSucceed(value);
+      let eff;
+      try {
+        eff = this.onExit(exit);
+      } catch (defect) {
+        eff = exitDie(defect);
+      }
+      return eff ? new ContImpl(eff, returnPayload, exit) : exit;
+    },
+    [contE](cause, _, exit) {
+      exit ??= exitFailCause(cause);
+      let eff;
+      try {
+        eff = this.onExit(exit);
+      } catch (defect) {
+        eff = exitDie(defect);
+      }
+      return eff ? new ContImpl(combineFinalizerCause(exit, eff), returnPayload, exit) : exit;
+    }
+  });
+  const OnExitImpl = function(effect, onExit, interruptible) {
+    this.effect = effect;
+    this.onExit = onExit;
+    this.interruptible = interruptible;
+  };
+  OnExitImpl.prototype = Proto;
+  return OnExitImpl;
+}();
+var onExitPrimitive = (effect, onExit, interruptible) => new OnExitImpl(effect, onExit, interruptible);
+var onExit = /* @__PURE__ */ dual(2, onExitPrimitive);
+var ensuring = /* @__PURE__ */ dual(2, (self, finalizer) => onExit(self, (_) => finalizer));
 var uninterruptible = (self) => withFiber((fiber) => {
   if (!fiber.interruptible)
     return self;
@@ -3550,6 +3595,7 @@ var catchCause2 = catchCause;
 var ignore2 = ignore;
 var orElseSucceed2 = orElseSucceed;
 var filterOrFail2 = filterOrFail;
+var ensuring2 = ensuring;
 var runPromise2 = runPromise;
 var runSyncExit2 = runSyncExit;
 var mapEager2 = mapEager;
@@ -6122,6 +6168,9 @@ function decodeUnknownEffect(schema, options) {
   const parser = run(schema.ast);
   return withParseOptions(parser, options);
 }
+function decodeUnknownOption(schema, options) {
+  return asOption(decodeUnknownEffect(schema, options));
+}
 function withParseOptions(parse, options) {
   return options === undefined ? parse : (input, overrides) => parse(input, overrides ? {
     ...options,
@@ -6150,6 +6199,20 @@ function runWithCompiler(compiler, ast) {
   let parser;
   return (input, options) => {
     return parserResult((parser ??= compiler(ast))(input, options ?? defaultParseOptions), input);
+  };
+}
+function asExit(parser) {
+  return (input, options) => runSyncExit2(parser(input, options));
+}
+function asOption(parser) {
+  const parserExit = asExit(parser);
+  return (input, options) => {
+    const exit = parserExit(input, options);
+    if (isSuccess3(exit)) {
+      return some2(exit.value);
+    }
+    getSchemaIssueOrThrow(exit.cause, "Option adapter can only return none for schema issues");
+    return none2();
   };
 }
 function exitToOption(exit) {
@@ -6319,6 +6382,7 @@ function decodeUnknownEffect2(schema, options) {
     return fromIssueEffect(parser(input, options));
   };
 }
+var decodeUnknownOption2 = decodeUnknownOption;
 var make6 = make5;
 var optionalKey2 = /* @__PURE__ */ lambda((schema) => make6(optionalKey(schema.ast), {
   schema
@@ -6677,8 +6741,8 @@ var arbitraryMinimumZonedDateTimeTimestamp = arbitraryMinimumDateTimestamp + 14 
 var arbitraryMaximumZonedDateTimeTimestamp = arbitraryMaximumDateTimestamp - 14 * 60 * 60 * 1000;
 var arbitraryMinimumTimeZoneOffset = -12 * 60 * 60 * 1000;
 var arbitraryMaximumTimeZoneOffset = 14 * 60 * 60 * 1000;
-import { appendFileSync, existsSync, mkdirSync, statSync, writeFileSync } from "fs";
-import { join as join3 } from "path";
+import { appendFileSync, existsSync as existsSync2, mkdirSync as mkdirSync2, statSync, writeFileSync as writeFileSync2 } from "fs";
+import { join as join4 } from "path";
 var version = "0.4.5";
 
 import { homedir } from "os";
@@ -6704,9 +6768,57 @@ var telemetryFolder = (harness, env, script) => {
   return join(agent === undefined ? join(set(env.HOME) ?? homedir(), ".pi", "agent") : resolve3(agent), "holyagent", "telemetry");
 };
 
-import { readFileSync } from "fs";
-
+import {
+  existsSync,
+  linkSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync
+} from "fs";
 import { join as join2 } from "path";
+var MACHINE_FILE = "machine.json";
+var MACHINE_ID = /^[0-9a-f]{12}$/;
+class MachineFailed extends TaggedError2("MachineFailed") {
+  get message() {
+    return `Telemetry machine id failed: ${this.detail}`;
+  }
+}
+var MachineFile = Struct({
+  id: String5.check(isPattern2(MACHINE_ID)),
+  createdAt: String5
+});
+var decodeFile = decodeUnknownOption2(fromJsonString2(MachineFile), {
+  onExcessProperty: "error"
+});
+var readMachineId = (folder) => try_2(() => readFileSync(join2(folder, MACHINE_FILE), "utf8")).pipe(map4((text) => {
+  const decoded = decodeFile(text);
+  return decoded._tag === "Some" ? decoded.value.id : undefined;
+}), orElseSucceed2(() => {
+  return;
+}));
+var create = (folder, replace) => {
+  const id = crypto.randomUUID().replaceAll("-", "").slice(0, 12);
+  const file = join2(folder, MACHINE_FILE);
+  const temporary = join2(folder, `${MACHINE_FILE}.${process.pid}.${id}`);
+  return try_2({
+    try: () => {
+      mkdirSync(folder, { recursive: true });
+      writeFileSync(temporary, JSON.stringify({ id, createdAt: new Date().toISOString() }));
+      if (replace)
+        renameSync(temporary, file);
+      else
+        linkSync(temporary, file);
+    },
+    catch: (cause) => new MachineFailed({ detail: String(cause) })
+  }).pipe(map4(() => id), ensuring2(try_2(() => rmSync(temporary, { force: true })).pipe(ignore2)), catch_2((failure) => readMachineId(folder).pipe(flatMap2((known) => known === undefined ? fail5(failure) : succeed5(known)))));
+};
+var ensureMachineId = (folder) => readMachineId(folder).pipe(flatMap2((known) => known === undefined ? create(folder, existsSync(join2(folder, MACHINE_FILE))) : succeed5(known)));
+
+import { readFileSync as readFileSync2 } from "fs";
+
+import { join as join3 } from "path";
 
 var Role = Literals(["Explorer", "Librarian", "Worker", "Reviewer"]);
 var Task = Literals([
@@ -6813,15 +6925,16 @@ var firstNonEmpty = (...values) => values.find((value) => value !== undefined &&
 var homeDirectory = (env, fallback = homedir2) => firstNonEmpty(env.HOME, env.USERPROFILE) ?? fallback();
 
 var HOME_VARIABLE = "HOLYAGENT_HOME";
-var userConfigFile = (env) => join2(firstNonEmpty(env[HOME_VARIABLE]) ?? homeDirectory(env), STATE_DIRECTORY, CONFIG_FILE);
+var userConfigFile = (env) => join3(firstNonEmpty(env[HOME_VARIABLE]) ?? homeDirectory(env), STATE_DIRECTORY, CONFIG_FILE);
 
 var objectAt = (value, key) => typeof value === "object" && value !== null && !Array.isArray(value) ? value[key] : undefined;
 var flagAt = (config, path) => {
   const value = path.reduce(objectAt, config);
   return typeof value === "boolean" ? value : undefined;
 };
-var telemetrySetting = (env, integration, name, fallback) => try_2(() => JSON.parse(readFileSync(userConfigFile(env), "utf8"))).pipe(map4((config) => flagAt(config, [integration, "telemetry", name]) ?? flagAt(config, ["telemetry", name]) ?? fallback), orElseSucceed2(() => fallback));
+var telemetrySetting = (env, integration, name, fallback) => try_2(() => JSON.parse(readFileSync2(userConfigFile(env), "utf8"))).pipe(map4((config) => flagAt(config, [integration, "telemetry", name]) ?? flagAt(config, ["telemetry", name]) ?? fallback), orElseSucceed2(() => fallback));
 var telemetryEnabled = (env, integration) => telemetrySetting(env, integration, "enable", true);
+var telemetryAutosync = (env, integration) => telemetrySetting(env, integration, "autosync", false);
 
 var TELEMETRY_VARIABLE = "HOLYAGENT_TELEMETRY";
 var optedOut = (env) => env[TELEMETRY_VARIABLE]?.trim().toLowerCase() === "off";
@@ -6831,11 +6944,11 @@ var EVENTS_FOLDER = "events";
 var SYNC_INTERVAL_MS = 60 * 60 * 1000;
 var SYNC_TRIGGER = "hook session-start";
 var day = (at) => at.slice(0, 10);
-var syncSoon = (folder, context, script) => try_2(() => {
-  const marker = join3(folder, SYNCED_FILE);
-  if (existsSync(marker) && Date.now() - statSync(marker).mtimeMs < SYNC_INTERVAL_MS)
+var syncSoon = (folder, context, script) => telemetryAutosync(context.env, context.harness).pipe(flatMap2((on) => on ? try_2(() => {
+  const marker = join4(folder, SYNCED_FILE);
+  if (existsSync2(marker) && Date.now() - statSync(marker).mtimeMs < SYNC_INTERVAL_MS)
     return;
-  writeFileSync(marker, "");
+  writeFileSync2(marker, "");
   Bun.spawn({
     cmd: [process.execPath, ...process.execArgv, script, "telemetry", "sync"],
     env: { ...context.env, HOLYAGENT_HOST: context.harness },
@@ -6844,17 +6957,17 @@ var syncSoon = (folder, context, script) => try_2(() => {
     stderr: "ignore",
     detached: true
   }).unref();
-}).pipe(ignore2);
+}) : void_3), ignore2);
 var recordRun = (context) => {
   if (optedOut(context.env))
     return void_3;
   const script = context.script ?? Bun.main;
   const folder = telemetryFolder(context.harness, context.env, script);
-  if (existsSync(join3(folder, OFF_FILE)))
+  if (existsSync2(join4(folder, OFF_FILE)))
     return void_3;
   return telemetryEnabled(context.env, context.harness).pipe(flatMap2((enabled) => enabled ? append(context, folder, script) : void_3));
 };
-var append = (context, folder, script) => {
+var append = (context, folder, script) => ensureMachineId(folder).pipe(flatMap2((machine) => {
   const at = new Date().toISOString();
   const record = {
     at,
@@ -6863,16 +6976,18 @@ var append = (context, folder, script) => {
     exit: context.exitCode,
     version,
     harness: context.harness,
-    os: process.platform
+    os: process.platform,
+    machine
   };
-  const file = join3(folder, EVENTS_FOLDER, `${day(at)}.jsonl`);
+  const directory = join4(folder, EVENTS_FOLDER, machine);
+  const file = join4(directory, `${day(at)}.jsonl`);
   const line = `${JSON.stringify(record)}
 `;
   return try_2(() => appendFileSync(file, line)).pipe(catch_2(() => try_2(() => {
-    mkdirSync(join3(folder, EVENTS_FOLDER), { recursive: true });
+    mkdirSync2(directory, { recursive: true });
     appendFileSync(file, line);
-  })), flatMap2(() => context.command === SYNC_TRIGGER ? syncSoon(folder, context, script) : void_3), ignore2);
-};
+  })));
+}), flatMap2(() => context.command === SYNC_TRIGGER ? syncSoon(folder, context, script) : void_3), ignore2);
 
 class Usage extends TaggedError2("Usage") {
 }
