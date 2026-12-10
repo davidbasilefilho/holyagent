@@ -236,14 +236,14 @@ describe("dispatching a screen Assignment under the pi host", () => {
       ),
     )
     expect(lookup).toMatchObject({ model: "openai-codex/gpt-6.1-terra", effort: "medium" })
-    const debugging = data(
+    const visual = data(
       await cli(
         ["assignment", "dispatch"],
-        draft("Worker.debugging", { objective: "Debug the screen", screen: true }),
+        draft("Worker.visual", { objective: "Build from the screen", screen: true }),
         PI,
       ),
     )
-    expect(debugging).toMatchObject({ model: "openai-codex/gpt-6.1-terra", effort: "xhigh" })
+    expect(visual).toMatchObject({ model: "openai-codex/gpt-6.1-terra", effort: "xhigh" })
   })
 
   test("a Ready Assignment created with the capability is dispatched with it", async () => {

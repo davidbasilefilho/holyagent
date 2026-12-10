@@ -11978,21 +11978,21 @@ var init_routes = __esm(() => {
     root: choice(SOL, "xhigh"),
     "Explorer.map": choice(SOL, "medium"),
     "Explorer.lookup": choice(SOL, "medium"),
-    "Explorer.trace": choice(SOL, "xhigh"),
+    "Explorer.trace": choice(SOL, "medium"),
     "Librarian.lookup": choice(SOL, "medium"),
     "Librarian.research": choice(TERRA, "xhigh"),
     "Worker.mechanical": choice(SOL, "medium"),
-    "Worker.implementation": choice(SOL, "xhigh"),
-    "Worker.integration": choice(SOL, "xhigh"),
+    "Worker.implementation": choice(SOL, "medium"),
+    "Worker.integration": choice(SOL, "medium"),
     "Worker.operations": choice(SOL, "medium"),
     "Worker.validation": choice(SOL, "medium"),
-    "Worker.debugging": choice(SOL, "xhigh"),
+    "Worker.debugging": choice(SOL, "medium"),
     "Worker.visual": choice(SOL, "xhigh"),
     "Reviewer.visual": choice(SOL, "xhigh"),
-    "Reviewer.code": choice(SOL, "xhigh"),
-    "Reviewer.testing": choice(SOL, "xhigh"),
-    "Reviewer.audit": choice(SOL, "xhigh"),
-    "Reviewer.security": choice(SOL, "xhigh"),
+    "Reviewer.code": choice(SOL, "medium"),
+    "Reviewer.testing": choice(SOL, "medium"),
+    "Reviewer.audit": choice(SOL, "medium"),
+    "Reviewer.security": choice(SOL, "medium"),
     "Reviewer.artifact": choice(TERRA, "xhigh")
   };
 });
@@ -12134,17 +12134,17 @@ var init_routes2 = __esm(() => {
     "Librarian.lookup": choice2(MINIMAX_FLASH, "medium"),
     "Librarian.research": choice2(MINIMAX_STRONG, "high"),
     "Worker.mechanical": choice2(MINIMAX_FLASH, "medium"),
-    "Worker.implementation": choice2(MINIMAX_STRONG, "max"),
-    "Worker.integration": choice2(MINIMAX_STRONG, "max"),
+    "Worker.implementation": choice2(MINIMAX_STRONG, "xhigh"),
+    "Worker.integration": choice2(MINIMAX_STRONG, "xhigh"),
     "Worker.operations": choice2(MINIMAX_FLASH, "medium"),
     "Worker.validation": choice2(MINIMAX_FLASH, "medium"),
-    "Worker.debugging": choice2(MINIMAX_STRONG, "max"),
+    "Worker.debugging": choice2(MINIMAX_STRONG, "xhigh"),
     "Worker.visual": choice2(MINIMAX_STRONG, "medium"),
     "Reviewer.visual": choice2(MINIMAX_STRONG, "medium"),
-    "Reviewer.code": choice2(MINIMAX_STRONG, "max"),
+    "Reviewer.code": choice2(MINIMAX_STRONG, "xhigh"),
     "Reviewer.testing": choice2(MINIMAX_STRONG, "high"),
     "Reviewer.audit": choice2(MINIMAX_STRONG, "high"),
-    "Reviewer.security": choice2(MINIMAX_STRONG, "max"),
+    "Reviewer.security": choice2(MINIMAX_STRONG, "xhigh"),
     "Reviewer.artifact": choice2(MINIMAX_STRONG, "high")
   };
 });
@@ -12160,17 +12160,17 @@ var init_routes3 = __esm(() => {
     "Librarian.lookup": choice3(ZAI_FLASH, "high"),
     "Librarian.research": choice3(ZAI_STRONG, "high"),
     "Worker.mechanical": choice3(ZAI_FLASH, "high"),
-    "Worker.implementation": choice3(ZAI_STRONG, "max"),
-    "Worker.integration": choice3(ZAI_STRONG, "max"),
+    "Worker.implementation": choice3(ZAI_STRONG, "high"),
+    "Worker.integration": choice3(ZAI_STRONG, "high"),
     "Worker.operations": choice3(ZAI_FLASH, "high"),
     "Worker.validation": choice3(ZAI_FLASH, "high"),
-    "Worker.debugging": choice3(ZAI_STRONG, "max"),
+    "Worker.debugging": choice3(ZAI_STRONG, "high"),
     "Worker.visual": choice3(ZAI_STRONG, "high"),
     "Reviewer.visual": choice3(ZAI_STRONG, "high"),
-    "Reviewer.code": choice3(ZAI_STRONG, "max"),
+    "Reviewer.code": choice3(ZAI_STRONG, "high"),
     "Reviewer.testing": choice3(ZAI_STRONG, "high"),
     "Reviewer.audit": choice3(ZAI_STRONG, "high"),
-    "Reviewer.security": choice3(ZAI_STRONG, "max"),
+    "Reviewer.security": choice3(ZAI_STRONG, "high"),
     "Reviewer.artifact": choice3(ZAI_STRONG, "high")
   };
 });
@@ -12187,17 +12187,17 @@ var init_routes4 = __esm(() => {
     "Librarian.lookup": choice4(GO_MINIMAX_FLASH, "medium"),
     "Librarian.research": choice4(GO_MINIMAX_STRONG, "high"),
     "Worker.mechanical": choice4(GO_MINIMAX_FLASH, "medium"),
-    "Worker.implementation": choice4(GO_MINIMAX_STRONG, "max"),
-    "Worker.integration": choice4(GO_MINIMAX_STRONG, "max"),
+    "Worker.implementation": choice4(GO_MINIMAX_STRONG, "xhigh"),
+    "Worker.integration": choice4(GO_MINIMAX_STRONG, "xhigh"),
     "Worker.operations": choice4(GO_MINIMAX_FLASH, "medium"),
     "Worker.validation": choice4(GO_MINIMAX_FLASH, "medium"),
-    "Worker.debugging": choice4(GO_MINIMAX_STRONG, "max"),
+    "Worker.debugging": choice4(GO_MINIMAX_STRONG, "xhigh"),
     "Worker.visual": choice4(GO_MINIMAX_STRONG, "medium"),
     "Reviewer.visual": choice4(GO_GLM_STRONG, "high"),
-    "Reviewer.code": choice4(GO_GLM_STRONG, "max"),
+    "Reviewer.code": choice4(GO_GLM_STRONG, "high"),
     "Reviewer.testing": choice4(GO_GLM_STRONG, "high"),
     "Reviewer.audit": choice4(GO_GLM_STRONG, "high"),
-    "Reviewer.security": choice4(GO_GLM_STRONG, "max"),
+    "Reviewer.security": choice4(GO_GLM_STRONG, "high"),
     "Reviewer.artifact": choice4(GO_GLM_STRONG, "high")
   };
 });
@@ -12987,18 +12987,18 @@ var init_schema = __esm(() => {
     "Librarian.lookup": kimi(KIMI_SPECIALIST, "high"),
     "Librarian.research": kimi(KIMI_ROOT, "high"),
     "Worker.mechanical": kimi(KIMI_SPECIALIST, "high"),
-    "Worker.implementation": kimi(KIMI_SPECIALIST, "max"),
-    "Worker.integration": kimi(KIMI_SPECIALIST, "max"),
+    "Worker.implementation": kimi(KIMI_SPECIALIST, "high"),
+    "Worker.integration": kimi(KIMI_SPECIALIST, "high"),
     "Worker.operations": kimi(KIMI_SPECIALIST, "high"),
     "Worker.validation": kimi(KIMI_SPECIALIST, "high"),
-    "Worker.debugging": kimi(KIMI_SPECIALIST, "max"),
+    "Worker.debugging": kimi(KIMI_SPECIALIST, "high"),
     "Worker.visual": kimi(KIMI_ROOT, "high"),
     "Reviewer.visual": kimi(KIMI_ROOT, "high"),
-    "Reviewer.code": kimi(KIMI_SPECIALIST, "max"),
-    "Reviewer.testing": kimi(KIMI_SPECIALIST, "max"),
+    "Reviewer.code": kimi(KIMI_SPECIALIST, "high"),
+    "Reviewer.testing": kimi(KIMI_SPECIALIST, "high"),
     "Reviewer.audit": kimi(KIMI_SPECIALIST, "high"),
-    "Reviewer.security": kimi(KIMI_SPECIALIST, "max"),
-    "Reviewer.artifact": kimi(KIMI_ROOT, "max")
+    "Reviewer.security": kimi(KIMI_SPECIALIST, "high"),
+    "Reviewer.artifact": kimi(KIMI_ROOT, "high")
   };
   PROVIDER_ROUTES = {
     "kimi-coding-global": KIMI_ROUTES,
@@ -20953,7 +20953,7 @@ var init_record2 = __esm(() => {
   });
 });
 
-var MARKETPLACE, PLUGIN_ID, CLOUD_SETUP_COMMAND, CLOUD_FIX, CACHE_TTLS, COMPACT_WINDOW = 400000, COMPACT_PERCENT_VARIABLE = "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE", COMPACT_WINDOW_VARIABLE = "CLAUDE_CODE_AUTO_COMPACT_WINDOW", COMPACT_PERCENT = "97", LEGACY_ROOT_MODEL = "claude-opus-5-5", ROOT_EFFORTS, ROOT_EFFORT_DEFAULTS, withoutChosenEffort = (settings, defaults) => {
+var MARKETPLACE, PLUGIN_ID, CLOUD_SETUP_COMMAND, CODEX_CLOUD_SETUP_COMMAND, CLOUD_FIX, CACHE_TTLS, COMPACT_WINDOW = 400000, COMPACT_PERCENT_VARIABLE = "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE", COMPACT_WINDOW_VARIABLE = "CLAUDE_CODE_AUTO_COMPACT_WINDOW", COMPACT_PERCENT = "97", LEGACY_ROOT_MODEL = "claude-opus-5-5", ROOT_EFFORTS, ROOT_EFFORT_DEFAULTS, withoutChosenEffort = (settings, defaults) => {
   const models = settings["modelSettings"];
   return defaults.filter(({ path }) => {
     if (path[0] !== "modelSettings" || path[2] !== "effortLevel" || models === undefined)
@@ -21048,6 +21048,7 @@ var init_settings4 = __esm(() => {
   MARKETPLACE = { name: "holyagent", repo: "davidbasilefilho/holyagent" };
   PLUGIN_ID = `${MARKETPLACE.name}@${MARKETPLACE.name}`;
   CLOUD_SETUP_COMMAND = `(cd ~ && bunx --bun holyagent@${package_default.version} setup claude --cloud --non-interactive)`;
+  CODEX_CLOUD_SETUP_COMMAND = `(cd ~ && bunx --bun holyagent@${package_default.version} setup codex --cloud --non-interactive)`;
   CLOUD_FIX = `add the line \`${CLOUD_SETUP_COMMAND}\` as the claude.ai environment's setup script; it takes effect from the next new session`;
   CACHE_TTLS = ["1h", "5m"];
   ROOT_EFFORTS = {
@@ -40311,7 +40312,7 @@ Also capture a keyboard-only focus traversal, each state of the key control, the
   ];
 });
 
-var setup_skill_default = "---\nname: setup\ndescription: Use when the user asks to finish, repair or review HolyAgent's Codex setup for a profile (for example the startup note is missing from a session), or to undo HolyAgent's Codex settings. Previews and applies `holyagent setup codex` for the selected Codex profile, and tells the user what to remove for an undo.\n---\n\nRun HolyAgent's native Codex setup with the installed `holyagent` command. It prepares the selected Codex profile and installs the HolyAgent plugin; it never installs Codex, never touches credentials, sandbox or approvals, and never changes a running session.\n\nThe profile is `--codex-home <absolute path>` when the user chose one, otherwise `CODEX_HOME`, otherwise `~/.codex`. Pass the same `--codex-home` to every command below.\n\n1. Preview first, always: `holyagent setup codex --non-interactive --dry-run`. It writes nothing. Show the report as printed. A line starting with `+` is a change setup would make, `=` is already in place, `~` is kept or needs the user, and `!` is a failed step.\n2. Apply when the user asked to set up or repair HolyAgent, or authorizes the preview: run the same command without `--dry-run`. Add `--force` only when the user explicitly chooses to replace a conflicting `AGENTS.md` (the original is saved as a recovery backup) or to repair verified legacy HolyAgent delegation keys. Without it, setup keeps the user's existing instructions and settings and fails on an ambiguous `AGENTS.md` without writing.\n3. Report in one or two lines what changed and say that Codex must be restarted on this profile: registration cannot activate a running session. Do not claim activation from the report; it is proven only when a new Codex process lists the HolyAgent plugin and startup note. A `!` line is a failed step: name it and stop.\n4. If `holyagent` is not on PATH, tell the user to install the HolyAgent package from its install guide instead of running another copy. In a managed Codex Cloud task, setup belongs to the environment's Install script: report that and run nothing here.\n\nTo review settings, run step 1 and explain the report; apply nothing. To undo, know that setup has no undo command for Codex. It records the files it wrote in `holyagent/setup-v1.json` under the profile and keeps replaced files in `holyagent/setup-backups`. Tell the user what to remove, and remove it only when asked: the `holyagent` plugin and its `holyagent-local` marketplace through Codex's own plugin commands (`codex plugin --help`), and the block between `<!-- holyagent:managed-root:start -->` and `<!-- holyagent:managed-root:end -->` in the profile's `AGENTS.md`. Leave every other setting as it is.\n";
+var setup_skill_default = "---\nname: setup\ndescription: Use when the user asks to finish, repair or review HolyAgent's Codex setup for a profile (for example the startup note is missing from a session), or to undo HolyAgent's Codex settings. Previews and applies `holyagent setup codex` for the selected Codex profile, and tells the user what to remove for an undo.\n---\n\nRun HolyAgent's native Codex setup with the installed `holyagent` command. It prepares the selected Codex profile and installs the HolyAgent plugin; it never installs Codex, never touches credentials, sandbox or approvals, and never changes a running session.\n\nThe profile is `--codex-home <absolute path>` when the user chose one, otherwise `CODEX_HOME`, otherwise `~/.codex`. Pass the same `--codex-home` to every command below.\n\n1. Preview first, always: `holyagent setup codex --non-interactive --dry-run`. It writes nothing. Show the report as printed. A line starting with `+` is a change setup would make, `=` is already in place, `~` is kept or needs the user, and `!` is a failed step.\n2. Apply when the user asked to set up or repair HolyAgent, or authorizes the preview: run the same command without `--dry-run`. Add `--force` only when the user explicitly chooses to replace a conflicting `AGENTS.md` (the original is saved as a recovery backup) or to repair verified legacy HolyAgent delegation keys. Without it, setup keeps the user's existing instructions and settings and fails on an ambiguous `AGENTS.md` without writing.\n3. Report in one or two lines what changed and say that Codex must be restarted on this profile: registration cannot activate a running session. Do not claim activation from the report; it is proven only when a new Codex process lists the HolyAgent plugin and startup note. A `!` line is a failed step: name it and stop.\n4. If `holyagent` is not on PATH, tell the user to install the HolyAgent package from its install guide instead of running another copy. In a managed Codex Cloud task, setup belongs to the environment's Install script, either the pinned one-line `holyagent setup codex --cloud --non-interactive` or the installer, both in the managed Codex Cloud guide: report that and run nothing here.\n\nTo review settings, run step 1 and explain the report; apply nothing. To undo, know that setup has no undo command for Codex. It records the files it wrote in `holyagent/setup-v1.json` under the profile and keeps replaced files in `holyagent/setup-backups`. Tell the user what to remove, and remove it only when asked: the `holyagent` plugin and its `holyagent-local` marketplace through Codex's own plugin commands (`codex plugin --help`), and the block between `<!-- holyagent:managed-root:start -->` and `<!-- holyagent:managed-root:end -->` in the profile's `AGENTS.md`. Leave every other setting as it is.\n";
 var init_setup_skill = () => {};
 
 var standalone_generated_default;
@@ -43757,13 +43758,12 @@ var CacheTtlFlag, SwitchFlag, ScopeFlag, FormFlag, coreContext2 = (cwd, env) => 
   host: "claude",
   execution: DEFAULT_CONFIG,
   authorize: () => true
-}), CAPABILITY_FLAGS, CLOUD_FAILURE_NOTE = "cloud: a failed step above does not fail this run (exit 0), so the session still starts; `holyagent doctor` reports what is still missing", printed = (report, cloud = false) => {
-  const tolerated = cloud && !report.ok;
-  const lines = tolerated ? [...report.lines, hint(CLOUD_FAILURE_NOTE)] : report.lines;
+}), CAPABILITY_FLAGS, CLOUD_FAILURE_NOTES, printed = (report, cloud) => {
+  const lines = cloud !== undefined && !report.ok ? [...report.lines, hint(CLOUD_FAILURE_NOTES[cloud])] : report.lines;
   return new Verbatim(`${lines.join(`
 `)}
-`, "", report.ok || cloud ? 0 : 1);
-}, resolveScope, CLAUDE_CHOICE_USAGE = " [--git-instructions apply|keep] [--compaction apply|keep] [--keep-effort]", SETUP_USAGE, INTERNAL_USAGE, CLAUDE_USAGE, PI_USAGE, CODEX_USAGE = "setup codex [--codex-home <absolute-directory>] [--root-only-catalog <absolute-file>] [--force|-f] [--form headless|normal] [--dry-run] [--non-interactive] [--skip-ctx7]", PublicManifest, installedVersion2 = (installedPackageRoot) => installedPackageRoot === undefined ? succeed6(undefined) : tryPromise2(() => Bun.file(join51(installedPackageRoot, "package.json")).json()).pipe(flatMap2(decodeUnknownEffect2(PublicManifest)), map5(({ version }) => Bun.semver.satisfies(version, version) ? version : undefined), orElseSucceed2(() => {
+`, "", report.ok || cloud !== undefined ? 0 : 1);
+}, resolveScope, CLAUDE_CHOICE_USAGE = " [--git-instructions apply|keep] [--compaction apply|keep] [--keep-effort]", SETUP_USAGE, INTERNAL_USAGE, CLAUDE_USAGE, PI_USAGE, CODEX_USAGE = "setup codex [--codex-home <absolute-directory>] [--root-only-catalog <absolute-file>] [--force|-f] [--form headless|normal] [--dry-run] [--non-interactive] [--skip-ctx7] [--cloud]", PublicManifest, installedVersion2 = (installedPackageRoot) => installedPackageRoot === undefined ? succeed6(undefined) : tryPromise2(() => Bun.file(join51(installedPackageRoot, "package.json")).json()).pipe(flatMap2(decodeUnknownEffect2(PublicManifest)), map5(({ version }) => Bun.semver.satisfies(version, version) ? version : undefined), orElseSucceed2(() => {
   return;
 })), codexPlan = (args, env, cwd, installedPackageRoot, dryRun, expectedPlan, managedInstructions, delegation, rootInstructions, skipSharedPrerequisites = false, managedCloud = false) => gen2(function* () {
   const catalog = delegation === "preserve" ? undefined : stringFlag(args, "root-only-catalog");
@@ -43880,7 +43880,7 @@ var CacheTtlFlag, SwitchFlag, ScopeFlag, FormFlag, coreContext2 = (cwd, env) => 
       surface
     }) => gen2(function* () {
       const cloudRun = (target === "claude" || target === undefined) && (booleanFlag(args, "cloud") || inCloudSession(env));
-      const finish = (report) => printed(report, cloudRun);
+      const finish = (report) => printed(report, cloudRun ? "claude" : undefined);
       const resolved = yield* resolveScope(stringFlag(args, "scope"), usage, cwd, target === "pi" || target === undefined && t3Workflow).pipe(catchTag2("SetupFailure", (error) => succeed6(error)));
       if (resolved instanceof SetupFailure) {
         return finish({ lines: [`! scope: ${resolved.message}`], ok: false });
@@ -44163,6 +44163,10 @@ var init_setup3 = __esm(() => {
   ScopeFlag = Literals(SCOPES);
   FormFlag = Literals(FORM_CHOICES);
   CAPABILITY_FLAGS = Object.fromEntries(CAPABILITIES.map((capability) => [capability.name, "string"]));
+  CLOUD_FAILURE_NOTES = {
+    claude: "cloud: a failed step above does not fail this run (exit 0), so the session still starts; `holyagent doctor` reports what is still missing",
+    codex: "cloud: a failed step above does not fail this run (exit 0), so the environment still starts; fix its cause and run the command again"
+  };
   resolveScope = fn2("resolveScope")(function* (flag, usage, cwd, t3Workflow) {
     if (flag === undefined)
       return t3Workflow ? { scope: "user", source: "default", notices: [] } : yield* installedScope(cwd);
@@ -44188,7 +44192,8 @@ var init_setup3 = __esm(() => {
       "Ordinary setup uses Codex's native delegation settings and preserves explicit opt-outs. Pass the original Codex 0.172.0 catalog with --root-only-catalog to request audited V1 delegation at depth one.",
       "In a local terminal with a detected ChatGPT desktop app, Codex setup offers a separate optional handoff to the official browser extension store.",
       "--force (-f) opts into replacing conflicting AGENTS.md with a backup and repairing verified legacy HolyAgent delegation keys. Other profile settings are kept.",
-      "--dry-run never installs or writes. --form headless and --non-interactive keep line-based setup without opening the extension store."
+      "--dry-run never installs or writes. --form headless and --non-interactive keep line-based setup without opening the extension store.",
+      `--cloud prepares a Codex Cloud environment from the script it runs before the agent starts, with no questions: add \`${CODEX_CLOUD_SETUP_COMMAND}\` to the environment's Install script (it names this build's version and runs from the home directory). It applies the profile and plugin like the steps above to CODEX_HOME when the environment sets one, else ~/.codex, uses the platform's Codex CLI and never installs or updates Codex. A failed step prints its \`!\` line and a \`~ cloud:\` note, and the run still exits 0 so that a failed step cannot fail the environment's script; read its log for \`!\` lines, because Codex caches the container once the script has run. Without --cloud a failed step exits 1. Codex Cloud's use of that profile is untested; see docs/install/codex-cloud.md.`
     ],
     flags: {
       "codex-home": "string",
@@ -44198,7 +44203,8 @@ var init_setup3 = __esm(() => {
       "dry-run": "boolean",
       "non-interactive": "boolean",
       "skip-ctx7": "boolean",
-      "no-tui": "boolean"
+      "no-tui": "boolean",
+      cloud: "boolean"
     },
     shortFlags: { force: "f" },
     stateless: true,
@@ -44207,6 +44213,16 @@ var init_setup3 = __esm(() => {
       const dryRun = booleanFlag(args, "dry-run");
       const form = yield* formOf(args, env, CODEX_USAGE);
       const direct = () => codexPlan(args, env, cwd, installedPackageRoot, dryRun).pipe(map5(printed));
+      if (booleanFlag(args, "cloud")) {
+        const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, false, true);
+        return printed({
+          ...report,
+          lines: [
+            `~ cloud: Codex profile ${stringFlag(args, "codex-home") ?? defaultCodexHome(env, cwd)}; Codex Cloud's use of it is unverified`,
+            ...report.lines
+          ]
+        }, "codex");
+      }
       if (dryRun || booleanFlag(args, "no-tui") || booleanFlag(args, "non-interactive") || form.form === "headless" && form.source === "flag")
         return yield* direct();
       const plan = reviewedCodexPlan(args, env, cwd, installedPackageRoot);
@@ -48711,7 +48727,7 @@ var init_cloud = __esm(() => {
       cloudActivation: "unverified",
       nextSteps: [
         "Inspect the portable manifest and skill entries in the local archive.",
-        "For managed Cloud setup, use the Install script of the existing personal environment. Run holyagent-cli setup codex cloud --instructions for that procedure.",
+        "For managed Cloud setup, use the Install script of the existing personal environment: the one pinned holyagent setup codex --cloud line or the installer. Run holyagent-cli setup codex cloud --instructions for both procedures.",
         "Export does not install anything or verify native loading in a managed task."
       ]
     };
@@ -48767,8 +48783,9 @@ var init_codex_cloud = __esm(() => {
           cloudActivation: "unverified",
           steps: [
             "Use the Install script in the existing personal Cloud environment. Keep the Start skill and other settings.",
-            "Install holyagent from the public npm registry with the selected channel, using Bun first and npm as a fallback.",
-            "When the environment supplies a CODEX_HOME used by managed startup, run holyagent-cli setup codex cloud --apply (or add --dry-run to preview).",
+            `Either add the one pinned line that runs holyagent setup codex --cloud --non-interactive from the home directory (${guide}#the-setup-script-line); it prepares CODEX_HOME, else ~/.codex, and a failed step does not fail the run. Or follow the installer steps below.`,
+            "Installer: install holyagent from the public npm registry with the selected channel, using Bun first and npm as a fallback.",
+            "Installer: when the environment supplies a CODEX_HOME used by managed startup, run holyagent-cli setup codex cloud --apply (or add --dry-run to preview).",
             "Check the setup log, save and publish the snapshot. Verify the native profile and skills in a new managed task."
           ]
         };
@@ -49215,16 +49232,17 @@ var init_engine = __esm(() => {
   missingReport = fail5(new StdinMissing({ reason: "no report file was given" }));
 });
 
-var switches, commandUsage = (command) => command.path[0] === "setup" ? command.path.length === 1 ? "setup [pi|claude|codex] [options]" : `${command.path.join(" ")} [options]` : command.usage, publicCommandHelp = (command) => {
+var switches, targetSwitches, switchText = (name, target) => (target === undefined ? undefined : targetSwitches[target]?.[name]) ?? switches[name], commandUsage = (command) => command.path[0] === "setup" ? command.path.length === 1 ? "setup [pi|claude|codex] [options]" : `${command.path.join(" ")} [options]` : command.usage, publicCommandHelp = (command) => {
   const group = command.path[0];
   const basic = command.path.length === 1 && group === "setup";
-  const flags = group === "setup" ? Object.entries(command.flags).filter(([name]) => Object.hasOwn(switches, name)) : Object.entries(command.flags);
+  const target = group === "setup" ? command.path[1] : undefined;
+  const flags = group === "setup" ? Object.entries(command.flags).filter(([name]) => switchText(name, target) !== undefined) : Object.entries(command.flags);
   const extraSetup = group === "setup" && command.path[1] !== "codex" && command.path[1] !== "claude";
   const rows = [
     ["-h, --help", "Show this help."],
     ...flags.map(([name, kind]) => [
       name === "force" ? "-f, --force" : `--${name}${kind === "string" ? " <value>" : ""}`,
-      switches[name] ?? ""
+      switchText(name, target) ?? ""
     ]),
     ...extraSetup ? [["--<capability> on|off", "Change a named Pi capability."]] : []
   ];
@@ -49248,11 +49266,18 @@ var switches, commandUsage = (command) => command.path[0] === "setup" ? command.
       "",
       "Install the HolyAgent plugin through Claude Code before configuring its scope.",
       "This command reviews or updates settings, not the plugin or a running session."
+    ] : command.path[1] === "codex" ? [
+      "",
+      "Codex Cloud: add this line to the environment's Install script. It uses CODEX_HOME, else ~/.codex.",
+      `  ${CODEX_CLOUD_SETUP_COMMAND}`,
+      "A failed step prints its ! line and a ~ cloud: note, and the run exits 0 so the environment still starts.",
+      "This route is untested in a real Codex Cloud environment."
     ] : [] : (command.notes?.length ?? 0) > 0 ? ["", "Details:", ...command.notes ?? []] : []
   ].join(`
 `);
 };
 var init_public_help = __esm(() => {
+  init_settings9();
   switches = {
     force: "Resolve reviewed Codex integration conflicts in the selected profile.",
     scope: "Choose user, project or local settings.",
@@ -49264,7 +49289,6 @@ var init_public_help = __esm(() => {
     worktrees: "Enable or disable new threads in worktrees (on|off).",
     "device-access": "Enable or disable device setup (on|off).",
     "skip-ctx7": "Skip Context7 preparation.",
-    cloud: "Write settings for a claude.ai cloud session: no plugin entries.",
     "codex-home": "Choose an explicit absolute Codex profile.",
     "root-only-catalog": "Select the reviewed native root-only catalog.",
     "browser-executable": "Add a portable browser executable to the graphical chooser.",
@@ -49274,6 +49298,10 @@ var init_public_help = __esm(() => {
     "subagent-cache-ttl": "Choose the subagent cache window (1h|5m).",
     "git-instructions": "Claude Code's built-in git instructions stay in force; apply drops them, keep records that they stay (apply|keep).",
     compaction: "Answer the compaction question: write HolyAgent's keys to the shared project settings, or keep a larger window you chose (apply|keep)."
+  };
+  targetSwitches = {
+    claude: { cloud: "Write settings for a claude.ai cloud session: no plugin entries." },
+    codex: { cloud: "Prepare a Codex Cloud environment from its Install script, with no questions." }
   };
 });
 

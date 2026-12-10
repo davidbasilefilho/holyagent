@@ -247,7 +247,7 @@ test("mixed Pi launch verifies an unscored selection against the current authent
       prompt: started.prompt,
       subagent_type: started.agent,
       model: "openai-codex/gpt-6-luna",
-      thinking: "high",
+      thinking: "medium",
     }
     expect(
       await Effect.runPromise(checkProfileLaunch(input, f.cwd, f.env, available)),

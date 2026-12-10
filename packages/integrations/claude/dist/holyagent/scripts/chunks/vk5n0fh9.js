@@ -12,7 +12,7 @@ import {
   homeDirectory,
   userFiles,
   SetupFailure
-} from "./25y7bt7d.js";
+} from "./0g6g4rn3.js";
 import {
   RoleTask,
   isReviewer
@@ -291,17 +291,17 @@ var MINIMAX_ROUTES = {
   "Librarian.lookup": choice(MINIMAX_FLASH, "medium"),
   "Librarian.research": choice(MINIMAX_STRONG, "high"),
   "Worker.mechanical": choice(MINIMAX_FLASH, "medium"),
-  "Worker.implementation": choice(MINIMAX_STRONG, "max"),
-  "Worker.integration": choice(MINIMAX_STRONG, "max"),
+  "Worker.implementation": choice(MINIMAX_STRONG, "xhigh"),
+  "Worker.integration": choice(MINIMAX_STRONG, "xhigh"),
   "Worker.operations": choice(MINIMAX_FLASH, "medium"),
   "Worker.validation": choice(MINIMAX_FLASH, "medium"),
-  "Worker.debugging": choice(MINIMAX_STRONG, "max"),
+  "Worker.debugging": choice(MINIMAX_STRONG, "xhigh"),
   "Worker.visual": choice(MINIMAX_STRONG, "medium"),
   "Reviewer.visual": choice(MINIMAX_STRONG, "medium"),
-  "Reviewer.code": choice(MINIMAX_STRONG, "max"),
+  "Reviewer.code": choice(MINIMAX_STRONG, "xhigh"),
   "Reviewer.testing": choice(MINIMAX_STRONG, "high"),
   "Reviewer.audit": choice(MINIMAX_STRONG, "high"),
-  "Reviewer.security": choice(MINIMAX_STRONG, "max"),
+  "Reviewer.security": choice(MINIMAX_STRONG, "xhigh"),
   "Reviewer.artifact": choice(MINIMAX_STRONG, "high")
 };
 
@@ -318,17 +318,17 @@ var ZAI_ROUTES = {
   "Librarian.lookup": choice2(ZAI_FLASH, "high"),
   "Librarian.research": choice2(ZAI_STRONG, "high"),
   "Worker.mechanical": choice2(ZAI_FLASH, "high"),
-  "Worker.implementation": choice2(ZAI_STRONG, "max"),
-  "Worker.integration": choice2(ZAI_STRONG, "max"),
+  "Worker.implementation": choice2(ZAI_STRONG, "high"),
+  "Worker.integration": choice2(ZAI_STRONG, "high"),
   "Worker.operations": choice2(ZAI_FLASH, "high"),
   "Worker.validation": choice2(ZAI_FLASH, "high"),
-  "Worker.debugging": choice2(ZAI_STRONG, "max"),
+  "Worker.debugging": choice2(ZAI_STRONG, "high"),
   "Worker.visual": choice2(ZAI_STRONG, "high"),
   "Reviewer.visual": choice2(ZAI_STRONG, "high"),
-  "Reviewer.code": choice2(ZAI_STRONG, "max"),
+  "Reviewer.code": choice2(ZAI_STRONG, "high"),
   "Reviewer.testing": choice2(ZAI_STRONG, "high"),
   "Reviewer.audit": choice2(ZAI_STRONG, "high"),
-  "Reviewer.security": choice2(ZAI_STRONG, "max"),
+  "Reviewer.security": choice2(ZAI_STRONG, "high"),
   "Reviewer.artifact": choice2(ZAI_STRONG, "high")
 };
 
@@ -346,17 +346,17 @@ var OPENCODE_GO_ROUTES = {
   "Librarian.lookup": choice3(GO_MINIMAX_FLASH, "medium"),
   "Librarian.research": choice3(GO_MINIMAX_STRONG, "high"),
   "Worker.mechanical": choice3(GO_MINIMAX_FLASH, "medium"),
-  "Worker.implementation": choice3(GO_MINIMAX_STRONG, "max"),
-  "Worker.integration": choice3(GO_MINIMAX_STRONG, "max"),
+  "Worker.implementation": choice3(GO_MINIMAX_STRONG, "xhigh"),
+  "Worker.integration": choice3(GO_MINIMAX_STRONG, "xhigh"),
   "Worker.operations": choice3(GO_MINIMAX_FLASH, "medium"),
   "Worker.validation": choice3(GO_MINIMAX_FLASH, "medium"),
-  "Worker.debugging": choice3(GO_MINIMAX_STRONG, "max"),
+  "Worker.debugging": choice3(GO_MINIMAX_STRONG, "xhigh"),
   "Worker.visual": choice3(GO_MINIMAX_STRONG, "medium"),
   "Reviewer.visual": choice3(GO_GLM_STRONG, "high"),
-  "Reviewer.code": choice3(GO_GLM_STRONG, "max"),
+  "Reviewer.code": choice3(GO_GLM_STRONG, "high"),
   "Reviewer.testing": choice3(GO_GLM_STRONG, "high"),
   "Reviewer.audit": choice3(GO_GLM_STRONG, "high"),
-  "Reviewer.security": choice3(GO_GLM_STRONG, "max"),
+  "Reviewer.security": choice3(GO_GLM_STRONG, "high"),
   "Reviewer.artifact": choice3(GO_GLM_STRONG, "high")
 };
 
@@ -1095,18 +1095,18 @@ var KIMI_ROUTES = {
   "Librarian.lookup": kimi(KIMI_SPECIALIST, "high"),
   "Librarian.research": kimi(KIMI_ROOT, "high"),
   "Worker.mechanical": kimi(KIMI_SPECIALIST, "high"),
-  "Worker.implementation": kimi(KIMI_SPECIALIST, "max"),
-  "Worker.integration": kimi(KIMI_SPECIALIST, "max"),
+  "Worker.implementation": kimi(KIMI_SPECIALIST, "high"),
+  "Worker.integration": kimi(KIMI_SPECIALIST, "high"),
   "Worker.operations": kimi(KIMI_SPECIALIST, "high"),
   "Worker.validation": kimi(KIMI_SPECIALIST, "high"),
-  "Worker.debugging": kimi(KIMI_SPECIALIST, "max"),
+  "Worker.debugging": kimi(KIMI_SPECIALIST, "high"),
   "Worker.visual": kimi(KIMI_ROOT, "high"),
   "Reviewer.visual": kimi(KIMI_ROOT, "high"),
-  "Reviewer.code": kimi(KIMI_SPECIALIST, "max"),
-  "Reviewer.testing": kimi(KIMI_SPECIALIST, "max"),
+  "Reviewer.code": kimi(KIMI_SPECIALIST, "high"),
+  "Reviewer.testing": kimi(KIMI_SPECIALIST, "high"),
   "Reviewer.audit": kimi(KIMI_SPECIALIST, "high"),
-  "Reviewer.security": kimi(KIMI_SPECIALIST, "max"),
-  "Reviewer.artifact": kimi(KIMI_ROOT, "max")
+  "Reviewer.security": kimi(KIMI_SPECIALIST, "high"),
+  "Reviewer.artifact": kimi(KIMI_ROOT, "high")
 };
 var PROVIDER_ROUTES = {
   "kimi-coding-global": KIMI_ROUTES,
@@ -1718,6 +1718,7 @@ var removeRecorded = fn("removeRecorded")(function* (env, file, removed) {
 var MARKETPLACE = { name: "holyagent", repo: "davidbasilefilho/holyagent" };
 var PLUGIN_ID = `${MARKETPLACE.name}@${MARKETPLACE.name}`;
 var CLOUD_SETUP_COMMAND = `(cd ~ && bunx --bun holyagent@${package_default.version} setup claude --cloud --non-interactive)`;
+var CODEX_CLOUD_SETUP_COMMAND = `(cd ~ && bunx --bun holyagent@${package_default.version} setup codex --cloud --non-interactive)`;
 var CLOUD_FIX = `add the line \`${CLOUD_SETUP_COMMAND}\` as the claude.ai environment's setup script; it takes effect from the next new session`;
 var CACHE_TTLS = ["1h", "5m"];
 var COMPACT_WINDOW = 400000;
@@ -1972,4 +1973,4 @@ var compactionOverride = fn("compactionOverride")(function* (file) {
   return `compaction: HolyAgent's ${COMPACT_WINDOW}-token window is overridden (${reasons.join("; ")}); type /autocompact auto all to restore it${outranks}, or answer setup with --compaction keep to keep it and stop the SessionStart notice`;
 });
 
-export { fileSystem, SettingRefused, ROLE_DOMAIN, providersFor, orchestrationOrder, REVIEWS, MINIMAX_PROVIDER_ID, ZAI_PROVIDER_ID, OPENCODE_GO_PROVIDER_ID, AA_PI_COMPARISON, selectRoute, StateMode, STATE_MODE_KEY, STATE_BRANCH_KEY, parseStateMode, FFF_RETIRED_SETTINGS, commandSpecifier, inRange, PI_PACKAGE_VERSIONS, piPackageSpecifier, piPackageSource, CAPABILITY_FORMS, BILLION_CONTEXT_FILE, PI_SETTINGS_FILE, SUBAGENTS_SETTINGS_FILE, PI_FFF_FILE, T3_PREFIX, T3_VISUAL_TOOLS, RETIRED_COMPUTER_USE_SETTINGS, BROWSE_PACKAGE, CAPABILITIES, formContent, formNeeds, serversWithheld, unavailableIn, enabledCapabilities, capabilityPackages, managedCapabilityPackages, PiProvider, defaultRootRoute, profileRoute, Config, ConfigFile, defaultConfig, valueAt, userLocksOff, isUserOnly, lockedOffValue, withoutUserOnly, readConfigFile, readConfigLayers, mergeConfigLayers, loadConfigWithSource, loadConfig, decodeConfigFile, cmdExeArguments, isBatchFile, whichWith, pathKey, pathWithBunBin, shellRunEnvironment, comparableToolPath, isOutsideToolCheckouts, toolPathExclusions, findCommand, EMPTY_BUNFIG, Shell, fileOperation, isJsonObject, fileExists, readJsonObject, readJsonObjectSnapshot, readJsonText, decodeJsonObject, removeFileIfUnchanged, writeJsonObject, writeJsonObjectIfUnchanged, applyDefaults, added, present, skipped, hint, failed, show3, pass, fail, GIT_ANSWERS, COMPACTION_ANSWERS, readRecorded, addRecorded, clearRecorded, removeRecorded, PLUGIN_ID, CLOUD_SETUP_COMMAND, CLOUD_FIX, CACHE_TTLS, mergeUserSettings, take, undoUserSettings, missingSettingKeys, compactionOverride };
+export { fileSystem, SettingRefused, ROLE_DOMAIN, providersFor, orchestrationOrder, REVIEWS, MINIMAX_PROVIDER_ID, ZAI_PROVIDER_ID, OPENCODE_GO_PROVIDER_ID, AA_PI_COMPARISON, selectRoute, StateMode, STATE_MODE_KEY, STATE_BRANCH_KEY, parseStateMode, FFF_RETIRED_SETTINGS, commandSpecifier, inRange, PI_PACKAGE_VERSIONS, piPackageSpecifier, piPackageSource, CAPABILITY_FORMS, BILLION_CONTEXT_FILE, PI_SETTINGS_FILE, SUBAGENTS_SETTINGS_FILE, PI_FFF_FILE, T3_PREFIX, T3_VISUAL_TOOLS, RETIRED_COMPUTER_USE_SETTINGS, BROWSE_PACKAGE, CAPABILITIES, formContent, formNeeds, serversWithheld, unavailableIn, enabledCapabilities, capabilityPackages, managedCapabilityPackages, PiProvider, defaultRootRoute, profileRoute, Config, ConfigFile, defaultConfig, valueAt, userLocksOff, isUserOnly, lockedOffValue, withoutUserOnly, readConfigFile, readConfigLayers, mergeConfigLayers, loadConfigWithSource, loadConfig, decodeConfigFile, cmdExeArguments, isBatchFile, whichWith, pathKey, pathWithBunBin, shellRunEnvironment, comparableToolPath, isOutsideToolCheckouts, toolPathExclusions, findCommand, EMPTY_BUNFIG, Shell, fileOperation, isJsonObject, fileExists, readJsonObject, readJsonObjectSnapshot, readJsonText, decodeJsonObject, removeFileIfUnchanged, writeJsonObject, writeJsonObjectIfUnchanged, applyDefaults, added, present, skipped, hint, failed, show3, pass, fail, GIT_ANSWERS, COMPACTION_ANSWERS, readRecorded, addRecorded, clearRecorded, removeRecorded, PLUGIN_ID, CLOUD_SETUP_COMMAND, CODEX_CLOUD_SETUP_COMMAND, CLOUD_FIX, CACHE_TTLS, mergeUserSettings, take, undoUserSettings, missingSettingKeys, compactionOverride };
