@@ -5,7 +5,7 @@
   "roleTask": "Worker.implementation",
   "slug": "apply-the-maintainer-s-0-4-6-routing",
   "objective": "Apply the maintainer's 0.4.6 routing decisions: the eight GPT-6.2 Sol code routes at medium, and every route's effort capped at xhigh.",
-  "state": "Ready",
+  "state": "Running",
   "scope": [
     "Worktree /home/user/holyagent-feat-routing (branch feat/routing-effort-046 from dev): packages/core/src/pi/*/routes.ts and wherever else routes are declared (Kimi included), packages/core/src/pi/role-evidence.ts, docs/routing-evidence.md (its generated tables come from the build), packages/runtime/tests/routing-*.ts. Work only in that worktree."
   ],
@@ -54,5 +54,10 @@
   ],
   "dependencies": [],
   "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-10T19:29:09.450Z"
+  },
   "createdAt": "2026-12-10T19:20:36.391Z"
 }
