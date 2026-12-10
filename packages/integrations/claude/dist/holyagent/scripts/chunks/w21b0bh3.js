@@ -15,7 +15,7 @@ import {
 } from "./k8qr349d.js";
 import {
   version
-} from "./e9sjzrvw.js";
+} from "./d1r95qg4.js";
 var captures_default = `You have no shell. What you judge from depends on the target, and the target record in your criteria tells you the platform, the variants and the sizes the evidence must cover:
 
 - For a target other than a web page, review the captures that Worker.visual or Worker.operations saved from that record and that the Assignment names: terminal frames or screenshots.

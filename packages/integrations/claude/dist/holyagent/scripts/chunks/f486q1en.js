@@ -6,7 +6,7 @@ import {
   isJsonObject,
   readJsonObject,
   PLUGIN_ID
-} from "./swgpy8br.js";
+} from "./rpkczbk1.js";
 import {
   userFiles,
   SetupFailure

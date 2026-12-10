@@ -12426,7 +12426,7 @@ var init_errors3 = __esm(() => {
   };
 });
 
-var version = "0.4.5", package_default;
+var version = "0.4.6", package_default;
 var init_package = __esm(() => {
   package_default = {
     name: "holyagent",
