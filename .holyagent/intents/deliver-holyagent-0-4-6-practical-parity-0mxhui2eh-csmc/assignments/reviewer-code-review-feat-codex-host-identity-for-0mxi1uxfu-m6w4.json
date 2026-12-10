@@ -1,0 +1,37 @@
+{
+  "id": "assignment-0mxi1uxfu-m6w4",
+  "intentId": "intent-0mxhui2eh-csmc",
+  "intentRevision": 2,
+  "roleTask": "Reviewer.code",
+  "slug": "review-feat-codex-host-identity-for",
+  "objective": "Review feat/codex-host-identity for correctness and regressions against the merge-ready bar: Codex recognized as its own host in the CLI, dispatch, telemetry, settings and version-control identity checks.",
+  "state": "Ready",
+  "scope": [
+    "cwd /home/user/holyagent-feat-codex-host (read-only; no git writes). Range: 605d6515b47c8372e1f8b61f503049867ae28a0c..766125fa. Diff without generated dist: /home/user/holyagent-work/codex-host.diff. The worker's report is /home/user/holyagent-work/reports2/assignment-0mxi0evqo-nvyg.md (read it for its decisions and known limits, then judge the code yourself).",
+    "Focus: (1) setup appends a [shell_environment_policy.set] HOLYAGENT_HOST = \"codex\" table to an existing user config.toml: judge it for data loss, TOML validity (an existing [shell_environment_policy] table, dotted keys, inline tables, CRLF, comments, a file ending without a newline), idempotence, undo and refusal cases, and whether appending to a user's existing profile is in scope for 'setup codex' (it already edits that file for the profile); (2) host plumbing: every place that branched on claude|pi now handles codex, and Claude and Pi behavior is unchanged; (3) dispatch for codex names 'holyagent-<agent>' profiles that setup actually writes, and workflows are never reported available; (4) the reintroduced codex settings section (telemetry only) decodes old config files and does not reintroduce removed keys; (5) identity refusal and message cleaning for Codex forms do not refuse legitimate human authors (e.g. a person at openai.com) and do not strip look-alike prose; (6) duplication (looksLikeAgent re-export) and JSDoc on exported items."
+  ],
+  "constraints": [
+    "Report findings with evidence and severity; blocking only for wrong behavior, broken existing behavior, missing tests on changed behavior, or a stated repository rule broken."
+  ],
+  "criteria": [
+    {
+      "text": "Each finding has a reproduction or a source trace, a severity and a fix; blocking findings are separated from optional ones",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "States whether Claude and Pi host behavior and existing user config.toml contents are preserved",
+      "blocking": true,
+      "dimension": "regressions"
+    }
+  ],
+  "evidence": [
+    "findings"
+  ],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [
+    "assignment-0mxi0evqo-nvyg"
+  ],
+  "createdAt": "2026-12-10T21:09:01.002Z"
+}
