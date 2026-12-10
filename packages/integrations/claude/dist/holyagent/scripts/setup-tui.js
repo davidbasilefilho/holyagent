@@ -7059,7 +7059,7 @@ var DOMAIN_ORDER = {
   orchestration: [
     {
       provider: "openai-codex",
-      basis: maintainer("(1) the root uses gpt-6.2-sol when Codex is enabled", "E7: GPT-6.1 Sol max 1282 is above Sol 1244 on Agent Task Outcome, and E1 has GPT-6.1 Sol 52 above Sol xhigh 50: a conflict")
+      basis: maintainer("(1) the root uses gpt-6.2-sol when Codex is enabled", "E7: GPT-6.1 Sol max 1282 is above Sol 1244 on Agent Task Outcome, and E1 has GPT-6.1 Sol 57.18 above Sol 55.52 at max, inside the 2-point near-tie: a conflict")
     },
     {
       provider: "minimax",
@@ -7089,7 +7089,7 @@ var DOMAIN_ORDER = {
     },
     {
       provider: "openai-codex",
-      basis: evidence("E1, E2, E4: GPT-6.2 Sol medium 45 / 0.020 = 2,250 points per dollar, the best measured runnable row above the quality floor of 30; GPT-6 Luna scores 26 (Codex) or 21 (Pi), below it")
+      basis: evidence("E1, E12, E2, E4: GPT-6.2 Sol medium FrontierCode 38.29 (1 of 3 components) / $0.0199695 = 1,917 points per dollar, the best level of a routed model whose index at max reaches the floor of 30; GPT-6 Luna's index at max is 29.57 on Codex, below it, and none on Pi")
     },
     {
       provider: "zai",

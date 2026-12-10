@@ -19,12 +19,14 @@ const choice = (model: string, thinking: Thinking): RouteChoice => ({ model, thi
 /**
  * The default route table of the Codex provider, from the per-role records of
  * docs/routing-evidence.md: the root and every engineering, review and visual specialist on Sol at
- * `xhigh`, its best measured level (AA index 45 at medium, 47 at high, 50 at xhigh); the writing
- * specialists on Terra at `xhigh`, the highest level Pi runs it at; the light specialists on Sol at
- * medium, the best AA points per subscription dollar of a runnable row above the quality floor
- * (Luna scores below it). No row runs at low. Luna remains the flash model of the `fast` profile.
- * An Assignment that carries the screen capability runs on Terra at medium or above ({@link
- * screenRoute}).
+ * `xhigh`; the writing specialists on Terra at `xhigh`, the highest level Pi runs it at; the light
+ * specialists on Sol at medium, the best FrontierCode 2.0 points per subscription dollar (1 of the
+ * Coding Agent Index's 3 components) among the runnable levels of a model whose index at max
+ * reaches the quality floor (Luna is below it). The heavy rule over FrontierCode now picks medium
+ * for Sol (38.29 against 39.78 at xhigh, inside the 2-point near-tie); the `xhigh` rows are kept
+ * until 0.4.6 ("Left for 0.4.6" in docs/routing-evidence.md). No row runs at low. Luna remains the
+ * flash model of the `fast` profile. An Assignment that carries the screen capability runs on Terra
+ * at medium or above ({@link screenRoute}).
  */
 export const CODEX_ROUTES: Readonly<Record<RouteKey, RouteChoice>> = {
   // plans, decides and makes the final pass
