@@ -66,20 +66,30 @@ const CAPABILITY_FLAGS = Object.fromEntries(
   CAPABILITIES.map((capability) => [capability.name, "string" as const]),
 )
 
-/** The `~` note that explains a cloud run exiting 0 beside a failed step's `!` line. */
-const CLOUD_FAILURE_NOTE =
-  "cloud: a failed step above does not fail this run (exit 0), so the session still starts; `holyagent doctor` reports what is still missing"
+/**
+ * The `~` note that explains a cloud run exiting 0 beside a failed step's `!` line, by the cloud
+ * the run prepares. `holyagent doctor` checks the Claude Code settings and ctx7, not a Codex
+ * profile, so only the Claude note sends the reader to it.
+ */
+const CLOUD_FAILURE_NOTES = {
+  claude:
+    "cloud: a failed step above does not fail this run (exit 0), so the session still starts; `holyagent doctor` reports what is still missing",
+  codex:
+    "cloud: a failed step above does not fail this run (exit 0), so the environment still starts; fix its cause and run the command again",
+} as const
 
 /**
  * A report as the text of stdout, one line each, and exit 1 when any step failed. A `cloud` run
- * exits 0 instead and keeps the `!` lines: the claude.ai environment's setup script stops the
- * session from starting on a non-zero exit, and the step (ctx7 while the public quota is spent,
- * say) can be repaired from the session, where `doctor` fails for what is missing.
+ * exits 0 instead and keeps the `!` lines: an environment's setup script stops the session or task
+ * from starting on a non-zero exit, and the step (ctx7 while the public quota is spent, say) can be
+ * repaired afterwards.
  */
-const printed = (report: Report, cloud = false) => {
-  const tolerated = cloud && !report.ok
-  const lines = tolerated ? [...report.lines, hint(CLOUD_FAILURE_NOTE)] : report.lines
-  return new Verbatim(`${lines.join("\n")}\n`, "", report.ok || cloud ? 0 : 1)
+const printed = (report: Report, cloud?: keyof typeof CLOUD_FAILURE_NOTES) => {
+  const lines =
+    cloud !== undefined && !report.ok
+      ? [...report.lines, hint(CLOUD_FAILURE_NOTES[cloud])]
+      : report.lines
+  return new Verbatim(`${lines.join("\n")}\n`, "", report.ok || cloud !== undefined ? 0 : 1)
 }
 
 /**
@@ -271,7 +281,7 @@ const codexCommand: Command = {
     "In a local terminal with a detected ChatGPT desktop app, Codex setup offers a separate optional handoff to the official browser extension store.",
     "--force (-f) opts into replacing conflicting AGENTS.md with a backup and repairing verified legacy HolyAgent delegation keys. Other profile settings are kept.",
     "--dry-run never installs or writes. --form headless and --non-interactive keep line-based setup without opening the extension store.",
-    `--cloud prepares a Codex Cloud environment from its setup script, with no questions: add \`${CODEX_CLOUD_SETUP_COMMAND}\` as the environment's setup script (it names this build's version and runs from the home directory). It applies the profile and plugin like the steps above to CODEX_HOME when the environment sets one, else ~/.codex, uses the platform's Codex CLI and never installs or updates Codex. Codex Cloud's use of that profile is untested; see docs/install/codex-cloud.md.`,
+    `--cloud prepares a Codex Cloud environment from the script it runs before the agent starts, with no questions: add \`${CODEX_CLOUD_SETUP_COMMAND}\` to the environment's Install script (it names this build's version and runs from the home directory). It applies the profile and plugin like the steps above to CODEX_HOME when the environment sets one, else ~/.codex, uses the platform's Codex CLI and never installs or updates Codex. A failed step prints its \`!\` line and a \`~ cloud:\` note, and the run still exits 0 so that it cannot stop the environment from starting; without --cloud a failed step exits 1. Codex Cloud's use of that profile is untested; see docs/install/codex-cloud.md.`,
   ],
   flags: {
     "codex-home": "string",
@@ -295,7 +305,9 @@ const codexCommand: Command = {
         codexPlan(args, env, cwd, installedPackageRoot, dryRun).pipe(Effect.map(printed))
       if (booleanFlag(args, "cloud")) {
         // Questions cannot be answered from an environment's setup script, so --cloud never opens
-        // the screen. It reuses the managed-profile apply that `setup codex cloud --apply` runs.
+        // the screen, whatever other flags come with it. It reuses the managed-profile apply that
+        // `setup codex cloud --apply` runs, and like a Claude cloud run it exits 0 beside a failed
+        // step so that the environment still starts.
         const report = yield* codexPlan(
           args,
           env,
@@ -309,13 +321,16 @@ const codexCommand: Command = {
           false,
           true,
         )
-        return printed({
-          ...report,
-          lines: [
-            `~ cloud: Codex profile ${stringFlag(args, "codex-home") ?? defaultCodexHome(env, cwd)}; Codex Cloud's use of it is unverified`,
-            ...report.lines,
-          ],
-        })
+        return printed(
+          {
+            ...report,
+            lines: [
+              `~ cloud: Codex profile ${stringFlag(args, "codex-home") ?? defaultCodexHome(env, cwd)}; Codex Cloud's use of it is unverified`,
+              ...report.lines,
+            ],
+          },
+          "codex",
+        )
       }
       if (
         dryRun ||
@@ -495,7 +510,7 @@ const setupCommand = (target?: SetupTarget, usage = INTERNAL_USAGE): Command => 
         const cloudRun =
           (target === "claude" || target === undefined) &&
           (booleanFlag(args, "cloud") || inCloudSession(env))
-        const finish = (report: Report) => printed(report, cloudRun)
+        const finish = (report: Report) => printed(report, cloudRun ? "claude" : undefined)
         const resolved = yield* resolveScope(
           stringFlag(args, "scope"),
           usage,

@@ -108,7 +108,7 @@ import {
   codexMarketplaceFiles,
   codexTwoCategoryMarketplaceFiles,
   codexRoleFiles
-} from "./w21b0bh3.js";
+} from "./1k311qfk.js";
 import"./k8qr349d.js";
 import"./n3heep2r.js";
 import"./6wm1b8am.js";
@@ -4847,13 +4847,15 @@ var coreContext = (cwd, env) => ({
   authorize: () => true
 });
 var CAPABILITY_FLAGS = Object.fromEntries(CAPABILITIES.map((capability) => [capability.name, "string"]));
-var CLOUD_FAILURE_NOTE = "cloud: a failed step above does not fail this run (exit 0), so the session still starts; `holyagent doctor` reports what is still missing";
-var printed = (report, cloud = false) => {
-  const tolerated = cloud && !report.ok;
-  const lines = tolerated ? [...report.lines, hint(CLOUD_FAILURE_NOTE)] : report.lines;
+var CLOUD_FAILURE_NOTES = {
+  claude: "cloud: a failed step above does not fail this run (exit 0), so the session still starts; `holyagent doctor` reports what is still missing",
+  codex: "cloud: a failed step above does not fail this run (exit 0), so the environment still starts; fix its cause and run the command again"
+};
+var printed = (report, cloud) => {
+  const lines = cloud !== undefined && !report.ok ? [...report.lines, hint(CLOUD_FAILURE_NOTES[cloud])] : report.lines;
   return new Verbatim(`${lines.join(`
 `)}
-`, "", report.ok || cloud ? 0 : 1);
+`, "", report.ok || cloud !== undefined ? 0 : 1);
 };
 var resolveScope = fn("resolveScope")(function* (flag, usage, cwd, t3Workflow) {
   if (flag === undefined)
@@ -4950,7 +4952,7 @@ var codexCommand = {
     "In a local terminal with a detected ChatGPT desktop app, Codex setup offers a separate optional handoff to the official browser extension store.",
     "--force (-f) opts into replacing conflicting AGENTS.md with a backup and repairing verified legacy HolyAgent delegation keys. Other profile settings are kept.",
     "--dry-run never installs or writes. --form headless and --non-interactive keep line-based setup without opening the extension store.",
-    `--cloud prepares a Codex Cloud environment from its setup script, with no questions: add \`${CODEX_CLOUD_SETUP_COMMAND}\` as the environment's setup script (it names this build's version and runs from the home directory). It applies the profile and plugin like the steps above to CODEX_HOME when the environment sets one, else ~/.codex, uses the platform's Codex CLI and never installs or updates Codex. Codex Cloud's use of that profile is untested; see docs/install/codex-cloud.md.`
+    `--cloud prepares a Codex Cloud environment from the script it runs before the agent starts, with no questions: add \`${CODEX_CLOUD_SETUP_COMMAND}\` to the environment's Install script (it names this build's version and runs from the home directory). It applies the profile and plugin like the steps above to CODEX_HOME when the environment sets one, else ~/.codex, uses the platform's Codex CLI and never installs or updates Codex. A failed step prints its \`!\` line and a \`~ cloud:\` note, and the run still exits 0 so that it cannot stop the environment from starting; without --cloud a failed step exits 1. Codex Cloud's use of that profile is untested; see docs/install/codex-cloud.md.`
   ],
   flags: {
     "codex-home": "string",
@@ -4978,7 +4980,7 @@ var codexCommand = {
           `~ cloud: Codex profile ${stringFlag(args, "codex-home") ?? defaultCodexHome(env, cwd)}; Codex Cloud's use of it is unverified`,
           ...report.lines
         ]
-      });
+      }, "codex");
     }
     if (dryRun || booleanFlag(args, "no-tui") || booleanFlag(args, "non-interactive") || form.form === "headless" && form.source === "flag")
       return yield* direct();
@@ -5095,7 +5097,7 @@ var setupCommand = (target, usage = INTERNAL_USAGE) => {
       surface
     }) => gen(function* () {
       const cloudRun = (target === "claude" || target === undefined) && (booleanFlag(args, "cloud") || inCloudSession(env));
-      const finish = (report) => printed(report, cloudRun);
+      const finish = (report) => printed(report, cloudRun ? "claude" : undefined);
       const resolved = yield* resolveScope(stringFlag(args, "scope"), usage, cwd, target === "pi" || target === undefined && t3Workflow).pipe(catchTag("SetupFailure", (error) => succeed3(error)));
       if (resolved instanceof SetupFailure) {
         return finish({ lines: [`! scope: ${resolved.message}`], ok: false });
