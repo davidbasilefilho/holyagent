@@ -138,7 +138,7 @@ import {
   loadPiConfig,
   unmetNeed,
   piChecks
-} from "./8ynzasgr.js";
+} from "./zscw7qpd.js";
 import {
   StateIo,
   CorruptRecord,
@@ -7942,6 +7942,7 @@ var setup2 = fn("setup")(function* (sourceEnv, options) {
         ...options.claude === undefined ? {} : { choices: options.claude },
         cloud: cloudSettings,
         shared: scope === "project",
+        reapplyEffort: options.keepEffort !== true,
         dryRun: options.dryRun
       }).pipe(map3((lines) => cloudSettings ? [
         ...lines.slice(0, 1),
@@ -8058,6 +8059,7 @@ var doctor2 = fn("doctor")(function* (env, options) {
     file,
     subagentCacheTtl: "1h",
     recommend: false,
+    reapplyEffort: false,
     cloud,
     shared: scope === "project",
     dryRun: false
@@ -8102,6 +8104,7 @@ var schemas4 = {
     subagentCacheTtl: Literals(CACHE_TTLS),
     claude: optionalKey(ClaudeChoices),
     cloud: optionalKey(Boolean2),
+    keepEffort: optionalKey(Boolean2),
     t3Workflow: optionalKey(Boolean2),
     target: optionalKey(Literals(SETUP_TARGETS)),
     installedPackageRoot: optionalKey(String2),

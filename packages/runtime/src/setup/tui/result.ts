@@ -59,6 +59,9 @@ export const setupNotice = (line: string): "status" | "next" | "warning" | undef
   return "warning"
 }
 
+/** A settings line for a value that setup replaced (or, in a dry run, would replace). */
+const isReplacement = (line: string): boolean => /^~ [^:]+: replaced .+ with /.test(line)
+
 /** Condenses a report for display. The underlying lines remain available as run details. */
 export const summarizeResult = (result: Applied, dryRun: boolean): ReadonlyArray<ResultSection> => {
   const changes = [
@@ -69,9 +72,10 @@ export const summarizeResult = (result: Applied, dryRun: boolean): ReadonlyArray
       ),
       "- ",
     ),
+    ...subjects(result.lines.filter(isReplacement), "~ "),
   ]
   const linesOf = (kind: ReturnType<typeof setupNotice>) =>
-    result.lines.filter((line) => setupNotice(line) === kind)
+    result.lines.filter((line) => setupNotice(line) === kind && !isReplacement(line))
   const status = [...new Set(linesOf("status").map((line) => line.slice(2)))]
   const failures = subjects(result.lines, "! ")
   const warnings = subjects(linesOf("warning"), "~ ")

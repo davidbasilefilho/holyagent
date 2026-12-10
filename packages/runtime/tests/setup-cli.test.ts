@@ -432,6 +432,26 @@ describe("holyagent setup and doctor as commands", () => {
     expect(await Bun.file(settings()).exists()).toBe(false)
   })
 
+  test("setup --keep-effort leaves the effort the settings hold, and a plain run replaces it", async () => {
+    await mkdir(dirname(settings()), { recursive: true })
+    await writeFile(
+      settings(),
+      JSON.stringify({ modelSettings: { "claude-opus-5-5": { effortLevel: "max" } } }),
+    )
+    const kept = await cli(["setup", "--dry-run", "--skip-ctx7", "--keep-effort"])
+    expect(kept.code).toBe(0)
+    expect(kept.stderr).toBe("")
+    expect(kept.stdout).not.toContain("claude-opus-5-5.effortLevel")
+    expect(kept.stdout).toContain('+ modelSettings.claude-fable-5-2.effortLevel: added "high"\n')
+    const plain = await cli(["setup", "--dry-run", "--skip-ctx7"])
+    expect(plain.stdout).toContain(
+      '~ modelSettings.claude-opus-5-5.effortLevel: replaced "max" with "high"\n',
+    )
+    expect(await Bun.file(settings()).json()).toEqual({
+      modelSettings: { "claude-opus-5-5": { effortLevel: "max" } },
+    })
+  })
+
   test("setup leaves includeGitInstructions to an answer: a note without one, then apply or keep", async () => {
     const plain = await cli(["setup", "--dry-run", "--skip-ctx7"])
     expect(plain.stdout).not.toContain("+ includeGitInstructions")

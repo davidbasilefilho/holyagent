@@ -353,6 +353,71 @@ describe("holyagent setup", () => {
     expect(await readFile(settingsFile(), "utf8")).toBe(after)
   })
 
+  test("doctor --fix that adds another missing key keeps the user's effort, a cleared entry included, and adds a model's missing entry", async () => {
+    await writeCompleteSettings(claudeDirectory())
+    const complete = await readJson(settingsFile())
+    const { subagentPromptCacheTtl: _missing, ...without } = complete
+    await writeFile(
+      settingsFile(),
+      JSON.stringify({
+        ...without,
+        modelSettings: {
+          "claude-opus-5-5": { effortLevel: "max" },
+          "claude-fable-5-2": { autoCompactWindow: 300000 },
+        },
+      }),
+    )
+    const shell = fakeShell({ commands: ["bun", "ctx7"] })
+    const fixed = await Effect.runPromise(
+      doctor(env(), { fix: true }).pipe(Effect.provide(shell.layer)),
+    )
+    expect(fixed.ok).toBe(true)
+    expect(fixed.lines).toContain('+ subagentPromptCacheTtl: added "1h"')
+    expect(fixed.lines.some((line) => line.includes("replaced"))).toBe(false)
+    const settings = await readJson(settingsFile())
+    expect(settings.subagentPromptCacheTtl).toBe("1h")
+    expect(settings.modelSettings).toEqual({
+      "claude-opus-5-5": { effortLevel: "max" },
+      "claude-fable-5-2": { autoCompactWindow: 300000 },
+      "claude-sonnet-5-5": { effortLevel: "xhigh" },
+    })
+  })
+
+  test("setup with keepEffort completes the missing keys and keeps every model entry's effort, while a plain run replaces it", async () => {
+    const own = {
+      "claude-opus-5-5": { effortLevel: "max" },
+      "claude-fable-5-2": { autoCompactWindow: 300000 },
+    }
+    await write(".claude/settings.json", JSON.stringify({ modelSettings: own }))
+    const kept = await Effect.runPromise(
+      setup(env(), { ...BOTH, skipCtx7: true, keepEffort: true }).pipe(
+        Effect.provide(fakeShell({ commands: ["bun", "ctx7"] }).layer),
+      ),
+    )
+    expect(kept.ok).toBe(true)
+    expect(kept.lines.some((line) => line.includes("replaced"))).toBe(false)
+    expect(kept.lines.some((line) => line.includes("claude-opus-5-5.effortLevel"))).toBe(false)
+    expect(kept.lines).toContain('+ subagentPromptCacheTtl: added "1h"')
+    expect(kept.lines).toContain('+ modelSettings.claude-sonnet-5-5.effortLevel: added "xhigh"')
+    expect((await readJson(settingsFile())).modelSettings).toEqual({
+      ...own,
+      "claude-sonnet-5-5": { effortLevel: "xhigh" },
+    })
+    const plain = await Effect.runPromise(
+      setup(env(), { ...BOTH, skipCtx7: true }).pipe(
+        Effect.provide(fakeShell({ commands: ["bun", "ctx7"] }).layer),
+      ),
+    )
+    expect(plain.lines).toContain(
+      '~ modelSettings.claude-opus-5-5.effortLevel: replaced "max" with "high"',
+    )
+    expect((await readJson(settingsFile())).modelSettings).toEqual({
+      "claude-opus-5-5": { effortLevel: "high" },
+      "claude-fable-5-2": { autoCompactWindow: 300000, effortLevel: "high" },
+      "claude-sonnet-5-5": { effortLevel: "xhigh" },
+    })
+  })
+
   test("every child runs from the home directory, and bun add -g reads no env file and only the empty config", async () => {
     const shell = fakeShell({ commands: ["bun"] })
     await Effect.runPromise(

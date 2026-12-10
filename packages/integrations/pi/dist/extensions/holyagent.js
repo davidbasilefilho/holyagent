@@ -18889,13 +18889,12 @@ var ROOT_EFFORT_DEFAULTS = Object.entries(ROOT_EFFORTS).map(([model, effort]) =>
   value: effort,
   overwrite: true
 }));
-var withoutClearedEffort = (settings, defaults) => {
+var withoutChosenEffort = (settings, defaults) => {
   const models = settings["modelSettings"];
   return defaults.filter(({ path }) => {
-    if (path[0] !== "modelSettings" || path[2] !== "effortLevel" || !isJsonObject(models))
+    if (path[0] !== "modelSettings" || path[2] !== "effortLevel" || models === undefined)
       return true;
-    const entry = models[path[1] ?? ""];
-    return !(isJsonObject(entry) && !("effortLevel" in entry));
+    return isJsonObject(models) && models[path[1] ?? ""] === undefined;
   });
 };
 var COMPACTION_DEFAULTS = [
@@ -18985,7 +18984,8 @@ var mergeUserSettings = fn2("mergeUserSettings")(function* (options) {
   const shared = options.shared === true;
   const answer = options.choices?.compaction;
   const compaction = shared || answer === "keep" ? answer : undefined;
-  const defaults = userSettingsDefaults(options.subagentCacheTtl, options.choices, options.cloud === true, shared);
+  const wanted = userSettingsDefaults(options.subagentCacheTtl, options.choices, options.cloud === true, shared);
+  const defaults = options.reapplyEffort === false ? withoutChosenEffort(retirement.settings, wanted) : wanted;
   const { merged, entries } = applyDefaults(retirement.settings, defaults);
   const names = new Set(entries.filter((entry) => entry.status === "added" || entry.status === "replaced").map((entry) => entry.path));
   const added = entries.filter((entry) => entry.status === "added").length;
@@ -19111,7 +19111,7 @@ var undoUserSettings = fn2("undoUserSettings")(function* (options) {
 });
 var missingSettingKeys = fn2("missingSettingKeys")(function* (file, cloud = false, shared = false) {
   const existing = yield* readJsonObject(file);
-  return applyDefaults(existing, withoutClearedEffort(existing, userSettingsDefaults("1h", {}, cloud, shared))).entries.filter((entry) => entry.status === "added").map((entry) => entry.path);
+  return applyDefaults(existing, withoutChosenEffort(existing, userSettingsDefaults("1h", {}, cloud, shared))).entries.filter((entry) => entry.status === "added").map((entry) => entry.path);
 });
 var tokens = (value) => typeof value === "number" && Number.isInteger(value) && value >= 0 ? value : typeof value === "string" && /^\d+$/.test(value.trim()) ? Number(value.trim()) : undefined;
 var compactionOverride = fn2("compactionOverride")(function* (file) {
@@ -21412,6 +21412,7 @@ var setup = fn2("setup")(function* (sourceEnv, options) {
         ...options.claude === undefined ? {} : { choices: options.claude },
         cloud: cloudSettings,
         shared: scope === "project",
+        reapplyEffort: options.keepEffort !== true,
         dryRun: options.dryRun
       }).pipe(map4((lines) => cloudSettings ? [
         ...lines.slice(0, 1),
@@ -21528,6 +21529,7 @@ var doctor = fn2("doctor")(function* (env, options) {
     file,
     subagentCacheTtl: "1h",
     recommend: false,
+    reapplyEffort: false,
     cloud,
     shared: scope === "project",
     dryRun: false
@@ -21572,6 +21574,7 @@ var schemas4 = {
     subagentCacheTtl: Literals(CACHE_TTLS),
     claude: optionalKey2(ClaudeChoices),
     cloud: optionalKey2(Boolean3),
+    keepEffort: optionalKey2(Boolean3),
     t3Workflow: optionalKey2(Boolean3),
     target: optionalKey2(Literals(SETUP_TARGETS)),
     installedPackageRoot: optionalKey2(String5),

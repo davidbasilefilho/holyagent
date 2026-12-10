@@ -114,8 +114,9 @@ export const ROOT_EFFORTS = {
 
 /**
  * The per-model `effortLevel` keys setup writes for the root ({@link ROOT_EFFORTS}). They are the
- * only defaults that overwrite: setup applies them again each time it runs, replacing a developer's
- * value and an entry that `/effort auto` left without one.
+ * only defaults that overwrite: an explicit setup run applies them again, replacing a developer's
+ * value and adding the key to an entry that `/effort auto` left without one. A run that keeps the
+ * effort (see {@link withoutChosenEffort}) writes them only for a model without an entry.
  */
 const ROOT_EFFORT_DEFAULTS: ReadonlyArray<Default> = Object.entries(ROOT_EFFORTS).map(
   ([model, effort]) => ({
@@ -126,21 +127,21 @@ const ROOT_EFFORT_DEFAULTS: ReadonlyArray<Default> = Object.entries(ROOT_EFFORTS
 )
 
 /**
- * The defaults without the root's effort for a model whose `modelSettings` entry exists without an
- * `effortLevel`: `/effort auto` removes the key and keeps the entry, so that shape is the
- * developer's choice of the model's own default. {@link missingSettingKeys} uses it so that choice
- * is never reported as missing; an explicit setup run still writes the default there.
+ * The defaults without the root's effort for each model that has a `modelSettings` entry already:
+ * the user's own choice of effort, including the model's default that `/effort auto` leaves by
+ * removing the key and keeping the entry. {@link missingSettingKeys} uses it so that choice is never
+ * reported as missing, and a run that keeps the effort ({@link mergeUserSettings}'s `reapplyEffort`
+ * off) so that nothing reverts it; only a model without an entry still gets the default.
  */
-const withoutClearedEffort = (
+const withoutChosenEffort = (
   settings: Readonly<Record<string, unknown>>,
   defaults: ReadonlyArray<Default>,
 ): ReadonlyArray<Default> => {
   const models = settings["modelSettings"]
   return defaults.filter(({ path }) => {
-    if (path[0] !== "modelSettings" || path[2] !== "effortLevel" || !isJsonObject(models))
+    if (path[0] !== "modelSettings" || path[2] !== "effortLevel" || models === undefined)
       return true
-    const entry = models[path[1] ?? ""]
-    return !(isJsonObject(entry) && !("effortLevel" in entry))
+    return isJsonObject(models) && models[path[1] ?? ""] === undefined
   })
 }
 
@@ -349,19 +350,19 @@ const retireWindow = Effect.fn("retireWindow")(function* (
  * `settingsFile`), creating it when needed. With `cloud`, the marketplace and plugin entries are
  * not written (see {@link userSettingsDefaults}). Existing keys and values are never changed, with
  * two exceptions: the root's per-model `effortLevel` ({@link ROOT_EFFORTS}) is set to HolyAgent's
- * level, replacing a different value or an entry left without one and reporting the replaced value,
- * and the retired 450000 compaction window is removed when the record shows setup added it and it
- * is unchanged (see {@link retireWindow}). The file is written only when something was added,
- * replaced or removed (and not at all on a dry run). The keys it added are recorded outside the
- * project (see `recordPath`), which is what `--undo` removes; a replaced value is recorded as
- * setup's too, and `--undo` cannot bring back what it replaced. Returns the report lines: the file,
- * one line per key and a summary. An open git recommendation adds a `~` note naming
- * `--git-instructions`, and a `choices.gitInstructions` answer is recorded for the file, so the
- * question is never asked again. In the project's shared settings (`shared`) the compaction keys
- * are written only for a `choices.compaction` answer of `apply`: unanswered, a `~` note naming
- * `--compaction` stands in for them, and an answer is recorded for the file like the git one. Fails
- * with SetupFailure when the file or the record cannot be read or written; a record that cannot be
- * read fails before anything is written.
+ * level, replacing a different value (reporting the replaced one) or adding the key to an entry
+ * left without one, unless `reapplyEffort` is false, and the retired 450000 compaction window is
+ * removed when the record shows setup added it and it is unchanged (see {@link retireWindow}). The
+ * file is written only when something was added, replaced or removed (and not at all on a dry run).
+ * The keys it added are recorded outside the project (see `recordPath`), which is what `--undo`
+ * removes; a replaced value is recorded as setup's too, and `--undo` cannot bring back what it
+ * replaced. Returns the report lines: the file, one line per key and a summary. An open git
+ * recommendation adds a `~` note naming `--git-instructions`, and a `choices.gitInstructions`
+ * answer is recorded for the file, so the question is never asked again. In the project's shared
+ * settings (`shared`) the compaction keys are written only for a `choices.compaction` answer of
+ * `apply`: unanswered, a `~` note naming `--compaction` stands in for them, and an answer is
+ * recorded for the file like the git one. Fails with SetupFailure when the file or the record
+ * cannot be read or written; a record that cannot be read fails before anything is written.
  */
 export const mergeUserSettings = Effect.fn("mergeUserSettings")(function* (options: {
   readonly env: Env
@@ -373,6 +374,13 @@ export const mergeUserSettings = Effect.fn("mergeUserSettings")(function* (optio
   readonly recommend?: boolean
   /** A claude.ai cloud session: write no marketplace and plugin entries; false when absent. */
   readonly cloud?: boolean
+  /**
+   * Set the root's effort again over what the file holds, the explicit setup run; true when absent.
+   * False keeps every model's existing entry (the effort the user chose) and writes the default
+   * only for a model without one, which is what a run that merely completes missing settings
+   * (`doctor --fix`, `setup --keep-effort`) needs.
+   */
+  readonly reapplyEffort?: boolean
   /**
    * The file is the project's shared settings, where compaction waits for an answer; false when
    * absent.
@@ -389,12 +397,14 @@ export const mergeUserSettings = Effect.fn("mergeUserSettings")(function* (optio
   // The shared file records either answer; any other file records only `keep`, the user's choice
   // to hold a larger window, since `apply` there is what setup does anyway.
   const compaction = shared || answer === "keep" ? answer : undefined
-  const defaults = userSettingsDefaults(
+  const wanted = userSettingsDefaults(
     options.subagentCacheTtl,
     options.choices,
     options.cloud === true,
     shared,
   )
+  const defaults =
+    options.reapplyEffort === false ? withoutChosenEffort(retirement.settings, wanted) : wanted
   const { merged, entries } = applyDefaults(retirement.settings, defaults)
   const names = new Set(
     entries
@@ -627,7 +637,7 @@ export const missingSettingKeys = Effect.fn("missingSettingKeys")(function* (
   const existing = yield* readJsonObject(file)
   return applyDefaults(
     existing,
-    withoutClearedEffort(existing, userSettingsDefaults("1h", {}, cloud, shared)),
+    withoutChosenEffort(existing, userSettingsDefaults("1h", {}, cloud, shared)),
   )
     .entries.filter((entry) => entry.status === "added")
     .map((entry) => entry.path)
