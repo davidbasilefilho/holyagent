@@ -1,0 +1,87 @@
+{
+  "id": "assignment-0mxhz8p5z-rw8y",
+  "intentId": "intent-0mxhui2eh-csmc",
+  "intentRevision": 2,
+  "roleTask": "Worker.implementation",
+  "slug": "keep-claude-code-s-built-in-git",
+  "objective": "Keep Claude Code's built-in git instructions by default and make HolyAgent's root rules coexist with them, governing only where they concretely conflict.",
+  "state": "Ready",
+  "scope": [
+    "Work tree /home/user/holyagent-feat-git-instructions (branch feat/git-instructions-coexist, from dev). Make no git writes (no commit, stash, checkout, branch or reset); the root commits.",
+    "Setup (packages/core/src/setup/{settings,check,doctor,record}.ts, packages/runtime/src/cli/setup.ts, public-help.ts, hook.ts and their tests): stop recommending includeGitInstructions=false and stop asking about it. Default is keep: no '~ not answered' note, nothing reported missing, the SessionStart notice no longer lists it. Keep --git-instructions apply|keep accepted so existing scripts and recorded answers still work: apply still writes false (never over a value already set) for someone who chooses it; keep stays a no-op that records the answer.",
+    "Root instructions through the requirements tree (load the 'requirements' and 'holyagent:instruction-writing' skills; packages/runtime/src/instructions/requirements and each family's Claude root files, coverage table): one requirement for the Claude Code root stating that Claude Code's Bash tool carries its own git instructions, which stay in force; where they agree with these rules (no git config edits, no hook or signing bypass, no force push or destructive commands, no secrets, no -i flags) follow both; where they differ, the root's rules govern, with the concrete cases: commits through holyagent-cli vcs commit and PRs through holyagent-cli vcs pr rather than a HEREDOC git commit or gh pr create; committing, pushing and opening the PR as part of authorized delivery rather than only on an explicit request each time; the PR text follows the repository template or the root's what/why/checked/remains shape rather than fixed Summary/Test plan headings; branches follow the root's naming and worktree rules. Give the reason beside the rule (the user installed HolyAgent to deliver end to end; the built-in text is a generic default).",
+    "Fix the internal inconsistency in the Claude root identity text: it says 'commit with holyagent-cli vcs commit; use Git and gh for the rest' while the version-control section says vcs commit and vcs pr make commits and pull requests. Make both say commits and PRs go through vcs commit and vcs pr, and Git and gh do the rest.",
+    "Update the docs that describe the old recommendation (docs/install/claude-code.md, docs/usage.md, docs/hooks.md, docs/decisions.md, docs/components.md, docs/commit-authorship.md, packages/integrations/claude/src/setup-skill.md) so they describe the new default and the coexistence rule, without repeating detail that lives in one place."
+  ],
+  "constraints": [
+    "Maintainer: 'depende se entram em conflito. eu prefiro fazer o máximo pra não ter que tirar'. Keep Claude Code's git instructions by default; disable only what actually conflicts, showing the concrete conflict; if a conflict cannot be resolved another way, explain it and recommend the narrowest change (report it, do not make it).",
+    "No friction or mandatory ceremony that worsens results, and nothing in agent context that makes agents track usage, tokens or word limits; generalization is essential (the rule must hold for any repository, not only this one).",
+    "Docs, code comments and instruction text in English."
+  ],
+  "criteria": [
+    {
+      "text": "Setup no longer recommends or asks about includeGitInstructions: with the key unset and no answer recorded, setup, check, doctor and the SessionStart notice report nothing about it, and --git-instructions apply|keep still work as before",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The generated Claude root agent states that Claude Code's built-in git instructions stay in force, follows both where they agree, and names the concrete cases where the root's rules govern, with the reason",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The Claude root text no longer contradicts itself on which tool opens pull requests",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Tests cover the new setup default and fail on the base; the requirements coverage test passes for the new requirement",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "mise run build and mise run verify pass in the work tree",
+      "blocking": true,
+      "dimension": "repo-standards"
+    },
+    {
+      "text": "Docs describe the new default and the coexistence rule; no other behavior changes",
+      "blocking": true,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [
+    "diff-file",
+    "verify-log"
+  ],
+  "ownershipPaths": [
+    "packages/core/src/setup",
+    "packages/runtime/src/cli/setup.ts",
+    "packages/runtime/src/cli/public-help.ts",
+    "packages/runtime/src/cli/hook.ts",
+    "packages/runtime/src/instructions",
+    "packages/runtime/tests/setup-fixture.ts",
+    "packages/runtime/tests/setup-cloud.test.ts",
+    "packages/runtime/tests/setup-check.test.ts",
+    "packages/runtime/tests/setup-cli.test.ts",
+    "packages/runtime/tests/setup.test.ts",
+    "packages/runtime/tests/setup-scope.test.ts",
+    "packages/integrations/claude/src/setup-skill.md",
+    "packages/integrations/claude/tests/plugin.test.ts",
+    "docs/install/claude-code.md",
+    "docs/usage.md",
+    "docs/hooks.md",
+    "docs/decisions.md",
+    "docs/components.md",
+    "docs/commit-authorship.md"
+  ],
+  "operationalResources": [
+    {
+      "kind": "local-path",
+      "target": "/home/user/holyagent-feat-git-instructions"
+    }
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-12-10T19:55:44.615Z"
+}
