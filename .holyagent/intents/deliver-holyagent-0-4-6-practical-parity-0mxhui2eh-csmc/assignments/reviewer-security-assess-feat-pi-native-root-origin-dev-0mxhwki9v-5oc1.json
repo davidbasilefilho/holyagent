@@ -1,0 +1,38 @@
+{
+  "id": "assignment-0mxhwki9v-5oc1",
+  "intentId": "intent-0mxhui2eh-csmc",
+  "intentRevision": 2,
+  "roleTask": "Reviewer.security",
+  "slug": "assess-feat-pi-native-root-origin-dev",
+  "objective": "Assess feat/pi-native-root (origin/dev...0fc1893a, cwd /home/user/holyagent-feat-pi-native-root, diff /home/user/holyagent-work/feat-pi-native-root.diff) for security vulnerabilities in granting the interactive Pi root the native holyagent_* tools by default.",
+  "state": "Ready",
+  "scope": [
+    "Gate deciding root vs child/specialist (ctx.hasUI, role root, session name not #<8hex>), fail-closed config handling, and the native tools' privileges"
+  ],
+  "constraints": [],
+  "criteria": [
+    {
+      "text": "No child, specialist or headless session can obtain the native holyagent_* tools or wait_for_agents without the explicit --holyagent-native-root grant",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "A disabled or unreadable configuration still fails closed",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Each finding is substantiated by a source-to-sink trace or reproduction, with severity",
+      "blocking": true,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [
+    "diff-file",
+    "findings"
+  ],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-12-10T18:40:56.707Z"
+}
