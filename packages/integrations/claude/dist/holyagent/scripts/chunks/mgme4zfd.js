@@ -71,7 +71,7 @@ import {
   undoUserSettings,
   missingSettingKeys,
   compactionOverride
-} from "./37vfmasb.js";
+} from "./swgpy8br.js";
 import {
   StateIo,
   CorruptRecord,
@@ -180,13 +180,13 @@ import {
   loadPiConfig,
   unmetNeed,
   piChecks
-} from "./94y4wqzc.js";
+} from "./mt734bm3.js";
 import {
   Usage,
   SCOPES,
   refuseLinks,
   settingsFile
-} from "./22b4ycyb.js";
+} from "./fqmzxryc.js";
 import {
   decode
 } from "./1cd0ab2j.js";
@@ -7793,6 +7793,7 @@ var setup2 = fn("setup")(function* (sourceEnv, options) {
         ...options.claude === undefined ? {} : { choices: options.claude },
         cloud: cloudSettings,
         shared: scope === "project",
+        reapplyEffort: options.keepEffort !== true,
         dryRun: options.dryRun
       }).pipe(map3((lines) => cloudSettings ? [
         ...lines.slice(0, 1),
@@ -7909,6 +7910,7 @@ var doctor2 = fn("doctor")(function* (env, options) {
     file,
     subagentCacheTtl: "1h",
     recommend: false,
+    reapplyEffort: false,
     cloud,
     shared: scope === "project",
     dryRun: false
@@ -7953,6 +7955,7 @@ var schemas4 = {
     subagentCacheTtl: Literals(CACHE_TTLS),
     claude: optionalKey(ClaudeChoices),
     cloud: optionalKey(Boolean2),
+    keepEffort: optionalKey(Boolean2),
     t3Workflow: optionalKey(Boolean2),
     target: optionalKey(Literals(SETUP_TARGETS)),
     installedPackageRoot: optionalKey(String2),

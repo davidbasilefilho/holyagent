@@ -220,12 +220,14 @@ export const doctor = Effect.fn("doctor")(function* (
     options.fix && failing("settings")
       ? yield* asStep(
           `${scope} settings`,
-          // The checks name an open git recommendation; `--fix` never answers it for the user.
+          // The checks name an open git recommendation; `--fix` never answers it for the user, and
+          // it never sets the root's effort over one the user chose.
           mergeUserSettings({
             env,
             file,
             subagentCacheTtl: "1h",
             recommend: false,
+            reapplyEffort: false,
             cloud,
             shared: scope === "project",
             dryRun: false,

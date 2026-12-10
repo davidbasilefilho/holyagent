@@ -467,9 +467,9 @@ const rootAgent = async (): Promise<GeneratedFile> => {
     `description: ${JSON.stringify(ROOT_DESCRIPTION)}`,
     "model: opus",
     // Claude Code ignores `effort` on the main thread (anthropics/claude-code#81677, #97829), so
-    // the root's real level is the user's own (`/effort` or their settings; `holyagent setup` does
-    // not write `effortLevel`); the field states the intended level and applies where the root
-    // runs as a subagent.
+    // the root's real level is the per-model `modelSettings` effortLevel that `holyagent setup`
+    // writes on each run (high for Opus 5.5 and Fable 5.2, xhigh for Sonnet 5.5); the field
+    // documents the intent and applies where the root runs as a subagent.
     "effort: high",
     `disallowedTools: ${denylist(ROOT_BUILTINS)}`,
   ])
