@@ -510,9 +510,6 @@ function isFunction(input) {
 function isNotNullish(input) {
   return input != null;
 }
-function isNever(_) {
-  return false;
-}
 function isUnknown(_) {
   return true;
 }
@@ -4479,16 +4476,6 @@ var Declaration = class extends ASTNodeImpl {
     return "<Declaration>";
   }
 };
-var Never = class extends ASTNodeImpl {
-  _tag = "Never";
-  getParser() {
-    return fromRefinement(this, isNever);
-  }
-  getExpected() {
-    return "never";
-  }
-};
-var never2 = /* @__PURE__ */ new Never;
 var Unknown = class extends ASTNodeImpl {
   _tag = "Unknown";
   getParser() {
@@ -6583,7 +6570,6 @@ function Literal2(literal) {
   });
   return out;
 }
-var Never2 = /* @__PURE__ */ make6(never2);
 var String5 = /* @__PURE__ */ make6(string2);
 var Number5 = /* @__PURE__ */ make6(number2);
 var Boolean3 = /* @__PURE__ */ make6(boolean);
@@ -7886,6 +7872,15 @@ var AutoReviewPolicy = Struct({
 });
 var capabilitySwitch = (on) => defaulted(Enabled, on);
 var CAPABILITY_FIELDS = Object.fromEntries(CAPABILITIES.map((capability) => [capability.feature, capabilitySwitch(capability.defaultOn)]));
+var TelemetrySettings = Struct({
+  enable: defaulted(Enabled, true),
+  autosync: defaulted(Enabled, false)
+});
+var TelemetryOverride = Struct({
+  enable: optionalKey2(Enabled),
+  autosync: optionalKey2(Enabled)
+});
+var INTEGRATION_OVERRIDES = { telemetry: optionalKey2(TelemetryOverride) };
 var PI_FIELDS = {
   enable: defaulted(Enabled, true),
   provider: defaulted(PiProvider, "kimi-coding-global"),
@@ -7905,7 +7900,8 @@ var PI_FIELDS = {
     worktrees: defaulted(Enabled, true),
     deviceAccess: defaulted(Enabled, true)
   }), {}),
-  autoReview: defaulted(AutoReviewPolicy, {})
+  autoReview: defaulted(AutoReviewPolicy, {}),
+  ...INTEGRATION_OVERRIDES
 };
 var PiAsWritten = Struct(PI_FIELDS);
 var PiResolved = toType2(Struct({
@@ -7969,11 +7965,14 @@ var RoutingSettings = Struct({
   benchmarks: ArraySchema(RoutingBenchmark),
   maxAgeDays: Int.check(isBetween({ minimum: 1, maximum: 365 }))
 });
-var ClaudeSection = defaulted(Record(String5, Never2), {});
+var ClaudeSection = defaulted(Struct(INTEGRATION_OVERRIDES), {});
+var CodexSection = defaulted(Struct(INTEGRATION_OVERRIDES), {});
 var Config = Struct({
   vcs: defaulted(VcsSettings, {}),
+  telemetry: defaulted(TelemetrySettings, {}),
   pi: PiSection,
   claude: ClaudeSection,
+  codex: CodexSection,
   routing: optionalKey2(RoutingSettings)
 });
 var ConfigFile = toEncoded2(Config);

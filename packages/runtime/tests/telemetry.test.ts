@@ -12,12 +12,14 @@ import { chmod, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
+import { settingsView } from "@holyagent/core/config/settings.ts"
 import { $ } from "bun"
 import { Effect } from "effect"
 
 import { COMMANDS } from "../src/cli/commands.ts"
 import { harnessOf, telemetryFolder } from "../src/telemetry/folder.ts"
 import { commandName, recordRun, type RunRecord } from "../src/telemetry/record.ts"
+import { telemetryEnabled } from "../src/telemetry/setting.ts"
 import { PROCESS_TIMEOUT_MS } from "./fixtures.ts"
 
 setDefaultTimeout(PROCESS_TIMEOUT_MS)
@@ -439,5 +441,156 @@ describe("the session-start hook", () => {
     await cli(["telemetry", "remote", sshUrl(join(root, "missing.git"))], "", ssh)
     const result = await cli(["hook", "session-start"], payload, ssh)
     expect(result).toMatchObject({ stderr: "", code: 0 })
+  })
+})
+
+describe("the telemetry.enable setting", () => {
+  const settingsFile = () => join(root, ".holyagent", "config.json")
+  const configure = async (config: unknown) => {
+    await mkdir(join(root, ".holyagent"), { recursive: true })
+    await writeFile(settingsFile(), typeof config === "string" ? config : JSON.stringify(config))
+  }
+  const piFolder = () => join(root, "pi", "holyagent", "telemetry")
+  const env = () => ({
+    CLAUDE_PLUGIN_DATA: data,
+    PI_CODING_AGENT_DIR: join(root, "pi"),
+    HOLYAGENT_HOME: root,
+  })
+  const record = (harness: "claude" | "pi") =>
+    Effect.runPromise(
+      recordRun({
+        command: "status",
+        durationMs: 1,
+        exitCode: 0,
+        harness,
+        env: env(),
+        script: "/x/scripts/holyagent.js",
+      }),
+    )
+  const countIn = async (folder: string) => {
+    const events = join(folder, "events")
+    if (!existsSync(events)) return 0
+    const files = await readdir(events)
+    const texts = await Promise.all(files.map((name) => readFile(join(events, name), "utf8")))
+    return texts.flatMap((text) => text.split("\n").filter(Boolean)).length
+  }
+  const recorded = async () => ({
+    claude: await countIn(telemetry()),
+    pi: await countIn(piFolder()),
+  })
+
+  test("records by default, with no config, an unreadable one or a value that is not a boolean", async () => {
+    for (const config of [undefined, "{not json", { telemetry: { enable: "no" } }, []]) {
+      if (config !== undefined) await configure(config)
+      await record("claude")
+    }
+    expect((await recorded()).claude).toBe(4)
+  })
+
+  test("telemetry.enable false stops recording for every integration", async () => {
+    await configure({ telemetry: { enable: false } })
+    await record("claude")
+    await record("pi")
+    expect(await recorded()).toEqual({ claude: 0, pi: 0 })
+    expect(existsSync(telemetry())).toBe(false)
+  })
+
+  test("an integration's own value wins over the shared one, for that integration alone", async () => {
+    await configure({ telemetry: { enable: true }, claude: { telemetry: { enable: false } } })
+    await record("claude")
+    await record("pi")
+    expect(await recorded()).toEqual({ claude: 0, pi: 1 })
+    await rm(piFolder(), { recursive: true, force: true })
+
+    await configure({ telemetry: { enable: true }, pi: { telemetry: { enable: false } } })
+    await record("claude")
+    await record("pi")
+    expect(await recorded()).toEqual({ claude: 1, pi: 0 })
+
+    await configure({ telemetry: { enable: false }, claude: { telemetry: { enable: true } } })
+    await record("claude")
+    await record("pi")
+    expect(await recorded()).toEqual({ claude: 2, pi: 0 })
+  })
+
+  test("the marker an older `telemetry off` left is still honoured while the setting is on", async () => {
+    await configure({ telemetry: { enable: true } })
+    await mkdir(telemetry(), { recursive: true })
+    await writeFile(join(telemetry(), "off"), "")
+    await record("claude")
+    expect((await recorded()).claude).toBe(0)
+  })
+
+  test("the recorder reads the same value as the settings command, for every integration", async () => {
+    const configs: ReadonlyArray<unknown> = [
+      {},
+      { telemetry: { enable: false } },
+      { telemetry: { enable: false }, codex: { telemetry: { enable: true } } },
+      {
+        telemetry: { enable: true },
+        claude: { telemetry: { enable: false } },
+        pi: { telemetry: { enable: false } },
+      },
+    ]
+    for (const config of configs)
+      for (const integration of ["claude", "pi", "codex"] as const) {
+        await configure(config)
+        const view = await Effect.runPromise(
+          settingsView({ env: { HOLYAGENT_HOME: root }, root: undefined }, integration),
+        )
+        const row = view.rows.find(({ key }) => key.path === "telemetry.enable")
+        const read = await Effect.runPromise(
+          telemetryEnabled({ HOLYAGENT_HOME: root }, integration),
+        )
+        expect({ config, integration, read }).toEqual({
+          config,
+          integration,
+          read: row?.value as boolean,
+        })
+      }
+  })
+
+  test("`telemetry off` writes the setting and `on` writes it back and clears an old marker", async () => {
+    const off = await cli(["telemetry", "off"])
+    expect(off.stdout).toContain("recording: off")
+    expect(JSON.parse(await readFile(settingsFile(), "utf8"))).toEqual({
+      telemetry: { enable: false },
+    })
+    expect(existsSync(join(telemetry(), "off"))).toBe(false)
+    const before = (await records()).length
+    await cli(["telemetry"])
+    expect((await records()).length).toBe(before)
+
+    await mkdir(telemetry(), { recursive: true })
+    await writeFile(join(telemetry(), "off"), "")
+    const on = await cli(["telemetry", "on"])
+    expect(on.stdout).toContain("recording: on")
+    expect(existsSync(join(telemetry(), "off"))).toBe(false)
+    expect(JSON.parse(await readFile(settingsFile(), "utf8"))).toEqual({
+      telemetry: { enable: true },
+    })
+  })
+
+  test("`telemetry off` changes the integration's own value when the file sets one", async () => {
+    await configure({ telemetry: { enable: true }, pi: { telemetry: { enable: true } } })
+    const piEnv = { HOLYAGENT_HOST: "pi", PI_CODING_AGENT_DIR: join(root, "pi") }
+    const off = await cli(["telemetry", "off"], "", piEnv)
+    expect(off.stdout).toContain("recording: off")
+    expect(JSON.parse(await readFile(settingsFile(), "utf8"))).toEqual({
+      telemetry: { enable: true },
+      pi: { telemetry: { enable: false } },
+    })
+    // Claude Code is unaffected.
+    expect((await cli(["telemetry"])).stdout).toContain("recording: on")
+  })
+
+  test("`telemetry` shows recording off and `sync` does nothing while the setting is false", async () => {
+    await configure({ telemetry: { enable: false } })
+    await mkdir(join(telemetry(), "events"), { recursive: true })
+    await writeFile(join(telemetry(), "events", "2026-01-01.jsonl"), "{}\n")
+    expect((await cli(["telemetry"])).stdout).toContain("recording: off")
+    const synced = await cli(["telemetry", "sync"])
+    expect(synced.stdout).toContain("committed: false")
+    expect(existsSync(join(telemetry(), ".git"))).toBe(false)
   })
 })

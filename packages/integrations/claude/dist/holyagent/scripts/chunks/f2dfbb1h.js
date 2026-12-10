@@ -3,18 +3,22 @@
 import {
   TelemetryFailed2,
   isRecording2,
-  setRecording2,
+  recordingAllowed2,
+  clearMarker2,
   setRemote2,
   remoteOf2,
   statusOf2,
   sync2
-} from "./xwjqg88r.js";
-import"./6t27vq5j.js";
+} from "./ex3jz1y3.js";
+import"./3khc42n6.js";
+import"./q55gtsq5.js";
+import"./7j4dbt76.js";
 export {
   TelemetryFailed2 as TelemetryFailed,
+  clearMarker2 as clearMarker,
   isRecording2 as isRecording,
+  recordingAllowed2 as recordingAllowed,
   remoteOf2 as remoteOf,
-  setRecording2 as setRecording,
   setRemote2 as setRemote,
   statusOf2 as statusOf,
   sync2 as sync

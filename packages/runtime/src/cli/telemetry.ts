@@ -10,6 +10,9 @@ import { type Call, type Command, Verbatim } from "./types.ts"
 // the bundle of a hook that only records a run never loads it.
 const repository = () => Effect.promise(() => import("../telemetry/repository.ts"))
 
+// The settings module carries the config schema, so only `telemetry on` and `off` load it.
+const settings = () => Effect.promise(() => import("@holyagent/core/config/settings.ts"))
+
 const folderOf = (call: Call) => telemetryFolder(harnessOf(call.env), call.env, Bun.main)
 
 // The report modules load only when `telemetry report` runs, so no bundle that merely lists the
@@ -31,6 +34,26 @@ const topOf = (call: Call) =>
         hint: "Usage: telemetry report [--json] [--top N]",
       })
     return top
+  })
+
+/**
+ * Writes `telemetry.enable` in the user's config: the current integration's own override when the
+ * file sets one (it would win over the shared value), else the shared setting. A project file is
+ * not read: it never decides telemetry.
+ */
+const writeEnable = (call: Call, on: boolean) =>
+  Effect.gen(function* () {
+    const core = yield* settings()
+    const integration = harnessOf(call.env)
+    const sources = { env: call.env, root: undefined }
+    const view = yield* core.settingsView(sources, integration)
+    const overridden =
+      view.rows.find(({ key }) => key.path === "telemetry.enable")?.overrides[integration] !==
+      undefined
+    const key = yield* core.requireSetting(
+      overridden ? `${integration}.telemetry.enable` : "telemetry.enable",
+    )
+    yield* core.setSetting(sources, "user", key, on)
   })
 
 const FORMS = "give an https:// or ssh:// URL, or user@host:path"
@@ -159,26 +182,25 @@ export const TELEMETRY_SUBCOMMANDS: ReadonlyArray<Command> = [
   {
     path: ["telemetry", "off"],
     usage: "telemetry off",
-    summary: "Stop recording runs; records already made stay in the repository",
+    summary:
+      "Stop recording runs (sets telemetry.enable to false); records already made stay in the repository",
     flags: {},
     stateless: true,
     positionals: 0,
-    run: (call) =>
-      repository().pipe(
-        Effect.flatMap(({ setRecording }) => setRecording(folderOf(call), false)),
-        Effect.andThen(() => status(call)),
-      ),
+    run: (call) => writeEnable(call, false).pipe(Effect.andThen(() => status(call))),
   },
   {
     path: ["telemetry", "on"],
     usage: "telemetry on",
-    summary: "Record runs again after `telemetry off`",
+    summary:
+      "Record runs again after `telemetry off` (sets telemetry.enable to true and removes the marker an older `telemetry off` left)",
     flags: {},
     stateless: true,
     positionals: 0,
     run: (call) =>
       repository().pipe(
-        Effect.flatMap(({ setRecording }) => setRecording(folderOf(call), true)),
+        Effect.flatMap(({ clearMarker }) => clearMarker(folderOf(call))),
+        Effect.andThen(() => writeEnable(call, true)),
         Effect.andThen(() => status(call)),
       ),
   },

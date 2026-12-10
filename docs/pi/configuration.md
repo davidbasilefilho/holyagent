@@ -9,8 +9,10 @@ Pi 1.4.0, commit `4a080252f06caf63a525d7873c5d94d3c23887e0` (HolyAgent pins 1.5.
 HolyAgent reads `.holyagent/config.json` in the project and `~/.holyagent/config.json` for the user ([the user-level config](#the-user-level-config)). The maintainer decided that the Pi integration uses this same file ("alter/extend .holyagent/config.json, pi section and claude section, common stuff should be outside those sections"). The file has three kinds of content:
 
 - a `pi` section, read only by the Pi integration;
-- a `claude` section, read only by the Claude plugin (it holds no option yet, and an empty object is valid);
-- settings common to both hosts, outside both sections: today the `vcs` section ([commit-authorship.md](../commit-authorship.md)).
+- a `claude` section, read only by the Claude plugin, and a `codex` section, read only by Codex; each holds only its overrides of shared settings (`telemetry.enable`, `telemetry.autosync`), and an empty object is valid;
+- settings common to every integration, outside those sections: the `vcs` section ([commit-authorship.md](../commit-authorship.md)) and the `telemetry` section ([telemetry.md](../telemetry.md)).
+
+`holyagent settings` lists, reads and changes these keys ([settings.md](../settings.md)).
 
 The file is the one place that sets the Pi integration's options, which functionality is on, and the model provider. Turning a function or the provider on or off turns on or off the existing Pi extensions and packages that supply it, and a disabled one is neither loaded nor required. The schema is `packages/runtime/src/config/schema.ts` (the `Config` schema, with every default in it); `piPackages(config)` in `packages/runtime/src/config/packages.ts` returns the package sources a config must load, each `npm:<name>@<range>` at the minimum-version range recorded in `packages/core/src/config/pi-packages.json`.
 
@@ -26,14 +28,16 @@ Rules for the file:
 
 Common settings, outside the sections:
 
-| Key               | Type                        | Default | Meaning                                                                                                                                                            |
-| ----------------- | --------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `vcs.allowWords`  | list of strings             | none    | Phrases of the commit and PR message check that the project's domain uses legitimately                                                                             |
-| `vcs.api`         | boolean                     | none    | No longer used; accepted so an older file still reads                                                                                                              |
-| `vcs.stateMode`   | `branch`, `work` or `local` | none    | Where the project keeps its state; read only from the default branch on `origin/HEAD`, under the clone's and the user's own settings (see [usage.md](../usage.md)) |
-| `vcs.stateBranch` | string                      | none    | The state branch name, used only in `branch` mode (default `holyagent/state`); resolved like `vcs.stateMode`                                                       |
+| Key                  | Type                        | Default | Meaning                                                                                                                                                            |
+| -------------------- | --------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `vcs.allowWords`     | list of strings             | none    | Phrases of the commit and PR message check that the project's domain uses legitimately                                                                             |
+| `vcs.api`            | boolean                     | none    | No longer used; accepted so an older file still reads                                                                                                              |
+| `vcs.stateMode`      | `branch`, `work` or `local` | none    | Where the project keeps its state; read only from the default branch on `origin/HEAD`, under the clone's and the user's own settings (see [usage.md](../usage.md)) |
+| `vcs.stateBranch`    | string                      | none    | The state branch name, used only in `branch` mode (default `holyagent/state`); resolved like `vcs.stateMode`                                                       |
+| `telemetry.enable`   | boolean                     | `true`  | Record runs in the local telemetry repository; only the user file decides it ([telemetry.md](../telemetry.md))                                                     |
+| `telemetry.autosync` | boolean                     | `false` | Opt-in for automatic background sync; only the user file decides it; stored, not read yet                                                                          |
 
-The `claude` section has no key; `"claude": {}` is valid and any key in it is refused.
+The `claude`, `codex` and `pi` sections may each hold `telemetry.enable` and `telemetry.autosync` as overrides of the shared keys for that integration; a key left out inherits the shared one. Any other key in `claude` or `codex` is refused; `"claude": {}` is valid.
 
 The `pi` section ([providers.md](providers.md), [extensions.md](extensions.md), [t3-code.md](t3-code.md)):
 

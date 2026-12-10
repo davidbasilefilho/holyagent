@@ -7,59 +7,26 @@ import {
   formContent,
   unavailableIn,
   PiProvider,
-  userConfigFile,
-  enabledPiProviders,
-  inCloudSession,
   cmdExeArguments,
   isBatchFile,
   pathWithBunBin,
   findCommand,
   EMPTY_BUNFIG,
   Shell,
-  FORM_CHOICES,
-  hasDisplay,
-  inCi,
-  localGraphicalHostUnavailable,
-  chooseForm,
-  describeForm,
   readJsonObjectSnapshot,
   writeJsonObject,
   writeJsonObjectIfUnchanged,
-  BROWSE_SPECIFIER,
-  browseVersionAccepted,
-  browseRunnerCommand,
-  BROWSE_EXTENSION_STORE,
-  readBrowsePairing,
-  BROWSE_EXTENSION_IDS,
-  browserDirectories,
-  findBrowseProfiles,
-  describeBrowseState,
-  resolveT3PiProfile,
-  withT3PiProfile,
   added,
   present,
   skipped,
   hint,
   pass,
   fail,
-  SetupProgress,
-  withSetupPhase,
-  reportSetupActivity,
-  deviceToolchainSupported,
   GIT_ANSWERS,
   COMPACTION_ANSWERS,
   CLOUD_SETUP_COMMAND,
-  CACHE_TTLS,
-  t3SettingsFile,
-  previewT3Settings,
-  isHolyagentSource,
-  verifyPiAgentDirectory,
-  piSettingsSources,
-  piPresenceFiles,
-  piInUse,
-  loadPiConfigSource,
-  loadPiConfig
-} from "./w0yavy79.js";
+  CACHE_TTLS
+} from "./zw31fc1c.js";
 import {
   firstNonEmpty,
   nativeEnvValue,
@@ -67,15 +34,14 @@ import {
   homeDirectory,
   nativeUserHome,
   SetupFailure
-} from "./jt68cg5x.js";
+} from "./9sx0y7ee.js";
+import"./7j4dbt76.js";
+import {
+  userConfigFile
+} from "./q55gtsq5.js";
 import {
   DEFAULT_CONFIG,
   killGroup,
-  Usage,
-  SCOPES,
-  installedScope,
-  scopeNotices,
-  describeScope,
   packageRunner,
   PiRegistrationReview,
   installCtx7,
@@ -87,8 +53,49 @@ import {
   choiceFlag,
   shellLive,
   Verbatim
-} from "./zg88w9wj.js";
-import"./w7cenmkw.js";
+} from "./75k34xmn.js";
+import"./ssn201tg.js";
+import {
+  enabledPiProviders,
+  inCloudSession,
+  FORM_CHOICES,
+  hasDisplay,
+  inCi,
+  localGraphicalHostUnavailable,
+  chooseForm,
+  describeForm,
+  BROWSE_SPECIFIER,
+  browseVersionAccepted,
+  browseRunnerCommand,
+  BROWSE_EXTENSION_STORE,
+  readBrowsePairing,
+  BROWSE_EXTENSION_IDS,
+  browserDirectories,
+  findBrowseProfiles,
+  describeBrowseState,
+  resolveT3PiProfile,
+  withT3PiProfile,
+  SetupProgress,
+  withSetupPhase,
+  reportSetupActivity,
+  deviceToolchainSupported,
+  t3SettingsFile,
+  previewT3Settings,
+  isHolyagentSource,
+  verifyPiAgentDirectory,
+  piSettingsSources,
+  piPresenceFiles,
+  piInUse,
+  loadPiConfigSource,
+  loadPiConfig
+} from "./4p0z4hx3.js";
+import {
+  Usage,
+  SCOPES,
+  installedScope,
+  scopeNotices,
+  describeScope
+} from "./he6tatvk.js";
 import {
   CODEX_ASSET_VERSION,
   CODEX_MARKETPLACE,
@@ -100,10 +107,60 @@ import {
   codexMarketplaceFiles,
   codexTwoCategoryMarketplaceFiles,
   codexRoleFiles
-} from "./2zw02z1z.js";
-import"./8eyar9yj.js";
+} from "./tqa740e9.js";
+import"./7ezknsfp.js";
 import"./n3heep2r.js";
+import"./6wm1b8am.js";
 import {
+  isNone,
+  isSome,
+  getOrElse,
+  getOrUndefined,
+  TaggedError,
+  makeUnsafe,
+  _await,
+  doneUnsafe,
+  findFirst,
+  forEach,
+  promise,
+  tryPromise,
+  succeed2,
+  suspend,
+  sync3,
+  void_,
+  callback,
+  never,
+  gen,
+  fail2,
+  try_,
+  flatMap,
+  andThen,
+  result,
+  option,
+  exit,
+  map,
+  as,
+  asVoid,
+  catch_,
+  catchTag,
+  mapError,
+  ignore,
+  orElseSucceed,
+  timeoutOption,
+  sleep,
+  raceFirst,
+  filter,
+  match,
+  provide,
+  provideService,
+  scoped,
+  acquireRelease,
+  acquireUseRelease,
+  ensuring,
+  onError,
+  uninterruptible,
+  runPromise,
+  fn,
   is,
   decodeUnknownEffect,
   decodeUnknownOption,
@@ -126,58 +183,7 @@ import {
   isPattern,
   Int,
   fromJsonString
-} from "./b4n271qb.js";
-import {
-  isNone,
-  isSome,
-  getOrElse,
-  getOrUndefined,
-  TaggedError,
-  makeUnsafe,
-  _await,
-  doneUnsafe,
-  findFirst,
-  forEach,
-  promise,
-  tryPromise,
-  succeed3,
-  suspend,
-  sync3,
-  void_,
-  callback,
-  never,
-  gen,
-  fail3,
-  try_,
-  flatMap,
-  andThen,
-  result,
-  option,
-  exit,
-  map3,
-  as,
-  asVoid,
-  catch_,
-  catchTag,
-  mapError,
-  ignore,
-  orElseSucceed,
-  timeoutOption,
-  sleep,
-  raceFirst,
-  filter,
-  match2,
-  provide,
-  provideService,
-  scoped,
-  acquireRelease,
-  acquireUseRelease,
-  ensuring,
-  onError,
-  uninterruptible,
-  runPromise,
-  fn
-} from "./vp6545rf.js";
+} from "./gngvd0p2.js";
 
 import { join as join8 } from "path";
 import { realpath, stat as stat2 } from "fs/promises";
@@ -475,7 +481,7 @@ var registryReader = fn("registryReader")(function* (env) {
   if (!(yield* checkFile(reg, true, true)))
     return;
   const shell = yield* Shell;
-  return (key, args) => shell.run(reg, ["query", key, ...args], { cwd: local }).pipe(map3(({ exitCode, stdout }) => exitCode === 0 ? stdout : ""));
+  return (key, args) => shell.run(reg, ["query", key, ...args], { cwd: local }).pipe(map(({ exitCode, stdout }) => exitCode === 0 ? stdout : ""));
 });
 var localNames = (directory) => gen(function* () {
   const fs = yield* fileSystem;
@@ -518,7 +524,7 @@ var windowsRegistrations = fn("windowsRegistrations")(function* (env) {
   const views = ["/reg:64", "/reg:32"];
   const query = (key, view, value) => read(key, [...value ? ["/ve"] : [], view]);
   const roots = hives.flatMap((hive) => views.map((view) => ({ hive, view })));
-  const all = yield* forEach(roots, ({ hive, view }) => query(`${hive}\\${Clients}`, view, false).pipe(map3((text) => ({ hive, view, text }))), { concurrency: 4 });
+  const all = yield* forEach(roots, ({ hive, view }) => query(`${hive}\\${Clients}`, view, false).pipe(map((text) => ({ hive, view, text }))), { concurrency: 4 });
   for (const { hive, view, text } of all) {
     const prefix = `${hive}\\${Clients}\\`;
     const children = text.split(/\r?\n/).map((line) => line.trim()).filter((line) => line.toLowerCase().startsWith(prefix.toLowerCase())).map((line) => line.slice(prefix.length)).filter((child) => /^[\w .-]{1,80}$/.test(child) && identityKey(child) !== "").slice(0, 48);
@@ -556,7 +562,7 @@ var windowsRegistrations = fn("windowsRegistrations")(function* (env) {
   }
   const missing = BROWSERS.filter((browser) => !registered.has(browser.id));
   const appNames = ["chrome.exe", "firefox.exe", "helium.exe"].filter((exe) => missing.some(({ winExe }) => winExe?.includes(exe)));
-  const appResults = yield* forEach(roots.flatMap(({ hive, view }) => appNames.map((exe) => ({ hive, view, exe }))), ({ hive, view, exe }) => query(`${hive}\\${AppPaths}\\${exe}`, view, true).pipe(map3((stdout) => ({ exe, path: registryExecutable(stdout, env) }))), { concurrency: 4 });
+  const appResults = yield* forEach(roots.flatMap(({ hive, view }) => appNames.map((exe) => ({ hive, view, exe }))), ({ hive, view, exe }) => query(`${hive}\\${AppPaths}\\${exe}`, view, true).pipe(map((stdout) => ({ exe, path: registryExecutable(stdout, env) }))), { concurrency: 4 });
   for (const { exe, path } of appResults) {
     if (path === undefined || win322.basename(path).toLowerCase() !== exe || !(yield* checkFile(path, true, true)))
       continue;
@@ -769,7 +775,7 @@ var linuxDefaultExecutables = fn("linuxDefaultExecutables")(function* (env, cwd)
     ...session,
     tool,
     ...args
-  ], { cwd: home, stdin: "closed" }).pipe(timeoutOption(4000), map3((value) => value._tag === "Some" ? value.value : undefined));
+  ], { cwd: home, stdin: "closed" }).pipe(timeoutOption(4000), map((value) => value._tag === "Some" ? value.value : undefined));
   const result = yield* forEach(WEB_SCHEMES, (scheme) => gen(function* () {
     const specific = settings._tag === "Some" ? yield* query(settings.value, ["get", "default-url-scheme-handler", scheme]) : undefined;
     const result = specific?.exitCode === 0 || mime._tag === "None" ? specific : yield* query(mime.value, ["query", "default", `x-scheme-handler/${scheme}`]);
@@ -934,10 +940,10 @@ var liveHost = {
     },
     catch: (cause) => failed(`cannot start ${spec.command}: ${reason(cause)}`)
   }),
-  devToolsPort: (profile) => tryPromise(() => Bun.file(join(profile, "DevToolsActivePort")).text()).pipe(map3(parseDevToolsActivePort), orElseSucceed(() => {
+  devToolsPort: (profile) => tryPromise(() => Bun.file(join(profile, "DevToolsActivePort")).text()).pipe(map(parseDevToolsActivePort), orElseSucceed(() => {
     return;
   })),
-  answers: (url) => tryPromise(() => fetch(url, { signal: AbortSignal.timeout(1000) })).pipe(map3((response) => response.ok), orElseSucceed(() => false)),
+  answers: (url) => tryPromise(() => fetch(url, { signal: AbortSignal.timeout(1000) })).pipe(map((response) => response.ok), orElseSucceed(() => false)),
   temporaryDirectory: (prefix) => tryPromise({
     try: () => mkdtemp(join(tmpdir(), prefix)),
     catch: (cause) => failed(`cannot create a temporary directory: ${reason(cause)}`)
@@ -950,7 +956,7 @@ var liveHost = {
   signals: acquireRelease(sync3(() => {
     const received = makeUnsafe();
     const handlers = SIGNALS.map(([name, code]) => {
-      const handler = () => void doneUnsafe(received, succeed3(code));
+      const handler = () => void doneUnsafe(received, succeed2(code));
       process.on(name, handler);
       return [name, handler];
     });
@@ -958,7 +964,7 @@ var liveHost = {
   }), ({ handlers }) => sync3(() => {
     for (const [name, handler] of handlers)
       process.off(name, handler);
-  })).pipe(map3(({ received }) => _await(received))),
+  })).pipe(map(({ received }) => _await(received))),
   root: process.getuid?.() === 0
 };
 
@@ -971,7 +977,7 @@ var browseRelaySafe = (port) => callback((resume) => {
   const request = get({ host: "127.0.0.1", port, path: "/version", agent: false }, (reply) => {
     if (reply.statusCode !== 200) {
       reply.destroy();
-      resume(succeed3(false));
+      resume(succeed2(false));
       return;
     }
     let body = "";
@@ -980,20 +986,20 @@ var browseRelaySafe = (port) => callback((resume) => {
       body += part;
       if (body.length > 16384) {
         reply.destroy();
-        resume(succeed3(false));
+        resume(succeed2(false));
       }
     });
-    reply.once("error", () => resume(succeed3(false)));
+    reply.once("error", () => resume(succeed2(false)));
     reply.once("end", () => {
       const decoded = decodeUnknownOption(RelayVersion)(body);
-      resume(succeed3(isSome(decoded) && decoded.value.runtime === "rust"));
+      resume(succeed2(isSome(decoded) && decoded.value.runtime === "rust"));
     });
   });
-  request.once("error", (error) => resume(succeed3(error.code === "ECONNREFUSED")));
+  request.once("error", (error) => resume(succeed2(error.code === "ECONNREFUSED")));
   return sync3(() => {
     request.destroy();
   });
-}).pipe(timeoutOption(800), map3(getOrElse(() => false)));
+}).pipe(timeoutOption(800), map(getOrElse(() => false)));
 var checkLocalBrowseRelay = fn("checkBrowseDesktopRelay")(function* (env, probe, platform = process.platform) {
   const refuse = (message) => new SetupFailure({ message });
   const windows = platform === "win32";
@@ -1034,7 +1040,7 @@ var checkLocalBrowseRelay = fn("checkBrowseDesktopRelay")(function* (env, probe,
     path.join(data, "relays", String(port), "sessions.json")
   ];
   for (const entry of legacyPaths) {
-    const missing = yield* tryPromise(() => fs.lstat(entry)).pipe(match2({
+    const missing = yield* tryPromise(() => fs.lstat(entry)).pipe(match({
       onSuccess: () => false,
       onFailure: ({ cause }) => cause instanceof Error && ("code" in cause) && cause.code === "ENOENT"
     }));
@@ -2049,13 +2055,13 @@ var importFile = (path) => tryPromise({
   try: () => import(pathToFileURL(path).href),
   catch: (cause) => unavailable(`cannot import ${path}`, cause)
 });
-var installedVersion = (directory, name) => tryPromise(() => Bun.file(join2(directory, "node_modules", name, "package.json")).json()).pipe(map3((manifest) => typeof manifest === "object" && manifest !== null && ("version" in manifest) ? manifest.version : undefined), orElseSucceed(() => {
+var installedVersion = (directory, name) => tryPromise(() => Bun.file(join2(directory, "node_modules", name, "package.json")).json()).pipe(map((manifest) => typeof manifest === "object" && manifest !== null && ("version" in manifest) ? manifest.version : undefined), orElseSucceed(() => {
   return;
 }));
-var hasPackages = (directory, packages) => forEach(Object.entries(packages), ([name, version]) => installedVersion(directory, name).pipe(map3((found) => found === version))).pipe(map3((all) => all.every(Boolean)));
+var hasPackages = (directory, packages) => forEach(Object.entries(packages), ([name, version]) => installedVersion(directory, name).pipe(map((found) => found === version))).pipe(map((all) => all.every(Boolean)));
 var installed = (directory, packages, lock) => tryPromise(() => Bun.file(join2(directory, INSTALLED_MARKER)).text()).pipe(orElseSucceed(() => {
   return;
-}), flatMap((marker) => marker === markerText(packages, lock) ? hasPackages(directory, packages) : succeed3(false)));
+}), flatMap((marker) => marker === markerText(packages, lock) ? hasPackages(directory, packages) : succeed2(false)));
 var isSetupTuiModule = (value) => typeof value === "object" && value !== null && ("runSetupTui" in value) && typeof value.runSetupTui === "function";
 var importPackagedTui = (bundle) => gen(function* () {
   const preload = yield* try_({
@@ -2080,13 +2086,13 @@ var privateFolder = (folder, uid, create, home) => gen(function* () {
   const found = yield* tryPromise({
     try: () => lstat(folder),
     catch: (cause) => cause
-  }).pipe(catch_((cause) => errorCode(cause) === "ENOENT" && !create ? succeed3(undefined) : fail3(unavailable(`cannot check ${folder}`, cause))));
+  }).pipe(catch_((cause) => errorCode(cause) === "ENOENT" && !create ? succeed2(undefined) : fail2(unavailable(`cannot check ${folder}`, cause))));
   if (found === undefined || uid === undefined)
     return;
   const refuse = (why) => new TuiUnavailable({
     reason: home !== undefined ? `the cache home ${folder} ${why}; fix it, or point XDG_CACHE_HOME at a folder of yours` : `the cache folder ${folder} ${why}; run chmod 700 on it, or remove it`
   });
-  const target = home !== undefined && found.isSymbolicLink() ? yield* tryPromise(() => stat(folder)).pipe(catch_(() => fail3(refuse("is not a plain directory")))) : found;
+  const target = home !== undefined && found.isSymbolicLink() ? yield* tryPromise(() => stat(folder)).pipe(catch_(() => fail2(refuse("is not a plain directory")))) : found;
   if (target.isSymbolicLink() || !target.isDirectory())
     return yield* refuse("is not a plain directory");
   if (target.uid !== uid)
@@ -2102,12 +2108,12 @@ var namesPrivateGroup = (groupFile, gid, userName) => {
 `).map((line) => line.split(":")).filter((fields) => fields[2] === String(gid));
   return entries.length > 0 && entries.every(([name, , , members = ""]) => name === userName && members.split(",").filter((member) => member !== "").every((member) => member === userName));
 };
-var privateGroup = (gid, userName, groupFile) => (homeGid) => gid === undefined || homeGid !== gid ? succeed3(false) : gen(function* () {
+var privateGroup = (gid, userName, groupFile) => (homeGid) => gid === undefined || homeGid !== gid ? succeed2(false) : gen(function* () {
   const name = userName ?? (yield* try_(() => userInfo().username));
   const text = yield* tryPromise(() => Bun.file(groupFile).text());
   return namesPrivateGroup(text, gid, name);
 }).pipe(orElseSucceed(() => false));
-var writeFresh = (target, text) => acquireUseRelease(succeed3(`${target}.${crypto.randomUUID()}.tmp`), (temporary) => fileSystem2(`cannot write ${target}`, () => writeFile(temporary, text, { flag: "wx", mode: 384 })).pipe(andThen(fileSystem2(`cannot write ${target}`, () => rename(temporary, target)))), (temporary) => promise(() => rm2(temporary, { force: true })));
+var writeFresh = (target, text) => acquireUseRelease(succeed2(`${target}.${crypto.randomUUID()}.tmp`), (temporary) => fileSystem2(`cannot write ${target}`, () => writeFile(temporary, text, { flag: "wx", mode: 384 })).pipe(andThen(fileSystem2(`cannot write ${target}`, () => rename(temporary, target)))), (temporary) => promise(() => rm2(temporary, { force: true })));
 var remove = (path) => promise(() => rm2(path, { recursive: true, force: true }));
 var promote = (temporary, directory, packages, lock) => gen(function* () {
   for (let attempt = 0;attempt < 3; attempt += 1) {
@@ -2122,8 +2128,8 @@ var promote = (temporary, directory, packages, lock) => gen(function* () {
 });
 var STALE_AFTER_MS = 60 * 60 * 1000;
 var newestChange = (path) => gen(function* () {
-  const modified = (entry) => tryPromise(() => lstat(entry)).pipe(map3((found) => found.mtimeMs), orElseSucceed(() => 0));
-  const children = (folder) => tryPromise(() => readdir(folder)).pipe(map3((names) => names.map((name) => join2(folder, name))), orElseSucceed(() => []));
+  const modified = (entry) => tryPromise(() => lstat(entry)).pipe(map((found) => found.mtimeMs), orElseSucceed(() => 0));
+  const children = (folder) => tryPromise(() => readdir(folder)).pipe(map((names) => names.map((name) => join2(folder, name))), orElseSucceed(() => []));
   const inside = [...yield* children(path), ...yield* children(join2(path, "node_modules"))];
   const times = yield* forEach([path, ...inside], modified, { concurrency: 16 });
   return Math.max(...times);
@@ -2226,7 +2232,7 @@ var planBrowse = fn("planBrowse")(function* (env, packageRoot, platform = proces
       profiles,
       receipt: { text: snapshot.text }
     };
-  }).pipe(catchTag("SetupFailure", (error) => succeed3({ state: error.message, runner, next: "none" })));
+  }).pipe(catchTag("SetupFailure", (error) => succeed2({ state: error.message, runner, next: "none" })));
 });
 var browseProfileLabel = ({ browser, profile }) => `${browser}, ${profile}`;
 var targetNeeds = ({ target, guidance }) => `${NAME}: ${target}: ${guidance ?? "verify the browser and its extension manually"}`;
@@ -2384,7 +2390,7 @@ var configureBrowse = fn("configureBrowse")(function* (env, plan, pair, notify =
       present(`${NAME}: ${describeBrowseState(pairing, plan.runner).text}`)
     ]
   };
-}, catchTag("SetupFailure", ({ message }) => succeed3({
+}, catchTag("SetupFailure", ({ message }) => succeed2({
   ok: false,
   lines: [`! ${NAME}: ${message}`]
 })));
@@ -2402,7 +2408,7 @@ var readBrowserPreference = fn("readBrowserPreference")(function* (env) {
     return yield* new SetupFailure({ message: "Invalid HolyAgent browser selection record" });
   return { file, text, browsers: value.browsers };
 });
-var writeBrowserPreference = (preference, browsers) => writeJsonObjectIfUnchanged(preference.file, { browsers }, preference.text, { mode: 384 }).pipe(flatMap((written) => written ? void_ : fail3(new SetupFailure({ message: "Browser selection changed since it was read" }))));
+var writeBrowserPreference = (preference, browsers) => writeJsonObjectIfUnchanged(preference.file, { browsers }, preference.text, { mode: 384 }).pipe(flatMap((written) => written ? void_ : fail2(new SetupFailure({ message: "Browser selection changed since it was read" }))));
 
 var NAME2 = "OpenCode Browse";
 var WAIT_SECONDS = 180;
@@ -2431,7 +2437,7 @@ var terminalBrowseUnavailable = (env, mode, platform = process.platform, kernel 
   return;
 };
 var safeProfile = (profile) => profile !== "." && profile !== ".." && !/[\p{Cc}/\\]/u.test(profile) && profile.trim() === profile;
-var browserProfiles = (env, browser, platform = process.platform) => findBrowseProfiles(env, platform, true).pipe(map3((profiles) => profiles.filter(({ browser: name }) => name === browser)));
+var browserProfiles = (env, browser, platform = process.platform) => findBrowseProfiles(env, platform, true).pipe(map((profiles) => profiles.filter(({ browser: name }) => name === browser)));
 var planTerminalBrowse = fn("planTerminalBrowse")(function* (env, cwd, requested, platform = process.platform, pinnedProfile) {
   if (requested !== undefined && !isBrowserId(requested))
     return yield* failure("use a detected browser id with --browse-browser, for example chrome");
@@ -2517,7 +2523,7 @@ var livePair = (command, args, { cwd, env }) => scoped(gen(function* () {
     }),
     catch: () => failure("could not start the pinned Browse pairing command")
   }), (child) => child.exitCode === null ? stopGroup(child) : void_);
-  return yield* raceFirst(promise(() => child.exited).pipe(timeoutOption((WAIT_SECONDS + 30) * 1000), map3(getOrElse(() => 124))), signal);
+  return yield* raceFirst(promise(() => child.exited).pipe(timeoutOption((WAIT_SECONDS + 30) * 1000), map(getOrElse(() => 124))), signal);
 })).pipe(orElseSucceed(() => 127));
 var liveBrowseDesktop = {
   open: (command, args, { cwd, env }) => gen(function* () {
@@ -2544,7 +2550,7 @@ var liveBrowseDesktop = {
 };
 var label = (plan) => plan.profile === undefined ? plan.name : `${plan.name}, ${plan.profile}`;
 var waitForInstall = (env, target, host, wait) => scoped(gen(function* () {
-  const received = yield* host.signals ?? succeed3(never);
+  const received = yield* host.signals ?? succeed2(never);
   const check = gen(function* () {
     while (true) {
       const installed = (yield* browserProfiles(env, target.name)).find(({ profile, extension }) => profile === target.profile && extension === "enabled");
@@ -2557,7 +2563,7 @@ var waitForInstall = (env, target, host, wait) => scoped(gen(function* () {
 }));
 var runTerminalBrowse = fn("runTerminalBrowse")(function* (env, cwd, packageRoot, requested, expected, notify, host = liveBrowseDesktop, wait = {}) {
   const shell = yield* Shell;
-  const checkLocalRelay = checkLocalBrowseRelay(env, host.probeRelay ?? (() => succeed3(true)));
+  const checkLocalRelay = checkLocalBrowseRelay(env, host.probeRelay ?? (() => succeed2(true)));
   const check = (snapshot, pin) => gen(function* () {
     const current = yield* planTerminalBrowse(env, cwd, requested, process.platform, pin ? snapshot.profile : undefined);
     if (JSON.stringify(current) !== JSON.stringify(snapshot))
@@ -2630,7 +2636,7 @@ var runTerminalBrowse = fn("runTerminalBrowse")(function* (env, cwd, packageRoot
       return yield* host.pair(command, args, processOptions);
     }).pipe(provideService(Shell, shell), catchTag("SetupFailure", ({ message }) => {
       handoffFailure = message;
-      return succeed3(125);
+      return succeed2(125);
     }));
     const result = yield* configureBrowse(env, { ...plan, targets: [{ next: "pair", target: profile }] }, pair, notify);
     if (handoffFailure !== undefined)
@@ -2642,7 +2648,7 @@ var runTerminalBrowse = fn("runTerminalBrowse")(function* (env, cwd, packageRoot
         hint(`${NAME2}: Browse confirms code redemption, not which local profile received it.`)
       ]
     } : result;
-  }).pipe(timeoutOption((WAIT_SECONDS + 55) * 1000 + (expected.next === "extension" ? wait.timeoutMs ?? INSTALL_WAIT_MS : 0)), map3(getOrElse(() => failed2("handoff timed out; pairing was not confirmed"))), catchTag("SetupFailure", ({ message }) => succeed3(failed2(message))));
+  }).pipe(timeoutOption((WAIT_SECONDS + 55) * 1000 + (expected.next === "extension" ? wait.timeoutMs ?? INSTALL_WAIT_MS : 0)), map(getOrElse(() => failed2("handoff timed out; pairing was not confirmed"))), catchTag("SetupFailure", ({ message }) => succeed2(failed2(message))));
   return report;
 });
 
@@ -2798,7 +2804,7 @@ var retiredSkillDigests = {
     "1c6ba40af66ed10b527fd236c236f6b723ae1f60ab71897a49763a4e44120f56"
   ]
 };
-var fail2 = (detail) => new StartupStageError({ detail });
+var fail3 = (detail) => new StartupStageError({ detail });
 var installCodex = "If Codex is already installed, put it on PATH. For a new installation, use the official stable release with `npm install -g @openai/codex@latest`, then rerun setup.";
 var updateCodex = "Check the official release with `npm view @openai/codex@latest version --registry=https://registry.npmjs.org/`. Update through your existing installation channel only if the release is stable and newer than your installed copy.";
 var managedCodexUnavailable = "Use the platform-provided CLI. Do not install or update Codex inside a managed environment.";
@@ -2822,13 +2828,13 @@ var nativeQueries = [
   { path: ["plugin", "list"], flags: ["json", "marketplace"] }
 ];
 var defaultCodexHome = (env, cwd) => resolve(cwd, firstNonEmpty(nativeEnvValue(env, "CODEX_HOME")) ?? join6(nativeUserHome(env), ".codex"));
-var io = (path, perform) => tryPromise({ try: perform, catch: (cause) => fail2(`${path}: ${String(cause)}`) });
-var statOptional = (path) => tryPromise({ try: () => lstat2(path), catch: (cause) => cause }).pipe(catch_((cause) => typeof cause === "object" && cause !== null && ("code" in cause) && cause.code === "ENOENT" ? succeed3(undefined) : fail3(fail2(`${path}: ${String(cause)}`))));
+var io = (path, perform) => tryPromise({ try: perform, catch: (cause) => fail3(`${path}: ${String(cause)}`) });
+var statOptional = (path) => tryPromise({ try: () => lstat2(path), catch: (cause) => cause }).pipe(catch_((cause) => typeof cause === "object" && cause !== null && ("code" in cause) && cause.code === "ENOENT" ? succeed2(undefined) : fail2(fail3(`${path}: ${String(cause)}`))));
 var canonicalProfile = fn("canonicalCodexSetupProfile")(function* (candidate) {
   const target = resolve(candidate);
   const root = yield* statOptional(target);
   if (root !== undefined && !root.isDirectory())
-    return yield* fail2(`Not a real profile directory: ${target}`);
+    return yield* fail3(`Not a real profile directory: ${target}`);
   let ancestor = target;
   const suffix = [];
   while ((yield* statOptional(ancestor)) === undefined) {
@@ -2841,15 +2847,15 @@ var inside = fn("codexSetupPath")(function* (home, relativePath) {
   let path = home;
   const root = yield* statOptional(home);
   if (root !== undefined && !root.isDirectory())
-    return yield* fail2(`Not a real profile directory: ${home}`);
+    return yield* fail3(`Not a real profile directory: ${home}`);
   const pieces = relativePath.split(/[\\/]/);
   if (pieces.some((piece) => piece === "" || piece === "." || piece === ".."))
-    return yield* fail2(`Invalid relative profile path: ${relativePath}`);
+    return yield* fail3(`Invalid relative profile path: ${relativePath}`);
   for (const [i, piece] of pieces.entries()) {
     path = join6(path, piece);
     const entry = yield* statOptional(path);
     if (entry !== undefined && (entry.isSymbolicLink() || i < pieces.length - 1 && !entry.isDirectory()))
-      return yield* fail2(`Not a real profile path: ${path}`);
+      return yield* fail3(`Not a real profile path: ${path}`);
   }
   return path;
 });
@@ -2859,7 +2865,7 @@ var read = fn("codexSetupRead")(function* (home, entry) {
   if (stat === undefined)
     return;
   if (!stat.isFile())
-    return yield* fail2(`Not a regular profile file: ${file}`);
+    return yield* fail3(`Not a regular profile file: ${file}`);
   return yield* io(file, () => readFile(file, "utf8"));
 });
 var checkPluginTree = fn("checkCodexPluginTree")(function* (home, root, expected, complete) {
@@ -2874,24 +2880,24 @@ var checkPluginTree = fn("checkCodexPluginTree")(function* (home, root, expected
     if (stat === undefined && !complete)
       continue;
     if (stat === undefined || !stat.isDirectory())
-      return yield* fail2(`Missing or invalid Codex plugin directory: ${absolute}`);
+      return yield* fail3(`Missing or invalid Codex plugin directory: ${absolute}`);
     const names = yield* io(absolute, () => readdir2(absolute));
     for (const name of names) {
       const file = join6(directory, name);
       if (!allowed.has(file) && !directories.has(file))
-        return yield* fail2(`Kept unowned entry in Codex plugin: ${join6(home, file)}`);
+        return yield* fail3(`Kept unowned entry in Codex plugin: ${join6(home, file)}`);
     }
   }
   if (complete) {
     for (const { path, content } of expected)
       if ((yield* read(home, path)) !== content)
-        return yield* fail2(`Kept modified Codex plugin cache: ${join6(home, path)}`);
+        return yield* fail3(`Kept modified Codex plugin cache: ${join6(home, path)}`);
   }
 });
 var record = (value) => typeof value === "object" && value !== null && !Array.isArray(value) ? Object.fromEntries(Object.entries(value)) : {};
 var parseToml = (content) => try_({
   try: () => record(Bun.TOML.parse(content)),
-  catch: () => fail2("Invalid Codex config.toml; left it unchanged")
+  catch: () => fail3("Invalid Codex config.toml; left it unchanged")
 });
 var same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 var localMarketplacePath = (path, platform) => {
@@ -2918,7 +2924,7 @@ var sameCodexMarketplacePath = (first, second, platform = process.platform) => {
     return false;
   return platform === "win32" ? a.toLowerCase() === b.toLowerCase() : a === b;
 };
-var resolvedLocalPath = (path) => io(path, () => realpath2(path)).pipe(map3((actual) => localMarketplacePath(actual, process.platform)), orElseSucceed(() => {
+var resolvedLocalPath = (path) => io(path, () => realpath2(path)).pipe(map((actual) => localMarketplacePath(actual, process.platform)), orElseSucceed(() => {
   return;
 }));
 var sameResolvedMarketplace = fn("sameResolvedCodexMarketplace")(function* (left, right) {
@@ -2930,7 +2936,7 @@ var sameResolvedMarketplace = fn("sameResolvedCodexMarketplace")(function* (left
   const b = yield* statOptional(right);
   return a !== undefined && b !== undefined && a.isDirectory() && b.isDirectory() && a.ino > 0 && a.ino === b.ino && a.dev === b.dev;
 });
-var receiptFor = (content) => decodeUnknownEffect(Receipt2, { onExcessProperty: "error" })(content).pipe(mapError(() => fail2("Invalid HolyAgent Codex setup receipt; no files changed")));
+var receiptFor = (content) => decodeUnknownEffect(Receipt2, { onExcessProperty: "error" })(content).pipe(mapError(() => fail3("Invalid HolyAgent Codex setup receipt; no files changed")));
 var priorMarketplaceProof = fn("priorCodexMarketplaceProof")(function* (market) {
   const oldHome = dirname4(dirname4(market));
   const expected = join6(oldHome, CODEX_STARTUP_MARKETPLACE);
@@ -3001,7 +3007,7 @@ var priorMarketplaceProof = fn("priorCodexMarketplaceProof")(function* (market) 
 });
 var marketplaceConflict = (source) => {
   const local = typeof source === "string" ? localMarketplacePath(source, process.platform) : undefined;
-  return fail2(`Codex already has a different marketplace named ${CODEX_MARKETPLACE}${local === undefined ? "" : ` at ${local}`}; kept it unchanged. Use a separate --codex-home, or restore the original HolyAgent marketplace and review again.`);
+  return fail3(`Codex already has a different marketplace named ${CODEX_MARKETPLACE}${local === undefined ? "" : ` at ${local}`}; kept it unchanged. Use a separate --codex-home, or restore the original HolyAgent marketplace and review again.`);
 };
 var marketplaceLink = fn("planCodexMarketplaceLink")(function* (registered, target) {
   if (Object.keys(registered).length === 0)
@@ -3032,7 +3038,7 @@ var sourceLine = /^([ \t]*(?:source|"source"|'source')[ \t]*=[ \t]*)(?:"(?:[^"\\
 var relinkMarketplaceConfig = fn("relinkCodexMarketplaceConfig")(function* (text, settings, target) {
   const headers = [...text.matchAll(marketplaceHeader)];
   const header = headers.length === 1 ? headers[0] : undefined;
-  const unsupported = fail2(`Kept ${CODEX_MARKETPLACE} unchanged because the registered source cannot be safely updated in this config.toml format. Use a separate --codex-home.`);
+  const unsupported = fail3(`Kept ${CODEX_MARKETPLACE} unchanged because the registered source cannot be safely updated in this config.toml format. Use a separate --codex-home.`);
   if (header?.index === undefined)
     return yield* unsupported;
   const start = header.index + header[0].length;
@@ -3106,7 +3112,7 @@ var rootOnlyDifferences = (current, wanted) => {
 };
 var checkRootOnlyPolicy = fn("checkCodexSetupPolicy")(function* (current, wanted) {
   if (rootOnlyDifferences(current, wanted).length > 0)
-    return yield* fail2("Existing Codex delegation settings do not match the requested root-only mode. Nothing was written. Review Codex setup in a terminal to keep the existing policy, or provide its original catalog.");
+    return yield* fail3("Existing Codex delegation settings do not match the requested root-only mode. Nothing was written. Review Codex setup in a terminal to keep the existing policy, or provide its original catalog.");
 });
 var explicitDelegationRestriction = (settings) => {
   const agents = record(settings.agents);
@@ -3258,7 +3264,7 @@ var replaceWindowsConfig = fn("replaceWindowsCodexConfig")(function* (path, stag
         return;
       created();
       return handle;
-    }), (handle) => handle === undefined ? succeed3(undefined) : try_(() => {
+    }), (handle) => handle === undefined ? succeed2(undefined) : try_(() => {
       const stage = handleAccess(handle);
       const identity = info(handle);
       if (stage === undefined || identity === undefined || (stage.control & 4096) === 0 || !matchesOriginal(stage))
@@ -3300,11 +3306,11 @@ var replaceProfileText = fn("replaceExistingCodexProfileText")(function* (home, 
   const lockPath = yield* inside(home, delegationLock);
   const path = yield* inside(home, name);
   yield* io(lockPath, () => mkdir3(dirname4(lockPath), { recursive: true, mode: 448 }));
-  yield* acquireUseRelease(io(lockPath, () => open(lockPath, "wx", 384)).pipe(mapError(() => fail2("Could not lock this Codex profile's delegation migration; kept config.toml unchanged."))), () => gen(function* () {
+  yield* acquireUseRelease(io(lockPath, () => open(lockPath, "wx", 384)).pipe(mapError(() => fail3("Could not lock this Codex profile's delegation migration; kept config.toml unchanged."))), () => gen(function* () {
     const original = yield* statOptional(path);
     const windows = process.platform === "win32";
     if (original === undefined || !original.isFile() || original.isSymbolicLink() || original.nlink !== 1 || !windows && (process.getuid?.() !== original.uid || name === "config.toml" && (original.mode & 63) !== 0))
-      return yield* fail2("Could not verify private permissions for this Codex config; kept it unchanged.");
+      return yield* fail3("Could not verify private permissions for this Codex config; kept it unchanged.");
     const next = `${path}.${randomUUID()}.tmp`;
     let created = false;
     const sameFile = () => gen(function* () {
@@ -3314,7 +3320,7 @@ var replaceProfileText = fn("replaceExistingCodexProfileText")(function* (home, 
       return now?.isFile() === true && now.nlink === 1 && now.dev === original.dev && now.ino === original.ino && now.mode === original.mode && now.uid === original.uid && now.gid === original.gid && now.mtimeMs === original.mtimeMs;
     });
     if (!(yield* sameFile()))
-      return yield* fail2("Codex config changed; kept the newer settings.");
+      return yield* fail3("Codex config changed; kept the newer settings.");
     yield* gen(function* () {
       if (!windows) {
         yield* acquireUseRelease(io(next, () => open(next, "wx", 384)), (file) => gen(function* () {
@@ -3327,12 +3333,12 @@ var replaceProfileText = fn("replaceExistingCodexProfileText")(function* (home, 
         yield* io(next, () => chmod(next, original.mode & 511));
       }
       if (!(yield* sameFile()))
-        return yield* fail2("Codex config changed; kept the newer settings.");
+        return yield* fail3("Codex config changed; kept the newer settings.");
       if (!windows) {
         if (retainedBackup !== undefined)
           yield* io(retainedBackup, () => writeFile2(retainedBackup, before, { flag: "wx", mode: 384 }));
         if (!(yield* sameFile()))
-          return yield* fail2(`Codex ${name} changed; kept the newer version.`);
+          return yield* fail3(`Codex ${name} changed; kept the newer version.`);
         yield* io(path, () => rename2(next, path));
         return;
       }
@@ -3351,9 +3357,9 @@ var replaceProfileText = fn("replaceExistingCodexProfileText")(function* (home, 
         if ((yield* read(home, name)) === before)
           yield* io(backup, () => rm3(backup, { force: true }));
         else
-          return yield* fail2(`Windows could not preserve config.toml automatically. The previous file is retained at ${backup}.`);
+          return yield* fail3(`Windows could not preserve config.toml automatically. The previous file is retained at ${backup}.`);
       }
-      return yield* fail2("Windows did not confirm replacement with the existing config access controls; review config.toml before retrying.");
+      return yield* fail3("Windows did not confirm replacement with the existing config access controls; review config.toml before retrying.");
     }).pipe(ensuring(suspend(() => created ? io(next, () => rm3(next, { force: true })).pipe(ignore) : void_)));
   }).pipe(uninterruptible), (lock) => gen(function* () {
     yield* io(lockPath, () => lock.close()).pipe(ignore);
@@ -3366,7 +3372,7 @@ var store = fn("writeOwnedCodexSetupFile")(function* (home, relativePath, expect
   const path = yield* inside(home, relativePath);
   yield* io(path, () => mkdir3(dirname4(path), { recursive: true }));
   if ((yield* read(home, relativePath)) !== expected)
-    return yield* fail2(`Profile changed during setup: ${path}`);
+    return yield* fail3(`Profile changed during setup: ${path}`);
   if (expected === undefined) {
     yield* io(path, () => writeFile2(path, content, { flag: "wx", mode: 384 }));
     return;
@@ -3375,7 +3381,7 @@ var store = fn("writeOwnedCodexSetupFile")(function* (home, relativePath, expect
   yield* io(path, () => writeFile2(next, content, { flag: "wx", mode: 384 }));
   yield* gen(function* () {
     if ((yield* read(home, relativePath)) !== expected)
-      return yield* fail2(`Profile changed during setup: ${path}`);
+      return yield* fail3(`Profile changed during setup: ${path}`);
     yield* io(path, () => rename2(next, path));
   }).pipe(ensuring(io(next, () => rm3(next, { force: true })).pipe(ignore)));
 });
@@ -3383,39 +3389,39 @@ var checkNativeCodex = fn("validateNativeCodexCapabilities")(function* (run, man
   return yield* acquireUseRelease(io(tmpdir2(), () => mkdtemp4(join6(tmpdir2(), "holyagent-codex-probe-"))), (probe) => gen(function* () {
     const release = codexVersion.exec(yield* run(["--version"], probe))?.[1];
     if (release === undefined)
-      return yield* fail2("`codex --version` did not identify the native CLI.");
+      return yield* fail3("`codex --version` did not identify the native CLI.");
     yield* forEach(nativeQueries, ({ path, flags }) => gen(function* () {
       const help = yield* run([...path, "--help"], probe);
       const command = `codex ${path.join(" ")}`;
       const usage = new RegExp(`^Usage: codex(?:\\.exe)? ${path.join(" ")}(?:\\s|$)`, "m");
       if (!usage.test(help))
-        return yield* fail2(`${command} is not available.`);
+        return yield* fail3(`${command} is not available.`);
       for (const flag of flags)
         if (!new RegExp(`(?:^|[ \\t,])--${flag}(?:[ \\t=,]|$)`, "m").test(help))
-          return yield* fail2(`${command} does not support --${flag}.`);
-    })).pipe(mapError(({ detail }) => fail2(`Detected Codex ${release}. ${detail}`)));
+          return yield* fail3(`${command} does not support --${flag}.`);
+    })).pipe(mapError(({ detail }) => fail3(`Detected Codex ${release}. ${detail}`)));
     return release;
-  }), (probe) => io(probe, () => rm3(probe, { recursive: true, force: true })).pipe(ignore)).pipe(mapError((error) => fail2(`Incompatible native Codex CLI. ${error.detail} ${managedCloud ? managedCodexUnavailable : updateCodex}`)));
+  }), (probe) => io(probe, () => rm3(probe, { recursive: true, force: true })).pipe(ignore)).pipe(mapError((error) => fail3(`Incompatible native Codex CLI. ${error.detail} ${managedCloud ? managedCodexUnavailable : updateCodex}`)));
 });
 var setupCodex = fn("setupCodex")(function* (env, options) {
   if (!isAbsolute3(options.home))
-    return yield* fail2("--codex-home must be an absolute path");
+    return yield* fail3("--codex-home must be an absolute path");
   const home = yield* canonicalProfile(options.home);
   if (home === dirname4(home))
-    return yield* fail2("Choose a dedicated Codex profile, not a filesystem root");
+    return yield* fail3("Choose a dedicated Codex profile, not a filesystem root");
   const freshProfile = (yield* statOptional(home)) === undefined;
   const version = options.version ?? CODEX_ASSET_VERSION;
   if (!/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/.test(version))
-    return yield* fail2("Invalid HolyAgent plugin version");
+    return yield* fail3("Invalid HolyAgent plugin version");
   const missingNative = options.managedCloud ? managedCodexUnavailable : installCodex;
   const shell = yield* Shell;
   const native = yield* shell.which("codex", { includeBunBin: true });
   if (!options.dryRun && isNone(native))
-    return yield* fail2(`Codex is not on PATH. Preview does not require it. ${missingNative}`);
+    return yield* fail3(`Codex is not on PATH. Preview does not require it. ${missingNative}`);
   const run = (args, profile = home) => shell.run("codex", args, {
     cwd: homeDirectory(env),
     env: { CODEX_HOME: profile, NO_COLOR: "1" }
-  }).pipe(flatMap((result2) => result2.exitCode === 0 ? succeed3(result2.stdout) : fail3(fail2(`codex ${args.join(" ")} failed (exit ${result2.exitCode}): ${result2.stderr.trim().slice(0, 600)}`))));
+  }).pipe(flatMap((result2) => result2.exitCode === 0 ? succeed2(result2.stdout) : fail2(fail3(`codex ${args.join(" ")} failed (exit ${result2.exitCode}): ${result2.stderr.trim().slice(0, 600)}`))));
   const desired = yield* codexStartupFiles(home, options.catalog, version);
   const legacy = codexMarketplaceFiles().map(({ path, content }) => ({
     path: join6(CODEX_STARTUP_MARKETPLACE, path),
@@ -3423,14 +3429,14 @@ var setupCodex = fn("setupCodex")(function* (env, options) {
   }));
   const config = desired.find(({ path }) => path === "config.toml")?.content;
   if (config === undefined)
-    return yield* fail2("Missing bundled Codex startup configuration");
+    return yield* fail3("Missing bundled Codex startup configuration");
   const beforeConfig = yield* read(home, "config.toml");
   const beforeOverride = yield* read(home, "AGENTS.override.md");
   if (beforeOverride?.trim())
-    return yield* fail2("This profile has an AGENTS.override.md that would hide HolyAgent startup guidance. Kept it unchanged. Use another --codex-home.");
+    return yield* fail3("This profile has an AGENTS.override.md that would hide HolyAgent startup guidance. Kept it unchanged. Use another --codex-home.");
   const settings = beforeConfig === undefined ? {} : yield* parseToml(beforeConfig);
   if (record(settings.features).plugins === false)
-    return yield* fail2("This profile disables Codex plugins ([features] plugins = false). No files changed.");
+    return yield* fail3("This profile disables Codex plugins ([features] plugins = false). No files changed.");
   const rootOnlyPolicy = options.catalog === undefined ? undefined : yield* parseToml(config);
   if (beforeConfig !== undefined && rootOnlyPolicy !== undefined) {
     const policy = yield* result(checkRootOnlyPolicy(settings, rootOnlyPolicy));
@@ -3463,7 +3469,7 @@ var setupCodex = fn("setupCodex")(function* (env, options) {
   const relinkedConfig = link.kind === "relink" && beforeConfig !== undefined ? yield* relinkMarketplaceConfig(beforeConfig, settings, market) : undefined;
   const plugin = record(record(settings.plugins)[CODEX_PLUGIN]);
   if (plugin.enabled === false)
-    return yield* fail2("The HolyAgent Codex plugin is disabled in this profile; left that choice unchanged");
+    return yield* fail3("The HolyAgent Codex plugin is disabled in this profile; left that choice unchanged");
   const beforeReceipt = yield* read(home, receiptFile2);
   const receipt = beforeReceipt === undefined ? { files: {} } : yield* receiptFor(beforeReceipt);
   const legacyEdit = beforeConfig === undefined || rootOnlyPolicy !== undefined ? undefined : yield* managedDelegationEdit(beforeConfig, settings);
@@ -3474,7 +3480,7 @@ var setupCodex = fn("setupCodex")(function* (env, options) {
       repairable = { before: beforeConfig, after: legacyEdit };
   }
   if (options.repairDelegation === true && (repairable === undefined || !options.dryRun && options.expectedPlan === undefined && options.force !== true))
-    return yield* fail2("Review the current receipt-backed Codex delegation repair before applying.");
+    return yield* fail3("Review the current receipt-backed Codex delegation repair before applying.");
   const migration = options.repairDelegation === true || options.force === true ? repairable : undefined;
   const features = record(settings.features);
   const restrictions = [
@@ -3504,9 +3510,9 @@ var setupCodex = fn("setupCodex")(function* (env, options) {
     const edited = before !== undefined && before !== asset.content && beforeDigest !== previousDigest && beforeDigest !== legacySkillDigests.get(asset.path) && before !== legacy.find(({ path }) => path === asset.path)?.content;
     if (asset.path === "AGENTS.md" && before !== undefined && edited) {
       if (options.managedInstructions === undefined && options.force !== true)
-        return yield* fail2("Existing Codex AGENTS.md needs review. Kept it unchanged. Open interactive setup or explicitly use --force.");
+        return yield* fail3("Existing Codex AGENTS.md needs review. Kept it unchanged. Open interactive setup or explicitly use --force.");
       if (!options.dryRun && options.expectedPlan === undefined && options.force !== true)
-        return yield* fail2("Review the existing Codex AGENTS.md before applying.");
+        return yield* fail3("Review the existing Codex AGENTS.md before applying.");
       const replace = options.force === true || options.replaceRootInstructions === true;
       const kept = replace ? undefined : keepRootInstructions(before, asset.content, receipt.files[rootBlockReceipt]);
       return {
@@ -3521,7 +3527,7 @@ var setupCodex = fn("setupCodex")(function* (env, options) {
     }
     const conflict = edited && previousDigest !== undefined && /^[a-f0-9]{64}$/.test(previousDigest) && ownedInstruction(asset, before);
     if (edited && !(conflict && (options.dryRun ? options.managedInstructions === "review" : options.managedInstructions === "replace" && options.expectedPlan !== undefined)))
-      return yield* fail2(`Kept modified or unowned Codex setup file: ${join6(home, asset.path)}`);
+      return yield* fail3(`Kept modified or unowned Codex setup file: ${join6(home, asset.path)}`);
     return {
       ...asset,
       before,
@@ -3541,7 +3547,7 @@ var setupCodex = fn("setupCodex")(function* (env, options) {
       continue;
     const shipped = shippedDigests;
     if (!shipped.includes(digest(content)) || receipt.files[path] !== digest(content))
-      return yield* fail2(`Kept edited or unowned legacy skill ${name}. Review it before migrating.`);
+      return yield* fail3(`Kept edited or unowned legacy skill ${name}. Review it before migrating.`);
     retired.push({ path, content });
   }
   const beforePlugin = [...pluginAssets, ...retired];
@@ -3583,7 +3589,7 @@ var setupCodex = fn("setupCodex")(function* (env, options) {
     assets.map(({ path, before, content }) => [path, before, content])
   ]));
   if (options.expectedPlan !== undefined && options.expectedPlan !== fingerprint)
-    return yield* fail2("The Codex profile changed after review. Open setup and review it again.");
+    return yield* fail3("The Codex profile changed after review. Open setup and review it again.");
   const lines = [
     `~ Codex home: ${home}`,
     ...options.dryRun && retired.length > 0 ? ["+ Codex skills: would move unchanged, receipt-backed legacy skills to recovery backups"] : [],
@@ -3642,7 +3648,7 @@ var setupCodex = fn("setupCodex")(function* (env, options) {
       ...managedConflicts.length > 0 ? { managedConflicts } : {}
     };
   if (migration !== undefined && (yield* statOptional(yield* inside(home, delegationLock))) !== undefined)
-    return yield* fail2("Could not lock this Codex profile's delegation migration; kept config.toml unchanged.");
+    return yield* fail3("Could not lock this Codex profile's delegation migration; kept config.toml unchanged.");
   const backups = [];
   let rootWrite;
   let relinked = false;
@@ -3651,13 +3657,13 @@ var setupCodex = fn("setupCodex")(function* (env, options) {
   const verifyActiveMarketplace = fn("verifyActiveCodexMarketplace")(function* () {
     const liveConfig = yield* read(home, "config.toml");
     if (liveConfig === undefined)
-      return yield* fail2("Codex config.toml disappeared during setup.");
+      return yield* fail3("Codex config.toml disappeared during setup.");
     const liveSettings = yield* parseToml(liveConfig);
     const active = record(record(liveSettings.marketplaces)[CODEX_MARKETPLACE]);
     if ((yield* marketplaceLink(active, market)).kind !== "keep")
-      return yield* fail2("The active Codex marketplace source changed during setup. Review it again.");
+      return yield* fail3("The active Codex marketplace source changed during setup. Review it again.");
     if (record(liveSettings.features).plugins === false || record(record(liveSettings.plugins)[CODEX_PLUGIN]).enabled === false)
-      return yield* fail2("The HolyAgent plugin is now disabled. Setup kept that choice unchanged.");
+      return yield* fail3("The HolyAgent plugin is now disabled. Setup kept that choice unchanged.");
     if (rootOnlyPolicy !== undefined)
       yield* checkRootOnlyPolicy(liveSettings, rootOnlyPolicy);
     yield* checkPluginTree(home, sourceRoot, pluginAssets, true);
@@ -3668,9 +3674,9 @@ var setupCodex = fn("setupCodex")(function* (env, options) {
       run: gen(function* () {
         nativeRelease = yield* checkNativeCodex(run, options.managedCloud);
         if (migration !== undefined && !verifiedRootOnly(nativeRelease))
-          return yield* fail2(`Config repair needs stable Codex ${verifiedRootOnlyRelease} or newer; no profile files were changed.`);
+          return yield* fail3(`Config repair needs stable Codex ${verifiedRootOnlyRelease} or newer; no profile files were changed.`);
         if (rootOnlyPolicy !== undefined && !verifiedRootOnly(nativeRelease))
-          return yield* fail2(`Codex ${nativeRelease} supports plugin setup, but native root-only delegation needs stable Codex ${verifiedRootOnlyRelease} or newer. Remove --root-only-catalog to keep this profile's native delegation settings. No profile files were changed.`);
+          return yield* fail3(`Codex ${nativeRelease} supports plugin setup, but native root-only delegation needs stable Codex ${verifiedRootOnlyRelease} or newer. Remove --root-only-catalog to keep this profile's native delegation settings. No profile files were changed.`);
         lines.push(`= Codex CLI ${nativeRelease}: marketplace and plugin commands verified`);
       })
     },
@@ -3678,11 +3684,11 @@ var setupCodex = fn("setupCodex")(function* (env, options) {
       label: "Codex profile files",
       run: gen(function* () {
         if ((yield* canonicalProfile(options.home)) !== home || freshProfile && (yield* statOptional(home)) !== undefined || (yield* read(home, "config.toml")) !== beforeConfig || (yield* read(home, "AGENTS.override.md")) !== beforeOverride || (yield* read(home, receiptFile2)) !== beforeReceipt || !same(yield* marketplaceLink(registered, market), link))
-          return yield* fail2(`Profile changed during setup: ${join6(home, "config.toml")}`);
+          return yield* fail3(`Profile changed during setup: ${join6(home, "config.toml")}`);
         if (options.expectedPlan !== undefined) {
           for (const asset of assets)
             if ((yield* read(home, asset.path)) !== asset.before)
-              return yield* fail2(`Profile changed during setup: ${join6(home, asset.path)}. Review it again.`);
+              return yield* fail3(`Profile changed during setup: ${join6(home, asset.path)}. Review it again.`);
         }
         if (retired.length > 0)
           yield* checkPluginTree(home, sourceRoot, beforePlugin, false);
@@ -3692,19 +3698,19 @@ var setupCodex = fn("setupCodex")(function* (env, options) {
           const backup = yield* inside(home, backupRelative);
           yield* io(backup, () => mkdir3(dirname4(backup), { recursive: true, mode: 448 }));
           if ((yield* read(home, asset.path)) !== asset.content)
-            return yield* fail2("The legacy skill changed. Review it before migrating.");
+            return yield* fail3("The legacy skill changed. Review it before migrating.");
           yield* gen(function* () {
             yield* io(legacyPath, () => rename2(legacyPath, backup));
             const removed = yield* gen(function* () {
               if ((yield* read(home, backupRelative)) !== asset.content)
-                return yield* fail2("The legacy skill was edited during migration.");
+                return yield* fail3("The legacy skill was edited during migration.");
               yield* io(legacyPath, () => rmdir(dirname4(legacyPath)));
             }).pipe(result);
             if (removed._tag === "Failure") {
               const restored = yield* io(legacyPath, () => linkFile(backup, legacyPath)).pipe(result);
               if (restored._tag === "Success")
                 yield* io(backup, () => rm3(backup)).pipe(ignore);
-              return yield* fail2(`The legacy skill directory changed. Review it and recovery backup ${backup}.`);
+              return yield* fail3(`The legacy skill directory changed. Review it and recovery backup ${backup}.`);
             }
           }).pipe(uninterruptible);
           backups.push(backup);
@@ -3757,14 +3763,14 @@ var setupCodex = fn("setupCodex")(function* (env, options) {
         run: gen(function* () {
           if (relinkedConfig !== undefined) {
             if (!same(yield* marketplaceLink(registered, market), link))
-              return yield* fail2("The previous HolyAgent marketplace changed. Review setup again.");
+              return yield* fail3("The previous HolyAgent marketplace changed. Review setup again.");
             yield* gen(function* () {
               yield* store(home, "config.toml", beforeConfig, relinkedConfig);
               relinked = true;
             }).pipe(uninterruptible);
             return;
           }
-          yield* decodeUnknownEffect(fromJsonString(MarketplaceResult))(yield* run(["plugin", "marketplace", "add", market, "--json"])).pipe(mapError(() => fail2("Codex did not confirm the expected marketplace")));
+          yield* decodeUnknownEffect(fromJsonString(MarketplaceResult))(yield* run(["plugin", "marketplace", "add", market, "--json"])).pipe(mapError(() => fail3("Codex did not confirm the expected marketplace")));
         })
       }
     ] : [],
@@ -3774,16 +3780,16 @@ var setupCodex = fn("setupCodex")(function* (env, options) {
         if (install) {
           yield* reportSetupActivity(`Installing ${CODEX_PLUGIN} ${version}`);
           yield* verifyActiveMarketplace();
-          const result2 = yield* decodeUnknownEffect(fromJsonString(PluginResult))(yield* run(["plugin", "add", CODEX_PLUGIN, "--json"])).pipe(mapError(() => fail2("Codex did not confirm the expected plugin")));
+          const result2 = yield* decodeUnknownEffect(fromJsonString(PluginResult))(yield* run(["plugin", "add", CODEX_PLUGIN, "--json"])).pipe(mapError(() => fail3("Codex did not confirm the expected plugin")));
           if (result2.version !== version)
-            return yield* fail2(`Codex installed version ${result2.version}, expected ${version}`);
+            return yield* fail3(`Codex installed version ${result2.version}, expected ${version}`);
           yield* checkPluginTree(home, cache, expectedCache, true);
         }
         yield* reportSetupActivity(`Checking enabled version ${version}`);
         yield* verifyActiveMarketplace();
-        const list = yield* decodeUnknownEffect(fromJsonString(PluginList))(yield* run(["plugin", "list", "--marketplace", CODEX_MARKETPLACE, "--json"])).pipe(mapError(() => fail2("Codex did not report enabled plugins for this profile")));
+        const list = yield* decodeUnknownEffect(fromJsonString(PluginList))(yield* run(["plugin", "list", "--marketplace", CODEX_MARKETPLACE, "--json"])).pipe(mapError(() => fail3("Codex did not report enabled plugins for this profile")));
         if (!list.installed.some((item) => item.pluginId === CODEX_PLUGIN && item.enabled && item.version === version))
-          return yield* fail2(`Codex did not report ${CODEX_PLUGIN} enabled at ${version}`);
+          return yield* fail3(`Codex did not report ${CODEX_PLUGIN} enabled at ${version}`);
         lines.push(`= Codex plugin: enabled at ${version} in this local profile (verified)`);
       })
     },
@@ -3822,7 +3828,7 @@ var setupCodex = fn("setupCodex")(function* (env, options) {
     }
     if (backups.length > 0)
       detail.push(`Backups: ${backups.join(", ")}`);
-    return yield* fail2(detail.join(`
+    return yield* fail3(detail.join(`
 `));
   })));
   return { ok: true, lines, fingerprint };
@@ -3928,7 +3934,7 @@ var saveSetupResult = fn("saveSetupResult")(function* (report, dryRun, env) {
       return writeFile3(file, contents, { flag: "wx", mode: 384 }).then(() => file);
     }),
     catch: (cause) => cause instanceof Error ? cause.message : String(cause)
-  }).pipe(match2({
+  }).pipe(match({
     onFailure: (failure) => new SetupResult(title, sections, code, undefined, failure),
     onSuccess: (file) => new SetupResult(title, sections, code, file)
   }));
@@ -4247,7 +4253,7 @@ var t3Offer = fn("t3Offer")(function* (env, cwd, options) {
   const preview = yield* previewT3Settings(env, cwd, {
     ...DEFAULT_CHOICES,
     config: options.config
-  }).pipe(catchTag("SetupFailure", () => succeed3(undefined)));
+  }).pipe(catchTag("SetupFailure", () => succeed2(undefined)));
   return preview === undefined || "line" in preview ? undefined : preview;
 });
 var capabilityOffers = (form, definitions = CAPABILITIES) => definitions.map((capability) => ({
@@ -4387,13 +4393,13 @@ var runInteractive = fn("runInteractive")(function* (options) {
   const explicit = options.browse?.executable;
   const manual = browse === undefined || explicit === undefined ? undefined : yield* checkBrowserExecutable(options.env, explicit);
   const browsers = manual === undefined ? detected : [...detected.filter(({ id }) => id !== manual.id), manual];
-  const preference = browse === undefined ? undefined : yield* readBrowserPreference(options.env).pipe(catchTag("SetupFailure", (error) => succeed3(error)));
+  const preference = browse === undefined ? undefined : yield* readBrowserPreference(options.env).pipe(catchTag("SetupFailure", (error) => succeed2(error)));
   const defaultBrowser = preference !== undefined && !(preference instanceof SetupFailure) && preference.browsers === undefined ? yield* systemDefaultBrowser(options.env, options.cwd, detected) : undefined;
   const initialBrowsers = preference === undefined ? undefined : preference instanceof SetupFailure ? [] : preference.browsers ?? (defaultBrowser === undefined ? [] : [defaultBrowser]);
   const codexHandoff = detectDesktop ? yield* detectCodexBrowserHandoff(options.env, detected, desktopOptions) : undefined;
   const desktop = codexHandoff?.desktop;
   const load = options.load ?? (options.t3Workflow ? () => loadPackagedSetupTui() : (env, notify) => loadSetupTui(env, { notify }));
-  const loaded = yield* load(options.env, options.notify).pipe(catchTag("TuiUnavailable", (error) => succeed3(error)));
+  const loaded = yield* load(options.env, options.notify).pipe(catchTag("TuiUnavailable", (error) => succeed2(error)));
   const fail = options.t3Workflow ? stopped : fallback;
   if (loaded instanceof TuiUnavailable)
     return fail(`unavailable (${loaded.reason})`);
@@ -4561,7 +4567,7 @@ var runInteractive = fn("runInteractive")(function* (options) {
       if (needsProvider(choices)) {
         ++reviewSequence;
         reviewedChoices = undefined;
-        return yield* fail3(noProvider());
+        return yield* fail2(noProvider());
       }
       const sequence = ++reviewSequence;
       const plan = browseFor(choices);
@@ -4580,14 +4586,14 @@ var runInteractive = fn("runInteractive")(function* (options) {
         reviewedChoices = undefined;
         const targets = selectionOf(choices);
         if (targets.length === 0)
-          return yield* fail3(new Error("Enable at least one available harness."));
+          return yield* fail2(new Error("Enable at least one available harness."));
         if (targets.includes("pi") && !piAvailable)
-          return yield* fail3(new Error("Pi is not available for setup here."));
+          return yield* fail2(new Error("Pi is not available for setup here."));
         if (targets.includes("codex") && combined.codexHome === undefined)
-          return yield* fail3(new Error("Codex setup is not available here."));
+          return yield* fail2(new Error("Codex setup is not available here."));
         const handoff = requestedHandoff(choices);
         const changed = changedSwitches(initialSwitches, choices.capabilities);
-        const plans = yield* forEach(targets, (target, index) => previewRegistration(combined.run(target, withProviderChanges(choices), changed, true, index > 0, true)).pipe(map3(({ report, registration }) => ({
+        const plans = yield* forEach(targets, (target, index) => previewRegistration(combined.run(target, withProviderChanges(choices), changed, true, index > 0, true)).pipe(map(({ report, registration }) => ({
           target,
           registration,
           conflicts: [
@@ -4612,7 +4618,7 @@ var runInteractive = fn("runInteractive")(function* (options) {
         }))));
         const error = plans.find((plan) => !plan.ok);
         if (error !== undefined)
-          return yield* fail3(new Error(`${error.name}: ${error.lines.filter((entry) => entry.startsWith("!")).join(" ") || "preflight failed"}`));
+          return yield* fail2(new Error(`${error.name}: ${error.lines.filter((entry) => entry.startsWith("!")).join(" ") || "preflight failed"}`));
         const registration = plans.find(({ target }) => target === "pi")?.registration;
         const conflicts = plans.flatMap((plan) => plan.conflicts);
         if (sequence === reviewSequence) {
@@ -4639,7 +4645,7 @@ var runInteractive = fn("runInteractive")(function* (options) {
         reviewedChoices = undefined;
         const { report, registration } = yield* previewRegistration(options.previewPi(chosen, changedSwitches(initialSwitches, choices.capabilities)));
         if (!report.ok)
-          return yield* fail3(failedReport(report));
+          return yield* fail2(failedReport(report));
         if (sequence === reviewSequence) {
           reviewedChoices = choices;
           reviewedPi = registration;
@@ -4664,7 +4670,7 @@ var runInteractive = fn("runInteractive")(function* (options) {
         ...config === undefined ? {} : { config }
       });
       if (preview !== undefined && (next === undefined || ("line" in next)))
-        return yield* fail3(new Error("the T3 settings step has nothing to do any more"));
+        return yield* fail2(new Error("the T3 settings step has nothing to do any more"));
       if (sequence === reviewSequence)
         reviewedChoices = choices;
       return {
@@ -4674,13 +4680,13 @@ var runInteractive = fn("runInteractive")(function* (options) {
     })),
     apply: (choices, signal, reportProgress) => {
       if (reviewedCodexDecisionPending)
-        return runPromise(fail3(new Error("Choose how to resolve the Codex delegation conflict before applying.")));
+        return runPromise(fail2(new Error("Choose how to resolve the Codex delegation conflict before applying.")));
       if (needsProvider(choices))
-        return runPromise(fail3(noProvider()));
+        return runPromise(fail2(noProvider()));
       const chosen = withProviderChanges(choices);
       const browserChanges = browserSelectionToSave(choices);
       if ((combined !== undefined || options.previewPi !== undefined || chosen.piProviders !== undefined || browserChanges !== undefined || choices.browseSetup === true && browseFor(choices)?.action !== undefined) && reviewedChoices !== choices)
-        return runPromise(fail3(new Error("Review the current harness selection before applying.")));
+        return runPromise(fail2(new Error("Review the current harness selection before applying.")));
       const registration = reviewedChoices === choices ? reviewedPi : undefined;
       const codexConflict = reviewedChoices === choices && reviewedCodexConflict;
       const keepPi = registration !== undefined && choices.keepManagedConflicts === true;
@@ -4699,21 +4705,21 @@ var runInteractive = fn("runInteractive")(function* (options) {
       const targets = selectionOf(choices).filter((target) => !(target === "pi" && keepPi) && !(target === "codex" && keepCodex));
       const validate = gen(function* () {
         if (!keepPi && browserChanges !== undefined && preference instanceof SetupFailure)
-          return yield* fail3(new Error("The saved HolyAgent browser selection is invalid. It was not changed."));
+          return yield* fail2(new Error("The saved HolyAgent browser selection is invalid. It was not changed."));
         if (!keepPi) {
           const preview = combined === undefined ? options.previewPi?.(chosen, changed, true) : targets.includes("pi") ? combined.run("pi", chosen, changed, true, false, true, true) : undefined;
           if (preview !== undefined) {
             const current = yield* previewRegistration(preview);
             if (!current.report.ok)
-              return yield* fail3(failedReport(current.report));
+              return yield* fail2(failedReport(current.report));
             if (current.registration?.fingerprint !== replacement?.fingerprint)
-              return yield* fail3(new Error("The Pi package plan changed. Review it again before applying."));
+              return yield* fail2(new Error("The Pi package plan changed. Review it again before applying."));
           }
         }
         if (combined !== undefined && targets.includes("codex") && (codexConflict || targets.length > 1)) {
           const current = yield* combined.run("codex", chosen, changed, true, false, false, true);
           if (!current.ok)
-            return yield* fail3(failedReport(current));
+            return yield* fail2(failedReport(current));
         }
       });
       const authorizedPi = (run) => replacement === undefined ? run : run.pipe(provideService(PiRegistrationReview, { expected: replacement.fingerprint }));
@@ -4721,14 +4727,14 @@ var runInteractive = fn("runInteractive")(function* (options) {
         ...harness === undefined ? {} : { harness },
         phase: phase.activity === undefined ? phase : { ...phase, activity: plain(phase.activity) }
       })));
-      const applySingle = keepPi ? succeed3({ ok: true, lines: [skippedConflicts("pi")] }) : observed(authorizedPi(options.apply(chosen, changed, replacement !== undefined)));
+      const applySingle = keepPi ? succeed2({ ok: true, lines: [skippedConflicts("pi")] }) : observed(authorizedPi(options.apply(chosen, changed, replacement !== undefined)));
       return runPromise(validate.pipe(andThen(combined === undefined ? applySingle : forEach(targets, (target, index) => {
         const harness = { index: index + 1, total: targets.length, label: label(target) };
         const replace = target === "pi" && replacement !== undefined;
         const run = combined.run(target, chosen, changed, options.dryRun, index > 0, replace);
         const perform = observed(replace ? authorizedPi(run) : run, harness);
         return sync3(() => reportProgress?.({ harness })).pipe(andThen(perform));
-      }).pipe(map3((reports) => ({
+      }).pipe(map((reports) => ({
         ok: reports.every(({ ok }) => ok),
         lines: [
           ...keepPi ? [skippedConflicts("pi")] : [],
@@ -4737,18 +4743,18 @@ var runInteractive = fn("runInteractive")(function* (options) {
         ]
       })))), flatMap((report) => {
         if (!report.ok || options.dryRun || keepPi || browserChanges === undefined || preference === undefined || preference instanceof SetupFailure)
-          return succeed3(report);
-        return writeBrowserPreference(preference, browserChanges).pipe(map3(() => ({
+          return succeed2(report);
+        return writeBrowserPreference(preference, browserChanges).pipe(map(() => ({
           ...report,
           lines: [...report.lines, added("Browser selection saved")]
-        })), catchTag("SetupFailure", () => succeed3({
+        })), catchTag("SetupFailure", () => succeed2({
           ok: false,
           lines: [
             ...report.lines,
             "! Browser selection could not be saved. Existing selection was not replaced."
           ]
         })));
-      }), map3((report) => {
+      }), map((report) => {
         if (report.ok && handoff !== undefined && !options.dryRun)
           stagedHandoff = handoff;
         const lines = [
@@ -4817,8 +4823,8 @@ var runInteractive = fn("runInteractive")(function* (options) {
   })), catch_((cause) => {
     const detail = oneLine2(cause);
     if (applyStarted)
-      return succeed3(stopped(`failed (${detail})`, true));
-    return succeed3(fail(`failed to start (${detail})`));
+      return succeed2(stopped(`failed (${detail})`, true));
+    return succeed2(fail(`failed to start (${detail})`));
   }));
 });
 var oneLine2 = (cause) => (cause instanceof Error ? cause.message : String(cause)).trim().split(`
@@ -4852,7 +4858,7 @@ var CLAUDE_USAGE = "setup claude [--scope user|project|local] [--undo] [--dry-ru
 var PI_USAGE = SETUP_USAGE.replace(" [--subagent-cache-ttl 1h|5m]", "").replace(CLAUDE_CHOICE_USAGE, "").replace("[--no-tui]", "[--no-tui|--non-interactive] [--no-open-browse|--browse-browser <id>] [--android-sdk-tools-zip <absolute-file>]");
 var CODEX_USAGE = "setup codex [--codex-home <absolute-directory>] [--root-only-catalog <absolute-file>] [--force|-f] [--form headless|normal] [--dry-run] [--non-interactive] [--skip-ctx7]";
 var PublicManifest = Struct({ name: Literal("holyagent"), version: String2 });
-var installedVersion2 = (installedPackageRoot) => installedPackageRoot === undefined ? succeed3(undefined) : tryPromise(() => Bun.file(join8(installedPackageRoot, "package.json")).json()).pipe(flatMap(decodeUnknownEffect(PublicManifest)), map3(({ version }) => Bun.semver.satisfies(version, version) ? version : undefined), orElseSucceed(() => {
+var installedVersion2 = (installedPackageRoot) => installedPackageRoot === undefined ? succeed2(undefined) : tryPromise(() => Bun.file(join8(installedPackageRoot, "package.json")).json()).pipe(flatMap(decodeUnknownEffect(PublicManifest)), map(({ version }) => Bun.semver.satisfies(version, version) ? version : undefined), orElseSucceed(() => {
   return;
 }));
 var codexPlan = (args, env, cwd, installedPackageRoot, dryRun, expectedPlan, managedInstructions, delegation, rootInstructions, skipSharedPrerequisites = false, managedCloud = false) => gen(function* () {
@@ -4904,7 +4910,7 @@ var codexPlan = (args, env, cwd, installedPackageRoot, dryRun, expectedPlan, man
     lines: [...reviewed.lines, ...ctx7],
     ok: !ctx7.some((line) => line.startsWith("! "))
   };
-}).pipe(provide(shellLive(process.platform === "win32" ? Object.fromEntries(Object.entries(env).filter(([key]) => key.toUpperCase() !== "CODEX_HOME")) : env)), catch_((error) => succeed3({ ok: false, lines: [`! Codex setup: ${error.detail}`] })));
+}).pipe(provide(shellLive(process.platform === "win32" ? Object.fromEntries(Object.entries(env).filter(([key]) => key.toUpperCase() !== "CODEX_HOME")) : env)), catch_((error) => succeed2({ ok: false, lines: [`! Codex setup: ${error.detail}`] })));
 var reviewedCodexPlan = (args, env, cwd, installedPackageRoot) => {
   let fingerprint;
   let generation = 0;
@@ -4951,7 +4957,7 @@ var codexCommand = {
   run: ({ args, env, cwd, installedPackageRoot, terminal, setupTui, emit }) => gen(function* () {
     const dryRun = booleanFlag(args, "dry-run");
     const form = yield* formOf(args, env, CODEX_USAGE);
-    const direct = () => codexPlan(args, env, cwd, installedPackageRoot, dryRun).pipe(map3(printed));
+    const direct = () => codexPlan(args, env, cwd, installedPackageRoot, dryRun).pipe(map(printed));
     if (dryRun || booleanFlag(args, "no-tui") || booleanFlag(args, "non-interactive") || form.form === "headless" && form.source === "flag")
       return yield* direct();
     const plan = reviewedCodexPlan(args, env, cwd, installedPackageRoot);
@@ -5004,7 +5010,7 @@ var claudeChoices = fn("claudeChoices")(function* (args, usage) {
   };
 });
 var capabilitySwitches = fn("capabilitySwitches")(function* (args, usage) {
-  const entries = yield* forEach(CAPABILITIES, (capability) => switchFlag(args, capability.name, usage).pipe(map3((value) => value === undefined ? [] : [[capability.feature, value]])));
+  const entries = yield* forEach(CAPABILITIES, (capability) => switchFlag(args, capability.name, usage).pipe(map((value) => value === undefined ? [] : [[capability.feature, value]])));
   const choices = Object.fromEntries(entries.flat());
   return choices;
 });
@@ -5065,7 +5071,7 @@ var setupCommand = (target, usage = INTERNAL_USAGE) => {
       installedPackageRoot,
       surface
     }) => gen(function* () {
-      const resolved = yield* resolveScope(stringFlag(args, "scope"), usage, cwd, target === "pi" || target === undefined && t3Workflow).pipe(catchTag("SetupFailure", (error) => succeed3(error)));
+      const resolved = yield* resolveScope(stringFlag(args, "scope"), usage, cwd, target === "pi" || target === undefined && t3Workflow).pipe(catchTag("SetupFailure", (error) => succeed2(error)));
       if (resolved instanceof SetupFailure) {
         return printed({ lines: [`! scope: ${resolved.message}`], ok: false });
       }
@@ -5163,7 +5169,7 @@ var setupCommand = (target, usage = INTERNAL_USAGE) => {
             ...report.lines
           ]
         };
-      }).pipe(provide(shellLive(env)), catch_((error) => succeed3({ lines: [`! setup: ${error.message}`], ok: false })));
+      }).pipe(provide(shellLive(env)), catch_((error) => succeed2({ lines: [`! setup: ${error.message}`], ok: false })));
       if (target === "claude")
         return printed(yield* apply(flagged, capabilities));
       const reviewedCodex = reviewedCodexPlan(args, env, cwd, installedPackageRoot);
@@ -5207,7 +5213,7 @@ var setupCommand = (target, usage = INTERNAL_USAGE) => {
         ...surface === "public" && target === undefined ? {
           combined: {
             codexHome: stringFlag(args, "codex-home") ?? defaultCodexHome(env, cwd),
-            run: (harness, choices, chosen, dryRun, skipSharedPrerequisites, replacePiRegistration, checkReviewedPlan) => harness === "codex" ? reviewedCodex(dryRun, checkReviewedPlan, choices, skipSharedPrerequisites).pipe(map3((report) => ({
+            run: (harness, choices, chosen, dryRun, skipSharedPrerequisites, replacePiRegistration, checkReviewedPlan) => harness === "codex" ? reviewedCodex(dryRun, checkReviewedPlan, choices, skipSharedPrerequisites).pipe(map((report) => ({
               ...report,
               lines: [hint("Setup harness: Codex"), ...report.lines]
             }))) : apply(choices, chosen, [hint(`Setup harness: ${harness === "pi" ? "Pi" : "Claude Code"}`)], {
@@ -5239,14 +5245,14 @@ var setupCommand = (target, usage = INTERNAL_USAGE) => {
         }));
         const pi = config?.written.pi;
         if (config?.config.pi.enable === true && pi?.provider === undefined && pi?.providers === undefined && !Object.values(pi?.routes ?? {}).some((route) => route.provider !== undefined)) {
-          const selectedProfile = yield* configuredPiProfile().pipe(catchTag("SetupFailure", (error) => succeed3(error)));
+          const selectedProfile = yield* configuredPiProfile().pipe(catchTag("SetupFailure", (error) => succeed2(error)));
           if (selectedProfile instanceof SetupFailure)
             return printed({ ok: false, lines: [`! Pi profile: ${selectedProfile.message}`] });
           const piEnv = withT3PiProfile(env, selectedProfile);
           const checked = yield* result(verifyPiAgentDirectory(piEnv, cwd));
           if (checked._tag === "Failure")
             return printed({ ok: false, lines: [`! Pi profile: ${checked.failure.message}`] });
-          const previous = yield* forEach(piPresenceFiles(piEnv, cwd, resolved.scope), piSettingsSources).pipe(map3((sources) => sources.flat().some(isHolyagentSource)), catchTag("SetupFailure", (error) => succeed3(error)));
+          const previous = yield* forEach(piPresenceFiles(piEnv, cwd, resolved.scope), piSettingsSources).pipe(map((sources) => sources.flat().some(isHolyagentSource)), catchTag("SetupFailure", (error) => succeed2(error)));
           if (previous instanceof SetupFailure || !previous)
             return printed({
               ok: false,
@@ -5272,7 +5278,7 @@ var setupCommand = (target, usage = INTERNAL_USAGE) => {
         const plan = yield* planTerminalBrowse(env, cwd, browseBrowser);
         return yield* runTerminalBrowse(env, cwd, installedPackageRoot, browseBrowser, plan, (line) => emit(`${line.trimEnd()}
 `), undefined, { reopenPaired: booleanFlag(args, "open-browse") });
-      }).pipe(catchTag("SetupFailure", ({ message }) => succeed3({ ok: true, lines: [hint(`OpenCode Browse pending: ${message}`)] })), provide(Shell.live(env)));
+      }).pipe(catchTag("SetupFailure", ({ message }) => succeed2({ ok: true, lines: [hint(`OpenCode Browse pending: ${message}`)] })), provide(Shell.live(env)));
       return printed({ ok: handoff.ok, lines: [...report.lines, ...handoff.lines] });
     }).pipe(provide(shellLive(env)))
   };
@@ -5295,7 +5301,7 @@ var SETUP_COMMANDS = [
     stateless: true,
     positionals: 0,
     run: ({ args, env, cwd, t3Workflow }) => gen(function* () {
-      const resolved = yield* resolveScope(stringFlag(args, "scope"), DOCTOR_USAGE, cwd, t3Workflow).pipe(catchTag("SetupFailure", (error) => succeed3(error)));
+      const resolved = yield* resolveScope(stringFlag(args, "scope"), DOCTOR_USAGE, cwd, t3Workflow).pipe(catchTag("SetupFailure", (error) => succeed2(error)));
       if (resolved instanceof SetupFailure) {
         return printed({ lines: [fail("scope", resolved.message)], ok: false });
       }

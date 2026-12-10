@@ -6,6 +6,7 @@ import { COMMANDS } from "./commands.ts"
 import { type Profile, type Result, runWith } from "./engine.ts"
 import { publicCommandHelp } from "./public-help.ts"
 import { PUBLIC_MAINTENANCE_COMMANDS } from "./public-maintenance.ts"
+import { SETTINGS_COMMANDS } from "./settings.ts"
 import { PUBLIC_SETUP_COMMANDS, SETUP_COMMANDS } from "./setup.ts"
 import type { Command } from "./types.ts"
 import type { CliSurface, Host } from "./types.ts"
@@ -21,6 +22,7 @@ const publicCommands: ReadonlyArray<Command> = [
     notes: hostDoctor.notes.filter((note) => !/internal Claude|claude\.ai cloud/.test(note)),
   },
   ...PUBLIC_MAINTENANCE_COMMANDS,
+  ...SETTINGS_COMMANDS,
 ]
 
 const profiles: Readonly<Record<CliSurface, Profile>> = {

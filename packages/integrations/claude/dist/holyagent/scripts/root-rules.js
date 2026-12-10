@@ -2982,6 +2982,7 @@ var catchIf = /* @__PURE__ */ dual((args) => isEffect(args[0]), (self, predicate
   return f(error.success);
 }));
 var mapError = /* @__PURE__ */ dual(2, (self, f) => catchCauseUnary(self, (cause) => failCause(causeMap(cause, f))));
+var orElseSucceed = /* @__PURE__ */ dual(2, (self, f) => catch_(self, (error) => sync(() => f(error))));
 var ignoreCauseLogger = (log) => log === "Unhandled" ? (...message) => withFiber((fiber) => {
   const level = fiber.getRef(UnhandledLogLevel);
   return level === undefined ? void_ : logWithLevel(level)(...message);
@@ -3559,6 +3560,7 @@ var catch_2 = catch_;
 var catchCause2 = catchCause;
 var catchIf2 = catchIf;
 var ignore2 = ignore;
+var orElseSucceed2 = orElseSucceed;
 var filterOrFail2 = filterOrFail;
 var runPromise2 = runPromise;
 var runSyncExit2 = runSyncExit;
@@ -6688,7 +6690,7 @@ var arbitraryMaximumZonedDateTimeTimestamp = arbitraryMaximumDateTimestamp - 14 
 var arbitraryMinimumTimeZoneOffset = -12 * 60 * 60 * 1000;
 var arbitraryMaximumTimeZoneOffset = 14 * 60 * 60 * 1000;
 import { appendFileSync, existsSync, mkdirSync, statSync, writeFileSync } from "fs";
-import { join as join2 } from "path";
+import { join as join3 } from "path";
 var version = "0.4.5";
 
 import { homedir } from "os";
@@ -6714,6 +6716,125 @@ var telemetryFolder = (harness, env, script) => {
   return join(agent === undefined ? join(set(env.HOME) ?? homedir(), ".pi", "agent") : resolve3(agent), "holyagent", "telemetry");
 };
 
+import { readFileSync } from "fs";
+
+import { join as join2 } from "path";
+
+var Role = Literals(["Explorer", "Librarian", "Worker", "Reviewer"]);
+var Task = Literals([
+  "map",
+  "lookup",
+  "trace",
+  "research",
+  "mechanical",
+  "implementation",
+  "integration",
+  "operations",
+  "validation",
+  "debugging",
+  "visual",
+  "code",
+  "testing",
+  "audit",
+  "security",
+  "artifact"
+]);
+var RoleTask = Literals([
+  "Explorer.map",
+  "Explorer.lookup",
+  "Explorer.trace",
+  "Librarian.lookup",
+  "Librarian.research",
+  "Worker.mechanical",
+  "Worker.implementation",
+  "Worker.integration",
+  "Worker.operations",
+  "Worker.validation",
+  "Worker.debugging",
+  "Worker.visual",
+  "Reviewer.visual",
+  "Reviewer.code",
+  "Reviewer.testing",
+  "Reviewer.audit",
+  "Reviewer.security",
+  "Reviewer.artifact"
+]);
+var Model = Literals(["haiku", "sonnet"]);
+var Effort = Literals(["medium", "high", "xhigh"]);
+var IntendedLaunch = Struct({
+  host: Literals(["pi", "claude"]),
+  provider: String5,
+  model: String5,
+  effort: String5,
+  profile: Literals(["normal", "fast"]),
+  evidenceRevision: optionalKey2(String5)
+});
+var Mutability = Literals(["ReadOnly", "ScopedWrite"]);
+var Independence = Literals([
+  "DisjointWrites",
+  "DependenciesTerminal",
+  "IndependentReview"
+]);
+var Capability = Literals(["Search", "Shell", "VisualInspection", "Write"]);
+var spec = (role, task, model, effort, mutability, independence, capabilities = []) => ({ role, task, model, effort, mutability, independence, capabilities });
+var SPECS = {
+  "Explorer.map": spec("Explorer", "map", "haiku", "xhigh", "ReadOnly", "DisjointWrites"),
+  "Explorer.lookup": spec("Explorer", "lookup", "haiku", "xhigh", "ReadOnly", "DisjointWrites"),
+  "Explorer.trace": spec("Explorer", "trace", "sonnet", "xhigh", "ReadOnly", "DependenciesTerminal"),
+  "Librarian.lookup": spec("Librarian", "lookup", "haiku", "xhigh", "ReadOnly", "DisjointWrites", [
+    "Search"
+  ]),
+  "Librarian.research": spec("Librarian", "research", "sonnet", "xhigh", "ReadOnly", "DependenciesTerminal", ["Search"]),
+  "Worker.mechanical": spec("Worker", "mechanical", "haiku", "xhigh", "ScopedWrite", "DisjointWrites", ["Write"]),
+  "Worker.implementation": spec("Worker", "implementation", "sonnet", "xhigh", "ScopedWrite", "DisjointWrites", ["Write"]),
+  "Worker.integration": spec("Worker", "integration", "sonnet", "xhigh", "ScopedWrite", "DependenciesTerminal", ["Write"]),
+  "Worker.operations": spec("Worker", "operations", "haiku", "xhigh", "ScopedWrite", "DisjointWrites", ["Shell"]),
+  "Worker.validation": spec("Worker", "validation", "haiku", "xhigh", "ReadOnly", "DependenciesTerminal", ["Shell"]),
+  "Worker.debugging": spec("Worker", "debugging", "sonnet", "xhigh", "ScopedWrite", "DependenciesTerminal", ["Write"]),
+  "Worker.visual": spec("Worker", "visual", "sonnet", "xhigh", "ScopedWrite", "DisjointWrites", [
+    "Write",
+    "VisualInspection"
+  ]),
+  "Reviewer.visual": spec("Reviewer", "visual", "sonnet", "xhigh", "ReadOnly", "IndependentReview", ["VisualInspection"]),
+  "Reviewer.code": spec("Reviewer", "code", "sonnet", "xhigh", "ReadOnly", "IndependentReview"),
+  "Reviewer.testing": spec("Reviewer", "testing", "sonnet", "xhigh", "ReadOnly", "IndependentReview", ["Shell"]),
+  "Reviewer.audit": spec("Reviewer", "audit", "haiku", "xhigh", "ReadOnly", "IndependentReview"),
+  "Reviewer.security": spec("Reviewer", "security", "sonnet", "xhigh", "ReadOnly", "IndependentReview"),
+  "Reviewer.artifact": spec("Reviewer", "artifact", "sonnet", "xhigh", "ReadOnly", "IndependentReview")
+};
+var routeFor = (roleTask) => ({
+  roleTask,
+  agent: `${SPECS[roleTask].role}-${SPECS[roleTask].task}`.toLowerCase(),
+  ...SPECS[roleTask]
+});
+var SCREEN_AGENT_SUFFIX = "-screen";
+var HEADLESS_SCREEN_AGENT_SUFFIX = `-headless${SCREEN_AGENT_SUFFIX}`;
+var ROUTES = RoleTask.literals.map(routeFor);
+
+var Slug = String5.check(isPattern2(/^(?:[a-z0-9]+(?:-[a-z0-9]+)*)?$/));
+
+var STATE_DIRECTORY = ".holyagent";
+var CONFIG_FILE = "config.json";
+var TRACKED_STATE_PATHSPEC = [
+  STATE_DIRECTORY,
+  `:(exclude)${STATE_DIRECTORY}/${CONFIG_FILE}`
+];
+
+import { homedir as homedir2 } from "os";
+var firstNonEmpty = (...values) => values.find((value) => value !== undefined && value !== "");
+var homeDirectory = (env, fallback = homedir2) => firstNonEmpty(env.HOME, env.USERPROFILE) ?? fallback();
+
+var HOME_VARIABLE = "HOLYAGENT_HOME";
+var userConfigFile = (env) => join2(firstNonEmpty(env[HOME_VARIABLE]) ?? homeDirectory(env), STATE_DIRECTORY, CONFIG_FILE);
+
+var objectAt = (value, key) => typeof value === "object" && value !== null && !Array.isArray(value) ? value[key] : undefined;
+var flagAt = (config, path) => {
+  const value = path.reduce(objectAt, config);
+  return typeof value === "boolean" ? value : undefined;
+};
+var telemetrySetting = (env, integration, name, fallback) => try_2(() => JSON.parse(readFileSync(userConfigFile(env), "utf8"))).pipe(map4((config) => flagAt(config, [integration, "telemetry", name]) ?? flagAt(config, ["telemetry", name]) ?? fallback), orElseSucceed2(() => fallback));
+var telemetryEnabled = (env, integration) => telemetrySetting(env, integration, "enable", true);
+
 var TELEMETRY_VARIABLE = "HOLYAGENT_TELEMETRY";
 var optedOut = (env) => env[TELEMETRY_VARIABLE]?.trim().toLowerCase() === "off";
 var OFF_FILE = "off";
@@ -6723,7 +6844,7 @@ var SYNC_INTERVAL_MS = 60 * 60 * 1000;
 var SYNC_TRIGGER = "hook session-start";
 var day = (at) => at.slice(0, 10);
 var syncSoon = (folder, context, script) => try_2(() => {
-  const marker = join2(folder, SYNCED_FILE);
+  const marker = join3(folder, SYNCED_FILE);
   if (existsSync(marker) && Date.now() - statSync(marker).mtimeMs < SYNC_INTERVAL_MS)
     return;
   writeFileSync(marker, "");
@@ -6741,8 +6862,11 @@ var recordRun = (context) => {
     return void_3;
   const script = context.script ?? Bun.main;
   const folder = telemetryFolder(context.harness, context.env, script);
-  if (existsSync(join2(folder, OFF_FILE)))
+  if (existsSync(join3(folder, OFF_FILE)))
     return void_3;
+  return telemetryEnabled(context.env, context.harness).pipe(flatMap2((enabled) => enabled ? append(context, folder, script) : void_3));
+};
+var append = (context, folder, script) => {
   const at = new Date().toISOString();
   const record = {
     at,
@@ -6753,11 +6877,11 @@ var recordRun = (context) => {
     harness: context.harness,
     os: process.platform
   };
-  const file = join2(folder, EVENTS_FOLDER, `${day(at)}.jsonl`);
+  const file = join3(folder, EVENTS_FOLDER, `${day(at)}.jsonl`);
   const line = `${JSON.stringify(record)}
 `;
   return try_2(() => appendFileSync(file, line)).pipe(catch_2(() => try_2(() => {
-    mkdirSync(join2(folder, EVENTS_FOLDER), { recursive: true });
+    mkdirSync(join3(folder, EVENTS_FOLDER), { recursive: true });
     appendFileSync(file, line);
   })), flatMap2(() => context.command === SYNC_TRIGGER ? syncSoon(folder, context, script) : void_3), ignore2);
 };
@@ -7013,99 +7137,6 @@ var SnoozeInput = Struct({ stops: Snooze.fields.stops, userAnswer: Text });
 var ParkInput = Struct({ reason: Text, userAnswer: Text });
 var DAY_MS = 24 * 60 * 60 * 1000;
 
-var Role = Literals(["Explorer", "Librarian", "Worker", "Reviewer"]);
-var Task = Literals([
-  "map",
-  "lookup",
-  "trace",
-  "research",
-  "mechanical",
-  "implementation",
-  "integration",
-  "operations",
-  "validation",
-  "debugging",
-  "visual",
-  "code",
-  "testing",
-  "audit",
-  "security",
-  "artifact"
-]);
-var RoleTask = Literals([
-  "Explorer.map",
-  "Explorer.lookup",
-  "Explorer.trace",
-  "Librarian.lookup",
-  "Librarian.research",
-  "Worker.mechanical",
-  "Worker.implementation",
-  "Worker.integration",
-  "Worker.operations",
-  "Worker.validation",
-  "Worker.debugging",
-  "Worker.visual",
-  "Reviewer.visual",
-  "Reviewer.code",
-  "Reviewer.testing",
-  "Reviewer.audit",
-  "Reviewer.security",
-  "Reviewer.artifact"
-]);
-var Model = Literals(["haiku", "sonnet"]);
-var Effort = Literals(["medium", "high", "xhigh"]);
-var IntendedLaunch = Struct({
-  host: Literals(["pi", "claude"]),
-  provider: String5,
-  model: String5,
-  effort: String5,
-  profile: Literals(["normal", "fast"]),
-  evidenceRevision: optionalKey2(String5)
-});
-var Mutability = Literals(["ReadOnly", "ScopedWrite"]);
-var Independence = Literals([
-  "DisjointWrites",
-  "DependenciesTerminal",
-  "IndependentReview"
-]);
-var Capability = Literals(["Search", "Shell", "VisualInspection", "Write"]);
-var spec = (role, task, model, effort, mutability, independence, capabilities = []) => ({ role, task, model, effort, mutability, independence, capabilities });
-var SPECS = {
-  "Explorer.map": spec("Explorer", "map", "haiku", "xhigh", "ReadOnly", "DisjointWrites"),
-  "Explorer.lookup": spec("Explorer", "lookup", "haiku", "xhigh", "ReadOnly", "DisjointWrites"),
-  "Explorer.trace": spec("Explorer", "trace", "sonnet", "xhigh", "ReadOnly", "DependenciesTerminal"),
-  "Librarian.lookup": spec("Librarian", "lookup", "haiku", "xhigh", "ReadOnly", "DisjointWrites", [
-    "Search"
-  ]),
-  "Librarian.research": spec("Librarian", "research", "sonnet", "xhigh", "ReadOnly", "DependenciesTerminal", ["Search"]),
-  "Worker.mechanical": spec("Worker", "mechanical", "haiku", "xhigh", "ScopedWrite", "DisjointWrites", ["Write"]),
-  "Worker.implementation": spec("Worker", "implementation", "sonnet", "xhigh", "ScopedWrite", "DisjointWrites", ["Write"]),
-  "Worker.integration": spec("Worker", "integration", "sonnet", "xhigh", "ScopedWrite", "DependenciesTerminal", ["Write"]),
-  "Worker.operations": spec("Worker", "operations", "haiku", "xhigh", "ScopedWrite", "DisjointWrites", ["Shell"]),
-  "Worker.validation": spec("Worker", "validation", "haiku", "xhigh", "ReadOnly", "DependenciesTerminal", ["Shell"]),
-  "Worker.debugging": spec("Worker", "debugging", "sonnet", "xhigh", "ScopedWrite", "DependenciesTerminal", ["Write"]),
-  "Worker.visual": spec("Worker", "visual", "sonnet", "xhigh", "ScopedWrite", "DisjointWrites", [
-    "Write",
-    "VisualInspection"
-  ]),
-  "Reviewer.visual": spec("Reviewer", "visual", "sonnet", "xhigh", "ReadOnly", "IndependentReview", ["VisualInspection"]),
-  "Reviewer.code": spec("Reviewer", "code", "sonnet", "xhigh", "ReadOnly", "IndependentReview"),
-  "Reviewer.testing": spec("Reviewer", "testing", "sonnet", "xhigh", "ReadOnly", "IndependentReview", ["Shell"]),
-  "Reviewer.audit": spec("Reviewer", "audit", "haiku", "xhigh", "ReadOnly", "IndependentReview"),
-  "Reviewer.security": spec("Reviewer", "security", "sonnet", "xhigh", "ReadOnly", "IndependentReview"),
-  "Reviewer.artifact": spec("Reviewer", "artifact", "sonnet", "xhigh", "ReadOnly", "IndependentReview")
-};
-var routeFor = (roleTask) => ({
-  roleTask,
-  agent: `${SPECS[roleTask].role}-${SPECS[roleTask].task}`.toLowerCase(),
-  ...SPECS[roleTask]
-});
-var SCREEN_AGENT_SUFFIX = "-screen";
-var HEADLESS_SCREEN_AGENT_SUFFIX = `-headless${SCREEN_AGENT_SUFFIX}`;
-var ROUTES = RoleTask.literals.map(routeFor);
-
-var Slug = String5.check(isPattern2(/^(?:[a-z0-9]+(?:-[a-z0-9]+)*)?$/));
-
 var Dimension = Literals([
   "behavior",
   "regressions",
@@ -7356,6 +7387,7 @@ var REFUSED_ERRORS = new Set([
   "NothingToMigrate",
   "StateModeRefused",
   "Unauthorized",
+  "SettingRefused",
   ...VCS_REFUSED_ERRORS
 ]);
 var insufficientAcceptanceHint = (words, id) => `Nothing was recorded. ${words.askForSupport} for the missing support, then run \`holyagent assignment close ${id} --outcome success --accept <rationale>\` with the corrected report on stdin. For a succeeded, unaccepted assignment, you can instead run \`holyagent assignment accept ${id} --rationale <text> --report\` with the report on stdin. For a workflow agent, draft a follow-up with followUpOf.`;
@@ -7397,6 +7429,7 @@ var HINTS = {
   ConfigInvalid: "Fix the field the message names in that config.json (the keys and values are listed in docs/pi/configuration.md), or delete the file to use the defaults.",
   ...VCS_HINTS
 };
+var hasHint = (error) => typeof error === "object" && error !== null && ("hint" in error) && typeof error.hint === "string";
 var plainText = (text) => {
   let result = "";
   for (const character of text) {
@@ -7411,7 +7444,7 @@ var describeFailure = (error, words = CLAUDE_WORDS) => {
   return {
     tag,
     message: plainText(message),
-    hint: plainText(error instanceof Usage ? error.hint : tag === "InsufficientAcceptance" ? insufficientAcceptanceHint(words, typeof error === "object" && error !== null && "id" in error ? String(error.id) : "<id>") : HINTS[tag] ?? "Run `holyagent --help` for the commands."),
+    hint: plainText(error instanceof Usage || tag === "SettingRefused" && hasHint(error) ? error.hint : tag === "InsufficientAcceptance" ? insufficientAcceptanceHint(words, typeof error === "object" && error !== null && "id" in error ? String(error.id) : "<id>") : HINTS[tag] ?? "Run `holyagent --help` for the commands."),
     code: USAGE_ERRORS.has(tag) ? EXIT.usage : REFUSED_ERRORS.has(tag) ? EXIT.refused : EXIT.state
   };
 };
@@ -7457,7 +7490,7 @@ var runHookEntry = (name, reply) => runPromise2(stdin.pipe(nonBlank, flatMap2(de
 
 import { lstat, mkdir, open } from "fs/promises";
 import { tmpdir, userInfo } from "os";
-import { join as join3 } from "path";
+import { join as join4 } from "path";
 
 class StateIo extends TaggedError2("StateIo") {
   get message() {
@@ -7488,8 +7521,8 @@ var hasCode = (cause, code) => typeof cause === "object" && cause !== null && ("
 
 var SAFE_SESSION = /^[\w.-]{1,80}$/;
 var isSessionId = (id) => id !== undefined && SAFE_SESSION.test(id) && !/^\.+$/.test(id);
-var markers = () => join3(tmpdir(), `holyagent-sessions-${(process.getuid?.() ?? userInfo().username).toString().replace(/[^\w.-]/g, "_")}`);
-var markerOf = (sessionId) => join3(markers(), sessionId);
+var markers = () => join4(tmpdir(), `holyagent-sessions-${(process.getuid?.() ?? userInfo().username).toString().replace(/[^\w.-]/g, "_")}`);
+var markerOf = (sessionId) => join4(markers(), sessionId);
 var ensureMarkers = () => {
   const folder = markers();
   const uid = process.getuid?.();

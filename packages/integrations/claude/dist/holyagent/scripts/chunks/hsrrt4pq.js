@@ -7,20 +7,22 @@ import {
   homeDirectory,
   nativeUserHome,
   SetupFailure
-} from "./jt68cg5x.js";
+} from "./9sx0y7ee.js";
+import"./7j4dbt76.js";
 import {
   CODEX_ASSET_VERSION,
   codexSkillFiles
-} from "./2zw02z1z.js";
-import"./w7cenmkw.js";
-import"./8eyar9yj.js";
+} from "./tqa740e9.js";
+import"./ssn201tg.js";
+import"./7ezknsfp.js";
+import"./6wm1b8am.js";
 import {
   tryPromise,
-  succeed3,
-  fail3,
+  succeed2,
+  fail2,
   catch_,
   fn
-} from "./vp6545rf.js";
+} from "./gngvd0p2.js";
 
 import { lstat, realpath, stat, writeFile } from "fs/promises";
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from "path";
@@ -83,7 +85,7 @@ var inside = (root, path) => {
   return rest !== ".." && !rest.startsWith(`..${sep}`) && !isAbsolute(rest);
 };
 var isOrdinaryZip = (path) => !/\p{Cc}/u.test(path) && !/[/\\]$/.test(path) && extname(path).toLowerCase() === ".zip" && (process.platform !== "win32" || !/^[/\\]{2}/.test(path) && !/^\w:(?![/\\])/.test(path) && !/[:<>|?*"]/.test(path.replace(/^[a-z]:/i, "")) && !/^(?:con|prn|aux|nul|com[1-9\u00B9\u00B2\u00B3]|lpt[1-9\u00B9\u00B2\u00B3])(?:\.|$)/iu.test(basename(path)));
-var existsAt = (path, failure) => tryPromise({ try: () => lstat(path).then(() => true), catch: (cause) => cause }).pipe(catch_((cause) => hasCode(cause, "ENOENT") ? succeed3(false) : fail3(failed(failure))));
+var existsAt = (path, failure) => tryPromise({ try: () => lstat(path).then(() => true), catch: (cause) => cause }).pipe(catch_((cause) => hasCode(cause, "ENOENT") ? succeed2(false) : fail2(failed(failure))));
 var canonicalHome = fn("codexCloudCanonicalHome")(function* (home) {
   const failure = "A Codex profile path could not be resolved safely.";
   let ancestor = home;
@@ -92,7 +94,7 @@ var canonicalHome = fn("codexCloudCanonicalHome")(function* (home) {
     const canonical = yield* tryPromise({
       try: () => realpath(ancestor),
       catch: (cause) => cause
-    }).pipe(catch_((cause) => hasCode(cause, "ENOENT") ? succeed3(undefined) : fail3(failed(failure))));
+    }).pipe(catch_((cause) => hasCode(cause, "ENOENT") ? succeed2(undefined) : fail2(failed(failure))));
     if (canonical !== undefined)
       return join(canonical, ...missing);
     if (yield* existsAt(ancestor, failure))

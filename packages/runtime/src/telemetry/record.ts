@@ -5,6 +5,7 @@ import { Effect } from "effect"
 
 import { version } from "../../../../package.json" with { type: "json" }
 import { type Harness, telemetryFolder } from "./folder.ts"
+import { telemetryEnabled } from "./setting.ts"
 
 /** The environment variable that turns recording and the background sync off when it is `off`. */
 export const TELEMETRY_VARIABLE = "HOLYAGENT_TELEMETRY"
@@ -101,15 +102,22 @@ const syncSoon = (folder: string, context: RunContext, script: string) =>
  * Appends one run to the telemetry repository's working files, `events/<UTC day>.jsonl`. It is a
  * single synchronous append (the folder is made the first time), with no git process: committing
  * and pushing happen in the background sync that the session-start hook starts. A folder that holds
- * the {@link OFF_FILE} marker, or an environment that sets {@link TELEMETRY_VARIABLE} to `off`,
- * records nothing. Every failure is ignored, because telemetry must never change the run it
- * records.
+ * the {@link OFF_FILE} marker (an older `telemetry off`), an environment that sets
+ * {@link TELEMETRY_VARIABLE} to `off`, or a user config whose effective `telemetry.enable` for the
+ * harness is false, records nothing. Every failure is ignored, because telemetry must never change
+ * the run it records.
  */
 export const recordRun = (context: RunContext): Effect.Effect<void> => {
   if (optedOut(context.env)) return Effect.void
   const script = context.script ?? Bun.main
   const folder = telemetryFolder(context.harness, context.env, script)
   if (existsSync(join(folder, OFF_FILE))) return Effect.void
+  return telemetryEnabled(context.env, context.harness).pipe(
+    Effect.flatMap((enabled) => (enabled ? append(context, folder, script) : Effect.void)),
+  )
+}
+
+const append = (context: RunContext, folder: string, script: string): Effect.Effect<void> => {
   const at = new Date().toISOString()
   const record: RunRecord = {
     at,

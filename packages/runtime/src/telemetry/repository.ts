@@ -4,7 +4,9 @@ import { join } from "node:path"
 import { spawn } from "@holyagent/core/state/process.ts"
 import { Data, Effect } from "effect"
 
+import { harnessOf } from "./folder.ts"
 import { EVENTS_FOLDER, OFF_FILE, optedOut, SYNCED_FILE } from "./record.ts"
+import { telemetryEnabled } from "./setting.ts"
 
 /** A git command of the telemetry repository failed, or a push to its remote did. */
 export class TelemetryFailed extends Data.TaggedError("TelemetryFailed")<{
@@ -99,22 +101,33 @@ const ensureRepository = (folder: string, env: Readonly<Record<string, string | 
     ? Effect.void
     : ensureFolder(folder).pipe(Effect.andThen(gitOk("init", folder, env, ["init", "-q"])))
 
-/** True while recording is on: nothing has turned it off with `telemetry off`. */
+/**
+ * True while the folder's marker allows recording. `telemetry off` used to write the marker and now
+ * writes the `telemetry.enable` setting; the marker an older install has stays honoured.
+ */
 export const isRecording = (folder: string): boolean => !existsSync(join(folder, OFF_FILE))
 
-/** Turns recording off or on by adding or removing the marker the recorder looks for. */
-export const setRecording = (folder: string, on: boolean) =>
-  ensureFolder(folder).pipe(
-    Effect.andThen(
-      Effect.try({
-        try: () =>
-          on
-            ? rmSync(join(folder, OFF_FILE), { force: true })
-            : writeFileSync(join(folder, OFF_FILE), ""),
-        catch: (cause) => new TelemetryFailed({ step: "setting", detail: String(cause) }),
-      }),
-    ),
-  )
+/**
+ * Whether runs of the harness in the environment are recorded: the marker allows it, the
+ * environment does not opt out and the settings' `telemetry.enable` is not false for the harness.
+ */
+export const recordingAllowed = (
+  folder: string,
+  env: Readonly<Record<string, string | undefined>>,
+) =>
+  optedOut(env) || !isRecording(folder)
+    ? Effect.succeed(false)
+    : telemetryEnabled(env, harnessOf(env))
+
+/**
+ * Removes the marker an older `telemetry off` wrote, so that `telemetry.enable` alone decides
+ * again. Turning recording off no longer writes it: the setting does.
+ */
+export const clearMarker = (folder: string) =>
+  Effect.try({
+    try: () => rmSync(join(folder, OFF_FILE), { force: true }),
+    catch: (cause) => new TelemetryFailed({ step: "setting", detail: String(cause) }),
+  })
 
 /**
  * Where records are sent: sets the `origin` remote of the repository, making the repository first.
@@ -192,7 +205,7 @@ export const statusOf = (folder: string, env: Readonly<Record<string, string | u
       ? (yield* git(folder, env, ["status", "--porcelain", "--", EVENTS_FOLDER])).stdout
       : ""
     return {
-      recording: isRecording(folder) && !optedOut(env),
+      recording: yield* recordingAllowed(folder, env),
       folder,
       runs: lines.length,
       lastRun: last?.at,
@@ -217,7 +230,7 @@ export interface SyncResult {
  */
 export const sync = (folder: string, env: Readonly<Record<string, string | undefined>>) =>
   Effect.gen(function* () {
-    if (optedOut(env) || !isRecording(folder) || eventFiles(folder).length === 0)
+    if (!(yield* recordingAllowed(folder, env)) || eventFiles(folder).length === 0)
       return { committed: false, pushed: false } satisfies SyncResult
     yield* ensureRepository(folder, env)
     yield* gitOk("add", folder, env, ["add", "-A", "--", EVENTS_FOLDER])
