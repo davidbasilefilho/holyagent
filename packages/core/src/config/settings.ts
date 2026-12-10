@@ -28,7 +28,7 @@ import {
 import { ConfigFile, defaultConfig } from "./schema.ts"
 
 /** The integrations whose own section may override a shared setting. */
-export const INTEGRATIONS = ["claude", "pi"] as const
+export const INTEGRATIONS = ["claude", "pi", "codex"] as const
 
 /** One integration of {@link INTEGRATIONS}. */
 export type Integration = (typeof INTEGRATIONS)[number]
@@ -90,6 +90,7 @@ export const SETTING_GROUPS: ReadonlyArray<SettingGroup> = [
     name: "pi",
     title: "Pi: model routing, capabilities, T3 Code and overrides of shared settings",
   },
+  { name: "codex", title: "Codex: overrides of shared settings" },
   { name: "vcs", title: "Version control: commit and state settings" },
   { name: "routing", title: "Routing evidence and the declared model candidates" },
 ]

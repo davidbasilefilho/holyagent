@@ -49,7 +49,7 @@ var RoleTask = Literals([
 var Model = Literals(["haiku", "sonnet"]);
 var Effort = Literals(["medium", "high", "xhigh"]);
 var IntendedLaunch = Struct({
-  host: Literals(["pi", "claude"]),
+  host: Literals(["pi", "claude", "codex"]),
   provider: String2,
   model: String2,
   effort: String2,

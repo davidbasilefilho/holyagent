@@ -28,12 +28,18 @@ const DISPATCH_NOTES: ReadonlyArray<string> = [
   "a writer is dispatched only within the machine's budget, which the command derives when it runs from the logical cores, free memory, the load average and the heavy checks under the lease; over it the Assignment stays Ready (a new draft is saved as Ready under the id the message names), the command exits 3 with OverBudget and says why and what to wait for, and a session on any machine can dispatch it later by id. Reviews are never held back. Nothing about the machine is stored",
 ]
 
+// A host without a workflow tool (Codex) launches every specialist straight through its agent tool.
+const launchRoute = (words: HostWords) =>
+  words.workflowTool === undefined
+    ? `to the ${words.agentTool} tool`
+    : `as the prompt of its agent() in your inline workflow script first, to the ${words.agentTool} tool only when ${words.workflowsUnavailable}`
+
 const dispatchOutput = (words: HostWords) => ({
-  output: `TOON fields (id, state, agent/model/effort or continue, reason), then a line \`prompt:\` alone, then a two-line specialist prompt that names the brief file the full Assignment was written to; pass that text as it is: as the prompt of its agent() in your inline workflow script first, to the ${words.agentTool} tool only when the ${words.workflowTool} tool is disabled or unavailable, and by ${words.message} only for a warm continuation. The brief itself is never printed: the specialist reads it with the ${words.readTool} tool${words.launchNote === undefined ? "" : `. ${words.launchNote}`}`,
+  output: `TOON fields (id, state, agent/model/effort or continue, reason), then a line \`prompt:\` alone, then a two-line specialist prompt that names the brief file the full Assignment was written to; pass that text as it is: ${launchRoute(words)}, and by ${words.message} only for a warm continuation. The brief itself is never printed: the specialist reads it with the ${words.readTool} tool${words.launchNote === undefined ? "" : `. ${words.launchNote}`}`,
 })
 
 const recordHelp = (words: HostWords) => ({
-  summary: `Record the launch of a dispatched Assignment (a workflow's agent as ${words.workflowAgentPrefix}<run-id>/<id>), or roll it back when the launch failed`,
+  summary: `Record the launch of a dispatched Assignment${words.workflowAgentPrefix === undefined ? "" : ` (a workflow's agent as ${words.workflowAgentPrefix}<run-id>/<id>)`}, or roll it back when the launch failed`,
   notes: [
     `the agent id is in the ${words.agentTool} result, or is the continued agent's; --failed returns the Assignment to Ready`,
     words.recordNote,
@@ -44,19 +50,30 @@ const recordHelp = (words: HostWords) => ({
 const closeNotes = (words: HostWords): ReadonlyArray<string> => [
   "pass the report through a quoted heredoc so it stays intact",
   "--accept applies to success only and reads the last `evidence:` block: one `<criterion text or evidence label>: <support>` line per blocking criterion and per required label. The text before the colon matches the criterion, or its label (the criterion's text before its first colon, unless two criteria share it), ignoring case, spacing, trailing punctuation, a leading `[blocking]` and a trailing `(dimension)`; a support may continue on indented lines below its entry. Evidence for a different criterion matches nothing. A goal criterion the Assignment serves needs a line too, by its id (c1) or its text. Accept only support you judge true",
-  `an evidence gap (InsufficientAcceptance) records nothing: ${words.askAgain}, then close again with the corrected report, or when the Assignment is already Succeeded and not accepted, close it as success again or run \`assignment accept <id> --rationale <text> --report\` with the corrected report on stdin; a workflow agent cannot be messaged, so draft a follow-up with followUpOf`,
-  "outcomes: success; failure (the work failed); errored (the agent died or returned no report); interrupted (its agent is gone after a resume or compaction); stopped (you stopped it). A report from an inline workflow script is the specialist's own text: pass it verbatim on stdin, with --report-json only for a JSON report object",
+  `an evidence gap (InsufficientAcceptance) records nothing: ${words.askAgain}, then close again with the corrected report, or when the Assignment is already Succeeded and not accepted, close it as success again or run \`assignment accept <id> --rationale <text> --report\` with the corrected report on stdin${words.workflowTool === undefined ? "" : "; a workflow agent cannot be messaged, so draft a follow-up with followUpOf"}`,
+  `outcomes: success; failure (the work failed); errored (the agent died or returned no report); interrupted (its agent is gone after a resume or compaction); stopped (you stopped it). A report ${words.workflowTool === undefined ? "" : "from an inline workflow script "}is the specialist's own text: pass it verbatim on stdin, with --report-json only for a JSON report object`,
 ]
+
+const createSummary = (words: HostWords) =>
+  `Plan an Assignment as Ready without starting it (for plan${words.workflowTool === undefined ? "" : " and workflows"})`
+
+const closeInput = (words: HostWords) =>
+  `the specialist's report as raw text. Required for success; optional for the other outcomes, which store the outcome name when it is empty. With --accept it ends with \`evidence:\` and one \`<criterion or evidence label>: <support>\` line per blocking criterion and required label. With --report-json it is a JSON report object${words.workflowTool === undefined ? "" : " returned by an agent() that was given a schema"} ({status: done|partial|blocked, changed_paths, checks: [{command, exit}], blockers, notes, evidence: [{key, support}]}), which is stored as the text of such a report (fields beyond these are kept in it)`
 
 const reportsSummary = (words: HostWords) =>
-  `Write the results of a ${words.journal} to report files named by Assignment id, and list them`
+  words.journal === undefined
+    ? "Not available under this host, which has no workflow journal: pass each report to assignment close"
+    : `Write the results of a ${words.journal} to report files named by Assignment id, and list them`
 
-const reportsNotes = (words: HostWords): ReadonlyArray<string> => [
-  "the journal is the run's journal.jsonl: `started` entries (key, agentId, label) and `result` entries (key, agentId, result) joined by key; label each agent() with its Assignment id so its report lands in <id>.md",
-  "reports go to holyagent/reports in the git common directory (local/reports of the state folder outside git), beside the briefs; a repeated label keeps its last result; closing the Intent removes the brief and report files of its Assignments. Read a report there, or close from it: `assignment close <id> --outcome success --accept <rationale> < <report-file>`",
-  "a journal line that is not JSON, or a started or result entry without its fields, refuses the whole journal and writes nothing",
-  ...(words.reportsNote === undefined ? [] : [words.reportsNote]),
-]
+const reportsNotes = (words: HostWords): ReadonlyArray<string> =>
+  words.journal === undefined
+    ? []
+    : [
+        "the journal is the run's journal.jsonl: `started` entries (key, agentId, label) and `result` entries (key, agentId, result) joined by key; label each agent() with its Assignment id so its report lands in <id>.md",
+        "reports go to holyagent/reports in the git common directory (local/reports of the state folder outside git), beside the briefs; a repeated label keeps its last result; closing the Intent removes the brief and report files of its Assignments. Read a report there, or close from it: `assignment close <id> --outcome success --accept <rationale> < <report-file>`",
+        "a journal line that is not JSON, or a started or result entry without its fields, refuses the whole journal and writes nothing",
+        ...(words.reportsNote === undefined ? [] : [words.reportsNote]),
+      ]
 
 const RECORD_USAGE = "assignment record <id> (--agent <agentId> | --failed)"
 const CLOSE_USAGE =
@@ -117,7 +134,8 @@ export const ASSIGNMENT_COMMANDS: ReadonlyArray<Command> = [
   {
     path: ["assignment", "create"],
     usage: "assignment create [--input <json>]",
-    summary: "Plan an Assignment as Ready without starting it (for plan and workflows)",
+    summary: createSummary(CLAUDE_WORDS),
+    forHost: (words) => ({ summary: createSummary(words) }),
     input: DRAFT_SHAPE,
     notes: ["the draft rules are under assignment dispatch"],
     flags: { input: "string" },
@@ -172,10 +190,9 @@ export const ASSIGNMENT_COMMANDS: ReadonlyArray<Command> = [
     usage: CLOSE_USAGE,
     summary:
       "Finish an Assignment with the specialist's report on stdin; --accept also accepts it from the report's evidence block",
-    input:
-      "the specialist's report as raw text. Required for success; optional for the other outcomes, which store the outcome name when it is empty. With --accept it ends with `evidence:` and one `<criterion or evidence label>: <support>` line per blocking criterion and required label. With --report-json it is a JSON report object returned by an agent() that was given a schema ({status: done|partial|blocked, changed_paths, checks: [{command, exit}], blockers, notes, evidence: [{key, support}]}), which is stored as the text of such a report (fields beyond these are kept in it)",
+    input: closeInput(CLAUDE_WORDS),
     notes: closeNotes(CLAUDE_WORDS),
-    forHost: (words) => ({ notes: closeNotes(words) }),
+    forHost: (words) => ({ input: closeInput(words), notes: closeNotes(words) }),
     flags: { outcome: "string", accept: "string", "report-json": "boolean" },
     positionals: 1,
     core: true,
@@ -198,6 +215,8 @@ export const ASSIGNMENT_COMMANDS: ReadonlyArray<Command> = [
   },
   {
     path: ["assignment", "reports"],
+    // Codex records no workflow journal to read reports from.
+    hosts: ["claude", "pi"],
     usage: REPORTS_USAGE,
     summary: reportsSummary(CLAUDE_WORDS),
     forHost: (words) => ({ summary: reportsSummary(words), notes: reportsNotes(words) }),

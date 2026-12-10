@@ -3,7 +3,7 @@
 import {
   Usage,
   refuseLinks
-} from "./fp3r8ea3.js";
+} from "./ae4gpbkf.js";
 import {
   SettingRefused,
   CAPABILITIES,
@@ -20,13 +20,14 @@ import {
   isJsonObject,
   readJsonObjectSnapshot,
   writeJsonObjectIfUnchanged
-} from "./jdvjha0a.js";
-import"./0g6g4rn3.js";
-import"./2cj7q1bb.js";
+} from "./5n2fdrn7.js";
+import"./v7nerz33.js";
+import"./6vnetbyr.js";
 import {
   CONFIG_FILE,
   stateDirectory
-} from "./ftjs0c31.js";
+} from "./jjk7mvxy.js";
+import"./rmnb21s6.js";
 import {
   equals,
   succeed3,
@@ -39,7 +40,7 @@ import {
 } from "./2yc1n5w2.js";
 
 import { join } from "path";
-var INTEGRATIONS = ["claude", "pi"];
+var INTEGRATIONS = ["claude", "pi", "codex"];
 var integrationOf = (name) => INTEGRATIONS.find((integration) => integration === name?.trim());
 var SETTING_GROUPS = [
   { name: "general", title: "General settings shared by every integration" },
@@ -49,6 +50,7 @@ var SETTING_GROUPS = [
     name: "pi",
     title: "Pi: model routing, capabilities, T3 Code and overrides of shared settings"
   },
+  { name: "codex", title: "Codex: overrides of shared settings" },
   { name: "vcs", title: "Version control: commit and state settings" },
   { name: "routing", title: "Routing evidence and the declared model candidates" }
 ];

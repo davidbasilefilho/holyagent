@@ -159,6 +159,24 @@ describe("the telemetry folder", () => {
     expect(harnessOf({ HOLYAGENT_HOST: "claude" })).toBe("claude")
     expect(harnessOf({})).toBe("claude")
   })
+
+  test("is below the Codex home in Codex, and the host variable picks the harness", () => {
+    expect(telemetryFolder("codex", { HOME: home }, "/x.js")).toBe(
+      join(home, ".codex/holyagent/telemetry"),
+    )
+    expect(telemetryFolder("codex", { CODEX_HOME: "/codex", HOME: home }, "/x.js")).toBe(
+      join("/codex", "holyagent/telemetry"),
+    )
+    // Pi's variable never moves the Codex folder, nor Codex's the Pi one.
+    expect(telemetryFolder("codex", { PI_CODING_AGENT_DIR: "/pi", HOME: home }, "/x.js")).toBe(
+      join(home, ".codex/holyagent/telemetry"),
+    )
+    expect(telemetryFolder("pi", { CODEX_HOME: "/codex", HOME: home }, "/x.js")).toBe(
+      join(home, ".pi/agent/holyagent/telemetry"),
+    )
+    expect(harnessOf({ HOLYAGENT_HOST: "codex" })).toBe("codex")
+    expect(harnessOf({ HOLYAGENT_HOST: " codex " })).toBe("codex")
+  })
 })
 
 describe("the name of a run", () => {
@@ -482,12 +500,14 @@ describe("the telemetry.enable setting", () => {
     await writeFile(settingsFile(), typeof config === "string" ? config : JSON.stringify(config))
   }
   const piFolder = () => join(root, "pi", "holyagent", "telemetry")
+  const codexFolder = () => join(root, "codex", "holyagent", "telemetry")
   const env = () => ({
     CLAUDE_PLUGIN_DATA: data,
     PI_CODING_AGENT_DIR: join(root, "pi"),
+    CODEX_HOME: join(root, "codex"),
     HOLYAGENT_HOME: root,
   })
-  const record = (harness: "claude" | "pi") =>
+  const record = (harness: "claude" | "pi" | "codex") =>
     Effect.runPromise(
       recordRun({
         command: "status",
@@ -543,6 +563,27 @@ describe("the telemetry.enable setting", () => {
     expect(await recorded()).toEqual({ claude: 2, pi: 0 })
   })
 
+  test("a Codex run is recorded under codex and reads the codex settings", async () => {
+    await record("codex")
+    expect(await countIn(codexFolder())).toBe(1)
+    expect(await recorded()).toEqual({ claude: 0, pi: 0 })
+    const [file] = await runFiles(codexFolder())
+    const line = (await readFile(join(codexFolder(), "events", file ?? ""), "utf8")).split("\n")[0]
+    expect(JSON.parse(line ?? "")).toMatchObject({ harness: "codex" })
+
+    await configure({ telemetry: { enable: true }, codex: { telemetry: { enable: false } } })
+    await record("codex")
+    await record("pi")
+    expect(await countIn(codexFolder())).toBe(1)
+    expect(await countIn(piFolder())).toBe(1)
+
+    await configure({ telemetry: { enable: false }, codex: { telemetry: { enable: true } } })
+    await record("codex")
+    await record("pi")
+    expect(await countIn(codexFolder())).toBe(2)
+    expect(await countIn(piFolder())).toBe(1)
+  })
+
   test("the marker an older `telemetry off` left is still honoured while the setting is on", async () => {
     await configure({ telemetry: { enable: true } })
     await mkdir(telemetry(), { recursive: true })
@@ -560,10 +601,12 @@ describe("the telemetry.enable setting", () => {
         telemetry: { enable: true },
         claude: { telemetry: { enable: false } },
         pi: { telemetry: { enable: false } },
+        codex: { telemetry: { enable: false } },
       },
+      { telemetry: { enable: false }, codex: { telemetry: { enable: true } } },
     ]
     for (const config of configs)
-      for (const integration of ["claude", "pi"] as const) {
+      for (const integration of ["claude", "pi", "codex"] as const) {
         await configure(config)
         const view = await Effect.runPromise(
           settingsView({ env: { HOLYAGENT_HOME: root }, root: undefined }, integration),
@@ -586,10 +629,11 @@ describe("the telemetry.enable setting", () => {
       { telemetry: { autosync: true } },
       { telemetry: { autosync: true }, claude: { telemetry: { autosync: false } } },
       { telemetry: { autosync: false }, pi: { telemetry: { autosync: true } } },
+      { telemetry: { autosync: false }, codex: { telemetry: { autosync: true } } },
       { telemetry: { machineName: "work laptop" } },
     ]
     for (const config of configs)
-      for (const integration of ["claude", "pi"] as const) {
+      for (const integration of ["claude", "pi", "codex"] as const) {
         await configure(config)
         const view = await Effect.runPromise(
           settingsView({ env: { HOLYAGENT_HOME: root }, root: undefined }, integration),
@@ -654,6 +698,24 @@ describe("the telemetry.enable setting", () => {
     expect(JSON.parse(await readFile(settingsFile(), "utf8"))).toEqual({
       telemetry: { enable: true },
       pi: { telemetry: { enable: false } },
+    })
+    // Claude Code is unaffected.
+    expect((await cli(["telemetry"])).stdout).toContain("recording: on")
+  })
+
+  test("under the Codex host the CLI records into the Codex home and `telemetry off` sets codex's own value", async () => {
+    await configure({ telemetry: { enable: true }, codex: { telemetry: { enable: true } } })
+    const codexEnv = { HOLYAGENT_HOST: "codex", CODEX_HOME: join(root, "codex") }
+    const folder = join(root, "codex", "holyagent", "telemetry")
+    expect((await cli(["telemetry"], "", codexEnv)).stdout).toContain("recording: on")
+    expect(await runFiles(folder)).not.toEqual([])
+    expect(await runFiles(telemetry())).toEqual([])
+
+    const off = await cli(["telemetry", "off"], "", codexEnv)
+    expect(off.stdout).toContain("recording: off")
+    expect(JSON.parse(await readFile(settingsFile(), "utf8"))).toEqual({
+      telemetry: { enable: true },
+      codex: { telemetry: { enable: false } },
     })
     // Claude Code is unaffected.
     expect((await cli(["telemetry"])).stdout).toContain("recording: on")

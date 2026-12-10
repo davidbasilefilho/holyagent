@@ -27,7 +27,7 @@ import {
   CLOUD_SETUP_COMMAND,
   CODEX_CLOUD_SETUP_COMMAND,
   CACHE_TTLS
-} from "./jdvjha0a.js";
+} from "./5n2fdrn7.js";
 import {
   firstNonEmpty,
   nativeEnvValue,
@@ -35,11 +35,12 @@ import {
   homeDirectory,
   nativeUserHome,
   SetupFailure
-} from "./0g6g4rn3.js";
-import"./2cj7q1bb.js";
+} from "./v7nerz33.js";
+import"./6vnetbyr.js";
 import {
   userConfigFile
-} from "./ftjs0c31.js";
+} from "./jjk7mvxy.js";
+import"./rmnb21s6.js";
 import {
   DEFAULT_CONFIG,
   killGroup,
@@ -54,11 +55,11 @@ import {
   choiceFlag,
   shellLive,
   Verbatim
-} from "./xhaf4tsq.js";
+} from "./xschvchf.js";
 import"./zg88h5jg.js";
 import {
-  enabledPiProviders,
   inCloudSession,
+  enabledPiProviders,
   FORM_CHOICES,
   hasDisplay,
   inCi,
@@ -89,14 +90,14 @@ import {
   piInUse,
   loadPiConfigSource,
   loadPiConfig
-} from "./5mgy8wsn.js";
+} from "./jx630tfd.js";
 import {
   Usage,
   SCOPES,
   installedScope,
   scopeNotices,
   describeScope
-} from "./fp3r8ea3.js";
+} from "./ae4gpbkf.js";
 import {
   CODEX_ASSET_VERSION,
   CODEX_MARKETPLACE,
@@ -108,9 +109,9 @@ import {
   codexMarketplaceFiles,
   codexTwoCategoryMarketplaceFiles,
   codexRoleFiles
-} from "./597wc0yf.js";
-import"./k8qr349d.js";
+} from "./aj7rrh3h.js";
 import"./n3heep2r.js";
+import"./0sncb949.js";
 import"./6wm1b8am.js";
 import {
   is,
@@ -3141,6 +3142,43 @@ var managedDelegationEdit = fn("planLegacyCodexDelegationMigration")(function* (
       return next;
   }
 });
+var hostVariable = "HOLYAGENT_HOST";
+var planCodexHost = fn("planCodexHostAnnouncement")(function* (before) {
+  const settings = yield* parseToml(before);
+  const policy = record(settings.shell_environment_policy);
+  const set = record(policy.set);
+  const current = set[hostVariable];
+  if (current === "codex")
+    return { kind: "present" };
+  if (current !== undefined)
+    return {
+      kind: "kept",
+      reason: `shell_environment_policy.set already gives ${hostVariable} another value`
+    };
+  const included = Array.isArray(policy.include_only) ? policy.include_only : [];
+  const visible = included.some((pattern) => typeof pattern === "string" && new Bun.Glob(pattern.toLowerCase()).match(hostVariable.toLowerCase()));
+  if (included.length > 0 && !visible)
+    return {
+      kind: "kept",
+      reason: `shell_environment_policy.include_only would hide ${hostVariable}`
+    };
+  const newline = before.includes(`\r
+`) ? `\r
+` : `
+`;
+  const separator = before === "" ? "" : before.endsWith(`
+`) ? newline : `${newline}${newline}`;
+  const next = `${before}${separator}[shell_environment_policy.set]${newline}${hostVariable} = "codex"${newline}`;
+  const expected = {
+    ...settings,
+    shell_environment_policy: { ...policy, set: { ...set, [hostVariable]: "codex" } }
+  };
+  const parsed = yield* result(parseToml(next));
+  return parsed._tag === "Success" && same(parsed.success, expected) ? { kind: "append", next } : {
+    kind: "kept",
+    reason: "shell_environment_policy cannot be extended safely in this config.toml format"
+  };
+});
 var replaceWindowsConfig = fn("replaceWindowsCodexConfig")(function* (path, staged, backup, content, stillExpected, created) {
   if (process.arch !== "x64" && process.arch !== "arm64")
     return false;
@@ -3593,6 +3631,7 @@ var setupCodex = fn("setupCodex")(function* (env, options) {
   ]));
   if (options.expectedPlan !== undefined && options.expectedPlan !== fingerprint)
     return yield* fail2("The Codex profile changed after review. Open setup and review it again.");
+  const hostPlan = yield* planCodexHost(beforeConfig ?? "");
   const lines = [
     `~ Codex home: ${home}`,
     ...options.dryRun && retired.length > 0 ? ["+ Codex skills: would move unchanged, receipt-backed legacy skills to recovery backups"] : [],
@@ -3604,6 +3643,7 @@ var setupCodex = fn("setupCodex")(function* (env, options) {
         "~ Codex config: the optional question input is enabled only for a fresh config on stable Codex 0.172.0 or newer."
       ] : []
     ] : ["= Codex config: keeping existing settings"],
+    hostPlan.kind === "append" ? `+ Codex host: set ${hostVariable}=codex for the commands Codex runs (shell_environment_policy.set)` : hostPlan.kind === "present" ? `= Codex host: ${hostVariable}=codex is already set for the commands Codex runs` : `~ Codex host: left config.toml unchanged (${hostPlan.reason}). Set ${hostVariable} = "codex" under [shell_environment_policy.set] so HolyAgent's commands see the Codex host`,
     ...migration !== undefined && options.dryRun ? [
       "+ Codex delegation: would remove only legacy agents.enabled and features.multi_agent_v2 after verifying Codex 0.172.0 or newer"
     ] : rootOnlyPolicy === undefined && migration === undefined && explicitDelegationRestriction(settings) ? [
@@ -3810,7 +3850,22 @@ var setupCodex = fn("setupCodex")(function* (env, options) {
           lines.push("+ Codex delegation: removed the two legacy HolyAgent disable settings in this profile. Restart Codex to use native settings. Live delegation was not verified.");
         })
       }
-    ]
+    ],
+    ...hostPlan.kind === "append" ? [
+      {
+        label: "Codex host",
+        run: gen(function* () {
+          const live = yield* read(home, "config.toml");
+          if (live === undefined)
+            return yield* fail2("Codex config.toml disappeared during setup.");
+          const applied = yield* planCodexHost(live);
+          if (applied.kind === "append")
+            yield* store(home, "config.toml", live, applied.next);
+          else if (applied.kind === "kept")
+            lines.push(`~ Codex host: left config.toml unchanged (${applied.reason}); set ${hostVariable} = "codex" under [shell_environment_policy.set]`);
+        })
+      }
+    ] : []
   ];
   yield* forEach(steps, ({ label, run }, index) => withSetupPhase({ index: index + 1, total: steps.length, label }, run)).pipe(catchTag("StartupStageError", (error) => gen(function* () {
     const detail = [error.detail];

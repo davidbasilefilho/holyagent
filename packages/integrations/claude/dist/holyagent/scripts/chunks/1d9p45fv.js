@@ -77,7 +77,8 @@ var usageReport = (sessions, unreadableFiles = 0) => {
     media: sumMedia(media),
     mediaBySource: {
       claude: sumMedia(media.filter(({ source }) => source === "claude")),
-      pi: sumMedia(media.filter(({ source }) => source === "pi"))
+      pi: sumMedia(media.filter(({ source }) => source === "pi")),
+      codex: sumMedia(media.filter(({ source }) => source === "codex"))
     },
     series
   };

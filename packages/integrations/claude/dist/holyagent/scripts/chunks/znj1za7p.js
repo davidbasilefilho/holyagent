@@ -8,8 +8,11 @@ import {
   SKILL_ROUTER_MARKER,
   stripCitations,
   SPECIALIST_SKILL_TIMING,
-  skillRouter
-} from "./k8qr349d.js";
+  skillRouter,
+  CODEX_STARTUP_NOTE
+} from "./aj7rrh3h.js";
+import"./6vnetbyr.js";
+import"./rmnb21s6.js";
 import {
   fillPackageRoot
 } from "./953g7sb1.js";
@@ -1930,9 +1933,9 @@ var CLAUDE_ROOT_PLACEHOLDER = "${CLAUDE_PLUGIN_ROOT}";
 var SEPARATOR = `
 
 `;
-var row = (family, harness, parts) => {
+var row = (family, harness, parts, reserved = STATUS_HEADROOM) => {
   const total = parts.map(([, text]) => text).join(SEPARATOR).length;
-  const staticLimit = CONTEXT_BUDGET - STATUS_HEADROOM;
+  const staticLimit = CONTEXT_BUDGET - reserved;
   return {
     family,
     harness,
@@ -1961,7 +1964,8 @@ var contextMeter = (piRoot, claudeRoot) => {
       ...PI_FAMILIES.map((family) => row(family, "pi", [
         ["root core", piRootCore(piRoot, family)],
         ["session reminder", PI_REMINDERS[family]]
-      ]))
+      ])),
+      row("gpt-6.2", "codex", [["startup note", CODEX_STARTUP_NOTE]], 0)
     ]
   };
 };

@@ -35,7 +35,7 @@ export const SETTINGS_PERMISSION =
 
 const program = (call: Call) => (call.surface === "agent" ? "holyagent-cli" : "holyagent")
 
-const INTEGRATION_HINT = "Choose claude or pi."
+const INTEGRATION_HINT = "Choose claude, pi or codex."
 
 // The integration the values are resolved for: the `--integration` flag, else the host the process
 // runs for (`HOLYAGENT_HOST`); neither shows the shared values and lists each override.
@@ -82,7 +82,10 @@ const withMarker = (
 /** Removes the marker of every integration a `telemetry.enable` key turned on. */
 const clearMarkers = (call: Call, key: SettingKey) => {
   const [first] = key.segments
-  const named = first === "claude" || first === "pi" ? [first] : (["claude", "pi"] as const)
+  const named =
+    first === "claude" || first === "pi" || first === "codex"
+      ? [first]
+      : (["claude", "pi", "codex"] as const)
   return Effect.forEach(named, (harness) =>
     clearMarker(telemetryFolder(harness, call.env, Bun.main)),
   )

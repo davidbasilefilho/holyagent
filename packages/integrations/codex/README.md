@@ -22,6 +22,14 @@ To test adaptive root-only delegation, download the [unmodified Codex 0.172.0 mo
 
 Ordinary setup checks the plugin API without pinning the installed CLI. Those checks cannot prove root-only delegation. The optional experimental mode still accepts only the runtime for which that policy has been verified (`0.172.0` stable) and the matching catalog. On another build, keep your installed CLI and use its native settings. Verify the effective policy in the launched process before enabling adaptive mode on a host.
 
+## The host variable
+
+The HolyAgent CLI words its help, dispatch and plan for the host that calls it, and records its telemetry under that host's name, so it has to know the caller is Codex. Setup writes `HOLYAGENT_HOST = "codex"` to the `[shell_environment_policy.set]` table of the profile's `config.toml`. Codex adds every variable of that table to the environment of each command it runs ([the shell environment policy](https://github.com/openai/codex/blob/main/codex-rs/config/src/shell_environment_policy.rs), `set`), so `holyagent-cli` sees `HOLYAGENT_HOST=codex` in an agent's commands and under it names `spawn_agent`, `send_input`, `followup_task` and the `holyagent-<agent>` profile, offers no workflow, and records its runs under `codex` in `holyagent/telemetry` of the Codex home ([telemetry](../../../docs/telemetry.md)).
+
+Setup appends the one table at the end of the file and leaves every earlier byte as it is, on a fresh profile and on an existing one. It leaves `config.toml` alone, and says why in its plan, when the profile already sets `HOLYAGENT_HOST` to another value, when its `include_only` list would hide the variable, or when the table cannot be added without rewriting the person's settings (an inline `shell_environment_policy` table, or a `set` table that already exists). Add `HOLYAGENT_HOST = "codex"` to `[shell_environment_policy.set]` yourself in those cases. Without the variable the CLI answers as under Claude Code.
+
+The `holyagent-cli telemetry context` command measures the startup note of the profile's `AGENTS.md` against the context budget as the `gpt-6.2` family on `codex`, and `codex.telemetry.enable` and `codex.telemetry.autosync` set telemetry for Codex alone ([settings](../../../docs/settings.md)). Codex's own commit attribution, which a person can turn on in Codex, adds `Co-authored-by: Codex <noreply@openai.com>`; `vcs commit` and the `commit-msg` hook remove it ([commit authorship](../../../docs/commit-authorship.md)).
+
 ## Managed Codex Cloud
 
 **Untested; pull requests welcome.** The maintainer has not tested managed Codex Cloud and will not: testing the Codex Cloud setup is not worth losing his mind over. Earlier builds worked in local (native) Codex, which stays supported; only the Cloud routes are untested. An agent following a Cloud route proceeds and reports that the route is untested.

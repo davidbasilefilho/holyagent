@@ -5,11 +5,15 @@ import {
   SESSION_REMINDER,
 } from "../cli/sessioncontext.ts"
 import { PI_REMINDERS, piRootCore } from "../hooks/pi-context.ts"
+import { CODEX_STARTUP_NOTE } from "../setup/codex/assets.ts"
 import { ROOT_CORE } from "./claude-5.5/root-core.ts"
 import type { Family, PiFamily } from "./families.ts"
 
-/** The harnesses that inject text at session start: Claude Code's hook and Pi's extension. */
-export type MeterHarness = "claude" | "pi"
+/**
+ * The harnesses that inject text at session start: Claude Code's hook, Pi's extension and the
+ * startup note of the Codex profile.
+ */
+export type MeterHarness = "claude" | "pi" | "codex"
 
 /**
  * The characters the budget tests keep free of static text so the session status has room: the
@@ -33,7 +37,10 @@ export interface MeterRow {
   readonly total: number
   /** The cap on the whole context ({@link CONTEXT_BUDGET}). */
   readonly budget: number
-  /** What the static parts may use: the budget less {@link STATUS_HEADROOM}. */
+  /**
+   * What the static parts may use: the budget less {@link STATUS_HEADROOM}, or the whole budget for
+   * a harness that injects no status (Codex).
+   */
   readonly staticLimit: number
   /** `staticLimit` less `total`; negative when the static parts are over. */
   readonly remaining: number
@@ -62,13 +69,15 @@ export interface ContextMeter {
 
 const SEPARATOR = "\n\n"
 
+// `reserved` is what the harness keeps free for the status it injects; Codex injects none.
 const row = (
   family: Family,
   harness: MeterHarness,
   parts: ReadonlyArray<readonly [string, string]>,
+  reserved = STATUS_HEADROOM,
 ): MeterRow => {
   const total = parts.map(([, text]) => text).join(SEPARATOR).length
-  const staticLimit = CONTEXT_BUDGET - STATUS_HEADROOM
+  const staticLimit = CONTEXT_BUDGET - reserved
   return {
     family,
     harness,
@@ -90,11 +99,12 @@ const PI_FAMILIES = Object.keys(PI_REMINDERS) as ReadonlyArray<PiFamily>
  * sessions only) and the session reminder; the meter counts all four, as `sessioncontext.test.ts`
  * does for its headroom check. Pi's extension adds a family's core, with its CLI command filled in
  * for `piRoot` (the installed package folder, whose length changes the size), and that family's
- * reminder; its `session` role gets both, so that is the row. The status and the open-Intents
- * notice come on top and are what the headroom is for. The hook fills `${CLAUDE_PLUGIN_ROOT}` in
- * the root core and the takeover line with the plugin folder, so the Claude row uses `claudeRoot`
- * for it when given and otherwise measures the placeholder, which `claudeRootFilled` records. Pure:
- * reads the same text the builders use.
+ * reminder; its `session` role gets both, so that is the row. Codex's profile carries the startup
+ * note (the `AGENTS.md` of the Codex home) and no status, so its row keeps no headroom. On the
+ * other two the status and the open-Intents notice come on top and are what the headroom is for.
+ * The hook fills `${CLAUDE_PLUGIN_ROOT}` in the root core and the takeover line with the plugin
+ * folder, so the Claude row uses `claudeRoot` for it when given and otherwise measures the
+ * placeholder, which `claudeRootFilled` records. Pure: reads the same text the builders use.
  */
 export const contextMeter = (piRoot: string, claudeRoot?: string): ContextMeter => {
   const fill = (text: string): string =>
@@ -116,6 +126,7 @@ export const contextMeter = (piRoot: string, claudeRoot?: string): ContextMeter 
           ["session reminder", PI_REMINDERS[family]],
         ]),
       ),
+      row("gpt-6.2", "codex", [["startup note", CODEX_STARTUP_NOTE]], 0),
     ],
   }
 }

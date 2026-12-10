@@ -10870,7 +10870,7 @@ var init_route = __esm(() => {
   Model = Literals(["haiku", "sonnet"]);
   Effort = Literals(["medium", "high", "xhigh"]);
   IntendedLaunch = Struct({
-    host: Literals(["pi", "claude"]),
+    host: Literals(["pi", "claude", "codex"]),
     provider: String6,
     model: String6,
     effort: String6,
@@ -11950,7 +11950,7 @@ var defaulted = (schema, value) => schema.pipe(withDecodingDefaultKey(succeed6(v
     })()
   ]));
   return { ...pi, routes };
-}, PiSection, DeclaredCandidate, RoutingBenchmark, RoutingSettings, ClaudeSection, Config, ConfigFile, defaultConfig;
+}, PiSection, DeclaredCandidate, RoutingBenchmark, RoutingSettings, ClaudeSection, CodexSection, Config, ConfigFile, defaultConfig;
 var init_schema = __esm(() => {
   init_dist();
   init_route();
@@ -12095,11 +12095,13 @@ var init_schema = __esm(() => {
     maxAgeDays: Int.check(isBetween2({ minimum: 1, maximum: 365 }))
   });
   ClaudeSection = defaulted(Struct(INTEGRATION_OVERRIDES), {});
+  CodexSection = defaulted(Struct(INTEGRATION_OVERRIDES), {});
   Config = Struct({
     vcs: defaulted(VcsSettings, {}),
     telemetry: defaulted(TelemetrySettings, {}),
     pi: PiSection,
     claude: ClaudeSection,
+    codex: CodexSection,
     routing: optionalKey2(RoutingSettings)
   });
   ConfigFile = toEncoded2(Config);
@@ -12171,7 +12173,8 @@ var init_load = __esm(() => {
     ["pi", "autoReview"],
     ["telemetry"],
     ["claude", "telemetry"],
-    ["pi", "telemetry"]
+    ["pi", "telemetry"],
+    ["codex", "telemetry"]
   ];
   JsonValue = fromJsonString2(Unknown2);
 });
@@ -13069,12 +13072,13 @@ var init_directive = __esm(() => {
   ];
 });
 
-var AGENT_HOSTS, CLAUDE_WORDS, PI_WORDS, wordsFor = (host) => host === "pi" ? PI_WORDS : CLAUDE_WORDS;
+var AGENT_HOSTS, CLAUDE_WORDS, PI_WORDS, CODEX_WORDS, wordsFor = (host) => host === "pi" ? PI_WORDS : host === "codex" ? CODEX_WORDS : CLAUDE_WORDS, launchedAgent = (host, agentName) => host === "pi" ? agentName : host === "codex" ? `holyagent-${agentName}` : `holyagent:${agentName}`;
 var init_host = __esm(() => {
   init_directive();
-  AGENT_HOSTS = ["claude", "pi"];
+  AGENT_HOSTS = ["claude", "pi", "codex"];
   CLAUDE_WORDS = {
     workflowTool: "Workflow",
+    workflowsUnavailable: "the Workflow tool is disabled or unavailable",
     agentTool: "Agent",
     readTool: "Read",
     message: "SendMessage",
@@ -13087,6 +13091,7 @@ var init_host = __esm(() => {
   };
   PI_WORDS = {
     workflowTool: "subagent_workflow",
+    workflowsUnavailable: "the subagent_workflow tool is disabled or unavailable",
     agentTool: "agent",
     readTool: "read",
     message: "the agent tool's resume",
@@ -13099,6 +13104,18 @@ var init_host = __esm(() => {
     reportsNote: "under the pi host the file is a <run id>.workflow.jsonl of @tintinweb/pi-subagents, whose entries are matched to Assignments by the key of their dispatched call, or the root session file, which holds the record of each Assignment recorded as pi:<agent-id>; an entry that failed, has no text or matches no call is listed with the run and its index",
     agentIdNote: "under the pi host an agent is recorded as pi:<agent-id>, the ID the agent tool returns (strip pi: to message it), and a workflow's agent as pi-workflow:<run-id>/<id>, with the run ID and the label the script gave the agent (the Assignment id); any other form is refused",
     launchNote: "under the pi host model is the Pi route table's `<provider>/<id>` and effort its thinking level for the specialist (pi.routes in config.json), as @tintinweb/pi-subagents takes them: pass model as it is, and effort as agent()'s effort or the agent tool's thinking. With pi.enable off both are left out and the specialist inherits the session's"
+  };
+  CODEX_WORDS = {
+    workflowsUnavailable: "Codex has no workflow tool",
+    agentTool: "spawn_agent",
+    readTool: "shell",
+    message: "send_input or followup_task",
+    confirmGone: "wait_agent or transcript",
+    askForSupport: "Message the subagent with send_input or followup_task",
+    askAgain: "ask the same subagent for the missing support with send_input or followup_task",
+    recordNote: "Codex records no agent by hook: the root records each agent, with the id spawn_agent returns, including a continued one",
+    agentIdNote: "under the codex host an agent is recorded as the id spawn_agent returns, as it is; the workflow forms (workflow:, pi-workflow:) are refused",
+    launchNote: "under the codex host agent is the profile to pass as spawn_agent's agent_type (setup writes it as agents/<agent>.toml in the Codex home); the profile pins the model and the reasoning effort, so no model or effort is given to spawn_agent"
   };
 });
 
@@ -14757,10 +14774,19 @@ var init_migration_runner = __esm(() => {
   };
 });
 
-var definedEnv = (env, omit = new Set) => Object.fromEntries(Object.entries(env).filter((entry) => entry[1] !== undefined && !omit.has(entry[0]))), looksLikeAgent = ({
-  name,
-  email
-}) => email.trim().toLowerCase() === "noreply@anthropic.com" || ["claude", "claude code"].includes(name.replace(/\s+/g, " ").trim().toLowerCase());
+var AGENT_EMAILS, AGENT_NAMES, looksLikeAgent = (identity) => AGENT_EMAILS.includes(identity.email.trim().toLowerCase()) || AGENT_NAMES.includes(identity.name.replace(/\s+/g, " ").trim().toLowerCase()), inCloudSession = (env) => env["CLAUDE_CODE_REMOTE"] === "true", parseIdent = (line) => {
+  const match = /^(.*) <([^<>]*)> \d+ [+-]\d{4}$/.exec(line.trim());
+  return match === null ? undefined : { name: match[1] ?? "", email: match[2] ?? "" };
+};
+var init_identity = __esm(() => {
+  AGENT_EMAILS = ["noreply@anthropic.com", "noreply@openai.com"];
+  AGENT_NAMES = ["claude", "claude code", "codex"];
+});
+
+var definedEnv = (env, omit = new Set) => Object.fromEntries(Object.entries(env).filter((entry) => entry[1] !== undefined && !omit.has(entry[0])));
+var init_portable = __esm(() => {
+  init_identity();
+});
 
 import { readdir as readdir3 } from "fs/promises";
 import { join as join8 } from "path";
@@ -15779,6 +15805,7 @@ var init_tree = __esm(() => {
   init_migration_journal();
   init_migration_runner();
   init_mode();
+  init_portable();
   init_process();
   init_scan();
   init_settings2();
@@ -17546,7 +17573,7 @@ var Draft, Reference2, schemas, MissingAsset, now, servedGoal = (project, assign
   const at = yield* now;
   return yield* withState(context, "assignment.dispatch", "ifPresent", ({ root, directory, update }) => gen2(function* () {
     const rawProfile = context.env.HOLYAGENT_ROUTING_PROFILE?.trim();
-    const requested = rawProfile === undefined || rawProfile === "" ? undefined : yield* decode3(Literals(["normal", "fast"]), rawProfile);
+    const requested = context.host === "codex" || rawProfile === undefined || rawProfile === "" ? undefined : yield* decode3(Literals(["normal", "fast"]), rawProfile);
     const source = context.host === "pi" || requested !== undefined ? yield* loadConfigWithSource({
       projectDirectories: [stateDirectory(root)],
       env: context.env
@@ -17605,7 +17632,7 @@ var Draft, Reference2, schemas, MissingAsset, now, servedGoal = (project, assign
         return { over: attempt.over, assignments: [assignment] };
       const started = attempt.started;
       const agentName = agentFor(routeFor(assignment.roleTask), assignment.screen, context.execution.screenForm);
-      const agent = context.host === "pi" ? agentName : `holyagent:${agentName}`;
+      const agent = launchedAgent(context.host, agentName);
       const firstPass = context.firstPass?.[assignment.roleTask];
       if (context.host === "pi" && ["Reviewer.code", "Reviewer.security"].includes(assignment.roleTask) && firstPass === undefined)
         return yield* new MissingAsset({ role: assignment.roleTask });
@@ -17619,7 +17646,7 @@ var Draft, Reference2, schemas, MissingAsset, now, servedGoal = (project, assign
         briefPath: path,
         prompt: dispatchPrompt(started.assignment, agent, path, wordsFor(context.host)),
         agent,
-        launch: context.host === "pi" && source?.config.pi.enable === false ? {} : launch
+        launch: context.host === "codex" || context.host === "pi" && source?.config.pi.enable === false ? {} : launch
       };
     }));
     if ("over" in result)
@@ -17647,9 +17674,9 @@ var Draft, Reference2, schemas, MissingAsset, now, servedGoal = (project, assign
       const agent = request.agent;
       const prefix = ["workflow:", "pi-workflow:"].find((value) => agent.startsWith(value));
       const pieces = prefix === undefined ? [] : agent.slice(prefix.length).split("/");
-      if (!/\S/.test(agent) || context.host === "pi" && !(agent.startsWith("pi:") || agent.startsWith("pi-workflow:")) || context.host === "pi" && prefix === "workflow:" || prefix !== undefined && (pieces.length !== 2 || !/^\S+$/.test(pieces[0] ?? "") || pieces[1] !== request.id) || agent.startsWith("pi:") && !/^\S+$/.test(agent.slice(3)))
+      if (!/\S/.test(agent) || context.host === "pi" && !(agent.startsWith("pi:") || agent.startsWith("pi-workflow:")) || context.host === "pi" && prefix === "workflow:" || context.host === "codex" && prefix !== undefined || prefix !== undefined && (pieces.length !== 2 || !/^\S+$/.test(pieces[0] ?? "") || pieces[1] !== request.id) || agent.startsWith("pi:") && !/^\S+$/.test(agent.slice(3)))
         return yield* new InvalidDraft({
-          message: context.host === "pi" && prefix === "workflow:" ? `Under the pi host an agent is recorded as pi:<agent-id>, or as pi-workflow:<run-id>/${request.id} for a workflow's agent` : prefix !== undefined ? `A workflow agent is recorded as ${prefix}<run-id>/${request.id}` : agent.startsWith("pi:") ? "A pi agent is recorded as pi:<agent-id>" : `Under the pi host an agent is recorded as pi:<agent-id>, or as pi-workflow:<run-id>/${request.id} for a workflow's agent`
+          message: context.host === "codex" && prefix !== undefined ? "Codex has no workflow: record an agent as the id spawn_agent returns, as it is" : context.host === "pi" && prefix === "workflow:" ? `Under the pi host an agent is recorded as pi:<agent-id>, or as pi-workflow:<run-id>/${request.id} for a workflow's agent` : prefix !== undefined ? `A workflow agent is recorded as ${prefix}<run-id>/${request.id}` : agent.startsWith("pi:") ? "A pi agent is recorded as pi:<agent-id>" : `Under the pi host an agent is recorded as pi:<agent-id>, or as pi-workflow:<run-id>/${request.id} for a workflow's agent`
         });
     }
     return yield* record2(snapshot.project, snapshot.specialists, request.id, "agent" in request ? { launched: true, agentId: request.agent, model: route.model, effort: route.effort } : { launched: false });
@@ -17693,6 +17720,10 @@ var Draft, Reference2, schemas, MissingAsset, now, servedGoal = (project, assign
   }));
 }), reports = (context, input) => gen2(function* () {
   const request = yield* decode3(schemas.reports, input);
+  if (context.host === "codex")
+    return yield* new InvalidDraft({
+      message: "The codex host has no workflow journal to import reports from: pass each report to assignment close"
+    });
   if (request.source.trim() === "" || request.source.includes("\x00") || /^[a-z][a-z0-9+.-]*:\/\//i.test(request.source))
     return yield* new InvalidDraft({ message: "Report source must name a local file" });
   return yield* withState(context, "assignment.reports", "peek", ({ root, directory, read }) => gen2(function* () {
@@ -17998,6 +18029,7 @@ var init_errors4 = __esm(() => {
 var spawn2 = (program, args, options) => spawn(program, args, { ...options, env: definedEnv(options.env) }).pipe(catchDefect2((cause) => succeed6({ code: 127, stdout: new Uint8Array, stderr: String(cause) })));
 var init_process2 = __esm(() => {
   init_dist();
+  init_portable();
   init_process();
 });
 
@@ -18043,14 +18075,6 @@ var init_git = __esm(() => {
   originUrl = gitMaybe(["remote", "get-url", "origin"]).pipe(map5((url) => stripUserinfo(url ?? "")));
 });
 
-var AGENT_EMAIL = "noreply@anthropic.com", AGENT_NAMES, looksLikeAgent2 = (identity) => identity.email.trim().toLowerCase() === AGENT_EMAIL || AGENT_NAMES.includes(identity.name.replace(/\s+/g, " ").trim().toLowerCase()), inCloudSession = (env) => env["CLAUDE_CODE_REMOTE"] === "true", parseIdent = (line) => {
-  const match = /^(.*) <([^<>]*)> \d+ [+-]\d{4}$/.exec(line.trim());
-  return match === null ? undefined : { name: match[1] ?? "", email: match[2] ?? "" };
-};
-var init_identity = __esm(() => {
-  AGENT_NAMES = ["claude", "claude code"];
-});
-
 var IDENTITY_USAGE = "vcs identity --name <name> --email <email>", setAuthor = (request) => gen2(function* () {
   const name = request.name.trim();
   const email = request.email.trim();
@@ -18060,7 +18084,7 @@ var IDENTITY_USAGE = "vcs identity --name <name> --email <email>", setAuthor = (
     return yield* refuse("--name needs the user's name, without angle brackets or control characters");
   if (!/^[^\s<>@]+@[^\s<>@]+$/.test(email) || !plain(email))
     return yield* refuse("--email needs an email address such as 1234+login@users.noreply.github.com");
-  if (looksLikeAgent2({ name, email }))
+  if (looksLikeAgent({ name, email }))
     return yield* refuse(`${name} <${email}> is the agent's own identity, not the user's`);
   yield* git3(["config", "--local", "author.name", name]);
   yield* git3(["config", "--local", "author.email", email]);
@@ -18224,7 +18248,7 @@ var init_commit = __esm(() => {
       name: (yield* gitMaybe(["config", "user.name"])) ?? "",
       email: (yield* gitMaybe(["config", "user.email"])) ?? ""
     };
-    if (looksLikeAgent2(identity))
+    if (looksLikeAgent(identity))
       return yield* new AgentIdentity({ identity: `${identity.name} <${identity.email}>` });
   });
   requireOwnAuthor = gen2(function* () {
@@ -18232,7 +18256,7 @@ var init_commit = __esm(() => {
     const author = line === undefined ? undefined : parseIdent(line);
     if (author === undefined)
       return yield* new CloudAuthor({ author: "(none set)" });
-    if (author.name === "" || author.email === "" || looksLikeAgent2(author))
+    if (author.name === "" || author.email === "" || looksLikeAgent(author))
       return yield* new CloudAuthor({ author: `${author.name} <${author.email}>` });
   });
   stagedPaths = git3(["diff", "--cached", "--name-only", "--no-renames", "-z"]).pipe(map5((names) => names.split("\x00").filter((path) => path !== "")));
@@ -18260,8 +18284,11 @@ var init_commit = __esm(() => {
   });
 });
 
-var SESSION_TRAILER, GENERATED_FOOTER, PI_GENERATED_FOOTER, CO_AUTHOR, SESSION_LINK, PI_SESSION_LINK, PI_AGENT_NAME, namesAgent = (coAuthor) => looksLikeAgent2({ name: coAuthor.replace(/<.*$/, ""), email: "" }) || /@(?:[\w-]+\.)*(?:anthropic\.com|pi\.dev)\b/i.test(coAuthor) || PI_AGENT_NAME.test(coAuthor.replace(/<.*$/, "").replace(/\s+/g, " ").trim()), isAttribution = (line) => {
-  if (SESSION_TRAILER.test(line) || GENERATED_FOOTER.test(line) || PI_GENERATED_FOOTER.test(line))
+var SESSION_TRAILER, GENERATED_FOOTER, PI_GENERATED_FOOTER, CODEX_GENERATED_FOOTER, CO_AUTHOR, SESSION_LINK, PI_SESSION_LINK, PI_AGENT_NAME, namesAgent = (coAuthor) => looksLikeAgent({
+  name: coAuthor.replace(/<.*$/, ""),
+  email: /<([^<>]*)>/.exec(coAuthor)?.[1] ?? ""
+}) || /@(?:[\w-]+\.)*(?:anthropic\.com|pi\.dev)\b/i.test(coAuthor) || PI_AGENT_NAME.test(coAuthor.replace(/<.*$/, "").replace(/\s+/g, " ").trim()), isAttribution = (line) => {
+  if (SESSION_TRAILER.test(line) || GENERATED_FOOTER.test(line) || PI_GENERATED_FOOTER.test(line) || CODEX_GENERATED_FOOTER.test(line))
     return true;
   const coAuthor = CO_AUTHOR.exec(line);
   return coAuthor !== null && namesAgent(coAuthor[1] ?? "");
@@ -18299,6 +18326,7 @@ var init_message = __esm(() => {
   SESSION_TRAILER = /^\s*claude-session\s*:/i;
   GENERATED_FOOTER = /^\s*(?:[^\p{L}\p{N}\s]\s*)*generated\s+with\b.*\bclaude\s+code\b/iu;
   PI_GENERATED_FOOTER = /^\s*(?:[^\p{L}\p{N}\s]\s*)*generated\s+with\s+\[?pi(?:[\s-]coding[\s-]agent)?\]?(?:\([^\s)]*\))?[^\p{L}\p{N}]*$/iu;
+  CODEX_GENERATED_FOOTER = /^\s*(?:[^\p{L}\p{N}\s]\s*)*generated\s+with\s+\[?codex\]?(?:\([^\s)]*\))?[^\p{L}\p{N}]*$/iu;
   CO_AUTHOR = /^\s*co-authored-by\s*:\s*(.*)$/i;
   SESSION_LINK = /https?:\/\/claude\.ai\/[^\s)]*/gi;
   PI_SESSION_LINK = /https?:\/\/(?:[\w-]+\.)*pi\.dev\/session\/[^\s)]*/gi;
@@ -23631,7 +23659,7 @@ var dependsOn = (a, b) => a.dependencies.includes(b.id), independent = (a, b) =>
     return {
       action: "subagent",
       assignmentIds,
-      reason: config.workflowsAvailable ? "dispatch directly and continue any warm specialists without a workflow" : `the ${words.workflowTool} tool is disabled or unavailable`
+      reason: config.workflowsAvailable ? "dispatch directly and continue any warm specialists without a workflow" : words.workflowsUnavailable
     };
   const [first] = chosen;
   if (first === undefined)
@@ -23671,7 +23699,7 @@ var SettingScope, schemas5, plan = (context, input) => gen2(function* () {
       projectDirectories: [stateDirectory(root)],
       env: context.env
     }) : undefined;
-    const active = source?.config.pi.enable === false ? false : requested !== undefined || source !== undefined && piRoutingProfile(source.config.pi) !== undefined;
+    const active = context.host === "codex" || source?.config.pi.enable === false ? false : requested !== undefined || source !== undefined && piRoutingProfile(source.config.pi) !== undefined;
     const execution = active ? {
       ...context.execution,
       profileRouting: true,
@@ -26083,6 +26111,8 @@ var setting = (raw) => raw?.trim() || undefined, WorkflowSettings, disables = (p
     return yield* new InvalidDraft({
       message: `HOLYAGENT_WORKFLOWS must be 1 or 0, not ${JSON.stringify(workflowSetting)}`
     });
+  if (host === "codex")
+    return false;
   if (workflowSetting !== undefined)
     return workflowSetting === "1";
   if (options.workflowsAvailable !== undefined)
@@ -26110,7 +26140,7 @@ var setting = (raw) => raw?.trim() || undefined, WorkflowSettings, disables = (p
     return yield* new InvalidDraft({
       message: "HOLYAGENT_ROUTING_PROFILE must be normal or fast"
     });
-  const profileRouting = pi?.enable === false ? false : rawProfile !== undefined || pi !== undefined && piRoutingProfile(pi) !== undefined;
+  const profileRouting = host === "codex" || pi?.enable === false ? false : rawProfile !== undefined || pi !== undefined && piRoutingProfile(pi) !== undefined;
   return {
     host,
     ttlMinutes,
@@ -26173,7 +26203,7 @@ var init_errors6 = __esm(() => {
   init_errors4();
 });
 
-var StdinMissing, AgentIdMissing, StateFolderMissing, AgentMismatch, NoActiveIntent2, EXIT, USAGE_ERRORS, REFUSED_ERRORS, insufficientAcceptanceHint = (words, id) => `Nothing was recorded. ${words.askForSupport} for the missing support, then run \`holyagent assignment close ${id} --outcome success --accept <rationale>\` with the corrected report on stdin. For a succeeded, unaccepted assignment, you can instead run \`holyagent assignment accept ${id} --rationale <text> --report\` with the report on stdin. For a workflow agent, draft a follow-up with followUpOf.`, HINTS, hasHint = (error) => typeof error === "object" && error !== null && ("hint" in error) && typeof error.hint === "string", plainText = (text) => {
+var StdinMissing, AgentIdMissing, StateFolderMissing, AgentMismatch, NoActiveIntent2, EXIT, USAGE_ERRORS, REFUSED_ERRORS, insufficientAcceptanceHint = (words, id) => `Nothing was recorded. ${words.askForSupport} for the missing support, then run \`holyagent assignment close ${id} --outcome success --accept <rationale>\` with the corrected report on stdin. For a succeeded, unaccepted assignment, you can instead run \`holyagent assignment accept ${id} --rationale <text> --report\` with the report on stdin.${words.workflowTool === undefined ? "" : " For a workflow agent, draft a follow-up with followUpOf."}`, HINTS, hasHint = (error) => typeof error === "object" && error !== null && ("hint" in error) && typeof error.hint === "string", plainText = (text) => {
   let result = "";
   for (const character of text) {
     const code = character.charCodeAt(0);
@@ -26796,7 +26826,10 @@ import { isAbsolute as isAbsolute12, join as join41, resolve as resolve14 } from
 var set = (value) => {
   const trimmed = value?.trim();
   return trimmed === undefined || trimmed === "" ? undefined : trimmed;
-}, harnessOf = (env) => set(env.HOLYAGENT_HOST) === "pi" ? "pi" : "claude", claudeData = (env, script) => {
+}, harnessOf = (env) => {
+  const host = set(env.HOLYAGENT_HOST);
+  return host === "pi" || host === "codex" ? host : "claude";
+}, claudeData = (env, script) => {
   const given = set(env.CLAUDE_PLUGIN_DATA);
   if (given !== undefined && isAbsolute12(given))
     return given;
@@ -26808,8 +26841,10 @@ var set = (value) => {
 }, telemetryFolder = (harness, env, script) => {
   if (harness === "claude")
     return join41(claudeData(env, script), "telemetry");
-  const agent = set(env.PI_CODING_AGENT_DIR);
-  return join41(agent === undefined ? join41(set(env.HOME) ?? homedir3(), ".pi", "agent") : resolve14(agent), "holyagent", "telemetry");
+  const home = set(env.HOME) ?? homedir3();
+  const given = set(harness === "codex" ? env.CODEX_HOME : env.PI_CODING_AGENT_DIR);
+  const folder = given !== undefined ? resolve14(given) : harness === "codex" ? join41(home, ".codex") : join41(home, ".pi", "agent");
+  return join41(folder, "holyagent", "telemetry");
 };
 var init_folder = () => {};
 
@@ -27087,7 +27122,7 @@ var init_settings6 = __esm(() => {
   init_errors2();
   init_load();
   init_schema();
-  INTEGRATIONS = ["claude", "pi"];
+  INTEGRATIONS = ["claude", "pi", "codex"];
   SETTING_GROUPS = [
     { name: "general", title: "General settings shared by every integration" },
     { name: "telemetry", title: "Telemetry, shared by every integration" },
@@ -27096,6 +27131,7 @@ var init_settings6 = __esm(() => {
       name: "pi",
       title: "Pi: model routing, capabilities, T3 Code and overrides of shared settings"
     },
+    { name: "codex", title: "Codex: overrides of shared settings" },
     { name: "vcs", title: "Version control: commit and state settings" },
     { name: "routing", title: "Routing evidence and the declared model candidates" }
   ];
@@ -32320,7 +32356,7 @@ var Receipt2, MarketplaceResult, PluginResult, PluginList, receiptFile2, delegat
   const agents = record4(settings.agents);
   const features = record4(settings.features);
   return agents.enabled === false || features.multi_agent === false || features.collab === false || record4(features.multi_agent_v2).disable_native_tools === true;
-}, managedDelegationEdit, replaceWindowsConfig, replaceProfileText, store2, checkNativeCodex, setupCodex;
+}, managedDelegationEdit, hostVariable = "HOLYAGENT_HOST", planCodexHost, replaceWindowsConfig, replaceProfileText, store2, checkNativeCodex, setupCodex;
 var init_setup2 = __esm(() => {
   init_dist();
   init_environment2();
@@ -32582,6 +32618,42 @@ var init_setup2 = __esm(() => {
       if (same3(yield* parseToml(next), { ...settings, agents: keptAgents, features: keptFeatures }))
         return next;
     }
+  });
+  planCodexHost = fn2("planCodexHostAnnouncement")(function* (before) {
+    const settings = yield* parseToml(before);
+    const policy = record4(settings.shell_environment_policy);
+    const set = record4(policy.set);
+    const current = set[hostVariable];
+    if (current === "codex")
+      return { kind: "present" };
+    if (current !== undefined)
+      return {
+        kind: "kept",
+        reason: `shell_environment_policy.set already gives ${hostVariable} another value`
+      };
+    const included = Array.isArray(policy.include_only) ? policy.include_only : [];
+    const visible = included.some((pattern) => typeof pattern === "string" && new Bun.Glob(pattern.toLowerCase()).match(hostVariable.toLowerCase()));
+    if (included.length > 0 && !visible)
+      return {
+        kind: "kept",
+        reason: `shell_environment_policy.include_only would hide ${hostVariable}`
+      };
+    const newline = before.includes(`\r
+`) ? `\r
+` : `
+`;
+    const separator = before === "" ? "" : before.endsWith(`
+`) ? newline : `${newline}${newline}`;
+    const next = `${before}${separator}[shell_environment_policy.set]${newline}${hostVariable} = "codex"${newline}`;
+    const expected = {
+      ...settings,
+      shell_environment_policy: { ...policy, set: { ...set, [hostVariable]: "codex" } }
+    };
+    const parsed = yield* result2(parseToml(next));
+    return parsed._tag === "Success" && same3(parsed.success, expected) ? { kind: "append", next } : {
+      kind: "kept",
+      reason: "shell_environment_policy cannot be extended safely in this config.toml format"
+    };
   });
   replaceWindowsConfig = fn2("replaceWindowsCodexConfig")(function* (path, staged, backup, content, stillExpected, created) {
     if (process.arch !== "x64" && process.arch !== "arm64")
@@ -33035,6 +33107,7 @@ var init_setup2 = __esm(() => {
     ]));
     if (options.expectedPlan !== undefined && options.expectedPlan !== fingerprint)
       return yield* fail11("The Codex profile changed after review. Open setup and review it again.");
+    const hostPlan = yield* planCodexHost(beforeConfig ?? "");
     const lines = [
       `~ Codex home: ${home}`,
       ...options.dryRun && retired.length > 0 ? ["+ Codex skills: would move unchanged, receipt-backed legacy skills to recovery backups"] : [],
@@ -33046,6 +33119,7 @@ var init_setup2 = __esm(() => {
           "~ Codex config: the optional question input is enabled only for a fresh config on stable Codex 0.172.0 or newer."
         ] : []
       ] : ["= Codex config: keeping existing settings"],
+      hostPlan.kind === "append" ? `+ Codex host: set ${hostVariable}=codex for the commands Codex runs (shell_environment_policy.set)` : hostPlan.kind === "present" ? `= Codex host: ${hostVariable}=codex is already set for the commands Codex runs` : `~ Codex host: left config.toml unchanged (${hostPlan.reason}). Set ${hostVariable} = "codex" under [shell_environment_policy.set] so HolyAgent's commands see the Codex host`,
       ...migration !== undefined && options.dryRun ? [
         "+ Codex delegation: would remove only legacy agents.enabled and features.multi_agent_v2 after verifying Codex 0.172.0 or newer"
       ] : rootOnlyPolicy === undefined && migration === undefined && explicitDelegationRestriction(settings) ? [
@@ -33252,7 +33326,22 @@ var init_setup2 = __esm(() => {
             lines.push("+ Codex delegation: removed the two legacy HolyAgent disable settings in this profile. Restart Codex to use native settings. Live delegation was not verified.");
           })
         }
-      ]
+      ],
+      ...hostPlan.kind === "append" ? [
+        {
+          label: "Codex host",
+          run: gen2(function* () {
+            const live = yield* read2(home, "config.toml");
+            if (live === undefined)
+              return yield* fail11("Codex config.toml disappeared during setup.");
+            const applied = yield* planCodexHost(live);
+            if (applied.kind === "append")
+              yield* store2(home, "config.toml", live, applied.next);
+            else if (applied.kind === "kept")
+              lines.push(`~ Codex host: left config.toml unchanged (${applied.reason}); set ${hostVariable} = "codex" under [shell_environment_policy.set]`);
+          })
+        }
+      ] : []
     ];
     yield* forEach2(steps, ({ label, run }, index) => withSetupPhase({ index: index + 1, total: steps.length, label }, run)).pipe(catchTag2("StartupStageError", (error) => gen2(function* () {
       const detail = [error.detail];
@@ -36333,7 +36422,8 @@ var summary = (tokens) => ({ tokens, total: totalTokens(tokens) }), mean = (toke
     media: sumMedia(media),
     mediaBySource: {
       claude: sumMedia(media.filter(({ source }) => source === "claude")),
-      pi: sumMedia(media.filter(({ source }) => source === "pi"))
+      pi: sumMedia(media.filter(({ source }) => source === "pi")),
+      codex: sumMedia(media.filter(({ source }) => source === "codex"))
     },
     series
   };
@@ -38469,9 +38559,9 @@ __export(exports_meter, {
 });
 var STATUS_HEADROOM = 1000, CLAUDE_ROOT_PLACEHOLDER = "${CLAUDE_PLUGIN_ROOT}", SEPARATOR = `
 
-`, row = (family, harness, parts) => {
+`, row = (family, harness, parts, reserved = STATUS_HEADROOM) => {
   const total = parts.map(([, text]) => text).join(SEPARATOR).length;
-  const staticLimit = CONTEXT_BUDGET - STATUS_HEADROOM;
+  const staticLimit = CONTEXT_BUDGET - reserved;
   return {
     family,
     harness,
@@ -38498,7 +38588,8 @@ var STATUS_HEADROOM = 1000, CLAUDE_ROOT_PLACEHOLDER = "${CLAUDE_PLUGIN_ROOT}", S
       ...PI_FAMILIES.map((family) => row(family, "pi", [
         ["root core", piRootCore(piRoot, family)],
         ["session reminder", PI_REMINDERS[family]]
-      ]))
+      ])),
+      row("gpt-6.2", "codex", [["startup note", CODEX_STARTUP_NOTE]], 0)
     ]
   };
 }, renderMeterJson = (meter) => JSON.stringify(meter, null, 2), n2 = (value) => value.toLocaleString("en-US"), renderMeterText = (meter) => [
@@ -38517,6 +38608,7 @@ var STATUS_HEADROOM = 1000, CLAUDE_ROOT_PLACEHOLDER = "${CLAUDE_PLUGIN_ROOT}", S
 var init_meter = __esm(() => {
   init_sessioncontext();
   init_pi_context();
+  init_assets();
   init_root_core();
   PI_FAMILIES = Object.keys(PI_REMINDERS);
 });
@@ -38678,10 +38770,11 @@ init_dist();
 init_host2();
 init_errors7();
 var HOST_VARIABLE = "HOLYAGENT_HOST";
+var hostList = `${AGENT_HOSTS.slice(0, -1).join(", ")} or ${AGENT_HOSTS.at(-1)}`;
 var agentHostOf = (env) => {
   const value = env[HOST_VARIABLE]?.trim();
   return value === undefined || value === "" ? succeed6("claude") : decodeUnknownEffect2(Literals(AGENT_HOSTS))(value).pipe(mapError2(() => new Usage({
-    message: `${HOST_VARIABLE} must be ${AGENT_HOSTS.join(" or ")}, not "${value}"`,
+    message: `${HOST_VARIABLE} must be ${hostList}, not "${value}"`,
     hint: `Unset ${HOST_VARIABLE} for the default of claude.`
   })));
 };
@@ -38870,7 +38963,7 @@ var VCS_COMMANDS = [
     notes: [
       "state mode (holyagent state mode; with none chosen it is local): in branch, Intent state is committed on the state branch as it changes and a path under .holyagent/ is refused; in local it is in no commit and such a path is refused; in work the changed state files (not config.json unless named) are staged with the named paths; .holyagent/config.json, the project's settings, may be named in every mode",
       "a notice field appears when the commit carries a change of stateMode or stateBranch in .holyagent/config.json against the default branch; it says how to decide",
-      "the message is cleaned of agent attribution and refused when it talks about the user or the agent; an identity that is exactly the agent's own (the email noreply@anthropic.com, or the name Claude or Claude Code) is refused; in a claude.ai cloud session (CLAUDE_CODE_REMOTE=true) it is the author that is checked, and the committer is left as the platform set it",
+      "the message is cleaned of agent attribution and refused when it talks about the user or the agent; an identity that is exactly an agent's own (the email noreply@anthropic.com or noreply@openai.com, or the name Claude, Claude Code or Codex) is refused; in a claude.ai cloud session (CLAUDE_CODE_REMOTE=true) it is the author that is checked, and the committer is left as the platform set it",
       "Git runs the repository's commit-msg hook when configured"
     ],
     flags: {},
@@ -38904,7 +38997,7 @@ var VCS_COMMANDS = [
     summary: "Set the commit author of this clone in its local git config (author.name and author.email), so a commit has the user as author and keeps the committer",
     notes: [
       "for a claude.ai cloud session: take the name, id and login from the GitHub connector's get_me, and pass the email as <id>+<login>@users.noreply.github.com",
-      "it writes only those two keys of .git/config, never a file of the repository, and refuses an identity that is exactly the agent's own (the email noreply@anthropic.com, or the name Claude or Claude Code)"
+      "it writes only those two keys of .git/config, never a file of the repository, and refuses an identity that is exactly an agent's own (the email noreply@anthropic.com or noreply@openai.com, or the name Claude, Claude Code or Codex)"
     ],
     flags: {},
     raw: true,
@@ -39409,7 +39502,7 @@ var coreCommand = (name) => (call) => gen2(function* () {
         parallel: result.assignmentIds.length > 1 ? true : undefined,
         fallback: result.action === "workflow" ? present4({
           action: "subagent",
-          when: `only if the ${wordsFor(host).workflowTool} tool is disabled or unavailable`,
+          when: `only if ${wordsFor(host).workflowsUnavailable}`,
           assignments: result.fallback.assignmentIds,
           parallel: result.fallback.assignmentIds.length > 1 ? true : undefined,
           afterwards: result.fallback.afterwards
@@ -39494,11 +39587,12 @@ var DISPATCH_NOTES = [
   "the brief names the absolute path and branch of the work tree the dispatch ran from as the only place to read, edit and run commands, and gives ownership paths as absolute paths under it; dispatch from the work tree the Assignment's work belongs in",
   "a writer is dispatched only within the machine's budget, which the command derives when it runs from the logical cores, free memory, the load average and the heavy checks under the lease; over it the Assignment stays Ready (a new draft is saved as Ready under the id the message names), the command exits 3 with OverBudget and says why and what to wait for, and a session on any machine can dispatch it later by id. Reviews are never held back. Nothing about the machine is stored"
 ];
+var launchRoute = (words) => words.workflowTool === undefined ? `to the ${words.agentTool} tool` : `as the prompt of its agent() in your inline workflow script first, to the ${words.agentTool} tool only when ${words.workflowsUnavailable}`;
 var dispatchOutput = (words) => ({
-  output: `TOON fields (id, state, agent/model/effort or continue, reason), then a line \`prompt:\` alone, then a two-line specialist prompt that names the brief file the full Assignment was written to; pass that text as it is: as the prompt of its agent() in your inline workflow script first, to the ${words.agentTool} tool only when the ${words.workflowTool} tool is disabled or unavailable, and by ${words.message} only for a warm continuation. The brief itself is never printed: the specialist reads it with the ${words.readTool} tool${words.launchNote === undefined ? "" : `. ${words.launchNote}`}`
+  output: `TOON fields (id, state, agent/model/effort or continue, reason), then a line \`prompt:\` alone, then a two-line specialist prompt that names the brief file the full Assignment was written to; pass that text as it is: ${launchRoute(words)}, and by ${words.message} only for a warm continuation. The brief itself is never printed: the specialist reads it with the ${words.readTool} tool${words.launchNote === undefined ? "" : `. ${words.launchNote}`}`
 });
 var recordHelp = (words) => ({
-  summary: `Record the launch of a dispatched Assignment (a workflow's agent as ${words.workflowAgentPrefix}<run-id>/<id>), or roll it back when the launch failed`,
+  summary: `Record the launch of a dispatched Assignment${words.workflowAgentPrefix === undefined ? "" : ` (a workflow's agent as ${words.workflowAgentPrefix}<run-id>/<id>)`}, or roll it back when the launch failed`,
   notes: [
     `the agent id is in the ${words.agentTool} result, or is the continued agent's; --failed returns the Assignment to Ready`,
     words.recordNote,
@@ -39508,11 +39602,13 @@ var recordHelp = (words) => ({
 var closeNotes = (words) => [
   "pass the report through a quoted heredoc so it stays intact",
   "--accept applies to success only and reads the last `evidence:` block: one `<criterion text or evidence label>: <support>` line per blocking criterion and per required label. The text before the colon matches the criterion, or its label (the criterion's text before its first colon, unless two criteria share it), ignoring case, spacing, trailing punctuation, a leading `[blocking]` and a trailing `(dimension)`; a support may continue on indented lines below its entry. Evidence for a different criterion matches nothing. A goal criterion the Assignment serves needs a line too, by its id (c1) or its text. Accept only support you judge true",
-  `an evidence gap (InsufficientAcceptance) records nothing: ${words.askAgain}, then close again with the corrected report, or when the Assignment is already Succeeded and not accepted, close it as success again or run \`assignment accept <id> --rationale <text> --report\` with the corrected report on stdin; a workflow agent cannot be messaged, so draft a follow-up with followUpOf`,
-  "outcomes: success; failure (the work failed); errored (the agent died or returned no report); interrupted (its agent is gone after a resume or compaction); stopped (you stopped it). A report from an inline workflow script is the specialist's own text: pass it verbatim on stdin, with --report-json only for a JSON report object"
+  `an evidence gap (InsufficientAcceptance) records nothing: ${words.askAgain}, then close again with the corrected report, or when the Assignment is already Succeeded and not accepted, close it as success again or run \`assignment accept <id> --rationale <text> --report\` with the corrected report on stdin${words.workflowTool === undefined ? "" : "; a workflow agent cannot be messaged, so draft a follow-up with followUpOf"}`,
+  `outcomes: success; failure (the work failed); errored (the agent died or returned no report); interrupted (its agent is gone after a resume or compaction); stopped (you stopped it). A report ${words.workflowTool === undefined ? "" : "from an inline workflow script "}is the specialist's own text: pass it verbatim on stdin, with --report-json only for a JSON report object`
 ];
-var reportsSummary = (words) => `Write the results of a ${words.journal} to report files named by Assignment id, and list them`;
-var reportsNotes = (words) => [
+var createSummary = (words) => `Plan an Assignment as Ready without starting it (for plan${words.workflowTool === undefined ? "" : " and workflows"})`;
+var closeInput = (words) => `the specialist's report as raw text. Required for success; optional for the other outcomes, which store the outcome name when it is empty. With --accept it ends with \`evidence:\` and one \`<criterion or evidence label>: <support>\` line per blocking criterion and required label. With --report-json it is a JSON report object${words.workflowTool === undefined ? "" : " returned by an agent() that was given a schema"} ({status: done|partial|blocked, changed_paths, checks: [{command, exit}], blockers, notes, evidence: [{key, support}]}), which is stored as the text of such a report (fields beyond these are kept in it)`;
+var reportsSummary = (words) => words.journal === undefined ? "Not available under this host, which has no workflow journal: pass each report to assignment close" : `Write the results of a ${words.journal} to report files named by Assignment id, and list them`;
+var reportsNotes = (words) => words.journal === undefined ? [] : [
   "the journal is the run's journal.jsonl: `started` entries (key, agentId, label) and `result` entries (key, agentId, result) joined by key; label each agent() with its Assignment id so its report lands in <id>.md",
   "reports go to holyagent/reports in the git common directory (local/reports of the state folder outside git), beside the briefs; a repeated label keeps its last result; closing the Intent removes the brief and report files of its Assignments. Read a report there, or close from it: `assignment close <id> --outcome success --accept <rationale> < <report-file>`",
   "a journal line that is not JSON, or a started or result entry without its fields, refuses the whole journal and writes nothing",
@@ -39540,7 +39636,8 @@ var ASSIGNMENT_COMMANDS = [
   {
     path: ["assignment", "create"],
     usage: "assignment create [--input <json>]",
-    summary: "Plan an Assignment as Ready without starting it (for plan and workflows)",
+    summary: createSummary(CLAUDE_WORDS),
+    forHost: (words) => ({ summary: createSummary(words) }),
     input: DRAFT_SHAPE,
     notes: ["the draft rules are under assignment dispatch"],
     flags: { input: "string" },
@@ -39592,9 +39689,9 @@ var ASSIGNMENT_COMMANDS = [
     path: ["assignment", "close"],
     usage: CLOSE_USAGE,
     summary: "Finish an Assignment with the specialist's report on stdin; --accept also accepts it from the report's evidence block",
-    input: "the specialist's report as raw text. Required for success; optional for the other outcomes, which store the outcome name when it is empty. With --accept it ends with `evidence:` and one `<criterion or evidence label>: <support>` line per blocking criterion and required label. With --report-json it is a JSON report object returned by an agent() that was given a schema ({status: done|partial|blocked, changed_paths, checks: [{command, exit}], blockers, notes, evidence: [{key, support}]}), which is stored as the text of such a report (fields beyond these are kept in it)",
+    input: closeInput(CLAUDE_WORDS),
     notes: closeNotes(CLAUDE_WORDS),
-    forHost: (words) => ({ notes: closeNotes(words) }),
+    forHost: (words) => ({ input: closeInput(words), notes: closeNotes(words) }),
     flags: { outcome: "string", accept: "string", "report-json": "boolean" },
     positionals: 1,
     core: true,
@@ -39616,6 +39713,7 @@ var ASSIGNMENT_COMMANDS = [
   },
   {
     path: ["assignment", "reports"],
+    hosts: ["claude", "pi"],
     usage: REPORTS_USAGE,
     summary: reportsSummary(CLAUDE_WORDS),
     forHost: (words) => ({ summary: reportsSummary(words), notes: reportsNotes(words) }),
@@ -47358,7 +47456,7 @@ var hook = (name, summary, run, stateless) => ({
 var RESUMED = new Set(["resume", "compact"]);
 var requirementsFrom = (snapshot) => resolveIntent2(snapshot).pipe(map5(({ id, revision, requirements }) => ({ id, revision, requirements })), catchTag2("NoActiveIntent", () => succeed6(undefined)));
 var SAFE_ID = /^[\w.:-]{1,80}$/;
-var launchedAgent = (response) => {
+var launchedAgent2 = (response) => {
   const agentId = typeof response === "object" && response !== null && "agentId" in response ? response.agentId : undefined;
   return typeof agentId === "string" && SAFE_ID.test(agentId) ? agentId : undefined;
 };
@@ -47435,7 +47533,7 @@ var HOOK_COMMANDS = [
     const id = typeof prompt === "string" ? dispatchedAssignment(prompt) : undefined;
     if (id === undefined)
       return succeed6(NOTHING);
-    const agentId = launchedAgent(payload.tool_response);
+    const agentId = launchedAgent2(payload.tool_response);
     return gen2(function* () {
       if (agentId === undefined)
         return yield* new AgentIdMissing;
@@ -47651,18 +47749,23 @@ var MIGRATE_COMMANDS = [
 ];
 
 init_host2();
-var planNotes = (words) => [
+var planNotes = (words) => words.workflowTool === undefined ? [
+  "`subagent` launches the `assignments` directly, together when `parallel` is true; `continue` continues a warm specialist. Use `assignment dispatch` for each agent and prompt",
+  ...words.launchNote === undefined ? [] : [words.launchNote],
+  `\`continues\` lists Ready work that continues a warm specialist, by ${words.message}`
+] : [
   "`workflow` coordinates multiple launches: `assignments` are the ids in run order, a writer followed by the review of its work. Use `assignment dispatch` for each agent, model, effort and prompt. A single new Assignment uses a direct agent launch, even when workflows are available",
   ...words.launchNote === undefined ? [] : [words.launchNote],
-  `\`continues\` lists Ready work that continues a warm specialist, by ${words.message} beside the workflow. \`fallback\` is the same work as direct subagents, for a session where the ${words.workflowTool} tool is disabled or unavailable: its writers launch together, and the \`afterwards\` reviews launch once the writers they depend on are terminal`
+  `\`continues\` lists Ready work that continues a warm specialist, by ${words.message} beside the workflow. \`fallback\` is the same work as direct subagents, for a session where ${words.workflowsUnavailable}: its writers launch together, and the \`afterwards\` reviews launch once the writers they depend on are terminal`
 ];
+var planSummary = (words) => `Choose ${words.workflowTool === undefined ? "direct agents or warm continuations" : "direct agents, warm continuations or a workflow"} for the Ready Assignments of the Intent in use`;
 var OVERVIEW_COMMANDS = [
   {
     path: ["plan"],
     usage: "plan",
-    summary: "Choose direct agents, warm continuations or a workflow for the Ready Assignments of the Intent in use",
+    summary: planSummary(CLAUDE_WORDS),
     notes: planNotes(CLAUDE_WORDS),
-    forHost: (words) => ({ notes: planNotes(words) }),
+    forHost: (words) => ({ summary: planSummary(words), notes: planNotes(words) }),
     flags: {},
     positionals: 0,
     core: true,
@@ -47697,7 +47800,7 @@ import { join as join44 } from "path";
 var core = () => promise2(() => Promise.resolve().then(() => (init_settings6(), exports_settings)));
 var SETTINGS_PERMISSION = "A coding agent must have the user's permission before it changes a setting.";
 var program = (call) => call.surface === "agent" ? "holyagent-cli" : "holyagent";
-var INTEGRATION_HINT = "Choose claude or pi.";
+var INTEGRATION_HINT = "Choose claude, pi or codex.";
 var integrationOf2 = (call) => gen2(function* () {
   const { integrationOf: byName, INTEGRATIONS } = yield* core();
   const given = stringFlag(call.args, "integration");
@@ -47723,7 +47826,7 @@ var withMarker = (call, result, integration) => {
 };
 var clearMarkers = (call, key) => {
   const [first] = key.segments;
-  const named = first === "claude" || first === "pi" ? [first] : ["claude", "pi"];
+  const named = first === "claude" || first === "pi" || first === "codex" ? [first] : ["claude", "pi", "codex"];
   return forEach2(named, (harness) => clearMarker(telemetryFolder(harness, call.env, Bun.main)));
 };
 var view = (call) => gen2(function* () {

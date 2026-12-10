@@ -14,7 +14,7 @@ import {
 } from "../domain/assignment.ts"
 import { BUDGET_VARIABLE, pinnedBudget, writerBudget } from "../domain/budget.ts"
 import { InvalidDraft } from "../domain/errors.ts"
-import { wordsFor } from "../domain/host.ts"
+import { launchedAgent, wordsFor } from "../domain/host.ts"
 import { AssignmentId, IntentId, newId } from "../domain/ids.ts"
 import {
   closeAssignment,
@@ -158,8 +158,9 @@ export const dispatch = (context: Context, input: typeof schemas.dispatch.Encode
       ({ root, directory, update }) =>
         Effect.gen(function* () {
           const rawProfile = context.env.HOLYAGENT_ROUTING_PROFILE?.trim()
+          // A Codex profile pins its own model and effort, so a routing profile selects nothing there.
           const requested =
-            rawProfile === undefined || rawProfile === ""
+            context.host === "codex" || rawProfile === undefined || rawProfile === ""
               ? undefined
               : yield* decode(Schema.Literals(["normal", "fast"]), rawProfile)
           const source =
@@ -284,7 +285,7 @@ export const dispatch = (context: Context, input: typeof schemas.dispatch.Encode
                 assignment.screen,
                 context.execution.screenForm,
               )
-              const agent = context.host === "pi" ? agentName : `holyagent:${agentName}`
+              const agent = launchedAgent(context.host, agentName)
               const firstPass = context.firstPass?.[assignment.roleTask]
               if (
                 context.host === "pi" &&
@@ -308,7 +309,11 @@ export const dispatch = (context: Context, input: typeof schemas.dispatch.Encode
                 briefPath: path,
                 prompt: dispatchPrompt(started.assignment, agent, path, wordsFor(context.host)),
                 agent,
-                launch: context.host === "pi" && source?.config.pi.enable === false ? {} : launch,
+                launch:
+                  context.host === "codex" ||
+                  (context.host === "pi" && source?.config.pi.enable === false)
+                    ? {}
+                    : launch,
               }
             }),
           )
@@ -377,6 +382,7 @@ export const record = (context: Context, input: typeof schemas.record.Encoded) =
               (context.host === "pi" &&
                 !(agent.startsWith("pi:") || agent.startsWith("pi-workflow:"))) ||
               (context.host === "pi" && prefix === "workflow:") ||
+              (context.host === "codex" && prefix !== undefined) ||
               (prefix !== undefined &&
                 (pieces.length !== 2 ||
                   !/^\S+$/.test(pieces[0] ?? "") ||
@@ -385,13 +391,15 @@ export const record = (context: Context, input: typeof schemas.record.Encoded) =
             )
               return yield* new InvalidDraft({
                 message:
-                  context.host === "pi" && prefix === "workflow:"
-                    ? `Under the pi host an agent is recorded as pi:<agent-id>, or as pi-workflow:<run-id>/${request.id} for a workflow's agent`
-                    : prefix !== undefined
-                      ? `A workflow agent is recorded as ${prefix}<run-id>/${request.id}`
-                      : agent.startsWith("pi:")
-                        ? "A pi agent is recorded as pi:<agent-id>"
-                        : `Under the pi host an agent is recorded as pi:<agent-id>, or as pi-workflow:<run-id>/${request.id} for a workflow's agent`,
+                  context.host === "codex" && prefix !== undefined
+                    ? "Codex has no workflow: record an agent as the id spawn_agent returns, as it is"
+                    : context.host === "pi" && prefix === "workflow:"
+                      ? `Under the pi host an agent is recorded as pi:<agent-id>, or as pi-workflow:<run-id>/${request.id} for a workflow's agent`
+                      : prefix !== undefined
+                        ? `A workflow agent is recorded as ${prefix}<run-id>/${request.id}`
+                        : agent.startsWith("pi:")
+                          ? "A pi agent is recorded as pi:<agent-id>"
+                          : `Under the pi host an agent is recorded as pi:<agent-id>, or as pi-workflow:<run-id>/${request.id} for a workflow's agent`,
               })
           }
           return yield* recordDomain(
@@ -531,6 +539,11 @@ export const list = (context: Context, input: typeof schemas.list.Encoded) =>
 export const reports = (context: Context, input: typeof schemas.reports.Encoded) =>
   Effect.gen(function* () {
     const request = yield* decode(schemas.reports, input)
+    if (context.host === "codex")
+      return yield* new InvalidDraft({
+        message:
+          "The codex host has no workflow journal to import reports from: pass each report to assignment close",
+      })
     if (
       request.source.trim() === "" ||
       request.source.includes("\0") ||

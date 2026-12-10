@@ -26,7 +26,7 @@ import {
   telemetryAutosync2,
   telemetryMachineName2,
   telemetryConfigProblem2
-} from "./b8k59341.js";
+} from "./db605z7c.js";
 import {
   harnessOf,
   remoteProblem,
@@ -34,7 +34,7 @@ import {
   optedOut,
   SYNCED_FILE,
   EVENTS_FOLDER
-} from "./194fa9ze.js";
+} from "./9v1fyr8x.js";
 import {
   spawn
 } from "./40xk4zkv.js";

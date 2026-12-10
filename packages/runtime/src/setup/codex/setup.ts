@@ -618,6 +618,70 @@ const managedDelegationEdit = Effect.fn("planLegacyCodexDelegationMigration")(fu
   }
 })
 
+/** The variable the profile sets for the commands Codex runs, which names the host to the CLI. */
+const hostVariable = "HOLYAGENT_HOST"
+
+/** What setup does about {@link hostVariable} in a profile's `config.toml`. */
+export type CodexHostPlan =
+  /** The profile already sets it to `codex`. */
+  | { readonly kind: "present" }
+  /** Setup appends one `[shell_environment_policy.set]` table; `next` is the whole new file. */
+  | { readonly kind: "append"; readonly next: string }
+  /** The profile's own settings stand: `reason` says why the table is not added. */
+  | { readonly kind: "kept"; readonly reason: string }
+
+/**
+ * Plans how `config.toml` makes `HOLYAGENT_HOST=codex` visible to the commands Codex runs. Codex's
+ * `[shell_environment_policy]` table has a `set` map of variables that Codex adds to the
+ * environment of every command it spawns, after its own excludes and before `include_only` filters
+ * the result (`ShellEnvironmentPolicyToml` in `codex-rs/config/src/shell_environment_policy.rs` and
+ * `populate_env` in `codex-rs/protocol/src/shell_environment.rs`). Setup appends the one table at
+ * the end of the file, leaving every earlier byte as it is, and keeps the profile unchanged when it
+ * already sets the variable to another value, filters the environment with an `include_only` list
+ * that would hide it, or has a `shell_environment_policy` that an appended table cannot extend. The
+ * parsed result is checked against the settings plus the one entry, as for the marketplace relink.
+ */
+export const planCodexHost = Effect.fn("planCodexHostAnnouncement")(function* (before: string) {
+  const settings = yield* parseToml(before)
+  const policy = record(settings.shell_environment_policy)
+  const set = record(policy.set)
+  const current = set[hostVariable]
+  if (current === "codex") return { kind: "present" } as const satisfies CodexHostPlan
+  if (current !== undefined)
+    return {
+      kind: "kept",
+      reason: `shell_environment_policy.set already gives ${hostVariable} another value`,
+    } as const satisfies CodexHostPlan
+  const included: ReadonlyArray<unknown> = Array.isArray(policy.include_only)
+    ? policy.include_only
+    : []
+  // Codex matches the patterns case-insensitively.
+  const visible = included.some(
+    (pattern) =>
+      typeof pattern === "string" &&
+      new Bun.Glob(pattern.toLowerCase()).match(hostVariable.toLowerCase()),
+  )
+  if (included.length > 0 && !visible)
+    return {
+      kind: "kept",
+      reason: `shell_environment_policy.include_only would hide ${hostVariable}`,
+    } as const satisfies CodexHostPlan
+  const newline = before.includes("\r\n") ? "\r\n" : "\n"
+  const separator = before === "" ? "" : before.endsWith("\n") ? newline : `${newline}${newline}`
+  const next = `${before}${separator}[shell_environment_policy.set]${newline}${hostVariable} = "codex"${newline}`
+  const expected = {
+    ...settings,
+    shell_environment_policy: { ...policy, set: { ...set, [hostVariable]: "codex" } },
+  }
+  const parsed = yield* Effect.result(parseToml(next))
+  return parsed._tag === "Success" && same(parsed.success, expected)
+    ? ({ kind: "append", next } as const satisfies CodexHostPlan)
+    : ({
+        kind: "kept",
+        reason: "shell_environment_policy cannot be extended safely in this config.toml format",
+      } as const satisfies CodexHostPlan)
+})
+
 const replaceWindowsConfig = Effect.fn("replaceWindowsCodexConfig")(function* (
   path: string,
   staged: string,
@@ -1318,6 +1382,9 @@ export const setupCodex = Effect.fn("setupCodex")(function* (env: Env, options: 
   )
   if (options.expectedPlan !== undefined && options.expectedPlan !== fingerprint)
     return yield* fail("The Codex profile changed after review. Open setup and review it again.")
+  // A pure function of `beforeConfig`, which the fingerprint holds, so the plan needs no entry of
+  // its own; a new profile gets the table like any other.
+  const hostPlan = yield* planCodexHost(beforeConfig ?? "")
   const lines = [
     `~ Codex home: ${home}`,
     ...(options.dryRun && retired.length > 0
@@ -1337,6 +1404,11 @@ export const setupCodex = Effect.fn("setupCodex")(function* (env: Env, options: 
             : []),
         ]
       : ["= Codex config: keeping existing settings"]),
+    hostPlan.kind === "append"
+      ? `+ Codex host: set ${hostVariable}=codex for the commands Codex runs (shell_environment_policy.set)`
+      : hostPlan.kind === "present"
+        ? `= Codex host: ${hostVariable}=codex is already set for the commands Codex runs`
+        : `~ Codex host: left config.toml unchanged (${hostPlan.reason}). Set ${hostVariable} = "codex" under [shell_environment_policy.set] so HolyAgent's commands see the Codex host`,
     ...(migration !== undefined && options.dryRun
       ? [
           "+ Codex delegation: would remove only legacy agents.enabled and features.multi_agent_v2 after verifying Codex 0.172.0 or newer",
@@ -1655,6 +1727,26 @@ export const setupCodex = Effect.fn("setupCodex")(function* (env: Env, options: 
             }),
           },
         ]),
+    // Last, so the steps above that match the config byte for byte still do. It plans again from
+    // the live file, which a relink or a delegation repair may have changed.
+    ...(hostPlan.kind === "append"
+      ? [
+          {
+            label: "Codex host",
+            run: Effect.gen(function* () {
+              const live = yield* read(home, "config.toml")
+              if (live === undefined)
+                return yield* fail("Codex config.toml disappeared during setup.")
+              const applied = yield* planCodexHost(live)
+              if (applied.kind === "append") yield* store(home, "config.toml", live, applied.next)
+              else if (applied.kind === "kept")
+                lines.push(
+                  `~ Codex host: left config.toml unchanged (${applied.reason}); set ${hostVariable} = "codex" under [shell_environment_policy.set]`,
+                )
+            }),
+          },
+        ]
+      : []),
   ]
   yield* Effect.forEach(steps, ({ label, run }, index) =>
     withSetupPhase({ index: index + 1, total: steps.length, label }, run),

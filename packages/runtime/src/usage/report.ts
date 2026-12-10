@@ -183,6 +183,7 @@ export const usageReport = (
     mediaBySource: {
       claude: sumMedia(media.filter(({ source }) => source === "claude")),
       pi: sumMedia(media.filter(({ source }) => source === "pi")),
+      codex: sumMedia(media.filter(({ source }) => source === "codex")),
     },
     series,
   }
