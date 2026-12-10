@@ -13,7 +13,7 @@ One line of JSON per hook run or CLI run, appended to `events/<machine id>/<UTC 
 | `ms`      | How long the process ran, startup included                                                              |
 | `exit`    | The exit code                                                                                           |
 | `version` | The HolyAgent version                                                                                   |
-| `harness` | `claude` or `pi`                                                                                        |
+| `harness` | `claude`, `pi` or `codex`                                                                               |
 | `os`      | The platform, such as `linux`, `darwin` or `win32`                                                      |
 | `machine` | The random id of the machine that made the run (see [Machines](#machines))                              |
 
@@ -21,12 +21,15 @@ No argument, path, host name, user name, environment value, payload or output is
 
 Recording covers `holyagent` hook and CLI runs, from every entry of the plugin: `scripts/holyagent.js`, `scripts/holyagent-cli.js`, `scripts/hook.js`, `scripts/root-rules.js` (which `scripts/cloud-gate.js` starts in a cloud session; outside one the gate exits before loading anything and records nothing) and `scripts/workflow-hook.js`. The small entries import only the record module, never the repository module that runs git, so `root-rules.js` and the gate neither load the sync nor start git; `hook.js` carries the `telemetry` commands, because the background sync the session-start hook starts runs `hook.js telemetry sync`, and loads the repository module only when one of them runs. It does not cover the public `holyagent` installer or Pi's in-process extension hooks.
 
+The harness is the CLI's host (`HOLYAGENT_HOST`): Pi's launcher sets `pi`, and `setup codex` sets `codex` for the commands Codex runs through `shell_environment_policy.set` in the profile's `config.toml`, so the CLI runs an agent makes under Codex are recorded under `codex`. Codex has no hook entry, so those CLI runs are all it records.
+
 ## Where it lives
 
 The repository is `telemetry/` inside the harness's persistent data folder, never in the versioned install folder, which a plugin update replaces, and never in your project:
 
 - Claude Code: `${CLAUDE_PLUGIN_DATA}` (`~/.claude/plugins/data/<plugin>-<marketplace>`). The Bash of the main thread has no `CLAUDE_PLUGIN_DATA`, so an installed script derives the same folder from its own place in the plugin cache; a script outside the cache uses `~/.claude/plugins/data/holyagent`.
 - Pi: `holyagent/telemetry` in the agent folder (`PI_CODING_AGENT_DIR`, else `~/.pi/agent`).
+- Codex: `holyagent/telemetry` in the Codex home (`CODEX_HOME`, else `~/.codex`).
 
 `holyagent-cli telemetry` shows the folder, whether recording is on, this machine's id and name, how many machines the folder holds, whether the background sync is on, how many runs it holds, how many are not committed yet, the remote and the outcome of the last sync.
 
@@ -36,7 +39,7 @@ Each machine makes a random id the first time it records: twelve hex digits from
 
 A machine can have a readable name: `holyagent settings set telemetry.machineName "work laptop"` ([settings.md](settings.md)). Unset, the name is the id. The name is not in the records: the sync writes it to `events/<machine id>/meta.json`, so every machine that shares the remote can show it. The host name and the user name are never recorded, by default or otherwise.
 
-Pi keeps its own telemetry folder, so Pi and Claude Code on one computer are two machines to the report until a later release shares one id between them.
+Pi and Codex each keep their own telemetry folder, so Pi, Codex and Claude Code on one computer are separate machines to the report until a later release shares one id between them.
 
 ### Records from before machine folders
 
@@ -70,7 +73,7 @@ Versions before this one started the sync on their own once `telemetry remote` w
 
 ## Opting out
 
-The setting `telemetry.enable` in your user config (`holyagent settings set telemetry.enable false`, or `telemetry off`) stops recording. It is on by default. `claude.telemetry.enable` and `pi.telemetry.enable` override it for one integration, and the override wins for that integration ([settings.md](settings.md)). Only your user file decides it: a project's `.holyagent/config.json` cannot switch recording on or off. The recorder reads that one small file and no schema (about the cost of one file read per run, a missing file meaning the default); a config that cannot be read leaves recording on, because a run never fails on telemetry; `telemetry` shows a warning when the file cannot be parsed. `telemetry.autosync` (default `false`) is the opt-in for the background sync, with the same override rule; `telemetry.machineName` names this machine ([Machines](#machines)). The recorder reads them the same way, from the same small file.
+The setting `telemetry.enable` in your user config (`holyagent settings set telemetry.enable false`, or `telemetry off`) stops recording. It is on by default. `claude.telemetry.enable`, `pi.telemetry.enable` and `codex.telemetry.enable` override it for one integration, and the override wins for that integration ([settings.md](settings.md)). Only your user file decides it: a project's `.holyagent/config.json` cannot switch recording on or off. The recorder reads that one small file and no schema (about the cost of one file read per run, a missing file meaning the default); a config that cannot be read leaves recording on, because a run never fails on telemetry; `telemetry` shows a warning when the file cannot be parsed. `telemetry.autosync` (default `false`) is the opt-in for the background sync, with the same override rule; `telemetry.machineName` names this machine ([Machines](#machines)). The recorder reads them the same way, from the same small file.
 
 Set `HOLYAGENT_TELEMETRY=off` in the environment (case and surrounding spaces do not matter; any other value leaves telemetry on). A run with it records nothing and starts no background sync, `telemetry sync` does nothing, and `telemetry` shows `recording: off`. It overrides `telemetry on`, and nothing is made in the data folder. The repository's tests set it for every CLI or hook they spawn, so test runs never write to a real data folder; the telemetry tests set it to `on` themselves.
 
@@ -99,10 +102,12 @@ To share the records between your machines, set the same remote on each (a repos
 - Claude Code: the transcripts below `projects` in `CLAUDE_CONFIG_DIR`, else `~/.claude`.
 - Pi: the session files below `sessions` in `PI_CODING_AGENT_DIR` (a leading `~` is expanded, as `setup` and `doctor` do), else `~/.pi/agent`.
 
+Codex is named as a source (`codex`, with no images or videos counted) but no reader of its session files exists yet, so a Codex session's tokens are not in the report.
+
 The report gives the total and, for each provider and model, the uncached input, cache read, cache write and output tokens, the model responses ("turns") and the per-turn averages, the images and videos the inputs carried, and the cumulative total by turn (the text shows a sample of the points). A response or input that two files both hold, such as a subagent transcript that repeats its parent's, counts once, and a file that cannot be read is counted and skipped: a file that is not a regular file (a FIFO or a device, or a symlink to one), is over 128 MiB or is denied. A line of a session file that cannot be read (not JSON, or without the fields the host always writes) is skipped too. The text output names the unreadable files and skipped lines when there are any, and says so when no usage is found. The decoders accept fields beyond the ones they read, because the files belong to the host and gain fields between its versions. `--json` prints the full report, series included.
 
 The output holds counts, timestamps and provider and model names only. No message text, path, command, tool input or other content of a session reaches it, and a model name is kept only when it has the shape of a model id (letters, digits and `._:-`, with at most one `namespace/` prefix, at most 64 characters, and nothing that looks like a key or a URL), else it is listed as `unknown`. Timestamps are printed as ISO timestamps. The command writes nothing.
 
 ## Context size
 
-`holyagent-cli telemetry context` measures the text a session start injects, for each model family and harness, against the context budget: Claude Code's hook adds the root core, the takeover line, the cloud identity and the session reminder; Pi's extension adds a family's core and its reminder. Each part's size is in characters, with the static total, what the budget leaves for the status (the static parts keep 1,000 characters free) and whether the total is within it. Pi's core carries the path of the installed package, so the command uses the package folder it runs from when that is a Pi install, and the unfilled placeholder otherwise. Claude Code's root core and takeover line carry `${CLAUDE_PLUGIN_ROOT}`, which the hook fills with the plugin folder: the command fills it from `CLAUDE_PLUGIN_ROOT`, or from the folder of the plugin it runs from, and otherwise measures the placeholder and says the Claude row is unfilled. `--json` prints the same measurements as JSON. The command reads only the instruction text shipped with HolyAgent.
+`holyagent-cli telemetry context` measures the text a session start injects, for each model family and harness, against the context budget: Claude Code's hook adds the root core, the takeover line, the cloud identity and the session reminder; Pi's extension adds a family's core and its reminder; Codex's profile adds the startup note of its `AGENTS.md`, which has no status on top, so its row is measured against the whole budget. Each part's size is in characters, with the static total, what the budget leaves for the status (the static parts keep 1,000 characters free) and whether the total is within it. Pi's core carries the path of the installed package, so the command uses the package folder it runs from when that is a Pi install, and the unfilled placeholder otherwise. Claude Code's root core and takeover line carry `${CLAUDE_PLUGIN_ROOT}`, which the hook fills with the plugin folder: the command fills it from `CLAUDE_PLUGIN_ROOT`, or from the folder of the plugin it runs from, and otherwise measures the placeholder and says the Claude row is unfilled. `--json` prints the same measurements as JSON. The command reads only the instruction text shipped with HolyAgent.

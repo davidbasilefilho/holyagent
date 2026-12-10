@@ -58,8 +58,9 @@ export const plan = (context: Context, input: typeof schemas.plan.Encoded) =>
                 env: context.env,
               })
             : undefined
+        // A Codex profile pins its own model and effort, so a routing profile selects nothing there.
         const active =
-          source?.config.pi.enable === false
+          context.host === "codex" || source?.config.pi.enable === false
             ? false
             : requested !== undefined ||
               (source !== undefined && piRoutingProfile(source.config.pi) !== undefined)

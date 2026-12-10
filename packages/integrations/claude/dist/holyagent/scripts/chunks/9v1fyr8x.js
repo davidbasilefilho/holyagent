@@ -6,7 +6,7 @@ import {
 import {
   telemetryEnabled2,
   telemetryAutosync2
-} from "./b8k59341.js";
+} from "./db605z7c.js";
 import {
   version
 } from "./d1r95qg4.js";
@@ -24,7 +24,10 @@ var set = (value) => {
   const trimmed = value?.trim();
   return trimmed === undefined || trimmed === "" ? undefined : trimmed;
 };
-var harnessOf = (env) => set(env.HOLYAGENT_HOST) === "pi" ? "pi" : "claude";
+var harnessOf = (env) => {
+  const host = set(env.HOLYAGENT_HOST);
+  return host === "pi" || host === "codex" ? host : "claude";
+};
 var claudeData = (env, script) => {
   const given = set(env.CLAUDE_PLUGIN_DATA);
   if (given !== undefined && isAbsolute(given))
@@ -38,8 +41,10 @@ var claudeData = (env, script) => {
 var telemetryFolder = (harness, env, script) => {
   if (harness === "claude")
     return join(claudeData(env, script), "telemetry");
-  const agent = set(env.PI_CODING_AGENT_DIR);
-  return join(agent === undefined ? join(set(env.HOME) ?? homedir(), ".pi", "agent") : resolve(agent), "holyagent", "telemetry");
+  const home = set(env.HOME) ?? homedir();
+  const given = set(harness === "codex" ? env.CODEX_HOME : env.PI_CODING_AGENT_DIR);
+  const folder = given !== undefined ? resolve(given) : harness === "codex" ? join(home, ".codex") : join(home, ".pi", "agent");
+  return join(folder, "holyagent", "telemetry");
 };
 
 var FORMS = "give an https:// or ssh:// URL, or user@host:path";

@@ -16,6 +16,7 @@ import {
   renderMeterText,
   STATUS_HEADROOM,
 } from "../src/instructions/meter.ts"
+import { CODEX_STARTUP_NOTE } from "../src/setup/codex/assets.ts"
 
 const ROOT = "/opt/holyagent/pi"
 const meter = contextMeter(ROOT)
@@ -26,15 +27,20 @@ const rowOf = (family: string) => {
 }
 
 describe("the context meter", () => {
-  test("lists every family once, with its harness, and the budget the tests use", () => {
-    expect(meter.rows.map(({ family }) => family).toSorted()).toEqual([...FAMILIES].toSorted())
+  test("lists every family once on each of its harnesses, and the budget the tests use", () => {
+    expect([...new Set(meter.rows.map(({ family }) => family))].toSorted()).toEqual(
+      [...FAMILIES].toSorted(),
+    )
+    const pairs = meter.rows.map(({ family, harness }) => `${family} on ${harness}`)
+    expect(new Set(pairs).size).toBe(pairs.length)
     expect(rowOf("claude-5.5").harness).toBe("claude")
     for (const family of ["kimi-k3.1", "gpt-6", "gpt-6.2"]) expect(rowOf(family).harness).toBe("pi")
     expect(meter.budget).toBe(CONTEXT_BUDGET)
     expect(meter.headroom).toBe(1000)
     for (const row of meter.rows) {
       expect(row.budget).toBe(CONTEXT_BUDGET)
-      expect(row.staticLimit).toBe(CONTEXT_BUDGET - STATUS_HEADROOM)
+      // Codex injects no status, so its row keeps no headroom.
+      expect(row.staticLimit).toBe(CONTEXT_BUDGET - (row.harness === "codex" ? 0 : STATUS_HEADROOM))
     }
   })
 
@@ -60,6 +66,20 @@ describe("the context meter", () => {
       expect(row.total).toBe((piContext("session", ROOT, undefined, family) ?? "").length)
       expect(row.total).toBe(row.parts.reduce((sum, { chars }) => sum + chars, 0) + 2)
     }
+  })
+
+  test("sizes Codex's startup note, the only static text of its profile, against the whole budget", () => {
+    const row = meter.rows.find(({ harness }) => harness === "codex")
+    if (row === undefined) throw new Error("no row for the codex harness")
+    expect(row.family).toBe("gpt-6.2")
+    expect(row.parts).toEqual([{ part: "startup note", chars: CODEX_STARTUP_NOTE.length }])
+    expect(row.total).toBe(CODEX_STARTUP_NOTE.length)
+    expect(row.staticLimit).toBe(CONTEXT_BUDGET)
+    expect(row.withinLimit).toBe(true)
+    expect(
+      JSON.parse(renderMeterJson(meter)).rows.map((r: { harness: string }) => r.harness),
+    ).toContain("codex")
+    expect(renderMeterText(meter)).toContain("codex")
   })
 
   test("the Claude parts without the cloud identity are the bare context of a main thread", () => {

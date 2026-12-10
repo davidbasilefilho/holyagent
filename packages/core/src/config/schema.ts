@@ -419,15 +419,23 @@ export type RoutingSettings = typeof RoutingSettings.Type
 const ClaudeSection = defaulted(Schema.Struct(INTEGRATION_OVERRIDES), {})
 
 /**
+ * The `codex` section: read only by the Codex integration. Like Claude's it holds its overrides of
+ * shared settings, so a Codex run is recorded under its own harness and reads its own telemetry
+ * settings.
+ */
+const CodexSection = defaulted(Schema.Struct(INTEGRATION_OVERRIDES), {})
+
+/**
  * The HolyAgent config as the program uses it: every setting present, from the file or from its
  * default. Decode a merged config file with it. Settings common to every integration sit outside
- * the `pi` and `claude` sections, and each of those sections may override them.
+ * the `pi`, `claude` and `codex` sections, and each of those sections may override them.
  */
 export const Config = Schema.Struct({
   vcs: defaulted(VcsSettings, {}),
   telemetry: defaulted(TelemetrySettings, {}),
   pi: PiSection,
   claude: ClaudeSection,
+  codex: CodexSection,
   routing: Schema.optionalKey(RoutingSettings),
 })
 /** The HolyAgent config with every default filled in. */

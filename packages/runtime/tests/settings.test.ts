@@ -144,14 +144,19 @@ describe("the settings catalogue", () => {
   test("the new config sections decode with their defaults and refuse unknown keys", async () => {
     const config = await Effect.runPromise(Schema.decodeUnknownEffect(Config)({}))
     expect(config.telemetry).toEqual({ enable: true, autosync: false })
-    expect("codex" in config).toBe(false)
+    expect(config.codex).toEqual({})
     expect(config.claude).toEqual({})
     expect(config.pi.telemetry).toBeUndefined()
     const strict = Schema.decodeUnknownEffect(ConfigFile, { onExcessProperty: "error" })
-    // Codex is not an integration of the settings: its section is refused, not ignored.
+    // Codex is an integration of the settings, with the telemetry overrides alone: any other key of
+    // its section is refused, not ignored.
     await expect(
       Effect.runPromise(strict({ codex: { telemetry: { enable: true } } })),
+    ).resolves.toBeDefined()
+    await expect(
+      Effect.runPromise(strict({ codex: { telemetry: { machineName: "x" } } })),
     ).rejects.toThrow()
+    await expect(Effect.runPromise(strict({ codex: { enable: true } }))).rejects.toThrow()
     await expect(Effect.runPromise(strict({ telemetry: { enable: "yes" } }))).rejects.toThrow()
     await expect(
       Effect.runPromise(strict({ telemetry: { machineName: "work laptop" } })),
@@ -637,6 +642,7 @@ describe("the agent CLI", () => {
       "telemetry",
       "claude",
       "pi",
+      "codex",
       "vcs",
       "routing",
     ])

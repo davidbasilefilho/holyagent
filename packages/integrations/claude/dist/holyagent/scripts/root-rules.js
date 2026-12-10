@@ -6776,8 +6776,10 @@ var claudeData = (env, script) => {
 var telemetryFolder = (harness, env, script) => {
   if (harness === "claude")
     return join(claudeData(env, script), "telemetry");
-  const agent = set(env.PI_CODING_AGENT_DIR);
-  return join(agent === undefined ? join(set(env.HOME) ?? homedir(), ".pi", "agent") : resolve3(agent), "holyagent", "telemetry");
+  const home = set(env.HOME) ?? homedir();
+  const given = set(harness === "codex" ? env.CODEX_HOME : env.PI_CODING_AGENT_DIR);
+  const folder = given !== undefined ? resolve3(given) : harness === "codex" ? join(home, ".codex") : join(home, ".pi", "agent");
+  return join(folder, "holyagent", "telemetry");
 };
 
 import {
@@ -6881,7 +6883,7 @@ var RoleTask = Literals([
 var Model = Literals(["haiku", "sonnet"]);
 var Effort = Literals(["medium", "high", "xhigh"]);
 var IntendedLaunch = Struct({
-  host: Literals(["pi", "claude"]),
+  host: Literals(["pi", "claude", "codex"]),
   provider: String5,
   model: String5,
   effort: String5,
@@ -7365,6 +7367,7 @@ var WORKFLOW_AGENT_PREFIX = "workflow:";
 
 var CLAUDE_WORDS = {
   workflowTool: "Workflow",
+  workflowsUnavailable: "the Workflow tool is disabled or unavailable",
   agentTool: "Agent",
   readTool: "Read",
   message: "SendMessage",
@@ -7514,7 +7517,7 @@ var REFUSED_ERRORS = new Set([
   "SettingRefused",
   ...VCS_REFUSED_ERRORS
 ]);
-var insufficientAcceptanceHint = (words, id) => `Nothing was recorded. ${words.askForSupport} for the missing support, then run \`holyagent assignment close ${id} --outcome success --accept <rationale>\` with the corrected report on stdin. For a succeeded, unaccepted assignment, you can instead run \`holyagent assignment accept ${id} --rationale <text> --report\` with the report on stdin. For a workflow agent, draft a follow-up with followUpOf.`;
+var insufficientAcceptanceHint = (words, id) => `Nothing was recorded. ${words.askForSupport} for the missing support, then run \`holyagent assignment close ${id} --outcome success --accept <rationale>\` with the corrected report on stdin. For a succeeded, unaccepted assignment, you can instead run \`holyagent assignment accept ${id} --rationale <text> --report\` with the report on stdin.${words.workflowTool === undefined ? "" : " For a workflow agent, draft a follow-up with followUpOf."}`;
 var HINTS = {
   StdinMissing: "Give the input as --input '<json>' or pipe it in, for example: echo '...' | holyagent <command>; see --help.",
   NoActiveIntent: "Pick one with `holyagent intent use <id>`, or start one with `holyagent intent create`.",

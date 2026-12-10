@@ -4,25 +4,27 @@ import {
   StateIo,
   io,
   hasCode,
-  THINKING_RANK,
-  stepDown,
-  LUNA,
-  CODEX_ROUTES,
   definedEnv,
   homeDirectory,
   userFiles,
   SetupFailure
-} from "./0g6g4rn3.js";
+} from "./v7nerz33.js";
 import {
   RoleTask,
   isReviewer
-} from "./2cj7q1bb.js";
+} from "./6vnetbyr.js";
 import {
   CONFIG_FILE,
   MACHINE_NAME,
   isMachineName,
   userConfigFile
-} from "./ftjs0c31.js";
+} from "./jjk7mvxy.js";
+import {
+  THINKING_RANK,
+  stepDown,
+  LUNA,
+  CODEX_ROUTES
+} from "./rmnb21s6.js";
 import {
   spawn
 } from "./40xk4zkv.js";
@@ -1228,11 +1230,13 @@ var RoutingSettings = Struct({
   maxAgeDays: Int.check(isBetween({ minimum: 1, maximum: 365 }))
 });
 var ClaudeSection = defaulted(Struct(INTEGRATION_OVERRIDES), {});
+var CodexSection = defaulted(Struct(INTEGRATION_OVERRIDES), {});
 var Config = Struct({
   vcs: defaulted(VcsSettings, {}),
   telemetry: defaulted(TelemetrySettings, {}),
   pi: PiSection,
   claude: ClaudeSection,
+  codex: CodexSection,
   routing: optionalKey(RoutingSettings)
 });
 var ConfigFile = toEncoded(Config);
@@ -1263,7 +1267,8 @@ var USER_ONLY = [
   ["pi", "autoReview"],
   ["telemetry"],
   ["claude", "telemetry"],
-  ["pi", "telemetry"]
+  ["pi", "telemetry"],
+  ["codex", "telemetry"]
 ];
 var isUserOnly = (path) => USER_ONLY.some((entry) => entry.every((word, index) => path[index] === word));
 var lockedOffValue = (path) => FINAL_OFF.find((entry) => entry.path.join(".") === path.join("."));
