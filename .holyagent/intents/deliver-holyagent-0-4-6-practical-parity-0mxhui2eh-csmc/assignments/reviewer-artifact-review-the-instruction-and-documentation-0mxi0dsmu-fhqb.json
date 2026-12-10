@@ -1,0 +1,38 @@
+{
+  "id": "assignment-0mxi0dsmu-fhqb",
+  "intentId": "intent-0mxhui2eh-csmc",
+  "intentRevision": 2,
+  "roleTask": "Reviewer.artifact",
+  "slug": "review-the-instruction-and-documentation",
+  "objective": "Review the instruction and documentation text of feat/git-instructions-coexist: Claude Code's built-in git instructions are kept, and the HolyAgent root's rules coexist with them, governing only where they concretely differ.",
+  "state": "Ready",
+  "scope": [
+    "cwd /home/user/holyagent-feat-git-instructions (read-only; no git writes). Range: merge-base with origin/dev (5b8226e8d9223ae3a05aae061b39b1cbd337050e) up to HEAD. Diff without generated dist: /home/user/holyagent-work/git-instructions.diff. Read the built root agent packages/integrations/claude/dist/holyagent/agents/holyagent.md (identity line near line 20 and the Version control section near lines 172-184) as a model would read it, plus the setup skill packages/integrations/claude/dist/holyagent/skills/setup/SKILL.md and docs/usage.md, docs/decisions.md.",
+    "Load the holyagent:instruction-writing skill and apply its audit criteria. Judge: does the root text keep the built-in rules where they agree and govern only where they differ, with the concrete cases and a reason a model can generalize from; would a model in a session where the user asked only a question still hold back from committing or pushing (the coexistence text must not turn into a licence to commit unasked); does it contradict any other root rule (merge authorization, push rules, state mode, PR text, the platform-assigned branch rule); is the identity line consistent with the Version control section; do the docs describe the new default once and link instead of repeating."
+  ],
+  "constraints": [
+    "Maintainer: 'depende se entram em conflito. eu prefiro fazer o máximo pra não ter que tirar'. Keep Claude Code's git instructions by default; disable only what actually conflicts.",
+    "No friction or mandatory ceremony that worsens results, and nothing in agent context that makes agents track usage, tokens or word limits."
+  ],
+  "criteria": [
+    {
+      "text": "Each finding quotes the text, names the failure a model would make reading it, and gives a fix; blocking only when the text would make a model act wrongly or contradicts another root rule",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "States whether the root text could lead a model to commit, push or open a PR when the user did not ask for a change",
+      "blocking": true,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [
+    "findings"
+  ],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [
+    "assignment-0mxhz8p5z-rw8y"
+  ],
+  "createdAt": "2026-12-10T20:27:42.006Z"
+}
