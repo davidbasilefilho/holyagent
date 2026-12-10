@@ -1,15 +1,33 @@
 name: Dev
 
+# Publishes both public packages to the npm `dev` channel from protected dev. Pull requests
+# validate work branches; only the publishing refs validate on push, before this publication.
+# Pushed tags never start this workflow.
 on:
-  workflow_call:
+  push:
+    branches: [dev]
 
 permissions:
   contents: read
 
+# A newer push queues behind a running one instead of cancelling a half-done release. The called
+# validation never cancels a push run either (see validation.yml).
+concurrency:
+  group: dev-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
+  validation:
+    uses: ./.github/workflows/validation.yml
+    # The called workflow cannot request more access than its caller, even for PR-only jobs.
+    permissions:
+      contents: read
+      actions: read
+
   publish:
+    needs: validation
     if: github.ref == 'refs/heads/dev' && github.ref_protected
-    environment: npm
+    environment: npm-dev
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -67,8 +85,11 @@ jobs:
           if-no-files-found: error
 
   prerelease:
-    needs: publish
-    if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/dev' && github.ref_protected }}
+    # `!cancelled()` keeps the job running after a failed publish so it can report it, but it would
+    # also run after a failed validation (publish is then skipped). The write token is only for
+    # code that passed validation; a failed validation already fails the run.
+    needs: [validation, publish]
+    if: ${{ !cancelled() && needs.validation.result == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/dev' && github.ref_protected }}
     runs-on: ubuntu-latest
     # The current publication can wait about 10 minutes for npm to serve its tarball.
     timeout-minutes: 20

@@ -79,7 +79,7 @@ const slsa = () => ({
         workflow: {
           ref: "refs/heads/dev",
           repository: source,
-          path: ".github/workflows/publish.yml",
+          path: ".github/workflows/dev.yml",
         },
       },
       internalParameters: { github: { event_name: "push" } },
@@ -338,7 +338,9 @@ test("pins verified source, workflow, branch, certificate, both subjects and run
     ],
     [
       (p) => {
-        p.predicate.buildDefinition.externalParameters.workflow.path = ".github/workflows/dev.yml"
+        // Neither the retired caller nor another publishing workflow may stand in for dev.yml.
+        p.predicate.buildDefinition.externalParameters.workflow.path =
+          ".github/workflows/publish.yml"
       },
       "unexpected workflow/ref",
     ],

@@ -12,6 +12,9 @@ import {
   PreviewBlocked,
   type PreviewChange,
   type PreviewEvidence,
+  previewPackages,
+  samePreviewTags,
+  withPreviewTag,
 } from "./npm-preview.ts"
 
 const registry = "https://registry.npmjs.org/"
@@ -52,9 +55,6 @@ const object = (root: string, number: number, head: string) =>
     if (fetched !== head) throw denied("The PR HEAD changed during fetch")
   })
 
-const equalTags = (a: Record<string, string>, b: Readonly<Record<string, string>>) =>
-  [...new Set([...Object.keys(a), ...Object.keys(b)])].every((name) => a[name] === b[name])
-
 /** Resolve all allowed preview writes from fresh evidence. No caller-provided artifact or tag. */
 export const reconcilePreviews = Effect.fn("reconcileNpmPreviews")(function* (
   io: PreviewExecution,
@@ -69,34 +69,46 @@ export const reconcilePreviews = Effect.fn("reconcileNpmPreviews")(function* (
       continue
     }
     const next = plan.candidates.find(({ status }) => status === "waiting-artifact")
-    if (next) {
+    const missing = next?.missing[0]
+    if (next && missing) {
       yield* executePreview(
-        { op: "stage", source: plan.sourceSha, number: next.number, head: next.sha },
+        {
+          op: "stage",
+          source: plan.sourceSha,
+          package: missing,
+          number: next.number,
+          head: next.sha,
+        },
         io,
       )
-      yield* Console.log(`staged exact PR ${next.number} head ${next.sha}`)
+      yield* Console.log(`staged ${missing} for exact PR ${next.number} head ${next.sha}`)
       continue
     }
-    const stale = Object.entries(evidence.tags)
-      .sort(([a], [b]) => a.localeCompare(b))
-      .find(([name]) => name.startsWith("pr-staged-"))
+    const stale = previewPackages.flatMap((owner) =>
+      Object.entries(evidence.tags[owner])
+        .sort(([a], [b]) => a.localeCompare(b))
+        .filter(([name]) => name.startsWith("pr-staged-"))
+        .map(([name, previous]) => ({ owner, name, previous })),
+    )[0]
     if (!stale) return plan
-    const [name, previous] = stale
+    const { owner, name, previous } = stale
     if (stageName(previous) !== name)
       return yield* denied("Cannot prove ownership of the staging tag")
     const before = yield* io.evidence()
     const fresh = yield* planPreview(before)
     if (
       JSON.stringify(fresh) !== JSON.stringify(plan) ||
-      !equalTags({ ...evidence.tags }, before.tags)
+      !samePreviewTags(evidence.tags, before.tags)
     )
       return yield* denied("Preview evidence moved before staging cleanup")
-    yield* io.tag({ op: "remove", tag: name, previous })
+    yield* io.tag({ op: "remove", package: owner, tag: name, previous })
     const after = yield* io.evidence()
     const afterPlan = yield* planPreview(after)
-    const expected = { ...before.tags }
-    delete expected[name]
-    if (JSON.stringify(afterPlan) !== JSON.stringify(fresh) || !equalTags(expected, after.tags))
+    const expected = withPreviewTag(before.tags, owner, name, undefined)
+    if (
+      JSON.stringify(afterPlan) !== JSON.stringify(fresh) ||
+      !samePreviewTags(expected, after.tags)
+    )
       return yield* denied("Staging cleanup readback did not match; inspect before retrying")
   }
   return yield* denied("Preview write budget reached; continue with a fresh workflow run")
@@ -116,11 +128,12 @@ const isoEnv = () =>
 export const previewTagArgs = (change: PreviewChange): readonly string[] | undefined => {
   if (change.op === "remove")
     return tag.test(change.tag) || stageName(change.previous) === change.tag
-      ? ["dist-tag", "rm", "holyagent", change.tag]
+      ? ["dist-tag", "rm", change.package, change.tag]
       : undefined
   const parts = version.exec(change.version)
-  return parts && tag.test(change.tag) && (change.tag === "pr" || change.tag === `pr-${parts[1]}`)
-    ? ["dist-tag", "add", `holyagent@${change.version}`, change.tag]
+  // Only the tag of the PR that owns the version may be added; the floating `pr` is never written.
+  return parts && change.tag === `pr-${parts[1]}`
+    ? ["dist-tag", "add", `${change.package}@${change.version}`, change.tag]
     : undefined
 }
 
@@ -137,10 +150,10 @@ const live = (root: string, npm: string, temp: string, token: string) =>
           confirm = value
         },
       )
-    const beforeWrite = (value: string, global: boolean) => {
+    const beforeWrite = (value: string) => {
       const match = version.exec(value)
       return confirm && match?.[2]
-        ? confirm(Number(match[1]), match[2], global)
+        ? confirm(Number(match[1]), match[2])
         : Effect.fail(denied("No exact candidate proof for the requested preview write"))
     }
     const userConfig = join(temp, "empty-user.npmrc")
@@ -177,32 +190,37 @@ const live = (root: string, npm: string, temp: string, token: string) =>
     })
     const io: PreviewExecution = {
       evidence,
-      pack: (number, head, utc) => packPreview(root, number, head, utc),
+      pack: (name, number, head, utc) => packPreview(root, name, number, head, utc),
       tag: (change) =>
         Effect.gen(function* () {
           const args = previewTagArgs(change)
           if (!args) return yield* denied("Forbidden preview tag operation")
-          if (change.op === "add") yield* beforeWrite(change.version, change.tag === "pr")
+          if (change.op === "add") yield* beforeWrite(change.version)
           yield* invoke(args)
-          pending = (v) => v.tags[change.tag] === (change.op === "add" ? change.version : undefined)
+          pending = (v) =>
+            v.tags[change.package][change.tag] ===
+            (change.op === "add" ? change.version : undefined)
         }),
-      publish: (value, archive, staging) =>
+      publish: (name, value, archive, staging) =>
         Effect.gen(function* () {
-          if (stageName(value) !== staging) return yield* denied("Forbidden preview staging tag")
-          const path = join(temp, "preview.tgz")
+          if (stageName(value) !== staging || !previewPackages.includes(name))
+            return yield* denied("Forbidden preview staging tag")
+          const path = join(temp, `preview-${name}.tgz`)
           yield* run("Could not stage the verified archive bytes", async () => {
             await Bun.write(path, archive)
           })
-          yield* beforeWrite(value, false)
+          yield* beforeWrite(value)
           yield* invoke(["publish", path, "--access=public", `--tag=${staging}`])
           pending = (v) =>
-            v.tags[staging] === value &&
-            v.candidates.some(
-              ({ artifact }) =>
-                artifact &&
-                artifact.registryIntegrity === artifact.expectedIntegrity &&
-                version.exec(value)?.[2] === artifact.sha,
-            )
+            v.tags[name][staging] === value &&
+            v.candidates.some(({ artifact }) => {
+              const bytes = artifact?.packages[name]
+              return (
+                bytes !== undefined &&
+                bytes.registryIntegrity === bytes.expectedIntegrity &&
+                version.exec(value)?.[2] === artifact?.sha
+              )
+            })
         }),
     }
     return yield* reconcilePreviews(io)
