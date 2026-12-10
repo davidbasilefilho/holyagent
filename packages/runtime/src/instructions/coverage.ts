@@ -157,7 +157,7 @@ const EXISTING_COVERAGE = {
       phrase: "Pick a specialist whose agent description fits and whose result you can verify",
     },
     "R-AGENT-CLI": { section: "root/dispatch.md", phrase: "The CLI runs without prompts" },
-    "R-DISPATCH": { section: "root/dispatch.md", phrase: "`assignment dispatch`" },
+    "R-DISPATCH": { section: "root/dispatch.md", phrase: "A hook records a spawn" },
     "R-WORKFLOW": {
       section: "root/workflows.md",
       phrase: "Use `assignment create`, then `plan`",
@@ -556,7 +556,7 @@ const EXISTING_COVERAGE = {
     },
     "R-NORESOLVE": { section: "root/delegating.md", phrase: "stop that dispatch" },
     "R-AGENT-CLI": { section: "root/dispatch.md", phrase: "The CLI runs without prompts" },
-    "R-DISPATCH": { section: "root/dispatch.md", phrase: "`assignment dispatch`" },
+    "R-DISPATCH": { section: "root/dispatch.md", phrase: "records a spawn" },
     "R-REPORT": { section: "root/dispatch.md", phrase: "--report-file <path>" },
     "R-WAKE": {
       section: "root/workflows.md",
@@ -968,7 +968,7 @@ const EXISTING_COVERAGE = {
     },
     "R-NORESOLVE": { section: "root/delegating.md", phrase: "stop that dispatch" },
     "R-AGENT-CLI": { section: "root/dispatch.md", phrase: "The CLI runs without prompts" },
-    "R-DISPATCH": { section: "root/dispatch.md", phrase: "`assignment dispatch`" },
+    "R-DISPATCH": { section: "root/dispatch.md", phrase: "records a spawn" },
     "R-REPORT": { section: "root/dispatch.md", phrase: "--report-file <path>" },
     "R-WAKE": {
       section: "root/workflows.md",

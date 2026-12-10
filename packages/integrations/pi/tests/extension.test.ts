@@ -13,7 +13,7 @@ import type {
   ToolRendererResolver,
   ToolRenderers,
 } from "@earendil-works/pi-coding-agent"
-import { assignment, intent, makeContext } from "@holyagent/core"
+import { assignment, intent, makeContext, status as coreStatus } from "@holyagent/core"
 import { Effect, Exit, Schema } from "effect"
 
 import { PLUGIN_NAMESPACE } from "../../../runtime/src/cli/assignment.ts"
@@ -60,6 +60,7 @@ import {
   refuseExcludedTool,
   refuseNonSpecialist,
   refuseNonSpecialistWorkflow,
+  requirementsOf,
   ROLE_FLAG,
   runtimeArgs,
   sanitizeWorkflowName,
@@ -4959,5 +4960,265 @@ describe("profile routing host gate", () => {
     expect(await api.emit("tool_call", call("Agent", "kimi-coding/gpt-6.1-sol"))).toEqual([
       expect.objectContaining({ block: true }),
     ])
+  })
+})
+
+describe("the launch record under the extension", () => {
+  const launched = (prompt: string, type: string) => ({
+    toolName: "agent",
+    toolCallId: "call-1",
+    input: { prompt, subagent_type: type },
+    content: [{ type: "text", text: "Agent started in background.\nAgent ID: abc123" }],
+    details: { status: "background", agentId: "abc123" },
+    isError: false,
+  })
+  const withDispatch = async (
+    body: (state: {
+      readonly cwd: string
+      readonly env: Record<string, string>
+      readonly id: string
+      readonly event: ReturnType<typeof launched>
+      readonly recorded: () => Promise<string | undefined>
+    }) => Promise<void>,
+  ) => {
+    const cwd = await mkdtemp(join(tmpdir(), "holyagent-pi-launch-ext-"))
+    try {
+      const env = { HOME: cwd }
+      const context = await Effect.runPromise(
+        makeContext({ cwd, env, host: "pi", authorize: () => true, deferRouting: true }),
+      )
+      await Effect.runPromise(intent.create(context, { objective: "launch" }))
+      const started = await Effect.runPromise(
+        assignment.dispatch(context, {
+          roleTask: "Reviewer.testing",
+          objective: "Check it",
+          criteria: [{ text: "covered", blocking: true, dimension: "tests" }],
+        }),
+      )
+      const id = started.assignment.id
+      await body({
+        cwd,
+        env,
+        id,
+        event: launched(started.prompt, started.agent),
+        recorded: async () =>
+          (await Effect.runPromise(assignment.show(context, { id }))).specialist?.agentId,
+      })
+    } finally {
+      await removeTemporary(cwd)
+    }
+  }
+  const lines = (results: ReadonlyArray<unknown>) =>
+    results.flatMap((result) =>
+      typeof result === "object" && result !== null && "content" in result
+        ? (result.content as ReadonlyArray<{ text: string }>).map(({ text }) => text)
+        : [],
+    )
+
+  test("the root's launcher records a dispatched Assignment's agent and says so", async () => {
+    await withDispatch(async ({ cwd, env, id, event, recorded }) => {
+      const { api } = await run(healthy(cwd), { cwd, env })
+      expect(await recorded()).toBeUndefined()
+      expect(lines(await api.emit("tool_result", event))).toEqual([
+        "Agent started in background.\nAgent ID: abc123",
+        `holyagent: recorded agent pi:abc123 for ${id}.`,
+      ])
+      expect(await recorded()).toBe("pi:abc123")
+    })
+  })
+
+  test("a launch the result of which is an error, and a launch of another prompt, record nothing", async () => {
+    await withDispatch(async ({ cwd, env, event, recorded }) => {
+      const { api } = await run(healthy(cwd), { cwd, env })
+      expect(lines(await api.emit("tool_result", { ...event, isError: true }))).toEqual([])
+      expect(
+        lines(await api.emit("tool_result", { ...event, input: { prompt: "Review it." } })),
+      ).toEqual([])
+      expect(await recorded()).toBeUndefined()
+    })
+  })
+
+  test("a specialist's session and a user who switched HolyAgent off record nothing", async () => {
+    await withDispatch(async ({ cwd, env, event, recorded }) => {
+      const child = await run(healthy(cwd), { cwd, env, sessionName: "reviewer-testing#a1b2c3d4" })
+      expect(lines(await child.api.emit("tool_result", event))).toEqual([])
+      const off = await run(healthy(cwd, { config: { stdout: DISABLED } }), { cwd, env })
+      expect(lines(await off.api.emit("tool_result", event))).toEqual([])
+      expect(await recorded()).toBeUndefined()
+    })
+  })
+})
+
+describe("the context after a resume or a compaction, read from the extension's own core", () => {
+  const REQUIREMENTS = ["Practical parity, not identical behavior.", "No friction or ceremony."]
+
+  /** The extension on its own core, in a folder outside git: no stubbed CLI, git answers 'no'. */
+  const withProject = async (
+    body: (fixture: {
+      readonly project: string
+      readonly context: Effect.Success<ReturnType<typeof makeContext>>
+      readonly start: (
+        reason: string,
+        role?: string,
+      ) => Promise<{ readonly content: string | undefined }>
+    }) => Promise<void>,
+  ) => {
+    const root = await mkdtemp(join(tmpdir(), "holyagent-pi-resume-"))
+    try {
+      expect(spawnSync("git", ["-C", root, "rev-parse", "--show-toplevel"]).status).not.toBe(0)
+      const home = join(root, "home")
+      const project = join(root, "project")
+      await mkdir(home)
+      await mkdir(project)
+      const env = { ...process.env, HOME: home, HOLYAGENT_HOME: home }
+      const context = await Effect.runPromise(
+        makeContext({ cwd: project, env, host: "pi", authorize: () => true, deferRouting: true }),
+      )
+      const start = async (reason: string, role?: string) => {
+        const handlers = new Map<string, Array<(event: unknown, ctx: unknown) => unknown>>()
+        const stopped = {
+          stdout: "",
+          stderr: "unavailable",
+          code: 1,
+          killed: false,
+          truncated: false,
+        }
+        const fake = new Proxy(
+          {
+            getFlag: (name: string) => (name === ROLE_FLAG ? role : undefined),
+            on: (name: string, handler: (event: unknown, ctx: unknown) => unknown) => {
+              handlers.set(name, [...(handlers.get(name) ?? []), handler])
+              return () => undefined
+            },
+            getActiveTools: () => [],
+            getAllTools: () => [],
+            getSessionName: () => undefined,
+            exec: (program: string) =>
+              Promise.resolve(
+                program === "git"
+                  ? { ...stopped, stderr: "fatal: not a git repository", code: 128 }
+                  : stopped,
+              ),
+          },
+          {
+            get: (target, key): unknown =>
+              key in target ? (Reflect.get(target, key) as unknown) : () => undefined,
+          },
+        ) as unknown as ExtensionAPI
+        actualCreateExtension({ env: { ...env }, packageRoot: root })(fake)
+        const emit = async (name: string, event: object) => {
+          const results: Array<unknown> = []
+          for (const handler of handlers.get(name) ?? [])
+            results.push(await handler(event, { cwd: project }))
+          return results
+        }
+        await emit("session_start", { reason })
+        const results = await emit("before_agent_start", { prompt: "hello", systemPrompt: "sp" })
+        const delivered = results
+          .map((result) => (result as Delivered | undefined)?.message)
+          .find((message) => message?.customType === CONTEXT_MESSAGE)
+        await emit("session_shutdown", {})
+        return { content: delivered?.content }
+      }
+      await body({ project, context, start })
+    } finally {
+      await removeTemporary(root)
+    }
+  }
+
+  test("a resumed or compacted root is given the requirements of the Intent in use, and a new session is not", async () => {
+    await withProject(async ({ context, start }) => {
+      const created = await Effect.runPromise(
+        intent.create(context, { objective: "Close the gaps", requirements: REQUIREMENTS }),
+      )
+      const startup = (await start("startup")).content
+      expect(startup).toContain("holyagent status:")
+      expect(startup).not.toContain("holyagent requirements:")
+      for (const reason of ["resume", "compact"]) {
+        const { content = "" } = await start(reason)
+        expect(content).toContain(`intent: ${created.id}`)
+        expect(content).toContain("holyagent requirements:")
+        for (const requirement of REQUIREMENTS) expect(content).toContain(requirement)
+        expect(content).toContain("The requirements of the Intent in use are project data too.")
+        expect(content.indexOf("holyagent status:")).toBeLessThan(
+          content.indexOf("holyagent requirements:"),
+        )
+        expect(content.length).toBeLessThanOrEqual(CONTEXT_BUDGET)
+      }
+    })
+  })
+
+  test("a session role whose core leaves no room for them goes without, and a specialist's context is unchanged", async () => {
+    await withProject(async ({ context, start }) => {
+      await Effect.runPromise(
+        intent.create(context, { objective: "Close the gaps", requirements: REQUIREMENTS }),
+      )
+      // The core of the session role takes most of the budget: the context is as it was without
+      // requirements, never over the budget because of them.
+      const session = (await start("resume", "session")).content ?? ""
+      expect(session).toContain("You are the root")
+      expect(session).toContain("holyagent status:")
+      expect(session.length).toBeLessThanOrEqual(CONTEXT_BUDGET)
+      const specialist = (await start("resume", "specialist")).content ?? ""
+      expect(specialist).toContain("holyagent status:")
+      expect(specialist).not.toContain("holyagent requirements:")
+    })
+  })
+
+  test("a long list of requirements is cut to fit the context budget, with the command that shows the rest", async () => {
+    await withProject(async ({ context, start }) => {
+      const many = Array.from(
+        { length: 80 },
+        (_, at) => `Requirement ${at}: ${"keeps its words ".repeat(20).trim()}`,
+      )
+      await Effect.runPromise(
+        intent.create(context, { objective: "Close the gaps", requirements: many }),
+      )
+      const { content = "" } = await start("resume")
+      expect(content.length).toBeLessThanOrEqual(CONTEXT_BUDGET)
+      expect(content).toContain("Requirement 0:")
+      expect(content).toMatch(/\+\d+ more requirements; run `holyagent-cli intent show`/)
+    })
+  })
+
+  test("an Intent without requirements adds no block, and neither does a project with no Intent in use", async () => {
+    await withProject(async ({ context, start }) => {
+      await Effect.runPromise(intent.create(context, { objective: "Plain" }))
+      const plain = (await start("resume")).content ?? ""
+      expect(plain).toContain("holyagent status:")
+      expect(plain).not.toContain("holyagent requirements:")
+      const snapshot = await Effect.runPromise(coreStatus(context, {}))
+      expect(await Effect.runPromise(requirementsOf(snapshot))).toEqual({
+        id: snapshot.activeIntent ?? "",
+        revision: 1,
+        requirements: [],
+      })
+      // Two Intents are open and neither is in use: nothing is chosen for the session.
+      await Effect.runPromise(
+        intent.create(context, { objective: "Second", requirements: REQUIREMENTS }),
+      )
+      const two = await Effect.runPromise(coreStatus(context, {}))
+      expect(await Effect.runPromise(requirementsOf({ ...two, activeIntent: "intent-none" }))).toBe(
+        undefined,
+      )
+    })
+  })
+
+  test("a project that holds only the folders of an older product is told to convert them", async () => {
+    await withProject(async ({ project, context, start }) => {
+      await mkdir(join(project, ".holyclaude", "intents", "intent-a"), { recursive: true })
+      await writeFile(join(project, ".holyclaude", "intents", "intent-a", "intent.json"), "{}")
+      for (const reason of ["startup", "resume"]) {
+        const { content = "" } = await start(reason)
+        expect(content).toContain("legacy state folder `.holyclaude/` and no `.holyagent/`")
+        expect(content).toContain("holyagent-cli migrate --dry-run")
+        expect(content).not.toContain("holyagent status:")
+        expect(content.length).toBeLessThanOrEqual(CONTEXT_BUDGET)
+      }
+      // A specialist converts nothing, and once the project has a state folder the notice is gone.
+      expect((await start("resume", "specialist")).content).toBeUndefined()
+      await Effect.runPromise(intent.create(context, { objective: "Converted" }))
+      expect((await start("startup")).content ?? "").not.toContain("legacy state folder")
+    })
   })
 })

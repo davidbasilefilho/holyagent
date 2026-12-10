@@ -105,7 +105,7 @@ import {
   Verbatim,
   Presented,
   Streamed
-} from "./chunks/5btqfzy3.js";
+} from "./chunks/w2vajnn2.js";
 import"./chunks/4zetbyna.js";
 import {
   inCloudSession,
@@ -1439,7 +1439,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/59nc39np.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/je4m7232.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -1770,6 +1770,7 @@ var MIGRATE_COMMANDS = [
     run: coreCommand("migrate")
   }
 ];
+
 var planNotes = (words) => words.workflowTool === undefined ? [
   "`subagent` launches the `assignments` directly, together when `parallel` is true; `continue` continues a warm specialist. Use `assignment dispatch` for each agent and prompt",
   ...words.launchNote === undefined ? [] : [words.launchNote],
@@ -2442,7 +2443,7 @@ var usageModules = () => all([
   promise(() => import("./chunks/zm197x5j.js")),
   promise(() => import("./chunks/1d9p45fv.js"))
 ]);
-var meterModule = () => promise(() => import("./chunks/neaxhdwn.js"));
+var meterModule = () => promise(() => import("./chunks/zd7ty9wz.js"));
 var piRootOf = (call) => gen(function* () {
   if (call.installedPackageRoot !== undefined)
     return call.installedPackageRoot;
@@ -2907,6 +2908,7 @@ hint: ${hint}
 `, code };
 }));
 var runWith = (argv, host, surface, profile) => execute(argv, surface === "agent" ? { ...host, env: noninteractiveEnvironment(host.env) } : host, surface, profile).pipe(catch_((error) => failed(error, host.env, surface)), catchCause((cause) => failed({ _tag: "Defect", message: pretty(cause) }, host.env, surface)));
+
 var brokenPipe = (cause) => hasCode(cause, "EPIPE");
 for (const stream of [process.stdout, process.stderr])
   stream.on("error", (error) => {

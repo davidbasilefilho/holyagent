@@ -1842,7 +1842,7 @@ var init_Array = __esm(() => {
   map2 = /* @__PURE__ */ dual(2, (self, f) => self.map(f));
 });
 
-var TypeId4 = "~effect/Duration", bigint0, bigint1, bigint2, bigint10, bigint1e3, bigint1e6, bigint1e9, bigintNanosPerMinute, bigintNanosPerHour, bigintNanosPerDay, bigintNanosPerWeek, roundTiesAwayFromZero = (input) => BigInt(Math.sign(input) * Math.round(Math.abs(input))), roundMillisToNanos = (millis) => Number.isInteger(millis) ? BigInt(millis) * bigint1e6 : roundTiesAwayFromZero(millis * 1e6), fromNanosNumber = (nanos) => make4(Number.isFinite(nanos) ? roundTiesAwayFromZero(nanos) : nanos), nanosToUnit = (nanos, divisor) => {
+var TypeId4 = "~effect/Duration", bigint0, bigint1, bigint2, bigint10, bigint24, bigint60, bigint1e3, bigint1e6, bigint1e9, bigintNanosPerMinute, bigintNanosPerHour, bigintNanosPerDay, bigintNanosPerWeek, roundTiesAwayFromZero = (input) => BigInt(Math.sign(input) * Math.round(Math.abs(input))), roundMillisToNanos = (millis) => Number.isInteger(millis) ? BigInt(millis) * bigint1e6 : roundTiesAwayFromZero(millis * 1e6), fromNanosNumber = (nanos) => make4(Number.isFinite(nanos) ? roundTiesAwayFromZero(nanos) : nanos), nanosToUnit = (nanos, divisor) => {
   const value = Number(nanos);
   if (Number.isFinite(value))
     return value / divisor;
@@ -2009,7 +2009,38 @@ var TypeId4 = "~effect/Duration", bigint0, bigint1, bigint2, bigint10, bigint1e3
     };
   }
   return duration;
-}, isDuration = (u) => hasProperty2(u, TypeId4), zero, infinity, negativeInfinity, nanos = (nanos) => make4(nanos), millis = (millis) => make4(millis), toMillis = (self) => match2(fromInputUnsafe(self), {
+}, isDuration = (u) => hasProperty2(u, TypeId4), isZero = (self) => {
+  switch (self.value._tag) {
+    case "Millis":
+      return self.value.millis === 0;
+    case "Nanos":
+      return self.value.nanos === bigint0;
+    case "Infinity":
+    case "NegativeInfinity":
+      return false;
+  }
+}, isNegative = (self) => {
+  switch (self.value._tag) {
+    case "Millis":
+      return self.value.millis < 0;
+    case "Nanos":
+      return self.value.nanos < bigint0;
+    case "NegativeInfinity":
+      return true;
+    case "Infinity":
+      return false;
+  }
+}, abs = (self) => {
+  switch (self.value._tag) {
+    case "Infinity":
+    case "NegativeInfinity":
+      return infinity;
+    case "Millis":
+      return self.value.millis < 0 ? make4(-self.value.millis) : self;
+    case "Nanos":
+      return self.value.nanos < bigint0 ? make4(-self.value.nanos) : self;
+  }
+}, zero, infinity, negativeInfinity, nanos = (nanos) => make4(nanos), millis = (millis) => make4(millis), toMillis = (self) => match2(fromInputUnsafe(self), {
   onMillis: identity,
   onNanos: (nanos) => nanosToUnit(nanos, 1e6),
   onInfinity: () => Infinity,
@@ -2029,7 +2060,79 @@ var TypeId4 = "~effect/Duration", bigint0, bigint1, bigint2, bigint10, bigint1e3
   onMillis: (self, that) => self === that,
   onNanos: (self, that) => self === that,
   onInfinity: (self, that) => self.value._tag === that.value._tag
-}), equals2;
+}), equals2, parts = (self) => {
+  if (self.value._tag === "Infinity") {
+    return {
+      days: Infinity,
+      hours: Infinity,
+      minutes: Infinity,
+      seconds: Infinity,
+      millis: Infinity,
+      nanos: Infinity
+    };
+  }
+  if (self.value._tag === "NegativeInfinity") {
+    return {
+      days: -Infinity,
+      hours: -Infinity,
+      minutes: -Infinity,
+      seconds: -Infinity,
+      millis: -Infinity,
+      nanos: -Infinity
+    };
+  }
+  const n = toNanosUnsafe(self);
+  const neg = n < bigint0;
+  const a = neg ? -n : n;
+  const ms = a / bigint1e6;
+  const sec = ms / bigint1e3;
+  const min = sec / bigint60;
+  const hr = min / bigint60;
+  const d = hr / bigint24;
+  const sign = neg ? -1 : 1;
+  return {
+    days: sign * Number(d),
+    hours: sign * Number(hr % bigint24),
+    minutes: sign * Number(min % bigint60),
+    seconds: sign * Number(sec % bigint60),
+    millis: sign * Number(ms % bigint1e3),
+    nanos: sign * Number(a % bigint1e6)
+  };
+}, format2 = (self) => {
+  if (self.value._tag === "Infinity") {
+    return "Infinity";
+  }
+  if (self.value._tag === "NegativeInfinity") {
+    return "-Infinity";
+  }
+  if (isZero(self)) {
+    return "0";
+  }
+  if (isNegative(self)) {
+    return "-" + format2(abs(self));
+  }
+  const fragments = parts(self);
+  const pieces = [];
+  if (fragments.days !== 0) {
+    pieces.push(`${fragments.days}d`);
+  }
+  if (fragments.hours !== 0) {
+    pieces.push(`${fragments.hours}h`);
+  }
+  if (fragments.minutes !== 0) {
+    pieces.push(`${fragments.minutes}m`);
+  }
+  if (fragments.seconds !== 0) {
+    pieces.push(`${fragments.seconds}s`);
+  }
+  if (fragments.millis !== 0) {
+    pieces.push(`${fragments.millis}ms`);
+  }
+  if (fragments.nanos !== 0) {
+    pieces.push(`${fragments.nanos}ns`);
+  }
+  return pieces.join(" ");
+};
 var init_Duration = __esm(() => {
   init_Equal();
   init_Function();
@@ -2041,6 +2144,8 @@ var init_Duration = __esm(() => {
   bigint1 = /* @__PURE__ */ BigInt(1);
   bigint2 = /* @__PURE__ */ BigInt(2);
   bigint10 = /* @__PURE__ */ BigInt(10);
+  bigint24 = /* @__PURE__ */ BigInt(24);
+  bigint60 = /* @__PURE__ */ BigInt(60);
   bigint1e3 = /* @__PURE__ */ BigInt(1000);
   bigint1e6 = /* @__PURE__ */ BigInt(1e6);
   bigint1e9 = /* @__PURE__ */ BigInt(1e9);
@@ -2969,7 +3074,7 @@ ${prefix}}`;
   };
   MatchImpl.prototype = Proto;
   return MatchImpl;
-}, MatchImpl, matchEffect, match3, matchEager, exit = (self) => effectIsExit(self) ? exitSucceed(self) : exitPrimitive(self), exitPrimitive, timeoutOrElse, timeoutOption, ScopeTypeId = "~effect/Scope", ScopeCloseableTypeId = "~effect/Scope/Closeable", scopeClose = (self, exit_) => withFiber((fiber) => {
+}, MatchImpl, matchEffect, match3, matchEager, exit = (self) => effectIsExit(self) ? exitSucceed(self) : exitPrimitive(self), exitPrimitive, timeoutOrElse, timeoutErrorFromDuration = (duration) => new TimeoutError(`Operation timed out after '${format2(duration)}'`), timeout, timeoutOption, ScopeTypeId = "~effect/Scope", ScopeCloseableTypeId = "~effect/Scope/Closeable", scopeClose = (self, exit_) => withFiber((fiber) => {
   fiberEnterUninterruptibleUnsafe(fiber);
   return scopeCloseUnsafe(self, exit_) ?? void_;
 }), scopeCloseUnsafe = (self, exit_) => {
@@ -3410,7 +3515,7 @@ ${prefix}}`;
   });
   fiber.setContext(add(add(context, ParentSpan, span), CurrentStackFrame, frame(fiber.cache.stackFrame, span)));
   return self;
-}), ClockRef, MAX_TIMER_MILLIS, nanosPerMilli, monotonicNowNanos, wallTimeNanos, clockWith = (f) => withFiber((fiber) => f(fiber.getRef(ClockRef))), sleep = (duration) => clockWith((clock) => clock.sleep(fromInputUnsafe(duration))), currentTimeMillis, AsyncFiberErrorTypeId = "~effect/Cause/AsyncFiberError", AsyncFiberError, UnknownErrorTypeId = "~effect/Cause/UnknownError", UnknownError, ConsoleRef, logLevelToOrder = (level) => {
+}), ClockRef, MAX_TIMER_MILLIS, nanosPerMilli, monotonicNowNanos, wallTimeNanos, clockWith = (f) => withFiber((fiber) => f(fiber.getRef(ClockRef))), sleep = (duration) => clockWith((clock) => clock.sleep(fromInputUnsafe(duration))), currentTimeMillis, TimeoutErrorTypeId = "~effect/Cause/TimeoutError", TimeoutError, AsyncFiberErrorTypeId = "~effect/Cause/AsyncFiberError", AsyncFiberError, UnknownErrorTypeId = "~effect/Cause/UnknownError", UnknownError, ConsoleRef, logLevelToOrder = (level) => {
   switch (level) {
     case "All":
       return Number.MIN_SAFE_INTEGER;
@@ -4091,6 +4196,13 @@ var init_effect = __esm(() => {
     }
   });
   timeoutOrElse = /* @__PURE__ */ dual(2, (self, options) => flatMap(timeoutOption(self, options.duration), (option) => isNone2(option) ? options.orElse() : succeed3(option.value)));
+  timeout = /* @__PURE__ */ dual(2, (self, duration) => {
+    const decoded = fromInputUnsafe(duration);
+    return timeoutOrElse(self, {
+      duration: decoded,
+      orElse: () => fail3(timeoutErrorFromDuration(decoded))
+    });
+  });
   timeoutOption = /* @__PURE__ */ dual(2, (self, duration) => raceFirst(asSome(self), as(sleep(duration), none2())));
   scopeCloseFinalizers = /* @__PURE__ */ fnUntraced(function* (self, finalizers, exit_) {
     let exits = [];
@@ -4304,6 +4416,14 @@ var init_effect = __esm(() => {
     };
   }();
   currentTimeMillis = /* @__PURE__ */ clockWith((clock) => clock.currentTimeMillis);
+  TimeoutError = class TimeoutError extends (/* @__PURE__ */ TaggedError("TimeoutError")) {
+    [TimeoutErrorTypeId] = TimeoutErrorTypeId;
+    constructor(message) {
+      super({
+        message
+      });
+    }
+  };
   AsyncFiberError = class AsyncFiberError extends (/* @__PURE__ */ TaggedError("AsyncFiberError")) {
     [AsyncFiberErrorTypeId] = AsyncFiberErrorTypeId;
     constructor(fiber) {
@@ -4952,7 +5072,7 @@ var init_Metric = () => {};
 
 var init_Supervisor = () => {};
 
-var all2, findFirst2, forEach2, promise2, tryPromise2, succeed6, suspend2, sync2, void_3, callback2, gen2, fail5, failCauseSync2, die3, try_2, withFiber2, fromResult2, flatMap2, andThen2, tap2, result2, option2, exit2, map5, as2, asVoid2, zip2, catch_2, catchTag2, catchCause2, catchDefect2, catchIf2, mapError2, orDie2, tapError2, retry2, ignore2, orElseSucceed2, timeoutOption2, timeoutOrElse2, filter2, filterOrFail2, match4, matchEffect3, provide4, serviceOption2, provideService2, acquireUseRelease2, ensuring2, onError2, uninterruptible2, runPromise2, runSync2, runSyncExit2, fnUntraced2, fn2, mapEager2, mapErrorEager2, flatMapEager2, fnUntracedEager2;
+var all2, findFirst2, forEach2, promise2, tryPromise2, succeed6, suspend2, sync2, void_3, callback2, gen2, fail5, failCauseSync2, die3, try_2, withFiber2, fromResult2, flatMap2, andThen2, tap2, result2, option2, exit2, map5, as2, asVoid2, zip2, catch_2, catchTag2, catchCause2, catchDefect2, catchIf2, mapError2, orDie2, tapError2, retry2, ignore2, orElseSucceed2, timeout2, timeoutOption2, timeoutOrElse2, filter2, filterOrFail2, match4, matchEffect3, provide4, serviceOption2, provideService2, acquireUseRelease2, ensuring2, onError2, uninterruptible2, runPromise2, runSync2, runSyncExit2, fnUntraced2, fn2, mapEager2, mapErrorEager2, flatMapEager2, fnUntracedEager2;
 var init_Effect = __esm(() => {
   init_core();
   init_effect();
@@ -4996,6 +5116,7 @@ var init_Effect = __esm(() => {
   retry2 = retry;
   ignore2 = ignore;
   orElseSucceed2 = orElseSucceed;
+  timeout2 = timeout;
   timeoutOption2 = timeoutOption;
   timeoutOrElse2 = timeoutOrElse;
   filter2 = filter;
@@ -28157,6 +28278,143 @@ var setupNotice = (env, cwd) => {
 };
 init_dist();
 init_route();
+var PLUGIN_NAMESPACE = "holyagent";
+var withoutNamespace = (type) => type?.startsWith(`${PLUGIN_NAMESPACE}:`) === true ? type.slice(PLUGIN_NAMESPACE.length + 1) : type;
+var launchTransition = (snapshot, id, agentId, launchedAs) => gen2(function* () {
+  const assignment = yield* findAssignment(snapshot.project, id);
+  const route = routeFor(assignment.roleTask);
+  const { model, effort } = route;
+  const agents = agentsFor(route, assignment.screen);
+  const launched = withoutNamespace(launchedAs?.type);
+  if (launchedAs !== undefined && (launched === undefined || !agents.includes(launched)))
+    return yield* new AgentMismatch({
+      expected: agents.join(" or "),
+      launched: launchedAs.type
+    });
+  return yield* record2(snapshot.project, snapshot.specialists, id, agentId === undefined ? { launched: false } : { launched: true, agentId, model, effort });
+});
+var SAFE_ID = /^[\w.:-]{1,80}$/;
+var safeAgentId = (value) => typeof value === "string" && SAFE_ID.test(value) ? value : undefined;
+var HAND_BACK = {
+  AgentMismatch: "The wrong agent was launched: dispatch the Assignment again with the printed agent.",
+  StateFolderMissing: "Run the command from the project that holds the Assignment.",
+  InvalidTransition: "Check the Assignment with `holyagent-cli assignment show`; it is not Running.",
+  UnknownRecord: "Check the id with `holyagent-cli assignment list --all`."
+};
+var recordedLaunch = (launch) => {
+  const id = typeof launch.prompt === "string" ? dispatchedAssignment(launch.prompt) : undefined;
+  if (id === undefined)
+    return succeed6(undefined);
+  const { agentId } = launch;
+  const attempt = gen2(function* () {
+    if (agentId === undefined)
+      return yield* new AgentIdMissing;
+    const { directory } = yield* resolveState(launch.cwd, launch.env, "peek", false);
+    if (!(yield* hasStateFolder(directory)))
+      return yield* new StateFolderMissing;
+    const type = launch.type;
+    const { assignment } = yield* readOpenState(directory).pipe(flatMap2((snapshot) => launchTransition(snapshot, id, agentId, {
+      type: typeof type === "string" ? type : undefined
+    })));
+    const { specialist } = assignment;
+    if (specialist === undefined)
+      return yield* new InvalidTransition({
+        id: assignment.id,
+        state: assignment.state,
+        action: "record the launch of"
+      });
+    yield* writeLaunchNote(directory, {
+      assignmentId: assignment.id,
+      agentId,
+      model: specialist.model,
+      effort: specialist.effort
+    });
+    return `holyagent: recorded agent ${agentId} for ${id}.`;
+  });
+  return (launch.waitMs === undefined ? attempt : attempt.pipe(timeout2(launch.waitMs))).pipe(catch_2((error) => {
+    const { tag } = describeFailure(error);
+    const next = HAND_BACK[tag] ?? `Run \`holyagent-cli assignment record ${id} --agent ${agentId ?? launch.placeholder ?? "<agentId>"}\` yourself.` + (tag === "AgentIdMissing" ? ` If the launch failed, run \`holyagent-cli assignment record ${id} --failed\` instead.` : "");
+    return succeed6(`holyagent: could not record the launch of ${id} (${tag}). ${next}`);
+  }));
+};
+
+init_dist();
+var decodeJson2 = decodeUnknownOption2(fromJsonString2(Unknown2));
+var SERVER = "mcp__claude-code-remote__";
+var CHILD_TOOLS = ["create_session", "archive_session", "get_session", "list_sessions"];
+var CHILD_TOOL_MATCHER = `^${SERVER}(?:${CHILD_TOOLS.join("|")})$`;
+var SESSION_ID = /\bsession_[A-Za-z0-9]+\b/;
+var ENDED_BUCKETS = new Set(["completed", "failed"]);
+var valuesOf = (response) => {
+  if (typeof response === "string") {
+    const parsed = decodeJson2(response);
+    return [isSome2(parsed) ? parsed.value : response];
+  }
+  if (Array.isArray(response))
+    return response.flatMap(valuesOf);
+  if (typeof response === "object" && response !== null) {
+    const text = "text" in response && typeof response.text === "string" ? response.text : undefined;
+    const nested = "content" in response ? valuesOf(response.content) : ("structuredContent" in response) ? [response.structuredContent] : [];
+    return [...text === undefined ? [response] : valuesOf(text), ...nested];
+  }
+  return [];
+};
+var objectsIn = (value, depth = 0) => {
+  if (depth > 6 || typeof value !== "object" || value === null)
+    return [];
+  const own = Array.isArray(value) ? [] : [value];
+  return [...own, ...Object.values(value).flatMap((inner) => objectsIn(inner, depth + 1))];
+};
+var idOf = (row) => {
+  for (const key of ["session_id", "sessionId", "id"]) {
+    const value = row[key];
+    if (typeof value === "string" && SESSION_ID.test(value) && isSessionId(value))
+      return value;
+  }
+  return;
+};
+var endedRow = (row) => typeof row["status_bucket"] === "string" && ENDED_BUCKETS.has(row["status_bucket"]) || row["status"] === "archived";
+var UNIDENTIFIED = "unidentified";
+var createdChild = (response) => {
+  const rows = valuesOf(response).flatMap((value) => objectsIn(value));
+  const named = rows.find((row) => idOf(row) !== undefined);
+  if (named !== undefined)
+    return endedRow(named) ? undefined : idOf(named);
+  const text = valuesOf(response).flatMap((value) => typeof value === "string" ? [value] : []).join(`
+`);
+  return SESSION_ID.exec(text)?.[0] ?? UNIDENTIFIED;
+};
+var endedChildren = (tool, input, response) => {
+  if (tool === `${SERVER}archive_session`) {
+    const id = input?.["session_id"];
+    return typeof id === "string" && isSessionId(id) ? [id] : [];
+  }
+  if (tool !== `${SERVER}get_session` && tool !== `${SERVER}list_sessions`)
+    return [];
+  return valuesOf(response).flatMap((value) => objectsIn(value)).flatMap((row) => {
+    const id = idOf(row);
+    return id !== undefined && endedRow(row) ? [id] : [];
+  });
+};
+var isCreateSession = (tool) => tool === `${SERVER}create_session`;
+
+init_dist();
+var Payload = Struct({
+  tool_name: optionalKey2(String6),
+  tool_input: optionalKey2(Record(String6, Unknown2)),
+  agent_type: optionalKey2(String6),
+  agent_id: optionalKey2(String6),
+  cwd: optionalKey2(String6),
+  session_id: optionalKey2(String6),
+  hook_event_name: optionalKey2(String6),
+  source: optionalKey2(String6),
+  tool_response: optionalKey2(Unknown2),
+  stop_hook_active: optionalKey2(Unknown2),
+  background_tasks: optionalKey2(Unknown2),
+  session_crons: optionalKey2(Unknown2)
+});
+
+init_dist();
 
 init_dist();
 init_process();
@@ -28785,255 +29043,6 @@ var coreCommand = (name) => (call) => gen2(function* () {
   }
 });
 
-var PLUGIN_NAMESPACE = "holyagent";
-var DRAFT_SHAPE = `{roleTask: ${RoleTask.literals.join("|")}, objective, scope?: [text], constraints?: [text], criteria: [{text, blocking, dimension: behavior|regressions|tests|scope|style|repo-standards}], evidence?: [label], ownershipPaths?: [path], operationalResources?: [{kind: local-path, target: absolutePath}], dependencies?: [assignmentId], independentFrom?: [assignmentId], followUpOf?: assignmentId, serves?: [goalCriterionId], screen?: boolean, intentId?, intentRevision?}`;
-var DRAFT_NOTES = [
-  "required: roleTask, objective and criteria; unknown fields are refused",
-  "serves: the Intent's goal criteria (c1, c2...) this Assignment is meant to advance; an id the Intent does not hold is refused, and accepting it needs report evidence for each served criterion by its id or text",
-  "evidence labels are answered by the specialist by name; keep them few and observable (checks-run, changed-paths, diff-file)",
-  "screen: true when the Assignment needs to see or drive a screen (a desktop app, a real browser, the page shown in T3); its specialist then gets the computer-use, browser-use and T3 preview tools, and under the Codex provider runs on GPT-6.1 Terra at medium or higher effort. Pi host only; the dispatch prints the agent to launch, whose name ends in -screen",
-  `ownershipPaths: relative portable paths, or "." for the whole work tree, that must not overlap a Running writer's in the same work tree; dependencies must be accepted at the live revision; a review names the work it must be independent from in independentFrom; a repair or follow-up sets followUpOf`,
-  "a writer needs ownershipPaths or operationalResources; an operational target is an absolute local path outside known worktrees, or a worktree's root or files (a linked worktree of the repository; the root itself is allowed, never .git, which holds the state worktree, or .holyagent), and an operational writer waits only for a Running writer whose operational targets or owned files, in any work tree, overlap its targets"
-];
-var DISPATCH_NOTES = [
-  "the brief names the absolute path and branch of the work tree the dispatch ran from as the only place to read, edit and run commands, and gives ownership paths as absolute paths under it; dispatch from the work tree the Assignment's work belongs in",
-  "a writer is dispatched only within the machine's budget, which the command derives when it runs from the logical cores, free memory, the load average and the heavy checks under the lease; over it the Assignment stays Ready (a new draft is saved as Ready under the id the message names), the command exits 3 with OverBudget and says why and what to wait for, and a session on any machine can dispatch it later by id. Reviews are never held back. Nothing about the machine is stored"
-];
-var launchRoute = (words) => words.workflowTool === undefined ? `to the ${words.agentTool} tool` : `as the prompt of its agent() in your inline workflow script first, to the ${words.agentTool} tool only when ${words.workflowsUnavailable}`;
-var dispatchOutput = (words) => ({
-  output: `TOON fields (id, state, agent/model/effort or continue, reason), then a line \`prompt:\` alone, then a two-line specialist prompt that names the brief file the full Assignment was written to; pass that text as it is: ${launchRoute(words)}, and by ${words.message} only for a warm continuation. The brief itself is never printed: the specialist reads it with the ${words.readTool} tool${words.launchNote === undefined ? "" : `. ${words.launchNote}`}`
-});
-var recordHelp = (words) => ({
-  summary: `Record the launch of a dispatched Assignment${words.workflowAgentPrefix === undefined ? "" : ` (a workflow's agent as ${words.workflowAgentPrefix}<run-id>/<id>)`}, or roll it back when the launch failed`,
-  notes: [
-    `the agent id is in the ${words.agentTool} result, or is the continued agent's; --failed returns the Assignment to Ready`,
-    words.recordNote,
-    ...words.agentIdNote === undefined ? [] : [words.agentIdNote]
-  ]
-});
-var closeNotes = (words) => [
-  "pass the report through a quoted heredoc so it stays intact",
-  "--accept applies to success only and reads the last `evidence:` block: one `<criterion text or evidence label>: <support>` line per blocking criterion and per required label. The text before the colon matches the criterion, or its label (the criterion's text before its first colon, unless two criteria share it), ignoring case, spacing, trailing punctuation, a leading `[blocking]` and a trailing `(dimension)`; a support may continue on indented lines below its entry. Evidence for a different criterion matches nothing. A goal criterion the Assignment serves needs a line too, by its id (c1) or its text. Accept only support you judge true",
-  `an evidence gap (InsufficientAcceptance) records nothing: ${words.askAgain}, then close again with the corrected report, or when the Assignment is already Succeeded and not accepted, close it as success again or run \`assignment accept <id> --rationale <text> --report\` with the corrected report on stdin${words.workflowTool === undefined ? "" : "; a workflow agent cannot be messaged, so draft a follow-up with followUpOf"}`,
-  `outcomes: success; failure (the work failed); errored (the agent died or returned no report); interrupted (its agent is gone after a resume or compaction); stopped (you stopped it). A report ${words.workflowTool === undefined ? "" : "from an inline workflow script "}is the specialist's own text: pass it verbatim on stdin, with --report-json only for a JSON report object`
-];
-var createSummary = (words) => `Plan an Assignment as Ready without starting it (for plan${words.workflowTool === undefined ? "" : " and workflows"})`;
-var closeInput = (words) => `the specialist's report as raw text. Required for success; optional for the other outcomes, which store the outcome name when it is empty. With --accept it ends with \`evidence:\` and one \`<criterion or evidence label>: <support>\` line per blocking criterion and required label. With --report-json it is a JSON report object${words.workflowTool === undefined ? "" : " returned by an agent() that was given a schema"} ({status: done|partial|blocked, changed_paths, checks: [{command, exit}], blockers, notes, evidence: [{key, support}]}), which is stored as the text of such a report (fields beyond these are kept in it)`;
-var reportsSummary = (words) => words.journal === undefined ? "Not available under this host, which has no workflow journal: pass each report to assignment close" : `Write the results of a ${words.journal} to report files named by Assignment id, and list them`;
-var reportsNotes = (words) => words.journal === undefined ? [] : [
-  "the journal is the run's journal.jsonl: `started` entries (key, agentId, label) and `result` entries (key, agentId, result) joined by key; label each agent() with its Assignment id so its report lands in <id>.md",
-  "reports go to holyagent/reports in the git common directory (local/reports of the state folder outside git), beside the briefs; a repeated label keeps its last result; closing the Intent removes the brief and report files of its Assignments. Read a report there, or close from it: `assignment close <id> --outcome success --accept <rationale> < <report-file>`",
-  "a journal line that is not JSON, or a started or result entry without its fields, refuses the whole journal and writes nothing",
-  ...words.reportsNote === undefined ? [] : [words.reportsNote]
-];
-var RECORD_USAGE = "assignment record <id> (--agent <agentId> | --failed)";
-var CLOSE_USAGE = "assignment close <id> --outcome success|failure|errored|interrupted|stopped [--accept <rationale>] [--report-json]";
-var LIST_USAGE = "assignment list [--state <state>] [--all] [--full]";
-var REPORTS_USAGE = "assignment reports <journal.jsonl>";
-var withoutNamespace = (type) => type?.startsWith(`${PLUGIN_NAMESPACE}:`) === true ? type.slice(PLUGIN_NAMESPACE.length + 1) : type;
-var launchTransition = (snapshot, id, agentId, launchedAs) => gen2(function* () {
-  const assignment = yield* findAssignment(snapshot.project, id);
-  const route = routeFor(assignment.roleTask);
-  const { model, effort } = route;
-  const agents = agentsFor(route, assignment.screen);
-  const launched = withoutNamespace(launchedAs?.type);
-  if (launchedAs !== undefined && (launched === undefined || !agents.includes(launched)))
-    return yield* new AgentMismatch({
-      expected: agents.join(" or "),
-      launched: launchedAs.type
-    });
-  return yield* record2(snapshot.project, snapshot.specialists, id, agentId === undefined ? { launched: false } : { launched: true, agentId, model, effort });
-});
-var ASSIGNMENT_COMMANDS = [
-  {
-    path: ["assignment", "create"],
-    usage: "assignment create [--input <json>]",
-    summary: createSummary(CLAUDE_WORDS),
-    forHost: (words) => ({ summary: createSummary(words) }),
-    input: DRAFT_SHAPE,
-    notes: ["the draft rules are under assignment dispatch"],
-    flags: { input: "string" },
-    positionals: 0,
-    core: true,
-    run: coreCommand("assignment create")
-  },
-  {
-    path: ["assignment", "dispatch"],
-    usage: "assignment dispatch [--input <json>]",
-    summary: "Start an Assignment and say how to run it: spawn an agent or continue a warm one. A new draft is created and started in one step",
-    input: `{id} for a Ready Assignment, or a new draft ${DRAFT_SHAPE}`,
-    ...dispatchOutput(CLAUDE_WORDS),
-    forHost: dispatchOutput,
-    notes: [
-      ...DRAFT_NOTES,
-      'dispatching a Ready Assignment takes {"id": "<id>"}',
-      ...DISPATCH_NOTES
-    ],
-    flags: { input: "string" },
-    positionals: 0,
-    core: true,
-    run: coreCommand("assignment dispatch")
-  },
-  {
-    path: ["assignment", "start"],
-    usage: "assignment start <id>",
-    summary: "Start a Ready Assignment as direct work of the root: no brief, agent or launch to record. Close it with evidence like delegated work",
-    notes: [
-      "the same checks as dispatch apply (revision, dependencies, ownership against Running writers); a warm specialist is neither bound nor reused",
-      "close it with the root's own report (assignment close <id> --outcome success --accept <rationale>); an independent review is a separate Assignment that names this one in independentFrom"
-    ],
-    flags: {},
-    positionals: 1,
-    core: true,
-    run: coreCommand("assignment start")
-  },
-  {
-    path: ["assignment", "record"],
-    usage: RECORD_USAGE,
-    ...recordHelp(CLAUDE_WORDS),
-    forHost: recordHelp,
-    flags: { agent: "string", failed: "boolean" },
-    positionals: 1,
-    core: true,
-    run: coreCommand("assignment record")
-  },
-  {
-    path: ["assignment", "close"],
-    usage: CLOSE_USAGE,
-    summary: "Finish an Assignment with the specialist's report on stdin; --accept also accepts it from the report's evidence block",
-    input: closeInput(CLAUDE_WORDS),
-    notes: closeNotes(CLAUDE_WORDS),
-    forHost: (words) => ({ input: closeInput(words), notes: closeNotes(words) }),
-    flags: { outcome: "string", accept: "string", "report-json": "boolean" },
-    positionals: 1,
-    core: true,
-    run: coreCommand("assignment close")
-  },
-  {
-    path: ["assignment", "accept"],
-    usage: "assignment accept <id> --rationale <text> [--carry-forward] [--report]",
-    summary: "Accept a Succeeded Assignment later from its stored report, or from a corrected report on stdin with --report, or carry its acceptance forward to a newer revision",
-    notes: [
-      "--report reads a corrected report from stdin (the same `evidence:` block `close --accept` reads) and stores it in place of the old one, for a Succeeded Assignment that was not accepted yet; nothing is stored if the evidence is still short",
-      "--carry-forward accepts, at the live revision, work that finished at an earlier one and still holds; the rationale says why",
-      "when a later change touched the files it established, a bounded validation Assignment reassesses it first"
-    ],
-    flags: { rationale: "string", "carry-forward": "boolean", report: "boolean" },
-    positionals: 1,
-    core: true,
-    run: coreCommand("assignment accept")
-  },
-  {
-    path: ["assignment", "reports"],
-    hosts: ["claude", "pi"],
-    usage: REPORTS_USAGE,
-    summary: reportsSummary(CLAUDE_WORDS),
-    forHost: (words) => ({ summary: reportsSummary(words), notes: reportsNotes(words) }),
-    output: "TOON: `reports` rows of id, path and words, one per Assignment id, and `notAssignmentIds` rows of label and agentId for results whose label is not an Assignment id (not written)",
-    notes: reportsNotes(CLAUDE_WORDS),
-    flags: {},
-    positionals: 1,
-    state: "peek",
-    core: true,
-    run: coreCommand("assignment reports")
-  },
-  {
-    path: ["assignment", "show"],
-    usage: "assignment show <id> [--full]",
-    summary: "Show one Assignment as a line; --full shows everything",
-    flags: { full: "boolean" },
-    positionals: 1,
-    core: true,
-    run: coreCommand("assignment show")
-  },
-  {
-    path: ["assignment", "list"],
-    usage: LIST_USAGE,
-    summary: "List the Assignments of the Intent in use, a line each; --all lists every Intent's, --full shows everything",
-    flags: { state: "string", all: "boolean", full: "boolean" },
-    positionals: 0,
-    core: true,
-    run: coreCommand("assignment list")
-  }
-];
-
-init_dist();
-var decodeJson2 = decodeUnknownOption2(fromJsonString2(Unknown2));
-var SERVER = "mcp__claude-code-remote__";
-var CHILD_TOOLS = ["create_session", "archive_session", "get_session", "list_sessions"];
-var CHILD_TOOL_MATCHER = `^${SERVER}(?:${CHILD_TOOLS.join("|")})$`;
-var SESSION_ID = /\bsession_[A-Za-z0-9]+\b/;
-var ENDED_BUCKETS = new Set(["completed", "failed"]);
-var valuesOf = (response) => {
-  if (typeof response === "string") {
-    const parsed = decodeJson2(response);
-    return [isSome2(parsed) ? parsed.value : response];
-  }
-  if (Array.isArray(response))
-    return response.flatMap(valuesOf);
-  if (typeof response === "object" && response !== null) {
-    const text = "text" in response && typeof response.text === "string" ? response.text : undefined;
-    const nested = "content" in response ? valuesOf(response.content) : ("structuredContent" in response) ? [response.structuredContent] : [];
-    return [...text === undefined ? [response] : valuesOf(text), ...nested];
-  }
-  return [];
-};
-var objectsIn = (value, depth = 0) => {
-  if (depth > 6 || typeof value !== "object" || value === null)
-    return [];
-  const own = Array.isArray(value) ? [] : [value];
-  return [...own, ...Object.values(value).flatMap((inner) => objectsIn(inner, depth + 1))];
-};
-var idOf = (row) => {
-  for (const key of ["session_id", "sessionId", "id"]) {
-    const value = row[key];
-    if (typeof value === "string" && SESSION_ID.test(value) && isSessionId(value))
-      return value;
-  }
-  return;
-};
-var endedRow = (row) => typeof row["status_bucket"] === "string" && ENDED_BUCKETS.has(row["status_bucket"]) || row["status"] === "archived";
-var UNIDENTIFIED = "unidentified";
-var createdChild = (response) => {
-  const rows = valuesOf(response).flatMap((value) => objectsIn(value));
-  const named = rows.find((row) => idOf(row) !== undefined);
-  if (named !== undefined)
-    return endedRow(named) ? undefined : idOf(named);
-  const text = valuesOf(response).flatMap((value) => typeof value === "string" ? [value] : []).join(`
-`);
-  return SESSION_ID.exec(text)?.[0] ?? UNIDENTIFIED;
-};
-var endedChildren = (tool, input, response) => {
-  if (tool === `${SERVER}archive_session`) {
-    const id = input?.["session_id"];
-    return typeof id === "string" && isSessionId(id) ? [id] : [];
-  }
-  if (tool !== `${SERVER}get_session` && tool !== `${SERVER}list_sessions`)
-    return [];
-  return valuesOf(response).flatMap((value) => objectsIn(value)).flatMap((row) => {
-    const id = idOf(row);
-    return id !== undefined && endedRow(row) ? [id] : [];
-  });
-};
-var isCreateSession = (tool) => tool === `${SERVER}create_session`;
-
-init_dist();
-var Payload = Struct({
-  tool_name: optionalKey2(String6),
-  tool_input: optionalKey2(Record(String6, Unknown2)),
-  agent_type: optionalKey2(String6),
-  agent_id: optionalKey2(String6),
-  cwd: optionalKey2(String6),
-  session_id: optionalKey2(String6),
-  hook_event_name: optionalKey2(String6),
-  source: optionalKey2(String6),
-  tool_response: optionalKey2(Unknown2),
-  stop_hook_active: optionalKey2(Unknown2),
-  background_tasks: optionalKey2(Unknown2),
-  session_crons: optionalKey2(Unknown2)
-});
-
-init_dist();
 var openIntents = (snapshot) => byId3(snapshot.project.intents.filter((intent) => intent.state === "Open"));
 var chosenIntent = (snapshot) => {
   const open = openIntents(snapshot);
@@ -29246,6 +29255,7 @@ var ASSIGNMENT_SNOOZE_COMMANDS = [
     })
   }
 ];
+
 import { join as join41 } from "path";
 init_dist();
 
@@ -36663,17 +36673,7 @@ var hook = (name, summary, run, stateless) => ({
 });
 var RESUMED = new Set(["resume", "compact"]);
 var requirementsFrom = (snapshot) => resolveIntent2(snapshot).pipe(map5(({ id, revision, requirements }) => ({ id, revision, requirements })), catchTag2("NoActiveIntent", () => succeed6(undefined)));
-var SAFE_ID = /^[\w.:-]{1,80}$/;
-var launchedAgent2 = (response) => {
-  const agentId = typeof response === "object" && response !== null && "agentId" in response ? response.agentId : undefined;
-  return typeof agentId === "string" && SAFE_ID.test(agentId) ? agentId : undefined;
-};
-var HAND_BACK = {
-  AgentMismatch: "The wrong agent was launched: dispatch the Assignment again with the printed agent.",
-  StateFolderMissing: "Run the command from the project that holds the Assignment.",
-  InvalidTransition: "Check the Assignment with `holyagent-cli assignment show`; it is not Running.",
-  UnknownRecord: "Check the id with `holyagent-cli assignment list --all`."
-};
+var launchedAgent2 = (response) => safeAgentId(typeof response === "object" && response !== null && "agentId" in response ? response.agentId : undefined);
 var postToolUse = (additionalContext) => output2({ hookEventName: "PostToolUse", additionalContext });
 var fileSetting = (key) => gitMaybe(["config", "--show-origin", "--get", key]).pipe(map5((line) => {
   if (line === undefined)
@@ -36736,42 +36736,13 @@ var HOOK_COMMANDS = [
     return rootFileReadable(call.env).pipe(flatMap2((readable) => start(rootCore(payload, call.env, !readable))));
   }),
   hook("root-rules", "UserPromptSubmit, and PreToolUse in a claude.ai cloud session (`CLAUDE_CODE_REMOTE=true`): on the first event of a main thread that is not the root and has not been given the rules (its SessionStart output never came, or came late), add the core root rules with the takeover line as context, once per session; nothing for later events, the root, a subagent, a PreToolUse outside a cloud session or a payload with no usable session id", (payload, call) => rootRulesReply(payload, call.env).pipe(map5((stdout) => stdout === "" ? NOTHING : new Verbatim(stdout, "", 0))), true),
-  hook("agent-launch", "PostToolUse for Agent: when the prompt came from assignment dispatch, record the launched agent (assignment record <id> --agent <agentId>) and say so; on failure ask the root to record it; nothing for any other launch", (payload, call) => {
-    const prompt = payload.tool_name === "Agent" ? payload.tool_input?.prompt : undefined;
-    const id = typeof prompt === "string" ? dispatchedAssignment(prompt) : undefined;
-    if (id === undefined)
-      return succeed6(NOTHING);
-    const agentId = launchedAgent2(payload.tool_response);
-    return gen2(function* () {
-      if (agentId === undefined)
-        return yield* new AgentIdMissing;
-      const { directory } = yield* resolveState(call.cwd, call.env, "peek", false);
-      if (!(yield* hasStateFolder(directory)))
-        return yield* new StateFolderMissing;
-      const type = payload.tool_input?.subagent_type;
-      const { assignment } = yield* readOpenState(directory).pipe(flatMap2((snapshot) => launchTransition(snapshot, id, agentId, {
-        type: typeof type === "string" ? type : undefined
-      })));
-      const { specialist } = assignment;
-      if (specialist === undefined)
-        return yield* new InvalidTransition({
-          id: assignment.id,
-          state: assignment.state,
-          action: "record the launch of"
-        });
-      yield* writeLaunchNote(directory, {
-        assignmentId: assignment.id,
-        agentId,
-        model: specialist.model,
-        effort: specialist.effort
-      });
-      return postToolUse(`holyagent: recorded agent ${agentId} for ${id}.`);
-    }).pipe(catch_2((error) => {
-      const { tag } = describeFailure(error);
-      const next = HAND_BACK[tag] ?? `Run \`holyagent-cli assignment record ${id} --agent ${agentId ?? "<agentId>"}\` yourself.`;
-      return succeed6(postToolUse(`holyagent: could not record the launch of ${id} (${tag}). ${next}`));
-    }));
-  }, true),
+  hook("agent-launch", "PostToolUse for Agent: when the prompt came from assignment dispatch, record the launched agent (assignment record <id> --agent <agentId>) and say so; on failure ask the root to record it; nothing for any other launch", (payload, call) => recordedLaunch({
+    prompt: payload.tool_name === "Agent" ? payload.tool_input?.prompt : undefined,
+    type: payload.tool_input?.subagent_type,
+    agentId: launchedAgent2(payload.tool_response),
+    cwd: call.cwd,
+    env: call.env
+  }).pipe(map5((text) => text === undefined ? NOTHING : postToolUse(text))), true),
   hook("cloud-child", "PostToolUse for the host's cloud-session tools (create_session, archive_session, get_session, list_sessions): record each child cloud session the session creates as running, and forget one that was archived or that a result shows completed or failed, so the Stop reminder stays silent while a child works; nothing is said to the model, nothing for a session with no id or a project with no state folder, and every failure is silent", (payload, call) => {
     const tool = payload.tool_name;
     const sessionId = payload.session_id;
