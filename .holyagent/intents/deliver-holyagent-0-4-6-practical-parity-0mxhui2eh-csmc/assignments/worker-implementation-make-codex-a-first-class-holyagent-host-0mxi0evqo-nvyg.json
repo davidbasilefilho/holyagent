@@ -5,7 +5,7 @@
   "roleTask": "Worker.implementation",
   "slug": "make-codex-a-first-class-holyagent-host",
   "objective": "Make Codex a first-class HolyAgent host: the CLI, dispatch, telemetry and version-control checks recognize a Codex session as codex instead of treating it as claude.",
-  "state": "Ready",
+  "state": "Running",
   "scope": [
     "Work tree /home/user/holyagent-feat-codex-host (branch feat/codex-host-identity, from dev). Make no git writes (no stash, checkout, reset, add, commit); the root commits.",
     "Gaps to close, from the 0.4.6 parity map (paths relative to the work tree): I1 host words: core/src/domain/host.ts AGENT_HOSTS is claude|pi and runtime/src/cli/config.ts defaults the host to claude, so a Codex session's dispatch, plan and help name Workflow, Agent and SendMessage; add codex with words that name Codex's own controls (its native subagents, its wait tool, its question tool, steering), as PI_WORDS does for Pi. I2: core/src/api/construct.ts takes the claude branch for Codex, so workflows read as available; Codex has no Workflow tool. S7: core/src/api/assignment.ts gives 'holyagent:<agent>' for any non-pi host, but the Codex profiles are named 'holyagent-<agent>' (runtime/src/setup/codex/assets.ts:220); dispatch must name the agent Codex actually launches. T1/T2 telemetry: runtime/src/telemetry/folder.ts harnessOf maps everything but pi to claude, and the Harness, meter and usage source enumerations (telemetry/folder.ts, instructions/meter.ts, usage/event.ts) know no codex; Codex runs must be recorded under their own harness and folder and read the codex settings, not Claude's. C2/C3: core/src/vcs/identity.ts refuses Claude identities only and core/src/vcs/message.ts cleans Claude and Pi attribution forms only; add the Codex/OpenAI agent identities and commit/PR attribution forms Codex actually produces (find them from Codex's own documentation or source, not guesses).",
@@ -85,5 +85,11 @@
   ],
   "dependencies": [],
   "independentFrom": [],
+  "specialist": {
+    "agentId": "ad1ede1f0e1a97474",
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-10T20:28:37.908Z"
+  },
   "createdAt": "2026-12-10T20:28:32.688Z"
 }
