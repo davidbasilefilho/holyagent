@@ -5,7 +5,7 @@
   "roleTask": "Reviewer.code",
   "slug": "review-feat-codex-cloud-setup-origin-dev",
   "objective": "Review feat/codex-cloud-setup (origin/dev...ebb88dbc, cwd /home/user/holyagent-feat-codex-cloud-setup, diff /home/user/holyagent-work/feat-codex-cloud-setup.diff) for correctness and regressions against the merge-ready bar.",
-  "state": "Ready",
+  "state": "Running",
   "scope": [],
   "constraints": [],
   "criteria": [
@@ -32,5 +32,10 @@
   "ownershipPaths": [],
   "dependencies": [],
   "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-10T18:41:53.665Z"
+  },
   "createdAt": "2026-12-10T18:40:57.853Z"
 }
