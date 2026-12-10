@@ -5,7 +5,7 @@
   "roleTask": "Reviewer.security",
   "slug": "assess-feat-pi-native-root-origin-dev",
   "objective": "Assess feat/pi-native-root (origin/dev...0fc1893a, cwd /home/user/holyagent-feat-pi-native-root, diff /home/user/holyagent-work/feat-pi-native-root.diff) for security vulnerabilities in granting the interactive Pi root the native holyagent_* tools by default.",
-  "state": "Ready",
+  "state": "Running",
   "scope": [
     "Gate deciding root vs child/specialist (ctx.hasUI, role root, session name not #<8hex>), fail-closed config handling, and the native tools' privileges"
   ],
@@ -34,5 +34,10 @@
   "ownershipPaths": [],
   "dependencies": [],
   "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-10T18:41:54.953Z"
+  },
   "createdAt": "2026-12-10T18:40:56.707Z"
 }
