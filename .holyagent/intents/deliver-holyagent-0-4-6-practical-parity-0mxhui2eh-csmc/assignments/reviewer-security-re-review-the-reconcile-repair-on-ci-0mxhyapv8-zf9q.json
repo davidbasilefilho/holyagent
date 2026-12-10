@@ -5,7 +5,7 @@
   "roleTask": "Reviewer.security",
   "slug": "re-review-the-reconcile-repair-on-ci",
   "objective": "Re-review the reconcile repair on ci/auto-reconcile (range 7ac9e835..b418494b, cwd /home/user/holyagent-ci-auto-reconcile, diff /home/user/holyagent-work/reconcile-repair.diff) against the open findings of the first review.",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [
     "Findings ledger from /home/user/holyagent-work/reports/.holyagent/local/reports/assignment-0mxhwkipv-8yne.md: F1 (Medium, open: forged reconcile branch reverts dev), F2 (Low, open: token in git child env), F5 (Info, open: comment length, holyagent/state), F3 and F4 (accepted trade-offs, documented). Judge whether each open finding is fixed and whether the repair introduces a new issue. Review in /home/user/holyagent-ci-auto-reconcile, not in /home/user/holyagent."
   ],
@@ -41,7 +41,33 @@
     "agentId": "a460afa53ff38df04",
     "model": "sonnet",
     "effort": "xhigh",
-    "startedAt": "2026-12-10T19:29:19.750Z"
+    "startedAt": "2026-12-10T19:29:19.750Z",
+    "finishedAt": "2026-12-10T19:36:18.085Z"
+  },
+  "result": "result: F1, F2 and F5 are fixed; no new blocker. Open Info items: F6 (credential header still in every git child's env as GIT_CONFIG_VALUE_n), F1-R1 (GitHub's merge engine vs git's merge-tree prediction when dev moved), F1-R3 (a hostile reconcile/main-* branch fails the main run until deleted; a reconcile/** ruleset would prevent it).\n\nevidence:\n- F1 is closed: no branch whose merge would change dev's tree is merged, including when dev moves after verification: requireNeutral (merge-tree --write-tree equals dev's tree) runs in verifyOwnBranch and again on a freshly fetched dev before ctx.api.merge. PoC on a copy of b418494b: M1/M2, dev-second-parent and main-tree-on-dev shapes refused with 0 merges; two neutral shapes accepted with dev's tree unchanged. Removing the pre-merge check makes the \"dev changed\" test fail.\n- F2 and F5 are closed as described, without weakening the checked-and-sound items of the first review: RECONCILE_TOKEN withheld from git children (test plus mutation); comment cap and holyagent/state exclusion (tests plus mutation); reconcile.yml untouched; checks only strengthened.\n- Each finding is substantiated by a trace or reproduction, with severity, and the ledger states each as open, fixed or rejected: F1 Medium fixed; F2 Low fixed; F5 Info fixed; F3, F4 accepted and documented; F6 Info open (probe); F1-R1 Info open (reading); F1-R2 Info accepted; F1-R3 Info open (ruleset question).\n- findings: as above. Checks: 141 pass on the three reconcile test files; mutations 1 and 2 fail the new tests; oxlint and oxfmt clean on the changed scripts.\n",
+  "acceptance": {
+    "revision": 2,
+    "rationale": "Ledger verified: F1/F2/F5 fixed with PoC and mutations; F6 hardened afterwards (credential only for fetch and push, with a test that fails without it)",
+    "criteria": [
+      {
+        "criterion": "F1 is closed: no branch whose merge would change dev's tree is merged, including when dev moves after verification",
+        "support": "requireNeutral (merge-tree --write-tree equals dev's tree) runs in verifyOwnBranch and again on a freshly fetched dev before ctx.api.merge. PoC on a copy of b418494b: M1/M2, dev-second-parent and main-tree-on-dev shapes refused with 0 merges; two neutral shapes accepted with dev's tree unchanged. Removing the pre-merge check makes the \"dev changed\" test fail."
+      },
+      {
+        "criterion": "F2 and F5 are closed as described, without weakening the checked-and-sound items of the first review",
+        "support": "RECONCILE_TOKEN withheld from git children (test plus mutation); comment cap and holyagent/state exclusion (tests plus mutation); reconcile.yml untouched; checks only strengthened."
+      },
+      {
+        "criterion": "Each finding is substantiated by a trace or reproduction, with severity, and the ledger states each as open, fixed or rejected",
+        "support": "F1 Medium fixed; F2 Low fixed; F5 Info fixed; F3, F4 accepted and documented; F6 Info open (probe); F1-R1 Info open (reading); F1-R2 Info accepted; F1-R3 Info open (ruleset question)."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "findings",
+        "support": "as above. Checks: 141 pass on the three reconcile test files; mutations 1 and 2 fail the new tests; oxlint and oxfmt clean on the changed scripts."
+      }
+    ]
   },
   "createdAt": "2026-12-10T19:29:19.220Z"
 }
