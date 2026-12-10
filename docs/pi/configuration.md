@@ -9,7 +9,7 @@ Pi 1.4.0, commit `4a080252f06caf63a525d7873c5d94d3c23887e0` (HolyAgent pins 1.5.
 HolyAgent reads `.holyagent/config.json` in the project and `~/.holyagent/config.json` for the user ([the user-level config](#the-user-level-config)). The maintainer decided that the Pi integration uses this same file ("alter/extend .holyagent/config.json, pi section and claude section, common stuff should be outside those sections"). The file has three kinds of content:
 
 - a `pi` section, read only by the Pi integration;
-- a `claude` section, read only by the Claude plugin, and a `codex` section, read only by Codex; each holds only its overrides of shared settings (`telemetry.enable`, `telemetry.autosync`), and an empty object is valid;
+- a `claude` section, read only by the Claude plugin; it holds only its overrides of shared settings (`telemetry.enable`, `telemetry.autosync`), and an empty object is valid;
 - settings common to every integration, outside those sections: the `vcs` section ([commit-authorship.md](../commit-authorship.md)) and the `telemetry` section ([telemetry.md](../telemetry.md)).
 
 `holyagent settings` lists, reads and changes these keys ([settings.md](../settings.md)).
@@ -38,7 +38,7 @@ Common settings, outside the sections:
 | `telemetry.autosync`    | boolean                     | `false` | Opt-in for the background sync of runs with the telemetry remote; only the user file decides it ([telemetry.md](../telemetry.md))                                              |
 | `telemetry.machineName` | string                      | unset   | A readable name for this machine in the shared telemetry repository (letters, digits, space and `._-`, at most 40); only the user file decides it; no integration overrides it |
 
-The `claude`, `codex` and `pi` sections may each hold `telemetry.enable` and `telemetry.autosync` as overrides of the shared keys for that integration; a key left out inherits the shared one. Any other key in `claude` or `codex` is refused; `"claude": {}` is valid.
+The `claude` and `pi` sections may each hold `telemetry.enable` and `telemetry.autosync` as overrides of the shared keys for that integration; a key left out inherits the shared one. Any other key in `claude` is refused; `"claude": {}` is valid.
 
 The `pi` section ([providers.md](providers.md), [extensions.md](extensions.md), [t3-code.md](t3-code.md)):
 

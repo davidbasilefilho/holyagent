@@ -5,6 +5,7 @@ import { dirname, join } from "node:path"
 
 import { Effect } from "effect"
 
+import { MAX_FILE_BYTES, MAX_LINE_CHARS, MAX_MACHINES } from "../src/telemetry/limits.ts"
 import { loadRecords } from "../src/telemetry/load.ts"
 import {
   decodeRecords,
@@ -262,10 +263,57 @@ describe("loadRecords", () => {
     expect(loaded.skipped).toBe(1)
   })
 
+  test("a run file over the size limit is skipped with a warning, and the others are read", async () => {
+    const id = "0123456789ab"
+    await mkdir(join(folder, "events", id), { recursive: true })
+    await writeFile(
+      join(folder, "events", id, "2026-03-01.jsonl"),
+      `${JSON.stringify(run("status", 3))}\n`,
+    )
+    // A sparse file: it has the size without taking the space.
+    await Bun.write(
+      join(folder, "events", id, "2026-03-02.jsonl"),
+      new Uint8Array(MAX_FILE_BYTES + 1),
+    )
+    const loaded = await Effect.runPromise(loadRecords(folder))
+    expect(loaded.records.map(({ command }) => command)).toEqual(["status"])
+    expect(loaded.warnings).toHaveLength(1)
+    expect(loaded.warnings[0]).toContain(`${id}/2026-03-02.jsonl`)
+    expect(loaded.warnings[0]).toContain("skipped")
+  })
+
+  test("a line over the length limit is counted as skipped and never parsed", async () => {
+    await mkdir(join(folder, "events"))
+    await writeFile(
+      join(folder, "events", "2026-03-01.jsonl"),
+      `${JSON.stringify(run("a".repeat(MAX_LINE_CHARS), 3))}\n${JSON.stringify(run("status", 3))}\n`,
+    )
+    const loaded = await Effect.runPromise(loadRecords(folder))
+    expect(loaded.records.map(({ command }) => command)).toEqual(["status"])
+    expect(loaded.skipped).toBe(1)
+    expect(decodeRecords(["x".repeat(MAX_LINE_CHARS + 1)]).skipped).toBe(1)
+  })
+
+  test("machine folders beyond the limit are left out with a warning", async () => {
+    for (let index = 0; index <= MAX_MACHINES; index += 1) {
+      const id = index.toString(16).padStart(12, "0")
+      await mkdir(join(folder, "events", id), { recursive: true })
+      await writeFile(
+        join(folder, "events", id, "2026-03-01.jsonl"),
+        `${JSON.stringify(run("status", 3))}\n`,
+      )
+    }
+    const loaded = await Effect.runPromise(loadRecords(folder))
+    expect(loaded.records).toHaveLength(MAX_MACHINES)
+    expect(loaded.warnings).toHaveLength(1)
+    expect(loaded.warnings[0]).toContain("beyond the limits")
+  })
+
   test("a folder with no events has no records", async () => {
     expect(await Effect.runPromise(loadRecords(folder))).toEqual({
       records: [],
       skipped: 0,
+      warnings: [],
       machines: [],
     })
   })

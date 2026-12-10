@@ -1,3 +1,5 @@
+import { join } from "node:path"
+
 import type * as SettingsCore from "@holyagent/core/config/settings.ts"
 import type {
   Integration,
@@ -12,6 +14,8 @@ import { Effect } from "effect"
 
 import type { Tone } from "../setup/tui/theme.ts"
 import type { TerminalOutputLine } from "../setup/tui/types.ts"
+import { harnessOf, telemetryFolder } from "../telemetry/folder.ts"
+import { clearMarker, markerSet, OFF_FILE } from "../telemetry/marker.ts"
 import { booleanFlag, stringFlag } from "./args.ts"
 import { Usage } from "./errors.ts"
 import { type Call, type Command, Presented } from "./types.ts"
@@ -22,16 +26,16 @@ type Core = typeof SettingsCore
 const core = () => Effect.promise(() => import("@holyagent/core/config/settings.ts"))
 
 /**
- * The rule the agent follows for every settings change. Settings are the person's to decide, so an
- * agent asks first: the command itself changes whatever it is told to, and this line is the guard
- * that the help and the result of a change repeat.
+ * The rule an agent follows for every settings change, carried as text only: the help and the
+ * result of a change repeat it, and the command itself changes whatever it is told to. No code
+ * blocks an agent.
  */
 export const SETTINGS_PERMISSION =
   "A coding agent must have the user's permission before it changes a setting."
 
 const program = (call: Call) => (call.surface === "agent" ? "holyagent-cli" : "holyagent")
 
-const INTEGRATION_HINT = "Choose claude, pi or codex."
+const INTEGRATION_HINT = "Choose claude or pi."
 
 // The integration the values are resolved for: the `--integration` flag, else the host the process
 // runs for (`HOLYAGENT_HOST`); neither shows the shared values and lists each override.
@@ -49,12 +53,47 @@ const integrationOf = (call: Call) =>
     return found
   })
 
+/**
+ * The folder whose `off` marker (an older `telemetry off`, or one made when the config could not be
+ * written) stops recording for an integration: the integration named, else the host's.
+ */
+const markerFolder = (call: Call, integration: Integration | undefined) =>
+  telemetryFolder(integration ?? harnessOf(call.env), call.env, Bun.main)
+
+// The marker stops recording whatever `telemetry.enable` says, so the shared setting reads false
+// while it is there, with the marker's path as its source.
+const withMarker = (
+  call: Call,
+  result: SettingsView,
+  integration: Integration | undefined,
+): SettingsView => {
+  const folder = markerFolder(call, integration)
+  if (!markerSet(folder)) return result
+  return {
+    ...result,
+    rows: result.rows.map((row) =>
+      row.key.path === "telemetry.enable"
+        ? { ...row, value: false, source: { layer: "user", via: join(folder, OFF_FILE) } }
+        : row,
+    ),
+  }
+}
+
+/** Removes the marker of every integration a `telemetry.enable` key turned on. */
+const clearMarkers = (call: Call, key: SettingKey) => {
+  const [first] = key.segments
+  const named = first === "claude" || first === "pi" ? [first] : (["claude", "pi"] as const)
+  return Effect.forEach(named, (harness) =>
+    clearMarker(telemetryFolder(harness, call.env, Bun.main)),
+  )
+}
+
 const view = (call: Call) =>
   Effect.gen(function* () {
     const settings = yield* core()
     const integration = yield* integrationOf(call)
-    const result = yield* settings.settingsView({ env: call.env, root: call.root }, integration)
-    return { settings, result, integration }
+    const found = yield* settings.settingsView({ env: call.env, root: call.root }, integration)
+    return { settings, result: withMarker(call, found, integration), integration }
   })
 
 const typeText = (type: SettingType): string => {
@@ -122,8 +161,16 @@ const select = (rows: ReadonlyArray<SettingRow>, prefix: string | undefined, set
   }
 }
 
+// Text from a config file (a value, a path) may carry control characters; the terminal must not act
+// on them, so each shows as its escape (`\u{1b}`).
+const printable = (text: string): string =>
+  text.replaceAll(
+    /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu,
+    (char) => `\\u{${char.codePointAt(0)?.toString(16) ?? ""}}`,
+  )
+
 type Line = TerminalOutputLine
-const line = (text: string, tone: Tone): Line => ({ text, tone })
+const line = (text: string, tone: Tone): Line => ({ text: printable(text), tone })
 const blank = line("", "argument")
 
 const present = (lines: ReadonlyArray<Line>) => new Presented(lines)
@@ -242,7 +289,7 @@ const usageLines = (call: Call): ReadonlyArray<string> => {
 const ruleLines = (call: Call): ReadonlyArray<string> => [
   "Where a value is read from: the project's .holyagent/config.json wins over the user file (HOLYAGENT_HOME or ~/.holyagent/config.json), and the default fills the rest.",
   "`set` and `unset` write the user file; --project writes the project's. It is refused where the value would be ignored: a setting only the user file decides (telemetry, auto-review) and a setting the user file switched off for good (pi.features.computerUse, pi.features.web=off, pi.t3.deviceAccess).",
-  "An integration may override a shared setting in its own section (claude.telemetry.enable, pi.telemetry.enable, codex.telemetry.enable). The override wins for that integration, which is the one named by --integration or by the host the command runs under.",
+  "An integration may override a shared setting in its own section (claude.telemetry.enable, pi.telemetry.enable). The override wins for that integration, which is the one named by --integration or by the host the command runs under.",
   "A value is checked against the config schema before the file is written, and the file is replaced atomically.",
   ...(call.surface === "agent" ? [SETTINGS_PERMISSION] : []),
 ]
@@ -459,6 +506,14 @@ export const SETTINGS_COMMANDS: ReadonlyArray<Command> = [
           key,
           value,
         )
+        // Turning recording on also drops the marker of an older `telemetry off`, which would keep
+        // it off. Only a user-file write of `true` does: the project cannot decide telemetry.
+        if (
+          key.segments.at(-2) === "telemetry" &&
+          key.segments.at(-1) === "enable" &&
+          value === true
+        )
+          yield* clearMarkers(call, key)
         return yield* changeResult(call, "set", key, scope, change.file, value, change.changed)
       }),
   },
@@ -530,7 +585,7 @@ export const SETTINGS_COMMANDS: ReadonlyArray<Command> = [
     output:
       "one entry per setting: group, key, value, source, description; the files read; groups of many alike settings (pi.routes) collapse to one entry",
     notes: [
-      "a group is telemetry, claude, codex, pi, vcs or routing; a dotted prefix such as pi.routes or pi.features lists just those keys",
+      "a group is telemetry, claude, pi, vcs or routing; a dotted prefix such as pi.routes or pi.features lists just those keys",
       "the integration is the one named by --integration, else the host the command runs under; without one the shared values are shown",
     ],
     flags: { integration: "string", ...PLAIN },
@@ -578,7 +633,7 @@ export const SETTINGS_COMMANDS: ReadonlyArray<Command> = [
     output: "the groups of settings with their key counts and the commands",
     notes: [
       ...USAGES.map(([text, what]) => `${text}: ${what}`),
-      "keys are dotted paths into .holyagent/config.json; integrations (claude, pi, codex) may override shared settings such as telemetry.enable",
+      "keys are dotted paths into .holyagent/config.json; integrations (claude, pi) may override shared settings such as telemetry.enable",
       SETTINGS_PERMISSION,
     ],
     flags: { ...PLAIN },

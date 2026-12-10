@@ -1,5 +1,6 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test"
+import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test"
 import { existsSync } from "node:fs"
+import * as filesystem from "node:fs/promises"
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -7,6 +8,7 @@ import { join } from "node:path"
 import { Config, ConfigFile } from "@holyagent/core/config/schema.ts"
 import {
   COLLAPSED_PREFIXES,
+  setSetting,
   INTEGRATIONS,
   SETTING_GROUPS,
   SETTINGS,
@@ -142,11 +144,14 @@ describe("the settings catalogue", () => {
   test("the new config sections decode with their defaults and refuse unknown keys", async () => {
     const config = await Effect.runPromise(Schema.decodeUnknownEffect(Config)({}))
     expect(config.telemetry).toEqual({ enable: true, autosync: false })
-    expect(config.codex).toEqual({})
+    expect("codex" in config).toBe(false)
     expect(config.claude).toEqual({})
     expect(config.pi.telemetry).toBeUndefined()
     const strict = Schema.decodeUnknownEffect(ConfigFile, { onExcessProperty: "error" })
-    await expect(Effect.runPromise(strict({ codex: { anything: 1 } }))).rejects.toThrow()
+    // Codex is not an integration of the settings: its section is refused, not ignored.
+    await expect(
+      Effect.runPromise(strict({ codex: { telemetry: { enable: true } } })),
+    ).rejects.toThrow()
     await expect(Effect.runPromise(strict({ telemetry: { enable: "yes" } }))).rejects.toThrow()
     await expect(
       Effect.runPromise(strict({ telemetry: { machineName: "work laptop" } })),
@@ -286,7 +291,6 @@ describe("an integration's override of a shared setting", () => {
     await write(userFile(), {
       telemetry: { enable: false },
       claude: { telemetry: { enable: true } },
-      codex: { telemetry: { enable: true } },
     })
     expect(await effective({ HOLYAGENT_HOST: "claude" })).toMatchObject({
       value: true,
@@ -297,11 +301,6 @@ describe("an integration's override of a shared setting", () => {
       value: false,
       source: "user",
       integration: "pi",
-    })
-    expect(await effective({ HOLYAGENT_HOST: "codex" })).toMatchObject({
-      value: true,
-      source: "user, from codex.telemetry.enable",
-      integration: "codex",
     })
   })
 
@@ -316,7 +315,7 @@ describe("an integration's override of a shared setting", () => {
       value: false,
       integration: "pi",
     })
-    expect(await effective({}, ["--integration", "codex"])).toMatchObject({ value: true })
+    expect(await effective({}, ["--integration", "pi"])).toMatchObject({ value: false })
   })
 
   test("without an integration the shared value shows, with the overrides listed", async () => {
@@ -381,7 +380,17 @@ describe("settings set and unset", () => {
       value: "work laptop",
       source: "user",
     })
-    for (const bad of ["", " leading", "a".repeat(41), "line\nbreak", "semi;colon"]) {
+    // A name is shared through the telemetry remote, so one that looks like a key is refused too.
+    for (const bad of [
+      "",
+      " leading",
+      "a".repeat(41),
+      "line\nbreak",
+      "semi;colon",
+      "sk-live-0123456789abcdef",
+      "ghp_abcdefghijklmnop",
+      "a".repeat(30),
+    ]) {
       const refused = await cli("public", ["settings", "set", "telemetry.machineName", bad])
       expect({ bad, code: refused.code }).toEqual({ bad, code: 2 })
     }
@@ -532,6 +541,62 @@ describe("settings set and unset", () => {
     expect(none.data).toMatchObject({ changed: false })
   })
 
+  test("an unset of a key the file does not hold leaves the file byte for byte, in its order", async () => {
+    const text = `${JSON.stringify(
+      {
+        vcs: { allowWords: ["a"] },
+        claude: { telemetry: { autosync: true } },
+        telemetry: { enable: false },
+        pi: {},
+      },
+      null,
+      2,
+    )}\n`
+    await mkdir(join(home, ".holyagent"), { recursive: true })
+    await writeFile(userFile(), text)
+    for (const key of ["claude.telemetry.enable", "pi.telemetry.enable", "pi.codemode.mode"]) {
+      const result = await agent(["settings", "unset", key])
+      expect({ key, changed: result.data["changed"] }).toEqual({ key, changed: false })
+      expect(result.data["notes"]).toContain("The file did not hold this setting.")
+      expect(await readFile(userFile(), "utf8")).toBe(text)
+    }
+    // Removing a key that is there keeps the order of the others and drops the section it empties.
+    await agent(["settings", "unset", "claude.telemetry.autosync"])
+    expect(Object.keys((await read(userFile())) as object)).toEqual(["vcs", "telemetry", "pi"])
+  })
+
+  test("a change made to the file while a setting is written is read again and kept", async () => {
+    await write(userFile(), { vcs: { allowWords: ["a"] } })
+    const original = filesystem.writeFile
+    let raced = false
+    const spy = spyOn(filesystem, "writeFile").mockImplementation((async (
+      ...args: Parameters<typeof filesystem.writeFile>
+    ) => {
+      // The temporary file is written after the setting's file was read: an editor saves it now.
+      if (!raced && typeof args[0] === "string" && args[0].endsWith(".tmp")) {
+        raced = true
+        await original(userFile(), JSON.stringify({ vcs: { allowWords: ["a"], stateBranch: "x" } }))
+      }
+      return original(...args)
+    }) as typeof filesystem.writeFile)
+    try {
+      const key = settingNamed("telemetry.autosync")
+      if (key === undefined) throw new Error("no key")
+      const change = await Effect.runPromise(
+        setSetting({ env: { HOLYAGENT_HOME: home }, root: undefined }, "user", key, true),
+      )
+      expect(change.changed).toBe(true)
+    } finally {
+      spy.mockRestore()
+    }
+    expect(raced).toBe(true)
+    expect(await read(userFile())).toEqual({
+      vcs: { allowWords: ["a"], stateBranch: "x" },
+      telemetry: { autosync: true },
+    })
+    expect((await readdir(join(home, ".holyagent"))).toSorted()).toEqual(["config.json"])
+  })
+
   test("--project is refused at user-only keys for unset as well", async () => {
     const result = await cli("public", ["settings", "unset", "--project", "telemetry.enable"])
     expect(result.code).toBe(3)
@@ -571,7 +636,6 @@ describe("the agent CLI", () => {
     expect(help.data["groups"].map(({ name }: { name: string }) => name)).toEqual([
       "telemetry",
       "claude",
-      "codex",
       "pi",
       "vcs",
       "routing",
@@ -594,7 +658,7 @@ describe("the agent CLI", () => {
   })
 
   test("is reachable under each integration's host", async () => {
-    for (const host of ["claude", "pi", "codex"]) {
+    for (const host of ["claude", "pi"]) {
       const result = await agent(["settings", "get", "telemetry.enable"], { HOLYAGENT_HOST: host })
       expect({ host, code: result.code, integration: result.data["integration"] }).toEqual({
         host,
@@ -625,12 +689,11 @@ describe("each integration's entry", () => {
     }
   }
 
-  test("the Claude and Pi agent CLIs run settings and resolve their own override; Codex resolves with --integration", async () => {
+  test("the Claude and Pi agent CLIs run settings and resolve their own override", async () => {
     await write(userFile(), {
       telemetry: { enable: true },
       claude: { telemetry: { enable: false } },
       pi: { telemetry: { enable: false, autosync: true } },
-      codex: { telemetry: { enable: false } },
     })
     const claude = await entry("../src/cli/agent-main.ts", [
       "settings",
@@ -650,15 +713,6 @@ describe("each integration's entry", () => {
       "telemetry.enable",
     ])
     expect(enabled.data).toMatchObject({ value: false, source: "user, from pi.telemetry.enable" })
-    // Codex has no host of its own yet: the agent CLI names the integration by flag.
-    const codex = await entry("../src/cli/agent-main.ts", [
-      "settings",
-      "get",
-      "telemetry.enable",
-      "--integration",
-      "codex",
-    ])
-    expect(codex.data).toMatchObject({ integration: "codex", value: false })
     const listed = await entry("../src/hooks/pi-agent-entry.ts", ["settings", "ls", "pi.telemetry"])
     expect(listed.data["settings"]).toHaveLength(2)
   })
@@ -724,5 +778,62 @@ describe("the public CLI", () => {
         result.stdout,
       )
     }
+  })
+})
+
+describe("text from a config file", () => {
+  test("never reaches the terminal as a control character in settings get and list", async () => {
+    const escape = "\u001b"
+    await write(projectFile(), {
+      vcs: { allowWords: [`red${escape}[31m`, `title${escape}]0;pwned\u0007`, "bidi\u202eflip"] },
+    })
+    for (const argv of [
+      ["settings", "get", "vcs.allowWords"],
+      ["settings", "list", "vcs"],
+    ]) {
+      const result = await cli("public", argv)
+      expect({ argv, code: result.code }).toEqual({ argv, code: 0 })
+      expect(result.stdout.replaceAll("\n", "")).not.toMatch(/[\p{Cc}\p{Cf}]/u)
+      expect(result.stdout).toContain("\\u{1b}[31m")
+      // A list cuts long values short; the whole value is in `get`.
+      if (argv[1] === "get") expect(result.stdout).toContain("\\u{202e}")
+    }
+  })
+})
+
+describe("the off marker of an older `telemetry off`", () => {
+  const marker = () => join(home, ".claude", "plugins", "data", "holyagent", "telemetry", "off")
+  const setMarker = async () => {
+    await mkdir(join(marker(), ".."), { recursive: true })
+    await writeFile(marker(), "")
+  }
+
+  test("reads as telemetry.enable false in settings get and list, with the marker as its source", async () => {
+    await setMarker()
+    const get = await agent(["settings", "get", "telemetry.enable"])
+    expect(get.data).toMatchObject({ value: false })
+    expect(get.data["source"]).toContain(marker())
+    const listed = await agent(["settings", "list", "telemetry"])
+    const row = listed.data["settings"].find(
+      ({ key }: { key: string }) => key === "telemetry.enable",
+    )
+    expect(row.value).toBe(false)
+    expect(row.source).toContain(marker())
+    expect((await cli("public", ["settings", "get", "telemetry.enable"])).stdout).toContain(
+      "telemetry.enable = false",
+    )
+  })
+
+  test("settings set telemetry.enable true removes it, and false leaves it", async () => {
+    await setMarker()
+    await agent(["settings", "set", "telemetry.enable", "false"])
+    expect(existsSync(marker())).toBe(true)
+    const set = await agent(["settings", "set", "telemetry.enable", "true"])
+    expect(set.data).toMatchObject({ effective: true })
+    expect(existsSync(marker())).toBe(false)
+    expect((await agent(["settings", "get", "telemetry.enable"])).data).toMatchObject({
+      value: true,
+      source: "user",
+    })
   })
 })

@@ -10,7 +10,7 @@ import { ZAI_ROUTES } from "../pi/zai/routes.ts"
 import { EvidenceDataset } from "../routing/evidence.ts"
 import { StateMode } from "../state/mode.ts"
 import { CAPABILITIES, type CapabilityFeature } from "./capabilities.ts"
-import { MACHINE_NAME } from "./machine-name.ts"
+import { isMachineName, MACHINE_NAME } from "./machine-name.ts"
 
 /**
  * An optional key whose absence decodes to the default. The key stays optional on the encoded side,
@@ -250,7 +250,14 @@ export const TelemetrySettings = Schema.Struct({
    * A readable name for this machine in the shared telemetry repository; unset, the machine is
    * known by its short random id. It is a property of the machine, so no integration overrides it.
    */
-  machineName: Schema.optionalKey(Schema.String.check(Schema.isPattern(MACHINE_NAME))),
+  machineName: Schema.optionalKey(
+    Schema.String.check(
+      Schema.isPattern(MACHINE_NAME),
+      Schema.makeFilter((name: string) =>
+        isMachineName(name) ? undefined : "a machine name must not look like a credential",
+      ),
+    ),
+  ),
 })
 /** The shared telemetry settings. */
 export type TelemetrySettings = typeof TelemetrySettings.Type
@@ -412,22 +419,15 @@ export type RoutingSettings = typeof RoutingSettings.Type
 const ClaudeSection = defaulted(Schema.Struct(INTEGRATION_OVERRIDES), {})
 
 /**
- * The `codex` section: read only by the Codex integration. It holds its overrides of shared
- * settings.
- */
-const CodexSection = defaulted(Schema.Struct(INTEGRATION_OVERRIDES), {})
-
-/**
  * The HolyAgent config as the program uses it: every setting present, from the file or from its
  * default. Decode a merged config file with it. Settings common to every integration sit outside
- * the `pi`, `claude` and `codex` sections, and each of those sections may override them.
+ * the `pi` and `claude` sections, and each of those sections may override them.
  */
 export const Config = Schema.Struct({
   vcs: defaulted(VcsSettings, {}),
   telemetry: defaulted(TelemetrySettings, {}),
   pi: PiSection,
   claude: ClaudeSection,
-  codex: CodexSection,
   routing: Schema.optionalKey(RoutingSettings),
 })
 /** The HolyAgent config with every default filled in. */

@@ -1,6 +1,7 @@
 import { Schema } from "effect"
 
 import { looksLikeCredential } from "./credential.ts"
+import { MAX_LINE_CHARS } from "./limits.ts"
 import { LEGACY_MACHINE } from "./machine.ts"
 import type { RunRecord } from "./record.ts"
 
@@ -66,18 +67,23 @@ const labelOf = (value: string): string =>
 
 /**
  * Decodes the lines of run files into records. A blank line is ignored; a line that is not JSON,
- * lacks a field the report needs or has a time that is not a date is counted in `skipped` and never
- * stops the others. The files are plain text a person or another tool can edit, so what reaches the
- * report is normalized: the time as an ISO timestamp, and a command or version that is not a short
- * plain name (letters, digits, space and `._:@-`), or that looks like a credential, as `unknown`.
- * That keeps control characters, escape sequences and long or secret-shaped text out of the text
- * and JSON output.
+ * lacks a field the report needs, has a time that is not a date or is longer than
+ * {@link MAX_LINE_CHARS} is counted in `skipped` and never stops the others. The files are plain
+ * text a person or another tool can edit, so what reaches the report is normalized: the time as an
+ * ISO timestamp, and a command or version that is not a short plain name (letters, digits, space
+ * and `._:@-`), or that looks like a credential, as `unknown`. That keeps control characters,
+ * escape sequences and long or secret-shaped text out of the text and JSON output.
  */
 export const decodeRecords = (lines: ReadonlyArray<string>): DecodedRecords => {
   const records: Array<ReportRecord> = []
   let skipped = 0
   for (const line of lines) {
     if (line.trim() === "") continue
+    // A record is a couple of hundred characters; a longer line is not one and is not parsed.
+    if (line.length > MAX_LINE_CHARS) {
+      skipped += 1
+      continue
+    }
     const decoded = decodeLine(line)
     if (decoded._tag === "None") {
       skipped += 1

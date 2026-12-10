@@ -4,20 +4,20 @@
 import {
   StateMode,
   findCommand
-} from "./chunks/rwyyxxh1.js";
+} from "./chunks/d1qkcjj6.js";
 import {
   StateIo,
   hasCode,
   nativeEnvValue,
   definedEnv,
   homeDirectory
-} from "./chunks/9sx0y7ee.js";
+} from "./chunks/25y7bt7d.js";
 import {
   RoleTask
-} from "./chunks/bvhsxb9g.js";
+} from "./chunks/2cj7q1bb.js";
 import {
   stateDirectory
-} from "./chunks/29afd21c.js";
+} from "./chunks/ftjs0c31.js";
 import {
   currentTimeMillis,
   InvalidDraft,
@@ -95,36 +95,52 @@ import {
   Verbatim,
   Presented,
   Streamed
-} from "./chunks/p60rzv16.js";
-import"./chunks/ssn201tg.js";
+} from "./chunks/09v8akk1.js";
+import"./chunks/zg88h5jg.js";
 import {
   providerEnv,
   inCloudSession,
   detectForm
-} from "./chunks/wfvsxt2f.js";
+} from "./chunks/k4kj90a6.js";
 import {
   Usage
-} from "./chunks/n3d422se.js";
+} from "./chunks/sfzkaaec.js";
+import {
+  OFF_FILE2,
+  markerSet2,
+  clearMarker2
+} from "./chunks/bd27m906.js";
 import {
   harnessOf,
   telemetryFolder,
   remoteProblem,
   commandName,
   recordRun
-} from "./chunks/x643vqjn.js";
-import"./chunks/5kawsd8g.js";
-import"./chunks/67s58txx.js";
+} from "./chunks/8wmhm57f.js";
+import"./chunks/bhr5s6nr.js";
+import"./chunks/b8k59341.js";
 import {
   PI_ROOT_PLACEHOLDER,
   encodeRecord
-} from "./chunks/8002vfkm.js";
+} from "./chunks/953g7sb1.js";
 import"./chunks/6wm1b8am.js";
 import {
   spawn
-} from "./chunks/snpyawc6.js";
+} from "./chunks/cwnbez7z.js";
 import {
   version
 } from "./chunks/e9sjzrvw.js";
+import {
+  decodeUnknownEffect,
+  decodeUnknownOption,
+  Literal,
+  Unknown,
+  String2,
+  Struct,
+  Literals,
+  isPattern,
+  fromJsonString
+} from "./chunks/xr9xmykb.js";
 import {
   isNone,
   isSome,
@@ -135,18 +151,19 @@ import {
   forEach,
   promise,
   tryPromise,
-  succeed2,
+  succeed3,
   suspend,
   sync3,
   void_,
   callback,
   gen,
-  fail2,
-  die,
+  fail3,
+  die2,
   try_,
   flatMap,
   andThen,
-  map,
+  map3,
+  as,
   catch_,
   catchTag,
   catchCause,
@@ -159,22 +176,13 @@ import {
   provide,
   provideService,
   acquireUseRelease,
-  runPromise,
-  decodeUnknownEffect,
-  decodeUnknownOption,
-  Literal,
-  Unknown,
-  String2,
-  Struct,
-  Literals,
-  isPattern,
-  fromJsonString
-} from "./chunks/gngvd0p2.js";
+  runPromise
+} from "./chunks/2yc1n5w2.js";
 
 var HOST_VARIABLE = "HOLYAGENT_HOST";
 var agentHostOf = (env) => {
   const value = env[HOST_VARIABLE]?.trim();
-  return value === undefined || value === "" ? succeed2("claude") : decodeUnknownEffect(Literals(AGENT_HOSTS))(value).pipe(mapError(() => new Usage({
+  return value === undefined || value === "" ? succeed3("claude") : decodeUnknownEffect(Literals(AGENT_HOSTS))(value).pipe(mapError(() => new Usage({
     message: `${HOST_VARIABLE} must be ${AGENT_HOSTS.join(" or ")}, not "${value}"`,
     hint: `Unset ${HOST_VARIABLE} for the default of claude.`
   })));
@@ -322,12 +330,12 @@ var byId2 = (rows) => rows.toSorted((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1
 var valueOf = (args, name) => args.values[name]?.[0];
 var requiredValue = (args, name, usage) => {
   const value = valueOf(args, name);
-  return value === undefined ? fail2(new Usage({
+  return value === undefined ? fail3(new Usage({
     message: `Missing --${name}`,
     hint: `Usage: holyagent ${usage}`
-  })) : succeed2(value);
+  })) : succeed3(value);
 };
-var coreContext = (call) => agentHostOf(call.env).pipe(map((host) => ({
+var coreContext = (call) => agentHostOf(call.env).pipe(map3((host) => ({
   cwd: call.cwd,
   env: call.env,
   host,
@@ -497,7 +505,7 @@ var value = (args, name) => args.values[name]?.[0];
 var invalid = (usage, message) => new Usage({ message, hint: `Usage: holyagent-cli ${usage}` });
 var readAgentFlags = (argv, flags, usage) => readFlags(argv, flags, usage).pipe(mapError((error) => invalid(usage, error.message)));
 var decode = (schema, input, usage) => decodeUnknownEffect(schema, { onExcessProperty: "error" })(input).pipe(mapError((error) => invalid(usage, error.message)));
-var withoutPositionals = (args, usage) => args.positionals.length === 0 ? void_ : fail2(invalid(usage, "Unexpected positional arguments. Pass values with named flags."));
+var withoutPositionals = (args, usage) => args.positionals.length === 0 ? void_ : fail3(invalid(usage, "Unexpected positional arguments. Pass values with named flags."));
 var CRITERION_MARKER = /^\[(metric|check|rubric|observation)(?:\|([^\]]*))?\]\s*([\s\S]*)$/;
 var ADDITION_WHY = /^([\s\S]*\S)\s*:\s*(checkable|guardrail)\s*$/;
 var CRITERION_EDIT = /^(c[1-9]\d*)=([\s\S]*)$/;
@@ -620,7 +628,7 @@ var draftFlags = {
 };
 var decodeCriterion = (raw, usage) => {
   const parts = /^(blocking|advisory):([^:]+):([\s\S]+)$/.exec(raw);
-  return parts === null ? fail2(invalid(usage, "--criterion expects blocking:dimension:text or advisory:dimension:text")) : decode(Criterion, { blocking: parts[1] === "blocking", dimension: parts[2], text: parts[3] }, usage);
+  return parts === null ? fail3(invalid(usage, "--criterion expects blocking:dimension:text or advisory:dimension:text")) : decode(Criterion, { blocking: parts[1] === "blocking", dimension: parts[2], text: parts[3] }, usage);
 };
 var assignmentInput = (command, argv, usage) => gen(function* () {
   const args = yield* readAgentFlags(argv, { ...draftFlags, ...command === "assignment dispatch" ? { id: one } : {} }, usage);
@@ -724,7 +732,7 @@ var adaptAgentInput = (path, argv) => {
   const command = path.join(" ");
   const help = agentInputHelp(path);
   if (help === undefined)
-    return succeed2({ argv });
+    return succeed3({ argv });
   if (command === "intent baseline")
     return baselineInput(argv, help.usage);
   if (path[0] === "intent")
@@ -798,13 +806,13 @@ var isEmptyListing = (text) => {
 };
 var listModelCatalog = (run) => run("pi", ["--list-models"]).pipe(flatMap((result) => {
   if (result.exitCode !== 0)
-    return fail2(new CatalogUnavailable({
+    return fail3(new CatalogUnavailable({
       detail: outputDetail(result, `pi exited with code ${result.exitCode}`)
     }));
   const catalog = parseModelCatalog(result.stdout);
   if (catalog.length > 0)
-    return succeed2(catalog);
-  return fail2(isEmptyListing(result.stdout) ? new NoModelsListed : new ListingNotRecognised({
+    return succeed3(catalog);
+  return fail3(isEmptyListing(result.stdout) ? new NoModelsListed : new ListingNotRecognised({
     detail: result.stdout.trim().slice(0, DETAIL_CHARS)
   }));
 }));
@@ -818,13 +826,13 @@ var cliPiModelCatalog = (cwd, env) => (config) => gen(function* () {
   return yield* listModelCatalog((_command, args) => spawn(executable.value, args, {
     cwd: homeDirectory(env),
     env: definedEnv({ ...env, ...providerEnv(config), PI_OFFLINE: "1" })
-  }).pipe(map(({ code, stdout, stderr }) => ({
+  }).pipe(map3(({ code, stdout, stderr }) => ({
     exitCode: code,
     stdout: new TextDecoder().decode(stdout),
     stderr
-  })), catchCause(() => succeed2({ exitCode: 127, stdout: "", stderr: "" })))).pipe(map((entries) => entries.map(({ provider, model }) => ({ provider, id: model }))), catchTag("NoModelsListed", () => succeed2([])), orElseSucceed(() => {
+  })), catchCause(() => succeed3({ exitCode: 127, stdout: "", stderr: "" })))).pipe(map3((entries) => entries.map(({ provider, model }) => ({ provider, id: model }))), catchTag("NoModelsListed", () => succeed3([])), orElseSucceed(() => {
     return;
-  }), timeoutOrElse({ duration: 2000, orElse: () => succeed2(undefined) }));
+  }), timeoutOrElse({ duration: 2000, orElse: () => succeed3(undefined) }));
 });
 
 var code_review_default = `---
@@ -918,7 +926,7 @@ var firstPassPrompt = (roleTask) => FIRST_PASS[roleTask]?.body.replace(ARGUMENTS
 var REFLOG_MOVE = /^checkout: moving from (\S+) to (\S+)$/;
 var FULL_ID = /^[0-9a-f]{40}([0-9a-f]{24})?$/;
 var SAFE_BRANCH = /^[A-Za-z0-9][A-Za-z0-9._/-]*$/;
-var safeBranch = (name) => SAFE_BRANCH.test(name) ? gitMaybe(["check-ref-format", "--branch", name]).pipe(map((out) => out === name)) : succeed2(false);
+var safeBranch = (name) => SAFE_BRANCH.test(name) ? gitMaybe(["check-ref-format", "--branch", name]).pipe(map3((out) => out === name)) : succeed3(false);
 var startBranch = gen(function* () {
   const log = (yield* gitMaybe(["reflog", "show", "--format=%gs", "HEAD"])) ?? "";
   const moves = log.split(`
@@ -961,14 +969,14 @@ var cloudCheckoutNotice = (call) => inCloudSession(call.env) ? gen(function* () 
     return;
   const moved = current === undefined ? "is on a detached HEAD" : "moved off the branch it started on";
   return `The primary checkout of this cloud session ${moved}, so the session panel shows its diff against the assigned branch as a stray change and offers a PR for it. Return it with \`git switch ${branch}\`, and do work and review checkouts in a git worktree.`;
-}).pipe(provide(call.vcs)) : succeed2(undefined);
+}).pipe(provide(call.vcs)) : succeed3(undefined);
 
 var settingNotes = (changed, scope, setting, value) => ({
   written: scope === "clone" ? "this clone's git config" : "your global git config, for this project",
   ...changed.overridden ? { overridden: "this clone's own setting outranks it" } : {},
   projectFile: `for everyone, set "${setting}": "${value}" under "vcs" in .holyagent/config.json on the default branch through a PR`
 });
-var readBack = (scope) => (error) => scope === "clone" ? succeed2({ unresolved: error.message }) : fail2(error);
+var readBack = (scope) => (error) => scope === "clone" ? succeed3({ unresolved: error.message }) : fail3(error);
 var coreCommand = (name) => (call) => gen(function* () {
   const needsHost = [
     "assignment dispatch",
@@ -1366,7 +1374,7 @@ var ASSIGNMENT_COMMANDS = [
 import { isAbsolute } from "path";
 
 var PackageIdentity = Struct({ name: Literal("holyagent"), version: String2 });
-var cliVersion = (manifest) => manifest === undefined ? succeed2(version) : tryPromise(() => Bun.file(manifest).json()).pipe(flatMap(decodeUnknownEffect(PackageIdentity)), map(({ version: version2 }) => Bun.semver.satisfies(version2, version2) ? version2 : version), orElseSucceed(() => version));
+var cliVersion = (manifest) => manifest === undefined ? succeed3(version) : tryPromise(() => Bun.file(manifest).json()).pipe(flatMap(decodeUnknownEffect(PackageIdentity)), map3(({ version: version2 }) => Bun.semver.satisfies(version2, version2) ? version2 : version), orElseSucceed(() => version));
 
 var USAGE = "setup codex cloud [--instructions | --apply | --output <path.zip>] [--dry-run]";
 var guide = "https://github.com/davidbasilefilho/holyagent/blob/dev/docs/install/codex-cloud.md";
@@ -1402,7 +1410,7 @@ var CODEX_CLOUD_SETUP = {
       });
     const version = yield* cliVersion(packageManifest);
     if (output !== undefined) {
-      const { exportCodexCloud } = yield* promise(() => import("./chunks/pyqyw1rw.js"));
+      const { exportCodexCloud } = yield* promise(() => import("./chunks/n9zkdy9v.js"));
       return yield* exportCodexCloud(env, cwd, output, dryRun, version).pipe(mapError(({ message }) => new CodexCloudExportFailure({ message })));
     }
     if (!apply)
@@ -1424,7 +1432,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/hwvsgqv2.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/re1ve9bt.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -1451,25 +1459,25 @@ var chosenIntent = (snapshot) => {
 };
 var resolveIntent = (snapshot) => {
   const chosen = chosenIntent(snapshot);
-  return chosen === undefined ? fail2(new NoActiveIntent({
+  return chosen === undefined ? fail3(new NoActiveIntent({
     open: openIntents(snapshot).map(({ id, objective }) => ({
       id,
       objective: oneLine2(objective)
     }))
-  })) : succeed2(chosen);
+  })) : succeed3(chosen);
 };
-var nowIso = currentTimeMillis.pipe(map((ms) => new Date(ms).toISOString()));
+var nowIso = currentTimeMillis.pipe(map3((ms) => new Date(ms).toISOString()));
 var SNOOZE_USAGE = "intent snooze [id] --stops <n> --user-answer <the user's words>";
 var ASSIGNMENT_SNOOZE_USAGE = "assignment snooze <id> --stops <n> --user-answer <the user's words>";
 var PARK_USAGE = "intent park [id] --reason <text> --user-answer <the user's words>";
 var userAnswer = (args, usage) => {
   const answer = stringFlag(args, "user-answer")?.trim();
-  return answer === undefined || answer === "" ? fail2(new Usage({
+  return answer === undefined || answer === "" ? fail3(new Usage({
     message: "Missing --user-answer: the reminder is silenced only with the user's approval, in their words",
     hint: `Ask the user with your question tool, then pass their answer. Usage: holyagent-cli ${usage}`
-  })) : succeed2(answer);
+  })) : succeed3(answer);
 };
-var stopsOf = (args, usage) => requiredFlag(args, "stops", usage).pipe(map(Number), filterOrFail((stops) => Number.isInteger(stops) && stops >= 1 && stops <= MAX_SNOOZE_STOPS, () => new Usage({
+var stopsOf = (args, usage) => requiredFlag(args, "stops", usage).pipe(map3(Number), filterOrFail((stops) => Number.isInteger(stops) && stops >= 1 && stops <= MAX_SNOOZE_STOPS, () => new Usage({
   message: `--stops is a whole number from 1 to ${MAX_SNOOZE_STOPS}: the idle stops the user chose`,
   hint: `Ask the user how many idle stops to skip. Usage: holyagent-cli ${usage}`
 })));
@@ -1682,7 +1690,7 @@ var inherited = (argv, call, lease) => callback((resume) => {
     process.once(signal, handler);
     return [signal, handler];
   });
-  child.exited.then((code) => resume(succeed2(code)));
+  child.exited.then((code) => resume(succeed3(code)));
   return sync3(() => {
     for (const [signal, handler] of handlers)
       process.removeListener(signal, handler);
@@ -1725,8 +1733,8 @@ var leaseRun = {
 `);
     });
     const env = definedEnv(call.env);
-    return yield* withLease(leaseDirectory(call.env, tmpdir()), (lease) => call.surface === "agent" ? spawn(argv[0] ?? "", argv.slice(1), { cwd: call.cwd, env }).pipe(map((result) => new Verbatim(new TextDecoder().decode(result.stdout), `${waited.join("")}${result.stderr}`, result.code)), catchDefect((cause) => succeed2(new Verbatim("", `holyagent: cannot run ${argv[0]}: ${String(cause)}
-`, 127)))) : inherited(argv, { cwd: call.cwd, env }, lease).pipe(map((code) => new Verbatim("", "", code))), { onWait });
+    return yield* withLease(leaseDirectory(call.env, tmpdir()), (lease) => call.surface === "agent" ? spawn(argv[0] ?? "", argv.slice(1), { cwd: call.cwd, env }).pipe(map3((result) => new Verbatim(new TextDecoder().decode(result.stdout), `${waited.join("")}${result.stderr}`, result.code)), catchDefect((cause) => succeed3(new Verbatim("", `holyagent: cannot run ${argv[0]}: ${String(cause)}
+`, 127)))) : inherited(argv, { cwd: call.cwd, env }, lease).pipe(map3((code) => new Verbatim("", "", code))), { onWait });
   })
 };
 var LEASE_COMMANDS = [leaseRun];
@@ -1792,10 +1800,11 @@ var OVERVIEW_COMMANDS = [
   }
 ];
 
-var core = () => promise(() => import("./chunks/asnzk7ay.js"));
+import { join } from "path";
+var core = () => promise(() => import("./chunks/nvheefx9.js"));
 var SETTINGS_PERMISSION = "A coding agent must have the user's permission before it changes a setting.";
 var program = (call) => call.surface === "agent" ? "holyagent-cli" : "holyagent";
-var INTEGRATION_HINT = "Choose claude, pi or codex.";
+var INTEGRATION_HINT = "Choose claude or pi.";
 var integrationOf = (call) => gen(function* () {
   const { integrationOf: byName, INTEGRATIONS } = yield* core();
   const given = stringFlag(call.args, "integration");
@@ -1809,11 +1818,26 @@ var integrationOf = (call) => gen(function* () {
     });
   return found;
 });
+var markerFolder = (call, integration) => telemetryFolder(integration ?? harnessOf(call.env), call.env, Bun.main);
+var withMarker = (call, result, integration) => {
+  const folder = markerFolder(call, integration);
+  if (!markerSet2(folder))
+    return result;
+  return {
+    ...result,
+    rows: result.rows.map((row) => row.key.path === "telemetry.enable" ? { ...row, value: false, source: { layer: "user", via: join(folder, OFF_FILE2) } } : row)
+  };
+};
+var clearMarkers = (call, key) => {
+  const [first] = key.segments;
+  const named = first === "claude" || first === "pi" ? [first] : ["claude", "pi"];
+  return forEach(named, (harness) => clearMarker2(telemetryFolder(harness, call.env, Bun.main)));
+};
 var view = (call) => gen(function* () {
   const settings = yield* core();
   const integration = yield* integrationOf(call);
-  const result = yield* settings.settingsView({ env: call.env, root: call.root }, integration);
-  return { settings, result, integration };
+  const found = yield* settings.settingsView({ env: call.env, root: call.root }, integration);
+  return { settings, result: withMarker(call, found, integration), integration };
 });
 var typeText = (type) => {
   switch (type.kind) {
@@ -1858,7 +1882,8 @@ var select = (rows, prefix, settings) => {
     })
   };
 };
-var line = (text, tone) => ({ text, tone });
+var printable = (text) => text.replaceAll(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, (char) => `\\u{${char.codePointAt(0)?.toString(16) ?? ""}}`);
+var line = (text, tone) => ({ text: printable(text), tone });
 var blank = line("", "argument");
 var present3 = (lines) => new Presented(lines);
 var listLines = (call, settings, result, integration, prefix) => {
@@ -1931,7 +1956,7 @@ var usageLines = (call) => {
 var ruleLines = (call) => [
   "Where a value is read from: the project's .holyagent/config.json wins over the user file (HOLYAGENT_HOME or ~/.holyagent/config.json), and the default fills the rest.",
   "`set` and `unset` write the user file; --project writes the project's. It is refused where the value would be ignored: a setting only the user file decides (telemetry, auto-review) and a setting the user file switched off for good (pi.features.computerUse, pi.features.web=off, pi.t3.deviceAccess).",
-  "An integration may override a shared setting in its own section (claude.telemetry.enable, pi.telemetry.enable, codex.telemetry.enable). The override wins for that integration, which is the one named by --integration or by the host the command runs under.",
+  "An integration may override a shared setting in its own section (claude.telemetry.enable, pi.telemetry.enable). The override wins for that integration, which is the one named by --integration or by the host the command runs under.",
   "A value is checked against the config schema before the file is written, and the file is replaced atomically.",
   ...call.surface === "agent" ? [SETTINGS_PERMISSION] : []
 ];
@@ -2072,6 +2097,8 @@ var SETTINGS_COMMANDS = [
       const value = yield* settings.parseSettingValue(key, call.args.positionals[1] ?? "");
       const scope = scopeOf(call);
       const change = yield* settings.setSetting({ env: call.env, root: call.root }, scope, key, value);
+      if (key.segments.at(-2) === "telemetry" && key.segments.at(-1) === "enable" && value === true)
+        yield* clearMarkers(call, key);
       return yield* changeResult(call, "set", key, scope, change.file, value, change.changed);
     })
   },
@@ -2125,7 +2152,7 @@ var SETTINGS_COMMANDS = [
     summary: word === "list" ? "List the settings by group with their effective value, source and a one-line description" : "List the settings (alias of `settings list`)",
     output: "one entry per setting: group, key, value, source, description; the files read; groups of many alike settings (pi.routes) collapse to one entry",
     notes: [
-      "a group is telemetry, claude, codex, pi, vcs or routing; a dotted prefix such as pi.routes or pi.features lists just those keys",
+      "a group is telemetry, claude, pi, vcs or routing; a dotted prefix such as pi.routes or pi.features lists just those keys",
       "the integration is the one named by --integration, else the host the command runs under; without one the shared values are shown"
     ],
     flags: { integration: "string", ...PLAIN },
@@ -2166,7 +2193,7 @@ var SETTINGS_COMMANDS = [
     output: "the groups of settings with their key counts and the commands",
     notes: [
       ...USAGES.map(([text, what]) => `${text}: ${what}`),
-      "keys are dotted paths into .holyagent/config.json; integrations (claude, pi, codex) may override shared settings such as telemetry.enable",
+      "keys are dotted paths into .holyagent/config.json; integrations (claude, pi) may override shared settings such as telemetry.enable",
       SETTINGS_PERMISSION
     ],
     flags: { ...PLAIN },
@@ -2224,12 +2251,13 @@ var STATE_COMMANDS = [
   }
 ];
 
-var repository = () => promise(() => import("./chunks/gybg6hws.js"));
-var settings = () => promise(() => import("./chunks/asnzk7ay.js"));
+var repository = () => promise(() => import("./chunks/esjn5hvw.js"));
+var settings = () => promise(() => import("./chunks/nvheefx9.js"));
 var folderOf = (call) => telemetryFolder(harnessOf(call.env), call.env, Bun.main);
+var marker = () => promise(() => import("./chunks/ra7k3hd2.js"));
 var reporting = () => all([
-  promise(() => import("./chunks/8r55wgks.js")),
-  promise(() => import("./chunks/mrmgx03b.js"))
+  promise(() => import("./chunks/bwz6q80h.js")),
+  promise(() => import("./chunks/6e86seq6.js"))
 ]);
 var AUTOSYNC_COMMAND = "holyagent settings set telemetry.autosync true";
 var topOf = (call) => gen(function* () {
@@ -2272,9 +2300,10 @@ var show3 = (status) => ({
   repository: status.repository ? "yes" : "made at the first sync",
   uncommitted: status.uncommitted,
   remote: status.remote ?? "none: nothing leaves this machine",
-  ...status.lastSync === undefined ? {} : { lastSync: outcome(status.lastSync) }
+  ...status.lastSync === undefined ? {} : { lastSync: outcome(status.lastSync) },
+  ...status.warnings.length === 0 ? {} : { warnings: status.warnings }
 });
-var status2 = (call) => repository().pipe(flatMap(({ statusOf }) => statusOf(folderOf(call), call.env)), map(show3));
+var status2 = (call) => repository().pipe(flatMap(({ statusOf }) => statusOf(folderOf(call), call.env)), map3(show3));
 var TELEMETRY_SUBCOMMANDS = [
   {
     path: ["telemetry", "report"],
@@ -2293,8 +2322,8 @@ var TELEMETRY_SUBCOMMANDS = [
       const top = yield* topOf(call);
       const [{ loadRecords }, report] = yield* reporting();
       const folder = folderOf(call);
-      const { readMachineId } = yield* promise(() => import("./chunks/5b27espg.js"));
-      const { telemetryMachineName } = yield* promise(() => import("./chunks/rn9766fd.js"));
+      const { readMachineId } = yield* promise(() => import("./chunks/85cdr3my.js"));
+      const { telemetryMachineName } = yield* promise(() => import("./chunks/ggvgc6hn.js"));
       const id = yield* readMachineId(folder);
       const self = id === undefined ? undefined : { id, name: (yield* telemetryMachineName(call.env)) ?? id };
       const loaded = yield* loadRecords(folder, self);
@@ -2312,7 +2341,8 @@ var TELEMETRY_SUBCOMMANDS = [
       });
       const text = booleanFlag(call.args, "json") ? report.renderReportJson(made) : report.renderReportText(made);
       return new Verbatim(`${text}
-`, "", 0);
+`, loaded.warnings.map((warning) => `warning: ${warning}
+`).join(""), 0);
     })
   },
   {
@@ -2351,16 +2381,16 @@ var TELEMETRY_SUBCOMMANDS = [
     flags: {},
     stateless: true,
     positionals: 0,
-    run: (call) => writeEnable(call, false).pipe(andThen(() => status2(call)))
+    run: (call) => writeEnable(call, false).pipe(as(undefined), catch_((error) => marker().pipe(flatMap(({ writeMarker }) => writeMarker(folderOf(call))), as(`${error instanceof Error ? error.message : String(error)}. Recording is stopped with a marker file instead; fix the config, then run \`holyagent telemetry on\`.`))), andThen((hint) => status2(call).pipe(map3((shown) => hint === undefined ? shown : { ...shown, hint }))))
   },
   {
     path: ["telemetry", "on"],
     usage: "telemetry on",
-    summary: "Record runs again after `telemetry off` (sets telemetry.enable to true and removes the marker an older `telemetry off` left)",
+    summary: "Record runs again after `telemetry off` (sets telemetry.enable to true and removes the marker an older `telemetry off` left, or one `telemetry off` made when the config could not be written)",
     flags: {},
     stateless: true,
     positionals: 0,
-    run: (call) => repository().pipe(flatMap(({ clearMarker }) => clearMarker(folderOf(call))), andThen(() => writeEnable(call, true)), andThen(() => status2(call)))
+    run: (call) => writeEnable(call, true).pipe(andThen(marker()), flatMap(({ clearMarker }) => clearMarker(folderOf(call))), andThen(() => status2(call)))
   },
   {
     path: ["telemetry", "sync"],
@@ -2373,7 +2403,7 @@ var TELEMETRY_SUBCOMMANDS = [
     flags: {},
     stateless: true,
     positionals: 0,
-    run: (call) => repository().pipe(flatMap(({ sync }) => sync(folderOf(call), call.env)), flatMap((result) => status2(call).pipe(map((shown) => ({ ...result, ...shown })))))
+    run: (call) => repository().pipe(flatMap(({ sync }) => sync(folderOf(call), call.env)), flatMap((result) => status2(call).pipe(map3((shown) => ({ ...result, ...shown })))))
   }
 ];
 var TELEMETRY_STATUS = {
@@ -2394,13 +2424,13 @@ var TELEMETRY_COMMANDS = [
   TELEMETRY_STATUS
 ];
 
-import { dirname, join } from "path";
+import { dirname, join as join2 } from "path";
 import { fileURLToPath } from "url";
 var usageModules = () => all([
-  promise(() => import("./chunks/3jzvqazx.js")),
-  promise(() => import("./chunks/szc4gtcn.js"))
+  promise(() => import("./chunks/pjjnfzzk.js")),
+  promise(() => import("./chunks/bzv7fkt0.js"))
 ]);
-var meterModule = () => promise(() => import("./chunks/61xwmnpg.js"));
+var meterModule = () => promise(() => import("./chunks/mg73eh6p.js"));
 var piRootOf = (call) => gen(function* () {
   if (call.installedPackageRoot !== undefined)
     return call.installedPackageRoot;
@@ -2415,7 +2445,7 @@ var claudeRootOf = (call) => gen(function* () {
   if (given !== undefined && given !== "")
     return given;
   const root = dirname(dirname(Bun.main));
-  const present = yield* promise(() => Bun.file(join(root, "agents", "holyagent.md")).exists());
+  const present = yield* promise(() => Bun.file(join2(root, "agents", "holyagent.md")).exists());
   return present ? root : undefined;
 });
 var USAGE_COMMANDS = [
@@ -2491,13 +2521,13 @@ var PI_PROJECT_FLAG = "--project";
 var projectOf = (args) => args[0] === PI_PROJECT_FLAG && args[1] !== undefined ? { directory: args[1], rest: args.slice(2) } : { directory: undefined, rest: args };
 var vcsLive = (root, env) => merge(gitLive(root, env), githubLive(root, env));
 
-var stdin = suspend(() => process.stdin.isTTY ? fail2(new StdinMissing({ reason: "stdin is a terminal" })) : tryPromise({
+var stdin = suspend(() => process.stdin.isTTY ? fail3(new StdinMissing({ reason: "stdin is a terminal" })) : tryPromise({
   try: () => Bun.stdin.text(),
   catch: (cause) => new StdinMissing({ reason: String(cause) })
 }));
 var nonBlank = (text) => filterOrFail(text, (read) => read.trim() !== "", () => new StdinMissing({ reason: "stdin was empty" }));
 
-var nowIso2 = currentTimeMillis.pipe(map((millis) => new Date(millis).toISOString()));
+var nowIso2 = currentTimeMillis.pipe(map3((millis) => new Date(millis).toISOString()));
 var readReport = (host) => host.stdin.pipe(nonBlank);
 var LITERAL_RUN = /(?:"[^"]*" \| ){4,}"[^"]*"/g;
 var compact2 = (message) => message.replace(LITERAL_RUN, (run) => {
@@ -2627,7 +2657,7 @@ var agentReportError = (path) => new Usage({
 });
 var aliasesStdin = (file) => try_({ try: () => fstatSync(0), catch: () => {
   return;
-} }).pipe(map((stdin) => stdin.isFile() && stdin.dev === file.dev && stdin.ino === file.ino), orElseSucceed(() => false));
+} }).pipe(map3((stdin) => stdin.isFile() && stdin.dev === file.dev && stdin.ino === file.ino), orElseSucceed(() => false));
 var readAgentReport = (path) => gen(function* () {
   const fail = () => agentReportError(path);
   const file = yield* tryPromise({ try: () => stat(path), catch: fail });
@@ -2649,7 +2679,7 @@ var readAgentReport = (path) => gen(function* () {
     return contents;
   }), (handle) => tryPromise(() => handle.close()).pipe(ignore));
 });
-var missingReport = fail2(new StdinMissing({ reason: "no report file was given" }));
+var missingReport = fail3(new StdinMissing({ reason: "no report file was given" }));
 var callFor = (args, host, emit, command, surface, input, report) => gen(function* () {
   const { root, directory, resolved } = command.stateless === true ? { root: host.cwd, directory: stateDirectory(host.cwd), resolved: undefined } : yield* resolveState(host.cwd, host.env, command.core === true ? "peek" : typeof command.state === "function" ? command.state(args) : command.state ?? "ifPresent", command.core !== true && command.path[0] !== "hook");
   const inline = stringFlag(args, INPUT_FLAG);
@@ -2669,7 +2699,7 @@ var callFor = (args, host, emit, command, surface, input, report) => gen(functio
     directory,
     update: (transition) => updateState(directory, transition, host.env, undefined, resolved),
     config: loadConfig(host.env, root),
-    text: surface === "agent" ? report === undefined ? missingReport : succeed2(report) : readReport(host),
+    text: surface === "agent" ? report === undefined ? missingReport : succeed3(report) : readReport(host),
     emit,
     vcs: host.vcs ?? vcsLive(root, host.env),
     terminal: surface === "agent" ? undefined : host.terminal,
@@ -2723,7 +2753,7 @@ var projectContext = (given, host, surface) => gen(function* () {
 var execute = (given, initialHost, surface, profile) => gen(function* () {
   const agentPorts = surface === "agent" ? profile.agent : undefined;
   if (surface === "agent" && agentPorts === undefined || surface === "public" && profile.publicView === undefined)
-    return yield* die(new Error(`the ${surface} surface has no ports in this entry`));
+    return yield* die2(new Error(`the ${surface} surface has no ports in this entry`));
   const { argv: projectArgs, host } = yield* projectContext(given, initialHost, surface);
   const request = asFlag(projectArgs);
   const argv = surface === "public" && request[0] === "install" ? ["setup", ...request.slice(1)] : request;
@@ -2852,7 +2882,7 @@ var agentHint = (tag, hint) => {
     return "Save the corrected specialist report to a regular file and pass it with --report-file to assignment close or assignment accept.";
   return agentCommandNames(hint);
 };
-var failed = (error, env, surface) => hostForText(env).pipe(map((agent) => {
+var failed = (error, env, surface) => hostForText(env).pipe(map3((agent) => {
   const { tag, message, hint, code } = describeFailure(error, wordsFor(agent));
   if (surface === "agent")
     return toon({ error: { tag, message, hint: agentHint(tag, hint), code } }, code);
@@ -2872,8 +2902,8 @@ for (const stream of [process.stdout, process.stderr])
       process.exit(0);
     throw error;
   });
-var write = (stream, text) => try_({ try: () => void stream.write(text), catch: (cause) => cause }).pipe(catch_((cause) => brokenPipe(cause) ? sync3(() => process.exit(0)) : die(cause)));
-var plainOutput = (text) => succeed2(text);
+var write = (stream, text) => try_({ try: () => void stream.write(text), catch: (cause) => cause }).pipe(catch_((cause) => brokenPipe(cause) ? sync3(() => process.exit(0)) : die2(cause)));
+var plainOutput = (text) => succeed3(text);
 var mainWith = (runner, commands, interactiveSetup = false, surface = "host", installedPackageRoot, present = plainOutput) => runPromise(gen(function* () {
   const argv = Bun.argv.slice(2);
   const terminal = {
@@ -2884,7 +2914,7 @@ var mainWith = (runner, commands, interactiveSetup = false, surface = "host", in
   const result = yield* runner(argv, {
     cwd: process.cwd(),
     env: process.env,
-    stdin: surface === "agent" ? fail2(new StdinMissing({ reason: "stdin is unavailable" })) : stdin,
+    stdin: surface === "agent" ? fail3(new StdinMissing({ reason: "stdin is unavailable" })) : stdin,
     ...surface === "agent" ? {} : { emit },
     ...surface === "public" && installedPackageRoot !== undefined ? { installedPackageRoot } : {},
     ...surface === "host" ? {} : { packageManifest: new URL("../package.json", import.meta.url) },

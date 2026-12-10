@@ -1,11 +1,19 @@
 import { existsSync } from "node:fs"
 import { readdir } from "node:fs/promises"
-import { join } from "node:path"
+import { basename, join } from "node:path"
 
 import { isMachineName } from "@holyagent/core/config/machine-name.ts"
 import { Effect, Schema } from "effect"
 
-import { looksLikeCredential } from "./credential.ts"
+import {
+  MAX_FILE_BYTES,
+  MAX_MACHINES,
+  MAX_META_BYTES,
+  MAX_RUN_FILES,
+  sizeOf,
+  tooLarge,
+  tooMany,
+} from "./limits.ts"
 import { isMachineId, LEGACY_MACHINE, MACHINE_META_FILE } from "./machine.ts"
 import { EVENTS_FOLDER } from "./record.ts"
 import { decodeRecords, type MachineInfo, type ReportRecord } from "./report.ts"
@@ -16,6 +24,8 @@ export interface LoadedRecords {
   readonly records: ReadonlyArray<ReportRecord>
   /** The lines that could not be read. */
   readonly skipped: number
+  /** Files and folders left out for the size limits (see `limits.ts`); empty in the usual case. */
+  readonly warnings: ReadonlyArray<string>
   /** The machines that have records, by id, each with the name it is shown by. */
   readonly machines: ReadonlyArray<MachineInfo>
 }
@@ -42,11 +52,13 @@ const text = (file: string) =>
  * the run files in `events/<machine id>/`, one folder for each machine, and the flat `events/<UTC
  * day>.jsonl` files an older version wrote, which belong to the `legacy` machine. Only regular
  * files and folders are followed, so a link a remote put there is never read. A folder with no
- * events has no records; a line that cannot be read is counted in `skipped`. A machine is shown by
- * the name in its `meta.json` when that is a plain name, else by its id; `self` (this machine's id
- * and its current `telemetry.machineName`) wins for this machine, because the setting may have
- * changed since the last sync. Only local files are read. Fails with {@link TelemetryFailed} when a
- * file cannot be read.
+ * events has no records; a line that cannot be read is counted in `skipped`, and a file over
+ * {@link MAX_FILE_BYTES} or beyond the limits on the number of files and machines is left out with
+ * a warning, so a remote cannot make a report load without bound. A machine is shown by the name in
+ * its `meta.json` when that is a plain name, else by its id; `self` (this machine's id and its
+ * current `telemetry.machineName`) wins for this machine, because the setting may have changed
+ * since the last sync. Only local files are read. Fails with {@link TelemetryFailed} when a file
+ * cannot be read.
  */
 export const loadRecords = (
   folder: string,
@@ -54,10 +66,13 @@ export const loadRecords = (
 ): Effect.Effect<LoadedRecords, TelemetryFailed> =>
   Effect.gen(function* () {
     const events = join(folder, EVENTS_FOLDER)
-    if (!existsSync(events)) return { records: [], skipped: 0, machines: [] }
+    if (!existsSync(events)) return { records: [], skipped: 0, warnings: [], machines: [] }
     const top = yield* entries(events)
     const days = top.filter((entry) => entry.isFile() && entry.name.endsWith(".jsonl"))
-    const folders = top.filter((entry) => entry.isDirectory() && isMachineId(entry.name))
+    const machineFolders = top
+      .filter((entry) => entry.isDirectory() && isMachineId(entry.name))
+      .toSorted((a, b) => a.name.localeCompare(b.name))
+    const folders = machineFolders.slice(0, MAX_MACHINES)
     const owned = yield* Effect.forEach(folders, ({ name }) =>
       entries(join(events, name)).pipe(
         Effect.map((files) =>
@@ -67,10 +82,18 @@ export const loadRecords = (
         ),
       ),
     )
-    const sources = [
+    const listed = [
       ...days.map(({ name }) => ({ machine: LEGACY_MACHINE, file: join(events, name) })),
       ...owned.flat(),
     ].toSorted((a, b) => a.file.localeCompare(b.file))
+    const kept = listed.slice(0, MAX_RUN_FILES)
+    const left = listed.length - kept.length + (machineFolders.length - folders.length)
+    const large = kept.filter(({ file }) => sizeOf(file) > MAX_FILE_BYTES)
+    const sources = kept.filter((source) => !large.includes(source))
+    const warnings = [
+      ...(left > 0 ? [tooMany(left)] : []),
+      ...large.map(({ machine, file }) => tooLarge(`${machine}/${basename(file)}`, sizeOf(file))),
+    ]
     const decoded = yield* Effect.forEach(sources, ({ machine, file }) =>
       text(file).pipe(
         Effect.map((body) => {
@@ -85,18 +108,21 @@ export const loadRecords = (
         ? Effect.succeed<MachineInfo>({ id, name: LEGACY_MACHINE })
         : self !== undefined && id === self.id
           ? Effect.succeed(self)
-          : text(join(events, id, MACHINE_META_FILE)).pipe(
-              Effect.map((body): MachineInfo => {
-                const meta = decodeMeta(body)
-                const name = meta._tag === "Some" ? meta.value.name : id
-                return { id, name: isMachineName(name) && !looksLikeCredential(name) ? name : id }
-              }),
-              Effect.orElseSucceed((): MachineInfo => ({ id, name: id })),
-            ),
+          : sizeOf(join(events, id, MACHINE_META_FILE)) > MAX_META_BYTES
+            ? Effect.succeed<MachineInfo>({ id, name: id })
+            : text(join(events, id, MACHINE_META_FILE)).pipe(
+                Effect.map((body): MachineInfo => {
+                  const meta = decodeMeta(body)
+                  const name = meta._tag === "Some" ? meta.value.name : id
+                  return { id, name: isMachineName(name) ? name : id }
+                }),
+                Effect.orElseSucceed((): MachineInfo => ({ id, name: id })),
+              ),
     )
     return {
       records: decoded.flatMap(({ records }) => records),
       skipped: decoded.reduce((total, { skipped }) => total + skipped, 0),
+      warnings,
       machines,
     }
   })

@@ -2935,6 +2935,7 @@ var andThenCont = function(value) {
   const f = this.payload;
   return f(value);
 };
+var andThen = /* @__PURE__ */ dual(2, (self, f) => new ContImpl(self, isEffect(f) ? returnPayload : andThenCont, f));
 var asVoid = (self) => new ContImpl(self, returnPayload, exitVoid);
 var flatMap = /* @__PURE__ */ dual(2, (self, f) => new ContImpl(self, andThenCont, f));
 var effectIsExit = (effect) => effect[ExitTypeId] !== undefined;
@@ -3588,6 +3589,7 @@ var die3 = die;
 var try_2 = try_;
 var fromResult2 = fromResult;
 var flatMap2 = flatMap;
+var andThen2 = andThen;
 var exit2 = exit;
 var map4 = map2;
 var catch_2 = catch_;
@@ -6802,17 +6804,24 @@ var create = (folder, replace) => {
   const id = crypto.randomUUID().replaceAll("-", "").slice(0, 12);
   const file = join2(folder, MACHINE_FILE);
   const temporary = join2(folder, `${MACHINE_FILE}.${process.pid}.${id}`);
+  const body = JSON.stringify({ id, createdAt: new Date().toISOString() });
+  const place = replace ? try_2({
+    try: () => renameSync(temporary, file),
+    catch: (cause) => new MachineFailed({ detail: String(cause) })
+  }) : try_2({
+    try: () => linkSync(temporary, file),
+    catch: (cause) => cause
+  }).pipe(catch_2((error) => error.code === "EEXIST" ? fail5(new MachineFailed({ detail: String(error) })) : try_2({
+    try: () => writeFileSync(file, body, { flag: "wx" }),
+    catch: (cause) => new MachineFailed({ detail: String(cause) })
+  })));
   return try_2({
     try: () => {
       mkdirSync(folder, { recursive: true });
-      writeFileSync(temporary, JSON.stringify({ id, createdAt: new Date().toISOString() }));
-      if (replace)
-        renameSync(temporary, file);
-      else
-        linkSync(temporary, file);
+      writeFileSync(temporary, body);
     },
     catch: (cause) => new MachineFailed({ detail: String(cause) })
-  }).pipe(map4(() => id), ensuring2(try_2(() => rmSync(temporary, { force: true })).pipe(ignore2)), catch_2((failure) => readMachineId(folder).pipe(flatMap2((known) => known === undefined ? fail5(failure) : succeed5(known)))));
+  }).pipe(andThen2(place), map4(() => id), ensuring2(try_2(() => rmSync(temporary, { force: true })).pipe(ignore2)), catch_2((failure) => readMachineId(folder).pipe(flatMap2((known) => known === undefined ? fail5(failure) : succeed5(known)))));
 };
 var ensureMachineId = (folder) => readMachineId(folder).pipe(flatMap2((known) => known === undefined ? create(folder, existsSync(join2(folder, MACHINE_FILE))) : succeed5(known)));
 
@@ -6927,7 +6936,8 @@ var homeDirectory = (env, fallback = homedir2) => firstNonEmpty(env.HOME, env.US
 var HOME_VARIABLE = "HOLYAGENT_HOME";
 var userConfigFile = (env) => join3(firstNonEmpty(env[HOME_VARIABLE]) ?? homeDirectory(env), STATE_DIRECTORY, CONFIG_FILE);
 
-var objectAt = (value, key) => typeof value === "object" && value !== null && !Array.isArray(value) ? value[key] : undefined;
+var isRecord = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+var objectAt = (value, key) => isRecord(value) ? value[key] : undefined;
 var flagAt = (config, path) => {
   const value = path.reduce(objectAt, config);
   return typeof value === "boolean" ? value : undefined;
@@ -6935,6 +6945,7 @@ var flagAt = (config, path) => {
 var telemetrySetting = (env, integration, name, fallback) => try_2(() => JSON.parse(readFileSync2(userConfigFile(env), "utf8"))).pipe(map4((config) => flagAt(config, [integration, "telemetry", name]) ?? flagAt(config, ["telemetry", name]) ?? fallback), orElseSucceed2(() => fallback));
 var telemetryEnabled = (env, integration) => telemetrySetting(env, integration, "enable", true);
 var telemetryAutosync = (env, integration) => telemetrySetting(env, integration, "autosync", false);
+var decodeJson = decodeUnknownOption2(fromJsonString2(Unknown2));
 
 var TELEMETRY_VARIABLE = "HOLYAGENT_TELEMETRY";
 var optedOut = (env) => env[TELEMETRY_VARIABLE]?.trim().toLowerCase() === "off";

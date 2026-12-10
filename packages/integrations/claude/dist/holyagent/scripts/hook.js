@@ -11943,8 +11943,15 @@ var init_capabilities = __esm(() => {
   }));
 });
 
-var MACHINE_NAME, isMachineName = (value) => MACHINE_NAME.test(value);
+var CREDENTIAL_PREFIX, OPAQUE_RUN, looksLikeCredential = (value) => CREDENTIAL_PREFIX.test(value) || OPAQUE_RUN.test(value);
+var init_credential = __esm(() => {
+  CREDENTIAL_PREFIX = /^(?:(?:sk|pk|rk)-|gh[pousr]_|github_pat_|xox[a-z]-|(?:AKIA|ASIA)[A-Z0-9]{12}|AIza|eyJ)/i;
+  OPAQUE_RUN = /[A-Za-z0-9]{24,}/;
+});
+
+var MACHINE_NAME, isMachineName = (value) => MACHINE_NAME.test(value) && !looksLikeCredential(value);
 var init_machine_name = __esm(() => {
+  init_credential();
   MACHINE_NAME = /^[A-Za-z0-9][A-Za-z0-9 ._-]{0,39}$/;
 });
 
@@ -11968,7 +11975,7 @@ var defaulted = (schema, value) => schema.pipe(withDecodingDefaultKey(succeed6(v
     })()
   ]));
   return { ...pi, routes };
-}, PiSection, DeclaredCandidate, RoutingBenchmark, RoutingSettings, ClaudeSection, CodexSection, Config, ConfigFile, defaultConfig;
+}, PiSection, DeclaredCandidate, RoutingBenchmark, RoutingSettings, ClaudeSection, Config, ConfigFile, defaultConfig;
 var init_schema = __esm(() => {
   init_dist();
   init_route();
@@ -12038,7 +12045,7 @@ var init_schema = __esm(() => {
   TelemetrySettings = Struct({
     enable: defaulted(Enabled, true),
     autosync: defaulted(Enabled, false),
-    machineName: optionalKey2(String6.check(isPattern2(MACHINE_NAME)))
+    machineName: optionalKey2(String6.check(isPattern2(MACHINE_NAME), makeFilter2((name) => isMachineName(name) ? undefined : "a machine name must not look like a credential")))
   });
   TelemetryOverride = Struct({
     enable: optionalKey2(Enabled),
@@ -12113,13 +12120,11 @@ var init_schema = __esm(() => {
     maxAgeDays: Int.check(isBetween2({ minimum: 1, maximum: 365 }))
   });
   ClaudeSection = defaulted(Struct(INTEGRATION_OVERRIDES), {});
-  CodexSection = defaulted(Struct(INTEGRATION_OVERRIDES), {});
   Config = Struct({
     vcs: defaulted(VcsSettings, {}),
     telemetry: defaulted(TelemetrySettings, {}),
     pi: PiSection,
     claude: ClaudeSection,
-    codex: CodexSection,
     routing: optionalKey2(RoutingSettings)
   });
   ConfigFile = toEncoded2(Config);
@@ -12191,8 +12196,7 @@ var init_load = __esm(() => {
     ["pi", "autoReview"],
     ["telemetry"],
     ["claude", "telemetry"],
-    ["pi", "telemetry"],
-    ["codex", "telemetry"]
+    ["pi", "telemetry"]
   ];
   JsonValue = fromJsonString2(Unknown2);
 });
@@ -13108,17 +13112,24 @@ var MACHINE_FILE = "machine.json", LEGACY_MACHINE = "legacy", MACHINE_ID, isMach
   const id = crypto.randomUUID().replaceAll("-", "").slice(0, 12);
   const file = join39(folder, MACHINE_FILE);
   const temporary = join39(folder, `${MACHINE_FILE}.${process.pid}.${id}`);
+  const body = JSON.stringify({ id, createdAt: new Date().toISOString() });
+  const place = replace ? try_2({
+    try: () => renameSync(temporary, file),
+    catch: (cause) => new MachineFailed({ detail: String(cause) })
+  }) : try_2({
+    try: () => linkSync(temporary, file),
+    catch: (cause) => cause
+  }).pipe(catch_2((error) => error.code === "EEXIST" ? fail5(new MachineFailed({ detail: String(error) })) : try_2({
+    try: () => writeFileSync(file, body, { flag: "wx" }),
+    catch: (cause) => new MachineFailed({ detail: String(cause) })
+  })));
   return try_2({
     try: () => {
       mkdirSync(folder, { recursive: true });
-      writeFileSync(temporary, JSON.stringify({ id, createdAt: new Date().toISOString() }));
-      if (replace)
-        renameSync(temporary, file);
-      else
-        linkSync(temporary, file);
+      writeFileSync(temporary, body);
     },
     catch: (cause) => new MachineFailed({ detail: String(cause) })
-  }).pipe(map5(() => id), ensuring2(try_2(() => rmSync(temporary, { force: true })).pipe(ignore2)), catch_2((failure) => readMachineId(folder).pipe(flatMap2((known) => known === undefined ? fail5(failure) : succeed6(known)))));
+  }).pipe(andThen2(place), map5(() => id), ensuring2(try_2(() => rmSync(temporary, { force: true })).pipe(ignore2)), catch_2((failure) => readMachineId(folder).pipe(flatMap2((known) => known === undefined ? fail5(failure) : succeed6(known)))));
 }, ensureMachineId = (folder) => readMachineId(folder).pipe(flatMap2((known) => known === undefined ? create5(folder, existsSync3(join39(folder, MACHINE_FILE))) : succeed6(known))), MACHINE_META_FILE = "meta.json";
 var init_machine = __esm(() => {
   init_dist();
@@ -13140,12 +13151,13 @@ var init_machine = __esm(() => {
 var exports_setting = {};
 __export(exports_setting, {
   telemetryAutosync: () => telemetryAutosync,
+  telemetryConfigProblem: () => telemetryConfigProblem,
   telemetryEnabled: () => telemetryEnabled,
   telemetryMachineName: () => telemetryMachineName,
   telemetrySetting: () => telemetrySetting
 });
 import { readFileSync as readFileSync2 } from "fs";
-var objectAt2 = (value, key) => typeof value === "object" && value !== null && !Array.isArray(value) ? value[key] : undefined, flagAt = (config, path) => {
+var isRecord2 = (value) => typeof value === "object" && value !== null && !Array.isArray(value), objectAt2 = (value, key) => isRecord2(value) ? value[key] : undefined, flagAt = (config, path) => {
   const value = path.reduce(objectAt2, config);
   return typeof value === "boolean" ? value : undefined;
 }, telemetrySetting = (env, integration, name, fallback) => try_2(() => JSON.parse(readFileSync2(userConfigFile(env), "utf8"))).pipe(map5((config) => flagAt(config, [integration, "telemetry", name]) ?? flagAt(config, ["telemetry", name]) ?? fallback), orElseSucceed2(() => fallback)), telemetryEnabled = (env, integration) => telemetrySetting(env, integration, "enable", true), telemetryAutosync = (env, integration) => telemetrySetting(env, integration, "autosync", false), telemetryMachineName = (env) => try_2(() => JSON.parse(readFileSync2(userConfigFile(env), "utf8"))).pipe(map5((config) => {
@@ -13153,11 +13165,25 @@ var objectAt2 = (value, key) => typeof value === "object" && value !== null && !
   return typeof value === "string" && isMachineName(value) ? value : undefined;
 }), orElseSucceed2(() => {
   return;
-}));
+})), decodeJson, telemetryConfigProblem = (env) => {
+  const file = userConfigFile(env);
+  return try_2({
+    try: () => readFileSync2(file, "utf8"),
+    catch: (cause) => cause
+  }).pipe(map5((text) => {
+    if (text.trim() === "")
+      return;
+    const parsed = decodeJson(text);
+    if (isNone2(parsed) || !isRecord2(parsed.value))
+      return `${file} is not a JSON object, so telemetry uses its default settings until it is fixed`;
+    return;
+  }), catch_2((cause) => succeed6(cause.code === "ENOENT" ? undefined : `${file} cannot be read (${cause.code ?? "error"}), so telemetry uses its default settings`)));
+};
 var init_setting = __esm(() => {
   init_machine_name();
   init_user_file();
   init_dist();
+  decodeJson = decodeUnknownOption2(fromJsonString2(Unknown2));
 });
 
 import { appendFileSync, existsSync as existsSync4, mkdirSync as mkdirSync2, statSync as statSync2, writeFileSync as writeFileSync2 } from "fs";
@@ -13270,11 +13296,43 @@ var init_remote = __esm(() => {
   ];
 });
 
+var MAX_FILE_BYTES, MAX_META_BYTES = 4096, MAX_LINE_CHARS = 4096, MAX_RUN_FILES = 20000, MAX_MACHINES = 1000, sizeOf = (path) => Bun.file(path).size, tooLarge = (name, size) => `${name} is ${size} bytes, over the limit of ${MAX_FILE_BYTES}, and was skipped`, tooMany = (left) => `${left} run files or machine folders beyond the limits (${MAX_RUN_FILES} files, ${MAX_MACHINES} machines) were skipped`;
+var init_limits = __esm(() => {
+  MAX_FILE_BYTES = 16 * 1024 * 1024;
+});
+
+var exports_marker = {};
+__export(exports_marker, {
+  MarkerFailed: () => MarkerFailed,
+  OFF_FILE: () => OFF_FILE2,
+  clearMarker: () => clearMarker,
+  markerSet: () => markerSet,
+  writeMarker: () => writeMarker
+});
+import { existsSync as existsSync5, mkdirSync as mkdirSync3, rmSync as rmSync2, writeFileSync as writeFileSync3 } from "fs";
+import { join as join42 } from "path";
+var OFF_FILE2 = "off", MarkerFailed, markerSet = (folder) => existsSync5(join42(folder, OFF_FILE2)), writeMarker = (folder) => try_2({
+  try: () => {
+    mkdirSync3(folder, { recursive: true });
+    writeFileSync3(join42(folder, OFF_FILE2), "");
+  },
+  catch: (cause) => new MarkerFailed({ detail: String(cause) })
+}), clearMarker = (folder) => try_2({
+  try: () => rmSync2(join42(folder, OFF_FILE2), { force: true }),
+  catch: (cause) => new MarkerFailed({ detail: String(cause) })
+});
+var init_marker = __esm(() => {
+  init_dist();
+  MarkerFailed = class MarkerFailed extends TaggedError2("MarkerFailed") {
+    get message() {
+      return `Telemetry marker failed: ${this.detail}`;
+    }
+  };
+});
+
 var exports_repository = {};
 __export(exports_repository, {
   TelemetryFailed: () => TelemetryFailed,
-  clearMarker: () => clearMarker,
-  isRecording: () => isRecording,
   recordingAllowed: () => recordingAllowed,
   remoteOf: () => remoteOf,
   setRemote: () => setRemote,
@@ -13283,95 +13341,148 @@ __export(exports_repository, {
 });
 import {
   appendFileSync as appendFileSync2,
-  existsSync as existsSync5,
-  mkdirSync as mkdirSync3,
+  existsSync as existsSync6,
+  mkdirSync as mkdirSync4,
   readdirSync as readdirSync3,
   readFileSync as readFileSync3,
   renameSync as renameSync2,
-  rmSync as rmSync2,
-  writeFileSync as writeFileSync3
+  rmSync as rmSync3,
+  writeFileSync as writeFileSync4
 } from "fs";
-import { dirname as dirname14, join as join42 } from "path";
-var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRANCH = "main", TRACKING, BRANCH_PREFIX = "machines/", isRepositoryVariable = (name) => /^GIT_(DIR|WORK_TREE|INDEX_FILE|OBJECT_DIRECTORY|ALTERNATE_OBJECT_DIRECTORIES|COMMON_DIR|NAMESPACE|CEILING_DIRECTORIES|CONFIG.*)$/.test(name), gitEnvironment2 = (env) => ({
-  ...Object.fromEntries(Object.entries(env).flatMap(([name, value]) => value === undefined || isRepositoryVariable(name) ? [] : [[name, value]])),
+import { delimiter as delimiter3, dirname as dirname14, isAbsolute as isAbsolute13, join as join43, resolve as resolve16 } from "path";
+var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRANCH = "main", TRACKING, BRANCH_PREFIX = "machines/", PASSED_VARIABLES, gitEnvironment2 = (env) => ({
+  ...Object.fromEntries(Object.entries(env).flatMap(([name, value]) => value === undefined || !PASSED_VARIABLES.has(name.toUpperCase()) ? [] : [[name, value]])),
   GIT_TERMINAL_PROMPT: "0",
-  GIT_ASKPASS: ""
-}), IDENTITY, git5 = (folder, env, args) => spawn("git", [...IDENTITY, ...args], { cwd: folder, env: gitEnvironment2(env) }).pipe(map5(({ code, stdout, stderr }) => ({
-  code,
-  stdout: new TextDecoder().decode(stdout).trim(),
-  stderr: stderr.trim()
-}))), gitOk = (step, folder, env, args) => git5(folder, env, args).pipe(flatMap2((result) => result.code === 0 ? succeed6(result.stdout) : fail5(new TelemetryFailed({ step, detail: result.stderr || `exit ${result.code}` })))), ensureFolder = (folder) => try_2({
-  try: () => void mkdirSync3(folder, { recursive: true }),
+  GIT_ASKPASS: "",
+  LC_ALL: "C",
+  LANGUAGE: "C"
+}), NEUTRAL_FOLDER, programPath = (name, env) => {
+  const entry = Object.entries(env).find(([key]) => key.toUpperCase() === "PATH");
+  const absolute = (entry?.[1] ?? "").split(delimiter3).filter((directory) => isAbsolute13(directory));
+  return Bun.which(name, { PATH: absolute.join(delimiter3), cwd: NEUTRAL_FOLDER }) ?? undefined;
+}, runProgram = (name, env, args, more = {}) => {
+  const program = programPath(name, env);
+  if (program === undefined)
+    return succeed6({ code: -2, stdout: "", stderr: `${name} was not found on PATH` });
+  return spawn(program, args, {
+    cwd: NEUTRAL_FOLDER,
+    env: { ...gitEnvironment2(env), ...more }
+  }).pipe(map5(({ code, stdout, stderr }) => ({
+    code,
+    stdout: new TextDecoder().decode(stdout).trim(),
+    stderr: stderr.trim()
+  })), catchDefect2(() => succeed6({ code: -2, stdout: "", stderr: `${name} could not be started` })));
+}, IDENTITY, git5 = (folder, env, args) => runProgram("git", env, ["-C", resolve16(folder), ...IDENTITY, ...args]), gitOk = (step, folder, env, args) => git5(folder, env, args).pipe(flatMap2((result) => result.code === 0 ? succeed6(result.stdout) : fail5(new TelemetryFailed({ step, detail: result.stderr || `exit ${result.code}` })))), ensureFolder = (folder) => try_2({
+  try: () => void mkdirSync4(folder, { recursive: true }),
   catch: (cause) => new TelemetryFailed({ step: "folder", detail: String(cause) })
-}), ensureRepository = (folder, env) => existsSync5(join42(folder, ".git")) ? void_3 : ensureFolder(folder).pipe(andThen2(gitOk("init", folder, env, ["init", "-q"]))), isRecording = (folder) => !existsSync5(join42(folder, OFF_FILE)), recordingAllowed = (folder, env) => optedOut(env) || !isRecording(folder) ? succeed6(false) : telemetryEnabled(env, harnessOf(env)), clearMarker = (folder) => try_2({
-  try: () => rmSync2(join42(folder, OFF_FILE), { force: true }),
-  catch: (cause) => new TelemetryFailed({ step: "setting", detail: String(cause) })
-}), setRemote = (folder, env, url) => gen2(function* () {
+}), INFO_FILES, writeInfoFiles = (folder) => try_2({
+  try: () => {
+    const info = join43(folder, ".git", "info");
+    mkdirSync4(info, { recursive: true });
+    for (const [name, body] of Object.entries(INFO_FILES)) {
+      const file = join43(info, name);
+      if (!existsSync6(file) || readFileSync3(file, "utf8") !== body)
+        writeFileSync4(file, body);
+    }
+  },
+  catch: (cause) => new TelemetryFailed({ step: "config", detail: String(cause) })
+}), ensureRepository = (folder, env) => (existsSync6(join43(folder, ".git")) ? void_3 : ensureFolder(folder).pipe(andThen2(gitOk("init", folder, env, ["init", "-q"])))).pipe(andThen2(writeInfoFiles(folder))), recordingAllowed = (folder, env) => optedOut(env) || markerSet(folder) ? succeed6(false) : telemetryEnabled(env, harnessOf(env)), setRemote = (folder, env, url) => gen2(function* () {
   yield* ensureRepository(folder, env);
   const known = (yield* git5(folder, env, ["remote", "get-url", "origin"])).code === 0;
   yield* gitOk("remote", folder, env, ["remote", known ? "set-url" : "add", "origin", url]);
-  rmSync2(join42(folder, SYNCED_FILE), { force: true });
-}), remoteOf = (folder, env) => existsSync5(join42(folder, ".git")) ? git5(folder, env, ["remote", "get-url", "origin"]).pipe(map5(({ code, stdout }) => code === 0 && stdout !== "" ? stdout.replace(/\/\/[^/@]*@/, "//") : undefined)) : succeed6(undefined), runFiles = (folder) => {
-  const events = join42(folder, EVENTS_FOLDER);
-  if (!existsSync5(events))
-    return [];
+  rmSync3(join43(folder, SYNCED_FILE), { force: true });
+}), scrub = (url) => url.replace(/\/\/[^/]*@/, "//"), urlsOf = (folder, env) => gen2(function* () {
+  const lines = (text) => text.split(`
+`).filter((line) => line !== "");
+  const configured = yield* git5(folder, env, ["config", "--get-all", "remote.origin.url"]);
+  const fetching = yield* git5(folder, env, ["remote", "get-url", "--all", "origin"]);
+  const pushing = yield* git5(folder, env, ["remote", "get-url", "--push", "--all", "origin"]);
+  return {
+    configured: lines(configured.stdout),
+    all: [
+      ...new Set([
+        ...lines(configured.stdout),
+        ...lines(fetching.stdout),
+        ...lines(pushing.stdout)
+      ])
+    ],
+    shown: [...new Set([...lines(fetching.stdout), ...lines(pushing.stdout)])]
+  };
+}), remoteOf = (folder, env) => existsSync6(join43(folder, ".git")) ? urlsOf(folder, env).pipe(map5(({ shown: urls }) => urls.length === 0 ? undefined : urls.map((url) => clean(scrub(url), 200)).join(", "))) : succeed6(undefined), scanRunFiles = (folder) => {
+  const events = join43(folder, EVENTS_FOLDER);
+  if (!existsSync6(events))
+    return { files: [], warnings: [] };
   const entries = readdirSync3(events, { withFileTypes: true });
   const flat = entries.filter((entry) => entry.isFile() && entry.name.endsWith(".jsonl")).map((entry) => ({
     machine: LEGACY_MACHINE,
     name: entry.name,
-    path: join42(events, entry.name)
+    path: join43(events, entry.name)
   }));
-  const owned = entries.filter((entry) => entry.isDirectory() && isMachineId(entry.name)).flatMap((entry) => readdirSync3(join42(events, entry.name), { withFileTypes: true }).filter((file) => file.isFile() && file.name.endsWith(".jsonl")).map((file) => ({
+  const machines = entries.filter((entry) => entry.isDirectory() && isMachineId(entry.name)).toSorted((a, b) => a.name.localeCompare(b.name));
+  const owned = machines.slice(0, MAX_MACHINES).flatMap((entry) => readdirSync3(join43(events, entry.name), { withFileTypes: true }).filter((file) => file.isFile() && file.name.endsWith(".jsonl")).map((file) => ({
     machine: entry.name,
     name: file.name,
-    path: join42(events, entry.name, file.name)
+    path: join43(events, entry.name, file.name)
   })));
-  return [...flat, ...owned].toSorted((a, b) => a.machine.localeCompare(b.machine) || a.name.localeCompare(b.name));
-}, SyncOutcome, decodeOutcome, readOutcome = (folder) => try_2(() => readFileSync3(join42(folder, PUSH_FILE), "utf8")).pipe(map5((text) => {
+  const sorted = [...flat, ...owned].toSorted((a, b) => a.machine.localeCompare(b.machine) || a.name.localeCompare(b.name));
+  const kept = sorted.slice(0, MAX_RUN_FILES);
+  const left = sorted.length - kept.length + Math.max(0, machines.length - MAX_MACHINES);
+  const large = kept.filter(({ path }) => sizeOf(path) > MAX_FILE_BYTES);
+  return {
+    files: kept.filter((file) => !large.includes(file)),
+    warnings: [
+      ...left > 0 ? [tooMany(left)] : [],
+      ...large.map(({ machine, name, path }) => tooLarge(`${machine}/${name}`, sizeOf(path)))
+    ]
+  };
+}, runFiles = (folder) => scanRunFiles(folder).files, SyncOutcome, decodeOutcome, readOutcome = (folder) => try_2(() => readFileSync3(join43(folder, PUSH_FILE), "utf8")).pipe(map5((text) => {
   const decoded = decodeOutcome(text);
   return decoded._tag === "Some" ? decoded.value : undefined;
 }), orElseSucceed2(() => {
   return;
-})), saveOutcome = (folder, outcome) => try_2(() => writeFileSync3(join42(folder, PUSH_FILE), JSON.stringify(outcome))).pipe(ignore2), statusOf = (folder, env) => gen2(function* () {
-  const files = runFiles(folder);
+})), saveOutcome = (folder, outcome) => try_2(() => writeFileSync4(join43(folder, PUSH_FILE), JSON.stringify(outcome))).pipe(ignore2), readLines = (path) => readFileSync3(path, "utf8").split(`
+`).filter((line) => line !== "" && line.length <= MAX_LINE_CHARS), statusOf = (folder, env) => gen2(function* () {
+  const { files, warnings } = scanRunFiles(folder);
   const id = yield* readMachineId(folder);
-  const linesOf = (list) => list.flatMap((file) => readFileSync3(file.path, "utf8").split(`
-`).filter(Boolean));
-  const own = files.filter(({ machine }) => machine === id);
-  const last = yield* try_2(() => JSON.parse(linesOf(own.length > 0 ? own : files).at(-1) ?? "")).pipe(orElseSucceed2(() => {
+  const read = yield* forEach2(files, (file) => try_2(() => readLines(file.path)).pipe(orElseSucceed2(() => []), map5((lines) => ({ machine: file.machine, lines }))));
+  const own = read.filter(({ machine }) => machine === id);
+  const newest = (own.length > 0 ? own : read).flatMap(({ lines }) => lines).at(-1) ?? "";
+  const last = yield* try_2(() => JSON.parse(newest)).pipe(orElseSucceed2(() => {
     return;
   }));
-  const repository = existsSync5(join42(folder, ".git"));
+  const repository = existsSync6(join43(folder, ".git"));
   const dirty = repository ? (yield* git5(folder, env, ["status", "--porcelain", "--", EVENTS_FOLDER])).stdout : "";
+  const problem = yield* telemetryConfigProblem(env);
   return {
     recording: yield* recordingAllowed(folder, env),
     folder,
     machine: id === undefined ? undefined : { id, name: (yield* telemetryMachineName(env)) ?? id },
     machines: new Set(files.map(({ machine }) => machine)).size,
     autosync: yield* telemetryAutosync(env, harnessOf(env)),
-    runs: linesOf(files).length,
+    runs: read.reduce((total, { lines }) => total + lines.length, 0),
     lastRun: last?.at,
     repository,
     uncommitted: repository ? dirty.split(`
 `).filter(Boolean).length : files.length,
     remote: yield* remoteOf(folder, env),
-    lastSync: yield* readOutcome(folder)
+    lastSync: yield* readOutcome(folder),
+    warnings: [...problem === undefined ? [] : [problem], ...warnings]
   };
 }), DAY_FILE, adoptFlatFiles = (folder, machine) => try_2({
   try: () => {
-    const events = join42(folder, EVENTS_FOLDER);
-    const own = join42(events, machine);
-    if (existsSync5(join42(own, MACHINE_META_FILE)))
+    const events = join43(folder, EVENTS_FOLDER);
+    const own = join43(events, machine);
+    if (existsSync6(join43(own, MACHINE_META_FILE)))
       return;
     for (const entry of readdirSync3(events, { withFileTypes: true })) {
       if (!entry.isFile() || !DAY_FILE.test(entry.name))
         continue;
-      mkdirSync3(own, { recursive: true });
-      const source = join42(events, entry.name);
-      const target = join42(own, entry.name);
-      if (existsSync5(target)) {
+      mkdirSync4(own, { recursive: true });
+      const source = join43(events, entry.name);
+      const target = join43(own, entry.name);
+      if (existsSync6(target)) {
         appendFileSync2(target, readFileSync3(source));
-        rmSync2(source);
+        rmSync3(source);
       } else
         renameSync2(source, target);
     }
@@ -13379,29 +13490,24 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
   catch: (cause) => new TelemetryFailed({ step: "adopt", detail: String(cause) })
 }), writeMeta = (folder, machine, name) => try_2({
   try: () => {
-    const file = join42(folder, EVENTS_FOLDER, machine, MACHINE_META_FILE);
+    const file = join43(folder, EVENTS_FOLDER, machine, MACHINE_META_FILE);
     const body = `${JSON.stringify({ id: machine, name })}
 `;
-    if (existsSync5(file) && readFileSync3(file, "utf8") === body)
+    if (existsSync6(file) && readFileSync3(file, "utf8") === body)
       return;
-    mkdirSync3(dirname14(file), { recursive: true });
-    writeFileSync3(file, body);
+    mkdirSync4(dirname14(file), { recursive: true });
+    writeFileSync4(file, body);
   },
   catch: (cause) => new TelemetryFailed({ step: "meta", detail: String(cause) })
-}), clean = (text, limit = 300) => text.replaceAll(/[\p{Cc}\p{Cf}]/gu, " ").replaceAll(/\s+/g, " ").trim().slice(0, limit), shown = (url) => clean(url, 120).replace(/\/\/[^/@]*@/, "//"), TIMED_OUT, remoteGit = (folder, env, args) => git5(folder, env, [
+}), clean = (text, limit = 300) => text.replaceAll(/[\p{Cc}\p{Cf}]/gu, " ").replaceAll(/\s+/g, " ").trim().slice(0, limit), shown = (url) => clean(scrub(url), 120), TIMED_OUT, remoteGit = (folder, env, args) => git5(folder, env, [
   "-c",
   "protocol.file.allow=never",
   "-c",
   "transfer.fsckObjects=true",
   ...args
 ]).pipe(timeoutOrElse2({ duration: REMOTE_TIMEOUT, orElse: () => succeed6(TIMED_OUT) })), checkedRemote = (folder, env) => gen2(function* () {
-  const configured = (yield* git5(folder, env, ["config", "--get", "remote.origin.url"])).stdout;
-  const urls = [
-    configured,
-    (yield* git5(folder, env, ["remote", "get-url", "origin"])).stdout,
-    (yield* git5(folder, env, ["remote", "get-url", "--push", "origin"])).stdout
-  ];
-  for (const url of urls) {
+  const { configured, all } = yield* urlsOf(folder, env);
+  for (const url of all) {
     const problem = remoteProblem(url);
     if (problem !== undefined)
       return yield* new TelemetryFailed({
@@ -13409,8 +13515,52 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
         detail: `${shown(url)} is not an allowed remote: ${problem}`
       });
   }
-  return configured;
-}), RESERVED, integrate = (folder, env) => gen2(function* () {
+  return configured[0] ?? "";
+}), RUN_PATH, META_PATH, unionOfLines = (ours, theirs) => {
+  const lines = [
+    ...new Set([...ours.split(`
+`), ...theirs.split(`
+`)].filter((line) => line.trim() !== ""))
+  ].toSorted();
+  return lines.length === 0 ? "" : `${lines.join(`
+`)}
+`;
+}, settleConflicts = (folder, env, machine) => gen2(function* () {
+  const listed = yield* gitOk("merge", folder, env, [
+    "diff",
+    "--name-only",
+    "--diff-filter=U",
+    "-z"
+  ]);
+  const paths = listed.split("\x00").filter((path) => path !== "");
+  const unsettled = paths.filter((path) => !RUN_PATH.test(path) && !META_PATH.test(path));
+  if (paths.length === 0 || unsettled.length > 0)
+    return false;
+  for (const path of paths) {
+    const meta = META_PATH.exec(path);
+    if (meta !== null) {
+      yield* gitOk("merge", folder, env, [
+        "checkout",
+        meta[1] === machine ? "--ours" : "--theirs",
+        "--",
+        path
+      ]);
+      yield* gitOk("merge", folder, env, ["add", "--", path]);
+      continue;
+    }
+    const stage = (number) => git5(folder, env, ["cat-file", "-s", `:${number}:${path}`]).pipe(flatMap2((size) => size.code !== 0 ? succeed6("") : Number(size.stdout) > MAX_FILE_BYTES ? fail5(new TelemetryFailed({
+      step: "merge",
+      detail: tooLarge(path, Number(size.stdout))
+    })) : git5(folder, env, ["show", `:${number}:${path}`]).pipe(map5((shownFile) => shownFile.stdout))));
+    const merged = unionOfLines(yield* stage(2), yield* stage(3));
+    yield* try_2({
+      try: () => writeFileSync4(join43(folder, path), merged),
+      catch: (cause) => new TelemetryFailed({ step: "merge", detail: String(cause) })
+    });
+    yield* gitOk("merge", folder, env, ["add", "--", path]);
+  }
+  return true;
+}), integrate = (folder, env, machine) => gen2(function* () {
   const fetched = yield* remoteGit(folder, env, [
     "fetch",
     "-q",
@@ -13424,16 +13574,7 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
       return;
     return yield* new TelemetryFailed({ step: "fetch", detail: clean(fetched.stderr) });
   }
-  const top = yield* gitOk("ls-tree", folder, env, ["ls-tree", "-z", "--name-only", TRACKING]);
-  const reserved = top.split("\x00").filter((name) => RESERVED.has(name));
-  if (reserved.length > 0)
-    return yield* new TelemetryFailed({
-      step: "merge",
-      detail: `the remote's ${BRANCH} holds ${reserved.join(", ")} at its top level, which the telemetry folder keeps for itself`
-    });
   const merged = yield* git5(folder, env, [
-    "-c",
-    "core.symlinks=false",
     "merge",
     "-q",
     "--no-edit",
@@ -13445,27 +13586,23 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
   ]);
   if (merged.code === 0)
     return;
+  const settled = yield* settleConflicts(folder, env, machine).pipe(flatMap2((ok) => ok ? gitOk("merge", folder, env, ["commit", "-q", "--no-edit", "--no-verify"]).pipe(as2(true)) : succeed6(false)), catch_2(() => succeed6(false)));
+  if (settled)
+    return;
   yield* git5(folder, env, ["merge", "--abort"]);
   return yield* new TelemetryFailed({
     step: "merge",
     detail: `merging origin/${BRANCH} conflicted and was aborted: ${clean(merged.stderr || merged.stdout)}`
   });
-}), gh2 = (folder, env, args) => spawn("gh", args, {
-  cwd: folder,
-  env: { ...gitEnvironment2(env), GH_PROMPT_DISABLED: "1", GH_NO_UPDATE_NOTIFIER: "1" }
-}).pipe(map5(({ code, stdout, stderr }) => ({
-  code,
-  stdout: new TextDecoder().decode(stdout).trim(),
-  stderr: stderr.trim()
-})), timeoutOrElse2({ duration: REMOTE_TIMEOUT, orElse: () => succeed6(TIMED_OUT) }), catchDefect2(() => succeed6({ code: -2, stdout: "", stderr: "gh could not be started" }))), PullRequest, decodePulls, decodePull, PULL_PAGE, pullRequest2 = (folder, env, repository, branch, label) => gen2(function* () {
-  const signedIn = yield* gh2(folder, env, ["auth", "status", "--hostname", "github.com"]);
+}), gh2 = (env, args) => runProgram("gh", env, args, { GH_PROMPT_DISABLED: "1", GH_NO_UPDATE_NOTIFIER: "1" }).pipe(timeoutOrElse2({ duration: REMOTE_TIMEOUT, orElse: () => succeed6(TIMED_OUT) })), PullRequest, decodePulls, decodePull, PULL_PAGE, pullRequest2 = (folder, env, repository, branch, label) => gen2(function* () {
+  const signedIn = yield* gh2(env, ["auth", "status", "--hostname", "github.com"]);
   if (signedIn.code !== 0)
     return {
       note: `no pull request opened: gh is not installed or not signed in to github.com (run gh auth login); open one from ${branch} to ${BRANCH}`
     };
   const slug = `${repository.owner}/${repository.name}`;
   const head = encodeURIComponent(`${repository.owner}:${branch}`);
-  const open = yield* gh2(folder, env, [
+  const open = yield* gh2(env, [
     "api",
     "--hostname",
     "github.com",
@@ -13476,7 +13613,7 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
   const existing = open.code === 0 ? getOrUndefined(decodePulls(open.stdout))?.find(({ html_url }) => PULL_PAGE.test(html_url)) : undefined;
   if (existing !== undefined)
     return { pullRequest: existing.html_url };
-  const created = yield* gh2(folder, env, [
+  const created = yield* gh2(env, [
     "api",
     "--hostname",
     "github.com",
@@ -13524,7 +13661,7 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
 }), BEHIND, ATTEMPTS = 3, publish = (folder, env, machine, label) => gen2(function* () {
   const remote = yield* checkedRemote(folder, env);
   for (let left = ATTEMPTS;left > 0; left -= 1) {
-    yield* integrate(folder, env);
+    yield* integrate(folder, env, machine);
     const pushed = yield* remoteGit(folder, env, [
       "push",
       "-q",
@@ -13574,7 +13711,9 @@ var init_repository = __esm(() => {
   init_process();
   init_dist();
   init_folder();
+  init_limits();
   init_machine();
+  init_marker();
   init_record2();
   init_remote();
   init_setting();
@@ -13584,6 +13723,52 @@ var init_repository = __esm(() => {
     }
   };
   TRACKING = `refs/remotes/origin/${BRANCH}`;
+  PASSED_VARIABLES = new Set([
+    "PATH",
+    "PATHEXT",
+    "HOME",
+    "USERPROFILE",
+    "HOMEDRIVE",
+    "HOMEPATH",
+    "APPDATA",
+    "LOCALAPPDATA",
+    "PROGRAMDATA",
+    "SYSTEMROOT",
+    "SYSTEMDRIVE",
+    "WINDIR",
+    "COMSPEC",
+    "TEMP",
+    "TMP",
+    "TMPDIR",
+    "USER",
+    "USERNAME",
+    "LOGNAME",
+    "XDG_CONFIG_HOME",
+    "XDG_DATA_HOME",
+    "XDG_CACHE_HOME",
+    "XDG_STATE_HOME",
+    "XDG_RUNTIME_DIR",
+    "SSH_AUTH_SOCK",
+    "SSH_AGENT_PID",
+    "GIT_SSH",
+    "GIT_SSH_COMMAND",
+    "HTTP_PROXY",
+    "HTTPS_PROXY",
+    "ALL_PROXY",
+    "NO_PROXY",
+    "SSL_CERT_FILE",
+    "SSL_CERT_DIR",
+    "CURL_CA_BUNDLE",
+    "GIT_SSL_CAINFO",
+    "GIT_SSL_CAPATH",
+    "GH_TOKEN",
+    "GITHUB_TOKEN",
+    "GH_ENTERPRISE_TOKEN",
+    "GITHUB_ENTERPRISE_TOKEN",
+    "GH_HOST",
+    "GH_CONFIG_DIR"
+  ]);
+  NEUTRAL_FOLDER = process.platform === "win32" ? process.env["SystemRoot"] ?? "C:\\Windows" : "/";
   IDENTITY = [
     "-c",
     "user.name=HolyAgent telemetry",
@@ -13592,8 +13777,26 @@ var init_repository = __esm(() => {
     "-c",
     "commit.gpgsign=false",
     "-c",
-    `init.defaultBranch=${BRANCH}`
+    `init.defaultBranch=${BRANCH}`,
+    "-c",
+    "core.symlinks=false",
+    "-c",
+    `core.hooksPath=${process.platform === "win32" ? "NUL" : "/dev/null"}`,
+    "-c",
+    "core.fsmonitor=false",
+    "-c",
+    "core.sparseCheckout=true",
+    "-c",
+    "core.sparseCheckoutCone=false",
+    "-c",
+    "http.followRedirects=false"
   ];
+  INFO_FILES = {
+    attributes: `* -filter -diff -text -ident merge=text
+`,
+    "sparse-checkout": `/${EVENTS_FOLDER}/
+`
+  };
   SyncOutcome = Struct({
     at: String6,
     error: optionalKey2(String6),
@@ -13606,7 +13809,8 @@ var init_repository = __esm(() => {
   });
   DAY_FILE = /^\d{4}-\d{2}-\d{2}\.jsonl$/;
   TIMED_OUT = { code: -1, stdout: "", stderr: "timed out" };
-  RESERVED = new Set([OFF_FILE, SYNCED_FILE, MACHINE_FILE, PUSH_FILE]);
+  RUN_PATH = /^events\/(?:[0-9a-f]{12}\/)?[^/\0]+\.jsonl$/;
+  META_PATH = /^events\/([0-9a-f]{12})\/meta\.json$/;
   PullRequest = Struct({ html_url: String6 });
   decodePulls = decodeUnknownOption2(fromJsonString2(ArraySchema(PullRequest)));
   decodePull = decodeUnknownOption2(fromJsonString2(PullRequest));
@@ -13630,7 +13834,7 @@ __export(exports_settings, {
   settingsView: () => settingsView,
   unsetSetting: () => unsetSetting
 });
-import { join as join43 } from "path";
+import { join as join44 } from "path";
 var INTEGRATIONS, integrationOf = (name) => INTEGRATIONS.find((integration) => integration === name?.trim()), SETTING_GROUPS, HIDDEN, OPAQUE, typeOf = (ast) => {
   switch (ast._tag) {
     case "Boolean":
@@ -13805,15 +14009,18 @@ var INTEGRATIONS, integrationOf = (name) => INTEGRATIONS.find((integration) => i
   const [head, ...rest] = segments;
   if (head === undefined || !Object.hasOwn(node, head))
     return node;
-  const kept = Object.entries(node).filter(([name]) => name !== head);
   const child = node[head];
-  if (rest.length > 0 && isJsonObject2(child)) {
+  if (rest.length > 0) {
+    if (!isJsonObject2(child))
+      return node;
     const next = removeIn(child, rest);
+    if (next === child)
+      return node;
     if (Object.keys(next).length > 0)
-      return Object.fromEntries([...kept, [head, next]]);
+      return Object.fromEntries(Object.entries(node).map(([name, value]) => [name, name === head ? next : value]));
   }
-  return Object.fromEntries(kept);
-}, fileOf = (layers, root, scope) => scope === "user" ? layers.userPath : layers.projectPath ?? join43(stateDirectory(root), CONFIG_FILE), apply = (sources, scope, key, change, value) => gen2(function* () {
+  return Object.fromEntries(Object.entries(node).filter(([name]) => name !== head));
+}, WRITE_ATTEMPTS = 3, fileOf = (layers, root, scope) => scope === "user" ? layers.userPath : layers.projectPath ?? join44(stateDirectory(root), CONFIG_FILE), apply = (sources, scope, key, change, value) => gen2(function* () {
   const { root } = sources;
   if (scope === "project" && root === undefined)
     return yield* new Usage({
@@ -13828,17 +14035,23 @@ var INTEGRATIONS, integrationOf = (name) => INTEGRATIONS.find((integration) => i
   const file = fileOf(layers, root ?? "", scope);
   if (root !== undefined)
     yield* refuseLinks(root, scope, file, "write");
-  const before = yield* readJsonObject(file);
-  const after = change(before);
-  if (sameValue(before, after))
-    return { key, scope, file, value, changed: false };
-  const decoded = yield* decodeConfigFile(file, after).pipe(mapError2((error) => new Usage({
-    message: `${key.path} cannot take that value: ${error.reason}`,
-    hint: `Nothing was written. Run \`holyagent settings help\` for the values each setting takes.`
-  })));
-  yield* mergeConfigLayers(scope === "user" ? { ...layers, user: decoded } : { ...layers, project: decoded, projectPath: file });
-  yield* writeJsonObject(file, after);
-  return { key, scope, file, value, changed: true };
+  for (let attempt = 1;attempt <= WRITE_ATTEMPTS; attempt += 1) {
+    const { value: before, text } = yield* readJsonObjectSnapshot(file);
+    const after = change(before);
+    if (sameValue(before, after))
+      return { key, scope, file, value, changed: false };
+    const decoded = yield* decodeConfigFile(file, after).pipe(mapError2((error) => new Usage({
+      message: `${key.path} cannot take that value: ${error.reason}`,
+      hint: `Nothing was written. Run \`holyagent settings help\` for the values each setting takes.`
+    })));
+    yield* mergeConfigLayers(scope === "user" ? { ...layers, user: decoded } : { ...layers, project: decoded, projectPath: file });
+    if (yield* writeJsonObjectIfUnchanged(file, after, text))
+      return { key, scope, file, value, changed: true };
+  }
+  return yield* new Usage({
+    message: `${file} kept changing while the setting was written`,
+    hint: "Nothing was written. Run the command again."
+  });
 }), setSetting = (sources, scope, key, value) => apply(sources, scope, key, (raw) => setIn(raw, key.segments, value), value), unsetSetting = (sources, scope, key) => apply(sources, scope, key, (raw) => removeIn(raw, key.segments), undefined);
 var init_settings3 = __esm(() => {
   init_dist();
@@ -13850,12 +14063,11 @@ var init_settings3 = __esm(() => {
   init_errors2();
   init_load();
   init_schema();
-  INTEGRATIONS = ["claude", "pi", "codex"];
+  INTEGRATIONS = ["claude", "pi"];
   SETTING_GROUPS = [
     { name: "general", title: "General settings shared by every integration" },
     { name: "telemetry", title: "Telemetry, shared by every integration" },
     { name: "claude", title: "Claude Code: overrides of shared settings" },
-    { name: "codex", title: "Codex: overrides of shared settings" },
     {
       name: "pi",
       title: "Pi: model routing, capabilities, T3 Code and overrides of shared settings"
@@ -13938,10 +14150,8 @@ var init_settings3 = __esm(() => {
   };
 });
 
-var CREDENTIAL_PREFIX, OPAQUE_RUN, looksLikeCredential = (value) => CREDENTIAL_PREFIX.test(value) || OPAQUE_RUN.test(value);
-var init_credential = __esm(() => {
-  CREDENTIAL_PREFIX = /^(?:(?:sk|pk|rk)-|gh[pousr]_|github_pat_|xox[a-z]-|(?:AKIA|ASIA)[A-Z0-9]{12}|AIza|eyJ)/i;
-  OPAQUE_RUN = /[A-Za-z0-9]{24,}/;
+var init_credential2 = __esm(() => {
+  init_credential();
 });
 
 var exports_report = {};
@@ -13960,6 +14170,10 @@ var RecordFields, decodeLine, matchMachines = (machines, wanted) => machines.fil
   for (const line of lines) {
     if (line.trim() === "")
       continue;
+    if (line.length > MAX_LINE_CHARS) {
+      skipped += 1;
+      continue;
+    }
     const decoded = decodeLine(line);
     if (decoded._tag === "None") {
       skipped += 1;
@@ -14136,7 +14350,8 @@ var RecordFields, decodeLine, matchMachines = (machines, wanted) => machines.fil
 };
 var init_report = __esm(() => {
   init_dist();
-  init_credential();
+  init_credential2();
+  init_limits();
   init_machine();
   RecordFields = Struct({
     at: String6,
@@ -14153,45 +14368,55 @@ var exports_load = {};
 __export(exports_load, {
   loadRecords: () => loadRecords
 });
-import { existsSync as existsSync6 } from "fs";
+import { existsSync as existsSync7 } from "fs";
 import { readdir as readdir11 } from "fs/promises";
-import { join as join44 } from "path";
+import { basename as basename9, join as join45 } from "path";
 var decodeMeta, unreadable = (cause) => new TelemetryFailed({ step: "read", detail: String(cause) }), entries3 = (folder) => tryPromise2({
   try: () => readdir11(folder, { withFileTypes: true }),
   catch: unreadable
 }), text = (file) => tryPromise2({ try: () => Bun.file(file).text(), catch: unreadable }), loadRecords = (folder, self) => gen2(function* () {
-  const events = join44(folder, EVENTS_FOLDER);
-  if (!existsSync6(events))
-    return { records: [], skipped: 0, machines: [] };
+  const events = join45(folder, EVENTS_FOLDER);
+  if (!existsSync7(events))
+    return { records: [], skipped: 0, warnings: [], machines: [] };
   const top = yield* entries3(events);
   const days = top.filter((entry) => entry.isFile() && entry.name.endsWith(".jsonl"));
-  const folders = top.filter((entry) => entry.isDirectory() && isMachineId(entry.name));
-  const owned = yield* forEach2(folders, ({ name }) => entries3(join44(events, name)).pipe(map5((files) => files.filter((entry) => entry.isFile() && entry.name.endsWith(".jsonl")).map((entry) => ({ machine: name, file: join44(events, name, entry.name) })))));
-  const sources = [
-    ...days.map(({ name }) => ({ machine: LEGACY_MACHINE, file: join44(events, name) })),
+  const machineFolders = top.filter((entry) => entry.isDirectory() && isMachineId(entry.name)).toSorted((a, b) => a.name.localeCompare(b.name));
+  const folders = machineFolders.slice(0, MAX_MACHINES);
+  const owned = yield* forEach2(folders, ({ name }) => entries3(join45(events, name)).pipe(map5((files) => files.filter((entry) => entry.isFile() && entry.name.endsWith(".jsonl")).map((entry) => ({ machine: name, file: join45(events, name, entry.name) })))));
+  const listed = [
+    ...days.map(({ name }) => ({ machine: LEGACY_MACHINE, file: join45(events, name) })),
     ...owned.flat()
   ].toSorted((a, b) => a.file.localeCompare(b.file));
+  const kept = listed.slice(0, MAX_RUN_FILES);
+  const left = listed.length - kept.length + (machineFolders.length - folders.length);
+  const large = kept.filter(({ file }) => sizeOf(file) > MAX_FILE_BYTES);
+  const sources = kept.filter((source) => !large.includes(source));
+  const warnings = [
+    ...left > 0 ? [tooMany(left)] : [],
+    ...large.map(({ machine, file }) => tooLarge(`${machine}/${basename9(file)}`, sizeOf(file)))
+  ];
   const decoded = yield* forEach2(sources, ({ machine, file }) => text(file).pipe(map5((body) => {
     const { records, skipped } = decodeRecords(body.split(`
 `));
     return { records: records.map((record) => ({ ...record, machine })), skipped };
   })));
   const present = [...new Set(decoded.flatMap(({ records }) => records.map((r) => r.machine)))];
-  const machines = yield* forEach2(present.toSorted(), (id) => id === LEGACY_MACHINE ? succeed6({ id, name: LEGACY_MACHINE }) : self !== undefined && id === self.id ? succeed6(self) : text(join44(events, id, MACHINE_META_FILE)).pipe(map5((body) => {
+  const machines = yield* forEach2(present.toSorted(), (id) => id === LEGACY_MACHINE ? succeed6({ id, name: LEGACY_MACHINE }) : self !== undefined && id === self.id ? succeed6(self) : sizeOf(join45(events, id, MACHINE_META_FILE)) > MAX_META_BYTES ? succeed6({ id, name: id }) : text(join45(events, id, MACHINE_META_FILE)).pipe(map5((body) => {
     const meta = decodeMeta(body);
     const name = meta._tag === "Some" ? meta.value.name : id;
-    return { id, name: isMachineName(name) && !looksLikeCredential(name) ? name : id };
+    return { id, name: isMachineName(name) ? name : id };
   }), orElseSucceed2(() => ({ id, name: id }))));
   return {
     records: decoded.flatMap(({ records }) => records),
     skipped: decoded.reduce((total, { skipped }) => total + skipped, 0),
+    warnings,
     machines
   };
 });
 var init_load2 = __esm(() => {
   init_machine_name();
   init_dist();
-  init_credential();
+  init_limits();
   init_machine();
   init_record2();
   init_report();
@@ -28536,7 +28761,7 @@ var ASSIGNMENT_COMMANDS = [
 ];
 
 init_dist();
-var decodeJson = decodeUnknownOption2(fromJsonString2(Unknown2));
+var decodeJson2 = decodeUnknownOption2(fromJsonString2(Unknown2));
 var SERVER = "mcp__claude-code-remote__";
 var CHILD_TOOLS = ["create_session", "archive_session", "get_session", "list_sessions"];
 var CHILD_TOOL_MATCHER = `^${SERVER}(?:${CHILD_TOOLS.join("|")})$`;
@@ -28544,7 +28769,7 @@ var SESSION_ID = /\bsession_[A-Za-z0-9]+\b/;
 var ENDED_BUCKETS = new Set(["completed", "failed"]);
 var valuesOf = (response) => {
   if (typeof response === "string") {
-    const parsed = decodeJson(response);
+    const parsed = decodeJson2(response);
     return [isSome2(parsed) ? parsed.value : response];
   }
   if (Array.isArray(response))
@@ -36433,6 +36658,7 @@ init_remote();
 var repository = () => promise2(() => Promise.resolve().then(() => (init_repository(), exports_repository)));
 var settings2 = () => promise2(() => Promise.resolve().then(() => (init_settings3(), exports_settings)));
 var folderOf = (call) => telemetryFolder(harnessOf(call.env), call.env, Bun.main);
+var marker = () => promise2(() => Promise.resolve().then(() => (init_marker(), exports_marker)));
 var reporting = () => all2([
   promise2(() => Promise.resolve().then(() => (init_load2(), exports_load))),
   promise2(() => Promise.resolve().then(() => (init_report(), exports_report)))
@@ -36478,7 +36704,8 @@ var show4 = (status) => ({
   repository: status.repository ? "yes" : "made at the first sync",
   uncommitted: status.uncommitted,
   remote: status.remote ?? "none: nothing leaves this machine",
-  ...status.lastSync === undefined ? {} : { lastSync: outcome(status.lastSync) }
+  ...status.lastSync === undefined ? {} : { lastSync: outcome(status.lastSync) },
+  ...status.warnings.length === 0 ? {} : { warnings: status.warnings }
 });
 var status2 = (call) => repository().pipe(flatMap2(({ statusOf }) => statusOf(folderOf(call), call.env)), map5(show4));
 var TELEMETRY_SUBCOMMANDS = [
@@ -36518,7 +36745,8 @@ var TELEMETRY_SUBCOMMANDS = [
       });
       const text = booleanFlag(call.args, "json") ? report.renderReportJson(made) : report.renderReportText(made);
       return new Verbatim(`${text}
-`, "", 0);
+`, loaded.warnings.map((warning) => `warning: ${warning}
+`).join(""), 0);
     })
   },
   {
@@ -36557,16 +36785,16 @@ var TELEMETRY_SUBCOMMANDS = [
     flags: {},
     stateless: true,
     positionals: 0,
-    run: (call) => writeEnable(call, false).pipe(andThen2(() => status2(call)))
+    run: (call) => writeEnable(call, false).pipe(as2(undefined), catch_2((error) => marker().pipe(flatMap2(({ writeMarker }) => writeMarker(folderOf(call))), as2(`${error instanceof Error ? error.message : String(error)}. Recording is stopped with a marker file instead; fix the config, then run \`holyagent telemetry on\`.`))), andThen2((hint) => status2(call).pipe(map5((shown) => hint === undefined ? shown : { ...shown, hint }))))
   },
   {
     path: ["telemetry", "on"],
     usage: "telemetry on",
-    summary: "Record runs again after `telemetry off` (sets telemetry.enable to true and removes the marker an older `telemetry off` left)",
+    summary: "Record runs again after `telemetry off` (sets telemetry.enable to true and removes the marker an older `telemetry off` left, or one `telemetry off` made when the config could not be written)",
     flags: {},
     stateless: true,
     positionals: 0,
-    run: (call) => repository().pipe(flatMap2(({ clearMarker }) => clearMarker(folderOf(call))), andThen2(() => writeEnable(call, true)), andThen2(() => status2(call)))
+    run: (call) => writeEnable(call, true).pipe(andThen2(marker()), flatMap2(({ clearMarker }) => clearMarker(folderOf(call))), andThen2(() => status2(call)))
   },
   {
     path: ["telemetry", "sync"],

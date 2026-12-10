@@ -2,14 +2,15 @@ import { readFileSync } from "node:fs"
 
 import { isMachineName } from "@holyagent/core/config/machine-name.ts"
 import { userConfigFile } from "@holyagent/core/config/user-file.ts"
-import { Effect } from "effect"
+import { Effect, Option, Schema } from "effect"
 
 type Env = Readonly<Record<string, string | undefined>>
 
-const objectAt = (value: unknown, key: string): unknown =>
+const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
   typeof value === "object" && value !== null && !Array.isArray(value)
-    ? (value as Readonly<Record<string, unknown>>)[key]
-    : undefined
+
+const objectAt = (value: unknown, key: string): unknown =>
+  isRecord(value) ? value[key] : undefined
 
 const flagAt = (config: unknown, path: ReadonlyArray<string>): boolean | undefined => {
   const value = path.reduce(objectAt, config)
@@ -65,3 +66,33 @@ export const telemetryMachineName = (env: Env): Effect.Effect<string | undefined
     }),
     Effect.orElseSucceed((): string | undefined => undefined),
   )
+
+const decodeJson = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown))
+
+/**
+ * What is wrong with the user config as the recorder reads it, or undefined when it reads fine or
+ * does not exist. The recorder falls back to the defaults on a file it cannot parse, because a run
+ * never fails on telemetry, and cannot say so; `telemetry` shows this warning instead.
+ */
+export const telemetryConfigProblem = (env: Env): Effect.Effect<string | undefined> => {
+  const file = userConfigFile(env)
+  return Effect.try({
+    try: () => readFileSync(file, "utf8"),
+    catch: (cause) => cause as NodeJS.ErrnoException,
+  }).pipe(
+    Effect.map((text): string | undefined => {
+      if (text.trim() === "") return undefined
+      const parsed = decodeJson(text)
+      if (Option.isNone(parsed) || !isRecord(parsed.value))
+        return `${file} is not a JSON object, so telemetry uses its default settings until it is fixed`
+      return undefined
+    }),
+    Effect.catch((cause) =>
+      Effect.succeed(
+        cause.code === "ENOENT"
+          ? undefined
+          : `${file} cannot be read (${cause.code ?? "error"}), so telemetry uses its default settings`,
+      ),
+    ),
+  )
+}

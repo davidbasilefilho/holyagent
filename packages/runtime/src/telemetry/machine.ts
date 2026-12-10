@@ -62,20 +62,39 @@ export const readMachineId = (folder: string): Effect.Effect<string | undefined>
 // The file is written whole under a temporary name and then put in place in one step, so a process
 // that starts at the same moment reads either no file or a complete one, never half of one. A new
 // file is linked (it fails when one appeared meanwhile, and that one stands); a damaged one is
-// replaced.
+// replaced. A folder on a file system without hard links gets the file by exclusive creation
+// instead, which also leaves the first one standing when two processes race.
 const create = (folder: string, replace: boolean): Effect.Effect<string, MachineFailed> => {
   const id = crypto.randomUUID().replaceAll("-", "").slice(0, 12)
   const file = join(folder, MACHINE_FILE)
   const temporary = join(folder, `${MACHINE_FILE}.${process.pid}.${id}`)
+  const body = JSON.stringify({ id, createdAt: new Date().toISOString() })
+  const place = replace
+    ? Effect.try({
+        try: () => renameSync(temporary, file),
+        catch: (cause) => new MachineFailed({ detail: String(cause) }),
+      })
+    : Effect.try({
+        try: () => linkSync(temporary, file),
+        catch: (cause) => cause as NodeJS.ErrnoException,
+      }).pipe(
+        Effect.catch((error) =>
+          error.code === "EEXIST"
+            ? Effect.fail(new MachineFailed({ detail: String(error) }))
+            : Effect.try({
+                try: () => writeFileSync(file, body, { flag: "wx" }),
+                catch: (cause) => new MachineFailed({ detail: String(cause) }),
+              }),
+        ),
+      )
   return Effect.try({
     try: () => {
       mkdirSync(folder, { recursive: true })
-      writeFileSync(temporary, JSON.stringify({ id, createdAt: new Date().toISOString() }))
-      if (replace) renameSync(temporary, file)
-      else linkSync(temporary, file)
+      writeFileSync(temporary, body)
     },
     catch: (cause) => new MachineFailed({ detail: String(cause) }),
   }).pipe(
+    Effect.andThen(place),
     Effect.map(() => id),
     Effect.ensuring(Effect.try(() => rmSync(temporary, { force: true })).pipe(Effect.ignore)),
     Effect.catch((failure) =>

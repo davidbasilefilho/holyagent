@@ -16,6 +16,9 @@ const settings = () => Effect.promise(() => import("@holyagent/core/config/setti
 
 const folderOf = (call: Call) => telemetryFolder(harnessOf(call.env), call.env, Bun.main)
 
+// The marker functions are small and need no git, so they load apart from the repository.
+const marker = () => Effect.promise(() => import("../telemetry/marker.ts"))
+
 // The report modules load only when `telemetry report` runs, so no bundle that merely lists the
 // command carries them.
 const reporting = () =>
@@ -85,6 +88,7 @@ const show = (status: TelemetryStatus) => ({
   uncommitted: status.uncommitted,
   remote: status.remote ?? "none: nothing leaves this machine",
   ...(status.lastSync === undefined ? {} : { lastSync: outcome(status.lastSync) }),
+  ...(status.warnings.length === 0 ? {} : { warnings: status.warnings }),
 })
 
 const status = (call: Call) =>
@@ -150,7 +154,12 @@ export const TELEMETRY_SUBCOMMANDS: ReadonlyArray<Command> = [
         const text = booleanFlag(call.args, "json")
           ? report.renderReportJson(made)
           : report.renderReportText(made)
-        return new Verbatim(`${text}\n`, "", 0)
+        // A file left out for its size is said on stderr, so the text or JSON on stdout stays clean.
+        return new Verbatim(
+          `${text}\n`,
+          loaded.warnings.map((warning) => `warning: ${warning}\n`).join(""),
+          0,
+        )
       }),
   },
   {
@@ -194,20 +203,40 @@ export const TELEMETRY_SUBCOMMANDS: ReadonlyArray<Command> = [
     flags: {},
     stateless: true,
     positionals: 0,
-    run: (call) => writeEnable(call, false).pipe(Effect.andThen(() => status(call))),
+    run: (call) =>
+      writeEnable(call, false).pipe(
+        Effect.as(undefined),
+        // A config that cannot take the setting (a key this version does not know, a file that is
+        // not JSON) must not keep recording on: the marker stops it, and `telemetry on` removes it.
+        Effect.catch((error) =>
+          marker().pipe(
+            Effect.flatMap(({ writeMarker }) => writeMarker(folderOf(call))),
+            Effect.as(
+              `${error instanceof Error ? error.message : String(error)}. Recording is stopped with a marker file instead; fix the config, then run \`holyagent telemetry on\`.`,
+            ),
+          ),
+        ),
+        Effect.andThen((hint) =>
+          status(call).pipe(
+            Effect.map((shown) => (hint === undefined ? shown : { ...shown, hint })),
+          ),
+        ),
+      ),
   },
   {
     path: ["telemetry", "on"],
     usage: "telemetry on",
     summary:
-      "Record runs again after `telemetry off` (sets telemetry.enable to true and removes the marker an older `telemetry off` left)",
+      "Record runs again after `telemetry off` (sets telemetry.enable to true and removes the marker an older `telemetry off` left, or one `telemetry off` made when the config could not be written)",
     flags: {},
     stateless: true,
     positionals: 0,
     run: (call) =>
-      repository().pipe(
+      // The marker goes only once the setting is written, so a refused write leaves recording as
+      // it was.
+      writeEnable(call, true).pipe(
+        Effect.andThen(marker()),
         Effect.flatMap(({ clearMarker }) => clearMarker(folderOf(call))),
-        Effect.andThen(() => writeEnable(call, true)),
         Effect.andThen(() => status(call)),
       ),
   },

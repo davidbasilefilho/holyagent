@@ -5,8 +5,10 @@ import {
   describe,
   expect,
   setDefaultTimeout,
+  spyOn,
   test,
 } from "bun:test"
+import * as nodeFs from "node:fs"
 import { existsSync } from "node:fs"
 import { chmod, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
@@ -18,6 +20,8 @@ import { Effect } from "effect"
 
 import { COMMANDS } from "../src/cli/commands.ts"
 import { harnessOf, telemetryFolder } from "../src/telemetry/folder.ts"
+import { MAX_FILE_BYTES } from "../src/telemetry/limits.ts"
+import { ensureMachineId, readMachineId } from "../src/telemetry/machine.ts"
 import { commandName, recordRun, type RunRecord } from "../src/telemetry/record.ts"
 import {
   telemetryAutosync,
@@ -551,7 +555,7 @@ describe("the telemetry.enable setting", () => {
     const configs: ReadonlyArray<unknown> = [
       {},
       { telemetry: { enable: false } },
-      { telemetry: { enable: false }, codex: { telemetry: { enable: true } } },
+      { telemetry: { enable: false }, pi: { telemetry: { enable: true } } },
       {
         telemetry: { enable: true },
         claude: { telemetry: { enable: false } },
@@ -559,7 +563,7 @@ describe("the telemetry.enable setting", () => {
       },
     ]
     for (const config of configs)
-      for (const integration of ["claude", "pi", "codex"] as const) {
+      for (const integration of ["claude", "pi"] as const) {
         await configure(config)
         const view = await Effect.runPromise(
           settingsView({ env: { HOLYAGENT_HOME: root }, root: undefined }, integration),
@@ -585,7 +589,7 @@ describe("the telemetry.enable setting", () => {
       { telemetry: { machineName: "work laptop" } },
     ]
     for (const config of configs)
-      for (const integration of ["claude", "pi", "codex"] as const) {
+      for (const integration of ["claude", "pi"] as const) {
         await configure(config)
         const view = await Effect.runPromise(
           settingsView({ env: { HOLYAGENT_HOME: root }, root: undefined }, integration),
@@ -655,6 +659,80 @@ describe("the telemetry.enable setting", () => {
     expect((await cli(["telemetry"])).stdout).toContain("recording: on")
   })
 
+  test("`telemetry off` still stops recording when the config cannot take the setting, and `on` clears that only once the config can", async () => {
+    // A key this version does not know makes the strict decode refuse the file.
+    const config = { telemetry: { autosync: true }, futureSection: { x: 1 } }
+    await configure(config)
+    const off = await cli(["telemetry", "off"])
+    expect(off.code).toBe(0)
+    expect(off.stdout).toContain("recording: off")
+    expect(off.stdout).toContain("hint:")
+    expect(existsSync(join(telemetry(), "off"))).toBe(true)
+    // The person's file is not touched.
+    expect(JSON.parse(await readFile(settingsFile(), "utf8"))).toEqual(config)
+    const before = (await records()).length
+    await cli(["telemetry"])
+    expect((await records()).length).toBe(before)
+    // `on` cannot write the setting yet: it fails and the marker stays, so recording stays off.
+    const refused = await cli(["telemetry", "on"])
+    expect(refused.code).not.toBe(0)
+    expect(existsSync(join(telemetry(), "off"))).toBe(true)
+    expect((await cli(["telemetry"])).stdout).toContain("recording: off")
+    await configure({ telemetry: { autosync: true } })
+    const on = await cli(["telemetry", "on"])
+    expect(on.stdout).toContain("recording: on")
+    expect(existsSync(join(telemetry(), "off"))).toBe(false)
+  })
+
+  test("`telemetry off` stops recording with a config that is not JSON, and the status warns about the file", async () => {
+    await configure("{not json")
+    const off = await cli(["telemetry", "off"])
+    expect(off.code).toBe(0)
+    expect(off.stdout).toContain("recording: off")
+    expect(off.stdout).toContain("warnings")
+    expect(off.stdout).toContain("not a JSON object")
+    expect(await readFile(settingsFile(), "utf8")).toBe("{not json")
+  })
+
+  test("the status says when the config cannot be read, while the recorder falls back to its defaults", async () => {
+    await configure("[1, 2")
+    const shown = await cli(["telemetry"])
+    expect(shown.stdout).toContain("recording: on")
+    expect(shown.stdout).toContain("warnings")
+    expect(shown.stdout).toContain(settingsFile())
+  })
+
+  test("a run file over the size limit is skipped by the status and the report, with a warning and no crash", async () => {
+    const id = "0123456789ab"
+    await mkdir(join(telemetry(), "events", id), { recursive: true })
+    await writeFile(
+      join(telemetry(), "events", id, "2026-03-01.jsonl"),
+      `${JSON.stringify({ at: "2026-03-01T10:00:00.000Z", command: "status", ms: 3, exit: 0, version: "0.4.5" })}\n`,
+    )
+    await Bun.write(
+      join(telemetry(), "events", id, "2026-03-02.jsonl"),
+      new Uint8Array(MAX_FILE_BYTES + 1),
+    )
+    const shown = await cli(["telemetry"])
+    expect(shown.code).toBe(0)
+    expect(shown.stdout).toContain("warnings")
+    expect(shown.stdout).toContain(`${id}/2026-03-02.jsonl`)
+    const report = await cli(["telemetry", "report"])
+    expect(report.code).toBe(0)
+    expect(report.stderr).toContain("warning:")
+    // The status run recorded itself next to the one run that was read; the large file has none.
+    expect(report.stdout).toContain("2 runs")
+  })
+
+  test("a machine name that looks like a credential is ignored by the recorder", async () => {
+    for (const name of ["sk-live-0123456789abcdef", "ghp_abcdefghijklmnop", "a".repeat(30)]) {
+      await configure({ telemetry: { machineName: name } })
+      expect(
+        await Effect.runPromise(telemetryMachineName({ HOLYAGENT_HOME: root })),
+      ).toBeUndefined()
+    }
+  })
+
   test("`telemetry` shows recording off and `sync` does nothing while the setting is false", async () => {
     await configure({ telemetry: { enable: false } })
     await mkdir(join(telemetry(), "events"), { recursive: true })
@@ -663,5 +741,24 @@ describe("the telemetry.enable setting", () => {
     const synced = await cli(["telemetry", "sync"])
     expect(synced.stdout).toContain("committed: false")
     expect(existsSync(join(telemetry(), ".git"))).toBe(false)
+  })
+})
+
+describe("the machine id on a file system without hard links", () => {
+  test("is made by exclusive creation, and a racing process's id stands", async () => {
+    const folder = join(root, "machine-folder")
+    const link = spyOn(nodeFs, "linkSync").mockImplementation(() => {
+      throw Object.assign(new Error("EPERM: operation not permitted, link"), { code: "EPERM" })
+    })
+    try {
+      const id = await Effect.runPromise(ensureMachineId(folder))
+      expect(id).toMatch(/^[0-9a-f]{12}$/)
+      expect(link).toHaveBeenCalled()
+      expect(await Effect.runPromise(readMachineId(folder))).toBe(id)
+      expect(await Effect.runPromise(ensureMachineId(folder))).toBe(id)
+      expect((await readdir(folder)).toSorted()).toEqual(["machine.json"])
+    } finally {
+      link.mockRestore()
+    }
   })
 })

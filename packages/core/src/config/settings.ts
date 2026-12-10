@@ -4,10 +4,10 @@ import { Effect, Equal } from "effect"
 
 import { Usage } from "../api/usage.ts"
 import {
-  readJsonObject,
-  writeJsonObject,
-  type JsonObject,
   isJsonObject,
+  type JsonObject,
+  readJsonObjectSnapshot,
+  writeJsonObjectIfUnchanged,
 } from "../setup/json-file.ts"
 import { refuseLinks } from "../setup/scope.ts"
 import { CONFIG_FILE, stateDirectory } from "../state/layout.ts"
@@ -28,7 +28,7 @@ import {
 import { ConfigFile, defaultConfig } from "./schema.ts"
 
 /** The integrations whose own section may override a shared setting. */
-export const INTEGRATIONS = ["claude", "pi", "codex"] as const
+export const INTEGRATIONS = ["claude", "pi"] as const
 
 /** One integration of {@link INTEGRATIONS}. */
 export type Integration = (typeof INTEGRATIONS)[number]
@@ -86,7 +86,6 @@ export const SETTING_GROUPS: ReadonlyArray<SettingGroup> = [
   { name: "general", title: "General settings shared by every integration" },
   { name: "telemetry", title: "Telemetry, shared by every integration" },
   { name: "claude", title: "Claude Code: overrides of shared settings" },
-  { name: "codex", title: "Codex: overrides of shared settings" },
   {
     name: "pi",
     title: "Pi: model routing, capabilities, T3 Code and overrides of shared settings",
@@ -541,18 +540,26 @@ const setIn = (node: JsonObject, segments: ReadonlyArray<string>, leaf: unknown)
   }
 }
 
-// Removes the key, and every object it leaves empty on the way up.
+// Removes the key, and every object it leaves empty on the way up. The node itself comes back when
+// there was nothing to remove, and the other keys keep their order.
 const removeIn = (node: JsonObject, segments: ReadonlyArray<string>): JsonObject => {
   const [head, ...rest] = segments
   if (head === undefined || !Object.hasOwn(node, head)) return node
-  const kept = Object.entries(node).filter(([name]) => name !== head)
   const child = node[head]
-  if (rest.length > 0 && isJsonObject(child)) {
+  if (rest.length > 0) {
+    if (!isJsonObject(child)) return node
     const next = removeIn(child, rest)
-    if (Object.keys(next).length > 0) return Object.fromEntries([...kept, [head, next]])
+    if (next === child) return node
+    if (Object.keys(next).length > 0)
+      return Object.fromEntries(
+        Object.entries(node).map(([name, value]) => [name, name === head ? next : value]),
+      )
   }
-  return Object.fromEntries(kept)
+  return Object.fromEntries(Object.entries(node).filter(([name]) => name !== head))
 }
+
+/** How many times a change is computed again when its file changed under it before the write. */
+const WRITE_ATTEMPTS = 3
 
 const fileOf = (layers: ConfigLayers, root: string, scope: SettingScope) =>
   scope === "user"
@@ -580,28 +587,37 @@ const apply = (
     yield* refuseIgnored(key, scope, value, layers.user, layers.userPath)
     const file = fileOf(layers, root ?? "", scope)
     if (root !== undefined) yield* refuseLinks(root, scope, file, "write")
-    const before = yield* readJsonObject(file)
-    const after = change(before)
-    if (sameValue(before, after))
-      return { key, scope, file, value, changed: false } satisfies SettingChange
-    // The strict decode of the whole file, then of the merge with the other file, so nothing that
-    // the loader would refuse reaches the disk.
-    const decoded = yield* decodeConfigFile(file, after).pipe(
-      Effect.mapError(
-        (error) =>
-          new Usage({
-            message: `${key.path} cannot take that value: ${error.reason}`,
-            hint: `Nothing was written. Run \`holyagent settings help\` for the values each setting takes.`,
-          }),
-      ),
-    )
-    yield* mergeConfigLayers(
-      scope === "user"
-        ? { ...layers, user: decoded }
-        : { ...layers, project: decoded, projectPath: file },
-    )
-    yield* writeJsonObject(file, after)
-    return { key, scope, file, value, changed: true } satisfies SettingChange
+    // The file is replaced only while it still has the text this change was computed from, so a
+    // program that edits it at the same moment (a person's editor, another `settings set`) never
+    // loses its edit; a changed file is read again, a few times.
+    for (let attempt = 1; attempt <= WRITE_ATTEMPTS; attempt += 1) {
+      const { value: before, text } = yield* readJsonObjectSnapshot(file)
+      const after = change(before)
+      if (sameValue(before, after))
+        return { key, scope, file, value, changed: false } satisfies SettingChange
+      // The strict decode of the whole file, then of the merge with the other file, so nothing that
+      // the loader would refuse reaches the disk.
+      const decoded = yield* decodeConfigFile(file, after).pipe(
+        Effect.mapError(
+          (error) =>
+            new Usage({
+              message: `${key.path} cannot take that value: ${error.reason}`,
+              hint: `Nothing was written. Run \`holyagent settings help\` for the values each setting takes.`,
+            }),
+        ),
+      )
+      yield* mergeConfigLayers(
+        scope === "user"
+          ? { ...layers, user: decoded }
+          : { ...layers, project: decoded, projectPath: file },
+      )
+      if (yield* writeJsonObjectIfUnchanged(file, after, text))
+        return { key, scope, file, value, changed: true } satisfies SettingChange
+    }
+    return yield* new Usage({
+      message: `${file} kept changing while the setting was written`,
+      hint: "Nothing was written. Run the command again.",
+    })
   })
 
 /**

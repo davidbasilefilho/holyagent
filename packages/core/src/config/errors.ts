@@ -15,9 +15,10 @@ export class ConfigInvalid extends Data.TaggedError("ConfigInvalid")<{
 }
 
 /**
- * A settings change that HolyAgent's own rules would not honour or that the caller may not make: a
- * project file for a user-only setting, a value the user file locks off, or an agent changing a
- * setting that a person decides. Nothing is written. `hint` says what to do instead.
+ * A settings change that HolyAgent's own rules would not honour: a project file for a user-only
+ * setting, or a value the user file locks off. Nothing is written. `hint` says what to do instead.
+ * It is no gate on who asks: the rule that an agent needs the user's permission is instruction
+ * text, not code.
  */
 export class SettingRefused extends Data.TaggedError("SettingRefused")<{
   readonly message: string

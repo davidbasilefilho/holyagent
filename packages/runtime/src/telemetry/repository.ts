@@ -8,24 +8,38 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs"
-import { dirname, join } from "node:path"
+import { delimiter, dirname, isAbsolute, join, resolve } from "node:path"
 
 import { spawn } from "@holyagent/core/state/process.ts"
 import { Data, Effect, Option, Schema } from "effect"
 
 import { harnessOf } from "./folder.ts"
 import {
+  MAX_FILE_BYTES,
+  MAX_LINE_CHARS,
+  MAX_MACHINES,
+  MAX_RUN_FILES,
+  sizeOf,
+  tooLarge,
+  tooMany,
+} from "./limits.ts"
+import {
   ensureMachineId,
   isMachineId,
   LEGACY_MACHINE,
-  MACHINE_FILE,
   MACHINE_META_FILE,
   readMachineId,
 } from "./machine.ts"
-import { EVENTS_FOLDER, OFF_FILE, optedOut, SYNCED_FILE } from "./record.ts"
+import { markerSet } from "./marker.ts"
+import { EVENTS_FOLDER, optedOut, SYNCED_FILE } from "./record.ts"
 import { githubRepository, type GithubRepository, remoteProblem } from "./remote.ts"
 import type { MachineInfo } from "./report.ts"
-import { telemetryAutosync, telemetryEnabled, telemetryMachineName } from "./setting.ts"
+import {
+  telemetryAutosync,
+  telemetryConfigProblem,
+  telemetryEnabled,
+  telemetryMachineName,
+} from "./setting.ts"
 
 type Env = Readonly<Record<string, string | undefined>>
 
@@ -55,26 +69,131 @@ const TRACKING = `refs/remotes/origin/${BRANCH}`
 /** The folder of branches below which each machine's own branch lives, `machines/<id>`. */
 const BRANCH_PREFIX = "machines/"
 
-/** Git variables that would point a command at some other repository or change what it reads. */
-const isRepositoryVariable = (name: string) =>
-  /^GIT_(DIR|WORK_TREE|INDEX_FILE|OBJECT_DIRECTORY|ALTERNATE_OBJECT_DIRECTORIES|COMMON_DIR|NAMESPACE|CEILING_DIRECTORIES|CONFIG.*)$/.test(
-    name,
-  )
+/**
+ * The variables a git or gh process receives, by upper-cased name (Windows names are not case
+ * sensitive): where programs and the person's own git, ssh and gh settings are found, proxies and
+ * certificates, and the sign-ins of ssh and gh. Nothing else is passed, so a variable of the
+ * caller's cannot redirect git to another repository, change the helper programs it runs or reach a
+ * program it starts.
+ */
+const PASSED_VARIABLES: ReadonlySet<string> = new Set([
+  "PATH",
+  "PATHEXT",
+  "HOME",
+  "USERPROFILE",
+  "HOMEDRIVE",
+  "HOMEPATH",
+  "APPDATA",
+  "LOCALAPPDATA",
+  "PROGRAMDATA",
+  "SYSTEMROOT",
+  "SYSTEMDRIVE",
+  "WINDIR",
+  "COMSPEC",
+  "TEMP",
+  "TMP",
+  "TMPDIR",
+  "USER",
+  "USERNAME",
+  "LOGNAME",
+  "XDG_CONFIG_HOME",
+  "XDG_DATA_HOME",
+  "XDG_CACHE_HOME",
+  "XDG_STATE_HOME",
+  "XDG_RUNTIME_DIR",
+  "SSH_AUTH_SOCK",
+  "SSH_AGENT_PID",
+  "GIT_SSH",
+  "GIT_SSH_COMMAND",
+  "HTTP_PROXY",
+  "HTTPS_PROXY",
+  "ALL_PROXY",
+  "NO_PROXY",
+  "SSL_CERT_FILE",
+  "SSL_CERT_DIR",
+  "CURL_CA_BUNDLE",
+  "GIT_SSL_CAINFO",
+  "GIT_SSL_CAPATH",
+  "GH_TOKEN",
+  "GITHUB_TOKEN",
+  "GH_ENTERPRISE_TOKEN",
+  "GITHUB_ENTERPRISE_TOKEN",
+  "GH_HOST",
+  "GH_CONFIG_DIR",
+])
 
 const gitEnvironment = (env: Readonly<Record<string, string | undefined>>) => ({
   ...Object.fromEntries(
     Object.entries(env).flatMap(([name, value]) =>
-      value === undefined || isRepositoryVariable(name) ? [] : [[name, value]],
+      value === undefined || !PASSED_VARIABLES.has(name.toUpperCase()) ? [] : [[name, value]],
     ),
   ),
   // A background push has nobody to ask for a password.
   GIT_TERMINAL_PROMPT: "0",
   GIT_ASKPASS: "",
+  // The messages this file matches (a push refused as behind, a ref that is not there) are
+  // English whatever the person's language is.
+  LC_ALL: "C",
+  LANGUAGE: "C",
 })
 
 /**
+ * The folder git and gh start in: one the telemetry remote cannot write to. They run against the
+ * telemetry folder with `git -C`, never inside it, so a program a remote smuggled into the folder
+ * is never found by a search of the working directory (Windows looks there first).
+ */
+const NEUTRAL_FOLDER =
+  process.platform === "win32" ? (process.env["SystemRoot"] ?? "C:\\Windows") : "/"
+
+/**
+ * The absolute path of a program found on the absolute entries of the environment's `PATH`, so the
+ * program that runs is one the person installed and not one found by a relative entry, an empty
+ * entry or the working directory.
+ */
+const programPath = (name: string, env: Env): string | undefined => {
+  const entry = Object.entries(env).find(([key]) => key.toUpperCase() === "PATH")
+  const absolute = (entry?.[1] ?? "").split(delimiter).filter((directory) => isAbsolute(directory))
+  return Bun.which(name, { PATH: absolute.join(delimiter), cwd: NEUTRAL_FOLDER }) ?? undefined
+}
+
+/** What a started program returned; a program that is missing or cannot be started reads as -2. */
+interface Finished {
+  readonly code: number
+  readonly stdout: string
+  readonly stderr: string
+}
+
+const runProgram = (
+  name: string,
+  env: Env,
+  args: ReadonlyArray<string>,
+  more: Readonly<Record<string, string>> = {},
+): Effect.Effect<Finished> => {
+  const program = programPath(name, env)
+  if (program === undefined)
+    return Effect.succeed({ code: -2, stdout: "", stderr: `${name} was not found on PATH` })
+  return spawn(program, args, {
+    cwd: NEUTRAL_FOLDER,
+    env: { ...gitEnvironment(env), ...more },
+  }).pipe(
+    Effect.map(({ code, stdout, stderr }) => ({
+      code,
+      stdout: new TextDecoder().decode(stdout).trim(),
+      stderr: stderr.trim(),
+    })),
+    Effect.catchDefect(() =>
+      Effect.succeed({ code: -2, stdout: "", stderr: `${name} could not be started` }),
+    ),
+  )
+}
+
+/**
  * Identity and signing for the commits of the repository, given on the command line so no user or
- * global configuration is needed or read for them, and no hook runs for them.
+ * global configuration is needed or read for them, and no hook runs for them. The same line turns
+ * off what a repository's own files could use to run something or reach elsewhere (hooks, the file
+ * system monitor, redirects, links in the working tree) and restricts the working tree to the
+ * events folder: a remote's other top-level files are kept in git's objects and never written here,
+ * where a reader or a program could pick them up.
  */
 const IDENTITY = [
   "-c",
@@ -85,20 +204,25 @@ const IDENTITY = [
   "commit.gpgsign=false",
   "-c",
   `init.defaultBranch=${BRANCH}`,
+  "-c",
+  "core.symlinks=false",
+  "-c",
+  `core.hooksPath=${process.platform === "win32" ? "NUL" : "/dev/null"}`,
+  "-c",
+  "core.fsmonitor=false",
+  "-c",
+  "core.sparseCheckout=true",
+  "-c",
+  "core.sparseCheckoutCone=false",
+  "-c",
+  "http.followRedirects=false",
 ]
 
 const git = (
   folder: string,
   env: Readonly<Record<string, string | undefined>>,
   args: ReadonlyArray<string>,
-) =>
-  spawn("git", [...IDENTITY, ...args], { cwd: folder, env: gitEnvironment(env) }).pipe(
-    Effect.map(({ code, stdout, stderr }) => ({
-      code,
-      stdout: new TextDecoder().decode(stdout).trim(),
-      stderr: stderr.trim(),
-    })),
-  )
+) => runProgram("git", env, ["-C", resolve(folder), ...IDENTITY, ...args])
 
 const gitOk = (
   step: string,
@@ -122,17 +246,36 @@ const ensureFolder = (folder: string) =>
     catch: (cause) => new TelemetryFailed({ step: "folder", detail: String(cause) }),
   })
 
-/** Makes the folder a git repository when it is not one yet. */
+/**
+ * The files of the repository's own `info` folder, which no remote can set: no filter, diff driver,
+ * line-ending conversion or ident expansion for any file (a remote's own attributes cannot switch
+ * one on), the plain text merge, and a working tree of the events folder alone (see
+ * {@link IDENTITY}).
+ */
+const INFO_FILES: Readonly<Record<string, string>> = {
+  attributes: "* -filter -diff -text -ident merge=text\n",
+  "sparse-checkout": `/${EVENTS_FOLDER}/\n`,
+}
+
+const writeInfoFiles = (folder: string) =>
+  Effect.try({
+    try: () => {
+      const info = join(folder, ".git", "info")
+      mkdirSync(info, { recursive: true })
+      for (const [name, body] of Object.entries(INFO_FILES)) {
+        const file = join(info, name)
+        if (!existsSync(file) || readFileSync(file, "utf8") !== body) writeFileSync(file, body)
+      }
+    },
+    catch: (cause) => new TelemetryFailed({ step: "config", detail: String(cause) }),
+  })
+
+/** Makes the folder a git repository when it is not one yet, and sets its own `info` files. */
 const ensureRepository = (folder: string, env: Readonly<Record<string, string | undefined>>) =>
-  existsSync(join(folder, ".git"))
+  (existsSync(join(folder, ".git"))
     ? Effect.void
     : ensureFolder(folder).pipe(Effect.andThen(gitOk("init", folder, env, ["init", "-q"])))
-
-/**
- * True while the folder's marker allows recording. `telemetry off` used to write the marker and now
- * writes the `telemetry.enable` setting; the marker an older install has stays honoured.
- */
-export const isRecording = (folder: string): boolean => !existsSync(join(folder, OFF_FILE))
+  ).pipe(Effect.andThen(writeInfoFiles(folder)))
 
 /**
  * Whether runs of the harness in the environment are recorded: the marker allows it, the
@@ -142,19 +285,7 @@ export const recordingAllowed = (
   folder: string,
   env: Readonly<Record<string, string | undefined>>,
 ) =>
-  optedOut(env) || !isRecording(folder)
-    ? Effect.succeed(false)
-    : telemetryEnabled(env, harnessOf(env))
-
-/**
- * Removes the marker an older `telemetry off` wrote, so that `telemetry.enable` alone decides
- * again. Turning recording off no longer writes it: the setting does.
- */
-export const clearMarker = (folder: string) =>
-  Effect.try({
-    try: () => rmSync(join(folder, OFF_FILE), { force: true }),
-    catch: (cause) => new TelemetryFailed({ step: "setting", detail: String(cause) }),
-  })
+  optedOut(env) || markerSet(folder) ? Effect.succeed(false) : telemetryEnabled(env, harnessOf(env))
 
 /**
  * Where records are sent: sets the `origin` remote of the repository, making the repository first.
@@ -173,12 +304,44 @@ export const setRemote = (
     rmSync(join(folder, SYNCED_FILE), { force: true })
   })
 
-/** The `origin` URL with any credential removed, or undefined when there is no remote. */
+/**
+ * A remote URL without the credentials it may carry (the text before the last `@` of the
+ * authority).
+ */
+const scrub = (url: string): string => url.replace(/\/\/[^/]*@/, "//")
+
+/**
+ * Every URL git would use for `origin`, fetching and pushing, as configured and with `insteadOf`
+ * rewrites applied: `remote get-url --all` and `--push --all` list each of several.
+ */
+const urlsOf = (folder: string, env: Env) =>
+  Effect.gen(function* () {
+    const lines = (text: string) => text.split("\n").filter((line) => line !== "")
+    const configured = yield* git(folder, env, ["config", "--get-all", "remote.origin.url"])
+    const fetching = yield* git(folder, env, ["remote", "get-url", "--all", "origin"])
+    const pushing = yield* git(folder, env, ["remote", "get-url", "--push", "--all", "origin"])
+    return {
+      configured: lines(configured.stdout),
+      all: [
+        ...new Set([
+          ...lines(configured.stdout),
+          ...lines(fetching.stdout),
+          ...lines(pushing.stdout),
+        ]),
+      ],
+      shown: [...new Set([...lines(fetching.stdout), ...lines(pushing.stdout)])],
+    }
+  })
+
+/**
+ * The `origin` URLs with any credential removed (several are joined), or undefined when there is no
+ * remote.
+ */
 export const remoteOf = (folder: string, env: Readonly<Record<string, string | undefined>>) =>
   existsSync(join(folder, ".git"))
-    ? git(folder, env, ["remote", "get-url", "origin"]).pipe(
-        Effect.map(({ code, stdout }) =>
-          code === 0 && stdout !== "" ? stdout.replace(/\/\/[^/@]*@/, "//") : undefined,
+    ? urlsOf(folder, env).pipe(
+        Effect.map(({ shown: urls }) =>
+          urls.length === 0 ? undefined : urls.map((url) => clean(scrub(url), 200)).join(", "),
         ),
       )
     : Effect.succeed(undefined)
@@ -190,14 +353,26 @@ interface RunFile {
   readonly path: string
 }
 
+/** The run files below the events folder and what was left out of the list. */
+interface RunFiles {
+  readonly files: ReadonlyArray<RunFile>
+  /**
+   * What was skipped for the limits of {@link MAX_RUN_FILES}, {@link MAX_MACHINES} and
+   * {@link MAX_FILE_BYTES}.
+   */
+  readonly warnings: ReadonlyArray<string>
+}
+
 /**
  * The run files below the events folder, oldest day first within each machine: the flat day files
  * an older version wrote (the {@link LEGACY_MACHINE}'s) and one folder of day files for each
- * machine. Only regular files and folders are listed, so a link in the folder is never followed.
+ * machine. Only regular files and folders are listed, so a link in the folder is never followed. A
+ * folder beyond the limits and a file over {@link MAX_FILE_BYTES} are left out with a warning, so a
+ * remote cannot make a reader load without bound.
  */
-const runFiles = (folder: string): ReadonlyArray<RunFile> => {
+const scanRunFiles = (folder: string): RunFiles => {
   const events = join(folder, EVENTS_FOLDER)
-  if (!existsSync(events)) return []
+  if (!existsSync(events)) return { files: [], warnings: [] }
   const entries = readdirSync(events, { withFileTypes: true })
   const flat = entries
     .filter((entry) => entry.isFile() && entry.name.endsWith(".jsonl"))
@@ -206,21 +381,34 @@ const runFiles = (folder: string): ReadonlyArray<RunFile> => {
       name: entry.name,
       path: join(events, entry.name),
     }))
-  const owned = entries
+  const machines = entries
     .filter((entry) => entry.isDirectory() && isMachineId(entry.name))
-    .flatMap((entry) =>
-      readdirSync(join(events, entry.name), { withFileTypes: true })
-        .filter((file) => file.isFile() && file.name.endsWith(".jsonl"))
-        .map((file) => ({
-          machine: entry.name,
-          name: file.name,
-          path: join(events, entry.name, file.name),
-        })),
-    )
-  return [...flat, ...owned].toSorted(
+    .toSorted((a, b) => a.name.localeCompare(b.name))
+  const owned = machines.slice(0, MAX_MACHINES).flatMap((entry) =>
+    readdirSync(join(events, entry.name), { withFileTypes: true })
+      .filter((file) => file.isFile() && file.name.endsWith(".jsonl"))
+      .map((file) => ({
+        machine: entry.name,
+        name: file.name,
+        path: join(events, entry.name, file.name),
+      })),
+  )
+  const sorted = [...flat, ...owned].toSorted(
     (a, b) => a.machine.localeCompare(b.machine) || a.name.localeCompare(b.name),
   )
+  const kept = sorted.slice(0, MAX_RUN_FILES)
+  const left = sorted.length - kept.length + Math.max(0, machines.length - MAX_MACHINES)
+  const large = kept.filter(({ path }) => sizeOf(path) > MAX_FILE_BYTES)
+  return {
+    files: kept.filter((file) => !large.includes(file)),
+    warnings: [
+      ...(left > 0 ? [tooMany(left)] : []),
+      ...large.map(({ machine, name, path }) => tooLarge(`${machine}/${name}`, sizeOf(path))),
+    ],
+  }
 }
+
+const runFiles = (folder: string): ReadonlyArray<RunFile> => scanRunFiles(folder).files
 
 /**
  * The outcome of the last sync, kept in {@link PUSH_FILE}: when it ran and what it did. A push to
@@ -275,23 +463,37 @@ export interface TelemetryStatus {
   readonly uncommitted: number
   readonly remote: string | undefined
   readonly lastSync: SyncOutcome | undefined
+  /** Things worth a look: a config that cannot be read, and run files skipped for their size. */
+  readonly warnings: ReadonlyArray<string>
 }
+
+/** The lines of a run file that are read: not blank, and not longer than {@link MAX_LINE_CHARS}. */
+const readLines = (path: string): ReadonlyArray<string> =>
+  readFileSync(path, "utf8")
+    .split("\n")
+    .filter((line) => line !== "" && line.length <= MAX_LINE_CHARS)
 
 /** Reads the status of the telemetry folder; a folder that does not exist yet has no runs. */
 export const statusOf = (folder: string, env: Env) =>
   Effect.gen(function* () {
-    const files = runFiles(folder)
+    const { files, warnings } = scanRunFiles(folder)
     const id = yield* readMachineId(folder)
-    const linesOf = (list: ReadonlyArray<RunFile>) =>
-      list.flatMap((file) => readFileSync(file.path, "utf8").split("\n").filter(Boolean))
-    const own = files.filter(({ machine }) => machine === id)
-    const last = yield* Effect.try(
-      () => JSON.parse(linesOf(own.length > 0 ? own : files).at(-1) ?? "") as { at: string },
-    ).pipe(Effect.orElseSucceed((): { at: string } | undefined => undefined))
+    const read = yield* Effect.forEach(files, (file) =>
+      Effect.try(() => readLines(file.path)).pipe(
+        Effect.orElseSucceed((): ReadonlyArray<string> => []),
+        Effect.map((lines) => ({ machine: file.machine, lines })),
+      ),
+    )
+    const own = read.filter(({ machine }) => machine === id)
+    const newest = (own.length > 0 ? own : read).flatMap(({ lines }) => lines).at(-1) ?? ""
+    const last = yield* Effect.try(() => JSON.parse(newest) as { at: string }).pipe(
+      Effect.orElseSucceed((): { at: string } | undefined => undefined),
+    )
     const repository = existsSync(join(folder, ".git"))
     const dirty = repository
       ? (yield* git(folder, env, ["status", "--porcelain", "--", EVENTS_FOLDER])).stdout
       : ""
+    const problem = yield* telemetryConfigProblem(env)
     return {
       recording: yield* recordingAllowed(folder, env),
       folder,
@@ -299,12 +501,13 @@ export const statusOf = (folder: string, env: Env) =>
         id === undefined ? undefined : { id, name: (yield* telemetryMachineName(env)) ?? id },
       machines: new Set(files.map(({ machine }) => machine)).size,
       autosync: yield* telemetryAutosync(env, harnessOf(env)),
-      runs: linesOf(files).length,
+      runs: read.reduce((total, { lines }) => total + lines.length, 0),
       lastRun: last?.at,
       repository,
       uncommitted: repository ? dirty.split("\n").filter(Boolean).length : files.length,
       remote: yield* remoteOf(folder, env),
       lastSync: yield* readOutcome(folder),
+      warnings: [...(problem === undefined ? [] : [problem]), ...warnings],
     } satisfies TelemetryStatus
   })
 
@@ -381,7 +584,7 @@ const clean = (text: string, limit = 300): string =>
     .slice(0, limit)
 
 /** A remote URL for a message, without the credentials it may carry. */
-const shown = (url: string): string => clean(url, 120).replace(/\/\/[^/@]*@/, "//")
+const shown = (url: string): string => clean(scrub(url), 120)
 
 const TIMED_OUT = { code: -1, stdout: "", stderr: "timed out" }
 
@@ -402,19 +605,14 @@ const remoteGit = (folder: string, env: Env, args: ReadonlyArray<string>) =>
 
 /**
  * The URL of `origin` as configured, after checking every URL git would use for it (as configured,
- * with `insteadOf` rewrites applied, and for a push) against {@link remoteProblem}: a remote set by
- * other means than `telemetry remote`, or rewritten by a git config, is held to the same rule
- * before anything is fetched, pushed or asked of GitHub.
+ * with `insteadOf` rewrites applied, and for a push, each of several) against {@link remoteProblem}:
+ * a remote set by other means than `telemetry remote`, or rewritten by a git config, is held to the
+ * same rule before anything is fetched, pushed or asked of GitHub.
  */
 const checkedRemote = (folder: string, env: Env) =>
   Effect.gen(function* () {
-    const configured = (yield* git(folder, env, ["config", "--get", "remote.origin.url"])).stdout
-    const urls = [
-      configured,
-      (yield* git(folder, env, ["remote", "get-url", "origin"])).stdout,
-      (yield* git(folder, env, ["remote", "get-url", "--push", "origin"])).stdout,
-    ]
-    for (const url of urls) {
+    const { configured, all } = yield* urlsOf(folder, env)
+    for (const url of all) {
       const problem = remoteProblem(url)
       if (problem !== undefined)
         return yield* new TelemetryFailed({
@@ -422,24 +620,97 @@ const checkedRemote = (folder: string, env: Env) =>
           detail: `${shown(url)} is not an allowed remote: ${problem}`,
         })
     }
-    return configured
+    return configured[0] ?? ""
   })
 
+/** The paths a merge may leave for the sync to settle: a machine's run file or its `meta.json`. */
+const RUN_PATH = /^events\/(?:[0-9a-f]{12}\/)?[^/\0]+\.jsonl$/
+const META_PATH = /^events\/([0-9a-f]{12})\/meta\.json$/
+
 /**
- * Names in the telemetry folder that the folder keeps for itself; a remote whose `main` holds one
- * at its top level would write it here at a merge (`off` would stop recording), so it is refused.
+ * The lines both sides of a conflicted run file hold, each once, in time order. A run file is
+ * append-only, so a conflict only means that both sides hold lines the other lacks (a squash or
+ * rebase merge of a machine's branch re-created its files without the history this machine has),
+ * and a line that is in both is the same record. Each line starts with the time of its run, so
+ * sorting orders them, and both machines settle on the same bytes, which keeps later merges clean.
  */
-const RESERVED = new Set([OFF_FILE, SYNCED_FILE, MACHINE_FILE, PUSH_FILE])
+const unionOfLines = (ours: string, theirs: string): string => {
+  const lines = [
+    ...new Set([...ours.split("\n"), ...theirs.split("\n")].filter((line) => line.trim() !== "")),
+  ].toSorted()
+  return lines.length === 0 ? "" : `${lines.join("\n")}\n`
+}
+
+/**
+ * Settles what a merge left conflicted, when every conflicted path is one the sync can settle
+ * without losing a record: a run file takes the union of both sides' lines ({@link unionOfLines}),
+ * and a machine's `meta.json` takes this machine's own file for itself and the remote's for another
+ * machine. Fails with the paths it cannot settle (anything else, such as a folder where a file is
+ * expected), leaving the merge for the caller to abort.
+ */
+const settleConflicts = (folder: string, env: Env, machine: string) =>
+  Effect.gen(function* () {
+    const listed = yield* gitOk("merge", folder, env, [
+      "diff",
+      "--name-only",
+      "--diff-filter=U",
+      "-z",
+    ])
+    const paths = listed.split("\0").filter((path) => path !== "")
+    const unsettled = paths.filter((path) => !RUN_PATH.test(path) && !META_PATH.test(path))
+    if (paths.length === 0 || unsettled.length > 0) return false
+    for (const path of paths) {
+      const meta = META_PATH.exec(path)
+      if (meta !== null) {
+        yield* gitOk("merge", folder, env, [
+          "checkout",
+          meta[1] === machine ? "--ours" : "--theirs",
+          "--",
+          path,
+        ])
+        yield* gitOk("merge", folder, env, ["add", "--", path])
+        continue
+      }
+      const stage = (number: 2 | 3) =>
+        git(folder, env, ["cat-file", "-s", `:${number}:${path}`]).pipe(
+          Effect.flatMap((size) =>
+            size.code !== 0
+              ? Effect.succeed("")
+              : Number(size.stdout) > MAX_FILE_BYTES
+                ? Effect.fail(
+                    new TelemetryFailed({
+                      step: "merge",
+                      detail: tooLarge(path, Number(size.stdout)),
+                    }),
+                  )
+                : git(folder, env, ["show", `:${number}:${path}`]).pipe(
+                    Effect.map((shownFile) => shownFile.stdout),
+                  ),
+          ),
+        )
+      const merged = unionOfLines(yield* stage(2), yield* stage(3))
+      yield* Effect.try({
+        try: () => writeFileSync(join(folder, path), merged),
+        catch: (cause) => new TelemetryFailed({ step: "merge", detail: String(cause) }),
+      })
+      yield* gitOk("merge", folder, env, ["add", "--", path])
+    }
+    return true
+  })
 
 /**
  * Brings the remote's `main` into this repository: fetches it and merges it. Machines write
  * different files, so the merge is a plain one, and unrelated histories (two machines that each
- * made their own repository) are joined. A remote without a `main` yet has nothing to bring. A
- * merge that conflicts is aborted, so the folder stays as it was, and the sync fails with the
- * reason. Links are never made in the working tree (`core.symlinks=false`), so a link a remote
- * holds becomes a plain file that no reader follows.
+ * made their own repository, or a machine whose branch the remote squashed into `main`) are joined.
+ * Conflicts that can only be two copies of one append-only file are settled ({@link
+ * settleConflicts}); any other conflict aborts the merge, so the folder stays as it was, and the
+ * sync fails with the reason. A remote without a `main` yet has nothing to bring. Only the events
+ * folder of the remote is ever written to the working tree (see {@link IDENTITY}): its other
+ * top-level files stay in git's objects, whatever their names. Links are never made in the working
+ * tree (`core.symlinks=false`), so a link a remote holds becomes a plain file that no reader
+ * follows.
  */
-const integrate = (folder: string, env: Env) =>
+const integrate = (folder: string, env: Env, machine: string) =>
   Effect.gen(function* () {
     const fetched = yield* remoteGit(folder, env, [
       "fetch",
@@ -453,16 +724,7 @@ const integrate = (folder: string, env: Env) =>
       if (/couldn't find remote ref/i.test(fetched.stderr)) return
       return yield* new TelemetryFailed({ step: "fetch", detail: clean(fetched.stderr) })
     }
-    const top = yield* gitOk("ls-tree", folder, env, ["ls-tree", "-z", "--name-only", TRACKING])
-    const reserved = top.split("\0").filter((name) => RESERVED.has(name))
-    if (reserved.length > 0)
-      return yield* new TelemetryFailed({
-        step: "merge",
-        detail: `the remote's ${BRANCH} holds ${reserved.join(", ")} at its top level, which the telemetry folder keeps for itself`,
-      })
     const merged = yield* git(folder, env, [
-      "-c",
-      "core.symlinks=false",
       "merge",
       "-q",
       "--no-edit",
@@ -473,6 +735,17 @@ const integrate = (folder: string, env: Env) =>
       TRACKING,
     ])
     if (merged.code === 0) return
+    const settled = yield* settleConflicts(folder, env, machine).pipe(
+      Effect.flatMap((ok) =>
+        ok
+          ? gitOk("merge", folder, env, ["commit", "-q", "--no-edit", "--no-verify"]).pipe(
+              Effect.as(true),
+            )
+          : Effect.succeed(false),
+      ),
+      Effect.catch(() => Effect.succeed(false)),
+    )
+    if (settled) return
     yield* git(folder, env, ["merge", "--abort"])
     return yield* new TelemetryFailed({
       step: "merge",
@@ -481,20 +754,9 @@ const integrate = (folder: string, env: Env) =>
   })
 
 /** Runs `gh` with prompts and update notices off; a `gh` that cannot be started reads as exit -2. */
-const gh = (folder: string, env: Env, args: ReadonlyArray<string>) =>
-  spawn("gh", args, {
-    cwd: folder,
-    env: { ...gitEnvironment(env), GH_PROMPT_DISABLED: "1", GH_NO_UPDATE_NOTIFIER: "1" },
-  }).pipe(
-    Effect.map(({ code, stdout, stderr }) => ({
-      code,
-      stdout: new TextDecoder().decode(stdout).trim(),
-      stderr: stderr.trim(),
-    })),
+const gh = (env: Env, args: ReadonlyArray<string>) =>
+  runProgram("gh", env, args, { GH_PROMPT_DISABLED: "1", GH_NO_UPDATE_NOTIFIER: "1" }).pipe(
     Effect.timeoutOrElse({ duration: REMOTE_TIMEOUT, orElse: () => Effect.succeed(TIMED_OUT) }),
-    Effect.catchDefect(() =>
-      Effect.succeed({ code: -2, stdout: "", stderr: "gh could not be started" }),
-    ),
   )
 
 // GitHub's replies carry many fields; only the address of the page is read, and only a pull request
@@ -517,14 +779,14 @@ const pullRequest = (
   label: string,
 ) =>
   Effect.gen(function* () {
-    const signedIn = yield* gh(folder, env, ["auth", "status", "--hostname", "github.com"])
+    const signedIn = yield* gh(env, ["auth", "status", "--hostname", "github.com"])
     if (signedIn.code !== 0)
       return {
         note: `no pull request opened: gh is not installed or not signed in to github.com (run gh auth login); open one from ${branch} to ${BRANCH}`,
       }
     const slug = `${repository.owner}/${repository.name}`
     const head = encodeURIComponent(`${repository.owner}:${branch}`)
-    const open = yield* gh(folder, env, [
+    const open = yield* gh(env, [
       "api",
       "--hostname",
       "github.com",
@@ -539,7 +801,7 @@ const pullRequest = (
           )
         : undefined
     if (existing !== undefined) return { pullRequest: existing.html_url }
-    const created = yield* gh(folder, env, [
+    const created = yield* gh(env, [
       "api",
       "--hostname",
       "github.com",
@@ -617,7 +879,7 @@ const publish = (folder: string, env: Env, machine: string, label: string) =>
   Effect.gen(function* () {
     const remote = yield* checkedRemote(folder, env)
     for (let left = ATTEMPTS; left > 0; left -= 1) {
-      yield* integrate(folder, env)
+      yield* integrate(folder, env, machine)
       const pushed = yield* remoteGit(folder, env, [
         "push",
         "-q",

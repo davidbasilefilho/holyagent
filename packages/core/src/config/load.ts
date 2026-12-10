@@ -87,7 +87,6 @@ const USER_ONLY: ReadonlyArray<ReadonlyArray<string>> = [
   ["telemetry"],
   ["claude", "telemetry"],
   ["pi", "telemetry"],
-  ["codex", "telemetry"],
 ]
 
 /**

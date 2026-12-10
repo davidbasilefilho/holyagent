@@ -7808,7 +7808,12 @@ var FEATURE_PACKAGES = Object.fromEntries(CAPABILITIES.flatMap((capability) => {
   return first === undefined ? [] : [[capability.feature, first]];
 }));
 
+var CREDENTIAL_PREFIX = /^(?:(?:sk|pk|rk)-|gh[pousr]_|github_pat_|xox[a-z]-|(?:AKIA|ASIA)[A-Z0-9]{12}|AIza|eyJ)/i;
+var OPAQUE_RUN = /[A-Za-z0-9]{24,}/;
+var looksLikeCredential = (value) => CREDENTIAL_PREFIX.test(value) || OPAQUE_RUN.test(value);
+
 var MACHINE_NAME = /^[A-Za-z0-9][A-Za-z0-9 ._-]{0,39}$/;
+var isMachineName = (value) => MACHINE_NAME.test(value) && !looksLikeCredential(value);
 
 var defaulted = (schema, value) => schema.pipe(withDecodingDefaultKey(succeed5(value)));
 var VcsSettings = Struct({
@@ -7877,7 +7882,7 @@ var CAPABILITY_FIELDS = Object.fromEntries(CAPABILITIES.map((capability) => [cap
 var TelemetrySettings = Struct({
   enable: defaulted(Enabled, true),
   autosync: defaulted(Enabled, false),
-  machineName: optionalKey2(String5.check(isPattern2(MACHINE_NAME)))
+  machineName: optionalKey2(String5.check(isPattern2(MACHINE_NAME), makeFilter2((name) => isMachineName(name) ? undefined : "a machine name must not look like a credential")))
 });
 var TelemetryOverride = Struct({
   enable: optionalKey2(Enabled),
@@ -7969,13 +7974,11 @@ var RoutingSettings = Struct({
   maxAgeDays: Int.check(isBetween({ minimum: 1, maximum: 365 }))
 });
 var ClaudeSection = defaulted(Struct(INTEGRATION_OVERRIDES), {});
-var CodexSection = defaulted(Struct(INTEGRATION_OVERRIDES), {});
 var Config = Struct({
   vcs: defaulted(VcsSettings, {}),
   telemetry: defaulted(TelemetrySettings, {}),
   pi: PiSection,
   claude: ClaudeSection,
-  codex: CodexSection,
   routing: optionalKey2(RoutingSettings)
 });
 var ConfigFile = toEncoded2(Config);
