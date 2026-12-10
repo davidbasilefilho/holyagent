@@ -352,6 +352,24 @@ describe("the compaction line of the SessionStart hook", () => {
     expect(await Effect.runPromise(setupNotice(env()))).toBeUndefined()
   })
 
+  test("adds no setup line for an effort or model of the user's own", async () => {
+    await complete({})
+    const file = userFile()
+    const written = (await Bun.file(file).json()) as object
+    await writeFile(
+      file,
+      JSON.stringify({
+        ...written,
+        modelSettings: {
+          "claude-opus-5-5": { effortLevel: "max" },
+          "claude-fable-5-2": { autoCompactWindow: 400000 },
+          "claude-sonnet-5-5": { effortLevel: "low" },
+        },
+      }),
+    )
+    expect(await Effect.runPromise(setupNotice(env()))).toBeUndefined()
+  })
+
   test.each([
     [
       "a larger per-model window",

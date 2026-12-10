@@ -20958,7 +20958,7 @@ var replaceJsonObject = (path, value, options, snapshot) => gen2(function* () {
     return true;
   }).pipe(onError2(() => ignore2(fileOperation(temporary, "remove", () => fs.rm(temporary, { force: true })))));
 });
-var place = (node, path, depth, wanted) => {
+var place = (node, path, depth, wanted, overwrite) => {
   const key = path[depth];
   const reported = path.slice(0, depth + 1).join(".");
   const current = node[key];
@@ -20969,20 +20969,26 @@ var place = (node, path, depth, wanted) => {
         { path: reported, status: "added", value: wanted, wanted }
       ];
     }
-    const status = equals(current, wanted) ? "present" : "kept";
-    return [node, { path: reported, status, value: current, wanted }];
+    if (equals(current, wanted))
+      return [node, { path: reported, status: "present", value: current, wanted }];
+    if (overwrite)
+      return [
+        { ...node, [key]: wanted },
+        { path: reported, status: "replaced", value: wanted, wanted, previous: current }
+      ];
+    return [node, { path: reported, status: "kept", value: current, wanted }];
   }
   if (current !== undefined && !isJsonObject2(current)) {
     return [node, { path: reported, status: "kept", value: current, wanted }];
   }
-  const [child, entry] = place(current ?? {}, path, depth + 1, wanted);
+  const [child, entry] = place(current ?? {}, path, depth + 1, wanted, overwrite);
   return [child === current ? node : { ...node, [key]: child }, entry];
 };
 var applyDefaults = (existing, defaults) => {
   let merged = existing;
   const entries = new Map;
-  for (const { path, value } of defaults) {
-    const [next, entry] = place(merged, path, 0, value);
+  for (const { path, value, overwrite } of defaults) {
+    const [next, entry] = place(merged, path, 0, value, overwrite === true);
     merged = next;
     if (!entries.has(entry.path))
       entries.set(entry.path, entry);
@@ -22748,11 +22754,15 @@ var COMPACT_PERCENT_VARIABLE = "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE";
 var COMPACT_WINDOW_VARIABLE = "CLAUDE_CODE_AUTO_COMPACT_WINDOW";
 var COMPACT_PERCENT = "97";
 var LEGACY_ROOT_MODEL = "claude-opus-5-5";
-var ROOT_EFFORT_MODELS = ["claude-opus-5-5", "claude-fable-5-2"];
-var ROOT_EFFORT = "high";
-var ROOT_EFFORT_DEFAULTS = ROOT_EFFORT_MODELS.map((model) => ({
+var ROOT_EFFORTS = {
+  "claude-opus-5-5": "high",
+  "claude-fable-5-2": "high",
+  "claude-sonnet-5-5": "xhigh"
+};
+var ROOT_EFFORT_DEFAULTS = Object.entries(ROOT_EFFORTS).map(([model, effort]) => ({
   path: ["modelSettings", model, "effortLevel"],
-  value: ROOT_EFFORT
+  value: effort,
+  overwrite: true
 }));
 var withoutClearedEffort = (settings, defaults) => {
   const models = settings["modelSettings"];
@@ -22801,7 +22811,7 @@ var compactionKept = fn2("compactionKept")(function* (env, file) {
 });
 var compactionNote = (answerWith) => hint(`compaction: recommended autoCompactWindow ${COMPACT_WINDOW} and env.${COMPACT_PERCENT_VARIABLE} ${COMPACT_PERCENT}, not written to the shared project settings that every collaborator reads; ${answerWith}`);
 var gitNote = (answerWith) => hint(`includeGitInstructions: recommended false, not answered yet (HolyAgent's root carries its own git rules, and Claude Code's add co-author lines and a second set); ${answerWith}`);
-var describe3 = ({ path, status, value, wanted }) => {
+var describe3 = ({ path, status, value, wanted, previous }) => {
   switch (status) {
     case "added":
       return `+ ${path}: added ${show3(value)}`;
@@ -22809,6 +22819,8 @@ var describe3 = ({ path, status, value, wanted }) => {
       return `= ${path}: already ${show3(value)}`;
     case "kept":
       return `~ ${path}: kept ${show3(value)} (recommended ${show3(wanted)})`;
+    case "replaced":
+      return `~ ${path}: replaced ${show3(previous)} with ${show3(value)}`;
   }
 };
 var RETIRED_WINDOW = {
@@ -22848,15 +22860,16 @@ var mergeUserSettings = fn2("mergeUserSettings")(function* (options) {
   const shared = options.shared === true;
   const answer = options.choices?.compaction;
   const compaction = shared || answer === "keep" ? answer : undefined;
-  const defaults = withoutClearedEffort(retirement.settings, userSettingsDefaults(options.subagentCacheTtl, options.choices, options.cloud === true, shared));
+  const defaults = userSettingsDefaults(options.subagentCacheTtl, options.choices, options.cloud === true, shared);
   const { merged, entries } = applyDefaults(retirement.settings, defaults);
-  const names = new Set(entries.filter((entry) => entry.status === "added").map((entry) => entry.path));
-  const added = names.size;
+  const names = new Set(entries.filter((entry) => entry.status === "added" || entry.status === "replaced").map((entry) => entry.path));
+  const added = entries.filter((entry) => entry.status === "added").length;
+  const replaced = names.size - added;
   const removed = retirement.removed ? 1 : 0;
-  if (added + removed > 0 && !options.dryRun) {
+  if (added + replaced + removed > 0 && !options.dryRun) {
     yield* readRecorded(env, file);
     yield* writeJsonObject(file, merged);
-    yield* addRecorded(env, file, defaults.filter(({ path }) => names.has(path.join("."))));
+    yield* addRecorded(env, file, defaults.filter(({ path }) => names.has(path.join("."))).map(({ path, value }) => ({ path, value })));
   }
   if (retirement.forget && !options.dryRun) {
     yield* removeRecorded(env, file, [RETIRED_WINDOW.path]);
@@ -22873,6 +22886,7 @@ var mergeUserSettings = fn2("mergeUserSettings")(function* (options) {
   ] : shared && compaction === undefined && options.recommend !== false && (yield* compactionQuestionOpen(env, file, read)) ? [compactionNote("answer with --compaction apply|keep")] : [];
   const changes = [
     ...added > 0 ? [options.dryRun ? `add ${added}` : `added ${added}`] : [],
+    ...replaced > 0 ? [options.dryRun ? `replace ${replaced}` : `replaced ${replaced}`] : [],
     ...removed > 0 ? [options.dryRun ? `remove ${removed}` : `removed ${removed}`] : []
   ].join(", ");
   const summary = changes === "" ? "no changes" : options.dryRun ? `dry run: would ${changes}, nothing written` : changes;
