@@ -1,0 +1,58 @@
+{
+  "id": "assignment-0mxhxzig6-uz2w",
+  "intentId": "intent-0mxhui2eh-csmc",
+  "intentRevision": 2,
+  "roleTask": "Worker.implementation",
+  "slug": "apply-the-maintainer-s-0-4-6-routing",
+  "objective": "Apply the maintainer's 0.4.6 routing decisions: the eight GPT-6.2 Sol code routes at medium, and every route's effort capped at xhigh.",
+  "state": "Ready",
+  "scope": [
+    "Worktree /home/user/holyagent-feat-routing (branch feat/routing-effort-046 from dev): packages/core/src/pi/*/routes.ts and wherever else routes are declared (Kimi included), packages/core/src/pi/role-evidence.ts, docs/routing-evidence.md (its generated tables come from the build), packages/runtime/tests/routing-*.ts. Work only in that worktree."
+  ],
+  "constraints": [
+    "Decision 1 (maintainer, 2026-12-10): on the Codex route table (native Codex and Pi provider openai-codex), Explorer.trace, Worker.implementation, Worker.integration, Worker.debugging, Reviewer.code, Reviewer.testing, Reviewer.audit and Reviewer.security go from xhigh to medium, as the documented heavy rule gives (FrontierCode 2.0: medium 38.29, xhigh 39.78, inside the 2-point near-tie; MyPriors cost 0.0199695 vs 0.0379498 per task). root, Worker.visual and Reviewer.visual stay xhigh because their own boards (E7/E8, E5/E6) have rows only at max, so 'no data, no change' applies; document that reason in docs/routing-evidence.md and replace the 'left for 0.4.6' test with one that pins this outcome.",
+    "Decision 2 (maintainer's standing rule): effort is capped at xhigh on every route of every harness and profile. Routes at max today (MiniMax M4 and OpenCode Go MiniMax M4 heavy roles, GLM-5.4 on zai and OpenCode Go, Kimi) drop to the highest level each model runs at or below xhigh: xhigh where the model has it (MiniMax M4), high where Pi maps only high and max (GLM, Kimi). Add a test that fails if any route of any provider or profile (fast included) exceeds xhigh. Routing data rows are not edited: only route choices and their documentation.",
+    "Follow AGENTS.md (Effect and tagged errors, Schema at boundaries, Bun APIs, JSDoc on exports). Native mise is at /root/.local/bin/mise: export PATH=/root/.local/bin:$PATH, then run gates as bunx --no-install mise run <task> (targeted bun test while working; mise run verify once at the end; mise run build after source changes, whose generated dist output you may leave changed). Dependencies are installed. Make no commits and no git writes; report changed paths."
+  ],
+  "criteria": [
+    {
+      "text": "The eight Sol code routes run at medium; root and the two visual Sol routes stay xhigh with the documented reason",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "No route of any harness, provider or profile runs above xhigh",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Tests pin both decisions and fail without the change",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "docs/routing-evidence.md and route comments match the tables; mise run verify passes",
+      "blocking": true,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [
+    "diff-file",
+    "verify-log"
+  ],
+  "ownershipPaths": [
+    "packages/core/src/pi",
+    "packages/runtime/tests/routing-evidence.test.ts",
+    "packages/runtime/tests/routing-quality.test.ts",
+    "docs/routing-evidence.md"
+  ],
+  "operationalResources": [
+    {
+      "kind": "local-path",
+      "target": "/home/user/holyagent-feat-routing/packages/integrations"
+    }
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-12-10T19:20:36.391Z"
+}
