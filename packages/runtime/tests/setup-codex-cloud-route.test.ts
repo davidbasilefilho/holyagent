@@ -207,8 +207,8 @@ describe("setup codex --cloud never prompts", () => {
 })
 
 describe("a failed step in a cloud setup run", () => {
-  // An environment's script stops the environment from starting when it exits non-zero, so a cloud
-  // run reports the failure and exits 0. Outside --cloud the same failure exits 1.
+  // A cloud run must not fail the environment's script over one failed step, so it reports the
+  // failure and exits 0. Outside --cloud the same failure exits 1.
   test("exits 0 with the ! line, the note and the profile written when the ctx7 check fails", async () => {
     await installPrograms(home)
     const result = await publicCli(
