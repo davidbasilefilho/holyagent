@@ -2233,7 +2233,8 @@ export const createExtension =
     // The launcher records a dispatched Assignment's specialist, as the Claude hook does.
     registerLaunchRecord(pi, {
       env,
-      isChild,
+      // A package child that is not a specialist is not the root either, as `isRoot` reads it.
+      isChild: () => isChild() || packageChildName(pi.getSessionName()),
       off: () => held?.gatesOff === true,
       fill: (text) => fillPackageRoot(text, packageRoot, platformPath),
     })

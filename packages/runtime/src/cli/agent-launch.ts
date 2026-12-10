@@ -146,7 +146,12 @@ export const recordedLaunch = (launch: LaunchedAgent): Effect.Effect<string | un
       const { tag } = describeFailure(error)
       const next =
         HAND_BACK[tag] ??
-        `Run \`holyagent-cli assignment record ${id} --agent ${agentId ?? launch.placeholder ?? "<agentId>"}\` yourself.`
+        `Run \`holyagent-cli assignment record ${id} --agent ${agentId ?? launch.placeholder ?? "<agentId>"}\` yourself.` +
+          // A result with no agent id can be a launch that failed without an error (Pi's subagent
+          // package reports an unresolved model that way), and no agent exists to record then.
+          (tag === "AgentIdMissing"
+            ? ` If the launch failed, run \`holyagent-cli assignment record ${id} --failed\` instead.`
+            : "")
       return Effect.succeed(`holyagent: could not record the launch of ${id} (${tag}). ${next}`)
     }),
   )

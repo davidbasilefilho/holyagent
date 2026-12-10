@@ -28239,7 +28239,7 @@ var recordedLaunch = (launch) => {
   });
   return (launch.waitMs === undefined ? attempt : attempt.pipe(timeout2(launch.waitMs))).pipe(catch_2((error) => {
     const { tag } = describeFailure(error);
-    const next = HAND_BACK[tag] ?? `Run \`holyagent-cli assignment record ${id} --agent ${agentId ?? launch.placeholder ?? "<agentId>"}\` yourself.`;
+    const next = HAND_BACK[tag] ?? `Run \`holyagent-cli assignment record ${id} --agent ${agentId ?? launch.placeholder ?? "<agentId>"}\` yourself.` + (tag === "AgentIdMissing" ? ` If the launch failed, run \`holyagent-cli assignment record ${id} --failed\` instead.` : "");
     return succeed6(`holyagent: could not record the launch of ${id} (${tag}). ${next}`);
   }));
 };

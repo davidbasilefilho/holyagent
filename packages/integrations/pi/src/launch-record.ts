@@ -57,7 +57,8 @@ export const registerLaunchRecord = (pi: ExtensionAPI, options: LaunchRecordOpti
     return Effect.runPromise(
       recordedLaunch({
         prompt: input["prompt"],
-        // The launch gate reads the type this way, so a launch it lets through is recorded alike.
+        // The package matches types without regard to case or surrounding space, so a launch it
+        // runs is recorded under the type the Assignment names.
         type: typeof type === "string" ? type.trim().toLowerCase() : type,
         agentId: agent === undefined ? undefined : `pi:${agent}`,
         cwd: resolve(ctx.cwd),

@@ -178,6 +178,9 @@ describe("the launch record", () => {
       expect(note).toContain(
         `holyagent-cli assignment record ${id} --agent pi:<agent-id>\` yourself.`,
       )
+      expect(note).toContain(
+        `If the launch failed, run \`holyagent-cli assignment record ${id} --failed\` instead.`,
+      )
       expect(note).not.toContain("rm -rf")
     }
     // The Assignment is not the project's: the same texts as the hook.

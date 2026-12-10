@@ -162,8 +162,10 @@ export const piContext = (
       undefined,
       closing ?? "",
     )
-  const text = build(state.requirements)
+  // A specialist never gets the requirements: they restate the root's work, whoever calls this.
+  const requirements = role === "specialist" ? undefined : state.requirements
+  const text = build(requirements)
   // A core that leaves no room for even the head of the requirements gets the context it would
   // have without them: the budget holds before the requirements do.
-  return text.length > CONTEXT_BUDGET && state.requirements !== undefined ? build(undefined) : text
+  return text.length > CONTEXT_BUDGET && requirements !== undefined ? build(undefined) : text
 }
