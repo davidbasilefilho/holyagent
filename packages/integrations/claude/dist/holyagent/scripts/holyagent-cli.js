@@ -4,20 +4,29 @@
 import {
   StateMode,
   findCommand
-} from "./chunks/evabke4e.js";
+} from "./chunks/mw6xrxvz.js";
 import {
   StateIo,
   hasCode,
   nativeEnvValue,
   definedEnv,
   homeDirectory
-} from "./chunks/v7nerz33.js";
+} from "./chunks/hnmw4bp0.js";
 import {
+  decodeUnknownEffect,
+  decodeUnknownOption,
+  Literal,
+  Unknown,
+  String2,
+  Struct,
+  Literals,
+  isPattern,
+  fromJsonString,
   RoleTask
-} from "./chunks/6vnetbyr.js";
+} from "./chunks/sxdnw1pp.js";
 import {
   stateDirectory
-} from "./chunks/jjk7mvxy.js";
+} from "./chunks/0n5acqf5.js";
 import"./chunks/rmnb21s6.js";
 import {
   currentTimeMillis,
@@ -96,34 +105,35 @@ import {
   Verbatim,
   Presented,
   Streamed
-} from "./chunks/6nqmgj02.js";
-import"./chunks/zg88h5jg.js";
+} from "./chunks/5btqfzy3.js";
+import"./chunks/4zetbyna.js";
 import {
   inCloudSession,
   providerEnv,
   detectForm
-} from "./chunks/25x490y0.js";
+} from "./chunks/waevc14e.js";
 import {
   Usage
-} from "./chunks/rrw3yrbv.js";
+} from "./chunks/7sz6vvdw.js";
 import {
   OFF_FILE2,
   markerSet2,
   clearMarker2
 } from "./chunks/bd27m906.js";
 import {
-  harnessOf,
-  telemetryFolder,
   remoteProblem,
   commandName,
   recordRun
-} from "./chunks/9v1fyr8x.js";
-import"./chunks/bhr5s6nr.js";
-import"./chunks/db605z7c.js";
+} from "./chunks/2cd51d1g.js";
+import {
+  harnessOf,
+  telemetryFolder
+} from "./chunks/n9rrnh2r.js";
+import"./chunks/0hy1b1bg.js";
 import {
   PI_ROOT_PLACEHOLDER,
   encodeRecord
-} from "./chunks/953g7sb1.js";
+} from "./chunks/jgjgv158.js";
 import"./chunks/6wm1b8am.js";
 import {
   spawn
@@ -131,17 +141,6 @@ import {
 import {
   version
 } from "./chunks/d1r95qg4.js";
-import {
-  decodeUnknownEffect,
-  decodeUnknownOption,
-  Literal,
-  Unknown,
-  String2,
-  Struct,
-  Literals,
-  isPattern,
-  fromJsonString
-} from "./chunks/xr9xmykb.js";
 import {
   isNone,
   isSome,
@@ -1417,7 +1416,7 @@ var CODEX_CLOUD_SETUP = {
       });
     const version = yield* cliVersion(packageManifest);
     if (output !== undefined) {
-      const { exportCodexCloud } = yield* promise(() => import("./chunks/ccs4qj35.js"));
+      const { exportCodexCloud } = yield* promise(() => import("./chunks/qctj1zd0.js"));
       return yield* exportCodexCloud(env, cwd, output, dryRun, version).pipe(mapError(({ message }) => new CodexCloudExportFailure({ message })));
     }
     if (!apply)
@@ -1440,7 +1439,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/5ggaz168.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/59nc39np.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -1814,7 +1813,7 @@ var OVERVIEW_COMMANDS = [
 ];
 
 import { join } from "path";
-var core = () => promise(() => import("./chunks/qd5c15px.js"));
+var core = () => promise(() => import("./chunks/2k4kdbq0.js"));
 var SETTINGS_PERMISSION = "A coding agent must have the user's permission before it changes a setting.";
 var program = (call) => call.surface === "agent" ? "holyagent-cli" : "holyagent";
 var INTEGRATION_HINT = "Choose claude, pi or codex.";
@@ -2264,13 +2263,13 @@ var STATE_COMMANDS = [
   }
 ];
 
-var repository = () => promise(() => import("./chunks/xnkvc18j.js"));
-var settings = () => promise(() => import("./chunks/qd5c15px.js"));
+var repository = () => promise(() => import("./chunks/5wv10egx.js"));
+var settings = () => promise(() => import("./chunks/2k4kdbq0.js"));
 var folderOf = (call) => telemetryFolder(harnessOf(call.env), call.env, Bun.main);
 var marker = () => promise(() => import("./chunks/ra7k3hd2.js"));
 var reporting = () => all([
-  promise(() => import("./chunks/yyvsw73v.js")),
-  promise(() => import("./chunks/1mscwba0.js"))
+  promise(() => import("./chunks/aac1fsj2.js")),
+  promise(() => import("./chunks/h6kv7ntc.js"))
 ]);
 var AUTOSYNC_COMMAND = "holyagent settings set telemetry.autosync true";
 var topOf = (call) => gen(function* () {
@@ -2335,9 +2334,9 @@ var TELEMETRY_SUBCOMMANDS = [
       const top = yield* topOf(call);
       const [{ loadRecords }, report] = yield* reporting();
       const folder = folderOf(call);
-      const { readMachineId } = yield* promise(() => import("./chunks/85cdr3my.js"));
-      const { telemetryMachineName } = yield* promise(() => import("./chunks/e9ytc4n5.js"));
-      const id = yield* readMachineId(folder);
+      const { readMachineId, sharedMachineFile } = yield* promise(() => import("./chunks/r6t8j68f.js"));
+      const { telemetryMachineName } = yield* promise(() => import("./chunks/41601fn6.js"));
+      const id = yield* readMachineId(folder, sharedMachineFile(call.env));
       const self = id === undefined ? undefined : { id, name: (yield* telemetryMachineName(call.env)) ?? id };
       const loaded = yield* loadRecords(folder, self);
       const wanted = stringFlag(call.args, "machine");
@@ -2364,8 +2363,8 @@ var TELEMETRY_SUBCOMMANDS = [
     summary: "Set the git remote the recorded runs are pushed to; nothing leaves this machine before this is run",
     notes: [
       "the URL is https://host/path (no username, password, query or fragment), ssh://[user@]host[:port]/path or user@host:path; file://, http://, git:// and local paths are refused; the push uses your own ssh key or git credential helper",
-      "the records of every machine that shares the remote are merged on `main` without conflicts, because each machine writes only its own folder; if `main` refuses a direct push, the records go to `machines/<id>` and, on github.com with an authenticated gh, a pull request is opened",
-      "nothing is sent in the background until you opt in with `holyagent settings set telemetry.autosync true` (then at most once an hour, from the start of a session); `telemetry sync` shares now"
+      "the records of every machine that shares the remote are merged on `main` without conflicts, because each machine writes only its own folder; if `main` refuses a direct push, the records go to `machines/<id>` (`machines/<id>-pi` or `machines/<id>-codex` for those harnesses) and, on github.com with an authenticated gh, a pull request is opened",
+      "nothing is sent in the background until you opt in with `holyagent settings set telemetry.autosync true` (then at most once an hour: from the start of a session in Claude Code, from the first command run in Pi or Codex); `telemetry sync` shares now"
     ],
     flags: {},
     stateless: true,
@@ -2411,7 +2410,7 @@ var TELEMETRY_SUBCOMMANDS = [
     summary: "Commit the recorded runs to the telemetry repository now and, when a remote is set, merge the remote's main and push; if main refuses the push, push machines/<id> and open a pull request. Works whether or not telemetry.autosync is on",
     notes: [
       "exits 4 when the sync fails (the remote is unreachable, not an allowed remote, or its main conflicts: the merge is then aborted and nothing changes); the outcome is kept and shown by `telemetry`",
-      "with telemetry.autosync on, the hook of a session start does this in the background, at most once an hour"
+      "with telemetry.autosync on, the hook of a session start (Claude Code) or the first command run in Pi or Codex does this in the background, at most once an hour"
     ],
     flags: {},
     stateless: true,
@@ -2440,10 +2439,10 @@ var TELEMETRY_COMMANDS = [
 import { dirname, join as join2 } from "path";
 import { fileURLToPath } from "url";
 var usageModules = () => all([
-  promise(() => import("./chunks/bethrkte.js")),
+  promise(() => import("./chunks/zm197x5j.js")),
   promise(() => import("./chunks/1d9p45fv.js"))
 ]);
-var meterModule = () => promise(() => import("./chunks/nyzgvd7y.js"));
+var meterModule = () => promise(() => import("./chunks/neaxhdwn.js"));
 var piRootOf = (call) => gen(function* () {
   if (call.installedPackageRoot !== undefined)
     return call.installedPackageRoot;

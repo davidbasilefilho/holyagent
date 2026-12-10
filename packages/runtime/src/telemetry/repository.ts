@@ -13,7 +13,7 @@ import { delimiter, dirname, isAbsolute, join, resolve } from "node:path"
 import { spawn } from "@holyagent/core/state/process.ts"
 import { Data, Effect, Option, Schema } from "effect"
 
-import { harnessOf } from "./folder.ts"
+import { type Harness, harnessOf } from "./folder.ts"
 import {
   MAX_FILE_BYTES,
   MAX_LINE_CHARS,
@@ -31,6 +31,7 @@ import {
   LEGACY_MACHINE,
   MACHINE_META_FILE,
   readMachineId,
+  sharedMachineFile,
 } from "./machine.ts"
 import { markerSet } from "./marker.ts"
 import { EVENTS_FOLDER, optedOut, SYNCED_FILE } from "./record.ts"
@@ -70,6 +71,15 @@ const TRACKING = `refs/remotes/origin/${BRANCH}`
 
 /** The folder of branches below which each machine's own branch lives, `machines/<id>`. */
 const BRANCH_PREFIX = "machines/"
+
+/**
+ * The branch that takes a harness's records when `main` refuses them: `machines/<id>` for Claude
+ * Code, and `machines/<id>-<harness>` for Pi and Codex. Every harness of a machine records under
+ * the same id but keeps a repository of its own, and a branch only grows from its own repository's
+ * history, so two repositories must not push to one branch.
+ */
+export const branchOf = (machine: string, harness: Harness): string =>
+  `${BRANCH_PREFIX}${machine}${harness === "claude" ? "" : `-${harness}`}`
 
 /**
  * The variables a git or gh process receives, by upper-cased name (Windows names are not case
@@ -161,8 +171,14 @@ const gitEnvironment = (env: Readonly<Record<string, string | undefined>>, forGh
  * telemetry folder with `git -C`, never inside it, so a program a remote smuggled into the folder
  * is never found by a search of the working directory (Windows looks there first).
  */
-const NEUTRAL_FOLDER =
-  process.platform === "win32" ? (process.env["SystemRoot"] ?? "C:\\Windows") : "/"
+export const neutralFolder = (platform: NodeJS.Platform, env: Env): string =>
+  platform === "win32" ? (env["SystemRoot"] ?? "C:\\Windows") : "/"
+
+const NEUTRAL_FOLDER = neutralFolder(process.platform, process.env)
+
+/** The null device of a platform, which `core.hooksPath` points at so that no hook can run. */
+export const nullDevice = (platform: NodeJS.Platform): string =>
+  platform === "win32" ? "NUL" : "/dev/null"
 
 /**
  * The absolute path of a program found on the absolute entries of the environment's `PATH`, so the
@@ -227,7 +243,7 @@ const IDENTITY = [
   "-c",
   "core.symlinks=false",
   "-c",
-  `core.hooksPath=${process.platform === "win32" ? "NUL" : "/dev/null"}`,
+  `core.hooksPath=${nullDevice(process.platform)}`,
   "-c",
   "core.fsmonitor=false",
   "-c",
@@ -514,7 +530,7 @@ const countLines = (path: string): { readonly count: number; readonly last: stri
 export const statusOf = (folder: string, env: Env) =>
   Effect.gen(function* () {
     const { files, warnings } = scanRunFiles(folder)
-    const id = yield* readMachineId(folder)
+    const id = yield* readMachineId(folder, sharedMachineFile(env))
     const read = yield* Effect.forEach(files, (file) =>
       Effect.try(() => countLines(file.path)).pipe(
         Effect.orElseSucceed(() => ({ count: 0, last: "" })),
@@ -573,39 +589,45 @@ const ADOPTED_FILE = "holyagent-adopted"
 /**
  * Moves the flat `events/<day>.jsonl` files this machine wrote before run files had a folder for
  * each machine into its own folder, once: at the first sync of a version that has machine folders.
- * Nothing has been merged from a remote by then (older versions never fetched), so every flat file
- * is this machine's. The first pass is recorded in `.git/holyagent-adopted`, so a later one never
- * runs: a remote that deletes this machine's `meta.json`, or a lost `machine.json`, cannot make the
- * flat files that arrive from a remote count as this machine's. An existing `meta.json` also means
- * the pass is done. Files that arrive from a remote later stay flat and read as the
- * {@link
- * LEGACY_MACHINE}'s. The old file and the new one are joined when both exist for a day,
- * unless the result would pass {@link MAX_FILE_BYTES}, in which case the flat file stays where it
- * is. Without the move, two machines that each kept a flat file for one day would conflict at their
- * first merge.
+ * Older versions never fetched, so a repository that has not fetched its remote holds only this
+ * machine's flat files, and those move. One that has (its remote-tracking `main` exists) may hold
+ * flat files other machines pushed, and nothing tells them from this machine's own, so none move:
+ * they read as the {@link LEGACY_MACHINE}'s, which is where a machine that lost its `machine.json`
+ * on a version that fetched would otherwise have taken them for its own. The first pass is recorded
+ * in `.git/holyagent-adopted`, so a later one never runs: a remote that deletes this machine's
+ * `meta.json`, or a lost `machine.json`, cannot make the flat files that arrive from a remote count
+ * as this machine's. An existing `meta.json` also means the pass is done. Files that arrive from a
+ * remote later stay flat and read as the `legacy` machine's. The old file and the new one are
+ * joined when both exist for a day, unless the result would pass {@link MAX_FILE_BYTES}, in which
+ * case the flat file stays where it is. Without the move, two machines that each kept a flat file
+ * for one day would conflict at their first merge.
  */
-const adoptFlatFiles = (folder: string, machine: string) =>
-  Effect.try({
-    try: () => {
-      const events = join(folder, EVENTS_FOLDER)
-      const own = join(events, machine)
-      const done = join(folder, ".git", ADOPTED_FILE)
-      if (existsSync(done)) return
-      if (!existsSync(join(own, MACHINE_META_FILE)))
-        for (const entry of readdirSync(events, { withFileTypes: true })) {
-          if (!entry.isFile() || !DAY_FILE.test(entry.name)) continue
-          const source = join(events, entry.name)
-          const target = join(own, entry.name)
-          if (sizeOf(source) + sizeOf(target) > MAX_FILE_BYTES) continue
-          mkdirSync(own, { recursive: true })
-          if (existsSync(target)) {
-            appendFileSync(target, readFileSync(source))
-            rmSync(source)
-          } else renameSync(source, target)
-        }
-      writeFileSync(done, "")
-    },
-    catch: (cause) => new TelemetryFailed({ step: "adopt", detail: String(cause) }),
+const adoptFlatFiles = (folder: string, env: Env, machine: string) =>
+  Effect.gen(function* () {
+    const done = join(folder, ".git", ADOPTED_FILE)
+    if (existsSync(done)) return
+    const fetched =
+      (yield* git(folder, env, ["rev-parse", "--verify", "--quiet", TRACKING])).code === 0
+    yield* Effect.try({
+      try: () => {
+        const events = join(folder, EVENTS_FOLDER)
+        const own = join(events, machine)
+        if (!fetched && !existsSync(join(own, MACHINE_META_FILE)))
+          for (const entry of readdirSync(events, { withFileTypes: true })) {
+            if (!entry.isFile() || !DAY_FILE.test(entry.name)) continue
+            const source = join(events, entry.name)
+            const target = join(own, entry.name)
+            if (sizeOf(source) + sizeOf(target) > MAX_FILE_BYTES) continue
+            mkdirSync(own, { recursive: true })
+            if (existsSync(target)) {
+              appendFileSync(target, readFileSync(source))
+              rmSync(source)
+            } else renameSync(source, target)
+          }
+        writeFileSync(done, "")
+      },
+      catch: (cause) => new TelemetryFailed({ step: "adopt", detail: String(cause) }),
+    })
   })
 
 /**
@@ -916,7 +938,7 @@ const proposeBranch = (
   refusal: string,
 ) =>
   Effect.gen(function* () {
-    const branch = `${BRANCH_PREFIX}${machine}`
+    const branch = branchOf(machine, harnessOf(env))
     const reason = `${BRANCH} refused the push (${clean(refusal, 160)})`
     const pushed = yield* remoteGit(folder, env, [
       "push",
@@ -990,11 +1012,11 @@ export const sync = (folder: string, env: Env) =>
     if (!(yield* recordingAllowed(folder, env)) || runFiles(folder).length === 0)
       return { committed: false, pushed: false } satisfies SyncResult
     yield* ensureRepository(folder, env)
-    const machine = yield* ensureMachineId(folder).pipe(
+    const machine = yield* ensureMachineId(folder, sharedMachineFile(env)).pipe(
       Effect.mapError((error) => new TelemetryFailed({ step: "machine", detail: error.detail })),
     )
     const name = (yield* telemetryMachineName(env)) ?? machine
-    yield* adoptFlatFiles(folder, machine)
+    yield* adoptFlatFiles(folder, env, machine)
     yield* writeMeta(folder, machine, name)
     yield* gitOk("add", folder, env, ["add", "-A", "--", EVENTS_FOLDER])
     const changed =
@@ -1008,7 +1030,9 @@ export const sync = (folder: string, env: Env) =>
         `telemetry: runs up to ${new Date().toISOString()}`,
       ])
     if ((yield* remoteOf(folder, env)) === undefined) return { committed: changed, pushed: false }
-    const label = name === machine ? machine : `${name} (${machine})`
+    const harness = harnessOf(env)
+    const who = name === machine ? machine : `${name} (${machine})`
+    const label = harness === "claude" ? who : `${who}, ${harness}`
     const published = yield* publish(folder, env, machine, label).pipe(
       Effect.tapError((error) =>
         saveOutcome(folder, {

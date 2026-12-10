@@ -9,7 +9,7 @@ import {
   test,
 } from "bun:test"
 import * as nodeFs from "node:fs"
-import { existsSync } from "node:fs"
+import { existsSync, statSync, utimesSync } from "node:fs"
 import { chmod, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -490,6 +490,103 @@ describe("the session-start hook", () => {
     await cli(["telemetry", "remote", sshUrl(join(root, "missing.git"))], "", ssh)
     const result = await cli(["hook", "session-start"], payload, ssh)
     expect(result).toMatchObject({ stderr: "", code: 0 })
+  })
+})
+
+describe("the background sync under Pi and Codex", () => {
+  // Neither has a session-start hook the CLI sees, so the first command a session runs after the
+  // interval starts the sync.
+  const hosts = {
+    pi: {
+      env: () => ({ HOLYAGENT_HOST: "pi", PI_CODING_AGENT_DIR: join(root, "pi-agent") }),
+      folder: () => join(root, "pi-agent", "holyagent", "telemetry"),
+    },
+    codex: {
+      env: () => ({ HOLYAGENT_HOST: "codex", CODEX_HOME: join(root, "codex-home") }),
+      folder: () => join(root, "codex-home", "holyagent", "telemetry"),
+    },
+  } as const
+
+  const autosync = async (on: boolean) => {
+    await mkdir(join(root, ".holyagent"), { recursive: true })
+    await writeFile(
+      join(root, ".holyagent", "config.json"),
+      JSON.stringify({ telemetry: { autosync: on } }),
+    )
+  }
+
+  /**
+   * An ssh stand-in that holds the sync it serves until the gate file exists (and for a minute at
+   * most), so a test can see the run that started the sync end while the sync is still going.
+   */
+  const gatedSsh = async () => {
+    const gate = join(root, "gate")
+    const path = join(root, "gated-ssh")
+    await writeFile(
+      path,
+      `#!/bin/sh\ni=0\nwhile [ ! -e "${gate}" ] && [ $i -lt 1200 ]; do sleep 0.05; i=$((i+1)); done\nfor last; do :; done\nexec sh -c "$last"\n`,
+    )
+    await chmod(path, 0o755)
+    return { gate, env: { GIT_SSH_COMMAND: path } }
+  }
+
+  for (const harness of ["pi", "codex"] as const) {
+    test(`a command run under ${harness} starts it in the background when it is on, and the run does not wait for it`, async () => {
+      const host = hosts[harness]
+      const remote = await bare()
+      const { gate, env } = await gatedSsh()
+      await cli(["telemetry", "remote", sshUrl(remote)], "", { ...host.env(), ...env })
+      await autosync(true)
+      const result = await cli(["telemetry"], "", { ...host.env(), ...env })
+      expect(result).toMatchObject({ stderr: "", code: 0 })
+      // The run has ended while the sync it started is held at the remote: it started one, and the
+      // run did not wait for it.
+      expect(existsSync(join(host.folder(), "synced"))).toBe(true)
+      expect(await git(remote, "log", "--format=%s", "main")).toBe("")
+      await writeFile(gate, "")
+      const deadline = Date.now() + 20_000
+      let pushed = ""
+      while (pushed === "" && Date.now() < deadline) {
+        pushed = await git(remote, "log", "--format=%s", "main")
+        if (pushed === "") await Bun.sleep(100)
+      }
+      expect(pushed).toStartWith("telemetry: runs up to")
+    })
+
+    test(`starts nothing under ${harness} while it is off`, async () => {
+      const host = hosts[harness]
+      await cli(["telemetry"], "", host.env())
+      await autosync(false)
+      await cli(["telemetry"], "", host.env())
+      expect(existsSync(join(host.folder(), "synced"))).toBe(false)
+      expect(existsSync(join(host.folder(), ".git"))).toBe(false)
+    })
+
+    test(`starts at most once an hour under ${harness}`, async () => {
+      const host = hosts[harness]
+      await autosync(true)
+      const marker = join(host.folder(), "synced")
+      await cli(["telemetry"], "", host.env())
+      expect(existsSync(marker)).toBe(true)
+      const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000)
+      utimesSync(marker, minutesAgo(10), minutesAgo(10))
+      const recent = statSync(marker).mtimeMs
+      await cli(["telemetry"], "", host.env())
+      expect(statSync(marker).mtimeMs).toBe(recent)
+      utimesSync(marker, minutesAgo(61), minutesAgo(61))
+      const stale = statSync(marker).mtimeMs
+      await cli(["telemetry"], "", host.env())
+      expect(statSync(marker).mtimeMs).toBeGreaterThan(stale + 60_000)
+    })
+  }
+
+  test("the run of the sync itself starts no other, and Claude Code starts it only from its session-start hook", async () => {
+    await autosync(true)
+    await cli(["telemetry", "sync"], "", hosts.pi.env())
+    expect(existsSync(join(hosts.pi.folder(), "synced"))).toBe(false)
+    // A command that is not the session-start hook, in Claude Code: as before, nothing starts.
+    await cli(["telemetry"])
+    expect(existsSync(join(telemetry(), "synced"))).toBe(false)
   })
 })
 

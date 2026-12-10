@@ -1,0 +1,294 @@
+import {
+  afterAll,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  setDefaultTimeout,
+  test,
+} from "bun:test"
+import { existsSync } from "node:fs"
+import { mkdir, mkdtemp, readdir, readFile, rm, truncate, writeFile } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+
+import { $ } from "bun"
+import { Effect } from "effect"
+
+import { MAX_FILE_BYTES } from "../src/telemetry/limits.ts"
+import {
+  ensureMachineId,
+  MACHINE_FILE,
+  readMachineId,
+  sharedMachineFile,
+} from "../src/telemetry/machine.ts"
+import { PROCESS_TIMEOUT_MS } from "./fixtures.ts"
+
+setDefaultTimeout(PROCESS_TIMEOUT_MS)
+afterAll(() => setDefaultTimeout(30_000))
+
+const MAIN = new URL("../src/cli/main.ts", import.meta.url).pathname
+
+let root: string
+
+beforeEach(async () => {
+  root = await mkdtemp(join(tmpdir(), "holyagent-machine-"))
+})
+afterEach(() => rm(root, { recursive: true, force: true }))
+
+// Three telemetry folders and the shared id file of one machine whose home is `root`, laid out as
+// the harnesses do (see `telemetryFolder` and `sharedMachineFile`).
+const claudeData = () => join(root, "claude-data")
+const piAgent = () => join(root, "pi-agent")
+const codexHome = () => join(root, "codex-home")
+const folders = () => ({
+  claude: join(claudeData(), "telemetry"),
+  pi: join(piAgent(), "holyagent", "telemetry"),
+  codex: join(codexHome(), "holyagent", "telemetry"),
+})
+const sharedFile = () => join(root, ".holyagent", "telemetry", MACHINE_FILE)
+
+const OLD = "aaaaaaaaaaaa"
+const NEW = "bbbbbbbbbbbb"
+const DAY = "2026-01-01.jsonl"
+
+const writeId = async (file: string, id: string) => {
+  await mkdir(join(file, ".."), { recursive: true })
+  await writeFile(file, JSON.stringify({ id, createdAt: "2026-01-01T00:00:00.000Z" }))
+}
+const idIn = async (file: string) => (JSON.parse(await readFile(file, "utf8")) as { id: string }).id
+const runs = async (folder: string, id: string, file = DAY) =>
+  readFile(join(folder, "events", id, file), "utf8")
+const writeRuns = async (folder: string, id: string, text: string, file = DAY) => {
+  await mkdir(join(folder, "events", id), { recursive: true })
+  await writeFile(join(folder, "events", id, file), text)
+}
+const ensure = (folder: string, shared: string = sharedFile()) =>
+  Effect.runPromise(ensureMachineId(folder, shared))
+
+describe("the id file every harness of a machine agrees on", () => {
+  test("is the user-level telemetry folder beside the user config, and none without a home", () => {
+    expect(sharedMachineFile({ HOME: "/home/a" })).toBe(
+      join("/home/a", ".holyagent", "telemetry", MACHINE_FILE),
+    )
+    expect(sharedMachineFile({ USERPROFILE: "C:\\Users\\a" })).toContain(
+      join(".holyagent", "telemetry", MACHINE_FILE),
+    )
+    expect(sharedMachineFile({ HOME: "/home/a", HOLYAGENT_HOME: "/elsewhere" })).toBe(
+      join("/elsewhere", ".holyagent", "telemetry", MACHINE_FILE),
+    )
+    expect(sharedMachineFile({})).toBeUndefined()
+    expect(sharedMachineFile({ HOME: "" })).toBeUndefined()
+  })
+
+  test("is made from the first harness's own id, so a machine that used one harness keeps its id", async () => {
+    const { claude } = folders()
+    await writeId(join(claude, MACHINE_FILE), OLD)
+    expect(await ensure(claude)).toBe(OLD)
+    expect(await idIn(sharedFile())).toBe(OLD)
+    expect(await idIn(join(claude, MACHINE_FILE))).toBe(OLD)
+  })
+
+  test("is made new when no harness has an id yet, and every harness after it takes it", async () => {
+    const { claude, pi, codex } = folders()
+    const made = await ensure(claude)
+    expect(made).toMatch(/^[0-9a-f]{12}$/)
+    expect(await idIn(sharedFile())).toBe(made)
+    expect(await ensure(pi)).toBe(made)
+    expect(await ensure(codex)).toBe(made)
+    for (const folder of [claude, pi, codex]) {
+      expect(await idIn(join(folder, MACHINE_FILE))).toBe(made)
+      expect(await Effect.runPromise(readMachineId(folder, sharedFile()))).toBe(made)
+    }
+    // Nothing of the two later harnesses is made under another id.
+    expect(existsSync(join(pi, "events"))).toBe(false)
+  })
+
+  test("replaces a harness's separate id, and every run file it wrote moves under the shared one", async () => {
+    const { claude, pi } = folders()
+    await writeId(sharedFile(), NEW)
+    await writeId(join(pi, MACHINE_FILE), OLD)
+    await writeRuns(pi, OLD, "one\ntwo\n", "2026-01-01.jsonl")
+    await writeRuns(pi, OLD, "three\n", "2026-01-02.jsonl")
+    await writeRuns(pi, OLD, `${JSON.stringify({ id: OLD, name: "pi box" })}\n`, "meta.json")
+    // A harness that already used the shared id has nothing to move.
+    await writeId(join(claude, MACHINE_FILE), NEW)
+
+    expect(await ensure(pi)).toBe(NEW)
+    expect(await ensure(claude)).toBe(NEW)
+    expect(await idIn(join(pi, MACHINE_FILE))).toBe(NEW)
+    expect(await runs(pi, NEW, "2026-01-01.jsonl")).toBe("one\ntwo\n")
+    expect(await runs(pi, NEW, "2026-01-02.jsonl")).toBe("three\n")
+    expect(await readdir(join(pi, "events"))).toEqual([NEW])
+    // The old meta.json is not carried over: the sync writes the shared id's.
+    expect(existsSync(join(pi, "events", NEW, "meta.json"))).toBe(false)
+  })
+
+  test("joins a day that both ids hold without losing a line of either", async () => {
+    const { pi } = folders()
+    await writeId(sharedFile(), NEW)
+    await writeId(join(pi, MACHINE_FILE), OLD)
+    await writeRuns(pi, OLD, "from the old id\n")
+    await writeRuns(pi, NEW, "from the shared id\n")
+    await ensure(pi)
+    expect(await runs(pi, NEW)).toBe("from the shared id\nfrom the old id\n")
+    expect(existsSync(join(pi, "events", OLD))).toBe(false)
+  })
+
+  test("leaves a file under its old id when the join would pass the size limit, and moves the rest", async () => {
+    const { pi } = folders()
+    await writeId(sharedFile(), NEW)
+    await writeId(join(pi, MACHINE_FILE), OLD)
+    for (const id of [OLD, NEW]) {
+      await writeRuns(pi, id, "", "2026-01-01.jsonl")
+      // Sparse files: they have the size without taking the space.
+      await truncate(join(pi, "events", id, "2026-01-01.jsonl"), MAX_FILE_BYTES / 2 + 1)
+    }
+    await writeRuns(pi, OLD, "small\n", "2026-01-02.jsonl")
+    await ensure(pi)
+    expect(await runs(pi, NEW, "2026-01-02.jsonl")).toBe("small\n")
+    expect(existsSync(join(pi, "events", OLD, "2026-01-01.jsonl"))).toBe(true)
+    expect(existsSync(join(pi, "events", OLD, "2026-01-02.jsonl"))).toBe(false)
+  })
+
+  test("is put back from the other copy when one is damaged, and made new only when both are", async () => {
+    const { claude } = folders()
+    await writeId(sharedFile(), NEW)
+    await writeId(join(claude, MACHINE_FILE), NEW)
+    await writeRuns(claude, NEW, "kept\n")
+
+    await writeFile(join(claude, MACHINE_FILE), "{not json")
+    expect(await ensure(claude)).toBe(NEW)
+    expect(await idIn(join(claude, MACHINE_FILE))).toBe(NEW)
+
+    await writeFile(sharedFile(), "{not json")
+    expect(await ensure(claude)).toBe(NEW)
+    expect(await idIn(sharedFile())).toBe(NEW)
+
+    await writeFile(sharedFile(), "{not json")
+    await writeFile(join(claude, MACHINE_FILE), "{not json")
+    const fresh = await ensure(claude)
+    expect(fresh).toMatch(/^[0-9a-f]{12}$/)
+    expect(fresh).not.toBe(NEW)
+    expect(await idIn(sharedFile())).toBe(fresh)
+    expect(await idIn(join(claude, MACHINE_FILE))).toBe(fresh)
+    expect(await runs(claude, NEW)).toBe("kept\n")
+  })
+
+  test("is not used without a home, and a shared file that cannot be written leaves each folder its own id", async () => {
+    const { claude, pi } = folders()
+    await writeId(join(claude, MACHINE_FILE), OLD)
+    expect(await Effect.runPromise(ensureMachineId(claude))).toBe(OLD)
+    expect(existsSync(sharedFile())).toBe(false)
+    // A file where the shared folder should be: the shared id cannot be made.
+    await writeFile(join(root, "blocked"), "")
+    const blocked = join(root, "blocked", MACHINE_FILE)
+    expect(await ensure(claude, blocked)).toBe(OLD)
+    const alone = await ensure(pi, blocked)
+    expect(alone).toMatch(/^[0-9a-f]{12}$/)
+    expect(await idIn(join(pi, MACHINE_FILE))).toBe(alone)
+  })
+})
+
+describe("Claude Code, Pi and Codex on one machine", () => {
+  /** Runs the CLI from its source as one harness on this machine would. */
+  const cli = async (
+    harness: "claude" | "pi" | "codex",
+    args: ReadonlyArray<string> = ["telemetry"],
+  ) => {
+    await mkdir(join(root, "work"), { recursive: true })
+    const result = await $`${process.execPath} --no-env-file ${MAIN} ${args}`
+      .cwd(join(root, "work"))
+      .env({
+        PATH: process.env.PATH ?? "",
+        HOME: root,
+        USERPROFILE: root,
+        CLAUDE_PLUGIN_DATA: claudeData(),
+        PI_CODING_AGENT_DIR: piAgent(),
+        CODEX_HOME: codexHome(),
+        HOLYAGENT_TELEMETRY: "on",
+        ...(harness === "claude" ? {} : { HOLYAGENT_HOST: harness }),
+      })
+      .quiet()
+      .nothrow()
+    return { stdout: result.stdout.toString(), code: result.exitCode }
+  }
+
+  const recordsOf = async (folder: string) => {
+    const events = join(folder, "events")
+    const files = (await readdir(events, { recursive: true })).filter((name) =>
+      name.endsWith(".jsonl"),
+    )
+    return (await Promise.all(files.map((name) => readFile(join(events, name), "utf8"))))
+      .flatMap((text) => text.split("\n").filter(Boolean))
+      .map((line) => JSON.parse(line) as { machine: string; harness: string; command: string })
+  }
+
+  test("record under one machine id, also when they start at the same moment", async () => {
+    await Promise.all((["claude", "pi", "codex"] as const).map((harness) => cli(harness)))
+    for (const harness of ["claude", "pi", "codex"] as const) await cli(harness)
+    const all = folders()
+    const id = await idIn(sharedFile())
+    expect(id).toMatch(/^[0-9a-f]{12}$/)
+    for (const [harness, folder] of Object.entries(all)) {
+      expect(await idIn(join(folder, MACHINE_FILE))).toBe(id)
+      expect(await readdir(join(folder, "events"))).toEqual([id])
+      const records = await recordsOf(folder)
+      expect(records.length).toBeGreaterThanOrEqual(2)
+      for (const record of records) expect([record.machine, record.harness]).toEqual([id, harness])
+    }
+  })
+
+  test("a separate id of Pi's is replaced by the shared one, and none of its records is lost", async () => {
+    const { claude, pi } = folders()
+    await cli("claude")
+    const shared = await idIn(sharedFile())
+    // What an earlier version left in Pi's folder: its own id and the runs recorded under it.
+    const days = ["2025-12-30", "2025-12-31"]
+    const earlier = (day: string) =>
+      `${JSON.stringify({
+        at: `${day}T10:00:00.000Z`,
+        command: `earlier ${day}`,
+        ms: 3,
+        exit: 0,
+        version: "0.4.5",
+        harness: "pi",
+        os: "linux",
+        machine: OLD,
+      })}\n`
+    await writeId(join(pi, MACHINE_FILE), OLD)
+    for (const day of days) await writeRuns(pi, OLD, earlier(day), `${day}.jsonl`)
+    await writeRuns(pi, OLD, `${JSON.stringify({ id: OLD, name: OLD })}\n`, "meta.json")
+
+    expect((await cli("pi")).code).toBe(0)
+
+    expect(await idIn(join(pi, MACHINE_FILE))).toBe(shared)
+    expect(await readdir(join(pi, "events"))).toEqual([shared])
+    for (const day of days) expect(await runs(pi, shared, `${day}.jsonl`)).toBe(earlier(day))
+    // Both harnesses now report one machine, with the earlier runs counted for it.
+    const report = JSON.parse((await cli("pi", ["telemetry", "report", "--json"])).stdout) as {
+      machines: ReadonlyArray<{ machine: string; count: number }>
+    }
+    expect(report.machines.map(({ machine }) => machine)).toEqual([shared])
+    expect(report.machines[0]?.count).toBeGreaterThanOrEqual(3)
+    expect(await idIn(join(claude, MACHINE_FILE))).toBe(shared)
+  })
+
+  test("whichever harness runs first after an upgrade fixes the id the others move to", async () => {
+    const { claude, pi } = folders()
+    // Both folders have an id of their own from earlier versions, and no shared file yet.
+    await writeId(join(claude, MACHINE_FILE), OLD)
+    await writeRuns(claude, OLD, "claude run\n")
+    await writeId(join(pi, MACHINE_FILE), NEW)
+    await writeRuns(pi, NEW, "pi run\n")
+
+    await cli("pi")
+    expect(await idIn(sharedFile())).toBe(NEW)
+    await cli("claude")
+
+    expect(await idIn(join(claude, MACHINE_FILE))).toBe(NEW)
+    expect(await readdir(join(claude, "events"))).toEqual([NEW])
+    expect(await runs(claude, NEW)).toContain("claude run\n")
+    expect(await runs(pi, NEW)).toContain("pi run\n")
+  })
+})

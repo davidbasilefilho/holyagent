@@ -4,6 +4,9 @@ import { isAbsolute, join, resolve } from "node:path"
 /** The harnesses whose runs are recorded; the host variable of the CLI names one. */
 export type Harness = "claude" | "pi" | "codex"
 
+/** The folder of the repository that holds the run records, below the telemetry folder. */
+export const EVENTS_FOLDER = "events"
+
 /** The environment a folder is resolved from. */
 type Env = Readonly<Record<string, string | undefined>>
 

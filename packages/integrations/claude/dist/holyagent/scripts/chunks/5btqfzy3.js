@@ -69,7 +69,7 @@ import {
   undoUserSettings,
   missingSettingKeys,
   compactionOverride
-} from "./evabke4e.js";
+} from "./mw6xrxvz.js";
 import {
   StateIo,
   CorruptRecord,
@@ -87,8 +87,36 @@ import {
   claudeConfigDirectory,
   userFiles,
   SetupFailure
-} from "./v7nerz33.js";
+} from "./hnmw4bp0.js";
 import {
+  is,
+  decodeUnknownEffect,
+  decodeUnknownOption,
+  decodeUnknownSync,
+  optionalKey,
+  optional,
+  Literal,
+  Unknown,
+  String2,
+  Number2,
+  Boolean2,
+  Struct,
+  Record,
+  StructWithRest,
+  ArraySchema,
+  NonEmptyArray,
+  Union,
+  Literals,
+  NullOr,
+  withDecodingDefaultKey,
+  makeFilter,
+  isPattern,
+  isFinite,
+  isGreaterThanOrEqualTo,
+  isBetween,
+  Int,
+  fromJsonString,
+  NumberFromString,
   RoleTask,
   Model,
   Effort,
@@ -98,7 +126,7 @@ import {
   isHeadlessScreenAgent,
   isWriter,
   isReviewer
-} from "./6vnetbyr.js";
+} from "./sxdnw1pp.js";
 import {
   Slug,
   slugOf,
@@ -117,7 +145,7 @@ import {
   legacyPullFile,
   localFile,
   userConfigFile
-} from "./jjk7mvxy.js";
+} from "./0n5acqf5.js";
 import {
   pathProblem,
   WHOLE_TREE,
@@ -127,7 +155,7 @@ import {
   firstOverlap,
   toPosix,
   fromGitPath
-} from "./zg88h5jg.js";
+} from "./4zetbyna.js";
 import {
   looksLikeAgent,
   inCloudSession,
@@ -178,13 +206,13 @@ import {
   loadPiConfig,
   unmetNeed,
   piChecks
-} from "./25x490y0.js";
+} from "./waevc14e.js";
 import {
   Usage,
   SCOPES,
   refuseLinks,
   settingsFile
-} from "./rrw3yrbv.js";
+} from "./7sz6vvdw.js";
 import {
   decode
 } from "./1cd0ab2j.js";
@@ -195,36 +223,6 @@ import {
 import {
   package_default
 } from "./d1r95qg4.js";
-import {
-  is,
-  decodeUnknownEffect,
-  decodeUnknownOption,
-  decodeUnknownSync,
-  optionalKey,
-  optional,
-  Literal,
-  Unknown,
-  String2,
-  Number2,
-  Boolean2,
-  Struct,
-  Record,
-  StructWithRest,
-  ArraySchema,
-  NonEmptyArray,
-  Union,
-  Literals,
-  NullOr,
-  withDecodingDefaultKey,
-  makeFilter,
-  isPattern,
-  isFinite,
-  isGreaterThanOrEqualTo,
-  isBetween,
-  Int,
-  fromJsonString,
-  NumberFromString
-} from "./xr9xmykb.js";
 import {
   equals,
   none,

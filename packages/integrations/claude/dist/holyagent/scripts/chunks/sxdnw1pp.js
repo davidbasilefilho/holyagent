@@ -3458,4 +3458,99 @@ var arbitraryMaximumZonedDateTimeTimestamp = arbitraryMaximumDateTimestamp - 14 
 var arbitraryMinimumTimeZoneOffset = -12 * 60 * 60 * 1000;
 var arbitraryMaximumTimeZoneOffset = 14 * 60 * 60 * 1000;
 
-export { transform, is, decodeUnknownEffect, decodeUnknownOption, decodeUnknownSync, encodeEffect, optionalKey, optional, toType, toEncoded, Literal, Unknown, String2, Number2, Boolean2, Struct, Record, StructWithRest, Tuple, TupleWithRest, ArraySchema, NonEmptyArray, Union, Literals, NullOr, decodeTo, withDecodingDefaultKey, makeFilter, isPattern, Finite, isFinite, isGreaterThanOrEqualTo, isBetween, Int, NonEmptyString, fromJsonString, NumberFromString };
+var Role = Literals(["Explorer", "Librarian", "Worker", "Reviewer"]);
+var Task = Literals([
+  "map",
+  "lookup",
+  "trace",
+  "research",
+  "mechanical",
+  "implementation",
+  "integration",
+  "operations",
+  "validation",
+  "debugging",
+  "visual",
+  "code",
+  "testing",
+  "audit",
+  "security",
+  "artifact"
+]);
+var RoleTask = Literals([
+  "Explorer.map",
+  "Explorer.lookup",
+  "Explorer.trace",
+  "Librarian.lookup",
+  "Librarian.research",
+  "Worker.mechanical",
+  "Worker.implementation",
+  "Worker.integration",
+  "Worker.operations",
+  "Worker.validation",
+  "Worker.debugging",
+  "Worker.visual",
+  "Reviewer.visual",
+  "Reviewer.code",
+  "Reviewer.testing",
+  "Reviewer.audit",
+  "Reviewer.security",
+  "Reviewer.artifact"
+]);
+var Model = Literals(["haiku", "sonnet"]);
+var Effort = Literals(["medium", "high", "xhigh"]);
+var IntendedLaunch = Struct({
+  host: Literals(["pi", "claude", "codex"]),
+  provider: String2,
+  model: String2,
+  effort: String2,
+  profile: Literals(["normal", "fast"]),
+  evidenceRevision: optionalKey(String2)
+});
+var Mutability = Literals(["ReadOnly", "ScopedWrite"]);
+var Independence = Literals([
+  "DisjointWrites",
+  "DependenciesTerminal",
+  "IndependentReview"
+]);
+var Capability = Literals(["Search", "Shell", "VisualInspection", "Write"]);
+var spec = (role, task, model, effort, mutability, independence, capabilities = []) => ({ role, task, model, effort, mutability, independence, capabilities });
+var SPECS = {
+  "Explorer.map": spec("Explorer", "map", "haiku", "xhigh", "ReadOnly", "DisjointWrites"),
+  "Explorer.lookup": spec("Explorer", "lookup", "haiku", "xhigh", "ReadOnly", "DisjointWrites"),
+  "Explorer.trace": spec("Explorer", "trace", "sonnet", "xhigh", "ReadOnly", "DependenciesTerminal"),
+  "Librarian.lookup": spec("Librarian", "lookup", "haiku", "xhigh", "ReadOnly", "DisjointWrites", [
+    "Search"
+  ]),
+  "Librarian.research": spec("Librarian", "research", "sonnet", "xhigh", "ReadOnly", "DependenciesTerminal", ["Search"]),
+  "Worker.mechanical": spec("Worker", "mechanical", "haiku", "xhigh", "ScopedWrite", "DisjointWrites", ["Write"]),
+  "Worker.implementation": spec("Worker", "implementation", "sonnet", "xhigh", "ScopedWrite", "DisjointWrites", ["Write"]),
+  "Worker.integration": spec("Worker", "integration", "sonnet", "xhigh", "ScopedWrite", "DependenciesTerminal", ["Write"]),
+  "Worker.operations": spec("Worker", "operations", "haiku", "xhigh", "ScopedWrite", "DisjointWrites", ["Shell"]),
+  "Worker.validation": spec("Worker", "validation", "haiku", "xhigh", "ReadOnly", "DependenciesTerminal", ["Shell"]),
+  "Worker.debugging": spec("Worker", "debugging", "sonnet", "xhigh", "ScopedWrite", "DependenciesTerminal", ["Write"]),
+  "Worker.visual": spec("Worker", "visual", "sonnet", "xhigh", "ScopedWrite", "DisjointWrites", [
+    "Write",
+    "VisualInspection"
+  ]),
+  "Reviewer.visual": spec("Reviewer", "visual", "sonnet", "xhigh", "ReadOnly", "IndependentReview", ["VisualInspection"]),
+  "Reviewer.code": spec("Reviewer", "code", "sonnet", "xhigh", "ReadOnly", "IndependentReview"),
+  "Reviewer.testing": spec("Reviewer", "testing", "sonnet", "xhigh", "ReadOnly", "IndependentReview", ["Shell"]),
+  "Reviewer.audit": spec("Reviewer", "audit", "haiku", "xhigh", "ReadOnly", "IndependentReview"),
+  "Reviewer.security": spec("Reviewer", "security", "sonnet", "xhigh", "ReadOnly", "IndependentReview"),
+  "Reviewer.artifact": spec("Reviewer", "artifact", "sonnet", "xhigh", "ReadOnly", "IndependentReview")
+};
+var routeFor = (roleTask) => ({
+  roleTask,
+  agent: `${SPECS[roleTask].role}-${SPECS[roleTask].task}`.toLowerCase(),
+  ...SPECS[roleTask]
+});
+var SCREEN_AGENT_SUFFIX = "-screen";
+var HEADLESS_SCREEN_AGENT_SUFFIX = `-headless${SCREEN_AGENT_SUFFIX}`;
+var agentFor = (route, screen, form = "normal") => screen === true ? `${route.agent}${form === "headless" ? HEADLESS_SCREEN_AGENT_SUFFIX : SCREEN_AGENT_SUFFIX}` : route.agent;
+var isHeadlessScreenAgent = (agent) => agent?.endsWith(HEADLESS_SCREEN_AGENT_SUFFIX) === true;
+var ROUTES = RoleTask.literals.map(routeFor);
+var isWriter = (roleTask) => SPECS[roleTask].mutability === "ScopedWrite";
+var isReviewer = (roleTask) => SPECS[roleTask].role === "Reviewer";
+
+export { transform, is, decodeUnknownEffect, decodeUnknownOption, decodeUnknownSync, encodeEffect, optionalKey, optional, toType, toEncoded, Literal, Unknown, String2, Number2, Boolean2, Struct, Record, StructWithRest, Tuple, TupleWithRest, ArraySchema, NonEmptyArray, Union, Literals, NullOr, decodeTo, withDecodingDefaultKey, makeFilter, isPattern, Finite, isFinite, isGreaterThanOrEqualTo, isBetween, Int, NonEmptyString, fromJsonString, NumberFromString, RoleTask, Model, Effort, IntendedLaunch, routeFor, agentFor, isHeadlessScreenAgent, ROUTES, isWriter, isReviewer };

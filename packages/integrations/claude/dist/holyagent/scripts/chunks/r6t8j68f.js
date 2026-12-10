@@ -5,10 +5,13 @@ import {
   LEGACY_MACHINE2,
   isMachineId2,
   MachineFailed2,
+  sharedMachineFile2,
   readMachineId2,
   ensureMachineId2,
   MACHINE_META_FILE2
-} from "./bhr5s6nr.js";
+} from "./n9rrnh2r.js";
+import"./0n5acqf5.js";
+import"./sxdnw1pp.js";
 export {
   LEGACY_MACHINE2 as LEGACY_MACHINE,
   MACHINE_FILE2 as MACHINE_FILE,
@@ -16,5 +19,6 @@ export {
   MachineFailed2 as MachineFailed,
   ensureMachineId2 as ensureMachineId,
   isMachineId2 as isMachineId,
-  readMachineId2 as readMachineId
+  readMachineId2 as readMachineId,
+  sharedMachineFile2 as sharedMachineFile
 };

@@ -27,7 +27,7 @@ import {
   CLOUD_SETUP_COMMAND,
   CODEX_CLOUD_SETUP_COMMAND,
   CACHE_TTLS
-} from "./evabke4e.js";
+} from "./mw6xrxvz.js";
 import {
   firstNonEmpty,
   nativeEnvValue,
@@ -35,11 +35,34 @@ import {
   homeDirectory,
   nativeUserHome,
   SetupFailure
-} from "./v7nerz33.js";
-import"./6vnetbyr.js";
+} from "./hnmw4bp0.js";
+import {
+  is,
+  decodeUnknownEffect,
+  decodeUnknownOption,
+  optionalKey,
+  optional,
+  Literal,
+  Unknown,
+  String2,
+  Number2,
+  Boolean2,
+  Struct,
+  Record,
+  StructWithRest,
+  Tuple,
+  TupleWithRest,
+  ArraySchema,
+  NonEmptyArray,
+  Union,
+  Literals,
+  isPattern,
+  Int,
+  fromJsonString
+} from "./sxdnw1pp.js";
 import {
   userConfigFile
-} from "./jjk7mvxy.js";
+} from "./0n5acqf5.js";
 import"./rmnb21s6.js";
 import {
   DEFAULT_CONFIG,
@@ -55,8 +78,8 @@ import {
   choiceFlag,
   shellLive,
   Verbatim
-} from "./6nqmgj02.js";
-import"./zg88h5jg.js";
+} from "./5btqfzy3.js";
+import"./4zetbyna.js";
 import {
   inCloudSession,
   enabledPiProviders,
@@ -90,14 +113,14 @@ import {
   piInUse,
   loadPiConfigSource,
   loadPiConfig
-} from "./25x490y0.js";
+} from "./waevc14e.js";
 import {
   Usage,
   SCOPES,
   installedScope,
   scopeNotices,
   describeScope
-} from "./rrw3yrbv.js";
+} from "./7sz6vvdw.js";
 import {
   CODEX_ASSET_VERSION,
   CODEX_MARKETPLACE,
@@ -109,34 +132,10 @@ import {
   codexMarketplaceFiles,
   codexTwoCategoryMarketplaceFiles,
   codexRoleFiles
-} from "./f0etr4ky.js";
+} from "./efp24km1.js";
 import"./n3heep2r.js";
 import"./0sncb949.js";
 import"./6wm1b8am.js";
-import {
-  is,
-  decodeUnknownEffect,
-  decodeUnknownOption,
-  optionalKey,
-  optional,
-  Literal,
-  Unknown,
-  String2,
-  Number2,
-  Boolean2,
-  Struct,
-  Record,
-  StructWithRest,
-  Tuple,
-  TupleWithRest,
-  ArraySchema,
-  NonEmptyArray,
-  Union,
-  Literals,
-  isPattern,
-  Int,
-  fromJsonString
-} from "./xr9xmykb.js";
 import {
   isNone,
   isSome,
