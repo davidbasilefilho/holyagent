@@ -1,0 +1,69 @@
+{
+  "id": "assignment-0mxi75ih1-0yw1",
+  "intentId": "intent-0mxhui2eh-csmc",
+  "intentRevision": 2,
+  "roleTask": "Worker.implementation",
+  "slug": "repair-the-review-findings-on-fix",
+  "objective": "Repair the review findings on fix/telemetry-gaps: the background sync must survive records written during its fetch, and the shared id must not break Claude's existing branch or history.",
+  "state": "Ready",
+  "scope": [
+    "Worktree /home/user/holyagent-fix-telemetry-gaps (branch fix/telemetry-gaps, head 8989983d). The review report is /home/user/holyagent-work/reports2/assignment-0mxi5zicb-rkum.md; its reproduction scripts are in /tmp/claude-0/s/668644498738/scratchpad/exp/ (s1-s9, s7c control, s8fix) and a prototype fix of integrate in /tmp/claude-0/s/668644498738/scratchpad/fixcopy/packages/runtime/src/telemetry/repository.ts.",
+    "Fix B1 (blocking) and these optional findings: O1 and O3 (seed the shared id from Claude's own id when it has one, and fall back safely when a machines/<id> push is refused as non-fast-forward), O2 (PR body text in pullRequest and docs/telemetry.md no longer claim machines never write the same path; say how one harness's PR heals after another merges), O4 (decide adoption from this repository's own history, not the tracking ref), O5 (atomic once-an-hour marker, written after the spawn succeeds), O6 (claim a file by rename before joining, rmSync force), O8, O9 and O10 (hints and docs), O12 (tests wait for the detached sync before cleanup). Leave O7, O11 and O13 unless a fix is trivial."
+  ],
+  "constraints": [
+    "Sync never blocks or slows a command; no record is ever lost or duplicated; Claude's trigger, record fields and machines/<id> branch stay as they are for a machine whose id was Claude's.",
+    "Use Effect, Effect Schema and the Bun Shell per AGENTS.md. No git commits, checkouts or edits under .git/ or .holyagent/; report changed paths. Run bunx --no-install mise run build after source changes and the telemetry tests; the root runs the full verify."
+  ],
+  "criteria": [
+    {
+      "text": "a sync whose fetch overlaps new records on the same day file another harness pushed finishes with both records on the remote",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "a test holds the sync's fetch, appends a record meanwhile, changes the same day file on the remote, and fails without the B1 fix",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "a machine with a Claude id keeps that id as the shared id, and a refused machines/<id> push does not leave every later sync failing",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "the existing telemetry tests still pass and the reviewer's reproduction scripts s7, s8 and s2 no longer fail",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "the optional findings named in scope are fixed or reported with the reason they were left",
+      "blocking": false,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [
+    "test runs with counts",
+    "reproduction script results before and after"
+  ],
+  "ownershipPaths": [
+    "packages/runtime/src/telemetry",
+    "packages/runtime/src/cli/telemetry.ts",
+    "packages/runtime/src/cli/hook-commands.ts",
+    "packages/runtime/tests/telemetry.test.ts",
+    "packages/runtime/tests/telemetry-sync.test.ts",
+    "packages/runtime/tests/telemetry-limits.test.ts",
+    "packages/runtime/tests/telemetry-machine.test.ts",
+    "docs/telemetry.md",
+    "docs/settings.md"
+  ],
+  "operationalResources": [
+    {
+      "kind": "local-path",
+      "target": "/home/user/holyagent-fix-telemetry-gaps"
+    }
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "followUpOf": "assignment-0mxi4sf34-xzay",
+  "createdAt": "2026-12-10T23:37:12.901Z"
+}
