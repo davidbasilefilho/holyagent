@@ -8,8 +8,10 @@ import {
   newestAllowedRelease,
   newestPypiRelease,
   newestTag,
+  nextMiseVersion,
   nextPackageRange,
-  nextPiVersion,
+  nextPypiRange,
+  nextRange,
   packageDependencies,
   type PackageDependency,
   parseActionUses,
@@ -77,7 +79,12 @@ export class Usage extends Data.TaggedError("Usage")<{ readonly args: ReadonlyAr
 /** What the updater does: `apply` writes, `dry-run` only prints, `check` fails on a pin behind. */
 export type Mode = "apply" | "dry-run" | "check"
 
-/** The kinds of pin the updater moves. */
+/**
+ * The kinds of pin the updater moves. Only an `action` is an exact commit, because a workflow
+ * cannot name a range; every other kind is a minimum version at its line boundary: a zeroed caret
+ * (`package`, `pi`), a PyPI bounds pair (`pypi`) or a mise prefix (`mise`). The Pkl schema URL of
+ * `hk.pkl` is a `mise` pin too, an exact release because a Pkl package URL cannot name a range.
+ */
 export type PinKind = "action" | "mise" | "package" | "pi" | "pypi"
 
 /** One pin: where it is, what it is now and what it would become. */
@@ -98,12 +105,15 @@ export interface Survey {
   /** Pins the updater found but cannot move, each with its reason. */
   readonly skipped: ReadonlyArray<string>
   readonly actions: ReadonlyMap<string, { readonly sha: string; readonly version: string }>
+  /** The major or minor prefix every tool of `mise.toml` should have, by tool name. */
   readonly mise: ReadonlyMap<string, string>
+  /** The exact newest hk release, which the Pkl schema import of `hk.pkl` names; none when unread. */
+  readonly hkSchema?: string
   /** The range every registry dependency should have, by manifest. */
   readonly packages: ReadonlyMap<string, ReadonlyArray<PackageDependency>>
-  /** The exact version every Pi package of `pi-packages.json` should have, by npm name. */
+  /** The zeroed caret every Pi package of `pi-packages.json` should have, by npm name. */
   readonly piPackages: ReadonlyMap<string, string>
-  /** The exact version every PyPI package of `pypi-packages.json` should have, by PyPI name. */
+  /** The bounds pair every PyPI package of `pypi-packages.json` should have, by PyPI name. */
   readonly pypiPackages: ReadonlyMap<string, string>
 }
 
@@ -138,14 +148,12 @@ const GITHUB = "https://github.com"
 export const MISE_SOURCES: Record<string, { repository: string; prefix: string }> = {
   bun: { repository: "oven-sh/bun", prefix: "bun-v" },
   hk: { repository: "jdx/hk", prefix: "v" },
-  "aqua:BurntSushi/ripgrep": { repository: "BurntSushi/ripgrep", prefix: "" },
-  "aqua:sharkdp/fd": { repository: "sharkdp/fd", prefix: "v" },
 }
 
-/** The file that holds the exact version of every Pi package HolyAgent enables. */
+/** The file that holds the minimum version, a zeroed caret, of every Pi package HolyAgent enables. */
 export const PI_PACKAGE_PINS = "packages/core/src/config/pi-packages.json"
 
-/** The file that holds the exact version of every PyPI package HolyAgent runs. */
+/** The file that holds the minimum version, a bounds pair, of every PyPI package HolyAgent runs. */
 export const PYPI_PACKAGE_PINS = "packages/core/src/config/pypi-packages.json"
 
 const readText = (root: string, file: string) =>
@@ -331,15 +339,15 @@ const surveyMise = (root: string) =>
     const tools = parseMiseTools(yield* readText(root, "mise.toml"))
     const skipped: Array<string> = []
     const known = tools.filter((tool) => {
-      const reason = !/^\d+\.\d+\.\d+$/.test(tool.version)
-        ? `"${tool.version}" is a channel, not a pinned version`
+      const reason = !/^\d+(?:\.\d+){0,2}$/.test(tool.version)
+        ? `"${tool.version}" is a channel, not a version`
         : MISE_SOURCES[tool.name] === undefined
           ? "no release source is known for this tool"
           : undefined
       if (reason !== undefined) skipped.push(`mise ${tool.name} (mise.toml): ${reason}`)
       return reason === undefined
     })
-    const latest = yield* resolveAll(
+    const newest = yield* resolveAll(
       known.map((tool) => tool.name),
       (name) => {
         const { repository, prefix } = MISE_SOURCES[name] ?? { repository: "", prefix: "" }
@@ -349,14 +357,38 @@ const surveyMise = (root: string) =>
         )
       },
     )
-    const pins = known.map((tool): Pin => ({
-      kind: "mise",
-      name: tool.name,
-      file: "mise.toml",
-      current: tool.version,
-      next: latest.get(tool.name) ?? tool.version,
-    }))
-    return { pins, latest, skipped }
+    const pins = known.map((tool): Pin => {
+      const release = newest.get(tool.name)
+      return {
+        kind: "mise",
+        name: tool.name,
+        file: "mise.toml",
+        current: tool.version,
+        next: release === undefined ? tool.version : nextMiseVersion(tool.version, release),
+      }
+    })
+    // A Pkl package URL cannot name a range, so the schema import of `hk.pkl` stays an exact
+    // release that follows the newest hk release.
+    const hkRelease = newest.get("hk")
+    const hkCurrent = parseHkSchema(
+      yield* readText(root, "hk.pkl").pipe(Effect.orElseSucceed(() => "")),
+    )
+    const schema: Pin | undefined =
+      hkRelease === undefined || hkCurrent === undefined
+        ? undefined
+        : {
+            kind: "mise",
+            name: "hk (Pkl schema)",
+            file: "hk.pkl",
+            current: hkCurrent,
+            next: hkRelease,
+          }
+    return {
+      pins: schema === undefined ? pins : [...pins, schema],
+      versions: new Map(pins.map(({ name, next }) => [name, next])),
+      hkSchema: schema?.next,
+      skipped,
+    }
   })
 
 /**
@@ -473,9 +505,10 @@ const readPiPins = (root: string) =>
   )
 
 /**
- * The exact Pi package pins of `pi-packages.json`, each looked up in the registry like a package
- * range: the newest stable, non-deprecated release no higher than `latest`, never moving a pin
- * down. `registry` is the registry base URL, so a test can serve a fixture.
+ * The minimum-version ranges of `pi-packages.json`, each looked up in the registry like a package
+ * range: the zeroed caret of the newest stable, non-deprecated release no higher than `latest`,
+ * never moving a range down a line. `registry` is the registry base URL, so a test can serve a
+ * fixture.
  */
 export const surveyPiPackages = (root: string, registry: string = REGISTRY) =>
   Effect.gen(function* () {
@@ -484,7 +517,8 @@ export const surveyPiPackages = (root: string, registry: string = REGISTRY) =>
     const pins: Array<Pin> = []
     const latest = new Map<string, string>()
     for (const [name, current] of Object.entries(table)) {
-      const next = nextPiVersion(current, releases.get(name) ?? current)
+      const release = releases.get(name)
+      const next = release === undefined ? current : nextRange(current, release)
       latest.set(name, next)
       pins.push({ kind: "pi", name, file: PI_PACKAGE_PINS, current, next })
     }
@@ -502,9 +536,9 @@ const readPypiPins = (root: string) =>
   )
 
 /**
- * The exact PyPI pins of `pypi-packages.json`, each looked up in the index's JSON API (see
- * {@link pypiReleaseOf}) and never moved down. `index` is the index base URL, so a test can serve a
- * fixture.
+ * The minimum-version ranges of `pypi-packages.json`, each looked up in the index's JSON API (see
+ * {@link pypiReleaseOf}) and written as the bounds pair of the newest release's line (`pypiRange`),
+ * never moved down a line. `index` is the index base URL, so a test can serve a fixture.
  */
 export const surveyPypiPackages = (root: string, index: string = PYPI) =>
   Effect.gen(function* () {
@@ -513,7 +547,8 @@ export const surveyPypiPackages = (root: string, index: string = PYPI) =>
     const pins: Array<Pin> = []
     const latest = new Map<string, string>()
     for (const [name, current] of Object.entries(table)) {
-      const next = nextPiVersion(current, releases.get(name) ?? current)
+      const release = releases.get(name)
+      const next = release === undefined ? current : nextPypiRange(current, release)
       latest.set(name, next)
       pins.push({ kind: "pypi", name, file: PYPI_PACKAGE_PINS, current, next })
     }
@@ -522,9 +557,9 @@ export const surveyPypiPackages = (root: string, index: string = PYPI) =>
 
 /**
  * Looks at every pin without writing anything: the external actions of the workflows (a tag
- * resolved to its commit), the mise tools, the ranges of every `package.json`, the exact versions
- * of the Pi packages and those of the PyPI packages. Each pin moves to the newest stable release; a
- * prerelease is never chosen.
+ * resolved to its commit), the mise tools, the ranges of every `package.json`, and the ranges of
+ * the Pi packages and of the PyPI packages. Each pin moves to the line of the newest stable
+ * release, written as a minimum version; a prerelease is never chosen.
  */
 export const survey = (root: string) =>
   Effect.gen(function* () {
@@ -537,7 +572,8 @@ export const survey = (root: string) =>
       pins: [...actions.pins, ...mise.pins, ...packages.pins, ...pi.pins, ...pypi.pins],
       skipped: [...actions.skipped, ...mise.skipped],
       actions: actions.latest,
-      mise: mise.latest,
+      mise: mise.versions,
+      ...(mise.hkSchema === undefined ? {} : { hkSchema: mise.hkSchema }),
       packages: packages.ranges,
       piPackages: pi.latest,
       pypiPackages: pypi.latest,
@@ -570,22 +606,31 @@ const renderRanges = (root: string, packages: Survey["packages"]) =>
     }),
   )
 
-/** The text of `pi-packages.json` with the versions of a survey set; nothing is written. */
+/** The text of `pi-packages.json` with the ranges of a survey set; nothing is written. */
 export const renderPiPins = (root: string, versions: Survey["piPackages"]) =>
   readPiPins(root).pipe(
     Effect.map((table) => renderPiPackages(withPiPackageVersions(table, versions))),
   )
 
-/** The text of `pypi-packages.json` with the versions of a survey set; nothing is written. */
+/** The text of `pypi-packages.json` with the ranges of a survey set; nothing is written. */
 export const renderPypiPins = (root: string, versions: Survey["pypiPackages"]) =>
   readPypiPins(root).pipe(
     Effect.map((table) => renderPiPackages(withPiPackageVersions(table, versions))),
   )
 
-/** Keep hk's embedded Pkl import on the same release resolved by mise. */
+const HK_SCHEMA =
+  /package:\/\/github\.com\/jdx\/hk\/releases\/download\/v([\d.]+)\/hk@[\d.]+#\/Config\.pkl/
+
+/** The hk release the Pkl import of an `hk.pkl` names, or `undefined` when it has none. */
+export const parseHkSchema = (text: string): string | undefined => HK_SCHEMA.exec(text)?.[1]
+
+/**
+ * Keep hk's embedded Pkl import on the newest hk release. The import is an exact release because a
+ * Pkl package URL cannot name a range; the `hk` entry of `mise.toml` is a major prefix.
+ */
 export const rewriteHkSchema = (text: string, version: string): string =>
   text.replace(
-    /package:\/\/github\.com\/jdx\/hk\/releases\/download\/v[\d.]+\/hk@[\d.]+#\/Config\.pkl/g,
+    new RegExp(HK_SCHEMA.source, "g"),
     `package://github.com/jdx/hk/releases/download/v${version}/hk@${version}#/Config.pkl`,
   )
 
@@ -607,11 +652,10 @@ export const applySurvey = (root: string, found: Survey) =>
         ),
     )
     const mise = rewriteMiseTools(yield* readText(root, "mise.toml"), found.mise)
-    const hkRelease = found.mise.get("hk")
     const hk =
-      hkRelease === undefined
+      found.hkSchema === undefined
         ? undefined
-        : rewriteHkSchema(yield* readText(root, "hk.pkl"), hkRelease)
+        : rewriteHkSchema(yield* readText(root, "hk.pkl"), found.hkSchema)
     const ranges = yield* renderRanges(root, found.packages)
     const piPins = yield* renderPiPins(root, found.piPackages)
     const pypiPins = yield* renderPypiPins(root, found.pypiPackages)
@@ -621,11 +665,12 @@ export const applySurvey = (root: string, found: Survey) =>
     for (const [file, text] of ranges) yield* writeText(root, file, text)
     yield* writeText(root, PI_PACKAGE_PINS, piPins)
     yield* writeText(root, PYPI_PACKAGE_PINS, pypiPins)
-    // `bun update` moves the lockfile to the newest release within each range, but it also writes
-    // that release into package.json as the range. The ranges are written back, and `bun install`
+    // `bun update --recursive` moves the lockfile to the newest release within each range of every
+    // workspace (without it the Pi host, a devDependency of a workspace, stays where it was), but
+    // it also writes that release into package.json as the range. The ranges are written back, and `bun install`
     // then records them in the lockfile.
-    yield* run("bun update --ignore-scripts", () =>
-      $`bun update --ignore-scripts`.cwd(root).nothrow(),
+    yield* run("bun update --recursive --ignore-scripts", () =>
+      $`bun update --recursive --ignore-scripts`.cwd(root).nothrow(),
     )
     for (const [file, text] of ranges) yield* writeText(root, file, text)
     yield* run("bun install --ignore-scripts", () =>

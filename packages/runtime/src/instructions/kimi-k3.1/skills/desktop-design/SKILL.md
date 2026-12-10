@@ -59,6 +59,8 @@ Unless the brief asks for it, avoid:
 
 ## Capture checklist
 
+For a new window or a redesign, capture the full set below; for a local change, capture the states and sizes it can affect.
+
 Capture narrow, default and wide window widths. At each width capture:
 
 - light, dark and high contrast;

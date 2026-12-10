@@ -27,6 +27,7 @@ const DevHead = open({
   commit: open({ sha: Schema.String }),
 })
 const DevTag = open({ dev: Schema.optionalKey(Schema.String) })
+const Comparison = open({ status: Schema.String })
 /**
  * Fifteen-second npm dev channel readbacks after an accepted publish. npm made staged versions
  * public 2.5 to 5.5 minutes after the publish step began, so 17 attempts (4.25 minutes) failed two
@@ -34,8 +35,29 @@ const DevTag = open({ dev: Schema.optionalKey(Schema.String) })
  */
 export const readbackAttempts = 40
 
+/** The folder of the main package, `holyagent`, relative to the repository root. */
+export const MAIN_PACKAGE_DIRECTORY = "packages/integrations/pi/dist"
+
+/**
+ * The folder of the standalone skills package, relative to the repository root. It is published in
+ * the same run as the main package, and unlike it has no dev channel history to resume from, so a
+ * repeated run accepts an exact copy of what the registry already holds.
+ */
+export const STANDALONE_PACKAGE_DIRECTORY = "packages/integrations/pi/dist-standalone"
+
+const PACKAGE_DIRECTORIES: ReadonlyArray<string> = [
+  MAIN_PACKAGE_DIRECTORY,
+  STANDALONE_PACKAGE_DIRECTORY,
+]
+
 /** A publication cannot safely proceed. */
 export class PublishError extends Data.TaggedError("PublishError")<{ readonly detail: string }> {}
+
+/**
+ * A newer commit replaced this run's commit as the protected dev head before the run wrote to npm.
+ * The run publishes nothing, and the newer head's own run publishes the dev channel.
+ */
+export class Superseded extends Data.TaggedError("Superseded")<{ readonly head: string }> {}
 
 /** The result of an npm invocation. */
 export interface NpmResult {
@@ -140,7 +162,7 @@ export const preflightTag = (
     }
   })
 
-const currentProtectedDev = (
+const readProtectedDev = (
   context: TagContext,
   request: (url: string, init: RequestInit) => Promise<Response>,
 ) =>
@@ -164,16 +186,66 @@ const currentProtectedDev = (
     catch: () => new PublishError({ detail: "Could not confirm the current protected dev head" }),
   }).pipe(
     Effect.flatMap((input) => decode(DevHead, input)),
-    Effect.flatMap(({ commit }) =>
-      commit.sha === context.commit
-        ? Effect.void
-        : Effect.fail(
-            new PublishError({
-              detail: "The dev head moved; this build may not set the dev channel",
-            }),
-          ),
-    ),
+    Effect.map(({ commit }) => commit.sha),
   )
+
+const headMoved = () =>
+  new PublishError({ detail: "The dev head moved; this build may not set the dev channel" })
+
+const currentProtectedDev = (
+  context: TagContext,
+  request: (url: string, init: RequestInit) => Promise<Response>,
+) =>
+  readProtectedDev(context, request).pipe(
+    Effect.flatMap((head) => (head === context.commit ? Effect.void : Effect.fail(headMoved()))),
+  )
+
+// GitHub compares base...head: "ahead" means the head contains the base and adds commits to it.
+const descendsFrom = (
+  context: TagContext,
+  head: string,
+  request: (url: string, init: RequestInit) => Promise<Response>,
+) =>
+  Effect.tryPromise({
+    try: async (): Promise<unknown> => {
+      const response = await request(
+        `https://api.github.com/repos/${context.repository}/compare/${context.commit}...${head}`,
+        {
+          headers: {
+            Authorization: `Bearer ${context.token}`,
+            Accept: "application/vnd.github+json",
+          },
+          cache: "no-store",
+          redirect: "error",
+          signal: AbortSignal.timeout(10000),
+        },
+      )
+      if (!response.ok) throw new Error("Comparison failed")
+      return response.json()
+    },
+    catch: headMoved,
+  }).pipe(
+    Effect.flatMap((input) => decode(Comparison, input)),
+    Effect.mapError(headMoved),
+    Effect.map(({ status }) => status === "ahead"),
+  )
+
+/**
+ * Confirm, before any npm write, that this run's commit is still the protected dev head. A head
+ * that has moved to a descendant of the commit supersedes the run; any other head, or one that
+ * cannot be compared, is a failure.
+ */
+const beforeDevWrite = (
+  context: TagContext,
+  request: (url: string, init: RequestInit) => Promise<Response>,
+) =>
+  Effect.gen(function* () {
+    const head = yield* readProtectedDev(context, request)
+    if (head === context.commit) return
+    if (!/^[a-f0-9]{40}$/.test(head)) return yield* headMoved()
+    if (yield* descendsFrom(context, head, request)) return yield* new Superseded({ head })
+    return yield* headMoved()
+  })
 
 /** Read the public dev channel without permitting a registry write. */
 export const readDevChannel = (
@@ -211,12 +283,12 @@ const isDevArtifact = (name: string, version: string, tag: string, context: TagC
   ) &&
   version.endsWith(`.g${context.commit.slice(0, 7)}`)
 
-const exactStagedConflict = (result: NpmResult, version: string) => {
+const exactStagedConflict = (result: NpmResult, name: string, version: string) => {
   const lines = result.stderr.split(/\r?\n/)
   return (
     lines.includes("npm error code E409") &&
     lines.includes(
-      `npm error 409 Conflict - PUT https://registry.npmjs.org/holyagent - Cannot publish over previously staged version "${version}".`,
+      `npm error 409 Conflict - PUT https://registry.npmjs.org/${name} - Cannot publish over previously staged version "${version}".`,
     )
   )
 }
@@ -291,6 +363,28 @@ const observeDevPublication = (
     })
   })
 
+// A staged version is not visible at once: wait for the registry to list it, then check that it is
+// the packed artifact.
+const observeStandalone = (
+  path: string,
+  spec: string,
+  manifest: { readonly name: string; readonly version: string },
+  run: NpmRunner,
+  waitForReadback: Effect.Effect<void>,
+) =>
+  Effect.gen(function* () {
+    for (let attempt = 0; attempt < readbackAttempts; attempt++) {
+      if (attempt > 0) yield* waitForReadback
+      const lookup = yield* run(["view", spec, "--json"])
+      if (lookup.exitCode !== 0) continue
+      const found = yield* decode(Schema.fromJsonString(RegistryVersion), lookup.stdout)
+      return yield* confirmExistingPackage(path, manifest.name, manifest.version, found)
+    }
+    return yield* new PublishError({
+      detail: `Staged ${spec} was not listed by the registry within the readback window`,
+    })
+  })
+
 /** Publishes a fresh packed artifact or verifies an immutable publication on the current dev head. */
 export const publishArtifact = (
   path: string,
@@ -315,7 +409,7 @@ export const publishArtifact = (
     if (
       manifest.repository?.type !== "git" ||
       manifest.repository.url !== `https://github.com/${context.repository}` ||
-      manifest.repository.directory !== "packages/integrations/pi/dist"
+      !PACKAGE_DIRECTORIES.includes(manifest.repository.directory)
     )
       return yield* new PublishError({
         detail:
@@ -323,7 +417,8 @@ export const publishArtifact = (
       })
     yield* preflightTag(context, request)
     const spec = `${manifest.name}@${manifest.version}`
-    const canResume = isDevArtifact(manifest.name, manifest.version, tag, context)
+    const standalone = manifest.repository.directory === STANDALONE_PACKAGE_DIRECTORY
+    const canResume = !standalone && isDevArtifact(manifest.name, manifest.version, tag, context)
     const lookup = yield* run(["view", spec, "--json"])
     if (lookup.exitCode !== 0) {
       const missing = yield* Effect.option(
@@ -333,7 +428,7 @@ export const publishArtifact = (
         return yield* new PublishError({
           detail: `Registry lookup failed: ${lookup.stderr || lookup.stdout}`,
         })
-      if (tag === "dev") yield* currentProtectedDev(context, request)
+      if (tag === "dev") yield* beforeDevWrite(context, request)
       const published = yield* run([
         "publish",
         path,
@@ -343,7 +438,9 @@ export const publishArtifact = (
         ...(tag === "dev" ? ["--ignore-scripts"] : []),
       ])
       if (published.exitCode !== 0) {
-        if (canResume && exactStagedConflict(published, manifest.version))
+        if (standalone && exactStagedConflict(published, manifest.name, manifest.version))
+          return yield* observeStandalone(path, spec, manifest, run, waitForReadback)
+        if (canResume && exactStagedConflict(published, manifest.name, manifest.version))
           return yield* observeDevPublication(
             path,
             manifest.version,
@@ -385,6 +482,10 @@ export const publishArtifact = (
       return
     }
     const found = yield* decode(Schema.fromJsonString(RegistryVersion), lookup.stdout)
+    // A repeated run finds the standalone package already published: it is the same artifact when the
+    // registry's integrity is the tarball's.
+    if (standalone)
+      return yield* confirmExistingPackage(path, manifest.name, manifest.version, found)
     if (canResume) {
       yield* confirmExistingPackage(path, manifest.name, manifest.version, found)
       return yield* observeDevPublication(
@@ -401,8 +502,51 @@ export const publishArtifact = (
     })
   })
 
+/**
+ * Report a superseded run as a skipped publication: print a notice and set the step output
+ * `superseded=true`, so the workflow skips the steps that need a fresh publication.
+ */
+export const reportSuperseded = (error: Superseded, output: string | undefined) =>
+  Effect.gen(function* () {
+    yield* Console.log(
+      `::notice::The protected dev head moved to ${error.head}; this run publishes nothing and the newer run publishes dev`,
+    )
+    if (!output) return
+    yield* Effect.tryPromise({
+      try: async () => {
+        const file = Bun.file(output)
+        const existing = (await file.exists()) ? await file.text() : ""
+        await Bun.write(file, `${existing}superseded=true\n`)
+      },
+      catch: (cause) =>
+        new PublishError({ detail: `Cannot record the superseded run: ${String(cause)}` }),
+    })
+  })
+
+/**
+ * Settle a publication for the workflow. A superseded run is reported as skipped only when
+ * `allowSuperseded` holds, which the workflow grants to the first package of a step alone: once
+ * that package is written, a head that moves before the next one is a partial write and fails.
+ */
+export const settlePublication = (
+  publication: Effect.Effect<void, PublishError | Superseded | Schema.SchemaError>,
+  allowSuperseded: boolean,
+  output: string | undefined,
+) =>
+  publication.pipe(
+    Effect.catchTag("Superseded", (error) =>
+      allowSuperseded
+        ? reportSuperseded(error, output)
+        : Effect.fail(
+            new PublishError({
+              detail: `The dev head moved to ${error.head} after this run wrote an earlier package; inspect before retrying`,
+            }),
+          ),
+    ),
+  )
+
 if (import.meta.main) {
-  const [path = "", tag = "", releaseTag = ""] = Bun.argv.slice(2)
+  const [path = "", tag = "", releaseTag = "", mode = ""] = Bun.argv.slice(2)
   const context = {
     repository: process.env["GITHUB_REPOSITORY"] ?? "",
     commit: process.env["GITHUB_SHA"] ?? "",
@@ -410,7 +554,11 @@ if (import.meta.main) {
     tag: releaseTag,
   }
   await Effect.runPromise(
-    publishArtifact(path, tag, context).pipe(
+    settlePublication(
+      publishArtifact(path, tag, context),
+      mode !== "--after-write",
+      process.env["GITHUB_OUTPUT"],
+    ).pipe(
       Effect.catch((error) =>
         Console.error(
           `npm publication failed: ${error instanceof PublishError ? error.detail : String(error)}`,

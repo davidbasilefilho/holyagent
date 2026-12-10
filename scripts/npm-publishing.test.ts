@@ -11,6 +11,9 @@ import {
   publishArtifact,
   PublishError,
   readbackAttempts,
+  reportSuperseded,
+  settlePublication,
+  Superseded,
 } from "./npm-publishing.ts"
 import { DevPublicationError, type verifyDevPublication } from "./verify-dev-publication.ts"
 
@@ -176,6 +179,45 @@ describe("packed npm publication", () => {
           ["view", "test-publish-artifact@1.2.3-dev-0123456", "--json"],
         ])
       }
+      // A newer push to dev supersedes the run before it writes: it publishes nothing and is not an
+      // error. A head that does not descend from the run's commit, or cannot be compared, still is.
+      const superseded = await exercise(
+        [...absent(), devHead(other), Response.json({ status: "ahead" })],
+        [missing, ok()],
+      )
+      expect(superseded.result).toMatchObject({
+        _tag: "Failure",
+        cause: { reasons: [{ error: { _tag: "Superseded", head: other } }] },
+      })
+      expect(superseded.calls.map(([command]) => command)).toEqual(["view"])
+      expect(superseded.urls.at(-1)).toEndWith(`/compare/${commit}...${other}`)
+      for (const comparison of [
+        Response.json({ status: "diverged" }),
+        Response.json({ status: "behind" }),
+        new Response("", { status: 404 }),
+      ]) {
+        const result = await exercise([...absent(), devHead(other), comparison], [missing, ok()])
+        expect(result.result).toMatchObject({
+          _tag: "Failure",
+          cause: {
+            reasons: [
+              {
+                error: {
+                  _tag: "PublishError",
+                  detail: expect.stringContaining("The dev head moved"),
+                },
+              },
+            ],
+          },
+        })
+        expect(result.calls.map(([command]) => command)).toEqual(["view"])
+      }
+      const latest = await exercise(
+        [...absent(), devHead(other), Response.json({ status: "ahead" })],
+        [missing, ok()],
+        "latest",
+      )
+      expect(latest.calls.map(([command]) => command)).toEqual(["view", "publish"])
       for (const after of [
         [devTag("unexpected"), devHead()],
         [devTag(), devHead(other)],
@@ -251,6 +293,98 @@ describe("packed npm publication", () => {
           (await exercise([...absent(), devHead()], [missing, fail("", "publish denied")])).result,
         ),
       ).toBe(true)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+})
+
+describe("the standalone skills package", () => {
+  const manifest = {
+    name: "pi-holyagent-skills",
+    version: "1.2.3",
+    repository: {
+      type: "git",
+      url: "https://github.com/owner/repo",
+      directory: "packages/integrations/pi/dist-standalone",
+    },
+  }
+  const missing = fail(JSON.stringify({ error: { code: "E404" } }))
+  const absent = () => [new Response("{}"), new Response("", { status: 404 })]
+  const pack = async (dir: string) => {
+    writeFileSync(join(dir, "package.json"), JSON.stringify(manifest))
+    expect(Bun.spawnSync(["bun", "pm", "pack", "--destination", dir], { cwd: dir }).exitCode).toBe(
+      0,
+    )
+    return join(dir, "pi-holyagent-skills-1.2.3.tgz")
+  }
+  const run = async (path: string, responses: NpmResult[], tag = "latest") => {
+    const calls: string[][] = []
+    const runner: NpmRunner = (args) => {
+      calls.push([...args])
+      return Effect.succeed(responses.shift() ?? fail("", "unexpected command"))
+    }
+    const github = absent()
+    const result = await Effect.runPromiseExit(
+      publishArtifact(
+        path,
+        tag,
+        { ...context, tag: "holyagent-1.2.3" },
+        runner,
+        () => Promise.resolve(github.shift() ?? new Response("", { status: 500 })),
+        Effect.void,
+      ),
+    )
+    return { result, calls }
+  }
+
+  test("is published from its own folder, and a repeated run accepts only an identical copy", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "npm-standalone-"))
+    try {
+      const path = await pack(dir)
+      const integrity = `sha512-${new Bun.CryptoHasher("sha512").update(await Bun.file(path).arrayBuffer()).digest("base64")}`
+      const published = await run(path, [missing, ok()])
+      expect(Exit.isSuccess(published.result)).toBe(true)
+      expect(published.calls).toEqual([
+        ["view", "pi-holyagent-skills@1.2.3", "--json"],
+        ["publish", path, "--tag", "latest", "--provenance"],
+      ])
+      const again = await run(path, [
+        ok(JSON.stringify({ name: manifest.name, version: manifest.version, dist: { integrity } })),
+      ])
+      expect(Exit.isSuccess(again.result)).toBe(true)
+      expect(again.calls.map(([command]) => command)).toEqual(["view"])
+      const changed = await run(path, [
+        ok(
+          JSON.stringify({
+            name: manifest.name,
+            version: manifest.version,
+            dist: { integrity: "sha512-other" },
+          }),
+        ),
+      ])
+      expect(Exit.isFailure(changed.result)).toBe(true)
+      expect(changed.calls.map(([command]) => command)).toEqual(["view"])
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  test("waits for a staged version to be listed, then checks it is the packed artifact", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "npm-standalone-staged-"))
+    try {
+      const path = await pack(dir)
+      const integrity = `sha512-${new Bun.CryptoHasher("sha512").update(await Bun.file(path).arrayBuffer()).digest("base64")}`
+      const staged = fail(
+        "",
+        'npm error code E409\nnpm error 409 Conflict - PUT https://registry.npmjs.org/pi-holyagent-skills - Cannot publish over previously staged version "1.2.3".\n',
+      )
+      const listed = ok(
+        JSON.stringify({ name: manifest.name, version: manifest.version, dist: { integrity } }),
+      )
+      const waited = await run(path, [missing, staged, missing, listed])
+      expect(Exit.isSuccess(waited.result)).toBe(true)
+      expect(waited.calls.map(([command]) => command)).toEqual(["view", "publish", "view", "view"])
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
@@ -485,6 +619,55 @@ describe("protected dev publication recovery", () => {
       expect(drift.calls).toEqual([view, publish])
       expect(drift.verified).toEqual([])
       expect(drift.waits).toBe(1)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  test("a run is superseded only before its first package is written", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "npm-settle-"))
+    try {
+      const output = join(dir, "github-output")
+      const superseded = Effect.fail(new Superseded({ head: other }))
+      await Effect.runPromise(settlePublication(superseded, true, output))
+      expect(await Bun.file(output).text()).toBe("superseded=true\n")
+      const partial = await Effect.runPromiseExit(settlePublication(superseded, false, output))
+      expect(partial).toMatchObject({
+        _tag: "Failure",
+        cause: {
+          reasons: [
+            {
+              error: {
+                _tag: "PublishError",
+                detail: expect.stringContaining("after this run wrote an earlier package"),
+              },
+            },
+          ],
+        },
+      })
+      expect(await Bun.file(output).text()).toBe("superseded=true\n")
+      const failed = await Effect.runPromiseExit(
+        settlePublication(Effect.fail(new PublishError({ detail: "denied" })), true, output),
+      )
+      expect(failed).toMatchObject({
+        _tag: "Failure",
+        cause: { reasons: [{ error: { _tag: "PublishError", detail: "denied" } }] },
+      })
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  test("records a superseded run as a step output beside the outputs already written", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "npm-superseded-"))
+    try {
+      const output = join(dir, "github-output")
+      writeFileSync(output, "earlier=1\n")
+      await Effect.runPromise(reportSuperseded(new Superseded({ head: other }), output))
+      await Effect.runPromise(reportSuperseded(new Superseded({ head: other }), output))
+      expect(await Bun.file(output).text()).toBe("earlier=1\nsuperseded=true\nsuperseded=true\n")
+      await Effect.runPromise(reportSuperseded(new Superseded({ head: other }), undefined))
+      expect(await Bun.file(output).text()).toBe("earlier=1\nsuperseded=true\nsuperseded=true\n")
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }

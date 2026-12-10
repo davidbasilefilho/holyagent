@@ -17,7 +17,14 @@ import { canonicalPiToolName, PI_TOOL_ALIASES } from "../domain/host.ts"
 import { type Capability, routeFor } from "../domain/route.ts"
 import { justBashEnvironment } from "./bash/settings.ts"
 import { FFF_TOOLS } from "./fff/settings.ts"
-import { type ProviderProfile, providerProfile, PROVIDERS, webChoice } from "./provider.ts"
+import {
+  enabledPiProviders,
+  primaryProvider,
+  type ProviderProfile,
+  providerProfile,
+  PROVIDERS,
+  webChoice,
+} from "./provider.ts"
 
 /** Pi's built-in tools that read: they replace `Read`, `Grep` and `Glob` for every role. */
 export const READ_TOOLS: ReadonlyArray<string> = ["read", "grep", "find", "ls"]
@@ -157,17 +164,17 @@ const has = (capabilities: ReadonlyArray<Capability>, capability: Capability) =>
 export const toolArgs = (
   config: Config,
   key: RouteKey,
-  profile: ProviderProfile = PROVIDERS[config.pi.routes[key].provider ?? config.pi.provider],
+  profile: ProviderProfile = PROVIDERS[config.pi.routes[key].provider ?? primaryProvider(config)],
   options: { readonly screen?: boolean; readonly form?: CapabilityForm } = {},
 ): ToolArgs => {
   const { features } = config.pi
-  const provider = config.pi.routes[key].provider ?? config.pi.provider
-  const enabled = enabledCapabilities(features, { provider })
+  const providers = enabledPiProviders(config)
+  const enabled = enabledCapabilities(features, { providers })
   // What the form offers: a headless machine has no desktop, so a specialist launched for it has
   // no computer-use tools, not even a visual role, whose own tools they are in the normal form.
   const formEnabled = enabledCapabilities(features, {
     form: options.form ?? "normal",
-    provider,
+    providers,
   })
   const noMcp = !features.mcp
   const env = {
@@ -203,6 +210,10 @@ export const toolArgs = (
       ? formEnabled
           .flatMap((capability) => capability.tools.visual)
           .filter((tool) => features.mcp || !tool.startsWith("mcp__"))
+      : []),
+    // The web tools of a provider's MCP server: the web choice's own rule, so none with web off.
+    ...(has(capabilities, "Search") && features.mcp && features.web !== "off"
+      ? formEnabled.flatMap((capability) => capability.tools.search ?? [])
       : []),
     ...(options.screen === true
       ? formEnabled
@@ -310,7 +321,7 @@ export const toolSettings = (
   if (!enable) return []
   return [
     { file: PI_SETTINGS_FILE, content: { codemode: { mode: config.pi.codemode.mode } } },
-    ...enabledCapabilities(features, { form, platform, provider: config.pi.provider })
+    ...enabledCapabilities(features, { form, platform, providers: enabledPiProviders(config) })
       .flatMap((capability) => capability.settings)
       .filter(
         (patch) =>

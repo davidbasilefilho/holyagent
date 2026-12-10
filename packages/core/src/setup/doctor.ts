@@ -10,15 +10,14 @@ import {
   type PiExecutionSurface,
   piExecutionSurface,
   piInUse,
-  usesStandaloneSearch,
   verifyPiAgentDirectory,
 } from "./pi-check.ts"
 import { resolveT3PiProfile, withT3PiProfile } from "./pi-host.ts"
 import { checkPiToolSettings } from "./pi-settings.ts"
 import { fail, hint, pass, type Report } from "./report.ts"
 import { type Scope, settingsFile } from "./scope.ts"
-import { doctorToolLine, searchToolLines } from "./search-tools.ts"
 import {
+  CLOUD_FIX,
   gitInstructionsPending,
   gitNote,
   mergeUserSettings,
@@ -64,18 +63,23 @@ const checkCtx7 = (env: Env, fix = FIX) =>
     }
   })
 
-/** The fix for failing settings; a scope other than user is named, or the fix would target user. */
-const fixFor = (scope: Scope) =>
+/**
+ * The fix for failing settings; a scope other than user is named, or the fix would target user. In
+ * a cloud session the user settings are the environment's setup script's to write.
+ */
+const fixFor = (scope: Scope, cloud: boolean) =>
   scope === "user"
-    ? FIX
+    ? cloud
+      ? CLOUD_FIX
+      : FIX
     : `run /holyagent:setup --scope ${scope}, or \`holyagent doctor --fix --scope ${scope}\``
 
-const checkSettings = (file: string, scope: Scope) =>
-  missingSettingKeys(file).pipe(
+const checkSettings = (file: string, scope: Scope, cloud: boolean) =>
+  missingSettingKeys(file, cloud, scope === "project").pipe(
     Effect.map((missing) =>
       missing.length === 0
         ? pass("settings", file)
-        : fail("settings", `${file} lacks ${missing.join(", ")}; ${fixFor(scope)}`),
+        : fail("settings", `${file} lacks ${missing.join(", ")}; ${fixFor(scope, cloud)}`),
     ),
     Effect.catchTag("SetupFailure", (error) => Effect.succeed(fail("settings", error.message))),
   )
@@ -103,8 +107,8 @@ const checkGitRecommendation = (env: Env, file: string, scope: Scope) =>
 const checks = (env: Env, file: string, scope: Scope) =>
   Effect.all([
     checkBun,
-    checkCtx7(env),
-    checkSettings(file, scope),
+    checkCtx7(env, inCloudSession(env) ? `run holyagent doctor --fix here, and ${CLOUD_FIX}` : FIX),
+    checkSettings(file, scope, inCloudSession(env)),
     checkGitRecommendation(env, file, scope),
   ]).pipe(Effect.map(([bun, ctx7, settings, git]) => [bun, ctx7, settings, ...git]))
 
@@ -122,10 +126,10 @@ const checks = (env: Env, file: string, scope: Scope) =>
  * Code's settings when T3 is installed ({@link checkT3Settings}). With `fix`, the setup steps
  * behind a failing check run first, their lines come before the checks, and the checks then run
  * again; Bun, Pi, Node and the Pi packages are never installed, so the Pi lines are read once and
- * name the command that fixes them. When diagnosing standalone shell search, the last lines
- * describe the user-installed `rg` and `fd` ({@link searchToolLines}). Pi resolves its own search
- * tools. A missing standalone command produces a `~` warning and `--fix` installs neither. The
- * report is ok when no check fails.
+ * name the command that fixes them. The report is ok when no check fails. In a claude.ai cloud
+ * session the plugin entries are not required, and a failing user settings or ctx7 line names the
+ * environment setup script that fixes it from the next new session ({@link CLOUD_FIX}); `--fix`
+ * still repairs the files, which a running session does not reread.
  */
 export const doctor = Effect.fn("doctor")(function* (
   env: Env,
@@ -163,9 +167,6 @@ export const doctor = Effect.fn("doctor")(function* (
     if (verified._tag === "Failure")
       return { ok: false, lines: [fail("Pi profile", verified.failure.message)] } satisfies Report
   }
-  const search = usesStandaloneSearch(env, piUsed, surface)
-    ? searchToolLines(env, cwd, doctorToolLine)
-    : Effect.succeed<ReadonlyArray<string>>([])
   const pi = cloud
     ? []
     : [
@@ -203,7 +204,7 @@ export const doctor = Effect.fn("doctor")(function* (
       Effect.succeed(fail("settings", located.message)),
     ])
     return {
-      lines: [...lines, ...pi, ...(yield* search)],
+      lines: [...lines, ...pi],
       ok: false,
     } satisfies Report
   }
@@ -219,15 +220,24 @@ export const doctor = Effect.fn("doctor")(function* (
     options.fix && failing("settings")
       ? yield* asStep(
           `${scope} settings`,
-          // The checks name an open git recommendation; `--fix` never answers it for the user.
-          mergeUserSettings({ env, file, subagentCacheTtl: "1h", recommend: false, dryRun: false }),
+          // The checks name an open git recommendation; `--fix` never answers it for the user, and
+          // it never sets the root's effort over one the user chose.
+          mergeUserSettings({
+            env,
+            file,
+            subagentCacheTtl: "1h",
+            recommend: false,
+            reapplyEffort: false,
+            cloud,
+            shared: scope === "project",
+            dryRun: false,
+          }),
         )
       : []
   const ran = [...fixes, ...settingsFixes]
   const lines = noted([
     ...(ran.length === 0 ? before : [...ran, ...(yield* checks(env, file, scope))]),
     ...pi,
-    ...(yield* search),
   ])
   return { lines, ok: lines.every(doctorLineOk) } satisfies Report
 })

@@ -7,16 +7,24 @@ import { join } from "node:path"
  * A family folder may hold `guide.md` alone before it is listed, and the mirror and coverage tests
  * apply to listed families only.
  */
-export const FAMILIES = ["claude-5.5", "kimi-k3.1", "gpt-6", "gpt-6.2"] as const
+export const FAMILIES = [
+  "claude-5.5",
+  "kimi-k3.1",
+  "gpt-6",
+  "gpt-6.2",
+  "minimax-m4",
+  "glm-5.4",
+] as const
 
 /** A supported model family: an entry of {@link FAMILIES}. */
 export type Family = (typeof FAMILIES)[number]
 
 /**
  * The families a Pi session can run on, which a provider profile names: the Pi package's default is
- * `kimi-k3.1`, and Codex selects the GPT instruction family for the active model.
+ * `kimi-k3.1`, Codex selects the GPT instruction family for the active model, and MiniMax and GLM
+ * models (direct or through OpenCode Go) select `minimax-m4` and `glm-5.4`.
  */
-export type PiFamily = Extract<Family, "kimi-k3.1" | "gpt-6" | "gpt-6.2">
+export type PiFamily = Extract<Family, "kimi-k3.1" | "gpt-6" | "gpt-6.2" | "minimax-m4" | "glm-5.4">
 
 /** The folder that holds the requirements and every family folder, as an absolute path. */
 export const INSTRUCTIONS_ROOT = import.meta.dir

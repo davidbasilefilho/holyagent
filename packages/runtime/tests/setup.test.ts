@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
-import { mkdir, readdir, rm, writeFile } from "node:fs/promises"
+import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises"
 import { dirname, join } from "node:path"
 
 import { Effect } from "effect"
@@ -7,10 +7,10 @@ import { Effect } from "effect"
 import { Context7ProbeTransport } from "../../core/src/setup/ctx7-anonymous.ts"
 import { doctor } from "../src/setup/doctor.ts"
 import { applyDefaults } from "../src/setup/json-file.ts"
-import { userSettingsDefaults } from "../src/setup/settings.ts"
+import { missingSettingKeys, userSettingsDefaults } from "../src/setup/settings.ts"
 import { EMPTY_BUNFIG, Shell } from "../src/setup/shell.ts"
 import { setup, type SetupOptions } from "../src/setup/steps.ts"
-import { fakeShell, scratch, withoutSearchTools, writeCompleteSettings } from "./setup-fixture.ts"
+import { fakeShell, scratch, writeCompleteSettings } from "./setup-fixture.ts"
 
 /** The command line of a global install: no env file, the plugin's empty config, then the add. */
 const bunAdd = (packageName: string) =>
@@ -104,6 +104,11 @@ const SETTINGS_KEYS = [
   "attribution.sessionUrl",
   "includeGitInstructions",
   "subagentPromptCacheTtl",
+  "autoCompactWindow",
+  "env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE",
+  "modelSettings.claude-opus-5-5.effortLevel",
+  "modelSettings.claude-fable-5-2.effortLevel",
+  "modelSettings.claude-sonnet-5-5.effortLevel",
   "extraKnownMarketplaces.holyagent",
   "enabledPlugins.holyagent@holyagent",
 ]
@@ -129,8 +134,13 @@ describe("holyagent setup", () => {
     expect(settings.subagentPromptCacheTtl).toBe("1h")
     expect(settings.enabledPlugins).toEqual({ "holyagent@holyagent": true })
     expect(settings).not.toHaveProperty("permissions")
-    expect(settings).not.toHaveProperty("modelSettings")
-    expect(report.lines.some((line) => line.includes("autoCompactWindow"))).toBe(false)
+    expect(settings.modelSettings).toEqual({
+      "claude-opus-5-5": { effortLevel: "high" },
+      "claude-fable-5-2": { effortLevel: "high" },
+      "claude-sonnet-5-5": { effortLevel: "xhigh" },
+    })
+    expect(settings.autoCompactWindow).toBe(400000)
+    expect(settings.env).toEqual({ CLAUDE_AUTOCOMPACT_PCT_OVERRIDE: "97" })
   })
 
   test("without an answer, the git recommendation is a note, not a missing key, and nothing is written for it", async () => {
@@ -147,7 +157,6 @@ describe("holyagent setup", () => {
     const settings = await readJson(settingsFile())
     expect(settings).not.toHaveProperty(GIT_KEY)
     expect(settings).not.toHaveProperty("permissions")
-    expect(settings).not.toHaveProperty("modelSettings")
   })
 
   test("the answer apply writes includeGitInstructions false, and it is never reported again", async () => {
@@ -221,13 +230,13 @@ describe("holyagent setup", () => {
     }
   })
 
-  test("an applied answer never replaces a value the user set, and a user's deny list and effort stay untouched", async () => {
+  test("an applied answer never replaces a value the user set, and a user's deny list stays untouched", async () => {
     await write(
       ".claude/settings.json",
       JSON.stringify({
         includeGitInstructions: true,
         permissions: { deny: ["Bash(rm:*)", "WebSearch"] },
-        modelSettings: { "claude-opus-5-5": { autoCompactWindow: 300000, effortLevel: "xhigh" } },
+        modelSettings: { "claude-opus-5-5": { autoCompactWindow: 300000 } },
       }),
     )
     const shell = fakeShell({ commands: ["bun", "ctx7"] })
@@ -236,16 +245,176 @@ describe("holyagent setup", () => {
     )
     expect(report.ok).toBe(true)
     expect(report.lines).toContain("~ includeGitInstructions: kept true (recommended false)")
-    expect(
-      report.lines.some((line) => /permissions|effortLevel|autoCompactWindow/.test(line)),
-    ).toBe(false)
+    expect(report.lines.some((line) => /permissions/.test(line))).toBe(false)
     const settings = await readJson(settingsFile())
     expect(settings).toMatchObject({
       includeGitInstructions: true,
       permissions: { deny: ["Bash(rm:*)", "WebSearch"] },
     })
     expect(settings.modelSettings).toEqual({
-      "claude-opus-5-5": { autoCompactWindow: 300000, effortLevel: "xhigh" },
+      "claude-opus-5-5": { autoCompactWindow: 300000, effortLevel: "high" },
+      "claude-fable-5-2": { effortLevel: "high" },
+      "claude-sonnet-5-5": { effortLevel: "xhigh" },
+    })
+  })
+
+  test("setup replaces the developer's own effort for any of the three models and reports each replaced value", async () => {
+    await write(
+      ".claude/settings.json",
+      JSON.stringify({
+        modelSettings: {
+          "claude-opus-5-5": { autoCompactWindow: 300000, effortLevel: "xhigh" },
+          "claude-fable-5-2": { effortLevel: "low" },
+          "claude-sonnet-5-5": { effortLevel: "medium" },
+        },
+      }),
+    )
+    const shell = fakeShell({ commands: ["bun", "ctx7"] })
+    const report = await Effect.runPromise(
+      setup(env(), { ...BOTH, skipCtx7: true }).pipe(Effect.provide(shell.layer)),
+    )
+    expect(report.ok).toBe(true)
+    expect(report.lines).toContain(
+      '~ modelSettings.claude-opus-5-5.effortLevel: replaced "xhigh" with "high"',
+    )
+    expect(report.lines).toContain(
+      '~ modelSettings.claude-fable-5-2.effortLevel: replaced "low" with "high"',
+    )
+    expect(report.lines).toContain(
+      '~ modelSettings.claude-sonnet-5-5.effortLevel: replaced "medium" with "xhigh"',
+    )
+    expect((await readJson(settingsFile())).modelSettings).toEqual({
+      "claude-opus-5-5": { autoCompactWindow: 300000, effortLevel: "high" },
+      "claude-fable-5-2": { effortLevel: "high" },
+      "claude-sonnet-5-5": { effortLevel: "xhigh" },
+    })
+    const second = await Effect.runPromise(
+      setup(env(), { ...BOTH, skipCtx7: true }).pipe(
+        Effect.provide(fakeShell({ commands: ["bun", "ctx7"] }).layer),
+      ),
+    )
+    expect(second.lines.filter((line) => line.includes("effortLevel"))).toEqual([
+      '= modelSettings.claude-opus-5-5.effortLevel: already "high"',
+      '= modelSettings.claude-fable-5-2.effortLevel: already "high"',
+      '= modelSettings.claude-sonnet-5-5.effortLevel: already "xhigh"',
+    ])
+  })
+
+  test("a model entry without effortLevel, as /effort auto leaves it, is written by setup but never reported missing", async () => {
+    await write(
+      ".claude/settings.json",
+      JSON.stringify({ modelSettings: { "claude-opus-5-5": { autoCompactWindow: 300000 } } }),
+    )
+    const before = await Effect.runPromise(missingSettingKeys(settingsFile()))
+    expect(before).not.toContain("modelSettings.claude-opus-5-5.effortLevel")
+    expect(before).toContain("modelSettings.claude-fable-5-2.effortLevel")
+    expect(before).toContain("modelSettings.claude-sonnet-5-5.effortLevel")
+    const shell = fakeShell({ commands: ["bun", "ctx7"] })
+    const report = await Effect.runPromise(
+      setup(env(), { ...BOTH, skipCtx7: true }).pipe(Effect.provide(shell.layer)),
+    )
+    expect(report.ok).toBe(true)
+    expect(report.lines).toContain('+ modelSettings.claude-opus-5-5.effortLevel: added "high"')
+    expect((await readJson(settingsFile())).modelSettings).toEqual({
+      "claude-opus-5-5": { autoCompactWindow: 300000, effortLevel: "high" },
+      "claude-fable-5-2": { effortLevel: "high" },
+      "claude-sonnet-5-5": { effortLevel: "xhigh" },
+    })
+    expect(await Effect.runPromise(missingSettingKeys(settingsFile()))).toEqual([])
+  })
+
+  test("after setup the model and the effort are the user's: a changed value or a cleared entry is never missing and nothing reverts it", async () => {
+    await Effect.runPromise(
+      setup(env(), { ...BOTH, skipCtx7: true }).pipe(
+        Effect.provide(fakeShell({ commands: ["bun", "ctx7"] }).layer),
+      ),
+    )
+    const written = await readJson(settingsFile())
+    await writeFile(
+      settingsFile(),
+      JSON.stringify({
+        ...written,
+        modelSettings: {
+          "claude-opus-5-5": { effortLevel: "max" },
+          "claude-fable-5-2": { autoCompactWindow: 300000 },
+          "claude-sonnet-5-5": { effortLevel: "low" },
+        },
+      }),
+    )
+    const after = await readFile(settingsFile(), "utf8")
+    expect(await Effect.runPromise(missingSettingKeys(settingsFile()))).toEqual([])
+    const report = await Effect.runPromise(
+      doctor(env(), { fix: false }).pipe(
+        Effect.provide(fakeShell({ commands: ["bun", "ctx7"] }).layer),
+      ),
+    )
+    expect(report.lines.find((line) => line.startsWith("ok   settings"))).toBeDefined()
+    expect(report.lines.some((line) => line.includes("effortLevel"))).toBe(false)
+    expect(await readFile(settingsFile(), "utf8")).toBe(after)
+  })
+
+  test("doctor --fix that adds another missing key keeps the user's effort, a cleared entry included, and adds a model's missing entry", async () => {
+    await writeCompleteSettings(claudeDirectory())
+    const complete = await readJson(settingsFile())
+    const { subagentPromptCacheTtl: _missing, ...without } = complete
+    await writeFile(
+      settingsFile(),
+      JSON.stringify({
+        ...without,
+        modelSettings: {
+          "claude-opus-5-5": { effortLevel: "max" },
+          "claude-fable-5-2": { autoCompactWindow: 300000 },
+        },
+      }),
+    )
+    const shell = fakeShell({ commands: ["bun", "ctx7"] })
+    const fixed = await Effect.runPromise(
+      doctor(env(), { fix: true }).pipe(Effect.provide(shell.layer)),
+    )
+    expect(fixed.ok).toBe(true)
+    expect(fixed.lines).toContain('+ subagentPromptCacheTtl: added "1h"')
+    expect(fixed.lines.some((line) => line.includes("replaced"))).toBe(false)
+    const settings = await readJson(settingsFile())
+    expect(settings.subagentPromptCacheTtl).toBe("1h")
+    expect(settings.modelSettings).toEqual({
+      "claude-opus-5-5": { effortLevel: "max" },
+      "claude-fable-5-2": { autoCompactWindow: 300000 },
+      "claude-sonnet-5-5": { effortLevel: "xhigh" },
+    })
+  })
+
+  test("setup with keepEffort completes the missing keys and keeps every model entry's effort, while a plain run replaces it", async () => {
+    const own = {
+      "claude-opus-5-5": { effortLevel: "max" },
+      "claude-fable-5-2": { autoCompactWindow: 300000 },
+    }
+    await write(".claude/settings.json", JSON.stringify({ modelSettings: own }))
+    const kept = await Effect.runPromise(
+      setup(env(), { ...BOTH, skipCtx7: true, keepEffort: true }).pipe(
+        Effect.provide(fakeShell({ commands: ["bun", "ctx7"] }).layer),
+      ),
+    )
+    expect(kept.ok).toBe(true)
+    expect(kept.lines.some((line) => line.includes("replaced"))).toBe(false)
+    expect(kept.lines.some((line) => line.includes("claude-opus-5-5.effortLevel"))).toBe(false)
+    expect(kept.lines).toContain('+ subagentPromptCacheTtl: added "1h"')
+    expect(kept.lines).toContain('+ modelSettings.claude-sonnet-5-5.effortLevel: added "xhigh"')
+    expect((await readJson(settingsFile())).modelSettings).toEqual({
+      ...own,
+      "claude-sonnet-5-5": { effortLevel: "xhigh" },
+    })
+    const plain = await Effect.runPromise(
+      setup(env(), { ...BOTH, skipCtx7: true }).pipe(
+        Effect.provide(fakeShell({ commands: ["bun", "ctx7"] }).layer),
+      ),
+    )
+    expect(plain.lines).toContain(
+      '~ modelSettings.claude-opus-5-5.effortLevel: replaced "max" with "high"',
+    )
+    expect((await readJson(settingsFile())).modelSettings).toEqual({
+      "claude-opus-5-5": { effortLevel: "high" },
+      "claude-fable-5-2": { autoCompactWindow: 300000, effortLevel: "high" },
+      "claude-sonnet-5-5": { effortLevel: "xhigh" },
     })
   })
 
@@ -268,9 +437,7 @@ describe("holyagent setup", () => {
     const settingsAfterFirst = await read(settingsFile())
 
     const second = fakeShell({ commands: ["bun", "ctx7"] })
-    const run2 = withoutSearchTools(
-      await Effect.runPromise(setup(env(), BOTH).pipe(Effect.provide(second.layer))),
-    )
+    const run2 = await Effect.runPromise(setup(env(), BOTH).pipe(Effect.provide(second.layer)))
     expect(second.calls).toEqual([])
     expect(run2.ok).toBe(true)
     expect(run2.lines.filter((line) => /^[+!~-] /.test(line))).toEqual([])
@@ -407,11 +574,13 @@ describe("holyagent setup", () => {
     expect(shell.lines()).toEqual([bunAdd("ctx7")])
     expect(report.ok).toBe(true)
     expect(report.lines.filter((line) => line.startsWith("- "))).toEqual([])
+    // claude.ai syncs the plugin itself, so no marketplace or plugin entry is written.
     expect(Object.keys(await readJson(settingsFile())).toSorted()).toEqual([
       "attribution",
-      "enabledPlugins",
-      "extraKnownMarketplaces",
+      "autoCompactWindow",
+      "env",
       "includeGitInstructions",
+      "modelSettings",
       "subagentPromptCacheTtl",
     ])
   })
@@ -424,8 +593,11 @@ describe("this repository's settings", () => {
     ).json()) as Record<string, unknown>
     const { merged } = applyDefaults({}, userSettingsDefaults("1h", APPLY_GIT))
     const install = ["extraKnownMarketplaces", "enabledPlugins"]
+    // The compaction defaults and the root's per-model effort reach this repository's sessions
+    // through each developer's user settings; setup writes neither into the shared project file.
+    const perDeveloper = ["autoCompactWindow", "env", "modelSettings"]
     for (const key of Object.keys(merged))
-      if (!install.includes(key)) expect(project[key]).toEqual(merged[key])
+      if (![...install, ...perDeveloper].includes(key)) expect(project[key]).toEqual(merged[key])
     // A plugin installed by the repository would shadow the one each developer installs.
     for (const key of install) expect(project).not.toHaveProperty(key)
   })
@@ -438,7 +610,7 @@ const NOT_IN_USE =
 describe("holyagent doctor", () => {
   test("passes when bun, ctx7 and the settings keys are in place", async () => {
     await writeCompleteSettings(claudeDirectory())
-    const shell = fakeShell({ commands: ["bun", "ctx7", "rg", "fd"] })
+    const shell = fakeShell({ commands: ["bun", "ctx7"] })
     const report = await Effect.runPromise(
       doctor(env(), { fix: false }).pipe(Effect.provide(shell.layer)),
     )
@@ -448,8 +620,6 @@ describe("holyagent doctor", () => {
       "ok   ctx7: /fake/bin/ctx7",
       `ok   settings: ${settingsFile()}`,
       NOT_IN_USE,
-      "ok   rg: /fake/bin/rg",
-      "ok   fd: /fake/bin/fd",
     ])
     expect(shell.calls).toEqual([])
   })
@@ -470,7 +640,7 @@ describe("holyagent doctor", () => {
   describe("the git recommendation", () => {
     const note = (lines: ReadonlyArray<string>) =>
       lines.filter((line) => line.startsWith("~ includeGitInstructions:"))
-    const readyShell = () => fakeShell({ commands: ["bun", "ctx7", "rg", "fd"] })
+    const readyShell = () => fakeShell({ commands: ["bun", "ctx7"] })
     const diagnose = (fix: boolean) =>
       Effect.runPromise(doctor(env(), { fix }).pipe(Effect.provide(readyShell().layer)))
 
@@ -532,22 +702,19 @@ describe("holyagent doctor", () => {
   test("a modelSettings entry of the user's own passes the check and stays as it is", async () => {
     await writeCompleteSettings(claudeDirectory())
     const complete = await readJson(settingsFile())
-    await writeFile(
-      settingsFile(),
-      JSON.stringify({
-        ...complete,
-        modelSettings: { "claude-opus-5-5": { autoCompactWindow: 450000 } },
-      }),
-    )
+    const own = {
+      "claude-opus-5-5": { autoCompactWindow: 450000 },
+      "claude-fable-5-2": { effortLevel: "xhigh" },
+      "claude-sonnet-5-5": { effortLevel: "low" },
+    }
+    await writeFile(settingsFile(), JSON.stringify({ ...complete, modelSettings: own }))
     const shell = fakeShell({ commands: ["bun", "ctx7"] })
     const report = await Effect.runPromise(
       doctor(env(), { fix: true }).pipe(Effect.provide(shell.layer)),
     )
     expect(report.ok).toBe(true)
     expect(report.lines.find((line) => line.startsWith("ok   settings"))).toBeDefined()
-    expect((await readJson(settingsFile())).modelSettings).toEqual({
-      "claude-opus-5-5": { autoCompactWindow: 450000 },
-    })
+    expect((await readJson(settingsFile())).modelSettings).toEqual(own)
   })
 
   test("fails on each missing piece, checks the user settings, and has no plugin or canary check", async () => {
@@ -563,8 +730,6 @@ describe("holyagent doctor", () => {
       "FAIL setti",
       "~ includeG",
       "~ pi: not ",
-      "~ rg: rg n",
-      "~ fd: fd o",
     ])
     expect(report.lines[2]).toContain(settingsFile())
     expect(report.lines[2]).not.toContain(cwdSettings)
@@ -592,7 +757,7 @@ describe("holyagent doctor", () => {
     expect(shell.lines()).toEqual([bunAdd("ctx7")])
     expect(report.ok).toBe(true)
     expect(report.lines).toContain("= ctx7 0.13.1: anonymous public documentation verified")
-    const lines = withoutSearchTools(report).lines
+    const lines = report.lines
     expect(lines.slice(-5, -2)).toEqual([
       "ok   bun: /fake/bin/bun",
       "ok   ctx7: /fake/bin/ctx7",
@@ -630,18 +795,5 @@ describe("holyagent doctor", () => {
       "! ctx7: anonymous ctx7 documentation query failed: the public rate limit was reached",
     )
     expect(report.lines.join("\n")).not.toContain("private upstream value")
-  })
-
-  test("in a cloud session --fix installs a missing ctx7 and merges the settings", async () => {
-    const shell = fakeShell({ commands: ["bun"] })
-    const report = await checkDoctorRepair(
-      env({ CLAUDE_CODE_REMOTE: "true", CONTEXT7_API_KEY: "ctx7sk-test" }),
-      shell,
-    )
-    expect(shell.lines()).toEqual([bunAdd("ctx7")])
-    expect(report.ok).toBe(true)
-    expect(report.lines).toContain("= ctx7 0.13.1: anonymous public documentation verified")
-    expect(report.lines).toContain("ok   ctx7: /fake/bin/ctx7")
-    expect(await Bun.file(settingsFile()).exists()).toBe(true)
   })
 })

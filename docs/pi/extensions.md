@@ -143,6 +143,20 @@ Not loaded: the `protected-paths.ts` and `permission-gate.ts` examples (no gate 
 
 Any other MCP server the user registers stays reachable from the root's codemode scripts and is not named in a specialist's allowlist.
 
+### Provider MCP servers
+
+MiniMax and Z.ai publish official MCP servers, and Pi's built-in `builtin:mcp` carries them like T3 Code's, so HolyAgent writes no bridge and installs no community wrapper (the `@imsus/pi-extension-minimax-coding-plan-mcp` wrapper is not used). Each is a capability that applies only while its provider is in `pi.providers` (`minimax-mcp` for `minimax`, `zai-mcp` for `zai`; switches `pi.features.minimaxMcp` and `pi.features.zaiMcp`) and `pi.features.mcp` is on. The extension registers the servers in a specialist's session only, as deferred MCP tools named `mcp__<server>__<tool>`, with the key as a `${VAR}` reference that Pi resolves from its own environment: HolyAgent never reads or writes the key. A server whose variable is unset is not registered and the session notice says `<server>: <KEY> is not set`. A key saved with `/login` stays in Pi's own store, which an MCP server cannot read, so the variable must be set for these servers.
+
+| Server name            | Provider  | Official server                                                                                                  | Transport                                                                  | Reaches                 |
+| ---------------------- | --------- | ---------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | ----------------------- |
+| `holyagent_minimax`    | `minimax` | [Token Plan MCP](https://platform.minimax.io/docs/guides/token-plan-mcp-guide): `web_search`, `understand_image` | `uvx minimax-coding-plan-mcp` in its version range, `MINIMAX_API_KEY`      | Search and visual roles |
+| `holyagent_zai_vision` | `zai`     | [Vision MCP](https://docs.z.ai/devpack/mcp/vision-mcp-server): `@z_ai/mcp-server` in its version range           | `npx`, `Z_AI_API_KEY` from `ZAI_API_KEY`, `Z_AI_MODE=ZAI`                  | Visual roles            |
+| `holyagent_zai_search` | `zai`     | [Web Search MCP](https://docs.z.ai/devpack/mcp/search-mcp-server): `webSearchPrime`                              | HTTP `https://api.z.ai/api/mcp/web_search_prime/mcp`, bearer `ZAI_API_KEY` | Search roles            |
+| `holyagent_zai_reader` | `zai`     | [Web Reader MCP](https://docs.z.ai/devpack/mcp/reader-mcp-server): `webReader`                                   | HTTP `https://api.z.ai/api/mcp/web_reader/mcp`, bearer `ZAI_API_KEY`       | Search roles            |
+| `holyagent_zai_zread`  | `zai`     | [Zread MCP](https://docs.z.ai/devpack/mcp/zread-mcp-server): `search_doc`, `get_repo_structure`, `read_file`     | HTTP `https://api.z.ai/api/mcp/zread/mcp`, bearer `ZAI_API_KEY`            | Search roles            |
+
+The root's allowlist excludes these tools (`rootExclude`), as it does the web tools: research goes to the Librarian roles and image inspection to the visual specialists. Minimum versions live in `pi-packages.json` and `pypi-packages.json` and move only through `mise run deps:update`. Setup and doctor check the needs (Node.js for the npm package, `uvx` for the PyPI package, the key variable) like those of the other capabilities.
+
 ### Settings that setup writes
 
 **Status: built.** `toolSettings` is the data, and the tool settings step of `holyagent setup` writes it into the files the packages read, and `holyagent setup --undo` backs it out ([installation.md](installation.md#what-setup-and-doctor-do)); `holyagent doctor` reports the files that lack keys.
@@ -172,6 +186,8 @@ Each row but `web` is one entry of the capability registry ([configuration.md](c
 | `pi.features.subagents`          | `@tintinweb/pi-subagents`             | package not loaded, no `subagents.json` setting                                         |
 | `pi.features.computerUse`        | Official Cua Driver via Pi MCP        | Desktop primitives are unavailable                                                      |
 | `pi.features.mcp`                | Pi's built-in `builtin:mcp`           | `--no-mcp` on every process and no `mcp__` entry in an allowlist; no package either way |
+| `pi.features.minimaxMcp`         | MiniMax's official MCP via Pi MCP     | server not registered; no `mcp__holyagent_minimax__` entry in an allowlist              |
+| `pi.features.zaiMcp`             | Z.ai's official MCP via Pi MCP        | servers not registered; no `mcp__holyagent_zai_*` entry in an allowlist                 |
 
 ## What an extension is
 

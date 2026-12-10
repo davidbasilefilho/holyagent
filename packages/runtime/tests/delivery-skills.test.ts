@@ -23,7 +23,7 @@ test("the generated catalog has one babysit and identical descriptions for each 
     const root = await read(`packages/runtime/src/instructions/${family}/root/version-control.md`)
     expect(root).toContain("After every relevant push or merge")
     expect(root).toContain("without waiting for another request")
-    expect(root).toContain("Record owner, execution state, blockers and material evidence")
+    expect(root).toContain("Keep Intent and Assignment records current while you work")
     const access = family === "claude-5.5" ? CLAUDE_SKILLS : piSkillAccess(family, "/fixture")
     expect(skillRouter("root", access)).toContain(access.reference("babysit"))
     const files = (
@@ -40,8 +40,12 @@ test("the generated catalog has one babysit and identical descriptions for each 
       )
       expect(description(shipped)).toBe(SKILL_DESCRIPTIONS[name])
       expect(description(content)).toBe(SKILL_DESCRIPTIONS[name])
-      if (name === "babysit")
-        expect(shipped.replace(/^# [^\n]*\n/m, "")).toBe(BABYSIT_SKILL.content)
+      if (name === "babysit") {
+        const body = (text: string) => text.replace(/^# [^\n]*\n/m, "")
+        expect(body(shipped)).toBe(body(content))
+        expect(body(shipped)).toContain("persisted Intent")
+        expect(body(shipped)).not.toMatch(/<!-- \/?(?:holyagent|standalone)-only -->/)
+      }
     }
   }
   const exposed = codexSkillFiles.map(({ path }) => path.slice("skills/".length))
@@ -61,11 +65,14 @@ test("the generated catalog has one babysit and identical descriptions for each 
     )
   }
   const discovery = description(BABYSIT_SKILL.content) as string
-  expect(discovery).toContain("pushing commits that trigger CI")
-  expect(discovery).toContain("opening or updating a pull request")
-  expect(discovery).toContain("Follow CI and reviews")
-  expect(discovery).toContain("expected outputs after an authorized merge")
-  expect(CODEX_STARTUP_NOTE).toContain("After every relevant push or merge")
+  expect(discovery).toContain("a finished change must reach its destination")
+  expect(discovery).toContain("opening or updating its pull request")
+  expect(discovery).toContain("brings it to merge-ready")
+  expect(discovery).toContain("with credit to its author")
+  expect(discovery).toContain("only when the user's words authorize it")
+  expect(discovery).toContain("confirms that the merge produced what was expected")
+  expect(discovery).not.toMatch(/\bCI\b|\bSHA\b|\bCLI\b|babysit/i)
+  expect(CODEX_STARTUP_NOTE).toContain("Use it after every relevant push or merge")
   expect(CODEX_STARTUP_NOTE).toContain("verify the expected outputs after any authorized merge")
 })
 
@@ -104,7 +111,7 @@ test("standalone push and unauthorized merge finish in scope without publication
   expect(babysit).toContain("say monitoring did not continue")
 })
 
-// These assertions pin the instructions and worked examples, not a model's response to them.
+// These assertions pin the instructions, not a model's response to them.
 test("babysit reads available finding metadata and distinguishes actual denial", () => {
   const babysit = codex("babysit")
   expect(babysit).toMatch(/check runs and annotations.*failed job logs/i)
@@ -112,14 +119,9 @@ test("babysit reads available finding metadata and distinguishes actual denial",
   expect(babysit).toMatch(/finding type.*file path.*line anchor.*reported revision/i)
   expect(babysit).toMatch(/Do not ask the user to relay information already available/i)
   expect(babysit).toMatch(/do not retrieve.*secret values/i)
-  const readable = babysit.split("Visible comment:")[1]?.split("\n")[0] ?? ""
-  expect(readable).toContain("Fixture policy finding")
-  expect(readable).toContain("sample/config.txt#L17")
-  expect(readable).toContain("fixture-head")
-  expect(readable).toContain("without a question")
-  const denied = babysit.split("Access denied:")[1]?.split("\n")[0] ?? ""
-  expect(denied).toContain("403")
-  expect(denied).toContain("location Unknown")
-  expect(denied).toContain("continue independent checks")
-  expect(denied).toContain("only if that missing fact is essential")
+  expect(babysit).toMatch(/restricted external dashboard is not evidence/i)
+  const denied = babysit.split("If access is denied,")[1]?.split("\n")[0] ?? ""
+  expect(denied).toContain("keep that fact Unknown")
+  expect(denied).toContain("Continue independent authorized work")
+  expect(denied).toContain("essential information no authorized source can supply")
 })

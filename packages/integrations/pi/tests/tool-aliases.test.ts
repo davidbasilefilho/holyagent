@@ -24,8 +24,9 @@ import { Effect } from "effect"
 import { Type } from "typebox"
 
 import piPins from "../../../core/src/config/pi-packages.json" with { type: "json" }
+import { piPackageSource } from "../../../runtime/src/config/pi-packages.ts"
 import { refuseNonSpecialist, refuseNonSpecialistWorkflow } from "../src/extension.ts"
-import { registerToolAliases } from "../src/tool-aliases.ts"
+import { aliasFallbackNote, registerToolAliases } from "../src/tool-aliases.ts"
 
 let fixtureRoot: string
 beforeEach(async () => {
@@ -37,7 +38,7 @@ afterEach(() => rm(fixtureRoot, { recursive: true, force: true }))
 
 const sourceInfo = {
   path: "<fixture>",
-  source: `npm:@tintinweb/pi-subagents@${piPins["@tintinweb/pi-subagents"]}`,
+  source: piPackageSource("@tintinweb/pi-subagents"),
   scope: "temporary" as const,
   origin: "package" as const,
 }
@@ -48,9 +49,18 @@ const info = (name: string, exposure: ToolInfo["exposure"] = "direct"): ToolInfo
   exposure,
   sourceInfo:
     name === "fff-multi-grep"
-      ? { ...sourceInfo, source: "npm:@ff-labs/pi-fff@0.11.0" }
+      ? { ...sourceInfo, source: piPackageSource("@ff-labs/pi-fff") }
       : sourceInfo,
 })
+
+/** The first release of the line a package's range admits, as `pi-packages.json` records it. */
+const floorOf = (name: keyof typeof piPins): string => piPins[name].slice(1)
+
+/** The first release of the line after the one a package's range admits. */
+const nextLineOf = (name: keyof typeof piPins): string => {
+  const [major = 0, minor = 0, patch = 0] = floorOf(name).split(".").map(Number)
+  return major > 0 ? `${major + 1}.0.0` : minor > 0 ? `0.${minor + 1}.0` : `0.0.${patch + 1}`
+}
 const host = (initial: ToolInfo[], active: string[], allowed: () => boolean = () => true) => {
   const tools = [...initial]
   const definitions: ToolDefinition[] = []
@@ -66,23 +76,28 @@ const host = (initial: ToolInfo[], active: string[], allowed: () => boolean = ()
   return { definitions, tools, active }
 }
 
-test("Pi versions without verified alias compatibility leave original names untouched", () => {
+test("a host that reports no tool exposure leaves original names untouched", () => {
   const registered: string[] = []
-  const pi = {
-    getAllTools: () => [info("Agent")],
-    getActiveTools: () => ["Agent"],
-    registerTool: (tool: ToolDefinition) => registered.push(tool.name),
-  } as unknown as ExtensionAPI
-  for (const version of ["1.6.1", "1.7.0", "unknown"]) {
+  const hostWith = (getAllTools: () => unknown) =>
+    ({
+      getAllTools,
+      getActiveTools: () => ["Agent"],
+      registerTool: (tool: ToolDefinition) => registered.push(tool.name),
+    }) as unknown as ExtensionAPI
+  const { exposure: _exposure, ...withoutExposure } = info("Agent")
+  for (const getAllTools of [
+    () => [withoutExposure],
+    () => {
+      throw new Error("tools are not available yet")
+    },
+  ])
     expect(
       registerToolAliases(
-        pi,
+        hostWith(getAllTools),
         () => true,
         () => true,
-        version,
       ),
     ).toEqual([])
-  }
   expect(registered).toEqual([])
 })
 
@@ -142,19 +157,26 @@ test("collision, model-only, inactive direct and a disappearing target fail clos
   expect(result.isError).toBe(true)
 })
 
-test("a previously registered alias refuses calls after the integration is disabled", async () => {
-  let enabled = true
-  const { definitions } = host([info("Agent")], ["Agent"], () => enabled)
-  enabled = false
-  const result = await definitions[0]!.execute(
-    "1",
-    { message: "x" },
-    undefined,
-    undefined,
-    {} as ExtensionToolContext,
-  )
-  expect(result.isError).toBe(true)
-  expect(JSON.stringify(result.content)).toContain("disabled or unavailable")
+test("an alias is registered for the package at any release inside its range, and for nothing outside it", () => {
+  const name = "@tintinweb/pi-subagents"
+  const from = (source: string) => ({ ...info("Agent"), sourceInfo: { ...sourceInfo, source } })
+  const aliased = (source: string) => host([from(source)], ["Agent"]).definitions.length
+  // The range as setup writes it, in its caret spelling, and exact releases inside it.
+  for (const source of [
+    piPackageSource(name),
+    `npm:${name}@${piPins[name]}`,
+    `npm:${name}@${floorOf(name)}`,
+  ])
+    expect(aliased(source)).toBe(1)
+  // The next line, an unversioned source, another package and another kind of source.
+  for (const source of [
+    `npm:${name}@${nextLineOf(name)}`,
+    `npm:${name}`,
+    `npm:${name}@latest`,
+    `npm:@ff-labs/pi-fff@${floorOf("@ff-labs/pi-fff")}`,
+    `git:github.com/tintinweb/pi-subagents@${floorOf(name)}`,
+  ])
+    expect(aliased(source)).toBe(0)
 })
 
 test("an alias refuses a new schema even at the same pinned target and path", async () => {
@@ -170,6 +192,25 @@ test("an alias refuses a new schema even at the same pinned target and path", as
   )
   expect(result.isError).toBe(true)
   expect(JSON.stringify(result.content)).toContain("no longer callable with its registered schema")
+})
+
+test("the fallback note names the original of each alias the session lacks that the text names", () => {
+  const text = "call `agent`, `subagent_workflow` and `fff_multi_grep`"
+  expect(aliasFallbackNote(["read", "Agent", "SubagentWorkflow", "fff-multi-grep"], text)).toBe(
+    "Tool names in this session: call `Agent` where HolyAgent's text says `agent`, `SubagentWorkflow` where HolyAgent's text says `subagent_workflow`, `fff-multi-grep` where HolyAgent's text says `fff_multi_grep`.",
+  )
+  expect(aliasFallbackNote(["Agent", "agent", "SubagentWorkflow"], text)).toBe(
+    "Tool names in this session: call `SubagentWorkflow` where HolyAgent's text says `subagent_workflow`.",
+  )
+  // A name the text does not use needs no note; no original listed means nothing to call.
+  expect(aliasFallbackNote(["Agent", "SubagentWorkflow"], "call `fff_multi_grep`")).toBeUndefined()
+  expect(aliasFallbackNote(["read", "bash"], text)).toBeUndefined()
+  expect(
+    aliasFallbackNote(
+      ["Agent", "agent", "SubagentWorkflow", "subagent_workflow", "fff_multi_grep"],
+      text,
+    ),
+  ).toBeUndefined()
 })
 
 test("canonical gates apply to aliases and originals", async () => {

@@ -2,9 +2,15 @@ import { Effect, Schema, SchemaGetter } from "effect"
 
 import { RoleTask } from "../domain/route.ts"
 import { CODEX_ROUTES } from "../pi/codex/routes.ts"
+import { orchestrationOrder } from "../pi/domains.ts"
+import { fastRoute } from "../pi/fast.ts"
+import { MINIMAX_ROUTES } from "../pi/minimax/routes.ts"
+import { OPENCODE_GO_ROUTES } from "../pi/opencode-go/routes.ts"
+import { ZAI_ROUTES } from "../pi/zai/routes.ts"
 import { EvidenceDataset } from "../routing/evidence.ts"
 import { StateMode } from "../state/mode.ts"
 import { CAPABILITIES, type CapabilityFeature } from "./capabilities.ts"
+import { isMachineName, MACHINE_NAME } from "./machine-name.ts"
 
 /**
  * An optional key whose absence decodes to the default. The key stays optional on the encoded side,
@@ -36,9 +42,17 @@ export type VcsSettings = typeof VcsSettings.Type
  * The model providers the `pi` section can select. `kimi-coding-global`, the default, is Pi's
  * built-in `kimi-coding` with `pi-provider-kimi-code` on top and `KIMI_CODE_REGION` set to
  * `global`. `openai-codex` is HolyAgent's Codex provider: Pi's built-in ChatGPT-subscription
- * provider of that name, with no package on top (see `pi/codex/`).
+ * provider of that name, with no package on top (see `pi/codex/`). `minimax`, `zai` and
+ * `opencode-go` are Pi's built-in providers of those ids (MiniMax's Token Plan, the Z.ai Coding
+ * Plan and OpenCode Go), each with its strong and flash models only.
  */
-export const PiProvider = Schema.Literals(["kimi-coding-global", "openai-codex"])
+export const PiProvider = Schema.Literals([
+  "kimi-coding-global",
+  "openai-codex",
+  "minimax",
+  "zai",
+  "opencode-go",
+])
 /** One model provider of the `pi` section. */
 export type PiProvider = typeof PiProvider.Type
 
@@ -84,8 +98,9 @@ const kimi = (model: string, thinking: Thinking): RouteChoice => ({ model, think
 /**
  * The default route table, the Kimi table of `docs/pi/providers.md`: the root on `k3.1-pro` at
  * high; the specialists that write or judge code on `kimi-for-coding` at max, the mechanical,
- * checking, lookup and research ones at high, never low; the two visual specialists on `k3.1-pro`
- * at low.
+ * checking and lookup ones at high; the two visual and the two writing specialists (research and
+ * artifact review) on `k3.1-pro`, the maintainer's pick for writing, at high or max. No row runs
+ * below high: neither Kimi model has a medium level, and no Pi route runs at low.
  */
 export const KIMI_ROUTES: Readonly<Record<RouteKey, RouteChoice>> = {
   // plans, decides and makes the final pass; max is selectable
@@ -98,8 +113,8 @@ export const KIMI_ROUTES: Readonly<Record<RouteKey, RouteChoice>> = {
   "Explorer.trace": kimi(KIMI_SPECIALIST, "high"),
   // fetches one fact from documentation
   "Librarian.lookup": kimi(KIMI_SPECIALIST, "high"),
-  // gathers and compares sources
-  "Librarian.research": kimi(KIMI_SPECIALIST, "high"),
+  // gathers and compares sources: writing goes to Kimi K3.1 Pro first
+  "Librarian.research": kimi(KIMI_ROOT, "high"),
   // bounded edits with a known recipe
   "Worker.mechanical": kimi(KIMI_SPECIALIST, "high"),
   // writes the change that gets merged
@@ -113,9 +128,9 @@ export const KIMI_ROUTES: Readonly<Record<RouteKey, RouteChoice>> = {
   // root-cause work needs the deepest reasoning
   "Worker.debugging": kimi(KIMI_SPECIALIST, "max"),
   // the root makes the final visual pass
-  "Worker.visual": kimi(KIMI_ROOT, "low"),
+  "Worker.visual": kimi(KIMI_ROOT, "high"),
   // the root makes the final visual pass
-  "Reviewer.visual": kimi(KIMI_ROOT, "low"),
+  "Reviewer.visual": kimi(KIMI_ROOT, "high"),
   // a missed defect costs more than the tokens
   "Reviewer.code": kimi(KIMI_SPECIALIST, "max"),
   // judges whether the tests prove the behavior
@@ -124,8 +139,8 @@ export const KIMI_ROUTES: Readonly<Record<RouteKey, RouteChoice>> = {
   "Reviewer.audit": kimi(KIMI_SPECIALIST, "high"),
   // judges trust boundaries
   "Reviewer.security": kimi(KIMI_SPECIALIST, "max"),
-  // judges instruction text against its requirements
-  "Reviewer.artifact": kimi(KIMI_SPECIALIST, "max"),
+  // judges instruction text against its requirements: writing goes to Kimi K3.1 Pro first
+  "Reviewer.artifact": kimi(KIMI_ROOT, "max"),
 }
 
 /**
@@ -137,15 +152,26 @@ export const PROVIDER_ROUTES: Readonly<
 > = {
   "kimi-coding-global": KIMI_ROUTES,
   "openai-codex": CODEX_ROUTES,
+  minimax: MINIMAX_ROUTES,
+  zai: ZAI_ROUTES,
+  "opencode-go": OPENCODE_GO_ROUTES,
 }
 
-/** The provider's root default for the selected startup profile. */
-export const defaultRootRoute = (provider: PiProvider, profile: "normal" | "fast" | undefined) => {
-  const baseline = PROVIDER_ROUTES[provider].root
-  return profile === "fast" && provider === "openai-codex"
-    ? { ...baseline, model: "gpt-6.1-terra" }
-    : baseline
-}
+/** The provider's root default. The `fast` profile never changes it: it moves specialists only. */
+export const defaultRootRoute = (provider: PiProvider) => PROVIDER_ROUTES[provider].root
+
+/**
+ * The provider's table row of a key under a cost profile: the table's row, or for `fast` the
+ * specialist's cheaper row (see `fastRoute`). The root is the same under both profiles.
+ */
+export const profileRoute = (
+  provider: PiProvider,
+  key: RouteKey,
+  profile: "normal" | "fast" | undefined,
+): RouteChoice =>
+  key === "root" || profile !== "fast"
+    ? PROVIDER_ROUTES[provider][key]
+    : fastRoute(provider, key, PROVIDER_ROUTES[provider][key])
 
 /**
  * One route-table row as a config file writes it: either key may be left out, and the selected
@@ -210,6 +236,48 @@ const CAPABILITY_FIELDS = Object.fromEntries(
   CAPABILITIES.map((capability) => [capability.feature, capabilitySwitch(capability.defaultOn)]),
 ) as { readonly [F in CapabilityFeature]: ReturnType<typeof capabilitySwitch> }
 
+/**
+ * The telemetry settings shared by every integration: whether runs are recorded and whether the
+ * recorded runs are synced in the background. Only the user-level file decides them (a repository
+ * must not switch recording or syncing on), see `USER_ONLY` in `load.ts`.
+ */
+export const TelemetrySettings = Schema.Struct({
+  /** Record runs in the local telemetry repository. */
+  enable: defaulted(Enabled, true),
+  /** Sync the recorded runs in the background. Off until the user opts in. */
+  autosync: defaulted(Enabled, false),
+  /**
+   * A readable name for this machine in the shared telemetry repository; unset, the machine is
+   * known by its short random id. It is a property of the machine, so no integration overrides it.
+   */
+  machineName: Schema.optionalKey(
+    Schema.String.check(
+      Schema.isPattern(MACHINE_NAME),
+      Schema.makeFilter((name: string) =>
+        isMachineName(name) ? undefined : "a machine name must not look like a credential",
+      ),
+    ),
+  ),
+})
+/** The shared telemetry settings. */
+export type TelemetrySettings = typeof TelemetrySettings.Type
+
+/**
+ * One integration's own value of a shared telemetry setting. A key left out inherits the shared
+ * `telemetry` value; one that is set wins for that integration.
+ */
+const TelemetryOverride = Schema.Struct({
+  enable: Schema.optionalKey(Enabled),
+  autosync: Schema.optionalKey(Enabled),
+})
+
+/**
+ * The shared settings an integration may override in its own section (`claude.telemetry.enable`
+ * over `telemetry.enable`). The overrides sit under `telemetry` in each integration's section, so
+ * the key an override has is the shared key with the integration's name in front.
+ */
+const INTEGRATION_OVERRIDES = { telemetry: Schema.optionalKey(TelemetryOverride) }
+
 const PI_FIELDS = {
   enable: defaulted(Enabled, true),
   provider: defaulted(PiProvider, "kimi-coding-global"),
@@ -239,6 +307,7 @@ const PI_FIELDS = {
     {},
   ),
   autoReview: defaulted(AutoReviewPolicy, {}),
+  ...INTEGRATION_OVERRIDES,
 }
 
 /** The `pi` section as a file writes it: route rows may still lack a model or a thinking level. */
@@ -282,9 +351,11 @@ const withProviderRoutes = (pi: typeof PiAsWritten.Type): typeof PiResolved.Enco
       (() => {
         const override = pi.routes[key]
         const provider =
-          override.provider ?? (pi.providers?.length === 1 ? pi.providers[0] : pi.provider)
-        const baseline =
-          key === "root" ? defaultRootRoute(provider, pi.profile) : PROVIDER_ROUTES[provider][key]
+          override.provider ??
+          (pi.providers === undefined
+            ? pi.provider
+            : (orchestrationOrder(pi.providers)[0] ?? pi.provider))
+        const baseline = profileRoute(provider, key, pi.profile)
         return {
           ...(override.provider === undefined ? {} : { provider: override.provider }),
           model: override.model ?? baseline.model,
@@ -311,7 +382,7 @@ const PiSection = defaulted(
 const DeclaredCandidate = Schema.Struct({
   role: RoleTask,
   harness: Schema.Literals(["pi", "claude"]),
-  provider: Schema.Literals(["kimi-coding-global", "openai-codex", "anthropic"]),
+  provider: Schema.Literals([...PiProvider.literals, "anthropic"]),
   model: ModelId,
   effort: Thinking,
   plan: Schema.String,
@@ -344,16 +415,17 @@ export const RoutingSettings = Schema.Struct({
 /** One configured routing dataset. */
 export type RoutingSettings = typeof RoutingSettings.Type
 
-/** The `claude` section: read only by the Claude plugin. It holds no option yet. */
-const ClaudeSection = defaulted(Schema.Record(Schema.String, Schema.Never), {})
+/** The `claude` section: read only by the Claude plugin. It holds its overrides of shared settings. */
+const ClaudeSection = defaulted(Schema.Struct(INTEGRATION_OVERRIDES), {})
 
 /**
  * The HolyAgent config as the program uses it: every setting present, from the file or from its
- * default. Decode a merged config file with it. Settings common to both hosts sit outside the `pi`
- * and `claude` sections.
+ * default. Decode a merged config file with it. Settings common to every integration sit outside
+ * the `pi` and `claude` sections, and each of those sections may override them.
  */
 export const Config = Schema.Struct({
   vcs: defaulted(VcsSettings, {}),
+  telemetry: defaulted(TelemetrySettings, {}),
   pi: PiSection,
   claude: ClaudeSection,
   routing: Schema.optionalKey(RoutingSettings),

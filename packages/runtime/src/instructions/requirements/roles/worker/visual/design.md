@@ -1,1 +1,1 @@
-- R-WVI-DESIGN: Apply the platform design skill whose file the criteria name (read first, then build and inspect against its checklist and capture list), as the whole of the design guidance, when building or reshaping an interface.
+- R-WVI-DESIGN: Apply the platform design skill whose file the criteria name (read first, then build and inspect against its checklist and capture list), as the whole of the design guidance, when building or reshaping an interface. Without one named, load the design skill for the platform the target record names and say so in the report.

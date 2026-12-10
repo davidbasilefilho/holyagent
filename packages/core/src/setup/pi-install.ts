@@ -439,22 +439,23 @@ export interface PiInstallOptions {
 
 /**
  * The Pi step of `holyagent setup`: makes the packages of Pi's settings match the HolyAgent config.
- * It runs `pi install npm:<name>@<pin>` for each source {@link piPackages} returns that the
- * settings of the scope do not list at that pin (the global file for scope `user`; the project's
- * file or the global one for `project` and `local`, as doctor counts them), and `pi remove
- * npm:<name>` for each managed package (the values of {@link FEATURE_PACKAGES}, the web kit and the
- * provider profile packages) that the settings of the chosen scope list but the config no longer
- * selects, because only those two commands write the `packages` list that Pi loads from. Removal
- * touches the chosen scope's file only. Scope `user` works on Pi's global settings and decides from
- * the user's HolyAgent config alone ({@link loadPiConfig}), so the repository it runs in cannot
- * remove a global package; `project` and `local` work on the project's `.pi/settings.json` with
- * `-l`, run in `cwd`, and read the project's config over the user's. With `pi.enable` off nothing
- * is installed or removed. On a dry run the lines say what would run. A failing command is a `!`
- * line and the others still run; a settings file of the chosen scope that is not valid Pi settings,
- * or a config that cannot be loaded, is a SetupFailure, while the other scope's file is ignored
- * when it is not valid. When the public launcher supplies its installed package root, setup
- * registers that directory with Pi first. An existing different HolyAgent entry or an unreadable
- * settings file that could hold one stops registration before running a package command.
+ * It runs `pi install npm:<name>@<range>` for each source {@link piPackages} returns that the
+ * settings of the scope do not list at a version of that range (the global file for scope `user`;
+ * the project's file or the global one for `project` and `local`, as doctor counts them), and `pi
+ * remove npm:<name>` for each managed package (the values of {@link FEATURE_PACKAGES}, the web kit
+ * and the provider profile packages) that the settings of the chosen scope list but the config no
+ * longer selects, because only those two commands write the `packages` list that Pi loads from.
+ * Removal touches the chosen scope's file only. Scope `user` works on Pi's global settings and
+ * decides from the user's HolyAgent config alone ({@link loadPiConfig}), so the repository it runs
+ * in cannot remove a global package; `project` and `local` work on the project's
+ * `.pi/settings.json` with `-l`, run in `cwd`, and read the project's config over the user's. With
+ * `pi.enable` off nothing is installed or removed. On a dry run the lines say what would run. A
+ * failing command is a `!` line and the others still run; a settings file of the chosen scope that
+ * is not valid Pi settings, or a config that cannot be loaded, is a SetupFailure, while the other
+ * scope's file is ignored when it is not valid. When the public launcher supplies its installed
+ * package root, setup registers that directory with Pi first. An existing different HolyAgent entry
+ * or an unreadable settings file that could hold one stops registration before running a package
+ * command.
  */
 export const installPiPackages = Effect.fn("installPiPackages")(function* (
   env: Env,

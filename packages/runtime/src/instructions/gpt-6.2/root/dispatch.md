@@ -18,4 +18,4 @@ Reuse is the CLI's decision: `assignment dispatch` prints either `continue` with
 
 Honor cancellation or loss of authorization promptly with the host’s stop control. When a new requirement conflicts, stop or redirect only the affected work. Let valid work finish when repair costs less than a restart. Close stopped work with `--outcome stopped`.
 
-After a resume or compaction, `reconcile` is in context: continue from it, and close a Running Assignment as `interrupted` only once its agent is confirmed gone (the agent's status or its transcript; an exited parent session proves nothing).
+After a resume or compaction, `reconcile` is in context: continue from it, and close as `interrupted`, in that turn, every Running Assignment whose agent is not running (an ended session, an unreachable agent id or a reconcile report with no live agent confirms it). Never leave one Running with no live agent.

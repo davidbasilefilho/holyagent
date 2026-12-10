@@ -8,6 +8,7 @@ import { Effect } from "effect"
 
 import { DistributionError } from "../../../runtime/src/instructions/distribution.ts"
 import {
+  checkStandaloneSkills,
   DESIGN_SKILLS,
   OWNED_SKILLS,
   SKILL_CATEGORIES,
@@ -16,6 +17,7 @@ import {
   STANDALONE_SKILLS,
   standaloneSkillFiles,
 } from "../../../runtime/src/instructions/skills.ts"
+import { HILLCLIMB_REFERENCES } from "../../../runtime/tests/fixtures.ts"
 import packageJson from "../package.json" with { type: "json" }
 import { layoutProblems, verifyClaudeDistribution } from "../src/distribution.ts"
 import { DIST_DIRECTORY, generatedNote, PLUGIN_NAME, ROOT_PLUGIN_DIRECTORY } from "../src/files.ts"
@@ -31,13 +33,15 @@ const pluginFiles = (name: string) =>
     .map((file) => file.path.slice(`${pluginDirectory(name)}/`.length))
     .toSorted()
 
-/** The skills that need the root, its CLI or its state. */
-const ROOT_INTERNAL = ["babysit", "dev-server", "instruction-writing", "state-mode", "user-busy"]
+/** The skills that need HolyAgent state, which stay in the root plugin. */
+const ROOT_INTERNAL = ["state-mode"]
 
 /** Each category plugin and the skills it publishes. */
 const CATEGORIES = {
-  design: ["web-design", "mobile-design", "desktop-design", "tui-design"],
+  design: ["dev-server", "web-design", "mobile-design", "desktop-design", "tui-design"],
   iteration: ["hillclimb"],
+  delivery: ["babysit", "user-busy"],
+  prompting: ["instruction-writing"],
 }
 
 describe("standalone skills", () => {
@@ -48,12 +52,18 @@ describe("standalone skills", () => {
     )
   })
 
-  test("are grouped into the design and iteration categories, one plugin each", async () => {
+  test("are grouped into the design, iteration, delivery and prompting categories, one plugin each", async () => {
     const categories = await Effect.runPromise(skillCategories())
     expect(Object.fromEntries(categories.map(({ name, skills }) => [name, skills]))).toEqual(
       CATEGORIES,
     )
     expect(categories.map(({ name }) => name)).toEqual(SKILL_CATEGORIES.map(({ name }) => name))
+    expect(SKILL_CATEGORIES.map(({ name }) => name)).toEqual([
+      "design",
+      "iteration",
+      "delivery",
+      "prompting",
+    ])
     for (const name of [...STANDALONE_SKILLS, ...ROOT_INTERNAL])
       expect({ name, files: pluginFiles(name) }).toEqual({ name, files: [] })
   })
@@ -64,7 +74,14 @@ describe("standalone skills", () => {
         name,
         files: [
           ".claude-plugin/plugin.json",
-          ...skills.map((skill) => `skills/${skill}/SKILL.md`),
+          ...skills.flatMap((skill) => [
+            `skills/${skill}/SKILL.md`,
+            ...(skill === "hillclimb"
+              ? HILLCLIMB_REFERENCES.map(
+                  (reference) => `skills/${skill}/references/${reference}.md`,
+                )
+              : []),
+          ]),
         ].toSorted(),
       })
   })
@@ -90,7 +107,7 @@ describe("standalone skills", () => {
     }
   })
 
-  test("the marketplace lists exactly the root plugin and the two category plugins, as sibling folders", () => {
+  test("the marketplace lists exactly the root plugin and the four category plugins, as sibling folders", () => {
     const marketplace = JSON.parse(read(MARKETPLACE_PATH)) as {
       plugins: Array<Record<string, unknown>>
     }
@@ -98,6 +115,8 @@ describe("standalone skills", () => {
       "./packages/integrations/claude/dist/holyagent",
       "./packages/integrations/claude/dist/design",
       "./packages/integrations/claude/dist/iteration",
+      "./packages/integrations/claude/dist/delivery",
+      "./packages/integrations/claude/dist/prompting",
     ])
     expect(ROOT_PLUGIN_DIRECTORY).toBe(pluginDirectory(PLUGIN_NAME))
   })
@@ -112,15 +131,22 @@ describe("standalone skills", () => {
       }
   })
 
-  test("name no root, CLI, state or root-internal skill", () => {
+  test("name no root, CLI, state or skill of another plugin", () => {
     const root =
       /Worker\.|Reviewer\.|Explorer\.|Librarian\.|\bthe root\b|\bAssignments?\b|\bIntents?\b|holyagent-cli|\.holyagent|AskUserQuestion|CLAUDE_PLUGIN_ROOT|\bholyagent:/
     for (const [category, skills] of Object.entries(CATEGORIES))
       for (const name of skills) {
         const text = read(`${pluginDirectory(category)}/skills/${name}/SKILL.md`)
         expect({ name, found: root.exec(text)?.[0] }).toEqual({ name, found: undefined })
-        for (const internal of ROOT_INTERNAL)
-          expect({ name, internal, found: text.includes(internal) }).toEqual({
+        // A plugin installs alone, so a skill names only the skills of its own plugin.
+        const others = [
+          ...ROOT_INTERNAL,
+          ...Object.entries(CATEGORIES).flatMap(([other, members]) =>
+            other === category ? [] : members,
+          ),
+        ]
+        for (const internal of others)
+          expect({ name, internal, found: new RegExp(`\\b${internal}\\b`).test(text) }).toEqual({
             name,
             internal,
             found: false,
@@ -166,26 +192,66 @@ describe("standaloneSkillFiles", () => {
   const owned = Effect.runPromise(skillFiles("claude-5.5", generatedNote))
 
   test("returns exactly the standalone skills", async () => {
-    const files = await Effect.runPromise(standaloneSkillFiles(await owned))
-    expect(files.map(({ path }) => path.split("/")[0] ?? "").toSorted()).toEqual(
+    const files = await Effect.runPromise(standaloneSkillFiles("claude-5.5", generatedNote))
+    expect([...new Set(files.map(({ path }) => path.split("/")[0] ?? ""))].toSorted()).toEqual(
       [...STANDALONE_SKILLS].toSorted(),
     )
+    expect(files.map(({ path }) => path).filter((path) => !path.endsWith("/SKILL.md"))).toEqual(
+      HILLCLIMB_REFERENCES.map((name) => `hillclimb/references/${name}.md`),
+    )
   })
 
-  test("fails when a standalone skill names a root-internal skill", async () => {
-    const files = (await owned).map((file) =>
-      file.path === "hillclimb/SKILL.md"
-        ? { ...file, content: `${file.content}\nThen load \`state-mode\`.\n` }
+  test("fails when a standalone skill names a root-internal skill, another plugin's skill or a specialist", async () => {
+    for (const [leak, word] of [
+      ["Then load `state-mode`.", "state-mode"],
+      ["Then load `babysit`.", "babysit"],
+      ["Hand it to a specialist.", "specialist"],
+    ] as const) {
+      const standalone = await Effect.runPromise(standaloneSkillFiles("claude-5.5", generatedNote))
+      const files = standalone.map((file) =>
+        file.path === "hillclimb/SKILL.md"
+          ? { ...file, content: `${file.content}\n${leak}\n` }
+          : file,
+      )
+      const failure = await Effect.runPromise(Effect.flip(checkStandaloneSkills(files)))
+      expect(String(failure.cause)).toContain(`names the root: ${word}`)
+    }
+  })
+
+  test("lets a skill name a skill of its own plugin", async () => {
+    const standalone = await Effect.runPromise(standaloneSkillFiles("claude-5.5", generatedNote))
+    const files = standalone.map((file) =>
+      file.path === "web-design/SKILL.md"
+        ? { ...file, content: `${file.content}\nStart the target with \`dev-server\`.\n` }
         : file,
     )
-    const failure = await Effect.runPromise(Effect.flip(standaloneSkillFiles(files)))
-    expect(String(failure.cause)).toContain("names the root: state-mode")
+    expect((await Effect.runPromise(checkStandaloneSkills(files))).length).toBe(files.length)
   })
 
-  test("fails when a source edit leaves a rewrite with no text to rewrite", async () => {
-    const files = (await owned).filter(({ path }) => path === "hillclimb/SKILL.md")
-    const failure = await Effect.runPromise(Effect.flip(standaloneSkillFiles(files)))
-    expect(String(failure.cause)).toContain("standalone rewrite matches no text")
+  test("drops the HolyAgent-only text that the HolyAgent copy keeps, in each new standalone skill", async () => {
+    const standalone = await Effect.runPromise(standaloneSkillFiles("claude-5.5", generatedNote))
+    const pick = (files: ReadonlyArray<{ path: string; content: string }>, skill: string) =>
+      files.find(({ path }) => path === `${skill}/SKILL.md`)?.content ?? ""
+    for (const [skill, holyagentOnly, standaloneOnly] of [
+      ["babysit", "persisted Intent", "pull request description or a handoff note"],
+      ["dev-server", "Worker.operations", "Start the target in the background per the record"],
+      ["user-busy", "AskUserQuestion", "The host's and the user's rules"],
+      ["instruction-writing", "the route", "the host's effort setting"],
+    ] as const) {
+      expect(pick(await owned, skill)).toContain(holyagentOnly)
+      expect(pick(standalone, skill)).not.toContain(holyagentOnly)
+      expect(pick(standalone, skill)).toContain(standaloneOnly)
+    }
+  })
+
+  test("drops the HolyAgent-only text that the HolyAgent copy keeps", async () => {
+    const standalone = await Effect.runPromise(standaloneSkillFiles("claude-5.5", generatedNote))
+    const hillclimb = (files: ReadonlyArray<{ path: string; content: string }>) =>
+      files.find(({ path }) => path === "hillclimb/SKILL.md")?.content ?? ""
+    expect(hillclimb(await owned)).toContain("intent baseline")
+    expect(hillclimb(await owned)).toContain("AskUserQuestion")
+    expect(hillclimb(standalone)).not.toContain("intent baseline")
+    expect(hillclimb(standalone)).not.toContain("AskUserQuestion")
   })
 })
 

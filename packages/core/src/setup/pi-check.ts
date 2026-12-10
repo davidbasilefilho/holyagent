@@ -18,6 +18,8 @@ import { loadConfigWithSource } from "../config/load.ts"
 import { piPackages } from "../config/packages.ts"
 import { piPackageSource } from "../config/pi-packages.ts"
 import { Config, type PiProviderSelection } from "../config/schema.ts"
+import { commandSpecifier, inRange } from "../config/version-range.ts"
+import { enabledPiProviders } from "../pi/provider.ts"
 import { fileSystem } from "../ports/filesystem.ts"
 import { stateDirectory } from "../state/layout.ts"
 import { describeBrowseState, readBrowseState } from "./browse.ts"
@@ -268,12 +270,24 @@ export const parseNpmSource = (
     : { name: spec.slice(0, at), version: spec.slice(at + 1) }
 }
 
-/** Whether a settings source is exactly the wanted `npm:<name>@<version>` source. */
+/**
+ * Whether a settings source lists the wanted `npm:<name>@<specifier>` package at a version the
+ * wanted specifier admits: the same specifier (in its caret or shell-safe spelling), or an exact
+ * release inside it, which an earlier setup or a person may have written. A different range, an
+ * unversioned source and an exact release outside the range are not listed at the wanted range.
+ */
 export const listsAtPin = (listed: ReadonlyArray<string>, wanted: string): boolean => {
   const want = parseNpmSource(wanted)
   return listed.some((source) => {
     const found = parseNpmSource(source)
-    return found !== undefined && found.name === want?.name && found.version === want.version
+    return (
+      found !== undefined &&
+      want !== undefined &&
+      found.name === want.name &&
+      found.version !== undefined &&
+      want.version !== undefined &&
+      (commandSpecifier(found.version) === want.version || inRange(found.version, want.version))
+    )
   })
 }
 
@@ -300,14 +314,6 @@ export const piExecutionSurface = (
   selected?: PiExecutionSurface,
 ): PiExecutionSurface | undefined =>
   selected ?? (env["HOLYAGENT_T3_HOSTED"] === "1" ? "t3" : undefined)
-
-/** Whether setup or doctor is diagnosing the shell commands used for ordinary search. */
-export const usesStandaloneSearch = (
-  env: Env,
-  piUsed: boolean,
-  surface?: PiExecutionSurface,
-): boolean =>
-  surface === undefined && (firstNonEmpty(env["HOLYAGENT_HOST"]) === "claude" || !piUsed)
 
 /** Describes the selected headless browser route and whether to check the standalone server. */
 export const headlessBrowserRoute = (config: Config, surface?: PiExecutionSurface) => {
@@ -477,6 +483,8 @@ export const unmetNeed = (env: Env, need: SystemNeed, platform: string = process
         : undefined
     }
     if (need.kind === "node") return yield* unmetNode(env, need)
+    if (need.kind === "env")
+      return (env[need.name] ?? "").trim() === "" ? `needs ${need.name}; ${need.fix}` : undefined
     const found = yield* (yield* Shell).which(need.command)
     return Option.isSome(found) ? undefined : `needs ${need.command} on PATH; ${need.fix}`
   })
@@ -613,7 +621,7 @@ const checkCapabilities = (
     const files = piPresenceFiles(env, cwd, scope)
     const headless = choice.form === "headless" ? headlessBrowserRoute(config, surface) : undefined
     const lines = yield* Effect.forEach(
-      enabledCapabilities(config.pi.features, { provider: config.pi.provider }).filter(
+      enabledCapabilities(config.pi.features, { providers: enabledPiProviders(config) }).filter(
         ({ feature }) => feature !== "browserUse" || headless?.probe !== false,
       ),
       (capability) =>

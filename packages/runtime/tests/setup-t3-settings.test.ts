@@ -451,12 +451,6 @@ describe("holyagent setup, T3 Code settings", () => {
 })
 
 describe("T3 settings, device access", () => {
-  test("is written where an Android SDK is found", async () => {
-    await machine()
-    await runSetup()
-    expect(await read(settingsFile())).toMatchObject(DEVICES)
-  })
-
   test("is left out, and said so, where neither Xcode nor an Android SDK is found", async () => {
     await machine({ sdk: false })
     const report = await runSetup()

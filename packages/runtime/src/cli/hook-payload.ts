@@ -11,4 +11,9 @@ export const Payload = Schema.Struct({
   hook_event_name: Schema.optionalKey(Schema.String),
   source: Schema.optionalKey(Schema.String),
   tool_response: Schema.optionalKey(Schema.Unknown),
+  // The Stop fields that tell whether anything still runs. They are read as they come, so a host
+  // that changes their shape leaves the stop hook silent instead of failing every other hook.
+  stop_hook_active: Schema.optionalKey(Schema.Unknown),
+  background_tasks: Schema.optionalKey(Schema.Unknown),
+  session_crons: Schema.optionalKey(Schema.Unknown),
 })

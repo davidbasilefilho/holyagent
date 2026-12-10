@@ -30,7 +30,7 @@ describe("direct native operation boundaries", () => {
   test("the complete CLI inventory is explicitly classified", () => {
     for (const command of COMMANDS) expect(CAPABILITIES[command.path.join(" ")]).toBeDefined()
     expect(inventory(false)).toEqual([])
-    expect(inventory(true)).toContain("handoff")
+    expect(inventory(true)).toContain("status")
   })
 
   test("actual SDK and codemode invoke direct core, revoke, and deny child flags", async () => {
@@ -278,6 +278,7 @@ describe("direct native operation boundaries", () => {
         registerFlag: () => undefined,
         getFlag: (name: string) => name === NATIVE_ROOT_FLAG,
         getActiveTools: () => [],
+        getAllTools: () => [{ name: "read", exposure: "direct" }],
         registerTool: (tool: ToolDefinition) => tools.set(tool.name, tool),
       } as unknown as ExtensionAPI
       const native = registerNativeTools(pi, {
@@ -408,7 +409,7 @@ describe("direct native operation boundaries", () => {
           on: (name: string, handler: (event: unknown, ctx: unknown) => unknown) =>
             handlers.set(name, [...(handlers.get(name) ?? []), handler]),
           getActiveTools: () => [],
-          getAllTools: () => [],
+          getAllTools: () => [{ name: "read", exposure: "direct" }],
           getSessionName: () => undefined,
           exec: (program: string) =>
             Promise.resolve(

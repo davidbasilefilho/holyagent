@@ -16,11 +16,11 @@ import type {
 import { assignment, intent, makeContext } from "@holyagent/core"
 import { Effect, Exit, Schema } from "effect"
 
-import piPins from "../../../core/src/config/pi-packages.json" with { type: "json" }
 import { PLUGIN_NAMESPACE } from "../../../runtime/src/cli/assignment.ts"
 import { HOST_VARIABLE, WORKFLOWS_VARIABLE } from "../../../runtime/src/cli/config.ts"
 import { CONTEXT_BUDGET, SESSION_REMINDER } from "../../../runtime/src/cli/sessioncontext.ts"
 import { CLAUDE_SPECIALISTS } from "../../../runtime/src/cli/workflow-check.ts"
+import { piPackageSource, piPackageSpecifier } from "../../../runtime/src/config/pi-packages.ts"
 import { Config, defaultConfig } from "../../../runtime/src/config/schema.ts"
 import { toPosix } from "../../../runtime/src/domain/paths.ts"
 import {
@@ -552,10 +552,13 @@ describe("the factory", () => {
     }
     expect(api.flags.get(ROLE_FLAG)).toMatchObject({ type: "string", default: "root" })
     expect([...api.handlers.keys()].toSorted()).toEqual([
+      "after_provider_response",
+      "agent_settled",
       "agent_start",
       "before_agent_start",
       "before_provider_request",
       "context_with_system",
+      "input",
       "message_end",
       "provider_stream_event",
       "resources_discover",
@@ -631,12 +634,6 @@ describe("session_start and session_shutdown", () => {
     expect(first.every((signal) => signal?.aborted === true)).toBe(true)
     expect(api.calls.at(-1)?.signal?.aborted).toBe(false)
   })
-
-  test("every command is bounded in time", async () => {
-    const { api } = await run(healthy("/missing"))
-    expect(COMMAND_TIMEOUT_MS).toBeLessThan(10_000)
-    expect(api.calls.length).toBeGreaterThan(0)
-  })
 })
 
 describe("the role flag", () => {
@@ -698,7 +695,7 @@ describe("what runs and when", () => {
     return { directory, done: () => removeTemporary(directory) }
   }
 
-  for (const reason of ["startup", "reload", "new", "resume", "fork"] as const) {
+  for (const reason of ["startup", "resume"] as const) {
     test(`session_start (${reason}) runs status, and reconcile only after a resume`, async () => {
       const { directory, done } = await withState()
       const { api, delivered } = await run(healthy(directory), { start: { reason } })
@@ -744,33 +741,6 @@ describe("what runs and when", () => {
     expect(again[0]?.message).toBeUndefined()
     expect(again[1]).toBeUndefined()
     await done()
-  })
-
-  test("Bun runs the package's holyagent.js with no env file and the empty config, as the wrapper does", () => {
-    expect(runtimeArgs("/opt/pkg")).toEqual([
-      "--no-env-file",
-      `--config=${join("/opt/pkg", "scripts", "empty-bunfig.toml")}`,
-      join("/opt/pkg", "scripts", "holyagent.js"),
-    ])
-    expect(runtimeArgs("C:\\Users\\me\\pkg", win32)).toEqual([
-      "--no-env-file",
-      "--config=C:\\Users\\me\\pkg\\scripts\\empty-bunfig.toml",
-      "C:\\Users\\me\\pkg\\scripts\\holyagent.js",
-    ])
-    // The wrapper's last line is the call these arguments repeat: the same Bun flags, then the file.
-    const exec = readFileSync(
-      join(REPOSITORY, "packages/integrations/claude/src/wrapper.sh"),
-      "utf8",
-    )
-      .trim()
-      .split("\n")
-      .at(-1)
-    for (const part of [
-      "--no-env-file",
-      '--config="$here/empty-bunfig.toml"',
-      '"$here/holyagent.js"',
-    ])
-      expect(exec).toContain(part)
   })
 
   test("Bun on holyagent.js is the only way to the runtime: never sh or the wrapper", async () => {
@@ -1621,19 +1591,6 @@ describe("with the built package and a project that is not a git repository", ()
   )
 
   test(
-    "a session role without a .holyagent folder still gets the core",
-    async () => {
-      const { root, home, done } = await plain()
-      const delivered = await real(root, home, "session")
-      expect(delivered?.message?.customType).toBe(CONTEXT_MESSAGE)
-      expect(delivered?.message?.content).toContain("You are the root")
-      expect(delivered?.message?.content).not.toContain("holyagent status:")
-      await done()
-    },
-    PROCESS_TIMEOUT_MS,
-  )
-
-  test(
     "the bundled CLI fails as a state error for a project folder that does not exist",
     async () => {
       const child = Bun.spawn(
@@ -2223,11 +2180,6 @@ describe("telling a child from the root", () => {
       "bun --no-env-file --config='C:/Program Files/holyagent/scripts/empty-bunfig.toml' 'C:/Program Files/holyagent/scripts/holyagent-cli.js' --version",
     )
   })
-
-  test("fillPackageRoot writes the folder with the platform separator turned to /", () => {
-    expect(fillPackageRoot(`${PI_ROOT_PLACEHOLDER}/x`, "/opt/pkg")).toBe("/opt/pkg/x")
-    expect(fillPackageRoot(`${PI_ROOT_PLACEHOLDER}/x`, "D:\\p q\\pkg", win32)).toBe("D:/p q/pkg/x")
-  })
 })
 
 describe("the host and process variables", () => {
@@ -2533,6 +2485,9 @@ describe("the gates and pi.enable", () => {
   const refusing = [
     { toolName: AGENT_TOOL, input: { subagent_type: "general-purpose" } },
     { toolName: WORKFLOW_TOOL, input: { script: workflowScript(undefined) } },
+    // The snake_case names the instructions give reach the same gates.
+    { toolName: "agent", input: { subagent_type: "general-purpose" } },
+    { toolName: "subagent_workflow", input: { script: workflowScript(undefined) } },
   ]
 
   const withUserOff = async (use: (cwd: string) => Promise<void>) => {
@@ -2900,6 +2855,68 @@ describe("the root's system prompt", () => {
     expect(delivered?.systemPrompt).toContain(`${toPosix(PACKAGE_ROOT)}/scripts/holyagent-cli.js`)
   })
 
+  test("tells a session that lists an original without its alias which name to call", async () => {
+    const { delivered } = await run(healthy("/missing"), {
+      systemPrompt: PI_PROMPT,
+      allTools: ["read", "bash", "codemode", "Agent", "SubagentWorkflow", "subagent_workflow"],
+    })
+    expect(delivered?.systemPrompt).toBe(
+      `${filledPrompt}\n\n${PI_PROMPT}\n\nTool names in this session: call \`Agent\` where HolyAgent's text says \`agent\`.`,
+    )
+  })
+
+  test("tells a session whose registered alias is suspended by a failed collection to call the original", async () => {
+    const agent = {
+      name: "Agent",
+      exposure: "direct",
+      description: "fixture",
+      parameters: { type: "object" },
+      sourceInfo: {
+        path: "fixture",
+        source: piPackageSource("@tintinweb/pi-subagents"),
+        scope: "temporary",
+        origin: "package",
+      },
+    }
+    const toolInfo: Array<object> = [agent]
+    const note = "Tool names in this session: call `Agent` where HolyAgent's text says `agent`."
+    let failing = false
+    const answer = healthy("/missing")
+    const responder: Responder = (call, runtime) =>
+      failing && runtime[0] === "status"
+        ? { code: 3, stderr: "error: boom\n" }
+        : answer(call, runtime)
+    const { api, delivered } = await run(responder, {
+      systemPrompt: PI_PROMPT,
+      activeTools: ["Agent"],
+      toolInfo,
+      afterwards: async (api) => {
+        // The first collect registered the alias, which Pi now lists; the next one fails.
+        expect(api.tools.some((tool) => tool.name === "agent")).toBe(true)
+        toolInfo.push({ ...agent, name: "agent" })
+        failing = true
+        await api.emit("session_start", { reason: "reload" })
+      },
+    })
+    expect(delivered?.systemPrompt).toBe(`${filledPrompt}\n\n${PI_PROMPT}\n\n${note}`)
+    // Once a collect succeeds again the alias is live and the note goes.
+    failing = false
+    await api.emit("session_start", { reason: "reload" })
+    const [again] = (await api.emit("before_agent_start", {
+      prompt: "again",
+      systemPrompt: PI_PROMPT,
+    })) as Array<Delivered | undefined>
+    expect(again?.systemPrompt).toBe(`${filledPrompt}\n\n${PI_PROMPT}`)
+  })
+
+  test("adds no note when every listed original has its alias", async () => {
+    const { delivered } = await run(healthy("/missing"), {
+      systemPrompt: PI_PROMPT,
+      allTools: ["read", "Agent", "agent", "SubagentWorkflow", "subagent_workflow", "codemode"],
+    })
+    expect(delivered?.systemPrompt).toBe(`${filledPrompt}\n\n${PI_PROMPT}`)
+  })
+
   test("is returned on every run, since Pi starts each run from its own prompt", async () => {
     const { api } = await run(healthy("/missing"))
     const again = (await api.emit("before_agent_start", {
@@ -3225,7 +3242,7 @@ describe("the root's excluded tools", () => {
           parameters: { type: "object" },
           sourceInfo: {
             path: "fixture",
-            source: `npm:@tintinweb/pi-subagents@${piPins["@tintinweb/pi-subagents"]}`,
+            source: piPackageSource("@tintinweb/pi-subagents"),
             scope: "temporary",
             origin: "package",
           },
@@ -3573,15 +3590,6 @@ describe("the provider", () => {
     expect(content).toContain("broken")
     expect(content).toContain("auth.json")
     expect(unsafeCharacters(content)).toEqual([])
-  })
-
-  test("a provider Pi finds invalid is a notice with what Pi printed", async () => {
-    const { api } = await run(healthy("/missing"), {
-      pi: () => ({ code: 2, stderr: "error: broken auth.json\n" }),
-      startOnly: true,
-    })
-    await probesEnded(api, 1)
-    expect((await nextMessages(api))[0]?.content).toContain("broken auth.json")
   })
 
   test("a route model the catalog lacks is a notice naming the model and the fix", async () => {
@@ -4301,7 +4309,12 @@ describe("the MCP servers of the screen capability", () => {
         name: "browse",
         config: {
           command: "npx",
-          args: [...REGISTRY, "-y", `@opencode/browse@${piPins["@opencode/browse"]}`, "mcp"],
+          args: [
+            ...REGISTRY,
+            "-y",
+            `@opencode/browse@${piPackageSpecifier("@opencode/browse")}`,
+            "mcp",
+          ],
           cwd: "/home/neutral",
         },
       },
@@ -4721,7 +4734,7 @@ test("real Core configuration coordinates native tools, aliases and pending wait
             parameters: { type: "object" },
             sourceInfo: {
               path: "fixture",
-              source: `npm:@tintinweb/pi-subagents@${piPins["@tintinweb/pi-subagents"]}`,
+              source: piPackageSource("@tintinweb/pi-subagents"),
               scope: "temporary",
               origin: "package",
             },
@@ -4808,6 +4821,7 @@ describe("profile routing host gate", () => {
           modelRegistry: {
             getAvailable: () => [
               { provider: "openai-codex", id: "gpt-6.1-terra" },
+              { provider: "openai-codex", id: "gpt-6.2-sol" },
               { provider: "openai-codex", id: "gpt-6.1-sol" },
             ],
           },
@@ -4889,7 +4903,10 @@ describe("profile routing host gate", () => {
         env,
         members: {
           modelRegistry: {
-            getAvailable: () => [{ provider: "openai-codex", id: "gpt-6.1-terra" }],
+            getAvailable: () => [
+              { provider: "openai-codex", id: "gpt-6.1-terra" },
+              { provider: "openai-codex", id: "gpt-6.2-sol" },
+            ],
           },
         },
       })

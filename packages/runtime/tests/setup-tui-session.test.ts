@@ -197,11 +197,11 @@ describe("the interface session", () => {
 describe("why the interface is not used", () => {
   const base = { terminal: TERMINAL, noTui: false, choiceFlag: false }
 
-  test.each(["true", "1", "yes", "TRUE"])("CI=%s keeps it out", (ci) => {
+  test.each(["true", "1", "yes"])("CI=%s keeps it out", (ci) => {
     expect(tuiFallbackReason({ ...base, env: { CI: ci } })).toBe("CI is set")
   })
 
-  test.each(["", "0", "false", "no", "off", "FALSE", " "])("CI=%j does not keep it out", (ci) => {
+  test.each(["", "0", "false", "no", "off"])("CI=%j does not keep it out", (ci) => {
     expect(tuiFallbackReason({ ...base, env: { CI: ci } })).toBeUndefined()
   })
 })

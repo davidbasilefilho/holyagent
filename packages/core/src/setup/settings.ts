@@ -1,5 +1,6 @@
 import { Effect, Equal } from "effect"
 
+import manifest from "../../../../package.json" with { type: "json" }
 import { type Env } from "./environment.ts"
 import {
   applyDefaults,
@@ -13,9 +14,12 @@ import {
 import {
   addRecorded,
   clearRecorded,
+  type CompactionAnswer,
   type GitAnswer,
+  readCompactionAnswer,
   readGitAnswer,
   readRecorded,
+  recordCompactionAnswer,
   recordGitAnswer,
   removeRecorded,
   type Recorded,
@@ -27,6 +31,24 @@ export const MARKETPLACE = { name: "holyagent", repo: "davidbasilefilho/holyagen
 /** The plugin id Claude Code uses, `plugin@marketplace`. */
 export const PLUGIN_ID = `${MARKETPLACE.name}@${MARKETPLACE.name}`
 
+/**
+ * The command a claude.ai environment runs as its setup script: it runs as root before Claude Code
+ * starts, and the user settings it writes are read by every session started afterwards. It names
+ * the version this build ships, not `latest`, so the environment runs the release the plugin came
+ * from and a later release cannot change what runs as root unreviewed. It runs from the home
+ * directory in a subshell, because `bunx` reads `bunfig.toml` and `.npmrc` from the working
+ * directory, which a setup script may share with a repository checkout whose files could redirect
+ * the package registry.
+ */
+export const CLOUD_SETUP_COMMAND = `(cd ~ && bunx --bun holyagent@${manifest.version} setup claude --cloud --non-interactive)`
+
+/**
+ * What to do about incomplete setup in a claude.ai cloud session, where nothing a running session
+ * writes reaches that session: set the environment's setup script. One line, so it joins a notice
+ * or a doctor line as it is.
+ */
+export const CLOUD_FIX = `add the line \`${CLOUD_SETUP_COMMAND}\` as the claude.ai environment's setup script; it takes effect from the next new session`
+
 /** Prompt cache lifetimes Claude Code accepts for `subagentPromptCacheTtl`. */
 export const CACHE_TTLS = ["1h", "5m"] as const
 
@@ -34,30 +56,118 @@ export const CACHE_TTLS = ["1h", "5m"] as const
 export type CacheTtl = (typeof CACHE_TTLS)[number]
 
 /**
+ * HolyAgent's default compaction window in tokens, written as the top-level `autoCompactWindow`.
+ * With {@link COMPACT_PERCENT} it reproduces the window, effective window and threshold of Claude
+ * Code's Auto experiment (400000, 380000 and 367000 tokens) in every session.
+ */
+export const COMPACT_WINDOW = 400000
+
+const COMPACT_PERCENT_VARIABLE = "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE"
+
+/** The environment variable that sets Claude Code's compaction window and outranks every setting. */
+const COMPACT_WINDOW_VARIABLE = "CLAUDE_CODE_AUTO_COMPACT_WINDOW"
+
+/**
+ * HolyAgent's default `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE`, the percent of the effective window at
+ * which Claude Code compacts, written under the settings' `env`. A string, as Claude Code reads
+ * environment variables.
+ */
+export const COMPACT_PERCENT = "97"
+
+/**
  * The model Claude Code keyed the `modelSettings` entry of the root by, `claude-opus-5-5`. Earlier
- * versions of setup wrote `effortLevel` and `autoCompactWindow` there; setup no longer writes
- * either and only takes back what its record shows it added.
+ * versions of setup wrote a 450000 `autoCompactWindow` there; setup no longer writes it (the window
+ * is now the top-level {@link COMPACT_WINDOW}) and only takes back what its record shows it added.
  */
 const LEGACY_ROOT_MODEL = "claude-opus-5-5"
 
 /**
- * The Claude Code setting that setup writes only when the user answers its question: dropping
- * Claude Code's built-in git instructions, since HolyAgent's root carries its own version-control
- * rules. Unanswered, it is a recommendation and never a missing key.
+ * The answers to the questions setup asks. Dropping Claude Code's built-in git instructions, since
+ * HolyAgent's root carries its own version-control rules, is written only when the user answers;
+ * unanswered, it is a recommendation and never a missing key. The same holds for HolyAgent's
+ * compaction keys in the project's shared settings, which every collaborator of the repository
+ * reads.
  */
 export interface ClaudeChoices {
   /** `apply` writes `includeGitInstructions: false`; `keep` records the answer and writes nothing. */
   readonly gitInstructions?: GitAnswer
+  /**
+   * For the project's shared settings only: `apply` writes the compaction keys there, `keep`
+   * records the answer and writes nothing. The user and local settings take the keys without it.
+   */
+  readonly compaction?: CompactionAnswer
 }
 
 /**
- * The user settings `holyagent setup` makes sure exist: the keys a plugin cannot set itself, plus
- * `includeGitInstructions: false` once the user chose to apply it. No compaction window is written:
- * Claude Code's Auto default applies (see {@link retireWindow}).
+ * The root's effort per model, which only a per-model `modelSettings` entry sets: Claude Code
+ * ignores the root agent's own `effort` on the main thread, a plugin cannot ship settings, and a
+ * top-level `effortLevel` does not apply to Opus 5.5. Opus 5.5 and Fable 5.2 run the root at high;
+ * Sonnet 5.5, the lighter root, runs at xhigh. An explicit setup run writes each, replacing a
+ * different value; between runs nothing reverts it, so the model and the effort stay the user's to
+ * change.
+ */
+export const ROOT_EFFORTS = {
+  "claude-opus-5-5": "high",
+  "claude-fable-5-2": "high",
+  "claude-sonnet-5-5": "xhigh",
+} as const
+
+/**
+ * The per-model `effortLevel` keys setup writes for the root ({@link ROOT_EFFORTS}). They are the
+ * only defaults that overwrite: an explicit setup run applies them again, replacing a developer's
+ * value and adding the key to an entry that `/effort auto` left without one. A run that keeps the
+ * effort (see {@link withoutChosenEffort}) writes them only for a model without an entry.
+ */
+const ROOT_EFFORT_DEFAULTS: ReadonlyArray<Default> = Object.entries(ROOT_EFFORTS).map(
+  ([model, effort]) => ({
+    path: ["modelSettings", model, "effortLevel"],
+    value: effort,
+    overwrite: true,
+  }),
+)
+
+/**
+ * The defaults without the root's effort for each model that has a `modelSettings` entry already:
+ * the user's own choice of effort, including the model's default that `/effort auto` leaves by
+ * removing the key and keeping the entry. {@link missingSettingKeys} uses it so that choice is never
+ * reported as missing, and a run that keeps the effort ({@link mergeUserSettings}'s `reapplyEffort`
+ * off) so that nothing reverts it; only a model without an entry still gets the default.
+ */
+const withoutChosenEffort = (
+  settings: Readonly<Record<string, unknown>>,
+  defaults: ReadonlyArray<Default>,
+): ReadonlyArray<Default> => {
+  const models = settings["modelSettings"]
+  return defaults.filter(({ path }) => {
+    if (path[0] !== "modelSettings" || path[2] !== "effortLevel" || models === undefined)
+      return true
+    return isJsonObject(models) && models[path[1] ?? ""] === undefined
+  })
+}
+
+/** The compaction keys setup writes, {@link COMPACT_WINDOW} and {@link COMPACT_PERCENT}. */
+const COMPACTION_DEFAULTS: ReadonlyArray<Default> = [
+  { path: ["autoCompactWindow"], value: COMPACT_WINDOW },
+  { path: ["env", COMPACT_PERCENT_VARIABLE], value: COMPACT_PERCENT },
+]
+
+/**
+ * The user settings `holyagent setup` makes sure exist: the keys a plugin cannot set itself, the
+ * compaction defaults ({@link COMPACT_WINDOW} and {@link COMPACT_PERCENT}, which hold HolyAgent's
+ * window in every session and never replace a value the user set), the root's per-model effort
+ * ({@link ROOT_EFFORTS}, the one default setup applies again on each run over a different value;
+ * not in the project's shared settings, where it would set every collaborator's level), plus
+ * `includeGitInstructions: false` once the user chose to apply it. In a claude.ai cloud session
+ * (`cloud`) the marketplace and plugin entries are left out: claude.ai syncs the plugin itself, and
+ * a second install from the GitHub marketplace is redundant. For the project's shared settings
+ * (`shared`) the compaction defaults are written only once the user answered `choices.compaction`
+ * with `apply`, since they change compaction for everyone who works in the repository.
  */
 export const userSettingsDefaults = (
   subagentCacheTtl: CacheTtl,
   choices: ClaudeChoices = {},
+  cloud = false,
+  shared = false,
 ): ReadonlyArray<Default> => [
   { path: ["attribution", "commit"], value: "" },
   { path: ["attribution", "pr"], value: "" },
@@ -66,11 +176,17 @@ export const userSettingsDefaults = (
     ? [{ path: ["includeGitInstructions"], value: false } satisfies Default]
     : []),
   { path: ["subagentPromptCacheTtl"], value: subagentCacheTtl },
-  {
-    path: ["extraKnownMarketplaces", MARKETPLACE.name],
-    value: { source: { source: "github", repo: MARKETPLACE.repo } },
-  },
-  { path: ["enabledPlugins", PLUGIN_ID], value: true },
+  ...(shared && choices.compaction !== "apply" ? [] : COMPACTION_DEFAULTS),
+  ...(shared ? [] : ROOT_EFFORT_DEFAULTS),
+  ...(cloud
+    ? []
+    : [
+        {
+          path: ["extraKnownMarketplaces", MARKETPLACE.name],
+          value: { source: { source: "github", repo: MARKETPLACE.repo } },
+        } satisfies Default,
+        { path: ["enabledPlugins", PLUGIN_ID], value: true } satisfies Default,
+      ]),
 ]
 
 /**
@@ -96,13 +212,63 @@ const gitRecommendationOpen = Effect.fn("gitRecommendationOpen")(function* (
   )
 })
 
+/**
+ * Whether the compaction question of the project's shared settings `file` is still open: a
+ * compaction key is unset and the record holds no answer. Fails with SetupFailure when the file or
+ * the record cannot be read.
+ */
+const compactionQuestionOpen = Effect.fn("compactionQuestionOpen")(function* (
+  env: Env,
+  file: string,
+  existing: JsonObject,
+) {
+  return (
+    COMPACTION_DEFAULTS.some(({ path }) => valueAt(existing, path) === undefined) &&
+    (yield* readCompactionAnswer(env, file)) === undefined
+  )
+})
+
+/**
+ * The key names of the compaction defaults as {@link missingSettingKeys} lists them, which the
+ * SessionStart check drops for a settings file whose compaction question was answered.
+ */
+export const COMPACTION_KEYS: ReadonlyArray<string> = COMPACTION_DEFAULTS.map(({ path }) =>
+  path.join("."),
+)
+
+/**
+ * Whether the record holds an answer to the compaction question of the settings file `file`. Fails
+ * with SetupFailure when the record cannot be decoded.
+ */
+export const compactionAnswered = Effect.fn("compactionAnswered")(function* (
+  env: Env,
+  file: string,
+) {
+  return (yield* readCompactionAnswer(env, file)) !== undefined
+})
+
+/**
+ * Whether the record holds a `keep` answer for the settings file `file`: the user chose to hold a
+ * larger compaction window, so the SessionStart line about it stays silent. Fails with SetupFailure
+ * when the record cannot be decoded.
+ */
+export const compactionKept = Effect.fn("compactionKept")(function* (env: Env, file: string) {
+  return (yield* readCompactionAnswer(env, file)) === "keep"
+})
+
+/** The report line for an open compaction question: a note, since setup is complete without it. */
+const compactionNote = (answerWith: string) =>
+  hint(
+    `compaction: recommended autoCompactWindow ${COMPACT_WINDOW} and env.${COMPACT_PERCENT_VARIABLE} ${COMPACT_PERCENT}, not written to the shared project settings that every collaborator reads; ${answerWith}`,
+  )
+
 /** The report line for an open git recommendation: a note, since setup is complete without it. */
 export const gitNote = (answerWith: string) =>
   hint(
     `includeGitInstructions: recommended false, not answered yet (HolyAgent's root carries its own git rules, and Claude Code's add co-author lines and a second set); ${answerWith}`,
   )
 
-const describe = ({ path, status, value, wanted }: Entry): string => {
+const describe = ({ path, status, value, wanted, previous }: Entry): string => {
   switch (status) {
     case "added":
       return `+ ${path}: added ${show(value)}`
@@ -110,13 +276,16 @@ const describe = ({ path, status, value, wanted }: Entry): string => {
       return `= ${path}: already ${show(value)}`
     case "kept":
       return `~ ${path}: kept ${show(value)} (recommended ${show(wanted)})`
+    case "replaced":
+      return `~ ${path}: replaced ${show(previous)} with ${show(value)}`
   }
 }
 
 /**
- * The root's compaction window that earlier versions of setup wrote. Claude Code now defaults to
- * Auto compaction, so setup no longer writes it and takes back the value it recorded adding
- * (docs/decisions.md, "The root compacts at Claude Code's Auto default").
+ * The root's per-model compaction window that earlier versions of setup wrote. Setup no longer
+ * writes it (the top-level {@link COMPACT_WINDOW} replaces it) and takes back the value it recorded
+ * adding (docs/decisions.md, "The root compacts at Claude Code's Auto default", reversed by "Setup
+ * writes HolyAgent's compaction window again").
  */
 const RETIRED_WINDOW = {
   path: ["modelSettings", LEGACY_ROOT_MODEL, "autoCompactWindow"],
@@ -170,7 +339,7 @@ const retireWindow = Effect.fn("retireWindow")(function* (
   const [settings] = take(existing, path, 0, value)
   return {
     settings,
-    line: `- ${name}: removed ${show(current)} (Claude Code's Auto compaction applies)`,
+    line: `- ${name}: removed ${show(current)} (the top-level autoCompactWindow applies)`,
     removed: true,
     forget: true,
   } satisfies Retirement
@@ -178,15 +347,22 @@ const retireWindow = Effect.fn("retireWindow")(function* (
 
 /**
  * Adds the missing keys to the settings file `file` (the user, project or local settings, see
- * `settingsFile`), creating it when needed. Existing keys and values are never changed, with one
- * exception: the retired 450000 compaction window is removed when the record shows setup added it
- * and it is unchanged (see {@link retireWindow}). The file is written only when something was added
- * or removed (and not at all on a dry run). The keys it added are recorded outside the project (see
- * `recordPath`), which is what `--undo` removes. Returns the report lines: the file, one line per
- * key and a summary. An open git recommendation adds a `~` note naming `--git-instructions`, and a
- * `choices.gitInstructions` answer is recorded for the file, so the question is never asked again.
- * Fails with SetupFailure when the file or the record cannot be read or written; a record that
- * cannot be read fails before anything is written.
+ * `settingsFile`), creating it when needed. With `cloud`, the marketplace and plugin entries are
+ * not written (see {@link userSettingsDefaults}). Existing keys and values are never changed, with
+ * two exceptions: the root's per-model `effortLevel` ({@link ROOT_EFFORTS}) is set to HolyAgent's
+ * level, replacing a different value (reporting the replaced one) or adding the key to an entry
+ * left without one, unless `reapplyEffort` is false, and the retired 450000 compaction window is
+ * removed when the record shows setup added it and it is unchanged (see {@link retireWindow}). The
+ * file is written only when something was added, replaced or removed (and not at all on a dry run).
+ * The keys it added are recorded outside the project (see `recordPath`), which is what `--undo`
+ * removes; a replaced value is recorded as setup's too, and `--undo` cannot bring back what it
+ * replaced. Returns the report lines: the file, one line per key and a summary. An open git
+ * recommendation adds a `~` note naming `--git-instructions`, and a `choices.gitInstructions`
+ * answer is recorded for the file, so the question is never asked again. In the project's shared
+ * settings (`shared`) the compaction keys are written only for a `choices.compaction` answer of
+ * `apply`: unanswered, a `~` note naming `--compaction` stands in for them, and an answer is
+ * recorded for the file like the git one. Fails with SetupFailure when the file or the record
+ * cannot be read or written; a record that cannot be read fails before anything is written.
  */
 export const mergeUserSettings = Effect.fn("mergeUserSettings")(function* (options: {
   readonly env: Env
@@ -196,33 +372,66 @@ export const mergeUserSettings = Effect.fn("mergeUserSettings")(function* (optio
   readonly choices?: ClaudeChoices
   /** Whether to add the note for an open git recommendation; true when absent. */
   readonly recommend?: boolean
+  /** A claude.ai cloud session: write no marketplace and plugin entries; false when absent. */
+  readonly cloud?: boolean
+  /**
+   * Set the root's effort again over what the file holds, the explicit setup run; true when absent.
+   * False keeps every model's existing entry (the effort the user chose) and writes the default
+   * only for a model without one, which is what a run that merely completes missing settings
+   * (`doctor --fix`, `setup --keep-effort`) needs.
+   */
+  readonly reapplyEffort?: boolean
+  /**
+   * The file is the project's shared settings, where compaction waits for an answer; false when
+   * absent.
+   */
+  readonly shared?: boolean
   readonly dryRun: boolean
 }) {
   const { file, env } = options
   const read = yield* readJsonObject(file)
   const retirement = yield* retireWindow(env, file, read)
   const choice = options.choices?.gitInstructions
-  const defaults = userSettingsDefaults(options.subagentCacheTtl, options.choices)
+  const shared = options.shared === true
+  const answer = options.choices?.compaction
+  // The shared file records either answer; any other file records only `keep`, the user's choice
+  // to hold a larger window, since `apply` there is what setup does anyway.
+  const compaction = shared || answer === "keep" ? answer : undefined
+  const wanted = userSettingsDefaults(
+    options.subagentCacheTtl,
+    options.choices,
+    options.cloud === true,
+    shared,
+  )
+  const defaults =
+    options.reapplyEffort === false ? withoutChosenEffort(retirement.settings, wanted) : wanted
   const { merged, entries } = applyDefaults(retirement.settings, defaults)
   const names = new Set(
-    entries.filter((entry) => entry.status === "added").map((entry) => entry.path),
+    entries
+      .filter((entry) => entry.status === "added" || entry.status === "replaced")
+      .map((entry) => entry.path),
   )
-  const added = names.size
+  const added = entries.filter((entry) => entry.status === "added").length
+  const replaced = names.size - added
   const removed = retirement.removed ? 1 : 0
-  if (added + removed > 0 && !options.dryRun) {
+  if (added + replaced + removed > 0 && !options.dryRun) {
     // Read the record first, so one that cannot be decoded stops the run before the settings change.
     yield* readRecorded(env, file)
     yield* writeJsonObject(file, merged)
     yield* addRecorded(
       env,
       file,
-      defaults.filter(({ path }) => names.has(path.join("."))),
+      defaults
+        .filter(({ path }) => names.has(path.join(".")))
+        .map(({ path, value }) => ({ path, value })),
     )
   }
   if (retirement.forget && !options.dryRun) {
     yield* removeRecorded(env, file, [RETIRED_WINDOW.path])
   }
   if (choice !== undefined && !options.dryRun) yield* recordGitAnswer(env, file, choice)
+  if (compaction !== undefined && !options.dryRun)
+    yield* recordCompactionAnswer(env, file, compaction)
   const git =
     choice === "keep"
       ? [
@@ -239,8 +448,28 @@ export const mergeUserSettings = Effect.fn("mergeUserSettings")(function* (optio
           (yield* gitRecommendationOpen(env, file, read))
         ? [gitNote("answer with --git-instructions apply|keep")]
         : []
+  const compactionLines =
+    compaction === "keep"
+      ? [
+          shared
+            ? options.dryRun
+              ? hint(
+                  "compaction: would leave the shared project settings without it and record the answer",
+                )
+              : present("compaction: not written to the shared project settings; answer recorded")
+            : options.dryRun
+              ? hint("compaction: would keep a larger window and record the answer")
+              : present("compaction: keeping a larger window than HolyAgent's; answer recorded"),
+        ]
+      : shared &&
+          compaction === undefined &&
+          options.recommend !== false &&
+          (yield* compactionQuestionOpen(env, file, read))
+        ? [compactionNote("answer with --compaction apply|keep")]
+        : []
   const changes = [
     ...(added > 0 ? [options.dryRun ? `add ${added}` : `added ${added}`] : []),
+    ...(replaced > 0 ? [options.dryRun ? `replace ${replaced}` : `replaced ${replaced}`] : []),
     ...(removed > 0 ? [options.dryRun ? `remove ${removed}` : `removed ${removed}`] : []),
   ].join(", ")
   const summary =
@@ -254,6 +483,7 @@ export const mergeUserSettings = Effect.fn("mergeUserSettings")(function* (optio
     ...entries.map(describe),
     ...(retirement.line === undefined ? [] : [retirement.line]),
     ...git,
+    ...compactionLines,
     summary,
   ] as ReadonlyArray<string>
 })
@@ -338,14 +568,15 @@ const describeRemoval = ({ path, status, value, wanted }: Removal): string => {
  * Backs out what {@link mergeUserSettings} recorded for the settings file `file`. A recorded key is
  * removed only while its value still equals what setup wrote (from a list such as
  * `permissions.deny`, only the entries setup added), so a changed value stays and is reported as
- * kept; recorded values of keys that setup no longer writes (`permissions.deny` entries,
- * `effortLevel`, `autoCompactWindow`) go the same way, so earlier versions' additions can be taken
- * back. A key that setup has no record of adding, such as one that was there before setup or was
- * added by an earlier version, stays and is reported with a hint. A parent object left empty is
- * dropped. The file is rewritten only when something was removed (and not on a dry run), a missing
- * file is not created, and the record of the file, the git answer included, is cleared after a real
- * run. Returns the report lines: the file, one line per key and a summary. Fails with SetupFailure
- * when the file or the record cannot be read as JSON or written.
+ * kept; recorded values of keys that setup no longer writes (`permissions.deny` entries, the
+ * per-model `autoCompactWindow`) go the same way, so earlier versions' additions can be taken back.
+ * The compaction defaults ({@link COMPACT_WINDOW}, {@link COMPACT_PERCENT}) are ordinary recorded
+ * keys: a value the user changed stays. A key that setup has no record of adding, such as one that
+ * was there before setup or was added by an earlier version, stays and is reported with a hint. A
+ * parent object left empty is dropped. The file is rewritten only when something was removed (and
+ * not on a dry run), a missing file is not created, and the record of the file, the git answer
+ * included, is cleared after a real run. Returns the report lines: the file, one line per key and a
+ * summary. Fails with SetupFailure when the file or the record cannot be read as JSON or written.
  */
 export const undoUserSettings = Effect.fn("undoUserSettings")(function* (options: {
   readonly env: Env
@@ -391,13 +622,69 @@ export const undoUserSettings = Effect.fn("undoUserSettings")(function* (options
 })
 
 /**
- * The key paths the settings file `file` lacks, without writing anything. An open git
- * recommendation is no key and never counts. Fails with SetupFailure when the file cannot be read
- * as a JSON object.
+ * The key paths the settings file `file` lacks, without writing anything; with `cloud`, the
+ * marketplace and plugin entries do not count (see {@link userSettingsDefaults}), and with `shared`
+ * (the project's shared settings) neither do the compaction keys, which wait for an answer. An open
+ * git recommendation is no key and never counts. A root `effortLevel` that differs from setup's, or
+ * a model entry without one (`/effort auto`), is the user's choice and never counts. Fails with
+ * SetupFailure when the file cannot be read as a JSON object.
  */
-export const missingSettingKeys = Effect.fn("missingSettingKeys")(function* (file: string) {
+export const missingSettingKeys = Effect.fn("missingSettingKeys")(function* (
+  file: string,
+  cloud = false,
+  shared = false,
+) {
   const existing = yield* readJsonObject(file)
-  return applyDefaults(existing, userSettingsDefaults("1h"))
+  return applyDefaults(
+    existing,
+    withoutChosenEffort(existing, userSettingsDefaults("1h", {}, cloud, shared)),
+  )
     .entries.filter((entry) => entry.status === "added")
     .map((entry) => entry.path)
+})
+
+/** The tokens a settings value names: a non-negative integer, or a string of digits; else undefined. */
+const tokens = (value: unknown): number | undefined =>
+  typeof value === "number" && Number.isInteger(value) && value >= 0
+    ? value
+    : typeof value === "string" && /^\d+$/.test(value.trim())
+      ? Number(value.trim())
+      : undefined
+
+/**
+ * The one line that says HolyAgent's compaction window is defeated, or undefined while it holds. It
+ * reads the user settings file `file` and names every override that makes the effective window
+ * larger than {@link COMPACT_WINDOW}: an `autoCompactWindow` above it in a `modelSettings` entry
+ * (which `/autocompact <tokens>` writes and which beats the top-level key for that model),
+ * `autoCompactEnabled: false`, or a `CLAUDE_CODE_AUTO_COMPACT_WINDOW` above it in the settings
+ * `env` (which outranks both). The line suggests `/autocompact auto all`, which sets every 1M model
+ * back to auto (near 400k), says when the environment variable also has to go, and offers
+ * `--compaction keep` to keep the window ({@link compactionKept} then silences the SessionStart
+ * line). Fails with SetupFailure when the file cannot be read as a JSON object.
+ */
+export const compactionOverride = Effect.fn("compactionOverride")(function* (file: string) {
+  const settings = yield* readJsonObject(file)
+  const models = valueAt(settings, ["modelSettings"])
+  const perModel = isJsonObject(models)
+    ? Object.entries(models).flatMap(([model, entry]) => {
+        const window = isJsonObject(entry) ? tokens(entry["autoCompactWindow"]) : undefined
+        return window !== undefined && window > COMPACT_WINDOW
+          ? [`modelSettings.${model}.autoCompactWindow ${window}`]
+          : []
+      })
+    : []
+  const environment = tokens(valueAt(settings, ["env", COMPACT_WINDOW_VARIABLE]))
+  const reasons = [
+    ...perModel,
+    ...(settings["autoCompactEnabled"] === false ? ["autoCompactEnabled false"] : []),
+    ...(environment !== undefined && environment > COMPACT_WINDOW
+      ? [`env.${COMPACT_WINDOW_VARIABLE} ${environment}`]
+      : []),
+  ]
+  if (reasons.length === 0) return undefined
+  const outranks =
+    environment !== undefined && environment > COMPACT_WINDOW
+      ? ` and remove env.${COMPACT_WINDOW_VARIABLE}, which outranks it`
+      : ""
+  return `compaction: HolyAgent's ${COMPACT_WINDOW}-token window is overridden (${reasons.join("; ")}); type /autocompact auto all to restore it${outranks}, or answer setup with --compaction keep to keep it and stop the SessionStart notice`
 })

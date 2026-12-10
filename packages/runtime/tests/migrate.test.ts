@@ -19,6 +19,7 @@ import { describeFailure, StdinMissing } from "../src/cli/errors.ts"
 import { MigrationUnverified } from "../src/cli/migrate.ts"
 import { run } from "../src/cli/program.ts"
 import { loadProject } from "../src/state/store.ts"
+import { completeSetup } from "./setup-fixture.ts"
 
 // Tests that run git processes: process creation on Windows is slow enough on the CI runner to pass
 // Bun's 5 second default, and a slow test there is not a hung one. Linux and macOS keep the default.
@@ -49,17 +50,19 @@ const cli = (argv: ReadonlyArray<string>) =>
   )
 
 /**
- * What the SessionStart hook prints for the project. It runs as in a cloud session, where the setup
- * check says nothing, so that only the migration text is under test.
+ * What the SessionStart hook prints for the project. Setup is complete in the home directory, so
+ * that only the migration text is under test.
  */
-const sessionStart = () =>
-  Effect.runPromise(
+const sessionStart = async () => {
+  await completeSetup(home)
+  return Effect.runPromise(
     run(["hook", "session-start"], {
       cwd: project,
       env: { HOME: home, CLAUDE_CODE_REMOTE: "true" },
       stdin: Effect.succeed('{"agent_type":"holyagent"}'),
     }),
   ).then((result) => result.stdout)
+}
 
 type Result = Awaited<ReturnType<typeof cli>>
 
@@ -233,12 +236,12 @@ const holyclaudeTree = async () => {
   })
 }
 
-const NEW_A = `.holyagent/intents/take-over-legacy-state-${INTENT_A}`
+const NEW_A = `.holyagent/intents/take-over-legacy-state-${INTENT_A.replace("intent-", "")}`
 
 /** The path of a migrated Assignment record, found by its id. */
 const recordPath = async (folder: string, id: string) => {
   const name = (await filesBelow(`${folder}/assignments`)).find((file) =>
-    file.endsWith(`-${id}.json`),
+    file.endsWith(`-${id.replace("assignment-", "")}.json`),
   )
   expect(name).toBeDefined()
   return `${folder}/assignments/${name}`
@@ -294,9 +297,13 @@ describe("migrating .holyclaude", () => {
       state: "Open",
       createdAt: new Date(Number.parseInt("0mvp7hcqf", 36)).toISOString(),
     })
-    const blank = await readJson(`.holyagent/intents/second-intent-${INTENT_B}/intent.json`)
+    const blank = await readJson(
+      `.holyagent/intents/second-intent-${INTENT_B.replace("intent-", "")}/intent.json`,
+    )
     expect(blank.requirements).toEqual([])
-    const closed = await readJson(`.holyagent/intents/old-and-closed-${INTENT_C}/intent.json`)
+    const closed = await readJson(
+      `.holyagent/intents/old-and-closed-${INTENT_C.replace("intent-", "")}/intent.json`,
+    )
     expect(closed).toMatchObject({
       state: "Closed",
       closeReason: "Shipped",
@@ -500,7 +507,7 @@ const holycodexTree = async () => {
   await putToon(codexFile("login-form"), codexAssignment("login-form", { status: "pending" }))
 }
 
-const CODEX_NEW = `.holyagent/intents/add-login-${CODEX_INTENT}`
+const CODEX_NEW = `.holyagent/intents/add-login-${CODEX_INTENT.replace("intent-", "")}`
 
 describe("migrating .holycodex", () => {
   test("converts every status and the project reloads through the CLI", async () => {

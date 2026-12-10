@@ -16,7 +16,7 @@ import {
   writeFile,
 } from "node:fs/promises"
 import { tmpdir } from "node:os"
-import { basename, dirname, isAbsolute, join, posix, resolve, win32 } from "node:path"
+import { basename, dirname, isAbsolute, join, posix, resolve, sep, win32 } from "node:path"
 
 import { Effect, Option, Schema } from "effect"
 
@@ -35,7 +35,9 @@ import {
   CODEX_ASSET_VERSION,
   CODEX_MARKETPLACE,
   CODEX_PLUGIN,
+  codexHolyAgentOnlyMarketplaceFiles,
   codexMarketplaceFiles,
+  codexTwoCategoryMarketplaceFiles,
 } from "./assets.ts"
 import {
   auditableCodexQuestionConfig,
@@ -82,7 +84,9 @@ const legacySkillDigests = new Map(
   }).map(([path, hash]) => [join(CODEX_STARTUP_MARKETPLACE, "plugins", "holyagent", path), hash]),
 )
 // Each retired skill with the digests it shipped under: an installed copy is removed only while it
-// still matches one of them and its receipt entry.
+// still matches one of them and its receipt entry. These names are not dead code: a profile that an
+// earlier release provisioned still holds those files, and the digests are what prove they are
+// HolyAgent's and unedited, so the migration may remove them and nothing else.
 const retiredSkillDigests = {
   "ci-watch": ["3962c6e010a50dbe8f9744512a0de13178f8f685ff5ab4d1163e240723870473"],
   "hillclimb-iteration": ["a73179371cd89d1e91f5c71606dea457d1cc2da9d9979551fbfc98e929b6c36d"],
@@ -112,9 +116,14 @@ const startCodex = (home: string, alternate: boolean) => {
   return `${prompt}${note} To select this profile explicitly, ${windows ? "PowerShell" : "Shell"} command: ${command}`
 }
 const codexVersion = /^codex-cli (\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?)\s*$/m
-// An audited behavioral result for the experimental native delegation mode, not an installation
-// requirement. Plugin API capability alone cannot establish enforcement of the native depth limit.
+// The oldest release with an audited behavioral result for the experimental native delegation
+// mode, not an installation requirement. Plugin API capability alone cannot establish enforcement
+// of the native depth limit, so older and prerelease builds stay out; newer stable ones are kept.
 const verifiedRootOnlyRelease = "0.172.0"
+const verifiedRootOnly = (release: string | undefined): boolean =>
+  release !== undefined &&
+  !release.includes("-") &&
+  Bun.semver.order(release, verifiedRootOnlyRelease) >= 0
 const nativeQueries = [
   { path: ["plugin", "marketplace", "add"], flags: ["json"] },
   { path: ["plugin", "add"], flags: ["json"] },
@@ -323,51 +332,74 @@ const priorMarketplaceProof = Effect.fn("priorCodexMarketplaceProof")(function* 
   const snapshot = yield* read(oldHome, receiptFile)
   if (snapshot === undefined) return
   const receipt = yield* receiptFor(snapshot)
-  const current = codexMarketplaceFiles().map(({ path, content }) => ({
-    path: join(CODEX_STARTUP_MARKETPLACE, path),
-    content,
-  }))
   const pluginRoot = join(CODEX_STARTUP_MARKETPLACE, "plugins", "holyagent")
   const priorHillclimb = join(pluginRoot, "skills", "hillclimb-iteration", "SKILL.md")
-  // Known older catalog layouts. Never treat a similarly named marketplace or unknown sibling
-  // as owned. Each matching receipt below still has to name and hash every file in the layout.
-  const core = current.slice(0, 2)
   const legacySkill = { path: priorHillclimb, content: "" }
   // The workflow skill is retired: the layouts that shipped it name it without its content.
   const retiredWorkflow = {
     path: join(pluginRoot, "skills", "holyagent-workflow", "SKILL.md"),
     content: "",
   }
-  const legacy = [
-    ...core,
-    ...current.slice(2).filter(({ path }) => legacySkillDigests.has(path)),
-    retiredWorkflow,
-    legacySkill,
-  ]
-  const previousWayPaths = new Set(
-    ["babysit", "hillclimb", "instruction-writing"].map((name) =>
-      join(pluginRoot, "skills", name, "SKILL.md"),
-    ),
-  )
-  const previousWay = [
-    ...core,
-    ...current.slice(2).filter(({ path }) => previousWayPaths.has(path)),
-    retiredWorkflow,
-  ]
-  const withWorkflow = [...current, retiredWorkflow]
+  // Known older catalog layouts, for the marketplace as it ships now, as the first dev builds
+  // shipped it (two standalone plugins) and as releases before the standalone plugins shipped it.
+  // Never treat a similarly named marketplace or unknown sibling as owned. Each matching receipt
+  // below still has to name and hash every file in the layout.
+  const layoutsOf = (files: ReadonlyArray<CodexAsset>) => {
+    const current = files.map(({ path, content }) => ({
+      path: join(CODEX_STARTUP_MARKETPLACE, path),
+      content,
+    }))
+    const core = current.slice(0, 2)
+    const legacy = [
+      ...core,
+      ...current.slice(2).filter(({ path }) => legacySkillDigests.has(path)),
+      retiredWorkflow,
+      legacySkill,
+    ]
+    const previousWayPaths = new Set(
+      ["babysit", "hillclimb", "instruction-writing"].map((name) =>
+        join(pluginRoot, "skills", name, "SKILL.md"),
+      ),
+    )
+    const previousWay = [
+      ...core,
+      ...current.slice(2).filter(({ path }) => previousWayPaths.has(path)),
+      retiredWorkflow,
+    ]
+    return [current, [...current, retiredWorkflow], legacy, previousWay]
+  }
   // Normalize only for counting records; the ownership check uses each exact native key.
   const recordedPaths = Object.keys(receipt.files).filter((path) =>
     path.replaceAll("\\", "/").startsWith(`${CODEX_STARTUP_MARKETPLACE}/`),
   )
-  const installed = [current, withWorkflow, legacy, previousWay].find(
+  // The marketplace manifest tells the two marketplaces apart: their older layouts name the same
+  // files, so the layout counts only when the manifest on disk is the one it ships.
+  const named = [
+    ...layoutsOf(codexMarketplaceFiles()),
+    ...layoutsOf(codexTwoCategoryMarketplaceFiles()).slice(0, 2),
+    ...layoutsOf(codexHolyAgentOnlyMarketplaceFiles()),
+  ].filter(
     (layout) =>
       recordedPaths.length === layout.length &&
       layout.every(({ path }) => Object.hasOwn(receipt.files, path)),
   )
+  let installed: (typeof named)[number] | undefined
+  for (const layout of named) {
+    const catalog = layout[0]
+    if (catalog !== undefined && (yield* read(oldHome, catalog.path)) === catalog.content) {
+      installed = layout
+      break
+    }
+  }
   if (installed === undefined) return
-  const catalog = installed[0]
-  if (catalog === undefined || (yield* read(oldHome, catalog.path)) !== catalog.content) return
-  yield* checkPluginTree(oldHome, pluginRoot, installed.slice(1), false)
+  // Only the HolyAgent plugin's tree is checked: the standalone plugins are marketplace files
+  // that the receipt covers file by file.
+  yield* checkPluginTree(
+    oldHome,
+    pluginRoot,
+    installed.slice(1).filter(({ path }) => path.startsWith(`${pluginRoot}${sep}`)),
+    false,
+  )
   // A retired skill is owned only while its recorded digest is one it shipped under.
   const retiredAt = new Map<string, keyof typeof retiredSkillDigests>([
     [priorHillclimb, "hillclimb-iteration"],
@@ -1300,14 +1332,14 @@ export const setupCodex = Effect.fn("setupCodex")(function* (env: Env, options: 
           "+ Codex config: initialize the selected profile",
           ...(options.dryRun && freshProfile && rootOnlyPolicy === undefined
             ? [
-                "~ Codex config: the optional question input is enabled only for a fresh config on verified Codex 0.172.0.",
+                "~ Codex config: the optional question input is enabled only for a fresh config on stable Codex 0.172.0 or newer.",
               ]
             : []),
         ]
       : ["= Codex config: keeping existing settings"]),
     ...(migration !== undefined && options.dryRun
       ? [
-          "+ Codex delegation: would remove only legacy agents.enabled and features.multi_agent_v2 after verifying Codex 0.172.0",
+          "+ Codex delegation: would remove only legacy agents.enabled and features.multi_agent_v2 after verifying Codex 0.172.0 or newer",
         ]
       : rootOnlyPolicy === undefined &&
           migration === undefined &&
@@ -1431,13 +1463,13 @@ export const setupCodex = Effect.fn("setupCodex")(function* (env: Env, options: 
       label: "Codex runtime",
       run: Effect.gen(function* () {
         nativeRelease = yield* checkNativeCodex(run, options.managedCloud)
-        if (migration !== undefined && nativeRelease !== verifiedRootOnlyRelease)
+        if (migration !== undefined && !verifiedRootOnly(nativeRelease))
           return yield* fail(
-            `Config repair was verified only for Codex ${verifiedRootOnlyRelease}; no profile files were changed.`,
+            `Config repair needs stable Codex ${verifiedRootOnlyRelease} or newer; no profile files were changed.`,
           )
-        if (rootOnlyPolicy !== undefined && nativeRelease !== verifiedRootOnlyRelease)
+        if (rootOnlyPolicy !== undefined && !verifiedRootOnly(nativeRelease))
           return yield* fail(
-            `Codex ${nativeRelease} supports plugin setup, but native root-only delegation has not been verified on this build. Remove --root-only-catalog to keep this profile's native delegation settings. No profile files were changed.`,
+            `Codex ${nativeRelease} supports plugin setup, but native root-only delegation needs stable Codex ${verifiedRootOnlyRelease} or newer. Remove --root-only-catalog to keep this profile's native delegation settings. No profile files were changed.`,
           )
         lines.push(`= Codex CLI ${nativeRelease}: marketplace and plugin commands verified`)
       }),
@@ -1493,9 +1525,7 @@ export const setupCodex = Effect.fn("setupCodex")(function* (env: Env, options: 
         yield* io(home, () => mkdir(home, { recursive: true, mode: 0o700 }))
         if (beforeConfig === undefined) {
           const questions =
-            freshProfile &&
-            rootOnlyPolicy === undefined &&
-            nativeRelease === verifiedRootOnlyRelease
+            freshProfile && rootOnlyPolicy === undefined && verifiedRootOnly(nativeRelease)
           yield* store(
             home,
             "config.toml",
@@ -1503,7 +1533,9 @@ export const setupCodex = Effect.fn("setupCodex")(function* (env: Env, options: 
             questions ? auditableCodexQuestionConfig : config,
           )
           if (questions)
-            lines.push("+ Codex config: enabled question input for this new Codex 0.172.0 profile")
+            lines.push(
+              `+ Codex config: enabled question input for this new Codex ${nativeRelease} profile`,
+            )
         }
         for (const asset of assets) {
           if (

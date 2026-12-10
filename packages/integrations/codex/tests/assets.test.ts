@@ -8,16 +8,22 @@ import { Effect } from "effect"
 
 import { version } from "../../../../package.json" with { type: "json" }
 import { ROUTES } from "../../../core/src/domain/route.ts"
+import { CODEX_ROUTES } from "../../../core/src/pi/codex/routes.ts"
 import { generatedNote } from "../../../runtime/src/instructions/generated.ts"
 import { usesLibraryDocumentation } from "../../../runtime/src/instructions/library-documentation.ts"
 import {
   OWNED_SKILLS,
+  SKILL_CATEGORIES,
+  skillCategories,
   skillFiles,
   SPECIALIST_SKILL_TIMING,
+  standaloneSkillFiles,
 } from "../../../runtime/src/instructions/skills.ts"
+import { HILLCLIMB_REFERENCES } from "../../../runtime/tests/fixtures.ts"
 import {
   CODEX_MARKETPLACE,
   CODEX_PLUGIN,
+  CODEX_SETUP_SKILL,
   CODEX_STARTUP_NOTE,
   codexMarketplaceFiles,
   codexRoleFiles,
@@ -31,13 +37,22 @@ test("the local marketplace ships the family skills as native skills, not startu
   const canonical = await Effect.runPromise(
     skillFiles("gpt-6.2", (path) => generatedNote(builder, path), undefined, { host: "codex" }),
   )
-  expect(files.size).toBe(2 + canonical.length)
+  const note = (path: string) => generatedNote(builder, path)
+  const standalone = await Effect.runPromise(standaloneSkillFiles("gpt-6.2", note))
+  expect(files.size).toBe(3 + canonical.length + SKILL_CATEGORIES.length + standalone.length)
   const paths = canonical.map(({ path }) => path).sort()
   const names = paths.flatMap((path) => /^([^/]+)\/SKILL\.md$/.exec(path)?.[1] ?? [])
   expect(names).toEqual(OWNED_SKILLS.map(({ name }) => name).sort())
   expect(JSON.parse(files.get(".agents/plugins/marketplace.json") ?? "")).toMatchObject({
     name: CODEX_MARKETPLACE,
-    plugins: [{ name: "holyagent", source: { source: "local", path: `./${plugin}` } }],
+    plugins: [
+      { name: "holyagent", source: { source: "local", path: `./${plugin}` } },
+      ...SKILL_CATEGORIES.map(({ name }) => ({
+        name,
+        source: { source: "local", path: `./plugins/${name}` },
+        policy: { installation: "AVAILABLE" },
+      })),
+    ],
   })
   expect(JSON.parse(files.get(`${plugin}/.codex-plugin/plugin.json`) ?? "")).toMatchObject({
     name: "holyagent",
@@ -56,7 +71,7 @@ test("the local marketplace ships the family skills as native skills, not startu
     const staged = [...new Bun.Glob("**/*").scanSync({ cwd: installed, onlyFiles: true })]
       .map((path) => path.replaceAll("\\", "/"))
       .sort()
-    expect(staged).toEqual(paths)
+    expect(staged).toEqual([...paths, "setup/SKILL.md"].sort())
     for (const { path, content } of canonical) {
       expect(files.get(`${plugin}/skills/${path}`), path).toBe(content)
       expect(await Bun.file(join(installed, path)).text(), path).toBe(content)
@@ -78,13 +93,13 @@ test("the startup note loads skills proactively and routes multi-step work to hi
   expect(CODEX_STARTUP_NOTE).toContain(SPECIALIST_SKILL_TIMING)
   expect(CODEX_STARTUP_NOTE).toContain("name it in a specialist's brief")
   expect(CODEX_STARTUP_NOTE).toContain("load the HolyAgent hillclimb skill and orchestrate it")
-  expect(CODEX_STARTUP_NOTE).toContain("more than one change-and-check cycle")
+  expect(CODEX_STARTUP_NOTE).toContain("judged against a baseline over several trials")
   expect(CODEX_STARTUP_NOTE).toContain("with the user criterion as stated")
   expect(CODEX_STARTUP_NOTE).toContain(
     "in the Intent's goal when one is in use (the user's criteria verbatim, complements as marked additions, `intent baseline` before the first trial, `--serves` ids on Assignments; see the intent help)",
   )
   expect(CODEX_STARTUP_NOTE).toContain(
-    "act directly on a one-off edit, quick fix or single question",
+    "act directly on ordinary building, fixing, writing or research, a one-off edit, a quick fix, a single change and check or a single question",
   )
 })
 
@@ -98,8 +113,8 @@ test("the native role files project the shared catalog and preserve host setting
   for (const [index, config] of parsed.entries()) {
     const role = ROUTES[index]!
     expect(config.name).toBe(`holyagent-${role.agent}`)
-    expect(config.model).toBe("gpt-6.2-sol")
-    expect(config.model_reasoning_effort).toMatch(/^(low|medium|high)$/)
+    expect(config.model).toBe(CODEX_ROUTES[role.roleTask].model)
+    expect(config.model_reasoning_effort).toMatch(/^(medium|high|xhigh)$/)
     expect(config.developer_instructions).toContain(config.description ?? "")
     expect(config.developer_instructions).toContain(
       "Keep Unknown or skipped checks distinct from Passed",
@@ -120,9 +135,9 @@ test("the native role files project the shared catalog and preserve host setting
     ])
   }
   const profile = (name: string) => parsed.find((config) => config.name === `holyagent-${name}`)
-  expect(profile("explorer-lookup")?.model_reasoning_effort).toBe("low")
-  expect(profile("worker-implementation")?.model_reasoning_effort).toBe("medium")
-  expect(profile("reviewer-security")?.model_reasoning_effort).toBe("high")
+  expect(profile("explorer-lookup")?.model_reasoning_effort).toBe("medium")
+  expect(profile("worker-implementation")?.model_reasoning_effort).toBe("xhigh")
+  expect(profile("reviewer-security")?.model_reasoning_effort).toBe("xhigh")
   expect(profile("reviewer-security")?.developer_instructions).toContain("Review independently")
   expect(profile("librarian-lookup")?.developer_instructions).toContain("unauthenticated lookup")
   expect(profile("reviewer-visual")?.developer_instructions).toContain(
@@ -164,7 +179,7 @@ test("new staged profiles leave native model, delegation and features to Codex",
 test("the optional V1 profile exposes the root namespace and withholds V2 native tools", () => {
   expect(Bun.TOML.parse(codexStartupConfig("/staging/root-only-models.json"))).toEqual({
     model: "gpt-6.2-sol",
-    model_reasoning_effort: "medium",
+    model_reasoning_effort: "xhigh",
     model_catalog_json: "/staging/root-only-models.json",
     agents: { enabled: true, max_depth: 1 },
     features: {
@@ -235,3 +250,92 @@ test.skipIf(codex === undefined)(
   },
   60_000,
 )
+
+test("the local marketplace lists the HolyAgent plugin and the four thematic plugins with their descriptions", () => {
+  const files = new Map(codexMarketplaceFiles().map(({ path, content }) => [path, content]))
+  const listed = (
+    JSON.parse(files.get(".agents/plugins/marketplace.json") ?? "") as {
+      plugins: ReadonlyArray<{ name: string }>
+    }
+  ).plugins.map(({ name }) => name)
+  expect(listed).toEqual(["holyagent", "design", "iteration", "delivery", "prompting"])
+  for (const { name, description } of SKILL_CATEGORIES)
+    expect(JSON.parse(files.get(`plugins/${name}/.codex-plugin/plugin.json`) ?? "")).toMatchObject({
+      name,
+      description,
+    })
+  const shipped = (name: string) =>
+    [...files.keys()]
+      .flatMap(
+        (path) => new RegExp(`^plugins/${name}/skills/([^/]+)/SKILL\\.md$`).exec(path)?.[1] ?? [],
+      )
+      .sort()
+  expect(shipped("design")).toEqual(
+    ["dev-server", "desktop-design", "mobile-design", "tui-design", "web-design"].sort(),
+  )
+  expect(shipped("iteration")).toEqual(["hillclimb"])
+  expect(shipped("delivery")).toEqual(["babysit", "user-busy"])
+  expect(shipped("prompting")).toEqual(["instruction-writing"])
+})
+
+test("the HolyAgent plugin ships a setup skill that previews and applies the Codex setup and has no undo command", () => {
+  const files = new Map(codexMarketplaceFiles().map(({ path, content }) => [path, content]))
+  const skill = files.get("plugins/holyagent/skills/setup/SKILL.md") ?? ""
+  expect(skill).toBe(CODEX_SETUP_SKILL.content)
+  const frontmatter = /^---\nname: setup\ndescription: (.+)\n---\n/.exec(skill)
+  expect(frontmatter).not.toBeNull()
+  const description = frontmatter?.[1] ?? ""
+  expect(description).toContain("finish, repair or review HolyAgent's Codex setup")
+  expect(description).toContain("undo HolyAgent's Codex settings")
+  // The skill ships inside the HolyAgent plugin, so it cannot load when that plugin is missing.
+  expect(description).not.toContain("does not show the HolyAgent plugin")
+  expect(description).toContain("`holyagent setup codex`")
+  expect(skill).toContain("holyagent setup codex --non-interactive --dry-run")
+  expect(skill).toContain("setup has no undo command for Codex")
+  expect(skill).toContain("--codex-home")
+  // A standalone plugin and the earlier one-plugin layout carry no setup skill.
+  expect([...files.keys()].filter((path) => path.endsWith("/setup/SKILL.md"))).toEqual([
+    "plugins/holyagent/skills/setup/SKILL.md",
+  ])
+})
+
+test("the local marketplace lists a standalone plugin for each category beside the HolyAgent plugin", async () => {
+  const files = new Map(codexMarketplaceFiles().map(({ path, content }) => [path, content]))
+  const categories = await Effect.runPromise(skillCategories())
+  const standalone = await Effect.runPromise(
+    standaloneSkillFiles("gpt-6.2", (path) =>
+      generatedNote("packages/runtime/scripts/codex-repository-skills.ts", path),
+    ),
+  )
+  for (const { name, description, skills } of categories) {
+    expect(JSON.parse(files.get(`plugins/${name}/.codex-plugin/plugin.json`) ?? "")).toMatchObject({
+      name,
+      version,
+      description,
+      skills: "./skills/",
+    })
+    const shipped = [...files.keys()]
+      .filter((path) => path.startsWith(`plugins/${name}/skills/`))
+      .map((path) => path.slice(`plugins/${name}/skills/`.length))
+      .sort()
+    expect(shipped).toEqual(
+      skills
+        .flatMap((skill) => [
+          `${skill}/SKILL.md`,
+          ...(skill === "hillclimb"
+            ? HILLCLIMB_REFERENCES.map((reference) => `${skill}/references/${reference}.md`)
+            : []),
+        ])
+        .sort(),
+    )
+    for (const { path, content } of standalone)
+      if (skills.includes(path.split("/")[0] ?? ""))
+        expect(files.get(`plugins/${name}/skills/${path}`), path).toBe(content)
+  }
+  // Nothing of HolyAgent comes along: no startup note, agents or CLI in a standalone plugin.
+  for (const path of files.keys())
+    if (SKILL_CATEGORIES.some(({ name }) => path.startsWith(`plugins/${name}/`)))
+      expect(path).toMatch(
+        /^plugins\/[^/]+\/(?:\.codex-plugin\/plugin\.json|skills\/[^/]+\/(?:SKILL\.md|references\/[^/]+\.md))$/,
+      )
+})

@@ -1,6 +1,6 @@
 import { BILLION_CONTEXT_GUARDRAILS_FILE } from "../pi/bash/guardrails.ts"
 import { FFF_NATIVE_HOSTS, FFF_OVERRIDE_SETTINGS } from "../pi/fff/settings.ts"
-import { PI_PACKAGE_VERSIONS, type PiPackageName } from "./pi-packages.ts"
+import { type PiPackageName, piPackageSpecifier } from "./pi-packages.ts"
 import { PYPI_PACKAGE_VERSIONS, type PypiPackageName } from "./pypi-packages.ts"
 import type { PiProvider } from "./schema.ts"
 
@@ -15,7 +15,7 @@ export type CapabilityForm = (typeof CAPABILITY_FORMS)[number]
 
 /**
  * An MCP server a capability adds to Pi's own MCP extension. The HolyAgent extension registers it
- * (`pi.registerMcpServer`) in the sessions that use it, so it always runs at the pin of the build
+ * (`pi.registerMcpServer`) in the sessions that use it, so it always runs at the range of the build
  * and writes no file of the user's.
  */
 export interface McpServer {
@@ -33,12 +33,52 @@ export interface McpServer {
   readonly launchesChromium?: true
 }
 
-/** What a capability installs in one form: Pi packages (by npm name, pinned) and MCP servers. */
+/**
+ * An official MCP server of a model provider, which that provider's capability adds to Pi's own MCP
+ * extension. Unlike {@link McpServer} it belongs to no screen Assignment: the extension registers it
+ * in the session of a specialist whose role has the capability named by `grantedTo`, with the key
+ * read from the environment variable `keyEnv`, so the key stays out of every file and a session
+ * without the key registers nothing.
+ */
+export interface ProviderMcpServer {
+  /** The name it is registered under; Pi names its tools `mcp__<name>__<tool>`. */
+  readonly name: string
+  /** What it offers, in a sentence, for Pi's MCP listing and tool search. */
+  readonly description: string
+  /**
+   * Which specialists get it: `search` for roles with the Search capability (web search, page
+   * reading), `visual` for roles with VisualInspection (image understanding); a server with both
+   * kinds of tool names both.
+   */
+  readonly grantedTo: ReadonlyArray<"search" | "visual">
+  /** The environment variable that holds the provider's key, which setup and doctor check. */
+  readonly keyEnv: string
+  /** How Pi reaches the server; a value `${NAME}` is read from the environment by Pi. */
+  readonly transport:
+    | {
+        readonly type: "stdio"
+        readonly command: string
+        readonly args: ReadonlyArray<string>
+        readonly env: Readonly<Record<string, string>>
+      }
+    | {
+        readonly type: "http"
+        readonly url: string
+        readonly headers: Readonly<Record<string, string>>
+      }
+}
+
+/**
+ * What a capability installs in one form: Pi packages (by npm name, with a minimum version) and MCP
+ * servers.
+ */
 export interface FormContent {
-  /** The Pi packages the form loads; their versions are the pins of `pi-packages.json`. */
+  /** The Pi packages the form loads; their versions are the ranges of `pi-packages.json`. */
   readonly packages: ReadonlyArray<PiPackageName>
   /** The MCP servers the form adds, registered by the extension; empty for most capabilities. */
   readonly mcpServers: ReadonlyArray<McpServer>
+  /** The official provider MCP servers the form adds (see {@link ProviderMcpServer}); empty for most. */
+  readonly providerMcpServers?: ReadonlyArray<ProviderMcpServer>
   /** What the form needs of the system besides the capability's own `needs`. */
   readonly needs?: ReadonlyArray<SystemNeed>
   /**
@@ -71,6 +111,13 @@ export type SystemNeed =
       /** A Chromium executable the machine provides, as `findChromium` finds it. */
       readonly kind: "chromium"
       /** How the person gets one, appended to the failing line. */
+      readonly fix: string
+    }
+  | {
+      /** An environment variable that is set and not empty, such as a provider's key. */
+      readonly kind: "env"
+      readonly name: string
+      /** How the person sets it, appended to the failing line. */
       readonly fix: string
     }
   | {
@@ -157,6 +204,11 @@ export interface CapabilityDefinition {
     readonly rootExclude: ReadonlyArray<string>
     readonly visual: ReadonlyArray<string>
     readonly screen: ReadonlyArray<string>
+    /**
+     * The tools a specialist with the Search capability gets, beside the web choice's tools (the
+     * web tools of a provider's MCP server); absent for most capabilities.
+     */
+    readonly search?: ReadonlyArray<string>
   }
   /** The package settings setup writes while it is on and offered in the form. */
   readonly settings: ReadonlyArray<SettingsPatch>
@@ -268,9 +320,9 @@ export const CUA_DRIVER_SERVER: McpServer = {
 }
 
 /**
- * The npm package of opencode browse, the MCP server of the `browser-use` capability. It is pinned
- * in `pi-packages.json` with the Pi packages, so the updater moves it, but Pi does not install it:
- * the MCP server runs it through `npx` at that exact release.
+ * The npm package of opencode browse, the MCP server of the `browser-use` capability. Its minimum
+ * version is in `pi-packages.json` with the Pi packages, so the updater moves it, but Pi does not
+ * install it: the MCP server runs it through `npx` at the newest release of that range.
  */
 export const BROWSE_PACKAGE = "@opencode/browse" as const satisfies PiPackageName
 
@@ -288,9 +340,11 @@ export const BROWSE_TOOLS: ReadonlyArray<string> = [`mcp__${BROWSE_SERVER}__*`]
 export const NPM_REGISTRY = "https://registry.npmjs.org/"
 
 /**
- * The arguments of `npx` for an exact release of a pinned package: the public registry for the
+ * The arguments of `npx` for a package at its minimum-version range: the public registry for the
  * package's scope and for everything else (a scope's own `@scope:registry` line of an `.npmrc`
- * outranks the plain one), `-y`, the package at its pin, then `rest` for the package.
+ * outranks the plain one), `-y`, the package at the shell-safe form of its range ({@link
+ * piPackageSpecifier}, which `npx` resolves to the newest release inside it), then `rest` for the
+ * package.
  */
 export const npxServerArgs = (
   name: PiPackageName,
@@ -301,11 +355,11 @@ export const npxServerArgs = (
     ? [`--${name.slice(0, name.indexOf("/"))}:registry=${NPM_REGISTRY}`]
     : []),
   "-y",
-  `${name}@${PI_PACKAGE_VERSIONS[name]}`,
+  `${name}@${piPackageSpecifier(name)}`,
   ...rest,
 ]
 
-/** The `browse` MCP server at the pinned release: `npx -y @opencode/browse@<pin> mcp`. */
+/** The `browse` MCP server at its range: `npx -y @opencode/browse@<range> mcp`. */
 export const BROWSE_MCP_SERVER: McpServer = {
   name: BROWSE_SERVER,
   command: "npx",
@@ -314,8 +368,8 @@ export const BROWSE_MCP_SERVER: McpServer = {
 
 /**
  * The PyPI package of the browser-use MCP server, the headless form of the `browser-use`
- * capability. It is pinned in `pypi-packages.json`, so the updater moves it; the MCP server runs it
- * through `uvx` at that exact release.
+ * capability. Its minimum version is in `pypi-packages.json`, so the updater moves it; the MCP
+ * server runs it through `uvx` at the newest release of that range.
  */
 export const BROWSER_USE_PACKAGE = "browser-use" as const satisfies PypiPackageName
 
@@ -347,9 +401,9 @@ export const BROWSER_USE_ALL_TOOLS: ReadonlyArray<string> = [`mcp__${BROWSER_USE
 export const PYPI_INDEX = "https://pypi.org/simple"
 
 /**
- * The arguments of `uvx` for an exact release of a pinned PyPI package: no uv config file, the
- * public index as the only default, the package at its pin, then `rest` (the program of the package
- * and its arguments).
+ * The arguments of `uvx` for a PyPI package at its minimum-version range: no uv config file, the
+ * public index as the only default, the package with both bounds of its range as one argument that
+ * no shell reads, then `rest` (the program of the package and its arguments).
  */
 export const uvxServerArgs = (
   name: PypiPackageName,
@@ -359,7 +413,7 @@ export const uvxServerArgs = (
   "--default-index",
   PYPI_INDEX,
   "--from",
-  `${name}==${PYPI_PACKAGE_VERSIONS[name]}`,
+  `${name}${PYPI_PACKAGE_VERSIONS[name]}`,
   ...rest,
 ]
 
@@ -371,8 +425,8 @@ export const uvxServerArgs = (
 export const BROWSER_SERVER_COMMAND = "browser-server"
 
 /**
- * The browser-use MCP server at the pinned release: `uvx --no-config --default-index <PyPI> --from
- * browser-use==<pin> browser-use --cli-mcp`. It attaches to the Chromium that `holyagent
+ * The browser-use MCP server at its range: `uvx --no-config --default-index <PyPI> --from
+ * browser-use<range> browser-use --cli-mcp`. It attaches to the Chromium that `holyagent
  * browser-server` starts ({@link McpServer.launchesChromium}).
  */
 export const BROWSER_USE_MCP_SERVER: McpServer = {
@@ -392,6 +446,115 @@ export const BROWSE_MINIMUM_NODE = [22, 19, 0] as const
 export const CHROMIUM_FIX =
   "set HOLYAGENT_CHROMIUM_PATH to a Chromium executable, or put a Playwright Chromium build in the folder PLAYWRIGHT_BROWSERS_PATH names (PLAYWRIGHT_BROWSERS_PATH=<folder> uvx playwright install chromium)"
 
+/**
+ * The PyPI package of MiniMax's official Token Plan MCP server (`web_search`, `understand_image`;
+ * https://platform.minimax.io/docs/guides/token-plan-mcp-guide). Its minimum version is in
+ * `pypi-packages.json`, so the updater moves it, and it runs through `uvx` at the newest release of
+ * that range.
+ */
+export const MINIMAX_MCP_PACKAGE = "minimax-coding-plan-mcp" as const satisfies PypiPackageName
+
+/**
+ * The environment variable that holds the MiniMax Token Plan key, which Pi's `minimax` provider
+ * reads too.
+ */
+export const MINIMAX_KEY_ENV = "MINIMAX_API_KEY"
+
+/** MiniMax's official Token Plan MCP server at its range, with the key from the environment. */
+export const MINIMAX_MCP_SERVER: ProviderMcpServer = {
+  name: "holyagent_minimax",
+  description:
+    "MiniMax Token Plan: web_search for the live web and understand_image for JPEG, PNG and WebP images",
+  grantedTo: ["search", "visual"],
+  keyEnv: MINIMAX_KEY_ENV,
+  transport: {
+    type: "stdio",
+    command: "uvx",
+    args: uvxServerArgs(MINIMAX_MCP_PACKAGE, [MINIMAX_MCP_PACKAGE]),
+    env: { MINIMAX_API_KEY: `\${${MINIMAX_KEY_ENV}}`, MINIMAX_API_HOST: "https://api.minimax.io" },
+  },
+}
+
+/**
+ * The npm package of Z.ai's official Vision MCP server
+ * (https://docs.z.ai/devpack/mcp/vision-mcp-server), versioned in `pi-packages.json`.
+ */
+export const ZAI_VISION_PACKAGE = "@z_ai/mcp-server" as const satisfies PiPackageName
+
+/**
+ * The environment variable that holds the Z.ai Coding Plan key, which Pi's `zai` provider reads
+ * too.
+ */
+export const ZAI_KEY_ENV = "ZAI_API_KEY"
+
+/** The oldest Node.js release Z.ai's Vision MCP server runs on, as its documentation states. */
+export const ZAI_VISION_MINIMUM_NODE = [22, 0, 0] as const
+
+const zaiRemote = (name: string, path: string, description: string): ProviderMcpServer => ({
+  name,
+  description,
+  grantedTo: ["search"],
+  keyEnv: ZAI_KEY_ENV,
+  transport: {
+    type: "http",
+    url: `https://api.z.ai/api/mcp/${path}/mcp`,
+    headers: { Authorization: `Bearer \${${ZAI_KEY_ENV}}` },
+  },
+})
+
+/**
+ * Z.ai's official Vision MCP server (image, screenshot, diagram and video understanding) at its
+ * range.
+ */
+export const ZAI_VISION_MCP_SERVER: ProviderMcpServer = {
+  name: "holyagent_zai_vision",
+  description:
+    "Z.ai Vision: screenshots to code, OCR, error diagnosis, diagrams, charts, UI diffs, image and video analysis",
+  grantedTo: ["visual"],
+  keyEnv: ZAI_KEY_ENV,
+  transport: {
+    type: "stdio",
+    command: "npx",
+    args: npxServerArgs(ZAI_VISION_PACKAGE, []),
+    env: { Z_AI_API_KEY: `\${${ZAI_KEY_ENV}}`, Z_AI_MODE: "ZAI" },
+  },
+}
+
+/**
+ * Z.ai's official remote MCP servers: web search (https://docs.z.ai/devpack/mcp/search-mcp-server),
+ * web reader and Zread.
+ */
+export const ZAI_REMOTE_MCP_SERVERS: ReadonlyArray<ProviderMcpServer> = [
+  zaiRemote(
+    "holyagent_zai_search",
+    "web_search_prime",
+    "Z.ai Web Search: webSearchPrime returns titles, URLs and summaries of live web results",
+  ),
+  zaiRemote(
+    "holyagent_zai_reader",
+    "web_reader",
+    "Z.ai Web Reader: webReader fetches a page's title, main content, metadata and links",
+  ),
+  zaiRemote(
+    "holyagent_zai_zread",
+    "zread",
+    "Z.ai Zread: search_doc, get_repo_structure and read_file for public GitHub repositories",
+  ),
+]
+
+/** Every official Z.ai MCP server, in registration order. */
+export const ZAI_MCP_SERVERS: ReadonlyArray<ProviderMcpServer> = [
+  ZAI_VISION_MCP_SERVER,
+  ...ZAI_REMOTE_MCP_SERVERS,
+]
+
+/** The need for a provider's key in the environment, which its MCP servers read. */
+const keyNeed = (name: string, plan: string): SystemNeed => ({
+  kind: "env",
+  name,
+  fix: `set ${name} to the ${plan} key in the environment of Pi (a key saved with /login stays in Pi's own store, which an MCP server cannot read)`,
+})
+
 const nodeNeed = (minimum: readonly [number, number, number]): SystemNeed => ({
   kind: "node",
   minimum,
@@ -405,11 +568,21 @@ const sameForm = <const P extends ReadonlyArray<PiPackageName>>(packages: P) =>
     normal: { packages, mcpServers: [] },
   }) as const
 
+/** A form that adds only provider MCP servers, the same on a headless machine and a desktop. */
+const providerServerForm = (
+  servers: ReadonlyArray<ProviderMcpServer>,
+  needs: ReadonlyArray<SystemNeed>,
+) => {
+  const form = { packages: [], mcpServers: [], providerMcpServers: servers, needs } as const
+  return { headless: form, normal: form } as const
+}
+
 /**
  * Every optional capability, in the order their packages load. Adding a capability is adding one
  * entry here: `pi.features`, the package selection, the tool settings and tool lists, the setup
  * flag and screen row, and doctor's lines all read this list. Package versions are not written
- * here: a package is named, and `pi-packages.json` (moved by `mise run deps:update`) pins it.
+ * here: a package is named, and `pi-packages.json` (moved by `mise run deps:update`) gives its
+ * minimum version.
  */
 export const CAPABILITIES = [
   {
@@ -471,7 +644,7 @@ export const CAPABILITIES = [
   {
     name: "processes",
     feature: "processes",
-    // The pinned package explicitly supports macOS and Linux, not native Windows.
+    // The package explicitly supports macOS and Linux, not native Windows.
     supportedPlatforms: ["darwin", "linux"],
     description: "Gives the root tools for background processes (@aliou/pi-processes)",
     skills: [],
@@ -578,6 +751,70 @@ export const CAPABILITIES = [
       rootExclude: [...BROWSE_TOOLS, ...BROWSER_USE_ALL_TOOLS],
       visual: [],
       screen: [...BROWSE_TOOLS, ...BROWSER_USE_TOOLS],
+    },
+    settings: [],
+    health: ["needs"],
+  },
+  {
+    // MiniMax's official Token Plan MCP server, through Pi's built-in MCP extension: web search for
+    // the specialists that search and image understanding for those that inspect. It exists only
+    // while the `minimax` provider is enabled, and reads its key from `MINIMAX_API_KEY`. No
+    // community wrapper is involved.
+    name: "minimax-mcp",
+    feature: "minimaxMcp",
+    description:
+      "Gives specialists MiniMax's official web_search and understand_image tools (MiniMax provider only)",
+    provider: "minimax",
+    skills: [],
+    applicability: "specialists",
+    defaultOn: true,
+    needs: [],
+    forms: providerServerForm(
+      [MINIMAX_MCP_SERVER],
+      [
+        {
+          kind: "command",
+          command: "uvx",
+          fix: "install uv from https://docs.astral.sh/uv/, which ships uvx",
+        },
+        keyNeed(MINIMAX_KEY_ENV, "MiniMax Token Plan"),
+      ],
+    ),
+    tools: {
+      rootExclude: [`mcp__${MINIMAX_MCP_SERVER.name}__*`],
+      visual: [`mcp__${MINIMAX_MCP_SERVER.name}__understand_image`],
+      screen: [],
+      search: [`mcp__${MINIMAX_MCP_SERVER.name}__web_search`],
+    },
+    settings: [],
+    health: ["needs"],
+  },
+  {
+    // Z.ai's official MCP servers (vision, web search, web reader, Zread), through Pi's built-in
+    // MCP extension, only while the `zai` provider is enabled and with the key from `ZAI_API_KEY`.
+    name: "zai-mcp",
+    feature: "zaiMcp",
+    description:
+      "Gives specialists Z.ai's official vision, web search, web reader and Zread MCP servers (Z.ai provider only)",
+    provider: "zai",
+    skills: [],
+    applicability: "specialists",
+    defaultOn: true,
+    needs: [],
+    forms: providerServerForm(ZAI_MCP_SERVERS, [
+      {
+        kind: "command",
+        command: "npx",
+        fix: "install Node.js from https://nodejs.org, which ships npx",
+      },
+      nodeNeed(ZAI_VISION_MINIMUM_NODE),
+      keyNeed(ZAI_KEY_ENV, "Z.ai Coding Plan"),
+    ]),
+    tools: {
+      rootExclude: ZAI_MCP_SERVERS.map((server) => `mcp__${server.name}__*`),
+      visual: [`mcp__${ZAI_VISION_MCP_SERVER.name}__*`],
+      screen: [],
+      search: ZAI_REMOTE_MCP_SERVERS.map((server) => `mcp__${server.name}__*`),
     },
     settings: [],
     health: ["needs"],
@@ -810,8 +1047,9 @@ export const unavailableIn = (
 /**
  * The capabilities a `pi.features` object switches on, in registry order. With a `form`, only those
  * the form offers on the `platform` (the machine's by default, see {@link unavailableIn}); with a
- * `provider`, only those that apply to it (one with no `provider` of its own applies to every
- * provider); without either, all that are on.
+ * `provider`, only those that apply to it, or with `providers` (the enabled set of a mixed config),
+ * only those that apply to one of them (a capability with no `provider` of its own applies to every
+ * provider); without any, all that are on.
  */
 export const enabledCapabilities = (
   features: Readonly<Record<string, unknown>>,
@@ -819,6 +1057,7 @@ export const enabledCapabilities = (
     readonly form?: CapabilityForm
     readonly platform?: string | undefined
     readonly provider?: PiProvider
+    readonly providers?: ReadonlyArray<PiProvider>
     readonly definitions?: ReadonlyArray<CapabilityDefinition>
   } = {},
 ): ReadonlyArray<CapabilityDefinition> =>
@@ -827,9 +1066,10 @@ export const enabledCapabilities = (
       features[capability.feature] === true &&
       (options.form === undefined ||
         unavailableIn(capability, options.form, options.platform) === undefined) &&
-      (options.provider === undefined ||
-        capability.provider === undefined ||
-        capability.provider === options.provider),
+      (capability.provider === undefined ||
+        (options.provider === undefined && options.providers === undefined) ||
+        options.provider === capability.provider ||
+        options.providers?.includes(capability.provider) === true),
   )
 
 /**

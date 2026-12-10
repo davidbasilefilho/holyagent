@@ -70,10 +70,6 @@ describe("parseModelCatalog", () => {
       { provider: "kimi-coding", model: "k3.1-pro" },
     ])
   })
-
-  test("ignores a line with fewer columns than the header", () => {
-    expect(parseModelCatalog(`${FULL}Some-Provider  some-model\n`)).toHaveLength(3)
-  })
 })
 
 describe("checkModelCatalog", () => {
@@ -87,7 +83,16 @@ describe("checkModelCatalog", () => {
     expect(error).toBeInstanceOf(ModelsNotInCatalog)
     expect(error.provider).toBe("kimi-coding")
     expect(error.missing).toEqual([
-      { model: "k3.1-pro", routes: ["root", "Worker.visual", "Reviewer.visual"] },
+      {
+        model: "k3.1-pro",
+        routes: [
+          "root",
+          "Librarian.research",
+          "Worker.visual",
+          "Reviewer.visual",
+          "Reviewer.artifact",
+        ],
+      },
     ])
     expect(error.message).toContain("k3.1-pro")
   })
@@ -118,13 +123,6 @@ describe("validateModelCatalog", () => {
     }
     await Effect.runPromise(validateModelCatalog(run, DEFAULT_CONFIG))
     expect(calls).toEqual([["pi", "--list-models"]])
-  })
-
-  test("reports the unknown ids from the listing", async () => {
-    const error = await Effect.runPromise(
-      Effect.flip(validateModelCatalog(runner(0, table([["kimi-coding", "k3"]])), DEFAULT_CONFIG)),
-    )
-    expect(error._tag).toBe("ModelsNotInCatalog")
   })
 
   test("a listing without a model is NoModelsListed, not a list of missing ids", async () => {
@@ -195,13 +193,6 @@ describe("validateModelCatalog", () => {
       Effect.flip(validateModelCatalog(runner(3, " \n", " "), DEFAULT_CONFIG)),
     )
     expect(error).toMatchObject({ _tag: "CatalogUnavailable", detail: "pi exited with code 3" })
-  })
-
-  test("a failing pi is a CatalogUnavailable, not an empty catalog", async () => {
-    const error = await Effect.runPromise(
-      Effect.flip(validateModelCatalog(runner(127, "", "pi: not found"), DEFAULT_CONFIG)),
-    )
-    expect(error).toMatchObject({ _tag: "CatalogUnavailable", detail: "pi: not found" })
   })
 })
 

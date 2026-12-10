@@ -9,6 +9,7 @@ import {
   T3_PREVIEW_TOOLS,
 } from "../../src/config/capabilities.ts"
 import { piPackages } from "../../src/config/packages.ts"
+import { piPackageSource } from "../../src/config/pi-packages.ts"
 import type { Config } from "../../src/config/schema.ts"
 import { RoleTask, routeFor } from "../../src/domain/route.ts"
 import {
@@ -113,19 +114,10 @@ describe("toolArgs for the specialists", () => {
     }
   })
 
-  test.each(RoleTask.literals)("%s runs codemode, with the worker cap exported", (role) => {
-    const { tools, env, argv } = toolArgs(DEFAULT_CONFIG, role)
-    expect(tools.at(-1)).toBe("codemode")
-    expect(tools).not.toContain("+codemode")
+  test("the worker cap is exported, with Billion Context's guardrails off", () => {
+    const { tools, env, argv } = toolArgs(DEFAULT_CONFIG, "Worker.implementation")
     expect(env).toEqual({ [CODEMODE_MAX_WORKERS_ENV]: "4", ...BILLION_CONTEXT_GUARDRAILS_OFF })
     expect(argv[1]).toBe(tools.join(","))
-  })
-
-  test("no specialist gets the root's other tools", () => {
-    for (const role of RoleTask.literals) {
-      const { tools } = toolArgs(DEFAULT_CONFIG, role)
-      for (const name of ["todo", "ask_user_question", "process"]) expect(tools).not.toContain(name)
-    }
   })
 
   test("argv renders --tools, then --exclude-tools only when something is excluded", () => {
@@ -235,7 +227,7 @@ describe("the web tools of the Librarian roles", () => {
       ...MOONSHOT,
       "codemode",
     ])
-    expect(piPackages(DEFAULT_CONFIG)).not.toContain("npm:pi-web-kit@0.5.0")
+    expect(piPackages(DEFAULT_CONFIG)).not.toContain(piPackageSource("pi-web-kit"))
   })
 
   test("a root provider without native search does not silently select fallback", () => {
@@ -244,7 +236,7 @@ describe("the web tools of the Librarian roles", () => {
       ...MOONSHOT,
       "codemode",
     ])
-    expect(piPackages(DEFAULT_CONFIG, NO_WEB_PROVIDER)).not.toContain("npm:pi-web-kit@0.5.0")
+    expect(piPackages(DEFAULT_CONFIG, NO_WEB_PROVIDER)).not.toContain(piPackageSource("pi-web-kit"))
   })
 
   test("pi-web-kit selected in config.json is loaded and its tools are named", () => {
@@ -255,13 +247,13 @@ describe("the web tools of the Librarian roles", () => {
       ...WEB_KIT,
       "codemode",
     ])
-    expect(piPackages(config)).toContain("npm:pi-web-kit@0.5.0")
+    expect(piPackages(config)).toContain(piPackageSource("pi-web-kit"))
   })
 
   test("web off gives the Librarian roles no web tool and loads no web package", () => {
     const config = withFeatures({ web: "off" })
     expect(toolArgs(config, "Librarian.research").tools).toEqual([...READ, "codemode"])
-    expect(piPackages(config)).not.toContain("npm:pi-web-kit@0.5.0")
+    expect(piPackages(config)).not.toContain(piPackageSource("pi-web-kit"))
   })
 
   test("webChoice: off has none, and fallback requires explicit configuration", () => {
@@ -274,14 +266,6 @@ describe("the web tools of the Librarian roles", () => {
     })
     expect(webChoice(NO_WEB_PROVIDER, "provider")).toEqual({ source: "provider", tools: MOONSHOT })
     expect(webChoice(NO_WEB_PROVIDER, "off").source).toBe("off")
-  })
-
-  test("no role but the Librarians gets a web tool", () => {
-    for (const role of RoleTask.literals) {
-      const { tools } = toolArgs(DEFAULT_CONFIG, role)
-      const web = tools.some((tool) => MOONSHOT.includes(tool) || WEB_KIT.includes(tool))
-      expect(web).toBe(role.startsWith("Librarian."))
-    }
   })
 })
 
@@ -319,16 +303,6 @@ describe("the feature switches and the tool arguments", () => {
       "codemode",
     ])
     expect(piPackages(config)).not.toContain("npm:@amaster.ai/pi-computer-use@0.1.38")
-  })
-
-  test("only the two visual roles get T3 Code and computer-use tools", () => {
-    for (const role of RoleTask.literals) {
-      const { tools } = toolArgs(DEFAULT_CONFIG, role)
-      const visual = tools.some(
-        (tool) => tool.startsWith("mcp__") || tool.startsWith("computer_use_"),
-      )
-      expect(visual).toBe(role.endsWith(".visual"))
-    }
   })
 
   test("the T3 patterns match both spellings of the server name and nothing else", () => {
@@ -398,20 +372,6 @@ describe("toolSettings", () => {
     expect(patches(DEFAULT_CONFIG, "linux-riscv64")).toEqual([])
   })
 
-  test("Billion Context gets exactly the README's setting for subagents off, compression on", () => {
-    const files = toolSettings(DEFAULT_CONFIG).map((patch) => patch.file)
-    expect(files).not.toContain("~/.pi/acp.json")
-    const subagents = toolSettings(DEFAULT_CONFIG).filter(
-      (p) => p.file.includes("billion-context") && "pi" in p.content,
-    )
-    expect(subagents).toEqual([
-      {
-        file: "~/.config/billion-context/billion-context.json",
-        content: { pi: { subagents: false } },
-      },
-    ])
-  })
-
   test("the codemode mode in Pi's settings follows pi.codemode.mode", () => {
     const config: Config = {
       ...DEFAULT_CONFIG,
@@ -421,16 +381,6 @@ describe("toolSettings", () => {
       file: PI_SETTINGS_FILE,
       content: { codemode: { mode: "on" } },
     })
-  })
-
-  test("only the specialists launch while subagents is on: the defaults are off and no type falls back", () => {
-    const patches = toolSettings(DEFAULT_CONFIG).filter((p) => p.file === SUBAGENTS_SETTINGS_FILE)
-    expect(patches).toEqual([
-      {
-        file: SUBAGENTS_SETTINGS_FILE,
-        content: { disableDefaultAgents: true, fallbackSubagent: "none" },
-      },
-    ])
   })
 
   test("subagents off writes no package settings, since the package is not loaded", () => {

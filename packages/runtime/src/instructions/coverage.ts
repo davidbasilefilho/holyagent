@@ -20,14 +20,6 @@ export type Coverage =
  */
 const EXISTING_COVERAGE = {
   "claude-5.5": {
-    "R-HANDOFF": {
-      section: "skills/state-mode/SKILL.md",
-      phrase: "after each Assignment close and merge",
-    },
-    "R-HANDOFF-ROUTE": {
-      section: "root/skills.md",
-      phrase: "load the state-mode skill for handoff durability",
-    },
     "R-DESIGN-QUALITY": {
       section: "design-core/core.md",
       phrase: "fluid component and route animation",
@@ -44,13 +36,21 @@ const EXISTING_COVERAGE = {
       section: "design-core/core.md",
       phrase: "after layout and states are stable",
     },
+    "R-DESIGN-SCALE": {
+      section: "design-core/core.md",
+      phrase: "A local change to an existing design needs no plan",
+    },
+    "R-DESIGN-RECORD": {
+      section: "design-core/core.md",
+      phrase: "Create one only when the brief or the project's conventions ask for it",
+    },
     "R-SKILLS": {
       section: "root/skills.md",
       phrase:
         "complete and accept baseline collection before dispatching any task source-writing Assignment",
     },
     "R-HILLCLIMB-BASELINE": {
-      section: "skills/hillclimb/SKILL.md",
+      section: "skills/hillclimb/references/evidence.md",
       phrase: "smallest reproducible baseline",
     },
     "R-HILLCLIMB-TRIAL": {
@@ -59,18 +59,18 @@ const EXISTING_COVERAGE = {
     },
     "R-HILLCLIMB-STOP": {
       section: "skills/hillclimb/SKILL.md",
-      phrase: "no meaningful gain",
+      phrase: "when further trials stop bringing a meaningful gain",
     },
     "R-HILLCLIMB-VISUAL": {
-      section: "skills/hillclimb/SKILL.md",
+      section: "skills/hillclimb/references/visual.md",
       phrase: "A pixel difference alone does not establish improvement",
     },
     "R-HILLCLIMB-SCENARIOS": {
-      section: "skills/hillclimb/SKILL.md",
+      section: "skills/hillclimb/references/security-operational.md",
       phrase: "separate installation from use",
     },
     "R-HILLCLIMB-EVIDENCE": {
-      section: "skills/hillclimb/SKILL.md",
+      section: "skills/hillclimb/references/evidence.md",
       phrase: "Check that the treatment ran",
     },
     "R-GPT-PROSE": {
@@ -101,7 +101,7 @@ const EXISTING_COVERAGE = {
       phrase: "Fix a bug, warning or stale local state you meet",
     },
     "R-ACK": { section: "root/user-messages.md", phrase: "Acknowledge every user message" },
-    "R-NUDGE": { section: "root/user-messages.md", phrase: "one short line at most" },
+    "R-NUDGE": { section: "root/user-messages.md", phrase: "gets a status that says what changed" },
     "R-MERGEREVIEW": {
       section: "root/stack-plan.md",
       phrase: "gets a review of that head before any push",
@@ -126,7 +126,7 @@ const EXISTING_COVERAGE = {
     },
     "R-NOBYPASS": {
       section: "root/identity.md",
-      phrase: "recommending a retry first",
+      phrase: "recommending a retry",
     },
     "R-LANG": {
       section: "root/identity.md",
@@ -137,11 +137,19 @@ const EXISTING_COVERAGE = {
       phrase: "free of filler, redundant summaries and boilerplate",
     },
     "R-OUTWARD": { section: "root/identity.md", phrase: "need user approval" },
-    "R-DELEGATE": { section: "root/delegating.md", phrase: "Handle small, low-risk work directly" },
+    "R-SETTINGS-PERMISSION": {
+      section: "root/asking.md",
+      phrase:
+        "Change a HolyAgent setting (`holyagent-cli settings set` or `unset`) only with the user's permission",
+    },
+    "R-DELEGATE": {
+      section: "root/delegating.md",
+      phrase: "Delegate when the work splits into independent pieces",
+    },
     "R-LEAN": { section: "root/context.md", phrase: "Keep long logs in files" },
     "R-SEARCH": {
       section: "root/search.md",
-      phrase: "Search file contents with `holyagent-cli rg`",
+      phrase: "Search through Bash with the machine's `rg` and `fd`",
     },
     "R-NORESOLVE": { section: "root/delegating.md", phrase: "stop that dispatch" },
     "R-ROUTE": {
@@ -152,7 +160,7 @@ const EXISTING_COVERAGE = {
     "R-DISPATCH": { section: "root/dispatch.md", phrase: "`assignment dispatch`" },
     "R-WORKFLOW": {
       section: "root/workflows.md",
-      phrase: "Use a workflow when it helps coordinate multiple Assignments",
+      phrase: "Use `assignment create`, then `plan`",
     },
     "R-WAIT": {
       section: "root/workflows.md",
@@ -201,10 +209,6 @@ const EXISTING_COVERAGE = {
       section: "root/identity.md",
       phrase: "Never force-push or push to the base, default or a protected branch",
     },
-    "R-BRANCH": {
-      section: "root/identity.md",
-      phrase: "AGENTS.md or CONTRIBUTING, else `git ls-remote --heads`",
-    },
     "R-CLOUD-CHECKOUT": {
       section: "root/version-control.md",
       phrase: "leave the primary checkout on the assigned branch at its start commit",
@@ -224,10 +228,13 @@ const EXISTING_COVERAGE = {
     "R-ASK": { section: "root/asking.md", phrase: "Ask one decision at a time" },
     "R-MERGEWAIT": {
       section: "root/version-control.md",
-      phrase: "covers every later PR of the same delivery",
+      phrase: "the reviews that the work’s risk, the user or repository policy call for",
     },
     "R-GUIDE": { section: "skills/instruction-writing/SKILL.md", phrase: "prompting guidance" },
-    "R-SECTIONS": { section: "skills/instruction-writing/SKILL.md", phrase: "in its own file" },
+    "R-SECTIONS": {
+      carriedBy: ".claude/skills/requirements/SKILL.md",
+      phrase: "Keep each prompt section in its own file",
+    },
     "R-CONTEXT": {
       section: "skills/instruction-writing/SKILL.md",
       phrase: "Include only necessary, durable and non-obvious constraints",
@@ -241,8 +248,20 @@ const EXISTING_COVERAGE = {
       phrase: "Read the CLAUDE.md and AGENTS.md files",
     },
     "R-S-SCOPE": {
-      section: "specialist/scope.md",
+      section: "specialist/writers.md",
       phrase: "Write only inside your ownership paths",
+    },
+    "R-S-WRITER": {
+      section: "specialist/writers.md",
+      phrase: "End by saving `git diff -- <ownership paths>`",
+    },
+    "R-S-BUGFIX": {
+      section: "specialist/writers.md",
+      phrase: "A bug you meet while working is not an extra",
+    },
+    "R-S-ENV": {
+      section: "specialist/working.md",
+      phrase: "Never work around it silently",
     },
     "R-S-DECIDE": { section: "specialist/scope.md", phrase: "Make routine choices yourself" },
     "R-S-FLAG": {
@@ -251,7 +270,7 @@ const EXISTING_COVERAGE = {
     },
     "R-S-STOP": {
       section: "specialist/scope.md",
-      phrase: "A bug you meet while working is not an extra",
+      phrase: "Work until every criterion is met and checked",
     },
     "R-S-LANG": { section: "specialist/scope.md", phrase: "in English unless" },
     "R-S-INDEP": { section: "specialist/scope.md", phrase: "independence rule" },
@@ -270,7 +289,7 @@ const EXISTING_COVERAGE = {
     },
     "R-S-SEARCH": {
       section: "specialist/working.md",
-      phrase: "Search with the ripgrep and fd installed on the machine",
+      phrase: "Search with the machine's `rg` and `fd`",
     },
     "R-S-RULES": { section: "specialist/conduct.md", phrase: "without being reminded" },
     "R-S-REPORT": { section: "specialist/report.md", phrase: "End with one compact report" },
@@ -397,14 +416,6 @@ const EXISTING_COVERAGE = {
     },
   },
   "kimi-k3.1": {
-    "R-HANDOFF": {
-      section: "skills/state-mode/SKILL.md",
-      phrase: "after each Assignment close and merge",
-    },
-    "R-HANDOFF-ROUTE": {
-      section: "root/skills.md",
-      phrase: "load the state-mode skill for handoff durability",
-    },
     "R-DESIGN-QUALITY": {
       section: "design-core/core.md",
       phrase: "fluid component and route animation",
@@ -421,13 +432,21 @@ const EXISTING_COVERAGE = {
       section: "design-core/core.md",
       phrase: "stabilize layout and states before tuning motion",
     },
+    "R-DESIGN-SCALE": {
+      section: "design-core/core.md",
+      phrase: "a local change to an existing design needs none",
+    },
+    "R-DESIGN-RECORD": {
+      section: "design-core/core.md",
+      phrase: "Create one only when the brief or the project's conventions ask for it",
+    },
     "R-SKILLS": {
       section: "root/skills.md",
       phrase:
         "complete and accept baseline collection before dispatching any task source-writing Assignment",
     },
     "R-HILLCLIMB-BASELINE": {
-      section: "skills/hillclimb/SKILL.md",
+      section: "skills/hillclimb/references/evidence.md",
       phrase: "smallest reproducible baseline",
     },
     "R-HILLCLIMB-TRIAL": {
@@ -436,18 +455,18 @@ const EXISTING_COVERAGE = {
     },
     "R-HILLCLIMB-STOP": {
       section: "skills/hillclimb/SKILL.md",
-      phrase: "no meaningful gain",
+      phrase: "when further trials stop bringing a meaningful gain",
     },
     "R-HILLCLIMB-VISUAL": {
-      section: "skills/hillclimb/SKILL.md",
+      section: "skills/hillclimb/references/visual.md",
       phrase: "A pixel difference alone does not establish improvement",
     },
     "R-HILLCLIMB-SCENARIOS": {
-      section: "skills/hillclimb/SKILL.md",
+      section: "skills/hillclimb/references/security-operational.md",
       phrase: "separate installation from use",
     },
     "R-HILLCLIMB-EVIDENCE": {
-      section: "skills/hillclimb/SKILL.md",
+      section: "skills/hillclimb/references/evidence.md",
       phrase: "Check that the treatment ran",
     },
     "R-GPT-PROSE": {
@@ -472,13 +491,14 @@ const EXISTING_COVERAGE = {
       phrase: "free of filler sections, redundant summaries and boilerplate",
     },
     "R-OUTWARD": { section: "root/identity.md", phrase: "need the user's approval" },
+    "R-SETTINGS-PERMISSION": {
+      section: "root/asking.md",
+      phrase:
+        "Change a HolyAgent setting (`holyagent-cli settings set` or `unset`) only with the user's permission",
+    },
     "R-GIT": {
       section: "root/identity.md",
       phrase: "Never force-push, and never push to the base, default or a protected branch",
-    },
-    "R-BRANCH": {
-      section: "root/identity.md",
-      phrase: "AGENTS.md or CONTRIBUTING, else `git ls-remote --heads`",
     },
     "R-CLOUD-CHECKOUT": {
       section: "root/version-control.md",
@@ -530,7 +550,10 @@ const EXISTING_COVERAGE = {
       section: "root/context.md",
       phrase: "Read the detail you need to verify the result",
     },
-    "R-DELEGATE": { section: "root/delegating.md", phrase: "Handle small, low-risk work directly" },
+    "R-DELEGATE": {
+      section: "root/delegating.md",
+      phrase: "Delegate when the work splits into independent pieces",
+    },
     "R-NORESOLVE": { section: "root/delegating.md", phrase: "stop that dispatch" },
     "R-AGENT-CLI": { section: "root/dispatch.md", phrase: "The CLI runs without prompts" },
     "R-DISPATCH": { section: "root/dispatch.md", phrase: "`assignment dispatch`" },
@@ -597,7 +620,7 @@ const EXISTING_COVERAGE = {
       phrase: "recommended action first",
     },
     "R-ACK": { section: "root/user-messages.md", phrase: "Acknowledge every user message" },
-    "R-NUDGE": { section: "root/user-messages.md", phrase: "one short line at most" },
+    "R-NUDGE": { section: "root/user-messages.md", phrase: "gets a status that says what changed" },
     "R-NAMED": { section: "root/user-messages.md", phrase: "Mention is not authorization" },
     "R-IDEAS": { section: "root/user-messages.md", phrase: "asks for ideas, options or a plan" },
     "R-FLAG": {
@@ -610,7 +633,7 @@ const EXISTING_COVERAGE = {
     },
     "R-MERGEWAIT": {
       section: "root/version-control.md",
-      phrase: "covers every later PR of the same delivery",
+      phrase: "the reviews that the work’s risk, the user or repository policy call for",
     },
     "R-COMMIT-OWNER": {
       section: "root/version-control.md",
@@ -626,7 +649,7 @@ const EXISTING_COVERAGE = {
     },
     "R-WORKFLOW": {
       section: "root/workflows.md",
-      phrase: "Use a workflow when it helps coordinate multiple Assignments",
+      phrase: "Use `assignment create`, then `plan`",
     },
     "R-WAIT": { section: "root/workflows.md", phrase: "use `wait_for_agents` if available" },
     "R-QUALITY": {
@@ -665,14 +688,26 @@ const EXISTING_COVERAGE = {
       phrase: "Read the CLAUDE.md and AGENTS.md files that apply to your paths",
     },
     "R-S-SCOPE": {
-      section: "specialist/scope.md",
+      section: "specialist/writers.md",
       phrase: "Write only inside your ownership paths",
+    },
+    "R-S-WRITER": {
+      section: "specialist/writers.md",
+      phrase: "End by saving `git diff -- <ownership paths>`",
+    },
+    "R-S-BUGFIX": {
+      section: "specialist/writers.md",
+      phrase: "A bug you meet while working is not an extra",
+    },
+    "R-S-ENV": {
+      section: "specialist/working.md",
+      phrase: "Never work around it silently",
     },
     "R-S-DECIDE": { section: "specialist/scope.md", phrase: "Make routine choices yourself" },
     "R-S-FLAG": { section: "specialist/scope.md", phrase: "say so in one sentence under `notes:`" },
     "R-S-STOP": {
       section: "specialist/scope.md",
-      phrase: "A bug you meet while working is not an extra",
+      phrase: "Work until every criterion is met and checked",
     },
     "R-S-LANG": { section: "specialist/scope.md", phrase: "in English unless" },
     "R-S-INDEP": { section: "specialist/scope.md", phrase: "independence rule" },
@@ -784,7 +819,7 @@ const EXISTING_COVERAGE = {
       phrase: "Put the full task with its reasons in every brief",
     },
     "R-SECTIONS": {
-      section: "skills/instruction-writing/SKILL.md",
+      carriedBy: ".claude/skills/requirements/SKILL.md",
       phrase: "Keep each prompt section in its own file",
     },
     "R-CONTEXT": {
@@ -793,14 +828,6 @@ const EXISTING_COVERAGE = {
     },
   },
   "gpt-6": {
-    "R-HANDOFF": {
-      section: "skills/state-mode/SKILL.md",
-      phrase: "after each Assignment close and merge",
-    },
-    "R-HANDOFF-ROUTE": {
-      section: "root/skills.md",
-      phrase: "load the state-mode skill for handoff durability",
-    },
     "R-DESIGN-QUALITY": {
       section: "design-core/core.md",
       phrase: "fluid component and route animation",
@@ -817,13 +844,21 @@ const EXISTING_COVERAGE = {
       section: "design-core/core.md",
       phrase: "motion follows stable layout and states",
     },
+    "R-DESIGN-SCALE": {
+      section: "design-core/core.md",
+      phrase: "a local change to an existing design needs none",
+    },
+    "R-DESIGN-RECORD": {
+      section: "design-core/core.md",
+      phrase: "Create one only when the brief or the project's conventions ask for it",
+    },
     "R-SKILLS": {
       section: "root/skills.md",
       phrase:
         "complete and accept baseline collection before dispatching any task source-writing Assignment",
     },
     "R-HILLCLIMB-BASELINE": {
-      section: "skills/hillclimb/SKILL.md",
+      section: "skills/hillclimb/references/evidence.md",
       phrase: "smallest reproducible baseline",
     },
     "R-HILLCLIMB-TRIAL": {
@@ -832,18 +867,18 @@ const EXISTING_COVERAGE = {
     },
     "R-HILLCLIMB-STOP": {
       section: "skills/hillclimb/SKILL.md",
-      phrase: "no meaningful gain",
+      phrase: "when further trials stop bringing a meaningful gain",
     },
     "R-HILLCLIMB-VISUAL": {
-      section: "skills/hillclimb/SKILL.md",
+      section: "skills/hillclimb/references/visual.md",
       phrase: "A pixel difference alone does not establish improvement",
     },
     "R-HILLCLIMB-SCENARIOS": {
-      section: "skills/hillclimb/SKILL.md",
+      section: "skills/hillclimb/references/security-operational.md",
       phrase: "separate installation from use",
     },
     "R-HILLCLIMB-EVIDENCE": {
-      section: "skills/hillclimb/SKILL.md",
+      section: "skills/hillclimb/references/evidence.md",
       phrase: "Check that the treatment ran",
     },
     "R-GPT-PROSE": {
@@ -868,13 +903,14 @@ const EXISTING_COVERAGE = {
       phrase: "free of filler sections, redundant summaries and boilerplate",
     },
     "R-OUTWARD": { section: "root/identity.md", phrase: "need the user's approval" },
+    "R-SETTINGS-PERMISSION": {
+      section: "root/asking.md",
+      phrase:
+        "Change a HolyAgent setting (`holyagent-cli settings set` or `unset`) only with the user's permission",
+    },
     "R-GIT": {
       section: "root/identity.md",
       phrase: "Never force-push, and never push to the base, default or a protected branch",
-    },
-    "R-BRANCH": {
-      section: "root/identity.md",
-      phrase: "AGENTS.md or CONTRIBUTING, else `git ls-remote --heads`",
     },
     "R-CLOUD-CHECKOUT": {
       section: "root/version-control.md",
@@ -926,7 +962,10 @@ const EXISTING_COVERAGE = {
       section: "root/context.md",
       phrase: "Read the detail you need to verify the result",
     },
-    "R-DELEGATE": { section: "root/delegating.md", phrase: "Handle small, low-risk work directly" },
+    "R-DELEGATE": {
+      section: "root/delegating.md",
+      phrase: "Delegate when the work splits into independent pieces",
+    },
     "R-NORESOLVE": { section: "root/delegating.md", phrase: "stop that dispatch" },
     "R-AGENT-CLI": { section: "root/dispatch.md", phrase: "The CLI runs without prompts" },
     "R-DISPATCH": { section: "root/dispatch.md", phrase: "`assignment dispatch`" },
@@ -993,7 +1032,7 @@ const EXISTING_COVERAGE = {
       phrase: "recommended action first",
     },
     "R-ACK": { section: "root/user-messages.md", phrase: "Acknowledge every user message" },
-    "R-NUDGE": { section: "root/user-messages.md", phrase: "one short line at most" },
+    "R-NUDGE": { section: "root/user-messages.md", phrase: "gets a status that says what changed" },
     "R-NAMED": { section: "root/user-messages.md", phrase: "Mention is not authorization" },
     "R-IDEAS": { section: "root/user-messages.md", phrase: "asks for ideas, options or a plan" },
     "R-FLAG": {
@@ -1006,7 +1045,7 @@ const EXISTING_COVERAGE = {
     },
     "R-MERGEWAIT": {
       section: "root/version-control.md",
-      phrase: "covers every later PR of the same delivery",
+      phrase: "the reviews that the work’s risk, the user or repository policy call for",
     },
     "R-COMMIT-OWNER": {
       section: "root/version-control.md",
@@ -1022,7 +1061,7 @@ const EXISTING_COVERAGE = {
     },
     "R-WORKFLOW": {
       section: "root/workflows.md",
-      phrase: "Use a workflow when it helps coordinate multiple Assignments",
+      phrase: "Use `assignment create`, then `plan`",
     },
     "R-WAIT": { section: "root/workflows.md", phrase: "use `wait_for_agents` if offered" },
     "R-QUALITY": {
@@ -1061,14 +1100,26 @@ const EXISTING_COVERAGE = {
       phrase: "Read the CLAUDE.md and AGENTS.md files that apply to your paths",
     },
     "R-S-SCOPE": {
-      section: "specialist/scope.md",
+      section: "specialist/writers.md",
       phrase: "Write only inside your ownership paths",
+    },
+    "R-S-WRITER": {
+      section: "specialist/writers.md",
+      phrase: "End by saving `git diff -- <ownership paths>`",
+    },
+    "R-S-BUGFIX": {
+      section: "specialist/writers.md",
+      phrase: "A bug you meet while working is not an extra",
+    },
+    "R-S-ENV": {
+      section: "specialist/working.md",
+      phrase: "Never work around it silently",
     },
     "R-S-DECIDE": { section: "specialist/scope.md", phrase: "Make routine choices yourself" },
     "R-S-FLAG": { section: "specialist/scope.md", phrase: "say so in one sentence under `notes:`" },
     "R-S-STOP": {
       section: "specialist/scope.md",
-      phrase: "A bug you meet while working is not an extra",
+      phrase: "Work until every criterion is met and checked",
     },
     "R-S-LANG": { section: "specialist/scope.md", phrase: "in English unless" },
     "R-S-INDEP": { section: "specialist/scope.md", phrase: "independence rule" },
@@ -1180,7 +1231,7 @@ const EXISTING_COVERAGE = {
       phrase: "Put the full task with its reasons in every brief",
     },
     "R-SECTIONS": {
-      section: "skills/instruction-writing/SKILL.md",
+      carriedBy: ".claude/skills/requirements/SKILL.md",
       phrase: "Keep each prompt section in its own file",
     },
     "R-CONTEXT": {
@@ -1188,7 +1239,9 @@ const EXISTING_COVERAGE = {
       phrase: "Include only necessary, durable and non-obvious constraints",
     },
   },
-} satisfies Readonly<Record<Exclude<Family, "gpt-6.2">, Readonly<Record<string, Coverage>>>>
+} satisfies Readonly<
+  Record<Exclude<Family, "gpt-6.2" | "minimax-m4" | "glm-5.4">, Readonly<Record<string, Coverage>>>
+>
 
 const EVIDENCE_AND_STEERING = {
   "R-INTERPRET-REQUEST": {
@@ -1219,6 +1272,7 @@ const EVIDENCE_AND_STEERING = {
 } as const satisfies Record<string, Coverage>
 
 const HILLCLIMB = "skills/hillclimb/SKILL.md"
+const HILLCLIMB_REFERENCE = (name: string) => `skills/hillclimb/references/${name}.md`
 
 const CONSOLIDATED = {
   "R-QUESTION-MODE": {
@@ -1240,36 +1294,77 @@ const CONSOLIDATED = {
   "R-PERFORMANCE-ROUTE": {
     section: "root/delegating.md",
     phrase:
-      "record the starting state (the original baseline, or the empty state plus written criteria for something new) before changing anything",
+      "record the starting state (the original baseline, or the empty state plus written criteria for something new)",
   },
   "R-HILLCLIMB-ORCHESTRATE": {
-    section: "root/delegating.md",
-    phrase: "judge each delivery against the locked criteria with evidence",
+    section: HILLCLIMB,
+    phrase: "Judge each delivery against the locked criteria with evidence",
   },
   "R-GOAL-RECORD": {
-    section: "root/delegating.md",
-    phrase: "with `intent baseline` (a summary, and the record's path as `--evidence`)",
+    section: HILLCLIMB,
+    phrase: "enter the starting state with `intent baseline`",
+  },
+  "R-ENV-PROBLEM": {
+    section: "root/user-messages.md",
+    phrase: "A harness or environment problem that blocks or changes the work",
+  },
+  "R-NO-PRESSURE": {
+    section: "root/context.md",
+    phrase: "Put no token counts, budgets, cache targets, deadlines or pressure to finish early",
+  },
+  "R-BATCH-MECHANICAL": {
+    section: "root/assignments.md",
+    phrase: "Give long mechanical work (paging, exporting) to fresh specialists",
   },
   "R-S-GOAL-EVIDENCE": {
     section: "specialist/report.md",
     phrase: "When the brief lists goal criteria the Assignment serves",
   },
-  "R-PERFORMANCE": { section: HILLCLIMB, phrase: "Include cold and warm runs when relevant" },
+  "R-PERFORMANCE": {
+    section: HILLCLIMB_REFERENCE("performance"),
+    phrase: "Include cold and warm runs when relevant",
+  },
   "R-PERFORMANCE-ORDER": {
-    section: HILLCLIMB,
+    section: HILLCLIMB_REFERENCE("performance"),
     phrase: "Link evidence and handoff to the measured SHA",
   },
-  "R-VISUAL-ITERATION": { section: HILLCLIMB, phrase: "bind acceptance to the tested revision" },
-  "R-HILLCLIMB-SCOPE": { section: HILLCLIMB, phrase: "not a closed list" },
+  "R-VISUAL-ITERATION": {
+    section: HILLCLIMB_REFERENCE("visual"),
+    phrase: "bind acceptance to the tested revision",
+  },
+  "R-HILLCLIMB-SCOPE": {
+    section: HILLCLIMB,
+    phrase: "not for ordinary building, fixing, writing or research",
+  },
+  "R-HILLCLIMB-REFERENCES": {
+    section: HILLCLIMB,
+    phrase: "Read a reference only when its domain applies",
+  },
   "R-HILLCLIMB-OBJECTIVE": {
     section: HILLCLIMB,
     phrase: "it is the primary criterion, used as stated",
   },
   "R-HILLCLIMB-ADAPT": {
     section: HILLCLIMB,
-    phrase: "apply the loop when the work needs more than one change-and-check cycle",
+    phrase:
+      "Apply the full baseline, noise and evidence procedure only to material, risky or noisy work",
   },
-  "R-HILLCLIMB-BUILD": { section: HILLCLIMB, phrase: "a named next increment needs it" },
+  "R-HILLCLIMB-BUILD": {
+    section: HILLCLIMB_REFERENCE("building"),
+    phrase: "a named next increment needs it",
+  },
+  "R-HILLCLIMB-UNBLOCK": {
+    section: HILLCLIMB_REFERENCE("unblock"),
+    phrase: "ask what blocks the work",
+  },
+  "R-HILLCLIMB-HISTORY": {
+    section: HILLCLIMB_REFERENCE("history-evals"),
+    phrase: "take them from real history",
+  },
+  "R-HILLCLIMB-EXPLORE": {
+    section: HILLCLIMB_REFERENCE("exploration"),
+    phrase: "an unmerged branch or pull request",
+  },
   "R-CODEX-SKILLS": {
     carriedBy: "packages/runtime/src/setup/codex/assets.ts",
     phrase: "load the HolyAgent hillclimb skill and orchestrate it",
@@ -1278,16 +1373,54 @@ const CONSOLIDATED = {
     section: HILLCLIMB,
     phrase: "Judge each delivery against the locked criteria with evidence",
   },
-  "R-HILLCLIMB-SOURCES": { section: HILLCLIMB, phrase: "authoritative sources" },
-  "R-HILLCLIMB-REUSE": {
+  "R-HILLCLIMB-SOURCES": {
+    section: HILLCLIMB_REFERENCE("factual-written"),
+    phrase: "authoritative sources",
+  },
+  "R-HILLCLIMB-INTENT": {
     section: HILLCLIMB,
+    phrase: "enter the starting state with `intent baseline`",
+  },
+  "R-HILLCLIMB-REUSE": {
+    section: HILLCLIMB_REFERENCE("visual"),
     phrase: "the root's procedures for visual acceptance and evidence arbitration",
   },
   "R-VISUAL": { section: "root/skills.md", phrase: "Your final pass decides visual acceptance" },
-  "R-EVIDENCE": { section: "root/evidence-arbitration.md", phrase: "Match proof to the finding" },
+  "R-EVIDENCE": {
+    section: "root/evidence-arbitration.md",
+    phrase: "When human-facing prose needs an independent read",
+  },
   "R-DOCLOOKUP": {
     section: "specialist/library-documentation.md",
     phrase: "run `holyagent doctor --fix` to install it, then continue",
+  },
+} as const satisfies Record<string, Coverage>
+
+/** The design core's named quality axes and the hillclimb rules that judge and expand them. */
+const QUALITY_AXES_COVERAGE = {
+  "R-DESIGN-COMPOSITION": {
+    section: "design-core/core.md",
+    phrase: "visual weight spread across the view on purpose",
+  },
+  "R-DESIGN-REACTIVE": {
+    section: "design-core/core.md",
+    phrase: "rolls back with an inline error and a way to retry",
+  },
+  "R-DESIGN-ACCESS": {
+    section: "design-core/core.md",
+    phrase: "by pointer alone where the platform has one, and with a screen reader",
+  },
+  "R-HILLCLIMB-QUALITIES": {
+    section: HILLCLIMB,
+    phrase: "each named quality is a user criterion with its own check",
+  },
+  "R-HILLCLIMB-EXPAND": {
+    section: HILLCLIMB,
+    phrase: "Expand a short request into its full criteria yourself",
+  },
+  "R-HILLCLIMB-QUALITY-LISTS": {
+    section: HILLCLIMB_REFERENCE("qualities"),
+    phrase: "A surface named without a narrower scope means all of it",
   },
 } as const satisfies Record<string, Coverage>
 
@@ -1314,6 +1447,17 @@ const LIBRARIAN_WEB = {
   },
 } as const satisfies Record<string, Record<string, Coverage>>
 
+/**
+ * The librarians' web tools in the Pi families whose providers offer none (MiniMax and Z.ai), which
+ * read `pi-web-kit`'s tools.
+ */
+const LIBRARIAN_WEB_KIT = {
+  "R-LIBRARIAN-WEB": {
+    section: "roles/librarian/lookup/method.md",
+    phrase: "the search tool (`web_search` from `pi-web-kit`)",
+  },
+} as const satisfies Record<string, Coverage>
+
 /** The session reminder each family's hook adds at session start. */
 const reminder = (family: Family): Record<string, Coverage> => ({
   "R-REMINDER": {
@@ -1331,6 +1475,18 @@ const DELIVERY_COVERAGE = {
     carriedBy: "packages/integrations/claude/src/setup-skill.md",
     phrase: "Ask only the git question",
   },
+  "R-SETUP-SKILL-CODEX": {
+    carriedBy: "packages/runtime/src/setup/codex/setup-skill.md",
+    phrase: "setup has no undo command for Codex",
+  },
+  "R-STANDALONE-PLUGINS": {
+    carriedBy: "packages/runtime/src/instructions/skills.ts",
+    phrase: 'name: "prompting"',
+  },
+  "R-DELIVERY-STANDALONE": {
+    carriedBy: "packages/runtime/src/instructions/babysit.md",
+    phrase: "such as the pull request description or a handoff note",
+  },
   "R-SKILL-DESCRIPTION": {
     section: "skills/instruction-writing/SKILL.md",
     phrase: "describe both the concrete situation that calls for it and what it does there",
@@ -1339,70 +1495,771 @@ const DELIVERY_COVERAGE = {
     carriedBy: "packages/runtime/src/instructions/babysit.md",
     phrase: "Use that exact merge or squash SHA for post-merge CI",
   },
-  "R-DELIVERY-STATE": {
-    section: "root/version-control.md",
-    phrase: "Record owner, execution state, blockers and material evidence in affected Assignments",
+} as const satisfies Record<string, Coverage>
+
+/** The answer-what-was-asked rule, worded the same way in every family. */
+const ANSWER_COVERAGE = {
+  "R-ANSWER": {
+    section: "root/user-messages.md",
+    phrase: "the final message delivers that thing itself",
   },
 } as const satisfies Record<string, Coverage>
 
-/** Requirement anchors for each family; GPT-6.2 reuses unchanged anchors from GPT-6. */
+/**
+ * Parallel orchestration, briefs, incremental review, the final report, open Intents, delivery,
+ * state durability and effort wording, worded the same way in every family.
+ */
+const ORCHESTRATION_COVERAGE = {
+  "R-PARALLEL": { section: "root/assignments.md", phrase: "each writer in its own git worktree" },
+  "R-PARALLEL-PLAN": { section: "root/stack-plan.md", phrase: "one owner per wave" },
+  "R-RC-WHOLE": {
+    section: "roles/reviewer/code/range.md",
+    phrase: "A whole-codebase review names an explicit range",
+  },
+  "R-RC-LIBRARY-CHECK": {
+    section: "roles/reviewer/code/range.md",
+    phrase: "throwaway script under `/tmp`",
+  },
+  "R-RS-WHOLE": {
+    section: "roles/reviewer/security/builtin-review.md",
+    phrase: "A whole-codebase review names an explicit range",
+  },
+  "R-RAU-WHOLE": {
+    section: "roles/reviewer/audit/method.md",
+    phrase: "A whole-codebase audit names an explicit range",
+  },
+  "R-S-REVIEW-REPORT": {
+    section: "specialist/report.md",
+    phrase: "with no limit on its length",
+  },
+  "R-REVIEW-BRIEF": {
+    section: "root/assignments.md",
+    phrase: "names the reviewer's working directory (cwd)",
+  },
+  "R-CTX-SECTIONS": {
+    section: "root/context.md",
+    phrase: "by sections with an offset and a limit",
+  },
+  "R-CTX-LOGS": {
+    section: "root/context.md",
+    phrase: "to a file and read a summary of it",
+  },
+  "R-PARALLEL-CHECKS": { section: "root/assignments.md", phrase: "heavy-check lease" },
+  "R-WORKFLOW-WHEN": { section: "root/workflows.md", phrase: "take the route it recommends" },
+  "R-ADAPT-FLOW": {
+    section: "root/assignments.md",
+    phrase: "only where a stage needs all of them",
+  },
+  "R-ADAPT-SIZE": {
+    section: "root/assignments.md",
+    phrase: "dispatch no more writers than the budget accepts",
+  },
+  "R-ADAPT-LOOP": { section: "root/assignments.md", phrase: "never for a fixed count" },
+  "R-BRIEF": { section: "root/assignments.md", phrase: "what done means" },
+  "R-FINAL-REPORT": {
+    section: "root/assignments.md",
+    phrase: "A section with nothing in it says none",
+  },
+  "R-PHASE-QUESTIONS": { section: "root/asking.md", phrase: "for the end of a phase" },
+  "R-OPEN-INTENTS": {
+    section: "root/recover-work.md",
+    phrase: "open Intents not in use by this session",
+  },
+  "R-DELIVER": {
+    section: "root/version-control.md",
+    phrase: "with credit to its author",
+  },
+  "R-PR-TAKEOVER": {
+    carriedBy: "packages/runtime/src/instructions/babysit.md",
+    phrase: "Put each correction in a separate commit of its own on top",
+  },
+  "R-REVIEW-INCREMENTAL": {
+    section: "root/assignments.md",
+    phrase: "Review incrementally, with no cap on rounds",
+  },
+  "R-REPORT-MISSING": {
+    section: "root/assignments.md",
+    phrase: "tools, access or checks that were missing",
+  },
+  "R-S-FINDING-BASIS": {
+    section: "specialist/report.md",
+    phrase: "verified by running something",
+  },
+  "R-VISUAL-AVOID": {
+    section: "root/skills.md",
+    phrase: "concrete list of patterns to avoid in each of those briefs",
+  },
+  "R-DESIGN-AVOID": {
+    section: "design-core/core.md",
+    phrase: "concrete list of patterns to avoid, stated for this brief",
+  },
+  "R-STATE-DURABILITY": {
+    section: "skills/state-mode/SKILL.md",
+    phrase: "when its records changed",
+  },
+  "R-EFFORT-TEXT": {
+    section: "skills/instruction-writing/SKILL.md",
+    phrase: "never ask a model to think carefully",
+  },
+  "R-UNHOBBLE": {
+    section: "skills/instruction-writing/SKILL.md",
+    phrase: "Leave out steps a capable model takes on its own",
+  },
+  "R-NO-FRICTION": {
+    section: "skills/instruction-writing/SKILL.md",
+    phrase: "Length, token and time budgets belong to the harness",
+  },
+  "R-INSTRUCTION-AUDIT": {
+    section: "skills/instruction-writing/SKILL.md",
+    phrase: "Audit text a model reads, from any harness or project",
+  },
+} as const satisfies Record<string, Coverage>
+
+/**
+ * The names of Pi's tools in the instructions: the extension registers each snake_case alias, and a
+ * session without one is told the original name, so one note in the extension carries the rule for
+ * every family.
+ */
+const PI_TOOL_NAMES = {
+  "R-PI-TOOL-NAMES": {
+    carriedBy: "packages/integrations/pi/src/tool-aliases.ts",
+    phrase: "aliasFallbackNote",
+  },
+} as const satisfies Record<string, Coverage>
+
+/**
+ * Requirements the instruction review redefined, split or added. An entry here overrides any
+ * earlier one for the same id, and each phrase is specific to the new wording, so the old text
+ * fails it.
+ */
+const REVISED: Readonly<
+  Record<Exclude<Family, "minimax-m4" | "glm-5.4">, Readonly<Record<string, Coverage>>>
+> = {
+  "claude-5.5": {
+    "R-ACK": { section: "root/user-messages.md", phrase: "mid-turn with one short line" },
+    "R-BRANCH-ASSIGNED": {
+      section: "root/identity.md",
+      phrase: "Never work on a branch the platform assigns",
+    },
+    "R-BRANCH-KEEP": {
+      section: "root/version-control.md",
+      phrase: "a branch, local or remote, merged or not, only when the user asks",
+    },
+    "R-BRANCH-NAMING": {
+      section: "root/identity.md",
+      phrase: "Name it by the repository's convention, no platform or random name",
+    },
+    "R-BUSY-DENIAL": {
+      section: "skills/user-busy/SKILL.md",
+      phrase: "Never reach a denial, or an action the user's rules refuse, another way",
+    },
+    "R-BUSY-ENTRY": {
+      section: "skills/user-busy/SKILL.md",
+      phrase: "you will ask every pending question when they say they are back or no longer busy",
+    },
+    "R-BUSY-PARK": {
+      section: "skills/user-busy/SKILL.md",
+      phrase: "call no tool that opens an approval prompt",
+    },
+    "R-BUSY-RECORD": {
+      section: "skills/user-busy/SKILL.md",
+      phrase: "Put each default, parked action and blocker in the task list as it happens",
+    },
+    "R-BUSY-RETURN": {
+      section: "skills/user-busy/SKILL.md",
+      phrase: "ask every parked question through",
+    },
+    "R-BUSY-SETTLE": {
+      section: "skills/user-busy/SKILL.md",
+      phrase: "Settle a decision you would have asked on the recommended default",
+    },
+    "R-DECIDE": { section: "root/task-list.md", phrase: "select:AskUserQuestion" },
+    "R-DELEGATE": {
+      section: "root/delegating.md",
+      phrase: "Delegate when the work splits into independent pieces",
+    },
+    "R-DESIGN-BRIEF": {
+      section: "design-core/core.md",
+      phrase: "state them as a proposal at the top of your plan",
+    },
+    "R-DIRECT-EVIDENCE": {
+      section: "root/evidence-and-steering.md",
+      phrase: "in the final message of that turn",
+    },
+    "R-DOCDELEGATE": { section: "root/routing.md", phrase: "Librarian.lookup" },
+    "R-DOCLOOKUP": {
+      section: "specialist/library-documentation.md",
+      phrase: "doctor --fix`) to install it, then continue",
+    },
+    "R-FINAL": { section: "root/user-messages.md", phrase: "condensed to one line" },
+    "R-INTERPRET-REQUEST": {
+      section: "root/evidence-and-steering.md",
+      phrase: "A polite request phrased as a question can ask you to act",
+    },
+    "R-LL-PURPOSE": {
+      section: "roles/librarian/lookup/purpose.md",
+      phrase: "project, library, tool or product documentation",
+    },
+    "R-LR-PURPOSE": {
+      section: "roles/librarian/research/purpose.md",
+      phrase: "separate sourced facts from inference",
+    },
+    "R-NOASK": { section: "root/asking.md", phrase: "Ask only through" },
+    "R-NOASK-RESERVED": {
+      section: "root/asking.md",
+      phrase: "a recommendation never stands in for the user's approval",
+    },
+    "R-NOASK-TEST": {
+      section: "root/asking.md",
+      phrase: "A question whose recommended option you would take anyway is not asked",
+    },
+    "R-NORESOLVE": {
+      section: "root/delegating.md",
+      phrase: "no agent outside the holyagent specialists",
+    },
+    "R-NUDGE": { section: "root/user-messages.md", phrase: "gets a status that says what changed" },
+    "R-PERFORMANCE-ROUTE": {
+      section: "root/skills.md",
+      phrase:
+        "record the starting state (the original baseline, or the empty state plus written criteria for something new)",
+    },
+    "R-QUESTION-MODE": { section: "root/asking.md", phrase: "does not need the answer" },
+    "R-RECORDS": {
+      section: "root/version-control.md",
+      phrase: "Keep Intent and Assignment records current while you work",
+    },
+    "R-REMIND": {
+      section: "root/version-control.md",
+      phrase: "Never snooze or park without the user's answer",
+    },
+    "R-REMINDER": {
+      carriedBy: "packages/runtime/src/instructions/claude-5.5/session-reminder.md",
+      phrase: "Keep Intent and Assignment records current",
+    },
+    "R-RESUME": { section: "root/dispatch.md", phrase: "with no live agent" },
+    "R-S-SEARCH": {
+      section: "specialist/working.md",
+      phrase: "Search with Grep and Glob, or with the machine's",
+    },
+    "R-SCREEN": {
+      carriedBy: "packages/runtime/src/instructions/kimi-k3.1/root/assignments.md",
+      phrase: "Pass `--screen` in the draft",
+    },
+    "R-SEARCH": { section: "root/search.md", phrase: "Search with Grep and Glob, or through Bash" },
+    "R-SETUP-STATE": {
+      section: "root/skills.md",
+      phrase:
+        "State whether HolyAgent setup is complete only from the output of `holyagent doctor`",
+    },
+    "R-SOURCE": { section: "root/identity.md", phrase: "never the repository's" },
+    "R-TAKEOVER": {
+      carriedBy: "packages/runtime/src/cli/sessioncontext.ts",
+      phrase: "Your first tool call in this session is Read of",
+    },
+    "R-TASKLIST": { section: "root/task-list.md", phrase: "a short or simple request needs none" },
+    "R-TURN": { section: "root/task-list.md", phrase: "announcing a doable next step" },
+    "R-TURN-BLOCKED": {
+      section: "root/task-list.md",
+      phrase: "preserve unfinished work and name the blocker",
+    },
+    "R-TURN-FIX": {
+      section: "root/task-list.md",
+      phrase: "Fix a bug, warning or stale local state you meet",
+    },
+  },
+  "kimi-k3.1": {
+    "R-ACK": { section: "root/user-messages.md", phrase: "mid-turn with one short line" },
+    "R-BRANCH-ASSIGNED": {
+      section: "root/identity.md",
+      phrase: "Never work on a branch the platform assigns",
+    },
+    "R-BRANCH-KEEP": {
+      section: "root/version-control.md",
+      phrase: "a branch, local or remote, merged or not, only when the user asks",
+    },
+    "R-BRANCH-NAMING": {
+      section: "root/identity.md",
+      phrase: "AGENTS.md or CONTRIBUTING, else `git ls-remote --heads`",
+    },
+    "R-BUSY-DENIAL": {
+      section: "skills/user-busy/SKILL.md",
+      phrase: "Never reach a denial, or an action the user's rules refuse, another way",
+    },
+    "R-BUSY-ENTRY": {
+      section: "skills/user-busy/SKILL.md",
+      phrase: "you will ask every pending question when they say they are back or no longer busy",
+    },
+    "R-BUSY-PARK": {
+      section: "skills/user-busy/SKILL.md",
+      phrase: "call no tool that opens an approval prompt",
+    },
+    "R-BUSY-RECORD": {
+      section: "skills/user-busy/SKILL.md",
+      phrase: "Put each default, parked action and blocker in the task list as it happens",
+    },
+    "R-BUSY-RETURN": {
+      section: "skills/user-busy/SKILL.md",
+      phrase: "ask every parked question through",
+    },
+    "R-BUSY-SETTLE": {
+      section: "skills/user-busy/SKILL.md",
+      phrase: "Settle a decision you would have asked on the recommended default",
+    },
+    "R-DECIDE": { section: "root/task-list.md", phrase: "never in prose or as a closing offer" },
+    "R-DELEGATE": {
+      section: "root/delegating.md",
+      phrase: "Delegate when the work splits into independent pieces",
+    },
+    "R-DESIGN-BRIEF": {
+      section: "design-core/core.md",
+      phrase: "states them as a proposal at the top of its plan",
+    },
+    "R-DIRECT-EVIDENCE": {
+      section: "root/evidence-and-steering.md",
+      phrase: "in the final message of that turn",
+    },
+    "R-DOCDELEGATE": { section: "root/routing.md", phrase: "Librarian.lookup" },
+    "R-DOCLOOKUP": {
+      section: "specialist/library-documentation.md",
+      phrase: "doctor --fix` to install it, then continue",
+    },
+    "R-FINAL": { section: "root/user-messages.md", phrase: "condenses text between tool calls" },
+    "R-INTERPRET-REQUEST": {
+      section: "root/evidence-and-steering.md",
+      phrase: "A polite request phrased as a question can ask you to act",
+    },
+    "R-LL-PURPOSE": {
+      section: "roles/librarian/lookup/purpose.md",
+      phrase: "project, library, tool or product documentation",
+    },
+    "R-LR-PURPOSE": {
+      section: "roles/librarian/research/purpose.md",
+      phrase: "separate sourced facts from inference",
+    },
+    "R-NOASK": { section: "root/asking.md", phrase: "Ask only through" },
+    "R-NOASK-RESERVED": {
+      section: "root/asking.md",
+      phrase: "a recommendation never stands in for the user's approval",
+    },
+    "R-NOASK-TEST": {
+      section: "root/asking.md",
+      phrase: "A question whose recommended option you would take anyway is not asked",
+    },
+    "R-NORESOLVE": {
+      section: "root/delegating.md",
+      phrase: "no agent outside the holyagent specialists",
+    },
+    "R-NUDGE": { section: "root/user-messages.md", phrase: "gets a status that says what changed" },
+    "R-PERFORMANCE-ROUTE": {
+      section: "root/skills.md",
+      phrase:
+        "record the starting state (the original baseline, or the empty state plus written criteria for something new)",
+    },
+    "R-QUESTION-MODE": { section: "root/asking.md", phrase: "does not need the answer" },
+    "R-RECORDS": {
+      section: "root/version-control.md",
+      phrase: "Keep Intent and Assignment records current while you work",
+    },
+    "R-REMIND": {
+      section: "root/version-control.md",
+      phrase: "Never snooze or park without the user's answer",
+    },
+    "R-REMINDER": {
+      carriedBy: "packages/runtime/src/instructions/kimi-k3.1/session-reminder.md",
+      phrase: "Keep Intent and Assignment records current",
+    },
+    "R-RESUME": { section: "root/dispatch.md", phrase: "with no live agent" },
+    "R-SETUP-STATE": {
+      section: "root/skills.md",
+      phrase:
+        "State whether HolyAgent setup is complete only from the output of `holyagent doctor`",
+    },
+    "R-SOURCE": { section: "root/identity.md", phrase: "never the repository's" },
+    "R-TAKEOVER": {
+      carriedBy: "packages/runtime/src/cli/sessioncontext.ts",
+      phrase: "Your first tool call in this session is Read of",
+    },
+    "R-TASKLIST": { section: "root/task-list.md", phrase: "a short or simple request needs none" },
+    "R-TURN": { section: "root/task-list.md", phrase: "announces a doable next step" },
+    "R-TURN-BLOCKED": {
+      section: "root/task-list.md",
+      phrase: "name the real blocker and preserve unfinished work",
+    },
+    "R-TURN-FIX": {
+      section: "root/task-list.md",
+      phrase: "Fix a bug, warning or stale local state you meet",
+    },
+  },
+  "gpt-6": {
+    "R-ACK": { section: "root/user-messages.md", phrase: "mid-turn with one short line" },
+    "R-BRANCH-ASSIGNED": {
+      section: "root/identity.md",
+      phrase: "Never work on a branch the platform assigns",
+    },
+    "R-BRANCH-KEEP": {
+      section: "root/version-control.md",
+      phrase: "a branch, local or remote, merged or not, only when the user asks",
+    },
+    "R-BRANCH-NAMING": {
+      section: "root/identity.md",
+      phrase: "AGENTS.md or CONTRIBUTING, else `git ls-remote --heads`",
+    },
+    "R-BUSY-DENIAL": {
+      section: "skills/user-busy/SKILL.md",
+      phrase: "Never reach a denial, or an action the user's rules refuse, another way",
+    },
+    "R-BUSY-ENTRY": {
+      section: "skills/user-busy/SKILL.md",
+      phrase: "you will ask every pending question when they say they are back or no longer busy",
+    },
+    "R-BUSY-PARK": {
+      section: "skills/user-busy/SKILL.md",
+      phrase: "call no tool that opens an approval prompt",
+    },
+    "R-BUSY-RECORD": {
+      section: "skills/user-busy/SKILL.md",
+      phrase: "Put each default, parked action and blocker in the task list as it happens",
+    },
+    "R-BUSY-RETURN": {
+      section: "skills/user-busy/SKILL.md",
+      phrase: "ask every parked question through",
+    },
+    "R-BUSY-SETTLE": {
+      section: "skills/user-busy/SKILL.md",
+      phrase: "Settle a decision you would have asked on the recommended default",
+    },
+    "R-DECIDE": { section: "root/task-list.md", phrase: "never in prose or as a closing offer" },
+    "R-DELEGATE": {
+      section: "root/delegating.md",
+      phrase: "Delegate when the work splits into independent pieces",
+    },
+    "R-DESIGN-BRIEF": {
+      section: "design-core/core.md",
+      phrase: "states them as a proposal at the top of its plan",
+    },
+    "R-DIRECT-EVIDENCE": {
+      section: "root/evidence-and-steering.md",
+      phrase: "in the final message of that turn",
+    },
+    "R-DOCDELEGATE": { section: "root/routing.md", phrase: "Librarian.lookup" },
+    "R-DOCLOOKUP": {
+      section: "specialist/library-documentation.md",
+      phrase: "doctor --fix` to install it, then continue",
+    },
+    "R-FINAL": { section: "root/user-messages.md", phrase: "condenses text between tool calls" },
+    "R-INTERPRET-REQUEST": {
+      section: "root/evidence-and-steering.md",
+      phrase: "A polite request phrased as a question can ask you to act",
+    },
+    "R-LL-PURPOSE": {
+      section: "roles/librarian/lookup/purpose.md",
+      phrase: "project, library, tool or product documentation",
+    },
+    "R-LR-PURPOSE": {
+      section: "roles/librarian/research/purpose.md",
+      phrase: "separate sourced facts from inference",
+    },
+    "R-NOASK": { section: "root/asking.md", phrase: "Ask only through" },
+    "R-NOASK-RESERVED": {
+      section: "root/asking.md",
+      phrase: "a recommendation never stands in for the user's approval",
+    },
+    "R-NOASK-TEST": {
+      section: "root/asking.md",
+      phrase: "A question whose recommended option you would take anyway is not asked",
+    },
+    "R-NORESOLVE": {
+      section: "root/delegating.md",
+      phrase: "no agent outside the holyagent specialists",
+    },
+    "R-NUDGE": { section: "root/user-messages.md", phrase: "gets a status that says what changed" },
+    "R-PERFORMANCE-ROUTE": {
+      section: "root/delegating.md",
+      phrase:
+        "record the starting state (the original baseline, or the empty state plus written criteria for something new)",
+    },
+    "R-QUESTION-MODE": { section: "root/asking.md", phrase: "does not need the answer" },
+    "R-RECORDS": {
+      section: "root/version-control.md",
+      phrase: "Keep Intent and Assignment records current while you work",
+    },
+    "R-REMIND": {
+      section: "root/version-control.md",
+      phrase: "Never snooze or park without the user's answer",
+    },
+    "R-REMINDER": {
+      carriedBy: "packages/runtime/src/instructions/gpt-6/session-reminder.md",
+      phrase: "Keep Intent and Assignment records current",
+    },
+    "R-RESUME": { section: "root/dispatch.md", phrase: "with no live agent" },
+    "R-SETUP-STATE": {
+      section: "root/skills.md",
+      phrase:
+        "State whether HolyAgent setup is complete only from the output of `holyagent doctor`",
+    },
+    "R-SOURCE": { section: "root/identity.md", phrase: "never the repository's" },
+    "R-TAKEOVER": {
+      carriedBy: "packages/runtime/src/cli/sessioncontext.ts",
+      phrase: "Your first tool call in this session is Read of",
+    },
+    "R-TASKLIST": { section: "root/task-list.md", phrase: "a short or simple request needs none" },
+    "R-TURN": { section: "root/task-list.md", phrase: "announces a doable next step" },
+    "R-TURN-BLOCKED": {
+      section: "root/task-list.md",
+      phrase: "name the real blocker and preserve unfinished work",
+    },
+    "R-TURN-FIX": {
+      section: "root/task-list.md",
+      phrase: "Fix a bug, warning or stale local state you meet",
+    },
+  },
+  "gpt-6.2": {
+    "R-ACK": { section: "root/user-messages.md", phrase: "mid-turn with one short line" },
+    "R-BRANCH-ASSIGNED": {
+      section: "root/identity.md",
+      phrase: "Never work on a branch the platform assigns",
+    },
+    "R-BRANCH-KEEP": {
+      section: "root/version-control.md",
+      phrase: "a branch, local or remote, merged or not, only when the user asks",
+    },
+    "R-BRANCH-NAMING": {
+      section: "root/identity.md",
+      phrase: "AGENTS.md or CONTRIBUTING, else `git ls-remote --heads`",
+    },
+    "R-BUSY-DENIAL": {
+      section: "skills/user-busy/SKILL.md",
+      phrase: "Never reach a denial, or an action the user's rules refuse, another way",
+    },
+    "R-BUSY-ENTRY": {
+      section: "skills/user-busy/SKILL.md",
+      phrase: "you will ask every pending question when they say they are back or no longer busy",
+    },
+    "R-BUSY-PARK": {
+      section: "skills/user-busy/SKILL.md",
+      phrase: "call no tool that opens an approval prompt",
+    },
+    "R-BUSY-RECORD": {
+      section: "skills/user-busy/SKILL.md",
+      phrase: "Put each default, parked action and blocker in the task list as it happens",
+    },
+    "R-BUSY-RETURN": {
+      section: "skills/user-busy/SKILL.md",
+      phrase: "ask every parked question through",
+    },
+    "R-BUSY-SETTLE": {
+      section: "skills/user-busy/SKILL.md",
+      phrase: "Settle a decision you would have asked on the recommended default",
+    },
+    "R-DECIDE": { section: "root/task-list.md", phrase: "never in prose or as a closing offer" },
+    "R-DELEGATE": {
+      section: "root/delegating.md",
+      phrase: "Delegate when the work splits into independent pieces",
+    },
+    "R-DESIGN-BRIEF": {
+      section: "design-core/core.md",
+      phrase: "states them as a proposal at the top of its plan",
+    },
+    "R-DIRECT-EVIDENCE": {
+      section: "root/evidence-and-steering.md",
+      phrase: "in the final message of that turn",
+    },
+    "R-DOCDELEGATE": { section: "root/routing.md", phrase: "Librarian.lookup" },
+    "R-DOCLOOKUP": {
+      section: "specialist/library-documentation.md",
+      phrase: "doctor --fix` to install it, then continue",
+    },
+    "R-FINAL": { section: "root/user-messages.md", phrase: "condenses text between tool calls" },
+    "R-INTERPRET-REQUEST": {
+      section: "root/evidence-and-steering.md",
+      phrase: "A polite request phrased as a question can ask you to act",
+    },
+    "R-LL-PURPOSE": {
+      section: "roles/librarian/lookup/purpose.md",
+      phrase: "project, library, tool or product documentation",
+    },
+    "R-LR-PURPOSE": {
+      section: "roles/librarian/research/purpose.md",
+      phrase: "separate sourced facts from inference",
+    },
+    "R-NOASK": { section: "root/asking.md", phrase: "Ask only through" },
+    "R-NOASK-RESERVED": {
+      section: "root/asking.md",
+      phrase: "a recommendation never stands in for the user's approval",
+    },
+    "R-NOASK-TEST": {
+      section: "root/asking.md",
+      phrase: "A question whose recommended option you would take anyway is not asked",
+    },
+    "R-NORESOLVE": {
+      section: "root/delegating.md",
+      phrase: "no agent outside the holyagent specialists",
+    },
+    "R-NUDGE": { section: "root/user-messages.md", phrase: "gets a status that says what changed" },
+    "R-PERFORMANCE-ROUTE": {
+      section: "root/delegating.md",
+      phrase:
+        "record the starting state (the original baseline, or the empty state plus written criteria for something new)",
+    },
+    "R-QUESTION-MODE": { section: "root/asking.md", phrase: "does not need the answer" },
+    "R-RECORDS": {
+      section: "root/version-control.md",
+      phrase: "Keep Intent and Assignment records current while you work",
+    },
+    "R-REMIND": {
+      section: "root/version-control.md",
+      phrase: "Never snooze or park without the user's answer",
+    },
+    "R-REMINDER": {
+      carriedBy: "packages/runtime/src/instructions/gpt-6.2/session-reminder.md",
+      phrase: "Keep Intent and Assignment records current",
+    },
+    "R-RESUME": { section: "root/dispatch.md", phrase: "with no live agent" },
+    "R-SETUP-STATE": {
+      section: "root/skills.md",
+      phrase:
+        "State whether HolyAgent setup is complete only from the output of `holyagent doctor`",
+    },
+    "R-SOURCE": { section: "root/identity.md", phrase: "never the repository's" },
+    "R-TAKEOVER": {
+      carriedBy: "packages/runtime/src/cli/sessioncontext.ts",
+      phrase: "Your first tool call in this session is Read of",
+    },
+    "R-TASKLIST": { section: "root/task-list.md", phrase: "a short or simple request needs none" },
+    "R-TURN": { section: "root/task-list.md", phrase: "announces a doable next step" },
+    "R-TURN-BLOCKED": {
+      section: "root/task-list.md",
+      phrase: "name the real blocker and preserve unfinished work",
+    },
+    "R-TURN-FIX": {
+      section: "root/task-list.md",
+      phrase: "Fix a bug, warning or stale local state you meet",
+    },
+  },
+}
+
+/**
+ * The standalone copies of the dev-server, user-busy and instruction-writing skills, by family. The
+ * first two read the same in every family; the writing guidance names the host's own settings in
+ * the words of each family's text. Their text is marked standalone-only in the family's source, so
+ * the source file carries it and the HolyAgent plugin copy does not.
+ */
+const standaloneSkills = (family: string, writing: string): Record<string, Coverage> => {
+  const source = (skill: string): string =>
+    `packages/runtime/src/instructions/${family}/skills/${skill}/SKILL.md`
+  return {
+    "R-DEVSERVER-STANDALONE": {
+      carriedBy: source("dev-server"),
+      phrase: "Capture and inspect from that target, and tell anyone else who inspects the work",
+    },
+    "R-BUSY-STANDALONE": { carriedBy: source("user-busy"), phrase: "The host's and the user's" },
+    "R-WRITING-STANDALONE": { carriedBy: source("instruction-writing"), phrase: writing },
+  }
+}
+
+/**
+ * The anchors of the families that start from Kimi K3.1's text, before their own web tools and
+ * reminder. The review's revised entries of Kimi K3.1 are added where each family is listed.
+ */
+const KIMI_BASED = {
+  ...EXISTING_COVERAGE["kimi-k3.1"],
+  ...EVIDENCE_AND_STEERING,
+  ...CONSOLIDATED,
+  ...DELIVERY_COVERAGE,
+  ...ANSWER_COVERAGE,
+  ...ORCHESTRATION_COVERAGE,
+  ...QUALITY_AXES_COVERAGE,
+  ...PI_TOOL_NAMES,
+  "R-PERFORMANCE-ROUTE": {
+    section: "root/skills.md",
+    phrase:
+      "record the starting state (the original baseline, or the empty state plus written criteria for something new)",
+  },
+} as const satisfies Record<string, Coverage>
+
+/**
+ * Requirement anchors for each family; GPT-6.2 reuses unchanged anchors from GPT-6, and MiniMax M4
+ * and GLM-5.4 reuse those of Kimi K3.1, whose text they start from.
+ */
 export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<string, Coverage>>>> = {
   "claude-5.5": {
     ...EXISTING_COVERAGE["claude-5.5"],
+    ...standaloneSkills("claude-5.5", "the host's effort setting"),
     ...EVIDENCE_AND_STEERING,
     ...CONSOLIDATED,
     "R-PERFORMANCE-ROUTE": {
       section: "root/skills.md",
       phrase:
-        "record the starting state (the original baseline, or the empty state plus written criteria for something new) before changing anything",
-    },
-    "R-HILLCLIMB-ORCHESTRATE": {
-      section: "root/skills.md",
-      phrase: "judge each delivery against the locked criteria with evidence",
-    },
-    "R-GOAL-RECORD": {
-      section: "root/skills.md",
-      phrase: "with `intent baseline` (a summary, and the record's path as `--evidence`)",
+        "record the starting state (the original baseline, or the empty state plus written criteria for something new)",
     },
     ...DELIVERY_COVERAGE,
+    ...ANSWER_COVERAGE,
+    ...ORCHESTRATION_COVERAGE,
+    ...QUALITY_AXES_COVERAGE,
+    ...PI_TOOL_NAMES,
     ...LIBRARIAN_WEB["claude-5.5"],
     ...reminder("claude-5.5"),
+    ...REVISED["claude-5.5"],
   },
   "gpt-6": {
     ...EXISTING_COVERAGE["gpt-6"],
+    ...standaloneSkills("gpt-6", "<!-- standalone-only -->another agent"),
     ...EVIDENCE_AND_STEERING,
     ...CONSOLIDATED,
     ...DELIVERY_COVERAGE,
+    ...ANSWER_COVERAGE,
+    ...ORCHESTRATION_COVERAGE,
+    ...QUALITY_AXES_COVERAGE,
+    ...PI_TOOL_NAMES,
     ...LIBRARIAN_WEB["gpt-6"],
     ...reminder("gpt-6"),
+    ...REVISED["gpt-6"],
   },
   "gpt-6.2": {
     ...EXISTING_COVERAGE["gpt-6"],
+    ...standaloneSkills("gpt-6.2", "Set effort and choose parallelism"),
     ...EVIDENCE_AND_STEERING,
     ...CONSOLIDATED,
     ...DELIVERY_COVERAGE,
+    ...ANSWER_COVERAGE,
+    ...ORCHESTRATION_COVERAGE,
+    ...QUALITY_AXES_COVERAGE,
+    ...PI_TOOL_NAMES,
     ...LIBRARIAN_WEB["gpt-6"],
     ...reminder("gpt-6.2"),
+    ...REVISED["gpt-6.2"],
   },
   "kimi-k3.1": {
     ...EXISTING_COVERAGE["kimi-k3.1"],
+    ...standaloneSkills("kimi-k3.1", "the request setting"),
     ...EVIDENCE_AND_STEERING,
     ...CONSOLIDATED,
     "R-PERFORMANCE-ROUTE": {
       section: "root/skills.md",
       phrase:
-        "record the starting state (the original baseline, or the empty state plus written criteria for something new) before changing anything",
-    },
-    "R-HILLCLIMB-ORCHESTRATE": {
-      section: "root/skills.md",
-      phrase: "judge each delivery against the locked criteria with evidence",
-    },
-    "R-GOAL-RECORD": {
-      section: "root/skills.md",
-      phrase: "with `intent baseline` (a summary, and the record's path as `--evidence`)",
+        "record the starting state (the original baseline, or the empty state plus written criteria for something new)",
     },
     ...DELIVERY_COVERAGE,
+    ...ANSWER_COVERAGE,
+    ...ORCHESTRATION_COVERAGE,
+    ...QUALITY_AXES_COVERAGE,
+    ...PI_TOOL_NAMES,
     ...LIBRARIAN_WEB["kimi-k3.1"],
     ...reminder("kimi-k3.1"),
+    ...REVISED["kimi-k3.1"],
+  },
+  "minimax-m4": {
+    ...KIMI_BASED,
+    ...standaloneSkills("minimax-m4", "the request setting"),
+    ...LIBRARIAN_WEB_KIT,
+    ...reminder("minimax-m4"),
+    ...REVISED["kimi-k3.1"],
+  },
+  "glm-5.4": {
+    ...KIMI_BASED,
+    ...standaloneSkills("glm-5.4", "the request setting"),
+    ...LIBRARIAN_WEB_KIT,
+    ...reminder("glm-5.4"),
+    ...REVISED["kimi-k3.1"],
   },
 }

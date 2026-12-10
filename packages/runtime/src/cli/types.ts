@@ -7,7 +7,7 @@ import type { Env } from "../setup/environment.ts"
 import type { Shell } from "../setup/shell.ts"
 import type { TuiUnavailable } from "../setup/tui/load.ts"
 import type { Terminal } from "../setup/tui/session.ts"
-import type { SetupTuiModule } from "../setup/tui/types.ts"
+import type { SetupTuiModule, TerminalOutputLine } from "../setup/tui/types.ts"
 import type { Snapshot, StateChange, updateState } from "../state/store.ts"
 import type { Ensure } from "../state/tree.ts"
 import type { Git } from "../vcs/git.ts"
@@ -39,6 +39,21 @@ export class Verbatim {
     readonly stderr: string,
     readonly code: number,
   ) {}
+}
+
+/**
+ * A result the public surface shows as toned lines: plain text where the output is not a colour
+ * terminal, the lines in the setup interface's palette where it is. The agent surface and the
+ * retained host protocol never get one; a command returns its record there (see `Call.surface`).
+ */
+export class Presented {
+  /** Builds a result from its lines. */
+  constructor(readonly lines: ReadonlyArray<TerminalOutputLine>) {}
+
+  /** The lines as plain text, one per line, ending with a newline. */
+  get text(): string {
+    return `${this.lines.map(({ text }) => text).join("\n")}\n`
+  }
 }
 
 /**
@@ -175,11 +190,6 @@ export interface Command {
   readonly state?: Ensure | ((args: Parsed) => Ensure)
   /** True when the command reads its own arguments: they arrive unparsed in `args.positionals`. */
   readonly raw?: true
-  /**
-   * True when the command hands its arguments to another program, so `--help` and `-h` reach that
-   * program instead of showing the help of the command. Only for a `raw` command.
-   */
-  readonly passthrough?: true
   /** How many positional arguments the command takes. */
   readonly positionals: number
   /** True when the last positional may be left out. */

@@ -5,12 +5,16 @@ import { join } from "node:path"
 import { Effect, Layer, Option } from "effect"
 
 import { PiProbeTransport, type PiProbeRequest } from "../../core/src/setup/pi-host.ts"
+import { installedPiVersion } from "../../integrations/pi/tests/fixtures/record.ts"
 import { applyDefaults } from "../src/setup/json-file.ts"
 import { userSettingsDefaults } from "../src/setup/settings.ts"
 import { Shell, type ShellResult } from "../src/setup/shell.ts"
 
-/** The reproducible Pi host in bun.lock. This is not a production compatibility requirement. */
-export const PI_TEST_HOST_VERSION = "1.5.0"
+/**
+ * The reproducible Pi host in bun.lock, read from the installed package so that an update of the
+ * lockfile moves it. This is not a production compatibility requirement.
+ */
+export const PI_TEST_HOST_VERSION = await installedPiVersion()
 
 /** The file name a program has in a bin directory: Windows finds programs by extension. */
 export const programName = (name: string): string =>
@@ -26,18 +30,21 @@ export const installPrograms = async (home: string): Promise<string> => {
 
 /**
  * Writes the user settings of a Claude Code folder with every required key set, and the git
- * recommendation answered with `includeGitInstructions: false` unless `gitAnswered` is false.
+ * recommendation answered with `includeGitInstructions: false` unless `gitAnswered` is false. With
+ * `cloud`, the keys of a claude.ai cloud session: no marketplace and plugin entries.
  */
 export const writeCompleteSettings = async (
   claudeDirectory: string,
-  options: { readonly gitAnswered?: boolean } = {},
+  options: { readonly gitAnswered?: boolean; readonly cloud?: boolean } = {},
 ): Promise<string> => {
   await mkdir(claudeDirectory, { recursive: true })
   const file = join(claudeDirectory, "settings.json")
   const choices = options.gitAnswered === false ? {} : { gitInstructions: "apply" as const }
   await writeFile(
     file,
-    JSON.stringify(applyDefaults({}, userSettingsDefaults("1h", choices)).merged),
+    JSON.stringify(
+      applyDefaults({}, userSettingsDefaults("1h", choices, options.cloud === true)).merged,
+    ),
   )
   return file
 }
@@ -51,17 +58,6 @@ export const completeSetup = async (home: string): Promise<void> => {
   await installPrograms(home)
   await writeCompleteSettings(join(home, ".claude"))
 }
-
-/** The report lines on `rg` and `fd`, which the tests of the other steps leave out. */
-const SEARCH_LINE = /^(?:ok {3}|= |~ )(?:rg|fd): /
-
-/**
- * A report without its `rg` and `fd` lines, for the tests of the other steps; search-tools.test.ts
- * asserts those lines.
- */
-export const withoutSearchTools = <T extends { readonly lines: ReadonlyArray<string> }>(
-  report: T,
-): T => ({ ...report, lines: report.lines.filter((line) => !SEARCH_LINE.test(line)) })
 
 /** A temporary directory, removed by the returned function. */
 export const scratch = async (prefix: string) => {

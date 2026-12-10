@@ -1,7 +1,6 @@
 import {
   assignment,
   type Context,
-  handoff,
   intent,
   migrate,
   migrationSchema,
@@ -34,6 +33,18 @@ const hook = {
   reason: "Host hook payloads require the host lifecycle, not a model tool call.",
 } as const
 
+const reminderApproval = {
+  kind: "unsupported",
+  reason:
+    "Silencing the end-of-work reminder needs the user's own answer in --user-answer, which the CLI takes; a native call has no equivalent approval contract.",
+} as const
+
+const reminderResume = {
+  kind: "unsupported",
+  reason:
+    "Resuming a parked Intent takes no user answer, but the reminder controls (snooze, park and resume) stay together in the CLI; the native tools expose none of them.",
+} as const
+
 /** Every CLI identity is classified, with unknown operations denied. */
 export const CAPABILITIES: Readonly<Record<string, Capability>> = {
   "intent create": supported(intent.schemas.create, intent.create),
@@ -44,6 +55,9 @@ export const CAPABILITIES: Readonly<Record<string, Capability>> = {
   "intent close": supported(intent.schemas.close, intent.close),
   "intent reopen": supported(intent.schemas.reopen, intent.reopen),
   "intent use": supported(intent.schemas.use, intent.use),
+  "intent snooze": reminderApproval,
+  "intent park": reminderApproval,
+  "intent resume": reminderResume,
   "assignment create": supported(assignment.schemas.create, assignment.create),
   "assignment dispatch": supported(assignment.schemas.dispatch, assignment.dispatch),
   "assignment start": supported(assignment.schemas.start, assignment.start),
@@ -53,6 +67,7 @@ export const CAPABILITIES: Readonly<Record<string, Capability>> = {
   "assignment reports": supported(assignment.schemas.reports, assignment.reports),
   "assignment show": supported(assignment.schemas.show, assignment.show),
   "assignment list": supported(assignment.schemas.list, assignment.list),
+  "assignment snooze": reminderApproval,
   plan: supported(overviewSchemas.plan, plan),
   status: supported(
     overviewSchemas.status,
@@ -66,7 +81,6 @@ export const CAPABILITIES: Readonly<Record<string, Capability>> = {
         Effect.map((rows) => reconcileRows(rows, wordsFor(context.host))),
       ),
   ),
-  handoff: supported(overviewSchemas.handoff, handoff),
   migrate: supported(migrationSchema, migrate),
   "state mode": supported(overviewSchemas.stateMode, stateMode),
   "state branch": supported(overviewSchemas.stateBranch, stateBranch),
@@ -79,11 +93,81 @@ export const CAPABILITIES: Readonly<Record<string, Capability>> = {
     reason:
       "Doctor --fix changes installation settings without an equivalent native approval contract.",
   },
-  rg: { kind: "unsupported", reason: "Raw ripgrep passthrough is not a typed native tool." },
-  fd: { kind: "unsupported", reason: "Raw fd passthrough is not a typed native tool." },
   "browser-server": {
     kind: "unsupported",
     reason: "A long-lived stdio server is not a model tool call.",
+  },
+  telemetry: {
+    kind: "unsupported",
+    reason: "Telemetry settings are the owner's to change through the CLI, not a model tool call.",
+  },
+  "telemetry remote": {
+    kind: "unsupported",
+    reason:
+      "Setting where telemetry is pushed needs the owner's own choice; a native call has no approval contract for it.",
+  },
+  "telemetry on": {
+    kind: "unsupported",
+    reason: "Telemetry settings are the owner's to change through the CLI, not a model tool call.",
+  },
+  "telemetry off": {
+    kind: "unsupported",
+    reason: "Telemetry settings are the owner's to change through the CLI, not a model tool call.",
+  },
+  "telemetry sync": {
+    kind: "unsupported",
+    reason: "Pushing telemetry is a remote publication without a native approval contract.",
+  },
+  "telemetry report": {
+    kind: "unsupported",
+    reason:
+      "The telemetry report is the owner's diagnostic of local run records, printed as text or JSON by the CLI; a native call has no schema for it.",
+  },
+  "telemetry usage": {
+    kind: "unsupported",
+    reason:
+      "Token usage reads the host's own session files for the owner; the CLI prints it, and a native call has no schema for it.",
+  },
+  "telemetry context": {
+    kind: "unsupported",
+    reason:
+      "The context meter measures the instruction text the CLI ships for the owner; a native call has no schema for it.",
+  },
+  settings: {
+    kind: "unsupported",
+    reason:
+      "Settings are read and changed through the `holyagent-cli settings` command, with the user's permission; a native call has no schema or approval contract for them.",
+  },
+  "settings set": {
+    kind: "unsupported",
+    reason:
+      "Changing a setting needs the user's permission, which a native call has no approval contract for; use `holyagent-cli settings set`.",
+  },
+  "settings unset": {
+    kind: "unsupported",
+    reason:
+      "Removing a setting needs the user's permission, which a native call has no approval contract for; use `holyagent-cli settings unset`.",
+  },
+  "settings get": {
+    kind: "unsupported",
+    reason: "The CLI prints settings for the reader; a native call has no schema for it.",
+  },
+  "settings list": {
+    kind: "unsupported",
+    reason: "The CLI prints settings for the reader; a native call has no schema for it.",
+  },
+  "settings ls": {
+    kind: "unsupported",
+    reason: "The CLI prints settings for the reader; a native call has no schema for it.",
+  },
+  "settings help": {
+    kind: "unsupported",
+    reason: "The CLI prints settings help for the reader; a native call has no schema for it.",
+  },
+  "lease run": {
+    kind: "unsupported",
+    reason:
+      "Running an arbitrary command under the heavy-check lease belongs to the host's shell, not a model tool call.",
   },
   "vcs commit": {
     kind: "unsupported",
@@ -100,7 +184,8 @@ export const CAPABILITIES: Readonly<Record<string, Capability>> = {
   "hook session-start": hook,
   "hook root-rules": hook,
   "hook agent-launch": hook,
-  "hook subagent-start": hook,
+  "hook cloud-child": hook,
+  "hook stop-reminder": hook,
   "hook commit-msg": hook,
   "hook workflow": hook,
 }

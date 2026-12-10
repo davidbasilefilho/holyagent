@@ -91,9 +91,7 @@ test("Pi role prompts route only mapped family skills and keep bodies out", asyn
         "Worker.integration",
         "Worker.debugging",
       ].some((role) => role === route.roleTask)
-      expect(prompt.includes("Context7 CLI is a required standard dependency")).toBe(
-        needsDocumentation,
-      )
+      expect(prompt.includes("## Library documentation")).toBe(needsDocumentation)
       expect(prompt).not.toContain("# HolyAgent workflow")
       expect(prompt).not.toContain("## Evidence arbitration")
     }
@@ -104,7 +102,7 @@ test("Pi role prompts route only mapped family skills and keep bodies out", asyn
     expect(root).toContain("## Evidence arbitration")
     expect(root).not.toContain("# Hillclimb iteration")
     expect(root).not.toContain("# HolyAgent workflow")
-    expect(root).not.toContain("Context7 CLI is a required standard dependency")
+    expect(root).not.toContain("## Library documentation")
   }
 })
 

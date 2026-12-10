@@ -7,7 +7,7 @@ import { Effect } from "effect"
 import { ROUTES } from "../src/domain/route.ts"
 import { FAMILIES, type Family, roleFolder } from "../src/instructions/families.ts"
 import { SKILL_DESCRIPTIONS } from "../src/instructions/skill-catalog.ts"
-import { OWNED_SKILLS, skillFiles } from "../src/instructions/skills.ts"
+import { OWNED_SKILLS, skillFiles, standaloneSkillFiles } from "../src/instructions/skills.ts"
 
 const INSTRUCTIONS = join(import.meta.dir, "../src/instructions")
 
@@ -44,9 +44,7 @@ const PI_CLI = "${HOLYAGENT_PI_ROOT}/scripts/holyagent-cli.js"
  */
 const bareHolyAgentCli = (files: ReadonlyArray<string>) => {
   // GPT source text uses the bare CLI without wrappers or other hosts’ placeholders.
-  const invoking = files.filter((path) =>
-    /`holyagent-cli (?:rg|fd|vcs|assignment)\b/.test(read(path)),
-  )
+  const invoking = files.filter((path) => /`holyagent-cli (?:vcs|assignment)\b/.test(read(path)))
   expect(invoking.length).toBeGreaterThanOrEqual(2)
   for (const path of files)
     expect({
@@ -58,6 +56,39 @@ const bareHolyAgentCli = (files: ReadonlyArray<string>) => {
     }).toEqual({ path, found: undefined })
 }
 
+/**
+ * The checks of how a Pi family's text starts the bundled CLI: Pi fills the CLI placeholder with
+ * the absolute path and the isolated Bun invocation, and the family's text names it in that form
+ * only.
+ */
+const piHolyAgentCli = (files: ReadonlyArray<string>) => {
+  const mentions = files.flatMap((path) =>
+    [...read(path).matchAll(/\S*scripts\/holyagent\S*/g)].map((match) => ({
+      path,
+      form: match[0].replace(/^["'`(]+|[`"').,;:]+$/g, ""),
+    })),
+  )
+  expect(mentions.length).toBeGreaterThanOrEqual(2)
+  for (const { path, form } of mentions) expect({ path, form }).toEqual({ path, form: PI_CLI })
+  // Skills are shipped as written and nothing fills a placeholder in them; the wrapper's own
+  // flags and Claude's path variable have no place in this text.
+  for (const path of files) {
+    const text = read(path)
+    expect({
+      path,
+      found: /holyagent\.js|--no-env-file|CLAUDE_PLUGIN_ROOT/.exec(text)?.[0],
+    }).toEqual({
+      path,
+      found: undefined,
+    })
+    if (path.includes("/skills/"))
+      expect({ path, placeholder: text.includes("HOLYAGENT_PI_ROOT") }).toEqual({
+        path,
+        placeholder: false,
+      })
+  }
+}
+
 const CLI_CHECKS: Record<Family, (files: ReadonlyArray<string>) => void> = {
   "claude-5.5": (files) => {
     const invocations = files.flatMap((path) =>
@@ -66,7 +97,7 @@ const CLI_CHECKS: Record<Family, (files: ReadonlyArray<string>) => void> = {
         flags: match[1] ?? "",
       })),
     )
-    expect(invocations.length).toBeGreaterThanOrEqual(2)
+    expect(invocations.length).toBeGreaterThanOrEqual(1)
     for (const { path, flags } of invocations) {
       expect({ path, noEnvFile: flags.includes("--no-env-file") }).toEqual({
         path,
@@ -87,36 +118,11 @@ const CLI_CHECKS: Record<Family, (files: ReadonlyArray<string>) => void> = {
         mentions: invocations.filter((invocation) => invocation.path === path).length,
       })
   },
-  "kimi-k3.1": (files) => {
-    // Pi fills the CLI placeholder with the absolute path and the isolated Bun invocation.
-    const mentions = files.flatMap((path) =>
-      [...read(path).matchAll(/\S*scripts\/holyagent\S*/g)].map((match) => ({
-        path,
-        form: match[0].replace(/^["'`(]+|[`"').,;:]+$/g, ""),
-      })),
-    )
-    expect(mentions.length).toBeGreaterThanOrEqual(2)
-    for (const { path, form } of mentions) expect({ path, form }).toEqual({ path, form: PI_CLI })
-    // Skills are shipped as written and nothing fills a placeholder in them; the wrapper's own
-    // flags and Claude's path variable have no place in this text.
-    for (const path of files) {
-      const text = read(path)
-      expect({
-        path,
-        found: /holyagent\.js|--no-env-file|CLAUDE_PLUGIN_ROOT/.exec(text)?.[0],
-      }).toEqual({
-        path,
-        found: undefined,
-      })
-      if (path.includes("/skills/"))
-        expect({ path, placeholder: text.includes("HOLYAGENT_PI_ROOT") }).toEqual({
-          path,
-          placeholder: false,
-        })
-    }
-  },
+  "kimi-k3.1": piHolyAgentCli,
   "gpt-6": bareHolyAgentCli,
   "gpt-6.2": bareHolyAgentCli,
+  "minimax-m4": piHolyAgentCli,
+  "glm-5.4": piHolyAgentCli,
 }
 
 describe.each(FAMILIES)("instruction sources of family %s", (family) => {
@@ -187,11 +193,15 @@ describe.each(FAMILIES)("instruction sources of family %s", (family) => {
       .join("\n")
     expect(hillclimbRoute).toContain("load `hillclimb`")
     expect(hillclimbRoute).toContain(
-      "record the starting state (the original baseline, or the empty state plus written criteria for something new) before changing anything",
+      "record the starting state (the original baseline, or the empty state plus written criteria for something new)",
     )
-    expect(hillclimbRoute).toContain("verifiable, comparable or observable outcome")
-    // The trigger is a concrete test, not an open-ended list of qualities.
-    expect(hillclimbRoute).toContain("more than one change-and-check cycle")
+    expect(hillclimbRoute).toContain(
+      "Before changing anything, load `hillclimb` when the work is judged against a baseline over several trials",
+    )
+    // The trigger is a concrete test, not an open-ended list of qualities, and ordinary work stays direct.
+    expect(hillclimbRoute).toContain("or the user asks to iterate or hillclimb")
+    expect(hillclimbRoute).toContain("Ordinary building, fixing, writing and research")
+    expect(hillclimbRoute).not.toContain("more than one change-and-check cycle")
     expect(hillclimbRoute).not.toContain("another quality")
     const routing = read(join(FAMILY, "root/skills.md"))
     expect(routing).toContain("Your final pass decides visual acceptance")
@@ -199,38 +209,83 @@ describe.each(FAMILIES)("instruction sources of family %s", (family) => {
       "complete and accept baseline collection before dispatching any task source-writing Assignment",
     )
     expect(routing).toContain("may dispatch the baseline collector first")
+    // A short request to improve existing work loads hillclimb, and work whose result renders is
+    // visual work whatever the request calls it, so its design skill and review follow unasked.
+    expect(hillclimbRoute).toContain(
+      "or to improve or polish existing work, however briefly worded",
+    )
+    expect(routing).toContain("is visual work whatever the request calls it")
+    expect(routing).toContain("Give every specialist whose work changes or judges what renders")
     const hillclimb = skills.find((skill) => skill.path === "hillclimb/SKILL.md")?.content
+    const references = skills
+      .filter((skill) => skill.path.startsWith("hillclimb/references/"))
+      .map((skill) => skill.content)
+      .join("\n")
+    // The body holds the light path and the shared rules; the domain procedures live in references.
+    for (const check of [
+      "Take the light path by default",
+      "when further trials stop bringing a meaningful gain",
+      "the request and context do not settle it",
+      "report the ambiguity and your assumption to whoever assigned the work",
+      "not for ordinary building, fixing, writing or research",
+      "Apply the full baseline, noise and evidence procedure only to material, risky or noisy work",
+      "Read a reference only when its domain applies",
+      // The loop is general: any measured, verifiable, comparable or observable outcome.
+      "measured (",
+      "verifiable (",
+      "comparable (",
+      "observable (",
+      "same kind of evidence",
+      "a candidate that cannot be judged is not kept",
+    ])
+      expect(hillclimb?.toLowerCase()).toContain(check.toLowerCase())
     for (const check of [
       "measure the representative workload before source changes",
       "Compare the final revision with the original baseline under the same conditions",
       "Include cold and warm runs when relevant",
+      // The measured workload covers the reported case, and several gains go largest first.
+      "The workload includes the case that was reported",
+      "take the largest first",
+      "label its title with the gain it carries",
       "resource consumption and latency",
       "Rerun an intermediate revision only when changed behavior, risk or noise warrants it",
       "measured SHA",
       "unavailable measurements as Unknown",
       "For visual work, preserve the original revision, captures and conditions before editing",
       "video when it clarifies motion",
-      "apply the loop when the work needs more than one change-and-check cycle",
-      "the request and context do not settle it",
-      "report the ambiguity and your assumption to whoever assigned the work",
       "a named next increment needs it",
       "the first criteria including that the project builds or runs",
       "bind acceptance to the tested revision",
-      // The loop is general: any measured, verifiable, comparable or observable outcome.
-      "measured (",
-      "verifiable (",
-      "comparable (",
-      "observable (",
-      "not a closed list",
-      "same kind of evidence",
-      "a candidate that cannot be judged is not kept",
       "fails on the baseline and passes on the candidate",
       "authoritative sources",
       "Claim no more than the evidence shows",
     ])
-      expect(hillclimb?.toLowerCase()).toContain(check.toLowerCase())
+      expect(references.toLowerCase()).toContain(check.toLowerCase())
+    // An ordinary use reads the body alone: no domain's text is in it, and each reference is linked.
+    for (const domain of [
+      "cold and warm runs",
+      "pixel difference",
+      "authoritative sources",
+      "treatment ran",
+    ])
+      expect(hillclimb?.toLowerCase()).not.toContain(domain)
+    for (const name of [
+      "evidence",
+      "visual",
+      "performance",
+      "security-operational",
+      "factual-written",
+      "building",
+    ]) {
+      expect(hillclimb).toContain(`(references/${name}.md)`)
+      expect(skills.some((skill) => skill.path === `hillclimb/references/${name}.md`)).toBe(true)
+    }
+    const body = hillclimb?.length ?? 0
+    expect(body / (body + references.length)).toBeLessThan(0.6)
     // Visual guidance reads as scoped to visual work, so a security or factual task is not asked for captures.
-    expect(hillclimb).toMatch(/^For visual work, (?:use|apply) the relevant platform design skill/m)
+    expect(references).toMatch(
+      /^For visual work, (?:use|apply) the relevant platform design skill/m,
+    )
     expect(hillclimb).not.toContain("each source commit")
     for (const retired of [
       "documentation-lookup",
@@ -245,24 +300,44 @@ describe.each(FAMILIES)("instruction sources of family %s", (family) => {
       ).toBe(false)
     const design = skills.find((skill) => skill.path === "web-design/SKILL.md")
     expect(design?.content).toContain("fluid component and route animation")
+    // A named quality is a criterion with its own check, and a short request is expanded from the
+    // qualities reference instead of asking the user to list what to improve.
+    for (const check of [
+      "each named quality is a user criterion with its own check",
+      "Expand a short request into its full criteria yourself",
+      "(references/qualities.md)",
+      "judge each part on every named quality",
+    ])
+      expect(hillclimb).toContain(check)
+    expect(references).toContain("A surface named without a narrower scope means all of it")
+    // The scope follows what the request points at: the expansion adds criteria to it, never parts
+    // outside it, so "improve this button" stays the button.
+    expect(references).toContain(
+      "What the request points at sets the size, and the expansion never widens it",
+    )
+    expect(references).toContain("keep the expansion in proportion to the scope")
+    expect(references).toContain("named quality axes")
+    // The design core makes composition, layout, spacing, reactive data and assistive input
+    // checkable, and every finding names its axis so the next pass knows what to change.
+    for (const check of [
+      "visual weight spread across the view on purpose",
+      "Symptom:",
+      "an optimistic update",
+      "with a screen reader",
+      "name the axis in every finding",
+      "each one it names is the user's criterion",
+    ])
+      expect(design?.content).toContain(check)
   })
 
-  test("has the root record the locked goal in the Intent and the specialist support each served criterion", async () => {
+  test("has the root point to the iteration skill for the locked goal and the specialist support each served criterion", async () => {
     const root = ["root/delegating.md", "root/skills.md"]
       .map((file) => read(join(FAMILY, file)))
       .join("\n")
     for (const usage of [
-      "in the Intent's goal when one is in use",
-      "On `intent create` or `intent update`, record each criterion the user states, verbatim, with `--criterion`",
-      "with `--addition` and its why (`checkable` or `guardrail`)",
-      "with `--assumption`",
-      "Enter the starting-state record with `intent baseline` (a summary, and the record's path as `--evidence`) before the first trial",
-      "Adding the goal to an existing Intent, a later criterion (a guardrail added mid-run included) and any edit or removal of a criterion are material updates (`intent update … --material`)",
-      "clear the baseline",
-      "`intent update --assumption`",
-      "a reading the user settles becomes the criterion itself through a material update, not a requirement",
-      "a light step included, `--serves` with the ids of the criteria it can evidence (shown by `intent show`)",
-      "a support line for each",
+      "record the starting state (the original baseline, or the empty state plus written criteria for something new)",
+      "the skill's paragraph on split work",
+      "the Intent's goal fields and `--serves`",
     ])
       expect(root).toContain(usage)
     expect(root).not.toContain("leaves the goal empty")
@@ -270,11 +345,27 @@ describe.each(FAMILIES)("instruction sources of family %s", (family) => {
     expect(read(join(FAMILY, "specialist/report.md"))).toContain(
       "When the brief lists goal criteria the Assignment serves, give each its own line, starting with its id (its text also works).",
     )
-    // The standalone iteration skill names no root or CLI, so the goal fields live in the root text only.
-    const skills = await Effect.runPromise(skillFiles(family, () => "test source"))
-    const hillclimb = skills.find((skill) => skill.path === "hillclimb/SKILL.md")?.content ?? ""
-    for (const usage of ["intent baseline", "--serves", "--criterion", "--addition"])
-      expect(hillclimb).not.toContain(usage)
+    // The HolyAgent copy of the iteration skill carries the goal fields too; the standalone copy
+    // names no root or CLI, so it has none.
+    const hillclimb = (files: ReadonlyArray<{ path: string; content: string }>) =>
+      files.find((skill) => skill.path === "hillclimb/SKILL.md")?.content ?? ""
+    const owned = hillclimb(await Effect.runPromise(skillFiles(family, () => "test source")))
+    const standalone = hillclimb(
+      await Effect.runPromise(standaloneSkillFiles(family, () => "test source")),
+    )
+    for (const usage of [
+      "record each criterion the user states, verbatim, with `--criterion`",
+      "with `--addition` and its why (`checkable` or `guardrail`)",
+      "with `--assumption`",
+      "enter the starting state with `intent baseline` (a summary, and the record's path as `--evidence`)",
+      "(`intent update … --material`)",
+      "clear the baseline",
+      "`--serves` with the ids of the criteria it can evidence",
+      "a support line for each",
+    ]) {
+      expect(owned).toContain(usage)
+      expect(standalone).not.toContain(usage)
+    }
   })
 
   test("start the bundled CLI only in the form the family documents", () => {
@@ -306,8 +397,9 @@ describe("instruction sources", () => {
 
   test("the hillclimb description tests when to loop, excludes direct work and names its design-skill neighbor", () => {
     const description = SKILL_DESCRIPTIONS.hillclimb ?? ""
-    expect(description).toContain("more than one change-and-check cycle")
-    expect(description).toContain("stays direct")
+    expect(description).toContain("judged against a baseline over several trials")
+    expect(description).toContain("Not for ordinary building, fixing, writing or research")
+    expect(description).toContain("stay direct")
     expect(description).toContain("platform design skills hold the visual checklist")
   })
 

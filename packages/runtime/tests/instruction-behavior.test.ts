@@ -26,7 +26,7 @@ test("each root receives one recovery rule without giving it additional authorit
 test("effective root guidance keeps independent work moving while rejecting overlapping authority", async () => {
   const prompts = [await Bun.file(claude).text(), ...Object.values(PI_ROOT_PROMPTS)]
   for (const text of prompts) {
-    expect(text).toContain("Keep simultaneous edits on disjoint paths")
+    expect(text).toContain("Serialize only for a real dependency")
     expect(text).toContain("stop that dispatch")
     expect(text).toContain("Proceed with authorized direct or independent work")
     expect(text).toContain("Use native steering for a material correction or handoff")
@@ -36,6 +36,40 @@ test("effective root guidance keeps independent work moving while rejecting over
   expect(CODEX_STARTUP_NOTE).toContain("keep each review independent of the work it reviews")
   expect(CODEX_STARTUP_NOTE).toContain(
     "Recheck head, approvals, checks and protections before an authorized merge",
+  )
+})
+
+test("parallel orchestration, briefs, the final report and open Intents reach every root", async () => {
+  const prompts = [await Bun.file(claude).text(), ...Object.values(PI_ROOT_PROMPTS)]
+  for (const text of prompts) {
+    expect(text).toContain("each writer in its own git worktree")
+    expect(text).toContain("removed by you after its PR merges")
+    expect(text).toContain("the machine budget the CLI reports")
+    expect(text).toContain("work over budget stays Ready")
+    expect(text).toContain("heavy-check lease")
+    expect(text).toContain("one owner per wave")
+    expect(text).toContain("Never merge a generated file")
+    expect(text).toContain("then rebuild once and run one full verify")
+    expect(text).toContain("what done means")
+    expect(text).toContain("when to stop")
+    expect(text).toContain("for the end of a phase")
+    expect(text).toContain("open Intents not in use by this session")
+    expect(text).toContain("recommending continue, park or close")
+    expect(text).toContain("The hook only notifies; it closes nothing")
+    const lower = text.toLowerCase()
+    for (const section of ["what needs the user", "what changed", "what was found"])
+      expect(lower).toContain(section)
+    expect(lower).toContain("merge only when the user's words authorize it")
+    expect(text).toContain("with credit to its author")
+    // Effort comes from the route: no root text asks a model to think hard or at maximum effort.
+    expect(text).not.toMatch(/think (carefully|hard|harder|deeply)|maximum effort|max effort/i)
+  }
+  expect(CODEX_STARTUP_NOTE).toContain("each writer in its own git worktree")
+  expect(CODEX_STARTUP_NOTE).toContain("heavy-check lease")
+  expect(CODEX_STARTUP_NOTE).toContain("open Intents not in use by this session")
+  expect(CODEX_STARTUP_NOTE).toContain("what needs the user, what changed, what was found")
+  expect(CODEX_STARTUP_NOTE).not.toMatch(
+    /think (carefully|hard|harder|deeply)|maximum effort|max effort/i,
   )
 })
 
@@ -49,15 +83,16 @@ test("comparison and steering guidance reaches each root", async () => {
     const sections = text.split(/^## Evidence and steering$/m)
     expect(sections, surface).toHaveLength(2)
     const guidance = sections[1]?.split(/^## /m)[0] ?? ""
-    expect(guidance, surface).toMatch(/question.*assertion/i)
-    expect(guidance, surface).toMatch(/participant.*organizer/i)
-    const comparison =
-      guidance.split("\n").find((line) => /comparison.*does not authorize/i.test(line)) ?? ""
-    expect(comparison, surface).toMatch(/evidence.*per option/i)
-    expect(comparison, surface).toMatch(/this turn/i)
-    expect(comparison, surface).toMatch(/(?:cannot|could not) (?:be verified|verify).*why/i)
+    expect(guidance, surface).toMatch(/question.*(?:ask you to act|request to act)/i)
+    expect(guidance, surface).toMatch(/mention.*not approval/i)
+    const comparison = guidance.split("\n").find((line) => /evidence.*per option/i.test(line)) ?? ""
+    expect(comparison, surface).toMatch(/comparison/i)
+    expect(comparison, surface).toMatch(/(?:this|that) turn/i)
+    expect(comparison, surface).toMatch(/(?:cannot|could not) (?:be verified|verify)/i)
+    expect(comparison, surface).toMatch(/verified.*not.*why/i)
     expect(comparison, surface).toMatch(/(?:status|state) (?:report|recap).*promise/i)
-    expect(comparison, surface).toMatch(/leave the (?:state|settings)|state unchanged|no changes/i)
+    expect(guidance, surface).toMatch(/without changing|unchanged|no changes/i)
+    expect(guidance, surface).toMatch(/independently authorized/i)
     expect(guidance, surface).toMatch(/missing.*keep.*current state/i)
     expect(guidance, surface).toMatch(/condition.*exception/i)
     expect(guidance, surface).toMatch(/each.*before changing/i)
@@ -72,17 +107,17 @@ test.each([
   [
     "requested action versus mention or verification",
     [
-      /polite request.*question/i,
+      /question.*(?:ask you to act|request to act)/i,
       /mention.*not approval/i,
-      /single fact or a comparison.*without changing/i,
+      /single fact or a comparison.*(?:without changing|unchanged)/i,
     ],
   ],
   [
     "direct follow-up without abandoning authorized work",
     [
-      /answer.*status or explanation.*turn/i,
+      /answer.*status, explanation or comparison.*turn/i,
       /continue authorized work.*not change/i,
-      /outcome.*verified.*not verified/i,
+      /outcome.*verified.*not.*why/i,
     ],
   ],
   [

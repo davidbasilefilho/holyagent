@@ -22,6 +22,15 @@ export const GIT_ANSWERS = ["apply", "keep"] as const
 /** An answer of {@link GIT_ANSWERS}. */
 export type GitAnswer = (typeof GIT_ANSWERS)[number]
 
+/**
+ * The answers to the compaction question of the project's shared settings: `apply` writes
+ * HolyAgent's compaction keys there, `keep` leaves the file without them.
+ */
+export const COMPACTION_ANSWERS = ["apply", "keep"] as const
+
+/** An answer of {@link COMPACTION_ANSWERS}. */
+export type CompactionAnswer = (typeof COMPACTION_ANSWERS)[number]
+
 const RecordedKey = Schema.Struct({
   path: Schema.NonEmptyArray(Schema.String),
   value: Schema.Unknown,
@@ -33,6 +42,7 @@ const RecordFile = Schema.Struct({
     Schema.Struct({
       keys: Schema.Array(RecordedKey),
       gitInstructions: Schema.optionalKey(Schema.Literals(GIT_ANSWERS)),
+      compaction: Schema.optionalKey(Schema.Literals(COMPACTION_ANSWERS)),
     }),
   ),
 })
@@ -42,6 +52,8 @@ interface FileRecord {
   readonly keys: ReadonlyArray<Recorded>
   /** The answer to the git recommendation, once given. */
   readonly gitInstructions?: GitAnswer
+  /** The answer to the compaction question of the project's shared settings, once given. */
+  readonly compaction?: CompactionAnswer
 }
 
 /**
@@ -78,11 +90,12 @@ const load = (env: Env): Effect.Effect<Records, SetupFailure> =>
 const save = (env: Env, files: Records) => {
   const body: JsonObject = {
     files: Object.fromEntries(
-      Object.entries(files).map(([file, { keys, gitInstructions }]) => [
+      Object.entries(files).map(([file, { keys, gitInstructions, compaction }]) => [
         file,
         {
           keys: keys.map((key) => ({ ...key })),
           ...(gitInstructions === undefined ? {} : { gitInstructions }),
+          ...(compaction === undefined ? {} : { compaction }),
         },
       ]),
     ),
@@ -108,6 +121,17 @@ export const readGitAnswer = Effect.fn("readGitAnswer")(function* (env: Env, fil
 })
 
 /**
+ * The answer recorded for the compaction question of the settings file `file`, or undefined while
+ * it is unanswered. Fails with SetupFailure when the record exists but cannot be decoded.
+ */
+export const readCompactionAnswer = Effect.fn("readCompactionAnswer")(function* (
+  env: Env,
+  file: string,
+) {
+  return (yield* load(env))[keyOf(file)]?.compaction
+})
+
+/**
  * Records `answer` as the answer to the git recommendation of the settings file `file`, keeping the
  * keys recorded for it. Fails with SetupFailure when the record cannot be decoded or written.
  */
@@ -118,7 +142,28 @@ export const recordGitAnswer = Effect.fn("recordGitAnswer")(function* (
 ) {
   const files = yield* load(env)
   const key = keyOf(file)
-  yield* save(env, { ...files, [key]: { keys: files[key]?.keys ?? [], gitInstructions: answer } })
+  yield* save(env, {
+    ...files,
+    [key]: { ...files[key], keys: files[key]?.keys ?? [], gitInstructions: answer },
+  })
+})
+
+/**
+ * Records `answer` as the answer to the compaction question of the settings file `file`, keeping
+ * the keys and the git answer recorded for it. Fails with SetupFailure when the record cannot be
+ * decoded or written.
+ */
+export const recordCompactionAnswer = Effect.fn("recordCompactionAnswer")(function* (
+  env: Env,
+  file: string,
+  answer: CompactionAnswer,
+) {
+  const files = yield* load(env)
+  const key = keyOf(file)
+  yield* save(env, {
+    ...files,
+    [key]: { ...files[key], keys: files[key]?.keys ?? [], compaction: answer },
+  })
 })
 
 /**
@@ -139,7 +184,7 @@ export const addRecorded = Effect.fn("addRecorded")(function* (
 })
 
 /**
- * Forgets the record of `file`, answer included, after `--undo` handled it: a key that stayed is
+ * Forgets the record of `file`, answers included, after `--undo` handled it: a key that stayed is
  * the user's now. Fails with SetupFailure when the record cannot be decoded or written.
  */
 export const clearRecorded = Effect.fn("clearRecorded")(function* (env: Env, file: string) {
@@ -151,7 +196,7 @@ export const clearRecorded = Effect.fn("clearRecorded")(function* (env: Env, fil
 
 /**
  * Forgets some keys of the record of `file`, after a revert handled them, and keeps the others and
- * the answer; the file's entry goes when nothing is left. Fails with SetupFailure when the record
+ * the answers; the file's entry goes when nothing is left. Fails with SetupFailure when the record
  * cannot be decoded or written.
  */
 export const removeRecorded = Effect.fn("removeRecorded")(function* (
@@ -167,7 +212,8 @@ export const removeRecorded = Effect.fn("removeRecorded")(function* (
   const left = (current?.keys ?? []).filter((item) => !names.has(item.path.join("\0")))
   if (current === undefined || left.length === current.keys.length) return
   const others = Object.entries(files).filter(([name]) => name !== key)
-  const emptied = left.length === 0 && current.gitInstructions === undefined
+  const emptied =
+    left.length === 0 && current.gitInstructions === undefined && current.compaction === undefined
   yield* save(
     env,
     Object.fromEntries(emptied ? others : [...others, [key, { ...current, keys: left }]]),

@@ -8,7 +8,7 @@ import { applyCapabilityChoices } from "./capabilities.ts"
 import { CTX7_MISE_UNVERIFIED, findManagedCtx7, lookupCtx7 } from "./context7.ts"
 import { installCtx7Anonymously, verifyCtx7Anonymous } from "./ctx7-anonymous.ts"
 import { deviceToolchains } from "./device-toolchains.ts"
-import { type Env, firstNonEmpty, homeDirectory, nativeEnvValue } from "./environment.ts"
+import { type Env, firstNonEmpty, homeDirectory, nativeEnvValue, userFiles } from "./environment.ts"
 import type { SetupFailure } from "./errors.ts"
 import { DEFAULT_FORM_CHOICE, describeForm, type FormChoice } from "./form.ts"
 import {
@@ -17,7 +17,6 @@ import {
   PI_HOST_GUIDANCE,
   piExecutionSurface,
   piInUse,
-  usesStandaloneSearch,
   verifyPiAgentDirectory,
 } from "./pi-check.ts"
 import {
@@ -32,10 +31,10 @@ import { installPiToolSettings, undoPiToolSettings } from "./pi-settings.ts"
 import { reportSetupActivity, withSetupPhase } from "./progress.ts"
 import { added, failed, hint, present, type Report, skipped } from "./report.ts"
 import { type Scope, settingsFile } from "./scope.ts"
-import { prepareSearchToolLines } from "./search-tools.ts"
 import {
   type CacheTtl,
   type ClaudeChoices,
+  compactionOverride,
   mergeUserSettings,
   undoUserSettings,
 } from "./settings.ts"
@@ -142,12 +141,21 @@ export interface SetupOptions {
   readonly subagentCacheTtl: CacheTtl
   /** The answer to the Claude Code git recommendation (see {@link ClaudeChoices}); none when absent. */
   readonly claude?: ClaudeChoices
+  /**
+   * Write the Claude Code settings for a claude.ai cloud session: no marketplace and plugin
+   * entries. Implied by `CLAUDE_CODE_REMOTE=true`.
+   */
+  readonly cloud?: boolean
+  /**
+   * Keep the root's effort the Claude Code settings already hold (see `mergeUserSettings`'
+   * `reapplyEffort`), for a run that completes missing settings and not HolyAgent's defaults; false
+   * when absent, so an explicit setup run sets it.
+   */
+  readonly keepEffort?: boolean
   readonly dryRun: boolean
   readonly skipCtx7: boolean
   /** Standard host setup verifies a read-only documentation query from a disposable profile. */
   readonly verifyAnonymousCtx7?: boolean
-  /** Only the public local Claude user setup entry may opt into missing search tool preparation. */
-  readonly searchPreparation?: boolean
   /** Run public T3 Code onboarding, not the internal Claude settings step. */
   readonly t3Workflow?: boolean
   /** Limit setup and undo to one harness. Omitted for legacy callers. */
@@ -189,21 +197,20 @@ export interface SetupOptions {
  * Sets up HolyAgent for the current user: ctx7, the capability choices of the run (written to the
  * HolyAgent config, {@link applyCapabilityChoices}), the Pi packages the config enables in the form
  * in force, the Pi tool settings, a report on browser use (the form, the unmet needs and whether a
- * browser is paired with browse; it changes nothing, {@link reportBrowserUse}) and, at scope `user`,
- * T3 Code's server settings ({@link installPiPackages}, {@link installPiToolSettings} and
- * {@link installT3Settings}; all only when Pi is in use, never in a cloud session), and the required
- * keys of the settings of the chosen scope (`user` unless set; and the git answer, once given); a
- * report on the `rg` and `fd` ({@link prepareSearchToolLines}) comes before the settings lines.
- * Local Windows user setup for Claude can reuse an existing mise to install missing search tools.
- * Every step checks its own result first, and a step that fails does not stop the next one, except
- * that when the capability choices cannot be saved the Pi packages, tool settings and T3 steps are
- * not run, so no package changes without the config that explains it. On a dry run nothing is
- * installed or written, and the lines say what would be. In a claude.ai cloud session ctx7 is
- * installed like anywhere else, and the settings are merged. With `undo` only settings change: the
- * values setup recorded adding are removed from the chosen scope's file and from the Pi tool
- * settings files ({@link undoPiToolSettings}) and T3's ({@link undoT3Settings}); ctx7 and the Pi
- * packages stay installed. A `project` or `local` target that is a symlink is refused with a `!`
- * line and nothing is written to the settings.
+ * browser is paired with browse; it changes nothing, {@link reportBrowserUse}) and, at scope
+ * `user`, T3 Code's server settings ({@link installPiPackages}, {@link installPiToolSettings} and
+ * {@link installT3Settings}; all only when Pi is in use, never in a cloud session), and the
+ * required keys of the settings of the chosen scope (`user` unless set; and the git answer, once
+ * given). Every step checks its own result first, and a step that fails does not stop the next one,
+ * except that when the capability choices cannot be saved the Pi packages, tool settings and T3
+ * steps are not run, so no package changes without the config that explains it. On a dry run
+ * nothing is installed or written, and the lines say what would be. In a claude.ai cloud session
+ * (or with `cloud`) ctx7 is installed like anywhere else and the settings are merged without the
+ * marketplace and plugin entries, which claude.ai syncs itself; a `~` line says so. With `undo`
+ * only settings change: the values setup recorded adding are removed from the chosen scope's file
+ * and from the Pi tool settings files ({@link undoPiToolSettings}) and T3's
+ * ({@link undoT3Settings}); ctx7 and the Pi packages stay installed. A `project` or `local` target
+ * that is a symlink is refused with a `!` line and nothing is written to the settings.
  */
 export const setup = Effect.fn("setup")(function* (sourceEnv: Env, options: SetupOptions) {
   const scope = options.scope ?? "user"
@@ -297,6 +304,7 @@ export const setup = Effect.fn("setup")(function* (sourceEnv: Env, options: Setu
     return { lines, ok: !lines.some((line) => line.startsWith("! ")) } satisfies Report
   }
   const cloud = inCloudSession(env)
+  const cloudSettings = cloud || options.cloud === true
   const piLauncher = {
     cwd: piOptions.cwd,
     ...(piOnly ? { t3Settings: t3SettingsFile(env) } : {}),
@@ -549,26 +557,6 @@ export const setup = Effect.fn("setup")(function* (sourceEnv: Env, options: Setu
               skipped("capabilities: Pi is not in use, so the capability choices were not applied"),
             ]),
           ]),
-    ...(usesStandaloneSearch(env, piUsed, surface)
-      ? [
-          phase(
-            "Search-tool checks",
-            prepareSearchToolLines(
-              env,
-              piOptions.cwd,
-              options.searchPreparation === true &&
-                options.target === "claude" &&
-                scope === "user" &&
-                !cloud &&
-                form.form === "normal"
-                ? options.dryRun
-                  ? "preview"
-                  : "apply"
-                : "check",
-            ),
-          ),
-        ]
-      : []),
     ...(piOnly
       ? []
       : [
@@ -580,8 +568,30 @@ export const setup = Effect.fn("setup")(function* (sourceEnv: Env, options: Setu
                 file,
                 subagentCacheTtl: options.subagentCacheTtl,
                 ...(options.claude === undefined ? {} : { choices: options.claude }),
+                cloud: cloudSettings,
+                shared: scope === "project",
+                reapplyEffort: options.keepEffort !== true,
                 dryRun: options.dryRun,
-              }),
+              }).pipe(
+                Effect.map((lines) =>
+                  cloudSettings
+                    ? [
+                        ...lines.slice(0, 1),
+                        hint(
+                          "cloud: marketplace and plugin entries are not written, because claude.ai installs the plugin",
+                        ),
+                        ...lines.slice(1),
+                      ]
+                    : lines,
+                ),
+                // The user settings decide the compaction of every session, whatever scope ran.
+                Effect.flatMap((lines) =>
+                  compactionOverride(userFiles(env).settings).pipe(
+                    Effect.map((note) => (note === undefined ? lines : [...lines, hint(note)])),
+                    Effect.orElseSucceed(() => lines),
+                  ),
+                ),
+              ),
             ),
           ),
         ]),

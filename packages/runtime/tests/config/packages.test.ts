@@ -2,7 +2,12 @@ import { describe, expect, test } from "bun:test"
 
 import piPins from "../../../core/src/config/pi-packages.json" with { type: "json" }
 import pypiPins from "../../../core/src/config/pypi-packages.json" with { type: "json" }
-import { BROWSE_PACKAGE, FEATURE_PACKAGES } from "../../src/config/capabilities.ts"
+import { commandSpecifier } from "../../../core/src/config/version-range.ts"
+import {
+  BROWSE_PACKAGE,
+  FEATURE_PACKAGES,
+  ZAI_VISION_PACKAGE,
+} from "../../src/config/capabilities.ts"
 import { piPackages, WEB_KIT_PACKAGE } from "../../src/config/packages.ts"
 import {
   PI_PACKAGE_VERSIONS,
@@ -24,25 +29,29 @@ const ALL_NAMES: ReadonlyArray<PiPackageName> = [
   WEB_KIT_PACKAGE,
 ]
 
-/** The source of a package at its pinned release. */
+/** The source of a package at its range, written the shell-safe way (`0.6`, not `^0.6.0`). */
 const pinned = (name: keyof typeof PI_PACKAGE_VERSIONS) =>
-  `npm:${name}@${PI_PACKAGE_VERSIONS[name]}`
+  `npm:${name}@${commandSpecifier(piPins[name])}`
 
 // Exercise the complete package list on a supported platform regardless of the test host.
 const packagesOnLinux = (config: Config) =>
   piPackages(config, undefined, "normal", undefined, "linux-x64")
 
 describe("piPackages", () => {
-  test("the default config loads the provider and every feature's package, each pinned", () => {
+  test("the default config loads the provider and every feature's package, each at its range", () => {
     expect(packagesOnLinux(DEFAULT_CONFIG)).toEqual([
-      `npm:pi-provider-kimi-code@${piPins["pi-provider-kimi-code"]}`,
-      `npm:@tintinweb/pi-subagents@${piPins["@tintinweb/pi-subagents"]}`,
-      `npm:billion-context@${piPins["billion-context"]}`,
-      `npm:@juicesharp/rpiv-todo@${piPins["@juicesharp/rpiv-todo"]}`,
-      `npm:@juicesharp/rpiv-ask-user-question@${piPins["@juicesharp/rpiv-ask-user-question"]}`,
-      `npm:@aliou/pi-processes@${piPins["@aliou/pi-processes"]}`,
-      `npm:@ff-labs/pi-fff@${piPins["@ff-labs/pi-fff"]}`,
+      pinned("pi-provider-kimi-code"),
+      pinned("@tintinweb/pi-subagents"),
+      pinned("billion-context"),
+      pinned("@juicesharp/rpiv-todo"),
+      pinned("@juicesharp/rpiv-ask-user-question"),
+      pinned("@aliou/pi-processes"),
+      pinned("@ff-labs/pi-fff"),
     ])
+    // A source names the line as a prefix, never an exact release or a caret: `pi install` runs
+    // through `cmd.exe` on Windows, which reads a caret as syntax.
+    for (const source of packagesOnLinux(DEFAULT_CONFIG))
+      expect(source).toMatch(/^npm:(?:@[^/@]+\/)?[^/@]+@\d+(?:\.\d+){0,2}$/)
   })
 
   test.each([
@@ -87,7 +96,7 @@ describe("piPackages", () => {
   test("the web mode picks pi-web-kit only when asked for it, the provider offering web tools", () => {
     expect(piPackages(withFeatures({ web: "provider" }))).not.toContain(pinned("pi-web-kit"))
     expect(piPackages(withFeatures({ web: "off" }))).not.toContain(pinned("pi-web-kit"))
-    expect(piPackages(withFeatures({ web: "pi-web-kit" }))).toContain("npm:pi-web-kit@0.5.0")
+    expect(piPackages(withFeatures({ web: "pi-web-kit" }))).toContain(pinned("pi-web-kit"))
   })
 })
 
@@ -107,38 +116,29 @@ describe("piPackages order and pi.enable", () => {
       }),
     ).toEqual([])
   })
-
-  test("pi.enable on loads the provider extension", () => {
-    expect(piPackages(DEFAULT_CONFIG)[0]).toBe(pinned("pi-provider-kimi-code"))
-  })
 })
 
-describe("the pin table", () => {
+describe("the package tables", () => {
   const named = ALL_NAMES.toSorted()
 
-  test("pins exactly the packages the integration can enable and the npm MCP server of browser use (opencode browse), each to an exact stable release", () => {
-    // Pi installs neither: each MCP server runs its package through npx at the pin, so they are in
-    // the table for the updater and in no list of Pi packages.
+  test("name exactly the packages the integration can enable and the npm MCP servers (opencode browse, Z.ai Vision), each at a minimum version", () => {
+    // Pi installs neither: each MCP server runs its package through npx at its range, so they are
+    // in the table for the updater and in no list of Pi packages.
     expect(Object.keys(PI_PACKAGE_VERSIONS).toSorted()).toEqual(
-      [...named, BROWSE_PACKAGE].toSorted(),
+      [...named, BROWSE_PACKAGE, ZAI_VISION_PACKAGE].toSorted(),
     )
     for (const version of Object.values(PI_PACKAGE_VERSIONS))
-      expect(version).toMatch(/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/)
+      expect(version).toMatch(/^\^(?:[1-9]\d*\.0\.0|0\.[1-9]\d*\.0|0\.0\.\d+)$/)
   })
 
-  test("the PyPI table pins browser-use exactly and names nothing Pi installs", () => {
-    expect(PYPI_PACKAGE_VERSIONS).toEqual({ "browser-use": pypiPins["browser-use"] })
-    expect(PYPI_PACKAGE_VERSIONS["browser-use"]).toMatch(
-      /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/,
-    )
+  test("the PyPI table holds browser-use and MiniMax's MCP server at a minimum version and names nothing Pi installs", () => {
+    expect(PYPI_PACKAGE_VERSIONS).toEqual({
+      "browser-use": pypiPins["browser-use"],
+      "minimax-coding-plan-mcp": pypiPins["minimax-coding-plan-mcp"],
+    })
+    for (const version of Object.values(PYPI_PACKAGE_VERSIONS))
+      expect(version).toMatch(/^>=\d+\.\d+\.\d+,<\d+\.\d+\.\d+$/)
     for (const name of Object.keys(PYPI_PACKAGE_VERSIONS))
       expect(Object.keys(PI_PACKAGE_VERSIONS)).not.toContain(name)
-  })
-
-  test("every source piPackages returns reads its version from the table", () => {
-    const everything = withFeatures({ web: "pi-web-kit" })
-    expect(packagesOnLinux(everything).toSorted()).toEqual(
-      named.map((name) => piPackageSource(name)).toSorted(),
-    )
   })
 })

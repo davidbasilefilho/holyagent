@@ -52,6 +52,7 @@ import {
   SCREEN_DESCRIPTION,
 } from "../src/screen.ts"
 import { AGENT_TYPES, SCREEN_SPECIALIST_NAMES, SPECIALIST_NAMES } from "../src/specialists.ts"
+import { generateStandalone } from "../src/standalone.ts"
 import { removeTemporary } from "./temp-folder.ts"
 
 const read = (...path: Array<string>) => readFileSync(join(REPOSITORY, ...path), "utf8")
@@ -63,7 +64,8 @@ const filesBelow = async (path: string): Promise<ReadonlyArray<string>> =>
     .map((file) => toPosix(join(path, file)))
     .toSorted()
 
-const generated = await generate()
+// The package and the standalone skills package, which one build writes together.
+const generated = [...(await generate()), ...(await generateStandalone())]
 const config = await Effect.runPromise(defaultConfig)
 const sourceSkills = (await filesBelow(`${instructionsDirectory(PI_FAMILY)}/skills`)).map((path) =>
   path.slice(`${instructionsDirectory(PI_FAMILY)}/skills/`.length),
@@ -102,7 +104,7 @@ describe("the generated Pi package is in step with its sources", () => {
   })
 
   test("the build is deterministic", async () => {
-    expect(await generate()).toEqual(generated)
+    expect([...(await generate()), ...(await generateStandalone())]).toEqual(generated)
   })
 
   test("generated files carry the note where their format allows one", () => {
@@ -351,7 +353,7 @@ describe("the other families the package carries", () => {
   const expectedAgents = AGENT_TYPES.map((name) => `${name}.md`).toSorted()
 
   test("the package's own agents stay the default family's; others sit below families/", () => {
-    expect(EXTRA_PI_FAMILIES).toEqual(["gpt-6", "gpt-6.2"])
+    expect(EXTRA_PI_FAMILIES).toEqual(["gpt-6", "gpt-6.2", "minimax-m4", "glm-5.4"])
     expect(PI_FAMILY).toBe(DEFAULT_PI_FAMILY)
     expect(PACKAGE_FILES).toContain(FAMILIES_FOLDER)
     expect(names(folder("agents"))).toEqual(expectedAgents)
@@ -374,6 +376,23 @@ describe("the other families the package carries", () => {
     }
   })
 
+  test("every specialist prompt of every family names the FFF tool in Pi's snake_case scheme", () => {
+    const prompts = [
+      ...folder("agents"),
+      ...EXTRA_PI_FAMILIES.flatMap((family) => folder(familyAgents(family))),
+    ]
+    expect(prompts.length).toBe(AGENT_TYPES.length * (EXTRA_PI_FAMILIES.length + 1))
+    // The `tools:` line of an agent file is the package's allowlist and keeps the package's names.
+    for (const { path, content } of prompts) {
+      const body = promptBody(content)
+      expect({ path, snake: body.includes("`fff_multi_grep`") }).toEqual({ path, snake: true })
+      expect({ path, original: body.includes("fff-multi-grep") }).toEqual({
+        path,
+        original: false,
+      })
+    }
+  })
+
   test("a family's prompt is written from that family's sources, not copied from the default's", () => {
     for (const name of SPECIALIST_NAMES) {
       const own = generated.find((file) => file.path === `${DIST_DIRECTORY}/agents/${name}.md`)
@@ -383,7 +402,9 @@ describe("the other families the package carries", () => {
           (file) => file.path === `${DIST_DIRECTORY}/${familyAgents(family)}/${name}.md`,
         )
         expect(gpt?.content, name).toContain(`instructions/${family}/${roleFolder(name)}`)
-        expect(promptBody(gpt?.content ?? ""), name).not.toBe(promptBody(own?.content ?? ""))
+        // MiniMax and GLM start from the default family's text, so most prompts match it.
+        if (family !== "minimax-m4" && family !== "glm-5.4")
+          expect(promptBody(gpt?.content ?? ""), name).not.toBe(promptBody(own?.content ?? ""))
       }
     }
   })
@@ -689,11 +710,18 @@ describe("the extension", () => {
       expect(flags.get("holyagent-native-root")).not.toHaveProperty("default")
       expect(used.toSorted()).toEqual([
         "events.on subagents:completed",
+        "events.on subagents:completed",
+        "events.on subagents:created",
         "events.on subagents:created",
         "events.on subagents:disposed",
+        "events.on subagents:disposed",
+        "events.on subagents:failed",
         "events.on subagents:failed",
         "events.on subagents:ready",
         "events.on subagents:started",
+        "events.on subagents:started",
+        "on after_provider_response",
+        "on agent_settled",
         "on agent_start",
         "on before_agent_start",
         "on before_agent_start",
@@ -704,6 +732,7 @@ describe("the extension", () => {
         "on before_provider_request",
         "on context_with_system",
         "on input",
+        "on input",
         "on message_end",
         "on message_end",
         "on provider_stream_event",
@@ -712,12 +741,15 @@ describe("the extension", () => {
         "on session_compact",
         "on session_shutdown",
         "on session_shutdown",
+        "on session_shutdown",
+        "on session_start",
         "on session_start",
         "on session_start",
         "on session_start",
         "on session_start",
         "on session_tree",
         "on session_tree",
+        "on tool_call",
         "on tool_call",
         "on tool_call",
         "on tool_call",

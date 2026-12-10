@@ -2,7 +2,9 @@ import { join } from "node:path"
 
 import { Effect } from "effect"
 
+import { CLOUD_SETUP_COMMAND } from "../../../core/src/setup/settings.ts"
 import { bundleModule } from "../../../runtime/src/bundle.ts"
+import { CHILD_TOOL_MATCHER } from "../../../runtime/src/cli/cloud-children.ts"
 import { ROUTES } from "../../../runtime/src/domain/route.ts"
 import {
   DESIGN_CORE_PATH,
@@ -30,6 +32,7 @@ import {
   ROOT_PLUGIN_DIRECTORY,
   SKILLS_FOLDER,
 } from "./files.ts"
+import { bundleSplit, CHUNK_FOLDER } from "./split.ts"
 
 /** The marketplace file at the repository root. */
 export const MARKETPLACE_PATH = ".claude-plugin/marketplace.json"
@@ -46,8 +49,13 @@ const SOURCES = `${PLUGIN_DIRECTORY}/src`
 // Private host entry for hooks and the retained plugin setup command.
 const CLI_SOURCE = "packages/runtime/src/cli/main.ts"
 const AGENT_CLI_SOURCE = "packages/runtime/src/cli/agent-main.ts"
-// The entry of the PreToolUse rules hook: it exits outside a cloud session before loading the CLI.
+// The entry of the PreToolUse rules hook: it exits outside a cloud session before loading anything.
 const CLOUD_GATE_SOURCE = "packages/runtime/src/cli/cloud-gate.ts"
+// What the gate starts in a cloud session: the rules hook alone, not the CLI. The prompt hook of the
+// rules runs it directly.
+const ROOT_RULES_SOURCE = "packages/runtime/src/cli/root-rules-main.ts"
+// The entry of the hooks that read the project: the hook commands of the CLI, without the rest.
+const HOOK_SOURCE = "packages/runtime/src/cli/hook-main.ts"
 // The entry of the PreToolUse workflow hook: the same answer as the CLI's, with only what it needs.
 const WORKFLOW_HOOK_SOURCE = "packages/runtime/src/cli/workflow-main.ts"
 
@@ -144,7 +152,7 @@ const SCRIPTS = "${CLAUDE_PLUGIN_ROOT}/scripts"
 const hookCommand = (
   name: string,
   extra: Readonly<Record<string, unknown>> = {},
-  script = "holyagent.js",
+  script = "hook.js",
 ) => ({
   type: "command",
   command: "bun",
@@ -191,16 +199,19 @@ export const RULES_GATE_SKIPPED_TOOLS: ReadonlyArray<string> = [
 export const RULES_GATE_MATCHER = `^(?!(?:${RULES_GATE_SKIPPED_TOOLS.join("|")})$)`
 
 /**
- * The four hooks. The session hook adds the state of the project (and, after a resume or
- * compaction, the reconcile result). The rules hook, on the first prompt of a main thread that did
- * not get the rules at its start (the session hook's output can arrive late or never), adds them
- * once; in a claude.ai cloud session, where the plugin's hooks can join after the first prompt, it
- * also runs before each tool that can act (the matcher leaves out the read-only ones), through the
- * gate that exits elsewhere without loading the CLI. Specialists already receive the
- * version-control rules in their agent file. The workflow hook runs `onFailure: block`, because a
- * failure there would let an unvetted workflow through unexamined. The PostToolUse hook records the
- * agent of a dispatched launch, runs only for the Agent tool, and reports its own failures to the
- * root as context, since it authorizes nothing.
+ * The six hooks. The session hook adds the state of the project (and, after a resume or compaction,
+ * the reconcile result). The rules hook, on the first prompt of a main thread that did not get the
+ * rules at its start (the session hook's output can arrive late or never), adds them once; in a
+ * claude.ai cloud session, where the plugin's hooks can join after the first prompt, it also runs
+ * before each tool that can act (the matcher leaves out the read-only ones), through the gate that
+ * exits elsewhere without loading the CLI. Specialists already receive the version-control rules in
+ * their agent file. The workflow hook runs `onFailure: block`, because a failure there would let an
+ * unvetted workflow through unexamined. The PostToolUse hook for Agent records the agent of a
+ * dispatched launch and reports its own failures to the root as context, since it authorizes
+ * nothing; the one for the host's cloud-session tools notes each child cloud session the root
+ * creates, and says nothing, so the Stop hook can wait for it. The Stop hook reminds the root of
+ * the Assignments its session left Running, only when the host reports nothing running; it blocks
+ * nothing and a failure in it is silent, so it has no `onFailure`.
  */
 const hooks = (): GeneratedFile => ({
   path: inPlugin("hooks/hooks.json"),
@@ -212,7 +223,7 @@ const hooks = (): GeneratedFile => ({
           hooks: [hookCommand("session-start")],
         },
       ],
-      UserPromptSubmit: [{ hooks: [hookCommand("root-rules")] }],
+      UserPromptSubmit: [{ hooks: [hookCommand("root-rules", {}, "root-rules.js")] }],
       PreToolUse: [
         {
           matcher: "Workflow",
@@ -223,7 +234,11 @@ const hooks = (): GeneratedFile => ({
           hooks: [hookCommand("root-rules", {}, "cloud-gate.js")],
         },
       ],
-      PostToolUse: [{ matcher: "Agent", hooks: [hookCommand("agent-launch")] }],
+      PostToolUse: [
+        { matcher: "Agent", hooks: [hookCommand("agent-launch")] },
+        { matcher: CHILD_TOOL_MATCHER, hooks: [hookCommand("cloud-child")] },
+      ],
+      Stop: [{ hooks: [hookCommand("stop-reminder")] }],
     },
   }),
 })
@@ -241,7 +256,10 @@ const setupSkill = async (): Promise<ReadonlyArray<GeneratedFile>> => {
   return [
     {
       path: inPlugin(`${SKILLS_FOLDER}/setup/SKILL.md`),
-      content: noteInFrontmatter(await readSource(source), source),
+      content: noteInFrontmatter(
+        (await readSource(source)).replaceAll("{{CLOUD_SETUP_COMMAND}}", CLOUD_SETUP_COMMAND),
+        source,
+      ),
     },
   ]
 }
@@ -272,16 +290,14 @@ const skills = (files: ReadonlyArray<SkillFile>): ReadonlyArray<GeneratedFile> =
  * installing one never brings the root or its state along. The marketplace lists these plugins
  * after the root plugin.
  */
-const categoryPlugins = async (
-  files: ReadonlyArray<SkillFile>,
-): Promise<{
+const categoryPlugins = async (): Promise<{
   readonly plugins: ReadonlyArray<Plugin>
   readonly files: ReadonlyArray<GeneratedFile>
 }> => {
   const categories = await Effect.runPromise(skillCategories())
   if (categories.some(({ name }) => name === PLUGIN_NAME))
     throw new Error(`a skill category cannot share the root plugin's name: ${PLUGIN_NAME}`)
-  const own = await Effect.runPromise(standaloneSkillFiles(files))
+  const own = await Effect.runPromise(standaloneSkillFiles("claude-5.5", generatedNote))
   const categoryOf = (skill: string): string =>
     categories.find(({ skills: members }) => members.includes(skill))?.name ?? ""
   return {
@@ -305,6 +321,20 @@ const bundle = (source: string): Promise<string> =>
     }),
   )
 
+/**
+ * The agent CLI as an entry and the chunks it loads on demand (see {@link bundleSplit}): the Codex
+ * cloud setup that its help lists keeps the setup screen out of every start.
+ */
+const agentCli = async (): Promise<ReadonlyArray<GeneratedFile>> => {
+  const { entry, chunks } = await Effect.runPromise(
+    bundleSplit(join(REPOSITORY, AGENT_CLI_SOURCE), generatedNote(AGENT_CLI_SOURCE)),
+  )
+  return [
+    { path: inPlugin("scripts/holyagent-cli.js"), content: entry },
+    ...chunks.map(({ path, content }) => ({ path: inPlugin(`scripts/${path}`), content })),
+  ]
+}
+
 const scripts = async (): Promise<ReadonlyArray<GeneratedFile>> => {
   const [shebang = "", ...wrapper] = (await readSource(`${SOURCES}/wrapper.sh`)).split("\n")
   const toml = await readSource(`${SOURCES}/empty-bunfig.toml`)
@@ -314,13 +344,16 @@ const scripts = async (): Promise<ReadonlyArray<GeneratedFile>> => {
       content: [shebang, `# ${generatedNote(`${SOURCES}/wrapper.sh`)}`, ...wrapper].join("\n"),
       executable: true,
     },
-    {
-      path: inPlugin("scripts/empty-bunfig.toml"),
+    // A chunk finds the empty config in its own folder, as the entries do in theirs.
+    ...["scripts/empty-bunfig.toml", `scripts/${CHUNK_FOLDER}/empty-bunfig.toml`].map((path) => ({
+      path: inPlugin(path),
       content: `# ${generatedNote(`${SOURCES}/empty-bunfig.toml`)}\n${toml}`,
-    },
+    })),
     { path: inPlugin("scripts/holyagent.js"), content: await bundle(CLI_SOURCE) },
-    { path: inPlugin("scripts/holyagent-cli.js"), content: await bundle(AGENT_CLI_SOURCE) },
+    ...(await agentCli()),
+    { path: inPlugin("scripts/hook.js"), content: await bundle(HOOK_SOURCE) },
     { path: inPlugin("scripts/cloud-gate.js"), content: await bundle(CLOUD_GATE_SOURCE) },
+    { path: inPlugin("scripts/root-rules.js"), content: await bundle(ROOT_RULES_SOURCE) },
     { path: inPlugin("scripts/workflow-hook.js"), content: await bundle(WORKFLOW_HOOK_SOURCE) },
     {
       path: inPlugin(`scripts/${TUI_BUNDLE}`),
@@ -332,7 +365,7 @@ const scripts = async (): Promise<ReadonlyArray<GeneratedFile>> => {
 /** Every generated file, in path order. The same sources always give the same files. */
 export const generate = async (): Promise<ReadonlyArray<GeneratedFile>> => {
   const owned = await ownedSkills()
-  const categories = await categoryPlugins(owned)
+  const categories = await categoryPlugins()
   return [
     ...manifests(categories.plugins),
     hooks(),

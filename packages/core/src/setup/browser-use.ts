@@ -9,6 +9,7 @@ import {
   serversWithheld,
   unavailableIn,
 } from "../config/capabilities.ts"
+import { enabledPiProviders } from "../pi/provider.ts"
 import { fileSystem } from "../ports/filesystem.ts"
 import { describeBrowseState, readBrowseState } from "./browse.ts"
 import { findChromiumWith } from "./chromium.ts"
@@ -132,7 +133,7 @@ export const reportBrowserUse = Effect.fn("reportBrowserUse")(function* (
       ? headlessBrowserRoute(config, piExecutionSurface(env, options.surface))
       : undefined
   const reporting = enabledCapabilities(config.pi.features, {
-    provider: config.pi.provider,
+    providers: enabledPiProviders(config),
   }).filter(
     (capability) =>
       capability.feature === "browserUse" &&

@@ -5,6 +5,15 @@ import type { Intent } from "../src/domain/intent.ts"
 import type { Project } from "../src/domain/project.ts"
 import type { SpecialistEntry } from "../src/domain/specialists.ts"
 
+/**
+ * The environment entry that keeps a spawned CLI or hook from recording telemetry into the
+ * developer's real data folder. Every spawn that builds its own environment spreads it; this module
+ * also sets it in the test process, so a child that inherits the environment gets it too. The
+ * telemetry tests set it to `on` themselves.
+ */
+export const TELEMETRY_OFF: Readonly<Record<string, string>> = { HOLYAGENT_TELEMETRY: "off" }
+Object.assign(process.env, TELEMETRY_OFF)
+
 /** A fixed instant every fixture is relative to. */
 export const NOW = "2026-01-02T12:00:00.000Z"
 
@@ -57,7 +66,7 @@ export const assignment = (over: Partial<Assignment> = {}): Assignment => ({
 export const running = (over: Partial<Assignment> = {}): Assignment =>
   assignment({
     state: "Running",
-    specialist: { agentId: "agent-1", model: "sonnet", effort: "high", startedAt: NOW },
+    specialist: { agentId: "agent-1", model: "sonnet", effort: "xhigh", startedAt: NOW },
     ...over,
   })
 
@@ -68,7 +77,7 @@ export const succeeded = (over: Partial<Assignment> = {}, accepted?: number): As
     specialist: {
       agentId: "agent-1",
       model: "sonnet",
-      effort: "high",
+      effort: "xhigh",
       startedAt: NOW,
       finishedAt: after(5),
     },
@@ -97,7 +106,7 @@ export const entry = (over: Partial<SpecialistEntry> = {}): SpecialistEntry => (
   agentId: "agent-1",
   roleTask: "Worker.implementation",
   model: "sonnet",
-  effort: "high",
+  effort: "xhigh",
   assignments: ["assignment-old"],
   related: [],
   paths: ["src/a.ts"],
@@ -112,3 +121,17 @@ export const ok = <A, E>(effect: Effect.Effect<A, E>): A => Effect.runSync(effec
 
 /** Runs a transition that must be refused and returns the tagged error. */
 export const refused = <A, E>(effect: Effect.Effect<A, E>): E => Effect.runSync(Effect.flip(effect))
+
+/** The reference files of `hillclimb`, which its body loads only when their domain applies. */
+export const HILLCLIMB_REFERENCES = [
+  "building",
+  "evidence",
+  "exploration",
+  "factual-written",
+  "history-evals",
+  "performance",
+  "qualities",
+  "security-operational",
+  "unblock",
+  "visual",
+]

@@ -68,7 +68,7 @@ const seed = () =>
   ).pipe(Effect.provideService(WorkTree, root))
 
 const assignmentPathOf =
-  "intents/parse-everything-intent-aaa/assignments/worker-implementation-build-the-parser-assignment-bbb.json"
+  "intents/parse-everything-aaa/assignments/worker-implementation-build-the-parser-bbb.json"
 
 /** Every file under the state folder with its content, so a test can see that nothing moved. */
 const snapshot = async (): Promise<Record<string, string>> => {
@@ -114,17 +114,15 @@ describe("state store", () => {
       readState(directory).pipe(Effect.provideService(WorkTree, `${root}-other`)),
     )
     expect(other.activeIntent).toBeUndefined()
-    expect(await files(directory)).toContain("intents/parse-everything-intent-aaa/intent.json")
+    expect(await files(directory)).toContain("intents/parse-everything-aaa/intent.json")
     expect(await files(directory)).toContain(
-      "intents/parse-everything-intent-aaa/assignments/worker-implementation-build-the-parser-assignment-bbb.json",
+      "intents/parse-everything-aaa/assignments/worker-implementation-build-the-parser-bbb.json",
     )
   })
 
   test("files have stable key order and a trailing newline", async () => {
     await Effect.runPromise(seed())
-    const text = await Bun.file(
-      join(directory, "intents/parse-everything-intent-aaa/intent.json"),
-    ).text()
+    const text = await Bun.file(join(directory, "intents/parse-everything-aaa/intent.json")).text()
     expect(text.endsWith("}\n")).toBe(true)
     expect(Object.keys(JSON.parse(text) as Record<string, unknown>)).toEqual([
       "id",
@@ -393,12 +391,11 @@ describe("loading validates and names the file", () => {
     return { path, error: await Effect.runPromise(Effect.flip(readState(directory))) }
   }
   const assignmentPath =
-    "intents/parse-everything-intent-aaa/assignments/worker-implementation-build-the-parser-assignment-bbb.json"
+    "intents/parse-everything-aaa/assignments/worker-implementation-build-the-parser-bbb.json"
 
   test("an unknown key is reported with the file", async () => {
-    const { path, error } = await corrupt(
-      "intents/parse-everything-intent-aaa/intent.json",
-      (text) => text.replace('"revision": 1', '"revision": 1,\n  "extra": true'),
+    const { path, error } = await corrupt("intents/parse-everything-aaa/intent.json", (text) =>
+      text.replace('"revision": 1', '"revision": 1,\n  "extra": true'),
     )
     expect(error).toMatchObject({ _tag: "CorruptRecord", path })
   })
@@ -418,7 +415,7 @@ describe("loading validates and names the file", () => {
   test("a record outside the path its fields name is reported, not silently duplicated", async () => {
     await Effect.runPromise(seed())
     const from = join(directory, assignmentPath)
-    const to = join(directory, "intents/parse-everything-intent-aaa/assignments/renamed.json")
+    const to = join(directory, "intents/parse-everything-aaa/assignments/renamed.json")
     await Bun.write(to, await Bun.file(from).text())
     await rm(from)
     const error = await Effect.runPromise(Effect.flip(readState(directory)))
@@ -444,7 +441,7 @@ describe("loading the open Intents only", () => {
         ),
       ),
     )
-    const closedAssignments = join(directory, "intents/old-work-intent-ccc/assignments")
+    const closedAssignments = join(directory, "intents/old-work-ccc/assignments")
     await mkdir(closedAssignments, { recursive: true })
     await Bun.write(join(closedAssignments, "broken.json"), "{")
 
@@ -457,7 +454,7 @@ describe("loading the open Intents only", () => {
   test("checks what it reads as strictly as a full load", async () => {
     await Effect.runPromise(seed())
     const from = join(directory, assignmentPathOf)
-    const to = join(directory, "intents/parse-everything-intent-aaa/assignments/renamed.json")
+    const to = join(directory, "intents/parse-everything-aaa/assignments/renamed.json")
     await Bun.write(to, await Bun.file(from).text())
     await rm(from)
     const error = await Effect.runPromise(Effect.flip(loadOpenProject(directory)))

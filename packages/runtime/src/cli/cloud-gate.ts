@@ -2,12 +2,12 @@
 import { inCloudSession } from "../vcs/identity.ts"
 
 // The entry of the `PreToolUse` hook of the root rules. Only a claude.ai cloud session needs that
-// hook, where the plugin's hooks can join after the first prompt, so everywhere else this exits at
-// once and the host never pays to load the CLI bundle for each tool call. In a cloud session the
-// bundle runs as it would have been started directly, with the arguments that follow this file.
-// `hook root-rules` makes the same check for itself, so the gate only saves the time.
+// hook, where the plugin's hooks can join after the first prompt, so everywhere else this exits
+// before it loads anything: a tool call there costs a bare start. In a cloud session the hook runs
+// before every tool that acts, so it starts `root-rules.js`, which holds only what the rules need,
+// not the CLI; under load a slow start is a hook that the host's ten second limit skips.
 if (inCloudSession(process.env)) {
-  // A computed specifier, so the bundler leaves it alone: `holyagent.js` is the sibling file of
+  // A computed specifier, so the bundler leaves it alone: `root-rules.js` is the sibling file of
   // the plugin, not part of this entry.
-  await import(new URL("./holyagent.js", import.meta.url).href)
+  await import(new URL("./root-rules.js", import.meta.url).href)
 }

@@ -19,6 +19,13 @@ export const PACKAGE_DIRECTORY = "packages/integrations/pi"
 /** The built Pi package that Pi loads, relative to the repository root. */
 export const DIST_DIRECTORY = `${PACKAGE_DIRECTORY}/dist`
 
+/**
+ * The built standalone skills package, relative to the repository root: the standalone skills of
+ * every category with no extension, agents, prompts or scripts, published beside the package in
+ * {@link DIST_DIRECTORY}.
+ */
+export const STANDALONE_DIRECTORY = `${PACKAGE_DIRECTORY}/dist-standalone`
+
 /** The generator and the extension source, relative to the repository root. */
 export const SOURCES = `${PACKAGE_DIRECTORY}/src`
 

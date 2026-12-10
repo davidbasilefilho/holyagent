@@ -1,0 +1,3 @@
+[test]
+# Tests dispatch several writers and must not depend on how busy the machine running them is.
+preload = ["./scripts/test-setup.ts"]

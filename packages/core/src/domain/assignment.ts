@@ -16,6 +16,7 @@ import { decodeInput } from "./input.ts"
 import { OwnershipPath, ownershipProblem } from "./paths.ts"
 import { Revision, Text, TextList, Timestamp } from "./primitives.ts"
 import { type Change, findIntent, type Project, requireLive, requireOpen } from "./project.ts"
+import { Snooze } from "./reminder.ts"
 import { Effort, IntendedLaunch, isWriter, Model, RoleTask } from "./route.ts"
 import { Slug, slugOf } from "./slug.ts"
 
@@ -70,9 +71,10 @@ export const Specialist = Schema.Struct({
   startedAt: Timestamp,
   finishedAt: Schema.optionalKey(Timestamp),
   /**
-   * The key of the work tree it was dispatched from. The ownership of paths is exclusive within a
-   * work tree only, since two work trees hold separate copies of the files; an Assignment
-   * dispatched without one (an older record) counts for every work tree.
+   * The work tree it was dispatched from: its key, followed by `@` and its top folder when that is
+   * known (see `workTreeValue`). The ownership of paths is exclusive within a work tree only, since
+   * two work trees hold separate copies of the files; an Assignment dispatched without one (an
+   * older record) counts for every work tree. It is kept in the clone's local files.
    */
   workTree: Schema.optionalKey(Text),
 })
@@ -150,6 +152,8 @@ const fields = {
   specialist: Schema.optionalKey(Specialist),
   result: Schema.optionalKey(Text),
   acceptance: Schema.optionalKey(Acceptance),
+  /** The user's approved snooze of the end-of-work reminder; absent when there is none. */
+  snooze: Schema.optionalKey(Snooze),
   createdAt: Timestamp,
 }
 

@@ -33,7 +33,11 @@ import {
   uvxServerArgs,
 } from "../../src/config/capabilities.ts"
 import { piPackages } from "../../src/config/packages.ts"
-import { PI_PACKAGE_VERSIONS, piPackageSource } from "../../src/config/pi-packages.ts"
+import {
+  PI_PACKAGE_VERSIONS,
+  piPackageSource,
+  piPackageSpecifier,
+} from "../../src/config/pi-packages.ts"
 import { PYPI_PACKAGE_VERSIONS } from "../../src/config/pypi-packages.ts"
 import { Config, ConfigFile } from "../../src/config/schema.ts"
 import { toolSettings } from "../../src/pi/tools.ts"
@@ -103,11 +107,13 @@ describe("the capability registry", () => {
     for (const capability of CAPABILITIES) expect(capability.name).toMatch(/^[a-z]+(-[a-z]+)*$/)
   })
 
-  test("every package an entry names is a pin of pi-packages.json, and the registry holds no version", async () => {
+  test("every package an entry names has a minimum version in pi-packages.json, and the registry holds no version", async () => {
     for (const capability of CAPABILITIES)
       for (const form of ["headless", "normal"] as const)
         for (const name of capabilityPackages({ [capability.feature]: true }, form))
-          expect(PI_PACKAGE_VERSIONS[name]).toMatch(/^\d+\.\d+\.\d+$/)
+          expect(PI_PACKAGE_VERSIONS[name]).toMatch(
+            /^\^(?:[1-9]\d*\.0\.0|0\.[1-9]\d*\.0|0\.0\.\d+)$/,
+          )
     const source = await Bun.file(
       join(import.meta.dir, "..", "..", "src", "config", "capabilities.ts"),
     ).text()
@@ -135,7 +141,7 @@ describe("the capability registry", () => {
     expect(file).toEqual(written)
     const config = await Effect.runPromise(Schema.decodeUnknownEffect(Config)(written))
     // Only the keys a later release added (the Codex provider's Luna Reserve, context_management and auto-review,
-    // the just-bash shell, fff and browser use) take their default.
+    // the just-bash shell, fff, browser use and the MiniMax and Z.ai MCP servers) take their default.
     expect(config.pi.features).toEqual({
       ...written.pi.features,
       lunaReserve: true,
@@ -144,6 +150,8 @@ describe("the capability registry", () => {
       justBash: true,
       fff: true,
       browserUse: true,
+      minimaxMcp: true,
+      zaiMcp: true,
     })
     const unknown = Schema.decodeUnknownEffect(ConfigFile, { onExcessProperty: "error" })({
       pi: { features: { notACapability: true } },
@@ -224,8 +232,9 @@ describe("the fff capability", () => {
   const fff = CAPABILITIES.find((capability) => capability.name === "fff")
   const source = piPackageSource("@ff-labs/pi-fff")
 
-  test("loads @ff-labs/pi-fff at its exact pin in both forms, behind the pi.features.fff switch, on by default", () => {
-    expect(source).toBe("npm:@ff-labs/pi-fff@0.11.0")
+  test("loads @ff-labs/pi-fff at its range in both forms, behind the pi.features.fff switch, on by default", () => {
+    expect(source).toBe(`npm:@ff-labs/pi-fff@${piPackageSpecifier("@ff-labs/pi-fff")}`)
+    expect(source).not.toContain("^")
     expect(fff?.feature).toBe("fff")
     expect(fff?.defaultOn).toBe(true)
     expect(piPackages(DEFAULT_CONFIG, undefined, "normal")).toContain(source)
@@ -343,7 +352,7 @@ describe("the browser-use capability entry", () => {
     expect(DEFAULT_CONFIG.pi.features.browserUse).toBe(true)
   })
 
-  test("the headless server is browser-use at an exact PyPI pin, run by uvx with no uv config and the public index", () => {
+  test("the headless server is browser-use at its PyPI range, run by uvx with no uv config and the public index", () => {
     expect(PYPI_PACKAGE_VERSIONS[BROWSER_USE_PACKAGE]).toBe(pypiPins["browser-use"])
     expect(PYPI_INDEX).toBe("https://pypi.org/simple")
     expect(BROWSER_USE_MCP_SERVER).toEqual({
@@ -354,12 +363,14 @@ describe("the browser-use capability entry", () => {
         "--default-index",
         "https://pypi.org/simple",
         "--from",
-        `browser-use==${pypiPins["browser-use"]}`,
+        `browser-use${pypiPins["browser-use"]}`,
         "browser-use",
         "--cli-mcp",
       ],
       launchesChromium: true,
     })
+    // One argument with both bounds, and no `==` that would pin a release.
+    expect(pypiPins["browser-use"]).toMatch(/^>=\d+\.\d+\.\d+,<\d+\.\d+\.\d+$/)
     expect(BROWSER_SERVER_COMMAND).toBe("browser-server")
   })
 
@@ -371,7 +382,7 @@ describe("the browser-use capability entry", () => {
     ).toEqual(["--default-index", PYPI_INDEX])
     expect(args.slice(args.indexOf("--from"))).toEqual([
       "--from",
-      `browser-use==${PYPI_PACKAGE_VERSIONS["browser-use"]}`,
+      `browser-use${PYPI_PACKAGE_VERSIONS["browser-use"]}`,
       "browser-use",
       "--cli-mcp",
       "--extra",
@@ -401,9 +412,12 @@ describe("the browser-use capability entry", () => {
     expect(npxServerArgs("pi-web-kit", ["x"])).toEqual([
       "--registry=https://registry.npmjs.org/",
       "-y",
-      `pi-web-kit@${PI_PACKAGE_VERSIONS["pi-web-kit"]}`,
+      `pi-web-kit@${piPackageSpecifier("pi-web-kit")}`,
       "x",
     ])
+    // A caret is not safe in a command line a `.cmd` launcher reads, so the range is written as
+    // the prefix npx reads as the same interval.
+    expect(npxServerArgs("pi-web-kit", [])).not.toContainEqual(expect.stringContaining("^"))
   })
 
   test("needs npx, a graphical session and Node.js in the normal form, and uvx and a Chromium in the headless one", () => {

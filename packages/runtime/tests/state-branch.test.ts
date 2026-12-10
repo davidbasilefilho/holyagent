@@ -101,6 +101,9 @@ const holy = (dir: string, argv: ReadonlyArray<string>, stdin?: unknown) =>
 const createIntent = async (dir: string, objective: string) =>
   String(toon(await holy(dir, ["intent", "create"], { objective })).id)
 
+/** An id as it appears in a state file name: without the kind prefix (see docs/state.md). */
+const bare = (id: string) => id.replace(/^(?:intent|assignment|branch|pull)-/, "")
+
 const planAssignment = async (dir: string, objective: string, path: string) =>
   String(
     toon(
@@ -382,6 +385,87 @@ describe("the state branch", () => {
     }
   })
 
+  test("the brief names the work tree and branch the dispatch ran from and gives absolute ownership paths", async () => {
+    const dir = await seeded.create()
+    await createIntent(dir, "Ship the parser")
+    const tree = join(await scratch("holyagent-worktree-"), "tree")
+    await sh(dir, ["git", "worktree", "add", "-q", "-b", "feature", tree])
+    const id = await planAssignment(dir, "Build the parser", "src/parser.ts")
+
+    const started = await holy(tree, ["assignment", "dispatch"], { id })
+    expect(started.code).toBe(0)
+    const briefPath = /at (.+?\.md) with/.exec(started.stdout)?.[1]
+    expect(briefPath).toBeDefined()
+    const brief = await readFile(briefPath ?? "", "utf8")
+    const root = fromGitPath((await sh(tree, ["git", "rev-parse", "--show-toplevel"])).trim())
+    expect(brief).toContain(
+      `Work tree: ${root} (branch feature). This is the only place to read, edit and run commands`,
+    )
+    expect(brief).toContain(`- ${join(root, "src", "parser.ts")}`)
+    expect(brief).not.toContain("- src/parser.ts")
+    // The primary checkout is another tree: its path is not a place to work.
+    expect(brief).not.toContain(dir)
+  })
+
+  test("a dispatch over the writer budget stays Ready and says what to wait for; raising the budget starts it", async () => {
+    const dir = await seeded.create()
+    await createIntent(dir, "Ship the parser")
+    const first = await planAssignment(dir, "Build the parser", "src/parser.ts")
+    const second = await planAssignment(dir, "Build the lexer", "src/lexer.ts")
+    const pinned = (budget: string) => ({ HOLYAGENT_WRITER_BUDGET: budget })
+    const dispatchWith = (id: string, budget: string) =>
+      vcs(dir, ["assignment", "dispatch"], fakeGitHub({}).layer, { id }, pinned(budget))
+    expect((await dispatchWith(first, "1")).code).toBe(0)
+
+    const held = await dispatchWith(second, "1")
+    expect(held.code).toBe(3)
+    expect(held.stderr).toContain("OverBudget")
+    expect(held.stderr).toContain("stays Ready")
+    expect(held.stderr).toContain("HOLYAGENT_WRITER_BUDGET")
+    expect(held.stderr).toContain("a Running writer to close")
+    const shown = await holy(dir, ["assignment", "show", second])
+    expect(shown.stdout).toContain("Ready")
+    // The shared state holds no number of this machine.
+    const state = join(await stateTree(dir), ".holyagent")
+    for (const name of await readdir(state, { recursive: true })) {
+      const file = join(state, name)
+      if (!(await stat(file)).isFile()) continue
+      expect(await readFile(file, "utf8")).not.toMatch(/GiB|load average|HOLYAGENT_WRITER_BUDGET/)
+    }
+
+    // Any session can dispatch it once the budget allows.
+    expect((await dispatchWith(second, "2")).code).toBe(0)
+  })
+
+  test("a new draft dispatched over the writer budget is kept Ready under the id the refusal names", async () => {
+    const dir = await seeded.create()
+    await createIntent(dir, "Ship the parser")
+    const first = await planAssignment(dir, "Build the parser", "src/parser.ts")
+    const pinned = (budget: string) => ({ HOLYAGENT_WRITER_BUDGET: budget })
+    const dispatchWith = (input: object, budget: string) =>
+      vcs(dir, ["assignment", "dispatch"], fakeGitHub({}).layer, input, pinned(budget))
+    expect((await dispatchWith({ id: first }, "1")).code).toBe(0)
+
+    const held = await dispatchWith(
+      {
+        roleTask: "Worker.implementation",
+        objective: "Build the lexer",
+        criteria: [{ text: "works", blocking: true, dimension: "behavior" }],
+        evidence: ["tests"],
+        ownershipPaths: ["src/lexer.ts"],
+      },
+      "1",
+    )
+    expect(held.code).toBe(3)
+    const named = /(assignment-[a-z0-9-]+) stays Ready/.exec(held.stderr)?.[1]
+    expect(named).toBeDefined()
+    // The id in the refusal exists, Ready, so a later dispatch by id starts it.
+    expect((await holy(dir, ["assignment", "show", String(named)])).stdout).toContain("Ready")
+    const later = await dispatchWith({ id: String(named) }, "2")
+    expect(later.code).toBe(0)
+    expect((await holy(dir, ["assignment", "show", String(named)])).stdout).toContain("Running")
+  })
+
   test("the work tree of a Running writer is kept in the clone's local files, not in the shared record", async () => {
     const dir = await seeded.create()
     await createIntent(dir, "Ship the parser")
@@ -389,7 +473,7 @@ describe("the state branch", () => {
     await holy(dir, ["assignment", "dispatch"], { id })
     const state = join(await stateTree(dir), ".holyagent")
     const file = (await readdir(join(state, "intents"), { recursive: true })).find(
-      (name) => name.endsWith(".json") && name.includes("assignments") && name.includes(id),
+      (name) => name.endsWith(".json") && name.includes("assignments") && name.includes(bare(id)),
     )
 
     // An older plugin refuses a key it does not know, so the record must not carry one.
@@ -774,6 +858,26 @@ describe("the fetch of the remote state branch", () => {
       expect(calls).toEqual([])
       expect(killed).toEqual(["SIGKILL"])
     })
+
+    test.skipIf(process.platform === "win32")(
+      "on Windows the tree kill runs the system taskkill.exe, never a taskkill found by name",
+      async () => {
+        const dir = await scratch("holyagent-taskkill-")
+        const marker = join(dir, "ran")
+        const planted = join(dir, "taskkill")
+        await Bun.write(planted, `#!/bin/sh\ntouch "${marker}"\n`)
+        await $`chmod +x ${planted}`
+        const saved = process.env["PATH"]
+        process.env["PATH"] = `${dir}:${saved ?? ""}`
+        try {
+          await Effect.runPromise(killGroup({ pid: 2_000_000_000, kill: () => undefined }, "win32"))
+        } finally {
+          process.env["PATH"] = saved
+        }
+
+        expect(await Bun.file(marker).exists()).toBe(false)
+      },
+    )
   })
 
   test("a fetch killed at its timeout leaves no helper process running", async () => {
@@ -835,7 +939,7 @@ describe("a base branch that ignores the state folder", () => {
     const intent = await createIntent(dir, "Ship the parser")
 
     const tracked = lines(await sh(dir, ["git", "ls-tree", "-r", "--name-only", STATE]))
-    expect(tracked.some((path) => path.includes(`${intent}`))).toBe(true)
+    expect(tracked.some((path) => path.includes(bare(intent)))).toBe(true)
     expect(tracked.some((path) => path.startsWith(".holyagent/local/"))).toBe(false)
     expect(await sh(dir, ["git", "show", "main:.gitignore"])).toBe("/.holyagent/\n")
     expect(await sh(dir, ["git", "status", "--porcelain"])).toBe("")
@@ -856,8 +960,8 @@ describe("a base branch that ignores the state folder", () => {
     const second = await createIntent(dir, "Ship the lexer")
 
     const tracked = lines(await sh(dir, ["git", "ls-tree", "-r", "--name-only", STATE]))
-    expect(tracked.some((path) => path.includes(`${first}/intent.json`))).toBe(true)
-    expect(tracked.some((path) => path.includes(`${second}/intent.json`))).toBe(true)
+    expect(tracked.some((path) => path.includes(`${bare(first)}/intent.json`))).toBe(true)
+    expect(tracked.some((path) => path.includes(`${bare(second)}/intent.json`))).toBe(true)
     for (const stray of ["scratch.txt", "notes.json", "draft.tmp", ".holyagent/.gitignore"])
       expect({ stray, committed: tracked.some((path) => path.endsWith(stray)) }).toEqual({
         stray,
@@ -903,7 +1007,7 @@ describe("the first commit on a state branch that tracks nothing yet", () => {
     ) as { id: string }
 
     const tracked = lines(await sh(dir, ["git", "ls-tree", "-r", "--name-only", STATE]))
-    expect(tracked.some((path) => path.endsWith(`${created.id}/intent.json`))).toBe(true)
+    expect(tracked.some((path) => path.endsWith(`${bare(created.id)}/intent.json`))).toBe(true)
   })
 })
 
@@ -957,7 +1061,7 @@ describe("staging the state files of a long history", () => {
       // The new record was still staged and committed.
       const tracked = lines(await sh(dir, ["git", "ls-tree", "-r", "--name-only", STATE]))
       expect(tracked.filter((path) => path.includes("/assignments/"))).toHaveLength(7)
-      expect(tracked.some((path) => path.includes(created.id))).toBe(true)
+      expect(tracked.some((path) => path.includes(bare(created.id)))).toBe(true)
       expect(await sh(await stateTree(dir), ["git", "status", "--porcelain"])).toBe("")
     },
   )

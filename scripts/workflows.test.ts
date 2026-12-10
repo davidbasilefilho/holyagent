@@ -1,7 +1,18 @@
 import { describe, expect, test } from "bun:test"
-import { mkdirSync, mkdtempSync as createTemp, readdirSync, readFileSync, rmSync } from "node:fs"
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync as createTemp,
+  readdirSync,
+  readFileSync,
+  rmSync,
+} from "node:fs"
 import { tmpdir } from "node:os"
 import { join, relative } from "node:path"
+
+import { publicationAttempts } from "./dev-prerelease-recovery.ts"
+import { previewPackages } from "./npm-preview.ts"
+import { OS_SENSITIVE_LIST, parseOsSensitiveList } from "./test-os.ts"
 
 // Refuse fixtures under an existing repository, even when the system temp directory is overridden.
 const mkdtempSync = (prefix: string) => {
@@ -61,12 +72,6 @@ const usesLines = (text: string): Array<{ value: string; comment: string }> =>
 const isLocal = (uses: string) => uses.startsWith("./")
 
 describe("the workflows", () => {
-  test("the repository has the workflows the release flow needs", () => {
-    const present = files()
-    for (const name of ["validation", "publish", "stable", "dev"])
-      expect(present).toContain(`.github/workflows/${name}.yml`)
-  })
-
   test.each(files())(
     "%s pins every external action to a commit SHA with a version comment",
     (file) => {
@@ -102,11 +107,7 @@ describe("the workflows", () => {
     expect(grants.sort()).toEqual([
       ".github/workflows/dev.yml#prerelease:contents",
       ".github/workflows/dev.yml#publish:id-token",
-      ".github/workflows/npm-preview.yml#reconcile:id-token",
-      ".github/workflows/publish.yml#dev:contents",
-      ".github/workflows/publish.yml#dev:id-token",
-      ".github/workflows/publish.yml#stable:contents",
-      ".github/workflows/publish.yml#stable:id-token",
+      ".github/workflows/pr.yml#reconcile:id-token",
       ".github/workflows/stable.yml#publish:id-token",
       ".github/workflows/stable.yml#release:contents",
     ])
@@ -125,8 +126,6 @@ describe("the workflows", () => {
     })
     expect(writers.sort()).toEqual([
       ".github/workflows/dev.yml#prerelease",
-      ".github/workflows/publish.yml#dev",
-      ".github/workflows/publish.yml#stable",
       ".github/workflows/stable.yml#release",
     ])
   })
@@ -144,16 +143,14 @@ describe("the workflows", () => {
     })
     expect(writers.sort()).toEqual([
       ".github/workflows/dev.yml#publish",
-      ".github/workflows/npm-preview.yml#reconcile",
-      ".github/workflows/publish.yml#dev",
-      ".github/workflows/publish.yml#stable",
+      ".github/workflows/pr.yml#reconcile",
       ".github/workflows/stable.yml#publish",
     ])
   })
 })
 
 test("npm preview authority is opt-in and runs protected code without PR event or artifact inputs", () => {
-  const file = ".github/workflows/npm-preview.yml"
+  const file = ".github/workflows/pr.yml"
   const workflow = parse(file)
   const trigger = workflow["on"] as Record<string, unknown>
   expect(Object.keys(trigger).sort()).toEqual(["push", "schedule", "workflow_dispatch"])
@@ -170,7 +167,7 @@ test("npm preview authority is opt-in and runs protected code without PR event o
   >
   const job = jobs["reconcile"]!
   expect(Object.keys(jobs)).toEqual(["source", "reconcile"])
-  expect(job.environment).toBe("npm-preview")
+  expect(job.environment).toBe("npm-pr")
   expect(job.needs).toBe("source")
   expect(jobs.source?.if).toContain("vars.NPM_PREVIEW_ENABLED == 'true'")
   expect(jobs.source?.if).toContain("github.ref_protected")
@@ -191,13 +188,13 @@ test("npm preview authority is opt-in and runs protected code without PR event o
 
 describe("publication authority", () => {
   test.each(["stable", "dev"])(
-    "%s npm job requires the npm environment and a protected ref",
+    "%s npm job requires its own environment and a protected ref",
     (name) => {
       const jobs = parse(`.github/workflows/${name}.yml`)["jobs"] as Record<
         string,
         { environment?: string; if?: string }
       >
-      expect(jobs["publish"]?.environment).toBe("npm")
+      expect(jobs["publish"]?.environment).toBe(`npm-${name}`)
       expect(jobs["publish"]?.if).toContain("github.ref_protected")
       expect(jobs["publish"]?.if).toBe(
         name === "stable"
@@ -213,7 +210,7 @@ describe("publication authority", () => {
       jobs: Record<
         string,
         {
-          needs?: string
+          needs?: string | string[]
           if?: string
           environment?: string
           permissions?: Record<string, unknown>
@@ -221,12 +218,15 @@ describe("publication authority", () => {
         }
       >
     }
-    expect(Object.keys(dev.on)).toEqual(["workflow_call"])
+    expect(dev.on).toEqual({ push: { branches: ["dev"] } })
     const release = dev.jobs["prerelease"]
     expect(release?.if).toContain("!cancelled()")
     expect(release?.if).toContain("github.event_name == 'push'")
     expect(release?.if).toContain("github.ref == 'refs/heads/dev' && github.ref_protected")
-    expect(release?.needs).toBe("publish")
+    // The write token never reaches code that failed validation: `!cancelled()` alone would run
+    // this job after a failed validation, when `publish` is skipped.
+    expect(release?.needs).toEqual(["validation", "publish"])
+    expect(release?.if).toContain("needs.validation.result == 'success'")
     expect(release?.environment).toBeUndefined()
     expect(release?.permissions).toEqual({ contents: "write", actions: "read" })
     const previous = release?.steps?.find(
@@ -234,11 +234,15 @@ describe("publication authority", () => {
     )
     expect(previous?.env?.PREVIOUS_DEV).toBe("${{ github.event.before }}")
     expect(previous?.run).toBe('bun scripts/dev-prerelease-recovery.ts previous "$PREVIOUS_DEV"')
+    // It requires the run's commit to be the dev head, which a superseded run's commit is not.
+    expect(previous?.if).toBe("${{ needs.publish.outputs.superseded != 'true' }}")
     const current = release?.steps?.find(
       ({ name }) => name === "Reconcile the current protected dev prerelease",
     )
     const download = release?.steps?.find(({ name }) => name === "Download published package")
-    expect(download?.if).toBe("${{ !cancelled() && needs.publish.result == 'success' }}")
+    expect(download?.if).toBe(
+      "${{ !cancelled() && needs.publish.result == 'success' && needs.publish.outputs.superseded != 'true' }}",
+    )
     expect(current?.if).toBe(
       "${{ !cancelled() && needs.publish.result == 'success' && steps.current-package.outcome == 'success' }}",
     )
@@ -251,6 +255,37 @@ describe("publication authority", () => {
     expect(release?.steps?.map(({ run }) => run).join("\n")).not.toMatch(
       /npm (publish|dist-tag)|--clobber/,
     )
+  })
+
+  test("only the first package of the dev publish step may end the run as superseded", () => {
+    const dev = parse(".github/workflows/dev.yml") as {
+      jobs: Record<
+        string,
+        { outputs?: Record<string, string>; steps?: Array<{ id?: string; run?: string }> }
+      >
+    }
+    const publish = dev.jobs["publish"]
+    expect(publish?.outputs?.["superseded"]).toBe("${{ steps.publish.outputs.superseded }}")
+    const lines = (publish?.steps?.find(({ id }) => id === "publish")?.run ?? "")
+      .split("\n")
+      .map((line) => line.trim())
+      .filter((line) => line.startsWith("bun ") || line.startsWith("if "))
+    expect(lines).toEqual([
+      'bun scripts/npm-publishing.ts "$RUNNER_TEMP/pi-holyagent-skills-$version.tgz" dev "$tag"',
+      "if grep -qx 'superseded=true' \"$GITHUB_OUTPUT\"; then exit 0; fi",
+      'bun scripts/npm-publishing.ts "$RUNNER_TEMP/holyagent-$version.tgz" dev "$tag" --after-write',
+    ])
+  })
+
+  test("the prerelease job outlasts npm serving a fresh dev tarball late", () => {
+    const dev = parse(".github/workflows/dev.yml") as {
+      jobs: Record<string, { "timeout-minutes"?: number }>
+    }
+    // npm served one accepted tarball more than 3.4 minutes after listing it.
+    const waitMinutes = ((publicationAttempts - 1) * 15) / 60
+    expect(waitMinutes).toBeGreaterThanOrEqual(8)
+    // Setup, the previous-commit reconciliation and the release writes need room beside the wait.
+    expect(dev.jobs["prerelease"]?.["timeout-minutes"]).toBeGreaterThanOrEqual(waitMinutes + 8)
   })
 })
 
@@ -310,54 +345,213 @@ esac
 })
 
 describe("release readiness", () => {
+  const jobs = parse(".github/workflows/validation.yml")["jobs"] as Record<
+    string,
+    { "runs-on"?: string; steps?: Array<{ run?: string }> }
+  >
+  const runs = (job: string) => (jobs[job]?.steps ?? []).flatMap((step) => step.run ?? [])
+
   test("validates on macOS as well as Linux and Windows", () => {
-    const jobs = parse(".github/workflows/validation.yml")["jobs"] as Record<
-      string,
-      { "runs-on"?: string; steps?: Array<{ run?: string }> }
-    >
+    expect(jobs["check"]?.["runs-on"]).toBe("ubuntu-latest")
     expect(jobs["macos"]?.["runs-on"]).toBe("macos-latest")
-    expect(jobs["macos"]?.steps?.some((step) => step.run === "mise run verify")).toBe(true)
+    expect(jobs["windows"]?.["runs-on"]).toBe("windows-latest")
+  })
+
+  test("the full suite and the static gates run once, in check, and macOS and Windows run only the OS-sensitive list", () => {
+    expect(runs("check")).toContain("mise run verify")
+    for (const job of ["macos", "windows"]) {
+      expect(runs(job)).toContain("mise run test:os")
+      // Nothing that repeats `check`: the full suite, a gate or a build.
+      expect(
+        runs(job).filter((run) =>
+          /mise run (verify|test|check|lint|fmt|build)(?![\w:-])/.test(run),
+        ),
+      ).toEqual([])
+      expect(runs(job).filter((run) => /\bbun test\b/.test(run))).toEqual([])
+    }
   })
 })
 
-describe("publish.yml", () => {
-  const publish = parse(".github/workflows/publish.yml") as {
-    on: { push: Record<string, unknown> }
-    jobs: Record<
-      string,
-      { uses?: string; needs?: string; if?: string; permissions?: Record<string, string> }
-    >
+describe("the OS-sensitive test list", () => {
+  const entries = parseOsSensitiveList(readFileSync(OS_SENSITIVE_LIST, "utf8"))
+  const listed = entries.map(({ file }) => file)
+
+  test("is not empty and names no file twice", () => {
+    expect(listed.length).toBeGreaterThan(0)
+    expect(new Set(listed).size).toBe(listed.length)
+  })
+
+  test.each(listed)("%s exists and is a test file", (file) => {
+    expect(file).toMatch(/\.test\.ts$/)
+    expect(file).not.toContain("\\")
+    expect(existsSync(join(repoRoot, file))).toBe(true)
+  })
+
+  test("reads a path with or without a name pattern, and a missing file is reported", () => {
+    const parsed = parseOsSensitiveList(
+      "# a comment\n\nscripts/no-such-file.test.ts\r\nscripts/a.test.ts :: one|two\n",
+    )
+    expect(parsed).toEqual([
+      { file: "scripts/no-such-file.test.ts" },
+      { file: "scripts/a.test.ts", pattern: "one|two" },
+    ])
+    expect(
+      parsed.filter(({ file }) => !existsSync(join(repoRoot, file))).map(({ file }) => file),
+    ).toEqual(["scripts/no-such-file.test.ts", "scripts/a.test.ts"])
+  })
+
+  test("the test tasks share one committed timings file that names real test files", () => {
+    const mise = read("mise.toml")
+    expect(mise).toContain(
+      'run = "bun test --timeout 30000 --parallel --timings=scripts/test-timings.json"',
+    )
+    expect(mise).toContain("--timings=scripts/test-timings.json --update-timings")
+    const timings = JSON.parse(read("scripts/test-timings.json")) as {
+      version: number
+      files: Record<string, number>
+    }
+    expect(timings.version).toBe(1)
+    for (const file of Object.keys(timings.files))
+      expect(existsSync(join(repoRoot, file))).toBe(true)
+  })
+
+  test("the mise task runs the script that reads it", () => {
+    expect(read("mise.toml")).toMatch(
+      /\[tasks\."test:os"\][\s\S]*?run = "bun scripts\/test-os\.ts"/,
+    )
+  })
+})
+
+/** The `bun scripts/npm-publishing.ts <tarball> <dist-tag>` calls of a publishing workflow. */
+const publications = (file: string) => {
+  const jobs = parse(file)["jobs"] as Record<string, { steps?: Array<{ run?: string }> }>
+  const runs = Object.values(jobs).flatMap((job) =>
+    (job.steps ?? []).flatMap((step) => step.run ?? []),
+  )
+  return runs.flatMap((run) =>
+    [
+      ...run.matchAll(
+        /bun scripts\/npm-publishing\.ts "\$RUNNER_TEMP\/([\w-]+)-\$version\.tgz" (\S+)/g,
+      ),
+    ].map(([, name = "", tag = ""]) => ({ name, tag })),
+  )
+}
+
+/** A dist-tag named on its own, not as part of `ubuntu-latest` or `npm-dev`. */
+const channel = (name: string) => new RegExp(`(?<![\\w-])${name}(?![\\w-])`)
+
+/** The names of the packages the repository publishes, read from the generated manifests. */
+const publicPackages = () =>
+  ["dist", "dist-standalone"].map(
+    (dir) =>
+      (
+        JSON.parse(read(`packages/integrations/pi/${dir}/package.json`)) as {
+          name: string
+        }
+      ).name,
+  )
+
+describe("the publishing workflows", () => {
+  const validated = parse(".github/workflows/validation.yml") as {
+    jobs: Record<string, { permissions?: Record<string, string> }>
   }
 
-  test("runs on main and dev pushes only, leaving work branches to pull-request validation", () => {
-    expect(Object.keys(publish.on)).toEqual(["push"])
-    expect(publish.on.push).toEqual({ branches: ["main", "dev"] })
-  })
-
-  test("calls stable on protected main and prerelease on protected dev, only after validation", () => {
-    expect(publish.jobs["validation"]?.uses).toBe("./.github/workflows/validation.yml")
-    expect(publish.jobs["stable"]).toMatchObject({
-      needs: "validation",
-      if: "github.ref == 'refs/heads/main' && github.ref_protected",
-      uses: "./.github/workflows/stable.yml",
-    })
-    expect(publish.jobs["dev"]).toMatchObject({
-      needs: "validation",
-      if: "github.ref == 'refs/heads/dev' && github.ref_protected",
-      uses: "./.github/workflows/dev.yml",
-      permissions: { contents: "write", actions: "read", "id-token": "write" },
-    })
-  })
-
-  test("the reusable validation caller grants the read-only permissions its branch model requests", () => {
-    const called = parse(".github/workflows/validation.yml") as {
-      jobs: Record<string, { permissions?: Record<string, string> }>
+  test("there are exactly three top-level publishing workflows, and only validation is reusable", () => {
+    expect(existsSync(join(repoRoot, ".github/workflows/publish.yml"))).toBe(false)
+    expect(existsSync(join(repoRoot, ".github/workflows/npm-preview.yml"))).toBe(false)
+    expect(readdirSync(join(githubDir, "workflows")).sort()).toEqual([
+      "dev.yml",
+      "pr.yml",
+      "stable.yml",
+      "validation.yml",
+    ])
+    for (const file of files().filter((path) => path.includes("/workflows/"))) {
+      const trigger = (parse(file)["on"] ?? {}) as Record<string, unknown>
+      expect("workflow_call" in trigger, file).toBe(file.endsWith("/validation.yml"))
     }
-    expect(called.jobs["branch-model"]?.permissions).toEqual({ contents: "read" })
-    expect(publish.jobs["validation"]?.permissions).toMatchObject(
-      called.jobs["branch-model"]?.permissions ?? {},
+    // No workflow calls another publishing workflow: each channel is its own entry point.
+    for (const file of files())
+      for (const uses of parsedUses(parse(file)))
+        expect(uses, file).not.toMatch(/\.github\/workflows\/(stable|dev|pr|publish)\.yml/)
+  })
+
+  test.each([
+    ["stable", "main", "latest"],
+    ["dev", "dev", "dev"],
+  ])(
+    "%s.yml runs on pushes to %s only, queues pushes and validates before it publishes",
+    (name, branch) => {
+      const workflow = parse(`.github/workflows/${name}.yml`) as {
+        on: Record<string, unknown>
+        concurrency: { group: string; "cancel-in-progress": boolean }
+        jobs: Record<
+          string,
+          { uses?: string; needs?: string; permissions?: Record<string, string> }
+        >
+      }
+      expect(workflow.on).toEqual({ push: { branches: [branch] } })
+      expect(workflow.concurrency["cancel-in-progress"]).toBe(false)
+      expect(workflow.concurrency.group).toContain("${{ github.ref }}")
+      expect(workflow.jobs["validation"]?.uses).toBe("./.github/workflows/validation.yml")
+      expect(workflow.jobs["publish"]?.needs).toBe("validation")
+      // The reusable validation caller grants the read-only permissions its branch model requests.
+      expect(validated.jobs["branch-model"]?.permissions).toEqual({ contents: "read" })
+      expect(workflow.jobs["validation"]?.permissions).toEqual({
+        contents: "read",
+        actions: "read",
+      })
+    },
+  )
+
+  test("stable's release job follows only a successful publish", () => {
+    const stable = parse(".github/workflows/stable.yml") as {
+      jobs: Record<string, { needs?: string; if?: string; permissions?: Record<string, string> }>
+    }
+    expect(stable.jobs["release"]).toMatchObject({
+      needs: "publish",
+      permissions: { contents: "write" },
+    })
+    expect(stable.jobs["release"]?.if).toBeUndefined()
+  })
+
+  test.each([
+    ["stable", "latest"],
+    ["dev", "dev"],
+  ])("%s.yml publishes every public package, and only under %s", (name, channel) => {
+    const published = publications(`.github/workflows/${name}.yml`)
+    expect(published.map(({ tag }) => tag)).toEqual(published.map(() => channel))
+    expect(published.map(({ name: pkg }) => pkg).sort()).toEqual([...publicPackages()].sort())
+    expect(published.map(({ name: pkg }) => pkg).sort()).toEqual([...previewPackages].sort())
+    // The standalone package first: a rerun accepts it already published, while `holyagent`
+    // refuses an existing version and must stay the last step that can fail.
+    expect(published.map(({ name: pkg }) => pkg)).toEqual(["pi-holyagent-skills", "holyagent"])
+  })
+
+  test("only stable.yml writes latest and only dev.yml writes dev; no other workflow publishes", () => {
+    for (const file of files().filter((path) => path.includes("/workflows/"))) {
+      const text = JSON.stringify(parse(file)["jobs"] ?? {})
+      const publishes = text.includes("scripts/npm-publishing.ts")
+      expect(publishes, file).toBe(file.endsWith("/stable.yml") || file.endsWith("/dev.yml"))
+      if (!file.endsWith("/stable.yml")) expect(text, file).not.toMatch(channel("latest"))
+    }
+  })
+
+  test("pr.yml runs only the preview reconciler, which cannot publish or address latest", () => {
+    const jobs = parse(".github/workflows/pr.yml")["jobs"] as Record<
+      string,
+      { steps?: Array<{ run?: string }> }
+    >
+    const scripts = Object.values(jobs).flatMap((job) =>
+      (job.steps ?? []).flatMap((step) =>
+        [...(step.run ?? "").matchAll(/\bbun (?:--[\w-]+ )*(scripts\/[\w.-]+)/g)].map(
+          ([, script = ""]) => script,
+        ),
+      ),
     )
-    expect(publish.jobs["validation"]?.permissions).toEqual({ contents: "read", actions: "read" })
+    expect(scripts).toEqual(["scripts/npm-preview-publisher.ts"])
+    const text = JSON.stringify(jobs)
+    expect(text).not.toMatch(/npm-publishing|npm publish/)
+    expect(text).not.toMatch(channel("latest"))
   })
 })
 

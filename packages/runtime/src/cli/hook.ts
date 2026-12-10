@@ -1,16 +1,23 @@
-import { Effect, Schema } from "effect"
+import {
+  NOTICE_SHAPES,
+  openIntentsNotice,
+  otherOpenIntents,
+} from "@holyagent/core/domain/reminder.ts"
+import { idleReminder } from "@holyagent/core/state/idle-reminder.ts"
+import { endChild, readTouched, recordChild } from "@holyagent/core/state/reminders.ts"
+import { Clock, Effect, Schema } from "effect"
 
 import { InvalidTransition } from "../domain/errors.ts"
+import { CLAUDE_WORDS } from "../domain/host.ts"
 import { hasStateFolder } from "../hooks/state-folder.ts"
-import { ROOT_CORE } from "../instructions/claude-5.5/root-core.ts"
-import stateChanges from "../instructions/claude-5.5/specialist/state-changes.md" with { type: "text" }
 import { setupNotice } from "../setup/check.ts"
-import { claimRulesDelivery, isSessionId, markRulesDelivered } from "../state/delivery.ts"
+import { isSessionId, markRulesDelivered } from "../state/delivery.ts"
 import { io } from "../state/files.ts"
 import { writeLaunchNote } from "../state/launches.ts"
 import { stateDirectory } from "../state/layout.ts"
 import { legacyFoldersWithState } from "../state/legacy.ts"
-import { readOpenState } from "../state/store.ts"
+import { deadlineIn, HOOK_WAIT_MS } from "../state/lock.ts"
+import { readOpenState, type Snapshot } from "../state/store.ts"
 import { resolveState } from "../state/tree.ts"
 import { MessageRefused } from "../vcs/errors.ts"
 import { gitMaybe } from "../vcs/git.ts"
@@ -18,19 +25,21 @@ import { inCloudSession } from "../vcs/identity.ts"
 import { cleanMessage, forbiddenPhrases } from "../vcs/message.ts"
 import { readSettings } from "../vcs/settings.ts"
 import { launchTransition } from "./assignment.ts"
+import { createdChild, endedChildren, isCreateSession, UNIDENTIFIED } from "./cloud-children.ts"
 import { AgentIdMissing, describeFailure, StateFolderMissing } from "./errors.ts"
 import { Payload } from "./hook-payload.ts"
-import { resolveIntent } from "./intent.ts"
-import { resumeOf, statusOf } from "./overview.ts"
+import { intentInUse, resolveIntent } from "./intent.ts"
 import { dispatchedAssignment } from "./report.ts"
+import { isMainThread, rootCore, rootFileReadable, rootRulesReply } from "./root-rules-hook.ts"
 import {
   bareContext,
   CLOUD_IDENTITY,
+  CONTEXT_BUDGET,
   type IntentRequirements,
   legacyContext,
-  ROOT_TAKEOVER,
   sessionContext,
 } from "./sessioncontext.ts"
+import { reconcileRows, statusFrom } from "./status-views.ts"
 import { cloudCheckoutNotice } from "./status.ts"
 import { type Call, type Command, Verbatim } from "./types.ts"
 import { workflowReply } from "./workflow-hook.ts"
@@ -76,9 +85,6 @@ const hook = (
     ),
 })
 
-/** The agent types of the root: the plugin's `agent` setting applied, with or without namespace. */
-const ROOT_AGENTS: ReadonlySet<string | undefined> = new Set(["holyagent", "holyagent:holyagent"])
-
 /** The SessionStart sources after which pending notices are lost and the Running rows need a check. */
 export const RESUMED: ReadonlySet<string | undefined> = new Set(["resume", "compact"])
 
@@ -89,8 +95,13 @@ export const RESUMED: ReadonlySet<string | undefined> = new Set(["resume", "comp
 export const requirementsOf = (
   directory: string,
 ): Effect.Effect<IntentRequirements | undefined, unknown> =>
-  readOpenState(directory).pipe(
-    Effect.flatMap(resolveIntent),
+  readOpenState(directory).pipe(Effect.flatMap(requirementsFrom))
+
+/** The requirements of the Intent in use in a snapshot already read; see {@link requirementsOf}. */
+const requirementsFrom = (
+  snapshot: Snapshot,
+): Effect.Effect<IntentRequirements | undefined, unknown> =>
+  resolveIntent(snapshot).pipe(
     Effect.map(({ id, revision, requirements }) => ({ id, revision, requirements })),
     Effect.catchTag("NoActiveIntent", () => Effect.succeed(undefined)),
   )
@@ -127,17 +138,6 @@ const postToolUse = (additionalContext: string) =>
   output({ hookEventName: "PostToolUse", additionalContext })
 
 /**
- * The version-control rules of the specialist text, which a SubagentStart hook adds to the context
- * of every holyagent specialist at its start; the text is the specialist section itself, so the
- * rule has one owner.
- */
-const SPECIALIST_RULES: string = stateChanges.trim()
-
-/** The agent types of the plugin's specialists: namespaced by the plugin, the root excepted. */
-const isSpecialist = (type: string | undefined): boolean =>
-  type !== undefined && type.startsWith("holyagent:") && !ROOT_AGENTS.has(type)
-
-/**
  * The value of a git setting from the repository's own files, not from a `-c` on the command line
  * (or `GIT_CONFIG_PARAMETERS`), which the caller of `git commit` could set to hide text.
  */
@@ -162,125 +162,133 @@ const commentPrefix = Effect.gen(function* () {
 })
 
 /**
- * The core of the root rules and the line that makes the main thread the root, with the CLI form of
- * the plugin filled in, for a main thread that is not the root; nothing for the root. The host
- * fills in `${CLAUDE_PLUGIN_ROOT}` in agent text only, and this text is context.
+ * How long after a reminder the same session gets none, whatever the host says about continuations:
+ * the second guard behind `stop_hook_active`, so a host that misreports it cannot make the reminder
+ * loop.
  */
-const rootCore = (payload: typeof Payload.Type, call: Call): string | undefined =>
-  ROOT_AGENTS.has(payload.agent_type)
-    ? undefined
-    : [ROOT_CORE, ROOT_TAKEOVER]
-        .join("\n\n")
-        .replaceAll(
-          "${CLAUDE_PLUGIN_ROOT}",
-          () => call.env.CLAUDE_PLUGIN_ROOT ?? "${CLAUDE_PLUGIN_ROOT}",
-        )
+const REMINDER_GAP_MS = 30_000
+
+const isEmptyList = (value: unknown): boolean => Array.isArray(value) && value.length === 0
 
 /**
- * True for the main thread: the payload of a subagent carries an `agent_id`, and its `agent_type`
- * is a specialist of the plugin.
+ * True when a Stop payload shows the session is idle: the main thread stopped and both task lists
+ * are present and empty, so no shell, subagent, monitor, workflow, teammate, cloud session, MCP
+ * task or scheduled wakeup is left, and the stop does not end a turn that a stop hook started. A
+ * field that is absent or has another shape means the host did not say, which reads as not idle.
  */
-const isMainThread = (payload: typeof Payload.Type): boolean =>
-  payload.agent_id === undefined && !isSpecialist(payload.agent_type)
+export const isIdleStop = (payload: typeof Payload.Type): boolean =>
+  payload.hook_event_name === "Stop" &&
+  payload.stop_hook_active === false &&
+  isEmptyList(payload.background_tasks) &&
+  isEmptyList(payload.session_crons) &&
+  isMainThread(payload)
 
 /** The `hook` commands the plugin's hooks call. */
 export const HOOK_COMMANDS: ReadonlyArray<Command> = [
   hook(
     "session-start",
-    "SessionStart: add the status of the open Intents as context, with the reconcile result and the requirements of the Intent in use after a resume or compaction (and the core root rules with a line that makes the main thread the root, when the holyagent agent is not the main thread, and in a claude.ai cloud session, `CLAUDE_CODE_REMOTE=true`, the steps that set the commit author to the user, and one line when the primary checkout is on a detached HEAD or on a branch other than the one it started on), always ending with a short block of the rules the core root rules leave out; one line that tells the root setup is incomplete and to load the holyagent:setup skill before the user's task, when ctx7 or a required settings key is missing, or the includeGitInstructions recommendation is unanswered, in the user settings and in the project and local settings of the session's folder (nothing otherwise, nothing in a cloud session, nothing installed or written); for a project with no .holyagent and a .holyclaude or .holycodex folder that holds state to convert, a notice naming the folder and `holyagent-cli migrate`, with the same rules; for a project with none of the three, the core root rules with that line and the reminder when the holyagent agent is not the main thread, otherwise nothing",
+    "SessionStart: add the status of the open Intents as context, with the last activity of the open Intents of other sessions (their objectives are in the status), the reconcile result and the requirements of the Intent in use after a resume or compaction (and, when the holyagent agent is not the main thread, the line that makes the main thread read the root agent file by sections, with the core root rules only when that file cannot be read, and the closing block of rules the root agent file also holds; the root gets neither), in a claude.ai cloud session, `CLAUDE_CODE_REMOTE=true`, the steps that set the commit author to the user, and one line when the primary checkout is on a detached HEAD or on a branch other than the one it started on; one line that tells the root setup is incomplete and to load the holyagent:setup skill before the user's task, when ctx7 or a required settings key is missing, or the includeGitInstructions recommendation is unanswered, in the user settings and in the project and local settings of the session's folder (nothing otherwise, nothing in a cloud session, nothing installed or written); for a project with no .holyagent and a .holyclaude or .holycodex folder that holds state to convert, a notice naming the folder and `holyagent-cli migrate`, with the same rules; for a project with none of the three, the takeover line and the reminder when the holyagent agent is not the main thread, otherwise nothing",
     (payload, call) => {
-      const core = rootCore(payload, call)
       // How the commit author is set matters only where git's committer is the platform's.
       const cloud = inCloudSession(call.env) ? CLOUD_IDENTITY : undefined
-      return Effect.gen(function* () {
-        // Reads files and looks commands up; it installs and writes nothing (`holyagent setup` does).
-        const notices = [yield* setupNotice(call.env, call.cwd), yield* cloudCheckoutNotice(call)]
-        const notice = notices.filter((text) => text !== undefined).join("\n\n") || undefined
-        if (!(yield* hasStateFolder(call.directory))) {
-          const found = yield* legacyFoldersWithState(call.root)
-          // Nothing to show or convert: a main thread that lacks the root rules gets them, and an
-          // incomplete setup is the only other thing worth saying.
-          if (found.length === 0) {
-            if (core === undefined)
-              return notice === undefined
-                ? NOTHING
-                : output({ hookEventName: "SessionStart", additionalContext: notice })
+      const start = (core: string | undefined) =>
+        Effect.gen(function* () {
+          // Reads files and looks commands up; it installs and writes nothing (`holyagent setup` does).
+          const notices = [yield* setupNotice(call.env, call.cwd), yield* cloudCheckoutNotice(call)]
+          const notice = notices.filter((text) => text !== undefined).join("\n\n") || undefined
+          if (!(yield* hasStateFolder(call.directory))) {
+            const found = yield* legacyFoldersWithState(call.root)
+            // Nothing to show or convert: a main thread that lacks the root rules gets them, and an
+            // incomplete setup is the only other thing worth saying.
+            if (found.length === 0) {
+              if (core === undefined)
+                return notice === undefined
+                  ? NOTHING
+                  : output({ hookEventName: "SessionStart", additionalContext: notice })
+              return output({
+                hookEventName: "SessionStart",
+                additionalContext: bareContext(core, cloud, notice),
+              })
+            }
             return output({
               hookEventName: "SessionStart",
-              additionalContext: bareContext(core, cloud, notice),
+              additionalContext: legacyContext(found, core, cloud, notice),
             })
           }
-          return output({
-            hookEventName: "SessionStart",
-            additionalContext: legacyContext(found, core, cloud, notice),
-          })
-        }
-        const { status, reconcile } = RESUMED.has(payload.source)
-          ? yield* resumeOf(call.directory)
-          : { status: yield* statusOf(call.directory), reconcile: undefined }
-        return output({
-          hookEventName: "SessionStart",
-          additionalContext: sessionContext(
-            status,
-            core,
-            reconcile,
-            RESUMED.has(payload.source) ? yield* requirementsOf(call.directory) : undefined,
-            cloud,
-            notice,
-          ),
-        })
-      }).pipe(
-        // A main thread that is not the root still gets the rules and is told what failed, since
-        // exit 1 would leave it with nothing; the root has the rules in its prompt, so it keeps the
-        // visible failure.
-        core === undefined
-          ? (effect) => effect
-          : Effect.catch((error) =>
-              Effect.succeed(
-                output({
-                  hookEventName: "SessionStart",
-                  additionalContext: [
-                    bareContext(core, cloud),
-                    `holyagent: the project state could not be read (${describeFailure(error).tag}), so no status is shown. Run \`holyagent-cli status\` to see the error.`,
-                  ].join("\n\n"),
-                }),
+          // One read of the state serves the status, the reconcile result, the requirements and the
+          // notice of other sessions' Intents.
+          const snapshot = yield* readOpenState(call.directory)
+          const resumed = RESUMED.has(payload.source)
+          const touched = isSessionId(payload.session_id)
+            ? yield* readTouched(call.directory, payload.session_id).pipe(
+                Effect.orElseSucceed(() => ({ intents: [] as ReadonlyArray<string> })),
+              )
+            : { intents: [] as ReadonlyArray<string> }
+          const used = new Set(
+            [intentInUse(snapshot), ...touched.intents].filter((id) => id !== undefined),
+          )
+          const others = otherOpenIntents(snapshot.project, snapshot.links, used)
+          // The current time lets the notice mark an Intent idle for seven days or more as stale.
+          const now = new Date(yield* Clock.currentTimeMillis).toISOString()
+          const reconcile = resumed
+            ? reconcileRows(snapshot.project.assignments, CLAUDE_WORDS)
+            : undefined
+          const requirements = resumed ? yield* requirementsFrom(snapshot) : undefined
+          const build = (listed: string | undefined) =>
+            sessionContext(
+              statusFrom(snapshot),
+              core,
+              reconcile,
+              requirements,
+              cloud,
+              [notice, listed].filter((text) => text !== undefined).join("\n\n") || undefined,
+            )
+          // The notice is narrowed, then dropped, before the context passes the budget: the status
+          // gives way to the notice's counts first, never the notice to the status.
+          const additionalContext =
+            NOTICE_SHAPES.map((shape) => build(openIntentsNotice(others, shape, now))).find(
+              (text) => text.length <= CONTEXT_BUDGET,
+            ) ?? build(undefined)
+          return output({ hookEventName: "SessionStart", additionalContext })
+        }).pipe(
+          // A main thread that is not the root still gets the rules and is told what failed, since
+          // exit 1 would leave it with nothing; the root has the rules in its prompt, so it keeps the
+          // visible failure.
+          core === undefined
+            ? (effect) => effect
+            : Effect.catch((error) =>
+                Effect.succeed(
+                  output({
+                    hookEventName: "SessionStart",
+                    additionalContext: [
+                      bareContext(core, cloud),
+                      `holyagent: the project state could not be read (${describeFailure(error).tag}), so no status is shown. Run \`holyagent-cli status\` to see the error.`,
+                    ].join("\n\n"),
+                  }),
+                ),
               ),
-            ),
-        // Later events of the session skip the rules once this event has carried them; a marker
-        // that cannot be written costs one more delivery, never the hook.
-        Effect.tap(() =>
-          core !== undefined && isSessionId(payload.session_id)
-            ? markRulesDelivered(payload.session_id).pipe(Effect.ignore)
-            : Effect.void,
-        ),
+          // Later events of the session skip the rules once this event has carried them; a marker
+          // that cannot be written costs one more delivery, never the hook.
+          Effect.tap(() =>
+            core !== undefined && isSessionId(payload.session_id)
+              ? markRulesDelivered(payload.session_id).pipe(Effect.ignore)
+              : Effect.void,
+          ),
+        )
+      // A main thread that is not the root is sent to the root file by the takeover line, and that
+      // file opens with the core, so the core is added only where the file cannot be read.
+      return rootFileReadable(call.env).pipe(
+        Effect.flatMap((readable) => start(rootCore(payload, call.env, !readable))),
       )
     },
   ),
   hook(
     "root-rules",
     "UserPromptSubmit, and PreToolUse in a claude.ai cloud session (`CLAUDE_CODE_REMOTE=true`): on the first event of a main thread that is not the root and has not been given the rules (its SessionStart output never came, or came late), add the core root rules with the takeover line as context, once per session; nothing for later events, the root, a subagent, a PreToolUse outside a cloud session or a payload with no usable session id",
-    (payload, call) => {
-      const core = rootCore(payload, call)
-      const event = payload.hook_event_name
-      const cloud = inCloudSession(call.env) ? CLOUD_IDENTITY : undefined
-      if (
-        core === undefined ||
-        !(event === "UserPromptSubmit" || (event === "PreToolUse" && cloud !== undefined)) ||
-        !isMainThread(payload) ||
-        !isSessionId(payload.session_id)
-      )
-        return Effect.succeed(NOTHING)
-      return claimRulesDelivery(payload.session_id).pipe(
-        Effect.map((first) =>
-          first
-            ? output({ hookEventName: event, additionalContext: bareContext(core, cloud) })
-            : NOTHING,
-        ),
-        // This can run on every tool call, so a marker folder that cannot be used (another account's,
-        // a link, read-only or full) must not fail each call: the late delivery is skipped quietly.
-        Effect.catch(() => Effect.succeed(NOTHING)),
-      )
-    },
+    (payload, call) =>
+      rootRulesReply(payload, call.env).pipe(
+        Effect.map((stdout) => (stdout === "" ? NOTHING : new Verbatim(stdout, "", 0))),
+      ),
     true,
   ),
   hook(
@@ -338,14 +346,61 @@ export const HOOK_COMMANDS: ReadonlyArray<Command> = [
     true,
   ),
   hook(
-    "subagent-start",
-    "SubagentStart: add the version-control rules of the specialist text to the context of a holyagent specialist at its start; nothing for the root or any other agent",
-    (payload) =>
-      Effect.succeed(
-        isSpecialist(payload.agent_type)
-          ? output({ hookEventName: "SubagentStart", additionalContext: SPECIALIST_RULES })
-          : NOTHING,
-      ),
+    "cloud-child",
+    "PostToolUse for the host's cloud-session tools (create_session, archive_session, get_session, list_sessions): record each child cloud session the session creates as running, and forget one that was archived or that a result shows completed or failed, so the Stop reminder stays silent while a child works; nothing is said to the model, nothing for a session with no id or a project with no state folder, and every failure is silent",
+    (payload, call) => {
+      const tool = payload.tool_name
+      const sessionId = payload.session_id
+      if (tool === undefined || !isSessionId(sessionId)) return Effect.succeed(NOTHING)
+      const create = isCreateSession(tool)
+      const ended = create ? [] : endedChildren(tool, payload.tool_input, payload.tool_response)
+      const child = create ? createdChild(payload.tool_response) : undefined
+      if (child === undefined && ended.length === 0) return Effect.succeed(NOTHING)
+      return Effect.gen(function* () {
+        const { directory } = yield* resolveState(
+          call.cwd,
+          call.env,
+          "peek",
+          false,
+          yield* deadlineIn(HOOK_WAIT_MS),
+        )
+        if (!(yield* hasStateFolder(directory))) return NOTHING
+        if (child !== undefined) {
+          // A child the result did not name still keeps the reminder quiet, under an id of its own.
+          const name =
+            child === UNIDENTIFIED
+              ? `unidentified-${yield* Clock.currentTimeMillis}-${crypto.randomUUID().slice(0, 8)}`
+              : child
+          yield* recordChild(directory, sessionId, name)
+        }
+        yield* Effect.forEach(ended, (id) => endChild(directory, id), { discard: true })
+        return NOTHING
+      }).pipe(Effect.catchCause(() => Effect.succeed(NOTHING)))
+    },
+    true,
+  ),
+  hook(
+    "stop-reminder",
+    "Stop: when the session is idle (background_tasks and session_crons present and empty, stop_hook_active false, and no child cloud session it created is still taken to be running) and an Assignment it dispatched or used is still Running and not snoozed, add a reminder that tells the root to check each agent and close the Assignment of one confirmed gone; open records that are not Running are left to the session-start status; at most one reminder per idle stop; nothing otherwise, and nothing when a field is absent or the state cannot be read",
+    (payload, call) => {
+      const sessionId = payload.session_id
+      if (!isIdleStop(payload) || !isSessionId(sessionId)) return Effect.succeed(NOTHING)
+      // Nothing here may stop the session from ending: every failure reads as nothing to say.
+      return Effect.gen(function* () {
+        const { directory } = yield* resolveState(
+          call.cwd,
+          call.env,
+          "peek",
+          false,
+          yield* deadlineIn(HOOK_WAIT_MS),
+        )
+        if (!(yield* hasStateFolder(directory))) return NOTHING
+        const text = yield* idleReminder(directory, sessionId, REMINDER_GAP_MS)
+        return text === undefined
+          ? NOTHING
+          : output({ hookEventName: "Stop", additionalContext: text })
+      }).pipe(Effect.catchCause(() => Effect.succeed(NOTHING)))
+    },
     true,
   ),
   {

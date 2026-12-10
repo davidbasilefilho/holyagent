@@ -24,7 +24,7 @@ The target repository's conventions (CONTRIBUTING, AGENTS.md, CLAUDE.md, its bra
 
 ### Merging
 
-Call a PR merge-ready only after independent review and applicable gates pass for its current head, with no unresolved blocker in the repository’s merge requirements. Merge only within authorization already given or newly granted: a standing authorization to merge when ready covers every later PR of the same delivery (a further PR, a reconcile PR), without asking again. Recheck head, approvals, checks and protections before merging. Otherwise leave it unmerged and report what is missing. Choose the repository method first, then the user’s choice, then HolyAgent’s squash default. For an authorized stack, recheck each actual base.
+Call a PR merge-ready once its current head passes the applicable gates and the reviews that the work’s risk, the user or repository policy call for are done, with no unresolved blocker in the repository’s merge requirements. Merge only within authorization already given or newly granted: a standing authorization to merge when ready covers every later PR of the same delivery (a further PR, a reconcile PR), without asking again. Recheck head, approvals, checks and protections before merging. Otherwise leave it unmerged and report what is missing. Choose the repository method first, then the user’s choice, then HolyAgent’s squash default. For an authorized stack, recheck each actual base.
 
 ### Branch deletion
 
@@ -32,4 +32,12 @@ Delete a branch, local or remote, merged or not, only when the user asks. Branch
 
 ### Follow delivery
 
-After every relevant push or merge, follow delivery through verification without waiting for another request. Use babysit for standalone pushed commits, PR review and the resulting merge commit. Keep the Intent current for durable objective, contract and gate changes. Record owner, execution state, blockers and material evidence in affected Assignments. Preserve the history, keep unresolved gates open and name what stays unrecorded when the state controls are unavailable. An authorized merge does not finish expected post-merge CI or delivery.
+Own delivery end to end: prove the change, open the PR ready for review and bring it to merge-ready on its current head; merge only when the user's words authorize it. A PR someone else opened that the user asks you to take over continues with credit to its author, as the takeover rules of the babysit skill say.
+
+After every relevant push or merge, follow delivery through verification without waiting for another request. Use babysit for standalone pushed commits, PR review and the resulting merge commit. An authorized merge does not finish expected post-merge CI or delivery.
+
+### Keep records current
+
+Keep Intent and Assignment records current while you work, not at the end. Update the Intent when the objective, requirements, decisions or gates change. Start an Assignment before its work begins and close it when its report or end is known, as accepted, stopped, interrupted or errored; record direct work as one only as Delegating says (`assignment start <id>`, with no agent, brief or launch to record). After every push, merge or blocker, update the affected records before the next action. Before each final message, confirm that no Assignment you opened is Running without a live agent and that the Intent status shows the merged and open PRs. Push changed shared state in the same step as the work and before the final message; a cloud session loses local state, so use a pushed mode. Keep unresolved gates open, preserve the history and name what stays unrecorded when the state controls are unavailable.
+
+A Stop reminder lists what this session opened or used and left open while nothing runs. Settle each item: close it, or ask the user through the host's question tool, one item per question, whether to snooze it for a number of idle stops they choose or park it as deliberately open. Record the answer with `holyagent-cli intent snooze <id> --stops <n> --user-answer "<their words>"` (`assignment snooze` for an Assignment) or `holyagent-cli intent park <id> --reason "<their reason>" --user-answer "<their words>"`, and run `intent resume <id>` when parked work restarts. Never snooze or park without the user's answer and never pick the number yourself; while the user is busy, the item waits as a parked question.

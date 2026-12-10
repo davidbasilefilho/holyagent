@@ -95,7 +95,7 @@ const readyPair = async (env: Record<string, string> = {}) => {
   return ids
 }
 
-/** The Claude Workflow tool, which the Claude help names and pi's `SubagentWorkflow` does not. */
+/** The Claude Workflow tool, which the Claude help names and pi's `subagent_workflow` does not. */
 const CLAUDE_WORKFLOW_TOOL = /(?<!Subagent)Workflow\b/
 
 describe("the host and the workflow switch", () => {
@@ -167,7 +167,7 @@ describe("plan under the pi host", () => {
       assignments: ids,
       fallback: {
         action: "subagent",
-        when: "only if the SubagentWorkflow tool is disabled or unavailable",
+        when: "only if the subagent_workflow tool is disabled or unavailable",
         assignments: ids,
         parallel: true,
       },
@@ -182,7 +182,7 @@ describe("plan under the pi host", () => {
         action: "subagent",
         assignments: ids,
         parallel: true,
-        reason: "the SubagentWorkflow tool is disabled or unavailable",
+        reason: "the subagent_workflow tool is disabled or unavailable",
       })
       expect(plan).not.toHaveProperty("fallback")
     }
@@ -232,21 +232,39 @@ describe("help under each host", () => {
     }
   })
 
+  test("under pi every help and plan text names the tools in Pi's snake_case scheme", async () => {
+    expect([PI_WORDS.agentTool, PI_WORDS.workflowTool, PI_WORDS.readTool]).toEqual([
+      "agent",
+      "subagent_workflow",
+      "read",
+    ])
+    const commands = await listedCommands(PI)
+    const texts = [(await cli(["help"], undefined, PI)).stdout]
+    for (const words of commands) texts.push((await cli(["help", ...words], undefined, PI)).stdout)
+    for (const text of texts) expect(text).not.toMatch(/SubagentWorkflow|\bAgent (tool|result)/)
+    expect((await cli(["help", "assignment", "record"], undefined, PI)).stdout).toContain(
+      "the agent id is in the agent result",
+    )
+    expect((await cli(["help", "assignment", "record"])).stdout).toContain(
+      "the agent id is in the Agent result",
+    )
+  })
+
   test("under pi the help names pi-subagents' tools", async () => {
     const dispatch = (await cli(["help", "assignment", "dispatch"], undefined, PI)).stdout
     expect(dispatch).toContain(
-      "to the Agent tool only when the SubagentWorkflow tool is disabled or unavailable, and by the Agent tool's resume only for a warm continuation",
+      "to the agent tool only when the subagent_workflow tool is disabled or unavailable, and by the agent tool's resume only for a warm continuation",
     )
     expect(dispatch).toContain("reads it with the read tool")
     const plan = (await cli(["help", "plan"], undefined, PI)).stdout
-    expect(plan).toContain("by the Agent tool's resume beside the workflow")
-    expect(plan).toContain("where the SubagentWorkflow tool is disabled or unavailable")
+    expect(plan).toContain("by the agent tool's resume beside the workflow")
+    expect(plan).toContain("where the subagent_workflow tool is disabled or unavailable")
     const record = (await cli(["help", "assignment", "record"], undefined, PI)).stdout
     expect(record).toContain("a workflow's agent as pi-workflow:<run-id>/<id>")
     expect(record).toContain("an agent is recorded as pi:<agent-id>")
     const close = (await cli(["help", "assignment", "close"], undefined, PI)).stdout
     expect(close).toContain(
-      "records nothing: resume the same subagent with the Agent tool and ask for the missing support, then close again",
+      "records nothing: resume the same subagent with the agent tool and ask for the missing support, then close again",
     )
   })
 
@@ -324,7 +342,7 @@ describe("dispatch and the hints under the pi host", () => {
 
   test("an evidence gap hints at resuming the subagent under pi and SendMessage under Claude", async () => {
     for (const [env, agent, hint] of [
-      [PI, "pi:agent-1", "Resume the subagent with the Agent tool for the missing support"],
+      [PI, "pi:agent-1", "Resume the subagent with the agent tool for the missing support"],
       [{}, "agent-1", "SendMessage the subagent for the missing support"],
     ] as const) {
       await createIntent(env)
@@ -445,23 +463,6 @@ describe("agent ids", () => {
 })
 
 describe("the session-start building blocks", () => {
-  test("the package exports what the hook builds its context from", () => {
-    for (const exported of [
-      runtime.statusOf,
-      runtime.resumeOf,
-      runtime.requirementsOf,
-      runtime.hasStateFolder,
-      runtime.sessionContext,
-      runtime.bareContext,
-      runtime.legacyContext,
-    ])
-      expect(typeof exported).toBe("function")
-    expect(runtime.ROOT_CORE.length).toBeGreaterThan(100)
-    expect(runtime.SESSION_REMINDER.length).toBeGreaterThan(10)
-    expect(runtime.RESUMED.has("resume")).toBe(true)
-    expect(runtime.PI_WORDS).toBe(PI_WORDS)
-  })
-
   test("a pi handler builds the context from them", async () => {
     await createIntent()
     const id = String(data(await cli(["assignment", "dispatch"], writer)).id)

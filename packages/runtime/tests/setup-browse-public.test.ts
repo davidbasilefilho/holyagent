@@ -8,9 +8,11 @@ import { FileSystem, nodeFileSystem } from "../../core/src/ports/filesystem.ts"
 import { type BrowsePair, configureBrowse, planBrowse } from "../src/setup/browse-setup.ts"
 import {
   BROWSE_EXTENSION_IDS,
-  BROWSE_VERSION,
+  BROWSE_RANGE,
+  BROWSE_SPECIFIER,
   browsePairingFile,
   browserDirectories,
+  browseVersionAccepted,
 } from "../src/setup/browse.ts"
 import { chooseForm } from "../src/setup/form.ts"
 import { capabilityOffers, runInteractive } from "../src/setup/tui/session.ts"
@@ -22,7 +24,15 @@ let home: string
 let remove: () => Promise<void>
 let open: Mounted | undefined
 const TOKEN = "O".repeat(43)
-const PIN = `@opencode/browse@${BROWSE_VERSION}`
+const PIN = `@opencode/browse@${BROWSE_SPECIFIER}`
+/**
+ * The release a runner resolves for the range: a later patch of the line's first release, which
+ * `browse --version` prints, so the receipt must hold it and not the range.
+ */
+const RESOLVED = (() => {
+  const [major = 0, minor = 0, patch = 0] = BROWSE_RANGE.slice(1).split(".").map(Number)
+  return `${major}.${minor}.${patch + 7}`
+})()
 const pkg = (prefix = "/tmp/bunx-12345678-holyagent@dev") => `${prefix}/node_modules/holyagent`
 const env = () => ({
   HOME: home,
@@ -72,7 +82,7 @@ const paired = (pairedAt = Date.now()) =>
   json(browsePairingFile(env()), {
     local: { token: TOKEN, name: "Chrome fixture", pairedAt, lastSeen: Date.now() },
   })
-const fixtureShell = (version = BROWSE_VERSION, exitCode = 0) =>
+const fixtureShell = (version = RESOLVED, exitCode = 0) =>
   fakeShell({
     commands: ["pi"],
     respond: () => ({ stdout: `${version}\n`, exitCode }),
@@ -132,7 +142,7 @@ const choiceSession = async (options: {
           respond: (line) => ({
             stdout: line.includes("xdg-settings get")
               ? `${line.endsWith(" https") ? (options.defaultHttpsDesktop ?? options.defaultDesktop) : options.defaultDesktop}\n`
-              : `${BROWSE_VERSION}\n`,
+              : `${RESOLVED}\n`,
           }),
         })
   const bin = join(home, "bin")
@@ -378,7 +388,8 @@ describe("public setup's OpenCode Browse choice", () => {
       expect(run.versions).toEqual([`bunx --package ${PIN} browse --version`])
       expect(run.result).toMatchObject({ kind: "applied", report: { ok: true } })
       expect(JSON.stringify(run.result)).not.toContain(TOKEN)
-      expect(await Bun.file(receipt()).json()).toEqual({ version: BROWSE_VERSION })
+      expect(browseVersionAccepted(RESOLVED)).toBe(true)
+      expect(await Bun.file(receipt()).json()).toEqual({ version: RESOLVED })
       expect(await offer()).toMatchObject({ next: "none" })
       const repeated = await choiceSession({ select: true })
       expect(repeated.calls).toEqual([])
@@ -474,7 +485,7 @@ describe("public setup's OpenCode Browse choice", () => {
       await json(browsePairingFile(env()), {
         global: { token: TOKEN, name: "Chrome on this computer", pairedAt: lastSeen, lastSeen },
       })
-      await json(receipt(), { version: BROWSE_VERSION })
+      await json(receipt(), { version: RESOLVED })
       const result = await choiceSession({ browserIds: ["helium", "edge"], combined: true })
       expect(result.calls).toEqual([])
       expect(result.versions).toEqual([])
@@ -542,12 +553,18 @@ describe("public setup's OpenCode Browse choice", () => {
       configureBrowse(env(), plan, pair).pipe(Effect.provide(fixtureShell("0.1.4").layer)),
     )
     expect(failed.ok).toBe(false)
+    // A release outside the range is refused, and the receipt of the earlier setup stays.
+    expect(failed.lines.join("\n")).toContain(
+      `did not resolve a CLI version inside ${BROWSE_SPECIFIER}`,
+    )
+    expect(browseVersionAccepted("0.1.4")).toBe(false)
     expect(await Bun.file(receipt()).json()).toEqual({ version: "0.1.4" })
     const done = await Effect.runPromise(
       configureBrowse(env(), plan, pair).pipe(Effect.provide(fixtureShell().layer)),
     )
     expect(done.ok).toBe(true)
-    expect(await Bun.file(receipt()).json()).toEqual({ version: BROWSE_VERSION })
+    // The receipt holds the release the runner resolved, which is inside the range.
+    expect(await Bun.file(receipt()).json()).toEqual({ version: RESOLVED })
     expect(await readFile(browsePairingFile(env()), "utf8")).toBe(pairingBefore)
     expect(await Bun.file(oldLauncher).json()).toEqual({ external: true })
     expect(await Bun.file(otherMcp).json()).toEqual({ mcp: { unrelated: {} } })

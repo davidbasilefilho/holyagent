@@ -13,3 +13,14 @@ export class ConfigInvalid extends Data.TaggedError("ConfigInvalid")<{
     return `${this.path} is not a valid HolyAgent config: ${this.reason}`
   }
 }
+
+/**
+ * A settings change that HolyAgent's own rules would not honour: a project file for a user-only
+ * setting, or a value the user file locks off. Nothing is written. `hint` says what to do instead.
+ * It is no gate on who asks: the rule that an agent needs the user's permission is instruction
+ * text, not code.
+ */
+export class SettingRefused extends Data.TaggedError("SettingRefused")<{
+  readonly message: string
+  readonly hint: string
+}> {}

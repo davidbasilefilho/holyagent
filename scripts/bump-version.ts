@@ -87,8 +87,10 @@ export const VERSION_SOURCE = "package.json"
  * workspaces and the generators read their own package's `version`, so the copy stays and
  * `syncVersions` writes it. The manifests of every Claude plugin (the root plugin and each category
  * plugin, sibling folders below `dist`) and the marketplace are generated from the Claude
- * integration's copy and the Pi package manifest from the Pi integration's by `mise run build`, and
- * the CLI's `--version` reads the root manifest.
+ * integration's copy, and the manifests of the Pi package and of the Pi standalone skills package
+ * from the Pi integration's, by `mise run build`. The Codex plugin manifests (the HolyAgent plugin
+ * and each category plugin) are generated at setup from the root manifest itself, and the CLI's
+ * `--version` reads it too.
  */
 export const VERSION_COPIES: ReadonlyArray<string> = [
   "packages/core/package.json",

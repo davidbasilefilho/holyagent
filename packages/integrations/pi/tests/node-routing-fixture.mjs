@@ -73,6 +73,7 @@ calls.length = 0
 const registry = {
   getAvailable: () => [
     { provider: "openai-codex", id: "gpt-6.1-terra" },
+    { provider: "openai-codex", id: "gpt-6.2-sol" },
     { provider: "openai-codex", id: "gpt-6.1-sol" },
   ],
 }

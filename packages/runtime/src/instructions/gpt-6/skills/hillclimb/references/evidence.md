@@ -1,0 +1,7 @@
+# Full baseline and evidence procedure
+
+Before the first trial, define what better means: the outcome, the criterion type, how a candidate is judged against the baseline, and the smallest gain worth keeping. Use a threshold for a metric. For a pass/fail or rubric judgment, use a countable change (more checks passing, fewer findings by severity, a rubric item met) and record the evidence that judged it. Set applicable guardrails (correctness, security, accessibility and others) that must not regress.
+
+Capture the smallest reproducible baseline with the same kind of evidence that will judge candidates. Record the starting state, method, inputs and result. Repeat noisy runs to learn their normal variation. Preserve the original baseline.
+
+For material changes, keep a short record with both revisions, commands, samples or judging evidence and the reason to keep or revert each trial. Check that the treatment ran. Use a negative control to show that a failing case is detected or that activation can be distinguished from install. Alternate run order if it could bias measurements. Report sample size and ordinary variation. Separate correctness from a measured gain. Claim no more than the evidence shows and report the uncertainty that remains. Report unavailable measurements as Unknown, as with any other judging evidence you could not obtain, and say whether they block verification of the target.

@@ -2,16 +2,16 @@ import { statSync } from "node:fs"
 import nodePath, { join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 
-import type {
-  BeforeAgentStartEventResult,
-  ExecResult,
-  ExtensionAPI,
-  ExtensionContext,
-  MessageEndEvent,
-  MessageEndEventResult,
-  Theme,
-  ToolCallEventResult,
-  ToolRenderers,
+import {
+  type BeforeAgentStartEventResult,
+  type ExecResult,
+  type ExtensionAPI,
+  type ExtensionContext,
+  type MessageEndEvent,
+  type MessageEndEventResult,
+  type Theme,
+  type ToolCallEventResult,
+  type ToolRenderers,
 } from "@earendil-works/pi-coding-agent"
 import { Text } from "@earendil-works/pi-tui"
 import {
@@ -23,6 +23,8 @@ import {
 } from "@holyagent/core"
 import { reconcileRows, statusFrom } from "@holyagent/core/api/status-views.ts"
 import { piRoutingProfile } from "@holyagent/core/routing/selection.ts"
+import { isSessionId } from "@holyagent/core/state/delivery.ts"
+import { idleReminder } from "@holyagent/core/state/idle-reminder.ts"
 import { Cause, Data, Effect, Exit, Fiber, Schema } from "effect"
 
 import { literalWorkflowName, workflowRefusal } from "../../../runtime/src/cli/workflow-check.ts"
@@ -31,6 +33,7 @@ import {
   type CapabilityForm,
   CUA_DRIVER_NAME,
   type McpServer,
+  type ProviderMcpServer,
 } from "../../../runtime/src/config/capabilities.ts"
 import { type Config, defaultConfig } from "../../../runtime/src/config/schema.ts"
 import { canonicalPiToolName, wordsFor } from "../../../runtime/src/domain/host.ts"
@@ -51,6 +54,7 @@ import { justBashOn } from "../../../runtime/src/pi/bash/settings.ts"
 import { bunFlags, fillPackageRoot } from "../../../runtime/src/pi/bun-flags.ts"
 import { validateModelCatalog } from "../../../runtime/src/pi/catalog.ts"
 import { APPLY_PATCH_TOOL } from "../../../runtime/src/pi/codex/apply-patch.ts"
+import { mixedProviderCheck } from "../../../runtime/src/pi/mixed-check.ts"
 import {
   enabledPiProviders,
   nativeSearchInventory,
@@ -80,6 +84,7 @@ import {
 import { createBash, type ShellLaunch } from "./bash.ts"
 import { type CodexSettings, codexSettings, registerCodex } from "./codex.ts"
 import { activePiFamily, DEFAULT_PI_FAMILY, familyAgentPrompt, familySkills } from "./families.ts"
+import { subagentEventsKnown } from "./host-features.ts"
 import { NATIVE_ROOT_FLAG, registerNativeTools } from "./native-tools.ts"
 import {
   authenticatedPiModels,
@@ -87,8 +92,11 @@ import {
   currentProfileRouting,
   currentUserDisabled,
   isManagedProfileAgent,
+  recordProviderFailure,
+  recordProviderQuota,
   refuseProfileLaunch,
 } from "./profile-gate.ts"
+import { providerServers, registerProviderServers } from "./provider-mcp.ts"
 export { refuseProfileLaunch } from "./profile-gate.ts"
 import {
   isScreenAgent,
@@ -111,7 +119,7 @@ import {
   T3_ACCESS_STATUS,
   T3_STATUS_KEY,
 } from "./t3.ts"
-import { registerToolAliases } from "./tool-aliases.ts"
+import { aliasFallbackNote, registerToolAliases } from "./tool-aliases.ts"
 import { registerAgentWait } from "./wait-for-agents.ts"
 
 /** The launch flag that tells the extension what the session is for: root, specialist or session. */
@@ -510,6 +518,12 @@ interface Collected {
    * the machine offers.
    */
   readonly screenServers?: ReadonlyArray<McpServer>
+  /**
+   * The official provider MCP servers (MiniMax, Z.ai) a specialist registers for its role, present
+   * for a specialist once the config is read and `pi.enable` is on (see
+   * `registerProviderServers`).
+   */
+  readonly providerServers?: ReadonlyArray<ProviderMcpServer>
   /** True for the root once the config is read and `pi.enable` is on: it gets the root prompt. */
   readonly rootPrompt?: true
   /** The root's tool selection, present for the root once the config is read and `pi.enable` is on. */
@@ -626,7 +640,12 @@ const settingsFor = (
       ? { uniformCodex: true as const }
       : {}),
     ...(justBashOn(config) ? { justBash: true as const } : {}),
-    ...(role === "specialist" ? { screenServers: screenServers(config, form) } : {}),
+    ...(role === "specialist"
+      ? {
+          screenServers: screenServers(config, form),
+          providerServers: providerServers(config, form),
+        }
+      : {}),
     ...(role === "root"
       ? {
           rootPrompt: true,
@@ -942,6 +961,146 @@ const exited = (settled: Promise<unknown>, graceMs: number): Effect.Effect<void>
     })
     return Effect.sync(() => clearTimeout(timer))
   })
+
+/** The custom message that carries the end-of-work reminder, which the model and the user read. */
+export const REMINDER_MESSAGE = "holyagent-reminder"
+
+/** What {@link createWorkTracker} needs from Pi's event bus. */
+export interface WorkBus {
+  on(channel: string, handler: (payload: unknown) => void): () => void
+}
+
+/**
+ * Follows the agents the subagent package reports on the event bus (`subagents:created` and
+ * `started` add one, `completed` and `failed` remove it) and the workflows the root started. `idle`
+ * is true only when the tracker can tell that no agent work runs: the host has an event bus that
+ * accepts subscriptions, none of the lifecycle events left an agent running, and no workflow was
+ * called, since workflows publish no completion event. Anything else, a bus that fails or a
+ * disposed package included, reads as not idle, so the reminder stays silent.
+ */
+export const createWorkTracker = (bus: WorkBus | undefined) => {
+  const active = new Set<string>()
+  let workflows = false
+  let healthy = bus !== undefined
+  const unsubscribe: Array<() => void> = []
+  const idOf = (payload: unknown): string | undefined =>
+    typeof payload === "object" &&
+    payload !== null &&
+    "id" in payload &&
+    typeof payload.id === "string"
+      ? payload.id
+      : undefined
+  const on = (channel: string, handler: (id: string | undefined) => void) => {
+    if (bus === undefined || !healthy) return
+    try {
+      const off: unknown = bus.on(channel, (payload) => handler(idOf(payload)))
+      if (typeof off !== "function") throw new Error("event subscription has no unsubscribe")
+      unsubscribe.push(off as () => void)
+    } catch {
+      healthy = false
+    }
+  }
+  const add = (id: string | undefined) => {
+    if (id !== undefined) active.add(id)
+  }
+  const remove = (id: string | undefined) => {
+    if (id !== undefined) active.delete(id)
+  }
+  on("subagents:created", add)
+  on("subagents:started", add)
+  on("subagents:completed", remove)
+  on("subagents:failed", remove)
+  on("subagents:disposed", () => {
+    healthy = false
+  })
+  return {
+    /** True when no agent or workflow is known to run, and the tracker could tell. */
+    idle: (): boolean => healthy && !workflows && active.size === 0,
+    /** Notes a tool call: a workflow cannot be followed once started. */
+    toolCalled: (name: string): void => {
+      if (canonicalPiToolName(name) === "SubagentWorkflow") workflows = true
+    },
+    /** Stops listening. */
+    dispose: (): void => {
+      healthy = false
+      for (const off of unsubscribe.splice(0)) {
+        try {
+          off()
+        } catch {
+          /* A broken host must not stop the remaining cleanup. */
+        }
+      }
+    },
+  }
+}
+
+/** What {@link registerReminder} needs from the extension. */
+export interface ReminderOptions {
+  /** The environment the state is found with. */
+  readonly env: Readonly<Record<string, string | undefined>>
+  /** True for a session that is a specialist the package launched. */
+  readonly isChild: () => boolean
+  /** True while HolyAgent is switched off for the session, which gets no reminder. */
+  readonly off: () => boolean
+}
+
+/**
+ * Registers the Stop reminder. When a run settles with nothing left (the agent idle, no queued
+ * message, no running subagent or workflow the extension can see, not aborted) and the session
+ * dispatched or used Assignments that are still Running, not snoozed and not parked, it sends the
+ * reminder as a message that starts one more turn. That turn's own settle sends none; the next
+ * input from the user allows one again. The handler never throws into Pi: any failure is no
+ * reminder.
+ */
+export const registerReminder = (pi: ExtensionAPI, options: ReminderOptions): void => {
+  const bus = ((): WorkBus | undefined => {
+    try {
+      const events = pi.events
+      return typeof events?.on === "function" ? events : undefined
+    } catch {
+      return undefined
+    }
+  })()
+  let work = createWorkTracker(bus)
+  let reminded = false
+  // No agent work runs, and the lifecycle events the tracker reads cover every agent Pi has.
+  const quiet = () => work.idle() && subagentEventsKnown(pi)
+  // A session that follows a shutdown (new, resume, fork) starts with a tracker of its own.
+  pi.on("session_start", () => {
+    work.dispose()
+    work = createWorkTracker(bus)
+    reminded = false
+  })
+  pi.on("input", (event) => {
+    if (event.source !== "extension") reminded = false
+    return { action: "continue" }
+  })
+  pi.on("tool_call", (event) => {
+    work.toolCalled(event.toolName)
+    return undefined
+  })
+  pi.on("agent_settled", (event, ctx) => {
+    if (options.isChild() || options.off() || reminded || event.aborted) return undefined
+    if (!ctx.isIdle() || ctx.hasPendingMessages() || !quiet()) return undefined
+    const sessionId = ctx.sessionManager.getSessionId()
+    if (!isSessionId(sessionId)) return undefined
+    return Effect.runPromise(
+      resolveState(resolve(ctx.cwd), options.env, "peek", false).pipe(
+        Effect.flatMap(({ directory }) => idleReminder(directory, sessionId, 0)),
+        Effect.orElseSucceed((): string | undefined => undefined),
+      ),
+    ).then((text) => {
+      // A run that started while the state was read is working, not idle.
+      if (text === undefined || !ctx.isIdle() || ctx.hasPendingMessages() || !quiet()) return
+      reminded = true
+      pi.sendMessage(
+        { customType: REMINDER_MESSAGE, content: text, display: true },
+        { triggerTurn: true },
+      )
+    })
+  })
+  pi.on("session_shutdown", () => work.dispose())
+}
 
 /**
  * Builds the extension factory. Pi calls the factory with the extension API once per load; the
@@ -1390,7 +1549,13 @@ export const createExtension =
             return Effect.succeed({ exitCode: 127, stdout: "", stderr: "" })
           }),
         )
-      if ((config.pi.providers?.length ?? 0) > 1) return Effect.succeed(undefined)
+      if (enabledPiProviders(config).length > 1 && config.pi.providers !== undefined)
+        return mixedProviderCheck(run, config).pipe(
+          Effect.map((lines): Delivery | undefined =>
+            unanswered || lines.length === 0 ? undefined : notice(lines.join(" ")),
+          ),
+          Effect.timeoutOrElse({ duration: deadlineMs, orElse: () => Effect.succeed(undefined) }),
+        )
       return requireProviderReady(run, config).pipe(
         Effect.andThen(validateModelCatalog(run, config)),
         Effect.as<Delivery | undefined>(undefined),
@@ -1661,6 +1826,21 @@ export const createExtension =
               taken.specialistNotice,
               registerScreen(result.screenServers, taken),
             )
+          if (result?.providerServers !== undefined && isChild()) {
+            const { failures } = registerProviderServers(
+              (name, server) => pi.registerMcpServer(name, server),
+              childAgent(pi.getSessionName()),
+              result.providerServers,
+              env,
+            )
+            if (failures.length > 0)
+              taken.specialistNotice = joinOptional(
+                taken.specialistNotice,
+                notice(
+                  `a provider MCP server was not registered (${failures.join("; ")}); work without its tools and report that they are missing`,
+                ),
+              )
+          }
           if (result?.config !== undefined) startProviderCheck(taken, result.config)
           if (result?.tools !== undefined) {
             const notApplied = applyRootTools(result.tools, taken.t3)
@@ -1776,11 +1956,36 @@ export const createExtension =
             : undefined
           const filled =
             own === undefined ? undefined : fillPackageRoot(own, packageRoot, platformPath)
-          const rooted =
+          const rootText =
             !child && taken?.rootPrompt === true
-              ? `${fillPackageRoot(family === undefined ? PI_ROOT_PROMPT : PI_ROOT_PROMPTS[family], packageRoot, platformPath)}\n\n${event.systemPrompt}`
+              ? fillPackageRoot(
+                  family === undefined ? PI_ROOT_PROMPT : PI_ROOT_PROMPTS[family],
+                  packageRoot,
+                  platformPath,
+                )
               : undefined
-          const prompt = rooted ?? filled
+          const rooted = rootText === undefined ? undefined : `${rootText}\n\n${event.systemPrompt}`
+          const given = rooted ?? filled
+          // HolyAgent's text names the snake_case tools; a session where an alias is missing or
+          // suspended is told the original. The root's own fragment is scanned, so a backticked
+          // name in the user's AGENTS.md cannot trigger the note; a specialist's prompt is Pi's
+          // around the agent text and cannot be split.
+          const named = rootText ?? (given === event.systemPrompt ? undefined : given)
+          const note =
+            named === undefined
+              ? undefined
+              : aliasFallbackNote(
+                  Effect.runSync(
+                    Effect.try(() =>
+                      pi
+                        .getAllTools()
+                        .map(({ name }) => name)
+                        .filter((name) => aliasesAllowed || !ownedAliases.includes(name)),
+                    ).pipe(Effect.orElseSucceed((): ReadonlyArray<string> => [])),
+                  ),
+                  named,
+                )
+          const prompt = note === undefined || given === undefined ? given : `${given}\n\n${note}`
           const override =
             prompt === undefined || prompt === event.systemPrompt ? {} : { systemPrompt: prompt }
           const message = collected?.delivery
@@ -1937,10 +2142,30 @@ export const createExtension =
       )
     })
 
+    // A provider that answers 401, 402 or 429 (Pi fires this for every 4xx and 5xx response) cools
+    // down in the clone's local state, so the next dispatch picks the next provider of the
+    // Assignment's fallback chain and shows why. The provider is the active model's, the session's
+    // own: a child's response is its child's provider.
+    // The same response names when the provider's quota window resets, which orders providers that
+    // serve a role equally.
+    const quotaSeen = new Map<string, number>()
+    pi.on("after_provider_response", (event, ctx) =>
+      Effect.runPromise(
+        recordProviderFailure(ctx.cwd, env, ctx.model?.provider, event).pipe(
+          Effect.andThen(recordProviderQuota(ctx.cwd, env, ctx.model?.provider, event, quotaSeen)),
+          Effect.asVoid,
+        ),
+      ),
+    )
+
     // Pi finishes the shutdown when the handler's promise settles, and the folder may be removed
     // then: it settles only after every child has exited or its stop grace (STOP_GRACE_MS, 2 s,
     // the graceMs option) has passed.
     pi.on("session_shutdown", () => release())
+
+    // The Stop reminder: a session that left Assignments Running is reminded once nothing runs,
+    // unless the user switched HolyAgent off.
+    registerReminder(pi, { env, isChild, off: () => held?.gatesOff === true })
 
     // Last, so the handlers above keep their places in each event's order, and the module's own
     // handlers see the state they leave. The Codex provider's module is inert while the config

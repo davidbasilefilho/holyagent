@@ -13,11 +13,33 @@ import { PI_SKILLS_FOLDER } from "../../../runtime/src/pi/skills.ts"
 export const DEFAULT_PI_FAMILY: PiFamily = "kimi-k3.1"
 
 /** The families the package carries besides {@link DEFAULT_PI_FAMILY}, built next to it. */
-export const EXTRA_PI_FAMILIES: ReadonlyArray<PiFamily> = ["gpt-6", "gpt-6.2"]
+export const EXTRA_PI_FAMILIES: ReadonlyArray<PiFamily> = [
+  "gpt-6",
+  "gpt-6.2",
+  "minimax-m4",
+  "glm-5.4",
+]
 
 /** Selects the GPT-6.2 family only for an exact generation match, including model variants. */
 export const codexFamily = (model: string): PiFamily =>
   /^gpt-6\.2(?:-|$)/.test(model) ? "gpt-6.2" : "gpt-6"
+
+/**
+ * Selects the MiniMax family for the `minimax` provider and for OpenCode Go's `minimax-*` models,
+ * and the GLM family for the `zai` provider and for OpenCode Go's `glm-*` models; any other model,
+ * OpenCode Go's other models included, gets no family of its own.
+ */
+export const hostedFamily = (model: {
+  readonly provider: string
+  readonly id?: string
+}): PiFamily | undefined =>
+  model.provider === "minimax" ||
+  (model.provider === "opencode-go" && /^minimax-/i.test(model.id ?? ""))
+    ? "minimax-m4"
+    : model.provider === "zai" ||
+        (model.provider === "opencode-go" && /^glm-/i.test(model.id ?? ""))
+      ? "glm-5.4"
+      : undefined
 
 /**
  * Selects the active model’s instruction family. With no model, use the supplied fallback only when
@@ -30,7 +52,7 @@ export const activePiFamily = (
   model === undefined
     ? fallback
     : model.provider !== "openai-codex"
-      ? undefined
+      ? hostedFamily(model)
       : model.id === undefined
         ? (fallback ?? "gpt-6")
         : codexFamily(model.id)

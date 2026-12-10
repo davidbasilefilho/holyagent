@@ -19,7 +19,7 @@ describe("execution directive", () => {
       action: "spawn",
       agent: "worker-implementation",
       model: "sonnet",
-      effort: "high",
+      effort: "xhigh",
     })
   })
 
@@ -359,11 +359,11 @@ describe("workflow recommendation under the pi host", () => {
     expect(recommend(project(reviews), [], NOW, { ...pi, workflowsAvailable: false })).toEqual({
       action: "subagent",
       assignmentIds: ["r1", "r2"],
-      reason: "the SubagentWorkflow tool is disabled or unavailable",
+      reason: "the subagent_workflow tool is disabled or unavailable",
     })
   })
 
-  test("warm work beside a workflow goes by the Agent tool's resume, not SendMessage", () => {
+  test("warm work beside a workflow goes by the agent tool's resume, not SendMessage", () => {
     const warm = entry({ lastFinishedAt: after(-5), assignments: ["assignment-old"] })
     const rows = [
       ...reviews,
@@ -375,7 +375,7 @@ describe("workflow recommendation under the pi host", () => {
       continues: [{ assignmentId: "again" }],
     })
     expect(recommendation?.reason).toBe(
-      "independent Assignments can start together; the Assignments in continues go by the Agent tool's resume to their warm specialists",
+      "independent Assignments can start together; the Assignments in continues go by the agent tool's resume to their warm specialists",
     )
     expect(JSON.stringify(recommendation)).not.toContain("SendMessage")
   })

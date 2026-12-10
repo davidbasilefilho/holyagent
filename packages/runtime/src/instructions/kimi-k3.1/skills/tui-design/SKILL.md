@@ -5,7 +5,7 @@ description: "@catalog"
 
 # Terminal UI design
 
-Rules for full-screen terminal apps and line-based tools, judged on text frames and image frames. Terminal behavior that no still shows is a behavior check that Worker.operations runs in a terminal session by interrupting and killing the app.
+Rules for full-screen terminal apps and line-based tools, judged on text frames and image frames. Terminal behavior that no still shows is a behavior check that <!-- holyagent-only -->Worker.operations runs<!-- /holyagent-only --><!-- standalone-only -->you run<!-- /standalone-only --> in a terminal session by interrupting and killing the app.
 
 <!-- design-core -->
 
@@ -74,6 +74,8 @@ Unless the brief asks for it, avoid:
 - a full-screen UI where a line of output would do (preference)
 
 ## Capture checklist
+
+For a new screen or a redesign, capture the full set below; for a local change, capture the states and sizes it can affect.
 
 Capture text frames (with and without escapes) and image frames at 80×24 and a large size. Vary:
 

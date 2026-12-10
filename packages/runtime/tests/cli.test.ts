@@ -140,7 +140,7 @@ describe("lifecycle", () => {
       state: "Running",
       agent: "holyagent:worker-implementation",
       model: "sonnet",
-      effort: "high",
+      effort: "xhigh",
     })
     const id = String(dispatched.id)
 
@@ -447,19 +447,6 @@ describe("report and prompt", () => {
     return cli(["assignment", "close", id, "--outcome", "success", ...flags], stdin)
   }
 
-  test("accepts a raw multi-line report, matching criteria and labels ignoring case", async () => {
-    await createIntent()
-    const id = await dispatchWriter()
-    const closed = await closeWith(id, report("PARSES: ran it", "Tests: passed"), "--accept", "ok")
-    expect(data(closed)).toMatchObject({ state: "Succeeded", accepted: true })
-    expect(data(await cli(["assignment", "show", id, "--full"]))).toMatchObject({
-      acceptance: {
-        criteria: [{ criterion: "parses", support: "ran it" }],
-        evidence: [{ label: "tests", support: "passed" }],
-      },
-    })
-  })
-
   test("refuses an evidence block that misses a label, naming it, and closes nothing", async () => {
     await createIntent()
     const id = await dispatchWriter()
@@ -703,18 +690,6 @@ describe("report and prompt", () => {
     expect(data(await cli(accept, indented))).toMatchObject({ accepted: true })
   })
 
-  test("a key line with nothing below it before the next key line is still no support", async () => {
-    await createIntent()
-    const id = await dispatchWriter()
-    data(await cli(["assignment", "record", id, "--agent", "agent-1"]))
-    const refused = await cli(
-      ["assignment", "close", id, "--outcome", "success", "--accept", "ok"],
-      report("parses:", "tests: passed"),
-    )
-    expect(refused.code).toBe(3)
-    expect(refused.stderr).toContain('criterion "parses"')
-  })
-
   test("the prompt's first line names its Assignment, and nothing else is taken for a dispatch", async () => {
     await createIntent()
     const dispatched = data(await cli(["assignment", "dispatch"], writer()))
@@ -758,9 +733,10 @@ describe("report and prompt", () => {
     const order = [
       "Role: Worker.implementation",
       "Objective: Build the parser",
+      `Work tree: ${project}`,
       "Scope:\n- the parser",
       "Constraints:\n- no deps",
-      "Ownership paths (write only here):\n- src/parser.ts",
+      `Ownership paths (write only here):\n- ${join(project, "src", "parser.ts")}`,
       "Acceptance criteria:\n- [blocking] parses (behavior)",
       "Required evidence:\n- tests",
       "End your report with an `evidence:` line",

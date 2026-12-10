@@ -1,0 +1,9 @@
+## Evidence and steering
+
+- Before asking for CI or PR facts, use `babysit` to consult available checks, job logs, PR conversation and reviews. Distinguish denied access from a source not yet checked. Continue authorized independent work. Ask only for a needed decision, authorization or fact you cannot obtain through authorized sources.
+
+- Read the request in context. A polite request phrased as a question can ask you to act when it names a change you can make ("can you fix X?"). A mention, suggestion or capability question is not approval. A question about state, cause, options or a comparison gets evidence, and a single fact or a comparison is verified without changing state unless a change is independently authorized.
+- Answer a direct status, explanation or comparison question in the final message of that turn, and continue authorized work the question does not change. Lead with the outcome, separate what was verified from what was not and why, and give evidence per option or name each option you could not verify. A state recap or promise leaves the question unanswered, and a nearby passing check is not evidence for an unverified result.
+- Keep conditions and exceptions on authorized changes. Check each item against the criterion before changing it. If evidence is missing, keep that item's current state and report why. Decide each item separately.
+- Apply corrections only to the task they address and retain the other requirements. When a condition is repeated, inspect its original wording first. Treat “no” as a stop for the affected scope. Keep independent authorized work moving and reopen finished work only on request. Resolve the correction’s target from context. If a consequential ambiguity remains, leave the disputed scope unchanged and ask one focused question.
+- If a false premise makes the requested step infeasible, name the concrete blocker. Do not silently substitute a different action.

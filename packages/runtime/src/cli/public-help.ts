@@ -11,6 +11,7 @@ const switches: Readonly<Record<string, string>> = {
   worktrees: "Enable or disable new threads in worktrees (on|off).",
   "device-access": "Enable or disable device setup (on|off).",
   "skip-ctx7": "Skip Context7 preparation.",
+  cloud: "Write settings for a claude.ai cloud session: no plugin entries.",
   "codex-home": "Choose an explicit absolute Codex profile.",
   "root-only-catalog": "Select the reviewed native root-only catalog.",
   "browser-executable": "Add a portable browser executable to the graphical chooser.",
@@ -19,6 +20,8 @@ const switches: Readonly<Record<string, string>> = {
   "no-open-browse": "Skip the Browse handoff.",
   "subagent-cache-ttl": "Choose the subagent cache window (1h|5m).",
   "git-instructions": "Answer the Claude Code git recommendation: apply or keep (apply|keep).",
+  compaction:
+    "Answer the compaction question: write HolyAgent's keys to the shared project settings, or keep a larger window you chose (apply|keep).",
 }
 
 const commandUsage = (command: Command) =>

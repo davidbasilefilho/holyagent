@@ -2,9 +2,11 @@ import { Data, Effect, Schema } from "effect"
 
 import { bareContext, SESSION_REMINDER, sessionContext } from "../cli/sessioncontext.ts"
 import type { PiFamily } from "../instructions/families.ts"
+import glmReminder from "../instructions/glm-5.4/session-reminder.md" with { type: "text" }
 import gpt62Reminder from "../instructions/gpt-6.2/session-reminder.md" with { type: "text" }
 import gptReminder from "../instructions/gpt-6/session-reminder.md" with { type: "text" }
 import kimiReminder from "../instructions/kimi-k3.1/session-reminder.md" with { type: "text" }
+import minimaxReminder from "../instructions/minimax-m4/session-reminder.md" with { type: "text" }
 import { stripCitations } from "../instructions/skills.ts"
 import { fillPackageRoot } from "../pi/bun-flags.ts"
 import { piRootSection } from "../pi/root-prompt.ts"
@@ -43,17 +45,20 @@ const coreSections = [
 const coreOf = (family: PiFamily): string =>
   coreSections.map((file) => piRootSection(family, file)).join("\n\n")
 
-const reminders: Readonly<Record<PiFamily, string>> = {
+/** The session reminder of each Pi family, with its citations stripped. */
+export const PI_REMINDERS: Readonly<Record<PiFamily, string>> = {
   "kimi-k3.1": stripCitations(kimiReminder).trim(),
   "gpt-6": stripCitations(gptReminder).trim(),
   "gpt-6.2": stripCitations(gpt62Reminder).trim(),
+  "minimax-m4": stripCitations(minimaxReminder).trim(),
+  "glm-5.4": stripCitations(glmReminder).trim(),
 }
 
 /** The Kimi root’s core rules, with the package-root placeholder unfilled. */
 export const PI_ROOT_CORE: string = coreOf(defaultFamily)
 
 /** The Kimi reminder restated with a root or session role’s context. */
-export const PI_SESSION_REMINDER: string = reminders[defaultFamily]
+export const PI_SESSION_REMINDER: string = PI_REMINDERS[defaultFamily]
 
 /** The family’s core rules with its installed agent CLI command and paths filled in. */
 export const piRootCore = (piRoot: string, family: PiFamily = defaultFamily): string =>
@@ -125,8 +130,18 @@ export const piContext = (
   family: PiFamily = defaultFamily,
 ): string | undefined => {
   const core = role === "session" ? piRootCore(piRoot, family) : undefined
-  const closing = role === "specialist" ? undefined : reminders[family]
+  const closing = role === "specialist" ? undefined : PI_REMINDERS[family]
   if (state === undefined)
     return core === undefined ? undefined : withReminder(bareContext(core), closing)
-  return withReminder(sessionContext(state.status, core, state.reconcile), closing)
+  // Sized against the reminder it ends with, so a family reminder longer than Claude's cannot push
+  // the whole past the budget.
+  return sessionContext(
+    state.status,
+    core,
+    state.reconcile,
+    undefined,
+    undefined,
+    undefined,
+    closing ?? "",
+  )
 }

@@ -221,7 +221,7 @@ test("a real run, dry run and doctor --fix report the same already-installed mis
       list,
       bins,
     ])
-    expect(args.filter((item) => item.at(-1)?.startsWith("aqua:"))).toHaveLength(2)
+    expect(args.filter((item) => item.at(-1)?.startsWith("aqua:"))).toEqual([])
   } finally {
     await remove()
   }

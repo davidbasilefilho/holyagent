@@ -2,9 +2,8 @@ import { describe, expect, test } from "bun:test"
 
 import { Effect, Schema } from "effect"
 
-import piPins from "../../../core/src/config/pi-packages.json" with { type: "json" }
 import { piPackages } from "../../src/config/packages.ts"
-import { PI_PACKAGE_VERSIONS } from "../../src/config/pi-packages.ts"
+import { piPackageSource } from "../../src/config/pi-packages.ts"
 import { Config, PiProvider } from "../../src/config/schema.ts"
 import { RoleTask } from "../../src/domain/route.ts"
 import {
@@ -28,7 +27,7 @@ const DECIDED: Readonly<Record<string, string>> = {
   "Reviewer.code": "kimi-coding/kimi-for-coding:max",
   "Reviewer.security": "kimi-coding/kimi-for-coding:max",
   "Reviewer.testing": "kimi-coding/kimi-for-coding:max",
-  "Reviewer.artifact": "kimi-coding/kimi-for-coding:max",
+  "Reviewer.artifact": "kimi-coding/k3.1-pro:max",
   "Worker.mechanical": "kimi-coding/kimi-for-coding:high",
   "Worker.validation": "kimi-coding/kimi-for-coding:high",
   "Worker.operations": "kimi-coding/kimi-for-coding:high",
@@ -36,10 +35,10 @@ const DECIDED: Readonly<Record<string, string>> = {
   "Explorer.lookup": "kimi-coding/kimi-for-coding:high",
   "Explorer.trace": "kimi-coding/kimi-for-coding:high",
   "Librarian.lookup": "kimi-coding/kimi-for-coding:high",
-  "Librarian.research": "kimi-coding/kimi-for-coding:high",
+  "Librarian.research": "kimi-coding/k3.1-pro:high",
   "Reviewer.audit": "kimi-coding/kimi-for-coding:high",
-  "Worker.visual": "kimi-coding/k3.1-pro:low",
-  "Reviewer.visual": "kimi-coding/k3.1-pro:low",
+  "Worker.visual": "kimi-coding/k3.1-pro:high",
+  "Reviewer.visual": "kimi-coding/k3.1-pro:high",
 }
 
 describe("routeModel", () => {
@@ -56,8 +55,8 @@ describe("routeModel", () => {
       key: "Worker.visual",
       provider: "kimi-coding",
       model: "k3.1-pro",
-      thinking: "low",
-      spec: "kimi-coding/k3.1-pro:low",
+      thinking: "high",
+      spec: "kimi-coding/k3.1-pro:high",
     })
   })
 
@@ -88,9 +87,16 @@ describe("routeModel", () => {
 })
 
 describe("the provider profile", () => {
-  test("Kimi for Coding (global) is the default of the two providers the config accepts", () => {
-    expect(PiProvider.literals).toEqual(["kimi-coding-global", "openai-codex"])
-    expect(Object.keys(PROVIDERS)).toEqual(["kimi-coding-global", "openai-codex"])
+  test("Kimi for Coding (global) is the default of the five providers the config accepts", () => {
+    const all: Array<string> = [
+      "kimi-coding-global",
+      "openai-codex",
+      "minimax",
+      "zai",
+      "opencode-go",
+    ]
+    expect(PiProvider.literals.map(String)).toEqual(all)
+    expect(Object.keys(PROVIDERS)).toEqual(all)
     expect(DEFAULT_CONFIG.pi.provider).toBe("kimi-coding-global")
   })
 
@@ -98,13 +104,9 @@ describe("the provider profile", () => {
     expect(providerEnv(DEFAULT_CONFIG)).toEqual({ KIMI_CODE_REGION: "global" })
   })
 
-  test("the extension is pinned to an exact release, the one the pin table holds", () => {
-    expect(providerSource(DEFAULT_CONFIG)).toBe(
-      `npm:pi-provider-kimi-code@${PI_PACKAGE_VERSIONS["pi-provider-kimi-code"]}`,
-    )
-    expect(providerSource(DEFAULT_CONFIG)).toBe(
-      `npm:pi-provider-kimi-code@${piPins["pi-provider-kimi-code"]}`,
-    )
+  test("the extension is at the range the package table holds, written as the prefix of its line", () => {
+    expect(providerSource(DEFAULT_CONFIG)).toBe(piPackageSource("pi-provider-kimi-code"))
+    expect(providerSource(DEFAULT_CONFIG)).not.toContain("^")
   })
 
   test("selecting the provider loads its pinned extension; pi.enable off loads nothing", () => {

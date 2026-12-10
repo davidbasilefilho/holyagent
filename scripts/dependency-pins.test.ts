@@ -2,21 +2,26 @@ import { describe, expect, test } from "bun:test"
 
 import {
   caretRange,
-  EXACT_PACKAGES,
-  isExactPin,
+  isCaretBoundary,
+  isMiseVersion,
+  isPypiRange,
   MAJOR_CAP,
+  miseVersion,
   newestAllowedRelease,
   newestPypiRelease,
   newestRelease,
   newestTag,
+  nextMiseVersion,
   nextPackageRange,
-  nextPiVersion,
+  nextPypiRange,
   nextRange,
   packageDependencies,
   parseActionUses,
   parseMiseTools,
+  parsePypiRange,
   parseRelease,
   parseTags,
+  pypiRange,
   releaseOfTag,
   renderPiPackages,
   rewriteActionUses,
@@ -112,15 +117,7 @@ describe("nextRange", () => {
   })
 })
 
-describe("exact package pins", () => {
-  test("no registry package is an exact pin, and only a stable exact version would count", () => {
-    expect(EXACT_PACKAGES).toEqual([])
-    expect(isExactPin("just-bash", "3.6.0")).toBe(false)
-    expect(isExactPin("just-bash", "^3.0.0")).toBe(false)
-    expect(isExactPin("just-bash", "3.6.0-rc.1")).toBe(false)
-    expect(isExactPin("effect", "4.0.1")).toBe(false)
-  })
-
+describe("package dependencies", () => {
   test("every dependency moves to a caret range, never down, just-bash included", () => {
     expect(nextPackageRange("just-bash", "3.6.0", "3.6.1")).toBe("^3.0.0")
     expect(nextPackageRange("just-bash", "^3.0.0", "3.6.0")).toBe("^3.0.0")
@@ -224,24 +221,6 @@ describe("mise tools", () => {
   test("rewrites the named tool and nothing else", () => {
     expect(rewriteMiseTools(text, new Map([["bun", "1.5.0"]]))).toBe(
       text.replace('"1.4.4"', '"1.5.0"'),
-    )
-  })
-
-  test("reads and rewrites a tool whose key is quoted for its backend", () => {
-    const quoted = [
-      "[tools]",
-      'bun = "1.4.4"',
-      '"aqua:BurntSushi/ripgrep" = "15.2.0"',
-      '"aqua:sharkdp/fd" = "10.5.2"',
-      "",
-    ].join("\n")
-    expect(parseMiseTools(quoted)).toEqual([
-      { name: "bun", version: "1.4.4" },
-      { name: "aqua:BurntSushi/ripgrep", version: "15.2.0" },
-      { name: "aqua:sharkdp/fd", version: "10.5.2" },
-    ])
-    expect(rewriteMiseTools(quoted, new Map([["aqua:sharkdp/fd", "10.6.0"]]))).toBe(
-      quoted.replace('"10.5.2"', '"10.6.0"'),
     )
   })
 })
@@ -419,35 +398,173 @@ describe("unreadableActionUses", () => {
   })
 })
 
-describe("Pi package pins", () => {
+describe("Pi package ranges", () => {
   test.each([
-    ["0.6.13", "0.7.0", "0.7.0"],
-    ["0.6.13", "0.6.13", "0.6.13"],
-    ["2.15.0", "2.14.9", "2.15.0"],
-    ["0.1.36", "0.1.212", "0.1.212"],
-  ])("a pin at %s with release %s moves to %s, never down", (current, release, expected) => {
-    expect(nextPiVersion(current, release)).toBe(expected)
-  })
+    ["^0.6.0", "0.7.3", "^0.7.0"],
+    ["^0.6.0", "0.6.13", "^0.6.0"],
+    ["^2.0.0", "2.14.9", "^2.0.0"],
+    ["^2.0.0", "1.9.0", "^2.0.0"],
+    ["^0.1.0", "0.1.212", "^0.1.0"],
+    // An exact version of an older table becomes the range of its line.
+    ["0.6.13", "0.6.14", "^0.6.0"],
+    ["2.15.0", "2.14.9", "^2.0.0"],
+  ])(
+    "a range of %s with release %s becomes %s, never down a line",
+    (current, release, expected) => {
+      expect(nextRange(current, release)).toBe(expected)
+    },
+  )
 
-  test("a release that is not stable keeps the pin, a pin that is not stable is replaced", () => {
-    expect(nextPiVersion("1.2.3", "2.0.0-rc.1")).toBe("1.2.3")
-    expect(nextPiVersion("^1.2.3", "1.3.0")).toBe("1.3.0")
-  })
-
-  test("sets the named versions, keeps the order and the other pins", () => {
-    const table = { "pi-web-kit": "0.5.0", "@scope/b": "1.0.0", a: "2.0.0" }
-    const moved = withPiPackageVersions(table, new Map([["@scope/b", "1.1.0"]]))
+  test("sets the named ranges, keeps the order and the other entries", () => {
+    const table = { "pi-web-kit": "^0.5.0", "@scope/b": "^1.0.0", a: "^2.0.0" }
+    const moved = withPiPackageVersions(table, new Map([["@scope/b", "^2.0.0"]]))
     expect(Object.entries(moved)).toEqual([
-      ["pi-web-kit", "0.5.0"],
-      ["@scope/b", "1.1.0"],
-      ["a", "2.0.0"],
+      ["pi-web-kit", "^0.5.0"],
+      ["@scope/b", "^2.0.0"],
+      ["a", "^2.0.0"],
     ])
-    expect(table["@scope/b"]).toBe("1.0.0")
+    expect(table["@scope/b"]).toBe("^1.0.0")
   })
 
   test("renders two-space JSON with a final newline", () => {
-    expect(renderPiPackages({ a: "1.0.0", b: "2.0.0" })).toBe(
-      '{\n  "a": "1.0.0",\n  "b": "2.0.0"\n}\n',
+    expect(renderPiPackages({ a: "^1.0.0", b: "^2.0.0" })).toBe(
+      '{\n  "a": "^1.0.0",\n  "b": "^2.0.0"\n}\n',
     )
+  })
+
+  test.each(["^1.0.0", "^4.0.0", "^0.5.0", "^0.0.7", "^2026.0.0"])(
+    "%s is a minimum version",
+    (range) => {
+      expect(isCaretBoundary(range)).toBe(true)
+    },
+  )
+
+  test.each([
+    "1.2.3",
+    "^1.2.3",
+    "~1.0.0",
+    ">=1.0.0",
+    "*",
+    "latest",
+    "^1",
+    "^0.0",
+    "^0.5.2",
+    "^1.0.0-rc.1",
+  ])("%s is not a minimum version", (range) => {
+    expect(isCaretBoundary(range)).toBe(false)
+  })
+})
+
+describe("PyPI package ranges", () => {
+  test.each([
+    ["1.0.9", ">=1.0.0,<2.0.0"],
+    ["2.4.1", ">=2.0.0,<3.0.0"],
+    ["0.6.2", ">=0.6.0,<0.7.0"],
+    ["0.0.5", ">=0.0.5,<0.0.6"],
+  ])("%s is on the line %s", (release, range) => {
+    expect(pypiRange(release)).toBe(range)
+  })
+
+  test("a range covers the line of its release and nothing else, as the zeroed caret does", () => {
+    for (const release of ["1.0.9", "0.6.2", "0.0.5"]) {
+      const [lower = "", upper = ""] = pypiRange(release)
+        .split(",")
+        .map((bound) => bound.replace(/^[<>=]+/, ""))
+      expect(Bun.semver.satisfies(release, `>=${lower} <${upper}`)).toBe(true)
+      expect(Bun.semver.satisfies(upper, `>=${lower} <${upper}`)).toBe(false)
+      expect(Bun.semver.satisfies(release, caretRange(release))).toBe(true)
+      expect(Bun.semver.satisfies(upper, caretRange(release))).toBe(false)
+    }
+  })
+
+  test.each([">=1.0.0,<2.0.0", ">=0.6.0,<0.7.0", ">=0.0.5,<0.0.6"])(
+    "%s is a minimum version",
+    (range) => {
+      expect(isPypiRange(range)).toBe(true)
+      expect(parsePypiRange(range)).toBeDefined()
+    },
+  )
+
+  test.each([
+    "1.0.9",
+    "==1.0.9",
+    "~=1.0",
+    ">=1.0.0",
+    ">=1.0.0,<3.0.0",
+    ">=1.2.0,<2.0.0",
+    ">=1.0.0,<1.1.0",
+    ">=0.0.5,<0.1.0",
+    "<2.0.0,>=1.0.0",
+    "*",
+  ])("%s is not a minimum version", (range) => {
+    expect(isPypiRange(range)).toBe(false)
+  })
+
+  test.each([
+    [">=1.0.0,<2.0.0", "1.4.0", ">=1.0.0,<2.0.0"],
+    [">=1.0.0,<2.0.0", "2.1.0", ">=2.0.0,<3.0.0"],
+    [">=2.0.0,<3.0.0", "1.9.0", ">=2.0.0,<3.0.0"],
+    [">=0.0.5,<0.0.6", "0.0.5", ">=0.0.5,<0.0.6"],
+    // An exact version of an older table becomes the range of its line.
+    ["1.0.9", "1.1.0", ">=1.0.0,<2.0.0"],
+    ["3.0.0", "1.0.0", ">=3.0.0,<4.0.0"],
+    ["==1.0.9", "1.1.0", ">=1.0.0,<2.0.0"],
+  ])(
+    "a range of %s with release %s becomes %s, never down a line",
+    (current, release, expected) => {
+      expect(nextPypiRange(current, release)).toBe(expected)
+    },
+  )
+})
+
+describe("mise tool versions", () => {
+  test.each([
+    ["1.4.5", "1"],
+    ["2.15.0", "2"],
+    ["0.6.2", "0.6"],
+    ["0.0.5", "0.0.5"],
+    ["2026.10.24", "2026"],
+  ])("%s is held as the prefix %s", (release, version) => {
+    expect(miseVersion(release)).toBe(version)
+  })
+
+  test.each(["1", "2", "2026", "0.6", "0.12", "0.0.5"])("%s is a minimum version", (version) => {
+    expect(isMiseVersion(version)).toBe(true)
+  })
+
+  test.each(["1.4.5", "2.15.0", "1.4", "0", "0.0", "0.6.2", "latest", "lts", "^1", ">=1", ""])(
+    "%s is not a minimum version",
+    (version) => {
+      expect(isMiseVersion(version)).toBe(false)
+    },
+  )
+
+  test.each([
+    ["1", "1.5.0", "1"],
+    ["1", "2.0.1", "2"],
+    ["2", "1.9.9", "2"],
+    ["0.6", "0.6.9", "0.6"],
+    ["0.6", "0.7.0", "0.7"],
+    // An exact release of an older file becomes the prefix of its line.
+    ["1.4.5", "1.6.0", "1"],
+    ["2.15.0", "2.16.1", "2"],
+    ["3.1.0", "2.0.0", "3"],
+    // A channel is not a version.
+    ["lts", "22.0.0", "lts"],
+  ])("a tool at %s with release %s is held at %s", (current, release, expected) => {
+    expect(nextMiseVersion(current, release)).toBe(expected)
+  })
+
+  test("the entries of a mise.toml are rewritten to the prefixes, keeping the other lines", () => {
+    const text = '[tools]\n# a note\nnode = "lts"\nbun = "1.4.5"\nhk = "2"\n\n[vars]\nbun = "x"\n'
+    const next = rewriteMiseTools(
+      text,
+      new Map([
+        ["bun", "1"],
+        ["hk", "2"],
+      ]),
+    )
+    expect(next).toBe('[tools]\n# a note\nnode = "lts"\nbun = "1"\nhk = "2"\n\n[vars]\nbun = "x"\n')
+    expect(parseMiseTools(next).map(({ version }) => version)).toEqual(["lts", "1", "2"])
   })
 })

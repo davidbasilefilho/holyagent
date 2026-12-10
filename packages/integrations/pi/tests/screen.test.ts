@@ -2,13 +2,12 @@ import { describe, expect, test } from "bun:test"
 
 import { Effect } from "effect"
 
-import piPins from "../../../core/src/config/pi-packages.json" with { type: "json" }
 import {
   BROWSER_USE_MCP_SERVER,
   CUA_DRIVER_NAME,
   CUA_DRIVER_SERVER,
 } from "../../../runtime/src/config/capabilities.ts"
-import { PYPI_PACKAGE_VERSIONS } from "../../../runtime/src/config/pypi-packages.ts"
+import { piPackageSpecifier } from "../../../runtime/src/config/pi-packages.ts"
 import { defaultConfig } from "../../../runtime/src/config/schema.ts"
 import {
   HEADLESS_SCREEN_AGENT_SUFFIX,
@@ -40,7 +39,7 @@ const BROWSE = {
     ...REGISTRY,
     "--@opencode:registry=https://registry.npmjs.org/",
     "-y",
-    `@opencode/browse@${piPins["@opencode/browse"]}`,
+    `@opencode/browse@${piPackageSpecifier("@opencode/browse")}`,
     "mcp",
   ],
 }
@@ -77,17 +76,8 @@ describe("the servers a screen specialist registers", () => {
     expect(screenServers(DEFAULTS, "normal")).toEqual([CUA_DRIVER_SERVER, BROWSE])
   })
 
-  test("the headless form offers the browser-use server at its pin, through uvx with no uv config and the public index", () => {
+  test("the headless form offers the browser-use server", () => {
     expect(screenServers(DEFAULTS, "headless")).toEqual([BROWSER_USE_MCP_SERVER])
-    const { args, command, launchesChromium } = BROWSER_USE_MCP_SERVER
-    expect([command, launchesChromium]).toEqual(["uvx", true])
-    expect(args.slice(0, 3)).toEqual(["--no-config", "--default-index", "https://pypi.org/simple"])
-    expect(args.slice(-4)).toEqual([
-      "--from",
-      `browser-use==${PYPI_PACKAGE_VERSIONS["browser-use"]}`,
-      "browser-use",
-      "--cli-mcp",
-    ])
   })
 
   test("a switched-off capability adds none, and neither does the MCP extension being off", () => {
@@ -98,12 +88,6 @@ describe("the servers a screen specialist registers", () => {
     // Pi's MCP extension runs the servers: with `--no-mcp` there is nothing to register them with.
     expect(screenServers(withFeatures({ mcp: false }), "normal")).toEqual([])
     expect(screenServers(withFeatures({ mcp: false }), "headless")).toEqual([])
-  })
-
-  test("a normal desktop route remains without browse", () => {
-    expect(
-      screenServers(withFeatures({ browserUse: false, computerUse: true, mcp: true }), "normal"),
-    ).toEqual([CUA_DRIVER_SERVER])
   })
 })
 

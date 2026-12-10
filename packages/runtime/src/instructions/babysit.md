@@ -5,7 +5,19 @@ description: "@catalog"
 
 # Babysit delivery
 
-Start after pushing commits that trigger CI, opening or updating a pull request, or merging one. Do not wait for another request. Record repository, ref, exact SHA, expected checks and authorized outputs. Choose the matching path. Get the expected outputs from the request and repository workflow, not from assumptions.
+Deliver a change end to end: prove it, open the pull request and bring it to merge-ready, then follow what happens after.
+
+## Deliver end to end
+
+- Prove the change before opening the pull request: run the checks that exercise the changed behavior at its real entry point, and name any check you could not run.
+- Open the pull request ready for review against the intended base. Say what changed, why and how it was checked.
+- Bring it to merge-ready: the required checks, reviews and threads on its current head hold and nothing blocks the merge. Use the procedure below for the checks and reviews.
+- Merge only when the user's words authorize it, and leave an unauthorized pull request open with the head and what remains. A standing request to merge when ready covers each later pull request of the same delivery.
+- Take over a pull request someone else opened only when the user asks. Continue on its branch when you can push there, otherwise on a follow-up branch started from its head. Import the original commits intact: fetch the pull request head (`git fetch origin pull/<n>/head` on GitHub) and build on it, with no rebase, squash or amend of those commits and no copy of their diff into a new commit. Put each correction in a separate commit of its own on top, never folded into an original one. Preserve the original authorship and co-authors: the commit authors and every `Co-authored-by` trailer stay as they are, a squash merge message keeps those trailers, and the pull request text credits the original author.
+
+## Follow it through
+
+Start when a change is ready to leave the working tree, and after pushing commits that trigger CI, opening or updating a pull request, or merging one. Do not wait for another request. Record repository, ref, exact SHA, expected checks and authorized outputs. Choose the matching path. Get the expected outputs from the request and repository workflow, not from assumptions.
 
 ## Exact-revision CI and outputs
 
@@ -20,10 +32,7 @@ For a standalone push, follow its commit without assuming a PR or publication. F
 
 - Inspect check runs and annotations for the exact revision and read failed job logs. For a PR, read the PR conversation, reviews and review threads, including bot comments. Use authorized tools. A restricted external dashboard is not evidence that the PR or check annotations are inaccessible.
 - Take the reported finding type, file path, line anchor and reported revision from the accessible source when present. Attribute the report and say what you could verify independently. Do not retrieve or copy secret values to explain a finding. Do not ask the user to relay information already available to you.
-- If access is denied, name the blocked source and the specific missing fact. If a source has not been checked, check it before calling it blocked. Continue independent authorized work. Ask only for a needed decision or authorization, or for essential information no authorized source can supply. Never bypass access or replace required approval.
-
-- Visible comment: “Fixture policy finding at `sample/config.txt#L17` on `fixture-head`.” Even if the dashboard is restricted, use the comment's metadata without a question and leave independent confirmation separate.
-- Access denied: The authorized connector gets 403 for the needed evidence, and no accessible source provides a location. Keep the location Unknown, continue independent checks and ask for authorized access or the minimum non-sensitive metadata only if that missing fact is essential.
+- If access is denied, name the blocked source and the specific missing fact, and keep that fact Unknown. If a source has not been checked, check it before calling it blocked. Continue independent authorized work. Ask only for a needed decision or authorization, or for essential information no authorized source can supply. Never bypass access or replace required approval.
 
 ## Pull requests and merge
 
@@ -33,8 +42,8 @@ Bind the PR to its repository, source, base and exact head SHA. Read branch prot
 - If merge is not authorized, finish the in-scope head checks and reviews, then leave the PR open. Record the head and the missing authorization or other blocker. Do not claim post-merge work or wait for a merge the user did not request.
 - After an authorized merge, verify the resulting commit on the target ref. Use that exact merge or squash SHA for post-merge CI and every expected authorized release or other output. A confirmed merge is a transition, not completion when follow-up outputs are expected. Do not use the old PR head for post-merge verification.
 
-## State and handoff
+## <!-- holyagent-only -->State and handoff<!-- /holyagent-only --><!-- standalone-only -->Handoff<!-- /standalone-only -->
 
-Update the persisted Intent for durable changes in objective, constraints, contract or gate. Update affected Assignments for owner, execution state, blocker and material evidence. Preserve the recorded history.
+<!-- holyagent-only -->Update the persisted Intent for durable changes in objective, constraints, contract or gate. Update affected Assignments for owner, execution state, blocker and material evidence. Preserve the recorded history.
 
-If the turn cannot continue, use only authorized durable monitoring actually available. Record the responsible owner, repo, ref, SHA, expected checks or outputs, pending evidence and the completion condition in the affected Assignment or direct-work Intent. If no durable mechanism exists, report the blocker and say monitoring did not continue.
+<!-- /holyagent-only -->If the turn cannot continue, use only authorized durable monitoring actually available<!-- standalone-only -->, such as a scheduled task or a CI notification<!-- /standalone-only -->. Record the responsible owner, repo, ref, SHA, expected checks or outputs, pending evidence and the completion condition in <!-- holyagent-only -->the affected Assignment or direct-work Intent<!-- /holyagent-only --><!-- standalone-only -->a place the next session or the user will find, such as the pull request description or a handoff note<!-- /standalone-only -->. If no durable mechanism exists, report the blocker and say monitoring did not continue.

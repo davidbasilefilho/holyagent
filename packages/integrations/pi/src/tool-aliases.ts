@@ -1,18 +1,54 @@
-import { type ExtensionAPI, type ToolInfo, VERSION } from "@earendil-works/pi-coding-agent"
+import type { ExtensionAPI, ToolInfo } from "@earendil-works/pi-coding-agent"
 
-import { piPackageSource } from "../../../runtime/src/config/pi-packages.ts"
+import {
+  type PiPackageName,
+  piPackageSourceMatches,
+} from "../../../runtime/src/config/pi-packages.ts"
 import { PI_TOOL_ALIASES } from "../../../runtime/src/domain/host.ts"
+import { reportsToolExposure } from "./host-features.ts"
 
-const PINNED_SOURCES: Readonly<Record<string, string>> = {
-  Agent: piPackageSource("@tintinweb/pi-subagents"),
-  SubagentWorkflow: piPackageSource("@tintinweb/pi-subagents"),
-  "fff-multi-grep": piPackageSource("@ff-labs/pi-fff"),
+const ALIAS_PACKAGES: Readonly<Record<string, PiPackageName>> = {
+  Agent: "@tintinweb/pi-subagents",
+  SubagentWorkflow: "@tintinweb/pi-subagents",
+  "fff-multi-grep": "@ff-labs/pi-fff",
 }
 
-/** Only the inspected pinned package versions have known argument-preparation behavior. */
-export const isPinnedAliasTarget = (target: ToolInfo): boolean =>
-  target.sourceInfo?.origin === "package" &&
-  target.sourceInfo.source === PINNED_SOURCES[target.name]
+/**
+ * The note that keeps HolyAgent's text callable in a session where an alias is not registered: the
+ * instructions and the command output name `agent`, `subagent_workflow` and `fff_multi_grep`, but a
+ * host that reports no tool exposure, a project that turns HolyAgent off for its root, or a package
+ * other than the pinned one leaves the original name as the only one the session lists. For each
+ * original the session lists without its alias, and whose alias `text` (the HolyAgent text in the
+ * prompt) names in backticks, the note names the original to call; it is undefined when no such
+ * tool is missing its alias, so the common case adds nothing to the prompt.
+ */
+export const aliasFallbackNote = (
+  listed: ReadonlyArray<string>,
+  text: string,
+): string | undefined => {
+  const missing = Object.entries(PI_TOOL_ALIASES).filter(
+    ([alias, original]) =>
+      listed.includes(original) && !listed.includes(alias) && text.includes(`\`${alias}\``),
+  )
+  return missing.length === 0
+    ? undefined
+    : `Tool names in this session: call ${missing
+        .map(([alias, original]) => `\`${original}\` where HolyAgent's text says \`${alias}\``)
+        .join(", ")}.`
+}
+
+/**
+ * Only a tool from the inspected package, at a version inside the range HolyAgent was checked
+ * against, has known argument-preparation behavior.
+ */
+export const isPinnedAliasTarget = (target: ToolInfo): boolean => {
+  const name = ALIAS_PACKAGES[target.name]
+  return (
+    name !== undefined &&
+    target.sourceInfo?.origin === "package" &&
+    piPackageSourceMatches(name, target.sourceInfo.source)
+  )
+}
 
 /** Whether Pi exposes a target to nested tool calls in its current loadout. */
 export const aliasTargetCallable = (target: ToolInfo, active: ReadonlyArray<string>): boolean =>
@@ -25,11 +61,10 @@ export const registerToolAliases = (
   pi: ExtensionAPI,
   allowed: () => boolean = () => true,
   isSupported: (target: ToolInfo) => boolean = isPinnedAliasTarget,
-  hostVersion = VERSION,
 ): ReadonlyArray<string> => {
-  // Keep the existing 1.5 compatibility path. Newer Pi's codemode-only loadout
-  // advertises both names even when hiddenDeclarations hides the original's standalone declaration.
-  if (hostVersion !== "1.5.0") return []
+  // An alias hides its original's declaration through the loadout, which only a host that reports
+  // tool exposure supports; any other host gets no alias.
+  if (!reportsToolExposure(pi)) return []
   const registered: Array<string> = []
   for (const [alias, original] of Object.entries(PI_TOOL_ALIASES)) {
     const tools = pi.getAllTools()

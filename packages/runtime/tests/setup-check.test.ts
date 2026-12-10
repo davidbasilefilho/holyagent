@@ -7,7 +7,8 @@ import { Effect } from "effect"
 import { run } from "../src/cli/program.ts"
 import { CONTEXT_BUDGET, SESSION_REMINDER } from "../src/cli/sessioncontext.ts"
 import { setupNotice } from "../src/setup/check.ts"
-import { recordGitAnswer } from "../src/setup/record.ts"
+import { recordCompactionAnswer, recordGitAnswer } from "../src/setup/record.ts"
+import { CLOUD_SETUP_COMMAND } from "../src/setup/settings.ts"
 import { completeSetup, installPrograms, scratch, writeCompleteSettings } from "./setup-fixture.ts"
 
 let home: string
@@ -155,10 +156,52 @@ describe("the setup check of the SessionStart hook", () => {
     })
   })
 
-  test("says nothing in a claude.ai cloud session, whatever is missing", async () => {
-    expect(
-      await Effect.runPromise(setupNotice(env({ CLAUDE_CODE_REMOTE: "true" }))),
-    ).toBeUndefined()
+  describe("in a claude.ai cloud session", () => {
+    const cloud = () => env({ CLAUDE_CODE_REMOTE: "true" })
+    const SCRIPT = CLOUD_SETUP_COMMAND
+
+    test("reports incomplete setup and names the environment setup script, effective from the next new session", async () => {
+      const notice = await Effect.runPromise(setupNotice(cloud()))
+      expect(notice).toContain("setup is incomplete (missing ctx7, user settings keys)")
+      expect(notice).toContain(
+        `add the line \`${SCRIPT}\` as the claude.ai environment's setup script`,
+      )
+      expect(notice).toContain("takes effect from the next new session")
+      expect(notice).toContain("holyagent:setup skill before the user's task")
+      expect(notice).not.toContain("\n")
+    })
+
+    test("does not ask for an answer on includeGitInstructions, which the environment script cannot give", async () => {
+      await installPrograms(home)
+      await writeCompleteSettings(join(home, ".claude"), { gitAnswered: false, cloud: true })
+      expect(await Effect.runPromise(setupNotice(cloud()))).toBeUndefined()
+      // Outside a cloud session the same files still lack the answer.
+      expect(await Effect.runPromise(setupNotice(env()))).toContain(
+        "an answer on includeGitInstructions",
+      )
+    })
+
+    test("needs no marketplace or plugin entry, and stops once the settings the script writes are there", async () => {
+      await installPrograms(home)
+      const file = await writeCompleteSettings(join(home, ".claude"), { cloud: true })
+      const settings = (await Bun.file(file).json()) as Record<string, unknown>
+      expect(settings).not.toHaveProperty("enabledPlugins")
+      expect(settings).not.toHaveProperty("extraKnownMarketplaces")
+      expect(await Effect.runPromise(setupNotice(cloud()))).toBeUndefined()
+      // A local session still requires the plugin entries.
+      expect(await Effect.runPromise(setupNotice(env()))).toContain("user settings keys")
+    })
+
+    test("still reports a missing compaction default", async () => {
+      await installPrograms(home)
+      const file = await writeCompleteSettings(join(home, ".claude"), { cloud: true })
+      const { autoCompactWindow: _window, ...rest } = (await Bun.file(file).json()) as Record<
+        string,
+        unknown
+      >
+      await writeFile(file, JSON.stringify(rest))
+      expect(await Effect.runPromise(setupNotice(cloud()))).toContain("user settings keys")
+    })
   })
 
   test("leaves a settings file that is not a JSON object to setup, which reports it", async () => {
@@ -237,15 +280,24 @@ describe("hook session-start with the setup check", () => {
     })
   })
 
-  test("prints nothing in a cloud session, and writes no file", async () => {
+  test("in a cloud session names the environment setup script when setup is incomplete, then prints nothing, and writes no file", async () => {
     const before = [...(await files(home)), ...(await files(project))]
+    const incomplete = await sessionStart({ CLAUDE_CODE_REMOTE: "true" })
+    expect(incomplete.code).toBe(0)
+    const text = context(incomplete.stdout)
+    expect(text).toContain("setup is incomplete")
+    expect(text).toContain(CLOUD_SETUP_COMMAND)
+    expect(text).toContain("takes effect from the next new session")
+    expect(await sessionStart({})).toMatchObject({ code: 0 })
+    expect([...(await files(home)), ...(await files(project))]).toEqual(before)
+    // What the environment script writes (no plugin entries) completes setup there.
+    await installPrograms(home)
+    await writeCompleteSettings(join(home, ".claude"), { cloud: true })
     expect(await sessionStart({ CLAUDE_CODE_REMOTE: "true" })).toEqual({
       stdout: "",
       stderr: "",
       code: 0,
     })
-    expect(await sessionStart({})).toMatchObject({ code: 0 })
-    expect([...(await files(home)), ...(await files(project))]).toEqual(before)
   })
 
   test("sits between the root rules and the reminder for another main thread, once", async () => {
@@ -272,5 +324,160 @@ describe("hook session-start with the setup check", () => {
     }
     await completeSetup(home)
     expect(context((await sessionStart({})).stdout)).not.toContain("holyagent:setup skill")
+  })
+})
+
+describe("the compaction line of the SessionStart hook", () => {
+  const userFile = () => join(home, ".claude", "settings.json")
+  /** The complete user settings plus `extra`, with ctx7 installed, so nothing else is missing. */
+  const complete = async (extra: Record<string, unknown>) => {
+    await installPrograms(home)
+    const file = await writeCompleteSettings(join(home, ".claude"))
+    const written = (await Bun.file(file).json()) as {
+      modelSettings?: { [model: string]: object }
+    }
+    // A per-model entry joins the root's effort setup wrote for that model; it does not replace it.
+    const modelSettings = { ...written.modelSettings }
+    for (const [model, entry] of Object.entries(
+      (extra["modelSettings"] ?? {}) as { [model: string]: object },
+    ))
+      modelSettings[model] = { ...modelSettings[model], ...entry }
+    await writeFile(file, JSON.stringify({ ...written, ...extra, modelSettings }))
+  }
+
+  test("adds nothing while the default holds", async () => {
+    await complete({})
+    expect(await Effect.runPromise(setupNotice(env()))).toBeUndefined()
+    await complete({ modelSettings: { "claude-opus-5-5": { autoCompactWindow: 400000 } } })
+    expect(await Effect.runPromise(setupNotice(env()))).toBeUndefined()
+  })
+
+  test("adds no setup line for an effort or model of the user's own", async () => {
+    await complete({})
+    const file = userFile()
+    const written = (await Bun.file(file).json()) as object
+    await writeFile(
+      file,
+      JSON.stringify({
+        ...written,
+        modelSettings: {
+          "claude-opus-5-5": { effortLevel: "max" },
+          "claude-fable-5-2": { autoCompactWindow: 400000 },
+          "claude-sonnet-5-5": { effortLevel: "low" },
+        },
+      }),
+    )
+    expect(await Effect.runPromise(setupNotice(env()))).toBeUndefined()
+  })
+
+  test.each([
+    [
+      "a larger per-model window",
+      { modelSettings: { "claude-opus-5-5": { autoCompactWindow: 1000000 } } },
+    ],
+    ["autoCompactEnabled false", { autoCompactEnabled: false }],
+    [
+      "a larger CLAUDE_CODE_AUTO_COMPACT_WINDOW in the settings env",
+      {
+        env: { CLAUDE_AUTOCOMPACT_PCT_OVERRIDE: "97", CLAUDE_CODE_AUTO_COMPACT_WINDOW: "1000000" },
+      },
+    ],
+  ])(
+    "is one line suggesting /autocompact auto all and the keep answer for %s, and no setup repair",
+    async (_name, extra) => {
+      await complete(extra)
+      const notice = await Effect.runPromise(setupNotice(env()))
+      expect(notice).toStartWith("holyagent: compaction:")
+      expect(notice).toContain("/autocompact auto all")
+      expect(notice).not.toContain("\n")
+      expect(notice).toContain("--compaction keep")
+      expect(notice).not.toContain("setup is incomplete")
+    },
+  )
+
+  test("joins an incomplete setup in the same line", async () => {
+    await complete({ autoCompactEnabled: false })
+    await Bun.write(userFile(), JSON.stringify({ autoCompactEnabled: false }))
+    const notice = await Effect.runPromise(setupNotice(env()))
+    expect(notice).toContain("setup is incomplete")
+    expect(notice).toContain("/autocompact auto all")
+    expect(notice).not.toContain("\n")
+  })
+
+  describe("a recorded keep answer", () => {
+    const OVERRIDE = { autoCompactEnabled: false }
+    const localFile = () => join(project, ".claude", "settings.local.json")
+    const projectFile = () => join(project, ".claude", "settings.json")
+    const answer = (file: string, value: "apply" | "keep") =>
+      Effect.runPromise(recordCompactionAnswer({ HOME: home }, file, value))
+
+    test("silences the line for the user settings", async () => {
+      await complete(OVERRIDE)
+      expect(await Effect.runPromise(setupNotice(env()))).toContain("/autocompact auto all")
+      await answer(userFile(), "keep")
+      expect(await Effect.runPromise(setupNotice(env()))).toBeUndefined()
+    })
+
+    test("silences the line for the local settings of the session folder", async () => {
+      await complete(OVERRIDE)
+      await mkdir(dirname(localFile()), { recursive: true })
+      await answer(localFile(), "keep")
+      expect(await Effect.runPromise(setupNotice(env(), project))).toBeUndefined()
+      // Another folder has no such answer.
+      expect(await Effect.runPromise(setupNotice(env()))).toContain("/autocompact auto all")
+    })
+
+    test("does not silence it when the answer is apply, or is the shared project file's", async () => {
+      await complete(OVERRIDE)
+      await answer(userFile(), "apply")
+      await answer(projectFile(), "keep")
+      expect(await Effect.runPromise(setupNotice(env(), project))).toContain(
+        "/autocompact auto all",
+      )
+    })
+
+    test("leaves an incomplete setup reported and drops only the compaction sentence", async () => {
+      await installPrograms(home)
+      await mkdir(join(home, ".claude"), { recursive: true })
+      await writeFile(userFile(), JSON.stringify(OVERRIDE))
+      await answer(userFile(), "keep")
+      const notice = await Effect.runPromise(setupNotice(env()))
+      expect(notice).toContain("setup is incomplete")
+      expect(notice).not.toContain("compaction")
+    })
+  })
+
+  test("stays silent when the user settings cannot be read", async () => {
+    await installPrograms(home)
+    await mkdir(join(home, ".claude"), { recursive: true })
+    await writeFile(userFile(), "not json")
+    expect(await Effect.runPromise(setupNotice(env()))).toBeUndefined()
+  })
+
+  describe("the project's compaction question", () => {
+    const projectFile = () => join(project, ".claude", "settings.json")
+    const recordKeep = async () => {
+      await Effect.runPromise(recordCompactionAnswer({ HOME: home }, projectFile(), "keep"))
+    }
+    const withoutCompaction = async () => {
+      await installPrograms(home)
+      const file = await writeCompleteSettings(join(home, ".claude"))
+      const {
+        autoCompactWindow: _w,
+        env: _e,
+        ...rest
+      } = (await Bun.file(file).json()) as Record<string, unknown>
+      await writeFile(file, JSON.stringify(rest))
+      await mkdir(join(project, ".git"), { recursive: true })
+    }
+
+    test("a project file that kept it out of the shared settings satisfies the compaction keys", async () => {
+      await withoutCompaction()
+      expect(await Effect.runPromise(setupNotice(env(), project))).toContain("user settings keys")
+      await mkdir(dirname(projectFile()), { recursive: true })
+      await writeFile(projectFile(), JSON.stringify({}))
+      await recordKeep()
+      expect(await Effect.runPromise(setupNotice(env(), project))).toBeUndefined()
+    })
   })
 })

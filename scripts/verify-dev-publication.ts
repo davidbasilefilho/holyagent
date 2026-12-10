@@ -94,7 +94,7 @@ const provenanceStatement = Schema.Struct({
         workflow: Schema.Struct({
           ref: Schema.Literal(DEV_REF),
           repository: Schema.String,
-          path: Schema.Literal(".github/workflows/publish.yml"),
+          path: Schema.Literal(".github/workflows/dev.yml"),
         }),
       }),
       internalParameters: rest,

@@ -26,7 +26,8 @@ describe("the Pi root prompt", () => {
 
   test("the assembled prompt offers bounded direct work and material independent review in every Pi family", () => {
     for (const prompt of Object.values(PI_ROOT_PROMPTS)) {
-      expect(prompt).toContain("Handle small, low-risk work directly")
+      expect(prompt).toContain("Delegate when the work splits into independent pieces")
+      expect(prompt).toMatch(/otherwise work directly/i)
       expect(prompt).toContain("Use an independent reviewer when task complexity, material risk")
       expect(prompt).toContain(
         "Address optional changes only when materially useful and within scope",
@@ -44,6 +45,27 @@ describe("the Pi root prompt", () => {
       expect(prompt).toContain("without waiting for the user to name it")
       expect(prompt).toContain("specialist's brief")
       expect(prompt).not.toMatch(/skill file on demand|by name on demand/i)
+    }
+  })
+
+  test("the assembled prompt of every Pi family names the package tools in Pi's snake_case scheme", () => {
+    for (const [family, prompt] of Object.entries(PI_ROOT_PROMPTS)) {
+      expect({
+        family,
+        original: /SubagentWorkflow|fff-multi-grep|`Agent`|Agent tool/.test(prompt),
+      }).toEqual({
+        family,
+        original: false,
+      })
+      expect({ family, snake: prompt.includes("`fff_multi_grep`") }).toEqual({
+        family,
+        snake: true,
+      })
+    }
+    for (const family of ["kimi-k3.1", "glm-5.4", "minimax-m4"] as const) {
+      const prompt = PI_ROOT_PROMPTS[family]
+      expect(prompt).toContain("`subagent_workflow`")
+      expect(prompt).toContain("`agent`")
     }
   })
 

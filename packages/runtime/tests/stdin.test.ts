@@ -6,6 +6,8 @@ import { join } from "node:path"
 import { decode } from "@toon-format/toon"
 import { $ } from "bun"
 
+import "./fixtures.ts"
+
 const MAIN = join(import.meta.dir, "../src/cli/main.ts")
 
 let project: string

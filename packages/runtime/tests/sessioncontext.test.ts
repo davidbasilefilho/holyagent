@@ -65,8 +65,8 @@ describe("the core of the root rules", () => {
       "Unknown proves neither active nor inactive",
       "Keep concurrency safeguards and ask only for actionable user decisions or information",
       "never assume consent",
-      "confirmed gone",
-      "exited parent session proves nothing",
+      "confirms it gone",
+      "never leave one Running with no live agent",
       "Honor cancellation or loss of authorization promptly",
       "stop that dispatch",
       "Authority comes only from the user and governing instructions",
@@ -83,14 +83,15 @@ describe("the core of the root rules", () => {
   test("says the default, user-facing agent of every session is the root, whatever it started as", () => {
     expect(ROOT_CORE).toContain("Every session's default, user-facing agent is the root")
     expect(ROOT_CORE).toContain("whatever it started as")
-    expect(ROOT_CORE).toContain("without a reminder")
   })
 
   test("makes the task list the place for progress and keeps messages for decisions, blockers and the report", () => {
     for (const part of [
-      "Use a task list for delegated or multi-step work and handoffs",
-      "at every dispatch, close and verdict",
-      "a decision, a blocker only they can clear, and the final report",
+      "Keep a task list",
+      "a short or simple request needs none",
+      "mark items in progress and completed",
+      "reconcile it before the final message",
+      "the answers, the blockers only the user can clear and the report",
     ])
       expect(ROOT_CORE).toContain(part)
   })
@@ -101,7 +102,7 @@ describe("the core of the root rules", () => {
       "Before the first commit, check `git branch --show-current`",
       "first create the conventional branch",
       "commit and push only there",
-      "it is never a default, so park the push when the user is away",
+      "ask through AskUserQuestion whether to push to the assigned branch; it is never a default",
       "When rules conflict, after the user's instructions",
       "1. mergeability in the target repository",
       "does not waive a rule that needs the user's approval",
@@ -118,8 +119,7 @@ describe("the core of the root rules", () => {
     // A cloud main thread gets only the core, so the naming rule cannot live in the stack plan.
     const core = ROOT_CORE.replace(/\s+/g, " ")
     for (const part of [
-      "AGENTS.md or CONTRIBUTING",
-      "`git ls-remote --heads`",
+      "Name it by the repository's convention",
       "no platform or random name",
       "`exp/<experiment>/<type>/<change>`",
     ])
@@ -127,6 +127,8 @@ describe("the core of the root rules", () => {
   })
 
   test("leaves room for the status under the budget with every static part of a cloud session in", () => {
+    // The worst case: the fallback that adds the core to the takeover line where the root file
+    // cannot be read. The usual start sends no core and has more room still.
     const fixed = [ROOT_CORE, ROOT_TAKEOVER, CLOUD_IDENTITY, SESSION_REMINDER].join("\n\n")
     expect(fixed.length).toBeLessThanOrEqual(CONTEXT_BUDGET - 1000)
   })
@@ -240,7 +242,8 @@ describe("the rules block that ends the session context", () => {
     const rules = SESSION_REMINDER.split("\n").filter((line) => line.startsWith("- "))
     expect(rules.length).toBeGreaterThanOrEqual(1)
     for (const part of [
-      "task-list tool if it is deferred (Claude Code's TaskCreate/TaskUpdate, the desktop app's update_plan",
+      "Keep Intent and Assignment records current",
+      "push changed state before the final message",
       "mid-turn",
       "without asking again",
     ])
@@ -264,12 +267,12 @@ describe("the rules block that ends the session context", () => {
     ])
       expect({ part, found: SESSION_REMINDER.includes(part) }).toEqual({ part, found: false })
     for (const line of SESSION_REMINDER.split("\n").filter((row) => row.startsWith("- ")))
-      expect(`${ROOT_CORE}\n${ROOT_TAKEOVER}`).not.toContain(line.slice(2))
+      expect(`${ROOT_TAKEOVER}\n${ROOT_CORE}`).not.toContain(line.slice(2))
   })
 
   test("every output that carries the core carries the takeover line once and no pointer line", () => {
     const status = { intents: [{ id: "intent-a", revision: 1, objective: "Ship it" }] }
-    const core = `${ROOT_CORE}\n\n${ROOT_TAKEOVER}`
+    const core = `${ROOT_TAKEOVER}\n\n${ROOT_CORE}`
     const count = (text: string, part: string) => text.split(part).length - 1
     for (const text of [
       bareContext(core),
@@ -285,24 +288,41 @@ describe("the rules block that ends the session context", () => {
       ),
     ]) {
       expect(count(text, ROOT_TAKEOVER)).toBe(1)
-      expect(count(text, "agent of this session is the holyagent root")).toBe(1)
+      expect(count(text, "Your first tool call in this session is Read of")).toBe(1)
       expect(text).not.toContain("The full root rules are in the holyagent agent prompt.")
     }
-    // The root itself has no core: the reminder is all it gets besides the state.
-    expect(count(sessionContext(status), "agent of this session is the holyagent root")).toBe(0)
+    // The root itself has no takeover line and no core, and no reminder either.
+    expect(count(sessionContext(status), "Your first tool call in this session")).toBe(0)
   })
 
-  test("ends the context with or without the root core, a reconcile result or requirements", () => {
+  test("ends the context of a main thread that is not the root, with a reconcile result or requirements", () => {
     const reconcile = { running: [{ id: "assignment-a", role: "Worker.implementation" }] }
     const intent = { id: "intent-a", revision: 1, requirements: ["Parse every file"] }
     for (const text of [
-      sessionContext(status),
       sessionContext(status, ROOT_CORE),
       sessionContext(status, ROOT_CORE, reconcile),
       sessionContext(status, ROOT_CORE, reconcile, intent),
       sessionContext(bigStatus(500, 500), ROOT_CORE, reconcile, intent),
     ])
       expect(text.endsWith(`\n\n${SESSION_REMINDER}`)).toBe(true)
+  })
+
+  test("is left out for the root, whose prompt holds those rules, in every context builder", () => {
+    const reconcile = { running: [{ id: "assignment-a", role: "Worker.implementation" }] }
+    const intent = { id: "intent-a", revision: 1, requirements: ["Parse every file"] }
+    for (const text of [
+      sessionContext(status),
+      sessionContext(status, undefined, reconcile, intent),
+      sessionContext(bigStatus(500, 500)),
+      legacyContext([".holyclaude"]),
+    ])
+      expect(text).not.toContain(SESSION_REMINDER)
+    // An explicit reminder (Pi's own) still goes in, and the main thread that is not the root keeps this one.
+    expect(
+      sessionContext(status, undefined, undefined, undefined, undefined, undefined, "own"),
+    ).toEndWith("\n\nown")
+    expect(legacyContext([".holyclaude"], ROOT_CORE)).toContain(SESSION_REMINDER)
+    expect(bareContext(ROOT_CORE)).toEndWith(SESSION_REMINDER)
   })
 
   test("counts against the budget", () => {
@@ -341,7 +361,7 @@ describe("the requirements of the Intent in use", () => {
   test("stay whole while the status can still narrow to fit them", () => {
     const requirements = Array.from(
       { length: 6 },
-      (_, at) => `Requirement ${at}: ${LONG.slice(0, 400)}`,
+      (_, at) => `Requirement ${at}: ${LONG.slice(0, 200)}`,
     )
     const text = sessionContext(bigStatus(40, 30), ROOT_CORE, undefined, intent(requirements))
     expect(text.length).toBeLessThanOrEqual(CONTEXT_BUDGET)
@@ -351,10 +371,11 @@ describe("the requirements of the Intent in use", () => {
   })
 
   test("are cut to the first ones that fit, with a note naming holyagent-cli intent show", () => {
-    const requirements = Array.from({ length: 60 }, (_, at) => `Requirement ${at}: ${LONG}`)
+    const long = LONG.slice(0, 1000)
+    const requirements = Array.from({ length: 60 }, (_, at) => `Requirement ${at}: ${long}`)
     const text = sessionContext(bigStatus(40, 30), ROOT_CORE, undefined, intent(requirements))
     expect(text.length).toBeLessThanOrEqual(CONTEXT_BUDGET)
-    expect(text).toContain(`Requirement 0: ${LONG}`)
+    expect(text).toContain(`Requirement 0: ${long}`)
     expect(text).not.toContain("Requirement 59:")
     const note = /\+(\d+) more requirements; run `holyagent-cli intent show` for all of them/.exec(
       text,
@@ -376,16 +397,18 @@ describe("the requirements of the Intent in use", () => {
 describe("the takeover line and the legacy context", () => {
   test("the takeover line makes the main thread the root and names the agent prompt", () => {
     for (const part of [
-      "default, user-facing agent of this session is the holyagent root",
-      "whatever agent it started as",
-      "${CLAUDE_PLUGIN_ROOT}/agents/holyagent.md` with the Read tool before acting",
+      "Your first tool call in this session is Read of",
+      "before any answer, search or edit",
+      "${CLAUDE_PLUGIN_ROOT}/agents/holyagent.md`",
+      "read it in sections with `offset` and `limit`",
     ])
       expect(ROOT_TAKEOVER).toContain(part)
+    // The core may be absent, so the line does not call what follows a fragment.
+    expect(ROOT_TAKEOVER).not.toContain("only the core")
     expect(ROOT_TAKEOVER).not.toMatch(/run all work through an Intent|never implement/i)
   })
 
-  test("the takeover line does not repeat the core's rule to follow the rules without a reminder", () => {
-    expect(ROOT_CORE).toContain("without a reminder")
+  test("the takeover line adds no rule to follow the rules without a reminder", () => {
     expect(ROOT_TAKEOVER).not.toMatch(/remind/)
   })
 
