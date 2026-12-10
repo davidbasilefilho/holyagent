@@ -1,0 +1,41 @@
+{
+  "id": "assignment-0mxhyapv8-zf9q",
+  "intentId": "intent-0mxhui2eh-csmc",
+  "intentRevision": 2,
+  "roleTask": "Reviewer.security",
+  "slug": "re-review-the-reconcile-repair-on-ci",
+  "objective": "Re-review the reconcile repair on ci/auto-reconcile (range 7ac9e835..b418494b, cwd /home/user/holyagent-ci-auto-reconcile, diff /home/user/holyagent-work/reconcile-repair.diff) against the open findings of the first review.",
+  "state": "Ready",
+  "scope": [
+    "Findings ledger from /home/user/holyagent-work/reports/.holyagent/local/reports/assignment-0mxhwkipv-8yne.md: F1 (Medium, open: forged reconcile branch reverts dev), F2 (Low, open: token in git child env), F5 (Info, open: comment length, holyagent/state), F3 and F4 (accepted trade-offs, documented). Judge whether each open finding is fixed and whether the repair introduces a new issue. Review in /home/user/holyagent-ci-auto-reconcile, not in /home/user/holyagent."
+  ],
+  "constraints": [
+    "Repair report: /home/user/holyagent-work/reports2/assignment-0mxhxztza-6n7l.md. The first review's PoC was under /tmp/claude-0/s/668644498738/scratchpad/src/scripts/poc.test.ts; re-run its M1/M2 shape against the repaired code in a scratch copy if useful."
+  ],
+  "criteria": [
+    {
+      "text": "F1 is closed: no branch whose merge would change dev's tree is merged, including when dev moves after verification",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "F2 and F5 are closed as described, without weakening the checked-and-sound items of the first review",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Each finding is substantiated by a trace or reproduction, with severity, and the ledger states each as open, fixed or rejected",
+      "blocking": true,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [
+    "findings"
+  ],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [
+    "assignment-0mxhxztza-6n7l"
+  ],
+  "createdAt": "2026-12-10T19:29:19.220Z"
+}
