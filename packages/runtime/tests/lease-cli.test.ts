@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
+import { readFileSync } from "node:fs"
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -111,10 +112,22 @@ describe("lease run", () => {
 
 describe("lease run when a signal ends it", () => {
   const MAIN = join(import.meta.dir, "..", "src", "cli", "main.ts")
+  /**
+   * Whether the process still runs. A signal-0 probe also succeeds on a zombie, a process that has
+   * ended but that no parent has reaped yet; an orphaned grandchild waits for its new parent to
+   * reap it, which can take seconds on a loaded runner, so on Linux the state in /proc counts a
+   * zombie as ended.
+   */
   const alive = (pid: number) => {
     try {
       process.kill(pid, 0)
-      return true
+    } catch {
+      return false
+    }
+    if (process.platform !== "linux") return true
+    try {
+      const stat = readFileSync(`/proc/${pid}/stat`, "utf8")
+      return stat.slice(stat.lastIndexOf(")") + 2, stat.lastIndexOf(")") + 3) !== "Z"
     } catch {
       return false
     }
