@@ -1,0 +1,63 @@
+{
+  "id": "assignment-0mxhyc7p3-nz0b",
+  "intentId": "intent-0mxhui2eh-csmc",
+  "intentRevision": 2,
+  "roleTask": "Worker.implementation",
+  "slug": "bring-feat-codex-cloud-setup-to-merge",
+  "objective": "Bring feat/codex-cloud-setup to merge-ready: close the review's blockers and apply the cloud exit rule to setup codex --cloud.",
+  "state": "Ready",
+  "scope": [
+    "Worktree /home/user/holyagent-feat-codex-cloud-setup (branch feat/codex-cloud-setup; dev, now at version 0.4.6 with the cloud setup fix of #266, is merged in). Work only in that worktree, not in /home/user/holyagent."
+  ],
+  "constraints": [
+    "Code review: /home/user/holyagent-work/reports/.holyagent/local/reports/assignment-0mxhwkj5p-y4yh.md. Blocker 1 (version) is resolved by the 0.4.6 bump now on the branch; confirm every printed setup line names 0.4.6 after mise run build. Blocker 2: add a test running setup codex --cloud without --non-interactive or --dry-run, with a TTY and dying TUI/stdin, that fails if the cloud branch moves below the interactive check. Blocker 3: the fake codex must not import effect (copy the plugin with node:fs cp, as setup-codex-tui-profile.test.ts does).",
+    "Generalize #266's rule: setup codex --cloud is also an environment setup-script line that runs before the agent starts, so a failed step prints its ! line and a ~ cloud: note and exits 0, as setup claude --cloud now does; holyagent doctor keeps failing for what is missing. Leave setup codex cloud --apply's documented exit behavior as it is.",
+    "Fix the review's optional items too, each is small and in scope: sort the readdir assertion; key the --cloud help text by command so setup claude and setup codex each describe their own target; correct docs/install/codex-cloud.md on AGENTS.override.md (refused when non-empty, --force does not lift it) and the stale Install-script wording across codex-cloud.ts, packages/integrations/codex/README.md, packages/runtime/src/setup/codex/setup-skill.md and cloud.ts; replace the repeated pinned line in README.md and INSTALL.md with a link to the docs; list the new shell-spawning test in scripts/os-sensitive-tests.txt only if that list's rule requires it.",
+    "Follow AGENTS.md (Effect and tagged errors, Schema at boundaries, Bun APIs, JSDoc on exports; README keeps its fixed sections and links to docs instead of repeating detail). Native mise is at /root/.local/bin/mise: export PATH=/root/.local/bin:$PATH, then run gates as bunx --no-install mise run <task> (targeted bun test while working; mise run verify once at the end; mise run build after source changes, whose generated dist output you may leave changed). Dependencies are installed. Make no commits and no git writes; report changed paths."
+  ],
+  "criteria": [
+    {
+      "text": "setup codex --cloud never prompts, alone or with other flags, and exits 0 with the ! line when a step fails; setup codex cloud --apply is unchanged",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The no-prompt and exit-0 behaviors have tests that fail without them, and no test depends on the network or an unpinned package",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "Help, docs, README and INSTALL are accurate and not duplicated; mise run verify passes",
+      "blocking": true,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [
+    "diff-file",
+    "verify-log"
+  ],
+  "ownershipPaths": [
+    "packages/runtime/src/cli",
+    "packages/runtime/src/setup/codex",
+    "packages/runtime/tests/setup-codex-cloud-route.test.ts",
+    "packages/integrations/codex",
+    "docs/install/codex-cloud.md",
+    "docs/setup-surfaces.md",
+    "README.md",
+    "INSTALL.md",
+    "scripts/os-sensitive-tests.txt"
+  ],
+  "operationalResources": [
+    {
+      "kind": "local-path",
+      "target": "/home/user/holyagent-feat-codex-cloud-setup/packages/integrations/claude/dist"
+    },
+    {
+      "kind": "local-path",
+      "target": "/home/user/holyagent-feat-codex-cloud-setup/packages/integrations/pi/dist"
+    }
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-12-10T19:30:28.983Z"
+}
