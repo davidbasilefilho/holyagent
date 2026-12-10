@@ -5,7 +5,7 @@
   "roleTask": "Worker.implementation",
   "slug": "make-holyagent-s-cloud-setup-route-never",
   "objective": "Make HolyAgent's cloud setup route never block a cloud session over the ctx7 check, and report Context7 quota exhaustion accurately.",
-  "state": "Ready",
+  "state": "Running",
   "scope": [
     "Worktree /home/user/holyagent-fix-cloud-setup on branch fix/cloud-setup-resilience (from dev): packages/runtime/src/cli/setup.ts, packages/core/src/setup/ctx7-anonymous.ts and neighbours, their tests, and the docs that describe the cloud setup line and its exit status (docs/setup-surfaces.md, docs/install/claude-code.md, packages/integrations/claude/src/setup-skill.md). Work only in that worktree."
   ],
@@ -47,5 +47,10 @@
   ],
   "dependencies": [],
   "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-10T18:42:41.704Z"
+  },
   "createdAt": "2026-12-10T18:42:21.921Z"
 }
