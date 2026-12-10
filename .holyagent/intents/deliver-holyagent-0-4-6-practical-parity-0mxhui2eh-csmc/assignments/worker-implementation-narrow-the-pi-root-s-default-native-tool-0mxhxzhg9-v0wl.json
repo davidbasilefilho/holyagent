@@ -1,0 +1,56 @@
+{
+  "id": "assignment-0mxhxzhg9-v0wl",
+  "intentId": "intent-0mxhui2eh-csmc",
+  "intentRevision": 2,
+  "roleTask": "Worker.implementation",
+  "slug": "narrow-the-pi-root-s-default-native-tool",
+  "objective": "Narrow the Pi root's default native-tool grant on feat/pi-native-root to sessions a person drives: the TUI and T3 Code.",
+  "state": "Ready",
+  "scope": [
+    "Worktree /home/user/holyagent-feat-pi-native-root (branch feat/pi-native-root, dev already merged in): packages/integrations/pi/src (native-tools.ts, extension.ts, t3.ts), its tests, docs/native-tools.md and the Pi docs under docs/pi that describe who gets the tools. Work only in that worktree."
+  ],
+  "constraints": [
+    "Security review finding F1 (Low) in /home/user/holyagent-work/reports/.holyagent/local/reports/assignment-0mxhwki9v-5oc1.md: Pi's rpc mode binds a UI context unconditionally (Pi rpc-mode.js bindExtensions mode rpc), so ctx.hasUI is true for any RPC automation (SDK RpcClient, CI, orchestrators) and the default grant reaches tool-restricted RPC workers that previously needed --holyagent-native-root. Grant by default only when ctx.mode is the interactive TUI, or when the session is hosted by T3 Code (isT3Session in t3.ts); every other session, RPC automation included, still needs --holyagent-native-root. Children, specialists and a disabled or unreadable configuration stay denied as today.",
+    "Follow AGENTS.md (Effect and tagged errors, Schema at boundaries, Bun APIs, JSDoc on exports). Native mise is at /root/.local/bin/mise: export PATH=/root/.local/bin:$PATH, then run gates as bunx --no-install mise run <task> (targeted bun test while working; mise run verify once at the end; mise run build after source changes, whose generated dist output you may leave changed). Dependencies are installed. Make no commits and no git writes; report changed paths."
+  ],
+  "criteria": [
+    {
+      "text": "An RPC-mode session not hosted by T3 Code gets no native holyagent_* tools or wait_for_agents without --holyagent-native-root; the TUI root and the T3-hosted root still get them by default",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Tests for the RPC, TUI and T3 cases fail without the change",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "docs/native-tools.md and the Pi docs state the rule; mise run verify passes",
+      "blocking": true,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [
+    "diff-file",
+    "verify-log"
+  ],
+  "ownershipPaths": [
+    "packages/integrations/pi/src",
+    "packages/integrations/pi/tests",
+    "docs/native-tools.md",
+    "docs/pi"
+  ],
+  "operationalResources": [
+    {
+      "kind": "local-path",
+      "target": "/home/user/holyagent-feat-pi-native-root/packages/integrations/pi/dist"
+    },
+    {
+      "kind": "local-path",
+      "target": "/home/user/holyagent-feat-pi-native-root/packages/integrations/claude/dist"
+    }
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-12-10T19:20:35.097Z"
+}
