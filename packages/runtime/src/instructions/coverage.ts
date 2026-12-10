@@ -1473,7 +1473,11 @@ const DELIVERY_COVERAGE = {
   },
   "R-SETUP-SKILL": {
     carriedBy: "packages/integrations/claude/src/setup-skill.md",
-    phrase: "Ask only the git question",
+    phrase: "Do not ask about Claude Code's built-in git instructions",
+  },
+  "R-GIT-COEXIST": {
+    carriedBy: "packages/runtime/src/instructions/claude-5.5/root/version-control.md",
+    phrase: "not a HEREDOC `git commit` or `gh pr create`",
   },
   "R-SETUP-SKILL-CODEX": {
     carriedBy: "packages/runtime/src/setup/codex/setup-skill.md",

@@ -17,7 +17,6 @@ import {
   type CompactionAnswer,
   type GitAnswer,
   readCompactionAnswer,
-  readGitAnswer,
   readRecorded,
   recordCompactionAnswer,
   recordGitAnswer,
@@ -91,14 +90,17 @@ export const COMPACT_PERCENT = "97"
 const LEGACY_ROOT_MODEL = "claude-opus-5-5"
 
 /**
- * The answers to the questions setup asks. Dropping Claude Code's built-in git instructions, since
- * HolyAgent's root carries its own version-control rules, is written only when the user answers;
- * unanswered, it is a recommendation and never a missing key. The same holds for HolyAgent's
- * compaction keys in the project's shared settings, which every collaborator of the repository
- * reads.
+ * The answers a user can give to setup. Claude Code's built-in git instructions stay in force by
+ * default, since HolyAgent's root follows them where they agree with its own version-control rules
+ * and governs where they differ, so setup asks nothing about them; dropping them is written only
+ * for a user who answers `apply`. Compaction keys in the project's shared settings, which every
+ * collaborator of the repository reads, are a question that setup still asks.
  */
 export interface ClaudeChoices {
-  /** `apply` writes `includeGitInstructions: false`; `keep` records the answer and writes nothing. */
+  /**
+   * `apply` writes `includeGitInstructions: false` where unset, for a user who wants Claude Code's
+   * git instructions dropped; `keep` records the answer and writes nothing, as without an answer.
+   */
   readonly gitInstructions?: GitAnswer
   /**
    * For the project's shared settings only: `apply` writes the compaction keys there, `keep`
@@ -199,29 +201,6 @@ export const userSettingsDefaults = (
 ]
 
 /**
- * Whether the git recommendation of the settings file `file` is still open: the key is unset and
- * the record holds no answer. Any value of the key is the user's answer already. Fails with
- * SetupFailure when the file or the record cannot be read.
- */
-export const gitInstructionsPending = Effect.fn("gitInstructionsPending")(function* (
-  env: Env,
-  file: string,
-) {
-  return yield* gitRecommendationOpen(env, file, yield* readJsonObject(file))
-})
-
-const gitRecommendationOpen = Effect.fn("gitRecommendationOpen")(function* (
-  env: Env,
-  file: string,
-  existing: JsonObject,
-) {
-  return (
-    existing["includeGitInstructions"] === undefined &&
-    (yield* readGitAnswer(env, file)) === undefined
-  )
-})
-
-/**
  * Whether the compaction question of the project's shared settings `file` is still open: a
  * compaction key is unset and the record holds no answer. Fails with SetupFailure when the file or
  * the record cannot be read.
@@ -269,12 +248,6 @@ export const compactionKept = Effect.fn("compactionKept")(function* (env: Env, f
 const compactionNote = (answerWith: string) =>
   hint(
     `compaction: recommended autoCompactWindow ${COMPACT_WINDOW} and env.${COMPACT_PERCENT_VARIABLE} ${COMPACT_PERCENT}, not written to the shared project settings that every collaborator reads; ${answerWith}`,
-  )
-
-/** The report line for an open git recommendation: a note, since setup is complete without it. */
-export const gitNote = (answerWith: string) =>
-  hint(
-    `includeGitInstructions: recommended false, not answered yet (HolyAgent's root carries its own git rules, and Claude Code's add co-author lines and a second set); ${answerWith}`,
   )
 
 const describe = ({ path, status, value, wanted, previous }: Entry): string => {
@@ -365,21 +338,21 @@ const retireWindow = Effect.fn("retireWindow")(function* (
  * file is written only when something was added, replaced or removed (and not at all on a dry run).
  * The keys it added are recorded outside the project (see `recordPath`), which is what `--undo`
  * removes; a replaced value is recorded as setup's too, and `--undo` cannot bring back what it
- * replaced. Returns the report lines: the file, one line per key and a summary. An open git
- * recommendation adds a `~` note naming `--git-instructions`, and a `choices.gitInstructions`
- * answer is recorded for the file, so the question is never asked again. In the project's shared
- * settings (`shared`) the compaction keys are written only for a `choices.compaction` answer of
- * `apply`: unanswered, a `~` note naming `--compaction` stands in for them, and an answer is
- * recorded for the file like the git one. Fails with SetupFailure when the file or the record
- * cannot be read or written; a record that cannot be read fails before anything is written.
+ * replaced. Returns the report lines: the file, one line per key and a summary. A
+ * `choices.gitInstructions` answer is recorded for the file; setup says nothing about the git
+ * instructions without one, and `keep` only confirms it kept them. In the project's shared settings
+ * (`shared`) the compaction keys are written only for a `choices.compaction` answer of `apply`:
+ * unanswered, a `~` note naming `--compaction` stands in for them, and an answer is recorded for
+ * the file like the git one. Fails with SetupFailure when the file or the record cannot be read or
+ * written; a record that cannot be read fails before anything is written.
  */
 export const mergeUserSettings = Effect.fn("mergeUserSettings")(function* (options: {
   readonly env: Env
   readonly file: string
   readonly subagentCacheTtl: CacheTtl
-  /** The answer to the git recommendation; none when absent. */
+  /** The answers the user gave; none when absent. */
   readonly choices?: ClaudeChoices
-  /** Whether to add the note for an open git recommendation; true when absent. */
+  /** Whether to add the note for an open compaction question; true when absent. */
   readonly recommend?: boolean
   /** A claude.ai cloud session: write no marketplace and plugin entries; false when absent. */
   readonly cloud?: boolean
@@ -452,11 +425,7 @@ export const mergeUserSettings = Effect.fn("mergeUserSettings")(function* (optio
                 "includeGitInstructions: keeping Claude Code's git instructions; answer recorded",
               ),
         ]
-      : choice === undefined &&
-          options.recommend !== false &&
-          (yield* gitRecommendationOpen(env, file, read))
-        ? [gitNote("answer with --git-instructions apply|keep")]
-        : []
+      : []
   const compactionLines =
     compaction === "keep"
       ? [
@@ -633,10 +602,11 @@ export const undoUserSettings = Effect.fn("undoUserSettings")(function* (options
 /**
  * The key paths the settings file `file` lacks, without writing anything; with `cloud`, the
  * marketplace and plugin entries do not count (see {@link userSettingsDefaults}), and with `shared`
- * (the project's shared settings) neither do the compaction keys, which wait for an answer. An open
- * git recommendation is no key and never counts. A root `effortLevel` that differs from setup's, or
- * a model entry without one (`/effort auto`), is the user's choice and never counts. Fails with
- * SetupFailure when the file cannot be read as a JSON object.
+ * (the project's shared settings) neither do the compaction keys, which wait for an answer.
+ * `includeGitInstructions` is no required key: Claude Code's git instructions stay in force unless
+ * the user answers `apply`. A root `effortLevel` that differs from setup's, or a model entry
+ * without one (`/effort auto`), is the user's choice and never counts. Fails with SetupFailure when
+ * the file cannot be read as a JSON object.
  */
 export const missingSettingKeys = Effect.fn("missingSettingKeys")(function* (
   file: string,

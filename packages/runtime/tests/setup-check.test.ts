@@ -33,70 +33,55 @@ const env = (extra: Record<string, string> = {}) => ({ HOME: home, PATH: project
 const files = (directory: string) => readdir(directory, { recursive: true })
 
 describe("the setup check of the SessionStart hook", () => {
-  test("tells the root in one line to load the setup skill before the user's task when ctx7, the keys and the git answer are missing", async () => {
+  test("tells the root in one line to load the setup skill before the user's task when ctx7 and the keys are missing", async () => {
     const notice = await Effect.runPromise(setupNotice(env()))
     expect(notice).toContain("holyagent:setup skill before the user's task")
-    expect(notice).toContain("ctx7, user settings keys, an answer on includeGitInstructions")
+    expect(notice).toContain("(missing ctx7, user settings keys)")
+    expect(notice).not.toContain("includeGitInstructions")
     expect(notice).not.toContain("\n")
   })
 
   test("names only what is missing", async () => {
     await installPrograms(home)
-    expect(await Effect.runPromise(setupNotice(env()))).toContain(
-      "(missing user settings keys, an answer on includeGitInstructions)",
-    )
+    expect(await Effect.runPromise(setupNotice(env()))).toContain("(missing user settings keys)")
     await writeCompleteSettings(join(home, ".claude"))
     expect(await Effect.runPromise(setupNotice(env()))).toBeUndefined()
   })
 
-  describe("the includeGitInstructions recommendation", () => {
+  describe("Claude Code's git instructions, which stay in force by default", () => {
     const userFile = () => join(home, ".claude", "settings.json")
 
-    test("alone, with ctx7 and the required keys in place, still makes setup incomplete", async () => {
+    test("an unset includeGitInstructions with no recorded answer is not a gap", async () => {
       await installPrograms(home)
-      await writeCompleteSettings(join(home, ".claude"), { gitAnswered: false })
-      expect(await Effect.runPromise(setupNotice(env()))).toContain(
-        "(missing an answer on includeGitInstructions)",
-      )
-    })
-
-    test("an answer in the setup record silences it, whichever answer it is", async () => {
-      await installPrograms(home)
-      await writeCompleteSettings(join(home, ".claude"), { gitAnswered: false })
-      await Effect.runPromise(recordGitAnswer(env(), userFile(), "keep"))
+      const file = await writeCompleteSettings(join(home, ".claude"))
+      expect(await Bun.file(file).json()).not.toHaveProperty("includeGitInstructions")
       expect(await Effect.runPromise(setupNotice(env()))).toBeUndefined()
     })
 
-    test("any value the user set for the key silences it", async () => {
+    test("a recorded answer or any value of the key changes nothing", async () => {
       await installPrograms(home)
+      await writeCompleteSettings(join(home, ".claude"))
+      await Effect.runPromise(recordGitAnswer(env(), userFile(), "keep"))
+      expect(await Effect.runPromise(setupNotice(env()))).toBeUndefined()
       for (const value of [true, false, "off"]) {
         await writeFile(
-          await writeCompleteSettings(join(home, ".claude"), { gitAnswered: false }),
-          JSON.stringify({
-            ...(await Bun.file(userFile()).json()),
-            includeGitInstructions: value,
-          }),
+          userFile(),
+          JSON.stringify({ ...(await Bun.file(userFile()).json()), includeGitInstructions: value }),
         )
         expect(await Effect.runPromise(setupNotice(env()))).toBeUndefined()
       }
     })
 
-    test("an answer recorded for the project settings of the session folder silences it", async () => {
+    test("the project settings of the session folder are no gap either", async () => {
       await installPrograms(home)
-      await writeCompleteSettings(join(home, ".claude"), { gitAnswered: false })
-      const projectFile = await writeCompleteSettings(join(project, ".claude"), {
-        gitAnswered: false,
-      })
-      expect(await Effect.runPromise(setupNotice(env(), project))).toContain(
-        "includeGitInstructions",
-      )
-      await Effect.runPromise(recordGitAnswer(env(), projectFile, "keep"))
+      await writeCompleteSettings(join(home, ".claude"))
+      await writeCompleteSettings(join(project, ".claude"))
       expect(await Effect.runPromise(setupNotice(env(), project))).toBeUndefined()
     })
 
-    test("a record that cannot be read does not report it", async () => {
+    test("a record that cannot be read is not reported", async () => {
       await installPrograms(home)
-      await writeCompleteSettings(join(home, ".claude"), { gitAnswered: false })
+      await writeCompleteSettings(join(home, ".claude"))
       await mkdir(join(home, ".claude", "holyagent"), { recursive: true })
       await writeFile(join(home, ".claude", "holyagent", "setup-records.json"), "[1]")
       expect(await Effect.runPromise(setupNotice(env()))).toBeUndefined()
@@ -169,16 +154,6 @@ describe("the setup check of the SessionStart hook", () => {
       expect(notice).toContain("takes effect from the next new session")
       expect(notice).toContain("holyagent:setup skill before the user's task")
       expect(notice).not.toContain("\n")
-    })
-
-    test("does not ask for an answer on includeGitInstructions, which the environment script cannot give", async () => {
-      await installPrograms(home)
-      await writeCompleteSettings(join(home, ".claude"), { gitAnswered: false, cloud: true })
-      expect(await Effect.runPromise(setupNotice(cloud()))).toBeUndefined()
-      // Outside a cloud session the same files still lack the answer.
-      expect(await Effect.runPromise(setupNotice(env()))).toContain(
-        "an answer on includeGitInstructions",
-      )
     })
 
     test("needs no marketplace or plugin entry, and stops once the settings the script writes are there", async () => {
@@ -255,14 +230,16 @@ describe("hook session-start with the setup check", () => {
     expect(await sessionStart({})).toEqual({ stdout: "", stderr: "", code: 0 })
   })
 
-  test("speaks up for an unanswered git recommendation alone, and stops once it is answered", async () => {
+  test("stays silent when only includeGitInstructions is unset and unanswered", async () => {
     await installPrograms(home)
-    const file = await writeCompleteSettings(join(home, ".claude"), { gitAnswered: false })
-    expect(context((await sessionStart({})).stdout)).toContain(
-      "missing an answer on includeGitInstructions",
-    )
-    await Effect.runPromise(recordGitAnswer(env(), file, "keep"))
+    const file = await writeCompleteSettings(join(home, ".claude"))
+    expect(await Bun.file(file).json()).not.toHaveProperty("includeGitInstructions")
     expect(await sessionStart({})).toEqual({ stdout: "", stderr: "", code: 0 })
+  })
+
+  test("never names includeGitInstructions in the setup line", async () => {
+    const result = await sessionStart({})
+    expect(context(result.stdout)).not.toContain("includeGitInstructions")
   })
 
   test("recognizes the isolated ctx7 install with no PATH changes or startup probe", async () => {
