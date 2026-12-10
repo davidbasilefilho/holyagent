@@ -11,7 +11,14 @@ import {
   readPreviewEvidence,
   readPreviewPlan,
 } from "./npm-preview-live.ts"
-import { planPreview, previewVersion, verifyPreviewTransition } from "./npm-preview.ts"
+import {
+  type PreviewChange,
+  type PreviewPackage,
+  planPreview,
+  previewPackages,
+  previewVersion,
+  verifyPreviewTransition,
+} from "./npm-preview.ts"
 
 const head = "1".repeat(40)
 const prior = "2".repeat(40)
@@ -22,6 +29,27 @@ const now = "2026-11-27T01:02:03Z"
 const before = "2026-11-26T12:03:04Z"
 const preview = previewVersion("0.4.0", 3, now, head)
 const older = previewVersion("0.4.0", 1, before, prior)
+
+const bytes = (registryIntegrity: string | null) => ({
+  expectedIntegrity: integrity,
+  registryIntegrity,
+})
+/** Both packages hold the same exact bytes in the registry. */
+const published = (sha: string) => ({
+  sha,
+  packages: { holyagent: bytes(integrity), "pi-holyagent-skills": bytes(integrity) },
+})
+/** The same tags on every package, optionally overriding one package's own tags. */
+const both = (
+  tags: Record<string, string>,
+  only: Partial<Record<PreviewPackage, Record<string, string>>> = {},
+) => ({ holyagent: tags, "pi-holyagent-skills": tags, ...only })
+/** One tag change for each package, in the planner's order. */
+const eachPackage = (
+  change:
+    | { op: "add"; tag: string; version: string }
+    | { op: "remove"; tag: string; previous: string },
+): PreviewChange[] => previewPackages.map((name) => ({ ...change, package: name }))
 
 const candidate = (number: number, sha: string, committerUtc: string) => ({
   number,
@@ -35,14 +63,14 @@ const candidate = (number: number, sha: string, committerUtc: string) => ({
   baseVersion: "0.4.0",
   controls: { source: policy, sha, unchanged: true },
   validation: { sha, state: "success" },
-  artifact: { sha, expectedIntegrity: integrity, registryIntegrity: integrity },
+  artifact: published(sha),
 })
 
 const first = () => candidate(3, head, now)
 const second = () => candidate(1, prior, before)
 const snapshot = (
   candidates: ReadonlyArray<unknown> = [first(), second()],
-  tags: Record<string, string> = { latest: "0.3.4", dev: "0.4.0-dev.1" },
+  tags: ReturnType<typeof both> = both({ latest: "0.3.4", dev: "0.4.0-dev.1" }),
 ) => ({
   repository: "davidbasilefilho/holyagent",
   source: { checkout: policy, sha: policy, protected: true },
@@ -50,23 +78,24 @@ const snapshot = (
   candidates,
   tags,
 })
+const unpublished = { holyagent: bytes(null), "pi-holyagent-skills": bytes(null) }
 const plan = (input: unknown) => Effect.runPromise(planPreview(input))
 const block = (input: unknown) => Effect.runPromise(Effect.flip(planPreview(input)))
 
 describe("preview channel evidence", () => {
-  test("selects by HEAD committer UTC with a stable PR-id tie and leaves latest/dev alone", async () => {
+  test("tags every eligible PR on both packages in a stable order and never writes a floating pr, latest or dev", async () => {
     const a = await plan(snapshot([second(), first(), candidate(2, prior, now)]))
     const b = await plan(snapshot([candidate(2, prior, now), first(), second()]))
     expect(a).toEqual(b)
-    expect(a.selected).toBe(3)
-    expect(a.changes).toEqual([
-      { op: "add", tag: "pr-3", version: preview },
-      { op: "add", tag: "pr-2", version: previewVersion("0.4.0", 2, now, prior) },
-      { op: "add", tag: "pr-1", version: older },
-      { op: "add", tag: "pr", version: preview },
-    ])
+    expect(a.changes).toEqual(
+      previewPackages.flatMap((name): PreviewChange[] => [
+        { op: "add", package: name, tag: "pr-3", version: preview },
+        { op: "add", package: name, tag: "pr-2", version: previewVersion("0.4.0", 2, now, prior) },
+        { op: "add", package: name, tag: "pr-1", version: older },
+      ]),
+    )
   })
-  test("does not promote an older ready preview when latest HEAD is not eligible or ready", async () => {
+  test("a newer HEAD that is not eligible or ready gets no tag, while other PRs keep theirs", async () => {
     for (const top of [
       { ...first(), sameRepository: false },
       { ...first(), base: "unprotected/topic" },
@@ -77,13 +106,58 @@ describe("preview channel evidence", () => {
       { ...first(), validation: { sha: head, state: "pending" } },
       { ...first(), validation: { sha: head, state: "failure" } },
       { ...first(), validation: { sha: prior, state: "success" } },
-      { ...first(), artifact: { ...first().artifact, registryIntegrity: null } },
       { ...first(), artifact: { ...first().artifact, sha: prior } },
+      { ...first(), artifact: { sha: head, packages: unpublished } },
+      {
+        ...first(),
+        artifact: { sha: head, packages: { ...unpublished, holyagent: bytes(integrity) } },
+      },
+      {
+        ...first(),
+        artifact: {
+          sha: head,
+          packages: { ...unpublished, "pi-holyagent-skills": bytes(integrity) },
+        },
+      },
     ]) {
-      const result = await plan(snapshot([second(), top], { pr: older, "pr-1": older }))
-      expect(result.selected).toBe(3)
-      expect(result.changes).toEqual([{ op: "remove", tag: "pr", previous: older }])
+      const result = await plan(snapshot([second(), top], both({ pr: older, "pr-1": older })))
+      expect(result.candidates.find(({ number }) => number === 3)?.status).not.toBe("ready")
+      // PR 1 keeps its own tag; only the stray floating tag goes.
+      expect(result.changes).toEqual(eachPackage({ op: "remove", tag: "pr", previous: older }))
     }
+  })
+  test("a stray floating pr tag on either package is cleared, and never blocks planning", async () => {
+    const stray = both(
+      { "pr-3": preview },
+      { "pi-holyagent-skills": { "pr-3": preview, pr: preview } },
+    )
+    expect((await plan(snapshot([first()], stray))).changes).toEqual([
+      { op: "remove", package: "pi-holyagent-skills", tag: "pr", previous: preview },
+    ])
+    const onBoth = await plan(snapshot([first()], both({ "pr-3": preview, pr: older })))
+    expect(onBoth.changes).toEqual(eachPackage({ op: "remove", tag: "pr", previous: older }))
+    // With no open PR at all, the stray tag is still ours to clear.
+    expect((await plan(snapshot([], both({ pr: preview })))).changes).toEqual(
+      eachPackage({ op: "remove", tag: "pr", previous: preview }),
+    )
+  })
+  test("moves a channel only once every package holds its exact bytes, then names what is missing", async () => {
+    const half = {
+      ...first(),
+      artifact: { sha: head, packages: { ...unpublished, holyagent: bytes(integrity) } },
+    }
+    const waiting = await plan(snapshot([half]))
+    expect(waiting.candidates[0]).toMatchObject({
+      status: "waiting-artifact",
+      missing: ["pi-holyagent-skills"],
+    })
+    expect(waiting.changes).toEqual([])
+    const ready = await plan(snapshot([first()], both({}, { holyagent: { "pr-3": preview } })))
+    expect(ready.candidates[0]).toMatchObject({ status: "ready", missing: [] })
+    // Each package converges on its own tags: only the lagging package is written.
+    expect(ready.changes).toEqual([
+      { op: "add", package: "pi-holyagent-skills", tag: "pr-3", version: preview },
+    ])
   })
   test("validates a same-repository PR without a reviewer and rejects caller-supplied review metadata", async () => {
     expect((await plan(snapshot([first()]))).candidates[0]?.status).toBe("ready")
@@ -92,14 +166,16 @@ describe("preview channel evidence", () => {
     ).toContain("Malformed")
   })
   test("closes, reopens, and removes stale or superseded tags without republishing immutable bytes", async () => {
-    const tags = { pr: preview, "pr-3": preview, unrelated: "stable", latest: "0.3.4" }
+    const tags = both({ pr: preview, "pr-3": preview, unrelated: "stable", latest: "0.3.4" })
     const closed = await plan(snapshot([{ ...first(), open: false }, second()], tags))
-    expect(closed.selected).toBe(1)
-    expect(closed.changes).toContainEqual({ op: "remove", tag: "pr-3", previous: preview })
-    expect(closed.changes).toContainEqual({ op: "add", tag: "pr", version: older })
-    expect(await plan(snapshot([first()], tags))).toMatchObject({ selected: 3, changes: [] })
+    for (const change of eachPackage({ op: "remove", tag: "pr-3", previous: preview }))
+      expect(closed.changes).toContainEqual(change)
+    for (const change of eachPackage({ op: "add", tag: "pr-1", version: older }))
+      expect(closed.changes).toContainEqual(change)
+    const settled = both({ "pr-3": preview, unrelated: "stable", latest: "0.3.4" })
+    expect(await plan(snapshot([first()], settled))).toMatchObject({ changes: [] })
     const pushed = { ...first(), sha: prior }
-    expect((await plan(snapshot([pushed], tags))).changes).toHaveLength(2)
+    expect((await plan(snapshot([pushed], tags))).changes).toHaveLength(4)
   })
   test("fails closed for incomplete GitHub reads, moved policy, conflicting bytes and foreign tag values", async () => {
     expect((await block({ ...snapshot(), complete: false })).detail).toContain("complete")
@@ -111,30 +187,54 @@ describe("preview channel evidence", () => {
       (await block({ ...snapshot(), source: { sha: policy, checkout: policy, protected: false } }))
         .detail,
     ).toContain("protected dev")
+    for (const name of previewPackages) {
+      const conflict = {
+        ...first(),
+        artifact: {
+          sha: head,
+          packages: { ...first().artifact.packages, [name]: bytes(otherIntegrity) },
+        },
+      }
+      expect((await block(snapshot([conflict]))).detail).toContain(
+        `Immutable npm bytes conflict for ${name}@`,
+      )
+    }
+    expect((await block(snapshot([first()], both({ pr: "0.3.4" })))).detail).toContain("ownership")
+    expect((await block(snapshot([first()], both({ "pr-3": older })))).detail).toContain(
+      "ownership",
+    )
+    // A foreign tag on either package blocks planning for both.
     expect(
-      (
-        await block(
-          snapshot([
-            { ...first(), artifact: { ...first().artifact, registryIntegrity: otherIntegrity } },
-          ]),
-        )
-      ).detail,
-    ).toContain("Immutable")
-    expect((await block(snapshot([first()], { pr: "0.3.4" }))).detail).toContain("ownership")
-    expect((await block(snapshot([first()], { "pr-3": older }))).detail).toContain("ownership")
+      (await block(snapshot([first()], both({}, { "pi-holyagent-skills": { pr: "0.3.4" } }))))
+        .detail,
+    ).toContain("pi-holyagent-skills")
     expect((await block(snapshot([first(), first()]))).detail).toContain("Duplicate")
     expect(
       (await block(snapshot([{ ...first(), committerUtc: "2026-02-31T01:02:03Z" }]))).detail,
     ).toContain("invalid commit UTC")
   })
   test("readback checks drift and refuses unrelated changes, even with a nominally successful write", async () => {
-    const old = snapshot([first()], { latest: "0.3.4", dev: "0.4.0-dev.1", "pr-3": preview })
-    const after = { ...old, tags: { ...old.tags, pr: preview } }
-    const op = { op: "add", tag: "pr", version: preview } as const
+    const old = snapshot([first()], both({ latest: "0.3.4", dev: "0.4.0-dev.1" }))
+    const after = {
+      ...old,
+      tags: { ...old.tags, holyagent: { ...old.tags.holyagent, "pr-3": preview } },
+    }
+    const op = { op: "add", package: "holyagent", tag: "pr-3", version: preview } as const
     expect(await Effect.runPromise(verifyPreviewTransition(old, after, op))).toBeUndefined()
     for (const moved of [
       old,
-      { ...after, tags: { ...after.tags, latest: "0.4.0" } },
+      {
+        ...after,
+        tags: { ...after.tags, holyagent: { ...after.tags.holyagent, latest: "0.4.0" } },
+      },
+      // The write landed on the other package instead.
+      {
+        ...after,
+        tags: {
+          holyagent: old.tags.holyagent,
+          "pi-holyagent-skills": { ...old.tags["pi-holyagent-skills"], "pr-3": preview },
+        },
+      },
       { ...after, candidates: [{ ...first(), sha: prior }] },
       { ...after, candidates: [first(), candidate(4, head, now)] },
     ])
@@ -144,7 +244,12 @@ describe("preview channel evidence", () => {
     expect(
       await Effect.runPromise(
         Effect.flip(
-          verifyPreviewTransition(old, old, { op: "add", tag: "latest", version: preview }),
+          verifyPreviewTransition(old, old, {
+            op: "add",
+            package: "holyagent",
+            tag: "latest",
+            version: preview,
+          }),
         ),
       ),
     ).toBeDefined()
@@ -153,14 +258,14 @@ describe("preview channel evidence", () => {
 
 describe("controlled exact-Git preview packaging", () => {
   const prefix = "packages/integrations/pi/dist/"
-  const blob = (path: string, mode = "100644", bytes = "10") =>
-    `${mode} blob ${head} ${bytes}\t${prefix}${path}\x00`
+  const blob = (path: string, mode = "100644", bytes = "10", root = prefix) =>
+    `${mode} blob ${head} ${bytes}\t${root}${path}\x00`
   const entries =
     blob("package.json") +
     blob("scripts/holyagent-cli-bin.js", "100755") +
     blob("scripts/holyagent-public-bin.js", "100755")
   test("rejects object types, traversal, unexpected names, duplicate aliases and oversize content", () => {
-    expect(previewTree(entries)).toHaveLength(3)
+    expect(previewTree(entries, "holyagent")).toHaveLength(3)
     for (const content of [
       blob("../script") + entries,
       blob("scripts/.npmrc") + entries,
@@ -174,7 +279,29 @@ describe("controlled exact-Git preview packaging", () => {
       blob("scripts/" + "x".repeat(95)) + entries,
       entries.slice(0, -1),
     ])
-      expect(() => previewTree(content)).toThrow()
+      expect(() => previewTree(content, "holyagent")).toThrow()
+  })
+
+  test("the standalone skills package takes only its own tree and ships no executable or other directory", () => {
+    const standalone = "packages/integrations/pi/dist-standalone/"
+    const skills =
+      blob("package.json", "100644", "10", standalone) +
+      blob("skills/a/SKILL.md", "100644", "10", standalone)
+    expect(previewTree(skills, "pi-holyagent-skills").map(({ path }) => path)).toEqual([
+      "package.json",
+      "skills/a/SKILL.md",
+    ])
+    for (const content of [
+      skills + blob("scripts/run.js", "100755", "10", standalone),
+      skills + blob("extensions/x.js", "100644", "10", standalone),
+      skills + blob("skills/a/link", "120000", "10", standalone),
+      skills + blob("scripts/holyagent-public-bin.js", "100755"),
+      blob("skills/a/SKILL.md", "100644", "10", standalone),
+    ])
+      expect(() => previewTree(content, "pi-holyagent-skills")).toThrow()
+    // The main package's tree is not a valid standalone tree, and the reverse.
+    expect(() => previewTree(entries, "pi-holyagent-skills")).toThrow()
+    expect(() => previewTree(skills, "holyagent")).toThrow()
   })
 
   test("changes to the workflow or its tool configuration cannot qualify for a preview", async () => {
@@ -244,29 +371,46 @@ describe("controlled exact-Git preview packaging", () => {
       unchanged: true,
     })
     const utc = new Date(date).toISOString().replace(".000Z", "Z")
-    const one = await Effect.runPromise(packPreview(process.cwd(), 123, sha, utc))
-    const two = await Effect.runPromise(packPreview(process.cwd(), 123, sha, utc))
-    expect(one.integrity).toBe(two.integrity)
-    expect(one.version).toEndWith(`.g${sha}`)
-    const manifest = Bun.spawnSync(["tar", "-xOzf", "-", "package/package.json"], {
-      stdin: one.archive,
+    const pack = (name: PreviewPackage) =>
+      Effect.runPromise(packPreview(process.cwd(), name, 123, sha, utc))
+    const packed: Record<string, Awaited<ReturnType<typeof pack>>> = {}
+    for (const name of previewPackages) {
+      const one = await pack(name)
+      const two = await pack(name)
+      expect(one.integrity, name).toBe(two.integrity)
+      expect(one.version).toEndWith(`.g${sha}`)
+      const manifest = Bun.spawnSync(["tar", "-xOzf", "-", "package/package.json"], {
+        stdin: one.archive,
+      })
+      expect(manifest.exitCode).toBe(0)
+      expect(JSON.parse(manifest.stdout.toString())).toMatchObject({ name, version: one.version })
+      packed[name] = one
+      expect(
+        await Effect.runPromise(Effect.flip(packPreview(process.cwd(), name, 123, sha, before))),
+      ).toMatchObject({ detail: "The candidate committer UTC has changed" })
+    }
+    // One version for both packages, from different trees.
+    expect(packed["holyagent"]?.version).toBe(packed["pi-holyagent-skills"]?.version)
+    expect(packed["holyagent"]?.integrity).not.toBe(packed["pi-holyagent-skills"]?.integrity)
+    const files = Bun.spawnSync(["tar", "-tzf", "-"], {
+      stdin: packed["pi-holyagent-skills"]?.archive,
     })
-    expect(manifest.exitCode).toBe(0)
-    expect(JSON.parse(manifest.stdout.toString())).toMatchObject({
-      name: "holyagent",
-      version: one.version,
-    })
-    expect(
-      await Effect.runPromise(Effect.flip(packPreview(process.cwd(), 123, sha, before))),
-    ).toMatchObject({ detail: "The candidate committer UTC has changed" })
+    expect(files.stdout.toString()).toContain("package/skills/hillclimb/SKILL.md")
+    expect(files.stdout.toString()).not.toContain("package/scripts/")
   }, 20000)
 })
 
-test("live read binds the exact HEAD and workflow attempt, but a newer fork still wins the global ranking", async () => {
+test("live read binds the exact HEAD and workflow attempt, and a newer fork neither gets a tag nor blocks the same-repository PR", async () => {
   const git = Bun.spawnSync(["git", "show", "-s", "--format=%H%n%cI", "HEAD"])
   const [source = "", date = ""] = git.stdout.toString().trim().split(/\r?\n/)
   const utc = new Date(date).toISOString().replace(".000Z", "Z")
-  const packed = await Effect.runPromise(packPreview(process.cwd(), 1, source, utc))
+  const packedBy = {
+    holyagent: await Effect.runPromise(packPreview(process.cwd(), "holyagent", 1, source, utc)),
+    "pi-holyagent-skills": await Effect.runPromise(
+      packPreview(process.cwd(), "pi-holyagent-skills", 1, source, utc),
+    ),
+  }
+  const packed = packedBy.holyagent
   const auth: string[] = []
   let moved = false
   let listReads = 0
@@ -288,13 +432,18 @@ test("live read binds the exact HEAD and workflow attempt, but a newer fork stil
     const json = (v: unknown) => Promise.resolve(Response.json(v))
     if (new URL(url).origin === "https://registry.npmjs.org") {
       expect(headers.has("authorization")).toBe(false)
-      if (path.endsWith("/dist-tags")) return json({ latest: "0.3.4", pr: packed.version })
+      if (
+        path === "/-/package/holyagent/dist-tags" ||
+        path === "/-/package/pi-holyagent-skills/dist-tags"
+      )
+        return json({ latest: "0.3.4", pr: packed.version })
       packageLookups++
-      expect(path).toBe(`/holyagent/${packed.version}`)
+      const name = previewPackages.find((candidate) => path === `/${candidate}/${packed.version}`)
+      if (!name) throw new Error(`Unexpected registry lookup: ${path}`)
       return json({
-        name: "holyagent",
+        name,
         version: packed.version,
-        dist: { integrity: packed.integrity },
+        dist: { integrity: packedBy[name].integrity },
       })
     }
     expect(headers.get("authorization")).toBe("Bearer test-token")
@@ -387,35 +536,45 @@ test("live read binds the exact HEAD and workflow attempt, but a newer fork stil
     committerUtc: utc,
     artifact: {
       sha: source,
-      expectedIntegrity: packed.integrity,
-      registryIntegrity: packed.integrity,
+      packages: {
+        holyagent: {
+          expectedIntegrity: packedBy.holyagent.integrity,
+          registryIntegrity: packedBy.holyagent.integrity,
+        },
+        "pi-holyagent-skills": {
+          expectedIntegrity: packedBy["pi-holyagent-skills"].integrity,
+          registryIntegrity: packedBy["pi-holyagent-skills"].integrity,
+        },
+      },
     },
   })
   const loaded = await plan(raw)
-  expect(loaded.selected).toBe(2)
-  expect(loaded.changes).toEqual([
-    { op: "remove", tag: "pr", previous: packed.version },
-    { op: "add", tag: "pr-1", version: packed.version },
-  ])
+  // The fork's newer head is not eligible, so only PR 1 is tagged; the stray `pr` is cleared.
+  expect(loaded.candidates.find(({ number }) => number === 2)?.status).toBe("ineligible")
+  expect(loaded.changes).toEqual(
+    previewPackages.flatMap((name): PreviewChange[] => [
+      { op: "remove", package: name, tag: "pr", previous: packed.version },
+      { op: "add", package: name, tag: "pr-1", version: packed.version },
+    ]),
+  )
   expect(attempt).toEndWith("/actions/runs/51/attempts/2/jobs")
   expect(auth.some((url) => url.endsWith("/reviews"))).toBe(false)
   if (!confirm) throw new Error("Missing write confirmation")
-  await Effect.runPromise(confirm(1, source, false))
-  await expect(Effect.runPromise(confirm(1, source, true))).rejects.toMatchObject({
-    detail: expect.stringContaining("not the global winner"),
-  })
+  await Effect.runPromise(confirm(1, source))
   runAttempt = 3
-  await expect(Effect.runPromise(confirm(1, source, false))).rejects.toMatchObject({
+  await expect(Effect.runPromise(confirm(1, source))).rejects.toMatchObject({
     detail: expect.stringContaining("attempt changed"),
   })
   runAttempt = 2
   newerAssociation = "other"
   const withOtherPR = await Effect.runPromise(readPreviewPlan(process.cwd(), "test-token", request))
-  expect(withOtherPR.changes).toContainEqual({
-    op: "add",
-    tag: "pr-1",
-    version: packed.version,
-  })
+  for (const name of previewPackages)
+    expect(withOtherPR.changes).toContainEqual({
+      op: "add",
+      package: name,
+      tag: "pr-1",
+      version: packed.version,
+    })
   expect(attempt).toEndWith("/actions/runs/51/attempts/2/jobs")
   for (const unknown of ["missing", "multiple"] as const) {
     newerAssociation = unknown
@@ -443,7 +602,7 @@ test("live read binds the exact HEAD and workflow attempt, but a newer fork stil
   }
   receipt = "exact"
   testResult = "skipped"
-  await expect(Effect.runPromise(confirm(1, source, false))).rejects.toMatchObject({
+  await expect(Effect.runPromise(confirm(1, source))).rejects.toMatchObject({
     detail: expect.stringContaining("attempt changed"),
   })
   const skipped = await Effect.runPromise(readPreviewPlan(process.cwd(), "test-token", request))
