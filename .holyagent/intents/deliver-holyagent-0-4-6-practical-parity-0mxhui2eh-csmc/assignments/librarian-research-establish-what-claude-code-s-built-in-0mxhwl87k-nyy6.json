@@ -1,0 +1,35 @@
+{
+  "id": "assignment-0mxhwl87k-nyy6",
+  "intentId": "intent-0mxhui2eh-csmc",
+  "intentRevision": 2,
+  "roleTask": "Librarian.research",
+  "slug": "establish-what-claude-code-s-built-in",
+  "objective": "Establish what Claude Code's built-in git instructions (the includeGitInstructions setting) say today, whether they reach a session whose main-thread agent is a plugin agent, and which of their statements concretely conflict with HolyAgent's root git rules.",
+  "state": "Ready",
+  "scope": [
+    "Claude Code official docs and changelog (code.claude.com / docs.anthropic.com), the settings reference for includeGitInstructions and attribution, the agent/--agent main-thread docs; HolyAgent root rules at /home/user/holyagent/packages/integrations/claude/dist/holyagent/agents/holyagent.md (sections 'Version control', 'Stack plan', 'PR text'); setup code at /home/user/holyagent/packages/core/src/setup/settings.ts"
+  ],
+  "constraints": [
+    "Separate sourced facts (with URL and quote) from inference. The maintainer prefers to keep Claude Code's git instructions and disable only what concretely conflicts."
+  ],
+  "criteria": [
+    {
+      "text": "Each conflict names the Claude Code statement (quoted, sourced), the HolyAgent rule it contradicts, and whether attribution.commit/attribution.pr or root wording already resolves it",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "States, with source, whether the built-in git instructions are in the system prompt when a custom agent is the main thread",
+      "blocking": true,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [
+    "sources",
+    "conflicts"
+  ],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-12-10T18:41:30.321Z"
+}
