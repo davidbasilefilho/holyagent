@@ -4,7 +4,7 @@
 import {
   StateMode,
   findCommand
-} from "./chunks/cyzn1wcd.js";
+} from "./chunks/jdvjha0a.js";
 import {
   StateIo,
   hasCode,
@@ -95,16 +95,16 @@ import {
   Verbatim,
   Presented,
   Streamed
-} from "./chunks/4rq4pw1m.js";
+} from "./chunks/xhaf4tsq.js";
 import"./chunks/zg88h5jg.js";
 import {
   providerEnv,
   inCloudSession,
   detectForm
-} from "./chunks/ff6zfqp6.js";
+} from "./chunks/5mgy8wsn.js";
 import {
   Usage
-} from "./chunks/ddnjm2f2.js";
+} from "./chunks/fp3r8ea3.js";
 import {
   OFF_FILE2,
   markerSet2,
@@ -1410,7 +1410,7 @@ var CODEX_CLOUD_SETUP = {
       });
     const version = yield* cliVersion(packageManifest);
     if (output !== undefined) {
-      const { exportCodexCloud } = yield* promise(() => import("./chunks/z3a6m4ay.js"));
+      const { exportCodexCloud } = yield* promise(() => import("./chunks/wgfnbkw9.js"));
       return yield* exportCodexCloud(env, cwd, output, dryRun, version).pipe(mapError(({ message }) => new CodexCloudExportFailure({ message })));
     }
     if (!apply)
@@ -1421,8 +1421,9 @@ var CODEX_CLOUD_SETUP = {
         cloudActivation: "unverified",
         steps: [
           "Use the Install script in the existing personal Cloud environment. Keep the Start skill and other settings.",
-          "Install holyagent from the public npm registry with the selected channel, using Bun first and npm as a fallback.",
-          "When the environment supplies a CODEX_HOME used by managed startup, run holyagent-cli setup codex cloud --apply (or add --dry-run to preview).",
+          `Either add the one pinned line that runs holyagent setup codex --cloud --non-interactive from the home directory (${guide}#the-setup-script-line); it prepares CODEX_HOME, else ~/.codex, and a failed step does not fail the run. Or follow the installer steps below.`,
+          "Installer: install holyagent from the public npm registry with the selected channel, using Bun first and npm as a fallback.",
+          "Installer: when the environment supplies a CODEX_HOME used by managed startup, run holyagent-cli setup codex cloud --apply (or add --dry-run to preview).",
           "Check the setup log, save and publish the snapshot. Verify the native profile and skills in a new managed task."
         ]
       };
@@ -1432,7 +1433,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/x52v2vy1.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/1kgtetys.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -1801,7 +1802,7 @@ var OVERVIEW_COMMANDS = [
 ];
 
 import { join } from "path";
-var core = () => promise(() => import("./chunks/msyv12mx.js"));
+var core = () => promise(() => import("./chunks/t72p3s97.js"));
 var SETTINGS_PERMISSION = "A coding agent must have the user's permission before it changes a setting.";
 var program = (call) => call.surface === "agent" ? "holyagent-cli" : "holyagent";
 var INTEGRATION_HINT = "Choose claude or pi.";
@@ -2252,7 +2253,7 @@ var STATE_COMMANDS = [
 ];
 
 var repository = () => promise(() => import("./chunks/02kgt8yh.js"));
-var settings = () => promise(() => import("./chunks/msyv12mx.js"));
+var settings = () => promise(() => import("./chunks/t72p3s97.js"));
 var folderOf = (call) => telemetryFolder(harnessOf(call.env), call.env, Bun.main);
 var marker = () => promise(() => import("./chunks/ra7k3hd2.js"));
 var reporting = () => all([
@@ -2427,7 +2428,7 @@ var TELEMETRY_COMMANDS = [
 import { dirname, join as join2 } from "path";
 import { fileURLToPath } from "url";
 var usageModules = () => all([
-  promise(() => import("./chunks/2z9xtbd9.js")),
+  promise(() => import("./chunks/c1dd1b7e.js")),
   promise(() => import("./chunks/bzv7fkt0.js"))
 ]);
 var meterModule = () => promise(() => import("./chunks/ngsm536d.js"));

@@ -1,6 +1,6 @@
 # Native Codex
 
-Use this route only for a native Codex process you can start with the selected profile. A managed Codex Cloud task uses the [managed Cloud guide](codex-cloud.md) instead. The OpenAI Codex model inside Pi is not the native Codex harness.
+Use this route only for a native Codex process you can start with the selected profile. A managed Codex Cloud task uses the [managed Cloud guide](codex-cloud.md) instead (`holyagent setup codex --cloud` is this setup, without questions, for an environment's setup script). The OpenAI Codex model inside Pi is not the native Codex harness.
 
 In a terminal, use `holyagent setup` and select Codex, or open `holyagent setup codex`. The review uses the same selected profile for preview and apply. An explicit absolute `--codex-home` takes precedence over the inherited `CODEX_HOME`; when neither is set, setup uses the native user profile `~/.codex` (under the Windows user profile on Windows). It never selects `~/.holyagent/codex` by default.
 

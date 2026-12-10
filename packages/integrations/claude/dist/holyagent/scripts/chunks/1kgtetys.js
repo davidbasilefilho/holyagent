@@ -25,8 +25,9 @@ import {
   GIT_ANSWERS,
   COMPACTION_ANSWERS,
   CLOUD_SETUP_COMMAND,
+  CODEX_CLOUD_SETUP_COMMAND,
   CACHE_TTLS
-} from "./cyzn1wcd.js";
+} from "./jdvjha0a.js";
 import {
   firstNonEmpty,
   nativeEnvValue,
@@ -53,7 +54,7 @@ import {
   choiceFlag,
   shellLive,
   Verbatim
-} from "./4rq4pw1m.js";
+} from "./xhaf4tsq.js";
 import"./zg88h5jg.js";
 import {
   enabledPiProviders,
@@ -88,14 +89,14 @@ import {
   piInUse,
   loadPiConfigSource,
   loadPiConfig
-} from "./ff6zfqp6.js";
+} from "./5mgy8wsn.js";
 import {
   Usage,
   SCOPES,
   installedScope,
   scopeNotices,
   describeScope
-} from "./ddnjm2f2.js";
+} from "./fp3r8ea3.js";
 import {
   CODEX_ASSET_VERSION,
   CODEX_MARKETPLACE,
@@ -107,7 +108,7 @@ import {
   codexMarketplaceFiles,
   codexTwoCategoryMarketplaceFiles,
   codexRoleFiles
-} from "./0ncv72kh.js";
+} from "./597wc0yf.js";
 import"./k8qr349d.js";
 import"./n3heep2r.js";
 import"./6wm1b8am.js";
@@ -4846,13 +4847,15 @@ var coreContext = (cwd, env) => ({
   authorize: () => true
 });
 var CAPABILITY_FLAGS = Object.fromEntries(CAPABILITIES.map((capability) => [capability.name, "string"]));
-var CLOUD_FAILURE_NOTE = "cloud: a failed step above does not fail this run (exit 0), so the session still starts; `holyagent doctor` reports what is still missing";
-var printed = (report, cloud = false) => {
-  const tolerated = cloud && !report.ok;
-  const lines = tolerated ? [...report.lines, hint(CLOUD_FAILURE_NOTE)] : report.lines;
+var CLOUD_FAILURE_NOTES = {
+  claude: "cloud: a failed step above does not fail this run (exit 0), so the session still starts; `holyagent doctor` reports what is still missing",
+  codex: "cloud: a failed step above does not fail this run (exit 0), so the environment still starts; fix its cause and run the command again"
+};
+var printed = (report, cloud) => {
+  const lines = cloud !== undefined && !report.ok ? [...report.lines, hint(CLOUD_FAILURE_NOTES[cloud])] : report.lines;
   return new Verbatim(`${lines.join(`
 `)}
-`, "", report.ok || cloud ? 0 : 1);
+`, "", report.ok || cloud !== undefined ? 0 : 1);
 };
 var resolveScope = fn("resolveScope")(function* (flag, usage, cwd, t3Workflow) {
   if (flag === undefined)
@@ -4865,7 +4868,7 @@ var SETUP_USAGE = "setup [--scope user|project|local] [--undo] [--dry-run] [--su
 var INTERNAL_USAGE = SETUP_USAGE.replace(" [--skip-ctx7]", " [--skip-ctx7] [--cloud]");
 var CLAUDE_USAGE = "setup claude [--scope user|project|local] [--undo] [--dry-run] [--subagent-cache-ttl 1h|5m]" + CLAUDE_CHOICE_USAGE + " [--skip-ctx7] [--cloud] [--no-tui|--non-interactive]";
 var PI_USAGE = SETUP_USAGE.replace(" [--subagent-cache-ttl 1h|5m]", "").replace(CLAUDE_CHOICE_USAGE, "").replace("[--no-tui]", "[--no-tui|--non-interactive] [--no-open-browse|--browse-browser <id>] [--android-sdk-tools-zip <absolute-file>]");
-var CODEX_USAGE = "setup codex [--codex-home <absolute-directory>] [--root-only-catalog <absolute-file>] [--force|-f] [--form headless|normal] [--dry-run] [--non-interactive] [--skip-ctx7]";
+var CODEX_USAGE = "setup codex [--codex-home <absolute-directory>] [--root-only-catalog <absolute-file>] [--force|-f] [--form headless|normal] [--dry-run] [--non-interactive] [--skip-ctx7] [--cloud]";
 var PublicManifest = Struct({ name: Literal("holyagent"), version: String2 });
 var installedVersion2 = (installedPackageRoot) => installedPackageRoot === undefined ? succeed3(undefined) : tryPromise(() => Bun.file(join8(installedPackageRoot, "package.json")).json()).pipe(flatMap(decodeUnknownEffect(PublicManifest)), map3(({ version }) => Bun.semver.satisfies(version, version) ? version : undefined), orElseSucceed(() => {
   return;
@@ -4948,7 +4951,8 @@ var codexCommand = {
     "Ordinary setup uses Codex's native delegation settings and preserves explicit opt-outs. Pass the original Codex 0.172.0 catalog with --root-only-catalog to request audited V1 delegation at depth one.",
     "In a local terminal with a detected ChatGPT desktop app, Codex setup offers a separate optional handoff to the official browser extension store.",
     "--force (-f) opts into replacing conflicting AGENTS.md with a backup and repairing verified legacy HolyAgent delegation keys. Other profile settings are kept.",
-    "--dry-run never installs or writes. --form headless and --non-interactive keep line-based setup without opening the extension store."
+    "--dry-run never installs or writes. --form headless and --non-interactive keep line-based setup without opening the extension store.",
+    `--cloud prepares a Codex Cloud environment from the script it runs before the agent starts, with no questions: add \`${CODEX_CLOUD_SETUP_COMMAND}\` to the environment's Install script (it names this build's version and runs from the home directory). It applies the profile and plugin like the steps above to CODEX_HOME when the environment sets one, else ~/.codex, uses the platform's Codex CLI and never installs or updates Codex. A failed step prints its \`!\` line and a \`~ cloud:\` note, and the run still exits 0 so that a failed step cannot fail the environment's script; read its log for \`!\` lines, because Codex caches the container once the script has run. Without --cloud a failed step exits 1. Codex Cloud's use of that profile is untested; see docs/install/codex-cloud.md.`
   ],
   flags: {
     "codex-home": "string",
@@ -4958,7 +4962,8 @@ var codexCommand = {
     "dry-run": "boolean",
     "non-interactive": "boolean",
     "skip-ctx7": "boolean",
-    "no-tui": "boolean"
+    "no-tui": "boolean",
+    cloud: "boolean"
   },
   shortFlags: { force: "f" },
   stateless: true,
@@ -4967,6 +4972,16 @@ var codexCommand = {
     const dryRun = booleanFlag(args, "dry-run");
     const form = yield* formOf(args, env, CODEX_USAGE);
     const direct = () => codexPlan(args, env, cwd, installedPackageRoot, dryRun).pipe(map3(printed));
+    if (booleanFlag(args, "cloud")) {
+      const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, false, true);
+      return printed({
+        ...report,
+        lines: [
+          `~ cloud: Codex profile ${stringFlag(args, "codex-home") ?? defaultCodexHome(env, cwd)}; Codex Cloud's use of it is unverified`,
+          ...report.lines
+        ]
+      }, "codex");
+    }
     if (dryRun || booleanFlag(args, "no-tui") || booleanFlag(args, "non-interactive") || form.form === "headless" && form.source === "flag")
       return yield* direct();
     const plan = reviewedCodexPlan(args, env, cwd, installedPackageRoot);
@@ -5082,7 +5097,7 @@ var setupCommand = (target, usage = INTERNAL_USAGE) => {
       surface
     }) => gen(function* () {
       const cloudRun = (target === "claude" || target === undefined) && (booleanFlag(args, "cloud") || inCloudSession(env));
-      const finish = (report) => printed(report, cloudRun);
+      const finish = (report) => printed(report, cloudRun ? "claude" : undefined);
       const resolved = yield* resolveScope(stringFlag(args, "scope"), usage, cwd, target === "pi" || target === undefined && t3Workflow).pipe(catchTag("SetupFailure", (error) => succeed3(error)));
       if (resolved instanceof SetupFailure) {
         return finish({ lines: [`! scope: ${resolved.message}`], ok: false });
