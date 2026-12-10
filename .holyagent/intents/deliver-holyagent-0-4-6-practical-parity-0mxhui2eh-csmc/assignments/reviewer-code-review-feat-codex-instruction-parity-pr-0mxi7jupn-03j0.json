@@ -1,0 +1,43 @@
+{
+  "id": "assignment-0mxi7jupn-03j0",
+  "intentId": "intent-0mxhui2eh-csmc",
+  "intentRevision": 2,
+  "roleTask": "Reviewer.code",
+  "slug": "review-feat-codex-instruction-parity-pr",
+  "objective": "Review feat/codex-instruction-parity (PR #275): the Codex root and specialist texts assembled from GPT-6.2, their Codex wording, the build-time generation and freshness check, and that Claude and Pi outputs are unchanged.",
+  "state": "Ready",
+  "scope": [
+    "Working directory: /home/user/holyagent-feat-codex-instructions. Range: 4f9b060b..33602a18. Diff file without generated dist: /home/user/holyagent-work/cx-review.diff. Writer report: /home/user/holyagent-work/reports2/assignment-0mxi4ryia-h4gq.md. Generated texts: packages/runtime/src/setup/codex/instructions/root.md and one file per agent.",
+    "Read the generated root and a sample of role texts as a Codex model would: each control named must exist in Codex 0.172.0 (spawn_agent, wait_agent, send_input, followup_task, close_agent, interrupt_agent and its question tool), no rule may depend on a Claude or Pi control, and no Codex edit may drop a rule the Pi text keeps. Load the holyagent:instruction-writing skill for the text review."
+  ],
+  "constraints": [
+    "Read-only: no edits, no git writes, no edits under .git/ or .holyagent/; scratch files only under /tmp/claude-0/s/668644498738/scratchpad. Do not rebuild dist in the worktree."
+  ],
+  "criteria": [
+    {
+      "text": "each finding has a reproduction or source trace, a severity and a fix; blocking findings are separated from optional ones",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "states whether Claude and Pi generated outputs are unchanged and whether the generated Codex texts are fresh against their sources",
+      "blocking": true,
+      "dimension": "regressions"
+    }
+  ],
+  "evidence": [
+    "findings"
+  ],
+  "ownershipPaths": [],
+  "operationalResources": [
+    {
+      "kind": "local-path",
+      "target": "/home/user/holyagent-feat-codex-instructions"
+    }
+  ],
+  "dependencies": [],
+  "independentFrom": [
+    "assignment-0mxi4ryia-h4gq"
+  ],
+  "createdAt": "2026-12-10T23:48:21.947Z"
+}
