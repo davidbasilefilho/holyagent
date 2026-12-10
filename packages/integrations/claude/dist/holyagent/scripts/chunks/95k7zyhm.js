@@ -138,7 +138,7 @@ import {
   loadPiConfig,
   unmetNeed,
   piChecks
-} from "./b26fpc82.js";
+} from "./420m004n.js";
 import {
   StateIo,
   CorruptRecord,
@@ -165,7 +165,7 @@ import {
   claudeConfigDirectory,
   userFiles,
   SetupFailure
-} from "./3nxt7kw6.js";
+} from "./f25sm711.js";
 import {
   pathProblem,
   WHOLE_TREE,

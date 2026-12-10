@@ -10,11 +10,14 @@ import {
   costAt,
   dataLeader,
   derivedEffort,
+  componentCurve,
+  componentMean,
   e1At,
   E1_CURVES,
   E1_HARNESS,
   effortChoice,
   LIGHT_ROLES,
+  NEAR_TIE,
   MODEL_NAME,
   pointsPerDollar,
   proxyCurve,
@@ -179,18 +182,28 @@ describe("the Claude Code roles follow the same rules", () => {
       expect(model).toBe(light.has(roleTask) || roleTask === "Reviewer.audit" ? "haiku" : "sonnet")
   })
 
-  test("AA measured Sonnet and Haiku only at max, so their other efforts scale the Fable 5.2 curve", () => {
+  test("AA measured Sonnet and Haiku only at max, so their other efforts scale their own FrontierCode and Terminal-Bench curve", () => {
     for (const name of [sonnet, haiku]) {
       expect(rowsOf(name, "E1").map((row) => row.effort)).toEqual(["max"])
-      expect(proxyCurve(name)?.model).toBe("Fable 5.2")
+      expect(proxyCurve(name)).toBeUndefined()
+      expect(componentCurve(name)?.model).toBe(name)
+    }
+    const mean = (name: string, effort: "max" | "xhigh" | "high" | "medium") => {
+      const scores = componentCurve(name)?.scores[effort]
+      return scores === undefined ? Number.NaN : componentMean(scores)
     }
     expect(e1At(sonnet, "max")).toEqual({ score: 56, proxy: false })
-    expect(e1At(sonnet, "xhigh")).toEqual({ score: 58, proxy: true })
-    expect(e1At(sonnet, "high")).toEqual({ score: 58, proxy: true })
-    expect(e1At(sonnet, "medium")).toEqual({ score: 53, proxy: true })
-    expect(e1At(haiku, "high")?.score).toBeCloseTo((30 * 58) / 56, 10)
-    expect(e1At(haiku, "medium")?.score).toBeCloseTo((30 * 53) / 56, 10)
-    expect(e1At(haiku, "medium")?.proxy).toBe(true)
+    for (const effort of ["xhigh", "high", "medium"] as const) {
+      expect(e1At(sonnet, effort)?.score).toBeCloseTo(
+        (56 * mean(sonnet, effort)) / mean(sonnet, "max"),
+        10,
+      )
+      expect(e1At(haiku, effort)?.score).toBeCloseTo(
+        (30 * mean(haiku, effort)) / mean(haiku, "max"),
+        10,
+      )
+      expect(e1At(haiku, effort)?.proxy).toBe(true)
+    }
   })
 
   test("each route's effort is the one the evidence derives for its role and model", () => {
@@ -198,30 +211,20 @@ describe("the Claude Code roles follow the same rules", () => {
       expect<string | undefined>(effort).toBe(derivedEffort(roleTask, MODEL_NAME[model] ?? model))
   })
 
-  test("the derived efforts are high for the light roles, Reviewer.audit and the sonnet roles, and xhigh for the visual roles", () => {
+  test("the derived efforts are max for every role but the visual ones, which stay xhigh", () => {
     const efforts = Object.fromEntries(ROUTES.map((route) => [route.roleTask, route.effort]))
-    for (const key of LIGHT_ROLES) expect(efforts[key]).toBe("high")
-    expect(efforts["Reviewer.audit"]).toBe("high")
-    for (const key of ["Worker.visual", "Reviewer.visual"] as const)
-      expect(efforts[key]).toBe("xhigh")
-    for (const key of [
-      "Explorer.trace",
-      "Librarian.research",
-      "Worker.implementation",
-      "Worker.integration",
-      "Worker.debugging",
-      "Reviewer.code",
-      "Reviewer.testing",
-      "Reviewer.security",
-      "Reviewer.artifact",
-    ] as const)
-      expect(efforts[key]).toBe("high")
+    for (const { roleTask } of ROUTES)
+      expect(efforts[roleTask]).toBe(
+        roleTask === "Worker.visual" || roleTask === "Reviewer.visual" ? "xhigh" : "max",
+      )
   })
 
-  test("xhigh ties high on E1 for Sonnet and costs more, and the arena measures the visual boards apart", () => {
-    expect(e1At(sonnet, "xhigh")?.score).toBe(e1At(sonnet, "high")?.score)
-    expect(costAt(sonnet, "xhigh")).toBeGreaterThan(costAt(sonnet, "high") ?? 0)
-    expect(effortChoice("Worker.implementation", sonnet)?.effort).toBe("high")
+  test("each model's curve rises to max by more than the near-tie, and the arena measures the visual boards apart", () => {
+    for (const name of [sonnet, haiku])
+      expect((e1At(name, "max")?.score ?? 0) - (e1At(name, "xhigh")?.score ?? 0)).toBeGreaterThan(
+        NEAR_TIE,
+      )
+    expect(effortChoice("Worker.implementation", sonnet)?.effort).toBe("max")
     for (const board of ["E5", "E6"] as const) {
       const [top, next] = rowsOf(sonnet, board)
       expect(top?.effort).toBe("xhigh")
@@ -231,21 +234,21 @@ describe("the Claude Code roles follow the same rules", () => {
     expect(effortChoice("Worker.visual", sonnet)?.effort).toBe("xhigh")
   })
 
-  test("Haiku's scaled medium score is under the floor, so the light roles take high, its best points per dollar at or above it", () => {
-    expect(pointsPerDollar(haiku, "medium")).toBeGreaterThan(pointsPerDollar(haiku, "high") ?? 0)
-    expect(e1At(haiku, "medium")?.score).toBeLessThan(QUALITY_FLOOR)
-    expect(e1At(haiku, "high")?.score).toBeGreaterThanOrEqual(QUALITY_FLOOR)
-    expect(pointsPerDollar(haiku, "high")).toBeGreaterThan(pointsPerDollar(haiku, "xhigh") ?? 0)
-    expect(pointsPerDollar(haiku, "xhigh")).toBeGreaterThan(pointsPerDollar(haiku, "max") ?? 0)
-    expect(derivedEffort("Worker.mechanical", haiku)).toBe("high")
+  test("only Haiku's max reaches the floor, so the light roles take it though lower efforts return more points per dollar", () => {
+    expect(e1At(haiku, "max")?.score).toBeGreaterThanOrEqual(QUALITY_FLOOR)
+    for (const effort of ["xhigh", "high", "medium"] as const) {
+      expect(e1At(haiku, effort)?.score).toBeLessThan(QUALITY_FLOOR)
+      expect(pointsPerDollar(haiku, effort)).toBeGreaterThan(pointsPerDollar(haiku, "max") ?? 0)
+    }
+    expect(derivedEffort("Worker.mechanical", haiku)).toBe("max")
   })
 
-  test("Sonnet at medium scores above Haiku at high but returns fewer points per dollar, so the light roles stay on Haiku", () => {
-    expect(e1At(sonnet, "medium")?.score).toBeGreaterThan(e1At(haiku, "high")?.score ?? Infinity)
-    expect(pointsPerDollar(haiku, "high")).toBeGreaterThan(
-      pointsPerDollar(sonnet, "medium") ?? Infinity,
+  test("Sonnet at medium is under the floor and scores below Haiku at xhigh, so the light roles stay on Haiku", () => {
+    expect(e1At(sonnet, "medium")?.score).toBeLessThan(QUALITY_FLOOR)
+    expect(e1At(sonnet, "medium")?.score).toBeLessThan(e1At(haiku, "xhigh")?.score ?? 0)
+    expect(pointsPerDollar(haiku, "max")).toBeGreaterThan(
+      pointsPerDollar(sonnet, "high") ?? Infinity,
     )
-    expect(effortChoice("Worker.mechanical", sonnet)?.effort).toBe("medium")
   })
 
   test("Sonnet's measured rows rise with effort where the arena measured two", () => {
@@ -258,10 +261,9 @@ describe("the Claude Code roles follow the same rules", () => {
 })
 
 describe("effort derivation leaves every other route as the tables set it", () => {
-  test("only Claude Code has a single same-vendor curve; Codex has two that disagree, and Kimi, GLM and MiniMax none", () => {
+  test("no route model borrows a curve: Claude models have their own, Codex has two that disagree, and Kimi, GLM and MiniMax none", () => {
     expect(E1_CURVES.filter((curve) => curve.harness === "Codex")).toHaveLength(2)
-    for (const name of Object.values(MODEL_NAME))
-      expect(proxyCurve(name) !== undefined).toBe(name.startsWith("Claude"))
+    for (const name of Object.values(MODEL_NAME)) expect(proxyCurve(name)).toBeUndefined()
   })
 
   test("the Codex Sol curve of the evidence equals its E1 rows", () => {

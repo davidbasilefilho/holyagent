@@ -106,7 +106,7 @@ export const entry = (over: Partial<SpecialistEntry> = {}): SpecialistEntry => (
   agentId: "agent-1",
   roleTask: "Worker.implementation",
   model: "sonnet",
-  effort: "high",
+  effort: "max",
   assignments: ["assignment-old"],
   related: [],
   paths: ["src/a.ts"],

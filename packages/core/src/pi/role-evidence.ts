@@ -284,9 +284,10 @@ export interface EffortCurve {
 
 /**
  * The measured E1 curves of the models AA ran at more than one effort (docs/routing-evidence.md,
- * E1). A model that AA ran only at max borrows the curve of its vendor on its harness when exactly
- * one exists ({@link proxyCurve}): Claude Code has Fable 5.2 alone, while Codex has two that
- * disagree (GPT-6.2 Sol and GPT-6.2 Astra), so Codex models keep the rule without a curve.
+ * E1). A model that AA ran only at max, with no {@link ComponentCurve} of its own, borrows the curve
+ * of its vendor on its harness when exactly one exists ({@link proxyCurve}): Claude Code has Fable
+ * 5.2 alone, while Codex has two that disagree (GPT-6.2 Sol and GPT-6.2 Astra), so Codex models
+ * keep the rule without a curve.
  */
 export const E1_CURVES: ReadonlyArray<EffortCurve> = [
   {
@@ -322,12 +323,70 @@ export const E1_HARNESS: Readonly<
   "GLM-5.3-Flash": { vendor: "Z.ai", harness: "Pi" },
 }
 
+/** One effort of a {@link ComponentCurve}: the two index components AA ran at that effort. */
+export interface ComponentScores {
+  /** FrontierCode 2.0, in percent. */
+  readonly frontierCode: number
+  /** Terminal-Bench 4.1, in percent. */
+  readonly terminalBench: number
+}
+
+/**
+ * A model's own effort curve from AA's runs of two of the three Coding Agent Index components,
+ * FrontierCode 2.0 and Terminal-Bench 4.1, at every effort (the model's AA page). The third
+ * component, SWE-Atlas-QnA, is published only at max, so the curve is the mean of the two.
+ */
+export interface ComponentCurve {
+  readonly model: string
+  readonly url: string
+  readonly scores: Readonly<Partial<Record<CostEffort | "low", ComponentScores>>>
+}
+
+/**
+ * The component curves AA publishes for the models it ran on the Claude Code harness only at max
+ * (docs/routing-evidence.md, E1), read 2026-12-10.
+ */
+export const COMPONENT_CURVES: ReadonlyArray<ComponentCurve> = [
+  {
+    model: "Claude Sonnet 5.5",
+    url: "https://artificialanalysis.ai/models/claude-sonnet-5-5",
+    scores: {
+      max: { frontierCode: 41.9, terminalBench: 65.2 },
+      xhigh: { frontierCode: 35.6, terminalBench: 56.6 },
+      high: { frontierCode: 25.5, terminalBench: 43.9 },
+      medium: { frontierCode: 11.0, terminalBench: 30.3 },
+      low: { frontierCode: 7.1, terminalBench: 20.2 },
+    },
+  },
+  {
+    model: "Claude Haiku 5.5",
+    url: "https://artificialanalysis.ai/models/claude-haiku-5-5",
+    scores: {
+      max: { frontierCode: 34.9, terminalBench: 33.3 },
+      xhigh: { frontierCode: 29.9, terminalBench: 28.8 },
+      high: { frontierCode: 23.2, terminalBench: 22.7 },
+      medium: { frontierCode: 16.1, terminalBench: 15.2 },
+      low: { frontierCode: 8.0, terminalBench: 12.6 },
+    },
+  },
+]
+
+/** The mean of the two components at one effort. */
+export const componentMean = (scores: ComponentScores): number =>
+  (scores.frontierCode + scores.terminalBench) / 2
+
+/** A model's own {@link ComponentCurve}, or `undefined` where AA publishes none. */
+export const componentCurve = (model: string): ComponentCurve | undefined =>
+  COMPONENT_CURVES.find((curve) => curve.model === model)
+
 /**
  * The curve a model measured only at max borrows for its other efforts: the one measured curve of
- * the same vendor on the same harness. `undefined` where the model has a measured curve of its own,
- * or where the harness has none or several (the two Codex curves disagree).
+ * the same vendor on the same harness. `undefined` where the model has a measured curve of its own
+ * or a {@link ComponentCurve}, or where the harness has none or several (the two Codex curves
+ * disagree).
  */
 export const proxyCurve = (model: string): EffortCurve | undefined => {
+  if (componentCurve(model) !== undefined) return undefined
   const on = E1_HARNESS[model]
   const rows = rowsOf(model, "E1")
   if (on === undefined || rows.length === 0 || rows.some((candidate) => candidate.effort !== "max"))
@@ -339,8 +398,9 @@ export const proxyCurve = (model: string): EffortCurve | undefined => {
 }
 
 /**
- * The E1 score of a model at an effort: its measured row, else (a model measured only at max, with
- * a {@link proxyCurve}) its max row times the curve's ratio of that effort to max, marked `proxy`.
+ * The E1 score of a model at an effort: its measured row, else (a model measured only at max) its
+ * max row times its own {@link ComponentCurve}'s ratio of that effort to max, else times its
+ * {@link proxyCurve}'s ratio, marked `proxy`.
  */
 export const e1At = (
   model: string,
@@ -349,6 +409,15 @@ export const e1At = (
   const rows = rowsOf(model, "E1")
   const measured = rows.find((candidate) => candidate.effort === effort)
   if (measured !== undefined) return { score: measured.score, proxy: false }
+  const own = componentCurve(model)
+  if (own !== undefined) {
+    const [top] = rows
+    const at = own.scores[effort as CostEffort]
+    const max = own.scores.max
+    if (top === undefined || at === undefined || max === undefined || top.effort !== "max")
+      return undefined
+    return { score: (top.score * componentMean(at)) / componentMean(max), proxy: true }
+  }
   const curve = proxyCurve(model)
   const [top] = rows
   const at = curve?.scores[effort]
@@ -471,7 +540,7 @@ export const EFFORT_CHOICES: ReadonlyArray<CostEffort> = ["max", "xhigh", "high"
 export interface EffortOption {
   readonly effort: CostEffort
   readonly score: number
-  /** True where the score is scaled from the proxy curve, not measured. */
+  /** True where the score is scaled from a curve, not measured. */
   readonly proxy: boolean
   readonly cost: number
   readonly perDollar: number
@@ -624,25 +693,37 @@ export const renderCosts = (): string =>
 
 /**
  * Markdown for the Claude Code effort computation (E4 per effort for each model, and the effort
- * each role takes), generated from the rows, the proxy curve and the costs.
+ * each role takes), generated from the rows, each model's component curve and the costs.
  */
 export const renderEfforts = (): string => {
   const models = ["haiku", "sonnet"] as const
   const perModel = models.map((alias) => {
     const name = MODEL_NAME[alias] ?? alias
     const curve = proxyCurve(name)
+    const own = componentCurve(name)
     return [
       `#### ${name}`,
       "",
-      curve === undefined
-        ? "No proxy curve."
-        : `E1 measured at max only; the other efforts scale its max row by the ${curve.model} curve (${Object.entries(
-            curve.scores,
+      own !== undefined
+        ? `E1 measured at max only; the other efforts scale its max row by the model's own curve, the mean of FrontierCode 2.0 and Terminal-Bench 4.1 that AA ran at each effort (${own.url}: ${Object.entries(
+            own.scores,
           )
-            .map(([effort, score]) => `${effort} ${score}`)
+            .map(
+              ([effort, scores]) =>
+                `${effort} ${scores.frontierCode} and ${scores.terminalBench}, mean ${shown(componentMean(scores))}`,
+            )
             .join(
-              ", ",
-            )}) on ${curve.harness}: score = max row × curve[effort] / curve[max]. Proxy values are marked.`,
+              "; ",
+            )}): score = max row × mean[effort] / mean[max]. SWE-Atlas-QnA, the third component, is published at max only. Proxy values are marked.`
+        : curve === undefined
+          ? "No proxy curve."
+          : `E1 measured at max only; the other efforts scale its max row by the ${curve.model} curve (${Object.entries(
+              curve.scores,
+            )
+              .map(([effort, score]) => `${effort} ${score}`)
+              .join(
+                ", ",
+              )}) on ${curve.harness}: score = max row × curve[effort] / curve[max]. Proxy values are marked.`,
       "",
       "| Effort | E1 score | E2 cost | Points per dollar |",
       "| --- | --- | --- | --- |",

@@ -3,7 +3,7 @@
 import {
   ROUTES,
   CODEX_ROUTES
-} from "./3nxt7kw6.js";
+} from "./f25sm711.js";
 import {
   evidence_and_steering_default,
   evidence_arbitration_default,

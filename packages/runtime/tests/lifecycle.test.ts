@@ -30,7 +30,7 @@ describe("dispatch", () => {
     const result = ok(go([assignment()]))
     expect(result.assignment).toMatchObject({
       state: "Running",
-      specialist: { model: "sonnet", effort: "high", startedAt: NOW },
+      specialist: { model: "sonnet", effort: "max", startedAt: NOW },
     })
     expect(result.assignments).toEqual([result.assignment])
     expect(result.directive).toMatchObject({ action: "spawn", agent: "worker-implementation" })
@@ -88,7 +88,7 @@ describe("dispatch", () => {
         specialist: {
           agentId: "agent-2",
           model: "sonnet",
-          effort: "high",
+          effort: "max",
           startedAt: NOW,
           ...(workTree === undefined ? {} : { workTree }),
         },
@@ -205,12 +205,12 @@ describe("dispatch", () => {
 })
 
 describe("record", () => {
-  const launch = { launched: true, agentId: "agent-9", model: "sonnet", effort: "high" } as const
+  const launch = { launched: true, agentId: "agent-9", model: "sonnet", effort: "max" } as const
 
   test("binds the specialist and registers it with its history and paths", () => {
     const result = ok(
       record(
-        project([running({ specialist: { model: "sonnet", effort: "high", startedAt: NOW } })]),
+        project([running({ specialist: { model: "sonnet", effort: "max", startedAt: NOW } })]),
         [],
         "assignment-a",
         launch,
@@ -319,7 +319,7 @@ describe("close", () => {
   })
 
   test("Succeeded needs a recorded specialist; Failed does not", () => {
-    const unrecorded = running({ specialist: { model: "sonnet", effort: "high", startedAt: NOW } })
+    const unrecorded = running({ specialist: { model: "sonnet", effort: "max", startedAt: NOW } })
     expect(refused(finish(undefined, [unrecorded]))._tag).toBe("SpecialistNotRecorded")
     const failed = closeAssignment(
       project([unrecorded]),
@@ -439,13 +439,13 @@ describe("direct work", () => {
     const other = running({
       id: "assignment-b",
       ownershipPaths: ["docs/a.md"],
-      specialist: { model: "sonnet", effort: "high", startedAt: NOW, workTree: "tree-a" },
+      specialist: { model: "sonnet", effort: "max", startedAt: NOW, workTree: "tree-a" },
     })
     expect(refused(begin([whole, other]))._tag).toBe("OwnershipConflict")
     const elsewhere = running({
       id: "assignment-b",
       ownershipPaths: ["docs/a.md"],
-      specialist: { model: "sonnet", effort: "high", startedAt: NOW, workTree: "tree-b" },
+      specialist: { model: "sonnet", effort: "max", startedAt: NOW, workTree: "tree-b" },
     })
     expect(ok(begin([whole, elsewhere])).assignment.state).toBe("Running")
   })
@@ -486,7 +486,7 @@ describe("direct work", () => {
         launched: true as const,
         agentId: "agent-1",
         model: "sonnet" as const,
-        effort: "high" as const,
+        effort: "max" as const,
       },
       { launched: false as const },
     ])

@@ -16,35 +16,35 @@ describe("route table", () => {
     expect(routeFor("Worker.implementation")).toMatchObject({
       agent: "worker-implementation",
       model: "sonnet",
-      effort: "high",
+      effort: "max",
       mutability: "ScopedWrite",
       independence: "DisjointWrites",
     })
-    expect(routeFor("Explorer.map")).toMatchObject({ model: "haiku", effort: "high" })
+    expect(routeFor("Explorer.map")).toMatchObject({ model: "haiku", effort: "max" })
     expect(routeFor("Reviewer.testing")).toMatchObject({
       model: "sonnet",
-      effort: "high",
+      effort: "max",
       independence: "IndependentReview",
     })
     expect(routeFor("Worker.validation").mutability).toBe("ReadOnly")
   })
 
-  test("the light roles run haiku at high, the visual roles sonnet at xhigh and the other roles sonnet at high", () => {
+  test("the light roles run haiku at max, the visual roles sonnet at xhigh and the other roles sonnet at max", () => {
     for (const roleTask of ["Worker.operations", "Worker.validation", "Worker.mechanical"] as const)
-      expect(routeFor(roleTask)).toMatchObject({ model: "haiku", effort: "high" })
+      expect(routeFor(roleTask)).toMatchObject({ model: "haiku", effort: "max" })
     for (const roleTask of [
       "Worker.integration",
       "Worker.implementation",
       "Worker.debugging",
     ] as const)
-      expect(routeFor(roleTask)).toMatchObject({ model: "sonnet", effort: "high" })
+      expect(routeFor(roleTask)).toMatchObject({ model: "sonnet", effort: "max" })
     for (const roleTask of ["Worker.visual", "Reviewer.visual"] as const)
       expect(routeFor(roleTask)).toMatchObject({ model: "sonnet", effort: "xhigh" })
   })
 
-  test("Reviewer.artifact runs on sonnet at high, Reviewer.audit stays on haiku at high", () => {
-    expect(routeFor("Reviewer.artifact")).toMatchObject({ model: "sonnet", effort: "high" })
-    expect(routeFor("Reviewer.audit")).toMatchObject({ model: "haiku", effort: "high" })
+  test("Reviewer.artifact runs on sonnet at max, Reviewer.audit stays on haiku at max", () => {
+    expect(routeFor("Reviewer.artifact")).toMatchObject({ model: "sonnet", effort: "max" })
+    expect(routeFor("Reviewer.audit")).toMatchObject({ model: "haiku", effort: "max" })
   })
 
   test("only workers write, and every Reviewer reviews", () => {

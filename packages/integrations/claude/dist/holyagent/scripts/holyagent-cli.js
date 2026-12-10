@@ -8,7 +8,7 @@ import {
   inCloudSession,
   findCommand,
   detectForm
-} from "./chunks/b26fpc82.js";
+} from "./chunks/420m004n.js";
 import {
   StateIo,
   hasCode,
@@ -16,7 +16,7 @@ import {
   nativeEnvValue,
   definedEnv,
   homeDirectory
-} from "./chunks/3nxt7kw6.js";
+} from "./chunks/f25sm711.js";
 import {
   currentTimeMillis,
   InvalidDraft,
@@ -94,7 +94,7 @@ import {
   WithTrailer,
   Verbatim,
   Streamed
-} from "./chunks/qp7khwej.js";
+} from "./chunks/95k7zyhm.js";
 import"./chunks/w7cenmkw.js";
 import {
   harnessOf,
@@ -1391,7 +1391,7 @@ var CODEX_CLOUD_SETUP = {
       });
     const version = yield* cliVersion(packageManifest);
     if (output !== undefined) {
-      const { exportCodexCloud } = yield* promise(() => import("./chunks/m46vzx4k.js"));
+      const { exportCodexCloud } = yield* promise(() => import("./chunks/39hkzfgz.js"));
       return yield* exportCodexCloud(env, cwd, output, dryRun, version).pipe(mapError(({ message }) => new CodexCloudExportFailure({ message })));
     }
     if (!apply)
@@ -1413,7 +1413,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/v4jrfeh7.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/7f4mzhrg.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -1978,7 +1978,7 @@ var TELEMETRY_COMMANDS = [
 import { dirname, join } from "path";
 import { fileURLToPath } from "url";
 var usageModules = () => all([
-  promise(() => import("./chunks/tehy5h55.js")),
+  promise(() => import("./chunks/kjd3vnzy.js")),
   promise(() => import("./chunks/szc4gtcn.js"))
 ]);
 var meterModule = () => promise(() => import("./chunks/1ad9x8px.js"));

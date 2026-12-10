@@ -57,7 +57,7 @@ export const Model = Schema.Literals(["haiku", "sonnet"])
 export type Model = typeof Model.Type
 
 /** Reasoning effort a specialist is pinned to. */
-export const Effort = Schema.Literals(["medium", "high", "xhigh"])
+export const Effort = Schema.Literals(["medium", "high", "xhigh", "max"])
 /** One effort level. */
 export type Effort = typeof Effort.Type
 
@@ -119,31 +119,32 @@ const spec = (
 ): Spec => ({ role, task, model, effort, mutability, independence, capabilities })
 
 /**
- * The Claude Code role table. The model aliases are haiku and sonnet and the efforts medium to
- * xhigh. The light roles and Reviewer.audit (R-ROUTE sends the read-only checks of work against
+ * The Claude Code role table. The model aliases are haiku and sonnet and the efforts medium to max.
+ * The light roles and Reviewer.audit (R-ROUTE sends the read-only checks of work against
  * requirements to the haiku routes) run on haiku and every other role on sonnet. Each effort is
  * derived in docs/routing-evidence.md and locked by `effortChoice` in
- * packages/core/src/pi/role-evidence.ts: AA measured Haiku 5.5 (30) and Sonnet 5.5 (56) only at
- * max, so their other efforts scale the max row by the Fable 5.2 curve, the one measured Claude
- * Code curve (a proxy, marked in the docs), and E2 prices each effort. The light roles take the
- * best points per dollar among the efforts that reach the floor of 30, high (Haiku's scaled medium,
- * 28.4, is under it); Reviewer.audit and the sonnet roles with no arena effort contrast take the
- * cheapest effort within 2 points of the best, high (xhigh ties it for more cost); the visual roles
- * take xhigh, where the arena measures Sonnet's WebDev and 3D intervals apart (1772 against 1713,
- * 1863 against 1818).
+ * packages/core/src/pi/role-evidence.ts: AA measured Haiku 5.5 (30) and Sonnet 5.5 (56) on the
+ * Claude Code harness only at max, so their other efforts scale the max row by the model's own
+ * curve, the mean of FrontierCode 2.0 and Terminal-Bench 4.1 that AA ran at each effort (a proxy,
+ * marked in the docs), and E2 prices each effort. Both curves rise to max: Sonnet scales to 48.2 at
+ * xhigh, 36.3 at high and 21.6 at medium, Haiku to 25.8, 20.2 and 13.8. The light roles take the
+ * best points per dollar among the efforts that reach the floor of 30, which only Haiku's max does;
+ * Reviewer.audit and the sonnet roles with no arena effort contrast take the cheapest effort within
+ * 2 points of the best, max; the visual roles take xhigh, where the arena measures Sonnet's WebDev
+ * and 3D intervals apart (1772 against 1713, 1863 against 1818) and has no max row.
  */
 const SPECS: Readonly<Record<RoleTask, Spec>> = {
-  "Explorer.map": spec("Explorer", "map", "haiku", "high", "ReadOnly", "DisjointWrites"),
-  "Explorer.lookup": spec("Explorer", "lookup", "haiku", "high", "ReadOnly", "DisjointWrites"),
-  "Explorer.trace": spec("Explorer", "trace", "sonnet", "high", "ReadOnly", "DependenciesTerminal"),
-  "Librarian.lookup": spec("Librarian", "lookup", "haiku", "high", "ReadOnly", "DisjointWrites", [
+  "Explorer.map": spec("Explorer", "map", "haiku", "max", "ReadOnly", "DisjointWrites"),
+  "Explorer.lookup": spec("Explorer", "lookup", "haiku", "max", "ReadOnly", "DisjointWrites"),
+  "Explorer.trace": spec("Explorer", "trace", "sonnet", "max", "ReadOnly", "DependenciesTerminal"),
+  "Librarian.lookup": spec("Librarian", "lookup", "haiku", "max", "ReadOnly", "DisjointWrites", [
     "Search",
   ]),
   "Librarian.research": spec(
     "Librarian",
     "research",
     "sonnet",
-    "high",
+    "max",
     "ReadOnly",
     "DependenciesTerminal",
     ["Search"],
@@ -152,7 +153,7 @@ const SPECS: Readonly<Record<RoleTask, Spec>> = {
     "Worker",
     "mechanical",
     "haiku",
-    "high",
+    "max",
     "ScopedWrite",
     "DisjointWrites",
     ["Write"],
@@ -161,7 +162,7 @@ const SPECS: Readonly<Record<RoleTask, Spec>> = {
     "Worker",
     "implementation",
     "sonnet",
-    "high",
+    "max",
     "ScopedWrite",
     "DisjointWrites",
     ["Write"],
@@ -170,7 +171,7 @@ const SPECS: Readonly<Record<RoleTask, Spec>> = {
     "Worker",
     "integration",
     "sonnet",
-    "high",
+    "max",
     "ScopedWrite",
     "DependenciesTerminal",
     ["Write"],
@@ -179,7 +180,7 @@ const SPECS: Readonly<Record<RoleTask, Spec>> = {
     "Worker",
     "operations",
     "haiku",
-    "high",
+    "max",
     "ScopedWrite",
     "DisjointWrites",
     ["Shell"],
@@ -188,7 +189,7 @@ const SPECS: Readonly<Record<RoleTask, Spec>> = {
     "Worker",
     "validation",
     "haiku",
-    "high",
+    "max",
     "ReadOnly",
     "DependenciesTerminal",
     ["Shell"],
@@ -197,7 +198,7 @@ const SPECS: Readonly<Record<RoleTask, Spec>> = {
     "Worker",
     "debugging",
     "sonnet",
-    "high",
+    "max",
     "ScopedWrite",
     "DependenciesTerminal",
     ["Write"],
@@ -215,22 +216,22 @@ const SPECS: Readonly<Record<RoleTask, Spec>> = {
     "IndependentReview",
     ["VisualInspection"],
   ),
-  "Reviewer.code": spec("Reviewer", "code", "sonnet", "high", "ReadOnly", "IndependentReview"),
+  "Reviewer.code": spec("Reviewer", "code", "sonnet", "max", "ReadOnly", "IndependentReview"),
   "Reviewer.testing": spec(
     "Reviewer",
     "testing",
     "sonnet",
-    "high",
+    "max",
     "ReadOnly",
     "IndependentReview",
     ["Shell"],
   ),
-  "Reviewer.audit": spec("Reviewer", "audit", "haiku", "high", "ReadOnly", "IndependentReview"),
+  "Reviewer.audit": spec("Reviewer", "audit", "haiku", "max", "ReadOnly", "IndependentReview"),
   "Reviewer.security": spec(
     "Reviewer",
     "security",
     "sonnet",
-    "high",
+    "max",
     "ReadOnly",
     "IndependentReview",
   ),
@@ -238,7 +239,7 @@ const SPECS: Readonly<Record<RoleTask, Spec>> = {
     "Reviewer",
     "artifact",
     "sonnet",
-    "high",
+    "max",
     "ReadOnly",
     "IndependentReview",
   ),

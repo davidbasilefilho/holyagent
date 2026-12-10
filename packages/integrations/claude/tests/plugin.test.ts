@@ -1560,7 +1560,7 @@ describe("agents", () => {
 
   test("Reviewer.artifact is a sonnet agent, and the root lists it with the sonnet roles, not the haiku ones", () => {
     expect(field(agent("reviewer-artifact")?.content ?? "", "model")).toBe("sonnet")
-    expect(field(agent("reviewer-artifact")?.content ?? "", "effort")).toBe("high")
+    expect(field(agent("reviewer-artifact")?.content ?? "", "effort")).toBe("max")
     expect(field(agent("reviewer-audit")?.content ?? "", "model")).toBe("haiku")
     const routing = read(`${CLAUDE}/root`, "routing.md")
     const haiku = routing.split("\n").find((line) => line.startsWith("- Haiku")) ?? ""

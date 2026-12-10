@@ -10882,7 +10882,7 @@ var init_route = __esm(() => {
     "Reviewer.artifact"
   ]);
   Model = Literals(["haiku", "sonnet"]);
-  Effort = Literals(["medium", "high", "xhigh"]);
+  Effort = Literals(["medium", "high", "xhigh", "max"]);
   IntendedLaunch = Struct({
     host: Literals(["pi", "claude"]),
     provider: String6,
@@ -10899,29 +10899,29 @@ var init_route = __esm(() => {
   ]);
   Capability = Literals(["Search", "Shell", "VisualInspection", "Write"]);
   SPECS = {
-    "Explorer.map": spec("Explorer", "map", "haiku", "high", "ReadOnly", "DisjointWrites"),
-    "Explorer.lookup": spec("Explorer", "lookup", "haiku", "high", "ReadOnly", "DisjointWrites"),
-    "Explorer.trace": spec("Explorer", "trace", "sonnet", "high", "ReadOnly", "DependenciesTerminal"),
-    "Librarian.lookup": spec("Librarian", "lookup", "haiku", "high", "ReadOnly", "DisjointWrites", [
+    "Explorer.map": spec("Explorer", "map", "haiku", "max", "ReadOnly", "DisjointWrites"),
+    "Explorer.lookup": spec("Explorer", "lookup", "haiku", "max", "ReadOnly", "DisjointWrites"),
+    "Explorer.trace": spec("Explorer", "trace", "sonnet", "max", "ReadOnly", "DependenciesTerminal"),
+    "Librarian.lookup": spec("Librarian", "lookup", "haiku", "max", "ReadOnly", "DisjointWrites", [
       "Search"
     ]),
-    "Librarian.research": spec("Librarian", "research", "sonnet", "high", "ReadOnly", "DependenciesTerminal", ["Search"]),
-    "Worker.mechanical": spec("Worker", "mechanical", "haiku", "high", "ScopedWrite", "DisjointWrites", ["Write"]),
-    "Worker.implementation": spec("Worker", "implementation", "sonnet", "high", "ScopedWrite", "DisjointWrites", ["Write"]),
-    "Worker.integration": spec("Worker", "integration", "sonnet", "high", "ScopedWrite", "DependenciesTerminal", ["Write"]),
-    "Worker.operations": spec("Worker", "operations", "haiku", "high", "ScopedWrite", "DisjointWrites", ["Shell"]),
-    "Worker.validation": spec("Worker", "validation", "haiku", "high", "ReadOnly", "DependenciesTerminal", ["Shell"]),
-    "Worker.debugging": spec("Worker", "debugging", "sonnet", "high", "ScopedWrite", "DependenciesTerminal", ["Write"]),
+    "Librarian.research": spec("Librarian", "research", "sonnet", "max", "ReadOnly", "DependenciesTerminal", ["Search"]),
+    "Worker.mechanical": spec("Worker", "mechanical", "haiku", "max", "ScopedWrite", "DisjointWrites", ["Write"]),
+    "Worker.implementation": spec("Worker", "implementation", "sonnet", "max", "ScopedWrite", "DisjointWrites", ["Write"]),
+    "Worker.integration": spec("Worker", "integration", "sonnet", "max", "ScopedWrite", "DependenciesTerminal", ["Write"]),
+    "Worker.operations": spec("Worker", "operations", "haiku", "max", "ScopedWrite", "DisjointWrites", ["Shell"]),
+    "Worker.validation": spec("Worker", "validation", "haiku", "max", "ReadOnly", "DependenciesTerminal", ["Shell"]),
+    "Worker.debugging": spec("Worker", "debugging", "sonnet", "max", "ScopedWrite", "DependenciesTerminal", ["Write"]),
     "Worker.visual": spec("Worker", "visual", "sonnet", "xhigh", "ScopedWrite", "DisjointWrites", [
       "Write",
       "VisualInspection"
     ]),
     "Reviewer.visual": spec("Reviewer", "visual", "sonnet", "xhigh", "ReadOnly", "IndependentReview", ["VisualInspection"]),
-    "Reviewer.code": spec("Reviewer", "code", "sonnet", "high", "ReadOnly", "IndependentReview"),
-    "Reviewer.testing": spec("Reviewer", "testing", "sonnet", "high", "ReadOnly", "IndependentReview", ["Shell"]),
-    "Reviewer.audit": spec("Reviewer", "audit", "haiku", "high", "ReadOnly", "IndependentReview"),
-    "Reviewer.security": spec("Reviewer", "security", "sonnet", "high", "ReadOnly", "IndependentReview"),
-    "Reviewer.artifact": spec("Reviewer", "artifact", "sonnet", "high", "ReadOnly", "IndependentReview")
+    "Reviewer.code": spec("Reviewer", "code", "sonnet", "max", "ReadOnly", "IndependentReview"),
+    "Reviewer.testing": spec("Reviewer", "testing", "sonnet", "max", "ReadOnly", "IndependentReview", ["Shell"]),
+    "Reviewer.audit": spec("Reviewer", "audit", "haiku", "max", "ReadOnly", "IndependentReview"),
+    "Reviewer.security": spec("Reviewer", "security", "sonnet", "max", "ReadOnly", "IndependentReview"),
+    "Reviewer.artifact": spec("Reviewer", "artifact", "sonnet", "max", "ReadOnly", "IndependentReview")
   };
   HEADLESS_SCREEN_AGENT_SUFFIX = `-headless${SCREEN_AGENT_SUFFIX}`;
   ROUTES = RoleTask.literals.map(routeFor);
