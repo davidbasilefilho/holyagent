@@ -5,7 +5,7 @@
   "roleTask": "Reviewer.code",
   "slug": "re-review-the-repair-of-feat-codex-host",
   "objective": "Re-review the repair of feat/codex-host-identity: the shipped agent CLI must keep an inherited Codex host, plus the small fixes to help text, undo guidance, the blank record message and the meter header.",
-  "state": "Ready",
+  "state": "Running",
   "scope": [
     "cwd /home/user/holyagent-feat-codex-host (read-only; no git writes). Range: 92c03678..a11582d5 (one commit; 92c03678 is a merge of dev with only generated files rebuilt). Diff: /home/user/holyagent-work/codex-host-fix.diff. Findings ledger from the first review (/home/user/holyagent-work/reports2/assignment-0mxi1uxfu-m6w4.md): B1 blocking (pi-agent-entry forces pi) - repaired; O2, O3, O4, O7 - repaired; O1, O5, O6, O8, O9 - left open by the root as optional. Check that B1 is fixed at the real entry (built packages/integrations/pi/dist/scripts/holyagent-cli.js and the source entry), that the new test fails without the fix, and that no regression was added."
   ],
@@ -30,5 +30,10 @@
   "independentFrom": [
     "assignment-0mxi0evqo-nvyg"
   ],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-10T21:44:38.852Z"
+  },
   "createdAt": "2026-12-10T21:44:33.237Z"
 }
