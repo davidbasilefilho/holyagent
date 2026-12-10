@@ -1,0 +1,84 @@
+{
+  "id": "assignment-0mxi4sf34-xzay",
+  "intentId": "intent-0mxhui2eh-csmc",
+  "intentRevision": 2,
+  "roleTask": "Worker.implementation",
+  "slug": "close-the-telemetry-gaps-left-after-262",
+  "objective": "Close the telemetry gaps left after #262 and #272 so Claude Code, Pi and Codex each record, identify the machine and sync telemetry consistently, with tests that discriminate each fix.",
+  "state": "Ready",
+  "scope": [
+    "Work only in the git worktree /home/user/holyagent-fix-telemetry-gaps (branch fix/telemetry-gaps, from dev, which already has the codex harness from #272). Telemetry lives in packages/runtime/src/telemetry/ (machine.ts, folder.ts, record.ts, remote.ts, repository.ts, setting.ts, limits.ts) with CLI wiring in packages/runtime/src/cli/telemetry.ts, hook-entry.ts and entry-core.ts, and tests in packages/runtime/tests/telemetry*.test.ts.",
+    "Known gaps, each to confirm by reproduction or source trace before fixing: (1) Pi uses a separate machine id from Claude on the same machine; (2) automatic sync never starts under Pi, and Codex has no sync trigger; (3) a machine that lost machine.json on an older version can still adopt flat legacy files pushed by other machines; (4) the --literal-pathspecs git flag has no test that fails without it; (5) no integration test for the 256 MiB aggregate cap; (6) Windows-only paths (NUL hooksPath, SystemRoot cwd, taskkill.exe) are covered only by CI. A gap that turns out not to exist is reported with its evidence, not changed."
+  ],
+  "constraints": [
+    "Keep each harness's own folder and settings section (claude, pi, codex); one machine identity per machine shared by every harness, migrated without losing existing records.",
+    "Sync must never block or slow a session start or a hook: background, bounded, failure-silent, as the Claude path does today.",
+    "No text in agent context that makes agents track usage, tokens or word limits.",
+    "Use Effect, Effect Schema at data boundaries and the Bun Shell, per AGENTS.md. Make no git commits, checkouts or edits under .git/ or .holyagent/; report changed paths. Run bunx --no-install mise run build after source changes (mise is at ~/.local/bin) and targeted tests; the root runs the full verify."
+  ],
+  "criteria": [
+    {
+      "text": "Claude, Pi and Codex on one machine record under one machine id, and an existing separate Pi id is migrated without losing its records",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "automatic sync starts under Pi and Codex when enabled, in the background and without delaying startup",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "a machine without machine.json does not adopt legacy flat files that other machines pushed",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "each fix and the --literal-pathspecs flag and the 256 MiB aggregate cap have a test that fails without the code it covers",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "existing telemetry, sync, report and limits tests still pass and the Claude path behaves as before",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "Windows-only paths get a test that runs on Linux where the logic can be isolated, or the report says why not",
+      "blocking": false,
+      "dimension": "tests"
+    },
+    {
+      "text": "docs/telemetry.md and docs/settings.md match the behavior",
+      "blocking": true,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [
+    "per-gap reproduction or source trace",
+    "test runs with counts, and each new test failing without its fix"
+  ],
+  "ownershipPaths": [
+    "packages/runtime/src/telemetry",
+    "packages/runtime/src/cli/telemetry.ts",
+    "packages/runtime/src/cli/hook-entry.ts",
+    "packages/runtime/src/cli/entry-core.ts",
+    "packages/runtime/src/hooks/pi-entry.ts",
+    "packages/integrations/pi/src/telemetry.ts",
+    "packages/runtime/tests/telemetry.test.ts",
+    "packages/runtime/tests/telemetry-sync.test.ts",
+    "packages/runtime/tests/telemetry-limits.test.ts",
+    "packages/runtime/tests/telemetry-report.test.ts",
+    "packages/runtime/tests/telemetry-machine.test.ts",
+    "docs/telemetry.md",
+    "docs/settings.md"
+  ],
+  "operationalResources": [
+    {
+      "kind": "local-path",
+      "target": "/home/user/holyagent-fix-telemetry-gaps"
+    }
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-12-10T22:31:02.752Z"
+}
