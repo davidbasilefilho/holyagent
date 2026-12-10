@@ -11982,6 +11982,15 @@ var readMachine = (directory) => liveLeases(directory).pipe(orElseSucceed2(() =>
 })));
 
 import { spawn as spawnChild } from "node:child_process";
+import { win32 } from "node:path";
+var taskkillCommand = (pid, env = process.env) => {
+  const root = env["SystemRoot"] ?? env["SYSTEMROOT"] ?? "C:\\Windows";
+  return {
+    program: win32.join(root, "System32", "taskkill.exe"),
+    args: ["/pid", String(pid), "/T", "/F"],
+    cwd: root
+  };
+};
 var spawn = (program, args, options) => callback2((resume) => {
   const child = spawnChild(program, args, {
     cwd: options.cwd,
@@ -12008,7 +12017,9 @@ var spawn = (program, args, options) => callback2((resume) => {
     const killed = process.platform === "win32" ? options.singleProcess === true ? sync2(() => {
       child.kill("SIGKILL");
     }) : callback2((done) => {
-      const killer = spawnChild("taskkill", ["/pid", String(child.pid), "/T", "/F"], {
+      const command = taskkillCommand(child.pid ?? 0);
+      const killer = spawnChild(command.program, command.args, {
+        cwd: command.cwd,
         stdio: "ignore",
         windowsHide: true
       });
@@ -16629,7 +16640,7 @@ var schemas3 = {
     update: optional2(Int)
   })
 };
-import { posix as posix2, win32 as win322 } from "node:path";
+import { posix as posix2, win32 as win323 } from "node:path";
 
 import { homedir as homedir2 } from "node:os";
 import { join as join21 } from "node:path";
@@ -16650,7 +16661,7 @@ var userFiles = (env) => {
 };
 
 import { constants as constants4, realpathSync as realpathSync2 } from "node:fs";
-import { delimiter, dirname as dirname8, isAbsolute as isAbsolute7, join as join22, posix, win32 } from "node:path";
+import { delimiter, dirname as dirname8, isAbsolute as isAbsolute7, join as join22, posix, win32 as win322 } from "node:path";
 import { fileURLToPath } from "node:url";
 
 var UNQUOTABLE = /["%^!]|\p{Cc}/u;
@@ -16710,13 +16721,13 @@ var shellRunEnvironment = (env, child, path, searchPath) => {
   return { ...definedEnv2(merged, omit), [path.key]: searchPath ?? path.value };
 };
 var comparableToolPath = (api, path) => {
-  if (api !== win32)
+  if (api !== win322)
     return path;
   if (/^\\\\\?\\[a-z]:\\/i.test(path))
-    return win32.normalize(path.slice(4));
+    return win322.normalize(path.slice(4));
   if (/^\\\\\?\\UNC\\[^\\]+\\[^\\]+(?:\\|$)/i.test(path))
-    return win32.normalize(`\\\\${path.slice(8)}`);
-  return win32.normalize(path);
+    return win322.normalize(`\\\\${path.slice(8)}`);
+  return win322.normalize(path);
 };
 var isInside = (api, parent, path) => {
   const relative = api.relative(comparableToolPath(api, parent), comparableToolPath(api, path));
@@ -16781,7 +16792,7 @@ var toolPathExclusions = (api, cwd, options = {}, fs = nodeFileSystem) => {
 };
 var strictWhich = (command, path, strict, lookup = which) => {
   const windows = (strict.platform ?? process.platform) === "win32";
-  const api = windows ? win32 : posix;
+  const api = windows ? win322 : posix;
   if (!api.isAbsolute(strict.cwd))
     return null;
   const excluded = strict.which === undefined ? toolPathExclusions(api, strict.cwd, { includeCheckout: strict.excludeCheckout === true }) : [strict.cwd];
@@ -16873,10 +16884,10 @@ var discoveryOptions = {
 };
 var versionNumber = /^\d+\.\d+\.\d+(?:[-+][\dA-Za-z.-]+)*$/;
 var controls = /\p{Cc}/u;
-var managedCtx7Prefix = (env, api = process.platform === "win32" ? win322 : posix2) => api.join(firstNonEmpty2(env.HOLYAGENT_HOME) ?? homeDirectory2(env), ".holyagent", "tools", "ctx7");
-var managedCtx7Bin = (env, api = process.platform === "win32" ? win322 : posix2) => api.join(managedCtx7Prefix(env, api), "bin");
+var managedCtx7Prefix = (env, api = process.platform === "win32" ? win323 : posix2) => api.join(firstNonEmpty2(env.HOLYAGENT_HOME) ?? homeDirectory2(env), ".holyagent", "tools", "ctx7");
+var managedCtx7Bin = (env, api = process.platform === "win32" ? win323 : posix2) => api.join(managedCtx7Prefix(env, api), "bin");
 var findManagedCtx7 = (env, platform = process.platform) => gen2(function* () {
-  const api = platform === "win32" ? win322 : posix2;
+  const api = platform === "win32" ? win323 : posix2;
   const shell = yield* Shell;
   return yield* shell.which("ctx7", { directory: managedCtx7Bin(env, api) });
 });
@@ -16904,7 +16915,7 @@ var lookupCtx7 = fn2("lookupCtx7")(function* (env, cwd = process.cwd(), platform
     return fallback("unverified");
   if (records.value.length === 0)
     return fallback(inventory.stderr.trim() === "" ? "missing" : "unverified");
-  const api = platform === "win32" ? win322 : posix2;
+  const api = platform === "win32" ? win323 : posix2;
   const absolute = (path) => api.isAbsolute(path) && !controls.test(path) && (platform !== "win32" || /^(?:[a-z]:[\\/]|\\\\[^?.])/i.test(path));
   const installed = records.value.filter((record) => record.installed && !record.broken && versionNumber.test(record.version) && absolute(record.install_path));
   for (const record of installed.toReversed()) {
@@ -17335,7 +17346,7 @@ var describeBrowseState = (state, runner = "npm") => {
 };
 
 import { existsSync as existsSync2, readdirSync as readdirSync2 } from "node:fs";
-import { posix as posix3, win32 as win323 } from "node:path";
+import { posix as posix3, win32 as win324 } from "node:path";
 var CHROMIUM_EXECUTABLE_VARIABLE = "HOLYAGENT_CHROMIUM_PATH";
 var LEGACY_CHROMIUM_EXECUTABLE_VARIABLE = "PLAYWRIGHT_MCP_EXECUTABLE_PATH";
 var PREINSTALLED_BROWSERS = "/opt/pw-browsers";
@@ -17347,7 +17358,7 @@ var BUILD_EXECUTABLES = {
   ],
   win32: ["chrome-win64/chrome.exe", "chrome-win/chrome.exe"]
 };
-var pathsOf = (platform) => platform === "win32" ? win323 : posix3;
+var pathsOf = (platform) => platform === "win32" ? win324 : posix3;
 var revisionOf = (name) => Number(/^chromium-(\d+)$/.exec(name)?.[1] ?? Number.NaN);
 var inFolder = (folder, platform, exists, list) => {
   const { join } = pathsOf(platform);
@@ -17398,13 +17409,13 @@ var chromiumFixFor = (env, fix, exists = existsSync2, which = onPath) => {
 import { constants as constants5 } from "node:fs";
 import { mkdtemp as mkdtemp2, rm as rm14, writeFile as writeFile6 } from "node:fs/promises";
 import { tmpdir as tmpdir3 } from "node:os";
-import { join as join25, posix as posix5, win32 as win325 } from "node:path";
+import { join as join25, posix as posix5, win32 as win326 } from "node:path";
 
-import { posix as posix4, win32 as win324 } from "node:path";
+import { posix as posix4, win32 as win325 } from "node:path";
 import { fileURLToPath as fileURLToPath2 } from "node:url";
 var normalizePiProfilePath = (input, home, platform = process.platform) => {
   const windows = platform === "win32";
-  const path = windows ? win324 : posix4;
+  const path = windows ? win325 : posix4;
   if (input === "~")
     return home;
   if (input.startsWith("~/") || windows && input.startsWith("~\\"))
@@ -17460,7 +17471,7 @@ var commandFor = (executable, args, env) => {
     return { program: executable, args };
   const windows = firstNonEmpty2(caseInsensitiveEnv(env, "SYSTEMROOT"), caseInsensitiveEnv(env, "WINDIR"));
   const wrapped = cmdExeArguments(executable, args);
-  return windows !== undefined && /^[a-z]:[/\\]/i.test(windows) && wrapped.ok ? { program: win325.join(windows, "System32", "cmd.exe"), args: wrapped.args } : undefined;
+  return windows !== undefined && /^[a-z]:[/\\]/i.test(windows) && wrapped.ok ? { program: win326.join(windows, "System32", "cmd.exe"), args: wrapped.args } : undefined;
 };
 var runVerifiedPi = (shell, env, launcher, args, options) => {
   const call = commandFor(launcher.path, args, env);
@@ -17553,7 +17564,7 @@ var resolveT3PiProfile = fn2("resolveT3PiProfile")(function* (env, file) {
   const launch = provider.config?.["launchArgs"];
   const home = nativeUserHome(env);
   const windows = process.platform === "win32";
-  const path = windows ? win325 : posix5;
+  const path = windows ? win326 : posix5;
   const fullyQualified = (directory) => path.isAbsolute(directory) && !/\p{Cc}/u.test(directory) && (!windows || /^(?:[a-z]:[\\/]|\\\\[^\\?.]+\\[^\\]+(?:\\|$))/i.test(directory));
   const environment = provider.instance["environment"];
   const variable = (expected) => {
@@ -17645,7 +17656,7 @@ var discoverLaunchers = fn2("discoverPiLaunchers")(function* (env, options) {
     };
   }
   const windows = (options.platform ?? process.platform) === "win32";
-  const api = windows ? win325 : posix5;
+  const api = windows ? win326 : posix5;
   const f = yield* fileSystem;
   const get = (name) => windows ? caseInsensitiveEnv(env, name) : env[name];
   const home = (windows ? firstNonEmpty2(get("USERPROFILE"), get("HOME")) : undefined) ?? nativeUserHome(env);
@@ -17895,11 +17906,11 @@ var fail9 = (name, detail) => `FAIL ${name}: ${detail}`;
 import { join as join27 } from "node:path";
 
 import { constants as constants7 } from "node:fs";
-import { posix as posix7, win32 as win329 } from "node:path";
+import { posix as posix7, win32 as win3210 } from "node:path";
+
+import { win32 as win328 } from "node:path";
 
 import { win32 as win327 } from "node:path";
-
-import { win32 as win326 } from "node:path";
 class WindowsSystemDirectory extends Service()("holyagent/setup/WindowsSystemDirectory") {
 }
 var nativeSystemDirectory = fn2("nativeWindowsSystemDirectory")(function* () {
@@ -17924,7 +17935,7 @@ var windowsSystem32 = fn2("windowsSystem32")(function* () {
   const path = isSome2(injected) ? injected.value : yield* nativeSystemDirectory();
   if (path === undefined)
     return;
-  const root = comparableToolPath(win326, path);
+  const root = comparableToolPath(win327, path);
   return /^[a-z]:\\[^:]+\\system32$/i.test(root) && !/["<>|?*\p{Cc}]/u.test(root) ? root : undefined;
 });
 
@@ -18203,28 +18214,28 @@ var encodedScript = () => Buffer.from(importScript.split(`
 `).map((line) => line.trim()).filter((line) => line !== "" && !line.startsWith("#")).join(`
 `), "utf16le").toString("base64");
 var normalized = (path) => {
-  const normalizedPath = comparableToolPath(win327, path);
-  return normalizedPath === win327.parse(normalizedPath).root ? normalizedPath : normalizedPath.replace(/\\$/, "");
+  const normalizedPath = comparableToolPath(win328, path);
+  return normalizedPath === win328.parse(normalizedPath).root ? normalizedPath : normalizedPath.replace(/\\$/, "");
 };
 var localPath = (path) => /^[A-Za-z]:[\\/][^:]*$/u.test(path) && !/["<>|?*\p{Cc}]/u.test(path) && path.slice(3).split(/[\\/]/).every((segment) => !/[. ]$/.test(segment));
 var inside = (root, path) => {
-  const relative = win327.relative(normalized(root), normalized(path));
-  return relative !== ".." && !relative.startsWith("..\\") && !win327.isAbsolute(relative);
+  const relative = win328.relative(normalized(root), normalized(path));
+  return relative !== ".." && !relative.startsWith("..\\") && !win328.isAbsolute(relative);
 };
-var same2 = (left, right) => win327.relative(normalized(left), normalized(right)) === "";
+var same2 = (left, right) => win328.relative(normalized(left), normalized(right)) === "";
 var dosAlias = /^[^\\/:. ]{1,6}~[1-9][0-9]*(?:\.[^\\/:. ]{1,3})?$/i;
 var canonicalDirectory = (fs, input) => {
   const path = normalized(input);
-  const root = win327.parse(path).root;
+  const root = win328.parse(path).root;
   let lexical = root;
   let physical = root;
   for (const part of path.slice(root.length).split("\\").filter(Boolean)) {
-    lexical = win327.join(lexical, part);
+    lexical = win328.join(lexical, part);
     const stat = fs.lstatSync(lexical);
     if (!stat.isDirectory() || stat.isSymbolicLink())
       return;
     const real = normalized(fs.realpathSync(lexical));
-    if (!localPath(real) || !same2(win327.dirname(real), physical) || !same2(real, win327.join(physical, part)) && !dosAlias.test(part))
+    if (!localPath(real) || !same2(win328.dirname(real), physical) || !same2(real, win328.join(physical, part)) && !dosAlias.test(part))
       return;
     physical = real;
   }
@@ -18257,21 +18268,21 @@ var importWindowsAndroidSdkArchive = fn2("importWindowsAndroidSdkArchive")(funct
   if (platform !== "win32" || localGraphicalHostUnavailable(env, platform) !== undefined)
     return unavailable("the Windows SDK ZIP import requires local Windows setup");
   const profile = envValue(env, "USERPROFILE");
-  if (profile === undefined || !localPath(profile) || same2(profile, win327.parse(profile).root))
+  if (profile === undefined || !localPath(profile) || same2(profile, win328.parse(profile).root))
     return unavailable("the current Windows user profile could not be verified");
-  const local = envValue(env, "LOCALAPPDATA") ?? win327.join(profile, "AppData", "Local");
-  if (!localPath(local) || !localPath(options.sdk) || !same2(options.sdk, win327.join(local, "Android", "Sdk")))
+  const local = envValue(env, "LOCALAPPDATA") ?? win328.join(profile, "AppData", "Local");
+  if (!localPath(local) || !localPath(options.sdk) || !same2(options.sdk, win328.join(local, "Android", "Sdk")))
     return unavailable(failures["target-containment"]);
-  if (!localPath(options.archive) || win327.extname(options.archive).toLowerCase() !== ".zip")
+  if (!localPath(options.archive) || win328.extname(options.archive).toLowerCase() !== ".zip")
     return unavailable("select an absolute local path to the original Windows Command-line Tools ZIP");
   const fs = yield* fileSystem;
   const system32 = yield* windowsSystem32();
   if (system32 === undefined)
     return unavailable("the native Windows system directory could not be verified");
-  const system = win327.dirname(system32);
-  const psHome = win327.join(system32, "WindowsPowerShell", "v1.0");
-  const executable = win327.join(psHome, "powershell.exe");
-  const target = win327.join(options.sdk, "cmdline-tools", "latest");
+  const system = win328.dirname(system32);
+  const psHome = win328.join(system32, "WindowsPowerShell", "v1.0");
+  const executable = win328.join(psHome, "powershell.exe");
+  const target = win328.join(options.sdk, "cmdline-tools", "latest");
   const verified = yield* try_2(() => {
     const physicalProfile = canonicalDirectory(fs, profile);
     const physicalLocal = canonicalDirectory(fs, local);
@@ -18279,8 +18290,8 @@ var importWindowsAndroidSdkArchive = fn2("importWindowsAndroidSdkArchive")(funct
       return { reason: failures["target-redirected"] };
     if (same2(physicalLocal, physicalProfile) || !inside(physicalProfile, physicalLocal))
       return { reason: failures["target-containment"] };
-    const roots = toolPathExclusions(win327, options.cwd, { includeCheckout: true, home: physicalProfile }, fs);
-    const physicalTarget = win327.join(physicalLocal, "Android", "Sdk", "cmdline-tools", "latest");
+    const roots = toolPathExclusions(win328, options.cwd, { includeCheckout: true, home: physicalProfile }, fs);
+    const physicalTarget = win328.join(physicalLocal, "Android", "Sdk", "cmdline-tools", "latest");
     if (roots !== undefined && roots.every((root) => !inside(root, target) && !inside(root, physicalTarget) && !inside(root, executable)) && same2(fs.realpathSync(executable), executable) && fs.lstatSync(executable).isFile() && !fs.lstatSync(executable).isSymbolicLink())
       return { physicalProfile, physicalLocal };
     return { reason: "the local Windows SDK or native PowerShell path could not be verified" };
@@ -18299,7 +18310,7 @@ var importWindowsAndroidSdkArchive = fn2("importWindowsAndroidSdkArchive")(funct
       SystemRoot: normalized(system),
       WINDIR: normalized(system),
       PATH: system32,
-      PSModulePath: win327.join(psHome, "Modules"),
+      PSModulePath: win328.join(psHome, "Modules"),
       HA_PROFILE: verified.physicalProfile,
       HA_LOCAL: verified.physicalLocal,
       HA_ARCHIVE: normalized(options.archive),
@@ -18317,7 +18328,7 @@ var importWindowsAndroidSdkArchive = fn2("importWindowsAndroidSdkArchive")(funct
 });
 
 import { constants as constants6 } from "node:fs";
-import { posix as posix6, win32 as win328 } from "node:path";
+import { posix as posix6, win32 as win329 } from "node:path";
 var unavailable2 = (reason) => ({
   ready: false,
   lines: [
@@ -18333,7 +18344,7 @@ var probeAndroidVideo = fn2("probeAndroidVideo")(function* (env, options) {
   if (platform !== "win32" && platform !== "linux" && platform !== "darwin")
     return unavailable2("FFmpeg verification is unavailable on this platform");
   const windows = platform === "win32";
-  const api = windows ? win328 : posix6;
+  const api = windows ? win329 : posix6;
   const envValue = (name) => firstNonEmpty2(env[name], windows ? env[Object.keys(env).find((key) => key.toUpperCase() === name) ?? name] : undefined);
   const override = envValue("SERVE_EMU_FFMPEG")?.trim() ?? "";
   const source = override === "" ? "PATH" : "SERVE_EMU_FFMPEG";
@@ -18436,7 +18447,7 @@ var licenseCommand = (root, sdkmanager) => `& ${psLiteral(sdkmanager)} ${psLiter
 var licenseHandoff = (root, manager) => hint(`Android SDK licenses: review and answer Google's prompts yourself in PowerShell (with a compatible JDK): \`${licenseCommand(root, manager)}\`. Then rerun holyagent setup pi --device-access on to install missing packages. HolyAgent never supplies answers.`);
 var deviceToolchainSupported = (platform, arch) => platform === "darwin" ? arch === "arm64" || arch === "x64" : (platform === "linux" || platform === "win32") && arch === "x64";
 var androidSdkLocation = (env, platform) => {
-  const path = platform === "win32" ? win329 : posix7;
+  const path = platform === "win32" ? win3210 : posix7;
   const home = homeDirectory2(env);
   return firstNonEmpty2(env["ANDROID_HOME"], env["ANDROID_SDK_ROOT"]) ?? (platform === "darwin" ? path.join(home, "Library", "Android", "sdk") : platform === "win32" ? path.join(firstNonEmpty2(env["LOCALAPPDATA"]) ?? path.join(home, "AppData", "Local"), "Android", "Sdk") : path.join(home, "Android", "Sdk"));
 };
@@ -18446,7 +18457,7 @@ var deviceToolchains = fn2("deviceToolchains")(function* (env, options) {
   const arch = options.arch ?? process.arch;
   const windows = platform === "win32";
   const mac = platform === "darwin";
-  const path = windows ? win329 : posix7;
+  const path = windows ? win3210 : posix7;
   const supported = deviceToolchainSupported(platform, arch);
   const appleSupported = mac && supported;
   if (!supported)
@@ -18550,7 +18561,7 @@ var deviceToolchains = fn2("deviceToolchains")(function* (env, options) {
   }
   const selected = androidSdkLocation(env, platform);
   const root = yield* verifiedPath(selected);
-  const oldManager = win329.join(selected, "cmdline-tools", "latest", "bin", "sdkmanager.bat");
+  const oldManager = win3210.join(selected, "cmdline-tools", "latest", "bin", "sdkmanager.bat");
   if (windows && mode !== "inspect" && options.androidSdkArchive !== undefined) {
     if (!trusted(selected))
       return resultWith(["! Android SDK tools cannot be imported into an unverified SDK path"]);
@@ -20547,7 +20558,7 @@ var applyCapabilityChoices = fn2("applyCapabilityChoices")(function* (env, optio
 import { execFile as execFile2 } from "node:child_process";
 import { lstat as lstat9, mkdir as mkdir9, mkdtemp as mkdtemp3, realpath as realpath7, rm as rm15 } from "node:fs/promises";
 import { tmpdir as tmpdir4 } from "node:os";
-import { delimiter as delimiter2, dirname as dirname11, isAbsolute as isAbsolute10, join as join33, posix as posix8, relative as relative4, win32 as win3210 } from "node:path";
+import { delimiter as delimiter2, dirname as dirname11, isAbsolute as isAbsolute10, join as join33, posix as posix8, relative as relative4, win32 as win3211 } from "node:path";
 import { promisify as promisify2 } from "node:util";
 var fail10 = (message) => new SetupFailure({ message });
 var knownLibrary = "/reactjs/react.dev";
@@ -20596,7 +20607,7 @@ var liveRun2 = ({ executable, args, cwd, env, timeoutMs = 7000 }) => {
   if (batch && (cmd?.ok !== true || !systemTools))
     return succeed6(unavailable);
   return acquireUseRelease2(try_2(() => Bun.spawn({
-    cmd: cmd?.ok === true ? [win3210.join(systemRoot, "System32", "cmd.exe"), ...cmd.args] : [executable, ...args],
+    cmd: cmd?.ok === true ? [win3211.join(systemRoot, "System32", "cmd.exe"), ...cmd.args] : [executable, ...args],
     cwd,
     env,
     stdin: "ignore",
@@ -20614,7 +20625,7 @@ var liveRun2 = ({ executable, args, cwd, env, timeoutMs = 7000 }) => {
     if (child.exitCode !== null)
       return;
     if (systemTools && Number.isInteger(child.pid) && child.pid > 1) {
-      yield* tryPromise2(() => exec(win3210.join(systemRoot, "System32", "taskkill.exe"), ["/pid", String(child.pid), "/T", "/F"], {
+      yield* tryPromise2(() => exec(win3211.join(systemRoot, "System32", "taskkill.exe"), ["/pid", String(child.pid), "/T", "/F"], {
         cwd,
         env,
         timeout: 1000,
@@ -20671,7 +20682,7 @@ var createManagedPrefix = async (prefix) => {
   const tools = dirname11(prefix);
   const state = dirname11(tools);
   const root = dirname11(state);
-  const pathApi = process.platform === "win32" ? win3210 : posix8;
+  const pathApi = process.platform === "win32" ? win3211 : posix8;
   const physical = await realpath7(root);
   if (!isOutsideToolCheckouts(pathApi, [prefix, join33(physical, relative4(root, prefix))]))
     throw new Error("outside the user-owned installation boundary");
@@ -20726,7 +20737,7 @@ var verifyCtx7Anonymous = fn2("verifyCtx7Anonymous")(function* (env, executable,
   if (isNone2(transport)) {
     if (!absolute(command))
       return yield* fail10("ctx7 is not at a verified absolute path");
-    const pathApi = process.platform === "win32" ? win3210 : posix8;
+    const pathApi = process.platform === "win32" ? win3211 : posix8;
     const paths = [
       command,
       yield* tryPromise2(() => realpath7(command)).pipe(mapError2(() => fail10("could not verify the ctx7 launcher path")))
@@ -34176,7 +34187,7 @@ var mixedProviderCheck = (run, config) => gen2(function* () {
 });
 import { lstatSync as lstatSync2, realpathSync as realpathSync3 } from "node:fs";
 import { homedir as homedir3 } from "node:os";
-import { posix as posix9, win32 as win3211 } from "node:path";
+import { posix as posix9, win32 as win3212 } from "node:path";
 import { fileURLToPath as fileURLToPath3 } from "node:url";
 var REVIEW_MODEL = "gpt-6-luna";
 var REVIEW_TIMEOUT_MS = 90000;
@@ -34568,7 +34579,7 @@ var PROTECTED_FOLDERS = [
   ".agents"
 ];
 var currentHost = () => ({ platform: process.platform, home: homedir3() });
-var pathsOf2 = (host) => host.platform === "win32" ? win3211 : posix9;
+var pathsOf2 = (host) => host.platform === "win32" ? win3212 : posix9;
 var UNICODE_SPACES = /[  -   　]/g;
 var SHELL_DRIVE_PATH = /^\/(?:mnt\/|cygdrive\/)?([a-z])(?:\/(.*))?$/i;
 var shellDrivePath = (path) => {

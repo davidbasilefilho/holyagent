@@ -5,8 +5,10 @@ import {
   describe,
   expect,
   setDefaultTimeout,
+  spyOn,
   test,
 } from "bun:test"
+import * as nodeFs from "node:fs"
 import { existsSync } from "node:fs"
 import {
   chmod,
@@ -23,7 +25,10 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 
 import { $ } from "bun"
+import { Effect } from "effect"
 
+import { MAX_FILE_BYTES } from "../src/telemetry/limits.ts"
+import { sync as syncFolder } from "../src/telemetry/repository.ts"
 import { PROCESS_TIMEOUT_MS } from "./fixtures.ts"
 
 setDefaultTimeout(PROCESS_TIMEOUT_MS)
@@ -96,6 +101,7 @@ const fakeGh = async (dir: string) => {
     path,
     `#!/bin/sh
 echo "$*" >> "${join(root, "gh.log")}"
+env > "${join(root, "gh-env")}"
 if [ "$1" = auth ]; then
   [ -e "${join(root, "gh-signed-in")}" ] && exit 0
   echo "You are not logged into any GitHub hosts." >&2
@@ -627,6 +633,22 @@ describe("when main refuses the push", () => {
     expect((await ghLog()).filter((call) => call.includes("-X POST"))).toHaveLength(1)
   })
 
+  test("a GitHub token goes to gh alone: git and the programs it starts never see it", async () => {
+    await protect()
+    const desk = await machine("desk")
+    await cli(desk, ["telemetry"])
+    await github(desk)
+    const synced = await sync(desk, {
+      gh: "signed-in",
+      env: { GH_TOKEN: "gh-secret-token", GITHUB_TOKEN: "github-secret-token" },
+    })
+    expect(synced.code).toBe(0)
+    const forGh = await readFile(join(root, "gh-env"), "utf8")
+    expect(forGh).toContain("GH_TOKEN=gh-secret-token\n")
+    const forGit = await readFile(join(root, "ssh-env"), "utf8")
+    expect(forGit).not.toContain("secret-token")
+  })
+
   test("without a signed-in gh the branch is still pushed and the status says how to finish", async () => {
     await protect()
     const desk = await machine("desk")
@@ -1031,5 +1053,140 @@ describe("what git and gh are given", () => {
     expect(synced.code).toBe(4)
     expect(synced.stderr).toContain("https://example.com/acme/t.git")
     expect(synced.stderr).not.toContain("ss@")
+  })
+})
+
+describe("what a remote can make the sync read or move", () => {
+  test("this machine's meta.json is replaced when its size is not the expected one, and never read", async () => {
+    const desk = await machine("desk")
+    await cli(desk, ["telemetry"])
+    const id = await idOf(desk)
+    const meta = join(desk.folder, "events", id, "meta.json")
+    await writeFile(meta, "x".repeat(5 * 1024 * 1024))
+    const read = spyOn(nodeFs, "readFileSync")
+    try {
+      const env = {
+        PATH: process.env.PATH ?? "",
+        HOME: desk.home,
+        USERPROFILE: desk.home,
+        CLAUDE_PLUGIN_DATA: join(desk.home, "data"),
+        HOLYAGENT_TELEMETRY: "on",
+      }
+      await Effect.runPromise(syncFolder(desk.folder, env))
+      const bigReads = read.mock.calls.filter(([path]) => String(path) === meta)
+      expect(bigReads).toEqual([])
+    } finally {
+      read.mockRestore()
+    }
+    expect(JSON.parse(await readFile(meta, "utf8"))).toEqual({ id, name: id })
+  })
+
+  test("flat files that arrive from a remote are never taken for this machine's, even if its meta.json is deleted", async () => {
+    const desk = await machine("desk")
+    await connect(desk)
+    const id = await idOf(desk)
+    expect((await sync(desk)).code).toBe(0)
+    const clone = join(root, "clone")
+    await $`git init -q -b main ${clone}`.quiet()
+    await mkdir(join(clone, "events"), { recursive: true })
+    await writeFile(join(clone, "events", "2026-01-02.jsonl"), `${recordAt(1)}\n`)
+    await git(clone, "add", ".")
+    await git(clone, "-c", "user.name=x", "-c", "user.email=x@x", "commit", "-q", "-m", "flat")
+    await git(clone, "push", "-q", "-f", remote, "HEAD:refs/heads/main")
+    expect((await sync(desk)).code).toBe(0)
+    // A remote that deletes this machine's meta.json makes the next merge remove it here too.
+    await rm(join(desk.folder, "events", id, "meta.json"))
+    expect((await sync(desk)).code).toBe(0)
+    expect(existsSync(join(desk.folder, "events", "2026-01-02.jsonl"))).toBe(true)
+    expect(existsSync(join(desk.folder, "events", id, "2026-01-02.jsonl"))).toBe(false)
+  })
+
+  test("a flat file over the size limit stays where it is when the older files are moved, and the others move", async () => {
+    const desk = await machine("desk")
+    await cli(desk, ["telemetry"])
+    const id = await idOf(desk)
+    await writeFile(join(desk.folder, "events", "2026-01-01.jsonl"), `${recordAt(1)}\n`)
+    await Bun.write(
+      join(desk.folder, "events", "2026-01-02.jsonl"),
+      new Uint8Array(MAX_FILE_BYTES + 1),
+    )
+    expect((await sync(desk)).code).toBe(0)
+    expect(existsSync(join(desk.folder, "events", id, "2026-01-01.jsonl"))).toBe(true)
+    expect(existsSync(join(desk.folder, "events", "2026-01-01.jsonl"))).toBe(false)
+    expect(existsSync(join(desk.folder, "events", "2026-01-02.jsonl"))).toBe(true)
+    expect(existsSync(join(desk.folder, "events", id, "2026-01-02.jsonl"))).toBe(false)
+  })
+
+  test("a remote whose events folder holds more files than the limit is not merged", async () => {
+    const desk = await machine("desk")
+    await connect(desk)
+    const id = "0123456789ab"
+    const lines = [`commit refs/heads/main`, `committer x <x@x> 1700000000 +0000`, `data 1`, `x`]
+    for (let index = 0; index < 21_500; index += 1)
+      lines.push(`M 100644 inline events/${id}/2026-01-01-${index}.jsonl`, `data 1`, `x`)
+    const clone = join(root, "clone")
+    await $`git init -q -b main ${clone}`.quiet()
+    await $`git -C ${clone} fast-import --quiet < ${new Response(`${lines.join("\n")}\n`)}`
+      .env({ ...process.env, GIT_CONFIG_GLOBAL: "/dev/null" })
+      .quiet()
+    await git(clone, "push", "-q", remote, "HEAD:refs/heads/main")
+    const synced = await sync(desk)
+    expect(synced.code).toBe(4)
+    expect(synced.stderr).toContain("was not merged")
+    expect(await readdir(join(desk.folder, "events"))).not.toContain(id)
+  })
+
+  test("a run file named like a Windows device is never settled by the sync", async () => {
+    const desk = await machine("desk")
+    await connect(desk)
+    expect((await sync(desk)).code).toBe(0)
+    const id = await idOf(desk)
+    await writeFile(join(desk.folder, "events", id, "NUL.jsonl"), `${recordAt(1)}\n`)
+    expect((await sync(desk)).code).toBe(0)
+    const clone = join(root, "clone")
+    await $`git init -q -b main ${clone}`.quiet()
+    await mkdir(join(clone, "events", id), { recursive: true })
+    await writeFile(join(clone, "events", id, "NUL.jsonl"), `${recordAt(2)}\n`)
+    await git(clone, "add", ".")
+    await git(clone, "-c", "user.name=x", "-c", "user.email=x@x", "commit", "-q", "-m", "device")
+    await git(clone, "push", "-q", "-f", remote, "HEAD:refs/heads/main")
+    const synced = await sync(desk)
+    expect(synced.code).toBe(4)
+    expect(synced.stderr).toContain("conflicted and was aborted")
+  })
+
+  test("a conflicted file is added by its literal name, brackets and all", async () => {
+    const desk = await machine("desk")
+    await connect(desk)
+    expect((await sync(desk)).code).toBe(0)
+    const id = await idOf(desk)
+    const name = "[a].jsonl"
+    await writeFile(join(desk.folder, "events", id, name), `${recordAt(1)}\n${recordAt(3)}\n`)
+    expect((await sync(desk)).code).toBe(0)
+    const clone = join(root, "clone")
+    await $`git init -q -b main ${clone}`.quiet()
+    await mkdir(join(clone, "events", id), { recursive: true })
+    await writeFile(join(clone, "events", id, name), `${recordAt(2)}\n`)
+    await git(clone, "add", ".")
+    await git(clone, "-c", "user.name=x", "-c", "user.email=x@x", "commit", "-q", "-m", "name")
+    await git(clone, "push", "-q", "-f", remote, "HEAD:refs/heads/main")
+    const synced = await sync(desk)
+    expect([synced.code, synced.stderr]).toEqual([0, ""])
+    expect(await readFile(join(desk.folder, "events", id, name), "utf8")).toBe(
+      [1, 2, 3].map((second) => recordAt(second)).join("\n") + "\n",
+    )
+  })
+
+  test("git and gh get the absolute entries of PATH alone", async () => {
+    const desk = await machine("desk")
+    await connect(desk)
+    const synced = await sync(desk, { env: { PATH: `.::relative/bin:${process.env.PATH ?? ""}` } })
+    expect(synced.code).toBe(0)
+    const seen = (await readFile(join(root, "ssh-env"), "utf8"))
+      .split("\n")
+      .find((line) => line.startsWith("PATH="))
+    const entries = (seen ?? "").slice("PATH=".length).split(":")
+    expect(entries.length).toBeGreaterThan(0)
+    for (const entry of entries) expect(entry.startsWith("/")).toBe(true)
   })
 })

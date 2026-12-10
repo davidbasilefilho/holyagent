@@ -724,6 +724,30 @@ describe("the telemetry.enable setting", () => {
     expect(report.stdout).toContain("2 runs")
   })
 
+  test("the status counts the readable lines of every run file and shows the last run of this machine", async () => {
+    await cli(["telemetry"])
+    const id = (
+      JSON.parse(await readFile(join(telemetry(), "machine.json"), "utf8")) as { id: string }
+    ).id
+    const line = (at: string) =>
+      JSON.stringify({ at, command: "status", ms: 3, exit: 0, version: "0.4.5" })
+    await writeFile(
+      join(telemetry(), "events", id, "2031-01-01.jsonl"),
+      `${line("2031-01-01T10:00:00.000Z")}\n\n${line("2031-01-01T11:00:00.000Z")}\n${"x".repeat(5000)}\n`,
+    )
+    await mkdir(join(telemetry(), "events", "0123456789ab"), { recursive: true })
+    await writeFile(
+      join(telemetry(), "events", "0123456789ab", "2032-01-01.jsonl"),
+      `${line("2032-01-01T10:00:00.000Z")}\n`,
+    )
+    const shown = (await cli(["telemetry"])).stdout
+    expect(shown).toContain("machines: 2")
+    // The recorded run of this very command is one more; the long line and the blank are not counted.
+    expect(shown).toMatch(/runs: 4\n/)
+    expect(shown).toMatch(/lastRun: "[0-9-]+T[0-9:.]+Z"/)
+    expect(shown).not.toContain("2032-01-01")
+  })
+
   test("a machine name that looks like a credential is ignored by the recorder", async () => {
     for (const name of ["sk-live-0123456789abcdef", "ghp_abcdefghijklmnop", "a".repeat(30)]) {
       await configure({ telemetry: { machineName: name } })

@@ -48,7 +48,7 @@ import {
 import { MigrationRunnerConflict, runMigrationTransaction } from "./migration-runner.ts"
 import { STATE_BRANCH_KEY, STATE_MODE_KEY, type StateMode } from "./mode.ts"
 import { definedEnv, looksLikeAgent } from "./portable.ts"
-import { spawn } from "./process.ts"
+import { spawn, taskkillCommand } from "./process.ts"
 import { scanFiles } from "./scan.ts"
 import {
   orNone,
@@ -605,9 +605,12 @@ export const killGroup = (
   const real = Number.isInteger(child.pid) && child.pid > 1
   return platform === "win32"
     ? (real
-        ? spawn("taskkill", ["/pid", String(child.pid), "/T", "/F"], {
-            cwd: process.cwd(),
-            env: gitEnvironment({}),
+        ? Effect.suspend(() => {
+            const taskkill = taskkillCommand(child.pid)
+            return spawn(taskkill.program, taskkill.args, {
+              cwd: taskkill.cwd,
+              env: gitEnvironment({}),
+            })
           }).pipe(
             Effect.catchDefect(() => Effect.void),
             Effect.ignore,

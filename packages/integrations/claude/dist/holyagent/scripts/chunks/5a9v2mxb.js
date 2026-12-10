@@ -7,8 +7,10 @@ import {
   MAX_MACHINES,
   sizeOf,
   tooLarge,
-  tooMany
-} from "./rf91297s.js";
+  tooMany,
+  withinTotal,
+  treeProblem
+} from "./4drd6aad.js";
 import {
   LEGACY_MACHINE2,
   isMachineId2,
@@ -35,7 +37,7 @@ import {
 } from "./8wmhm57f.js";
 import {
   spawn
-} from "./cwnbez7z.js";
+} from "./40xk4zkv.js";
 import {
   decodeUnknownOption,
   optionalKey,
@@ -124,7 +126,9 @@ var PASSED_VARIABLES = new Set([
   "SSL_CERT_DIR",
   "CURL_CA_BUNDLE",
   "GIT_SSL_CAINFO",
-  "GIT_SSL_CAPATH",
+  "GIT_SSL_CAPATH"
+]);
+var GH_VARIABLES = new Set([
   "GH_TOKEN",
   "GITHUB_TOKEN",
   "GH_ENTERPRISE_TOKEN",
@@ -132,8 +136,14 @@ var PASSED_VARIABLES = new Set([
   "GH_HOST",
   "GH_CONFIG_DIR"
 ]);
-var gitEnvironment = (env) => ({
-  ...Object.fromEntries(Object.entries(env).flatMap(([name, value]) => value === undefined || !PASSED_VARIABLES.has(name.toUpperCase()) ? [] : [[name, value]])),
+var absoluteEntries = (value) => value.split(delimiter).filter((directory) => isAbsolute(directory)).join(delimiter);
+var gitEnvironment = (env, forGh) => ({
+  ...Object.fromEntries(Object.entries(env).flatMap(([name, value]) => {
+    const key = name.toUpperCase();
+    if (value === undefined || !(PASSED_VARIABLES.has(key) || forGh && GH_VARIABLES.has(key)))
+      return [];
+    return [[name, key === "PATH" ? absoluteEntries(value) : value]];
+  })),
   GIT_TERMINAL_PROMPT: "0",
   GIT_ASKPASS: "",
   LC_ALL: "C",
@@ -142,8 +152,7 @@ var gitEnvironment = (env) => ({
 var NEUTRAL_FOLDER = process.platform === "win32" ? process.env["SystemRoot"] ?? "C:\\Windows" : "/";
 var programPath = (name, env) => {
   const entry = Object.entries(env).find(([key]) => key.toUpperCase() === "PATH");
-  const absolute = (entry?.[1] ?? "").split(delimiter).filter((directory) => isAbsolute(directory));
-  return Bun.which(name, { PATH: absolute.join(delimiter), cwd: NEUTRAL_FOLDER }) ?? undefined;
+  return Bun.which(name, { PATH: absoluteEntries(entry?.[1] ?? ""), cwd: NEUTRAL_FOLDER }) ?? undefined;
 };
 var runProgram = (name, env, args, more = {}) => {
   const program = programPath(name, env);
@@ -151,7 +160,7 @@ var runProgram = (name, env, args, more = {}) => {
     return succeed3({ code: -2, stdout: "", stderr: `${name} was not found on PATH` });
   return spawn(program, args, {
     cwd: NEUTRAL_FOLDER,
-    env: { ...gitEnvironment(env), ...more }
+    env: { ...gitEnvironment(env, name === "gh"), ...more }
   }).pipe(map3(({ code, stdout, stderr }) => ({
     code,
     stdout: new TextDecoder().decode(stdout).trim(),
@@ -180,7 +189,7 @@ var IDENTITY = [
   "-c",
   "http.followRedirects=false"
 ];
-var git = (folder, env, args) => runProgram("git", env, ["-C", resolve(folder), ...IDENTITY, ...args]);
+var git = (folder, env, args) => runProgram("git", env, ["--literal-pathspecs", "-C", resolve(folder), ...IDENTITY, ...args]);
 var gitOk = (step, folder, env, args) => git(folder, env, args).pipe(flatMap((result) => result.code === 0 ? succeed3(result.stdout) : fail3(new TelemetryFailed2({ step, detail: result.stderr || `exit ${result.code}` }))));
 var ensureFolder = (folder) => try_({
   try: () => void mkdirSync(folder, { recursive: true }),
@@ -252,11 +261,13 @@ var scanRunFiles = (folder) => {
   const kept = sorted.slice(0, MAX_RUN_FILES);
   const left = sorted.length - kept.length + Math.max(0, machines.length - MAX_MACHINES);
   const large = kept.filter(({ path }) => sizeOf(path) > MAX_FILE_BYTES);
+  const small = withinTotal(kept.filter((file) => !large.includes(file)), ({ path }) => sizeOf(path));
   return {
-    files: kept.filter((file) => !large.includes(file)),
+    files: small.kept,
     warnings: [
       ...left > 0 ? [tooMany(left)] : [],
-      ...large.map(({ machine, name, path }) => tooLarge(`${machine}/${name}`, sizeOf(path)))
+      ...large.map(({ machine, name, path }) => tooLarge(`${machine}/${name}`, sizeOf(path))),
+      ...small.warnings
     ]
   };
 };
@@ -278,14 +289,24 @@ var readOutcome = (folder) => try_(() => readFileSync(join(folder, PUSH_FILE), "
   return;
 }));
 var saveOutcome = (folder, outcome) => try_(() => writeFileSync(join(folder, PUSH_FILE), JSON.stringify(outcome))).pipe(ignore);
-var readLines = (path) => readFileSync(path, "utf8").split(`
-`).filter((line) => line !== "" && line.length <= MAX_LINE_CHARS);
+var countLines = (path) => {
+  let count = 0;
+  let last = "";
+  for (const line of readFileSync(path, "utf8").split(`
+`)) {
+    if (line === "" || line.length > MAX_LINE_CHARS)
+      continue;
+    count += 1;
+    last = line;
+  }
+  return { count, last };
+};
 var statusOf2 = (folder, env) => gen(function* () {
   const { files, warnings } = scanRunFiles(folder);
   const id = yield* readMachineId2(folder);
-  const read = yield* forEach(files, (file) => try_(() => readLines(file.path)).pipe(orElseSucceed(() => []), map3((lines) => ({ machine: file.machine, lines }))));
+  const read = yield* forEach(files, (file) => try_(() => countLines(file.path)).pipe(orElseSucceed(() => ({ count: 0, last: "" })), map3((found) => ({ machine: file.machine, ...found }))));
   const own = read.filter(({ machine }) => machine === id);
-  const newest = (own.length > 0 ? own : read).flatMap(({ lines }) => lines).at(-1) ?? "";
+  const newest = (own.length > 0 ? own : read).findLast(({ last }) => last !== "")?.last ?? "";
   const last = yield* try_(() => JSON.parse(newest)).pipe(orElseSucceed(() => {
     return;
   }));
@@ -298,7 +319,7 @@ var statusOf2 = (folder, env) => gen(function* () {
     machine: id === undefined ? undefined : { id, name: (yield* telemetryMachineName2(env)) ?? id },
     machines: new Set(files.map(({ machine }) => machine)).size,
     autosync: yield* telemetryAutosync2(env, harnessOf(env)),
-    runs: read.reduce((total, { lines }) => total + lines.length, 0),
+    runs: read.reduce((total, { count }) => total + count, 0),
     lastRun: last?.at,
     repository,
     uncommitted: repository ? dirty.split(`
@@ -309,24 +330,30 @@ var statusOf2 = (folder, env) => gen(function* () {
   };
 });
 var DAY_FILE = /^\d{4}-\d{2}-\d{2}\.jsonl$/;
+var ADOPTED_FILE = "holyagent-adopted";
 var adoptFlatFiles = (folder, machine) => try_({
   try: () => {
     const events = join(folder, EVENTS_FOLDER);
     const own = join(events, machine);
-    if (existsSync(join(own, MACHINE_META_FILE2)))
+    const done = join(folder, ".git", ADOPTED_FILE);
+    if (existsSync(done))
       return;
-    for (const entry of readdirSync(events, { withFileTypes: true })) {
-      if (!entry.isFile() || !DAY_FILE.test(entry.name))
-        continue;
-      mkdirSync(own, { recursive: true });
-      const source = join(events, entry.name);
-      const target = join(own, entry.name);
-      if (existsSync(target)) {
-        appendFileSync(target, readFileSync(source));
-        rmSync(source);
-      } else
-        renameSync(source, target);
-    }
+    if (!existsSync(join(own, MACHINE_META_FILE2)))
+      for (const entry of readdirSync(events, { withFileTypes: true })) {
+        if (!entry.isFile() || !DAY_FILE.test(entry.name))
+          continue;
+        const source = join(events, entry.name);
+        const target = join(own, entry.name);
+        if (sizeOf(source) + sizeOf(target) > MAX_FILE_BYTES)
+          continue;
+        mkdirSync(own, { recursive: true });
+        if (existsSync(target)) {
+          appendFileSync(target, readFileSync(source));
+          rmSync(source);
+        } else
+          renameSync(source, target);
+      }
+    writeFileSync(done, "");
   },
   catch: (cause) => new TelemetryFailed2({ step: "adopt", detail: String(cause) })
 });
@@ -335,7 +362,7 @@ var writeMeta = (folder, machine, name) => try_({
     const file = join(folder, EVENTS_FOLDER, machine, MACHINE_META_FILE2);
     const body = `${JSON.stringify({ id: machine, name })}
 `;
-    if (existsSync(file) && readFileSync(file, "utf8") === body)
+    if (existsSync(file) && sizeOf(file) === Buffer.byteLength(body) && readFileSync(file, "utf8") === body)
       return;
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, body);
@@ -364,7 +391,7 @@ var checkedRemote = (folder, env) => gen(function* () {
   }
   return configured[0] ?? "";
 });
-var RUN_PATH = /^events\/(?:[0-9a-f]{12}\/)?[^/\0]+\.jsonl$/;
+var RUN_PATH = /^events\/(?:[0-9a-f]{12}\/)?(?!(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$))[^/\0]+\.jsonl$/i;
 var META_PATH = /^events\/([0-9a-f]{12})\/meta\.json$/;
 var unionOfLines = (ours, theirs) => {
   const lines = [
@@ -402,7 +429,7 @@ var settleConflicts = (folder, env, machine) => gen(function* () {
     const stage = (number) => git(folder, env, ["cat-file", "-s", `:${number}:${path}`]).pipe(flatMap((size) => size.code !== 0 ? succeed3("") : Number(size.stdout) > MAX_FILE_BYTES ? fail3(new TelemetryFailed2({
       step: "merge",
       detail: tooLarge(path, Number(size.stdout))
-    })) : git(folder, env, ["show", `:${number}:${path}`]).pipe(map3((shownFile) => shownFile.stdout))));
+    })) : git(folder, env, ["cat-file", "blob", `:${number}:${path}`]).pipe(map3((shownFile) => shownFile.stdout))));
     const merged = unionOfLines(yield* stage(2), yield* stage(3));
     yield* try_({
       try: () => writeFileSync(join(folder, path), merged),
@@ -426,6 +453,21 @@ var integrate = (folder, env, machine) => gen(function* () {
       return;
     return yield* new TelemetryFailed2({ step: "fetch", detail: clean(fetched.stderr) });
   }
+  const listing = yield* gitOk("ls-tree", folder, env, [
+    "ls-tree",
+    "-r",
+    "-l",
+    "-z",
+    TRACKING,
+    "--",
+    EVENTS_FOLDER
+  ]);
+  const tooBig = treeProblem(listing);
+  if (tooBig !== undefined)
+    return yield* new TelemetryFailed2({
+      step: "merge",
+      detail: `the remote's ${BRANCH} was not merged: ${tooBig}`
+    });
   const merged = yield* git(folder, env, [
     "merge",
     "-q",

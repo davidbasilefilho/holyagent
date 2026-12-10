@@ -22,6 +22,8 @@ import {
   sizeOf,
   tooLarge,
   tooMany,
+  treeProblem,
+  withinTotal,
 } from "./limits.ts"
 import {
   ensureMachineId,
@@ -114,6 +116,10 @@ const PASSED_VARIABLES: ReadonlySet<string> = new Set([
   "CURL_CA_BUNDLE",
   "GIT_SSL_CAINFO",
   "GIT_SSL_CAPATH",
+])
+
+/** The sign-in variables of gh, passed to gh alone: git has no use for a GitHub token. */
+const GH_VARIABLES: ReadonlySet<string> = new Set([
   "GH_TOKEN",
   "GITHUB_TOKEN",
   "GH_ENTERPRISE_TOKEN",
@@ -122,11 +128,24 @@ const PASSED_VARIABLES: ReadonlySet<string> = new Set([
   "GH_CONFIG_DIR",
 ])
 
-const gitEnvironment = (env: Readonly<Record<string, string | undefined>>) => ({
+/**
+ * The absolute entries of a `PATH` value: a relative or empty entry would search the working
+ * directory.
+ */
+const absoluteEntries = (value: string): string =>
+  value
+    .split(delimiter)
+    .filter((directory) => isAbsolute(directory))
+    .join(delimiter)
+
+const gitEnvironment = (env: Readonly<Record<string, string | undefined>>, forGh: boolean) => ({
   ...Object.fromEntries(
-    Object.entries(env).flatMap(([name, value]) =>
-      value === undefined || !PASSED_VARIABLES.has(name.toUpperCase()) ? [] : [[name, value]],
-    ),
+    Object.entries(env).flatMap(([name, value]) => {
+      const key = name.toUpperCase()
+      if (value === undefined || !(PASSED_VARIABLES.has(key) || (forGh && GH_VARIABLES.has(key))))
+        return []
+      return [[name, key === "PATH" ? absoluteEntries(value) : value]]
+    }),
   ),
   // A background push has nobody to ask for a password.
   GIT_TERMINAL_PROMPT: "0",
@@ -152,8 +171,9 @@ const NEUTRAL_FOLDER =
  */
 const programPath = (name: string, env: Env): string | undefined => {
   const entry = Object.entries(env).find(([key]) => key.toUpperCase() === "PATH")
-  const absolute = (entry?.[1] ?? "").split(delimiter).filter((directory) => isAbsolute(directory))
-  return Bun.which(name, { PATH: absolute.join(delimiter), cwd: NEUTRAL_FOLDER }) ?? undefined
+  return (
+    Bun.which(name, { PATH: absoluteEntries(entry?.[1] ?? ""), cwd: NEUTRAL_FOLDER }) ?? undefined
+  )
 }
 
 /** What a started program returned; a program that is missing or cannot be started reads as -2. */
@@ -174,7 +194,7 @@ const runProgram = (
     return Effect.succeed({ code: -2, stdout: "", stderr: `${name} was not found on PATH` })
   return spawn(program, args, {
     cwd: NEUTRAL_FOLDER,
-    env: { ...gitEnvironment(env), ...more },
+    env: { ...gitEnvironment(env, name === "gh"), ...more },
   }).pipe(
     Effect.map(({ code, stdout, stderr }) => ({
       code,
@@ -222,7 +242,7 @@ const git = (
   folder: string,
   env: Readonly<Record<string, string | undefined>>,
   args: ReadonlyArray<string>,
-) => runProgram("git", env, ["-C", resolve(folder), ...IDENTITY, ...args])
+) => runProgram("git", env, ["--literal-pathspecs", "-C", resolve(folder), ...IDENTITY, ...args])
 
 const gitOk = (
   step: string,
@@ -399,11 +419,16 @@ const scanRunFiles = (folder: string): RunFiles => {
   const kept = sorted.slice(0, MAX_RUN_FILES)
   const left = sorted.length - kept.length + Math.max(0, machines.length - MAX_MACHINES)
   const large = kept.filter(({ path }) => sizeOf(path) > MAX_FILE_BYTES)
+  const small = withinTotal(
+    kept.filter((file) => !large.includes(file)),
+    ({ path }) => sizeOf(path),
+  )
   return {
-    files: kept.filter((file) => !large.includes(file)),
+    files: small.kept,
     warnings: [
       ...(left > 0 ? [tooMany(left)] : []),
       ...large.map(({ machine, name, path }) => tooLarge(`${machine}/${name}`, sizeOf(path))),
+      ...small.warnings,
     ],
   }
 }
@@ -467,11 +492,23 @@ export interface TelemetryStatus {
   readonly warnings: ReadonlyArray<string>
 }
 
-/** The lines of a run file that are read: not blank, and not longer than {@link MAX_LINE_CHARS}. */
-const readLines = (path: string): ReadonlyArray<string> =>
-  readFileSync(path, "utf8")
-    .split("\n")
-    .filter((line) => line !== "" && line.length <= MAX_LINE_CHARS)
+/**
+ * What the status needs of a run file: how many lines it reads and the last of them. The file is
+ * read whole (it is under {@link MAX_FILE_BYTES}) and dropped at once, so the status holds no more
+ * than one file's text at a time. A line is read when it is not blank and not longer than
+ * {@link
+ * MAX_LINE_CHARS}.
+ */
+const countLines = (path: string): { readonly count: number; readonly last: string } => {
+  let count = 0
+  let last = ""
+  for (const line of readFileSync(path, "utf8").split("\n")) {
+    if (line === "" || line.length > MAX_LINE_CHARS) continue
+    count += 1
+    last = line
+  }
+  return { count, last }
+}
 
 /** Reads the status of the telemetry folder; a folder that does not exist yet has no runs. */
 export const statusOf = (folder: string, env: Env) =>
@@ -479,13 +516,13 @@ export const statusOf = (folder: string, env: Env) =>
     const { files, warnings } = scanRunFiles(folder)
     const id = yield* readMachineId(folder)
     const read = yield* Effect.forEach(files, (file) =>
-      Effect.try(() => readLines(file.path)).pipe(
-        Effect.orElseSucceed((): ReadonlyArray<string> => []),
-        Effect.map((lines) => ({ machine: file.machine, lines })),
+      Effect.try(() => countLines(file.path)).pipe(
+        Effect.orElseSucceed(() => ({ count: 0, last: "" })),
+        Effect.map((found) => ({ machine: file.machine, ...found })),
       ),
     )
     const own = read.filter(({ machine }) => machine === id)
-    const newest = (own.length > 0 ? own : read).flatMap(({ lines }) => lines).at(-1) ?? ""
+    const newest = (own.length > 0 ? own : read).findLast(({ last }) => last !== "")?.last ?? ""
     const last = yield* Effect.try(() => JSON.parse(newest) as { at: string }).pipe(
       Effect.orElseSucceed((): { at: string } | undefined => undefined),
     )
@@ -501,7 +538,7 @@ export const statusOf = (folder: string, env: Env) =>
         id === undefined ? undefined : { id, name: (yield* telemetryMachineName(env)) ?? id },
       machines: new Set(files.map(({ machine }) => machine)).size,
       autosync: yield* telemetryAutosync(env, harnessOf(env)),
-      runs: read.reduce((total, { lines }) => total + lines.length, 0),
+      runs: read.reduce((total, { count }) => total + count, 0),
       lastRun: last?.at,
       repository,
       uncommitted: repository ? dirty.split("\n").filter(Boolean).length : files.length,
@@ -530,42 +567,63 @@ type Published = Omit<SyncResult, "committed" | "pushed">
 /** The flat day file of an older version, which belongs to the machine that wrote it. */
 const DAY_FILE = /^\d{4}-\d{2}-\d{2}\.jsonl$/
 
+/** The file below `.git` that records that the flat files of an older version were dealt with. */
+const ADOPTED_FILE = "holyagent-adopted"
+
 /**
  * Moves the flat `events/<day>.jsonl` files this machine wrote before run files had a folder for
- * each machine into its own folder, once: at the first sync of a version that has machine folders,
- * which is told by the absence of this machine's `meta.json`. Nothing has been merged from a remote
- * by then (older versions never fetched), so every flat file is this machine's. Files that arrive
- * from a remote later stay flat and read as the {@link LEGACY_MACHINE}'s. The old file and the new
- * one are joined when both exist for a day. Without the move, two machines that each kept a flat
- * file for one day would conflict at their first merge.
+ * each machine into its own folder, once: at the first sync of a version that has machine folders.
+ * Nothing has been merged from a remote by then (older versions never fetched), so every flat file
+ * is this machine's. The first pass is recorded in `.git/holyagent-adopted`, so a later one never
+ * runs: a remote that deletes this machine's `meta.json`, or a lost `machine.json`, cannot make the
+ * flat files that arrive from a remote count as this machine's. An existing `meta.json` also means
+ * the pass is done. Files that arrive from a remote later stay flat and read as the
+ * {@link
+ * LEGACY_MACHINE}'s. The old file and the new one are joined when both exist for a day,
+ * unless the result would pass {@link MAX_FILE_BYTES}, in which case the flat file stays where it
+ * is. Without the move, two machines that each kept a flat file for one day would conflict at their
+ * first merge.
  */
 const adoptFlatFiles = (folder: string, machine: string) =>
   Effect.try({
     try: () => {
       const events = join(folder, EVENTS_FOLDER)
       const own = join(events, machine)
-      if (existsSync(join(own, MACHINE_META_FILE))) return
-      for (const entry of readdirSync(events, { withFileTypes: true })) {
-        if (!entry.isFile() || !DAY_FILE.test(entry.name)) continue
-        mkdirSync(own, { recursive: true })
-        const source = join(events, entry.name)
-        const target = join(own, entry.name)
-        if (existsSync(target)) {
-          appendFileSync(target, readFileSync(source))
-          rmSync(source)
-        } else renameSync(source, target)
-      }
+      const done = join(folder, ".git", ADOPTED_FILE)
+      if (existsSync(done)) return
+      if (!existsSync(join(own, MACHINE_META_FILE)))
+        for (const entry of readdirSync(events, { withFileTypes: true })) {
+          if (!entry.isFile() || !DAY_FILE.test(entry.name)) continue
+          const source = join(events, entry.name)
+          const target = join(own, entry.name)
+          if (sizeOf(source) + sizeOf(target) > MAX_FILE_BYTES) continue
+          mkdirSync(own, { recursive: true })
+          if (existsSync(target)) {
+            appendFileSync(target, readFileSync(source))
+            rmSync(source)
+          } else renameSync(source, target)
+        }
+      writeFileSync(done, "")
     },
     catch: (cause) => new TelemetryFailed({ step: "adopt", detail: String(cause) }),
   })
 
-/** Writes this machine's `meta.json` (its id and name) when it differs from what is there. */
+/**
+ * Writes this machine's `meta.json` (its id and name) when it differs from what is there. The file
+ * is a few dozen bytes; one of another size (a remote can write it) is replaced without being
+ * read.
+ */
 const writeMeta = (folder: string, machine: string, name: string) =>
   Effect.try({
     try: () => {
       const file = join(folder, EVENTS_FOLDER, machine, MACHINE_META_FILE)
       const body = `${JSON.stringify({ id: machine, name })}\n`
-      if (existsSync(file) && readFileSync(file, "utf8") === body) return
+      if (
+        existsSync(file) &&
+        sizeOf(file) === Buffer.byteLength(body) &&
+        readFileSync(file, "utf8") === body
+      )
+        return
       mkdirSync(dirname(file), { recursive: true })
       writeFileSync(file, body)
     },
@@ -624,7 +682,10 @@ const checkedRemote = (folder: string, env: Env) =>
   })
 
 /** The paths a merge may leave for the sync to settle: a machine's run file or its `meta.json`. */
-const RUN_PATH = /^events\/(?:[0-9a-f]{12}\/)?[^/\0]+\.jsonl$/
+// A name Windows reserves for a device (`con`, `nul`, `com1`, with any extension) is refused: writing
+// it there would reach the device, not a file.
+const RUN_PATH =
+  /^events\/(?:[0-9a-f]{12}\/)?(?!(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$))[^/\0]+\.jsonl$/i
 const META_PATH = /^events\/([0-9a-f]{12})\/meta\.json$/
 
 /**
@@ -683,7 +744,7 @@ const settleConflicts = (folder: string, env: Env, machine: string) =>
                       detail: tooLarge(path, Number(size.stdout)),
                     }),
                   )
-                : git(folder, env, ["show", `:${number}:${path}`]).pipe(
+                : git(folder, env, ["cat-file", "blob", `:${number}:${path}`]).pipe(
                     Effect.map((shownFile) => shownFile.stdout),
                   ),
           ),
@@ -724,6 +785,22 @@ const integrate = (folder: string, env: Env, machine: string) =>
       if (/couldn't find remote ref/i.test(fetched.stderr)) return
       return yield* new TelemetryFailed({ step: "fetch", detail: clean(fetched.stderr) })
     }
+    // What the merge would bring into the folder is bounded before anything is written.
+    const listing = yield* gitOk("ls-tree", folder, env, [
+      "ls-tree",
+      "-r",
+      "-l",
+      "-z",
+      TRACKING,
+      "--",
+      EVENTS_FOLDER,
+    ])
+    const tooBig = treeProblem(listing)
+    if (tooBig !== undefined)
+      return yield* new TelemetryFailed({
+        step: "merge",
+        detail: `the remote's ${BRANCH} was not merged: ${tooBig}`,
+      })
     const merged = yield* git(folder, env, [
       "merge",
       "-q",

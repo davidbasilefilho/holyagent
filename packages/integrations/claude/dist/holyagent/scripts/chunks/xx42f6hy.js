@@ -7,8 +7,9 @@ import {
   MAX_MACHINES,
   sizeOf,
   tooLarge,
-  tooMany
-} from "./rf91297s.js";
+  tooMany,
+  withinTotal
+} from "./4drd6aad.js";
 import {
   LEGACY_MACHINE2,
   isMachineId2,
@@ -24,11 +25,11 @@ import {
 } from "./8wmhm57f.js";
 import {
   decodeRecords2
-} from "./1fj8jv22.js";
+} from "./4nnygxh1.js";
 import"./bd27m906.js";
 import {
   TelemetryFailed2
-} from "./jfqc3s6m.js";
+} from "./5a9v2mxb.js";
 import {
   decodeUnknownOption,
   String2,
@@ -70,8 +71,10 @@ var loadRecords = (folder, self) => gen(function* () {
   const kept = listed.slice(0, MAX_RUN_FILES);
   const left = listed.length - kept.length + (machineFolders.length - folders.length);
   const large = kept.filter(({ file }) => sizeOf(file) > MAX_FILE_BYTES);
-  const sources = kept.filter((source) => !large.includes(source));
+  const total = withinTotal(kept.filter((source) => !large.includes(source)), ({ file }) => sizeOf(file));
+  const sources = total.kept;
   const warnings = [
+    ...total.warnings,
     ...left > 0 ? [tooMany(left)] : [],
     ...large.map(({ machine, file }) => tooLarge(`${machine}/${basename(file)}`, sizeOf(file)))
   ];

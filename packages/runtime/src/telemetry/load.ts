@@ -13,6 +13,7 @@ import {
   sizeOf,
   tooLarge,
   tooMany,
+  withinTotal,
 } from "./limits.ts"
 import { isMachineId, LEGACY_MACHINE, MACHINE_META_FILE } from "./machine.ts"
 import { EVENTS_FOLDER } from "./record.ts"
@@ -89,8 +90,13 @@ export const loadRecords = (
     const kept = listed.slice(0, MAX_RUN_FILES)
     const left = listed.length - kept.length + (machineFolders.length - folders.length)
     const large = kept.filter(({ file }) => sizeOf(file) > MAX_FILE_BYTES)
-    const sources = kept.filter((source) => !large.includes(source))
+    const total = withinTotal(
+      kept.filter((source) => !large.includes(source)),
+      ({ file }) => sizeOf(file),
+    )
+    const sources = total.kept
     const warnings = [
+      ...total.warnings,
       ...(left > 0 ? [tooMany(left)] : []),
       ...large.map(({ machine, file }) => tooLarge(`${machine}/${basename(file)}`, sizeOf(file))),
     ]

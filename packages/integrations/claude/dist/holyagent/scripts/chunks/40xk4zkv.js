@@ -13,6 +13,15 @@ import {
 } from "./2yc1n5w2.js";
 
 import { spawn as spawnChild } from "child_process";
+import { win32 } from "path";
+var taskkillCommand = (pid, env = process.env) => {
+  const root = env["SystemRoot"] ?? env["SYSTEMROOT"] ?? "C:\\Windows";
+  return {
+    program: win32.join(root, "System32", "taskkill.exe"),
+    args: ["/pid", String(pid), "/T", "/F"],
+    cwd: root
+  };
+};
 var spawn = (program, args, options) => callback((resume) => {
   const child = spawnChild(program, args, {
     cwd: options.cwd,
@@ -39,7 +48,9 @@ var spawn = (program, args, options) => callback((resume) => {
     const killed = process.platform === "win32" ? options.singleProcess === true ? sync3(() => {
       child.kill("SIGKILL");
     }) : callback((done) => {
-      const killer = spawnChild("taskkill", ["/pid", String(child.pid), "/T", "/F"], {
+      const command = taskkillCommand(child.pid ?? 0);
+      const killer = spawnChild(command.program, command.args, {
+        cwd: command.cwd,
         stdio: "ignore",
         windowsHide: true
       });
@@ -69,4 +80,4 @@ var spawn = (program, args, options) => callback((resume) => {
   });
 });
 
-export { spawn };
+export { taskkillCommand, spawn };

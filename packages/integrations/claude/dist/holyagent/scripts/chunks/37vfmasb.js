@@ -25,7 +25,7 @@ import {
 } from "./ftjs0c31.js";
 import {
   spawn
-} from "./cwnbez7z.js";
+} from "./40xk4zkv.js";
 import {
   package_default
 } from "./e9sjzrvw.js";

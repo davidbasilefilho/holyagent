@@ -71,7 +71,7 @@ import {
   undoUserSettings,
   missingSettingKeys,
   compactionOverride
-} from "./d1qkcjj6.js";
+} from "./37vfmasb.js";
 import {
   StateIo,
   CorruptRecord,
@@ -180,19 +180,20 @@ import {
   loadPiConfig,
   unmetNeed,
   piChecks
-} from "./k4kj90a6.js";
+} from "./94y4wqzc.js";
 import {
   Usage,
   SCOPES,
   refuseLinks,
   settingsFile
-} from "./sfzkaaec.js";
+} from "./22b4ycyb.js";
 import {
   decode
 } from "./1cd0ab2j.js";
 import {
+  taskkillCommand,
   spawn
-} from "./cwnbez7z.js";
+} from "./40xk4zkv.js";
 import {
   package_default
 } from "./e9sjzrvw.js";
@@ -3113,9 +3114,12 @@ var fetchEnvironment = (env, configured) => {
 };
 var killGroup = (child, platform = process.platform) => {
   const real = Number.isInteger(child.pid) && child.pid > 1;
-  return platform === "win32" ? (real ? spawn("taskkill", ["/pid", String(child.pid), "/T", "/F"], {
-    cwd: process.cwd(),
-    env: gitEnvironment({})
+  return platform === "win32" ? (real ? suspend(() => {
+    const taskkill = taskkillCommand(child.pid);
+    return spawn(taskkill.program, taskkill.args, {
+      cwd: taskkill.cwd,
+      env: gitEnvironment({})
+    });
   }).pipe(catchDefect(() => void_), ignore) : void_).pipe(andThen(try_(() => child.kill("SIGKILL"))), ignore) : try_(() => {
     if (real)
       process.kill(-child.pid, "SIGKILL");
