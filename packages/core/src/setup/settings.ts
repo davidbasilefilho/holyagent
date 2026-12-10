@@ -114,6 +114,25 @@ const ROOT_EFFORT_DEFAULTS: ReadonlyArray<Default> = ROOT_EFFORT_MODELS.map((mod
   value: ROOT_EFFORT,
 }))
 
+/**
+ * The defaults without the root's effort for a model whose `modelSettings` entry exists without an
+ * `effortLevel`: `/effort auto` removes the key and keeps the entry, so that shape is the
+ * developer's choice of the model's own default, which setup leaves alone. Pass the settings after
+ * the retired window is taken out, so an entry that held only that window counts as absent.
+ */
+const withoutClearedEffort = (
+  settings: Readonly<Record<string, unknown>>,
+  defaults: ReadonlyArray<Default>,
+): ReadonlyArray<Default> => {
+  const models = settings["modelSettings"]
+  return defaults.filter(({ path }) => {
+    if (path[0] !== "modelSettings" || path[2] !== "effortLevel" || !isJsonObject(models))
+      return true
+    const entry = models[path[1] ?? ""]
+    return !(isJsonObject(entry) && !("effortLevel" in entry))
+  })
+}
+
 /** The compaction keys setup writes, {@link COMPACT_WINDOW} and {@link COMPACT_PERCENT}. */
 const COMPACTION_DEFAULTS: ReadonlyArray<Default> = [
   { path: ["autoCompactWindow"], value: COMPACT_WINDOW },
@@ -354,11 +373,9 @@ export const mergeUserSettings = Effect.fn("mergeUserSettings")(function* (optio
   // The shared file records either answer; any other file records only `keep`, the user's choice
   // to hold a larger window, since `apply` there is what setup does anyway.
   const compaction = shared || answer === "keep" ? answer : undefined
-  const defaults = userSettingsDefaults(
-    options.subagentCacheTtl,
-    options.choices,
-    options.cloud === true,
-    shared,
+  const defaults = withoutClearedEffort(
+    retirement.settings,
+    userSettingsDefaults(options.subagentCacheTtl, options.choices, options.cloud === true, shared),
   )
   const { merged, entries } = applyDefaults(retirement.settings, defaults)
   const names = new Set(
@@ -583,7 +600,10 @@ export const missingSettingKeys = Effect.fn("missingSettingKeys")(function* (
   shared = false,
 ) {
   const existing = yield* readJsonObject(file)
-  return applyDefaults(existing, userSettingsDefaults("1h", {}, cloud, shared))
+  return applyDefaults(
+    existing,
+    withoutClearedEffort(existing, userSettingsDefaults("1h", {}, cloud, shared)),
+  )
     .entries.filter((entry) => entry.status === "added")
     .map((entry) => entry.path)
 })

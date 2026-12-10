@@ -22754,6 +22754,15 @@ var ROOT_EFFORT_DEFAULTS = ROOT_EFFORT_MODELS.map((model) => ({
   path: ["modelSettings", model, "effortLevel"],
   value: ROOT_EFFORT
 }));
+var withoutClearedEffort = (settings, defaults) => {
+  const models = settings["modelSettings"];
+  return defaults.filter(({ path }) => {
+    if (path[0] !== "modelSettings" || path[2] !== "effortLevel" || !isJsonObject2(models))
+      return true;
+    const entry = models[path[1] ?? ""];
+    return !(isJsonObject2(entry) && !("effortLevel" in entry));
+  });
+};
 var COMPACTION_DEFAULTS = [
   { path: ["autoCompactWindow"], value: COMPACT_WINDOW },
   { path: ["env", COMPACT_PERCENT_VARIABLE], value: COMPACT_PERCENT }
@@ -22839,7 +22848,7 @@ var mergeUserSettings = fn2("mergeUserSettings")(function* (options) {
   const shared = options.shared === true;
   const answer = options.choices?.compaction;
   const compaction = shared || answer === "keep" ? answer : undefined;
-  const defaults = userSettingsDefaults(options.subagentCacheTtl, options.choices, options.cloud === true, shared);
+  const defaults = withoutClearedEffort(retirement.settings, userSettingsDefaults(options.subagentCacheTtl, options.choices, options.cloud === true, shared));
   const { merged, entries } = applyDefaults(retirement.settings, defaults);
   const names = new Set(entries.filter((entry) => entry.status === "added").map((entry) => entry.path));
   const added = names.size;
@@ -22963,7 +22972,7 @@ var undoUserSettings = fn2("undoUserSettings")(function* (options) {
 });
 var missingSettingKeys = fn2("missingSettingKeys")(function* (file, cloud = false, shared = false) {
   const existing = yield* readJsonObject(file);
-  return applyDefaults(existing, userSettingsDefaults("1h", {}, cloud, shared)).entries.filter((entry) => entry.status === "added").map((entry) => entry.path);
+  return applyDefaults(existing, withoutClearedEffort(existing, userSettingsDefaults("1h", {}, cloud, shared))).entries.filter((entry) => entry.status === "added").map((entry) => entry.path);
 });
 var tokens = (value) => typeof value === "number" && Number.isInteger(value) && value >= 0 ? value : typeof value === "string" && /^\d+$/.test(value.trim()) ? Number(value.trim()) : undefined;
 var compactionOverride = fn2("compactionOverride")(function* (file) {

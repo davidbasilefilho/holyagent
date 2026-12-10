@@ -20770,7 +20770,15 @@ var init_record2 = __esm(() => {
   });
 });
 
-var MARKETPLACE, PLUGIN_ID, CLOUD_SETUP_COMMAND, CLOUD_FIX, CACHE_TTLS, COMPACT_WINDOW = 400000, COMPACT_PERCENT_VARIABLE = "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE", COMPACT_WINDOW_VARIABLE = "CLAUDE_CODE_AUTO_COMPACT_WINDOW", COMPACT_PERCENT = "97", LEGACY_ROOT_MODEL = "claude-opus-5-5", ROOT_EFFORT_MODELS, ROOT_EFFORT = "high", ROOT_EFFORT_DEFAULTS, COMPACTION_DEFAULTS, userSettingsDefaults = (subagentCacheTtl, choices = {}, cloud = false, shared = false) => [
+var MARKETPLACE, PLUGIN_ID, CLOUD_SETUP_COMMAND, CLOUD_FIX, CACHE_TTLS, COMPACT_WINDOW = 400000, COMPACT_PERCENT_VARIABLE = "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE", COMPACT_WINDOW_VARIABLE = "CLAUDE_CODE_AUTO_COMPACT_WINDOW", COMPACT_PERCENT = "97", LEGACY_ROOT_MODEL = "claude-opus-5-5", ROOT_EFFORT_MODELS, ROOT_EFFORT = "high", ROOT_EFFORT_DEFAULTS, withoutClearedEffort = (settings, defaults) => {
+  const models = settings["modelSettings"];
+  return defaults.filter(({ path }) => {
+    if (path[0] !== "modelSettings" || path[2] !== "effortLevel" || !isJsonObject(models))
+      return true;
+    const entry = models[path[1] ?? ""];
+    return !(isJsonObject(entry) && !("effortLevel" in entry));
+  });
+}, COMPACTION_DEFAULTS, userSettingsDefaults = (subagentCacheTtl, choices = {}, cloud = false, shared = false) => [
   { path: ["attribution", "commit"], value: "" },
   { path: ["attribution", "pr"], value: "" },
   { path: ["attribution", "sessionUrl"], value: false },
@@ -20920,7 +20928,7 @@ var init_settings4 = __esm(() => {
     const shared = options.shared === true;
     const answer = options.choices?.compaction;
     const compaction = shared || answer === "keep" ? answer : undefined;
-    const defaults = userSettingsDefaults(options.subagentCacheTtl, options.choices, options.cloud === true, shared);
+    const defaults = withoutClearedEffort(retirement.settings, userSettingsDefaults(options.subagentCacheTtl, options.choices, options.cloud === true, shared));
     const { merged, entries } = applyDefaults(retirement.settings, defaults);
     const names = new Set(entries.filter((entry) => entry.status === "added").map((entry) => entry.path));
     const added = names.size;
@@ -20987,7 +20995,7 @@ var init_settings4 = __esm(() => {
   });
   missingSettingKeys = fn2("missingSettingKeys")(function* (file, cloud = false, shared = false) {
     const existing = yield* readJsonObject(file);
-    return applyDefaults(existing, userSettingsDefaults("1h", {}, cloud, shared)).entries.filter((entry) => entry.status === "added").map((entry) => entry.path);
+    return applyDefaults(existing, withoutClearedEffort(existing, userSettingsDefaults("1h", {}, cloud, shared))).entries.filter((entry) => entry.status === "added").map((entry) => entry.path);
   });
   compactionOverride = fn2("compactionOverride")(function* (file) {
     const settings = yield* readJsonObject(file);

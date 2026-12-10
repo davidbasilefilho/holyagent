@@ -7,7 +7,7 @@ import { Effect } from "effect"
 import { Context7ProbeTransport } from "../../core/src/setup/ctx7-anonymous.ts"
 import { doctor } from "../src/setup/doctor.ts"
 import { applyDefaults } from "../src/setup/json-file.ts"
-import { userSettingsDefaults } from "../src/setup/settings.ts"
+import { missingSettingKeys, userSettingsDefaults } from "../src/setup/settings.ts"
 import { EMPTY_BUNFIG, Shell } from "../src/setup/shell.ts"
 import { setup, type SetupOptions } from "../src/setup/steps.ts"
 import { fakeShell, scratch, writeCompleteSettings } from "./setup-fixture.ts"
@@ -257,6 +257,27 @@ describe("holyagent setup", () => {
       "claude-opus-5-5": { autoCompactWindow: 300000, effortLevel: "xhigh" },
       "claude-fable-5-2": { effortLevel: "high" },
     })
+  })
+
+  test("a model entry without effortLevel, as /effort auto leaves it, keeps the model's own effort and counts as complete", async () => {
+    await write(
+      ".claude/settings.json",
+      JSON.stringify({ modelSettings: { "claude-opus-5-5": { autoCompactWindow: 300000 } } }),
+    )
+    const before = await Effect.runPromise(missingSettingKeys(settingsFile()))
+    expect(before).not.toContain("modelSettings.claude-opus-5-5.effortLevel")
+    expect(before).toContain("modelSettings.claude-fable-5-2.effortLevel")
+    const shell = fakeShell({ commands: ["bun", "ctx7"] })
+    const report = await Effect.runPromise(
+      setup(env(), { ...BOTH, skipCtx7: true }).pipe(Effect.provide(shell.layer)),
+    )
+    expect(report.ok).toBe(true)
+    expect(report.lines.some((line) => line.includes("claude-opus-5-5.effortLevel"))).toBe(false)
+    expect((await readJson(settingsFile())).modelSettings).toEqual({
+      "claude-opus-5-5": { autoCompactWindow: 300000 },
+      "claude-fable-5-2": { effortLevel: "high" },
+    })
+    expect(await Effect.runPromise(missingSettingKeys(settingsFile()))).toEqual([])
   })
 
   test("every child runs from the home directory, and bun add -g reads no env file and only the empty config", async () => {
@@ -557,7 +578,7 @@ describe("holyagent doctor", () => {
     expect(report.ok).toBe(true)
     expect(report.lines.find((line) => line.startsWith("ok   settings"))).toBeDefined()
     expect((await readJson(settingsFile())).modelSettings).toEqual({
-      "claude-opus-5-5": { autoCompactWindow: 450000, effortLevel: "high" },
+      "claude-opus-5-5": { autoCompactWindow: 450000 },
       "claude-fable-5-2": { effortLevel: "high" },
     })
   })
