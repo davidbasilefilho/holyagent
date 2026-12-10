@@ -199,7 +199,11 @@ describe("setup codex --cloud never prompts", () => {
   })
 
   test("while the same terminal reaches the screen without --cloud", async () => {
-    const result = await publicCli(["setup", "codex", "--skip-ctx7"])
+    // A remote session skips the local browser and desktop-app probes, which a Windows runner with
+    // a display would otherwise run before the screen, as Linux without DISPLAY already does.
+    const result = await publicCli(["setup", "codex", "--skip-ctx7"], {
+      SSH_CONNECTION: "203.0.113.1 50000 203.0.113.2 22",
+    })
     expect(result.code).toBe(4)
     expect(result.stderr).toContain("cloud setup must not open the TUI")
     expect(await present(nativeHome())).toBe(false)
