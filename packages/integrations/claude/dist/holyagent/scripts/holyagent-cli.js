@@ -96,7 +96,7 @@ import {
   Verbatim,
   Presented,
   Streamed
-} from "./chunks/xj42af2d.js";
+} from "./chunks/ybb87pey.js";
 import"./chunks/zg88h5jg.js";
 import {
   inCloudSession,
@@ -1417,7 +1417,7 @@ var CODEX_CLOUD_SETUP = {
       });
     const version = yield* cliVersion(packageManifest);
     if (output !== undefined) {
-      const { exportCodexCloud } = yield* promise(() => import("./chunks/gb72y8gm.js"));
+      const { exportCodexCloud } = yield* promise(() => import("./chunks/7jqnm7ah.js"));
       return yield* exportCodexCloud(env, cwd, output, dryRun, version).pipe(mapError(({ message }) => new CodexCloudExportFailure({ message })));
     }
     if (!apply)
@@ -1440,7 +1440,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/vhbrgq0f.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/pbeqfeav.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -1969,7 +1969,7 @@ var usageLines = (call) => {
 var ruleLines = (call) => [
   "Where a value is read from: the project's .holyagent/config.json wins over the user file (HOLYAGENT_HOME or ~/.holyagent/config.json), and the default fills the rest.",
   "`set` and `unset` write the user file; --project writes the project's. It is refused where the value would be ignored: a setting only the user file decides (telemetry, auto-review) and a setting the user file switched off for good (pi.features.computerUse, pi.features.web=off, pi.t3.deviceAccess).",
-  "An integration may override a shared setting in its own section (claude.telemetry.enable, pi.telemetry.enable). The override wins for that integration, which is the one named by --integration or by the host the command runs under.",
+  "An integration may override a shared setting in its own section (claude.telemetry.enable, pi.telemetry.enable, codex.telemetry.enable). The override wins for that integration, which is the one named by --integration or by the host the command runs under.",
   "A value is checked against the config schema before the file is written, and the file is replaced atomically.",
   ...call.surface === "agent" ? [SETTINGS_PERMISSION] : []
 ];
@@ -2165,7 +2165,7 @@ var SETTINGS_COMMANDS = [
     summary: word === "list" ? "List the settings by group with their effective value, source and a one-line description" : "List the settings (alias of `settings list`)",
     output: "one entry per setting: group, key, value, source, description; the files read; groups of many alike settings (pi.routes) collapse to one entry",
     notes: [
-      "a group is telemetry, claude, pi, vcs or routing; a dotted prefix such as pi.routes or pi.features lists just those keys",
+      "a group is telemetry, claude, pi, codex, vcs or routing; a dotted prefix such as pi.routes or pi.features lists just those keys",
       "the integration is the one named by --integration, else the host the command runs under; without one the shared values are shown"
     ],
     flags: { integration: "string", ...PLAIN },
@@ -2206,7 +2206,7 @@ var SETTINGS_COMMANDS = [
     output: "the groups of settings with their key counts and the commands",
     notes: [
       ...USAGES.map(([text, what]) => `${text}: ${what}`),
-      "keys are dotted paths into .holyagent/config.json; integrations (claude, pi) may override shared settings such as telemetry.enable",
+      "keys are dotted paths into .holyagent/config.json; integrations (claude, pi, codex) may override shared settings such as telemetry.enable",
       SETTINGS_PERMISSION
     ],
     flags: { ...PLAIN },
@@ -2443,7 +2443,7 @@ var usageModules = () => all([
   promise(() => import("./chunks/bethrkte.js")),
   promise(() => import("./chunks/1d9p45fv.js"))
 ]);
-var meterModule = () => promise(() => import("./chunks/9ecb6781.js"));
+var meterModule = () => promise(() => import("./chunks/zhxmqta8.js"));
 var piRootOf = (call) => gen(function* () {
   if (call.installedPackageRoot !== undefined)
     return call.installedPackageRoot;

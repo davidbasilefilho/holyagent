@@ -241,6 +241,10 @@ describe("dispatch, record and reconcile under the codex host", () => {
       expect(refused.stderr).toContain("Codex has no workflow")
       expect(refused.stderr).not.toMatch(FOREIGN_TOOLS)
     }
+    const blank = await cli(["assignment", "record", id, "--agent", "  "])
+    expect(blank.code).toBe(2)
+    expect(blank.stderr).toContain("the id spawn_agent returns")
+    expect(blank.stderr).not.toContain("pi host")
     expect(
       data(await cli(["assignment", "record", id, "--agent", "019a-7c3e-agent"])),
     ).toMatchObject({ id, state: "Running", agent: "019a-7c3e-agent" })

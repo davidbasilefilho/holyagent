@@ -139,7 +139,7 @@ const n = (value: number): string => value.toLocaleString("en-US")
 /** The meter as plain text: one block per family and harness, each part's size and the room left. */
 export const renderMeterText = (meter: ContextMeter): string =>
   [
-    `Context budget ${n(meter.budget)} characters; the static parts keep ${n(meter.headroom)} free for the status.`,
+    `Context budget ${n(meter.budget)} characters; the static parts keep ${n(meter.headroom)} free for the status where a status is injected (Codex injects none).`,
     ...(meter.claudeRootFilled
       ? []
       : [

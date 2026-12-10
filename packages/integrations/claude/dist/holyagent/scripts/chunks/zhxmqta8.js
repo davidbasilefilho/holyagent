@@ -10,7 +10,7 @@ import {
   SPECIALIST_SKILL_TIMING,
   skillRouter,
   CODEX_STARTUP_NOTE
-} from "./aj7rrh3h.js";
+} from "./pm3s2jgv.js";
 import"./6vnetbyr.js";
 import"./rmnb21s6.js";
 import {
@@ -1972,7 +1972,7 @@ var contextMeter = (piRoot, claudeRoot) => {
 var renderMeterJson = (meter) => JSON.stringify(meter, null, 2);
 var n = (value) => value.toLocaleString("en-US");
 var renderMeterText = (meter) => [
-  `Context budget ${n(meter.budget)} characters; the static parts keep ${n(meter.headroom)} free for the status.`,
+  `Context budget ${n(meter.budget)} characters; the static parts keep ${n(meter.headroom)} free for the status where a status is injected (Codex injects none).`,
   ...meter.claudeRootFilled ? [] : [
     "The Claude row is measured with ${CLAUDE_PLUGIN_ROOT} unfilled (set CLAUDE_PLUGIN_ROOT to the plugin folder to measure the path the hook fills in)."
   ],
