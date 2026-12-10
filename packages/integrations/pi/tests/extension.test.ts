@@ -320,6 +320,8 @@ const fakeApi = (
     readonly mode?: ExtensionContext["mode"]
     /** The context's `ui`, likewise only for a session that uses it. */
     readonly ui?: object
+    /** The context's `hasUI`, which the native root grant reads; false by default. */
+    readonly hasUI?: boolean
     /** The context's active model; none by default. */
     readonly model?: { readonly provider: string; readonly id?: string }
     /** Other members of the context a test gives (a session manager, a model registry). */
@@ -396,13 +398,14 @@ const fakeApi = (
       }
     },
   }
-  // Only `cwd` of the context is read, and `mode` and `ui` when the test gives them: any other
-  // member fails the test.
+  // Only `cwd` and the boolean `hasUI` of the context are read, and `mode` and `ui` when the test
+  // gives them: any other member fails the test.
   const context = new Proxy(
     { cwd },
     {
       get: (target, key) => {
         if (key === "cwd") return target.cwd
+        if (key === "hasUI") return session.hasUI === true
         if (key === "mode" && session.mode !== undefined) return session.mode
         if (key === "ui" && session.ui !== undefined) return session.ui
         // The auto-review gate reads the active model's provider on every tool call; the model is

@@ -183,6 +183,18 @@ export const childAgent = (sessionName: string | undefined): string | undefined 
   return agent !== undefined && AGENT_TYPES.includes(agent) ? agent : undefined
 }
 
+/**
+ * A session name the subagent package gives every child it launches: `<agent type>#<first 8 hex
+ * digits of the agent id>`, set before the child's extensions bind (`agent-runner.ts` of
+ * `@tintinweb/pi-subagents`). It covers every agent type, built-in and custom ones included, where
+ * {@link childAgent} knows only the specialists.
+ */
+const PACKAGE_CHILD_NAME = /#[0-9a-f]{8}$/
+
+/** Whether a session name is one the subagent package gives its children. */
+export const packageChildName = (sessionName: string | undefined): boolean =>
+  sessionName !== undefined && PACKAGE_CHILD_NAME.test(sessionName)
+
 // What the refusals list as the agents a launch may name: the 18 specialists, each also under the
 // name a screen Assignment is dispatched to.
 const SPECIALIST_CHOICES = `${SPECIALIST_NAMES.join(", ")} (each also as <name>-screen, or <name>-headless-screen on a headless machine)`
@@ -1299,9 +1311,17 @@ export const createExtension =
       return role === "root" ? rootExclusions([yield* defaultConfig]) : []
     }).pipe(Effect.orDie)
 
-    const isRoot = () => sessionRole() === "root"
-    const native = registerNativeTools(pi, { env, isRoot })
-    const agentWait = registerAgentWait(pi, isRoot, false)
+    // The native root capability needs the root role in a session that no package launched, and
+    // then either the explicit flag or a session Pi bound to a user interface (see
+    // `nativeRootGranted`). The subagent package gives every child a `#<id>` name and binds it with
+    // no interface, so a child fails both ways even when its role reads as the default root.
+    // `interactive` is read at each start and compaction, since `ctx` is a live view that Pi stops
+    // after a reload; a read that throws counts as no interface.
+    let interactive = false
+    const isRoot = () => sessionRole() === "root" && !packageChildName(pi.getSessionName())
+    const isInteractive = () => interactive
+    const native = registerNativeTools(pi, { env, isRoot, isInteractive })
+    const agentWait = registerAgentWait(pi, isRoot, false, isInteractive)
     let aliasesAllowed = false
     let ownedAliases: ReadonlyArray<string> = []
     let suppressedAliases: ReadonlyArray<string> = []
@@ -1499,6 +1519,7 @@ export const createExtension =
     // started has ended, the ones of an older start or compaction included, and every child they
     // started has exited or its stop grace (STOP_GRACE_MS, the graceMs option) has passed.
     const release = (): Promise<void> => {
+      interactive = false
       suspendAliases()
       disableAgentWait()
       native.setEnabled(false)
@@ -1732,6 +1753,9 @@ export const createExtension =
     // the tools since, and one that stopped the start's collection must not skip them. The provider's
     // variables are applied before the checks start, since the checks inherit the environment.
     const gather = (taken: Held, ctx: ExtensionContext, reason: Reason): Promise<void> => {
+      interactive = Effect.runSync(
+        Effect.try(() => ctx.hasUI === true).pipe(Effect.orElseSucceed(() => false)),
+      )
       suspendAliases()
       disableAgentWait()
       native.setEnabled(false)

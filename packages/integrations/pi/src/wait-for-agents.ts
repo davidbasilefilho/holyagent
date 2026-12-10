@@ -4,7 +4,7 @@ import { Type } from "typebox"
 import { canonicalPiToolName } from "../../../runtime/src/domain/host.ts"
 import { encodeRecord } from "../../../runtime/src/toon.ts"
 import { subagentEventsKnown } from "./host-features.ts"
-import { NATIVE_ROOT_FLAG } from "./native-tools.ts"
+import { NATIVE_ROOT_FLAG, nativeRootGranted } from "./native-tools.ts"
 
 /** A wait result; completion details remain with the host's ordinary notification. */
 export type WaitResult =
@@ -179,11 +179,12 @@ export const createAgentWait = (bus: WaitBus | undefined) => {
     },
   }
 }
-/** Register the wait tool behind the current session role and explicit root flag. */
+/** Register the wait tool behind the native root capability (`nativeRootGranted`). */
 export const registerAgentWait = (
   pi: ExtensionAPI,
   isRoot: () => boolean,
   registerRootFlag = true,
+  isInteractive: () => boolean = () => false,
 ): { readonly enable: () => void; readonly disable: () => void } => {
   if (registerRootFlag)
     pi.registerFlag(NATIVE_ROOT_FLAG, {
@@ -222,13 +223,7 @@ export const registerAgentWait = (
       pi.setActiveTools(pi.getActiveTools().filter((name) => name !== "wait_for_agents"))
     }
   }
-  const allowed = () => {
-    try {
-      return pi.getFlag(NATIVE_ROOT_FLAG) === true && isRoot()
-    } catch {
-      return false
-    }
-  }
+  const allowed = () => nativeRootGranted(pi, isRoot, isInteractive)
   const enable = () => {
     if (!allowed() || !waiting.available() || !subagentEventsKnown(pi)) {
       disable()
