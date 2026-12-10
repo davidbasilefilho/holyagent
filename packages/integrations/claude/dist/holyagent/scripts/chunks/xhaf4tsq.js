@@ -71,7 +71,7 @@ import {
   undoUserSettings,
   missingSettingKeys,
   compactionOverride
-} from "./6s2v2t80.js";
+} from "./jdvjha0a.js";
 import {
   StateIo,
   CorruptRecord,
@@ -89,7 +89,7 @@ import {
   claudeConfigDirectory,
   userFiles,
   SetupFailure
-} from "./25y7bt7d.js";
+} from "./0g6g4rn3.js";
 import {
   RoleTask,
   Model,
@@ -180,13 +180,13 @@ import {
   loadPiConfig,
   unmetNeed,
   piChecks
-} from "./rhq14b0n.js";
+} from "./5mgy8wsn.js";
 import {
   Usage,
   SCOPES,
   refuseLinks,
   settingsFile
-} from "./wsh69241.js";
+} from "./fp3r8ea3.js";
 import {
   decode
 } from "./1cd0ab2j.js";
